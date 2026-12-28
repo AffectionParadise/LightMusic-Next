@@ -43,8 +43,7 @@ export async function link({
       : id
     if (!/^[\w-]{1,120}$/.test(videoId)) throw new NotAvailable()
     const clip = !!mlog || kind === 1 || !/^\d+$/.test(videoId)
-    // The MV detail endpoint binds the download resolution to this identity.
-    // mp.pl describes streaming only. Never infer a download grant from it.
+    // MV 详情将下载分辨率绑定至该身份。mp.pl 仅描述播放，禁止据此推断下载权限。
     const permittedResolution = async () => {
       const detail = await ncWeapi('v1/mv/detail', { id: videoId }, signal, client)
       const mv = obj(detail.data)
@@ -152,8 +151,7 @@ export async function link({
       Number(details.code) !== 200
     )
       throw new NotAvailable()
-    // A successful player response for a paid tier may allow listening only.
-    // Check the current grant before delivering any bytes, not every public track in the queue.
+    // 付费档播放响应成功也可能仅允许收听，交付字节前核验当前授权，避免逐首检查队列中的公开曲目。
     if (!client && purpose === 'download' && Number(details.fee) > 0 && !explicitDownload(details)) {
       const data = await ncWeapi('v3/song/detail', { c: JSON.stringify([{ id: sid }]) }, signal)
       const permission = rowsOf(data.privileges).find((row) => String(row.id) === sid)
@@ -171,7 +169,7 @@ export async function link({
     if (typeof details.url !== 'string' || !details.url || !['mp3', 'flac', 'm4a'].includes(type))
       throw new NotAvailable()
     format = type
-    // Use only the level returned by the provider. It can differ from requested.
+    // 仅采用来源返回的档位，实际值可能与请求不同。
     if (details.level === 'sky') enhancement = 'Atmosphere'
     if (details.level === 'jymaster') enhancement = 'Master'
     url = validatedUrl(details.url)

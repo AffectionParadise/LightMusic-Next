@@ -73,15 +73,14 @@ export function ArtworkViewer({en}:{en:boolean}) {
   return <Layer portal fullscreen>{photo && <PhotoViewer key={photo.src} photos={[photo]} name={photo.title} en={en} close={()=>setPhoto(undefined)} />}</Layer>
 }
 
-// Scrollbars belong to the stage but are not part of its blank canvas.
+// 滚动条属于舞台，不属于画布空白区。
 function isBlank(target: EventTarget | null, x: number, y: number) {
   if (!(target instanceof HTMLElement) || !target.hasAttribute('data-photo-blank')) return false
   const rect = target.getBoundingClientRect()
   return x < rect.left + target.clientWidth && y < rect.top + target.clientHeight
 }
 
-// The browser may dispatch a click on the common ancestor of the press and
-// release. Reject drags even if they return to their starting point.
+// 浏览器可能在按下和松开处的共同祖先派发点击。拖动即使回到起点也排除点击。
 function moved(start: { x: number; y: number }, event: React.MouseEvent) {
   return Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5
 }
@@ -120,7 +119,7 @@ function PhotoViewer({
   useLayoutEffect(() => {
     const el = stage.current
     if (!el || !size) return
-    // Keep the middle of the image visible when zooming in or turning it.
+    // 缩放和旋转时保持图片中心可见。
     el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
     el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
     const observer = new ResizeObserver(() =>
@@ -131,7 +130,7 @@ function PhotoViewer({
   }, [size, zoom, rotation])
 
   function resetImage() {
-    // A change of image removes the retry button and disables the tools.
+    // 切图时移除重试按钮并禁用工具。
     if (dialog.current?.querySelector('.photo-tools :focus, .photo-error :focus')) {
       dialog.current.focus({ preventScroll: true })
     }
@@ -157,8 +156,7 @@ function PhotoViewer({
   const turned = rotation % 180 !== 0
   const w = size && (turned ? size.h : size.w)
   const h = size && (turned ? size.w : size.h)
-  // Fit both orientations inside the stage. A small image opens at its
-  // actual resolution. Only explicit zoom may enlarge it beyond that.
+  // 横竖图均适配舞台。小图按原始分辨率打开，仅用户主动缩放时放大。
   const width =
     w && h ? `min(${zoom}cqw, ${(zoom * w) / h}cqh, ${(w * zoom) / 100}px)` : '100%'
   return (

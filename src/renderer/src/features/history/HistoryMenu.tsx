@@ -36,7 +36,7 @@ export function PlaylistDialog({
   }, [])
   const [title, name] = useState(t('我的听歌足迹', 'My listening history'))
   const [order, sort] = useState<'unique' | 'all' | 'chronological' | 'count'>('unique')
-  // Match the library's playlist membership check, including offline tracks.
+  // 与曲库的歌单成员检查一致，覆盖离线曲目。
   const { entries, counts, undated } = useMemo(() => {
     const entries = rows.filter((row) => Object.hasOwn(tracks, row.id))
     const counts = new Map<string, number>()

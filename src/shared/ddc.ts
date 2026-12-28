@@ -1,4 +1,4 @@
-// Device calibration is independent of music presets and the ViPER color stage.
+// 设备校准独立于音乐预设和 ViPER 音色处理。
 export const ddcDefaults = { ddcId: '', ddcEnabled: false, ddcHeadroom: true }
 export const ddcSize = 945152
 export const ddcRevision = '4a48d8a4ce24aefd2444c3f1e65a2ad498012968'
@@ -20,8 +20,7 @@ export type DdcRequest =
 export type DdcIssue = 'invalid' | 'network' | 'canceled' | 'disk' | 'busy' | 'limit'
 export type DdcReply = { entries: DdcEntry[]; added?: string; damaged?: boolean } | { error: DdcIssue }
 
-// ViPER stores additive feedback. Convert once to the denominator convention
-// used by StereoTone, then check both poles with the real second-order Jury test.
+// ViPER 存储正向相加的反馈系数，先转换为 StereoTone 的分母约定，再用二阶实系数 Jury 判据核验两个极点。
 export function ddcSections(raw: string) {
   if (typeof raw !== 'string' || raw.length > vdcLimit) throw Error('Invalid DDC')
   const parts = raw.split(',')
@@ -62,8 +61,7 @@ export function parseVdc(text: string) {
   return { at44, at48 }
 }
 
-// The stock sections are peaking filters. Recover the center frequency, gain
-// and Q from each one instead of moving its center by replaying 48 kHz taps.
+// 内置各段为峰值滤波器，逐段还原中心频率、增益和 Q 值，避免复用 48 kHz 系数造成中心偏移。
 function retune(c: number[], source: number, rate: number) {
   const result: number[] = []
   for (let i = 0; i < c.length; i += 5) {
@@ -91,7 +89,7 @@ export function ddcDb(c: number[], hz: number, rate: number) {
   const angle = (2 * Math.PI * hz) / rate,
     cos = Math.cos(angle),
     sin = Math.sin(angle)
-  // Factor out one unit delay to avoid cancellation near DC.
+  // 提取一个单位延迟，避免直流附近数值相消。
   const power = (a: number, b: number, d: number) => ((a + d) * cos + b) ** 2 + ((a - d) * sin) ** 2
   let db = 0
   for (let i = 0; i < c.length; i += 5) {
@@ -110,7 +108,7 @@ export function ddcResponse(c: number[], rate: number) {
   }
   sample(0)
   for (let i = 0; i <= 768; i++) sample(10 * (rate / 20) ** (i / 768))
-  // Include the center and pole angle even for very narrow boosts.
+  // 即使提升带宽很窄，也须覆盖中心频率与极点角度。
   for (let i = 0; i < c.length; i += 5) {
     const a = c[i + 3],
       b = c[i + 4]

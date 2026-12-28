@@ -59,11 +59,9 @@ const names = [
 function nested(value: unknown, key: string) {
   return value && typeof value === 'object' ? Reflect.get(value, key) : undefined
 }
-// Search and metadata endpoints sometimes expose both a period counter and
-// the lifetime total. Only apply these preferences to the corresponding entity.
+// 搜索和元数据接口可能同时给出周期计数和累计总数，仅对相应实体应用计数优先级。
 export function entityPlays(source: string, kind: Entity['kind'], row: Record<string, unknown>) {
-  // Station lists often contain an empty period counter in front of the
-  // lifetime total. Never substitute subscribers, episode counts or duration.
+  // 电台列表常在累计总数前放一个空周期计数，禁止用订阅数、节目数或时长替代。
   if (kind === 'radio') {
     for (const value of [
       row.totalPlayCount,
@@ -87,7 +85,7 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
   if (kind === 'playlist') {
     switch (source) {
       case 'KG':
-        // /v1/search/special has both fields. /v3/special/info calls the total playcount.
+        // /v1/search/special 同时返回两个字段，/v3/special/info 将累计总数称为 playcount。
         preferred = playCount(row.total_play_count) ?? row.playcount
         break
       case 'QQ':
@@ -110,11 +108,9 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
     }
   }
   if (source === 'ME' && kind === 'playlist') preferred = row.view_count
-  // KG's album search and v3 detail supply zero placeholders even on older
-  // catalogue releases. Prefer a positive total and omit an unknown count.
+  // 酷狗专辑搜索和 v3 详情对早期发行也可能用零占位，优先选正总数，未知时省略。
   if (kind === 'album') {
-    // QQ's singer directory mixes missing listen_count=0 with real totals.
-    // A missing value on one endpoint must not mask a positive album counter.
+    // QQ 歌手目录的 listen_count=0 可能表示缺失，单个接口缺值不能掩盖其他接口的专辑正计数。
     const primary = source === 'KG' ? row.play_count : source === 'QQ' ? row.listen_count : undefined
     for (const value of [primary, row.totalPlayCount, row.total_play_count, row.totalPlayNum,
       row.albumPlayCount, row.album_play_count, row.listen_count, row.listenCount, row.play_count, row.play_times]) {
@@ -162,8 +158,7 @@ export function providerPlays(row: Record<string, unknown>, video = false) {
     playCount(row.play)
   )
 }
-// NetEase's djradio/v2/get can send a placeholder 0 even when both the
-// search and toplist endpoints report a positive playCount for this station.
+// 网易云搜索和榜单均返回电台正播放量时，djradio/v2/get 仍可能用零占位。
 export function detailPlays(item: Pick<Entity, 'source' | 'kind'>, detail?: number, card?: number) {
   if ((item.source ?? 'NC') === 'NC' && item.kind === 'radio' && detail === 0 && card != null && card > 0)
     return card

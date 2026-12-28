@@ -12,7 +12,7 @@ try {
   app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
   const w = await app.firstWindow()
   await w.waitForSelector('main')
-  // Use the bundled theme image and a missing local art handle. No remote accounts or images.
+  // 使用内置主题图和失效的本地封面句柄，不访问远端账号或图片。
   const image =
     'data:image/jpeg;base64,' + readFileSync('resources/theme/images/autumn.jpg').toString('base64')
   await app.evaluate(({ ipcMain }, image) => {

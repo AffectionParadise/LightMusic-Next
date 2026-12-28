@@ -139,7 +139,7 @@ try {
   await setting('backup').locator('.setting-info').click()
   const revert = w.locator('.settings .dialog > .end button').first()
   await revert.hover()
-  // Scrolling the content does not change the footer button under the pointer.
+  // 内容滚动不改变指针下的底栏按钮。
   await w.locator('.pref-page').evaluate((el) => {
     el.scrollTop = 0
   })

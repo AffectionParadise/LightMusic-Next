@@ -1,8 +1,6 @@
 import './modalMotion.css'
 
-// Keep only a non-interactive paint of the departing surface. The real dialog
-// closes synchronously so confirmations, focus restoration and commands do not
-// depend on animation events. A new surface always wins over a pending exit.
+// 仅保留不可交互的退场画面，真实弹窗同步关闭，确认、焦点恢复和命令无需等待动画事件。新表面优先于未完成的退场。
 const exits = new WeakMap<Document, () => void>()
 
 function dismissExit(doc: Document) {
@@ -28,8 +26,7 @@ function leave(node: HTMLElement, modal: boolean) {
   shell.inert = true
   shell.dataset.surfaceExit = modal ? 'modal' : 'inline'
   shell.popover = 'manual'
-  // A manual popover paints above the previous stacking context without
-  // taking focus, dismissing menus or making the underlying document inert.
+  // 手动浮层绘制在原层叠上下文之上，不抢焦点、不关闭菜单，也不禁用底层文档交互。
   Object.assign(shell.style, {
     position: 'fixed',
     inset: '0',
@@ -50,8 +47,7 @@ function leave(node: HTMLElement, modal: boolean) {
     shell.style.opacity = backdrop.opacity
   }
   const copy = node.cloneNode(true) as HTMLElement
-  // A clone has empty canvases and its CSS animations are disabled. Preserve
-  // the displayed frame only on artwork that opts into the short exit paint.
+  // 克隆体画布为空且禁用样式动画。仅对明确参与短退场的插图保留当前画面。
   const frames = node.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]')
   copy.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]').forEach((target, i) => {
     const source = frames[i]
@@ -95,8 +91,7 @@ function leave(node: HTMLElement, modal: boolean) {
     shell.remove()
     return
   }
-  // A window can change aspect ratio immediately after a picker closes.
-  // Never leave a paint at obsolete coordinates (notably on Music Island).
+  // 选择器关闭后窗口宽高比可能立即改变，禁止将退出画面留在过期坐标，尤其音乐岛。
   const discard = () => {
     window.removeEventListener('resize', discard)
     if (exits.get(doc) === discard) exits.delete(doc)
@@ -104,8 +99,7 @@ function leave(node: HTMLElement, modal: boolean) {
   }
   exits.set(doc, discard)
   window.addEventListener('resize', discard)
-  // A short viewport may scroll the dialog itself or an inner section.
-  // cloneNode copies neither offset, so preserve the visible frame on exit.
+  // 矮视口可能滚动弹窗本身或内部区域。克隆节点不复制这两种偏移，需手动保留退出时的可见帧。
   copy.scrollTop = node.scrollTop
   copy.scrollLeft = node.scrollLeft
   const scrollers = '.scroll,textarea,input,[data-modal-scroll]'

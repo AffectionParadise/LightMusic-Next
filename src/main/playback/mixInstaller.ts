@@ -14,13 +14,12 @@ const sources = [
   'musetric/beat-this-onnx'
 ]
 
-// Only fixed, user-selected assets. Never overwrite a manually installed model.
+// 仅使用用户选择的固定资源，禁止覆盖手动安装的模型。
 export class MixInstaller {
   private job?: AbortController
   private triedNeural = false
 
-  // One opt-in attempt per enabled session. Cancel, failure and manual
-  // removal must not be undone by the next track or inventory refresh.
+  // 每次启用会话仅按用户选择尝试一次。取消、失败或手动移除后，下一曲或清单刷新不得重新尝试。
   ensureNeural(p: Prefs, inventory?: number[]) {
     if (p.transition !== 'automix' || !p.mixStems || !p.mixNeural || !p.mixNeuralAuto) {
       this.triedNeural = false
@@ -48,7 +47,7 @@ export class MixInstaller {
       )
         this.folder = dir
     } catch {
-      /* First run or unavailable preference. */
+      /* 首次运行或偏好不可用。 */
     }
   }
   get dir() {
@@ -98,10 +97,10 @@ export class MixInstaller {
     try {
       if (!(await lstat(dir)).isDirectory()) return false
       const sizes = await this.inventory()
-      // The filter bank belongs to both beat backends. Keep it while either model remains.
+      // 两个节拍后端共用滤波器组，任一模型仍在时均须保留。
       const bank = (index === 0 && !sizes[5]) || (index === 5 && !sizes[0])
       const indexes = (bank ? [index, 3] : [index]).filter((i) => sizes[i])
-      // Refuse to trash unrelated or edited files, even after confirmation.
+      // 即使已确认，也拒绝将无关或已编辑的文件移入回收站。
       for (const i of indexes) await verified(dir, i)
       for (const i of indexes) {
         job.signal.throwIfAborted()
@@ -129,7 +128,7 @@ export class MixInstaller {
       await mkdir(dir, { recursive: true })
       for (const path of paths) {
         job.signal.throwIfAborted()
-        // Match by size and digest so the user's filename is never a destination.
+        // 按大小和摘要匹配，禁止直接用用户文件名作为目标。
         const info = await lstat(path)
         const entry = files.find(([, size]) => size === info.size)
         if (!info.isFile() || !entry || (!this.native && entry === files[5])) throw Error('Unknown model')

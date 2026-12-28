@@ -1,5 +1,5 @@
 import { javaRoot } from './java-root.mjs'
-// Import only the upstream files recorded in the reference Git tree.
+// 只导入参考 Git 树记录的上游文件。
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -207,10 +207,10 @@ const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
     .split('/')
     .pop()
 }))
-// Electron tracks the Folia snapshot independently of the Java resource bundle.
+// Electron 独立维护 Folia 快照，与 Java 资源包分开。
 if (!styles.some((style) => style.id === 'tune'))
   styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
-// Keep Electron-only stages and their stable order when syncing Java themes.
+// 同步 Java 主题时保留 Electron 专属舞台及其稳定顺序。
 const desktopStyles = JSON.parse(fs.readFileSync('src/shared/catalog.json', 'utf8')).styles
 const imported = new Map(styles.map(s => [s.id, s]))
 const desktopIds = new Set(desktopStyles.map(s => s.id))
@@ -229,7 +229,7 @@ const sources = Array.from(
   read(pkg + 'catalog/source/NetResourceSource.java').matchAll(/int (\w+) = (\d+);/g),
   ([, key, i]) => [key, i]
 )
-// Only the ID list belongs to the importer. The version index and its anchors are edited by hand.
+// 导入器只管理 ID 列表，版本索引和锚点由人工维护。
 const sourceIndex = 'docs/architecture/sources.md'
 const page = fs.readFileSync(sourceIndex, 'utf8').replaceAll('\r', '')
 const begin = '<!-- java-sources:start -->'

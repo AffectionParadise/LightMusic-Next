@@ -4,8 +4,7 @@ import { collectionInfo } from '../../catalogue/collectionInfo'
 import { obj, rowsOf } from '../../media/remote'
 import { videoData, videos, yyId } from './videos'
 
-// Search hints from the two public channels. Only matching IDs are requested.
-// Always verify the current title and privacy before returning a result.
+// 提示来自两个公开频道，仅请求匹配 ID，返回前须核验当前标题及隐私状态。
 export const picks = {
   '7098204220213551104': 'KCON LA 2023',
   '7063457841679544320': '美好的事可不可以发生在我身上',
@@ -58,8 +57,7 @@ function info(id: string, row: Row, list: Row[], size: number) {
   value.partial = count === undefined || count > maximum
   return value
 }
-// Never trust a historical playlist label alone. Recheck its live identity,
-// privacy and title before using the first public videos as search candidates.
+// 历史歌单标签不足以证明身份，使用前几条公开视频作为候选前须复查当前身份、隐私和标题。
 export async function selectedVideos(id: string, signal: AbortSignal) {
   const { row, list } = await read(id, 100, signal)
   return { id, title: String(row.title), songs: videos(list) }
@@ -71,16 +69,14 @@ export async function playlistInfo(id: string, signal: AbortSignal) {
 export async function playlist(id: string, page: number, signal: AbortSignal): Promise<Results> {
   const start = (page - 1) * 30
   if (start < 0 || start >= maximum) throw Error('limit')
-  // listByPlaylist requires website context. The public share page can
-  // return an ordered prefix. Read one extra entry to detect the next page.
+  // listByPlaylist 依赖网站上下文，公开分享页可能只返回有序前缀，多读一项判断是否有下一页。
   const size = Math.min(maximum, start + 31)
   const { row, list } = await read(id, size, signal)
   const songs = videos(list.slice(start, start + 30))
   if (!songs.length && (list.length > start || Number(row.videoNum) > start)) throw Error('schema')
   return { items: [], songs, more: list.length > start + 30 }
 }
-// One bookmarked public playlist per page. Its first 30 videos are
-// candidates, never an assertion that the account owns the playlist.
+// 每页读取一个已收藏的公开歌单，前 30 个视频仅作候选，不能据此推断账号拥有歌单。
 export async function playlistVideos(
   saved: Iterable<Local>,
   page: number,

@@ -1,5 +1,4 @@
-// The default test uses the dev build. --packaged runs a disposable Windows
-// build against a loopback feed. --live only checks the configured release feed.
+// 默认使用开发构建。--packaged 用临时 Windows 构建连接回环更新源，--live 只检查所配置的发布源。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
@@ -378,14 +377,13 @@ try {
     await check()
     await button('重启并安装', prompt).waitFor()
     assert.equal(downloads, 3)
-    // Force a verification failure before extraction. Never run a downloaded executable.
+    // 强制在解包前校验失败，禁止运行下载的可执行文件。
     const { name } = JSON.parse(readFileSync(record, 'utf8'))
     assert.match(name, /^\.lightmusic-[a-zA-Z0-9]{6}$/)
     writeFileSync(join(root, name, delivery.file), Buffer.alloc(bytes.length))
     await button('重启并安装', prompt).click()
     await notice('error', '更新包校验失败')
-    // The detached Electron broker has a different filesystem context. It too
-    // must accept the real app.asar and reach the damaged package check.
+    // 分离的 Electron 代理使用不同文件系统上下文，也须接受真实 app.asar 并进入损坏包检查。
     execFileSync(
       executablePath,
       [

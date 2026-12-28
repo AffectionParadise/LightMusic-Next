@@ -1,4 +1,4 @@
-// Run against a built player. Both recordings, lyrics and all settings are temporary.
+// 在构建后的播放器运行，录音、歌词和全部设置均为临时数据。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -55,8 +55,7 @@ try {
   const track = bar.locator('.seek-rail input')
   await bar.waitFor()
   await send({ type: 'toggle' })
-  // Exercise the renderer itself. A missing translation must respect the preview
-  // toggle just as a manual layout does, without starting or seeking audio.
+  // 直接测试渲染器。译文缺失时也应像手动布局一样遵守预览开关，不播放或跳转音频。
   const display = (await state()).prefs.foliaDisplay
   const preview = stage.getByText('秋日回声',{exact:true})
   await set({foliaDisplay:{...display,upcoming:true}})
@@ -182,8 +181,7 @@ try {
         await page.frameLocator('iframe.folia').locator('#stage[data-mode="' + mode + '"]').waitFor()
     }
     await checkBoth('sonnet')
-    // Desktop initialization can outlast the idle timer. Wake the actual
-    // transport through the stage before checking previous-track behavior.
+    // 桌面初始化可能超过空闲期限。检查上一首前先经舞台唤醒真实播放控件。
     await w.mouse.move(255, 237)
     await w.locator('footer:not([data-idle])').waitFor()
     await click('上一首')

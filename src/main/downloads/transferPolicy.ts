@@ -5,8 +5,7 @@ import { createHash } from 'node:crypto'
 import type { Job } from '../../shared/model'
 import { audioLevels, deliveredLevel, isHiRes } from '../../shared/quality'
 
-// One budget per player, not per connection. Check settings and cancellation
-// while waiting, and count intentional waiting separately from network stalls.
+// 每个播放器共用一个预算。等待中检查设置与取消状态，主动等待和网络停滞分开计时。
 export class Bandwidth {
   private tokens = 0
   private last = performance.now()
@@ -43,13 +42,11 @@ export async function checksum(path: string, signal?: AbortSignal) {
   for await (const chunk of createReadStream(path, { signal })) hash.update(chunk)
   return hash.digest('hex')
 }
-// Some sources only report a container, without a duration or a quality tier.
-// Use the audio parser's bitrate, never the requested download level.
+// 部分来源仅返回容器，缺时长和音质档位。采用音频解析器测得的码率，不使用请求的下载档位。
 export function applyMeasuredRate(j: Job) {
   const label = j.actualQuality || j.format?.toUpperCase()
   const rate = Math.round((j.bitrate || 0) / 1000)
-  // A nonzero 206 contains no STREAMINFO. Recover the tier from the
-  // complete FLAC before comparing an upgrade with the existing copy.
+  // 非零偏移的 206 响应不含 STREAMINFO。比较升级与已有副本前，从完整 FLAC 恢复档位。
   if (
     label &&
     /^FLAC\b/i.test(label) &&
@@ -84,7 +81,7 @@ export async function readFormat(j: Job, file: string) {
     applyMeasuredRate(j)
     if (f.duration && Number.isFinite(f.duration)) j.duration = f.duration
   } catch {
-    /* Unsupported containers are still playable by other decoders. */
+    /* 其他解码器仍可能播放此处不支持的容器。 */
   }
 }
 export function betterQuality(before?: string, after?: string) {

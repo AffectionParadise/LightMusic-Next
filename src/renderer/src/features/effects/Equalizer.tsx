@@ -20,8 +20,7 @@ function db(n: number) {
   return (n > 0 ? '+' : '') + n
 }
 
-// Probe the same peaking filter configuration as audio.ts / dsp.ts without
-// connecting a node to the playing session or changing its automation.
+// 按播放链的峰值滤波配置测量，不向当前会话接入节点或改变自动控制。
 function response(probe: BiquadFilterNode, p: Prefs) {
   const centers = p.parametric ? p.centers : frequencies,
     gains = p.parametric ? p.peaks : p.eq
@@ -49,8 +48,7 @@ function response(probe: BiquadFilterNode, p: Prefs) {
   return { limit, points, y, path }
 }
 
-// The analyser reports relative FFT magnitudes. These bars use a separate
-// baseline, never the EQ's gain axis or a second audio connection.
+// 分析器返回相对频谱幅度。柱条使用独立基线，不借用均衡增益轴或另接音频。
 function spectrumHeights(bins: number[], rate: number) {
   const bars = new Array<number>(96).fill(0)
   for (let i = 1; i < bins.length; i++) {
@@ -370,8 +368,7 @@ export function Equalizer({
   const [active, mark] = useState(-1)
   useEffect(() => {
     if (active < 0) return
-    // Keys and focus restoration can highlight a band the pointer never
-    // entered. On pointer input follow the actual band, including captured drags.
+    // 键盘和焦点恢复可能高亮指针未进入的频段。指针操作跟随实际频段，包括捕获拖动。
     const controller = new AbortController()
     function follow(event: Event) {
       const target = event.target

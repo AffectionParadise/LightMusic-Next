@@ -108,7 +108,7 @@ export function displayLyrics(
 ) {
   if (source) {
     s.lyricRevision = (s.lyricRevision ?? 0) + 1
-    // Keep the review selection across corrections, never across source replacements.
+    // 校正期间保留审阅选择，更换来源时清除。
     s.lyricDocument = s.lyricRevision
     renderedScript = undefined
     s.loadingLyrics = false
@@ -152,14 +152,12 @@ export function displayLyrics(
     renderedScript = target
     return
   }
-  // An annotation-only change must not publish the unconverted document for
-  // one worker round trip. New documents and script changes never reuse it.
+  // 仅注释变化时不得在等待工作线程返回期间发布未转换文档。新文档和文字系统变化均不能复用旧结果。
   if (renderedScript !== target) {
     s.lines = prepared
     renderedScript = undefined
   }
-  // A deferred stream can start while the same lyric document is converting.
-  // Changing the document or the language settings aborts this exact job.
+  // 延后供流可能在同一歌词文档转换时启动。修改文档或语言设置会中止本次任务。
   const ctrl = (conversion = new AbortController())
   const dict = join(app.getAppPath(), 'node_modules/kuromoji/dict')
   void task<Line[]>(

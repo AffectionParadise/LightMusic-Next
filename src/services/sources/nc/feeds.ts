@@ -122,7 +122,7 @@ export async function ncFeed(code: string, page: number, signal: AbortSignal): P
         { credits: credits(t.artists), videoType: 0 }
       )
     )
-    // This list can supply zero durations. The detail reader verifies the same MV ID.
+    // 列表时长可能为零，详情须核对同一 MV ID。
     if (exclusive)
       await supplement(
         result.songs.filter((t) => !t.duration),

@@ -121,8 +121,7 @@ function rocksmith(raw: string) {
   return words([...rows, row])
 }
 
-// SSP writes absolute milliseconds since the last clear, CROW writes
-// incremental waits. Neither the mouth animation nor any script is executed.
+// SSP 记录上次清屏以来的绝对毫秒，CROW 记录增量等待。禁止执行口型动画和脚本。
 function sakuraCard(raw: string) {
   const rows: Line[] = []
   for (const source of raw.split('\n')) {
@@ -174,8 +173,7 @@ function japanese(raw: string) {
   let budget = 0
   for (const source of raw.split('\n')) {
     if (source.startsWith('@')) continue
-    // Kasuga times the base and reading independently. The first time in
-    // the reading supplies a missing first base time. Never run card commands.
+    // Kasuga 分别记录正文与读音时间。首个正文时间缺失时用首个读音时间，禁止执行卡片命令。
     const sourceText = source
       .replace(/\\(?:[!_a-zA-Z]+(?:\[[^\]\n]*\]|\d*)|[01])/g, '')
       .replace(/\[\d+\|(\d+:\d\d:\d\d)\]/g, '[$1]')
@@ -206,8 +204,7 @@ function japanese(raw: string) {
       if (text) parts.push({ start: tag(m[1]), end: tags[i + 1] ? tag(tags[i + 1][1]) : undefined, text })
     }
     if (!parts.length) continue
-    // Untagged opening punctuation or a small kana can precede the first
-    // timestamp. The native project groups it with the first timed syllable.
+    // 首个时间戳前的无标记起始标点或小假名按原项目归入首个定时音节。
     const prefix = row.slice(0, tags[0].index)
     if (prefix.trim()) parts[0].text = prefix + parts[0].text
     let chars = 0
@@ -223,8 +220,7 @@ function japanese(raw: string) {
     if (rubies.length) {
       const text = parts.map((p) => p.text).join('')
       if ((budget += rubies.length * text.length) > 20000000) throw Error('Too many ruby matches')
-      // The same kanji can change pronunciation within a single physical
-      // line. Scope each rule to the start of the matching syllable.
+      // 同一行中相同汉字也可能读音不同，每条规则只针对匹配音节的起点。
       const starts = new Uint32Array(text.length)
       let index = 0
       for (const p of parts) {
@@ -244,8 +240,7 @@ function japanese(raw: string) {
   return timeline(lines)
 }
 
-// EnCore! CreatePRO's plain ELYR uses one absolute millisecond pair per
-// syllable. Both slashes are line markers. Spaces belong to the syllable.
+// EnCore! CreatePRO 的明文 ELYR 为每个音节记录一对绝对毫秒值，两种斜线均标记换行，空格属于音节。
 function encoreText(raw: string) {
   const groups: Piece[][] = []
   let row: Piece[] = []
@@ -306,8 +301,7 @@ function delimited(raw: string, ext: string) {
       })
     )
   }
-  // PowerKaraoke accepts start-only and full timing. A literal line break
-  // marker distinguishes these columns from an ordinary numbered text.
+  // PowerKaraoke 支持仅起点或完整计时，按显式换行标记区分普通编号文本。
   if (lines.some((l) => /\\n$/.test(l)) && lines.every((l) => /^[\d.:]+[ \t]+\S/.test(l))) {
     const full = lines.every((l) => /^[\d.:]+[ \t]+[\d.:]+[ \t]+\S/.test(l))
     const millis = lines.every((l) => /^\d+[ \t]/.test(l) && (!full || /^\d+[ \t]+\d+[ \t]/.test(l)))

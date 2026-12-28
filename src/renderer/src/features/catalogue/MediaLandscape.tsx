@@ -1,6 +1,6 @@
 import { useId } from 'react'
 
-// Decorative covers stay local even when a subscription or server is unreachable.
+// 装饰封面保留本地资源，订阅或服务器不可达时也可用。
 export function MediaLandscape({ home }: { home: boolean }) {
   const id = useId()
   const paint = (name: string) => 'url(#' + id + name + ')'

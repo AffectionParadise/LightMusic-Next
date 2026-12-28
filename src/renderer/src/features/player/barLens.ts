@@ -1,7 +1,6 @@
 import type { buttonGlass } from './barButtons'
 
-// Extra backdrop outside the resting silhouette lets the rim lift under
-// the pointer without changing the layout or moving a single hit target.
+// 在静止轮廓外扩展背景，让边缘随指针抬升而不改变布局或点击目标。
 export const bleed = 6
 
 interface LensSize {
@@ -13,9 +12,7 @@ interface LensSize {
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max))
 const fade = (t: number) => 1 - t * t * (3 - 2 * t)
 
-// The clip and every specular stroke use this same contour. Keep the
-// tangents horizontal where the raised section meets the straight edges.
-// Near either end, carry the pressure around the corner into the sidewall.
+// 裁剪与高光共用轮廓。抬升段与直边连接处保持水平切线，靠近端点时将压力沿圆角延续到侧面。
 export function contour({ width, height, radius }: LensSize, x = 0, y = 0, force = 0) {
   if (width <= 2 * bleed || height <= 2 * bleed) return ''
   const w = width - bleed
@@ -52,8 +49,7 @@ export function contour({ width, height, radius }: LensSize, x = 0, y = 0, force
   ].join('')
 }
 
-// One texture drives sampling coordinates (RG) and edge clarity (B).
-// Distances and the optical depth are in CSS pixels, even on scaled displays.
+// 同一纹理的红绿通道记录采样坐标，蓝通道记录边缘清晰度。缩放屏幕下距离和光学深度仍以 CSS 像素表示。
 export const displacement = 86
 
 export function lensMap({ width, height, radius }: LensSize) {
@@ -67,8 +63,7 @@ export function lensMap({ width, height, radius }: LensSize) {
   const bevel = Math.min(radius, (height - 2 * bleed) * 0.24, 21)
   if (!bevel) return
 
-  // Extend the lens profile into the lift margin. Steepen the normal at
-  // the lip, then roll it smoothly down to zero in the diffuse center.
+  // 将透镜轮廓延至抬升边距。边缘法线变陡，再向漫反射中心平滑归零。
   const lip = Math.min(2, bevel * 0.16)
   const depth = bevel * 2.12
   const samples = 256
@@ -77,8 +72,7 @@ export function lensMap({ width, height, radius }: LensSize) {
     const bend = Math.asin(sine) - Math.asin(sine / 1.48)
     return (255 / displacement) * Math.min(displacement / 2, depth * Math.tan(bend))
   })
-  // Most of a large panel is flat. Fill those spans in one pass per
-  // row, leaving only the bevel and rounded corners for optical math.
+  // 大面板主体平坦，按行批量填充平坦区，仅对斜边和圆角做光学计算。
   const pixels = new Uint32Array(image.data.buffer)
   const neutral = new Uint32Array(new Uint8Array([128, 128, 0, 255]).buffer)[0]
   const insetX = Math.ceil((canvas.width * r) / width)
@@ -108,8 +102,7 @@ export function lensMap({ width, height, radius }: LensSize) {
   return canvas.toDataURL()
 }
 
-// Exact damped oscillator step, with time in seconds. Keep the velocity
-// across a reversal so a second tap can interrupt a release smoothly.
+// 按秒精确推进阻尼振子。反向时保留速度，使再次点击能平滑打断释放。
 export function advanceLift(value: number, velocity: number, down: boolean, dt: number) {
   const target = down ? 1 : 0
   const damping = down ? 28 : 13
@@ -173,7 +166,7 @@ export function followLight(
     last = now
     if (pointer) locate(pointer)
     const down = contact !== undefined
-    // A narrow reflection leads the wider one as the pointer sweeps by.
+    // 指针扫过时窄反光领先宽反光。
     const drag = Math.exp(-dt * 20)
     trailX = x + clamp((trailX - x) * drag, -96, 96)
     trailY = y + (trailY - y) * drag
@@ -191,8 +184,7 @@ export function followLight(
       pressure = state.value
       velocity = state.velocity
       lift = clamp(pressure, -0.25, 1.16)
-      // Keep the lens pinned to the value. Only the reflection and
-      // aspect ratio respond to horizontal velocity during capture.
+      // 透镜固定在当前数值，捕获期间水平速度仅影响反光和宽高比。
       if (rail) {
         rail.style.setProperty('--thumb-force', String(lift))
         rail.style.setProperty('--thumb-slide', String(clamp((x - trailX) / 40, -1, 1) * lift))
@@ -215,8 +207,7 @@ export function followLight(
   }
   function press(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || contact !== undefined) return
-    // Resolve the contact immediately, including touch taps that start
-    // and end before the first animation frame.
+    // 立即处理接触，包括首个动画帧前已按下并松开的触摸。
     locate(event)
     clearRail()
     const target = event.target
@@ -229,7 +220,7 @@ export function followLight(
     }
     contact = event.pointerId
     schedule()
-    // An impulse keeps even a click shorter than a display frame visible.
+    // 用脉冲显示短于一帧的点击。
     velocity = Math.max(velocity, 25 * (1 - pressure))
     light.dataset.pressed = ''
   }

@@ -2,8 +2,7 @@ import { Menu, type MenuItemConstructorOptions } from 'electron'
 import type { TrayAction, TrayView } from '../../shared/tray'
 import { canExtend, timerLabel } from '../../core/sleepClock'
 
-// Keep system menu navigation and accessibility on macOS/Linux and in the
-// Windows fallback. Resolve state when the menu opens, not on playback ticks.
+// macOS、Linux 和 Windows 回退模式均保留系统菜单导航和无障碍能力。菜单打开时解析状态，不随播放计时更新。
 export function systemTrayMenu(
   snapshot: () => TrayView,
   run: (action: TrayAction, value?: number) => void

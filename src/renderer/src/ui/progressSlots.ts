@@ -1,5 +1,4 @@
-// The bar accepts compiled React views only. Importing a Folia preset or
-// connecting an iframe never grants access to a renderer document or IPC.
+// 播放栏仅接受编译后的 React 视图。导入 Folia 预设或连接内嵌帧不授予访问渲染文档或跨进程通信的权限。
 import type { ComponentType } from 'react'
 import type { SongSection } from '../../../shared/songSections'
 

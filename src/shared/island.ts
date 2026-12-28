@@ -49,7 +49,7 @@ export type IslandPreferences = {
   back: boolean
   failed: boolean
 }
-// All trigger coordinates are local to the sending window, in DIP.
+// 所有触发坐标以发送窗口为原点，单位为 DIP。
 export type IslandMenuAnchor = { x: number; y: number; height: number }
 export type IslandMove =
   | { kind: 'menu'; anchor?: IslandMenuAnchor; pointer?: boolean }
@@ -102,7 +102,7 @@ export type IslandLayout = IslandPreferences & {
 }
 export type IslandClock = { session: number; time: number; duration: number; levels: number[] }
 
-// No library paths, queue, user settings unrelated to playback, or provider credentials.
+// 排除曲库路径、队列、无关偏好及来源凭据。
 export function islandSnapshot(s: State) {
   const track = active(s),
     p = s.prefs

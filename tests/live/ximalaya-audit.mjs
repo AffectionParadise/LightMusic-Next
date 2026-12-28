@@ -1,4 +1,4 @@
-// Read-only public website checks. No account, stored media links or URL arguments.
+// 公开网站只读检查，不使用账号、已存媒体链接或网址参数。
 import { load } from 'cheerio'
 import { spawnSync } from 'node:child_process'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -59,7 +59,7 @@ async function audit(label, job) {
     console.log('OK', label, JSON.stringify(summary))
   } catch (e) {
     failed++
-    // Fetch and decoder errors may include redirects, paths or signed query strings.
+    // 获取和解码错误可能包含重定向、路径或签名查询串。
     console.log('CHECK', label, e instanceof CheckError ? e.message : e.name)
   }
   checked++
@@ -248,8 +248,7 @@ await audit('anchor charts', async () => {
   return { rows: list.length }
 })
 
-// Only validate one public, unencrypted transport stream segment per station.
-// No remote URI is passed to the decoder. PCM stays in memory.
+// 每个电台只验证一个公开未加密的传输流片段。远端 URI 不传入解码器，PCM 留在内存。
 async function sample(stream) {
   const url = new URL(stream)
   check(['http:', 'https:'].includes(url.protocol) && url.hostname === 'live.ximalaya.com', 'playlist host')

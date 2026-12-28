@@ -1,6 +1,6 @@
 import { videoPart } from './related'
 
-// Report only the rendition attached to the response accepted by the active player.
+// 只报告当前播放器已接受响应所对应的实际版本。
 export type BiliDelivery = {
   transport?: 'DASH'
   requested: number
@@ -28,8 +28,7 @@ export function biliQn(limit: number) {
 export function dashHeight(qn: number) {
   return videoLevels[qn] || 0
 }
-// Multiple source tiers share a height. Preserve the preferred frame-rate
-// tier when switching within a single authorized response.
+// 多个档位可能高度相同，在同一次授权响应内切换时保留偏好帧率档位。
 export function dashTier(available: number[], limit: number) {
   const height = dashHeight(biliQn(limit))
   return available.filter((qn) => dashHeight(qn) === height).sort((a, b) => b - a)[0]
@@ -50,7 +49,7 @@ export function biliQualityNote(
   en: boolean
 ) {
   if (!width || !height) return ''
-  // Use the short edge for portrait uploads. Allow a small rounding difference in the encoder.
+  // 竖屏视频按短边判断，允许编码器产生少量舍入误差。
   const actual = Math.min(width, height)
   const original = info.sourceSize && Math.min(...info.sourceSize)
   if (original && original + 4 < limit && actual + 4 >= original)
@@ -69,7 +68,7 @@ export function biliQualityNote(
   return en ? 'Below selected limit' : '实际尺寸低于上限'
 }
 
-// Display-only data. Never use a chart MA number as an AU playback identifier.
+// 仅供展示，禁止将榜单 MA 编号用作 AU 播放标识。
 export type BiliRankEntry = {
   musicId: string
   rank: number
@@ -120,7 +119,7 @@ export function isBiliDetailTerm(value: unknown): value is string {
     (/^[1-9]\d{0,22}$/.test(value) || !!biliVideoId(value))
 }
 
-// Parse the resource only. Pasted URLs are never followed by the provider.
+// 仅解析资源标识，来源不得访问粘贴的网址。
 export function biliInput(value: string) {
   let raw = value.trim(),
     page = ''

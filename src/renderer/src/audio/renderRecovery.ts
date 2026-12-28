@@ -1,6 +1,4 @@
-// The decoder may still be playing while Chromium has stopped rendering.
-// Only the render clock is evidence of a stalled graph. Quiet passages,
-// decoder buffering and explicit pauses must never restart an output.
+// 解码器仍播放时 Chromium 可能停绘。仅依渲染时钟判断音频图停滞，静音、缓冲和主动暂停均不重启输出。
 type Target = {
   session: number
   epoch?: number
@@ -36,8 +34,7 @@ export function watchRenderClock(
     const task = target()
     return task && !task.media.seeking ? task : null
   }
-  // A device can change state without settling the Web Audio promise. Release
-  // the slot before the next one-second poll and recheck the actual context.
+  // 设备状态改变时音频请求可能仍未完成，每秒轮询前释放占位并复查实际上下文。
   async function settle(operation: Promise<void>) {
     let timeout: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<void>((resolve) => {
@@ -52,8 +49,7 @@ export function watchRenderClock(
     }
   }
   async function recover(task: Target) {
-    // Do not spin on an occupied device. Retry after 1, 2, 4 and 8 s.
-    // A route change or forward progress restores the retry budget.
+    // 设备被占用时按 1、2、4、8 秒退避，路由改变或进度前进后重置次数。
     if (pending || attempts >= 5 || Date.now() < next) return
     pending = true
     next = Date.now() + 1000 * 2 ** attempts++
@@ -61,14 +57,13 @@ export function watchRenderClock(
       if (ctx.state === 'running') await settle(ctx.suspend())
       if (!same(task, current())) return
       await settle(ctx.resume())
-      // After WASAPI preemption Chromium can leave every resume pending,
-      // even once the other process has released the endpoint.
+      // WASAPI 被抢占后即使其他进程已释放设备，Chromium 的恢复请求仍可能一直挂起。
       if (reconnect && task.started && ctx.state === 'suspended' && same(task, current())) {
         await settle(reconnect())
         if (!same(task, current())) return
         if (ctx.state === 'suspended') await settle(ctx.resume())
       }
-      // The previous sample predates the reset. Allow a full render interval.
+      // 上次采样在重置前，需留足一个渲染周期。
       last = -1
       const live = current()
       if (live && same(task, live) && ctx.state === 'running' && live.media.paused &&
@@ -89,8 +84,7 @@ export function watchRenderClock(
       void recover(task)
       return
     }
-    // A statechange is not a timer tick. In particular the 'running'
-    // notification can be delivered before the first audio quantum.
+    // 状态变化不能充当时钟，运行通知可能早于首个音频块。
     if (event || !task.started || task.media.paused || task.media.readyState < 3) {
       last = -1
       return

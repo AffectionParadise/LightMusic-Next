@@ -5,8 +5,7 @@ import type { Local } from '../../shared/model'
 
 type Login = { address: string; username: string; secret: string }
 
-// Only rows selected from this connection issue playback handles. The library
-// can remember the title and the opaque handle, never the authenticated URL.
+// 只有从当前连接选择的行可生成播放句柄。曲库可记标题和不透明句柄，不保存带认证的网址。
 export class NavidromeAudio {
   private readonly handles = new Map<string, string>()
   private lifetime = new AbortController()

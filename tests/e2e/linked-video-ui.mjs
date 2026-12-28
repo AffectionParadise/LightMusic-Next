@@ -267,8 +267,7 @@ try {
   const before = await read()
   assert(await w.evaluate((id) => window.light.send({ type: 'playMv', id }), audio.id))
   assert.equal((await read()).session, before.session)
-  // Switching while the previous video is being unmounted can silently
-  // pause the shared element after play() but before the new file is ready.
+  // 卸载前一个视频期间切换，可能在 play() 之后、新文件就绪之前悄悄暂停共用元素。
   await w.evaluate(() => window.light.send({ type: 'toggle' }))
   await app.evaluate((_, encoded) => {
     globalThis.fetch = async (input) => {

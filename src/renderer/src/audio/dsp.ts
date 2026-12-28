@@ -46,7 +46,7 @@ export function setupSound(
   limit.release.value = 0.06
   limit.ratio.value = 1
   comp.connect(gain)
-  // Apply the device/ear correction to the combined dry and convolved signal.
+  // 在干声与卷积信号合并后应用设备和听力校正。
   const irOutput = ctx.createGain()
   const impulse = impulseNode(ctx, gain, irOutput)
   const ddc = deviceCorrection(ctx.sampleRate)
@@ -74,7 +74,7 @@ export function setupSound(
     const failed = signal
     signal = undefined
     gainMeter.publish()
-    // Restore the original route first, even if installation stopped halfway.
+    // 安装中断也先恢复原路由。
     limit.connect(analysis)
     if (failed) {
       if (linked) limit.disconnect(failed)
@@ -118,7 +118,7 @@ export function setupSound(
       if (protectingMix) next.port.postMessage({ type: 'mixGuard', active: true })
       ddc.attach(post)
       if (signal !== next) return
-      // Keep the direct path until both ends of the worklet are connected.
+      // 工作线程两端接通前保留直通路径。
       next.connect(analysis)
       limit.connect(next)
       linked = true
@@ -162,7 +162,7 @@ export function setupSound(
       running,
       limiter,
       taps: fir ? taps : null,
-      // Track and album corrections can apply even with the effects rack off.
+      // 关闭效果机架后仍可应用曲目和专辑校正。
       protect: !!(
         notes?.albumAnalysis?.target || (notes?.target && notes.measurement) ||
         fx.echo || fx.reverb || fx.replay || fx.parametric || fx.eq.some(Boolean) ||

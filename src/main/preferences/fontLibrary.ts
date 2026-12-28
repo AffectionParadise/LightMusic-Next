@@ -45,7 +45,7 @@ export async function fontList(profile: string) {
       if (typeof name === 'string' && (await stat(fontPath(profile, id))).isFile())
         items.push({ name: name.slice(0, 240), key: 'file:' + id })
     } catch {
-      /* An interrupted import must not hide the rest of the library. */
+      /* 导入中断不得隐藏字库的其余内容。 */
     }
   }
   return items.sort((a, b) => a.name.localeCompare(b.name))
@@ -95,7 +95,7 @@ export async function importFonts(main: BrowserWindow, profile: string, en: bool
               throw e
             })
           try {
-            // Chromium validates decompression, tables and glyph data before registration.
+            // Chromium 在注册前校验解压结果、字体表和字形数据。
             await check.webContents.executeJavaScript(
               `new FontFace('LM Probe','url(light://font/${id})').load().then(()=>true)`
             )

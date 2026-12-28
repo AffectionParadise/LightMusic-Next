@@ -22,8 +22,7 @@ function checkURL(url: URL, host: string, extension: string) {
   )
     throw new NotAvailable()
 }
-// Only public on-demand MPEG-TS playlists. Rebuild allowed tags so keys,
-// nested playlists, adverts and signed remote links never reach hls.js.
+// 只接受公开点播 MPEG-TS 列表，按允许标签重建，避免密钥、嵌套列表、广告和远程签名链接进入 hls.js。
 const miguHost = 'freevod.nf.migu.cn'
 function checkPlaylist(track: Local, url: URL) {
   checkURL(url, track.source === 'MG' ? miguHost : 'api-m3u8.dmhmusic.com', '.m3u8')
@@ -51,8 +50,7 @@ function parseManifest(id: string, raw: string, base?: URL, expected?: number) {
       awaiting = true
     } else {
       if (!awaiting || pending.size >= 2000) throw new NotAvailable()
-      // Migu VOD publishes sibling file names. Never resolve arbitrary
-      // relative paths, hosts, query parameters or key directives.
+      // 咪咕点播只发布同级文件名，禁止解析任意相对路径、主机、查询参数或密钥指令。
       if (base && !/^[\w-][\w.-]{0,150}\.ts$/.test(line)) throw new NotAvailable()
       const u = URL.parse(line, base)
       if (!u) throw new NotAvailable()
@@ -64,9 +62,7 @@ function parseManifest(id: string, raw: string, base?: URL, expected?: number) {
     }
   }
   if (awaiting || !pending.size) throw new NotAvailable()
-  // Some Migu catalogue durations describe the song edit. The matching
-  // video can include a longer prologue or credits. Reject a shortened VOD
-  // and use the complete playlist clock for the final MP4 integrity check.
+  // 咪咕目录可能给出歌曲剪辑时长，视频可含更长片头或片尾。拒绝缩短的点播，用完整列表时钟核验最终 MP4。
   if (base && (!expected || !duration || expected - duration > Math.max(3, expected * 0.02)))
     throw new NotAvailable()
   return { safe, pending, duration }
@@ -91,11 +87,7 @@ export async function qiParts(t: Local, url: URL, signal: AbortSignal) {
     for (let i = 188; i < b.length; i += 188) if (b[i] !== 0x47) throw Error('incomplete')
     return b
   })
-  // Bind offline checkpoints to the ordered, validated playlist, including
-  // segment names and times. Never persist the signed manifest itself.
-  // xcode rotates on every request. Ignore only this transport token in
-  // the comparison, retaining every path, order, timing and other query.
-  // Fetch each remaining segment with the new, unmodified provider URL.
+  // 离线断点绑定已验证的有序列表及分段名和时间，不保存签名清单。仅忽略随请求轮换的 xcode，逐一比较路径、顺序、时间及其他参数。剩余段使用来源新返回的原始地址。
   const stable = raw
     .toString('utf8')
     .split(/\r?\n/)
@@ -156,8 +148,7 @@ async function requestPart(url: string, range: string | null, signal: AbortSigna
     })
   let response = await get(range)
   let wholeRange = false
-  // A public Migu segment may momentarily return 404 during CDN delivery.
-  // Only re-read the same, validated URI. Keep explicit seek ranges intact.
+  // 咪咕公开分段在 CDN 分发时可能暂时返回 404，仅重读同一已验证地址，保留明确的跳转范围。
   if (response.status === 404 && new URL(url).hostname === miguHost) {
     for (const wait of [200, 650]) {
       await response.body?.cancel()

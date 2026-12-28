@@ -1,5 +1,4 @@
-// The protocol owns the remote URL. Only switch the rendition of registered
-// artwork, leaving local files and unrelated query parameters alone.
+// 远程网址由协议层管理，仅切换已注册图片的规格，保留本地文件和无关查询参数。
 export function largeCover(src?: string) {
   return src && /^light:\/\/art\/[^?#]+(?:\?tile)?$/.test(src) ? src.split('?')[0] + '?large' : src
 }
@@ -8,16 +7,14 @@ export function tileCover(src?: string) {
     ? src + '?tile'
     : src
 }
-// Legacy Kuwo and 5sing entries can use HTTP-only aliases. The same
-// paths are served over TLS by their current image hosts.
+// 旧酷我和 5sing 条目可能使用仅支持 HTTP 的别名，当前图片主机通过 TLS 提供相同路径。
 function secureArtwork(src: string) {
   return src
     .replace(/^(https:\/\/img[1-4])\.kwcdn\.kuwo\.cn(\/star\/)/i, '$1.kuwo.cn$2')
     .replace(/^https:\/\/wsing\.bssdl\.kugou\.com\/([\w.-]+\.jpe?g)$/i, 'https://wsingbssdl.kugou.com/$1')
 }
 
-// Row thumbnails keep the provider URL. Grid cards and full-size artwork
-// may request larger renditions, always keeping the supplied URL last.
+// 列表缩略图沿用来源地址。网格卡片和大图可请求更大规格，始终将原始地址放在最后回退。
 export function artworkCandidates(src: string, large: boolean | 'tile') {
   src = secureArtwork(src)
   if (!large) return [src]
@@ -36,8 +33,7 @@ export function artworkCandidates(src: string, large: boolean | 'tile') {
   }
   if (u.search) return [src]
 
-  // Match only the provider's size field. A separator repeats the dimension
-  // (e.g. R300x300). Never replace a matching number in an ID or filename.
+  // 仅匹配来源的尺寸字段，分隔符后重复尺寸（如 R300x300），禁止替换 ID 或文件名中的同值数字。
   const sized = (match: RegExpExecArray | null, max = 1200, card = 500) => {
     if (!match) return [src]
     const [token, prefix, size, separator = ''] = match
@@ -78,7 +74,7 @@ export function artworkCandidates(src: string, large: boolean | 'tile') {
     original = path.slice(0, resize.index)
     const cards = sized(resize, 500)
     if (!tile) return [u.origin + original, ...cards]
-    // Some programme images do not offer the 500px transform.
+    // 部分节目图片不支持 500 像素变换。
     return cards.length > 1 ? [cards[0], u.origin + original, src] : cards
   } else if (/^vd\d*\.bdstatic\.com$/.test(host)) {
     const poster = /(\.jpe?g)@s_2,w_454,h_256,q_100$/i
@@ -93,16 +89,14 @@ export function artworkCandidates(src: string, large: boolean | 'tile') {
     original = path.replace(/^(\/view\/(?:subject|photo)\/)(?:s|s_ratio_poster|m)\/public\//, '$1l/public/')
   return original === path ? [src] : [u.origin + original, src]
 }
-// Some artwork CDNs only serve requests from their own public pages.
-// Use a fixed origin, never a full profile URL or a caller-supplied value.
+// 部分图片 CDN 仅响应来自自家公开页的请求。使用固定源站，禁止传完整资料网址或调用方指定值。
 export function avatarHeaders(src: string) {
   const host = URL.parse(src)?.hostname
   if (host?.endsWith('.doubanio.com')) return { Referer: 'https://music.douban.com/' }
   if (host === 'www.gggmusic.com' || host === 'www.hifiti.net') return { Referer: 'https://' + host + '/' }
 }
 
-// Resolve larger images only when opening a portrait. Leave unknown and
-// signed paths untouched and keep the original as the final fallback.
+// 仅打开头像时解析大图，保留未知路径和签名路径原样，并以原图作为最后回退。
 export function avatarCandidates(src: string, original?: string, large = true) {
   const preferred = avatarPicture(original)
   if (!large) return preferred && preferred !== src ? [src, preferred] : [src]
@@ -134,15 +128,14 @@ function portraitSizes(src: string) {
   if (u.href === src || avatarPicture(u.href) !== u.href) return [src]
   return [u.href, src]
 }
-// Only classify known raster signatures. Some chart CDNs return PNG or JPEG
-// with a generic download MIME type. Never pass arbitrary content through.
+// 仅识别已知位图文件头。部分榜单 CDN 使用通用下载类型返回 PNG 或 JPEG，禁止透传任意内容。
 export function rasterMime(data: Uint8Array) {
   const matches = (bytes: number[], offset = 0) => bytes.every((b, i) => data[offset + i] === b)
   if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'image/png'
   if (matches([255, 216, 255])) return 'image/jpeg'
   if (matches([82, 73, 70, 70]) && matches([87, 69, 66, 80], 8)) return 'image/webp'
 }
-// A few providers also send paths relative to their own image origin.
+// 少数来源也会返回相对于自家图片源站的路径。
 export function coverUrl(source: string | undefined, art: unknown) {
   if (typeof art !== 'string') return
   if (source === 'XM' && /^\/?(?:storages|group\d+|audio|sound|album|user|download)\/[\w./!&=~-]+$/i.test(art) && !art.includes('..'))
@@ -152,9 +145,9 @@ export function coverUrl(source: string | undefined, art: unknown) {
   if (source === 'MG' && art.startsWith('/data/oss/')) return 'https://d.musicapp.migu.cn' + art
   return art
 }
-// Imported Java collections and live results use the same provider allowlist.
+// Java 导入的合集与实时结果共用来源允许清单。
 export function picture(value: unknown) {
-  // Haokan encodes the image rendition in the path, not query arguments.
+  // 好看视频将图片规格写在路径中，查询参数不承载规格。
   if (
     typeof value === 'string' &&
     /^(?:https?:)?\/\/f7\.baidu\.com\/it\/u=\d{1,12},\d{1,12}&fm=222&app=106&f=(?:JPEG|PNG)$/.test(value)
@@ -181,7 +174,7 @@ function providerImage(value: unknown, avatar: boolean) {
       .replace(/^http:/, 'https:')
       .replace('{size}', '400')
   )
-  // QQ playlist feeds also use a shared CDN. Only map its music covers to QQ Music.
+  // QQ 歌单流也使用共享 CDN，仅把其中的音乐封面映射到 QQ 音乐。
   if (u?.hostname === 'p.qpic.cn' && /^\/music_cover\/[\w-]+\/\d+$/.test(u.pathname))
     u.hostname = 'qpic.y.qq.com'
   if (!u || u.protocol !== 'https:' || u.username || u.password || u.port) return
@@ -203,15 +196,13 @@ function providerImage(value: unknown, avatar: boolean) {
     )
   )
     return
-  // 5sing's stock playlist placeholders are not covers and their HTTP-only
-  // host cannot be used by the player. Let the normal placeholder render.
+  // 5sing 的默认歌单占位图缺少真实封面，其主机也仅支持 HTTP，交给播放器正常显示占位图。
   if (
     u.hostname === 'static.5sing.kugou.com' &&
     /^\/public\/images\/app\/(?:SC|NEW)cover@2x\.png$/i.test(u.pathname)
   )
     return
-  // QQ uses /g as a lookup endpoint. Its parameters identify the picture.
-  // Keep them on this host and route only, never for generic cover URLs.
+  // QQ 的 /g 查询接口靠参数标识图片，仅在该主机及路由保留参数，禁止推广至普通封面地址。
   if (avatar && u.hostname === 'thirdqq.qlogo.cn' && u.pathname === '/g') {
     const query = new URLSearchParams()
     for (const key of ['b', 'k', 'kti', 's', 't']) {

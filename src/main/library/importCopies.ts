@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import type { Local } from '../../shared/model'
 import type { ask } from '../decision'
 
-// Folder suffixes are hints only. Never merge by name, duration or sparse sample alone.
+// 文件夹后缀仅作提示，不得仅凭名称、时长或稀疏采样合并。
 const directory = (value:string) => value.normalize('NFC').replace(/\s*[(（][1-9]\d{0,4}[）)]$/,'')
 function copyPath(a:string,b:string) {
   const left=a.split(/[\\/]/),right=b.split(/[\\/]/)

@@ -16,7 +16,7 @@ export const miniRowSources = ['text', 'sub', 'roman'] as const
 export type MiniSource = (typeof miniRowSources)[number]
 export type MiniRow = { source: MiniSource; text: string; line: Line; next: boolean; extra: boolean }
 
-// Never reuse the previous line's translation for a missing secondary row.
+// 副行缺失时禁止沿用上一行翻译。
 type MiniRowSettings = typeof miniDisplayDefaults & { translation?: boolean; romaji?: boolean }
 
 export function miniRows(lines: Line[], index: number, prefs: MiniRowSettings) {
@@ -77,8 +77,7 @@ export function interfaceLanguage(languages: readonly string[]) {
   return 'en'
 }
 
-// Keep the stored tint in thousandths for Java imports and older profiles.
-// The slider describes how much of the native material shows through it.
+// 为兼容 Java 导入及旧配置，着色值仍按千分比保存。滑块表示原生材质透出的程度。
 export const maxGlassTint = 1000
 
 export function materialTransparency(tint: number) {
@@ -90,7 +89,7 @@ export function materialTint(transparency: number) {
 }
 
 export function materialOverlay(tint: number) {
-  // Retain one alpha step at full transparency for window hit testing.
+  // 完全透明时保留一级不透明度，确保窗口命中检测有效。
   return Math.max(100 / 255, tint / 10) + '%'
 }
 

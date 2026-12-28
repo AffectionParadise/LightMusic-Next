@@ -94,7 +94,7 @@ async function moments(id: string, signal: AbortSignal) {
   const { track } = await qqDetail(id, signal)
   const number = qqNumber(track.id)
   if (!number) throw Error('schema id')
-  // This gateway accepts at most 15 per request. NextPos is opaque.
+  // 网关每次最多接受 15 项，NextPos 须原样保留。
   const read = (LastPos: string) =>
     qqRequest(
       'music.globalComment.SongTsComment',
@@ -139,7 +139,7 @@ async function feed(signal: AbortSignal) {
   const first = await read(0)
   const rows = asRows(first.List)
   const next = qqNumber(first.FromLimit)
-  // FromLimit is an opaque position, independent of the number of cards.
+  // FromLimit 是不透明的位置标识，与卡片数无关。
   if (first.HasMore === true && next) {
     const second = await read(next).catch(() => undefined)
     signal.throwIfAborted()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Exercise the native copy event without writing to the user's clipboard.
+// 验证原生复制事件，不写用户剪贴板。
 export async function dragAndCopy(w, target, expected) {
   await target.scrollIntoViewIfNeeded()
   const { x, y, end } = await target.evaluate((el, text) => {

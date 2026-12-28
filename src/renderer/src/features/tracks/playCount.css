@@ -17,7 +17,7 @@
   stroke-width: 2;
 }
 
-/* A single lower edge for the count and the running time, clear of hover controls. */
+/* 计数与时长共用下边缘，避开悬停操作。 */
 .cover-stats {
   position: absolute;
   inset: auto 0 0;
@@ -50,7 +50,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Give the two numeric columns stable edges, even with sparse results. */
+/* 结果稀疏时两列数字也保持稳定对齐。 */
 .track[data-plays] {
   --timing-width: 128px;
 }
@@ -90,7 +90,7 @@
     display: none;
   }
 }
-/* Keep audience metrics with the identity of the recording, separate from codec specs. */
+/* 受众指标与录音身份放在一起，独立于编码参数。 */
 .playlist-meta,
 .info-audience {
   display: flex;

@@ -16,7 +16,7 @@ const track = {
   format: 'WAV',
   path: join(profile.path, 'sample.wav')
 }
-// Filtered reports require a playback event with credited listening time.
+// 筛选报告要求播放事件具有计入统计的收听时长。
 const started = new Date(Date.now() - 30_000)
 const day = Date.UTC(started.getFullYear(), started.getMonth(), started.getDate()) / 86_400_000
 const slots = { [day * 4 + Math.floor(started.getHours() / 6)]: 30_000 }

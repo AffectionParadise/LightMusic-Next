@@ -53,7 +53,7 @@ jobs:
           job=$(jq -er '.jobs[] | select(.name == "Test mac-arm64") | .id' "$RUNNER_TEMP/native.json")
           gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" |
             jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
-          # An interrupted publish can reuse an already tested Apple build for this exact revision.
+          # 发布中断后可复用同一提交已通过测试的 Apple 构建。
           if jq -e 'has("appleRun")' .github/resume-release.json >/dev/null; then
             apple=$(jq -er '.appleRun | tostring | select(test("^[0-9]+$"))' .github/resume-release.json)
             previous="repos/$GITHUB_REPOSITORY/actions/runs/$apple"
@@ -167,7 +167,7 @@ jobs:
             repo="repos/$GITHUB_REPOSITORY"
             test "$(gh api "$repo/git/ref/tags/$tag" --jq '.object.sha')" = "$SHA"
             target=(--verify-tag)
-            # A previous attempt may have finished uploading before tag creation failed.
+            # 上次创建标签失败前可能已完成上传。
             drafts="$RUNNER_TEMP/drafts.json"
             gh api "$repo/releases?per_page=100" | jq --arg tag "$tag" --arg sha "$SHA" '
               [.[] | select(.tag_name == $tag and .target_commitish == $sha and .draft and

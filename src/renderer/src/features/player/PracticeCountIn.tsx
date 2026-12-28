@@ -31,7 +31,7 @@ export function PracticeCountIn({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
       const done = Math.floor(elapsed / period)
       if (done >= beats) {
         show(0)
-        // Do not auto-resume after suspension or a long background stall.
+        // 挂起或长时间后台停顿后不自动恢复。
         if (elapsed - beats * period < 500)
           send({ type: 'playbackTools', action: 'beginPractice', value, session })
         return

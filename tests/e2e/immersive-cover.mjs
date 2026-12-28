@@ -66,8 +66,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   async function checkInterruptedReturn() {
     const arrow = w.locator('header .collapse')
     const origin = await arrow.boundingBox()
-    // Hold the real transition partway through a return to the center so even
-    // a slow runner can put its pointer on the moving button before reversing.
+    // 在回到中央的实际过渡中途暂停，让慢速测试机也能在反向前将指针移到运动中的按钮上。
     await arrow.evaluate((el) => {
       el.addEventListener('transitionrun', function hold(event) {
         if (event.propertyName !== 'left') return
@@ -91,8 +90,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
     assert.deepEqual(await arrow.boundingBox(), origin)
     await w.mouse.move(1, 1)
   }
-  // Read all properties at the same elapsed time. Sampling a fraction of each
-  // duration independently would miss a mask that finishes ahead of the arrow.
+  // 按相同已用时间读取所有属性。按各自动画时长取相同比例会漏掉早于箭头完成的蒙版。
   async function checkArrow(enabled, animated = true) {
     const frames = await w.evaluate(async (enabled) => {
       const root = document.querySelector('main')
@@ -170,7 +168,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
     )
     if (shot && zoom === 1) await snap(shot)
     if (shot && zoom !== 1) {
-      // Capture the whole native surface. Playwright clips a zoomed page to CSS pixels.
+      // 捕获完整原生表面，Playwright 会按 CSS 像素裁剪缩放后的页面。
       const image = await app.evaluate(async ({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main'))
         const bitmap = await win.webContents.capturePage()
@@ -238,7 +236,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
     assert.deepEqual(result.issues, [], width + '×' + height + ': ' + JSON.stringify(result.issues))
     assert.equal(result.twoColumns, width / zoom >= 868)
     if (shot === 'immersive-reference') {
-      // In this gradient fixture a hard vertical seam is visible as a one-pixel jump.
+      // 渐变样本中的垂直接缝表现为单像素突变。
       const jump = await app.evaluate(async ({ BrowserWindow }, edge) => {
         const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main'))
         const height = win.getContentSize()[1]
@@ -356,8 +354,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await click('设置')
   const pref = w.locator('[data-pref="immersiveCover"] input')
   assert.ok(await pref.isChecked())
-  // This controlled checkbox reflects the settings IPC response, which can
-  // arrive after Playwright's synchronous post-click check.
+  // 受控复选框反映设置 IPC 应答，可能晚于 Playwright 点击后的同步检查。
   await pref.click()
   await page.waitFor({ state: 'detached' })
   assert.equal(await pref.isChecked(), false)
@@ -392,7 +389,7 @@ async function checkPhotoViewer(w, cover) {
   assert.ok(blank < (await image.boundingBox()).x)
   await w.mouse.click(x, y)
   await w.mouse.click(blank, y, { button: 'right' })
-  // Press and release can share the stage as their nearest common ancestor.
+  // 按下和释放的最近公共祖先可能是舞台。
   for (const [from, to] of [[x, blank], [blank, x], [blank, blank + 30]]) {
     await w.mouse.move(from, y)
     await w.mouse.down()

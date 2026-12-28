@@ -23,8 +23,7 @@ function splitNames(name: string, source?: string) {
   return artistNames(name)
 }
 
-// Only project remote display fields. Keep the original provider data, file
-// tags, listening events and download records intact.
+// 仅映射远端展示字段，保留来源原数据、文件标签、收听事件和下载记录。
 export function catalogueLabels<T extends CreditTrack>(t: T): T {
   if (!t.source || sourceIndex(t.source) < 0) return t
   const raw = displayText(t.artist)
@@ -32,8 +31,7 @@ export function catalogueLabels<T extends CreditTrack>(t: T): T {
   let credits = t.credits?.flatMap(({ name, id }): Credit[] => {
     const label = displayText(name)
     if (!label) return []
-    // Older Kuwo rows stored the entire string against just the lead ID.
-    // A Migu aggregate ID, in contrast, does not identify either performer.
+    // 酷我旧记录可能将完整署名关联至主唱 ID，咪咕的组合 ID 则不能标识其中任一表演者。
     if (performer && (t.source === 'KW' || (t.source === 'MG' && label.includes('、'))))
       return splitNames(label, t.source).map((part, i, all) => ({
         name: part, id: all.length === 1 || (t.source === 'KW' && !i) ? id : undefined
@@ -41,8 +39,7 @@ export function catalogueLabels<T extends CreditTrack>(t: T): T {
     return [{ name: label, id }]
   }).slice(0, 30)
   const names = performer ? splitNames(raw, t.source) : [raw]
-  // A provider may have supplied IDs for only a subset of the byline.
-  // Keep all names but do not infer any missing IDs from their positions.
+  // 来源可能只给部分署名提供 ID，保留所有名称，禁止按位置推断缺失 ID。
   if (credits?.length && names.length > credits.length &&
       credits.every(c => names.includes(c.name))) {
     credits = matchNames(names, credits)
@@ -58,8 +55,7 @@ function matchNames(names: string[], credits: Credit[]) {
   })
 }
 
-// A history or download snapshot can survive a library edit or even removal.
-// Match individual names, never indexes, and never borrow IDs across sources.
+// 曲库编辑甚至移除后，历史和下载快照仍可能存在。逐一匹配姓名，禁止按索引或跨来源借用 ID。
 export function savedCredits(row: CreditTrack & { id: string }, current?: Track): CreditTrack {
   const same = current?.id === row.id && (current.source || '') === (row.source || '')
   const saved = catalogueLabels({
@@ -120,7 +116,7 @@ export function creditLinks(t: CreditTrack) {
   return { artists, album, person }
 }
 
-// The mini player and island send a slot, never a URL or a catalogue request.
+// 迷你播放器和音乐岛只发送槽位，禁止发送网址或目录请求。
 export function creditAt(t: CreditTrack, slot: number) {
   if (!Number.isSafeInteger(slot) || slot < -1 || slot >= 30) return
   const { artists, album } = creditLinks(t)
@@ -128,7 +124,7 @@ export function creditAt(t: CreditTrack, slot: number) {
   if (item?.name && !['—', '-'].includes(item.name)) return item.target
 }
 
-// Auxiliary windows need the label and whether clicking searches, not provider IDs.
+// 辅助窗口只需显示名称及点击能否搜索，无需来源 ID。
 export function creditLabels(t: CreditTrack) {
   const { artists, person } = creditLinks(t)
   return artists.slice(0, 30).map(({ name, id }) => ({ name, direct: !!id, person }))

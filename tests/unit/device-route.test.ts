@@ -66,7 +66,7 @@ it('follows the physical default through group renumbering and incomplete enumer
     await vi.advanceTimersByTimeAsync(1000)
   }
   expect(outputEvent).not.toHaveBeenCalled()
-  // Two outputs on the same adapter can have identical labels.
+  // 同一适配器的两个输出可能同名。
   publish('b', 'restored')
   await vi.advanceTimersByTimeAsync(1000)
   expect(outputEvent).toHaveBeenCalledExactlyOnceWith('default', 'exclusive:')

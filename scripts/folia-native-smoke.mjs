@@ -1,4 +1,4 @@
-// Child of folia-native.mjs. Never load the DLL into the process that removes its directory.
+// 由 folia-native.mjs 派生，避免清理目录的进程加载其中的 DLL。
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'

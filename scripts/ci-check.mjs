@@ -38,8 +38,7 @@ async function run(command) {
 await run('npm ci --no-audit --no-fund')
 await run('npm run typecheck')
 if (key === 'linux-x64') await run('npm run test:release-notes')
-// Keep DSP and the other CPU-heavy suites from starving each other
-// on the shared Intel macOS runner. Run the same suite with its usual deadlines.
+// 共享的 Intel macOS 执行器上错开 DSP 与其他高负载测试，保持原用例及超时。
 await run(key === 'mac-x64' ? 'npm test -- --maxWorkers=2' : 'npm test')
 if (key === 'win-x64') {
   await run('npm run lint')
@@ -48,8 +47,7 @@ if (key === 'win-x64') {
   await run('pwsh -NoProfile -File tests/integration/clean-dist.ps1')
 }
 await run('npm run dist:' + key.split('-')[0])
-// A hidden Linux window suspends UI clock and spectrum updates. Show it only
-// inside the private Xvfb display so LX can verify the rendered 440 Hz signal.
+// Linux 隐藏窗口会暂停界面时钟和频谱更新，仅在私有 Xvfb 中显示，让 LX 验证渲染出的 440 Hz 信号。
 const display = process.platform === 'linux' ? 'xvfb-run -a env LIGHTMUSIC_TEST_WINDOWS=visible ' : ''
 await run(display + 'node tests/integration/platform.mjs')
-if (key === 'win-x64') await run('node scripts/source.mjs') // Validate source packaging separately from binary assets.
+if (key === 'win-x64') await run('node scripts/source.mjs') // 源码归档和二进制资源分别验证。

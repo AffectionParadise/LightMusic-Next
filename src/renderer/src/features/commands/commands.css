@@ -273,7 +273,7 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   background-color: var(--preview-fill);
   border-radius: 11px;
 }
-/* The previous keyboard row can still be easing in when the pointer takes over. */
+/* 指针接管时上一键盘选中行可能仍在缓动。 */
 main .command-list:has(> .picker-highlight) [data-command][aria-selected] {
   background: transparent;
   transition: none;
@@ -387,7 +387,7 @@ main .command-list:has(> .picker-highlight) [data-command][aria-selected] {
   }
 }
 
-/* Preserve the result list, including an entire keyboard target, when the
+/* 快捷键图例和分类栏争用高度时，结果列表至少保留一个完整键盘目标。 */
    keyboard legend and the category rail compete for vertical space. */
 @media (max-height: 360px) {
   dialog.command-palette {

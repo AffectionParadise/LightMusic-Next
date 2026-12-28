@@ -20,7 +20,7 @@ import type { LyricsData } from './lyricFormats'
 import { bookText } from './songBooks'
 
 export { decodeLyrics, lyricQuality, lyricExtensions }
-// Import-only extensions never enter the download suffix allowlist.
+// 仅供导入的扩展名不能加入下载后缀允许清单。
 export const songFileExtensions = [...songExtensions, ...manualLyrics, 'yaml', 'yml', legacyLyric]
 
 type ImportTiming = {
@@ -121,14 +121,13 @@ export async function readLyrics(
   const encoding =
     options.encoding && captionEncodings.includes(options.encoding) ? options.encoding : 'auto'
   const fps = options.fps && options.fps >= 1 && options.fps <= 240 ? options.fps : 25
-  // Import overrides must not flatten a native vocal or annotation track.
+  // 导入覆盖不得合并原生声部或注解轨。
   const content =
     encoding === 'auto' || !captions || ['mid', 'kar', 'midi'].includes(format)
       ? buffer
       : Buffer.from(new TextDecoder(encoding).decode(buffer))
   let original: LyricsData | undefined
-  // A collection must never fall through to a general caption reader or
-  // persist another song's text in the selected track's source.
+  // 合集不能落入通用字幕读取器，避免将其他歌曲文本写进所选曲目的来源。
   if (['xml', 'txt', 'json', 'csv', 'tex'].includes(format)) {
     const selected = bookText(decode(content).replace(/\r\n?/g, '\n').trim(), format, title)
     if (selected) return { ...selected, format, sourceText: selected.lyric }
@@ -189,8 +188,7 @@ export async function readLyrics(
       return asLyrics(converted.cues)
     }))
   if (data.graphic) return { ...data, format: 'cdg' }
-  // Generic document readers can salvage text but miss a project clock.
-  // Probe the bounded subtitle engine only for likely timed documents.
+  // 通用文档读取器能恢复文本但可能遗漏工程时钟，仅对疑似带时间轴的文档限量探测字幕引擎。
   if (
     (lyricQuality(data) === 1 || (format === 'txt' && /^\{QTtext\}/i.test(decode(content)))) &&
     ((format === 'txt' &&
@@ -224,7 +222,7 @@ export async function sidecar(
   preference = ''
 ) {
   const stem = path.slice(0, path.length - extname(path).length)
-  // Enumerate once. A directory can contain multiple encodings of the same lyrics.
+  // 一次枚举即可，目录内可能有同一歌词的多种编码。
   const dir = dirname(path),
     prefix = basename(stem) + '.'
   const names = new Map<string, string>()
@@ -270,7 +268,7 @@ export async function sidecar(
     if (legacy && (!data || lyricQuality(legacy) > lyricQuality(data))) data = legacy
   }
   signal?.throwIfAborted()
-  // Choose the main clock first. Companion files also work with embedded lyrics.
+  // 先选主时间轴，内嵌歌词也可搭配外置文件。
   if (embedded && (!data || lyricQuality(data) < (preference ? 2 : 3))) {
     const tag = await embedded()
     if (tag && (!data || lyricQuality(tag) > lyricQuality(data))) data = tag

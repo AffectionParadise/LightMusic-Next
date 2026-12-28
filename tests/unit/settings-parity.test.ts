@@ -170,7 +170,7 @@ it.each(keys)('accepts and restores %s, with Chinese and English help', (key) =>
   expect(value).toBeDefined()
   expect(value).not.toEqual(defaults[key])
   const before = structuredClone(prefs)
-  // Effect parameters and the AI connection have dedicated renderer commands.
+  // 音效参数和 AI 连接各有专用渲染命令。
   const request = key === 'foliaProfiles'
     ? { type: 'effectProfile', mode: 'sonnet', payload: JSON.stringify(alternate.foliaProfiles?.sonnet) }
     : key.startsWith('foliaAi')
@@ -229,8 +229,7 @@ it.each(Object.keys(connectionDefaults) as (keyof ConnectionOptions)[])('validat
 it('persists all preferences through the real library serializer together', () => {
   const dir = mkdtempSync(join(tmpdir(), 'prefs-'))
   const lib = new Library(dir)
-  // Submit all shortcuts together and validate the FIR delay against the
-  // new taps. Otherwise an ignored write could pass the round-trip check.
+  // 一次提交全部快捷键，并按新抽头数验证 FIR 延迟，否则被忽略的写入可能误过往返检查。
   const patch = Object.fromEntries(keys.map((k) => [k, alternative(k)]))
   update(lib.s.prefs, patch)
   for (const k of keys) expect(lib.s.prefs[k], k).toEqual(patch[k])

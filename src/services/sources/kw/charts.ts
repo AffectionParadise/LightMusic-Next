@@ -42,7 +42,7 @@ export async function chartMenu(signal: AbortSignal) {
     const row = rows.get(kwId(preview.id))
     if (!row) continue
     row.pic ||= preview.pic
-    // Homepage previews are short samples. Their counts do not describe a full chart.
+    // 首页仅提供简短预览，计数不能代表完整榜单。
     row.preview = rowsOf(preview.musicList)
       .filter(current)
       .map((t) => clean(t.name))
@@ -59,7 +59,7 @@ export async function chartMenu(signal: AbortSignal) {
   ])
 }
 
-// Keep duplicate playlist positions, but never guess which recording to patch.
+// 保留歌单中的重复位置，禁止猜测需要修复的录音。
 export function repairRows(songs: Local[], original: Row[], candidates: Row[]) {
   const byId = new Map<string, Row>()
   const excluded = new Set<string>()
@@ -139,6 +139,6 @@ export async function chartPage(id: string, page: number, signal: AbortSignal) {
       budget.throwIfAborted()
       repairRows(result.songs, rows, asRows(response.musicList))
     })
-  // The PC endpoint returns an empty object beyond the last page.
+  // PC 接口在末页以后返回空对象。
   return playlistPage(result, page, data.num, rows.length)
 }

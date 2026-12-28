@@ -12,7 +12,7 @@ const playlistActions = [
   ['insertPlaylist', 'playlistNext', '下一首播放歌单', 'Play playlist next']
 ] as const
 
-// Exact matches sort first, but the user can still choose between same-name playlists.
+// 精确匹配优先，仍允许在同名歌单中选择。
 function matching(rows: Action[], text: string) {
   const query = text.normalize('NFKC').trim().toLowerCase()
   if (!query) return rows

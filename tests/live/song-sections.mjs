@@ -1,4 +1,4 @@
-// No playback requests. --compare also reads public timed lyrics in memory.
+// 不请求播放。启用 --compare 还会在内存读取公开定时歌词。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const dev = await createServer({
@@ -31,7 +31,7 @@ try {
         console.log(source, parts)
         assert.ok(parts.every((part) => ['chorus', 'climax', 'vocal'].includes(part.kind)))
         if (kind === 'no-audition') {
-          // This recording has only a listening range and no musical markers.
+          // 该录音仅有收听范围，无音乐标记。
           assert.deepEqual(parts, [])
           return
         }
@@ -49,8 +49,7 @@ try {
       }
     })
   )
-  // Hide the reference time from the estimator. These are source recordings,
-  // including different releases of the same song, not a representative corpus.
+  // 不向估计器提供参考时间。样本为来自各来源的录音，含同曲不同发行版，不代表整体分布。
   if (process.argv.includes('--compare')) {
     const { parseLyric } = await dev.ssrLoadModule('/src/core/lyrics.ts')
     const { lyricRepeats, estimatedChorus } = await dev.ssrLoadModule('/src/core/chorus.ts')

@@ -5,8 +5,7 @@ import { ClearField } from '../../ui/Inputs'
 import { Reveal, DisclosureLabel } from '../../ui/Disclosure'
 import './contributors.css'
 
-// Credit a work by its manifest ID. The same pen name can appear on several
-// projects. No login, remote profile lookups or downloaded avatars.
+// 按清单编号标记作品，同一笔名可参与多个项目。无需登录、查询远端资料或下载头像。
 const authors=import.meta.glob<string>('../../../../../third-party/folia/mods/community/*/mod.json',{
   eager:true,import:'author'
 })

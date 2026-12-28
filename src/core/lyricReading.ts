@@ -7,8 +7,7 @@ export type ReadingLine = Line & { singer?: 'male' | 'female' | 'both' }
 type Display = Pick<Prefs, 'translation' | 'romaji' | 'lyricHideOriginal' | 'lyricReadingFirst'>
 const singerTag = /^\p{Script=Han}[:：]$/u
 
-// Some word-timed files put a singer cue on its own timestamp. A complete
-// pair of plain labels is required. Never reinterpret authored vocal parts.
+// 部分逐字文件给歌手提示单独计时，仅接受成对的普通标签，保留作者指定的声部。
 function singerAt(lines: Line[], index: number): ReadingLine['singer'] {
   const tag = lines[index]
   const match = /^([男女合])[:：]$/u.exec(tag.text)
@@ -50,7 +49,7 @@ export function duetLines(lines: Line[]): ReadingLine[] {
   return result
 }
 
-// Delay only the visual handoff. Both singers still use their source word times.
+// 仅延迟视觉切换，两位歌手仍使用各自原始逐字时间。
 export function duetDelay(lines: ReadingLine[], index: number, hold?: number, duration?: number) {
   const line = lines[index]
   const previous = lines[index - 1]
@@ -72,8 +71,7 @@ export function lyricLoadState(s: Pick<State, 'loadingLyrics' | 'lyricLookup'>, 
   return 'empty'
 }
 
-// Decide independently for each voice. Keep the source cue intact for copy,
-// edits, desktop rendering, and the original seek target.
+// 逐声部独立判断，保留源提示供复制、编辑、桌面显示和原位置跳转。
 export function lyricTracks(line: Line, prefs: Display): LyricTrack[] {
   if (line.kind === 'instrumental') return ['text']
   const tracks: LyricTrack[] = []
@@ -101,8 +99,7 @@ export function timingMode(
   return 'line'
 }
 
-// A short singer tag can be a separate timed row just before the vocal.
-// Move once to the phrase while keeping each row's own clock and seek target.
+// 短歌手标签可能单独计时并紧邻演唱前。一次滚到乐句，保留各行时钟和跳转目标。
 export function lyricScrollTarget(lines: Line[], anchor: number, tail: number) {
   const tag = lines[anchor]
   const phrase = lines[anchor + 1]
@@ -117,13 +114,13 @@ export function lyricScrollTarget(lines: Line[], anchor: number, tail: number) {
     lines[anchor - 1]?.time === tag.time ||
     lines[anchor + 2]?.time === phrase.time
   ) return anchor
-  // Compare the source's integer milliseconds, including abutting word ends.
+  // 比较源数据的整数毫秒，包括紧邻的词尾时间。
   const gapMs = Math.round((phrase.time - tag.time) * 1000)
   const end = Math.max(tag.endTime ?? tag.time, ...tag.words.map(w => w.endTime))
   return gapMs > 0 && gapMs <= 70 && Math.round((end - phrase.time) * 1000) <= 0 ? anchor + 1 : anchor
 }
 
-// Invisible instrumental placeholders must not dim the next readable line.
+// 不可见的器乐占位不能让下一可读行变暗。
 export function lyricDepths(lines: Line[], focus: Set<number>) {
   const depths = new Uint8Array(lines.length).fill(4)
   for (const start of focus) {
@@ -142,8 +139,7 @@ export function lyricDepths(lines: Line[], focus: Set<number>) {
 
 export type Band = { top: number; bottom: number }
 
-// Use the normal fade margins when possible. On a short stage give them
-// back before allowing a singing line to leave the viewport.
+// 优先保留正常渐隐边距，舞台较矮时先回收边距以保持演唱行可见。
 export function lyricPosition(height: number, preferred: number, first: Band, last: Band, margin = 0.23) {
   const span = last.bottom - first.top
   const top = span <= height ? first.top : last.top
@@ -153,7 +149,7 @@ export function lyricPosition(height: number, preferred: number, first: Band, la
   const upper = top - inset
   return {
     scroll: Math.max(0, Math.min(upper, Math.max(lower, preferred))),
-    // A small guard protects glyphs during lift and subpixel rounding.
+    // 为字形上浮和亚像素舍入预留少量空间。
     fade: Math.max(0, Math.min(height * 0.21, inset - 8))
   }
 }

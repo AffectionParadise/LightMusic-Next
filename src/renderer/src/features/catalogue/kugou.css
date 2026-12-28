@@ -65,7 +65,7 @@
   display: none;
 }
 
-/* Reserve the row before opening. Changing width mid-toggle moved the
+/* 展开前预留整行，避免过渡中变宽导致按钮偏离搜索框及收起文字换行。 */
    trigger away from the search field and rewrapped the closing text. */
 .kg-extras > details,
 .kg-extras > [role='status']:has(> details) {

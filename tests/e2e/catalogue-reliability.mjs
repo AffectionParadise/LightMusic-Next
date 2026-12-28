@@ -1,4 +1,4 @@
-// Default: catalogue fixtures. --live: real Haokan share-link routing, metadata only.
+// 默认使用目录样本。传入 --live 走真实好看分享链接路由，仅取元数据。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

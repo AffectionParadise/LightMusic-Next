@@ -5,8 +5,7 @@ import type { Frame } from './chorus'
 import type { Range } from './chorusLyrics'
 
 type Frames = (Frame | undefined)[]
-// Durations inside the scan are in half-second frames. Keep only prefix
-// sums for a single delay, not a full track-by-track similarity matrix.
+// 扫描按半秒帧计时，每次仅保存一个延迟的前缀和，避免全曲相似度矩阵。
 function integral(values: number[]) {
   const out = new Float64Array(values.length + 1)
   for (let i = 0; i < values.length; i++) out[i + 1] = out[i] + (values[i] ?? 0)
@@ -19,9 +18,7 @@ function mean(sum: Float64Array, i: number, count: number) {
 function describe(frames: Frames, bands: number) {
   const n = frames.length
   const spectrum = Array.from({ length: bands }, (_, k) => integral(frames.map((x) => x?.shape[k] ?? 0)))
-  // Subtract the local ten-second timbre in each frequency band. Two
-  // performances can have different accompaniment and mastering. A held
-  // chord without spectral motion should contribute almost no evidence.
+  // 逐频带减去局部十秒音色，容纳伴奏和母带差异。频谱不变的持续和弦应几乎不计分。
   const moving = frames.map((x, i) => {
     if (!x) return
     const from = Math.max(0, Math.min(i - 10, n - 20))
@@ -31,9 +28,7 @@ function describe(frames: Frames, bands: number) {
     for (let k = 0; k < bands; k++) a[k] /= norm
     return a
   })
-  // A robust loudness reference prevents a single peak from changing the
-  // score of the whole song. Blend in the upper third of the log spectrum
-  // to locate changes in instrumentation even on compressed recordings.
+  // 用稳健的响度基准避免单峰改变全曲得分。混入对数频谱上三分之一，识别压缩录音中的配器变化。
   const db = frames.map((f) => f?.energy ?? 0)
   const peak = db.slice().sort((a, b) => a - b)[Math.floor(0.87 * n)]
   const energy = integral(db.map((e) => Math.max(e - peak, -12)))
@@ -72,13 +67,10 @@ export function recurringAudio(
   const corr = new Float64Array(n + 1)
   const average = (i: number, len: number) => (corr[i + len] - corr[i]) / len
   const loops = frames.map((_, k) => loop(k))
-  // A changed lead-in can mask the short cycle at the opening.
-  // Inspect both sides of the anchor. Entering on the last bars of
-  // a loop should not allow it through when the instrumentation changes.
+  // 引入变化可能掩盖开头短循环。检查锚点两侧，防止从循环末几小节进入时因配器变化而误判。
   const blocked = (k: number) => loops[k] || loops[k - 6] || loops[k - 12] || loops[k + 6] || loops[k + 12]
   const holes = integral(Array.from(frames, (x) => (x ? 0 : 1)))
-  // A short pair needs stronger support than a long match. Apply the
-  // higher threshold after checking for the shared pickup.
+  // 短配对须更强依据，检查共同弱起后再提高阈值。
   let best = 2.35
   let winner: Range[] = []
   function compare(gap: number) {
@@ -93,9 +85,7 @@ export function recurringAudio(
   for (let gap = Math.max(32, Math.round(n * 0.15)); gap < Math.min(n - 30, n * 0.8); gap++) {
     const limit = n - gap
     compare(gap)
-    // Require both halves of the opening to match. Prefer an entrance
-    // after a verse and a second performance after another full section.
-    // Score plausible first occurrences by position only after requiring a match.
+    // 开头前后半段都须匹配。优先选择主歌后开始且隔一完整段再现的组合，确认匹配后再按位置评价首现。
     const last = Math.min(Math.floor(0.6 * n), limit - 30)
     for (let i = 10; i <= last; i++) {
       const b = i + gap
@@ -110,9 +100,7 @@ export function recurringAudio(
         Math.abs(0.3 - i / n) * 5.4 -
         Math.abs(0.39 - gap / n) * 2.3 -
         Math.max(0, i / n - 0.44) * 32
-      // Score every possible release up to 66 s instead of stopping at
-      // the first changed word or drum fill. Do not join across missing
-      // audio, or let the start of the second take overlap the first.
+      // 对 66 秒内所有可能终点计分，允许途中换词或鼓花。不可跨缺失音频，第二段不得与首段重叠。
       const maxLength = Math.min(132, limit - i - 4, gap - 3)
       for (let len = 26; len <= maxLength; len += 2) {
         const j = i + len
@@ -138,8 +126,7 @@ export function recurringAudio(
     }
   }
   if (!winner.length) return winner
-  // The local mean also moves just outside a loud phrase. Snap to a
-  // sharp, sustained edge only if both performances have the same step.
+  // 响亮乐句外沿的局部均值也会变化，仅在两段都有相同阶跃时吸附至持续的陡变边缘。
   const [a, b] = winner
   const gap = Math.round((b.start - a.start) * 2)
   const energy = integral(frames.map((x) => x?.energy ?? 0))
@@ -160,9 +147,7 @@ export function recurringAudio(
   compare(gap)
   let start = edge(a.start * 2, 1)
   let end = edge(a.end * 2, -1)
-  // A changed opening may leave only a short highly correlated suffix.
-  // Restore the pickup only at a joint rise in both performances. For
-  // long phrases require a continuous match up to a distinct boundary.
+  // 开头改变可能仅余短尾高相关。两段同步增强才恢复弱起，长乐句还须连续匹配到清晰边界。
   const short = end - start < 38 && start + gap + 24 <= n
   for (let i = Math.max(12, start - (short ? 36 : 52), end - 128, end - gap + 3); i <= start - 14; i++) {
     if (blocked(i) || blocked(i + gap)) continue
@@ -182,8 +167,7 @@ export function recurringAudio(
     }
   }
   if (best < 2.6 && end - start < 40) return []
-  // A fade in the reprise can keep energy high after the first take
-  // has ended. Trim a trailing mismatch back to a confirmed phrase.
+  // 再现的淡出可能在首段结束后仍有较高能量。把失配尾部回退到已确认的乐句。
   if (b.end * 2 > n * 0.92 && end - start >= 60) {
     for (let i = end - 20; i < end - 7; i++) {
       if (i < start + 28) continue

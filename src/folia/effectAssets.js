@@ -4,8 +4,7 @@ import { getCustomCappellaEmojiPack } from '@/services/cappellaEmojiPack'
 import { getCustomCappellaAvatar } from '@/services/cappellaAvatarPack'
 import { getMonetPortraitImage } from '@/services/monetPortraitImage'
 
-// Each sandbox has its own blob URL table. Share only an invalidation signal,
-// never file paths, across the inspector, preview and active stage.
+// 各沙箱独立管理对象网址，编辑器、预览和舞台间只同步失效信号，不传文件路径。
 export function useEffectAssets(mode, inspector = false) {
   const [assets, setAssets] = useState({})
   useEffect(() => {

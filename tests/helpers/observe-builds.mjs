@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 
-// Do not inspect process output, record command lines or interrupt other builds.
-// Check the samples bracketing the entire operation, including both endpoints.
+// 禁止检查进程输出、记录命令行或打断其他构建。检查涵盖整个操作的样本，含首尾端点。
 export function observeBuilds() {
   const monitor = spawn('pwsh.exe', [
     '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./build-guard.ps1', import.meta.url))

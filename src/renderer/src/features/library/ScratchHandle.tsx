@@ -5,8 +5,7 @@ import { scratchpadCommands } from '../commands/collectionCommands'
 import type { PaletteContext } from '../commands/playerCommands'
 import './scratchHandle.css'
 
-// Read selection when the popup mounts. A selection can change without a
-// parent render, and the clock can be stopped while browsing.
+// 弹窗挂载时读取选区，选区可能独立于父组件渲染而变化，浏览时播放时钟也可能停止。
 function ScratchChoices({ ctx }: { ctx: PaletteContext }) {
   const { en } = ctx
   const { actions, track, saved, count, selected } = scratchpadCommands(ctx)
@@ -74,7 +73,7 @@ export function ScratchHandle({ ctx }: { ctx: PaletteContext }) {
   return <div className="scratch-edge">
     <div className="scratch-position" style={{ top: s.prefs.scratchPosition + '%' }}
       onPointerDown={e => {
-        // Menu content is portalled but still bubbles through the React tree.
+        // 菜单虽通过传送门渲染，事件仍沿 React 树冒泡。
         if (!e.isPrimary || e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return
         moved.current = false
         const handle = e.currentTarget.querySelector('button')

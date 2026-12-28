@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 
-// Check the actual PNGs used by the Windows shell. Tile colors here are
-// representative samples of the normal and hovered Explorer backgrounds.
+// 检查 Windows 外壳实际使用的 PNG。此处卡片颜色取资源管理器常态和悬停背景的代表色。
 async function verifyPalette(app) {
   const luminance = (rgb) =>
     rgb.reduce((sum, value, index) => {
@@ -28,8 +27,7 @@ async function verifyPalette(app) {
         paths.map((path) => {
           const icon = nativeImage.createFromPath(path)
           if (icon.isEmpty()) return null
-          // The resize filter sharpens the outermost opaque pixels. Compare
-          // the original paints, then measure the resized glyph separately.
+          // 缩放滤镜会锐化最外层不透明像素。先比对原绘制，再单独测量缩放后的字形。
           const opaque = (pixels) => {
             const colors = []
             for (let i = 0; i < pixels.length; i += 4) {
@@ -68,8 +66,7 @@ async function verifyPalette(app) {
 export async function checkTaskbar({ app, w, win, send, settings, manual, focusOnly }) {
   assert.equal(process.platform, 'win32')
   const palettes = await verifyPalette(app)
-  // Check the actual shell preference independently of the app's native
-  // binding. AppsUseLightTheme can have the opposite value on Windows.
+  // 绕开应用原生绑定独立检查系统外壳偏好。Windows 的 AppsUseLightTheme 可能与其相反。
   const preference = spawnSync(
     join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe'),
     [
@@ -82,8 +79,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   ).stdout?.match(/SystemUsesLightTheme\s+REG_DWORD\s+0x([01])\b/i)
   const highContrast = await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseHighContrastColors)
   const expectedTheme = preference && !highContrast ? (preference[1] === '0' ? 'dark' : 'light') : undefined
-  // Forward every call to Electron. Retain the registered callbacks so that
-  // tests exercise the same commands without sending input to Explorer.
+  // 向 Electron 转发每个调用。保留注册回调，使测试无需向资源管理器输入即可验证同一命令。
   async function watch(window) {
     await window.evaluate((win, trace) => {
       const set = win.setThumbarButtons.bind(win)
@@ -168,8 +164,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   const initial = await verify(win, en)
   await settings({ language: 'zh' })
   assert.equal(await verify(win, zh), initial)
-  // Windows can keep the last window focused even when minimized. Give
-  // focus a separate, observable destination in our own isolated process.
+  // Windows 可能在末个窗口最小化后仍保留其焦点。为焦点提供隔离进程内另一个可观察目标。
   const witness = await app.evaluateHandle(async ({ BrowserWindow }) => {
     const probe = new BrowserWindow({
       title: '轻音 · 焦点记录',
@@ -301,8 +296,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   }
   await wait('B', true)
   console.log('PASS 24 rapid bidirectional skips and 24 play/pause clicks, every session, glyph and label')
-  // These are injected lifecycle notifications, independent of the real
-  // Windows lock/unlock and Explorer clicks in --manual.
+  // 此处注入生命周期通知，与 --manual 的真实 Windows 锁定、解锁和资源管理器点击分开。
   for (const sequence of [
     ['lock-screen', 'unlock-screen'],
     ['suspend', 'resume'],
@@ -400,7 +394,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     await call(win, 1)
     await wait('B', false)
   }
-  // Reverse the transition before the 230 ms crossfade can finish.
+  // 在 230 毫秒交叉淡化完成前反向。
   for (let i = 0; i < 3; i++) {
     await send({ type: 'mini' })
     await send({ type: 'main' })

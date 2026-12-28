@@ -16,7 +16,7 @@ const image = (name, svg) => ({
   src: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 })
 
-// Read imports rather than strings in comments, and check the actual JSX props, including aliases.
+// 读取真实导入，排除注释字符串，并检查 JSX 实际属性和别名。
 function libraryIcons() {
   const names = new Set()
   for (const file of list('src/renderer/src', /\.tsx?$/)) {
@@ -87,8 +87,7 @@ export function projectArtwork() {
 }
 
 export async function verifySheet(w, out, name, icons, background, foreground, signatures) {
-  // Capture at most a 12-row 1x surface worth of physical pixels per page.
-  // The inventory and signature map still span all pages and libraries.
+  // 每页最多采集原倍率 12 行表面的物理像素。清单和特征映射仍覆盖所有页面与图标库。
   const rowsPerPage = await w.evaluate(() => Math.max(1, Math.floor(12 / Math.max(1, devicePixelRatio ** 2))))
   const pageSize = 8 * rowsPerPage
   const rows = []
@@ -181,7 +180,7 @@ export async function verifySheet(w, out, name, icons, background, foreground, s
             if (name === 'pauseSolid' && (alpha(7, 12) < 240 || alpha(12, 12) || alpha(17, 12) < 240))
               throw Error('Pause bars merged or missing at ' + size)
             if (skip) {
-              // Sample the triangle, the clear gap and the end bar in either direction.
+              // 双向采样三角形、透明间隙和末端竖条。
               const sample = (x) => alpha(name === 'nextSolid' ? x : 24 - x, 12)
               if (sample(10) < 240 || sample(16.6) > 20 || sample(19.2) < 180)
                 throw Error(name + ': triangle and end bar merged or missing at ' + size)

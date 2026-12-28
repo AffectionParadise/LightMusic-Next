@@ -1,5 +1,4 @@
-// Run after npm run build. A physical Apple Silicon pass requires the explicit
-// --apple-silicon guard. Hosted Apple guests are only additional coverage.
+// 在 npm run build 后运行。Apple Silicon 实机验收须显式传入 --apple-silicon，托管虚拟机仅作补充。
 import { _electron as electron } from 'playwright'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync, openSync, closeSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,8 +14,7 @@ const duration = Math.ceil(minutes * 60) + 150
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
-// Stream the fixture into the temp file so a long run does not allocate
-// a session-sized audio buffer in the test driver.
+// 流式写入临时样本，避免长测时为整场音频分配内存。
 const wave = guideWave(1)
 const pcm = wave.subarray(44)
 wave.writeUInt32LE(36 + pcm.length * duration, 4)
@@ -126,8 +124,7 @@ try {
   const host = await root.contentFrame()
   const session = (await state()).session
   await host.locator('#stage[data-mode=partita]').waitFor()
-  // Some macOS builds place the stage in the player's renderer. Select
-  // the actual stage document even when both frames share a CDP target.
+  // 部分 macOS 构建将舞台与播放器放在同一渲染进程。即使共用 CDP 目标也要选择实际舞台文档。
   let dev
   try {
     dev = await page.context().newCDPSession(host)
@@ -160,12 +157,11 @@ try {
     return Math.round(performance.now() - start)
   }
 
-  // Count frames with actual WebGL2 draws separately from animation callbacks.
+  // 真实 WebGL2 绘制帧与动画回调分别计数。
   const road = 'mod:lizi-559-highway:stage'
   await ready(road, 0)
-  // Chromium may swap the temporary about:blank target when the sandboxed
-  // srcdoc gets its own renderer. Install the counter in the live canvas
-  // document, after the visualizer has replaced the provisional frame.
+  // 沙箱 srcdoc 独立渲染时 Chromium 可能更换临时 about:blank 目标。待可视化视图替换临时帧后，
+  // 在实际画布文档安装计数器。
   const canvas = host.frameLocator('iframe').first().locator('canvas').first()
   await canvas.waitFor({ state: 'attached' })
   console.log('::notice title=Playback::embedded canvas mounted')
@@ -240,8 +236,7 @@ try {
   void sampleLoad()
   const startTime = (await state()).time
   let previous = startTime
-  // Count long frames independently of the app's own statistics. The native
-  // audio position must continue advancing even during a slow first mount.
+  // 独立于应用统计长帧。即使首次挂载缓慢，原生音频位置也应继续前进。
   await host.evaluate(() => {
     window.frameGaps = []
     let last = 0
@@ -271,7 +266,7 @@ try {
     for (const mode of modes) {
       const ms = await ready(mode)
       switches.push(ms)
-      // Hold some effects for sustained playback, interleaved with bursts.
+      // 交替测试快速连续切换和部分效果的持续播放。
       await page.waitForTimeout(mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470)
       if (mode === 'machi')
         await host.evaluate(() =>
@@ -292,8 +287,7 @@ try {
     )
     const rss = (type) =>
       Math.round(memory.reduce((n, [kind, kb]) => n + (kind === type ? kb : 0), 0) / 1024)
-    // GC only at equal, quiescent checkpoints. Do not count the forced
-    // collection itself as a playback hitch.
+    // 仅在同等静止检查点强制回收内存，回收过程不计入播放卡顿。
     if (report.forceGC) await dev.send('HeapProfiler.collectGarbage')
     const heap = await dev.send('Runtime.getHeapUsage')
     const { documents, nodes, jsEventListeners } = await dev.send('Memory.getDOMCounters')

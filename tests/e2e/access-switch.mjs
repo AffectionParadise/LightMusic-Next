@@ -65,7 +65,7 @@ try {
     wav.writeUInt32LE(bytes, 40)
     for (let i = 0; i < bytes / 2; i++)
       wav.writeInt16LE(Math.round(750 * Math.sin((i * 2 * Math.PI * 440) / rate)), 44 + 2 * i)
-    // A playable two-second WAV with a normal URL and a false full-length API response.
+    // 两秒 WAV 地址正常且可播放，接口误报为完整音频。
     const excerpt = Buffer.from(wav.subarray(0, 44 + rate * 2 * 2))
     excerpt.writeUInt32LE(excerpt.length - 8, 4)
     excerpt.writeUInt32LE(excerpt.length - 44, 40)
@@ -131,7 +131,7 @@ try {
   })
   const state = () => w.evaluate(() => window.light.initial())
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
-  // The same refusal must respect the switch before consulting another catalogue.
+  // 同一拒绝场景下，查询其他目录前也要遵守开关设置。
   assert.equal((await state()).tracks[episode.id].restricted, false)
   await w.locator('[data-track="节目样本"]').first().dblclick({ timeout: 4500 })
   const waitFor = async (track, matches) => {

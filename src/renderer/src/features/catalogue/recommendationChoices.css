@@ -39,7 +39,7 @@
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
-/* Use the same space for the selected icon in the row and the width probe. */
+/* 实际行和测宽探针为选中图标预留相同宽度。 */
 .choice-measure i[data-active='true']::before {
   content: '';
   flex: none;
@@ -93,7 +93,7 @@
 .catalogue-actions {
   display: contents;
 }
-/* Keep the available tag width independent of request progress and row selection. */
+/* 标签可用宽度不受请求进度或选中行影响。 */
 .discoveryTitle:has(.recommendation-filters) > .catalogue-actions {
   display: flex;
   justify-content: flex-end;

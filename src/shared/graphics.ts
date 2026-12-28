@@ -1,5 +1,4 @@
-// Shared by preference validation, presets and the rendering hosts. Keep the
-// user's individual choices intact when motion is suppressed temporarily.
+// 偏好校验、预设和渲染宿主共用。临时减少动效时保留用户各项选择。
 export const graphicsDefaults = {
   followSystemMotion: true,
   staticLyrics: false,

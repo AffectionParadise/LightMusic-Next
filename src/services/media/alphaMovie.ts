@@ -27,8 +27,7 @@ function box(type: string, ...parts: Buffer[]) {
 }
 const fileType = box('ftyp', bytes('qt  '), u32(0x200), bytes('qt  '))
 const matrix = u32(65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30)
-// QuickTime Animation, 32-bit ARGB. Encode independent scanlines, with a
-// full-frame header on every sample. A run cannot cross a row boundary.
+// QuickTime 动画采用 32 位 ARGB，每个样本写完整帧头，各扫描行独立编码，游程不能跨行。
 export function rgbaFrame(data: Uint8Array, width: number, height: number, firstRow?: number) {
   const rows = data.byteLength / (width * 4)
   const top = firstRow ?? height - rows
@@ -54,8 +53,7 @@ export function rgbaFrame(data: Uint8Array, width: number, height: number, first
     frame[out++] = data[p + 1]
     frame[out++] = data[p + 2]
   }
-  // Each sample is independently seekable. Explicit transparent runs also
-  // clear pixels when a decoder reuses its output surface across frames.
+  // 各样本可独立定位。显式透明游程可在解码器跨帧复用画面时清除残留像素。
   function transparent(count: number) {
     if (!count) return
     const start = out
@@ -114,7 +112,7 @@ function dataHeader(bytesWritten: number) {
 function sampleTable(description: Buffer, count: number, offset: number, sizes?: number[]) {
   const lengths = Buffer.alloc(sizes ? sizes.length * 4 : 0)
   sizes?.forEach((size, i) => lengths.writeUInt32BE(size, i * 4))
-  // Each video frame and PCM sample is a sync sample. An absent stss means all are seekable.
+  // 视频帧与 PCM 样本都是同步样本，省略 stss 表示全部可定位。
   return box(
     'stbl',
     box('stsd', u32(0, 1), description),
@@ -236,7 +234,7 @@ export class AlphaMovie {
       if (this.total === expected) break
     }
     signal.throwIfAborted()
-    // Allow a rounding difference at the very last video frame. Never pad a missing song.
+    // 仅允许末帧有舍入误差，缺歌时禁止填充。
     if (!this.total || this.total % 4 || expected - this.total > (movieSampleRate * 4) / 4)
       throw Error('short')
     if (this.total < expected) await this.handle.writeFile(Buffer.alloc(expected - this.total))
@@ -252,8 +250,7 @@ export class AlphaMovie {
     )
       throw Error('Unexpected frame')
     const frame = rgbaFrame(data, this.format.width, this.format.height, top)
-    // Static lyrics and interludes need one IPC copy and one RLE pass per second.
-    // Limit consecutive writes to 4 MiB, even for unusual images.
+    // 静态歌词和间奏每秒只需一次 IPC 复制和一次游程编码，即使图片异常也限制连续写入不超过 4 MiB。
     const batch = Math.min(repeat, Math.max(1, Math.floor(4194304 / frame.length)))
     const block = batch === 1 ? frame : Buffer.allocUnsafe(frame.length * batch).fill(frame)
     for (let n = repeat; n > 0; n -= batch)

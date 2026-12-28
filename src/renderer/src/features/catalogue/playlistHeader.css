@@ -272,7 +272,7 @@
 .playlist-description {
   grid-area: 6 / 2 / 7 / -1;
   display: flex;
-  /* Keep the focused toggle at the start as the text grows or collapses. */
+  /* 文字展开或收起时保持聚焦按钮在开头。 */
   align-items: flex-start;
   gap: 12px;
   margin-top: 10px;
@@ -368,7 +368,7 @@
     column-gap: 14px;
     font-size: 12px;
   }
-  /* A wrapped line must not start with a separator or an extra indent. */
+  /* 换行后行首不能出现分隔符或多余缩进。 */
   .playlist-meta > *,
   .playlist-meta > * + * {
     padding-inline: 0;
@@ -387,7 +387,7 @@
     padding-inline: 10px;
   }
 }
-/* Keep about eleven full-width title characters beside the cover. */
+/* 封面旁约保留十一个全角标题字符。 */
 @container entity (max-width: 340px) {
   .playlist-data {
     --art-size: min(34cqi, 88px);

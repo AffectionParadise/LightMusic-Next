@@ -59,7 +59,7 @@
 .folia-segmentation-import + .reveal-block .pill {
   margin-top: 10px;
 }
-/* Keep the import action alongside the first line as the editor grows. */
+/* 编辑器增高时导入操作与首行并排。 */
 @media (min-width: 681px) {
   .folia-segmentation-import > :is(.folia-segmentation-import-copy, .pill) {
     align-self: start;
@@ -119,7 +119,7 @@
   scrollbar-gutter: stable;
 }
 
-/* Editors without a separate scrolling body must keep the last action reachable. */
+/* 没有独立滚动内容区的编辑器也须能到达最后一个操作。 */
 .backdrop .dialog:has(.folia-exchange-panel) {
   overflow-y: auto;
 }
@@ -132,7 +132,7 @@
 .dialog:has(.folia-exchange-panel) > .row {
   flex-wrap: wrap;
 }
-/* Let the whole editor scroll if the header and actions would crowd out the content. */
+/* 页头和操作挤压内容时允许整个编辑器滚动。 */
 @media (max-height: 520px) {
   .backdrop .dialog:has(.folia-exchange-panel) {
     scrollbar-gutter: stable;

@@ -1,6 +1,6 @@
 @import './segments.css';
 
-/* LightMusic popup motion and shared controls. */
+/* 轻音弹出动效和共享控件。 */
 main {
   --danger: #ffafb4;
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -27,7 +27,7 @@ main.light {
 .popup-layer {
   display: contents;
 }
-/* At high zoom, revealing a control can scroll the overflow-hidden window.
+/* 高缩放时显示控件可能使隐藏溢出的窗口发生滚动。弹窗保持视口居中，列表自行管理滚动偏移。 */
    Keep its modal centred on the viewport. Lists still own their scroll offset. */
 main:has(> .popup-layer > .backdrop) {
   overflow: clip;
@@ -247,7 +247,7 @@ main:has(> .popup-layer > .backdrop) {
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
-/* Overflow categories carry the full action name. Give long translations
+/* 溢出分类显示完整操作名，长译文允许换行，弹窗退出时也一样。 */
    another line, including while the popup is animating out. */
 :is(.popup-menu, .menu-exit).library-actions:is(.choice-menu, .page-tab-menu) > button {
   height: auto;
@@ -272,7 +272,7 @@ main:has(> .popup-layer > .backdrop) {
 :is(.popup-menu, .menu-exit) .menu-check {
   margin-left: auto;
 }
-/* A command may use a plain text node or a label beside an icon, switch
+/* 命令可用纯文本或图标、开关、子菜单箭头旁的标签，文字需要换行前保持行高一致。 */
    or submenu arrow. Keep the same row height until the text needs to wrap. */
 :is(.popup-menu, .menu-exit):not(.main-menu, .two-line-menu, .scratch-menu) {
   & > button[role^='menuitem'],
@@ -389,7 +389,7 @@ main:has(> .popup-layer > .backdrop) {
     scale: 1;
   }
 }
-/* Source and format are path-based artwork so the glyphs don't vary by system font. */
+/* 来源与格式采用路径图形，避免字形随系统字体变化。 */
 .track-badges {
   display: flex;
   align-items: center;
@@ -514,7 +514,7 @@ main:has(> .popup-layer > .backdrop) {
   flex: none;
 }
 
-/* Align the hover indicator with the native thumb's usable travel. */
+/* 悬停指示器对齐原生滑块的有效行程。 */
 .seek-rail,
 .seek-rail .tip {
   --preview: calc(var(--knob) / 2 + var(--preview-fraction) * (100% - var(--knob)));
@@ -617,7 +617,7 @@ main:has(> .popup-layer > .backdrop) {
     width: 95px;
     max-width: none;
     height: 27px;
-    /* Keep the focused range in the tab order while pointer input fades
+    /* 指针使浮层淡出时保留当前滑块的制表焦点顺序，使下一次方向键仍能调节同一滑块。 */
        the popup. The next arrow key must still adjust this same range. */
     &:focus-visible {
       display: block;
@@ -636,7 +636,7 @@ main:has(> .popup-layer > .backdrop) {
   }
 }
 
-/* The readout sits above the far end of the horizontal slider. Keep
+/* 读数位于横向滑块末端上方，确保从扬声器斜移到数字的路径仍在悬停区内。 */
    diagonal travel from the speaker to the number inside the hover area. */
 @container dock (width > 1120px) {
   .playback-bar:not(.sidecontrols) .volume:hover:not([data-dismissed])::before {
@@ -649,7 +649,7 @@ main:has(> .popup-layer > .backdrop) {
   }
 }
 
-/* Keep the volume hit area stationary. A menu owns the pointer until
+/* 音量点击区固定，菜单关闭前由菜单接管指针，即使移出时经过扬声器也一样。 */
    dismissed, even when the cursor crosses the speaker on the way out. */
 .playback-bar .right .volume > output:has(.exact-value) {
   translate: none;
@@ -668,7 +668,7 @@ main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
   }
 }
 
-/* PlaybackQueuePanel */
+/* 播放队列面板 */
 .queue-screen {
   place-items: center end;
   padding: 12px 16px;

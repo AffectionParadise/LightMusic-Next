@@ -1,5 +1,4 @@
-// Specification shared by the inspector, settings search, IPC and persistence.
-// Sliders store integers in their displayed units. No untrusted CSS is persisted.
+// 检查器、设置搜索、IPC 和持久化共用此定义。滑块按显示单位保存整数，禁止持久化不可信 CSS。
 export const regularFields = {
   weight: ['主歌词字重', 'Main weight', 400, 900, 700, ''],
   tracking: ['字间距', 'Letter spacing', -40, 120, -12, '‰ em'],

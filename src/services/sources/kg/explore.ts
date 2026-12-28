@@ -403,7 +403,7 @@ async function songInfo(result: Results, id: string, signal: AbortSignal) {
             })
               .then((d) => {
                 const cover = rowsOf(d.list).find((t) => numeric(obj(t.base).album_id) === album)
-                // A signed video URL is neither persistent artwork nor a playback grant.
+                // 视频签名地址不能作为永久封面或播放授权。
                 if (fileHash(obj(cover?.dycover).h264_hash)) kg.dynamicCover = true
               })
               .catch(() => undefined)

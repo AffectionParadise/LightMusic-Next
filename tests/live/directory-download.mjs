@@ -1,4 +1,4 @@
-// Anonymous catalogue reads only. UI runs accept only the paused action.
+// 只匿名读目录，界面测试仅接受暂停状态下的操作。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Stable samples from docs/reports/directory-downloads.md. User pages are
-// separate because some contributors only publish videos or nested works.
+// 沿用 docs/reports/directory-downloads.md 的稳定样本。部分投稿者只发布视频或嵌套作品，
+// 故用户页单独测试。
 const samples = {
   NC: ['17586398398', '399405526', '60131', '985965576', '1044144'],
   KG: ['8550100', '12030569', '8888', null, '12748318'],
@@ -165,10 +165,8 @@ try {
           await inspect(source, kind, id)
         } catch (e) {
           const reason = safe(e)
-          // Several sources intentionally hide user-profile directories until
-          // an account is connected. Keep that limitation visible in the
-          // report without turning the complete public-catalogue run into a
-          // failed build.
+          // 部分来源按设计在连接账号前隐藏用户资料目录。报告保留限制说明，
+          // 无需因此判定整个公开目录构建失败。
           if (reason === 'restricted') console.log('LIMITED', source, kind, reason)
           else {
             console.log('UNVERIFIED', source, kind, reason)
@@ -270,8 +268,7 @@ async function verify() {
         try {
           let ids = expected
           if (item.source === 'MG' && item.kind === 'radio') {
-            // A mix changes on every fetch. Compare to the actual current batch
-            // in this client's catalogue cache, never to another random mix.
+            // 混合推荐每次请求都会变化。必须比对本客户端目录缓存中的当前批次，不能另取一组随机推荐。
             ids = await w.evaluate(
               async (id) =>
                 (await window.light.discover('radioId', id, 1, 'MG', true)).songs.map((t) => t.id),

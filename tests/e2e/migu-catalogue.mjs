@@ -1,4 +1,4 @@
-// Opt-in real catalogue smoke test. No user profile, account, audio or downloads.
+// 按需实测真实目录，不用用户资料、账号、音频或下载。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'

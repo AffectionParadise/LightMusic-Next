@@ -1,8 +1,7 @@
 import type { Frame } from './chorus'
 
-// 8 kHz mono. Keep only 62.5 ms RMS measurements of the full signal,
-// its first difference and a one-pole low-pass signal. Transient detail
-// survives the half-second spectral average without retaining samples.
+// 8 kHz 单声道仅保留原信号、一阶差分与单极低通信号每 62.5 毫秒的均方根值，补足半秒频谱平均丢失的瞬态，
+// 无需保存采样。
 export function envelope(pcm: Int16Array, start: number) {
   const fine = new Float32Array(24)
   let low = pcm[start],
@@ -26,9 +25,7 @@ export function envelope(pcm: Int16Array, start: number) {
   return fine
 }
 
-// Both timelines point into the phrase, including at the release.
-// Evaluate the floor, sustained contrast and immediate attack in each
-// band. Only the current take supplies the five-frame dynamics profile.
+// 两条时间轴在起止处均指向乐句内部。逐频带检查底噪、持续反差和瞬时起音，五帧动态特征仅取当前段。
 export function addDynamics(
   features: number[],
   frames: (Frame | undefined)[],

@@ -1,4 +1,4 @@
-// Public catalogue IDs only. All links and media come from the actual provider.
+// 只用公开目录 ID。所有链接和媒体均由实际来源提供。
 export const publicSamples = { XM: ['1026360152', '446127266'], YY: ['2156035', '2347947', '3199990'] }
 export function savedSamples(source, remoteTrack) {
   return (publicSamples[source] || []).flatMap((id, i) =>

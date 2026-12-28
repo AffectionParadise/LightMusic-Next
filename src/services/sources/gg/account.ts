@@ -7,8 +7,7 @@ import { forumListings } from '../../catalogue/forumCatalogue'
 const home = 'https://www.gggmusic.com/'
 const paths = { collection: 'favorite', topics: 'thread' }
 function owner($: ReturnType<typeof load>) {
-  // Only the server's forum configuration identifies the viewer. The sidebar
-  // also contains a generic my.htm link for guests, and rows have author UIDs.
+  // 仅服务器论坛配置能确定访问者。访客侧栏也有通用 my.htm 链接，各行则包含作者 UID。
   const config = $('script:not([src])')
     .toArray()
     .map((el) => $(el).text())
@@ -33,7 +32,7 @@ export function savedThreads($: ReturnType<typeof load>, path: string, page: num
   if (list.length !== 1) throw Error('unavailable')
   const rows = list.find('li.thread')
   if (rows.length > 200) throw Error('invalid')
-  // The same plugin also saves help requests, site announcements and albums.
+  // 同一插件也保存求助帖、站点公告及专辑。
   const music = rows.filter((_, el) => {
     const row = $(el)
     const section = row.find('a[href*="forum-"]').first().attr('href')

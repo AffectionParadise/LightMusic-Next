@@ -1,5 +1,4 @@
-// A customizable select renders its children in the scrolling ::picker layer.
-// Keep one non-option there so the browser still owns focus, keys and commits.
+// 可定制选择器在滚动浮层中渲染子项。仅附加一个非选项节点，焦点、按键和提交仍由浏览器管理。
 export function createPickerHighlight() {
   const mark = document.createElement('span')
   mark.className = 'picker-highlight'
@@ -19,8 +18,7 @@ export function createPickerHighlight() {
 
   function align() {
     if (!current?.isConnected || !current.offsetHeight) return clear()
-    // offsetTop ignores the in-flight transform. Subtract the origin since
-    // Chromium reports picker offsets relative to the document, even on scroll.
+    // offsetTop 忽略进行中的变换。Chromium 滚动时也按文档报告选择器偏移，须扣除原点。
     const x = current.offsetLeft - mark.offsetLeft
     const y = current.offsetTop - mark.offsetTop
     mark.style.width = current.offsetWidth + 'px'
@@ -52,11 +50,10 @@ export function createPickerHighlight() {
       clear()
       menu.append(mark)
       menu.addEventListener('pointerleave', clear)
-      // Drop the temporary child if React replaces or extends the results.
+      // React 替换或扩展结果时移除临时子项。
       changes.observe(menu, { childList: true, subtree: true, attributeFilter: ['disabled', 'hidden'] })
     }
-    // First entry has no previous row. Subsequent changes retarget the same
-    // CSS transition from its interpolated position, including on reversal.
+    // 首次进入没有上一行。之后由同一过渡从当前插值位置转向新目标，反向时也一样。
     mark.toggleAttribute('data-sliding', !!current)
     lastTarget = target
     current = row

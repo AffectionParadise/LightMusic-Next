@@ -16,7 +16,7 @@ export const tuneScenes = {
   snow: ['雪地', 'Snow']
 }
 
-// Folia accepts literal keyword and colour pairs. Keep this payload small and local.
+// Folia 接收关键词与颜色的字面配对，限制数据量且只在本地处理。
 export function tuneColors(words: string) {
   const palette = ['#e56868', '#479de1', '#bd79d9', '#d68c2b', '#389e85']
   const list = words

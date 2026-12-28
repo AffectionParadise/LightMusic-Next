@@ -90,7 +90,7 @@ function songs(result: unknown) {
 export async function browse({ kind, term, page, signal, aggregate }: Context) {
   const feed = presetTags('NC', kind)[term]?.CATALOGUE_FEED
   if (feed) return ncFeed(feed, page, signal)
-  // Keep the cross-provider list on its single, lightweight request.
+  // 跨源列表保持单次轻量请求。
   if (aggregate && kind === 'rank') return resource((await ncRead('toplist', signal)).list, 'rank')
   if (kind === 'artistTopId') {
     const data = await ncRead('artist/top/song?id=' + id.parse(term), signal)
@@ -114,9 +114,7 @@ export async function browse({ kind, term, page, signal, aggregate }: Context) {
   }
   return netEase(kind === 'rankId' ? 'playlistId' : (kind as NetEaseKind), term, page, signal)
 }
-// A directory transfer owns its snapshot. Never mix two playlist orders or
-// poll the complete album once per 30 displayed tracks. Do not use this
-// reader for interactive pages, which have their own 30-item cache.
+// 目录传输独占快照，避免混合两次歌单顺序或每显示 30 首就重查整张专辑。交互页用独立的 30 项缓存。
 export function ncDownloadPages(kind: Kind, term: string) {
   const section = kind === 'rankId' ? 'playlistId' : kind
   if (section !== 'playlistId' && section !== 'albumId' && section !== 'radioId') return
@@ -158,7 +156,7 @@ async function netEase(
     const result = songs(entries)
     await enrich(result.songs, signal, true)
     signal.throwIfAborted()
-    // decode discards malformed records. Join by service ID, never by position.
+    // decode 会滤掉异常记录，须按服务 ID 关联，不能按位置对齐。
     const byId = new Map(entries.map((row) => [String(row.id), row.lyrics]))
     const lyricHits: NonNullable<Result['lyricHits']> = {}
     for (const song of result.songs) {
@@ -205,7 +203,7 @@ async function netEase(
   if (kind === 'programSearch' || kind === 'program' || kind === 'radioId') {
     let programs, more, total
     if (kind === 'programSearch') {
-      // Voice search caps a page at 20, unlike song and radio catalogues.
+      // 声音搜索每页最多 20 项，与歌曲和电台目录不同。
       const limit = cataloguePageSize('NC', kind)
       const response = await fetch(base + 'search/voice/get', {
         method: 'POST',
@@ -233,9 +231,7 @@ async function netEase(
       programs = rows.parse(data.programs)
       if (kind === 'radioId') {
         if (programs.some((p) => obj(p.radio).id != null && String(obj(p.radio).id) !== term)) {
-          // Curated stations can contain episodes from their original stations.
-          // Confirm the requested station independently and require its exact
-          // descending sequence. Never rewrite an episode's own radio credit.
+          // 精选电台可能收录原电台的节目，须独立确认目标电台并严格核对倒序，保留节目本身的电台署名。
           const count = Number(data.count)
           if (
             !Number.isSafeInteger(count) ||
@@ -404,7 +400,7 @@ async function netEase(
     const result = playlistPage(found, page, data.total, found.songs.length)
     return typeof data.more === 'boolean' ? { ...result, more: data.more } : result
   }
-  // New provider-specific pages must not be treated as NetEase search categories.
+  // 新增来源专属页不能当作网易云搜索分类。
   if (kind !== 'playlist' && kind !== 'album' && kind !== 'artist' && kind !== 'user') throw Error('source')
   const [type, key] = (
     {

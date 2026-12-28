@@ -1,5 +1,4 @@
-// Interactive Windows only. Switch between two disposable applications, never
-// send a shortcut unless the expected test process owns the foreground.
+// 仅限交互式 Windows 测试。在两个临时应用间切换，只有预期测试进程位于前台才能发送快捷键。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -136,8 +135,7 @@ async function target(app, page, label) {
     })
     if (!active(t)) activate(hwnd)
     if (label === 'peer' && !active(t)) {
-      // Windows can decline SetForegroundWindow. Only the empty witness
-      // is eligible for an activation click, never a player control.
+      // Windows 可能拒绝 SetForegroundWindow。激活点击仅限空白观测窗口，不能点击播放器控件。
       await delay(160)
       if (!active(t)) {
         assert.ok(owns(t))
@@ -333,8 +331,7 @@ try {
       failures.push(label)
     }
   }
-  // Force repeated ownership changes. Keep checking the foreground on
-  // every hop, including the handoff after a minimize animation.
+  // 反复切换前台归属，每次都核对前台，含最小化动画之后的交接。
   async function burst(label, minimize = false) {
     await w.evaluate(() => (window.changes.length = 0))
     const start = performance.now()

@@ -29,7 +29,7 @@ dialog.decision {
 dialog.decision[open] {
   display: flex;
 }
-/* Keep the top edge stable when file choices expand below the radio buttons. */
+/* 单选按钮下方展开文件选择时保持顶边稳定。 */
 dialog.decision[data-file-options] {
   --decision-inset: max(16px, 50dvh - 290px);
   margin-block-start: var(--decision-inset);
@@ -188,7 +188,7 @@ dialog.decision[data-kind='backup'] {
   color: var(--muted);
 }
 .decision-body > .reveal-block {
-  /* Include the spacing in the animated height, not in the flex gap. */
+  /* 将间距计入动画高度，不使用弹性布局间距。 */
   margin-top: calc(-1 * var(--decision-gap));
 }
 .decision-body > .reveal-block > * {
@@ -308,7 +308,7 @@ dialog.decision[data-kind='backup'] {
     padding-block: 13px 16px;
   }
 }
-/* A wrapped title and several actions can consume the whole dialog. Let
+/* 多行标题和多个操作可能占满弹窗，标题随说明滚动，确保选项可达。 */
    the title scroll with the explanation and keep the answers reachable. */
 @media (max-height: 420px) {
   dialog.decision {
@@ -328,7 +328,7 @@ dialog.decision[data-kind='backup'] {
     overflow: visible;
     padding-inline: 14px;
   }
-  /* Keep a focused file list inside the card, including its scroll padding
+  /* 聚焦的文件列表连同滚动留白和弹窗两侧边框都应放入卡片，长路径仍可用首尾键滚动。 */
      and the two dialog borders. Long paths still scroll with Home and End. */
   dialog.decision .decision-card .decision-items {
     max-height: calc(var(--decision-limit) - var(--answer-limit) - 12px);

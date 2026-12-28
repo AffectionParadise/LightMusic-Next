@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Check the rendered target, including every clipping ancestor. Looking at a
-// scrollHeight alone cannot catch a toolbar sitting in front of the last row.
+// 检查真实渲染目标和所有裁剪祖先。仅看 scrollHeight 会漏掉工具栏挡住末行的情况。
 function obstruction(el) {
   const dock = document.querySelector('.playback-bar')
   const rect = el.getBoundingClientRect()
@@ -21,8 +20,7 @@ function obstruction(el) {
     : ''
 }
 
-// The row can fit while an oversized link inside it steals its neighbour's
-// clicks, or an ancestor clips most of the artist menu's hit area.
+// 即使行能放下，过大的行内链接仍可能截获邻行点击，或由祖先裁掉歌手菜单大部分命中区。
 function rowProblems(row) {
   const issues = []
   const title = row.querySelector('.track-name strong, .hist-song b, .job-name strong')
@@ -100,8 +98,7 @@ export async function checkDock(w, nav, frame, count, label, resize) {
     await check(w.locator('.playback-bar .center .play'))
     await check(w.locator('.playback-bar .queue-trigger'))
   }
-  // Navigate by the same ordering as the viewport fixture. The playlist is
-  // below the built-in navigation and requires scrolling the sidebar.
+  // 沿用视口样本的导航顺序。歌单位于内置导航下方，需滚动侧栏。
   const lists = [
     [nav.nth(0), '.track[data-row]', 'data-row'],
     [nav.nth(1), '.track[data-row]', 'data-row'],
@@ -115,7 +112,7 @@ export async function checkDock(w, nav, frame, count, label, resize) {
     const queue = selector === '.queue-entry'
     const jobs = selector === '.dl-slot'
     const row = i => page.locator(selector + '[' + attr + '="' + i + '"]' + (jobs ? ' .job' : ''))
-    // A restored virtual list can start near its end, with row zero unmounted.
+    // 恢复的虚拟列表可能靠近末端，此时首行尚未挂载。
     const focus = page.locator(queue ? '.queue-list' : jobs ? '.job' : selector).first()
     await focus.focus()
     for (const [key, index] of [['Home', 0], ['End', count - 1], ['Home', 0], ['ArrowDown', 1], ['End', count - 1]]) {

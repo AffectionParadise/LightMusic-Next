@@ -1,5 +1,5 @@
 export type Rect = { x: number; y: number; width: number; height: number }
-// Keep the Java preference indices stable. Values are Electron device-independent pixels.
+// 保持 Java 偏好索引稳定，数值单位为 Electron 设备独立像素。
 export const windowPresets = ['1040', '1200', '1360', '1520', '1680', '1920', 'auto']
 export function mainBounds(preset: string, area: Rect, current?: Rect) {
   const fixed = windowPresets.includes(preset) && preset !== 'auto' ? Number(preset) : 0

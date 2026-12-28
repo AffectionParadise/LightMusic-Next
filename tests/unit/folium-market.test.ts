@@ -12,8 +12,7 @@ import { stageModes } from '../../src/shared/foliaPresentation'
 import { defaults } from '../../src/shared/model'
 import market from '../../third-party/folia/mods/market.json'
 
-// Use the same registry and notices that the offline renderer packages. Importing
-// this module reads local manifests only, without executing third-party clients.
+// 使用离线渲染器打包的注册表和声明。导入本模块只读本地清单，不执行第三方客户端。
 type Client = { entry: string; stage: string; version: string; license: string }
 const registry = new URL('../../third-party/folia/visualizers.mjs', import.meta.url)
 const { clients, notices }: {
@@ -124,7 +123,7 @@ it('packages integration credits and the licenses for bundled libraries', () => 
   }
 })
 
-// Exercise real stage controls, including explicit false, zero and select values.
+// 验证真实舞台控件，含显式 false、零值和下拉选择。
 function parameters(id: string) {
   if (id.startsWith('lizi-')) return { transparentBg: false, opacity: 0.75 }
   switch (id) {

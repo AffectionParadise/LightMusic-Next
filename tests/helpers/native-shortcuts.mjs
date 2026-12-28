@@ -40,7 +40,7 @@ app
       assert(globalShortcut.isRegistered(occupied))
       report('PASS real registration, conflict isolation, release and rebind')
       assert(globalShortcut.isRegistered(accelerator))
-      // Allow macOS to enter the application event loop after app.whenReady.
+      // 在 app.whenReady 后给 macOS 进入应用事件循环的时间。
       await delay(250)
       const win = process.platform === 'win32'
       await promisify(execFile)(

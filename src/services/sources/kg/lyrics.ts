@@ -102,7 +102,7 @@ export async function lyrics(t: Local, signal: AbortSignal) {
           if (error instanceof Error && /HTTP (401|403|429|451)/.test(error.message)) throw error
         }
       }
-      // A different recording candidate must not replace a matched lyric.
+      // 其他录音的候选不能替换已匹配歌词。
       if (fallback) return fallback
     }
   }

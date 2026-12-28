@@ -254,7 +254,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
     observer.observe(area.current!)
     return () => observer.disconnect()
   }, [])
-  // Keep the same container breakpoints as the actual strip, even when scaled down.
+  // 即使预览缩小也与实际迷你栏共用容器断点。
   return (
     <div className="mini-preview">
       <div className="mini-preview-heading">

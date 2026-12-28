@@ -160,9 +160,9 @@ function ToastIcon({ toast }: { toast: Toast }) {
   const Symbol = toastIcons[toast.kind]
   return <Symbol size={18} />
 }
-// Crossing a stationary pointer during a cover switch isn't a hover request.
+// 切换封面时经过静止指针不触发悬停。
 function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
-  // React only copies propertyName on transitionend, not run or cancel.
+  // React 仅在过渡结束事件复制 propertyName，启动和取消时不复制。
   const { propertyName, type } = event.nativeEvent
   if (propertyName === 'left') {
     event.currentTarget.toggleAttribute('data-moving', type === 'transitionrun')
@@ -210,7 +210,7 @@ export function App() {
       park(false)
       return
     }
-    // Keep the scene intact for short task switches and mini transitions.
+    // 短暂切换任务或进入迷你模式时保留场景。
     const timer = setTimeout(() => park(true), 3000)
     return () => clearTimeout(timer)
   }, [suspended])
@@ -270,8 +270,7 @@ export function App() {
   })
   const onGuideTrack = guide.onPage && guide.task.target === t?.id && guide.task.session === s.session &&
     (guide.task.phase === 'explore' || guide.task.phase === 'done')
-  // Windows can minimize the player when its display disappears. Keep the
-  // focused hint mounted until restore, without counting hidden playback.
+  // 显示器断开可能使 Windows 最小化播放器。保留焦点提示至窗口恢复，隐藏期间的播放不计入提示时长。
   const guidePlayer = onGuideTrack && !panel && !full && !s.mini && !suspended && role === 'main'
   function readLyrics() {
     setBrowse(false)
@@ -298,8 +297,7 @@ export function App() {
   const immersiveLayout = musicPage && p.immersiveCover
   const switchable = immersiveLayout && narrow
   const immersive = immersiveLayout && !(narrow && showLyrics)
-  // The square cover, metadata and controls share a column. Immersive
-  // artwork sits behind the controls and does not need that height.
+  // 方形封面、信息和控件共用一列。沉浸式封面位于控件下层，无需额外高度。
   const sidebar = musicPage && ((!narrow && !shortPlayer) || immersive)
   const cn = (a: string, b: string) => (en ? b : a)
   useEffect(() => {
@@ -366,7 +364,7 @@ export function App() {
     if (t?.video && s.playing && !videoPip.host) expand(true)
   }, [s.session, t?.video])
   const send: Send = (c) => {
-    // Send the intended state, even if two clicks arrive before the next render.
+    // 即使两次点击发生在重新渲染前，也发送预期状态。
     if(c.type==='like'&&c.value===undefined){
       const saved=new Set(s.lists.find(l=>l.id==='liked')?.ids)
       c={...c,value:!c.ids.every(id=>saved.has(id))}
@@ -403,8 +401,7 @@ export function App() {
         if (viewRequest && requestedView.current === viewRequest) {
           if (m) requestedView.current = undefined
           else {
-            // A cancelled queue confirmation may resolve successfully without
-            // starting a session. Do not apply its view to a later auto advance.
+            // 取消队列确认也可能正常返回却未启动会话，不能把该视图用于之后的自动切歌。
             window.setTimeout(() => {
               if (requestedView.current === viewRequest) requestedView.current = undefined
             }, 1500)
@@ -455,8 +452,7 @@ export function App() {
             if (el) el.style.translate = pixels ? '0 ' + pixels + 'px' : ''
           })
         : undefined
-    // Audio, media keys, integrations and auxiliary clocks must keep running
-    // while the hidden main window has no pixels to update.
+    // 主窗口隐藏时仍需保持音频、媒体键、集成服务和辅助时钟运行。
     let visible = true, video = false, latest: Clock | undefined
     const accept = (state: State) => {
       if (role === 'main') configureMemory(state)
@@ -500,18 +496,16 @@ export function App() {
     })
     return () => cancelAnimationFrame(frame)
   }, [s.performanceSequence, ready])
-  // The player keeps its error for retry. Only a new failure or playback session should notify again.
+  // 播放器保留错误以便重试，仅在新失败或新会话时再次通知。
   useEffect(() => {
     if (s.error) note({ message: s.error, kind: 'playback', sourceId: s.playbackErrorId })
     else note((current) => (current?.kind === 'playback' ? undefined : current))
   }, [s.error, s.session])
-  // One notice per updater event, even if two checks return identical text.
-  // About and the confirmation dialog already present their own feedback.
+  // 每次更新事件仅提示一次，连续检查结果相同也分别处理。关于页和确认框各自反馈。
   useEffect(() => {
     const feedback = s.updateFeedback
     if (role !== 'main' || !feedback?.manual) return
-    // Keep the in-flight notice mounted (hidden by About) so it follows the
-    // user out of settings even if the network hasn't produced a new event.
+    // 请求中的提示在关于页后保持挂载，即使网络尚无新事件，退出设置后也能继续显示。
     if (
       feedback.kind === 'prompt' ||
       (feedback.kind !== 'loading' && document.querySelector('.about-music:not([inert] *)'))
@@ -592,15 +586,13 @@ export function App() {
         role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
         !e.altKey && ['+', '=', '-', '0'].includes(e.key) &&
         !(value && p.shortcutsOn && bindings.some((k) => p[k] === value))
-      // The desktop settings page owns its displayed zoom shortcuts. Keep
-      // other shortcuts blocked, including when a nested picker is open.
+      // 桌面设置页自行处理所示缩放快捷键，打开内层选择器时也须屏蔽其他快捷键。
       const zoomSettings = zoom && (panel === 'settings' || panel.startsWith('settings:'))
       if (e.key !== 'Escape' && ((panel && !zoomSettings) || blockedShortcut(e, zoomSettings ? 'zoom' : undefined)))
         return
       const editing = editingShortcut(e)
       const id = role === 'main' && p.shortcutsOn && !panel && commandForKey(p, value, mac)
-      // The search bar intentionally exposes the default palette shortcut. Custom
-      // bindings never override native text editing, focus navigation or IME.
+      // 搜索栏允许默认命令面板快捷键。自定义按键不能覆盖文本编辑、焦点导航或输入法。
       const fromSearch = id === 'palette' && value === defaultPaletteKey(mac) &&
         e.target instanceof HTMLInputElement && e.target.closest('.lookup-field')
       if (id && !legacyBinding(id) && (!editing || fromSearch)) {
@@ -626,8 +618,7 @@ export function App() {
           ((guide.active && guide.onPage) || document.querySelector('.qs-inline')) &&
           !document.querySelector('.popup-menu, dialog[open]')
         ) guide.close()
-        // A page may still need Escape for a selection or a transient toolbar.
-        // Listener order varies as the playback clock and page state update.
+        // 页面可能仍需用 Esc 退出选择或临时工具栏，播放时钟和页面更新会改变监听器顺序。
         else return
       } else {
         if (zoom) {
@@ -1195,8 +1186,7 @@ export function App() {
         (playerPage && s.playerSurface === 'transparent' ? ' player-transparent' : '')
       }
       onKeyDown={(e) => {
-        // An open native picker owns Escape, type-ahead and arrow navigation.
-        // Keep the browser's default action while isolating player shortcuts.
+        // 原生选择器打开时由它处理退出、输入和方向键，隔离播放器快捷键并保留浏览器默认动作。
         if ((e.target as Element).closest('select:open, option')) e.stopPropagation()
       }}
       onDragOver={(e) => e.preventDefault()}
@@ -1258,8 +1248,7 @@ export function App() {
             <b>LightMusic</b>
           </div>
         )}
-        {/* Electron applies overlapping drag regions in DOM order. Keep the
-            absolute return button after the spacer so its no-drag region wins. */}
+        {/* Electron 按 DOM 顺序叠加拖动区域，绝对定位的返回键放在占位元素之后，确保禁拖区域优先。 */}
         <div className="grow title-drag" />
         {full && (
           <button
@@ -1651,8 +1640,7 @@ export function App() {
           />
         </Layer>
       )}
-      {/* Layer needs a single conditional child for expiry. A new favorite
-          notice takes over the slot immediately, without two stacked toasts. */}
+      {/* Layer 依赖单个条件子项判断退场，新的收藏提示直接接替原位置，避免堆叠。 */}
       {(toast || !s.favoriteNotice) && (
         <Layer fullscreen>
           {toast && (

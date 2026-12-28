@@ -48,8 +48,7 @@ function recommendations(rows: unknown) {
     const singers = kugouAuthors(rowsOf(r.authors ?? r.singers).map((a) => a.base ?? a))
     const hashes = tiers({ ...r, ...t })
     const length = Number(t.timelength ?? t.duration ?? t.duration_128 ?? r.time_length ?? t.timelength_128)
-    // Youth cards use the outer original title and author even when audio_info is present.
-    // Never substitute the account nickname, channel name or a file ID for song metadata.
+    // 青年卡片即使带 audio_info 也取外层原始标题与作者，禁止用账号昵称、频道名或文件 ID 代替歌曲元数据。
     const title = cardText(r.songname, r.song_name, r.songName, r.ori_audio_name, r.oriAudioName,
       r.audio_name, t.ori_audio_name, t.audio_name, base.audio_name)
     return {
@@ -85,7 +84,7 @@ async function savedVideos(rows: Row[], signal: AbortSignal, liked: boolean) {
     if (!title) return []
     const card = accountCard(row, { video: true })
     const image = cardImage(row.hdpic, row.video_cover, row.img, row.cover, row.pic).image || card.image
-    // Likes can omit mvhash and supply the same MKV identifiers as artist videos.
+    // 喜欢列表可能省略 mvhash，改用与歌手视频相同的 MKV 标识。
     const rendition = liked ? fileHash(row.mkv_sd_hash) || fileHash(row.mkv_qhd_hash) : ''
     const hash = (fileHash(row.mvhash) || fileHash(row.mv_hash) || rendition).toLowerCase()
     if (!hash) return [{ ...card, title, image }]
@@ -103,8 +102,7 @@ async function savedVideos(rows: Row[], signal: AbortSignal, liked: boolean) {
       return { song }
     })
   })
-  // A single optional public lookup per page. Match by both video and recording,
-  // without sending the account session or granting playback to read-only rows.
+  // 每页最多一次可选公开查询，须同时匹配视频和录音，禁止发送账号会话或给只读行授予播放权。
   if (missing.size) {
     const details = await videoDetails([...missing.keys()].slice(0, 30), signal).catch(() => [])
     signal.throwIfAborted()
@@ -141,7 +139,7 @@ const cards=[
   {id:'3101',name:'概念新推'},
   {id:'3005',name:'潮流尝鲜'}
 ]
-// Card responses vary between a top-level list and a nested song group.
+// 卡片响应可能是顶层列表或嵌套歌曲组。
 function cardRows(value:unknown):Row[] {
   const work=[value]
   const keys=['song_list','songlist','songList','songs','audios','list','lists','info','items',
@@ -235,8 +233,7 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
       mode: 'list'
     })
     if (!Array.isArray(result.lists)) throw Error('invalid')
-    // A client-supplied date must resolve against this account's current list.
-    // Keep the original date string and provider-specific name for the request.
+    // 客户端日期必须能在当前账号列表中匹配，请求沿用原日期字符串和来源专用名称。
     const groups = rowsOf(result.lists)
     const dates = new Map<string, (typeof groups)[number]>()
     for (const row of groups.slice(0, 366)) {

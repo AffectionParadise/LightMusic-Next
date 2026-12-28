@@ -1,10 +1,10 @@
-/* Keep the title bar draggable and leave menus, dialogs and playback errors
+/* 标题栏仍可拖动，菜单、弹窗和播放错误保留原层级，仅卡片接收指针事件。 */
    in their usual layers. Only the card itself accepts pointer input. */
 .toast.folia-notice {
   --inset: clamp(12px, 1.6vw, 22px);
   --notice-travel: min(16px, var(--inset));
   inset: calc(var(--header-height) + 12px) var(--inset) auto auto;
-  /* The notice is a top-level feedback surface, above the stage and playback bar. */
+  /* 通知在顶层反馈，位于舞台和播放栏之上。 */
   z-index: 24;
   transform: none;
   width: 312px;

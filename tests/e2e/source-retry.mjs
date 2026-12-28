@@ -342,7 +342,7 @@ try {
   )
   await w.locator('.photo-grid button').first().click()
   const dialog = w.getByRole('dialog', { name: '查看图片' })
-  // The fixture returns two photos per page. The next page may already be in view.
+  // 样本每页返回两张照片，下一页可能已在视口中。
   await dialog.getByText(/^1 \/ [24]$/).waitFor()
   const prevPhoto = dialog.getByRole('button', { name: '上一张' })
   const nextPhoto = dialog.getByRole('button', { name: '下一张' })
@@ -415,13 +415,12 @@ try {
   assert.equal(videoJob.total, clip.length)
   assert.equal(videoJob.kind, 'video')
   assert.equal(videoJob.title, 'P2 · 结尾')
-  // Both menus share the video comment count. Download must independently
-  // check part identity and rights before requesting the selected CID.
+  // 两个菜单共用视频评论数。请求指定 CID 下载前仍须独立检查分集身份与权限。
   assert.deepEqual(await app.evaluate(() => globalThis.partRequests), [
     'view-BV11223344',
     'reply-314',
-    'view-BV11223344', // Resolve the part list with the matching video identity.
-    'view-BV11223344', // Revalidate the requested CID for DASH and for MP4 fallback.
+    'view-BV11223344', // 按匹配的视频标识解析分集列表。
+    'view-BV11223344', // DASH 和 MP4 回退均须重新核对所请求的 CID。
     'play-544-16',
     'view-BV11223344',
     'play-544-1',

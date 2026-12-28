@@ -76,8 +76,7 @@ try {
     await options.locator('[data-value="' + id + '"]').click()
     await changed('background', id)
     if (id === 'sora') {
-      // The last selection travels farthest as the six choices reflow
-      // from one to two to six rows. Sample the mark during reversal too.
+      // 六个选项从一行排成两行再到六行时，末项移动最远。反向时也采样选中标记。
       const win = await app.browserWindow(w)
       const original = await win.evaluate(win => [...win.getContentSize(),win.webContents.getZoomFactor()])
       const group = panel.locator('[data-group=backdrop] .segments')

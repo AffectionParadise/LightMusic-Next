@@ -149,7 +149,7 @@ export async function videoLink(request: PlaybackRequest): Promise<Link | undefi
   const parts = mediaRows(data.durl)
   allowed(parts.length === 1 && !Number(data.is_preview))
   checkAccess(parts[0], purpose)
-  // Validate one CID, not a legacy multi-part aggregate.
+  // 只验证单个 CID，不能用旧版多分段汇总值。
   checkLength(expected, Number(data.timelength ?? parts[0].length) / 1000)
   const alternatives = parts[0].backup_url || parts[0].backupUrl
   const options = [parts[0].url, alternatives].flat()

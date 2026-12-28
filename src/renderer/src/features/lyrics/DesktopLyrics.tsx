@@ -185,8 +185,7 @@ function DesktopToolbar({
   )
 }
 
-// The audio window publishes actual media times every 40 ms. Only extrapolate
-// briefly between consecutive samples; stalls, seeks and pauses must win.
+// 音频窗口每 40 毫秒发布真实媒体时间，仅在连续采样间短暂外推，停滞、跳转和暂停优先。
 function useDeskClock(time: number, session: number, speed: number, running: boolean) {
   const [frame, setFrame] = useState(time)
   const prev = useRef({ time, session })
@@ -287,12 +286,10 @@ export function DesktopLyrics({
   const reader = useReadingLine(s.lines, s.session, en, p.lock)
   const editing = shown && !p.lock && s.desktop
   const options = editing && expanded
-  // Activation can move directly to a different native window before the
-  // pointer leaves this shaped region. Preserve the usual exit animation.
+  // 指针离开异形区域前可能已激活其他原生窗口，仍保留正常退场动画。
   const resumeOnMove = useRef(false)
   usePreviewExit(s.desktop && !p.lock, () => {
-    // The system can return to this same reading strip without sending
-    // pointerenter. Require fresh movement before showing the tools again.
+    // 系统返回同一阅读条时可能没有进入事件，待指针重新移动再显示工具。
     resumeOnMove.current = true
     leave()
   })
@@ -315,7 +312,7 @@ export function DesktopLyrics({
       drag(false)
     }
   }, [p.lock, s.desktop])
-  // Leave room for the exit transition before shrinking the native region.
+  // 原生区域缩小前留出退场时间。
   const previous = useRef(0)
   useLayoutEffect(() => {
     const size = options ? 2 : editing ? 1 : 0
@@ -342,8 +339,7 @@ export function DesktopLyrics({
   function leave(respectFocus = true) {
     clearTimeout(hover.current)
     if (dragging) return
-    // On a direct exit, React receives pointerout before the document's
-    // pointerleave clears keyboard mode. Check again after the grace period.
+    // 直接离开时 React 先收到移出事件，文档稍后才清除键盘模式，宽限期后再检查一次。
     hover.current = window.setTimeout(() => {
       if (!respectFocus || !document.hasFocus() || !root.current?.matches('[data-list-keys] :has(:focus-visible)'))
         dismiss()
@@ -371,13 +367,12 @@ export function DesktopLyrics({
       }}
       onPointerLeave={() => leave()}
       onKeyDownCapture={(e) => {
-        // Expanding the native region can move the pointer outside before Escape.
-        // Closing that menu must not cancel the pending exit or pin its launcher.
+        // 扩大原生区域后指针可能在按 Esc 前已离开，关闭菜单不能取消待执行的退出或固定启动按钮。
         if (e.key === 'Escape' && options && resumeOnMove.current) leave(false)
         else reveal()
       }}
       onFocusCapture={(e) => {
-        // Restoring the launcher from a menu item is an internal focus move.
+        // 从菜单项返回启动按钮属于内部焦点移动。
         if (!e.currentTarget.contains(e.relatedTarget)) reveal()
       }}
       onBlur={(e) => {
@@ -462,8 +457,7 @@ type Frame = {
   countdown?: string
 }
 const wordBreaks = new Intl.Segmenter(undefined, { granularity: 'word' })
-// Split only translated subtitles. The upcoming original always uses one row.
-// Measure the requested size, so fitting the second row cannot toggle the split.
+// 仅翻译字幕可拆行，下一句原文始终一行。按请求尺寸测量，避免第二行适配反复触发拆行。
 function Subtitle({ frame, p }: { frame: Frame; p: Prefs }) {
   const { line, next, time, end } = frame
   const bilingual = p.deskMode === 'dual'
@@ -603,8 +597,7 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
   )
 }
 
-// Measure the entire song once per size change. A missing translation must not
-// move the primary baseline, and a wholly monolingual track needs no empty row.
+// 每次尺寸变化只测量整首歌一次。缺翻译时原文基线不动，纯单语曲目不留空行。
 export function DesktopLyricView({
   p,
   all,
@@ -674,15 +667,14 @@ export function DesktopLyricView({
     previous.current = frame
   })
 
-  // Different voices, annotations and the title may each have a different
-  // alignment. Use their combined bounds for both the backing and native clip.
+  // 各声部、注音和标题的对齐可不同，背景与原生裁剪共用合并边界。
   useLayoutEffect(() => {
     const view = surface.current!
     const lines = view.querySelector<HTMLElement>(':scope > .desk-lines')!
     const selector = '.desk-text,.desk-title,.desk-dots,.idle-artist'
     const measure = () => {
       const box = view.getBoundingClientRect()
-      // A translation can split after layout, adding a second text row.
+      // 布局后译文可能拆为两行。
       const bounds = Array.from(lines.querySelectorAll(selector), (el) =>
         el.getBoundingClientRect()
       ).filter((r) => r.width > 0)
@@ -775,7 +767,7 @@ export function DesktopLyricView({
   )
 }
 
-// The original bilingual examples from LightMusic's messages_zh_CN / messages_en.
+// 来自轻音 messages_zh_CN 和 messages_en 的原始双语示例。
 const zh = '越过山丘，沿着闪烁的河岸，看星光慢慢落在远方的窗前'
 const english = 'Follow the river past the hills until the stars light up the windows'
 const samples: Line[][] = [

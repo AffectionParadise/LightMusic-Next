@@ -6,9 +6,9 @@ import { screen, type BrowserWindow } from 'electron'
 
 const requireNative = createRequire(import.meta.url)
 const shellWindow = /^(?:Shell_(?:Secondary)?TrayWnd|WorkerW|Progman|SHELLDLL_DefView)$/i
-const noActivate = 0x13 // SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-const layerOnly = noActivate | 0x0200 | 0x0400 // SWP_NOOWNERZORDER | SWP_NOSENDCHANGING
-const topmost = 0x0008 // WS_EX_TOPMOST
+const noActivate = 0x13 // 保持位置和尺寸且不激活（SWP_NOMOVE、SWP_NOSIZE、SWP_NOACTIVATE）。
+const layerOnly = noActivate | 0x0200 | 0x0400 // 保持所有者层级并禁止发送变更前通知（SWP_NOOWNERZORDER、SWP_NOSENDCHANGING）。
+const topmost = 0x0008 // 窗口置顶样式（WS_EX_TOPMOST）。
 function handle(win: BrowserWindow) {
   const bytes = win.getNativeWindowHandle()
   return bytes.length === 8 ? bytes.readBigUInt64LE() : bytes.readUInt32LE()
@@ -24,8 +24,7 @@ function shell() {
     'intptr_t __stdcall SetWinEventHook(uint32, uint32, intptr_t, IslandWinEvent *, uint32, uint32, uint32)'
   )
   const unsubscribe = user.func('int __stdcall UnhookWinEvent(intptr_t)')
-  // A game can change modes without switching foreground windows. Listen
-  // for geometry events on that one thread only, not across the desktop.
+  // 游戏可在不切换前台窗口时更改模式，仅监听该线程的几何变化，不监听整个桌面。
   const threadOf = user.func('uint32 __stdcall GetWindowThreadProcessId(intptr_t, void *)')
   const observers = new Set<(activation: boolean) => void>()
   let retarget: ((hwnd: number | bigint) => void) | undefined
@@ -49,15 +48,14 @@ function shell() {
         if (disposed) return
         if (event === 3) activation = true
         else if (object || child || !hwnd || BigInt(hwnd) !== target) return
-        // For borderless games the first Present can precede even the
-        // next libuv turn. Only lower eligible native windows here. Keep
-        // Electron callbacks, activation and restoration outside the hook.
+        // 无边框游戏首次 Present 可能早于下一轮 libuv。在此仅降低符合条件的原生窗口，
+        // Electron 回调、激活和恢复留在钩子外。
         if (hwnd) yieldEarly(hwnd)
         pending ??= setImmediate(dispatch)
       },
       ffi.pointer(eventProc)
     )
-    const hook = subscribe(3, 3, 0, callback, 0, 0, 0) // EVENT_SYSTEM_FOREGROUND
+    const hook = subscribe(3, 3, 0, callback, 0, 0, 0) // 系统前台变更事件（EVENT_SYSTEM_FOREGROUND）。
     if (!hook) {
       ffi.unregister(callback)
       return
@@ -68,7 +66,7 @@ function shell() {
       geometry = 0
       target = BigInt(hwnd)
       const thread = hwnd && threadOf(hwnd, null)
-      // EVENT_OBJECT_LOCATIONCHANGE, WINEVENT_OUTOFCONTEXT
+      // 在上下文外监听对象位置变更（EVENT_OBJECT_LOCATIONCHANGE、WINEVENT_OUTOFCONTEXT）。
       if (thread) geometry = subscribe(0x800b, 0x800b, 0, callback, 0, thread, 0)
     }
     retarget(foreground())
@@ -95,8 +93,8 @@ function shell() {
   const style = user.func('int32 __stdcall GetWindowLongW(intptr_t, int)')
   const setStyle = user.func('int32 __stdcall SetWindowLongW(intptr_t, int, int32)')
   function blockActivation(win: BrowserWindow, block: boolean) {
-    // Electron's setFocusable also deactivates windows and changes taskbar
-    // participation. Change only WS_EX_NOACTIVATE on the island's own HWND.
+    // Electron 的 setFocusable 还会取消窗口激活并改变任务栏行为，
+    // 仅修改音乐岛自身 HWND 的 WS_EX_NOACTIVATE。
     const hwnd = handle(win)
     const mask = 0x08000000
     const current = style(hwnd, -20)
@@ -105,7 +103,7 @@ function shell() {
     return !!(style(hwnd, -20) & mask) === block
   }
   const appbar = ffi.load('shell32.dll').func('uintptr_t __stdcall SHAppBarMessage(uint32, void *)')
-  // POINT is two 32-bit LONGs passed by value, including for negative monitor origins.
+  // POINT 由两个按值传递的 32 位 LONG 构成，支持负屏幕原点。
   const at = user.func('intptr_t __stdcall WindowFromPoint(int64_t)')
   const bounds = user.func('int __stdcall GetWindowRect(intptr_t, void *)')
   const ancestor = user.func('intptr_t __stdcall GetAncestor(intptr_t, uint32)')
@@ -125,16 +123,15 @@ function shell() {
   function explorer(hwnd: number | bigint) {
     return shellWindow.test(windowClass(hwnd))
   }
-  // Explorer hosts small flyouts on a display-sized surface. Preserve
-  // current stacking through the animation, without moving above it or
-  // treating the host as an exclusive game or the desktop background.
+  // 资源管理器在全屏尺寸的表面上承载小浮窗。动画期间保持当前层级，不盖过它，
+  // 也不把宿主当作独占游戏或桌面背景。
   function shellOverlay(hwnd: number | bigint) {
     return /^(?:XamlExplorerHostIslandWindow|VirtualDesktopHotkeySwitcher)$/i.test(windowClass(hwnd))
   }
   const zoomed = user.func('int __stdcall IsZoomed(intptr_t)')
   const outputAt = user.func('intptr_t __stdcall MonitorFromPoint(int64_t, uint32)')
   function spansDisplays() {
-    // A RECT excludes its bottom and right coordinates.
+    // RECT 不包含下边界和右边界坐标。
     point.writeInt32LE(rect.readInt32LE(8) - 1)
     point.writeInt32LE(rect.readInt32LE(12) - 1, 4)
     return outputAt(rect.readBigInt64LE(), 2) !== outputAt(point.readBigInt64LE(), 2)
@@ -143,14 +140,12 @@ function shell() {
     if (!active || BigInt(active) === BigInt(hwnd)) return
     const display = monitor(hwnd, 2)
     if (!display || !monitorInfo(display, info) || !bounds(active, rect)) return
-    // Compare the game to this widget's physical output. MonitorFromWindow
-    // chooses just one monitor for a game that covers several of them.
+    // 根据此组件所在的物理输出判断游戏位置，跨多屏游戏调用 MonitorFromWindow 只能选出一个屏幕。
     const caption = !!(style(active, -16) & 0x00c00000)
     if (coversOutput(rect, info, !!zoomed(active), caption, spansDisplays) && !explorer(active)) return active
   }
   const previous = user.func('intptr_t __stdcall GetWindow(intptr_t, uint32)')
-  // Only compare handles belonging to our popup and the window it may
-  // obscure. No foreground titles, process metadata or input are collected.
+  // 仅比较本应用弹窗与可能被遮挡窗口的句柄，不采集前台标题、进程元数据或输入。
   function above(top: number | bigint, other: number | bigint) {
     for (let w = previous(other, 3), i = 0; w && i < 256; w = previous(w, 3), i++) {
       if (BigInt(w) === BigInt(top)) return true
@@ -158,8 +153,7 @@ function shell() {
     return false
   }
   function blocks(hwnd: number | bigint, full: number | bigint) {
-    // A resize can move a non-topmost window to the front of its own
-    // band. Comparing only WS_EX_TOPMOST misses that kind of promotion.
+    // 调整尺寸可让非置顶窗口升至自身层级最前，仅比较 WS_EX_TOPMOST 会漏掉此类变化。
     const ownBand = style(hwnd, -20) & topmost
     const gameBand = style(full, -20) & topmost
     return ownBand === gameBand ? above(hwnd, full) : !!ownBand
@@ -167,8 +161,7 @@ function shell() {
   function guardMenu(win: BrowserWindow, menu: BrowserWindow) {
     const target = handle(menu)
     if (BigInt(foreground()) !== BigInt(target)) return
-    // A reused menu can lose its topmost bit as a group of widgets is
-    // restored. Check the bit before comparing peers within the top band.
+    // 恢复一组组件时复用菜单可能丢失置顶位，在置顶层比较同级窗口前先检查该位。
     if (!(style(target, -20) & topmost) || above(handle(win), target))
       position(target, -1, 0, 0, 0, 0, layerOnly)
   }
@@ -177,8 +170,7 @@ function shell() {
   const minimized = user.func('int __stdcall IsIconic(intptr_t)')
   let lowering = false
   function lower(win: BrowserWindow, hwnd: number | bigint, player: boolean, full: number | bigint) {
-    // Windows activates the next eligible HWND when the game exits. Keep
-    // the player in the switch order, auxiliary surfaces at HWND_BOTTOM.
+    // 游戏退出时 Windows 激活下个符合条件的 HWND。播放器保留在切换顺序中，辅助界面置于 HWND_BOTTOM。
     if (position(hwnd, player ? full : 1, 0, 0, 0, 0, layerOnly)) yielded.set(win, full)
   }
   function yieldEarly(target: number | bigint) {
@@ -204,18 +196,15 @@ function shell() {
     }
     const active = foreground()
     retarget?.(active)
-    // Windows may briefly have no foreground during Alt+Tab. Never lift a
-    // yielded surface through a game while the next target is undecided.
-    // A forced DXGI release can also shrink or minimize the game without
-    // activating a replacement. In that case we must restore our pins.
+    // Alt+Tab 期间 Windows 可能短暂无前台，下一目标未定时不得将已让位的窗口抬至游戏上方。
+    // 强制释放 DXGI 也可能仅缩小或最小化游戏，此时须恢复置顶。
     if (active && shellOverlay(active)) return false
     const prior = yielded.get(strip)
     if (!active && prior && visible(prior) && !minimized(prior) && fullscreen(hwnd, prior)) return false
     const full = fullscreen(hwnd, active)
     if (full) {
-      // Lower once instead of repeatedly hiding and showing on Alt+Tab.
-      // A DPI change or a preference refresh can promote an already
-      // yielded window back above the same fullscreen surface.
+      // Alt+Tab 时只降低层级一次，避免反复显隐。
+      // DPI 变化或刷新偏好可能把已让位的窗口重新抬到同一全屏界面上方。
       if (strip.isVisible() && !strip.isMinimized() && (yielded.get(strip) !== full || blocks(hwnd, full))) {
         lower(strip, hwnd, player, full)
       }
@@ -224,21 +213,19 @@ function shell() {
     const returning = yielded.delete(strip)
     if (!taskbar && (!strip.isVisible() || strip.isMinimized())) return false
     if (strip.isMinimized())
-      show(hwnd, 4) // SW_SHOWNOACTIVATE
+      show(hwnd, 4) // 显示但不激活（SW_SHOWNOACTIVATE）。
     else if (!strip.isVisible()) strip.showInactive()
-    // Explorer can remove WS_EX_TOPMOST behind Electron's back.
+    // 资源管理器可在 Electron 不知情时移除 WS_EX_TOPMOST。
     if (returning || !(style(hwnd, -20) & topmost)) {
       position(hwnd, -1, 0, 0, 0, 0, noActivate)
-      // After Show Desktop, WM_WINDOWPOSCHANGING can leave a background
-      // window non-topmost even though SetWindowPos returned success.
-      // Verify the resulting style before retrying just the layer change.
+      // 显示桌面后，即使 SetWindowPos 返回成功，WM_WINDOWPOSCHANGING 仍可能使后台窗口未置顶。
+      // 复核样式后仅重试层级变更。
       if (!(style(hwnd, -20) & topmost)) position(hwnd, -1, 0, 0, 0, 0, layerOnly)
       return true
     }
-    // Show Desktop can put the desktop surface above a pinned tool
-    // window while WS_EX_TOPMOST remains set. Leave minimized windows alone.
+    // 显示桌面可能在保留 WS_EX_TOPMOST 时将桌面盖到置顶工具窗之上。保持最小化窗口不动。
     if (!taskbar && (!explorer(foreground()) || (style(hwnd, -20) & 0x20))) return true
-    // GetWindowRect and WindowFromPoint use the same calling thread's DPI context.
+    // GetWindowRect 和 WindowFromPoint 共用调用线程的 DPI 上下文。
     if (!bounds(hwnd, rect)) return true
     point.writeInt32LE(Math.floor((rect.readInt32LE() + rect.readInt32LE(8)) / 2))
     point.writeInt32LE(Math.floor((rect.readInt32LE(4) + rect.readInt32LE(12)) / 2), 4)
@@ -249,25 +236,24 @@ function shell() {
   function autoHideHeight(strip: BrowserWindow, scale: number) {
     const display = monitor(handle(strip), 2)
     if (!display || !monitorInfo(display, info)) return 0
-    // APPBARDATA uses pointer-sized HWND and LPARAM fields.
+    // APPBARDATA 的 HWND 和 LPARAM 字段长度与指针相同。
     const request = Buffer.alloc(process.arch === 'ia32' ? 36 : 48)
     const edge = request.length === 36 ? 12 : 20
     request.writeUInt32LE(request.length)
-    request.writeUInt32LE(3, edge) // ABE_BOTTOM
+    request.writeUInt32LE(3, edge) // 底部边缘（ABE_BOTTOM）。
     info.copy(request, edge + 4, 4, 20)
-    const bar = appbar(11, request) // ABM_GETAUTOHIDEBAREX for this monitor
+    const bar = appbar(11, request) // 查询当前屏幕的自动隐藏栏（ABM_GETAUTOHIDEBAREX）。
     if (!bar || !bounds(bar, rect)) return 0
     const height = Math.ceil((rect.readInt32LE(12) - rect.readInt32LE(4)) / scale)
     return height > 0 && height <= 200 ? height : 0
   }
   function cross(win: BrowserWindow, x: number, y: number, width: number, height: number) {
-    // Keep the grab point under the cursor even while most of the HWND is
-    // still on the other monitor. Never change activation or stacking order.
+    // 即使 HWND 大部分仍在另一屏幕，也保持抓取点位于光标下，不改变激活或层叠顺序。
     return position(handle(win), 0, x, y, width, height, 0x0614)
   }
   function sizeStrip(win: BrowserWindow, width: number, height: number) {
-    // At 100% Electron may impose the primary screen's minimum tracking height
-    // (47 px on a 125% primary). Size only our frameless strip, without activation.
+    // 100% 缩放时 Electron 可能套用主屏最小跟踪高度（125% 主屏为 47 像素），
+    // 仅调整自有无边框条带且不激活。
     return position(handle(win), 0, 0, 0, width, height, 0x0616)
   }
   return { sync, autoHideHeight, watchForeground, blockActivation, sizeStrip, cross, foreground, guardMenu, explorer, fullscreen }
@@ -279,7 +265,7 @@ export function blockIslandActivation(win: BrowserWindow, block: boolean) {
     check ??= shell()
     if (check.blockActivation(win, block)) return
   } catch {
-    // Keep the normal showInactive path if native style changes are unavailable.
+    // 无法修改原生样式时保留常规 showInactive 路径。
   }
   if (!block && !win.isFocusable()) {
     win.setFocusable(true)
@@ -291,12 +277,11 @@ export function watchIslandForeground(changed: (activation: boolean) => void) {
     check ??= shell()
     return check.watchForeground(changed)
   } catch {
-    // The normal recovery timer also works without native notifications.
+    // 没有原生通知时常规恢复定时器仍可用。
     return undefined
   }
 }
-// A newly-created renderer can finish loading after the user has
-// switched away. Compare only for that one pending show.
+// 新渲染端加载完时用户可能已切走，仅为这一次待显示操作做比较。
 export function currentForeground(): number | bigint | undefined {
   if (process.platform !== 'win32') return
   try {
@@ -307,8 +292,7 @@ export function currentForeground(): number | bigint | undefined {
   }
 }
 
-// Keep the normal fade when switching to an ordinary window. If a game
-// fills this output during the fade, retire the popup before its next frame.
+// 切换普通窗口保留正常淡出。淡出时若游戏占满当前屏幕，下一帧前关闭弹窗。
 export function watchMenuExit(win: BrowserWindow) {
   if (process.platform !== 'win32') return
   function retire() {
@@ -337,8 +321,7 @@ export function trackPopup(win: BrowserWindow, dismiss: () => void) {
   }
   win.on('show', () => {
     stop()
-    // A menu may retain Chromium focus when Windows refused activation,
-    // or even keep native focus when its virtual desktop was switched away.
+    // Windows 拒绝激活后菜单可能仍有 Chromium 焦点，甚至切换虚拟桌面后仍有原生焦点。
     const moved = watchMenuDesktop()
     timer = setInterval(() => {
       if (win.isDestroyed() || !win.isVisible()) return stop()
@@ -377,7 +360,7 @@ export function crossIslandSeam(win: BrowserWindow, target: Electron.Rectangle, 
   try {
     check ??= shell()
     const { bounds, scaleFactor: scale } = display
-    // Map offsets from this display's origin. Windows does not scale its global origin.
+    // 相对此屏原点映射偏移，Windows 不缩放全局原点。
     const origin = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y })
     return !!check.cross(
       win,
@@ -397,7 +380,7 @@ export function correctStripSize(win: BrowserWindow, target: Electron.Rectangle,
     check ??= shell()
     check.sizeStrip(win, Math.round(target.width * scale), Math.round(target.height * scale))
   } catch {
-    // Keep the usable Electron bounds on systems without native integration.
+    // 无原生集成时保留 Electron 提供的可用边界。
   }
 }
 export function autoHideHeight(strip: BrowserWindow, scale: number) {

@@ -55,7 +55,7 @@ it('previews Folia v1 moments in seconds without changing playhead or importing 
     { time: 7.25, label: 'B' }, { time: 10, label: 'Folia' }
   ])
   expect(preview.marks.every(m => m.label.length <= 160)).toBe(true)
-  // One logical entry per comment avoids using up the per-song limit with fragments.
+  // 每条评论占一个逻辑条目，避免片段耗尽每首歌的限额。
   expect(preview.marks.slice(5).map(markText)).toEqual([text])
   expect(preview.marks.map(m => m.moment?.kind)).toEqual(['tag', 'untimed', undefined, 'comment', 'pin', 'comment'])
   const merged = { ...track, playbackNotes: { position: preview.position, marks: preview.marks } }

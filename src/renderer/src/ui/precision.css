@@ -1,4 +1,4 @@
-/* The readout owns the line box in both states. Only the surface and digits move. */
+/* 两种状态均由读数决定行盒，仅表面与数字移动。 */
 .exact-value {
   --value-height: 26px;
   --value-width: 8ch;
@@ -137,7 +137,7 @@
 .slider-row:has(.exact-value) {
   flex-wrap: wrap;
 }
-/* In explained rows the info button follows the title and absorbs the spare space. */
+/* 带说明的行中，信息按钮紧随标题并占用余宽。 */
 .slider-row:has(.exact-value):not(.setting-line > *) > span:first-child {
   flex: 1;
   min-width: 64px;
@@ -145,7 +145,7 @@
 .slider-row:has(.exact-value) > input.lm-slider {
   max-width: 42%;
 }
-/* Let long setting names borrow room from the track before breaking a line. */
+/* 长设置名换行前先向轨道借用空间。 */
 .pref-card .setting-line > .slider-row > span:first-child {
   flex-shrink: 0;
   max-width: 50%;

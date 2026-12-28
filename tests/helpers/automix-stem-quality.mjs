@@ -1,4 +1,4 @@
-// Hidden, isolated local preload used exclusively by the integration test.
+// 仅供集成测试使用的隐藏隔离本地预加载脚本。
 import { ipcRenderer } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,7 +36,7 @@ function reference(index) {
   return { voice, backing, input, activity }
 }
 const db = (a, b) => 10 * Math.log10(Math.max(1e-12, a) / Math.max(1e-12, b))
-// One scale factor for the stereo pair. No oracle alignment or channel permutation.
+// 立体声共用一个缩放系数，不借助基准对齐或置换声道。
 function sdr(ref, estimate) {
   let dot = 0,
     power = 0
@@ -50,9 +50,7 @@ function sdr(ref, estimate) {
   for (let i = 0; i < ref.length; i++) noise += (estimate[i] - k * ref[i]) ** 2
   return db(k * k * power, noise)
 }
-// Remove the component already explained by the target before projecting
-// the estimate onto the interfering source. This measures coherent bleed,
-// not distortion or all interference remaining in a time-frequency bin.
+// 先去除目标已解释的成分，再将估计值投影到干扰源。衡量的是相干串音，不含失真或时频单元中全部残余干扰。
 function leakage(ref, other, estimate) {
   let rr = 0,
     oo = 0,
@@ -131,8 +129,7 @@ async function measure() {
     const estimates = await predict(req)
     const wet = compileStems(req, estimates),
       dry = compileStems({ ...req, vocals: false }, estimates)
-    // Hold the masks fixed and process each independent source separately.
-    // Only score 20 ms frames with vocals in both ground truth recordings.
+    // 固定掩码，分别处理独立音源。仅对两份基准录音均有人声的 20 毫秒帧评分。
     const conflicts = refs[0].activity.map((v, f) => Math.min(v, refs[1].activity[f]) >= 0.12)
     for (let side = 0; side < 2; side++) {
       const { voice, backing } = refs[side],

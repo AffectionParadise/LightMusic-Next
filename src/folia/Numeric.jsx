@@ -1,8 +1,7 @@
 import { ExactValue } from '../renderer/src/ui/ExactValue'
 import { machiApertureFromTrack, machiApertureToTrack } from '@/components/visualizer/machi/cameraControls'
 
-// Keep Folia's own readout, including precision and signs. Its slider may store
-// a fraction, a relative scale or an aperture index instead of the displayed number.
+// 沿用 Folia 显示的精度和符号，滑块实际保存的可能是比例、相对缩放或孔径索引。
 export function Numeric({ value, min, max, step = 1, change, format, display, ...props }) {
   if (display.startsWith('f/') && format) {
     return (

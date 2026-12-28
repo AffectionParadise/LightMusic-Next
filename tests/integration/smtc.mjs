@@ -5,8 +5,7 @@ import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createInterface } from 'node:readline'
 
-// No audio source. A one-use identity prevents observation or control of
-// existing LightMusic sessions even if the desktop application is running.
+// 不用音频源。一次性身份确保即使桌面应用运行中也不会观察或控制现有 LightMusic 会话。
 assert.equal(process.platform, 'win32', 'Requires Windows with WinRT media controls')
 const identity = 'org.lightmusic.test.' + randomUUID()
 const helper = readFileSync('src/main/integrations/smtc.ps1', 'utf8')

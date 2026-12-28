@@ -118,7 +118,7 @@ export function SelectionDownloads({ s, ids, en, send, name }: Pick<Shared, 's' 
 
 export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
-  // Lyric-only tasks for the same track have their own job ID.
+  // 同曲的纯歌词任务有独立任务编号。
   const job = useJob(useMemo(() => jobs.find(item=>item.kind!=='lyrics'&&(item.trackId||item.id)===track?.id), [jobs, track?.id]))
   const paused=job?.state==='已暂停'&&!job.busy
   const busy=job&&(!!job.busy||inQueue(job)&&!paused)

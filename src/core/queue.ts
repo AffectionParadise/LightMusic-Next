@@ -1,15 +1,12 @@
 export type Entry = { id: string; key: string }
 
-// Queue IDs may be duplicated. Only the current occurrence can inherit a
-// manually selected or recovered recording across a single-track loop.
+// 队列标识可重复，单曲循环中只有当前条目可继承手选或恢复的录音。
 export function isSingleRepeat(s: { prefs: { mode: number }; current: string; nextKey?: string }) {
   return s.prefs.mode === 101 && !!s.current && s.nextKey === s.current
 }
 
-// Queue arrays and entries are immutable. Share one occurrence index between
-// validation, order calculation and all window senders until the edit expires.
-// Most sequential operations only ask about the current occurrence and a
-// short history. Grow the map as needed instead of indexing every undo copy.
+// 队列数组和条目不可变。编辑有效期间校验、排序和各窗口发送共用位置索引。顺序操作通常只查当前项和短历史，
+// 按需扩展映射以免索引所有撤销副本。
 function keyLookup(queue: Entry[]) {
   const indexed = new Map<string, number>()
   let end = 0
@@ -34,9 +31,8 @@ export function queuePositions(queue: Entry[]) {
   }
   return result
 }
-// Each queue and each upcoming list is immutable. A sequential handoff only
-// needs a slice of the keys, not a scan and two Set lookups per unplayed song.
-// Track provenance locally. Never trust a length alone across IPC or after edits.
+// 队列和待播列表均不可变。顺序交接只取部分键，避免逐首扫描和两次集合查找。在本地跟踪来源，
+// 跨 IPC 或编辑后不能只信长度。
 const keysByQueue = new WeakMap<Entry[], string[]>()
 const suffixes = new WeakMap<Entry[], WeakSet<string[]>>()
 export function queueKeys(queue: Entry[]) {
@@ -62,7 +58,7 @@ export function isQueueSuffix(queue: Entry[], keys: string[]) {
   return true
 }
 export const entries = (ids: string[]): Entry[] => ids.map((id) => ({ id, key: crypto.randomUUID() }))
-// Java QueueSelection moves a single existing occurrence and immediately plays it.
+// Java 的 QueueSelection 移动一个已有条目并立即播放。
 export function chooseQueue(
   queue: Entry[],
   current: string,
@@ -92,8 +88,7 @@ export function chooseQueue(
     queue.length === ids.length && queue.every((e, i) => e.id === ids[i]) ? queue.slice() : entries(ids)
   return { queue: result, key: result[index].key }
 }
-// The queue is the user's arrangement. Only this cursor decides what is heard.
-// Use occurrence keys throughout: two copies of a recording may have different jobs.
+// 队列保留用户编排，实际播放由游标决定。全程使用条目键，重复录音可承担不同角色。
 export type QueuePlan = {
   version: 1
   at: string
@@ -147,7 +142,7 @@ export class Order {
   started(key: string) {
     if (!key || this.p.at !== key) return
     this.pendingStart = undefined
-    // Starting a decoder changes history, never the reserved next draw.
+    // 启动解码器会改变历史，保留的下次抽取结果不变。
     this.p = { ...this.p, heard: (this.p.heard ?? []).concat(key).slice(-2048) }
   }
   private previousPath() {
@@ -183,7 +178,7 @@ export class Order {
     this.p = { ...this.p, ...changes }
     this.queue = undefined
   }
-  // Filter every persisted reference against the live queue, including partial imports.
+  // 按实时队列筛选所有持久化引用，包括部分导入。
   restore(input: QueuePlan | undefined, q: Entry[], at: string) {
     const previous = input === this.p ? this.validated : undefined
     this.reset(at)
@@ -285,8 +280,7 @@ export class Order {
     if (list.length > 1 && list[0] === avoid) [list[0], list[1]] = [list[1], list[0]]
     return list
   }
-  // Recompute once per immutable queue / cursor change. Opening another window
-  // or asking for a prefetch cannot draw again or consume the reserved next key.
+  // 仅在不可变队列或游标改变时重算一次，开新窗口或预取不得重抽或消耗预留的下一项。
   prepare(q: Entry[], cur: string, mode: number) {
     if (this.queue === q && this.p.at === cur && this.mode === mode) return
     if (this.p.at !== cur) this.reset(cur)
@@ -328,13 +322,13 @@ export class Order {
       if (additions.length) deck = deck.concat(this.round(additions, cur))
       normal = deck.filter((k) => !blocked.has(k) && !seen.has(k))
       if (!normal.length && p.tail.length && draw && !blocked.has(draw) && seen.has(draw)) {
-        // The first track of the next round may already be preloaded.
+        // 下一轮首曲可能已经预加载。
         this.newRound = true
         normal = [draw]
       } else if (!normal.length && !pending.size && !forward.length && keys.length && i >= 0) {
         this.newRound = true
         if (!deck.length || deck.every((k) => seen.has(k))) {
-          // Reserve the first key of the following round without advancing it.
+          // 预留下一轮首键但暂不推进。
           if (deck.length !== keys.length || deck[0] === cur || !this.p.draw) deck = this.round(keys, cur)
           draw = deck[0]
         }
@@ -342,8 +336,7 @@ export class Order {
       }
     } else if (mode === 104) {
       const candidates = queueKeys(q).filter((k) => !blocked.has(k))
-      // Honour an announced draw once before consuming the explicit tail.
-      // Drawing again with a non-empty tail would starve those requests.
+      // 先兑现已公布的抽取结果，再消耗明确指定的尾部，尾部非空时重抽会让请求一直等候。
       if (!draw || !candidates.includes(draw))
         draw = p.tail.length ? undefined : candidates[Math.floor(this.random() * candidates.length)]
       normal = draw ? [draw] : []

@@ -1,5 +1,4 @@
-// Only used by the F5 launcher. Compile a frozen copy so edits during
-// the session cannot mix new controls with an older preload or player.
+// 仅供 F5 启动器使用。编译固定副本，防止调试期间新控件混用旧预加载或播放器。
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, basename, dirname } from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -13,8 +12,7 @@ if (!isMainThread && workerData?.stageRoot) {
   await frozen.buildFolia(join(root, 'out/folia'))
   const built = frozen.foliaCachePath()
   if (basename(built) === basename(workerData.ready)) {
-    // The private cache is complete. Publishing it is optional and never
-    // overwrites a previous or concurrently published version.
+    // 私有缓存已完整，可选发布时不得覆盖已有或并发发布的版本。
     try {
       renameSync(built, workerData.ready)
     } catch (error) {
@@ -23,12 +21,10 @@ if (!isMainThread && workerData?.stageRoot) {
   }
 }
 
-// Copy inputs alongside the player build. Leave out/ to Vite until both
-// jobs have settled, even on a build failure or a concurrent cache hit.
+// 复制输入与播放器构建并行。即使构建失败或并发命中缓存，也要等两项任务结束后再接管 out/。
 if (!isMainThread && workerData?.assets) {
   const dir = workerData.assets
-  // app.getAppPath() points to the snapshot. Freeze the resources it reads
-  // directly. Other external packages resolve through the project node_modules.
+  // app.getAppPath() 指向快照，固定直接读取的资源，其余外部包从项目 node_modules 解析。
   cpSync('package.json', join(dir, 'package.json'))
   cpSync('resources', join(dir, 'resources'), { recursive: true })
   const kuromoji = dirname(fileURLToPath(import.meta.resolve('kuromoji/package.json')))

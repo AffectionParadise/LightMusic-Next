@@ -1,8 +1,7 @@
 import { songChannels } from './sources'
 import { permutation } from './playerChoices'
 
-// Store the divider too. Installing or removing a provider invalidates an old
-// permutation rather than silently sending future lookups to an extra source.
+// 同时存储分隔线。增删来源时使旧排列失效，避免后续查询静默发往额外来源。
 const primary = songChannels.filter(id => id === 'QQ' || id === 'NC').sort((a,b) => b.localeCompare(a))
 const extra = songChannels.filter(id => id !== 'QQ' && id !== 'NC')
 export const fillOrder = primary.length ? [...primary,'float',...extra] : [...extra,'float']

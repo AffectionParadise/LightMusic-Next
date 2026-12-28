@@ -13,12 +13,10 @@ import { kugouSession } from '../../integrations/kgSession'
 import { json, obj, responseBytes } from '../../media/remote'
 import { parameters, publicKey, seconds } from './api'
 
-// Binary envelope used by user_cloud. Only the list request is supported.
-// Keep filenames inside the account view. Do not store temporary cloud URLs.
+// user_cloud 使用二进制封装，仅支持列表请求。文件名限账号视图使用，禁止保存临时云端地址。
 function envelope(payload: object, uid: number, token: string, aes = randomBytes(12).toString('hex')) {
   const header = Buffer.from(JSON.stringify({ aes, uid, token }))
-  // The provider accepts a single header. Never truncate session data or
-  // switch the padding when the session cannot be represented.
+  // 来源只接受单个头部，会话无法完整表示时不得截断数据或更改填充方式。
   if (header.length > 117) throw Error('unavailable')
   const key = createHash('md5').update(aes).digest('hex')
   const secret = Buffer.from(key.slice(0, 16)),
@@ -37,8 +35,7 @@ function envelope(payload: object, uid: number, token: string, aes = randomBytes
 }
 export async function cloud(client: AccountClient, page: number) {
   const { mid, token, userid } = kugouSession(client)
-  // user_cloud uses the playlist wire format (six base-36 characters).
-  // Keep this per-request field separate from the device registration API.
+  // user_cloud 沿用歌单传输格式的六位三十六进制字符，该字段逐请求生成，与设备注册接口隔离。
   const field = Array.from({ length: 6 }, () => randomInt(36).toString(36)).join('')
   const { body, p, decode } = envelope({ page, pagesize: 30, getkmr: 1 }, Number(userid), token, field)
   const clienttime = seconds()
@@ -59,8 +56,7 @@ export async function cloud(client: AccountClient, page: number) {
   )
 }
 
-// Opt-in only. No hardware profile, serial number, or other app's device ID.
-// A rejected registration never falls back to a fabricated device.
+// 仅在主动启用后注册，不使用硬件画像、序列号或其他应用的设备 ID，注册被拒后禁止伪造设备。
 export async function register(client: AccountClient, mid: string) {
   const { body, p, decode } = envelope({ uuid: mid, device: 'LightMusic' }, 0, '')
   const params = parameters(mid, seconds())

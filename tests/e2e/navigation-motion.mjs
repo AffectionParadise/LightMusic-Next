@@ -116,7 +116,7 @@ try {
   await w.waitForFunction(
     () => document.querySelectorAll('.pref-anchors button')[2].ariaCurrent !== 'location'
   )
-  // Interrupt a long jump with the pointer before reaching the requested card.
+  // 在到达目标卡片前用指针中断长距离跳转。
   const beforeJump = await page.evaluate((el) => el.scrollTop)
   await anchors.getByRole('button').last().click()
   const stopped = await anchors.evaluate(async (nav, origin) => {

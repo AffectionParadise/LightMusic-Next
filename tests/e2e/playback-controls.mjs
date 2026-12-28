@@ -342,8 +342,7 @@ try {
     }
     return readings
   })
-  // The first half of the overlap builds steadily. A falling edge here
-  // distinguishes actual kick responses from a progress-only envelope.
+  // 重叠前半段持续增强，此处的下降沿可区分实际底鼓响应与只看进度的包络。
   assert.ok(beats.every(([x], i) => !i || x >= beats[i - 1][0]))
   assert.ok(beats.some(([, length, light], i) =>
     beats.slice(0, i).some(([, l, b]) => l > length + 15 && b > light + 0.025)))

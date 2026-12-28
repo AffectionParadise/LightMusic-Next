@@ -11,9 +11,8 @@ type Point = { time: number; features: number[] }
 type Edge = Pick<SongSection, 'start' | 'end'>
 type Rows = LyricPlan['rows']
 
-// Ridge-regularized conditional logit, fitted offline on chorus-dynamics.
-// In order: audio start, audio end, combined start, combined end.
-// Recreate with chorus-cache.mjs --playback-cache --dynamics --calibrate.
+// 用 chorus-dynamics 离线拟合岭正则条件逻辑回归，顺序为音频起止、综合起止。
+// 通过 chorus-cache.mjs --playback-cache --dynamics --calibrate 复现。
 // prettier-ignore
 const coefficients = [
   [0.1504,-0.2241,-0.0877,0.0264,0.0964,0.0523,0.2085,0.1614,0.0511,-0.0269,-0.0428,-0.0709,0.0324,-0.1296,0.5718,0.0353,0.3414,0.0073,-0.0295,0.0826,0.2699,-0.0838,0.0143,0.0405,0.3196,0.1869,0.2246,0.2227,-0.2703,-0.0902,0.1793,0.1974,0.1554,0.4191,-0.0641,-0.0694,0.1115,0.0152,0.0376,-0.0062,0.0702,0.295,-0.0474,0.0743,-0.0724,-0.0234,0.099,0.0931,-0.0993,0.1495,0.0334,-0.2669,0.1717,0.0716,-0.3687,0.0479,-0.1606,0.0273,0.3326,0.0735,0.6269,0.071,-0.1568,-0.1743,-0.6289,-0.125,-0.4995,-0.5092,-0.0349,-0.0796,0.092,0.499,0.1092,0.6619,0.0616,0.0257,-0.0364,0.2617,-0.4679,0.1242,0.3182,0.0141,0.2177,-0.0195,-0.0758,-0.0029,0.0707,-0.1287,0.1445,-0.095,-0.0533,0.1075,0.0119,0.2263,-0.079,0.0911,-0.018,0.4538,0.053,-0.2627,0.0425,0.0787,-0.531,0.2263,0.0129,0.0596,0.079,-0.0551,-0.0926,0.1375,-0.4983,-0.0373,-0.0191,0.0331,-0.1778,0.0378,-0.1336,0.2171,0.0073,0.2015,-0.2429,0.202,-0.0366,0.1835,0.1302,-0.5156,0.3033,0.5155,-0.1731,0.2219,-0.0459,0.224,0.0456,0.4567,0.3494,0.542,0.1024,-0.2576,-0.0784,0.002,-0.1503,0.0811,0.1765,0.2995,-0.166,0.2964,-0.1481,0.172,0.0893,0.0473,0.0032,-0.6951,-0.5195,0.6997,-0.3838,0.3822],
@@ -21,8 +20,7 @@ const coefficients = [
   [0.269,-0.1973,-0.1574,-0.0116,0.0826,-0.0238,0.3464,0.112,0.0915,-0.0282,0.0703,-0.1286,0.1216,0.0069,0.3395,-0.0006,0.304,0.0378,-0.0259,0.0314,-0.0065,0.002,-0.008,0.1703,0.3434,0.0923,0.18,0.106,0.3113,0.1222,0.1599,0.1599,-0.1891,0.0345,-0.0834,0.119,0.1303,-0.1791,-0.0672,-0.0116,0.0173,0.1204,0.3626,-0.0599,-0.0911,0.0671,-0.0549,0.0664,0.1149,0.0274,0.173,-0.0063,0.1957,-0.0331,0.0177,0.1083,0.1293,0.3305,0.0895,-0.493,-0.1154,-0.1475,-0.0643,0.1222,-0.0203,-0.2187,0.0933,0.0188,-0.2076,0.0822,-0.1059,0.0178,0.121,-0.0171,0.4695,0.0521,-0.1483,-0.1348,-0.4187,-0.1515,-0.3811,-0.3556,-0.1082,-0.1024,-0.0078,0.391,-0.0007,0.4999,0.0437,0.097,0.0162,0.1925,-0.2559,0.1794,0.3206,0.044,0.1072,-0.0208,-0.0832,0.0752,-0.0042,-0.0785,0.0212,-0.0087,0.0125,0.0594,0.0439,0.1335,-0.0627,-0.0296,0.16,0.3849,0.4634,1.0016,0.1987,-0.2698,0.3915,-0.0281,0.4386,-0.0293,-0.1266,0.0832,0.1253,-0.4171,0.1276,0.0339,0.0234,0.1431,-0.0206,0.0061,0.0604,-0.2961,0.0105,-0.0229,0.0516,-0.1181,0.0891,-0.0306,0.1505,0.0198,0.1462,-0.0922,0.0281,0.0124,0.1505,0.0859,-0.3465,0.2407,0.6393,-0.0639,0.164,0.2685,0.4933,0.1366,0.2551,0.1897,0.3818,0.1073,-0.1083,0.2059,0.1575,-0.1246,0.0759,0.0563,0.3179,-0.0847,0.225,0.1233,0.2278,0.2062,0.2384,-0.0957,-0.5819,-0.5529,0.5858,-0.3764,0.1844],
   [0.2048,-0.2625,-0.0098,-0.2128,0.1378,0.1024,0.2178,0,0.0215,0.0826,0.1145,-0.0461,0.0523,-0.0961,-0.1358,0.0801,0.3337,0.4699,0.0344,0.0666,0.095,0.0582,-0.0346,0.0843,-0.0132,-0.0169,-0.0213,-0.0619,-0.0714,0.1983,0.0324,0.1632,-0.0172,-0.1006,-0.2824,0.1142,0.1921,0.1023,0.1131,0.1684,0.2793,0.1916,-0.0141,0.026,0.099,0.1354,0.2492,0.2042,0.1856,0.06,0.1541,0.0765,0.011,-0.0452,-0.0537,-0.0271,0.025,0.6961,0.7083,0.5508,-0.1987,-0.1685,-0.0375,0.2937,-0.1592,-0.0291,-0.061,0.175,0.0649,0.2328,-0.0039,-0.1049,0.0613,-0.1032,0.3553,-0.0863,0.0737,0.0615,-0.0865,0.0978,-0.0994,0.1219,-0.2363,-0.0042,-0.4822,0.2026,-0.3845,0.2941,0.0304,0.0326,0.1833,0.0463,-0.0732,-0.1539,0.1406,-0.0798,-0.0027,0.0528,-0.2023,0.0738,-0.2291,-0.0216,0.0096,0.0149,0.051,-0.0371,0.0001,-0.0266,-0.0515,0.0288,-0.1334,-0.1464,0.4945,1.0793,-0.0773,0.0869,0.1248,0.3509,0.1005,0.1002,-0.2291,-0.0099,0.2128,0.113,-0.2912,0.1803,-0.0991,-0.1024,-0.024,0.0869,-0.0153,0.0322,0.0276,0.1658,0.1996,-0.14,0.027,0.0194,0.0383,-0.003,0.2035,-0.0001,-0.0281,-0.0058,-0.0937,-0.1468,-0.3871,0.1034,0.381,0.3535,-0.2687,-0.1073,0.5794,0.0025,-0.1032,0.0431,-0.1244,-0.0164,0.0361,-0.149,-0.1204,0.1123,-0.1152,0.0572,0.032,-0.1135,-0.0056,-0.2364,0.2166,0.1275,0.204,-0.0395,-0.609,0.0206,-0.127,0.3146,-0.6886]
 ]
-// A cross-take lyric match is more informative when the following
-// line continues the phrase and the line before it changes.
+// 跨段歌词匹配在下一行延续乐句、上一行变化时更有参考价值。
 function addPhrasing(features: number[], rows: Rows, release: boolean, a: number, b: number, time: number) {
   const direction = release ? -1 : 1,
     lag = b - a
@@ -58,15 +56,12 @@ function addPhrasing(features: number[], rows: Rows, release: boolean, a: number
   features.push(repeat, follow, change, phrase, prior, held, length)
 }
 
-// Half-second frames. Six context frames are used on each side
-// for cross-take motion, one more for the brightness contrasts.
+// 每帧半秒。跨段频谱变化各取前后六帧上下文，亮度对比各多取一帧。
 const radius = 15,
   span = radius + 6,
   context = span + 1
 const maxShift = 5
-// Candidate offsets run from outside the phrase towards its interior.
-// Each observation covers one half second. Positive contrasts always
-// mean the inside is louder than the outside, even at the release.
+// 候选偏移由句外向句内移动，每次观测半秒。即使在收尾处，正反差也表示句内更响。
 export function localGrid(
   frames: (Frame | undefined)[],
   ranges: Edge[],
@@ -89,7 +84,7 @@ export function localGrid(
   if (!width || width < 3) return
   for (const k of [u, v])
     for (let i = -context - 1; i <= context; i++) if (frames[k + i]?.shape.length !== width) return
-  // Preserve exact, isolated cuts into silence or a different source.
+  // 保留切入静音或其他音源时清晰孤立的精确切点。
   if ([u, v].every((k) => energy(k, 0) - energy(k, -1) > 8)) return
   if (rows && !release && !rows.some((l) => l.start < a + 5 && l.sungUntil > a - 5)) return
   const trace = (k: number) => {
@@ -104,7 +99,7 @@ export function localGrid(
   }
   const x = trace(u),
     y = trace(v)
-  // A flat sound gives no local timing evidence.
+  // 平稳声音无法提供局部计时依据。
   if (x.every(([db, h]) => db === x[0][0] && h === x[0][1])) return
   const diff = (x: number[][], i: number, n: number, c = 0) => {
     let total = 0
@@ -128,8 +123,7 @@ export function localGrid(
     for (let j = 0; j < width; j++) sum += (p[j] - q[j]) ** 2
     cross.push(Math.min(2, (sum / width) * 4))
   }
-  // Compare movement after subtracting each local mix. Similar levels
-  // alone also match repeated backing tracks and long sustained chords.
+  // 减去各自局部混音均值后比较变化，单靠相近音量也会匹配重复伴奏与长和弦。
   const motion: number[] = []
   const center = (k: number) => {
     const baseline = new Float64Array(width)
@@ -165,8 +159,7 @@ export function localGrid(
   for (let i = -radius; i <= radius; i++) {
     const time = (u + direction * i) / 2
     const offset = direction * (time - a)
-    // Offset prior, short and sustained contrasts, timbre change and
-    // disagreement between takes on either side of this candidate.
+    // 依次取偏移先验、短时和持续反差、音色变化及候选两侧的跨段差异。
     const features = [
       offset / 2,
       Math.abs(offset),
@@ -184,7 +177,7 @@ export function localGrid(
     let shared = 0
     for (let k = 0; k < 4; k++) shared += cross[i + span - 1 - k] - cross[i + span + k]
     features.push(shared / 4)
-    // A short rest before the downbeat is not the downbeat itself.
+    // 强拍前短暂停顿须与强拍区分。
     for (const w of [x, y]) {
       const d = (k: number) => smooth(diff(w, i + k, 2) / 4)
       features.push(d(-2), d(1), d(2), smooth(diff(w, i, 1, 1) * 5))
@@ -223,8 +216,7 @@ export function localGrid(
         anchored ? Math.abs(offset) : 0
       )
     }
-    // Local agreement before and after a possible pickup, then the
-    // first take’s individual attacks, decays and high band changes.
+    // 先取候选弱起前后的局部一致性，再取首段各自起音、衰减及高频变化。
     const drift = (i: number, w: number) => {
       let sum = 0
       for (let j = 0; j < w; j++) sum += motion[span + i + j] - motion[span - 1 + i - j]
@@ -235,7 +227,7 @@ export function localGrid(
     for (const j of [-4, -3, -2, -1, 0, 1, 2, 3, 4]) features.push(smooth((db(j) - db(j - 1)) / 6))
     for (const j of [-4, -2, 0, 2, 4]) features.push(smooth(diff(x, i + j, 3, 1) * 5))
     if (nearby) {
-      // Distinguish a word ending from the rest before the next line.
+      // 区分词尾和下一行前的停顿。
       let from = 10,
         until = 10,
         near = 10,
@@ -268,8 +260,7 @@ function estimate(grid: Point[] | undefined, coeff: number[], pair: Edge[], rows
   const weights = weightsFor(grid, coeff)
   const clamp = (x: number) =>
     Math.round(1000 * Math.min(base + maxShift, Math.max(base - maxShift, x))) / 1000
-  // Maximize probability within one second (half weight at the
-  // edges of the window). Prefer the median when peaks nearly tie.
+  // 最大化一秒内的概率，窗口边缘计半权，峰值接近时优先中位数。
   let sum = 0
   for (let i = 0; i < weights.length; i++) {
     const w = weights[i]
@@ -293,10 +284,8 @@ function estimate(grid: Point[] | undefined, coeff: number[], pair: Edge[], rows
           mode = grid[j].time
         }
       }
-      // Two separated peaks: keep the one near the acoustic anchor
-      // if the wider optimum also disagrees with the median.
-      // A short hook may have only one more line after a dip. Keep
-      // the later maximum if trimming would leave barely 12 seconds.
+      // 双峰分离且宽窗最优值也偏离中位数时，保留靠近声学锚点的峰。短副歌在低谷后可能仅余一行，
+      // 截短后仅剩约 12 秒则保留后峰。
       const short = release && local < base && mode > base && local - pair[0].start < 14
       if (
         !rows &&
@@ -306,16 +295,14 @@ function estimate(grid: Point[] | undefined, coeff: number[], pair: Edge[], rows
         localMass > 0.85 * peak
       )
         return clamp(local)
-      // Do not clip a distant second peak to the search limit: this
-      // puts the marker between two different phrases.
+      // 远端第二峰不能截至搜索边界，否则标记会落在两个乐句之间。
       if (
         mode > base + maxShift &&
         localMass > 0.55 * peak &&
         (release ? Math.abs(median - base) < 2 : !rows && Math.abs(local - base) < 1)
       )
         return clamp(local)
-      // A whole last word or held syllable would be lost. Require a
-      // second acoustic peak after the word, before a clear break.
+      // 为免丢失整个末词或拖长音节，要求词后、明显间断前还有第二个声学峰。
       if (
         rows &&
         release &&
@@ -332,9 +319,7 @@ function estimate(grid: Point[] | undefined, coeff: number[], pair: Edge[], rows
   return base
 }
 
-// In a direct reprise the second performance can stay loud while
-// the first decays into a break. Follow a sustained, gradual fade to
-// its first trough, never a transient dip in both performances.
+// 直接再现时首段衰减而第二段仍可能很响，沿持续渐弱追至首个低谷，跳过两段同时出现的瞬时下降。
 function releaseTail(frames: (Frame | undefined)[], parts: SongSection[]) {
   const [a, b] = parts
   if (
@@ -376,8 +361,7 @@ function releaseTail(frames: (Frame | undefined)[], parts: SongSection[]) {
   }
   if (mean(k, 2) > first - 1.5 && mean(k, 2) - mean(k + 2, 2) > 1) return (k + 1) / 2
 }
-// A synchronized hard stop in the backing shortly after both timed
-// vocals end is not a reason to stretch the words to the stop.
+// 两段带时间的人声结束后伴奏同步骤停，不能据此把词尾延长到骤停处。
 function pairedStop(frames: (Frame | undefined)[], pair: SongSection[], rows: Rows) {
   const ends = pair.map((p) => p.end!)
   if (!ends.every((t) => rows.some((l) => l.timed && Math.abs(l.sungUntil - t) < 0.03))) return false
@@ -391,9 +375,7 @@ function pairedStop(frames: (Frame | undefined)[], pair: SongSection[], rows: Ro
   )
 }
 
-// In a long opening refrain the hard downbeat and last accent can
-// both be several frames inside the phrase. Preserve an independently
-// resolved pair of troughs if they bracket a full rise and fall.
+// 长开场副歌的强拍和末重音可深入乐句数帧。独立求得的两个低谷若包围完整起伏则保留。
 function bracketedPickup(frames: (Frame | undefined)[], part: SongSection) {
   if (!part.end || part.end - part.start < 34 || part.start > frames.length * 0.1) return false
   const a = Math.round(part.start * 2),
@@ -403,8 +385,7 @@ function bracketedPickup(frames: (Frame | undefined)[], part: SongSection) {
   return quiet(a) && quiet(b) && db(a + 4) - db(a) > 8 && db(b - 5) - db(b) > 6
 }
 
-// A paired step between two stable levels resolves the boundary
-// exactly. Avoid rounding a clear cut into a neighbouring frame.
+// 两段稳定音量之间配对的阶跃可精确定位边界，避免把清晰切点舍入邻帧。
 function steppedEdge(frames: (Frame | undefined)[], pair: SongSection[], edge: 'start' | 'end') {
   for (let j = -2; j <= 2; j++) {
     if (
@@ -422,8 +403,7 @@ function steppedEdge(frames: (Frame | undefined)[], pair: SongSection[], edge: '
   }
 }
 
-// A momentary dropout in the other performance is poor evidence
-// for extending the first. Preserve the shorter correction window.
+// 另一段瞬间掉音不足以延长首段，保留短校正窗。
 function dropout(frames: (Frame | undefined)[], end: number) {
   const k = Math.round(2 * end)
   for (let i = k + 1; i <= k + 10; i++) {
@@ -437,9 +417,7 @@ function dropout(frames: (Frame | undefined)[], end: number) {
   return false
 }
 
-// A quiet answer can follow a breath where the two arrangements
-// separate. Require a closing drop in the reprise, a new attack in
-// the first performance and loss of upper harmonics after that note.
+// 编曲分离时换气后可能接轻声应答，须再现段回落、首段重新起音且该音后高次谐波消失。
 function detachedAnswer(frames: (Frame | undefined)[], anchors: SongSection[]) {
   const [a, b] = anchors
   if (
@@ -474,8 +452,7 @@ function detachedAnswer(frames: (Frame | undefined)[], anchors: SongSection[]) {
     return
   const i = Math.round(a.start * 2),
     j = Math.round(b.start * 2)
-  // Do not trim an ordinary weak entrance. Look for the same
-  // breath in the two takes, followed by a sustained first note.
+  // 保留正常弱起，两段都换气并接持续首音才裁剪。
   let head = 0
   for (let k = 4; k <= 10; k++) {
     if (
@@ -492,16 +469,14 @@ function detachedAnswer(frames: (Frame | undefined)[], anchors: SongSection[]) {
   for (let k = exit + 6; k <= exit + 14; k++) {
     const prior = (high(k - 3) + high(k - 2) + high(k - 1)) / 3
     const after = (high(k) + high(k + 1) + high(k + 2)) / 3
-    // A single low frame followed by a timbre change can otherwise
-    // pull this edge one frame into the sustained note.
+    // 避免单帧低谷后音色变化把边界推入持续音一帧。
     const quiet = mean(k - 6, 4) - Math.max(db(k - 2), db(k - 1)) > 3
     if (prior > after + 0.14 && quiet && mean(k, 6) < mean(exit + 1, 6) - 2)
       return { start: head / 2, end: k / 2 }
   }
 }
 
-// Work on copies. A display correction must never change which
-// passages count as a pair or accumulate over later lyric updates.
+// 在副本上校正显示，避免影响段落配对或在歌词更新时累积偏移。
 export function refineTimes(
   frames: (Frame | undefined)[],
   parts: SongSection[],
@@ -536,8 +511,7 @@ export function refineTimes(
       if (!i) start = recoveredAttack(frames, parts, start) ?? start
       start = steppedEdge(frames, pair, 'start') ?? start
     }
-    // Preserve the lyric cue when several independent short takes
-    // cannot be put on the same timeline as the longer audio pair.
+    // 多个独立短段无法与较长音频配对对齐时，保留歌词提示点。
     if (
       rows &&
       parts.length >= 4 &&
@@ -557,8 +531,7 @@ export function refineTimes(
       Math.abs(anchors[0].end - part.end) < 3
     ) {
       const tail = releaseTail(frames, anchors)
-      // Word times already account for short releases. Extend only
-      // a fade beyond the last word when no new line intervenes.
+      // 逐字时间已含短收尾，仅在无新行插入时延至末词后的淡出。
       if (tail && (!rows || tail > part.end)) {
         const next = rows?.find((l) => l.start >= part.end! && l.start < tail)
         end = next ? Math.min(end, next.start) : Math.max(end, tail)
@@ -576,7 +549,7 @@ export function refineTimes(
       start = revised.start
       end = revised.end
     }
-    // Preserve adjoining repeats, including a shared lyric boundary.
+    // 保留相邻重复段及共有歌词边界。
     const previous = parts[i - 1]?.end
     const safeStart =
       previous !== undefined && (part.start - previous <= 3 || start - previous < maxShift + 1.5)

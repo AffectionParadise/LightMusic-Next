@@ -1,5 +1,4 @@
-// Run after building. Simulate outages only on the old URL endpoints. The
-// backup APIs, CDN requests, player, matching and source chooser are real.
+// 构建后运行。仅对旧网址端点模拟故障，备用接口、CDN 请求、播放器、匹配和音源选择器均为真实实现。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -73,8 +72,7 @@ try {
     globalThis.fetch = async (input, init) => {
       const url = new URL(input)
       const { hostname: host, pathname: path } = url
-      // Isolate the automatic switch to the real Kuwo catalogue. The incoming
-      // track has a different NetEase ID from the earlier piano version.
+      // 单独验证自动切换到真实酷我目录。新曲目的网易云 ID 与先前钢琴版不同。
       if (
         globalThis.testAuto &&
         host !== 'search.kuwo.cn' &&

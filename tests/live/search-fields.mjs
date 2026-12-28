@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 
-// Report field coverage rather than retaining user information or signed URLs.
+// 报告字段覆盖情况，不保留用户信息或签名网址。
 const dev = await createServer({
   configFile: false,
   server: { middlewareMode: true, watch: null, hmr: false },

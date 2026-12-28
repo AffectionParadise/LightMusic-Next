@@ -1,4 +1,4 @@
-// Opt-in, read-only probe. No license challenges, audio segments, keys or signed URLs in output.
+// 按需只读探测。输出不含许可质询、音频分片、密钥或签名网址。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'

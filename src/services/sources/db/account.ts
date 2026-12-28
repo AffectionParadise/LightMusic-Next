@@ -55,7 +55,7 @@ export const account: ProviderAccount = {
       const title = cardText(anchor.text())
       if (!id || !title || seen.has(id)) continue
       seen.add(id)
-      // Douban music entries currently have information cards only.
+      // 豆瓣音乐条目目前仅提供信息卡。
       const description = cardText(box.find('.intro').text())
       items.push({
         title,

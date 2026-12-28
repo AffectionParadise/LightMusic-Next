@@ -129,7 +129,7 @@ function nextCursor(data: Row, current: string, previous: Set<string>) {
 const directoryParams = (cursor: string) => cursor ? new URLSearchParams({ count: '50', cursor }) : undefined
 
 async function likedPlaylist(read: Read, client: AccountClient, user: string) {
-  // The special playlist can follow ordinary playlists. Bound lookups for a single click.
+  // 特殊歌单可能排在普通歌单之后，限制单次点击的查询次数。
   const previous = new Set<string>()
   let cursor = ''
   for (let page = 0; page < 5; page++) {
@@ -220,7 +220,7 @@ export function accountTracks(read: Read): ProviderAccount['feed'] {
     if (list && !Array.isArray(data.media_resources)) throw Error('invalid')
     const raw = list ? rowsOf(data.media_resources) : undefined
     const { tracks, total } = raw ? { tracks: raw.flatMap(song), total: raw.length } : feedRows(data)
-    // Keep intentional repeats in playlists. The shared list rejects repeated whole pages.
+    // 保留歌单中的有意重复，共享列表只拒绝整页重复。
     const items = tracks.map((song) => ({ song }))
     const more = advance(data, items.length, !!list)
     return { items, missing: total - tracks.length, more }

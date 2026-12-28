@@ -10,7 +10,7 @@ export type CommentEntry = {
   author: string
   authorLabels?: string[]
   avatar?: string
-  // Provider field consumed by the main process before sending rows to the UI.
+  // 来源字段由主进程在向界面发送列表前处理。
   avatarOriginal?: string
   text: string
   runs?: CommentRun[]
@@ -36,15 +36,14 @@ export type CommentAuthor = {
   }
 }
 
-// An embedded thread belongs to its comment provider, not the song's provider.
+// 内嵌评论串归评论来源管理，可能与歌曲来源不同。
 export function commentAuthor(source: string, entry: CommentEntry): CommentAuthor | undefined {
   const id = entry.userId?.trim()
   const name = entry.author.trim()
   if (!id || !name || /^(?:0+|null|undefined|anonymous|-1)$/i.test(id)) return
   const { avatar, text, location, timestamp, timeLabel, likes } = entry
   if (Object.hasOwn(commentKinds, source) && validUserId(source, id)) return { source, id, name, avatar }
-  // No public user catalogue on these services. Keep the original comment
-  // available without fabricating a profile URL or a list of works.
+  // 这些服务没有公开用户目录，保留原评论，禁止编造资料网址或作品列表。
   if (
     source === 'MG'
       ? /^[\w-]{1,64}$/.test(id)
@@ -81,7 +80,7 @@ export function commentTimeFormatter(en: boolean) {
   return (timestamp: number, now: number) => {
     const age = now - timestamp
     const exact = full.format(timestamp)
-    // Allow a small clock skew, but never describe a future date as a past event.
+    // 允许小幅时钟偏差，禁止把未来日期描述为过去。
     if (age < -minute) return { label: exact, exact }
     if (age >= 7 * day) return { label: date.format(timestamp), exact }
     if (age < minute) return { label: en ? 'Just now' : '刚刚', exact, next: timestamp + minute }

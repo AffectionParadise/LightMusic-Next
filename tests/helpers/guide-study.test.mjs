@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { summarize } from './guide-study.mjs'
 
-// In-memory examples only. Never mix benchmark data with field observations.
+// 仅用内存示例，禁止混合基准数据和实地观测。
 function run(change = () => ({})) {
   return summarize('B', (code) => {
     const index = Number(code.slice(1))

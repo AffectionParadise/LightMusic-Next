@@ -5,7 +5,7 @@ import { stamp } from '../../core/neteaseLyrics'
 import { timeline } from './importTimeline'
 import type { LyricsData } from './lyricFormats'
 
-// Keep only data, never serialized render hints, paths, executable resources or derived segments.
+// 只留数据，剔除序列化渲染提示、路径、可执行资源和派生片段。
 const text = z.string().max(65536)
 const label = z.string().max(1024).optional().catch(undefined)
 const clock = z.number().min(0).max(604800)

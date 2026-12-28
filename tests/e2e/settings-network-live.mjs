@@ -1,4 +1,4 @@
-// Real, anonymous catalogue and UI. Never starts a track or logs search results.
+// 真实匿名目录和界面，不启动播放或记录搜索结果。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'

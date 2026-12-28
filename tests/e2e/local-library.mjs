@@ -1,5 +1,4 @@
-// Exercise the real worker and filesystem watcher in a private profile.
-// Only OS folder selection is stubbed, and no metadata request is approved.
+// 在独立资料中验证真实工作线程和文件监视器，仅替换系统目录选择，不批准元数据请求。
 import { _electron as electron } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

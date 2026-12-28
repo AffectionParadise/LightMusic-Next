@@ -1,26 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Folia 20381e2ad5faa65f5effd6419c918ab10c8d1761 · src/services/analysis/htdemucsWgsl/kernels.ts
-// src/services/analysis/htdemucsWgsl/kernels.ts
-// WGSL sources for the hand-written htdemucs forward pass (./runtime.ts). Activations are f32 in
-// memory throughout; the GEMMs (every convolution, Linear and ConvTranspose, and attention's two
-// products) also come in an fp16 variant (GemmMode 'f16', see gemmBody) for devices with shader-f16.
-//
-// Every activation is channel-major, [C, H, W] row-major: the frequency branch is [C, F, T] and the
-// time branch [C, 1, L], the layout of the ONNX graph the weights come from. So one implicit-GEMM
-// kernel (GEMM) covers every convolution - the encoders' stride-4 kernel 8, DConv's dilated kernel 3,
-// the decoders' 3x3, and every 1x1 including each transformer Linear, whose tokens are just W - with
-// rows = output channels and K = (ci, kh, kw); a second (GEMM_TR) covers the stride-4 ConvTranspose
-// as four phase matrices (export_weights.py). The transformer keeps the layout too: a token is a
-// column, LayerNorm reduces down a column, attention reads q/k/v rows of 64 per head.
-//
-// Attention is three steps - scores as a batched GEMM, a row softmax, the weighted sum as another GEMM -
-// so every step keeps the GPU full (one invocation per query, flash-style, ran at a tenth of it).
-//
-// Norms are two-pass, in a separate pair of kernels (STATS_PARTIAL, STATS_FINAL) so a group of four
-// million values is not one workgroup's loop; GroupNorm's affine and what follows it (GELU, or GLU +
-// LayerScale + residual) is one elementwise pass. STFT and iSTFT are two-stage 64 x 64 DFTs.
+// 移植自 Folia 20381e2ad5faa65f5effd6419c918ab10c8d1761 · src/services/analysis/htdemucsWgsl/kernels.ts
+// 手写 htdemucs 前向计算的 WGSL 内核。激活值始终以 f32 存储，
+// 支持 shader-f16 的设备可选半精度矩阵乘法。
+// 沿用 ONNX 通道优先的行主序布局，频域为 [C,F,T]，时域为 [C,1,L]。
+// GEMM 以输出通道为行，K 为 (ci,kh,kw)，覆盖编码卷积、空洞卷积、解码卷积和线性层。
+// GEMM_TR 将步长为 4 的转置卷积拆为四个相位矩阵。每列一个词元，按列归一化，每个注意力头读取查询、
+// 键和值各 64 行。
+// 注意力分为批量矩阵乘法、逐行 softmax 和加权求和，逐查询执行的吞吐仅为此方案的一成。
+// 归一化用两轮内核并行处理大组，仿射和后续激活合并为一次逐元素计算。
+// 正逆短时傅里叶变换均采用两级 64 × 64 离散傅里叶变换。
 
-/** Exact GELU through erf, Abramowitz & Stegun 7.1.26 (|error| < 1.5e-7), as in beatThisWgsl/kernels.ts. */
+/**
+ * 沿用 beatThisWgsl 的误差函数实现 GELU，
+ * 按 Abramowitz 与 Stegun 公式 7.1.26，绝对误差小于 1.5e-7。
+ */
 const GELU = /* wgsl */ `
 fn erf_f32(v: f32) -> f32 {
   let a = abs(v);
@@ -31,12 +24,12 @@ fn erf_f32(v: f32) -> f32 {
 fn gelu(v: f32) -> f32 { return 0.5 * v * (1.0 + erf_f32(v * 0.7071067811865476)); }
 `;
 
-/** GEMM / GEMM_TR epilogue flags, combined with |. */
+/** GEMM 和 GEMM_TR 的尾处理标志，按位或组合。 */
 export const GEMM_GELU = 1;
-/** y += side[row] * value: the LayerScale'd residual add of a transformer half-layer. */
+/** 变换器半层的残差叠加，累加经 side[row] 缩放的值。 */
 export const GEMM_RESIDUAL = 2;
 
-/** The weight read, from an f32 export or from fp16 pairs packed in u32 (the --f16 export). */
+/** 读取单精度导出权重或打包在 u32 中的成对半精度权重。 */
 const weightRead = (f16: boolean) => (f16 ? /* wgsl */ `
 @group(0) @binding(1) var<storage, read> w: array<u32>;
 fn wload(e: u32) -> f32 {
@@ -47,28 +40,20 @@ fn wload(e: u32) -> f32 {
 fn wload(e: u32) -> f32 { return w[e]; }`);
 
 /**
- * How a GEMM multiplies. 'f32': f32 tiles and f32 FMAs. 'f16' (needs shader-f16): both tiles are kept
- * in workgroup memory as f16 - half the tile traffic - and each 16-deep K step is multiplied and
- * summed in f16, that partial then added into the f32 accumulator, so the rounding of a long K never
- * piles up in f16. Inputs, outputs and the epilogue stay f32.
- *
- * M4, one segment, GPU time: 152.5 ms with the scalar tiles this replaced, 141.7 ms 'f32', 128.0 ms
- * 'f16' (f16 tiles with f32 FMAs: 134 ms, about as far from f32 - not kept). 'f16' leaves the layers
- * 50-64 dB from the graph and the stem 58-77 dB under the mix; a near-silent stem then misses
- * red_line.py's 0.01 dB (0.018), but the drum hits are the f32 ones - on a whole track with drums,
- * 385 of 386 at the same frame and kind, strengths 0.0005 apart, the drum coverage identical.
+ * 单精度模式使用 f32 分块和融合乘加。支持 shader-f16 的设备可将共享分块存为 f16，
+ * 传输量减半。每 16 项用半精度乘加后汇入单精度累加器，避免长维度累积舍入误差。输入、输出及尾处理仍为单精度。
+ * M4 单段耗时从标量版 152.5 毫秒降至单精度 141.7、半精度 128.0 毫秒，
+ * 未保留耗时 134 毫秒的混合方案。半精度各层与原图相差 50 至 64 dB，
+ * 分轨误差低于混音 58 至 77 dB。近静音分轨误差 0.018 dB 超过 0.01 dB 阈值，
+ * 但 386 次鼓击中 385 次帧位及类型一致，强度相差 0.0005，覆盖率不变。
  */
 export type GemmMode = 'f32' | 'f16';
 
 /**
- * The 16-deep K step shared by every GEMM here: tiles `as_` ([16 k][16 row quads]) and `bs_` ([16 k]
- * [16 column quads]) in workgroup memory, so an invocation's four rows are one vector read and its
- * four columns another - two reads per 16 FMAs. `acc` is the invocation's 4 x 4 block, a vec4f per row.
- * Each invocation fills one whole vector of each tile (4 x 256 = 1024 values): a write to one lane of
- * a shared vector is a read-modify-write of all four on Metal, and four invocations writing the lanes
- * of one vector race.
- * In f32 these are the scalar loop's FMAs in the same order, though Metal no longer returns them bit for
- * bit (red_line.py: the same 0.0006 dB and the same SNR against the graph).
+ * 矩阵乘法沿 K 轴每步处理 16 项。工作组共享内存按四行、四列成组排列，
+ * 读两个向量即可完成 16 次融合乘加，每个线程累加 4 × 4 个结果。
+ * Metal 单独写入共享向量的某一分量会读改写全部四项，因此每线程写完整向量以避免竞争。
+ * 单精度保留标量版运算顺序，虽有位级差异，误差仍为 0.0006 dB，信噪比不变。
  */
 export const tiles = (mode: GemmMode) => /* wgsl */ `
 var<workgroup> as_: array<${mode === 'f16' ? 'vec4h' : 'vec4f'}, 256>;
@@ -90,9 +75,8 @@ export const kStep = (mode: GemmMode) => (mode === 'f16' ? /* wgsl */ `
 export const enableF16 = (mode: GemmMode) => (mode === 'f16' ? 'enable f16;' : '');
 
 /**
- * The shared body of GEMM and GEMM_TR: Y[M, N] = W[M, K] . B[K, N] + bias[M], B gathered from the input
- * by `gather(k, n)` (no im2col buffer), each result written by `store(row, col, value)`. 64 x 64
- * output tile per workgroup, 4 x 4 per invocation, K in steps of 16 through workgroup memory.
+ * 两类矩阵乘法共用 Y = W × B + bias。按需通过 gather 读取输入，无需展开缓冲，
+ * 结果交给 store。每工作组输出 64 × 64，每线程输出 4 × 4，沿 K 每次推进 16。
  */
 const gemmBody = (columns: string, mode: GemmMode) => /* wgsl */ `
 ${tiles(mode)}
@@ -103,7 +87,8 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
   let col0 = wg.x * 64u;
   var acc: array<vec4f, 4>;
   for (var k0 = 0u; k0 < p.k; k0 += 16u) {
-    // Invocation li: rows 4 (li / 16).. at k li % 16 of A, columns 4 (li % 16).. at k li / 16 of B.
+    // 线程 li 在 A 的 k = li % 16 处从第 4 × (li / 16) 行读取，
+    // 在 B 的 k = li / 16 处从第 4 × (li % 16) 列读取。
     let ak = k0 + li % 16u;
     var av = vec4f(0.0);
     let bk = k0 + li / 16u;
@@ -132,9 +117,8 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
 `;
 
 /**
- * Conv2d as an implicit GEMM: [cin, hin, win] -> [m, hout, wout], weights [m, cin * kh * kw] (ONNX's
- * own order), any stride / padding / dilation per axis. Bias, then GELU (GEMM_GELU), then either
- * written or added into y scaled by side[row] (GEMM_RESIDUAL). A 1x1 over [cin, 1, tokens] is a Linear.
+ * 二维卷积用隐式矩阵乘法，权重按 ONNX 顺序排列，各轴独立支持步幅、填充和膨胀。加偏置、
+ * 可选 GELU 后直接写入或缩放叠加残差。词元上的 1 × 1 卷积即线性层。
  */
 export const gemmSource = (f16: boolean, mode: GemmMode = 'f32') => /* wgsl */ `
 ${enableF16(mode)}
@@ -171,11 +155,9 @@ ${gemmBody('p.hout * p.wout', mode)}
 `;
 
 /**
- * ConvTranspose (kernel 8, stride 4) along H (axis 0) or W (axis 1), then the graph's crop of 2 at
- * either end: [cin, hin, win] -> [cout, 4 hin, win] or [cout, hin, 4 win]. Rows are (co, phase),
- * K is (ci, t): output 4q + ph reads input q - t through tap ph + 4t, so the columns run over
- * q = 0..len (one more than the input, for the taps that reach past its end) and the crop drops what
- * falls outside. Bias, then GELU if GEMM_GELU.
+ * 沿高度或宽度做核长 8、步长 4 的转置卷积，两端各裁去 2 项。
+ * 输出 4q+ph 通过抽头 ph+4t 读取输入 q−t。列多计算一项以覆盖末尾抽头，越界裁掉。
+ * 最后加偏置及可选的 GELU。
  */
 export const gemmTrSource = (f16: boolean, mode: GemmMode = 'f32') => /* wgsl */ `
 ${enableF16(mode)}
@@ -225,9 +207,8 @@ ${gemmBody('select(p.hin * (p.win + 1u), (p.hin + 1u) * p.win, p.axis == 0u)', m
 `;
 
 /**
- * First pass of a mean or a variance over groups: workgroup (part, group) sums its share of the
- * group's n = c * inner values, element (ch, i) at x[ch * cs + group * gs + i]. Mode 0 sums the
- * values; mode 1 sums squared deviations from the group's mean, already in stats[group * 4].
+ * 分组统计首轮按工作组分片求和，元素位于 x[ch*cs+group*gs+i]。模式 0 累加原值，
+ * 模式 1 按 stats[group*4] 的均值累加离差平方。
  */
 export const STATS_PARTIAL = /* wgsl */ `
 struct P { parts: u32, c: u32, inner: u32, cs: u32, gs: u32, mode: u32 }
@@ -261,10 +242,8 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) li: u
 `;
 
 /**
- * Second pass: one workgroup per group adds up its partials. Mode 0 writes the mean (stats[g*4]);
- * mode 1 the GroupNorm / LayerNorm reciprocal 1/sqrt(var + 1e-5) (stats[g*4+1]); mode 2 the
- * graph's input normalisation, 1/(std + 1e-5) with the unbiased std (stats[g*4+1], and the std
- * itself in stats[g*4+2], to scale the output back).
+ * 第二轮每组汇总分片。模式 0 写均值，模式 1 写 1/√(方差+1e-5)，
+ * 模式 2 按无偏标准差写 1/(标准差+1e-5)，另存标准差以恢复输出。
  */
 export const STATS_FINAL = /* wgsl */ `
 struct P { parts: u32, n: u32, mode: u32 }
@@ -298,10 +277,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) li: u
 }
 `;
 
-/**
- * GroupNorm's normalise-and-affine in place on [c, h, w], then GELU if `gelu`; stats per h row when
- * `perH` (the frequency branch's DConv, whose groups are one frequency each), else one group.
- */
+/** 原地执行分组归一化与仿射，可选 GELU。频域 DConv 按高度逐行统计，其他情况整组统计。 */
 export const GN_INPLACE = /* wgsl */ `
 ${GELU}
 struct P { c: u32, h: u32, w: u32, perH: u32, gelu: u32 }
@@ -323,10 +299,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
 }
 `;
 
-/**
- * The second half of a DConv layer: GroupNorm over [2c, h, w], GLU over the channel halves, then
- * res += scale[ch] * that (LayerScale and the residual), for res's [c, h, w].
- */
+/** DConv 后半层将双倍通道分组归一化并分半执行 GLU，按通道缩放后加至残差。 */
 export const GN_GLU_RESIDUAL = /* wgsl */ `
 struct P { c: u32, h: u32, w: u32, perH: u32 }
 @group(0) @binding(0) var<storage, read> x: array<f32>;
@@ -353,7 +326,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
 }
 `;
 
-/** GLU over the channel halves of [2c, h, w] -> [c, h, w]; with `emb`, plus emb[ch, row] (the frequency embedding). */
+/** 通道分半执行 GLU，可选加入对应频率的嵌入值。 */
 export const GLU = /* wgsl */ `
 struct P { c: u32, h: u32, w: u32, emb: u32 }
 @group(0) @binding(0) var<storage, read> x: array<f32>;
@@ -374,7 +347,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
 }
 `;
 
-/** x += y, elementwise (a decoder's skip connection). */
+/** 解码器跳跃连接，逐元素累加 y 到 x。 */
 export const ADD = /* wgsl */ `
 struct P { n: u32 }
 @group(0) @binding(0) var<storage, read_write> x: array<f32>;
@@ -387,7 +360,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
 }
 `;
 
-/** (x - mean) / (std + 1e-5) in place, from stats[0..1] (STATS_FINAL mode 2): the graph's input normalisation. */
+/** 使用第二轮模式 2 的统计量原地归一化输入，减均值后除以标准差与 1e-5 之和。 */
 export const NORMALIZE = /* wgsl */ `
 struct P { n: u32 }
 @group(0) @binding(0) var<storage, read_write> x: array<f32>;
@@ -400,10 +373,7 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(num_workgroups) group
 }
 `;
 
-/**
- * LayerNorm down each column of a channel-major [c, n] (each token's c features), one invocation per
- * token, two-pass; with `pos`, plus pos[ch, token] after the affine (the positional embedding).
- */
+/** 沿通道优先矩阵的每列做两轮层归一化，每个线程处理一个词元，仿射后可加位置嵌入。 */
 export const LAYER_NORM = /* wgsl */ `
 struct P { c: u32, n: u32, pos: u32 }
 @group(0) @binding(0) var<storage, read> x: array<f32>;
@@ -431,10 +401,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 `;
 
 /**
- * Attention, step 1 of 3, as a batched GEMM: scores s[head, i, j] = q_i . k_j over one head's 64 rows,
- * for heads head0.. (the dispatch's z) - q rows qr0.. of a channel-major [*, nq] buffer, already scaled
- * by 1/8 at export, k rows kr0.. of a [*, nk] buffer (the same buffer for self-attention). The
- * scores are written for the dispatch's heads only, [z, nq, nk].
+ * 注意力第一步按头批量计算查询与键的点积，每头 64 行。查询导出时已缩放至八分之一，自注意力共用缓冲区。
+ * 仅写本批各头的 [z,nq,nk] 得分。
  */
 export const attnScoresSource = (mode: GemmMode = 'f32') => /* wgsl */ `
 ${enableF16(mode)}
@@ -451,7 +419,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
   let col0 = wg.x * 64u;
   var acc: array<vec4f, 4>;
   for (var d0 = 0u; d0 < 64u; d0 += 16u) {
-    // Invocation li: queries and keys 4 (li % 16).. at dimension li / 16.
+    // 线程 li 在维度 li / 16 上从第 4 × (li % 16) 个查询和键开始读取。
     let d = d0 + li / 16u;
     var av = vec4f(0.0);
     var bv = vec4f(0.0);
@@ -478,7 +446,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
 }
 `;
 
-/** Attention, step 2 of 3: softmax along each row of the scores, in place, one workgroup per row. */
+/** 注意力第二步逐行原地执行 softmax，每行一个工作组。 */
 export const ATTN_SOFTMAX = /* wgsl */ `
 struct P { nk: u32 }
 @group(0) @binding(0) var<storage, read_write> s: array<f32>;
@@ -514,11 +482,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(num_workgroups) groups: vec3u
 }
 `;
 
-/**
- * Attention, step 3 of 3: out[head * 64 + d, i] = sum over j of probabilities[head, i, j] v_j[d], v rows
- * vr0.. of the [*, nk] buffer. A GEMM with rows = queries, columns = the head's 64 dimensions,
- * K = keys; both tiles are read sixteen keys at a time, contiguous in memory.
- */
+/** 注意力第三步按概率加权求和值向量。以查询为行、每头 64 维为列，每次连续读取 16 个键。 */
 export const attnOutSource = (mode: GemmMode = 'f32') => /* wgsl */ `
 ${enableF16(mode)}
 struct P { nq: u32, nk: u32, vr0: u32, head0: u32 }
@@ -533,7 +497,7 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
   let row0 = wg.y * 64u;
   var acc: array<vec4f, 4>;
   for (var j0 = 0u; j0 < p.nk; j0 += 16u) {
-    // Invocation li: queries and dimensions 4 (li / 16).. at key li % 16.
+    // 线程 li 在键 li % 16 上从第 4 × (li / 16) 个查询和维度开始读取。
     let jj = li % 16u;
     let j = j0 + jj;
     var a = vec4f(0.0);
@@ -562,16 +526,12 @@ fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) l: vec3u
 }
 `;
 
-/**
- * The twiddles both DFT stages use: cos/sin of 2 pi j / 4096 for j < 4096 (an entry every 64 serves
- * the 64-point stage too), built in float64 on the CPU.
- */
+/** 两级离散傅里叶变换共用 CPU 双精度计算的旋转因子，角度为 2πj/4096，64 点变换每隔 64 项取值。 */
 export const TWIDDLE_N = 4096;
 
 /**
- * STFT stage A, per (frame s = ch * frames + f, k1, n2): sum over n1 of the windowed sample
- * 64 n1 + n2 of STFT frame f + 2 times e^(-2 pi i k1 n1 / 64), times e^(-2 pi i k1 n2 / 4096). The
- * sample index folds the graph's two reflect pads (hop * 3 / 2, then n_fft / 2) back into the mix.
+ * 短时傅里叶变换第一级，对第 f+2 帧的加窗采样 64n1+n2 沿 n1 做 64 点变换，
+ * 再乘 exp(−2πi k1 n2/4096)。索引合并两次镜像填充。
  */
 export const STFT_A = /* wgsl */ `
 struct P { frames: u32, len: u32 }
@@ -606,10 +566,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
-/**
- * STFT stage B, per (s, k1, k2 < 32): bin k1 + 64 k2 = sum over n2 of stage A times e^(-2 pi i k2 n2 / 64),
- * written as the graph's complex-as-channels spectrogram [ch * 2 + (re, im), 2048, frames].
- */
+/** 第二级沿 n2 做 64 点变换，频点 k1+64k2 仅保留前 2048 项，实部与虚部分通道写入。 */
 export const STFT_B = /* wgsl */ `
 struct P { frames: u32 }
 @group(0) @binding(0) var<storage, read> y: array<vec2f>;
@@ -637,10 +594,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 `;
 
 /**
- * iSTFT stage A, per (s = ch * frames + f, k1, n2): sum over k2 of the full spectrum's bin k1 + 64 k2
- * times e^(+2 pi i k2 n2 / 64), times e^(+2 pi i k1 n2 / 4096). The spectrum is one source's four
- * channels of the decoder's output (`source`), scaled back by the input spectrogram's std and mean
- * (stats[0], stats[2]); bin 2048 is zero (the graph's pad) and the upper half its Hermitian mirror.
+ * 逆变换第一级从指定声源的四个通道按原均值和标准差还原频谱。频点 2048 补零，上半段共轭对称。
+ * 沿 k2 做逆变换后乘 exp(2πi k1 n2/4096)。
  */
 export const ISTFT_A = /* wgsl */ `
 struct P { frames: u32, source: u32 }
@@ -676,7 +631,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
-/** iSTFT stage B, per (s, n = 64 n1 + n2): Re sum over k1 of stage A times e^(+2 pi i k1 n1 / 64), / 4096, times the window. */
+/** 逆变换第二级沿 k1 做 64 点逆变换，取实部除以 4096 后加窗。 */
 export const ISTFT_B = /* wgsl */ `
 struct P { frames: u32 }
 @group(0) @binding(0) var<storage, read> y: array<vec2f>;
@@ -702,9 +657,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 `;
 
 /**
- * The output, per (ch, sample j): the overlap-add of the iSTFT frames at padded position
- * 2048 + 1536 + j (frames f + 2, hop 1024), over the window-sum normaliser, plus the time branch's
- * same source scaled back by the mix's std and mean (tstats[2], tstats[0]).
+ * 在填充位置 2048+1536+j 按步长 1024 重叠相加，按窗和归一化，
+ * 再叠加用原标准差和均值恢复的同源时域输出。
  */
 export const OVERLAP_ADD = /* wgsl */ `
 struct P { frames: u32, len: u32, source: u32, out_at: u32 }

@@ -37,7 +37,7 @@ try {
   const w = await app.firstWindow()
   w.setDefaultTimeout(6000)
   await w.waitForSelector('main')
-  // Count commands before playback can coalesce two requests into one session.
+  // 在播放逻辑将两个请求合并为同一会话之前统计命令。
   await app.evaluate(({ ipcMain }) => {
     globalThis.rowCommands = []
     ipcMain.removeHandler('command')
@@ -60,8 +60,7 @@ try {
     await doubleClick(row.locator('.favorite'), ['like', 'like'])
     await doubleClick(row.locator('.number'), [play])
     await doubleClick(row.locator('.track-name strong'), [play])
-    // The OS can count two presses while a new row moves under the pointer.
-    // Send the actual second press to a different item, including a repeat.
+    // 新行移至指针下时系统仍可能累计两次按下。实际第二次按在另一项上，含重复项。
     await row.locator('.track-name strong').click()
     const other = w.locator(selector).nth(1).locator('.track-name strong')
     const rect = await other.boundingBox()

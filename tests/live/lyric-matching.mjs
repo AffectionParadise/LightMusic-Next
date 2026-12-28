@@ -1,4 +1,4 @@
-// Public metadata only. No playback, saved profiles, account sessions or printed lyric text.
+// 只读公开元数据，不播放、不存资料、不用账号会话、不打印歌词正文。
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 

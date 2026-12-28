@@ -4,8 +4,7 @@ export type Range = { start: number; end: number }
 type LyricRow = Range & { text: string; sungUntil: number; timed: boolean }
 export type LyricPlan = { candidates: Candidate[]; rows: LyricRow[]; duration: number }
 export type Candidate = { ranges: Range[]; score: number; strong: boolean }
-// Allow a short ad-lib, dropped syllable or small variation within a repeated
-// line. The opening line of a passage must still be an exact match.
+// 允许重复行内有短即兴、漏音节或小变化，段落首行仍须完全匹配。
 function similar(a: string, b: string) {
   if (a === b) return true
   const length = Math.min(a.length, b.length)
@@ -17,8 +16,7 @@ function similar(a: string, b: string) {
   return prefix + suffix >= Math.max(a.length, b.length) - 2
 }
 
-// Compare original timed lines, not translations, instrumental placeholders
-// or backing vocals. Keep the real line boundaries of each performance.
+// 按每段真实行界比较带时间的原词，排除译文、器乐占位和和声。
 function timedRows(lines: Line[], duration: number, offset: number) {
   const rows: LyricRow[] = []
   if (lines.length > 1600 || !Number.isFinite(duration) || duration < 25 || duration > 900) return rows
@@ -60,12 +58,10 @@ function timedRows(lines: Line[], duration: number, offset: number) {
 }
 export function lyricRepeats(lines: Line[], duration: number, offset = 0): LyricPlan {
   const rows = timedRows(lines, duration, offset)
-  // Use the actual silent gap for phrase boundaries. The 8 s display
-  // cap on a long lyric line is not evidence of a pause.
+  // 乐句边界取实际静音间隔，长歌词的 8 秒显示上限不能证明存在停顿。
   const pause = (i: number) => (i > 0 && rows[i] ? Math.max(0, rows[i].start - rows[i - 1].sungUntil) : 0)
   const pace = (from: number, to: number) => (rows[to].start - rows[from].start) / (to - from)
-  // Endpoint for a performed lyric can be longer than the comparison
-  // window. Keep an actual word end, never the entire trailing silence.
+  // 演唱终点可能超出比较窗，保留真实词尾，排除末尾静音。
   function release(last: number) {
     const row = rows[last]
     const next = rows[last + 1]
@@ -85,8 +81,7 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
       const a = rows[i]
       const gap = b.start - a.start
       if (gap < 12 || j - i < 2) continue
-      // A recurring hook with changing answers can still frame a
-      // refrain. Require two parallel phrases in two performances.
+      // 应答变化的重复乐句也能定位副歌，要求两段演唱中有两个对应乐句。
       if (b.text.length >= 5 && gap >= 40 && same.length >= 2 && pause(i) > 1.5 && pause(j) > 1.5) {
         for (let width = 2; width <= 5; width++) {
           const length = 2 * width
@@ -155,12 +150,10 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
       const second = { start: b.start, end: release(j + n - 1) }
       const span = Math.min(first.end - first.start, second.end - second.start)
       if (span < 6 || b.start - first.end < 2) continue
-      // A short pair of lines heard only near the end often belongs
-      // to a coda. Do not present it as the first occurrence.
+      // 仅在结尾附近出现的一对短句常属于尾声，不作首次出现。
       if (a.start > duration * 0.5 && gap < duration * 0.2 && span < 16) continue
       const key = a.text + '|' + rows[i + 1].text
-      // A sung entrance after a repeated fast lead-in can be more
-      // distinctive than the start of the entire repeated verse.
+      // 快速重复引入后的演唱起点可能比整段重复主歌的开头更有辨识度。
       const head =
         !i ||
         !similar(rows[i - 1].text, rows[j - 1].text) ||
@@ -170,8 +163,7 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
       const boundary =
         i >= 4 && n >= 5 && a.start >= duration * 0.16 && a.start < duration * 0.45 && span >= 21
       const entrance = head ? 3 : boundary && ((slower && rest > 1) || rest > 2.5) ? 8 : 0
-      // Reaching the safety cap in the middle of a sung phrase is not
-      // a natural ending. Downweight that window relative to an intact one.
+      // 唱到一半触及安全上限并非自然结束，降低该窗口相对完整窗口的权重。
       const cut =
         n < j - i &&
         rows[j + n] &&
@@ -199,21 +191,16 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
           !prev.ranges.some((r) => r.end > second.start && r.start < second.end) &&
           prev.ranges.length < 5
         ) {
-          // If another take continues the same words past a variation,
-          // restore the extent of the opening performance too.
+          // 若另一段在变化后继续相同歌词，也恢复首次演唱的完整范围。
           if (
             first.end > matched.end &&
             !prev.ranges.some((r) => r.start > matched.start && r.start < first.end)
           )
             matched.end = first.end
           prev.ranges.push(second)
-          // A few lines echoed in the outro are weaker evidence than a
-          // full third performance. Measure coverage on the first timeline
-          // so a faster reprise can still match. Cap the bonus for short loops.
+          // 尾声复唱几行弱于完整的第三段。按首次时间轴计算覆盖率以容纳加速再现，限制短循环加分。
           const full = prev.ranges[0].end - prev.ranges[0].start
-          // A later full-speed reprise can expose the boundary between
-          // the refrain and a repeated post-chorus. Check for a real
-          // change of text, not a fade-out or a faster performance.
+          // 后续原速再现可揭示副歌与重复后段的边界。确认歌词确实改变，排除淡出和加速。
           if (
             matched === prev.ranges[0] &&
             prev.ranges.length === 3 &&
@@ -236,9 +223,7 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
         }
       } else if (!prev || score > prev.score) found.set(key, { ranges: [first, second], score, strong })
     }
-    // A hook may keep only its first and one internal line, with
-    // different words in the answers. Three entrances with aligned
-    // cadences are required, including a complete return after a verse.
+    // 副歌可能仅保留首行和中间一行，应答换词时须有三次起点且收束对齐，含一次主歌后的完整再现。
     if (same.length === 2 && b.text.length >= 6 && j + 3 < rows.length) {
       const [i, k] = same
       const width = j - k
@@ -279,8 +264,7 @@ export function lyricRepeats(lines: Line[], duration: number, offset = 0): Lyric
   return { candidates: ranked.sort((a, b) => b.score - a.score).slice(0, 12), rows, duration }
 }
 
-// Some providers extend the last timed line through the instrumental
-// break. Look for the same cadence in another take before shortening it.
+// 部分来源将末行延至间奏结束，缩短前先核对另一段的收束。
 function trimHeldEnd(ranges: Range[], rows: LyricRow[]) {
   for (const r of ranges) {
     const i = rows.findIndex((l) => l.start < r.end && l.sungUntil >= r.end - 0.01 && r.end - l.start > 9)
@@ -307,7 +291,7 @@ function trimHeldEnd(ranges: Range[], rows: LyricRow[]) {
         r.end = last.start + tail
         break
       }
-      // Two equally spaced stanzas can both have padded releases.
+      // 两个等间隔段落的收尾都可能含多余时长。
       const beat = (last.start - rows[i - 3].start) / 3
       if (
         beat >= 4 &&
@@ -335,9 +319,7 @@ function preferFullPhrases(
   pause: (i: number) => number,
   byText: Map<string, number[]>
 ) {
-  // Reprises often sing only the second half. Promote the complete
-  // block if both endings and the intervening delay agree. A repeated
-  // verse that changes pace or has a break before the hook stays separate.
+  // 再现常只唱后半段。两次结尾及间隔吻合时优先完整块，变速或副歌前有停顿的重复主歌仍分开。
   const positions = new Map(rows.map((r, i) => [r.start, i]))
   for (const chorus of ranked.slice(0, 12)) {
     const [first] = chorus.ranges
@@ -400,8 +382,7 @@ function finishPhrases(
   pause: (i: number) => number,
   release: (i: number) => number
 ) {
-  // A changed final line or a different line break often precedes
-  // a clear instrumental gap. Extend only within that same phrase.
+  // 末行改词或分行变化常在明显间奏前出现，仅在同一乐句内延伸。
   for (const c of ranked.slice(0, 24)) {
     if (!c.strong) continue
     for (const range of c.ranges) {

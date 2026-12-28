@@ -6,8 +6,7 @@ import { attachHintRegions } from './hintRegions'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
 import { trayActions, trayPlacement, type TrayAction, type TrayView } from '../../shared/tray'
 
-// The popup is deliberately outside the player window registry. It receives
-// only the current track and controls, never the library, clock or audio stream.
+// 弹窗独立于播放器窗口登记表，仅接收当前曲目和控件，不接收曲库、时钟或音频流。
 export function trayPanel(
   tray: Tray,
   url: string,
@@ -33,7 +32,7 @@ export function trayPanel(
       panel.hide()
       return
     }
-    // The cursor may have left the tray while choosing an action.
+    // 选择操作时光标可能已离开托盘。
     const placement = trayPlacement(area, {
       x: area.x + Math.round(anchor.x * area.width),
       y: area.y + Math.round(anchor.y * area.height)
@@ -69,14 +68,13 @@ export function trayPanel(
     timer = setTimeout(
       () => {
         cancelExit()
-        // Explorer remembers the previously active HWND across Win+D,
-        // and may keep a hidden menu active across virtual desktops.
+        // 资源管理器会跨 Win+D 记住先前活动 HWND，还可能跨虚拟桌面保持隐藏菜单激活。
         if (panel && !backgroundTest && releasePopupOnClose(panel)) {
           panel.destroy()
           return
         }
         panel?.hide()
-        // Reuse on quick reopens, then release the extra Chromium renderer.
+        // 快速重开时复用，随后释放额外的 Chromium 渲染进程。
         timer = setTimeout(() => panel?.destroy(), 30000)
       },
       reduce ? 0 : 160
@@ -87,7 +85,7 @@ export function trayPanel(
     const previous = opener
     opener = undefined
     if (previous !== undefined && previous !== currentForeground()) return dismiss()
-    // A reused tray HWND can lose its topmost flag while locked.
+    // 复用的托盘 HWND 在锁屏期间可能丢失置顶标志。
     if (!backgroundTest && !panel.isAlwaysOnTop()) panel.setAlwaysOnTop(true)
     refresh()
     present(panel, 'focus')
@@ -126,7 +124,7 @@ export function trayPanel(
   }
   const stopPower = watchDesktopPower({
     pause() {
-      // Finish an in-flight close too. Never reopen a menu on unlock.
+      // 同时完成正在进行的关闭，解锁时不重开菜单。
       dismiss()
       if (panel && !panel.isDestroyed()) panel.hide()
     },
@@ -176,8 +174,7 @@ export function trayPanel(
       })
       panel = win
       if (!backgroundTest) trackPopup(win, dismiss)
-      // The initial native sizing frame can add several DIP at fractional
-      // scales. Apply the actual popup bounds before the first visible frame.
+      // 分数缩放时首次原生尺寸框可能多出数个 DIP，首个可见帧前应用真实弹窗边界。
       win.setBounds(bounds)
       attachHintRegions(win)
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

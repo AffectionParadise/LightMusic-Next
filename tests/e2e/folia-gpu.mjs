@@ -58,7 +58,7 @@ try {
   await click('歌词选项')
   await page.getByRole('menuitem', { name: '歌词样式' }).click()
   await page.waitForSelector('[data-edit]')
-  // Normal uses native lyrics, so only Folia and Folium should create GPU stages.
+  // 普通模式使用原生歌词，只有 Folia 和 Folium 应创建 GPU 舞台。
   assert.equal(await page.locator('[data-edit="normal"]').count(), 1)
   const ids = await page.locator('[data-edit]:not([data-edit="normal"])').evaluateAll(entries => entries.map(el => el.dataset.edit))
   assert.deepEqual([...ids].sort(), stageCatalog.styles.map(s => s.id).filter(id => id !== 'normal').sort())
@@ -84,8 +84,7 @@ try {
       await page.mouse.move(1, 1)
       const mounted = performance.now()
       await page.waitForTimeout(800)
-      // Nebbia can animate a placeholder for several seconds while the driver
-      // links shaders. Only compare screenshots taken after actual GL draws.
+      // 驱动链接着色器时 Nebbia 可能播放数秒占位动画，只比较真实 GL 绘制后的截图。
       if (!fallback && expectedGL.has(id)) {
         let drew = false
         do {
@@ -101,7 +100,7 @@ try {
         if (!drew) errors.add('WebGL2 start timed out')
       }
       const clip = await screen.boundingBox()
-      // Exclude rounded corners and the sample playback controls.
+      // 排除圆角和样本播放控件。
       clip.x += 12
       clip.y += 12
       clip.width -= 24

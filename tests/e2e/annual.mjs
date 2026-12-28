@@ -354,7 +354,7 @@ try {
   await w.getByRole('button', { name: '歌手榜' }).click()
   assert.equal(await w.locator('.report-weekdays li').count(), 7)
   const poster = join(dir, 'poster.png')
-  // Cancellation must override any suggested path left in the dialog result.
+  // 取消应覆盖对话框结果中残留的建议路径。
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath, canceled: true })
   }, poster)
@@ -451,7 +451,7 @@ try {
   assert.equal(await w.locator('[data-range=all]').getAttribute('aria-pressed'), 'true')
   await w.keyboard.press('Escape')
   await checkFocus(customControl)
-  // The exiting pager must stop accepting input immediately, then leave the DOM.
+  // 分页器退场时应立即停止接收输入，随后移出 DOM。
   assert.equal(await w.locator('.report-step:not([inert]) .report-date').count(), 0)
   await dateControl.waitFor({ state: 'detached', timeout: 1500 })
   await openDates(customControl)

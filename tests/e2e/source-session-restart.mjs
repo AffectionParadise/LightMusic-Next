@@ -5,8 +5,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { _electron as electron } from 'playwright'
 
-// Install synthetic platform responses before the real app's startup check.
-// Keep the production IPC handlers, source adapters, cookie jars and OS vault.
+// 在应用真实启动检查前装入模拟平台响应。保留生产 IPC 处理器、来源适配器、Cookie 容器和系统凭据库。
 function platforms(app, root, mqtt) {
   app.getAppPath = () => root
   const initial = process.env.LM_TEST_START === 'login'
@@ -327,7 +326,7 @@ try {
       for (const source of sources) {
         await act('login', source)
         if (source === 'MG') {
-          // Close immediately after website sign-in, before the periodic check.
+          // 网页登录后立即关闭，早于定期检查。
           await app.windows().find((page) => page !== w).close()
           await w.waitForFunction(async () => {
             const { accounts } = await window.light.sourceAccount({ op: 'status' })
@@ -377,7 +376,7 @@ try {
         await xmPage.getByRole('button', { name: '已购专辑', exact: true }).click()
         await xmPage.locator('.tile').filter({ hasText: 'Bought show' }).waitFor()
         console.log('PASS Ximalaya restored account, recommendation, subscription, purchase and radio destination')
-        // Exercise the real IPC, playlist adapter and queue. Block playback networking in this fixture.
+        // 验证真实 IPC、歌单适配器和队列，本样本阻断播放联网。
         await app.evaluate(({ session }) => {
           session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://*/*', 'http://*/*'] },
             (_, done) => done({ cancel: true }))

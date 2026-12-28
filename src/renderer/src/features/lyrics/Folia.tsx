@@ -53,8 +53,7 @@ type Props = {
   send?: (command: Command) => void
 }
 
-// The sandbox owns the WebGL contexts. Only its private port receives the
-// selected song, lyric timeline and audio samples, never the player API.
+// 沙箱管理 WebGL 上下文。仅通过私有端口接收所选歌曲、歌词时间轴和音频采样，不开放播放器接口。
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const exporting = useSampling(port,!studio && !wallpaper)
@@ -96,8 +95,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const relayActivity = !wallpaper && !studio && (p.foliaAutoHide || p.cursorMode === 'idle')
   useEffect(() => {
     if (!port || wallpaper) return
-    // Dismissing a modal exposes the frame under a stationary cursor. Wait
-    // for a real pointer event there before retiring the keyboard highlight.
+    // 关闭弹窗会露出静止指针下的内嵌帧，待真实指针事件发生再撤销键盘高亮。
     let pending = false
     let lastHost = 0
     const root = document.documentElement
@@ -112,8 +110,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       if (e.data?.activity === true && relayActivity) window.dispatchEvent(new Event('folia-activity'))
       if (typeof e.data?.stagePointer === 'number') {
         pending = false
-        // A delayed response from the other renderer must not override a
-        // newer key press or a quick return to the controls.
+        // 另一渲染器的迟到响应不能覆盖新按键或快速返回控件的操作。
         if (e.data.stagePointer < lastHost) return watchPointer()
         root.setAttribute('data-stage-pointer', '')
         window.dispatchEvent(new Event('folia-pointer'))
@@ -131,8 +128,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     }
   }, [port, relayActivity, wallpaper])
   const { lyrics: still, fps, feedback, reduce } = useMotion(p)
-  // Chromium's software compositor and MNN share the same CPU. Bound the stage
-  // only for the active mixer, never the audio clock or the saved visual profile.
+  // Chromium 软件合成与 MNN 共用 CPU。仅混音器活动时限制舞台，不改变音频时钟或已存画质配置。
   const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
   const song = active(s)
   const autoTheme=p.foliaAiAutoTheme && p.songThemeMode!=='custom'
@@ -167,7 +163,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
   const { scale, tuning, params, section, beatEffects } = profile ?? {}
-  // Keep opacity-only drags out of the renderer and Folium's parameter store.
+  // 只改透明度的拖动不进入渲染器和 Folium 参数存储。
   const previewProfile = useMemo(
     () => ({ scale, tuning, params, section, beatEffects }),
     [scale, tuning, params, section, beatEffects]
@@ -192,8 +188,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       explicit ? 'both' : undefined).lines,
     [placeholder, segmented, duration, translated, splitTracks, explicit]
   )
-  // Folium uses the lyric array as part of its mount key. A structured clone
-  // on every adjustment would recreate the preview and interrupt text entry.
+  // Folium 将歌词数组用作挂载键，每次调整都克隆数组会重建预览并打断输入。
   const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
   useEffect(() => () => port?.close(), [port])
   useEffect(()=>{
@@ -217,9 +212,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const track = !placeholder && roman ? 'romanization' : 'translation'
     const fonts = fontThemes(display.fonts)
     const presentation = stagePresentation(display, track)
-    // Folia interprets a transparent background as a transparent desktop.
-    // The host also uses it to skip a second background. In Miro that would
-    // inadvertently disable both the paper and the snow street.
+    // Folia 把透明背景理解为透明桌面，宿主还用它避免重复背景。Miro 中这会意外同时关闭纸张和雪街。
     if (p.style === 'miro' && !wallpaper && display.background === 'host' &&
         !stageProfile?.tuning?.transparent) presentation.background.transparent = false
     port.postMessage({
@@ -328,11 +321,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   useEffect(() => {
     if (port && overlap) return bindOverlap(port, overlap)
   }, [port, overlap])
-  // Send an anchor immediately after a style change, even with a paused clock.
+  // 切换样式后立即发送时钟锚点，即使当前已暂停。
   useEffect(() => {
     if (!port) return
-    // The last decoder sample can outlive pause and seek. Only the studio
-    // owns a separate preview spectrum that can be frozen intentionally.
+    // 暂停或跳转后可能仍保留上次解码采样。只有工作室能主动冻结独立的预览频谱。
     const bins = !still && (!paused || studio) && clock.session === s.session
       ? Uint8Array.from(clock.bins) : new Uint8Array(0)
     port.postMessage(

@@ -10,7 +10,7 @@ function imageOf(item?: Entity) {
 
 export type ArtworkRepair = { src: string; fallback?: string; accept: () => void }
 
-// Only cache URL projections. The original entity or track is authoritative.
+// 仅缓存网址映射，以原始实体或曲目为准。
 class ArtworkIndex extends Map<string, string> {
   override set(id: string, src: string) {
     this.delete(id)
@@ -24,8 +24,7 @@ class ArtworkIndex extends Map<string, string> {
   }
 }
 
-// Catalogue results, account cards and restored favorites must agree on a
-// durable image and on the resource served by light://art/tile-<entityKey>.
+// 目录结果、账号卡片和恢复的收藏须共用持久图片及 light://art/tile-<entityKey> 对应资源。
 export class EntityArtwork {
   readonly entities = new Map<string, Entity>()
   readonly art = new ArtworkIndex()
@@ -68,8 +67,7 @@ export class EntityArtwork {
     return item
   }
 
-  // A later visit to an account card or public detail can yield a newer URL.
-  // Keep the saved address until the protocol has verified its replacement.
+  // 再次访问账号卡片或公开详情可获得新地址，协议验证替代地址前保留已存地址。
   registered(id: string) {
     let src = this.art.get(id)
     if (!id.startsWith('tile-')) return src
@@ -96,8 +94,7 @@ export class EntityArtwork {
     }
   }
 
-  // A request is eligible only for an existing local favorite. No raw URL,
-  // account handle or title from the renderer is ever used as a lookup key.
+  // 仅现有本地收藏可发起请求，禁止把渲染端原始网址、账号句柄或标题用作查询键。
   recover(id: string, signal: AbortSignal) {
     if (!id.startsWith('tile-') || signal.aborted) return
     const key = id.slice(5)

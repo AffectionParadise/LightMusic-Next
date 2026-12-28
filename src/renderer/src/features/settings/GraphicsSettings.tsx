@@ -36,8 +36,7 @@ const presets = [
   }
 ]
 
-// A short, local frame-pacing test. Never start a second music player or
-// install a persistent FPS observer in the rendering path.
+// 短时本地帧间隔测试，不启动第二个播放器，不在渲染路径常驻帧率观察器。
 function FrameCheck({
   en,
   scale,
@@ -227,8 +226,7 @@ function SamplingReport({ s, en, set }: Props) {
   const [query, refresh] = useState(0)
   const display = s.prefs.foliaDisplay
   const sampling = display.sampling ?? samplingDefaults
-  // Settings updates can remount the canvas. Discard stale probes and wait
-  // for the new stage before asking what the renderer actually applied.
+  // 设置更新可能重新挂载画布。丢弃旧探测，待新舞台就绪再查询渲染器实际采用的配置。
   const flags = JSON.stringify(sampling)
   useEffect(() => {
     show(en ? 'Checking the active stage…' : '正在检查当前舞台…')

@@ -1,5 +1,5 @@
-// Windows + PowerShell 7. Run from the repository root against two built trees.
-// Print every attempt as NDJSON, including rejected ones. Never filter by speed.
+// 在 Windows 和 PowerShell 7 下从仓库根目录对两个构建树运行。每次尝试均以 NDJSON 输出，含被拒项，
+// 禁止按速度筛选。
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { mkdtempDisposableSync, realpathSync, writeFileSync } from 'node:fs'
@@ -31,8 +31,7 @@ async function sample(observer, kind, index, version, attempt = 1) {
   const heap = kind === 'heap' || kind === 'heap-pair'
   if (heap) args.push('--heap-diagnostic')
   await observer.quiet()
-  // A collision invalidates the whole process. Ask only our own fixture to
-  // exit at the next sample, leaving unrelated processes and profiles alone.
+  // 一旦冲突，整个进程的结果作废。仅通知自有样本在下一采样点退出，不动其他进程或资料。
   const run = heap ? mkdtempDisposableSync(resolve(tmpdir(), 'lm-perf-guard-')) : null
   const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
   delete env.LIGHTMUSIC_PERF_BUILD_MARKER
@@ -61,8 +60,7 @@ async function sample(observer, kind, index, version, attempt = 1) {
   const rows = stdout.trim().split(/\r?\n/).filter(line => line.startsWith('{')).map(line => JSON.parse(line))
   const ms = scale ? JSON.parse(stdout.split(' ms ')[1]) : undefined
   const guard = await observer.review(start, end)
-  // Keep phase boundaries for diagnosis only. A collision anywhere still
-  // rejects the entire run, even if all playback happened in a quiet interval.
+  // 阶段边界只供诊断。即使播放全程都在空闲期，任一阶段冲突也须拒绝整轮结果。
   if (kind === 'memory' || extra.includes(kind)) {
     const from = rows.find(row => row.stage === 'mini' && row.n === 30)
     const to = rows.find(row => row.stage === 'play' && row.n === 100)
@@ -83,7 +81,7 @@ async function sample(observer, kind, index, version, attempt = 1) {
 
 for (const kind of actions) {
   if (kind === 'save') {
-    // The writer checks a complete pair in one process, after both compilers exit.
+    // 两个编译器都退出后，写入器在同一进程中核对完整的一对结果。
     const child = spawn(process.execPath, [
       resolve('tests/integration/snapshot-cost.mjs'), roots.base, '20', roots.candidate, '--guarded'
     ], { windowsHide: true, stdio: 'inherit' })
@@ -103,8 +101,7 @@ for (const kind of actions) {
         const name = pending.shift()
         if (await sample(observer, kind, i, name, ++attempts[name])) continue
         if (process.env.LIGHTMUSIC_PERF_NO_RETRY === '1') throw Error('Concurrent build or monitoring gap')
-        // An interrupted long run must not starve the other version. Keep
-        // the prearranged order of the shorter timing pairs unchanged.
+        // 长测中断不得让另一版本一直等候。保留预定的短时计时配对顺序。
         if (kind === 'scale') pending.unshift(name)
         else pending.push(name)
       }

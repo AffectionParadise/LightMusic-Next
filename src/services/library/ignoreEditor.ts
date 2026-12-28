@@ -25,8 +25,7 @@ export async function ignoreSource(root: string, file: string) {
   return { text, version: digest(JSON.stringify([text, stat.dev, stat.ino, stat.mtimeMs, stat.size])) }
 }
 
-// Evaluate both sets of rules at each directory boundary, including inherited
-// negations and LightMusic's final override. Never enumerate unrelated media.
+// 逐层计算两套规则，含继承的反向规则与轻音最终覆盖，避免枚举无关媒体。
 export async function ignoreImpact(
   root: string,
   file: string,

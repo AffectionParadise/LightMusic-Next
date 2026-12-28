@@ -16,8 +16,7 @@ const includes = (data: unknown, key: string) =>
     .slice(0, 64)
     .map((x) => String(x[key] || '').toLowerCase())
 
-// Store only the highest tier advertised by the catalogue, in Java's
-// HR/SQ/HQ/MQ/LQ order. It is independent of account access and playback.
+// 按 Java 的 HR/SQ/HQ/MQ/LQ 顺序仅存目录标示的最高音质，账号权限和实际播放另判。
 export function catalogueQuality(source: string, t: Row): number | undefined {
   const saved = qualityType(t.qualityType)
   if (saved !== undefined) return saved

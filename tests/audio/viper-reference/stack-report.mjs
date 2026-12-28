@@ -1,4 +1,4 @@
-// Run inside a fresh stack-setup directory, after all reference and local renders.
+// 在新的 stack-setup 目录完成全部参考与本地渲染后运行。
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'

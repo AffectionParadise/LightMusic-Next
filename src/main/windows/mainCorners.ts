@@ -4,14 +4,12 @@ import { miniShape } from '../../core/mini'
 import { clientCorners, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
 
-// Windows 10 paints the classic resize margins inside a custom window
-// region. Start with only the client surface, then opt into native sizing.
+// Windows 10 会在自定义窗口区域内绘制经典缩放边距，先限于客户区，再按需启用原生缩放。
 export function needsClientFrame() {
   return process.platform === 'win32' && Number(process.getSystemVersion?.().split('.')[2]) < 22000
 }
 
-// Electron opts regular Windows 11 frames into DWM rounding. This attribute
-// expresses a preference, not proof of the compositor's final pixels.
+// Electron 对常规 Windows 11 边框启用 DWM 圆角，此属性仅表示偏好，无法证明合成后的实际像素。
 function frameMetrics(win: BrowserWindow, transparent: boolean) {
   try {
     const ffi = createRequire(import.meta.url)('koffi') as typeof import('koffi')
@@ -34,31 +32,29 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
       scale: () => dpi(hwnd) / 96,
       rounded: () =>
         modern &&
-        !metrics(0x1000) && // SM_REMOTESESSION
-        get(hwnd, 33, value, 4) === 0 && // DWMWA_WINDOW_CORNER_PREFERENCE
-        [2, 3].includes(value.readInt32LE()), // DWMWCP_ROUND / DWMWCP_ROUNDSMALL
+        !metrics(0x1000) && // 远程会话标志（SM_REMOTESESSION）。
+        get(hwnd, 33, value, 4) === 0 && // 窗口圆角偏好（DWMWA_WINDOW_CORNER_PREFERENCE）。
+        [2, 3].includes(value.readInt32LE()), // 普通圆角和小圆角（DWMWCP_ROUND、DWMWCP_ROUNDSMALL）。
       refresh(full: boolean) {
-        // Client-only frames can lack WS_THICKFRAME. Windows then allows
-        // dragging them off screen but never offers the shell's snap preview.
+        // 仅客户区窗口可能缺少 WS_THICKFRAME，此时 Windows 允许拖出屏幕却不给出贴靠预览。
         if ((!modern || (transparent && win.isResizable())) && !full) {
           const bits = style(hwnd, -16)
           if (bits && !(bits & 0x40000) && setStyle(hwnd, -16, bits | 0x40000)) {
-            updateFrame(hwnd, 0, 0, 0, 0, 0, 0x37) // FRAMECHANGED without moving, sizing or activating
+            updateFrame(hwnd, 0, 0, 0, 0, 0, 0x37) // 刷新边框（FRAMECHANGED），不移动、调整尺寸或激活。
           }
         }
-        // A layered window can briefly expose a white strip as it grows.
-        // Opaque windows still need DWM to compose the area opposite the
-        // dragged edge until Chromium submits the next frame.
+        // 分层窗口扩大时可能短暂露出白条。
+        // 不透明窗口也需要 DWM 在 Chromium 提交下一帧前合成拖动边缘对侧的区域。
         if (transparent) {
-          value.writeUInt32LE(1) // DWMNCRP_DISABLED
-          set(hwnd, 2, value, 4) // DWMWA_NCRENDERING_POLICY
+          value.writeUInt32LE(1) // 禁用非客户区渲染（DWMNCRP_DISABLED）。
+          set(hwnd, 2, value, 4) // 非客户区渲染策略（DWMWA_NCRENDERING_POLICY）。
         }
         if (!modern) return
-        // Showing a frameless window can reset a previously hidden DWM line.
+        // 显示无边框窗口可能恢复先前隐藏的 DWM 线条。
         const hide = !nativeTheme.shouldUseHighContrastColors
         if (!hide && !hidden) return
-        // A second DWM outline can leave a pale line around an application region.
-        value.writeUInt32LE(hide ? 0xfffffffe : 0xffffffff) // NONE / DEFAULT
+        // 第二条 DWM 轮廓可能在应用区域周围留下浅色细线。
+        value.writeUInt32LE(hide ? 0xfffffffe : 0xffffffff) // 无线条或使用默认值（NONE、DEFAULT）。
         if (set(hwnd, 34, value, 4) === 0) hidden = hide
       }
     }
@@ -84,8 +80,7 @@ export function mainCorners(
   let fallback = ''
   const sync = () => {
     if (win.isDestroyed() || win.isMinimized()) return
-    // Only the normal window has an exposed perimeter. Never cut holes in
-    // a maximized, full-screen or tiled desktop, even in compatibility mode.
+    // 仅普通窗口有外露边缘。即使在兼容模式下，也不得裁掉最大化、全屏或平铺窗口的边角。
     const square = fillsScreen() || win.isSnapped()
     const dpi = forcedScale || metrics?.scale()
     const logical = screen.getDisplayMatching(win.getBounds()).scaleFactor
@@ -108,12 +103,11 @@ export function mainCorners(
       }
     }
     if (clip) {
-      // A window straddling two displays can match a different logical
-      // rectangle before Windows actually sends WM_DPICHANGED.
+      // 窗口横跨两屏时，Windows 发出 WM_DPICHANGED 前就可能匹配到不同的逻辑矩形。
       const scale = dpi || logical
       clip(radius * scale, false)
     } else {
-      // Electron's shape API accepts DIP rectangles if Win32 FFI is missing.
+      // 缺少 Win32 FFI 时，可将 DIP 矩形传给 Electron 的形状接口。
       const [width, height] = win.getContentSize()
       const key = radius ? width + ',' + height : ''
       if (fallback === key || !width || !height) return
@@ -121,8 +115,7 @@ export function mainCorners(
       win.setShape(radius ? miniShape(width, height, radius) : [])
     }
   }
-  // SetWindowRgn generates synchronous window position notifications.
-  // Coalesce them after the current native sizing message.
+  // SetWindowRgn 会同步触发窗口位置通知，待当前原生尺寸消息结束后合并处理。
   const queue = () => {
     pending ??= setImmediate(() => {
       pending = undefined
@@ -139,8 +132,7 @@ export function mainCorners(
   win.on('move', queue)
   win.on('moved', queue)
   win.on('resized', queue)
-  // Start coalescing as soon as a sizing gesture is reported. Never call
-  // SetWindowRgn synchronously inside the WM_SIZE / maximize dispatch.
+  // 收到缩放手势立即开始合并，禁止在 WM_SIZE 或最大化分派中同步调用 SetWindowRgn。
   win.on('will-resize', queue)
   win.on('resize', queue)
   win.on('restore', queue)

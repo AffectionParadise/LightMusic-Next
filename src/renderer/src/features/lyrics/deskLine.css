@@ -1,4 +1,4 @@
-/* Both the standalone island and desktop lyrics measure the unwrapped line
+/* 独立音乐岛和桌面歌词均先按视口测量不换行文本，再跟随播放时钟移动。 */
    against its viewport before moving it to follow the playback clock. */
 .desktop-line {
   margin: 0 var(--desk-margin);

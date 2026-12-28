@@ -1,7 +1,5 @@
-// Half-second frame indices. The two selected performances share a lag.
-// "motion" compares the changing spectrum after local centering, while
-// "timbre" compares the original spectral envelopes. Disagreement at an
-// edge helps distinguish a shared backing pattern from the sung phrase.
+// 帧长半秒，两段共用延迟。motion 比较局部去均值后的频谱变化，timbre 比较原始频谱包络，
+// 边缘差异可区分相同伴奏与演唱。
 export type Evidence = {
   weightedLevel: (i: number, len: number) => number
   frames: number
@@ -14,9 +12,7 @@ export type Evidence = {
   level: (i: number, len: number) => number
 }
 
-// A third take with a different lead-in is independent evidence for the
-// beginning of the hook. Rank all alignments first. Do not promote a
-// weaker, shorter echo if the best match overlaps an existing take.
+// 引入不同的第三段可独立佐证副歌起点。先排序所有对齐结果，最佳项重叠时不能提升更弱更短的回声。
 function returningHook(from: number, end: number, s: Evidence) {
   const { moving, entry, gap, frames } = s
   const length = end - from
@@ -40,8 +36,7 @@ function returningHook(from: number, end: number, s: Evidence) {
     }
     const tail = mean(length - 14, 14)
     if (tail < 0.16) continue
-    // When both halves share the same melody, a translated suffix can
-    // match the start of a complete third performance. The full take wins.
+    // 两半旋律相同时，翻译后的末段可能匹配第三次完整演唱的开头，优先保留完整段。
     if (
       Math.abs(lag) >= length - 4 &&
       Math.abs(gap - lag) >= length - 4 &&
@@ -66,9 +61,7 @@ function returningHook(from: number, end: number, s: Evidence) {
         0.075 * entry[i] +
         0.06 * entry[other] -
         0.001 * d
-      // A repeated backing can make an entire verse sound like a third
-      // take. A matching opening at the same interval, right at the
-      // start of the recording, independently locates a shorter hook.
+      // 重复伴奏会使整段主歌像第三次演唱。录音开头等间隔的匹配可独立定位较短副歌。
       if (
         lag < 0 &&
         Math.abs(lag + gap) <= 2 &&
@@ -87,9 +80,7 @@ function returningHook(from: number, end: number, s: Evidence) {
       }
       if (score <= best) continue
       best = score
-      // Require a fresh entrance, at least 16 seconds of material and
-      // separation from both performances. A return that starts in the
-      // middle of the second take is not an independent vote.
+      // 独立再现须有新起点、至少 16 秒内容且与两段分离，不能从第二段中途开始。
       const between = other >= end && end + lag <= from + gap
       interior = between
       const separate =
@@ -102,7 +93,7 @@ function returningHook(from: number, end: number, s: Evidence) {
         i < 0.44 * frames &&
         end - i >= 32 &&
         d <= length * 0.51 &&
-        // Discarding nearly half the phrase needs an entrance in both takes.
+        // 丢弃近半个乐句前，须在两段中都找到起点。
         (d < length * 0.4 || Math.min(entry[i], entry[i + gap]) > 0) &&
         (entry[i] + entry[i + gap] > 0.02 ||
           (other >= end + gap && match > 0.52 && onset > 0.5 && before < 0.18 && entry[i] > 0.12))
@@ -111,15 +102,13 @@ function returningHook(from: number, end: number, s: Evidence) {
     }
   }
   if (complete) return pickupScore > 0.67 ? pickup : from
-  // An intervening verse can echo the suffix but start with different
-  // notes. Check both complete takes for an earlier joint entrance.
+  // 中间主歌可能仅末尾相同而起音不同，检查两段完整演唱有无更早的共同起点。
   if (interior && start !== from) {
     let attack = 0.2,
       opening = start
     for (let i = from + 8; i <= start - 8; i++) {
       const lift = Math.min(entry[i], entry[i + gap])
-      // If the entire verse is already highly correlated, a small joint
-      // accent inside it does not invalidate the independent entrance.
+      // 整段主歌高度相关时，内部小幅共同重音不能推翻独立起点。
       const lead = s.motion(i, start - i)
       if (lift > attack && lead > 0.26 && lead < 0.5) {
         attack = lift
@@ -138,14 +127,12 @@ function findEntrance(from: number, end: number, s: Evidence) {
   const step = (k: number) => Math.min(rise(k, 6), rise(k + gap, 6))
   const previous = motion(from - 12, 12)
   let start = from
-  // Recover the first half when the winning pair starts in the middle
-  // of an already matching phrase. Require an actual change of timbre.
+  // 最佳配对从已匹配乐句中途开始时，确认音色确有变化再补回前半段。
   const weak = previous > 0.28 && attack(from) < 0.3
   if ((previous > 0.45 || weak) && attack(from) < 1.2) {
     let best = weak ? 1 : 1.3
     for (let k = Math.max(14, from - 52, end - 130, end - gap + 3); k <= from - 30; k++) {
-      // With little attack at the selected frame, a shared rise and a
-      // sudden improvement in spectral motion can recover a quiet opening.
+      // 选定帧起音弱时，可结合共同增强和频谱变化吻合度突升恢复轻声开头。
       const before = motion(k - 12, 12)
       const quiet =
         weak && attack(k) > 0.2 && step(k) > 0.5 && before < 0.28 && motion(k, 16) - before > 0.28
@@ -172,15 +159,12 @@ function findEntrance(from: number, end: number, s: Evidence) {
     }
   }
   if (start !== from) return start
-  // A pre-chorus and a chorus can share a beat and the same inter-take
-  // delay. Look for a breath, instrumentation change or joint downbeat
-  // *inside* the match before treating the first repeating bar as the hook.
+  // 预副歌和副歌可同拍且重复间隔相同。把首个重复小节定为副歌前，先查段内换气、配器变化或共同强拍。
   const long = end - from >= 90
   if ((previous > 0.24 || long) && from < 0.35 * frames) {
     let best = Math.max(0, attack(from) + 0.16)
     for (let k = from + 10; k <= Math.min(from + (long ? 64 : 50), end - 34); k++) {
-      // A whole stanza plus hook can repeat with no change in
-      // correlation. Require both takes to rise on the later downbeat.
+      // 整节连副歌重复时相关度可能不变，要求两段都在后一个强拍增强。
       const downbeat = attack(k) > 1.45 && step(k) > 3.5 && motion(k, 16) > 0.42
       const secondLift =
         long &&
@@ -193,8 +177,7 @@ function findEntrance(from: number, end: number, s: Evidence) {
       if (!secondLift && (previous <= 0.24 || k - from > 50)) continue
       const change = timbre(k + 2, 16) - timbre(k - 12, 12)
       const lift = rise(k, 5)
-      // A breath inside an established refrain should not discard its
-      // first half when the phrase after it matches less consistently.
+      // 若换气后的乐句匹配更不稳定，不应因副歌中间换气而丢弃前半段。
       if (motion(k, 16) + 0.1 < motion(from, 16)) continue
       const rest =
         lift > 4 && step(k) > 1 && attack(k) > 0.55 && motion(k + 4, 12) > 0.38 && timbre(k - 10, 10) < 0.1
@@ -210,9 +193,7 @@ function findEntrance(from: number, end: number, s: Evidence) {
   return start === from && previous > 0.32 && attack(from) > 0.22 ? returningHook(from, end, s) : start
 }
 
-// A matched bridge can continue the rhythm beyond the sung release.
-// Split at the shared dip only if the spectra diverge afterwards or
-// the level falls substantially, followed by a distinct new onset.
+// 桥段可在演唱结束后延续节奏。仅当共同低谷后频谱分离或音量显著下降，且有明确新起音时切分。
 function findRelease(start: number, end: number, s: Evidence) {
   const { gap, entry, exit, level, timbre } = s
   let best = 0,
@@ -227,9 +208,7 @@ function findRelease(start: number, end: number, s: Evidence) {
     const loss = timbre(start + 2, k - start - 2) - tail
     const drop = (i: number) => level(i - 4, 4) - level(i, 6)
     const change = loss > 0.25 && tail < 0.4 && timbre(start, 20) > 0.29 && timbre(start, k - start) > 0.4
-    // A short level dip between two halves of the same chorus is
-    // common. If the spectral envelope stays as close, require a
-    // pronounced drop in both takes.
+    // 副歌两半之间常有短暂音量下降，若频谱包络依然相似，须两段均明显回落。
     const first = drop(k),
       second = drop(k + gap)
     const breakAfterPhrase =
@@ -248,8 +227,7 @@ function findRelease(start: number, end: number, s: Evidence) {
   return release
 }
 
-// A brief simultaneous change of arrangement can continue the beat.
-// Stop where the performances stop matching, before the new downbeat.
+// 两段同时短暂改变编曲时节拍可延续，在新强拍前匹配结束处截止。
 function settleRelease(start: number, original: number, s: Evidence) {
   const { entry, exit, gap, frames, motion, level } = s
   const limit = frames - gap
@@ -272,8 +250,7 @@ function settleRelease(start: number, original: number, s: Evidence) {
     }
   }
   if (end !== original) return end
-  // A changed last line may break the match before the release. Require
-  // a fall on both timelines with no renewed match in the next phrase.
+  // 改写末句可使匹配提前中断，要求两条时间轴均回落且下一句未恢复匹配。
   if (
     exit[original] < 0.2 &&
     original - start > 56 &&
@@ -292,8 +269,7 @@ function settleRelease(start: number, original: number, s: Evidence) {
         return k
     }
   }
-  // If both takes already have a release, keep it. Otherwise snap the
-  // end to a nearby level change supported by a loss of spectral motion.
+  // 两段已有收音点则保留，否则吸附到附近伴随频谱活动下降的音量变化处。
   if (exit[original] < 0 || Math.min(exit[original], exit[original + gap]) > 0.2 || original - start < 30)
     return original
   const drop = (i: number, w: number) =>
@@ -330,16 +306,14 @@ function settleRelease(start: number, original: number, s: Evidence) {
   return end
 }
 
-// A local crest can coincide with the last *syllable starting*, not the
-// release. Follow a shared contour past the tentative cut until it breaks.
-// Indexing uses half-second frames on both timelines.
+// 局部峰值可能是末音节起点。越过暂定切点追踪共同轮廓直至分离，两条时间轴均按半秒帧索引。
 function followPhrase(start: number, end: number, s: Evidence) {
   const { gap, frames, motion, exit, level } = s
   const limit = Math.min(frames - gap - 10, start + 132, start + gap - 3)
   if (end >= limit || motion(end - 10, 10) < 0.35 || motion(end, 4) < 0.25) return end
   const near = motion(end, 10)
   if (near < 0.2 || (exit[end] > 0.45 && motion(end, 4) < 0.5)) return end
-  // Multiple phrases need stronger evidence than one held note.
+  // 多个乐句比单个持续音需要更强依据。
   const continuing =
     motion(end, 24) > 0.44 && exit[end] < 0.22 && exit[end] + Math.max(0, exit[end + gap]) < 0.36
   let chosen = end,

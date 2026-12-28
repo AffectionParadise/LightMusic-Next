@@ -62,7 +62,7 @@
   color: var(--muted);
   margin-right: auto;
 }
-/* The cover flight and virtual scroll take their coordinates during layout.
+/* 封面飞行动画与虚拟滚动在布局时取坐标，进入的页头原位淡入，避免两端点移动。 */
    Fade the incoming header in place so neither endpoint moves underneath them. */
 .local-music > .reveal-block:has(> .music-group-tools, > .music-release),
 .local-music:has(> .music-grid) > .track-toolbar {

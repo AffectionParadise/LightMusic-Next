@@ -1,5 +1,4 @@
-// Regression samples from the public QI catalogue. A restored item needs manual
-// revalidation. Do not silently pass if the provider starts serving it again.
+// 回归样本来自 QI 公开目录。恢复的条目须手动复验，来源恢复供应时不能静默通过。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
@@ -24,7 +23,7 @@ async function check(label, test) {
     await test()
     console.log('CONFIRMED', label)
   } catch (e) {
-    // Requests and assertion details may contain signed addresses.
+    // 请求与断言详情可能包含签名地址。
     console.log('RECHECK', label, /^(schema \d+|HTTP \d+|restricted)$/.test(e.message) ? e.message : e.name)
     process.exitCode = 1
   }
@@ -71,8 +70,7 @@ try {
       assert.equal(related.more, false)
     })
   }
-  // Check what a previously saved ID receives from each real provider route
-  // independently of the newly obtained catalogue result. No alternate source.
+  // 独立于新取得的目录结果，逐个真实来源路由检查旧存 ID 收到的响应。禁止切源。
   for (const id of [song, ...videos.flatMap(([id, , linked]) => [id, ...linked])]) {
     const video = id.startsWith('V')
     const [track] = remoteTrack('QI', id, id, '', '', 0, video)

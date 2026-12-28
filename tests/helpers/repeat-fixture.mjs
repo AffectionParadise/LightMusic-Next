@@ -4,8 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 
-// Exercise a real stereo FLAC in the 32–64 MiB range. Independent low-level
-// noise prevents the generated tones from compressing to a tiny mono file.
+// 验证 32–64 MiB 的真实立体声 FLAC。独立低电平噪声避免合成音被压缩为极小的单声道文件。
 function stereo(dir, path, rate) {
   const input = readFileSync(path)
   const pcm = Buffer.alloc(44 + (input.length - 44) * 3)
@@ -60,8 +59,7 @@ function encode(dir, path, rate, { lossless, aac, mp3 }) {
   return { data, suffix, type: lossless ? 'audio/flac' : mp3 ? 'audio/mpeg' : 'audio/mp4' }
 }
 
-// Keep provider RPCs offline but exercise real HTTP ranges, cancellation and
-// decoder backpressure against a single generated file on a random local port.
+// 来源 RPC 保持离线。在随机本地端口用同一生成文件验证真实 HTTP 范围请求、取消和解码器背压。
 export async function repeatFixture(dir, path, rate, options) {
   const { data, type, suffix } = encode(dir, path, rate, options)
   let reads = 0

@@ -11,8 +11,7 @@ import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 type Props = Pick<Shared, 's' | 'en' | 'set'>
 const hz = (n: number) => (n >= 1000 ? n / 1000 + 'k' : String(n))
 
-// Play through the selected browser sink, outside the song's EQ and pause
-// envelope. Both pulses respect the application's level. Nothing auto-plays.
+// 经所选浏览器设备输出，绕过歌曲均衡和暂停包络。两次脉冲遵循应用音量，不自动播放。
 async function audition(freq: number, right: boolean, db: number, volume: number, signal: AbortSignal) {
   const ctx = previewContext()
   if (!ctx || ctx.state === 'closed') throw Error()

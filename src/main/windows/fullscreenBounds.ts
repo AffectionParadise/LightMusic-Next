@@ -1,5 +1,4 @@
-// Win32 RECT and MONITORINFO use physical pixels. Do not convert display
-// origins to DIP, especially for negative origins and mixed scale factors.
+// Win32 的 RECT 与 MONITORINFO 使用物理像素。不要将显示器原点换算为 DIP，特别是负原点和混合缩放时。
 export function coversOutput(
   rect: Buffer,
   info: Buffer,
@@ -13,7 +12,6 @@ export function coversOutput(
     if (delta < -1) return false
     excess = Math.max(excess, delta)
   }
-  // Accept a pixel of physical rounding. A maximized window's invisible
-  // resize borders can overhang the monitor; do not treat that as a game.
+  // 允许一物理像素舍入误差。最大化窗口的不可见缩放边框可能越出屏幕，不应误判为游戏。
   return excess <= 1 || (!maximized && !caption && spansDisplays())
 }

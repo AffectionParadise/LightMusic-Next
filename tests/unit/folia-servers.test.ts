@@ -21,8 +21,7 @@ import { empty, type Local } from '../../src/shared/model'
 vi.mock('electron', () => ({ dialog: { showSaveDialog: vi.fn(), showOpenDialog: vi.fn() }, safeStorage: {} }))
 vi.mock('../../src/main/decision', () => ({ ask: vi.fn(async () => 'cancel') }))
 
-// An OS-assigned port can be blocked by Fetch. Check before attaching any
-// fixture or sending a business request, so a mutation can never be replayed.
+// 系统分配的端口可能被 Fetch 禁止。加载样本和发送业务请求前先检查，确保写操作绝不重放。
 async function checkedLoopback(server: Server, probe: typeof fetch = fetch) {
   for (let attempt = 0; ; attempt++) {
     server.listen(0, '127.0.0.1')
@@ -273,7 +272,7 @@ it('reads all Navidrome pages on loopback, validates detail targets and observes
       return
     }
     if (method === 'download') {
-      // Two seconds of synthetic mono silence.
+      // 两秒合成单声道静音。
       const bytes = Buffer.alloc(44 + 32000)
       bytes.write('RIFF')
       bytes.writeUInt32LE(bytes.length - 8, 4)

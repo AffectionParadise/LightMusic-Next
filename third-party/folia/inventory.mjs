@@ -1,5 +1,4 @@
-// Keep the original scenes separate from the additional imports. Only explicitly
-// listed directories may enter the renderer or the recursive source archive.
+// 原始场景和额外导入分开管理，只有明确列出的目录可进入渲染器或递归源码归档。
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';

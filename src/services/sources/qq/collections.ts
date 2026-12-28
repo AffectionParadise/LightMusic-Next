@@ -3,8 +3,7 @@ import { qqNumber } from '../../catalogue/qqTracks'
 import { musicRpc } from '../../integrations/qqAccount'
 import { obj } from '../../media/remote'
 
-// Only an exact ID from the verified profile can address an account write.
-// QQ:<encrypted profile> is sufficient for some reads, never for this path.
+// 账号写入仅接受已验证资料中的精确 ID。QQ:<加密资料> 只够部分读取使用。
 export function writableOwner(user: Self) {
   return /^[1-9]\d{0,18}$/.test(user.id)
 }
@@ -39,7 +38,7 @@ export const completeSubscriptions: NonNullable<ProviderAccount['completeCards']
     flags = await fans(client, user, album, ids)
   } catch (e) {
     if (client.signal.aborted || (e instanceof Error && e.message === 'expired')) throw e
-    return // A missing optional status must not hide the underlying cards.
+    return // 可选状态缺失时仍显示原卡片。
   }
   for (const { item, id } of targets) {
     const flag = flags[id]

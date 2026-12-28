@@ -1,5 +1,4 @@
-// Host adaptations of Random Pool+, Lyric Style Switcher and BPM Style Director.
-// Credits, source versions and MIT notices are in third-party/folia/mods/extensions.
+// 宿主适配 Random Pool+、Lyric Style Switcher 和 BPM Style Director，署名、来源版本与 MIT 声明见 third-party/folia/mods/extensions。
 import catalog from './catalog.json'
 import type { Prefs, Track } from './model'
 
@@ -95,8 +94,7 @@ export function atTempo(rules: StyleRule[], bpm?: number) {
   return tempo(bpm) ? rules.find(rule => rule.min <= bpm && bpm < rule.max)?.mode : undefined
 }
 
-// Only use already decoded beats. Reject discontinuities, weak estimates and
-// incomplete analyses. The device's tempo map is never fetched a second time.
+// 只用已解码节拍，剔除不连续、置信度低和不完整的分析，避免重复获取设备速度图。
 export function estimateTempo(times: readonly number[]) {
   const gaps: number[] = []
   for (let i = 1; i < Math.min(times.length, 257); i++) {
@@ -109,8 +107,7 @@ export function estimateTempo(times: readonly number[]) {
   return Math.round(60 / middle)
 }
 
-// A bag lives for one player session. When fewer than four styles are enabled,
-// exclude as many recent entries as possible without ever blocking a draw.
+// 抽取池仅在当前播放会话有效。启用样式少于四个时尽量排除近期项，同时保证仍有可选项。
 export class StyleBag {
   private pool = ''
   private remaining: string[] = []
@@ -140,8 +137,7 @@ export class StyleBag {
       index = this.remaining.findIndex(id => !recent.includes(id))
       recent.shift()
     }
-    // Pool+ 1.1.2 favours a mod on every fourth mixed draw. Take it
-    // from the remaining bag without dropping the displaced built-in.
+    // Pool+ 1.1.2 每四次混合抽取优先选一次模组。从剩余池取出，保留被让位的内置样式。
     if (++this.draws % 4 === 0 && pool.some(id => !id.startsWith('mod:'))) {
       const mod = this.remaining.findIndex(id => id.startsWith('mod:') && !this.recent.includes(id) && id !== current)
       if (mod >= 0) index = mod

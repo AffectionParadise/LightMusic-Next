@@ -1,4 +1,4 @@
-// Opt-in live integration check. Isolated library, normal resolvers, no audio files or URLs saved.
+// 按需联网集成检查。用隔离曲库和常规解析器，不保存音频文件或网址。
 import { _electron as electron } from 'playwright'
 import { createHash } from 'node:crypto'
 import { publicSamples } from '../helpers/media-samples.mjs'
@@ -182,7 +182,7 @@ try {
       }
       if (first && Date.now() - first > 13000) break
     } while (Date.now() - start < 26500)
-    // DevTools batches decoder properties. Let the warmed decoder publish its own codec.
+    // 开发者工具批量发送解码器属性。等预热后的解码器发布实际编码格式。
     if (heard) {
       await w.waitForTimeout(1350)
       s = await state()
@@ -201,7 +201,7 @@ try {
       : s.error || 'no decoded audio'
     row.elapsedMs = Date.now() - start
     if (!s.playing || s.error) {
-      // Load the original without failure recovery to inspect its tiers independently.
+      // 关闭故障恢复后加载原来源，单独检查其档位。
       await send({ type: 'settings', patch: { autoSwitch: false, autoUpgrade: false } })
       await send({ type: 'play', ids: [t.id] })
       s = await state()

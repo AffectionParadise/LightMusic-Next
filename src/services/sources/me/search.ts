@@ -50,7 +50,7 @@ export async function program(id: string, signal: AbortSignal) {
         if (!name) sound.drama_name = title
       }
     } catch {
-      // Standalone sounds may have no drama. Retain the verified sound even on malformed replies.
+      // 独立声音可能不属于剧集，响应异常时仍保留已验证声音。
     }
     signal.throwIfAborted()
   }

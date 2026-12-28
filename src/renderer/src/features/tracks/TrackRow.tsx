@@ -68,7 +68,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   children?: ReactNode
 }
 
-// Personal rows carry opaque action keys instead of catalogue track IDs.
+// 私人列表行使用不透明操作键，不提供公共目录曲目编号。
 export function TrackNumber({
   index,
   leader,
@@ -143,8 +143,7 @@ export function TrackTitle({
   )
 }
 
-// The owning list manages selection, virtualisation, and navigation. All lists
-// share the same cells, including the play target and the right-aligned time.
+// 所属列表管理选择、虚拟化和导航。所有列表共用单元格，包括播放目标与右对齐的时间。
 export function TrackCells({
   track: t,
   index,

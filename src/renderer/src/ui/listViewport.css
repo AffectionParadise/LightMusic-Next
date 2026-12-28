@@ -1,4 +1,4 @@
-/* Reserve a landing area independent of the virtual rows and ARIA grid. */
+/* 停靠区独立于虚拟行和无障碍网格。 */
 [data-return-space]::after {
   content: '';
   display: block;

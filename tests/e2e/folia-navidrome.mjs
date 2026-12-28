@@ -1,4 +1,4 @@
-// Offline Electron regression. The two mono calibration tones are generated in memory.
+// 离线 Electron 回归，两段单声道校准音均在内存生成。
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, watch, writeFileSync } from 'node:fs'
@@ -151,8 +151,7 @@ try {
     const id = state.queue.find(row => row.key === state.current)?.id
     return { session: state.session, track: state.tracks[id] }
   }
-  // Match the live session and a decoded frequency peak. A successful command
-  // or an optimistic seek clock alone cannot satisfy this assertion.
+  // 同时核对当前会话和解码后的频率峰值。命令成功或跳转时钟预先更新均不足以通过。
   async function advancing(session, frequency, seconds) {
     const frame = await page.waitForFunction(({ session, frequency, seconds }) => {
       const { clock, peak, session: current } = document.querySelector('#audio-system').dataset

@@ -1,5 +1,4 @@
-// Original voicings for stereo playback. Values are not measurements of a
-// specific headphone or an attempt to recover information missing from a file.
+// 为立体声播放设计的原创调音，未针对特定耳机测量，无法还原文件中缺失的信息。
 export const sceneDefaults = {
   soundScene: 'off',
   fidelity: 0,
@@ -22,9 +21,7 @@ export function moveSeat(position: number, key: string, wholeGrid = false) {
   }
 }
 
-// A symmetric virtual pair, 2 m apart. Headphones recreate the displaced
-// listener's perspective. Speakers compensate for sitting off the centre line.
-// Normalising to the louder side keeps both gains at or below unity.
+// 虚拟音箱左右对称且相距 2 米。耳机模拟偏离中心的听感，音箱补偿座位偏移。按较响侧归一化，确保两侧增益不超过 1。
 export function seatResponse(mode: string, position: number) {
   if (mode !== 'headphones' && mode !== 'speakers') return null
   if (!Number.isInteger(position) || position < 0 || position >= 15) return null
@@ -36,8 +33,7 @@ export function seatResponse(mode: string, position: number) {
   const headphones = mode === 'headphones'
   const near = Math.min(left, right), far = Math.max(left, right)
   const delay = ((left - right) * (headphones ? 1 : -1)) / 343
-  // Model a bounded interaural difference on headphones. The loudspeaker
-  // correction uses the full difference in sound paths.
+  // 耳机限制双耳差值，音箱校正使用完整声程差。
   const seconds = headphones ? Math.max(-0.00065, Math.min(0.00065, delay * 0.32)) : delay
   return {
     leftGain: headphones ? near / left : left / far,

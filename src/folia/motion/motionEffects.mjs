@@ -1,7 +1,6 @@
 import { clamp, ease } from './motionDesign.mjs'
 
-// Transform the whole composition for large movements. Zooming or turning
-// individual words would sweep one word through its neighbours.
+// 大幅移动时整体变换构图，避免单词单独缩放、旋转时穿过相邻文字。
 export function moveBlock(pen, scene, phase, progress) {
   const { poster, size, width, height } = scene
   const q = 1 - ease(phase)
@@ -42,8 +41,7 @@ export function moveBlock(pen, scene, phase, progress) {
   }
 }
 
-// Transform around each glyph's own centre. The first and last frame are
-// deterministic even when playback jumps over a whole transition.
+// 各字形绕自身中心变换，跳过整段过渡仍能确定首尾帧。
 export function enter(pen, id, phase, width, size, index, count) {
   const stagger = index / Math.max(1, count - 1)
   const t = id === 19 || id === 20 ? clamp(phase * 1.75 - stagger * 0.75) : phase
@@ -72,7 +70,7 @@ export function enter(pen, id, phase, width, size, index, count) {
   pen.globalAlpha *= Math.min(1, t * (id === 6 ? 1 : 2))
 }
 
-// Posters have their own typography and timing. They don't use the entrance pool.
+// 海报有独立的排版和时序，不参与入场效果抽选。
 export function plate(pen, scene, ink, accent, t, progress) {
   const { poster, id, size, width, height } = scene
   const w = width + size * 0.32, h = height + size * 0.16

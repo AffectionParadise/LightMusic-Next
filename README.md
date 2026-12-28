@@ -327,6 +327,8 @@ npm run dev:snapshot
 
 查目录、主要依赖和测试位置，见[源码地图](docs/project-layout.md)。需要跟踪进程间的调用时，见[运行架构](docs/architecture/architecture.md)。
 
+项目代码注释统一用简体中文。提交前可单独运行 `npm run check:comments`，完整的 `npm run lint` 也会执行这项检查。详见[注释与目录规范](AGENTS.md#中文注释)。
+
 设计提案和交互原型按功能收在[开发与维护](docs/README.md#开发与维护)。调优前先看[性能基线与复测](docs/README.md#性能与内存)，确认样本规模和测量方法一致。
 
 ## 问题反馈与贡献

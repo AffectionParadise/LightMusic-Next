@@ -3,13 +3,11 @@ import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/com
 import { createPickerHighlight } from '../ui/pickerHighlight'
 import { watchTextareaResize } from '../ui/textareaMotion'
 
-// Chromium leaves :hover on the stationary pointer during keyboard scrolling.
-// Switch transient row and button fills once per input change. Keep actual selections,
-// focus outlines and the playing track independent of the input method.
+// 键盘滚动时 Chromium 会保留静止指针处的悬停。仅输入方式切换时更新临时填色，实际选择、
+// 焦点轮廓和播放曲目独立维护。
 export function useInputModality(host: Window = window) {
   useEffect(() => {
-    // Picture-in-picture renders into a different document. Its pointer
-    // exits and keyboard events do not bubble into the main window.
+    // 画中画渲染于独立文档，指针离开和键盘事件不会冒泡至主窗口。
     const root = host.document.documentElement
     const stopTextareas = host === window ? watchTextareaResize() : undefined
     let picker: HTMLSelectElement | null = null
@@ -34,8 +32,7 @@ export function useInputModality(host: Window = window) {
       }
       if (!highlight) return
       const select = e.target instanceof Element ? e.target.closest('select') : null
-      // Modifiers alone don't move a picker. Leave the pointer preview in
-      // place until navigation or type-ahead actually takes over.
+      // 单独按修饰键不移动选择器，真正开始导航或键入查找前保留指针预览。
       if (select && (e.isComposing || /^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key))) return
       highlight.clear()
       if (select === picker) return
@@ -48,8 +45,7 @@ export function useInputModality(host: Window = window) {
     host.addEventListener('pointercancel', pointer, true)
     host.addEventListener('pointerdown', pointer, true)
     host.addEventListener('pointermove', pointer, true)
-    // A direct exit from a compact window or a move inside the sandboxed
-    // Folia frame does not send a pointermove to this document.
+    // 直接离开紧凑窗口或在 Folia 沙箱内移动时本文档不会收到指针移动事件。
     root.addEventListener('pointerleave', pointer)
     host.addEventListener('folia-pointer', pointer)
     host.addEventListener('wheel', pointer, true)
@@ -77,9 +73,7 @@ function watchPreviewExit(reset: () => void, signal: AbortSignal) {
   }, { signal })
 }
 
-// After a window switch Chromium can still match :hover until the next move.
-// Track pointer and keyboard holds independently, including a move that
-// returns to the same element without another pointerenter.
+// 切换窗口后悬停可能持续到下次移动。分别跟踪指针和键盘状态，包括未再次触发进入事件就回到同一元素的情况。
 export function bindToastPause(node: HTMLElement, hold: (paused: boolean) => void) {
   const controller = new AbortController()
   const options = { signal: controller.signal }
@@ -121,9 +115,7 @@ export function bindToastPause(node: HTMLElement, hold: (paused: boolean) => voi
   }
 }
 
-// Transient previews also need an exit when capture is cancelled or a
-// different window takes over without a final pointerleave. Never blur the
-// actual control or reset its keyboard selection.
+// 捕获取消或其他窗口接管时可能没有离开事件，也须结束临时预览。保留真实焦点和键盘选择。
 export function usePreviewExit(enabled: boolean, clear: () => void) {
   const reset = useEffectEvent(clear)
   useEffect(() => {
@@ -134,11 +126,9 @@ export function usePreviewExit(enabled: boolean, clear: () => void) {
   }, [enabled])
 }
 
-// A partly clipped result is already under the pointer. Scrolling it into
-// view on hover moves the list underneath the cursor, especially on reversal.
+// 部分裁切的结果已位于指针下，悬停时滚动会移走列表，反向时尤为明显。
 export function useResultSelection(initial = 0) {
-  // A preview can change the current Enter target, but it must not replace
-  // the last keyboard choice or scroll the list back when the pointer exits.
+  // 预览可以更改回车目标，但不能覆盖上次键盘选择，也不能在指针离开时滚回列表。
   const [cursor, setCursor] = useState({ index: initial })
   const [preview, setPreview] = useState<number | null>(null)
   const hovered = preview !== null
@@ -153,8 +143,7 @@ export function useResultSelection(initial = 0) {
       onPointerMove: (e: React.PointerEvent) => {
         if (e.pointerType !== 'touch') setPreview(index)
       },
-      // Scrolling can move another result under a stationary pointer.
-      // A keyboard reveal must never select that result.
+      // 滚动会让新的结果出现在静止指针下，键盘定位不能误选该项。
       onPointerEnter: () => {
         if (hovered) setPreview(index)
       }
@@ -163,8 +152,7 @@ export function useResultSelection(initial = 0) {
   return { selection: preview ?? cursor.index, cursor, select, pointerProps, hovered, clearPreview }
 }
 
-// Use high resolution deltas directly. A wheel notch advances the configured
-// distance and accumulates with the previous destination only in the same direction.
+// 直接使用高精度增量。滚轮每格按配置推进，仅同向时累加上次目标。
 export function useScrollMotion(step: number, reduced: boolean) {
   useEffect(() => {
     let target: HTMLElement | undefined,
@@ -198,8 +186,7 @@ export function useScrollMotion(step: number, reduced: boolean) {
       else frame = requestAnimationFrame(tick)
     }
     function wheel(e: WheelEvent) {
-      // A long edit owns its scroll boundaries. A field that already fits
-      // must still let the surrounding page scroll.
+      // 长文本编辑器自行处理滚动边界，内容已完整显示的输入框仍应允许外层页面滚动。
       if (
         e.target instanceof HTMLTextAreaElement &&
         e.target === document.activeElement &&

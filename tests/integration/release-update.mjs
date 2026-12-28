@@ -1,4 +1,4 @@
-// Run only on disposable GitHub-hosted machines. Startup checks require a real packaged profile.
+// 只在 GitHub 托管的一次性机器上运行。启动检查需要真实发行包资料。
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ assert.equal(key, process.env.BUILD_TARGET)
 const config = { ...require('../../resources/update.json') }
 config.url = new URL(feed, config.url).href
 const expected = readFileSync(join('docs', feed), 'utf8').trim()
-// The script can run on a code-only push before the first new feed is published.
+// 纯代码推送时可能在首份新版更新源发布前运行此脚本。
 if (update.inspectRelease(config, expected).legacy) {
   assert.equal(update.authenticate(config, version, expected), null)
   console.log(key, 'verified the previous signed feed. Awaiting the first new-format release.')
@@ -34,7 +34,7 @@ if (update.inspectRelease(config, expected).legacy) {
 const current = update.authenticate(config, '0.0.0', expected)
 assert.equal(current.version, version)
 if (process.env.PREVIOUS_SHA) assert.match(process.env.PREVIOUS_SHA, /^[a-f0-9]{40}$/)
-// The release tag precedes feed publication and contains the last signed stable feeds.
+// 发布标签先于新更新源发布，其中仍是上一份已签名稳定更新源。
 const ref = process.env.PREVIOUS_SHA || 'v' + version
 const response = await fetch(config.url.replace('/main/', '/' + ref + '/'), {
   redirect: 'error',
@@ -49,8 +49,7 @@ console.log(key, 'upgrading', before.version, 'to', version)
 const root = mkdtempSync(join(process.env.RUNNER_TEMP, 'lightmusic-'))
 const install = join(root, update.bundle || 'LightMusic')
 const assets = join(install, process.platform === 'darwin' ? 'Contents/Resources' : 'resources', 'assets')
-// Old clients pin their former package names. Exercise a real first install and
-// discovery from that installation, then use the full upgrade path on later releases.
+// 旧客户端固定使用旧包名。先真实首次安装并从该安装发现更新，再对后续版本走完整升级流程。
 if (manual) {
   assert.throws(() => update.authenticate(config, '0.0.0', previous), /旧格式/)
   const stage = await update.download(install, config, before.version, expected)
@@ -81,7 +80,7 @@ pinned.url = new URL(feed, pinned.url).href
 assert.deepEqual(pinned, config)
 assert.deepEqual(legacy.authenticate(pinned, before.version, expected), current)
 
-// Let the unmodified public URL catch up with main before testing the app's startup timer.
+// 等待未改写的公开网址同步到 main，再测应用启动计时器。
 for (let attempt = 0; ; attempt++) {
   const live = await legacy.check(pinned, before.version)
   if (live.envelope.trim() === expected) break
@@ -114,9 +113,8 @@ let profile, stage, envelope
 await launch(before.version, {}, async (page, dir) => {
   profile = dir
   writeFileSync(join(profile, 'upgrade-proof'), token, { flag: 'wx' })
-  // The old client reads the opt-in once, 12 seconds after startup. On a slow
-  // runner the renderer can become ready later than that. Check the default
-  // notification first, then persist the opt-in for a separate real launch.
+  // 旧客户端只在启动 12 秒后读一次主动启用设置。慢速机器的界面可能更晚就绪。先测默认通知，
+  // 保存启用状态后另行真实启动。
   const initial = await page.evaluate(() => window.light.initial())
   assert.equal(initial.prefs.autoCheckUpdates, true)
   assert.equal(initial.prefs.autoDownloadUpdates, false)
@@ -165,10 +163,10 @@ await legacy.replace(install, stage, async () => {
     assert.equal(readFileSync(join(dir, 'upgrade-proof'), 'utf8'), token)
     const state = await page.evaluate(() => window.light.initial())
     assert.equal(state.prefs.autoDownloadUpdates, true)
-    // Await the IPC result on every poll. A Promise itself is truthy in waitForFunction.
+    // 每次轮询等待 IPC 完成，waitForFunction 会把 Promise 对象本身视为真。
     for (let attempt = 0; ; attempt++) {
       const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
-      // The startup acknowledgement also shows the version before the scheduled check.
+      // 启动确认也会在定时检查前显示版本。
       if (/已经是最新版本|Up to date|失败|failed/i.test(message) || attempt >= 90) {
         assert.match(message, /已经是最新版本|Up to date/)
         assert.ok(message.includes(version))

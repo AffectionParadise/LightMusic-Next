@@ -42,8 +42,7 @@ export async function addEpisodeStats(r: Results, id: string, signal: AbortSigna
   if (!pivot) return
   const list = await optional(signal, (s) => nearby(String(pivot), id, s, r.xm?.partial ? 30 : 15))
   if (!list) return
-  // Links are provided only when both lists agree on the full run of IDs.
-  // Numeric episode IDs need not be in chronological order.
+  // 两列表完整 ID 序列一致才提供链接，数字节目 ID 未必按时间排列。
   const partial = r.xm?.partial
   if (partial && r.songs.length > 1) {
     const ids = list.map((t) => String(t.id))
@@ -71,8 +70,7 @@ export async function addEpisodeStats(r: Results, id: string, signal: AbortSigna
       meta.credits = [{ id: t.anchorId, name: song.artist }]
   }
 }
-// The player sends a window around a particular episode, never a general
-// page cursor. Do not advertise arbitrary pages or concatenate opposite sorts.
+// 播放器请求以特定节目为中心的窗口，不能当作通用分页游标。禁止宣称支持任意页或拼接相反排序。
 export async function playerWindow(
   id: string,
   reverse: boolean,

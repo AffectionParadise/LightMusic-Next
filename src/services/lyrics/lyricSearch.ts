@@ -1,7 +1,6 @@
 import type { LyricHit } from '../../shared/model'
 
-// These fields vary from a few marked-up lines to an entire LRC file. Keep
-// offsets against the original text so highlights never have to render HTML.
+// 字段可能只有几行标记也可能是完整 LRC。保留相对原文的偏移，高亮无需渲染 HTML。
 const credit =
   /^(?:(?:歌曲名|歌手名|专辑名)(?:\s|[:：])|(?:作?[词曲詞]|编曲|制作人|演唱|編曲|词\s*Lyricist|曲\s*Composer|lyrics by|written by|composed by)\s*[:：∶])/i
 
@@ -58,7 +57,7 @@ function excerpt(text: string, matches: Ranges): LyricHit {
   let left = text.lastIndexOf('\n', start) + 1
   let right = text.indexOf('\n', finish)
   if (right < 0) right = text.length
-  // Include a little adjacent context for short lines, without burying the hit.
+  // 短句附少量相邻上下文，保持命中内容醒目。
   if (right - left < 26 && right < text.length) {
     const next = text.indexOf('\n', right + 1)
     right = next < 0 ? text.length : next
@@ -75,7 +74,7 @@ function excerpt(text: string, matches: Ranges): LyricHit {
 }
 
 function find(text: string, query: string): LyricHit | undefined {
-  // Full-width forms, punctuation and line breaks can change the UTF-16 length.
+  // 全角形式、标点和换行均可能改变 UTF-16 长度。
   const offsets: number[] = []
   let normalized = ''
   let end = 0
@@ -96,8 +95,7 @@ function find(text: string, query: string): LyricHit | undefined {
   if (matches.length) return excerpt(text, matches)
 }
 
-// Providers also return nearby words or a different word order. Require all
-// terms on one line and highlight only the characters that actually occur.
+// 来源可能返回邻近词或调整词序，要求所有词在同一行，只高亮实际出现的字符。
 function nearbyWords(text: string, words: string[]): LyricHit | undefined {
   for (const line of text.split('\n')) {
     const lower = line.toLowerCase()

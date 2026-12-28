@@ -319,7 +319,7 @@ export class IslandLayoutManager {
     m.dock = dock && !m.leaving
     m.edges = c.kind === 'step' || c.alt ? {} : preview(area, raw, m.edges)
     if (m.dock) m.edges.y = undefined
-    // Intermediate frames may straddle a seam. Only the committed result is fitted.
+    // 过渡帧可跨屏幕接缝，仅对最终提交的结果做适配。
     m.bounds = m.dock
       ? islandBounds(d, true, raw.x, this.reserve(d))
       : m.keyboard

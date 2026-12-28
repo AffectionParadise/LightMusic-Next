@@ -274,7 +274,7 @@ function JobMenu({
   const remove = jobs.some((item) => acceptsJob(item, 'remove'))
   const progress = active && j.total > 0 ? Math.min(100, (j.bytes * 100) / j.total) : 0
   const accounts = useAccounts(false)
-  // A failed source check is not evidence of an expired login.
+  // 音源检查失败不足以判定登录过期。
   const blocked = new Map<string, number>()
   for (const job of jobs) {
     if (job.issue !== 'source' || job.matchOnly || job.kind === 'lyrics' || !acceptsJob(job, 'retry')) continue
@@ -746,8 +746,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   const opened = details?.id
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
-  // Keep grip reordering inside the list. A native drag session can be
-  // cancelled by a window manager or lose its row during virtualization.
+  // 手柄排序限于列表内部，避免原生拖动被窗口管理器取消或虚拟化时丢失原行。
   const pointer = useRef<{ id: number; job: string; index: number; over?: HTMLElement } | null>(null)
   function clearGrip() {
     const current = pointer.current
@@ -848,8 +847,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   }, [jobs, folded, order, scope])
   const rows = useVirtualizer({
     count: visible.length,
-    // The sticky labels precede the virtual rows in normal flow. Include
-    // their offset when resolving a keyboard jump after measuring tall rows.
+    // 吸顶标签在文档流中位于虚拟行之前，测量高行后处理键盘跳转须计入标签偏移。
     paddingStart: top,
     scrollPaddingStart: top,
     scrollPaddingEnd: bottom,
@@ -858,7 +856,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     overscan: 6,
     getItemKey: (i) => visible[i].id + (compact ? '-compact' : '')
   })
-  // Offset the visible range once. Its rows stay in flow while a detail card changes height.
+  // 可见范围只偏移一次，详情卡片变高时各行仍在常规布局流内。
   useBrowsePosition(scroll, visible.length ? 'downloads.' + scope + '.' + viewId(query) : '',
     listRows(visible.length, (i) => visible[i].id, compact ? 56 : 76))
   const pending = useRef<{ index: number; id: string; source: HTMLElement } | null>(null)
@@ -919,7 +917,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     if (from < 0) anchor.current = jobs[index].id
     select(next)
   }
-  // A collapsed batch has a virtual slot for its heading but no actionable row.
+  // 折叠批次仅保留标题虚拟位置，无可操作行。
   const collapsed = (job: Job) => {
     if (!job.batchId) return false
     const key = scope === 'all' && !order ? group(job) + '/' + job.batchId : job.batchId
@@ -1196,7 +1194,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           if (pointer.current?.id === e.pointerId) clearGrip()
         }}
         onScroll={(e) => {
-          // A row may have scrolled into view immediately before the right click.
+          // 右击前该行可能刚滚入视口。
           if (menu && menu.scrollTop !== e.currentTarget.scrollTop) showMenu(null)
         }}
       >
@@ -1278,7 +1276,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                 if (members.length > limit) return
                 anchor.current = collapsed ? '' : j.id
                 select(new Set(members.map((x) => x.id)))
-                // Folded groups keep their keyboard target on the heading.
+                // 折叠分组的键盘目标保留在标题。
                 header.closest('.dl-slot')?.querySelector<HTMLElement>('.job')?.focus({ preventScroll: true })
               }
               const movable = !order && canManage(j, 'move') && !collapsed

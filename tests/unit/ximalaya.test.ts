@@ -358,7 +358,7 @@ it('keeps the original XM index for populated categories and empty global result
     return Response.json({ code: 0, data: { trackInfos, total: trackInfos.length } })
   })
   vi.stubGlobal('fetch', fetch)
-  // Test two cold reads, independent of the category menu primed by other tests.
+  // 验证两次冷读取，排除其他测试预热分类菜单的影响。
   const now = Date.now() + 300001
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
   try {

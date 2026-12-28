@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Segments } from '../../ui/Controls'
 
-// This demonstration deliberately has no player, library or preference handle.
+// 演示刻意不持有播放器、曲库或偏好的引用。
 export function PlaybackLesson({ en, open }: { en: boolean; open: boolean }) {
   const t = (zh: string, english: string) => en ? english : zh
   const chapters = [

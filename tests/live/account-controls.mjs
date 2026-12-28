@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Use a signed-in page. Inspect controls and counts only, never account or item text.
+// 使用已登录页面。仅检查控件和数量，禁止读取账号或条目文字。
 export async function checkAccountControls(w, source) {
   const ready = { timeout: 25000 }
   await w.locator('.account-nav[data-source="' + source + '"]').click(ready)

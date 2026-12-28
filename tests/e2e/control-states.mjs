@@ -14,12 +14,11 @@ async function session(page) {
   return sessions.get(page)
 }
 
-// Probe rendered controls, including scrollable content outside the viewport.
-// Forcing CSS states does not click destructive or external actions. The real
-// pointer checks below cover event-driven effects, including native pickers.
+// 探测已渲染控件，含视口外可滚动内容。强制 CSS 状态避免触发破坏性或外部操作。
+// 下方真实指针另测原生选择器等事件效果。
 export async function inspectControls(name, selector, page, output) {
   const { client, nodeId } = await session(page)
-  // Keyboard navigation deliberately suppresses hover until the next pointer move.
+  // 键盘导航期间刻意抑制悬停，直到指针再次移动。
   if (!name.includes('menu') && (await page.locator('html[data-list-keys]').count()))
     await page.mouse.move(2, 2)
   const query = '[data-control-probe]'
@@ -104,7 +103,7 @@ export async function inspectControls(name, selector, page, output) {
     assert.equal(hover.length, initial.length, name)
     assert.equal(active.length, initial.length, name)
     const rows = initial.map((m, i) => {
-      // A disabled stepper arrow may sit inside a still-editable number box.
+      // 禁用的步进箭头可能位于仍可编辑的数字框内。
       const key = (values) => JSON.stringify(m.disabled ? values.slice(0, 11) : values)
       const colors = [normal, hover, active].map((list) => list[i])
       return {
@@ -134,8 +133,7 @@ export async function inspectControls(name, selector, page, output) {
   }
 }
 
-// Exercise actual input and keyboard events separately from the batch cascade
-// probe. Only disposable local preferences are changed, and each is restored.
+// 实际输入与键盘事件独立于批量层叠检查。只改临时本地偏好并逐项恢复。
 export async function testControlPointer({ w, modes, open, audit }) {
   const $ = (s) => w.locator(s).first()
   const close = async () => {
@@ -235,8 +233,7 @@ export async function testControlPointer({ w, modes, open, audit }) {
     await shot('switch-toggled')
     await toggle.click()
     assert.equal(await toggle.isChecked(), previous)
-    // Chromium does not expose the painted thumb as a normal DOM node.
-    // Sample its pixels at the same value before, during and after pointer down.
+    // Chromium 不把滑块拇指暴露为普通 DOM 节点。固定数值，分别采样按下前、按住及释放后的像素。
     const slider = $('.pref-page .lm-slider')
     await moveAway()
     await slider.scrollIntoViewIfNeeded()
@@ -309,8 +306,7 @@ export async function testControlPointer({ w, modes, open, audit }) {
   }
 }
 
-// Snapshot each sidebar destination, the main player and the cover selector.
-// Keep catalogue responses local, even when optional online tabs are enabled.
+// 逐项截取侧栏目标页、主播放器和封面选择器。即使开启可选在线标签也只用本地目录响应。
 export async function testControlPages({ app, w, click, set, modes, audit }) {
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('discover')

@@ -36,7 +36,7 @@ export async function userInfo(
     return r
   }
   if (source === 'QQ') {
-    // QqUserInfoReq uses the encrypted UIN and public search card as-is.
+    // QqUserInfoReq 直接使用加密 UIN 和公开搜索卡片。
     if (previous?.kind !== 'user' || previous.source !== source || previous.id !== id)
       throw Error('restricted')
     return { item: previous, tags: [], description: previous.by }

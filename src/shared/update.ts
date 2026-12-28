@@ -1,7 +1,6 @@
 export const projectUrl = 'https://github.com/AffectionParadise/LightMusic-Next'
 
-// The release generator links to versioned documentation and GitHub release pages.
-// Keep this allowlist at the command boundary as well as in the renderer.
+// 发布生成器链接到版本文档和 GitHub 发行页，命令边界和渲染进程均须核对允许清单。
 export function isReleaseLink(url: string) {
   if (url.length > 512 || !url.startsWith(projectUrl + '/')) return false
   const path = url.slice(projectUrl.length + 1)

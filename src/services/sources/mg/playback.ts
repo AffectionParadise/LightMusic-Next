@@ -27,7 +27,7 @@ async function migu(
   const t = await miguInfo(id, signal)
   const clear = (v: unknown) =>
     v == null || v === '' || offFlag(v) || (typeof v === 'string' && /^0+$/.test(v))
-  // A membership-only preview cannot supply a full recording at any quality.
+  // 会员专属预览在任何音质下都不能作为完整录音。
   if (String(t.auditionsType) === '04' && Number(t.vipType) === 1) throw new NotAvailable('migu-member')
   allowed(clear(t.needEncrypt) && clear(t.auditionsType) && /^\d+$/.test(String(t.contentId)))
   if (t.copyrightId != null && String(t.copyrightId) !== id) {
@@ -37,7 +37,7 @@ async function migu(
   completeMiguTrack(song, t)
   const rate = enhanced ? 'ZQ' : quality >= 999000 ? 'SQ' : quality >= 192000 ? 'HQ' : 'PQ'
   async function listen(rate: string) {
-    // The public PC listen endpoint requires a channel even for anonymous requests.
+    // 公开 PC 收听接口即使匿名请求也须带频道。
     const response = await fetch(
       'https://app.c.nf.migu.cn/MIGUM3.0/strategy/pc/listen/v1.0?scene=&netType=01&resourceType=2&copyrightId=' +
         id +
@@ -73,8 +73,7 @@ async function migu(
   let selected = rate
   let r = await listen(selected)
   checkListen(r)
-  // HQ can return a successful envelope with no song at all. Try the same
-  // copyright ID at PQ, never a different song or a preview.
+  // HQ 可能成功但无歌曲，仅可按同一版权 ID 尝试 PQ，禁止替换成其他歌曲或试听。
   const first = obj(r.data)
   if (
     rate !== 'PQ' &&
@@ -100,7 +99,7 @@ async function migu(
       clear(info.vipType) &&
       (info.contentId == null || String(info.contentId) === String(t.contentId))
   )
-  // Recheck the tier actually returned after HQ falls back to PQ.
+  // HQ 回退到 PQ 后重新核对实际返回档位。
   if (
     purpose === 'download' &&
     offFlag(t.isDownload) &&
@@ -109,8 +108,7 @@ async function migu(
   )
     throw new NotAvailable('audio-download')
   const sameId = String(info.copyrightId) === id
-  // PQ can also succeed without a song. Only an explicit empty data
-  // object or a confirmed song can establish absence of this rendition.
+  // PQ 也可能成功但无歌曲，只有明确的空数据对象或已确认的歌曲才能证明该版本缺失。
   if (purpose === 'download' && r.data === data && !Object.keys(data).length && clear(t.vipType))
     throw new NotAvailable('audio-download')
   if (purpose === 'download' || info.copyrightId != null) allowed(sameId)

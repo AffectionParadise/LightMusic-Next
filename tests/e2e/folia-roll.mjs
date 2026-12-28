@@ -27,7 +27,7 @@ try {
       })
       const source = ctx.createBufferSource()
       source.buffer = ctx.createBuffer(2, rate * 5, rate)
-      // Isolated test impulses, no audio fixture or sound device.
+      // 仅用隔离测试脉冲，无需音频样本或声卡。
       const start = roll >= 75 ? 0 : roll >= 50 ? 1.5 : 2.5
       if (!silent) source.buffer.getChannelData(0)[Math.round(rate * (start + 0.03))] = 0.85
       const clock = node.parameters.get('progress')

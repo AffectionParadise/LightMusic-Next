@@ -8,8 +8,7 @@ import koffi from 'koffi'
 import { testIslandTransitions } from './island-transitions.mjs'
 import { prepareTaskbarSlot } from './island-slot.mjs'
 
-// Opt-in desktop test. Only --autohide temporarily changes the Windows taskbar
-// preference. No global shortcuts, desktop switching or power-state changes.
+// 按需桌面测试。只有 --autohide 会临时更改 Windows 任务栏偏好。无全局快捷键、桌面切换或电源状态变化。
 assert.equal(process.platform, 'win32')
 const profile = mkdtempDisposableSync(join(tmpdir(), 'LightMusic-taskbar-'))
 const shots = resolve('.scratch/runs/island-taskbar')
@@ -69,7 +68,7 @@ try {
   }
   const card = await open()
   await snap('click')
-  // Probe in one native coordinate space. Do not send a click to the user's desktop.
+  // 统一使用原生坐标探测，不向用户桌面发送点击。
   const windowRect = async (page) => {
     const hwnd = await (await app.browserWindow(page)).evaluate((w) => {
       const h = w.getNativeWindowHandle()

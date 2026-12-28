@@ -2,8 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-// Only F5 can serve the stage during a cold build. Keep the initial request
-// pending until publication so the renderer starts its onLoad handshake once.
+// 冷构建时仅 F5 可提供舞台。保留首个请求至资源发布，让渲染端只发起一次 onLoad 握手。
 export async function waitForStage(directory: string) {
   if (process.env.LIGHTMUSIC_DEBUG_STAGE !== 'building') return
   const pending = join(directory, '.building')

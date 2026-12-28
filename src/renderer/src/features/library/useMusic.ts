@@ -24,7 +24,7 @@ export function useMusic(s: State, active: boolean, filter: string, liked: Set<s
     try {
       localStorage.setItem(layoutKey, JSON.stringify(value))
     } catch {
-      /* Keep this session's layout. */
+      /* 保留当前会话布局。 */
     }
   }
   const [view, switchView] = useChoice<BrowseView>('tab', 'local.view', browseViews, 'songs')

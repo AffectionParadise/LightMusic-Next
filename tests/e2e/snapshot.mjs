@@ -45,7 +45,7 @@ function silentWave() {
   return data
 }
 
-// Edit and rebuild an isolated copy. Neither the user's sources nor out/ should change.
+// 只编辑和重建隔离副本，用户源码和 out/ 均不得变化。
 const root = realpathSync('.')
 const scratch = join(root, '.scratch')
 mkdirSync(scratch, { recursive: true })
@@ -103,8 +103,7 @@ try {
         assert.equal(snapshotProfile(custom), custom)
         console.log('PASS busy snapshot profile selects separate data without redirecting custom profiles')
       }
-      // Clean launches reuse the build but have private output, even
-      // while a different snapshot and its renderer are still running.
+      // 干净启动会复用构建并隔离输出，即使其他快照及其渲染进程仍在运行。
       await withSnapshot(async (other) => {
         assert.notEqual(other, dir)
         const icon = 'resources/icon/form/down.svg'

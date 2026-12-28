@@ -15,8 +15,7 @@ export const stemControls = {
   }
 }
 
-// Each block has its own envelope. Its tail always fades to the original unless
-// the next block has actually arrived and has been scheduled on the audio clock.
+// 各块有独立包络。下一块实际到达并按音频时钟排期后才取消尾部回落至原声的渐变。
 export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, media: () => HTMLMediaElement) {
   const output = ctx.createGain(), dry = ctx.createGain()
   input.connect(dry).connect(output)
@@ -28,8 +27,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
   let count = 0, next = 0, shift = 0, pending = false, anchor = NaN, until = 0, started = 0
   let deadline = 0, stalled = 0
   const sources = new Set<AudioBufferSourceNode>()
-  // Keep only references to Web Audio buffers already queued for this route.
-  // A short pause can then resume while a fresh native process is loading.
+  // 只保留本路由已排队的音频缓冲引用，原生进程重载时可从短暂停顿恢复。
   type Buffered = { offset: number; index: number; buffers: AudioBuffer[] }
   let scheduled: Buffered[] = []
   let paused: { blocks: Buffered[]; shift: number; count: number } | undefined
@@ -128,7 +126,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
   function fallback(w: Run) {
     if (run !== w) return
     if (w.backend !== 'webgpu') { fail(); return }
-    // The main process can reuse verified PCM for a backend change on the same track.
+    // 同曲切换后端时主进程可复用已验证的 PCM。
     stop(count > 0)
     start(true)
   }
@@ -136,11 +134,11 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
     if (run !== w) return
     pending = false
     if (!block) { fallback(w); return }
-    // Returning to unity or pausing should not retry a failed GPU on the same route.
+    // 恢复单位增益或暂停时不重试当前路由失败的 GPU。
     if (w.backend === 'mnn') preferNative = true
     try {
       const elapsed = (performance.now() - w.sent) / 1000
-      // Leave enough material for the following inference after a seek or an underrun.
+      // 跳转或缓冲耗尽后为下轮推理留足数据。
       if (w.generation === generation && block.offset === blockPosition(w.index, shift)) {
         if (w.backend === 'mnn') w.inference = elapsed
         if (!schedule(block, w.index) && !until && !media().seeking && !media().paused && ++stalled >= 3) {
@@ -187,8 +185,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       until = 0
       return
     } else if (until > now && now >= started) publish('ready')
-    // CPU inference has more jitter. Keep an extra block in reserve once audio is
-    // running, without waiting for the reserve before starting playback.
+    // CPU 推理抖动较大，开始播放后额外预存一块，启动时不等预存。
     const horizon = w.backend === 'mnn' ? 8.4 : 4
     if (pending || !count || next * windowSamples + shift >= count || (until && blockPosition(next, shift) > el.currentTime + horizon)) return
     const index = next++
@@ -230,8 +227,7 @@ export function liveMixer(ctx: AudioContext, input: AudioNode, api: Bridge, medi
       const info = await api.stemWindow(session, -1, w.backend === 'mnn')
       if (w !== run) return
       if (!info || !('count' in info) || (w.worker && !info.weights)) return fallback(w)
-      // First-time CPU pressure is visible in the time to prepare the graph
-      // and decode PCM. Subsequent starts use measured window durations.
+      // 首次按建图和解码耗时估算 CPU 压力，后续使用实测窗口时长。
       if (w.backend === 'mnn') w.inference = performance.now() - preparing > 3000 ? 2.65 : 1.95
       if (count && count !== info.count) reset()
       count = info.count

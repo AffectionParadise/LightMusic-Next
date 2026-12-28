@@ -58,7 +58,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     )
   }
   if (kind === 'radioId') {
-    // QqRadioInfoReq gets a single changing mix. A second request starts a new one.
+    // QqRadioInfoReq 每次取得一份动态混合推荐，再次请求会生成新列表。
     if (page !== 1) return { items: [], songs: [], more: false }
     const batch = await req('mb_track_radio_svr', 'get_radio_track', {
       id: Number(term),
@@ -89,8 +89,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       const id = qqNumber(song.id || song.songid)
       if (id && clean(song.title || song.name || song.songname)) details.set(id, row)
     }
-    // songInfoList is an unordered set of details. Never assign an unrelated
-    // detail to the place of an unavailable song in the provider's ranking.
+    // songInfoList 是无序详情集合，禁止在来源排名中用无关详情填补不可用歌曲的位置。
     const ranked = positions.some((t) => qqNumber(t.songId) && qqNumber(t.rank))
     const missing = positions.flatMap((t) => {
       const id = qqNumber(t.songId)
@@ -143,8 +142,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     const count = resultCount(r.total_song_num) ?? resultCount(info.songnum)
     const advertised = resultCount(info.songnum)
     const hasMore = r.hasmore == null ? undefined : !!Number(r.hasmore)
-    // QQ subtracts this page's filtered entries from both totals, but the
-    // next offset still advances by 30. Never fill those slots with tracks.
+    // QQ 会从两个总数中扣除本页过滤项，但下一偏移仍加 30，禁止拿其他歌曲填空。
     const filtered = rowsOf(r.filtered_song).length
     const completeTail = hasMore === false && count === advertised && count === begin + entries.length
     const filteredPage = filtered > 0 && hasMore === true && count != null && advertised === count &&
@@ -302,7 +300,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       (t) => [
         t.lyric,
         t.lyric_hilight,
-        // QQ's full plain text starts with a title and artist credit.
+        // QQ 的完整纯文本以标题和艺人署名开头。
         typeof t.content === 'string'
           ? t.content.replace(/^[^\r\n]{1,240} - [^\r\n]{1,240}(?:\r?\n|$)/, '')
           : t.content

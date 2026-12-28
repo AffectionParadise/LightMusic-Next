@@ -5,7 +5,7 @@ import { validArtistId } from '../../shared/artist'
 import type { AccountItem } from '../../services/integrations/sourceAccount'
 import type { AccountSource, PersonalKind } from '../../shared/sourceAccounts'
 
-// Identifiers stay in the main process until an explicit navigation. Never search by title.
+// 明确导航前标识仅留在主进程，不按标题搜索。
 export function accountTargets(source: AccountSource, item: AccountItem) {
   type Destination = { kind: PersonalKind; term: string; name: string }
   type Slot = 'entity' | 'album' | 'artist'
@@ -50,11 +50,10 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     return destination
   }
   if ('song' in item) {
-    // Episode release and credit IDs identify the station and host, not an album and artist.
+    // 节目发行与署名标识对应电台及主播，不能当作专辑和艺人。
     if (item.song.source !== source || item.song.remote?.programId) return destinations
     const { releaseId, credits } = sourceFields(item.song)
-    // Only these video credits identify uploaders. Never point a combined
-    // byline at its first contributor or route an uploader to an artist page.
+    // 仅这些视频署名可标识上传者。联合署名不能指向首位参与者，上传者也不能跳转到艺人页。
     const videoType = item.song.remote?.videoType
     const uploader = source === 'BI' || source === 'HK' || (source === 'NC' && (videoType === 1 || videoType === 2))
     if (item.song.video && uploader) {
@@ -63,7 +62,7 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
       return destinations
     }
     target('album', 'albumId', releaseId, item.song.album)
-    // Don't present one performer's page as the destination of a combined credit.
+    // 联合署名不能指向单个表演者的页面。
     if (credits?.length === 1) target('artist', 'artistId', credits[0].id, credits[0].name)
     else if (credits?.length && source !== 'BI')
       destinations.artists = credits.map(({ name, id }) => ({

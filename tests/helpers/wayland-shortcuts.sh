@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disposable CI session. Xvfb hosts only KWin's nested screen; the player has no DISPLAY.
+# 一次性持续集成会话。Xvfb 只承载 KWin 的嵌套屏幕，播放器不设置 DISPLAY。
 set -euo pipefail
 echo "::notice::Starting isolated compositor with $(id -un)"
 export KWIN_COMPOSE=Q
@@ -46,7 +46,7 @@ monitor=$!
 status=0
 node tests/e2e/player-shortcuts.mjs wayland || status=$?
 kill "$monitor" || true
-# Require the system portal's activation signal as well as the end-to-end assertions.
+# 除端到端断言外还须收到系统门户激活信号。
 activations=$(grep -c 'member=Activated' "$XDG_RUNTIME_DIR/portal.log" || true)
 echo "::notice::Desktop portal delivered $activations shortcut activations"
 if [ "$status" -ne 0 ]; then

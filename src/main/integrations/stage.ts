@@ -20,8 +20,7 @@ function seconds(v: unknown) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 604800 ? v : 0
 }
 const blank = (): StageSong => ({ title: '', artist: '', album: '', lines: [], duration: 0 })
-// Stage accepts in-memory text only. Do not pass arbitrary format hints
-// through to the archive, score or binary caption readers.
+// 舞台仅接受内存文本，禁止把任意格式提示传给归档、曲谱或二进制字幕读取器。
 const stageFormats = new Set([
   'lrc', 'awlrc', 'fia', 'qrc', 'yrc', 'vtt', 'ttml', 'amll', 'json', 'alrc', 'eslrc', 'elrc', 'spl', 'lys', 'lyl', 'lqe'
 ])
@@ -68,7 +67,7 @@ function timestamp(t: unknown) {
   return typeof t === 'number' && Number.isFinite(t) && t >= 0 && t <= 604800 ? t : -1
 }
 
-// Stage input is a separate display clock. It never seeks, replaces or pauses the audio queue.
+// 舞台输入有独立的显示时钟，不跳转、替换或暂停音频队列。
 export class StageInput {
   song?: StageSong
   players: string[] = []
@@ -282,7 +281,7 @@ export class StageInput {
         try {
           void this.ingest(cfg, JSON.parse(data)).catch(() => {})
         } catch {
-          /* Ignore unrelated messages. */
+          /* 忽略无关消息。 */
         }
       }
     }

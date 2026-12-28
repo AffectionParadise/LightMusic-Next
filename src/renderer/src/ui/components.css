@@ -1,4 +1,4 @@
-/* Keep the info button outside the label so explaining a switch never toggles it. */
+/* 说明按钮位于标签外，避免查看说明时误切开关。 */
 .explained-setting {
   border-bottom: 1px solid var(--hover);
 }
@@ -106,7 +106,7 @@
   overflow-wrap: anywhere;
 }
 
-/* DesktopLyricView and its independent preview share a fixed reading area. */
+/* 桌面歌词与独立预览共用固定阅读区域。 */
 .desktop-options {
   margin-top: 10px;
 }
@@ -345,7 +345,7 @@
   color: var(--accent);
 }
 .lm-spinner .control-icon {
-  /* The chevron spans only the middle third of its square viewBox. */
+  /* 箭头仅占方形视框中间三分之一。 */
   width: 14px;
   height: 9px;
   mask-size: 14px 14px;
@@ -425,7 +425,7 @@
   position: relative;
   isolation: isolate;
 }
-/* VerticalEdgeFade follows the clipped distance even on virtualized lists. */
+/* 垂直边缘渐隐随裁切距离变化，适用于虚拟列表。 */
 @property --edge-top {
   syntax: '<length>';
   inherits: false;

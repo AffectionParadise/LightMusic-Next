@@ -1,4 +1,4 @@
-/* Paint during the initial state transfer. Reuse the same mask, text, shadow
+/* 传输初始状态时沿用播放器的蒙版、文字、阴影和玻璃绘制方式，无需额外挂载真实列表。 */
    and glass operations as the player without mounting another real list. */
 .library-launch {
   display: none;
@@ -60,7 +60,7 @@
   top: 23px;
   opacity: 0.65;
 }
-/* Paint the cover gradients and masked controls while the catalog is in
+/* 目录请求期间提前绘制封面渐变和蒙版控件，避免和曲库及其首个弹窗争用栅格化资源。 */
    flight, before the library and its first popup compete for raster work. */
 .launch-songs i:nth-child(2n) {
   background: linear-gradient(150deg, #46c7ff99, #fff);
@@ -115,7 +115,7 @@
 .launch-strip i {
   margin: 0;
 }
-/* On the initial surface, rasterize the cover, bitmap and masked controls
+/* 首屏将封面、位图和蒙版控件一起栅格化，置于动画侧栏与磨砂条之外。 */
    together, outside both the animated rail and the frosted strip. */
 .launch-logo,
 .launch-controls img {

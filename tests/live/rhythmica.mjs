@@ -1,5 +1,5 @@
-// Local originals only. Sources and arguments in docs/reports/rhythmica-projects.md.
-// No song text, audio, or executable is bundled or sent to another service.
+// 仅使用本地原件，来源与参数见 docs/reports/rhythmica-projects.md。歌曲文字、
+// 音频和可执行文件均不打包或外发。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
@@ -117,7 +117,7 @@ try {
     assert.equal(words.length, tokens)
     assert.ok(lines.every((l, i) => l.time >= 0 && (!i || l.time >= lines[i - 1].time)))
     assert.ok(words.every((w) => w.startTime >= 0 && w.endTime >= w.startTime))
-    // Fixed across runs, including the two works in progress with no matching export.
+    // 各轮固定不变，含两个尚未完成且无对应导出的作品。
     const signature = [
       lines.map((l) => [l.text, l.before, l.after, l.backing?.map((b) => b.text)]),
       voices.map((l) => l.furigana),

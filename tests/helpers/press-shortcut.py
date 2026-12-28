@@ -1,4 +1,4 @@
-"""Send the single chord already registered by native-shortcuts.cjs."""
+"""只发送原生快捷键测试已注册的一个组合键。"""
 import ctypes as c
 import subprocess
 import sys
@@ -11,7 +11,7 @@ if sys.platform == "darwin":
     cg.CGEventPost.argtypes = [c.c_uint32, c.c_void_p]
     if not cg.CGPreflightPostEventAccess():
         raise PermissionError("macOS does not allow the test runner to post keyboard events")
-    # A physical chord includes modifier transitions as well as the target key.
+    # 实体组合键同时包含修饰键状态变化和目标键。
     import time
     cmd, shift = 1 << 20, 1 << 17
     def post(code, down, flags):
@@ -23,11 +23,11 @@ if sys.platform == "darwin":
     try:
         post(55, True, cmd)
         if function_key:
-            post(100, True, cmd | (1 << 23))  # kVK_F8 + SecondaryFn
+            post(100, True, cmd | (1 << 23))  # F8 键对应 kVK_F8，附加 SecondaryFn。
             post(100, False, cmd | (1 << 23))
         else:
             post(56, True, cmd | shift)
-            post(40, True, cmd | shift)  # kVK_ANSI_K
+            post(40, True, cmd | shift)  # 字母 K 对应 kVK_ANSI_K。
             post(40, False, cmd | shift)
     finally:
         if not function_key:

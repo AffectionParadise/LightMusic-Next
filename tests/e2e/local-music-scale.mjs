@@ -1,11 +1,11 @@
-// Synthetic catalog benchmark. No music is opened or played.
+// 合成目录基准测试，不打开或播放音乐。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
-// Keep the extra waits and main-process inspection out of timing runs.
+// 计时期间排除额外等待和主进程检查。
 const memory = process.argv.includes('--memory')
 async function sample(app, count, stage) {
   const rows = await app.evaluate(({ app, BrowserWindow }) => {

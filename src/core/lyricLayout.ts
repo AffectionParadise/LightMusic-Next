@@ -1,7 +1,6 @@
 import { wordProgress, type Word } from './lyrics'
 
-// Preserve joining across timed syllable boundaries. One run is painted as
-// one text node, but the sweep still follows the original, nonuniform times.
+// 跨音节计时边界保持连写。每段绘制为一个文本节点，扫动仍沿用原有不等间隔计时。
 const joins = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Thai}]/u
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const tokens = new Intl.Segmenter(undefined, { granularity: 'word' })
@@ -22,8 +21,7 @@ function fragments(word: PaintedWord, width: number, measure: Measure, next?: nu
     measure(word.text) <= width
   )
     return [word]
-  // Split at natural wrapping opportunities. Only a single unbreakable
-  // oversized token needs the grapheme fallback. Keep one shared note clock.
+  // 优先按自然换行点切分，仅当不可拆分的单词过宽时回退到字素切分，仍共用音符时钟。
   const pieces: string[] = []
   for (const { segment } of tokens.segment(word.text)) {
     if (measure(segment) > width) {

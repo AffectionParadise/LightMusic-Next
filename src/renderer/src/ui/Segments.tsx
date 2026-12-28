@@ -1,6 +1,6 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
-// Move within choices only. A neighboring overflow menu owns its own keys.
+// 仅在选项间移动，相邻溢出菜单独立处理按键。
 export function moveSegment(e: KeyboardEvent<HTMLDivElement>) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
@@ -14,12 +14,12 @@ export function moveSegment(e: KeyboardEvent<HTMLDivElement>) {
   const n = buttons.length
   const step = e.key === 'ArrowRight' ? 1 : -1
   const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (index + n + step) % n
-  // A wrapped group may have its next row below the visible part of a short pane.
+  // 换行后的下一行可能位于矮面板可见区下方。
   buttons[next].focus({ preventScroll: buttons[next].offsetTop === buttons[index].offsetTop })
   buttons[next].click()
 }
 
-// SegmentedControl: one moving selection and one tab stop per group.
+// 分段控件每组只有一个滑动选中标记和一个制表焦点。
 export function Segments({
   className,
   role = 'group',
@@ -49,7 +49,7 @@ export function Segments({
   value: number
   change: (i: number) => void
 }) {
-  // A custom value (e.g. 1.1×) may not be one of the available presets.
+  // 自定义值如 1.1 倍可能不在预设中。
   const selected = value >= 0 && value < items.length
   const tabStop = selected && !disabled?.[value] ? value : items.findIndex((_, i) => !disabled?.[i])
   return (

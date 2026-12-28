@@ -160,8 +160,7 @@ export async function related(source: string, term: string, signal: AbortSignal)
     )
   }
   if (source === 'HK') {
-    // HkMvMenuReq sends the video title and canonical source page. Keep titles
-    // out of navigation keys and recover the matching title from the provider.
+    // HkMvMenuReq 发送视频标题与规范来源页。导航键不含标题，按来源重新查找匹配标题。
     const page = 'https://haokan.baidu.com/v?vid=' + id
     const info = await req(page + '&_format=json')
     const meta = obj(field(info, 'data', 'apiData', 'curVideoMeta'))

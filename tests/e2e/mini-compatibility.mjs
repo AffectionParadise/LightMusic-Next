@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Real window coordinates and compositor pixels. Simulate shell notifications
-// inside this process only. A separate pass injects empty mini frames.
+// 使用真实窗口坐标和合成像素。仅在本进程内模拟系统通知，另测迷你空白帧注入。
 async function exercise(scale, software) {
   const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-mini-screen-'))
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -65,7 +64,7 @@ async function exercise(scale, software) {
     const awake = await inspect()
     assert.equal(awake.id, first.id)
     assert.ok(Math.abs(awake.box.x - first.box.x) <= 2 && Math.abs(awake.box.y - first.box.y) <= 2)
-    // A second native move can arrive after the first successful paint.
+    // 首次绘制成功后可能再收到一次原生移动。
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).setPosition(-14000, -9000), first.id)
     await new Promise((resolve) => setTimeout(resolve, 1250))
     const settled = await inspect()
@@ -112,8 +111,7 @@ async function exercise(scale, software) {
       await mini.waitForFunction(() => document.documentElement.style.opacity === '')
       assert.equal((await inspect()).id, restored.id)
       await send({ type: 'main' })
-      // Simulate a lost first show on an existing mini window. This must
-      // also work with reduced motion, where there is no animated offset.
+      // 模拟现有迷你窗口丢失首次显示。减少动效时没有动画偏移也须正常工作。
       await app.evaluate(({ BrowserWindow }, id) => {
         const w = BrowserWindow.fromId(id)
         const show = w.showInactive

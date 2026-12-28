@@ -5,8 +5,7 @@ export function fileStem(pattern: string, fields: { title: string; artist: strin
     .replace(/[\p{Cc}<>:"/\\|?*]/gu, '_')
     .trim()
     .slice(0, 150)
-  // Reserve room for a suffix and companion files on UTF-8 volumes. Never
-  // leave half a surrogate pair at the Windows filename boundary.
+  // 在 UTF-8 卷上给后缀和伴随文件留空间，Windows 文件名边界不得截断代理对。
   let bytes = 0,
     end = 0
   for (const ch of safe) {

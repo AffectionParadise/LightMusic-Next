@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Exercise a mounted control through Playwright. Keep its semantic state the
-// same on both sides, e.g. close the menu or undo the selection before comparing.
+// 通过 Playwright 操作已挂载控件，保持比较前后语义状态相同，例如先关菜单或撤销选择。
 export async function watchHover(target, { part, properties, label } = {}) {
   const page = target.page()
   const name = label ?? String(target)

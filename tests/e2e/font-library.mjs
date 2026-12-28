@@ -16,7 +16,7 @@ const create = (name, bytes) => {
   writeFileSync(file, typeof bytes === 'string' ? bytes : new Uint8Array(bytes))
   files.push(file)
 }
-// Build a single-face OpenType collection from the bundled CFF font.
+// 用内置 CFF 字体构建仅含一个字面的 OpenType 集合。
 const otf = readFileSync(files[1])
 for (let t = 0; t < otf.readUInt16BE(4); t++) {
   const off = 12 + t * 16 + 8

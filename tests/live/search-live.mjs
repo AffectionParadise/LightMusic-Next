@@ -1,4 +1,4 @@
-// Opt-in live check with public keywords. No profile, account or playback needed.
+// 按需用公开关键词联网检查，无需用户资料、账号或播放。
 import { createServer } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import JSON5 from 'json5'
@@ -93,7 +93,7 @@ try {
         .join(', ')
     )
   for (const page of [1, 2]) {
-    // Independent copy of the Java KwMusicSearchReq parameters. Compare stable recording IDs, not titles.
+    // 独立复制 Java 的 KwMusicSearchReq 参数，按稳定录音 ID 比较，避免按标题误匹配。
     const args = new URLSearchParams({
       client: 'kt',
       all: '周杰伦',

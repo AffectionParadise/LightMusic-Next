@@ -9,8 +9,7 @@ const clamp = (n: number) => Math.max(-1, Math.min(1, n))
 const oval = ({ x, y, rx, ry }: Drop) =>
   `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`
 
-// Both arcs end tangent to the same pair of cubic curves. As the smaller
-// drop recedes the neck narrows, then breaks into two closed outlines.
+// 两段圆弧与同一对三次曲线相切。较小水滴退去时连接处变窄，最终分为两个闭合轮廓。
 export function buttonContour(a: Drop, b?: Drop) {
   if (!b) return oval(a)
   const [l, r] = a.x < b.x ? [a, b] : [b, a]
@@ -19,8 +18,7 @@ export function buttonContour(a: Drop, b?: Drop) {
   const gap = d - l.rx - r.rx
   const join = Math.min(1, (small - 6) / 9, (38 - gap) / 17)
   if (join <= 0 || Math.abs(l.y - r.y) > 5) return oval(l) + oval(r)
-  // At the breaking point the two cubics meet halfway. Scale each
-  // handle by its own radius so even a large play key releases cleanly.
+  // 断开时两条三次曲线在中点相交，按各自半径缩放控制柄，让大播放键也能自然分离。
   const angle = 0.52 + 0.74 * join
   const sin = Math.sin(angle)
   const cos = Math.cos(angle)
@@ -50,8 +48,7 @@ interface Contact {
   value: number
 }
 
-// The two lens textures and the outline sit behind the buttons. The
-// original DOM, including keyboard focus and the hit boxes, stays still.
+// 两张透镜纹理和轮廓在按钮后方，原节点、键盘焦点及点击区保持静止。
 export function buttonGlass(layer: HTMLElement) {
   const [front, back] = layer.querySelectorAll('i')
   const path = layer.querySelector('path')!
@@ -77,7 +74,7 @@ export function buttonGlass(layer: HTMLElement) {
       return
     }
     const returning = tail?.button === button ? tail : undefined
-    // Never pull a bridge across a row break, the timeline or a skipped key.
+    // 跨行、跨时间线或跳过按键时不能绘制连接。
     const adjacent =
       active &&
       Math.abs(active.y - y) < 2 &&
@@ -102,8 +99,7 @@ export function buttonGlass(layer: HTMLElement) {
   }
 
   function advance(item: Contact, grow: boolean, dt: number) {
-    // Keep each radius continuous on reversal. A departing key must start
-    // shrinking on this frame even when its entry had barely begun.
+    // 反向时各半径保持连续，离开的按键即使刚开始入场也要当帧缩小。
     item.value = Math.min(1, Math.max(0, item.value + dt * (grow ? 15 : -10)))
     return item.value > 0
   }
@@ -115,8 +111,7 @@ export function buttonGlass(layer: HTMLElement) {
 
   function paint(dt: number, force: number, px: number, py: number) {
     if (!active) return false
-    // Keep the joined outline visible even when one frame takes most of the
-    // handoff. A plain pointer exit still releases at wall-clock speed.
+    // 即使单帧占去大部分交接时间，也保留相连轮廓。普通指针移出仍按实际时间释放。
     if (tail && hovering) dt = Math.min(dt, 1 / 40)
     if (!active.button.isConnected || active.button.disabled || !advance(active, hovering, dt)) {
       reset()
@@ -130,7 +125,7 @@ export function buttonGlass(layer: HTMLElement) {
     const { x, y, value, radius } = active
     const u = clamp((px - x) / radius)
     const v = clamp((py - y) / radius)
-    // Interpolate the area of each drop, keeping centers fixed on reversal.
+    // 按面积插值，反向时保持各水滴中心不变。
     const size = radius * Math.sqrt(value)
     const head = {
       x: x + u * (1.4 + 1.6 * force),

@@ -1,4 +1,4 @@
-/* Keep the stage clear. Use the same hit area for loading, import and reading. */
+/* 为舞台留白，加载、导入和阅读共用相同点击区域。 */
 header .folia-status {
   display: inline-flex;
   gap: 7px;
@@ -25,7 +25,7 @@ main:not(.reduce, .still-feedback) header .folia-status[role='status'] {
   animation-delay: 220ms;
   animation-fill-mode: backwards;
 }
-/* The status pill belongs to the compact Folia transport. Keep it on the
+/* 状态标签跟随 Folia 紧凑播放栏一起显隐，避免播放栏淡出后左上角留有孤立控件。 */
    same visibility timeline as the bar instead of leaving a lone control in
    the upper-left corner after the bar has faded. */
 main.visual-page:not(.reduce, .still-overlays)
@@ -44,7 +44,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   header .folia-status span {
     display: none;
   }
-  /* Keep the return target in flow once it can no longer fit at centre. */
+  /* 中部空间不足时将返回目标放回布局流。 */
   main.full.visual-page > header .collapse {
     position: relative;
     inset: auto;

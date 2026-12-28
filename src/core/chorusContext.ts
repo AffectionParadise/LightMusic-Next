@@ -1,8 +1,6 @@
 import type { Frame } from './chorus'
 type Frames = (Frame | undefined)[]
-// Compare blocks of music on both sides of a potential boundary.
-// Normalizing by the variation within each block keeps a single
-// snare hit from scoring like a sustained change of arrangement.
+// 比较候选边界两侧音乐，用段内波动归一化，防止单个军鼓击打被当成持续编曲变化。
 export function phraseContext(
   frames: Frames,
   first: number,
@@ -19,8 +17,7 @@ export function phraseContext(
     const bands = new Float64Array(width * (n + 1))
     const levels = Array.from({ length: 6 }, () => new Float64Array(n + 1))
     const offset = radius + pad
-    // The inner window was checked by localGrid. At the outer
-    // margin extend its last valid frame, never bridge a missing bar.
+    // 内窗已由 localGrid 校验，外沿延用末个有效帧，不跨越缺失小节。
     let lo = at,
       hi = at
     while (at - lo <= offset && frames[lo - 1]?.shape.length === width) lo--

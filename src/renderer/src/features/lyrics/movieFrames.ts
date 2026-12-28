@@ -6,8 +6,7 @@ import type { State } from '../../../../shared/model'
 export type CaptionPosition = 'upper' | 'center' | 'lower'
 const anchor = { upper: 0.22, center: 0.5, lower: 0.78 }
 
-// The preview and exported frames share a clock and caption geometry. Only the
-// painted scanlines cross the bridge. The MOV encoder restores transparent margins.
+// 预览和导出共用时钟与字幕几何信息，仅传已绘制的扫描行，由 MOV 编码器补回透明边距。
 export function framePainter(
   ctx: CanvasRenderingContext2D,
   s: State,

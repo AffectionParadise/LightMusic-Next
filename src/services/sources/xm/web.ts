@@ -18,7 +18,7 @@ export async function webData(path: string, signal: AbortSignal) {
 export async function web(path: string, signal: AbortSignal) {
   return obj(await webData(path, signal))
 }
-// An ancillary panel must not block a valid list or hide cancellation.
+// 辅助面板不能阻塞有效列表或掩盖取消。
 export async function optional<T>(signal: AbortSignal, read: (s: AbortSignal) => Promise<T>) {
   try {
     return await read(AbortSignal.any([signal, AbortSignal.timeout(3200)]))

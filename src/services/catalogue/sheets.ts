@@ -30,7 +30,7 @@ const count = (v: unknown) =>
 const qqPage = (url: unknown): url is string =>
   typeof url === 'string' &&
   /^https:\/\/y\.gtimg\.cn\/music\/photo_new\/T063M000[a-zA-Z0-9_-]{1,80}\.jpg$/.test(url)
-// The renderer gets a temporary decimal handle, never a URL or an arbitrary score ID.
+// 渲染进程只拿到临时十进制句柄，无法指定网址或任意曲谱 ID。
 const qqPreviews = new WeakMap<Local, Map<string, { mid: string; pages: string[] }>>()
 async function qqSheets(t: Local, mid: string, key?: string): Promise<SheetResult> {
   if (t.video || !/^[a-zA-Z0-9]{5,64}$/.test(mid)) throw Error('Unsupported song')

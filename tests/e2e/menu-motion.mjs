@@ -102,8 +102,7 @@ try {
   await hidden(root)
   await buttons.nth(1).hover()
   await aligned(root, 1)
-  // Interrupt CSS movement in both directions before a single transition
-  // completes. Every retarget starts at the previously painted position.
+  // 在一次过渡完成前双向中断 CSS 移动。每次重新定位均从上一绘制位置开始。
   const trace = await root.evaluate(async (el) => {
     const m = el.querySelector('.menu-highlight')
     const buttons = el.querySelectorAll('button:enabled')
@@ -129,7 +128,7 @@ try {
       move.currentTime = move.effect.getTiming().duration * 0.25
       const mid = y()
       if (i === 3) {
-        // Simulate an async count appearing while the destination stays put.
+        // 模拟目标不动而异步计数出现。
         const count = document.createElement('small')
         count.textContent = '999+'
         b.append(count)
@@ -257,7 +256,7 @@ try {
   assert.ok(await picker.evaluate((el) => el === document.activeElement))
   console.log('PASS native picker, pointer reversal, keys and cancellation', scale)
 
-  // Exercise the real suggestion dropdown with an offline response.
+  // 用离线响应验证真实建议下拉框。
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('discover')
     ipcMain.handle('discover', (_, kind) => ({

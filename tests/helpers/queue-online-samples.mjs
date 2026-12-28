@@ -1,5 +1,4 @@
-// Official search, recommendation and media adapters. The short range checks
-// only select candidates. Electron verifies real decoding and deck handoff.
+// 使用官方搜索、推荐和媒体适配器。短范围检查只筛选候选，真实解码和双播放器交接由 Electron 验证。
 import { createServer } from 'vite'
 import { savedSamples } from './media-samples.mjs'
 export const cases = {

@@ -519,7 +519,7 @@
 .pref-card .setting-info {
   flex-shrink: 0;
 }
-/* Keep the explanation next to its label. Controls that need a track or
+/* 说明紧跟标签。卡片较窄时轨道或数值列控件移至下一行。 */
    a value column use the next line when the card itself is narrow. */
 @container preference (width < 420px) {
   .pref-card .setting-line {
@@ -541,7 +541,7 @@
   .pref-card .setting-line:has(> .slider-row) {
     row-gap: 2px;
   }
-  /* The empty flex line separates the help and track hit areas by two gaps. */
+  /* 空行让帮助与轨道的命中区相隔两个间距。 */
   .pref-card .setting-line:has(> .slider-row)::after {
     content: '';
     flex-basis: 100%;
@@ -607,7 +607,7 @@
     --segment-columns: 2;
   }
 }
-/* A position held during a collapse is a minimum extent, never added padding. */
+/* 折叠期间保留的位置仅作为最小范围，不额外增加内边距。 */
 .pref-page::after {
   content: '';
   position: absolute;
@@ -616,7 +616,7 @@
   height: var(--held-offset, 0px);
   pointer-events: none;
 }
-/* Resolve the final section's room for the 5px navigation inset in the
+/* 滚动位置截断前，在末分区内容布局时一并预留 5 像素导航内缩。 */
    same layout as its content, before scrollTop clamps. */
 .pref-page > section:last-child:not(:only-child) {
   display: flow-root;
@@ -778,7 +778,7 @@
     font-size: 13px;
   }
 }
-/* At high zoom leave space for a linked setting and its wrapped controls. */
+/* 高缩放时为链接定位的设置及换行控件留足空间。 */
 @media (max-width: 560px) {
   .settings .dialog {
     padding-inline: 10px;
@@ -869,7 +869,7 @@
   background: var(--hover);
 }
 
-/* A pinned preview must leave space for the control receiving focus. */
+/* 吸顶预览须给焦点控件留出空间。 */
 @media (max-height: 610px), (max-width: 560px) {
   .settings :is(.picture-preview, .desk-preview),
   .background .picture-preview {
@@ -879,7 +879,7 @@
     scroll-margin-top: 0;
   }
 }
-/* Keep the page itself scrollable for anchor navigation even in a short
+/* 矮窗口也保留页面滚动以支持锚点导航，控件被裁切前允许标题移出。 */
    window. The heading may move out of the way before controls are clipped. */
 @media (max-height: 440px) {
   .settings .dialog {
@@ -909,7 +909,7 @@
   }
 }
 @media (max-width: 530px) {
-  /* Match the main window's icon rail. Keep search in the free space
+  /* 匹配主窗口图标栏，实时调整尺寸时搜索仍置于标题和关闭按钮之间。 */
      between the dialog title and Close, including during live resize. */
   .settings .dialog > .row > .grow {
     anchor-name: --settings-search;

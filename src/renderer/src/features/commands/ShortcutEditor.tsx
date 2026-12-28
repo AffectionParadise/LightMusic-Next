@@ -96,7 +96,7 @@ export const Shortcuts = memo(
         icon: 'commandPalette',
         run: noop
       }
-      // Labels remain stable even when the corresponding action is currently off.
+      // 对应动作关闭时标签保持稳定。
       const names: Record<string, [string, string]> = {
         toggle: ['播放或暂停', 'Play or pause'],
         like: ['收藏或取消收藏', 'Toggle favorite'],
@@ -223,7 +223,7 @@ export const Shortcuts = memo(
                       value={displayChord(key)}
                       placeholder={tr('未绑定', 'Not set')}
                       onKeyUp={e=>{
-                        // Windows can deliver the release alone after a system key.
+                        // 使用系统键后 Windows 可能仅发送松开事件。
                         if (e.code==='Space' && chord(e)==='Alt+Space' && !e.nativeEvent.isComposing &&
                             !e.currentTarget.hasAttribute('data-space-down')) {
                           e.preventDefault()

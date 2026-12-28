@@ -1,4 +1,4 @@
-// Compare actual Library.later writes in two checked-out source trees. Offline only.
+// 离线比较两份已检出源码中 Library.later 的实际写入。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -91,7 +91,7 @@ try {
       const startMs = Date.now()
       const requested = performance.now()
       const original = globalThis.setTimeout
-      // Observe entry into the real debounce callback, preserving the 400 ms wait.
+      // 观察真实防抖回调开始执行，保留 400 毫秒等待。
       globalThis.setTimeout = (fn, ms, ...args) => original((...values) => {
         start = last = performance.now()
         return fn(...values)

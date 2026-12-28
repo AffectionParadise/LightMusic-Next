@@ -60,7 +60,7 @@ try {
       more: false
     }))
   }, rows)
-  // Sample real CSS transitions at a known fraction, independently of refresh rate.
+  // 按指定进度采样真实 CSS 过渡，避免依赖刷新率。
   const motion = (target, selector, property, hidden = false) =>
     w.evaluate(
       async ([target, selector, property, hidden]) => {
@@ -103,7 +103,7 @@ try {
     assert.ok(sample.opacity > 0 && sample.opacity < 1, JSON.stringify(sample))
     assert.equal(sample.removed, sample.inert)
   }
-  // Measure selection independently of any unfinished page entrance.
+  // 单独测量选中效果，排除未结束的页面入场影响。
   const waitForEntrance = () =>
     first.evaluate(async (row) => {
       for (let el = row; el; el = el.parentElement) {
@@ -125,7 +125,7 @@ try {
     await first.evaluate((el) => document.activeElement === el),
     'Restore focus to the selected song'
   )
-  // Force the English controls onto two lines even on a wide test display.
+  // 即使测试屏幕很宽也强制英文控件分成两行。
   await settings({ language: 'en', compact: true })
   const content = w.locator('.content').first()
   const previousStyle = await content.evaluate((node) => {

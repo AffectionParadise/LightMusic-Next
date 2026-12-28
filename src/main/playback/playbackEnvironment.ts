@@ -2,8 +2,7 @@ import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import type { State } from '../../shared/model'
 
-// NonPackaged registry names replace each path separator with '#'. Match
-// the entire executable, not its basename (other apps can use electron.exe).
+// NonPackaged 注册表名将路径分隔符替换为 #。须核对可执行文件完整路径，其他应用也可能使用 electron.exe。
 export function captureStatus(output: string, executable: string): boolean | undefined {
   const self = executable.replace(/[\\/]/g,'#').toLowerCase()
   let found = false
@@ -21,8 +20,7 @@ export function captureStatus(output: string, executable: string): boolean | und
   return found ? false : undefined
 }
 
-// Windows exposes a zero end time for an in-use capture session. Keep only
-// occupancy, never open a microphone or persist any application identifiers.
+// Windows 将正在使用的采集会话结束时间设为零。仅记录占用状态，不打开麦克风或持久化任何应用标识。
 export function captureActive(): Promise<boolean | undefined> {
   if (process.platform !== 'win32') return Promise.resolve(undefined)
   const path =
@@ -48,8 +46,7 @@ type DisplayBlocker = {
   stop: (id: number) => void
 }
 
-// The pause belongs to a single playback session. Only that pause may be
-// undone. Manual resume during a call wins until capture becomes idle.
+// 暂停仅归当前播放会话，只可撤销本次暂停。通话中手动恢复优先，直至采集空闲。
 export function playbackEnvironment(
   blocker: DisplayBlocker,
   state: () => State,
@@ -75,7 +72,7 @@ export function playbackEnvironment(
       try {
         lock = blocker.start('prevent-display-sleep')
       } catch {
-        /* OS policy may deny this */
+        /* 系统策略可能拒绝此操作。 */
       }
     }
     state().displayAwake = lock !== undefined

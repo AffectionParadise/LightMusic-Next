@@ -163,7 +163,7 @@ export class HomeServer {
     const data = (await this.json(this.sonicPath(method, params), signal))?.['subsonic-response']
     if (method === 'ping' && this.protocol === 'subsonic' && data?.status === 'failed' &&
         Number(data.error?.code) === 30 && this.sonicVersion === '1.16.1') {
-      // Older servers can provide all required operations from the salted-auth version onward.
+      // 旧服务器从支持加盐认证的版本起即可提供全部所需操作。
       this.sonicVersion = '1.13.0'
       return this.sonic(method, signal)
     }
@@ -191,7 +191,7 @@ export class HomeServer {
         const user = result.user as Json | undefined
         this.canDownload = user?.username === this.username && user?.downloadRole === true
       } catch {
-        // Some servers do not implement getUser. Keep browsing available.
+        // 部分服务器未实现 getUser，仍允许浏览。
         signal.throwIfAborted()
       }
     } else {
@@ -223,7 +223,7 @@ export class HomeServer {
   }
   private async plexPage(query: string, page: number, signal: AbortSignal) {
     let { index, offset } = page ? this.nextSection : { index: 0, offset: 0 }
-    // Advance through music sections independently. A short page may end one section.
+    // 各音乐分区独立翻页，短页只可能结束当前分区。
     const rows: PageEntry[] = []
     while (rows.length < 40 && index < this.sections.length) {
       const size = 40 - rows.length

@@ -512,7 +512,7 @@
         ['duet', 'Android 中文对唱', '从 4.9 秒开始观察左右两侧歌手接唱时的亮度变化。', '5323956364']
       ]
       const canvas = document.querySelector('canvas'),
-        // Keep color conversion consistent when a user revisits the same small preview frame.
+        // 同一预览小图重复显示时保持颜色转换一致。
         ctx = canvas.getContext('2d', { willReadFrequently: true })
       const slider = $('seek')
 
@@ -579,7 +579,7 @@
         if (file.endsWith('.webp')) indexFrames(buf)
         return file.endsWith('.webp') || String.fromCharCode(...buf.subarray(4, 8)) === 'ftyp'
       }
-      // Keep one verified asset per name, independent of the browser's HTTP and service worker caches.
+      // 每个名称仅保留一份校验过的资源，与浏览器 HTTP 缓存和服务工作线程缓存独立。
       let database
       function storage(action, write = false) {
         if (!persistent) return Promise.reject(Error('storage disabled'))
@@ -624,7 +624,7 @@
         )
       }
 
-      // Prefixes or per-interval checkpoints must match the revision. They never count as playable files.
+      // 文件前缀和各段检查点必须匹配当前版本，均不能视为可播放文件。
       const partial = (file) => 'partial:' + file
       async function checkpoint(job) {
         if (
@@ -675,7 +675,7 @@
             job.saved = job.used = prefix.length
           }
         } catch {
-          /* Storage can be disabled. Continue in memory. */
+          /* 存储可能被禁用，继续使用内存。 */
         }
       }
       async function cachedQuality(standard, light) {
@@ -693,7 +693,7 @@
         job.message = message
         for (const notify of job.listeners) notify(message, job.used, job.buf.length)
       }
-      // Remember a very slow origin for this page only. Resume on Pages, where Content-Range is readable.
+      // 仅本页记住极慢的源站，切到能读取 Content-Range 的 Pages 续传。
       let preferMirror = false
       const rates = [0, 0]
 
@@ -713,7 +713,7 @@
         })
       }
 
-      // Keep checkpoint resolution independent of the size of a single HTTP request.
+      // 检查点粒度与单次 HTTP 请求大小分开设置。
       const partBytes = 96 * 1024
       const legacyPartBytes = 384 * 1024
       const partLength = (job, i) => Math.min(partBytes, job.buf.length - i * partBytes)
@@ -768,11 +768,10 @@
         }
       }
 
-      // One reservation per request. A retry only owns the bytes that have not arrived yet.
+      // 每个请求预留一段，重试只接管尚未收到的字节。
       function claimRange(job, queue, lane) {
         const first = queue[0]
-        // Use longer intervals on a saturated link. Start small after a failure and drain
-        // the last few intervals separately so a slow origin cannot hold the entire tail.
+        // 带宽饱和时加大分段，失败后从小段恢复。尾部几段分别调度，避免慢源阻塞收尾。
         const seconds = lane.saturated ? 22 : 14
         const windowSize =
           lane.failures || lane.busy ? 1 : lane.speed ? Math.round((lane.speed * seconds) / partBytes) : 2
@@ -815,8 +814,7 @@
           const range = r.headers.get('Content-Range')
           transient = r.status >= 500 || [408, 425, 429].includes(r.status)
           wait = retryDelay(r.headers.get('Retry-After'))
-          // Raw hides Content-Range from cross-origin JS. Require 206, the exact body and
-          // the pinned whole-file SHA-256 before saving even when this header is hidden.
+          // 跨域脚本读不到 Raw 的 Content-Range，保存前仍须确认状态码为 206、响应体精确匹配且整文件 SHA-256 与预设值相符。
           if (
             r.status !== 206 ||
             /text\/|json/i.test(r.headers.get('Content-Type') || '') ||
@@ -842,7 +840,7 @@
           if (at !== end) throw Error('truncated')
           const speed = ((end - begin) * 1000) / Math.max(1, performance.now() - started)
           lane.speed = lane.speed ? 0.4 * lane.speed + 0.6 * speed : speed
-          // A parallel request started before a failure must not clear a later Retry-After.
+          // 失败前已发出的并行请求不能清除后续的 Retry-After。
           if (started >= lane.until) lane.failures = 0
         } catch {
           stop()
@@ -870,8 +868,7 @@
           const request = readRange(job, lane, span, signal, () =>
             lanes.some((other) => other !== lane && available(other))
           ).finally(() => {
-            // When both slots use one origin, job.used measures its aggregate throughput.
-            // Keep the extra slot only if it beats the previous single stream by at least 15%.
+            // 两个槽位共用源站时，job.used 记录总吞吐量。比之前单流快至少 15% 才保留额外槽位。
             if (lane.sample) {
               const { began, used, speed } = lane.sample
               delete lane.sample
@@ -896,8 +893,7 @@
               start(idle)
               continue
             }
-            // After repeated stalls lend the vacant slot to a healthy, bandwidth-limited
-            // origin for a short interval. A recovered origin gets first claim next time.
+            // 多次停滞后将空槽短暂借给健康但受带宽限制的源站，下次优先分配给恢复的源站。
             const donor = lanes.find(
               (lane) => !lane.saturated && available(lane) && lane.speed > 0 && lane.speed < 128 * 1024
             )
@@ -954,8 +950,7 @@
           }
           if (signal.aborted) throw aborted()
           if (!round.signal.aborted && navigator.onLine !== false) {
-            // Keep sparse progress on transient exhaustion. Never circumvent throttling
-            // with an immediate full download.
+            // 暂时用尽重试次数时保留分段进度，禁止立即全量下载绕过限流。
             if (job.used < buf.length && lanes.some((lane) => lane.until !== Infinity))
               throw Error('unavailable')
             break
@@ -967,7 +962,7 @@
           delete job.parts
           return buf
         }
-        // Neither origin could finish the split request. Resume the contiguous prefix via the ordinary path.
+        // 两个源站均未完成分段请求，按常规流程从连续前缀续传。
         let prefix = 0
         for (const count of job.parts) {
           prefix += count
@@ -1008,7 +1003,7 @@
             clearTimeout(timer)
             timer = setTimeout(stop, 12000)
           }
-          // Reset on actual payload progress. A slow, healthy transfer may take several minutes.
+          // 收到实际数据后重置计时，慢速正常传输可能持续几分钟。
           const began = performance.now(),
             offset = fullRequest ? 0 : job.used
           job.started = began
@@ -1032,7 +1027,7 @@
               throw Error('HTTP ' + status)
             }
             if (/text\/|json/i.test(headers.get('Content-Type') || '')) throw Error('type')
-            // Some mirrors ignore Range. A full response replaces the prefix, never appends to it.
+            // 部分镜像忽略 Range，全量响应须覆盖已有前缀，避免重复拼接。
             if (status === 200) {
               job.used = job.offset = 0
               job.saved = 0
@@ -1040,7 +1035,7 @@
               headers.get('Content-Range') !==
               'bytes ' + job.used + '-' + (buf.length - 1) + '/' + buf.length
             ) {
-              // Some cross-origin endpoints never expose Content-Range. Don't repeat the bad request.
+              // 部分跨域接口始终不暴露 Content-Range，避免重复无效请求。
               fullRequest = true
               throw Error('range')
             }
@@ -1096,7 +1091,7 @@
               rates[1] = 0
             }
             if (attempt === 3) throw error
-            // Prefer a same-origin resume. Try the pinned repository copy on persistent failures.
+            // 优先同源续传，持续失败时尝试仓库内的固定版本。
             if (permanent || wait > 10000) {
               if (roots.length === 1 || attempt > 0) throw error
               host = 1 - host
@@ -1124,8 +1119,7 @@
         if (job.debounce && job.listeners.size === 1) await sleep(80, job.controller.signal)
         let data
         try {
-          // Switch a slow full response to reservations in place. A cached preview or
-          // stale fast measurement must not strand a cold download on a single origin.
+          // 全量响应变慢时原地转为分段调度，避免预览缓存或过时的高速记录让首次下载困在单个源站。
           const video = file.endsWith('.mp4')
           const split =
             hosted &&
@@ -1136,8 +1130,7 @@
           const constrained = slow || (rates.some(Boolean) && Math.max(...rates) < 192 * 1024)
           if (split && (job.parts || (video && constrained))) data = await rangedMedia(job)
           else {
-            // Do not multiply requests during an offline export. Only promote a preview
-            // after measuring a slow response, retaining the prefix already received.
+            // 离线导出时不增加并发。预览实测过慢才切换策略，保留已收到的前缀。
             const splitBelow = split ? (video ? 160 : 40) * 1024 : 0
             data = await transfer(job, splitBelow)
             if (!data) data = await rangedMedia(job)
@@ -1154,8 +1147,7 @@
           }, true).catch(() => {})
         return data
       }
-      // The owner stores verified bytes (or a checkpoint on cancel) before releasing the lock.
-      // A waiting tab looks up that result inside the lock instead of starting another pair of ranges.
+      // 持锁方先保存已校验数据，取消时保存检查点，再释放锁。等待的标签页拿锁后先查结果，避免重复请求两段数据。
       async function loadOnce(job) {
         if (!hosted || !persistent || !job.file.endsWith('.mp4') || !navigator.locks?.request)
           return load(job)
@@ -1170,7 +1162,7 @@
             return load(job)
           })
         } catch (error) {
-          // Restricted browsing modes may expose the API but reject lock acquisition.
+          // 受限浏览模式可能提供接口却拒绝加锁。
           if (acquired || signal.aborted) throw error
           return load(job)
         } finally {
@@ -1178,7 +1170,7 @@
         }
       }
 
-      // Consumers in the same tab share one transfer. Only the last owner cancels it.
+      // 同一标签页共享传输，仅最后一个使用者退出时取消。
       async function bytes(file, signal, notify, preview = false, debounce = false) {
         if (signal.aborted) throw aborted()
         const id = file.split('.')[0]
@@ -1219,14 +1211,14 @@
           const cancel = () => {
             release()
             if (!job.listeners.size && job.pending) {
-              // Briefly keep the original request when a scrub through the tabs returns to this clip.
+              // 快速切换标签可能马上返回当前片段，短暂保留原请求。
               if (preview && job.started && signal.reason !== 'slow')
                 job.retire = setTimeout(() => {
                   if (!job.listeners.size && job.pending) job.controller.abort()
                 }, 220)
               else {
                 job.controller.abort()
-                // Explicit cancellation completes only after load() has stored the final checkpoint.
+                // 等 load() 写完最后的检查点再确认取消。
                 if (!preview) return
               }
             }
@@ -1241,7 +1233,7 @@
         })
       }
 
-      // These WebPs store opaque, full-size VP8 frames. Do not use partial rectangles as standalone images.
+      // 这些 WebP 存储不透明的全尺寸 VP8 帧，局部矩形不能单独用作图片。
       function indexFrames(buf) {
         const frames = []
         const view = new DataView(buf.buffer, buf.byteOffset, buf.length)
@@ -1312,7 +1304,7 @@
         const { chunk } = frame
         const header = Uint8Array.of(82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80)
         new DataView(header.buffer).setUint32(4, chunk.length + 4, true)
-        // These frames are small. Blob URLs can block the renderer on synchronous browser IPC.
+        // 小帧使用 Blob 地址可能触发同步 IPC，阻塞渲染进程。
         const image = new Image()
         const bytes = new Uint8Array(header.length + chunk.length)
         bytes.set(header)
@@ -1329,7 +1321,7 @@
         return btoa(chars)
       }
 
-      // Decode at most two frames ahead. Never queue a sequence of intermediate scrub targets.
+      // 最多提前解码两帧，拖动时不排队处理中间位置。
       function prepare(s) {
         if (!s.playing) return
         const queue = s.ahead
@@ -1364,7 +1356,7 @@
         }
       }
 
-      // A change of sampling rate must never quantize the user's original position a second time.
+      // 切换采样率时避免对用户原始位置二次取整。
       const positions = videos.map(() => 0)
       function select(s, i, remember = true) {
         if (s !== current || !s.frames) return
@@ -1404,7 +1396,7 @@
       const bundledLite = videos.every(([name]) => !!bundle[name + '-lite'])
       const local = bundledLite || videos.every(([name]) => !!bundle[name])
       const posters = JSON.parse($('posters').textContent)
-      // Navigation timing can identify a slow first visit before starting a second representation.
+      // 启动第二种格式前，通过导航耗时判断首次访问是否过慢。
       const nav = performance.getEntriesByType('navigation')[0]
       const bodyMs = nav?.responseEnd - nav?.responseStart
       let quality = 0,
@@ -1483,7 +1475,7 @@
         const allowSwitch = auto && override === undefined
 
         try {
-          // Ignore transient choices without delaying a warm hit or a shared download.
+          // 忽略短暂选择，同时保证缓存命中和共享下载可立即返回。
           const debounce = !!last && override === undefined && !jobs.get(file)?.used
           if (allowSwitch && !lite) {
             const sample = () => {
@@ -1506,7 +1498,7 @@
                 return
               const elapsed = performance.now() - job.started
               const bytesPerMs = (job.used - job.offset) / Math.max(1, elapsed)
-              // Give a slow handshake more time than a measured slow body.
+              // 握手慢时比已测得正文传输慢时多等一会儿。
               if (elapsed < (job.used > job.offset ? 500 : 1250)) {
                 timer = setTimeout(sample, 160)
                 return
@@ -1639,13 +1631,12 @@
       }
       let saving, templateBytes
       async function exportClips(suffix, task, label) {
-        // Each HTML embeds only its requested representation. Load remaining clips at most two at a time.
+        // 每份 HTML 只嵌入所需格式，其余片段最多同时加载两个。
         const all = {}
         const queue = videos.map(([id]) => id + suffix)
         const totals = new Map(queue.map((name) => [name, 0]))
         const size = queue.reduce((n, name) => n + manifest[name + '.webp'][0], 0)
-        // On a very slow link, a second full-size export stream can take bandwidth
-        // from the foreground MP4. Admit it when the first stream sustains the preview rate.
+        // 极慢网络下第二路全尺寸导出会抢占前台 MP4 带宽，首路能维持预览速率后再启动。
         const baseline = Math.max(...rates)
         const constrained = hosted && !suffix && slow && baseline < 32 * 1024
         const target = Math.max(16 * 1024, baseline * 0.9)
@@ -1732,7 +1723,7 @@
         }
       }
 
-      // Stage the original document, before any interaction. Only the worker can promote it after verification.
+      // 交互前先暂存原始文档，只有工作线程校验通过后才能启用。
       async function registerViewer() {
         const sw = navigator.serviceWorker
         if (!sw.controller) {
@@ -1740,13 +1731,13 @@
             const cache = await caches.open('lightmusic-next-lyrics-shell-v1')
             await cache.put(new URL('./index.html', location.href), new Response(template))
           } catch {
-            /* A worker can still use HTTP when the page cannot access Cache Storage. */
+            /* 页面无法使用 Cache Storage 时，工作线程仍可通过 HTTP 获取。 */
           }
         }
         await sw.register('./lyrics-watch-sw.js', { scope: './' })
       }
       document.addEventListener('DOMContentLoaded', () => {
-        // Firefox can restore dynamic disabled states before DOMContentLoaded.
+        // Firefox 可能在 DOMContentLoaded 前恢复动态禁用状态。
         ready(false)
         for (const btn of saveButtons) btn.disabled = false
         template = '<!doctype html>\n' + document.documentElement.outerHTML

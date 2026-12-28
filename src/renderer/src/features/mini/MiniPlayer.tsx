@@ -59,7 +59,7 @@ function MiniQueue({ s, send, en }: Shared) {
     if (!composing.current) filter(text)
   }
   function play(key: string) {
-    // The closing layer can reopen before unmounting. Do not carry a stale filter into it.
+    // 退场中的图层可能在卸载前重开，不能沿用过期筛选。
     focused.current = null
     change('')
     send({ type: 'select', id: key })
@@ -72,7 +72,7 @@ function MiniQueue({ s, send, en }: Shared) {
     const before = previous.current
     previous.current = { current: s.current, query }
     if (focused.current && (box.contains(document.activeElement) || document.activeElement === document.body)) {
-      // A priority change or a handoff can move the focused occurrence outside the virtual slice.
+      // 优先级变化或交接可能将焦点项移出虚拟切片。
       focusRow(focused.current)
     } else if (before.query !== query || (before.current !== s.current && queue[0]?.key === s.current)) {
       box.scrollTop = 0

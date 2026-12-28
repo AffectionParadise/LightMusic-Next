@@ -1,4 +1,4 @@
-# Publish only a synthetic Windows session, without loading an audio source.
+# 仅发布合成的 Windows 会话，不加载音频源。
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -7,8 +7,8 @@ $mp.IsMuted = $true
 $mp.CommandManager.IsEnabled = $false
 $controls = $mp.SystemMediaTransportControls
 $controls.IsEnabled = $true
-# Windows PowerShell cannot subscribe to WinRT events with Register-ObjectEvent.
-# Let a typed CLR callback write the actual buttons received, even while stdin blocks.
+# Windows PowerShell 无法用 Register-ObjectEvent 订阅 WinRT 事件。用强类型 CLR 回调写出实收按钮，
+# 避免标准输入阻塞时漏记。
 
 function New-MediaListener($eventName, $field) {
     $evt = $controls.GetType().GetMethod('add_' + $eventName)
@@ -32,7 +32,7 @@ $up = $controls.DisplayUpdater
 $up.Type = [Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime]::Music
 $up.MusicProperties.Title = '晚风来信'
 $up.MusicProperties.Artist = '林屿'
-# Unique to this test run. The actual artist stays in Artist.
+# 本轮测试唯一标识，真实歌手仍保留在 Artist。
 $up.MusicProperties.AlbumArtist = $env:LIGHTMUSIC_TEST_SMTC
 $up.MusicProperties.AlbumTitle = '山海之间'
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -46,7 +46,7 @@ function Get-TestCover($name) {
     [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]::CreateFromFile($art)
 }
 function Get-TestBitmap($kind) {
-    # Match both observed SMTC layouts, including PotPlayer's short bfSize.
+    # 匹配两种已观察到的 SMTC 布局，含 PotPlayer 偏短的 bfSize。
     $pot = $kind -eq 'pot'
     $width = if ($pot) { 2000 } else { 768 }
     $offset = if ($pot) { 54 } else { 150 }
@@ -68,7 +68,7 @@ function Get-TestBitmap($kind) {
         Set-Field 62 0xff
     }
     if ($kind -eq 'truncated') { Set-Field 18 ($width + 1) }
-    # A blue block at the start of the pixel array changes corners with row order.
+    # 像素数组开头的蓝块会随行序改变所在角落。
     for ($row = 0; $row -lt 12; $row++) {
         for ($col = 0; $col -lt 12; $col++) { $buffer[$offset + 4 * ($row * $width + $col)] = 255 }
     }
@@ -100,7 +100,7 @@ try {
             $seekToken = $controls.add_PlaybackPositionChangeRequested($seekHandler)
             $controls.UpdateTimelineProperties($timeline)
         } elseif ($step -eq 'second') {
-            # Some players update the title first and replace the previous artwork later.
+            # 部分播放器先更新标题，稍后才替换旧封面。
             $up.MusicProperties.Title = '云上车站'
             $up.Update()
         } elseif ($step -eq 'timeline') {

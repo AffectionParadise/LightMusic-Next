@@ -224,7 +224,7 @@
   font-size: 11.5px;
   line-height: 1;
 }
-/* Virtual rows are recycled. Only separate groups after the first logical row. */
+/* 虚拟行会回收，仅在首个逻辑行之后分隔分组。 */
 .queue-entry:not([data-index='0']) > .qb-group::after {
   content: '';
   background: var(--line);
@@ -414,7 +414,7 @@
   }
 }
 
-/* Keep the filter and its action on the same line. A third line used to
+/* 筛选和操作保持同一行，高缩放下第三行会挤占整个虚拟列表。 */
    consume the entire virtual list at high magnification. */
 @container queue-shell (max-width: 395px) {
   .queue-board .queue-bar {

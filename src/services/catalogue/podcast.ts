@@ -70,7 +70,7 @@ export function subscription(raw: string) {
   return url.href
 }
 function episodeDuration(raw: string) {
-  // RSS uses seconds, MM:SS or HH:MM:SS. Ignore bad metadata without dropping the audio.
+  // RSS 时长可用秒、MM:SS 或 HH:MM:SS 表示，元数据异常仍保留音频。
   if (!/^(?:\d{1,7}|\d{1,3}:(?:[0-5]\d:)?[0-5]\d)$/.test(raw)) return
   const seconds = raw.split(':').reduce((total, part) => total * 60 + Number(part), 0)
   return seconds || undefined
@@ -78,7 +78,7 @@ function episodeDuration(raw: string) {
 function feedTitle(text: string, type: string | undefined, limit: number) {
   const value = text.trim()
   if (type?.toLowerCase() !== 'html') return value.slice(0, limit)
-  // Atom HTML titles may contain encoded punctuation inside CDATA. Only return text.
+  // Atom 的 HTML 标题在 CDATA 内也可能包含编码标点，只返回纯文本。
   const fragment = load(value.slice(0, 4096), null, false)
   fragment('script,style,template').remove()
   fragment('br').replaceWith(' ')
@@ -103,13 +103,13 @@ async function readFeed(res: IncomingMessage, base: string) {
     const text = String(chunk)
     const left = feedLimit - raw.length
     raw += text.slice(0, left)
-    // Tag counts only trigger a check. XML parsing distinguishes entries from CDATA and comments.
+    // 标签数只触发检查，交给 XML 解析器区分条目、CDATA 和注释。
     if (!checked) candidates += text.match(/<\/(?:item|entry)>/g)?.length || 0
     if ((!checked && candidates >= episodeLimit) || text.length > left) {
       checked = true
       const $ = feedDocument(raw)
       const last = $(itemSelector)[episodeLimit - 1]
-      // The XML parser gives an implicitly closed node an end index at EOF.
+      // XML 解析器将隐式闭合节点的结束位置设在文件末尾。
       if (last?.endIndex != null && last.endIndex < raw.length) return readEpisodes($, base)
       if (text.length > left) throw Error('Large feed')
     }
@@ -150,7 +150,7 @@ function readEpisodes($: ReturnType<typeof feedDocument>, base: string) {
         const duration = episodeDuration(el.children('itunes\\:duration').first().text().trim() || enclosure.attr('duration') || '')
         episodes.set(id, { id, title: name || date || title, url: url.href, ext, date, duration })
       } catch {
-        /* an unsafe enclosure cannot invalidate the other episodes */
+        /* 附件地址不安全时保留其他节目。 */
       }
     })
   if (!title || !episodes.size) throw Error('No episodes')
@@ -191,7 +191,7 @@ async function downloadEpisode(
   const tmp = file + '.' + randomUUID() + '.part'
   const stalled = new AbortController()
   const transfer = AbortSignal.any([signal, stalled.signal])
-  // Limit the wait for response headers separately from a long, active transfer.
+  // 单独限制响应头等待时间，允许持续传输大文件。
   const deadline = setTimeout(() => {
     stalled.abort(Object.assign(new Error('Audio server timeout'), { code: 'ETIMEDOUT' }))
   }, 25000)
@@ -231,7 +231,7 @@ async function downloadEpisode(
           { signal: transfer }
         )
       } finally {
-        // Windows may still be opening the file when the first chunk fails.
+        // 首块失败时 Windows 可能仍在打开文件。
         if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
       }
       if (!res.complete || !bytes || (Number.isFinite(length) && bytes !== length))
@@ -247,7 +247,7 @@ async function downloadEpisode(
       signal.throwIfAborted()
       await register(hash.digest('hex'))
     } catch (error) {
-      // Keep the temporary hard link until scanning succeeds. Never remove a replacement file.
+      // 扫描成功前保留临时硬链接，严禁删除被替换后的文件。
       const current = await lstat(file, { bigint: true }).catch(() => undefined)
       if (
         current?.isFile() &&
@@ -289,7 +289,7 @@ export class Podcasts {
         this.feeds.set(digest(url), { url, title: String(f.title).slice(0, 150) })
       }
     } catch {
-      /* first start or corrupt configuration */
+      /* 首次启动或配置损坏。 */
     }
   }
   private episodePath(id: string, ext: string) {
@@ -382,7 +382,7 @@ export class Podcasts {
         this.active = data
       }
     } catch (error) {
-      // Node wraps both a manual cancel and a request deadline in an AbortError.
+      // Node 将主动取消和请求超时都封装为 AbortError。
       if (action === 'get' && !this.task.signal.aborted) this.failed = id
       if (signal.aborted) throw signal.reason
       if (action === 'get' && error instanceof Error && error.name === 'AbortError')

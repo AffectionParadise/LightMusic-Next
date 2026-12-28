@@ -1,5 +1,4 @@
-// CD+G carries 300 24-byte packets per second. Keep an indexed framebuffer
-// so palette updates affect tiles already on screen, including XOR highlights.
+// CD+G 每秒包含 300 个 24 字节包。索引帧缓冲让调色板更新作用于已显示的图块和异或高亮。
 export class CdgDecoder {
   private pixels = new Uint8Array(300 * 216)
   private palette = new Uint8Array(16 * 3)

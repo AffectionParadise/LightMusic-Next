@@ -1,7 +1,7 @@
-/* Reused panes are handled by usePaneMotion. These smaller surfaces mount
+/* 复用面板由 usePaneMotion 管理，小型表面按需挂载。虚拟行、播放时钟和实时播报文字不做动画。 */
    on demand. Never animate virtual rows, play clocks or live region text. */
 @media (prefers-reduced-motion: no-preference) {
-  /* A native dialog owns its own backdrop. Fade the tint independently
+  /* 原生弹窗自带背景，单独渐变遮罩色，避免窗口其余区域在一帧内变暗。 */
      so the rest of the window doesn't darken in a single frame. */
   main:not(.reduce, .still-overlays)
     :is(.command-palette, .date-picker, .decision, .color-picker, .island-picker)[open]::backdrop {
@@ -31,7 +31,10 @@ main:not(.reduce, .still-overlays) :is(
   }
 }
 
-/* A replacement toolbar already owns its final space. Collapsing the old
+/*
+ * 新工具栏已占据最终空间，若在此收起旧栏会短暂并存并挤动所有行。仅搜索有临时选择栏，
+ * 常驻栏内选择变化继续交给 ActionSwitch。
+ */
    toolbar here would briefly display both bars and push down every row.
    Only search has a transient selection bar. ActionSwitch still handles
    changes of selection inside a persistent toolbar. */
@@ -39,7 +42,7 @@ main:not(.reduce, .still-overlays) :is(
   transition: none;
 }
 
-/* On first mount, fade the result surface without shifting the tabs.
+/* 首次挂载只淡入结果区，标签不移动。复用网格后续切换由 usePaneMotion 处理。 */
    Further switches on a reused grid are handled by usePaneMotion. */
 main:not(.reduce, .still-collections) :is(
     .local-music > .music-grid,
@@ -51,7 +54,7 @@ main:not(.reduce, .still-collections) :is(
   }
 }
 
-/* Keep the heading, search field and existing results still when the last
+/* 最后一个匹配消失时保持标题、搜索框和已有结果位置，同状态下再次输入不重播。 */
    match disappears. A second keystroke in the same state does not replay it. */
 main:not(.reduce, .still-lists) :is(
     .library .empty,
@@ -75,7 +78,7 @@ main:not(.reduce, .still-collections) .wall-empty {
   }
 }
 
-/* Buttons used as rows inherit the global button transition. A highlight
+/* 作为行的按钮继承全局过渡。高亮必须随行消失，虚拟位置换绑时也一样。 */
    must leave with its row, including when a virtual slot changes identity. */
 :is(
     .island-picker, .ddc-models, .fx-saved, .viper-profiles,
@@ -85,7 +88,7 @@ button:is(.music-card, .tool-row, .annual-row, .lx-choose, .dev-line, .viper-mod
   transition-property: color;
 }
 
-/* Only the newly selected command eases in. A trailing highlight is
+/* 仅新选命令缓入，长按方向键或扫过多个选项时残留高亮会混淆当前目标。 */
    ambiguous when holding an arrow key or moving across several options. */
 main:not(.reduce, .still-feedback) .command-list:not([data-pointing]) [aria-selected='true'] {
   transition:

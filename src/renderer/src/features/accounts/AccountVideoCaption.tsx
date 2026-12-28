@@ -2,8 +2,7 @@ import { Fragment, type MouseEvent } from 'react'
 import type { PersonalItem, PersonalLink } from '../../../../shared/sourceAccounts'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 
-// Private accounts expose capabilities and row keys, not public catalogue IDs.
-// Keep unverified names readable without turning them into a name search.
+// 私有账号仅提供能力和行键，未核实的名称只显示，不转为按名称搜索。
 export function AccountVideoCaption({
   item, title, fallback, en, busy, inspect, link
 }: {

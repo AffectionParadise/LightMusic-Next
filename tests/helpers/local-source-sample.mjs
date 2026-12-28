@@ -1,5 +1,4 @@
-// Optional Windows fixtures for the source matrix. Keep the OS sound and
-// all derived files on this computer. No media payload belongs in git.
+// 音源矩阵可选用 Windows 样本。系统声音和派生文件仅留本机，禁止将媒体数据加入 Git。
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, copyFileSync, writeFileSync } from 'node:fs'
@@ -7,9 +6,9 @@ import { join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
 import assert from 'node:assert/strict'
 
-// Karol J. Piczak, ESC-10 (CC BY 3.0), derived from nfrae's rose_bark.wav (CC0).
-// https://github.com/karolpiczak/ESC-50/blob/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE
-// https://creativecommons.org/licenses/by/3.0/ — transcode the entire clip to FLAC / AAC.
+// Karol J. Piczak, ESC-10 (CC BY 3.0)，源自 nfrae 的 rose_bark.wav (CC0)。
+// 原始授权见 https://github.com/karolpiczak/ESC-50/blob/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE
+// 将完整片段转码为 FLAC / AAC，许可见 https://creativecommons.org/licenses/by/3.0/
 async function fetchBark() {
   const response = await fetch(
     'https://cdn.jsdelivr.net/gh/karolpiczak/ESC-50@33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/audio/1-100032-A-0.wav',

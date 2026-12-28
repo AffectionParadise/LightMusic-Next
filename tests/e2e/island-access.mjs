@@ -137,7 +137,7 @@ try {
   assert.deepEqual(await (await app.browserWindow(s)).evaluate((w) => w.getBounds()), start)
   await m.keyboard.press('Home')
   await m.locator('button:focus', { hasText: '移动播放条' }).waitFor()
-  // Windows may report VK_PROCESSKEY without isComposing on a boundary keystroke.
+  // 在输入边界按键时，Windows 可能只报告 VK_PROCESSKEY 而不设置 isComposing。
   const consumed = await m.evaluate(() => {
     const first = document.activeElement
     return ['ArrowDown', 'PageDown', 'Home', 'Tab', 'Escape'].filter((key) => {
@@ -177,8 +177,7 @@ try {
   await s.keyboard.press('Tab')
   await s.locator('main:not([data-moving])').waitFor()
   assert.deepEqual(await (await app.browserWindow(s)).evaluate((w) => w.getBounds()), before)
-  // A transient editable test surface drives an actual Chromium composition;
-  // no system input method settings or global keystrokes are touched.
+  // 在临时可编辑区域触发真实 Chromium 组合输入，不改系统输入法设置或发送全局按键。
   await s.evaluate(() => {
     const el = document.createElement('input')
     el.id = 'compose'
@@ -208,7 +207,7 @@ try {
   await menu.keyboard.press('ArrowDown')
   await menu.locator('.island-grid button[aria-label=右上]:focus').waitFor()
   await capture(menu, 'menu-preview')
-  // Replay the palette-only state used when the OS supplies the window material.
+  // 复现系统提供窗口材质时只保留调色板的状态。
   const plain = {
     ...(await snapshot()),
     dialog: undefined,
@@ -243,7 +242,7 @@ try {
     const closed = again.waitForEvent('close')
     await trigger.hover()
     await card.mouse.down()
-    // Native focus may leave the flyout before the button receives its click.
+    // 按钮收到点击前原生焦点就可能离开浮层。
     if (blur) await (await app.browserWindow(again)).evaluate((w) => w.emit('blur'))
     await card.mouse.up()
     await closed
@@ -260,7 +259,7 @@ try {
   await card.locator('[data-mode=portrait]').waitFor()
   await capture(card, 'portrait')
   if (process.platform === 'win32') {
-    // Exercise the actual custom image loader using only the built-in sample.
+    // 只用内置样本验证真实自定义图片加载器。
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
     }, resolve('resources/theme/images/autumn.jpg'))
@@ -289,7 +288,7 @@ try {
     await card.locator('html[lang^=' + language + '] main.reduce').waitFor()
     await card.emulateMedia({ forcedColors, reducedMotion: 'reduce' })
     const data = await snapshot()
-    // Deliberately use synthetic metadata. No outside media session is controlled here.
+    // 刻意使用合成元数据，不控制外部媒体会话。
     const model = {
       ...data,
       track: { title: '音樂島 Music Island '.repeat(25), artist: '创作人', album: 'Demo' },
@@ -324,15 +323,13 @@ try {
   await send({ type: 'island' })
   await sleep(250)
   const closed = await counts()
-  // Both surfaces also register their own hint-region listeners. Compare with
-  // a fresh complete lifecycle, rather than inferring counts just from the manager.
+  // 两个界面还各自注册提示区监听器。对照一次全新完整生命周期核对数量，避免只按管理器推断。
   const second = await open(() => send({ type: 'island' }), '.island-expand')
   assert.deepEqual(await counts(), opened)
   await Promise.all([second.waitForEvent('close'), send({ type: 'island' })])
   await sleep(250)
   assert.deepEqual(await counts(), closed)
-  // Only the island layout owns a display subscription. Hint regions and
-  // power monitoring are shared with the main window.
+  // 只有音乐岛布局单独订阅显示变化。提示区与电源监控和主窗口共享。
   assert.deepEqual(opened.map((count, index) => count - closed[index]), [1, 1, 1, 0, 0])
   assert.deepEqual(errors, [])
   console.log(

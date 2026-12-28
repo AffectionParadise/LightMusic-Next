@@ -2,8 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { AccountRequest, AccountResult, SourceAccount } from '../../../../shared/sourceAccounts'
 import { memberRestrictionMessage } from '../../../../shared/sourceAccounts'
 
-// Keep QR challenges in this window only until confirmation, cancellation or
-// expiry. Private pages and synchronization previews belong to AccountPage.
+// 二维码验证仅留在当前窗口直至确认、取消或过期。私有页面和同步预览由账号页管理。
 export type AccountView = SourceAccount & {
   login?: Pick<AccountResult, 'qr' | 'scanned' | 'error'> & { expired?: boolean }
 }
@@ -25,8 +24,7 @@ const always = () => true
 export function currentSession(a: Pick<SourceAccount, 'source' | 'revision'>) {
   return !!accounts?.some((v) => v.source === a.source && v.revision === a.revision && v.phase === 'active')
 }
-// The main process permits one operation per source. Coalesce reads only;
-// cancel obsolete, queued reads, never retry writes. Disconnect preempts a slow read.
+// 主进程每个音源仅允许一个操作。只合并读取并取消过时的排队读取，写入不重试，断开连接可抢占慢读取。
 export function requestAccount(q: AccountRequest, wanted = always): Promise<AccountResult> {
   const shared =
     q.op === 'status' ||
@@ -53,8 +51,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
     )
       return { accounts: accounts ?? [], error: 'changed' }
     const id = ++issued
-    // Read the local snapshot once during slow QR creation or identity lookup.
-    // No second request goes to the provider.
+    // 二维码创建或身份查询较慢时读取一次本地快照，不重复请求音源。
     const checkingQr = q.op === 'check' &&
       accounts?.some(a => a.source === q.source && a.revision === q.revision && a.login?.qr)
     const timer =
@@ -70,8 +67,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       const same = old?.revision === view.revision
       const own = (q.op === 'login' || q.op === 'refreshQr' || q.op === 'check') && q.source === row.source
       const prior = applied.get(row.source) ?? 0
-      // A later status snapshot may arrive while the only poll is still running. Its
-      // metadata must not discard the poll result or roll back phone confirmation.
+      // 轮询期间迟到的状态快照不能丢弃轮询结果或回退手机确认状态。
       const pendingCheck = same && old?.phase === 'pending' && view.phase === 'pending' && own && q.op === 'check'
       if (same && old?.confirmedQr && !view.confirmedQr && view.phase === 'pending') return old
       if (
@@ -82,7 +78,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
               (old.issuingQr === false && view.issuingQr) ||
               (!pendingCheck && prior > id && (old.checked ?? 0) === (view.checked ?? 0)))))
       ) {
-        // A concurrent status request has no QR or challenge result of its own.
+        // 并发状态请求自身不含二维码或验证结果。
         if (same && own && old.phase === 'pending' && !old.confirmedQr && result.qr && !old.login?.qr)
           return { ...old, issuingQr: false, login: { ...old.login, qr: result.qr } }
         return old
@@ -91,7 +87,7 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       const login = same ? old?.login : undefined
       if (view.officialLogin === 'offered') return { ...view, login: { error: 'qrVerification' } }
       if (view.confirmedQr && view.phase === 'pending') {
-        // A consumed QR must not be offered for refresh while the provider resolves the identity.
+        // 音源解析身份期间不允许刷新已使用的二维码。
         const error = own ? result.error : login?.error
         return { ...view, login: { error: error === 'pending' || error === 'changed' ? undefined : error } }
       }
@@ -163,14 +159,14 @@ export function useAccounts(refresh = true) {
   return snapshot
 }
 
-// The dialog, settings and comments share one challenge and poller per source.
+// 同一音源的弹窗、设置和评论共用验证状态及轮询器。
 export function useSignedInAccounts() {
   const list = useAccounts()
   const pending = list?.some((a) => a.phase === 'pending' && !a.restoreBlocked)
   const restoring = list?.some((a) => a.restoring && !a.retryAt)
   useEffect(() => {
     if (!restoring) return
-    // The main process already started verification before this window mounted.
+    // 窗口挂载前主进程已开始验证。
     const timer = setInterval(() => void refreshAccounts(), 650)
     return () => clearInterval(timer)
   }, [restoring])

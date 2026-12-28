@@ -20,7 +20,7 @@ async function lizhiMedia(
   songDuration: number,
   confirmRecording?: PlaybackRequest['confirmRecording']
 ) {
-  // Java requests a fresh anonymous standard/free rendition for each operation.
+  // Java 每次操作都匿名重取标准免费版本。
   const root = 'https://www.lizhinb.com/api/v1/'
   const path = video ? 'video/play' : 'music/play'
   let payload: Record<string, unknown>
@@ -71,7 +71,7 @@ async function lizhiMedia(
       'X-CSRF-TOKEN': info.csrf
     }
   })
-  // A free line in the catalogue can still require a signed-in viewer.
+  // 目录中标为免费的条目仍可能要求登录。
   if (video && (reply.status === 401 || reply.status === 403)) {
     const reason = await responseBytes(new Response(reply.body), 16384)
       .then((b) => String(obj(json(b.toString('utf8'))).message || ''))

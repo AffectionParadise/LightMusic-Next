@@ -4,7 +4,7 @@ import { obj, clean, body } from '../media/remote'
 import { picture } from '../../shared/picture'
 import type { GalleryPhoto } from '../../shared/model'
 
-// Each album has its own opaque after_id. It may be a string containing brackets.
+// 各专辑有独立的 after_id，可能是含括号的字符串，须原样保留。
 const cursors = new Map<string, { value: string; until: number }>()
 export async function albumPictures(id: string, page: number, signal: AbortSignal): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')

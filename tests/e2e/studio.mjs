@@ -10,8 +10,7 @@ import { checkControls } from '../helpers/browser-ui.mjs'
 import { monitor } from '../helpers/folia-gpu.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { scenePicture } from '../../src/shared/appearance.ts'
-// These stages lay out lyric glyphs directly. A background, metadata panel
-// or hidden screen-reader copy alone must not satisfy the preview check.
+// 这些舞台直接布局歌词字形，仅有背景、元数据面板或隐藏读屏副本不能通过预览检查。
 const domLyrics = new Map([
   ['mod:lizi-305-cobalt-grid:stage', '#lnCur .ch'],
   ['mod:lizi-672-bobo-pop:stage', '#beatRig .ch'],
@@ -30,8 +29,7 @@ writeFileSync(
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const args = [resolve('.'), '--mute-audio']
-// Hosted macOS desktops may have no Metal adapter. Request software GL
-// only for the isolated inspector run, never for the distributed player.
+// 托管 macOS 桌面可能缺少 Metal 适配器。只在隔离检查器测试中请求软件 GL，不能改动发行版。
 if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
 const app = await electron.launch({ args, env, timeout: 45000 })
 const w = await app.firstWindow()
@@ -77,7 +75,7 @@ try {
   const before = await w.locator(surface).getAttribute('data-art')
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'day' } }))
   await w.locator('main:not(.dark)').waitFor()
-  // The palette switches before the settings canvas starts blending its new image.
+  // 调色板先切换，设置画布随后才开始混合新图。
   await w.waitForFunction(({ surface, before }) => {
     const art = document.querySelector(surface)?.dataset.art
     return art && art !== before
@@ -132,8 +130,7 @@ try {
       await frame.locator('.lm-inspector').waitFor()
     }
     await inspectorReady()
-    // Exercise an editor during cold stage startup, independently of the
-    // subsequent pointer and persistence checks on the rendered surface.
+    // 舞台冷启动时单独验证编辑器，与后续渲染表面的指针和持久化检查分开。
     let earlyEditor
     if (particles) {
       await readouts.nth(2).press('Enter')
@@ -161,14 +158,13 @@ try {
       await w.frameLocator('.fx-screen iframe').locator('#stage[data-mode=partita]').waitFor()
       await w.locator('.fx-sample').getByText('WebGL2 不可用，暂用「云阶」').waitFor()
     } else if (id === 'mod:lizi-imessage-504:delivered') {
-      // Delivered mounts its artwork directly in the stage's shadow root.
+      // Delivered 直接将图片挂在舞台的影子根节点下。
       await w
         .frameLocator('.fx-screen iframe')
         .locator('.lizi504-root canvas.grain')
         .waitFor({ state: 'attached' })
     } else if (id.startsWith('mod:lizi-')) {
-      // Chromium can detach the preceding effect's srcdoc after the next
-      // inspector is ready. Only the current preview can satisfy this check.
+      // 新检查器就绪后 Chromium 才可能移除上一效果的 srcdoc。只有当前预览能通过检查。
       preview = await particlePreview()
       if (earlyEditor) {
         assert.ok(await earlyEditor.evaluate(el => el.isConnected && el === document.activeElement),
@@ -180,8 +176,7 @@ try {
       const ready = w.locator('.fx-screen iframe[data-stage-state=ready]')
       const host = await (await ready.elementHandle()).contentFrame()
       await host.locator('#stage[data-mode="' + id + '"]').waitFor({ state: 'attached' })
-      // A placeholder can appear while the driver is still compiling. Check
-      // the actual preview before leaving it for the next inspector.
+      // 驱动仍在编译时可能显示占位图，切至下一检查器前先核对实际预览。
       if (webGL && (id === 'nebbia' || id === 'mod:cocteau-dreams:lyric'))
         await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
     }
@@ -259,8 +254,7 @@ try {
       const color = frame.locator('.color-trigger').first()
       const initialColor = await color.innerText()
       const colorClosed = async () => {
-        // Escape first closes the parent dialog. Its client receives the
-        // cancellation over a port, and the modal's inert exit is independent.
+        // Esc 先关闭父弹窗，客户端经端口收到取消，模态层独立停用并退场。
         await w.locator('dialog[open], [data-surface-exit="modal"]').first().waitFor({ state: 'detached' })
         await color.and(frame.locator('[aria-expanded=false]')).waitFor()
       }
@@ -278,7 +272,7 @@ try {
       await colorClosed()
       assert.equal(await color.innerText(), '#529ABC')
       assert.ok(await w.locator('.fx-actions .primary').isEnabled())
-      // Rebuilding the nested preview used to blur the next input halfway through typing.
+      // 重建嵌套预览曾让下一输入框在输入途中失焦。
       const stage = await preview.frameElement()
       const host = await stage.ownerFrame()
       for (const level of ['0.45', '0.8', '0.6']) {
@@ -310,8 +304,7 @@ try {
     }
     await readouts.first().click()
     if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {
-      // The input must survive the preview's first frames even when the user
-      // pauses before typing. A transient blur used to close it on first click.
+      // 即使用户暂缓输入，输入框也必须在预览前几帧保持打开。过去首次点击时短暂失焦会将其关闭。
       const editor = await value.elementHandle()
       await w.waitForTimeout(350)
       assert.ok(await editor.evaluate((el) => el.isConnected && el === document.activeElement), id + ' editor focus')
@@ -324,11 +317,10 @@ try {
       await readouts.first().click()
       await value.fill('73')
       assert.equal(await value.inputValue(), '73')
-      // Direct save must include the draft without waiting for a re-render.
+      // 直接保存应包含草稿，无需等重新渲染。
       await click('仅保存')
     } else if (id === 'mod:lizi-563-arcade:stage') {
-      // Trigger a real save without moving focus out of the iframe. This
-      // makes the missing-blur ordering deterministic on every desktop.
+      // 保持焦点在内嵌页中触发真实保存，确保各桌面稳定复现缺少失焦事件时的顺序。
       await value.fill('73')
       assert.ok(await value.evaluate(el => el === document.activeElement))
       await w.getByRole('button', { name: '仅保存', exact: true }).evaluate(button => button.click())
@@ -338,7 +330,7 @@ try {
       await readouts.first().filter({ hasText: '73%' }).waitFor()
       await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
       if (id === 'sonnet') {
-        // Simulate one failed profile request in this isolated window.
+        // 在此隔离窗口中模拟一次资料请求失败。
         await w.evaluate(() => {
           const post = MessagePort.prototype.postMessage
           MessagePort.prototype.postMessage = function (message, ...args) {
@@ -363,8 +355,7 @@ try {
       await w.locator('[data-edit="' + id + '"]').click()
       await inspectorReady()
       if (particles) await particlePreview()
-      // The inspector and enclosing pane have separate opening animations.
-      // Wait for their first completed layout before verifying saved values.
+      // 检查器和外层面板各有打开动画，首次布局完成后再验证保存值。
       await w.locator('.fx-parameters iframe[data-ready]').evaluate(async pane => {
         const animations = [pane, pane.closest('.body')].flatMap(el => el.getAnimations())
         await Promise.allSettled(animations.map(a => a.finished))
@@ -411,8 +402,7 @@ try {
   await click('Pause preview')
   assert.equal(await w.locator('.fx-sample small').innerText(), 'Paused')
   assert.equal(await w.locator('.fx-play').getAttribute('data-tip'), 'Play preview')
-  // The sample has timed lyrics even when the player is idle. Opacity must
-  // composite the same canvas without restarting the stage or its timeline.
+  // 播放器空闲时样本也有定时歌词。透明度须合成同一画布，不得重启舞台或时间线。
   const stage = w.frameLocator('.fx-screen iframe')
   const canvas = await stage.locator('canvas').first().elementHandle()
   const slider = sheet.getByRole('slider', { name: 'Opacity' })
@@ -433,8 +423,7 @@ try {
   await w.locator('[data-edit=sonnet]').click()
   await sheet.getByText('Presentation', { exact: true }).waitFor()
   await click('Save and use')
-  // The list is already hidden while its inspector is open. Wait for the
-  // editor itself to close after both IPC writes, before reading the style.
+  // 检查器打开时列表已经隐藏。两次 IPC 写入后再等编辑器本身关闭，随后读取样式。
   await w.locator('.fx-workspace').waitFor({ state: 'detached' })
   await w.locator('.styles').waitFor({ state: 'hidden' })
   assert.equal((await state()).prefs.style, 'sonnet')

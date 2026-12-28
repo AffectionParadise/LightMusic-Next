@@ -32,7 +32,7 @@ it('matches each recorded halfway frame and reduces the error over the whole han
       const a = duetRowCurve[i]
       return a + (t - i) * ((duetRowCurve[i + 1] ?? a) - a)
     }
-    // Keep the previous fixed-delay recording as an independent baseline.
+    // 保留原有固定延迟录制作为独立基准。
     for (const r of rows) expect(position(+r[3] - (delay ? 300 : 0))).toBeCloseTo(+r[6], 4)
     const now = rows.map(r => position(+r[3] - delay))
     const errors = rows.map((r, i) => Math.abs(now[i] - Number(r[4])))
@@ -126,7 +126,7 @@ it('does not roll back when a media frame crosses the lookahead limit', () => {
     expect(lyricFrame(3, 3 + 0.06 * rate, first, rate)).toBe(first)
     expect(lyricFrame(3, 3 + 0.03 * rate, first, rate)).toBe(first)
     expect(lyricFrame(3, 50, 60, rate)).toBe(3)
-    // The seeking event clears the held sample even for a tiny backward seek.
+    // 即使只微幅后退，seeking 事件也应清除保留样本。
     expect(lyricFrame(3, 3, 0, rate)).toBe(3)
   }
 })
@@ -141,7 +141,7 @@ it('shares one accepted word time without notifying on a duplicate or a rejected
   clock.sample(10, 10.061, 1)
   expect(first).toEqual([10.032])
   expect(second).toEqual(first)
-  // A new output snapshot wins immediately, even before another video frame.
+  // 新的输出快照应立即生效，无需等待下一视频帧。
   expect(clock.read(11)).toBe(11)
   expect(clock.read(8)).toBe(8)
   leave()
@@ -194,8 +194,7 @@ it('keeps the first crest and delays the last on long notes without increasing a
 })
 
 it('compares lift shape at 198 historical frames independently of font size', () => {
-  // Offset in em and image displacement in cap heights have different units.
-  // Normalize each full trace by its own peak before comparing the shape.
+  // 偏移使用 em，图片位移使用大写字母高度。分别以各自峰值归一化整条轨迹，再比较形状。
   const rows = pts.filter(row => row[0] === 'sustain')
   const ref = rows.map(row => Number(row[6]))
   const actual = rows.map(row => {

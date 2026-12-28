@@ -15,8 +15,7 @@ const moduleName = 'music.login.LoginServer'
 type Approval = { uin: string; key: string }
 type Status = 'pending' | 'scanned' | 'expired' | 'failed' | Approval
 
-// Only listen for the challenge just issued by QQ Music. Never accept a broker,
-// subscription or authentication URL from a response or the renderer.
+// 仅监听 QQ 音乐刚发出的验证挑战，禁止从响应或渲染进程接收代理、订阅或认证地址。
 async function connect(id: string, signal: AbortSignal, timeout: number) {
   signal.throwIfAborted()
   const topic = 'management.qrcode_login/' + id
@@ -91,8 +90,7 @@ async function connect(id: string, signal: AbortSignal, timeout: number) {
   decoder.on('packet', (packet) => {
     if (closed) return
     if (packet.cmd === 'connack') {
-      // MQTT 5 server migration. Only reconnect to the fixed TLS origin, never
-      // to the raw host/IP supplied in a broker's Server Reference property.
+      // MQTT 5 服务迁移只重连固定 TLS 源站，禁止使用代理 Server Reference 中给出的主机或 IP。
       if (!subscribed && (packet.reasonCode === 0x9c || packet.reasonCode === 0x9d)) {
         close()
         resolve()
@@ -155,7 +153,7 @@ async function subscribe(id: string, signal: AbortSignal) {
 }
 
 export const qqChallenge: NonNullable<ProviderAccount['challenge']> = async (client) => {
-  // The web caller's version belongs in the request parameters, separate from LoginServer's comm.
+  // 网页调用方版本放在请求参数中，与 LoginServer 的 comm 分开。
   const data = await musicRpc(client, moduleName, 'CreateQRCode', { tmeAppID: 'qqmusic', ct: 24, cv: 4747474 })
   const id = data.qrcodeID
   const image = data.qrcode

@@ -6,7 +6,7 @@ import update from '../resources/update.cjs'
 import blocks from '../resources/update-blocks.cjs'
 import { releaseSummary } from './release-notes.mjs'
 
-// Only encrypted PKCS#8 leaves memory. The private key never goes into the checkout or CI.
+// 仅允许加密的 PKCS#8 离开内存，私钥禁止写入工作区或持续集成环境。
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 publisher required')
 const home = join(process.env.LOCALAPPDATA, 'LightMusic-Next', 'publisher')
 const nextKey = join(home, 'update-ed25519.dpapi')

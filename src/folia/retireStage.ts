@@ -1,6 +1,5 @@
-// Forcing WEBGL_lose_context while the driver is linking Nebbia's shaders can
-// block the entire player. The caller has already stopped drawing and removed
-// the canvas listeners. Keep only a weak reference while waiting for the GPU.
+// 驱动链接 Nebbia 着色器时强制丢失上下文可能阻塞播放器。调用方已停绘并移除监听，
+// 等待 GPU 期间仅保留弱引用。
 type RetiringStage = {
   readonly isContextLost: boolean
   releaseWhenReady(): boolean
@@ -10,8 +9,7 @@ function schedule(ref: WeakRef<RetiringStage>, delay: number, deadline: number) 
   setTimeout(() => {
     const stage = ref.deref()
     if (!stage || stage.isContextLost || stage.releaseWhenReady()) return
-    // A hung driver must not create an endless timer or a synchronous wait.
-    // The detached canvas and its GL objects remain eligible for collection.
+    // 驱动卡住时禁止无限轮询和同步等待，脱离文档的画布及其 GL 对象仍可回收。
     if (performance.now() < deadline) schedule(ref, Math.min(delay * 2, 250), deadline)
   }, delay)
 }

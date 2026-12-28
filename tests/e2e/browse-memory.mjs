@@ -1,4 +1,4 @@
-// Run after npm run build. All launches share this test's temporary profile.
+// 在 npm run build 后运行，所有启动共用本次临时资料。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'

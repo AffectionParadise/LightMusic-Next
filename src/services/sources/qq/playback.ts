@@ -45,7 +45,7 @@ async function tencent(
       .filter((t) => Number(t.filetype) <= max && (t.code == null || Number(t.code) === 0))
       .sort((a, b) => Number(b.filetype) - Number(a.filetype))
     return videoRendition(choices, purpose, (t) => {
-      // Some replies grant only a single rendition. A refusal on either level wins.
+      // 部分响应仅授权单个版本，任一层拒绝均优先。
       if (purpose === 'download' && !explicitDownload(mv, t)) throw new NotAvailable('video-download')
       const urls = [t.freeflow_url, t.url].flatMap((list) =>
         Array.isArray(list) ? [...list].reverse() : typeof list === 'string' ? [list] : []
@@ -64,8 +64,7 @@ async function tencent(
   const mid = /^[A-Za-z0-9]{1,64}$/.test(embedded)
     ? embedded
     : await qqMediaId(id, signal, song.remote?.songId)
-  // The provider default may be a low-rate AAC. Check intermediate tiers
-  // only after a successful response with no address, never after a denial.
+  // 来源默认可能是低码率 AAC，仅在成功但无地址时检查中间档，明确拒绝时停止。
   const files = new Set([qqFile(mid, requested)])
   if (quality >= 999000) {
     if (typeof requested === 'string') files.add(qqFile(mid, 999000))
@@ -87,9 +86,9 @@ async function tencent(
         !hasTrialMarker(item.trialInfo) &&
         (!item.songmid || item.songmid === id)
     )
-    // A successful RPC can still carry a refusal for this recording.
+    // RPC 成功仍可能包含针对该录音的拒绝。
     if (Number(item.result) === 104003) throw new NotAvailable('qq-address')
-    // Device restrictions and explicit failures must not be treated as a missing rendition.
+    // 设备限制和明确失败不能当作缺少版本。
     allowed(item.result === undefined || item.result === 0 || item.result === '0')
     if (purpose === 'download' && !explicitDownload(item)) throw new NotAvailable('audio-download')
     if (!item.purl) continue

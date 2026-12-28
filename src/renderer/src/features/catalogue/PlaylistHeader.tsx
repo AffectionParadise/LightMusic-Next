@@ -233,7 +233,7 @@ export function CollectionHeader({
   const gallery = (source === 'DB' && (artist || radio)) || (source === 'DT' && album)
   const author = user || artist || rank || gallery ? undefined : item?.by
   const tracks = gallery ? undefined : info?.tracks ?? item?.trackCount
-  // Photo galleries already provide a source link in the toolbar.
+  // 相册工具栏已有来源链接。
   const link = { user: userLink, radio: radioLink, artist: artistLink, album: albumLink, playlist: playlistLink }
   const canOpen = !rank && (!gallery || artist) && link[kind](source, id)
   const ownerId = info?.ownerId
@@ -252,8 +252,7 @@ export function CollectionHeader({
   useLayoutEffect(() => {
     const paragraph = description.current
     if (!paragraph || !details) return
-    // A short two-paragraph bio still needs something to reveal. Let short
-    // prose that wraps naturally fit in two lines without showing a toggle.
+    // 短双段简介仍需展开入口，自然折成两行且已完整显示的短文无需开关。
     const measure = () => {
       const line = parseFloat(getComputedStyle(paragraph).lineHeight)
       const lines = Math.round(paragraph.scrollHeight / line)

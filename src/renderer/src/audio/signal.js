@@ -1,5 +1,4 @@
-// This source is shipped verbatim to AudioWorklet. All delay lines and filter
-// histories belong to one playback graph, with no allocations in the sample loop.
+// 源码直接交给 AudioWorklet。延迟线和滤波历史归单个音频图所有，采样循环不分配内存。
 class StereoTone {
   constructor() {
     this.coeff = new Float64Array(5)
@@ -30,8 +29,7 @@ class StereoTone {
   }
 }
 
-// Keep complete DDC cascades separate during a change. Interpolating individual
-// poles across two unrelated headphones can produce audible resonances.
+// 切换时保留两套独立的 DDC 级联，避免跨耳机插值极点产生共振。
 class DeviceBank {
   constructor(plan) {
     this.filters = []
@@ -54,9 +52,8 @@ class DeviceBank {
   }
 }
 
-// Uniform 128-frame partitions, zero additional block delay. The direct
-// partition uses the current input, and later spectra are prepared one
-// per callback before their first use. No FFT scratch allocation in process.
+// 按 128 帧均匀分区，不增加块延迟。首区直接使用当前输入，其余频谱在首次使用前逐回调准备，
+// 处理时不分配傅里叶变换缓存。
 const reverse = Uint8Array.from({ length: 256 }, (_, i) => {
   let j = 0
   for (let b = 0; b < 8; b++) { j = 2 * j + (i & 1); i >>= 1 }
@@ -167,9 +164,8 @@ class HeadphonePair {
     this.b = new Float32Array(128)
   }
   prime() {
-    // Fade the input as well as the output. A cold FIR sees a step at
-    // sample zero. Every strong reflection repeats it, often *after*
-    // the output crossfade (Studio has a strong return at frame 1729).
+    // 输入输出同时淡化。冷启动的 FIR 在首采样出现阶跃，强反射可能在输出淡化后重现该阶跃，
+    // 如录音室第 1729 帧的强回声。
     this.rise = this.remaining = Math.ceil(sampleRate * 0.012)
   }
   render(l, r) {
@@ -180,7 +176,7 @@ class HeadphonePair {
         this.a[i] = l[i] * w
         this.b[i] = r[i] * w
       }
-      // Each input chunk is copied before the FFT writes its output.
+      // 傅里叶变换写出前先复制输入块。
       l = this.a
       r = this.b
     }
@@ -236,8 +232,7 @@ class DeviceCorrection {
   }
 }
 
-// A new pair needs real input before its direct arrival. Leave the old
-// pair audible while priming, and finish a fade before starting another.
+// 新通道对须预填真实输入。预热时旧通道仍可听，前次淡化结束后才启动下一次。
 class Headphones extends DeviceCorrection {
   start() {
     super.start()
@@ -274,9 +269,7 @@ class Headphones extends DeviceCorrection {
   }
 }
 
-// Run only the added distortion at 2x on standard-rate devices. A pair of
-// polyphase all-pass cascades rejects images before the waveshaper and
-// rejects the upper octave before decimation. The dry path stays undelayed.
+// 常规采样率下仅失真增量使用两倍采样。两组多相全通级联分别在整形前去镜像、抽取前去高频，干声无延迟。
 class HarmonicPath {
   constructor(shape) {
     this.shape = shape
@@ -311,8 +304,7 @@ class HarmonicPath {
   }
 }
 
-// Generate upper partials from a restricted source band. Two cascaded bandpass
-// sections attenuate both bass and content close to Nyquist before squaring.
+// 从受限频带生成高次分音。平方前用两级带通衰减低频和接近奈奎斯特频率的成分。
 class OvertoneBand {
   constructor() {
     const angle = 2 * Math.PI * Math.min(5200 / sampleRate, 0.18)
@@ -325,7 +317,7 @@ class OvertoneBand {
     this.second.configure(c, 0)
     this.hp = new Float64Array(4)
     this.shaper = new HarmonicPath(x => x * x / (0.09 + Math.abs(x)))
-    // Bilinear high-pass with a zero at DC.
+    // 直流处设零点的双线性高通。
     this.pole = 1 / (1 + Math.tan(Math.PI * Math.min(7600 / sampleRate, 0.32)))
   }
   reset() {
@@ -344,8 +336,7 @@ class OvertoneBand {
   }
 }
 
-// Scatter sparse early arrivals without boosting any particular frequency.
-// Each channel has two distinct all-pass times; only the wet input is diffused.
+// 分散稀疏的早期反射而不增强特定频率。每声道两种全通延迟，只扩散湿声输入。
 class RoomDiffuser {
   constructor(ms, feedback) {
     this.buffer = new Float32Array(Math.max(1, Math.round(sampleRate * ms / 1000)))
@@ -363,9 +354,7 @@ class RoomDiffuser {
     return y
   }
 }
-// The reference impulse starts with eight comb arrivals, 23 samples
-// apart between channels, then four diffusion stages. Keep time in seconds
-// across output rates. Allocate only on activation, never per sample.
+// 参考响应先经八个梳状反射，左右相差 23 个采样，再经四级扩散。跨采样率保持秒数一致，仅激活时分配内存。
 class DiffuseChannel {
   constructor(spread) {
     const delay = n => new Float32Array(Math.round((n + spread) * sampleRate / 48000))
@@ -398,9 +387,8 @@ class DiffuseChannel {
   }
 }
 
-// A four-line feedback delay network. The normalized Hadamard matrix
-// preserves energy, each low-pass and the sub-unity loop gain dissipate it.
-// Changing the room crossfades two fixed geometries instead of resampling a tail.
+// 四路反馈延迟网络用归一化哈达玛矩阵保持能量，低通和小于一的环路增益耗散能量。切换房间时交叉淡化固定结构，
+// 避免尾音重采样。
 class ReflectionTank {
   constructor(plan) {
     this.length = Math.ceil(sampleRate * 0.11)
@@ -478,8 +466,7 @@ class ReflectionTank {
     const c = v[2] + v[3], d = v[2] - v[3]
     const g = 0.5 * p.feedback
     const paths = this.diffusers
-    // A new room can return its first echo after the dry crossfade
-    // finishes. Fade its send as well, preserving impulses on a reset.
+    // 新房间首个回声可能晚于干声切换，发送端同时淡入，重置时保留脉冲。
     if (this.send < 1) this.send = Math.min(1, this.send + this.sendStep)
     const x = paths[1].tick(paths[0].tick(l * this.send))
     const y = paths[3].tick(paths[2].tick(r * this.send))
@@ -566,14 +553,11 @@ class ViperDynamics {
     this.fastEnergy += this.fastAverage * (power - this.fastEnergy)
     let gain = p.trim
     if (p.agc > 0) {
-      // The short linked RMS releases boost on sudden loud sections and
-      // returns to unity in pauses, before the long detector can raise hiss.
-      // Leave 1 dB of margin for ordinary ripple in the short window.
+      // 短时联动均方根在突发强音时减小增益，停顿时先于长时检测恢复单位增益以免放大底噪。短窗波动预留 1 dB。
       const slow = Math.max(this.energy, 0.7943 * this.fastEnergy)
       const powerForGain = slow + p.reference * (this.fastEnergy - slow)
       const requested = this.fastEnergy < 0.000003 ? 1 : p.target / Math.sqrt(powerForGain)
-      // The maximum is a safety limit, not a fixed boost. The reference
-      // lift grows sublinearly and saturates well below the 8x position.
+      // 最大值只限制安全上限。参考增益次线性增长，在八倍前已趋于饱和。
       let target = Math.min(p.maxGain, requested)
       if (p.reference && requested > 1) {
         const boost = (0.69 + 0.11 * p.agc) * Math.log(requested)
@@ -586,8 +570,7 @@ class ViperDynamics {
       gain *= Math.min(p.maxGain, 1 + weight * (this.level - 1))
     } else this.level = 1
     const peak = Math.max(Math.abs(l), Math.abs(r))
-    // Link the crest detector and the attenuation across channels. Peak
-    // transients can be given more headroom than sustained material.
+    // 两声道联动检测峰值和衰减，瞬态可比持续音保留更多余量。
     const rms = Math.sqrt(this.energy)
     const detect = p.crest > 1 ? Math.max(rms, peak / p.crest) : peak
     const transient = Math.min(1, Math.max(0, peak / (rms + 0.0001) - 1))
@@ -601,9 +584,7 @@ class ViperDynamics {
       const half = p.knee * 0.5
       const above = over >= half ? over : over <= -half ? 0 : (over + half) ** 2 / (2 * p.knee)
       const reduction = p.compression * above
-      // The hold coefficient represents elapsed time, not a fraction of a
-      // single sample. A percentage multiplier collapses most of the range
-      // to a few samples at 48 kHz. Only slow down recovery, never attack.
+      // 保持系数按经过时间计算。按单采样百分比缩放会使 48 kHz 下多数档位仅剩几个采样。仅放慢恢复，不放慢起效。
       this.reduction = reduction + Math.max(0, this.reduction - reduction) * p.hysteresis
       gain *= 10 ** (-this.reduction / 20)
     } else this.reduction = 0
@@ -666,7 +647,7 @@ class ViperStage {
   }
   configure(plan, reset) {
     if (reset) this.mix = 0
-    // Unrelated player updates must not restart a live parameter ramp.
+    // 无关状态更新不能重启参数渐变。
     if (plan && this.enabled && !reset && this.target.delay === plan.delay &&
         morphKeys.every(key => this.target[key] === plan[key]) &&
         plan.bass.every((v, i) => this.target.bass[i] === v) &&
@@ -675,8 +656,7 @@ class ViperStage {
     if (!plan) return
     const frames = this.mix === 0 ? 0 : this.fade
     if (!frames) {
-      // On a live enable, a long tap can outlast the bypass fade. Keep
-      // the dry signal until each read head has a valid sample history.
+      // 实时启用时长延迟可能超过旁路渐变，保留干声直至每个读头都有有效历史。
       this.liveAge = reset ? Infinity : 0
       this.delay = this.toDelay = plan.delay
       this.delayLeft = 0
@@ -727,8 +707,7 @@ class ViperStage {
   }
   color(x, bass, ch) {
     const p = this.params
-    // Isolate bass for the rectified overtone path. Remove DC from only
-    // the added harmonics so a neutral setting never high-passes the dry input.
+    // 整流泛音路径单独提取低频，仅对新增谐波去直流，确保中性设置不对干声做高通。
     this.low[ch] += p.bassPole * (x - this.low[ch])
     this.sub[ch] += p.bassPole * (this.low[ch] - this.sub[ch])
     const sub = this.sub[ch]
@@ -736,7 +715,7 @@ class ViperStage {
     this.presence[ch] += this.detailPole * (y - this.presence[ch])
     const edge = y - this.presence[ch]
     this.detailAvg[ch] += this.detailTime * (Math.abs(edge) - this.detailAvg[ch])
-    // Boost quiet detail less aggressively on already bright material.
+    // 原本明亮的信号少增强弱音细节。
     if (p.detail) y += p.detail * edge * 0.88 / (1 + 14 * this.detailLevel)
     this.treble[ch] += this.analogPole * (y - this.treble[ch])
     if (p.analog) {
@@ -745,8 +724,7 @@ class ViperStage {
         0.55 * this.amp.process(warm, ch))
     }
     if (p.exciter || p.ozone) {
-      // Compress the presence contribution on bright signals. Sharing a
-      // detector prevents changing the image on a hard-panned transient.
+      // 明亮信号压缩临场感增量，左右共用检测器，避免单侧瞬态改变声像。
       const air = p.ozone / (1 + 7 * this.detailLevel)
       const drive = p.exciter + air * (1 - 0.6 * p.exciter)
       y += drive * this.exciter.process(x, ch)
@@ -766,8 +744,7 @@ class ViperStage {
     const t = Math.max(0, (this.liveAge - delay) / this.fade)
     return fallback + (value - fallback) * t * t * (3 - 2 * t)
   }
-  // The left direct path stays undelayed. The differential mode can
-  // delay the right signal independently of the stereo width stage.
+  // 左路直达声无延迟。差分模式可独立于立体声宽度调节右路延迟。
   space(side, mid) {
     const p = this.params
     this.lp += this.crossPole * (side - this.lp)
@@ -778,8 +755,7 @@ class ViperStage {
     const high = side - this.lp
     const ring = this.side
     ring[this.pos] = high
-    // Crossfade fixed read heads. Sliding a single delay tap produces an
-    // audible pitch sweep. Coalesce intermediate edits while a fade runs.
+    // 固定读头间交叉淡化，避免滑动抽头引起音高扫动。淡化期间合并中间修改。
     let delayed = this.tap(this.delay)
     this.right[this.pos] = mid - side
     let farRight = this.tap(this.delay, this.right, mid - side)
@@ -795,11 +771,9 @@ class ViperStage {
         }
       }
     }
-    // Differential surround in the reference keeps L dry and shifts R.
-    // Keep the two read heads at fixed delays throughout the transition.
+    // 参考差分环绕保留左路干声并延迟右路，过渡中两个读头延迟均固定。
     this.rightDelta = p.rightDelay * (farRight - this.right[this.pos])
-    // Model the far ear and two early wall reflections with short, fixed
-    // paths. The direct path is undelayed, including when changing room size.
+    // 用固定短路径模拟远耳和两次墙面早期反射，改变房间大小时直达声仍无延迟。
     this.mid[this.pos] = mid
     this.fieldLow += this.fieldPole * (mid - this.fieldLow)
     this.fieldHigh[this.pos] = mid - this.fieldLow
@@ -814,8 +788,7 @@ class ViperStage {
       lateral = p.room * (-0.125 * ring[ear] + 0.21 * ring[early] - 0.16 * p.room * ring[late] -
         0.15 * (this.lp + feed))
     }
-    // Pair the width control with diffuse lateral reflections. Use only
-    // the high-passed difference so folding to mono cancels both returns.
+    // 宽度调节配合侧向扩散反射，仅用高通后的差信号，折为单声道时两路回声相消。
     if (p.depth) {
       const near = ring[(this.pos + ring.length - this.depthNear) % ring.length]
       const far = ring[(this.pos + ring.length - this.depthFar) % ring.length]
@@ -832,8 +805,7 @@ class ViperStage {
       p.field * (1-.89*p.reference) * (side - this.bassSide) - p.monoBass * this.bassSide + lateral
   }
   output(dry, wet) {
-    // The final linked peak guard sees the combined signal. Clipping either
-    // channel here would permanently distort an overloaded EQ/FIR before it.
+    // 合并后由末端联动峰值保护处理，此处削波会使过载的均衡或 FIR 信号永久失真。
     return dry + this.mix * (wet - dry)
   }
   process(left, right) {
@@ -861,9 +833,7 @@ class ViperStage {
       const y = right[i] + boost * low[1] + air * dr
       let a = this.bass.filter(x, 0), b = this.bass.filter(y, 1)
       if (p.subwoofer) {
-        // Approximate excursion compression on the resonant contribution.
-        // Share one envelope across both channels, leaving the dry attack
-        // and unrelated mids untouched on a sustained bass note.
+        // 近似模拟共振分量的振幅压缩。两声道共用包络，持续低音不影响干声起音和无关中频。
         const dx = a - x, dy = b - y
         const energy = Math.max(dx * dx, dy * dy)
         this.excursion += (energy - this.excursion) *
@@ -887,9 +857,7 @@ class ViperStage {
   }
 }
 
-// Three fractional phases plus the original samples. The detector is
-// outside the audio path: no resampling of the user's music. Retain both
-// halves of the interpolation window across render boundaries.
+// 原始采样加三个分数相位只用于旁路检测，不重采样音乐。跨渲染边界保留插值窗两侧。
 const support = 32
 const span = 2 * support
 function sincPhase(phase) {
@@ -901,14 +869,12 @@ function sincPhase(phase) {
   return c.map(x => x / scale)
 }
 const quarter = sincPhase(0.25), half = sincPhase(0.5)
-// Also cover receivers using the short BS.1770-5 Annex 2 example FIR.
-// Its passband ripple can exceed the long sinc estimate on bright signals.
-// The other two phases are reversed copies of these two.
+// 兼容使用 BS.1770-5 附录 2 短 FIR 的接收器，明亮信号的通带波动可能超过长 sinc 估值。
+// 另两个相位为这两相的反序。
 const bsOuter = [14, 90, -161, 272, -487, 1125, 7964, -838, 390, -218, 122, -68]
 const bsInner = [-239, 240, -424, 730, -1364, 3810, 6388, -1641, 832, -477, 271, -155]
 function estimatePeak(x, base, peak) {
-  // A parabola through the surrounding 4x samples reduces missed
-  // extrema between phases. The vertex is inside the centre interval.
+  // 用相邻四倍采样点拟合抛物线减少相间漏峰，顶点位于中心区间。
   let prior = 0, last = 0
   for (let i = 0; i <= 128; i++) {
     let a = 0, b = 0, c = 0
@@ -943,10 +909,7 @@ function estimatePeak(x, base, peak) {
   return peak
 }
 
-// Keep the previous render quantum until both channels of the next one
-// are known. A common gain preserves the stereo image, including anti-phase
-// material. Never put the volume control or a second summing bus after the
-// protection stage with gain > 1.
+// 等下一块左右声道都就绪才释放前一块。共用增益保留反相素材的声像，保护级后禁止再加增益大于一的音量或混音环节。
 class PeakGuard {
   constructor(ahead) {
     this.left = ahead ? new Float32Array(128) : null
@@ -981,8 +944,7 @@ class PeakGuard {
     const guard = active || (delayed && this.protected)
     const limit = guard ? Math.min(this.limit, maximum) : maximum
     const samplePeak = peak
-    // The absolute coefficient sum is below three. Quiet blocks cannot
-    // cross the limit and need no interpolation. Bypass remains bit exact.
+    // 系数绝对值之和小于三，低电平块不会越限，可免插值，旁路逐位一致。
     if (guard && Math.max(peak, this.previousPeak) * 3 > limit) {
       const x = this.window
       for (let i = 0; i < span; i++) x[i] = this.left[i + n - span]
@@ -992,8 +954,7 @@ class PeakGuard {
       x.set(r, span)
       peak = estimatePeak(x, limit * 0.8, peak)
     }
-    // Once both blocks are clean, fade back to exact unity. The ordinary
-    // exponential release never reaches unity and can dim the dry signal.
+    // 两块均未超限后精确恢复单位增益，避免指数释放无法完全回到原值而衰减干声。
     if (!processed && !limiter && this.protected) this.bypass = this.bypassTime
     if (processed || limiter || samplePeak > 1) this.bypass = 0
     this.protected = !!(processed || limiter)
@@ -1003,9 +964,7 @@ class PeakGuard {
     const current = delayed ? this.bound : bound
     const start = Math.min(this.gain, current)
     let gain = start
-    // A small isolated crest should not dim the next note. Keep a
-    // slower envelope for deep overload, especially bass and long tails.
-    // Compute once per stereo quantum. Preserve the unprocessed path.
+    // 孤立小峰不应压低下一音。严重过载尤其低音和长尾使用慢包络，每个立体声块计算一次，保留直通路径。
     const depth = guard ? Math.max(0, Math.min(1, (0.84 - Math.min(bound, start)) / 0.34)) : 1
     const slow = depth * depth * (3 - 2 * depth)
     const release = this.fastRelease + slow * (this.release - this.fastRelease)
@@ -1017,8 +976,7 @@ class PeakGuard {
       if (restore && this.bypass) {
         gain += (1 - gain) / this.bypass--
       } else if (bound < start) {
-        // Finish the attack before the interpolation window reaches
-        // the right edge of the delayed block.
+        // 插值窗到达延迟块右端前完成起效。
         const t = guard ? Math.min(1, (i + 1) / (n - span)) : (i + 1) / n
         gain = start + (bound - start) * t * t * (3 - 2 * t)
       } else if (this.hold > 0) this.hold--
@@ -1039,8 +997,7 @@ class PeakGuard {
   }
 }
 
-// Interpolating coefficients is equivalent to crossfading two FIR outputs
-// with the same history, with just one dot product per channel.
+// 系数插值等价于同一历史的两路 FIR 输出交叉淡化，每声道只需一次点积。
 class StereoMorph {
   constructor() {
     this.taps = new Float64Array(257)
@@ -1083,8 +1040,7 @@ class StereoMorph {
   }
 }
 
-// Stereo peak detector, 6 dB soft knee. Attenuation only: a change in
-// threshold must never silently add make-up gain to quiet passages.
+// 立体声峰值检测使用 6 dB 软拐点，仅衰减，调阈值不能自动补偿弱音增益。
 class LinkedCompressor {
   constructor() {
     this.attack = 1 - Math.exp(-1 / (0.004 * sampleRate))
@@ -1121,8 +1077,7 @@ class LinkedCompressor {
   }
 }
 
-// One stereo ring shared by the modes. Switching read positions with a
-// raised crossfade avoids a pitch glide. Never switch into unwritten audio.
+// 各模式共用立体声环形缓冲。平滑切换读点避免变调，禁止读取未写入区。
 class ReferenceDelay {
   constructor() {
     const length = Math.ceil(sampleRate * 0.22)
@@ -1168,9 +1123,8 @@ class ReferenceDelay {
   }
 }
 
-// Waveform-synchronized overlap-add. Reference timing is opt-in.
-// Matched delay for both channels, independent hiss. The ring is large
-// enough for 6 ms at 192 kHz. No allocations or messages in the sample loop.
+// 波形同步重叠相加。按需启用参考时序，左右延迟一致、底噪独立。缓冲可容纳 192 kHz 下 6 毫秒，
+// 采样循环不分配内存也不发消息。
 class TapeTexture {
   constructor() {
     this.left = new Float32Array(2048)
@@ -1236,9 +1190,7 @@ class TapeTexture {
   }
 }
 
-// Estimate during playback only when smart balance has no offline reading.
-// The two K filters run at the context rate. Half-second blocks gate silence
-// and the worklet only reports changes at the listening-time checkpoints.
+// 智能平衡缺离线结果时才实时估算。双 K 滤波器按上下文采样率运行，半秒块排除静音，仅在收听检查点报告变化。
 class LiveWeight {
   constructor() {
     const t = Math.tan(Math.PI * 1681.97445 / sampleRate)
@@ -1316,9 +1268,7 @@ class Processor extends AudioWorkletProcessor {
     this.guard = new PeakGuard(options?.processorOptions?.lookahead)
     this.compressor = new LinkedCompressor()
     this.morph = new StereoMorph()
-    // Two overlapping grains share a stereo alignment decision. Both read
-    // at the requested musical ratio. Only the grain start moves to keep
-    // input and output clocks equal, so changing key never changes duration.
+    // 两个重叠音粒共用立体声对齐结果，按所需音程读取，仅移动起点以同步输入输出，变调不变时长。
     this.memory = [new Float32Array(16384), new Float32Array(16384)]
     this.hop = Math.round(Math.min(sampleRate, 192000) * 0.016)
     this.seek = Math.round(Math.min(sampleRate, 192000) * 0.006)
@@ -1341,8 +1291,7 @@ class Processor extends AudioWorkletProcessor {
     this.phones = new Headphones()
     this.room = new RoomStage()
     this.port.onmessage = ({ data }) => {
-      // Keep the same lookahead buffer through deck promotion and FX
-      // changes. A transition must not reset the rack or its histories.
+      // 换台和切换效果时保留同一前瞻缓冲，不重置机架及历史。
       if (data.type === 'mixGuard') {
         this.mixing = !!data.active
         return
@@ -1355,8 +1304,7 @@ class Processor extends AudioWorkletProcessor {
       if (data.reset) this.phones.reset()
       this.room.configure(data.viper?.verb, data.reset)
       this.viper.configure(data.viper, data.reset)
-      // The measured leading response already consumes this part of
-      // the clock correction. Never count it twice.
+      // 实测前导响应已占用这部分时钟补偿，避免重复计算。
       this.alignment.configure((data.viper?.padding ?? 0) - (data.viper?.phones?.lead ?? 0), data.reset)
       this.compressor.configure(data)
       this.morph.configure(data)
@@ -1378,8 +1326,7 @@ class Processor extends AudioWorkletProcessor {
       a = buffer[n & 16383]
     return a + (buffer[(n + 1) & 16383] - a) * (i - n)
   }
-  // Normalized cross-correlation searches nearby waveform cycles. Coarse
-  // sampling followed by a one-sample refinement keeps the work bounded.
+  // 以归一化互相关搜索附近周期，先粗采样再逐采样细化，控制计算量。
   align(origin) {
     const first = Math.round(this.a)
     const shift = origin - first
@@ -1435,7 +1382,7 @@ class Processor extends AudioWorkletProcessor {
         mid = (l + r) * level * morph.mid,
         side = (l - r) * level * morph.side
       const t = this.n++
-      // A short crossfade also covers mode changes and live slider edits.
+      // 切换模式和实时拖动滑块时也使用短交叉淡化。
       if (this.ratio !== this.target && this.blend === 0 && t >= 2 * this.hop + this.seek + 4) {
         this.ratio = this.target
         this.a = this.b = t - 2 * this.hop - this.seek - 4

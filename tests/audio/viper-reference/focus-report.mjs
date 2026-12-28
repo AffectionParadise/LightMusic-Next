@@ -48,8 +48,7 @@ function arrival(x) {
   return x[index] ? [index - 4096, x[index]] : null
 }
 function tail(x, lag) {
-  // Per-window RMS after removing DC. Avoid fitting the quantization
-  // floor by reporting a measured early decay interval instead of RT60.
+  // 逐窗去直流后计算 RMS。报告实测早期衰减区间，避免估算 RT60 时拟合到量化噪声。
   const start = 4096 + lag,
     levels = []
   for (let i = start; i + 4800 <= x.length; i += 4800) {
@@ -97,8 +96,7 @@ for (const mode of modes) {
       assert.ok(Number.isFinite(result.peak) && result.peak <= 1.000001)
       if (!['steady', 'held'].includes(mode)) result.direct = arrival(x)
       if (mode === 'main' || mode === 'verify') {
-        // Align the time windows by the measured peak, including virtual
-        // headphone and EQ latency. Both ears share one time origin.
+        // 按实测峰值对齐时间窗，包含虚拟耳机与均衡器延迟。双耳共用时间原点。
         const anchor = result.direct[0]
         result.phaseDiffDeg = tones.map((f) => {
           const delta = line(samples[0], 38400 + anchor, f, true) - line(samples[1], 38400 + anchor, f, true)
@@ -126,8 +124,7 @@ for (const mode of modes) {
           return first < 0 ? null : first - 4096
         })
         if (name.startsWith('vhs')) {
-          // Check a denser grid with a separate left or right impulse. Use
-          // a long enough window for the reflections to decay completely.
+          // 左右声道分别施加脉冲，在更密的网格上检查，窗口须容纳完整的反射衰减。
           const grid = (report.impulseHz ??= Array.from({ length: 113 }, (_, i) => 30 * 2 ** (i / 12)))
           result.impulseDb = grid.map((hz) => {
             let real = 0, imag = 0

@@ -73,8 +73,7 @@ export async function syncThemeLibrary(
         })),
         confirm: tr('写入服务器', 'Write to server')
       })) !== 'confirm') return ''
-      // No conditional writes in the v1 API. Re-read after approval so an
-      // intervening update does not silently invalidate the user's preview.
+      // v1 接口不支持条件写入，获准后重新读取，防止中途更新使用户预览悄然失效。
       const latest = await session.refresh()
       if (!isDeepStrictEqual(remote, latest))
         return tr('服务器记录已变化，未上传。请重新比较。', 'Server records changed. Nothing sent. Compare again.')

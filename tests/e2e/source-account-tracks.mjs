@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// No real login, service write or playback. With two active sources the
-// player menu must still address the original track, even after browsing QQ.
+// 不实际登录、写入服务或播放。两个来源同时活动时，即使浏览过 QQ，播放器菜单仍应指向原曲目。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-account-song-'))
 const track = {
   id: 'NC-11',

@@ -32,7 +32,7 @@ function partRange(value: string, url: string, previous?: Part): ByteRange {
   const match = /^(\d{1,9})(?:@(\d{1,16}))?$/.exec(value)
   if (!match) throw new NotAvailable('playlist')
   const size = Number(match[1])
-  // An omitted offset only continues the previous media segment on the very same resource.
+  // 省略偏移量仅表示延续同一资源的上一媒体段。
   const start =
     match[2] != null
       ? Number(match[2])
@@ -49,8 +49,7 @@ function protectedDirective(line: string) {
   return /^#EXT-X-(?:SESSION-)?KEY:/i.test(line) && line.toUpperCase() !== '#EXT-X-KEY:METHOD=NONE'
 }
 
-// Long programmes can have multi-megabyte manifests. Detect protection even
-// when the server ignores Range, without buffering an entire protected list.
+// 长节目清单可能达到数 MiB，即使服务器忽略 Range 也要检测保护状态，避免缓存整份受保护清单。
 async function manifestText(response: Response) {
   if (!response.ok || !response.body) {
     await response.body?.cancel()
@@ -79,8 +78,7 @@ async function manifestText(response: Response) {
   }
 }
 
-// Rebuild only finite on-demand audio lists. Never forward a remote directive,
-// key, host, signed query or user-supplied URL to the renderer.
+// 仅重建有终点的点播音频列表，禁止将远程指令、密钥、主机、签名查询串或用户网址传给渲染进程。
 export function audioList(text: string, base: string, seconds: number): AudioList {
   const lines = text
     .trim()
@@ -118,8 +116,7 @@ export function audioList(text: string, base: string, seconds: number): AudioLis
       parts.push({ url: u.href, kind: 'init', duration: 0, range })
       continue
     }
-    // RFC 8216bis bitrate hints describe the following media. They do not
-    // change the resource URL, range, initialization or encryption state.
+    // RFC 8216bis 的码率提示描述后续媒体，不改变资源地址、范围、初始化或加密状态。
     if (/^#EXT-X-BITRATE:\d{1,9}$/.test(line)) continue
     const d = /^#EXTINF:(\d{1,4}(?:\.\d{1,18})?),.*$/.exec(line)
     if (d && !pending) {
@@ -167,7 +164,7 @@ export async function meAudio(
   const download = purpose === 'download'
   if (t.source !== 'ME' || t.video || !/^[1-9]\d{0,23}$/.test(id)) throw new NotAvailable()
   checkCatalogue(t, purpose)
-  // Consume a direct URL once when hls.js hands playback back to HTMLMediaElement.
+  // hls.js 将播放交回 HTMLMediaElement 时仅使用一次直链。
   const cached = prepared.get(t)
   prepared.delete(t)
   if (!download && cached && cached.quality === quality && cached.until > Date.now()) return cached.choice
@@ -215,8 +212,7 @@ export async function meAudio(
     }
   }
   if (direct) return direct
-  // Some responses also describe standalone fMP4 renditions. Only a validated
-  // clear audio track is eligible for the mixer; never use this for downloads.
+  // 部分响应另含独立 fMP4 版本，混音器只接受已验证的未加密音轨，禁止用于下载。
   const dash = obj(data.dash)
   const tracks = rowsOf(dash.audio).slice(0, 8)
   if (!download && tracks.length && String(data.id ?? data.sound_id) === id) {
@@ -298,8 +294,7 @@ async function readPart(part: Part, signal: AbortSignal, limit = 16 * 1024 * 102
   return bytes
 }
 
-// Only byte-concatenable audio containers can be saved as a single local file.
-// MPEG-TS playback stays with the HLS decoder and never becomes a fake MP3.
+// 仅可按字节拼接的音频容器能保存为单个本地文件。MPEG-TS 由 HLS 解码器播放，禁止伪装成 MP3。
 export async function audioFile(
   list: AudioList,
   range: string | null,
@@ -325,8 +320,7 @@ export async function audioFile(
     },
     { highWaterMark: 0 }
   )
-  // Segment lengths are unknown before transfer. A server may ignore Range
-  // and send 200. Seeking during playback uses the separate manifest route.
+  // 传输前无法确定分段长度，服务器也可能忽略 Range 返回 200。播放跳转使用独立清单路由。
   return new Response(stream, { headers: { ...headers, 'Content-Type': mime[first.kind] } })
 }
 
@@ -342,9 +336,7 @@ function discard(owner: Local) {
   ahead.get(owner)?.cancel.abort()
   ahead.delete(owner)
 }
-// HLS.js asks for whole segments serially. A seek near the end of a long
-// fragment leaves less time than the next request needs. Keep one successor
-// in flight per deck, bounded by the user's limit and by the media deadline.
+// HLS.js 顺序请求整段，跳至长片段末尾时可能来不及获取下一段。每个播放通道最多预取下一段，并遵守用户限制和媒体时限。
 function preparePart(owner: Local, part: Part, settings: ReadAhead) {
   if (ahead.size >= 2 || ahead.has(owner)) return
   const cancel = new AbortController()
@@ -373,7 +365,7 @@ async function loadPart(owner: Local, part: Part, signal: AbortSignal) {
     const result = await job.value
     signal.throwIfAborted()
     if ('data' in result) return result.data
-    // A speculative transfer may have had a smaller budget or earlier deadline.
+    // 预取任务可能分配到更少时间或更早到期。
     if (
       result.error instanceof Error &&
       (result.error.message === 'size' || result.error.name === 'TimeoutError')
@@ -395,8 +387,7 @@ export function releaseAudioLists(keep?: ReadonlySet<string>) {
   prepared = new WeakMap()
   parts.clear()
 }
-// Retry the same validated resource, within the request's original deadline.
-// Never retry access denials, malformed playlists or encrypted fragments.
+// 仅在原请求时限内重试同一已验证资源，拒绝访问、列表异常或片段加密时禁止重试。
 export async function meHls(
   t: Local,
   token: string,
@@ -447,8 +438,7 @@ async function servePart(
     }
     const data = await current
     const pending = ahead.get(t)
-    // When the user asks for more than a full segment, give the first
-    // successor a bounded head start. Never delay a running stream or seek.
+    // 用户要求超过一个完整分段时允许有限预取下一段，不能拖慢正在播放的流或跳转。
     if (
       ref.first &&
       pending &&

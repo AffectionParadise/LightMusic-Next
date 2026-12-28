@@ -91,7 +91,7 @@ for (const stage of ['flow', 'poster']) {
     clients.set(id, {entry, stage, version: market[id].version, license: 'lightmusic.txt'});
 }
 
-// Catch a missing folder or a stale menu entry before publishing a broken lazy import.
+// 发布前检查缺失目录和过期菜单项，避免懒加载失败。
 const {styles} = JSON.parse(await readFile(new URL('../../src/shared/catalog.json', import.meta.url)));
 const modes = new Set(styles.filter(s => s.id.startsWith('mod:')).map(s => s.id));
 for (const [id, source] of Object.entries(market)) {
@@ -108,8 +108,7 @@ notices.set('folium/catalog.json', JSON.stringify(Object.fromEntries(catalog), n
 
 export function adaptVisualizer(path, code) {
     if (path.endsWith('/huayu/vendor/huayu-engine.mjs')) {
-        // The canvas paints one line and handles Enter itself. Keep IME,
-        // caret and selection support without a native textarea resize grip.
+        // 画布仅绘制一行并自行处理回车，保留输入法、光标和选区支持，隐藏文本域原生缩放手柄。
         const input = 'const input = document.createElement("textarea");';
         if (!code.includes(input)) throw Error('Unknown Huayu composer');
         return code.replace(input, 'const input = document.createElement("input");')
@@ -122,14 +121,13 @@ export function adaptVisualizer(path, code) {
             '.huayu-input:focus-visible{outline:2px solid var(--folia-accent, Highlight);outline-offset:2px}\n' +
             '.huayu-host .lyrics-stage.is-huayu .huayu-input{appearance:none;position:absolute;');
     }
-    // The chat layout draws dark ink on a light cover. Its transparent preset
-    // otherwise loses contrast over a dark player background.
+    // 对话布局在浅色封面上绘制深色墨迹，直接透明会在深色播放器背景上失去对比度。
     if (path.endsWith('/huayu/settings.mjs')) {
         return code.replace("bgMode: 'off',", "bgMode: 'cover',")
             .replace("boolField('transparentBackground', TOGGLES.transparentBackground, true)",
                 "boolField('transparentBackground', TOGGLES.transparentBackground, false)");
     }
-    // Let the common inspector render the original schemas with LightMusic controls.
+    // 由共享检查器用轻音控件呈现原始配置结构。
     if (path.endsWith('/client.mjs') && code.includes('settingsPanel: mountSettingsPanel,')) {
         return code.replace("import { mountSettingsPanel } from './panel.mjs';", '')
             .replace('settingsPanel: mountSettingsPanel,', '');

@@ -12,23 +12,19 @@ async function hash(path: string) {
   return h.digest('hex')
 }
 export { strongTag }
-// RFC 9110 §§8.8.2.2, 13.1.5. Only fall back to Last-Modified when the
-// server sent no entity tag. Require canonical HTTP dates with a generous
-// clock margin on BOTH replies. A weak ETag never becomes a strong date.
+// 依 RFC 9110 第 8.8.2.2 和 13.1.5 节，仅服务端未发实体标签时才回退到 Last-Modified。
+// 两次响应均须有规范 HTTP 日期并留足时钟余量，弱 ETag 不得改作强日期校验。
 function httpDate(value: unknown): value is string {
   return typeof value === 'string' && value.length === 29 && new Date(value).toUTCString() === value
 }
-// These providers identify an exact file using its MD5 checksum. This
-// detects changed bytes only. Authentication and permissions still come
-// from a fresh HTTPS resolution. The local prefix always uses SHA-256.
+// 这些来源用 MD5 标识文件，仅用于检查字节变化。身份和权限仍由新 HTTPS 解析确认，
+// 本地前缀始终使用 SHA-256。
 const fileTag = (tag: string) => /^file:[0-9a-f]{32}$/.test(tag)
 function validator(r: Response, httpOnly = false) {
   const tag = r.headers.get('etag')
   if (tag !== null && !strongTag(tag)) return
-  // An ETag belongs to one resource. A new URL for the same rendition
-  // can point at a different mirror. Prefer the provider's file identity
-  // when available and verify every byte before accepting a resumed file.
-  // Older checkpoints still require their exact original HTTP validator.
+  // ETag 归属单一资源，同版本新地址可能指向其他镜像。优先使用来源的文件标识，接受续传前核验全部字节，
+  // 旧检查点仍要求原始 HTTP 校验标识完全相同。
   const digest = renditionChecksums.get(r)
   if (!httpOnly && digest && fileTag('file:' + digest)) return 'file:' + digest
   if (tag !== null) return tag
@@ -44,8 +40,7 @@ export function checkpointProblem(r: Response, size: number) {
 }
 const erase = (path: string) => unlink(path).catch(() => {})
 
-// Checkpoints live under the private profile. No URLs, cookies, user-supplied
-// paths or track names are serialized. A changed entity always starts afresh.
+// 检查点存于私有资料目录，不序列化网址、Cookie、用户路径或曲名，实体改变则从头开始。
 export class TransferCheckpoint {
   private readonly file: string
   private readonly meta: string
@@ -84,8 +79,7 @@ export class TransferCheckpoint {
     )
     return stamp ? 'bytes=' + stamp.bytes + '-' : null
   }
-  // DASH keeps its video and audio tracks separate until remuxing. A
-  // completed video is still useful if the audio transfer was interrupted.
+  // DASH 音视频轨在重新封装前分开保存，音频传输中断时已完成的视频仍可复用。
   async dashOffset(source: string, size: number, tag: string) {
     const stamp = await this.read(
       (v) =>
@@ -169,7 +163,7 @@ export class TransferCheckpoint {
     if ((await hash(temp)) !== c.digest) throw Error('checkpoint changed')
     return c.bytes
   }
-  // A prefix is resumable only after both its data and metadata are on disk.
+  // 前缀数据与元数据均落盘后才能续传。
   async save(
     temp: string,
     r: Response,
@@ -200,7 +194,7 @@ export class TransferCheckpoint {
     await mkdir(this.root, { recursive: true })
     const tmp = join(this.root, crypto.randomUUID() + '.partial')
     try {
-      // Bound the live snapshot to the prefix acknowledged by the file writer.
+      // 实时快照仅覆盖文件写入器已确认的前缀。
       await pipeline(createReadStream(temp, { end: bytes - 1 }), createWriteStream(tmp, { flags: 'wx' }))
       if ((await lstat(tmp)).size !== bytes) throw Error('incomplete checkpoint')
       const digest = await hash(tmp)

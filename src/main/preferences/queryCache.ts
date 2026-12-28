@@ -1,5 +1,4 @@
-// Bound the cost of measuring a page as well as the cache itself. These are
-// estimates of payload sizes, not retained heap sizes. No URLs are logged.
+// 同时限制页面计量成本和缓存规模。估算的是载荷大小，不能代表实际保留的堆内存，不记录地址。
 export function estimatePage(value: unknown, depth = 0): number {
   if (typeof value === 'string') return 16 + value.length * 2
   if (value == null || typeof value !== 'object') return 8
@@ -22,7 +21,7 @@ export function estimatePage(value: unknown, depth = 0): number {
 
 export type CacheEntry<T> = { time: number; value: T; estimate?: number }
 
-// Both limits apply. Hits update access order but never extend provider TTL.
+// 两个限制同时生效。命中更新访问顺序，但不延长来源有效期。
 export class QueryCache<T> extends Map<string, CacheEntry<T>> {
   private used = 0
   constructor(private limit: number, private budget: number) { super() }
@@ -59,8 +58,7 @@ export class QueryCache<T> extends Map<string, CacheEntry<T>> {
   }
 }
 
-// A waiter may leave independently of other consumers. A cleared request
-// can never remove or publish over the replacement for the same key.
+// 等待方可独立退出，已清除的请求不能移除或覆盖同键的新请求。
 export class SharedPages<T> {
   private pending = new Map<string, { task: Promise<T>; control: AbortController; users: number }>()
   cancel(key: string) {

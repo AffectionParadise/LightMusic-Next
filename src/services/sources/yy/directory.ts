@@ -13,8 +13,7 @@ function matcher(term: string) {
   }
 }
 
-// This cache holds only anonymous catalogue metadata. Queries, responses with
-// incomplete channel coverage and the website partition never enter it.
+// 仅缓存匿名目录元数据，排除查询词、频道覆盖不完整的响应和网站分区。
 type Directory = {
   songs: Local[]
   more: string[]
@@ -37,8 +36,7 @@ export function clearDirectory() {
   directory = undefined
 }
 
-// Different keywords and the chart can overlap. Share only anonymous channel
-// reads. Cancelling the last reader also cancels the underlying HTTP requests.
+// 不同关键词与榜单可能重合，仅共享匿名频道读取，最后一名读取者取消时终止底层 HTTP 请求。
 async function channels(codes: string[], page: number, signal: AbortSignal) {
   signal.throwIfAborted()
   const key = [page, ...codes].join('/')
@@ -72,8 +70,7 @@ async function channels(codes: string[], page: number, signal: AbortSignal) {
 
 async function readChannels(codes: string[], page: number, signal: AbortSignal) {
   signal.throwIfAborted()
-  // The second 100-row page can take longer than the remaining search budget.
-  // Keep the same offsets and order, with at most four concurrent reads.
+  // 第二个百行页可能超过搜索剩余时限，保留原偏移和顺序，最多并发读取四项。
   const split = page === 2 && codes.length <= 2
   const requests = codes.flatMap((code) =>
     split
@@ -106,8 +103,7 @@ async function load(signal: AbortSignal): Promise<Directory> {
   return result
 }
 
-// A full credit can occur on its own or as a whole phrase alongside a title.
-// Identically named artists with distinct IDs are never merged.
+// 完整署名可独立出现或作为完整短语与标题并列，同名但 ID 不同的艺人不得合并。
 function matchingArtist(pool: Local[], term: string, allowPhrase: boolean) {
   const words = ' ' + term.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ') + ' '
   const name = normalize(term)
@@ -135,9 +131,7 @@ async function readArtist(pool: Directory, artist: string, cursor: string, signa
   return result
 }
 
-// A playlist name can identify the series while a second word describes a
-// particular episode. Only the series is needed to choose public candidates.
-// Every word must still match the video's own title or artist.
+// 歌单名可标识系列，另一词可描述具体单集。仅按系列筛选公开候选，所有词仍须匹配视频自身标题或艺人。
 function playlistMatcher(term: string) {
   const matches = matcher(term)
   const parts = term.normalize('NFKC').toLowerCase().trim().split(/\s+/u)
@@ -154,8 +148,7 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
   const matches = matcher(term)
   const score = playlistMatcher(term)
   const optional = AbortSignal.any([signal, AbortSignal.timeout(10000)])
-  // Bound the optional reads to two known public playlists. No query terms
-  // are sent to the channel or public playlist services.
+  // 补查限定两个已知公开歌单，不向频道或公开歌单服务发送查询词。
   const selected =
     normalize(term).length < 2
       ? []
@@ -163,8 +156,7 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
           .filter(([, title]) => score(title) > 0)
           .sort((a, b) => score(b[1]) - score(a[1]))
           .slice(0, 2)
-  // Continue a paginated search against the same public metadata. A new
-  // first page rechecks visibility, ID and title with the playlist service.
+  // 续页沿用同一份公开元数据，重开首页时通过歌单服务复查可见性、ID 和标题。
   const cached = page > 1 && directory && directory.until > Date.now() ? directory.playlists : undefined
   const extraVideos = Promise.allSettled(
     selected.map(([id]) => cached?.get(id) ?? selectedVideos(id, optional))
@@ -189,7 +181,7 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
     }
   }
   signal.throwIfAborted()
-  // Do not hold up existing hits with another channel download.
+  // 已有命中时无需再等待其他频道下载。
   if (!found.length && !artist && pool.more.length) {
     const next = pool.extra ? undefined : await channels(pool.more, 2, signal)
     if (next?.complete && directory === pool) pool.extra = next.songs
@@ -202,7 +194,7 @@ export async function directoryVideos(term: string, page: number, signal: AbortS
   if (artist) {
     const seen = new Set(found.map((t) => t.id))
     let cursor = '0'
-    // Preserve channel order and only request more rows when needed for this page.
+    // 保留频道顺序，仅在当前页需要时继续请求。
     const batches = 5
     for (let batch = 0; batch < batches && found.length <= start + 30; batch++) {
       const task = found.length > start ? optional : signal

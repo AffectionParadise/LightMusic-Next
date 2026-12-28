@@ -145,8 +145,7 @@ try {
   await w.locator('select:open').waitFor()
   const option = sort.locator('option').nth(1)
   await option.hover()
-  // Stay longer than the pointer delay. Option events bubble through the
-  // select and must not redisplay its explanation over the open picker.
+  // 停留超过指针提示延迟。选项事件会冒泡至选择器，不能在展开的菜单上重新显示说明。
   await w.waitForTimeout(650)
   assert.ok(await sort.evaluate((el) => el.matches(':open')))
   assert.ok(await hint.evaluate((el) => el.hidden), 'hovering an option must not show the parent select hint')
@@ -180,7 +179,7 @@ try {
   await runAction('倒序')
   await answerPrompt(w, 'playlist')
   await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第10首')
-  // Text is selectable. Drag from the leading edge, outside the title and artist.
+  // 文字允许选择，从标题和歌手之外的起始边缘拖动。
   await rows.first().dragTo(rows.nth(2), { sourcePosition: {x:7,y:16} })
   await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第3首')
   await send({ type: 'listEdit', action: 'remove', id: list.id, positions: [1], snapshot: list.ids })
@@ -266,7 +265,7 @@ try {
   assert.equal(await send({ type: 'saveImage', src: (await read()).tracks[id].cover }), '图片已保存')
   assert.equal(readFileSync(exportImage).subarray(1, 4).toString(), 'PNG')
   assert.equal(await send({ type: 'saveImage', src: 'file:///invalid' }), '参数不正确')
-  // Use Pixi's installed browser capability fixtures. Save and compare the original bytes.
+  // 使用 Pixi 安装包的浏览器能力样本，保存并比对原始字节。
   for(const [ext,parser] of [['avif','Avif'],['webp','Webp']]){
     const detection=readFileSync(resolve('node_modules/pixi.js/lib/assets/detections/parsers/detect'+parser+'.mjs'),'utf8')
     const data=Buffer.from(detection.match(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/)[1],'base64')

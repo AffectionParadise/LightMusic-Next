@@ -34,8 +34,7 @@ export class Inspector extends React.Component {
     this.props.port.postMessage({ failed: true })
   }
   render() {
-    // Do not notify the host or reveal the common sliders before the lazy
-    // effect panel can commit in the same frame.
+    // 等延迟加载的效果面板能同帧提交，再通知宿主并显示通用滑块。
     return this.state.failed ? null : (
       <Suspense fallback={null}>
         <Controls {...this.props} />
@@ -61,18 +60,17 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const read = (source) => mode === 'normal' ? source : ({ ...source, tuning: adapter?.storage?.read(source.tuning || {}) })
   const [value, show] = useState(() => read(profile))
   const draft = useRef(value)
-  // The renderer may supply defaults for the preview. Keep those out of a
-  // saved profile until the corresponding settings were actually changed.
+  // 渲染器提供的预览默认值，须在用户实际改动后才写入配置。
   const persisted = useRef(profile)
   const pendingBlur = useRef(null)
   const numericDraft = useRef(null)
-  // An intentional move to empty space or Tab may have no relatedTarget.
+  // 移到空白处或按 Tab 时，relatedTarget 可能为空。
   const leavingEditor = useRef(false)
   function change(patch) {
     const next = { ...draft.current, ...patch }
     draft.current = next
     show(next)
-    // Opacity only changes the browser's compositing of the preview iframe.
+    // 透明度只影响浏览器合成预览框的方式。
     if ('opacity' in patch) {
       persisted.current = { ...persisted.current, opacity: next.opacity }
       port.postMessage({ opacity: next.opacity })
@@ -95,8 +93,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       })
     })
     const search = (text, step) => {
-      // Match the current rows, including conditional controls just revealed by a
-      // switch. Never unmount a panel or replace a pending numeric editor.
+      // 匹配开关刚展开的条件控件，保留面板和正在输入的数值。
       const root = viewport.current
       const previous = root.querySelector('[data-found]')
       previous?.removeAttribute('data-found')
@@ -137,8 +134,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         return
       }
       if (data?.readProfile && ports[0]) {
-        // A click on Save can arrive before the blur response. Wait for the
-        // same draft, even if the parent hasn't rendered the new value yet.
+        // 点击保存可能早于失焦响应。等待同一份草稿，兼容父组件尚未更新的情况。
         await pendingBlur.current
         numericDraft.current?.(false)
         ports[0].postMessage({
@@ -206,8 +202,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       if (adapter?.storage) change({ tuning: adapter.storage.merge(draft.current.tuning, patch) })
     }
   }
-  // An isolated frame cannot read which control the host focused. Ask
-  // over its existing private port, without transmitting the draft.
+  // 隔离帧通过已有私有端口向宿主查询焦点，不传输草稿。
   function restoreEditor() {
     if (leavingEditor.current) return Promise.resolve(false)
     pendingBlur.current = new Promise((resolve) => {
@@ -225,8 +220,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   }
   const percent = (v) => v + '%'
   const name = en ? 'Other options' : '其他选项'
-  // Tune and Metaphor supply their own null fallback. Let the inspector's
-  // outer boundary handle it so the rows below cannot move after "ready".
+  // 由外层边界接管 Tune 和 Metaphor 的空占位，避免就绪后下方各行移动。
   const panel = mode === 'normal' ? null : entry.renderSettingsPanel?.(props)
   return (
     <EditorFocus.Provider value={{ recover: restoreEditor, draft: numericDraft }}>

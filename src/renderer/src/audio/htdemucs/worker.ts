@@ -7,9 +7,7 @@ async function separate(net: HtdemucsWgsl, input: Int16Array) {
   const norm = new Float32Array(n)
   const left = new Float32Array(size),
     right = new Float32Array(size)
-  // Reflect the boundary instead of predicting against a sudden silence.
-  // Three staggered windows per segment, with a ~3 ms offset coprime to
-  // the STFT hop, avoid repeating the same frame alignment at each seam.
+  // 边缘镜像延拓以免突然静音。每段错开三个窗口，偏移约 3 毫秒且与变换步长互质，避免接缝重复对齐。
   const edge = size / 2
   const hop = Math.floor(size / 3) + 137
   for (let pos = -Math.floor(size / 3); pos < n; pos += hop) {

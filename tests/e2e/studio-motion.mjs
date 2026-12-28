@@ -1,5 +1,4 @@
-// Run after the desktop build. Inspect the actual iframe, including the exit
-// frames that a final screenshot or a computed duration alone cannot verify.
+// 桌面构建后检查真实内嵌页，含仅凭最终截图或计算时长无法验证的退场帧。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,7 +35,7 @@ const open = async (id) => {
 
 function motion(root) {
   const style = getComputedStyle(root)
-  // The two builds may minify an identical duration to .22s or 220ms.
+  // 两个构建可能将同一时长分别压缩为 .22s 和 220ms。
   const millis = (key) => {
     const raw = style.getPropertyValue(key).trim()
     return parseFloat(raw) * (raw.endsWith('ms') ? 1 : 1000)

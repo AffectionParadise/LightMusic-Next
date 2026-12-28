@@ -1,9 +1,7 @@
-// Only provider adapters can bind a complete rendition to a verified URL.
-// Never trust an arbitrary CDN header or a value imported from the library.
+// 只有来源适配器能将完整版本与已验证地址绑定，禁止信任任意 CDN 头或曲库导入值。
 export const renditionChecksums = new WeakMap<Response, string>()
 
-// Only a failed media GET may opt into a short decoder startup retry.
-// Provider RPCs and downloads keep their own retry policies.
+// 仅媒体 GET 失败可短暂重试解码启动，来源 RPC 与下载沿用各自重试策略。
 export class PlaybackHttpError extends Error {
   readonly retryable: boolean
   constructor(response: Response) {
@@ -14,9 +12,7 @@ export class PlaybackHttpError extends Error {
 
 export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
 
-// Only use alternatives from the freshly authorised single-file response.
-// Some mirrors ignore a range or replace the strong ETag. Keep the
-// working stream until a mirror returns the same size and a usable version.
+// 仅使用新授权单文件响应的备选地址。镜像可能忽略范围或更换强 ETag，确认大小相同且版本可用前保留当前流。
 export async function downloadMirror(
   first: { url: string; response: Response },
   backups: string[],
@@ -29,9 +25,7 @@ export async function downloadMirror(
   const { response } = first
   const tag = response.headers.get('etag')
   if (!backups.length || response.headers.has('content-encoding')) return first
-  // With a fresh provider checksum the checkpoint does not send If-Range.
-  // A mirror may still serve the requested interval when the first CDN
-  // ignores Range. The manager checks the saved checksum and the final file.
+  // 来源提供最新校验值时断点请求省略 If-Range。首个 CDN 忽略范围时镜像仍可能返回该区间，由管理器核验已存摘要和最终文件。
   const byFile = !!range && !ifRange && !!fileChecksum && /^[a-f0-9]{32}$/.test(fileChecksum)
   if (range) {
     if (
@@ -82,8 +76,7 @@ export async function downloadMirror(
   return first
 }
 
-// A 206 reply belongs to the particular seek that requested it. A full 200
-// is also legal when a server does not support byte ranges.
+// 206 响应仅对应发起请求的那次跳转，服务器不支持字节范围时也可合法返回完整的 200 响应。
 export function validMediaRange(response: Response, range: string | null) {
   const span = response.headers.get('content-range')
   if (response.status === 200) return span === null

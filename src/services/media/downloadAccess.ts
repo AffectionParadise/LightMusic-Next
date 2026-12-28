@@ -1,12 +1,11 @@
 import type { Local } from '../../shared/model'
 import { playbackRestricted } from '../../shared/access'
 
-// Only reuse a recent, verified full file for the very same recording. Forum
-// embeds are rebound before this check. A catalogue flag cannot prove a match.
+// 仅可复用同一录音近期核验的完整文件，论坛嵌入项须先重新绑定，目录标志不足以证明匹配。
 export function sameDownloadFile(track: Local, proof?: { source: string; id: string; seconds: number }) {
   return !!(
     proof &&
-    // These sources require a separate download grant even for identical bytes.
+    // 这些来源即使字节相同也需要单独的下载授权。
     track.source !== 'KG' &&
     track.source !== 'QQ' &&
     !track.video &&

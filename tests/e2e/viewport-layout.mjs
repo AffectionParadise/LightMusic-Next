@@ -4,11 +4,10 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
-// Pass --interrupt to exercise transitions in motion with the same fixtures.
+// 传入 --interrupt 可用相同样本验证运动中的过渡。
 const interrupt = process.argv.includes('--interrupt')
 
-// Synthetic metadata, no account writes or playback. Device scale and web
-// zoom are varied independently. Values beyond fitZoom are stress cases.
+// 合成元数据，不写账号或播放。分别调整设备缩放与页面缩放，超过 fitZoom 的取值属于压力测试。
 const panels = [
   'settings:network',
   'info',
@@ -149,8 +148,7 @@ async function run(dpi, sizes, dock = false) {
         [language, barLift]
       )
       await w.locator(language === 'en' ? 'main.light' : 'main.dark').waitFor()
-      // Let the native resize handler finish applying the user's zoom policy
-      // before deliberately exercising a smaller CSS viewport.
+      // 先等原生尺寸处理应用用户缩放策略，再刻意验证较小的 CSS 视口。
       await w.waitForTimeout(330)
       await win.evaluate((b, zoom) => b.webContents.setZoomFactor(zoom), zoom)
       await w.waitForFunction((n) => Math.abs(devicePixelRatio - n) < 0.02, dpi * zoom)
@@ -286,8 +284,7 @@ function checkLayout(root) {
   const view = root.getBoundingClientRect()
   if (view.left < -1 || view.right > innerWidth + 1 || view.top < -1 || view.bottom > innerHeight + 1)
     problems.push('outside viewport')
-  // Compare static navigation with its unwrapped width, independent of the
-  // available toolbar space. Adaptive rows have separate folding tests.
+  // 静态导航按不换行宽度比较，独立于工具栏可用空间。自适应行另测折叠行为。
   for (const el of root.querySelectorAll(
     '.pref-anchors, .studio-tabs, .report-tabs, .hist-dates .segments, .playback-tools nav .segments, .viper-nav .segments'
   )) {

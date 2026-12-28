@@ -52,7 +52,7 @@
 .scratch-edge {
   position: absolute;
   z-index: 2;
-  /* Position the full handle above the measured playback bar, including its lift. */
+  /* 按实测播放栏高度定位完整手柄，计入抬升距离。 */
   inset: 36px 0 calc(30px + var(--bar-space)) auto;
   pointer-events: none;
 }

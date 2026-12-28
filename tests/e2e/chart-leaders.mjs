@@ -214,7 +214,7 @@ try {
   await snapshot('charts')
   await targets()
   const entry = trigger(0)
-  // Focus returns to Top 3 on close, even if the pointer is over a different card.
+  // 关闭后焦点应回到前三名入口，即使指针正悬停在其他卡片上。
   const cardState = () =>
     cards.first().evaluate(async (card) => {
       await Promise.allSettled(
@@ -262,7 +262,7 @@ try {
         return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
       }, 0)
     const bg = rgb(state.background)
-    // Even composited against black, the light chip needs readable text.
+    // 浅色标签即使叠加在黑色背景上，文字也应可读。
     assert.ok(
       (luminance(bg.map((v) => v * (bg[3] ?? 1))) + 0.05) / (luminance(rgb(state.ink)) + 0.05) >= 4.5,
       JSON.stringify(state)
@@ -406,7 +406,7 @@ try {
   console.log(
     'PASS NetEase, focus return, menu, retry, gaps, late replies, full chart, EN and 5 zoom levels'
   )
-  // Use the generated local test tone with the duration of the chart entry.
+  // 本地生成与榜单条目等长的测试音。
   const track = await w.evaluate(async () =>
     Object.values((await window.light.initial()).tracks).find((t) => t.title === '长夏的回声')
   )
@@ -450,7 +450,7 @@ try {
   assert.equal(await cards.nth(7).locator('.chart-preview-link').count(), 0)
   await w.getByText('更多榜单', { exact: true }).waitFor()
 
-  // Exercise the loaded app styles on both sides of each content-box breakpoint.
+  // 在每个内容区断点两侧验证应用实际加载的样式。
   const page = w.locator('.discover-page:visible')
   const sizes = [
     [360, 2],
@@ -471,7 +471,7 @@ try {
       const rowSize = (cards) => cards.filter((card) => card.offsetTop === cards[0].offsetTop).length
       const title = tiles[2].querySelector('strong')
       const longText = [...tiles[1].querySelectorAll('button:first-child > :is(strong, small)')]
-      // An expanded paint clip can leak third-line strokes without changing the box size.
+      // 扩大绘制裁剪区可能让第三行笔画露出，即使盒尺寸未变。
       const clipsToTwoLines = (text) => {
         const style = getComputedStyle(text)
         return (

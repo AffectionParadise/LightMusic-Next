@@ -19,8 +19,8 @@ export function mixRuntime() {
   }
 }
 
-// DirectML addresses the IDXGIFactory enumeration, not Chromium's GPU list.
-// Keep the native index even when software adapters or driver aliases are omitted.
+// DirectML 按 IDXGIFactory 枚举寻址，独立于 Chromium 的 GPU 列表。
+// 省略软件适配器或驱动别名时也保留原生索引。
 export function mixDevices(): MixDevice[] {
   const devices: MixDevice[] = []
   if (!mixRuntime()) return devices
@@ -45,7 +45,7 @@ export function mixDevices(): MixDevice[] {
         const output = [null]
         if (call(factory[0], 12, enumerate, index, output) < 0 || !output[0]) break
         try {
-          // DXGI_ADAPTER_DESC1, 64-bit layout.
+          // DXGI_ADAPTER_DESC1 的 64 位布局。
           const desc = Buffer.alloc(320)
           if (call(output[0], 10, describe, desc) < 0 || desc.readUInt32LE(304) & 2) continue
           if (![0x10de, 0x1002, 0x1022, 0x8086, 0x5143, 0x4d4f4351].includes(desc.readUInt32LE(256)))
@@ -65,7 +65,7 @@ export function mixDevices(): MixDevice[] {
       call(factory[0], 2, release)
     }
   } catch {
-    /* Remote desktop, missing runtime or unavailable driver. */
+    /* 远程桌面、缺少运行时或驱动不可用。 */
   }
   return devices
 }

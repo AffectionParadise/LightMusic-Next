@@ -7,8 +7,7 @@ import { largeCover } from '../../../../shared/picture'
 import { privateMode } from '../../../../shared/playHistory'
 import { visualOverlap } from '../../audio/visualOverlap'
 
-// Only the main Monet canvas advertises followsSongHandoff in Folia 0.8.6.
-// Do not request artwork, sample colors, fetch lyrics or create a binding here.
+// Folia 0.8.6 仅 Monet 主画布声明跟随切歌。此处不请求封面、取色、抓取歌词或创建绑定。
 export function overlapTarget(s: State, animated: boolean) {
   const p = s.prefs
   if (!animated || p.style !== 'monet' || p.transition !== 'automix' || !s.playing ||

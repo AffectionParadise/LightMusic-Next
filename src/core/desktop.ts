@@ -12,8 +12,7 @@ export type DeskPlacement = Rect & { area?: Rect; display?: number; javaAnchor?:
 const ratio = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 10000
 
-// Java saves the fraction of free space, not a point on the full monitor.
-// Use its legacy rectangle only to choose a display. AWT device IDs are not Electron display IDs.
+// Java 保存剩余空间占比，旧矩形仅用于选屏。AWT 设备标识与 Electron 显示器标识不同。
 export function javaDeskPlacement(input: unknown, legacy?: Rect): DeskPlacement | undefined {
   if (legacy?.x === -1 && legacy.y === -1) legacy = undefined
   if (!input || typeof input !== 'object') return legacy
@@ -31,12 +30,10 @@ export function javaDeskPlacement(input: unknown, legacy?: Rect): DeskPlacement 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export const deskMinWidth = 320
 export const deskTools = 56
-// Toolbar, three segmented rows and the account shortcut. deskFrame still
-// caps this allowance at the available space on the chosen side.
+// 预留工具栏、三行分段控件和账号快捷入口，deskFrame 按选定一侧的可用空间限制高度。
 export const deskPanel = 244
 
-// The stored rectangle is the reading area. Neither opening the toolbar nor
-// flipping it below the lyrics should change the saved lyric position.
+// 存储矩形代表阅读区，打开工具栏或翻到歌词下方均不得改变已保存的歌词位置。
 export function deskHeight(p: Pick<Prefs, 'deskSize' | 'deskMode' | 'deskTitle'>) {
   const size = p.deskSize
   const subtitle =
@@ -104,7 +101,7 @@ export function restoreDesk(area: Rect, height: number, saved?: DeskPlacement): 
     old.width <= 0 ||
     old.height <= 0
   ) {
-    // Older profiles saved a 136px native window with vertically centred text.
+    // 旧配置保存高 136 像素且文字垂直居中的原生窗口。
     return constrainDesk(area, { ...saved, height, y: saved.y + (saved.height - height) / 2 })
   }
   const prev = safe(old)
@@ -128,8 +125,7 @@ export function deskFrame(area: Rect, reading: Rect, expanded: boolean) {
 
 type DeskScreen = { bounds: Rect; workArea: Rect }
 
-// Open only shared edges under the pointer. A union of all monitors would
-// also open gaps and the exposed edges of staggered displays.
+// 仅开放指针所在的共用边缘，所有屏幕取并集会误开空隙和错位屏幕的外露边缘。
 export function deskTravelArea(current: DeskScreen, screens: DeskScreen[], point: Pick<Rect, 'x' | 'y'>) {
   const { bounds: here, workArea: area } = current
   let x = area.x, y = area.y, right = x + area.width, bottom = y + area.height

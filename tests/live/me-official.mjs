@@ -1,4 +1,4 @@
-// Opt-in live test. Uses LightMusic's main playback bar and briefly outputs audio.
+// 按需联网运行，使用 LightMusic 主播放栏，会短暂输出音频。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

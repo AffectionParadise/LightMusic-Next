@@ -153,7 +153,7 @@ if (process.argv.includes('--java')) {
       classpath,
       resolve('tests/reference/DownloadMetadataReference.java'),
       resolve('resources/theme/images/default.png'),
-      // Java's jaudiotagger 3.0.1 has no .opus reader. Electron tests Opus above.
+      // Java 的 jaudiotagger 3.0.1 不支持读取 .opus，Electron 已在上方验证 Opus。
       download.title,
       download.artist,
       download.album,
@@ -174,8 +174,7 @@ console.log(
 )
 assert.deepEqual(written, files)
 
-// The automatic writer operates on new, private copies only. Lyrics, other
-// fields and existing artwork survive when the provider has no cover.
+// 自动写入仅处理新建的独立副本。来源缺封面时须保留歌词、其他字段与旧封面。
 const staged = files.map((path) => {
   const copy = join(profile, 'audio.part.' + path.split('.').pop())
   writeFileSync(copy, readFileSync(path))

@@ -25,7 +25,7 @@ export function albumLink(source: string, id: string) {
       return 'https://www.lizhinb.com/album/' + id + '/'
   }
 }
-// Normalize links locally. The URL itself is never forwarded to a provider.
+// 在本地规范化链接，禁止将原始网址转发给来源。
 export function albumInput(text: string, source: string) {
   const raw = text.trim()
   if (validAlbumId(source, raw)) return { source, id: raw }

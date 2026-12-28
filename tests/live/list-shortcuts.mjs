@@ -1,4 +1,4 @@
-// Public catalogue reads only. Run after building, without the offline fixtures.
+// 构建后只读公开目录，不使用离线样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'

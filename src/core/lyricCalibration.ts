@@ -16,7 +16,7 @@ export function calibrationEnd(lines: Line[], index: number, duration: number) {
   return next > line.time ? next : line.time + 0.1
 }
 
-// The synthetic clock lives only in the editor until a word of this line is edited.
+// 编辑本行任一字前，合成时间仅存在于编辑器中。
 export function calibrationWords(line: Line, end: number): Word[] {
   if (line.words.length) return line.words
   const parts = line.wordSegments ?? graphemeParts(line.text)

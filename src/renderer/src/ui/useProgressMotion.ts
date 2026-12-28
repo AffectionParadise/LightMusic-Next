@@ -1,8 +1,7 @@
 import { nextFrame } from '../../../core/spectrum'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
-// The audio engine publishes at 25 Hz. Move only the native thumb and its fill
-// between confirmed positions. Never extrapolate through a stall or a seek.
+// 音频引擎按 25 Hz 上报，仅在确认位置之间移动原生滑块及填充，停滞或跳转时不外推。
 export function useProgressMotion(
   input: RefObject<HTMLInputElement | null>,
   session: number,
@@ -43,8 +42,7 @@ export function useProgressMotion(
     let id = 0
     const paint = (stamp: number) => {
       const t = Math.min(1, Math.max(0, (stamp - now) / duration))
-      // The bar is only a few hundred pixels wide. Avoid redundant layout on
-      // very fast monitors without capping the rest of the window.
+      // 进度条仅数百像素宽，高刷新率显示器上避免重复布局，不限制窗口其余区域帧率。
       if (t > 0 && t < 1 && stamp + 0.25 < due.current) {
         id = requestAnimationFrame(paint)
         return

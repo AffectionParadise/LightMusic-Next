@@ -57,8 +57,7 @@ export function sinkProcess(
         PATH: bin + ';' + process.env.PATH,
         GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
         GST_PLUGIN_PATH: '',
-        // The sink only receives PCM. Scanning video and decoder plugins on
-        // a cold start can consume the entire format negotiation deadline.
+        // 输出端只接收 PCM，冷启动扫描视频和解码插件可能耗尽格式协商时限。
         GST_PLUGIN_LOADING_WHITELIST: 'coreelements,audioconvert,audioresample,wasapi2',
         GST_REGISTRY: join(cache, 'output-registry.bin'),
         GST_REGISTRY_FORK: 'no',
@@ -67,8 +66,7 @@ export function sinkProcess(
     }
   )
 }
-// Try the exact request first. Both 24-bit layouts carry the same precision.
-// Relax the format before the sample rate, keeping the endpoint and mode.
+// 先尝试精确请求，两种 24 位布局精度相同。先放宽格式再放宽采样率，保持端点和模式不变。
 function candidates(rate: number, depth: string) {
   const formats = [depth]
   if (depth === 'S24LE') formats.push('S24_32LE')
@@ -86,8 +84,7 @@ export class Output {
   private ready = false
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
-  // Only the source resolver can transfer an unstarted recording's output.
-  // PCM IPC still requires the new token, and push rechecks every format field.
+  // 只有来源解析器能移交未开始录音的输出。PCM 通信仍须新令牌，推送时重新核验所有格式字段。
   continueOpening(previous: number, next: number) {
     if (this.proc && this.lastSession === previous) this.lastSession = next
   }
@@ -124,8 +121,7 @@ export class Output {
     const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
     if (this.lastSession !== session || this.identity !== identity) {
       this.stop('format')
-      // A new song normally has its own PCM session. Count only reopens
-      // within one session, not format negotiation or repeated stop calls.
+      // 新歌通常使用独立 PCM 会话，仅统计同会话内重开，排除格式协商和重复停止。
       if (session === this.lastSession) {
         this.reopens.push({ at: Date.now(), reason: this.stoppedBy })
         if (this.reopens.length > 5) this.reopens.shift()
@@ -138,8 +134,7 @@ export class Output {
         this.stop(reason)
         this.fallback()
       }
-      // One deadline for the entire negotiation. A closed pipe often arrives
-      // before the caps diagnostic. Wait for close to drain stderr first.
+      // 整个协商共用一个时限。管道关闭常先于能力诊断到达，等 close 后再读取完整标准错误。
       this.watchdog = setTimeout(() => fail('timeout'), 12000)
       const open = (index: number) => {
         const { hz, format } = choices[index]

@@ -41,8 +41,7 @@ export function useCommentActions(
   const [target, reply] = useState<{ id: string; button: HTMLButtonElement }>()
   const [notice, feedback] = useState<{ id: string; text: string }>()
   const [liked, mark] = useState<boolean>()
-  // ThreadList is already keyed by resource. A sort without write support
-  // (Kugou Top) must not discard the draft for the writable Latest view.
+  // 讨论列表已按资源区分。切到不支持发布的排序（如酷狗热门）时保留最新页草稿。
   const session = viewer ? [platform, viewer.revision, viewer.phase].join(':') : ''
   const drafts = useMemo(() => new Map<string, string>(), [session])
   useEffect(() => {
@@ -150,7 +149,7 @@ export function useCommentActions(
       })) !== 'confirm'
     )
       return false
-    // React can batch two activations before the disabled state is painted.
+    // React 在禁用状态绘制前可能合并两次触发。
     writing.current = true
     wait(true)
     if (action === 'like' || action === 'unlike') voteFor(item?.id)

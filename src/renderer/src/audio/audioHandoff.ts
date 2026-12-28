@@ -11,8 +11,7 @@ import { attachStream, endStream, liveStream, streamInfo } from '../features/vid
 import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
 
-// Both decks enter the same effects chain. The spare deck stays silent until
-// it has actually decoded, buffered and caught up with the advancing clock.
+// 两台共用效果链。备用台解码、缓冲并追上时钟后才发声。
 export function audioHandoff(
   ctx: AudioContext,
   initial: HTMLVideoElement,
@@ -85,8 +84,7 @@ export function audioHandoff(
   function stopOverlap() {
     if (!retire && !blend) return
     if (blend?.active()) prepared = undefined
-    // smartBlend owns the scheduled parameters and ramps the surviving
-    // deck back to unity. Do not force a discontinuity on cancellation.
+    // 由 smartBlend 调度参数并将保留台平滑恢复到单位增益，取消时避免突变。
     if (!blend) {
       live.volume.gain.cancelScheduledValues(ctx.currentTime)
       live.volume.gain.setValueAtTime(1, ctx.currentTime)
@@ -134,15 +132,12 @@ export function audioHandoff(
           el.load()
         }
       }
-      // Chromium can reuse a previous media element's bytes for the same URL
-      // after a queue edit or a change to automatic switching. Let the main
-      // process revalidate the source and decide whether replay is allowed.
+      // 队列编辑或自动切换设置变化后，Chromium 可能复用相同网址的旧数据，交由主进程重新验证来源和重播权限。
       el.src = 'light://media/' + id + '?session=' + token + (remote ? '&read=' + ++preloadId : '')
       el.load()
     }
   }
-  // A manual skip is a hard cut. Reuse only a pristine local decoder for
-  // this exact occurrence, never a fallback stream, overlap or a seek.
+  // 手动切歌直接切断，只复用本次出现的原始本地解码器，排除回退流、重叠和跳转。
   function takeLocal(key: string, id: string) {
     const el = spare.el
     if (
@@ -164,8 +159,7 @@ export function audioHandoff(
       (el.currentSrc && el.currentSrc !== el.src)
     )
       return
-    // Even before loadedmetadata the local read belongs to this exact
-    // file. Keep it in flight and let the normal play/error monitors take over.
+    // 即使元数据尚未就绪也保留此次文件读取，交给正常播放和错误监控接管。
     decoder.reset()
     el.onerror = null
     prepared = undefined
@@ -227,8 +221,7 @@ export function audioHandoff(
       return
     }
     if (intent) {
-      // Compensate the observed decoder start latency while B is muted.
-      // Scale down very short pickups without a hard two-second discontinuity.
+      // B 台静音时补偿实测解码启动延迟，短弱起按比例缩减，避免两秒处突变。
       const rhythmic = ['beat', 'beats', 'bars'].includes(intent.kind)
       const startup = rhythmic ? mixPreroll(intent.rate, ctx.baseLatency, intent.seconds) : 0
       if (now.currentTime < intent.exit - startup) return
@@ -296,16 +289,14 @@ export function audioHandoff(
       next.duration,
       now.playbackRate
     )
-    // MSE needs time to start the first decoded fragment. Let it run under the
-    // tail, but keep the final complementary ramp short.
+    // MSE 首个片段启动需要时间，可在尾声下预跑，最终互补渐变保持简短。
     const lead = streamInfo(next) ? 0.044 : 0.022
     if (left > Math.max(lead, overlap + fadeOffset) || left < 0) return
     const buffered = next.buffered
     if (
       !buffered.length ||
       buffered.start(0) > 0.05 ||
-      // If the network cannot sustain the full fade, shorten it instead of
-      // fading away the audible track into an empty buffer.
+      // 网络不足时缩短淡化，避免旧台已淡出而新台仍在缓冲。
       buffered.end(0) <
         Math.min(Math.max(0.5, Math.min(left, overlap) * now.playbackRate), next.duration * 0.8)
     )
@@ -313,12 +304,9 @@ export function audioHandoff(
     prepared.requested = true
     api.report(prepared.session, 'advance', prepared.key)
   }
-  // At natural end, reuse an in-flight request instead of starting over.
-  // It is still a buffered fallback, not a successful fade.
+  // 自然结束时复用进行中的请求，仍按缓冲回退处理，不计为淡化成功。
   function finish() {
-    // A plain online request may still be reading its header at EOF. Keep
-    // that decoder alive. Local conversion and automatic source selection
-    // must finish first because they can still change the promoted resource.
+    // 旧曲结束时普通在线请求可能仍在读取文件头，保留解码器。本地转换和自动选源可能改变资源，须先完成。
     const inFlight = prepared?.autoSwitch === false &&
       spare.el.src.startsWith('light://media/') && spare.el.networkState === HTMLMediaElement.NETWORK_LOADING
     if (
@@ -380,8 +368,7 @@ export function audioHandoff(
     if (duration > 0.005) {
       out.setValueAtTime(1, at)
       into.setValueAtTime(0, at)
-      // Equal-power law for unrelated recordings. Use short complementary
-      // ramps at a gapless boundary to avoid boosting correlated samples.
+      // 独立录音采用等功率曲线，无缝边界使用短互补渐变，避免放大相关采样。
       for (let i = 1; i <= 32; i++) {
         const x = i / 32
         const [a, b] = transitionGains(x, !!overlap && curve === 'power')
@@ -398,7 +385,7 @@ export function audioHandoff(
     const prior = live
     live = spare
     spare = prior
-    // Include a five-second plan even when one scheduling tick elapsed before promotion.
+    // 即使切换前已过一次调度，也要包含五秒方案。
     if (overlap >= 5 && duration >= 4.9)
       endCue = transitionCue(output, () => ctx.currentTime - at, duration, prefs, covers)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
@@ -477,7 +464,7 @@ export function audioHandoff(
     pending = ''
     clearInterval(poll)
     const at = ctx.currentTime
-    // Short, complementary gain ramps avoid an audible gap or a double attack.
+    // 短互补增益渐变可避免断音或重复起音。
     for (const [gain, start] of [
       [live.volume.gain, 1],
       [spare.volume.gain, 0]

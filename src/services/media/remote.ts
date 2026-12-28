@@ -7,8 +7,7 @@ export function obj(d: unknown): Data {
   return d && typeof d === 'object' && !Array.isArray(d) ? (d as Data) : {}
 }
 export const rowsOf = (v: unknown): Data[] => (Array.isArray(v) ? v.map(obj) : [])
-// Detail endpoints sometimes return a single object in place of a one-item list.
-// Catalogue lists intentionally keep the stricter rowsOf() contract.
+// 详情偶尔用单个对象代替单项列表，目录列表仍严格遵守 rowsOf() 约定。
 export function mediaRows(value: unknown) {
   return (Array.isArray(value) ? value : [value]).filter(
     (v): v is Data => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -38,7 +37,7 @@ export function names(v: unknown) {
     return displayText(typeof item === 'string' ? item : row.name || row.artistName || row.singerName)
   }).filter(Boolean).join(' / ')
 }
-// Preserve artist order. A missing ID leaves that credit as text.
+// 保留艺人顺序，缺 ID 的署名只作文本。
 export function credits(artists: unknown, field = 'id') {
   return rowsOf(artists)
     .slice(0, 30)
@@ -102,7 +101,7 @@ export async function bodyBytes(url: string, signal: AbortSignal, post?: unknown
         ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(post) }
         : {})
   })
-  // Some catalogues canonicalize search URLs. Only same-origin GETs may follow.
+  // 部分目录会规范化搜索地址，仅允许同源 GET 跟随。
   for (
     let hop = 0;
     hop < 3 && post === undefined && r.status >= 300 && r.status < 400 && r.headers.has('location');

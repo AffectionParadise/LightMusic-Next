@@ -12,8 +12,7 @@ mkdirSync(output, { recursive: true })
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 
-// Eight fictional tracks, 100 minutes in Q1. D only has aggregate credit.
-// April deliberately has the right total in the wrong slot. May has no retained plays.
+// 八首虚构曲目，首季共 100 分钟。D 只有汇总记录，四月故意放错时段但总数正确，五月无留存播放记录。
 const titles = {
   A: '海岸电台',
   B: '温柔的风',
@@ -90,7 +89,7 @@ for (const [i, id] of [...'ABCEFGH'].entries()) {
     bpm: 70 + 15 * i
   })
 }
-// A separate month tests ten distinct tracks with twelve full starts.
+// 另选一个月，用十首不同曲目验证十二次完整起播。
 for (const [i, id] of [...'IJKLMNOPQRIJ'].entries()) {
   const early = i < 3
   add(id, 152 + i, early ? 8 / 60 : 1)

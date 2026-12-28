@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
 
-// Keep ad hoc screenshots out of the published documentation.
+// 临时截图不进入发布文档。
 mkdirSync('.scratch/runs/screenshots', { recursive: true })
 mkdirSync('.scratch/runs/reports', { recursive: true })

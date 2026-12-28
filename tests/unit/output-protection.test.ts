@@ -33,7 +33,7 @@ it('enables the AutoMix guard without resetting FX or inserting another delay bl
   fx.configure({ type: 'mixGuard', active: true })
   expect(fx.run(low)[0][0]).toBeCloseTo(0.09, 6)
   expect(fx.run(low)[0][0]).toBeCloseTo(0.09, 6)
-  // An FX edit during a handover must leave inter-sample protection active.
+  // 交接时编辑音效不能解除采样间峰值保护。
   fx.configure({ reset: true })
   const signal = Float32Array.from({ length: block }, (_, j) => (j % 4 < 2 ? 0.9 : -0.9))
   const probe: number[] = []
@@ -69,8 +69,7 @@ for (const limiter of [false, true]) {
     }
     expect(error).toBe(0)
     const peak = Math.max(...y.map(Math.abs))
-    // The -0.5 dBTP ceiling applies to processed stereo even with the
-    // optional limiter off. A phase-shifted sine peaks between samples.
+    // 关闭可选限幅器后，处理过的立体声仍须遵守 -0.5 dBTP 上限。移相正弦的峰值位于采样点之间。
     expect(peak).toBeLessThanOrEqual(0.944061)
     const peaks = measurePeaks([Float32Array.from(y)])
     expect(peaks.itu4).toBeCloseTo(0.944060876, 5)
@@ -165,8 +164,7 @@ it('limits intersample peaks while keeping neutral PCM exact and stereo gains li
   fx.configure({ limiter: true, reset: true })
   fx.run(x, y)
   const [l, r] = fx.run(x, y)
-  // With this phase, the peak of the 12 kHz sinusoid is sqrt(2) times
-  // its sample peak. A sample-only limiter lets 1.20 through unchanged.
+  // 此相位下 12 kHz 正弦真实峰值是采样峰值的 √2 倍。只看采样值的限幅器会放过 1.20。
   expect(Math.SQRT2 * Math.max(...l)).toBeLessThan(0.946)
   expect(Math.SQRT2 * Math.max(...l)).toBeGreaterThan(0.88)
   expect(r.every((v, i) => v === -l[i] / 2)).toBe(true)
@@ -182,7 +180,7 @@ it('detects a reconstructed peak spanning consecutive render blocks, with no ext
   const first = fx.run(new Float32Array(block))[0][0]
   expect(last).toBeGreaterThan(0.7)
   expect(first).toBeCloseTo(last, 6)
-  // The two-sample midpoint for ideal sinc reconstruction.
+  // 理想 sinc 重建的两采样点中值。
   expect((first + last) * 2 / Math.PI).toBeLessThan(0.96)
 })
 

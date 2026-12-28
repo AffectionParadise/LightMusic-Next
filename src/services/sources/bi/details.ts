@@ -85,7 +85,7 @@ export async function audioDetails(id: string, signal: AbortSignal): Promise<Res
 
 export async function parts(id: string, page: number, signal: AbortSignal): Promise<Results> {
   if (!bv(id)) throw Error('id')
-  // Older public pagelist responses lack author and cover. Require matching identity on enrichment.
+  // 旧版公开分集列表缺少作者和封面，补全时须匹配身份。
   const { read } = detailReader()
   const dataView = obj(await read('web-interface/view?bvid=' + id, signal))
   if (dataView.bvid != null && dataView.bvid !== id) throw Error('schema bvid')

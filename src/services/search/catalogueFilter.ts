@@ -8,7 +8,7 @@ export function catalogueFilter(query: string) {
   }
 }
 
-// The music search UI sends the source code for an empty directory query.
+// 音乐搜索界面的空目录查询会发送来源代码。
 export function directoryQuery(source: 'FA' | 'LZ', term: string) {
   return term.trim() === source ? '' : term.trim()
 }

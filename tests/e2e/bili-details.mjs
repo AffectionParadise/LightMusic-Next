@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Built main, preload, catalogue adapter and renderer. Only synthetic metadata,
-// account feed and (at the end) media commands, never a login or media transfer.
+// 使用构建出的主进程、预加载、目录适配器和渲染进程。仅模拟元数据、账号动态和最后的媒体命令，
+// 禁止实际登录和传输媒体。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-bili-details-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -283,8 +283,7 @@ try {
   )
   assert.equal(await close(), true)
   await dismissed()
-  // An IPC acknowledgement can precede React's commit. Inspect the actual
-  // transitions and interrupt the exit before the layer has been removed.
+  // IPC 应答可能早于 React 提交。检查真实过渡并在层移除前中断退场。
   const motion = await trigger.evaluate(async (origin) => {
     const surface = () => document.querySelector('.bili-details-backdrop')
     const sample = async (exiting) => {
@@ -293,8 +292,7 @@ try {
         const el = surface()
         if (!el || !!el.closest('[inert]') !== exiting) continue
         const opacity = Number(getComputedStyle(el).opacity)
-        // Reverse mid-exit. Near opacity 1 the CSS reversal can finish in
-        // less than one frame, leaving no intermediate frame to inspect.
+        // 退场中途反向。透明度接近 1 时 CSS 反向过渡可能不足一帧，无法观察中间态。
         if (opacity > 0 && opacity < (exiting ? 0.65 : 1)) return opacity
       }
     }
@@ -352,7 +350,7 @@ try {
   await win.evaluate((b) => {
     b.setSize(720, 530)
   })
-  await page.waitForTimeout(330) // wait for the native resize zoom policy
+  await page.waitForTimeout(330) // 等待原生窗口调整后的缩放策略生效。
   await win.evaluate((b) => b.webContents.setZoomFactor(2))
   await page.waitForFunction(() => innerWidth <= 365)
   await page.locator('main.reduce').waitFor()

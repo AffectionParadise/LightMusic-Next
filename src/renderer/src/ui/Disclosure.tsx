@@ -4,9 +4,7 @@ export function holdDisclosurePosition(el: HTMLElement) {
   if (el.scrollTop > 0) el.style.setProperty('--disclosure-floor', el.scrollTop + 'px')
 }
 
-// Dynamic forms may shrink past the current scroll offset. Keep just enough
-// scroll range for the active control, then give it back as the user scrolls up.
-// Re-evaluate on pane changes so a retained dialog never inherits a previous floor.
+// 动态表单缩小后可能容不下当前滚动偏移，仅为活动控件保留必要范围，向上滚动时归还。切换面板时重算，避免沿用旧下限。
 export function useDisclosureViewport(
   ref: RefObject<HTMLElement | null>,
   pane: string | undefined
@@ -22,8 +20,7 @@ export function useDisclosureViewport(
         else el.style.removeProperty('--disclosure-floor')
       }
     }
-    // Suppress entry only for content already present at mount. Nested panels
-    // should not unfurl again when navigating between tabs.
+    // 仅对挂载时已存在的内容抑制入场。切换标签时嵌套面板无需重复展开。
     el.dataset.disclosureViewport = 'initial'
     el.getBoundingClientRect()
     el.dataset.disclosureViewport = 'ready'
@@ -68,8 +65,7 @@ export function Disclosure({ children }: Pick<RevealProps, 'children'>) {
   return <Reveal mode="details">{children}</Reveal>
 }
 
-// Keep the previous content just for its exit. Inert removes it from keyboard,
-// pointer and accessibility navigation as soon as the new state is committed.
+// 旧内容只保留到退场结束。新状态提交后立即禁止旧内容的键盘、指针和无障碍导航。
 export function Reveal({
   children,
   mode = 'block',
@@ -101,9 +97,7 @@ export function Reveal({
       ) {
         const trigger = document.activeElement
         if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger)) {
-          // Expanding the final row can change both the virtual spacer and
-          // the maximum scroll offset. The first frame can still refer to
-          // the collapsed list. Correct only actual clipping after layout.
+          // 末行展开可能改变虚拟占位及最大滚动偏移。首帧仍可能对应折叠列表，布局后仅校正实际裁切。
           let parent: HTMLElement | null = el.parentElement
           while (parent && !/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
             parent = parent.parentElement
@@ -131,10 +125,10 @@ export function Reveal({
         } else el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       }
     }
-    // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
+    // 不等待子级加载动画，过渡取消或反向也视为本次结束。
     const pending = el.getAnimations().filter((a) => a instanceof CSSTransition)
     if (open && !pending.length) {
-      // With motion off, let the parent commit row measurements before scrolling.
+      // 关闭动效时等父组件提交行高测量再滚动。
       frame = requestAnimationFrame(settle)
     } else if (pending.length) void Promise.allSettled(pending.map((a) => a.finished)).then(settle)
     else settle()
@@ -158,8 +152,7 @@ export function Reveal({
   )
 }
 
-// Both sets occupy the same cell. Only interpolate height if wrapping differs,
-// and start a reversal from the current frame rather than the previous target.
+// 两组内容共用一格，仅在换行不同时插值高度，反向从当前帧开始。
 export function ActionSwitch({
   selected,
   className,

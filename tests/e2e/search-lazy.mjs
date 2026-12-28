@@ -86,8 +86,7 @@ try {
   }
   const scroll = w.locator('.search-page .scroll:has(.track.item)')
   const end = async (root) => root.evaluate((el) => (el.scrollTop = el.scrollHeight))
-  // The API provides 30 items per request. This test exercises scroll and
-  // manual retry at that boundary. Larger display batches prefill automatically.
+  // 接口每次返回 30 项。本例在此边界检查滚动和手动重试，更大的展示批次会自动预填。
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { pageSize: 30 } }))
   assert.equal((await w.evaluate(() => window.light.initial())).prefs.pageSize, 30)
   await search('酷我')

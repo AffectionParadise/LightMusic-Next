@@ -124,8 +124,7 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted', 'unknown', 'member'])(
         expect(u.searchParams.get('copyrightId')).toBe('52')
         expect(u.searchParams.get('contentId')).toBe('123')
         if (tone === 'HQ') {
-          // An empty success can fall back. Do not treat a tier name as a
-          // documented business code, or retry an unknown refusal.
+          // 成功却为空时可回退。不能把档位名当成已记录的业务码，也不能重试未知拒绝。
           const cannotCode = mode === 'unknown' ? 'HQ' : mode === 'member' ? '440013' : '440003'
           return Response.json({ code: '000000', data: { cannotCode, freeListenType: 0 } })
         }

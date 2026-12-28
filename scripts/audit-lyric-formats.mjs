@@ -1,4 +1,4 @@
-// Exercise direct song import first. Report assisted timings separately.
+// 先测直接导入歌曲，辅助对时单独统计。
 import { createServer } from 'vite'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -86,7 +86,7 @@ try {
           if (!groups.has(result)) groups.set(result, [])
           groups.get(result).push(file)
           if (result !== ok) {
-            // Same explicit import settings as the separate video corpus test.
+            // 显式指定与视频样本测试相同的导入设置。
             const frames = ['UnknownSubtitle70', 'UtxFrames'].includes(name) || file.endsWith('.pjs')
             const fromEnd = name.startsWith('F4')
             const second = await check(
@@ -161,7 +161,7 @@ try {
   }
 
   const ms = (n) => Math.round(n * 1000)
-  // Expectations are taken from the fixture, never from a second run of the decoder.
+  // 期望值取自样本，避免用再次解码的结果自证。
   function verify(data, expected) {
     if (!data) return expected.reject ? ok : missing
     if (expected.reject) return '误收'

@@ -1,5 +1,4 @@
-// Exercise production Electron windows against controlled DIP work areas.
-// Only the isolated process sees this topology. No system settings or pointer moves.
+// 在受控 DIP 工作区验证生产 Electron 窗口，仅隔离进程看到此拓扑。不改系统设置或移动指针。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { sample } from '../helpers/hls-sample.mjs'
@@ -174,7 +173,7 @@ try {
   await delay(240)
   console.log('tray before', await pos(tw))
   expect(fits(await pos(tw), b), 'tray initial placement', await pos(tw))
-  // Interrupt the open tray and a lyric gesture with mixed power events.
+  // 用混合电源事件打断已展开托盘和歌词手势。
   const power = (...events) =>
     app.evaluate(({ powerMonitor }, names) => {
       for (const event of names) powerMonitor.emit(event)
@@ -246,8 +245,7 @@ try {
   await change([a, b], 'display-added')
   await delay(660)
   await checkWake('main reconnected', main, stable)
-  // Keep the same display ID while changing its origin, resolution, work-area
-  // inset and DPI. Exercise a notification burst and a full round trip.
+  // 保持显示器 ID 不变，改变原点、分辨率、工作区内缩和 DPI。验证密集通知与完整往返。
   const rotated = display(102, 1038, 38, 856, 980, 1.75)
   rotated.workArea.y += 40
   for (let i = 0; i < 6; i++) {
@@ -397,9 +395,8 @@ try {
     await miniPage.evaluate(() => getComputedStyle(document.documentElement).opacity === '1'),
     'residual mini opacity'
   )
-  // The strip also uses SetWindowPos directly. Synthetic monitors cannot
-  // change the physical DPI of its HWND. Keep the real process scale here
-  // and exercise all five native scales in separate Electron launches.
+  // 条带也直接使用 SetWindowPos。模拟显示器无法改变 HWND 的物理 DPI。此处保持真实进程缩放，另启
+  // Electron 分别验证五档原生缩放。
   const islandDisplays = (displays) => displays.map((d) => ({ ...d, scaleFactor: actual[0].scaleFactor }))
   await change(islandDisplays([a, b]))
   const [strip, sw] = await create(() => send({ type: 'island' }), '[data-mode=strip]')
@@ -468,8 +465,7 @@ try {
   const [pip, pw] = await create(() => w.locator('.video-pip-trigger').click(), '.pip-player')
   await delay(450)
   await drag(pw, 1510, 580)
-  // Wait for the native move debounce and the end of the snap animation.
-  // A busy compositor may still be on an intermediate frame after 430 ms.
+  // 等待原生移动防抖和吸附动画结束。合成器繁忙时，430 毫秒后也可能还在中间帧。
   const deadline = Date.now() + 1800
   let movie = await pos(pw)
   while (Date.now() < deadline && Math.abs(movie.y + movie.height - b.workArea.height) > 2) {
@@ -495,7 +491,7 @@ try {
   )
   await power('suspend')
   await lost(pw)
-  // Transient zero work areas should never become saved geometry.
+  // 禁止把暂时为零的工作区存作窗口尺寸位置。
   await change([display(101, 0, 0, 0, 40, 1)])
   await power('resume')
   await delay(320)

@@ -6,8 +6,7 @@ import {
 } from '@/services/beatFx/beatEffects'
 import { Reveal } from '../renderer/src/ui/Disclosure'
 
-// Use the embedded editor's draft and reset/save flow, not Folia's global
-// settings store. Keep alternate scenes editable even when currently hidden.
+// 沿用内嵌编辑器的草稿、重置和保存流程，隐藏的备选场景也可编辑，避免写入 Folia 全局设置。
 export function BeatControls({ effects, value = {}, change, t, en }) {
   const offered = offeredBeatEffects(effects)
   if (!offered.length) return null

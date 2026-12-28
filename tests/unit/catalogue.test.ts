@@ -184,7 +184,7 @@ const cases: [string, Kind, unknown][] = [
 ]
 it.each(cases)('preserves the source on %s tiles', async (source, kind, data) => {
   vi.stubGlobal('fetch', async () => (typeof data === 'string' ? new Response(data) : Response.json(data)))
-  // Queries take keywords. The default recommendation feed has no selected category.
+  // 查询使用关键词，默认推荐流没有选定分类。
   const page = await discover(kind, kind === 'album' ? '示例' : '', 1, signal(), source)
   expect(page.items[0]).toMatchObject({ source, name: '示例', id: source === 'FS' ? '34_abc31' : '123' })
 })

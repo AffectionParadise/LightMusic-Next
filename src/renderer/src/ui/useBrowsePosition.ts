@@ -27,8 +27,7 @@ function read(key: string): Mark | undefined {
   } catch { return }
 }
 
-// Repaint enough of a fresh response before positioning the scrollbar.
-// A saved size never causes a request or asks the renderer for absent rows.
+// 定位滚动条前先绘制足量新结果。已存尺寸不触发请求，也不要求绘制尚缺的行。
 export function restoredBatches(key: string, count: number, size: number) {
   const visible = read(key)?.visible
   return visible && size > 0 ? Math.max(1, Math.ceil(Math.min(visible, count) / size)) : 1
@@ -38,17 +37,15 @@ export function listRows(count: number, id: Rows['id'], height: number): Rows {
   return { count, id, index: (y) => Math.floor(y / height), top: (i) => i * height }
 }
 
-// Virtual jumps need the same bounds as native Tab scrolling. The dock may
-// be inside the scroll padding or already outside the list in a short window.
+// 虚拟跳转沿用原生 Tab 滚动的边界。矮窗口中底栏可能位于滚动留白内或列表外。
 export function listInsets(el: HTMLElement) {
   const style = getComputedStyle(el)
   const top = parseFloat(style.scrollPaddingTop) || 0
   const dock = parseFloat(style.scrollPaddingBottom) || 0
-  // Keep room for a whole row when the user combines a short window with
-  // high zoom. The same measurement drives the control and the virtual jump.
+  // 矮窗口高缩放下仍保留完整一行，控件与虚拟跳转共用同一测量结果。
   const height = el.clientHeight - top - dock
   const [size, space] = height >= 140 ? [40, 60] : height >= 108 ? [32, 40] : [24, 26]
-  // Short lists have no end spacer and clamp to their natural scroll range.
+  // 短列表不添加尾部占位，按自然滚动范围截断。
   return { top, height, dock, size, space, bottom: dock + space }
 }
 
@@ -75,8 +72,7 @@ export function useListViewport() {
   return { scroll, bind, ...bounds }
 }
 
-// Native scrolling may outlive a React render. Keep the listener attached to
-// the actual node, and never schedule a late scroll on a different page.
+// 原生滚动可能持续到 React 渲染结束后。监听器绑定实际节点，避免延迟滚动其他页面。
 export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: string, layout?: Rows | Paged, selector?: string) {
   const current = useRef<Tracking | undefined>(undefined)
   useLayoutEffect(() => {
@@ -87,8 +83,7 @@ export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: strin
       const pending = previous.pending
       const prior = previous.layout
       if (pending && layout && 'visible' in layout && prior && 'visible' in prior && layout.visible > prior.visible) {
-        // The normal lazy loader appended a page. Only continue while the
-        // scrollbar is still where the browser clamped it, never after input.
+        // 惰性加载追加一页后，仅在滚动条仍处于浏览器截断位置时继续，用户操作后停止。
         if (Math.abs(node.scrollTop - pending.clamped) <= 1) {
           node.scrollTop = pending.y
           pending.clamped = node.scrollTop
@@ -144,7 +139,7 @@ export function useBrowsePosition(ref: RefObject<HTMLElement | null>, key: strin
       window.removeEventListener('beforeunload', onExit, true)
     } }
     node.addEventListener('scroll', capture, { passive: true })
-    // Capture an unreported final scroll before the storage flush listener.
+    // 在存储写出监听器前记录尚未上报的最后一次滚动。
     window.addEventListener('beforeunload', onExit, true)
   })
   useLayoutEffect(() => () => {

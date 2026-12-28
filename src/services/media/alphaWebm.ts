@@ -2,9 +2,7 @@ import { open, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MovieFormat } from '../../shared/lyricMovie'
 
-// This writer only accepts the two matching VP9 profile 0 IVF streams and the
-// optional 48 kHz stereo Opus stream produced in the private export directory.
-// https://www.matroska.org/technical/elements.html (AlphaMode, BlockAdditional)
+// 仅接收私有导出目录中配套的两路 VP9 配置 0 的 IVF 流及可选的 48 kHz 立体声 Opus 流。参见 https://www.matroska.org/technical/elements.html 中的 AlphaMode、BlockAdditional。
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error('encoder')
 }
@@ -39,7 +37,7 @@ const clusterId = 0x1f43b675
 const cuesId = 0x1c53bb6b
 const seek = (at: number) => element(0x114d9b74, element(0x4dbb, num(0x53ab, cuesId), element(0x53ac, uint(at, 6))))
 
-// Limit I/O calls for long interludes. Never buffer an entire recording.
+// 长间奏期间减少读写次数，禁止缓冲整首录音。
 function reader(file: FileHandle) {
   let pending = Buffer.alloc(0)
   return async (n: number) => {
@@ -63,8 +61,7 @@ function reader(file: FileHandle) {
 async function ivf(file: FileHandle, { width, height, frames, fps }: MovieFormat) {
   const read = reader(file)
   const h = await read(32)
-  // qtdemux has no frame interval to measure for a single picture. Some
-  // versions then publish 25/1. The sole PTS must still be zero.
+  // 单张图片无法测量帧间隔，部分 qtdemux 版本会给出 25/1，唯一的 PTS 仍须为零。
   const rate = h.readUInt32LE(16), scale = h.readUInt32LE(20)
   check(h.toString('ascii', 0, 4) === 'DKIF' && h.readUInt16LE(6) === 32 && h.toString('ascii', 8, 12) === 'VP90' &&
     h.readUInt16LE(12) === width && h.readUInt16LE(14) === height &&
@@ -77,14 +74,13 @@ async function ivf(file: FileHandle, { width, height, frames, fps }: MovieFormat
     check(length && length <= 16 * 1024 * 1024 && block.readBigUInt64LE(4) === BigInt(i) &&
       remaining >= 0 && (i < frames - 1 || !remaining))
     const data = await read(length)
-    // No hidden, reordered or show-existing frames. Both streams must use the same sync points.
+    // 禁止隐藏帧、重排帧或复用现有帧，两路流的同步点必须一致。
     check((data[0] & 0xfa) === 0x82)
     return { data, key: !(data[0] & 4) }
   }
 }
 
-// Ogg supplies the encoder's real pre-skip and end position. Do not invent
-// either from elapsed wall time, or expose the encoder's file comments.
+// 从 Ogg 读取编码器实际预跳量和终点，禁止根据运行耗时推算或暴露编码器文件注释。
 async function* opus(file: FileHandle, samples: number) {
   const read = reader(file)
   let remaining = (await file.stat()).size
@@ -189,7 +185,7 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
       await write(element(0xa0, block(1, time - base, rgb.data), ref,
         element(0x75a1, element(0xa6, num(0xee, 1), element(0xa5, mask.data)))))
       previous = time
-      // 20 ms packets. Trim Opus lookahead and the final fractional packet.
+      // 按 20 毫秒分包，裁去 Opus 前瞻和尾包零头。
       const until = i + 1 === frames ? samples + preSkip : (i + 1) * (48000 / fps)
       while (packets && played < until) {
         const data = await packet()

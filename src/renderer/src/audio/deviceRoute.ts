@@ -4,17 +4,15 @@ import type { State, Bridge } from '../../../shared/model'
 
 type DefaultOutput = { id?: string; group: string; label: string }
 
-// Compare like identifiers. An alias can temporarily lose its group or be
-// regrouped with a microphone without changing the underlying render device.
+// 只比较同类标识。别名暂时丢失分组或与麦克风重新分组时，输出设备可能未变。
 function differentOutput(a: DefaultOutput, b: DefaultOutput) {
   if (a.id && b.id) return a.id !== b.id
   if (a.group && b.group) return a.group !== b.group
   return !!(a.label && b.label && a.label !== b.label)
 }
 
-// Chromium sink IDs and Windows endpoint IDs are in different namespaces.
-// Recheck after a burst of Bluetooth profile changes, then back off while
-// disconnected. Polling stops once the preferred endpoint is active again.
+// 浏览器与 Windows 使用不同设备编号。蓝牙配置连续变化后复查，断开期间降低频率，
+// 首选设备重新启用后停止轮询。
 export function deviceRoute(api: Bridge) {
   let failures = 0
   let sink: string | undefined = ''
@@ -48,7 +46,7 @@ export function deviceRoute(api: Bridge) {
     if (token !== generation || route !== routeKey(state) || state.mePlayback) return
     const outputs = devices.filter((d) => d.kind === 'audiooutput')
     const ids = browser ? outputs.map((d) => d.deviceId) : endpoints.map((d) => d.id)
-    // An empty native list also means the Windows query may have failed.
+    // 原生列表为空也可能是 Windows 查询失败。
     if (preferred && ids.length) {
       const missing = !ids.includes(preferred)
       if (!missing && browser && failures >= 3) return
@@ -62,8 +60,7 @@ export function deviceRoute(api: Bridge) {
     if (current && (current.groupId || current.label)) {
       const next = { id: physical?.id, group: current.groupId, label: current.label }
       if (lastDefault && (!preferred || state.deviceMissing) && differentOutput(lastDefault, next)) {
-        // Device enumeration can briefly expose another default during a
-        // hotplug. Re-read it before releasing a working WASAPI stream.
+        // 热插拔期间默认设备可能短暂变化，释放正常的 WASAPI 流前再次确认。
         if (!candidate || differentOutput(candidate, next)) {
           schedule(160, next)
           return
@@ -73,7 +70,7 @@ export function deviceRoute(api: Bridge) {
         schedule(120)
         return
       }
-      // An incomplete snapshot must not erase a previously resolved ID.
+      // 不完整快照不能清除已解析的编号。
       if (!lastDefault || next.id || (!lastDefault.id && (next.group || !lastDefault.group)))
         lastDefault = next
     }
@@ -116,8 +113,7 @@ export function deviceRoute(api: Bridge) {
     update(s: State) {
       const old = state
       state = s
-      // The missing/restored event already rerouted the sink. Establish a
-      // fresh default on fallback, even if the unplug also changed it.
+      // 断开或恢复事件已重定向输出，回退时重新记录默认设备，兼容拔出时默认设备同步变化。
       if (s.deviceMissing !== old?.deviceMissing) lastDefault = undefined
       if (!s.outputFallback || key !== outputPreference(s.prefs)) {
         clearTimeout(retryTimer)
@@ -133,8 +129,7 @@ export function deviceRoute(api: Bridge) {
         s.outputFallback && old?.outputFallback && s.playing && !s.mePlayback &&
         (!old.playing || (s.session !== old.session && s.transitionFrom !== old.session))
       ) {
-        // A deck promotion advances the session while both songs are still
-        // audible. Keep the working route until a restart or a device event.
+        // 新台接管时会话已更新但两曲仍同时发声，保留有效路由直至重启或设备变化。
         clearTimeout(retryTimer)
         retryTimer = 0
         retryPending = false
@@ -145,8 +140,7 @@ export function deviceRoute(api: Bridge) {
         (old?.mePlayback && !s.mePlayback) ||
         (s.outputInfo && !old?.outputInfo)
       ) {
-        // Retry a lost live stream once. Repeatedly reopening an endpoint
-        // that never started would interrupt the working system mixer.
+        // 运行中断流仅重试一次。反复打开从未启动的设备会打断正常的系统混音。
         if (s.outputFallback && old?.outputInfo) retryPending = true
         schedule(0)
       }

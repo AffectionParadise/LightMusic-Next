@@ -20,7 +20,7 @@ export type Entity = {
   albumCount?: number
   mvCount?: number
   description?: string
-  /** A short, provider-verified sample for a directory card. */
+  /** 目录卡片使用的短样本，仅供展示且已由来源验证。 */
   preview?: string[]
   published?: string
   creatorId?: string
@@ -34,7 +34,7 @@ export type Entity = {
   by: string
   image?: string
 }
-// Search context only. Excerpts must never replace synced playback lyrics.
+// 仅用于搜索上下文，禁止用摘录替换播放时的同步歌词。
 export type LyricHit = { text: string; ranges: [number, number][] }
 export type ChartPosition = { rank: number; change?: number; value?: number; period: string }
 export type CatalogueTrack = Track & { lyricHit?: LyricHit; chart?: ChartPosition }
@@ -113,7 +113,7 @@ export type Track = {
 export type Local = Track & {
   foliaRef?: { providerId?: string; mediaId: string; variant?: string }
   localMatch?: import('./localLibrary').LocalMatch
-  /** ID only, obtained from a verified NetEase match. No remote lyric payload is persisted. */
+  /** 仅保存经核实的网易云匹配 ID，远程歌词内容不入库。 */
   localLyricMatchId?: string
   fingerprint?: {sample:string;volume?:string}
   episodeReceipt?:{sha256:string;finished?:number}
@@ -121,21 +121,21 @@ export type Local = Track & {
   chapters?: import('./playbackTools').Mark[]
   coverChecked?: boolean
   qualityChecked?: boolean
-  containerChecked?: boolean // Avoid repeatedly probing genuine sub-second clips from old libraries.
+  containerChecked?: boolean // 避免反复探测旧曲库里确实不足一秒的片段。
   path?: string
   remote?: Record<string, unknown>
   lyric?: string
   translation?: string
 }
-// Keep the legacy bucket for Java backup round trips. All playlists have the same capabilities.
+// 保留旧分组供 Java 备份往返，各歌单能力一致。
 export type List = {
   id: string
   title: string
   ids: string[]
   kind: 'local' | 'collection'
-  /** Only for a manually linked local playlist. No session or remote URL is stored. */
+  /** 仅用于手动关联的本地歌单，不保存会话或远程网址。 */
   origin?: import('./playlist').PlaylistOrigin
-  /** Only for new scratchpad additions. Older lists have no recorded times. */
+  /** 只记录暂存区新增项，旧列表无时间记录。 */
   jotted?: Record<string, { at: number; origin?: string }>
 }
 export type DownloadBatch = {
@@ -158,7 +158,7 @@ export type Job = import('./downloadCenter').DownloadInfo & {
   previousName?: string
   format?: string
   lyricFormat?: string
-  // Only companion files actually published by this job, relative to its final stem.
+  // 只包含当前任务实际发布的配套文件，相对于最终文件主名记录。
   lyricFiles?: { suffix: string; bytes: number; sha256: string }[]
   title: string
   state: string
@@ -318,7 +318,7 @@ export const defaults = {
   coverAccent: false,
   proxy: '',
   cacheLimit: 512,
-  streamCacheLimit: -1, // Follow the shared limit until a separate budget is requested.
+  streamCacheLimit: -1, // 未单独指定预算时沿用共享上限。
   cachePolicy: 'trim',
   blur: 45,
   videoBackdrop: false,
@@ -503,10 +503,10 @@ export type State = {
   }
   autoMix?: import('../core/autoMix').MixView
   repeatFade?: { session: number; key: string; duration: number; offset: number }
-  // Natural queue advance, including when no preloaded decoder can be reused.
+  // 队列自然前进，含无法复用预加载解码器的情况。
   autoAdvanceFrom?: number
   transitionFrom?: number
-  // May span several songs when the same WASAPI graph is still running.
+  // 同一 WASAPI 音频图持续运行时可跨多首歌曲。
   pcmSession?: number
   readingDictionary?: string
   songReadings?: import('../core/japanese').SongReadings
@@ -706,7 +706,7 @@ export type Command =
   | {type:'musicChapters';id:string}
   | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
   | import('./home').HomeCommand
-  | { type: 'fmRecord'; id: string } // empty ID stops the active recording
+  | { type: 'fmRecord'; id: string } // 空 ID 表示停止当前录制。
   | import('./podcast').PodcastCommand
  | import('./playbackTools').CaptionCorrection
  | import('./foliaDirector').TempoResult
@@ -1068,7 +1068,7 @@ export type Bridge = {
 export const active = (s: State) => s.tracks[s.queue.find((e) => e.key === s.current)?.id ?? '']
 export const trackByline = (t: Track) =>
   [t.artist, t.video && t.album === 'MV' ? '' : t.album].filter(Boolean).join(' · ')
-// Zero is meaningful for an elapsed position, but providers also use it for an unknown length.
+// 已播放位置为零具有实际含义，来源也可能用零表示时长未知。
 export const duration = (t: number) => (t > 0 ? timestamp(t) : '--:--')
 export const timestamp = (t: number) =>
   Number.isFinite(t) && t >= 0

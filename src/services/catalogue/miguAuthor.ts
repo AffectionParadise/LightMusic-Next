@@ -4,8 +4,7 @@ import { avatarPicture } from '../../shared/picture'
 import { clean, rowsOf } from '../media/remote'
 import { type Row } from './catalogue'
 
-// Playlist and comment identifiers live in separate namespaces. Never use
-// the display name to join records, or round a long account ID via Number.
+// 歌单和评论标识符分属不同命名空间，禁止按显示名关联或用 Number 截断长账号 ID。
 function accountId(value: unknown) {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value)
   if (typeof value !== 'string' || /^[0-]+$/.test(value)) return

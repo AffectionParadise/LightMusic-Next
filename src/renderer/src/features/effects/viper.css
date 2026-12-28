@@ -135,7 +135,7 @@
   height: 22px;
 }
 @media (min-width: 651px) {
-  /* Two paired rows can share heights. A third card needs its own row. */
+  /* 成对行可共享高度，第三张卡片应另起一行。 */
   .viper-panel .studio-grid:not(:has(.studio-column > :nth-child(3))) > .studio-column {
     grid-row: 1 / span 2;
     grid-template-rows: subgrid;
@@ -332,7 +332,7 @@
 }
 .viper-nav [role='status'] {
   flex: 1 1 205px;
-  /* Keep the controls below in place when a warning wraps. Long lists of
+  /* 警告换行时保持下方控件位置。长冲突列表独立滚动，避免移动整个表单。 */
      conflicts remain readable and scrollable without moving the whole form. */
   block-size: 2lh;
   overflow: auto;

@@ -108,8 +108,8 @@ it('ignores stale sessions and owners, coalesces immediate cancellation and only
   detach()
 })
 
-// Run the real audioHandoff and smartBlend with synthetic media clocks, no
-// speakers, media requests, wall-clock interpolation or guessed transition times.
+// 以合成媒体时钟运行真实 audioHandoff 和 smartBlend，不用扬声器、不发媒体请求、
+// 不按系统时间插值或猜测过渡时刻。
 function mixer() {
   vi.useFakeTimers()
   const param = () => ({

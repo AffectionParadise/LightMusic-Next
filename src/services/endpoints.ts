@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { endpointId, type Endpoint } from '../shared/output'
 
-// Query render endpoints only. No input from the renderer is passed to PowerShell.
+// 仅查询音频输出端点，禁止将渲染进程输入传给 PowerShell。
 const query = String.raw`
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $root = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'

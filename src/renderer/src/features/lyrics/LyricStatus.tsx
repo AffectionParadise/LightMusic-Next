@@ -37,7 +37,7 @@ export function TimingLabel({ line, s, en }: { line: Line; s: State; en: boolean
   return <div className="lyric-status">{labels[timingMode(line, s.prefs)][en ? 1 : 0]}</div>
 }
 
-// Mounted only with the menu. Scan annotations once per document, not per tick.
+// 仅在菜单挂载时工作，每份文档只扫描一次注音，避免逐帧扫描。
 export function LyricStatus({ s, time, en }: { s: State; time: number; en: boolean }) {
   const lines = useReadingLines(s)
   const frame = useVocalFrame(lines, time + s.prefs.offset)

@@ -11,7 +11,7 @@ const [source, flag, ...extra] = process.argv.slice(2)
 const controls = ['NC', 'QQ'].includes(source) && flag !== '--cancel' && extra.length === 1 && extra[0] === '--controls'
 const listsOnly = extra.length === 1 && extra[0] === '--lists' && flag !== '--cancel'
 const coverage = listsOnly || (extra.length === 1 && extra[0] === '--coverage' && flag !== '--cancel')
-// Field presence only. Do not print names, IDs, image handles or response bodies.
+// 仅查字段是否存在，禁止打印名称、ID、图片句柄或响应体。
 function reportFields(feed, page, items) {
   const groups = {
     audio: items.filter((i) => i.kind === 'song' && !i.video),
@@ -120,7 +120,7 @@ try {
       if (r.error === 'limit') break
     }
     if (view.phase !== 'active') {
-      // Report only known error categories, never a profile, QR image or upstream message.
+      // 只报告已知错误类别，禁止记录资料、二维码图片或上游消息。
       const row = w.locator('.source-account[data-account="' + source + '"]').first()
       const reason = await row.getAttribute('data-login-error')
       const known = [
@@ -183,8 +183,7 @@ try {
       if (listsOnly && !['playlists', 'recommended', 'collection', 'home', 'collectedPlaylists', 'audioCollections'].includes(feed)) continue
       const page = await read(feed)
       const lists = page?.items.filter(i => i.kind === 'playlist') ?? []
-      // A default empty playlist must not hide errors on populated ones. Never
-      // send a private folder ID to public catalogue endpoints.
+      // 默认空歌单不能掩盖非空歌单上的错误。禁止向公开目录端点发送私有文件夹 ID。
       const samples = listsOnly ? [lists.filter(i => i.resource), lists.filter(i => !i.resource)] : [lists]
       for (const group of samples) {
         const list = group.find(i => i.trackCount > 0) ?? group[0]

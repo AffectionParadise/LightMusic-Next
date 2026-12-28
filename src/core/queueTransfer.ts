@@ -2,8 +2,7 @@ import type { State, Track } from '../shared/model'
 import { catalogBuilder, updateCatalog } from './catalogSnapshot'
 import { isQueueSuffix, queuePositions, queueSuffix, type Entry, type QueueView } from './queue'
 
-// The library owns a mutable dictionary. Journal IDs only, never historical
-// track objects. A window that sleeps through a bulk import gets a new base.
+// 曲库维护可变字典，日志仅记录标识，排除历史曲目对象。批量导入期间休眠的窗口接收新基线。
 type Journal = { first: number; ids: string[] }
 const journals = new WeakMap<State['tracks'], Journal>()
 function journal(tracks: State['tracks']) {
@@ -39,16 +38,14 @@ type Delta = Omit<State, keyof Base> & {
   lists?: State['lists']
   changes?: [string, Track | null][]
   queueView?: Omit<QueueView, 'upcoming'>
-  // A number is the first index of a verified contiguous suffix, including
-  // 0 for the whole queue and queue.length for an empty one.
+  // 数字表示已核实连续后缀的起始索引，0 表示整队，queue.length 表示空后缀。
   upcoming?: Uint32Array | number
   indices?: Uint32Array
   inserted?: Entry[]
   restorePrevious?: boolean
 }
-// Large object graphs would otherwise be cloned once by Electron and once
-// by contextBridge before the renderer can use them. Bound temporary JSON
-// strings and share the catalog's identifier strings after decoding.
+// 避免大型对象图被 Electron 和 contextBridge 各复制一次。限制临时 JSON 字符串大小，
+// 解码后复用目录的标识字符串。
 const pageSize = 1024
 type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
   catalogPages: Uint8Array[]
@@ -58,8 +55,7 @@ type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
 }
 export type QueueUpdate = State | CatalogBase | Delta
 
-// Compact only pages with the same scalar fields. Mixed layouts, nested
-// metadata and noncanonical keys retain the original wire representation.
+// 仅压缩标量字段相同的页面，混合布局、嵌套元数据及非标准键保留原传输格式。
 type Scalar = string | boolean | number | null
 type Column = { first: Scalar; tail?: Scalar[] }
 type Columns = { keys: string[]; values: Column[]; count: number }
@@ -104,7 +100,7 @@ function initialState(s: State): State | CatalogBase {
   }
   for (const id in tracks) {
     if (!Object.hasOwn(tracks, id)) continue
-    // The overwhelmingly common case already carries the full ID on the song.
+    // 绝大多数歌曲本身已携带完整标识。
     batch.push(tracks[id].id === id ? null : id, tracks[id])
     order.push(id)
     if (batch.length === pageSize * 2) flush()
@@ -214,8 +210,7 @@ function sameLists(a: State['lists'], b: State['lists']) {
   )
 }
 
-// Each renderer has its own cursor. Update lists even if an editor changed
-// the ID array in place. Index by occurrence, not song ID, for repeated songs.
+// 每个渲染进程独立维护游标。标识数组被原地修改也须更新列表，重复歌曲按条目位置索引。
 export class QueueSender {
   private sequence = 0
   private previous?: Base
@@ -225,8 +220,7 @@ export class QueueSender {
   send(s: State): QueueUpdate {
     const previous = this.previous
     const { queue, queueView, tracks, lists, lines, ...rest } = s
-    // Once active, keep the journal until a new dictionary or view replaces
-    // it. Never walk a large catalog on ordinary progress/state messages.
+    // 日志启用后保留至新字典或视图替换，普通进度和状态消息不得遍历大型目录。
     if (!queueView || (previous?.tracks !== tracks && !lines?.length && queue.length < 512 &&
         lists.reduce((n, l) => n + l.ids.length, 0) < 512 && Object.keys(tracks).length < 512)) {
       this.previous = this.prior = undefined
@@ -243,7 +237,7 @@ export class QueueSender {
     }
     if (!previous?.queueView || previous.tracks !== tracks || this.cursor < log.first) return reset()
     let indices: Uint32Array | undefined, inserted: Entry[] | undefined
-    // Reuse one prior occurrence array on undo/redo. Never retain its catalog.
+    // 撤销或重做时复用一份旧条目数组，不保留其目录。
     const restorePrevious = queue !== previous.queue && queue === this.prior
     if (queue !== previous.queue && !restorePrevious) {
       const known = queuePositions(previous.queue)
@@ -272,8 +266,7 @@ export class QueueSender {
       const ids = new Set(log.ids.slice(this.cursor - log.first))
       delta.changes = Array.from(ids, (id) => [id, tracks[id] ?? null])
     }
-    // Lyrics are published as immutable arrays. An unrelated settings or
-    // artwork update must not restart the Folia timeline.
+    // 歌词按不可变数组发布，无关设置或封面更新不得重启 Folia 时间轴。
     if (lines !== previous.lines) delta.lines = lines
     if (!sameLists(lists, previous.lists)) delta.lists = lists
     if (queueView !== previous.queueView) {

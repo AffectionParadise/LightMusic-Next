@@ -1,5 +1,4 @@
-// The desktop readback can take longer than one mouse step. Keep it off
-// the path that drives the physical pointer and checks foreground ownership.
+// 桌面回读可能慢于一步鼠标移动，须独立于驱动物理指针和检查前台归属的路径。
 import assert from 'node:assert/strict'
 import { availableParallelism, cpus } from 'node:os'
 import { once } from 'node:events'
@@ -20,8 +19,7 @@ function counters() {
 }
 
 function pressure(state) {
-  // Limit background work to three logical processors, with a duty cycle
-  // and a hard deadline even if an assertion interrupts the run.
+  // 后台任务限用三个逻辑处理器，设定占空比和硬性期限，即使断言中断也须遵守。
   parentPort.postMessage('ready')
   const end = performance.now() + 120000
   while (!Atomics.load(state, 1) && performance.now() < end) {
@@ -82,8 +80,7 @@ function observe(state, hwnd) {
       const after = rect()
       if (after.some((v, i) => v !== box[i])) {
         stats.changed++
-        // Top and left move during the read. The opposite edges are still
-        // measurable when the bottom-right corner stayed fixed.
+        // 读取时上、左两边在移动。若右下角固定，仍可测量另两边。
         if (
           box[0] + box[2] !== after[0] + after[2] ||
           box[1] + box[3] !== after[1] + after[3] ||
@@ -137,8 +134,7 @@ if (!isMainThread) {
   else pressure(state)
 }
 
-// Identify only the click-through Static tools in the isolated Electron
-// process. The diagnostic itself never moves or closes an HWND.
+// 仅识别隔离 Electron 进程中允许点击穿透的 Static 工具，诊断本身不移动或关闭任何 HWND。
 export function backingCount(hwnd) {
   const user = koffi.load('user32.dll')
   const find = user.func('uintptr_t __stdcall FindWindowExW(uintptr_t,uintptr_t,str16,void*)')
@@ -193,7 +189,7 @@ export async function stressResize(hwnd, rounds, exercise) {
   try {
     await once(monitor, 'message')
     const report = once(monitor, 'message')
-    // Always release the pointer before propagating a sampler error.
+    // 先释放指针，再向上传递采样错误。
     report.catch(() => {})
     for (let i = 0; i < rounds; i++) {
       Atomics.store(state, 0, i + 1)

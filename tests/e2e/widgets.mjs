@@ -73,7 +73,7 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   await click('设置')
   await $('.dialog').waitFor()
   assert.equal(await $('.dialog').evaluate((el) => getComputedStyle(el).animationName), 'enter-panel')
-  // Observe in the same frame as dismissal, even on a slow CI worker.
+  // 即使持续集成机器较慢，也须在关闭的同一帧观察。
   await w.evaluate(() => {
     const layer = document.querySelector('.dialog').closest('.popup-layer')
     const observer = new MutationObserver(() => {

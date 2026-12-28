@@ -1,4 +1,4 @@
-// Anonymous, read-only checks. Do not print provider bodies, personal IDs or media URLs.
+// 匿名只读检查，不打印来源响应体、个人 ID 或媒体网址。
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'

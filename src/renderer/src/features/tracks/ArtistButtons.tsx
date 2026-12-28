@@ -1,7 +1,6 @@
 import { creditHint, type creditLabels } from '../../../../shared/trackCredits'
 
-// The tray and island receive public labels only. The main process resolves
-// the slot against the session that was displayed when it was clicked.
+// 托盘和音乐岛仅接收公开标签，主进程按点击时显示的会话解析对应位置。
 export function ArtistButtons({ by, en, visit }: {
   by: ReturnType<typeof creditLabels>
   en: boolean

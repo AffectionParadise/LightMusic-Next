@@ -34,7 +34,7 @@ async function playlistAlbums(found: Results, signal: AbortSignal) {
     group.push(song)
     missing.set(id, group)
   }
-  // Keep small lookups cheap. Larger pages use a single batch, matching by album ID.
+  // 小查询保持轻量，较大页面一次批取并按专辑 ID 匹配。
   if (missing.size > 4) {
     await supplement([[...missing.keys()].slice(0, 30)], signal, async (ids, budget) => {
       const absent = ids.filter((id) => (albumNames.get(id)?.until || 0) <= Date.now())
@@ -124,8 +124,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   const [sex, area] = param.split(' ')
   const api = 'https://mobiles.kugou.com/api/'
   if (kind === 'mvTop') {
-    // Channel 91 contains MVs. sort=1 orders by publication, unlike the
-    // editorial feed. Its duration is milliseconds, unlike v3/search/mv.
+    // 频道 91 包含 MV，sort=1 按发布时间排序，区别于编辑推荐。时长单位为毫秒，与 v3/search/mv 不同。
     const r = await get(
       api + 'v5/video/list?sort=1&id=' + (param || '91') + '&pagesize=30&page=' + page,
       signal
@@ -267,8 +266,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       t.singername,
       t.imgurl
     ])
-  // Java favorites store global collection IDs, while web results mostly
-  // supply numeric special IDs. Sending one as the other returns a wrong list.
+  // Java 收藏存全局合集 ID，网页多给数字 special ID，两者混用会取错列表。
   if (kind === 'playlistId' && !/^\d+$/.test(term)) {
     if (!/^[a-z0-9_-]{1,80}$/i.test(term)) throw Error('id')
     const r = await get(
@@ -399,8 +397,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       : undefined
   if (kind === 'playlistId') {
     await playlistAlbums(found, signal)
-    // Album names have already been queried by album ID. Only revisit rows
-    // with other useful evidence, e.g. an incomplete collaboration or no duration.
+    // 专辑名已按专辑 ID 查询，仅在合作署名不全或缺少时长等仍可补查时再请求。
     await enrich(
       found.songs.filter(
         (t) =>

@@ -89,7 +89,7 @@ const snap = async (name) => {
     []
   )
 }
-// Measure both channels at the limiter, after the scene return and the direct path.
+// 在场景返回与直达通路之后，于限幅器处测量双声道。
 async function meter() {
   await w.waitForTimeout(360)
   return w.evaluate(() =>
@@ -142,8 +142,7 @@ try {
   await w.locator('.effects-power input').click()
   await expectPrefs({ effectsOn: true })
   const before = await w.evaluate(() => window.light.initial())
-  // No error event is guaranteed if the return goes silent. Even before the
-  // renderer handles processorerror, the original signal must still reach the limiter.
+  // 返回通路静音未必触发错误。即使渲染进程尚未处理 processorerror，原信号也须到达限幅器。
   await w.evaluate(() => window.sceneNode.disconnect())
   const bypass = await meter()
   assert.ok(bypass.every((level, i) => Math.abs(level - flat[i]) < 0.005), JSON.stringify({ bypass, flat }))
@@ -168,8 +167,7 @@ try {
   await w.waitForFunction(() => window.meters[0].context.state === 'running')
   const position = await w.evaluate(async () => (await window.light.initial()).time)
   await w.waitForFunction((t) => +document.querySelector('#audio-system').dataset.clock > t + 0.25, position)
-  // Simulate a driver whose clock stops but whose state still reads "running".
-  // Only mask the status flag. Both the render clock and audio are real.
+  // 模拟时钟停止但状态仍为 running 的驱动。只替换状态标志，时钟和音频都是真实的。
   const frozenAt = await w.evaluate(async () => {
     const ctx = window.meters[0].context
     Object.defineProperty(ctx, 'state', { value: 'running', configurable: true })
@@ -308,8 +306,7 @@ try {
     return !p.earEnabled && p.earCurve.every((v) => v === 0)
   })
   console.log('PASS bilingual narrow layout, restart and clearing personal tuning')
-  // Observe the real post-DSP analyser. Fail the final connection once,
-  // then check the same bypass when a running master processor fails.
+  // 观察实际 DSP 后分析器。先让最后一次连接失败，再验证运行中的主处理器出错时相同的旁路。
   win.on('pageerror', (e) => errors.push(e.message))
   await win.addInitScript(() => {
     const link = AudioNode.prototype.connect
@@ -331,8 +328,7 @@ try {
     await win.waitForFunction(() => !!window.outputMeter)
     assert.equal(await win.evaluate(() => !!window.linkFailed), startup)
     await win.evaluate((id) => window.light.send({ type: 'play', ids: [id] }), id)
-    // Library state can still contain the saved position during reload.
-    // Require samples from this context before taking either reading.
+    // 重载时曲库状态可能还保留旧位置。两次读数前均须确认当前上下文已产出样本。
     await win.waitForFunction(() =>
       window.outputMeter.context.currentTime > 0.45 && +document.querySelector('#audio-system').dataset.clock > 0.45
     )

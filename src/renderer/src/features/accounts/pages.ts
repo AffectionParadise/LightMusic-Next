@@ -16,8 +16,7 @@ export function appendPage(
 ): Loaded {
   const token = signature(page.items),
     signatures = previous?.signatures ?? []
-  // Histories and playlist members can legitimately repeat. Compare full page
-  // signatures before filtering overlaps in set-like collections only.
+  // 历史和歌单允许重复。先比较整页特征，仅对集合类数据过滤重叠项。
   const duplicate = !!previous && page.items.length > 0 && signatures.includes(token)
   const seen =
     feed === 'playlist' || feed.startsWith('recent') || feed === 'dailyHistory'
@@ -37,8 +36,7 @@ export function appendPage(
   }
 }
 
-// Only refresh opaque keys after verifying the whole original page, never
-// submit the original action. Reordered/removed rows require a full refresh.
+// 核实完整原页后才刷新不透明键，不重发原操作。行被排序或移除时须整页刷新。
 export function replaceKeys(data: Loaded, n: number, page: PersonalPage): Loaded | undefined {
   if (!page.items.every((i) => i.identity) || data.signatures[n - 1] !== signature(page.items)) return
   const old = data.items.filter((i) => i.page === n)

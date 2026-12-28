@@ -20,11 +20,11 @@ const tables: Record<string, [string, string?]> = {
   fsCover: ['song_ranking_list', 'fc'],
   fsFans: ['song_ranking_list', 'support'],
   fsBacking: ['bz_songs', 'hot'],
-  fsDownloads: ['bz_songs', 'dowload'], // Spelling on the site
+  fsDownloads: ['bz_songs', 'dowload'], // 沿用站点拼写。
   fsVideos: ['video_list', 'mv']
 }
 
-// Read only a complete JSON literal on the expected assignment line. Never run site scripts.
+// 只读指定赋值行中的完整 JSON 字面量，禁止执行站点脚本。
 async function read(code: string, signal: AbortSignal) {
   const style = /^fs(Yc|Fc)_(composite|ancientStyle|pop|nation|rock|animeGame|ballad)$/.exec(code)
   if (!style && !Object.hasOwn(tables, code)) throw Error('schema unknown feed')

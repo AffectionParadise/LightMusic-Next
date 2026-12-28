@@ -31,8 +31,7 @@ export async function graphics(app, page) {
   return { ...info, ...result, hardware }
 }
 
-// Instrument only newly mounted preview documents. A working context on the
-// main page alone doesn't prove that a nested effect submitted any draws.
+// 只监测新挂载的预览文档。主页面上下文正常不能证明嵌套效果已提交绘制。
 export function monitor() {
   const log = { gl1: 0, gl2: 0, lost: 0, failed: 0, renderers: [] }
   window.__foliaDraws = log

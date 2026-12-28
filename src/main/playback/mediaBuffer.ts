@@ -15,8 +15,7 @@ export function bufferBudget(settings: Settings, total: number, duration: number
     : Math.min(ceiling, Math.max(1, Math.ceil(bytesPerSecond * settings.bufferSeconds)))
 }
 const memoryLimit = 64 * MiB
-// Two different songs share this compressed-data budget. A single repeat
-// observes and decodes just one complete response for both boundaries.
+// 两首不同歌曲共享压缩数据预算，单曲循环仅观察并解码一份完整响应来获取两端边界。
 export function mixInputLimit(singleRepeat = false) {
   return singleRepeat ? memoryLimit : memoryLimit / 2
 }
@@ -36,8 +35,7 @@ export type Writer = {
   memory?: Buffer
 }
 
-// The queue fills while the consumer is busy, but its first chunk is available
-// immediately. Never tee to an unbounded second stream for a slow disk.
+// 消费者繁忙时队列继续填充，首块可立即读取。慢磁盘不得分流至无界的第二条流。
 export function readAhead(
   body: ReadableStream<Uint8Array>,
   limit: number,
@@ -45,15 +43,13 @@ export function readAhead(
   measured?: (queued: number) => void,
   observer?: Writer
 ) {
-  // A slow or paused decoder must not stall a complete AutoMix input on
-  // disk. Let the bounded observer pull through the disk writer, without
-  // a second network read or an independent queue of unwritten chunks.
+  // 解码器慢或暂停不能阻止 AutoMix 在磁盘取得完整输入。限容观察器通过磁盘写入器拉取，
+  // 不重复读网或另建未写块队列。
   if (observer) {
     if (writer) body = queued(body, 0, writer)
     writer = observer
   }
-  // The decoder can stop pulling after a few seconds. Fill the bounded RAM
-  // reservation independently. Both queues hold views of the same bytes.
+  // 解码器可能数秒后停止拉取，独立填充限量内存预留区。两个队列均引用同一批字节。
   if (writer?.memory) {
     const full = queued(body, writer.memory.byteLength + 1, writer)
     return queued(full, limit, undefined, measured)
@@ -114,8 +110,7 @@ export function fullLength(response: Response) {
   return Number.isSafeInteger(size) && size > 0 ? size : 0
 }
 
-// Session-only index. No URLs, API responses or authorization data go to disk.
-// Only a complete, length-checked audio response may serve future byte ranges.
+// 索引仅在会话内有效，网址、接口响应和授权数据均不落盘。仅长度校验通过的完整音频响应可供应后续范围读取。
 export class AudioCache {
   private hits = 0
   private last = { budget: 0, peak: 0 }
@@ -148,8 +143,7 @@ export class AudioCache {
     }
   }
   constructor(private dir: string) {}
-  // Startup awaits this barrier before registering the media protocol. Never
-  // run delayed stale-file deletion against an already active playback cache.
+  // 启动时先等此步骤完成再注册媒体协议，防止延迟清理旧文件时误删已启用的播放缓存。
   async cleanPreviousSession() {
     const names = (await readdir(this.dir).catch(() => [] as string[]))
       .filter(name => /^stream-[a-f0-9-]{36}\.tmp$/.test(name))
@@ -162,7 +156,7 @@ export class AudioCache {
               !Array.from(this.entries.values()).some(entry => entry.path === path))
             await unlink(path)
         } catch {
-          // An open file or a disappearing directory can wait until the next session.
+          // 文件被占用或目录正在消失时可留待下次会话处理。
         }
       }))
     }
@@ -217,13 +211,12 @@ export class AudioCache {
         unlinkSync(path)
         freed += info.size
       } catch {
-        /* open files are reclaimed on the next cleanup */
+        /* 已打开的文件留待下次清理回收。 */
       }
     }
     return freed
   }
-  // File-only callers never get a volatile key. Playback and AutoMix can
-  // opt into the same RAM entry without writing it to a temporary file.
+  // 仅接受文件的调用方不会拿到临时键。播放与 AutoMix 可选择共用同一内存条目，无需写入临时文件。
   key(t: Local, p: Prefs, replay = false) {
     if (
       (!p.diskCache && !(replay && p.memoryReplay)) ||
@@ -237,8 +230,7 @@ export class AudioCache {
       return ''
     return (p.diskCache ? '' : 'ram:') + JSON.stringify([t.source, t.id, preferredAudio(p), p.javaResolvers])
   }
-  // Analysis may only observe a committed full entry. It never opens
-  // a network request, consumes a playback hit or changes LRU order.
+  // 分析只观察已提交的完整条目，不发网络请求、不消耗播放命中次数，也不改变 LRU 顺序。
   private completed = new Set<(key: string) => void>()
   private async committed(key: string, signal: AbortSignal) {
     if (!key || signal.aborted) return
@@ -263,13 +255,12 @@ export class AudioCache {
     if (this.entries.get(key) !== entry) return false
     if (info?.isFile() && info.nlink === 1 && info.size === entry.size &&
         info.ino === entry.stamp?.ino && info.mtimeMs === entry.stamp.mtimeMs) return true
-    // Forget the stale index without unlinking a possible replacement.
+    // 丢弃过期索引，避免删除已替换的文件。
     this.entries.delete(key)
     return false
   }
   private async analysisEntry(key: string, signal: AbortSignal, repeat: boolean) {
-    // An invalid cache must not win the race against the fresh full response.
-    // Keep the repeat listener available for a new commit or session cancellation.
+    // 失效缓存不能抢在新完整响应前生效。保留循环监听器，等待新提交或会话取消。
     do {
       const entry = await this.committed(key, signal)
       if (!entry || signal.aborted) return
@@ -412,8 +403,7 @@ export class AudioCache {
       memory: entry.memory,
       async write(chunk) {
         if (closed) return
-        // A cleared memory entry still feeds its active decoder, but active()
-        // prevents it from being committed or reused after the clear.
+        // 已清除的内存条目仍供应其活动解码器，active() 阻止清除后再次提交或复用。
         if ((!entry.memory && !active()) || count + chunk.byteLength > size) return finish(false)
         try {
           if (entry.memory) entry.memory.set(chunk, count)

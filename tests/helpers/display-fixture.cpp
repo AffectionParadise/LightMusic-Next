@@ -1,5 +1,5 @@
-// Opt-in Windows UI fixture. No external media, system settings or hooks.
-// Run through tests/e2e/windows-shell.mjs. Keep the current monitor mode.
+// 按需运行的 Windows 界面样本。通过 tests/e2e/windows-shell.mjs 调用，不用外部媒体、系统设置或钩子，
+// 不改当前显示模式。
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shobjidl.h>
@@ -32,8 +32,7 @@ BOOL CALLBACK enumerate(HMONITOR display, HDC, LPRECT rect, LPARAM) {
   return TRUE;
 }
 
-// Check every successful Present, including frame #1. No desktop pixels,
-// captions, paths or unrelated window handles leave the test process.
+// 检查每次成功的 Present，含首帧。桌面像素、标题、路径与无关窗口句柄均不离开测试进程。
 void measure(HWND w) {
   if (GetForegroundWindow() != w) ++lost;
   bool above = false, other = false;
@@ -97,8 +96,7 @@ void release(HWND w) {
                SWP_FRAMECHANGED | SWP_NOACTIVATE);
   InvalidateRect(w, nullptr, TRUE);
 }
-// Change presentation modes on the existing HWND and swap chain, retaining
-// gameplay state. Never call ResizeTarget or change the user's desktop mode.
+// 在原有 HWND 和交换链上切换显示模式，保留游戏状态。禁止调用 ResizeTarget 或更改用户桌面模式。
 HRESULT modeChange(HWND w, UINT requested) {
   if (!chain || !mode || GetForegroundWindow() != w) return E_UNEXPECTED;
   flight.detach();
@@ -251,8 +249,7 @@ int wmain(int argc, wchar_t **argv) {
   c.hInstance = GetModuleHandleW(nullptr);
   c.hCursor = LoadCursorW(nullptr, IDC_ARROW);
   if (!RegisterClassW(&c)) return 5;
-  // The positive control must never become the foreground or an Alt+Tab
-  // destination. Its caller places and reveals it with SWP_NOACTIVATE.
+  // 阳性对照窗不得成为前台或 Alt+Tab 目标。调用方用 SWP_NOACTIVATE 定位并显示它。
   auto w = CreateWindowExW(overlay ? WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW : 0,
       c.lpszClassName, L"LightMusic · Display test", overlay ? WS_POPUP : WS_OVERLAPPEDWINDOW,
       screenRect.left + 96, screenRect.top + 96, 460, 210, nullptr, nullptr, c.hInstance, nullptr);

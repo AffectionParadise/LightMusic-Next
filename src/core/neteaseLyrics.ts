@@ -10,14 +10,14 @@ export function stamp(ms: number) {
     ']'
   )
 }
-// Blank timestamps close a line without stretching the final syllable.
+// 空时间戳结束当前行，不延长末音节。
 export function withLineEnd(start: number, duration: number, line: string) {
   if (!duration || !Number.isSafeInteger(duration)) return line
   let stop = 0
   for (const tag of line.matchAll(/<(-?\d+),(\d+)>/g)) stop = Math.max(stop, +tag[1] + +tag[2])
   return stop > 0 && duration > stop ? line + '\n' + stamp(start + duration) : line
 }
-// NetEase YRC uses absolute word times. LightMusic stores millisecond offsets within each line.
+// 网易云 YRC 使用绝对逐字时间，轻音存储行内毫秒偏移。
 export function netEaseLyric(raw?: string) {
   if (!raw) return ''
   return raw

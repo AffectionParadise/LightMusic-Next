@@ -1,4 +1,4 @@
-// Desktop test only. Send one reserved test combination while the player is unfocused.
+// 仅限桌面测试，在播放器失焦时发送一次预留的测试组合键。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'

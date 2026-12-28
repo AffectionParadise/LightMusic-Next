@@ -55,8 +55,7 @@ try {
   const $ = (selector) => w.locator(selector)
   await $('.local-music').waitFor()
 
-  // Observe Chromium's actual animations, including short transitions that
-  // could finish before Playwright returns from a click on a slow runner.
+  // 观察 Chromium 真实动画，含慢速机器上 Playwright 点击返回前就可能结束的短过渡。
   async function observe(selector, property = 'pane-change') {
     await w.evaluate(({ selector, property }) => {
       window.stopMotionProbe?.()

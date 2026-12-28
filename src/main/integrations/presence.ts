@@ -6,8 +6,7 @@ import type { ServiceState, ConnectionOptions } from '../../shared/connections'
 import { active, type State } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
 
-// Only public album CDN paths. Local files, private libraries, redirects
-// and addresses with credentials or query data must stay local.
+// 仅允许公开专辑 CDN 路径。本地文件、私有库、重定向及带凭据或查询数据的地址须留在本机。
 export function presenceCover(url?: string) {
   if (!url || url.length > 256) return
   if (/^https:\/\/y\.gtimg\.cn\/music\/photo_new\/T002R\d{2,4}x\d{2,4}M000[a-z0-9]+\.jpg$/i.test(url) ||
@@ -15,7 +14,7 @@ export function presenceCover(url?: string) {
     return url
 }
 
-// Discord desktop RPC. Use only the user's own application ID, never an account token.
+// Discord 桌面 RPC 仅用用户自己的应用标识，禁止使用账号令牌。
 export class Presence {
   status: ServiceState = 'off'
   private socket?: Socket

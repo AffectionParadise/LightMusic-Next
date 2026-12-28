@@ -23,8 +23,7 @@ import { listener } from '../../integrations/sourceAccount'
 import { kgTracker } from '../../media/mediaRequests'
 import { get, type Row } from '../../catalogue/catalogue'
 
-// The fallback and Java's tracker are separate services. A busy fallback
-// should not suppress an otherwise valid tracker response for the next song.
+// 回退服务和 Java 跟踪服务相互独立，前者繁忙不能阻止下一首使用有效的跟踪结果。
 const kugouRetryAt = { tracker: 0, fallback: 0 }
 function checkKugouLimit(service: keyof typeof kugouRetryAt, info: Row) {
   if (Number(info.errcode) === 1002) {
@@ -32,8 +31,7 @@ function checkKugouLimit(service: keyof typeof kugouRetryAt, info: Row) {
     throw Error('HTTP 429')
   }
 }
-// A purchase prompt without media ends this source's download. The download
-// manager can still check an independently available copy of the same release.
+// 出现购买提示且无媒体时停止从此源下载，下载管理器仍可检查同发行版独立可用的副本。
 function purchaseOnly(info: Row, hash: string) {
   const steps = info.fail_process
   return (
@@ -145,8 +143,7 @@ async function kugou(
           clip.downurl ||
           (Array.isArray(clip.backupdownurl) ? clip.backupdownurl.length : clip.backupdownurl)
       )
-    // A video ID, the MV catalogue hash and a resolution-specific file hash
-    // are distinct. Resolve only a named, sized rendition after a fresh grant.
+    // 视频 ID、MV 目录哈希和分辨率对应的文件哈希各不相同。新授权后只解析有名称和大小的版本。
     if (!choices.length) {
       const clips = levels
         .filter(([, size]) => size <= quality)
@@ -188,8 +185,7 @@ async function kugou(
         Number(tracker.errcode || tracker.error_code || tracker.err_code)
       )
     )
-    // Some recordings have a separately available standard rendition. Ask
-    // the same tracker for the original hash; never reuse a paid-tier URL.
+    // 部分录音有独立开放的标准版，使用原哈希向同一跟踪服务查询，禁止复用付费档地址。
     if (
       quality >= 192000 &&
       Number(tracker.status) === 2 &&
@@ -218,8 +214,7 @@ async function kugou(
       )
     }
     if (purpose === 'download' && purchaseOnly(tracker, hash)) throw new NotAvailable('audio-download')
-    // A refusal belongs to this recording. Falling through to getSongInfo
-    // would turn it into a service-wide rate-limit error for the whole queue.
+    // 拒绝仅针对当前录音，继续调用 getSongInfo 会误判为整个队列的服务限流。
     allowed(
       Number(tracker.status) !== 2 && (tracker.priv_status == null || Number(tracker.priv_status) > 0)
     )
@@ -266,7 +261,7 @@ async function kugou(
   }
   if (listener('KG')) throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
   if (Date.now() < kugouRetryAt.fallback) throw Error('HTTP 429')
-  // playInfo has no download mode. The legacy tracker in musicdlLinks does.
+  // playInfo 无下载模式，musicdlLinks 的旧跟踪服务支持下载。
   if (purpose === 'download') {
     if (tracker && Number(tracker.status) === 0) throw new NotAvailable('audio-download')
     throw new EmptyMediaLink()

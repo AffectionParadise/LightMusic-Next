@@ -1,4 +1,4 @@
-// Offline fixtures exercise native keyboard events, list scopes and file preservation.
+// 离线样本验证原生键盘事件、列表作用域和文件保留。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'

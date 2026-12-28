@@ -278,8 +278,7 @@ try {
     const source = grips.nth(from),
       target = grips.nth(to)
     await source.scrollIntoViewIfNeeded()
-    // Ensure the sticky column labels are clear of both grips after the menu
-    // has closed and the virtual list has committed its new measurements.
+    // 菜单关闭且虚拟列表提交新尺寸后，吸顶列名应与两个拖柄都不重叠。
     await w.locator('.jobs').evaluate(async (list) => {
       list.scrollTop = 0
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -339,7 +338,7 @@ try {
   await dragGrip(1, 0, '海岸线 II', true)
   await dragGrip(1, 0, '海岸线')
   await dragGrip(0, 1, '海岸线 II')
-  // End where the following cancellation and offline playback checks expect us.
+  // 结束时停在后续取消和离线播放检查所需位置。
   await dragGrip(1, 0, '海岸线')
   console.log('PASS pointer capture, Escape and both reorder directions')
   const second = pair.find((k) => k !== id)
@@ -608,7 +607,7 @@ try {
   for (const key of ['Enter', 'Space', 'Enter']) {
     await lastTitle.press(key)
     await card.waitFor()
-    // Wait for the virtual list to measure the new card before checking focus.
+    // 待虚拟列表测量新卡片后再检查焦点。
     await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     await w.waitForFunction(visibleAbovePlayer, '.dl-open[aria-expanded="true"]:focus')
     await lastTitle.press('Space')

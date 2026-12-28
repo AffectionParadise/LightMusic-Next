@@ -1,6 +1,6 @@
 import { palette } from '../../../core/artwork'
 
-// Palette-only backgrounds do not need to retain a full decoded theme image.
+// 纯调色板背景无需保留完整解码后的主题图片。
 self.onmessage = async ({ data: src }: MessageEvent<string>) => {
   try {
     const url = new URL(src)

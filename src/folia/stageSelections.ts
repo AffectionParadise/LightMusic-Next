@@ -1,6 +1,5 @@
-// A wheel or keyboard burst can select several GPU scenes before one paints.
-// Keep media anchors on the live clock. Only combine new style requests for
-// the same song, keeping the latest partial timeline and all final settings.
+// 滚轮或连按可能在绘制前选中多个 GPU 场景。保留实时媒体锚点，仅合并同一首歌的样式请求，
+// 并保留最新局部时间轴和最终设置。
 type StageConfig = {
   mode: string
   seed?: string
@@ -32,8 +31,7 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
       const changed = (pending?.mode ?? shown) !== next.mode
       const burst = now - changedAt < 150
       if (changed) changedAt = now
-      // The host sends lines only once for a given timeline. Never inherit a
-      // previous song's lines, and keep an explicit [] when lyrics disappear.
+      // 宿主对同一时间轴只发送一次歌词。禁止继承上一首的内容，歌词消失时保留显式空数组。
       if (next.lines === undefined && pending?.lines && next.seed === pending.seed)
         next = { ...next, lines: pending.lines }
       if (!next.animateStyleSwitch || song !== next.seed || shown === undefined || next.mode === shown ||
@@ -42,8 +40,7 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
         return
       }
       pending = next
-      // Bound the wait even if a held key never settles. Parameters that
-      // arrive during the wait update the pending scene without extending it.
+      // 持续按键时也须限制等待时长。等待期间只更新待载场景的参数，不延后截止时间。
       timer ??= setTimeout(() => {
         if (pending) commit(pending)
       }, 72)

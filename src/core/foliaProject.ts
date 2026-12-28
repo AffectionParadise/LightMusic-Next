@@ -10,7 +10,7 @@ export function foliaProject(entries: LyricSegmentEntry[], lines: string[][], du
   return serializeFia(originals, duration, meta)
 }
 
-// File export uses only actual word times, never the interpolated player display.
+// 导出仅使用实际逐字时间，排除播放器的显示插值。
 export function serializeFia(lines: Line[], duration: number, meta: LyricDocumentMeta = {}) {
   const data = timeline(lines.filter(l => !l.kind), duration, true, true, 'document')
   if (!data.lines.length) throw Error('No timed lyrics')
@@ -45,7 +45,7 @@ export function projectParts(text: string, entries: LyricSegmentEntry[]) {
   })
 }
 
-// Partial recovery is opt-in. Never shift indices to guess which line the model skipped.
+// 部分恢复需主动启用，严禁移动索引猜测模型漏行。
 export function recoverSegmentRows(raw: string, texts: string[]) {
   const parsed = JSON.parse(raw)
   const rows = Array.isArray(parsed) ? parsed : parsed?.lines

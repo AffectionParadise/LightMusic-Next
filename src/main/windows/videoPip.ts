@@ -27,8 +27,7 @@ function layout(main: BrowserWindow, aspect: number, store: Store, saved?: PipPl
 }
 
 function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: PipPlacement, aspect: number) {
-  // Keep the requested DIP geometry separate from the outward-rounded OS
-  // rectangle. Feeding the latter back on every re-open grows a 125% window.
+  // 请求的 DIP 几何与系统向外舍入的矩形分开，反复重开时回填后者会让 125% 缩放的窗口变大。
   let base = initial
   let detached: PipPlacement | undefined
   let known = win.getBounds()
@@ -39,8 +38,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   let presented = false
   followPlayerDesktop(win)
   watchFloatingLayer(win, () => presented)
-  // Chromium rounds the two outer edges independently. Correct a small
-  // outward rounding error once on the final frame, never on every move.
+  // Chromium 分别舍入两条外边缘，少量外扩误差只在末帧校正一次，不逐次移动校正。
   function correct(bounds: Rectangle) {
     const dw = known.width - bounds.width
     const dh = known.height - bounds.height
@@ -68,8 +66,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     win.setAspectRatio(store.prefs().pipLock ? ratio : 0)
   }
   lock()
-  // Windows applies different non-client rounding during construction.
-  // Use the same bounds path as subsequent moves before the first reveal.
+  // Windows 构造窗口时对非客户区采用不同舍入规则，首次显示前沿用后续移动的边界设置路径。
   if (!same(known, base.bounds)) draw(base.bounds)
   const hold = () => {
     clearTimeout(settling)
@@ -78,8 +75,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     dragging = false
   }
   const recover = (final: boolean) => {
-    // A disconnected dock may stay absent well beyond the settle timer.
-    // Only a deliberate move on the fallback display replaces the preference.
+    // 扩展坞断连可能远超稳定计时器期限，仅在备用屏幕上主动移动才替换偏好。
     const preferred = detached ?? base
     const next = layout(main, aspect, store, preferred)
     if (final) {
@@ -110,8 +106,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
       return
     }
     const box = { ...actual }
-    // Windows can deliver a move in the old scale before the destination DPI
-    // takes effect. Preserve the logical size when crossing monitors.
+    // 目标 DPI 生效前 Windows 可能先按旧比例报告移动，跨屏时保持逻辑尺寸。
     const crossed = display.id !== base.display.id
     if (crossed || Math.abs(box.width - known.width) <= 2) box.width = base.bounds.width
     if (crossed || Math.abs(box.height - known.height) <= 2) box.height = base.bounds.height
@@ -142,8 +137,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     if (applying || recovery.paused()) return
     recovery.cancel()
     hold()
-    // Windows reports the actual end of the native move/size loop. Other
-    // platforms can emit only continuous move or resize notifications.
+    // Windows 报告原生移动或缩放循环的实际结束，其他平台可能只有连续移动或尺寸通知。
     dragging = process.platform === 'win32'
   }
   const end = () => {
@@ -158,8 +152,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   win.on('resized', end)
   win.on('close', () => settle(true))
   win.once('closed', () => {
-    // Closing a WindowProxy from the opener can skip the native close event.
-    // Preserve the final move even if it raced the debounce or session end.
+    // 打开方关闭 WindowProxy 可能跳过原生关闭事件。即使与防抖或会话结束重合，也要保留最终移动。
     if (lastMove) settle(true)
     hold()
   })
@@ -186,8 +179,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   }
 }
 
-// The main frame grants one named, empty window for the current video. It gets
-// no app preload. Controls and the video surface are mounted by the opener.
+// 主框架仅为当前视频开放一个命名空窗，不加载应用预加载脚本。控件和视频画面由打开方挂载。
 export function videoPip(main: BrowserWindow, videoSession: () => number | undefined, sync: () => void, store: Store) {
   const web = main.webContents
   let grant: { id: string; session: number; aspect: number; expires: number } | undefined
@@ -272,7 +264,7 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
       dismissing = false
       sync()
     })
-    // Never leave a hidden orphan if the renderer fails during setup.
+    // 渲染端初始化失败时不得遗留隐藏孤窗。
     pending = setTimeout(close, 5000)
     sync()
   })

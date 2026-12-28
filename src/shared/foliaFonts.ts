@@ -1,5 +1,4 @@
-// Only explicit face names can travel between machines. Host file handles,
-// paths, CSS and URLs cannot be turned into a family or a fallback.
+// 仅明确的字体名称可跨设备传递，禁止将宿主文件句柄、路径、CSS 和网址用作字体族或回退项。
 export const foliaFontCodes = {
   lfs: 'lyricsFontStyle', lfw: 'lyricsFontWeight', lcf: 'lyricsCustomFontFamily', lff: 'lyricsFontFallbackFamilies',
   sfi: 'subtitleFontInheritsLyrics', sfs: 'subtitleFontStyle', sfw: 'subtitleFontWeight',

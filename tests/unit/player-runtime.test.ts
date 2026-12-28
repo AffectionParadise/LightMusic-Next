@@ -190,8 +190,7 @@ it('streams a loopback HTTP response, replays accurate ranges, drops partial cac
     res.end(payload)
   })
   try {
-    // A system-assigned ephemeral port can be on Fetch's blocked-port list.
-    // Bind a new loopback port only for this specific failure.
+    // 系统临时端口可能在 Fetch 禁用列表中。仅在此特定故障下绑定新的回环端口。
     async function open(attempt = 0): Promise<Response> {
       server.listen(0, '127.0.0.1')
       await once(server, 'listening')

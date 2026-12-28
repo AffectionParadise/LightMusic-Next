@@ -2,7 +2,7 @@ import type { spectrumTypes } from '../../../../core/spectrum'
 
 type Style = (typeof spectrumTypes)[number]
 
-// Cache gradients with the backing store. All geometry below is in CSS pixels.
+// 渐变随底层缓冲缓存，下方几何量均以 CSS 像素表示。
 export function spectrumPainter(
   el: HTMLCanvasElement,
   mode: Style,
@@ -88,7 +88,7 @@ export function spectrumPainter(
       if (area) {
         g.fillStyle = fade || gradient ? body : ink
         g.globalAlpha = alpha
-        // Floating bars cross the axis. Clip the two halves to avoid doubling opacity.
+        // 浮动柱跨越坐标轴，分半裁切避免透明度叠加。
         if (mode === 'above') {
           g.save()
           g.beginPath()

@@ -222,7 +222,7 @@ it('checks emitted keys and selectable values against both original expert panel
   const samples = [...viperProfiles.map(({ values }) => values), edge(0), edge(1)]
   for (const target of v4aTargets) {
     const fields = target === 'speaker' ? panels.speaker : panels.headset
-    // The Android global driver switch is not a per-route setting.
+    // Android 驱动总开关全局生效，不按路由单独设置。
     const expected = Object.keys(fields).filter((key) => key !== 'viper4android.global.forceenable.enable')
     for (const sample of samples) {
       const { text } = exportV4a({ ...defaults, ...sample }, { target, name: 'Studio', format: 'xml' })

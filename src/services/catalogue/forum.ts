@@ -3,8 +3,7 @@ import { body, obj, remoteTrack } from '../media/remote'
 import { load } from 'cheerio'
 import JSON5 from 'json5'
 
-// HiFiTi sometimes serves a maintenance card with HTTP 200 on every route.
-// Check the empty-page template, not arbitrary post or lyric text.
+// HiFiTi 维护时所有路由都可能返回 HTTP 200，只匹配维护空页模板，避免误判帖子或歌词正文。
 export function checkForumMaintenance(site: string, $: ReturnType<typeof load>) {
   if (site === 'HF' && $('.card-body.text-center > h4.card-title').toArray().some((el) =>
     /^(?:大版本|系统|网站)?维护升级中/.test($(el).text().trim())
@@ -34,8 +33,7 @@ function embedded(type: unknown, id: unknown): Player | undefined {
   if (source) return { source, id: String(id) }
 }
 
-// Only the forum's explicit player attributes or data literals may select another provider.
-// In particular, the post's tid, links in comments and executable expressions are not song IDs.
+// 只有论坛明确的播放器属性或数据字面量能指定其他来源，帖子 tid、评论链接和可执行表达式均不能当作歌曲 ID。
 export function parseForum(html: string, source: string): ForumInfo {
   const $ = load(html)
   const base = source === 'HF' ? 'https://www.hifiti.net/' : 'https://www.gggmusic.com/'

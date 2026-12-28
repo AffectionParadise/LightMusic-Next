@@ -29,15 +29,13 @@ function endpoint(value: unknown, playlist: boolean, base?: string) {
   return u.href
 }
 
-// Only forward the simple, unencrypted live TS playlist. No provider URL, key,
-// or nested manifest is accepted from a renderer or returned to it.
+// 仅转发简单的未加密直播 TS 列表，禁止通过渲染进程收发来源网址、密钥或嵌套清单。
 export function liveManifest(text: string, base: string, key: string, session: string) {
   const lines = text.trim().split(/\r?\n/)
   if (lines.shift() !== '#EXTM3U' || lines.length > 240) throw Error('schema')
   const out = ['#EXTM3U']
   const pending = new Map<string, Segment>()
-  // Consecutive live windows overlap. hls.js requires the very same URI
-  // for an overlapping media sequence, even when the CDN query has changed.
+  // 相邻直播窗口有重叠，hls.js 要求重叠序号使用完全相同的 URI，即使 CDN 查询参数已变。
   const existing = new Map<number, string>()
   for (const [token, t] of segments)
     if (t.key === key && t.expires > Date.now()) existing.set(t.sequence, token)

@@ -6,7 +6,7 @@ import { kgTag } from './taggedKugou'
 import { otherTag } from './taggedOther'
 import { catalogueFeed } from './recommendationFeeds'
 
-// These adapters already implement the corresponding Java parameter and pagination.
+// 这些适配器已实现相应的 Java 参数和分页逻辑。
 const existing = new Set([
   'DIRECTORY_FS',
   'FAST_NEW_SONG_NC',

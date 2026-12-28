@@ -30,16 +30,14 @@ media.crossOrigin = 'anonymous'
 media.preload = 'auto'
 media.playsInline = true
 
-// A portal can be presenting frames while Chromium considers the source
-// element hidden. Associate it with the current decoder session only.
+// 即使 Chromium 判定源元素隐藏，传送门也可能在出帧，仅绑定当前解码会话。
 let pictureSession: number | undefined
 export function presentVideoFrames(session: number) {
   pictureSession = session
   return () => { if (pictureSession === session) pictureSession = undefined }
 }
 
-// Tap the post-effects signal only while a spectrum is visible. Reading the
-// clock's analyser on every refresh would change its smoothing and peak reports.
+// 仅在频谱可见时读取效果后信号，避免逐帧读取时钟分析器改变平滑和峰值。
 let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
 export function previewContext() {
   const ctx = spectrumBus?.source.context
@@ -74,15 +72,15 @@ export function attachAudio(notify: (c: Clock) => void) {
   let ctx: AudioContext
   try {
     ctx = new AudioContext({
-      // A silent Web Audio sink clocks the WASAPI worklet. The default
-      // 10 ms callback can fall behind when Windows coalesces timer wakes.
+      // 静音 Web Audio 输出驱动 WASAPI 工作线程，
+      // Windows 合并唤醒时默认 10 毫秒回调可能滞后。
       latencyHint: navigator.userAgent.includes('Windows') ? 'playback' : 'interactive',
       ...([44100, 48000, 88200, 96000, 192000].includes(initial) ? { sampleRate: initial } : {})
     })
   } catch {
     ctx = new AudioContext()
   }
-  // Separate deck lifetimes, one writer per PCM cache file.
+  // 各播放台独立管理，每份 PCM 缓存只允许一个写入者。
   const jobs = new Map<string, Promise<boolean>>()
   const convert = async (id: string) => !(await api.send({ type: 'convert', id }))
   const handoff = audioHandoff(
@@ -224,8 +222,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     stall = 0,
     startupUntil = 0,
     timeout = 15000
-  // Live playlists slide out of the server window during an outage. Once
-  // HLS tears down its MediaSource we need a new manifest at the live edge.
+  // 断网后直播列表可能滑出服务端窗口，HLS 销毁媒体源后须从直播边缘重取清单。
   let openLive: (() => void) | undefined
   let retryManifest: (() => void) | undefined
   function resumeLive() {
@@ -255,7 +252,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       reconnect = 0
       if (token !== session || !playing) return
       const loader = streamInfo(media)
-      // load() would detach the MediaSource and invalidate its blob URL.
+      // load() 会分离媒体源并使对象网址失效。
       if (loader) {
         loader.stopLoad()
         loader.startLoad(live ? -1 : desired)
@@ -266,8 +263,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     return true
   }
   function monitor(startup = false) {
-    // A large ID3 block can take longer than one idle interval to stream.
-    // Bound the extension even when a server drip-feeds undecodable data.
+    // 大块 ID3 数据可能超过一个空闲周期。限制延期，防止服务端持续发送无法解码的零星数据。
     if (startup) startupUntil = performance.now() + Math.min(timeout * 4, 120000)
     clearTimeout(stall)
     if (network && playing && !reconnect)
@@ -330,8 +326,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     )
       return
     if (liveStream(media) || media.seeking) return
-    // After a remote seek, let the current decoder build a short reserve
-    // before competing for bandwidth. Always leave time for the next deck.
+    // 远程跳转后先为当前解码器留出短缓冲，再分配带宽，确保下一台仍有时间准备。
     if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
     handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote, plan.duration)
     if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers, plan.fadeOffset)
@@ -414,7 +409,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (!isVideo || ctx.state !== 'running') await ctx.resume()
       if (token !== session || pcm.busy() || !playing || waitingOutput) return
       if (media.readyState >= 1 && rejectExcerpt()) return
-      // Paused items may have failed to preload before the first play.
+      // 暂停项在首次播放前可能预载失败。
       if (media.error && !network) return void handleMediaError()
       await media.play()
     } catch (e) {
@@ -422,8 +417,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         report('failed', '无法播放当前媒体')
     }
   }
-  // Detaching or obscuring an MV can pause Chromium even after playback
-  // started. A connected but hidden PiP source can also stall on canplay.
+  // 移除或遮挡 MV 可能导致 Chromium 暂停，隐藏的画中画源即使已连接也可能停在可播事件。
   let pictureRetry = -1
   let pictureCheck = 0
   function resumeDetached() {
@@ -498,8 +492,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         return
       }
       element.src = result
-      // Clear the failed decoder before a device-ready notification
-      // can try to play the previous URL again.
+      // 设备就绪前清除失败的解码器，防止重播旧地址。
       element.load()
       if (playing && !waitingOutput) void play()
       return
@@ -521,8 +514,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (device === 'native' || !('setSinkId' in ctx)) return
       const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
       const key = route
-      // Chromium skips a request for the already selected sink. Queue both
-      // operations together so a later route change always takes precedence.
+      // Chromium 跳过已选设备的请求。将两次操作一起入队，确保后续路由优先。
       try {
         await Promise.all([output.setSinkId({ type: 'none' }), output.setSinkId(device)])
       } catch (error) {
@@ -534,7 +526,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   function apply(s: State) {
     mixer.update(s)
     system.update(s)
-    // Keep the browser decoder dormant while the main process owns the clock.
+    // 主进程掌管时钟时暂停浏览器解码器。
     if (s.mePlayback) s = { ...s, playing: false, deferred: true }
     practice=s.tools
     const p = s.prefs,
@@ -581,8 +573,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const hls = !s.actualSource && (track?.format === 'M3U8' || !!dash || (track?.source === 'ME' && !track.video))
     if (!changed && dash && s.biliDelivery?.transport === 'DASH') switchDash(media, p.mvQuality)
     isVideo = !!track?.video
-    // An already buffered source can stay paused without firing canplay
-    // again. Check once after the opener has attached the new PiP session.
+    // 已缓冲的暂停源可能不再触发可播事件，画中画会话挂接后补查一次。
     if (changed || start || !playing) {
       clearTimeout(pictureCheck)
       if (isVideo && playing) {
@@ -601,11 +592,9 @@ export function attachAudio(notify: (c: Clock) => void) {
     const mixing = !live && p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const queued = s.next && s.tracks[s.next]
     const repeat = isSingleRepeat(s) && s.next === track?.id
-    // Media requests use the queue ID. Timing and transport checks must use
-    // the version actually playing, including a recovered or upgraded source.
+    // 媒体请求使用队列编号。时序和传输检查使用实际播放版本，包括恢复或升级后的来源。
     const upcoming = (repeat && s.actualRecording) || queued
-    // Manual skips can reuse a prepared local file. Remote media still wait
-    // for the tail window and are only promoted by the end event.
+    // 手动切歌可复用本地预载，在线资源仍须等待尾段且仅在结束事件时切换。
     const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
       s.next !== track?.id && !!track && !track.video &&
       practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
@@ -627,9 +616,8 @@ export function attachAudio(notify: (c: Clock) => void) {
             mode: p.transition,
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             fadeOffset: repeat ? repeatFadeOffset(s) : 0,
-            // A staged switch starts before the new recording owns the mix
-            // observer. A subsequent seek may leave only the spare's full
-            // response to measure. Give it the normal AutoMix lead time.
+            // 分阶段切换时新录音尚未接管混音观察器。跳转后可能仅有备用台的完整响应可供分析，
+            // 须保留正常的 AutoMix 提前量。
             analysisPreload: p.transition === 'automix' ||
               (repeat && p.transition === 'crossfade' && !!s.handoff && !s.repeatFade &&
                 p.speed === 1 && !upcoming.restricted && !upcoming.noDownload && !s.lxPlayback?.used),
@@ -641,13 +629,11 @@ export function attachAudio(notify: (c: Clock) => void) {
           }
         : undefined
     handoff.neural(advance?.smart && s.time < advance.smart.exit ? s.autoMix : undefined, p)
-    // An edit can replace the candidate before the new remote preload window.
-    // Release the superseded decoder immediately, even while seeking.
+    // 队列编辑可能在远程预载前替换候选，即使正在跳转也立即释放过期解码器。
     if (handoff.blending() && (p.transition !== 'automix' || p.speed !== 1 || fx.tape || !mixing || s.stopping))
       handoff.stopOverlap()
     if (s.tools?.sleepId && !s.nextKey) handoff.stopOverlap()
-    // Dropping a partially loaded online deck on pause can make Chromium
-    // resume from a byte range, leaving AutoMix without a complete input.
+    // 暂停时丢弃未载完的在线播放台，可能导致 Chromium 分段续传，使 AutoMix 缺少完整输入。
     if (advance) handoff.retain(advance.key, advance.id, p.autoSwitch)
     else if (
       !changed && !playing && mixing && p.transition === 'automix' && !s.stopping &&
@@ -676,8 +662,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (!next) endStream(media)
       clockFloor = 0
       if (next) {
-        // The handover publishes the incoming media time before latency compensation.
-        // Do not report an earlier timestamp while the effect pipeline catches up.
+        // 交接先公布未补偿延迟的媒体时间。效果链追赶期间不能上报更早的时间。
         clockFloor = promoted ? s.time : Math.max(media.currentTime, s.time)
         media.onprogress =
           media.onwaiting =
@@ -715,8 +700,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             () => session === token && playing && !waitingOutput,
             () => {
               if (session !== token) return
-              // A failed paused manifest leaves a detached MediaSource. Only
-              // reconnect on explicit play, never skip or retry while idle.
+              // 暂停时清单失败会分离媒体源，等明确播放时再连接，空闲时不重试或跳歌。
               if (!playing) {
                 if (!live) retryManifest = attach
                 return
@@ -758,7 +742,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (target !== device) void routeTo(target)
     else if (target === 'native' && tap && ((changed && !next) || start || !playing))
       tap.port.postMessage(playing ? pcmSession : -1)
-    // Keep pause ramps independent of track fades and gapless source swaps.
+    // 暂停渐变独立于曲目淡化和无缝换源。
     const smooth =
       p.smoothPause &&
       !s.tools?.sleepResult &&
@@ -793,8 +777,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       } else if (!pauseTimer) media.pause()
     } else if (!next && (start || changed)) {
       if (!changed && !reopen && media.error && network && !live) {
-        // Chromium can reuse a failed paused response on load(). Keep the
-        // session and playhead, but give this retry a fresh resource URL.
+        // Chromium 可能复用暂停时失败的响应。重试保留会话与进度，换用新的资源地址。
         if (media.src.startsWith('light://media/')) {
           const address = new URL(media.src)
           address.searchParams.set('resume', String(outputEpoch))
@@ -815,13 +798,12 @@ export function attachAudio(notify: (c: Clock) => void) {
       0.018
     )
     eq.forEach((b, i) => b.gain.setTargetAtTime(fx.parametric ? 0 : fx.eq[i], ctx.currentTime, 0.015))
-    // End stops are true bypasses, even at 96/192 kHz.
+    // 即使采样率为 96 或 192 kHz，两个端点也完全旁路。
     glide(ctx, high.frequency, fx.high <= 20 ? 0 : fx.high)
     glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
     balance(fx)
     if (playing && !reopen && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
-    // Start the following local read without waiting for the playing event
-    // or the 40 ms clock. Network and device handoffs keep their own timing.
+    // 立即读取下一份本地文件，无需等待开始播放事件或 40 毫秒时钟，网络与设备交接各按原时序执行。
     if (
       changed && advance?.mode === 'normal' && p.output === 'browser' &&
       !network && !hls && !advance.remote && !advance.hls && !waitingOutput &&

@@ -27,8 +27,7 @@ async function inspectLyric(path: string, receipt?: Receipt) {
   return snapshot
 }
 
-// Older downloads recorded the main lyric format only. Never glob the song
-// prefix or accept arbitrary readable subtitle extensions as download outputs.
+// 旧下载只记录主歌词格式。不得按歌曲前缀通配，也不得把任意可读字幕扩展名视为下载产物。
 const legacySuffixes = ['lrc', ...lyricExtensions.flatMap((ext) => ['trans.' + ext, 'roma.' + ext])]
 
 export async function planLyricRemoval(lib: Source, parents: Job[]) {
@@ -44,8 +43,7 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
       suffix: string
     }
   >()
-  // Do not consume a standalone lyric job or a different recording sharing the
-  // stem. At execution time only successfully trashed parents stop protecting it.
+  // 保留独立歌词任务和同主文件名的其他录音，执行时仅已成功移入回收站的父项不再提供保护。
   function protectedFiles(removed?: Set<string>) {
     const files = new Set<string>()
     const stems = new Set<string>()
@@ -152,7 +150,7 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
         moved++
         kept--
       } catch {
-        // Never permanently delete a companion when the OS trash is unavailable.
+        // 系统回收站不可用时不得永久删除伴随文件。
       }
     }
     if (mask & 8)

@@ -35,8 +35,7 @@ export async function globalInfo(id: string, signal: AbortSignal) {
 }
 export class MissingKugouCommentId extends Error {}
 
-// The current comment pool is keyed by the complete collection ID. Even
-// when a specialid exists it can point to a different, empty comment pool.
+// 当前评论池按完整合集 ID 定位，已有 specialid 也可能指向另一个空评论池。
 export const globalPool = (id: string) => collectionId(id) && /^collection_\d+_\d+_\d+_\d+$/.test(id)
 async function specialInfo(special: string, signal: AbortSignal) {
   if (!/^[1-9]\d{0,15}$/.test(special) || !Number.isSafeInteger(Number(special))) throw Error('schema id')
@@ -60,11 +59,10 @@ export async function commentPlaylistId(id: string, signal: AbortSignal) {
   }
   const row = await globalInfo(id, signal)
   if (globalPool(id)) return id
-  // Short legacy collection aliases still need a verified numeric mapping.
+  // 旧版合集短别名仍需核验数字映射。
   let value = row.specialid
   if (value == null || value === 0 || value === '0' || value === '') {
-    // Some published lists only expose the mapping in the public v5 metadata.
-    // An owner's private list number is never a comment ID.
+    // 部分公开歌单仅在 v5 公开元数据中提供映射，所有者的私有列表编号不能用作评论 ID。
     const info = await get(
       'https://mobiles.kugou.com/api/v5/special/info_v2?specialid=0&global_specialid=' +
         encodeURIComponent(id) + '&srcappid=2919',
@@ -120,7 +118,7 @@ export function playlistInfo(id: string, signal: AbortSignal) {
     )
     .catch(async (error) => {
       signal.throwIfAborted()
-      // Short global IDs from older directories may only have v5 metadata.
+      // 旧目录的短全局 ID 可能只有 v5 元数据。
       if (!(error instanceof Error) || error.message !== 'schema') throw error
       const r = await get(
         'https://mobiles.kugou.com/api/v5/special/info_v2?specialid=0&global_specialid=' +

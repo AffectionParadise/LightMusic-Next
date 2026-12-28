@@ -16,7 +16,7 @@ function atom(name: string, data: Buffer, extended = false) {
 }
 function art(data: Buffer) {
   const tag = Buffer.alloc(8)
-  tag.writeUInt32BE(13) // incorrect JPEG label on the PNG payload
+  tag.writeUInt32BE(13) // PNG 数据被错误标记成 JPEG。
   return atom('data', Buffer.concat([tag, data]))
 }
 it.each([true, false])(

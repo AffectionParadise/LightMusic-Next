@@ -1,5 +1,4 @@
-// Windows 11 integration. Only control the Electron test HWND. Neither the
-// audio stream nor the accessibility tree leaves the test processes.
+// Windows 11 集成测试。只控制 Electron 测试 HWND，音频流和无障碍树均不离开测试进程。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
@@ -21,8 +20,7 @@ const getAttribute = koffi
   .func('int __stdcall DwmGetWindowAttribute(intptr_t,uint32,void *,uint32)')
 const getDpi = koffi.load('user32.dll').func('uint32 __stdcall GetDpiForWindow(intptr_t)')
 
-// Read real control names from Windows UI Automation, then synthesize a
-// single utterance in memory. Never start a global reader or use speakers.
+// 由 Windows UI 自动化读取真实控件名称，再在内存中合成一次语音。禁止启动全局读屏器或使用扬声器。
 function readControls(handle, pid, expected) {
   const script = `
     $ErrorActionPreference='Stop'
@@ -173,7 +171,7 @@ try {
   await w.waitForFunction(() => document.activeElement.matches('footer .open-cover'))
   await at.getByText(/试着自己播放另一首歌/).waitFor()
   await checkDescription('button', '打开播放页', /试着自己播放另一首歌.*Esc 收起指南/)
-  // Keep keyboard focus visible as the expanded list moves into a scroller.
+  // 展开列表进入滚动区时保持键盘焦点可见。
   await at.locator('summary').press('Enter')
   const shortcut = at.locator('details[open] button')
   await shortcut.focus()
@@ -278,7 +276,7 @@ try {
     assert.ok(await focused())
     const win = await app.browserWindow(w)
     try {
-      // Background audio can keep document.hidden false even while minimized.
+      // 后台音频可能让最小化后的 document.hidden 仍为假。
       await win.evaluate((win) => win.minimize())
       assert.ok(await win.evaluate((win) => win.isMinimized()))
       await new Promise((resolve) => setTimeout(resolve, 600))
@@ -302,8 +300,7 @@ try {
     await checkDisplayGestures({ ...checks, hotplugOnly })
   }
   const crossed = await checkDisplays(checks)
-  // Keep the same renderer, playback clock and target while changing both
-  // scale and viewport. This emulates renderer metrics only, not a monitor.
+  // 切换缩放和视口时保持渲染进程、播放时钟及目标不变。仅模拟渲染参数，未模拟显示器。
   for (const [width, height, scale, compact = width < 844] of [
     [1100, 740, 1],
     [1100, 740, 1.5],

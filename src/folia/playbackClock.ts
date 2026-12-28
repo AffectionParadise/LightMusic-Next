@@ -9,8 +9,7 @@ type Sample = {
 
 export const predictionLimit = 0.35
 
-// Playing expresses intent. A busy endpoint can keep sending the same media
-// position with new timestamps. Only extrapolate a continuous, advancing clock.
+// 播放状态只表达意图。设备繁忙时可能只更新时间戳，仅在媒体时钟连续前进时外推。
 export function canPredict(previous: Sample | undefined, sample: Sample) {
   if (
     !previous ||
@@ -22,12 +21,11 @@ export function canPredict(previous: Sample | undefined, sample: Sample) {
     return false
   const elapsed = (sample.sent - previous.sent) / 1000
   const step = (sample.time - previous.time) / sample.speed
-  // Allow one 40 ms reporting interval for scheduling jitter. A seek is an
-  // exact anchor until the next media sample confirms motion in the new range.
+  // 容许一个上报周期（40 毫秒）的调度抖动。跳转后保持精确位置，直至新采样确认前进。
   return elapsed >= 0 && step > 0 && step <= Math.min(predictionLimit, elapsed + 0.04)
 }
 
-// A seek can move across the whole song. Keep ordinary frames constant time.
+// 跳转可能跨越整首歌，普通帧仍须保持常数时间开销。
 export function beatLevel(beats: number[], time: number, cursor: { index: number }) {
   let i = cursor.index
   if (i < 0 || i >= beats.length || beats[i] > time || beats[i + 1] <= time) {

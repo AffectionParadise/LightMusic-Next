@@ -1,8 +1,7 @@
 import { dynamicModels, roomAreas, roomWidths, type ViperSettings } from '../../../shared/viper'
 import headphoneModel from './headphoneModel.json' with { type: 'json' }
 
-// Normalized biquad coefficients [b0, b1, b2, a1, a2]. Calculate at the actual
-// processing rate, not the source rate or a requested output device rate.
+// 归一化双二阶系数 [b0,b1,b2,a1,a2] 按实际处理采样率计算。
 function tone(
   rate: number,
   hz: number,
@@ -39,7 +38,7 @@ export type ViperTone = Pick<
   'viperReference' | 'viperBass' | 'viperBassMode' | 'viperBassHz' | 'viperClarity' | 'viperClarityMode'
 >
 
-// The response preview uses these same filters even when processing is bypassed.
+// 即使旁路也使用相同滤波器预览响应。
 export function viperFilters(p: ViperTone, rate: number) {
   const { viperBassMode: bass, viperClarityMode: clarity } = p
   const sub = bass === 'subwoofer'
@@ -48,8 +47,7 @@ export function viperFilters(p: ViperTone, rate: number) {
   const detail = clarity === 'xhifi'
   const air = clarity === 'ozone'
   const calibrated = p.viperReference
-  // 2.3.4 concentrates the low shelf below the nominal turnover and uses
-  // a much higher, shallower upper shelf. Keep the custom styles independent.
+  // 2.3.4 的低架集中在标称转折点下方，高架更高且更缓。自定义样式独立处理。
   const bassHz = calibrated && bass === 'natural' ? p.viperBassHz * 0.8 : p.viperBassHz
   const high = calibrated && (air || clarity === 'natural')
   const treble = air ? 8200 : 6900 - p.viperClarity * 90
@@ -72,8 +70,7 @@ export function viperFilters(p: ViperTone, rate: number) {
   }
 }
 
-// Low-pass for the measured high-frequency roll-off. Cap the corner
-// relative to Nyquist when the OS chooses a lower context sample rate.
+// 低通拟合实测高频衰减。系统选择较低采样率时按奈奎斯特频率限制转折点。
 function rolloff(rate: number, hz: number, mix = 1) {
   const t = Math.tan(Math.PI * Math.min(0.44, hz / rate))
   const a = 1 / (1 + Math.SQRT2 * t + t * t)
@@ -83,9 +80,8 @@ function rolloff(rate: number, hz: number, mix = 1) {
   return [1 + mix * (b - 1), d + mix * (2 * b - d), e + mix * (b - e), d, e]
 }
 
-// Contours fitted at the 40% bass setting. Each row holds the shelf
-// corner and boost, lower-mid correction and a second presence band.
-// Cap extrapolation above the measured range to protect playback headroom.
+// 按低音 40% 的实测曲线拟合。每行含架式转折频率与增益、中低频校正和第二临场频带。
+// 限制测量范围外的外推以保留余量。
 const monitorShapes: Record<string, number[]> = {
   model1: [42, 9, 100, 0.6, 1000, 0],
   model2: [48, 10, 110, 1.5, 1000, 0],
@@ -108,8 +104,7 @@ const monitorShapes: Record<string, number[]> = {
   model19: [124, 13, 240, 0.5, 650, 2]
 }
 
-// Only stable, low-order filters are fitted to the measured response.
-// Never feed sampled driver output or a driver-specific IR into the player.
+// 仅用稳定低阶滤波器拟合响应，不向播放器输入驱动采样或专用脉冲响应。
 function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c: number[]) {
   let trim = 0
   const filter = (hz: number, db: number, kind: 'low' | 'high' | 'bell', q?: number) => {
@@ -156,7 +151,7 @@ function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c
     filter(2300, 1.4 * f, 'bell', 0.6)
   }
   if (p.viperEq) {
-    // Compensate spectral tilt without changing a uniform EQ curve.
+    // 补偿频谱倾斜，保持均匀均衡曲线不变。
     const slope = p.viperBands[9] - p.viperBands[4]
     filter(5400, -0.49 * slope, 'low')
     filter(10500, 0.3 * (p.viperBands[8] - p.viperBands[6]), 'bell', 1.1)
@@ -175,15 +170,13 @@ function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c
   return trim
 }
 
-// Models fitted from independent broadband measurements. Decode on the
-// control thread and reuse the current pair through unrelated edits.
+// 按独立宽带测量拟合模型。控制线程负责解码，无关编辑复用当前一对模型。
 let cachedPhones: { key: string; lead: number; ears: Float32Array[] } | undefined
 
 function headphonePlan(name: string, rate: number, aligned: boolean) {
   const model = headphoneModel[name as keyof typeof headphoneModel]
   if (!model) return null
-  // Near has a short, energetic precursor. Shifting its phase to make it
-  // causal audibly changes the direct path. Spend 2.67 ms in both modes.
+  // 近场模式有短而强的前导响应，移动相位会明显改变直达声，两种模式均预留 2.67 毫秒。
   const lead = aligned || !model.causal.length ? model.lead : 0
   const key = [name, rate, lead].join('/')
   if (cachedPhones?.key === key) return cachedPhones
@@ -202,8 +195,7 @@ function headphonePlan(name: string, rate: number, aligned: boolean) {
       }
     }
     if (ratio === 1) return h
-    // Anchor the direct impulse exactly. Resample its reflections with
-    // a band-limited kernel, leaving ultrasonic content on the dry path.
+    // 精确锚定直达脉冲，限带重采样反射，干声保留超声成分。
     const direct = h[lead]
     h[lead] = 0
     const cutoff = Math.min(1, ratio)
@@ -224,12 +216,10 @@ function headphonePlan(name: string, rate: number, aligned: boolean) {
   return (cachedPhones = { key, lead: offset, ears })
 }
 
-// The optional graphic EQ gets its own state. Crossfade whole banks on
-// edits, so moving a pole never interpolates an unstable denominator.
+// 可选图示均衡独立保存状态，编辑时整组交叉淡化，避免移动极点时分母插值失稳。
 function voicing(p: ViperSettings & { mono: boolean }, rate: number) {
   const c: number[] = []
-  // Match the public EqualizerSurface preview: first level as broadband
-  // gain, then relative high shelves. A uniform curve stays perfectly flat.
+  // 匹配公开的 EqualizerSurface 预览，首段为宽带增益，随后叠加相对高架，均匀曲线保持平坦。
   const trim = p.viperReference ? referenceResponse(p, rate, c) : 0
   const gain = 10 ** (((p.viperEq ? p.viperBands[0] : 0) + trim) / 20)
   if (p.viperEq) {
@@ -261,8 +251,7 @@ function roomPlan(p: ViperSettings, rate: number, mono: boolean) {
     }
   const area = roomAreas[Math.round(p.viperArea)],
     width = roomWidths[Math.round(p.viperRoomWidth)]
-  // Derive the mean path length and the early arrival spread separately.
-  // None of the tank return gains can reach unity.
+  // 分别推导平均路径长度和早期反射时间分布，所有混响返回增益均须小于一。
   const scale = 0.01 + Math.sqrt(area) / 540
   const spread = width / 36
   const delays = [0.73, 0.93 + 0.08 * spread, 1.11, 1.27 + 0.16 * spread].map((f) =>
@@ -280,9 +269,7 @@ function roomPlan(p: ViperSettings, rate: number, mono: boolean) {
   }
 }
 
-// Optional matching of the measured 48 kHz direct peak. The shared
-// 128-frame guard already supplies part of the driver's base latency.
-// Pure bass, EQ and headphone processing add independent delays.
+// 可选匹配实测 48 kHz 直达峰。共享的 128 帧保护已提供部分基础延迟，纯低音、均衡和耳机处理另计延迟。
 function referenceDelay(p: ViperSettings, rate: number, phones: boolean) {
   const vhs = p.viperRoom === 'near' ? 3712 : p.viperRoom === 'studio' ? 4607 : 3584
   const frames =
@@ -315,18 +302,14 @@ export function viperPlan(
   const balance = spatial(p.viperBalance / 100)
   const bank = voicing(p, rate)
   const verb = roomPlan(p, rate, p.mono)
-  // Both wet buses are in series. Reserve headroom before the shared
-  // peak guard instead of letting feedback repeatedly drive the ceiling.
+  // 两个湿声总线串联，在共享峰值保护前预留余量，避免反馈反复触顶。
   const layers = (p.reverb ?? 0) / 75 + (p.echo ?? 0)
   const stacked = !!verb && verb.wet > 0 && layers > 0
-  // RMS build-up of a recirculating signal is proportional to
-  // 1 / sqrt(1 - feedback²). Normalize at the smallest reference room,
-  // then bound the correction so a very wet stack cannot mute the track.
+  // 循环信号均方根与 1/√(1−反馈²) 成正比。以最小参考房间归一化，限制校正幅度以免湿声叠加导致静音。
   const buildup = stacked && reference ? Math.sqrt(0.51 / (1 - verb.feedback ** 2)) : 1
   const reserve = stacked ? Math.min(16, 20 * Math.log10(1 + layers * verb.wet * 0.72 * buildup)) : 0
   const width = spatial(p.viperSurround * 0.004)
-  // The nine panel positions pair widths 120…200 with depths 200…800.
-  // Keep continuous control below the first pair, down to true bypass.
+  // 面板九档将宽度 120 至 200 与深度 200 至 800 配对，首档以下连续过渡至完全旁路。
   const field = spatial(p.viperField / 100)
   const depth = field < 0.2 ? field * 1.25 : (50 + field * 750) / 800
   const center = spatial(p.viperCenter)
@@ -391,8 +374,7 @@ export function viperPlan(
     detail: p.viperClarityMode === 'xhifi' ? p.viperClarity / 8 : 0,
     exciter: p.viperExciter / (reference ? 1750 : 100),
     ozone: !reference && p.viperClarityMode === 'ozone' ? p.viperClarity / 16 : 0,
-    // The panel's nominal on position measures as dry in 2.3.4. Keep
-    // adjustable saturation above it with a continuous knee.
+    // 2.3.4 标称开启档实测为干声，更高档以连续拐点调节饱和度。
     tube:
       (p.viperTube / 100) * (reference ? 0.0005 + 0.9995 * Math.max(0, p.viperTube / 50 - 1) ** 1.25 : 1),
     analog: p.viperAnalog / 100,
@@ -404,9 +386,7 @@ export function viperPlan(
     monoBass,
     center: (linear(center) - 1) * (reference && field ? 0.13 : 1),
     delay: (p.viperDelay * rate) / 1000,
-    // Interpret the six profile values as two spectral splits, two
-    // detector times and two dynamic weights. The legacy three choices
-    // retain their response for existing saved profiles.
+    // 六个配置值分别表示两个分频点、两种检测时间和两个动态权重。旧配置保留原三档响应。
     dynamicPole: pole(
       reference && model
         ? 35
@@ -436,8 +416,7 @@ export function viperPlan(
     threshold: p.viperThreshold,
     attack: time(p.viperAttack),
     release: time(p.viperRelease),
-    // Even a single resonant tank can exhaust the full-scale margin.
-    // Keep its nominal gain and catch only the peaks in the final guard.
+    // 单个共振腔也可能用尽满幅余量，保持标称增益，仅由末端保护拦截峰值。
     ceiling: linear(Math.min(p.viperCeiling, stacked ? -1.5 : verb?.wet ? -0.5 : 0)),
     trim: linear(p.viperTrim - reserve)
   }

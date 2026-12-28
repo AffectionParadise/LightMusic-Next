@@ -1,4 +1,4 @@
-// Ensure automated runs can render and exchange IPC without foreground windows.
+// 确保无前台窗口时自动测试仍能渲染并收发 IPC。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

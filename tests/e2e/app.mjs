@@ -70,8 +70,7 @@ try {
   const styles = ['ground', 'above', 'line', 'curve', 'hill', 'wave', 'mirrorHill', 'mirrorWave']
   for (const spectrumType of styles) {
     await send({ type: 'settings', patch: { spectrumType } })
-    // The analyser is attached when the canvas first intersects the window.
-    // Wait for two paint frames and real pixels instead of assuming a fixed device refresh rate.
+    // 画布首次进入窗口时才连接分析器。等待两帧绘制和真实像素，避免假定固定刷新率。
     await w.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     )
@@ -154,8 +153,7 @@ try {
   }
   await click('下一首')
   await peak(880)
-  // Keep the 18-second 880 Hz fixture selected through the settings tour
-  // and stage changes, even when the UI takes longer than one track.
+  // 即使操作超过一首歌的时长，浏览设置和切换舞台期间也要保持选中 18 秒的 880 Hz 样本。
   const styleTrack = (await read()).current
   if (process.argv.includes('--styles')) await send({ type: 'settings', patch: { mode: 101 } })
   console.log('audio 880Hz, pause and seek passed')
@@ -292,8 +290,7 @@ try {
       await w.waitForTimeout(style.id.includes('go-code') ? 2800 : 1250)
       const activeFrame = w.frames().find(stageFrame)
       assert.ok(activeFrame)
-      // A lazy renderer may still be mounting on a cold start. Keep the same
-      // content and error assertions and give it a bounded number of frames.
+      // 冷启动时延迟加载的渲染器可能仍在挂载。保留内容和错误断言，限定等待帧数。
       const inspectStage = async () => {
         const details = await activeFrame.evaluate(() => ({
           canvas: [...document.querySelectorAll('canvas')].map((c) => [c.width, c.height]),

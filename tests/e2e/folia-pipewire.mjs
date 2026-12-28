@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Windows can exercise the Linux panel and its failure states using a
-// synthetic state. This test deliberately never starts a device probe.
+// Windows 可用合成状态验证 Linux 面板及失败态。此测试刻意不启动设备探测。
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-pipewire-ui-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE

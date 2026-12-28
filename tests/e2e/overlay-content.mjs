@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Seed content normally supplied by remote sources without contacting them.
-// All views use the two real test tracks and their embedded covers.
+// 本地填入通常由远端提供的内容，不连接来源。所有视图使用两首真实测试曲目和内嵌封面。
 export async function testOverlayContent({ app, w, read, click, modes, audit, open }) {
   const state = await read()
   await app.evaluate(({ ipcMain }, tracks) => {
@@ -168,8 +167,7 @@ export async function testOverlayContent({ app, w, read, click, modes, audit, op
     await close('.popup-menu')
     await close(dialog)
   }
-  // Exercise a compact English layout, including a remaining page and an
-  // embedded quote. This is the last view in the isolated test window.
+  // 验证紧凑英文布局，含剩余分页与嵌套引用。这是隔离测试窗口的最后一个视图。
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en' } }))
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().endsWith('#main'))

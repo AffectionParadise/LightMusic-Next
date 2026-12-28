@@ -49,7 +49,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Keep the arrow independent of the selected title, including unbroken names. */
+/* 箭头独立于已选标题，兼容无法断行的长名称。 */
 @supports (appearance: base-select) {
   .catalogue-filters .catalogue-field select:not([multiple]) {
     position: relative;
@@ -132,7 +132,7 @@
   transition: none;
 }
 
-/* Match the existing secondary track and the inset of the primary row.
+/* 对齐现有次级轨道和主行内缩，滚动留白归结果区，避免增加层级间距。 */
    Scroll padding belongs to the results, not the space between levels. */
 .discover-page:has(.catalogue-scroll[data-source-section]) .browse-nav {
   margin-bottom: 12px;
@@ -149,7 +149,7 @@
   margin-bottom: 0;
 }
 
-/* A navigation group owns a whole line. Keeping each track intact lets the
+/* 每组导航独占一行，保持整条轨道以便各尺寸共用指示器和方向键导航。 */
    same indicator and arrow-key navigation work at every window width. */
 .catalogue-field.field-wide:has(> .segment-nav) {
   flex-basis: 100%;

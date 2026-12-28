@@ -12,7 +12,7 @@ export type RankOptions = {
   phonetic?: (title: string) => string
 }
 
-// Retained as an offline control and independent rollback path.
+// 保留作离线对照及独立回退路径。
 const normalize = (s: string) =>
   s
     .slice(0, 512)
@@ -80,7 +80,7 @@ function recordingGroups<T extends Hit>(rows: Ranked<T>[]) {
       ? t.credits.slice(0, 32).map((c) => norm(c.name))
       : splitArtists(t.artist)
     if (!names.length || !names.every(knownArtist)) continue
-    // Keep all qualifiers and punctuation. Never group by a relaxed title key.
+    // 保留全部限定词和标点，禁止按宽松标题键分组。
     const key = JSON.stringify([norm(t.title), names.sort(), norm(t.album)])
     const bucket = buckets.get(key)
     if (bucket) bucket.push(row)
@@ -107,8 +107,7 @@ function recordingGroups<T extends Hit>(rows: Ranked<T>[]) {
   return groups
 }
 
-// The first representative always keeps its own provider and identity. Deferred
-// rows are reinserted in their original relative order, even when all are copies.
+// 首个代表项始终保留自身来源和身份。延后项按原相对顺序插回，即使全为副本。
 function diversify<T extends Hit>(rows: Ranked<T>[], pinned: Ranked<T>[], k?: number) {
   const slots = 5 - pinned.length
   if (slots <= 0 || rows.length < 2) return rows
@@ -147,7 +146,7 @@ function diversify<T extends Hit>(rows: Ranked<T>[], pinned: Ranked<T>[], k?: nu
 
 const neutral: SearchEvidence = { grade: 4, evidence: 7, coverage: 0, reason: 'unranked' }
 
-// Construct once per lookup, never retain user text across requests.
+// 每次查找只构建一次，用户文本不跨请求保留。
 export function createRanker(
   term: string,
   aggregate: boolean,
@@ -184,8 +183,7 @@ export function createRanker(
     }
     if (enabled) {
       if (fallback && !entries.some((e) => !e.scope && e.match.grade <= 1)) {
-        // No preference between homophones or competing corrections. Keep
-        // multiple providers of the same literal title eligible together.
+        // 同音词或多个纠错方案不分优先级，相同原始标题可同时保留多个来源。
         const matches: [Ranked<T>, SearchEvidence][] = []
         const titles = new Set<string>()
         for (const entry of entries) {

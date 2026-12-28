@@ -1,9 +1,7 @@
 import type { Local } from '../../shared/model'
 import { firstParty } from '../../shared/sources'
 
-// Folia 0.8.6 sources/lxmusic/client/lxCounterparts.ts. Preserve source
-// identity and permissions by pointing back to the real library track.
-// Neither the batch nor the ID converter invokes an LX script.
+// 参考 Folia 0.8.6 的 sources/lxmusic/client/lxCounterparts.ts。回指真实曲库曲目以保留身份和权限，批处理及 ID 转换均不调用 LX 脚本。
 const platformsBySource = new Map([['NC','wy'],['QQ','tx'],['KG','kg']])
 const numeric = /^[1-9]\d{0,19}$/
 function text(value: unknown) {
@@ -18,7 +16,7 @@ export function lxSources(platforms: readonly string[]) {
 export function lxIdentity(source:string, id:string, publicId='') {
   if (source === 'NC' && numeric.test(id)) return 'wy:' + id
   if (source === 'KG' && /^[a-f\d]{32}$/i.test(id)) return 'kg:' + id.toLowerCase()
-  // A bare numeric QQ catalogue ID is not evidence of a song MID.
+  // 仅凭 QQ 数字目录 ID 无法确认歌曲 MID。
   if (source === 'QQ' && /^[a-z\d]{8,32}$/i.test(id) &&
       (/[a-z]/i.test(id) || (publicId !== id && numeric.test(publicId)))) return 'tx:' + id
 }

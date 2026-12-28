@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 
-// Aggregate performance data only. No media, lyric text or source URLs leave the page.
+// 只汇总性能数据。媒体、歌词文字和来源网址均不离开页面。
 async function observe(w, seconds, together, until = 0) {
   if (!process.argv.includes('--pulse')) return sampleFrames(w, seconds, together, until, false)
-  // Compare independent renderer and host timers without IPC on each tick.
-  // A late timer is evidence of scheduling delay, not a cause by itself.
+  // 比较渲染进程和宿主的独立计时器，避免逐次 IPC。计时器迟到能表明调度延迟，无法单独说明原因。
   const host = []
   let last = Date.now()
   const pulse = setInterval(() => {
@@ -142,8 +141,7 @@ async function sampleFrames(w, seconds, together, until, monitor) {
         const ms = now - before
         if (before) {
           frames.push(ms)
-          // Include the interval spanning the target even if the next
-          // decoder sample lands past the end of the window.
+          // 即使下一次解码采样超出窗口末尾，也应纳入跨越目标的间隔。
           for (const window of windows) {
             if (t < window.at - 0.3 || t - ms / 1000 > window.at + 0.3) continue
             window.count++
@@ -186,7 +184,7 @@ async function sampleFrames(w, seconds, together, until, monitor) {
               if (Math.abs(parseFloat(value) - parseFloat(b.style.getPropertyValue('--progress'))) > 0.01)
                 wrong++
             } else if (current || b) {
-              // Different widths can split a long word at different places.
+              // 不同宽度下长词的断行位置可能不同。
               unpaired++
               if (!current || !b) wrong++
             }
@@ -272,8 +270,7 @@ export async function wholeSong({ ids, w, play, send, seek, open, state }) {
   for (const sample of r.windows) assert.ok(sample.count > 0, 'No frames near ' + sample.at)
 }
 
-// Keep tracing out of whole-song timings. The same observer records a short
-// interval and marks the end of each slow callback on Chromium's own clock.
+// 完整曲目计时不启用跟踪。另由同一观察器记录短区间，使用 Chromium 自身时钟标记各次慢回调结束。
 export async function probeSong(runner, at) {
   const { ids, w, play, send, seek, open } = runner
   const { s } = await play(ids[0])
@@ -293,8 +290,7 @@ export async function probeSong(runner, at) {
   }, rolling)
 }
 
-// Exercise the same seek path as the controls without fetching application
-// snapshots in the hot loop. Both readers must follow the decoder on every jump.
+// 沿用控件的跳转路径，不在高频循环中请求应用快照。每次跳转两个阅读器都应跟随解码器。
 export async function repeatedSeeks({ ids, w, play, seek, open, state }) {
   const { target, s, anchor } = await play(ids[0])
   assert.ok(target && target.startTime > 21 && target.startTime + 12 < s.duration)
@@ -355,8 +351,7 @@ export async function repeatedSeeks({ ids, w, play, seek, open, state }) {
   assert.equal(stats.wrong, 0)
 }
 
-// A single child-list edit used to invalidate almost all of main through
-// unrelated :has() selectors. Check affected nodes independently of CPU speed.
+// 过去一次子列表修改会因无关的 :has() 选择器使 main 几乎整体失效。按受影响节点检查，排除 CPU 速度影响。
 export async function checkWordStyles(w) {
   const cdp = await w.context().newCDPSession(w)
   const marks = [], updates = []
@@ -405,8 +400,7 @@ export async function checkWordStyles(w) {
   }
 }
 
-// Trace only short interactions. Never persist traces (they can include
-// file names and text). Keep just numeric timing and our own phase names.
+// 仅跟踪短交互。跟踪数据可能包含文件名与文字，禁止持久化。只保留数字计时和自定义阶段名。
 export async function traceActions(runner, run = scenarios, rolling = false) {
   const cdp = await runner.w.context().newCDPSession(runner.w)
   const keys = new Map([
@@ -471,8 +465,7 @@ export async function traceActions(runner, run = scenarios, rolling = false) {
       await cdp.send('Tracing.end')
       await complete
     }
-    // Renderer work must belong to the measured page. Raster threads are
-    // shared, so their activity only establishes temporal overlap.
+    // 渲染工作必须属于受测页。栅格线程由多方共享，其活动只能证明时间上重叠。
     const shared = new Set(['tile', 'raster', 'draw', 'drawLayers', 'swap', 'apply'])
     const events = work.filter(([, kind, , tid]) => tid === thread || shared.has(kind))
     function maxima(start, end) {
@@ -591,8 +584,7 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
     await begin()
     await w.mouse.down()
     await w.mouse.move(rect.x + rect.width * fraction, y, { steps: 24 })
-    // Sample the last painted pointer position; the release is verified
-    // independently against the decoder clock below.
+    // 采样末次绘制的指针位置。下方对照解码时钟独立验证释放行为。
     await w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     const value = Number(await rail.inputValue())
     const shown = await front()
@@ -613,8 +605,7 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
   await send({ type: 'toggle' })
   await w.waitForTimeout(450)
   await drag(0.68)
-  // Cancel a rapid reversal before release. No queued frame may resurrect
-  // a stale scrub after the escape or after the next track takes ownership.
+  // 在释放前取消快速反向。按 Esc 后或下一曲接管后，排队帧不得恢复旧拖动进度。
   const rect = await rail.boundingBox()
   const point = (fraction) => w.mouse.move(rect.x + rect.width * fraction, rect.y + rect.height / 2)
   const previous = await front()
@@ -670,8 +661,7 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
   const after = await front()
   assert.ok(Math.abs(after.time - near) < 1.5 && !after.seeking)
   assert.deepEqual(after.row, after.draft)
-  // Reuse the live session just as the controls do. The original scenario
-  // above also exercises repeated state reads across the automation bridge.
+  // 像实际控件一样复用当前会话。上方原场景还验证跨自动化桥重复读取状态。
   const session = (await state()).session
   await begin()
   const burst = await w.evaluate(async ({ session, near }) => {
@@ -701,8 +691,7 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
   const settled = await front()
   assert.ok(Math.abs(settled.time - near) < 1.5 && !settled.seeking && !settled.springs)
   assert.deepEqual(settled.row, settled.draft)
-  // A seek inside a newly focused phrase does not change the anchor.
-  // Exercise it before its entrance has time to finish naturally.
+  // 在刚聚焦的乐句内跳转不会改变锚点，须在入场自然结束前执行。
   const cue = s.lines[anchor]
   if (anchor > 0 && cue.time > 1 && near - cue.time > 0.35) {
     await seek(cue.time - 0.45)
@@ -761,8 +750,7 @@ export async function scenarios({ ids, w, app, state, play, send, seek, open, me
     assert.equal(score.overlap, 100)
   }
   assert.equal(await w.evaluate(() => window.finishPreviewCheck()), false, 'Sample lyrics flashed during switch')
-  // During a track change the session can precede the sidecar. A subsequent
-  // seek must still mark and release both of the newly mounted readers.
+  // 切歌时会话可能早于外置歌词到达。随后跳转仍须标记和释放两个新挂载的阅读器。
   await w.evaluate(() => {
     const lists = ['.playpage', '.fx-screen'].map(root => document.querySelector(root + ' .lyric-scroll'))
     const marked = new Set()

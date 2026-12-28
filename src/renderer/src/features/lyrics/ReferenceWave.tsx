@@ -12,8 +12,7 @@ type Props = {
   en: boolean
 }
 
-// Retain only short peak buckets. Paint the scrolled viewport, not a full
-// multi-minute canvas, and never decode a new file on a zoom or playback tick.
+// 只保留短时峰值分桶，按滚动视口绘制，缩放和播放时钟不重新解码。
 export function ReferenceWave({ file, audio, viewport, origin, scale, en }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [wave, setWave] = useState<Peaks>()

@@ -11,9 +11,7 @@ import { metadata, get } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, clean, field, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
 
-// The public index ignores real_offset and re-ranks its result on every read.
-// Keep only the latest public page set for scrolling. Never cache playback
-// candidates, private app responses or artist/album enrichment.
+// 公开索引忽略 real_offset，每次读取都会重排。仅保留最近的公开分页供滚动，播放候选、私有应用响应和艺人专辑补充信息均不缓存。
 let snapshot: { term: string; songs: Local[]; until: number } | undefined
 let expiry: ReturnType<typeof setTimeout> | undefined
 let revision = 0
@@ -41,8 +39,7 @@ async function publicIndex(term: string, signal: AbortSignal) {
   } catch (error) {
     signal.throwIfAborted()
     if (!transportError(error)) throw error
-    // A Windows resolver miss may be transient. Use the original deadline
-    // and the system resolver again, never a pinned IP or a different origin.
+    // Windows 域名解析失败可能是暂时的，在原时限内再次用系统解析器，禁止固定 IP 或更换源站。
     await delay(200, undefined, { signal })
     signal.throwIfAborted()
     return body(url, signal)
@@ -92,8 +89,7 @@ export async function trackDetail(id: string, signal: AbortSignal) {
   if (!signal.aborted && String(track.id) === id) return track
 }
 
-// Vehicle search returns an empty collection for many recordings. A collection
-// is not necessarily an album. Only bind a release from the exact track.
+// 车载搜索的许多录音返回空集合。集合未必是专辑，仅按精确匹配曲目绑定发行信息。
 export async function enrich(songs: Local[], signal: AbortSignal) {
   const missing = new Map<string, Local[]>()
   for (const t of songs) {

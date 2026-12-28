@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto'
 import { open, lstat } from 'node:fs/promises'
 import type { Local } from '../../shared/model'
 
-// Sampled fingerprints narrow the work only. A changed, inaccessible or
-// ambiguous file is never declared identical based on its name or a sample.
+// 采样指纹只用于缩小范围，文件变化、无法访问或匹配不唯一时严禁凭名称或样本判为相同。
 async function digest(t: Local, signal: AbortSignal) {
   const path = t.path!
   const first = await lstat(path)

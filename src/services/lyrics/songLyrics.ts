@@ -19,8 +19,7 @@ async function embedded(t: Local) {
     return { ...data, translation: data.translation || t.translation, sourceText: t.lyric }
 }
 
-// A manual choice resolves one source only. Callers can then keep an existing
-// choice on a failed match, or use local data when a saved source is unavailable.
+// 手选仅解析一个来源，匹配失败时调用方可保留原选择，已存来源不可用时可用本地数据。
 export async function selectedLocalLyrics(
   t: Local, signal: AbortSignal, lookup: Providers['lyrics'] | undefined, allowOnline: boolean,
   options: { lyricPreference: string; excludedLyrics?: string }
@@ -39,8 +38,7 @@ export async function selectedLocalLyrics(
   if (result && lyricQuality(result)) return { ...result, matchedSource: 'NC' }
 }
 
-// Keep only the title and artist in the search query. No directory names,
-// local identifiers, artwork or audio are sent to a provider.
+// 查询只发送标题和艺人，排除目录名、本地标识、封面和音频。
 function reference(t: Local) {
   const title = (t.tagTitle || t.title).trim(),
     artist = t.artist.trim()
@@ -99,7 +97,7 @@ export async function resolveLyrics(
     const selected = await selectedLocalLyrics(t, signal, providers.lyrics, allowOnline, options).catch(() => undefined)
     signal.throwIfAborted()
     if (selected && lyricQuality(selected)) return selected
-    // Missing files or a disabled provider must not start a new cross-source search.
+    // 文件缺失或来源已禁用时禁止发起新的跨源搜索。
     return local()
   }
   const preferOnline = priority === 'online' && allowOnline && !t.video
@@ -111,8 +109,7 @@ export async function resolveLyrics(
   return fallback
 }
 
-// Public music catalogues only. Each candidate must pass the same recording
-// and duration checks as manual source replacement before we request lyrics.
+// 仅查公开音乐目录，候选须通过与手动换源相同的录音身份及时长检查才取词。
 const paused = new Map<string,number>()
 async function matchAlternative(ref: Local, original: string, signal: AbortSignal, providers: Providers, preferred: string, report: LookupReport, disabled: Set<string>) {
   const budget=AbortSignal.any([signal,AbortSignal.timeout(9000)])
@@ -132,8 +129,7 @@ async function matchAlternative(ref: Local, original: string, signal: AbortSigna
       const matches=await providers.search(ref.title+' '+ref.artist,source,1,request)
       request.throwIfAborted()
       const hits=rankSources(ref,matches.filter(item=>item.source===source&&!item.restricted&&!item.video))
-      // Providers sometimes return duplicate releases with only one usable lyric.
-      // Try at most two distinct recordings within the original per-source budget.
+      // 同一发行的重复结果可能只有一份可用歌词，每源在原时限内最多尝试两个不同录音。
       const attempted = new Set<string>()
       let highest = 0
       for (const hit of hits) {
@@ -208,8 +204,7 @@ async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Provider
   return plain
 }
 
-// SMTC supplies credits, not a library path, provider id or timed text. Only
-// open files already present in the user's library, never paths from a player.
+// SMTC 仅提供署名信息。只打开用户曲库中已有的文件，禁止使用播放器传来的路径。
 export async function mediaLyrics(
   song: Pick<Local, 'title' | 'artist' | 'album' | 'duration'>,
   library: Record<string, Local>,
@@ -227,8 +222,7 @@ export async function mediaLyrics(
     (t) => t.path && !t.missing && !t.video && (!t.duration || Math.abs(t.duration - ref.duration) <= 3)
   )
   const [hit, second] = rankSources({ ...ref, source: 'SMTC' }, local)
-  // Some Windows sessions lose the thumbnail on rapid skips. Reuse only an
-  // unambiguous local recording's cached file, never a player URL or path.
+  // Windows 快速切歌可能丢失缩略图，只有本地录音唯一匹配才复用其缓存，禁止使用播放器网址或路径。
   const cover = hit?.t.cover
   const localCover = cover && /^light:\/\/cover\/[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(cover) &&
     (!second || second.score < hit.score) &&

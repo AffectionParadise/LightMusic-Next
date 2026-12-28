@@ -30,7 +30,7 @@ export async function hints(kind: 'suggest' | 'trends', term: string, signal: Ab
       .filter(Boolean)
   }
   const square = await biliSigned('web-interface/wbi/search/square', { limit: '50', platform: 'web' }, signal)
-  // The default search-box text is a separate recommendation, without a chart rank.
+  // 搜索框默认词属于独立推荐，不含榜单名次。
   return rowsOf(obj(obj(checked(square)).trending).list).map((t) => clean(t.keyword || t.show_name)).filter(Boolean)
 }
 
@@ -41,7 +41,7 @@ async function menu(ctx: Context): Promise<Results> {
     return await biliAudio(ctx)
   } catch (error) {
     if (!(error instanceof Error) || !/^HTTP 404$|^schema -404$/.test(error.message)) throw error
-    // An AM is not an ML. Only follow a provider-declared mapping with matching identity.
+    // AM 和 ML 含义不同，仅沿用提供方声明且身份匹配的映射。
     const data = await optional(signal, async (s) =>
       obj(checked(await get(audio + 'menu/info?sid=' + term, s)))
     )

@@ -1,7 +1,6 @@
 import type { SubtitleRow } from '../../shared/playbackTools'
 
-// Keep the complete document for libass. The text view is for accessibility,
-// editing, export and machines without a working WebAssembly renderer.
+// 为 libass 保留完整文档。文本视图用于无障碍、编辑、导出及 WebAssembly 渲染器不可用的环境。
 export type AssDocument = {
   source: string[]
   events: Map<number, { original: SubtitleRow; fields: string[]; start: number; end: number }>
@@ -96,8 +95,7 @@ export function renderScript(doc: AssDocument, cues: SubtitleRow[]) {
     if (cue.text !== row.original.text) {
       const body = fields.at(-1)!
       const prefix = body.match(/^(?:\{[^{}]*\})+/)?.[0] || ''
-      // Keep positioning and typography. Stale syllable lengths cannot safely
-      // be re-used after a rewrite. Braces entered in a text field are literal.
+      // 保留定位和排版，改写后旧音节时长失效，文本框输入的花括号按字面处理。
       fields[fields.length - 1] =
         prefix.replace(/\\(?:[kK][fo]?|kt)\d+/g, '') +
         cue.text.replace(/\r?\n/g, '\\N').replace(/\{/g, '｛').replace(/\}/g, '｝')

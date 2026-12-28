@@ -48,7 +48,7 @@ async function spectrum({ w, id, set, send, waitFor, el }) {
   await waitFor((s) => s.playing && s.time > 0.1, 'audio start')
   await el('.open-cover').first().click()
   await el('.bars').first().waitFor()
-  // Provide known bins, leaving the clock analyser and the actual renderer intact.
+  // 提供已知频带，保留时钟分析器和真实渲染器。
   await w.evaluate(() => {
     const canvas = document.querySelector('.bars'),
       ctx = canvas.getContext('2d')
@@ -166,7 +166,7 @@ async function spectrum({ w, id, set, send, waitFor, el }) {
 
 async function audio(api) {
   const { set, read, send, id, restart, waitFor } = api
-  // The context is created before the first state notification.
+  // 上下文在首次状态通知前创建。
   const captureRate = async () => {
     await api.w.evaluate(() => {
       const fn = AnalyserNode.prototype.getByteFrequencyData
@@ -206,7 +206,7 @@ async function audio(api) {
       return ramp.call(this, value, end)
     }
     AudioParam.prototype.setTargetAtTime = function (value, at, tau) {
-      // The fade reads the clock twice, first for the intro, then for the outro.
+      // 淡化读取两次时钟，先算淡入再算淡出。
       if (tau === 0.015 && value > 0 && value < 1) probe.targets.push([value, probe.intro])
       return target.call(this, value, at, tau)
     }
@@ -237,7 +237,7 @@ async function audio(api) {
   })
   try {
     assert.equal(await captureRate(), rate)
-    // Several ticks may report the same media time while the decoder starts.
+    // 解码器启动时数次更新可能报告相同媒体时间。
     await w.waitForFunction(() => new Set(window.probe.targets.map(([, time]) => time)).size >= 5)
     const targets = await w.evaluate(() => window.probe.targets)
     assert.equal((await read()).prefs.fade, 3500)
@@ -974,7 +974,7 @@ async function folder(api) {
     (await calls()).filter((e) => !e.startsWith('/')),
     ['folder', 'opened']
   )
-  // Close only a newly created Explorer window dedicated to this test folder.
+  // 只关闭本次测试目录专用的新建资源管理器窗口。
   const found = explorer(
     windows +
       `
@@ -1067,7 +1067,7 @@ async function placement({ id, other, w, el, read, send, set }) {
 }
 
 async function pulse({ app, set, send, read, w, id, other, el, path }) {
-  // Provide only the missing model output on the existing AutoMix session.
+  // 仅为现有 AutoMix 会话补足缺失的模型输出。
   const beats = { beatTimes: [0.5, 1, 1.5, 2], downbeats: [0.5] }
   await app.evaluate(({ BrowserWindow }, beats) => {
     const main = BrowserWindow.getAllWindows().find((win) =>
@@ -1121,8 +1121,7 @@ async function pulse({ app, set, send, read, w, id, other, el, path }) {
   }
 }
 
-// Diagnose the same seek with and without a competing silent exclusive sink.
-// Use only with the desktop playback reservation held.
+// 比较同一跳转在有无静音独占端点竞争时的表现。仅在持有桌面播放预留权时使用。
 async function preload(api) {
   const { w, send, read, set, id, profile, waitFor } = api
   assert.equal(process.platform, 'win32')
@@ -1222,8 +1221,7 @@ async function preload(api) {
 }
 
 async function windows({ app, set, read, profile }) {
-  // Hidden app windows intentionally suppress OS integration. Run the same
-  // controller on two never-shown windows and observe the native calls.
+  // 隐藏应用窗口按设计抑制系统集成。在两个从未显示的窗口上运行相同控制器，观察原生调用。
   const { build } = await import('vite')
   const target = join(profile, 'window-effects')
   await build({

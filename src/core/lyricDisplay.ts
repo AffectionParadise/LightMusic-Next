@@ -34,8 +34,7 @@ export function displayLines(lines: Line[], filter: Filter) {
       result.push({ ...line, before: pending.length ? pending : undefined, after })
       pending = []
     } else {
-      // A hidden cue still ends the previous line. Do not stretch a simulated
-      // word sweep across the time occupied by filtered credits.
+      // 隐藏提示仍会结束上一行，防止模拟逐字扫过被过滤的署名时段。
       const previous = result[result.length-1]
       if (previous && previous.time >= 0 && previous.time < line.time && previous.endTime == null)
         previous.endTime = line.time

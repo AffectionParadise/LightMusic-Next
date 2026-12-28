@@ -1,5 +1,4 @@
-// The frame owns these MotionValues. Only serializable metadata and sampled
-// deck clocks cross the message port. No extrapolation is needed during stalls.
+// 动画值由内嵌帧管理。端口只传可序列化的元数据和播放台时钟采样，停滞期间不外推。
 type Scalar = { set(value: number): void }
 type Packet = {
   serial: number
@@ -40,7 +39,7 @@ export function songHandoff<S extends Scalar>(
       if (serial !== packet.serial || !current) {
         if (!song?.seed) return
         serial = packet.serial
-        // The next track's lyric timeline is not available until promotion.
+        // 下一首转为当前曲目后才有歌词时间轴。
         current = { ...song, progress: create(progress), currentTime: create(incoming), lines: [], currentLineIndex: -1 }
         show({ session, song: current })
         return

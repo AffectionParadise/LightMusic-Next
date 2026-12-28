@@ -12,8 +12,7 @@ export type VocalNote = { at: number; length: number; text: string; reading?: st
 type Note = VocalNote
 type Tempo = { at: number; bpm: number }
 
-// Convert ticks through a piecewise tempo map. Both ends of a sustained
-// syllable must cross tempo changes, even in overlapping vocal parts.
+// 按分段速度表换算时钟单位，延音两端都要考虑变速，重叠声部同理。
 export function tickClock(ppq: number, tempos: Tempo[], lead = 0) {
   if (!(ppq > 0 && Number.isFinite(ppq)) || !Number.isFinite(lead)) throw Error('Invalid project clock')
   let at = 0,

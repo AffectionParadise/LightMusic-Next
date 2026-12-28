@@ -75,8 +75,7 @@ export function Tags({
     })
   }
   function restore(field: keyof TagPatch) {
-    // The reset button can disappear on the next render. Keep Escape and
-    // keyboard navigation within the editor by returning to the field first.
+    // 重置按钮下帧可能消失，先回到输入框，让 Esc 和键盘导航留在编辑器内。
     const target = field === 'cover' ? '.tag-cover button' : '#tag-input-' + field
     dialog.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
     change(field)

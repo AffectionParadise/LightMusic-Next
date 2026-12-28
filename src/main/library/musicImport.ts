@@ -8,7 +8,7 @@ import type { Library } from './library'
 import { scan } from '../playback/media'
 
 const initial = (): ImportState => ({ state: 'idle', scanned: 0, added: 0, skipped: 0, failed: 0 })
-// Stage a full import until the worker completes. Cancellation never commits a partial list.
+// 工作线程完成前暂存整批导入，取消时不得提交部分列表。
 export class MusicImport {
   private status = initial()
   private active?: AbortController

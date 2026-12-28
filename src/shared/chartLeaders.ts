@@ -1,7 +1,7 @@
 import type { State, Track } from './model'
 import type { BiliRankEntry } from './bili'
 
-// A public listing without a recording ID must never be turned into a playable track.
+// 公开条目缺少录音 ID 时禁止转为可播放曲目。
 export type ChartLeader = {
   rank: number
   title: string
@@ -12,10 +12,9 @@ export type ChartLeader = {
 
 export type ChartPreview = { rows: ChartLeader[]; missing: number[] }
 
-// A short chart is complete. Only report gaps supported by the source page,
-// including a missing final slot that has no visible successor in the preview.
+// 短榜也可以完整。只报告来源页面能证明的空缺，包括预览中后面无条目的末位缺失。
 export function chartPreviewRows(rows: ChartLeader[], slots: number, omitted: readonly number[] = []): ChartPreview {
-  // Two entries tied for first can legitimately be followed by rank three.
+  // 两项并列第一时，下一项可以排第三。
   const occupied = new Set<number>()
   for (const { rank } of rows) {
     if (!leaderRank(rank)) continue
@@ -28,7 +27,7 @@ export function chartPreviewRows(rows: ChartLeader[], slots: number, omitted: re
   return { rows, missing }
 }
 
-// Match the occurrence, even if the queue omits unavailable chart entries.
+// 即使队列略过不可用榜单项，也要按出现次数匹配。
 export function currentChartRow(ids: readonly string[], { queue, current }: Pick<State, 'queue' | 'current'>) {
   const cursor = queue.findIndex((entry) => entry.key === current)
   if (cursor < 0) return -1
@@ -44,7 +43,7 @@ export function currentChartRow(ids: readonly string[], { queue, current }: Pick
   return row
 }
 
-// Resolve positions before filtering. A missing recording still occupies its slot.
+// 先定位再过滤，缺失录音仍占原位。
 export function chartRanks(positions: (number | undefined)[], missing: readonly number[] = []) {
   const gaps = new Set(missing)
   const known = new Set(positions.filter((n) => n != null && Number.isSafeInteger(n) && n > 0))

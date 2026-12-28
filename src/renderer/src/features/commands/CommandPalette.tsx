@@ -26,7 +26,7 @@ import './commands.css'
 
 const storageKey = 'lightmusic.commands.v1'
 const queueBatch = 60
-// The results heading and accessible names retain the full category names.
+// 结果标题和无障碍名称保留完整分类名。
 const shortNames: Partial<Record<CommandGroup, string>> = {
   panel: 'Palette',
   library: 'Library',
@@ -87,8 +87,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
     return () => closeModal(node)
   }, [])
 
-  // A parameter editor has one parent. Typing, filtering and changing groups
-  // inside the palette must not create additional Back steps.
+  // 参数编辑器只对应一个父级，面板内输入、筛选和切换分组不增加返回步骤。
   const parent = useRef<{ input: string; index: number; top: number } | undefined>(undefined)
   const restoreTop = useRef<number | undefined>(undefined)
   function rememberList(at: number) {
@@ -104,11 +103,11 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
   }
   function save(value: Usage) {
     update(value)
-    // Persist only the command IDs. Searches, arguments and tracks stay private.
+    // 仅持久化命令编号，保护搜索、参数及曲目信息。
     try {
       localStorage.setItem(storageKey, JSON.stringify(value))
     } catch {
-      // In a read-only profile the panel still works for this session.
+      // 只读资料下仍允许在本次会话使用面板。
     }
   }
   const filter = useMemo(() => parseQueue(queue ? text : ''), [queue, text])
@@ -513,8 +512,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
   )
 }
 
-// The audio clock ticks much faster than the visible time labels. Commands
-// that need exact times read the live session position when executed.
+// 音频时钟快于可见时间标签，需要精确时间的命令执行时读取实时进度。
 export const CommandPalette = memo(
   Palette,
   (a, b) =>

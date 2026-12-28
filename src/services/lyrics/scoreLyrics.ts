@@ -4,8 +4,7 @@ import { stamp } from '../../core/neteaseLyrics'
 import { timedPart, type Line } from '../../core/lyrics'
 import type { LyricsData } from './lyricFormats'
 
-// Read one score / graphic from memory. Never extract archive paths or
-// load external resources referenced by the score.
+// 仅从内存读取一份曲谱或图形，禁止按归档路径解压或加载谱内外部资源。
 export function packedSong(bytes: Buffer, graphic: boolean) {
   let remaining = graphic ? 12000000 : 4000000
   const files = unzipSync(bytes, {
@@ -38,7 +37,7 @@ export function singingGame(raw: string): LyricsData {
   const bpm = Number(raw.match(/^#BPM:\s*([\d.,]+)/im)?.[1].replace(',', '.'))
   const gap = Number(raw.match(/^#GAP:\s*(-?[\d.,]+)/im)?.[1].replace(',', '.') ?? 0)
   if (!bpm || !Number.isFinite(bpm) || !Number.isFinite(gap)) {
-    // A malformed tempo removes the beat clock, not the note text.
+    // 速度无效时放弃节拍时钟，保留音符文本。
     const rows = raw.split(/^(?:-|P|E).*$/m).map((part) =>
       [...part.matchAll(/^[:*FRG]\s+-?\d+\s+\d+\s+-?\d+\s(.*)$/gm)]
         .map((m) => m[1])
@@ -192,7 +191,7 @@ export function happyLyrics(raw: string): LyricsData {
             .join('\n')
         }
     } catch {
-      /* Keep the voice even if the optional translation is corrupt. */
+      /* 可选翻译损坏时仍保留声部。 */
     }
   return data
 }

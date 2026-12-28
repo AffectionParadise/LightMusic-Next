@@ -59,7 +59,7 @@ it.runIf(process.platform === 'win32')(
       expect(state.sync).toHaveBeenLastCalledWith(second, false)
       state.sync.mockClear()
       second.emit('always-on-top-changed')
-      changed(false) // already coalesced location change
+      changed(false) // 位置变化已合并。
       expect(state.sync).toHaveBeenCalledExactlyOnceWith(second, false)
       vi.advanceTimersByTime(1)
       expect(state.sync).toHaveBeenCalledTimes(1)

@@ -5,8 +5,7 @@ import { stamp, withLineEnd } from '../../core/neteaseLyrics'
 import { qrcBytes } from './qrc'
 import { field, rowsOf } from '../media/remote'
 
-// Li Zhi exposes decimal seconds rather than LRC tags. Keep empty timed
-// rows as end markers so long instrumental passages remain in sync.
+// 荔枝以十进制秒计时，保留带时间的空行作为结束标记，保持长间奏同步。
 export function lizhiLyrics(data: Record<string, unknown>) {
   const lines = rowsOf(data.lines ?? field(data, 'data', 'lines'))
   const timed: string[] = []
@@ -51,12 +50,11 @@ function xor(data: Buffer, key: Buffer) {
   return data
 }
 
-// KG and QS put relative word offsets before the text. QRC and MRC put
-// absolute timestamps after each word. Both use millisecond line markers.
+// 酷狗和汽水在字前写相对偏移，QRC 和 MRC 在字后写绝对时间，行标记均以毫秒计。
 export function normalizeTimed(raw: string, trailing = false) {
   const rows = raw.replace(/^\uFEFF/, '').split(/\r\n?|\n/)
   const header = /^\[(\d{1,10}),(\d+)\]/
-  // Some KRC files repeat [total] as the final line's absolute end.
+  // 部分 KRC 将 [total] 重复用作末行绝对终点。
   const total = trailing ? 0 : Number(raw.match(/^\uFEFF?\[total:(\d{1,10})\][ \t]*$/im)?.[1] ?? 0)
   const last = total ? rows.findLastIndex((row) => header.test(row)) : -1
   return rows
@@ -106,14 +104,14 @@ export async function kugouLyrics(content: string): Promise<LyricsData> {
                 .trim()
             : ''
         )
-        // Stamp empty cells too so a missing final translation won't shift the others.
+        // 空单元也要标记时间，避免末尾缺译导致其他行错位。
         const times = data.lyric.match(/^\[\d+:\d+(?:[.:]\d+)?\](?=.)/gm) || []
         data[Number(track.type) === 1 ? 'translation' : 'roman'] = lines
           .map((line, i) => (times[i] || '') + line)
           .join('\n')
       }
     } catch {
-      /* A broken language tag must not discard the original track. */
+      /* 语言标签损坏时保留原轨。 */
     }
   }
   return data
@@ -146,7 +144,7 @@ export function kuwoText(raw: string): LyricsData {
   const original: string[] = [],
     translation: string[] = []
   const times = rows.map((row) => row.match(/^\[\d+:\d+(?:[.:]\d+)?\]/)?.[0])
-  // The translation of a line is attached to the next timestamp, ahead of its original.
+  // 译文在原文前，关联下一个时间戳。
   for (const [i, row] of rows.entries()) {
     const time = times[i]
     if (time && (time === times[i + 1] || (translation.length && i === rows.length - 1))) {
@@ -186,7 +184,7 @@ export async function qqLyrics(response: string): Promise<LyricsData> {
   }
 }
 
-// The Java MrcDecoder uses signed 64-bit shifts and UTF-16LE, including for its key.
+// Java 的 MrcDecoder 使用有符号 64 位移位和 UTF-16LE，密钥也用同一编码。
 export function miguLyrics(raw: string) {
   return normalizeTimed(miguDocument(raw), true)
 }

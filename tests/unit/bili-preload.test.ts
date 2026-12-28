@@ -10,7 +10,7 @@ vi.mock('electron', async () => {
   }
 })
 
-// The preload registers window and document listeners as soon as it loads.
+// 预加载脚本一加载就注册窗口和文档监听器。
 beforeAll(async () => {
   vi.stubGlobal('window', new EventTarget())
   vi.stubGlobal('document', new EventTarget())

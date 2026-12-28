@@ -1,5 +1,5 @@
-# Windows PowerShell 5.1 projects WinRT via the built-in .NET Framework.
-# stdin is a fixed request protocol. No player text is ever evaluated as code.
+# Windows PowerShell 5.1 经内置 .NET Framework 映射 WinRT。标准输入使用固定请求协议，
+# 禁止将播放器文本当作代码执行。
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -16,9 +16,8 @@ function Wait-MediaResult($operation, [type]$type) {
     $task.Result
 }
 function Read-LargeMediaBitmap($stream) {
-    # PotPlayer and Media Player publish uncompressed 32-bit covers, even
-    # when the embedded JPEG/PNG is small. Keep the 2 MiB pipe limit. Accept
-    # only a bounded, complete BGRX surface, never decode a large arbitrary file.
+    # 即使内嵌 JPEG 或 PNG 很小，PotPlayer 和媒体播放器也会发布未压缩的 32 位封面。保持管道 2 MiB 限制，
+    # 仅接收尺寸受限且完整的 BGRX 位图，不解码任意大文件。
     $length = $stream.Length
     if ($length -gt 16777216 + 1024) { return }
     $reader = [IO.BinaryReader]::new($stream, [Text.Encoding]::UTF8, $true)
@@ -41,7 +40,7 @@ function Read-LargeMediaBitmap($stream) {
         $rows = [Math]::Abs($height)
         $stride = 4 * $width
         if ($stride * $rows -gt 16777216 -or $stride * $rows + $offset -ne $length) { return }
-        # PotPlayer's bfSize can exclude the 40-byte DIB.
+        # PotPlayer 的 bfSize 可能未计入 40 字节的 DIB。
         if ($size -ne $length -and !($dib -eq 40 -and $offset -eq 54 -and $size -eq $length - 40)) { return }
         $stream.Position = $offset
         $pixels = $reader.ReadBytes($stride * $rows)
@@ -66,7 +65,7 @@ function Read-LargeMediaBitmap($stream) {
 function Read-MediaThumbnail($reference) {
     if (!$reference) { return }
     $inputStream = Wait-MediaResult ($reference.OpenReadAsync()) $streamType
-    # The projected stream is a COM object. Resolve the exact overload for PS 5.1.
+    # 映射后的流是 COM 对象，须为 PowerShell 5.1 精确匹配重载。
     $convert = [IO.WindowsRuntimeStreamExtensions].GetMethod('AsStream', [type[]]@([Windows.Storage.Streams.IRandomAccessStream]))
     $stream = $convert.Invoke($null, @($inputStream))
     try {
@@ -85,8 +84,7 @@ function Read-MediaThumbnail($reference) {
 function Limit-Field([string]$value) {
     $value.Substring(0, [Math]::Min($value.Length, 384)).Trim()
 }
-# WinRT can publish artwork separately from a track's text. The callback
-# runs on a native thread, so only signal a flag, never enter PowerShell.
+# WinRT 可能分开发送封面和曲目文本，回调运行于原生线程，仅设置标志，不进入 PowerShell。
 function New-ChangeHandler($session, $flag) {
     $handler = $session.GetType().GetMethod('add_MediaPropertiesChanged').GetParameters()[0].ParameterType
     $parameters = $handler.GetMethod('Invoke').GetParameters()
@@ -110,8 +108,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
     if ($line -notmatch '^(poll|select|toggle|next|previous|seek) (\d+) (\d+) (\d+)$') { break }
     $action = $Matches[1]
     $pin = [int]$Matches[2]
-    # A rapid round trip can skip an intermediate pin. Resend the complete
-    # snapshot, including artwork, even if the last observed pin is identical.
+    # 快速来回切换可能漏掉中间固定项，即使上一次观测到的固定项相同，也重发含封面的完整快照。
     if ($action -eq 'select' -or $pin -ne $lastPin) {
         $last = $null
         $lastPin = $pin
@@ -127,8 +124,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
         $seen = @{}
         foreach ($item in $manager.GetSessions()) {
             $name = $item.SourceAppUserModelId
-            # A packaged terminal can lend its app ID to PowerShell. Restrict
-            # hidden tests to their own marked session, even across test runs.
+            # 打包终端可能将应用标识传给 PowerShell。隐藏测试仅限自身标记的会话，跨轮运行也须隔离。
             if ($isolated) {
                 if (!$fixture) { continue }
                 try {
@@ -172,8 +168,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                 $coverAttempts = 0
             }
             if (!$isolated) {
-                # An idle Media Player can expose transport controls before it
-                # has media properties. Keep polling, but invalidate old actions.
+                # 空闲的媒体播放器可能先暴露播放控件再提供媒体属性，继续轮询但让旧操作失效。
                 try {
                     $meta = Wait-MediaResult ($selected.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
                 } catch { $meta = $null }
@@ -206,7 +201,7 @@ while ($null -ne ($line = [Console]::ReadLine())) {
             $updated = if ($timeline.LastUpdatedTime) { $timeline.LastUpdatedTime.ToUnixTimeMilliseconds() } else { 0 }
             $clock = "$updated/$start/$end/$($timeline.Position.Ticks)"
             if ($previousCover -and $oldClock -and $updated -gt 0 -and $end -gt $start -and $clock -cne $oldClock) {
-                # Even when paused, read the art again once the new timeline arrives.
+                # 即使已暂停，新时间轴到达也要重读封面。
                 $oldClock = $null
                 $coverAttempts = 0
             }
@@ -254,25 +249,19 @@ while ($null -ne ($line = [Console]::ReadLine())) {
                         $image = Read-MediaThumbnail $meta.Thumbnail
                         $reused = $previousCover -and [string]::Equals($image, $previousCover)
                         $sameAlbum = $album -and $artist -and $album -ceq $coverAlbum -and $artist -ceq $coverArtist
-                        # PotPlayer omits AlbumTitle even for tagged files. A
-                        # repeated thumbnail is only a fallback after three reads
-                        # of the current track, behind known recording artwork.
+                        # PotPlayer 对有标签的文件也可能省略 AlbumTitle。优先已知录音封面，
+                        # 读取当前曲目三次后才用重复缩略图兜底。
                         $albumless = $reused -and !$album -and !$coverAlbum -and $artist -and
                             $artist -ceq $coverArtist -and $selected.SourceAppUserModelId -match 'PotPlayer' -and
                             $updated -gt 0 -and $end -gt $start
-                        # The first poll with the new clock can still carry the
-                        # outgoing picture. Only confirm shared album art on a
-                        # subsequent read, never while the clock is stale.
+                        # 新时钟首次轮询可能仍带上曲图片。仅在后续读取且时钟有效时确认共用专辑封面。
                         if ($artDirty.IsSet -or ($reused -and ($oldClock -or (!$sameAlbum -and !$albumless)))) {
                             $candidate = $null
                         } elseif (($reused -or (!$album -and !$sentCover) -or
                                   ($sentCover -and ![string]::Equals($image, $sentCover))) -and
                                   ![string]::Equals($image, $candidate)) {
-                            # PotPlayer can publish the next image even on the
-                            # first read of an intermediate song. Recheck the
-                            # title and thumbnail together before displaying it.
-                            # An identical album image may still be the old
-                            # thumbnail. Leave it on the normal poll cadence.
+                            # PotPlayer 初次读取中间曲目时就可能提供下一张图片，
+                            # 显示前同时复核标题和缩略图。相同专辑图仍可能是旧缩略图，维持正常轮询节奏。
                             if (!$reused -and !$candidate) { $reply.confirmCover = $true }
                             $candidate = $image
                             $coverAttempts = 1

@@ -40,7 +40,7 @@ async function read(client: AccountClient, path: string) {
   return data
 }
 
-// The first-party site handles login. Only the current-user response can establish identity.
+// 由官方网站处理登录，仅当前用户响应能确认身份。
 export const account: ProviderAccount = {
   feeds: ['suggestedRadios', 'radios', 'purchasedAlbums'],
   async challenge(client) {

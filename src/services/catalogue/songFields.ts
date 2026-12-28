@@ -4,8 +4,7 @@ import { providerPlays } from '../../shared/playCount'
 import type { Local } from '../../shared/model'
 import { clean, obj } from '../media/remote'
 
-// Search, recommendation and playlist APIs wrap the same recording differently.
-// Only read counters on the track, never a containing album, MV or playlist.
+// 搜索、推荐和歌单对录音的封装不同，仅取曲目自身计数，忽略外层专辑、MV 和歌单。
 export function songFields(songs: Local[], row: Record<string, unknown>) {
   if (!songs.length) return songs
   const entity = obj(row.entity)
@@ -65,12 +64,10 @@ export function songFields(songs: Local[], row: Record<string, unknown>) {
   return songs
 }
 
-// Interactive searches publish initial rows before these optional repairs finish.
-// Other callers (exports, tests, recommendations) still wait for the complete page.
+// 交互搜索先展示首批结果，导出、测试及推荐等其他调用方仍等整页补全。
 export const pageRepairs = new AsyncLocalStorage<Promise<unknown>[]>()
 
-// Publish the primary rows immediately. Only the completed page may enter
-// the browse cache, and a cancelled page must never publish its final batch.
+// 主结果立即显示，仅完整页面可进入浏览缓存，已取消的页面不可再发布最后一批。
 export async function previewPage<T extends { songs: Local[] }>(
   signal: AbortSignal,
   read: () => Promise<T>,
@@ -87,8 +84,7 @@ export async function previewPage<T extends { songs: Local[] }>(
   return result
 }
 
-// Optional lookups must not fail the entire page or change ordering. Fetch
-// at most one page of unique IDs with a shared time budget and four workers.
+// 补查失败不得影响整页或改变顺序。去重后最多取一页 ID，四个任务共享时间预算。
 export async function supplement<T>(
   items: T[],
   signal: AbortSignal,

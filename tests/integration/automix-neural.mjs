@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
 import { replay } from '../helpers/automix-replay.mjs'
 
-// Use three locally supplied recordings. Never save the source paths or the rendered PCM.
+// 使用本地提供的三段录音，不保存来源路径或渲染 PCM。
 const args = process.argv.slice(2)
 const models = process.env.LIGHTMUSIC_TEST_MIX_DIR
 const paths = args.filter((a) => !a.startsWith('--'))

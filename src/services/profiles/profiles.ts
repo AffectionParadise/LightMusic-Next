@@ -104,8 +104,7 @@ export async function profile(
   }
   if (source === 'KW') {
     if (!/^\d+$/.test(id)) throw Error('id')
-    // The artist directory includes collaborations where only the lead
-    // artist's ID appears in the row. A keyword search loses these releases.
+    // 歌手目录包含仅列主唱 ID 的合作作品，关键词搜索会漏掉这些发行。
     const route = albums ? 'artistAlbum' : 'artistMv'
     const r = await pull(
       'https://wapi.kuwo.cn/api/www/artist/' +
@@ -143,7 +142,7 @@ export async function profile(
       t.txt2 || t.singer,
       t.img
     ])
-    // Migu pages may be just ten items. Only use the next URL as a flag.
+    // 咪咕分页可能仅十项，下一页网址只作存在标志。
     const next = obj(obj(r.data).header).nextPageUrl
     return { ...result, more: typeof next === 'string' && next.trim().length > 0 }
   }

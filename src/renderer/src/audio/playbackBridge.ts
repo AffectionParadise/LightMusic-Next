@@ -2,8 +2,7 @@ import { QueueReceiver } from '../../../core/queueTransfer'
 import { progress } from '../features/library/downloadProgress'
 import type { Bridge, State } from '../../../shared/model'
 
-// Reconstruct after the isolated-world boundary. Passing a full snapshot
-// through contextBridge once per subscriber would clone the library twice.
+// 跨隔离环境后重建快照，避免各订阅者经桥接重复克隆曲库。
 export function playbackBridge(base: Bridge): Bridge {
   const receiver = new QueueReceiver()
   const observers = new Set<(s: State) => void>()

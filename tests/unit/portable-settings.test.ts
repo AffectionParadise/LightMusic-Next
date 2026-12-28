@@ -24,7 +24,7 @@ import { ask } from '../../src/main/decision'
 vi.mock('../../src/main/decision', () => ({ ask: vi.fn(async () => 'confirm') }))
 let root: string
 beforeEach(() => {
-  // Match the catalog's resolved root even when TEMP uses a short name or a symlink.
+  // 即使 TEMP 使用短名称或符号链接，也须匹配目录解析后的实际根路径。
   root = realpathSync.native(mkdtempSync(join(tmpdir(), 'lightmusic-portable-')))
 })
 afterEach(() => {

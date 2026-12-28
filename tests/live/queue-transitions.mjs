@@ -1,4 +1,4 @@
-// Opt-in network test. Use real provider records. Range responses alone never count.
+// 按需网络测试。使用真实来源记录，只有范围响应不能算通过。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -195,8 +195,7 @@ export async function checkOutput(output, samples, transitions = ['normal', 'gap
         )
         if (ready.session !== a.session || ready.spareError) throw Error('preload failed')
         result.buffer = Math.round(ready.buffer * 10) / 10
-        // Real songs can open with digital silence. Count non-silent output,
-        // never a wall-clock delay or a single decoder event.
+        // 真实歌曲开头可能是数字静音。统计非静音输出，不能以等待时间或单个解码事件判断成功。
         for (let i = 0; i < 18 && (await blocks()) < base + 3; i++) await w.waitForTimeout(90)
         if ((await blocks()) < base + 3) throw Error('silent first')
         const spare = await w.evaluateHandle(() =>

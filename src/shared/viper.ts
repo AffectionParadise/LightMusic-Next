@@ -1,7 +1,4 @@
-// LightMusic's own tuning parameters. No driver or external preset format is required.
-// Numeric controls from the Android 4.x–5.x control panel (res/values/arrays.xml).
-// https://github.com/vipersaudio/viper4android_fx/tree/master/android_4.x-5.x
-// Only control data is shared. DSP, interpolation and device tuning are local.
+// 轻音独立调音，无需驱动或外部预设格式。数值控件参考 Android 4.x 至 5.x 面板的 res/values/arrays.xml，见 https://github.com/vipersaudio/viper4android_fx/tree/master/android_4.x-5.x 。仅共用控制数据，数字信号处理、插值和设备调音均由本地实现。
 export const dynamicModels = [
   { id: 'model1', zh: '参考头戴 II', en: 'Reference II', values: [140, 6200, 40, 60, 10, 80] },
   { id: 'model2', zh: '高端头戴 II', en: 'Premium II', values: [180, 5800, 55, 80, 10, 70] },
@@ -139,7 +136,7 @@ export const viperLimits = {
   viperTrim: [-40, 6]
 } satisfies Record<string, [number, number]>
 
-// Keep legacy choices addressable so loading a previous preset never remaps its sound.
+// 保留旧选项的可寻址性，避免加载旧预设时改变音色。
 export const viperModes = {
   viperBassMode: ['natural', 'pure', 'subwoofer', 'punch', 'harmonic'],
   viperClarityMode: ['natural', 'ozone', 'xhifi', 'vocal', 'air'],
@@ -147,7 +144,7 @@ export const viperModes = {
   viperMonitor: ['buds', 'phones', 'speaker', ...dynamicModels.map((m) => m.id)]
 }
 
-// Every quick choice describes the whole stage, independent of the previous choice.
+// 每个快捷选项都独立描述整个处理阶段，不依赖上次选择。
 function profile(zh: string, en: string, values: Partial<ViperSettings>) {
   return { zh, en, values: { ...viperDefaults, ...values, viperEnabled: true } }
 }

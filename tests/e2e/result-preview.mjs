@@ -101,8 +101,7 @@ try {
       await w.waitForTimeout(200)
       assert.equal(await hint.count(), 0)
     }
-    // A forced 200% display may be narrower than the wide test window.
-    // A clipped button should not produce a hint. Bring the toolbar on screen.
+    // 强制 200% 缩放后屏幕可能窄于测试窗口。被裁剪的按钮不应触发提示，先将工具栏移入屏内。
     const screenWidth = await w.evaluate(() => screen.width)
     if (width > screenWidth)
       await main.evaluate((win, size) => {
@@ -127,7 +126,7 @@ try {
     await trigger.hover()
     await hint.waitFor()
     await interrupt()
-    // Don't move the pointer first. Doing so covers up a missing mouseleave.
+    // 先别移动指针，以免掩盖 mouseleave 缺失。
     await checkExit('blur')
     await trigger.focus()
     await interrupt()
@@ -136,8 +135,7 @@ try {
     await leave()
     console.log('PASS interrupted toolbar hint, host hover and re-entry')
     const saved = await main.evaluate(win => win.getBounds())
-    // Simulate a pointer left on a negative-origin monitor while the
-    // window itself travels on the available screen. Never move the OS cursor.
+    // 模拟指针停在负坐标原点的屏幕，窗口在可用屏幕上移动。不移动系统光标。
     await app.evaluate(({ screen }) => {
       globalThis.originalCursor = screen.getCursorScreenPoint
       screen.getCursorScreenPoint = () => ({ x: -1300, y: 180 })
@@ -164,8 +162,7 @@ try {
     await trigger.press('Tab')
     await press('Shift+Tab')
     await hint.filter({ hasText: '主菜单' }).waitFor()
-    // The pointer was parked on an unrelated blank element before focus
-    // returned. A small movement within it produces no new pointerover.
+    // 归还焦点前指针停在无关空白元素上，内部小幅移动不会再次触发 pointerover。
     const anchor = await w.evaluate(() => document.elementFromPoint(8, 7) === document.elementFromPoint(10, 7))
     assert.ok(anchor)
     await w.mouse.move(10, 7)
@@ -173,9 +170,8 @@ try {
     assert.ok(await trigger.evaluate(el => document.activeElement === el))
     console.log('PASS keyboard hint retired on resumed mouse movement')
   }
-  // A covered WebView may receive blur without pointerleave. Keep the
-  // pointer stationary until the counter resumes, then re-enter by moving
-  // *inside* the same toast. Keyboard focus has its own hold.
+  // 被盖住的 WebView 可能只收到 blur。等计时恢复后才在同一提示内部移动以重新进入。
+  // 键盘焦点有独立的保持逻辑。
   await main.evaluate(win => win.setContentSize(840, 620))
   await leave()
   const send = (cmd) => w.evaluate(c => window.light.send(c), cmd)
@@ -201,7 +197,7 @@ try {
   await undo.getByRole('button').last().waitFor()
   await undo.hover()
   await interrupt()
-  // The main process gives the undo action eight seconds after release.
+  // 释放后主进程保留八秒撤销时间。
   await undo.waitFor({ state: 'hidden', timeout: 9400 })
   console.log('PASS interrupted toast timers and keyboard hold')
   assert.deepEqual(calls, [])

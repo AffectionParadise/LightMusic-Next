@@ -195,8 +195,7 @@ try {
   await send({ type: 'main' })
   await set({ miniClickThrough: false, miniSkipTaskbar: false, playerMaterial: 'transparent' })
   const supportsAlpha = ['win32', 'darwin'].includes(process.platform)
-  // Windows 10 software compositing already has an alpha-capable main
-  // surface, even when the app started with the opaque player.
+  // Windows 10 软件合成的主表面原本就支持透明度，即使启动时播放器不透明。
   const softwareFrame = await app.evaluate(({ app }) =>
     process.platform === 'win32' && Number(process.getSystemVersion().split('.')[2]) < 22000 &&
     (!app.isHardwareAccelerationEnabled() ||

@@ -1,5 +1,4 @@
-// Offline suggestions only. All windows are read in the worker at 48 kHz.
-// Unstable rhythm, unpitched material and short excerpts yield no estimate.
+// 仅供离线建议，工作线程以 48 kHz 读取各窗口。节奏不稳、无明确音高或片段过短时不估算。
 export function estimateMusic(samples: Float32Array) {
   if (samples.length < 48000 * 4) return {}
   const n = Math.min(samples.length, 48000 * 90)
@@ -28,8 +27,7 @@ export function estimateMusic(samples: Float32Array) {
       }
     }
   const bpm = best > 0.3 ? Math.round(6000 / lag) : undefined
-  // Measure pitch classes with a bank of Goertzel filters. Windowed,
-  // decimated probes avoid a full spectral transform of the entire song.
+  // 用 Goertzel 滤波器组测量音级，加窗降采样探测以避免对全曲做完整频谱变换。
   const chroma = new Float64Array(12)
   const size = 2400
   const probes = Math.min(48, Math.floor(n / (size * 8)))

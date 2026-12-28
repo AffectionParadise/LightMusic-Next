@@ -66,7 +66,7 @@ export function stageConfig(song: StageSong, c: ConnectionOptions, s: State, bin
   const palette = binding?.folia && s.prefs.foliaColor !== 'original' ? resolvePalette(binding, s.prefs, s.dark) : undefined
   const p = s.prefs
   const mode = p.style
-  // OBS executes in a separate browser. Do not expose font file IDs, bytes or private URLs.
+  // OBS 在独立浏览器运行，禁止暴露字体文件标识、字节或私有网址。
   const fontKey = p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont
   const family = fontKey.startsWith('file:') ? undefined : lyricFamily(p)
   const display = p.foliaDisplay
@@ -206,7 +206,7 @@ export class Broadcast {
     if (external)
       return {
         song: external,
-        // The player reports a position inside the clip. Lyric times are absolute.
+        // 播放器上报片段内位置，歌词使用绝对时间。
         position: this.stage.position + (external.clipStartMs ?? 0) / 1000,
         paused: this.stage.paused,
         offset: -(external.offset ?? 0) / 1000,

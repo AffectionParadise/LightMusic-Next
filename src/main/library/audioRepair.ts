@@ -1,8 +1,7 @@
 import { basename, extname } from 'node:path'
 import type { Local } from '../../shared/model'
 
-// The old MPEG parser could report only a few accidental frames, then mark
-// the library entry as checked. Only revisit this subset on startup.
+// 旧 MPEG 解析器可能仅误检几帧就标为已检查，启动时只复查这些条目。
 export function needsContainerCheck(t: Local) {
   return !t.containerChecked && t.duration < 1 && !!t.path && /\.mp3$/i.test(t.path)
 }
@@ -13,7 +12,7 @@ export function restoreContainer(t: Local, found: Local) {
   if (!found.duration || found.format === 'MP3') return
   t.duration = found.duration
   t.format = found.format
-  // Keep manual library edits. Replace only an absent or filename-derived title.
+  // 保留曲库手动编辑，仅替换缺失或源自文件名的标题。
   if (found.tagTitle && !t.tagTitle && (!t.title || t.title === basename(t.path, extname(t.path)))) {
     t.title = found.title
     t.tagTitle = found.tagTitle

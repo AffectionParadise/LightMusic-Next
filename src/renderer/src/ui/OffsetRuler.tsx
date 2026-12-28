@@ -4,7 +4,7 @@ import './offsetRuler.css'
 const limit = 60_000
 const clamp = (ms: number) => Math.round(Math.max(-limit, Math.min(limit, ms)))
 
-/** Milliseconds. Dragging the scale to the left brings later time marks to the needle. */
+/** 单位为毫秒。向左拖动刻度时指针对应更晚的时间。 */
 export function OffsetRuler({
   value,
   change,

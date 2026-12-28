@@ -14,7 +14,7 @@ const viewer = new URL('../../docs/guides/lyrics-watch.html', import.meta.url)
 const names = ['words', 'line', 'duet']
 const clip = (name, ext) => new URL('clips/' + name + '.' + ext, viewer)
 
-// Check the actual MP4 sample descriptions and media handlers, not just its extension.
+// 核对实际 MP4 样本说明与媒体处理类型，不能只检查扩展名。
 function boxes(buffer) {
   const entries = []
   for (let offset = 0; offset < buffer.length;) {
@@ -154,7 +154,7 @@ if (browser)
     const page = await app.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.name))
-    // Export through the real button, with local copies standing in for the public images.
+    // 通过真实按钮导出，以本地副本代替公开图片。
     let attempts = 0
     await page.route('https://affectionparadise.github.io/LightMusic-Next/**', (route) => {
       const name = names.find((n) =>
@@ -781,8 +781,8 @@ if (browser)
       }
     })
 
-    // A real HTTP body that stops after a non-aligned prefix reproduces WebKit's
-    // stalled read. Keep the rate cap per origin even when a spare slot moves over.
+    // 让真实 HTTP 响应体停在未对齐的前缀处，复现 WebKit 读取停滞。即使调入空闲槽位，
+    // 每个来源仍须遵守各自限速。
     async function origin(backup) {
       let transfers = 0
       const server = createServer((req, res) => {
@@ -897,7 +897,7 @@ if (browser)
     }
     assert.equal(offset, preview.length)
     assert.ok(ranges.some((r) => r.backup))
-    // Restoring a sparse pre-upgrade checkpoint must not mistake later bytes for a prefix.
+    // 恢复升级前的稀疏检查点时，不能误把后段字节算入连续前缀。
     assert.ok(
       await first.evaluate(() => {
         const old = 384 * 1024

@@ -344,7 +344,7 @@ button.island-source {
   color: var(--base);
 }
 
-/* Keep the 30 DIP image inside a full-height, controlled drag target. */
+/* 将 30 个设备独立像素的图像置于全高受控拖动区内。 */
 main.music-island[data-mode='strip'] {
   display: flex;
   flex-direction: row;
@@ -648,7 +648,7 @@ main.island-menu-host .island-position-menu button[aria-checked='true'] {
   align-self: stretch;
   padding-inline: 4px;
 }
-/* The readout belongs to the whole pill. Keep the keyboard cue on its
+/* 读数属于整块胶囊，沿弧边显示键盘提示，避免歌词周围重复描边。 */
    curved edge instead of drawing a second frame around the lyrics. */
 .music-island button.island-expand:focus {
   outline: none;

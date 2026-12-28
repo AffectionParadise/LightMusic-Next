@@ -6,8 +6,7 @@ import { Reveal } from './Disclosure'
 import { listInsets } from './useBrowsePosition'
 import './listViewport.css'
 
-// Keep the original scroll node and its children intact for virtual rows, sticky
-// headings, scroll restoration and ARIA grids. The button is an anchored sibling.
+// 保留原滚动节点和子项，以支持虚拟行、吸顶标题、滚动恢复及无障碍网格。按钮作为锚定的同级节点。
 export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef<'div'> & { en: boolean }) {
   const anchorName = '--list-' + useId()
   const viewport = useRef<HTMLDivElement>(null)
@@ -26,8 +25,7 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
     function update() {
       let y = list.scrollTop
       let end = list.scrollHeight - list.clientHeight
-      // Only long lists need a landing area below the last row. Exclude it
-      // from the length check so filtering down never leaves an empty tail.
+      // 只有长列表需要末行下的停靠区，判断长度时排除该区域，避免筛选后残留空白。
       const hasSpace = list.hasAttribute('data-return-space')
       const needsSpace = distance > 0 && end - (hasSpace ? clearance : 0) >= distance
       if (needsSpace !== hasSpace) {
@@ -37,7 +35,7 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
         if (needsSpace && atEnd) list.scrollTop = end
         y = list.scrollTop
       }
-      // Separate thresholds keep small wheel reversals from flashing the control.
+      // 使用不同阈值，避免小幅反向滚动时控件闪烁。
       const returning = animation && !animation.signal.aborted
       const threshold = returning ? 40 : distance * (shown ? 0.55 : 1)
       const next = needsSpace && y >= threshold
@@ -59,7 +57,7 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
     }
     jump.current = () => {
       animation?.abort()
-      // On short windows the page can scroll its toolbar offscreen too.
+      // 矮窗口下页面也可能将工具栏滚出视口。
       const outer = list.parentElement?.closest<HTMLElement>('.content, .hist-page, .queue-full')
       const targets: HTMLElement[] = [list]
       if (outer && outer.scrollTop > 0) targets.push(outer)
@@ -81,7 +79,7 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
       for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown', 'blur'])
         window.addEventListener(event, stop, { signal, capture: event !== 'blur', passive: true })
       function tick(now: number) {
-        // Respect a new route, virtual jump or scrollbar drag even without a wheel event.
+        // 即使没有滚轮事件，也须响应新路由、虚拟跳转或滚动条拖动。
         if (!list.clientHeight || entries.some(({ el, last }) => Math.abs(el.scrollTop - last) > 1))
           return stop()
         const dt = Math.max(0, now - start) / 1000
@@ -97,15 +95,13 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
       let frame = requestAnimationFrame(tick)
       signal.addEventListener('abort', () => cancelAnimationFrame(frame))
     }
-    // The floating button sits outside the scrolling element. Keep wheel input
-    // over it local to this list, including high resolution trackpad deltas.
+    // 浮动按钮位于滚动元素外，将其上的滚轮输入转给当前列表，保留触控板高精度增量。
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return
       event.preventDefault()
       list.scrollTop += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1)
     }
-    // Filtering and pagination can replace a virtual spacer without resizing
-    // the viewport. Watch its edges, never the rows inside that spacer.
+    // 筛选和分页可能只替换虚拟占位而不改变视口尺寸。只观察其边界，不监听内部行。
     const resize = new ResizeObserver(measure)
     function observe() {
       resize.disconnect()

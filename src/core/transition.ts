@@ -2,7 +2,7 @@ export function transitionGains(x: number, power: boolean) {
   return power ? [Math.cos((x * Math.PI) / 2), Math.sin((x * Math.PI) / 2)] : [1 - x, x]
 }
 
-// Durations are media seconds. The requested overlap is wall-clock time.
+// 时长以媒体秒计，请求的重叠按实际时间计。
 export function transitionDuration(
   mode: string,
   seconds: number,

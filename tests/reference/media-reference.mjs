@@ -2,8 +2,8 @@ import { javaRoot } from '../../scripts/java-root.mjs'
 import { spawn } from 'node:child_process'
 import { delimiter, join } from 'node:path'
 
-// Explicit --java only. The Java process can call third-party link providers.
-// Pass public catalogue IDs in memory and retain only scheme / failure type.
+// 仅显式传入 --java 时运行。Java 进程可能调用第三方链接服务。公开目录 ID 仅在内存中传递，
+// 只保留协议或失败类型。
 export async function compareJava(rows, indexed = false) {
   if (!rows.length) return
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java'

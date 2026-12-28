@@ -1,5 +1,4 @@
-// Opt-in full suite with the local reference files. A missing prerequisite
-// must not turn a reference check into a successful run with skipped tests.
+// 按需用本地参考文件运行完整套件。缺前置条件时禁止跳过参考检查后判为成功。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempDisposableSync, readFileSync, statSync } from 'node:fs'

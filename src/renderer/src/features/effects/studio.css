@@ -1,4 +1,4 @@
-/* Studio panels share the player palette and native slider geometry. */
+/* 工作室面板沿用播放器配色与滑块尺寸。 */
 .effects .studio {
   --edge: color-mix(in srgb, var(--fg) 11%, transparent);
   --signal: var(--overlay-accent);
@@ -94,7 +94,7 @@
 }
 .studio-tabs.page-tabs button {
   height: 34px;
-  /* Fixed text metrics keep long English groups on the same line when selected. */
+  /* 固定文字度量，避免长英文分组在选中时换行。 */
   font-weight: 600;
 }
 .studio-tabs .control-icon {

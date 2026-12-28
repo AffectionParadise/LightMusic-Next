@@ -42,7 +42,7 @@ export function parameterName(id: Parameter, en: boolean) {
   return en ? names.find((x) => /^[a-z]+$/.test(x))! : names[0]
 }
 
-// Stable English names remain available when the translated label or state changes.
+// 翻译标签或状态变化后仍可使用固定英文名称。
 export const englishCommand = (id: string) =>
   id === 'find' ? 'queue' : id.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
 const phrases: Record<string, string> = {
@@ -231,8 +231,7 @@ const argumentAliases = [
     [englishCommand(id).replaceAll('-', ' '), keyword]
   ])
 ].sort(([a], [b]) => b.length - a.length)
-// An explicit separator distinguishes a command argument from a keyword.
-// Keep the trailing space while editing a parameter or browsing the queue.
+// 用显式分隔符区分命令参数和关键词，编辑参数或浏览队列时保留尾部空格。
 export function parseQuery(input: string) {
   let text = input.trimStart().replace(/^[>＞]\s*/, '')
   const lower = text.toLowerCase()

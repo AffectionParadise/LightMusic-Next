@@ -55,7 +55,7 @@ function recommendedMvs(raw: unknown): FeedResult {
   const items = rowsOf(raw).flatMap((row) => {
     const id = row.mvId ?? row.id
     if ((typeof id !== 'string' && !Number.isSafeInteger(id)) || !valid(id)) return []
-    // Followed artists' releases use flat MV and artist fields.
+    // 已关注艺人的发行记录使用平铺的 MV 和艺人字段。
     const artists = credits(row.artists)
     const artistId = accountId(row.artistId)
     const artistName = cardText(row.artistName)
@@ -98,8 +98,7 @@ function cards(
     const video = kind === 'videos' || detail === 'video'
     const id = video ? (row.vid ?? row.mvId ?? row.id) : row.id
     const scalar = typeof id === 'string' || Number.isSafeInteger(id)
-    // History names the resource type outside data. Accept that type only
-    // when the outer and inner identifiers agree, never as a subscription.
+    // 历史记录在 data 外标注资源类型，只有内外标识一致才采用，禁止据此当作订阅。
     const history = detail === 'video' && scalar && row.id === id &&
       (typeof row.resourceId === 'string' || Number.isSafeInteger(row.resourceId)) &&
       String(row.resourceId) === String(id)
@@ -116,7 +115,7 @@ function cards(
     })
     if (kind === 'radios' || detail === 'radioId') card.plays = entityPlays('NC', 'radio', row)
     if (clip || mv || mlog) {
-      // A clip's creator.userId identifies the uploader. MV credits are artist IDs.
+      // 短片的 creator.userId 标识上传者，MV 署名使用艺人 ID。
       const creators = clip || mlog ? row.creator ?? row.creators : undefined
       const creator = obj(Array.isArray(creators) && creators.length === 1 ? creators[0] : creators)
       const author = cardText(creator.userName, creator.nickname)
@@ -271,8 +270,7 @@ export const account: ProviderAccount = {
   async logout(client) {
     const result = await call(client, 'logout')
     if (result.code !== 200 || result.success === false || result.data === false) throw Error('uncertain')
-    // Read this partition before locally destroying it. A local disconnect alone
-    // cannot prove that the platform invalidated the previous session.
+    // 销毁本地分区前先读取，单纯本地断开无法证明平台已使旧会话失效。
     try {
       const after = await call(client, 'w/nuser/account/get')
       if (
@@ -306,7 +304,7 @@ export const account: ProviderAccount = {
       throw new NotAvailable()
     if (purpose === 'download' && !(Number(privilege.dl) > 0)) throw new NotAvailable('audio-download')
     if (!login) return song
-    // Only the old, explicit sign-in hint may be superseded. Trial, DRM and download flags remain binding.
+    // 仅允许更新旧的明确登录提示，试听、DRM 和下载限制仍然有效。
     return {
       ...song,
       restricted: false,
@@ -392,8 +390,7 @@ export const account: ProviderAccount = {
           )
           return { items, missing: raw.length - items.length, more }
         }
-        // New songs can arrive in release groups. The paging cursor above belongs
-        // to the group, while the song decoder needs its individual tracks.
+        // 新歌可能按发行分组，分页游标属于分组，歌曲解码器须接收组内单曲。
         const works = rows.flatMap((row) =>
           feed === 'newSongs' && Array.isArray(row.songLists)
             ? row.songLists
@@ -771,7 +768,7 @@ export const account: ProviderAccount = {
     const { action, song, content, comment } = request
     if (!valid(song) || (action !== 'post' && !valid(comment))) throw Error('invalid')
     const threadId = ncCommentPrefixes[request.kind ?? 'song'] + song
-    // Ownership is checked against the actual thread, never a renderer-supplied author.
+    // 依据实际评论串验证归属，禁止信任渲染进程提供的作者。
     if (action === 'delete') {
       const data = await call(client, 'resource/comment/floor/get', {
         parentCommentId: String(comment),

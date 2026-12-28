@@ -61,7 +61,7 @@ import {
 import type { PersonalFeed } from '../../../../shared/sourceAccounts'
 import type { IconName } from '../../ui/Controls'
 
-// The overflow menu and its pinned selection use the same symbol.
+// 更多菜单和固定选项使用相同图标。
 const icons = {
   daily: CalendarHeart,
   dailyHistory: CalendarRange,

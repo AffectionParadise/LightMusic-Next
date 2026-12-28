@@ -1,8 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IslandBridge, IslandClock, IslandLayout, IslandState } from '../shared/island'
 
-// A WebView can lose focus independently of its BrowserWindow. Only
-// retire real pointer feedback. Keep keyboard navigation and selection.
+// WebView 可独立于 BrowserWindow 失焦，仅清除真实指针反馈，保留键盘导航和选区。
 function exitHover(event: Event) {
   if (event.isTrusted && document.documentElement?.matches(':hover:not([data-list-keys])'))
     ipcRenderer.send('hover-exit')

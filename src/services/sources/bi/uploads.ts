@@ -24,16 +24,14 @@ function forget(mid: string) {
   }
 }
 
-// This independent public index includes joint productions. A different upMid
-// may be the lead uploader. Only admit such a row with matching staff evidence.
+// 此独立公开索引含联合制作，不同 upMid 可能是主投稿者，仅有匹配的制作人员记录时接纳。
 async function publicUploads(
   mid: string,
   page: number,
   byViews: boolean,
   signal: AbortSignal
 ): Promise<Results> {
-  // One bounded public response covers up to three adjacent UI pages. Validate
-  // ownership only for the visible slice, including when returning to an earlier page.
+  // 一次受限公开响应最多覆盖三个相邻界面页，仅核验可见部分归属，返回前页时也一样。
   const blockSize = pageSize * 3
   const offset = (page - 1) * pageSize
   const block = Math.floor(offset / blockSize) + 1
@@ -178,7 +176,7 @@ export async function uploads(
       return cached
     }
     if (code === -429) throw Error('restricted')
-    // The public archive has no favourites sort. Never silently substitute another ordering.
+    // 公开归档不支持按收藏排序，禁止静默替换排序。
     if (order === 'stow') throw Error('restricted')
     try {
       return await publicUploads(mid, page, order === 'click', signal)

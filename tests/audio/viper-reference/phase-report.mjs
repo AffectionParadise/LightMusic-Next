@@ -18,8 +18,7 @@ const report = {
   },
   sets: {}
 }
-// The fit is generated in the measurement directory, while the render
-// uses the model shipped by the player. Reject a stale or mismatched fit.
+// 测量目录生成拟合，渲染使用播放器内置模型。拒绝过期或不匹配的拟合。
 const shipped = new URL('../../../src/renderer/src/audio/headphoneModel.json', import.meta.url)
 assert.deepEqual(JSON.parse(fs.readFileSync(shipped)), JSON.parse(fs.readFileSync('headphoneModel.json')))
 function read(path, ref) {

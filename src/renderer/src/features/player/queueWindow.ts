@@ -1,8 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react'
 import { listInsets } from '../../ui/useBrowsePosition'
 
-// Queue rows have a fixed height and only section starts carry an extra
-// heading. Keep those offsets, never a measurements array for the entire queue.
+// 队列行高固定，仅分区开始处额外增加标题，保存这些偏移即可，无需整队列测量数组。
 export function queueLayout(count: number, height: number, headers: number[], extra: number) {
   function offset(index: number) {
     let lo = 0,
@@ -25,13 +24,10 @@ export function queueLayout(count: number, height: number, headers: number[], ex
     return lo
   }
   function rows(y: number, viewport: number, jumping = false) {
-    // Thumb jumps replace a viewport at a time. Keep one neighbour on each
-    // side until fine scrolling resumes, instead of decoding ten offscreen
-    // covers after every stop. Include the section heading in the bounds.
+    // 拖动滚动条会整屏替换，精细滚动恢复前两侧各留一个相邻项，避免每次停顿都解码十张屏外封面。边界含分区标题。
     const margin = (jumping || y === 0) && viewport > 0 ? 1 : 5
     const start = Math.max(0, at(y) - margin)
-    // Keep the initial six rows mounted through the first resize. Grow only
-    // if the measured viewport needs more rows, including a spare below it.
+    // 首次调整大小时保留初始六行，只有实测视口及下方备用行需要时才扩展。
     const limit = at(y + viewport) + 1 + margin
     const end = Math.min(count, y === 0 ? Math.max(6, limit) : limit)
     const items = []
@@ -52,10 +48,8 @@ export function useQueueWindow(
     () => queueLayout(count, height, Array.from(headings.keys()), extra),
     [count, height, headings, extra]
   )
-  // Cover the drawer's first paint without forcing synchronous layout.
-  // ResizeObserver supplies the actual height, including expanded views.
-  // rows() already includes six extra entries. A zero estimate avoids
-  // laying out a second viewport before the initial ResizeObserver fires.
+  // 抽屉首帧避免同步布局，实际高度由尺寸观察器提供。rows() 已多留六项，
+  // 初始估值为零可避免首次回调前多布局一屏。
   const [box, setBox] = useState({ top: 0, height: 0 })
   const [fast, setFast] = useState(false)
   const [reuse, setReuse] = useState(false)
@@ -75,11 +69,9 @@ export function useQueueWindow(
     let timer = 0
     function scroll() {
       const top = el!.scrollTop
-      // A whole viewport per event only exposes these covers for a frame.
-      // Avoid decoding hundreds of throw-away images while dragging the thumb.
+      // 整屏跳转时封面仅出现一帧，避免拖动滚动条时解码大量无用图片。
       if (Math.abs(top - previous) >= el!.clientHeight || timer) {
-        // Keep slots mounted when covers appear at the end of a jump.
-        // Resume normal occurrence keys on the next fine scroll.
+        // 跳转结束显示封面时保留已挂载槽位，下次精细滚动再恢复常规位置键。
         setReuse(true)
         setFast(true)
         clearTimeout(timer)

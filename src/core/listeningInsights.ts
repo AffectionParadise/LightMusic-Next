@@ -52,8 +52,7 @@ function offer<T>(rows: T[], row: T, limit: number, compare: (a: T, b: T) => num
   if (rows.length > limit) rows.pop()
 }
 
-// Reuse the date stamps and cell subtotals across tracks. The separate period
-// mask counts each date only once per cell, regardless of how many songs played.
+// 跨曲目复用日期戳和格内小计。独立时段掩码保证每格同日仅计一次，与曲数无关。
 export function listeningInsights(start: number, length: number, today: number, scoped: boolean) {
   const end = start + length - 1
   const base = monthNumber(dayDate(start))
@@ -103,7 +102,7 @@ export function listeningInsights(start: number, length: number, today: number, 
       seen[day - start] |= bit
       cell.days++
     }
-    // Each track already has exactly one aggregate per date and period.
+    // 每首曲目在每个日期和时段恰有一条汇总。
     if (!times[index]) touched.push(index)
     cellDays[index]++
     times[index] += ms
@@ -117,7 +116,7 @@ export function listeningInsights(start: number, length: number, today: number, 
       dayRange.tied = 1
     } else if (days === dayRange.max) dayRange.tied++
     offer(dayLeaders, track, 10, byDays)
-    // The original time ranking preserves input order for equal durations.
+    // 原始时长排名在时长相等时保留输入顺序。
     offer(timeLeaders, track, 10, (a, b) => b.ms - a.ms)
     if (months) {
       const best = months.leaders[0]?.months ?? 0
@@ -160,7 +159,7 @@ export function listeningInsights(start: number, length: number, today: number, 
 
 export const monthNumber = (date: Date) => date.getUTCFullYear() * 12 + date.getUTCMonth()
 
-// The caller owns this temporary array. Never sort the report's daily series.
+// 临时数组归调用方所有，禁止重排报告的逐日序列。
 export function median(values: number[]) {
   values.sort((a, b) => a - b)
   const mid = Math.floor(values.length / 2)

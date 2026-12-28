@@ -6,16 +6,14 @@ export const { lyricSet, recordings } = JSON.parse(
 export function interval(p) {
   return Number.isFinite(p?.start) ? [p.start, Number.isFinite(p.end) ? p.end : null] : null
 }
-// Work in integer milliseconds so live word sums and saved millisecond
-// timestamps round identically at the half-millisecond boundary.
+// 用整数毫秒计算，让实时字时长之和与保存时间戳在半毫秒处取整一致。
 function medianSeconds(values) {
   const n = values.length
   if (!n) return null
   values.sort((a, b) => a - b)
   return Math.round((values[(n - 1) >> 1] + values[n >> 1]) / 2) / 1000
 }
-// Missing predictions remain in the denominator. Compare the same first
-// occurrence at both edges. Point cues have no observable end or overlap.
+// 缺失预测仍计入分母。两端比较同一次首次出现。点状提示没有可观测的终点或重叠。
 export function metrics(rows, method) {
   const starts = [],
     ends = [],
@@ -114,9 +112,8 @@ export function benchmarkSet() {
   return contextSet
 }
 
-// Resample entire search queries, keeping the two estimators and all
-// recordings obtained with the same keyword together. The interval
-// describes sensitivity to this sample, not error in the annotations.
+// 按完整搜索查询重采样，同一关键词下的两种估计与全部录音保持成组。区间反映对样本的敏感性，
+// 不衡量标注误差。
 export function pairedInterval(rows, before, after) {
   const byQuery = new Map()
   for (const row of rows) {
@@ -144,14 +141,12 @@ export function pairedInterval(rows, before, after) {
   return { queries: groups.length, lower: +points[125].toFixed(2), upper: +points[4874].toFixed(2) }
 }
 
-// Keep point cues in the onset denominator only. KuGou marks an excerpt
-// as a climax, which need not be the first performance of the refrain.
+// 点状提示只计入起点分母。酷狗标记的高潮片段未必是首次副歌。
 export function reportAudio(rows) {
   const comparable = rows.filter((s) => s.kind === 'chorus')
   const methods = ['previousAudio', 'audio', 'previous', 'current']
   report('chorus', comparable, ['previousLyrics', 'lyrics', ...methods])
-  // An extra diagnostic only. Never replace the first prediction in
-  // the primary tables with a take selected using the reference.
+  // 仅作额外诊断。禁止按参考结果挑选片段替换主表中的首次预测。
   if (
     process.argv.includes('--all-takes') &&
     [phraseSet, timingSet, precisionSet, dynamicsSet, contextSet].includes(benchmarkSet())
@@ -169,7 +164,7 @@ export function reportAudio(rows) {
     }
   }
   if (process.argv.includes('--changes') || process.argv.includes('--paired')) {
-    // Use the same rounding, missing-value and paired-edge rules as the tables.
+    // 沿用表格的取整、缺失值和边界配对规则。
     for (const [before, after] of [
       ['previousAudio', 'audio'],
       ['previous', 'current']

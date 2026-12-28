@@ -1,4 +1,4 @@
-/* Space for every group including optional processing panels. */
+/* 为全部分组及可选处理面板留足空间。 */
 .effects .studio-tabs {
   gap: 3px;
   justify-content: flex-start;
@@ -258,7 +258,7 @@
     font-size: 13px;
     gap: 4px;
   }
-  /* A selection change must not move neighboring tabs or wrap the row. */
+  /* 选中变化不能挤动相邻标签或造成换行。 */
   .effects .studio-tabs button > :is(.control-icon, svg) {
     width: 15px;
     height: 15px;

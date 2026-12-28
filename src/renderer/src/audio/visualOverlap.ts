@@ -1,5 +1,4 @@
-// The UI only observes the deck clocks already sampled by smartBlend. No
-// second timer or media listener may drive playback or infer a transition.
+// 界面只观察 smartBlend 已采样的播放台时钟，不增设计时器或媒体监听器驱动播放或推断过渡。
 type Frame = {
   serial: number
   session: number
@@ -17,8 +16,7 @@ export function overlapFeed() {
   function emit(sample: Frame | null) {
     latest = sample
     if (!listeners.size) return
-    // Keep the observer outside the mixer update. Drop superseded samples,
-    // including a start immediately followed by a seek or an abort.
+    // 观察器独立于混音更新，丢弃已过期采样，包括启动后立即跳转或中止的情况。
     queueMicrotask(() => {
       if (sample === latest) for (const listen of listeners) listen(sample)
     })
@@ -39,8 +37,7 @@ export function overlapFeed() {
               incoming < 0 || !(seconds > lead && lead >= 0)) return
           const elapsed = t * seconds - lead
           if (!(elapsed > 0)) return
-          // Folia handoffProgress.ts uses smoothstep with the text crossover
-          // at 0.5. LightMusic requests promotion halfway *after* the pickup.
+          // Folia 用平滑阶跃在 0.5 处切换文字。轻音在弱起结束后的中点请求接管。
           const x = Math.min(1, elapsed / (seconds - lead))
           emit({ serial: token, session, key, id, progress: x * x * (3 - 2 * x), incoming })
         },
@@ -49,8 +46,7 @@ export function overlapFeed() {
           closed = true
           if (!latest) return
           if (promoted) {
-            // The new session's config will replace this picture. Clearing
-            // first would briefly transition back to the outgoing cover.
+            // 新会话配置会替换画面，提前清空会短暂切回旧封面。
             emit({ ...latest, progress: 1 })
             const settled = latest
             queueMicrotask(() => { if (latest === settled) latest = null })

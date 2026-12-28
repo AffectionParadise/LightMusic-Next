@@ -1,5 +1,4 @@
-// Exercise actual player windows, including separate documents and menu layers.
-// Only test-owned profiles and a locally generated, silent test pattern are used.
+// 验证真实播放器窗口，含独立文档和菜单层。只用测试专属资料及本地生成的静音图样。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -98,7 +97,7 @@ try {
     await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
   })
   await test('dynamic-icon', async () => {
-    // A plugin can finish rendering an icon after the pointer stops moving.
+    // 指针停止移动后插件仍可能完成图标绘制。
     await w.evaluate(() => {
       const button = document.createElement('button')
       button.id = 'audit-icon'
@@ -185,7 +184,7 @@ try {
   }
   await test('video-pip', async () => {
     const file = join(profile.path, 'Control sample.webm')
-    // Record only our canvas. This also works on hosts without external codecs.
+    // 仅录制本测试的画布，无外部编解码器的主机也可使用。
     const bytes = await w.evaluate(async () => {
       const canvas = document.createElement('canvas')
       canvas.width = 320

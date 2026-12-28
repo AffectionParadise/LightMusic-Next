@@ -2,9 +2,7 @@ import type { Frame } from './chorus'
 import type { SongSection } from '../shared/songSections'
 
 type Frames = (Frame | undefined)[]
-// A deep vocal breath can split an entrance into two local peaks.
-// Accept a pickup only if the level recovers for several frames and
-// the second performance sustains the same passage.
+// 深换气可能把起点分成双峰，须音量持续恢复数帧且另一段也持续演唱该句，才采信弱起。
 export function recoveredAttack(frames: Frames, parts: SongSection[], guess: number) {
   const [a, b] = parts
   if (!a?.end || !b?.end || a.end - a.start < 22 || a.end - a.start > 48 || b.start - a.end < 8) return
@@ -36,9 +34,7 @@ export function recoveredAttack(frames: Frames, parts: SongSection[], guess: num
   }
 }
 
-// The last two performances can have different endings. Compare
-// spectral motion of the first against each, on an identical clock.
-// A sustained note in one rendition need not occur in the other.
+// 末两次演唱收尾可能不同，在相同时间基准下分别与首次比较频谱变化，允许仅一段有持续音。
 export function repeatedRelease(frames: Frames, parts: SongSection[]) {
   const [a, b, c] = parts
   if (!a?.end || !b?.end || !c?.end) return
@@ -100,8 +96,7 @@ export function repeatedRelease(frames: Frames, parts: SongSection[]) {
     later = third(edge - 8, 8),
     after = second(edge, 6),
     last = third(edge, 6)
-  // At a common stop the main arrangement can carry on without
-  // the hook. Do not follow it to an unrelated subsequent accent.
+  // 共同停止后主伴奏可能脱离副歌继续，不要跟到后续无关重音。
   if (
     Math.abs(edge) <= 3 &&
     Math.min(before, later) > 0.65 &&
@@ -110,8 +105,7 @@ export function repeatedRelease(frames: Frames, parts: SongSection[]) {
     Math.min(after, last) < 0.12
   )
     return a.end + edge / 2
-  // A close reprise can hide the tail of the previous one. Require
-  // the independent, more distant take to confirm the extra phrase.
+  // 紧接的再现可能掩盖前段结尾，多出的乐句须由距离更远的独立段确认。
   const direct = c.start - b.end < 12 && b.start - a.end > 24
   if (direct && edge >= 6 && later > 0.6 && before > 0.4 && Math.max(after, last) < 0.25 && best > 0.7)
     return a.end + edge / 2

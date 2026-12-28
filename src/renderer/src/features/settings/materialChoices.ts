@@ -1,4 +1,4 @@
-// Show an imported Mica selection on macOS so it can be cleared even when it is unavailable.
+// macOS 上即使不支持 Mica 也显示导入的选择，以便清除。
 export function materialChoices(en: boolean, current: string): [string, string][] {
   const choices: [string, string][] = [['none', en ? 'Off' : '关闭']]
   if (/Macintosh/.test(navigator.userAgent)) {

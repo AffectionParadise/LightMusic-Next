@@ -31,7 +31,7 @@ type Contact = {
 let token = 0
 
 export function islandInputOwnsKey(e: KeyboardEvent) {
-  // The progress slider keeps the normal island Escape and menu commands.
+  // 进度滑块保留音乐岛的 Esc 和菜单命令。
   return (
     compositionKey(e) ||
     (!(e.target instanceof HTMLInputElement && e.target.type === 'range') && editingShortcut(e))
@@ -45,8 +45,7 @@ export function useIslandMove(layout: IslandLayout, compact: boolean, cn: T) {
   const [learned, learn] = useState(false)
   const mode = layout.keyboard
   const unavailable = layout.locked || layout.managed || (!compact && layout.found)
-  // A native popup can blur before the click reaches its opener. Keep the
-  // intent of the original press, even when the layout IPC arrives first.
+  // 原生弹窗可能在触发按钮收到点击前失焦，即使布局消息先到也保留按下时的意图。
   const closing = useRef(false)
   const closedAt = useRef(-1)
   useLayoutEffect(() => {

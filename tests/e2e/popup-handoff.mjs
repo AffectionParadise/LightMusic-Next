@@ -161,7 +161,7 @@ try {
     assert.equal(await mark(root), '0', 'A keyboard highlight remained after the pointer left')
     await key('Home')
     assert.equal(await mark(root), '1')
-    // Keyboard can also open a highlight when the pointer is already elsewhere.
+    // 即使指针已在别处，键盘也能开启高亮。
     await w.mouse.move(12, 8)
     assert.equal(await mark(root), '0')
     await key('End')
@@ -236,7 +236,7 @@ try {
     for (let i = 0; i < 3; i++) {
       await row.click({ button: 'right' })
       await add.waitFor()
-      // Right-click a different origin while the first menu is still open.
+      // 首个菜单仍打开时右击另一入口。
       await neighbor.click({ button: 'right', position: { x: 96, y: 16 } })
       await add.waitFor()
       assert.equal(await root.count(), 1)

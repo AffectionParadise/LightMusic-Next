@@ -25,7 +25,7 @@
   --hist-action: 132px;
   --hist-choice: 154px;
 }
-/* PageTabs measures its own label padding to decide when to fold. */
+/* PageTabs 按自身标签内边距判断是否折叠。 */
 .hist-page button:where(:not(.page-tabs > button)),
 .history-private-badge {
   border-radius: 10px;
@@ -43,7 +43,7 @@
 .hist-page button:disabled {
   opacity: 0.48;
 }
-/* Block stale actions immediately, but dim them only on a slow refresh. */
+/* 立即阻止过期操作，仅在刷新较慢时淡化。 */
 .hist-header[data-refreshing='true'] button:disabled {
   transition: color 100ms ease-out, opacity 0s 300ms;
 }
@@ -68,7 +68,7 @@
 }
 .hist-header {
   padding: clamp(12px, 2.7cqh, 27px) var(--side) 0;
-  /* Keep a complete row below the sticky date even when filters are open. */
+  /* 筛选展开时吸顶日期下也须保留一整行。 */
   max-height: calc(100% - var(--bar-space) - 128px);
   overflow: auto;
   overflow-anchor: none;
@@ -485,7 +485,7 @@
 .hist-page .hist-play.primary:focus-visible {
   outline-color: currentColor;
 }
-/* Collapse the overview in step with the filters. Neither panel may paint
+/* 概览与筛选同步收起，避免任一面板绘制超出当前高度而短暂产生第二个滚动区。 */
    beyond its current height and briefly create a second scroll range. */
 .hist-overview {
   display: flow-root;
@@ -522,7 +522,7 @@
   flex: 1;
 }
 .hist-selection {
-  /* Keep both right-hand columns and the view tabs still while selecting. */
+  /* 选择时固定右侧两列和视图标签。 */
   flex: none;
   display: grid;
   grid-template-columns: var(--hist-count-width) var(--hist-choice) var(--hist-action);
@@ -639,7 +639,7 @@
   outline: 2px solid var(--control-focus);
   outline-offset: -2px;
 }
-/* Keep the neighbouring actions still as the filter count appears or gains a digit. */
+/* 筛选数量出现或增加位数时保持相邻操作位置。 */
 .hist-page .hist-filter-button {
   width: var(--hist-action);
   --reveal-gap: 4px;
@@ -910,7 +910,7 @@
 }
 @container history (width > 760px) {
   .hist-page:not([data-view='timeline']) .hist-dates {
-    /* Match the width above, leaving room for the selection count. */
+    /* 与上方等宽，预留选中计数空间。 */
     max-width: calc(100% - var(--hist-action) - var(--hist-choice) - 2 * var(--hist-gap) - var(--hist-count-width) - 10px);
     flex-basis: 0;
   }
@@ -1446,7 +1446,7 @@
   :is(.hist-notice, .hist-undo, .hist-empty) {
   animation: hist-rise 0.24s cubic-bezier(0.22, 0.75, 0.25, 1);
 }
-/* Keep row hit targets fixed while the first page appears at fractional scales. */
+/* 分数缩放下首屏出现时保持行点击区域稳定。 */
 .hist-page:not([data-reduce='true']) .hist-lines {
   animation: hist-fade 0.18s ease-out;
 }
@@ -1511,7 +1511,7 @@
     white-space: normal;
   }
 }
-/* The virtual row is 64px tall. Move the timestamp or resume progress
+/* 虚拟行高 64 像素。在右侧操作挤压前将时间或续播进度移至两行元数据下方。 */
    below the two lines of metadata before the right-hand actions crowd it. */
 @container tracks (max-width: 410px) {
   .hist-row {
@@ -1591,7 +1591,7 @@
     display: none;
   }
 }
-/* When the view tabs need the full width, keep all actions on one line
+/* 视图标签独占整行时，所有操作置于日期范围下一行，展开的筛选和标签放在其下。 */
    under the date range. Expanding filters and chips stays below that line. */
 @container history (max-width: 760px) {
   .hist-header {
@@ -1776,7 +1776,7 @@
   }
 }
 
-/* A flex item with auto margins can outgrow the pane and put the action
+/* 自动外边距可能使弹性子项超出面板，操作被浮动播放器遮住。底部预留区也要可滚动。 */
    under the floating player. Keep its reserved bottom inset scrollable. */
 .hist-body > .hist-empty {
   width: 100%;
@@ -1796,7 +1796,7 @@
   .hist-body {
     flex: 1 0 min(100%, 128px);
   }
-  /* Only the timeline has a sticky day above the focused row. */
+  /* 仅时间线视图在焦点行上方有吸顶日期。 */
   .hist-page[data-view='timeline'] .hist-body {
     flex: 1 0 128px;
   }

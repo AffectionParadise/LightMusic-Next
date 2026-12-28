@@ -14,8 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.concurrent.*;
 
-// Run only inside the temporary working directory created by the reference test.
-// Exercise the original queue, resolver and writer. Never print signed URLs.
+// 仅在对照测试创建的临时工作目录运行。验证原队列、解析器和写入器，禁止打印签名网址。
 public class DownloadReference {
     public static void main(String[] args) throws Exception {
         PrintStream report = new PrintStream(System.out, true, StandardCharsets.UTF_8);
@@ -27,8 +26,7 @@ public class DownloadReference {
             Path root = Files.createDirectory(Path.of("reference-audio").toAbsolutePath());
             SimplePath.downloadMusicPath = root.toString();
             var stages = new ConcurrentHashMap<String, String>();
-            // Use Java's original download-quality request, but stop before
-            // fillAvailableMusicUrl can substitute a different recording.
+            // 使用 Java 原始下载音质请求，在 fillAvailableMusicUrl 替换为其他录音前停止。
             DownloadQueue queue = new DownloadQueue(() -> pool, new SdkResourceDetails(), (song, download) -> {
                 stages.put(song.getId(), "resolver");
                 String url = MusicUrlReq.getInstance().fetchMusicUrl(song, true);

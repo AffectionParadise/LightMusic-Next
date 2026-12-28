@@ -17,9 +17,7 @@ export async function playbackTarget(
   return { track: target }
 }
 
-// GgPlayer's public parse response contains a Base64 string of ROT13 text.
-// Only use a single declared Kuwo track. Never execute page JavaScript or
-// forward arbitrary fields, headers or host names from the post.
+// GgPlayer 的公开解析结果用 Base64 包装 ROT13 文本。仅采用明确声明的单首酷我曲目，禁止执行页面脚本或转发帖子中的任意字段、请求头和主机名。
 export async function ggRecording(t: Local, id: string, signal: AbortSignal) {
   if (t.source !== 'GG' || !/^[1-9]\d{0,19}$/.test(id)) return
   const info = await forum(t, signal)
@@ -61,8 +59,7 @@ export async function ggRecording(t: Local, id: string, signal: AbortSignal) {
   }
 }
 
-// Older media replies may omit the recording ID. Cross-check the identity,
-// without deriving download availability from the lyrics catalogue.
+// 旧媒体响应可能缺少录音 ID，需交叉核对身份，禁止根据歌词目录推断下载权限。
 export async function checkEmbeddedRecording(target: Local, signal: AbortSignal) {
   const id = String(target.remote?.id)
   const data = await request('https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=' + id, signal)

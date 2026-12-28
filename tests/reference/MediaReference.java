@@ -1,4 +1,4 @@
-// Use compiled Java implementations directly. Do not print URLs, cookies or media IDs.
+// 直接使用已编译的 Java 实现，不打印网址、Cookie 或媒体 ID。
 import net.doge.catalog.model.NetMusicInfo;
 import net.doge.catalog.model.NetMvInfo;
 import net.doge.catalog.source.NetResourceSource;

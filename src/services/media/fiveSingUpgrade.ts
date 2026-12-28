@@ -1,8 +1,6 @@
 import type { Link } from '../sources/contract'
 
-// A single 5sing download decision can include several encodings. Offer a
-// higher tier once, only to an explicit upgrade of the completed original.
-// Never serialize the offer or use it to recover from an access refusal.
+// 5sing 一次下载授权可含多种编码，仅在原下载完成且明确升级时提供一次更高档位。禁止持久化或用于权限被拒后的恢复。
 type Offer = { id: string; until: number; links: string[] }
 const pending = new WeakMap<Link, Offer>()
 const originals = new WeakMap<object, Offer>()

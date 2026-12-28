@@ -5,8 +5,8 @@ import { basename, join } from 'node:path'
 
 const run = (bin, args) => execFileSync(bin, args, { stdio: 'inherit', windowsHide: true })
 
-// Vitest runs global setup once, before workers can race to publish the same engine.
-/** @param {import('vitest/node').TestProject} project */
+// Vitest 在启动工作线程前统一初始化一次，防止并发发布同一引擎。
+/** @param {import('vitest/node').TestProject} project 当前测试项目，用于判断是否需要准备字幕引擎及语料。 */
 export default function setup(project) {
   const files = new Set(project.vitest.state.getPaths().map((file) => basename(file)))
   const corpus = files.has('caption-corpus.test.ts')

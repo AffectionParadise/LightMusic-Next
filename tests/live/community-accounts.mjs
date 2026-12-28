@@ -1,4 +1,4 @@
-// Anonymous metadata probes only. No user profile, media, login submission or writes.
+// 仅匿名探测元数据，不用用户资料、媒体，不提交登录或写入。
 import assert from 'node:assert/strict'
 import { load } from 'cheerio'
 import { createServer } from 'vite'

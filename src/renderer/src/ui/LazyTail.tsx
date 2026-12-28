@@ -12,8 +12,7 @@ const endings = {
   logs: ['日志翻到底啦', 'End of the log']
 }
 
-// Keep the message readable even when motion is off. Observe only the first
-// appearance, without tying any pending animations to the scroll position.
+// 关闭动效时仍保证提示可读，仅观察首次出现，不将待执行动画绑定到滚动位置。
 export function ListEnd({ en, kind }: { en: boolean; kind: keyof typeof endings }) {
   const marker = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -46,8 +45,7 @@ export function ListEnd({ en, kind }: { en: boolean; kind: keyof typeof endings 
   )
 }
 
-// Key this component by the committed query and page. A failed page is only
-// retried explicitly, even if the user scrolls away and back.
+// 按已提交查询和页码标识组件。失败页只允许主动重试，滚出再返回也不自动请求。
 export function LazyTail({
   en,
   load,
@@ -60,7 +58,7 @@ export function LazyTail({
   load: () => Promise<void>
   auto?: boolean
   batch?: number
-  /** Stable viewport when a responsive panel moves scrolling to an ancestor. */
+  /** 响应式面板将滚动移交祖先时保持视口稳定。 */
   scrollRoot?: RefObject<HTMLElement | null>
   fill?: boolean
 }) {
@@ -87,8 +85,7 @@ export function LazyTail({
     const target = node.current,
       root = scrollRoot?.current ?? target?.parentElement
     if (!target || !root || !auto || status !== 'ready') return
-    // The provider page can end in the middle of a requested batch. Fetch the
-    // next cursor once, even if the sentinel has moved below the viewport.
+    // 请求批次可能跨越音源分页，即使哨兵已移到视口下方，也要按下一游标补取一次。
     if (fill && !filled.current && !target.closest('[inert],[hidden]')) {
       filled.current = true
       void next()

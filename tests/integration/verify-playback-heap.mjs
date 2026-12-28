@@ -1,5 +1,4 @@
-// Offline check for the Windows heap-pair benchmark. Keep all attempts in
-// the input so a slower clean run cannot silently be dropped from the report.
+// Windows 成对堆基准的离线检查。输入保留每次尝试，避免较慢的无干扰结果被静默丢弃。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
@@ -23,7 +22,7 @@ function monitored(guard) {
 }
 
 function verifyCycle({ kind, version, attempt, guard, failed, interrupted, rows }) {
-  // The candidate-only command can resume after a completed baseline.
+  // 基线完成后可用仅测候选的命令继续。
   assert.ok(kind === 'heap-pair' || (kind === 'heap' && version === 'candidate' && checked.has('base')))
   assert.ok(!failed, 'Playback assertion failed')
   if (interrupted) assert.ok(!guard.ok && guard.builds > 0)
@@ -46,7 +45,7 @@ function verifyCycle({ kind, version, attempt, guard, failed, interrupted, rows 
     assert.ok(pause.heap.nodes > 0)
   }
   assert.ok(rows.slice(rows.indexOf(warm)).every(row => row.windows === warm.windows))
-  // Neither of the post-attachment samples participates in the comparison.
+  // 附加后的两次采样均不参与比较。
   const privateDelta = main(second) - main(first)
   const usedDelta = (second.heap.used - first.heap.used) / mib
   const totalDelta = (second.heap.total - first.heap.total) / mib
@@ -73,8 +72,7 @@ for (const run of confirmation) {
   console.log(verifyCycle(run) ? 'PASS independent repeat' : 'Excluded independent repeat')
 }
 
-// The archived report also includes the large catalog control. Verify both
-// sides of each pair in launch order before calculating nearest-rank P95.
+// 归档报告还含大目录对照。按启动顺序核对每对双方，再用最近秩法计算 P95。
 if (scale) {
   const accepted = scale.filter(({ kind, guard, failed, ms }) => {
     assert.equal(kind, 'scale')

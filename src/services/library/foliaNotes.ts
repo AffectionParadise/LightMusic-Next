@@ -5,8 +5,7 @@ import type { Local } from '../../shared/model'
 import { markText, type Mark, type Moment } from '../../shared/playbackTools'
 import type { ImportNotesReport } from '../../shared/home'
 
-// Folia songNotesFile.ts and foliaPlaylistFile.ts. Match only library entries.
-// Never open paths, fetch URLs, restore providerData or trust an imported mark ID.
+// 按 Folia 的 songNotesFile.ts 和 foliaPlaylistFile.ts 仅匹配曲库，禁止打开路径、请求网址、恢复 providerData 或信任导入的标记 ID。
 export const maxSongs = 20000
 const list = z.array(z.unknown())
 const envelope = z.object({
@@ -63,7 +62,7 @@ function makeMark(time: number, text: string, fields: Omit<Moment, 'id'>): Mark 
   return mark
 }
 
-// An optional extension to LightMusic-Progress-1. Only known fields survive a round trip.
+// LightMusic-Progress-1 可选扩展，往返仅保留已知字段。
 export const progressMark = z.object({
   time: z.number().min(0).max(604800),
   label: z.string().max(160),
@@ -116,7 +115,7 @@ const oldRow = z.object({
 })
 const bookmark = z.object({ positionSeconds: z.number().nonnegative(), text: z.string().default('') })
 
-// music-notes v2 indexes tags by their first appearance, before any sorting or matching.
+// music-notes v2 在排序和匹配前按标签首次出现顺序编号。
 function legacy(data: unknown) {
   const { notes, version, tagOrder } = mod.parse(data)
   const info = new Map<string, { name: string; createdAt?: number; count: number }>()
@@ -140,7 +139,7 @@ function legacy(data: unknown) {
     const text = row.note.trim()
     let step = 0
     const stamp = () => updatedAt == null ? undefined : updatedAt + step++
-    // Count Unicode characters, never split a surrogate pair.
+    // 按 Unicode 字符计数，避免拆开代理对。
     let part = '', length = 0
     for (const ch of text) {
       part += ch
@@ -196,8 +195,7 @@ function match(row: z.infer<typeof song>, index: ReturnType<typeof songIndex>, o
   if (!file) return
   const path = localKey(filePath(file.path))
   const exact = index.get('path:' + path)
-  // Exporting only the immediate folder avoids leaking an absolute path. Require size
-  // and a unique folder+filename for this shorter form, never fall back on title alone.
+  // 仅导出直接父目录以免泄露绝对路径。短路径须核对大小且目录与文件名组合唯一，禁止仅按标题匹配。
   const item = exact === undefined && path.split('/').length === 2 && file.fileSize
     ? index.get('suffix:' + file.fileSize + ':' + path) : exact
   if (!item || (file.fileSize && item.bytes && file.fileSize !== item.bytes) ||

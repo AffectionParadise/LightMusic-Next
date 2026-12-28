@@ -1,5 +1,4 @@
-// Run from the project root after the nine --viper-focus cases and the
-// three WAV sweeps. The optional argument points to an isolated test run.
+// 完成九个 --viper-focus 用例和三轮 WAV 扫描后从项目根目录运行，可指定独立测试目录。
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

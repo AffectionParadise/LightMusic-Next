@@ -174,7 +174,7 @@ it('groups repeats, filters by actual report days, and preserves positions throu
   expect(rows.map((e) => e.id)).toEqual(['b', 'b', 'a'])
   const grouped = historyLines(rows, true, new Set(), true)
   expect(grouped[1].rows).toHaveLength(2)
-  // All three plays contributed to today. Only the general timeline groups by start date.
+  // 三次播放均计入今日，只有总时间线按开始日期分组。
   expect(grouped[0]).toMatchObject({ day: today, ms: rows[0].ms + rows[1].ms + 1000 })
   expect(historyLines(rows, true, new Set([grouped[0].key]), true)).toEqual([grouped[0]])
   const ordinary = historyLines(data.timeline, true, new Set([grouped[0].key]), true)

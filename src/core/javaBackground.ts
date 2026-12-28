@@ -8,8 +8,7 @@ function limit(value: unknown, fallback: number, low: number, high: number) {
     : fallback
 }
 
-// Java BackgroundSettings uses signed brightness and RGB integers. Never
-// follow an image path from a backup. The user can pick a new local image.
+// Java 的 BackgroundSettings 用有符号亮度和 RGB 整数。禁止访问备份中的图片路径，允许用户重选本地图片。
 function scene(raw: Data): Picture {
   const texture = textures.find((key) => (key === 'soft' ? 'SOFT_LIGHT' : key.toUpperCase()) === raw.style)
   const motion = motions.find(
@@ -47,8 +46,7 @@ export function javaBackground(raw: Data) {
     const global = object(profiles.GLOBAL) ? scene(profiles.GLOBAL) : undefined
     const main = object(profiles.MAIN) ? scene(profiles.MAIN) : undefined
     if (main || global) scenes.home = main ?? global
-    // Electron uses home for inheritance. If Java overrides MAIN alone,
-    // other Java scenes inherit GLOBAL, not the main-window override.
+    // Electron 从 home 继承。Java 仅覆盖 MAIN 时，其余场景仍继承 GLOBAL。
     for (const [key, id] of [
       ['player', 'PLAYBACK'],
       ['visual', 'FOLIA'],

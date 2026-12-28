@@ -42,7 +42,7 @@ export function setSnapshot(features?: FoliaFeatures) {
 export const getDrumHits = (id: string) => id === key ? hits : null
 export const getVocalEnvelope = (id: string) => id === key ? vocal : null
 
-// No access by arbitrary song ID, mutable host data, audio samples, model or storage.
+// 禁止任意查询歌曲编号或访问可变宿主数据、采样、模型和存储。
 export const stageAnalysis = Object.freeze({
   getBeats: () => data ? structuredClone({ beats: data.beatTimes, downbeats: data.downbeats ?? [], coverage: data.coverage }) : null,
   getDrums: () => data?.drums ? structuredClone(data.drums) : null,

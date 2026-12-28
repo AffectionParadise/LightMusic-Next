@@ -179,7 +179,7 @@ function cleanMultiline(v: unknown) {
   return typeof v === 'string' ? v.replace(/\r/g, '') : ''
 }
 
-// Restricted data-only EDN subset for clj-karaoke-lyrics. Ignore no trailing forms.
+// 仅支持 clj-karaoke-lyrics 所需的纯数据 EDN 子集，拒绝多余尾部表达式。
 export function karaokeEdn(raw: string) {
   const token =
     /\s*(?:,\s*)?([{}[\]()]|"(?:\\.|[^"\\])*"|:[\w-]+|-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?|true|false|nil)/y

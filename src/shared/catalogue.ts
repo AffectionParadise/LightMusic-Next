@@ -80,8 +80,7 @@ export const directory: Partial<Record<keyof typeof channels, readonly BrowseKin
     .sort((a, b) => a[1].order - b[1].order)
     .map(([id, manifest]) => [id, manifest.browse])
 )
-// Search result interleaving follows the order of the Java search tasks.
-// Keep extension sources after those tasks, without reordering recommendation tabs.
+// 按 Java 搜索任务顺序交错排列结果，扩展来源排在其后，保留推荐标签顺序。
 const searchOrder: Partial<Record<BrowseKind, string[]>> = {
   artist: ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'ME', 'DB', 'QS'],
   album: ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'DB', 'DT', 'QS', 'LZ'],
@@ -119,7 +118,7 @@ export function pageable(source: string, kind: string): boolean {
       kind === 'radioArtistsId' ||
       kind === 'userRecommendedId'
     )
-  // Empty-key Java modules can paginate even if the old landing page was fixed.
+  // 即使旧首页固定，Java 空关键词模块也可支持翻页。
   if (presetTags(source, kind)['']) return true
   if (
     [

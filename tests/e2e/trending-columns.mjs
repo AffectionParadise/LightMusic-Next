@@ -121,9 +121,9 @@ try {
   await win.evaluate((win) => win.setContentSize(690, 490))
   const [width, height] = await win.evaluate((win) => win.getContentSize())
   await win.dispose()
-  // Windows can round the requested minimum to 692 × 492 on scaled displays.
+  // Windows 在缩放屏上可能把最小尺寸取整至 692 × 492。
   assert.ok(Math.abs(width - 690) <= 2 && Math.abs(height - 490) <= 2, [width, height].join(' × '))
-  // The main window fits the UI by adjusting the webContents zoom at this size.
+  // 主窗口在此尺寸下通过调整 webContents 缩放适配界面。
   await w.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   )

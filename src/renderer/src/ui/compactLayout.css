@@ -1,4 +1,4 @@
-/* Window chrome must stay usable while the viewport is being recomputed,
+/* 视口重新计算期间仍可使用窗口控件，包括在不同缩放的显示器间移动时。 */
    including between two monitors with different scale factors. */
 .library > aside:not(.icons-only) .nav:not(.playlist-nav) {
   min-height: 43px;
@@ -15,7 +15,7 @@
   }
 }
 @media (max-width: 810px) {
-  /* Keep the centred return target clear of the controls on its right. */
+  /* 居中的返回目标避开右侧控件。 */
   main.full > header:not([data-controls='left']) {
     padding-inline-end: 8px;
     gap: 2px;
@@ -25,7 +25,7 @@
   }
 }
 @media (640px < width <= 700px) {
-  /* The extra stop action can reach the middle of the title bar. */
+  /* 额外的停止操作可能延伸到标题栏中央。 */
   main.full:not([data-immersive]) > header[data-controls='right']:has([data-icon='fmRecordStop']) .collapse {
     position: static;
     transform: none;
@@ -115,7 +115,7 @@
     padding-inline: 0;
   }
 }
-/* Only the spare space below the controls can shrink when the bar is
+/* 抬升底栏时只压缩控件下方余量，方形封面与控件保持边缘对齐。 */
    lifted. Keep the square artwork and the controls on the same edges. */
 main.full:not([data-immersive]) .playpage > .album {
   max-height: 100%;
@@ -175,7 +175,7 @@ main.full:not([data-immersive]) .playpage > .album {
     }
   }
 }
-/* Artwork extends under the title bar. Reserve the space below it for
+/* 封面延伸到标题栏下方，下方空间留给频谱、元数据及三行播放控件。 */
    the spectrum, metadata and all three rows of playback controls. */
 main.full[data-immersive] {
   --side-height: 158px;
@@ -205,7 +205,7 @@ main.full[data-immersive] .sidecontrols {
   main.full[data-immersive] {
     --side-pad: clamp(1px, (100vh - var(--header-height) - 200px) / 5, 7px);
     --side-gap: min(3px, var(--side-pad));
-    /* Progress, transport and tools use 44, 42 and 34px respectively. */
+    /* 进度、播放控制及工具分别占 44、42 和 34 像素。 */
     --side-height: calc(120px + 2 * (var(--side-pad) + var(--side-gap)));
   }
   main.full[data-immersive] .album {
@@ -222,7 +222,7 @@ main.full[data-immersive] .sidecontrols {
     padding-block: var(--side-pad);
   }
 }
-/* Use the spare space in a wrapped heading for the filter, including
+/* 换行标题的余宽放置筛选和末尾清除操作，歌单标题仍留在行内。 */
    its trailing clear action. Keep the playlist title inside the row. */
 @media (max-width: 960px) {
   .library .content > .heading:has(> .filter) {
@@ -249,7 +249,7 @@ main.full[data-immersive] .sidecontrols {
     padding-top: 3px;
   }
 }
-/* The three-row transport below 844px takes more vertical space. In short
+/* 宽度不足 844 像素时三行播放栏更高。矮窗口在两个滚动区外统一预留一次实测底栏高度，最大抬升时仍容纳两行控件。 */
    windows reserve the measured dock once, outside both scrolling panes.
    Leave room for two lines of controls even at maximum lift. */
 @media (max-height: 610px), (max-width: 843px) and (max-height: 720px) {
@@ -269,13 +269,13 @@ main.full[data-immersive] .sidecontrols {
     padding-bottom: 4px;
     scroll-padding-bottom: 4px;
   }
-  /* Headers can scroll out of the way. Lists keep a real viewport for
+  /* 允许标题滚出，列表保留真实视口以支持虚拟化、吸顶控件和键盘导航。 */
      virtualisation, sticky controls and keyboard navigation. */
   main .library > .content:not(.annual-content, .history-content, .account-content, .qb-content) {
     overflow-y: auto;
     scroll-padding-block: 4px;
   }
-  /* Search and recommendations share the same grid. A taller toolbar may
+  /* 搜索与推荐共用网格，但可能只有一侧的高工具栏需要滚动，详情返回时亦然。 */
      scroll in just one of them, including on the way back from a detail. */
   main .library > .content:is(.search-page, .discover-page) {
     scrollbar-gutter: stable;
@@ -321,7 +321,7 @@ main.full[data-immersive] .sidecontrols {
     flex-shrink: 1;
   }
   main:has(> .playback-bar[data-mode='full']) {
-    /* The compact dock sits 5px from the bottom, with 5px above it. */
+    /* 紧凑底栏距底边 5 像素，上方也留 5 像素。 */
     --dock-trim: 5px;
     & .playback-bar[data-mode='full']:not(.sidecontrols) {
       inset-inline: 6px;
@@ -372,7 +372,7 @@ main.full[data-immersive] .sidecontrols {
     gap: 0;
   }
 }
-/* The short player has a real text column, even with the optional pair of
+/* 矮播放器即使启用两个可选跳转按钮也保留文字列，手柄放在首行前的间隙中。 */
    seek buttons. The grip occupies the gap before the first row. */
 main.full .playback-bar:not(.sidecontrols) .playback-grip {
   inset-block-start: -9px;
@@ -380,12 +380,12 @@ main.full .playback-bar:not(.sidecontrols) .playback-grip {
 .playback-bar[data-mode='compact'] .compact-tools {
   bottom: calc(100% + 12px);
 }
-/* The compact shelf shares the labelled actions from the stage menu.
+/* 紧凑工具架与舞台菜单共用带标签的动作，此处沿用普通播放栏的纯图标形式。 */
    Use the icon-only presentation of the normal playback bar here. */
 .compact-tools .btn > span:not(.control-icon) {
   display: none;
 }
-/* A timed stage may draw the current line at its bottom edge. Keep that
+/* 定时舞台可能在底边绘制当前行，播放栏显隐过程中也要避免手柄遮挡。 */
    edge clear of the grip, also while the transport fades in and out. */
 @media (max-height: 445px) {
   main.visual-page > .folia[data-content='timed'] {
@@ -420,7 +420,7 @@ main.full .playback-bar:not(.sidecontrols) .playback-grip {
     }
   }
 }
-/* Leave the timestamp hit area intact. On a narrow reader spend the
+/* 完整保留时间戳点击区，窄阅读器将剩余宽度优先给歌词，再按需换行。 */
    remaining width on the lyric, before allowing another line to wrap. */
 @media (max-width: 455px) {
   main.full .playpage.stack:has(> .words) {

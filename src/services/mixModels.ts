@@ -31,7 +31,7 @@ function grid(beats: number[], bars: number[], from: number, to: number): Tempo 
   const confidence = gaps.filter((g) => Math.abs(g - step) <= 0.025).length / gaps.length
   if (!Number.isFinite(step) || step < 0.25 || step > 1.2) return
   const detected = bars.filter((t) => t >= from && t <= to && chosen.some((v) => Math.abs(t - v) < 0.09))
-  // Suppress isolated false downbeats between regular bar lines.
+  // 抑制规则小节线之间孤立的误判强拍。
   const phases = [0, 0, 0, 0]
   for (const t of detected) phases[Math.round((t - chosen[0]) / step) % 4]++
   const phase = phases.indexOf(Math.max(...phases))
@@ -39,8 +39,7 @@ function grid(beats: number[], bars: number[], from: number, to: number): Tempo 
   return { bpm: 60 / step, confidence, bars: strong, stable: confidence >= 0.8 }
 }
 
-// Some very regular percussive inputs produce a bar logit on almost every
-// beat. In those stretches retain only independently audible model candidates.
+// 极规律的打击乐可能几乎每拍都给出小节信号，此时仅保留可独立听辨的模型候选。
 export function strongBeats(beats: number[], bars: number[], mono: Float32Array) {
   let cursor = 0
   const candidates = beats.map(time => {
@@ -102,7 +101,7 @@ export async function beats(run: (name: string, input: Float32Array, shape: numb
     beat.set((result.beat.data as Float32Array).subarray(6, 6 + length), start + 6)
     bar.set((result.downbeat.data as Float32Array).subarray(6, 6 + length), start + 6)
   }
-  // The last STFT frame can be centered exactly at EOF. It has no audible sample.
+  // 末个短时傅里叶帧中心可能恰在文件末尾，此时没有可听样本。
   const times = peaks(beat).filter(t => t < f.duration),
     bars = peaks(bar).filter(t => t < f.duration)
   const a = grid(times, bars, f.head, f.head + 48),
@@ -115,8 +114,7 @@ export async function beats(run: (name: string, input: Float32Array, shape: numb
   if (b) f.outro = b
 }
 
-// 7680 = 15 × 512. Transform each residue class, then combine only
-// the 3072 positive-frequency bins consumed by the vocal model.
+// 7680 = 15 × 512。先按余数分组变换，再只合并人声模型使用的 3072 个正频率点。
 export function vocalSpectrum() {
   const fft = spectrum(512),
     frame = new Float32Array(7680)
@@ -151,8 +149,7 @@ export function vocalSpectrum() {
 async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b' | 'whole') {
   const transform = vocalSpectrum()
   const frames = Math.ceil(pcm.length / 2048)
-  // Retain a compact MDX time/frequency mask. Bin width = 44100/7680.
-  // Do not send model tensors or decoded music through the playback store.
+  // 保留紧凑的 MDX 时频掩码，频点间距为 44100/7680。模型张量和解码音频不得进入播放状态库。
   const edges = [0, 24, 49, 98, 195, 390, 780, 1560, 3072]
   const bandMix = new Float64Array(8),
     bandVoice = new Float64Array(8)
@@ -163,8 +160,7 @@ async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b
   for (let j = 0; j < pcm.length; j++) peak = Math.max(peak, Math.abs(pcm[j]))
   const gain = Math.min(1 / 32768, 0.9 / peak)
   const block = new Float32Array(4 * 3072 * 256)
-  // MDX is the expensive pass. Spend at most four overlapping windows
-  // on the boundary that will actually be heard (about 21 seconds).
+  // MDX 成本较高，仅在实际可听交界处处理最多四个重叠窗口，约 21 秒。
   const first = side === 'a' ? Math.max(0, frames - 928) : 0
   const maskStart = Math.floor((first * 1024) / 4410)
   const end = side === 'b' ? Math.min(frames, 928) : frames
@@ -249,7 +245,7 @@ export async function enhanceMix(
     try {
       native = createRequire(import.meta.url)(runtime)
     } catch {
-      /* Missing native dependencies use WASM. */
+      /* 缺少原生依赖时使用 WASM。 */
     }
   }
   const count = Math.max(1, Math.min(8, availableParallelism(), threads))
@@ -257,8 +253,7 @@ export async function enhanceMix(
     if (!enabled[i] || (i === 2 && channels !== 2)) continue
     const data = await verified(dir, i).catch(() => undefined)
     if (!data) continue
-    // As in Nightday only Beat This! uses DirectML. Each model retries
-    // independently, leaving prior valid results in place.
+    // 与 Nightday 一样仅 Beat This! 使用 DirectML，各模型独立重试并保留已有有效结果。
     const backends = native ? [...(i === 0 && device != null ? ['dml'] : []), 'cpu', 'wasm'] : ['wasm']
     for (const backend of backends) {
       let session: InferenceSession | undefined
@@ -310,7 +305,7 @@ export async function enhanceMix(
         progress()
         break
       } catch {
-        // A failed device or unsupported operator must not interrupt playback.
+        // 设备故障或算子不受支持不能中断播放。
       } finally {
         await session?.release().catch(() => {})
       }

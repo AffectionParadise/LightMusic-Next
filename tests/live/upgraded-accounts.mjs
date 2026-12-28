@@ -1,4 +1,4 @@
-// Anonymous, metadata-only checks. Every public result is tested separately from sign-in.
+// 仅匿名检查元数据。每个公开结果都与登录分开测试。
 import assert from 'node:assert/strict'
 import { load } from 'cheerio'
 import { createServer } from 'vite'
@@ -36,7 +36,7 @@ try {
     const data = await accountJson(client(), 'https://vip1.kuwo.cn/vip/v2/sysinfo?op=gui')
     assert.equal(data.data, null)
   })
-  // Public authors credited by Kuwo's homepage. No credentials or personal account required.
+  // 采用酷我首页署名的公开作者，无需凭据或个人账号。
   for (const [i, id] of ['132026710', '578116791'].entries()) {
     await check('KW public playlists ' + (i + 1), async () => {
       const c = client()
@@ -92,7 +92,7 @@ try {
       assert.equal(new URL(r.headers.get('location'), url).href, 'https://www.gggmusic.com/user-login.htm')
     })
   }
-  // Report service availability separately. Reachability alone never proves a signed-in identity.
+  // 单独报告服务可用性，能访问不能证明已登录身份。
   for (const [label, url] of Object.entries({
     'HF my threads': 'https://www.hifiti.net/my/thread',
     'FA personal center': 'https://www.chatcyf.com/user/',

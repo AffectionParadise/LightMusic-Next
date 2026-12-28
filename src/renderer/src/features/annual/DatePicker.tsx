@@ -72,8 +72,7 @@ export function periodCaption(q: Period, en: boolean) {
   }
 }
 
-// A modal keeps keyboard shortcuts out of the player. Anchor it to the toolbar
-// while leaving enough room for both the calendar and the footer at high zoom.
+// 模态框隔离播放快捷键并锚定工具栏，高缩放时为日历和页脚留足空间。
 function usePlacement(trigger: Props['trigger']) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -90,7 +89,7 @@ function usePlacement(trigger: Props['trigger']) {
       node.style.left = Math.max(12, x) + 'px'
       node.style.top = Math.max(12, y) + 'px'
     }
-    // Start on the selected date without first selecting the text in the start field.
+    // 直接聚焦选中日期，避免先选中起始输入框的文字。
     node.querySelector<HTMLButtonElement>('[data-cell][tabindex="0"]')?.setAttribute('autofocus', '')
     openModal(node)
     place()
@@ -146,7 +145,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   const stride = view === 'year' ? 144 : view === 'day' ? 1 : 12
   const current = t('回到当前', 'Current period')
   const maxPage = two ? shiftMonth(monthStart(lastDay), -1) : monthStart(lastDay)
-  // When the second month folds away, keep the focused day in the remaining grid.
+  // 第二个月收起后在剩余网格保留焦点日期。
   const origin = two ? Math.min(leftMonth, maxPage) : gridStart(view, cursor)
   const painted = two ? [origin, shiftMonth(origin, 1)] : [origin]
   const recent = years.filter((y) => y !== yearOf(today))

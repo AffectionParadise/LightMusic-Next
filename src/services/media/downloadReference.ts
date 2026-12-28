@@ -6,10 +6,7 @@ import { checkAccess } from './mediaPolicy'
 import { remoteTrack } from './remote'
 import { picture } from '../../shared/picture'
 
-// Some forum catalogues carry only a title and an artist. Resolve their
-// explicit player ID again before a lookup, including after a paused job.
-// The reference retains the post identity. Expose only verified catalogue
-// fields for tagging, never the media link or an access decision.
+// 部分论坛目录仅有标题和艺人，查询前须重新确认播放器 ID，暂停恢复后也一样。引用保留帖子身份，仅暴露已验证的标签元数据，排除媒体链接及权限结论。
 export async function downloadReference(
   t: Local,
   signal: AbortSignal,

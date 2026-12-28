@@ -1,4 +1,4 @@
-// List commands must not absorb AltGr, player bindings or modified Delete.
+// 列表命令不能拦截 AltGr、播放器快捷键或带修饰键的删除操作。
 export function listPrimary(e: KeyboardEvent) {
   return e.ctrlKey !== e.metaKey && !e.altKey && !e.shiftKey && !e.getModifierState('AltGraph')
 }
@@ -15,8 +15,7 @@ export function rowDestination(key: string, index: number, count: number) {
   if (key === 'ArrowUp') return Math.max(0, index - 1)
 }
 
-// Preserve the anchor when reversing direction. Ctrl+Shift adds a range to the
-// existing selection, whereas Shift alone replaces it.
+// 反向时保持锚点。Ctrl+Shift 在已有选择上追加范围，单独 Shift 则替换。
 export function pickRows(
   selected: number[],
   index: number,

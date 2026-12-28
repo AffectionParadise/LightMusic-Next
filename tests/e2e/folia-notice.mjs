@@ -1,4 +1,4 @@
-// Run after the desktop build, with a real sandboxed stage and no system audio.
+// 桌面构建后运行，使用真实沙箱舞台，不输出系统声音。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,8 +60,7 @@ try {
   assert.equal(await card.count(), 0, 'initial style must be silent')
   await w.mouse.move(20, 180)
   await w.evaluate(() => {
-    // Polling locators can miss the entire 200 ms exit. Sample the rendered
-    // frames, including the inert interval before the shared layer unmounts.
+    // 轮询定位器可能漏掉整个 200 毫秒退场。采样实际渲染帧，含共享层卸载前停用的时段。
     window.noticeFrames = []
     function sample() {
       const card = document.querySelector('.folia-notice')
@@ -87,7 +86,7 @@ try {
   assert.ok(held > 0 && held < 100)
   await w.waitForTimeout(3600)
   assert.equal(await progress(), held, 'hover must pause both the line and expiry')
-  // Jump straight to the out-of-process iframe, without crossing the header.
+  // 直接跳到跨进程内嵌页，避开页头。
   await w.mouse.move(25, 200)
   await w.waitForFunction((last) => parseFloat(getComputedStyle(document.querySelector('.folia-notice-ring path')).strokeDashoffset) > last,
     held)

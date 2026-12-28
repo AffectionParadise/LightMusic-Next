@@ -123,7 +123,7 @@
   flex: none;
   opacity: 0.7;
 }
-/* The clear button keeps its hit area even while the input is empty. */
+/* 输入框为空时仍保留清除按钮的点击区域。 */
 @media (max-width: 390px) {
   .wall-tools .wall-search {
     padding-inline: 6px;
@@ -284,7 +284,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  /* Recycling a tile must never move the viewport or change its column count. */
+  /* 回收卡片不能移动视口或改变列数。 */
   scrollbar-gutter: stable;
   overflow-anchor: none;
   scroll-behavior: auto;
@@ -464,7 +464,7 @@
   .browse-lyric { margin-top: 5px; }
   .browse-lyric span { display: none; }
 }
-/* At high zoom the playback bar already shows the song and transport.
+/* 高缩放时播放栏已有歌曲和控制，优先保留首行选项，标题和操作置于其上。 */
    Reserve the first row of choices, with the title and its actions above. */
 @container wall (height < 255px) {
   .wall-stage .browse-hero {

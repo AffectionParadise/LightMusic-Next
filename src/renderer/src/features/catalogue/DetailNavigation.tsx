@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import './detailNavigation.css'
 
-// A filter or issue belongs to the original chart, even when the data
-// request uses another operation and a non-numeric parameter.
+// 筛选和期数归原榜单，即便请求采用其他操作和非数值参数。
 export function detailRank(source: string, kind: string, term: string) {
   if (kind === 'rankId') return term
   if (source !== 'KG') return
@@ -15,8 +14,7 @@ export function detailRank(source: string, kind: string, term: string) {
   if (/^rings_\d+$/.test(term)) return '44687'
 }
 
-// Keep any visible part of the card in place. Once pinned, the next list
-// starts directly below the tabs, regardless of how deep the old list was.
+// 保留卡片可见部分的位置。吸顶后新列表紧接标签栏，不沿用旧列表的滚动深度。
 export function detailOffset(view: HTMLElement | null) {
   const origin = view?.querySelector<HTMLElement>('.detail-origin')
   return view && origin ? Math.min(view.scrollTop, origin.offsetTop) : 0
@@ -34,11 +32,10 @@ export function DetailNavigation({ children }: { children: ReactNode }) {
     const measure = () => {
       if (!view.clientHeight) return
       const next = origin.offsetTop
-      // If the card reflows above us (narrow window, translated labels or
-      // late metadata), keep the first visible row anchored below the bar.
+      // 窄窗口、翻译或迟到的元数据使上方卡片重排时，首个可见行仍锚定在导航栏下。
       if (top > 0 && top !== next && view.scrollTop >= top - 1) view.scrollTop += next - top
       top = next
-      // Unpin if there isn't room for a result row and its focus ring.
+      // 容不下一行结果及焦点环时取消吸顶。
       const height = node.offsetHeight
       const inline = view.clientHeight - height < 80
       node.toggleAttribute('data-inline', inline)

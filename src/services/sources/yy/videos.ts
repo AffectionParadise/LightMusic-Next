@@ -120,8 +120,7 @@ export async function related(term: string, signal: AbortSignal): Promise<Result
   return { items: [], songs, more: false }
 }
 
-// Called only for the explicit local favorites category. Never send the
-// collection, account identifier, playlist title or local file names.
+// 仅在明确选择本地收藏分类时调用，禁止发送收藏集、账号标识、歌单标题或本地文件名。
 export async function favoriteVideos(
   saved: Iterable<Local>,
   page: number,

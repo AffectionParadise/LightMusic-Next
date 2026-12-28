@@ -28,13 +28,12 @@ export function spectrumId(value: unknown) {
 }
 export const spectrumRates = [0, 30, 60, 90, 120, 144, 165, 180, 240]
 
-// 0 follows the display. Accumulate deadlines instead of rounding an interval
-// to a whole number of refreshes (e.g. 120 fps on a 144 Hz display).
+// 0 表示跟随显示器。累加截止时间，避免将间隔舍入为整数刷新次数，例如在 144 Hz 屏上显示 120 帧每秒。
 export function nextFrame(now: number, due: number, fps: number) {
   if (!fps) return now
   const interval = 1000 / fps
   if (!due || now - due > interval * 3) return now + interval
-  // Recover from a late callback on the next refresh, with no burst of catch-up frames.
+  // 延迟回调在下一次刷新恢复，不集中补帧。
   return Math.max(now, due + interval)
 }
 
@@ -61,7 +60,7 @@ export function filters(upper = 10000, rate = 44100, fftSize = 1024) {
     return points
   })
 }
-// Caller-owned scratch buffers keep the hot path allocation-free.
+// 由调用方提供临时缓冲区，避免高频路径分配内存。
 export function levels(
   groups: ReturnType<typeof filters>,
   bins: ArrayLike<number>,
@@ -90,7 +89,7 @@ export function levels(
   return output
 }
 
-// Attack, release and peak hold are in seconds, independent of display Hz.
+// 起音、释放和峰值保持均以秒计，与屏幕刷新率无关。
 export function envelope(count: number) {
   const bars = new Float32Array(count)
   const peaks = new Float32Array(count)

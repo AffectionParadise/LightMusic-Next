@@ -8,7 +8,7 @@ function value(raw: unknown) {
     : ''
 }
 
-// Use only an explicit music-video reference, never an audio hash, a title match or an image.
+// 仅接受明确的 MV 引用，禁止按音频哈希、同名标题或图片推断。
 export function mvBinding(source: string | undefined, raw: Row, id?: string): string | undefined {
   if (source === 'MG') {
     const mv = value(raw.mvId)
@@ -59,7 +59,7 @@ export function videoFromSong(song: Local): Local | undefined {
   if (!id || !song.source) return
   const video = remoteTrack(song.source, id, song.title, song.artist, 'MV', 0, true)[0]
   if (!video?.remote) return
-  // The recording's duration, format, permissions and media address are not the video's.
+  // 录音的时长、格式、权限及媒体地址均不能沿用到视频。
   if (song.source === 'KG') video.remote.hash = id
   if (Array.isArray(song.remote?.credits)) video.remote.credits = song.remote.credits
   return video

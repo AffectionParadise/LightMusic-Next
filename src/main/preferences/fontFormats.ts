@@ -32,8 +32,7 @@ const legacy = [
 export const extensions = ['ttf', 'otf', 'ttc', 'otc', 'woff', 'woff2', 'eot', 'svg', 'sfnt', ...legacy]
 const align = (n: number) => Math.ceil(n / 4) * 4
 
-// TTC and OTC records point into a shared pool of tables. Rebuild a standalone
-// sfnt per face without changing CFF outlines, variations, layout or color data.
+// TTC 和 OTC 中的各款字体共用字体表。为每款字体重建独立的 sfnt，保留 CFF 轮廓、可变参数、布局及颜色数据。
 export function* collection(data: Buffer) {
   const count = data.readUInt32BE(8)
   if (!count || count > 128) throw Error('collection')
@@ -88,8 +87,7 @@ export function* collection(data: Buffer) {
   }
 }
 
-// Classic Mac resource forks store each sfnt as a length-prefixed resource.
-// Keep all offsets relative to the correct region and ignore non-font resources.
+// 经典 Mac 资源分支将各 sfnt 存为带长度前缀的资源，偏移须相对正确区域，跳过非字体资源。
 export function* macFonts(data: Buffer) {
   const base = data.readUInt32BE(0),
     map = data.readUInt32BE(4)
@@ -119,7 +117,7 @@ export function* macFonts(data: Buffer) {
 }
 
 const execute = promisify(execFile)
-// Only use a known local installation. No shell, PATH lookup or user-provided commands.
+// 仅用已知本地安装，不用 Shell、PATH 查找或用户提供的命令。
 async function convertLegacy(data: Buffer, ext: string) {
   const binary = (
     process.platform === 'win32'
@@ -171,7 +169,7 @@ export async function* fontFaces(data: Buffer, file: string) {
         return
       }
     } catch {
-      /* Other suitcase types can be handled by FontForge. */
+      /* 其他字体包类型可交由 FontForge 处理。 */
     }
   }
   if (tag === 'wOF2' && data.toString('latin1', 4, 8) === 'ttcf') {

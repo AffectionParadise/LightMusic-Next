@@ -694,8 +694,7 @@ export function extendedCommands(
   ]
   for (const [pref, icon, zh, english] of toggles) {
     const key = pref === 'remaining' && t?.video ? 'videoRemaining' : pref
-    // The settings page exposes one choice (theme / cover / blend). Old
-    // profiles can retain a blend flag while the cover source is disabled.
+    // 设置页将主题、封面和混合作为同一选项。旧配置关闭封面来源后可能仍有混合标志。
     const enabled = key === 'blendCover' ? p.coverAccent && p.blendCover : p[key]
     const toggle = () => {
       if (key === 'blendCover') return set({ coverAccent: true, blendCover: !enabled })

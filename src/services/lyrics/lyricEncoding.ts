@@ -1,5 +1,4 @@
-// Keep Unicode deterministic. Only probe legacy encodings when strict UTF-8 failed.
-// Small samples are ambiguous, so keep the historic GB18030 choice on ties.
+// 优先严格解码 UTF-8，失败才探测旧编码。短样本歧义大，分数相同沿用 GB18030。
 function legacy(bytes: Buffer) {
   const head = bytes.subarray(0, 8192)
   const hint = /\[(?:encoding|charset):\s*([\w-]+)\]|<\?xml[^>]*encoding=["']([\w-]+)/i.exec(
@@ -27,8 +26,7 @@ function legacy(bytes: Buffer) {
       score += code === 'windows-1251' ? (cyr >= 3 && !latin ? cyr * 0.8 : -3) : latin ? 0 : -2
     } else {
       score += han + count(/[ぁ-ヺ]/g) * 2 + count(/[가-힣]/g) * 1.5
-      // Standard GB2312 Han bytes mostly start above 0xaf. A run of lower lead
-      // bytes with SJIS or Big5 trail bytes is stronger evidence than one pair.
+      // 标准 GB2312 汉字首字节多大于 0xaf，连续较低首字节搭配 SJIS 或 Big5 尾字节比单个字节对更可靠。
       if (code === 'shift_jis' && /(?:[\x88-\x9f][\x40-\x7e\x80-\xfc]){2}/.test(head.toString('latin1')))
         score += han
     }

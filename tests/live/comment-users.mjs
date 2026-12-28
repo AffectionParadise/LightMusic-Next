@@ -2,8 +2,7 @@ import '../helpers/test-output.mjs'
 import { createServer } from 'vite'
 import { writeFileSync } from 'node:fs'
 
-// Stable resources from the comment comparison suite. Never log names,
-// account IDs, avatar URLs or comment text.
+// 沿用评论比对套件的稳定资源。禁止记录名称、账号 ID、头像网址或评论正文。
 const samples = {
   NC: 'new.song.468176711',
   KG: 'new.song.265053481~25B79D5F55FEE8C497036854AB739AA6',

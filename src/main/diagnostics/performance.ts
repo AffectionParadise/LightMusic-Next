@@ -1,7 +1,6 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 
-// Diagnostic runs use a disposable profile. Never accept event names or data
-// from IPC here. Counters are aggregated in place, not one record per tick.
+// 诊断使用临时资料，不接收 IPC 事件名或数据。计数器原地累加，避免逐帧记录。
 export class PerformanceCounters {
   private readonly counts: Record<string, number> = Object.create(null)
   private readonly latest: Record<string, number> = Object.create(null)

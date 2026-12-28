@@ -72,7 +72,7 @@ export class Connections {
           this.tokens[id] = saved.keys[id]
       this.apply(options)
     } catch {
-      /* Fresh or malformed profile: no listener, account or presence is started. */
+      /* 新建或损坏的资料不启动监听、账号服务或在线状态同步。 */
     }
   }
   private closePreview() {
@@ -130,7 +130,7 @@ export class Connections {
       try {
         unlinkSync(tmp)
       } catch {
-        /* No temporary file was created. */
+        /* 尚未创建临时文件。 */
       }
       throw Error('save')
     }

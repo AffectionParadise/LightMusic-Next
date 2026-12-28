@@ -5,8 +5,7 @@ import { obj, responseBytes } from '../../media/remote'
 
 type Row = MusicPreference & { black?: boolean }
 
-// The page includes unrelated private recommendations. Extract just one bounded JSON
-// object, without evaluating script, and discard everything outside the score table.
+// 页面含无关的私人推荐，仅提取一个限长 JSON 对象，禁止执行脚本，丢弃曲谱表之外的数据。
 function firstPage(html: string) {
   const marker = /\b__ssrFirstPageData__\s*=\s*\{/g
   if (!marker.test(html)) throw Error('unavailable')
@@ -61,8 +60,7 @@ function view(rows: Row[]) {
   }
 }
 
-// SourceAccounts serializes this entire operation with other requests for the account.
-// Fresh values for all untouched rows (including flags) take precedence over the draft.
+// SourceAccounts 将整个操作与同账号其他请求串行执行。未编辑行以最新值为准，包括标志位。
 export const musicPreferences: NonNullable<ProviderAccount['musicPreferences']> =
   async (client, changes, beforeWrite) => {
     const current = await read(client)

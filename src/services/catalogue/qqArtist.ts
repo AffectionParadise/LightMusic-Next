@@ -43,8 +43,7 @@ export async function artistAlbums(id: string, page: number, signal: AbortSignal
 }
 
 export function qqVideoRow(t: Row, extra: Row = {}) {
-  // Some search rows reuse a placeholder singerMID across unrelated videos.
-  // Trust only IDs paired with a name in the structured singer list.
+  // 部分无关视频共用占位 singerMID，仅信任结构化歌手列表中与姓名配对的 ID。
   const singers = [t.singers, t.singer_list, extra.singers]
     .map(list => credits(list, 'mid'))
     .find(list => list.length)

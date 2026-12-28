@@ -29,7 +29,7 @@ export function DownloadAll(props: Props) {
             ? 'Download all'
             : '下载全部'
   if ('item' in props && !directoryKind(props.item)) return null
-  // Only inspect list membership when the menu actually mounts.
+  // 仅在菜单实际挂载时检查列表归属。
   if ('enabled' in props && (typeof props.enabled === 'function' ? !props.enabled() : props.enabled === false))
     return (
       <Choice

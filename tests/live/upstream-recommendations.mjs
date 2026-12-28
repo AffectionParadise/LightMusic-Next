@@ -1,4 +1,4 @@
-// Run after build. No signed-in sessions, playback or downloads.
+// 构建后运行，不使用登录会话、不播放或下载。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'

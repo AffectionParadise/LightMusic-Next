@@ -23,8 +23,7 @@ function bookmark(items: FollowOptions['items'], cursor: number, view: WallView 
     bottom: !view.offset && view.end > 0 && view.end - y < 1 }
 }
 
-// Keep the original row until the user scrolls. Rounding the first item into
-// each successive grid loses a few songs every time the column count changes.
+// 用户滚动前保留原始行，避免每次列数变化都对首项取整而逐渐丢失歌曲。
 export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   width, height, columns, stride, gap, layout, offset, period, now, current, items,
   query, limited, collection, reduce, locate, follow
@@ -45,8 +44,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     const state = previous.current
     if (!state) return
     const key = wallKey(collection)
-    // Read the destination before cleanup cancels a follow animation.
-    // A manual scroll clears it, so the user's position still wins.
+    // 清理取消跟随动画前读取目标，手动滚动会清除目标，优先保留用户位置。
     const target = viewport.current?.dataset.following
     const displayed = bookmark(state.items, target ? now : selection.current, state.view,
       target ? Number(target) : last.current)
@@ -93,8 +91,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     const traveling = el.dataset.following !== undefined
     if (old && !resizing && !scope && !changed && !locating && !moving && !(traveling && (reduce || !follow))) return
     interrupt()
-    // A filter or a radio cutoff may shrink the spacer to zero before this
-    // effect runs. Use the last observed offset, never the clamped scrollTop.
+    // 筛选或电台截断可能先把占位高度缩到零，应使用上次观察到的偏移，避免读取已截断的位置。
     if (scope && !old.query) {
       const base = origin.current
       const saved = bookmark(old.items, selection.current, base?.view ?? old.view, base?.top ?? last.current)
@@ -107,8 +104,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     if (remembered && query) resume.current.set(limited, { ...remembered, origin: null })
     const local = !query && scope && resume.current.get(limited)
     const saved = local || (query ? !old && readPosition(key + '.result', playing) : remembered)
-    // A queue edit can happen while the whole picker is closed. Never
-    // match another occurrence by song id if the original was removed.
+    // 选择器关闭时队列也可能变更。原位置被移除后不能凭歌曲编号匹配其他重复项。
     let restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
     if (saved && !collection && restored < 0) {
       if (saved.next) restored = wallIndexOf(items, saved.next, collection)
@@ -181,8 +177,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   return { cursor, focus, interrupt }
 }
 
-// The queue can contain the same recording more than once. Track the queue
-// entry across song changes, and only use the recording ID in a library list.
+// 队列可能多次包含同一录音，切歌时跟踪具体队列项，仅在曲库列表中使用录音编号。
 export function useCoverFlight(entry: string, id: string | undefined, reduce: boolean) {
   const hero = useRef<HTMLDivElement>(null)
   const lastChange = useRef(0)
@@ -195,8 +190,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
     previous.current = art && id ? { entry, id, node: art } : null
     if (!art || !root || !wall || !old || old.entry === entry || reduce || art.closest('[inert]')) return
 
-    // Lay the outgoing art over the new one while the virtual wall scrolls
-    // the selected entry into view. Keep the real controls interactive.
+    // 虚拟封面墙滚动到选中项时旧封面覆盖新封面，实际控件仍可交互。
     const bounds = art.getBoundingClientRect()
     if (!bounds.width) return
     const started = performance.now()
@@ -233,8 +227,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
         if (!b.width || cy < clip.top || cy > clip.bottom) return
         const x = b.left + b.width / 2 - bounds.left - bounds.width / 2
         const y = cy - bounds.top - bounds.height / 2
-        // Bend the path below the title. A thumbnail near the far right
-        // traverses the wall before its cover starts to grow over the hero.
+        // 路径从标题下方弯过，最右侧缩略图先横越封面墙，再向主封面放大。
         const ratio = b.width / bounds.width
         return Array.from({ length: 13 }, (_, i) => {
           const t = i / 12
@@ -244,8 +237,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
         })
       }
       const incoming = route(target)
-      // Wait only for a virtualized destination. Fast skips use a brief
-      // crossfade instead of sending multiple full-size covers across the page.
+      // 只等待虚拟化目标。快速切歌用短交叉淡化，避免多张全尺寸封面飞过页面。
       if (!rapid && !incoming && (attempts++ < 2 || (remaining && performance.now() - started < 265))) {
         frame = requestAnimationFrame(run)
         return

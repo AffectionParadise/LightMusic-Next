@@ -1,4 +1,4 @@
-// Isolated desktop regression. Hidden windows still use real Electron bounds and IPC.
+// 隔离桌面回归。隐藏窗口仍使用真实 Electron 边界与 IPC。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import {
@@ -110,7 +110,7 @@ async function drag(page, selector, dx, dy, { hold = 0, abort = '', back = false
   await page.mouse.down()
   await page.mouse.move(x + dx, y + dy)
   if (hold) await sleep(hold)
-  // Playwright uses client coordinates, so compensate for movement of the native window.
+  // Playwright 使用客户区坐标，须补偿原生窗口的移动。
   if (back) {
     await sleep(90)
     const current = await pos(page)
@@ -172,8 +172,8 @@ try {
   await show()
   near(await pos(s), first)
   console.log('I01 fresh', area, await pos(s))
-  // A native move can dispatch close synchronously, before setBounds returns.
-  // Keep the IPC handler on this stack so a main-process exception fails the test.
+  // 原生移动可能在 setBounds 返回前同步触发关闭。保留当前栈上的 IPC 处理，
+  // 让主进程异常能直接导致测试失败。
   for (const role of ['strip', 'card']) {
     if (role === 'card') await expand()
     const page = role === 'strip' ? s : card
@@ -346,7 +346,7 @@ try {
   near(await pos(s), first)
   console.log('PASS I11 find when closed, keep, reset, undo, lock')
   await sleep(650)
-  // Block the asynchronous snapshot, not the synchronous exit checkpoint.
+  // 仅阻塞异步快照，保留同步退出检查点。
   const obstacle = file + '.saving'
   assert.ok(!existsSync(obstacle))
   mkdirSync(obstacle)

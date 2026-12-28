@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
-// Supply an isolated directory with the four verified assets. Never use the real player profile.
+// 使用含四份已验证资源的独立目录，禁止使用真实播放器资料。
 if (!process.argv[2]) throw Error('Pass an AutoMix model directory')
 const rate = 44100
 const pcm = new Int16Array(rate * 2 * 16)
@@ -23,8 +23,7 @@ const workerData = {
   dir: resolve(process.argv[2])
 }
 const file = resolve('out/main/mixWorker.js')
-// Exercise the shared worker entry point in this single-run Node test.
-// The Electron utility process and its IPC are covered by the replay tests.
+// 在单次 Node 测试中验证共享工作线程入口。Electron 工具进程及 IPC 由重放测试覆盖。
 const worker = new Worker(file, {
   workerData: native
     ? {

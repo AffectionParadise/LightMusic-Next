@@ -1,5 +1,5 @@
 import { recommendationTab } from './recommendation-tab.mjs'
-// Live smoke test. Use an isolated profile and public catalogue entries only.
+// 联网冒烟测试，只用隔离资料和公开目录条目。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -24,8 +24,7 @@ try {
   await w.emulateMedia({ reducedMotion: 'reduce' })
   const btn = (name) => w.getByRole('button', { name, exact: true })
   const select = async (kind) => {
-    // A reload keeps the last search mode. Wide windows can show all the
-    // ID choices directly, with no overflow selector.
+    // 重载会保留上次搜索模式。宽窗口可直接显示全部 ID 选项，无需溢出选择器。
     const leaveId = w.locator('.lookup-return:visible')
     if (!kind.endsWith('Id') && await leaveId.count()) await leaveId.click()
     const direct = w.locator('.lookup-tabs button[data-kind="' + kind + '"]:visible')

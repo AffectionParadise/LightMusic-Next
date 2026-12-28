@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 import { compositionKey } from '../../../../shared/keys'
 import type { Line } from '../../../../core/lyrics'
 
-// Reading position belongs to this window. Never move the playback clock.
+// 阅读位置归当前窗口，不移动播放时钟。
 export function useReadingLine(lines: Line[], session: number, en: boolean, locked = false) {
   const [cursor, move] = useState({ session, index: 0 })
   const reading = lines[0]?.time < 0

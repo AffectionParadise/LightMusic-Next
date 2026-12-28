@@ -9,8 +9,7 @@ export type WindowedPcm = {
   window: (start: number, signal: AbortSignal) => Promise<StemInput>
 }
 
-// A 44.1 kHz signed PCM WAV is already at the model rate. Avoid starting a
-// second decoder, probing plugins and converting through an external pipe.
+// 44.1 kHz 有符号 PCM WAV 已符合模型采样率，避免启动第二解码器、探测插件或通过外部管道转换。
 export function directStemPcm(path: string, signal: AbortSignal, windowed: true): Promise<WindowedPcm | Int16Array | undefined>
 export function directStemPcm(path: string, signal: AbortSignal): Promise<Int16Array | undefined>
 export async function directStemPcm(path: string, signal: AbortSignal, windowed = false): Promise<WindowedPcm | Int16Array | undefined> {
@@ -40,8 +39,7 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
       } else if (key === 'data') {
         const frames = size / (channels * 2)
         if (!channels || !Number.isSafeInteger(frames) || frames < rate * 12 || frames > rate * maxStemDuration) return
-        // Long PCM is read on demand. Revalidate the same regular file each
-        // time, including after a seek or a GPU-to-CPU fallback.
+        // 长 PCM 按需读取，每次复核同一普通文件，包括跳转或从 GPU 回退到 CPU 后。
         if (windowed && frames > rate * 480) {
           const from = pos
           return {

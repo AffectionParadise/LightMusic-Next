@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run inside an isolated CI desktop. Xvfb hosts the compositor only on Wayland.
+# 在隔离持续集成桌面中运行。只有 Wayland 环境由 Xvfb 承载合成器。
 set -euo pipefail
 if [[ "$1" != mac && "${2:-}" != session ]]; then
   exec xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$0" "$1" session
 fi
 export LIGHTMUSIC_UI_DESKTOP="$1"
-# Linux needs mapped surfaces for compositor frames and stable pointer targets.
+# Linux 需要映射窗口表面才能获得合成帧和稳定的指针目标。
 export LIGHTMUSIC_TEST_WINDOWS=visible
 case "$1" in
   mac) [[ "$(uname)" == Darwin ]] ;;

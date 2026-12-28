@@ -3,8 +3,7 @@ import type { SceneSource } from '../../../shared/sceneSource'
 import { prepareStill } from '../lib/stillArtwork'
 import { dialogMask, filters, loadArtwork, render, rgb, surface, type Artwork } from '../lib/artwork'
 
-// The dialog scene has zero motion. Paint one still per window, including for
-// native top-layer controls (::picker, popovers) which cannot host a canvas.
+// 弹窗场景静止，每个窗口绘制一帧，兼顾无法容纳画布的原生顶层选择器和浮层。
 async function paint(source: SceneSource, art: Artwork, signal: AbortSignal) {
   const { settings: p, base, fg } = source
   const width = p.texture === 'cloud' || p.texture === 'fbm' ? 128 : p.texture === 'fluid' ? 224 : 512
@@ -31,8 +30,7 @@ async function paint(source: SceneSource, art: Artwork, signal: AbortSignal) {
   return raw.canvas
 }
 
-// Keep the transition on the painted surfaces. Animating an inherited
-// property on <html> would invalidate every virtual list row every frame.
+// 仅在绘制表面应用过渡，避免在根元素动画继承属性使所有虚拟行逐帧失效。
 const overlays = [
   '.dialog:not(:has(> .ambient))',
   'dialog[open]',
@@ -114,15 +112,14 @@ export function useDialogSurface(scene?: SceneSource) {
     let idle = 0
     const reader = new FileReader()
     const controller = new AbortController()
-    // Retain the last frame during a track change. Never replace it with a
-    // late cover decode or encode from an earlier selection.
+    // 切歌时保留末帧，旧选择迟到的封面解码或编码结果不能覆盖它。
     void loadArtwork(source).then((art) => {
       if (cancelled) return
       idle = requestIdleCallback(
         async () => {
           const frame = await paint(source, art, controller.signal)
           if (cancelled || !frame) return
-          // Tiny labels, their arrow and native selects use an untextured solid tint.
+          // 小标签、箭头和原生选择器使用无纹理纯色。
           const average = surface(1, 1)
           average.imageSmoothingQuality = 'high'
           average.drawImage(frame, 0, 0, 1, 1)
@@ -136,8 +133,7 @@ export function useDialogSurface(scene?: SceneSource) {
             } catch {
               return
             }
-            // On rapid skips keep the current blend intact, dropping superseded
-            // frames before they can reach the screen.
+            // 快速切歌时保留当前混合状态，过期帧在显示前丢弃。
             await Promise.allSettled(blending.current.map((animation) => animation.finished))
             if (cancelled) return
             const animations = publish(

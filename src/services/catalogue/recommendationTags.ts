@@ -5,8 +5,7 @@ import { clearRadioGroups } from './radioGroups'
 import { sourcesFor } from '../../shared/catalogue'
 import { fetchTagFeed, type FeedName, type TagFeed } from './tagFeeds'
 
-// Match the Java registration order. Reuse a shared feed across sections without
-// losing the target module or conflating two APIs on the same source.
+// 按 Java 注册顺序跨分区复用数据流，保留目标模块，并区分同源不同接口。
 export const loaders: Record<string, readonly [string, FeedName][]> = {
   recommended: [
     ['STYLE_PLAYLIST_NC', 'styles'],
@@ -89,7 +88,7 @@ async function refresh(name: FeedName, force: boolean) {
   cache.set(name, item)
   if (item.pending) return item.pending
   if (!force && item.due > Date.now()) return
-  // A cancelled view cannot abort a shared request used by another tab.
+  // 视图取消时须保留其他标签页使用的共享请求。
   item.pending = fetchTagFeed(name, AbortSignal.timeout(6000))
     .then(
       (data) => {
@@ -118,7 +117,7 @@ export function snapshot(kind: string, source: string) {
   if (!isRecommendation(kind)) return { table, failed: [] }
   for (const s of source === 'ALL' ? sourcesFor(kind) : [source]) {
     const site = new Map(Object.entries(presetTags(s, kind)))
-    // Kuwo accepts a literal prefix, independent of QQ's numeric index table.
+    // 酷我直接接收前缀文本，独立于 QQ 的数字索引表。
     if (s === 'KW' && kind === 'singers')
       for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
         site.set(letter, { ALL_ARTIST_KW: '0 ' + letter })

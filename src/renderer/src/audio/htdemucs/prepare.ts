@@ -2,8 +2,7 @@ import { windowStamp, type MixDecision, type MixView } from '../../../../core/au
 import type { Bridge, Prefs } from '../../../../shared/model'
 import type { NeuralPair, NeuralRequest } from './filters'
 
-// A single bounded worker per pending handover. A late reply can never change
-// the graph once either deck is audible in the blend.
+// 每次待交接任务仅用一个有界工作线程。混音开始发声后迟到的结果不能再改音频图。
 export function neuralPrep(api: Bridge, sampleRate: number) {
   let generation = 0,
     current = '',
@@ -32,7 +31,7 @@ export function neuralPrep(api: Bridge, sampleRate: number) {
     current = id
     const bass = p.mixBass && !['beat', 'bars', 'beats'].includes(plan.kind)
     const ticket = generation
-    // Coalesce plan revisions while both beat passes are completing.
+    // 两轮节拍分析结束前合并计划变更。
     pending = window.setTimeout(() => {
       void api
         .mixWindow(view.session, view.key, stamp)

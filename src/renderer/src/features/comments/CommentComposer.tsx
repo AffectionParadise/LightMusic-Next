@@ -16,7 +16,7 @@ type Props = {
 const limit = 140
 
 export function CommentComposer({ en, busy, viewer, drafts, reply, submit }: Props) {
-  // A collapsed reply can unmount. Keep its draft only for this resource and account.
+  // 折叠回复可能卸载，仅为当前资源和账号保留草稿。
   const key = reply?.id ?? ''
   const [draft, edit] = useState(() => drafts.get(key) ?? '')
   const [sending, send] = useState(false)

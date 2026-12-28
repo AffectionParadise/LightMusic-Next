@@ -1,4 +1,4 @@
-/* The preview is a separate button, never part of the full-chart or play target.
+/* 预览按钮独立于榜单和播放入口。紧凑卡片下独占一行，长名称仍可使用全宽。 */
    On compact tiles it gets its own row so even long names keep the full width. */
 .tile.chart-feature:has(> .chart-preview-link) {
   --preview-height: 34px;
@@ -72,12 +72,12 @@
     background: #ffffffce;
   }
 }
-/* The footer shares a baseline only when both controls fit before the angled art. */
+/* 两控件均能放在斜面插图前才共用基线。 */
 @container (min-width: 1180px) {
   .chart-feature:has(> .chart-preview-link) > button:first-child {
     padding-bottom: var(--preview-inset);
 
-    /* Keep the preview row in the flex layout while the count is missing or loading. */
+    /* 计数缺失或加载时保留预览行占位。 */
     &:not(:has(.cover-stats))::after {
       content: '';
       min-height: var(--preview-height);
@@ -94,7 +94,7 @@
   }
 }
 
-/* Keep the same number and colour for each chart or recommendation position after filtering. */
+/* 筛选后各榜单和推荐位置保留对应序号和颜色。 */
 [data-leader='1'] {
   --metal: #e7a63e;
   --wash: 15%;

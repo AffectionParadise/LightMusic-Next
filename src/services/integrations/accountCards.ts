@@ -24,7 +24,7 @@ export function cardDate(value: unknown, recent = false) {
   if (ms >= (recent ? Date.UTC(2000, 0) : 1) && ms <= Date.now() + 60000) return ms
 }
 
-// Only project presentation fields. Never infer a navigation or mutation target from names or counters.
+// 仅映射展示字段，禁止根据名称或计数推断跳转及修改目标。
 export function accountCard(
   row: Row,
   options: { people?: boolean; video?: boolean; tracks?: unknown } = {}

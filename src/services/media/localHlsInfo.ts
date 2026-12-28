@@ -1,8 +1,7 @@
 import { open, realpath } from 'node:fs/promises'
 import { dirname, resolve, isAbsolute, relative } from 'node:path'
 
-// Inspect only bounded, local files. Never follow a URL or a path out of the
-// playlist directory to classify a recording, even via a symbolic link.
+// 仅限量检查本地文件，分类时禁止跟随网址或越出播放列表目录，符号链接也一样。
 async function prefix(file: string, maximum: number, whole = false) {
   const handle = await open(file, 'r')
   try {
@@ -16,8 +15,7 @@ async function prefix(file: string, maximum: number, whole = false) {
   }
 }
 function audioTransport(bytes: Buffer) {
-  // Inspect a complete MPEG-TS program map. Unknown or incomplete layouts
-  // retain the previous video handling.
+  // 检查完整 MPEG-TS 节目映射，未知或不完整布局沿用视频处理方式。
   for (let i = 0; i + 188 <= bytes.length; i += 188) {
     if (bytes[i] !== 0x47) return false
     if (!(bytes[i + 1] & 64) || !(bytes[i + 3] & 16)) continue

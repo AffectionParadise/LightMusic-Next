@@ -1,6 +1,5 @@
-// Explicit desktop run only. --window-pointer uses Chromium input in the
-// isolated window. Only --native-pointer moves the system mouse.
-// The test never installs displays or changes system display configuration.
+// 仅显式启动的桌面测试。--window-pointer 在隔离窗口使用 Chromium 输入，只有
+// --native-pointer 移动系统鼠标。禁止安装显示器或更改系统显示配置。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -188,8 +187,7 @@ try {
     const button = api.func('void __stdcall mouse_event(uint32,uint32,uint32,uint32,uintptr_t)')
     const monitor = api.func('uintptr_t __stdcall MonitorFromPoint(int64_t,uint32_t)')
     const monitorInfo = api.func('int __stdcall GetMonitorInfoW(uintptr_t,void *)')
-    // Electron rounds monitor bounds outwards in DIP. Test adjacency
-    // against the physical desktop, independently of the code under test.
+    // Electron 将显示边界向外取整为 DIP。独立于受测实现，以物理桌面核对相邻关系。
     const nativeScreen = (x, y) => {
       const coord = Buffer.alloc(8)
       coord.writeInt32LE(x)
@@ -260,8 +258,7 @@ try {
             }),
           to.workArea
         )
-        // Chromium takes viewport coordinates. Recompute them on each step
-        // because both the native window and its DPI change during the drag.
+        // Chromium 使用视口坐标，拖动时原生窗口和 DPI 都会变化，须逐步重算。
         const movePointer = async (px, py, delay) => {
           if (local) {
             const dip = await app.evaluate(({ screen }, p) => screen.screenToDipPoint(p), { x: px, y: py })
@@ -274,7 +271,7 @@ try {
           if (native) verifyCursor(px, py)
         }
         if (native) {
-          // Don't take the pointer back if a user intervened between legs.
+          // 用户若在两段操作之间介入，不能抢回指针。
           verifyCursor(lastX, lastY)
           if ([1, 2, 4].some((key) => keyState(key) < 0)) {
             diverted = true

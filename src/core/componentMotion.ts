@@ -2,8 +2,7 @@ import { wordProgress, type Line } from './lyrics'
 
 const clamp = (x: number, max: number) => Math.max(0, Math.min(max, x))
 
-// DesktopLyricLine.offset. Follow the sung point and look 120 ms ahead.
-// Seeks snap immediately. Reduced motion turns pages with 20% overlap.
+// 沿用 DesktopLyricLine.offset，跟随演唱位置并提前 120 毫秒。跳转立即定位，减少动效时翻页保留 20% 重叠。
 export function lyricOffset(
   left: number,
   width: number,
@@ -29,7 +28,7 @@ export function lyricOffset(
   return Math.min(max, Math.max(x - visible * 0.75, left + step))
 }
 
-// Word timings are not evenly spaced. Use measured glyph widths for the scroll anchor.
+// 逐字时间不均，按字形实测宽度确定滚动锚点。
 export function linePosition(line: Line, end: number, time: number, edges: number[]) {
   if (!line.words.length || edges.length !== line.words.length + 1)
     return clamp((time - line.time) / Math.max(0.01, end - line.time), 1)
@@ -58,7 +57,7 @@ export function scrollByStep(
   return { ...base, destination: clamp(base.destination + delta, max) }
 }
 
-// Exact critically damped solution from ScrollMotion.tick. Time is in seconds.
+// 沿用 ScrollMotion.tick 的临界阻尼精确解，时间单位为秒。
 export function advanceScroll(state: ScrollState, dt: number, max: number): ScrollState {
   const destination = clamp(state.destination, max)
   const distance = state.position - destination,

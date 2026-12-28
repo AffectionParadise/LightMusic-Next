@@ -132,7 +132,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
                   {selected === id ? tr('停用', 'Disable') : tr('使用', 'Use')}
                 </Choice>
                 <Choice icon="sampleDelete" danger disabled={busy} click={() => {
-                  // Keep the same second confirmation as the inline button.
+                  // 与行内按钮共用二次确认。
                   ask(id)
                   row.querySelector<HTMLButtonElement>(':scope > button:last-child')?.focus({ preventScroll: true })
                 }}>

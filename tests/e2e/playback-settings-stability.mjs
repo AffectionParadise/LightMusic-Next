@@ -56,8 +56,7 @@ try {
   const input = (key) => panel.locator('[data-pref="' + key + '"] input[type=checkbox]')
   const result = panel.locator('.automix-preview').getByText(/候选/)
 
-  // Sample every frame, including the interval between dropping a plan and receiving
-  // its replacement. Checking only the final coordinates misses a full up/down jump.
+  // 逐帧采样，含废弃方案到收到替代方案之间。只查最终坐标会漏掉一次完整上下跳动。
   async function toggle(key, { playing = false, keyboard = false, repeat = false } = {}) {
     const control = input(key)
     await control.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))

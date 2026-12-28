@@ -106,7 +106,7 @@ function WeekMatrix({ report, bookmark, cells, ...actions }: Props & { cells: We
       focus(selected)
       return
     }
-    // Keep focus on the same cell when CSS transposes a compact matrix.
+    // 紧凑矩阵转置后保持原单元格焦点。
     const compact = getComputedStyle(grid.current!).getPropertyValue('--transpose').trim() === '1'
     const order = compact ? byDay : byPeriod
     const cols = compact ? 4 : 7

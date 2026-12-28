@@ -1,4 +1,4 @@
-// Queue operations use entry keys. Several rows can refer to the same recording.
+// 队列操作按条目键执行，多行可指向同一录音。
 export function selectRows(
   keys: string[],
   target: string,

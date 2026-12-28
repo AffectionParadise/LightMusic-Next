@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Monitor identity, renderer pixels and Win32 DPI are separate observations.
-// A browser zoom or a CDP override must never count as a native handoff.
+// 显示器身份、渲染像素和 Win32 DPI 分别核对。不能把浏览器缩放或 CDP 覆盖当作原生交接。
 export async function checkDisplays({ app, w, dpi, checkGeometry, help }) {
   const win = await app.browserWindow(w)
   const original = await win.evaluate((win) => ({
@@ -26,14 +25,13 @@ export async function checkDisplays({ app, w, dpi, checkGeometry, help }) {
     w.waitForFunction((expected) => Math.abs(devicePixelRatio - expected) < 0.01, scale)
   const monitor = await win.evaluateHandle((win) => {
     const changes = []
-    const message = 0x02e0 // WM_DPICHANGED
+    const message = 0x02e0 // WM_DPICHANGED 表示窗口 DPI 变化。
     if (win.isWindowMessageHooked(message)) throw Error('DPI message already hooked')
     win.hookWindowMessage(message, (wParam) => changes.push(wParam.readUInt16LE(0)))
     return changes
   })
   try {
-    // Move the real window on the current monitor and vary Chromium page
-    // zoom. Neither the desktop DPI nor the user's profile is changed.
+    // 在当前显示器移动真实窗口并改变 Chromium 页面缩放，不改桌面 DPI 或用户资料。
     const { area } = home
     const width = Math.min(area.width - 16, Math.max(900, Math.ceil(1080 / home.scale)))
     const height = Math.min(area.height - 16, Math.max(620, Math.ceil(750 / home.scale)))
@@ -103,8 +101,7 @@ export async function checkDisplays({ app, w, dpi, checkGeometry, help }) {
       await waitForScale(screen.scale)
       const before = await w.evaluate(async () => (await window.light.initial()).time)
       await w.waitForFunction(async (t) => (await window.light.initial()).time > t, before, { polling: 80 })
-      // The native DPI change can resize the viewport before the requested
-      // bounds take effect. Check the actual landing before resizing again.
+      // 原生 DPI 改变可能在请求边界生效前调整视口。再次调尺寸前核对实际落点。
       const [width, height] = await w.evaluate(() => [innerWidth, innerHeight])
       const compact = width < 844
       console.log('Landed', width, height, 'DPI', dpi())

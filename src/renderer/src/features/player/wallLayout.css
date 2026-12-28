@@ -155,14 +155,14 @@
   content: "";
   background: radial-gradient(ellipse at center, transparent 50%, rgb(0 0 0 / .4));
 }
-/* Interpolate one shared distance, relative to the visible row. Recycling
+/* 以可见行为基准插值共享距离，回收时不为每张封面单独启动过渡。 */
    virtual rows never starts a separate transition for each cover. */
 @property --wall-space {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
 }
-/* Radio always has a title. Its height must never seed the grid toggle:
+/* 电台始终有标题。网格开关不能以其高度为初值，深处行的高度变化动画可能将整面墙移出屏幕。 */
    animating that difference on a deep row can move the whole wall offscreen. */
 .wall-surface { --wall-space: var(--grid-caption); overflow: clip; }
 :where([data-suite="grid"]) .wall-surface:where([data-side-title="false"]) {
@@ -251,7 +251,7 @@
 [data-suite="radio"] .wall-poster { padding-top: 7%; align-items: center; background: var(--wall-tint); }
 [data-suite="radio"] .wall-current { bottom: 8%; inset-inline: 0; margin-inline: auto; }
 @container wall (height < 255px) {
-  /* On the smallest covers the play control shares space with the number. */
+  /* 最小封面中播放控件与序号共用空间。 */
   :where(html:not([data-list-keys])) .wall-tile:hover .wall-poster b,
   :where(html[data-list-keys]) .cover-wall:focus-visible [data-cursor="true"] .wall-poster b { opacity: 0; }
   [data-suite="poster"] .wall-picture { --poster-padding: 4px; }
@@ -284,7 +284,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-/* The expanded strip already shows the song. Keep every cover and drop target reachable. */
+/* 展开条已显示歌曲，保证所有封面和放置目标可达。 */
 main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bounds .song-card {
   opacity: 0;
   pointer-events: none;
@@ -308,7 +308,7 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   min-height: 104px;
   flex: 1;
   overflow: auto;
-  /* Moving the focused queue entry must not move the rows under the pointer. */
+  /* 移动焦点队列项时保持指针下的行不动。 */
   overflow-anchor: none;
   scrollbar-gutter: stable;
 }
@@ -443,7 +443,7 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
 @container wall-index (height < 265px) {
   .wall-index .queue-heading { position: absolute; inset: 6px 6px auto auto; z-index: 1; padding: 0; }
   .wall-index .queue-heading > :not(button) { display: none; }
-  /* Reserve the close button's column once. PageTabs measures its own
+  /* 关闭按钮只预留一列。PageTabs 测量自然宽度，含暂时折入更多菜单的选项。 */
      natural width, including choices temporarily folded under More. */
   .wall-index .queue-bar { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
   .wall-index .queue-bar .qb-tabs { grid-column: 1; width: 100%; }

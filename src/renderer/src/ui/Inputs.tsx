@@ -24,12 +24,12 @@ type SliderProps = {
   max: number
   step?: number
   neutral?: number
-  /** Double-click target for one-sided ranges whose default is not the fill origin. */
+  /** 单侧范围的默认值与填充起点不同时指定双击目标。 */
   resetValue?: number
   inputRef?: RefObject<HTMLInputElement | null>
   change: (n: number) => void
   vertical?: boolean
-  /** Increasing physical values for equally spaced zero-based slider positions. */
+  /** 递增物理量对应从零开始的等距滑块位置。 */
   scale?: readonly number[]
   unit?: string
   active?: (on: boolean) => void
@@ -98,7 +98,7 @@ type SpinnerProps = {
   disabled?: boolean
 }
 
-// Committed settings keep incomplete numbers out of the audio pipeline.
+// 仅使用已提交的设置，避免不完整的数值进入音频链。
 export function Spinner({
   value,
   change,
@@ -136,7 +136,7 @@ export function Spinner({
   )
 }
 
-// Forms also need the raw value, including an empty field, before blur.
+// 表单在失焦前也需取得原始值，包括空字段。
 export function SpinnerField({
   label,
   min,
@@ -163,7 +163,7 @@ export function SpinnerField({
     current = useRef(+value)
   useLayoutEffect(() => {
     const field = input.current
-    // Named fields in cue and metadata forms must stay with their real owner.
+    // 提示点和元数据表单中的具名字段须归实际表单所有。
     if (!field || field.form) return
     field.setAttribute('form', numberDraftForm)
     return () => field.removeAttribute('form')
@@ -187,7 +187,7 @@ export function SpinnerField({
     if (disabled) stop()
   }, [disabled])
   function nudge(delta: number) {
-    // Keep sub-step precision for imported timestamps and two-point calibration.
+    // 导入时间戳和两点校准时保留小于步长的精度。
     const next = Number((current.current + delta * step).toFixed(8))
     current.current = Math.max(min, Math.min(max, step === 1 ? Math.round(next) : next))
     latest.current(current.current)
@@ -254,8 +254,7 @@ export function SpinnerField({
   )
 }
 
-// Keep wall-clock values in local HH:mm format. An empty part remains
-// incomplete until the user chooses it, including when the other part is 00.
+// 按本地 HH:mm 格式保存时刻，未选择的部分保持为空，即使另一部分为 00。
 export function TimeField({
   en,
   label,
@@ -302,8 +301,7 @@ type FilterInputProps = Omit<ComponentPropsWithRef<'input'>,
   onValue: (value: string) => void
 }
 
-// Keep IME preedit local. Applying it to a list can discard the selection,
-// scroll position or focused row even if the user cancels composition.
+// 输入法预编辑仅留在本地，避免取消组词后列表仍丢失选择、滚动位置或焦点行。
 export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInputProps) {
   const [draft, compose] = useState<string>()
   const commit = (text: string) => {
@@ -330,8 +328,7 @@ export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInput
   )
 }
 
-// A provider-specific example may not fit beside the picker and clear action.
-// Measure the input's content box without changing its value or replacing it.
+// 音源示例可能放不下，测量输入框内容宽度时不改值或替换节点。
 export function useSearchHint(
   ref: RefObject<HTMLInputElement | null>,
   example: string,
@@ -363,8 +360,7 @@ export function useSearchHint(
   }
 }
 
-// Keep the slot mounted so the input width and caret do not jump on the first
-// keystroke. The sibling input also receives focus after keyboard activation.
+// 保留占位，避免首次输入时宽度和光标跳动，键盘激活后也将焦点还给相邻输入框。
 export function FieldClear({
   visible,
   label,

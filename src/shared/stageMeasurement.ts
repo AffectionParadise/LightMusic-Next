@@ -12,8 +12,7 @@ export function stageModels({ prefs: p, mixFiles }: Pick<State, 'prefs' | 'mixFi
 export type StageMemory = { total: number; gpu?: number }
 type ProcessSample = { type: string; memory?: { workingSetSize?: number } }
 
-// Electron returns per-process working sets in KiB. GPU here means host RAM
-// used by the GPU process. It does not report graphics-card memory.
+// Electron 按进程返回以 KiB 计的工作集。此处 GPU 表示图形进程占用的系统内存，不包含显卡显存指标。
 export function stageMemoryPeak(metrics: ProcessSample[], previous?: StageMemory): StageMemory | undefined {
   let total = 0, gpu = 0
   for (const metric of metrics) {

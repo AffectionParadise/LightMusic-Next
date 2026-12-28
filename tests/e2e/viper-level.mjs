@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// A stale +6 dB correction can overload a signal even if the effects
-// rack is off. Use the same high-frequency section as --viper-space.
+// 残留的 +6 dB 校正即使效果架关闭也可能导致过载。复用 --viper-space 的高频段。
 export async function checkLevel({ w, read, send, capture, initial, results }) {
   const settings = (patch) => send({ type: 'settings', patch })
   const target = (action, value) => send({ type: 'playbackTools', session: initial.session, action, value })

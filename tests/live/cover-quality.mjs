@@ -1,5 +1,4 @@
-// Optional public-network audit after npm run build. Pass source IDs to narrow the run.
-// Exercise the renderer protocol, never logging remote URLs or song metadata.
+// 在 npm run build 后按需公开联网检查，可传来源 ID 缩小范围。验证渲染协议，不记录远端网址或歌曲元数据。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -57,7 +56,7 @@ try {
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
   const page = await app.firstWindow()
   await page.waitForSelector('main')
-  // A new search cancels the previous one. Keep provider work sequential.
+  // 新搜索会取消上一次，来源任务串行执行。
   for (const [source, kinds] of Object.entries(feeds)) {
     if (selected.length && !selected.includes(source)) continue
     for (const kind of kinds.split(' ')) {

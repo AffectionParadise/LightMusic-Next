@@ -1,5 +1,4 @@
-// Compare against fresh marks with no network audio requests. --saved
-// recomputes every metric on the frozen recording set without any network.
+// 比对新标记，不联网请求音频。--saved 在冻结录音集上完全离线重算所有指标。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import {

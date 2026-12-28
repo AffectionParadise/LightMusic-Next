@@ -135,8 +135,7 @@ type ReplyPage = {
   status: 'idle' | 'loading' | 'more' | 'failed' | 'done'
 }
 
-// Keep the page with its parent, so collapsing the animated subtree never
-// discards a completed page or starts a second request while one is pending.
+// 分页状态归父级，收起动画子树不丢弃已加载页，也不重复发起未完成请求。
 function useReplies(item: CommentEntry, source: string) {
   const [opened, toggle] = useState(false)
   const [floor, update] = useState<ReplyPage>(() => ({
@@ -163,8 +162,7 @@ function useReplies(item: CommentEntry, source: string) {
         seen.add(key)
         rows.push(reply)
       }
-      // A preview may cover the whole first page. A repeated continuation
-      // or stationary cursor must not leave a permanent "more" action.
+      // 预览可能已覆盖整个首页，续页重复或游标停滞时移除更多入口。
       const more =
         next.more &&
         page < 500 &&
@@ -348,8 +346,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
   const [avatar, view] = useState<Avatar>()
   const [hot, sort] = useState(false),
     [retry, refresh] = useState(0)
-  // Commit the server page with its rows. A sign-in refresh can race a
-  // short first page that has already started loading its continuation.
+  // 页码与对应行一起提交。登录刷新可能与较短首页已发起的续载并发。
   const [loaded, set] = useState<CommentPage & { page: number; retry: number }>(),
     [failed, fail] = useState(false)
   const data = loaded?.retry === retry ? loaded : undefined
@@ -375,8 +372,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)
   const epoch = useRef(0)
-  // Remember which page owns a thread. A reply on page N must not send the
-  // listener back to page one or discard the other expanded discussions.
+  // 记录讨论所属页，回复后保留当前页和其他已展开的讨论。
   const locations = useRef(new Map<string, { query: string; page: number }>())
   function changed(action: CommentOperation, item?: CommentEntry) {
     if (!item) {
@@ -397,7 +393,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
             : t)
         }))
       }).catch(() => {
-        // Posting succeeded. A failed read-back must never invite a duplicate submission.
+        // 发布已成功，回读失败时不能引导重复提交。
       })
       return
     }

@@ -1,5 +1,4 @@
-// Regression: quitting from the actual tray must finish writing the library,
-// exit while the inspectors are attached and release the Chromium profile.
+// 回归检查从真实托盘退出时是否写完曲库、在检查器仍附加时退出并释放 Chromium 资料。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, openSync, closeSync } from 'node:fs'
@@ -48,8 +47,7 @@ function running(pid) {
 for (const scenario of process.argv.slice(2).length
   ? process.argv.slice(2)
   : ['main', 'minimized', 'hidden', 'floating', 'veto', 'blocked']) {
-  // Reopen the same Chromium profile each time but start the player in
-  // the same mode. A saved floating window can be the next firstWindow.
+  // 每次重开同一 Chromium 资料，都以同一模式启动播放器。保存的浮窗可能成为下一次的 firstWindow。
   writeFileSync(file, fixture)
   console.log('start', scenario)
   const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
@@ -67,8 +65,7 @@ for (const scenario of process.argv.slice(2).length
     await w.locator('main').waitFor()
     if (process.platform === 'win32') assert.ok(busy())
     const send = (cmd) => w.evaluate((c) => window.light.send(c), cmd)
-    // On Windows the Playwright launcher and Electron can be different
-    // processes. Measure profile ownership and the real app PID separately.
+    // Windows 上 Playwright 启动器与 Electron 可能分属不同进程。分别测量资料占用者和应用实际进程号。
     const pid = await app.evaluate(({ Tray }) => {
       const original = Tray.prototype.setToolTip
       Tray.prototype.setToolTip = function (tip) {
@@ -107,8 +104,7 @@ for (const scenario of process.argv.slice(2).length
     await send({ type: 'settings', patch: { volume: value } })
     if (scenario === 'blocked') {
       const session = await w.context().newCDPSession(w)
-      // A page without a beforeunload handler can be destroyed without
-      // consulting its paused renderer. Require an actual unload roundtrip.
+      // 无 beforeunload 处理器的页面即使渲染进程暂停也可直接销毁，须验证实际卸载往返。
       await w.evaluate(() => window.addEventListener('beforeunload', () => {}))
       await session.send('Debugger.enable')
       const paused = new Promise((resolve) => session.once('Debugger.paused', resolve))

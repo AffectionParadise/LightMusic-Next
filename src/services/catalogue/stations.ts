@@ -1,7 +1,7 @@
 import { metadata, type Row } from './catalogue'
 import { obj, remoteTrack, rowsOf, clean } from '../media/remote'
 
-// Java MeRadioInfoReq orders the three episode collections explicitly.
+// 三个节目集合沿用 Java MeRadioInfoReq 指定的顺序。
 export function dramaEpisodes(info: Row, id: string) {
   const drama = obj(info.drama)
   if (drama.id != null && String(drama.id) !== id) throw Error('schema id')

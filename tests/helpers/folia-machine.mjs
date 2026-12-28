@@ -5,8 +5,7 @@ import assert from 'node:assert/strict'
 const run = promisify(execFile)
 const sysctl = (name) => execFileSync('/usr/sbin/sysctl', ['-in', name], { encoding: 'utf8' }).trim()
 
-// Identify the hardware used by Electron, not just the architecture of the
-// terminal. Never log machine identifiers, network addresses or serials.
+// 确定 Electron 实际使用的硬件，不能只看终端架构。禁止记录机器标识、网络地址或序列号。
 export function verifyMachine(device, args = process.argv) {
   const intel = args.includes('--intel-mac')
   const apple = args.includes('--apple-silicon')
@@ -32,8 +31,7 @@ export function verifyMachine(device, args = process.argv) {
   }
 }
 
-// This is whole-device use, not the CPU time of the GPU helper process.
-// Some drivers and virtual machines do not expose hardware counters.
+// 这里是整台设备的使用量，与 GPU 辅助进程的 CPU 时间分开计算。部分驱动及虚拟机不提供硬件计数器。
 export async function gpuBusy() {
   const options = { windowsHide: true, timeout: 2500, maxBuffer: 4000000 }
   try {
@@ -59,7 +57,7 @@ export async function gpuBusy() {
     }
     if (values.length && values.every((v) => v >= 0 && v <= 100)) return Math.max(...values)
   } catch {
-    /* unavailable */
+    /* 暂不可用。 */
   }
   return null
 }

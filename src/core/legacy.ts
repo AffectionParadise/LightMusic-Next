@@ -194,7 +194,7 @@ export function decode(file: Buffer, packed: boolean) {
     }
     liked.ids.push(...mvIds)
   }
-  // Java stores an occurrence index, including records which may fail conversion.
+  // Java 保存出现位置索引，其中包括可能转换失败的记录。
   const selected =
     typeof raw.currSong === 'number' || (typeof raw.currSong === 'string' && /^\d+$/.test(raw.currSong))
       ? Number(raw.currSong)

@@ -3,9 +3,7 @@ import type { State, Track } from './model'
 type Session = Pick<State,'outputInfo'|'outputFallback'|'mePlayback'|'actualSource'|'embeddedSource'|'error'> &
   {prefs: Pick<State['prefs'],'output'>}
 
-// WASAPI currently reports the sink pad's negotiated audio/x-raw caps. The
-// renderer feeds F32LE PCM, so even 176400 Hz S24 is not a DoP handshake.
-// Container width is not the number of significant bits in a 24-in-32 stream.
+// WASAPI 当前报告接收端协商的 audio/x-raw 能力。渲染端输入 F32LE PCM，即使 176400 Hz S24 也不能视作 DoP 握手。32 位容器存放 24 位流时，容器宽度不代表有效位数。
 export function negotiatedPcm(info?:string) {
   const caps = /^WASAPI · ([1-9]\d{3,5}) Hz · (S16|S24|S24_32|S32|F32|F64)LE$/.exec(info ?? '')
   if (!caps) return

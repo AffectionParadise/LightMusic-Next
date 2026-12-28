@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// Check the actual hit targets, including the small volume editor and the
-// draggable handle. The artwork in immersive mode is a background layer.
+// 核对音量微调框、拖柄等控件的真实命中范围。沉浸模式封面属于背景层。
 async function checkControls(page, label) {
   const errors = await page.evaluate(() => {
     const selectors = [
@@ -107,8 +106,7 @@ export async function testCompactPlayer({ app, w, click, shots, send, read, scal
   await settle()
   await checkControls(w, 'immersive')
   const art = w.locator('.album .cover')
-  // The centre is intentionally behind the metadata. Use the exposed
-  // left edge to open the artwork and return focus to it on Escape.
+  // 中央特意放在元数据后面。从露出的左缘打开封面，按 Esc 应归还焦点。
   await art.click({ position: { x: 12, y: 84 } })
   await w.locator('.photo-view img').first().waitFor()
   await w.keyboard.press('Escape')

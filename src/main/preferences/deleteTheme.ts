@@ -11,7 +11,7 @@ function archived(s: State, id: string) {
 }
 
 function removeUnusedImage(s: State, profile: string, image: string) {
-  // Only files created by the importer in this profile can be removed.
+  // 仅可删除导入器在本资料目录中创建的文件。
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.png$/.test(image)) return
   const uses = (file?: string) => file?.toLowerCase() === image
   if (
@@ -66,7 +66,7 @@ export async function deleteArchivedTheme(
   if (prefs.theme === id) prefs.theme = 'default'
   prefs.songThemes = Object.fromEntries(Object.entries(prefs.songThemes).filter(([, key]) => key !== id))
   try {
-    // Commit the library before removing any file it previously referenced.
+    // 先提交曲库，再移除旧曲库曾引用的文件。
     save()
   } catch {
     Object.assign(s, { themes, themeArchive, themeRecent, themeStars })

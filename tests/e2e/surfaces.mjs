@@ -97,8 +97,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await search.press('Enter')
   const choices = w.getByRole('radiogroup', { name: '播放底栏背景' })
   const liquid = choices.getByRole('radio', { name: '液态玻璃' })
-  // This controlled input is confirmed by a state update from the main process.
-  // Check the radio after the matching finish has been painted.
+  // 此受控输入由主进程状态更新确认。待相应表面样式绘出后再查单选框。
   const chooseFinish = async (radio, value) => {
     await radio.click()
     await finish(value)
@@ -335,7 +334,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
         },
         '/api/playlist/catalogue': { sub: [{ name: '民谣' }] }
       }
-      // The charts entry requests the detailed list before the legacy fallback.
+      // 榜单入口先请求详细列表，再走旧版回退。
       const fixture = u.pathname === '/api/toplist/detail' ? fixtures['/api/toplist'] : fixtures[u.pathname]
       return fixture
         ? Response.json({ code: 200, ...fixture })
@@ -384,8 +383,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await list.evaluate((el) => {
     el.scrollTop = 158
   })
-  // Wait for the search header to finish shrinking. During the movement
-  // Playwright can scroll the credit into view again before pointerdown.
+  // 等待搜索页头收缩完成。移动过程中 Playwright 可能在 pointerdown 前再次滚动署名至可见位置。
   await $('.search-page[data-condensed]').waitFor()
   await w.waitForFunction(() =>
     !document.querySelector('.lookup-field').getAnimations().some((a) => a.playState === 'running')
@@ -486,7 +484,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   assert.equal(await $('.station').inputValue(), 'XM')
   await $('.station').selectOption('NC')
   await modes.filter({ hasText: '歌曲' }).click()
-  // Songs remember their own source. The trend fixture belongs to NetEase.
+  // 歌曲各自记录来源，热搜样本属于网易云。
   assert.equal(await $('.station').inputValue(), 'LZ')
   await $('.station').selectOption('NC')
   await $('.trending-terms button').first().waitFor()
@@ -535,7 +533,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await w.keyboard.press('Escape')
   await $('.chart-feature > button').first().click()
   await $('.resource-song').first().waitFor()
-  // Entity details hide the recommendation tabs. Return to the chart list first.
+  // 实体详情隐藏推荐标签，先返回榜单列表。
   await click('返回')
   await click('新歌')
   await $('.choice-item[aria-current="page"]').filter({ hasText: '新歌' }).waitFor()
@@ -561,7 +559,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await $('.tiles .pill').getByText('民谣').waitFor()
   await click('榜单')
   await $('.chart-feature').first().waitFor()
-  // This section asserts actual transition events even on a reduced-motion desktop.
+  // 即使桌面开启减少动效，本节也要检查实际过渡事件。
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await settings({ reduce: false })
   await w.locator('main:not(.reduce) .page-filter').waitFor()
@@ -633,7 +631,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   const remove = (term) => keyword('删除搜索记录 ' + term)
   const checkHistoryLayout = async () => {
     assert.ok(await chips.evaluate((list) => list.scrollWidth <= list.clientWidth))
-    // Glyphs can extend past their advance width even when scrollWidth fits.
+    // 即使 scrollWidth 合适，字形仍可能超出前进宽度。
     assert.ok(
       await keyword('那艺娜').locator('span').evaluate((el) => {
         const range = document.createRange()
@@ -670,7 +668,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await keyword('晴天').waitFor()
   assert.ok(await chips.evaluate((el) => el.scrollHeight > el.clientHeight))
   await checkHistoryLayout()
-  // Opening an overflow row can trigger a scroll, which dismisses pending tooltips.
+  // 打开溢出行可能触发滚动，进而取消待显示的提示。
   await keyword(longTerm).scrollIntoViewIfNeeded()
   await w.mouse.move(12, 10)
   await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))

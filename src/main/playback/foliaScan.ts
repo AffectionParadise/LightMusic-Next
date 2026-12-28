@@ -31,12 +31,12 @@ export function scanEligibility(s: State, t?: Local, cacheKey = ''): FoliaScan['
   return 'analyzing'
 }
 
-// Only the active session receives features. Neither paths nor cache keys cross IPC.
+// 仅当前会话接收特征，路径和缓存键均不经 IPC 传递。
 export class FoliaScanController {
   private key = ''
   private controller?: AbortController
   private next?: (id: string, index: number, result?: StemSummary | null) => Promise<StemInput | undefined>
-  // Bounded in-memory summaries for local files only. No audio, weights or remote results.
+  // 仅为本地文件保存限量内存摘要，不含音频、权重或远程结果。
   private recent = new Map<string, { stamp: string; models: string; data: FoliaFeatures; device?: FoliaScan['device'] }>()
   constructor(private root: string, private cache: string, private dir: () => string, private notify: () => void,
     private reader?: CacheReader) {}
@@ -82,8 +82,7 @@ export class FoliaScanController {
     }
     const run = async () => {
       if (!allowed()) { scan.status = 'unsupported'; return }
-      // mixInput only waits for an existing playback buffer to commit. Never
-      // start a download or analyse a stream fragment or a stale session.
+      // mixInput 只等待现有播放缓冲提交，禁止启动下载或分析流片段及过期会话。
       const input: Parameters<typeof decodeChorus>[2] | undefined =
         cacheKey ? await this.reader?.read(cacheKey, signal) : { path: t.path! }
       if (!input || !allowed()) { scan.status = 'unsupported'; return }
@@ -134,7 +133,7 @@ export class FoliaScanController {
       }
       if (has(4)) {
         const stems = signal.aborted ? undefined : await this.stems(pcm, dir, scan, signal)
-        // Session cancellation invalidates everything. A deadline can still leave valid beats.
+        // 取消会话使全部结果失效，超时仍可能保留有效节拍。
         ctl.signal.throwIfAborted()
         scan.device = stems ? 'webgpu' : 'fallback'
         if (stems) data = { beatTimes: [], ...data, ...stems }

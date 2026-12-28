@@ -36,8 +36,7 @@ const samplePeriod = regularSample.length * 4
 function RegularPreview({ s, en, start, duration, running, example, liveTime }: {
   s: State; en: boolean; start: number; duration: number; running: boolean; example: boolean; liveTime?: number
 }) {
-  // Live playback uses the same media clock as the player. An example or
-  // audition with paused audio advances locally without seeking the song.
+  // 实际播放沿用播放器媒体时钟。示例或暂停时的试听用本地时钟推进，不跳转歌曲。
   const [time, tick] = useState(start)
   const still = useMotion(s.prefs).lyrics
   const cursor = useRef(start)
@@ -55,8 +54,7 @@ function RegularPreview({ s, en, start, duration, running, example, liveTime }: 
     const advance = (at: number) => {
       if (previous) {
         cursor.current += (at - previous) * speed / 1000
-        // Three copies keep identical neighbours on both sides. Rebase in
-        // the middle of a phrase, after the last row animation has settled.
+        // 三份副本保证两侧相邻内容一致。末行动画结束后在乐句中段重设基准。
         if (example && cursor.current >= 2 * samplePeriod + 2.5)
           cursor.current = samplePeriod + cursor.current % samplePeriod
         else if (!example) cursor.current %= duration
@@ -106,8 +104,7 @@ function Preview({
   keywords
 }: Props & { profile: EffectProfile; keywords: string; stageReady: boolean }) {
   const [enabled, play] = useState(true)
-  // Opening a paused song still allows an audition. Once playback starts,
-  // follow pauses and seeks until the user explicitly restarts the preview.
+  // 暂停曲目也能试听。开始播放后跟随暂停和跳转，直到用户主动重启预览。
   const [audition, auditionWhilePaused] = useState(!s.playing)
   useLayoutEffect(() => {
     if (s.playing) auditionWhilePaused(false)
@@ -119,8 +116,7 @@ function Preview({
   const regular = mode === 'normal'
   const pending = regular && !!song && !real && s.loadingLyrics
   const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
-  // Keep the studio surface and the user's pause choice through queue changes.
-  // Restart only its clock, including when real timing replaces sample lyrics.
+  // 切换队列时保留工作室和用户暂停选择，仅重启时钟，真实时间轴替换示例歌词时同样处理。
   const initial = { session: s.session, real, start: real ? time : regular ? samplePeriod + 8 : 0 }
   const [origin, remember] = useState(initial)
   if (origin.session !== s.session || origin.real !== real) remember(initial)
@@ -138,8 +134,7 @@ function Preview({
     const lines = Array.from({ length: regularSample.length * 3 }, (_, index) => {
       const [text, roman, zh, english] = regularSample[index % regularSample.length]
       const time = index * 4
-      // Give the preview real timed syllables, including a sustained final
-      // character. This also works when simulated highlighting is switched off.
+      // 预览使用含末字长音的真实逐音节时序，关闭模拟高亮后仍可用。
       const timed = (phrase: string) => {
         const split = phrase.includes(' ') ? phrase.lastIndexOf(' ') + 1 : phrase.length - 1
         return [phrase.slice(0, split), phrase.slice(split)].map((text, i) => ({
@@ -186,7 +181,7 @@ function Preview({
     : real || pending ? song.title : en ? 'Sample lyrics' : '示例歌词'
   return (
     <div className="fx-audition">
-      {/* The preview can mount nested frames while the user edits a value. */}
+      {/* 编辑数值时预览可能挂载嵌套帧。 */}
       <div
         className="fx-screen"
         style={!regular && s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
@@ -235,8 +230,7 @@ export function EffectStudio(props: Props) {
   const motion = useMotion(p)
   const closing = useLayerClosing()
   const workspace = useRef<HTMLDivElement>(null)
-  // IPC snapshots clone settings even when panel and ink bounds are
-  // unchanged. Rebinding would uncover and repaint the entire reader.
+  // 即使面板和字形边界不变，跨进程快照也会克隆设置。重新绑定会暴露并重绘整个阅读器。
   useLayoutEffect(() => {
     if (mode !== 'normal' || closing || !s.lines.length) return
     const dialog = workspace.current?.closest<HTMLElement>('.dialog')
@@ -266,9 +260,7 @@ export function EffectStudio(props: Props) {
       channel.current?.postMessage({ focusSetting: props.focusSetting })
   }, [ready, mode, props.focusSetting])
   usePaneMotion(parameters, Number(ready), !ready || motion.overlays || p.powerSave)
-  // A cold Nebbia program can block the compositor on disposal while the
-  // driver is still linking. Start the studio GL surface after the controls'
-  // entrance has settled. A quick return cancels the pending mount.
+  // Nebbia 冷启动中驱动可能仍在链接，释放会阻塞合成。待控件入场完成再启动图形表面，快速返回则取消挂载。
   const [stageReady, enableStage] = useState(mode !== 'nebbia')
   useEffect(() => {
     if (!ready || stageReady || closing) return
@@ -303,10 +295,8 @@ export function EffectStudio(props: Props) {
     port1.onmessage = ({ data, ports }) => {
       if (channel.current !== port1) return
       if (data?.checkEditorFocus && ports[0]) {
-        // Chromium can return focus to the host body when a nested preview
-        // starts. Never redirect a click, Tab, an overlay or an inactive window.
-        // The parent can still report the inspector as active while the
-        // editor inside it has lost focus to its own document body.
+        // 嵌套预览启动时焦点可能回到宿主主体。不得重定向点击、Tab、浮层或非活动窗口的焦点。父级仍显示检查器活动时，
+        // 内部编辑器也可能已失焦。
         const active = document.activeElement
         const resume = document.hasFocus() && (active === document.body || active === frame) &&
           !resetting.current && frame.isConnected && !frame.closest('[inert]') &&
@@ -316,14 +306,12 @@ export function EffectStudio(props: Props) {
         ports[0].close()
         return
       }
-      // A readout can commit on blur just before Reset. Discard earlier
-      // drafts until the inspector has replaced the values in place.
+      // 重置前读数可能因失焦提交，检查器原位替换数值前丢弃旧草稿。
       if (resetting.current) {
         if (data?.failed || data?.resetDone) resetting.current = false
         if (!data?.failed) return
       }
-      // Only the mounted handwriting inspector can request an action. Files and
-      // model bytes stay in the host. Reset/Save never change the session.
+      // 仅已挂载的手写检查器可请求操作。文件和模型数据留在宿主，重置和保存不改变会话。
       if (handwritingModes.includes(mode) && data?.inkAction) {
         if (data.inkAction === 'observe') {
           const report = () => port1.postMessage({ ink: handwriting.read() })
@@ -401,10 +389,9 @@ export function EffectStudio(props: Props) {
     const { port1, port2 } = new MessageChannel()
     let timer: number | undefined
     try {
-      // Save the keyword text in the same transaction as the slider draft.
-      // The preview channel may still have an unprocessed input message.
+      // 关键词与滑块草稿同一事务保存，预览通道中可能仍有未处理的输入。
       const snapshot = await new Promise<{ profile: unknown; keywords?: string }>((resolve, reject) => {
-        // A software-rendered preview can delay the inspector's message.
+        // 软件渲染预览可能延迟检查器消息。
         timer = window.setTimeout(() => reject(Error('Inspector unavailable')), 8000)
         port1.onmessage = ({ data }) => resolve(data)
         inspector.postMessage({ readProfile: true }, [port2])
@@ -432,7 +419,7 @@ export function EffectStudio(props: Props) {
       if (use) close()
       else back()
     } catch {
-      // A failed write does not invalidate the inspector or its draft.
+      // 写入失败后保留检查器和草稿。
       if (channel.current === inspector) setSaveState('failed')
     } finally {
       window.clearTimeout(timer)

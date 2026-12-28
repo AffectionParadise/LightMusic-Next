@@ -1,5 +1,5 @@
-# Windows PowerShell 5.1 projects these WinRT types through the .NET Framework.
-# A fixed JSON protocol carries display data, never commands or file paths.
+# Windows PowerShell 5.1 经 .NET Framework 映射这些 WinRT 类型。固定 JSON 协议仅传显示数据，
+# 不传命令或文件路径。
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -12,8 +12,7 @@ $music = [Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRunti
 $timelineType = [Windows.Media.SystemMediaTransportControlsTimelineProperties,Windows.Media,ContentType=WindowsRuntime]
 $referenceType = [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]
 
-# Register-ObjectEvent cannot subscribe to WinRT events. Keep callbacks on
-# the native event thread and never invoke a PowerShell runspace from them.
+# Register-ObjectEvent 无法订阅 WinRT 事件。回调留在原生事件线程，不调用 PowerShell 运行空间。
 Add-Type -TypeDefinition @'
 using System;
 using System.Threading;
@@ -30,7 +29,7 @@ public static class PlayerButtons {
     }
 }
 '@
-# Give the session the app identity that Music Island excludes from external players.
+# 为会话指定音乐岛从外部播放器中排除的应用身份。
 if ([PlayerButtons]::SetCurrentProcessExplicitAppUserModelID('org.lightmusic.desktop.electron') -ne 0) { throw 'Identity unavailable' }
 $player = New-Object $playerType
 $player.IsMuted = $true
@@ -84,8 +83,7 @@ try {
             } catch { [Console]::WriteLine('artwork-failed') }
         } elseif ($msg.kind -eq 'clock' -and $controls.IsEnabled) {
             $controls.PlaybackStatus = if ($msg.playing) { $playing } else { $paused }
-            # A zeroed clock clears the previous track's seek bar when
-            # metadata is hidden or the new track has no known duration.
+            # 元数据隐藏或新曲时长未知时，用归零时钟清除上一曲的进度条。
             $clock = New-Object $timelineType
             $clock.EndTime = [TimeSpan]::FromSeconds($msg.duration)
             $clock.MaxSeekTime = $clock.EndTime

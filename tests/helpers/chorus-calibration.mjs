@@ -1,5 +1,4 @@
-// Fit only on the preceding benchmark. Derive structural anchors from
-// the recording, never from the previous display times or platform marks.
+// 只用前一轮基准拟合。结构锚点从录音推导，禁止采用旧显示时间或平台标记。
 export function calibration({ localGrid, weightsFor }) {
   const groups = [[], [], [], []]
   return {
@@ -27,9 +26,8 @@ export function calibration({ localGrid, weightsFor }) {
   }
 }
 
-// Ridge-regularized softmax over the candidate offsets of one edge. Assign
-// targets between frames proportionally to their two neighbours.
-// The Hessian is the weighted covariance of each grid plus lambda I.
+// 对单侧边界的候选偏移执行带岭正则的 softmax。帧间目标按比例分配给相邻两帧。
+// 海森矩阵为各网格的加权协方差加 λI。
 function calibrate(samples, weightsFor, lambda) {
   const dim = samples[0].grid[0].features.length
   const w = Array(dim).fill(0)

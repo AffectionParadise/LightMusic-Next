@@ -29,14 +29,12 @@ function playerLabel({ id, name }: IslandPlayer): IslandPlayer {
   return { id, name: source === 'NC' ? '网易云音乐' : source === 'QQ' ? 'QQ 音乐' : label || 'Windows' }
 }
 
-// SMTC exposes one unstructured string. Keep punctuation in names such as
-// AC/DC and R&B, and only treat ambiguous punctuation as a separator in
-// Chinese bylines. No ID from the internal queue is valid for a Windows track.
+// SMTC 只提供一条非结构化字符串。保留 AC/DC、R&B 等名称内的标点，仅中文署名中将歧义标点视作分隔符。
+// 内部队列标识不适用于 Windows 曲目。
 function mediaLabels(track: MediaTrack, player: IslandPlayer) {
   const raw = track.artist.replace(/\\+u(002f|003b|3001|ff0f|ff1b|ff06)/gi, (_, hex) =>
     String.fromCharCode(parseInt(hex, 16)))
-  // Validate before splitting and whitespace cleanup. Only the punctuation
-  // escapes we display are allowed in an otherwise path-free search term.
+  // 拆分和清理空白前先校验，查询词不得含路径，仅允许显示所需的标点转义。
   const unsafe = [track.title, raw].some(field =>
     /[\\:\r\n]|^\s*\/|(?:^|\s)\.\.?\//.test(field.replace(/\\+u(?:002[267f]|003[ce]|00a0)/gi, ' ')))
   const names = artistNames(raw).flatMap(part => part
@@ -53,8 +51,7 @@ function mediaLabels(track: MediaTrack, player: IslandPlayer) {
     source: site === 'auto' ? undefined : site
   }
 }
-// SMTC can turn embedded artwork into a Windows bitmap. Accept only complete,
-// bounded RGB/bitfield thumbnails here, without changing the network allowlist.
+// SMTC 可将内嵌图片转为 Windows 位图。仅接收完整、限量的 RGB 或位域缩略图，不改网络白名单。
 function bitmap(bytes: Buffer) {
   if (bytes.length < 54 || bytes.readUInt16LE(0) !== 0x4d42) return false
   const header = bytes.readUInt32LE(14), offset = bytes.readUInt32LE(10)
@@ -66,8 +63,7 @@ function bitmap(bytes: Buffer) {
   const masks = compression === 3 && header === 40 ? 12 : 0
   if (offset < 14 + header + masks || offset + Math.ceil(width * depth / 32) * 4 * height !== bytes.length)
     return false
-  // PotPlayer omits the 40-byte DIB header from bfSize. Correct just that
-  // variant, only after checking every row is present in the actual stream.
+  // PotPlayer 的 bfSize 未计入 40 字节 DIB 头，仅在实际流包含全部行时修正此变体。
   const size = bytes.readUInt32LE(2)
   if (size === bytes.length) return true
   if (header !== 40 || offset !== 54 || size !== bytes.length - header) return false
@@ -90,8 +86,7 @@ export function position(anchor: Anchor, now: number) {
 }
 export function timeline(track: MediaTrack, now: number, previous?: Anchor): Anchor {
   const { duration, updated, playing, rate } = track
-  // Some apps only publish a new timestamp on seek. Don't count time paused
-  // when their transport status changes without a fresh position sample.
+  // 有些应用仅跳转时发布新时间戳，播放状态改变而无新位置采样时，不计入暂停时长。
   const speed = playing ? (rate > 0 && rate <= 16 ? rate : 1) : 0
   if (previous && previous.at >= updated && previous.duration === duration) {
     if (previous.rate === speed) return previous
@@ -102,8 +97,7 @@ export function timeline(track: MediaTrack, now: number, previous?: Anchor): Anc
 }
 
 let sequence = 0
-// Negative generations never overlap LightMusic playback sessions. No data
-// from a Windows session enters the queue, audio graph, history or main UI.
+// 负数代次与轻音播放会话不重叠。Windows 会话数据不进入队列、音频图、历史或主界面。
 export function islandMedia(
   lookup: LyricsLookup,
   changed: () => void,
@@ -123,8 +117,7 @@ export function islandMedia(
   }
   let track: MediaTrack | undefined, anchor: Anchor | undefined, cover: string | undefined
   let localCover: string | undefined, sharedCover: string | undefined
-  // Only a confirmed duration identifies a recording. A player name or
-  // album alone is insufficient when artwork and credits arrive separately.
+  // 确认录音身份须有已核实时长。封面与署名分开到达时，仅凭播放器名或专辑不足以判断。
   type Recording = { id: number; image?: string; online?: { lines: Line[]; until: number } }
   const recent = new Map<string, Recording>()
   let recording: Recording | undefined
@@ -139,8 +132,7 @@ export function islandMedia(
   }
   let labels: ReturnType<typeof mediaLabels> | undefined
   let visit = 0
-  // Keep each live player's raw sample and effective clock together. Pinning
-  // another player must not undo a seek or count time spent paused.
+  // 各活动播放器的原始采样和有效时钟一起保存，固定另一播放器不得撤销跳转或计入暂停时间。
   const samples = new Map<number, { track: MediaTrack; waiting: boolean; anchor: Anchor }>()
   let lines: Line[] = []
   let job: AbortController | undefined
@@ -150,8 +142,7 @@ export function islandMedia(
     return anchor ? position(anchor, Date.now()) : 0
   }
   function clearTrack() {
-    // A source selection can be sent from the connecting card just as its
-    // first track arrives. Only the picker may use that trackless session.
+    // 连接中的卡片可能在首曲到达时发出来源选择，仅选择器可使用尚无曲目的会话。
     pickerSession = track ? undefined : session
     job?.abort()
     job = undefined
@@ -172,8 +163,7 @@ export function islandMedia(
     if (!track || !labels?.artist || labels.unsafe || !anchor?.duration || !media.player) return
     const song = { ...track, title: labels.title, artist: labels.artist, album: labels.album },
       preferred = provider(media.player.name)
-    // A quick return should not pick a different provider's timing. Still
-    // recheck the local library in case a sidecar or cover has been added.
+    // 快速返回时避免改用其他来源的计时，仍须复查本地曲库是否新增伴随文件或封面。
     const entry = recording
     const last = entry?.online
     const cached = media.online && last && last.until > Date.now() ? last.lines : undefined
@@ -233,13 +223,11 @@ export function islandMedia(
       (!prior.album || !next.album || prior.album === next.album)
     const fresh = !track || track.id !== next.id || track.revision !== next.revision ||
       !sameSong || track.album !== next.album || media.player?.name !== selected.name
-    // Title, artwork and timeline are independent SMTC updates. Never reuse the
-    // prior song's running clock while the new position is still outstanding.
+    // 标题、封面和时间轴由 SMTC 独立更新，新位置待定时不得沿用上一曲运行中的时钟。
     const unchanged = !!prior && prior.updated === next.updated &&
       prior.position === next.position && prior.duration === next.duration
     const waitingForTimeline = unchanged && (sample?.waiting || !sameSong)
-    // Windows Media Player can accept a paused seek without publishing the
-    // new timestamp until Play. A fresh sample always wins over our target.
+    // Windows 媒体播放器可能接受暂停跳转，直到播放才上报新时间戳。新采样始终优先于本地目标。
     const seek = !next.playing && !waitingForTimeline ? report.acceptedSeek : undefined
     const duration =
       !waitingForTimeline && next.duration > 0 && next.duration <= 86400 && next.updated > 0
@@ -315,7 +303,7 @@ export function islandMedia(
     snapshot(base: IslandState): IslandState {
       return {
         ...base,
-        // The local source may still be tuned to a station in the background.
+        // 本地来源可能仍在后台收听电台。
         liveFm: false,
         songSections: undefined,
         session,
@@ -345,8 +333,7 @@ export function islandMedia(
       if (closed || !track || !labels || slot < 0) return
       const target = creditAt(labels, slot)
       if (!target) return
-      // A click may arrive after Windows changed tracks but before our next
-      // scheduled poll. Confirm against a read started after this click.
+      // 点击可能发生在 Windows 切歌后、下次轮询前，须用点击后发起的读取确认。
       const token = ++visit
       const expires = Date.now() + 2000
       connection.request({

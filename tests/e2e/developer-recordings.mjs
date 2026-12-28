@@ -235,7 +235,7 @@ try {
     (n) => window.light.recording('memory', 'read', 0).then((v) => v.points.length > n),
     samples
   )
-  // Closing the gate must flush even the last batch still in memory.
+  // 关闭开关时须连同内存中的最后一批一起写出。
   await toggle('memoryMonitor', false)
   const stopped = readFileSync(memoryFile, 'utf8')
   const finalSample = JSON.parse(stopped.trim().split('\n').at(-1))

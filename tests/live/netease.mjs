@@ -1,4 +1,4 @@
-// Run explicitly with Node 26. No login, user library, media playback or downloads.
+// 显式使用 Node 26 运行。不登录、不用用户曲库、不播放或下载媒体。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const dev = await createServer({
@@ -29,7 +29,7 @@ const browse = (kind, term = '', page = 1) => discover(kind, term, page, signal(
 let passed = 0,
   failed = 0
 const original = globalThis.fetch
-// Simulate transport failure on the primary route only. Every fallback uses the real service.
+// 仅模拟主路由传输故障，各回退路径均使用真实服务。
 async function check(name, fn, offline = []) {
   if (process.argv[2] && !name.includes(process.argv[2])) return
   const paths = new Set()
@@ -236,7 +236,7 @@ try {
     return other.remote.id
   })
   await check('song public match', async () => {
-    // Public example in api-enhanced, never a local file.
+    // 采用 api-enhanced 的公开示例，不用本地文件。
     const ref = { title: '富士山下', artist: '陈奕迅', album: '', duration: 259.21 }
     const rows = await matchNetEase(ref, 'bd708d006912a09d827f02e754cf8e56', signal())
     const hit = rankSources(ref, rows)[0]

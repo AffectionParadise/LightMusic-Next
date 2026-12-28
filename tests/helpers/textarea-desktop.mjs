@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Use the production main window in a disposable profile. Only this Electron
-// process receives synthetic monitor and power notifications.
+// 用一次性资料运行生产主窗口。只有此 Electron 进程接收合成显示器和电源通知。
 export async function checkTextareaDesktop({ app, page, win, field, check, grab, frames, resize, sample }) {
   const displays = await app.evaluate(({ screen }) => {
     const primary = screen.getPrimaryDisplay()
@@ -27,8 +26,7 @@ export async function checkTextareaDesktop({ app, page, win, field, check, grab,
     const { x, y, width, height } = await win.evaluate(b => b.getBounds())
     const dx = workArea.x + (workArea.width - width) / 2 - x
     const dy = workArea.y + (workArea.height - height) / 2 - y
-    // Keep the requested DIP size fixed. Reusing rounded Windows bounds on
-    // every move can make the test window itself grow a pixel per step.
+    // 固定请求的 DIP 尺寸。每次移动若复用 Windows 取整后的边界，测试窗口可能每步增大一个像素。
     for (let i = 1; i <= 12; i++) {
       await win.evaluate((b, bounds) => b.setBounds(bounds), {
         x: Math.round(x + dx * i / 12), y: Math.round(y + dy * i / 12), width, height
@@ -113,8 +111,7 @@ export async function checkTextareaDesktop({ app, page, win, field, check, grab,
   await power('unlock-screen')
   await recovered(asleep, 1)
   stable(await check(), paused)
-  // Deliberately scroll away before the delayed second pass. The focused
-  // editor must not pull the settings pane back down.
+  // 在延迟的第二次处理前刻意滚开。已聚焦编辑器不能把设置面板拉回下方。
   await field.evaluate(el => { el.closest('.pref-page').scrollTop = 0 })
   await recovered(asleep)
   assert.equal((await sample()).scroll, 0)
@@ -144,8 +141,7 @@ export async function checkTextareaDesktop({ app, page, win, field, check, grab,
   console.log('PASS simulated display removal with reflow and unchanged viewport')
   const cdp = await page.context().newCDPSession(page)
   try {
-    // Snapshot the actual screen first. Remove it in the test process and
-    // expose a smaller replacement at a different density, then reconnect.
+    // 先记录真实屏幕快照。在测试进程中移除该屏，换为不同密度的小屏，再重连。
     const detached = await count()
     await app.evaluate(({ screen }) => {
       const original = screen.getPrimaryDisplay()
@@ -175,8 +171,7 @@ export async function checkTextareaDesktop({ app, page, win, field, check, grab,
     await cdp.detach()
   }
 
-  // The same scrollTop points at different text when a line wraps. Exercise
-  // both editing a visible selection and reading far below that selection.
+  // 换行后相同 scrollTop 对应的文本会变化。分别测试编辑可见选区和阅读远低于选区的内容。
   const content = await field.inputValue()
   const lines = Array.from({ length: 50 }, (_, i) =>
     String(i).padStart(2, '0') + ' 听歌报告与轻音长文本输入框在不同缩放比例下应当让编辑区保留选中的内容')

@@ -1,11 +1,9 @@
 import type { Rect } from './layout'
 import { stepVolume } from './volume'
-// 88 DIP strip with an 11 DIP cover and 9–12 DIP side insets. Keep the
-// outer curve fixed as the drawer expands or the strip is resized.
+// 条带宽 88 DIP，封面 11 DIP，两侧留 9 至 12 DIP。抽屉展开或条带缩放时固定外侧曲线。
 export const miniRadius = 20
 
-// Electron takes the union of DIP rectangles. Nested bands keep fractional
-// scaling from opening seams between rows and keep the central edge full height.
+// Electron 对 DIP 矩形取并集。嵌套条带避免分数缩放时行间露缝，并保持中央边缘贯穿全高。
 export function miniShape(width: number, height: number, curve = miniRadius, fringe = 0): Rect[] {
   const radius = Math.min(curve, Math.floor(Math.min(width, height) / 2))
   const bands: Rect[] = []
@@ -81,8 +79,7 @@ export function miniDisplayReady({ workArea: a }: MiniDisplay) {
     a.width >= miniLimits.miniWidth[0] && a.height >= 88
 }
 
-// Electron reports work areas and window bounds in DIP, including negative
-// origins. Keep a free window's relative position on a monitor that changed DPI.
+// Electron 工作区和窗口边界以 DIP 计，可含负原点。屏幕 DPI 改变时保留自由窗口的相对位置。
 export function miniPlacement(
   saved: Rect | undefined,
   displays: MiniDisplay[],
@@ -125,7 +122,7 @@ export function miniPlacement(
   return best ? miniBounds(best, saved, anchor) : center()
 }
 
-// Native bounds may round outward by a DIP at each edge on fractional scales.
+// 分数缩放时原生窗口各边界可能向外舍入 1 DIP。
 export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
   return rect.width >= 338 && rect.height >= 86 && displays.some(({ workArea: area }) =>
     rect.x >= area.x - 2 && rect.y >= area.y - 2 &&
@@ -134,12 +131,11 @@ export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
 export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
 export type MiniPanel = (typeof miniPanels)[number]
 export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number; nativeCorners: boolean }
-// Native bounds changes involve the compositor. Avoid resizing at twice the
-// refresh rate on 60 Hz screens and bound system calls on high-refresh ones.
+// 原生尺寸变化涉及合成器，避免在 60 Hz 屏以双倍刷新率调整尺寸，高刷屏也要限制系统调用。
 export function miniFrameInterval(hz: number) {
   return hz > 0 ? Math.max(8, Math.min(16, Math.floor(1000 / hz))) : 16
 }
-// Keep a bottom-anchored reveal aligned to whole pixels at fractional scaling.
+// 分数缩放时底部锚定的展开边缘须对齐整像素。
 export function miniHeightStep(scale: number) {
   return [1, 2, 3, 4].find((n) => Number.isInteger(n * scale)) ?? 1
 }
@@ -149,7 +145,7 @@ export function miniFrame(area: Rect, base: Rect, panel: MiniPanel | null, track
     down = area.y + area.height - base.y - base.height
   const above = up > down
   const height =
-    // Reserve a separate search row without taking a song out of the requested viewport.
+    // 为搜索单独留行，保证可见歌曲数量不减。
     panel === 'queue' ? (tracks ? 52 + 44 + 44 * Math.min(tracks, rows) : 176) : panel ? panelHeights[panel] : 0
   const extra = Math.max(0, Math.min(height, Math.max(up, down)))
   return { above, rect: { ...base, y: base.y - (above ? extra : 0), height: base.height + extra } }
@@ -162,8 +158,7 @@ export function collapsedBounds(window: Rect, edge: string, progress: number, pe
     (edge === 'top' ? -1 : edge === 'bottom' ? 1 : 0) * Math.round((window.height - peek) * fraction)
   return { ...window, x: window.x + x, y: window.y + y }
 }
-// Auto-hide polls the cursor in DIP, including when most of the strip is
-// outside the work area. Test the visible rounded outline, not its bounding box.
+// 自动隐藏按 DIP 轮询光标，即使条带大部分在工作区外，也按可见圆角轮廓命中。
 export function miniContains(rect: Rect, cursor: Pick<Rect, 'x' | 'y'>) {
   const x = cursor.x - rect.x + 0.5, y = cursor.y - rect.y + 0.5
   if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return false

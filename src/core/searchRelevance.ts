@@ -19,14 +19,14 @@ const match = (grade: number, evidence: number, reason: string, coverage = 1): S
 export const compareEvidence = (a: SearchEvidence, b: SearchEvidence) =>
   a.grade - b.grade || a.evidence - b.evidence || b.coverage - a.coverage
 
-// Preserve literal titles (including "Live") separately from their musical interpretation.
+// 原始标题（含 Live）与其音乐含义分开保留。
 function subject(raw: string, versions: boolean) {
   let base = raw,
     main = raw,
     alias = ''
   const labels = new Map<string, string>()
   if (versions) {
-    // More than one suffix can be explicit, e.g. "现场 伴奏".
+    // 允许多个明确后缀，如「现场 伴奏」。
     for (let i = 0; i < 4; i++) {
       const parsed = recordingTitle(base)
       if (!parsed.base) break
@@ -85,8 +85,7 @@ function creditsOf(row: Hit, kind: string) {
   return [...new Set([by, ...splitArtists(by)].filter(knownArtist))]
 }
 
-// Match whole names, longest first, consuming each span only once. A repeated
-// name cannot satisfy a missing second artist. Album is an optional last field.
+// 完整名称从长到短匹配，每段仅用一次。同名重复不能抵补缺失的第二位艺人，专辑为可选末字段。
 function creditCoverage(rest: string, names: string[], album: string) {
   if (!rest) return { missing: false, conflict: false, covered: 0 }
   if (rest === album || names.includes(rest))
@@ -97,8 +96,7 @@ function creditCoverage(rest: string, names: string[], album: string) {
     left = left.slice(0, -album.length).trim()
     covered = length(album)
   }
-  // Match complete names even if a different requested member is missing.
-  // Spaces within a multiword artist are significant.
+  // 即使缺另一位指定成员，也要匹配完整名称。多词艺人名内部的空格须保留。
   const boundary = /[\s、,;/&+]/u
   for (const name of [...names].sort((a, b) => b.length - a.length)) {
     if (!name) continue
@@ -123,8 +121,7 @@ function creditCoverage(rest: string, names: string[], album: string) {
 const numbers = (s: string) => s.match(/\p{Nd}+/gu)?.join(' ') || ''
 const episode = (s: string) => s.replace(/第\s*0*(\d+)\s*([期集季])/gu, '第$1$2')
 
-// One immutable set of interpretations per request. No feature depends on the
-// order in which providers finish, or on the availability of other candidates.
+// 每个请求共用一组不可变解释，特征不受来源完成次序或其他候选是否可用影响。
 export function searchMatcher(term: string, kind: string) {
   const q = strict(term)
   const music = kind === 'music' || kind === 'mv'
@@ -231,8 +228,7 @@ export function searchMatcher(term: string, kind: string) {
   return evaluate
 }
 
-// Only tested as a fallback when there are no strong results. Limit the
-// comparison to a single edit of the title, never any ID, digits or versions.
+// 无强结果才尝试回退，标题最多允许一次编辑，不改标识、数字或版本。
 function oneEdit(a: string[], b: string[]) {
   if (Math.abs(a.length - b.length) > 1) return false
   let edits = 0,

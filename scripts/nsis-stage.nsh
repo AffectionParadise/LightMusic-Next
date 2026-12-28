@@ -1,5 +1,4 @@
-; The signed updater stages the embedded files privately before its existing
-; verified switch and rollback. A normal interactive install never takes this path.
+; 签名更新器先私下暂存内嵌文件，再执行原有的校验切换和回滚。交互安装不会走此分支。
 !macro preInit
   !ifndef BUILD_UNINSTALLER
     ReadEnvStr $0 LIGHTMUSIC_STAGE
@@ -16,8 +15,7 @@
       SetOutPath "$EXEDIR\fresh"
       IfErrors 0 +2
       Quit
-      ; Match electron-builder's storage mode so NSIS shares one payload
-      ; between setup and update staging instead of recompressing it twice.
+      ; 与 electron-builder 的存储模式对齐，让安装和更新暂存共用同一份 NSIS 载荷，避免重复压缩。
       !ifdef COMPRESS
         SetCompress off
       !endif
@@ -38,8 +36,7 @@
   !endif
 !macroend
 
-; electron-builder caches a copy of the installer for this user. Record the
-; source digest, not the destination, which might predate a failed copy.
+; electron-builder 为当前用户缓存安装包。复制失败时目标可能仍是旧文件，故记录源文件摘要。
 !macro customInstall
   !ifdef APP_INSTALLER_STORE_FILE
     ${If} $installMode == "CurrentUser"
@@ -62,13 +59,13 @@
       ${If} $1 == 64
         ${StdUtils.GetParentPath} $1 "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
         System::Call 'kernel32::GetFileAttributesW(w r1) i.r1'
-        IntOp $1 $1 & 0x400 ; skip missing paths and directory reparse points
+        IntOp $1 $1 & 0x400 ; 跳过不存在的路径和目录重解析点
         ${If} $1 == 0
           ${StdUtils.HashFile} $1 "SHA2-256" "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
           ${If} $1 == $0
             Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
             ${StdUtils.GetParentPath} $1 "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
-            ; Non-recursive: leave unrelated files and the profile alone.
+            ; 仅处理当前层，保留其他文件及用户资料。
             RMDir "$1"
           ${EndIf}
         ${EndIf}

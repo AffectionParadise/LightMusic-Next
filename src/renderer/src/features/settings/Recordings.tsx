@@ -31,8 +31,7 @@ const empty: RecordPage = {
   skipped: 0
 }
 
-// The recorder lives in main. Poll only the mounted viewer for changes, not
-// the player state. Keep stable arrays on idle reads and drop evicted rows.
+// 主进程负责记录，仅已挂载的查看器轮询变化，不轮询播放状态。空闲时复用数组，移除已淘汰的行。
 function useRecording(kind: Recording) {
   const [data, show] = useState(empty)
   const [failed, fail] = useState(false)

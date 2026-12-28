@@ -5,8 +5,7 @@ import { qqNumber } from '../../catalogue/qqTracks'
 
 type Songs = (rows: unknown) => FeedResult
 
-// Folia 0.8.6 uses qq-music-api v3.3.9. Keep radio 99, Radar and dirid
-// 202 distinct, including when one of the three has no results.
+// Folia 0.8.6 使用 qq-music-api v3.3.9。电台 99、雷达和 dirid 202 各自独立，即使其中一项为空也不能混用。
 const ai = 'music.srfDissInfo.aiHistory'
 
 function day(value: unknown) {

@@ -1,4 +1,4 @@
-// Shared page headers. The library, history, downloads and queue are entirely synthetic.
+// 验证共享页头，曲库、历史、下载和队列均为合成数据。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -128,7 +128,7 @@ try {
           const current = marker.getBoundingClientRect()
           const css = getComputedStyle(bar)
           const labels = [...bar.querySelectorAll(':scope > button:not(.page-tab-more) > .page-tab-content')]
-          // Keep fractional borders and label widths in the same coordinate system.
+          // 小数边框与标签宽度使用同一坐标系。
           const content =
             labels.reduce((width, label) => width + label.getBoundingClientRect().width, 0) +
             (labels.length - 1) * parseFloat(css.columnGap) +

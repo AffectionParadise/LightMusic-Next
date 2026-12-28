@@ -3,7 +3,7 @@ import { PopupMenu, type MenuAnchor } from './Popups'
 
 type Point = { x: number; y: number; origin?: HTMLElement }
 
-// Rows may also contain controls or a portalled menu. Keep text editing and nested menus independent.
+// 行内也可能有控件和传送菜单，文本编辑与嵌套菜单独立处理。
 export function itemMenuEvents(open: (point: Point, row: HTMLElement) => void) {
   function show(e: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, point?: Point) {
     const row = e.currentTarget
@@ -30,7 +30,7 @@ export function itemMenuEvents(open: (point: Point, row: HTMLElement) => void) {
   }
 }
 
-// A press on the same button toggles its menu. Arrow keys always open it.
+// 按同一按钮切换菜单，方向键始终打开菜单。
 export function menuTrigger(expanded: boolean, open: (button: HTMLButtonElement) => void, close?: () => void) {
   return {
     'aria-haspopup': 'menu' as const,
@@ -50,7 +50,7 @@ export function menuTrigger(expanded: boolean, open: (button: HTMLButtonElement)
   }
 }
 
-// Store only the identity. Resolve actions from the current render, even after a reorder or a data refresh.
+// 仅保存身份标识，排序或数据刷新后仍从当前渲染解析操作。
 export function useItemMenu() {
   const [target, set] = useState<{ key: string; point: MenuAnchor; row: HTMLElement }>()
   useLayoutEffect(() => {

@@ -6,7 +6,7 @@ import { targetGain } from './loudness'
 export function playbackGain(p: Prefs, track?: Track, notes?: PlaybackNotes) {
   const album = notes?.albumAnalysis
   const measured = notes?.measurement
-  // User corrections on a recording take priority even with the effect rack bypassed.
+  // 即使旁路效果器，用户对录音的校正仍优先。
   if (album?.target) return { db: targetGain(album, album.target), source: 'albumTarget' }
   if (notes?.target && measured) return { db: targetGain(measured, notes.target), source: 'trackTarget' }
   if (!p.effectsOn || !p.replay) return { db: 0, source: 'off' }
@@ -22,8 +22,7 @@ export function playbackGain(p: Prefs, track?: Track, notes?: PlaybackNotes) {
   return { db: p.smartGain ? Math.min(0, db) : db, source: albumTag ? 'album' : 'track' }
 }
 
-// Choose whole four-beat bars of the outgoing track, in wall-clock seconds.
-// This adapts overlap length only. Never stretch the audio or seek through an intro.
+// 按实际秒数选择前曲完整的四拍小节，仅调整重叠时长，不拉伸音频或跳过前奏。
 export function mixPlan(
   p: Pick<Prefs, 'transition' | 'adaptiveMix' | 'crossfadeSeconds' | 'speed'>,
   bpm?: number,

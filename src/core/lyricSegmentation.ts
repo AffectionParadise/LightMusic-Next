@@ -101,7 +101,7 @@ export function segmentRowKey(row: LyricSegmentRow) {
   return `${row.startMs}:${row.textDigest}:${row.voice}:${row.occurrence}`
 }
 
-// Folia reads wordSegments for layout. The source syllables and their timings stay intact.
+// Folia 用 wordSegments 布局，原始音节及计时不变。
 export function applyLyricSegments(lines: Line[], rows: LyricSegmentRow[]) {
   if (!rows.length) return lines
   const byKey = new Map(rows.map((row) => [segmentRowKey(row), row]))

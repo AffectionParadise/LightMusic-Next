@@ -1,6 +1,5 @@
-// Run with node tests/e2e/folia-startup.mjs after npm run build on a WebGL2 machine.
-// Instrument the actual PIXI programs, including paused first paint and leaving
-// while the driver is still busy. The readback is for correctness, not timing.
+// 在 WebGL2 机器执行 npm run build 后运行 node tests/e2e/folia-startup.mjs。监测实际 PIXI 程序，
+// 含暂停首绘和驱动繁忙时退出。回读只验正确性，不作计时。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -94,8 +93,7 @@ try {
       }
       return call()
     })
-    // Inspect the composited target at the end of the draw task, before
-    // Chromium discards a non-preserved drawing buffer.
+    // 绘制任务结束时立即检查合成目标，赶在 Chromium 丢弃未保留的绘制缓冲区之前。
     for (const op of ['drawElements', 'drawArrays']) patch(op, (gl, _, call) => {
       const result = call()
       const test = window.probe
@@ -151,9 +149,8 @@ try {
     assert.equal(await host.evaluate(() => window.probe.polls), settled)
     console.log(scenario, result)
   }
-  // Keep one dust emitter active so even a song with no weather has a
-  // measurable particle count. Observe PIXI's real submission, including
-  // the first still frame. No additional ticks should be necessary.
+  // 保持一个尘埃发射器活动，让无天气效果的歌曲也有可测粒子数。检查 PIXI 实际提交，首个静止帧也应有效，
+  // 无需额外推进。
   await host.evaluate(() => {
     window.probe.fallback = false
     window.particleFrames = []
@@ -190,8 +187,7 @@ try {
     delete window.__huajian
     delete window.__HUAJIAN_DEBUG__
   })
-  // The Three stage must release an unfinished warm-up as well as show a
-  // paused scene. Hold KHR's status until the host has removed the layer.
+  // Three 舞台既要显示暂停场景，也要释放未完成的预热。保持 KHR 状态不变直到宿主移除图层。
   await host.evaluate(() => {
     Object.assign(window.probe, { fallback: false, signalPolls: 0, blockSignal: true })
   })
@@ -211,8 +207,7 @@ try {
   await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
   assert.equal(await host.locator('[data-folia-initializing]').count(), 0)
 
-  // An old inspector must neither keep the canvas alive nor delete the next
-  // scene's inspector. Retain the context in the test so GC cannot mask a leak.
+  // 旧检查器不能让画布常驻或删除下一场景的检查器。测试保留上下文，避免回收掩盖泄漏。
   for (let i = 0; i < 2; i++) {
     await select('mod:zichao:zichao')
     await host.waitForFunction(() => window.__zc && document.querySelector('.zc-post')?.width > 0)

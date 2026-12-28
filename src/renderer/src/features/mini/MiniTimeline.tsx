@@ -6,8 +6,7 @@ import { MiniLines } from './MiniLines'
 import type { Shared } from '../../App'
 import { Progress } from '../../ui/Progress'
 
-// Only the progress control and the current lyric depend on clock messages.
-// Keep a single subscription per mini renderer, independent of the drawer/queue.
+// 只有进度控件和当前歌词依赖时钟，每个迷你渲染器仅订阅一次，与抽屉和队列无关。
 let sample: Clock | undefined
 const subscribers = new Set<() => void>()
 function subscribe(listener: () => void) {

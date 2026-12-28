@@ -6,7 +6,7 @@ export function pathKey(file: string) {
   return process.platform === 'linux' ? path : path.toLowerCase()
 }
 
-// Keep the resolved path and identity inside the main process. Re-read both after confirmation.
+// 解析后的路径和身份仅保留在主进程，确认后重新读取两者。
 export async function fileIdentity(file: string) {
   if (!isAbsolute(file) || /^[\\/]{2}/.test(file)) return
   const info = await lstat(file, { bigint: true })

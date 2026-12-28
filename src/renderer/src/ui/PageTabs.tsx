@@ -27,18 +27,17 @@ type Props<K extends string> = {
   actions?: (id: K) => ReactNode
 }
 
-// Size from the complete set, including entries currently inside More. Capping
-// the row at the visible buttons alone would prevent it from unfolding again.
+// 按全部选项测宽，包括暂时收进更多菜单的项。若只按可见按钮限宽会无法再次展开。
 export function fitTabRow(row: HTMLElement, css: CSSStyleDeclaration, content: number) {
   const padding = parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd)
   const border = parseFloat(css.borderInlineStartWidth) + parseFloat(css.borderInlineEndWidth)
   const frame = padding + border
-  // Allow for fractional pixels at non-integer display scales.
+  // 非整数显示缩放时为分数像素留出余量。
   row.style.setProperty('--choices-width', Math.ceil(content + frame + 1) + 'px')
   return row.getBoundingClientRect().width - frame
 }
 
-// Move focus only. Switching views can clear a selection or start a network request.
+// 仅移动焦点，切换视图可能清空选择或发起网络请求。
 export function moveTabFocus(e: KeyboardEvent<HTMLElement>) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
@@ -74,7 +73,7 @@ export function PageTabs<K extends string>({
   const folded = limit < items.length
   const signature = items.map(({ id }) => id).join('|')
 
-  // The inner spans keep their natural width even when their buttons move out of the row.
+  // 按钮移出该行后内部文字仍保留自然宽度。
   useLayoutEffect(() => {
     const row = nav.current!
     const cells = Array.from(
@@ -101,7 +100,7 @@ export function PageTabs<K extends string>({
           count++
         }
       }
-      // Transfer focus before hiding its button. Resizing while searching must not move focus.
+      // 隐藏按钮前转移焦点，搜索中调整大小不能移走焦点。
       const focused = cells.findIndex((cell) => cell.parentElement === document.activeElement)
       const hideTab = focused >= count && focused !== selected
       const hideMore =

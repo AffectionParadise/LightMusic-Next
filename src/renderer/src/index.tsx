@@ -40,7 +40,7 @@ void surface(role).then(Surface => {
     if (!root.hasChildNodes()) void import('./ui/Controls').then(ui => ui.prepareQueueIcons())
   })
 }).catch(error => {
-  // One retry for interrupted loads, never reload a broken bundle in a loop.
+  // 加载中断仅重试一次，损坏的资源包不能循环重载。
   if (performance.getEntriesByType('navigation').some(e => (e as PerformanceNavigationTiming).type === 'reload'))
     throw error
   location.reload()

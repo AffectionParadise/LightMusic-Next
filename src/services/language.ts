@@ -45,7 +45,7 @@ for (const line of voices(lines)) {
         const whole = user?.get(normalized)
         if (whole) return whole
         const tokens = tokenizer.tokenize(normalized)
-        // Unknown Han must not appear as a bogus partial Latin pronunciation.
+        // 未知汉字不能拼出残缺的拉丁读音。
         const result = tokens
           .map(
             (token) =>
@@ -61,7 +61,7 @@ for (const line of voices(lines)) {
     )
     if (roman && roman !== line.text) line.roman = roman
   }
-  // Convert whole phrases so ambiguous characters keep the same form during highlighting.
+  // 整句转换，避免高亮时多义字形变化。
   const original = line.text
   line.text = convert(original)
   if (line.text.length !== original.length) line.furigana = undefined

@@ -95,7 +95,7 @@ try {
       'restore focus to the selected batch action'
     )
   }
-  // The recent view includes an undated track and one missing library entry.
+  // 最近视图包含一首无日期曲目和一条缺失的曲库记录。
   await selectAll.click()
   await trigger.click()
   await dialog.getByText('有 1 条记录的曲目不在曲库中，将跳过').waitFor()
@@ -122,7 +122,7 @@ try {
   await closed()
   assert.deepEqual((await read()).lists, initial.lists)
 
-  // The timeline is newest first. Equally frequent tracks keep their first appearance in that view.
+  // 时间线按新到旧排列，同频曲目保持在该视图中首次出现的顺序。
   for (const [name, ids] of [
     ['按列表去重', [0, 1, 2]],
     ['保留重复', [...record].reverse()],
@@ -173,7 +173,7 @@ try {
     win.setContentSize(690, 490)
     win.webContents.setZoomFactor(1.5)
   })
-  // The physical client size rounds to whole pixels at fractional OS scaling.
+  // 系统分数缩放时客户区物理尺寸取整。
   await w.waitForFunction(() => innerWidth <= 465)
   assert.equal(await field.inputValue(), '临时名称')
   assert.ok(

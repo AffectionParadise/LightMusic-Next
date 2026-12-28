@@ -1,6 +1,6 @@
 import type { Local } from '../shared/model'
 
-// Keep provider, release and recording identity separate from display order.
+// 来源、发行和录音身份独立于展示顺序。
 export type Hit = {
   source?: string
   id: string
@@ -21,7 +21,7 @@ export function hitKey(t: Hit) {
   return JSON.stringify([t.source, t.kind || 'track', t.id])
 }
 
-// Ranking and publicInfo both need structured credits and provider flags.
+// 排序和 publicInfo 均依赖结构化署名及来源标记。
 function linkId(value: unknown) {
   if (typeof value !== 'number' && typeof value !== 'string') return
   const id = String(value)

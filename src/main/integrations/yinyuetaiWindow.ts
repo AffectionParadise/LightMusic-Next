@@ -2,8 +2,7 @@ import { BrowserWindow, session } from 'electron'
 import { setTimeout as delay } from 'node:timers/promises'
 import { channelUrl, publicPlaylistId, websiteReadAllowed } from '../../shared/yinyuetai'
 
-// Electron keeps only one onBeforeRequest listener per session. The visible
-// account window and the read-only catalogue document must share this guard.
+// Electron 每个会话仅保留一个 onBeforeRequest 监听器，账号窗口与只读目录文档须共用此检查。
 const readers = new Map<number, string>()
 let configured: Electron.Session | undefined
 export function yinyuetaiSession() {
@@ -26,8 +25,7 @@ export function yinyuetaiSession() {
   return ses
 }
 
-// Run only in an isolated world. The site's cards use window.open instead
-// of anchors. The embedder denies every popup, retaining only public IDs.
+// 仅在隔离环境执行。站点卡片通过 window.open 导航，宿主拒绝所有弹窗，仅保留公开标识。
 const openCards = `(() => {
   const cards = Array.from(document.querySelectorAll('.list-container.playlist .playlist-card.card-item.clickable')).slice(0, 24)
   for (const card of cards) if (card instanceof HTMLDivElement) card.click()

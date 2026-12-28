@@ -123,7 +123,7 @@ function AlbumArt({ track, large }: { track: Track; large?: boolean }) {
   const image = large ? largeCover(track.cover) : tileCover(track.cover)
   if (image && image !== broken)
     return <img draggable={false} src={image} decoding="async" alt="" onError={() => failed(image)} />
-  // A recognizable tile even for files without artwork.
+  // 无封面的文件也保留可辨识卡片。
   const tint = Array.from(track.album || track.title).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 23)
   return (
     <span
@@ -198,8 +198,7 @@ const Wall = memo(function Wall({
     const el = viewport.current!
     const frame = el.closest<HTMLElement>('.cover-browser')
     const measure = () => {
-      // scrollIntoView(nearest) cannot expose both ends of a virtual viewport
-      // taller than its outer scroller. Size it to the unobscured area.
+      // 虚拟视口高于外层滚动区时，就近滚动无法露出两端，按未遮挡区域设定高度。
       if (frame?.clientHeight) el.style.maxBlockSize = frame.clientHeight + 'px'
       if (el.clientWidth) resize({
         width: el.clientWidth, height: el.clientHeight, font: parseFloat(getComputedStyle(el).fontSize)
@@ -212,8 +211,7 @@ const Wall = memo(function Wall({
     return () => observer.disconnect()
   }, [])
   const gap = s.prefs.wallBleed ? 2 : width < 820 ? 10 : 14
-  // Row pitch includes the caption. Horizontal positions and cover flights
-  // always use the square artwork, including while title cards are enabled.
+  // 行间距包含标题。横坐标和封面飞行动画始终按方形图片计算，启用标题卡片时也一样。
   const sideTitle = captions && height < font * 8 + gap * 2
   const captionHeight = height < font * 8 + gap * 2 ? 0 : Math.ceil(font * 1.55) + 6
   const caption = captions ? captionHeight : 0
@@ -229,8 +227,7 @@ const Wall = memo(function Wall({
   const windows = bravais && p.wallLook === 'partial' ? p.wallWindows : 0
   const layout = useMemo(() => wallLayout(windows, columns), [windows, columns])
   const period = layout.row(items.length - 1) + 1
-  // Recycle complete passes. The queue, menu and keyboard always use the
-  // original occurrence index, including when the same song occurs twice.
+  // 按完整轮次回收，队列、菜单和键盘始终用原始位置索引，区分同曲重复项。
   const loop = bravais && !p.wallFinite && !query && !collection && period > 0
   const offset = loop ? period * (2 + Math.ceil((height / stride + 3) / period)) : 0
   const rows = period + 2 * offset
@@ -254,13 +251,11 @@ const Wall = memo(function Wall({
     ((grid.scrollOffset ?? 0) + height / 2) / stride - .5, loop ? period : 0)
   const visibleRows = grid.getVirtualItems()
   const cursorRow = primaryRow(layout.row(cursor))
-  // Wheel scrolling may recycle the keyboard target. Resume from the first
-  // complete visible row instead of activating a song hundreds of rows away.
+  // 滚轮可能回收键盘目标，从首个完整可见行继续，避免激活数百行外的歌曲。
   const firstRow = Math.ceil((grid.scrollOffset ?? 0) / stride) % Math.max(1, period)
   const mounted = visibleRows.some(row => row.index === cursorRow)
   const navigation = mounted ? cursor : Math.min(items.length - 1, layout.before(firstRow * columns))
-  // A second key can arrive after End/Home changes the cursor but before
-  // the virtualizer mounts the requested row. Do not treat that as a wheel.
+  // 按首尾键后目标行挂载前可能又收到按键，不能误判为滚轮操作。
   const pendingKey = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
     if (mounted || pendingKey.current !== cursor) pendingKey.current = undefined
@@ -294,7 +289,7 @@ const Wall = memo(function Wall({
     }
     else send({ type: 'select', id: items[i].key })
   }
-  // The first search result may be outside the virtualized rows.
+  // 首个搜索结果可能位于虚拟渲染范围外。
   useImperativeHandle(controls, () => ({
     hasCurrent: now >= 0,
     first(play) {
@@ -487,7 +482,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   const t = active(s)
   const [menu, context] = useState<CoverAction>()
   const hero = useCoverFlight(s.current, t?.id, useMotion(s.prefs).collections)
-  // The playback clock rerenders the lyric preview, not the cover grid.
+  // 播放时钟仅刷新歌词预览，不刷新封面网格。
   const dispatch = useRef(send)
   useLayoutEffect(() => {
     dispatch.current = send
@@ -529,8 +524,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
     input.current?.select()
     input.current?.scrollIntoView({ block: 'nearest' })
   }, [])
-  // In a short viewport the open drawer covers and disables the toolbar.
-  // Restore focus only once the closing overlay no longer intercepts it.
+  // 矮视口下抽屉会覆盖并禁用工具栏，退出浮层停止拦截后才恢复焦点。
   const pendingFocus = useRef<'index' | 'search' | null>(null)
   const closeIndex = useCallback(() => {
     pendingFocus.current = 'index'
@@ -543,7 +537,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   }, [indexOpen, focusSearch])
   useLayoutEffect(() => {
     if (indexOpen) {
-      // Reveal keeps its subtree mounted when an exit is reversed.
+      // Reveal 在退出反向时保持子树挂载。
       const field = indexButton.current?.closest('.cover-browser')?.querySelector<HTMLInputElement>('.wall-index input')
       field?.focus({ preventScroll: true })
       field?.scrollIntoView({ block: 'nearest' })
@@ -591,7 +585,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   const list = s.lists.find((l) => l.id === id)
   const term = normalize(query)
   const tracks = useWallTracks(s, list?.id || '', term)
-  // Cover commands capture an occurrence index. A reorder must invalidate it, including duplicate tracks.
+  // 封面命令记录位置索引，排序后须使其失效，含重复曲目。
   useLayoutEffect(() => {
     context(undefined)
   }, [s.current, list?.id, query])

@@ -34,8 +34,7 @@ export function design(config, index, text) {
   return { layout, poster, enter }
 }
 
-// Build the lyric itself as the poster. Units are measured words, never raster
-// copies of the rendered line. A long line wraps before the layout is applied.
+// 直接用歌词排版海报，按实测词宽布局，长行先换行，避免复制整行位图。
 const posterLayouts = [6, 2, 27, 6, 3, 30, 31, 0, 23, 0, 11, 31, 1, 9, 28]
 export function composition({ layout, poster }) {
   const id = poster < 0 ? layout : posterLayouts[poster]
@@ -43,8 +42,7 @@ export function composition({ layout, poster }) {
   return { id, width, weight: [2, 5, 21, 24, 27, 30].includes(id) ? 900 : 700 }
 }
 
-// Use a running edge, rather than an even word grid, for mixed CJK and Latin.
-// Curved compositions reserve arc length in proportion to each word's width.
+// 中日韩文字与拉丁字母混排时依次累加词宽，弧形布局按词宽分配弧长。
 export function place(type, id, size) {
   const words = type.words
   const count = words.length
@@ -141,8 +139,7 @@ export function place(type, id, size) {
     lines[line] ??= []
     lines[line].push(c)
   }
-  // Local offsets and tilt can put two different rows into the same space.
-  // Keep the designed anchor of each row, then reserve the rotated ink boxes.
+  // 局部偏移和倾斜可能导致行间重叠。保留各行锚点，并为旋转后的字形边界留出空间。
   for (const line of lines) {
     if (!line) continue
     let edge = -Infinity, yMin = Infinity

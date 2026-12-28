@@ -1,4 +1,4 @@
-// Modified for LightMusic on 2026-12-08. See README.md and the retained Folia license.
+// 2026-12-08 为轻音修改，参见 README.md 和保留的 Folia 许可证。
 import {clients, notices, adaptVisualizer, liziPath} from './visualizers.mjs';
 import {adaptLiziBridge, adaptLiziStage} from './lizi-adapter.mjs';
 // 上游实现变化时让构建报错，以免丢失与播放器的适配
@@ -97,8 +97,7 @@ export default function visualizerPlugin() {
             if (path.startsWith(liziPath) && path.endsWith('/client.mjs')) {
                 // 新版 LIZI 各包的桥接文件完全相同，只打包一个副本。
                 if (code.includes('import { registerLiziStage }')) {
-                    // Black ink and negative-space layouts rely on the scene's
-                    // own paper. Keep the transparency switch available.
+                    // 黑墨和留白布局依赖场景自带的纸张底色，仍允许用户切换透明效果。
                     if (/\/lizi-(514|668|672|696|716)-/.test(path))
                         code = replaceRendererSource(code.replaceAll('\r\n', '\n'),
                             '"key": "transparentBg",\n    "type": "boolean",\n    "defaultValue": true',
@@ -167,8 +166,7 @@ export default function visualizerPlugin() {
                     // 跳转时取消旧句尚未结束的翻面，暂停时让当前歌词面朝镜头。
                     let cube = replaceRendererSource(stage, 'if (T < lastT - 0.6) {',
                         'const seeking = lastT >= 0 && (Math.abs(T - lastT) > 0.6 || (curIdx >= 0 && T < lines[curIdx].t)); if (seeking) {');
-                    // The new bridge includes null placeholders for uncoloured glyphs.
-                    // Preserve actual timings and let the scene interpolate other glyphs.
+                    // 新版桥接会为未着色的字形传入 null。保留实际时间，由场景为其余字形插值。
                     cube = replaceRendererSource(cube, 'chs && isFinite(+chs[i].t)',
                         'chs && chs[i] && isFinite(+chs[i].t)');
                     cube = replaceRendererSource(cube, 'if (!spin) startSpin(fi, 0.6);',

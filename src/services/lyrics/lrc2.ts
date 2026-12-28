@@ -1,8 +1,7 @@
 import type { Line } from '../../core/lyrics'
 import { clock, phrase, timeline, type Piece } from './importTimeline'
 
-// The draft uses opening and closing *timestamps*, sometimes different,
-// and allows unpaired section markers. It is not a well-formed XML document.
+// 草案的起止时间戳可以不同，且允许未配对的段落标记，无法按规范 XML 解析。
 const marker = /<(\/?)((?:\d+:)?\d+:\d{2}(?:[.,]\d{1,3})?)>/g
 const decode = (s: string) =>
   s
@@ -16,13 +15,11 @@ export function lrc2(raw: string) {
   if (raw.includes('\0')) throw Error('Invalid LRCv2 text')
   const lines: Line[] = []
   let total = 0
-  // A closing timestamp can follow a break or the meaning of a whole stanza.
-  // Do not follow links or render the annotation as a line.
+  // 结束时间戳可能跟在换行或整节释义之后，忽略链接且不将注释渲染为唱词。
   for (const physical of raw.split('\n')) {
     for (const source of physical.split(/<br\s*\/?>\s*(?=<\d+:)/i)) {
       if (!/<\d+:/.test(source)) continue
-      // A simple inline gloss can be followed by more lyrics. A stanza
-      // annotation after <br> may contain nested markup and span lines.
+      // 短行内释义后可能还有歌词，<br> 后的整节注解可含嵌套标记并跨行。
       const clean = source.replace(/<\/m:[^<>]*>/gi, '')
       const annotations = clean.search(/<\/m:/i)
       let row =
@@ -53,8 +50,7 @@ export function lrc2(raw: string) {
         const text = decode(row.slice(tag.index + tag[0].length, next?.index))
         if (!text.trim()) continue
         const end = next ? clock(next[2]) : NaN
-        // A few published closing stamps precede the opening stamp.
-        // Leave only that end unknown and keep the valid onset.
+        // 少数已发布歌词的结束时间早于起点，仅将该终点视为未知，保留有效起点。
         if (next?.[1] && end > start) explicit = true
         parts.push({ start, end: end > start ? end : undefined, text })
       }

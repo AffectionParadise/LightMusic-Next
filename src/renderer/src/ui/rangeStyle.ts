@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 
-// A fractional device-pixel diameter makes Chromium round the two moving
-// edges independently (17/18px at 125%). Keep paint and hit testing in sync.
+// 直径折合非整数设备像素时 Chromium 会分别取整两个移动边缘，
+// 例如 125% 时在 17 和 18 像素间变化。绘制和命中检测须同步。
 export function thumbDiameter() {
   const size = location.hash === '#island-card' ? 9 : location.hash === '#mini' ? 12 : 14
   return Math.round(size * devicePixelRatio) / devicePixelRatio

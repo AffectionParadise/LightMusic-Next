@@ -8,8 +8,7 @@ type Listener = {
   finish: (failed: boolean) => void
 }
 
-// A provider-owned media pipeline with no BrowserWindow and no visible view.
-// Only an active, verified programme can create a session.
+// 来源自管媒体管线，不创建 BrowserWindow 或可见视图。仅当前已验证节目可创建会话。
 export class MePlayer {
   private readonly view: WebContentsView
   private readonly url: string
@@ -119,8 +118,7 @@ export class MePlayer {
     const revision = this.revision
     this.pending = true
     try {
-      // Never evaluate user or provider text. The arguments contain only
-      // booleans, bounded numbers and null. Validate every returned field.
+      // 禁止执行用户或来源文本。参数仅含布尔值、限界数值和 null，校验所有返回字段。
       const args = JSON.stringify([...this.controls, this.seek ?? null])
       if (this.source === 'XM' && this.controls[0] && !this.clicked) {
         this.clicked =

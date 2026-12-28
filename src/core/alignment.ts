@@ -1,6 +1,6 @@
 import type { Line } from './lyrics'
 
-// Adjacent words shared across languages help disambiguate a missing first translation.
+// 用不同语言里相同的相邻词判断首行译文是否缺失。
 function pairs(text: string) {
   const result = new Set<string>()
   let last = '',
@@ -52,7 +52,7 @@ function delayed(lines: Line[], subs: Line[]) {
     for (let i = 1; i < subs.length; i++) subs[i].time = lines[start + i - 1].time
 }
 export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman' | 'kana') {
-  // Real word clocks belong to the secondary track. Only correct offsets on untimed text.
+  // 副轨保留真实逐字时间，只对无时间的文本纠偏。
   if (!subtitles.some((l) => l.words.length)) delayed(lines, subtitles)
   function attach(line: Line, track: Line) {
     line[key] = track.text
@@ -62,7 +62,7 @@ export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman' | '
   const n = lines.length,
     m = rows.length
   if (!n || !m) return
-  // Keep adversarial files from allocating a quadratic table in the main process.
+  // 限制表格规模，防止恶意文件让主进程内存开销呈平方增长。
   if (n * m > 4000000) {
     let j = 0
     for (const l of lines) {

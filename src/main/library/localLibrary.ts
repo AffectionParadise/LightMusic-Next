@@ -20,8 +20,7 @@ import type { Library } from './library'
 type ScanBatch = { timer?: NodeJS.Timeout; started?: number }
 type Monitor = ScanBatch & { dirty?:Set<string>; state: WatchState; watcher?: FSWatcher }
 
-// Debounce small copies, but never let a stream of watcher events postpone
-// the first scan forever. Each root owns its own monotonic deadline.
+// 小批复制做防抖，连续监听事件也不能无限推迟首次扫描。每个根目录独立维护单调时钟截止点。
 export function scheduleFolderScan(batch: ScanBatch, enqueue: () => void) {
   const now = performance.now()
   batch.started ??= now

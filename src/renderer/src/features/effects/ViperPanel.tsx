@@ -28,8 +28,7 @@ import { ViperDevices } from './ViperDevices'
 import { ViperImport } from './ViperImport'
 import './viper.css'
 
-// Magnitude of the two linear filters only. Neither a live spectrum nor a
-// prediction of nonlinear overtones, channel interaction or peak reduction.
+// 仅展示两个线性滤波器的幅频响应，不推算实时频谱、非线性泛音、声道交互或限峰。
 function magnitude(c: number[], w: number) {
   const power = (a: number, b: number, d: number) =>
     (a + b * Math.cos(w) + d * Math.cos(2 * w)) ** 2 + (b * Math.sin(w) + d * Math.sin(2 * w)) ** 2

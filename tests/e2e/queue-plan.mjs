@@ -1,5 +1,4 @@
-// Real Electron sessions, private library and synthetic 30-second WAVs.
-// The renderers and output stay hidden and muted.
+// 使用真实 Electron 会话、独立曲库和合成的 30 秒 WAV，渲染窗口隐藏且输出静音。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
@@ -354,8 +353,7 @@ async function run() {
   await open()
   await checkFindAll(panel)
   await button(panel, '全部').click()
-  // An edit in another view can keep the very same keys in a different
-  // order. A drop that started before that edit must not reapply the draft.
+  // 其他视图编辑后可能只改变同一组键的顺序。编辑前开始的拖放不得重新应用旧草稿。
   const entry = key => panel.locator('.queue-entry[data-key="' + key + '"]')
   await entry(a).evaluate(el => {
     const dataTransfer = new DataTransfer()
@@ -436,7 +434,7 @@ async function run() {
     await grid.press('ArrowDown')
     await grid.press('Space')
     assert.deepEqual(await keys(panel), [B])
-    // Leave the keyboard cursor on C without changing the selected occurrence B.
+    // 让键盘光标停在 C，保持选中条目 B 不变。
     await grid.press('ArrowDown')
     await row(C).locator('strong').waitFor()
     assert.equal(await row(C).getAttribute('data-focus'), 'true')
@@ -663,8 +661,7 @@ async function run() {
     await send({ type: 'main' })
     await w.waitForTimeout(350)
     await open()
-    // The drawer remembers "All" across restarts. Check the priority in
-    // the upcoming plan, without treating the library order as the plan.
+    // 抽屉重启后仍记住“全部”。应检查后续播放计划中的优先级，不能由曲库顺序推断。
     await button(panel, '接下来').click()
     assert.equal(await panel.locator('.queue-entry').first().getAttribute('data-key'), x.queue[1].key)
     console.log('PASS mini priority reflected by renderer and popup')

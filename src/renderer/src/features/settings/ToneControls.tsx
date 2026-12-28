@@ -6,8 +6,7 @@ import { Slider } from '../../ui/Inputs'
 
 type Context = Pick<Shared, 's' | 'send' | 'set'>
 
-// Track speed has priority in the audio engine. Edit the same value from
-// the footer and the effects dialog so one never masks the other.
+// 音频引擎优先采用曲目速度，底栏与效果弹窗编辑同一值以免相互覆盖。
 export function speedControl({ s, send, set }: Context) {
   const key = active(s)?.video ? 'videoSpeed' : 'speed'
   const override = s.tools?.notes.speed

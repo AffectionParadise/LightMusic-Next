@@ -9,9 +9,8 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 
-// Offline ARM32 test host. Offsets use the public Android 4.4 32-bit
-// audio_effect_library_t, effect_interface_t and effect_config_t ABI.
-// No driver is included, installed or linked into the application.
+// 离线 ARM32 测试宿主。偏移遵循 Android 4.4 公开的 32 位 audio_effect_library_t、effect_interface_t 和
+// effect_config_t ABI。应用不附带、安装或链接驱动。
 public class Reference {
   final AndroidEmulator emu;
   final UnidbgPointer lib, uuid, handlePtr, inputBuf, outputBuf, input, output, cmd, size, reply;

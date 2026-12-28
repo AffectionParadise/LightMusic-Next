@@ -733,7 +733,7 @@
   width: 15px;
   height: 15px;
 }
-/* Keep the keyboard trigger visible even when the card fills the viewport. */
+/* 即使卡片占满视口也保持键盘触发按钮可见。 */
 .dl-slot:has(.dl-open:focus-visible) .dl-detail-reveal {
   scroll-margin-block-start: var(--job-height);
 }
@@ -870,7 +870,7 @@
   }
 }
 @container downloads (max-width: 620px) {
-  /* Leave room for the file path and job menu with wider system fonts. */
+  /* 系统字体较宽时为文件路径和任务菜单留出空间。 */
   .dl-detail-actions .btn {
     padding-inline: 6px;
     gap: 4px;
@@ -987,7 +987,7 @@
     gap: 2px;
   }
 }
-/* At high zoom the title, status and action columns no longer fit side by
+/* 高缩放时标题、状态与操作无法并列，保留两个排序按钮，允许实测行高随进度增长。 */
    side. Keep both sort buttons and let the measured row grow for progress. */
 @container downloads (width < 360px) {
   .download-center .dl-labels {
@@ -1033,7 +1033,7 @@
     height: 30px;
   }
   .download-center .jobs {
-    /* Keep the same 4px clearance above keyboard focus at fractional scale. */
+    /* 分数缩放时键盘焦点上方仍保留 4 像素间距。 */
     scroll-padding-top: 34px;
   }
   .dl-detail {

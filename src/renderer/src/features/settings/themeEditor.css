@@ -1,4 +1,4 @@
-/* Only the inner content reflows when explanations animate. Keep both
+/* 说明动画仅引起内部内容重排，弹窗尺寸观察器和操作行不参与该过渡。 */
    the dialog's resize observer and its action row out of that transition. */
 .theme .dialog.editing-theme {
   height: min(538px, 90vh);
@@ -199,7 +199,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* On a shallow surface, keep each preview with its name and category. */
+/* 高度有限时预览与其名称、分类一起显示。 */
 @media (max-height: 420px) {
   .theme .theme-actions {
     flex: none;

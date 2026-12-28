@@ -60,7 +60,7 @@ function authorsOf(row: Row) {
   return kugouAuthors(rowsOf(row.authors).map((a) => a.base || a))
 }
 
-// Album, artist and related pages use the same recording with different wrappers.
+// 专辑、歌手和相关页对同一录音使用不同封装。
 export function recording(row: Row, albumId?: string) {
   const b = obj(row.base || row),
     a = obj(row.audio_info),
@@ -176,8 +176,7 @@ function update(t: Local, audio: Row, row?: Row) {
   if (quality != null && (r.qualityType == null || quality < Number(r.qualityType))) r.qualityType = quality
 }
 
-// Only an explicitly identified mix can supply release metadata. A legacy
-// audio_id or bare hash can still repair duration and rendition data.
+// 仅明确的混音标识能提供发行信息，旧 audio_id 或单独哈希仍可补全时长和版本数据。
 export async function enrich(songs: Local[], signal: AbortSignal) {
   const mixes = new Set<string>(),
     hashes = new Set<string>()

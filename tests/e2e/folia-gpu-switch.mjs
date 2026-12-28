@@ -1,5 +1,4 @@
-// Requires a working WebGL2 device for the second launch. The first launch
-// uses the same player with both hardware and software GL turned off.
+// 首次启动关闭软硬件 GL，第二次启动同一播放器须有可用的 WebGL2 设备。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -88,8 +87,7 @@ for (const disable of [true, false]) {
       )
       await frame.and(w.locator('[data-stage-state=ready]')).waitFor()
       assert.equal(await frame.getAttribute('data-stage-state'), 'ready')
-      // Poll the asynchronous IPC result in Node, not the Promise object
-      // returned to a browser animation-frame predicate.
+      // 在 Node 轮询异步 IPC 结果，避免在浏览器动画帧判断中直接检查 Promise 对象。
       const deadline = Date.now() + 10000
       let current = await state()
       while (current.time <= previous + 0.3 && Date.now() < deadline) {

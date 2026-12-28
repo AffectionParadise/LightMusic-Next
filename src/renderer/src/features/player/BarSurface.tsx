@@ -4,7 +4,7 @@ import { bleed, contour, followLight, lensMap } from './barLens'
 import { buttonGlass } from './barButtons'
 import { GlassFilters } from './GlassFilters'
 
-// The library placeholder can paint before the first real playback bar.
+// 曲库占位可能早于首个真实播放栏绘制。
 let firstBar = true
 
 export const BarSurface = memo(function BarSurface({
@@ -29,12 +29,10 @@ export const BarSurface = memo(function BarSurface({
     if (!el || !firstBar) return
     firstBar = false
     if (finish !== 'frosted') return
-    // Initial blur shader compilation competes with the first interactive
-    // frame. Keep the tint opaque until Chromium has presented the controls.
+    // 模糊着色器首次编译会争用交互首帧，控件显示前保持色层不透明。
     el.dataset.starting = ''
     let idle = 0
-    // Let the library finish its entrance before rasterizing the frosted
-    // surface. Two frames can both land during the first GPU upload.
+    // 待曲库入场完成再绘制磨砂面，首次 GPU 上传可能覆盖连续两帧。
     let timer = 0
     const frame = requestAnimationFrame(() => {
       timer = window.setTimeout(() => {
@@ -71,8 +69,7 @@ export const BarSurface = memo(function BarSurface({
     const controls = buttons.current && buttonGlass(buttons.current)
     const observer = new ResizeObserver(() => {
       if (!bar.offsetWidth || !bar.offsetHeight || opaque.matches) return
-      // Watch the untransformed control plane, not the overscanned backdrop.
-      // The SVG path follows every resize. Refit its texture once settled.
+      // 观察未变换的控件平面。路径随尺寸实时变化，待稳定后再适配纹理。
       const { width, height } = bar.getBoundingClientRect()
       controls?.reset()
       size.width = width + 2 * bleed

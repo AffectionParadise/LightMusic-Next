@@ -24,7 +24,7 @@ export default {
     const id = String(track.remote?.id || '')
     if (!/^[a-z0-9_-]{1,120}$/i.test(id)) return []
     const info = await miguInfo(id, signal)
-    // chorusStartTime is in milliseconds. Audition offsets are unrelated seconds.
+    // chorusStartTime 以毫秒计，试听偏移以秒计，两者含义独立。
     return String(info.copyrightId) === id ? sectionFields('MG', info, track.duration) : []
   },
   hints,
@@ -35,7 +35,7 @@ export default {
   media,
   browse,
   page(t, id) {
-    // The web song page takes an audio copyright ID, never an MV content ID.
+    // 网页歌曲页使用音频版权 ID，不能传 MV 内容 ID。
     return t.video ? '' : 'https://music.migu.cn/v3/music/song/' + id
   }
 } satisfies SourceAdapter

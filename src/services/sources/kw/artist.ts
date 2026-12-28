@@ -19,8 +19,7 @@ type Session = {
   expires: number
 }
 
-// A page in flight only mutates its private copy. Never serve cached PC
-// songs as evidence of a successful web lookup.
+// 进行中的分页请求只改私有副本，禁止用缓存的 PC 歌曲证明网页查询成功。
 const sessions = new Map<string, Session>()
 const lifetime = 120000
 const fullLimit = 2000
@@ -70,8 +69,7 @@ async function primary(
   const order = state.order
   if (state.primary && order && state.primary.length > offset)
     return slice(state.primary, page, order.total)
-  // Keep the initial 60-song request small. Only readers continuing past
-  // those two pages need a complete, consistent ranking.
+  // 首次仅请求 60 首，超过前两页才需完整一致的排名。
   const full =
     page === 3 && order && state.used.size === offset && order.total > offset && order.total <= fullLimit
   const pn = full ? 0 : page - 1
@@ -99,8 +97,7 @@ async function primary(
     }
     if (total !== order.total) return retrySnapshot()
     if (raw.length !== total || !state.primary) throw Error('schema page')
-    // tracks() caps a batch at 1000 rows. Yield between chunks so a cancelled
-    // visit cannot block or overwrite the next artist.
+    // tracks() 每批最多 1000 行，分批间让出执行权，避免已取消的访问阻塞或覆盖下一位歌手。
     const seen = new Set<string>()
     const songs = state.primary.slice(0, offset)
     for (let i = 0; i < total; i += 100) {
@@ -187,7 +184,7 @@ async function align(slots: Slot[], rows: Row[], signal: AbortSignal) {
     byId.set(id, row)
   }
   const missing = slots.filter((slot) => !byId.has(slot.id))
-  // A small hole at the boundary is recoverable. An unrelated page is not.
+  // 边界小缺口可修复，无关页面不能拼入。
   if (missing.length > Math.floor(slots.length / 10)) throw Error('schema page')
   for (const slot of missing) {
     const row = await readWeb(signal, () => musicInfo(slot.id, signal))
@@ -201,8 +198,7 @@ async function align(slots: Slot[], rows: Row[], signal: AbortSignal) {
 }
 
 function credited(rows: Row[], id: string) {
-  // Collaborations may list only the lead ID. A co-credit must match a
-  // directly attributed name on these pages.
+  // 合作作品可能只列主唱 ID，合作署名须与当前页明确标注的姓名匹配。
   const names = new Set(
     rows
       .filter((t) => kwId(t.artistid) === id)
@@ -214,9 +210,7 @@ function credited(rows: Row[], id: string) {
     kwArtists(t).credits.some((credit) => names.has(credit.name))
 }
 
-// Without a PC ranking there is no way to infer a missing ID from a
-// duplicate. Recheck each side of a conflict at most once, never splice in a
-// song from a later page or replace a boundary already shown to the user.
+// 缺少 PC 排名时不能从重复项推断缺失 ID。冲突两侧各复查一次，禁止挪用后页歌曲或替换用户已见的边界。
 function conflict(first: Batch, next: Batch | undefined, used: Set<string>, skip: number) {
   const seen = new Set(used)
   for (const row of first.rows.slice(0, skip)) seen.add(recording(row))
@@ -240,8 +234,7 @@ async function backup(id: string, page: number, signal: AbortSignal, state: Sess
     pn = Math.floor(offset / 20) + 1
   const previous = state.web
   const order = state.order
-  // Keep at most the two verified batches for this one pending UI page.
-  // A refusal on its other half must not force another request for good data.
+  // 当前待显示页最多保留两批已核验数据，另一半请求被拒时无需重取成功部分。
   const verified = (state.verified ??= { page, batches: new Map<number, Batch>() })
   async function read(n: number, refresh = false) {
     const hit = verified.batches.get(n)
@@ -274,9 +267,7 @@ async function backup(id: string, page: number, signal: AbortSignal, state: Sess
   const ranked = slots?.length && slots.length === Math.min(30, total - offset)
   const skip = offset % 20
   if (ranked) {
-    // Deep pages can alternate between very different rankings. Refresh
-    // only the affected 20-row batch, and only for a known ranking. Never
-    // replace an unrelated response with a flood of individual lookups.
+    // 深页可能在不同排名间交替，仅在排名已知时刷新受影响的 20 行批次。禁止用大量单条查询补救无关响应。
     const present = new Set(first.rows.concat(next?.rows || []).map(recording))
     const missing = slots.flatMap((s, i) => (present.has(s.id) ? [] : [i + skip]))
     if (missing.length > Math.floor(slots.length / 10) && order?.slots.some((s) => present.has(s.id))) {
@@ -300,8 +291,7 @@ async function backup(id: string, page: number, signal: AbortSignal, state: Sess
         return fresh
       }
       const fresh = await recheck(stale)
-      // An unchanged right page can only be repaired from the left if the
-      // conflicting song has not been displayed. Pin any published prefix.
+      // 右页不变时，仅当冲突歌曲尚未显示才可从左页修复，已展示的前缀保持固定。
       if (
         stale === next &&
         fresh.rows.every(
@@ -360,8 +350,7 @@ async function readPage(id: string, page: number, signal: AbortSignal): Promise<
       ? await fallback()
       : await recover(signal, () => primary(id, page, signal, state), fallback)
   } catch (error) {
-    // An upstream cooldown can exceed the normal cache lifetime. Keep the
-    // exact boundary, never the failed page, until a retry is possible.
+    // 上游冷却可能长于缓存寿命，允许重试前只保留确切边界，丢弃失败页。
     if (active && (continuing || page === 1) && !signal.aborted && error instanceof Error) {
       const limited = error.message === 'HTTP 429'
       if (limited && 'retryAt' in error && typeof error.retryAt === 'number')

@@ -70,7 +70,7 @@ async function publish(temp: string, target: string) {
     await link(temp, target)
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code
-    // Removable media and restricted file systems can deny hard links.
+    // 可移动介质和受限文件系统可能不允许硬链接。
     if (!code || !['EPERM', 'ENOSYS', 'EACCES', 'ENOTSUP', 'EXDEV', 'EINVAL', 'UNKNOWN'].includes(code))
       throw e
     await copyFile(temp, target, constants.COPYFILE_EXCL)
@@ -86,8 +86,7 @@ async function writeNew(path: string, text: Buffer, signal: AbortSignal, owned: 
   }
 }
 
-// Use the final audio/lyric stem, including automatic renames. Failure or
-// cancellation of a companion file must never replace an existing file.
+// 沿用自动改名后的最终音频或歌词主文件名。伴随文件失败或取消时不得替换已有文件。
 async function publishSidecar(
   job: Job,
   dir: string,
@@ -106,7 +105,7 @@ async function publishSidecar(
     signal.throwIfAborted()
     const suffix = track ? track + '.' + asset.format : asset.format
     await publish(part, stem + '.' + suffix)
-    // A pre-existing file that failed exclusive publication is never ours.
+    // 独占发布失败时，已存在的文件不属于本次任务。
     job.lyricFiles ??= []
     job.lyricFiles = job.lyricFiles.filter((r) => r.suffix !== suffix)
     job.lyricFiles.push({
@@ -132,8 +131,7 @@ export function lyricFile(source: SourceLyrics, verbatim: boolean): LyricAsset {
   return { format: 'lrc', bytes: Buffer.from(source.lyric.replace(/<-?\d+,-?\d+>/g, '')) }
 }
 
-// Keep one ten-second budget. An unavailable supplement must never discard
-// an already usable set of lyrics or hold up the download queue.
+// 共用十秒预算，补充内容不可用时不得丢失已有可用歌词或阻塞下载队列。
 async function downloadSidecar(candidates: Local[], control: AbortSignal, auxiliary: boolean) {
   const [first, fallback] = candidates
   const deadline = Date.now() + 10000
@@ -162,8 +160,7 @@ async function companions(
   if (prefs.downloadLyricTracks) {
     for (const key of ['trans', 'roma'] as const) {
       let asset = source.tracks[key]
-      // A line-only export replaces the native container. Persist embedded
-      // tracks separately in that case, retaining any native sidecars as-is.
+      // 仅按行导出会替代原生容器，此时将内嵌轨道另存，原生伴随文件保持不变。
       if (!asset && !prefs.verbatimTimeline && /\[\d+:\d+/.test(source.lyric)) {
         const text = key === 'trans' ? source.translation : source.roman
         if (text?.trim()) {
@@ -192,8 +189,7 @@ function transferIdentity(recording: Local, quality: Prefs['downloadQuality'] | 
     .digest('hex')
 }
 
-// The entire transfer belongs to a single recording. A 200 response by itself
-// cannot commit a source switch. Each attempt has an independent idle deadline.
+// 整次传输只对应一份录音。仅凭 200 响应不可确认切源，每次尝试独立计空闲超时。
 async function transfer(
   recording: Local,
   job: Job,
@@ -280,7 +276,7 @@ async function transfer(
         original
       )
     const saved = await checkpoint?.range()
-    // Never send a validator belonging to a different song or provider.
+    // 禁止发送其他歌曲或来源的校验标识。
     const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
     let r = await request(range).catch((error) => {
       if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
@@ -298,8 +294,7 @@ async function transfer(
         r = await request(null)
       }
     }
-    // Check the download response itself. Never reuse a decoder URL, mix byte
-    // ranges, or switch a playable original on the strength of a catalogue flag.
+    // 核实实际下载响应。禁止复用解码地址、混拼字节范围或仅凭目录标记切换可播原曲。
     if (!prefixBytes && upgrade) {
       r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
       if (upgrade.used) recording = upgrade.used
@@ -395,9 +390,8 @@ async function transfer(
             yield chunk
           }
         } catch (error) {
-          // Throwing from the generator destroys a still-opening file stream
-          // and loses bytes already accepted by write(). Drain that prefix
-          // before reporting a transport failure. Cancellation still aborts.
+          // 生成器抛错会销毁仍在打开的文件流，丢失 write() 已接收的字节。先写完前缀再报告传输错误，
+          // 取消时仍立即中止。
           if (signal.aborted || !(error instanceof Error) || !retryDownload(error)) throw error
           interrupted = error
         }
@@ -410,7 +404,7 @@ async function transfer(
       signal.removeEventListener('abort', cancel)
       clearInterval(timer)
       delete job.speed
-      // A rejected first chunk can race the file open. Close before unlinking on Windows.
+      // 首块被拒时文件可能仍在打开，Windows 下先关闭再移除。
       if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
       await snapshot
       job.bytes = prefixBytes + writer.bytesWritten
@@ -434,8 +428,7 @@ async function transfer(
     }
     const expected = expectedDuration(r)
     if (expected !== undefined) {
-      // Check the completed temporary file, including any resumed prefix.
-      // A short preview can have a valid signature and a correct Content-Length.
+      // 检查完整临时文件，包含续传前缀。短试听也可能有有效文件头及正确的 Content-Length。
       const { parseFile } = await import('music-metadata')
       const { format } = await parseFile(temp, { duration: true, skipCovers: true })
       signal.throwIfAborted()
@@ -447,8 +440,7 @@ async function transfer(
       if (!format.duration || !Number.isFinite(format.duration) || Math.abs(format.duration - expected) > 3)
         throw new NotAvailable('audio-download')
     }
-    // A resumed response starts inside the media. Use the restored header
-    // for type detection even if the range reply reports octet-stream.
+    // 续传从媒体内部开始，即使范围响应标注 octet-stream，也用恢复的文件头识别类型。
     let header: Buffer | undefined
     if (prefixBytes && !recording.video) {
       const file = await open(temp, 'r')
@@ -479,8 +471,7 @@ async function transfer(
   }
 }
 
-// A refusal ends requests to this provider. A different provider must
-// independently offer a full download, including after a preview or login page.
+// 来源拒绝后停止向其请求。即便此前返回试听或登录页，其他来源也须独立允许完整下载。
 function sourceRefused(error: unknown) {
   return (
     error instanceof NotAvailable ||
@@ -492,7 +483,7 @@ function sourceRefused(error: unknown) {
 function retryDownload(error: unknown) {
   if (error instanceof EmptyMediaLink) return true
   if (!(error instanceof Error) || sourceRefused(error)) return false
-  // Changing providers cannot recover a disk, filename or permission error.
+  // 切换来源无法修复磁盘、文件名或权限错误。
   const code = (error as NodeJS.ErrnoException).code
   return (
     error.name === 'TimeoutError' ||
@@ -516,7 +507,7 @@ export class Downloads {
       this.refresh()
     },
     (job) => {
-      // A resume queued behind a busy slot must remain queued on expiry.
+      // 续传等待忙碌槽位期间即使过期也须保持排队。
       if (job.state === '等待中' && !job.startAt) job.startAt = Date.now()
       this.stopping.set(job.id, '已暂停')
       job.busy = true
@@ -852,8 +843,7 @@ export class Downloads {
         const names = await readdir(dir).catch(() => [])
         existing.set(dir, new Set(names.map((file) => file.toLowerCase())))
       }
-      // Directory actions are repeatable. A completed copy in another folder
-      // must not suppress a new destination. Bound parallel I/O for large lists.
+      // 目录操作可重复执行，其他文件夹的已有副本不能阻止下载到新位置。大列表须限制并行读写。
       let saved = 0
       if (directory) {
         const files = this.lib.s.jobs.filter((j) => {
@@ -1268,8 +1258,7 @@ export class Downloads {
         const write = async (track: Local, upgrade?: DownloadUpgrade) => {
           control.signal.throwIfAborted()
           if (ownTemp) {
-            // The previous writer has closed. Never append different recordings,
-            // or delete a .part file when exclusive creation failed.
+            // 上个写入器已关闭。禁止拼接不同录音，独占创建失败时不得删除 .part 文件。
             await unlink(temp)
             ownTemp = false
           }
@@ -1290,8 +1279,7 @@ export class Downloads {
             },
             this.bandwidth,
             this.live,
-            // The recording ID, provider, chosen quality and delivered provider
-            // are checked again before a matched recording can reuse its prefix.
+            // 复用已匹配录音的前缀前，再次核对录音标识、来源、所选音质与实际提供方。
             this.lib.resumeDir ? new TransferCheckpoint(this.lib.resumeDir, job.id) : undefined,
             upgrade,
             original && original.actualSource === 'FS' && track === t ? original : undefined
@@ -1301,8 +1289,7 @@ export class Downloads {
         }
         const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
           let restarted = false
-          // Retry an interrupted connection on the same recording. transfer()
-          // validates the saved prefix before it can be used on the next attempt.
+          // 连接中断时重试同一录音，下次尝试由 transfer() 先校验已存前缀。
           for (let n = 0; ; n++) {
             try {
               if (n > 0) job.attempts = (job.attempts || 0) + 1
@@ -1317,19 +1304,16 @@ export class Downloads {
                 selected.source === job.actualSource &&
                 selected.remote
               ) {
-                // Retain the catalogue entry in memory only. A fresh object
-                // avoids reusing the resolver's cached delivery or permission.
+                // 仅在内存中保留目录条目。用新对象避免复用解析器缓存的交付信息或权限。
                 this.pausedMatches.set(job, { ...selected, remote: { ...selected.remote } })
               }
               control.signal.throwIfAborted()
-              // A digest mismatch invalidates the entire prefix. The next
-              // write opens a fresh file and re-resolves this recording.
+              // 摘要不匹配则整个前缀失效，下次写入重新解析该录音并新建文件。
               if (e instanceof ChangedRendition && !restarted) {
                 restarted = true
                 continue
               }
-              // A better header can still precede an interrupted transfer. Retry
-              // the working candidate from byte zero before looking elsewhere.
+              // 更好的响应头也可能伴随传输中断。换源前先将可用候选从头重试。
               if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {
                 tried.add(upgrade.used.id)
                 upgrade = undefined
@@ -1407,16 +1391,13 @@ export class Downloads {
           control.signal.throwIfAborted()
           return false
         }
-        // A paused automatic upgrade may have come from a completely
-        // different provider. Rediscover the authorized recording before
-        // looking for a new best candidate, even after a process restart.
+        // 暂停的自动升级可能来自其他来源，即使进程重启也须先重新找到获准的录音，再找最佳新候选。
         const resumeMatch = async () => {
           const provider = job.actualSource
           const paused = this.pausedMatches.get(job)
           this.pausedMatches.delete(job)
           if (!provider || provider === t.source || !(job.matchOnly || automatic)) return false
-          // If there was no safe validator (for example a weak ETag), the
-          // selected recording is still useful. Reopen it from byte zero.
+          // 缺少可靠校验标识（如只有弱 ETag）时仍可使用已选录音，从头重新打开。
           if (!job.checkpointBytes || !this.lib.resumeDir) {
             if (
               paused?.source === provider &&
@@ -1433,8 +1414,7 @@ export class Downloads {
             candidate.source === provider &&
             saved.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
             (job.matchOnly || sameRecording(reference, candidate))
-          // Search order can change during a pause. Revalidate the recording,
-          // authorization and file version before trusting any previous bytes.
+          // 暂停期间搜索顺序可能改变。采用旧字节前重新校验录音、授权和文件版本。
           if (paused && accepts(paused) && rankSources(reference, [paused]).length > 0)
             return tryMatch(paused, [paused])
           if (eligible && accepts(eligible)) return tryMatch(eligible, [eligible])
@@ -1463,8 +1443,7 @@ export class Downloads {
             if (!automatic) throw error
             const refused = sourceRefused(error)
             if (!refused && !retryDownload(error)) throw error
-            // Use the exact release when known. Partial catalogues can still
-            // match by credits and duration or album via rankSources.
+            // 已知发行版时精确匹配。目录信息不全时仍可经 rankSources 按署名和时长或专辑匹配。
             const exact = (refused || programme) && reference.duration > 0 && !!reference.album
             if (!(await match(exact || !!job.upgradeOf))) throw error
           }
@@ -1504,8 +1483,7 @@ export class Downloads {
         }
         job.phase = 'tags'
         this.refresh()
-        // A forum may deliver the embedded catalogue file directly. Keep
-        // the post identity for lyrics even when its album or cover is absent.
+        // 论坛可能直接提供内嵌目录文件，即使缺少专辑或封面也要保留帖子身份供取词。
         const details =
           recording === t && this.lib.s.prefs.downloadSwitchAudioOnly && embedded?.source === job.actualSource
             ? embedded
@@ -1513,7 +1491,7 @@ export class Downloads {
         const lyric = audio && embedLyrics ? { text: embeddedText(fetched), written: false } : undefined
         const size = await tagDownload(temp, ext, t, control.signal, details, this.coverWindow?.(), 'all', lyric)
         if (lyric) job.embeddedLyrics = lyric.written
-        // Playback, relinking and removal verify against the published file size.
+        // 播放、重新关联和移除都按发布时的文件大小核验。
         if (size !== undefined) job.bytes = job.total = size
         else job.tagWarning = true
       }
@@ -1530,13 +1508,11 @@ export class Downloads {
         title: t.title,
         id: String(t.remote?.id || t.id)
       })
-      // Different audio extensions can share the same lyric path. Keep each
-      // downloaded copy, including upgrades, with its own companion files.
+      // 不同音频扩展名可能共用歌词路径。各下载副本（含升级版）应分别保留伴随文件。
       const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
       const existing = downloadLyrics && lyricCandidates.length && duplicate === 'rename' ? new Set<string>() : undefined
       if (existing) {
-        // An audio file may have moved while its lyrics stayed behind. Never
-        // pair the new recording with another release's orphaned sidecars.
+        // 音频移走后歌词可能仍在原处，不能把其他发行版遗留的伴随文件配给新录音。
         const audio = extensions('music')
         const lyrics = extensions('lyrics')
         for (const name of await readdir(dir).catch(() => [] as string[])) {
@@ -1544,8 +1520,7 @@ export class Downloads {
           const suffix = ext.slice(1).toLowerCase()
           const stem = basename(name, ext)
           if (audio.includes(suffix) || lyrics.includes(suffix)) existing.add(stemKey(join(dir, stem)))
-          // Direct downloads can intentionally use a translation supplied by
-          // the user. Switched copies need their own set of companion files.
+          // 直接下载可有意使用用户提供的译文，切源副本则需要独立的伴随文件。
           if (preferOriginal && lyrics.includes(suffix) && /\.(trans|roma)$/i.test(stem))
             existing.add(stemKey(join(dir, basename(stem, extname(stem)))))
         }
@@ -1594,8 +1569,7 @@ export class Downloads {
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
         if (downloadLyrics && lyricCandidates.length) {
-          // The media file has already been committed. An optional provider
-          // ignoring cancellation must not hold the queue at 100% forever.
+          // 媒体文件已提交，可选来源即使忽略取消也不得让队列一直停在 100%。
           job.phase = 'lyrics'
           this.refresh()
           const side = embedLyrics

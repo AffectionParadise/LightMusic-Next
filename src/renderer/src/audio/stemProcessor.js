@@ -1,6 +1,5 @@
-// Adapted from Folia 0.8.6 expansionGesture. The streaming mixer has no
-// random access to stems. Capture one beat of attacks, then read from a
-// bounded stereo slice without allocating or delaying the underlying decks.
+// 改编自 Folia 0.8.6 的 expansionGesture。流式混音无法随机访问分轨，
+// 采集一拍起音后在有限立体声片段内读取，不额外分配内存或延迟播放台。
 class DrumRoll {
   constructor(beat, pivot, lead, intensity) {
     this.beat = Math.round(beat * sampleRate)
@@ -26,7 +25,7 @@ class DrumRoll {
   apply(dst, time) {
     const frame = Math.round(time * sampleRate)
     const left = dst[0], right = dst[1]
-    // Never replay material after a seek, an underrun or a suspended clock.
+    // 跳转、缓冲耗尽或时钟挂起后禁止重放旧音频。
     if (frame >= this.end || (this.previous >= 0 &&
       (frame <= this.previous || frame - this.previous > Math.max(3 * left.length, sampleRate * 0.025)))) {
       this.done = true
@@ -62,7 +61,7 @@ class DrumRoll {
       const t = now - this.start
       let index, envelope
       if (t < this.repeat) {
-        // Powers of two preserve beat alignment as the subdivisions get faster.
+        // 按二的幂细分以保持节拍对齐。
         const level = Math.min(this.depth, 1 + Math.floor(Math.floor(t / this.beat) * this.beat * this.depth / this.repeat))
         const span = this.beat / (1 << level)
         const local = t % span
@@ -72,8 +71,7 @@ class DrumRoll {
           (this.repeat - t) / this.edge)
       } else {
         const f = (t - this.repeat) / this.tail
-        // The final ramp travels 1.8 times its nominal span. Cap the read
-        // distance at one beat so a single captured kick never sounds twice.
+        // 末段渐变实际跨度为标称的 1.8 倍，读取限制为一拍，避免底鼓重复。
         const span = Math.min(this.tail, this.beat / 1.8)
         index = (this.offset + this.beat * 2 + span * (0.35 - f - 0.8 * f * f)) % this.beat
         envelope = Math.min(1, (t - this.repeat) / this.edge, (1 - f) / 0.35)
@@ -88,9 +86,8 @@ class DrumRoll {
   }
 }
 
-// A causal, complementary bank. The last band is the exact residual.
-// No dry/wet delay, buffering or temporary arrays in the render callback.
-// Keep these boundaries paired with the MDX bins in mixModels.ts.
+// 因果互补滤波组以精确残差作为末频带。渲染回调不引入干湿延迟、额外缓冲或临时数组。
+// 分界与 mixModels.ts 中 MDX 频点保持一致。
 class StemMixer extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [{ name: 'progress', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }]
@@ -150,7 +147,7 @@ class StemMixer extends AudioWorkletProcessor {
       const bank = this.neural
       const end = bank.length / 128 - 1
       const target = time >= this.seconds ? end : Math.min(time * 50, end)
-      // Reconstruct smooth sample-by-sample gains from the k-rate clock.
+      // 从控制速率时钟重建逐采样平滑增益。
       const start = this.previousRow
       this.previousRow = target
       const l = this.hist[0],
@@ -183,7 +180,7 @@ class StemMixer extends AudioWorkletProcessor {
     const voice = this.incoming ? b : a
     const overlap = Math.min(a[pos], b[pos])
     const active = Math.min(1, t * 8, (1 - t) * 8)
-    // First keep the outgoing phrase, then leave space for the incoming one.
+    // 先保留旧乐句，再给新乐句腾出空间。
     const exchange = Math.min(1, Math.max(0, (t - this.pivot) * 6 + 0.5))
     const offside = this.incoming ? 1 - exchange : exchange
     const conflict = Math.max(0, Math.min(1, (overlap - 0.32) / 0.4))
@@ -223,7 +220,7 @@ class StemMixer extends AudioWorkletProcessor {
         slow[k] += (power - slow[k]) * this.sustain
         const hit = Math.min(0.94, Math.max(0, (fast[k] - 1.45 * slow[k]) / (fast[k] + 1e-10)))
         const mdx = voice[pos + 1 + k]
-        // Without MDX, only attenuate the stable centre of vocal bands.
+        // 无 MDX 时仅衰减人声频段稳定的中央成分。
         const target = mdx >= 0 ? mdx : k >= 1 && k <= 5 ? voice[pos] * 0.76 : 0
         const mask = (this.mask[k] += this.slew * (target - this.mask[k]))
         const center = (x + y) * 0.5

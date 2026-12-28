@@ -1,8 +1,7 @@
 import { mixFrame, type MixDecision } from '../../../core/autoMix'
 import { clamp } from '../../../core/mixAnalysis'
 
-// Fit the intercept after integrating the rate. Fitting unadjusted positions
-// during a tempo glide makes real acceleration look like clock jitter.
+// 速率积分后再拟合截距，避免将变速中的实际加速误判为时钟抖动。
 export function deckClock() {
   const offsets = new Float64Array(16)
   let n = 0,
@@ -38,23 +37,20 @@ export function deckClock() {
   }
 }
 
-// Compensate sustained phase error without chasing the quantisation of
-// currentTime. Ease back into the planned speed before handing the deck off.
+// 补偿持续相位偏差，忽略当前时间量化误差，交接前平滑回到计划速度。
 export function phaseCorrection(drift: number, remaining: number, native = false) {
-  // At 1x a small correction can introduce more phase error than it
-  // removes by switching from passthrough to pitch-preserving playback.
+  // 原速时微调可能触发保调变速，反而增加相位误差。
   const magnitude = Math.max(0, Math.abs(drift) - (native ? 0.018 : 0.006))
   return -Math.sign(drift) * Math.min(0.034, magnitude * 1.25) * clamp(remaining / 0.5, 0, 1)
 }
 
-// Chromium needs an additional buffer to preserve pitch when playbackRate
-// differs from unity. Avoid pre-rolling a native-speed deck by that amount.
+// Chromium 非原速保调时需要额外缓冲，原速播放台无需提前这段时间。
 export function mixPreroll(rate: number, latency: number, seconds: number) {
   const pickup = rate === 1 ? Math.min(0.013, latency / 2 + 0.006) : Math.min(0.026, latency + 0.014)
   return Math.min(pickup, seconds * 0.03)
 }
 
-// Match the planner's dB-domain recovery, with zero slope at both ends.
+// 与规划器的分贝恢复曲线一致，两端斜率为零。
 export function releaseGain(gain: number, progress: number) {
   const t = clamp(progress, 0, 1)
   return gain ** (1 - t * t * (3 - 2 * t))
@@ -83,8 +79,7 @@ export function gainTargets(
   ]
 }
 
-// Use cancellable ramps rather than overlapping value curves. AudioParam
-// events remain sample scheduled even when renderer callbacks miss a frame.
+// 使用可取消的渐变，避免曲线重叠。渲染回调掉帧时音频参数仍按采样调度。
 export function mixAutomation(
   plan: MixDecision,
   params: Array<AudioParam | undefined>,
@@ -122,7 +117,7 @@ export function mixAutomation(
       for (let k = 0; k < params.length; k++) {
         const param = params[k]
         if (!param) continue
-        // Both stem processors share the same normalized timeline.
+        // 两个分轨处理器共用归一化时间轴。
         const value = frame[Math.min(k, 5)]
         if (j === 0) param.setValueAtTime(value, now)
         else param.linearRampToValueAtTime(value, now + dt)

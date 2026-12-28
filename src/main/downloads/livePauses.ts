@@ -15,9 +15,8 @@ type Held = {
   waiting: Promise<void>
 }
 
-// A weak ETag cannot identify another HTTP response. Briefly keep this
-// response, reader and file handle together instead. No URL, partial-file
-// stamp or resumable flag survives a lost connection or process restart.
+// 弱 ETag 不能标识另一次 HTTP 响应，故短暂同时保留本次响应、读取器及文件句柄。
+// 断线或重启后不保留地址、部分文件标记或续传标志。
 export class LivePauses {
   private writers = new Map<Job, Sink>()
   private holds = new Map<Job, Held>()
@@ -49,7 +48,7 @@ export class LivePauses {
     this.writers.set(job, writer)
     const detach = () => {
       signal.removeEventListener('abort', detach)
-      // A disconnect while the user is paused must not restart the job.
+      // 用户暂停期间断线不能重启任务。
       if (!signal.aborted && this.holds.has(job)) this.expired(job)
       this.release(job)
       this.writers.delete(job)
@@ -90,8 +89,7 @@ export class LivePauses {
     held.expiry.unref()
     job.busy = true
     this.holds.set(job, held)
-    // The producer checks the gate before yielding. This barrier also
-    // acknowledges writes already handed to the filesystem.
+    // 生产者在交出数据前检查开关，此屏障还确认已提交文件系统的写入。
     writer.flush((error) => {
       if (this.holds.get(job) !== held) return
       if (error || writer.bytesWritten >= job.total) {

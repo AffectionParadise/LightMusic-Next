@@ -16,8 +16,7 @@ export function subscribeStage(listener: () => void) {
   }
 }
 export function listeningNode(ctx: AudioContext, input: AudioNode, output: AudioNode) {
-  // The worklet returns only the change to each sample. The direct link
-  // stays in place even if the worklet has not started or stops rendering.
+  // 工作线程只返回采样差值，未启动或停止渲染时仍保留直通路径。
   input.connect(output)
   let latest: ReturnType<typeof listeningSettings> = null
   let node: AudioWorkletNode | undefined

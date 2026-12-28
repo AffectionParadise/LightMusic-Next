@@ -28,8 +28,7 @@ try {
   for (const entry of events) assert.deepEqual(Object.keys(entry).sort(), ['event','step','time'])
   console.log('PASS development build manual check, update log rotation and field allowlist')
 
-  // A separate, inert, in-memory guest. Never crash a player, an existing
-  // browser, the app under test, or any shared renderer.
+  // 使用独立、无交互的内存访客实例，禁止让播放器、现有浏览器、受测应用或共享渲染进程崩溃。
   const reason = await app.evaluate(async ({ BrowserWindow, webContents }) => {
     const guest = new BrowserWindow({
       show: false,

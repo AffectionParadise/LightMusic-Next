@@ -10,8 +10,7 @@ export const movieSizes = [
 export const movieRates = [24, 30, 60]
 export const movieSeconds = 6 * 3600
 export const movieSampleRate = 48000
-// Unknown duration is common before the playback engine has opened a track.
-// The extra two seconds are a caption tail, never an estimate of the audio length.
+// 播放引擎打开曲目前常缺少时长，额外两秒仅作字幕拖尾，不能估算音频长度。
 export function movieTimeline(duration: number, lines: Line[], offset: number) {
   if (duration > 0 && Number.isFinite(duration)) return { duration, estimated: false }
   const last = lines.findLast((line) => line.time >= 0 && line.text && line.kind !== 'instrumental')
@@ -19,7 +18,7 @@ export function movieTimeline(duration: number, lines: Line[], offset: number) {
   return { duration: end === undefined ? 0 : Math.max(0, end - offset + 2), estimated: true }
 }
 
-// Legacy requests carry the bottom 40%. New requests copy only the strip containing text.
+// 旧请求携带底部 40% 区域，新请求只复制含文字的条带。
 export const lyricBand = (height: number) => Math.ceil(height * 0.4)
 export type MovieAudio = 'none' | 'track' | 'file'
 export type MovieCodec = 'qtrle' | 'prores' | 'vp9'

@@ -89,7 +89,7 @@ function breakdown(q: Query, range: Span) {
     }
     return part
   }
-  // Resolve the calendar once per day, regardless of how many tracks share it.
+  // 同日多首曲目仅解析一次日期。
   const axis =
     by === 'hour'
       ? [0, 1, 2, 3].map(ensure)
@@ -132,16 +132,13 @@ export type ListeningReport = {
   artists: { name: string; ms: number; count: number }[]
 }
 
-// Encode local calendar dates as consecutive integers, even on DST transitions.
-// Four six-hour buckets per day, with no individual play or seek timestamps.
+// 本地日期编码为连续整数，兼容夏令时切换。每天四个六小时时段，不记录单次播放或跳转时间戳。
 function slot(at: number) {
   const d = new Date(at)
   return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / dayMs) * 4 + Math.floor(d.getHours() / 6)
 }
 
-// A repeat adds listening time, but cannot complete the rest of the track.
-// The currently traversed interval grows in place. Only seeks and overlaps
-// need to locate or merge another interval. No seek history is persisted.
+// 重听增加时长但不能补全未听区间。当前区间原地扩展，仅在跳转或重叠时定位或合并其他区间，不保存跳转历史。
 class Coverage {
   private spans: { start: number; end: number }[] = []
   private index = 0
@@ -232,7 +229,7 @@ export class ListeningLog {
     }
   }
 
-  // A missing record is not evidence that a track has gone unplayed.
+  // 缺少记录不能证明从未播放。
   olderThan(ids:string[],days:number,now=Date.now()){
     const cutoff=Math.floor(slot(now)/4)-days
     return ids.filter(id=>{
@@ -271,11 +268,9 @@ export class ListeningLog {
     this.clear(new Set([from]))
   }
 
-  // An event carries only the exact deltas it contributed to the aggregate.
-  // Earlier reports may contain hours with no corresponding detailed entries.
+  // 事件仅携带自身计入汇总的增量，旧报告中的部分收听时长可能没有对应明细。
   adjust(rows: Recordings[], sign: 1 | -1) {
-    // A single track can have years of slots. Check for an empty aggregate once per
-    // affected track, not once for each play removed from that track.
+    // 单曲可含多年时段，每首受影响曲目只查一次汇总是否为空，避免逐次删除时重复检查。
     const touched = new Set<string>()
     for (const { id, title, artist, slots } of rows) {
       let row = this.songs.get(id)
@@ -315,8 +310,7 @@ export class ListeningLog {
     this.cursor = undefined
   }
 
-  // Only account for a moving, acknowledged media clock. Seeking or waking
-  // from sleep must not turn a position jump into hours of listening.
+  // 仅统计已确认且推进中的媒体时钟，防止跳转或唤醒时把位置突变算成长时间收听。
   tick(session: number, position: number, speed: number, at = Date.now()) {
     const current = this.current
     if (!current || session !== current.session || !Number.isFinite(position) || !(speed > 0)) return false
@@ -326,8 +320,7 @@ export class ListeningLog {
     const elapsed = at - previous.at
     const advance = ((position - previous.position) * 1000) / speed
     if (elapsed <= 0 || elapsed > 2500 || advance <= 0 || advance > elapsed + 350) return false
-    // Preserve fractions and short scheduling gaps between IPC deliveries.
-    // Never carry time across a stall, seek, pause or change of session.
+    // 保留 IPC 传递间的小数余量和短调度间隙，卡顿、跳转、暂停或更换会话时禁止结转。
     const available = elapsed + previous.credit
     const ms = Math.min(available, Math.round(advance))
     this.cursor.credit = Math.min(100, available - ms)
@@ -398,7 +391,7 @@ export class ListeningLog {
     const weekdays: number[] = Array(7).fill(0)
     const { step, groups } = groupDays(range)
     const buckets: Bucket[] = groups.map((g) => ({ ...g, ms: 0 }))
-    // Resolve the calendar once for each date shared by many songs.
+    // 多首曲目共用的日期只解析一次。
     const bucketAt = new Uint32Array(daily.length)
     groups.forEach((g, i) => bucketAt.fill(i, g.start - start, g.end - start + 1))
     const weekdayAt = new Uint8Array(daily.length)

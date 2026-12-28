@@ -45,8 +45,7 @@ function webLink(raw?: string) {
   if (url && !url.username && !url.password) return url.href
 }
 
-// Parse untrusted source markup into inert text runs. No source tag, CSS,
-// event handler or embedded image is passed to the renderer.
+// 将不可信标记解析为纯文本片段，禁止向渲染进程透传标签、CSS、事件处理器或内嵌图片。
 export function richComment(raw: string) {
   const input = raw
     .slice(0, 12000)
@@ -112,8 +111,7 @@ export function richComment(raw: string) {
       const name = node.name
       if (name === 'br') return append('\n', marks)
       if (name === 'img') {
-        // 5sing often returns only inline face images, with no alt text.
-        // Keep their identity without loading the supplied image URL.
+        // 5sing 常只返回无替代文本的行内表情，保留其标识但不加载所给图片地址。
         const face = /\/images\/face\/(\d{1,4})\.gif(?:[?#]|$)/i.exec(node.attribs.src || '')
         return inline(node.attribs.alt || (face ? '[表情' + face[1] + ']' : ''), marks)
       }

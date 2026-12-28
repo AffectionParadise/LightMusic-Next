@@ -1,5 +1,4 @@
-// Opt-in, attended test only. The native sampler keeps a short raw BGRA
-// sequence in memory and sends only measurements tagged by desktop present.
+// 仅限显式启用且有人值守的测试。原生采样器在内存暂存短段原始 BGRA，只传出带桌面呈现标记的测量值。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -24,7 +23,7 @@ export function analyseVideo(rows, names) {
     tracks.set(key, track)
     if (time <= track.times.at(-1)) continue
     track.times.push(time)
-    // Peak over a real 100 ms interval, never the inverse of a single gap.
+    // 取真实 100 毫秒区间内的峰值，不能取单次间隔的倒数。
     while (track.times[1] <= time - 100) track.times.shift()
     const span = time - track.times[0]
     if (span >= 100) peakHz = Math.max(peakHz, Math.round((1000 * (track.times.length - 1)) / span))
@@ -37,8 +36,7 @@ export function analyseVideo(rows, names) {
       if (!edge) continue
       const [white, black, green, seam, luma, inner] = edge
       const last = track.values[i]
-      // The HWND can be a frame ahead of the compositor. A moving edge
-      // outside an older surface must not be counted as exposed content.
+      // HWND 可能领先合成器一帧。移到旧表面以外的边缘不能算作内容外露。
       if (!last || coords[i] !== last.coord) track.change[i] = time
       const age = time - track.change[i]
       const kind =

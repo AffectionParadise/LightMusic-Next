@@ -1,4 +1,4 @@
-// Offline cost breakdown. Exercise the production codecs, without Electron, disk I/O or IPC.
+// 离线分析各项开销。验证生产编解码器，排除 Electron、磁盘读写和 IPC。
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -91,7 +91,7 @@ for (const count of [10000, 50000, 100000]) {
   console.log({ count, bytes, medianMs: medians(samples) })
   for (const [key, values] of Object.entries(samples)) record(key, count, values.slice(1))
 
-  // Even with the same total number of IDs, small playlists can take another path.
+  // 即使 ID 总数相同，小歌单也可能走另一条路径。
   const shortLists = Array.from({ length: count / 500 }, (_, i) => ({
     ...lists[0],
     id: 'list' + i,

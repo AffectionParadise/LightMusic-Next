@@ -423,8 +423,7 @@ export function FavoriteTools({
   const { rows, ids, playable, selection, runtime } = useMemo(() => {
     const selection = new Set(selected)
     const rows = selected.length ? v.rows.filter((r) => r.track && selection.has(r.track.id)) : v.rows
-    // The grid loads posters in batches. Toolbar actions use the entire
-    // ordered result or the selected videos, just like the category menu.
+    // 网格分批加载海报，工具栏与分类菜单一样，操作完整有序结果或选中视频。
     const ids = song || video ? rows.flatMap((r) => (r.track ? [r.track.id] : [])) : []
     const playable = ids.filter((id) => favoritePlayable(s.tracks[id]))
     const runtime = video && playable.length === ids.length ? videoRuntime(ids, s.tracks) : ''

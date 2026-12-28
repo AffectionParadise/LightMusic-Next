@@ -1,4 +1,4 @@
-/* Keep the first operation inside Local music, clear of the floating bar. */
+/* 首个操作保留在本地音乐区域内，避开浮动栏。 */
 .guide-wall {
   grid-column: 1 / -1;
   min-width: 0;

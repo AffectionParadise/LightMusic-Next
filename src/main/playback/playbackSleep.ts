@@ -83,7 +83,7 @@ export class PlaybackSleep {
     this.sync()
     if (this.clock.result?.quit && !this.leaving) {
       this.leaving = true
-      // Let the final state reach the output and the current IPC call return.
+      // 让最终状态送达输出端并等待当前 IPC 调用返回。
       setImmediate(() => this.quit())
     }
   }

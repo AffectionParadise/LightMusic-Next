@@ -1,5 +1,4 @@
-// Adapted from LightMusic 3.1 PaletteHelper, FluidHelper and FbmHelper.
-// All time values are in seconds. No animation state lives in the pixel loops.
+// 改编自轻音 3.1 的 PaletteHelper、FluidHelper 和 FbmHelper。时间均以秒计，像素循环不维护动画状态。
 export type RGB = [number, number, number]
 type Sample = [number, number, number, number]
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -57,7 +56,7 @@ export function palette(pixels: Uint8ClampedArray) {
   }
   const ranked = centers.filter((c) => c[3]).sort((a, b) => b[3] - a[3])
   const colors = ranked.map(([r, g, b]): RGB => [Math.round(r), Math.round(g), Math.round(b)])
-  // PaletteHelper.extractPairVisualAppeal ignores tiny accents and borders.
+  // PaletteHelper.extractPairVisualAppeal 忽略细小点缀和边框。
   const total = ranked.reduce((sum, c) => sum + c[3], 0)
   const candidates = ranked
     .map((sample, i) => {
@@ -118,8 +117,7 @@ const srgb = Uint8Array.from({ length: 4097 }, (_, i) => {
 })
 export const linear = (n: number) => (n <= 10.31475 ? n / 3294.6 : ((n / 255 + 0.055) / 1.055) ** 2.4)
 const channel = (v: number) => srgb[Math.round(clamp(v) * 4096)]
-// Warp a continuous field of album colours around a slowly travelling centre.
-// The same field is sampled at every resolution, without random grain.
+// 围绕缓慢移动的中心扭曲连续的封面色场，各分辨率采样同一色场，不叠加随机颗粒。
 export function fluid(pixels: Uint8ClampedArray, w: number, h: number, colors: RGB[], t: number) {
   const points = Array.from({ length: 7 }, (_, i) => {
     const angle = (i * Math.PI) / 3 + 0.28 + t * 0.104
@@ -127,7 +125,7 @@ export function fluid(pixels: Uint8ClampedArray, w: number, h: number, colors: R
     const color = colors[i % colors.length]
     const energy = [0.66, 1.09, 0.42, 0.98, 0.54, 1.14, 0.3][i]
     const peak = Math.max(...color, 1)
-    // Alternate pools of light and shadow even on monochrome artwork.
+    // 单色封面也要交替呈现明暗区域。
     const gain = energy * (0.55 + 118 / Math.max(peak, 60))
     const light = color.map((c) => linear(Math.min(255, (c + 7) * gain)))
     return {
@@ -174,7 +172,7 @@ export function fluid(pixels: Uint8ClampedArray, w: number, h: number, colors: R
   }
 }
 
-// Use a seeded 32-bit lattice in place of the JVM's long arithmetic.
+// 用带种子的 32 位格点计算替代 JVM 长整型运算。
 function noise(x: number, y: number, seed: number) {
   let h = seed ^ Math.imul(x, 0x632be59b) ^ Math.imul(y, 0x85157af5)
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d)

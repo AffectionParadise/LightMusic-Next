@@ -24,8 +24,7 @@ export function makeDeck(ctx: AudioContext, el: HTMLVideoElement, output: AudioN
 }
 type Deck = ReturnType<typeof makeDeck>
 
-// Insert the blend bus only while both decks are in use. In every other
-// mode the original signal path stays bit-for-bit free of mix processing.
+// 仅双台同时使用时插入混音总线，其他模式保留逐位一致的原信号。
 export function smartBlend(
   ctx: AudioContext,
   output: AudioNode,
@@ -162,7 +161,7 @@ export function smartBlend(
     after = next.el
   const set = (v: AudioParam, target: number) => v.setTargetAtTime(target, ctx.currentTime, 0.015)
   const speed = (el: HTMLMediaElement, v: number) => {
-    // Repeated tiny writes reset portions of Chromium's time stretcher.
+    // 频繁微调会重置 Chromium 的部分变速处理。
     if (Math.abs(el.playbackRate - v) > (v === 1 ? 0.0001 : 0.002)) el.playbackRate = v
   }
   function reset(deck: Deck, gain: number) {
@@ -209,7 +208,7 @@ export function smartBlend(
     const elapsed = clockA(now, before.currentTime, before.playbackRate) - plan.exit
     const incoming = clockB(now, after.currentTime, after.playbackRate)
     const t = before.ended || restoring >= 0 ? 1 : clamp(elapsed / plan.seconds, 0, 1)
-    // Do not switch title and progress while B's pickup is still silent.
+    // B 台弱起仍静音时不切换标题和进度。
     const handover = 0.5 * (plan.seconds + (plan.lead ?? 0))
     if ((before.ended || elapsed >= handover) && !requested) {
       requested = true
@@ -245,8 +244,7 @@ export function smartBlend(
     }
     const f = mixFrame(plan, t)
     const drift = incoming - plan.entry - elapsed * plan.rate
-    // A delayed play() can leave a constant phase offset even when both
-    // streams are healthy. Never rewind an audible deck just to chase phase.
+    // 播放启动延迟可能留下固定相位差，禁止为追赶相位倒退正在发声的播放台。
     if (after.currentTime === previousTime && !promoted) {
       if (stalledSince < 0) stalledSince = ctx.currentTime
       if (ctx.currentTime - stalledSince > 0.35) return finish('stalled')
@@ -289,8 +287,7 @@ export function smartBlend(
         update()
       }
       const target = plan.entry + (before.currentTime - plan.exit) * plan.rate
-      // A slow play() may start a fraction of a beat late. Reposition once,
-      // only under mute and with explicit intro trimming or verified silence.
+      // 启动稍慢可能错过部分节拍，仅静音且明确裁剪前奏或确认无声时重新定位一次。
       if (
         tempo &&
         target - after.currentTime > 0.065 &&

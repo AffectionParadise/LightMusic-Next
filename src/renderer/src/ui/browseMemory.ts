@@ -21,7 +21,7 @@ function flush() {
     if (rows.size) localStorage.setItem(storageKey, JSON.stringify([...rows.values()]))
     else localStorage.removeItem(storageKey)
     dirty = false
-  } catch { /* Storage unavailable. Keep this session usable. */ }
+  } catch { /* 存储不可用时保留本次会话功能。 */ }
 }
 function schedule() {
   dirty = true
@@ -32,14 +32,13 @@ function sessionResult(key: string, prefs: Prefs) {
 }
 export function configureMemory(s: State) {
   if (!prefs) {
-    try { rows = readMemory(localStorage.getItem(storageKey)) } catch { /* New profile. */ }
+    try { rows = readMemory(localStorage.getItem(storageKey)) } catch { /* 新用户资料。 */ }
     window.addEventListener('pagehide', flush)
     window.addEventListener('beforeunload', flush)
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
   }
   const next = s.prefs
-  // The picker has stricter privacy than general browsing, even when
-  // private browsing is disabled. Also reject late saves on unmount.
+  // 即使关闭隐私浏览，选择器也有更严的隐私要求。卸载时拒绝迟到的保存。
   const enabled = next.wallRemember && !privateMode(s) && !s.privateTrack
   if (!enabled && (covers || !prefs)) clearMemory('wall.')
   covers = enabled
@@ -57,7 +56,7 @@ export function configureMemory(s: State) {
     flush()
   }
   if (!prefs && !next.rememberLibraryPage && next.fixedPage) {
-    // A fixed start overrides the saved tab for this launch only.
+    // 固定启动位置仅本次覆盖已保存标签。
     const tabs = startupChoices(next.fixedPage)
     if (tabs?.items.some(([id]) => id === next.fixedSection)) session.set('tab:' + tabs.key, next.fixedSection)
   }
@@ -95,8 +94,7 @@ export function choice<T extends string>(kind: MemoryKind, key: string, allowed:
   return allowed.find((id) => id === recall(kind, key)) ?? fallback
 }
 
-// Only persist user changes. Mounting a page, clearing memory or leaving
-// private mode must never silently write all the current controls back.
+// 仅持久化用户改动。挂载页面、清空记忆或退出隐私模式时不得静默写回所有当前控件。
 export function useRecord(kind: MemoryKind, key: string, value: string, active = true) {
   const previous = useRef({ key, value, active })
   useLayoutEffect(() => {

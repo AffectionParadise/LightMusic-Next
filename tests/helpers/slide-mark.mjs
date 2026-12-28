@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Seek the actual CSS transitions. This distinguishes a translating surface from
-// two stationary buttons cross-fading, even when Chromium drops rendered frames.
+// 定位实际 CSS 过渡进度。即使 Chromium 丢帧，也可区分表面平移与两个静止按钮交叉淡化。
 export async function checkSlide(group, target, { animated = true, stable = false } = {}) {
   const result = await group.evaluate(async (row, selector) => {
     const mark = row.querySelector(':scope > .slide-mark')

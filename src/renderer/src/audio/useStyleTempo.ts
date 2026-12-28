@@ -30,8 +30,7 @@ export function useStyleTempo(s: State, main: boolean) {
   const { limit, seconds } = s.prefs.foliaDisplay.director?.detection ?? tempoDefaults
   const track = active(s)
   const id = track?.id
-  // Let the main decoder establish the actual route and duration first.
-  // A provider-owned player has a clock, but never exposes audio bytes.
+  // 等主解码器确认实际路由和时长。音源自带播放器只提供时钟，不提供音频字节。
   const provider = !!s.mePlayback
   const opening = !!track?.source && s.playing && !provider && s.startedSession !== session
   useEffect(() => {

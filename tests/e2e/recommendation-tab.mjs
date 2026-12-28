@@ -1,4 +1,4 @@
-// The current tab stays pinned when the header overflows.
+// 页头溢出时固定当前标签。
 export async function recommendationTab(page, name) {
   const nav = page.locator('.browse-nav:visible')
   const tab = nav.getByRole('button', { name, exact: true })

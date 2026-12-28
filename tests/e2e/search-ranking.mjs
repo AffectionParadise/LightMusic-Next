@@ -1,4 +1,4 @@
-// Real preload, IPC, provider decoding, renderer and hit testing with fixed responses.
+// 用固定响应验证真实预加载、IPC、来源解码、渲染和命中。
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'

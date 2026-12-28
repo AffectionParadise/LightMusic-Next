@@ -43,8 +43,7 @@ const reopenReasons: Record<OutputReopen['reason'], [string, string]> = {
   backpressure: ['输出缓冲积压', 'Output backlog']
 }
 
-// Keep only the current track's last 30 observations. Poll only while the
-// settings panel is mounted, and never queue overlapping IPC requests.
+// 只保留当前曲目最近 30 次观测。仅在设置面板挂载时轮询，跨进程请求不重叠排队。
 function useSamples(key: string) {
   const [sample, update] = useState<Sample>({ history: [] })
   useEffect(() => {
@@ -56,7 +55,7 @@ function useSamples(key: string) {
       try {
         metrics = JSON.parse(await window.light.send({ type: 'streamMetrics' }))
       } catch {
-        /* The audio session can close before the view. */
+        /* 音频会话可能早于视图关闭。 */
       }
       if (closed) return
       history = [...history.slice(-29), Math.max(0, engine.buffered)]
@@ -403,7 +402,7 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
       en,
       metrics
     )
-    // Allowlisted fields only. Skip device labels, titles, paths, URLs and raw errors.
+    // 只使用允许的字段，排除设备名、标题、路径、网址及原始错误。
     showReport(
       [
         version,

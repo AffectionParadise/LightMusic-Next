@@ -1,8 +1,7 @@
 import { regularDefaults } from '../../../../shared/regularAppearance'
 import { lyricPosition, type Band } from '../../../../core/lyricReading'
 
-// Absolute layout coordinates ignore the current spring, glyph lift and
-// scale. offsetParent also handles ruby text and nested Latin word groups.
+// 绝对布局坐标忽略实时弹簧、字形抬升和缩放。offsetParent 也适用注音与嵌套拉丁词组。
 function band(el: HTMLElement, list: HTMLElement): Band {
   let top = 0
   for (let node: HTMLElement | null = el; node && node !== list; node = node.offsetParent as HTMLElement | null)
@@ -17,8 +16,7 @@ function currentBand(primary: HTMLElement, list: HTMLElement, body: Band) {
   row.toggleAttribute('data-overflow-cue', wrapped)
   if (!wrapped) return body
   const word = primary.querySelector<HTMLElement>('.word[data-front]')
-  // The first visual line is the only known entry point for untimed text
-  // or an upcoming part whose words have not mounted yet.
+  // 无时标文字或尚未挂载逐词内容的下一段只能从首个可见行定位。
   return word ? band(word, list) : { top: body.top, bottom: body.top + lineHeight }
 }
 
@@ -36,19 +34,18 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   } else {
     row.removeAttribute('data-overflow-cue')
     last.removeAttribute('data-overflow-cue')
-    // Protect the whole cue from the fade if its translation can fit.
+    // 能容纳翻译时保护整句，避免被渐隐遮住。
     if (start === end && height <= 220 && start.nextElementSibling) {
       const group = band(start.parentElement!, list)
       if (group.bottom - group.top <= height - 4) tail = group
     }
   }
-  // Do not sacrifice the current phrase to an upcoming duet that cannot
-  // fit even without fading. Once it starts the new voice takes precedence.
+  // 下一段合唱即使去掉渐隐也放不下时，先保留当前乐句，新声部唱起后再优先展示。
   if (upcoming && tail.bottom - first.top > height) tail = first
   const duet = row.hasAttribute('data-singer')
   const anchor = (duet ? look.duetAnchor : look.anchor) / 100
   const preferred = row.offsetTop + row.offsetHeight / 2 - height * anchor
-  // Leave sufficient room for the active cue, even at extreme positions.
+  // 即使处于极端位置也为当前句留足空间。
   const margin = Math.min(0.23, anchor, 1 - anchor, look.spacious ? 0.19 : 1)
   const { scroll, fade } = lyricPosition(height, preferred, first, tail, margin)
   const tight = tail.bottom - first.top > height * 0.5 ||
@@ -59,8 +56,7 @@ export function positionLyrics(list: HTMLElement, row: HTMLElement, last: HTMLEl
   list.scrollTop = scroll
 }
 
-// Arrow navigation is local to the reader. Hidden spacers and duplicate
-// timestamp buttons never become stops in the roving sequence.
+// 方向键仅在阅读器内导航，跳过隐藏占位和重复时间戳按钮。
 export function moveReadingFocus(list: HTMLElement, key: string) {
   const bodies = Array.from(list.querySelectorAll<HTMLElement>('.line:not([data-wait]) > .line-body'))
   if (!bodies.length) return

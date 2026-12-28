@@ -5,8 +5,7 @@ type Row = Record<string, unknown>
 const number = (v: unknown) =>
   typeof v === 'number' ? v : typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v.trim()) ? Number(v) : NaN
 
-// Read only named musical timestamps. A search match, an audio peak and an
-// arbitrary playable_range have different semantics even if the times coincide.
+// 只读含义明确的音乐时间点。搜索命中、音频峰值与任意 playable_range 即使时间相同也含义不同。
 export function sectionFields(source: string | undefined, row: Row, duration: number) {
   const found: SongSection[] = []
   function add(kind: SongSection['kind'], start: unknown, end?: unknown, length?: unknown, unit = 1000) {
@@ -38,8 +37,7 @@ export function sectionFields(source: string | undefined, row: Row, duration: nu
     )
   }
   if (source === 'KW') {
-    // The two refrain offsets share a container with unrelated billing
-    // fields. No access or quality decisions are derived from this record.
+    // 两个副歌偏移与计费字段共用容器，此记录不参与权限和音质判断。
     const v = obj(row.payInfo)
     add('chorus', v.refrain_start, v.refrain_end)
   }

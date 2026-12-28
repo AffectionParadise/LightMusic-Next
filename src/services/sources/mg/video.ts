@@ -114,7 +114,7 @@ export const miguChannel = {
   os: 'Android 10'
 }
 
-// A rate format is an input to the official MV service, never the media URL.
+// 码率格式是官方 MV 接口的输入，不能当作媒体地址。
 export async function miguVideoUrl(video: Local, quality: number, purpose: Purpose, signal: AbortSignal) {
   const { t, item } = await detail(video, purpose, signal)
   const formats = rowsOf(t.rateFormats)
@@ -167,8 +167,7 @@ async function requestRendition(t: Row, row: Row, purpose: Purpose, signal: Abor
     (reply.mvContentId == null || reply.mvContentId === t.contentId) &&
       (reply.mvCopyrightId == null || reply.mvCopyrightId === t.copyrightId)
   )
-  // Only this rendition-specific login notice allows an independent request
-  // for the same video's public HQ/PQ. Never downgrade an access denial.
+  // 仅此特定版本的登录提示允许独立请求同一视频公开的 HQ/PQ，明确拒绝时禁止降级。
   if (
     row.formatType === 'SQ' &&
     String(reply.code) === '000001' &&
@@ -197,7 +196,7 @@ async function requestRendition(t: Row, row: Row, purpose: Purpose, signal: Abor
       url.pathname.endsWith('.m3u8') &&
       url.href.length <= 4096
   )
-  // This CDN also serves the advertised HTTP :8080 playlist over standard TLS.
+  // 此 CDN 在标准 TLS 端口也提供所标 HTTP 8080 端口的同一份播放列表。
   if (url.protocol === 'http:' && url.port === '8080') {
     url.protocol = 'https:'
     url.port = ''

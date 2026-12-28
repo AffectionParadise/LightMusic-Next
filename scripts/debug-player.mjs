@@ -19,8 +19,7 @@ import { resolveConfig } from 'electron-vite'
 import { Worker, workerData, isMainThread } from 'node:worker_threads'
 import { once } from 'node:events'
 
-// Rollup walks the entire Lucide barrel before tree-shaking. Resolve only
-// static, named imports for the snapshot, without editing application maps.
+// Rollup 剔除未使用代码前会遍历 Lucide 的全部导出，快照仅解析静态具名导入，保留应用映射。
 function snapshotIcons() {
   const modules = new Map()
   let catalog
@@ -51,7 +50,7 @@ function snapshotIcons() {
       if (!imports?.length || imports.some((node) => node.type !== 'ImportDeclaration')) return
       const names = imports.flatMap((node) => node.specifiers.map((s) => s.imported?.name))
       const icons = await (catalog ??= exportsOf(this, importer))
-      // Namespace, utilities, or an unfamiliar package layout: use Vite unchanged.
+      // 命名空间、工具函数和未知包结构沿用 Vite 默认解析。
       if (!names.length || !names.every((name) => name && icons?.has(name))) return
       const keys = [...new Set(names)].sort()
       const id = '\0snapshot-icons:' + keys.join(',')
@@ -65,9 +64,7 @@ function snapshotIcons() {
   }
 }
 
-// Resolve with the same presets and mode as electron-vite build. The
-// renderer and main process have independent output trees. Isolate Vite's
-// process-wide flags and keep preload with main to bound peak memory.
+// 沿用 electron-vite build 的预设与模式。主进程和渲染进程分开输出，隔离 Vite 全局标志。预加载随主进程构建，限制内存峰值。
 async function compile(outDir, targets) {
   process.env.NODE_ENV_ELECTRON_VITE = 'production'
   const { config } = await resolveConfig(
@@ -99,8 +96,7 @@ async function compilePlayer(outDir) {
   }
 }
 
-// Keep the Vite module graph and its workers out of the app's JS debugger.
-// Only this compiler process opts out. Electron still inherits auto-attach.
+// 仅编译进程退出自动附加，避免应用调试器加载 Vite 模块图和工作线程，Electron 仍可自动附加。
 if (import.meta.main && process.send && process.argv[2] === '--compile') {
   const stop = () => process.exit(1)
   process.once('disconnect', stop)
@@ -122,16 +118,14 @@ async function buildSnapshot(outDir) {
   if (code !== 0) throw new Error('调试快照构建失败 ' + code)
 }
 
-// A cache hit still gets private files. Maps are relative to an output tree
-// of the same depth, never to a shared out/ or a previous running session.
+// 命中缓存也使用私有文件。源码映射依赖同深度输出目录，避免引用共享 out/ 或上一会话。
 function fingerprint(env) {
   const hash = createHash('sha256')
   const feed = (data) => hash.update(String(data.length) + ':').update(data)
   function add(path, entry) {
     feed(path)
     if (!entry && !existsSync(path)) return feed('missing')
-    // Keep hashing file contents, including links. Avoid two extra file
-    // system lookups per source and asset on both sides of a cold build.
+    // 文件和链接仍按内容计算摘要，减少冷构建前后每个源文件和资源的两次额外查询。
     const info = !entry || entry.isSymbolicLink() ? statSync(path) : entry
     if (info.isDirectory()) {
       const children = readdirSync(path, { withFileTypes: true })
@@ -156,7 +150,7 @@ function fingerprint(env) {
     '.env.production.local'
   ])
     add(path)
-  // electron-vite sets NODE_ENV to production even when the caller did not.
+  // 调用方未设置 NODE_ENV 时，electron-vite 也会设为 production。
   for (const key of Object.keys(env).sort()) {
     if (/^(?:VITE_|(?:MAIN|PRELOAD|RENDERER)_VITE_|ELECTRON_VITE_)/.test(key))
       feed(JSON.stringify([key, env[key]]))
@@ -175,13 +169,13 @@ export async function buildPlayer(outDir) {
       console.log('轻音调试快照复用已有构建')
       return
     } catch (e) {
-      // A concurrent launch may have retired this generation.
+      // 并发启动可能已淘汰这一代缓存。
       if (e.code !== 'ENOENT') throw e
     }
   }
   console.log('正在构建轻音主进程、预加载脚本和界面…')
   await buildSnapshot(outDir)
-  // Edits during a build must never poison the next F5.
+  // 构建期间的编辑不能影响下次 F5 使用的缓存。
   if (key !== fingerprint(env)) return
   mkdirSync(cache, { recursive: true })
   const staging = mkdtempSync(join(cache, 'writing-'))
@@ -194,8 +188,7 @@ export async function buildPlayer(outDir) {
     if (existsSync(staging) && realpathSync(staging) === staging)
       rmSync(staging, { recursive: true, force: true })
   }
-  // Keep the previous generation for an immediate branch switch. Never
-  // prune an in-progress writer or another launcher's private snapshot.
+  // 保留上一代以便立即切换分支，跳过写入中的缓存和其他启动器的私有快照。
   const older = readdirSync(cache).filter((name) => /^[0-9a-f]{64}$/.test(name) && name !== key)
   if (older.length > 1) {
     try {
@@ -206,7 +199,7 @@ export async function buildPlayer(outDir) {
       for (const { path } of dated.sort((a, b) => b.time - a.time).slice(1))
         if (realpathSync(path) === path) rmSync(path, { recursive: true, force: true })
     } catch {
-      /* Another snapshot is using or retiring this cache. */
+      /* 其他快照正在使用或清理这份缓存。 */
     }
   }
 }

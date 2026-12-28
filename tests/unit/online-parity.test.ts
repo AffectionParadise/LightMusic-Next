@@ -16,9 +16,8 @@ import { remoteTrack } from '../../src/services/media/remote'
 import { stream, lyrics, qualityLabel } from '../../src/services/online'
 import { NotAvailable, resolveMedia } from '../../src/services/media/mediaSources'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
-// This suite writes the literal ID3-Synthetic-Fixture-Only bytes. Model the
-// writer's invalid-media result instead of launching an unbuilt metadata.js.
-// Real worker round trips and module startup retries have separate coverage.
+// 本套件写入字面字节 ID3-Synthetic-Fixture-Only。模拟写入器的无效媒体结果，避免启动未构建的
+// metadata.js。真实线程往返和模块启动重试另有覆盖。
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 const signal = new AbortController().signal
 const audio = Buffer.from('ID3-Synthetic-Fixture-Only')

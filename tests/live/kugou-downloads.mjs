@@ -1,4 +1,4 @@
-// Public samples only. No playback cache, third-party resolver or persistent media.
+// 仅用公开样本，无播放缓存、第三方解析或媒体持久化。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { parseBuffer } from 'music-metadata'

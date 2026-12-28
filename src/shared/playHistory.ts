@@ -6,11 +6,11 @@ export type HistoryEvent = {
   id: string
   title: string
   artist: string
-  /** Current report credit, when it differs from the historical snapshot. */
+  /** 与历史快照不同时记录当前报告署名。 */
   reportArtist?: string
   album: string
   source: string
-  /** Badge only. Account identifiers and local partition keys stay in the main process. */
+  /** 仅用于徽标，账号标识和本地分区键留在主进程。 */
   accountKind?: 'current' | 'device' | 'guest' | 'offline'
   list?: string
   origin?: string
@@ -20,22 +20,22 @@ export type HistoryEvent = {
   started: number
   updated: number
   duration: number
-  // Older snapshots may not establish whether playback began at zero.
+  // 旧快照可能无法证明从零开始播放。
   start?: number
   position: number
   ms: number
-  // Media seconds actually traversed, separate from wall time and the playhead.
+  // 实际走过的媒体秒数，区别于现实耗时和播放头位置。
   covered: number
   end: HistoryEnd
   resume?: 'finished' | 'hidden' | 'reset'
   slots: Record<number, number>
 }
 
-// Decide boundaries on the complete retained timeline, before filtering by date or selection.
+// 在完整留存时间轴上划定边界，再按日期或选择过滤。
 export const separateSessions = (newer: HistoryEvent, older: HistoryEvent) =>
   newer.started - older.updated > 1800000 || newer.started < older.started
 
-// The renderer identifies events and optional slot boundaries. It never supplies report totals.
+// 渲染进程只标识事件和可选时段边界，禁止提供报告汇总值。
 export const historyBatchLimit = 200000
 export type HistoryScope = { keys: string[]; slots?: number[] }
 export function validHistoryScope(raw: unknown): raw is HistoryScope {

@@ -20,8 +20,7 @@ import { buildPlayer } from './debug-player.mjs'
 import { prepareAssets, prepareStage } from './debug-folia.mjs'
 import { buildFolia } from './folia.mjs'
 
-// Chromium holds the Windows profile lock open with writes denied. Merely
-// finding a lockfile is not evidence of a live instance after a crash.
+// Chromium 在 Windows 上保持资料锁并禁止写入。崩溃后仅凭锁文件存在无法判断实例仍在运行。
 function profileBusy(profile) {
   try {
     closeSync(openSync(join(profile, 'lockfile'), 'r+'))
@@ -53,8 +52,7 @@ function removeSnapshot(dir) {
   }
 }
 
-// Stopping F5 can terminate the launcher without running finally. Only reclaim
-// marked snapshots whose Electron process has definitely exited.
+// 停止 F5 可能直接终止启动器，跳过 finally。只回收带标记且确认 Electron 已退出的快照。
 function reclaimSnapshots(parent) {
   for (const item of readdirSync(parent, { withFileTypes: true })) {
     if (!item.isDirectory() || !/^session-[a-zA-Z0-9]{6}$/.test(item.name)) continue
@@ -68,13 +66,12 @@ function reclaimSnapshots(parent) {
         if (error.code === 'ESRCH') removeSnapshot(dir)
       }
     } catch {
-      // Unmarked, locked or concurrently removed. Leave it alone.
+      // 缺少标记、仍被锁定或已被并发清理时保持原状。
     }
   }
 }
 
-// Build from the workspace so the maps point back to the files open in VS Code.
-// Each Electron process owns its output, including workers loaded later on demand.
+// 从工作区编译，让源码映射指向 VS Code 打开的文件。每个 Electron 进程独享输出，含后续按需加载的工作线程。
 export async function withSnapshot(run, { deferFolia = false } = {}) {
   const started = performance.now()
   const parent = join(realpathSync('.'), '.scratch', 'debug-snapshots')
@@ -105,9 +102,7 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
   }
 }
 
-// A transient artwork worker can exit as js-debug is attaching to it,
-// leaving Page.waitForDebugger pending on the main page. Inspect targets
-// without attaching, and wait for two quiet samples after App requested state.
+// 封面线程可能在调试器附加时退出，导致主页面一直等待 Page.waitForDebugger。仅观察目标，等 App 请求状态后连续两次采样稳定。
 async function rendererQuiet(dir, port, signal) {
   const host = '127.0.0.1:' + port
   const version = await fetch('http://' + host + '/json/version', { signal, redirect: 'error' })

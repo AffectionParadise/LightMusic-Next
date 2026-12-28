@@ -1,4 +1,4 @@
-// Anonymous catalogue test. --media additionally probes the first 8 KiB via the native adapters.
+// 匿名目录测试。传入 --media 额外通过原生适配器探测前 8 KiB。
 import { createServer } from 'vite'
 
 const server = await createServer({

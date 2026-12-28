@@ -820,7 +820,7 @@
     animation: none;
   }
 }
-/* At the minimum window size and high zoom, preserve space for at least one complete row. */
+/* 最小窗口高缩放时至少保留一整行。 */
 @media (max-height: 445px) {
   main:not(.full):has(.account-content:not([hidden])) {
     & > header {

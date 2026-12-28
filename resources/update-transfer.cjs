@@ -45,8 +45,7 @@ async function incremental(cache, manifest, url, request, signal) {
   return plan(bytes, manifest, prior.blocks)
 }
 
-// Keep one partial, keyed by the authenticated installer digest. Never execute files
-// from the profile. Stage an exclusive copy and verify it through the normal updater.
+// 以已认证的安装包摘要为键，仅保留一份断点文件。禁止在资料目录直接执行，须单独复制到暂存区并交给更新器校验。
 async function transfer(target, m, url, mapUrl, request, progress, options) {
   const { cache, signal: cancel } = options
   const signal = cancel
@@ -159,7 +158,7 @@ async function transfer(target, m, url, mapUrl, request, progress, options) {
     } catch (error) {
       signal.throwIfAborted()
       if (!delta && !prefix) throw error
-      // An ignored Range, a stale prefix or an unusable base must not break full updates.
+      // 服务器忽略 Range、前缀过期或基准包不可用时，仍须支持完整更新。
       if (
         error.code === 'ENOSPC' ||
         (prefix && !['分段响应无效', '更新包校验失败', '响应超限'].includes(error.message))

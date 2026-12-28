@@ -1,4 +1,4 @@
-/* The app setting and the system preference also apply to ::details-content,
+/* 全局减少动效规则不覆盖详情内容伪元素，此处也须遵守应用与系统偏好。 */
    which isn't covered by the global ".reduce *" rule. */
 :root {
   --disclosure-time: 220ms;
@@ -15,7 +15,7 @@
   }
 }
 
-/* Keep both gutters inside the animated slot. A closed row occupies only
+/* 两侧留白放在动画槽内。关闭时仅占摘要高度，即使正文从行内文字或表单开始。 */
    its summary, even when the body starts with inline text or a form. */
 details,
 .setting-lesson,
@@ -51,7 +51,10 @@ details[open]::details-content,
   block-size: auto;
   opacity: 1;
 }
-/* The native toggle event runs after the slot starts closing. Hiding it on
+/*
+ * 原生切换事件晚于槽位开始关闭，独立计时隐藏可能让后续 React 过渡在清理前冻结。
+ * 统一由 Disclosure 管理高度、交互禁用和正文移除。
+ */
    its own timer can freeze the later React transition before cleanup. Here
    Disclosure owns the height, inert state and removal of the entire body. */
 details:is(.nc-details, :has(> .reply-toggle))::details-content {
@@ -68,7 +71,7 @@ details:is(.nc-details, :has(> .reply-toggle))::details-content {
   }
 }
 
-/* Only reveal the extra lines. The part already being read stays visible. */
+/* 仅展开新增行，已在阅读的部分保持可见。 */
 .foldable-text {
   interpolate-size: allow-keywords;
   max-height: max-content;
@@ -79,7 +82,7 @@ details:is(.nc-details, :has(> .reply-toggle))::details-content {
   max-height: var(--preview-height);
 }
 
-/* Reserve enough room for either label, including the longer translations. */
+/* 按两种标签中较长者预留空间，兼顾长译文。 */
 .disclosure-label {
   display: inline-grid;
   overflow: clip;
@@ -122,7 +125,7 @@ details > summary,
 details > summary > :is(svg, .control-icon) {
   flex: none;
 }
-/* Short inline actions should not take up a whole settings row. */
+/* 短行内操作不应占据整行设置。 */
 :where(.comment-panel, .kg-extras, .caption-edit, .decision-lyrics) details,
 details:where(.engine-diagnostics) {
   --summary-inset: 8px;
@@ -144,7 +147,7 @@ details:where(.engine-diagnostics) > summary {
     background: color-mix(in srgb, var(--accent) 12%, var(--hover));
   }
 }
-/* Keep the trailing chevron on rows that already provide one. */
+/* 已有尾部箭头的行保留原箭头。 */
 details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before,
 .setting-lesson .link::before {
   content: '';
@@ -155,7 +158,7 @@ details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before,
   margin-inline: 2px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
-  /* Keep the visible corner centred around the pivot in both states. */
+  /* 两种状态下可见尖角均围绕旋转中心对齐。 */
   transform: translate(-20%, -20%);
   rotate: -45deg;
   transition:
@@ -176,7 +179,7 @@ details[open] > summary > svg.lucide-chevron-down {
   rotate: 180deg;
 }
 
-/* The absolute extent is a floor, not padding added below every form. */
+/* 绝对范围仅规定下限，不给每个表单增加底部留白。 */
 [data-disclosure-viewport] {
   position: relative;
   overflow-anchor: none;
@@ -198,7 +201,7 @@ details[open] > summary > svg.lucide-chevron-down {
   --disclosure-fade: 0s;
 }
 
-/* Only these small, transient groups change size. Virtual rows stay mounted. */
+/* 仅这些小型临时分组改变尺寸，虚拟行保持挂载。 */
 .reveal-block,
 .action-switch {
   min-width: 0;
@@ -249,7 +252,7 @@ details[open] > summary > svg.lucide-chevron-down {
   display: grid;
   align-items: start;
 }
-/* Absolute exit faces must not extend the panel's scroll range. */
+/* 绝对定位的退出面不能扩大面板滚动范围。 */
 [data-disclosure-viewport] .action-switch:has(> [inert]) {
   overflow: clip;
   overflow-clip-margin: 4px;

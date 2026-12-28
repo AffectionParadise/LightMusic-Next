@@ -1,4 +1,4 @@
-// Run from the built app root. Only the model and generated diagnostic signals are read.
+// 在已构建应用根目录运行，仅读取模型与生成的诊断信号。
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -14,8 +14,7 @@ const bundle = buildSync({
 })
 const { stemWindow, windowSamples, rate, overlap } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 
-// Deterministic, untuned probes. Each reference exists before the sum is formed.
-// A short tail exercises the actual reflected context and the final crossfade.
+// 使用未调参的确定性探针。各参考信号先于混合生成。用短尾段验证实际反射上下文和最后的交叉淡化。
 const frames = rate * 12 + 4017
 const stereo = () => new Float32Array(2 * frames)
 const refs = Array.from({ length: 4 }, stereo)
@@ -74,8 +73,8 @@ function score(ref, estimate) {
   return 10 * Math.log10(projected / (bb - b * b / ref.length - projected))
 }
 
-// Drive the same compiled native utility as Electron, including model verification,
-// stereo tensor layout, residual and trimming. Adapt only Electron's message port.
+// 驱动与 Electron 相同的已编译原生工具，含模型验证、立体声张量布局、残差和裁剪。仅适配
+// Electron 消息端口。
 const port = new EventEmitter()
 port.postMessage = data => port.emit('response', data)
 process.parentPort = port

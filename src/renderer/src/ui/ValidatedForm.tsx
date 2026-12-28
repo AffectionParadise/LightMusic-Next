@@ -2,13 +2,11 @@ import type { ComponentPropsWithoutRef } from 'react'
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
-// Chromium also generates validation tooltips for standalone number inputs.
-// Give local drafts a non-submitting form owner, retaining native spinbutton
-// semantics, valueAsNumber and validity without joining a surrounding form.
+// Chromium 对独立数字输入也生成原生提示。给本地草稿单独分配不提交的表单，保留数字框语义、
+// 数值读取和有效性，避免加入外层表单。
 export const numberDraftForm = 'lm-number-drafts'
 
-// Keep Chromium's constraint checks, but use the app language and never
-// include the field value (which may be a password or token) in a hint.
+// 沿用原生约束检查，提示使用应用语言，绝不包含可能为密码或令牌的字段值。
 export function validationHint(field: Element) {
   const view = field.ownerDocument.defaultView
   if (!view) return
@@ -21,8 +19,7 @@ export function validationHint(field: Element) {
     return
   if (!field.willValidate || field.validity.valid) return
   const form = field.form
-  // Leave inline validation to forms that explicitly opted out. Controls
-  // supplied by extensions can live outside our form or in a PiP document.
+  // 显式退出共享校验的表单自行处理行内错误，扩展控件可能位于表单外或画中画文档中。
   if (form?.noValidate && form.id !== numberDraftForm && !form.dataset.validation) return
   const language = form?.dataset.validation || field.closest<HTMLElement>('[lang]')?.lang
   const en = language?.startsWith('en')
@@ -56,7 +53,7 @@ export function ValidatedForm({ en, onSubmit, ...props }: Props) {
         if (!field) return onSubmit?.(event)
         event.preventDefault()
         field.focus()
-        // Dispatch invalid for Hints on the first error only, without a native bubble.
+        // 仅首个错误派发无效事件给共享提示，不显示原生气泡。
         field.checkValidity()
       }}
     />

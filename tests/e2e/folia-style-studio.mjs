@@ -1,4 +1,4 @@
-// Run against a built app. All edits, audio and saved settings stay in the test profile.
+// 在构建出的应用上运行，编辑、音频和已保存设置均限于测试资料。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -74,8 +74,7 @@ async function edit(page) {
 
   await open('tune')
   const words = controls.getByLabel('着色词语', { exact: true })
-  // Drop the transient preview notification. Saving must still collect the
-  // current text from the inspector, just like an uncommitted numeric edit.
+  // 丢弃临时预览通知。保存仍须像处理未提交数字一样从检查器读取当前文本。
   await words.evaluate(() => {
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (message, ...rest) {

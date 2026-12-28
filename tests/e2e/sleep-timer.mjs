@@ -21,8 +21,7 @@ export async function testHiddenTimerExit({ app, w, read, send }) {
   console.log('PASS paused and hidden in tray, process exited at the deadline')
 }
 
-// Tap the actual master output before Electron's mute switch. Both synthetic
-// sources have constant amplitude, so a second deck is observable by frequency.
+// 在 Electron 静音开关之前采样真实主输出。两路合成信号均为恒定振幅，可按频率识别第二路。
 export function observeTimerOutput() {
   const connect = AudioNode.prototype.connect
   window.timerAudio = []

@@ -1,5 +1,5 @@
 import { recommendationTab } from '../e2e/recommendation-tab.mjs'
-// Run after npm run build. Public catalogue, temporary library, muted output.
+// 在 npm run build 后用公开目录、临时曲库和静音输出运行。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -72,8 +72,7 @@ try {
     check((v) => v.id === id && v.current && v.playing && v.clock > start + 0.6 && v.peak > 0)
   const stall = process.argv.includes('--stall-first')
   if (stall) {
-    // Stall exactly one manifest up to the app's own cancellation. Every
-    // successful playlist, TS segment and audio sample still comes from XM.
+    // 只挂起一份清单直到应用自行取消。成功的播放列表、TS 分片和音频样本均须来自 XM。
     await app.evaluate(() => {
       const original = globalThis.fetch
       globalThis.fetch = async (input, options) => {

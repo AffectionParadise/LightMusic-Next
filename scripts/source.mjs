@@ -610,7 +610,7 @@ const entries = [
   'docs/updating.md'
 ]
 
-// Both the archive writer and offline documentation check use this exact allowlist.
+// 归档写入和文档离线检查共用同一份允许清单。
 export function sourceFiles() {
   checkModInventory()
   const files = new Set()

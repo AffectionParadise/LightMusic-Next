@@ -1,5 +1,5 @@
-// Opt in with node tests/live/folium-online.mjs [KW NC ...]. Native
-// non-musical recordings only. Never redirect media or borrow a login.
+// 按需运行 node tests/live/folium-online.mjs [KW NC ...]。只用来源原生非音乐录音，
+// 不重定向媒体或借用登录。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,8 +26,7 @@ async function checkCatalogue(ctx, source) {
       const data = await window.light.discover('newAlbum', '', 1, source)
       return { items: data.items.length, songs: data.songs.length }
     }
-    // Forum rows are metadata, not proof of an approved test recording.
-    // Don't follow an arbitrary post or use music as a calibration signal.
+    // 论坛条目仅提供元数据，不能证明测试录音已获许可。禁止随意跟进帖子或使用音乐校准。
     let rows = 0
     try {
       for (const term of ['正弦波', '节拍器']) rows += (await window.light.search(term, source, 1)).length
@@ -169,8 +168,7 @@ async function lookup(page, name, app) {
   return sample.find(page, info, { albumPage: source === 'QQ' ? 2 : 0 })
 }
 
-// Observe actual media and the lyric clock. No network or decoder responses
-// are replaced. Only the test file picker supplies a timestamped local LRC.
+// 观察实际媒体与歌词时钟，不替换网络或解码器响应。只有测试文件选择器提供带时间戳的本地 LRC。
 async function launch(profile) {
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
   delete env.ELECTRON_RUN_AS_NODE
@@ -186,8 +184,7 @@ async function launch(profile) {
         errors.push('stage')
     })
     await page.context().addInitScript(() => {
-      // A changing frame can still show the previous line. Observe only
-      // the four test markers on the two motion canvases on each redraw.
+      // 即使画面变化，也可能仍是上一行。每次重绘只观察两个动画画布上的四个测试标记。
       const pen = CanvasRenderingContext2D.prototype
       const clear = pen.clearRect
       pen.clearRect = function (...args) {
@@ -216,8 +213,7 @@ async function launch(profile) {
           window.observedMedia = this
         return play.apply(this, args)
       }
-      // The player's peak is the index of the dominant frequency in Hz.
-      // Read actual PCM amplitudes too, including low-frequency ambience.
+      // 播放器峰值是主频的赫兹索引，还要读取实际 PCM 振幅，含低频环境声。
       const bins = AnalyserNode.prototype.getByteFrequencyData
       AnalyserNode.prototype.getByteFrequencyData = function (...args) {
         if (this.fftSize === 1024) window.observedAnalyser = this
@@ -555,8 +551,7 @@ async function check(name) {
     await ctx.app.close().catch(() => {})
   }
 }
-// Cross providers in one real queue. Keep fixed assignments and the
-// per-player shuffle bag separate from the persisted BPM cache.
+// 在同一真实队列跨来源切换。固定分配和各播放器随机袋须与持久化 BPM 缓存分开。
 async function checkQueue() {
   using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-online-queue-'))
   writeFileSync(

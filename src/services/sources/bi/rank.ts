@@ -33,7 +33,7 @@ export async function charts(page: number, signal: AbortSignal): Promise<Results
   if (!list) {
     const groups = await Promise.allSettled([periods(1, signal), periods(2, signal)])
     signal.throwIfAborted()
-    // The two charts publish at different intervals. Pin the newest issue of each before the archive.
+    // 两榜发布周期不同，读取归档前分别固定各自最新一期。
     const streams = groups.map((r) =>
       (r.status === 'fulfilled' ? r.value : []).sort((a, b) => b.time - a.time)
     )
@@ -68,7 +68,7 @@ export async function charts(page: number, signal: AbortSignal): Promise<Results
 async function chartFolders(details: Row, signal: AbortSignal) {
   const owner = numberId(details.fav_mid)
   if (!owner) return []
-  // The raw fid may also resolve to an unrelated user's real collection.
+  // 原始 fid 也可能指向无关用户的真实合集。
   const fids = new Set([numberId(details.all_fid), numberId(details.listen_fid)].filter(Boolean))
   const folders = await Promise.all(
     [...fids].map((fid) =>

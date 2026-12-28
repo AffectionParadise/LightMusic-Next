@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// A repeating chord, bass pulse and detuned upper partials exercise the
-// full frequency range without relying on music files or network access.
+// 用重复和弦、低音脉冲和略微失谐的高次分音覆盖全频段，无需音乐文件或网络。
 export function spectrumTrack(pcm, rate) {
   const tones = [
     110, 165, 220, 330, 440, 659, 880, 990, 1320, 1760, 1980, 2640, 3520, 3950, 5280, 7040, 7900
@@ -33,7 +32,7 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
     await w.waitForTimeout(350)
     await snap('spectrum-' + name)
   }
-  // Count actual canvas paints, display callbacks and both analysers independently.
+  // 独立统计实际画布绘制、显示回调和两个分析器。
   const measure = (canvas, ms = 1000, limit = 0) =>
     canvas.evaluate(
       async (el, [ms, limit]) => {
@@ -89,7 +88,7 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
   await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
   await bars.waitFor()
   await capture('player')
-  // Observe the actual canvas fill after the preference is consumed.
+  // 读取偏好后观察实际画布填充。
   await bars.evaluate(el => {
     const ctx = el.getContext('2d')
     const fill = ctx.fill
@@ -213,7 +212,7 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
   await set({ theme: 'day' })
   await selectMode(5)
   await capture('light')
-  // Sample before paint. A screenshot after the transition misses a cleared canvas.
+  // 在绘制前采样，过渡后才截图会漏掉被清空的画布。
   const background = await w.locator('.spectrum .dialog > .ambient[data-art]').evaluateHandle((el) => {
     const alpha = []
     const observer = new ResizeObserver(() => {
@@ -267,7 +266,7 @@ async function checkThumb(app, w) {
   const rail = w.locator('.progress input:visible').first()
   const clip = await rail.boundingBox()
   const frames = []
-  // Give the actual native thumb a unique ink for pixel counting.
+  // 为真实原生滑块指定独有颜色以统计像素。
   await rail.evaluate((el) => el.style.setProperty('--thumb-color', '#00ff00'))
   await w.waitForTimeout(210)
   for (let i = 0; i < 12; i++) {

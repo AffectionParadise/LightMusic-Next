@@ -1,4 +1,4 @@
-// Anonymous catalogue probes. Report counts only, never song text, media URLs or raw errors.
+// 匿名目录探测。只报告计数，禁止打印歌曲文字、媒体网址或原始错误。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 

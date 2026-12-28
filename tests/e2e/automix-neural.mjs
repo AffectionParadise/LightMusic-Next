@@ -18,8 +18,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const set = (patch) => page.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
   const state = () => page.evaluate(() => window.light.initial())
-  // Read resolved IPC snapshots. A promise from the isolated preload world
-  // is not itself evidence that an asynchronous install has finished.
+  // 读取已完成的 IPC 快照。隔离预加载环境返回 Promise 不代表异步安装已结束。
   const waitForState = async (accept) => {
     const deadline = Date.now() + 9000
     while (Date.now() < deadline) {

@@ -53,7 +53,7 @@ export async function discover(
     }
     if(/^https?:\/\//i.test(term.trim()))throw Error('id')
   }
-  // MusicSearchReq includes NetEase and Ximalaya only for the default programme category.
+  // MusicSearchReq 仅在默认节目分类包含网易云和喜马拉雅。
   if (kind === 'programSearch' && source === 'ALL' && category)
     return discover(
       kind,
@@ -72,14 +72,13 @@ export async function discover(
     const songs = await querySource(source, term, page, signal, ids.get(category))
     return { items: [], songs, more: songs.length >= 30, categories: [...ids.keys()] }
   }
-  // Reset uses the Java empty-key modules without waiting for any tag directory.
-  // The default KuGou New MV tab stays on the chronological MV-only channel.
+  // 重置直接使用 Java 空关键词模块，无需等待标签目录。酷狗新 MV 默认只按时间列出 MV。
   if (!term && source !== 'ALL' && isRecommendation(kind) && !(kind === 'mvTop' && source === 'KG')) {
     const params = presetTags(source, kind)['']
     if (params) {
       const base = () => plainPage(kind, term, page, signal, source)
       const filtered = taggedPage({ kind, term, page, signal, source }, params, base)
-      // Some defaults also have a homepage, chart or editorial stream.
+      // 部分默认项还有首页、榜单或编辑推荐流。
       if (
         (source === 'KG' && ['recommended', 'hot', 'hotSongs', 'newAlbum'].includes(kind)) ||
         (source === 'QQ' && kind === 'recommended') ||
@@ -95,7 +94,7 @@ export async function discover(
   if (term && isRecommendation(kind)) {
     if (!supports(source, kind)) throw Error('source')
     const budget = source === 'ALL' ? AbortSignal.timeout(15000) : undefined
-    // Fixed feeds have no dependency on the tag directory or its availability.
+    // 固定内容流独立于标签目录，即使目录不可用也能加载。
     const feeds = (source === 'ALL' ? sourcesFor(kind) : [source]).filter(
       site => presetTags(site, kind)[term]?.CATALOGUE_FEED
     )
@@ -178,7 +177,7 @@ export async function plainPage(
   }
   const request = adapter.browse({ source, kind, term, page, signal, aggregate: combined })
   if (kind !== 'albumId' || page !== 1 || !adapter.albumFields) return request
-  // The song list and descriptive metadata are separate on these sites.
+  // 这些站点分别提供歌曲列表和描述信息。
   const details = adapter
     .albumFields(term, AbortSignal.any([signal, AbortSignal.timeout(3500)]))
     .catch(() => undefined)
@@ -186,8 +185,7 @@ export async function plainPage(
   signal.throwIfAborted()
   return withAlbum(result, source, term, fields || { name: undefined })
 }
-// Some catalogue workers also await shared caches. Stop waiting on cancellation
-// without aborting a shared fill needed by a different page.
+// 部分目录任务需等待共享缓存。取消时仅停止本页等待，保留其他页面需要的请求。
 function timelyResult(signal: AbortSignal, read: () => Promise<Result>): Promise<Result> {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
@@ -209,9 +207,7 @@ async function aggregate(
   one: (source: string, task: AbortSignal) => Promise<Result>,
   hallBudget?: AbortSignal
 ): Promise<Result> {
-  // MultiCommonResultCallableExecutor.search shares one deadline across the
-  // entire batch. Only caller cancellation should discard completed sites.
-  // Return completed charts before the search panel's 6.5 s IPC deadline.
+  // MultiCommonResultCallableExecutor.search 整批共用截止时间，仅调用者取消才丢弃已完成的站点。须在搜索面板 6.5 秒 IPC 时限前返回已取得的榜单。
   const budget = kind === 'trends' || sections.includes(kind)
     ? AbortSignal.timeout(6000)
     : isMusicHall(kind)
@@ -239,7 +235,7 @@ async function aggregate(
   }
   await Promise.all(Array.from({ length: Math.min(keys.length, 6) }, worker))
   signal.throwIfAborted()
-  // Round robin keeps small catalogues visible without discarding the longer lists.
+  // 轮流取项让小目录也能显示，保留较长的列表。
   const mixed = <T>(rows: T[][]) => {
     const result: T[] = []
     for (let n = 0; n < Math.max(0, ...rows.map((group) => group.length)); n++)

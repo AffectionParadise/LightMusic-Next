@@ -7,8 +7,7 @@ import { Layer } from '../../ui/Popups'
 import { iconHint } from '../../ui/Tooltip'
 import './foliaNotice.css'
 
-// All entry points, including shuffle, commit a concrete style. Mounting with
-// a saved style or returning from the mini player is not a new selection.
+// 含随机切换在内的入口都提交具体样式。按保存样式挂载或从迷你模式返回不算新选择。
 export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: string; en: boolean }) {
   const previous = useRef(mode)
   const [effect, show] = useState<(typeof catalog.styles)[number]>()
@@ -26,8 +25,7 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
     const path = line.current
     const node = card.current
     if (!effect || !path || !node) return
-    // The stroke is the clock. Hover, focus and replacement never have to
-    // reconcile a separate timeout with the painted position.
+    // 直接用描边计时，悬停、聚焦和替换时无需同步独立计时器。
     const timer = path.animate(
       [{ strokeDashoffset: '0' }, { strokeDashoffset: '100' }],
       { duration: 3500, fill: 'forwards', id: 'folia-countdown' }
@@ -40,7 +38,7 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
     return () => {
       unbind()
       timer.onfinish = null
-      // The shared Layer retains the card while it fades out.
+      // 共享 Layer 在淡出期间保留卡片。
       if (path.isConnected) timer.commitStyles()
       timer.cancel()
     }

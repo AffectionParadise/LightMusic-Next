@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo } from 'react'
 export type CoverPosition = { key: string; bounds: DOMRect; radius: string; width: number }
 const scrollSelector = '.scroll, [data-cover-viewport]'
 
-// Dialogs disappear before the next route mounts. Pass only geometry to that route.
+// 只记录画面几何和已加载的图片地址，避免跨路由保留已卸载的 DOM。
 export function coverPosition(cover: HTMLElement, key: string, viewport = cover.closest(scrollSelector)) {
   const bounds = cover.getBoundingClientRect()
   if (!visible(bounds, viewport)) return
@@ -23,8 +23,7 @@ function visible(bounds: DOMRect, viewport?: Element | null) {
   )
 }
 
-// A virtual shelf and a split pane clip their children. Only when the path
-// crosses that boundary, lift a noninteractive copy out of the scroller.
+// 同一滚动区内也可能有圆形裁切、按钮和独立层叠上下文。保留原命中区，仅移动视觉副本。
 function lift(target: HTMLElement, bounds: DOMRect) {
   const copy = target.cloneNode(true) as HTMLElement
   const style = getComputedStyle(target)
@@ -71,8 +70,7 @@ function artworkMotion(reduce: boolean) {
     }
     const key = cover.dataset.entityKey
     const active = moving?.target === cover && moving.key === key ? moving : undefined
-    // A lifted copy can still be over the other pane when the user reverses.
-    // Measure that visible frame before restoring the hidden destination.
+    // 反向时副本可能仍在另一栏上方，恢复隐藏目标前先测量当前可见帧。
     const viewport = cover.closest(scrollSelector)
     const visual = active?.visual ?? cover
     const start = key && coverPosition(visual, key, visual === cover ? viewport : null)
@@ -90,14 +88,14 @@ function artworkMotion(reduce: boolean) {
     const scroll = target.closest<HTMLElement>(scrollSelector)
     const dest = target.getBoundingClientRect()
     if (!visible(dest, scroll)) return
-    // Drawers can still be expanding from zero width. Measure their final right edge.
+    // 抽屉可能仍在从零宽度展开，测量最终右边界。
     if (options?.right != null) dest.x += options.right - root.getBoundingClientRect().right
     const r = start.bounds
     const x = r.left - dest.left + (r.width - dest.width) / 2
     const y = r.top - dest.top + (r.height - dest.height) / 2
     const distance = Math.hypot(x, y, r.width - dest.width, r.height - dest.height)
     if (distance < 0.5) return
-    // Short reversals should settle faster without compounding on repeated clicks.
+    // 短距离反向应更快收敛，连点时避免叠加加速。
     const span = Math.max(start.span ?? 0, distance)
     const duration = Math.max(100, Math.round(385 * Math.sqrt(distance / span)))
     const clip = scroll !== start.viewport ? scroll?.getBoundingClientRect() : undefined
@@ -110,8 +108,7 @@ function artworkMotion(reduce: boolean) {
     const opacity = target.style.opacity
     if (lifted) target.style.opacity = '0'
     else frame.style.zIndex = '3'
-    // Scale applies to the corners too. Preserve the apparent source radius
-    // when a large tile shrinks to a small header or reverses mid-flight.
+    // 缩放也影响圆角。大卡片缩到小页头或中途反向时保持来源的视觉圆角。
     const radius = /^\d+(?:\.\d+)?px$/.test(start.radius)
       ? (parseFloat(start.radius) * dest.width) / start.width + 'px'
       : start.radius
@@ -150,7 +147,7 @@ function artworkMotion(reduce: boolean) {
       scroll?.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', stop)
     }
-    // Virtual rows may be recycled without a scroll event, e.g. after filtering.
+    // 筛选等操作可在不触发滚动事件时回收虚拟行。
     const observer = lifted
       ? new MutationObserver(() => {
           if (!target.isConnected || target.dataset.entityKey !== start.key) stop()
@@ -168,7 +165,7 @@ function artworkMotion(reduce: boolean) {
   return { capture, arrive, cancel }
 }
 
-// Keep this controller above both views, including while a virtual grid is unmounted.
+// 控制器位于两个视图上方，虚拟网格卸载期间仍保持。
 export function useArtworkMotion(reduce: boolean) {
   const motion = useMemo(() => artworkMotion(reduce), [reduce])
   useLayoutEffect(() => motion.cancel, [motion])

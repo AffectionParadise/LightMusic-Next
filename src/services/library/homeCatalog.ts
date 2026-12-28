@@ -37,7 +37,7 @@ export function plexTracks(raw: unknown) {
     if (item.type !== 'track' || !positive(item.ratingKey)) return []
     const parts = list(list(item.Media)[0]?.Part)
     const key = text(parts[0]?.key)
-    // A Plex part is the only accepted download route. Never follow a provider URL.
+    // 仅允许通过 Plex 分片路径下载，禁止跟随来源网址。
     const path =
       parts.length === 1 && /^\/library\/parts\/\d+\/\d+\/[\w.-]+\.[a-z0-9]+$/i.test(key)
         ? key.slice(1) + '?download=1'

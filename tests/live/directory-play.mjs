@@ -1,4 +1,4 @@
-// Live catalogue metadata only. No account, media resolver or external recording.
+// 仅获取在线目录元数据，不用账号、媒体解析器或外部录音。
 import { createServer } from 'vite'
 import { setTimeout as wait } from 'node:timers/promises'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -173,8 +173,7 @@ try {
   }
   await Promise.all([worker(), worker(), worker()])
   if (options.includes('--partial')) {
-    // Re-read an actual selection in the application. A successful click must
-    // leave the complete queue and playback session untouched.
+    // 在应用内重读真实选择结果。点击成功不得改变完整队列和播放会话。
     const chart = await query('XM', 'hotRadio', '')
     const card = chart.items.find((t) => t.kind === 'radio' && t.source === 'XM')
     assert.ok(card)

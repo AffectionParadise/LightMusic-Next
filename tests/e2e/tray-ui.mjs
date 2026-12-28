@@ -3,7 +3,7 @@ import { checkHoverContrast } from './hover-contrast.mjs'
 import assert from 'node:assert/strict'
 import { checkControls } from '../helpers/browser-ui.mjs'
 
-// Compare the actual windows with the same theme, device scale and playback session.
+// 在同一主题、设备缩放与播放会话下比较真实窗口。
 function toolStyle(panel) {
   return panel.evaluate((node) => {
     const css = getComputedStyle(node)
@@ -22,8 +22,7 @@ function toolStyle(panel) {
 
 export async function testTray({ app, w, send, read, snap }) {
   if (process.platform !== 'win32') return
-  // Capture the real tray on the next language refresh, then exercise its
-  // right-click handler with an isolated Electron profile.
+  // 下次刷新语言时取得真实托盘，再用隔离 Electron 资料验证右击处理。
   await app.evaluate(({ Tray }) => {
     const original = Tray.prototype.setToolTip
     Tray.prototype.setToolTip = function (tip) {
@@ -157,7 +156,7 @@ export async function testTray({ app, w, send, read, snap }) {
     const tray = windows.find((b) => b.webContents.getURL().endsWith('#tray'))
     if (tray.isFocusable()) windows.find((b) => b.webContents.getURL().endsWith('#main')).focus()
     else {
-      // Exercise dismissal without bringing the test player to the front.
+      // 检查关闭行为，避免将测试播放器带到前台。
       if (tray.getOpacity() !== 0 || tray.isAlwaysOnTop() || tray.isFocused())
         throw Error('visible test tray')
       tray.emit('blur')
@@ -241,8 +240,7 @@ export async function testTray({ app, w, send, read, snap }) {
   await w.waitForTimeout(300)
   assert.equal(await shown(), false)
   console.log('PASS tray menu, isolated IPC, playback, favorites, desktop lock, navigation and dismiss')
-  // Verify the actual tray at the extremes without changing the user's jobs
-  // or downloading media. The transport and volume checks above use real IPC.
+  // 验证真实托盘的极端情况，不改用户任务或下载媒体。上方播放与音量检查走真实 IPC。
   await w.keyboard.press('Escape')
   await open()
   await menu.locator('main:not(.closing)').waitFor()

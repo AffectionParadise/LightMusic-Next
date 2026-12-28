@@ -22,7 +22,7 @@ type Change = {
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
 const trackSlot = (id: string) => id
 
-// Only the main process retains removed records. No paths or metadata are supplied by the renderer.
+// 被移除的记录仅由主进程保留，路径和元数据不由渲染端提供。
 export class Favorites {
   private serial = 0
   private changes: Change[] = []
@@ -67,7 +67,7 @@ export class Favorites {
     this.redraw()
     return ''
   }
-  // Each edit replaces arrays atomically. Revert only these fields on write failure.
+  // 每次编辑原子替换数组，写入失败仅回滚相关字段。
   private commit(next: Partial<Pick<State, 'lists' | 'favoriteMeta' | 'favoriteViews' | 'favorites'>>) {
     const s = this.s
     const before = {

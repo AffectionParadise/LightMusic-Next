@@ -1,6 +1,5 @@
-// Identify each ear from a broadband MLS probe, independently of every
-// impulse, tone and stereo programme used to assess the fit. No driver
-// assets or raw captures are loaded at playback time.
+// 用宽带 MLS 探针分别辨识双耳，独立于评估拟合所用的脉冲、音调和立体声素材。
+// 播放时不加载驱动资源或原始采样。
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -18,8 +17,7 @@ function identify(index, channel, length) {
     for (let i = 0; i < period; i++) sum += x[i] * y[lag + i]
     return sum / (period + 1)
   })
-  // Remove the MLS sidelobe and estimate measurement noise from lags
-  // outside the model support. Gently taper the end of the diffuse tail.
+  // 消除 MLS 旁瓣，用模型范围外的时延估算噪声，平滑衰减混响尾部。
   const floor = cross.slice(length)
   const offset = floor.reduce((a, b) => a + b) / floor.length
   const sigma = Math.sqrt(floor.reduce((a, b) => a + (b - offset) ** 2, 0) / floor.length)
@@ -31,8 +29,7 @@ function identify(index, channel, length) {
   })
 }
 
-// Real cepstrum of the common direct path. Replace only its excess phase
-// in the causal variant, using one rotation for both ears.
+// 求公共直达声的实倒谱。因果变体仅替换多余相位，双耳采用相同旋转量。
 function fft(re, im, inverse = false) {
   const n = re.length
   for (let i = 1, j = 0; i < n; i++) {
@@ -101,8 +98,7 @@ function causal(ears, lead) {
   })
 }
 
-// Quantize short blocks on independent scales so weak early reflections
-// retain precision alongside the direct sound.
+// 短块独立定标量化，保留直达声旁微弱早期反射的精度。
 function encode(curve) {
   const bytes = Buffer.alloc((curve.length / 16) * 18)
   for (let i = 0, p = 0; i < curve.length; i += 16) {

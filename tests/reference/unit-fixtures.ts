@@ -1,5 +1,4 @@
-// Extract only the contracts exercised by the unit tests. Never read Next's
-// presets or exports here: they are the subjects of the comparisons.
+// 只提取单元测试覆盖的契约。Next 预设和导出是被比较对象，此处禁止读取。
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DOMParser } from '@xmldom/xmldom'
@@ -101,7 +100,7 @@ export function expertPanels(resources: string) {
   return { headset: panel('headset'), speaker: panel('speaker'), choices }
 }
 
-// Refresh explicitly from the upstream revisions listed in docs/development.md.
+// 按 docs/development.md 所列上游版本显式更新。
 if (import.meta.main) {
   const res = process.env.LIGHTMUSIC_V4A_RES
   if (!res) throw Error('Set LIGHTMUSIC_V4A_RES to the Android res directory')

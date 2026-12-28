@@ -1,6 +1,5 @@
-// Hidden players still contend for the same Windows endpoint, including
-// across git worktrees. A named pipe has no stale file after a crash.
-// No messages are exchanged. A contender only waits for the name.
+// 隐藏播放器也会争用同一 Windows 端点，含不同 Git 工作树。命名管道崩溃后无残留文件，不交换消息，
+// 竞争者仅等待名称可用。
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 

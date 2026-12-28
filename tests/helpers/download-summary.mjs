@@ -91,7 +91,7 @@ if (process.env.GITHUB_ACTIONS) {
         summary
     )
   }
-  // Keep all provider outcomes visible even when the runner caps annotations.
+  // 即使测试程序限制注解数量，也要显示全部来源结果。
   for (let i = 0; i < details.length; i += 7)
     console.log('::notice::' + details.slice(i, i + 7).join(' | '))
   for (let i = 0; i < receipts.length; i += 13)
@@ -102,8 +102,7 @@ if (process.env.GITHUB_OUTPUT)
     process.env.GITHUB_OUTPUT,
     { darwin: 'macos', linux: 'linux', win32: 'windows' }[process.platform] + '=' + result + '\n'
   )
-// An explicit focused run has a different manifest. Never infer it from
-// the number of rows: a truncated full run must still fail.
+// 显式聚焦运行有独立清单，禁止按行数推断。完整运行若被截断，仍须失败。
 const focused = process.argv[2] === '--resume-check'
 const expected = focused ? ['FS', 'QI', 'QS', 'KG', 'MG', 'HF', 'GG'] : Object.keys(recordings)
 const remaining = new Set(expected)

@@ -17,7 +17,7 @@ export function checked(r: Row) {
 export async function read(path: string, signal: AbortSignal) {
   return checked(await get(api + path, signal))
 }
-// Auxiliary requests have a shorter deadline than the main page. Parent cancellation always wins.
+// 辅助请求时限短于主页面，父任务取消始终优先。
 export async function optional<T>(signal: AbortSignal, task: (budget: AbortSignal) => Promise<T>) {
   try {
     const result = await task(AbortSignal.any([signal, AbortSignal.timeout(3200)]))
@@ -65,9 +65,7 @@ export function video(t: Row, part?: Row, popular = false) {
       Number(t.ugc_pay)
     )
       row.restricted = true
-    // The popular feed sets download=0 even for items whose official
-    // per-video decision grants a download. Carry only the CID for an
-    // exact, fresh decision. This is never a grant on its own.
+    // 热门流即使逐视频授权允许下载也会给出 download=0。仅保留 CID 供重新精确查询，CID 本身不授予权限。
     const listed = popular && !part && rights.download === 0 && numberId(t.cid)
     if (deniesDownload(t) || deniesDownload(rights)) row.noDownload = true
     else if (listed) row.remote!.biliCatalogueCid = listed

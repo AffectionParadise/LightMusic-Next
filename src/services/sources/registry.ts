@@ -18,7 +18,7 @@ export function requireSource(id: string) {
   if (!adapter) throw Error('source')
   return adapter
 }
-// An incomplete installation is a packaging error, never route it to another provider.
+// 安装不完整属于打包错误，禁止转交其他来源。
 for (const id of installedSources) {
   const adapter = requireSource(id)
   const manifest = sourceManifest(id)!

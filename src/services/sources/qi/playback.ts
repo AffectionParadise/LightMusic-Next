@@ -52,8 +52,7 @@ async function thousandMedia(
     allowed(data.path && data.path !== trial)
     if (purpose === 'play' && String(returned) === id) confirmRecording?.(Number(data.duration), data)
     const url = validatedUrl(data.path)
-    // filemd5 belongs to the selected file, not to its album, a URL token
-    // or the list of available rates. Bind only a matching full rendition.
+    // filemd5 属于选定文件，不能取专辑、网址令牌或可选码率列表的值，仅绑定匹配的完整版本。
     if (
       purpose === 'download' &&
       returned === id &&

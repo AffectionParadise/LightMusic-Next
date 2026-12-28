@@ -14,7 +14,7 @@ async function checkNumberHint(page, input, message) {
   }))
 }
 
-// A transparent rounded input still clips the selection of the first or last character.
+// 透明圆角输入框仍可能裁掉首尾字符的选区。
 async function checkRoundedField(frame, radius) {
   const field = frame.locator('input')
   await field.focus()
@@ -36,7 +36,7 @@ async function checkRoundedField(frame, radius) {
   assert.deepEqual(actual.input, ['0px', 'none', 'none', 'rgba(0, 0, 0, 0)'])
 }
 
-// Exercise a full reversal, including a keyboard clear before the exit finishes.
+// 验证完整反向过程，包括退场结束前用键盘清空。
 async function checkFieldMotion(w, frame) {
   const input = frame.locator('input')
   const clear = frame.locator('.field-clear')
@@ -82,8 +82,7 @@ async function checkFieldMotion(w, frame) {
   }
 }
 
-// Exercise the defaults without any feature CSS, then the actual catalogue
-// field. Only the catalogue response is a fixture. Chromium renders the UI.
+// 先在无业务 CSS 时验证默认行为，再测真实目录输入框。仅替换目录响应，界面由 Chromium 绘制。
 async function testFieldSurfaces({ app, w, set, shot }) {
   const missing = await w.locator('main').evaluate((root) => {
     const host = document.createElement('div')
@@ -139,7 +138,7 @@ async function testFieldSurfaces({ app, w, set, shot }) {
     await set({ language: en ? 'en' : 'zh', theme: en ? 'day' : 'default', reduce: true })
     const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
     await field.waitFor()
-    // Submitting the first search replaces the trend with a new, closed introduction.
+    // 首次提交搜索会以新建且折叠的介绍替换热搜。
     assert.equal(await arrow(), '-45deg')
     const before = await position()
     await summary.press('Enter')
@@ -178,8 +177,7 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   await set({ language: 'zh', theme: 'default', reduce: false })
 }
 
-// Move one CSS pixel at a time across the old 2px gaps. Hovering the centres
-// alone misses the brief return to the committed row between two previews.
+// 每次移动一个 CSS 像素，穿过原有 2 像素间隙。只在中心悬停会漏掉两次预览间短暂回到已选行的问题。
 async function testPickerPreview(w, picker, shot) {
   const rows = picker.locator('option')
   const original = await picker.inputValue()
@@ -200,8 +198,7 @@ async function testPickerPreview(w, picker, shot) {
     !!el.closest('.reduce, .still-feedback') || matchMedia('(prefers-reduced-motion: reduce)').matches
   )
   if (!reduced) {
-    // Pause the actual transition before reversing it. The same rectangle
-    // must turn around at its current position, not at the previous target.
+    // 先暂停真实过渡再反向，同一矩形须从当前位置折返，不能跳回原目标。
     const marker = picker.locator('.picker-highlight')
     await marker.evaluate((el) => {
       el.addEventListener('transitionrun', () => {
@@ -220,8 +217,7 @@ async function testPickerPreview(w, picker, shot) {
     assert.deepEqual(await rows.nth(2).boundingBox(), box)
     assert.deepEqual(await rows.nth(4).boundingBox(), far)
     await shot('source-slide')
-    // Capture the real reverse transition in the renderer. A round trip to
-    // the runner after pointermove can outlast the shortened animation.
+    // 在渲染进程捕捉真实反向过渡，pointermove 后与测试程序往返一次可能已超出缩短后的动画时长。
     await marker.evaluate(el => {
       el.addEventListener('transitionrun', function capture(event) {
         if (event.propertyName !== 'transform') return
@@ -279,7 +275,7 @@ async function testPickerPreview(w, picker, shot) {
   assert.equal(await picker.inputValue(), original)
 }
 
-// Run the same controls at actual Chromium device scale factors, including 125%.
+// 按 Chromium 真实设备缩放比例测试同一控件，含 125%。
 export async function testForms({ app, w, send, read, snap, click, scale }) {
   const $ = (s) => w.locator(s)
   const set = (patch) => send({ type: 'settings', patch })
@@ -287,7 +283,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
     await page.waitForTimeout(320)
     await snap('forms-' + scale + '-' + name, page)
   }
-  // Both orientations share the same geometric bounds, including centered gains.
+  // 横纵方向共用几何边界，含增益居中的情况。
   const verifyRails = async (selector, glow = false, page = w) => {
     const rails = await page.locator(selector).evaluateAll((els) =>
       els.map((el) => {
@@ -488,7 +484,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const cache = w.getByLabel('转码容量上限（MiB）', { exact: true })
   const previous = await cache.inputValue()
   await cache.fill('-1')
-  // A pending scroll after the search jump must not cancel a draft's hint.
+  // 搜索跳转后待处理的滚动不得取消草稿提示。
   await cache.evaluate((field) => field.closest('.pref-page').scrollBy(0, 8))
   await checkNumberHint(w, cache, '请输入不小于 0 的数值。')
   await cache.fill('4097')

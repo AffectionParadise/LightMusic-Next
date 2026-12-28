@@ -1,6 +1,5 @@
 import type { SleepOptions, SleepPlan, SleepResult } from '../core/sleepClock'
-// A Folia comment may have no time, a real zero time, or a time but no text.
-// Keep one addressable bookmark per comment, even when the label is abbreviated.
+// Folia 评论可无时间、时间为零或有时间无文字。即使标签缩写，每条仍保留一个可定位书签。
 export type Moment = {
   kind: 'tag' | 'untimed' | 'comment' | 'pin'
   id: string
@@ -165,8 +164,7 @@ export function chapterBoundary(chapters: Mark[], now: number, duration: number)
   return chapters.find((c) => c.time > now + 0.15)?.time || duration
 }
 
-// Sorted start times plus the prefix maximum end preserve simultaneous voices
-// and long-running cues when seeking backwards or between adjacent lines.
+// 按起点排序并记录终点前缀最大值，向后跳转或在相邻行间定位时仍可保留同时发声的声部及长提示。
 export function indexCaptions(rows: SubtitleRow[]) {
   const maxima: number[] = []
   let max = 0

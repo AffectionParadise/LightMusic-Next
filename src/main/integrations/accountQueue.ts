@@ -9,7 +9,7 @@ type Song = AccountItem & { song: Local }
 type SongRow = Song & { origin: Origin }
 export type QueueWriter = (songs: Local[]) => boolean
 
-// A feed that generates new recommendations has no final page. Never drain it on play.
+// 不断生成新推荐的信息流没有末页，播放时禁止抓取全部内容。
 const finite = new Set<PersonalFeed>([
   'playlist',
   'likes',
@@ -57,8 +57,7 @@ export function queueRows(
 const identity = ({ song }: Song) => JSON.stringify([song.remote?.id ?? song.id, song.remote?.programId])
 const signature = (rows: Song[]) => JSON.stringify(rows.map(identity))
 
-// Keep only fingerprints, never a second copy of a playlist. This mirrors the
-// account page's treatment of overlapping pages and intentional repeat entries.
+// 仅保留指纹，避免复制整份歌单。分页重叠和有意重复的处理与账号页一致。
 export function continueQueue(rows: SongRow[], write: QueueWriter) {
   const { origin: start, song } = rows[rows.length - 1]
   if (!start.more || !finite.has(start.feed) || rows.length >= accountItemLimit) return

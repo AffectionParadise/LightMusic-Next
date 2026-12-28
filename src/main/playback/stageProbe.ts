@@ -3,8 +3,7 @@ import type { State, StageProbeResult } from '../../shared/model'
 import { stageMemoryPeak, stageModels } from '../../shared/stageMeasurement'
 import { runMixTask } from './mixTask'
 
-// A fixed 120 BPM stereo excerpt exercises the same analysis as a playback
-// transition without opening a decoder, touching the user's queue or cache.
+// 用固定 120 BPM 立体声片段执行与播放过渡相同的分析，无需打开解码器或访问用户队列及缓存。
 export function probePcm() {
   const rate = 44100,
     pcm = new Int16Array(rate * 2 * 12)
@@ -42,7 +41,7 @@ export class StageProbe {
       const sample = () => {
         try {
           result.memory = stageMemoryPeak(metrics(), result.memory)
-        } catch { /* Missing platform metrics must not cancel the rendering test. */ }
+        } catch { /* 缺少平台指标也要继续渲染测试。 */ }
       }
       sample()
       const timer = setInterval(sample, 1000)
@@ -68,8 +67,7 @@ export class StageProbe {
         }
         resolve(true)
       }
-      // Never overlap iterations. The first completed DSP pass or worker
-      // progress message opens the measurement window in the isolated stage.
+      // 各轮不得重叠。首次 DSP 完成或收到工作线程进度时，开启隔离舞台的测量窗口。
       const loop = async () => {
         try {
           while (!signal.aborted) {

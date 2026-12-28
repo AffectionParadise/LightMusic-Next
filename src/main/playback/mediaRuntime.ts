@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-// The bundled Windows plugins are shared by local conversion and offline MV remuxing.
+// 本地转换与离线 MV 重新封装共用随附的 Windows 插件。
 export function mediaRuntime(root: string, cache: string) {
   const gst = join(root, 'gstreamer'),
     bin = join(gst, 'bin')
@@ -38,9 +38,8 @@ export function mediaRuntime(root: string, cache: string) {
   return { gstCommand, ffmpeg, env }
 }
 
-// Do not probe video, capture and device plugins on the first stereo decode.
-// gst-launch misreads non-ASCII plugin names on Windows. Run from the
-// bundled bin directory with fixed relative names, never from the media folder.
+// 首次立体声解码不探测视频、采集和设备插件。Windows 下 gst-launch 会误读非 ASCII 插件名，
+// 须从随附 bin 目录以固定相对名称运行，禁止从媒体目录启动。
 export function coldStemPlugins(env: NodeJS.ProcessEnv, path: string) {
   const base = env.GST_PLUGIN_SYSTEM_PATH
   if (env === process.env || !base || !env.GST_REGISTRY ||
@@ -51,8 +50,7 @@ export function coldStemPlugins(env: NodeJS.ProcessEnv, path: string) {
     plugins.map(name => '../lib/gstreamer-1.0/gst' + name + '.dll').join(',')]
 }
 
-// An empty string selects the system defaults on Windows. Point discovery
-// at a non-directory inside the bundle and load only the plugins above.
+// Windows 下空字符串会选用系统默认值。将发现路径指向包内非目录位置，仅加载以上插件。
 export function stemPluginEnv(env: NodeJS.ProcessEnv) {
   const none = join(env.GST_PLUGIN_SYSTEM_PATH!, 'gstcoreelements.dll')
   return { ...env, GST_PLUGIN_SYSTEM_PATH: none, GST_PLUGIN_PATH: none,

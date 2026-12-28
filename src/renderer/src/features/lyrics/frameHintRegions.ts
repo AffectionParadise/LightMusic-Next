@@ -1,7 +1,6 @@
 import { parseHintRegions, visibleRegions } from '../../../../shared/hintRegions'
 
-// Folia documents are sandboxed. Translate the host's visible regions
-// into frame-local coordinates over the existing private message port.
+// Folia 文档处于沙箱，借助现有私有端口将宿主可见区域换算为帧内坐标。
 export function watchFrameRegions(frame: HTMLIFrameElement, port: MessagePort) {
   let previous = ''
   const send = () => {

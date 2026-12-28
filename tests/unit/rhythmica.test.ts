@@ -157,7 +157,7 @@ describe('JoyHack Rec', () => {
 })
 
 describe('EnCore! plain ELYR', () => {
-  // Both artificial examples were independently imported with CreatePRO.
+  // 两个合成示例均已通过 CreatePRO 分别导入。
   const first = '1250:1600=\\AB \r\n1750:2500=CD\r\n3000:3000=/E\r\n3500:3500=F\r\n4600:4900=\\G'
   it.each(['elyr', 'txt'])('preserves spaces, rests and coincident ends in %s', async (ext) => {
     expect(await parse(ext, first)).toMatchObject([

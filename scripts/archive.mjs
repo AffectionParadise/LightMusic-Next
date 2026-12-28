@@ -18,8 +18,7 @@ const base = resolve(
 )
 if (!existsSync(join(base, update.exe)))
   throw Error('Missing native executable: ' + base + '/' + update.exe)
-// Match only the ONNX files copied by win.extraResources. The inference worker
-// needs a real node_modules tree outside app.asar, including DirectML for this CPU.
+// 仅匹配 win.extraResources 复制的 ONNX 文件。推理线程需要 app.asar 外真实的 node_modules 目录及对应架构的 DirectML。
 function mixRuntimeFiles(arch) {
   const root = 'resources/mix-runtime/node_modules'
   const files = new Set([root])
@@ -69,7 +68,7 @@ if (mac) {
   const app = join(root, update.bundle)
   renameSync(base, app)
   try {
-    // Never relocate an existing copy from another installation domain.
+    // 禁止移动其他安装范围的现有副本。
     writeFileSync(join(temp, 'components.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><array><dict>
   <key>RootRelativeBundlePath</key><string>LightMusic.app</string>

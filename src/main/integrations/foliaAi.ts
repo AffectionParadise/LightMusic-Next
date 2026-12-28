@@ -107,7 +107,7 @@ export function foliaAiStatus(saved: FoliaAiConfig): FoliaAiStatus {
   }
 }
 
-// Probes never save settings or enable automation. Only the configured target can use its in-memory key.
+// 探测不保存设置或启用自动化，仅配置的目标可使用自身内存密钥。
 function target(probe?: FoliaAiProbe) {
   if (!probe) return { ...config, apiKey }
   if (!validFoliaAiEndpoint(probe.endpoint) || (probe.model && !validFoliaAiModel(probe.model)) ||
@@ -201,7 +201,7 @@ export function loadFoliaUsage(profile: string) {
     const { day, requests, promptTokens, completionTokens } = JSON.parse(readFileSync(usageFile, 'utf8'))
     if (typeof day === 'string' && [requests, promptTokens, completionTokens].every(n => Number.isSafeInteger(n) && n >= 0))
       usage = { day, requests, promptTokens, completionTokens }
-  } catch { /* Ignore invalid local statistics. */ }
+  } catch { /* 忽略无效本地统计。 */ }
 }
 
 function persistUsage() {
@@ -274,7 +274,7 @@ async function readResponse(response: Response, signal: AbortSignal): Promise<Re
   try {
     const data: unknown = JSON.parse(text)
     if (data && typeof data === 'object' && !Array.isArray(data)) return data as Record<string, unknown>
-  } catch { /* Never return the provider response in errors. */ }
+  } catch { /* 错误中不得包含来源响应。 */ }
   throw new FoliaAiError('invalidShape', '远程 AI 返回的 JSON 无效')
 }
 

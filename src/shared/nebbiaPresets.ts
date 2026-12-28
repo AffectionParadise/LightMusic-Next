@@ -1,4 +1,4 @@
-// The preset order follows Folia 0.8.6 nebbia/entry.tsx.
+// 预设顺序沿用 Folia 0.8.6 的 nebbia/entry.tsx。
 const groups = {
   appear: [
     [['write', 'fade'], '自动', 'Auto'],

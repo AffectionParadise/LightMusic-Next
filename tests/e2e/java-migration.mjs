@@ -67,7 +67,7 @@ async function launch() {
   await w.waitForSelector('main')
   await app.evaluate(({ dialog, app }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-    // Test owns the relaunch to keep Electron confined to its temporary profile.
+    // 由测试自行控制重启，确保 Electron 只用临时资料。
     app.relaunch = () => {}
   }, file)
 }

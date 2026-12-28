@@ -12,7 +12,6 @@ function breakpoint(query: string) {
   }
 }
 export const useCompactLibrary = breakpoint('(max-width: 640px)')
-// Match the reserved dock in compactLayout.css. A session panel, two rows
-// of tabs and the results must scroll as one when the dock takes this space.
+// 与紧凑布局的底栏预留一致。底栏占用此处空间时，会话面板、两行标签和结果整体滚动。
 export const useShortAccount = breakpoint('(max-height: 610px), (max-width: 843px) and (max-height: 720px)')
 export const useNarrowAccount = breakpoint('(max-width: 760px)')

@@ -30,8 +30,7 @@ export type SleepResult = { reason: SleepReason; at: number; quit?: boolean }
 export const fiveMinutes = 300000
 export const sleepDay = 86400000
 
-// Date.setHours picks the first occurrence in a fold and normalizes a missing
-// local time. Verify the fields and also consider the second occurrence.
+// Date.setHours 在时钟回拨时取首次出现，并归一化跳过的本地时间。须核验字段并考虑第二次出现。
 function occurrences(day: Date, h: number, m: number) {
   const start = new Date(day)
   start.setHours(h, m, 0, 0)
@@ -133,8 +132,7 @@ export function sleepFade(plan: SleepPlan, left: number | undefined, now = Date.
 }
 
 type SleepTarget = { key: string; reliable: boolean }
-// The main process owns one timer. Its identity survives an extension but
-// changes on replacement. Each callback additionally captures its own plan.
+// 主进程维护单个计时器，延长时保留标识，替换时更换。各回调还要捕获自身计划。
 export class SleepClock {
   plan: SleepPlan = {}
   result?: SleepResult
@@ -242,7 +240,7 @@ export class SleepClock {
     const start = this.suspended
     this.suspended = undefined
     if (start && this.elapsedEnd != null) {
-      // Some platforms stop the monotonic clock while suspended.
+      // 部分平台休眠时单调时钟暂停。
       this.elapsedEnd -= Math.max(0, Date.now() - start.wall - (this.elapsed() - start.elapsed))
     }
     this.check(true)

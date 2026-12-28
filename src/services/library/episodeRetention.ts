@@ -4,8 +4,7 @@ import { lstat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { State, Local } from '../../shared/model'
 
-// The private download receipt is created only on a successful new RSS
-// download. Imported files and older episodes have no receipt and stay put.
+// 仅新 RSS 下载成功后生成私有凭据，无凭据的导入文件及旧节目保持原状。
 export async function expireEpisodes(
   root: string,
   state: State,
@@ -74,7 +73,7 @@ export async function expireEpisodes(
       delete data[id]
       delete state.tracks[id]
     } catch {
-      /* A missing, busy or modified file is left for manual review. */
+      /* 文件缺失、占用或已改动时留待人工检查。 */
     }
   }
 }

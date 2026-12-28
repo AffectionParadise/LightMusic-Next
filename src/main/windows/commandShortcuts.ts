@@ -2,15 +2,13 @@ import { BrowserWindow, globalShortcut } from 'electron'
 import { globalAllowed, acceleratorFor } from '../../shared/commandKeys'
 import type { Prefs } from '../../shared/model'
 
-// Own only explicitly opted-in accelerators, and release them while a player
-// window is focused. Text editors, menus and key capture then get first refusal.
+// 仅注册用户明确启用的快捷键，播放器窗口聚焦时释放，让文本编辑器、菜单和按键捕获优先处理。
 export function backgroundCommands(trigger: (id: string) => void) {
   let last: Prefs['commandKeys'] | undefined
   const registered: string[] = []
   let failures: string[] = []
   let attempted: Prefs['commandKeys'] = {}
-  // Some Wayland portals accept registration but never deliver a key. Only record real
-  // callbacks, and only for the current combination during this app session.
+  // 部分 Wayland 门户接受注册却不传递按键，仅记录当前应用会话内现有组合键的实际回调。
   const delivered = new Map<string, string>()
   let generation = 0
   function release() {
@@ -62,7 +60,7 @@ export function backgroundCommands(trigger: (id: string) => void) {
             continue
           }
         } catch {
-          /* Invalid on this OS or already taken. Keep the in-app key. */
+          /* 系统不支持或已占用，仍保留应用内按键。 */
         }
         delivered.delete(id)
         failures.push(id)

@@ -1,8 +1,7 @@
 import { comments } from '../../services/catalogue/comments'
 import type { AccountClient } from '../../services/integrations/sourceAccount'
 
-// A menu and its dialog can ask for the same mapping concurrently. Never
-// retain comments, account-specific votes, or ordinary network failures.
+// 菜单与对话框可能并发请求相同映射，禁止缓存评论、账号投票或普通网络失败。
 type Lookup = { pending?: ReturnType<typeof comments>; missingUntil?: number }
 const playlists = new WeakMap<AccountClient, Map<string, Lookup>>()
 

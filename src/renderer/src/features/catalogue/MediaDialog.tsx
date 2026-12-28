@@ -12,7 +12,7 @@ import { useDialogFocus } from '../../ui/Popups'
 import { MediaLandscape } from './MediaLandscape'
 import './mediaDialog.css'
 
-// Keep form errors next to the action. Downloads use the app's regular success/error toasts.
+// 表单错误显示在操作旁，下载沿用应用的成功和失败提示。
 export function useMediaTask(en: boolean, busy = false) {
   const running = useRef(false)
   const cancelled = useRef(false)
@@ -20,7 +20,7 @@ export function useMediaTask(en: boolean, busy = false) {
   const [error, setError] = useState('')
   const [waiting, setWaiting] = useState(false)
   const working = busy || !!pending
-  // Short local changes and quick page loads should not shift the list under the pointer.
+  // 短暂的本地变化和快速翻页不应移动指针下的列表。
   useEffect(() => {
     if (!working) {
       setWaiting(false)

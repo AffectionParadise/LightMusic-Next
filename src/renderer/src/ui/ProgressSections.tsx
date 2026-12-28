@@ -34,8 +34,7 @@ progressExtensions.register({
   }
 })
 
-// Keep the rail usable even when the footer becomes a narrow sidebar.
-// The same bar can change layout without a viewport or session change.
+// 底栏变窄侧栏时仍须保证轨道可用，即使视口和会话均未变，栏内布局也可能改变。
 export function useProgressViews(
   input: RefObject<HTMLInputElement | null>,
   main: boolean,
@@ -56,7 +55,7 @@ export function useProgressViews(
       if (slot !== name) return null
       if (slot === 'progress.layer') return <View key={id} {...view} />
       if (!main) return null
-      // Scope popovers to this session, including when a menu was open on skip.
+      // 浮层限定在当前会话内，包括切歌时已打开的菜单。
       return (
         <Reveal mode="inline" key={id} className="progress-action">
           {(!hideWhenCollapsed || wide) && (!available || available(view)) &&

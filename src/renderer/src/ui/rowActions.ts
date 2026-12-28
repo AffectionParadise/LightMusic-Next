@@ -6,15 +6,13 @@ const controls = [
   '[role="switch"]', '[role="radio"]', '[role="combobox"]', '[role="slider"]'
 ].join(',')
 
-// A nested control can stop both clicks and still bubble a separate dblclick.
-// React also bubbles events from portalled menus back to their owning row.
+// 嵌套控件即使拦住两次点击，独立的双击事件仍可冒泡。传送菜单的事件也会沿 React 树返回所属行。
 export function isRowContent({ target, currentTarget }: MouseEvent<HTMLElement>) {
   return target instanceof Element && currentTarget.contains(target) && !target.closest(controls)
 }
 
-// Chromium can deliver a second click to a different row after scrolling,
-// sorting or virtualization. Neither a title nor the DOM node alone identifies
-// the recording. Keep one first click per document without retaining its row.
+// 滚动、排序或虚拟化后第二次点击可能落在另一行。标题和节点均不能单独标识录音。每个文档只记录一次首击，
+// 不保留行引用。
 const pending = new WeakMap<Document, { node: WeakRef<HTMLElement>; key: string; paired: boolean }>()
 
 export function captureRowClick(e: MouseEvent<HTMLElement>, key: string) {

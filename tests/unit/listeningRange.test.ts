@@ -143,7 +143,7 @@ it('separates first recordings, returning tracks and listening across multiple d
 })
 
 it('groups each day once at week, month, quarter and year boundaries', () => {
-  const day = localDay(new Date(2023, 11, 31)) // Sunday
+  const day = localDay(new Date(2023, 11, 31)) // 星期日。
   const log = new ListeningLog()
   const offsets = [-30, -21, -20, -11, -10, -5, -1, 0, 1]
   log.load([

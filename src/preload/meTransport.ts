@@ -1,7 +1,6 @@
 import { contextBridge } from 'electron'
 
-// The official player uses a detached media element. Observe its first play
-// and immediately restore the native method. No app bridge or IPC in this page.
+// 官方播放器使用脱离文档的媒体元素，观察首次播放后立即恢复原生方法。本页不接入应用桥或 IPC。
 if (
   (location.origin === 'https://www.missevan.com' && location.pathname === '/sound/player') ||
   (location.origin === 'https://www.ximalaya.com' && /^\/sound\/[1-9]\d{0,19}$/.test(location.pathname))
@@ -22,8 +21,7 @@ if (
           },
           { once: true }
         )
-        // Only standard playback controls and timing. The site retains the
-        // media source and handles its own license and decoding.
+        // 仅使用标准播放控制和计时，媒体源、许可及解码仍由网站管理。
         Object.defineProperty(window, Symbol.for('lm.me.transport'), {
           value(playing: boolean, volume: number, rate: number, seek: number | null) {
             if (ended || media.ended) return 'ended'

@@ -1,5 +1,5 @@
 import '../helpers/test-output.mjs'
-// Isolated synthetic catalog, no network or user files.
+// 隔离合成目录，不访问网络或用户文件。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtempSync, writeFileSync } from 'node:fs'

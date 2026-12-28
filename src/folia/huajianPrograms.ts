@@ -1,5 +1,4 @@
-// A program belongs to one renderer context. PIXI takes ownership of both
-// shaders and the program only when it actually asks for that program.
+// 每个程序只属于一个渲染上下文。PIXI 实际请求时才接管程序及两个着色器。
 type GL = WebGL2RenderingContext
 type Program = { _key: number | string }
 type Linked = { e: WebGLShader; s: WebGLShader; i: WebGLProgram }
@@ -7,17 +6,15 @@ type Batch = { programs: Map<Program['_key'], Linked>; fence?: WebGLSync | null 
 const pending = new WeakMap<GL, Batch>()
 const attributes = new WeakMap<WebGLProgram, string[]>()
 
-// Only take the ES 1.00 shortcut on unversioned sources. A directive in
-// either stage (even a possible one inside a comment) keeps full reflection.
+// 仅无版本声明的源码可走 ES 1.00 快径。任一阶段疑似含指令时均保留完整反射，包括注释中出现的指令。
 const version = /#\s*version\b/
 export function usesBlocks({ vertex, fragment }: { vertex: string; fragment: string }) {
   return version.test(vertex) || version.test(fragment)
 }
 
-// PIXI sorts active attributes and links again to assign stable locations.
-// The shipped WebGL 1 shaders use both "attribute" and a macro named "in".
-// Assign only simple inputs. Keep the original reflection and re-link path
-// when a declaration is optimized out, unknown or has an explicit layout.
+// PIXI 对活动属性排序并重新链接以固定位置。
+// 内置 WebGL 1 着色器同时使用 attribute 和 in 宏，仅为简单输入分配位置。声明被优化、
+// 无法识别或指定布局时沿用原流程。
 export function bindInputs(gl: GL, program: WebGLProgram, vertex: string) {
   if (version.test(vertex)) return
   const input = /^\s*(?:attribute|in)\s+(?:(?:lowp|mediump|highp)\s+)?(?:float|vec[234])\s+(\w+)\s*;/gm
@@ -49,8 +46,7 @@ export function primePrograms(
       if (program && !batch.programs.has(program._key))
         batch.programs.set(program._key, link(gl, program))
     }
-    // ANGLE can return a cached LINK_STATUS while attribute reflection
-    // still needs the GPU process. Poll the command fence without waiting.
+    // ANGLE 可能缓存 LINK_STATUS，但属性反射仍需 GPU 进程，故非阻塞轮询命令栅栏。
     batch.fence = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     gl.flush()
   } catch (error) {

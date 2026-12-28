@@ -1,5 +1,4 @@
-// Public calibration, environmental and speech samples. Check the live
-// catalogue and current grant before playing. Never substitute another ID.
+// 使用公开校准音、环境音和语音样本。播放前核对在线目录与当前授权，禁止替换 ID。
 import assert from 'node:assert/strict'
 
 const audienceId = '7098890188092456960'
@@ -84,7 +83,7 @@ async function adapterPermission(source, purpose) {
       assert.equal(meta.headers.get('content-type'), 'video/mp4')
       assert.equal(meta.headers.get('content-length'), '298045')
       console.log('FA', greetingId, purpose, 'public greeting, no download grant')
-      // Independent duration from the original MP4 mvhd box.
+      // 从原始 MP4 的 mvhd 块独立获取时长。
       return { title, duration: 13.002 }
     }
     if (source === 'LZ') {
@@ -194,8 +193,7 @@ async function adapterPermission(source, purpose) {
         assert.equal(permission.success, false)
         console.log('FS permission requires login, expect download refusal')
       }
-      // The listing omits duration. Check the active tier's published size
-      // and the 128 kbps playback rate against the end of the decoded signal.
+      // 列表缺少时长。结合当前档位公布的大小和 128 kbps 播放码率核对解码信号终点。
       return { title, duration: (Number(data.lqsize) * 8) / 128000 }
     }
     if (source === 'QQ') {
@@ -331,7 +329,7 @@ async function permission(source, purpose) {
     assert.equal(p.fee, 0)
     assert.ok(p.pl >= 128000 && p.dl >= 320000)
     console.log('NC', toneId, purpose, 'play', p.pl, 'download', p.dl)
-    // Some masters have standard and higher MP3, with no exhigh file.
+    // 部分母带仅有 standard 和 higher 两档 MP3，没有 exhigh 文件。
     assert.equal(d.l.br, 128000)
     const expected = d.h?.br ?? d.m?.br
     assert.ok(expected === 320000 || expected === 192000)

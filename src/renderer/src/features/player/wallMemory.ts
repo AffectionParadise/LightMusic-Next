@@ -5,8 +5,7 @@ import type { WallEntry, WallPosition } from './wallLayout'
 
 export const wallKey = (id: string) => 'wall.' + (id ? viewId(id) : 'queue')
 
-// Save the final frame before browseMemory flushes. React does not unmount
-// the tree on every Electron shutdown. Never serialize the list on scroll.
+// 浏览记忆写出前保存末帧。Electron 关闭时 React 不一定卸载，滚动时禁止序列化列表。
 export function useWallSnapshot(save: () => void) {
   const snapshot = useEffectEvent(save)
   useLayoutEffect(() => {
@@ -26,19 +25,18 @@ export function useWallSnapshot(save: () => void) {
 
 export function rememberQuery(key: string, text: string) {
   remember('text', key, text)
-  // Results have their own anchor. Never put the query in a storage key
-  // or a scroll record, which could outlive the text-filter preference.
+  // 搜索结果单独保存锚点，存储键和滚动记录可能比筛选偏好保留更久，不可包含查询内容。
   remember('scroll', key + '.result', '')
 }
 
 export function readScroll(key: string) {
   const raw = recall('scroll', key)
   if (raw) {
-    try { return JSON.parse(raw) } catch { /* Ignore incomplete storage. */ }
+    try { return JSON.parse(raw) } catch { /* 忽略不完整的存储数据。 */ }
   }
 }
 
-// Persist only opaque identifiers, never a track, a folder or a source URL.
+// 仅持久化不透明标识，禁止保存曲目、文件夹或来源网址。
 const identifier = (value: unknown) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(value)
 function item(value: unknown): value is WallEntry {
   return !!value && typeof value === 'object' && 'id' in value && identifier(value.id) &&
@@ -73,13 +71,13 @@ export function readMarked(key: string) {
     try {
       const ids: unknown = JSON.parse(raw)
       if (Array.isArray(ids) && ids.every(identifier)) return ids as string[]
-    } catch { /* Old or invalid selection. */ }
+    } catch { /* 选区过旧或无效。 */ }
   }
   return []
 }
 
 export function saveMarked(key: string, marked: string[]) {
-  // Never silently restore just a subset of an oversized selection.
+  // 超大选区不能悄悄只恢复一部分。
   const raw = marked.length && marked.length <= 128 && marked.every(identifier) ? JSON.stringify(marked) : ''
   remember('filter', key, raw.length <= 1024 ? raw : '')
 }

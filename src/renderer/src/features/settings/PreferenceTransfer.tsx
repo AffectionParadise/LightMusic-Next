@@ -355,8 +355,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
   const openPreview = (action: 'open' | 'paste') => {
     if (action === 'paste' && !code.trim()) return
     origin.current = action
-    // Wrapped share codes used to lose newlines in the single-line field.
-    // Preserve formatting when a user pastes a JSON document instead.
+    // 单行输入曾丢失分享码换行。用户粘贴 JSON 文档时也保留原格式。
     const input = code.trimStart().startsWith('{') ? code : code.replace(/[\r\n]/g, '')
     void run(action === 'paste' ? { action, code: input } : { action })
   }

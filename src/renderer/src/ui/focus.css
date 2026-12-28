@@ -1,4 +1,4 @@
-/* Keep selectable titles, metadata, lyrics and transcripts on the surface palette.
+/* 可选标题、元数据、歌词和转写文本沿用表面配色，播放器提取当前封面颜色时强调色可能改变。 */
    The accent can change while the player samples the active cover. */
 @media (forced-colors: none) {
   ::selection {
@@ -14,7 +14,10 @@
   }
 }
 
-/* Every document, including the sandboxed lyric stage, has its own focus
+/*
+ * 每份文档包括沙箱歌词舞台各有焦点上下文。用内描边防止列表裁切和边缘控件丢失焦点环，字段、
+ * 滑块和游走焦点列表可提供专门提示。
+ */
    context. Use an inset ring so clipped list rows and edge controls keep it.
    Fields, slider thumbs and roving lists can provide a more specific cue. */
 :focus:where(:not(:focus-visible)) {
@@ -24,20 +27,24 @@
   outline: 2px solid var(--accent, var(--st-accent, var(--text-accent, currentColor)));
   outline-offset: -2px;
 }
-/* The accent itself is the fill on primary and selected actions. */
+/* 主要操作与选中操作本身已使用强调色填充。 */
 :where(button.primary, button[aria-pressed='true'], button[aria-selected='true']):focus-visible {
   outline-color: currentColor;
 }
-/* Programmatic focus lands here before moving to the first control. */
+/* 程序先聚焦此处，再移动到首个控件。 */
 :where(dialog, [role='dialog'], [role='alertdialog'], [role='status'], iframe, .jobs)[tabindex='-1']:focus {
   outline: none;
 }
-/* Chromium can retain :focus-visible on a restored trigger after Escape.
+/*
+ * 按 Esc 恢复触发按钮后 Chromium 可能保留可见焦点。临时填色与动效须结合列表键盘状态和可见焦点，
+ * 真实焦点环及持久选择不受指针移动影响。
+ */
+/* 单击当前键盘目标不会再次触发焦点事件。 */
    Pair transient fills and motion with :where([data-list-keys]) :focus-visible.
    Keep the actual ring and persistent selection independent of pointer travel. */
-/* A click on the current keyboard target does not fire a new focus event. */
+/* 点击已有键盘焦点的目标不会再次触发聚焦事件。 */
 @media (forced-colors: none) {
-  /* Component rules can supply their own ring. Override it only on the
+  /* 组件可提供自己的焦点环。仅覆盖指针按下的目标，直到下次按键、焦点变化或失焦。 */
      pointer-pressed target until the next key, focus change or blur. */
   [data-pointer-focus]:focus-visible {
     outline: none !important;

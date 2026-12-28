@@ -1,5 +1,4 @@
-// Offline verification only. Independent of the worklet detector.
-// ITU-R BS.1770-5 Annex 2, example four-phase interpolation FIR in Q13.
+// 仅供离线验证，独立于工作线程检测器。采用 ITU-R BS.1770-5 附录 2 的 Q13 四相插值 FIR 示例。
 const half = [
   14, -239, -155, -68, 90, 240, 271, 122, -161, -424, -477, -218, 272, 730, 832, 390, -487, -1364, -1641,
   -838, 1125, 3810, 6388, 7964
@@ -9,8 +8,7 @@ const itu = Array.from({ length: 4 }, (_, phase) =>
   Float64Array.from({ length: 12 }, (_, k) => h[4 * k + phase] / 8192)
 )
 
-// Denser offline phase grid with no parabolic interpolation. The 64-tap
-// Blackman window also sets the bandwidth of the real-time sinc detector.
+// 离线加密相位网格，不作抛物线插值。64 抽头 Blackman 窗也决定实时 sinc 检测器的带宽。
 const check = Array.from({ length: 15 }, (_, p) => {
   const curve = Float64Array.from({ length: 64 }, (_, k) => {
     const x = (k - 31 - (p + 1) / 16) * Math.PI
@@ -32,8 +30,7 @@ function interpolated(x, curves, trim, peak) {
   return peak
 }
 
-// Supply real samples on either side of the analysis window. Zero
-// padding a cut through a steady sine creates spurious edge overshoots.
+// 分析窗两侧提供真实样本，截断稳态正弦后补零会产生虚假边缘过冲。
 export function measurePeaks(channels, trim = 32) {
   let sample = 0,
     itu4 = 0,

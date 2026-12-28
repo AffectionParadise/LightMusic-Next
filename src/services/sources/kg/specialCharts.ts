@@ -4,8 +4,7 @@ import { kgCatalogue } from '../../catalogue/kgCatalogue'
 import { clean, field, obj, responseBytes, rowsOf } from '../../media/remote'
 import { audioDetails, fileHash, numeric, recording } from './records'
 
-// Never navigate to a jump_url returned by a chart. Read only the fixed public
-// pages below, and treat embedded JSON (including the JSONP wrapper) as data.
+// 禁止跳转榜单返回的 jump_url，仅读取下列固定公开页，将内嵌 JSON 和 JSONP 包装当作数据。
 async function readPage(url: string, signal: AbortSignal) {
   const res = await fetch(url, { signal, redirect: 'error', credentials: 'omit' })
   return (await responseBytes(res, 2 * 1024 * 1024)).toString('utf8')
@@ -138,7 +137,7 @@ async function ydata(path: string, signal: AbortSignal) {
 }
 
 async function uniChart(page: number, signal: AbortSignal) {
-  // The website requests the whole issue. Its paging.total is 0 even with 200 entries.
+  // 网站一次请求整期，即使有 200 项，paging.total 仍为零。
   let data: Row
   let excerpt = false
   try {
@@ -265,8 +264,7 @@ async function aiChart(requested: string, page: number, signal: AbortSignal) {
   return ranked(candidates, page, signal, { ...kg, chartSize: list.length })
 }
 
-// The ringtone site's categories have their own order. Only the embedded
-// original recording can become a song. Never return a ringtone media URL.
+// 铃声站点分类顺序独立，仅内嵌的原始录音可成为歌曲，禁止返回铃声媒体地址。
 async function ringSongs(category: string, page: number, signal: AbortSignal) {
   const data = obj(
     JSON.parse(
@@ -295,8 +293,7 @@ async function ringSongs(category: string, page: number, signal: AbortSignal) {
   return result
 }
 
-// Merchandise and ringtone excerpts have no recording IDs. They are never
-// playable rows, even when an artist and a song name happen to match.
+// 商品和铃声片段没有录音 ID，即使歌手和歌名一致也不能播放。
 async function excerpt(id: string, signal: AbortSignal): Promise<Results> {
   const data = await kgCatalogue('/ocean/v6/rank/list', signal, { plat: '2', withsong: '1', parentid: '0' })
   const rank = asRows(data.info).find((t) => numeric(t.rankid) === id && Number(t.is_publish) !== 0)

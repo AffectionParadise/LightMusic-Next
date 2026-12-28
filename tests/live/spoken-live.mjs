@@ -52,7 +52,7 @@ try {
     } while (Date.now() < end)
     throw Error(JSON.stringify(last))
   }
-  // Exercise a pasted link before any station list or cached enclosure is available.
+  // 在没有电台列表或缓存附件的情况下验证粘贴链接。
   const cold = await discover(
     'programSearch',
     'https://www.ximalaya.com/sound/886263989?share=private',
@@ -123,7 +123,7 @@ try {
   if (result.error) {
     assert.match(result.error, /受保护|protected|猫耳授权播放不可用|Missevan playback unavailable/i)
     await w.locator('.toast-source').waitFor({ timeout: 3500 })
-    // Check the command destination without opening a browser or a personal profile.
+    // 核对命令目标，不打开浏览器或个人资料。
     await app.evaluate(({ shell }) => {
       shell.openExternal = async (url) => {
         globalThis.spokenTarget = url

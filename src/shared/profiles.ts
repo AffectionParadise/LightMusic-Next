@@ -95,8 +95,7 @@ export type DetailPage = {
   album?: { item: { id: string; name: string } }
 }
 
-// Profile tabs are views of the same entity. Never equate names when both
-// sides provide an ID: two releases can share the same title.
+// 资料页各标签展示同一实体。双方都有 ID 时禁止只比较名称，不同发行可同名。
 export function currentEntity(
   page: DetailPage | undefined,
   source: string,

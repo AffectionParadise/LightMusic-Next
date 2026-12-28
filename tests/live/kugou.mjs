@@ -1,4 +1,4 @@
-// Opt-in, anonymous. Only print counts and media types, never signed URLs or user content.
+// 按需匿名运行。只输出计数和媒体类型，不输出签名网址或用户内容。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const vite = await createServer({
@@ -406,7 +406,7 @@ try {
     assert.ok(chapters.album.description && chapters.total > 30)
     return { tags: books.kg.tags.length, counts, total: chapters.total }
   })
-  // Request only a leading range through the normal player, with no third-party resolvers.
+  // 通过常规播放器仅请求开头范围，不使用第三方解析器。
   for (const [name, t] of [
     ['song', rank],
     ['audiobook', book],

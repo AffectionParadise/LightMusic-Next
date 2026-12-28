@@ -90,7 +90,7 @@ export const account: ProviderAccount = {
     const all = nested ? data.sounds : data.Datas
     const pagination = obj(data.pagination)
     const count = resultCount(pagination.count)
-    // Empty personal shelves can report p=0 and maxpage=0 even for the first page.
+    // 个人空列表即使首页也可能返回 p=0 和 maxpage=0。
     const empty =
       page === 1 &&
       pagination.p === 0 &&

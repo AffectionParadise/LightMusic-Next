@@ -1,5 +1,4 @@
-// Run after npm run build. The picker and the remote catalogue use offline
-// fixtures. Playback, scanning, queue updates and legacy confirmation are real.
+// 在 npm run build 后运行。选择器和远端目录用离线样本，播放、扫描、队列更新和旧版确认均走真实流程。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
@@ -197,8 +196,7 @@ try {
     )
   })
   await snap('compact-row')
-  // Hold the real sidecar bytes until the next track owns playback. The
-  // regular lyric loader must discard the late result even if I/O succeeded.
+  // 延迟交付实际同名外部歌词字节，直到下一首接管播放。即使读取成功，常规歌词加载器也须丢弃迟到结果。
   await app.evaluate(
     (_, file) => {
       const fs = process.getBuiltinModule('node:fs/promises')
@@ -437,7 +435,7 @@ try {
   await tabs.locator('[aria-label="专辑"][aria-current]').waitFor()
   await btn('歌曲', tabs).click()
   console.log('PASS F08 guide target receives focus without overwriting the previously selected category')
-  // Verify that an unsuccessful video probe keeps the previous recording.
+  // 验证视频探测失败时保留原录音。
   await btn('本地音乐').click()
   await open()
   await btn('从头开始', w.locator('.guide')).click()
@@ -491,8 +489,7 @@ try {
     await w.locator('.guide').waitFor({ state: 'detached' })
   }
   assert.equal(await w.locator('.qs-target,.qs-hint,.qs-player').count(), 0)
-  // Finish a picker after dismissal. The confirmed import should survive,
-  // without navigating back to the list or stealing the current focus.
+  // 弹窗关闭后再完成选择。已确认的导入应继续，不能跳回列表或抢走当前焦点。
   const late = join(temp, '迟到的选择.wav')
   writeFileSync(late, data)
   await app.evaluate(({ dialog }, path) => {
@@ -548,8 +545,7 @@ try {
   console.log(
     'PASS G08 G11 G12 offline catalogue cases, real playback of local recording, favorite, repeated Esc and restart'
   )
-  // Only the final fault scenarios intercept commands. Start a real song
-  // first, then reject one save and leave the next playback unacknowledged.
+  // 仅最后的故障场景拦截命令。先真实播放，再拒绝一次保存，并让下一条播放请求保持未确认。
   fresh.setDefaultTimeout(7000)
   await btn('主菜单', fresh).click()
   await fresh.locator('.popup-menu').getByText('首次使用指南').click()

@@ -3,8 +3,7 @@ import type { Bridge, State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 
-// A WebView can lose focus independently of its BrowserWindow. Only
-// retire real pointer feedback. Keep keyboard navigation and selection.
+// WebView 可独立于 BrowserWindow 失焦，仅清除真实指针反馈，保留键盘导航和选区。
 function exitHover(event: Event) {
   if (event.isTrusted && document.documentElement?.matches(':hover:not([data-list-keys])'))
     ipcRenderer.send('hover-exit')
@@ -15,7 +14,7 @@ document.addEventListener('visibilitychange', (event) => {
   if (document.hidden) exitHover(event)
 })
 
-// Only the isolated preload reports focus, never a page-supplied selector.
+// 仅由隔离的预加载脚本上报焦点，拒绝页面提供的选择器。
 if (process.platform === 'win32') {
   let recording = false
   const syncCapture = (event:Event) => {
@@ -39,8 +38,7 @@ for (const event of ['desktop-paused', 'desktop-changing', 'desktop-recovered'])
   ipcRenderer.on(event, () => window.dispatchEvent(new Event(event)))
 }
 
-// This listener stays in the isolated preload. No codec or file capability
-// is exposed to the page. Main checks the encoded header and the returned PNG.
+// 监听器留在隔离的预加载环境，页面无法接触编解码或文件能力。主进程校验编码头和返回的 PNG。
 ipcRenderer.on('download-webp', async ({ ports }, data: unknown) => {
   const [port] = ports
   if (!port) return
@@ -62,22 +60,22 @@ ipcRenderer.on('download-webp', async ({ ports }, data: unknown) => {
     const blob = await canvas.convertToBlob({ type: 'image/png' })
     if (blob.size <= maxArt) png = await blob.arrayBuffer()
   } catch {
-    // Invalid artwork is optional. The text tags should still be written.
+    // 封面无效时仍应写入文本标签。
   } finally {
     bitmap?.close()
-    // MessagePortMain only receives cloned bytes, not a transferred ArrayBuffer.
+    // MessagePortMain 只接收复制的字节，不转移 ArrayBuffer 所有权。
     port.postMessage(png)
     port.close()
   }
 })
 
-// One response per request from the main process, even when the monitor panel is closed.
+// 即使监视面板已关闭，主进程的每条请求也须恰好回复一次。
 ipcRenderer.on('diagnostic-heap', (_, id: number) => {
   const perf = performance as Performance & { memory?: { usedJSHeapSize: number } }
   ipcRenderer.send('diagnostic-heap', id, perf.memory?.usedJSHeapSize ?? null)
 })
 
-// Let Chromium paint the resized mini surface before the native clip opens.
+// 先让 Chromium 绘制调整后的迷你窗口，再打开原生裁剪区域。
 ipcRenderer.on('mini-frame', (_, id: number) => {
   requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('mini-frame', id)))
 })
@@ -92,7 +90,7 @@ function listen<T>(name: string, fn: (v: T) => void) {
     ipcRenderer.removeListener(name, handler)
   }
 }
-// Legacy subscribers cross contextBridge, which requires plain objects.
+// 旧订阅者通过 contextBridge 通信，只能传普通对象。
 const queueReceiver = new QueueReceiver(false)
 const observers = new Set<(s:State)=>void>()
 listen<QueueUpdate>('state',update=>{
@@ -101,8 +99,7 @@ listen<QueueUpdate>('state',update=>{
   if(!value){ipcRenderer.send('queue-resync');return}
   for(const observer of observers)observer(value)
 })
-// Only a transparent main HWND needs a soft edge. Its native region
-// supplies hit testing, while Chromium paints fractional pixel coverage.
+// 仅透明主窗口 HWND 需要柔和边缘。原生区域负责命中检测，Chromium 绘制亚像素覆盖。
 listen<number>('main-corner-radius', (radius) => {
   document.documentElement.style.clipPath = radius > 0 ? `inset(0 round ${radius}px)` : ''
 })
@@ -112,8 +109,7 @@ listen<boolean>('main-visible', (visible) => {
   if (visible === mainVisible) return
   mainVisible = visible
   clearTimeout(releaseImages)
-  // Drop unused decoded images once after the main scene has been parked.
-  // Leave the media pipeline, network cache and database untouched.
+  // 主场景停用后一次性释放闲置解码图片，保留媒体管线、网络缓存和数据库。
   if (!visible) releaseImages = setTimeout(() => {
     if (!mainVisible) webFrame.clearCache()
   }, 5000)
@@ -123,7 +119,7 @@ let chartId = 0
 let lookupKind: string | undefined
 const bridge: Bridge = {
   cancelLookup: (kind) => {
-    // The next category may have started a lookup before React disposes the previous view.
+    // React 销毁上一视图前，下一个分类可能已开始查询。
     if (lookupKind !== undefined && (kind === undefined || kind === lookupKind))
       ipcRenderer.send('cancel-lookup', lookupId)
   },
@@ -150,9 +146,7 @@ const bridge: Bridge = {
   desk: (event) => ipcRenderer.send('desk-action', event),
   onMiniLayout: (cb) => {
     const stop = listen('mini-layout', cb)
-    // This subscription is mounted with the actual strip, after initial state.
-    // A hidden Linux surface may get no animation frames before it is
-    // mapped. Start the fallback only after the real strip has mounted.
+    // 初始状态就绪后随真实条带挂载订阅。Linux 隐藏窗口映射前可能没有动画帧，回退计时须等条带挂载。
     const ready = () => {
       cancelAnimationFrame(frame)
       clearTimeout(fallback)

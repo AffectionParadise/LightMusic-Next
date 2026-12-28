@@ -21,8 +21,7 @@ function kindOf(text: string): LyricGap['kind'] {
     : 'tag'
 }
 
-// Follow the reader's order, including consecutive gaps. Synthetic interludes
-// are neither source rows nor usable anchors. No scan per playback tick.
+// 遵循阅读顺序并保留连续空隙。合成间奏不计入源行且不能作锚点，避免每次播放计时都扫描。
 export function lyricGaps(lines: Line[]) {
   const gaps: LyricGap[] = []
   let previous: Line | undefined
@@ -66,8 +65,7 @@ export function canPlaceLyric(gap: LyricGap, ms: number, duration: number, offse
   )
 }
 
-// Only a reader-selected line gets a time. Keep every adjacent note and every
-// original word clock, including backing vocals, in its own source order.
+// 仅给读者选择的行赋时。相邻注释和原始逐字时钟（含和声）均保留各自源顺序。
 export function placeLyric(lines: Line[], index: number, ms: number, duration: number, offset: number) {
   const gap = lyricGaps(lines).gaps[index]
   if (!gap || !canPlaceLyric(gap, ms, duration, offset)) return

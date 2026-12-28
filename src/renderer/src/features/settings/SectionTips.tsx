@@ -87,7 +87,7 @@ export function ResetTips({en}: {en: boolean}) {
     try {
       for (const key of Object.keys(tips)) localStorage.removeItem(prefix + key)
       mark(true)
-    } catch { /* Storage may be disabled. */ }
+    } catch { /* 存储可能被禁用。 */ }
   }}>{done ? (en ? 'Guides reset' : '已重置已读记录') : (en ? 'Reset read guides' : '重置教程已读记录')}</button>
 }
 export function SectionTips({
@@ -123,7 +123,7 @@ export function SectionTips({
             try {
               localStorage.setItem(id, '1')
             } catch {
-              /* session only */
+              /* 仅当前会话有效 */
             }
           }
         }}

@@ -4,8 +4,7 @@ type Tile = { id:string; x:number; y:number; width:number; height:number }
 type Handoff = { tiles:Tile[]; trail:string[]; stamp:number }
 const grids=new WeakMap<Element,Handoff>()
 
-// Match repeated recordings one to one. A loop mirror or duplicate queue row
-// must not make several destination covers fly out of the same source cell.
+// 重复录音逐一匹配，避免循环镜像或重复队列行让多个封面从同一单元飞出。
 export function wallOrigins(from:Tile[],to:Tile[]) {
   const rows=new Map<string,Tile[]>()
   for(const item of from) {
@@ -38,8 +37,7 @@ function visible(view:HTMLElement) {
   return {tiles,nodes}
 }
 
-// The keyed wall unmounts before its replacement has measured its virtual rows.
-// Keep geometry only, scoped to the same browser. No detached covers or input layers.
+// 新墙测量虚拟行前旧墙已卸载，仅在同一浏览器内保存几何信息，不保留脱离文档的封面或输入层。
 export function useWallMorph(ref:RefObject<HTMLElement|null>,collection:string,reduce:boolean) {
   const pending=useRef<(()=>void)|undefined>(undefined)
   useLayoutEffect(()=>{
@@ -97,6 +95,6 @@ export function useWallMorph(ref:RefObject<HTMLElement|null>,collection:string,r
       cancel()
     }
   },[ref,collection,reduce])
-  // No DOM reads during scrolling, playback updates or normal virtual-row recycling.
+  // 滚动、播放更新和常规虚拟行回收期间不读取文档布局。
   useLayoutEffect(()=>{pending.current?.()})
 }

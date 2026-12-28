@@ -135,8 +135,7 @@ try {
       return { items: [], songs: songs.slice(0, 20), more: false }
     })
   }, rows)
-  // Sample intermediate frames as well as endpoints. Native popovers used
-  // for exit paint must never expose a second active dialog.
+  // 同时采样中间帧和端点。退场绘制用的原生浮层不能暴露第二个活动弹窗。
   async function trace(selector, field, act, settle = 350) {
     await w.evaluate(
       ({ selector, field }) => {
@@ -252,10 +251,10 @@ try {
   await wait(700)
   await section(1)
   await wait(700)
-  // Late tags can extend the visible track. Its allocation and leading edge must stay put.
+  // 迟到的标签可能延长可见轨道，其分配空间和起始边缘须固定。
   await trace('.recommendation-filter-slot', 'width', () => section(2), 730)
   await trace('.recommendation-filters', 'x', () => section(1), 730)
-  // Switching within the same set of tags must preserve the visible width as well.
+  // 同一组标签内切换时可见宽度也须不变。
   await trace('.recommendation-filters', 'width', () => click('.recommendation-filters .choice-item:nth-of-type(2)'))
   await nav('搜索')
   await w.getByLabel('搜索音源', { exact: true }).selectOption('NC')
@@ -344,7 +343,7 @@ try {
     await untilGone('dialog.command-palette[open]')
     assert.equal(await selected(), before)
     await esc()
-    // Reveal keeps the outgoing count painted but removes it from interaction immediately.
+    // Reveal 保留旧计数的退场绘制，但立即停用交互。
     assert.ok(await w.locator(selection).evaluateAll((nodes) => nodes.every((el) => el.closest('[inert]'))))
     await w.locator(selection).waitFor({ state: 'detached' })
     assert.equal(await selected(), '')

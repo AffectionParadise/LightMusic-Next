@@ -11,8 +11,7 @@ import type { Results } from '../../services/catalogue/catalogue'
 
 export const directoryLimit = 10000
 
-// Use the same catalogue exclusions as the transfer. Prices and legacy
-// download hints alone cannot predict the provider's current decision.
+// 与传输流程采用相同的目录排除条件，单凭价格与旧下载提示无法预知来源当前决定。
 function originalCandidate(track: Local, ncSignedIn: boolean) {
   const candidate = ncSignedIn && track.source === 'NC' && !track.video && !track.remote?.programId &&
     restrictionHint(track) === 'login' ? { ...track, restricted: false } : track
@@ -58,8 +57,7 @@ export function folderPath(root: string, child?: string) {
   return child && downloadName(child) ? join(root, child) : root
 }
 
-// Validate persisted jobs as well as new requests. A pre-existing junction must
-// not redirect either the preview or the transfer outside the configured root.
+// 已保存任务和新请求都须校验，防止已有目录联接把预览或传输重定向到配置根目录外。
 export async function checkFolder(root: string, child: string | undefined, create: boolean) {
   if (!child) {
     if (create) await mkdir(root, { recursive: true })
@@ -101,15 +99,14 @@ export async function collectDirectory(
     const unavailable = row.ncGap?.positions ?? row.kg?.unavailablePositions ?? []
     const signature = ids.length ? JSON.stringify(ids) : 'gaps:' + JSON.stringify(unavailable)
     if (!ids.length && unavailable.length && seen.has(signature)) throw Error('Repeated directory page')
-    // Only a fixed snapshot can distinguish repeated positions from a stuck cursor.
+    // 仅固定快照可区分位置重复和游标停滞。
     const length = row.total ?? total
     const keepPositions = ordered && length > 0 && count + gaps + ids.length <= length
     if (!keepPositions && ids.length && seen.has(signature)) {
       const occurrence = (repeats.get(signature) || 0) + 1
       repeats.set(signature, occurrence)
-      // Some fixed snapshots repeat the first full page before returning a
-      // short tail. Accept one such page when the declared total proves that
-      // the cursor still has room. A second repeat is a stuck cursor.
+      // 部分固定快照会先重复首个整页再返回短尾页。声明总数证明仍可前进时允许重复一次，
+      // 再重复视为游标停滞。
       const fixedSnapshotRepeat = allowSnapshotRepeat && occurrence === 1 && row.more && length > count + ids.length
       if (!fixedSnapshotRepeat) {
         if (row.more || total > count) throw Error('Repeated directory page')
@@ -127,8 +124,7 @@ export async function collectDirectory(
     gaps += unavailable.length
     unlisted = Math.max(unlisted, row.ncGap?.unlisted || 0)
     if (!pageable || row.more === false || (row.more == null && total > 0 && count + gaps >= total)) break
-    // Some entire pages consist of known unavailable positions. These
-    // pages made forward progress and must not hide later public tracks.
+    // 整页也可能都是已知不可用条目。此时仍有翻页进展，须继续获取后续公开曲目。
     const noProgress = !ids.length && !unavailable.length
     if (noProgress) {
       if (!row.more) break
@@ -146,16 +142,14 @@ export async function collectDirectory(
 
 type Load = (kind: BrowseKind, id: string, page: number) => Promise<Results>
 
-// Only expand the documented children of these two directories. A chart may
-// include creative remixes and unrelated videos. Only its explicit MV IDs count.
+// 仅展开这两类目录明确规定的子项。榜单可含创意混剪及无关视频，只计明确给出的 MV 标识。
 export async function readDirectory(
   source: string, kind: BrowseKind, id: string, fetchPage: Load, purpose: 'download' | 'play' = 'download'
 ) {
   let partial = false
   const load: Load = async (section, key, page) => {
     const row = await fetchPage(section, key, page)
-    // A player window, search match or preview has no reliable last page.
-    // Keep these available in details, but never replace a queue with them.
+    // 播放窗口、搜索匹配和预览均无可靠末页。详情中仍可用，但不得据此替换队列。
     const selection = row.bili?.partial
     if (selection === 'missing' || selection === 'unavailable') throw Error('Incomplete directory')
     if (
@@ -171,7 +165,7 @@ export async function readDirectory(
   const artist = source === 'ME' && kind === 'artistId'
   const chart = source === 'BI' && kind === 'rankId'
   if (!artist && !chart) {
-    // This station is a continually refreshed mix with no last page.
+    // 该电台持续刷新混合内容，没有末页。
     const rolling = source === 'MG' && kind === 'radioId'
     const ordered = purpose === 'play' && source === 'NC' &&
       (kind === 'playlistId' || kind === 'rankId' || kind === 'albumId')

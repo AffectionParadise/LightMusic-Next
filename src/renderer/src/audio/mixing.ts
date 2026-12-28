@@ -1,8 +1,6 @@
 import type { sound } from '../../../shared/effects'
 
-// In Electron the onprocessorerror property can handle "error" while the
-// named "processorerror" event reaches only explicit listeners. Handle both
-// once so a late notification cannot detach a replacement node.
+// Electron 的错误属性与具名事件可能分别收到通知，均监听且仅处理一次，避免迟到通知移除替代节点。
 export function onProcessorFailure(node: AudioWorkletNode, recover: () => void) {
   function fail() {
     node.removeEventListener('processorerror', fail)
@@ -15,8 +13,7 @@ export function onProcessorFailure(node: AudioWorkletNode, recover: () => void) 
 
 const targets = new WeakMap<AudioParam, number>()
 
-// Repeated state notifications must not restart a ramp. Hold the actual
-// interpolated value when a slider reverses direction part-way through it.
+// 重复状态通知不重启渐变。滑块中途反向时以实际插值为起点。
 export function glide(ctx: AudioContext, param: AudioParam, value: number, seconds = 0.018) {
   const previous = targets.get(param)
   if (previous === value) return
@@ -28,8 +25,7 @@ export function glide(ctx: AudioContext, param: AudioParam, value: number, secon
   const now = ctx.currentTime
   const current = param.value
   param.cancelAndHoldAtTime(now)
-  // An ended ramp still has a point in the timeline. Anchor the next
-  // ramp at "now" or Web Audio interpolates from that old end time.
+  // 已结束的渐变仍留有时间点。下一段锚定当前时刻，避免从旧终点开始插值。
   param.setValueAtTime(current, now)
   param.linearRampToValueAtTime(value, now + seconds)
 }
@@ -51,8 +47,7 @@ export function stereoInput(ctx: AudioContext, input: AudioNode, pan: StereoPann
   }
 }
 
-// Keep delay times fixed inside a feedback loop. Crossfade wet paths when
-// the user changes room size or delay instead of pitching the buffered audio.
+// 反馈环内延迟固定，房间大小或延迟变化时交叉淡化湿声，避免缓冲音频变调。
 export function spatialBus(ctx: AudioContext, input: AudioNode, output: AudioNode) {
   function create(seconds: number) {
     const send = ctx.createGain()
@@ -61,8 +56,7 @@ export function spatialBus(ctx: AudioContext, input: AudioNode, output: AudioNod
     const wet = ctx.createGain()
     delay.delayTime.value = seconds
     glide(ctx, wet.gain, 0)
-    // A return ramp alone can finish before the very first delayed
-    // sample arrives. Fade in the signal written into the delay as well.
+    // 返回渐变可能早于首个延迟采样结束，送入延迟线的信号也须淡入。
     glide(ctx, send.gain, 0)
     glide(ctx, send.gain, 1)
     input.connect(send).connect(delay)

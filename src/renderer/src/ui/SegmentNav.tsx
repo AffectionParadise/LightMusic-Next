@@ -16,8 +16,7 @@ type Props<K extends string> = {
   onChange: (key: K, label: string) => void
 }
 
-// Keep a single track for a navigation level. The overflow controls page the
-// same track used by Segments, so its selection marker never leaves alignment.
+// 每级导航共用一条轨道，溢出控件对同一分段轨道翻页，确保选中标记始终对齐。
 export function SegmentNav<K extends string>({
   label,
   en = false,
@@ -39,7 +38,7 @@ export function SegmentNav<K extends string>({
   function updateEdges() {
     const row = viewport.current
     if (!row) return
-    // Once the track fits the whole row, the arrows must release their space.
+    // 轨道内容能放入整行后箭头须释放占位。
     const overflow = row.scrollWidth > row.parentElement!.clientWidth + 1
     const first = row.scrollLeft <= 1
     const last = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1

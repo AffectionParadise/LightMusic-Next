@@ -21,8 +21,7 @@ export async function qiDetails(ids: string[], signal: AbortSignal) {
   return ids.map((id) => byId.get(id)).filter((row): row is Row => row !== undefined)
 }
 
-// Lists can contain partial records. One optional batch per page, joined by identity,
-// never by position. Preserve album order, duplicates and any stronger catalogue flags.
+// 列表可能有残缺记录。每页最多补查一批，按身份关联，保留专辑顺序、重复项及更严格的目录标志。
 export async function repairSongs(rows: Row[], signal: AbortSignal, album?: Row) {
   const missing = new Set<string>()
   for (const row of rows) {
@@ -112,8 +111,7 @@ export function qiMissing(error: unknown) {
   return error instanceof Error && error.message === 'schema 23010'
 }
 
-// The listing ignores assetCode filters. Limit an explicit lookup to one page
-// and use an exact match for display and related IDs only, never media.
+// 列表忽略 assetCode 过滤，显式查询限一页，精确匹配只用于展示和关联 ID，禁止用于媒体。
 export async function qiVideoRecord(id: string, signal: AbortSignal) {
   try {
     return { row: await qiVideoInfo(id, signal), catalogueOnly: false }
@@ -127,8 +125,7 @@ export async function qiVideoRecord(id: string, signal: AbortSignal) {
   }
 }
 
-// A zero-length list row may still have usable details. Keep the original row if
-// unavailable, without assigning a related recording's duration to a different cut.
+// 零时长项仍可能有有效详情。详情不可用时保留原行，禁止套用相关录音其他剪辑版的时长。
 export async function repairVideos(videos: Local[], signal: AbortSignal) {
   const missing = videos.filter((t) => !t.duration || !t.remote?.pubTime || !t.remote?.albumThumbUrl)
   await supplement(missing, signal, async (video, task) => {

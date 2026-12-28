@@ -8,7 +8,7 @@ export type DownloadInfo = {
   finishedAt?: number
   elapsed?: number
   attempts?: number
-  /** Bytes preserved on the same connection or restored from a verified checkpoint. */
+  /** 同一连接中保留或从已验证断点恢复的字节数。 */
   resumedBytes?: number
   checkpointBytes?: number
   restartReason?:
@@ -180,7 +180,7 @@ export function moveJobs(
           ? first + 1
           : rest.findIndex((j) => j.id === target)
   if (at < 0) return
-  // Dropping on the adjacent row must also work in the downward direction.
+  // 向下拖到相邻行也须支持放置。
   const after = op === 'move' && moving.length === 1 && first <= at
   rest.splice(after ? at + 1 : at, 0, ...moving)
   rest.forEach((j, i) => (j.priority = rest.length - i))

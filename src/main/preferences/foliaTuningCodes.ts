@@ -1,5 +1,4 @@
-// Primitive visual fields in Folia v0.8.6 appearanceCodec.ts. Local resources,
-// extension parameters and service settings are deliberately excluded.
+// 取自 Folia v0.8.6 appearanceCodec.ts 的基础视觉字段，排除本地资源、扩展参数和服务设置。
 export const appearanceTunings: Record<string, string[]> = {
   miro: ['snowNight', 'transparent', 'swapTranslation', 'keywordColors', 'themeColorMix'],
   metaphor: ['cutPace', 'cameraMotion', 'flow', 'blobs', 'halftone', 'grain', 'negative', 'flip', 'keywordColors', 'transitions'],

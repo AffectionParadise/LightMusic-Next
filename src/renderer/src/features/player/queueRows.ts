@@ -2,14 +2,12 @@ import { queueTextSearch } from '../commands/commandSyntax'
 import { isQueueSuffix, queueKeys, queuePositions, type Entry } from '../../../../core/queue'
 import type { State } from '../../../../shared/model'
 
-// Only occurrence keys are needed for the first viewport. Allocate row
-// objects on demand and leave full-library counts off the first paint.
+// 首屏只需位置键，行对象按需创建，曲库总数延后计算。
 function createIndex(queue: Entry[]) {
   return { all: queueKeys(queue), position: queuePositions(queue).get }
 }
 
-// Metadata patches replace the track dictionary, not the occurrence order.
-// Reuse the key index without retaining any previous track dictionaries.
+// 元数据修改会替换曲目字典但不改变位置顺序，复用键索引，不保留旧字典。
 function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, index = createIndex(queue)) {
   const { all, position } = index
   const byKey = {
@@ -17,8 +15,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
       return position(key) != null
     },
     get(key: string, hint?: number) {
-      // A plain queue and its unplayed suffix already give us an offset.
-      // Never trust it for shuffle, priority, history or a filtered view.
+      // 普通队列和未播放后缀可直接提供偏移，随机、优先、历史和筛选视图不能沿用。
       if (!key) return
       const i = hint != null && all[hint] === key ? hint : position(key)
       if (i != null) return { i, track: tracks[queue[i].id] }
@@ -36,8 +33,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
   let stats: Summary | undefined
   let job: number | undefined
   function start(first?: IdleDeadline) {
-    // Sample the prefix sums. At most stride - 1 tracks need a lookup
-    // between a checkpoint and the first unplayed occurrence.
+    // 对前缀和采样，从检查点到首个未播放位置最多查找步长减一首曲目。
     const count = Math.ceil(queue.length / stride) + 1
     const seconds = new Float64Array(count)
     const unknown = new Uint32Array(count)
@@ -48,8 +44,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
     let hasPlays = false,
       i = 0
     function collect(deadline?: IdleDeadline) {
-      // If the compositor is busy, progress in bounded slices instead of
-      // waiting another animation cycle per 512 tracks.
+      // 合成器繁忙时按有界切片推进，避免每 512 首都等待一次动画周期。
       const until =
         deadline &&
         performance.now() + (deadline.didTimeout ? 4 : Math.min(4, Math.max(1, deadline.timeRemaining())))

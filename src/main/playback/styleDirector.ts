@@ -8,8 +8,7 @@ type Run = { session: number; style: string; id: string; privateSession: boolean
 const byTempo = (p: Prefs) => p.foliaRandom && p.style !== 'normal' && p.foliaDisplay.director?.strategy === 'bpm'
 const known = (bpm?: number): bpm is number => bpm != null && bpm >= 30 && bpm <= 360
 
-// One owner for playback, manual commands, desktop lyrics and PiP. No timers
-// or decoder handles are retained in the main process.
+// 统一管理播放、手动命令、桌面歌词与画中画，主进程不保留定时器或解码器句柄。
 export class StyleDirector {
   private bag = new StyleBag()
   private pending?: Run
@@ -22,8 +21,7 @@ export class StyleDirector {
     this.pending = undefined
     this.status = undefined
   }
-  // Only for reopening the same queue entry. Preserve a manual choice or
-  // completed result. In-flight probes get a fresh token for the new decoder.
+  // 仅用于重开同一队列项，保留手选或已完成的结果。进行中的探测为新解码器获取新令牌。
   reopen(session: number) {
     const status = this.status
     if (!status || status.session !== session - 1) return this.cancel()
@@ -40,8 +38,7 @@ export class StyleDirector {
     prefs.style = director?.strategy === 'bag' ? this.bag.draw(choices,prefs.style)
       : nextFoliaStyle(prefs.style === 'normal' ? '' : prefs.style, Math.random, choices)
   }
-  // The style picker enables shuffle and chooses for this song in one command.
-  // Its choice must follow the same pin and memory rules as a track change.
+  // 样式选择器用一条命令启用随机并为当前曲选样式，遵循切歌时相同的固定与记忆规则。
   activate(prefs: Prefs, track: Track | undefined, session: number, privateSession: boolean) {
     const display = prefs.foliaDisplay
     const config = display.director ?? directorDefaults
@@ -150,7 +147,7 @@ export class StyleDirector {
       const target = low || !state.bpm ? options.fallback : atTempo(cfg.rules,state.bpm)
       if (target) p.style = run.style = target
     }
-    // A failed read does not disqualify a later host beat analysis.
+    // 读取失败不影响稍后由宿主分析节拍。
     if (state.bpm && !low) this.pending = undefined
     else delete run.job
   }

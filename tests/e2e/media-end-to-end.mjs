@@ -1,5 +1,4 @@
-// Real network / Electron integration. Explicit alternate downloads are recorded separately.
-// A fresh profile isolates the real catalogue and saved public ID tests.
+// 真实网络和 Electron 集成。单独记录显式替代下载，用新资料隔离真实目录与已存公开 ID 的测试。
 import { createHash } from 'node:crypto'
 import { parseFile } from 'music-metadata'
 import { recommendationTracks } from '../helpers/recommendation-sample.mjs'
@@ -227,8 +226,7 @@ try {
         }))
     }
     if (source === 'MG') {
-      // Fixed recordings, independent of today's catalogue order. Never test
-      // another edition when the selected row has disappeared.
+      // 固定录音，不依赖当日目录顺序。选定行消失时禁止改测其他版本。
       const fixtures = new Map([
         ['qili', ['playlistId', '233754996', '60054701934']],
         ['qing', ['playlistId', '233754996', '60054701923']],
@@ -340,8 +338,7 @@ try {
     return { error: lastError || 'decode timeout' }
   }
   async function save(t, match = false) {
-    // Mirror the ordinary music menu. Catalogue hints alone must never
-    // redirect a request to the explicit alternate action.
+    // 与常规音乐菜单一致，不能仅因目录提示就改走显式替代操作。
     if (!match && t.noDownload && (t.video || t.songId || !t.artist || ['ME', 'XM'].includes(t.source)))
       return { error: 'download disabled' }
     const result = await send(

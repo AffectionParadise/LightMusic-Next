@@ -1,5 +1,4 @@
-// Query only the registered resolver control endpoints with impossible IDs.
-// Do not follow redirects or retrieve returned media links.
+// 仅用不可能存在的 ID 查询已登记的解析控制端点。禁止跟随重定向或获取返回的媒体链接。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const dev = await createServer({
@@ -59,7 +58,7 @@ try {
       remote: { id }
     }
     for (const enabled of [false, true]) {
-      // The KG service is a provider endpoint, independent of the preference.
+      // KG 服务是独立于该偏好的来源端点。
       if (source === 'KG' && enabled) continue
       const prior = calls.length
       for (let n = 0; n < (enabled && source === 'NC' ? 2 : 1); n++) {

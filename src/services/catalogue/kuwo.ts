@@ -26,7 +26,7 @@ export function recording(row: Row) {
 export async function pc(url: string, signal: AbortSignal) {
   const raw = await body(url, signal)
   signal.throwIfAborted()
-  // Full artist snapshots can take hundreds of milliseconds to parse.
+  // 解析完整歌手快照可能耗时数百毫秒。
   const data = obj(
     raw.length > 512 * 1024 && process.versions.electron
       ? await task(new URL('./json5Worker.js', import.meta.url), raw, signal)
@@ -56,7 +56,7 @@ export async function web(route: string, params: Record<string, string | number>
   return response.data
 }
 
-// A failed optional lookup cannot discard an otherwise usable catalogue page.
+// 补充查询失败仍须保留可用的目录页。
 export async function optional<T>(signal: AbortSignal, read: (budget: AbortSignal) => Promise<T>) {
   const budget = AbortSignal.any([signal, AbortSignal.timeout(2500)])
   try {
@@ -69,8 +69,7 @@ export async function optional<T>(signal: AbortSignal, read: (budget: AbortSigna
   }
 }
 
-// Only fall back on a broken transport or missing response shape. Do not
-// route around an explicit refusal, wrong entity, or a successful empty page.
+// 仅传输失败或响应结构缺失时回退。明确拒绝、实体不符或成功返回空页时停止。
 export async function recover<T>(signal: AbortSignal, first: () => Promise<T>, backup: () => Promise<T>) {
   signal.throwIfAborted()
   try {
@@ -96,7 +95,7 @@ export async function musicDetail(id: string, signal: AbortSignal, legacySection
   signal.throwIfAborted()
   const row = obj(response.data)
   if (Number(response.code) === 429) throw Error('HTTP 429')
-  // Older section-only replies carry a prefixed ID and no business code.
+  // 旧版仅分区响应的 ID 带前缀，缺少业务码。
   const legacy =
     legacySections && response.code == null && row.rid == null && row.musicrid === 'MUSIC_' + id
   if (response.success === false || (!legacy && Number(response.code) !== 200)) throw Error('restricted')

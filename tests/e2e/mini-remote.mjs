@@ -55,7 +55,7 @@ try{
     const requested=await main.evaluate(win=>win.requested)
     assert.equal(requested.width,Math.min(Math.max(690,area.width-24),en?1200:1040))
     assert.equal(requested.height,Math.min(Math.max(490,area.height-24),en?750:650))
-    // Windows rounds each window edge to physical pixels at fractional DPI.
+    // 分数 DPI 下 Windows 将窗口各边分别取整到物理像素。
     const scale=await app.evaluate(({screen},b)=>screen.getDisplayMatching(b).scaleFactor,box)
     for(const axis of ['width','height'])assert.ok(Math.abs(box[axis]-requested[axis])*scale<=2)
     console.log({scale,area,requested,box})

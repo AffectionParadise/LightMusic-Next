@@ -359,8 +359,7 @@ it('keeps all 1705 slots through deep drift, a long 429 after page 30, and the 2
   }
   const pc = await all()
   expect(requests).toEqual([60, 1705])
-  // 81 moved ahead of the pinned 60. It must lead the unseen suffix while
-  // 4 keeps its published position and cannot appear again on page three.
+  // 81 移到了固定的 60 之前，须排在未见后缀首位。4 保持已发布位置且不能在第三页重复出现。
   const expected = [...range(1, 60), 81, ...range(61, 20), ...range(82, 1624)]
   expect(pc.flatMap(ids)).toEqual(expected)
   expect([...new Set(pc.flatMap(ids))].sort((a, b) => a - b)).toEqual(order)

@@ -18,7 +18,7 @@ export function changedIds(before: Catalog, after: Catalog) {
 }
 
 function bucket(id: string) {
-  // Both sequential IDs and opaque IDs with common prefixes occur in playlists.
+  // 歌单标识可能连续递增，也可能是具有公共前缀的不透明字符串。
   let hash = 0
   for (let i = id.length - 1; i >= 0; i--) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619)
   return (hash ^ (hash >>> 16)) & 255
@@ -36,8 +36,7 @@ export function catalogBuilder() {
   }
 }
 
-// Only used on the renderer side of the isolation boundary. Preserve direct
-// lookup, Object.hasOwn and enumeration order without a chain of old snapshots.
+// 仅在隔离边界的渲染侧使用。保留直接查找、Object.hasOwn 和枚举顺序，避免串联历史快照。
 function view(data: Snapshot): Catalog {
   const get = (id: string) => data.pages[bucket(id)].get(id)
   const table = new Proxy(Object.create(null) as Catalog, {

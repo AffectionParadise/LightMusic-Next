@@ -5,13 +5,12 @@ import './tooltip.css'
 
 type Trigger = HTMLElement | SVGElement
 
-/** Give icon buttons a permanent accessible name, even while the hint is closed. */
+/** 即使提示关闭也为图标按钮保留永久无障碍名称。 */
 export function iconHint(label: string) {
   return { 'aria-label': label, 'data-tip': label }
 }
 
-/** Give clipped text a keyboard stop and the same hint as pointer hover.
- * A title can appear in several differently sized places at once. */
+/** 裁切文字增加键盘焦点和与悬停相同的提示。同一标题可能同时在多种尺寸下出现。 */
 export function useOverflowHint(text: string) {
   return useCallback((label: HTMLElement | null) => {
     if (!label) return
@@ -31,8 +30,7 @@ export function useOverflowHint(text: string) {
 
 const bounded = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max))
 
-// A DOMRect and the visual viewport share layout CSS coordinates. Screen
-// coordinates are only used to invalidate a hover, never to place a popover.
+// 元素边界与视觉视口共用布局坐标。屏幕坐标只用于判定悬停失效，不用于定位浮层。
 function viewport(window: Window) {
   const { innerWidth, innerHeight } = window
   const v = window.visualViewport
@@ -88,8 +86,7 @@ function position(tip: HTMLElement, rect: DOMRect, view: Viewport, regions: Regi
   const maxWidth = Math.min(width, narrow ? 240 : 336)
   tip.style.setProperty('--tip-space', maxWidth + 'px')
   tip.style.removeProperty('--tip-lines')
-  // offsetWidth is rounded, and getBoundingClientRect includes the entrance
-  // transform. Use fractional, untransformed border-box dimensions instead.
+  // offsetWidth 已取整，边界矩形包含入场变换，改用未变换的分数边框盒尺寸。
   const size = getComputedStyle(tip)
   const fullWidth = parseFloat(size.width),
     fullHeight = parseFloat(size.height)
@@ -135,8 +132,7 @@ const actions = 'button,[role="button"],[role="switch"],[role="tab"],[role="link
 const pressTargets = actions + ',[tabindex]:not(input,textarea,select,[contenteditable])'
 const triggers = '[data-tip],:is(' + actions + '):is([aria-label],[aria-labelledby])'
 
-// The about:blank picture window can use quirks mode. In that document
-// a bare :hover misses buttons even when button:hover and hit testing agree.
+// 空白画中画窗口可能采用怪异模式，即使按钮悬停和命中检测一致，单独的悬停选择器仍可能漏检。
 const hoveredTrigger = ':is(' + triggers + ',input,textarea):hover'
 
 function accessibleName(target: Trigger) {
@@ -151,8 +147,7 @@ function accessibleName(target: Trigger) {
 function hintText(target: Trigger) {
   if (target.dataset.tip !== undefined) return target.dataset.tip.trim()
   if (!target.matches(actions)) return
-  // A badge, a glyph or a caption hidden at this breakpoint is not a
-  // visible label. Read layout only once the dwell timer has fired.
+  // 标记、图标和当前断点下已隐藏的说明均不算可见标签。停留计时结束后再读布局。
   const caption = 'innerText' in target ? target.innerText.trim() : target.textContent?.trim()
   if (caption && !/^(?:\d+\+?|[×+−…⋯←→↑↓])$/.test(caption)) return
   return accessibleName(target)
@@ -216,10 +211,9 @@ const openMenu =
 const blocked =
   openMenu + ', option, optgroup, [role="menu"], .menu-exit, .folia-ai-model-options, [inert], .volume output:not(:has(.exact-editor))'
 
-// Each document owns its timers, tooltip and input modality. Track geometry
-// and descriptive text only for the active control.
+// 各文档独立管理计时器、提示和输入方式。仅跟踪当前控件的几何信息及说明。
 function connect(tip: HTMLDivElement) {
-  // A portal in a video window has its own viewport, focus and DOM constructors.
+  // 视频窗口的传送门有独立视口、焦点和文档节点构造器。
   const document = tip.ownerDocument
   const window = document.defaultView!
   const {
@@ -247,8 +241,7 @@ function connect(tip: HTMLDivElement) {
   let originX = 0,
     originY = 0,
     density = 0
-  // A move between monitors may change the backing scale without a DOM
-  // resize. An old client point then no longer identifies the pointer.
+  // 跨屏后像素比例可能改变而布局尺寸不变，旧客户区坐标已无法定位指针。
   function stalePoint() {
     return (
       pointer &&
@@ -282,8 +275,7 @@ function connect(tip: HTMLDivElement) {
     return target.contains(document.activeElement)
   }
 
-  // Transforms, virtual row reuse and overlapping panels can move a control
-  // without a resize or a scroll event. Only follow the single visible hint.
+  // 变换、虚拟行重用和面板重叠可能在没有滚动或尺寸事件时移动控件，仅跟踪当前可见提示。
   function follow() {
     if (!owner || tip.hidden) return
     if (!valid(owner) || !tip.matches(':popover-open')) return reset()
@@ -336,7 +328,7 @@ function connect(tip: HTMLDivElement) {
   const importedLabels = new WeakMap<Trigger, string>()
   function adopt(node: Trigger, text: string) {
     const previous = importedLabels.get(node)
-    // Never overwrite an explicit label or hint provided by the application.
+    // 不得覆盖应用显式提供的标签或提示。
     if (node.dataset.tip === previous) {
       if (text) node.dataset.tip = text
       else delete node.dataset.tip
@@ -367,8 +359,7 @@ function connect(tip: HTMLDivElement) {
       if (hit && target.contains(hit)) schedule(hit, true)
     }
   }
-  // An icon may finish loading after the pointer stops. Watch insertions only
-  // on the current action or graphic, and character changes only on its titles.
+  // 指针停止后图标才可能加载完成。仅观察当前操作或图形的插入，以及其标题文字变化。
   const svgTitles = new MutationObserver((records) => {
     for (const { target, addedNodes } of records) {
       const title = target instanceof Element ? target : target.parentElement
@@ -389,7 +380,7 @@ function connect(tip: HTMLDivElement) {
     const parent = title.parentElement
     const text = title.textContent?.trim()
     if (!(parent instanceof window.SVGElement) || !text) return
-    // Retain the node for renderers that own its lifecycle and for IDREFs.
+    // 为管理节点生命周期的渲染器和编号引用保留节点。
     title.textContent = ''
     if (title.id) title.setAttribute('aria-label', text)
     const button = parent.closest<Trigger>(actions)
@@ -400,7 +391,7 @@ function connect(tip: HTMLDivElement) {
     if (late) resumeHint(target)
   }
   function migrateSvg(source: Element) {
-    // Icons can ignore pointer events. Keyboard focus also lands on the action.
+    // 图标可忽略指针事件，键盘焦点也落在操作控件上。
     const graphic = source.closest(actions) ?? source.closest('svg')
     if (!graphic) return
     for (const title of graphic.querySelectorAll('title'))
@@ -409,8 +400,7 @@ function connect(tip: HTMLDivElement) {
   }
   function update() {
     if (owner) migrateTitle(owner)
-    // A small entry animation (notably mini mode) can finish during the
-    // first dwell. Require fresh hover and hit tests after movement settles.
+    // 首次停留时小幅入场动画可能仍在运行，尤其迷你模式，待移动稳定后复查悬停和命中。
     if (owner && tip.hidden && stalePoint()) {
       const rect = owner.getBoundingClientRect()
       if (
@@ -428,8 +418,7 @@ function connect(tip: HTMLDivElement) {
     }
     if (!owner || !valid(owner) || document.querySelector(openMenu) || !content(tip, owner))
       return hide('now')
-    // Keep accessible names and explicit help intact. Only describe
-    // information that the control has not provided already.
+    // 保留无障碍名称和显式帮助，只补充控件尚未提供的信息。
     unlink()
     const text = owner.dataset.tip?.trim()
     if (
@@ -467,8 +456,7 @@ function connect(tip: HTMLDivElement) {
         'aria-keyshortcuts'
       ]
     })
-    // Folia switches can keep their ID while their external label changes
-    // language. Watch only those labels, never the full settings document.
+    // Folia 开关可在编号不变时更换外部标签语言，仅观察相关标签，不监视整个设置文档。
     for (const id of owner.getAttribute('aria-labelledby')?.split(/\s+/) ?? []) {
       const ref: HTMLElement | null = document.getElementById(id)
       if (ref && ref !== owner && !ref.contains(tip))
@@ -479,13 +467,11 @@ function connect(tip: HTMLDivElement) {
   function invalid(event: Event) {
     const field = event.target
     if (!(field instanceof HTMLElement)) return
-    // Suppress Chromium's callout even for embedded controls. Their own
-    // invalid event handlers and validity state remain intact.
+    // 内嵌控件同样屏蔽 Chromium 原生提示，保留自身校验事件处理和有效性状态。
     event.preventDefault()
     if (!validationHint(field)) return
     if (field !== document.activeElement) {
-      // A browser submit would normally focus the first invalid field.
-      // Keep it there if the same form dispatches more invalid events.
+      // 浏览器提交通常聚焦首个无效字段，同一表单后续无效事件不能移走焦点。
       if (validating() || !field.closest('form:not([novalidate])')) return
       field.focus()
       if (field !== document.activeElement) return
@@ -503,8 +489,7 @@ function connect(tip: HTMLDivElement) {
       !pointer
     )
       reset()
-    // Wait for a pause so a minus sign or an intermediate digit doesn't
-    // flash an error. Pasting or typing a correction cancels the same timer.
+    // 输入停顿后再提示错误，避免负号或中间数字触发闪烁。粘贴或键入修正时取消同一计时器。
     if (
       !(field instanceof HTMLInputElement) ||
       field.type !== 'number' ||
@@ -518,15 +503,14 @@ function connect(tip: HTMLDivElement) {
     pointer = false
     timer = window.setTimeout(update, 300)
   }
-  // A layout change can send pointerover and scroll during the validation
-  // delay. A focused invalid draft still owns its pending or visible hint.
+  // 校验等待期间布局变化可能触发指针和滚动事件，仍由聚焦的无效草稿持有待显示或已显示的提示。
   function validating() {
     return owner && !pointer && owner === document.activeElement && validationHint(owner)
   }
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
     if (!(source instanceof Element)) return hide()
-    // A renderer may have assigned the title before inserting its node.
+    // 渲染器可能在插入节点前就设置标题属性。
     if (event.type !== 'pointermove') {
       svgTitles.disconnect()
       migrateSvg(source)
@@ -553,7 +537,7 @@ function connect(tip: HTMLDivElement) {
       byPointer && source instanceof HTMLElement && validationHint(source)
         ? source
         : source.closest<Trigger>(triggers)
-    // Preserve an explicit range on the wrapper of an editable numeric value.
+    // 保留可编辑数字外层显式设置的范围。
     if (target?.matches('.exact-readout')) target = target.closest<Trigger>('[data-tip]')
     if (!shown || !target || source.closest(blocked) || target.matches('[aria-expanded=true]'))
       return hide()
@@ -573,8 +557,7 @@ function connect(tip: HTMLDivElement) {
     hide('now')
     warmUntil = 0
   }
-  // Chromium retains :focus-visible if a pointer clicks the very button
-  // reached by Tab. Do not blur it or suppress keyboard focus on mouse move.
+  // 点击通过 Tab 聚焦的同一按钮后，Chromium 仍可能保留可见焦点。鼠标移动时不要失焦或抑制键盘焦点。
   let pressedByPointer: Element | undefined
   function clearPress() {
     pressedByPointer?.removeAttribute('data-pointer-focus')
@@ -589,30 +572,26 @@ function connect(tip: HTMLDivElement) {
         active.setAttribute('data-pointer-focus', '')
       }
     } else if (['keydown', 'focusout', 'pointercancel', 'blur'].includes(event.type)) clearPress()
-    // Chromium can dispatch pointerover on the newly exposed row before
-    // scroll. Also cancel the previous row's exit when owner is already null.
+    // 新露出的行可能先于滚动事件收到指针经过事件。所有者已为空时也取消上一行的退场。
     if (event.type === 'scroll' && owner) {
       if (validating()) return
       if (event.target instanceof Element) {
         if (!event.target.contains(owner)) return
-        // Tabbing into an off-screen row scrolls it into view after focusin.
-        // Keep the pending keyboard hint, but still dismiss an already visible one.
+        // Tab 进入屏外行后先聚焦再自动滚动。保留待显示的键盘提示，已显示的仍关闭。
         if (!pointer && tip.hidden && owner.contains(document.activeElement) &&
           inView(owner.getBoundingClientRect(), event.target.getBoundingClientRect())) return
       }
     }
-    // A passive hint must not consume Escape or change focus.
+    // 被动提示不能拦截 Esc 或改变焦点。
     reset()
   }
   function viewportChanged() {
     if (!owner || pointer) return reset()
-    // Focus survives native maximize/restore. Reposition the same layer
-    // before paint without restarting the entrance animation.
+    // 原生最大化和还原保留焦点，绘制前重定位同一图层，不重启入场动画。
     if (!valid(owner)) return reset()
     place()
   }
-  // A monitor may be removed or become primary without a resize, zoom
-  // or move. Keep a focused hint on its anchor, discard stale pointer hits.
+  // 显示器移除或主屏切换时未必改变窗口尺寸、缩放或位置。焦点提示跟随锚点，丢弃旧指针命中。
   function readRegions() {
     return parseHintRegions(document.documentElement.dataset.hintRegions)
   }
@@ -621,8 +600,7 @@ function connect(tip: HTMLDivElement) {
     viewportChanged()
   })
   layout.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hint-regions'] })
-  // A title can arrive from a spread or plugin after hover. Observe that
-  // attribute alone, not insertions, lyric text, styles or playback ticks.
+  // 悬停后属性展开或插件仍可设置标题。仅观察该属性，忽略节点插入、歌词、样式和播放时钟。
   const titles = new MutationObserver((records) => {
     for (const { target } of records) {
       if (!(target instanceof HTMLElement || target instanceof window.SVGElement)) continue
@@ -648,9 +626,7 @@ function connect(tip: HTMLDivElement) {
   document.addEventListener(
     'pointermove',
     (e) => {
-      // Keyboard focus can open a hint while the cursor is parked on a
-      // different element. Resuming there fires no pointerover. Keep
-      // validation feedback as long as the invalid field is being edited.
+      // 键盘焦点打开提示时光标可能停在其他元素上，继续移动未必收到经过事件。无效字段编辑期间始终保留校验反馈。
       if (!pointer && owner && e.target instanceof Element && !owner.contains(e.target) && !validating())
         hide('now')
       if (pointer && owner) {

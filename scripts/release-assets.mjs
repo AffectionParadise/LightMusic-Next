@@ -3,7 +3,7 @@ import { createReadStream, linkSync, lstatSync, mkdirSync, readFileSync, writeFi
 import { join } from 'node:path'
 import update from '../resources/update.cjs'
 
-// Use only the exact archives tested by the native jobs. Keep local artifact names intact.
+// 只使用原生任务实际测试过的归档，保留本地产物名称。
 const output = join('dist', 'release')
 mkdirSync(output)
 async function stage(file, releaseFile) {

@@ -35,8 +35,7 @@ type RangeProps = {
   snapDrag?: (n: number, travel: number) => number
 }
 
-// The player settings and the sandboxed effect inspector format their own
-// readouts, but share one hit area, capture, cancellation and keyboard model.
+// 播放设置和沙箱效果检查器各自格式化读数，共用命中区、捕获、取消和键盘模型。
 export function useRangeField({
   label, labelledBy, describedBy, className = 'lm-slider', value, min, max, step = 1,
   neutral, resetValue = neutral, disabled, vertical, scale, unit = '', active, change, inputRef, format, snapDrag

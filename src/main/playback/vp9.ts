@@ -7,8 +7,7 @@ import { runMovieEncoder } from './proRes'
 
 type Runtime = { root: string; cache: string }
 
-// Only internal names and a validated frame rate reach the launcher. Use
-// separate files so neither encoder can back up the other on long clips.
+// 仅向启动器传内部名称和已验证帧率。分开存文件，避免长片段中两个编码器互相阻塞。
 function encode(mask: boolean, fps: number) {
   return ['filesrc', mask ? 'location=mask.mov' : 'location=source.mov', '!', 'qtdemux', 'name=src',
     'src.video_0', '!', 'avdec_qtrle', '!', 'videoconvert', '!',
@@ -53,8 +52,7 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
       audio: color.audio.bind(color),
       async append(index: number, rgba: Uint8Array, top?: number, repeat?: number) {
         await color.append(index, rgba, top, repeat)
-        // Put the exact alpha in each color channel. The full-range luma
-        // conversion above keeps zero transparent and 255 fully opaque.
+        // 每个颜色通道写入准确的透明度，上方全范围亮度转换保持 0 全透明、255 完全不透明。
         const gray = new Uint8Array(rgba.length)
         for (let p = 0; p < rgba.length; p += 4) {
           gray[p] = gray[p + 1] = gray[p + 2] = rgba[p + 3]

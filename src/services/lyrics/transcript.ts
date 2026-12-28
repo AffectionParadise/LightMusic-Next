@@ -1,7 +1,6 @@
 import type { Caption } from './extraText'
 
-// Separate speaker/sequence fields before the generic transcript reader can
-// mistake them for speech. Never strip a single free-form line as a speaker.
+// 先分离说话人和序号，避免通用读取器误当作语音。单独一行自由文本不能当作说话人删除。
 export function transcript(raw: string, clock: (s: string) => number): Caption[] {
   const lines = raw
     .split('\n')
@@ -63,8 +62,7 @@ export function editList(raw: string, clock: (s: string) => number, fps: number,
       last = m.index + m[0].length
     }
   } else if (/^\d+\.\d+\n/.test(raw) && /\n\d+\.\d+\/$/m.test(raw)) {
-    // Some 16-frame-foot exports encode the remainder as 24ths of
-    // a foot. A remainder above 15 disambiguates the two representations.
+    // 每英尺 16 帧的部分导出用英尺的二十四分之一记录余数，余数超过 15 可区分两种表示。
     const scaled = /^\d+\.(?:1[6-9]|2[0-3])\/?$/m.test(raw)
     const toSec = (a: string, b: string) => (+a * 16 + (scaled ? Math.round((+b * 16) / 24) : +b)) / 24
     for (const block of raw.split(/\n[ \t]*\n+/)) {

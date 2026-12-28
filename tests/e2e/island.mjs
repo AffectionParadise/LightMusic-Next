@@ -67,7 +67,7 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
       }
     }
     await expectSong('晚风来信', '星光沿着指尖流动', 14, 'abstractLandscape.jpg')
-    // Replacing only the picture must not require a new title or restart the clock.
+    // 单独换图无需更换标题，也不应重启时钟。
     player.stdin.write('art\n')
     await expectSong('晚风来信', '星光沿着指尖流动', 14, 'autumn.jpg')
     player.stdin.write('first\n')
@@ -90,8 +90,7 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
         )
         player.stdin.write('timeline\n')
         await strip.getByText('路灯照亮云层', { exact: true }).waitFor()
-        // The timeline update still carries the old thumbnail. Inspect both
-        // windows after the second poll, before supplying the real replacement.
+        // 时间线更新仍携带旧缩略图。第二次轮询后检查两个窗口，再提供真实替换图。
         const oldArt = 'data:image/jpeg;base64,' +
           readFileSync(join('resources/theme/images', 'abstractLandscape.jpg')).toString('base64')
         for (const page of [strip, card]) {
@@ -128,8 +127,7 @@ async function testWindowsPlayer(card, strip, read, snap, smtc) {
     assert.equal(await positionBar.inputValue(), '23')
     await card.waitForTimeout(1050)
     assert.equal(await positionBar.inputValue(), '23')
-    // This time the consecutive songs intentionally share the same album
-    // image. Once the new timeline is confirmed, the image must be usable.
+    // 这次让相邻歌曲共用专辑图片。确认新时间线后图片应可用。
     player.stdin.write('second\n')
     await card.locator('.island-cover strong', { hasText: '云上车站' }).waitFor()
     player.stdin.write('timeline\n')
@@ -324,8 +322,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   const titleGrip = card.locator('.island-grip')
   const zone = await titleGrip.boundingBox()
   assert.ok(zone.width >= 64 && zone.height >= 28)
-  // The pause command precedes the audio graph's final clock update.
-  // Establish a stationary baseline before sending any control gestures.
+  // 暂停命令早于音频图最后一次时钟更新。发送控制手势前先建立静止基准。
   await w.waitForFunction(async () => {
     const before = await window.light.initial()
     if (before.playing) return false
@@ -362,7 +359,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
     await card.locator('[data-action="dock"][aria-pressed=true]').waitFor()
     const target = await bottom()
     assert.ok(target > original)
-    // Programmatic motion (e.g. work-area reflow) is not a drag off the taskbar.
+    // 工作区重排等程序移动不等于从任务栏拖离。
     await app.evaluate(({ BrowserWindow }) => {
       const strip = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#island'))
       const bounds = strip.getBounds()
@@ -413,8 +410,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   await card.locator('[data-action="like"][aria-pressed=true]').waitFor()
   await send({ type: 'seek', session, time: 52 })
   await strip.waitForFunction(() => parseFloat(document.querySelector('.desk-text').style.translate) < 0)
-  // The island loads independently of the desktop lyrics window. A wrapped
-  // line can look shorter than its viewport and never start following time.
+  // 音乐岛与桌面歌词窗口独立加载。换行后歌词可能看似短于视口，导致始终未启动时间跟随。
   for (const surface of [strip, card]) {
     await surface.waitForFunction(() => {
       const text = document.querySelector('.island-current .desk-text')
@@ -425,8 +421,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   }
   await send({ type: 'seek', session, time: 9.4 })
   await card.locator('.island-current .word').first().waitFor()
-  // Sample the first paint at each new size. Waiting only for the final
-  // locator misses the old cover stretched to full screen for one frame.
+  // 逐个尺寸采样首绘。只等最终定位器会漏掉旧封面被拉伸至全屏的一帧。
   await card.evaluate(() => {
     window.resizeModes = []
     window.watchMode = () => requestAnimationFrame(() => {
@@ -445,8 +440,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   await action(card, 'focus').click()
   await card.locator('[data-mode="focus"]').waitFor()
   await action(card, 'focus').locator('[data-icon=leaveIslandFocus]').waitFor()
-  // At fractional scale Windows rounds the outer edges to whole device pixels.
-  // Check the exact native rectangle and the client size that covers those pixels.
+  // 分数缩放时 Windows 将外边缘取整到设备整像素。核对精确原生矩形和能覆盖这些像素的客户区尺寸。
   const full = await app.evaluate(({ BrowserWindow, screen }) => {
     const card = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#island-card'))
     const bounds = card.getBounds()
@@ -506,8 +500,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   assert.deepEqual(await panel.evaluate((w) => w.getBounds()), start)
   console.log('PASS I05 track change during move and rollback')
   assert.notEqual((await read()).session, session)
-  // Untimed local lyrics are readable. A line change must keep keyboard
-  // focus on the reader and leave the transport clock alone.
+  // 本地无时间歌词也可阅读。换行应保留阅读器键盘焦点，不影响播放时钟。
   const reader = card.locator('.island-current[aria-label^="Unsynced lyrics"]')
   await reader.waitFor()
   assert.equal(await reader.innerText(), '没有同步时间的歌词')
@@ -555,7 +548,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   )
   await card.waitForFunction(() => document.querySelector('.island-cover img').naturalWidth > 0)
   await check('wide')
-  // The keydown destroys its own window. Release on the window receiving focus.
+  // 按键会销毁当前窗口，在接收焦点的窗口释放。
   await Promise.all([card.waitForEvent('close'), card.keyboard.down('Escape')])
   await strip.keyboard.up('Escape')
   await strip.locator('[data-action="expand"][aria-expanded=false]:focus').waitFor()

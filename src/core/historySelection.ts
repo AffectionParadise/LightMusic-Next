@@ -1,5 +1,4 @@
-// Select-all is a snapshot of identities. A later insertion must never become a deletion target.
-// A small set of exceptions avoids cloning tens of thousands of keys for each checkbox.
+// 全选按标识快照，后插入项不得成为删除目标。用少量例外项避免每次勾选都复制数万键。
 export class HistorySelection {
   private constructor(
     private base: ReadonlySet<string>,

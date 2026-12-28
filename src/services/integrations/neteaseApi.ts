@@ -8,7 +8,7 @@ import {
 } from 'node:crypto'
 import { json, obj, responseBytes } from '../media/remote'
 
-// NcCrypto uses different wire formats for the desktop and web endpoints.
+// NcCrypto 的桌面与网页端点使用不同传输格式。
 export async function ncEapi(
   path:
     | '/api/v2/resource/comments'
@@ -47,8 +47,7 @@ export async function ncEapi(
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      // The public comment feed differs between clients. Match Java's PC feed
-      // with non-personal version fields only, without an account or device ID.
+      // 各端公开评论流不同，按 Java 的 PC 端请求仅带非个人版本字段，省略账号和设备 ID。
       ...(path === '/api/v2/resource/comments' && transport === fetch
         ? { Cookie: 'os=pc; appver=3.1.17.204416; channel=netease; versioncode=140' }
         : {})

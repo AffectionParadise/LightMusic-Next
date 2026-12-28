@@ -51,8 +51,7 @@ function version(s) {
   must(typeof s === 'string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(s), '无效版本')
   return s.split('.').reduce((a, b) => a * 1000000n + BigInt(b), 0n)
 }
-// Identify signed pre-migration releases for the one-time manual upgrade.
-// Only authenticate() may return a manifest for download or staging.
+// 识别迁移前的签名版本以提示一次性手动升级。只有 authenticate() 可以返回供下载或暂存的清单。
 function inspectRelease(config, envelope, platform = process.platform, arch = process.arch) {
   const key = createPublicKey(config.publicKey)
   const { payload, signature } = JSON.parse(envelope)
@@ -173,8 +172,7 @@ async function download(install, config, current, envelope, progress = () => {},
   }
 }
 function layout(base) {
-  // Electron virtualizes app.asar as a directory, including in the detached
-  // ELECTRON_RUN_AS_NODE broker where process.type is undefined.
+  // Electron 将 app.asar 映射为目录，独立运行且 process.type 未定义的 ELECTRON_RUN_AS_NODE 代理也一样。
   const disk = process.versions.electron ? require('original-fs') : fs
   must(
     essential.every((f) => disk.statSync(join(base, f)).isFile()),
@@ -202,7 +200,7 @@ async function verifyStage(stage, config, current, expected) {
 async function extract(stage, config, current, expected) {
   await verifyStage(stage, config, current, expected)
   if (mac) {
-    // Expand only the verified product package. Never invoke the privileged installer for an update.
+    // 仅解压已验证的产品包，更新时禁止调用需提权的安装器。
     const expanded = join(stage, 'expanded')
     const fresh = freshPath(stage)
     execFileSync('/usr/sbin/pkgutil', ['--expand-full', join(stage, artifact), expanded], {
@@ -264,7 +262,7 @@ async function extract(stage, config, current, expected) {
   return fresh
 }
 function unpackArchive(stage, zip = artifact) {
-  // Keep the archive name relative for Windows paths containing non-ASCII characters.
+  // 归档文件名使用相对路径，兼容含非 ASCII 字符的 Windows 路径。
   const tar = windows ? join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar'
   const run = (args) =>
     execFileSync(tar, args, {

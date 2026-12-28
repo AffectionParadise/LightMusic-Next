@@ -5,8 +5,7 @@ import { beamMotion } from './beamMotion'
 
 export type MixCovers = readonly [outgoing?: string, incoming?: string]
 
-// A neutral border can occupy most of an album cover. Prefer the dominant
-// colour, then a substantial chromatic region from the same artwork.
+// 中性色边框可能占据大半封面。优先用主色，再选同图中面积足够的彩色区域。
 async function beamColor(src?: string) {
   if (!src) return
   try {
@@ -14,12 +13,11 @@ async function beamColor(src?: string) {
     const rgb = [colors[0], ...(pair ?? [])].find((c) => Math.max(...c) - Math.min(...c) >= 16)
     if (rgb) return 'rgb(' + rgb.join(' ') + ')'
   } catch {
-    // Artwork is optional and must never interrupt the audio handoff.
+    // 封面可缺省，不能打断音频交接。
   }
 }
 
-// Nested dashes fade by arc length along one closed centreline. A rotating
-// ellipse clipped to a rectangle also lights the opposite edge at a corner.
+// 嵌套虚线沿同一闭合中线按弧长渐隐，避免椭圆经矩形裁切时转角同时点亮对边。
 function rim() {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
@@ -88,8 +86,7 @@ export function transitionCue(
   if (prefs.mixRing) outline(document.querySelector('main'), 'ring')
   if (prefs.mixCard) outline(document.querySelector('.dock-card .openSong'), 'card')
   if (!layers.length) return
-  // Tap the combined decks without touching the clock/spectrum analysers,
-  // playback gains or the output device. Read just once for both outlines.
+  // 两条轮廓共用一次混合信号采样，不改动时钟、频谱分析器、播放增益或输出设备。
   const analyser = source.context.createAnalyser()
   const rate = source.context.sampleRate
   analyser.fftSize = rate > 96000 ? 8192 : rate > 48000 ? 4096 : 2048
@@ -122,8 +119,7 @@ export function transitionCue(
     last = performance.now() - interval
     frame = requestAnimationFrame(paint)
   })
-  // The two handoff modes publish the new track at different times. Keep
-  // both colours bound to this overlap, even if the queue changes mid-fade.
+  // 两种交接模式公布新曲的时间不同。即使渐变中队列变化，也保持本次重叠的双色绑定。
   const outgoing = beamColor(covers[0])
   const incoming = covers[0] === covers[1] ? outgoing : beamColor(covers[1])
   for (const [name, task] of [['--mix-from', outgoing], ['--mix-to', incoming]] as const) {

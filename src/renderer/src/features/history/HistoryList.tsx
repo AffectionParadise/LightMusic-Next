@@ -215,7 +215,7 @@ export function HistoryList({
     focusTarget.current = node ? undefined : selector
     node?.focus({ preventScroll: true })
   }
-  // Cache the selected count per rendered group. A continuous session can span the whole log.
+  // 按已渲染分组缓存选中数，连续会话可能跨越全部记录。
   const groupCount = useMemo(() => {
     const selected = new WeakMap<Row[], number>()
     return (group: Row[]) => {
@@ -255,8 +255,7 @@ export function HistoryList({
       while (prior.lines[i]?.day !== undefined) i++
       if (!prior.lines[i]) return
       const key = rowKey(prior.lines[i].rows[0], f.view)
-      // Replaying the anchor song can move it to the start of the list.
-      // Keep the viewport in place instead of following that song to the top.
+      // 重播锚点曲目可能使其移到列表开头，视口留在原处。
       if (f.view !== 'timeline' && key === now) return
       const match = (j: number) =>
         lines[j]?.day === undefined && !!lines[j] && rowKey(lines[j].rows[0], f.view) === key
@@ -281,7 +280,7 @@ export function HistoryList({
     else if (start < el.scrollTop + header) el.scrollTop = start - header
     else if (end > el.scrollTop + height) el.scrollTop = end - height
   }
-  // Unfold only the matching day/session before focusing the virtual row.
+  // 聚焦虚拟行前仅展开匹配的日期或会话。
   const [target, seek] = useState<string>()
   useImperativeHandle(locate, () => (key) => {
     const closed = lines.find(
@@ -301,7 +300,7 @@ export function HistoryList({
     focusWhenMounted('[data-line="' + index + '"]')
     seek(undefined)
   }, [target, lines, layout])
-  // Measure only mounted rows on an explicit fold, never on scroll or a playback tick.
+  // 主动折叠时只测量已挂载行，滚动和播放时钟不触发测量。
   const positions = useRef<Map<HTMLElement, number> | undefined>(undefined)
   const visibleRows = () =>
     Array.from(

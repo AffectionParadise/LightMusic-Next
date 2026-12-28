@@ -1,7 +1,6 @@
 import { toRomaji } from 'wanakana'
 
-// Keep contracted sounds (きゃ), borrowed combinations and geminates intact.
-// Katakana ー repeats the preceding vowel for one additional beat.
+// 保持拗音（きゃ）、外来音组合及促音完整。片假名长音符「ー」将前一个元音延长一拍。
 export function spacedRomaji(reading: string) {
   const parts =
     reading

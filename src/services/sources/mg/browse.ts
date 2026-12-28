@@ -23,7 +23,7 @@ import { rowsOf, obj, field, clean, responseBytes } from '../../media/remote'
 import { lyricHit } from '../../lyrics/lyricSearch'
 import type { Local } from '../../../shared/model'
 
-// A small index of public programme pages. Never retain resolved media links or search text.
+// 仅索引少量公开节目页，禁止保留已解析的媒体链接或搜索词。
 const directory = new Map<string, { until: number; data: Results }>()
 const remember = (ctx: Context, data: Results) => {
   if (
@@ -129,8 +129,7 @@ export async function publicMiguResults(
   if (!result?.total) throw error
   return result
 }
-// Migu sometimes returns only title/artist credits in multiLyricStr.
-// Use the supplied LRC only for missing hits, with one budget for the page.
+// 咪咕的 multiLyricStr 可能只含标题和歌手署名，仅为缺失项使用所给 LRC，整页共用时限。
 async function miguLyricResults(raw: unknown, term: string, signal: AbortSignal) {
   const links = new Map<string, string>()
   const result = lyricTracks(
@@ -164,7 +163,7 @@ async function miguLyricResults(raw: unknown, term: string, signal: AbortSignal)
         const hit = lyricHit(term, lrc)
         if (hit) result.lyricHits[id] = hit
       } catch {
-        // A missing lyric must not discard the track or other search results.
+        // 歌词缺失时保留曲目与其他搜索结果。
         signal.throwIfAborted()
       }
     }
@@ -275,7 +274,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     )
     const data = obj(r.data)
     const rows = asRows(data.songItems)
-    // This station refreshes its mix in short batches rather than ordinary 30-song pages.
+    // 该电台分小批刷新混合推荐，不能按常规每页 30 首处理。
     return {
       ...tracks(rows, miguTrack),
       more: rows.length > 0 && (data.nextPageNo == null || Number(data.nextPageNo) > page)
@@ -356,8 +355,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
       miguTrack, { page }
     )
   if (kind === 'new') {
-    // Follow the "play all" column behind the nine homepage cards. It already
-    // contains recording IDs, credits, play counts and durations for every row.
+    // 读取首页九张卡片背后的“播放全部”栏目，其中已有每行的录音 ID、署名、播放量和时长。
     try {
       const data = await req('column/column-info/h5/v2.0?columnId=75579758')
       const list = asRows(field(data, 'data', 'columnInfo', 'contents'))
@@ -382,7 +380,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     return { ...result, more: page * 30 < list.length, total: list.length }
   }
   if (kind === 'albumId') {
-    // Migu v5 uses 2003 for regular albums. Only digital albums use 5.
+    // 咪咕 v5 的普通专辑类型为 2003，仅数字专辑使用 5。
     const album = await miguAlbum(term, signal)
     if (!album) return indexedAlbum(term, signal)
     const all = rowsOf(album.songItems)

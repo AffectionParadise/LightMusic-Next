@@ -4,7 +4,7 @@ import { rowsOf } from '../media/remote'
 
 const mirrored = new Set(['search', 'song/info', 'tracklist/info', 'artist/info'])
 
-// Public catalogue request parameters from QiReqBuilder.
+// 公开目录沿用 QiReqBuilder 的请求参数。
 export async function qiDirectory(path: string, params: Record<string, string>, signal: AbortSignal) {
   const args = new URLSearchParams({ ...params, appid: '16073360', timestamp: String(Date.now()) })
   args.sort()
@@ -25,7 +25,7 @@ export async function qiDirectory(path: string, params: Record<string, string>, 
     r = await get('https://music.91q.com' + query, task)
   } catch (error) {
     signal.throwIfAborted()
-    // Only retry verified public catalogue reads within the caller's deadline.
+    // 仅在调用者时限内重试已核实的公开目录读取。
     if (
       !mirror ||
       !(error instanceof Error) ||
@@ -47,7 +47,7 @@ const conversions = {
   artist: ['artistid', 'asid', /^A\d{1,24}$/]
 } as const
 
-// Playlist and chart IDs are already numeric. Never apply this conversion to them.
+// 歌单和榜单 ID 已是数字，不能再次转换。
 export async function qiId(kind: keyof typeof conversions, id: string, signal: AbortSignal) {
   signal.throwIfAborted()
   if (!/^\d+$/.test(id)) return id

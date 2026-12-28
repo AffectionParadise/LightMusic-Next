@@ -1,4 +1,4 @@
-// LightMusic controls and dedicated action glyphs. Masks inherit the theme and state.
+// 轻音控件和专用操作图标，蒙版继承主题与状态。
 import { Segments } from './Segments'
 export { Segments, moveSegment } from './Segments'
 import favorite from '../../../../resources/icon/action/favorite.svg?inline'
@@ -1575,8 +1575,8 @@ const art = {
 }
 export type IconName = keyof typeof art
 
-// Let Chromium parse the same inline SVGs that the drawer will use as masks.
-// Only warm registered controls. No hidden DOM, retained image list or remote requests.
+// 让 Chromium 预解析抽屉用作蒙版的内嵌 SVG。只预热已注册控件，不创建隐藏节点、不保留图片列表、
+// 不发远程请求。
 export function prepareQueueIcons() {
   for (const name of [
     'manageQueue', 'expandQueue', 'close', 'queuePaused', 'queueFlow', 'locatePlaying',
@@ -1608,7 +1608,7 @@ export function Icon({
   name: IconName
   cls?: string
   size?: number
-  /** For a standalone status only. Buttons own their accessible name. */
+  /** 仅用于独立状态，按钮自行提供无障碍名称。 */
   label?: string
 }) {
   return (
@@ -1623,7 +1623,7 @@ export function Icon({
   )
 }
 
-/** Primary transport controls share a filled glyph. Menus use the outline play/pause pair. */
+/** 主要播放控制共用实心图标，菜单采用线性播放和暂停图标。 */
 export function PlaybackToggleIcon({ playing, size }: { playing: boolean; size?: number }) {
   return <Icon name={playing ? 'pauseSolid' : 'playSolid'} size={size} />
 }
@@ -1639,7 +1639,7 @@ export function SegmentSetting({
   title: string
   value: string
   options: string[][]
-  /** Three short options that can still share a row in a narrow container. */
+  /** 窄容器中仍可共用一行的三个短选项。 */
   compact?: boolean
   disabled?: (value: string) => boolean
   change: (value: string) => void

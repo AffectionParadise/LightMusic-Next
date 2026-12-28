@@ -62,7 +62,7 @@ try {
       target.evaluate((el) => [
         el.matches(':focus-visible'),
         getComputedStyle(el).outlineStyle,
-        // Chromium snaps the two CSS pixels down to whole device pixels.
+        // Chromium 将两个 CSS 像素向下取整为设备整像素。
         Math.round(parseFloat(getComputedStyle(el).outlineWidth) * devicePixelRatio)
       ])
     assert.deepEqual(await ring(), [true, 'solid', await w.evaluate(() => Math.floor(2 * devicePixelRatio))])
@@ -78,7 +78,7 @@ try {
     ])
     assert.notEqual(selection[0], 'rgba(0, 0, 0, 0)')
     assert.notEqual(selection[0], selection[1])
-    // Inspect the real IPC confirmation without a downloaded model or a deletion.
+    // 检查真实 IPC 确认，不下载或删除模型。
     await w.evaluate(() => {
       void window.light.send({ type: 'mixFile', action: 'trash', model: 1 })
     })

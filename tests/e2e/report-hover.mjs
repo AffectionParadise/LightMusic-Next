@@ -1,4 +1,4 @@
-// Focus return must not pin hover fills on controls in scrollable report sections.
+// 焦点归还后，报告滚动区控件不应残留悬停填充。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -76,8 +76,7 @@ try {
   await win.evaluate(b => b.setContentSize(1280, 860))
   await open('播放历史')
   await w.getByRole('button', { name: '近 7 天', exact: true }).click()
-  // Short history panes replace the period bars with a header shortcut.
-  // Verify both layouts and let focus return to the visible control.
+  // 矮历史面板用页头快捷入口替代时段栏。验证两种布局，焦点须回到可见控件。
   await check('.hist-periods button:enabled', [[1280, 860], [800, 780]])
   await check('.hist-report-alt:enabled', [[800, 610]])
   await open('下载管理')

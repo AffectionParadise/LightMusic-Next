@@ -1,6 +1,4 @@
-// The style dialog has an opaque panel underneath its artwork. When it
-// covers the reader's entire ink column, keep layout, cue and word clocks
-// alive, but don't rasterize a second copy under that panel.
+// 样式弹窗的实色底板完全遮住歌词列时，保留布局、句和词时钟，不重复栅格化被挡内容。
 export function watchReaderCover(dialog: HTMLElement, list: HTMLElement) {
   const shade = dialog.parentElement!
   let disposed = false
@@ -13,8 +11,7 @@ export function watchReaderCover(dialog: HTMLElement, list: HTMLElement) {
     cancelAnimationFrame(pending)
     const moving = [shade, dialog].some(node => node.getAnimations().some(a => {
       if (a.playState !== 'running' && !a.pending) return false
-      // Track artwork cross-fades inside an opaque panel. They don't
-      // uncover the reader, even when a new sidecar mounts mid-blend.
+      // 封面在不透明面板内交叉淡化，中途挂载新歌词也不会露出阅读器。
       const effect = a.effect
       return !(effect instanceof KeyframeEffect && effect.getKeyframes().some(key => '--dialog-reveal' in key))
     }))
@@ -34,16 +31,14 @@ export function watchReaderCover(dialog: HTMLElement, list: HTMLElement) {
       restore()
       return
     }
-    // The text starts inside the stamp gutter and row padding. Exclude
-    // rounded corners from the usable width, including large custom radii.
+    // 文字起点计入时间戳栏和行内边距，可用宽度扣除圆角，包括自定义的大圆角。
     const inset = getComputedStyle(list)
     const padding = getComputedStyle(row)
     const left = lyrics.left + parseFloat(inset.paddingLeft) + parseFloat(padding.paddingLeft)
     const right = lyrics.right - parseFloat(inset.paddingRight) - parseFloat(padding.paddingRight)
     const radius = Math.max(...[css.borderTopLeftRadius, css.borderTopRightRadius,
       css.borderBottomLeftRadius, css.borderBottomRightRadius].map(parseFloat))
-    // At fractional zoom two edges can differ by a single layout unit
-    // while occupying the very same device pixel.
+    // 分数缩放下相差一个布局单位的边缘可能落在同一物理像素。
     const pixel = (v: number) => Math.round(v * window.devicePixelRatio)
     list.toggleAttribute('data-covered', pixel(panel.top) <= pixel(lyrics.top) && pixel(panel.bottom) >= pixel(lyrics.bottom) &&
       left < right && panel.left + radius <= left && panel.right - radius >= right)

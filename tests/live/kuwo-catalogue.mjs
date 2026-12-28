@@ -1,5 +1,4 @@
-// Compare the actual responses used by discover. Neither the primary chart
-// nor its supplement is fetched a second time for comparisons.
+// 比较 discover 实际使用的响应，主榜和补充数据均不为比对而重复请求。
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import JSON5 from 'json5'
@@ -337,8 +336,7 @@ try {
             if (kind === 'artistId') {
               const prior = mainIds.get(kind + page)
               const now = ids(songs)
-              // A cached ranking may guide the order. It cannot serve as
-              // evidence of a live fallback response for a missing recording.
+              // 缓存排名只能指导顺序，不能用作缺失录音获得在线回退响应的证据。
               for (const { raw } of responses('/artistMusic')) {
                 const rows = JSON5.parse(raw.toString('utf8')).data.list
                 assert.equal(rows.length, 20)

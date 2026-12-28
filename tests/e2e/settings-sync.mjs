@@ -327,7 +327,7 @@ async function frame() {
       .setSize(965, 590)
   )
   await w.waitForFunction(() => Math.abs(window.innerWidth - 965) <= 1)
-  // Programmatic setSize does not deliver the end-of-drag event on Windows.
+  // Windows 上程序调用 setSize 不触发拖动结束事件。
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((win) => win.webContents.getURL().endsWith('#main'))
@@ -352,7 +352,7 @@ async function frame() {
   const reset = await inspect()
 
   assert.ok(Math.abs(first.main.width - 1040) <= 1)
-  // Electron rounds both window edges independently at fractional DPI.
+  // 分数 DPI 下 Electron 单独取整两条窗口边缘。
   assert.ok(Math.abs(resized.main.width - 965) <= 2)
   assert.equal(first.desktop.shadow, false)
   assert.ok(Math.abs(reset.main.width - 1040) <= 2)
@@ -438,8 +438,7 @@ async function sync() {
   console.log('PASS command and settings consistency')
 }
 
-// Exercise in both directions. The menu detail is evaluated on each reopen,
-// so a stale captured value or a toggle wired to another field fails here.
+// 双向测试。每次重开都重新计算菜单详情，可捕获旧值闭包或开关错绑字段。
 const commands = {
   queueKeepOpen: '选歌后保留命令面板',
   keepEffects: '切歌时保留音效',
@@ -608,7 +607,7 @@ async function burst() {
   await w.waitForFunction(
     () => document.querySelector('footer .volume input[type=range]')?.value === '0.45'
   )
-  // Deliver repeated inputs in one renderer turn, before the first IPC reply.
+  // 在首个 IPC 回应前，于同一轮渲染中连续输入。
   await bar.evaluate((input) => {
     for (let i = 0; i < 4; i++)
       input.dispatchEvent(

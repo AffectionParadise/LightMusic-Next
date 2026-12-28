@@ -2,9 +2,7 @@ import type { Frame } from './chorus'
 import type { LyricPlan, Range } from './chorusLyrics'
 import type { SongSection } from '../shared/songSections'
 type Frames = (Frame | undefined)[]
-// A line timestamp can include a long instrumental break. Find the
-// first real drop near the sung duration on another take. A missing
-// frame is never evidence of a rest.
+// 行时间戳可能包含长间奏，在另一段演唱时长附近查找首次实际回落，不能将缺帧当作休止。
 export function breakAfterLine(frames: Frames, onset: number, length: number) {
   const at = Math.round(onset * 2)
   const db = (k: number) => frames[k]?.energy ?? NaN
@@ -15,8 +13,7 @@ export function breakAfterLine(frames: Frames, onset: number, length: number) {
     if (before - db(k) > 5 && before - (db(k) + db(k + 1)) / 2 > 8 && db(k - 1) > before - 5) return k / 2
   }
 }
-// A number of word timings can describe the same passage. Resolve
-// conflicts between the common text, repeated notes and a short tag.
+// 同一段可有多组逐字时间，需协调共同文本、重复音符与短尾句。
 export function cadence(
   frames: Frames,
   rows: LyricPlan['rows'],
@@ -45,8 +42,7 @@ export function cadence(
   ) {
     const p = rows[left - 1],
       q = rows[right - 1]
-    // The words before the hook may vary. Both performances have
-    // to sing the pickup with the same lag at the acoustic entrance.
+    // 副歌前可换词，但两段的演唱弱起相对音频入口须有相同延迟。
     if (p.timed && q.timed && Math.abs(p.start - q.start - x.start + y.start) < 1) {
       if (
         a.start - start > 3 &&
@@ -68,8 +64,7 @@ export function cadence(
         start = music.start
     }
   }
-  // A long word can be clipped to the duration of the shortest
-  // reprise. Use the performed length when another take confirms it.
+  // 长词可能被截至最短再现时长，有另一段佐证时采用实际演唱长度。
   const held = rows.find(
     (l) =>
       l.timed &&
@@ -100,8 +95,7 @@ export function cadence(
     if (shorter) end = breakAfterLine(frames, t.start, shorter.sungUntil - shorter.start) ?? end
   }
   if (!t.timed) return { start, end }
-  // A held final syllable is quieter than the note before it. Check
-  // independent word durations, including a reprise after the break.
+  // 末尾持续音节可能比前音轻，核对独立词长，包括间奏后的再现。
   if (
     end < a.end - 1.5 &&
     t.sungUntil - t.start > 5 &&
@@ -111,8 +105,7 @@ export function cadence(
     matches.every((l) => l?.timed && l.sungUntil - l.start > 5)
   )
     end = a.end
-  // A shared response following a short breath can be dropped when
-  // the next verse changes immediately after it.
+  // 短换气后的共同应答可能因随后主歌立即换词而漏检。
   if (
     next?.timed &&
     aligned &&
@@ -133,8 +126,7 @@ export function cadence(
     )
       end = next.sungUntil
   }
-  // Two takes repeat an extra short tag after the common cadence.
-  // Keep the cutoff of the third only if it agrees with the release.
+  // 两段在共同收束后多唱一次短尾句，第三段切点与收音吻合才保留。
   const prior = rows[tail - 1]
   if (
     prior?.timed &&

@@ -1,16 +1,15 @@
-// Keep the original order and object identities. Some APIs repeat their last
-// page indefinitely, while a playlist may intentionally contain duplicates.
+// 保留原顺序和对象引用。部分接口无限重复末页，歌单也可能有意重复收录同一首歌。
 export function appendPage<T>(previous: T[], incoming: T[], key: (row: T) => string) {
   const seen = new Set(previous.map(key))
   const fresh = incoming.filter((row) => !seen.has(key(row)))
   return fresh.length ? [...previous, ...fresh] : previous
 }
 
-// Keep retries with their original page even when other sites keep scrolling.
+// 其他站点继续翻页时，重试仍归原页。
 export type MissingPages = Record<string, number[]>
 export function missedPages(previous: MissingPages = {}, page: number, sites: string[] = []) {
   let pending = { ...previous }
-  // The load-more button retries a whole page, unlike a single-source retry.
+  // 加载更多会重试整页，单源重试只请求该音源。
   for (const [site, pages] of Object.entries(previous)) {
     if (pages.includes(page) && !sites.includes(site)) pending = restoredPage(pending, site, page)
   }

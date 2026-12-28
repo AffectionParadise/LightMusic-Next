@@ -1,5 +1,4 @@
-// From a fresh directory with the pinned reference.so. Reuse the same
-// Android panel commands and the previous round's two-second stereo programme.
+// 在仅含指定版本 reference.so 的新目录运行，复用 Android 面板命令和上轮两秒立体声素材。
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
@@ -53,7 +52,7 @@ for (const [name, base] of [
   const b = fs.readFileSync(base + '/in.pcm')
   if (name === 'hit') b.writeInt16LE(4096, 4096 * 4)
   if (name === 'tones') {
-    // Independent low-level multitone. Change both level and image halfway.
+    // 独立低电平多音信号，过半同时改变电平和声像。
     for (let i = 0; i < 147456; i++)
       for (let c = 0; c < 2; c++) {
         const t = (i - 4096) / 48000

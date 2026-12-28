@@ -110,7 +110,7 @@
 .lm-inspector .st-row[data-sub] {
   padding-left: 40px;
 }
-/* A note is a separate flex line. Include its gap in the animated height
+/* 说明文字单独占行。动画高度计入间距，避免增删容器使后续行跳动 8 像素。 */
    so adding or removing the wrapper never moves the following row by 8px. */
 .lm-inspector .st-row:not(:has(.st-slider-stacked)) > .reveal-block {
   margin-top: -8px;
@@ -254,7 +254,7 @@
   white-space: nowrap;
 }
 
-/* Folium supplies schema-driven groups in place of the built-in kit's rows. */
+/* Folium 依据字段定义生成分组，替代内置工具包的行。 */
 .lm-inspector > [data-folium-kind],
 .lm-tune-words {
   margin-top: 20px;
@@ -297,7 +297,7 @@
   font: inherit;
   color: inherit;
 }
-/* Some picture grids read their layout before the parent viewport's layout
+/* 部分图片网格在父视口布局前读取尺寸，首次测量已展开分区时禁用动画。 */
    effect. Never animate already-open sections during that first measurement. */
 .lm-inspector:not([data-disclosure-viewport='ready']),
 .lm-inspector:is(.still-feedback, .still-overlays) {

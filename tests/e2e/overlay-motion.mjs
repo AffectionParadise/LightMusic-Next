@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Use actual tracks, then hold the animation at known times. An interpolated
-// custom property alone cannot prove Chromium paints the image below the veil.
+// 使用真实曲目并在指定时刻暂停动画。单凭自定义属性插值无法证明 Chromium 已绘出遮罩下的图片。
 export async function testOverlayMotion({ app, w, send, read }) {
   const queue = w.locator('.queue-panel')
   const ids = Object.values((await read()).tracks).map((t) => t.id)

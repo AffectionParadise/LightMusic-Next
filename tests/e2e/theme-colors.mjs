@@ -157,7 +157,7 @@ try {
   await picker.locator('.color-hue').press('End')
   assert.equal(await picker.locator('.color-hue').inputValue(), '360')
   if (await w.evaluate(() => typeof window.EyeDropper === 'function')) {
-    // Exercise the integration without sampling outside the isolated test window.
+    // 验证集成，采样限于隔离测试窗口内。
     await w.evaluate(() => {
       window.EyeDropper.prototype.open = async () => ({ sRGBHex: '#348fff' })
     })

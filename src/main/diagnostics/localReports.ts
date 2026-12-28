@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type { UpdateTransfer } from '../../shared/update'
 
-// This is a bounded event journal, not a dump of logs or process memory.
-// Inputs that can include paths or account data never enter a record.
+// 事件日志有容量上限，不转储日志或进程内存，可能含路径或账号数据的输入不入库。
 const pattern = /^incident-\d{13}-[\da-f-]{36}\.json$/
 const reasons = new Set(['abnormal-exit','crashed','oom','launch-failed','integrity-failure','uncaughtException','unhandledRejection'])
 const sizeLimit = 256*1024
@@ -86,7 +85,7 @@ export class UpdateJournal {
       }
       appendFileSync(file,line,{mode:0o600})
     } catch {
-      // A read-only profile must not turn a successful update into an error.
+      // 资料目录只读也不应把成功更新报为错误。
     }
   }
 }

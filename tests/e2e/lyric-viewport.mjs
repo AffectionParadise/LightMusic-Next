@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Resolve both theme colors in Chromium's own color space and check the painted
-// gradient on a normal word or an individual glyph of a sustained phrase.
+// 按 Chromium 自身色彩空间解析两种主题色，检查普通词或长音单字的实际渐变。
 export async function checkLyricSweep(target) {
   const { sweep, sung, unsung } = await target.evaluate(node => {
     const glyph = node.querySelector('.lyric-glyph') ?? node
@@ -19,8 +18,7 @@ export async function checkLyricSweep(target) {
   assert.ok(sweep.includes(sung) && sweep.indexOf(unsung) > sweep.indexOf(sung), sweep)
 }
 
-// Import lyrics on the same paused track so a cover change or playback animation
-// cannot mask a layout shift between the empty and populated right column.
+// 在同一首暂停曲目上导入歌词，避免封面更换或播放动画掩盖右栏填充前后的布局偏移。
 export async function testLyricColumns({ w, app, send, read, snap, file }) {
   await app.evaluate(({ BrowserWindow, dialog }, path) => {
     const win = BrowserWindow.getAllWindows().find(b => b.webContents.getURL().endsWith('#main'))
@@ -62,7 +60,7 @@ export async function testLyricColumns({ w, app, send, read, snap, file }) {
   console.log('PASS stable album, spectrum and controls on lyric import and original unsung colors')
 }
 
-// All measurements are relative to the lyric viewport, not the display or album.
+// 所有测量均相对歌词视口，独立于屏幕和专辑。
 export async function testLyricViewport({ w, list, settings, seek, settle, send, snap }) {
   const measure = () =>
     list.evaluate((el) => {
@@ -130,16 +128,14 @@ export async function testLyricViewport({ w, list, settings, seek, settle, send,
     })
     assert.deepEqual(front, { visible: true, moving: 1 })
     await snap('lyric-front-' + reduce)
-    // Follow wrapped fragments before release, while the line ID stays
-    // unchanged. Exercise both directions with and without motion.
+    // 行 ID 不变时跟随尚未释放的折行片段，分别验证有无动效时的双向移动。
     const rail = w.locator('footer .seek-rail input:visible').first()
     const [x, y, scale] = await rail.evaluate(input => {
       const rect = input.getBoundingClientRect()
       const knob = parseFloat(getComputedStyle(input).getPropertyValue('--knob'))
       return [rect.left + knob / 2, rect.top + rect.height / 2, (rect.width - knob) / +input.max]
     })
-    // At some zoom levels the whole cue fits even in the narrow window.
-    // Simulate a two-line column and verify overflow before testing scroll.
+    // 某些缩放下窄窗口也可容纳整句。模拟两行高的列，先确认溢出再测滚动。
     const original = await list.evaluate(el => {
       const body = el.querySelector('.singing > div')
       const line = parseFloat(getComputedStyle(body).lineHeight)

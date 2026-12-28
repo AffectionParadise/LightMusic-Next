@@ -39,8 +39,7 @@ export function audioSong(t: Row, excerpt = false) {
     t
   )
 }
-// The H5 payload is a single ordered snapshot. songNum describes this menu,
-// snum has a different scope. Never import embedded media URLs.
+// H5 返回有序快照，songNum 属于当前菜单，snum 范围不同。禁止导入内嵌媒体地址。
 export async function publicMenu(
   id: string,
   page: number,
@@ -124,7 +123,7 @@ export async function publicMenu(
   }
 }
 
-// The chart embeds a small selection. Never claim that this is the full playlist.
+// 榜单仅内嵌少量选曲，不能当作完整歌单。
 async function chartSelection(id: string, signal: AbortSignal): Promise<Results | undefined> {
   const budget = AbortSignal.any([signal, AbortSignal.timeout(4500)])
   let entry: Row | undefined

@@ -1,5 +1,4 @@
-// A short clip loops against the music clock, including direct seeks across
-// the loop boundary. Ordinary frame jitter must not turn into repeated seeks.
+// 短片随音乐时钟循环，支持跨循环边界直接跳转，避免普通帧抖动引起反复跳转。
 export function videoCue(time: number, duration: number, current: number, playing: boolean) {
   if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0) return
   const target = Math.max(0, time) % duration

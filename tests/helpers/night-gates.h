@@ -1,7 +1,5 @@
-// "Night Gates": a small playable native game for exercising real display
-// transitions without touching an installed game's settings or save data.
-// Move with Up/Down to fly through the gates. Space resumes the demo pilot.
-// F6 windowed, F7 borderless, F8 DXGI exclusive. Escape stops the game.
+// Night Gates 是用于实测显示切换的小型原生游戏，不改已安装游戏的设置或存档。上下键控制穿门，
+// 空格恢复自动演示。F6 窗口、F7 无边框、F8 进入 DXGI 独占，Esc 退出游戏。
 #pragma once
 #include <d2d1.h>
 #include <cmath>
@@ -59,7 +57,7 @@ public:
     const auto now = Clock::now();
     float dt = std::chrono::duration<float>(now - last).count();
     last = now;
-    // Never integrate a device reset or time spent in another app as travel.
+    // 设备重置或停留在其他应用的时间不能积分为移动距离。
     if (dt > .05f) dt = .016f;
     const unsigned next = score + missed;
     const float desired = autoFly ? (gap(next) - y) * 6.f : (int(down) - int(up)) * 380.f;

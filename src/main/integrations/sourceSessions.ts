@@ -55,8 +55,7 @@ function hostFor(row: z.infer<typeof cookie>, hosts: string[]) {
   const domain = row.domain.replace(/^\./, '')
   return hosts.find((host) => host === domain || (!row.hostOnly && host.endsWith('.' + domain)))
 }
-// The profile holds one OS-encrypted record per verified source. No profile
-// photos, playback rights, QR challenges, page storage or personal lists.
+// 资料目录为每个已验证来源保存一条系统加密记录，不含头像、播放权限、二维码验证、页面存储或个人列表。
 export class SourceSessions {
   constructor(private readonly profile: string) {}
   private file(source: AccountSource) {
@@ -99,8 +98,7 @@ export class SourceSessions {
     const tmp = file + '.' + randomUUID()
     try {
       await writeFile(tmp, encrypted, { flag: 'wx', mode: 0o600 })
-      // Disconnect can interrupt encryption or writing. Commit in the same
-      // event-loop turn as the final check so it cannot resurrect a sign-in.
+      // 断开可打断加密或写入。最终检查和提交须在同一轮事件循环完成，避免恢复已断开的登录。
       client.signal.throwIfAborted()
       renameSync(tmp, file)
     } finally {

@@ -30,7 +30,7 @@ export function episode(t: Record<string, unknown>, station?: string) {
       credits: [{ id: dj.userId, name: clean(dj.nickname) }]
     }
   )
-  // A paid episode can contain a mainSong with fee=0. The audio ID alone grants no access.
+  // 付费节目也可能包含 fee=0 的 mainSong，仅有音频 ID 不能授权。
   if (
     Number(t.programFeeType) > 0 &&
     (Number(radio.price) > 0 || Number(radio.radioFeeType) > 0) &&

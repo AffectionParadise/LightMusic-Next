@@ -29,7 +29,7 @@ function videoRows(id: unknown, meta: Row) {
 }
 
 async function directVideo(id: string, signal: AbortSignal) {
-  // Rebuild the fixed metadata URL. Never persist or follow pasted parameters.
+  // 重新构造固定的元数据地址，禁止保存或沿用粘贴的参数。
   const reply = await get('https://haokan.baidu.com/v?vid=' + id + '&_format=json', signal)
   const meta = obj(field(reply, 'data', 'apiData', 'curVideoMeta'))
   const ids = [meta.id, meta.vid].filter((value) => value != null)
@@ -44,8 +44,7 @@ async function directVideo(id: string, signal: AbortSignal) {
   return { items: [], songs: videoRows(id, meta), more: false }
 }
 
-// The public video index includes a canonical destination before each card.
-// Ignore redirect links, ambiguous markup and results from other services.
+// 公开视频索引在每张卡片前给出规范目标，忽略跳转链接、含糊标记和其他服务的结果。
 async function indexedVideos(term: string, signal: AbortSignal) {
   const { load } = await import('cheerio')
   const html = await body(
@@ -110,16 +109,16 @@ async function publicMatches(q: string, signal: AbortSignal) {
   } catch (error) {
     signal.throwIfAborted()
     if (!(error instanceof Error) || !['restricted', 'HTTP 403'].includes(error.message)) throw error
-    // A miss in these bounded catalogues is still a restricted search.
+    // 有限目录内未命中仍属于受限搜索。
     if (!q.trim()) throw Error('restricted')
     const matches = catalogueFilter(q)
-    // At most one relevant public channel. Only a preset code leaves the app.
+    // 最多访问一个相关公开频道，仅向外发送预设代码。
     const topic =
       recommendationTags('HK', 'mvTop').find((name) => name !== '猜你喜欢' && q.includes(name)) ||
       (/猫|狗|犬|鹦鹉/u.test(q) ? '宠物' : '')
     const code = topic && recommendationParam('HK', 'mvTop', topic)
     const reads = [() => publicTop(1, signal), () => publicFeed('recommend', signal)]
-    // Some topic feeds include matches beyond the first thirty entries.
+    // 部分话题流在前 30 项之后仍有匹配结果。
     if (code) reads.unshift(() => publicFeed(code, signal, 40))
     for (const read of reads) {
       signal.throwIfAborted()
@@ -145,7 +144,7 @@ async function publicMatches(q: string, signal: AbortSignal) {
   }
 }
 
-// A search card can carry the same duration and access flags as a feed card.
+// 搜索卡片也可能带有与信息流卡片相同的时长和访问标志。
 export function haokanSearchRows(list: unknown) {
   if (!Array.isArray(list)) throw Error('schema')
   return rowsOf(list)

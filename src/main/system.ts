@@ -12,7 +12,7 @@ export function proxy(url: string) {
   setGlobalDispatcher(current || direct)
   void old?.close().catch(() => {})
 }
-// Do not follow links or count user files outside the app's managed cache.
+// 不跟随链接，不统计应用受管缓存之外的用户文件。
 export async function cacheUsage(dir: string) {
   const { pcm, images, other, streams } = await inspectMedia(dir)
   return { pcm: pcm.bytes, images: images.bytes, other: other.bytes, streams: streams.bytes }
@@ -41,7 +41,7 @@ export function trimCache(dir: string, mib: number, keep = '', clearIfOver = fal
       bytes -= f.size
       freed += f.size
     } catch {
-      /* active or read-only */
+      /* 正在使用或只读。 */
     }
   }
   return freed

@@ -1,5 +1,5 @@
-// Opt-in: node tests/e2e/podcast-live.mjs [--feeds-only | --recovery] [--stall] coffee
-// Without --feeds-only this downloads one real episode per feed into an isolated profile.
+// 按需运行 node tests/e2e/podcast-live.mjs [--feeds-only | --recovery] [--stall] coffee。未传
+// --feeds-only 时每个订阅会下载一集真实节目到隔离资料。
 import { _electron as electron } from 'playwright'
 import { existsSync, mkdtempDisposableSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -89,7 +89,7 @@ try {
             /^(audio\/|application\/octet-stream)/i.test(record.type || '')
           ) {
             globalThis.interruptEpisode = false
-            // Only cut the test window's incoming stream after real audio bytes arrive.
+            // 真实音频字节到达后才截断测试窗口的输入流。
             res.once('data', (data) => {
               globalThis.interruptedBytes = data.length
               res.destroy()
@@ -263,7 +263,7 @@ try {
           HTMLMediaElement.prototype.play = function () {
             if (this !== observed.media) {
               observed.media = this
-              // Keep the actual decoder and clock. Simulate a single stalled device response.
+              // 保留真实解码器和时钟，只模拟一次设备应答停滞。
               if (interrupt)
                 this.addEventListener(
                   'playing',

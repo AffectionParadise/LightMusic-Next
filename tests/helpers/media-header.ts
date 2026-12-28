@@ -1,4 +1,4 @@
-// A minimal FLAC prefix with a 16-bit stereo STREAMINFO block.
+// 最短 FLAC 前缀，含 16 位立体声 STREAMINFO 块。
 export function flacPrefix(seconds = 175, rate = 44100, depth = 16) {
   const data = Buffer.alloc(64)
   data.write('fLaC')

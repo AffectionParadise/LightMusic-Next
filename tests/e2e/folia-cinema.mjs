@@ -1,4 +1,4 @@
-// Cinema projects one existing style. No audio, user files or external API.
+// 影院模式投射一种现有样式，不用音频、用户文件或外部接口。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

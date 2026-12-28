@@ -1,6 +1,6 @@
 import type { HistoryEvent } from '../shared/playHistory'
 
-// Only include display data. Local IDs may themselves contain paths.
+// 仅包含展示数据，本地标识也可能含路径。
 function label(value = '') {
   return /(?:https?|file|blob|data):|(?:^|\s)(?:[a-z]:[\\/]|\\\\|\/[^/\s]+\/)/i.test(value)
     ? ''
@@ -41,8 +41,7 @@ function cell(value: unknown) {
   return '"' + (/^[=+@-]/.test(field) ? "'" : '') + field.replaceAll('"', '""') + '"'
 }
 
-// One bounded chunk at a time. Separators belong to records, so chunk boundaries
-// never introduce extra headers, empty lines, or duplicate JSON delimiters.
+// 每次处理大小受限的一块，分隔符归记录所有，避免分块边界多出表头、空行或重复 JSON 分隔符。
 export function* historyExportChunks(rows: HistoryEvent[], format: 'csv' | 'json') {
   const csv = format === 'csv'
   let chunk = csv ? '\uFEFF' + columns.join(',') : '{\n  "version": 1,\n  "records": ['

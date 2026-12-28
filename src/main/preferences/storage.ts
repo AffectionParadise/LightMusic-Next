@@ -30,8 +30,7 @@ type Protection = {
 }
 type Removal = { scope: CacheScope; result: CleanupResult }
 
-// Both the preview and the confirmed operation take their own fresh inventory.
-// A scan or tag write can create artwork before the library references it.
+// 预览与确认执行分别获取最新清单。扫描或写标签时，图片文件可能早于曲库引用生成。
 export async function inspectMedia(
   dir: string,
   protect?: Protection,
@@ -105,8 +104,7 @@ export function coverFiles(data: Record<string, Local>) {
   return files
 }
 
-// An album measurement is shared. Keep all members if any member is playing
-// or has an applied loudness target. Never remove authored notes or tag values.
+// 专辑测量结果共享，任一成员正在播放或已应用响度目标就保留全部成员。禁止删除用户笔记或标签值。
 export function analysisRecords(
   data: Record<string, Local>,
   state: State,

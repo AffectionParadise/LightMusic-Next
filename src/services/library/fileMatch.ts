@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
 import type { Local } from '../../shared/model'
 
-// One open handle binds all three reads to the same file. This is a candidate
-// fingerprint only. The application always shows both paths for confirmation.
+// 共用句柄保证三次读取同一文件。指纹仅用于筛选，仍须展示两条路径供确认。
 export async function fingerprint(path: string, header?: Buffer) {
   const file = await open(path, 'r')
   try {

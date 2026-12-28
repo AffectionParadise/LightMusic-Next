@@ -36,8 +36,7 @@ import { videoPart } from '../../shared/related'
 import { readDisplayFields } from '../../shared/tags'
 import { boundMv } from '../../services/media/mvBinding'
 
-// Old libraries and playlist imports may still carry audition time ranges.
-// Discard only display metadata. Access flags are required by media policy.
+// 旧曲库和歌单导入可能含试听时间范围。仅清理显示元数据，保留媒体策略所需的访问标志。
 function cleanSongSections(t: Local) {
   const remote = t.remote
   if (!remote || t.video) return
@@ -56,8 +55,7 @@ function cleanSongSections(t: Local) {
   }
 }
 
-// A BI series row may omit the author, artwork and duration available on the
-// original video. Never join an AU, parent BV or another CID by title or position.
+// 哔哩哔哩合集行可能缺原视频的作者、封面和时长。禁止按标题或位置关联音频 AU、父级 BV 或其他 CID。
 function retainBiliMetadata(t: Local, old: Local | undefined) {
   if (
     !old || old.source !== 'BI' || old.path || t.path || !t.remote || !old.remote ||
@@ -83,8 +81,7 @@ function retainBiliMetadata(t: Local, old: Local | undefined) {
   t.translation ||= old.translation
 }
 
-// Neighboring local files usually share a directory. Retain at most the last
-// one and avoid re-hashing the same absolute path on every projection.
+// 相邻本地文件常在同一目录，仅保留最近目录，避免每次映射重复计算绝对路径哈希。
 let cachedDirectory: { path: string; name: string; id: string } | undefined
 function directoryOf(file: string) {
   const path = dirname(file)
@@ -93,8 +90,7 @@ function directoryOf(file: string) {
   return cachedDirectory
 }
 
-// Only copy public tags. Paths, provider records and raw playback notes must
-// never cross the renderer boundary, including on the fast local path.
+// 仅复制公开标签，即使走本地快速路径，路径、来源记录和原始播放备注也不得跨越渲染边界。
 const localTags = [
   'filename', 'albumArtist', 'artists', 'trackNo', 'trackTotal', 'discNo', 'discTotal', 'libraryGroup',
   'composer', 'rating', 'addedAt', 'folderRoot', 'year', 'version', 'lyricKind', 'localLyricChoice', 'tagTitle',
@@ -218,8 +214,7 @@ export function publicInfo(t: Local): Track {
     bitDepth: t.bitDepth,
     channels: t.channels
   }
-  // A full state crosses Electron IPC on library changes. Most local files
-  // lack most optional provider fields. Keep false, zero and empty strings.
+  // 曲库变化时完整状态经 Electron IPC 传输。多数本地文件缺少可选来源字段，仍需保留 false、零和空字符串。
   if (!t.path) return catalogueLabels(info)
   const compact = {} as Record<string, unknown>
   for (const key in info) {
@@ -278,8 +273,7 @@ export class Library {
           [...this.catalogs.keys()].map(id => [id, folderOptions(save.folderSettings?.[id])])
         )
         this.data = save.data
-        // Older XM search results persisted a derived catalogue restriction.
-        // Only the media endpoint can distinguish a full episode from a trailer.
+        // 旧喜马拉雅搜索结果保存了推导的目录限制，仅媒体接口可区分完整节目与预告。
         const songs = Object.values(this.data)
         costs?.gauge('library.loaded', songs.length)
         for (const song of songs) {
@@ -341,7 +335,7 @@ export class Library {
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
         this.queueSave = save.queueSave
-        // Profiles predating page memory opened the local library.
+        // 引入页面记忆前的资料默认打开本地曲库。
         if (typeof save.prefs?.rememberSources !== 'boolean') s.prefs.rememberSources = false
         if (typeof save.prefs?.rememberLibraryPage !== 'boolean') s.prefs.rememberLibraryPage = false
         restorePreferences(s.prefs, save.prefs)
@@ -359,7 +353,7 @@ export class Library {
               .slice(0, s.prefs.searchLimit)
         }
         if (!save.multiSourceFavorites || s.favorites.some((t) => !t.image)) {
-          // Fill missing Java artwork without restoring favorites the user removed.
+          // 补全缺失的 Java 封面，不恢复用户已移除的收藏。
           const saved = new Map(s.favorites.map((t) => [entityKey(t), t]))
           for (const t of resourceFavorites(this.extra)) {
             const item = saved.get(entityKey(t))
@@ -423,15 +417,13 @@ export class Library {
     for (const t of tracks) {
       cleanSongSections(t)
       const old = this.data[t.id]
-      // A verified tag edit replaces the file, including its size and sampled
-      // fingerprint. Only carry over choices from this exact library record.
+      // 核验后的标签编辑会替换文件，大小和采样指纹也会改变，仅沿用本条曲库记录的选择。
       const edited = edit && t.path && old?.path === t.path && edit.originals.get(t.id) === old &&
         !t.missing && !old.missing && !old.video && !t.video && t.format === old.format &&
         old.duration > 0 && Math.abs(old.duration - t.duration) < 0.1
       if (t.path) {
         if(old?.path===t.path){
-          // User grouping is independent of file metadata, but must not follow
-          // an unrelated recording that replaced the file at the same path.
+          // 用户分组独立于文件元数据，同路径文件被无关录音替换后不可沿用。
           if (edited || (old.fingerprint?.sample && t.fingerprint?.sample
             ? old.fingerprint.sample === t.fingerprint.sample
             : old.bytes === t.bytes && old.modified === t.modified)) {
@@ -462,7 +454,7 @@ export class Library {
           t.bytes === old.bytes && t.title === old.title && t.artist === old.artist && t.album === old.album)
         t.localMatch ??= old.localMatch
       t.chapters ??= old?.chapters
-      // The track list of a playlist may omit a count supplied by search.
+      // 歌单曲目列表可能缺少搜索结果提供的计数。
       if (
         t.remote?.id != null &&
         t.source &&
@@ -475,8 +467,7 @@ export class Library {
         if (previous != null) t.remote.playCount = previous
       }
       if (old && t.remote && t.source && !t.video) {
-        // A sparse playlist response must not erase album metadata already
-        // known for the same recording and release.
+        // 精简歌单响应不得清除同一录音、同一发行版已知的专辑信息。
         if (
           old.remote?.id != null &&
           old.source === t.source &&
@@ -654,8 +645,7 @@ export class Library {
     this.timer = setTimeout(() => void this.commit(), wait)
   }
 
-  // Called after shutdown of playback and download producers. A late change
-  // invalidates the async generation and forces one final synchronous save.
+  // 播放与下载生产端关闭后调用。迟到的变更使异步版本失效，强制最后同步保存一次。
   async finish(timeout = 3000) {
     this.closing = true
     this.invalidate()
@@ -832,7 +822,7 @@ export class Library {
     else if (answer !== 'confirm' && answer !== 'skipDesigns') return ''
     const incoming = packed ? tracks : tracks.filter((t) => listed.has(t.id))
     this.save()
-    // Rotate only complete snapshots. No await between snapshot and commit.
+    // 仅轮换完整快照，取快照至提交之间不得异步等待。
     const snapshot = this.file + '.before-import'
     if (fs.existsSync(snapshot)) {
       fs.copyFileSync(snapshot, snapshot + '.previous.new')

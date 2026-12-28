@@ -1,5 +1,4 @@
-// The renderer, camera, shutters and room are Folia's bundled AGPL-3.0
-// cinema. Only its visible surface and scene context are owned here.
+// 渲染器、相机、快门和房间均来自 Folia 内置影院（AGPL-3.0），此处只管理显示层与场景上下文。
 import { createCinemaRuntime } from '@/components/scenes/cinema/cinemaRuntime'
 import { quadToMatrix3d } from '@/components/scenes/engine/surfaceQuad'
 import { cinemaDefaults } from '../shared/foliaPresentation'
@@ -79,7 +78,7 @@ export function mountCinema(screen, initial, music, fail, reflect) {
       list.push(point)
       points.set(point.kind,list)
     },list:kind=>points.get(kind)??[]},
-    // Use the runtime's own cover lighting. No screen capture.
+    // 使用运行时提供的封面光照，无需截屏。
     surfaces:{place:(_,next)=>{quad=next},sample:async()=>null},
     sound:{setAcoustics:world=>{room=world.meshes[0]}},
     on,

@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { lyricFamily } from '../../../../shared/fonts'
 import type { Prefs } from '../../../../shared/model'
 
-// Canvas measurements are not refreshed by font-display: swap.
+// 字体替换不会自动刷新画布测量值。
 export function useLyricFont(p: Prefs) {
   const family = lyricFamily(p)
   const [loaded, setLoaded] = useState<string>()

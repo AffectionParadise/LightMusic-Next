@@ -4,8 +4,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _electron as electron } from 'playwright'
 
-// Only toggle self-contained switches. Device, network, tray, model,
-// update and global shortcut changes need their own integration fixtures.
+// 只切换自包含开关。设备、网络、托盘、模型、更新和全局快捷键须单独集成测试。
 const isolated = new Set(
   `
 filteredQueue startupPlayer keepWordLyrics hideLyricCredits lyricRulesPaused hideAudioProgress

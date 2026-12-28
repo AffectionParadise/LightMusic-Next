@@ -2,8 +2,8 @@ import { dynamicModels, viperDefaults, viperModes } from '../../../shared/viper'
 import { v4aGains as gains } from '../../../shared/v4aExport'
 import { validCurve } from '../../../shared/effects'
 
-// ViPER4Android FX 4.x–5.x, Utils.loadProfileV1 and ViPER4Android.saveProfile.
-// Read one route at a time. Never follow a path or apply arbitrary preferences.
+// 兼容 ViPER4Android FX 4.x 至 5.x 的配置读写格式，每次只读一路，
+// 禁止跟随路径或应用任意偏好。
 export const profileLimit = 64 * 1024
 function invalid(): never {
   throw new Error('Invalid ViPER4Android profile')
@@ -97,8 +97,7 @@ export function readV4aProfile(text: string) {
   if (flag('playbackgain.enable')) {
     const ratio = number('playbackgain.ratio', 50, 50, 300)
     p.viperAgc = ({ 50: 25, 100: 50, 300: 100 } as Record<number, number>)[ratio] ?? invalid()
-    // Translate the panel's output ratio to a local RMS target, with a
-    // conservative 10x cap even for the old 3000 ("infinite") setting.
+    // 将面板输出比例换算为本地均方根目标，旧版 3000 无限档也限制在十倍以内。
     p.viperMaxGain = Math.min(10, number('playbackgain.maxscaler', 400, 100, 3000) / 100)
     p.viperTarget = db(number('playbackgain.volume', 80, 30, 100)) - 16
   }

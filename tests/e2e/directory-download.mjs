@@ -1,4 +1,4 @@
-// Offline fixture. No network media, account or real download directory.
+// 离线样本，不使用网络媒体、账号或实际下载目录。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

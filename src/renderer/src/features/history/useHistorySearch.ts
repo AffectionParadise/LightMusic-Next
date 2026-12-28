@@ -13,7 +13,7 @@ type Hits = { query: string; docs: Documents; keys: Set<string>; fallback: boole
 export function useHistorySearch(snapshot: HistoryIndex, catalog: Catalog, input: string, enabled: boolean) {
   const revision = searchVersion(catalog)
   const tracks = useMemo(() => catalog, [revision])
-  // An ordinary playback tick keeps the same ordinal map and all searchable fields.
+  // 常规播放时钟不改变序号映射和可搜索字段。
   const data = useMemo(() => snapshot, [snapshot.ordinal, tracks])
   const query = input.trim()
   const active = enabled && !!query
@@ -22,8 +22,7 @@ export function useHistorySearch(snapshot: HistoryIndex, catalog: Catalog, input
   const worker = useRef<Worker | undefined>(undefined)
   const seq = useRef(0)
   const sent = useRef<Documents | undefined>(undefined)
-  // Start parsing the language module while large history pages are loading.
-  // A small page continues to pay nothing until the first query.
+  // 加载大批历史时提前解析语言模块，小批量等首次搜索再加载。
   useEffect(() => {
     if (snapshot.timeline.length < 2048 || worker.current) return
     try {
@@ -36,7 +35,7 @@ export function useHistorySearch(snapshot: HistoryIndex, catalog: Catalog, input
       }
       worker.current = instance
     } catch {
-      // A blocked worker falls back to literal lookup on demand.
+      // 工作线程受阻时按需回退到字面查找。
     }
   }, [snapshot.timeline.length])
   const indexed = docs?.data === data && docs.tracks === tracks

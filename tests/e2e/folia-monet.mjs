@@ -1,5 +1,4 @@
-// Exercise the precise three source modules shipped to the embedded renderer.
-// The only fakes here are the browser image events and the timer queue.
+// 使用嵌入渲染进程实际随附的三个源码模块，仅模拟浏览器图片事件和定时器队列。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

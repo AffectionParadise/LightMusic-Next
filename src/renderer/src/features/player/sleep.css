@@ -116,7 +116,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  /* A trailing margin would collapse with the preview only after the warning
+  /* 尾部外边距会在警告卸载后才与预览折叠，导致整个弹窗二次调整尺寸。 */
      unmounts, triggering a second (whole-dialog) resize. */
   margin-top: 8px;
   font-size: 13px;
@@ -178,7 +178,7 @@
 .sleep-card .lm-spinner {
   max-width: 108px;
 }
-/* Animate only the change of timer mode. The viewport terms must track
+/* 仅定时模式切换有动画，过渡中调整大小时视口相关值仍须逐帧同步。 */
    the current frame even when resizing during that transition. */
 @property --timer-half-height {
   syntax: '<length>';

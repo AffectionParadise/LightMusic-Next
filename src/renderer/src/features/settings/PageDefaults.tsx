@@ -112,7 +112,7 @@ export function PageDefaults(props: Props) {
     if (!items || !count || busy || !id) return
     setStatus('busy')
     try {
-      // Use rendered labels for the preview only. Hidden options still come from the shared plan.
+      // 已渲染标签只用于预览，隐藏选项仍取自共享方案。
       const labels = new Map<string, string>()
       button.closest('.pref-content')?.querySelectorAll<HTMLElement>('.pref-page [data-pref][data-setting-label]')
         .forEach((row) => {

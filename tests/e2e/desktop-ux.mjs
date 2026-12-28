@@ -50,7 +50,7 @@ try {
     assert.equal(info.name, 'LightMusic')
     assert.equal(await w.title(), info.name)
     if (process.platform === 'win32') {
-      // A GUI process need not have a console. Inspect Windows' own view of the running process.
+      // 图形进程可能没有控制台。按 Windows 返回的实际进程信息检查。
       const details = JSON.parse(
         execFileSync(
           'powershell.exe',

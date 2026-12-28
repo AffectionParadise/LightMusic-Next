@@ -15,8 +15,7 @@ type Listener = (event: unknown) => void | Promise<void>
 type Handle = { ref?: unknown } | null
 type Beats = { key: string; events: { t: number; kind: string }[] }
 
-// Export-context mods have no control of the player. Grant a transient reference
-// to the displayed song, with no queue ID, filesystem path or history access.
+// 导出环境下模组无权控制播放。仅临时引用当前显示的歌曲，不提供队列编号、文件路径和历史记录。
 export function modPlayback(position: () => number) {
   const subscriptions = new Map<string, Map<EventName, Set<Listener>>>()
   let revision = 0
@@ -35,7 +34,7 @@ export function modPlayback(position: () => number) {
       try {
         void Promise.resolve(handler(Object.freeze(payload))).catch(() => undefined)
       } catch {
-        // A mod cannot prevent the other listeners or the stage from updating.
+        // 单个模组异常不能阻断其他监听器或舞台更新。
       }
     }
   }

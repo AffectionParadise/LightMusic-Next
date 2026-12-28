@@ -1,4 +1,4 @@
-// Opt-in live check. Run after npm run build. Uses a temporary profile, no playback.
+// 在 npm run build 后按需联网检查，用临时资料，不播放。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync } from 'node:fs'
 import { join, resolve } from 'node:path'

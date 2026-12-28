@@ -1,4 +1,4 @@
-// Run after building. Only public song metadata and counts leave the test instance.
+// 构建后运行，只有公开歌曲元数据与计数离开测试实例。
 import assert from 'node:assert/strict'
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
@@ -43,8 +43,7 @@ try {
     popular.push(b)
     console.log('Songs', source, a.title, b.title)
   }
-  // Observe only comment requests. Delay delivery of the first live response so
-  // that a previous track finishes after a different track becomes current.
+  // 只观察评论请求。延迟交付首个真实响应，让上一曲在当前曲目切换后才完成。
   await app.evaluate(() => {
     const fetch = globalThis.fetch
     globalThis.commentTraffic = []
@@ -202,7 +201,7 @@ try {
     if (song.source === 'QQ' && fresh.includes(song)) {
       const first = (await traffic()).find((e) => e.source === 'QQ')
       if (first?.more && first.rows === 25) {
-        // A 30-row UI batch spans two 25-row QQ pages. Reopen during the second request.
+        // 界面每批 30 行，跨两个各 25 行的 QQ 分页。第二次请求期间重新打开。
         await panel.locator('.lazy-tail[data-state=busy]').waitFor()
         await w.keyboard.press('Escape')
         await panel.waitFor({ state: 'detached' })

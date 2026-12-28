@@ -10,8 +10,8 @@ import { effectProfile } from '../../shared/effectProfiles'
 import { fontFields, readFoliaFonts } from '../../shared/foliaFonts'
 import { stageBackgrounds, stageModes, validFoliaDisplay, validStageRows, visualValue } from '../../shared/foliaPresentation'
 
-// Folia v0.8.6 src/services/sync/{syncTypes,syncArchive,syncFingerprint}.
-// Never import font paths, network resources or scripts.
+// 沿用 Folia v0.8.6 的 src/services/sync/{syncTypes,syncArchive,syncFingerprint}，
+// 禁止导入字体路径、网络资源或脚本。
 const color = z
   .string()
   .trim()
@@ -147,7 +147,7 @@ function publicPalette(theme: Theme) {
     fontStyle: 'sans',
     animationIntensity: 'normal'
   }
-  // Cloud transport deliberately omits lyric fragments and decorations.
+  // 云端传输主动排除歌词片段和装饰。
   const site = (item: FoliaAiTheme) => ({
     ...palette, name: item.name, backgroundColor: item.background, primaryColor: item.textPrimary,
     accentColor: item.accent, secondaryColor: item.lyricHighlight, spectrum: item.spectrum,
@@ -211,8 +211,7 @@ export function paletteTheme(record: ThemeRecord, dark: boolean): TrackedTheme {
 }
 const object = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
-// Background image sources are deliberately device-local. Restrict the
-// transport to primitive tuning keys from Folia's four built-in backgrounds.
+// 背景图片来源仅限本机，传输范围限定为 Folia 四种内置背景中基础类型的调节字段。
 const backgroundKeys = {
   monet: [
     'backgroundLayout', 'backgroundBlurPx', 'backgroundOverlayOpacity', 'backgroundGrayscale', 'backgroundSaturation',
@@ -247,8 +246,7 @@ function backgroundTunings(source: Record<string, unknown>, outgoing: boolean) {
   }
   return result
 }
-// Retain unrelated settings on the server. Never change its analysis mode,
-// server URLs, host credentials, fonts or remote-only tuning parameters.
+// 保留服务端无关设置，禁止修改分析模式、服务地址、主机凭据、字体或远端独有的调节参数。
 export function foliaVisualData(p: Prefs, existing: Record<string, unknown> = {}) {
   const d = p.foliaDisplay
   const profile = p.foliaProfiles[p.style]

@@ -46,8 +46,7 @@ type Props = {
   children?: ReactNode
 }
 
-// Keep the play commands in the compact preview, with the full title
-// available by keyboard even when it is too long for a tooltip.
+// 紧凑预览保留播放命令，标题即便超出提示容量也可用键盘查看全文。
 function MediaHeading({ title, en }: { title: string; en: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const [long, setLong] = useState(false)
@@ -83,8 +82,7 @@ function MediaHeading({ title, en }: { title: string; en: boolean }) {
   )
 }
 
-// The source owns the recording and its permissions. A summary without a
-// playable recording must remain readable without exposing media commands.
+// 录音及权限归音源管理。没有可播放录音时仍可阅读摘要，隐藏媒体命令。
 export function VideoDetailsDialog({
   source,
   audio = false,
@@ -114,8 +112,7 @@ export function VideoDetailsDialog({
   useLayoutEffect(() => {
     const panel = dialog.current
     if (!panel || panel.closest('[inert]')) return
-    // Disabling the active command can drop Chromium focus onto the document.
-    // Keep Escape usable during a request without stealing focus from comments.
+    // 禁用当前命令可能使焦点落入文档。请求期间保留 Esc 功能，不抢评论区焦点。
     if (busy && (document.activeElement === document.body || document.activeElement?.matches(':disabled')))
       panel.focus({ preventScroll: true })
     if (!busy && document.activeElement === panel && lastAction.current?.isConnected)

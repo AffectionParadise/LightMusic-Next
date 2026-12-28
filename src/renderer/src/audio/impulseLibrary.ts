@@ -1,5 +1,4 @@
-// File-picker input only. Presets carry a content identifier, never a local
-// path or megabytes of samples. Keep the small list separate from the binary data.
+// 只接受文件选择器输入，预设仅保存内容标识，列表与二进制数据分离，不存路径或采样。
 export const maxImpulseBytes = 8 * 1024 * 1024
 export type ImpulseInfo = { id: string; name: string; channels: number; rate: number; frames: number }
 
@@ -78,7 +77,7 @@ async function library<T>(mode: IDBTransactionMode, action: (tx: IDBTransaction)
 }
 
 export const impulseList = () => library<ImpulseInfo[]>('readonly', (tx) => tx.objectStore('list').getAll())
-// A saved preset may already reference an import that was previously missing.
+// 已保存的预设可能引用此前缺失的导入项。
 const subscribers = new Set<(id: string, exists: boolean) => void>()
 export function subscribeLibrary(fn: (id: string, exists: boolean) => void) {
   subscribers.add(fn)
@@ -102,7 +101,7 @@ export async function importImpulse(file: File) {
     n.toString(16).padStart(2, '0')
   ).join('')
   const meta = { ...info, id, name: file.name.slice(0, 120) }
-  // Check the samples before replacing the user's active selection.
+  // 替换当前选择前先校验采样。
   const decoder = new OfflineAudioContext(1, 1, info.rate)
   normalizeImpulse(await decoder.decodeAudioData(bytes.slice(0)), info.channels)
   await library('readwrite', (tx) => {
@@ -115,7 +114,7 @@ export async function importImpulse(file: File) {
 
 export function normalizeImpulse(buffer: AudioBuffer, channels: number) {
   if (buffer.numberOfChannels !== channels || buffer.duration > 4.001) throw Error('Invalid channels')
-  // One gain for both ears preserves the measured channel balance.
+  // 双耳共用增益，保留实测声道平衡。
   let maxEnergy = 0
   for (let ch = 0; ch < channels; ch++) {
     const data = buffer.getChannelData(ch)

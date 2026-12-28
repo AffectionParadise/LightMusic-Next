@@ -4,11 +4,10 @@ import type { IslandMenuAnchor } from '../shared/island'
 export const islandSize = { width: 348, height: 40 }
 type Display = { bounds: Rect; workArea: Rect }
 
-// Match the shared popup's 8 DIP gutter. Keep the visible edge of the menu
-// six DIP from the invoking control, including on negative-origin displays.
+// 采用共享弹窗的 8 DIP 留白。即使在负坐标屏幕，菜单可见边缘也与触发控件相隔 6 DIP。
 export function islandMenuBounds(area: Rect, source: Rect, rows: number, anchor?: IslandMenuAnchor) {
   const width = Math.min(308, area.width)
-  // Outer gutters, panel padding + border, moves, position card with gaps, footer divider.
+  // 依次计入外边距、面板内边距和边框、移动控件、含间距的位置卡片及底部分隔线。
   const ideal = 16 + 24 + 40 + (8 + 34 + 102 + 8) + 15 + rows * 40
   const x = source.x + Math.min(source.width, anchor?.x ?? 28)
   const top = source.y + Math.min(source.height, anchor?.y ?? 0)
@@ -22,7 +21,7 @@ export function islandMenuBounds(area: Rect, source: Rect, rows: number, anchor?
   return { bounds: fitWindow({ x: left, y, width, height }, area, [area], 1, 1)!, above }
 }
 
-// Dock only on request. Never assume a 48 px taskbar or a primary display at (0, 0).
+// 仅按要求停靠，不假定任务栏高 48 像素或主屏原点为 (0, 0)。
 export function taskbarRoom({ bounds, workArea }: Display) {
   return bounds.y + bounds.height - workArea.y - workArea.height
 }
@@ -31,8 +30,7 @@ export function islandBounds(display: Display, dock: boolean, x?: number, autoHi
   const width = Math.min(islandSize.width, area.width),
     height = islandSize.height
   const room = taskbarRoom(display)
-  // An auto-hidden taskbar keeps little or no work-area inset, even while
-  // revealed. Leave room for its full height in both states.
+  // 自动隐藏任务栏展开时工作区也可能几乎不收缩，两种状态均须留足完整高度。
   const bottom = area.y + area.height - Math.max(0, autoHideHeight - room)
   return {
     width,

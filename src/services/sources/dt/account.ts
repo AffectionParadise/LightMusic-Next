@@ -10,7 +10,7 @@ export const account: ProviderAccount = {
   feeds: ['suggestedCreators', 'albums', 'following', 'followers'],
   async self(client) {
     const $ = load(await accountBody(client, base))
-    // The official header serializes the current user before any feed data.
+    // 官方页首在动态数据前序列化当前用户。
     const header = $('script:not([src])')
       .toArray()
       .map((node) => $(node).text())
@@ -31,7 +31,7 @@ export const account: ProviderAccount = {
       if (reply.status !== 1 || !Array.isArray(feeds)) throw Error('unavailable')
       const items: AccountItem[] = []
       const seen = new Set<string>()
-      // An atlas is not an album. Follow the recommended post to its verified creator.
+      // 图集与专辑分开处理，沿推荐帖定位已验证的创作者。
       for (const row of rowsOf(feeds)) {
         if (row.resource_type !== 'atlas') continue
         const atlas = obj(row.atlas)

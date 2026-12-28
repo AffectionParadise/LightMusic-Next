@@ -12,8 +12,7 @@ export type LocalMatch = {
   search: string
 }
 
-// Group on the unfiltered rows once per search session. A filename match alone
-// must not turn every album and list containing that song into a name match.
+// 每个搜索会话按未筛选行分组一次。仅匹配文件名时，不能将其所属专辑和列表都算作名称匹配。
 export function localAlbums(rows: MusicRow[], en: boolean): LocalMatch[] {
   return musicGroups(rows, 'albums', en).map(({key,name,detail,year,cover,rows}) => {
     const text = [name, year, detail]

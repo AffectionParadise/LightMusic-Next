@@ -1,4 +1,4 @@
-// Run after npm run build. Reads public streams without retaining media or URLs.
+// 在 npm run build 后读取公开流，不留存媒体或网址。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ try {
     connectionRetries: 0, fadeStop: false
   })
   assert.equal(await page.evaluate(async () => (await window.light.initial()).prefs.memoryReplay), true)
-  // Count media responses, not resolver calls or artwork requests.
+  // 只统计媒体响应，排除解析调用和封面请求。
   await app.evaluate(() => {
     const original = globalThis.fetch
     globalThis.audioBodies = 0

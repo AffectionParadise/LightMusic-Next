@@ -1,4 +1,4 @@
-// The desktop and mobile share URLs identify a video, never a fetch target.
+// 桌面和移动分享网址只用于标识视频，禁止直接请求。
 export function yinyuetaiVideoId(term: string) {
   const id = (value?: string) => (value && /^[1-9]\d{0,23}$/.test(value) ? value : '')
   const raw = term.trim()

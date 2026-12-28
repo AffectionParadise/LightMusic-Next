@@ -71,8 +71,7 @@ export function useQuickStart(
   }, [panel])
   useEffect(() => {
     if (!guidedStart) return
-    // Reopening the guide must not briefly offer a different primary action
-    // for an already verified, uninterrupted playback session.
+    // 对已验证且未中断的播放会话，重开指南时不能短暂显示其他主要操作。
     if (!visible || dragging || !s.playing || s.error || s.deferred) {
       sample.current = undefined
       if (confirmed !== undefined) confirm(undefined)
@@ -129,8 +128,7 @@ export function useQuickStart(
     if (!full && inPlayer.current !== undefined) {
       const returning =
         inPlayer.current === session && task.target === id && visibleTask && libraryPage === task.page
-      // Commit the completion message before returning focus. Narrator reads
-      // the description synchronously when the cover receives focus.
+      // 先提交完成提示再归还焦点，讲述人在封面获焦时同步朗读说明。
       if (
         inPlayer.current === session &&
         task.phase === 'explore' &&
@@ -239,8 +237,7 @@ export function useQuickStart(
     }
     return true
   }
-  // A rejected video probe leaves the old session playing. No state.error
-  // follows in that case, so retain the message returned by this command.
+  // 视频探测失败会继续播放旧会话，且不触发状态错误，须保留本次命令返回的消息。
   function onPlayFailure(target: string) {
     const token = request.current
     return (reason: string) => {

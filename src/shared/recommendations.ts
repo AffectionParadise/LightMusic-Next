@@ -1,5 +1,4 @@
-// A Java tag can feed several different requests at the same source.
-// Parameter spaces are significant, e.g. 5sing's "style language" pair.
+// 同一 Java 标签可触发同源多个请求，参数中的空格有意义，例如 5sing 的“风格 语言”组合。
 import { websiteChannels } from './yinyuetai'
 import presets from './recommendationPresets.json'
 import extras from './recommendationCodes.json'
@@ -12,9 +11,9 @@ for (const kind of ['new', 'hotSongs'] as const) {
   for (const [name, value] of Object.entries(extras[kind].FS))
     if (name) fs[name] = { ...fs[name], DIRECTORY_FS: value }
 }
-// Keep the chronological MV-only landing page. Expose Java's channel 0 explicitly.
+// 默认页只按时间列出 MV，单独提供 Java 频道 0。
 groups.mvTop = { ...presets.mvTop, KG: { ...presets.mvTop.KG, 全部频道: presets.mvTop.KG[''] } }
-// These are separate catalogues, not extra requests for the default landing page.
+// 这些是独立目录，默认首页无需额外请求。
 const fiveSingStyles = {
   综合: 'composite',
   古风: 'ancientStyle',

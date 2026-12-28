@@ -21,8 +21,7 @@ type Props = {
   change: (enabled: boolean) => void
 }
 
-// A dialog lets the volume editor and the existing popup menus retain their own
-// keyboard behavior. Opening another panel replaces this one in the same layer.
+// 弹窗允许音量编辑器和现有菜单保留键盘行为，其他面板在同一层替换本面板。
 export function FoliaTools({ mode, title, en, open, song, audio, playback, lyrics, segmentation, theme, autoHide, change }: Props) {
   const current = catalog.styles.find(style => style.id === mode)
   const name = (en ? current?.en : current?.zh) || mode

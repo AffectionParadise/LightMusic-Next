@@ -1,4 +1,4 @@
-// Opt-in live run. Throttle only media delivered to this isolated instance.
+// 按需联网运行。仅对发往此隔离实例的媒体限速。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -68,8 +68,7 @@ try {
   const hls = process.argv.includes('--hls')
   if (hls)
     await app.evaluate(() => {
-      // Use the real Apple Bip Bop AAC presentation with isolated fixture metadata.
-      // Only the fixed manifest and its first two fragments reach the public test host.
+      // 使用 Apple 真实 Bip Bop AAC 流和独立样本元数据。只向公开测试主机请求固定清单及前两个片段。
       const raw = globalThis.fetch
       const base =
         'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/a1/'

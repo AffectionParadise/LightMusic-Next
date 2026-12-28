@@ -1,4 +1,4 @@
-// After npm run build. Pass --shots for both frames, plus optional mod IDs or full stage IDs.
+// 在 npm run build 后运行。用 --shots 截取两帧，可另传模组 ID 或完整舞台 ID。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,8 +11,7 @@ import { changed, graphics, monitor, readFrame } from '../helpers/folia-gpu.mjs'
 import { expectedGL } from '../helpers/folia-renderers.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
-// Compare the actual renderer output, including any stale files left by a
-// previous build, with the notices for this checkout.
+// 将实际渲染产物与当前工作区的声明比对，含上次构建残留。
 const licenses = resolve('out/folia/licenses')
 const files = readdirSync(licenses, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile())
@@ -137,7 +136,7 @@ try {
     window.addEventListener('securitypolicyviolation', (event) =>
       console.error('CSP ' + event.effectiveDirective)
     )
-    // Observe the receiving end of the real player channel, without supplying test clock packets.
+    // 观察真实播放器通道的接收端，不提供测试时钟包。
     window.addEventListener('message', (event) => {
       if (event.source !== parent || event.data !== 'lightmusic-stage') return
       event.ports[0].addEventListener('message', ({ data }) => {
@@ -158,7 +157,7 @@ try {
     const result = { mode, preset, times: [], changed: 0, gl1: 0, gl2: 0 }
     const seek = (time) => send({ type: 'seek', session, time })
     try {
-      // Start each mod from a fresh document so an earlier canvas cannot satisfy its assertions.
+      // 每个模组从新文档启动，避免前一画布误使断言通过。
       await seek(1)
       if (preset) await send({ type: 'effectProfile', mode, payload: JSON.stringify({ params: { preset } }) })
       await style(mode)
@@ -190,7 +189,7 @@ try {
         })
         assert.deepEqual(composing, { accepted: true, value: '输入法测试' })
       }
-      // Stage registration may precede shader linking or the initial srcdoc paint.
+      // 舞台注册可能早于着色器链接或 srcdoc 首绘。
       const nested = /^mod:lizi-\d+-/.test(mode)
       const child = nested
         ? host.childFrames().find(f => f.url() === 'about:srcdoc') ??
@@ -199,7 +198,7 @@ try {
       await child.waitForLoadState('load')
       if (expectedGL.has(mode)) await child.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
       if (mode === 'mod:lizi-701-daw-lens:stage') await child.waitForFunction(() => window.__foliaDraws?.gl1 > 0)
-      // Crop away title, notification countdown, playback controls and their moving shadows.
+      // 裁去标题、通知倒计时、播放控件和移动的阴影。
       const bounds = await iframe.boundingBox()
       const clip = {
         x: bounds.x + 24,
@@ -213,8 +212,7 @@ try {
         const framesBeforeSeek = paper && await child.evaluate(() => window.__stage().frames)
         await seek(target)
         await host.waitForFunction((t) => window.marketTime >= t - 0.1 && window.marketTime < t + 2, target)
-        // The host clock may update while Paper Flash is still composing its
-        // first sheet. Require the child to paint the requested line as well.
+        // Paper Flash 首张仍在合成时宿主时钟可能已更新，还须验证子页面绘出目标行。
         if (paper) await child.waitForFunction(({ index, frames }) => {
           const state = window.__stage()
           return state.err || (state.idx === index && state.frames > frames)

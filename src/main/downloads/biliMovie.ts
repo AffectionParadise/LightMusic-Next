@@ -101,7 +101,7 @@ export async function saveBiliMovie(
         resumed ? 'a' : 'wx'
       )
       try {
-        // Preserve the original initialization, sidx and all trailing metadata.
+        // 保留原始初始化数据、sidx 和全部尾部元数据。
         for (let start = resumed; start < index.size;) {
           await waitForResume()
           const end = Math.min(index.size, start + 2 * 1048576) - 1

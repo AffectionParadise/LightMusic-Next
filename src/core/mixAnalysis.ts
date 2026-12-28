@@ -1,4 +1,4 @@
-// Analysis stays in a worker. Times in persistent features are always media seconds.
+// 分析在工作线程执行，持久化特征的时间统一用媒体秒数。
 export type Tempo = { bpm: number; confidence: number; bars: number[]; stable: boolean }
 export type MixFeatures = {
   duration: number
@@ -16,7 +16,7 @@ export type MixFeatures = {
   beatTimes?: number[]
   downbeats?: number[]
   beatCoverage?: [number, number][]
-  // One packed row per 100 ms in the analyzed boundary only.
+  // 仅在已分析的边界内每 100 毫秒压缩存一行。
   vocalMask?: { start: number; rows: string[] }
 }
 
@@ -60,8 +60,7 @@ export function spectrum(size: number) {
   }
 }
 
-// Regress the observed peaks on their beat index. A periodic click in one
-// region must not make a free-time ending eligible for beat matching.
+// 按节拍序号对观测峰值做回归，避免局部周期节奏让自由速度的结尾误入节拍匹配。
 export function tempo(flux: number[], bass: number[], from: number, to: number, hz = 100): Tempo {
   const empty = { bpm: 0, confidence: 0, bars: [], stable: false }
   const first = Math.max(0, Math.floor(from * hz)),
@@ -138,8 +137,7 @@ export function tempo(flux: number[], bass: number[], from: number, to: number, 
     if (peak > 0) hits++
   }
   const bars: number[] = []
-  // At double time the strongest bass accent can be a backbeat.
-  // Use consistent broadband attacks to choose the odd/even pulse first.
+  // 倍速时最强低音可能是反拍，先按稳定的宽频起音选择奇偶脉冲。
   let downbeat = accents.indexOf(Math.max(...accents))
   if (step <= hz * 0.5 && Math.min(...alternate) < Math.max(...alternate) * 0.9) {
     const parity = alternate[1] > alternate[0] ? 1 : 0
@@ -150,7 +148,7 @@ export function tempo(flux: number[], bass: number[], from: number, to: number, 
   return { bpm: (60 * hz) / step, bars, confidence, stable: hits / beats >= 0.8 && confidence >= 0.55 }
 }
 
-// Camelot wheel, 0..11 minor / 12..23 major. -1 denotes insufficient evidence.
+// Camelot 调性轮中 0 至 11 为小调，12 至 23 为大调，-1 表示证据不足。
 export function wheel(root: number, minor: boolean) {
   return (minor ? 0 : 12) + ((root * 7 + (minor ? 4 : 7)) % 12)
 }
@@ -202,7 +200,7 @@ export function analyzeMix(data: Float32Array, rate: number): MixFeatures {
     levels: number[] = [],
     vocals: number[] = [],
     colors: number[] = []
-  // 100 Hz onset envelope, 10 Hz power and spectral envelopes.
+  // 起音包络 100 Hz，功率与频谱包络 10 Hz。
   for (let i = 0; i < duration * 100; i++) {
     const start = Math.round((i * rate) / 100)
     if (i % 10 === 0) {
@@ -211,8 +209,7 @@ export function analyzeMix(data: Float32Array, rate: number): MixFeatures {
       for (let j = start; j < stop; j++) energy += data[j] ** 2
       levels.push(10 * Math.log10(1e-9 + energy / Math.max(1, stop - start)))
     }
-    // Compute onsets only around the two transition regions. Keep the
-    // lower-rate spectrum for key, sections and energy over the full track.
+    // 仅在两段过渡附近计算起音，全曲保留低采样率频谱供调性、段落和能量分析。
     if (i > 6500 && i < (duration - 65) * 100 && i % 10 !== 5) {
       flux.push(0)
       bass.push(0)
@@ -243,7 +240,7 @@ export function analyzeMix(data: Float32Array, rate: number): MixFeatures {
     bass.push(low)
     if (i % 10 === 5) {
       const ratio = mids / (total + 1e-6)
-      // This is only a weak vocal prior. Timed lyrics or separated stems supersede it.
+      // 仅作弱人声先验，计时歌词或分离音轨优先。
       vocals.push(levels[levels.length - 1] > -46 && ratio > 0.54 && high < total * 0.12 ? 0.38 : 0)
       colors.push(ratio + (2 * high) / (total + 1e-6))
     }

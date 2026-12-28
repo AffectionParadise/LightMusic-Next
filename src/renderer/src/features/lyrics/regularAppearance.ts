@@ -1,8 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { RegularAppearance } from '../../../../shared/regularAppearance'
 
-// The preview and the regular player share these units. The read-only
-// Folia overlay and the desktop window keep their independent typography.
+// 预览和普通播放器共用这些单位。Folia 只读浮层与桌面窗口各自排版。
 export function regularStyle(p: RegularAppearance, size: number) {
   return {
     '--size': size + 'px',

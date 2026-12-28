@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Wait for the specific in-app prompt. Never approve an unrelated dialog.
+// 等待指定应用内提示，禁止批准无关对话框。
 export async function answerPrompt(page, kind, answer = 'confirm') {
   const dialog = page.locator('dialog.decision[open][data-kind="' + kind + '"]')
   await dialog.waitFor({ timeout: 8000 })

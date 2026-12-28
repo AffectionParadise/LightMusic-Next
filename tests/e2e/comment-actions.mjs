@@ -7,7 +7,7 @@ import { _electron as electron } from 'playwright'
 import { renderSVG } from 'uqr'
 import { checkTextarea } from '../helpers/browser-ui.mjs'
 
-// All reads and writes use local fixtures. No comment or vote leaves this profile.
+// 读写仅用本地样本，评论和投票均不外发。
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 

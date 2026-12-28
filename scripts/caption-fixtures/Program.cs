@@ -1,4 +1,4 @@
-// Offline test utility, separate from the packaged reader. Each writer gets a new timeline.
+// 离线测试工具与随包读取器分离，每个写入器使用新时间轴。
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -37,9 +37,7 @@ foreach (var format in formats) {
 }
 File.WriteAllText("index.json",JsonSerializer.Serialize(new {written,missing}));
 Console.WriteLine($"Generated {written.Count} samples, {missing.Count} writers unavailable or not plain text");
-// These writers encode text as control words or binary packets. They cannot
-// participate in the literal-text filter above. Keep separate fixtures so
-// the historical 349-case corpus and its tolerance remain comparable.
+// 这些写入器将文本编码为控制字或二进制包，无法使用上面的明文过滤。单独准备样本，保持原有 349 项用例及容差可比。
 Directory.CreateDirectory("broadcast");
 Ebu.EbuUiHelper=new FixtureHeader();
 foreach (SubtitleFormat format in new SubtitleFormat[]{new Ebu(), new DvbTeletext(), new ScenaristClosedCaptions(),new ScenaristClosedCaptionsDropFrame(),new MacCaption10()}) {
@@ -58,7 +56,7 @@ foreach (SubtitleFormat format in new SubtitleFormat[]{new Ebu(), new DvbTeletex
     } else File.WriteAllText(file,format.ToText(sub,"Fixture"),new UTF8Encoding(false));
 }
 
-// Exercise binary writers independently of the text writer registry.
+// 独立验证二进制写入器，不依赖文本写入器注册表。
 Directory.CreateDirectory("binary");
 Configuration.Settings.General.CurrentFrameRate = 25;
 Configuration.Settings.General.DefaultFrameRate = 25;

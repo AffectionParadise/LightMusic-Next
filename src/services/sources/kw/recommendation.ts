@@ -26,7 +26,7 @@ export async function recommendation(code: string, page: number, signal: AbortSi
   const mv = code === 'kwVideos'
   if (!mv && code !== 'kwSingles') throw Error('schema unknown feed')
   const result = tracks(obj(mv ? data.hotMv : data.newSingleSong).list, (row) => {
-    // The MV page is addressed by recording ID. Never use a billing VID or a URL.
+    // MV 页按录音 ID 寻址，禁止使用计费 VID 或网址。
     const parts = mv && typeof row.sourceId === 'string' ? row.sourceId.split(';', 9) : []
     const id = mv ? parts[8] : String(row.id)
     if (!ids.test(id) || (mv && (Number(row.source) !== 7 || parts[5] !== 'MUSIC_' + id))) return []

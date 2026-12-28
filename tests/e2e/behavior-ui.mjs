@@ -137,8 +137,7 @@ try {
   const chosen = back.queue.find((e) => e.id === a)
   assert.ok(chosen)
   await mini.locator('.mini-list [data-entry="' + chosen.key + '"]').click()
-  // A hidden main renderer does not repaint spectrum peaks. Validate the
-  // active session and advancing clock here, then measure its audio on return.
+  // 隐藏的主窗口不重绘频谱峰值。先验证会话和时钟推进，返回后测量音频。
   await mini.waitForFunction(async key=>{
     const s=await window.light.initial()
     return s.current===key&&s.playing&&s.time>0.2&&!s.error

@@ -115,8 +115,7 @@ try {
     await w.locator('.studio-tabs [data-page=' + tab + ']').click()
     await settle()
   }
-  // Track the trigger and the scrollport separately, including the last frame
-  // when the inert exit subtree is removed. A start/end comparison misses bounces.
+  // 分别跟踪触发控件和滚动区，含移除停用退场子树的末帧。只比首尾会漏掉回弹。
   const measure = async (locator, selector, target, bottom) => {
     if (typeof locator === 'string')
       locator = locator.startsWith('.')
@@ -180,8 +179,7 @@ try {
       { selector, target, bottom }
     )
   }
-  // Replay both directions of the mini-player handoff, including fractional
-  // positions. Hidden test windows can skip the native visibility animation.
+  // 双向重放迷你播放器交接，含小数位置。隐藏测试窗口可能跳过原生显隐动画。
   const shift = (pixels) =>
     app.evaluate(({ BrowserWindow }, y) => {
       BrowserWindow.getAllWindows()
@@ -263,7 +261,7 @@ try {
     const grid = panel.locator('.queue-list')
     const search = panel.locator('.filter input')
     await search.fill('')
-    // A pending find used to yank both cursor and scroll back after a manual move.
+    // 以前待完成的查找会在手动移动后把光标和滚动位置都拉回去。
     await search.fill('#1')
     await grid.press('End')
     const pointed = () => panel.locator('.queue-entry[data-focus=true]').getAttribute('data-key')
@@ -282,7 +280,7 @@ try {
     assert.ok(await panel.locator('.qb-manage').evaluate((b) => document.activeElement === b))
     assert.equal(await panel.locator('.qb-name').count(), 0)
     await close()
-    // Exercise the actual confirmation but always cancel, including the inferred file option.
+    // 走真实确认流程，但一律取消，含推断出的文件选项。
     const removal = w.evaluate(() =>
       window.light.send({ type: 'manageJobs', action: 'remove', jobIds: ['prompt'] })
     )

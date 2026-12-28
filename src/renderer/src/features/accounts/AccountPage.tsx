@@ -159,7 +159,7 @@ export function AccountPage({
   const restricted = retryAt > 0
   useEffect(() => {
     if (!retryAt) return
-    // Another view can hit the same cooldown. Keep the original deadline.
+    // 多处触发同一冷却时保留原截止时间。
     const timer = setTimeout(() => restrict(0), Math.max(0, retryAt - Date.now()))
     return () => clearTimeout(timer)
   }, [retryAt])
@@ -182,15 +182,13 @@ export function AccountPage({
   const choices = (id: Section) => a.feeds.filter((f) => f !== 'playlist' && sectionOf(f) === id)
   const visible = choices(section)
   const view = useRef<HTMLDivElement>(null)
-  // Keep the same controls and results mounted across the short-window
-  // breakpoint. Only ownership of scrolling moves between the two boxes.
+  // 跨越短窗口断点仅切换滚动容器，控件和结果保持挂载。
   const categoryAnchor = useRef<'account-tabs' | 'recommendation-choices'>(undefined)
   useLayoutEffect(() => {
     const anchor = categoryAnchor.current
     categoryAnchor.current = undefined
     if (!anchor || !short) return
-    // A selection from More can resize the active label. Keep the activating
-    // bar visible above the player without taking focus from the menu trigger.
+    // 从更多菜单选择后标签可能变宽，确保操作栏在播放栏上方可见，焦点仍留在菜单按钮。
     view.current?.querySelector('.' + anchor)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [route, section, short])
   const resumeOffset = useRef(0)
@@ -214,7 +212,7 @@ export function AccountPage({
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
-  // The loading state replaces the toolbar. Find the new trigger by its action.
+  // 加载状态会替换工具栏，按动作查找新按钮。
   const toolbarFocus = useRef<'variant' | 'sync' | 'cancel-preview' | 'refresh' | 'retry' | undefined>(undefined)
   const pendingDirectoryPlay = useRef<string | undefined>(undefined)
   const { source, revision } = a,
@@ -336,8 +334,7 @@ export function AccountPage({
     const append = q.op === 'feed' && q.page > 1
     if (running.current && (append || (running.current === 'foreground' && (writing || q.op !== 'feed'))))
       return
-    // Paging must not dim loaded rows, replace a menu, or steal focus. Explicit
-    // commands take precedence and invalidate any continuation still in flight.
+    // 翻页不淡化已有行、不替换菜单、不抢焦点。主动命令优先并使未完成的续页失效。
     if (!append) continuation.current = undefined
     running.current = append ? 'append' : 'foreground'
     lock(q.op !== 'feed')
@@ -368,7 +365,7 @@ export function AccountPage({
       set(undefined)
       markCloud(new Map())
       checkRow(undefined)
-      // Keep the selector available while replacing the rows, including after a failed switch.
+      // 替换列表或切换失败时保留选择器。
       move({ ...q, variants: route?.feed === q.feed ? variants : undefined })
       preview(undefined)
       if (q.feed !== 'playlist') {
@@ -587,7 +584,7 @@ export function AccountPage({
     void run({ ...base, op: 'feed', feed, page, list, continuation: page > 1 ? continuation.current : undefined,
       variant:page===1&&route?.feed===feed?route.variant:undefined })
   useEffect(() => {
-    // A finite list continues in the background, even before scrolling to its end.
+    // 有限列表即使未滚到底也在后台续载。
     const seeking = pendingDirectoryPlay.current && route?.feed === 'playlist' &&
       route.list === pendingDirectoryPlay.current && !data?.items.some(item => item.kind === 'song' && !item.unavailable)
     if ((continuation.current || seeking) && route && data?.more && !pending && !paused && !plan && !recheck) {
@@ -683,7 +680,7 @@ export function AccountPage({
       await run(action)
     }
   }
-  // Read on demand. Never infer cloud membership from a local heart or fetch it for every visible row.
+  // 按需查询云端收藏，不能从本地爱心推断，也不逐行预取。
   async function cloudAction(item: PersonalItem) {
     if (running.current === 'foreground' || !currentSession(a)) return
     let liked = route?.feed === 'likes'
@@ -779,7 +776,7 @@ export function AccountPage({
         preview(undefined)
         show('')
       }
-      // A reload clears the previous action. Restore the sync trigger in either case.
+      // 重载会清除上次操作，无论结果都恢复同步按钮。
       toolbarFocus.current = 'sync'
       return
     }
@@ -882,7 +879,7 @@ export function AccountPage({
     playFrom(first)
   }, [data, detail, busy, songs, paused, route])
   const selectedSongs = songs.filter((item) => picked.has(item.key))
-  // Keep track numbering, keyboard ranges and queue order aligned in mixed collections.
+  // 混合集合的曲号、键盘选区和队列顺序须一致。
   const rows =
     route &&
     data &&
@@ -1405,7 +1402,7 @@ export function AccountPage({
                       )
                     return
                   }
-                  // A video can also expose its uploader. Only its byline opens that profile.
+                  // 视频仅作者署名可打开上传者主页。
                   if (song && item.video) return playFrom(item)
                   if (tile && !item.entity)
                     covers.capture(
@@ -1451,8 +1448,7 @@ export function AccountPage({
                 const profile = !song && item.entity === 'userId'
                 const resourceFavorite = item.resourceKey ? isResourceFavorite(item.resourceKey) : item.profileFavorite
                 const canFavoriteResource = (!!item.resourceKey || profile) && !adding
-                // Keep account profile IDs private until an explicit action. The row key
-                // is only used to check capabilities and never sent as a catalogue ID.
+                // 明确操作前保护账号身份标识。行键仅用于能力检查，不能作为目录编号提交。
                 const resource = item.resource ?? (profile ? { kind: 'user' as const, id: item.key } : undefined)
                 const resourceEntity: Entity | undefined = resource
                   ? { ...resource, source, name: item.title, by: item.subtitle || '', image: item.cover }
@@ -1695,8 +1691,7 @@ export function AccountPage({
                     data-item={item.key}
                     data-picked={selected || undefined}
                     onMouseDown={(e) => {
-                      // Chromium selects a word on the second press, which would look like a drag
-                      // to selectedTextIn at dblclick. Keep first-press text dragging and links intact.
+                      // Chromium 在第二次按下时选词，双击时可能误判为拖选。保留首次按下的文字拖选和链接操作。
                       if (song && (e.shiftKey || e.detail === 2) && e.button === 0 &&
                         isRowContent(e) && !selectedTextIn(e)) e.preventDefault()
                     }}

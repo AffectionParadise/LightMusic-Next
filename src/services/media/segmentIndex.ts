@@ -5,8 +5,7 @@ function requireField(valid: unknown): asserts valid {
   if (!valid) throw new NotAvailable('playlist')
 }
 
-// ISO BMFF SegmentBase: first_offset is relative to the end of sidx. Reuse the
-// existing opaque, range-checked fMP4 playback path; no media data is rewritten.
+// ISO BMFF 的 SegmentBase 中 first_offset 相对 sidx 末尾计算。复用现有已校验范围的 fMP4 播放通道，保持媒体字节不变。
 export function segmentIndex(
   header: { url: string; start: number; end: number; size: number },
   bytes: Buffer,
@@ -42,7 +41,7 @@ export function segmentIndex(
   for (let i = offset; i < index.length; i += 12) {
     const length = index.readUInt32BE(i)
     const segment = index.readUInt32BE(i + 4) / scale
-    // High-bit sizes denote nested indexes, which are not media fragments.
+    // 大小字段最高位置位表示嵌套索引，不能作为媒体片段。
     requireField(
       length > 0 &&
         length <= (codec === 'avc1' ? 48 : 16) * 1024 * 1024 &&

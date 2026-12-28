@@ -1,5 +1,4 @@
-// Opt-in metadata checks. Never fetch a resolved media URL, use a fallback
-// provider, simulate authorization or print signed addresses.
+// 按需检查元数据。禁止请求已解析的媒体网址、回退其他来源、模拟授权或打印签名地址。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const server = await createServer({
@@ -35,7 +34,7 @@ try {
       backups: [],
       purpose
     }
-    // Only invoke the provider's own resolver. Stop on any change of grant.
+    // 仅调用来源自身的解析器，授权发生任何变化立即停止。
     await assert.rejects((api.link || api.media)(request), { detail: reason })
     console.log(source, id, purpose, reason)
   }

@@ -1,4 +1,4 @@
-// Results from --sweep, --viper-space, --viper-interrupt and --viper-level.
+// 汇总 --sweep、--viper-space、--viper-interrupt 和 --viper-level 结果。
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -67,8 +67,7 @@ for (const format of ['wav', 'pcm', 'hls'])
       assert.ok(r.ok && r.rate === 48000 && route === r.route, key + '/' + r.name)
       assert.ok(Math.max(itu4, sinc16, r.peak) < 1 && Math.min(itu4, sinc16, r.peak) > 0)
       const limit = stressLimits.get(r.name)
-      // The dense grid can find a peak between the detector's four phases.
-      // Allow at most 0.05 dB of estimation error, even with AAC input.
+      // 密集网格能检出四相采样之间的峰值，即使输入 AAC 也最多允许 0.05 dB 估计误差。
       if (limit !== undefined)
         assert.ok(20 * Math.log10(Math.max(itu4, sinc16, r.peak)) <= limit + 0.05, key + '/' + r.name)
       const values = [r.peak, itu4, sinc16, r.db, r.response, r.side, r.harmonic]

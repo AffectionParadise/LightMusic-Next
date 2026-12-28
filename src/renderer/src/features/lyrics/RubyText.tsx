@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Line } from '../../../../core/lyrics'
 
-// Timed words and sustained glyphs can cut through a compound. Partition the
-// reading at the same boundaries without splitting a kana from a small ゃゅょ.
+// 逐词时间或长音可能截断复合词。按相同边界划分读音，保留假名与小写ゃゅょ的组合。
 export function rubyText(line: Line, text = line.text, offset = 0) {
   if (!line.furigana?.length || !line.text.startsWith(text, offset)) return text
   const children: ReactNode[] = []

@@ -114,8 +114,7 @@ try {
       result.attempts++
       const before = await read()
       const feedback = await send({ type: 'play', ids: [t.id] })
-      // Failed video probes intentionally keep the previous playback session.
-      // Do not spend another 12 seconds measuring its clock or audio levels.
+      // 视频探测失败按设计保留原播放会话，无需再花 12 秒测量其时钟或电平。
       if (t.video && feedback && (await read()).session === before.session) {
         result.unavailableVideos = (result.unavailableVideos || 0) + 1
         continue

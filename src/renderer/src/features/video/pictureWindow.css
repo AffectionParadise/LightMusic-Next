@@ -1,4 +1,4 @@
-/* Overlay controls leave the picture unobstructed once playback settles. */
+/* 播放稳定后浮层控件不再遮挡画面。 */
 main.pip-player {
   --pip-inset: clamp(10px, 3.4vw, 20px);
   --pip-accent: color-mix(in srgb, var(--spectrum, #96c5ff) 62%, white);

@@ -5,8 +5,7 @@ import { signKg } from '../../catalogue/kgCatalogue'
 import { AccountCheckDenied, type AccountClient } from '../../integrations/sourceAccount'
 import { json, obj, responseBytes } from '../../media/remote'
 
-// MakcRe/KuGouMusicApi 4fa0ab27, user_detail and login_qr_*.
-// Only the platform public key is bundled. No login state survives disconnection.
+// 参考 MakcRe/KuGouMusicApi 的 4fa0ab27 版 user_detail 和 login_qr_*。仅内置平台公钥，断开后清除登录状态。
 export const publicKey =
   '-----BEGIN PUBLIC KEY-----\nMIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDIAG7QOELSYoIJvTFJhMpe1s/gbjDJX51HBNnEl5HXqTW6lQ7LC8jr9fWZTwusknp+sVGzwd40MwP6U5yDE27M/X1+UR4tvOGOqp94TJtQ1EPnWGWXngpeIW5GxoQGao1rmYWAu6oi1z9XkChrsUdC6DJE5E221wf/4WLFxwAtRQIDAQAB\n-----END PUBLIC KEY-----'
 export const seconds = () => Math.floor(Date.now() / 1000)
@@ -61,7 +60,7 @@ export async function request(
   const result = obj(json((await responseBytes(res)).toString('utf8')))
   client.signal.throwIfAborted()
   const errors = [result.error_code, result.err_code, result.errcode]
-  // Scope this to the identity check. Other endpoints have separate error codes.
+  // 仅用于身份校验，其他接口有各自的错误码。
   if (path === '/v3/get_my_info' && result.status === 0 &&
     errors.some((code) => code === 20018 || code === '20018'))
     throw new AccountCheckDenied('unavailable')
@@ -88,7 +87,7 @@ export function authorized(client: AccountClient) {
   return { params, time, userid: Number(session.userid), token: session.token }
 }
 export function seal(payload: Record<string, unknown>) {
-  // The provider accepts exactly one 128-byte block, padded on the right.
+  // 来源仅接受单个 128 字节块，右侧填充。
   const message = Buffer.from(JSON.stringify(payload))
   if (message.length > 128) throw Error('unavailable')
   const block = Buffer.alloc(128)

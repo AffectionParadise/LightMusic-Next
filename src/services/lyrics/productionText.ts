@@ -2,8 +2,7 @@ import { transcript, editList } from './transcript'
 import { load } from 'cheerio'
 import type { Caption } from './extraText'
 
-// SMPTE frame fields use the project rate. Fractional second fields use
-// decimal time, even for files whose last two digits happen to be below 25.
+// SMPTE 帧字段按工程帧率换算，小数秒按十进制处理，即使末两位碰巧小于 25 也一样。
 export function readClock(raw: string, fps = 25) {
   const value = raw.trim().replace(',', '.')
   const rational = value.match(/^(-?\d+(?:\.\d+)?)(?:\/(\d+))?s?$/)
@@ -51,8 +50,7 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
   }
   const rate = /^#INPOINT\s+OUTPOINT\s+PATH\s*$/im.test(raw) ? 30 : fps
   const clock = (v?: string) => readClock(v || '', rate)
-  // DOST puts the sequence number before the two frame clocks. Empty position
-  // columns must not shift the caption into the generic transcript fields.
+  // DOST 将序号放在两个帧时刻前，空位置列不能让字幕错位到通用转写字段。
   if (ext === 'dost' && /^\$FORMAT\b/im.test(raw) && /^NO\tINTIME\b/im.test(raw)) {
     const project = Number(raw.match(/^\$DROP=(\d+)/im)?.[1]) / 1000
     const hz = project >= 1 && project <= 240 ? project : fps
@@ -109,8 +107,7 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
       })
     events.forEach(({ time, text }, i) => add(time, events[i + 1]?.time, text))
   } else if (['xml', 'trs', 'exb', 'fcpxml', 'caption', 'html', 'htm', 'ttxt', 'tei'].includes(ext)) {
-    // Ignore the conventional external document type declaration. No external
-    // identifiers are dereferenced and internal entity subsets are refused.
+    // 忽略常规外部文档类型声明，禁止解析外部引用并拒绝内部实体子集。
     if (/<!ENTITY|<!DOCTYPE[^>]*\[/i.test(raw)) throw Error('Unsupported XML subset')
     const $ = load(raw.replace(/<!DOCTYPE[^>]*>/gi, ''), { xml: true })
     $('Turn[startTime]').each((_, el) => {
@@ -191,7 +188,7 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
     const basis = $('captionate timeformat').text().trim()
     const ms = basis === 'ms'
     const declared = Number(basis.split('/')[1]) || fps
-    // Legacy Captionate exporters can declare ff/30 while writing hundredths.
+    // 旧版 Captionate 导出器可能声明 ff/30 却写入百分之一秒。
     const decimal = $('captionate caption[time]')
       .toArray()
       .some((e) => {
@@ -223,8 +220,7 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
     const heading = lines.slice(0, 10).join('\n')
     const unit = /milliseconds|^start\tend\ttext/im.test(heading) ? 1000 : 1
     const duration = /Position, Duration/i.test(heading)
-    // Infer a document-wide basis. A header or any non-frame decimal
-    // endpoint disqualifies the CSV5 interpretation for the entire file.
+    // 全文件统一推断时基，出现表头或非帧小数端点就排除 CSV5。
     const csvFrames =
       ext === 'csv' &&
       lines.every((l) => {
@@ -317,7 +313,7 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
         else if (events.length && line.trim()) events.at(-1)!.text += '\n' + line
       }
       if (events.length >= 2 && !/^\d+:\d\d\s+[–-]\s+\d+:\d\d/m.test(raw)) {
-        // Chapter exports can prepend a synthetic zero marker bearing the first real title.
+        // 章节导出可能在开头插入带首个真实标题的零时刻标记。
         if (events[0].time === 0 && events[0].text === events[1].text) events.shift()
         events.forEach((e, i) => add(e.time, events[i + 1]?.time, e.text))
         return rows

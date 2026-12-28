@@ -10,8 +10,7 @@ import { accountTracks } from './accountTracks'
 const root = 'https://api.qishui.com'
 const app = 'aid=386088'
 const iid = '27960026095955'
-// Per-route query contracts in SodaMusic-Download 6cbe03fb, server/config/qishui-auth.js.
-// Profile and mixed collections take just the app ID.
+// 按 SodaMusic-Download 的 6cbe03fb 版 server/config/qishui-auth.js 区分路由参数，资料与混合集合只需应用 ID。
 const pcQuery = new URLSearchParams({
   app_name: 'luna_pc',
   region: 'cn',
@@ -31,7 +30,7 @@ const pc = (route: string) =>
 function checkPassport(result: Record<string, unknown>) {
   const reply = obj(result.data)
   const code = Number(reply.error_code ?? result.error_code ?? 0)
-  // The same numeric code can have more than one cause. Never forward raw provider text.
+  // 相同数字代码可能有多种原因，禁止转发来源原始文本。
   if (code === 7) {
     const reason = String(reply.description ?? result.description ?? '')
     if (/频繁|頻繁|too many|rate.?limit|frequent/i.test(reason)) throw Error('qrLimited')
@@ -67,7 +66,7 @@ async function request(
   const codes = [data.status_code, status.status_code, status.error_code, status.code]
   if (codes.some((code) => Number(code) === 1000016)) throw Error('expired')
   if (!passport && codes.some((code) => code != null && code !== 0 && code !== '0')) throw Error('unavailable')
-  // Some PC directory responses include status_info and the result array only.
+  // 部分 PC 目录响应只有 status_info 和结果数组。
   const directory =
     path.startsWith('/luna/pc/me/') &&
     data.status_code === undefined &&
@@ -103,7 +102,7 @@ export const account: ProviderAccount = {
         if (expiry > 0 && Date.now() >= expires) return 'expired'
         const result = await request(
           client,
-          // Use the public PC adapter's fixed query, never read an installed client's profile.
+          // 仅用公开 PC 适配器的固定参数，禁止读取已安装客户端资料。
           '/passport/web/check_qrconnect/?' + query + '&iid=' + iid,
           new URLSearchParams({
             need_logo: 'false',

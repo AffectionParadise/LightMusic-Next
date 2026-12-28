@@ -1,7 +1,7 @@
 import { picture } from '../../shared/picture'
 import { obj } from '../media/remote'
 
-// TrackCover.qishui: full URLs and the 160 px template used by albums and lists.
+// 按 TrackCover.qishui 兼容完整地址与专辑、列表的 160 像素模板。
 export function sodaCover(value: unknown): string | undefined {
   const row = obj(value)
   for (const key of [

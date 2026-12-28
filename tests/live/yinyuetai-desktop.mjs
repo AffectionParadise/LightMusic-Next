@@ -1,5 +1,4 @@
-// Real anonymous metadata, actual IPC and local favorites in a disposable library.
-// No login, media playback or writes to YinYueTai.
+// 使用真实匿名元数据、实际 IPC 和临时曲库的本地收藏。不登录、不播放、不向音悦台写入。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'

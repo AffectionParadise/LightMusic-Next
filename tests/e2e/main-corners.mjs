@@ -72,7 +72,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
           await patch({ material })
           await check(true, material)
         }
-        // Simulate a shell snap notification without changing the user's desktop.
+        // 模拟系统贴靠通知，不改变用户桌面。
         await win.evaluate((w) => {
           w.isSnapped = () => true
           w.emit('resize')

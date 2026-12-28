@@ -22,7 +22,7 @@ export async function ncMvInfo(id: string, signal: AbortSignal) {
     if (!canRetry(error, signal)) throw error
     const video = obj((await ncRead('v1/mv/detail?id=' + id, signal)).data)
     if (String(video.id) !== id) throw Error('schema id')
-    // V1 brs are descriptors, never a mapping of playable URLs.
+    // V1 的 brs 只含描述信息，不能作为播放地址映射。
     delete video.brs
     return video
   }
@@ -67,8 +67,7 @@ export function videoDate(raw: unknown) {
   return new Date(time + 8 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
-// Keep just display metadata and the stable MV identifier. Media resolution and
-// its access checks still run independently for playback and each download.
+// 仅保留展示信息与稳定 MV 标识，每次播放和下载仍须独立解析并检查权限。
 export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSignal) {
   signal.throwIfAborted()
   const video = videoFromSong(song)
@@ -132,11 +131,9 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
         if (error instanceof Error && ['restricted', 'schema id'].includes(error.message)) throw new NotAvailable()
         throw error
       })
-      // hasmv describes the catalogue. An explicit association may be newer.
-      // Only a successful playUrl for this exact song can supply the video.
+      // hasmv 描述目录，显式关联可能更新。只有该曲目的 playUrl 成功时才提供视频。
       const rights = obj(data.mvpayinfo)
-      // musicInfo can mark play=1 even when the MV playUrl endpoint serves the full video.
-      // Let that endpoint decide playback. Keep the stricter rule for both download entry points.
+      // 即使 musicInfo 标为 play=1，MV 的 playUrl 仍可能返回完整视频。播放以该接口为准，两个下载入口均沿用更严规则。
       const play = Number(rights.play ?? 0)
       if (play !== 0 && play !== 1) throw new NotAvailable()
       if (Number(data.hasmv) !== 1 || play || Number(rights.down)) {
@@ -151,7 +148,7 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
       duration = Number(data.duration)
       published = data.releaseDate
       plays = data.mvPlayCnt
-      // The top-level payInfo and isListenFee refer to the audio recording.
+      // 顶层 payInfo 和 isListenFee 描述音频录音。
       data = rights
       break
     }
@@ -160,7 +157,7 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
   }
   signal.throwIfAborted()
   checkVideoAccess(data, purpose)
-  // A video opened for playback can later be downloaded from the queue.
+  // 为播放打开的视频之后仍可从队列发起下载。
   if (deniesDownload(data)) video.remote.noDownload = true
   video.title = displayText(title) || video.title
   video.artist = names(artist).slice(0, 512) || video.artist

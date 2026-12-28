@@ -99,7 +99,7 @@ describe('Offline transparent lyric movie', () => {
     const samples: Buffer[] = []
     for (let i = 0; i < format.frames; i++) {
       const data = Buffer.alloc(n)
-      // A glyph edge with literal pixels and a long opaque run near the end of a scanline.
+      // 字形边缘含直接编码的像素，扫描线末端附近有一长段不透明像素。
       data.set([23, 163, 88, 50 + 65 * i, 46, 55, 255, 127], n - 1208)
       data.fill(255, n - 1200, n - 4)
       samples.push(data)

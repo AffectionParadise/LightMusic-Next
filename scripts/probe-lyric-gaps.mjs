@@ -1,5 +1,4 @@
-// Local, synthetic inputs for docs/reports/lyric-format-landscape.md.
-// Run with --check to verify the expected lyric, timings and attachments.
+// 供 docs/reports/lyric-format-landscape.md 使用的本地合成输入，传入 --check 核对歌词、时间和附件。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -123,7 +122,7 @@ const jams = JSON.stringify({
 })
 const vocals =
   '<vocals count="2"><vocal time="1.25" note="60" length="0.5" lyric="Blue "/><vocal time="1.75" note="62" length="0.75" lyric="sky"/></vocals>'
-// Format 0, 480 ticks/beat, 120 BPM. The NCN text and cursor live outside the MIDI.
+// 格式 0，每拍 480 个时钟单位，速度 120 BPM。NCN 文本和游标独立于 MIDI。
 const mid = Buffer.from(
   '4d546864000000060000000101e04d54726b0000001500ff510307a1208930903c648960803c0000ff2f00',
   'hex'

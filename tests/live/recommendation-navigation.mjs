@@ -1,4 +1,4 @@
-// Run after the Electron build. Public catalogues, no login, playback or downloads.
+// Electron 构建后运行。使用公开目录，不登录、不播放、不下载。
 import assert from 'node:assert/strict'
 import { readFileSync, mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -34,7 +34,7 @@ try {
     await w.waitForFunction((x) => Math.abs(innerWidth - x) <= 2, width)
     await w.waitForTimeout(130)
   }
-  // Observe the actual IPC handler. Do not substitute any responses.
+  // 观察真实 IPC 处理，不替换任何响应。
   await app.evaluate(({ ipcMain }) => {
     const original = ipcMain._invokeHandlers.get('discover')
     const replies = (globalThis.sectionLog = [])
@@ -89,8 +89,7 @@ try {
   }
   const problems = []
 
-  // The rapid switch tests observe the live response for the final selection.
-  // Keep the source list independent of the desktop language.
+  // 快速切换测试核对最终选择的在线响应。来源列表应独立于桌面语言。
   await size(1160)
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
   const active = root.locator('.browse-nav [aria-current]')
@@ -111,7 +110,7 @@ try {
     if ((await source.inputValue()) !== id) await source.selectOption(id)
     await ready()
   }
-  // Optionally use the recorded set of public roots, never the recorded responses.
+  // 可选用已记录的公开根目录，禁止复用录制响应。
   if (env.LIGHTMUSIC_ROOTS) {
     await size(1040)
     const names = {

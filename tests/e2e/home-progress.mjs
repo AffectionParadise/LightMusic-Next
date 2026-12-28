@@ -1,4 +1,4 @@
-// Two isolated installations with differently named copies of the same long recording.
+// 两个隔离安装目录各含同一长录音的不同名副本。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

@@ -1,5 +1,4 @@
-// Separate the short attack from the local level. A sustained bass note
-// shouldn't keep the rim at peak brightness, or turn the entire loop faster.
+// 分离短促起音和局部电平，避免持续低音使边缘一直高亮或整圈加速。
 export function beamMotion(binHz: number) {
   const bass = Math.max(1, Math.round(200 / binHz))
   const end = Math.round(2600 / binHz)
@@ -17,8 +16,7 @@ export function beamMotion(binHz: number) {
     const beat = Math.min(1, rise)
     pulse += (beat - pulse) * ease(beat > pulse ? 0.046 : 0.21)
     const overlap = Math.sin(Math.PI * Math.max(0, Math.min(1, progress)))
-    // Integrate velocity. Deriving position from time * current speed
-    // would send the light backwards on every release.
+    // 对速度积分，避免速度回落时用时间乘当前速度导致灯光倒退。
     const speed = 0.75 + 0.39 * overlap + 0.52 * pulse
     travel += dt * speed
     return {

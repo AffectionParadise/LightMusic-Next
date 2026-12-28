@@ -16,8 +16,7 @@ const mixing = keys(defaults).filter(key =>
   key.startsWith('mix') && !transitions.keys.includes(key) && !models.keys.includes(key)
 )
 
-// Ownership follows the settings editor, including controls hidden by other switches.
-// Do not derive it from the DOM or reset playback state, files or account data.
+// 归属按设置编辑器划分，包含被其他开关隐藏的控件。禁止按 DOM 推断或重置播放状态、文件及账号数据。
 export const pageGroups = {
   appearance: [
     group('稍后再听浮签', 'Listen later handle', 'scratchHandle', 'scratchPosition'),

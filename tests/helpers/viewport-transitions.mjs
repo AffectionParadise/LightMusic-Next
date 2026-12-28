@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Measure the frame the user would see, not just the eventual settled state.
+// 测量用户实际可见的帧，同时检查最终稳定状态。
 const panel = '.popup-layer:not([inert]) > .backdrop > [role=dialog]'
 const menu = '.main-menu.popup-menu'
 const frame = (w) => w.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())))
@@ -33,8 +33,7 @@ async function reopen(w, open, name) {
       const r = el.getBoundingClientRect()
       return [Number(getComputedStyle(backdrop).opacity), r.left, r.top, r.width, r.height]
     }
-    // Freeze the actual exit between frames and read the reopening in the
-    // first DOM commit, before a screenshot could finish the animation.
+    // 在帧间暂停真实退场，首次 DOM 提交时立即读取重开状态，避免截图期间动画已经结束。
     const sample = (window.layerSample = {})
     new MutationObserver((_, observer) => {
       if (layer.inert) {
@@ -101,7 +100,7 @@ async function changePages(w, selector, resize) {
     )
     await frame(w)
     await resize(...size)
-    // The marker may be in flight. It must stay inside the tab strip.
+    // 移动中的标记也必须留在标签条内。
     await frame(w)
     const issues = await w.evaluate(() => {
       const issues = []
@@ -201,8 +200,7 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   await resize(345, 245)
   await w.locator('.menu-exit').first().waitFor({ state: 'detached' })
   assert.ok(await menuButton.evaluate((el) => el === document.activeElement))
-  // The short dialog scrolls the heading with its content. The first exit
-  // frame must keep that position while giving focus back to the page.
+  // 矮弹窗的标题随内容滚动。退场首帧应保持该位置，并将焦点归还页面。
   await w.evaluate(() => { void window.light.send({ type: 'mixFile', action: 'trash', model: 1 }) })
   const decision = w.locator('dialog.decision[open]')
   const before = await decision.evaluate(async (el) => {
@@ -288,9 +286,8 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   ]) {
     await resize(...size)
     const metrics = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
-    // Chromium rounds physical pixels at fractional scale (e.g. 345 CSS
-    // pixels may report 346 at 125%). Always measure overflow against the
-    // live viewport and validate scale independently.
+    // 分数缩放时 Chromium 对物理像素取整，如 345 CSS 像素在 125% 下可能报 346。始终按实时视口测溢出，
+    // 并独立核对缩放。
     assert.ok(
       size.every((n, i) => Math.abs(metrics[i] - n) <= 1),
       'unexpected viewport ' + metrics

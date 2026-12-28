@@ -2,14 +2,13 @@ import { createRequire } from 'node:module'
 import type { BrowserWindow } from 'electron'
 import { windowHandle } from './windowRegion'
 
-// DWM can move a window before Chromium submits its larger surface, even
-// with GPU compositing. Reproject the last covered area beneath the client
-// for the duration of growth. DWM uses only this HWND. No screen readback.
+// 即使启用 GPU 合成，DWM 也可能早于 Chromium 提交更大画面就移动窗口。
+// 扩大期间将上次覆盖区域重新投射到客户区下方，仅使用当前 HWND，不回读屏幕。
 export function resizeBacking(win: BrowserWindow, enabled: () => boolean) {
   try {
     install(win, enabled)
   } catch {
-    // Native composition is optional. Keep the existing resize path.
+    // 原生合成为可选能力，保留现有缩放路径。
   }
 }
 
@@ -55,8 +54,7 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     layer = 0
   }
 
-  // DWM can leave the old visual at the new origin until the next
-  // present. Never project across invisible resize margins or shadows.
+  // DWM 可能在下次提交前将旧画面留在新原点，投射不能跨过不可见缩放边距或阴影。
   function content() {
     if (!client(hwnd, box) || !origin(hwnd, box)) return false
     box.writeInt32LE(box.readInt32LE() + box.readInt32LE(8), 8)
@@ -65,8 +63,8 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   }
 
   function start(x: number, y: number, w: number, h: number, scale: number) {
-    // WS_EX_NOACTIVATE | LAYERED | TOOLWINDOW | TRANSPARENT. Never focus
-    // the backing, take mouse input or expose a taskbar entry.
+    // 使用 WS_EX_NOACTIVATE、LAYERED、TOOLWINDOW 和 TRANSPARENT，底层窗口不聚焦、不接收鼠标输入，
+    // 也不显示任务栏项。
     layer = create(0x080800a0, 'Static', '', 0x80000000, x, y, w, h, 0, 0, 0, null)
     if (!layer) return
     const ref = Buffer.alloc(8)
@@ -79,9 +77,8 @@ function install(win: BrowserWindow, enabled: () => boolean) {
       release(region)
       return clear()
     }
-    // DWM_THUMBNAIL_PROPERTIES. Stretch the original client interior
-    // to its original bounds, excluding the antialiased corner fringe.
-    props.writeUInt32LE(0x1b) // destination, source, visible, client only
+    // 按 DWM_THUMBNAIL_PROPERTIES 将原客户区内部拉伸至原边界，排除抗锯齿圆角边缘。
+    props.writeUInt32LE(0x1b) // 依次为目标、来源、可见性和仅客户区。
     props.writeInt32LE(w, 12)
     props.writeInt32LE(h, 16)
     props.writeInt32LE(radius, 20)
@@ -104,32 +101,29 @@ function install(win: BrowserWindow, enabled: () => boolean) {
       h = box.readInt32LE(12) - y
     const dw = next.width * scale - w,
       dh = next.height * scale - h
-    // Keep the original area covered while reversing a fast drag. A
-    // new frame for the larger size can still be pending at this point.
+    // 快速反向拖动时保持原区域被覆盖，此时较大尺寸的新帧可能尚未到达。
     shrinking = dw < -2 || dh < -2
     if (!layer) {
       if (shrinking || !scale || Math.max(dw, dh) <= 2) return
-      // Leave unshaped native frames, snapped and maximized windows to DWM.
+      // 未裁形的原生边框、贴靠和最大化窗口交由 DWM 处理。
       if (region(hwnd, box) !== 3 || !affinity(hwnd, box) || box.readUInt32LE()) return
       if (!content()) return
       const left = box.readInt32LE(),
         top = box.readInt32LE(4)
       start(left, top, box.readInt32LE(8) - left, box.readInt32LE(12) - top, scale)
     }
-    // Frames may arrive after WM_EXITSIZEMOVE. Expire even when
-    // the system cancels the drag without sending a final resize event.
+    // 新帧可能晚于 WM_EXITSIZEMOVE 到达。即使系统取消拖动且未发最终尺寸事件，也须按期失效。
     clearTimeout(timeout)
     if (layer) timeout = setTimeout(clear, 500)
   })
   const check = () => {
     if (!anchor) return
     if (!enabled() || dpi(hwnd) !== anchorDpi || !content()) return clear()
-    // Compare physical HWND coordinates. Never extend beyond the client.
+    // 比较 HWND 物理坐标，不得超出客户区。
     const margins = anchor.map((edge, i) => (i < 2 ? 1 : -1) * (edge - box.readInt32LE(i * 4)))
     if (Math.min(...margins) < 0) return clear()
     if (shrinking && Math.max(...margins) <= 2) {
-      // WM_SIZE precedes the desktop commit. Even at the original size the
-      // previous, larger frame may still be displayed for a few refreshes.
+      // WM_SIZE 早于桌面提交，即使已回到原尺寸，较大的旧画面仍可能显示数次刷新。
       clearTimeout(timeout)
       timeout = setTimeout(clear, 64)
     }

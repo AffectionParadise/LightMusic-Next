@@ -1,5 +1,4 @@
-// Opt-in interactive Windows run. Reads only taskbar matches and native hit targets.
-// No mouse movement, input injection or changes to the shell's configuration.
+// 按需交互式 Windows 测试。只读任务栏匹配和原生命中目标，不移动鼠标、注入输入或修改系统外壳配置。
 import { _electron as electron } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -99,7 +98,7 @@ try {
         )
         if (!target?.isVisible()) return
         const key = (w) => Number(w.getNativeWindowHandle().readBigUInt64LE())
-        // Keep each taskbar button separate from other Electron windows.
+        // 各任务栏按钮均与其他 Electron 窗口分开。
         target.setTitle(tag)
         if (!back)
           target.setAppDetails({
@@ -171,8 +170,7 @@ try {
     for (const value of [false, true, false]) {
       await set({ [lock]: value })
       await delay(270)
-      // Keep the test receiver immediately behind the real window, without
-      // activating either or touching the user's cursor.
+      // 将测试接收窗口紧贴实际窗口后方，不激活两者或移动用户光标。
       assert.ok(position(under, id, 0, 0, 0, 0, 0x13))
       const target = hits(id, under)
       console.log(lock, value, target, 'transparent', !!(flags(id, -20) & 32))

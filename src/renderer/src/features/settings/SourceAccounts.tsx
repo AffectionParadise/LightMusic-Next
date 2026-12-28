@@ -389,6 +389,6 @@ function LoginRow({ account: a, en, settings, visible }: {
       {feedback && <small role="status">{feedback}</small>}
     </div>
   )
-  // Keep in-flight operations and their feedback alive when the query changes.
+  // 查询变化时保留进行中的操作及反馈。
   return <Reveal mode="details" className="login-row">{visible && content}</Reveal>
 }

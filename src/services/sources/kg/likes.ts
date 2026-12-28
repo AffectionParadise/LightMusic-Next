@@ -4,7 +4,7 @@ import { authorized, gateway } from './api'
 import { audioDetails, recording, numeric, fileHash } from './records'
 
 const cloud = 'cloudlist.service.kugou.com'
-// Remember only which catalogue page to recheck, never reuse a previous count.
+// 只记录待复查的目录页，禁止复用旧计数。
 const emptyPages = new WeakMap<AbortSignal, Map<string, number>>()
 function countOf(value: unknown) {
   return (typeof value === 'number' || typeof value === 'string') &&
@@ -65,8 +65,7 @@ export async function playlistMembers(client: AccountClient, user: Self, list: s
   }
   return members(client, user, list, page)
 }
-// The member endpoint limits the whole session. Wait until the previous
-// response has installed any cooldown before sending another page.
+// 成员接口对整个会话限流，等上一响应设置完可能的冷却时间再请求下一页。
 type MemberRead = {
   client: AccountClient
   owner: string
@@ -82,8 +81,7 @@ export async function members(client: AccountClient, user: Self, list: string, p
     signal.throwIfAborted()
     const current = pendingMembers.get(signal)
     if (!current) break
-    // A directory operation may wrap fetch with its own cancellation signal.
-    // A write always needs its own fresh membership check.
+    // 目录操作可为 fetch 包装独立取消信号，每次写入仍须重新检查成员关系。
     if (!fresh && current.client === client && current.owner === user.id &&
         current.list === list && current.page === page) return current.result
     await current.result.catch(() => undefined)
@@ -123,8 +121,7 @@ async function readMembers(client: AccountClient, user: Self, list: string, page
   return { rows, ids, count, more: Number.isSafeInteger(count) ? count > page * 100 : rows.length === 100 }
 }
 
-// is_def=1 is the default collection. Only the owner's system list with
-// is_def=2 is a heart list. Names and is_mine are not stable identifiers.
+// is_def=1 表示默认收藏，只有所有者的 is_def=2 系统列表才是红心列表。名称和 is_mine 均不稳定。
 export async function heartList(client: AccountClient, user: Self) {
   let page = 1
   let catalog = await library(client, user, page)
@@ -146,8 +143,7 @@ export async function heartList(client: AccountClient, user: Self) {
   if (count > 10000) throw Error('limit')
   return { list, count }
 }
-// Ordinary playlists share the member transport with hearts but not the
-// target selection. Default, saved, album and unclassified rows stay read-only.
+// 普通歌单与红心共用成员传输，分别选择目标。默认、已收藏、专辑及未分类项均只读。
 export function ordinary(row: Record<string, unknown>, user: Self) {
   return owned(row, user) && countOf(row.is_def) === 0 && !!numeric(row.listid) &&
     !numeric(row.musiclib_id) && !numeric(row.album_id) && Number.isSafeInteger(fileCount(row)) &&
@@ -174,8 +170,7 @@ async function snapshot(client: AccountClient, user: Self, forWrite = false, tar
     ? await heartList(client, user)
     : await personalList(client, user, target)
   const files = new Map<string, string>()
-  // A fresh, owner-verified zero is authoritative for display and preview only.
-  // A mutation still needs the full member response, even for an empty list.
+  // 新核验的所有者零计数仅用于展示和预览。即使空列表也须先取得完整成员响应才可修改。
   if (!count && !forWrite) return { list, files }
   for (let page = 1; page <= Math.max(1, Math.ceil(count / 100)); page++) {
     const chunk = await members(client, user, list, page, forWrite)

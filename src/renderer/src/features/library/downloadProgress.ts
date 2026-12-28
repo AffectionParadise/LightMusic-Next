@@ -1,8 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import type { DownloadBatch, Job, State } from '../../../../shared/model'
 
-// A full state replaces all Job objects. Keep transient bytes out of that
-// snapshot and out of the playback engine's subscription.
+// 完整状态会替换所有任务对象，实时字节数不进入该快照或播放引擎订阅。
 export class ProgressStore {
   private revision = 0
   private sequence = 0

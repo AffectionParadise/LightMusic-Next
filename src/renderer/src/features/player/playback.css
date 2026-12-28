@@ -1,4 +1,4 @@
-/* PlaybackBarLayout. The list continues behind the glass, with space to
+/* 列表延伸至玻璃下方，预留滚动空间使末行和键盘焦点完整移到播放栏上方。 */
    scroll its last row and keyboard focus completely above the controls. */
 main {
   --bar-space: 103px;
@@ -150,12 +150,12 @@ main.visual-page .folia {
   box-shadow: none;
   backdrop-filter: none;
 }
-/* The initial list is moving as a unit. Activate its scroll-edge masks
+/* 首次入场时列表整体移动，入场结束后启用滚动边缘蒙版，不干扰弹出动画。 */
    when the entrance settles, without interfering with the popup animation. */
 main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   mask-image: none;
 }
-/* Keep the optics on a single plane below the live playback controls. */
+/* 光学效果统一置于实际播放控件下方的单一平面。 */
 .playback-bar[data-mode='full']:has(> [data-finish='liquid']) {
   border-radius: 31px;
 }
@@ -196,7 +196,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   --glass-depth: #1b2a4411;
 }
 .bar-glass[data-finish='liquid'][data-lens] {
-  /* Leave room for the silhouette to expand beyond the resting edge. */
+  /* 为轮廓向静止边缘外扩展预留空间。 */
   --bar-tint: calc(24% + var(--bar-strength, 0%));
   --glass-range: saturate(125%) contrast(94%);
   --glass-reflex: #ffffff18;
@@ -214,7 +214,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 .bar-glass[data-lens]::after {
   opacity: .76;
 }
-/* The cutout tracks the lens without shading the backdrop it samples. */
+/* 镂空跟随透镜，不给采样背景附加阴影。 */
 .playback-bar:not([data-moving]):has(> [data-lens])::before {
   content: '';
   position: absolute;
@@ -272,7 +272,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   transition-duration: 95ms;
 }
 .bar-light svg {
-  /* The near rim catches a sharp glint. A wider, dimmer reflection
+  /* 近缘反光锐利，远缘较宽较暗的反光沿边缘移动，并在指针减速时追上。 */
      travels along the far rim and catches up as the pointer slows. */
   mask-image:
     radial-gradient(ellipse calc(116px + 42px * var(--lift)) 82% at var(--light-x) var(--light-y),
@@ -292,7 +292,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   opacity: calc(.09 + var(--lift) * .115 + var(--glide) * .04);
   background: radial-gradient(ellipse, #fff, #ffffff85 30%, transparent 69%);
 }
-/* The lens shares --value and --knob with the rail. Only its paint
+/* 透镜与轨道共用 --value 和 --knob。只拉伸绘制内容，确保焦点、点击检测和段落标记仍对齐。 */
    stretches, so focus, hit testing and section markers stay calibrated. */
 @supports (left: anchor(left)) {
   .playback-bar:not([data-moving]):has(> [data-lens] #bar-thumb) {
@@ -356,7 +356,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
         outline-offset: 2px;
       }
     }
-    /* The volume input can leave the toolbar and move into a popover. */
+    /* 音量输入可从工具栏移至浮层。 */
     .volume {
       --thumb-size: .89;
       & > input[type='range'] {
@@ -375,7 +375,7 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
     }
   }
 }
-/* Share one contour across a pair of buttons while the two refracting
+/* 双按钮共用轮廓，两层折射面在下方独立移动，图标均位于玻璃上方。 */
    surfaces move independently underneath. Keep all glyphs above the glass. */
 .bar-buttons {
   position: absolute;
@@ -519,7 +519,7 @@ main:not(.still-feedback) .bar-surface {
   inherits: true;
   initial-value: #ffbd52;
 }
-/* Only the two sampled colours change on decode. Interpolate their hues
+/* 解码只更新两个采样色。可听重叠期间按色相插值，避免中间发灰或突变。 */
    across the audible overlap without a grey midpoint or a hard cut. */
 .playback-mix-cue {
   --beam-start: var(--mix-from, var(--mix-to, #ffbd52));
@@ -574,7 +574,7 @@ main:not(.still-feedback) .bar-surface {
   filter: drop-shadow(0 0 2px var(--beam-glow)) drop-shadow(0 0 6px var(--beam-glow));
   --distance: calc(1000 * var(--beam-travel) / var(--beam-period));
 }
-/* One dash and one gap per circuit. Keep a short soft edge ahead of the
+/* 每圈一段虚线和一个间隙，移动中心前缘短而柔，尾迹较长，跨越路径接缝仍保持一致。 */
    moving centre and a longer wake behind it, even across the path seam. */
 .playback-mix-cue rect {
   width: 100%;
@@ -605,7 +605,7 @@ main:not(.still-feedback) .bar-surface {
   inset: 0;
   content: '';
 }
-/* An inline button is one unit to the outer ellipsis. Give each name its
+/* 外层省略把行内按钮视为整体，每个名称独占一列，保留短名称与分隔符间距。 */
    own column, keeping short names and the spaces around separators intact. */
 :is(.song > span, .browse-meta, .video-title span):has(> .credit) {
   display: grid;
@@ -709,7 +709,7 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
 .playback-bar .progress {
   grid-area: 2/2;
 }
-/* Keep the time and lyric preview clear of the playback buttons. */
+/* 时间和歌词预览避开播放按钮。 */
 .playback-bar:not(.sidecontrols) .tip {
   bottom: calc(100% + 8px + 44px + 2px + 8px);
 }
@@ -783,12 +783,12 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
   .playback-grip::before { background:ButtonText; opacity:1; }
 }
 @media (hover: hover) {
-  /* In the album column the track shortcuts live outside the footer. Keep
+  /* 专辑列中的曲目快捷键位于页脚外，焦点跨行移动时点击区保持不变。 */
      their hit targets in place as focus moves between the two rows. */
   :is(.playback-bar[data-custom], .album-meta):not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
     --bar-actions-hidden: 1;
   }
-  /* A :has() rule ending in ~ * also invalidates the lyric readers. */
+  /* 以通用后续兄弟选择器结尾的 :has() 规则也会触发歌词阅读器样式重算。 */
   @container style(--bar-actions-hidden: 1) {
     .dock-slot[data-hover=true],
     .playback-bar[data-custom] .bar-divider ~ * {
@@ -849,7 +849,7 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 }
 .sidecontrols .right {
   grid-area: 3/1;
-  /* Use the editor's order for both the default and custom layouts. No
+  /* 默认和自定义布局均沿用编辑器顺序，即使没有音质开关也不把余宽分配给某个按钮。 */
      individual button owns the spare room, even without a quality switch. */
   justify-content: space-between;
   gap: 4px;
@@ -965,7 +965,7 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
     gap: 3px;
   }
 }
-/* Immersive artwork keeps the live progress and transport in PlaybackBar. */
+/* 沉浸式封面仍由播放栏管理实时进度和播放控制。 */
 main[data-immersive] .playpage {
   padding: 0;
   gap: 0;
@@ -1000,7 +1000,7 @@ main[data-immersive] .album:only-child {
   width: 100%;
   min-width: 0;
 }
-/* Fade only the artwork layers. The ambient canvas and live controls stay independent. */
+/* 仅封面图层淡化，环境画布和实时控件独立。 */
 main[data-immersive] .album::before,
 main[data-immersive] .album::after {
   content: '';
@@ -1030,7 +1030,7 @@ main[data-immersive] .album .cover {
   box-shadow: none;
   mask-image: linear-gradient(#000 62%, #000e 72%, #0003 90%, transparent);
 }
-/* Anchor a square at the top left. On tall windows let it reach the track details. */
+/* 方形封面锚定左上角，窗口较高时可延伸到曲目详情。 */
 main[data-immersive] .album:not(:only-child)::before {
   mask-image: linear-gradient(to right, #000 48%, #000d 66%, #0004 87%, transparent);
 }
@@ -1139,7 +1139,7 @@ main[data-immersive] .collapse {
   --collapse-surface: #080c14;
   --collapse-disc: #080c1480;
   --collapse-rim: #ffffff21;
-  /* Animate the center independently of the changing hit area. */
+  /* 中心动画独立于变化中的点击区。 */
   left: calc(var(--collapse-inset, 16px) + var(--collapse-size) / 2);
   top: calc(12px + var(--collapse-size) / 2);
   padding: 7px;
@@ -1177,7 +1177,7 @@ main[data-immersive] .art-switch:hover {
     -webkit-line-clamp: 1;
   }
 }
-/* Keep the same seek travel with or without the two optional 32px buttons.
+/* 有无两个可选的 32 像素按钮都保留相同的进度拖动范围，仅选项按钮需要空间时偏离中心。 */
    Only shift off center when the options button needs the space. */
 .playback-bar[data-mode='compact'] {
   --compact-width: 400px;
@@ -1262,7 +1262,7 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
 .btn.folia-pin {
   right: 68px;
 }
-/* A five-button transport is 472px wide. Reserve 110px on either
+/* 五键播放控制宽 472 像素，两侧各留 110 像素和 12 像素间距后才并排放置两个操作。 */
    side plus a 12px gap before placing both actions side by side. */
 @media (max-width: 716px) {
   .btn.folia-pin {
@@ -1284,7 +1284,7 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   color: var(--action-ink);
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
-/* The lower-right launcher is part of the compact Folia bar. It follows the
+/* 右下角入口跟随 Folia 紧凑栏进入空闲状态，开启常驻播放控制时也保持可用。 */
    same idle state as the bar and remains available when persistent transport
    controls are enabled. */
 main.visual-page:not(.reduce, .still-overlays) :is(.folia-launch,.folia-pin) {

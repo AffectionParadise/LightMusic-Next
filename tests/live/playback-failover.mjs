@@ -1,5 +1,4 @@
-// Opt-in after npm run build. Only the blocked originals are synthetic.
-// Search, media probes, playback and seeking all use the normal network stack.
+// 在 npm run build 后按需启用。仅受阻原条目是合成数据，搜索、媒体探测、播放和跳转均用常规网络栈。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -11,7 +11,7 @@ const list = (o: unknown) => (Array.isArray(o) ? objects(o) : objects(Object.val
 const tokens = (v: unknown) => (Array.isArray(v) ? v : cleanText(v).trim().split(/\s+/))
 const limit = 4000000
 
-// Only the project metadata is needed, never extract waveforms, plugins, etc.
+// 仅读取工程元数据，禁止提取波形、插件等内容。
 export function projectEntry(buf: Buffer, entry: string) {
   let count = 0,
     found = false

@@ -76,7 +76,7 @@ export async function folder(
   }
 }
 const groupId = /^(season|series)([1-9]\d{0,22})_([1-9]\d{0,23})$/
-// Remember where a creator's public group was listed, not its availability or media.
+// 仅记录创作者公开分组的出处，媒体与可用性须另查。
 const directoryPages = new Map<string, number>()
 async function directory(mid: string, page: number, signal: AbortSignal) {
   const path = 'polymer/web-space/seasons_series_list?mid=' + mid + '&page_num=' + page + '&page_size=20'
@@ -119,7 +119,7 @@ async function publicSeason(
   let list = rowsOf(group.archives).filter((t) => bv(t.bvid) && numberId(t.aid))
   const total = resultCount(meta.total)
   if (list.length && (total == null || total > list.length)) {
-    // A directory can contain just the latest episodes. Prefer a verified full inline season.
+    // 目录可能只列最新几集，优先采用已核实完整的内嵌季列表。
     const seed = list[0]
     const inline = await optional(signal, async (s) => {
       const info = obj(await read('web-interface/view?bvid=' + seed.bvid, s))

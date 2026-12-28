@@ -14,7 +14,7 @@ function path(href?: string) {
 
 async function forumPage(client: AccountClient, route: string, expected?: string) {
   const $ = load(await accountBody(client, home + route, home))
-  // Topic text can mention maintenance even when the viewer is signed in.
+  // 用户已登录时主题正文也可能提及维护。
   if (
     $('h4')
       .toArray()
@@ -25,8 +25,7 @@ async function forumPage(client: AccountClient, route: string, expected?: string
       )
   )
     throw Error('maintenance')
-  // Only read the viewer in the site's inline configuration. A row or
-  // submitted post can contain someone else's user ID and profile link.
+  // 仅从站点内嵌配置读取访问者，列表行或帖子可能包含他人的账号 ID 和资料链接。
   const config = $('script:not([src])')
     .toArray()
     .map((el) => $(el).text())
@@ -56,8 +55,7 @@ export const account: ProviderAccount = {
   async feed(client, user, feed, page) {
     if (feed !== 'collection' && feed !== 'topics' && feed !== 'fm') throw Error('unsupported')
     const { $: menu } = await forumPage(client, 'my', user.id)
-    // Discover the route on this installation. Never follow an arbitrary
-    // account link or assume the plugin paths from a different forum.
+    // 按当前站点发现路由，禁止跟随任意账号链接或套用其他论坛插件路径。
     const route = menu('#header, .nav, .list-group, .sidebar, .dropdown-menu')
       .find('a[href]')
       .toArray()

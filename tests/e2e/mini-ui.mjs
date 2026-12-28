@@ -161,7 +161,7 @@ async function checkMiniPlayback(w, mini, send, read) {
     perf.advance > 1 && perf.ticks > 15,
     'Playback did not advance while the main player was hidden'
   )
-  // Compare visible steps to the actual display cadence, not a fixed hardware FPS.
+  // 按实际显示节奏核对可见步进，避免假定固定帧率。
   assert.ok(
     perf.moves >= Math.min(perf.frames * 0.6, perf.ticks * 1.35),
     'Progress is stepping at the media clock rate'
@@ -185,7 +185,7 @@ async function checkMiniPlayback(w, mini, send, read) {
     Math.abs(Number(document.getElementById('audio-system').dataset.clock) - expected) < 0.05, target)
   await send({ type: 'mini' })
   await mini.locator('.mini-strip').waitFor()
-  // Native coordinates round to the final pixel before the content fade ends.
+  // 内容渐隐结束前原生坐标即已取整至最终像素。
   await mini.waitForFunction((y) => screenY === y && getComputedStyle(document.documentElement).opacity === '1', dockY)
   await send({ type: 'seek', session, time })
   await set({
@@ -196,8 +196,7 @@ async function checkMiniPlayback(w, mini, send, read) {
   })
 }
 
-// Renderer frames exclude Windows' fill outside the animated region. Expose
-// the backing surface below the player to verify that it supports transparency.
+// 渲染帧不含 Windows 在动画区域外的填充。露出播放器下方背景以验证透明度。
 async function checkMiniBacking(app, mini, transparent) {
   const clip = await mini.addStyleTag({ content: '.mini { clip-path: inset(0 0 4px 0) }' })
   try {
@@ -270,7 +269,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await w.waitForTimeout(220)
   await snap('material', w)
   await w.keyboard.press('Escape')
-  // Odd widths and offsets expose a DIP round-trip at 125% scaling.
+  // 奇数宽度和偏移可暴露 125% 缩放下的 DIP 往返误差。
   await set({ material: 'none', miniEdge: 'top', miniHide: false, miniWidth: 461, miniPosition: 513 })
   const created = app.waitForEvent('window')
   await send({ type: 'mini' })
@@ -290,7 +289,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await mini.locator('.mini-transport .play [data-icon="playSolid"]').waitFor()
   await mini.locator('.mini-transport [data-icon="previousSolid"]').waitFor()
   await mini.locator('.mini-transport [data-icon="nextSolid"]').waitFor()
-  // A hidden renderer can mount the strip well before the native handoff.
+  // 隐藏的渲染进程可能早在原生交接前就挂载条带。
   const { dockTop, transparent } = await app.evaluate(async ({ BrowserWindow, screen, app }) => {
     const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#mini'))
     const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
@@ -327,8 +326,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
       window.framesSeen?.push(window.measure())
     })
   })
-  // Windows reveals a pre-sized surface. Observe the native region as well
-  // as the renderer viewport, which should only grow once in that case.
+  // Windows 会显示预设尺寸的表面。同步观察原生区域和渲染视口，此时视口只应增大一次。
   if (process.platform === 'win32' && transparent) await app.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#mini'))
     const shape = win.setShape
@@ -398,7 +396,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
       name + ' moved: ' + values
     )
   }
-  // Interrupt both directions before the 200 ms transition completes.
+  // 在 200 毫秒过渡结束前双向中断。
   await mini.evaluate(async () => {
     for (const panel of [null, 'tools', null, 'tools']) {
       await window.light.send({ type: 'miniMenu', panel })
@@ -502,7 +500,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
     return [shown('main'), shown('mini')]
   })
   assert.deepEqual(await visible(), [false, true])
-  // An unexpected close bypasses the normal toggle command.
+  // 意外关闭会绕过常规切换命令。
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#mini')).destroy()
   })

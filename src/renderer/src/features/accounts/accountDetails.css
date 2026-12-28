@@ -244,7 +244,7 @@
 .account-items .account-entry[data-kind='info']:not([tabindex]) {
   cursor: default;
 }
-/* Keep account actions independent of directory scroll and pagination, including at high zoom. */
+/* 账号操作独立于目录滚动和分页，高缩放下也应可用。 */
 .account-top {
   flex: none;
   min-width: 0;
@@ -393,7 +393,7 @@
 .account-stack {
   display: contents;
 }
-/* The short version owns its header and list in one scroll area. */
+/* 短窗口下页头和列表共用滚动区。 */
 .account-viewport {
   overflow-anchor: none;
   scrollbar-gutter: stable;

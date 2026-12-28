@@ -32,7 +32,7 @@ import { testSettings } from './settings-ui.mjs'
 const dir = mkdtempSync(join(tmpdir(), '轻音动效-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/appearance')
 mkdirSync(shots, { recursive: true })
-// Tracks with distinct embedded theme images and original timed test lyrics.
+// 各曲目嵌有不同主题图片和原创带时间戳的测试歌词。
 const track = join(dir, '晚风来信')
 const second = join(dir, '秋日回声')
 const rate = 44100,
@@ -181,7 +181,7 @@ const app = await electron.launch({
   args: [
     ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
     '--mute-audio',
-    // Keep the Web Audio clock running when the test machine has no output device.
+    // 测试机没有输出设备时也让 Web Audio 时钟继续运行。
     ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || process.argv.includes('--silent-clock')
       ? ['--disable-audio-output']
       : []),
@@ -400,8 +400,7 @@ try {
     const current = (await read()).queue
     assert.equal(await w.locator('header .player-views').count(), 0)
     assert.equal(await w.locator('footer .cover-trigger').getAttribute('aria-pressed'), 'true')
-    // A long queue can scroll by one row when its focused element moves.
-    // Pressing on that row and dragging back must keep the original target.
+    // 长队列移动焦点时可能滚动一行。按住该行再拖回应保持原目标。
     await w.locator('.wall-index-toggle').click()
     const indexRows = w.locator('.wall-entries')
     const entries = indexRows.locator('.wall-entry')
@@ -418,8 +417,7 @@ try {
     await entries.nth(1).dragTo(entries.first(), { targetPosition: { x: 20, y: 5 } })
     await expectFirst(current[0].key)
     assert.deepEqual((await read()).queue, current)
-    // Move several viewports without additional pointer events. The source
-    // row must be recycled, yet Escape and drop must still reach the list.
+    // 不再触发指针事件，滚过多个视口。原行应被回收，列表仍应收到 Esc 和放下事件。
     const rect = await indexRows.boundingBox()
     const press = await entries.first().boundingBox()
     await w.mouse.move(press.x + 20, press.y + press.height / 2)
@@ -476,8 +474,7 @@ try {
     assert.deepEqual((await read()).queue, current)
     await w.keyboard.press('Escape')
     await indexRows.waitFor({ state: 'detached' })
-    // Removing the browsed occurrence while away should focus the next
-    // surviving queue key, even if the same recording occurs elsewhere.
+    // 离开期间若浏览项被移除，即使别处还有同一录音，也应聚焦下一条幸存的队列项。
     await wall.press('End')
     await wall.press('ArrowLeft')
     await wall.locator('#cover-choice-' + (ids.length - 2) + '[data-cursor=true]').waitFor()
@@ -552,13 +549,13 @@ try {
     await w.locator('#cover-choice-' + (ids.length - 2)).click()
     assert.equal((await read()).current, current.at(-2).key)
     assert.deepEqual((await read()).queue, current)
-    // Drive playback independently of keyboard navigation and interrupt an active scroll.
+    // 独立于键盘导航控制播放，中断进行中的滚动。
     await send({ type: 'select', id: current[0].key })
     await w.waitForFunction(() => {
       const el = document.querySelector('.cover-wall')
       return el.dataset.following && el.scrollTop > 0 && el.scrollTop < el.scrollHeight - el.clientHeight
     })
-    // A trackpad gesture must stop the follow animation even if no wheel step is synthesized.
+    // 即使没有合成滚轮步进，触控板手势也应中断跟随动画。
     const stopped = await wall.evaluate(async (el) => {
       el.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true }))
       el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
@@ -574,8 +571,7 @@ try {
       return true
     })
     assert.ok(stopped, 'cover wall moved during manual scrolling')
-    // Leave in the first frame of an automatic follow. Reopening must
-    // land on its destination, not the transient row at the midpoint.
+    // 在自动跟随首帧离开，重开应落到目的行，避开途中临时行。
     await wall.evaluate(el => {
       const watch = new MutationObserver(() => {
         if (!el.dataset.following) return
@@ -651,8 +647,7 @@ try {
     assert.ok(!(await w.evaluate(() => document.getAnimations().some((a) => a.id === 'cover-arrive'))))
     await w.getByLabel('选择选歌范围').selectOption('local')
     await wall.locator('[aria-setsize="18"]').first().waitFor()
-    // Check both queue preferences against the selected tile and main state.
-    // The default plays only the filtered results.
+    // 对照选中卡片和主进程状态检查两项队列偏好。默认只播放筛选结果。
     assert.equal((await read()).prefs.filteredQueue, true)
     await search.fill('林屿')
     await wall.locator('[aria-setsize="1"]').waitFor()
@@ -682,7 +677,7 @@ try {
     await w.keyboard.press('Escape')
     await wall.waitFor({ state: 'hidden' })
     await w.locator('.playpage').waitFor()
-    // A long drag run can leave the compact player controls idle.
+    // 长时间拖动可能让紧凑播放器控件进入空闲态。
     await w.mouse.move(120, 36)
     await click('返回')
     await w.locator('.library-wrap:not([hidden])').waitFor()
@@ -760,7 +755,7 @@ try {
     await snap('amll-lyrics')
     await testVocalParts({ w, app, send, read, snap })
 
-    // Keep a real clock for the timed row only, including when a Folia style is selected.
+    // 即使选用 Folia 样式，也只为带时间的歌词行保留真实时钟。
     const readingFile = join(dir, 'reading.ttml')
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
@@ -1004,7 +999,7 @@ try {
     await w.waitForSelector('.playpage.stack')
     const readingWidth = await w.locator('.playpage.stack > .words').evaluate(el => el.offsetWidth)
     await snap('narrow')
-    // A still scene should change during the crossfade and settle on the new palette.
+    // 静态场景也应随淡化改变并稳定到新配色。
     await send({
       type: 'picture',
       key: 'player',

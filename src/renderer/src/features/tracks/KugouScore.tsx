@@ -182,7 +182,7 @@ function Staff({ doc, en }: { doc: Document; en: boolean }) {
         drawTitle: false,
         disableCursor: true
       })
-      // The string overload also accepts URLs. Pass a parsed, inert document only.
+      // 字符串重载也接受网址，只传入解析过的惰性文档。
       await score.load(doc)
       if (!alive) return
       score.Zoom = 0.85

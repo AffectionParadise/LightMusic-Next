@@ -1,5 +1,4 @@
-// Compare the original and new IPC paths against identical deterministic provider delays.
-// The endpoint is the first usable renderer payload, before layout and paint.
+// 新旧 IPC 路径使用相同的固定来源延迟，计时终点为布局和绘制前渲染进程收到的首份可用数据。
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'

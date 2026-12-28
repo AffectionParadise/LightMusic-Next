@@ -1,4 +1,4 @@
-// Offline validation for GitHub-facing documentation. Run from any directory.
+// 面向 GitHub 文档的离线校验，可在任意目录运行。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +13,7 @@ function markdownFiles(directory) {
     .filter((name) => name.endsWith('.md'))
     .map((name) => join(directory, name))
 }
-// Use the bundled modules only. Local staging folders can contain uninstalled previews.
+// 只检查随包模块，本地暂存目录可能包含未安装的预览版本。
 const mods = join('third-party', 'folia', 'mods')
 const community = join(mods, 'community')
 const legacy = JSON.parse(read(join(root, community, 'sources.json')))
@@ -70,8 +70,7 @@ function anchors(path) {
   return result
 }
 
-// Old bookmarks can disappear without breaking a single link in today's docs.
-// Keep the pre-split contract independent of the pages being checked.
+// 旧书签失效时现有文档链接仍可能全部正常，独立保存拆页前的锚点约定。
 const bookmarks = JSON.parse(read(join(root, 'tests/fixtures/doc-bookmarks.json')))
 for (const [file, entries] of Object.entries(bookmarks)) {
   const path = join(root, file)
@@ -89,14 +88,14 @@ for (const [file, entries] of Object.entries(bookmarks)) {
     }
     if (entry.duplicate) fail('Ambiguous bookmark')
     if (!target) continue
-    // GitHub can retain the old scroll position if both files use the same fragment.
+    // 两文件锚点相同时 GitHub 可能保留原滚动位置。
     if (entry.link?.split('#')[1] === id) fail('Use a distinct fragment in the destination file')
-    // A second shortcut to the same section elsewhere on the page cannot replace this link.
+    // 页面别处指向同一节的快捷链接不能替代这里的链接。
     if (entry.link !== target) fail('Expected adjacent link to ' + target)
   }
 }
 
-// GFM splits cells before inline code is parsed. Only an escaped pipe survives as text.
+// GFM 在解析行内代码前拆分单元格，竖线要先转义才能保留。
 function cellCount(line) {
   const row = line.trim().replace(/\\./g, 'x')
   if (!row.includes('|')) return 0
@@ -139,7 +138,7 @@ for (const file of docs) {
       columns = 0
       continue
     }
-    // Historical reports and upstream module guides describe their own command sets.
+    // 历史报告与上游模块指南有各自的命令集。
     if (
       !file.startsWith(community + sep) &&
       !file.split(sep).some((part) => ['planning', 'parity', 'reports'].includes(part))

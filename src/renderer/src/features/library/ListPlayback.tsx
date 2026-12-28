@@ -10,7 +10,7 @@ type Props = {
   getIds: () => string[]
 }
 
-// Defer sorting and collecting a large directory until the user executes a command.
+// 等用户执行命令再收集和排序大型目录。
 export function playList({ getIds, list, origin, send }: Props) {
   send({ type: 'play', ids: getIds(), list, origin: origin.slice(0, 180) })
 }

@@ -39,7 +39,7 @@ try {
       const point = await w.evaluate(async (id) => {
         const entry = document.querySelector('.shortcut-entry[data-binding="' + id + '"]')
         entry.scrollIntoView({ behavior: 'instant', block: 'center' })
-        // Rows use content-visibility:auto. Wait for the real label to replace the estimate.
+        // 各行使用 content-visibility:auto，须等真实标签替换估算值。
         await new Promise(requestAnimationFrame)
         const field = entry.querySelector('.shortcut-field')
         const glyph = field.querySelector('[data-icon]')

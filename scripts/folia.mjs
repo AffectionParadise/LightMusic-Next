@@ -23,8 +23,7 @@ const entry = join(root, 'src/folia')
 const archive = join(vendor, 'folia-v0.8.6.tar.gz')
 const upstream = 'folia-major-770fe5c925249bd1ae43b91cf067cfd819c777ed'
 
-// Compile only the visualizers, using the same React and Vite already installed
-// for the player. No upstream Electron entry, server, PWA or online services.
+// 复用播放器安装的 React 和 Vite，仅编译可视化组件，排除上游 Electron 入口、服务器、PWA 及在线服务。
 async function compile(work, outDir) {
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
   if (digest !== '0947e49660ef15a75068cc2b452c0cebe29ce5222ab66a5711c965876348e5b0')
@@ -67,9 +66,7 @@ async function compile(work, outDir) {
       reportCompressedSize: false,
       rollupOptions: {
         output: {
-          // The upstream dynamic icon registry would emit ~1,800 tiny files.
-          // Keep the icon factory with the icons. Importing it from the entry
-          // creates a cycle before createLucideIcon has been initialized.
+          // 上游动态图标注册表会产生约 1800 个小文件。图标工厂与图标一起打包，避免从入口导入导致 createLucideIcon 初始化前形成循环。
           onlyExplicitManualChunks: false,
           manualChunks(id) {
             if (id.includes('/lucide-react/')) return 'icons'
@@ -84,7 +81,7 @@ async function compile(work, outDir) {
       icuFoliaDataPlugin(),
       {
         name: 'lightmusic-embedded-clock',
-        // Run after the offline plugin has inlined each bundled stage.
+        // 等离线插件内联所有随包舞台后运行。
         transform(code, id) {
           const path = id.replaceAll('\\', '/')
           if (
@@ -105,18 +102,16 @@ async function compile(work, outDir) {
           if (id === 'virtual:folia-locale-zh-TW') return join(src, 'i18n/locales/zh-CN.ts')
         },
         transform(code, id) {
-          // Community entries are resolved as native paths on Windows.
+          // Windows 下社区入口解析为原生路径。
           id = id.replaceAll('\\', '/')
-          // Report the style committed inside the lazy boundary. The harmony layer
-          // outside it can mount long before the main renderer has loaded.
+          // 上报懒加载边界内实际提交的样式，外侧和声层可能比主渲染器早挂载。
           if (id.endsWith('/visualizer/VisualizerRenderer.tsx')) {
             const anchor = '<React.Suspense fallback={null}>'
             if (code.split(anchor).length !== 2) throw Error('Folia style boundary changed')
             return code.replace(anchor, anchor + '{props.stageMarker?.(shownMode)}')
           }
           if (id.endsWith('/services/db.ts')) {
-            // The sandbox needs the picture cache only. Avoid pulling in the
-            // upstream library, metadata parser workers and account sessions.
+            // 沙箱只需图片缓存，避免引入上游曲库、元数据解析线程和账号会话。
             const start = code.indexOf('export const saveToCache =')
             const end = code.indexOf('export const getCacheEntriesByPrefix =')
             if (start < 0 || end < start) throw Error('Folia picture cache changed')
@@ -127,7 +122,7 @@ async function compile(work, outDir) {
             return 'export * from ' + JSON.stringify(join(entry, 'stageInk.js').replaceAll('\\', '/'))
           }
           if (id.endsWith('/nebbia/NebbiaSettingsPanel.tsx')) {
-            // Keep the session-only model action beside the writing controls, outside the saved tuning.
+            // 仅本次会话生效的模型操作放在写作控件旁，排除在持久化调参之外。
             const props = 'VisualizerSettingsPanelProps<NebbiaTuning>> = ({'
             const group = '<Group def={WRITING_GROUP}>'
             if (!code.includes(props) || !code.includes(group)) throw Error('Folia Nebbia writing panel changed')
@@ -143,7 +138,7 @@ async function compile(work, outDir) {
         try {
             if (!this.build.poll()) return false;
         } catch {
-            // A failed program cannot be used either.
+            // 着色程序编译失败后也无法继续使用。
         }
         ${release}
         return true;
@@ -157,8 +152,7 @@ async function compile(work, outDir) {
         }`)
           }
           if (id.endsWith('/three/examples/jsm/controls/OrbitControls.js')) {
-            // Machi unmounts the canvas before disposing its controls. At
-            // that point getRootNode() returns the detached subtree.
+            // Machi 先卸载画布再销毁控件，此时 getRootNode() 返回已脱离的子树。
             const down = "document.addEventListener( 'keydown', this._interceptControlDown"
             const off = "document.removeEventListener( 'keydown', this._interceptControlDown, { capture: true } );"
             if (!code.includes(down) || !code.includes(off)) throw Error('OrbitControls keyboard hooks changed')
@@ -172,8 +166,7 @@ async function compile(work, outDir) {
           if (id.endsWith('/nebbia/nebbiaGlyphs.ts') || id.endsWith('/nebbia/createNebbiaRuntime.ts')) {
             const module = JSON.stringify(join(entry, 'handwriting.ts').replaceAll('\\', '/'))
             if (id.endsWith('/nebbiaGlyphs.ts')) {
-              // Only the built-in Lucide geometry is independent of the song,
-              // theme font and random warping. Do not cache unresolved icons.
+              // 只有内置 Lucide 几何形状独立于歌曲、主题字体和随机变形，未解析的图标不可缓存。
               const marker = 'const iconPolys = (name: string): Pt[][] | null => {'
               const result = 'return polys.length ? polys : null;'
               if (!code.includes(marker) || !code.includes(result)) throw Error('Nebbia icon sampling changed')
@@ -190,14 +183,12 @@ ${marker}
     return polys;`)
                 .replace('polys = skeletonPolys(ch,', 'polys = ink(ch, this.fontFamily, this.fontWeight) ?? skeletonPolys(ch,')
             }
-            // Register built-in fonts as well. Nebbia now updates individual lines,
-            // leaving strokes already in motion undisturbed when outlines arrive.
+            // 同时注册内置字体。Nebbia 按行更新，轮廓到达时保持正在运动的笔画。
             const key = 'theme.fontFamily?.trim() ? fontStrokesKeyOf(theme, resolveThemeFontWeight(theme, NEBBIA_FONT_WEIGHT)) : null'
             if (!code.includes(key)) throw Error('Nebbia glyph subscription changed')
             return code.replace(key, 'fontStrokesKeyOf(theme, resolveThemeFontWeight(theme, NEBBIA_FONT_WEIGHT))')
           }
-          // Only the host supplies analysis. The upstream stores must not schedule
-          // separation or read other songs from this offline export context.
+          // 分析仅由宿主提供，禁止上游状态库在离线导出时调度分轨或读取其他歌曲。
           if (/\/services\/analysis\/(drumHits|vocalEnvelope)\.ts$/.test(id)) {
             const adapter = JSON.stringify(join(entry, 'analysisSnapshot.ts').replaceAll('\\', '/'))
             const name = id.endsWith('drumHits.ts') ? 'getDrumHits' : 'getVocalEnvelope'
@@ -205,14 +196,12 @@ ${marker}
             if (!line.test(code)) throw Error('Folia analysis adapter changed: ' + name)
             return code.replace(line, 'import { ' + name + ' } from ' + adapter + '; export { ' + name + ' };')
           }
-          // The inspector lives in a separate document. Delegate the kit's
-          // wrapper to its own instance of the shared window hint layer.
+          // 检查器使用独立文档，让控件库的包装层委托给该窗口自己的共享提示层实例。
           if (id.endsWith('/settings/kit/Tooltip.tsx')) {
             const adapter = join(entry, 'Tooltip.jsx').replaceAll('\\', '/')
             return 'export { default, Tooltip } from ' + JSON.stringify(adapter)
           }
-          // Keep document names and action descriptions separate. Only
-          // rewrite native attributes in the pinned upstream components.
+          // 区分文档名称和操作说明，仅改写固定版本上游组件的原生属性。
           if (id.endsWith('/monet/VisualizerMonet.tsx'))
             return code.replace("title={t('ui.reset')}", "aria-label={t('ui.reset')}")
           if (id.endsWith('/tempera/TemperaImagePlacementEditor.tsx'))
@@ -229,22 +218,19 @@ ${marker}
               .replace(/\b(chip|exportBtn)\.title =/g, '$1.dataset.tip =')
           }
           if (id.endsWith('/lizi-001-particles/stage.mjs')) {
-            // This non-interactive srcdoc contains its own embedded HTML.
-            // Keep its accessible name without Chromium's native callout.
+            // 此只读 srcdoc 内嵌独立 HTML，保留无障碍名称并关闭 Chromium 原生提示。
             return code.replace(/\btitle=(?=\\?"调参面板（F5）)/, 'aria-label=')
           }
           if (id.endsWith('/lizi-542-thunderhead/stage.mjs'))
             return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
-          // Reuse LightMusic's controls only in the offline inspector. Keep
-          // upstream schemas, marks, conditional fields and coupled values.
+          // 仅在离线检查器复用轻音控件，保留上游结构、刻度、条件字段和值联动。
           const controls = JSON.stringify(join(entry, 'InspectorControls.jsx').replaceAll('\\', '/'))
           if (id.endsWith('/settings/kit/Reveal.tsx')) {
             const adapter = join(entry, 'InspectorDisclosure.jsx').replaceAll('\\', '/')
             return 'export { default, Reveal, Unfold } from ' + JSON.stringify(adapter)
           }
           if (id.endsWith('/settings/kit/PictureGrid.tsx')) {
-            // A shared layoutId flies across unrelated pictures on a row
-            // change. Keep each ring attached to its tile, even while scrolling.
+            // 换行时共享 layoutId 会让选中环跨图移动，滚动时也应让环跟随所属卡片。
             const panel = code
               .replace(/\{state\.chosen && \(\s*\/\/[^\n]+\s*<motion\.span\s+layoutId=\{markId\}[\s\S]*?\/>\s*\)\}/,
                 '<span aria-hidden="true" className="lm-picture-ring" />')
@@ -253,8 +239,7 @@ ${marker}
             if (!panel.includes('lm-picture-ring')) throw Error('Missing Folia picture selection')
             return panel
           }
-          // These two panels conditionally return raw rows outside the kit's
-          // Reveal. Keep the exact upstream bindings inside our shared transitions.
+          // 这两个面板有时会在控件库 Reveal 外直接返回行，将原有绑定完整放入共享过渡。
           const disclosure = JSON.stringify(join(root, 'src/renderer/src/ui/Disclosure.tsx').replaceAll('\\', '/'))
           if (id.endsWith('/machi/MachiSettingsPanel.tsx')) {
             const panel = code
@@ -294,7 +279,7 @@ ${marker}
                     "const Row = param.type === 'select'",
                     "const Row = param.type === 'number' || param.type === 'select'"
                   )
-                  // Row resolves to a native label or div in the community panel.
+                  // 社区面板中的 Row 最终渲染为原生 label 或 div。
                   .replace('title={title}', 'data-tip={title}')
                   .replace(/<input\s+type="range"[\s\S]*?\/>/,
                     '<InspectorRange label={label} className="lm-param-track" value={Number.isFinite(numericValue) ? numericValue : (param.min??0)} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} disabled={disabled} change={n=>onChange(param,n)}/>')
@@ -309,7 +294,7 @@ ${marker}
               'import {InspectorRange, Toggle} from ' + controls + '\n' + panel
           }
           if (id.endsWith('/src/index.css') || /visualizer-(kinetic|prompt)\/.+\.mjs$/.test(id)) {
-            // These stages embed their own @font-face declarations in srcdoc.
+            // 这些舞台在 srcdoc 内自带 @font-face 声明。
             code = code.replace(
               /url\(['"]?(?:https:\/\/cdn\.jsdmirror\.cn\/npm\/@fontsource\/|\$\{SERIF_CDN\})[^)]+\)\s*format\([^)]+\)/g,
               'local(SimSun),local(Songti SC),local(Noto Serif CJK SC)'
@@ -326,7 +311,7 @@ ${marker}
   })
 }
 
-// Never mutate a running snapshot or a partially built shared cache.
+// 禁止修改运行中的快照或尚未构建完成的共享缓存。
 export function foliaCachePath() {
   const hash = createHash('sha256')
   function include(path) {
@@ -395,12 +380,11 @@ export async function buildFolia(output) {
       if (realpathSync(work) === work) rmSync(work, { recursive: true, force: true, maxRetries: 3 })
     }
   }
-  // Publish the entry last. Only prune stale generated chunks in our output.
+  // 最后发布入口，仅清理本输出目录中过期的生成分块。
   const assets = join(output, 'assets')
   const index = join(output, 'index.html')
   cpSync(ready, output, { recursive: true, filter: (file) => file !== join(ready, 'index.html') })
-  // The source archive uses the inventory too. Mirror the generated notices
-  // when switching to a smaller inventory in an existing output directory.
+  // 源码归档也使用这份清单。已有输出目录切换到较小清单时，同步更新生成的声明。
   const notices = join('licenses', 'folium')
   for (const item of readdirSync(join(output, notices), { recursive: true, withFileTypes: true })) {
     if (!item.isFile()) continue

@@ -5,8 +5,7 @@ import { endpointId, type Endpoint } from '../../shared/output'
 import { maxBindings, routeKey, type DeviceEffectsView } from '../../shared/deviceEffects'
 import { update } from './preferences'
 
-// Device voicing excludes transport, global loudness, peak protection and
-// personal hearing data. Saving an output must never change the route itself.
+// 设备调音排除播放控制、全局响度、峰值保护和个人听力数据。保存输出设置不能更改输出路由。
 const globalKeys = new Set([
   'effectsOn',
   'pitch',
@@ -130,8 +129,7 @@ export class DeviceEffects {
         return false
       this.enabled = enabled
       if (enabled && this.route === routeKey(s)) {
-        // A paused profile stays audible. Do not use its DDC as the baseline
-        // for unknown devices when re-enabling on a linked output.
+        // 暂停的配置仍可听见。在已关联输出上重新启用时，不能将其 DDC 用作未知设备的基线。
         if (this.current && this.bindings.has(this.current.id)) this.previous = capture(defaults)
         this.switch(s.prefs)
       }
@@ -152,8 +150,7 @@ export class DeviceEffects {
         if (action === 'bind') {
           if (!this.bindings.has(id) && this.bindings.size >= maxBindings) return false
           this.bindings.set(id, { ...this.current, settings: capture(s.prefs) })
-          // When the first association is made the current settings already
-          // belong to that device. Never copy its correction to an unknown one.
+          // 首次关联时当前设置已归属该设备，不得将其校正复制给未知设备。
           this.previous ??= capture(defaults)
           this.enabled = true
           this.active = id

@@ -23,7 +23,7 @@ export function LinkedPlaylistActions({s,en,send,list}:Props & {list?:List}) {
   </>
 }
 
-// Read the current library only when opening the menu, never on a playback tick.
+// 仅打开菜单时读取当前曲库，不随播放时钟刷新。
 function Targets({s,en,send,item}:Props & {item:Entity}) {
   const source=item.source || 'NC'
   const key=entityKey(item)

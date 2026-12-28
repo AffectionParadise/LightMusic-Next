@@ -65,8 +65,7 @@ const credit =
   /^(?:歌词|作词|作詞|词曲|曲|词|作曲|编曲|編曲|混音|监制|制作人?|鸣谢|和声|配唱|录音|演唱|歌手|歌曲名|出品|发行|原唱|吉他|贝斯|母带|lyrics?|composer|produced by|written by)(?:[ ：:]|$)/iu
 export function addLyrics(f: MixFeatures, lines: Line[], title = '') {
   const vocals = f.vocals.slice()
-  // Credit text isn't sung, but some performances begin under the credits.
-  // Retain weak uncertainty for the opening only when a stem isn't available.
+  // 署名期间可能已经开唱。仅在缺少分轨时为开头保留少量不确定性。
   if (
     !f.models.includes('MDX-Net') &&
     lines.some((l) => l.time >= 0 && l.time < 16 && credit.test(l.text.trim()))
@@ -86,8 +85,7 @@ export function addLyrics(f: MixFeatures, lines: Line[], title = '') {
       continue
     const next = lines[i + 1]?.time ?? Infinity
     const wordEnd = line.words.reduce((latest, w) => Math.max(latest, w.endTime), line.time)
-    // A format conversion may preserve only the first word's timestamp.
-    // Do not treat a fragment shorter than a syllable per word as a complete line.
+    // 格式转换可能只保留首字时间，平均每词不足一个音节时长的片段不能算整行。
     const truncated = wordEnd - line.time < 0.65 && text.replace(/\s/g, '').length >= 5
     const explicit = wordEnd > line.time && !truncated ? wordEnd : line.endTime
     const end = Math.min(
@@ -96,8 +94,7 @@ export function addLyrics(f: MixFeatures, lines: Line[], title = '') {
       line.time +
         (line.words.length && !truncated ? 30 : !Number.isFinite(next) && f.tail - line.time <= 7 ? 7 : 5)
     )
-    // A loud live ending may contain backing vocals or crowd responses
-    // just after the final word. Treat only a continuous tail as uncertain.
+    // 现场录音末字之后可能还有和声或观众回应，仅将连续的尾声标为不确定。
     if (!Number.isFinite(next) && !f.models.includes('MDX-Net') && end < f.tail && f.tail - end < 3.5) {
       for (let j = Math.floor(end * 10); j < f.tail * 10 && f.levels[j] > f.level - 12; j++)
         vocals[j] = Math.max(vocals[j], 0.56)
@@ -141,9 +138,7 @@ function db(f: MixFeatures, start: number, seconds: number) {
 }
 const prior = { gapless: 0, beat: 0, bars: -3, beats: -3, playOut: -5, reverb: -8, crossfade: -9 }
 
-// A global BPM cannot tell whether both recordings keep time at the join.
-// Match the slower pulse train to the faster one (including half time), then
-// fit a small offset and rate correction to the observed, shared region.
+// 全局 BPM 无法判断衔接处是否合拍。先将慢拍对齐快拍（含半速），再按共同观测区间微调偏移和速率。
 function align(
   a: MixFeatures,
   b: MixFeatures,
@@ -195,16 +190,12 @@ function align(
   }
   const slope = p.mixStretch && pairs.length >= 6 ? clamp(xd / Math.max(0.01, xx), -0.008, 0.008) : 0
   const fitted = clamp(rate / (1 + slope), 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100)
-  // Refit the intercept at native speed when the *entire* overlap would
-  // drift by at most 12 ms. Centering the residual splits it between ends
-  // and keeps very short joins out of the pitch stretcher's startup path.
+  // 若整个重叠区漂移不超过 12 毫秒，按原速重拟合截距。居中分摊两端误差，让短衔接避开变速保调的启动开销。
   const ratio = Math.abs(fitted - 1) * seconds <= 0.012 ? 1 : fitted
   const shift = clamp(md - (rate / ratio - 1) * mx, -0.06, Math.min(0.06, a.duration - exit - seconds))
   if (pairs.some(({ x, d }) => Math.abs(d - shift - x * (rate / ratio - 1)) > 0.055)) return
-  // A local run of double detections can pass a one-way nearest-beat
-  // fit while leaving every other beat unmatched on the opposite deck.
-  // Require coverage both ways at 1:1. Half/double-time pairs intentionally
-  // have extra subdivisions on the faster side.
+  // 局部重复检拍可能通过单向最近拍拟合，却漏掉另一轨的一半节拍。等速时要求双向覆盖，
+  // 倍速时允许快轨多出细分拍。
   const pulseRatio = a.outro.bpm / (b.intro.bpm * ratio)
   if (pulseRatio > 0.8 && pulseRatio < 1.25) {
     let j = 0
@@ -293,8 +284,7 @@ export function planAutoMix(
       exit = fit.exit
       rate = fit.rate
     }
-    // Alignment may move both clocks. A beat match must still have sound
-    // on deck A when smartBlend hands over midway through B's audible part.
+    // 对齐可能改变两轨时钟。smartBlend 在 B 轨有声段中途交接时，A 轨仍须有声。
     const lead = Math.max(0, b.head - entry) / rate
     if (seconds - lead - Math.max(0, exit + seconds - a.tail) < 0.11) return reject('silence')
     if (synchronized && (lead > 0.6 * seconds || exit + (seconds + lead) / 2 >= a.tail))
@@ -315,7 +305,7 @@ export function planAutoMix(
       quiet = a.levels[x] < -65 && b.levels[y] < -65 ? quiet + 1 : 0
       if (quiet >= 3) return reject('silence')
       if (va > 0.6) last = i / 10
-      // Spectral activity alone cannot prove two singers overlap.
+      // 频谱活动本身无法证明两路人声重叠。
       const evidence = Math.min(va, vb)
       clash += 0.1 * (evidence > 0.45 && Math.max(va, vb) > 0.5 ? evidence : 0) * clashWeight
       if (a.levels[x] > a.level && b.levels[y] > b.level) crowd++
@@ -327,17 +317,15 @@ export function planAutoMix(
       localB = db(b, entry, 8)
     const diff = localA - localB
     const correction = p.mixLevel ? clamp(diff, -6, 6) : 0
-    // A naturally fading outro is a good reference at entry, but too quiet
-    // once the next track takes over. Recover in dB, never above unity.
-    // Smoothstep has a maximum derivative of 1.5, hence at most 1 dB/s.
+    // 自然淡出的尾奏适合作为进入时的参考，交接后却太轻。按分贝恢复至多到单位增益，
+    // 平滑步进函数最大导数为 1.5，故每秒至多增加 1 dB。
     const recoverDb = Math.max(0, Math.min(-correction, a.level - localA - 1, (seconds - lead) / 1.5))
     const pivot = p.mixVocals ? clamp((last - lead) / (seconds - lead) + 0.06, 0.5, 0.9) : 0.5
     const glide =
       p.mixGlide &&
       p.mixStretch &&
-      // Near unity, moving the live deck off 1x switches Chromium's pitch
-      // preserver mid-overlap. Hold the matched ratio on B instead and
-      // let smartBlend glide it to unity once A has faded completely.
+      // 接近原速时调整当前轨会让 Chromium 在重叠期间切换保调器。让 B 轨维持匹配速率，
+      // 待 A 轨淡出后由 smartBlend 平滑恢复原速。
       Math.abs(rate - 1) > 0.015 &&
       (1.5 * Math.abs(Math.log(rate))) / seconds <= 0.01 &&
       Math.abs(1 / rate - 1) * 100 <= p.mixDeviation
@@ -398,7 +386,7 @@ export function planAutoMix(
       const entries = B.bars.filter(
         (t) => t <= (p.mixSkipIntro ? Math.min(b.duration * 0.4, b.head + 12) : 0.08)
       )
-      // Keep the first pickup notes by offsetting the outgoing grid when intro skipping is off.
+      // 关闭跳过前奏时，偏移前一轨的节拍网格以保留起拍前的音符。
       if (!entries.length) entries.push(B.bars[0])
       for (const t of entries)
         for (const bar of A.bars) {
@@ -432,8 +420,7 @@ export function planAutoMix(
       offer('playOut', a.tail - overlap - 0.5, start, overlap)
     if (p.mixTail) offer('reverb', a.tail - overlap, start, overlap)
   }
-  // If vocal evidence extends past the estimated tail, retain the entire
-  // recording and offer a short handover instead of losing the plan.
+  // 人声超出预计尾声时保留完整录音，改用短交接方案。
   for (const active of [length, 1, 0.7]) {
     const span = Math.min(limit, active + b.head + (a.duration - a.tail))
     offer('crossfade', a.duration - span, 0, span)
@@ -455,7 +442,7 @@ export function planAutoMix(
   }
   const best = ranked[0]
   if (best && p.mixStems) {
-    // Encode only the audible plan, never an entire recording or the candidate set.
+    // 仅编码实际可听的方案，排除整段录音和候选集。
     const envelope = (f: MixFeatures, start: number, rate: number) => {
       let data = ''
       for (let i = 0; i <= Math.ceil(best.seconds * 10); i++) {
@@ -482,7 +469,7 @@ export function mixFrame(plan: MixDecision, progress: number) {
   const beat = plan.kind === 'beat'
   const out = Math.cos(Math.PI * 0.5 * (beat ? Math.max(0, (fade - plan.pivot) / (1 - plan.pivot)) : fade))
   const into = Math.sin(Math.PI * 0.5 * (beat ? Math.min(1, fade / plan.pivot) : fade))
-  // Preserve headroom around a two-deck handover.
+  // 为双轨交接预留动态余量。
   const norm = Math.max(1, Math.hypot(out, into))
   const remaining = 1 - fade * fade * (3 - 2 * fade)
   const gain = plan.recoverDb ? plan.gain * 10 ** ((-remaining * plan.recoverDb) / 20) : plan.gain

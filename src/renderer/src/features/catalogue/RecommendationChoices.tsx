@@ -34,8 +34,7 @@ type Props = {
   disabled?: boolean
 }
 
-// Keep the chosen item in the row even when the provider adds late tags.
-// Measure the rendered font, including changes to UI language, scale and font.
+// 音源补充标签后仍保留选中项，按实际字体测量，响应语言、缩放和字体变化。
 export function RecommendationChoices({
   sectionSource,
   icons,
@@ -55,7 +54,7 @@ export function RecommendationChoices({
   const selected = items.findIndex(([key]) => key === value)
   const more = en ? 'More' : '更多'
   const moreTitle = sections ? (en ? 'More categories' : '更多分类') : en ? 'More filters' : '更多筛选'
-  // Some providers return hundreds of tags. Only measure a screenful plus the selection.
+  // 部分音源会返回数百个标签，只测量一屏和选中项。
   const sample = items.slice(0, 32)
   const signature = JSON.stringify([sample, items.length, value, selected, more])
   useLayoutEffect(() => {

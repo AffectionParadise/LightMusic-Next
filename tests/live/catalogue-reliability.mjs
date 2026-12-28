@@ -1,4 +1,4 @@
-// Public metadata only. Emit counts and timings, never search results or addresses.
+// 仅查公开元数据。只输出计数与耗时，不输出搜索结果或地址。
 import assert from 'node:assert/strict'
 import { lookup, resolve4, resolve6 } from 'node:dns/promises'
 import { createServer } from 'vite'
@@ -121,7 +121,7 @@ try {
         !!match.remote?.catalogueMatch
       )
     })
-  // Verify identical IDs through the production search path, not just status codes.
+  // 通过生产搜索路径核对 ID 一致性，不能只看状态码。
   for (const source of ['YY', 'HK']) {
     await test(source + ' public catalogue', async () => {
       const batch =

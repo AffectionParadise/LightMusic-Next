@@ -49,8 +49,7 @@ export function checkDashAccess(info: Row) {
     throw new NotAvailable('protected')
 }
 
-// Only a single, complete, clear AAC representation from the same sound response.
-// Never interpret a license reference as a media address.
+// 只接受同一音频响应中的单个完整未加密 AAC 版本，禁止将许可引用当作媒体地址。
 export function dashHeader(audio: Row) {
   checkDashAccess(audio)
   requireField(audio.mime_type === 'audio/mp4' && audio.codecs === 'mp4a.40.2')

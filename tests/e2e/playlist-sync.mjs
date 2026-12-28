@@ -1,4 +1,4 @@
-// Exercise the actual catalogue adapter with a synthetic, mutable provider.
+// 用可变模拟来源验证实际目录适配器。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'

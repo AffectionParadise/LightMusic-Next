@@ -72,7 +72,7 @@ function QualityControl({
     show(undefined)
     fail('')
     wait(undefined)
-    // Reserve a cancellable menu for this recording without starting a catalogue search.
+    // 为当前录音预留可取消菜单，不启动目录搜索。
     void window.light
       .findSources(session, key, true)
       .then(() => {

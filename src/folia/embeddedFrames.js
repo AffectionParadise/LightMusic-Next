@@ -1,5 +1,4 @@
-// Only bundled, sandboxed visualizers get this clock. Their Window has an
-// independent animation queue, even when the outer stage is rate limited.
+// 仅向内置沙箱可视化组件提供时钟。外层限帧时，其窗口仍有独立动画队列。
 let rate = 0
 
 import { embeddedSampling } from './sampling'
@@ -19,8 +18,7 @@ function install(initialRate) {
     scheduled = null
     if (!fps || !last || now - last >= 1000 / fps - 0.75) {
       last = now
-      // A callback can cancel another callback in this frame. New callbacks
-      // belong to the next frame, even if they remove themselves immediately.
+      // 本帧回调可取消同帧其他回调，新增回调即便立即注销也归入下一帧。
       for (const id of [...callbacks.keys()]) {
         const callback = callbacks.get(id)
         if (!callback) continue
@@ -54,7 +52,7 @@ function install(initialRate) {
 }
 
 function notify(frame) {
-  // Sandboxed srcdoc has an opaque origin. Send just the numeric limit.
+  // 沙箱 srcdoc 的来源不透明，只传数值上限。
   frame.contentWindow?.postMessage({ foliaRate: rate }, '*')
 }
 
@@ -69,8 +67,7 @@ export function setEmbeddedRate(limit, idle) {
 export function mountEmbedded(frame, html) {
   frame.dataset.foliaClock = ''
   frame.addEventListener('load', () => notify(frame), { once: true })
-  // Keep the doctype and charset ahead of the clock, and install it before
-  // the visualizer or its engine can cache requestAnimationFrame.
+  // 保留前置的文档类型和字符集，在引擎缓存 requestAnimationFrame 之前安装时钟。
   const script = '<script>' + embeddedSampling() + '(' + install.toString() + ')(' + rate + ')</script>'
   frame.srcdoc = html.replace(/<script\b/i, token => script + token)
 }

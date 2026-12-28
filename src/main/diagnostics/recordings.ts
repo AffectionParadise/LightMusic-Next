@@ -18,9 +18,8 @@ import type { State } from '../../shared/model'
 import { DebugFile } from './debugFiles'
 import { incidentCount } from './localReports'
 
-// Redact before deriving a module name, appending to memory, or writing a file.
-// Treat a sensitive line as a whole: splitting an authorization header or a
-// Windows path with spaces into words can leave the valuable part in the log.
+// 推导模块名、写内存或文件前先脱敏。敏感行须整体处理，
+// 按词拆分授权头或含空格的 Windows 路径会遗漏敏感部分。
 export function safeMessage(input: string) {
   const text = input
     .slice(0, 4096)
@@ -163,8 +162,7 @@ export class DeveloperRecorder {
     if (this.writing) this.files.runtime.add(formatLine(line))
   }
 
-  // The sandbox reports only a byte count for the requested sample. Never
-  // evaluate page code, and never use an old value when the UI is hung.
+  // 沙箱仅报告指定样本的字节数，不执行页面代码，界面无响应时也不沿用旧值。
   heap(id: unknown, bytes: unknown) {
     if (!this.report || this.report.id !== id) return
     this.report.resolve(

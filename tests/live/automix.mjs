@@ -1,4 +1,4 @@
-// Opt in only. Use the same media policies and temporary playback cache as the app.
+// 仅显式启用。沿用应用的媒体策略和临时播放缓存。
 import { createRequire } from 'node:module'
 import { parseFile } from 'music-metadata'
 import { createServer } from 'vite'
@@ -13,7 +13,7 @@ const server = () =>
     appType: 'custom',
     optimizeDeps: { noDiscovery: true }
   })
-// Offline comparison on complete temporary cache entries. No audio or lyrics in the output.
+// 离线比对完整临时缓存项，输出不含音频或歌词。
 export async function matrix(rows, dir, models = process.env.LIGHTMUSIC_TEST_MIX_DIR) {
   const dev = await server()
   const mod = (f) => dev.ssrLoadModule('/src/' + f + '.ts')

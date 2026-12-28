@@ -37,14 +37,14 @@ export type Line = {
   blockIndex?: number
   isChorus?: boolean
   chorusOrigin?: 'source' | 'text'
-  // Only the first source line carries the file header. It is never a playback offset.
+  // 仅源文件首行携带文件头，不作播放偏移。
   documentMeta?: LyricDocumentMeta
   id?: string
   agent?: string
   singer?: 'male' | 'female' | 'both'
   side?: 'start' | 'end'
   backing?: Line[]
-  // Reading-only text adjacent to a timed line. Never included in the seek index.
+  // 紧邻计时行的纯阅读文本不进入跳转索引。
   before?: string[]
   after?: string[]
   kind?: 'instrumental'
@@ -53,8 +53,7 @@ const wordSegments = new Intl.Segmenter(undefined, { granularity: 'word' })
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const timing = /<(-?\d+),(-?\d+)>/g
 
-// Timing markers refer to offsets in the unmarked string. A marker in a
-// combining sequence belongs to the next whole grapheme, as in HighlightLyric.
+// 时间标记以未标记文本为偏移基准。组合序列内部的标记归下一个完整字素，与 HighlightLyric 一致。
 function timedWords(content: string, text: string): Word[] {
   if (text === content) return []
   const clusters = graphemes.segment(text)
@@ -81,8 +80,7 @@ function timedWords(content: string, text: string): Word[] {
   }))
 }
 
-// A TTML part has an independent clock. Keep its actual end even if the next
-// singer starts before it finishes. The embedded markers are relative ms.
+// TTML 各声部独立计时，下一位歌手提前开始也保留本声部实际终点。嵌入标记为相对毫秒数。
 export function timedPart(start: number, end: number, content: string): Line {
   const text = content.replace(timing, '')
   const words = timedWords(content, text).map((w) => ({
@@ -98,8 +96,7 @@ export function timedPart(start: number, end: number, content: string): Line {
   }
 }
 
-// Preserve original placement before sorting valid clocks. Keep the binary
-// search timeline free of untimed entries, even when the song starts with prose.
+// 排序有效时间前保留原位置。即使开头有散文，二分查找时间轴也须排除无计时项。
 export function arrangeVoices(lines: Line[]) {
   const timed: Line[] = [],
     plain: Line[] = []
@@ -122,7 +119,7 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
     plain: Line[] = []
   const rows = raw.replace(/^\uFEFF/, '').split(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/)
   while (rows.length && !rows.at(-1)) rows.pop()
-  // The last offset applies to the entire file, including rows above it.
+  // 最后一个偏移量作用于全文件，也包括它之前的行。
   for (const off of raw.matchAll(/\[offset:\s*([-+]?\d+)\s*\]/gi))
     if (Number.isSafeInteger(Number(off[1]))) offset = Number(off[1]) / 1000
   let expanded = 0
@@ -176,8 +173,7 @@ export function parseLyric(raw: string, translation = '', roman = '', voices?: L
         l[key] = secondary.lines[i].text
       })
   }
-  // Keyed TTML annotations were already attached before sorting. Only use
-  // time matching for a separately supplied, otherwise missing track.
+  // 带键的 TTML 注释已在排序前关联，仅对另行提供且原本缺失的轨道按时间匹配。
   if (!voices?.some((l) => l.sub)) attach(translation, 'sub')
   if (!voices?.some((l) => l.roman)) attach(roman, 'roman')
   if (kana) attach(kana, 'kana')
@@ -190,8 +186,7 @@ export function parseLyric(raw: string, translation = '', roman = '', voices?: L
   }
   return lines
 }
-// Only the scrolling view needs instrumental cues. Keep export, translation
-// alignment and desktop lyric indices tied to the source rows.
+// 仅滚动视图需要器乐提示，导出、译文对齐及桌面歌词索引仍关联源行。
 export function withInterludes(lines: Line[]) {
   const result: Line[] = []
   let last = -Infinity
@@ -245,8 +240,7 @@ export function introCountdown(lines: Line[], time: number) {
   if (remaining >= 1 && remaining <= 3) return ['•', '• •', '• • •'][remaining - 1]
 }
 
-// One advancing edge even when timestamps overlap. Zero-length punctuation
-// lights up immediately and borrows the motion of the syllable next to it.
+// 时间戳重叠时也仅推进一条高亮边界，零时长标点立即点亮并跟随相邻音节移动。
 export function wordProgress(words: Word[], i: number, time: number) {
   const w = words[i]
   if (time < w.startTime) return 0
@@ -254,8 +248,7 @@ export function wordProgress(words: Word[], i: number, time: number) {
   return (time - w.startTime) / (w.endTime - w.startTime)
 }
 
-// Give line-timed lyrics a continuous sweep. Keep words together when wrapping,
-// but lift individual CJK characters and never split a grapheme cluster.
+// 行级歌词连续扫动。换行保持单词完整，中日韩文字逐字上浮，不拆字素簇。
 export function lyricWords(line: Line, end: number, measure?: (text: string) => number): Word[] {
   if (line.words.length || line.time < 0 || end <= line.time || line.text.length > 4096) return line.words
   const parts: Word[] = []
@@ -281,8 +274,7 @@ export function lyricWords(line: Line, end: number, measure?: (text: string) => 
     endTime: line.time + endTime * step
   }))
 }
-// Canvas-based Folia styles accept text subtitles, not DOM ruby. Preserve
-// original glyphs and word clocks, and send the readings on the subtitle track.
+// 画布版 Folia 样式接收纯文本字幕，无法用 DOM 注音。保留原字形和逐字时间，通过字幕轨传递读音。
 export function combinedSubtitle(line: Line, translate: boolean, separateRoman: boolean) {
   return [kanaSubtitle(line), !separateRoman && line.roman, translate && line.sub].filter(Boolean).join('\n') || undefined
 }
@@ -300,7 +292,7 @@ function kanaSubtitle(line: Line) {
 
 type TrackChoice = 'translation' | 'roman' | 'both' | 'none' | 'document'
 
-// Transport the real secondary clocks separately from the legacy combined display subtitle.
+// 真实副轨时间与旧版合并显示字幕分开传输。
 export function vocalTracks(line: Line, translate: boolean, roman: boolean, document = false, clocks = true) {
   const reading = line.roman ?? (document ? line.providedRoman : undefined)
   const alternates = (line.alternateTexts ?? []).filter(({ role }) =>

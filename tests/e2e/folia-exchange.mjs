@@ -1,4 +1,4 @@
-// Inspect the bottom of the scrollport, including the rows below the JSON editor.
+// 检查滚动区底部，含 JSON 编辑器下方各行。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

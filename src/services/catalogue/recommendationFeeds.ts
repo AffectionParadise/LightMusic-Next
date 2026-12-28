@@ -151,7 +151,7 @@ async function effects(page: number, signal: AbortSignal) {
   return { ...result, total: resultCount(data.total), more: Number(data.has_next) === 1 }
 }
 
-// Page 1 refreshes the editorial snapshot. Never run the full square through tiles' 120-item limit.
+// 首页刷新编辑快照，完整广场不能受卡片列表 120 项上限影响。
 async function playlistSquare(page: number, signal: AbortSignal) {
   const list = await feedRows('mgSquare', page, signal, async () => {
     const r = await get(

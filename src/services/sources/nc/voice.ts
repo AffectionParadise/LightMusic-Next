@@ -26,7 +26,7 @@ export function transcript(raw: unknown, seconds: number) {
     const { beg, end } = row
     const name = text(row.name)
     if (!name.trim()) continue
-    // Explicit times beyond the verified programme belong to a different range.
+    // 超出已核验节目时长的显式时间属于其他区间。
     if ((ms(beg) && beg >= duration) || (ms(end) && end > duration)) continue
     if (!ms(beg) || !ms(end) || beg < last || beg >= end) {
       lines.push(name)
@@ -45,7 +45,7 @@ export function transcript(raw: unknown, seconds: number) {
         return true
       }) &&
       parts.map((p) => text(p.name)).join('') === name
-    // A single timed span preserves the full sentence if syllables are incomplete.
+    // 音节不全时用单个定时片段保留整句。
     lines.push(
       '[' +
         beg +

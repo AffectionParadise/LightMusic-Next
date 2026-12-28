@@ -77,8 +77,7 @@ export async function globalPage(id: string, page: number, signal: AbortSignal) 
     throw Error('schema order')
   if (raw.length > 30 || raw.some((row, i) => row.sort != null && Number(row.sort) !== offset + i))
     throw Error('schema order')
-  // A missing hash can only be repaired using the same published mix,
-  // album and duration. A shielded row never enters the lookup batch.
+  // 只有同一公开混音、专辑及时长匹配才可补齐哈希，屏蔽项不参与批查。
   const positions = new Map<Local, number>()
   let position = offset
   const result = tracks(raw, (row) => {

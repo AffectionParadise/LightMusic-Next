@@ -1,6 +1,4 @@
-// Electron provides content and display bounds in the same DIP space.
-// Publish only window-relative, normalized intersections. The renderer
-// already knows its CSS size, including any user zoom.
+// Electron 内容区与显示器边界共用 DIP 坐标，仅发送相对窗口归一化后的交集。渲染进程已知含用户缩放的 CSS 尺寸。
 type Box = { x: number; y: number; width: number; height: number }
 export type Region = [number, number, number, number]
 
@@ -13,7 +11,7 @@ export function visibleRegions(win: Box, displays: readonly Box[]): Region[] | n
     const right = Math.min(win.width, d.x + d.width - win.x)
     const bottom = Math.min(win.height, d.y + d.height - win.y)
     if (right <= left || bottom <= top) continue
-    // Most moves are fully within one display and need no IPC update.
+    // 多数移动始终在同一屏幕内，无需更新 IPC。
     if (left === 0 && top === 0 && right === win.width && bottom === win.height) return null
     regions.push([left / win.width, top / win.height, right / win.width, bottom / win.height])
   }
@@ -22,8 +20,7 @@ export function visibleRegions(win: Box, displays: readonly Box[]): Region[] | n
 
 type Edges = { left: number; top: number; right: number; bottom: number }
 
-// Pick the display containing most of the trigger, not the display
-// containing most of the window. Resolve a tie consistently at the seam.
+// 按触发区域所占面积最大的屏幕定位，忽略窗口主体分布，跨屏均分时稳定选择同一侧。
 export function hintRegion(view: Edges, target: Edges, regions: Region[], width: number, height: number) {
   let best: Edges | undefined
   let coverage = 0
@@ -59,7 +56,7 @@ export function parseHintRegions(data?: string): Region[] | null {
     )
       return list
   } catch {
-    /* Fall back to the visual viewport for an invalid snapshot. */
+    /* 快照无效时回退至可视视口。 */
   }
   return null
 }

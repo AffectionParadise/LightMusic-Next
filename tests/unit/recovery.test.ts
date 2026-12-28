@@ -23,8 +23,8 @@ import { audit } from '../../src/main/audit'
 import { recycle } from '../../src/main/library/recycle'
 import { shell, dialog } from 'electron'
 import { answerDecision, connectDecisions, disconnectDecisions } from '../../src/main/decision'
-// These transfer fixtures are synthetic headers. Real tag round trips run in
-// tests/e2e/metadata.mjs and tests/e2e/download-ui.mjs against the built worker.
+// 这些传输样本仅含合成头。真实标签往返由 tests/e2e/metadata.mjs 和
+// tests/e2e/download-ui.mjs 在已构建工作线程上验证。
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn() }))
 const tagWorker = vi.mocked(metadataTask)
 vi.mock('electron', () => ({
@@ -50,7 +50,7 @@ beforeEach(() => {
   tagWorker.mockReset().mockResolvedValue([])
   vi.mocked(shell.trashItem).mockReset()
   connectDecisions(({ token }) => answerDecision(token, 'confirm'))
-  // Match the filesystem casing used by realpath when relinking a Windows folder.
+  // 重新关联 Windows 文件夹时按 realpath 返回的文件系统大小写匹配。
   dir = realpathSync.native(mkdtempSync(join(tmpdir(), '轻音 下载回归 ')))
   lib = new Library(dir)
   lib.folder = dir
@@ -482,8 +482,7 @@ it.each(['resume', 'immediate', 'expired', 'changed'])(
             start(c) {
               c.enqueue(bytes.subarray(0, 6))
             },
-            // Pull runs after the first six bytes have been consumed. An error
-            // in start() could discard them before the downloader sees them.
+            // 前六字节被消费后才调用 pull。在 start() 中报错可能导致下载器收到前就丢失这些字节。
             pull(c) {
               const reset = () => c.error(Object.assign(Error('connection reset'), { code: 'ECONNRESET' }))
               if (variant === 'immediate') reset()
@@ -596,7 +595,7 @@ it.each(['manual', 'match', 'mismatch'])(
     manager.add('x', 'music', mode !== 'manual')
     await vi.waitFor(() => expect(manager.running.size).toBe(0))
     if (mode === 'manual') {
-      // A playback selection alone cannot opt this download into another source.
+      // 只选过播放源不能视为同意此次下载切换来源。
       expect(lib.s.jobs[0]).toMatchObject({ state: '失败', actualSource: 'NC' })
       expect(rates).toEqual([])
       return
@@ -808,7 +807,7 @@ it('retries text tags on a clean copy when the cover cannot be written', async (
   lib.s.prefs.downloadLyrics = false
   const original = fetch
   lib.data.x.remote!.albumThumbUrl = 'https://p1.music.126.net/cover.webp'
-  // WebP VP8X header for a one-pixel still. The decoder above supplies the image.
+  // 单像素静态图的 WebP VP8X 头，图片由上方解码器提供。
   const webp = Buffer.from('524946461600000057454250565038580a00000000000000000000000000', 'hex')
   vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) => {
     if (String(url).includes('cover.webp')) return new Response(webp)
@@ -875,8 +874,7 @@ it('waits for a replaced tag worker and keeps the verified result on the first s
 it.runIf(process.platform === 'win32')(
   'survives a brief Windows indexer lock spanning tag publication and cleanup',
   async () => {
-    // Hold the real Windows file handle, excluding FILE_SHARE_DELETE, without
-    // charging a separate PowerShell process startup to the download deadline.
+    // 持有不含 FILE_SHARE_DELETE 的真实 Windows 文件句柄，不把额外 PowerShell 进程启动耗时计入下载期限。
     const { default: koffi } = await import('koffi')
     const kernel = koffi.load('kernel32.dll')
     const open = kernel.func(
@@ -889,7 +887,7 @@ it.runIf(process.platform === 'win32')(
       const { files } = data as { files: string[] }
       writeFileSync(files[0], 'verified')
       if (!released) {
-        // GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING.
+        // 使用 GENERIC_READ、FILE_SHARE_READ | FILE_SHARE_WRITE 和 OPEN_EXISTING。
         const handle = open(files[0], 0x80000000, 3, null, 3, 0, 0)
         if (BigInt(handle) === -1n) throw Error('Unable to lock staged audio')
         released = new Promise((resolve) => setTimeout(() => resolve(close(handle)), 380))
@@ -1427,7 +1425,7 @@ it('does not try another source after a local space error with automatic matchin
     calls.push(hostname)
     if (hostname === 'mobi.kuwo.cn')
       return Response.json({ data: { duration: 4, url: 'https://file.kuwo.cn/full.mp3' } })
-    // The free-space check must fail after resolving the URL, inside transfer().
+    // 可用空间检查须在解析网址后于 transfer() 内失败。
     return new Response(bytes, {
       headers: { 'content-type': 'audio/mpeg', 'content-length': String(Number.MAX_SAFE_INTEGER) }
     })
@@ -1771,7 +1769,7 @@ it.each(['enabled', 'disabled', 'unavailable', 'other release', 'no matches'] as
         headers: { 'content-type': 'audio/mpeg', 'content-length': String(data.length) }
       })
     })
-    // No playback callback. Neither track has ever been selected in the player.
+    // 没有播放回调，播放器从未选中过这两首曲目。
     d.add('x')
     d.add('y')
     expect(lib.s.jobs.find((job) => job.id === 'y')?.state).toBe('等待中')

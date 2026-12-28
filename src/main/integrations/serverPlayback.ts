@@ -1,8 +1,7 @@
 import { privateMode } from '../../shared/playHistory'
 import type { State } from '../../shared/model'
 
-// One reporter per login. Count consecutive advancing playback, not seek
-// distance or the time a paused tab spends in the background.
+// 每次登录独立上报，仅计连续推进的播放，排除跳转距离和暂停期间的后台时间。
 export class ServerPlayback {
   private session = -1
   private started = false

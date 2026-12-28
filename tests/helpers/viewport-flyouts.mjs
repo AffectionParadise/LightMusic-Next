@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Check before Playwright can scroll the target into view for a click.
-// An open select paints its options in the top layer, outside the form.
+// 在 Playwright 为点击自动滚动目标前检查。打开的选择器将选项绘制在表单外的顶层。
 function obstruction(el) {
   const rect = el.getBoundingClientRect()
   const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
@@ -158,7 +157,7 @@ export async function checkFlyouts({ w, win, nav, frame, open, label, language, 
     await panel.waitFor({ state: 'hidden' })
   }
 
-  // The same IPC prompt as browser-ui. Only cancel in the isolated profile.
+  // 与 browser-ui 使用同一 IPC 提示，在隔离资料中只执行取消。
   await w.evaluate(() => { void window.light.send({ type: 'mixFile', action: 'trash', model: 1 }) })
   const prompt = w.locator('dialog.decision[open]')
   await check(prompt.locator('[data-answer=cancel]:focus'))
@@ -179,7 +178,7 @@ export async function checkFlyouts({ w, win, nav, frame, open, label, language, 
   await key('Escape')
   await prompt.waitFor({ state: 'hidden' })
 
-  // Exercise the four-answer layout with local notes, without running an updater.
+  // 用本地说明测试四选项布局，不运行更新器。
   await win.evaluate((b, en) => b.webContents.send('decision', {
     token: 'viewport-release',
     decision: {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-// HyPlayer Nightday model catalog. Never load arbitrary graphs supplied by media.
+// 沿用 HyPlayer Nightday 模型目录，禁止加载媒体指定的任意计算图。
 export const files = [
   ['beat_this.onnx', 190649026, '1337dc6c21257ed6b803418efc320df42b5d8eb296ef16648ef60457cd4b9e55'],
   ['skey.onnx', 324536, '50bac66d5b02868afad07a0b159f08495cc3f5d8492654587e828ed4686412b1'],

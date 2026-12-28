@@ -136,11 +136,11 @@ function front(type: PictureType) {
   return type === PictureType.FrontCover || type === PictureType.Other
 }
 export function writeFields(file: File, path: string, patch: TagPatch) {
-  // ID3v2.2/3 interpret "/" in TPE1 as an artist separator, even in AC/DC.
+  // ID3v2.2/3 将 TPE1 的斜线视为艺人分隔符，AC/DC 也受影响。
   if (patch.artist?.includes('/') && /\.(mp3|aiff?)$/i.test(path)) {
     const id3 = file.getTag(TagTypes.Id3v2, true)
     if (id3 instanceof Id3v2Tag && id3.version < 4) {
-      // Older ID3 tags use TXXX:MOOD. Keep it readable after moving to TMOO.
+      // 旧版 ID3 使用 TXXX:MOOD，迁至 TMOO 后仍需兼容读取。
       const mood = extended(file, path, 'mood')
       if (mood) extended(file, path, 'mood', '')
       id3.version = 4

@@ -1,5 +1,5 @@
 import { recommendationTab } from '../e2e/recommendation-tab.mjs'
-// Run after npm run build. Isolated, muted, with public Qianqian data only.
+// 在 npm run build 后隔离静音运行，仅用千千公开数据。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'

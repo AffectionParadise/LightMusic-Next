@@ -87,8 +87,7 @@ function cues(rows: Cue[]): LyricsData {
   }
 }
 
-// A text-only publication is valid, but must never receive a synthetic
-// zero timestamp from a numeric default in the provider payload.
+// 允许发布纯文本，禁止将来源数值默认值误当作零时间戳。
 function published(rows: Cue[]): LyricsData {
   if (rows.some((row) => Number.isSafeInteger(row.start))) return cues(rows)
   return { lyric: rows.map((row) => row.text).join('\n') }
@@ -159,8 +158,7 @@ function subtitle(raw: string, ass: boolean) {
   return cues(rows)
 }
 
-// TTML presents absolute clock times in most music files. Keep the whitespace
-// between syllables, excluding annotations from the sung line.
+// 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
 function ttml(raw: string) {
   const prefix = raw.match(/<([\w.-]+):tt[\s>]/)?.[1]
   const xml = prefix
@@ -190,8 +188,7 @@ function ttml(raw: string) {
     return u ? Math.round((+u[1] * 1000) / (u[2] === 'f' ? fps : ticks)) : ms(value)
   }
   const paragraphs = $('body p, body tt\\:p, tt\\:body tt\\:p')
-  // Containers establish a local clock. Music exports also use absolute
-  // syllable times inside paragraphs and independent backing pickups.
+  // 容器定义局部时钟，音乐导出也可能在段内使用绝对音节时间及独立伴唱起点。
   function resolveTimes(node: typeof paragraphs, origin: number, level: number, inherited: boolean) {
     if (level > 64) throw Error('Nested TTML')
     const seq = node.attr('timeContainer') === 'seq'
@@ -243,7 +240,7 @@ function ttml(raw: string) {
     if (!pair[type] || chinese($(el))) pair[type] = $(el)
     extra.set(key, pair)
   })
-  // Read an independent main, backing, translation or pronunciation clock.
+  // 分别读取主唱、伴唱、翻译或注音时间轴。
   function timedText(node: typeof paragraphs, from: number, until: number, separate: boolean) {
     node.find('br,tt\\:br').replaceWith(' ')
     const spans = node
@@ -297,8 +294,7 @@ function ttml(raw: string) {
     const from = clock(p.attr('begin')),
       to = clock(p.attr('end'))
     const until = Number.isFinite(to) ? to : from + clock(p.attr('dur'))
-    // Extract each vocal subtree before taking the parent's text. The p
-    // clock may cover both singers, including a backing pickup or a tail.
+    // 读取父节点文本前先提取各声部子树，p 的时间范围可能覆盖两人，包括伴唱的提前进入或拖尾。
     function part(node: typeof p, key: string, separate: boolean) {
       const pair = { ...extra.get(key) }
       const ruby: { base: string; reading: string }[] = []
@@ -357,8 +353,7 @@ function ttml(raw: string) {
     }
     const main = part(p, id, backing.length > 0)
     if (!main || bg(p)) {
-      // A separate x-bg paragraph can precede the first lead, or be a
-      // wrapper with no lead text of its own.
+      // 独立 x-bg 段落可能早于首句主唱，也可能只是无主唱文本的容器。
       const prev = voices.at(-1)
       const target = prev ? (prev.backing ??= []) : pending
       if (main) target.push(main.voice)
@@ -370,7 +365,7 @@ function ttml(raw: string) {
     voices.push(line)
     rows.push(main.cue)
   })
-  // A backing-only file still has readable timed text.
+  // 仅含伴唱的文件也可提供可读的定时文本。
   for (const voice of pending) {
     voices.push(voice)
     rows.push({
@@ -406,8 +401,7 @@ function lrc(raw: string) {
     .join('\n')
 }
 
-// KSC is a list of karaoke.add(a,b,text,durations) statements. Parse only
-// the quoted data fields, never execute any code from a lyric file.
+// KSC 包含多条 karaoke.add(a,b,text,durations) 语句，仅解析引号中的数据，严禁执行歌词文件中的代码。
 const graphemes = new Intl.Segmenter()
 function karaoke(raw: string) {
   const rows: Cue[] = []
@@ -499,7 +493,7 @@ function jsonLyrics(raw: string): LyricsData {
   if (Array.isArray(array) && array.length && array.every((v) => typeof v === 'string'))
     rows = array.join('\n')
   else if (typeof track?.syncType === 'string' && Array.isArray(track.lines)) {
-    // UNSYNCED exports commonly put "0" in every startTimeMs field.
+    // UNSYNCED 导出常将所有 startTimeMs 写成零。
     const synced = track.syncType === 'LINE_SYNCED' || track.syncType === 'SYLLABLE_SYNCED'
     rows = lizhiLyrics({
       lines: rowsOf(track.lines.slice(0, 50000)).map(({ words, startTimeMs }) => {
@@ -544,7 +538,7 @@ export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData
   if (result.graphic) return result
   inlineRuby(result)
   if (!result.lyric.trim()) throw Error('Empty lyrics')
-  // Rank readable text below a real timeline in sidecar(), including karaoke containers.
+  // sidecar() 优先选择真实时间轴，其次是可读文本，卡拉 OK 容器同理。
   if (!lyricQuality(result)) throw Error('No lyric text')
   return result
 }
@@ -663,7 +657,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
         const document = published(lyricsfile(yamlData(data.lyricsfile)))
         if (lyricQuality(document) > 1 || !data.syncedLyrics) return document
       } catch {
-        /* A malformed optional Lyricsfile can still have syncedLyrics. */
+        /* 可选的 Lyricsfile 损坏时仍可能有 syncedLyrics。 */
       }
     }
     if (Array.isArray(data) && data.length && data.every((v) => typeof v === 'string'))

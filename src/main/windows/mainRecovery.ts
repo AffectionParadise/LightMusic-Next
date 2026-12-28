@@ -14,7 +14,7 @@ type Options = {
 const same = (a: Rectangle, b: Rectangle) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
-// The shell can park a window offscreen before announcing suspend.
+// 系统外壳可能在通知挂起前先将窗口移出屏幕。
 function onScreen({ box, area }: Placement) {
   return (
     area.width > 0 &&
@@ -59,8 +59,7 @@ function target(saved: Placement) {
 }
 
 export function watchMainWindow(win: BrowserWindow, options: Options) {
-  // A dock can report an empty monitor list before the replacement
-  // work areas arrive. Do not ask the shell for a match in that gap.
+  // 扩展坞可能在新工作区到达前短暂报告空屏幕列表，此时不要向系统请求匹配。
   const canMeasure = () => options.normal() && screen.getAllDisplays().some(usableDisplay)
   function placement(): Placement {
     const box = win.getNormalBounds()
@@ -74,9 +73,8 @@ export function watchMainWindow(win: BrowserWindow, options: Options) {
   let applying = false
   function hold() {
     if (win.isDestroyed()) return
-    // Programmatic placement doesn't always produce a trailing moved event.
-    // setBounds can synchronously emit another metrics event, before
-    // measured is updated. A rounded recovery frame is never a new choice.
+    // 程序定位未必产生末尾 moved 事件。setBounds 可在 measured 更新前同步触发新度量事件。
+    // 舍入后的恢复边框不能视作用户新选择。
     if (!applying && !pending && canMeasure()) {
       const next = placement()
       if (!same(measured, next.box) && onScreen(next)) {
@@ -121,7 +119,7 @@ export function watchMainWindow(win: BrowserWindow, options: Options) {
     if (reveal && options.active() && !win.isVisible()) present(win, 'inactive')
     if (final) reveal = false
     if (win.isVisible()) {
-      // A resumed desktop or a new work area need not change the CSS viewport.
+      // 桌面恢复或工作区更换未必改变 CSS 视口。
       win.webContents.send('desktop-recovered')
       win.webContents.invalidate()
     }
@@ -142,8 +140,7 @@ export function watchMainWindow(win: BrowserWindow, options: Options) {
     if (crossed) restore(true)
     options.save(measured)
   }
-  // Unmaximize and leave-full-screen run before the transparent frame's
-  // saved bounds have been applied. Recheck after the native restore.
+  // 取消最大化和退出全屏事件可能早于透明窗口应用已存边界，原生恢复后须复查。
   function afterRestore() {
     if (!pending) return
     setImmediate(() => {

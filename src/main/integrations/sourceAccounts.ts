@@ -202,14 +202,13 @@ type Options = {
 }
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
-// The session row can open a private list, but it must never become a public catalogue resource.
+// 会话行可打开私有列表，但不得将其转为公共目录资源。
 function privateDirectory(item: { title: string; directory?: { private?: boolean } }) {
   return item.directory?.private === true
 }
 
 export class SourceAccounts {
-  // Only a real QR challenge may offer this alternative. Keep the offer through
-  // window cancellation, but never persist it or start a website on restoration.
+  // 仅真实扫码挑战可提供此选项。窗口取消后保留选项，禁止持久化或在恢复时自动打开网站。
   private ncVerification = false
   private qrRetry = new Map<AccountSource, number>()
   private sessions = new Map<AccountSource, Entry>()
@@ -232,14 +231,14 @@ export class SourceAccounts {
           'restore'
         )
       } catch {
-        // A failed partition must not prevent other sources or the app from starting.
+        // 单个分区失败不得阻止其他来源或应用启动。
         continue
       }
       const revision = this.revision(source) + 1
       this.revisions.set(source, revision)
       const restoring: NonNullable<Entry['restoring']> = {}
       this.sessions.set(source, { window, restoring, salt: randomUUID(), items: new Map() })
-      // One slow provider must not hold up the other accounts or the main window.
+      // 单个来源缓慢不得拖住其他账号或主窗口。
       restoring.ready = this.handle({ source, revision, op: 'check' }).then(() => {})
     }
   }
@@ -259,7 +258,7 @@ export class SourceAccounts {
   private revision(s: AccountSource) {
     return this.revisions.get(s) ?? 0
   }
-  // Account portraits must not outlive a session in the public artwork cache.
+  // 会话结束后，公共图片缓存中不得保留该账号头像。
   private verified(entry: Entry, user: Self) {
     const src = avatarPicture(user.avatar)
     if (entry.portrait?.src !== src)
@@ -316,8 +315,7 @@ export class SourceAccounts {
   }
   private close(source: AccountSource, reason: 'disconnect' | 'expired' | 'shutdown' = 'disconnect') {
     const entry = this.sessions.get(source)
-    // A failed manual removal can be retried. An expired identity must always
-    // be revoked in memory, even on a read-only profile.
+    // 手动移除失败可重试。过期身份须立即在内存中撤销，即使资料目录只读。
     const saved = entry?.user || entry?.restoring
     if (reason === 'disconnect' && saved) this.options.vault?.forget(source)
     this.sessions.delete(source)
@@ -339,7 +337,7 @@ export class SourceAccounts {
   }
   private checkClosedWindow(source: AccountSource, entry: Entry) {
     if (entry.user || this.sessions.get(source) !== entry) return
-    // A poll dispatched before the final cookie change may still be in flight.
+    // 最后一次 Cookie 变化前发出的轮询可能仍在进行。
     entry.checkAfterClose = entry.working
     if (entry.working) return
     void this.handle({ op: 'check', source, revision: this.revision(source) }).then(() => {
@@ -355,7 +353,7 @@ export class SourceAccounts {
     if (!this.options.installed(source)) throw Error('unsupported')
     if (this.revision(source) !== q.revision) throw Error('changed')
     if (q.op === 'website' && [...websiteOnlySources, ...upgradedWebsiteSources].some((s) => s === source)) {
-      // A legacy website partition never participates in native account verification.
+      // 旧网站分区不参与原生账号验证。
       const previous = this.sites.get(source)
       if (previous) {
         previous.focus?.()
@@ -380,8 +378,7 @@ export class SourceAccounts {
       if (official && source === 'NC' && !this.ncVerification) throw Error('unsupported')
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       if (q.op === 'refreshQr') {
-        // Cancel the old poll and its entire cookie partition before issuing a new code.
-        // A late refresh must never disconnect an authenticated or restoring account.
+        // 生成新二维码前取消旧轮询并停用整个旧 Cookie 分区，迟到的刷新不得断开已登录或正在恢复的账号。
         if (!entry?.poll || entry.user || entry.restoring || !api.challenge) throw Error('changed')
         this.close(source)
       }
@@ -442,9 +439,9 @@ export class SourceAccounts {
           validate()
         }
       }
-      // Authenticate against the provider's own current-user endpoint before any private operation.
+      // 任何私有操作前，先通过来源自己的当前用户接口核验身份。
       if (entry.poll) {
-        // Manual checks and the automatic timer share the same polling budget.
+        // 手动检查与自动定时器共享轮询预算。
         if (source === 'QS' && entry.lastPoll && Date.now() - entry.lastPoll.time < 4000)
           return { scanned: entry.lastPoll.scanned, error: 'pending' }
         const status = await entry.poll()
@@ -513,7 +510,7 @@ export class SourceAccounts {
           await api.logout(client)
           ended = true
         } catch {
-          /* A missing platform acknowledgment must not block local cleanup. */
+          /* 平台未确认也不能阻塞本地清理。 */
         }
         validate()
         this.close(source)
@@ -554,7 +551,7 @@ export class SourceAccounts {
         const q:Extract<AccountRequest,{op:'feed'}>=request.op==='feed'?request:
           {source,revision:request.revision,op:'feed',feed:'fm',page:1}
         const selected = q.list && entry.items.get(q.list)
-        // Providers must also match the requested selector against their own allowlist.
+        // 来源也须按自身白名单核对请求的选择器。
         const allowed=source==='QQ'&&['dailyHistory','fm'].includes(q.feed)||source==='KG'&&['recommended','dailyHistory'].includes(q.feed)
         if (q.variant && (!allowed || q.page !== 1))
           throw Error('unsupported')
@@ -570,8 +567,7 @@ export class SourceAccounts {
           await api.completeCards(client, user, q.feed, data.items)
           validate()
         }
-        // Account pages bypass catalogue search. Complete only public recording IDs,
-        // never uploaded files, programme IDs, private list IDs or video IDs.
+        // 账号页绕过目录搜索。仅补全公开录音标识，排除上传文件、节目、私有列表和视频标识。
         if (this.options.enrich && q.feed !== 'cloud') {
           const songs = data.items.flatMap((item) => {
             if (!('song' in item)) return []
@@ -583,12 +579,12 @@ export class SourceAccounts {
             try {
               await this.options.enrich(source, songs, budget)
             } catch {
-              // A failed optional detail lookup must not discard a valid personal page.
+              // 可选详情查找失败不得丢弃有效的个人页面。
             }
             validate()
           }
         }
-        // Keep the open parent alive across long lists. Evicted action keys fail closed.
+        // 长列表中保持已打开的父项有效，操作键被淘汰后拒绝执行。
         if (q.list && selected) {
           entry.items.delete(q.list)
           entry.items.set(q.list, selected)
@@ -620,11 +616,10 @@ export class SourceAccounts {
                   } satisfies Entity)
                 : undefined
             : undefined
-          // A profile is addressed by its account row until the user explicitly opens it.
+          // 用户明确打开个人资料前，均按账号行定位。
           const directory = resource?.kind === 'user' ? undefined : resource
           if (resource && !('song' in item)) {
-            // Keep the public image in the main-process directory. The session
-            // handle below expires when the account disconnects.
+            // 公开图片保留在主进程目录，下方会话句柄在账号断开时失效。
             this.options.entity?.({
               ...resource, image, plays: item.plays, trackCount: item.trackCount ?? item.episodes
             })
@@ -754,7 +749,7 @@ export class SourceAccounts {
       }
       if (q.op === 'tracks') {
         if (!this.options.dispatch) throw Error('unsupported')
-        // Resolve the entire batch before dispatch. An expired key must not silently truncate it.
+        // 分派前解析整个批次，不得因键过期而静默截断。
         const songs = q.keys.map((key) => {
           const item = entry.items.get(key)
           if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
@@ -826,7 +821,7 @@ export class SourceAccounts {
           submitted = false
           return
         }
-        // A successful write can precede visibility in the likes list. Only retry the read.
+        // 写入成功后喜欢列表可能尚未更新，只重试读取。
         for (const ms of [0, 800, 2000]) {
           validate()
           if (ms) await delay(ms, undefined, { signal: client.signal })
@@ -868,8 +863,7 @@ export class SourceAccounts {
         if (selected < 0) throw Error('unavailable')
         const write = await this.options.accept(playable.map(row => row.song), true, selected)
         validate()
-        // Keep the original page boundaries and signatures even when a whole
-        // page is blocked. Only eligible entries reach the queue writer.
+        // 即使整页受限也保留原分页和签名，仅合格条目进入队列写入器。
         if (write && q.keys) entry.queue = continueQueue(items, more => {
           const next = playlist ? more.filter(t => canQueueDirectorySong(t, source)) : more
           return !next.length || write(next)
@@ -906,7 +900,7 @@ export class SourceAccounts {
             )
             .map((t) => [nativeId(t), t])
         )
-      // Consume before the network round-trip, including failed or cancelled requests.
+      // 网络往返前即消耗，失败或取消的请求也计入。
       const plan = entry.preview
       entry.preview = undefined
       if (q.op === 'sync' && (!plan || q.preview !== plan.key || Date.now() >= plan.until))
@@ -995,8 +989,7 @@ export class SourceAccounts {
         ['qrRejected', 'qrUnconfirmed', 'qrLimited', 'qrFailed', 'qrNotCompleted', 'qrInterrupted', 'qrVerification'].includes(message)
       )
         this.close(source)
-      // Never publish an unverified session. Recheck one refusal, then let
-      // the user retry or disconnect without erasing the encrypted record.
+      // 禁止发布未验证的会话。拒绝后复核一次，再让用户重试或断开，不抹除加密记录。
       if (entry.restoring && error instanceof AccountCheckDenied) {
         entry.restoring.denials = (entry.restoring.denials ?? 0) + 1
         entry.restoring.retryAt = Date.now() + 60000

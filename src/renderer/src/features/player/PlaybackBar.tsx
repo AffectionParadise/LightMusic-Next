@@ -5,8 +5,7 @@ import { BarSurface } from './BarSurface'
 
 type Mode = 'full' | 'compact' | 'sidebar'
 
-// Keep the controls mounted across all three layouts. Measure the live positions
-// before changing layout, including any unfinished travel in the opposite direction.
+// 三种布局共用已挂载控件。切换前测量实时位置，含尚未完成的反向移动。
 export function PlaybackBar({
   mode,
   finish,
@@ -49,8 +48,7 @@ export function PlaybackBar({
   useLayoutEffect(()=>{
     if(pending===undefined)return
     if(lift===pending){commit(undefined);return}
-    // Hold the final point until the settings acknowledgement. A refused
-    // write must still return to the previous position.
+    // 保持终点直至设置确认，写入被拒时返回原位置。
     const rollback=window.setTimeout(()=>commit(undefined),600)
     return ()=>window.clearTimeout(rollback)
   },[lift,pending])
@@ -99,8 +97,7 @@ export function PlaybackBar({
       }
       if (pressed.size) return
       timer = window.setTimeout(() => {
-        // Esc restores focus to the separate Folia launcher. It remains visible
-        // while idle and must not pin the transport open after the pointer moves.
+        // Esc 将焦点还给独立的 Folia 入口。入口空闲时仍可见，指针移走后不能让播放栏常驻。
         if (bar.matches('html:not([data-stage-pointer]) :hover, [data-list-keys] :has(:focus-visible), :has(.exact-editor, :active)') ||
             document.querySelector('.popup-menu, .exact-editor, button:active, input:active, input:focus-visible, textarea:focus-visible')) return
         if (fade) bar.dataset.idle = ''
@@ -136,7 +133,7 @@ export function PlaybackBar({
     volume.addEventListener(
       'pointerenter',
       () => {
-        // Closing a menu over the speaker must not open a second popup.
+        // 扬声器上方关闭菜单不能再打开第二个浮层。
         if (document.querySelector('.popup-menu')) volume.dataset.dismissed = ''
         else show()
       },
@@ -147,8 +144,7 @@ export function PlaybackBar({
     volume.addEventListener(
       'pointerleave',
       (event) => {
-        // A mouse drag can leave focus on the range. Don't dismiss an editor
-        // or interrupt keyboard navigation when the pointer moves away.
+        // 鼠标拖动后焦点可能留在滑块，指针移出不能关闭编辑器或打断键盘导航。
         if (event.pointerType === 'mouse' && !volume.querySelector(':focus-visible, .exact-editor'))
           dismiss()
       },
@@ -205,8 +201,7 @@ export function PlaybackBar({
     bar.classList.toggle('sidecontrols', mode === 'sidebar')
     const position = () => {
       const height = root.clientHeight
-      // Leave room for the title bar, short stage notice, expanded tools,
-      // their gap and the bottom inset even when the shelf is collapsed.
+      // 即使工具架收起也预留标题栏、舞台短提示、展开工具、间距和底部留白。
       const stageSpace = 40 + 48 + 48 + 12 + 16
       const available = mode === 'compact' ? Math.max(0, height - bar.offsetHeight - stageSpace) : height
       const inset = Math.min(visibleLift, available, Math.floor(height / 2))
@@ -233,7 +228,7 @@ export function PlaybackBar({
       groups.forEach((el, i) => {
         const a = from[i],
           b = to[i]
-        // The cover has its own flight animation when the card reappears.
+        // 卡片重新出现时封面有独立飞行动画。
         if (!b.width || !b.height || !a.width) return
         const glass = el.dataset.group === 'glass'
         const seek = el.classList.contains('progress')
@@ -244,7 +239,7 @@ export function PlaybackBar({
             remaining = 1 - f
           const arc = 0.34 * travel * (4 * f * remaining) ** 2
           const dx = (a.x - b.x + (a.width - b.width) / 2) * remaining + cross * arc
-          // Clamp both edges, including the width interpolated during a reverse flight.
+          // 同时限制两端，计入反向飞行时的插值宽度。
           const width = Math.min(viewport - 16, b.width + (a.width - b.width) * remaining)
           const center = b.x + b.width / 2
           const x = seek ? Math.max(8 + width / 2 - center, Math.min(dx, viewport - 8 - width / 2 - center)) : dx
@@ -266,8 +261,7 @@ export function PlaybackBar({
       if (motions.length) motions[0].onfinish = cancel
       else cancel()
     }
-    // A resize can move a focused row behind the dock without changing focus.
-    // Let virtual lists remeasure first, then reveal the same keyboard target.
+    // 改变窗口大小可能使焦点行移到底栏后，等虚拟列表重新测量再显示同一键盘目标。
     let frame = 0
     const resize = new ResizeObserver(() => {
       position()

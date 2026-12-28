@@ -2,9 +2,8 @@ import { createRequire } from 'node:module'
 import type { BrowserWindow } from 'electron'
 import { windowHandle } from './windowRegion'
 
-// Chromium can temporarily use a neighbouring display's scale for hit testing
-// while Windows still uses the old DPI. Only repair the edge codes during
-// this handoff. All coordinates are physical and relative to the outer HWND.
+// Windows 尚用旧 DPI 时，Chromium 可能已用邻屏比例做命中检测。交接期间仅修正边缘代码，
+// 坐标均为相对 HWND 外框的物理像素。
 export function resizeHit(x: number, y: number, width: number, height: number, scale: number) {
   if (x < 0 || y < 0 || x >= width || y >= height) return 0
   const edge = Math.round(8 * scale)

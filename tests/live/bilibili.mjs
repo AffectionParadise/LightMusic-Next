@@ -1,4 +1,4 @@
-// Opt-in, anonymous, serial checks through the real source adapter. Never log responses or URLs.
+// 按需通过真实来源适配器匿名串行检查，不记录响应或网址。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
@@ -143,7 +143,7 @@ try {
         folders: r.items.length
       }
     })
-  // Public AM directory samples from the audit. Include the three editorial charts as well.
+  // 使用排查中的 AM 公开目录样本，另含三个编辑榜。
   for (const id of [
     '10624',
     '10627',

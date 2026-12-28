@@ -56,8 +56,7 @@ try {
       },
       [width, height]
     )
-    // Windows rounds both window edges to physical pixels at fractional DPI.
-    // Wait for Chromium to reach the actual native content size.
+    // 分数 DPI 时 Windows 将两侧窗口边界取整到物理像素。等 Chromium 达到原生内容实际尺寸。
     assert.ok(Math.abs(actual[0] - width) <= 2 && Math.abs(actual[1] - height) <= 2, JSON.stringify(actual))
     await w.waitForFunction(
       ([x, y]) => Math.abs(innerWidth - x) < 2 && Math.abs(innerHeight - y) < 2,
@@ -82,8 +81,7 @@ try {
     return result.scroll
   }
 
-  // Interrupt actual CSS transitions before they reach their destination. The
-  // next transition must start exactly where the previous one was interrupted.
+  // 在真实 CSS 过渡到达终点前中断。下一过渡必须精确地从上次中断位置开始。
   async function rapid(nav, selector) {
     await nav.locator(selector).first().click()
     await aligned(nav)
@@ -96,8 +94,7 @@ try {
         const from = y()
         const target = buttons[index]
         target.click()
-        // Let React commit and the mutation observer retarget before the next
-        // frame. A slow page mount can consume the entire animation duration.
+        // 让 React 提交和变更观察器重定目标赶在下一帧前完成。慢速页面挂载可能耗尽整段动画时长。
         await new Promise(queueMicrotask)
         const move = mark.getAnimations().find((a) => a.transitionProperty === 'transform')
         if (!move)
@@ -122,8 +119,7 @@ try {
     console.log('PASS rapid and reverse while scrolling', selector, scale)
   }
 
-  // Also sample unpaused frames with real pointer input, including an immediate
-  // reversal. While the destination stays put, distance must never increase.
+  // 还用真实指针采样未暂停的帧，含立即反向。目标不动时距离不得增大。
   async function clickBurst(nav, selector) {
     const trace = await nav.evaluateHandle((el) => {
       const mark = el.querySelector('.slide-mark')
@@ -205,8 +201,7 @@ try {
   }
 
   const playlists = library.locator('.playlist-nav')
-  // An external page change has no preceding click to bring the item above
-  // the floating player. Verify both the reveal and the available end padding.
+  // 外部切页前没有点击将条目移至悬浮播放器上方，须核对显露效果与可用的末尾留白。
   async function lastPlaylist() {
     await playlists.last().evaluate((b) => b.click())
     await aligned(library, true)

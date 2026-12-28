@@ -25,34 +25,31 @@ export function blockPosition(i: number, shift = 0) {
   return (Math.max(0, i * windowSamples - overlap) + shift) / rate
 }
 
-// Start the CPU grid where two inferences fit before the first join, instead
-// of waiting up to three additional seconds for a fixed grid boundary.
+// 调整 CPU 分块起点，让首次衔接前能完成两次推理，避免为固定边界多等近三秒。
 export function nativeStart(position: number, count: number, seconds: number) {
   const lead = Math.min(6, 2 * seconds + 0.35)
   const delay = Math.max(0, lead - (windowSamples - overlap) / rate)
   let frame = Math.min(Math.max(0, count - windowSamples), Math.ceil((position + delay) * rate))
-  // Do not strand a few milliseconds after the last complete window.
+  // 末个完整窗口后剩余几毫秒也要处理。
   const tail = (count - frame) % windowSamples
   if (tail && tail < 0.12 * rate) frame += tail
   return { index: Math.floor(frame / windowSamples), shift: frame % windowSamples }
 }
 
-// A selection near a 3 s boundary can leave almost no audio after the first
-// inference. Budget both calls plus the overlap before the first block ends.
+// 选点接近 3 秒边界时，首次推理后可用音频极短。首块结束前须为两次调用及重叠留足时间。
 export function firstMixWindow(position: number, count: number, inference?: number) {
   const lead = inference == null ? 0.16 : Math.min(6, 2 * inference + 0.35)
   return Math.min(Math.ceil(count / windowSamples) - 1, Math.floor((position + lead) * rate / windowSamples))
 }
 
-// An in-order block that arrives during the previous fade is still useful.
-// Start inside the overlap and complete the fade when the preceding stem ends.
+// 前次淡出期间按序到达的音频块仍可用，从重叠区内开始，在前一分轨结束时完成淡变。
 export function stemJoin(now: number, until: number, start: number) {
   if (!(Math.abs(start - until + overlap / rate) < 0.001 && until > now + 0.012)) return
   const from = Math.max(start, now + 0.01)
   return { from, fadeEnd: until }
 }
 
-// The residual preserves the input waveform at unity, including separation errors.
+// 单位增益下残差保留输入波形，包括分离误差。
 export function mixBlock(index: number, pcm: Int16Array, samples: number, count: number,
   stems: { left: Float32Array; right: Float32Array }[]): MixBlock {
   const before = index ? overlap : 0

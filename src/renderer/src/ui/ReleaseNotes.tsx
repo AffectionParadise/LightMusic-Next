@@ -2,8 +2,7 @@ import { Fragment, useMemo, type ReactNode } from 'react'
 import { lexer, type MarkedToken, type Token, type Tokens } from 'marked'
 import { isReleaseLink, type ReleaseInfo } from '../../../shared/update'
 
-// Only render the built-in lexer tokens as React nodes. No HTML parser, embedded
-// resources, arbitrary attributes or browser navigation from a release manifest.
+// 仅将内置词法分析结果渲染为 React 节点，禁止发行清单引入网页解析、嵌入资源、任意属性或浏览器导航。
 function renderTokens(tokens: Token[], depth = 0): ReactNode {
   if (depth > 24) return tokens.map((t) => t.raw).join('')
   const children = (items: Token[]) => renderTokens(items, depth + 1)

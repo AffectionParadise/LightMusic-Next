@@ -1,6 +1,6 @@
 import { cleanMusicText, type MusicRow } from './localMusic'
 
-// Comparable titles are suggestions only. Never choose a file to keep here.
+// 相似标题仅供建议，此处不决定保留哪个文件。
 export function relatedVersions(rows: MusicRow[]) {
   const groups = new Map<string, Set<string>>()
   for (const { t } of rows) {

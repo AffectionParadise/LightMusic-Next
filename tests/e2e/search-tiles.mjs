@@ -27,7 +27,7 @@ try {
   w.on('pageerror', (error) => errors.push(error.message))
   w.setDefaultTimeout(6500)
   await w.locator('main').waitFor()
-  // The same offline records flow through both catalogue adapters. No account or live media is needed.
+  // 相同离线记录分别经过两个目录适配器，无需账号或在线媒体。
   await app.evaluate(({ BrowserWindow }, images) => {
     BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().endsWith('#main')).setContentSize(1366, 820)
     const rows = Array.from({ length: 18 }, (_, i) => {
@@ -138,7 +138,7 @@ try {
     await w.locator('.catalogue-scroll[aria-busy=false] .tile').first().waitFor()
     reference[kind] = await layouts('discover-' + kind)
   }
-  // The playlist's subscribers are the user cards reachable from Discover.
+  // 歌单订阅者对应发现页可进入的用户卡片。
   await cards.first().locator('button').first().click()
   await w.locator('.profile-tabs button').filter({ hasText: '收藏者' }).first().click()
   reference.user = await layouts('discover-user')

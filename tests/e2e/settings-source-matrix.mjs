@@ -1,6 +1,5 @@
-// Windows only. Feed each real adapter a synthetic catalogue and provider
-// response. With --public-sample the test bridge fetches a licensed WAV
-// from a fixed HTTPS endpoint on each play and each download.
+// 仅限 Windows。为每个真实适配器提供合成目录与来源响应。启用 --public-sample 后，
+// 测试桥每次播放和下载都从固定 HTTPS 端点获取已授权 WAV。
 import { _electron as electron } from 'playwright'
 import {
   mkdtempDisposableSync,
@@ -23,7 +22,7 @@ import assert from 'node:assert/strict'
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-signals-'))
 const folder = join(profile.path, 'audio')
 mkdirSync(folder)
-// --system-sound uses the complete local WAV, including as the MV audio track.
+// --system-sound 使用完整本地 WAV，也将其用作 MV 音轨。
 const online = process.argv.includes('--public-sample')
 const windows = process.argv.includes('--system-sound')
 assert.ok(!online || !windows, 'select only one WAV source')
@@ -131,7 +130,7 @@ writeFileSync(
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const received = []
-// Keep identical bytes across Range requests within one operation only.
+// 仅同一次操作内的 Range 请求共用相同字节。
 let operation
 const begin = (source, action) => {
   operation = { source, action }
@@ -390,8 +389,7 @@ try {
           ? videoDuration
           : (await parseFile(path, { duration: true })).format.duration || 0)
     }
-    // A playable rendition with no parent-level grant must not transfer
-    // a single media byte for the download, even if the clip says yes.
+    // 即使片段许可且版本可播放，若上级未授权下载，也不得为下载传输任何媒体字节。
     if (id === 'YY-denied') {
       assert.ok(complete)
       assert.equal(state, '失败')

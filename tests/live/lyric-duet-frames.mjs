@@ -1,5 +1,5 @@
-// Run via node tests/live/lyric-follow-live.mjs --frames. Exercise the
-// production reader and its CSS with source timestamps and no media session.
+// 运行 node tests/live/lyric-follow-live.mjs --frames。
+// 使用来源时间戳验证生产阅读器与 CSS，不建立媒体会话。
 import { _electron as electron } from 'playwright'
 import { build } from 'vite'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -66,7 +66,7 @@ function sample({ time, count, duration }) {
     const rect = el.getBoundingClientRect()
     return (rect.top + rect.bottom) / 2
   }
-  // Sample both rows and both sets of CSS transitions on the same timeline.
+  // 在同一时间线采样两行及两组 CSS 过渡。
   const animations = list.getAnimations({ subtree: true })
   const advance = ms => {
     for (const a of animations) a.currentTime = ms
@@ -85,8 +85,7 @@ function sample({ time, count, duration }) {
   const textEnd = center(body)
   const distance = frames[0].y - end
   settle()
-  // Reverse a second handoff halfway through its hold (or during the move
-  // when there is no hold). No additive translation may survive the seek.
+  // 在第二次交接停留到一半时反向，无停留时则在移动中反向。跳转后不能残留叠加位移。
   window.draw(time - 0.05, false)
   const home = y(previous)
   window.draw(time, true)
@@ -129,7 +128,7 @@ export async function checkDuetFrames(parsed, view, delays) {
     await page.evaluate(rows => { window.mountLyrics(rows); window.draw(40, false) }, parsed)
     await page.evaluate(() => document.fonts.ready.then(() => true))
     const targets = [['scroll11', 41.53], ['scroll13', 45.5], ['scroll21', 68.56]]
-    // Check every other tight handoff for layout and word timing only.
+    // 其余紧密交接仅检查布局与逐字时间。
     for (const [i, delay] of delays.entries()) {
       if (delay && !targets.some(([, t]) => Math.abs(view[i].time - t) < 0.0005))
         targets.push(['', view[i].time])

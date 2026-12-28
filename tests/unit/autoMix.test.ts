@@ -167,7 +167,7 @@ it('uses filter, echo and ending candidates only where they fit the recording', 
   const different = features(96)
   expect(planAutoMix(a, different, prefs)?.kind).toBe('reverb')
   expect(planAutoMix(a, different, { ...prefs, mixTail: false })?.kind).toBe('playOut')
-  // A lyric cue beyond the low-energy tail prevents an early cut.
+  // 在低能量尾段之后设置歌词提示，防止提前切断。
   a.vocals.fill(1, 580)
   expect(planAutoMix(a, different, prefs)?.kind).toBe('crossfade')
 })
@@ -284,8 +284,7 @@ it('keeps strong broadband downbeats when bass emphasizes the off beat', () => {
   const flux = Array(3200).fill(0),
     bass = flux.slice()
   for (let i = 0; i < 80; i++) {
-    // A 3:1 contrast is already classified as half-time by autocorrelation.
-    // Keep the fast pulse clear and place the bass accents on odd beats.
+    // 自相关已会将 3∶1 的强弱对比识别为半速。保持快脉冲清晰，将低音重音放在奇数拍。
     flux[40 * i + 6] = i % 2 ? 8 : 12
     bass[40 * i + 6] = i % 2 ? 10 : 1
   }

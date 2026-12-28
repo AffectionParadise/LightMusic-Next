@@ -208,14 +208,14 @@ function SearchTypes({
       const backWidth = back ? back.getBoundingClientRect().width + gap : 0
       const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
       const more = widths.pop()!
-      // Measure the whole row first. Only the keyword level needs a permanent ID entry.
+      // 先测量整行，只有关键词层级常驻编号入口。
       const total = widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1)
       const room = fitTabRow(node, style, total + backWidth + (openId ? more + gap : 0)) - backWidth
       if (!openId && total <= room) {
         setSlots(widths.length)
         return
       }
-      // Keep the selected type visible, even when it was chosen from More.
+      // 从更多菜单选择的类型也须保持可见。
       let used = more + gap + widths[selected]
       let count = 1
       for (const [index, width] of widths.entries()) {
@@ -375,8 +375,7 @@ export function SearchPanel({
   }
   const [recent, showRecent] = useState(false)
   const [problem, setProblem] = useState('')
-  // Keep the native validity state available to assistive technology. The
-  // inline alert supplies the explanation without Chromium's validation popup.
+  // 保留原生有效性状态供辅助技术读取，改用行内提示说明错误，避免原生气泡。
   useLayoutEffect(() => {
     input.current?.setCustomValidity(problem)
   }, [input, problem])
@@ -392,8 +391,7 @@ export function SearchPanel({
   const biliId =
     (source === 'BI' || source === 'ALL') && /^(?:BV[a-zA-Z0-9]{10}|a[uvm]\d+|ml\d+)$/.test(inputTerm)
   const deep = link || biliId ? identifyLink(inputTerm) : undefined
-  // Bilibili detail links open the catalogue directly. Only searchable modes
-  // belong in the labels used to build the keyword and ID tabs.
+  // 哔哩哔哩详情链接直接打开目录。关键词和编号标签仅列出可搜索模式。
   const directLabel = deep?.kind === 'biliInfoId'
     ? cn('音视频详情', 'Media details')
     : deep && kinds[deep.kind].replace(/ ID$/, '')
@@ -474,8 +472,7 @@ export function SearchPanel({
     const field = input.current
     field?.focus()
     submit(value)
-    // On the shortest screens the two search rows fill the entire pane.
-    // Reveal the response without waiting for the network or moving list focus.
+    // 极矮屏下两行搜索控件可能占满面板，立即显示响应区域，不等网络也不移动列表焦点。
     requestAnimationFrame(() => {
       if (!field || document.activeElement !== field) return
       const page = field.closest('.search-page')
@@ -680,7 +677,7 @@ export function SearchPanel({
               setEditing(true)
             }}
             onChange={(e) => {
-              // The previous submission may have scrolled the still-focused field away.
+              // 上次提交可能已将仍有焦点的输入框滚出视口。
               e.currentTarget.form?.scrollIntoView({ block: 'nearest' })
               setEditing(true)
               setActive(-1)

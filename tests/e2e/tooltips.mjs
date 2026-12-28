@@ -7,7 +7,7 @@ import { checkControls } from '../helpers/browser-ui.mjs'
 import { testTooltipMotion } from './tooltip-motion.mjs'
 import { testDisplays } from './tooltip-displays.mjs'
 
-// No network requests or changes to the live profile.
+// 不发网络请求，不改实际资料。
 const profile = mkdtempSync(join(tmpdir(), 'LightMusic-hints-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -57,14 +57,13 @@ try {
   assert.equal(await w.locator('main [title], main svg title').count(), 0)
   console.log('PASS toolbar, queue, menu suppression and native title migration')
 
-  // Display positioning and fullscreen transitions have their own desktop suite.
+  // 显示器定位和全屏切换另有桌面测试。
   if (!process.argv.includes('--controls-only')) {
     await testTooltipMotion(app, w)
     await testDisplays(app, w)
   }
 
-  // Exercise geometry and live updates using actual pointer and keyboard
-  // events in the application, independent of changing catalogue metadata.
+  // 在应用内用真实指针与键盘事件验证几何和实时更新，排除动态目录元数据影响。
   await w.evaluate(() => {
     const host = document.createElement('div')
     host.id = 'tip-test'

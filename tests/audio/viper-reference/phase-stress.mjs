@@ -1,5 +1,4 @@
-// Stress the same processor used in playback, without claiming that Node
-// timings predict browser scheduling or the sound card's actual latency.
+// 对播放所用处理器施压，Node 计时无法推断浏览器调度或声卡实际延迟。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -26,8 +25,7 @@ function fixture(rate) {
   return [0, 1].map((ch) =>
     Float32Array.from({ length }, (_, i) => {
       const t = i / rate
-      // Full scale pairs straddling quantum boundaries, a chirp passing
-      // through Fs/4, opposite polarity treble and binary broadband noise.
+      // 跨处理块边界的满幅样本对、扫过 Fs/4 的啁啾、反相高频和二值宽带噪声。
       if (t < 0.25) return (i & 127) === 127 || (i & 127) === 0 ? (ch ? -0.7 : 1) : 0
       if (t < 0.75) return 0.95 * Math.sin(2 * Math.PI * i * (0.19 + 0.14 * (t - 0.25)) + 0.8 * ch)
       if (t < 1) return (ch ? -1 : 1) * (i % 4 < 2 ? 0.88 : -0.88)

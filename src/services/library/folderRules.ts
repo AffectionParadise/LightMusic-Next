@@ -61,8 +61,7 @@ export async function readIgnore(dir: string) {
   }
 }
 
-// Each file is relative to its own directory. Later matches override earlier
-// ones. A skipped directory is never opened to look for negations within it.
+// 每个规则文件以所在目录为基准，后匹配的规则优先。跳过目录后不再进入查找反向规则。
 export function compileRules(text: string, base = '') {
   if (!validRules(text)) throw Error('Too many ignore rules')
   const normalize = (v: string) => (process.platform === 'win32' ? v.toLowerCase() : v)

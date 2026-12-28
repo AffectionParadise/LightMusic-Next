@@ -1,4 +1,4 @@
-// Compare the reader from the exact Folia release shipped with LightMusic.
+// 对照 LightMusic 随附的同版本 Folia 读取器。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -14,8 +14,7 @@ assert.equal(createHash('sha256').update(readFileSync(archive)).digest('hex'),
 using temp = mkdtempDisposableSync(join(tmpdir(),'lm-notes-check-'))
 execFileSync('tar',['-xzf',archive,'-C',temp.path,base+'/src'],{windowsHide:true})
 const src = join(temp.path,base,'src')
-// Tree-shake unrelated database initializers. Require a standalone reader
-// and fail if any IndexedDB dependency is actually needed to parse a file.
+// 通过摇树优化移除无关数据库初始化。读取器须独立运行，文件解析若实际依赖 IndexedDB 应失败。
 writeFileSync(join(temp.path,base,'package.json'),JSON.stringify({sideEffects:false}))
 async function compiled(file) {
   const bundle = await build({

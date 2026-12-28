@@ -74,8 +74,7 @@ try {
   async function checkHistoryPlay(button, id) {
     const ready = w.locator('.hist-body[aria-busy=false] .hist-scroll')
     await ready.waitFor()
-    // A refresh can finish between two Playwright assertions. Observe every
-    // commit from the click through the first acknowledged playback position.
+    // 两次 Playwright 断言之间刷新可能已完成。从点击到首次确认播放位置，观察每次提交。
     const observation = await w.locator('.hist-page').evaluateHandle((root) => {
       const body = root.querySelector('.hist-body')
       const list = body.querySelector('.hist-scroll')
@@ -192,7 +191,7 @@ try {
   assert.equal(await day.getAttribute('aria-expanded'), 'true')
   assert.ok(await day.evaluate((el) => el === document.activeElement))
   await day.click()
-  // Dated and legacy groups have different labels and only the former has a report.
+  // 有日期组与旧版分组标签不同，只有前者提供报告。
   await w.locator('.hist-day').getByText('早期记录', { exact: true }).waitFor()
   const groupActions = await w.locator('.hist-day').evaluateAll((groups) =>
     groups.map((group) => {
@@ -302,7 +301,7 @@ try {
   await backToHistory()
   await trackReport.waitFor()
   assert(await trackReport.evaluate((n) => n === document.activeElement))
-  // Returning to the report action can leave the artwork above the viewport.
+  // 回到报告操作时封面可能已在视口上方。
   const clipped = await w.locator('.hist-detail .hist-art').evaluate(el =>
     el.getBoundingClientRect().bottom <= el.closest('.hist-detail').getBoundingClientRect().top
   )
@@ -485,7 +484,7 @@ try {
   assert.deepEqual((await page()).legacy, [])
   assert.equal(await total(), 0)
 
-  // A double-click on the repeat count bubbles independently of the two clicks.
+  // 双击重复次数时，双击事件与两次单击分别冒泡。
   await tab(1)
   for (let i = 0; i < 2; i++) {
     await play('t3')

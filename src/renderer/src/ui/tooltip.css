@@ -1,4 +1,4 @@
-/* The same surface is used for commands, continuous seek previews and the
+/* 命令、连续跳转预览和可编辑音量读数共用同一表面，确保在图片和视频上均清晰。 */
    editable volume readout. Keep all three legible over artwork and video. */
 .control-hint,
 .tip,
@@ -193,7 +193,7 @@
   }
 }
 
-/* Native pickers, menu exit animations and live previews take precedence. */
+/* 原生选择器、菜单退出动画和实时预览优先显示。 */
 :where(main, .mini, .desktop):has(select:open, .popup-menu, #lookup-suggestions, .desk-choices, .seek-rail .tip) .control-hint {
   visibility: hidden;
 }

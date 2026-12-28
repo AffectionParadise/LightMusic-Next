@@ -1,4 +1,4 @@
-// Run between steps of the visible Windows wizard. Never installs or uninstalls.
+// 在可见 Windows 向导的各步骤之间运行，不执行安装或卸载。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -15,7 +15,7 @@ const root = resolve('.scratch/runs/quick-start', id)
 const dest = join(root, '全新 安装', 'LightMusic')
 const executablePath = join(dest, 'LightMusic.exe')
 const profile = join(root, '独立资料')
-// The wizard fixtures require an account with no pre-existing LightMusic install or cache.
+// 向导样本要求账号此前未安装 LightMusic 且无相关缓存。
 const cache = join(process.env.LOCALAPPDATA, 'lightmusic-next-updater', 'installer.exe')
 const library = join(profile, 'library.json')
 const files = ['晨光.wav', '晨光.lrc', '晚霞.wav'].map((f) => join(root, '练习音乐', f))
@@ -34,7 +34,7 @@ if (phase === 'removed') {
 }
 assert.match(version ?? '', /^\d+\.\d+\.\d+$/)
 assert.equal(realpathSync(executablePath), executablePath)
-// The executable resource can disagree with app.getVersion() when a build overrides metadata.
+// 构建覆盖元数据时，可执行文件资源可能与 app.getVersion() 不符。
 const properties = execFileSync(
   join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
   [
@@ -103,7 +103,7 @@ try {
       type: 'settings',
       patch: { onlineLyrics: false, volume: 0.23, followOS: false, language: 'zh' }
     })
-    // Supply only the selected fixture paths. The native picker is covered separately by --picker.
+    // 只提供已选样本路径，原生选择器用 --picker 单独覆盖。
     await app.evaluate(
       ({ dialog }, filePaths) => {
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths })

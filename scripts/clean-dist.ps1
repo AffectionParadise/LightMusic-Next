@@ -1,4 +1,4 @@
-# Run from this checkout only. Inspect the entire old version before removing any files.
+# 只在本仓库运行，删除前检查整个旧版本。
 [CmdletBinding()]
 param([switch]$Apply)
 $ErrorActionPreference = 'Stop'
@@ -69,7 +69,7 @@ function Test-ExtractedFiles($folder, $items) {
   } finally { $zip.Dispose() }
 }
 Assert-LocalEntry (Get-Item -LiteralPath $dist -Force) $project
-# Never discard an older build if the new archive hasn't finished.
+# 新归档完成前保留旧构建。
 Test-ArchivePair $dist $installer
 $stamp = Get-Item -LiteralPath (Join-Path $dist "$installer.version") -Force
 Assert-LocalEntry $stamp $dist
@@ -95,7 +95,7 @@ foreach ($dir in Get-ChildItem -LiteralPath $dist -Directory -Force) {
     $size = ($items | Where-Object { !$_.PSIsContainer } | Measure-Object -Property Length -Sum).Sum
     if ($Apply) {
       foreach ($item in $items) {
-        # Delete only inspected files and empty directories. Never recurse into late arrivals.
+        # 仅删除已检查的文件和空目录，禁止递归删除后来写入的内容。
         if (!$item.FullName.StartsWith($folder + [IO.Path]::DirectorySeparatorChar)) { throw 'Outside version directory' }
         if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName, $false) }
         else { [IO.File]::Delete($item.FullName) }

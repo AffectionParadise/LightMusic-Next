@@ -75,7 +75,7 @@
   margin: 0 6px 8px;
   font-size: 13px;
 }
-/* A single grid row keeps the same input and picker mounted while scrolling.
+/* 输入框和选择器共用单行网格，滚动时保持挂载。优先收缩输入框以避开音源选择器。 */
    Shrink the field first so that its right edge clears the source picker. */
 @media (height > 610px) {
   @container (width >= 500px) {
@@ -170,7 +170,7 @@
 .lookup-tabs.page-tabs button[aria-pressed='true'] {
   color: var(--fg);
 }
-/* Use the same icon width in the buttons and their offscreen measurements. */
+/* 按钮和离屏测量使用相同图标宽度。 */
 .lookup-tabs .category-icon {
   width: 19px;
   height: 19px;
@@ -514,7 +514,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   overflow: hidden;
   field-sizing: fixed;
 }
-/* Both faces occupy the same slot. Selecting a song must not move the
+/* 两种状态共用同一格。即使重试、排序和加载提示均可见，选曲也不能移动结果。 */
    results, even when retry, sort and the loading indicator are visible. */
 .search-page > .lookup-state {
   flex-wrap: nowrap;
@@ -604,7 +604,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     height: 30px;
   }
 }
-/* In a small viewport keep both metadata lines inside the 34px button row. */
+/* 小视口下两行元数据均应放入 34 像素高的按钮行。 */
 @container (max-width: 455px) {
   .search-page > .lookup-state:has(> .action-switch) {
     display: grid;
@@ -838,7 +838,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
 }
 .lookup-keyword span {
   min-width: 0;
-  /* Let edge strokes extend into the button padding without widening the chip. */
+  /* 边缘笔画伸入按钮内边距，标签不增宽。 */
   margin: -2px;
   padding: 2px;
   overflow: hidden;
@@ -910,7 +910,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   grid-template-columns: minmax(0, 1fr);
   padding-inline-end: 4px;
   overscroll-behavior: contain;
-  /* Keep the bottom row complete, including at fractional window zoom. */
+  /* 分数缩放下也保留完整底行。 */
   --step: calc(var(--keyword-height) + var(--keyword-gap));
   max-height: calc(
     round(down, clamp(2 * var(--step), 100vh - 366px, 7 * var(--step)), var(--step)) - var(--keyword-gap)
@@ -975,7 +975,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     width: 15px;
     height: 15px;
   }
-  /* The submit button already shows the search glyph at this width. */
+  /* 此宽度下提交按钮已显示搜索图标。 */
   .lookup-chrome .lookup-field > svg {
     display: none;
   }
@@ -1116,7 +1116,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
       display: none;
     }
   }
-  /* The closed picker keeps the source mark and chevron. Its menu retains
+  /* 选择器收起时保留音源标记和箭头，菜单显示完整名称及账号状态。 */
      the full names, including account status. */
   @container (width < 420px) {
     .lookup-chrome .source-picker select.station {

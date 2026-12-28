@@ -6,8 +6,7 @@ import { remoteTrack, rowsOf, obj, clean, credits } from '../../media/remote'
 import { playCount } from '../../../shared/playCount'
 import type { Local } from '../../../shared/model'
 
-// Migu sometimes supplies one aggregate ID for a whole duet. It cannot
-// identify either performer. Keep both names available for search.
+// 咪咕有时给合唱组合分配一个汇总 ID，无法定位单个演唱者，保留双方姓名供搜索。
 export function miguCredits(rows: unknown) {
   return credits(rows).flatMap(credit => credit.name.includes('、')
     ? credit.name.split('、').map(name => ({ name: name.trim(), id: '' })).filter(c => c.name)
@@ -49,7 +48,7 @@ export function miguTrack(entry: Row) {
     }
   )
 }
-// Never copy access flags, response URLs or another edition's identifiers.
+// 禁止复制访问标志、响应地址或其他版本的标识。
 export function completeMiguTrack(track: Local, row: Row) {
   const remote = track.remote
   if (

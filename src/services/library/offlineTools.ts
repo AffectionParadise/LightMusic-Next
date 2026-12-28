@@ -180,7 +180,7 @@ export async function speechJob(
       const cues = projectJson(JSON.parse(await read(prefix + '.json', 8388608)))
       if (cues.length) return { cues }
     } catch {
-      /* SRT remains available when full JSON is missing or invalid. */
+      /* 完整 JSON 缺失或无效时仍可用 SRT。 */
     }
     return { cues: subtitles(await read(prefix + '.srt', 4194304)) }
   })

@@ -125,8 +125,7 @@ function SeekProgress({
   function seek(v: number) {
     if (!total || readOnly || !Number.isFinite(v)) return
     const next = Math.max(0, Math.min(total, v))
-    // Keep the lyric preview and the slider at the same target until the
-    // decoder acknowledges it. Releasing the pointer must not replay the old clock.
+    // 解码器确认前歌词预览和滑块保持同一目标，松开指针不能恢复旧时钟。
     dragTo({ session, time: next, pendingFrom: time })
     send({ type: 'seek', session, time: next })
   }
@@ -184,7 +183,7 @@ function SeekProgress({
     return () => clearTimeout(timeout)
   }, [pending, dragTo])
   useEffect(() => {
-    // A short seek is already inside the tolerance before the first new tick.
+    // 短距离跳转在新时钟首次到达前可能已落在容差范围。
     if (!pending || (time === pending.pendingFrom && time !== pending.time)) return
     if (Math.abs(time - pending.time) < 0.45) dragTo(null)
   }, [time, pending, dragTo])
@@ -229,9 +228,7 @@ function SeekProgress({
           }}
           onPointerMove={(e) => {
             if (owner.current === e.pointerId) {
-              // A high-rate pointer may cross several cues between paints.
-              // Only the last sample is visible. Release commits its own
-              // exact coordinate and cancels the queued preview.
+              // 高频指针可在两帧间跨过多句，只展示末次采样。松开时按准确坐标提交并取消排队预览。
               move.current.clientX = e.clientX
               move.current.clientY = e.clientY
               if (!move.current.frame) {

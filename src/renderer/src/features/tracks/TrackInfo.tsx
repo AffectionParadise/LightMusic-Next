@@ -30,7 +30,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const origin = t.source
   const source = s.embeddedSource || s.actualSource || origin
   const quality = s.actualQuality?.split(' · ') || []
-  // A provider code in an online track's format field is not a codec.
+  // 在线曲目格式字段中的音源代码不能当作编码格式。
   const format = origin
     ? quality.find((part) => !part.includes('kbps'))
     : t.format.replace(/^\./, '').toUpperCase()

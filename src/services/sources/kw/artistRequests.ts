@@ -1,8 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Results } from '../../catalogue/catalogue'
 
-// Callers opening the same artist page share the work, not the lifetime of
-// the first caller. An abandoned request cannot publish into a new session.
+// 同一歌手页的调用方共享任务，各自独立取消，废弃请求不得向新会话发布结果。
 type Pending = { control: AbortController; task: Promise<Results>; readers: number }
 const pending = new Map<string, Pending>()
 
@@ -63,8 +62,7 @@ export async function artistRequest(
   return subscribe(key, entry, signal)
 }
 
-// Never rotate endpoints or spin on a refusal. Back off the whole artist
-// endpoint across all artists, including requests already waiting their turn.
+// 被拒时禁止轮换接口或循环重试。所有歌手及已排队请求共用该接口的退避时间。
 export function artistGate(spacing: number) {
   let next = 0
   let blocked = 0

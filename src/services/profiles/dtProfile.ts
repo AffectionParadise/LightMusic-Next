@@ -8,8 +8,7 @@ type Cursors = Map<string, { start: number; expires: number }>
 const publicCursors: Cursors = new Map()
 const privateCursors = new WeakMap<AccountClient, Cursors>()
 
-// The friendship API can return 24 entries even when limit is 30.
-// Its next_start is the only reliable boundary following a short page.
+// 关系接口请求 30 条可能只返回 24 条，短页后仅 next_start 能可靠定位下一页。
 export async function dtProfile(
   kind: 'follows' | 'fans' | 'albums',
   id: string,

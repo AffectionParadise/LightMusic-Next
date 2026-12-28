@@ -30,7 +30,7 @@ it('keeps download retries separate from normal playback and exhausts fast failu
   expect((await musicdlLinks(t, 320000, 'play', signal, true, true).next()).value).toBe(nc)
   expect(hosts[3]).toBe('musicapi.haitangw.net')
   expect(hosts).toHaveLength(9)
-  // A bare playback URL does not identify a downloadable file.
+  // 只有播放网址无法确定可下载文件。
   expect((await musicdlLinks(t, 320000, 'download', signal, true).next()).done).toBe(true)
   expect(hosts[9]).toBe('api.qijieya.cn')
 })

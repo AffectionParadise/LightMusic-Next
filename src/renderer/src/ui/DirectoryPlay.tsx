@@ -2,7 +2,7 @@ import { Btn } from './Btn'
 import { Icon } from './Controls'
 import './directoryPlay.css'
 
-// A sibling of the directory link, so opening and playing have separate hit targets.
+// 与目录链接同级，打开和播放有独立点击区域。
 export function DirectoryPlay({
   en,
   play,

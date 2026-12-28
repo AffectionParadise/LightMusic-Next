@@ -5,7 +5,7 @@ import { join } from 'node:path'
 const maxPicture = 32 * 1024 * 1024
 type Picture = { type?: string; data: Uint8Array }
 
-// Trust the image bytes, not the container's optional MIME/type field.
+// 按图片字节判断格式，容器可选类型字段可能不准。
 function imageType(data: Buffer) {
   if (data.length < 12) return
   if (data.readUIntBE(0, 3) === 0xffd8ff) return 'jpeg'
@@ -23,7 +23,7 @@ async function save(bytes: Uint8Array, dir: string) {
   if (!ext) return
   const file = createHash('sha256').update(data).digest('hex') + '.' + ext
   const path = join(dir, file)
-  // Different tracks often share a cover. Never truncate a file the player is decoding.
+  // 多首曲目可能共用封面，禁止截断播放器正在解码的文件。
   const valid = () =>
     stat(path).then(
       (info) => info.size === data.length,
@@ -42,8 +42,7 @@ async function save(bytes: Uint8Array, dir: string) {
   return 'light://cover/' + file
 }
 
-// Some M4A encoders put type 0, BMP, or an incorrect type in covr/data.
-// Only descend through the metadata path. Skip the audio payload by offset.
+// 部分 M4A 在 covr/data 中标为 0、BMP 或错误类型，仅沿元数据路径读取，按偏移跳过音频。
 async function appleCover(file: FileHandle, dir: string) {
   const header = Buffer.alloc(16)
   let budget = 4096,
@@ -80,7 +79,7 @@ async function appleCover(file: FileHandle, dir: string) {
           }
         }
       } else if (['moov', 'udta', 'meta', 'ilst', 'covr'].includes(kind)) {
-        // ISO meta is a FullBox, QuickTime also allows a plain container.
+        // ISO 的 meta 是 FullBox，QuickTime 也允许普通容器。
         if (kind === 'meta' && body + 4 <= next) {
           if ((await file.read(header, 0, 4, body)).bytesRead !== 4) return
           if (header[0] === 0 && header.readUInt32BE(0) < 8) body += 4
@@ -94,7 +93,7 @@ async function appleCover(file: FileHandle, dir: string) {
   return boxes(0, (await file.stat()).size, '', 0)
 }
 
-// A sibling image never takes priority over the audio file's own front cover.
+// 音频内嵌正面封面优先于同目录图片。
 export async function folderArtwork(path:string,dir:string){
   const before=await lstat(path)
   if(!before.isFile()||before.nlink!==1)return

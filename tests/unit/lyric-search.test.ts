@@ -77,8 +77,7 @@ it('joins excerpts to valid song IDs across four engines without writing them in
           data: { lists: [{ MixSongID: 100, SongName: '酷狗', Lyric: '<em>晚风</em>轻轻吹  月光落下来' }] }
         })
       case '/cgi-bin/musicu.fcg':
-        // Return an unrelated track first and omit one requested track. Excerpts
-        // must stay with the search hits even when the batch is sparse.
+        // 先返回无关曲目并漏掉一条请求项。即使批次稀疏，摘录仍须与搜索命中项对应。
         return Response.json({
           code: 0,
           req: {

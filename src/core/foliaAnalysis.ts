@@ -40,7 +40,7 @@ export function mixSnapshot(f: MixFeatures, whole = false): FoliaFeatures | unde
   }
 }
 
-// 3.0 s per window. Discard overlapping context to avoid duplicate onsets at seams.
+// 每窗 3 秒，丢弃重叠上下文以避免接缝重复起音。
 export const windowSamples = 132300
 export const contextSamples = 19866
 export const stemSamples = windowSamples + contextSamples * 2
@@ -50,7 +50,7 @@ export function stemWindow(pcm: Int16Array, start: number): StemInput {
   if (samples <= 0) throw Error('Window out of range')
   const left = start - contextSamples
   if (left >= 0 && left + stemSamples <= count) {
-    // A slice gives IPC a bounded backing buffer, not the full recording.
+    // 通过切片限制 IPC 缓冲区大小，避免传输整段录音。
     return { samples, pcm: pcm.slice(left * 2, (left + stemSamples) * 2) }
   }
   const out = new Int16Array(stemSamples * 2)
@@ -63,7 +63,7 @@ export function stemWindow(pcm: Int16Array, start: number): StemInput {
   return { samples, pcm: out }
 }
 
-// Classify transient energy only on the isolated drum stem. No microphone or mix FFT fallback.
+// 仅按独立鼓轨分类瞬态能量，不回退到麦克风或混音频谱。
 export function summarizeStems(drums: Float32Array, voice: Float32Array, samples: number): StemSummary {
   const result: StemSummary = { drums: [], voice: [] }
   const bands = ['kick', 'snare', 'hat'] as const
@@ -95,8 +95,7 @@ export function summarizeStems(drums: Float32Array, voice: Float32Array, samples
   return result
 }
 
-// Shared weights still require private working memory for each in-flight window.
-// Reserve 4 GiB for the rest of the app and OS, then budget 1 GiB per lane.
+// 共享权重仍需为并发窗口单独分配工作内存。为应用和系统预留 4 GiB，每路再计 1 GiB。
 export function nativeStemPlan(frames: number, cpus: number, availableBytes: number) {
   const threads = Math.max(1, Math.min(4, Math.floor(cpus / 2)))
   const memoryLanes = Math.floor(availableBytes / 1024 ** 3) - 4
@@ -105,7 +104,7 @@ export function nativeStemPlan(frames: number, cpus: number, availableBytes: num
   return { instances: 1, threads }
 }
 
-// Collect only contiguous, validated windows. Interrupted scans must never look complete.
+// 仅收集连续且通过校验的窗口，防止中断扫描误报完成。
 export class NativeStemCollector {
   private offset = 0
   private drums: DrumHit[] = []

@@ -15,8 +15,7 @@ type Reader = {
   cancelled: () => boolean
 }
 
-// Only the first, active event advances between structural revisions. Keep dates, search
-// identity and historical groups stable. Do not mutate the previous render or its menu targets.
+// 两次结构更新间仅首个活跃事件推进。保持日期、搜索标识和历史分组稳定，不改上次渲染结果或菜单目标。
 function updateClock(previous: HistorySnapshot, head: HistoryPage) {
   const { index, today } = previous
   const active = head.events[0],
@@ -65,7 +64,7 @@ function updateClock(previous: HistorySnapshot, head: HistoryPage) {
   }
 }
 
-// An offset only has meaning inside one revision. Never publish data stitched from different revisions.
+// 偏移仅在同一版本内有效，禁止拼接不同版本的数据。
 export async function readHistoryPages({
   read,
   today,
@@ -86,7 +85,7 @@ export async function readHistoryPages({
     added >= 0 &&
     common >= 0 &&
     previous.index.events[common]?.key === head.events.at(-1)?.key
-  // A clock update can change the active play without a revision bump.
+  // 更新时钟可能改变当前播放记录而不增加版本号。
   if (
     shared &&
     previous.today === today &&
@@ -131,7 +130,7 @@ export async function readHistoryPages({
       progress?.(offset, head.total)
       lastProgress = now
     }
-    // A fresh IPC page already yields to the browser. Cached tail reads need an explicit break.
+    // 新 IPC 分页会让出浏览器执行权，读取缓存尾页时须主动让出。
     if (shared && now - lastYield >= 8) {
       await new Promise((resolve) => setTimeout(resolve, 0))
       if (cancelled()) return

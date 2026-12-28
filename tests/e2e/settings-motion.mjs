@@ -69,8 +69,7 @@ try {
     await change({ uiZoomEnabled: zoom !== 1, uiZoomStep: Math.round(zoom * 100) })
     await w.waitForTimeout(250)
   }
-  // Each pair describes a trigger and its dependent setting. Segment controls
-  // specify button indices for both directions. Single entries keep their layout.
+  // 每对元素描述触发项和依赖设置，分段控件指定双向切换的按钮索引。单项保留自身布局。
   const groups = {
     appearance: [['showMotto']],
     graphics: [['reduceFeedback']],
@@ -120,7 +119,7 @@ try {
       ['memoryMonitor', 'memoryInterval']
     ]
   }
-  // Sample actual layout on each rendered frame, including the inert exit.
+  // 逐帧采样实际布局，含已停用的退场阶段。
   async function probe(key, child, index, still) {
     const result = await w.evaluate(
       async ({ key, child, index, still }) => {
@@ -250,8 +249,7 @@ try {
             assert.ok(result.frames > 1, message)
             if (result.initial) assert.ok(result.blocked, message)
           }
-          // The shorter final cards fit the viewport. Collapsing them should never
-          // reduce scrollHeight for a single frame and then restore the same extent.
+          // 较短的末尾卡片可放入视口。折叠时 scrollHeight 不应只缩小一帧又恢复。
           if (width === 1180 && ['autoRate', 'skipFailed', 'verbatimTimeline'].includes(key))
             assert.ok(result.range <= 1, message)
           checks++
@@ -260,7 +258,7 @@ try {
     }
     console.log('PASS', screen, flags, checks, 'changes')
   }
-  // Exercise real pointer and keyboard activation, not just programmatic state changes.
+  // 验证真实指针和键盘激活，不能仅用程序改状态。
   await change({ language: 'zh', reduce: false, reduceOverlays: false, reduceSettingsScroll: false })
   await size(1180, 820, 1)
   await open('downloads')
@@ -278,7 +276,7 @@ try {
   await copy.waitFor()
   await w.waitForTimeout(280)
 
-  // Reverse an active transition, then switch tabs during the next exit.
+  // 中断过渡并反向，再在下次退场期间切换标签。
   await open('playback')
   const pause = page.locator('[data-pref=smoothPause] input')
   const fade = page.locator('[data-pref=pauseFadeMs]')

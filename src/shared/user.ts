@@ -14,7 +14,7 @@ const paths: Record<string, string> = {
 export function validUserId(source: string, id: string) {
   if (!Object.hasOwn(paths, source)) return false
   if (source === 'HF' && /^singer_[1-9]\d{0,19}$/.test(id)) return true
-  // QQ Music encrypted UINs may have one or two trailing padding characters.
+  // QQ 音乐加密 UIN 末尾可能有一至两个填充字符。
   if (source === 'QQ') return id.length <= 100 && /^[\w-]+\*{0,2}$/.test(id) && !/^0+\*{0,2}$/.test(id)
   if (['HK', 'DB'].includes(source)) return /^[a-zA-Z0-9_-]{1,100}$/.test(id) && !/^0+$/.test(id)
   return /^[1-9]\d{0,19}$/.test(id)
@@ -27,7 +27,7 @@ export function userLink(source: string, id: string) {
   return paths[source] + id + suffix
 }
 
-// Persist only canonical IDs. Query strings and hash routing stay local.
+// 仅持久化规范 ID，查询串和哈希路由留在本地。
 export function userInput(input: string, source: string) {
   let raw = input.trim()
   if (source === 'HF') raw = raw.replace(/^singer:/, 'singer_')

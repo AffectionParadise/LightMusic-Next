@@ -1,4 +1,4 @@
-// Built Electron renderer and real controls. Only the catalogue IPC replies are fixtures.
+// 使用构建出的 Electron 渲染进程和真实控件，仅替换目录 IPC 应答。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -94,7 +94,7 @@ try {
           duration: 246,
           format: 'NC'
         }))
-        // A one-character link may precede or follow a longer credit, or sit next to the artist menu.
+        // 单字链接可能位于长署名前后或紧邻歌手菜单。
         for (const [i, names] of [['I', '合作歌手'], ['合作歌手', 'I'], ['I', '甲', '乙']].entries()) {
           result.songs.push({
             ...result.songs[0],
@@ -161,7 +161,7 @@ try {
         nav = rect('.detail-navigation'),
         info = rect('.playlist-summary'),
         row = rect('.tile')
-      // Ximalaya puts host recommendations above the first album.
+      // 喜马拉雅将主播推荐置于第一张专辑之上。
       const content = rect('.xm-panel, .detail-navigation ~ .kg-extras:not(:empty), .tile')
       return {
         y: el.scrollTop,
@@ -204,8 +204,7 @@ try {
   const hits = () => app.evaluate(() => globalThis.hits)
   const narrowBody = async (selector) => {
     const issues = await scroll.evaluate(async (el, selector) => {
-      // The incoming cover moves from the clicked tile. Measure the destination
-      // after that flight, before varying the available content width.
+      // 封面从点击的卡片飞入，待动画结束后测量目标位置，再调整内容区可用宽度。
       const flights = document.getAnimations().filter((animation) => animation.id === 'entity-cover')
       await Promise.allSettled(flights.map((animation) => animation.finished))
       const style = el.style.cssText
@@ -400,7 +399,7 @@ try {
       const row = scroll.locator('.profile-tabs')
       const selected = row.locator('[aria-pressed=true]')
       const outside = page.locator('.result-back').first()
-      // Give the strip enough room even on displays narrower than all English labels combined.
+      // 即使屏宽不足以并排容纳全部英文标签，也给标签条留足空间。
       const expand = async () => {
         await row.evaluate((el) => el.style.setProperty('min-width', '3000px'))
         await more.waitFor({ state: 'detached' })
@@ -451,7 +450,7 @@ try {
   await open('NC playlist')
   await resize(690, 490)
   const win = await app.browserWindow(w)
-  await w.waitForTimeout(330) // resize reapplies the saved zoom first
+  await w.waitForTimeout(330) // 调整尺寸会先重新应用保存的缩放比例。
   for (const zoom of [1.25, 1.5, 1.75, 2]) {
     await win.evaluate((b, z) => b.webContents.setZoomFactor(z), zoom)
     await w.waitForFunction((ratio) => Math.abs(devicePixelRatio - ratio) < 0.02, Number(scale) * zoom)

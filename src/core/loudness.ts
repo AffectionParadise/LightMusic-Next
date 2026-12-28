@@ -1,5 +1,4 @@
-// 48 kHz K-weighting followed by 400 ms blocks at 100 ms intervals.
-// The peak estimate is a four-phase windowed-sinc interpolation.
+// 48 kHz 下先做 K 加权，再按 100 毫秒步长取 400 毫秒块，峰值采用四相加窗 sinc 插值估计。
 export function measureAudio(channels: Float32Array[], collect?: number[]) {
   const length = channels[0]?.length
   if (!length || length < 19200 || channels.some((x) => x.length !== length) || channels.length > 2)
@@ -64,7 +63,7 @@ export function measureAudio(channels: Float32Array[], collect?: number[]) {
     wave: Array.from(envelope, (x) => Math.round(Math.min(1, x / peak) * 100))
   }
 }
-// Apply the relative gate only after pooling all absolute-gated blocks.
+// 汇总所有通过绝对门限的块后才应用相对门限。
 export function integratedLoudness(blocks: number[]) {
   if (!blocks.length) throw Error('No measurable signal')
   const mean = (items: number[]) => items.reduce((a, b) => a + b, 0) / items.length

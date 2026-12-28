@@ -38,7 +38,7 @@ export const account: ProviderAccount = {
       }
     }
     if (feed !== 'likes' && feed !== 'collection') throw Error('unsupported')
-    // Public profiles may redirect to a custom alias. Never send login cookies to the alias.
+    // 公开资料可重定向到自定义别名，严禁向别名发送登录 Cookie。
     const directory = feed === 'collection'
     const html = await body(base + id + '/musicbox/' + (directory ? 'gd/' : '') + page + '.html', signal)
     if (html.match(/\bvar\s+OwnerUserID\s*=\s*([1-9]\d*)\s*;/)?.[1] !== id) throw Error('invalid')

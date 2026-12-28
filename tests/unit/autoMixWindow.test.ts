@@ -206,13 +206,13 @@ it.each(['QQ', 'NC', 'KG', 'KW', 'MG'] as const)('can analyze a complete %s spar
   await writer.write(full)
   await writer.finish(true)
   await vi.waitFor(() => expect(state.autoMix?.status).toBe('ready'))
-  // After promotion the staged ID is gone and a new session owns both edges.
+  // 接管后预备 ID 消失，新会话接管两端。
   state.handoff = undefined
   state.transitionFrom = state.session++
   sync(a)
   expect(state.autoMix).toMatchObject({ session: 43, status: 'ready', neural: true })
   expect(runMixTask).toHaveBeenCalledTimes(1)
-  // A hard restart has no continuity with the promoted stream.
+  // 完全重启与接管的流之间无连续性。
   state.transitionFrom = undefined
   state.session++
   sync(a)

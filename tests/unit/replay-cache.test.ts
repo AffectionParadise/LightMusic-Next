@@ -156,7 +156,7 @@ it('feeds a stalled decoder and the disk cache from one bounded mix input, cance
         }
       })
       if (complete) {
-        // No decoder reads until the disk cache and analysis have completed.
+        // 磁盘缓存和分析完成前解码器不读取。
         await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(true))
         expect(memory).toEqual(data)
         expect((await cache.completeFile(key, AbortSignal.timeout(3000)))?.size).toBe(data.length)
@@ -213,7 +213,7 @@ it.each(['ram:', 'disk:'])('waits for fresh repeat analysis after %s fallback qu
     await first!.finish(true)
     clock.mockReturnValue(601000)
     const pending = cache.mixInput(key, abort.signal, true)
-    // Analysis starts before Chromium requests the next rendition.
+    // 分析早于 Chromium 请求下一版本开始。
     await new Promise(resolve => setImmediate(resolve))
     expect(await cache.hit(key, null)).toBeUndefined()
     const fresh = await cache.begin(key, body(), 'MP3 · 320 kbps')

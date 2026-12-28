@@ -1,4 +1,4 @@
-// Signed 16-bit mono PCM for the isolated, muted guide tests.
+// 隔离静音指南测试使用有符号 16 位单声道 PCM。
 export function guideWave(seconds = 24) {
   const data = Buffer.alloc(44 + 44100 * 2 * seconds)
   data.write('RIFF')

@@ -112,7 +112,7 @@ export function navidrome(request: Request, signal: AbortSignal) {
   }
 }
 
-// Transport a small image only. Authenticated service URLs never enter the renderer.
+// 仅传递小图，需认证的服务网址不得进入渲染端。
 async function thumbnail(request: Request, id: string, signal: AbortSignal) {
   const response = await request('getCoverArt', { id, size: '96' }, signal)
   const bytes = await responseBytes(response, 128 * 1024)
@@ -129,8 +129,7 @@ const stamp = (ms: number) => {
 }
 const words = (v: unknown) => typeof v === 'string' ? v.replace(/[\r\n\0]/g, ' ') : ''
 
-// OpenSubsonic songLyrics v1/v2 uses milliseconds. Keep separate translation
-// lines and choose the main agent when several cue lines share an index.
+// OpenSubsonic 的 songLyrics v1/v2 以毫秒计时。保留独立翻译行，多行共用索引时选主唱。
 export function structuredLyrics(input: unknown): Pick<ImportedSong, 'lyric' | 'translation'> {
   const candidates = list(input).slice(0, 32).map(row => {
     const offset = finite(row.offset) ? row.offset : 0

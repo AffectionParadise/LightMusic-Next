@@ -68,14 +68,13 @@ async function requestOriginal(fetch: Transport, stop: AbortSignal) {
       }
       if (offset === ddcSize && verified(bytes)) return bytes
     } catch {
-      /* Both fixed endpoints must return the exact pinned file. */
+      /* 两个固定端点均须返回与指定版本完全相同的文件。 */
     }
   }
   return null
 }
 
-// Only a byte-for-byte match to the published snapshot reaches SQLite.
-// Open our own exclusively created private copy, not an arbitrary file path.
+// 仅逐字节匹配已发布快照的数据可交给 SQLite。打开自行独占创建的私有副本，不接受任意文件路径。
 async function unpack(dir: string, bytes: Uint8Array, install: boolean, signal?: AbortSignal) {
   if (!verified(bytes)) throw Error('Invalid DDC source')
   const { DatabaseSync } = await import('node:sqlite')
@@ -150,7 +149,7 @@ export function ddcService(profile: string, fetch: Transport) {
         const entry = personal(item.name, item.text)
         if (customFile(entry.id) === path) custom.set(entry.id, entry)
       } catch {
-        /* A damaged local file must not disable other devices. */
+        /* 单个本地文件损坏不得禁用其他设备。 */
       }
     }
     loaded = true

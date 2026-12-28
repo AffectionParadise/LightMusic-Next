@@ -2,8 +2,7 @@ import { queueKeys, queuePositions, type Entry } from '../../../../core/queue'
 import type { State } from '../../../../shared/model'
 import { parseQueue, queueMatcher, queueTextSearch } from '../commands/commandSyntax'
 
-// Keep the mini player's current → upcoming → remaining order. Duplicate
-// recordings have distinct occurrence keys, even after filtering or a move.
+// 保持当前、即将播放、剩余的顺序。同一录音的重复项在筛选和移动后仍有独立位置键。
 export function miniQueueOrder(queue: Entry[], current: string, upcoming?: readonly string[]) {
   const positions = queuePositions(queue)
   const order = new Set<string>()
@@ -24,7 +23,7 @@ export function miniQueueSearch(order: ReturnType<typeof miniQueueOrder>, tracks
     const parsed = parseQueue(query)
     if (parsed.invalid || parsed.action) return []
     if (/^#\d+$/.test(parsed.query)) {
-      // # refers to the number shown in the unfiltered mini queue.
+      // 井号指未筛选迷你队列中显示的序号。
       const index = Number(parsed.query.slice(1)) - 1
       if (!entries[index]) return []
       const track = trackAt(index)

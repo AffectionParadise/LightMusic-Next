@@ -1,4 +1,4 @@
-// Opt-in KG hot chart, including the search page with suggestions disabled.
+// 按需验证酷狗热榜，含禁用建议后的搜索页。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

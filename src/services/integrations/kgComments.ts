@@ -60,8 +60,7 @@ export async function kgCommentPage(
   signal.throwIfAborted()
   client.signal.throwIfAborted()
   if (kind === 'playlist') verifyPlaylistComments(r, resolved)
-  // A successful empty page can omit list altogether. Missing counts and
-  // provider failures must still leave the menu badge blank.
+  // 成功的空页可省略 list。缺少计数或来源失败时菜单徽标留空。
   const empty = r.list == null && (r.count === 0 || r.count === '0')
   const failed = [r.err_code, r.error_code, r.errcode].some(code => code != null && code !== 0 && code !== '0')
   if (r.status !== 1 || failed || (!empty && !Array.isArray(r.list)))
@@ -85,8 +84,7 @@ export async function kgCommentPage(
   return { list: rows, count: r.count, childrenid, code }
 }
 
-// MakcRe/KuGouMusicApi module/_comment.js. Re-resolve the pool and parent
-// from the authenticated page. The renderer cannot supply an author or pool.
+// 参考 MakcRe/KuGouMusicApi 的 module/_comment.js，从已登录页面重新解析评论池和父评论，禁止渲染进程指定作者或评论池。
 export const comment: NonNullable<ProviderAccount['comment']> = async (client, user, q) => {
   const { mid, userid, token, dfid = '-' } = kugouSession(client)
   const { song, kind = 'song', action, comment: cid } = q

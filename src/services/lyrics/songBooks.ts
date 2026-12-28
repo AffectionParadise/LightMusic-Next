@@ -22,7 +22,7 @@ export function plainBook(body: string): LyricsData {
   return { lyric }
 }
 
-// Never load arbitrary RTF objects or expose style tables as lyrics.
+// 禁止加载任意 RTF 对象或把样式表当作歌词。
 export function rtfText(raw: string) {
   if (!raw.trimStart().startsWith('{\\rtf')) return raw
   const chars: string[] = [],
@@ -265,8 +265,7 @@ export function bookText(raw: string, ext: string, title = ''): LyricsData | und
 export function bookBinary(b: Buffer, ext: string) {
   const parts: string[] = []
   if (ext === 'pro' && b.includes(Buffer.from('{\\rtf')) && (b.includes(0) || b[0] === 106 || b[0] < 32)) {
-    // Presentation.cues → actions → slide → presentation → base_slide
-    // → elements → element → text → rtf_data.
+    // 按以下层级定位富文本内容。Presentation.cues → actions → slide → presentation → base_slide → elements → element → text → rtf_data。
     let payloads: Buffer[] = [b]
     for (const id of [13, 5, 23, 2, 1, 1, 1, 13, 5]) payloads = payloads.flatMap((p) => fields(p).all(id))
     return plainBook(payloads.map((p) => rtfText(p.toString())).join('\n'))

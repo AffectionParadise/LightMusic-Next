@@ -1,6 +1,4 @@
-// Independent controls for the public Lyrics Motion 1.5.3 feature set.
-// The values saved by the first LightMusic version (including numeric presets)
-// remain valid. Preview selectors never write to the rotation checkboxes.
+// 独立实现 Lyrics Motion 1.5.3 公开控件，兼容轻音初版数值预设。预览选择不改动轮换选项。
 import { choice, label } from './kinetic.mjs'
 
 const names = (zh, en) => zh.split(' ').map((text, i) => [String(i), text, en.split('|')[i]])

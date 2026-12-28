@@ -1,4 +1,4 @@
-// Probe real Windows layer flags without activating or exposing a test window.
+// 检查真实 Windows 层级标志，不激活或显示测试窗口。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -15,10 +15,8 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-layers-'))
 const user = koffi.load('user32.dll')
 const style = user.func('int32 __stdcall GetWindowLongW(uintptr_t, int32)')
 const entry = join(profile.path, 'layers.cjs')
-// The normal hidden-window fixture disables actual topmost behavior. Keep
-// the application's layer policy here and isolate only focus, opacity and input.
-// Limit the foreground input to our own transparent witness. Every window
-// still has a real HWND and participates in the native z-order.
+// 常规隐藏窗口样本会禁用真实置顶。这里保留应用层级策略，只隔离焦点、透明度和输入。
+// 前台输入仅限自有透明观测窗。所有窗口均有真实 HWND 并参与原生层叠。
 function isolate(app, ffi) {
   globalThis.focuses = []
   globalThis.activations = []
@@ -29,8 +27,7 @@ function isolate(app, ffi) {
       const func = lib.func
       lib.func = (...args) => {
         const call = func.apply(lib, args)
-        // Simulate the display topology and shell classes. Keep real HWNDs, layer
-        // operations, visibility and events, including for windows on the left.
+        // 模拟显示拓扑和系统窗口类。保留真实 HWND、层级操作、可见性及事件，含左侧屏幕的窗口。
         const signature = String(args[0])
         if (signature.includes('GetClassNameW'))
           return (h, buf, n) => {
@@ -166,7 +163,7 @@ try {
   const desk = await windowFor(() => send({ type: 'desktop' }), '.desk-reading')
   const strip = await windowFor(() => send({ type: 'island' }), '[data-mode=strip]')
   const card = await windowFor(() => strip.locator('[data-action=expand]').click(), '[data-mode=wide]')
-  // Switch away after the request, before the first mini frame is ready.
+  // 发出请求后，在首个迷你帧就绪前切走。
   await app.evaluate(({ app, BrowserWindow }) => {
     const handle = (role) =>
       BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#' + role)).testHandle

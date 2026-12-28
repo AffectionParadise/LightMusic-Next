@@ -347,7 +347,7 @@ function draw() {
   const autoX = clamp(barBox.x, W - w)
   const above = barBox.y - 10,
     below = h - barBox.y - 50
-  // A short workspace must not move the strip when a portrait card opens.
+  // 纵向卡片展开时，即使工作区很矮也保持条带位置。
   const cardHeld = move?.kind === 'card' && move.active
   if (cardHeld) ch = move.box.h
   else if (!pin && Math.max(barBox.x, W - barBox.x - 348) < w + 10)
@@ -362,7 +362,7 @@ function draw() {
     h: ch
   }
   if (move?.active && move.kind === 'card' && !layout.lock) cardBox = move.box
-  // When the two rectangles collide, move only the displayed copy of the other surface.
+  // 两个矩形相交时只移动另一界面的显示副本。
   const a = barBox,
     b = cardBox
   if (

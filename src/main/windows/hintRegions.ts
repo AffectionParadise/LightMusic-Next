@@ -1,19 +1,16 @@
 import { screen, type BrowserWindow } from 'electron'
 import { visibleRegions } from '../../shared/hintRegions'
 
-// Multiple open windows share the same display topology. Subscribe once
-// and detach the screen handlers when the last surface closes.
+// 多个窗口共用显示器拓扑，仅订阅一次，在最后一个界面关闭后解除屏幕监听。
 const observers = new Set<() => void>()
 const refreshAll = () => {
   for (const update of observers) update()
 }
 
-// Renderer-only clipping cannot distinguish a display seam from a gap
-// between offset monitors. Keep topology in main, relative edges in preload.
+// 仅靠渲染端裁剪无法区分屏幕接缝与错位屏幕间的空隙。主进程维护拓扑，预加载维护相对边缘。
 export function attachHintRegions(win: BrowserWindow) {
-  // A covered WebView can miss the last mouseleave. Notify Chromium
-  // itself so both :hover and JS previews retire without changing focus,
-  // moving the system pointer or synthesizing a click.
+  // 被遮挡的 WebView 可能漏掉最后一次 mouseleave。直接通知 Chromium，使悬停样式和脚本预览均退出，
+  // 不改变焦点、移动系统指针或模拟点击。
   const web = win.webContents
   function leave() {
     if (!win.isDestroyed() && !web.isDestroyed())
@@ -33,8 +30,7 @@ export function attachHintRegions(win: BrowserWindow) {
     const next = win.getContentBounds()
     if (bounds.x !== next.x || bounds.y !== next.y || bounds.width !== next.width || bounds.height !== next.height) {
       bounds = next
-      // During native drags events can stop at a display seam. Use DIP
-      // coordinates throughout and don't interrupt a drag inside the window.
+      // 原生拖动在屏幕接缝处可能停止发送事件。全程使用 DIP 坐标，窗口内部拖动不中断。
       const { x, y } = screen.getCursorScreenPoint()
       if (x < next.x || y < next.y || x >= next.x + next.width || y >= next.y + next.height) leave()
     }

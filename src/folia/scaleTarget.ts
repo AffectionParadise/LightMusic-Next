@@ -1,5 +1,4 @@
-// These bundled visualizers lay out their own fixed artwork. The LIZI bridge
-// and four standalone renderers draw neither host subtitles nor scaled glyphs.
+// 这些可视化组件自行排版固定图像。LIZI 桥和四个独立渲染器均不绘制宿主字幕或缩放字形。
 const fixed = new Set(['zichao', 'pixel-journey', 'candy-flight', 'huayu'])
 const secondary = new Set([
   'cinerama', 'letterpress', 'moonfall', 'sandglint', 'signal-channel', 'sweet-lyrics',

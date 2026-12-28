@@ -1,5 +1,5 @@
-// Original diagnostic phrases only. Times and explicit word intervals are milliseconds.
-// A sample describes the fields to preserve, not a claim that an entire dialect is supported.
+// 仅使用原创诊断短句，时间和明确给出的逐字区间均以毫秒为单位。
+// 每个样本标明须保留的字段，不能据此断言已支持该格式的所有变体。
 import { zipSync } from 'fflate'
 export const cases = [],
   tags = []
@@ -119,7 +119,7 @@ sample('QQ QRC 明文', 'qrc', qrc, sung, true)
 sample('酷狗 KRC 明文', 'krc', krc, sung, true)
 sample('酷我 LRCX', 'lrcx', '[00:01]<400,-400>山<1000,-200>风', sung, true)
 sample('咪咕 MRC 明文', 'mrc', qrc, sung, true)
-// The line lasts longer than the final syllable. Its declared end is independently observable.
+// 整行持续到末音节结束之后，可独立核对声明的行结束时间。
 for (const [ext, value] of [
   ['qrc', qrc],
   ['krc', krc],
@@ -532,7 +532,7 @@ sample(
   concat('RIFF', [12 + mid.length, 0, 0, 0], 'RMIDdata', [mid.length, 0, 0, 0], mid)
 )
 
-// Minimal audio frames/tags, with no external media, provider code or credentials.
+// 最小音频帧和标签，不使用外部媒体、来源代码或凭据。
 const audio = Buffer.concat(Array.from({ length: 6 }, () => concat(hex('fffb9000'), Buffer.alloc(413))))
 function tag(name, body, expected, ext = 'mp3') {
   tags.push({ name, ext, body, expected })
@@ -592,7 +592,7 @@ tag(
   at('Sky\nSea', [1000, 2000])
 )
 
-// Metadata-only ISO BMFF and silent PCM with ID3. These test tag reading, not playback.
+// 仅含元数据的 ISO BMFF 和带 ID3 的静音 PCM，用来验证标签读取，不测试播放。
 function atom(kind, ...data) {
   const value = concat(Buffer.from(kind, 'latin1'), ...data)
   const size = Buffer.alloc(4)

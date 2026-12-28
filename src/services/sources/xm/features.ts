@@ -127,8 +127,7 @@ async function home({ term, page, signal }: Context): Promise<Results> {
   )
   return { ...albums(soar ? active.soar : active.albumList), xm: { groups }, more: false }
 }
-// Reuse only completed, validated directories. In-flight requests are owned
-// by their view and can be aborted when the user changes category.
+// 仅复用已完成且通过验证的目录。进行中的请求归所属视图，切换分类时可取消。
 const menus = new Map<string, { until: number; options: XmOption[] }>()
 async function menu(id: string, signal: AbortSignal, read: () => Promise<XmOption[]>) {
   const hit = menus.get(id)
@@ -188,8 +187,7 @@ async function category({ term, page, signal }: Context) {
     child ? topics(id, signal) : optional(signal, (s) => topics(id, s))
   ])
   const groups = [choices('分类', 'Category', id, cats || [])]
-  // Legacy channel links used a different ID space. Only accept labels
-  // present in this category, never substitute an unrelated search.
+  // 旧频道链接使用不同 ID 空间，仅接受当前分类已有标签，禁止替换成无关搜索。
   const selected = child && options?.find((o) => (title ? o.label === title : o.term === term))
   if (child && !selected) throw Error('schema category')
   const name = selected ? selected.label : ''
@@ -211,9 +209,7 @@ async function category({ term, page, signal }: Context) {
     groups
   )
 }
-// The latest track index can be populated for "all" but return total=0
-// for every category. Use the category's actual update order, never the
-// unfiltered feed. Each public album summary identifies its latest episode.
+// 最新曲目索引可能仅“全部”有数据，各分类均返回 total=0。按分类实际更新顺序读取，每份公开专辑摘要标明最新一期。
 async function latestByAlbum(
   category: string,
   page: number,
@@ -343,7 +339,7 @@ async function hostRecommendations(uid: string, signal: AbortSignal): Promise<Re
   return { ...albums(data.ranks), more: false }
 }
 
-// Old xmHost requests can still read the homepage excerpts, without a second navigation bar.
+// 旧 xmHost 请求仍可读取首页摘要，无需第二条导航栏。
 async function host({ term, signal }: Context): Promise<Results> {
   const m = /^([1-9]\d{0,19})(?:_(pub|tracks|sub|follow|fans|rec))?$/.exec(term)
   if (!m) throw Error('id')

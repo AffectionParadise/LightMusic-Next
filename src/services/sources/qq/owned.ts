@@ -7,8 +7,7 @@ import { writableOwner } from './collections'
 type Owned = { tid: number; dirId: number; name: string }
 const control = /[\p{Cc}]/u
 
-// Bind the public tid to exactly one directory in the authenticated owner's
-// fresh list. Neither a directory number nor an owner is accepted from IPC.
+// 公开 tid 须在已认证所有者的最新列表中唯一对应一个目录，IPC 不接收目录号或所有者。
 export function owned(rows: unknown[], user: Self) {
   const found = new Map<number, Owned>()
   if (!writableOwner(user)) return found

@@ -5,8 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { convert } from '../../src/services/lyrics/captionEngine'
 import { renderScript } from '../../src/services/lyrics/ass'
 
-// Minimal self-contained Matroska file with a real CodecPrivate and a block.
-// This goes through the native demuxer, not a mock of its JSON output.
+// 最小独立 Matroska 文件，含真实 CodecPrivate 和一个数据块。通过原生解复用器处理，不模拟 JSON 输出。
 function element(tag: string, ...parts: (Buffer | string | number)[]) {
   const buf = Buffer.concat(
     parts.map((p) =>

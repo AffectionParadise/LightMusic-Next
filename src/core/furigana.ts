@@ -17,8 +17,7 @@ export function needsFurigana(line: Line, allowHan: boolean): boolean {
   )
 }
 
-// Match literal kana in the spelling against the dictionary reading. Keep a
-// compound intact, since readings like 今日 cannot be assigned kanji by kanji.
+// 将原文假名与词典读音匹配，像「今日」这样的复合词无法逐字分配读音，须保持完整。
 function annotate(token: Token, offset: number, phonetic = false): Furigana[] {
   if (!token.reading || !kanji.test(token.surface_form)) return []
   const reading = hiragana(token.reading)
@@ -87,8 +86,7 @@ export function mergeReadings(primary: Furigana[] = [], extra: Furigana[] = []) 
   return spans.length ? spans.sort((a, b) => a.start - b.start) : undefined
 }
 
-// Prefer explicit ruby, then native kana and aligned pronunciation tracks.
-// Require a complete kana match for untimed phrases, never guess offsets.
+// 优先明确注音，再用原生假名和对齐的读音轨。无计时短语须完整匹配假名，不猜偏移。
 export function sourceFurigana(line: Line, allowHan: boolean) {
   let spans = line.furigana?.map((a) => ({ ...a, reading: hiragana(a.reading) }))
   const { text, romanWords, words } = line
@@ -131,7 +129,7 @@ export function sourceFurigana(line: Line, allowHan: boolean) {
 
 export function furiganaFor(text: string, tokenize: (text: string) => Token[], allowHan: boolean) {
   const result: Furigana[] = []
-  // Preserve UTF-16 offsets, even after emoji, half-width kana or bilingual separators.
+  // 表情、半角假名和双语分隔符之后也要保留 UTF-16 偏移。
   for (const fragment of text.matchAll(/[^|｜\/／\t　（()）【】]+/gu)) {
     if (!japaneseLine(fragment[0], allowHan) || !kanji.test(fragment[0])) continue
     let cursor = 0

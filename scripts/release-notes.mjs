@@ -53,8 +53,7 @@ function chinese(line) {
   return /\p{Script=Han}/u.test(prose) && !/\bEnglish\b/i.test(prose)
 }
 
-// This part also goes into the six signed manifests. It must work from a source
-// archive without Git history, including on the publisher's offline machine.
+// 本段同时写入六份签名清单，在无 Git 历史的源码包和发布者的离线机器上均须可用。
 export function releaseSummary(version, cwd = process.cwd()) {
   const body = read(cwd, 'docs/release.md').trimEnd()
   const [first, ...lines] = body.split('\n')
@@ -96,7 +95,7 @@ function entry(commit, override) {
       !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]|https?:\/\/|[a-z]:[\\/]|@/iu.test(description),
     error
   )
-  // A Git subject is plain text, never markup, a mention or an executable workflow command.
+  // Git 标题仅作纯文本，禁止解释为标记、用户提及或工作流命令。
   const text = description
     .trim()
     .replaceAll('&', '&amp;')
@@ -143,8 +142,7 @@ export function releaseNotes(cwd = process.cwd(), final = false) {
       throw Error('发现更新的正式标签 ' + tag + '，请先核对发布范围')
   }
   check(git(cwd, 'merge-base', baseCommit, head) === baseCommit, '上一版提交不在本次构建的历史中')
-  // Topological order includes side branches and merge commits. NUL delimiters
-  // keep punctuation, pipes and non-ASCII text in the correct record.
+  // 按拓扑顺序包含旁支和合并提交，以 NUL 分隔记录，保留标点、竖线和非 ASCII 文本。
   const range = baseCommit + '..' + head
   const raw = git(
     cwd,

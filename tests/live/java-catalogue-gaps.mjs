@@ -1,12 +1,10 @@
-// Anonymous catalogue comparison. Counts reflect this run only. No media,
-// account, personal configuration or signed address goes into the output.
+// 匿名目录对比，计数仅代表本轮。输出不含媒体、账号、个人配置或签名地址。
 import { createServer } from 'vite'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { javaRoot } from '../../scripts/java-root.mjs'
 
-// List actual submit sites, including tag-specific branches. A Java method
-// can call several routes or share one with a different recommendation.
+// 列出实际提交位置，含按标签分支。Java 方法可能调用多条路由，或与其他推荐共用一路。
 if (process.argv.includes('--inventory')) {
   const root = join(javaRoot(), 'src/main/java/net/doge/sdk/service')
   const files = readdirSync(root, { recursive: true })
@@ -251,7 +249,7 @@ async function runSamples() {
       const r = await read('https://haokan.baidu.com/videoui/api/Getvideolandfeed?time=' + Date.now())
       return counts(r.data?.apiData, (t) => t.id && t.title)
     })
-    // Compare Java's two default QQ charts with Next's dedicated chart reader.
+    // 比较 Java 的两个默认 QQ 榜单与 Next 专用榜单读取器。
     for (const id of ['4', '26', '62'])
       await sample('QQ chart ' + id, async () => {
         const r = await discover('rankId', id, 1, signal(), 'QQ')

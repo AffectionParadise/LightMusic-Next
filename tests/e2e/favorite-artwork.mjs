@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Exercise the real catalogue IPC, library file, light://art and two favorite
-// layouts. Only the upstream metadata and PNG responses are synthetic.
+// 验证真实目录 IPC、曲库文件、light://art 和两种收藏布局。仅模拟上游元数据和 PNG 响应。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-favorite-art-'))
 const library = join(profile.path, 'library.json')
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }

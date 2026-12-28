@@ -29,8 +29,7 @@ function dimension() {
   return { add, result }
 }
 
-// Consume each credited track once, including tracks whose individual plays expired.
-// Only join the current library by id. Missing data remains outside the known subtotal.
+// 每首计入的曲目仅处理一次，包括播放明细过期的曲目。按标识关联当前曲库，缺失数据不计入已知小计。
 export function libraryStatistics(state: Pick<State, 'tracks' | 'lists'>, year: number) {
   const favorites = state.lists.find((list) => list.id === 'liked')
   const liked = favorites && new Set(favorites.ids)
@@ -63,7 +62,7 @@ export function libraryStatistics(state: Pick<State, 'tracks' | 'lists'>, year: 
       decades.add(String(Math.floor(released / 10) * 10), ms)
     if (typeof bpm === 'number' && Number.isFinite(bpm) && bpm > 0 && bpm <= 400)
       tempos.add(bpm < 80 ? 'low' : bpm < 100 ? '80' : bpm < 120 ? '100' : bpm < 140 ? '120' : 'high', ms)
-    // A multi-value field contributes once. Keep literal names like R&B intact.
+    // 多值字段仅计一次，保持 R&B 等名称完整。
     const raw = track.genre
     if (typeof raw === 'string' && raw) {
       let key = primaryTags.get(raw)

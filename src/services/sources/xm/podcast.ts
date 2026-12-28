@@ -20,8 +20,7 @@ type Episode = {
 type Feed = { title: string; author: string; image?: string; episodes: Map<string, Episode> }
 const recent = new Map<string, { at: number; feed: Feed }>()
 
-// Only use enclosures independently published by the station. The player never accepts a
-// feed URL or a CDN address from the library, a pasted link or another source.
+// 仅使用电台独立发布的附件，禁止从曲库、粘贴链接或其他来源接收订阅网址或 CDN 地址。
 export function parsePodcast(xml: string, album: string): Feed {
   if (
     !numeric.test(album) ||
@@ -70,8 +69,7 @@ export function parsePodcast(xml: string, album: string): Feed {
       title,
       duration,
       url: url.href,
-      // Only a full episode published for distribution, with an explicitly
-      // typed enclosure and matching station/episode IDs, is a download candidate.
+      // 仅完整公开分发、附件类型明确且电台和节目 ID 匹配的节目可作为下载候选。
       attachment:
         distributed &&
         /^no$/i.test(item.children('itunes\\:block').text().trim()) &&
@@ -115,13 +113,11 @@ async function subscription(album: string, signal: AbortSignal, refresh = false)
   return feed
 }
 
-// Remember why the album is using RSS, separately from short-lived media URLs.
-// Looking up a single episode must not switch the album to the RSS catalogue.
+// 单独记录专辑启用 RSS 的原因，与短期媒体地址分开。查询单集不能让整个专辑切到 RSS 目录。
 type FeedMode = 'restricted' | 'missing'
 const openFeeds = new Map<string, FeedMode>()
 export function podcastMode(album: string, openingCatalogue = false) {
-  // A new catalogue visit can probe the web list again. An explicit stats
-  // request is still part of the open feed and must be able to renew its RSS.
+  // 重新进入目录可再探测网页列表，已打开订阅中的显式统计请求仍须能续取 RSS。
   if (openingCatalogue && !cachedFeed(album)) openFeeds.delete(album)
   return openFeeds.get(album)
 }
@@ -149,8 +145,7 @@ export async function podcastPage(
       )
     )
   const result = playlistPage({ items: [], songs, xm: { feedCount: items.length } }, page, items.length)
-  // Forward and reverse pages have different boundaries. Keep only verified
-  // counts on the corresponding RSS episode, expiring with that feed.
+  // 正反序页边界不同，仅保留对应 RSS 节目的已核实计数，与该订阅同时过期。
   if ((withStats || mode === 'missing') && songs.some((song) => song.remote?.playCount == null)) {
     await addEpisodeStats(result, album, signal)
     signal.throwIfAborted()
@@ -243,13 +238,11 @@ export async function publicEpisode(
     throw error
   })
   const entry = feed?.episodes.get(id)
-  // Only an independently verified free sound may use the website player.
-  // Failed identity checks and access errors never become a player request.
+  // 仅独立核实免费的声音可用网页播放器，身份检查失败或访问异常时禁止发起播放请求。
   if (!entry) throw new NotAvailable(download ? 'podcast' : 'xm-player')
   if (!close(entry.duration)) throw new NotAvailable('podcast')
   if (download) {
-    // RSS length can describe the source upload, while the CDN serves
-    // a transcoded enclosure. Check the actual audio track and duration.
+    // RSS 长度可能描述原始上传文件，CDN 实际提供转码附件，须核验真实音轨和时长。
     if (
       !entry.attachment ||
       Math.abs(duration - entry.duration) > 3 ||

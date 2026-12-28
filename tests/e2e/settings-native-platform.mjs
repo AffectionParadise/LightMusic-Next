@@ -1,5 +1,4 @@
-// Opt-in. Non-musical signals and a cat sound, no account or substitute URL.
-// Full-scale tone: never launch without --mute-audio. Never export the recording.
+// 显式启用。仅用非音乐信号和猫叫，不登录或换用替代网址。含满幅音调，必须传 --mute-audio，严禁导出录音。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, mkdirSync, readdirSync, writeFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -57,8 +56,7 @@ delete env.ELECTRON_RUN_AS_NODE
 const start = () => electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 let app = await start()
 verification: try {
-  // The official Missevan player is a separate WebContentsView. Observe
-  // the result of the app's existing transport poll, never modify it.
+  // 猫耳官方播放器使用独立 WebContentsView。只观察应用既有播放轮询结果，禁止修改。
   await observeOfficial(app)
   const w = await app.firstWindow()
   await w.locator('main').waitFor()
@@ -135,8 +133,7 @@ verification: try {
   }
   const failure = await send({ type: 'play', ids: [t.id] })
   if (source === 'YY' && failure) {
-    // A public catalogue row may outlive the CDN file. Do not count a
-    // successful error-handling check as a playback or download result.
+    // 公开目录仍有条目时 CDN 文件可能已失效。错误处理通过不能算播放或下载成功。
     assert.ok(
       ['音悦台视频地址已失效，原播放状态已保留', '来源证书验证失败，连接已停止'].includes(failure),
       'unexpected YY failure ' + String(failure).replace(/[^\u4e00-\u9fff，。]/gu, '').slice(0, 48)
@@ -157,7 +154,7 @@ verification: try {
     audioQuality,
     requested,
     returned
-  // Keep the startup budget separate from the duration of the longer noise sample.
+  // 启动时限与较长噪声样本的播放时长分别计算。
   const polls = Math.max(400, Math.ceil((info.duration / (video ? 1 : prefs.speed) + 15) * 4))
   for (let i = 0; i < polls; i++) {
     await w.waitForTimeout(250)

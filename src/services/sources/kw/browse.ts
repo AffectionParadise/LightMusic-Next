@@ -9,7 +9,7 @@ import { radio, recommendations } from './directory'
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   if (kind === 'singers') {
-    // Only read scalar literals in the public SSR list. Never execute remote scripts.
+    // 仅从公开服务端渲染列表读取标量字面量，禁止执行远程脚本。
     const html = await body('https://www.kuwo.cn/singers', signal)
     const block = html.match(/artistList:\[([^\]]{1,180000})\]/)?.[1]
     if (!block) throw Error('schema')

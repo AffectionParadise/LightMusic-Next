@@ -4,8 +4,7 @@ import { existsSync } from 'node:fs'
 import { lstat, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { requireVault } from '../vault'
 
-// A separate, encrypted receipt lets startup skip even opening the key store
-// by default. Replacing the saved connection invalidates its receipt.
+// 独立加密回执使启动时默认无需打开密钥库，替换已保存连接后对应回执失效。
 const receipt = (blob: Buffer) => 'folia-themes-v1:' + createHash('sha256').update(blob).digest('hex')
 
 export class FoliaStartup {

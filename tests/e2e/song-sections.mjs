@@ -34,8 +34,7 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
       assert.ok(Math.abs(bounds.height - height) < 0.5)
       assert.match(await part.evaluate((el) => getComputedStyle(el).backgroundImage), /linear-gradient/)
     }
-    // Measure the rendered rail too. A correct gradient hidden behind the
-    // played fill would still pass the geometry and style assertions.
+    // 同时测量实际轨道。渐变即使被已播放填充遮住，也可能通过几何与样式断言。
     const pixels = await app.evaluate(
       ({ nativeImage }, { png, inset }) => {
         const image = nativeImage.createFromBuffer(Buffer.from(png, 'base64'))
@@ -189,8 +188,7 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   const mini = await open
   mini.setDefaultTimeout(5000)
   await mini.locator('.mini-strip').waitFor()
-  // The mini DOM is mounted before the window handoff starts. Screenshot
-  // only after the main window has yielded and the strip has fully faded in.
+  // 迷你视图的 DOM 先于窗口交接挂载。待主窗口让出且条带完全淡入后才截图。
   const host = await app.browserWindow(w)
   const deadline = Date.now() + 5000
   while (await host.evaluate((win) => win.isVisible())) {

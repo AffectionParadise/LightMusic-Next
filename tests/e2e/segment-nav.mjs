@@ -1,5 +1,5 @@
 import { recommendationTab } from './recommendation-tab.mjs'
-// Run after npm run build. Only catalogue responses are fixtures.
+// 在 npm run build 后运行，仅替换目录响应。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -131,7 +131,7 @@ try {
     })
     assert.ok(good, label + ' selection geometry')
   }
-  // A short provider list should end at the last button, even on a wide desktop.
+  // 即使桌面很宽，短来源列表也应止于最后一个按钮。
   await resize(1366)
   await station.selectOption('KW')
   await recommendationTab(w, '新歌')

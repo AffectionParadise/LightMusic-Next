@@ -1,4 +1,4 @@
-# Folia applies exact multiline transforms to the upstream renderer.
+# Folia 对上游渲染器进行精确的多行匹配和替换。
 third-party/folia/** text=auto eol=lf
 *.tar.gz -text
 *.sh text eol=lf
@@ -8,5 +8,5 @@ docs/*.blocks.json text eol=lf
 *.dll -text
 *.exe -text
 *.ico -text
-# Preserve original fonts and accompanying license text byte for byte.
+# 字体和配套许可文本按原始字节保留。
 resources/fonts/** -text

@@ -20,7 +20,7 @@ function boxDuration(buf: Buffer, header: number, length: number) {
   return (version === 1 ? Number(buf.readBigUInt64BE(pos + 4)) : buf.readUInt32BE(pos + 4)) / scale
 }
 
-// Verify each track independently. The movie duration alone can hide a truncated audio track.
+// 逐轨独立核验，单看片长可能漏掉音轨截断。
 async function checkTracks(
   file: import('node:fs/promises').FileHandle,
   start: number,
@@ -54,8 +54,7 @@ async function checkTracks(
   if (!types.has('vide') || !types.has('soun')) throw Error('incomplete')
 }
 
-// GStreamer's MP4s can have a final moov box and no duration reported
-// by the tag reader. Read the movie header without loading the mdat payload.
+// GStreamer 生成的 MP4 可能尾部含 moov 而标签读取器未报告时长。只读影片头，不加载 mdat。
 export async function movieDuration(file: string, trackSeconds?: number) {
   const handle = await open(file, 'r')
   try {
@@ -90,8 +89,7 @@ export async function movieDuration(file: string, trackSeconds?: number) {
   }
 }
 
-// Only the application fetches validated, clear VOD segments. The offline
-// tool receives fixed local filenames, never a URL, manifest or remote options.
+// 仅由应用获取已校验的明文点播分片。离线工具只接收固定本地文件名，不接收网址、清单或远程选项。
 export async function remuxVideo(root: string, dir: string, signal: AbortSignal, separate = false) {
   const { gstCommand, ffmpeg, env } = mediaRuntime(root, dir)
   const args = separate
@@ -241,8 +239,7 @@ export async function saveQiMovie(
         }
         await throttle?.(bytes.length, control)
         control.throwIfAborted()
-        // Only count fully written, validated MPEG-TS segments. A partial
-        // final write must never be included in the resumable prefix.
+        // 仅统计完整写入且校验通过的 MPEG-TS 分片，末尾部分写入不得计入可续传前缀。
         await file.writeFile(bytes)
         job.bytes += bytes.length
         const now = Date.now()

@@ -20,7 +20,7 @@ export async function testWindowStack({
   function above(top, other) {
     let current = other
     for (let i = 0; current && i < 2048; ++i) {
-      current = Number(next(current, 3)) // GW_HWNDPREV
+      current = Number(next(current, 3)) // GW_HWNDPREV 取上一个窗口。
       if (current === top) return true
     }
     return false
@@ -98,8 +98,7 @@ export async function testWindowStack({
   await delay(430)
   const covered = layers(witness)
   check(!covered.length, 'yield to fullscreen', covered)
-  // Exercise a mixed-DPI pair in physical coordinates, without modifying
-  // real outputs. The witness has a real z-order and synthetic monitor edges.
+  // 用物理坐标验证混合 DPI 双屏，不改变实际输出。观测窗使用真实层级和模拟屏幕边界。
   const left = ['pip', 'strip', 'card']
   const edges = [-1920, -120, 0, 960]
   const topology = async (target, full) => {
@@ -141,8 +140,7 @@ export async function testWindowStack({
     delete globalThis.leftPanel
   })
   await delay(310)
-  // The focus card itself fills the display. It must yield its layer
-  // without changing the user's focus-mode choice or restoring its old bounds.
+  // 专注卡片本身占满屏幕，须让出层级，同时保留用户专注模式选择且不恢复旧边界。
   await foreground(handles.card)
   await delay(330)
   const focusButton = card.locator('[data-action=focus]')
@@ -162,8 +160,7 @@ export async function testWindowStack({
     'focus-mode island yields to fullscreen',
     islandOrder()
   )
-  // Window placement can raise a previously yielded surface inside the
-  // ordinary Z band without restoring its WS_EX_TOPMOST flag.
+  // 窗口定位可能把已让位的表面在普通层级内抬高，即使未恢复 WS_EX_TOPMOST 标志。
   const position = user.func('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
   assert.ok(position(handles.card, 0, 0, 0, 0, 0, 0x613))
   await delay(360)
@@ -188,8 +185,7 @@ export async function testWindowStack({
   await focusButton.click()
   await foreground(witness)
   await delay(350)
-  // An eventual correction alone can conceal a full frame above the
-  // other application. Also detect promotion attempts along the way.
+  // 仅看最终纠正会掩盖整帧压住其他应用的情况，还须检测过程中的提层尝试。
   await app.evaluate(({ BrowserWindow }) => {
     globalThis.promotions = []
     for (const win of BrowserWindow.getAllWindows())
@@ -225,8 +221,7 @@ export async function testWindowStack({
   const calls = await quiet()
   check(!calls.length, 'no activation on passive repair', calls)
 
-  // Simulate the shell minimizing only this test instance. Do not send
-  // Win+D to the user's desktop, change the taskbar, or activate a window.
+  // 模拟系统仅最小化本测试实例。禁止向用户桌面发送 Win+D、更改任务栏或激活窗口。
   await foreground(0)
   const positions = async () =>
     Object.fromEntries(
@@ -327,7 +322,7 @@ export async function testWindowStack({
   await app.evaluate(({ screen }) =>
     screen.emit('display-metrics-changed', {}, screen.getPrimaryDisplay(), ['workArea'])
   )
-  // Simulate Explorer dropping a reused menu's topmost bit, too.
+  // 同时模拟资源管理器清除复用菜单的置顶位。
   await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).setAlwaysOnTop(false), startTray)
   await delay(1240)
   check(!!(style(tray, -20) & 8) && (await showing()), 'active tray layer restored')
@@ -395,9 +390,8 @@ export async function testWindowStack({
       'return order ' + i
     )
   }
-  // DXGI can release a game and leave Windows without a new foreground
-  // window. Keep yielding while it covers the display, then restore even
-  // if no other application is activated.
+  // DXGI 释放游戏后 Windows 可能没有新前台窗口。游戏仍盖满显示器时保持让位，
+  // 之后即使没有激活其他应用也要恢复。
   await foreground(witness)
   await delay(330)
   await foreground(0)
@@ -410,7 +404,7 @@ export async function testWindowStack({
   await delay(360)
   check(pinned.every((k) => pin(k)), 'pins recover after interrupted fullscreen with no foreground')
   await app.evaluate(({ screen }) => globalThis.witness.setBounds(screen.getPrimaryDisplay().bounds))
-  // The active window itself can leave fullscreen, with no foreground change.
+  // 当前窗口自身可能退出全屏而前台不变。
   await foreground(witness)
   await delay(320)
   await app.evaluate(({ screen }) => {
@@ -436,8 +430,7 @@ export async function testWindowStack({
       }, before)),
     'paused video and session retained'
   )
-  // A closed mini surface must not activate the fallback player in
-  // front of another application. Only destroy our own test window.
+  // 迷你窗口关闭后不能在其他应用之前激活备用播放器，只销毁自有测试窗口。
   await quiet()
   await windows.mini.evaluate((w) => w.destroy())
   await delay(420)

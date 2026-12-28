@@ -1,8 +1,7 @@
 import type { BrowserWindow } from 'electron'
 
-// The Playwright suites launch muted players with isolated profiles. Keep
-// Chromium painting (screenshots, timers, audio meters and visibility IPC)
-// without taking focus, intercepting input or drawing on the user's desktop.
+// Playwright 用独立资料启动静音播放器。保持 Chromium 绘制，支持截图、定时器、音量计和可见性 IPC，
+// 同时不抢焦点、不拦截输入、不在用户桌面绘制。
 export const backgroundTest =
   process.env.LIGHTMUSIC_TEST_WINDOWS === 'hidden' ||
   (process.env.LIGHTMUSIC_TEST_WINDOWS !== 'visible' &&

@@ -3,8 +3,7 @@ import { legacyTags } from './legacyTags'
 import { textQuality } from '../../core/lyricText'
 import { stamp } from '../../core/neteaseLyrics'
 
-// ID3 stores either milliseconds or MPEG frame numbers. With an unknown
-// frame clock, keep the text without inventing timestamps.
+// ID3 可存毫秒或 MPEG 帧号，帧时钟未知时仅保留文字，不补造时间戳。
 export function embeddedLyrics(
   tags: ILyricsTag[] = [],
   sampleRate?: number,
@@ -28,7 +27,7 @@ export function embeddedLyrics(
       quality = score
     }
   }
-  // Native LRC may contain an offset discarded by common.lyrics.
+  // 原生 LRC 可能包含 common.lyrics 丢弃的偏移量。
   for (const text of native) offer(text)
   for (const tag of tags) {
     const frames =
@@ -84,8 +83,7 @@ export function embeddedLyrics(
   return best
 }
 
-// Flattened WM/Lyrics_Synchronised blobs, with either packed or DWORD-aligned
-// headers. Accept only a complete sequence of UTF-16LE strings and timestamps.
+// 展平的 WM/Lyrics_Synchronised 数据头可紧密排列或按 DWORD 对齐，仅接受完整的 UTF-16LE 字符串和时间戳序列。
 function synchronisedWindows(value: Uint8Array): ILyricsTag | undefined {
   if (value.length < 14 || value.length > 4000000 || value[0] !== 2 || value[1] !== 1) return
   const b = Buffer.from(value.buffer, value.byteOffset, value.byteLength)

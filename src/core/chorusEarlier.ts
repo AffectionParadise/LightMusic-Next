@@ -1,6 +1,4 @@
-// A final pair of refrains can mask a quieter first take at a
-// different delay. Test the first and last half independently against
-// BOTH renditions. Reject an instrumental pickup or a single loop.
+// 末两次副歌可能掩盖不同间隔的较弱首段。分别用两次演唱比对首段两半，排除器乐弱起和单次循环。
 export function earlierTake(
   start: number,
   end: number,
@@ -69,9 +67,7 @@ export function earlierTake(
   }
   if (!answer) return
   const { k, both, head, tail, pre, post } = answer
-  // An isolated opening quotation and two full choruses can share
-  // the same accompaniment. At a very early or irregular interval
-  // require the preceding bars to lead into both performances too.
+  // 开头独立引用与两段完整副歌可能共享伴奏。出现过早或间隔不规则时，要求前几小节也能引入这两段。
   const interval = start - k
   if ((k < n * 0.12 || interval < gap * 0.6 || interval > gap * 1.25) && answer.lead < 0.28) return
   if (

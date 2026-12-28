@@ -52,8 +52,7 @@ export function canDecodeAudio(root: string, cache: string) {
     return false
   }
 }
-// The decoder only receives a local file chosen by the main process. Do not use
-// the live player's gain, device, effects, network links or playback clock.
+// 解码器仅接收主进程选择的本地文件，禁止使用当前播放器的增益、设备、音效、网络链接或播放时钟。
 export async function* moviePcm(
   path: string,
   start: number,

@@ -1,6 +1,6 @@
 import { body, json, obj } from '../media/remote'
 
-// All paths are built by the provider. Never accept a host, URL or raw query from the renderer.
+// 路径由来源构造，禁止渲染进程指定主机、网址或原始查询串。
 export async function ncRead(path: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const value = obj(json(await body('https://music.163.com/api/' + path, signal)))
@@ -32,7 +32,7 @@ export function budget(signal: AbortSignal, ms = 2600) {
   return AbortSignal.any([signal, AbortSignal.timeout(ms)])
 }
 
-// Optional metadata cannot hide a usable parent record. Cancellation still belongs to the caller.
+// 可选元数据失败仍保留父记录，取消权归调用者。
 export async function optional<T>(signal: AbortSignal, read: (task: AbortSignal) => Promise<T>) {
   signal.throwIfAborted()
   const result = await read(budget(signal)).catch(() => undefined)

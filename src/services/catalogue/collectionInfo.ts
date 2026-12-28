@@ -96,15 +96,13 @@ function albumArtists(source: string, data: AlbumFields) {
     name, id: id && id !== '0' && validArtistId(source, id) ? id : undefined
   }))
 }
-// Metadata is optional. Never replace the requested album with a different
-// release from a provider's recommendations or an unrelated search result.
+// 元数据可缺省，禁止用推荐的其他版本或无关搜索结果替换指定专辑。
 export function withAlbum(result: Results, source: string, id: string, data: AlbumFields): Results {
   if (data.id != null && clean(data.id) !== id) throw Error('schema id')
   const first = result.songs[0]
   const name = displayText(data.name) || first?.album
   if (!name) return result
-  // Album metadata can lag behind its track endpoint, especially for
-  // brand new singles. Never display fewer tracks than are already listed.
+  // 新单曲的专辑元数据可能滞后于曲目接口，显示数量不能少于已列出的曲目。
   const reported = count(data.tracks)
   const known = count(result.total)
   const tracks =
@@ -123,7 +121,7 @@ export function withAlbum(result: Results, source: string, id: string, data: Alb
     },
     'album'
   )
-  // A track credit is not evidence of album ownership, especially on compilations.
+  // 合辑尤其不能凭单曲署名判定专辑归属。
   const artists = albumArtists(source, data)
   if (artists.length) {
     album.artists = artists

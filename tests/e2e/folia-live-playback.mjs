@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// No audio leaves the isolated renderer. A silent ending in the source is valid.
+// 音频不离开隔离渲染进程，源文件末尾允许静音。
 export async function begin(w, session) {
   await w.waitForFunction(() => window.mixInputs.some(({ el }) => !el.paused && el.duration > 12))
   await w.evaluate(async session => {
@@ -188,7 +188,7 @@ export async function controls(w, app, { session, state, send, button, wait }) {
   await send({ type: 'toggle' })
   await resumed({ target: paused, before, at }, 'Resume')
   const first = (await state()).current
-  // Change track while a new position is being inferred, then exercise the reverse direction.
+  // 推理新位置时切歌，再测试反向操作。
   await drag(0.71)
   for (const type of ['next', 'previous']) {
     const old = (await state()).session

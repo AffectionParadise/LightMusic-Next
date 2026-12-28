@@ -3,15 +3,14 @@ import type { FoliaAiTheme } from '../shared/foliaAi'
 import type { LyricSegmentEntry } from './lyricSegmentation'
 import type { State, Track } from '../shared/model'
 
-// A missing sidecar, untimed text, or a synthetic interlude is not a whole-song
-// instrumental flag. Wait for the decoder to finish and use explicit tags only.
+// 缺附属文件、无计时文本及合成间奏均不能代表整首纯音乐。解码结束后仅采信明确标签。
 export function instrumentalThemeTitle(
   song: Track | undefined,
   state: Pick<State, 'lines' | 'loadingLyrics' | 'lyricGraphic'>
 ) {
   if (!song || song.video || state.loadingLyrics !== false || state.lines.length || state.lyricGraphic ||
       !/^(?:纯音乐|純音樂|instrumental)$/i.test(song.genre?.trim() ?? '')) return ''
-  // A local display title can be a filename. Do not send that fallback as a prompt.
+  // 本地标题可能回退到文件名，不将其作为提示词发送。
   if (song.filename && !song.tagTitle?.trim() && !song.matchedFields?.includes('title')) return ''
   const title = song.title.trim()
   if (!title || /[\\/\p{Cc}]|(?:file|data|blob|mailto):|[?&](?:token|key|signature)=/iu.test(title)) return ''

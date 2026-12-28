@@ -69,7 +69,7 @@ export async function qqUser(
       page,
       signal
     )
-  // The Java public tab requests both lists. A private list must not hide a public one.
+  // Java 公开页同时请求两份列表，私有列表不能遮蔽公开列表。
   const [created, saved] = await Promise.allSettled([
     lists(id, 'created', page, signal),
     lists(id, 'saved', page, signal)

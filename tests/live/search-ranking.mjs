@@ -1,5 +1,4 @@
-// Explicit opt-in. Fetch one page per query and replay the same rows locally.
-// Never print user profiles, provider payloads, excerpts, or network addresses.
+// 显式启用。每次查询只取一页并本地重放相同行。禁止打印用户资料、来源载荷、摘录或网络地址。
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { pinyin } from 'pinyin-pro'

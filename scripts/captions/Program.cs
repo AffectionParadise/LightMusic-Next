@@ -1,4 +1,4 @@
-// A short-lived, offline conversion process. Only a local path chosen in the desktop app is accepted.
+// 短时离线转换进程，仅接收桌面应用中选定的本地路径。
 using System;
 using System.IO;
 using System.Linq;
@@ -98,8 +98,7 @@ internal static class Captions
                 if (styled) {
                     var fields = text.Split(new[] { ',' }, 9);
                     if (script != null && fields.Length == 9 && row.Start >= 0 && row.End > row.Start && row.End <= 604800000) {
-                        // Matroska stores ReadOrder,Layer followed by Style..Text;
-                        // timestamps belong to the block. Restore hard line breaks.
+                        // Matroska 在 ReadOrder、Layer 后存储 Style 到 Text，时间戳在块中。此处还原硬换行。
                         var tail = string.Join(",", fields, 2, 7).ReplaceLineEndings(@"\N");
                         script.AppendLine($"Dialogue: {fields[1]},{AssTime(row.Start)},{AssTime(row.End)},{tail}");
                         if (script.Length > 4000000) script = null;
@@ -112,8 +111,7 @@ internal static class Captions
         }
     }
 
-    // The paired Caption Inc records written by libse 5.4 are misread by its
-    // generic reader as fragments of timecodes. Only handle this exact layout.
+    // libse 5.4 的通用读取器会把自身写出的 Caption Inc 成对记录误读为时间码片段，仅处理这种确切布局。
     static bool PairedCaptions(string file, double rate)
     {
         var raw = Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(file));
@@ -138,9 +136,7 @@ internal static class Captions
         return true;
     }
 
-    // Ultech 1.30's short text packets (under eight characters) can be
-    // skipped even between two longer captions. Read complete paired records
-    // only, leaving other layouts to the registered decoder.
+    // Ultech 1.30 的短文本包（不足八字符）夹在长字幕之间也可能被跳过。只读完整配对记录，其他布局交给已注册的解码器。
     static bool PairedUltech(string file, double rate)
     {
         var data = File.ReadAllBytes(file);
@@ -203,7 +199,7 @@ internal static class Captions
         if (detected != null) Rows(sub.Paragraphs, detected.Name);
         if (tracks.Count != 0) return;
 
-        // Extra importers do not all participate in the standard text detector.
+        // 部分扩展导入器未参与标准文本检测。
         var lines = File.ReadLines(file, encoding ?? Encoding.UTF8).Take(100001).ToList();
         if (lines.Count > 100000) return;
         foreach (var parser in SubtitleFormat.GetBinaryFormats(true).Concat(SubtitleFormat.GetTextOtherFormats())) {

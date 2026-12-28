@@ -1,4 +1,4 @@
-// Stable source IDs keep the feed, official MV and follow-up routes reproducible.
+// 使用稳定来源 ID 让动态、官方 MV 及后续路由可复现。
 export async function recommendationTracks(get, source, route) {
   if (route === 'songVideo')
     return (await get('songVideosId', source === 'QQ' ? '000yg6pd41Ysc5' : '1330348068')).songs

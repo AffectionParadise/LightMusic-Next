@@ -112,7 +112,7 @@ try {
   )
   const toast = w.locator('.toast[data-kind="playback"]')
   await toast.locator('.toast-icon svg').waitFor()
-  // The first timer would have elapsed by now. The second identical error gets its own timer.
+  // 此时首个计时器本应到期，第二次相同错误应独立计时。
   await w.waitForTimeout(2100)
   const stopped = await read()
   assert.equal(stopped.playing, false)

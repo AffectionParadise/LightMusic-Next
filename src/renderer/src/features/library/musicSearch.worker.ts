@@ -4,7 +4,7 @@ import { cleanMusicText, matchesWords, musicTerms } from '../../../../core/local
 
 import { historyLookup, type HistoryDictionary } from '../../../../core/historySearch'
 
-// All expensive language conversion stays in this disposable worker.
+// 高开销语言转换均在此可释放工作线程中执行。
 let history: ReturnType<typeof historyLookup> | undefined
 let rows: string[] = [],
   aliases: string[] = [],
@@ -23,8 +23,7 @@ function alias(text: string) {
   labels.set(text, value)
   return value
 }
-// Keep phrases together for polyphonic characters. Different track numbers, dates
-// and bilingual suffixes can share the same pronunciation of each Han phrase.
+// 按完整词组处理多音字，不同曲号、日期和双语后缀可复用相同汉语词组的读音。
 function historyAlias(field: string, latin: boolean) {
   if (!/[\u3400-\u9fff]/.test(field)) return ''
   if (!latin) return cleanMusicText(simplifyChinese(field))
@@ -73,8 +72,7 @@ self.onmessage = async ({
   const match = history?.match(simplified)
   const count = history?.count ?? rows.length
   const hits: number[] = []
-  // Cold pinyin conversion costs far more than a cached substring match. Yield by elapsed
-  // time so a new query can interrupt either path without hundreds of timers on a warm index.
+  // 首次拼音转换远慢于缓存子串匹配。按耗时让出执行权，使新查询能及时中断，也避免热索引产生大量计时器。
   let lastYield = performance.now()
   for (let i = 0; i < count; i++) {
     if (i % 128 === 0 && performance.now() - lastYield >= 12) {

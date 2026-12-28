@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import './catalogueFilters.css'
 
-// Selects, segment groups and search boxes keep their own accessible names.
+// 下拉框、分段组和搜索框保留各自的无障碍名称。
 export function FilterField({
   label,
   children,

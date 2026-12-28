@@ -7,8 +7,7 @@ import { join, resolve, delimiter } from 'node:path'
 import { parseFile } from 'music-metadata'
 import assert from 'node:assert/strict'
 
-// Ignore tags added during publication. For M4A hash just the compressed
-// media payload. Keep a separate whole-file hash to expose container changes.
+// 忽略发布时添加的标签。M4A 只对压缩媒体载荷计算哈希，另存整文件哈希以识别容器变化。
 export function payloadHash(data) {
   if (data.toString('ascii', 4, 8) === 'ftyp') {
     const hash = createHash('sha256')
@@ -38,7 +37,7 @@ export function payloadHash(data) {
     start += 10 + size + (data[start + 3] === 4 && data[start + 5] & 16 ? 10 : 0)
   }
   if (data.toString('ascii', start, start + 4) === 'fLaC') {
-    // Skip only valid metadata blocks. Require STREAMINFO and at least one frame.
+    // 只跳过有效元数据块，必须存在 STREAMINFO 和至少一帧。
     start += 4
     if (start + 4 > data.length || (data[start] & 127) !== 0 || data.readUIntBE(start + 1, 3) !== 34) return
     while (start + 4 <= data.length) {
@@ -70,7 +69,7 @@ export async function audioFingerprint(path) {
   }
 }
 
-// Explicit --java-download only. Files live only in this isolated test directory.
+// 仅显式传入 --java-download 时运行，文件只存放在本隔离测试目录。
 export async function compareJavaDownloads(samples, quality) {
   const tracks = Object.values(samples)
     .flat()

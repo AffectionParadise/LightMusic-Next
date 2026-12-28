@@ -172,7 +172,7 @@ export class HomeLibrary {
         if (!keys.length) return ''
         const folia = this.view.importReport?.folia
         const selection = []
-        // Validate the complete selection before touching the first bookmark.
+        // 修改首个书签前先校验全部选中项。
         for (const key of keys) {
           const p = pending.get(key)
           if (!p) return ''
@@ -241,7 +241,7 @@ export class HomeLibrary {
         'Check the library type, URL, certificate, credentials and permissions.'
       )
     } finally {
-      // The pre-command check may have removed a device, including on a rejected command.
+      // 命令执行前的检查可能已移除设备，即使命令被拒绝。
       if (action === 'remote' && this.server) this.view.sessions = this.server.latestSessions
       this.controller = undefined
       this.view.busy = false

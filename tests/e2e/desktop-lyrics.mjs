@@ -5,8 +5,7 @@ import { join, resolve } from 'node:path'
 import { legacyLyric, lyricFormats } from '../../src/shared/lyricFiles.ts'
 import { cases } from '../fixtures/lyric-format-cases.mjs'
 
-// A renderer screenshot can contain glyphs that the OS has already clipped.
-// Record the real setShape call, including the idle strip used while locked.
+// 渲染截图可能包含已被系统裁掉的字形。记录真实 setShape 调用，含锁定时的空闲条带。
 async function watchShape(app) {
   return app.evaluateHandle(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#desktop'))
@@ -104,7 +103,7 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     await seek(39)
     await check('TTML RTL', 'مرحبا')
 
-    // Exercise the real transition between equal-width lines on opposite sides.
+    // 验证两侧等宽歌词行之间的真实过渡。
     await seek(6.4)
     await check('before transition', '云从窗前走')
     await set({ reduce: false })
@@ -137,7 +136,7 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     await set({ reduce: true })
     await desk.locator('.desktop.reduce').waitFor()
 
-    // Use the actual import command and cover every advertised format plus old LML.
+    // 用实际导入命令覆盖所有标称格式和旧版 LML。
     const surface = desk.locator('.desk-reading')
     const text = desk.locator(main + ' .desk-text')
     const position = () =>

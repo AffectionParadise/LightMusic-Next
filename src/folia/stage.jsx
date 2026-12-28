@@ -1,4 +1,4 @@
-// LightMusic host for the bundled Folia renderers (AGPL-3.0, see resources/folia/LICENSE).
+// 轻音内置 Folia 渲染器的宿主（AGPL-3.0，见 resources/folia/LICENSE）。
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
@@ -37,8 +37,7 @@ import { tuningsRegistry } from '@/mods/folium/registries/tunings'
 import activateK3 from '../../third-party/folia/mods/extensions/k3panel/client.mjs'
 import '@/index.css'
 
-// Registered effects can use their own declared storage. There is
-// no main-process bridge, provider API or filesystem in this document.
+// 已注册效果可使用各自声明的存储。此文档不提供主进程桥、音源接口或文件系统。
 const sections = new Map()
 const stores = new Map()
 async function register(mode, id, load, allowed, canChangeScene) {
@@ -68,7 +67,7 @@ async function register(mode, id, load, allowed, canChangeScene) {
       commands: { register: () => noop },
       settingsSections: {
         register: ({ settings }) => {
-          // Do not expose remote services, API keys, or background prefetch in the offline stage.
+          // 离线舞台不开放远程服务、密钥和后台预取。
           const fields =
             id === 'huajian'
               ? settings.filter((item) => ['motion', 'particles'].includes(item.key))
@@ -90,8 +89,8 @@ async function register(mode, id, load, allowed, canChangeScene) {
   return { default: Renderer }
 }
 const stages = new Map([...modules].map(([mode, args]) => [mode, lazy(() => register(mode, ...args))]))
-// K3Panel 1.0.1 calls this field params. Folia 0.8.6 names it settings.
-// The isolated stage exposes only the numeric tunings registry to this plug-in.
+// K3Panel 1.0.1 使用 params，Folia 0.8.6 使用 settings。
+// 隔离舞台仅向该插件开放数值调节注册表。
 let sonnetScope
 function registerK3() {
   activateK3({ registries: { tunings: { register(def) {
@@ -99,7 +98,7 @@ function registerK3() {
     sonnetScope = 'tuning:' + id
   } } } })
 }
-// Older LightMusic profiles expressed the vertical origin as an absolute percentage.
+// 旧版轻音配置用绝对百分比表示垂直原点。
 function motionOptions(mode, values = {}) {
   if (!mode.startsWith('mod:lyrics-motion-') || !Number.isFinite(values.offset) || values.vertical != null) return values
   const { offset, ...current } = values
@@ -119,12 +118,12 @@ function hydrate(mode, profile) {
 const currentTime = motionValue(0)
 const modHost = modPlayback(() => currentTime.get())
 const scenes = sceneHost()
-// Only a same-origin OBS browser source supplies these CSS properties.
+// 只有同源 OBS 浏览器源提供这些样式属性。
 const streamImages=(()=>{
   if(location.protocol!=='http:'||parent===window)return
   try {
     if(parent.location.origin===location.origin)return readObsCss(parent.getComputedStyle(parent.document.documentElement))
-  }catch{ /* Other embeddings keep their own assets. */ }
+  }catch{ /* 其他嵌入环境保留自己的资源。 */ }
 })()
 if(streamImages?.background){
   const stage=document.getElementById('stage')
@@ -143,10 +142,10 @@ const audioBands = {
 const modAudio = { audioPower, audioBands }
 const silentAudio = {}
 
-// Expose the committed renderer, not a requested mode still loading in Suspense.
+// 只公开已提交的渲染器，等待 Suspense 加载的模式尚未生效。
 function ActiveMode({ mode, scale }) {
   React.useLayoutEffect(() => {
-    // Keep the outgoing surface intact while the next lazy renderer loads.
+    // 新渲染器延迟加载时保留原画面。
     if (scale === undefined) return
     const root = document.getElementById('stage')
     if (scale !== 1 && scaleTarget(mode) === 'stage')
@@ -161,17 +160,13 @@ function ActiveMode({ mode, scale }) {
   return null
 }
 
-// A failed stylesheet or lazy renderer used to leave the iframe connected but
-// empty. Report a concrete state to the host so it can recreate the sandbox
-// instead of keeping a blank stage forever.
+// 样式表或渲染器加载失败会使内嵌帧保持连接却无内容。向宿主报告具体状态以便重建沙箱。
 function StageReady({ port, mode, rendered }) {
   useEffect(() => {
     let cancelled = false
     let frame = 0
     let attempts = 0
-    // Shader compilation runs on the driver's clock. Counting display frames
-    // here would allow a 240 Hz screen just 750 ms. Leave room for recovery
-    // before the parent's five-second watchdog.
+    // 着色器编译由驱动调度，若按帧计时，240 Hz 屏幕仅有 750 毫秒。需在父级五秒超时前留出恢复时间。
     const drawDeadline = performance.now() + 4200
     const check = () => {
       if (cancelled) return
@@ -289,8 +284,7 @@ function Stage({ port }) {
     const beatCursor = { index: -1 }
     const appliedSampling = samplingState()
     let applied
-    // The settings preview owns its loop. Spectrum packets can arrive at any
-    // point between frames and must never seek the preview back to the last sample.
+    // 设置预览自行循环播放，帧间到达的频谱包不能将预览拉回上次采样位置。
     const previewTime = () =>
       (position + (clock.paused ? 0 : (performance.now() - anchor) / 1000)) % clock.previewDuration
     function tick() {
@@ -307,7 +301,7 @@ function Stage({ port }) {
         : 0
       audioPower.set(Math.max(rawPower, level * 0.9))
       audioBands.bass.set(Math.max(rawBass, level))
-      // Lyric time listeners paint synchronously using this frame's power.
+      // 歌词时钟监听器同步使用本帧能量绘制。
       currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
       if (next !== lastIndex) {
@@ -349,7 +343,7 @@ function Stage({ port }) {
           ...props
         } = data.config
         relay = !!relayActivity
-        // The limiter is scoped to this sandbox, never the host UI or the audio clock.
+        // 仅限当前沙箱的帧率，不影响宿主界面和音频时钟。
         still = !!props.staticMode
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setEmbeddedRate(frameLimit, still || props.paused)
@@ -364,11 +358,9 @@ function Stage({ port }) {
           port.postMessage({ stageStatus: 'loading', mode: requested })
           renderedMode = stageMode(requested)
         }
-        // Keep the preference and its profile intact, including during
-        // parameter edits. Recheck when returning to the selected style.
+        // 编辑参数期间仍保留偏好及配置，返回所选样式时复查。
         props.requested = requested
-        // A → B → A can interrupt Suspense before B ever mounts. The old A
-        // canvas stays valid but the new selection still needs its own ack.
+        // 快速切换 A → B → A 可能在 B 挂载前打断加载。原画布仍有效，新选择也须单独确认。
         props.selection = selection
         const mode = props.mode = renderedMode
         if (props.subtitleTheme) {
@@ -410,18 +402,16 @@ function Stage({ port }) {
         setBeatFxIntensities(clockStrength, clockStrength)
         if (beatClock) {
           beginBeatFxTrack(key)
-          // Stems need a heard-time clock even on a track without beats.
+          // 没有节拍的曲目也需要可听播放时钟来同步分轨。
           setBeatFxEvents(key, clockStrength > 0 ? events : [], 'beat_this')
         } else stopBeatFx()
         beatCursor.index = -1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
-        // Config and clock messages share an ordered port. Keep this mount's
-        // timeline until the player supplies a replacement (including []).
+        // 配置和时钟共用有序端口。保留本次挂载的时间轴，直到播放器明确替换，包括传入空数组。
         props.lines ??= lines
         lines = props.lines
-        // Let the wallpaper switch as soon as the lazy renderer is ready. Keep
-        // its current canvas painted while loading, including across Folium mods.
+        // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
       } else {
@@ -518,7 +508,7 @@ function connect(event) {
   if (event.source !== parent || event.data !== 'lightmusic-stage' || !event.ports[0]) return
   window.removeEventListener('message', connect)
   const port = event.ports[0]
-  // Layout updates are independent of profile edits and playback ticks.
+  // 布局更新独立于配置编辑和播放时钟。
   port.addEventListener('message', (e) => {
     if (typeof e.data?.hintRegions !== 'string') return
     e.stopImmediatePropagation()
@@ -539,8 +529,7 @@ function connect(event) {
   }
   if (location.hash === '#controls') {
     port.onmessage = async ({ data }) => {
-      // Only the first message initializes the panel. The color picker and
-      // hint-region listeners own their respective replies after mounting.
+      // 首条消息负责初始化面板，挂载后由选色器和提示区域分别处理回复。
       port.onmessage = null
       const { mode, profile, language } = data
       try {
@@ -551,7 +540,7 @@ function connect(event) {
           'options.modVisualizerSettingsReset',
           language === 'en' ? 'Reset this group' : '重置本组参数'
         )
-        // The fixed footer already explains preview and save for every group.
+        // 固定页脚已统一说明各组的预览与保存操作。
         i18n.addResource(language, 'translation', 'options.modVisualizerSettingsDesc', '')
         hydrate(mode, profile)
         if (modules.has(mode)) await register(mode, ...modules.get(mode))

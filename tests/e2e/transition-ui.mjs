@@ -1,5 +1,4 @@
-// Use a private profile and two synthetic recordings. Observe the actual
-// signal after the app's mixer and volume controls, before the muted sink.
+// 使用独立资料和两段合成录音。采样应用混音和音量控制后、静音输出端前的真实信号。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -229,7 +228,7 @@ try {
         }
       })
       await send({ type: 'play', ids, index: 0 })
-      // Discard device latency and blocks from the preceding test before measuring.
+      // 测量前排除设备延迟和上一测试的音频块。
       await wait(async () => (await window.light.initial()).time > 0.55)
       await w.evaluate(() => {
         window.framesAudio = []
@@ -415,7 +414,7 @@ try {
           more: false
         }
       }
-      // Interactive song and artist searches use lookup. Comment cursors still use discover.
+      // 交互式歌曲与歌手搜索使用 lookup，评论游标仍用 discover。
       ipcMain.removeHandler('lookup')
       ipcMain.handle('lookup', (_event, _id, { kind, term, page, source }) => ({
         ...(kind === 'music' ? { items: [], songs: songs(page) } : catalogue(kind, term, page)),

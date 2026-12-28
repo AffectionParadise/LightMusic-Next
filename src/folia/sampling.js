@@ -1,6 +1,5 @@
-// Scoped adaptation of antialias-ssaa-msaa (ACUNGER, MIT). Called only in
-// the isolated lyric document and its opaque child scenes. No Electron APIs.
-// Keep this function self-contained for the srcdoc bootstrap.
+// 局部适配 antialias-ssaa-msaa（ACUNGER，MIT），
+// 仅在隔离歌词文档和不透明来源的子场景执行。函数须独立运行以便注入 srcdoc，不调用 Electron 接口。
 export function installSampling(ssaa, msaa, scale, smooth) {
   const root = document.documentElement
   const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
@@ -15,9 +14,7 @@ export function installSampling(ssaa, msaa, scale, smooth) {
     promote = ssaa && pixels > 0 && pixels <= budget && nativeRatio() < floor
     root.dataset.ssaa = !ssaa ? 'off' : pixels > budget ? 'budget' : promote ? 'on' : 'native'
   }
-  // Large 2D layers can be resized in-place, which resets context flags.
-  // Set quality just for the draw. Preserve nearest-neighbour art, sampled
-  // colors, small icons and any state owned by the stage.
+  // 大型二维图层原地调整尺寸会重置上下文标志，仅绘制期间设置画质。保留最近邻图像、采样颜色、小图标和舞台状态。
   const two = window.CanvasRenderingContext2D?.prototype
   const originalDraw = two?.drawImage
   function drawImage(...args) {
@@ -37,8 +34,7 @@ export function installSampling(ssaa, msaa, scale, smooth) {
     })
     window.addEventListener('resize', resize, true)
   }
-  // Changing an existing context's attributes is impossible. The host
-  // remounts just the stage on an option change, keeping the playback clock.
+  // 已有上下文的属性不可改，选项变化时只重新挂载舞台并保留播放时钟。
   function getContext(kind, options) {
     if (!['webgl', 'webgl2', 'experimental-webgl'].includes(kind)) return original.apply(this, arguments)
     const gl = original.call(this, kind, { ...options, antialias: true }) ?? original.apply(this, arguments)
@@ -58,8 +54,7 @@ export function installSampling(ssaa, msaa, scale, smooth) {
 }
 
 let release, key = '', embedded = ''
-// Keep a running stage intact while the user is editing with auto reload off.
-// Switching styles, explicit reapply and restoring defaults all reread options.
+// 关闭自动重载时编辑不干扰当前舞台。切换样式、手动重载和恢复默认均重读选项。
 export function samplingState() {
   let current, mode, revision
   return (request, target, exporting) => {

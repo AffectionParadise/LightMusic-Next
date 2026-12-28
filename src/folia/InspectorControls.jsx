@@ -12,8 +12,7 @@ export function InspectorRange({ aria, ...props }) {
   }).field
 }
 
-// The full color dialog needs room beyond the iframe. Only pass the field
-// description and validated color choices over the inspector's own port.
+// 完整选色框超出内嵌区域，只通过面板专用端口传递字段说明和校验后的颜色。
 export const ColorChannel = createContext(null)
 export function ColorField({ value, label, swatches, onChange }) {
   const port = useContext(ColorChannel)

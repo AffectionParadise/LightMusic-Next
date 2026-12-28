@@ -1,4 +1,4 @@
-// Opt-in, networked. Temporary playback cache only, no saving tracks or URLs.
+// 按需联网。只用临时播放缓存，不保存曲目或网址。
 import { calibration } from '../helpers/chorus-calibration.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -91,20 +91,19 @@ try {
     const { source, id, query } = item
     const a = sourceAdapter(source)
     try {
-      // For a fixed Migu ID the normal detail endpoint identifies the
-      // recording directly, even when keyword search times out. Apply
-      // the same duration, availability and cache checks to both paths.
+      // 关键词搜索超时时，固定咪咕 ID 仍可通过常规详情接口直接确定录音。两条路径须同样核对时长、
+      // 可用性和缓存。
       const lookup = AbortSignal.timeout(8000)
       let songs =
         source === 'MG' && ids.length
           ? miguTrack(await miguInfo(id, lookup))
           : await a.search(query, 1, lookup)
-      // Search rankings can drift. Keep the same recording by ID.
+      // 搜索排名会变化，按 ID 固定同一录音。
       if (source === 'KW' && !songs.some((s) => String(s.remote?.id) === id))
         songs = await kuwoById(id, AbortSignal.timeout(8000))
       if (source === 'NC' && !songs.some((s) => String(s.remote?.id) === id))
         songs = await byId(id, AbortSignal.timeout(8000))
-      // Match the same release. Never substitute a new top search hit.
+      // 匹配同一发行版本，禁止用新的搜索首项代替。
       for (const song of songs
         .filter((s) => String(s.remote?.id) === id && Math.abs(s.duration - item.duration) <= 2)
         .slice(0, 1)) {
@@ -149,15 +148,14 @@ try {
           const scan = scanPcm(pcm),
             audio = new ChorusAudio(scan)
           const elapsed = Date.now() - then
-          // Keep optional lyric fetches out of the full-stream measurement.
-          // A failed lyric request still permits an audio-only comparison.
+          // 可选歌词请求不计入完整音频流测量。歌词请求失败时仍允许单独比对音频。
           stage = 'lyrics'
           const lines = parseLyric((await a.lyrics(song, signal).catch(() => undefined))?.lyric ?? '')
           const candidates = lyricRepeats(lines, song.duration),
             early = estimatedChorus(candidates, audio)
           const current = interval(early[0])
           if (training) {
-            // Exclude display timing from the input to its own calibration.
+            // 校准显示时间时须从输入中排除显示时间本身。
             const raw = new ChorusAudio({ frames: scan.frames, sections: scan.anchors })
             training.collect(
               item.reference,
@@ -193,8 +191,7 @@ try {
   console.log('Verified', rows.length, '/', recordings.length)
   const missing = recordings.filter((s) => !rows.some((r) => s.source === r.source && s.id === r.id))
   if (missing.length) console.log('Unavailable', missing.map((s) => s.source + ' ' + s.id).join(', '))
-  // Track changes in the actual streams separately from changes in
-  // metadata or lyrics. Compare at the precision of the saved report.
+  // 实际音频流的变化与元数据或歌词的变化分别跟踪，按已保存报告的精度比较。
   const ms = (range) => range?.map((t) => (t === null ? null : Math.round(t * 1000))).join(',') ?? ''
   for (const field of ['reference', 'audio', 'current']) {
     const changed = rows.filter((r) => {

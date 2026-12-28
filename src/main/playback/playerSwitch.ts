@@ -2,8 +2,7 @@ import { miniFrameInterval } from '../../core/mini'
 import { backgroundTest, present } from '../windows/testWindow'
 import { screen, type BrowserWindow } from 'electron'
 
-// 0 = full player, 1 = mini. Both windows use the same clock; a reversal
-// continues at the current displacement instead of replaying the entrance.
+// 0 表示完整播放器，1 表示迷你模式。两窗共用时钟，反向时从当前位移继续，避免重播入场。
 export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (dy?: number) => void, transparent: boolean) {
   let timer: NodeJS.Timeout | undefined
   let phase = 0,
@@ -14,8 +13,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
   }
   const fade = (w: BrowserWindow, alpha: number) => {
     if (w.isDestroyed()) return
-    // Windows already composites the mini HWND per pixel. Changing its native
-    // layered alpha (especially showing it at zero) can leave the surface blank.
+    // Windows 已逐像素合成迷你窗口。改动原生分层透明度，特别是以零透明度显示，可能导致画面空白。
     if (w === mini && process.platform === 'win32') {
       if (transparent) w.webContents.send('mini-opacity', alpha)
     } else if (!backgroundTest && process.platform !== 'linux') w.setOpacity(alpha)
@@ -31,7 +29,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     phase = Number(toMini)
   }
   function paint() {
-    // Move the main surface inside its existing window, including when maximized.
+    // 主界面在原窗口内部移动，最大化时也一样。
     main.webContents.send('player-offset', -direction * 26 * phase)
     shift(direction * Math.round(44 * (1 - phase)))
     fade(main, 1 - phase)

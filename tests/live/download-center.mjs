@@ -1,4 +1,4 @@
-// Opt-in public download checks on a real Electron player. Reports contain no URLs, local paths or media.
+// 在真实 Electron 播放器上按需检查公开下载，报告不含网址、本地路径或媒体。
 import { _electron as electron } from 'playwright'
 import { createHash } from 'node:crypto'
 import {
@@ -43,7 +43,7 @@ const specs = {
   DT: ['newAlbum']
 }
 if (fallback) {
-  // A second shared release has a matching NetEase entry as well.
+  // 第二个共有发行版本也有对应的网易云条目。
   for (const [src, id] of [
     ['QQ', '0016hfoy28wyTn'],
     ['KW', '28512320']
@@ -96,8 +96,7 @@ for (const src of ['XM', 'YY']) {
     }
   }
 }
-// Save only public catalogue metadata in this disposable profile. Prefer
-// the live result when present. A different chart rank must never change IDs.
+// 临时资料仅存公开目录元数据，有在线结果时优先采用。榜单名次变化不能改变 ID。
 const pinned = new Map()
 if (fixed) {
   for (const [key, entry] of Object.entries(recordings)) {
@@ -157,8 +156,7 @@ try {
       console.log('CHECK', m[1])
     }
   })
-  // Only retain HTTP status, validator capabilities and known transport errors.
-  // Never serialize a URL, request headers, a cookie or a response body.
+  // 只保留 HTTP 状态、校验器能力和已知传输错误，禁止序列化网址、请求头、Cookie 或响应体。
   await app.evaluate(() => {
     const request = globalThis.fetch
     globalThis.downloadAudit = []

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import { dragTextarea } from '../helpers/browser-ui.mjs'
 
-// Run with node tests/e2e/appearance.mjs --lyrics and an isolated temporary library.
+// 用独立临时曲库运行 node tests/e2e/appearance.mjs --lyrics。
 export async function testLyrics({ w, send, read, snap, click }) {
   const $ = (selector) => w.locator(selector)
   const press = (key) => w.keyboard.press(key)
@@ -85,7 +85,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await press('Escape')
   assert(await list.evaluate(el => document.activeElement === el && !el.classList.contains('reading')))
   await w.waitForTimeout(1050)
-  // Exercise actual text selection and pointer capture, even across a follow timeout.
+  // 验证实际文字选择和指针捕获，含跨越跟随超时的情况。
   const rect = await row.locator('.line-body').boundingBox()
   const x = rect.x + 12,
     y = rect.y + rect.height / 2
@@ -128,7 +128,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
     await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
     await touch.detach()
   }
-  // Intercept clipboard writes only inside the temporary test renderer.
+  // 只在临时测试渲染进程内拦截剪贴板写入。
   await w.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
       value: async (text) => {
@@ -276,7 +276,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await $('.line').nth(3).dblclick()
   await at(14)
   assert.equal(await w.evaluate(() => getSelection().toString()), '')
-  // Halfway through "Wi", the wider W should still be in progress.
+  // 播放到 Wi 的一半时，较宽的 W 应尚未完成。
   await seek(42)
   await row.locator('.lyric-token').waitFor()
   const [wide, narrow] = await progress()
@@ -285,7 +285,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await click('歌词选项')
   await $('.popup-menu').getByText('罗马音').click()
   await secondary('roman').waitFor({ timeout: 15000 })
-  // Generated readings use the same mora spacing as spacedRomaji.
+  // 生成的读音沿用 spacedRomaji 的音拍间距。
   assert.equal((await secondary('roman').innerText()).toLowerCase(), 'ha ru no so ra')
   await press('Escape')
   await settings({ furigana: true })

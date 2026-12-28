@@ -2,7 +2,7 @@ import { responseBytes } from '../../media/remote'
 
 type Part = { url: string; seconds: number }
 
-// Future slots also have URLs; match the Beijing schedule, not just a nonempty field.
+// 未来时段也有网址，须按北京时间节目表匹配，不能只看字段非空。
 export function broadcastSlot(
   value: unknown,
   id: string,

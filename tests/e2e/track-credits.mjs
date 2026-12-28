@@ -1,4 +1,4 @@
-// Run after npm run build. Only the catalogue responses are stubbed.
+// 在 npm run build 后运行，仅替换目录应答。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

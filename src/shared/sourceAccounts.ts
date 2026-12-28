@@ -1,4 +1,4 @@
-// Upgrades keep a separate way to sign out of pre-existing website partitions.
+// 升级后为已有网站分区保留独立退出登录入口。
 export const upgradedWebsiteSources = ['KW', 'HK', 'GG', 'HF', 'FA'] as const
 export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI', ...upgradedWebsiteSources] as const
 export const websiteOnlySources = ['YY'] as const
@@ -90,15 +90,15 @@ export type SourceAccount = {
   temporary?: boolean
   revision: number
   name?: string
-  /** Opaque light://art handle, valid only for this signed-in session. */
+  /** 仅本次登录有效的不透明 light://art 句柄。 */
   avatar?: string
   checked?: number
   loginRetryAt?: number
-  /** The new QR session exists, but the provider has not yet delivered its image. */
+  /** 新二维码会话已建立，来源尚未返回图片。 */
   issuingQr?: boolean
-  /** The provider confirmed this challenge. The current user is still unknown. */
+  /** 来源已确认本次验证，当前用户身份仍未知。 */
   confirmedQr?: boolean
-  /** Explicit website sign-in, offered for NetEase verification or pending in a separate window. */
+  /** 显式网页登录，用于网易云验证或在独立窗口等待完成。 */
   officialLogin?: 'offered' | 'pending'
   feeds: PersonalFeed[]
   likes: boolean
@@ -140,9 +140,9 @@ export type PersonalItem = DirectoryFacts & {
   duration?: number
   cover?: string
   key: string
-  /** Opaque, scoped to a single sign-in. Never accepted as an action key. */
+  /** 仅限单次登录的不透明标识，禁止作为操作键。 */
   identity?: string
-  /** Stable local-library key for an entity represented by this account row. */
+  /** 此账号行所代表实体的稳定本地曲库键。 */
   resourceKey?: string
   profileFavorite?: boolean
   resource?: { kind: 'playlist' | 'album' | 'artist' | 'radio' | 'user' | 'rank'; id: string }
@@ -232,7 +232,7 @@ export type AccountResult = {
     | 'limit'
     | 'busy'
   page?: PersonalPage
-  /** Single-use continuation for the next page of the queue started by this account. */
+  /** 一次性续页凭据，用于该账号启动的队列下一页。 */
   continuation?: string
   preview?: SyncPreview
   completed?: number

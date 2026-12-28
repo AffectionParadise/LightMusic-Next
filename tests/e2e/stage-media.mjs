@@ -1,4 +1,4 @@
-// Windows desktop smoke test with a private profile, muted output and generated fixtures.
+// Windows 桌面冒烟测试，使用独立资料、静音输出和生成的样本。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'

@@ -13,8 +13,7 @@ import { collectionPage } from './collections'
 
 const home = 'https://www.kuwo.cn/'
 const size = 50
-// getlistbyuid returns the entire list even for rn=10. Keep one short-lived
-// snapshot per sign-in so that later pages cannot repeat the first slice.
+// 即使 rn=10，getlistbyuid 也会返回整份列表。每次登录单独短暂缓存快照，防止续页重复首段。
 async function lists(client: AccountClient, uid: string) {
   const data = await accountJson(
     client,
@@ -35,8 +34,7 @@ async function lists(client: AccountClient, uid: string) {
   let missing = 0
   let favorite: string | undefined
   for (const row of rowsOf(data.plist)) {
-    // Empty system-created favourites can have uid=0. Never turn this
-    // placeholder into a navigable list, or accept a different owner.
+    // 系统空收藏可能带 uid=0，禁止用占位值生成可跳转列表或接受其他所有者。
     if ((row.uid === 0 || row.uid === '0') && row.type === 'MYFAVORITE' && row.musicnum === 0) continue
     if (accountId(row.uid) !== uid) throw Error('changed')
     const playlist = kwId(row.id)

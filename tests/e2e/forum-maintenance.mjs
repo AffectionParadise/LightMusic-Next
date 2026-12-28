@@ -1,4 +1,4 @@
-// Search through the renderer with an isolated profile and an HTTP 200 maintenance page.
+// 在隔离资料的渲染进程中搜索，模拟 HTTP 200 维护页。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

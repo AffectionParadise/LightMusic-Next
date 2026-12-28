@@ -60,8 +60,7 @@ const move = (x, y) => app.evaluate(({ BrowserWindow }, [x, y]) => {
   BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank').setPosition(x, y)
 }, [x, y])
 const near = (actual, expected) => assert(Math.abs(actual - expected) <= 2, actual + ' ≠ ' + expected)
-// Chromium screenX includes the invisible Windows sizing border. Compare
-// Electron DIP bounds with Electron's work area on the same display instead.
+// Chromium 的 screenX 含 Windows 隐形调宽边框，改用同屏 Electron 的 DIP 边界与工作区比较。
 async function at(x, y) {
   const start = Date.now()
   let box
@@ -169,8 +168,7 @@ try {
   const level = pip.getByRole('slider', { name: '音量', exact: true })
   const musicLevel = (await state()).prefs.volume
   assert.equal(await level.inputValue(), '0.6')
-  // The focused slider uses its native 1% precision. The window shortcut
-  // steps by five points when a non-range control has focus.
+  // 聚焦的滑杆保持原生 1% 精度，非范围控件聚焦时窗口快捷键步进五个百分点。
   await level.press('ArrowDown')
   await pip.waitForFunction(() => document.querySelector('.pip-volume input').value === '0.59')
   assert.equal((await state()).prefs.videoVolume, 0.59)
@@ -195,8 +193,7 @@ try {
   const moving = await position()
   await w.waitForFunction(x => window.original.currentTime > x + 0.25, moving)
   await movingPicture()
-  // Reproduce a Chromium pause of the hidden source without toggling the
-  // player's transport. A real pause command below must still stay paused.
+  // 复现 Chromium 暂停隐藏来源，同时保持播放器控制状态不变。下方真实暂停命令仍须生效。
   await w.evaluate(() => window.original.pause())
   await w.waitForFunction(() => !window.original.paused)
   await movingPicture()
@@ -272,7 +269,7 @@ try {
   await w.locator('.video:not(.pip-away)').waitFor()
   console.log('PASS fullscreen handoff and compact library return')
 
-  // Exercise a second real video session with the project's night artwork.
+  // 用项目夜景图验证第二个真实视频会话。
   const bytes = await w.evaluate(async image => {
     const cover = new Image()
     cover.src = 'data:image/jpeg;base64,' + image
@@ -337,7 +334,7 @@ try {
   await aspect(16 / 9)
   const restored = (await geometry()).box
   for (const key of ['x', 'y', 'width', 'height']) near(restored[key], saved[key])
-  // A display configuration event can be followed by a transient shell move.
+  // 显示配置事件后可能紧跟系统的短暂位置调整。
   await app.evaluate(({ screen, BrowserWindow }) => {
     const child = BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank')
     screen.emit('display-metrics-changed', {}, screen.getDisplayMatching(child.getBounds()), ['workArea'])

@@ -1,7 +1,6 @@
 import type { ListeningReport } from '../../../../core/listening'
 
-// Never combine a play breakdown with a summary from a different read.
-// Stop retries if the user has moved on to another report.
+// 明细和概览须来自同次读取。用户切换报告后停止重试。
 export async function readReport(
   load: (details: boolean, library: boolean) => Promise<ListeningReport>,
   details: boolean,

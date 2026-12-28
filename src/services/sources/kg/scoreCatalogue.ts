@@ -47,8 +47,7 @@ async function square(position: string, selected: string, signal: AbortSignal): 
   return { ...result, more: false, kg: { collections: collections.filter((t) => t.id === selected) } }
 }
 
-// A score is not a recording. Only the mix ID can bind the catalogue item
-// to a song, and private or unavailable scores must not produce a result.
+// 曲谱仅能通过混音 ID 绑定歌曲，私有或不可用曲谱不得生成结果。
 export async function scoreCatalogue(term: string, page: number, signal: AbortSignal): Promise<Results> {
   const featured = /^pick_([234])_(0|[1-9]\d{0,8})$/.exec(term)
   if (featured) return square(featured[1], featured[2], signal)

@@ -111,7 +111,7 @@ it.runIf(process.platform === 'win32')(
     try {
       expect(parent && child).toBeTruthy()
       const api = windowsApi()
-      // Recover the exact primary monitor despite a one-pixel DIP rounding error.
+      // 即使 DIP 取整有一像素误差，也应准确还原主屏。
       const primary = { x: 0, y: 0, width: metric(0), height: metric(1) }
       expect(
         api.monitorBounds({ ...primary, width: primary.width - 1, height: primary.height + 1 })
@@ -134,7 +134,7 @@ it.runIf(process.platform === 'win32')(
       const box = Buffer.alloc(16)
       expect(read(child, box)).toBeTruthy()
       expect([0, 4, 8, 12].map((i) => box.readInt32LE(i))).toEqual([42, 60, 170, 156])
-      // Simulate a shell move and a child resize after showing the wallpaper.
+      // 显示壁纸后模拟系统移动窗口和子窗口尺寸调整。
       expect(move(parent, 0, 35, 54, 500, 400, 0x14)).toBeTruthy()
       expect(move(child, 0, 4, 2, 120, 82, 0x14)).toBeTruthy()
       expect(check()).toBe(true)

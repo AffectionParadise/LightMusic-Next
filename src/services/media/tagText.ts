@@ -1,6 +1,5 @@
 import type { Local } from '../../shared/model'
-// Some ID3 writers label GBK or UTF-8 bytes as ISO-8859-1. Require a run of
-// whole Chinese characters. Never reinterpret isolated Latin accents or Unicode.
+// 部分 ID3 写入器误将 GBK 或 UTF-8 标为 ISO-8859-1。仅在出现连续完整汉字时纠正，保留孤立拉丁重音和 Unicode 原文。
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 const gb = new TextDecoder('gb18030', { fatal: true })
 export function tagText(value: string) {
@@ -13,7 +12,7 @@ export function tagText(value: string) {
         const text = decoder.decode(b)
         if (/^\p{Script=Han}{2,}$/u.test(text)) return text
       } catch {
-        /* Leave incomplete sequences as written. */
+        /* 不完整的序列保留原样。 */
       }
     }
     return part

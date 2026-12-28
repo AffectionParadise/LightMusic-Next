@@ -11,8 +11,7 @@ function centerHit(hwnd, hit) {
   return () => hit(cx, cy)
 }
 
-// Exercise the real native windows. Power events are emitted only in the
-// isolated Electron instance; never lock or suspend the host running the test.
+// 验证真实原生窗口。只在隔离 Electron 实例内触发电源事件，禁止锁定或挂起测试主机。
 export async function testIslandTransitions({
   app,
   strip,
@@ -75,8 +74,7 @@ export async function testIslandTransitions({
       for (let i = 0; i < 10; i++)
         screen.emit('display-metrics-changed', {}, screen.getPrimaryDisplay(), ['workArea', 'bounds'])
     })
-  // Exercise the taskbar on the normal desktop before creating any
-  // fullscreen windows that could independently make Explorer retract it.
+  // 先在普通桌面检查任务栏，避免随后创建的全屏窗口让资源管理器自行收起任务栏。
   if (process.argv.includes('--autohide')) {
     await testAutoHide({ barState, initial, foreground, restored, metrics })
   }
@@ -131,7 +129,7 @@ export async function testIslandTransitions({
   const minimize = koffi.load('user32.dll').func('int __stdcall ShowWindow(intptr_t, int)')
   await scenario('desktop minimize without activation', async () => {
     await barState()
-    minimize(hwnd, 7) // SW_SHOWMINNOACTIVE, only the test strip
+    minimize(hwnd, 7) // SW_SHOWMINNOACTIVE 仅用于测试条带。
     assert.notEqual(hit(), hwnd)
     await restored('restore from native minimize')
     assert.equal(Number(foreground()), full)
@@ -146,8 +144,7 @@ export async function testIslandTransitions({
   })
   for (const cover of ['visible', 'hidden']) {
     await scenario('fullscreen transition ' + cover, async () => {
-      // Check Explorer independently, just to the right of the strip. Wait
-      // for the previous transition to finish before entering fullscreen.
+      // 在条带右侧独立检查资源管理器。待上轮过渡结束再进入全屏。
       const box = Buffer.alloc(16)
       assert.ok(koffi.load('user32.dll').func('int __stdcall GetWindowRect(intptr_t,void *)')(hwnd, box))
       const adjacent = () =>
@@ -355,8 +352,7 @@ export async function testIslandTransitions({
   assert.deepEqual(failures, [])
 }
 
-// Only requested explicitly with --transitions --autohide on a primary display
-// with a non-hidden bottom taskbar. Restore the exact original state on errors.
+// 仅当显式传入 --transitions --autohide 且主屏底部任务栏可见时执行，出错时精确恢复原状态。
 async function testAutoHide({ barState, initial, foreground, restored, metrics }) {
   const api = koffi.load('shell32.dll').func('uintptr_t __stdcall SHAppBarMessage(uint32,void *)')
   const data = Buffer.alloc(process.arch === 'ia32' ? 36 : 48)

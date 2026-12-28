@@ -2,8 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { json, obj, responseBytes } from '../media/remote'
 
-// Only these fixed Java endpoints use HTTP. Never send credentials, follow
-// redirects or use a returned address as a media URL without validation.
+// 仅这些固定 Java 端点使用 HTTP。禁止发送凭据、跟随重定向或使用未校验的媒体地址。
 async function request(
   path: string,
   query: URLSearchParams,
@@ -34,8 +33,7 @@ export async function fiveSingSearch(
   })
   const read = () => request('search.5sing.kugou.com/home/json', query, signal)
   let r = await read()
-  // This endpoint intermittently returns a page-zero envelope with no
-  // result list. A genuine empty search reports totalPages=0.
+  // 该接口偶尔返回页码为零且无列表的响应，真正的空搜索会给出 totalPages=0。
   const pending = (result: typeof r) => {
     const info = obj(result.pageInfo)
     return result.list === null && Number(info.cur) === 0 && Number(info.totalPages) > 0 && !result.data

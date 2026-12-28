@@ -32,7 +32,7 @@
   background: var(--selected);
 }
 
-/* Keep controls legible even when the draft's text and background match. */
+/* 草稿文字和背景同色时控件仍须清晰。 */
 .theme .dialog.editing-theme,
 main:has(.editing-theme) .color-picker {
   --base: #1b202b;
@@ -283,7 +283,7 @@ dialog.color-picker {
   .color-channel .lm-spinner {
     width: 110px;
   }
-  /* Keep room for a validation message without squeezing the buttons. */
+  /* 为校验消息留位，不挤压按钮。 */
   .color-actions {
     display: grid;
     grid-template-columns: 1fr auto auto;

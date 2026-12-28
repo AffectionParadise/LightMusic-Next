@@ -1,14 +1,13 @@
 import type { MouseEvent } from 'react'
 
-// Chromium dispatches click after a drag that ends inside a link.
+// 拖选在链接内结束后 Chromium 仍会派发点击。
 export function selectedTextIn(event: MouseEvent<HTMLElement>) {
   if (!event.detail || event.shiftKey || event.ctrlKey || event.metaKey) return false
   const selection = window.getSelection()
   return !!selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)
 }
 
-// Chromium normally treats a drag inside a native button as a press. Keep
-// keyboard activation and actual clicks native, but select text during a drag.
+// Chromium 通常将原生按钮内的拖动视为按下，保留原生键盘激活和真实点击，拖动时改为选取文字。
 export function selectLinkText(event: MouseEvent<HTMLButtonElement>) {
   if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return
   const button = event.currentTarget
@@ -23,7 +22,7 @@ export function selectLinkText(event: MouseEvent<HTMLButtonElement>) {
     return
   const selection = window.getSelection()
   if (!selection) return
-  // Suppress the browser's button drag, which cancels mousemove after a few pixels.
+  // 屏蔽浏览器原生按钮拖动，避免几像素后取消鼠标移动事件。
   event.preventDefault()
   button.focus({ preventScroll: true })
   selection.removeAllRanges()

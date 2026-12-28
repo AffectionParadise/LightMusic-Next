@@ -7,7 +7,7 @@ export function forumAdapter(base: SourceAdapter): SourceFactory {
     ...base,
     lyricTimeout: 10000,
     async songSections(t, signal) {
-      // A direct upload may be a different edit from the embedded recording.
+      // 直接上传的文件可能与内嵌录音剪辑不同。
       const info = await forum(t, signal)
       const inner = !info.direct && playerTrack(t, info)
       if (!inner || (inner.source !== 'KW' && inner.source !== 'NC')) return []

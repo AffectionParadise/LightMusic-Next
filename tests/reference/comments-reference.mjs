@@ -1,5 +1,5 @@
 import { javaRoot } from '../../scripts/java-root.mjs'
-// Compare matching public resources, preserving only aggregate statistics on disk.
+// 比较相互匹配的公开资源，磁盘只保存汇总统计。
 import { spawn } from 'node:child_process'
 import { createServer } from 'vite'
 import { join, delimiter } from 'node:path'

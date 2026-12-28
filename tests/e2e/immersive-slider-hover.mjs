@@ -56,7 +56,7 @@ const send = (cmd) => w.evaluate((c) => window.light.send(c), cmd)
 const set = (patch) => send({ type: 'settings', patch })
 
 async function blurAndRestore(page) {
-  // Exercise activation in the isolated WebView without focusing an OS window.
+  // 在隔离 WebView 中验证激活，无需聚焦系统窗口。
   const win = await app.browserWindow(page)
   const session = await page.context().newCDPSession(page)
   try {
@@ -105,7 +105,7 @@ try {
       selector: 'footer .seek-rail input'
     })
     const { node } = await cdp.send('DOM.describeNode', { nodeId, depth: -1, pierce: true })
-    // Read Chromium's actual UA shadow thumb. getComputedStyle(input, pseudo) returns the host style.
+    // 读取 Chromium 实际内置阴影树中的滑块。getComputedStyle(input, pseudo) 返回的是宿主样式。
     const findThumb = (n) =>
       n.attributes?.includes('thumb') ? n : n.children?.map(findThumb).find(Boolean)
     const thumb = findThumb(node.shadowRoots[0])

@@ -9,8 +9,7 @@ import { decodeFoliaCode, foliaPreferences } from './foliaPreferences'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 
-// New preference fields stay private until specifically approved here. Never
-// carry location, account, network, device or deletion settings across profiles.
+// 新增偏好默认私有，须在此明确准入。禁止跨资料传输位置、账号、网络、设备或删除设置。
 const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
   ...displayFields,
   appearance: [

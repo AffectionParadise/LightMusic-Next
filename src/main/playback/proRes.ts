@@ -6,17 +6,15 @@ import { mediaRuntime } from './mediaRuntime'
 
 type Runtime = { root: string; cache: string }
 
-// Only literal paths in a private directory reach gst-launch. Never interpolate
-// the chosen filename, user folder, track metadata or renderer strings.
+// 仅将私有目录的固定路径交给 gst-launch，禁止插入所选文件名、用户目录、曲目元数据或渲染端字符串。
 const pipeline = [
   'filesrc', 'location=source.mov', '!', 'qtdemux', 'name=src',
   'src.video_0', '!', 'queue', '!', 'avdec_qtrle', '!', 'videoconvert', 'n-threads=3', '!',
   'video/x-raw,format=A444_10LE', '!', 'avenc_prores_ks', 'profile=4444', 'alpha-bits=16', 'threads=auto',
   '!', 'video/x-prores,variant=(string)4444', '!', 'qtmux', 'name=mux', '!', 'filesink', 'location=encoded.mov'
 ]
-// The source MOV stores the entire PCM track before the video samples.
-// A shared demuxer can block on a full audio queue while the muxer waits
-// for the next video buffer. Independent readers also bound memory on long songs.
+// 源 MOV 的完整 PCM 轨位于视频采样前。共用解封装器可能在音频队列满时阻塞，而封装器仍在等待视频缓冲。
+// 独立读取也能限制长曲内存。
 const sound = ['filesrc', 'location=source.mov', '!', 'qtdemux', 'name=audio', 'audio.audio_0', '!', 'queue', '!', 'mux.']
 const decode = [
   'filesrc', 'location=encoded.mov', '!', 'qtdemux', 'name=src',
@@ -82,8 +80,7 @@ export async function proResJob(output: string, runtime: Runtime, audio: boolean
   }
 }
 
-// Advertise the encoder only after the installed stack preserves transparent,
-// translucent and opaque pixels, including the decoder and the MOV muxer.
+// 确认已装链路（含解码器及 MOV 封装器）完整保留透明、半透明和不透明像素后，才将编码器标为可用。
 export async function testProRes(runtime: Runtime) {
   let directory: string | undefined, movie: AlphaMovie | undefined
   try {

@@ -1,6 +1,4 @@
-// LightMusic's standalone Folia rendering test. The fixture and scoring rules
-// ship with the bundled renderer. The optional second pass is synchronised
-// with analysis in a separate process. No audio is passed to this frame.
+// 轻音独立渲染测试随 Folia 内置样本和评分规则，第二轮可与独立进程中的分析同步，本帧不接收音频。
 import React, { Suspense, useEffect, useState } from 'react'
 import { motionValue } from 'framer-motion'
 import Renderer from '@/components/visualizer/VisualizerRenderer'

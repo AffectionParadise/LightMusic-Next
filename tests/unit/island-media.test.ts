@@ -345,7 +345,7 @@ it('does not count paused time when the same clock returns via another player', 
   channel.select(2)
   publish({ players, track: other })
   channel.select(1)
-  // Some providers update transport state before sending a new timestamp.
+  // 部分来源先更新播放状态，再发送新时间戳。
   publish({ players, track: { ...first, playing: true, revision: 3 } })
   expect(view().time).toBe(34)
   channel.select(2)

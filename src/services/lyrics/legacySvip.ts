@@ -1,7 +1,6 @@
 import { performance } from './vocalProjects'
 
-// Read NRBF as inert records. Never resolve CLR classes, load assemblies or
-// invoke constructors. Only note and tempo members contribute to the result.
+// 只将 NRBF 当作静态记录读取，禁止解析 CLR 类、加载程序集或调用构造器，仅提取音符和速度成员。
 type Value = number | string | { ref: number }
 type Schema = { name: string; keys: string[]; types: number[] }
 type Item = { schema: Schema; values: Value[] }

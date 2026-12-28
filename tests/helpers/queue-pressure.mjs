@@ -1,5 +1,4 @@
-// Keep contention confined to this test process and its children. Run the
-// launcher on a dedicated CPU subset for repeatable pressure across machines.
+// 竞争只限于本测试进程及子进程。启动器固定使用一组处理器核心，便于跨机器复现压力。
 import { Worker } from 'node:worker_threads'
 import { once } from 'node:events'
 

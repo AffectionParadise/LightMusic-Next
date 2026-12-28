@@ -271,7 +271,7 @@ export async function otherTag(ctx: Context, key: string, p: string): Promise<Re
     return combineTagged([videos('video', ''), videos('teaparty', '')], signal)
   }
   if (key === 'VIDEO_LZ') {
-    // Java translates 24-item provider pages into 30-item result pages.
+    // 按 Java 规则将来源每页 24 项换算为每页 30 项。
     const perPage = 24,
       first = Math.floor(offset / perPage) + 1,
       skip = offset % perPage

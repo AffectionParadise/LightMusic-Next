@@ -7,7 +7,7 @@ export const hints: NonNullable<SourceAdapter['hints']> = async (kind, term, sig
   const q = encodeURIComponent(term)
   let notes: string[]
   if (kind === 'trends') {
-    // MakcRe/KuGouMusicApi module/search_hot.js. The main chart can move between tabs.
+    // 参考 MakcRe/KuGouMusicApi 的 module/search_hot.js，主榜所在标签可能变化。
     const hot = await kgCatalogue(
       '/api/v3/search/hot_tab',
       signal,

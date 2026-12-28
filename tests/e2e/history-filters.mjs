@@ -1,4 +1,4 @@
-// Run after building the desktop client. No login, real library or audio output.
+// 桌面客户端构建后运行，不登录、不用真实曲库、不输出音频。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'

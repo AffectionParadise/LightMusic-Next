@@ -52,8 +52,7 @@ export class FmRecorder {
           this.update({ phase: 'retry' })
           continue
         }
-        // Exclusive creation on the first verified segment. No empty file
-        // when cancelled during connection and never truncate another file.
+        // 首个分片验证通过才独占创建文件，连接时取消不留空文件，也不得截断其他文件。
         this.fd ??= openSync(path, 'wx', 0o600)
         let n = 0
         while (n < part.data.length) {

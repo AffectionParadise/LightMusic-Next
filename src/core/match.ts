@@ -1,7 +1,7 @@
 import { Converter } from 'opencc-js'
 import type { Track } from '../shared/model'
 
-// Each row has a marker for a version label and optional aliases valid only as the entire label.
+// 每行包含版本标签标记及可选别名，别名只匹配整条标签。
 const versions = [
   ['RADIO_EDIT', 'radio edit', ''],
   ['EXTENDED', 'extended[ -]+mix', 'extended'],
@@ -68,8 +68,7 @@ const rules = versions.map(([id, marker, alias]) => ({
   alias: alias ? new RegExp('^(?:' + alias + ')$') : undefined
 }))
 const normalize = (s: string) => s.slice(0, 1024).normalize('NFKC').toLowerCase().trim()
-// Imported and older local entries can lack an album. Missing metadata
-// must not abort title/artist matching or count as an album match.
+// 导入项和旧本地条目可能缺专辑，仍要匹配标题和艺人，但不能计作专辑匹配。
 const key = (s: string) => typeof s === 'string' ? normalize(s).replace(/[\p{Z}\p{P}\p{S}\s]+/gu, '') : ''
 const subset = (a: Set<string>, b: Set<string>) => [...a].every((v) => b.has(v))
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && subset(a, b)
@@ -189,9 +188,8 @@ function similarity(a: string, b: string) {
   }
   return 1 - row[right.length] / length
 }
-// A single can carry a lyric subtitle on one service and only the release
-// name on another. Require the full alternate title in BOTH album fields.
-// Never strip a version, soundtrack, part number, or arbitrary parenthesis.
+// 同一单曲在不同服务可能附歌词副标题或仅用发行名。两个专辑字段均须包含完整别名，
+// 保留版本、原声、分部号和括号内容。
 function releaseAlias(a: ReturnType<typeof title>, b: ReturnType<typeof title>, album: string) {
   if (!album || a.labels.size || b.labels.size || a.credits.size || b.credits.size) return false
   return !!(
@@ -206,8 +204,7 @@ export function alternateKeywords(ref: Track) {
     ? [alt.replace(/[~〜～∼\s]+/g, ' ').trim(), ref.artist.replaceAll('、', ' ')].join(' ').trim()
     : ''
 }
-// Only verify an ambiguous catalogue flag automatically for an exact recording.
-// Allow for providers rounding the same duration to different whole seconds.
+// 仅精确匹配录音时自动核实有歧义的目录标记，允许各来源对同一时长取整不同。
 type Recording = Pick<Track, 'title' | 'artist' | 'album' | 'duration'>
 export function sameRecordingCredits(ref: Recording, candidate: Recording) {
   const names = artists(ref.artist)
@@ -229,7 +226,7 @@ export function sameRecording(ref: Recording, candidate: Recording) {
     Math.abs(ref.duration - candidate.duration) <= 1
   )
 }
-// Automatic switching requires evidence for both performer and duration or an exact album match.
+// 自动切换须同时有表演者与时长证据，或专辑完全匹配。
 export function rankSources<T extends Track>(
   ref: Track,
   candidates: T[],

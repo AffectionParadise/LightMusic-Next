@@ -186,7 +186,7 @@ try {
         assert.ok(!owners.has(key), key + ' must not remain in global settings')
         const panel = w.frameLocator('.fx-parameters iframe[data-ready]')
         const row = panel.locator('.st-row:has([data-regular="' + key + '"])')
-        // Hidden Electron windows don't match :focus. Check both focus owners.
+        // 隐藏 Electron 窗口不匹配 :focus，检查两处实际焦点归属。
         await w.waitForFunction(() => document.activeElement === document.querySelector('.fx-parameters iframe[data-ready]'))
         if (key === 'fontSize' || key === 'follow')
           assert.ok(await row.locator('input[type=range]').evaluate(el => document.activeElement === el), title)
@@ -258,8 +258,7 @@ try {
   rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
 }
 
-// Use the real minimum window and a separate page zoom. Reuse the same data,
-// including dependent rows, as the settings index and deep-link checks.
+// 使用真实最小窗口并单独设置页面缩放。与设置索引和深链接检查共用数据，含依赖行。
 async function checkCompactSettings(app, w, ids, change) {
   const win = await app.browserWindow(w)
   const scale = await w.evaluate(() => devicePixelRatio)
@@ -314,7 +313,7 @@ async function checkCompactSettings(app, w, ids, change) {
   const last = panel.locator('.shortcut-entry input.hotkey').last()
   assert(await last.evaluate(async (el) => {
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
-    // Allow the preceding content-visibility rows to acquire their actual heights.
+    // 等待前方使用 content-visibility 的行取得实际高度。
     for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
     const box = el.getBoundingClientRect()
     return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el

@@ -95,7 +95,7 @@ export const account: ProviderAccount = {
       image: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'),
       async check() {
         const result = await read(client, qr + 'poll?qrcode_key=' + key)
-        // The partition receives the login cookies directly. Ignore callback URLs and refresh tokens.
+        // 登录 Cookie 由分区直接接收，忽略回调网址和刷新令牌。
         switch (result.code) {
           case 86101:
             return 'pending'
@@ -155,8 +155,7 @@ export const account: ProviderAccount = {
         throw Error('changed')
       const rows = list(data.medias, info.media_count)
       const result = media(rows, data.has_more === true, true)
-      // The service can omit slots entirely (e.g. 19 + 4 for a 24-item folder).
-      // Count only this page's gap when its own total and cursor agree.
+      // 服务可能完全省略部分位置，如 24 项目录仅返回 19 加 4 项。仅当本页总数与游标一致时计入本页缺口。
       const remaining = Number(info.media_count) - (page - 1) * 20
       if (Number.isSafeInteger(remaining) && remaining > 0 && data.has_more === (remaining > 20)) {
         result.missing += Math.max(0, Math.min(20, remaining) - rows.length)

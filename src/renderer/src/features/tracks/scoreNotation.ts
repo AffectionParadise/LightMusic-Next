@@ -1,4 +1,4 @@
-// Pitch spelling matters for movable-do. A written flat second is not a sharp first.
+// 首调唱名需要保留音名拼写，降二级与升一级不能混用。
 const letters = 'CDEFGAB'
 const scale = [0, 2, 4, 5, 7, 9, 11]
 const keys = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#']
@@ -102,8 +102,7 @@ function harmonies(measure: Element) {
   return symbols
 }
 
-// Extract one actual melody line only. Polyphonic passages and unsupported
-// rhythms stay available in the engraving instead of guessing note lengths.
+// 仅提取一条真实旋律线，复调和不支持的节奏保留原谱，不推测时值。
 export function readMelody(doc: Document): MelodyBar[] {
   const parts = Array.from(doc.querySelectorAll('score-partwise > part')).map((part) => ({
     part,
@@ -121,7 +120,7 @@ export function readMelody(doc: Document): MelodyBar[] {
     unit = 0,
     division = 0
   for (const [index, m] of Array.from(melody.querySelectorAll('measure')).entries()) {
-    // KuGou also places key and time directly under measure in piano and numbered clips.
+    // 酷狗钢琴谱和简谱片段有时将调号和拍号直接置于小节下。
     const signature = value(m, 'key > fifths')
     if (signature) fifths = Number(signature)
     beats = Number(value(m, 'time > beats') || beats)
@@ -143,7 +142,7 @@ export function readMelody(doc: Document): MelodyBar[] {
       if (n.tagName === 'backup') cursor -= length
       if (n.tagName === 'forward') cursor += length
       if (n.tagName !== 'note') continue
-      // Some piano excerpts double a syllable in another octave.
+      // 部分钢琴片段在另一八度重复同一音节。
       if (n.querySelector('chord')) continue
       if (cursor !== end || !Number.isSafeInteger(length) || length <= 0) return []
       const rest = !!n.querySelector('rest')
@@ -193,8 +192,7 @@ export function readMelody(doc: Document): MelodyBar[] {
       notes
     })
   }
-  // A partial chord progression can imply the wrong harmony through a sustained
-  // note. Leave it to the engraving if any symbol cannot be placed exactly.
+  // 缺失和弦可能使持续音上的和声产生误导。任一符号无法准确定位时保留原谱。
   if (
     harmony &&
     bars.reduce((sum, bar) => sum + bar.notes.filter((n) => n.chord).length, 0) !== harmony.harmony
@@ -211,8 +209,7 @@ export function shiftedKey(key: string, steps: number) {
   return pitch === 6 ? 'F#' : flatNames[pitch]
 }
 
-// Only the local score changes. Preserve movable-do intervals across key
-// changes, and move both the root and inversion bass of each chord.
+// 只修改本地曲谱，转调时保留首调音程，同时移动和弦根音与转位低音。
 export function transposeMelody(bars: MelodyBar[], steps: number): MelodyBar[] {
   if (!steps || !Number.isInteger(steps) || Math.abs(steps) > 6) return bars
   return bars.map((bar) => {
@@ -258,8 +255,7 @@ export function chordLabel(raw: string) {
     .replace(':', '')
 }
 
-// Standard re-entrant G4 C4 E4 A4. Search compact voicings containing every
-// chord tone. Do not imply a bass inversion or omit extensions to force a shape.
+// 采用标准高 G 定弦 G4 C4 E4 A4，搜索含完整和弦音的紧凑指法，不暗示低音转位或为凑指法省略扩展音。
 export function ukuleleFrets(name: string) {
   const match = /^([A-G][b#]?)(.*)$/.exec(chordLabel(name))
   if (!match || !Object.hasOwn(tones, match[2])) return

@@ -18,8 +18,7 @@ async function albums(page: number, size: number, signal: AbortSignal) {
 
 export async function albumPage(term: string, page: number, signal: AbortSignal) {
   if (!term.trim()) return albums(page, 30, signal)
-  // The server ignores search terms. Collect bounded public pages in source
-  // order and apply the same filter before paginating both search entry points.
+  // 服务器忽略搜索词，按来源顺序限量收集公开页，两个搜索入口先统一过滤再分页。
   const matches = catalogueFilter(term)
   const seen = new Set<string>()
   const filtered: Row[] = []

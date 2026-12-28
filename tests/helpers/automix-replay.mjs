@@ -170,7 +170,7 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
       const measured = new WeakSet()
       AudioNode.prototype.connect = function (dest, ...args) {
         if (dest instanceof AudioDestinationNode && this instanceof GainNode && !measured.has(this)) {
-          // Switching back from WASAPI reconnects this same node.
+          // 从 WASAPI 切回时重新连接同一节点。
           measured.add(this)
           const probe = this.context.createScriptProcessor(512, 2, 1)
           window.trace.probe = probe
@@ -269,8 +269,7 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
         await send({ type: 'play', ids: [ids[i], ids[j]], index: 0 })
         const first = await wait(
           async (s) => {
-            // During preflight only, keep very short clips alive while CPU
-            // inference finishes. Clear all probe history before the measured run.
+            // 仅在预检期间延长极短片段，等待 CPU 推理完成。正式测量前清空全部探针历史。
             if (
               (mdx && !s.view?.models?.includes('MDX-Net')) ||
               (neural &&
@@ -353,8 +352,7 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
           silence = 0,
           gap = 0,
           previous = 0
-        // Main-thread audio callbacks may share a timestamp. Validate the
-        // number of actual frames against the elapsed capture window.
+        // 主线程音频回调可能共用时间戳，按实际采集时长核对真实帧数。
         const recorded = (frames.length * 512) / rate
         const elapsed = frames.at(-1)[0] - frames[0][0]
         assert.ok(

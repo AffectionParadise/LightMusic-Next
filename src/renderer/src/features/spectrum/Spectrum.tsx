@@ -13,7 +13,7 @@ type Props = {
   open?: () => void
 }
 
-// Static, explicitly labelled example for the settings dialog when playback is stopped.
+// 停止播放时为设置弹窗提供明确标识的静态示例。
 function example(x: number) {
   const bump = (center: number, spread: number) => Math.exp(-(((x - center) / spread) ** 2))
   return (
@@ -125,7 +125,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       const bins = source?.read()
       if (bins) {
         levels(bands, bins, count, target, scratch)
-        // Keep the bass peaks, gently soften isolated bins and lift quiet treble.
+        // 保留低频峰值，略微平滑孤立频点并抬升微弱高频。
         let previous = target[0]
         for (let i = 0; i < count; i++) {
           const value = target[i]

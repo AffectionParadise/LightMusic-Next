@@ -44,8 +44,7 @@ const setup = (read: (u: URL, signal: AbortSignal) => Response | Promise<Respons
   vi.stubGlobal('fetch', request)
   return request
 }
-// Advance the artist request clock for each simulated response. No wall-time
-// sleep is needed to test pagination, including the one boundary recheck.
+// 每次模拟响应都推进歌手请求时钟，测试分页及一次边界复查均无需实际等待。
 let artistClock = Date.now()
 function artistServer(read: (u: URL) => Response) {
   artistClock = Math.max(artistClock, Date.now()) + 1500

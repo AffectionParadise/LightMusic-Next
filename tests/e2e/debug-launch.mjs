@@ -1,5 +1,4 @@
-// F5 smoke test. Run twice to exercise cold/warm builds, also verify that
-// the first stage navigation during a cold build returns complete assets.
+// F5 冒烟测试运行两次，覆盖冷、热构建，并核对冷构建首次进入舞台时资源是否完整。
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
@@ -39,14 +38,13 @@ await withSnapshot(
       await w.locator('main').waitFor()
       assert.equal(main.env.LIGHTMUSIC_DEBUG_RENDERER, '1')
       assert.ok(w.url().endsWith('#main'))
-      // Playwright starts Chromium on a private, OS-selected inspector port.
+      // Playwright 使用系统分配的独立调试端口启动 Chromium。
       const port = Number(readFileSync(join(dir.path, 'DevToolsActivePort'), 'utf8').split('\n')[0])
       assert.ok(port > 0)
       assert.match('LightMusic snapshot renderer ready ' + port, new RegExp(ready.pattern))
       const deadline = AbortSignal.timeout(3000)
       assert.ok(await waitForRenderer(snapshot, port, deadline))
-      // Keep a real, otherwise short-lived artwork worker alive during
-      // discovery to reproduce the debugger's worker-attachment race.
+      // 发现目标期间保持短命的真实封面工作线程存活，复现调试器附加线程的竞态。
       const asset = readdirSync(join(snapshot, 'out/renderer/assets'))
         .find((file) => /^stillArtwork\.worker-.*\.js$/.test(file))
       assert.ok(asset)
@@ -61,8 +59,7 @@ await withSnapshot(
         await worker.dispose()
       }
       assert.ok(await waitForRenderer(snapshot, port, AbortSignal.timeout(3000)))
-      // Neither an early marker in another snapshot nor a page at the
-      // right port without the matching file URL is a valid target.
+      // 其他快照里的早期标记或端口正确却文件网址不符的页面均不是有效目标。
       writeFileSync(join(dir.path, '.lightmusic-renderer-ready'), '')
       assert.equal(await waitForRenderer(dir.path, port, AbortSignal.timeout(450)), false)
       const cancelled = new AbortController()

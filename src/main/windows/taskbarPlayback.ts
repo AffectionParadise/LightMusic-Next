@@ -16,9 +16,8 @@ type Glyph = 'previous' | 'play' | 'pause' | 'next'
 const icons = new Map<string, NativeImage>()
 const requireNative = createRequire(import.meta.url)
 
-// Explorer can be dark while apps (and even Electron's system-integrated
-// theme flag) are light. Read only the shell preference on theme/lifecycle
-// changes, never on playback ticks.
+// 资源管理器可能为深色而应用及 Electron 的系统主题标志为浅色。仅主题或生命周期变化时读取外壳偏好，
+// 不随播放计时读取。
 function windowsShell() {
   try {
     const ffi = requireNative('koffi') as typeof import('koffi')
@@ -33,10 +32,10 @@ function windowsShell() {
         const value = Buffer.alloc(4)
         size.writeUInt32LE(4)
         const result = read(
-          -2147483647, // HKEY_CURRENT_USER, sign-extended on x64
+          -2147483647, // 当前用户注册表根键 HKEY_CURRENT_USER，在 x64 下做符号扩展。
           'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize',
           'SystemUsesLightTheme',
-          0x10, // RRF_RT_REG_DWORD
+          0x10, // 仅接收注册表双字值（RRF_RT_REG_DWORD）。
           null,
           value,
           size
@@ -60,13 +59,12 @@ function taskbarTheme() {
     const dark = shell?.dark?.()
     if (dark !== undefined) return dark ? 'dark' : 'light'
   } catch {
-    // Keep native controls available if the OS preference can't be read.
+    // 无法读取系统偏好时保留原生控件。
   }
   return nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'dark' : 'light'
 }
 
-// Explorer owns the preview, hover, pressed state and hit testing. Keep the
-// three slots in the same order even while there is nothing to play.
+// 预览、悬停、按压和命中检测由资源管理器负责。即使暂无可播内容，三个位置也保持原顺序。
 export function taskbarPlayback(
   win: BrowserWindow,
   assets: string,
@@ -121,7 +119,7 @@ export function taskbarPlayback(
       return {
         icon,
         tooltip,
-        // THBF_ENABLED is zero. A literal 'enabled' can reject all three buttons.
+        // THBF_ENABLED 值为零，直接传字符串 enabled 可能导致三个按钮全部被拒。
         flags: enabled ? [] : ['disabled'],
         click: () => {
           if (enabled && owner === generation && available()) dispatch(action)
@@ -145,10 +143,9 @@ export function taskbarPlayback(
           return
         }
       } catch {
-        // Explorer can be unavailable during unlock or a window switch.
+        // 解锁或切换窗口期间资源管理器可能不可用。
       }
-      // A failed attempt is never a committed state. After the bounded burst
-      // the next sync or shell event can still repair an unchanged toolbar.
+      // 失败尝试不能视作已提交。有限次数的密集重试结束后，下次同步或系统事件仍可修复未变化的工具栏。
       if (attempt < 4) retry = setTimeout(() => register(attempt + 1), 100 * 3 ** attempt)
       else pending = ''
     }
@@ -185,13 +182,12 @@ export function taskbarPlayback(
     reattach()
   }
   function unlock() {
-    // Windows can notify more than one HWND for a single session transition.
+    // 一次会话切换可能通知多个 HWND。
     if (!locked) return
     locked = false
     reattach()
   }
-  // Defer work out of the native window procedure. Electron also restores
-  // cached buttons when Explorer announces a newly created taskbar entry.
+  // 将处理延后到原生窗口过程外。资源管理器通知新建任务栏条目时，Electron 也会恢复缓存按钮。
   function created() {
     clearTimeout(refresh)
     refresh = setTimeout(reattach, 0)
@@ -214,7 +210,7 @@ export function taskbarPlayback(
   powerMonitor.on('resume', resume)
   nativeTheme.on('updated', updateColors)
   if (shell.created) win.hookWindowMessage(shell.created, created)
-  win.hookWindowMessage(0x001a, settingChanged) // WM_SETTINGCHANGE
+  win.hookWindowMessage(0x001a, settingChanged) // 系统设置变更消息（WM_SETTINGCHANGE）。
   win.once('closed', () => {
     hide()
     powerMonitor.off('lock-screen', lock)

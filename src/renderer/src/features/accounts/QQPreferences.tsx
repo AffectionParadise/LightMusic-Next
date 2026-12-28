@@ -150,7 +150,7 @@ function Preferences({ en, revision, close }: Props & { close: () => void }) {
                   change={i => update(key, choices[i])} />
               </div>
             )
-            // Let keyboard users move through the centre one step at a time, then snap on commit.
+            // 允许键盘逐步越过中心，提交时再吸附。
             const settle = () => setDraft(prev => prev[key] === undefined ? prev : { ...prev, [key]: snap(prev[key]) })
             return (
               <div key={key} onBlur={settle} onPointerUp={settle}>

@@ -171,8 +171,7 @@ it.each([true, false])(
     try {
       d.add('a', 'music', true)
       await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3000 })
-      // Expire the live reader. A new response for this candidate must
-      // still start at byte zero when only a weak ETag was available.
+      // 令当前读取器过期。若原来只有弱 ETag，此候选的新响应仍须从字节零开始。
       if (!strong) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       try {
         await op('pause', ['a'])

@@ -1,5 +1,4 @@
-// Explicit opt-in. The network case uses an empty profile and the real search
-// and streaming services. Only --speaker is allowed to emit a short chime.
+// 显式启用。联网用例使用空资料和真实搜索、流媒体服务。仅 --speaker 可播放短提示音。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -111,7 +110,7 @@ try {
     stage = 'file import'
     const file = join(temp, '清晨.wav')
     const data = guideWave(15)
-    // Three soft notes, a rest and the same motif once more. Silence after 6s.
+    // 三个轻音后休止，再重复同一动机。六秒后静音。
     for (let i = 44; i < data.length; i += 2) {
       const t = (i - 44) / 88200
       const cycle = t % 3.2
@@ -124,8 +123,7 @@ try {
     writeFileSync(file, data)
     const add = ready.getByRole('button', { name: '添加歌曲文件' })
     if (picker) {
-      // Only set the starting file and the test title. Both results come
-      // from the native dialog and go through the real guide import IPC.
+      // 仅设置起始文件和测试标题。两个结果均来自原生对话框，经真实指南导入 IPC 处理。
       await app.evaluate(({ dialog }, path) => {
         const open = dialog.showOpenDialog.bind(dialog)
         let attempt = 0
@@ -143,8 +141,7 @@ try {
         win.show()
         win.focus()
       })
-      // Open the first dialog from the operator's own gesture so it is
-      // foregrounded and the cancellation check starts only after that click.
+      // 由操作者主动打开首个对话框，确保前台显示，并且只在点击后开始取消检查。
       await add.focus()
       console.log('WAIT click 添加歌曲文件 in LightMusic G02')
       await add.evaluate((button) => {
@@ -251,7 +248,7 @@ try {
   await win.dispose()
   console.log('PASS guide first play and pause', modes[0])
 } catch (error) {
-  // Never include provider URLs, signed query strings or profile paths in reports.
+  // 报告禁止包含来源网址、签名查询参数或资料路径。
   console.error('FAILED', stage, error.name, error.code || '', responses, errors)
   if (error.name === 'AssertionError') console.error(error.stack.split('\n').slice(0, 4).join('\n'))
   console.error('At line', error.stack?.match(/quick-start-live\.mjs:(\d+)/)?.[1])

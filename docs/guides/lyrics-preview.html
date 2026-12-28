@@ -740,7 +740,7 @@
           replies: 0
         })
         enable(false)
-        // iOS may defer loading metadata until a direct play gesture.
+        // iOS 可能要等用户直接触发播放才加载元数据。
         $('play').disabled = false
         tabs.forEach((el, j) => el.setAttribute('aria-pressed', String(i === j)))
         label('title', title)
@@ -794,13 +794,12 @@
           if (!s.run) status('已就绪。可以播放、拖动或开始自检。')
           enable(true)
         })
-        // WebKit may not paint the first frame until playback or a seek.
+        // WebKit 可能要等到播放或跳转才绘制首帧。
         for (const key of ['playing', 'seeked'])
           v.addEventListener(key, () => {
             if (valid(s)) $('coverPlay').hidden = true
           })
-        // Some backends report ended before they switch to paused.
-        // A seek away from the end must not start playback on its own.
+        // 部分后端先触发 ended 再暂停，从末尾跳走时避免自动播放。
         v.addEventListener('ended', () => {
           if (valid(s) && v.ended && !v.paused) v.pause()
         })
@@ -823,8 +822,7 @@
           return false
         }
       }
-      // A delayed seeked event may describe an older request. Compare the media
-      // clock with the requested target before allowing it to update the thumb.
+      // 迟到的 seeked 可能属于旧请求。媒体时钟与目标位置一致后再更新滑块。
       async function settle(s, job) {
         const v = s.video
         const tolerance = Math.min(0.09, v.duration * 0.015)
@@ -856,7 +854,7 @@
         s.busy = true
         while (valid(s) && s.goal && !s.dragging) {
           const job = s.goal
-          // Coalesce successive releases, including keyboard repeats.
+          // 合并连续松开操作，包括键盘连发。
           await wait(90)
           if (!valid(s) || s.goal !== job) continue
           const v = s.video
@@ -931,8 +929,7 @@
         point(event)
         label('seeking', '松手定位')
       }
-      // Capturing the pointer can stop WebKit's built-in range thumb from moving.
-      // Use the same 17 px thumb geometry for down, move and final release.
+      // 捕获指针可能阻止 WebKit 原生滑块移动，按下、移动和松开均按滑块宽 17 像素计算。
       function point(event) {
         if (!current.dragging || event.pointerId !== current.pointer) return
         const rect = slider.getBoundingClientRect()

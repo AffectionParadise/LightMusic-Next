@@ -131,8 +131,7 @@ export function platformWindow(
   const config = sites[source]
   if (!config) throw Error('unsupported')
   const lifetime = new AbortController()
-  // Website-only providers keep their own Chromium storage. A verified
-  // account always starts with a clean jar, including silent restoration.
+  // 纯网站来源保留独立 Chromium 存储。已验证账号始终从空 Cookie 容器启动，静默恢复也一样。
   const website = mode === 'website' || config.api.length === 0
   const partition = website ? 'persist:source-website-' + source : 'source-account-' + randomUUID()
   const ses = source === 'YY' ? yinyuetaiSession() : session.fromPartition(partition, { cache: false })
@@ -145,7 +144,7 @@ export function platformWindow(
   ses.setPermissionCheckHandler(() => false)
   const blockDownload = (event: Electron.Event) => event.preventDefault()
   if (source !== 'YY') ses.on('will-download', blockDownload)
-  // Block renderer-initiated top level navigation, including redirects, before any request leaves the partition.
+  // 请求离开分区前阻止渲染端发起的顶层导航，包括重定向。
   if (source !== 'YY') ses.webRequest.onBeforeRequest((details, done) => {
     done({ cancel: details.resourceType === 'mainFrame' && !allowed(details.url, config.navigation) })
   })
@@ -175,7 +174,7 @@ export function platformWindow(
     })
     return child
   }
-  // Website authentication is user initiated. Never follow a URL from a QR reply.
+  // 网站认证须由用户发起，禁止跟随二维码响应中的网址。
   const interactive =
     ((website || officialAccountSources.some((s) => s === source)) && mode !== 'restore') ||
     ((source === 'NC' || source === 'QQ' || source === 'XM') && mode === 'official')
@@ -197,16 +196,14 @@ export function platformWindow(
     if (source !== 'YY') void ses.closeAllConnections().catch(() => {})
   }
   win?.once('closed', () => {
-    // The sign-in may have finished between two checks. Keep only this
-    // partition alive for one last identity check, never after parent exit.
+    // 登录可能在两次检查间完成。仅保留该分区做最后一次身份核验，父窗口退出后不保留。
     if (pending && !parent.isDestroyed())
       onCancel(!website && jar.dirty ? 'verify' : undefined)
   })
   const cancel = () => onCancel()
   parent.once('closed', cancel)
   lifetime.signal.addEventListener('abort', () => parent.removeListener('closed', cancel), { once: true })
-  // A login page can finish its DOM before the first compositor frame arrives.
-  // Present it once, without stealing focus again when the second event fires.
+  // 登录页 DOM 可能早于合成首帧完成。只显示一次，后到的事件不得再次抢焦点。
   let presented = false
   function present() {
     if (presented || !pending || !win || win.isDestroyed()) return
@@ -220,8 +217,7 @@ export function platformWindow(
   void win?.loadURL(start).catch(() => {
     if (pending) onCancel()
   })
-  // No DOM injection, preload bridge or arbitrary URLs. The user controls the
-  // official page. Closing it only signals that the account can be read again.
+  // 不注入 DOM、不提供预加载桥或任意网址。用户自行操作官方页面，关闭仅表示可重新读取账号。
   async function confirmFavorite(mid: string) {
     lifetime.signal.throwIfAborted()
     if (source !== 'QQ' || pending || !/^\w[\w-]{0,63}$/.test(mid)) throw Error('unsupported')
@@ -271,8 +267,8 @@ export function platformWindow(
           ? async (uin, key) => {
               if (!/^[1-9]\d{0,15}$/.test(uin) || !/^[\x21-\x7e]{1,2048}$/.test(key) || /[;,]/.test(key))
                 throw Error('invalid')
-              // The mobile sign-in RPC can return credentials in JSON instead of Set-Cookie.
-              // Only the QQ Music API partition may receive them, never the renderer.
+              // 移动端登录 RPC 可能通过 JSON 而非 Set-Cookie 返回凭据，仅 QQ 音乐 API 分区可接收，
+              // 禁止传给渲染端。
               for (const [name, value] of [
                 ['qqmusic_uin', uin],
                 ['qqmusic_key', key]
@@ -309,8 +305,7 @@ export function platformWindow(
         return field?.value || ''
       },
       fetch: async (url, init) => {
-        // The mobile preferences page needs the current QQ partition only on this exact GET.
-        // Keep it outside navigation, general API and credential export hosts.
+        // 移动偏好页仅此特定 GET 请求需要当前 QQ 分区，不加入导航、通用接口或凭据导出主机范围。
         const preferencePage = source === 'QQ' && (init.method ?? 'GET') === 'GET' &&
           url === 'https://i.y.qq.com/n2/m/client/preferences_set_v2/index.html'
         if (website || (!preferencePage && !allowed(url, config.api))) throw Error('unsupported')
@@ -325,8 +320,7 @@ export function platformWindow(
         if (source === 'KW') {
           const target = new URL(url)
           if (target.origin === 'https://vip1.kuwo.cn' && target.pathname === '/vip/v2/sysinfo') {
-            // The official web profile requires websid. Bind it only to the fixed
-            // profile request and the same UID, never to public playlist calls.
+            // 官方网页资料需要 websid，仅绑定固定资料请求及相同 UID，禁止用于公共歌单请求。
             const cookies = await ses.cookies.get({ url: 'https://www.kuwo.cn/' })
             const uid = cookies.find((c) => c.name === 'userid')?.value
             const sid = cookies.find((c) => c.name === 'websid')?.value
@@ -338,7 +332,7 @@ export function platformWindow(
           signal.throwIfAborted()
         }
         if (source === 'MG') {
-          // The first-party H5 client takes the current login partition's own credentials as headers.
+          // 官方 H5 客户端通过请求头使用当前登录分区自身的凭据。
           const site = 'https://app.c.nf.migu.cn/'
           if (!url.startsWith(site)) throw Error('unsupported')
           for (const name of ['uid', 'pacmtoken']) {

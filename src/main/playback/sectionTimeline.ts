@@ -6,7 +6,7 @@ import { songSections, type SongSection } from '../../shared/songSections'
 import { sectionFields } from '../../services/catalogue/songSections'
 import { sourceAdapter } from '../../services/sources/registry'
 
-// Explicit chapters, like source data, take precedence over estimates.
+// 明确章节与来源数据一样优先于估算值。
 function namedChapters(chapters: Mark[], duration: number) {
   const rows: SongSection[] = []
   for (const [i, chapter] of chapters.entries()) {
@@ -27,8 +27,7 @@ function namedChapters(chapters: Mark[], duration: number) {
   return songSections(rows, duration)
 }
 
-// Follow the recording, not the displayed queue title. A quality handoff may
-// switch recordings without changing the queue key or even the session.
+// 按实际录音跟踪。音质交接时队列标题、键甚至会话不变，录音仍可能改变。
 export class SectionTimeline {
   private scanned?: ChorusAudio
   private early?: SongSection[]
@@ -59,8 +58,7 @@ export class SectionTimeline {
   private settings = ''
   private length = 0
 
-  // This method only sees the existing clock of the active audio session.
-  // Update the UI at most once per media second and only on a changed result.
+  // 仅使用活动音频会话的现有时钟。结果改变时才更新界面，每媒体秒最多一次。
   sample(s: State, time: number, bins: number[]) {
     if (!this.track || !s.playing || s.error || s.deferred) return false
     if (!this.length && s.duration > 0 && this.update(s)) return true
@@ -111,8 +109,7 @@ export class SectionTimeline {
         this.combine()
         if (this.project(s)) this.publish?.()
       } catch {
-        // Unavailable decoder, unsupported format or evicted cache. Keep
-        // the original lyrics and live spectrum path active.
+        // 解码器不可用、格式不支持或缓存已淘汰时，继续使用原歌词和实时频谱。
       }
     }, 350)
     signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
@@ -202,8 +199,7 @@ export class SectionTimeline {
       if (parts.some((p) => p.kind !== 'vocal')) return
     }
     const read = sourceAdapter(source)?.songSections
-    // Without a song MID this adapter cannot query a section. Do not
-    // defer a valid local estimate while waiting for a no-op lookup.
+    // 缺歌曲 MID 时该适配器无法查询段落，无需为无效查找推迟有效的本地估算。
     if (!read || (source === 'QQ' && !remote.id)) return
     const key = JSON.stringify([source, track.id, String(remote.id ?? ''), String(remote.hash ?? '')])
     const cached = this.cache.get(key)
@@ -211,7 +207,7 @@ export class SectionTimeline {
       this.reported = songSections(cached, duration)
       return
     }
-    // Rapid next/previous commands should not dispatch a request per click.
+    // 快速连按上一首或下一首时避免逐次发送请求。
     const controller = (this.controller = new AbortController())
     this.timer = setTimeout(async () => {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)])
@@ -224,7 +220,7 @@ export class SectionTimeline {
         this.cache.set(key, result)
         this.reported = result
       } catch {
-        // Optional metadata must not interrupt playback, lyrics or quality selection.
+        // 可选元数据不得中断播放、歌词或音质选择。
       } finally {
         if (!controller.signal.aborted) {
           this.controller = undefined

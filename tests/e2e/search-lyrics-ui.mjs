@@ -29,7 +29,7 @@ try {
             headers: { 'Content-Type': 'image/jpeg' }
           })
         if (u.pathname === '/api/v3/song/detail' && count === 1) {
-          // Search already supplies artwork. Detail results are partial and reordered.
+          // 搜索已提供封面，详情只返回部分项且顺序打乱。
           return Response.json({
             songs: [{ id: 101, h: { br: 320000 } }, { id: 100, sq: { br: 900000 } }]
           })

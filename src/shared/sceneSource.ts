@@ -2,7 +2,7 @@ import type { Theme } from '../core/theme'
 import { scenePicture, type Scene } from './appearance'
 import type { State } from './model'
 
-// Send auxiliary windows only the resolved scene, never the full library or theme catalogue.
+// 辅助窗口仅接收解析后的场景，禁止发送完整曲库或主题目录。
 export function sceneSource(s: State, theme: Theme, scene: Scene, cover?: string) {
   const settings = scenePicture(s, scene)
   if (!s.prefs.readable) settings.adaptive = false

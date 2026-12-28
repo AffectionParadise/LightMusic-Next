@@ -1,4 +1,4 @@
-// Anonymous integration tests. No media is written to disk. Do not log exceptions or URLs.
+// 匿名集成测试。媒体不写盘，不记录异常或网址。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 const server = await createServer({

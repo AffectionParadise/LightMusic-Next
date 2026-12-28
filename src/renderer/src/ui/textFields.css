@@ -1,4 +1,4 @@
-/* Zero by default so forced colors and either motion preference take effect
+/* 默认时长为零，确保强制颜色和动效偏好立即生效。跨字段按 Tab 时焦点入场快于淡出。 */
    immediately. Focus enters faster than it fades when tabbing between fields. */
 main,
 .mini,
@@ -17,7 +17,7 @@ main,
     --grip-in: 90ms;
   }
 }
-/* Resolve the tint again on nested surfaces that provide their own accent. */
+/* 嵌套表面自带强调色时重新计算色调。 */
 :where(main, .mini, .cinema .video, .lm-inspector, .dialog, dialog, .queue-panel, .popup-menu, .movie-settings) {
   --field-bed: color-mix(in srgb, var(--base) 32%, var(--hover));
   --field-edge: color-mix(in srgb, var(--fg) 16%, transparent);
@@ -51,7 +51,7 @@ textarea::selection {
   }
 }
 
-/* Feature styles own typography and dimensions. */
+/* 字体与尺寸由功能样式管理。 */
 input:where(:not([type]), [type='text'], [type='search'], [type='url'], [type='password'], [type='email'], [type='tel']),
 textarea {
   text-align: left;
@@ -120,7 +120,7 @@ textarea {
   resize: vertical;
   transition-timing-function: var(--ease-out, ease-out);
 }
-/* The rim releases more slowly than it lights up. Keep both shadows inset
+/* 边缘熄灭慢于点亮，反向时两层阴影始终内嵌，避免拖动手柄与周围布局移动。 */
    throughout reversals so the grip and the surrounding layout stay still. */
 textarea:focus:not([aria-invalid='true']) {
   box-shadow:
@@ -156,7 +156,7 @@ textarea[aria-invalid='true'][data-resizing] {
 .clear-textarea textarea {
   padding-inline-end: calc(var(--textarea-gutter) + 32px);
 }
-/* Chromium sizes the grip from the scrollbar when text overflows. Keep both inside the focus ring. */
+/* 文字溢出时 Chromium 按滚动条确定手柄尺寸，两者都需留在焦点环内。 */
 textarea::-webkit-scrollbar {
   width: var(--textarea-gutter, 14px);
   height: var(--textarea-gutter, 14px);

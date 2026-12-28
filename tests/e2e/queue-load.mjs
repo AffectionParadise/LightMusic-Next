@@ -1,5 +1,5 @@
-// Run tests/helpers/queue-library.mjs first. Only a new disposable player
-// profile is used, never the user's library. Keep the original seed for repeats.
+// 先运行 tests/helpers/queue-library.mjs。只用全新临时播放器资料，禁止使用用户曲库，
+// 保留原始种子以便复测。
 import { _electron as electron } from 'playwright'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve, basename } from 'node:path'
@@ -46,8 +46,7 @@ async function benchmark(app) {
     console.log('error', err.message.slice(0, 160))
   })
   const cdp = await w.context().newCDPSession(w)
-  // Keep tracing separate from untraced latency runs. Retain only timing
-  // and process IDs, never trace arguments containing library metadata.
+  // 跟踪与无跟踪延迟测试分开。只保留时间和进程号，不保存含曲库元数据的跟踪参数。
   const tracing = process.argv.includes('--raster')
   const raster = []
   if (tracing) {
@@ -169,8 +168,7 @@ async function benchmark(app) {
     return { times: [elapsed], extra: { commit, animation } }
   })
   if (tracing) {
-    // rAF can run before paint. In cold-only traces keep listening after
-    // the measured frame to catch the following renderer compositor events.
+    // rAF 可能先于绘制。仅测冷启动时在目标帧后继续监听，捕获后续渲染合成事件。
     if (process.argv.includes('--cold') && !process.argv.includes('--immediate'))
       await w.waitForTimeout(350)
     const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve))
@@ -181,8 +179,7 @@ async function benchmark(app) {
     const start = click?.ts
     const end = raster.find((e) => e.name === 'queue-frame')?.ts
     assert.ok(start && end > start, 'missing queue trace marks')
-    // A temporal sequence for this renderer, not proof of physical presentation.
-    // Chromium versions may omit events. Never substitute an unrelated draw.
+    // 这里只能说明渲染进程时序，无法证明物理呈现。Chromium 各版本可能缺少事件，禁止用无关绘制替代。
     let after = start
     const pipelineMs = {}
     for (const name of ['Paint', 'Commit', 'ActivateLayerTree', 'DrawFrame']) {
@@ -225,7 +222,7 @@ async function benchmark(app) {
       return text && !text.includes('…') && document.querySelectorAll('.queue-entry').length >= 6
     })
     console.log('summary wait', Math.round(performance.now() - started))
-    // The initial tint must yield to the configured frosted surface.
+    // 初始着色应让位给配置的磨砂表面。
     await w.waitForFunction(
       () => {
         const bar = document.querySelector('.bar-glass[data-finish="frosted"]')
@@ -312,7 +309,7 @@ async function benchmark(app) {
         const url = row.querySelector('.trackTitle > img')?.src
         if (url?.startsWith('light://cover/')) images.add(url)
       })
-      // Sample settled viewports independently of thumb-drag frame times.
+      // 独立采样稳定后的视口，不计入滑块拖动帧耗时。
       if (i % 10 && i + 1 !== steps) continue
       await new Promise((r) => setTimeout(r, 120))
       const box = el.getBoundingClientRect()
@@ -476,7 +473,7 @@ async function benchmark(app) {
     assert.ok(snapshot.data[ids[i]].cover)
   }
   console.log('PASS autosave', size, snapshot.current)
-  // Diagnostic only: report retained heap separately from organic working sets.
+  // 仅作诊断，将保留堆与自然工作集分开报告。
   await cdp.send('HeapProfiler.collectGarbage')
   await memory('retained')
   assert.deepEqual(errors, [])

@@ -28,7 +28,7 @@ export const accountAppName = (source: AccountSource, en: boolean) => appNames[s
 
 const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
 
-// Only search displayed identities. Never index login challenges, errors or expired names.
+// 只搜索显示中的身份，不索引登录验证、错误或过期名称。
 export function accountMatches({ source, phase, name }: Pick<AccountView, 'source' | 'phase' | 'name'>, query: string) {
   const words = query.trim().split(/\s+/u).map(normalize)
   const fields = [source, sourceName(source), ...appNames[source], phase === 'active' ? name || '' : ''].map(normalize)

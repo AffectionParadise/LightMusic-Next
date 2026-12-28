@@ -47,8 +47,7 @@ function navigate(e: KeyboardEvent<HTMLElement>) {
   if (index < 0) next = items[back ? items.length - 1 : 0]
   if (e.key === 'Home') next = items[0]
   if (e.key === 'End') next = items[items.length - 1]
-  // Tab follows document order. Vertical navigation stays in the same
-  // visual column even when a row has fewer actions or disabled buttons.
+  // Tab 遵循文档顺序，纵向导航保持视觉列，即使该行操作较少或部分按钮禁用。
   if (index >= 0 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     const row = (el: Element) => el.closest('[data-tray-row]')
     const rows = Array.from(new Set(items.map(row)))
@@ -311,8 +310,7 @@ export function TrayMenu() {
   }, [view?.uiFont])
   useDialogSurface(view?.dialog)
   const visible = !!view && !closing
-  // Focus the dialog without opening a tooltip. Recover keyboard navigation
-  // if the active control disappears, for example when the last job finishes.
+  // 聚焦弹窗时不打开提示。当前控件消失时恢复键盘导航，例如最后一个任务完成时。
   useLayoutEffect(() => {
     const focused = document.activeElement
     if (visible && (focused === document.body || focused?.closest('[inert], :disabled')))

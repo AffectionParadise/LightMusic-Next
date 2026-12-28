@@ -1,8 +1,7 @@
 import type { FoliaFeatures } from '../core/foliaAnalysis'
 import type { BeatSettings } from '../shared/effectProfiles'
 
-// A structural view of Folia's registry. The actual definitions, including
-// parts and retirement flags, come from the bundled mode, never from a preset.
+// 仅描述注册表结构，部件及停用标志等定义均取自内置模式，不能由预设提供。
 type Effect = {
   id: string
   source: 'beats' | 'drums' | 'stems'
@@ -26,11 +25,10 @@ export function stageBeatEffects(
     if (!(source === 'beats' ? beats : source === 'drums' ? drums : stems)) continue
     const value = settings[id]
     strengths[id] = value?.strength ?? 1
-    // Hanabi rescales a shared envelope per effect. A muted first effect
-    // must not erase the envelope still needed by the second one.
+    // Hanabi 为各效果缩放共享包络，首个效果静音时仍须保留后续效果所需的包络。
     if (source === 'beats') clockStrength = Math.max(clockStrength, strengths[id])
     for (const part of parts ?? []) {
-      // Folia's beatEffectPartId format. An explicit zero still means on.
+      // 沿用 Folia 的 beatEffectPartId 格式，显式的零仍表示开启。
       strengths[id + ':' + part.key] = value?.parts?.[part.key] ?? 1
     }
   }

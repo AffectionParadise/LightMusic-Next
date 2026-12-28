@@ -1,5 +1,4 @@
-// Foreground fixture for a real screen reader. No global keyboard hooks,
-// sound recording or screen reader preferences are used by this script.
+// 供真实读屏器使用的前台样本。本脚本不挂全局键盘钩子、不录音、不使用读屏偏好。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -65,8 +64,7 @@ try {
   })
   const walk = async () => {
     await app.waitForEvent('console', { predicate: (message) => message.text() === 'G12:F8', timeout: 0 })
-    // Leave enough time to hear the speech between actions. These are
-    // listening intervals, not extensions of the DOM assertion timeouts.
+    // 操作间留足听读时间，DOM 断言超时保持不变。
     const pause = async (ms) => {
       await Promise.race([w.waitForTimeout(ms), exit])
       if (stopped || !(await w.evaluate(() => document.hasFocus())))

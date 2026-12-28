@@ -14,7 +14,7 @@
   flex: 1 1 auto;
   flex-wrap: wrap;
 }
-/* Keep the gap inside the moving panel. On narrow screens the pager
+/* 间距放在移动面板内。窄屏下分页器独占一行，避免过渡中途换行。 */
    opens on its own row instead of wrapping halfway through the transition. */
 .report-range .report-step {
   width: 100%;

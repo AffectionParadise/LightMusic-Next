@@ -81,7 +81,7 @@ test('refuses wildcard, public addresses and arbitrary host names', () => {
     assert.throws(() => createPreview({ host }), /局域网/)
 })
 
-// Optional real playback. These local reference videos must never be part of the source archive.
+// 可选真实播放，禁止将这些本地参考视频纳入源码归档。
 const option = (name) =>
   process.argv
     .slice(2)
@@ -140,7 +140,7 @@ if (browser)
         assert.ok(Math.abs(at - before) < 0.03, '暂停后播放位置回退')
         assert.ok(Math.abs(at / duration - end) < 0.01, '播放位置偏离最后一次松手的目标')
       }
-      // Re-enter playback after the last seek, then drag immediately from the end.
+      // 最后一次跳转后重新进入播放，再立即从末尾拖动。
       await page.locator('#play').click()
       await page.waitForFunction(() => document.querySelector('video').ended)
       await page.mouse.click(x(0.3), y)

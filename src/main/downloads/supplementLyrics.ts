@@ -2,8 +2,7 @@ import { parseLyric } from '../../core/lyrics'
 import { stamp } from '../../core/neteaseLyrics'
 import type { SourceLyrics } from '../../services/lyrics/sourceLyrics'
 
-// Keep every supplied file intact. A secondary source may split the same song
-// differently, so attach only lines identified by both text and nearby time.
+// 完整保留各来源文件。其他来源可能分行不同，仅关联文本及邻近时间均吻合的行。
 export function supplementLyrics(original: SourceLyrics, other: SourceLyrics): SourceLyrics {
   const trans = !original.translation && !original.tracks.trans && other.translation
   const roma = !original.roman && !original.tracks.roma && other.roman

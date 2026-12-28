@@ -1,4 +1,4 @@
-// Real page transitions, recycled rows and anchored menus with an isolated library.
+// 用隔离曲库验证真实页面过渡、行回收和菜单锚定。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -212,7 +212,7 @@ try {
       const row = entries.nth(2)
       await row.waitFor()
       await leave()
-      // Right-click selects this row as well. Compare it in the same selection state.
+      // 右击也会选中此行，在同一选中态下比较。
       await row.locator('.track-name').click()
       assert.ok(await row.evaluate(el => el.classList.contains('selected')))
       await leave()
@@ -224,7 +224,7 @@ try {
       await leave()
       assert.deepEqual(await snap(row), rest)
       await row.hover()
-      // Scroll past the overscan buffer. The player caps individual wheel deltas.
+      // 滚出预渲染缓冲范围。播放器会限制单次滚轮增量。
       for (let i = 0; i < 18; i++) await w.mouse.wheel(0, 480)
       await w.waitForFunction(selector => {
         const rows = document.querySelectorAll(selector)

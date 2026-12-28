@@ -15,8 +15,7 @@ export async function prefixDuration(data: Buffer, size: number, mimeType: strin
     { size, mimeType },
     { skipPostHeaders: true, skipCovers: true }
   )
-  // Without a frame count the parser may only report the prefix duration.
-  // Use the full size instead, and only when the sample has a constant rate.
+  // 缺少帧数时解析器可能只返回前缀时长，仅在样本码率恒定时按完整大小推算。
   if (
     format.container === 'MPEG' &&
     format.codecProfile === 'CBR' &&
@@ -47,7 +46,7 @@ function mediaSize(response: Response) {
 const tagBytes = new WeakMap<Response, number>()
 const deliveredQuality = new WeakMap<Response, EnhancedAudio>()
 
-// The response carries the actual container. Never label a preference as the delivered bitrate.
+// 以响应中的实际容器为准，禁止把偏好值当作实际码率。
 export function qualityLabel(t: Local, response: Response, completeBytes?: number, seconds = t.duration) {
   const type = response.headers.get('content-type')?.split(';')[0].toLowerCase() || ''
   const format = formats[type] || ''
@@ -61,8 +60,7 @@ export function qualityLabel(t: Local, response: Response, completeBytes?: numbe
     .filter(Boolean)
     .join(' · ')
 }
-// A range inside the file cannot be sniffed. Associate its verified header with
-// the exact short-lived link, never with a song or its advertised quality.
+// 文件中段无法探测格式，已验证的头部只绑定具体短期链接，不能绑定歌曲或标称音质。
 type Delivery = { type: string; size: number; tag?: number; enhancement?: EnhancedAudio }
 const confirmed = new WeakMap<object, Delivery>()
 export function hasMediaPrefix(response: Response) {
@@ -84,8 +82,7 @@ export function rememberDelivery(response: Response, link: object, declared?: En
     if (known.enhancement) deliveredQuality.set(response, known.enhancement)
     return response
   }
-  // Hi-Res is measured from STREAMINFO. A service's enhanced-level field
-  // must never turn a downgraded MP3 into a lossless or spatial stream.
+  // 按 STREAMINFO 测量高解析度，服务的增强档位不能将降级 MP3 标为无损或空间音频。
   if (
     (declared === 'Master' && type === 'audio/flac') ||
     (declared === 'Atmosphere' && (type === 'audio/flac' || type === 'audio/mp4'))
@@ -101,7 +98,7 @@ export function rememberDelivery(response: Response, link: object, declared?: En
 }
 
 type RangeReader = (range: string) => Promise<Response>
-// Skip the ID3v2 tag (often a large cover) without fetching the whole file.
+// 跳过可能含大封面的 ID3v2 标签，无需获取整个文件。
 function id3Offset(start: Buffer) {
   if (start.length < 10 || start.toString('ascii', 0, 3) !== 'ID3' || start[3] < 2 || start[3] > 4) return 0
   let size = 0
@@ -112,9 +109,7 @@ function id3Offset(start: Buffer) {
   return 10 + size + (start[3] === 4 && start[5] & 16 ? 10 : 0)
 }
 
-// Chromium can probe several MiB before opening an MP3 with an attached
-// picture. Give only the playback decoder an unknown ID3 frame of identical
-// length. Never edit the buffers shared with the cache or the analysis pass.
+// 打开带图 MP3 前 Chromium 可能探测数 MiB。仅向播放解码器提供等长的未知 ID3 帧，保留缓存和分析共享缓冲区原样。
 export function mp3PlaybackBody(response: Response, body: ReadableStream<Uint8Array>) {
   const size = tagBytes.get(response)
   const range = response.headers.get('content-range')
@@ -122,8 +117,7 @@ export function mp3PlaybackBody(response: Response, body: ReadableStream<Uint8Ar
       (range && !range.startsWith('bytes 0-')) || !/^audio\/mpeg\b/i.test(response.headers.get('content-type') || ''))
     return body
 
-  // Bound startup buffering even for large or malformed tags. Only inspect
-  // frame headers in the prefix, never search artwork or audio for a marker.
+  // 即使标签过大或异常也要限制启动缓冲。只检查前缀内的帧头，严禁在封面或音频中搜索标记。
   const prefix = Buffer.alloc(64 * 1024)
   let filled = 0
   return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
@@ -146,7 +140,7 @@ export function mp3PlaybackBody(response: Response, body: ReadableStream<Uint8Ar
 }
 
 function hidePictureFrames(prefix: Buffer, size: number) {
-  // Leave ID3v2.2, extended headers, unsynchronisation and footers alone.
+  // 保留 ID3v2.2、扩展头、反同步处理和尾部原状。
   if (id3Offset(prefix) !== size || prefix[3] < 3 || prefix[4] || prefix[5]) return
   for (let pos = 10; pos + 10 <= prefix.length;) {
     const id = prefix.toString('latin1', pos, pos + 4)
@@ -174,8 +168,7 @@ async function frameDuration(
   const end = Math.min(size, offset + 16384)
   const limit = Number(response.headers.get('content-range')?.match(/^bytes 0-(\d+)/i)?.[1]) + 1
   let frames: Buffer
-  // Waiting for a full embedded image here blocks delivery to the decoder,
-  // so the renderer sees no progress even when the connection is healthy.
+  // 等待整张嵌入图片会阻塞向解码器交付，即使网络正常，渲染进程也看不到进度。
   if (read && offset > 0 && (limit < offset + 2048 || offset > 64 * 1024)) {
     const range = 'bytes=' + offset + '-' + (end - 1)
     const fragment = await read(range)
@@ -211,17 +204,15 @@ export async function detectMedia(
     return Buffer.concat(chunks, Math.min(bytes, size))
   }
   try {
-    // A short first read may already identify MP3. Hand it to the writer
-    // promptly so the download can checkpoint even if the next read fails.
+    // 少量首读数据可能已能识别 MP3，及时交给写入器，使下次读取失败时仍可保存断点。
     const first = !sniff && !video && !track ? await bufferPrefix(3) : undefined
     const start = await bufferPrefix(first?.toString('ascii') === 'ID3' ? Math.min(12, bytes) : 12)
     const mime = container(start, video)
-    // Some CDNs return a login document with a successful audio/video MIME.
-    // Inspect the initial bytes before the player hands off its current track.
+    // 部分 CDN 以音视频 MIME 返回登录页面，播放器交接当前曲目前先检查起始字节。
     if (!bytes || (sniff && !mime) || /^[\s\uFEFF]*(?:[<{\[]|#EXTM3U)/i.test(start.toString('utf8')))
       throw new NotAvailable()
     const headers = new Headers(response.headers)
-    // CDN extensions and even audio/* MIME types can describe a different rendition.
+    // CDN 扩展名甚至 audio/* 类型可能描述另一版本。
     const original = headers.get('content-type') || ''
     if (!mime && /^audio\/(?:x-)?flac\b/i.test(original)) throw new NotAvailable()
     if (
@@ -229,7 +220,7 @@ export async function detectMedia(
       !(mime === 'audio/mpeg' && start.toString('ascii', 0, 3) === 'ID3' && /^audio\/aac\b/i.test(original))
     )
       headers.set('content-type', mime)
-    // Read the packed sample rate and bit depth only for a FLAC STREAMINFO block.
+    // 仅从 FLAC 的 STREAMINFO 块读取打包的采样率与位深。
     const streamInfo =
       mime === 'audio/flac' && start.length >= 8 && (start[4] & 127) === 0 && start.readUIntBE(5, 3) === 34
         ? await bufferPrefix(42)

@@ -38,8 +38,7 @@ export class NotAvailable extends Error {
     super('来源未提供可用的完整媒体')
   }
 }
-// A successful, unrestricted reply with no link can use another URL service.
-// Keep this distinct from explicit refusals, mismatches and preview-only replies.
+// 成功且无限制但缺少链接时可用其他地址服务，须与明确拒绝、录音不符和仅试听区分。
 export class EmptyMediaLink extends NotAvailable {}
 export function allowed(ok: unknown): asserts ok {
   if (!ok) throw new NotAvailable()
@@ -60,7 +59,7 @@ export function checkCatalogue(t: Local, purpose: Purpose) {
   if (purpose === 'download' && playbackRestricted(t)) throw new NotAvailable()
   const hint = purpose === 'play' && videoCatalogueHint(t)
   if (!hint) return checkAccess(meta, purpose)
-  // Do not modify the original metadata. Preserve trial/DRM and unrelated restrictions.
+  // 保留原元数据，包括试听、DRM 和其他限制。
   allowed(!meta.freeTrialInfo && !meta.trialInfo && !Number(meta.trial) && !Number(meta.previewOnly))
   const flags = { ...meta }
   delete flags[hint]
@@ -71,7 +70,7 @@ export function checkAccess(info: Row, purpose: Purpose) {
   allowed(!hasPlaybackBlock(info))
   if (purpose === 'download' && deniesDownload(info)) throw new NotAvailable('audio-download')
 }
-// Some endpoints serialize false as a string. Non-empty trial objects still block.
+// 部分接口把 false 写成字符串，非空试听对象仍须拦截。
 export function hasTrialMarker(value: unknown) {
   return value != null && value !== '' && !offFlag(value)
 }
@@ -84,8 +83,7 @@ export function checkPreview(row: Row) {
     throw new NotAvailable('preview')
 }
 
-// Validate both the envelope and the selected song before handling download
-// flags. A nested preview or login requirement takes priority over "no file".
+// 处理下载标志前同时核验外层响应和所选歌曲，内层的试听或登录要求优先于文件缺失。
 export function checkAudioAccess(purpose: Purpose, ...rows: Row[]) {
   for (const row of rows) {
     checkPreview(row)
@@ -96,15 +94,13 @@ export function checkAudioAccess(purpose: Purpose, ...rows: Row[]) {
   if (purpose === 'download' && rows.some(deniesDownload)) throw new NotAvailable('audio-download')
 }
 
-// Call only after a successful response for the requested recording. An
-// empty address can use an independent copy of the same release. A malformed
-// address still goes through the provider's normal URL and host checks.
+// 仅在指定录音响应成功后调用。地址为空可用同版独立副本，格式异常仍须由来源按常规检查地址和主机。
 export function checkAudioAddress(purpose: Purpose, value: unknown) {
   if (purpose === 'download' && (value == null || value === '' || (Array.isArray(value) && !value.length)))
     throw new NotAvailable('audio-download')
 }
 
-// Apply this to the provider's entire response before selecting individual renditions.
+// 选择具体版本前先检查来源的完整响应。
 export function checkVideoAccess(info: Row, purpose: Purpose) {
   if (purpose === 'download' && deniesDownload(info)) throw new NotAvailable('video-download')
   checkAccess(info, purpose)
@@ -112,8 +108,7 @@ export function checkVideoAccess(info: Row, purpose: Purpose) {
   allowed(!Number(info.is_pay) && !Number(info.pay_type) && !Number(info.is_free_part))
 }
 
-// Only inspect siblings in the same successful response, before any media request.
-// A restriction on one rendition does not describe the other renditions.
+// 发起媒体请求前仅检查同一成功响应中的同级版本，单个版本的限制不能代表其他版本。
 export function videoRendition(rows: Row[], purpose: Purpose, select: (row: Row) => string) {
   let failure: NotAvailable | undefined
   for (const row of rows) {
@@ -172,13 +167,10 @@ const musicHosts: Record<string, string[]> = {
   LZ: ['lizhinb.com', 'media.tinglizhi.com'],
   QS: ['douyinvod.com']
 }
-// Direct video files returned by each provider's HTTPS API. The two old
-// KuGou hosts advertise HTTP only. Never downgrade a secure URL or follow
-// a redirect into these exceptions, and never apply them to audio.
+// 视频直链由各来源 HTTPS 接口返回。仅两个酷狗旧主机只提供 HTTP，严禁安全链接降级、重定向进入例外主机或将例外用于音频。
 export function directVideoHost(source: string, u: URL) {
   if (u.port || u.username || u.password || u.hash) return false
-  // GetMvUrls may advertise the legacy HTTP form of this MP4 CDN.
-  // The HTTPS endpoint serves the same file. Keep it video-only.
+  // GetMvUrls 可能返回此 MP4 CDN 的旧 HTTP 地址，HTTPS 提供同一文件，仅限视频。
   if (source === 'QQ')
     return (
       u.protocol === 'https:' && u.hostname === 'v0.stream.tencentmusic.com' && /\.mp4$/i.test(u.pathname)
@@ -205,7 +197,7 @@ export function mediaHost(source: string, u: URL) {
     musicHosts[source].some((site) => u.hostname === site || u.hostname.endsWith('.' + site))
   )
 }
-// Only mirrors returned for this exact rendition. Never retry a trial or change quality here.
+// 仅使用当前版本返回的镜像，禁止重试试听或在此切换音质。
 export function mirrors(provider: string, raw: unknown[], backups: string[], video = false) {
   const urls = new Set<string>()
   for (const candidate of raw) {

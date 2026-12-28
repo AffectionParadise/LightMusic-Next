@@ -1,5 +1,5 @@
 import { watchHover } from '../helpers/hover-return.mjs'
-// Isolated desktop acceptance. All entries and audio samples below are synthetic.
+// 隔离桌面验收，下列条目和音频样本均为合成数据。
 import { _electron as electron } from 'playwright'
 import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
 import assert from 'node:assert/strict'
@@ -322,8 +322,7 @@ try {
       await rootMenu.waitFor({ state: 'detached' })
     }
     async function compare(row) {
-      // A recovered cover enables the artwork action. Compare each entry
-      // point against the same loaded card, including the fallback case.
+      // 封面恢复后应启用图片操作。对同一已加载卡片核对各入口，含回退情形。
       await row.waitFor()
       if (await row.evaluate(el => el.matches('.tile'))) {
         const art = row.locator('.tile-art img')
@@ -421,7 +420,7 @@ try {
     assert.deepEqual(await inspect(), listCommands)
     await close()
     await playlist.click({ button: 'right' })
-    // Sidebar downloads are a root action to avoid a third menu level.
+    // 侧栏下载放在根菜单，避免出现第三级。
     const download = (await inspect()).filter(([, icon]) => icon === 'download')
     assert.deepEqual(download, [['下载全部', 'download', true, null]])
     await rootMenu.getByRole('menuitem', { name: '歌单操作', exact: true }).click()
@@ -437,7 +436,7 @@ try {
     await append(['a'])
     console.log('PASS mixed favorites and custom playlist commands')
   } else if (listen) {
-    // Explicit, attended mode only. The tester controls their own screen reader.
+    // 仅在有人值守时显式启用，读屏器由测试者自行控制。
     console.log('F11 ready')
     await w.waitForTimeout(4500)
     const win = await app.browserWindow(w)
@@ -1009,10 +1008,9 @@ try {
     )
     await w.getByPlaceholder('Search all favorites').fill('')
     await song.waitFor()
-    // This fixture now has one remote song. The earlier all-local menu must stay unchanged.
+    // 样本现含一首远端歌曲，此前全本地菜单应保持原样。
     await inspectActions([...fullMenu.slice(0, 2), 'download', ...fullMenu.slice(2)], 'favorites-actions-narrow', true)
-    // The only remote fixture is login-restricted. Verify the default refusal
-    // first, then explicitly enable alternative matching for the review UI.
+    // 唯一远端样本要求登录。先验证默认拒绝，再显式允许替代匹配以测试审核界面。
     assert.equal((await read()).prefs.downloadSwitch, false)
     assert.equal(
       await send({ type: 'downloadDirectory', destination: 'root', ids: ['b', 'a'], name: 'Favorite songs' }),

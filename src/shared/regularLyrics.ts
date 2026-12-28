@@ -1,8 +1,7 @@
 import type { Prefs } from './model'
 import { regularFields, regularSwitches, validRegularAppearance, regularDefaults } from './regularAppearance'
 
-// The regular reader keeps its original preference keys. Only the inspector
-// draft uses the same envelope as a visualizer, never the Folia profile store.
+// 普通阅读器沿用原偏好键。只有检查器草稿与可视化组件共用封装，禁止写入 Folia 配置库。
 export const regularLabels = {
   lyricAlign: ['歌词对齐', 'Lyric alignment'],
   fontSize: ['歌词字号', 'Font size'],
@@ -23,7 +22,7 @@ export function regularSettings(p: RegularLyrics) {
   return { lyricAlign, fontSize, lyricReadingFirst, lyricHideOriginal, follow, regularLook: p.regularLook }
 }
 
-// Rebuild from a fixed allowlist before passing any frame data to settings.
+// 将框架数据传给设置前，先按固定允许清单重建。
 export function readRegularDraft(raw: unknown) {
   if (!raw || typeof raw !== 'object' || !('tuning' in raw)) return
   const value = raw.tuning
@@ -33,7 +32,7 @@ export function readRegularDraft(raw: unknown) {
     !Number.isFinite(p.fontSize) || p.fontSize < 16 || p.fontSize > 52 ||
     !Number.isFinite(p.follow) || p.follow < 0 || p.follow > 30 ||
     typeof p.lyricReadingFirst !== 'boolean' || typeof p.lyricHideOriginal !== 'boolean') return
-  // A pre-upgrade profile has no appearance block.
+  // 升级前的配置缺少外观分组。
   if ('regularLook' in value && !validRegularAppearance(p.regularLook)) return
   return { tuning: regularSettings({ ...p, regularLook: p.regularLook ?? regularDefaults }) }
 }

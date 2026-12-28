@@ -158,8 +158,7 @@ export async function playlistTags(
 export async function kwTagPlaylists(id: string, special: boolean, page: number, signal: AbortSignal) {
   if (!/^\d+$/.test(id)) throw Error('schema')
   if (!special) return classified('getTagPlayList', { id, pn: String(page), rn: '30' }, signal)
-  // Some digest-43 directories (e.g. 241) have retired the group endpoint.
-  // Only the same tag ID is eligible for the regular classified list.
+  // 部分 digest-43 目录（如 241）已停用分组接口，回退到普通分类列表时须沿用同一标签 ID。
   const data = json(
     await body('https://mobileinterfaces.kuwo.cn/er.s?type=get_pc_qz_data&f=web&id=' + id + '&prod=pc', signal)
   )

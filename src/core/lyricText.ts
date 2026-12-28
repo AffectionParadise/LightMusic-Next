@@ -1,13 +1,11 @@
-// Keep row recognition identical for ranking candidates and rendering the chosen one.
-// Section headings such as [Chorus] are readable text, unlike LRC file metadata.
+// 候选排序与最终渲染共用行识别规则。[Chorus] 等段落标题属于可读文本，与 LRC 文件元数据区分。
 const metadata =
   /^\s*(?:\[\s*(?:ti|ar|al|au|by|offset|manualoffset|re|ve|length|language|lang|la|kana|kuwo|id|hash|sign|qq|total|ver|version|tool|artist|title|album|author|lyricist|composer|encoder|encoding|key|bpm|awlrc|t_time)\s*[:：][^\]\r\n]*\]\s*)+/i
 const invalidClock = /^\s*\[(?:[-+]?[\d?.-]+|NaN|undefined|null):[^\]\r\n]*\]\s*/i
 
 const closers: Record<string, string> = { '[': ']', '［': '］', '【': '】', '<': '>' }
 
-// Normalize only clock tokens. NFKC on the entire lyric would change sung glyphs
-// and invalidate character offsets in the word and reading tracks.
+// 仅归一化时间标记。整篇使用 NFKC 会改变演唱字形并破坏逐字轨和读音轨的字符偏移。
 export function normalizeLyricTags(raw: string) {
   return raw
     .replace(/(?:\[|［|【|<)[\d０-９:：.,，． \t]{3,36}(?:\]|］|】|>)/g, (tag) => {
@@ -22,8 +20,7 @@ export function normalizeLyricTags(raw: string) {
     .replace(/\[[ \t]*offset[ \t]*[:：][ \t]*([+-]?\d+)[ \t]*\]/gi, '[offset:$1]')
 }
 
-// Some enhanced LRC exports omit the square line clock. Only an absolute
-// timestamp at the start can anchor that row. Relative <offset,duration> cannot.
+// 部分增强 LRC 省略方括号行时间，仅行首绝对时间戳可作锚点，相对的 <偏移,时长> 不可用。
 function wordClockRow(content: string) {
   if (!content.startsWith('<')) return
   const tags = [...content.matchAll(/<(\d{1,7}):([0-5]?\d)(?:\.(\d+))?>/g)]

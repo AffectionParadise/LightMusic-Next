@@ -1,5 +1,4 @@
-// Exercise every independent composition through the real preferences IPC,
-// real local playback and the isolated Canvas renderer. No external audio.
+// 通过真实偏好 IPC、本地播放与隔离画布验证各独立构图，不使用外部音频。
 import '../helpers/test-output.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -104,7 +103,7 @@ try {
       return {painted,sum,image,edge}
     },collect)
   }
-  // Freeze the line at an exact lyric time, not at an arbitrary wall-clock frame.
+  // 按精确歌词时间定格当前行，避免按系统时间任取一帧。
   const seek = async time => {
     await send({type:'seek',session,time})
     await frame.waitForFunction(t => Math.abs(window.pausedTime - t) < 0.025,time)

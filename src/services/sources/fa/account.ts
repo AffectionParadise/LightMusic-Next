@@ -9,8 +9,7 @@ const api = home + 'wp-json/wp/v2/'
 const dashboard = home + 'user/'
 
 async function self(client: AccountClient) {
-  // Cookie authentication needs the current session's REST nonce. Keep it
-  // local to this pair of same-origin requests, never in account state.
+  // Cookie 认证需要当前会话 REST 随机值，仅供这一对同源请求使用，禁止写入账号状态。
   const { signal } = client
   signal.throwIfAborted()
   const response = await client.fetch(home + 'wp-admin/admin-ajax.php?action=rest-nonce', { signal })
@@ -19,8 +18,7 @@ async function self(client: AccountClient) {
     throw Error('expired')
   }
   if (response.status === 400) {
-    // WordPress returns a literal 0 to visitors. A proxy error must not
-    // invalidate a saved session.
+    // WordPress 向访客返回字面值 0，代理错误不能使已保存会话失效。
     const body = await responseBytes(new Response(response.body), 128)
     throw Error(body.toString().trim() === '0' ? 'expired' : 'unavailable')
   }
@@ -71,8 +69,7 @@ async function videos(client: AccountClient, candidates: ReturnType<typeof posts
     if (!Array.isArray(data) || data.length > 100) throw Error('unavailable')
     return data.map(obj)
   }
-  // Modown saves ordinary articles and videos together. The site's /video/
-  // taxonomy has child categories, and posts often carry only a child ID.
+  // Modown 混存普通文章和视频。站点 /video/ 下还有子分类，帖子常仅标子分类 ID。
   const [roots, articles] = await Promise.all([
     read('categories?slug=video&_fields=id,link,slug'),
     read(
@@ -159,8 +156,7 @@ async function saved(client: AccountClient, owner: string, page: number) {
   if (!route) throw Error('privateListUnavailable')
   const $ = await member(route + (page > 1 ? '&paged=' + page : ''))
   if ((await self(client)).id !== owner) throw Error('changed')
-  // The member stylesheet uses separate post, grid and comment lists.
-  // Never collect links from sidebars, comments or a generic landing page.
+  // 会员样式表区分帖子、网格和评论列表，禁止从侧栏、评论或通用落地页收集链接。
   const scope = '.user-main .user-postlist, .user-main .user-gridlist, .user-main .user-collect'
   const candidates = posts($, scope)
   if (!candidates.size && !/暂无收藏|还没有收藏|没有收藏|暂无数据/.test($('.user-main').text()))

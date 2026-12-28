@@ -27,7 +27,7 @@ export async function captionFile(
   const tracks = await readOriginal(file, fps, encoding, signal, pjsFrames)
   const hold = options.holdSeconds
   if (!hold || !Number.isFinite(hold) || hold < 0.05 || hold > 600) return tracks
-  // This explicit import setting is only applied to new files. Keep originals on disk.
+  // 此导入选项仅适用于新文件，保留磁盘原件。
   return tracks.map((track) => ({
     ...track,
     cues: track.cues
@@ -52,8 +52,7 @@ async function readOriginal(
   const info = await stat(file)
   if (!subtitleExtensions.includes(ext) || !info.isFile() || !info.size || info.size > 16000000)
     throw Error('Invalid captions')
-  // The external converter accepts FPS only. Keep the same timebase switch
-  // for PJS and MPL2 on both sides of the small-text decoding threshold.
+  // 外部转换器只接收帧率。PJS 和 MPL2 在小文本解码阈值两侧均沿用同一时基开关。
   const largeText = info.size > 4000000 && !['ass', 'ssa'].includes(ext)
   if (largeText && !['pjs', 'mpl2'].includes(ext)) return convert(file, fps, signal)
   const buffer = await readFile(file, { signal })
@@ -70,7 +69,7 @@ async function readOriginal(
         const cues = subtitles(text.replace(/^([\d:.]+),([\d:.]+)$/gm, '$1 --> $2'))
         return [{ label, cues }]
       } catch {
-        /* test additional dialects */
+        /* 尝试其他格式变体。 */
       }
     }
     if (
@@ -124,7 +123,7 @@ async function readOriginal(
             }
           ]
       } catch {
-        /* try the original representation */
+        /* 尝试原始表示。 */
       }
     }
   }
@@ -141,7 +140,7 @@ async function readOriginal(
     }))
     if (cues.length) return [{ label, cues }]
   } catch {
-    /* fall back only for a file selected as a subtitle */
+    /* 仅对明确选作字幕的文件回退。 */
   }
   return convert(file, fps, signal)
 }
@@ -173,7 +172,7 @@ export async function matchingCaptions(file: string, signal: AbortSignal) {
       if (!info.isFile() || info.size > 4000000) continue
       tracks.push(...(await captionFile(path, 25, 'auto', signal)))
     } catch {
-      /* a broken sidecar must not interrupt playback */
+      /* 外置文件损坏不能中断播放。 */
     }
   }
   return tracks

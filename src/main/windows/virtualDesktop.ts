@@ -2,9 +2,8 @@ import { createRequire } from 'node:module'
 import type { BrowserWindow } from 'electron'
 import { backgroundTest } from './testWindow'
 
-// Windows may leave tool windows on every virtual desktop even though
-// Explorer cloaks the player's taskbar window. Follow the shell's choice when available.
-// Do not hide/show a renderer or modify the user's taskbar preferences.
+// 资源管理器隐藏播放器任务栏窗口后，Windows 仍可能在所有虚拟桌面显示工具窗。尽量遵从系统选择，
+// 不切换渲染端显隐或修改用户任务栏偏好。
 const native = createRequire(import.meta.url)
 const shellCloak = 2
 const widgets = new Set<BrowserWindow>()
@@ -23,9 +22,8 @@ function handle(win: BrowserWindow) {
   return b.length === 8 ? b.readBigUInt64LE() : b.readUInt32LE()
 }
 
-// Tool windows (including both "hide taskbar icon" options) do not
-// necessarily receive a shell cloak. Keep only the desktop ID in memory.
-// Never assign a desktop, write to Explorer or capture other window titles.
+// 工具窗（含两个隐藏任务栏图标选项）未必收到系统隐藏标记。仅在内存保存桌面标识，
+// 不分配桌面、不写入资源管理器、不采集其他窗口标题。
 function desktopReader(ffi: typeof import('koffi')) {
   const read = ffi
     .load('advapi32.dll')
@@ -45,8 +43,7 @@ function desktopReader(ffi: typeof import('koffi')) {
     if (current?.length !== 32 || /^0+$/.test(current)) return false
     if (reset) home = current
     if (current === home) return false
-    // A fresh Windows account can lack these values before Win+Ctrl+D.
-    // If the original desktop was removed, adopt the remaining one.
+    // 新 Windows 账号首次按 Win+Ctrl+D 前可能缺这些值。原桌面被删除后采用剩余桌面。
     const desktops = query('VirtualDesktopIDs')?.match(/.{32}/g)
     if (!desktops?.includes(current)) return false
     home ??= desktops[0]
@@ -55,8 +52,7 @@ function desktopReader(ffi: typeof import('koffi')) {
   }
 }
 
-// A tray menu can be opened on a different desktop from its player.
-// Remember the desktop of this invocation, not the one that owns playback.
+// 托盘菜单可在播放器所在桌面之外打开，记住本次调用的桌面，避免误用播放所在桌面。
 export function watchMenuDesktop() {
   try {
     return desktopReader(native('koffi'))
@@ -101,8 +97,7 @@ function start() {
   function schedule() {
     pending ??= setImmediate(sync)
   }
-  // Scope cloak events to this process and ignore echoes by committing
-  // only actual changes. A desktop switch need not involve focus.
+  // 隐藏事件仅限本进程，只提交实际变化以忽略回传。桌面切换未必伴随焦点变化。
   const user = ffi.load('user32.dll')
   const proc = (eventProc ??= ffi.proto(
     'void __stdcall PlayerCloakEvent(intptr_t,uint32,uintptr_t,int32,int32,uint32,uint32)'
@@ -113,7 +108,7 @@ function start() {
   const unhook = user.func('int __stdcall UnhookWinEvent(intptr_t)')
   const callback = ffi.register(schedule, ffi.pointer(proc))
   const id = hook(0x8017, 0x8018, 0, callback, process.pid, 0, 0)
-  // Switching away from a tool window may change only the foreground.
+  // 切离工具窗可能仅改变前台窗口。
   const focus = hook(3, 3, 0, callback, 0, 0, 0)
   let tick = 0
   timer = setInterval(() => {
@@ -135,8 +130,7 @@ function start() {
   }
 }
 
-// Only explicit player actions may bring a taskbar-less player to this
-// desktop. Never adopt it on passive focus, restore or playback events.
+// 仅明确的播放器操作可把无任务栏播放器带到本桌面，被动聚焦、恢复或播放事件不得改变其桌面归属。
 export function recallPlayer() {
   recall?.()
 }

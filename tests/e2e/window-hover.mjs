@@ -91,7 +91,7 @@ async function keyboardTakeover(target, part, key, next = 'Tab', park = exit) {
   assert.equal(after, idle, String(target) + ' keyboard takeover')
 }
 async function blurAndRestore(page, whileBlurred) {
-  // Exercise activation in the isolated WebView without focusing an OS window.
+  // 在隔离 WebView 中验证激活，无需聚焦系统窗口。
   const win = await app.browserWindow(page)
   const session = await page.context().newCDPSession(page)
   try {
@@ -219,8 +219,7 @@ async function island() {
 
 async function desktop() {
   const page = await open(() => send({ type: 'desktop' }), '.desk-bar', 'desktop')
-  // With the pointer outside, the toolbar legitimately closes after its
-  // grace period. Park over the lyric before aiming at a tool.
+  // 指针在外时工具栏会在宽限期后正常关闭，先停在歌词上再移向工具。
   const reading = page.locator('.desk-reading')
   const overReading = async () => {
     await reading.hover()
@@ -248,13 +247,12 @@ async function desktop() {
     await blurAndRestore(page, () =>
       page.waitForFunction(() => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0')
     )
-    // Do not synthesize an exit. The first real movement within the
-    // restored lyric window must bring its controls back.
+    // 不得模拟退出。恢复后在歌词窗口内的首次真实移动就须唤回控件。
     await overReading()
   })
   await check('desktop options', async () => {
     for (let i = 0; i < 3; i++) {
-      // Collapsing the menu can move the native strip away from the pointer.
+      // 收起菜单可能让原生条带移出指针位置。
       await overReading()
       await menu.click()
       await page.locator('.desk-choices').waitFor()
@@ -263,7 +261,7 @@ async function desktop() {
       await page.locator('.desk-choices').waitFor({ state: 'hidden' })
     }
     await exit(page)
-    // Direct exit after Escape, with no intervening pointermove in the page.
+    // 按 Esc 后直接退出，期间页面没有 pointermove。
     await page.waitForFunction(
       () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0'
     )
@@ -286,12 +284,12 @@ async function desktop() {
         () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0'
       )
     }
-    // A fresh keyboard interaction owns focus even with the pointer still outside.
+    // 即使指针仍在外面，新键盘交互也应接管焦点。
     await menu.press('Enter')
     await page.locator('.desk-choices').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('.desk-choices').waitFor({ state: 'hidden' })
-    // Stay outside for the full dismissal grace period and fade.
+    // 在外侧停满关闭宽限期和渐隐时间。
     await page.waitForTimeout(600)
     assert.equal(await prop(page.locator('.desk-tools'), 'opacity'), '1')
     assert.ok(await menu.evaluate((node) => node.matches(':focus-visible')))
@@ -300,8 +298,7 @@ async function desktop() {
 }
 async function mini() {
   const page = await open(() => send({ type: 'mini' }), '.mini-strip', 'mini')
-  // The strip mounts before the native slide ends. A real pointer can
-  // leave its target as the window moves, even after locator.hover().
+  // 原生滑动结束前条带已挂载。即使调用 locator.hover()，窗口移动也可能让真实指针离开目标。
   const main = await app.browserWindow(w)
   await main.evaluate(async (win) => {
     if (!win.isVisible()) return
@@ -318,8 +315,7 @@ async function mini() {
     if (!win.isVisible()) throw Error('Mini player is not visible')
     return win.getContentBounds()
   })
-  // The hide event precedes the final move and opacity IPC. Wait until the
-  // renderer has painted at the same screen position as its native window.
+  // 隐藏事件早于最终移动和透明度 IPC。等渲染进程在与原生窗口一致的屏幕位置绘制。
   await page.waitForFunction(
     ({ x, y }) => Math.abs(screenX - x) <= 1 && Math.abs(screenY - y) <= 1 &&
       getComputedStyle(document.documentElement).opacity === '1',
@@ -329,8 +325,7 @@ async function mini() {
   const drawer = page.locator('.mini-drawer')
   const time = page.locator('.progress .time')
   await check('mini time keyboard transfer', async () => {
-    // Cross the strip before the time label, so the native boundary exit
-    // from the last animated move is observed separately from the hover.
+    // 先穿过条带再进入时间标签，分开观察上次动画移动造成的原生边界退出与本次悬停。
     await keyboardTakeover(time, time, 'color', 'Shift+Tab', () => strip.hover())
   })
   const launcher = page.locator('.mini-launcher:has([data-icon=miniTools])')
@@ -389,8 +384,7 @@ async function picture() {
   await check('picture close button', () => keyboardTakeover(close, close, 'backgroundColor', 'Shift+Tab'))
   await check('picture play button', () => keyboardTakeover(play, play, 'backgroundColor'))
   await check('picture delayed tooltip', async () => {
-    // This child document can run in quirks mode. A bare :hover can fail
-    // there even though the pointer still hits button:hover.
+    // 子文档可能运行在怪异模式。即使指针仍命中 button:hover，单独的 :hover 也可能失效。
     const hint = page.locator('.control-hint:popover-open')
     const late = page.locator('#pip-late-tip')
     await page.evaluate(() => {

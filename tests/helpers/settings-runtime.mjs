@@ -5,7 +5,7 @@ const send = (w, command) => w.evaluate((c) => window.light.send(c), command)
 const set = (w, patch) => send(w, { type: 'settings', patch })
 const page = (w, id) => w.locator('.pref-grid nav [data-page="' + id + '"]').click()
 
-// Dependent controls are not all visible in the default configuration.
+// 默认配置不会显示全部依赖控件。
 export async function collectConditional(w, values) {
   const original = (await read(w)).prefs
   const patch = {
@@ -60,9 +60,8 @@ async function check(w, values, stage) {
   assert.deepEqual(mismatches, [], stage)
 }
 
-// Use the actual values captured from the UI, which restores each row to
-// prevent one switch hiding the next. Reapply via normal commands, never by
-// serializing a replacement library. Compare every field before and after boot.
+// 使用界面实测值，每测一行都恢复，避免开关隐藏下一项。通过正常命令重新应用，禁止序列化替代曲库。
+// 启动前后逐字段比对。
 export async function verifyRestart(launch, values) {
   const { home, blur, shade, rememberSort, ...prefs } = values
   delete values.home

@@ -9,8 +9,7 @@ import { alternativeBatches } from '../../services/online'
 export type NextRendition = { track: Local; request?: AudioLevel }
 type Probe = (track: Local, signal: AbortSignal, level: AudioLevel) => Promise<string>
 
-// A fallback belongs to one occurrence on the spare deck. Keep the queue
-// entry intact and pin the chosen recording for subsequent range requests.
+// 回退仅作用于备用轨的一个条目，保留队列项并固定所选录音供后续范围请求。
 export class NextSource {
   private lookup = new AbortController()
   private pinned?: NextRendition
@@ -50,7 +49,7 @@ export class NextSource {
       this.pinned ??= initial
       return response
     } catch (e) {
-      // Never splice a different file into the middle of an existing decoder.
+      // 禁止在现有解码器中途拼入其他文件。
       if (this.pinned || (range && !range.startsWith('bytes=0-')) || t.video || t.path ||
           t.format === 'M3U8' || playbackRestricted(t) || sourceManifest(t.source)?.group !== 'song' ||
           !t.album || !t.artist || !t.duration) throw e
@@ -58,15 +57,13 @@ export class NextSource {
     }
     const search = AbortSignal.any([signal, this.lookup.signal, AbortSignal.timeout(11000)])
     search.throwIfAborted()
-    // Use the exact-recording search of automatic upgrades. A lower tier is
-    // acceptable here, but another performance of the same song is not.
+    // 沿用自动升级的精确录音搜索，允许较低档位，不接受同一歌曲的其他演唱版本。
     for await (const group of alternativeBatches(t, search, 'upgrade')) {
       const copies = group.filter(item => !item.video && item.format !== 'M3U8' && sameRecording(t, item))
       const choice = await chooseRendition(copies, level, search, this.probe, false)
       search.throwIfAborted()
       if (!choice) continue
-      // Never tie the delivered body to the search controller. Promotion
-      // retires this lookup while the decoder may still be reading it.
+      // 响应正文不能绑定搜索控制器。备用轨接管时查询已结束，解码器可能仍在读取。
       const response = await read(choice)
       if (signal.aborted || this.lookup.signal.aborted || this.pinned) {
         void response.body?.cancel().catch(() => {})

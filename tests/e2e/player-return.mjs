@@ -19,8 +19,7 @@ try {
   const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
   await settings({ language: 'zh', reduce: true, followOS: false })
   const win = await app.browserWindow(w)
-  // A forced scale can shrink Electron's reported display below the initial
-  // window size. Keep both tooltip anchors on the test display.
+  // 强制缩放后 Electron 报告的屏幕可能小于初始窗口。两个提示锚点都应留在测试屏内。
   if (scale) {
     const display = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().bounds)
     const width = display.width < 960 ? 720 : 960

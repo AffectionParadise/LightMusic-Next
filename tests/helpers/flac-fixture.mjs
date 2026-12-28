@@ -6,7 +6,7 @@ export function flacFixture(profile, buffers = 180) {
   const gst = resolve('resources/gstreamer'),
     bin = join(gst, 'bin')
   if (process.platform !== 'win32') {
-    // Same PCM frequency, length, channel count and sample format as the Windows GStreamer fixture.
+    // 与 Windows GStreamer 样本使用相同的 PCM 频率、长度、声道数和采样格式。
     execFileSync(
       'ffmpeg',
       [

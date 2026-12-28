@@ -1,5 +1,4 @@
-// The pointer can be cancelled or remain stationary when a different
-// window is activated. Preview-only state must end without pointermove.
+// 切换活动窗口时指针事件可能被取消或不再移动。即使没有 pointermove 也应结束预览态。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

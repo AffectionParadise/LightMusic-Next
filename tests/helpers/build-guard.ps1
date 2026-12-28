@@ -1,11 +1,10 @@
-# Observer for performance-pairs.mjs. Only timestamps and counts leave the loop.
+# 供 performance-pairs.mjs 使用的观察器，只将时间戳和计数传出循环。
 param([switch]$SelfTest)
 $ErrorActionPreference = 'Stop'
 $buildCommand = 'electron-vite|scripts[\\/](folia|build|release|package)\.mjs|\b(vite|rollup|webpack|tsc|esbuild|electron-builder)(\.js|\.cmd)?(?:["\s]|$)|npm-cli\.js"? (run )?(build|typecheck|package|release)'
 
-# An idle esbuild service exchanges one 13-byte read and 33-byte write every
-# second. Timer accounting alone can tick even after hours without a build.
-# Any other traffic counts, including a small job between two equal CPU samples.
+# 空闲 esbuild 每秒读 13 字节、写 33 字节。即使数小时未构建，单看计时仍可能增长。其他流量均计入，含两次
+# CPU 读数相同时夹在中间的小任务。
 function Test-IdleService($process, $prior) {
   if (!$prior -or $process.CreationDate -ne $prior.CreationDate -or
       $process.CommandLine -notmatch '--service=' -or ((Get-Date) - $process.CreationDate).TotalSeconds -le 5) { return $false }
@@ -55,7 +54,7 @@ while ($true) {
   foreach ($process in $processes) {
     $key = $process.ProcessId
     $cpu[$key] = $process.KernelModeTime + $process.UserModeTime
-    # Reusable build nodes can stay resident long after the build exits.
+    # 可复用构建节点可能在构建结束后长期驻留。
     if ($process.Name -eq 'MSBuild.exe' -and $process.CommandLine -match '(?:-|/)nodemode:1\b' -and
         $process.ParentProcessId -notin $processes.ProcessId -and $previous[$key] -eq $cpu[$key]) {
       $ticks[$key] = 1 + $streak[$key]

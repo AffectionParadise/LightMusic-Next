@@ -14,8 +14,7 @@ export type Still = {
   dialog: boolean
 }
 
-// Only these procedural textures are independent of the source bitmap. Pass
-// the palette once, then just the animation time. Never queue stale frames.
+// 只有这些程序纹理不依赖原图。调色板只传一次，随后只传动画时间，不积压过期帧。
 export function artworkFrames(job: Still) {
   if (!['fluid', 'fbm', 'cloud'].includes(job.settings.texture) ||
       typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return

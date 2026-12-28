@@ -1,5 +1,4 @@
-// Attribute only the prefix from the deliberate pause. A later
-// interruption can save and restore a larger prefix of that same file.
+// 只归因于刻意暂停时保存的前缀。稍后中断可能保存和恢复同一文件更长的前缀。
 export function auditResume(initial, last, events) {
   if (!last || initial === last) return last
   const chain = events.filter((event) => /^(save|restore)\.\d+$/.test(event))

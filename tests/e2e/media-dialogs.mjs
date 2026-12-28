@@ -72,7 +72,7 @@ try {
           wav.writeUInt16LE(16, 34)
           wav.write('data', 36)
           wav.writeUInt32LE(wav.length - 44, 40)
-          // First an interrupted response, then a full-length but undecodable file.
+          // 先中断响应，再返回长度完整却无法解码的文件。
           attempt++
           if (attempt === 2) wav.fill(0)
           const res = Readable.from([wav])
@@ -235,8 +235,7 @@ try {
         const label = el.parentElement
         const columns = getComputedStyle(label).gridTemplateColumns.split(' ')
         if (columns.length === 1) return el.clientWidth >= label.clientWidth - 3
-        // A short window places the label beside the input. The input must
-        // fill its whole column and still have most of the row available.
+        // 矮窗口下标签与输入框并排。输入框须撑满所在列，并仍占据行内大部分宽度。
         return columns.length === 2 && el.clientWidth >= label.clientWidth * 0.65 &&
           el.clientWidth >= parseFloat(columns[1]) - 3 &&
           Math.abs(el.getBoundingClientRect().right - label.getBoundingClientRect().right) < 1

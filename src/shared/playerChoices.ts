@@ -5,8 +5,7 @@ export const lyricProviders = ['QQ', 'NC', 'KG', 'KW', 'MG']
 export const companionTypes = ['ttml', 'lrc', 'qrc', 'krc', 'yrc', 'srt', 'vtt', 'ass']
 export const barActions = ['quality', 'speed', 'volume', 'lyrics', 'covers', 'queue']
 export const barExtras = ['like', 'sleep', 'mark', 'addToPlaylist', 'loopStart', 'loopEnd', 'desktop', 'mini', 'comments']
-// The editor has one divider. Project it onto the tool row and the two
-// shortcuts beside the title without moving either when the other changes.
+// 编辑器只有一个分隔符，分别映射到工具行和标题旁的两个快捷入口，调整一处时保持另一处位置。
 export function barGroups(raw: string) {
   const tools: string[] = []
   const shortcuts: { id: string; hover: boolean }[] = []
@@ -127,7 +126,7 @@ export function permutation(order: string, options: string[]) {
   const items = order.split(',')
   return items.length === options.length && options.every((k) => items.includes(k))
 }
-// Fixed-width alternatives only. No repetition, assertions, groups or backreferences.
+// 仅允许定宽备选项，禁止重复、断言、分组和反向引用。
 export function linePattern(input: string) {
   if (!input || input.length > 96 || /[\\*+?(){}[\]]/.test(input)) return
   const choices = input.split('|')
@@ -155,8 +154,7 @@ export function validBindings(value: unknown): value is Record<string, string> {
   )
 }
 
-// Only derived cover colours may be evicted. A user binding or an opt-out
-// must never disappear merely because a different song started playing.
+// 仅能淘汰封面派生色，切歌时必须保留用户绑定和明确停用的选择。
 export function bindSongTheme(bindings: Record<string, string>, track: string, value: string) {
   if (!validBindings({[track]:value})) return
   const next = { ...bindings }

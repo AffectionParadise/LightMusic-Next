@@ -1,5 +1,4 @@
-// Live test. Only the selected adapter may resolve media. Fail other endpoints
-// before making network requests. A fresh profile per case prevents cache hits.
+// 联网测试仅允许所选适配器解析媒体。其他端点在发起网络请求前即失败。每例用新资料避免缓存命中。
 import { _electron as electron } from 'playwright'
 import { createServer } from 'vite'
 import { spawnSync } from 'node:child_process'
@@ -66,8 +65,7 @@ try {
           () => {}
         ).catch(() => [])
         sample[key] = rows.find((t) => String(t.remote?.id) === id)
-        // A simulated unavailable queue entry with the same metadata as the
-        // target. The real source search, ranking, ID and audio are checked.
+        // 模拟与目标元数据相同但不可用的队列项。核对真实来源的搜索、排序、ID 与音频。
         const t = sample[key]
         if (switching && t)
           originals[key] = remoteTrack(

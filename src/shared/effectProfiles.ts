@@ -30,8 +30,7 @@ function safe(value: unknown, depth = 0): boolean {
   )
 }
 
-// Only keys for this style can survive an import. The renderer additionally
-// intersects them with its current, non-retired registry entries.
+// 导入仅保留当前样式的键，渲染进程还会与当前注册表中未停用的条目取交集。
 function beatSettings(mode: string, raw: unknown): BeatSettings | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
   const strength = (value: unknown) =>
@@ -54,8 +53,7 @@ function beatSettings(mode: string, raw: unknown): BeatSettings | undefined {
   return Object.keys(entries).length ? entries : undefined
 }
 
-// Only small, per-mode data crosses the frame boundary. The stage applies the
-// individual renderers' own schemas a second time when rebuilding their settings.
+// 跨框架仅传各模式的少量数据，舞台重建设置时再按各渲染器自身结构校验。
 export function effectProfile(id: string, raw: unknown): EffectProfile | undefined {
   if (!modes.has(id) || !raw || typeof raw !== 'object' || Array.isArray(raw) || !safe(raw)) return
   if (JSON.stringify(raw).length > 32768) return

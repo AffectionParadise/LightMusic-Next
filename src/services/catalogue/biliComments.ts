@@ -9,8 +9,7 @@ import type { AccountClient } from '../integrations/sourceAccount'
 const base = 'https://api.bilibili.com/x/'
 const numeric = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 type Position = { key: string; page: number; oid: string; offset: string; total?: number; until: number }
-// Keep the opaque server cursor in the main process and bind it to one thread and order.
-// Cursors can vary by account even for the same parent video and sort order.
+// 服务端游标留在主进程，按会话、评论串和排序隔离。同一视频和排序下不同账号的游标也可能不同。
 const guestPositions = new Map<string, Position>()
 const memberPositions = new WeakMap<AccountClient, Map<string, Position>>()
 function positionsFor(client?: AccountClient) {
@@ -87,7 +86,7 @@ export async function biliComments(
     total = resultCount(obj(r.data).count)
     if (total == null) throw Error('schema count')
   }
-  // Expand only a small number of incomplete thread previews. A failed child never hides the root.
+  // 只展开少量预览不全的评论串，子回复失败仍显示根评论。
   const budget = AbortSignal.any([signal, AbortSignal.timeout(1400)])
   await Promise.all(
     list

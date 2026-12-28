@@ -25,7 +25,7 @@ const playlist = (name, body) =>
     ].join('\n')
   )
 
-// Reuse the six-second video without adding any external media to the test suite.
+// 复用六秒视频，不向测试套件添加外部媒体。
 sample(dir)
 for (const hz of [440, 880]) {
   execFileSync(

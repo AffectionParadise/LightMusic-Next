@@ -11,9 +11,8 @@ import { stream, deliveredSource } from '../../src/services/online'
 import { resolveMedia, NotAvailable } from '../../src/services/media/mediaSources'
 import { recommendationTags, recommendationParam } from '../../src/shared/recommendations'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
-// This suite writes the literal ID3-Synthetic-Fixture-Only bytes. Model the
-// writer's invalid-media result instead of launching an unbuilt metadata.js.
-// Real worker round trips and module startup retries have separate coverage.
+// 本套件写入字面字节 ID3-Synthetic-Fixture-Only。模拟写入器的无效媒体结果，避免启动未构建的
+// metadata.js。真实线程往返和模块启动重试另有覆盖。
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -176,8 +175,7 @@ it('keeps NC albums when KG fails for the shared Chinese category, then paginate
   const albums = await discover('newAlbum', '华语', 1, sig(), 'ALL')
   expect(albums.items.map((x) => x.name)).toEqual(['新专辑'])
   expect(albums.failed).toEqual(['KG'])
-  // DB may load its tag directory. It must not receive an album request
-  // when its directory supplied no matching category.
+  // DB 可加载标签目录。目录未提供匹配分类时，禁止向其发送专辑请求。
   const queries = f.mock.calls
     .map(([url]) => new URL(url))
     .filter((u) => u.href !== 'https://music.douban.com/tag/')

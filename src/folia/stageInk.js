@@ -1,5 +1,4 @@
-// The upstream client normally starts its own analysis service. This sandbox
-// only consumes the current host's explicitly loaded, session-scoped models.
+// 上游客户端通常自行启动分析服务，此沙箱只使用当前宿主显式加载的会话模型。
 import { fontStackOfKey, fontWeightOfKey } from '@/services/fontStrokes/fontStrokesKey'
 import { isModelChar } from '@/services/fontStrokes/fontStrokesRaster'
 import { strokeResult, watchInk } from './handwriting'

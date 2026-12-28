@@ -10,7 +10,7 @@ const { installedSources, programOnly, sourceManifest } = await load('shared/sou
 const { search, catalogueIssue } = await load('services/online')
 const { discover } = await load('services/catalogue/discover')
 
-// Read catalogue metadata only. Do not print search hits, account data or URLs.
+// 仅读取目录元数据，不打印搜索结果、账号数据或网址。
 let indexed = false
 const tasks = installedSources.map((source) => [
   source,

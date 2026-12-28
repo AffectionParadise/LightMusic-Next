@@ -21,7 +21,7 @@ import {
 import md5 from 'blueimp-md5/js/md5.js?raw'
 import bootstrap from '../lxWorker.js?raw'
 
-// Run the bundled UMD implementation inside the worker, with no Node bridge.
+// 在工作线程内运行随附的 UMD 实现，不提供 Node 桥接。
 const worker = md5 + '\n;\n' + bootstrap
 
 const metadata = z.object({
@@ -56,8 +56,7 @@ const message = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('url'), url: z.string().max(8192) })
 ])
 
-// A short-lived, opaque-origin document with no preload, no Node bridge and
-// no direct network. Only the blob worker evaluates the user-selected file.
+// 短生命周期文档采用不透明源，无预加载、Node 桥接或直接网络访问。仅由 Blob 工作线程执行用户所选文件。
 async function invoke(
   meta: Script['meta'],
   signal: AbortSignal,
@@ -106,7 +105,7 @@ async function invoke(
       const result = await web.executeJavaScript('window.nextMessage(' + JSON.stringify(payload) + ')')
       const m = message.parse(JSON.parse(result))
       if (m.kind === 'http') {
-        // LX scripts may race multiple mirrors. A slow first response must not block the others.
+        // LX 脚本可能并发尝试多个镜像，首个响应缓慢时不得阻塞其他请求。
         payload = undefined
         const scope = initialized ? 'playback' : 'script'
         void lxRequest(m.url, m.options, network, scope)
@@ -241,8 +240,7 @@ function parseScript(bytes: Buffer, name: string) {
   })
 }
 
-// Backups contain only script text and a display name. Never trust saved
-// capabilities or activation state from a file supplied by another user.
+// 备份仅含脚本文本与显示名，不信任其他用户提供文件中的能力声明和激活状态。
 const backup = z.object({
   format: z.literal('LightMusic-LX-1'),
   scripts: z
@@ -500,7 +498,7 @@ export async function lxStream(
   if (!query) return
   const diagnostic: LxPlayback = { name: script.meta.name, used: false }
   const cached = recent.get(t)?.get(quality)
-  // Leave time for built-in playback if the script or audio server stalls.
+  // 脚本或音频服务器停滞时，为内置播放留足时间。
   const budget = new AbortController()
   const timer = setTimeout(() => budget.abort(), Math.min(7000, Math.floor(timeoutMs * 0.55)))
   const deadline = AbortSignal.any([signal, budget.signal])

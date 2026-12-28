@@ -2,9 +2,7 @@ import type { Evidence } from './chorusEdges'
 
 type Pair = { start: number; end: number; gap: number }
 
-// Two verses can repeat on exactly the same grid as two later, shorter
-// refrains. Require the isolated pair to have its own entrances, releases
-// and a sustained increase in level on both timelines.
+// 两段主歌可能与随后两个短副歌共享节拍网格，独立配对须在两条时间轴均有独立起止和持续增强。
 function separatedRefrain({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
   const { frames, entry, exit, motion, level } = s
   if (start > frames * 0.24 || gap > frames * 0.32 || end - start < 42) return
@@ -29,9 +27,7 @@ function separatedRefrain({ start, end, gap }: Pair, s: Evidence): Pair | undefi
   return choice
 }
 
-// A back-to-back reprise can match only the last bars or only the
-// opening. Cross-check the same phrase at another delay. Keep a prefix
-// sum for the small candidate window, not a track-wide matrix.
+// 连续再现可能仅开头或末几小节匹配。用另一延迟核对同一乐句，仅为候选小窗保存前缀和。
 function completeTake(pair: Pair, s: Evidence): Pair {
   const { start, end, gap } = pair
   const { entry, exit, frames, moving, motion } = s
@@ -65,11 +61,10 @@ function completeTake(pair: Pair, s: Evidence): Pair {
       mean(start, 12) >= 0.29 &&
       mean(end - 14, 14) >= 0.24
     ) {
-      // Restore an opening only when both other performances confirm it.
+      // 其余两次演唱均确认才恢复开头。
       for (let k = start - 12; k >= Math.max(14, start - 42, end - gap + 3, end - 126); k--) {
         const extra = mean(k, start - k)
-        // A third rendition can share the backing of the preceding verse.
-        // Restoring a long pickup requires a change in the original pair too.
+        // 第三次演唱可沿用前段主歌伴奏，恢复长弱起时原有两段也须有变化。
         if (
           start - k > 24 &&
           motion(k - 12, 12) > 0.4 &&
@@ -101,8 +96,7 @@ function completeTake(pair: Pair, s: Evidence): Pair {
       mean(end - 12, 12) < 0.23
     )
       continue
-    // An earlier performance contains a longer shared ending. Use its
-    // actual lag, since the final rendition omitted that ending.
+    // 较早演唱包含更长的共同结尾，末次省略该结尾，故取早段实际延迟。
     for (
       let k = end + 12;
       k <= Math.min(end + 60, end + Math.max(length, 34), right - 8, start + lag - 3, start + 132);
@@ -129,10 +123,8 @@ function completeTake(pair: Pair, s: Evidence): Pair {
   return choice
 }
 
-// A repeating instrumental drop can outweigh the sung build that
-// precedes it. Look for the one detached reprise where the voice
-// converges with BOTH earlier arrangements after a longer interlude.
-// Require the same dip followed by a loud instrumental in all three.
+// 重复的器乐高潮可能盖过此前人声铺垫。寻找较长间奏后人声与前两段编曲都吻合的独立再现，
+// 三段都须有相同低谷并接响亮器乐。
 export function detachedBuild(pair: Pair, third: { start: number; end: number }, s: Evidence) {
   const { frames, level, moving } = s
   const { start, end, gap } = pair
@@ -197,9 +189,7 @@ export function detachedBuild(pair: Pair, third: { start: number; end: number },
   return { start: (c + head) / 2, end: (c + dip) / 2 }
 }
 
-// A final repeat can follow a short bridge with no silence. Match the
-// *whole* third take against both earlier performances independently.
-// A backing loop, partial echo or hole in either half must not qualify.
+// 短桥段后可无缝接末次重复。将第三段整体分别与前两段匹配，排除伴奏循环、局部呼应及任一半的空缺。
 export function laterRefrain(
   { start, end, gap }: Pair,
   { moving, frames, exit }: Evidence,
@@ -240,15 +230,13 @@ export function laterRefrain(
   }
   if (at < 0) return
   let finish = at + length
-  // The final note may fade sooner than the one in the original pair.
+  // 末音可能比原配对更早淡出。
   for (let j = finish - 5; j <= Math.min(frames - 2, at + length + 4); j++)
     if (exit[j] > 0.35 && exit[j] > (exit[finish] ?? 0) + 0.12) finish = j
   return { start: at, end: finish }
 }
 
-// A short, loud match can align one half of an early chorus with the
-// other half in a later take. Holding the second release fixed, search
-// for an earlier complete pair with an independent entrance and drop.
+// 短而响的匹配可能错配前后副歌的不同半段。固定第二段终点，向前查找有独立起音和回落的完整配对。
 function openingPair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
   const { entry, exit, level, moving, frames } = s
   const last = end + gap
@@ -281,8 +269,7 @@ function openingPair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
         if (match < 0.38 || Math.min(head, tail) < 0.3 * 24) continue
         const score = match + 0.06 * (rise(i + lag) - rise(finish) - rise(drop)) + 0.02 * rise(i)
         if (score <= best) continue
-        // Keep the pickup ahead of a hard beat and any shared decay
-        // through the first trough. Do not include the next pickup.
+        // 保留强拍前的弱起和延至首个低谷的共同衰减，排除下一弱起。
         const trough = (a: number, b: number, both = true) => {
           let low = Infinity,
             at = a
@@ -306,9 +293,7 @@ function openingPair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
   return chosen
 }
 
-// A repeated half-phrase can match one bar out of phase. Before
-// discarding its first half, test whether a longer delay explains both
-// the missing entrance and a common release after the short match.
+// 重复半句可能错位一小节。丢弃前半句前，测试较长延迟能否同时解释缺失起点和短匹配后的共同收尾。
 function wholePair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
   const { entry, exit, moving, frames } = s
   let best = 0,
@@ -344,8 +329,7 @@ function wholePair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
   return choice
 }
 
-// A shared verse may match just as strongly as the hook. A third
-// performance that *only* repeats the suffix gives an independent onset.
+// 主歌可能与副歌匹配同样强，仅重复末段的第三次演唱能提供独立起点。
 function isolatedHook(pair: Pair, s: Evidence) {
   const { start, end, gap } = pair
   const { frames, moving, entry } = s
@@ -388,9 +372,7 @@ function isolatedHook(pair: Pair, s: Evidence) {
   if (pick === start) return
   const whole = wholePair(pair, s)
   if (whole) return whole
-  // A loud shared downbeat between a soft pickup and the repeated
-  // answer belongs to both complete performances, even if the last
-  // reprise only contains the answer.
+  // 即使末次仅唱应答，轻弱起与重复应答间的响亮共同强拍仍属于前两段完整演唱。
   if (Math.min(entry[start], entry[start + gap]) < 0.1) {
     const rise = (i: number) => s.level(i, 8) - s.level(i - 8, 8)
     for (let i = start + 12; i <= pick - 16; i++) {

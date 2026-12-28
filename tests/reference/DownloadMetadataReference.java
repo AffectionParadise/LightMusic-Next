@@ -4,8 +4,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
-// Run the original completion hook on isolated fixtures. Supplying the decoded
-// album image directly avoids touching the installed Java player's cover cache.
+// 在隔离样本上运行原始完成钩子。直接提供解码后的专辑图片，避免接触已安装 Java 播放器的封面缓存。
 class DownloadMetadataReference {
     public static void main(String[] args) throws Exception {
         BufferedImage cover = ImageIO.read(new File(args[0]));

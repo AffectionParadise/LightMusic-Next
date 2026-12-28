@@ -1,5 +1,4 @@
-// Windows-only interactive probe. System foreground and hit testing on a
-// disposable desktop. Never read window captions or capture screen pixels.
+// 仅限 Windows 交互探测。在临时桌面核对系统前台和命中，禁止读取窗口标题或截取屏幕像素。
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import koffi from 'koffi'
@@ -14,8 +13,7 @@ const open = kernel.func('intptr_t __stdcall OpenProcess(uint32,int,uint32)')
 const name = kernel.func('int __stdcall QueryFullProcessImageNameW(intptr_t,uint32,void *,void *)')
 const close = kernel.func('int __stdcall CloseHandle(intptr_t)')
 
-// Only classify the root window actually obscuring a probe. Unknown names,
-// PID and paths never enter the report or the application's runtime.
+// 只分类实际遮住探针的根窗口。未知名称、进程号和路径均不得进入报告或应用运行时。
 export function sourceOf(h) {
   const n = Buffer.alloc(4)
   if (!owner(h, n)) return 'gone'
@@ -100,8 +98,7 @@ export async function probeFrames(api) {
   const top = (h) => hit(...center(h))
   const issue = (k) => obstruction(ids[k])
   console.log('probe surfaces', role, JSON.stringify(primary.map((k) => [k, issue(k)])))
-  // Positive control. One DWM wait with a known external HWND above PiP,
-  // followed by the same reference window staying there for a timer pass.
+  // 阳性对照。将已知外部 HWND 置于画中画上方等待一次 DWM，再保持同一参照窗直到定时器执行一次。
   const [cx, cy] = center(pip)
   try {
     move(w, -1, [cx - 140, cy - 75, cx + 140, cy + 75])
@@ -127,8 +124,7 @@ export async function probeFrames(api) {
   await delay(340)
   assert.ok(current())
   const rounds = []
-  // Same foreground HWND expands in place without becoming topmost.
-  // Count DWM waits until all floating controls yield.
+  // 同一前台 HWND 原地扩展且不置顶。统计所有浮动控件让位前等待 DWM 的次数。
   for (let i = 0; i < 4; i++) {
     const start = performance.now()
     move(w, 0, [x, y, r, b])
@@ -158,13 +154,12 @@ export async function probeFrames(api) {
       rounds.every((s) => s.count > 1 && primary.every((k) => s.first[k]) && !s.reappeared.length),
     'no reappearance after first yield'
   )
-  // Reject a fallback to the 250 ms poll. The first wait includes time
-  // spent by Windows in SetWindowPos. It is not a panel scan-out timestamp.
+  // 禁止回退到 250 毫秒轮询。首次等待包含 Windows 执行 SetWindowPos 的时间，不代表面板扫描输出时间戳。
   check(
     rounds.every((s) => primary.every((k) => s.first[k]?.tick <= 2 && s.first[k]?.ms <= 50)),
     'yield by second DWM check and within 50 ms'
   )
-  // Real rapid task switches. Avoid sending a key from a foreign foreground.
+  // 快速真实切换任务，避免在其他程序位于前台时发送按键。
   await focus(role)
   const contacts = []
   for (let i = 0; i < 8; i++) {
@@ -192,8 +187,7 @@ export async function probeFrames(api) {
   validate('rapid return', old)
 }
 
-// Run the installed offline game in a disposable Edge profile. This is a
-// borderless game, independent of the DXGI exclusive test.
+// 在临时 Edge 资料中运行已安装的离线游戏。此为无边框游戏，独立于 DXGI 独占测试。
 export async function surf(api) {
   const { chromium } = await import('playwright')
   const {
@@ -254,8 +248,7 @@ export async function surf(api) {
     })
     const surface = frame.locator('canvas:visible').first()
     const canvas = await surface.evaluate((c) => [c.width, c.height])
-    // Compare in memory, never retain a frame. The browser can be in
-    // fullscreen while the offline game has not actually started.
+    // 只在内存比较，不保留任何帧。浏览器全屏并不代表离线游戏已经启动。
     await page.keyboard.press('Space')
     await delay(450)
     const changed = await surface.evaluate(async (c) => {

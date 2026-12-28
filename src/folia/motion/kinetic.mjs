@@ -1,4 +1,4 @@
-// Original LightMusic stages. All motion is a function of the host lyric clock.
+// 轻音原创舞台，所有动效均由宿主歌词时钟驱动。
 export const label = (zh, en) => ({ 'zh-CN': zh, en })
 export function choice(key, zh, en, items) {
   return {
@@ -15,8 +15,7 @@ const ease = (t) => t * t * (3 - 2 * t)
 const fraction = (now, start, end) => clamp((now - start) / Math.max(0.001, end - start))
 const clusters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-// Preserve real word times. A plain line or a title gets a proportional timeline
-// using the same word boundaries as the built-in stages.
+// 保留真实逐词时间，纯文本行和标题按内置舞台的分词边界等比分配时间。
 function timedWords(line, lyrics) {
   const text = line.fullText
   if (line.words.length > 1 && line.words.map((w) => w.text).join('') === text) return line.words
@@ -57,7 +56,7 @@ export function compose(pen, line, lyrics, theme, width, size, layout) {
       append(text, length, startTime, endTime)
       continue
     }
-    // Wrap long unbroken words without cutting joined characters or combining marks.
+    // 长词换行保留连字与组合标记。
     const step = (endTime - startTime) / text.length
     for (const { segment, index } of clusters.segment(text)) {
       const start = startTime + step * index
@@ -75,8 +74,7 @@ export function compose(pen, line, lyrics, theme, width, size, layout) {
   return { rows, words, size }
 }
 
-// The camera slides into each word and holds during sustained notes. A seek
-// can jump directly to its target without replaying any earlier keyframes.
+// 镜头逐词滑动，长音时停留。跳转可直接抵达目标，无需回放之前的关键帧。
 export function focus(words, time, moving, smoothing = 0.18) {
   let low = 0
   let high = words.length
@@ -121,7 +119,7 @@ function draw(pen, scene, time, visibility, entry) {
   const progress = fraction(time, line.startTime, line.endTime)
   const point = focus(words, time, motion > 0)
   const center = point.x + point.width / 2
-  // A still frame gets no subsequent clock ticks to scroll the other rows into view.
+  // 静止画面没有后续时钟驱动，须当帧将其他行滚入视口。
   const fit = motion ? 1 : Math.min(1, (height * 0.61) / (rows.length * pitch))
   const visible = motion ? Math.max(1, Math.floor((height * 0.61) / pitch)) : rows.length
   const edge = (Math.min(visible, rows.length) - 1) / 2

@@ -45,7 +45,7 @@ function oldTheme(item: Record<string, unknown>, name: string): Theme {
   })
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18
   const background = color(item.bgColor) || (light ? '#f4f6fa' : '#151a23')
-  // Never follow image paths or trust an imported theme ID as a local filename.
+  // 禁止访问导入的图片路径或把主题标识当作本地文件名。
   const hash = createHash('sha256')
     .update(JSON.stringify(['java', name, colors, background]))
     .digest('hex')

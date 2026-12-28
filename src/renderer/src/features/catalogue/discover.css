@@ -30,7 +30,7 @@
   flex: none;
   opacity: 0.52;
 }
-/* Size each link independently so a long name cannot clip the adjacent
+/* 独立计算各链接宽度，避免长名称遮挡相邻链接或完整歌手列表按钮。 */
    link or the button that opens the full list of artists. */
 .item > .track-credits.artists,
 .track-line.item > .credit-line,
@@ -43,7 +43,7 @@
   min-width: 0;
 }
 :is(.track-line.item, .hist-song) > :is(.track-credits, .credit-line):has(> .more-credits, > .credit-divider) {
-  /* Share the available width after reserving space for the slash and gaps.
+  /* 预留斜线和间距后平分余宽，中列容纳分隔符或歌手菜单按钮。 */
      The middle column holds the divider or the full artist menu button. */
   --credit-column: minmax(clamp(0px, 50% - 0.75em, 24px), max-content);
   grid-template-columns: var(--credit-column) max-content;

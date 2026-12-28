@@ -171,7 +171,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       }
       if (/\.m4a$/i.test(path)) t.coverChecked = true
     } catch {
-      // Keep the track even when its cover cache cannot be written.
+      // 封面缓存写入失败仍保留曲目。
     }
     result.push(t)
   } catch {

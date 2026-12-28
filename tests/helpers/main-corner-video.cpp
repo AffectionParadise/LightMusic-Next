@@ -1,5 +1,4 @@
-// Opt-in DXGI edge video for main-corners-pointer.mjs. No desktop bitmap,
-// unrelated window metadata or screenshots are written to disk or stdout.
+// main-corners-pointer.mjs 可选用 DXGI 边缘录像。桌面位图、无关窗口元数据和截图均不写入磁盘或标准输出。
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -42,9 +41,7 @@ bool client(RECT& box) {
   return true;
 }
 
-// Each output receives its own D3D device and independent present clock.
-// Keep a bounded lossless BGRA sequence in memory. Export only line
-// statistics in presentation order, including single-frame excursions.
+// 各输出独享 D3D 设备与呈现时钟。在内存中保留限长的无损 BGRA 序列。只按呈现顺序导出线统计，含单帧偏移。
 void analyse(const Frame& f, unsigned output) {
   char line[512];
   int n = std::snprintf(line, sizeof(line), "[%u,%u,%.3f,%u,%ld,%ld,%ld,%ld,%ld,%ld",
@@ -67,7 +64,7 @@ void analyse(const Frame& f, unsigned output) {
       const int l = luma(0);
       white += l > 242;
       black += l < 3;
-      // The green board can be dimmed by a DWM shadow.
+      // DWM 阴影可能使绿色背景板变暗。
       green += GetGValue(c) > std::max(GetRValue(c), GetBValue(c)) + 48;
       seam += std::abs(l - luma(1)) > 85;
       sum += l;
@@ -161,8 +158,7 @@ struct Feed {
       if (hr == DXGI_ERROR_WAIT_TIMEOUT) continue;
       if (FAILED(hr)) { printf("error %08lx\n", hr); break; }
       auto& f = clip[used];
-      // Discard pointer-only updates, repeated presents and transitions
-      // between gestures. Never apply a later client size to a stalled copy.
+      // 丢弃仅指针更新、重复呈现和手势之间的过渡。禁止将后来的客户区尺寸套用到停滞的副本。
       f.time = info.LastPresentTime.QuadPart;
       if (before > 0 && phase == before && f.time > last && client(f.client)) {
         last = f.time;

@@ -41,7 +41,7 @@ export function MemoryChart({ points, summary, processes, en, clear }: Props) {
   const values = points.flatMap((p) => (p[metric] == null ? [] : [p[metric]]))
   const high = Math.max(...values)
   const low = Math.min(...values)
-  // Frame the observed range, leaving some headroom for changes between samples.
+  // 按实测范围取景，留出采样间变化余量。
   const pad = Math.max(1, high * 0.01, (high - low) * 0.14)
   const floor = Math.max(0, Math.floor(low - pad))
   const ceiling = Math.ceil(high + pad)

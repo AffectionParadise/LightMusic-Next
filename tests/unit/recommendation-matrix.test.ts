@@ -191,7 +191,7 @@ it('refreshes a changed tag id before loading a forced page and never falls back
   expect(urls).toHaveLength(1)
 })
 
-// Trace the real adapter with fetch intercepted. No network calls per label.
+// 拦截 fetch 后跟踪真实适配器，不逐标签发网络请求。
 interface Check {
   kind: BrowseKind
   source: string
@@ -392,7 +392,7 @@ it('routes every visible tag and every parameter group independently', async () 
     const more = values.data ? JSON.parse(values.data).req.param : body.data?.[0] || body
     for (const [k, v] of Object.entries(more)) values[k] = String(v)
     trace.push({ url, values })
-    // These two adapters select a field from a single grouped payload locally.
+    // 两个适配器都在本地从单个分组响应中选择字段。
     if (url.pathname.endsWith('/mobile_newalbum_sp') || url.pathname.endsWith('/category/list/v1.0')) {
       const groups = url.pathname.endsWith('/mobile_newalbum_sp')
         ? ['chn', 'kor', 'eur', 'jpn']
@@ -419,7 +419,7 @@ it('routes every visible tag and every parameter group independently', async () 
             ? { [key]: value, ...(params.MV_RANK_NC ? { MV_RANK_NC: params.MV_RANK_NC } : {}) }
             : { [key]: value }
       const one = { ...job, params: group }
-      // Exercise separate directory variants even where they share a module.
+      // 即使共用同一模块，也分别验证各目录变体。
       const variants: Record<string, string> = {
         CATALOGUE_FEED: value,
         VIDEO_FA: value.startsWith(' ') ? 'live' : 'video',

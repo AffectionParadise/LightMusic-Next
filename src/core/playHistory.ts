@@ -70,8 +70,7 @@ function restore(raw: unknown): Row | undefined {
   }
 }
 
-// Stored with the library so an interrupted write can't commit an event
-// without its report deltas, or vice versa. Never broadcast the log on clocks.
+// 与曲库一同保存，防止写入中断造成事件与报告增量不一致，时钟更新时不广播日志。
 export class PlayHistory {
   private events: Row[] = []
   private view = this.events
@@ -113,7 +112,7 @@ export class PlayHistory {
     const next = historyAccounts(sources, user)
     if (next.size === this.accounts.size && [...next].every(([source, key]) => this.accounts.get(source) === key)) return false
     this.accounts = next
-    // A decoder already running belongs to the account that started it, even if the same ID is selected again.
+    // 运行中的解码器归启动账号，即使再次选中同一标识也不变。
     if (this.active && !visiblePlay(this.active, next)) this.finish('interrupted')
     this.stopUndo()
     this.indexView()
@@ -133,7 +132,7 @@ export class PlayHistory {
     return this.active
   }
   *trackIds(visibleOnly = false) {
-    // Library snapshots must retain every account. User operations see just the active view.
+    // 曲库快照保留全部账号，用户操作仅访问当前视图。
     if (visibleOnly) yield* this.state.history
     else for (const row of this.recent) yield row.id
     yield* this.oldPositions
@@ -150,7 +149,7 @@ export class PlayHistory {
     return this.events
   }
   snapshot() {
-    // Only the active row is updated by ticks without scheduling a save.
+    // 计时更新仅修改活跃行，不触发保存。
     if (!this.active) return this.events
     const rows = this.events.slice()
     const i = rows.lastIndexOf(this.active)
@@ -234,7 +233,7 @@ export class PlayHistory {
         .map((event) => {
           const credit = this.log.credit(event.id)
           const row = catalogueLabels(publicPlay(event, this.accounts))
-          // Report drill-down still uses the original aggregation key.
+          // 报告下钻仍用原汇总键。
           return credit !== undefined && credit !== row.artist
             ? { ...row, reportArtist: credit }
             : row
@@ -296,7 +295,7 @@ export class PlayHistory {
     const s = this.state
     if (this.session === s.session) return
     if (recordHistory(s) && this.active && this.active.id === t.id) {
-      // Decoder changes (quality, output or source) continue this play.
+      // 切换音质、输出或音源引起的解码器更换延续本次播放。
       this.session = s.session
       this.active.quality = s.actualQuality || this.active.quality
       this.log.start(s.session, t, s.prefs.historyReports, this.active)
@@ -346,7 +345,7 @@ export class PlayHistory {
     const { id } = this.active
     const previous = this.log.credit(id)
     const flush = this.log.tick(s.session, position, s.prefs.speed, at)
-    // Old snapshots retain their original artist, but report drill-down uses the current credit.
+    // 旧快照保留原艺人，报告下钻按当前署名。
     if (previous !== undefined && previous !== this.log.credit(id)) {
       this.tailRevision++
       this.changed()
@@ -408,7 +407,7 @@ export class PlayHistory {
     this.early = []
     const kept = this.events.filter(row => !visiblePlay(row, this.accounts))
     if (kept.length) {
-      // A single track ID can contribute to totals under more than one account.
+      // 同一曲目标识可计入多个账号的汇总。
       const protectedIds = new Set(kept.map(row => row.id))
       this.log.adjust(this.view.filter(row => protectedIds.has(row.id)), -1)
       this.log.clear(new Set(this.log.toJSON().map(r => r.id).filter(id => !protectedIds.has(id))))
@@ -432,7 +431,7 @@ export class PlayHistory {
     this.changed()
   }
   rows(keys: string[]) {
-    // The log is ordered by numeric sequence. Look up small exports without indexing the whole log.
+    // 日志按数字序号排列，小批量导出时无需索引整份日志。
     const indexed = keys.length * 16 > this.view.length ? new Map<string, Row>() : undefined
     if (indexed) for (const event of this.view) indexed.set(event.key, event)
     function find(events: Row[], key: string) {

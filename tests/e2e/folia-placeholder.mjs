@@ -1,4 +1,4 @@
-// After npm run build. Optional --all checks every renderer with no lyric file.
+// 在 npm run build 后运行。可传 --all 检查每种渲染器缺少歌词文件的情况。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,7 +48,7 @@ const snap = async (name) => {
 }
 try {
   await w.locator('main > header').waitFor()
-  // Observe the actual sandbox packets without modifying the player clock.
+  // 观察沙箱真实数据包，不修改播放时钟。
   await w.evaluate(() => {
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (data, ...rest) {
@@ -114,7 +114,7 @@ try {
       console.log('PASS empty', id)
     }
     await set({ style: 'sonnet' })
-    // Hidden test windows do not attach to the OS desktop.
+    // 隐藏测试窗口不附着到系统桌面。
     if ((await state()).windowing.wallpaper !== 'unsupported') {
       const created = app.waitForEvent('window', { timeout: 8000 })
       const enabling = send({ type: 'wallpaperMode' })
@@ -264,8 +264,7 @@ try {
   assert.equal(await status.evaluate(el => document.activeElement === el), true)
   console.log('PASS mixed lyric search, anchors, correction, stale revisions and source preservation')
 
-  // Thousands of identical entries must not create thousands of controls or
-  // choose the first occurrence by text when the user meant the last one.
+  // 数千个重复条目不应生成同量控件，也不能在用户选末项时按文字误选首项。
   const long = ['[00:03]云影', ...Array(1500).fill('相同行'), '[00:31]街角'].join('\n')
   writeFileSync(mixedFile, long)
   await send({ type: 'openLyrics' })

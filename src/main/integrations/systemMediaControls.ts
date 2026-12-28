@@ -7,14 +7,14 @@ import { artworkDimensions, smtcCommand, smtcDisplay } from '../../shared/mediaS
 import { responseBytes } from '../../services/media/remote'
 import script from './smtc.ps1?raw'
 
-// Like the GPU choice, Chromium's media-key ownership is set before app.ready.
+// 与 GPU 选择相同，Chromium 媒体键归属在 app.ready 前设置。
 export function systemMediaStartup(profile: string, switches: Electron.CommandLine) {
   const file = join(profile, 'native-smtc')
   let stored = false
   if (process.platform === 'win32') {
     try {
       stored = readFileSync(file, 'utf8') === 'on'
-    } catch { /* First run. */ }
+    } catch { /* 首次运行。 */ }
     if (stored) {
       const disabled = switches.getSwitchValue('disable-features')
       switches.appendSwitch('disable-features', [disabled, 'HardwareMediaKeyHandling'].filter(Boolean).join(','))
@@ -54,8 +54,8 @@ export function registerSystemMedia(
 ) {
   const child = spawn(
     join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    // STA queues WinRT button callbacks behind Console.ReadLine. MTA lets a
-    // paused player receive Play even when no new clock messages are sent.
+    // STA 会将 WinRT 按钮回调排在 Console.ReadLine 后，
+    // MTA 可让暂停的播放器在无新时钟消息时也能收到播放指令。
     ['-MTA', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }
   )
@@ -111,7 +111,7 @@ export function registerSystemMedia(
         void artwork(src, size, request.signal).then(data => {
           if (!request.signal.aborted && data && session === state().session && !state().prefs.privateControls)
             write({ kind: 'cover', session, data })
-        }).catch(() => { /* Artwork failure must not interrupt transport. */ })
+        }).catch(() => { /* 封面失败不得中断播放控制。 */ })
       }
     }
     clock(changed)

@@ -12,8 +12,7 @@ export function useMotion(p: Prefs) {
   return motionPlan(p, requested)
 }
 
-// A route can reuse the very same DOM node. Keep focus, scroll measurements
-// and virtual rows intact. The enclosing surface already handles first entry.
+// 路由可能复用同一节点，保留焦点、滚动测量和虚拟行。外层已处理首次入场。
 export function usePaneMotion(
   ref: RefObject<HTMLElement | null>,
   view: string | number,
@@ -29,14 +28,13 @@ export function usePaneMotion(
     const pane = ref.current
     if (!changed || disabled || !pane || pane.closest('[hidden], [inert]')) return
 
-    // Opacity alone keeps fixed descendants and drag targets in place.
+    // 只变透明度以保持固定定位子项和拖动目标的位置。
     const fade = pane.animate([{ opacity: 0.74 }, { opacity: 1 }], {
       id: 'pane-change',
       duration: 180,
       easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)'
     })
-    // Preserve the fade's phase on rapid changes, even if React replaced
-    // the page node. Restarting at the lowest opacity creates a strobe.
+    // 快速切换时即使页面节点被替换，也保留淡化进度，避免反复从最低透明度开始而闪烁。
     if (elapsed) fade.currentTime = elapsed
     return () => {
       if (fade.playState !== 'finished') interrupted.current = Number(fade.currentTime)

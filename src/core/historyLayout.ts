@@ -2,8 +2,7 @@ import type { Line } from './historyView'
 
 export const headingHeight = 43
 const rowHeight = 64
-// Both heights are fixed. Store a single offset per line; a scroll only needs
-// the visible window and the last header before it.
+// 两种高度固定，每行只存一个偏移。滚动时仅需可见窗口及其前一个标题。
 export function historyLayout(lines: Line[]) {
   const offsets = new Uint32Array(lines.length + 1)
   const heads: number[] = []
@@ -32,7 +31,7 @@ export function historyLayout(lines: Line[]) {
       if (heads[mid] <= visible) lo = mid + 1
       else hi = mid
     }
-    // Advance the overscan window in small blocks instead of rerendering each pixel.
+    // 按小块推进预渲染窗口，避免逐像素重绘。
     const first = Math.max(0, Math.floor(visible / 4) * 4 - 5)
     const end = Math.min(lines.length, Math.ceil((indexAt(top + size) + 1) / 4) * 4 + 5)
     return { first, end, sticky: heads[lo - 1] ?? -1 }

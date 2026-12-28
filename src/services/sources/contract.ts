@@ -27,12 +27,12 @@ export type PlaybackRequest = {
   enhanced: boolean
   purpose: Purpose
   backups: string[]
-  // Whole-file checksum for this particular rendition, never a URL token.
+  // 此处是对应版本的整文件校验值，不能用网址令牌代替。
   confirmChecksum?: (value: unknown) => void
-  // Only the transfer-aware stream path can check the finished file as well.
+  // 只有能跟踪传输的流处理路径才能继续核验完整文件。
   confirmRecording?: (seconds: number, ...decisions: Record<string, unknown>[]) => void
 }
-// Only providers with an embedded player need to consult another installed source.
+// 仅内嵌播放器的来源需要查询其他已安装音源。
 export type SourceFactory = (
   lookup: (id?: string) => Pick<SourceAdapter, 'lyrics' | 'songSections'> | undefined
 ) => SourceAdapter
@@ -41,7 +41,7 @@ export interface SourceAdapter {
   account?: import('../integrations/sourceAccount').ProviderAccount
   clearCatalogue?(): void
   search(q: string, page: number, signal: AbortSignal, categoryId?: string): Promise<Local[]>
-  // Match against one bounded response before applying UI pagination.
+  // 先在一份限量响应中匹配，再按界面分页。
   searchCandidates?(q: string, signal: AbortSignal): Promise<Local[]>
   searchPage?(q: string, page: number, signal: AbortSignal): Promise<Results>
   program?(id: string, signal: AbortSignal): Promise<Local[]>
@@ -56,7 +56,7 @@ export interface SourceAdapter {
     term: string,
     signal: AbortSignal
   ): Promise<import('../catalogue/collectionInfo').AlbumFields | undefined>
-  // Pages the provider implements in place of a generic profile or search handler.
+  // 来源用这些页面替代通用资料或搜索处理。
   directBrowse?: readonly Context['kind'][]
   resolvePage?(t: Local, signal: AbortSignal, page: string | undefined): Promise<string | undefined>
   songSections?(
@@ -81,7 +81,7 @@ export interface SourceAdapter {
   page(t: Local, id: string): string
   lyrics?(t: Local, signal: AbortSignal): Promise<SourceLyrics | undefined>
   media?(request: PlaybackRequest): Promise<string>
-  // Streams with a playlist, explicit delivery information or a pre-resolved URL.
+  // 包含播放列表、明确交付信息或预解析地址的媒体流。
   link?(request: PlaybackRequest): Promise<Link | undefined>
   dash?(track:Local,limit:number,purpose:Purpose,signal:AbortSignal):Promise<import('../media/biliDash').DashPlan | undefined>
 }

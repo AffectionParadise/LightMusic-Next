@@ -1,8 +1,7 @@
 import type { DownloadBatch, Job } from '../../shared/model'
 import { costs } from '../diagnostics/performance'
 
-// IPC preserves the order of state and progress on a given webContents.
-// A new authoritative state invalidates every previously queued sample.
+// 同一 webContents 的状态和进度按序经 IPC 传递，新权威状态使此前所有排队采样失效。
 export class DownloadProgress {
   private timer?: NodeJS.Timeout
   private pending = new Map<string, Job>()

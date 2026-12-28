@@ -1,4 +1,4 @@
-// One meter per metadata run. Use the monotonic clock even across retries.
+// 每次元数据任务独立计量，重试也沿用单调时钟。
 export class MatchRate {
   private recent: number[] = []
   private count = 0

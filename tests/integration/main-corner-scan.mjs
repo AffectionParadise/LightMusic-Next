@@ -1,4 +1,4 @@
-// Run with node --test tests/integration/main-corner-scan.mjs. No desktop access.
+// 使用 node --test tests/integration/main-corner-scan.mjs 运行，不访问桌面。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { analyseVideo } from '../helpers/main-corner-video.mjs'

@@ -40,7 +40,7 @@ const bridge = window.light as unknown as IslandBridge
 const compact = location.hash === '#island'
 type View = { s: IslandState; layout: IslandLayout }
 
-// Keep cover decoding, controls and focus management outside clock renders.
+// 时钟更新不触发封面解码、控件或焦点管理。
 let clock: IslandClock | undefined
 const listeners = new Set<() => void>()
 function subscribe(update: () => void) {
@@ -104,9 +104,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const { track, prefs: p, playing, session } = s
   const en = p.language === 'en'
   const cn = (zh: string, english: string) => (en ? english : zh)
-  // Windows can deliver the new bounds one paint before the layout IPC.
-  // Apply only the requested mode on that resize, never on the old bounds.
-  // The main process still supplies the final layout (including dock state).
+  // Windows 可能比布局消息提前一帧送达新边界。仅在新尺寸应用请求模式，最终布局及停靠状态由主进程决定。
   const requested = useRef<'focus' | 'portrait' | null>(null)
   useLayoutEffect(() => {
     requested.current = null
@@ -638,8 +636,7 @@ function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { still: b
               : '暂无同步歌词')
   const title = track?.title || (media ? media.player?.name || 'Windows' : 'LightMusic')
   const center = layout.portrait || layout.focus
-  // Preserve the focused reader during manual navigation. Only timed lines
-  // need a fresh element for their entrance animation.
+  // 手动导航时保留聚焦的阅读器，仅定时歌词为入场动画更换节点。
   const live = (
     <div
       className="island-current"

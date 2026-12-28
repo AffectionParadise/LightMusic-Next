@@ -174,8 +174,7 @@ export function setupProtocol(
           }
         })
       }
-      // A separate local origin keeps Pixi and community scripts away from the
-      // preload bridge. Only files emitted by the visualizer build are served.
+      // 独立本地源隔离 Pixi、社区脚本和预加载桥，仅提供可视化构建生成的文件。
       if (u.host === 'folia') {
         if (
           req.method !== 'GET' ||
@@ -234,7 +233,7 @@ export function setupProtocol(
                 mime === 'binary/octet-stream')
             ) {
               const bytes = await responseBytes(r).catch(() => undefined)
-              // A few CDNs return a tiny placeholder or an invalid body with status 200.
+              // 少数 CDN 会以 200 状态返回微小占位内容或无效正文。
               if (!bytes || ((upgraded || repair) && !fitsCover(bytes, upgraded ? 64 : 16))) continue
               mime = rasterMime(bytes) || ''
               if (!mime) continue
@@ -340,8 +339,7 @@ export function setupProtocol(
           })
       }
       if (u.host === 'media' && t) {
-        // A tempo probe does not start a second playback session, replace the
-        // quality indicator, or invoke failover. Only an active job may read.
+        // 速度探测不启动第二个播放会话、不替换音质指示，也不触发故障转移。仅活动任务可读取。
         if (u.searchParams.has('tempo')) {
           const check = () => tempoAccess?.(id, Number(u.searchParams.get('session')), Number(u.searchParams.get('tempo')))
           if (req.method !== 'GET' || !check() || t.video || !t.duration || t.duration > 900 || isXmLive(t))
@@ -349,8 +347,7 @@ export function setupProtocol(
           if (!t.path) {
             const source = t.source
             if (!source || t.restricted) return new Response(null, { status: 403 })
-            // Respect the same startup account barrier as the main decoder.
-            // A seek keeps this job. A new session or account invalidates it.
+            // 与主解码器共用启动账号检查。跳转保留任务，切换会话或账号则失效。
             const checking = startupCheck?.(source)
             if (checking) await checking
             const access = () => !req.signal.aborted && !listener(source) && check()
@@ -362,10 +359,8 @@ export function setupProtocol(
               if (access()) return hit.response
               await hit.response.body?.cancel()
             } else if (access() === 'online') {
-              // Await inside the protocol error boundary. Retry transport
-              // failures only before headers and while consent still holds.
-              // Migu may cap a plain GET. Ask for the recording from byte
-              // zero, as the player does, and never decode a partial range.
+              // 在协议错误处理范围内等待。仅收到响应头前且授权仍有效时重试传输错误。
+              // 咪咕可能限制普通 GET，按播放器方式从零字节请求录音，严禁解码残缺范围。
               const range = source === 'MG' ? 'bytes=0-' : null
               const audio = await openStream(req.signal, settings.connectionRetries > 0,
                 () => playbackStream(t,range,req.signal,settings), () => access() === 'online')
@@ -385,8 +380,7 @@ export function setupProtocol(
           return serverAudio?.(id, req) ?? new Response(null, { status: 403 })
         if (t.path) file = t.path
         else {
-          // Startup prebuffering must not choose a guest cache or resolver
-          // while this source is still authenticating a saved account.
+          // 来源仍在认证已保存账号时，启动预缓冲不得选择访客缓存或解析器。
           const checking = t.source && startupCheck?.(t.source)
           if (checking) {
             await checking
@@ -396,9 +390,8 @@ export function setupProtocol(
           const next = prepareNext?.(t, session)
           const settings = prefs(id)
           const key = next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
-          // A repeat keeps the queue ID even when t is the replacement. Its
-          // cache key already identifies the actual source and requested tier.
-          // Staged quality/upgrade probes have a separate ID and no session.
+          // 循环时即使 t 是替代录音也保留队列标识，缓存键已标识实际来源和请求档位。
+          // 预备音质或升级探测另有标识，无会话。
           const reuseFallback = id === t.id || /^next-\d+$/.test(session ?? '')
           const cached = key && (await audioCache?.hit(key, headers.get('range'), reuseFallback))
           if (cached) {
@@ -408,7 +401,7 @@ export function setupProtocol(
           const report = watch?.(id, t, session)
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
-          // Stop timing after the first response. A healthy stream can last hours.
+          // 首个响应后停止计时，正常流可能持续数小时。
           const signal = AbortSignal.any([req.signal, deadline.signal])
           const range = headers.get('range')
           let lx: LxPlayback | undefined
@@ -438,8 +431,7 @@ export function setupProtocol(
           const delivered = next?.selected?.track ?? t
           const source = deliveredSource(delivered, r)
           const label = qualityLabel(delivered, r)
-          // A signed byte-range retry can resolve a fresh link with no ID3 or
-          // STREAMINFO evidence. Keep the decoder's original measured quality.
+          // 签名范围重试获取的新链接可能无 ID3 或 STREAMINFO 依据，保留解码器最初实测的音质。
           if (delivered.video || lx?.used || hasMediaPrefix(r))
             quality(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
           const h = new Headers({
@@ -450,8 +442,7 @@ export function setupProtocol(
             if (r.headers.has(k)) h.set(k, r.headers.get(k)!)
           if (!r.body || !r.ok) return new Response(r.body, { headers: h, status: r.status })
           const budget = bufferBudget(settings, fullLength(r), delivered.duration, delivered.bitrate)
-          // Keep the delivered label for automatic upgrades. A lower rendition
-          // is reusable briefly, never for a staged manual or upgrade probe.
+          // 自动升级保留实际返回的标签。较低版本仅可短暂复用，不用于预备手选或升级探测。
           const level = preferredAudio(settings)
           const cacheable = (typeof level === 'number' && level < 999000) || !!streamTier(label)
           const writer =
@@ -460,7 +451,7 @@ export function setupProtocol(
                   key, r, label, source === t.source ? undefined : source, belowPreference(label, level)
                 )
               : undefined
-          // An alternate recording may feed this mix, never the original's cache.
+          // 替代录音可供本次混音，不得进入原曲缓存。
           const observe = !writer || (!writer.memory && settings.mode === 101)
           const analyze = settings.transition === 'automix' || (settings.transition === 'crossfade' && settings.mode === 101)
           const observer = observe && !lx?.used && !t.video && analyze

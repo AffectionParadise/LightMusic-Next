@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Clock, State } from '../shared/model'
 
-// This window can subscribe to the stage only. Never expose the command bridge.
+// 此窗口只能订阅舞台，禁止暴露命令桥。
 contextBridge.exposeInMainWorld('light', {
   watchWallpaper: (state: (value: State) => void, clock: (value: Clock) => void) => {
     const onState = (_: unknown, v: State) => state(v)

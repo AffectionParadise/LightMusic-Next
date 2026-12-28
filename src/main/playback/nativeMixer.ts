@@ -9,8 +9,8 @@ import { hasNative } from './foliaNative'
 
 export type NativeMix = (part: StemInput, index: number, count: number) => Promise<MixBlock | undefined>
 
-// One model per live session. Only the parent can select a directory or supply PCM.
-// Never queue stale inferences behind a seek or a second concurrent renderer request.
+// 每个活动会话限一个模型，仅父进程可选择目录或提供 PCM。
+// 跳转或第二个并发渲染请求后不得继续排队处理过期推理。
 export async function openNativeMixer(dir: string, signal: AbortSignal): Promise<NativeMix | undefined> {
   if (!hasNative() || signal.aborted) return
   const temp = await mkdtemp(join(tmpdir(), 'lm-folia-mixer-'))

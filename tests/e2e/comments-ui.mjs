@@ -55,7 +55,7 @@ try {
       duration: 163000 + 17000 * i,
       cover: image(i)
     }))
-    // The same comments recur on the second cursor page. Keep their identity stable.
+    // 第二页游标重复返回同一批评论，应保持标识稳定。
     let postedAt
     globalThis.fetch = async (url, init) => {
       const u = new URL(url)
@@ -316,8 +316,7 @@ try {
   const exact = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' }).format(
     new Date(posted)
   )
-  // The portal animates after the first rows arrive. Wait until both the
-  // backdrop and dialog have settled before measuring a hover position.
+  // 首批行到达后传送门才开始动画。待遮罩与弹窗稳定后测量悬停位置。
   await panel.evaluate((node) =>
     Promise.allSettled(
       node.parentElement
@@ -388,7 +387,7 @@ try {
   await preview.waitFor({ state: 'detached' })
   assert.ok(await primary.evaluate((el) => el === document.activeElement))
   assert.equal(await list.evaluate((el) => el.scrollTop), top)
-  // The oversized stage around this 1 px avatar used to swallow the click.
+  // 此处 1 像素头像外过大的容器曾吞掉点击。
   await primary.press('Enter')
   await preview.locator('img').waitFor()
   await preview.locator('.photo-stage').click({ position: { x: 42, y: 60 } })
@@ -413,7 +412,7 @@ try {
   assert.ok(await reply.evaluate((el) => el === document.activeElement))
   const missing = panel.locator('.comment-row').filter({ hasText: '吉他' }).first()
   assert.equal(await missing.locator('div.comment-avatar').innerText(), '橙')
-  // Stress the fallback initial independently of the fonts installed on the host.
+  // 独立于主机字体对回退首字进行压力测试。
   assert.ok(await missing.locator('div.comment-avatar').evaluate((avatar) => {
     const row = avatar.parentElement
     const previous = row.style.lineHeight

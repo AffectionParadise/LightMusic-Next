@@ -24,7 +24,7 @@ export function radioLink(source: string, id: string) {
   }
 }
 
-// Never send a pasted URL or its tracking parameters to a provider.
+// 禁止将粘贴的网址或跟踪参数发送给来源。
 export function radioInput(input: string, source: string) {
   const raw = input.trim()
   if (validRadioId(source, raw)) return { source, id: raw }
@@ -51,7 +51,7 @@ export function radioInput(input: string, source: string) {
   }
 }
 
-// Bare numbers can be programme titles. Use an explicit ID prefix for direct lookup.
+// 纯数字也可能是节目标题，按 ID 直查须带明确前缀。
 export function programInput(input: string, source: string) {
   const raw = input.trim()
   const key = /^id:([1-9]\d{0,19})$/i.exec(raw)
@@ -79,7 +79,7 @@ export function programInput(input: string, source: string) {
   }
 }
 
-// A history entry keeps the provider, but never a shared URL's query parameters.
+// 历史记录保留来源，排除分享网址的查询参数。
 export function programLink({ source, id }: { source: string; id: string }) {
   if (source === 'NC') return 'https://music.163.com/#/program?id=' + id
   return source === 'XM'

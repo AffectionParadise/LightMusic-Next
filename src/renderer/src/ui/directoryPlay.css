@@ -1,4 +1,4 @@
-/* Scope each anchor to its card, including recycled local groups. */
+/* 每个锚点限于所属卡片，包含复用的本地分组。 */
 .tile,
 .fav-result,
 .music-group {

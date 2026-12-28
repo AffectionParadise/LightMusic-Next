@@ -6,7 +6,7 @@ export const hints: NonNullable<SourceAdapter['hints']> = async (kind, term, sig
     const data = obj(json(await body('https://api.qishui.com/luna/search-block', signal, {})))
     const status = field(data, 'status_info', 'status_code') ?? data.status_code
     if (status != null && Number(status) !== 0) throw Error('汽水热搜暂不可用')
-    // suggest_words also contains personalized suggestions, separate from the ranked chart.
+    // suggest_words 还含个性推荐，须与正式排名分开。
     const charts = rowsOf(field(data, 'search_chart_block', 'charts'))
     const hot =
       charts.find((chart) => clean(chart.title) === '热搜榜') ??

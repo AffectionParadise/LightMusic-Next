@@ -1,7 +1,7 @@
 export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
 
-// A row owns its trailing gap too. Dropping in that gap means "after".
+// 行包含末尾间距，拖放到间距表示插在该行之后。
 export function wallDragTarget(y: number, length: number, height: number) {
   if (y < 0 || y >= length * height) return
   const index = Math.floor(y / height)
@@ -16,8 +16,7 @@ export function wallEdgeSpeed(y: number, height: number) {
   return (y < height / 2 ? -1 : 1) * (85 + 970 * depth * depth)
 }
 
-// Only a scan root gives us a trustworthy common ancestor. Legacy records
-// without it remain distinct even if their displayed folder names coincide.
+// 仅扫描根目录能确定公共上级，缺少根目录的旧记录即使显示同名也保持独立。
 export function wallDirectory(t: { folder?: string; folderRoot?: string; folderId?: string }, path: WallPath, other: string) {
   const names = t.folderRoot ? t.folder?.split('/').filter(Boolean) : undefined
   const labels = names?.length ? names : [t.folder || other]
@@ -39,13 +38,12 @@ type WallView = {
   layout?: ReturnType<typeof wallLayout>; offset?: number; period?: number
 }
 
-// A loop has several physical copies but only one accessible occurrence.
+// 循环可有多个实体副本，但只提供一个无障碍目标。
 export function wallNearestRow(row: number, center: number, period: number) {
   return period ? row + Math.round((center - row) / period) * period : row
 }
 
-// When the rows grow or shrink, both ends of the scroll range must map
-// exactly. With a different column count follow the first visible item.
+// 行高变化时精确映射滚动范围两端，列数变化时跟随首个可见项。
 export function wallScrollAfterResize(old: WallView, next: WallView, top: number, playing?: number, first?: number) {
   const row = top / old.stride
   const logical = old.offset && old.period ? Math.floor(row) % old.period : Math.floor(row)
@@ -58,7 +56,7 @@ export function wallScrollAfterResize(old: WallView, next: WallView, top: number
     if (old.end - top < 1) target = next.end
     else if (sameGrid) target = top * next.end / old.end
   }
-  // A shallow wall can otherwise land between two incomplete rows.
+  // 避免较短的封面墙停在两个不完整行之间。
   if (next.height < 2 * next.stride) target = Math.round(target / next.stride) * next.stride
   if (playing !== undefined && playing >= 0) {
     const active = old.layout?.row(playing) ?? Math.floor(playing / old.columns)
@@ -68,8 +66,7 @@ export function wallScrollAfterResize(old: WallView, next: WallView, top: number
       const dest = next.layout?.row(playing) ?? Math.floor(playing / next.columns)
       const start = wallNearestRow(dest, target / next.stride + next.height / (2 * next.stride) - .5,
         next.offset ? next.period ?? 0 : 0) * next.stride
-      // If the selection would be clipped, start on a complete row. A
-      // minimal pixel shift can leave an orphaned caption along the top.
+      // 选中项会被裁剪时从完整行开始，微小位移可能在顶部残留孤立标题。
       const rows = Math.max(1, Math.floor(next.height / next.stride))
       if (target + next.height < start + next.stride) target = start - (rows - 1) * next.stride
       else if (target > start) target = start
@@ -78,8 +75,7 @@ export function wallScrollAfterResize(old: WallView, next: WallView, top: number
   return Math.max(0, Math.min(next.end, target))
 }
 
-// Queue keys identify individual occurrences. Collection keys are indices,
-// so only use a changed position if the recording itself is unambiguous.
+// 队列键标识具体位置。集合键为索引，仅在录音无歧义时接受变更后的位置。
 export function wallIndexOf(items: readonly WallEntry[], entry: WallEntry, collection: string) {
   const exact = items.findIndex(t => t.key === entry.key && t.id === entry.id)
   if (exact >= 0 || !collection) return exact
@@ -87,8 +83,7 @@ export function wallIndexOf(items: readonly WallEntry[], entry: WallEntry, colle
   return found >= 0 && !items.some((t, i) => i !== found && t.id === entry.id) ? found : -1
 }
 
-// After a deletion keep the next surviving occurrence, or the preceding
-// one at the tail. Queue duplicates must never match by recording id.
+// 删除后优先保留下一个仍存在的位置，末尾则取前项。重复队列项不能按录音编号匹配。
 export function wallCursorAfterEdit(old: WallEntry[], items: WallEntry[], cursor: number, collection: string) {
   const selected = old[cursor]
   if (!selected || !items.length) return -1
@@ -106,8 +101,7 @@ export function wallCursorAfterEdit(old: WallEntry[], items: WallEntry[], cursor
   return -1
 }
 
-// Twelve slots per block, as in the Bravais controls. Empty slots must never
-// consume a recording or introduce a focusable placeholder in the virtual wall.
+// 沿用 Bravais 控件每块十二格。空格不消耗录音，也不在虚拟墙中生成可聚焦占位。
 export function wallLayout(windows: number, columns: number) {
   const gaps = [3, 9, 5, 1, 7, 11].slice(0, windows)
   const filled = Array.from({ length: 12 }, (_, i) => i).filter(i => !gaps.includes(i))

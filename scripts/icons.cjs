@@ -1,4 +1,4 @@
-// Render the same artwork used in the title bar. Run npm run icons after changing cover.svg.
+// 与标题栏使用同一图稿，修改 cover.svg 后运行 npm run icons。
 const { app, BrowserWindow } = require('electron')
 const fs = require('node:fs')
 const { join } = require('node:path')
@@ -53,8 +53,7 @@ app
           JSON.stringify(dimensions) +
           ')'
       )
-    // Windows thumbnail buttons require raster NativeImages. Reuse the exact
-    // transport glyphs and keep icon decoding out of the playback clock.
+    // Windows 缩略图按钮要求位图 NativeImage，复用播放控制图形，避免在播放时钟中解码图标。
     const folder = join(root, 'taskbar')
     fs.mkdirSync(folder, { recursive: true })
     for (const [name, source] of Object.entries({
@@ -64,8 +63,7 @@ app
       next: 'action/nextSolid'
     })) {
       const svg = fs.readFileSync(join(root, 'icon', source + '.svg'), 'utf8')
-      // Explorer paints the tiles. Keep the glyph backgrounds transparent
-      // and use one blue accent for both states of the center control.
+      // 磁贴由资源管理器绘制。图形背景透明，中央控件两种状态使用相同蓝色。
       const center = name === 'play' || name === 'pause'
       for (const [theme, color] of [
         ['dark', center ? '#9cdaff' : '#f4f8ff'],

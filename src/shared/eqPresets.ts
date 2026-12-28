@@ -1,4 +1,4 @@
-// Java player (EqualizerData) curves followed by the Next ballad curve, low to high in dB.
+// 先列 Java 播放器 EqualizerData 曲线，再列 Next 抒情曲线。频率从低到高，增益单位为分贝。
 export const eqPresets = [
   { id: 'flat', zh: '平坦', en: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { id: 'pop', zh: '流行', en: 'Pop', gains: [1, 3, 2, 0, -1, 0, 2, 2, 1, 1] },

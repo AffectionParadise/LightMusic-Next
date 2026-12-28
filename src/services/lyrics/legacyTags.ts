@@ -94,7 +94,7 @@ async function lyrics3(file: FileHandle) {
   }
 }
 
-// Inspect bounded header/footer regions only. Never read an entire recording.
+// 仅检查限定长度的文件头尾，避免读取整首录音。
 export async function legacyTags(path: string) {
   const file = await open(path, 'r')
   try {

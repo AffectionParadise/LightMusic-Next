@@ -13,7 +13,7 @@ const file = join(root, 'library.json')
 const id = '7'.repeat(64)
 const path = join(root, 'test.wav')
 const rate = 48000
-// Two bins of the player's 1024-point FFT. The quieter one wins only with bass boost.
+// 取播放器 1024 点 FFT 的两个频带，较弱者只有增强低音后才会占优。
 const data = Buffer.alloc(44 + rate * 2 * 45)
 data.write('RIFF')
 data.writeUInt32LE(data.length - 8, 4)
@@ -99,7 +99,7 @@ const row = (key) => w.locator('.studio [data-pref="' + key + '"]')
 const choose = (label) =>
   w.locator('.viper-profiles').getByRole('button', { name: label, exact: true }).click()
 const section = (index) => w.locator('.viper-nav .segments button').nth(index).click()
-// Two equal taps separated by 0.5 ms notch the upper tone near 1 kHz.
+// 两个等强抽头相隔 0.5 毫秒，在 1 kHz 附近抑制较高音调。
 const kernel = Buffer.from(data.subarray(0, 44 + 48 * 2))
 kernel.fill(0, 44)
 kernel.writeUInt32LE(kernel.length - 8, 4)
@@ -143,7 +143,7 @@ async function exerciseDdc() {
     pick.setInputFiles({ name: 'Test filter.vdc', mimeType: 'text/plain', buffer: Buffer.from(text) })
   await vdc('SR_44100:1,0,0,2,1')
   await w.getByText(/文件不匹配/).waitFor()
-  // A synthetic one-pole low-pass attenuates 984 Hz more than 94 Hz.
+  // 合成单极点低通对 984 Hz 的衰减强于 94 Hz。
   await vdc('SR_44100:0.05,0,0,0.95,0\nSR_48000:0.05,0,0,0.95,0')
   await w.getByText('校正已生效').waitFor()
   await wait({ ddcEnabled: true, viperEnabled: false })
@@ -222,8 +222,7 @@ try {
   await shot('viper-import')
   await importPanel.getByRole('button', { name: '应用预设' }).click()
   await wait({ viperEnabled: true, viperBassHz: 78, viperBass: 17, ddcId: calibration, ddcEnabled: false })
-  // The calibrated 78 Hz shelf rolls off below the 94 Hz probe. A/B the
-  // very same imported settings, keeping the original shelf check intact.
+  // 校准后的 78 Hz 搁架在 94 Hz 探针以下滚降。用完全相同的导入设置做对照，保留原搁架检查。
   await wait({ viperReference: true })
   await section(6)
   await row('viperLatency').locator('input').click()
@@ -424,8 +423,7 @@ try {
   await w.getByRole('button', { name: '设置', exact: true }).click()
   const find = w.locator('.pref-search input')
   await find.waitFor()
-  // The legacy settings layout exposes Effects under Themes & styles.
-  // The searchable layout also indexes the Chinese and English ViPER aliases.
+  // 旧设置布局将音效放在主题与样式下，可搜索布局还索引 ViPER 的中英文别名。
   if (await w.locator('.pref-page[data-page]').count()) {
     await find.fill('蝰蛇音效')
     assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), ['音效与均衡器'])

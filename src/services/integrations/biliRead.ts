@@ -4,8 +4,7 @@ import type { AccountClient } from './sourceAccount'
 
 const referer = 'https://www.bilibili.com/'
 
-// Bind one verified account for the entire operation. Only first-party JSON
-// endpoints use this transport. CDN addresses go to the normal media pipeline.
+// 全程绑定一个已验证账号，仅官方 JSON 接口使用此通道。CDN 地址走普通媒体流程。
 export function biliRequests(client?: AccountClient) {
   if (!client) return { get: publicGet, signed: undefined }
   const get = async (url: string, signal: AbortSignal) => {

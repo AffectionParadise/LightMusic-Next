@@ -115,7 +115,7 @@ export async function fiveSingDirectory(
   return { ...result, more: result.songs.length >= 20 || result.items.length >= 16 }
 }
 
-// On a TLS failure the search connection stays closed. Only index public, verified catalogue pages.
+// TLS 失败后保持搜索连接关闭，只索引已验证的公开目录页。
 export async function fiveSingMatches(
   kind: 'song' | 'playlist',
   term: string,

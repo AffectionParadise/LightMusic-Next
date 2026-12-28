@@ -1,12 +1,10 @@
-// Capture the composited desktop inside this test client's physical bounds.
-// No desktop pixels are persisted. DWM shadows and one-pixel borders are
-// outside webContents.capturePage(), especially for layered windows.
+// 仅在测试客户区物理边界内采集桌面合成结果，不保存像素。webContents.capturePage() 不含
+// DWM 阴影和单像素边框，分层窗口尤其如此。
 import assert from 'node:assert/strict'
 import koffi from 'koffi'
 
-// BGRA desktop surface. Ignore rounded corners, sparse icons and content.
-// Report top, bottom, left, right. Measure the depth of a continuous black
-// edge only when it covers the same fraction as the original line detector.
+// 在 BGRA 桌面表面排除圆角、稀疏图标和内容，依次报告上、下、左、右。
+// 连续黑边达到原线检测器的覆盖比例时才测深度。
 export function edgeBands(pixels, stride, w, h) {
   const luma = (j) => (pixels[j] + 2 * pixels[j + 1] + pixels[j + 2]) / 4
   return [
@@ -103,8 +101,7 @@ export function desktopProbe() {
       assert(blit(target, 0, 0, w, h, dc, x, y, 0x40cc0020) && ready())
       return edgeBands(pixels, stride, w, h)
     },
-    // The four points just beyond the client must show the green board,
-    // even on systems where GetWindowRect includes non-client grips.
+    // 客户区外紧邻的四个点都应露出绿色背景板，即使 GetWindowRect 包含非客户区拖柄。
     cleanMargins([x, y, w, h]) {
       return [
         [x - 2, y + 90],
@@ -116,8 +113,7 @@ export function desktopProbe() {
         return ((c >> 8) & 255) - Math.max(c & 255, (c >> 16) & 255) > 48
       })
     },
-    // Read the four curves from the most recent sample on the green board.
-    // Allow physical pixel rounding and the system's outer shadow.
+    // 从绿色背景板最近一次采样读取四条曲线，允许物理像素取整和系统外阴影。
     corners([, , w, h], scale) {
       const r = Math.round(8 * scale)
       return [0, 1, 2, 3].map((index) => {

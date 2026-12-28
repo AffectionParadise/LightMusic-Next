@@ -3,7 +3,7 @@ import { NotAvailable } from '../../services/media/mediaPolicy'
 import { container } from '../../services/media/mediaInspection'
 import { strongTag } from './transferCheckpoint'
 
-// Some providers ignore aborts. Optional covers and lyrics must not stall the queue.
+// 部分来源忽略取消请求，可选封面和歌词不得阻塞队列。
 export async function optionalAsset<T>(
   control: AbortSignal,
   timeout: number,
@@ -30,7 +30,7 @@ function spanOf(r: Response, offset: number): Span | undefined {
   const length = r.headers.get('content-length')
   const encoded = !/^(?:identity)?$/i.test(r.headers.get('content-encoding') || '')
   if (r.status === 200 && !offset && range === null) {
-    // fetch decodes compressed responses. Their wire length is not the file size.
+    // fetch 会解压响应，传输长度不能当作文件大小。
     if (encoded || length === null) return { end: 0, total: 0 }
     const size = Number(length)
     if (Number.isSafeInteger(size) && size > 0) return { end: size, total: size }
@@ -111,8 +111,7 @@ export async function downloadBody(
       signal.throwIfAborted()
       if (span.end && received !== span.end) throw Error('incomplete')
       if (!total || received === total) return
-      // A capped CDN reply may need several contiguous ranges. Never mix entities,
-      // accept an unknown total or spin on a server returning tiny slices.
+      // CDN 限长响应可能需多次连续范围请求，禁止混合实体、接受未知总长或对微小分片无限循环。
       if (part >= 511) throw Error('incomplete')
       response = await next('bytes=' + received + '-')
       const more = spanOf(response, received)

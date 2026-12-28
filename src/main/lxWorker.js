@@ -1,5 +1,4 @@
-// This bootstrap and the imported file execute only in a sandboxed Chromium
-// worker. Network callbacks are relayed through the bounded HTTP(S) client.
+// 引导程序和导入文件仅在 Chromium 沙箱工作线程内执行，网络回调通过受限 HTTP(S) 客户端转发。
 let handler
 let counter = 0
 const pending = new Map()
@@ -50,7 +49,7 @@ globalThis.onmessage = async ({ data }) => {
           return () => pending.delete(id)
         }
       }
-      // Function scope keeps declarations in the script separate from the bridge.
+      // 通过函数作用域隔离脚本声明和桥接层。
       await new Function(data.meta.rawScript)()
     } else if (data.kind === 'reply') {
       const cb = pending.get(data.id)

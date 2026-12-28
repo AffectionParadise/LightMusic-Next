@@ -1,4 +1,4 @@
-// Run in source-file mode with the compiled LightMusic-Java project on the classpath.
+// 以源码文件模式运行，将已编译的 LightMusic-Java 项目加入类路径。
 import net.doge.catalog.query.CommonResult;
 import java.io.PrintStream;
 import java.util.*;

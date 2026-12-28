@@ -1,5 +1,4 @@
-// Long-running, anonymous catalogue check. Never fetch media or use a login.
-// Each row must have come from this run's responses, including during recovery.
+// 长时间匿名目录检查。不取媒体、不登录。每行都必须来自本轮响应，含恢复期间。
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import JSON5 from 'json5'

@@ -63,8 +63,7 @@ export const trayActions = [
 ] as const
 export type TrayAction = (typeof trayActions)[number]
 
-// Electron's work area and cursor use screen DIPs. Keep the animation
-// anchored to the invoking edge, including on displays with negative origins.
+// Electron 工作区与光标使用屏幕 DIP。即使屏幕原点为负也要将动画锚定到触发边缘。
 export function trayPlacement(
   area: { x: number; y: number; width: number; height: number },
   cursor: { x: number; y: number }

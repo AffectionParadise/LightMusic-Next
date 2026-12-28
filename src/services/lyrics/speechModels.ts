@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { totalmem } from 'node:os'
 
-// Pinned LFS SHA-256 values, not Xet object hashes.
+// 固定使用 LFS 的 SHA-256，勿混用 Xet 对象哈希。
 const catalog = [
   { name: 'tiny', mb: 78, hash: 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21' },
   { name: 'small', mb: 488, hash: '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b' }
@@ -26,7 +26,7 @@ export class SpeechModels {
       try {
         installed = lstatSync(this.dir).isDirectory() && lstatSync(this.item(name).file).isFile()
       } catch {
-        /* optional model */
+        /* 可选模型。 */
       }
       return { name, mb, installed }
     })

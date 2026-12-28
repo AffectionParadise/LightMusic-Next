@@ -521,7 +521,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
     padding-inline-start: 7px;
   }
 }
-/* An avatar must not take a column away from the entire reply thread. */
+/* 头像不能占用整个回复串的一列。 */
 @container comment-list (width < 360px) {
   .comment-panel .comment-row {
     display: grid;
@@ -553,7 +553,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   }
 }
 
-/* A wrapped QR and its refresh action must both be reachable with the wheel. */
+/* 二维码换行后仍可滚动到二维码和刷新操作。 */
 @media (max-width: 580px), (max-height: 610px) {
   .dialog.comment-panel:not(.comment-panel-embedded):has(> .account-qr) {
     overflow-y: auto;
@@ -564,7 +564,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
     overflow: visible;
   }
 }
-/* At high scaling, let the heading scroll away with the list so a reply
+/* 高缩放时标题随列表滚动，回复和发送按钮置于同一视口，避免嵌套滚动条。 */
    and its send button fit in one viewport without nested scrollbars. */
 @media (max-height: 440px) {
   .dialog.comment-panel:not(.comment-panel-embedded) {
@@ -589,7 +589,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
     font-size: 16px;
   }
 }
-/* Embedded comments share the video dialog's viewport and paging observer. */
+/* 内嵌评论共用视频弹窗的视口和分页观察器。 */
 .dialog.comment-panel-embedded > :is(.comment-title, .comment-toolbar, .comment-editor, .body) {
   padding-inline: 0;
 }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Use enough rows to unmount the clicked card and exercise virtual scroll restoration.
+// 提供足够多的行，让已点击卡片卸载，验证虚拟滚动位置恢复。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-entity-'))
 const ids = Array.from({ length: 420 }, (_, i) => i.toString(16).padStart(64, '0'))
 const data = Object.fromEntries(
@@ -139,7 +139,7 @@ try {
   await settled()
   assert.equal(await w.locator('[data-cover-flight]').count(), 0)
   await grid.locator('[data-group="0"]').waitFor()
-  // Reverse a real WAAPI animation while the lifted copy is still above the grid.
+  // 浮起的副本仍在网格上方时反向播放真实 WAAPI 动画。
   const rapid = await w.evaluate(async () => {
     const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
     const active = () => document.getAnimations().filter((a) => a.id === 'entity-cover')

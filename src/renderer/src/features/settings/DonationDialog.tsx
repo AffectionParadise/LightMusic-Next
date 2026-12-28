@@ -8,8 +8,7 @@ import { iconHint } from '../../ui/Tooltip'
 import { CoffeeArt } from './CoffeeArt'
 import './donation.css'
 
-// The original Java posters include the recipient hint and the provider branding.
-// Never keep the previous poster on screen under a newly selected provider.
+// 原 Java 海报含收款方提示和平台标识，切换平台后立即移除旧海报。
 const posters = [weixin, alipay]
 
 export function DonationDialog({ en, close }: { en: boolean; close: () => void }) {

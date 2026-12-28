@@ -1,8 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 
-// Content-defined boundaries keep later matches when a package header changes length.
-// Offsets only select candidate bytes. SHA-256 and the signed whole-file digest decide acceptance.
+// 按内容分块可在包头长度变化后继续匹配后续数据。偏移仅定位候选字节，最终需验证 SHA-256 和签名中的整包摘要。
 const min = 64 * 1024
 const max = 512 * 1024
 const limit = 2 * 1024 * 1024
@@ -66,7 +65,7 @@ function plan(bytes, manifest, previous) {
     }
     position += length
   }
-  // A fragmented plan or negligible saving costs more in round trips than a normal download.
+  // 分段过碎或节省流量太少时，多次往返比普通下载更慢。
   if (position !== manifest.size || reused < manifest.size / 10 || requests > 32) return
   return { parts, reused }
 }

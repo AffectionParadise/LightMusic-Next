@@ -8,8 +8,7 @@ import { body, clean, field, json, obj, remoteTrack } from '../../media/remote'
 
 type Core = 'track' | 'album' | 'user'
 
-// Keep the Java catalogue when it supplies a page. Its web shell may instead
-// return a status object without documents. The public index has its own schema.
+// Java 目录能返回页面时沿用。网页外壳有时只返回无文档的状态对象，公开索引使用独立结构。
 export async function searchPage(core: Core, term: string, page: number, signal: AbortSignal) {
   const query = 'kw=' + encodeURIComponent(term) + '&core=' + core
   const web = await body(
@@ -78,8 +77,7 @@ export function decode(data: unknown): Local[] {
     return songs
   })
 }
-// Two hosts can publish programmes with the same name. Show only exact
-// membership in the public index, never treat it as a complete album.
+// 不同主播可能发布同名节目，仅展示公开索引中明确归属的项目，禁止当作完整专辑。
 export async function albumSelection(id: string, signal: AbortSignal) {
   const info = obj(
     json(await body('https://www.ximalaya.com/revision/album/v1/simple?albumId=' + id, signal))

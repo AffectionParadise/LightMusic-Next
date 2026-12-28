@@ -2,8 +2,7 @@ import { stamp } from '../../core/neteaseLyrics'
 import { decodeSongText } from './lyricEncoding'
 import type { LyricsData } from './lyricFormats'
 
-// Happy Player's NetEase export stores each complete track independently.
-// In dynamic rows the parenthesis before each word carries its duration.
+// Happy Player 的网易云导出逐轨独立存储，动态行每个词前的括号记录其时长。
 export function wyTracks(raw: string): LyricsData {
   const tracks = new Map<string, string>()
   for (const m of raw.matchAll(/^wy\.(lrc|dlrc|extra\.lrc)\(([a-z0-9+/=]+)\)/gim))
@@ -57,8 +56,7 @@ export function builder(raw: string): LyricsData {
   return { lyric: output.join('\n') }
 }
 
-// Only accept uncompressed, clear Song.ini. Audio, images and references
-// in the directory are never opened, extracted or played.
+// 仅接受未压缩的明文 Song.ini，禁止打开、提取或播放目录中的音频、图片及引用。
 export function karaFun(buf: Buffer): LyricsData {
   if (buf.toString('ascii', 0, 4) !== 'KFNB') throw Error('Invalid karaoke container')
   let cursor = 4

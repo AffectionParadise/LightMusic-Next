@@ -6,7 +6,7 @@ function site(label: string, endpoint: string, provider: FoliaAiProvider = 'open
   return { label, endpoint: 'https://' + endpoint, provider }
 }
 
-// A preset selects transport and site only. The account determines which models exist.
+// 预设只指定传输方式与站点，可用模型由账号决定。
 export const foliaSites = [
   site('OpenAI', 'api.openai.com/v1'),
   site('Gemini', 'generativelanguage.googleapis.com/v1beta', 'gemini'),

@@ -3,8 +3,7 @@ import type { Local } from '../../../shared/model'
 import { sourceLyrics } from '../../lyrics/sourceLyrics'
 import { body } from '../../media/remote'
 
-// DurationUtil.formatToLyricTime uses total minutes and at least two decimal
-// places. Keep the original fraction to avoid rounding across a second boundary.
+// DurationUtil.formatToLyricTime 使用累计分钟和至少两位小数。保留原始小数，避免舍入跨秒。
 function timestamp(value: string) {
   if (value.length > 40 || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return
   const seconds = Math.max(0, Number(value))
@@ -20,16 +19,16 @@ export async function lyrics(t: Local, signal: AbortSignal) {
   const id = String(t.remote?.id || '')
   if (t.video) return
   signal.throwIfAborted()
-  // Java leaves an already populated lyric on the recording untouched.
+  // 沿用 Java 行为，录音已有歌词时保持原样。
   if (t.lyric?.trim()) return sourceLyrics(t.lyric, undefined, t.translation)
   if (!/^[1-9]\d{0,23}$/.test(id)) return
   const raw = await body('https://www.missevan.com/sound/getdm?soundid=' + id, signal)
   signal.throwIfAborted()
-  // The provider sends XML as text/html. Read only timed comments, never page text.
+  // 来源以 text/html 发送 XML，仅读取带时评论，忽略页面正文。
   if (!/^\s*</.test(raw) || /^\s*<(?:!doctype|html|head|body|script|error)\b/i.test(raw)) return
   const $ = load(raw, { xml: { xmlMode: false, recognizeCDATA: true } })
   const lines: string[] = []
-  // Match MeMusicInfoReq.fillLyric: cap in response order, before the player sorts by time.
+  // 按 MeMusicInfoReq.fillLyric 的规则在播放器按时间排序前先依响应顺序截取。
   $('d')
     .slice(0, 300)
     .each((_, element) => {

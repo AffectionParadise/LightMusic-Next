@@ -31,7 +31,7 @@ export async function recommendation(code: string, page: number, signal: AbortSi
   const result = tracks(reply.data, (t) => {
     if (Number(t.resType) !== 2 || !/^[a-zA-Z0-9]{1,32}$/.test(String(t.copyrightId ?? ''))) return []
     const songs = miguTrack({ ...t, contentId: t.resId })
-    // The audition catalogue itself never authorizes a download.
+    // 试听目录本身不授予下载权。
     for (const song of songs) song.noDownload = true
     return songs
   })

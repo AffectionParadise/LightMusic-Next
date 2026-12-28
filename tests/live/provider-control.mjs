@@ -1,5 +1,4 @@
-// Run the same public catalogue requests outside Electron on each OS.
-// Never print media URLs, request headers, cookies or provider message text.
+// 在每个系统的 Electron 外执行相同公开目录请求。禁止打印媒体网址、请求头、Cookie 或来源消息正文。
 import { createHash } from 'node:crypto'
 const numeric = (n) => (typeof n === 'number' || /^-?\d{1,8}$/.test(n) ? Number(n) : '-')
 const code = (v) => (v == null ? '-' : v ? 1 : 0)
@@ -30,7 +29,7 @@ async function probe(name, url, payload, inspect) {
   output.push(label)
 }
 const qq = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
-const id = '000GSBcE07UOuk' // Baptism, Primary Worship, 220 seconds
+const id = '000GSBcE07UOuk' // 样本为 Primary Worship 的 Baptism，时长 220 秒。
 for (const tier of ['M500', 'default']) {
   await probe(
     'QQ-' + tier,

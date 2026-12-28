@@ -1,8 +1,7 @@
 import { dynamicModels, viperModes, type ViperSettings } from './viper'
 import type { ddcDefaults } from './ddc'
 
-// Android 4.x–5.x expert panel, arrays.xml and ViPER4AndroidService.
-// Only public numeric choices are emitted. Device references never use a path.
+// 参考 Android 4.x 至 5.x 专家面板、arrays.xml 和 ViPER4AndroidService，仅导出公开数值选项，设备引用禁用路径。
 export const v4aTargets = ['headset', 'bluetooth', 'usb', 'speaker'] as const
 export type V4aTarget = (typeof v4aTargets)[number]
 type V4aFile = { format: 'xml' | 'prf'; target: V4aTarget; name: string }
@@ -52,7 +51,7 @@ export function exportV4a(p: ViperSettings & typeof ddcDefaults, options: V4aFil
   put('fireq.enable', p.viperEq)
   put('fireq', 'custom')
   put('fireq.custom', p.viperBands.join(';') + ';')
-  // A phone kernel needs to be picked on the phone. Always clear both fields.
+  // 手机端内核须在手机上选择，始终清空两个字段。
   put('convolver.enable', false)
   put('convolver.kernel', '')
   put(

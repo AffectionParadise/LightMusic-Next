@@ -9,8 +9,7 @@ import {
 } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-// This machine-local path never comes from an imported playlist or settings
-// backup. All file cleanup remains confined to an app-owned child directory.
+// 此路径仅取自本机，不从导入歌单或设置备份读取。文件清理限于应用自有子目录。
 export function cacheLocation(profile: string) {
   const config = join(profile, 'media-directory.json')
   const fallback = join(profile, 'media-cache')

@@ -4,7 +4,7 @@ import { videoCue } from '../../../../shared/videoCue'
 
 type Props = { id: string; playing: boolean; time: number; speed: number; p: Prefs; failed: () => void }
 
-// This element follows the audio master and never publishes a transport event.
+// 此元素跟随音频主时钟，不发布播放控制事件。
 export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const [ready, setReady] = useState(false)
@@ -36,8 +36,7 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
     const el = video.current
     if (!ready || !el || !active.current) return
     const cue = videoCue(time, el.duration, el.currentTime, playing)
-    // The final drag event can arrive during an outstanding seek. A paused
-    // song will not send another tick, so apply the latest target on seeked.
+    // 最后一次拖动可能在跳转未完成时到达，暂停时不再有时钟更新，故在跳转结束后应用最新目标。
     deferredCue.current = el.seeking ? cue : undefined
     if (cue !== undefined && !el.seeking) el.currentTime = cue
     if (el.playbackRate !== speed) el.playbackRate = speed
@@ -64,7 +63,7 @@ export function VideoBackdrop({ id, playing, time, speed, p, failed }: Props) {
         opacity: loaded ? p.backdropOpacity / 100 : 0
       }}
       onLoadedMetadata={({ currentTarget: el }) => {
-        // Audio-only MP4/WebM can load successfully but has no usable picture.
+        // 纯音频 MP4 或 WebM 可能加载成功但没有可用画面。
         if (!el.videoWidth || !el.videoHeight || !Number.isFinite(el.duration) || el.duration <= 0) fail()
         else setReady(true)
       }}

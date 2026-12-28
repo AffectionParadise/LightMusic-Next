@@ -32,7 +32,7 @@ export type DashPlan = {
 }
 function clearTrack(row: Row, purpose: Purpose) {
   checkVideoAccess(row, purpose)
-  // The download grant is on view.rights. Per-track denials still take precedence.
+  // 下载授权取自 view.rights，单曲明确拒绝时优先。
   fullAccess(row, 'play')
   allowed(
     ![
@@ -108,7 +108,7 @@ export function selectDash(
     .sort((a, b) => b.qn - a.qn)
   const selected = video.find((v) => dashHeight(v.qn) <= dashHeight(requested))
   if (!audio || !selected) return
-  // A separate progressive stream can offer 720p even when DASH stops at 480p.
+  // 即使 DASH 仅到 480p，独立渐进流也可能提供 720p。
   if (
     dashHeight(selected.qn) < Math.min(1080, dashHeight(requested)) &&
     (data.quality == null || dashHeight(Number(data.quality)) > dashHeight(selected.qn))

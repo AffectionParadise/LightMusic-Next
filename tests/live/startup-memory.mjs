@@ -1,4 +1,4 @@
-// Run after npm run build. Real public catalogues, isolated test profile, no playback.
+// 在 npm run build 后用真实公开目录和隔离测试资料运行，不播放。
 import { recommendationTab } from '../e2e/recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
@@ -71,8 +71,7 @@ const peek = () => w.evaluate(() => {
 const check = async (site, tag) => {
   await ready()
   const state = await peek()
-  // Returning to a cached tab need not issue a new request. Match its
-  // content against the most recent completed reply for this exact filter.
+  // 切回缓存标签时未必发新请求，应将其内容与该筛选条件下最近完成的响应核对。
   const replies = await app.evaluate((_, [source, term]) => globalThis.catalogueReplies.filter(
     (e) => e.source === source && e.kind === 'singers' && e.term === term && e.ids
   ), [site, tag])
@@ -182,8 +181,7 @@ try {
       }
     }
   }
-  // Each source was left on its own filtered Artists tab. Do not wait
-  // for any of the following provider changes to finish loading.
+  // 各来源分别停在已筛选的歌手标签。后续切源均不等加载结束。
   for (const id of ['NC', 'KG', 'KW', 'QQ']) await station().selectOption(id)
   assert.deepEqual(await restart(), ['discover', 'singers', 'QQ'])
   await check('QQ', '组合')

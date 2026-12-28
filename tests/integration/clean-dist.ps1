@@ -1,4 +1,4 @@
-# Exercise the actual cleaner against an isolated project with synthetic files.
+# 用带合成文件的隔离项目测试实际清理器。
 $ErrorActionPreference = 'Stop'
 $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $parent = Join-Path $project '.scratch'

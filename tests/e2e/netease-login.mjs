@@ -1,4 +1,4 @@
-// Offline. Exercise the production renderer, account IPC and isolated window after npm run build.
+// 在 npm run build 后离线验证生产渲染进程、账号 IPC 与隔离窗口。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'

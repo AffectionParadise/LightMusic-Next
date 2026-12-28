@@ -1,4 +1,4 @@
-// Prefer word-synchronized and multi-voice files to optional line-only copies.
+// 优先使用逐字和多声部文件，再考虑仅逐行的副本。
 export const lyricFormats = [
   'ttml',
   'amll',
@@ -32,12 +32,11 @@ export const lyricFormats = [
 ] as const
 export type LyricFormat = (typeof lyricFormats)[number]
 export const lyricExtensions: string[] = [...lyricFormats]
-// Local import, old sidecars and completed jobs only. Never offer this suffix for downloads.
+// 仅用于本地导入、旧外置文件及已完成任务，禁止提供此下载后缀。
 export const legacyLyric = 'lml'
 export const isLyricFormat = (ext: string) => lyricExtensions.includes(ext) || ext === legacyLyric
 
-// Reading a sidecar and accepting a download suffix are separate allowlists.
-// Never let a provider choose an executable or a configuration path.
+// 外置文件读取与下载后缀分别维护允许清单，禁止来源选择可执行文件或配置路径。
 export const interchange = ('890 aqt asc atpj ats aya bcc c cac cap caption chk cin cip clqtt cmft crk csv ctm dat detx dost dtc dv dvbttx edl elr ezt eztxml fcpxml ffmeta flc fpc fte g608 gst htm html imscr imtpro ini inqscr ismt itt jss mcc mvt pac pjs pns psl pst rt rtf scc sdb sif spc spt sptx stl stp sub subtitle ted tek titl tmm tmx trs tsv tt tts ttxt uld ult usf utx vid w32 wsb wsrt xif xmp xsubtitle ytt zeg ' +
   'srv1 srv2 srv3 json3 jsonl smil mpl mpl2 mpsub dks eaf textgrid exb cha chat tei stm rttm mid midi kar cho chordpro chopro abc musicxml mei').split(' ')
 export const bitmapFormats = ['sup', 'idx']
@@ -45,7 +44,7 @@ export const containers = ['mkv','mka','webm','mp4','m4v','mov','3gp']
 export const readableLyrics = [...new Set(['fia', 'awlrc', ...lyricExtensions,...interchange])]
 export const subtitleExtensions = [...readableLyrics,...bitmapFormats]
 export const sidecarExtensions = readableLyrics.filter(e => !['ini','dat','c','htm','html','dv','xmp','mid','midi','kar','abc'].includes(e))
-// Scores and lyrics imported locally never become remote download suffixes.
+// 本地导入的曲谱和歌词扩展名不能自动成为远程下载后缀。
 export const vocalExtensions = [
   'ust', 'tssln', 'ustx', 'ufdata', 'vsqx', 'svp', 's5p', 'vpr', 'ppsf', 'ccs', 'mscx', 'mscz'
 ]
@@ -61,7 +60,7 @@ export const singingExtensions = [
   'vvproj', 'vfp', 'vprx', 'ps_project', 'vog', 'y77'
 ]
 export const binarySingingExtensions = ['mtp', 'vshp', 'svip', 'svip3', 'vxf', 'tsmsln', 'tssprj']
-// Companion entries need a matching local MIDI. Never scan arbitrary cursor files or databases.
+// 配套文件须匹配本地 MIDI，禁止扫描任意游标文件或数据库。
 export const manualLyrics = [
   'rlf', 'pk2',
   'cur', 'lyr', 'ccst', ...singingExtensions, ...binarySingingExtensions,

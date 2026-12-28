@@ -29,8 +29,7 @@ type Navigation = {
 }
 export const AccountNavigation = createContext<Navigation | undefined>(undefined)
 
-// Like a catalogue detail, this is a transient destination. Do not persist a
-// user's account or replace the previous page's scroll and selection state.
+// 与目录详情一样临时打开，不持久化用户账号，不覆盖前页的滚动和选中状态。
 export function useAccountNavigation(beforeOpen: () => void) {
   const accounts = useSignedInAccounts()
   const [route, move] = useState<Destination>()
@@ -68,7 +67,7 @@ export function useAccountNavigation(beforeOpen: () => void) {
     move(undefined)
     const target = origin.current
     requestAnimationFrame(() => {
-      // Leaving a folded account also removes its last visible row.
+      // 离开已折叠账号时移除最后一个可见行。
       if (target?.matches('.account-nav')) {
         const toggle = document.querySelector<HTMLElement>('.library aside .account-toggle[aria-expanded="false"]')
         if (toggle) {
@@ -92,8 +91,7 @@ export function useAccountNavigation(beforeOpen: () => void) {
   return { navigation, current, route, back, changeSection, close: () => move(undefined) }
 }
 
-// Read selection from context even while Reveal retains a row for its exit.
-// The sidebar has one current page and one sliding mark throughout the transition.
+// 退出过渡期间仍从上下文读取选择，侧栏始终只有一个当前页和滑动标记。
 function AccountRow({ account, en, labels }: { account: SourceAccount; en: boolean; labels: boolean }) {
   const nav = useContext(AccountNavigation)!
   const selected = nav.route?.source === account.source

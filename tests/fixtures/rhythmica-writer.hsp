@@ -1,5 +1,5 @@
-; Generate the HSPDA test file in the working directory. No music file is required.
-; Two lines using Shift-JIS, a Unicode escape, an untimed letter and a reading.
+; 在工作目录生成 HSPDA 测试文件，无需音乐文件。
+; 两行样本覆盖 Shift-JIS、Unicode 转义、无时间字母和读音。
 #include "hsp3cl.as"
 #include "hspda.as"
 #cmpopt varname 1

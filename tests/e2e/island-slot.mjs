@@ -1,7 +1,6 @@
 import koffi from 'koffi'
 
-// Avoid competing with an existing player in the default slot. Native probes
-// use the same DPI context, while Electron positions are in logical units.
+// 避开已占用默认位置的播放器。原生探针共用 DPI 上下文，Electron 位置按逻辑单位计算。
 export async function prepareTaskbarSlot(app) {
   const id = await app.evaluate(({ BrowserWindow }) => {
     const bar = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#island'))

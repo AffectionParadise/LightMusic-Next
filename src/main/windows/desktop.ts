@@ -66,8 +66,7 @@ export function desktopWindow(
   function apply(center = false) {
     if (desktopPaused()) return
     const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
-    // An ink update must not animate from the rounded native frame back
-    // to an unchanged logical frame. That shifts the clip during a duet.
+    // 文字绘制更新不能从舍入后的原生边框动画回未变的逻辑边框，否则对唱时裁剪区会移动。
     if (!resize.active() && drawn && same(drawn, frame) && same(measured, win.getBounds())) {
       shape(frame)
       return
@@ -80,8 +79,7 @@ export function desktopWindow(
       win.isVisible()
     resize.to(
       frame,
-      // A toolbar resize may animate despite native rounding. An explicit
-      // recenter must still respect the user's travel preference.
+      // 原生舍入时工具栏尺寸仍可过渡，明确重新居中也要遵守用户的移动偏好。
       !gesture && !prefs().reduce && (returning || (!center && Math.abs(frame.width - win.getBounds().width) <= 2)),
       undefined,
       returning
@@ -112,8 +110,7 @@ export function desktopWindow(
       side = underneath
       win.webContents.send('desk-side', underneath)
     }
-    // Transparent margins of a frameless window otherwise intercept clicks
-    // intended for the application below. Keep a bridge across the hover gap.
+    // 无边框窗口的透明边距会拦截下层应用的点击，悬停间隙仍需保留连接区。
     if (process.platform === 'win32' || process.platform === 'linux') {
       const region = mode === 'idle' ? ink : undefined
       const width = Math.min(frame.width, region?.width ?? frame.width)
@@ -164,7 +161,7 @@ export function desktopWindow(
     }
     reading = restoreDesk(display.workArea, deskHeight(prefs()), saved)
     apply(center)
-    // Temporary fallback screens must not replace the user's monitor or width.
+    // 临时备用屏幕不得覆盖用户指定的显示器或宽度。
     if (center || read()?.display === undefined) remember()
   }
   function hold() {
@@ -214,8 +211,7 @@ export function desktopWindow(
         ink = a
         if (mode === 'idle' && !win.isDestroyed()) apply()
       }
-      // A duet can change sides without changing width. Reveal the incoming
-      // line immediately and keep the outgoing one until the backing settles.
+      // 对唱可能宽度不变而交换两侧。立即展示新行，保留旧行直到和声稳定。
       if (ink && !prefs().reduce && (a.x > ink.x || a.x + a.width < ink.x + ink.width)) {
         const x = Math.min(ink.x, a.x)
         ink = { x, width: Math.max(ink.x + ink.width, a.x + a.width) - x }
@@ -293,8 +289,7 @@ export function desktopWindow(
   })
   win.on('resize', () => {
     if (applying || gesture || resize.active() || win.isDestroyed() || recovery.busy()) return
-    // Ignore delayed native echoes. At 175% a request for the minimum
-    // width can report 321 DIP, then grow again when the frame is applied.
+    // 忽略迟到的原生回传。175% 缩放下请求最小宽度可能得到 321 DIP，应用边框后还会再增大。
     if (win.getBounds().width === measured.width) return
     const [clientWidth] = win.getContentSize()
     const width = clientWidth <= deskMinWidth + 2 ? deskMinWidth : clientWidth

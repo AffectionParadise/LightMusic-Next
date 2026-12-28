@@ -4,8 +4,7 @@ import { type Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 import { update } from './preferences'
 
-// Opt in each field. A settings file must never change the output device, local
-// paths, credentials, network behavior or a retention limit that erases data.
+// 字段逐项准入。设置文件不得更改输出设备、本地路径、凭据、网络行为或可能删除数据的保留上限。
 const groups = {
   appearance: [
     'theme',

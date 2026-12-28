@@ -1,5 +1,5 @@
 import { recommendationTab } from './recommendation-tab.mjs'
-// Run after npm run build. Only catalogue responses are fixtures.
+// 在 npm run build 后运行，仅替换目录响应。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -212,7 +212,7 @@ try {
       const icon = await active.locator('.choice-icon').getAttribute('data-icon')
       assert.ok(icon)
       icons.add(icon)
-      // The provider landing page was loaded before switching to radio.
+      // 切至电台前已加载来源首页。
       assert.deepEqual((await requests()).slice(before), kind === 'xmHome' ? [] : [[source, kind, term, 1]])
     }
     await shot(source)

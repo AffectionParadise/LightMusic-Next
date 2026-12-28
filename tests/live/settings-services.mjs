@@ -1,4 +1,4 @@
-// Read-only live smoke test. Never print remote bodies, cookies or returned media addresses.
+// 只读联网冒烟测试。禁止打印远端响应体、Cookie 或返回的媒体地址。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
@@ -92,7 +92,7 @@ try {
       })
     }
   }
-  // Deliberately nonexistent test IDs. No attempt to open a link.
+  // 刻意使用不存在的测试 ID，不尝试打开链接。
   const fetchReal = globalThis.fetch
   try {
     const events = []
@@ -102,7 +102,7 @@ try {
       const host = url.hostname
       attempted.push(host)
       if (host === 'raw.githubusercontent.com') return fetchReal(input, init)
-      // Only the resolver's control requests may leave the process.
+      // 只有解析器的控制请求可以离开进程。
       const allowed = {
         'ncm.kangqiovo.com': ['/Song_V1'],
         'dm.jfjt.cc': ['/Song_V1'],

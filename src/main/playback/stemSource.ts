@@ -7,7 +7,7 @@ import { hasNative } from './foliaNative'
 import { openNativeMixer, type NativeMix } from './nativeMixer'
 import { decodeChorus } from './chorusAnalysis'
 
-// The main window can only request bounded windows of the current eligible local track.
+// 主窗口仅能请求当前合格本地曲目的限长窗口。
 export class StemSource {
   private run?: { session: number; path: string; dir: string; ctl: AbortController; pcm?: Int16Array | WindowedPcm; mix?: NativeMix }
   constructor(private root: string, private cache: string, private dir: () => string) {}
@@ -61,8 +61,7 @@ export class StemSource {
       const input = pcm instanceof Int16Array ? stemWindow(pcm, start) : await pcm.window(start, owner.signal)
       if (run !== this.run || owner.signal.aborted) return
       if (!run.mix) return input
-      // The utility operates on its own zero-based grid. Translate that grid back
-      // to the original media clock only after it validates the returned block.
+      // 辅助程序按独立零基网格工作，校验返回块后才映射回原媒体时钟。
       const block = await run.mix(input, index, pcm.length / 2 - shift)
       if (block && shift) block.offset = blockPosition(index, shift)
       if (owner === this.run?.ctl && !owner.signal.aborted) return block

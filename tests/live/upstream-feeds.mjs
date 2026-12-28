@@ -1,4 +1,4 @@
-// Anonymous, metadata only. Exercise the same labels and detail requests as the client.
+// 仅匿名验证元数据，沿用客户端的标签和详情请求。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 

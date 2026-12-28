@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Verify the actual, clickable target against the artwork, not the card text below it.
+// 对照封面核对实际可点击区域，排除下方卡片文字。
 export async function checkDirectoryPlay(card, inset = 8) {
   const art = card.locator('.tile-art, .music-art, .fav-open img')
   const target = card.locator('.tile-play')

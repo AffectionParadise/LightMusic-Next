@@ -48,7 +48,7 @@ export function BiliDetailsDialog({
   const [message, setMessage] = useState('')
   const [comments, setComments] = useState(false)
   const scroll = useRef<HTMLDivElement>(null)
-  // AU responses can contain just a linked video when the recording is unavailable.
+  // 录音不可用时 AU 响应可能仅有关联视频。
   const track = data?.songs.find((song) => !audio || (!song.video && song.resourceId === term))
   const linked = audio && data?.songs.find((song) => song.video && song.resourceId)
   const linkedVideo = linked && (

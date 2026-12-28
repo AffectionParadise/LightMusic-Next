@@ -1,5 +1,5 @@
-// Opt-in live check. The URL must point to a trusted LX script supporting Kuwo.
-// Usage: node tests/live/lx-live.mjs <https-script-url> [search-term]
+// 按需联网检查，网址须指向支持酷我的可信 LX 脚本。
+// 运行 node tests/live/lx-live.mjs <https-script-url> [search-term]。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtempSync, mkdirSync } from 'node:fs'

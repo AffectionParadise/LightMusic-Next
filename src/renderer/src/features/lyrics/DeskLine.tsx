@@ -50,8 +50,7 @@ export function DeskLine({
       el.style.setProperty('--fade-right', Math.min(18, Math.max(0, width - visible - x)) + 'px')
     }
     update.current = move
-    // An untimed line has no advancing clock. Page through it with the same
-    // overlap as reduced-motion lyrics before moving to the next line.
+    // 无时间轴的行按减少动效歌词的重叠量逐页显示，读完再换行。
     if (page) {
       page.current = (step) => {
         if (!visible || width <= visible) return false

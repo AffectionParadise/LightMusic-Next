@@ -14,8 +14,7 @@ import { responseBytes } from '../../services/media/remote'
 import { metadataTask } from '../worker'
 import { optionalAsset } from './downloadBody'
 
-// Rewriting moov in a segmented HLS download can invalidate fragment offsets.
-// Walk top-level boxes only, skipping the (potentially very large) audio payload.
+// 重写分段 HLS 文件中的 moov 可使分片偏移失效。仅遍历顶层容器，跳过可能很大的音频数据。
 async function regularM4a(path: string) {
   const file = await open(path, 'r')
   try {
@@ -42,8 +41,7 @@ async function regularM4a(path: string) {
   }
 }
 
-// Some nativeImage builds only decode PNG/JPEG. Give the main preload a
-// single-use reply port and bounded image bytes, never the URL or a file path.
+// 部分 nativeImage 仅支持 PNG 和 JPEG。主窗口预加载仅接收一次性回复端口和限长图片数据，不提供网址或路径。
 function decodeWebP(contents: WebContents, bytes: Buffer, signal: AbortSignal) {
   return new Promise<Buffer | undefined>((resolve) => {
     if (contents.isDestroyed() || signal.aborted) return resolve(undefined)
@@ -91,8 +89,7 @@ export async function coverImage(
     if (signal.aborted) break
     try {
       const response = await fetchArtwork(candidate, AbortSignal.any([signal, AbortSignal.timeout(2000)]))
-      // A full-resolution JPEG may exceed the embedded tag budget before
-      // downscaling. Still enforce the pixel bound and maxArt on the result.
+      // 原尺寸 JPEG 缩小前可能超过嵌入标签预算，仍须限制像素数并对结果应用 maxArt。
       const jpeg = /^image\/jpeg(?:;|$)/i.test(response.headers.get('content-type') || '')
       const inputLimit = jpeg ? 8 * 1024 * 1024 : maxArt
       if (Number(response.headers.get('content-length')) > inputLimit) {
@@ -116,13 +113,12 @@ export async function coverImage(
       ).toPNG()
       if (png.length && png.length <= maxArt) return 'data:image/png;base64,' + png.toString('base64')
     } catch {
-      // A missing/invalid cover must leave existing pictures and text tagging intact.
+      // 缺失或无效封面不得破坏原图和文字标签。
     }
   }
 }
 
-// Only publish a verified copy. The complete transfer stays intact on disk even
-// if the tag writer crashes, runs out of space, or cannot handle a container.
+// 仅发布验证通过的副本。标签写入器崩溃、空间不足或不支持容器时，磁盘仍保留完整下载。
 export async function tagDownload(
   part: string,
   ext: string,
@@ -138,7 +134,7 @@ export async function tagDownload(
   const patch = downloadFields(track, recording)
   if (!Object.keys(patch).length) return
   if (mode === 'tags') return stagedTags(part, ext, patch, control)
-  // Leave time for the replacement when all sizes of the first artwork stall.
+  // 首张封面各尺寸都停滞时，也要为替代封面留时间。
   const fallback = recording !== track && !!(recording.remote?.albumThumbUrl || recording.remote?.coverImgUrl)
   const deadline = Date.now() + 4500
   let cover = await optionalAsset(control, fallback ? 3000 : 4500, (signal) =>
@@ -168,16 +164,14 @@ export async function tagDownload(
     const tagged = await stagedTags(part, ext, { ...patch, cover }, control)
     if (tagged !== undefined) return tagged
   }
-  // Never let an unsupported picture block the text tags. Always retry on a
-  // fresh copy of the original bytes, not a partly rewritten container.
+  // 不支持的图片不能阻止写入文字标签，重试时从原始字节重新复制，禁止复用改写了一半的容器。
   return stagedTags(part, ext, patch, control)
 }
 function locked(error: unknown) {
   return ['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException)?.code || '')
 }
 
-// A Windows indexer may open the completed file between verification and
-// publication. Preserve the verified work instead of rewriting a large tag.
+// Windows 索引器可能在验证后、发布前打开文件。保留已验证成果，避免重写大型标签。
 async function retryLocked(operation: () => Promise<void>, signal?: AbortSignal) {
   for (const wait of [0, 60, 140, 260, 500]) {
     if (wait) await delay(wait, undefined, { signal })
@@ -191,8 +185,7 @@ async function retryLocked(operation: () => Promise<void>, signal?: AbortSignal)
   }
 }
 async function stagedTags(part: string, ext: string, patch: TagPatch, control: AbortSignal) {
-  // Indexers can hold a newly written file briefly. Retry just once on
-  // transient filesystem errors, always from the intact original transfer.
+  // 索引器可能短暂占用新文件。临时文件系统错误只重试一次，始终基于完整原始下载。
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       return await writeCopy(part, ext, patch, control)
@@ -221,9 +214,8 @@ async function writeCopy(part: string, ext: string, patch: TagPatch, control: Ab
     await copyFile(part, staged, constants.COPYFILE_EXCL)
     owned = true
     const signal = AbortSignal.any([control, AbortSignal.timeout(20000)])
-    // A parallel source build can replace metadata.js and its chunks
-    // between tasks. Only startup failures escape with module codes. The
-    // worker handles tag/parse failures separately. Never retry a manual edit.
+    // 并行构建可能在任务间替换 metadata.js 及分块。只有启动失败才向外抛模块错误码，
+    // 标签和解析错误由工作线程另行处理。手动编辑不重试。
     let written: string[]
     for (let n = 0; ; n++) {
       try {

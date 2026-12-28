@@ -15,7 +15,7 @@ main[data-immersive] .sidecontrols .progress-action {
   align-self: center;
 }
 
-/* Bands share the native track's height and thumb travel. The input still
+/* 分段带共用原生轨道高度和滑块行程，原生输入在下方绘制缓冲与填充，在上方绘制滑块。 */
    paints its buffer and fill beneath the bands, and its thumb above them. */
 .seek-rail {
   --section-base: var(--accent);
@@ -27,7 +27,7 @@ main[data-immersive] .sidecontrols .progress-action {
 :is(.mini, .music-island) .seek-rail {
   --section-height: 3px;
 }
-/* The immersive rail uses white for its fill. Keep the artwork's hue. */
+/* 沉浸轨道使用白色填充，保留封面色相。 */
 main[data-immersive] .sidecontrols .seek-rail {
   --section-base: var(--art-color, #86bcff);
 }
@@ -52,7 +52,7 @@ main[data-immersive] .sidecontrols .seek-rail {
   z-index: 1;
   pointer-events: none;
   user-select: none;
-  /* The same --value drives the smoothly interpolated thumb in compact views. */
+  /* 紧凑视图沿用同一 --value 驱动滑块平滑插值。 */
   --played: calc(100% * var(--value));
   mask-image: linear-gradient(90deg, #000 var(--played), #000a var(--played));
 }
@@ -85,7 +85,7 @@ main[data-immersive] .sidecontrols .seek-rail {
   --fade: min(32%, 19px);
   opacity: 0.88;
 }
-/* The played mask advances over these gradients every frame. Tint the
+/* 播放蒙版逐帧扫过渐变，直接给分段带着色，避免模糊移动蒙版而新建图层。 */
    band in place instead of blurring its moving mask into a new surface. */
 .song-sections i:not([data-point])::after {
   content: '';

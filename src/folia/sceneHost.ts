@@ -1,5 +1,4 @@
-// Folium 2.5, scoped to a single embedded player. A mod's selection lives
-// only until its style or the user's choice changes. Never writes preferences.
+// 每个内嵌播放器独立使用 Folium 2.5。模组选择仅在当前样式和用户选择未变时有效，不写入偏好。
 type Scene = 'cinema' | null
 type Change = {scene:Scene; origin:{kind:'user'|'mod';modId:string|null}}
 type Handler = (change:Change)=>unknown
@@ -24,7 +23,7 @@ export function sceneHost() {
       if(!available || !active) return
       const event=Object.freeze({scene,origin:change})
       for (const handler of [...listeners.get(active)??[]]) {
-        try { void Promise.resolve(handler(event)).catch(()=>undefined) } catch { /* isolate listeners */ }
+        try { void Promise.resolve(handler(event)).catch(()=>undefined) } catch { /* 隔离监听器异常 */ }
       }
     })
   }

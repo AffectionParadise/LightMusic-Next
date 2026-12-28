@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Controls'
 export function CommentCount({ target, id }: { target: CommentTarget; id?: string }) {
   const source = commentSource(target)
   const term = commentTerm(target, false)
-  // Reset the number immediately when the playing track changes with the menu open.
+  // 菜单打开时切歌立即重置计数。
   return <Total key={source + ':' + term} source={source} term={term} id={id} />
 }
 
@@ -21,7 +21,7 @@ function Total({ source, term, id }: { source: string; term: string; id?: string
           setCount(total)
       })
       .catch(() => {
-        // The menu stays usable even if the provider cannot supply a count.
+        // 音源无法返回计数时菜单仍可用。
       })
     return () => {
       active = false

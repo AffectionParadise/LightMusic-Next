@@ -49,7 +49,7 @@ export const moveSchema: z.ZodType<IslandMove> = z.union([
   z.object({ kind: z.literal('display'), index: z.number().int().safe() }).strict()
 ])
 
-// The in-session layout outlives the card. Only explicit decisions reach the writer.
+// 会话布局在卡片关闭后仍保留，仅将明确决定交给写入器。
 export class IslandMemory {
   value: Placement
   remember: boolean

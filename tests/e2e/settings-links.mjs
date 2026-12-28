@@ -64,7 +64,7 @@ try {
   await fromHistory(false)
   const page = w.locator('.pref-page')
   const first = page.locator('.pref-card').first()
-  // A late folder report can add rows above the requested section.
+  // 迟到的目录报告可能在目标分区上方增加行。
   await first.evaluate((el) => {
     el.style.paddingBottom = '120px'
   })

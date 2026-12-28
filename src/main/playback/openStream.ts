@@ -11,9 +11,8 @@ const temporary = new Set([
   'UND_ERR_HEADERS_TIMEOUT'
 ])
 
-// A failed protocol request before headers can surface as MEDIA_ERR_SRC_NOT_SUPPORTED,
-// even when it was a socket reset. The spare deck has no active-player retry loop.
-// Retry once inside the original deadline and only before any bytes are delivered.
+// 收到响应头前的协议错误即使源自连接重置，也可能表现为 MEDIA_ERR_SRC_NOT_SUPPORTED。
+// 备用轨没有活动播放器的重试循环，仅在尚未交付任何字节时于原期限内重试一次。
 export async function openStream<T>(
   signal: AbortSignal,
   retry: boolean,

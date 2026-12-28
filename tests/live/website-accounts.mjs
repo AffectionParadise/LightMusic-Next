@@ -1,4 +1,4 @@
-// No account, saved credentials or media requests. Incomplete/blocked pages must not pass as a user.
+// 不使用账号或已存凭据，不请求媒体。不完整或受阻页面不能判为有效用户。
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
@@ -65,7 +65,7 @@ try {
       process.exitCode = 1
     }
   }
-  // Use a creator advertised by the public homepage. This is not a signed-in test.
+  // 使用公开首页推荐的创作者，未验证登录状态。
   const { discover } = await server.ssrLoadModule('/src/services/catalogue/discover.ts')
   const { presetTags } = await server.ssrLoadModule('/src/shared/recommendations.ts')
   const tag = Object.entries(presetTags('FS', 'new')).find(

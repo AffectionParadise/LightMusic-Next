@@ -1,7 +1,7 @@
 import type { BrowserWindow, Point } from 'electron'
 import { overUnlockStrip } from '../../shared/desktop'
 
-// This is a property of one visible window. Never persist it or carry it into a new renderer.
+// 该属性仅属于一个可见窗口，不持久化，也不传给新渲染进程。
 export function mainClickThrough(
   cursor: () => Point,
   supported: () => boolean,
@@ -32,7 +32,7 @@ export function mainClickThrough(
         stop()
       }
     }
-    // A window ignoring mouse input cannot rely on DOM pointerleave to rearm itself.
+    // 忽略鼠标输入的窗口无法依靠 DOM 的 pointerleave 重新启用输入。
     const timer = setInterval(poll, 32)
     win.on('hide', stop)
     win.on('minimize', stop)

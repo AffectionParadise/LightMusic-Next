@@ -18,8 +18,7 @@ export const clock = (s: string) =>
     : NaN
 const valid = (ms: number) => Number.isSafeInteger(ms) && ms >= 0 && ms <= 604800000
 
-// Importers work in absolute milliseconds. Encode the same clock for local
-// persistence and for the independent voices consumed by the player.
+// 导入器使用绝对毫秒，本地存储和播放器独立声部沿用相同时钟。
 export function phrase(parts: Piece[], from = parts[0]?.start, to = parts.at(-1)?.end, text = ''): Line {
   let body = '',
     last = -1

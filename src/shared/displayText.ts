@@ -1,5 +1,4 @@
-// Only for public catalogue labels and their saved copies. Identifiers, links, lyrics and local tags
-// must never be decoded or whitespace-normalised as display text.
+// 仅用于公开目录展示文字及保存副本。标识符、链接、歌词和本地标签禁止按展示文本解码或整理空白。
 const entities: Record<string, string> = {
   amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ensp: ' ', emsp: ' ',
   hellip: '…', middot: '·', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”'
@@ -14,7 +13,7 @@ export function displayText(value: unknown): string {
   if (typeof value !== 'string' && typeof value !== 'number') return ''
   let text = String(value).slice(0, 4096)
   if (/[&\\]/.test(text)) {
-    // Decode a bounded second layer of punctuation, not arbitrary JSON escapes.
+    // 只再解码一层限定标点，禁止展开任意 JSON 转义。
     text = text.replace(/\\+u(002[267f]|003[ce]|00a0)/gi, (_, hex) =>
       String.fromCharCode(parseInt(hex, 16))
     )
@@ -29,8 +28,7 @@ export function displayText(value: unknown): string {
     .slice(0, 512)
 }
 
-// Unstructured music bylines only. A plain slash can be part of AC/DC,
-// and an ampersand alone isn't evidence that a band is two artists.
+// 仅处理非结构化音乐署名。斜线可属于 AC/DC，仅凭 & 也不能把乐队拆成两名艺人。
 export function artistNames(value: unknown) {
   return displayText(value)
     .split(/、|\s+\/\s+|(?<=\p{Script=Han})\/|\/(?=\p{Script=Han})/u)

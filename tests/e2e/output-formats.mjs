@@ -4,8 +4,7 @@ import { negotiatedPcm, streamFormat } from '../../src/shared/streamFormat.ts'
 const sampleRates = [44100, 48000, 88200, 96000, 192000]
 const depths = ['auto', 'S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE']
 
-// Run from effect-matrix on Windows. The parent records and silences IPC
-// packets before playback. No endpoint identifiers go into the report.
+// 在 Windows 由 effect-matrix 调用。父进程在播放前记录 IPC 包并静音，报告不含端点标识。
 export async function verifyFormats({ app, w, send, read, initial, id, results, output, deviceIndex, restart }) {
   const endpoints = await w.evaluate(() => window.light.endpoints())
   assert.ok(Number.isInteger(deviceIndex) && deviceIndex >= 0 && deviceIndex <= endpoints.length)
@@ -39,7 +38,7 @@ export async function verifyFormats({ app, w, send, read, initial, id, results, 
   let session = initial.session
   for (const rate of sampleRates) {
     if (restart) {
-      // The DSP clock is chosen when AudioContext is constructed.
+      // 创建 AudioContext 时选定 DSP 时钟。
       await send({ type: 'toggle' })
       await settings({ autoRate: false, rate, nativeDevice, depth: 'auto', smoothPause: false })
       await w.waitForFunction((rate) => Number(localStorage.getItem('rate')) === rate, rate)

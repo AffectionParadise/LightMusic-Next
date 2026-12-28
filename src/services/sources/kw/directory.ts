@@ -7,7 +7,7 @@ export function bannerCards(raw: unknown) {
   return asRows(raw)
     .slice(0, 12)
     .flatMap((row) => {
-      // Never navigate to an operator-supplied URL (including installers).
+      // 禁止跳转运营方提供的网址，包括安装器地址。
       if (typeof row.url !== 'string') return []
       const match = /^https?:\/\/www\.kuwo\.cn\/(playlist|album)_detail\/([1-9]\d{0,22})\/?$/.exec(row.url)
       if (!match) return []
@@ -37,8 +37,7 @@ export async function recommendations(hot: boolean, page: number, signal: AbortS
     optional(signal, async (budget) => bannerCards(await web('banner/index/bannerList', {}, budget)))
   ])
   const seen = new Set<string>()
-  // Both editorial feeds change length and can repeat. Only the ordinary
-  // stream determines the page cursor. Prefer a regular card over an ad.
+  // 两路编辑流长度可变且可能重复，仅按常规流确定游标，普通卡片优先于广告。
   result.items = [...(featured || []), ...result.items, ...(banners || [])].filter((item) => {
     const key = item.kind + ':' + item.id
     if (seen.has(key)) return false
@@ -52,8 +51,7 @@ export async function radio(page: number, signal: AbortSignal) {
   if (page > 1) return { items: [], songs: [], more: false }
   const rows = asRows(obj(await web('radio/index/radioList', {}, signal)).albumList).slice(0, 12)
   const albums: Row[] = []
-  // A radio rid identifies a sample episode. Resolve the collection via
-  // the matching episode, preserving station order despite network races.
+  // 电台 rid 指向示例节目，通过匹配节目定位合集，保持电台原序，避免网络完成顺序干扰。
   const budget = AbortSignal.any([signal, AbortSignal.timeout(3500)])
   let next = 0
   async function worker() {

@@ -1,4 +1,4 @@
-// Serve the verification page and only its four named clips. No uploads or directory listing.
+// 仅提供验证页和指定的四个片段，禁止上传和列目录。
 import { randomUUID } from 'node:crypto'
 import { constants, existsSync, lstatSync } from 'node:fs'
 import { open } from 'node:fs/promises'

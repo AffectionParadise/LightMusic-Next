@@ -102,7 +102,7 @@ try {
   await get(gp + 'guitarpro4/notes.gp4', 'notes.gp4')
   await assert.rejects(read('notes.gp4'))
   const gp4 = readFileSync(join(tmp.path, 'notes.gp4'))
-  // The upstream note exercise has an empty verse slot. Add original test lyrics only.
+  // 上游音符练习留有空歌词槽，仅补充原创测试歌词。
   assert.equal(gp4.readInt32LE(84), 0)
   gp4.writeInt32LE(1, 76)
   gp4.writeInt32LE(8, 84)
@@ -119,7 +119,7 @@ try {
     await get(gp + path, name)
     await count(name, n)
   }
-  // Repack the test score into uncompressed GPX sectors and compare every beat.
+  // 将测试谱重封装为未压缩 GPX 扇区，逐拍比较。
   const xml = unzipSync(readFileSync(join(tmp.path, 'seven.gp')))['Content/score.gpif']
   const header = Buffer.alloc(8192)
   header.writeInt32LE(2, 4096)

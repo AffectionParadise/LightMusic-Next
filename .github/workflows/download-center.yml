@@ -65,8 +65,7 @@ jobs:
       - name: Prepare Electron runtime
         run: node scripts/runtime.mjs
       - name: Build full player
-        # Git Bash's tar treats D:/... as a remote archive. Use the native
-        # Windows PATH when compiling the bundled visualizers.
+        # Git Bash 的 tar 会把 D:/ 开头的路径当作远程归档，编译内置可视化组件时使用 Windows 原生 PATH。
         if: runner.os == 'Windows'
         shell: pwsh
         run: npm run build
@@ -116,8 +115,7 @@ jobs:
       - name: Removal and companion selection
         if: always() && steps.build.outcome == 'success'
         run: '"./.scratch/player-test" tests/e2e/decisions.mjs'
-      # A UI-only follow-up can repeat every desktop assertion without fetching
-      # the same albums and videos on both runners again. Dispatch runs all checks.
+      # 仅调整界面可复测全部桌面断言，避免两台执行器重复下载专辑和视频。手动触发时运行全部检查。
       - name: Compare anonymous provider replies on this same machine
         if: always() && steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[desktop-only]')
         run: node tests/live/provider-control.mjs

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkPlayerTitlebar } from './player-titlebar.mjs'
 
-// Check the visible label, not the scrollWidth of an empty input. Chromium
-// clips placeholders without reporting any extra scrollable space.
+// 检查可见标签，不能只看空输入的 scrollWidth。Chromium 裁剪占位文字时不会报告额外滚动空间。
 function inputProblem(input) {
   const css = getComputedStyle(input)
   const font = getComputedStyle(input, '::placeholder')

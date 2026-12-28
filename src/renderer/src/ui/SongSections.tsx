@@ -22,8 +22,7 @@ export function sectionLabel(part: SongSection, en: boolean) {
   )
 }
 
-// Point markers need a small pointer target at every zoom. Only the preview
-// uses this tolerance, never the value passed to the audio engine.
+// 各缩放级别都为点标记保留小命中区。容差仅用于预览，不改变传给音频引擎的值。
 export function sectionAt(parts: SongSection[], time: number, tolerance: number) {
   let point: SongSection | undefined, band: SongSection | undefined
   for (const part of parts) {

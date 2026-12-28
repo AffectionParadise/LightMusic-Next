@@ -8,7 +8,7 @@ type Request = {
   finish: (answer: DecisionAnswer) => void
 }
 
-// Only the currently displayed request can be answered. Paths and operations stay in the main process.
+// 仅可答复当前展示的请求，路径和操作都留在主进程。
 const queue: Request[] = []
 let display: ((request: DecisionRequest) => void) | undefined
 

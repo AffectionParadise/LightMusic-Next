@@ -1,6 +1,6 @@
 .spectrum .dialog {
   width: min(812px, 94vw);
-  /* Keep the dialog centered without moving its controls as help expands. */
+  /* 帮助展开时弹窗保持居中，控件不移动。 */
   height: 620px;
   max-height: 91vh;
 }

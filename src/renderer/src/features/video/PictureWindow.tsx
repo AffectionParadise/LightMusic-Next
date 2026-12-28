@@ -55,8 +55,7 @@ export function useVideoPip(session: number | undefined, returnToVideo: () => vo
     const win = current.current
     if (!win || closing || session === undefined) return
     setClosing(true)
-    // Keep painting until the native fade completes. A rejected command
-    // (e.g. a concurrent session change) must never strand a disabled portal.
+    // 原生淡出完成前持续绘制。命令因会话切换等原因被拒时须恢复传送门交互。
     const fallback = () => { if (current.current === win) dispose() }
     void window.light.send({ type: 'videoPip', action: 'dismiss', session })
       .then(error => { if (error) fallback() }, fallback)
@@ -122,14 +121,12 @@ export function PictureWindow(props: Props) {
   return createPortal(<PicturePlayer {...props} win={win} />, win.document.body)
 }
 
-// The compositor and layout engine round fractional device pixels separately.
-// Wait for the portal's stylesheet, not an exact equality with innerWidth.
+// 合成器与布局引擎分别取整分数像素，等传送门样式就绪即可，无需与 innerWidth 精确相等。
 function surfaceReady(win: Window, view: HTMLCanvasElement | null) {
   return !!view && !!view.clientWidth && !!view.clientHeight && win.getComputedStyle(view).position === 'absolute'
 }
 
-// Only the source element decodes, handles audio and owns the playhead. Paint
-// presented frames directly into the small surface, with no pixel readback.
+// 仅源元素负责解码、音频和播放进度。将已呈现的帧直接绘入小窗口，不回读像素。
 function useSurface(win: Window, session: number, crop: boolean) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [waiting, setWaiting] = useState(false)
@@ -173,8 +170,7 @@ function useSurface(win: Window, session: number, crop: boolean) {
       handle = source.requestVideoFrameCallback(frame)
     }
     const resize = () => {
-      // A newly opened about:blank can paint before its copied stylesheet.
-      // Don't feed an unstyled canvas's intrinsic width back into itself.
+      // 新空白窗口可能先于复制的样式表绘制，避免将未设样式的画布固有宽度反馈给自身。
       if (!live || !surfaceReady(win, view)) return
       const density = Math.min(2, win.devicePixelRatio)
       const width = Math.round(view.clientWidth * density)
@@ -184,7 +180,7 @@ function useSurface(win: Window, session: number, crop: boolean) {
       view.height = height
       draw()
     }
-    // Moving to another display may change DPR without a CSS size change.
+    // 跨屏时设备像素比可能改变，样式尺寸却不变。
     let density: MediaQueryList
     const watchDensity = () => {
       density = win.matchMedia('(resolution: ' + win.devicePixelRatio + 'dppx)')
@@ -216,8 +212,7 @@ function useSurface(win: Window, session: number, crop: boolean) {
   return { canvas, waiting }
 }
 
-// Native TextTrack cues are painted by the browser after the video frame.
-// Mirror only the text of the selected track. Never change its mode or inject markup.
+// 浏览器在视频帧后绘制原生字幕。仅镜像所选轨道的文本，不改模式或插入标记。
 function useEmbeddedCaptions(session: number) {
   const [cue, show] = useState<string>()
   useEffect(() => {
@@ -306,8 +301,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     win.document.documentElement.lang = en ? 'en' : 'zh-CN'
   }, [win, track.title, en])
   useLayoutEffect(() => {
-    // The new surface may not receive RAF on Wayland until it is shown.
-    // Check stylesheet and canvas layout from the already running opener.
+    // Wayland 新窗口显示前可能没有动画帧，从已运行的父窗口检查样式和画布布局。
     let timer: number
     const show = () => {
       if (win.closed) return

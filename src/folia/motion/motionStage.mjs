@@ -1,5 +1,5 @@
-// LightMusic implementation of the documented Lyrics Motion controls.
-// No Folia-only code or artwork is imported. See MARKET-NOTICE.md.
+// 轻音依据公开说明实现 Lyrics Motion 控件，未引入 Folia 专用代码或美术资源，
+// 详见 MARKET-NOTICE.md。
 import { compose, focus, label } from './kinetic.mjs'
 import { controls, options } from './motionSettings.mjs'
 import { carryWord, clamp, composition, design, ease, place, variation } from './motionDesign.mjs'
@@ -48,8 +48,7 @@ function mount(host, ctx, folium, id) {
     const type = compose(pen,line,folium.lyrics,theme,available * spec.width,size,'center')
     if (!type) return
     const pos = place(type,spec.id,size)
-    // Reserve space for framing, glyph overshoot and audio pulses, including
-    // at the extremes of the camera path. Travel must never crop the last row.
+    // 按镜头极限位置为取景、字形外延和音频脉冲预留空间，避免移动时裁掉末行。
     const frame = chosen.poster === 3 ? 1.14 : 1.04
     const w = (pos.width + size * 0.48) * frame
     const h = (pos.height + size * (spec.id === 17 ? 0.94 : 0.5)) * frame
@@ -250,7 +249,7 @@ function mount(host, ctx, folium, id) {
     area = Math.max(1,Math.min(cy - top * height,bottom * height - cy) * 2)
     const index = ctx.staticLineIndex ?? ctx.getLineIndex()
     scene = ctx.getDisplay().showText ? layout(index) : null
-    // Expose the active choices to stage diagnostics without leaking lyric text.
+    // 舞台诊断只显示当前选项，不泄露歌词。
     canvas.dataset.design = scene ? [scene.layout, scene.poster, scene.enter].join('/') : ''
     canvas.dataset.camera = config.camera
     if (scene && config.panel) {

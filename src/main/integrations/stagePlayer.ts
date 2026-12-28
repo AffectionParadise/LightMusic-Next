@@ -19,8 +19,7 @@ function bounds(params: URLSearchParams, length: number, current: number) {
   return { offset: start, limit: +limit }
 }
 
-// Read-only API for the local player. It never forwards a stage sender's
-// own lyrics back as the active song or exposes internal track/file IDs.
+// 本地播放器只读接口不把舞台发送方自身的歌词当作当前歌曲回传，也不暴露内部曲目或文件标识。
 export class StagePlayer {
   private handles = new WeakMap<object, string>()
   private sockets = new Set<WebSocket>()

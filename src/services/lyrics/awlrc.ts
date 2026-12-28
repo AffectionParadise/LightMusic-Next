@@ -2,8 +2,7 @@ import { textQuality } from '../../core/lyricText'
 import { lrcTracks } from './lrcAttachments'
 import type { LyricsData } from './lyricFormats'
 
-// LX stores UTF-8 tracks in an LRC comment, sometimes after several copies of the
-// same timeline. Only fall back to the visible text when both originals failed.
+// LX 把 UTF-8 轨道放在 LRC 注释中，前面可能重复时间轴。两份原文均失败后才使用可见文本。
 export function awlrcTracks(raw: string, normalize: (text: string) => string): LyricsData | undefined {
   const match = /\[awlrc:([^\][\r\n]*)\]/i.exec(raw)
   if (!match) return
@@ -18,7 +17,7 @@ export function awlrcTracks(raw: string, normalize: (text: string) => string): L
       if (!text || text.includes('\0') || !textQuality(text)) continue
       tracks.set(pair[1].toLowerCase(), normalize(text))
     } catch {
-      // Malformed data in one language must not discard the other tracks.
+      // 单个语言数据损坏不影响其他轨道。
     }
   }
   const words = tracks.get('awlrc')

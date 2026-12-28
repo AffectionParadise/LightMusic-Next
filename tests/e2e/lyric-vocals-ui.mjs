@@ -296,8 +296,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
   console.log('PASS timed translation on both surfaces, desktop harmony, duet and release')
   await seek(21.55)
   await settle()
-  // Inspect the very first mutation, before Chromium can resolve a pending
-  // play() on a later compositor commit.
+  // 检查第一次变更，抢在 Chromium 后续合成提交完成待处理的 play() 之前。
   await list.evaluate(el => {
     const observer = new MutationObserver(() => {
       const wave = [...el.children].flatMap(row => row.getAnimations())

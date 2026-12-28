@@ -82,7 +82,7 @@ export async function radioInfo(source: string, id: string, signal: AbortSignal)
       tags: [detail.categoryTitle, ...(Array.isArray(detail.tags) ? detail.tags : [detail.tags])]
     })
   }
-  // Music stations have a directory entry rather than a stable episode count.
+  // 音乐电台只提供目录入口，节目数不固定。
   const entry = async (kind: 'newRadio' | 'hotRadio') => {
     const page = await requireSource(source).browse({ source, kind, term: '', page: 1, signal })
     return page.items.find((t) => t.id === id && t.kind === 'radio')

@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Drive the actual signed-in views and public profile routes. Stop all media
-// requests at the account boundary and verify which key reached it.
+// 操作真实登录视图和公开资料路由，在账号边界拦截所有媒体请求并核对传入的键。
 function fixture({ ipcMain, session }, following) {
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
     (_, done) => done({ cancel: true }))

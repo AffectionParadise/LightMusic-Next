@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Both tracks carry exactly the same original repeating musical phrases.
-// Only the first supplies timed lyrics. Exercise the actual Web Audio clock.
+// 两条音轨使用相同的原创重复乐句，仅第一条含定时歌词。验证真实 Web Audio 时钟。
 export function repeatedAudio(pcm, rate) {
   const notes = [262, 392, 523, 659, 330, 247, 440, 494, 196, 523, 294, 587, 392, 740]
   for (let i = 0; i < pcm.length / 2; i++) {
@@ -30,7 +29,7 @@ export const repeatedLyrics = [
   '[00:50]故事到这里结束'
 ].join('\n')
 export async function playChorusSample({ app, w, read, send, snap, earlyTest }) {
-  // Diagnose an unavailable audio sink separately from missed section matches.
+  // 区分音频输出不可用与段落未匹配。
   await app.evaluate(({ ipcMain }) => {
     const stats = (globalThis.chorusTest = {})
     ipcMain.on('clock', (_, c) => {
@@ -115,8 +114,7 @@ export async function playChorusSample({ app, w, read, send, snap, earlyTest }) 
   await w.locator('[data-track="秋日回声"]').dblclick()
   await parts.waitFor({ state: 'detached' })
   await waitKind('audio')
-  // Read the clock again after the complete phrase, not the first estimate
-  // published while the phrase is still playing.
+  // 整句播放完毕后重读时钟，避免采用播放中途发布的首次估计。
   const deadline = Date.now() + 7000
   let state = await read()
   while (state.time < 42 && Date.now() < deadline) {

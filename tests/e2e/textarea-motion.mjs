@@ -35,8 +35,7 @@ try {
   const content = Array.from({ length: 90 }, (_, i) => 'Line ' + i).join('\n')
   await field.fill(content)
   await field.evaluate(async el => {
-    // The tab strip uses scroll timelines. Their edge fades may remain
-    // mid-progress indefinitely while the user edits the page below.
+    // 标签条使用滚动时间线。用户编辑下方页面时，边缘渐隐可长时间停在中间态。
     await Promise.allSettled(el.closest('.dialog').getAnimations({ subtree: true })
       .filter(a => a.timeline === document.timeline && a.effect.getTiming().iterations !== Infinity)
       .map(a => a.finished))
@@ -69,7 +68,7 @@ try {
     await page.mouse.down()
     return delta => page.mouse.move(x, y + delta)
   }
-  // Repeatedly cross the scroll edge in one gesture, then immediately re-grab.
+  // 同一手势反复越过滚动边界，随后立即再次抓取。
   const initial = await check()
   for (let round = 0; round < 4; round++) {
     const move = await grab()
@@ -84,7 +83,7 @@ try {
     assert.ok(Math.abs(low.inner - initial.inner) < 2)
   }
   console.log('PASS rapid drag reversals', process.env.LIGHTMUSIC_UI_DESKTOP || process.platform, initial.size)
-  // The native grip can be the first interaction, before a click in the text.
+  // 首次交互可能直接操作原生拖柄，尚未点击文字。
   await field.blur()
   const idle = await sample()
   assert.equal(idle.active, false)
@@ -96,8 +95,7 @@ try {
   await resize(920, 605)
   await check(true)
   await page.mouse.up()
-  // Do not scroll the element back into view from the test. Reflow alone must
-  // keep the grip visible, including when the header becomes scrollable.
+  // 测试不能主动滚回元素。即使页头变为可滚动，仅靠重排也应保持拖柄可见。
   for (const factor of [1, 1.25, 1.5, 1.75, 2, 1.5, 1]) {
     await resize(690, 490, factor)
     const stable = await check()
@@ -109,7 +107,7 @@ try {
   await check()
   const cdp = await page.context().newCDPSession(page)
   const [width, height] = await page.evaluate(() => [innerWidth, innerHeight])
-  // A density change must not re-center the field under a held pointer.
+  // 改变密度不能让按住指针下方的输入框重新居中。
   await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await frames()
   const held = await grab()
@@ -128,8 +126,7 @@ try {
   await frames()
   await check()
   console.log('PASS simulated density changes during native resize')
-  // Simulate a preceding block reflowing at a monitor boundary without a
-  // window resize. This would hide the handle if only resize were observed.
+  // 模拟跨屏时前置区块重排而窗口尺寸不变。若只监听 resize，拖柄会被隐藏。
   const reflow = await page.addStyleTag({
     content: '@media (min-resolution: 1.6dppx) { .transfer-share { padding-block-start: 230px } }'
   })

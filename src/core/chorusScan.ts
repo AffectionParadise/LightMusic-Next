@@ -1,9 +1,8 @@
 import { envelope } from './chorusEnvelope'
 import { ChorusAudio, type Frame } from './chorus'
 
-// Mono, signed 16-bit PCM at 8 kHz. Probe four Hann windows per half
-// second. The log-spaced filters describe the relative spectral contour
-// independently of mastering gain. RMS dynamics are measured separately.
+// 8 kHz 单声道有符号 16 位 PCM，每半秒取四个汉宁窗。对数间隔滤波器提取不受母带增益影响的相对频谱轮廓，
+// 均方根动态单独测量。
 const size = 512
 const window = Float32Array.from(
   { length: size },

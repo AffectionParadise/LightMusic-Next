@@ -47,8 +47,7 @@ function candidate(row: Record<string,unknown>, identity?: string): Candidate {
   }
 }
 
-// Explicit user queries only. No current-track fallback, permanent lyric
-// cache, playback side effects or renderer-provided download addresses.
+// 只处理用户明确查询，不回退当前曲目、不永久缓存歌词、不影响播放，也不接收渲染进程指定的下载地址。
 export class AmllSearch {
   private candidates = new Map<string, Candidate>()
   private cache = new Map<string, Record<string,unknown>>()

@@ -149,9 +149,9 @@ try {
         'deduplicate', 'reloadTags', 'missingFile', 'playlistEmpty']
     )
     assert.deepEqual(await items.evaluateAll((nodes) => nodes.map((el) => el.disabled)), [
-      true, // The fixture contains only local files, so Download all is disabled.
+      true, // 样本仅含本地文件，故禁用全部下载。
       false,
-      false, // File actions apply to the entire non-empty list even while filtered.
+      false, // 即使已筛选，文件操作也应作用于整个非空列表。
       true,
       filtered,
       filtered,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkControls, checkTextarea, dragTextarea } from '../helpers/browser-ui.mjs'
 
-// Measure hit targets, including wrapped rows, at the player's minimum supported size.
+// 按播放器支持的最小尺寸测量命中目标，含折行。
 function spacing(root, settings) {
   const groups = settings
     ? '.row,.setting-line,.theme-tools,.picture-recipes,.lx-current,.lx-import,.source-buttons,.lx-entry,.lx-tools'
@@ -17,7 +17,7 @@ function spacing(root, settings) {
     const title = group.querySelector(':scope > .slider-row > span:first-child')
     const info = group.querySelector(':scope > .setting-info')
     if (title?.offsetWidth && info?.offsetWidth) {
-      // Measure the glyphs, since a stretched title box can conceal a large gap.
+      // 测量字形，避免拉伸后的标题框掩盖大间隙。
       const range = document.createRange()
       range.selectNodeContents(title)
       const text = range.getBoundingClientRect()
@@ -60,15 +60,14 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     await w.waitForTimeout(350)
   }
   await click('暂停')
-  // Wait for the playback session to acknowledge pause before opening the
-  // dialog. On a busy desktop the toolbar can still be updating after click.
+  // 待播放会话确认暂停后再开对话框。桌面繁忙时点击后工具栏可能仍在更新。
   await w.waitForFunction(async () => !(await window.light.initial()).playing)
   await click('设置')
   const page = w.locator('.pref-page')
   const tabs = w.locator('.pref-grid nav button')
   await w.locator('.pref-grid nav [data-page="search"]').click()
   assert.equal(await page.locator('[data-pref="defaultSource"]').count(), 0)
-  // Controlled switches reflect the main process reply after the click.
+  // 受控开关反映点击后主进程的应答。
   const verifyToggle = async (key, expected) => {
     const row = page.locator('[data-pref="' + key + '"]')
     const input = row.locator('input[type="checkbox"]')
@@ -82,8 +81,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     const initial = (await read()).prefs[key]
     const step = async (arrow, expected) => {
       await control.press(arrow)
-      // Wait for the controlled input and the player preference to agree
-      // before pressing the opposite arrow on a slower desktop.
+      // 慢速桌面上须等受控输入和播放器偏好一致后再按反向箭头。
       await w.waitForFunction(({ key, expected }) => {
         const input = document.querySelector('[data-pref="' + key + '"] input[type="range"]')
         return input?.valueAsNumber === expected

@@ -1,4 +1,4 @@
-// Run from comments-reference.mjs with the existing Java classes on the classpath.
+// 由 comments-reference.mjs 调用，将已有 Java 类加入类路径。
 import com.alibaba.fastjson2.JSON;
 import net.doge.catalog.model.*;
 import net.doge.catalog.model.base.NetResource;

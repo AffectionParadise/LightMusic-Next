@@ -1,4 +1,4 @@
-// Offline Electron regression. Use synthetic audio and exercise the actual chooser IPC.
+// 离线 Electron 回归，使用合成音频验证真实选择器 IPC。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -87,7 +87,7 @@ try {
               SONGNAME: title,
               ARTIST: artist,
               ALBUM,
-              // Same recording as the original, rounded to a whole second.
+              // 与原始录音相同，时长取整到秒。
               DURATION: i ? duration + i * 0.4 : Math.round(duration),
               N_MINFO: i % 2 ? 'format:mp3,bitrate:320' : 'format:flac,bitrate:2000',
               payInfo: { play: '1100' }
@@ -136,8 +136,7 @@ try {
   await send({
     type: 'settings',
     patch: {
-      // Later checks change the bytes behind the same provider ID.
-      // Require a new request so the decoder observes each delivery change.
+      // 后续检查会改变相同来源 ID 背后的字节。须重新请求，让解码器看到每次交付变化。
       ...('memoryReplay' in (await state()).prefs ? { memoryReplay: false } : {}),
       diskCache: false,
       autoSwitch: false,
@@ -206,7 +205,7 @@ try {
     await w.screenshot({ path: join(folder, name + '.png') })
   }
   const inspect = modal.getByRole('button', { name: '重新检测' })
-  // Results should appear without the user starting a probe.
+  // 无需用户主动探测即可显示结果。
   await inspect.waitFor()
   await rows.filter({ hasText: 'FLAC' }).first().waitFor()
   assert.match(
@@ -261,7 +260,7 @@ try {
   const quality = kw.locator('.source-level')
   await inspect.waitFor()
   assert.equal(await quality.inputValue(), '999000')
-  // The 320 request falls back to 128. It must never be offered as a separate tier.
+  // 请求 320 时回退至 128，不能作为独立档位展示。
   assert.deepEqual(await quality.locator('option').evaluateAll((nodes) => nodes.map((n) => n.value)), [
     '999000',
     '128000'
@@ -339,8 +338,7 @@ try {
   assert.equal((await state()).current, before.current)
   console.log('Verified source chooser, stale token, retry, unavailable preview, FLAC switch and restore')
 
-  // Both candidates have identical metadata and advertise lossless. The faster
-  // KG probe actually returns 128 kbps. It must never reach the decoder.
+  // 两项候选元数据相同且均标称无损。更快的 KG 探测实际只返回 128 kbps，禁止送入解码器。
   await app.evaluate(() => {
     const fixture = globalThis.fetch
     globalThis.kgRanges = []
@@ -366,8 +364,7 @@ try {
   assert.deepEqual(await app.evaluate(() => globalThis.kgRanges), ['bytes=0-1023'])
   assert.equal((await state()).actualRecording?.album, '潮汐')
   console.log('Verified automatic switch from QQ to the lossless stream over a faster 128 kbps tie')
-  // Unlike failure recovery, a quality upgrade must leave the original playing
-  // while the matching version is verified and must preserve a manual restore.
+  // 音质升级时应边验证匹配版本边继续播放原曲，并保留手动恢复能力，与故障恢复区分处理。
   assert.equal((await state()).prefs.autoUpgrade, true)
   await send({ type: 'settings', patch: { autoSwitch: false, autoUpgrade: false } })
   await app.evaluate(() => {
@@ -464,7 +461,7 @@ try {
   assert.equal(await app.evaluate(() => globalThis.probes), 1)
   console.log('Verified optional quality upgrade after 9s and manual restore to playable 128 kbps')
 
-  // The probe can be FLAC even though the subsequent decoder request downgrades.
+  // 即使探测得到 FLAC，后续解码请求仍可能降级。
   await app.evaluate(() => {
     globalThis.degrade = true
   })

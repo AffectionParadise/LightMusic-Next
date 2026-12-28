@@ -1,5 +1,4 @@
-// Compare market IDs to the actual registry, including 52Hz, IronTime and
-// the original LIZI clients. No code or artwork is downloaded from the market.
+// 对照实际注册表核对市场 ID，涵盖 52Hz、IronTime 与原版 LIZI 客户端。无需下载市场代码或图片。
 import { readFile } from 'node:fs/promises'
 import { clients, notices, tools } from '../third-party/folia/visualizers.mjs'
 
@@ -36,8 +35,7 @@ for (const { id, name, version, channel, download } of live) {
     else changedArchives.push({ id, name, version })
   }
 }
-// The digest identifies the market snapshot. It doesn't mean a reference
-// implementation contains the original client or has the same license.
+// 摘要仅标识市场快照，无法证明参考实现包含原客户端或使用相同许可。
 const integrated = live.length - missing.length
 const byKind = kind => live.filter(({ id }) => sources.get(id)?.implementation === kind).map(({ id }) => id)
 const independent = byKind('independent')

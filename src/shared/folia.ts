@@ -1,7 +1,7 @@
 import type { Line, timeline } from '../core/lyrics'
 import { stageModes as effects } from './foliaPresentation'
 
-/** Choose once per queue transition. The desktop and player consume the same concrete mode. */
+/** 每次队列切换只选择一次，桌面与播放器共用同一具体模式。 */
 export function nextFoliaStyle(current: string, random = Math.random, pool: readonly string[] = []) {
   if (current === 'normal') return current
   const choices = pool.length ? effects.filter(id => pool.includes(id)) : effects
@@ -13,8 +13,7 @@ export function supportsFolia(style: string) {
   return effects.includes(style)
 }
 
-// A reading-only row never acquires a playback position. Mixed lyrics keep
-// their real clock on stage, with the prose available in the full reader.
+// 纯阅读行不分配播放位置。混合歌词在舞台上按真实时间显示，散文可在全文阅读器中查看。
 export function foliaContent(lines: Line[]) {
   let timed = false
   let reading = false
@@ -39,8 +38,7 @@ function caption(value?: string) {
   return text
 }
 
-// A short, display-only cycle for lyric-less tracks and live streams. Stretching
-// a word across a whole track leaves some renderers on one glyph for minutes.
+// 无歌词曲目和直播使用短周期展示，避免把一个字拉伸到整首歌曲而让部分渲染器数分钟停在单字上。
 export function foliaPlaceholder(title?: string, artist?: string, album?: string) {
   const labels = new Set([caption(title) || 'LightMusic', caption(artist), caption(album)])
   labels.delete('')

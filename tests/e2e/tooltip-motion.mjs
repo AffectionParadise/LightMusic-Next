@@ -16,7 +16,7 @@ async function testWindows(app, w) {
     await stableHintWindow(page)
     await page.mouse.move(34, 25)
     if (type === 'island') {
-      // The lyrics are a visible caption. Only the transport icons need a hint.
+      // 歌词已有可见字幕，只有播放控制图标需要提示。
       const center = page.locator('.island-expand')
       await center.hover()
       assert.equal(await center.getAttribute('aria-label'), '展开音乐卡片')
@@ -66,8 +66,7 @@ export async function testTooltipMotion(app, w) {
     await control.hover()
     await visible(label)
   }
-  // Recreate the structures of cover actions, settings switches, responsive
-  // buttons, nested metadata and virtualized rows, with a real Chromium pointer.
+  // 重建封面操作、设置开关、自适应按钮、嵌套元数据和虚拟行结构，用真实 Chromium 指针验证。
   await w.evaluate(() => {
     const area = document.createElement('div')
     area.id = 'hint-audit'
@@ -248,8 +247,7 @@ export async function testTooltipMotion(app, w) {
           box.right > rect.left
         )
           return 'overlap'
-        // The decorative arrow intentionally extends beyond the bubble.
-        // Check the actual contents instead of the pseudo-element's scroll box.
+        // 装饰箭头刻意伸出气泡。检查真实内容，避免误量伪元素的滚动框。
         const range = document.createRange()
         range.selectNodeContents(t)
         const text = range.getBoundingClientRect()

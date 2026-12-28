@@ -2,8 +2,7 @@ import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import { playCount } from '../../shared/playCount'
 import type { AccountSource, PersonalFeed, AccountRequest, DirectoryFacts, MusicPreferenceChange, MusicPreferences } from '../../shared/sourceAccounts'
-// An explicit refusal of a current-user request is not proof that the
-// saved identity changed. The restore flow can defer or repeat this check.
+// 当前用户请求遭拒无法证明已存身份改变，恢复时可推迟或重试检查。
 export class AccountCheckDenied extends Error {}
 
 export type AccountFetch = (url: string, init: RequestInit) => Promise<Response>
@@ -44,8 +43,7 @@ export type FeedResult = import('../../shared/sourceAccounts').FeedVariants & {
   plays?: Map<string, number>
 }
 
-// Align by native ID, never by the position of a decoder result. A missing track must
-// not move another play's time onto its neighbour. Keep repeated plays in source order.
+// 按原生 ID 对齐并保留重复播放顺序，解码结果缺项时不能把播放时间错配给相邻曲目。
 export function recentTracks(result: FeedResult, rows: { id: string; time: unknown }[]): FeedResult {
   const byId = new Map(
     result.items.flatMap((item) =>
@@ -68,7 +66,7 @@ export function recentTracks(result: FeedResult, rows: { id: string; time: unkno
   return { items, more: result.more, missing: rows.length - items.length }
 }
 
-// Restrict optional cover hints to the same image hosts as public catalogue results.
+// 补充封面仅限公开目录使用的图片主机。
 export function cardImage(...values: unknown[]) {
   for (const candidate of values.flatMap((value) => {
     if (!value || typeof value !== 'object') return [value]
@@ -96,7 +94,7 @@ export type LoginChallenge = {
 }
 export interface ProviderAccount {
   feeds: PersonalFeed[]
-  // Authorization checks are tied to the actual requested operation.
+  // 按实际请求的操作检查授权。
   challenge?(client: AccountClient, registerDevice?: boolean): Promise<LoginChallenge>
   revalidate?(client: AccountClient, song: Local, purpose: 'play' | 'download'): Promise<Local>
   self(client: AccountClient): Promise<Self | undefined>
@@ -143,7 +141,7 @@ export function identity(id: unknown, name: unknown, avatar?: string): Self | un
   return { id: String(id), name: name.trim().slice(0, 80), ...(avatar && { avatar }) }
 }
 
-// Only native media adapters use this lookup. Neither IPC nor third-party resolvers receive a client.
+// 仅原生媒体适配器可查询，IPC 和第三方解析器均不能取得客户端。
 export type Listener = { client: AccountClient; user: Self }
 const listeners = new Map<string, Listener>()
 const sessionObservers = new Set<() => void>()

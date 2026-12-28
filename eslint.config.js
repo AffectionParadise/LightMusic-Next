@@ -1,7 +1,6 @@
 import ts from 'typescript-eslint'
 
-// Ordinary text fields, buttons, selects, switches and meters are themed by
-// forms.css. Other Chromium widgets need an explicit LightMusic design first.
+// 普通输入框、按钮、选择框、开关和仪表由 forms.css 统一设定主题。其他 Chromium 控件需先设计轻音样式。
 const styledTypes = new Set(['text', 'url', 'password', 'tel', 'email', 'radio', 'checkbox', 'hidden'])
 const themedControls = {
   meta: { type: 'problem', schema: [] },
@@ -39,7 +38,7 @@ const themedControls = {
       },
       AssignmentExpression(node) {
         if (property(node.left) !== 'title') return
-        // A song or document title is legitimate. Limit this to DOM refs and queries.
+        // 歌曲和文档标题可以合法赋值，检查仅限 DOM 引用和查询。
         const target = node.left.object
         const decl = target.type === 'Identifier' ? binding(target) : undefined
         const ref = decl?.type === 'Parameter' && decl.node.parent?.parent?.name?.name === 'ref'
@@ -75,8 +74,7 @@ const themedControls = {
           if (form && !attr('noValidate', form.openingElement))
             reject('带输入约束的表单请复用 ValidatedForm，或用 noValidate 配合行内校验。')
         }
-        // Attribute spreads include iconHint, gallery shortcuts and helpTip.
-        // Dynamic content and responsive captions also need a rendered check.
+        // 展开的属性可能包含 iconHint、图库快捷键和 helpTip。动态内容及响应式标签还需检查实际渲染。
         if (tag === 'button' && !node.attributes.some((a) => a.type === 'JSXSpreadAttribute')) {
           const children = node.parent.children.filter((c) => c.type !== 'JSXText' || c.value.trim())
           const glyph = children.length === 1 && children[0].openingElement?.name.name
@@ -118,8 +116,7 @@ const themedControls = {
           const hasRangeStyle = (el) => {
             const style = attr('style', el)?.value?.expression
             if (style?.type !== 'Identifier') return style?.callee?.name === 'rangeStyle'
-            // A shared range may reuse one computed fill on the field and
-            // readout. Accept only a const initialized by the same helper.
+            // 滑块和读数可共用填充值，仅接受同一辅助函数初始化的常量。
             const decl = binding(style)
             return decl?.parent?.kind === 'const' && decl.node.init?.callee?.name === 'rangeStyle'
           }

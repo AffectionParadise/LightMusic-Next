@@ -222,7 +222,7 @@
     bottom: 6%;
   }
 }
-/* Keep the universal hit-test rule out of :has() invalidation. Otherwise
+/* 通用命中检测规则不参与 :has() 失效计算，避免单个歌词字等无关变化触发整个主区样式重算。 */
    unrelated DOM changes (including a single lyric word) restyle all of main. */
 @container style(--video-controls-asleep: 1) {
   .video.sleep .video-chrome * {
@@ -304,7 +304,7 @@
     justify-content: flex-end;
   }
 }
-/* Reserve a second control row for multiple audio and subtitle tracks. */
+/* 多音轨和字幕轨时预留第二行控件。 */
 @media (max-width: 920px) {
   .video:has(.movie-settings select:nth-of-type(2)) .subtitle,
   .video:has(.movie-quality) .subtitle {

@@ -292,7 +292,7 @@ it('survives monitor churn, a locked wake and late native moves without saving t
       { id: 2, scaleFactor: 1.5, bounds: { x: 1280, y: 80, width: 1280, height: 720 } })
     await vi.advanceTimersByTimeAsync(1500)
     expect(box).toEqual(moved)
-    // Windows may asynchronously replace the corrected geometry with physical pixels.
+    // Windows 可能异步用物理像素替换修正后的窗口位置与尺寸。
     box = { ...box, x: 2850, width: 640 }
     win.emit('resized')
     await vi.advanceTimersByTimeAsync(2500)
@@ -317,7 +317,7 @@ it('survives monitor churn, a locked wake and late native moves without saving t
     screen.emit('display-added')
     await vi.advanceTimersByTimeAsync(1500)
     expect(box.x).toBe(125)
-    // A deliberate crossing can report an intermediate physical width.
+    // 刻意跨屏时可能报告中间物理宽度。
     win.emit('will-move')
     box = { ...box, x: 1400, width: 640 }
     win.emit('moved')
@@ -421,7 +421,7 @@ it('keeps a drawer moving through synchronous, rounded native resize events', ()
     },
     setBounds: (frame: typeof rect) => {
       rect = { ...frame, width: frame.width + 1 }
-      // Windows animates the visible region of a pre-sized backing window.
+      // Windows 对预设好尺寸的底层窗口可见区域执行动画。
       if (process.platform !== 'win32') heights.push(rect.height)
       events.emit('resized')
     },
@@ -440,7 +440,7 @@ it('keeps a drawer moving through synchronous, rounded native resize events', ()
     expect(heights).toEqual([...heights].sort((a, b) => a - b))
     expect(rect.height).toBe(88 + 180)
     if (process.platform === 'win32') {
-      // Reverse a second grow before the renderer has acknowledged it.
+      // 渲染进程确认第二次放大前反向。
       const expanded = miniFrame({ x: 0, y: 0, width: 1280, height: 720 }, { ...rect, height: 88 }, 'window', 0)
       player.panel('window')
       expect(rect.height).toBe(expanded.rect.height)

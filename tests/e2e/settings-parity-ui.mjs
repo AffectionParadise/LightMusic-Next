@@ -69,9 +69,8 @@ delete env.ELECTRON_RUN_AS_NODE
 const launch = () => electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 const shots = resolve('.scratch/runs/settings-audit')
 mkdirSync(shots, { recursive: true })
-// Drive rendered controls through their keyboard / pointer handlers, then ask
-// the main process for the applied value. A controlled React input alone is
-// insufficient evidence because the IPC validator may ignore an update.
+// 通过键盘或指针操作已渲染控件，再向主进程读取生效值。IPC 校验可能忽略更新，仅看
+// React 受控输入不足以证明生效。
 async function exerciseSettings(w) {
   const read = () => w.evaluate(() => window.light.initial())
   const set = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
@@ -157,7 +156,7 @@ async function exerciseSettings(w) {
       const items = await page.locator('[data-pref]').evaluateAll((els) => els.map((el) => el.dataset.pref))
       for (const key of new Set(items)) {
         if (!(key in initial) || keys.has(key)) continue
-        // Probe listed devices only. Output modes and OS materials have separate integration tests.
+        // 只探测列出的设备，输出模式和系统材质另有集成测试。
         if (
           [
             'output',
@@ -171,14 +170,14 @@ async function exerciseSettings(w) {
         )
           continue
         const row = page.locator('[data-pref="' + key + '"]').first()
-        // The shortcut editor contains both legacy fields and bindings in the command map.
+        // 快捷键编辑器同时包含旧字段和命令表绑定。
         const input = key === 'commandKeys' ? row.locator('[data-binding="palette"] input.hotkey') : row
           .locator(
           'input.hotkey,button[data-color],input[type=checkbox]:enabled,input[type=range]:enabled, select:enabled, .segments button[aria-pressed=false]'
           )
           .first()
         if (!(await input.isVisible())) continue
-        // The background editor writes the home scene. Legacy values are its fallback only.
+        // 背景编辑器写入首页场景，旧值只作回退。
         const scene = n === 'themes' && (key === 'blur' || key === 'shade')
         const saved = await read()
         const valueOf = (state) => scene ? state.scenes.home?.[key] ?? state.prefs[key] : state.prefs[key]
@@ -216,7 +215,7 @@ async function exerciseSettings(w) {
           'F' + (1 + Object.keys(replay).filter(k => /^key[A-Z]/.test(k)).length))
         if (!changed) continue
         if (key === 'offset') {
-          // The ruler and slider edit a millisecond preview until confirmed.
+          // 确认前标尺与滑杆只调整毫秒预览值。
           const ms = Number(await input.inputValue())
           assert.notEqual(ms, Math.round(before * 1000))
           assert.equal(valueOf(await read()), before)
@@ -421,7 +420,7 @@ try {
   assert.equal(original.lines[3].furigana, undefined)
   assert.equal(original.lines[4].furigana, undefined)
   assert.equal(await lead.locator('.word').count(), 5)
-  // The original line can itself carry data-track="text". No alternative track may be visible yet.
+  // 原文行本身可能已有 data-track="text"，此时不应出现其他轨道。
   assert.equal(original.lines[0].text, '今日は青い空')
   assert.equal(await lead.locator('[data-track]:not([data-track=text])').count(), 0)
   await w.waitForTimeout(450)

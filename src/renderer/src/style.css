@@ -4,7 +4,7 @@
   box-sizing: border-box;
 }
 body {
-  /* Give overhanging glyphs paint space without changing the ellipsis width.
+  /* 不改变省略宽度，为超出边界的字形留出绘制空间。此处使用普通长度，Chromium 会将 max() 解析为零。 */
      Use a plain length here. Chromium resolves max() to zero for this property. */
   --text-clip-margin: 0.2em;
   font:
@@ -14,7 +14,7 @@ body {
   overflow: hidden;
   user-select: none;
 }
-/* Only content is selectable. Keep controls, drag surfaces and synced lyrics inert. */
+/* 仅正文可选，控件、拖动表面和同步歌词禁止文本选取。 */
 .playlist-name h2,
 .playlist-caption,
 .playlist-owner,
@@ -56,7 +56,7 @@ input[type='checkbox'] {
 }
 button {
   padding: 0;
-  /* Keep transient fills on the actual hit target. A background fade on
+  /* 临时填色只跟随实际命中目标，避免快速扫过时多个按钮因淡化同时高亮。 */
      every button leaves several targets lit during a quick pointer sweep. */
   transition: color 100ms ease-out;
   display: inline-flex;
@@ -68,7 +68,7 @@ button:disabled {
   opacity: 0.38;
   cursor: default;
 }
-/* Keep the default hover below component state and filled-button colors. */
+/* 默认悬停优先级低于组件状态和实心按钮配色。 */
 :where(html:not([data-list-keys])) button:enabled:where(:hover:not([aria-disabled='true'])) {
   color: var(--accent);
 }
@@ -156,7 +156,7 @@ footer,
   width: 34px;
   height: 34px;
 }
-/* A sandboxed stage can receive the move directly while Chromium leaves
+/* 沙箱舞台可能直接接收移动事件，宿主仍保留上一个控件的原生悬停状态。 */
    the host's native :hover on the previous control. */
 :where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']),
 :where(html:not([data-list-keys])) .nav:enabled:hover,
@@ -233,7 +233,7 @@ footer,
 [hidden] {
   display: none !important;
 }
-/* The slide from the mini player translates main by up to 26px. Keep
+/* 从迷你模式滑入时主区最多平移 26 像素，视觉位移不能影响文档滚动范围或菜单关闭。 */
    that visual movement out of document scroll geometry and menu dismissal. */
 #root:has(> main) {
   overflow: clip;
@@ -308,7 +308,7 @@ header .brand {
   font-size: 17px;
   letter-spacing: -0.4px;
 }
-/* Run the disc and rim on the button's position timeline, including reversals.
+/* 圆盘和边缘沿用按钮位置时间轴，含反向过程。伪元素只绘制继承颜色。 */
    The pseudo-element only paints the inherited colors. */
 @property --collapse-disc {
   syntax: '<color>';
@@ -339,7 +339,7 @@ header .brand {
     --collapse-rim var(--collapse-paint),
     color var(--collapse-paint);
 }
-/* Keep the circular backdrop independent of the wider standard-mode hit area. */
+/* 圆形背景独立于标准模式较宽的点击区。 */
 .collapse::before {
   content: '';
   position: absolute;
@@ -393,7 +393,7 @@ main:not(.reduce, .still-feedback) .collapse:enabled:active .control-icon {
   }
 }
 @media (forced-colors: active) {
-  /* Keep the mask and its glyph on the same system color pair. */
+  /* 蒙版和图标共用同一对系统颜色。 */
   .collapse::before,
   .collapse .control-icon {
     forced-color-adjust: none;
@@ -436,7 +436,7 @@ aside {
   letter-spacing: 0.8px;
 }
 .library > aside .caption.row {
-  /* Keep the heading row height while giving the icon a full hit target. */
+  /* 标题行高度不变，为图标保留完整点击目标。 */
   padding-block: 10px 3px;
   gap: 0;
   white-space: nowrap;
@@ -613,7 +613,7 @@ aside {
 .item {
   border-radius: 9px;
 }
-/* Only the row owns the fill. Queue cells share the track layout, and their
+/* 仅由行设置填色。队列单元格复用曲目布局，下次滚动时父行可能已绑定其他项。 */
    parent can be rebound to a different entry on the very next scroll event. */
 :is(.item[data-row], .resource-song, .queue-entry).current {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
@@ -788,14 +788,14 @@ main.full > header[data-player-blur] {
   align-items: center;
   gap: 10px;
 }
-/* Keep the lyric column fixed. The player follows the cover's resting edges. */
+/* 固定歌词列，播放器跟随封面静止时的边界。 */
 main:not([data-immersive]) .album > :is(.cover, .album-meta, .bar-anchor) {
   width: var(--controls-width);
 }
 main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   container: album-controls / inline-size;
 }
-/* Leave room for six tools and the volume slider in short windows. */
+/* 矮窗口预留六个工具和音量滑块的位置。 */
 @container album-controls (width < 264px) {
   .album .album-meta .song strong {
     font-size: 19px;
@@ -811,7 +811,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     min-width: 32px;
   }
   .sidecontrols .right .btn {
-    /* Reserve a normal button for the numeric speed and 36px for volume. */
+    /* 数字倍速占常规按钮宽度，音量预留 36 像素。 */
     --tool-size: clamp(24px, (100cqi - 70px) / 5, 34px);
     width: var(--tool-size);
     height: var(--tool-size);
@@ -903,7 +903,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   container-type: size;
 }
 @media (min-width: 960px) and (min-height: 640px) {
-  /* Keep the album and controls in place while lyrics load or are unavailable. */
+  /* 歌词加载或缺失时保持专辑和控件位置。 */
   main:not([data-immersive]) .playpage:not(.stack, .cinema) .album {
     --controls-width: min(28vw, 45vh, 100vh - 305px, 100%);
     align-self: safe flex-end;
@@ -954,7 +954,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .words > .lyric-scroll:focus-visible {
   outline: none;
 }
-/* Give oversized active lines the full reading area on short screens. */
+/* 矮屏下超长活动行可使用完整阅读区域。 */
 .lyric-scroll:where([data-tight]:not(.reading, .untimed)) {
   mask-image: linear-gradient(transparent, #000 min(var(--lr-fade-top, 100%), var(--lyric-fade)),
     #000 calc(100% - min(var(--lr-fade-bottom, 100%), var(--lyric-fade))), transparent);
@@ -986,7 +986,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll[data-covered] {
   visibility: hidden;
 }
-/* Keep the opening lines separate when the first staggered waves end.
+/* 首轮交错动画后保持开头各行独立。休止时保留少量固定图层，避免每次交接都提升新层，待对应行远离再释放。 */
    Hold a small, fixed set through vocal rests instead of promoting a
    new layer at every handoff. Release it when those rows recede. */
 .words[data-regular-reader] .lyric-scroll:not([data-covered], [data-scrubbing], .low-motion, .reading, .untimed)
@@ -1221,7 +1221,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
-/* The feather travels one continuous distance across the word, even
+/* 各字母即使错时抬升，柔边仍沿整个词连续移动。 */
    when the individual letters rise at different times. */
 .line .word:not(.sustained),
 .line .lyric-glyph {
@@ -1234,7 +1234,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   background-clip: text;
   color: transparent;
 }
-/* Only the moving edge and its release need a pair of blurred shadows. */
+/* 只有移动边缘和释放过程需要两层模糊阴影。 */
 .line :is(.word, .lyric-glyph)[data-lit] {
   text-shadow:
     0 0 0.15em color-mix(in srgb, var(--shine) calc(18% * var(--glow)), transparent),
@@ -1249,7 +1249,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .line-body :dir(rtl) .word {
   --sweep: 270deg;
 }
-/* Leave room for both bookends without letting percentage padding collapse
+/* 首尾均保留空间，避免窄播放器下百分比内边距压缩滚动区实测内容盒。 */
    the scrollport's measured content box on a narrow player. */
 .lyric-scroll:not(.untimed)::before,
 .lyric-scroll:not(.untimed)::after {
@@ -1261,7 +1261,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll:not(.untimed)::after {
   height: calc(100% - var(--lr-anchor, 46%));
 }
-/* Only reduce whitespace in the pair that has to share a short viewport. */
+/* 仅减少共用矮视口的两项间留白。 */
 @container (max-height: 520px) {
   .line[data-paired],
   .line[data-paired] + .line {
@@ -1304,7 +1304,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   opacity: 0.48;
   transform: none;
 }
-/* The optional wide arrangement only moves columns when the player has room. */
+/* 宽屏排列仅在播放器空间足够时移动列。 */
 @media (min-width: 960px) and (min-height: 640px) {
   main:not([data-immersive]) .playpage:not(.stack, .cinema):has(> .words[data-spacious]) {
     padding-inline-start: max(5%, calc(50% - clamp(300px, 31vw, 440px) - 108px));
@@ -1356,7 +1356,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 :where(.lyric-scroll.playing:not(.reading) .line[data-answering]) .line-body {
   transition-delay: var(--duet-hold);
 }
-/* A short overlapping entrance needs to be clear before the first lead
+/* 短暂重叠的入场需在上一主唱结束前清晰显示，退出乐句保持正常失焦时长。 */
    retires. Keep the normal defocus duration on the outgoing phrase. */
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
   transition-duration: 140ms, 150ms, 260ms;
@@ -1369,7 +1369,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .lyric-scroll.low-motion .line-body p {
   transition: none;
 }
-/* Follow the exact syllable during a drag, without generating a blurred
+/* 拖动时准确跟随音节，无需为沿途每行生成模糊图层。 */
    surface for every line crossed between pointer down and release. */
 .lyric-scroll[data-scrubbing] .line .line-body,
 .lyric-scroll[data-scrubbing] .line.now .word {
@@ -1394,7 +1394,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     background: none;
   }
 }
-/* The regular reader computes the envelope at each animation frame.
+/* 普通阅读器逐帧计算包络，若每次采样又重启动画会滞后于扫光。 */
    Restarting a second CSS transition on every sample trails the sweep. */
 .words:not([data-regular-reader]) .lyric-scroll.playing:not([data-seeking]) .word {
   transition:
@@ -1897,7 +1897,7 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
 .toast {
   animation: enter-panel 180ms cubic-bezier(0.22, 0.7, 0.34, 1);
 }
-/* Keep both pages legible and aligned with the cover during its flight. */
+/* 封面飞行期间两页保持清晰并与封面对齐。 */
 .playpage .words,
 .playpage .no-lyrics,
 .playpage .album > :not(.cover),
@@ -2284,7 +2284,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
   -webkit-app-region: no-drag;
 }
 
-/* Text actions keep their accessible labels. Numeric controls stay compact. */
+/* 文本操作保留无障碍名称，数字控件保持紧凑。 */
 button > :is(svg, .control-icon).action-symbol {
   display: inline-block;
   flex: none;

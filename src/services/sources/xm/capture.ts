@@ -23,8 +23,7 @@ async function endpoint(id: string, signal: AbortSignal) {
   return u.href
 }
 
-// Independent of playback, gain and DSP. Write each complete ADTS segment
-// once, accounting for any segments lost outside the sliding window.
+// 独立于播放、增益和数字信号处理。每个完整 ADTS 分段只写一次，记录滑动窗口外丢失的分段。
 export async function* capture(key: string, signal: AbortSignal) {
   const id = fmId.exec(key)?.[1]
   if (!id) throw Error('id')

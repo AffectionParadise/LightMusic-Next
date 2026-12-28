@@ -1,4 +1,4 @@
-// Two independent public catalogue reads. No login, media requests or playback.
+// 独立读取两次公开目录，不登录、不请求媒体、不播放。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,8 +15,7 @@ const failures = []
 try {
   const w = await app.firstWindow()
   await w.locator('main').waitFor()
-  // Compare against the source's original slots too. Both views use the
-  // same parser, so agreement between the two alone would miss dropped rows.
+  // 还要核对来源原始槽位。两种视图共用解析器，只比较两者会漏掉共同缺失的行。
   await app.evaluate(() => {
     const fetch = globalThis.fetch
     globalThis.fetch = async (input, init) => {

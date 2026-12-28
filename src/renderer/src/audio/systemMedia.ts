@@ -24,7 +24,7 @@ async function systemArtwork(src: string, size: string, signal: AbortSignal): Pr
   }
 }
 
-// One owner per playback window. The OS may expose only a subset of the actions.
+// 每个播放窗口独立管理，操作系统可能仅支持部分动作。
 export function systemMedia(api: Bridge, element: () => HTMLMediaElement) {
   const session = navigator.mediaSession
   let current: State | undefined
@@ -42,7 +42,7 @@ export function systemMedia(api: Bridge, element: () => HTMLMediaElement) {
       })
       actions.push(key)
     } catch {
-      /* unsupported host */
+      /* 宿主不支持此操作 */
     }
   }
   function seek(time: number) {
@@ -83,7 +83,7 @@ export function systemMedia(api: Bridge, element: () => HTMLMediaElement) {
           void systemArtwork(src, size, request.signal).then(artwork => {
             if (artwork && identity === next && !request.signal.aborted)
               session.metadata = new MediaMetadata({ ...info, artwork: [artwork] })
-          }).catch(() => { /* Preserve transport and text when artwork cannot be decoded. */ })
+          }).catch(() => { /* 封面解码失败时保留播放控制和文字。 */ })
         }
       }
       session.playbackState = !t ? 'none' : s.playing ? 'playing' : 'paused'
@@ -103,7 +103,7 @@ export function systemMedia(api: Bridge, element: () => HTMLMediaElement) {
       try {
         session.setPositionState?.({ duration, position: currentTime, playbackRate })
       } catch {
-        /* changing stream */
+        /* 音频流切换中 */
       }
     },
     dispose() {

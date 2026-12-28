@@ -1,4 +1,4 @@
-// Generate a factual lookup table from a local Subtitle Edit checkout. No network access.
+// 从本地 Subtitle Edit 源码离线生成对照表。
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -11,7 +11,7 @@ const sha = git('rev-parse', 'HEAD')
 const folder = 'src/libse/SubtitleFormats'
 if (git('status', '--porcelain', '--', folder)) throw Error('Reference files have local changes')
 const url = 'https://github.com/SubtitleEdit/subtitleedit/blob/' + sha + '/' + folder + '/'
-// Use Git's exact spelling even on a case-insensitive checkout.
+// 即使文件系统忽略大小写，也保留 Git 记录的拼写。
 const paths = new Map()
 for (const name of git('ls-tree', '--name-only', 'HEAD:' + folder).split(/\r?\n/)) {
   if (!name.endsWith('.cs')) continue
@@ -100,7 +100,7 @@ for (const [group, title] of titles.entries()) {
     .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id.localeCompare(b.id, 'en'))
   const heading = title + '（' + rows.length + '）'
   const page = group === 0 ? out : supplement
-  // Use distinct fragments. GitHub's file navigation keeps the previous scroll position for identical hashes.
+  // 使用不同锚点，避免 GitHub 切换文件时因片段标识相同而保留旧滚动位置。
   const anchor = group === 0 ? '' : 'detail-' + title + rows.length
   if (group !== 0) {
     const suffixes = [...new Set(rows.flatMap((row) => row.exts.map((ext) => ext.toLowerCase())))]

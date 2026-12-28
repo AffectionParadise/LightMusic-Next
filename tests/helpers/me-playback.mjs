@@ -1,5 +1,4 @@
-// The provider owns its decoder. Muted suites cannot inspect its PCM via
-// LightMusic's analyser. Require Chromium playback and an advancing main clock.
+// 来源自行解码，静音套件无法通过 LightMusic 分析器检查其 PCM。须同时验证 Chromium 播放与主时钟推进。
 export async function monitorMePlayback(app) {
   const monitor = await app.evaluateHandle(({ app, session, webContents }) => {
     const playing = new Set()

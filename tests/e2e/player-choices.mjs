@@ -13,8 +13,7 @@ let app, w
 const errors = []
 const read = () => w.evaluate(() => window.light.initial())
 const set = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
-// Playwright may treat the Promise returned by an async page predicate
-// as truthy before the preference or the sampled cover color is available.
+// 偏好或封面采样色尚未就绪时，Playwright 就可能把异步页面判断返回的 Promise 视为真。
 async function waitForState(ready) {
   const start = Date.now()
   let state = await read()
@@ -355,7 +354,7 @@ try {
   await w.locator('dialog.command-palette[open]').waitFor({ state: 'detached' })
   await set({wallShortcutKey:'F',wallAction:'search'})
   await pref('wallShortcutKey','F')
-  // The main process accepts a setting before the renderer binds it.
+  // 主进程先接受设置，渲染进程随后绑定。
   await browser.locator('.wall-search input[aria-keyshortcuts~="F"]').waitFor()
   await tile.press('f')
   await w.locator('.wall-search input:focus').waitFor()
@@ -438,8 +437,7 @@ try {
   await cards.click()
   await verifyCards(false)
   await cursor(118)
-  // Radio always renders titles. Its row pitch must not seed a grid caption
-  // transition on deep rows when returning to a picture-only grid.
+  // 电台始终显示标题。返回纯图网格时，其行距不应让深处行触发图注过渡。
   await layout('电台', 'radio')
   await layout('网格', 'grid')
   assert(await grid.evaluate(async el => {
@@ -567,7 +565,7 @@ try {
   console.log('Wall screen',screen)
   for (const [width,height,zoom] of [[1366,768,1],[1920,1080,1.25],[2560,1440,1.5],[1100,800,1.75],[950,720,2]]) {
     await win.evaluate((w,size)=>w.setContentSize(...size),[width,height])
-    // The window's resize listener also applies fitZoom. Let it finish first.
+    // 窗口尺寸监听也会应用 fitZoom，先等它完成。
     await w.waitForTimeout(330)
     await win.evaluate((w,z)=>w.webContents.setZoomFactor(z),zoom)
     await w.waitForFunction(ratio=>Math.abs(devicePixelRatio-ratio)<.02,screen.scaleFactor*zoom)
@@ -685,8 +683,7 @@ try {
   assert.equal(await drawer.locator('.wall-entry[aria-current=true]').getAttribute('data-key'), activeKey)
   const entries = drawer.locator('.wall-entry')
   await entries.nth(3).waitFor()
-  // Wait on the actual order of the draggable rows. A queue snapshot can
-  // be newer than the DOM, and duplicate songs must be identified by key.
+  // 等拖动行真实顺序更新。队列快照可能领先于 DOM，重复歌曲须按键区分。
   const verifyOrder = async expected => {
     await w.waitForFunction(keys => {
       const buttons = document.querySelectorAll('.wall-entry[draggable=true]')
@@ -704,7 +701,7 @@ try {
   assert(await verifyOrder(before) > moved)
   assert.equal(await drawer.locator('[data-placement]').count(), 0)
   assert.deepEqual((await read()).queue.map(row=>row.key),before)
-  // Disabling private mode does not remove the current track's privacy flag.
+  // 关闭隐私模式不会移除当前曲目的隐私标记。
   assert((await read()).privateTrack)
   await button('歌曲', drawer).click()
   await scope.selectOption('wall-scroll')
@@ -778,8 +775,7 @@ try {
     hideAudioTools: false
   })
   await w.locator('footer[data-mode=compact][data-persist]').waitFor()
-  // A pointer move into the stage can clear keyboard modality only after
-  // its event bridge is ready. The transport mounts before the iframe.
+  // 只有舞台事件桥就绪后，移入指针才可清除键盘模式。播放控件比内嵌页先挂载。
   await w.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
   const handle = w.locator('footer .playback-grip')
   await handle.press('Enter')
@@ -826,8 +822,7 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS startup view without playback, hidden controls and restart persistence')
 
-  // Quit with the index still open, then restore the grid and the drawer
-  // independently. Closing the app must not require unmounting the picker.
+  // 保持索引打开退出，再分别恢复网格和抽屉。关闭应用不应要求先卸载选择器。
   await set({ style:saved.prefs.style, wallSuite:'grid', wallRemember:true, rememberFilterText:true,
     rememberTabs:true, rememberScroll:true, rememberFilters:true, foliaAutoHide:false })
   await pref('rememberFilterText', true)

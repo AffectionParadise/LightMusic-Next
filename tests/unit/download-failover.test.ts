@@ -78,8 +78,7 @@ it('covers every manual song download entry, excluding videos, programmes and im
   expect(Object.keys(cases).sort()).toEqual(audio.sort())
 })
 
-// Supply the same release as an existing playback candidate. Its download
-// still needs a new provider grant and a complete, independently read file.
+// 提供与现有播放候选相同的发行版。下载仍须重新获得来源授权并独立读取完整文件。
 it.each(Object.keys(cases))('recovers a missing %s download only when enabled', async (source) => {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'lightmusic-recovery-')))
   const original = track(source)

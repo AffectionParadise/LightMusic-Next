@@ -68,7 +68,7 @@ export function ncn({ lyrics, cursor }: Ncn, tick: (pos: number) => number, ppq:
   return words(groups)
 }
 
-// SFDS stores the three NCN components in separately bounded deflate streams.
+// SFDS 将 NCN 三部分分别放入有独立边界的 deflate 流。
 export function emk(buf: Buffer) {
   if (buf.toString('ascii', 0, 5) !== '.SFDS') throw Error('Unknown EMK')
   let pos = Number(buf.readBigUInt64LE(34))

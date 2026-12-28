@@ -1,4 +1,4 @@
-// Opt-in real provider checks. Persist only aggregate diagnostics, never user details or media URLs.
+// 按需验证真实来源。仅持久化汇总诊断，禁止保存用户详情和媒体网址。
 import { createServer } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
 const dev = await createServer({

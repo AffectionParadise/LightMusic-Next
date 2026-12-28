@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-// Reuse an existing library in place. Renaming an open Chromium profile
-// would interrupt older builds and break absolute cache and artwork paths.
+// 原地复用已有曲库。重命名使用中的 Chromium 资料目录会中断旧版运行，破坏缓存和封面的绝对路径。
 export function defaultProfile(appData: string) {
   const next = join(appData, 'LightMusic-Next')
   const legacy = join(appData, ['LightMusic', 'Electron'].join('-'))

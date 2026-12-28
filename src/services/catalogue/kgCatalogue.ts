@@ -3,8 +3,7 @@ import { kugouSession } from '../integrations/kgSession'
 import { createHash, randomUUID } from 'node:crypto'
 import { responseBytes, json, obj } from '../media/remote'
 const md5 = (s: string) => createHash('md5').update(s).digest('hex')
-// This legacy public directory is HTTP-only. Use the fixed Java URL with numeric
-// category IDs, no cookies or user input, no redirects and bounded JSON responses.
+// 旧公开目录仅支持 HTTP。限定 Java 固定地址和数字分类 ID，禁用 Cookie、用户输入和重定向，限制 JSON 大小。
 export async function kgSpecial(signal: AbortSignal, sort?: number, category = '', page = 1) {
   if (!/^\d*$/.test(category)) throw Error('schema')
   const query =
@@ -18,7 +17,7 @@ export async function kgSpecial(signal: AbortSignal, sort?: number, category = '
   if (data.status !== 1) throw Error('schema')
   return data
 }
-// Anonymous Android catalogue protocol used by KgReqBuilder.
+// 沿用 KgReqBuilder 的匿名 Android 目录协议。
 const signKey = 'OIlwieks28dk2k092lksi2UIkp'
 const mid = BigInt('0x' + randomUUID().replaceAll('-', '').slice(0, 26)).toString()
 const uuid = randomUUID().replaceAll('-', '')
@@ -38,7 +37,7 @@ export function kgClient() {
   const key = kgParamKey(clientver, clienttime)
   return { appid, clientver, clienttime, mid, uuid, key, userid: 0 }
 }
-// Public catalogue operations with a documented, endpoint-specific service ID.
+// 仅包含已记录接口专属服务 ID 的公开目录操作。
 const catalogueTid = new Map([
   ['/kmr/v2/audio', '238'],
   ['/kmr/v1/audio/mv', '38'],
@@ -58,7 +57,7 @@ export async function kgCatalogue(
   data?: unknown,
   router?: string
 ) {
-  // Only these fixed HTTPS media endpoints can use the current account.
+  // 仅这些固定 HTTPS 媒体端点可使用当前账号。
   const media =
     (path === '/v5/url' && router === 'trackercdn.kugou.com') ||
     (path === '/v1/get_video_privilege' && router === 'media.store.kugou.com') ||
@@ -81,10 +80,9 @@ export async function kgCatalogue(
       token: session.token,
       vip: session.vip ?? 0
     }
-  // Anonymous hot_tab returns status 1 but an empty list with the legacy apiver/userid fields.
+  // 匿名 hot_tab 携带旧版 apiver/userid 时会返回状态 1 和空列表。
   const trends = path === '/api/v3/search/hot_tab'
-  // These public H5 catalogue requests use the Web parameter format from
-  // MakcRe/KuGouMusicApi, util/helper.js (signatureWebParams).
+  // 公开 H5 目录采用 MakcRe/KuGouMusicApi 中 util/helper.js 的 signatureWebParams 参数格式。
   const web = [
     '/count/v1/audio/exponent',
     '/ocean/v6/song/rank_data',
@@ -123,8 +121,7 @@ export async function kgCatalogue(
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
   const body = JSON.stringify(data)
   signKg(params, web, body)
-  // These Java comment endpoints return fields at the root. The legacy
-  // song host only serves HTTP. Never follow a redirect or send credentials.
+  // 这些 Java 评论接口在根层返回字段。旧歌曲主机只支持 HTTP，禁止重定向和发送凭据。
   const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
   const collection = path === '/m.comment.service/v1/cmtlist'
   const thread = path === '/mcomment/v1/hot_replylist' || path === '/m.comment.service/v1/hot_replylist'

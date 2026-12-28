@@ -1,6 +1,5 @@
-// Public LRCv2 examples are downloaded on demand. For locally installed
-// PowerKaraoke examples and the independent HSP writer, pass the two paths
-// described in docs/reports/lyric-projects.md. No song text leaves the machine.
+// 按需下载公开 LRCv2 示例。本地 PowerKaraoke 示例和独立 HSP 写入器按
+// docs/reports/lyric-projects.md 传入两个路径。歌词文字不离开本机。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
@@ -34,8 +33,7 @@ try {
   }
   const [examples, native, cache] = process.argv.slice(2)
   if (examples) {
-    // Hash every line and every independent start/end pair in the two
-    // version 11 tables. The installer and the media files are never opened.
+    // 对两个第 11 版表中的每行及每组独立起止时间计算哈希，不打开安装包或媒体文件。
     for (const [file, hash, bodyHash, clockHash, count] of [
       [
         'mary.pk2',

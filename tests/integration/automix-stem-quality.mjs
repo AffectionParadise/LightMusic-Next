@@ -1,6 +1,5 @@
-// Run with Node. Input is local, predecoded stereo Float32LE at 44.1 kHz.
-// Each pair is tested with the same weights, transition and ground truth.
-// Only numeric metrics leave the isolated renderer. Never fetch music or models.
+// 使用 Node 和本地预解码的 44.1 kHz 立体声 Float32LE。每对采用相同权重、过渡与基准。
+// 只有数值指标离开隔离渲染进程。禁止获取音乐或模型。
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -1,8 +1,7 @@
-// Numeric values from earlier Electron profiles remain valid. The three enhanced
-// tiers are names, not fabricated bitrates. Order is the Java AudioQuality ID.
+// 兼容旧 Electron 配置的数值。三个增强档位用名称标识，禁止虚构码率，顺序取自 Java AudioQuality ID。
 export const audioLevels = [128000, 192000, 320000, 999000, 'hires', 'atmosphere', 'master'] as const
 export type AudioLevel = (typeof audioLevels)[number]
-// "level" is the request to replay. "tier" is the rendition it actually delivered.
+// level 表示重放请求，tier 表示实际交付的版本。
 export type VerifiedQuality = { level: AudioLevel; tier: AudioLevel; label: string }
 export type SourceProbe = {
   label: string
@@ -30,7 +29,7 @@ export const audioNames = [
   ['至臻全景声', 'Atmosphere'],
   ['至臻母带', 'Master']
 ]
-// Request only distinct renditions exposed by the playback adapters.
+// 只请求播放适配器明确提供且互不重复的版本。
 export function sourceLevels(source?: string): readonly AudioLevel[] {
   switch (source) {
     case 'NC':
@@ -55,15 +54,13 @@ export function preferredAudio(prefs: { playQuality: AudioLevel; preferLossless:
   return prefs.preferLossless && audioLevels.indexOf(prefs.playQuality) < 3 ? 999000 : prefs.playQuality
 }
 
-// An explicit quality choice takes precedence over the optional lossless floor.
-// Loading old preferences or editing the download quality must not change it.
+// 明确选择的音质优先于可选无损下限。加载旧配置或修改下载音质时保持此选择。
 export function choosePlaybackQuality(playQuality: AudioLevel, preferLossless: boolean) {
   return preferredAudio({ playQuality, preferLossless }) === playQuality
     ? { playQuality }
     : { playQuality, preferLossless: false }
 }
-// Preference order follows audioLevels. Java catalogue IDs are a separate,
-// fixed five-tier scale (0 is Hi-Res), including in saved playlists.
+// 偏好顺序遵循 audioLevels。Java 目录 ID 单独采用固定五档，0 为高解析度，已存歌单也适用。
 const catalogueMarks = ['hr', 'sq', 'hq', 'mq', 'lq'] as const
 export const qualityMarks = ['lq', 'mq', 'hq', 'sq', 'hr', 'atmosphere', 'master'] as const
 export function qualityType(n: unknown): number | undefined {
@@ -104,7 +101,7 @@ export function qualityInfo(track: Input, delivered?: string) {
   if (track.source) {
     const current = streamTier(delivered)
     if (current) return { tier: current, origin: 'playing' as const }
-    if (delivered) return // An unmeasured live stream must not inherit a catalogue or historical badge.
+    if (delivered) return // 未测量的直播流禁止沿用目录或历史徽标。
     const advertised = qualityType(track.qualityType)
     if (advertised !== undefined) return { tier: catalogueMarks[advertised], origin: 'catalogue' as const }
     const last = streamTier(track.lastQuality)

@@ -1,5 +1,4 @@
-// Imported before the built main entry, so even the first renderer gets the
-// fixture handler. Never pass any light: request to the production resolver.
+// 在构建后的主入口之前导入，让首个渲染进程也使用样本处理器。禁止将 light: 请求传给生产解析器。
 import { app, protocol, session } from 'electron'
 import { guideWave } from './guide-wave.mjs'
 
@@ -22,8 +21,7 @@ function handle(req) {
   const failure = fixture.reject === id
   fixture.served.push({ id, session: token, failure })
   if (failure) return new Response(null, { status: 403, headers: cors })
-  // Preserve the real duration check. Extend the existing test tone with
-  // silence, streamed in bounded chunks even for long podcast episodes.
+  // 保留真实时长检查。用静音延长现有测试音，即使是长播客也分块限量传输。
   const seconds = Math.max(4, Math.ceil(fixture.durations.get(id) || 0))
   if (seconds > 43200) return new Response(null, { status: 413 })
   const length = 44 + seconds * 88200

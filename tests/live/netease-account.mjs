@@ -224,7 +224,7 @@ try {
           console.log(label, 'file duration', meta.format.duration)
           assert.ok(Math.abs(meta.format.duration - t.duration) < 2)
           if (t.video) {
-            // Decode only the completed, tagged file. No HTTP fallback, seeking or external player.
+            // 只解码已完成且已写标签的文件，不走 HTTP 回退、不跳转、不调用外部播放器。
             const page = join(media, 'decode.html')
             writeFileSync(
               page,

@@ -1,4 +1,4 @@
-// First run fixture.mjs in a fresh directory, then select a measurement.
+// 先在新目录运行 fixture.mjs，再选测量项。
 import fs from 'node:fs'
 const mode = process.argv[2]
 if (!['decay', 'steady', 'main', 'verify'].includes(mode))
@@ -17,7 +17,7 @@ setup('flat')
 setup('tube')
 const last = setup('tubeLast', 'tube')
 last.commands.push([65583, 1])
-// Switch after the original panel's speaker optimization command.
+// 按原面板的扬声器优化命令顺序切换。
 const alone = setup('tubeOnly', 'tube')
 alone.commands = [[65583, 1]]
 for (let n = 0; n < 5; n++) setup('vhs' + n)

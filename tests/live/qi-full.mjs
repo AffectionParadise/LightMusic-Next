@@ -1,5 +1,4 @@
-// Real, muted 1x playback followed by a separate app download. Use an isolated
-// profile, no resolver or automatic source switch. Never print addresses or files.
+// 先真实静音原速播放，再由应用单独下载。使用隔离资料，禁用解析器和自动切源，不打印地址或文件。
 import { _electron as electron } from 'playwright'
 import { createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -176,8 +175,7 @@ try {
     if (t.video) assert.ok(observed.frames > 0)
     await audit(t)
   }
-  // GStreamer can put moov at the end. The tag reader does not always expose
-  // the duration, so reopen the actual saved file in Chromium's demuxer.
+  // GStreamer 可能把 moov 放在末尾。标签读取器未必提供时长，须用 Chromium 解复用器重开实际保存文件。
   async function inspectVideo(file) {
     const picker = await w.evaluateHandle(() => {
       const input = document.createElement('input')
@@ -235,8 +233,7 @@ try {
     const bytes = readFileSync(file)
     assert.ok(bytes.length > 0 && job.total === bytes.length)
     const digest = createHash('sha256').update(bytes).digest('hex')
-    // Earlier job formats have no digest. Verify the whole file again after
-    // reopening it, and check the download manager's digest when supported.
+    // 旧任务格式没有摘要。重开后再次验证整个文件，若支持则核对下载管理器摘要。
     if ('digest' in job || 'integrity' in job) {
       assert.equal(job.integrity, 'ok')
       assert.equal(job.digest, digest)

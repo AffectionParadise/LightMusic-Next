@@ -103,7 +103,7 @@ it('paginates MV groups by content ID, discards unrelated songs and preserves ed
     const params = new URL(input).searchParams
     expect(JSON.parse(params.get('searchSwitch')!)).toMatchObject({ mvSong: 1, song: 0 })
     expect(params.get('pageNo')).toBe('2')
-    // Preserve an unquoted 18-digit ID exactly as sent on the wire.
+    // 精确保留传输中未加引号的 18 位 ID。
     const raw = JSON.stringify({
       resultNum: 999,
       mvSongResultData: { result: [{ ...group, mvList, relatedSongs: [child] }], totalCount: '31' }
@@ -124,7 +124,7 @@ it('paginates MV groups by content ID, discards unrelated songs and preserves ed
     ]
   })
   expect(v.songs[0].id).not.toBe(v.songs[1].id)
-  // Once a consumer has already rounded it into a JS number, reject it.
+  // 若调用方已将其取整为失真的 JS 数字，则拒绝。
   const rounded = { ...group, mvList: [{ ...child, id: Number(id) }] }
   expect(miguVideos({ result: [rounded] }, 1).songs).toHaveLength(0)
 })

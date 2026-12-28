@@ -42,10 +42,8 @@ export function musicIndex(rows: MusicRow[], prior?: MusicIndex): MusicIndex {
     if (prior?.raw[i] === fields) text.push(prior.text[i])
     else {
       same = false
-      // Normalize once. Join compact runs here so the first keystroke doesn't
-      // need to flatten a chain of strings for every song in the library.
-      // Plain Latin and unified Han metadata is already in compatibility
-      // normal form. Keep newline boundaries in both paths.
+      // 一次性归一化并合并紧凑文本，避免首次按键时逐曲展平字符串链。
+      // 普通拉丁字母和统一汉字已符合兼容规范形式，两条路径均保留换行。
       text.push(/[^a-zA-Z0-9\u4e00-\u9fff ._\n-]/.test(fields)
         ? fields.normalize('NFKC').toLowerCase().split(/[^\S\n]+|\p{P}+/gu).join('')
         : fields.toLowerCase().split(/[ ._-]+/).join(''))
@@ -96,8 +94,7 @@ export function matchesMusic(t: Track, f: MusicFilter, played: Set<string>, like
   return true
 }
 
-// Repeated songs in playlists are distinct entries. Never reuse an index
-// when listening for new files, changing a filter, or updating tags.
+// 歌单中重复曲目各占独立条目。监听新增文件、更改筛选或更新标签时不能复用索引。
 export function rowKeys(rows: MusicRow[], queue?: { key: string }[]) {
   const counts = new Map<string, number>()
   return rows.map(({ t, i }) => {

@@ -21,8 +21,7 @@ export const supported = z.record(
   })
 )
 export function capabilities(value: unknown) {
-  // An unrelated extension (for example a local lyrics provider) may use
-  // a different shape. Only validate the five providers we can request.
+  // 无关扩展（如本地歌词提供方）结构可能不同，仅校验可请求的五种来源。
   const raw = z.record(z.string(), z.unknown()).parse(value)
   const sources: Record<string, string[]> = {}
   for (const key of Object.values(providers)) {
@@ -79,7 +78,7 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
   return { source, action: 'musicUrl', info: { type, musicInfo } }
 }
 
-// Check public IP literals and pinned DNS answers against the same network restrictions.
+// 公网 IP 字面量和固定的 DNS 结果须通过相同的网络限制检查。
 export function publicAddress(address: string) {
   if (isIP(address) !== 4) return false
   const [a, b, c] = address.split('.').map(Number)
@@ -122,8 +121,7 @@ const optionsSchema = z.object({
   body: z.unknown().optional(),
   form: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional()
 })
-// CONNECT to the checked address, never to a second DNS resolution at the proxy.
-// The original hostname is still used for TLS verification, SNI and the Host header.
+// CONNECT 仅连接已检查的地址，禁止代理再次解析 DNS。TLS 验证、SNI 和 Host 头仍用原主机名。
 function proxySocket(proxy: string, address: string, signal: AbortSignal) {
   const failed = () => Object.assign(new Error('Proxy unavailable'), { code: 'EPROXY' })
   if (!validProxy(proxy)) throw failed()
@@ -158,7 +156,7 @@ async function open(
   proxy = ''
 ) {
   signal.throwIfAborted()
-  // DNS lookup has no native AbortSignal support.
+  // DNS 查询原生不支持 AbortSignal。
   const address =
     isIP(u.hostname) === 4
       ? u.hostname
@@ -180,7 +178,7 @@ async function open(
   const req = request(u, {
     ...(tunnel
       ? {
-          // Without an Agent, ClientRequest otherwise adds :80 to the HTTPS Host header.
+          // 缺少 Agent 时 ClientRequest 会给 HTTPS 的 Host 头追加 :80。
           defaultPort: 443,
           createConnection: () => secureSocket({ socket: tunnel, servername: u.hostname })
         }
@@ -199,7 +197,7 @@ async function open(
   return response
 }
 
-// Non-LX consumers share the same pinned public DNS and HTTPS checks.
+// 其他调用方与 LX 共用固定的公网 DNS 结果和 HTTPS 检查。
 export function publicGet(raw: string, signal: AbortSignal, proxy = '') {
   const headers = { 'User-Agent': 'LightMusic', 'Accept-Encoding': 'identity' }
   return open(publicUrl(raw), signal, 'GET', headers, undefined, proxy)
@@ -239,7 +237,7 @@ async function readLimited(res: import('node:http').IncomingMessage, method = 'G
   return Buffer.concat(chunks)
 }
 
-// Accept the Markdown escapes commonly copied with GitHub raw links.
+// 兼容复制 GitHub 原始文件链接时常带的 Markdown 转义。
 export function lxScriptUrl(input: string) {
   const raw = input.trim().replace(/\\([:.])/g, '$1')
   try {
@@ -311,7 +309,7 @@ export async function lxRequest(
   try {
     value = JSON.parse(text)
   } catch {
-    /* text response */
+    /* 文本响应。 */
   }
   return { statusCode: res.statusCode, statusMessage: res.statusMessage, headers: res.headers, body: value }
 }

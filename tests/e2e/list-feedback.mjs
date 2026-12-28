@@ -1,4 +1,4 @@
-// Real Chromium hit testing over offline library, queue, history, download and lookup fixtures.
+// 用 Chromium 真实命中测试覆盖离线曲库、队列、历史、下载和查询样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -234,8 +234,7 @@ try {
         el.scrollTop = top
       }, top)
       await frame()
-      // Reversing direction expands the search header by nearly a full row.
-      // Compare the stationary pointer with the row in the same painted layout.
+      // 反向会让搜索页头展开近一整行。须在同一绘制布局中比较静止指针与行位置。
       if (selector.startsWith('.search-page')) {
         await w.waitForFunction(() => !document.querySelector('.lookup-chrome')
           .getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition))
@@ -265,7 +264,7 @@ try {
     await backToTop(list, selector, selector === music)
     console.log('Checked', selector)
   }
-  // Only actual selections and the keyboard focus may remain highlighted.
+  // 只允许实际选择项与键盘焦点保持高亮。
   async function verifySelection(selector, selected, count) {
     const rows = await w.locator(selector).evaluateAll(
       (els, selected) =>
@@ -315,7 +314,7 @@ try {
   await start.press('ArrowDown')
   await frame()
   await verifySelection(music, '.selected', 1)
-  // Four keydowns before a paint expose callbacks that still use the old focus.
+  // 一次绘制前连续四次按键，暴露仍引用旧焦点的回调。
   await w.evaluate(() => {
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) {
       document.activeElement.dispatchEvent(

@@ -21,8 +21,7 @@ try {
   w.on('pageerror', (error) => errors.push(error.message))
   w.setDefaultTimeout(7000)
   await w.locator('main').waitFor()
-  // Exercise the actual catalogue, command validation, page reader and queue.
-  // No media endpoints or real account are needed.
+  // 验证真实目录、命令校验、分页读取和队列，无需媒体接口或真实账号。
   await app.evaluate((_, image) => {
     const tracks = Array.from({ length: 63 }, (_, i) => ({
       id: i + 1,

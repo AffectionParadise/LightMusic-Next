@@ -181,8 +181,7 @@ try {
             return {
               key,
               kind: 'playlist',
-              // Keep an account-only playlist for the nested track view.
-              // Public resources can open the shared catalogue instead.
+              // 为嵌套曲目视图保留一个账号专属歌单，公开资源可转入共享目录。
               ...(feed === 'playlists' && i === 1 ? {} : {
                 resourceKey: 'playlist-' + key,
                 resource: { kind: 'playlist', id: key }

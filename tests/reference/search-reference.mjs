@@ -1,5 +1,5 @@
 import { javaRoot } from '../../scripts/java-root.mjs'
-// Run after compiling LightMusic-Java with JDK 25. Only record counts and overlap.
+// 用 JDK 25 编译 LightMusic-Java 后运行，只记录数量与重合度。
 import { setTimeout as delay } from 'node:timers/promises'
 import { execFile } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -59,8 +59,7 @@ try {
     }
   }
   for (const page of [1, 2]) {
-    // Six identical-host requests per batch (three from each app).
-    // Keep the second comparison outside the first burst.
+    // 每批向同一主机发六个请求，两个应用各三个。第二次比较避开首轮突发。
     if (page > 1) await delay(65000)
     const reference = await run(page)
     await delay(2500)

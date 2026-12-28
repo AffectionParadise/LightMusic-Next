@@ -1,5 +1,5 @@
-// Opt in with node tests/live/lx-matrix.mjs <path-to-lx-music-source> [--live].
-// Files are passed to the production importer, never required or evaluated by this runner.
+// 按需运行 node tests/live/lx-matrix.mjs <path-to-lx-music-source> [--live]。
+// 文件交给生产导入器，测试程序不直接加载或执行。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'

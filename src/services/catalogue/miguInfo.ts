@@ -33,8 +33,7 @@ function rememberPortraits(row: Row) {
   }
 }
 
-// Share only in-flight requests. Cancelling one consumer must not cancel the
-// player, a lyric request or another page waiting for the same recording.
+// 仅共享进行中的请求。单个调用方取消时保留播放器、歌词及其他页面对同一录音的请求。
 const pending = new Map<string, { request: Promise<Row>; abort: AbortController; readers: number }>()
 async function resource(query: string, signal: AbortSignal) {
   signal.throwIfAborted()

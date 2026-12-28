@@ -1,4 +1,4 @@
-// Offline, through the built Electron protocol and the real player. Run after npm run build.
+// 在 npm run build 后通过构建出的 Electron 协议和真实播放器离线验证。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'

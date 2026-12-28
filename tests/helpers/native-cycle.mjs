@@ -1,5 +1,4 @@
-// Playwright enables CDP Network buffering. Measure process memory without
-// that observer, and opt into it only for an isolated diagnostic comparison.
+// Playwright 会开启 CDP 网络缓冲。测进程内存时移除此观察器，只在独立诊断对照中显式启用。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -27,8 +26,7 @@ export function nativeCycle(ids, env, options) {
       JSON.stringify(ids) + ', ' + JSON.stringify(options) + ').then(() => record({ ok: true }), ' +
       'e => record(e === interrupted ? { interrupted: true } : { ok: false, step: e.message })).finally(() => app.quit())'
   ].join('\n'))
-  // Keep the real decoder and Web Audio clock independent of other tests
-  // acquiring the Windows endpoint. Never substitute a simulated playhead.
+  // 真实解码器和 Web Audio 时钟独立于其他争用 Windows 端点的测试。禁止用模拟播放头替代。
   const args = [entry, '--mute-audio', '--disable-audio-output']
   if (options.heapProbe) args.push('--enable-precise-memory-info')
   execFileSync(electron, args, {
@@ -65,7 +63,7 @@ async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, {
   const wc = contents('#main')
   const mainPid = wc.getOSProcessId()
   let mediaFailure
-  // Keep failure diagnostics to known categories, never log a source or path.
+  // 失败诊断仅记录已知类别，禁止记录来源或路径。
   wc.ipc.on('report', (_, _session, event, message) => {
     if (event !== 'failed') return
     mediaFailure = ['媒体缓冲超时', '来源未提供完整音频', '无法播放当前媒体', '音频转码失败',
@@ -106,8 +104,7 @@ async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, {
       }
       if (i % 5 === 0) sample('browse', i)
     }
-    // The strip DOM can exist before the preload's two paint frames. Observe
-    // its real ready signal before sending the first switch back to main.
+    // 条带 DOM 可能早于预加载所等的两次绘制出现。首次切回主窗口前核对真实就绪信号。
     let warm, miniView
     const created = (_, win) => {
       const view = win.webContents
@@ -143,8 +140,7 @@ async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, {
       }
     }
   }
-  // Retain the original sampling method for the paired measurements. The
-  // clock-gated control avoids cloning state through the bridge on every poll.
+  // 配对测量保留原采样法。时钟控制的对照组避免每次轮询都通过桥复制状态。
   let clockSession, position
   const clock = (_, data) => {
     clockSession = data.session
@@ -174,7 +170,7 @@ async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, {
     })
     if (i % 5 === 0) sample(stage, i, heapProbe ? await heapUsage() : undefined)
   }
-  // A second block compares the same paused track and the same warmed renderer.
+  // 第二组比较同一首暂停曲目和同一已预热渲染进程。
   for (const stage of repeat ? ['play', 'replay'] : ['play']) {
     for (let i = 1; i <= (diagnostic ? 50 : 100); ++i) await play(i, stage)
     await send({ type: 'toggle' })
@@ -183,8 +179,7 @@ async function measure({ app, BrowserWindow, delay, record, checkBuild }, ids, {
   }
   if (clockGated) wc.ipc.off('clock', clock)
   if (heapProbe) {
-    // Never collect during either natural pause. Keep heap diagnostics
-    // separate from the Network experiment and label forced samples.
+    // 两次自然暂停期间均不触发回收。堆诊断与网络实验分开，标明强制采样。
     wc.debugger.attach()
     const inspect = async stage => sample(stage, 1, {
       ...await wc.debugger.sendCommand('Runtime.getHeapUsage'),

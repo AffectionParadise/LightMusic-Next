@@ -4,7 +4,7 @@ import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 
-// Query only the test HWND. No physical pointer moves or changes to desktop DPI.
+// 只查询测试 HWND，不移动物理指针或更改桌面 DPI。
 if (process.platform !== 'win32') process.exit(0)
 const { checkRegion } = await import('../helpers/window-region.mjs')
 for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
@@ -36,7 +36,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
     env
   })
   try {
-    // With mini startup the first page can still be blank or already be #mini.
+    // 迷你模式启动时首页可能仍空白，也可能已是 #mini。
     await app.firstWindow()
     async function waitForPage(hash, selector) {
       const deadline = Date.now() + 30000
@@ -114,7 +114,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
       await cursor(peek.x + 1, peek.y + peek.height - 2)
       await wait(350)
       assert.equal((await read()).y, peek.y)
-      // A shell position correction need not emit 'will-move' or 'moved'.
+      // 系统更正位置时未必触发 will-move 或 moved。
       await app.evaluate(({ BrowserWindow }) => {
         const m = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('#mini'))
         m.setPosition(m.getBounds().x, 0)
@@ -133,8 +133,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
         m.webContents.beginFrameSubscription(false, (frame) => {
           const { width, height } = frame.getSize()
           const pixels = frame.toBitmap()
-          // Electron can deliver an all-zero subscription buffer when retiring
-          // a larger compositor surface. Verify that transition independently.
+          // Electron 释放较大的合成表面时可能送出全零订阅缓冲，单独验证这段过渡。
           if (!pixels.some((value) => value !== 0)) {
             empty.push(
               m.webContents

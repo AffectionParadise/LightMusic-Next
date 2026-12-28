@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Re-use actual windows. Electron creates one instance of each per profile.
+// 复用真实窗口，Electron 为每份资料各创建一个实例。
 export async function testOverlayWindows({ app, w, send, read, click, set, modes, audit }) {
   const $ = (selector) => w.locator(selector).first()
   const escape = async (selector) => {
@@ -8,7 +8,7 @@ export async function testOverlayWindows({ app, w, send, read, click, set, modes
     await $(selector).waitFor({ state: 'hidden' })
   }
   await app.evaluate(({ ipcMain, Tray }) => {
-    // Same local search fixture as menu-motion. No remote suggestions.
+    // 沿用 menu-motion 的本地搜索样本，不请求远端建议。
     ipcMain.removeHandler('discover')
     ipcMain.handle('discover', (_, kind) => ({
       items: [],
@@ -76,8 +76,7 @@ export async function testOverlayWindows({ app, w, send, read, click, set, modes
   const desk = await desktop
   desk.setDefaultTimeout(6000)
   for await (const mode of modes()) {
-    // Setting a wallpaper can take focus away from the shaped window. Enter
-    // after the theme change and follow the controls into the expanded strip.
+    // 设置壁纸可能使异形窗口失焦。切换主题后再进入，随控件移入展开的条带。
     await desk.locator('.desk-reading').hover()
     await desk.locator('.desktop.editing').waitFor()
     await desk.locator('[data-tip="显示选项"]').click()

@@ -4,8 +4,7 @@ import { copyFile, open, unlink, type FileHandle } from 'node:fs/promises'
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { costs } from '../diagnostics/performance'
 
-// Bound encoded bytes as well as row count. Split oversized individual
-// records only at Unicode boundaries so separate UTF-8 writes round-trip.
+// 同时限制编码字节数和行数。单条过长时仅在 Unicode 字符边界拆分，保证多次 UTF-8 写入可还原。
 const budget = 256 * 1024
 function* pieces(text: string): Generator<string> {
   if (text.length <= budget / 3 || Buffer.byteLength(text) <= budget) {
@@ -27,8 +26,7 @@ function* field(value: unknown): Generator<string> {
     yield '['
     for (let i = 0; i < value.length;) {
       if (i) yield ','
-      // A single list may contain the entire catalog. Splitting its already
-      // encoded string would still block the main thread for that whole list.
+      // 单列表可能包含整个曲库，若编码后才分割字符串，主线程仍会在整表编码期间阻塞。
       const item = value[i]
       if (Array.isArray(item) || Array.isArray(item?.ids) || Array.isArray(item?.queue)) {
         yield* field(item)
@@ -77,7 +75,7 @@ function* serialize(
   comma = ''
   let n = 0
   for (const id of retained) {
-    // Even a long run of duplicate history IDs has to yield.
+    // 大量连续重复的历史标识也须让出执行权。
     if (++n % 512 === 0) yield ''
     if (seen.has(id) || !Object.hasOwn(data, id) || data[id] === undefined) continue
     seen.add(id)
@@ -107,8 +105,7 @@ export function* libraryChunks(
   if (block) yield block
 }
 
-// A regular-file write can consume less than one vector. Advance only by
-// the acknowledged byte count, including partial final UTF-8 sequences.
+// 普通文件单次写入可能不足一个向量，仅按确认的字节数推进，包括末尾未完成的 UTF-8 序列。
 export async function writeBuffers(handle: Pick<FileHandle, 'writev'>, block: Buffer[]) {
   const end = costs?.start('save.write')
   while (block.length) {
@@ -123,8 +120,7 @@ export async function writeBuffers(handle: Pick<FileHandle, 'writev'>, block: Bu
   end?.()
 }
 
-// A later edit, synchronous exit save, or rollback can invalidate an in-flight
-// save. Only publish a fully flushed snapshot of the current generation.
+// 后续编辑、同步退出保存或回滚可能使写入中的保存失效，仅发布当前版本已全部落盘的快照。
 export class SnapshotWriter {
   private generation = 0
   private pending = Promise.resolve()
@@ -156,8 +152,7 @@ export class SnapshotWriter {
               }
               end?.()
               if (!current() || failure) break
-              // Encode the next group while the previous one is in the OS.
-              // Only one write owns the file offset. Avoid a second full copy.
+              // 上一组交给系统写入时编码下一组。仅一个写入操作持有文件偏移，避免再复制整份数据。
               if (bytes && (result.done || bytes >= 1024 * 1024)) {
                 await writing
                 if (failure || !current()) break
@@ -191,16 +186,14 @@ export class SnapshotWriter {
         const backupPrevious = async () => {
           if (!hasPrevious) return
           const end = costs?.start('save.backup')
-          // CopyFileW can deny a synchronous exit save write access to the
-          // source. Node streams open with shared access. A cancelled generation
-          // discards its unfinished backup after both operations have settled.
+          // CopyFileW 可能阻止退出时同步写入源文件，Node 流则共享访问。
+          // 已取消版本待两项操作均结束后丢弃未完成的备份。
           if (process.platform === 'win32')
             await pipeline(createReadStream(file, { highWaterMark: budget }), createWriteStream(backup))
           else await copyFile(file, backup)
           end?.()
         }
-        // Never publish either file until both operations settle. A cancelled
-        // generation cannot clean up a subsequent generation's temporary file.
+        // 两项操作都结束后才能发布文件。已取消版本不得清理后续版本的临时文件。
         const results = await Promise.allSettled([write(), backupPrevious()])
         for (const result of results) if (result.status === 'rejected') throw result.reason
         if (!current()) return false

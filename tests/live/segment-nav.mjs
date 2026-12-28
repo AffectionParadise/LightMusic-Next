@@ -1,6 +1,5 @@
 import { recommendationTab } from '../e2e/recommendation-tab.mjs'
-// Run after npm run build. Public catalogue only, with an isolated profile.
-// Hold an actual reply after the source returns to force out-of-order delivery.
+// 在 npm run build 后使用公开目录和隔离资料。暂缓交付来源返回的真实应答，强制制造乱序。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -390,7 +390,7 @@
   .bili-window-comments { padding: 12px; }
 }
 
-/* Keep the title and play controls in reach at large desktop zoom levels. */
+/* 高缩放时保证标题和播放控件可达。 */
 @media (max-width: 690px) and (max-height: 520px) {
   .backdrop.bili-details-backdrop { padding: 8px; }
   .bili-details-dialog { max-height: calc(100dvh - 16px); }

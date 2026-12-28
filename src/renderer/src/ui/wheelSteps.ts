@@ -1,5 +1,4 @@
-// Leave horizontal gestures and zoom to the browser. Trackpad bursts yield one step
-// at a time, without carrying momentum into the opposite direction.
+// 横向手势和缩放交给浏览器。触控板连续输入逐步响应，反向时不继承惯性。
 export function wheelSteps(
   row: HTMLElement,
   enabled: () => boolean,

@@ -10,8 +10,7 @@ function handle(w: BrowserWindow) {
   const bytes = w.getNativeWindowHandle()
   return bytes.length === 8 ? bytes.readBigUInt64LE() : BigInt(bytes.readUInt32LE())
 }
-// Support both the shared WorkerW and per-monitor WorkerW children of Progman.
-// Never place the window on top of the shell's icon view.
+// 兼容 Progman 的共享 WorkerW 和各屏独立 WorkerW 子窗口，禁止把窗口放到桌面图标层之上。
 export function windowsApi() {
   const lib = native().load('user32.dll')
   const find = lib.func('intptr_t __stdcall FindWindowExW(intptr_t, intptr_t, str16, str16)')
@@ -27,8 +26,7 @@ export function windowsApi() {
   const setParent = lib.func('intptr_t __stdcall SetParent(intptr_t,intptr_t)')
   const getParent = lib.func('intptr_t __stdcall GetParent(intptr_t)')
   const position = lib.func('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
-  // DIP bounds can round off a pixel on fractional scales. Use them only to
-  // identify the monitor, then take the full rcMonitor, including the taskbar.
+  // 分数缩放时 DIP 边界可能有一像素误差，仅用于识别屏幕，再取含任务栏的完整 rcMonitor。
   function monitorBounds(b: Rectangle) {
     const area = Buffer.alloc(16)
     area.writeInt32LE(b.x)
@@ -44,7 +42,7 @@ export function windowsApi() {
   }
   function client(hwnd: number | bigint) {
     const box = Buffer.alloc(16)
-    // GetClientRect starts at (0, 0). Convert that point in place, retaining width and height.
+    // GetClientRect 从 (0, 0) 开始，原地转换该点并保留宽高。
     if (!rect(hwnd, box) || !origin(hwnd, box)) return
     return {
       x: box.readInt32LE(),
@@ -140,5 +138,5 @@ export async function placeOnDesktop(w: BrowserWindow, b: Rectangle) {
     return windows.attach(w, windows.monitorBounds(screen.dipToScreenRect(null, b)))
   }
   if (process.platform === 'darwin') placeMac(w)
-  // X11 uses the desktop window type at creation.
+  // X11 在创建时指定桌面窗口类型。
 }

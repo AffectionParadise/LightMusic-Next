@@ -96,7 +96,7 @@ export function helpTip(key: SettingKey, en: boolean) {
   return { 'data-tip': text, 'aria-description': text }
 }
 
-// Keep help complete when new preferences are added. Each entry is [Chinese, English].
+// 新增偏好须补齐帮助，每项依次为中文和英文。
 export const explanations: Record<SettingKey, [string, string]> = {
   ...playbackHelp,
   consoleCapture: [

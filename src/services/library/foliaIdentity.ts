@@ -1,5 +1,4 @@
-// Folia media IDs may differ from catalogue IDs. Never match on names, URLs,
-// arbitrary providerData values or a provider ID supplied as a LightMusic source.
+// Folia 媒体 ID 可能与目录 ID 不同，禁止按名称、网址、任意 providerData 值或冒充轻音来源的平台 ID 匹配。
 export const providers = new Map([
   ['netease', 'NC'], ['qq', 'QQ'], ['qqmusic', 'QQ'], ['kuwo', 'KW'], ['kugou', 'KG'], ['migu', 'MG']
 ])

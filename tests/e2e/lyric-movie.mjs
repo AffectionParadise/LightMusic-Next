@@ -1,4 +1,4 @@
-// Real local decode, render and mux. Never use the default music profile or speakers.
+// 真实本地解码、渲染和封装，禁止使用默认音乐资料或扬声器。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
@@ -230,8 +230,7 @@ try {
   const opus = readFileSync(join(dir,'opus.raw'))
   assert.equal(opus.length, 48000 * 4 * 10)
   assert.ok(opus.subarray(48000,96000).some(b => b > 0))
-  // The independent Chromium decoder must reconstruct transparency after both
-  // forward and backwards seeks. Never send a local path into the renderer.
+  // 独立 Chromium 解码器前后跳转后均须恢复透明度，禁止把本地路径传给渲染进程。
   const proof = await app.evaluate(async ({BrowserWindow}, bytes) => {
     const w = new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}})
     try {

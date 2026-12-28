@@ -146,8 +146,7 @@ try {
     assert.ok(keys.every(Boolean), 'Missing command: ' + group.filter((id) => !byId[id]))
     assert.equal(new Set(keys).size, group.length, 'Ambiguous icons: ' + group)
   }
-  // Different values for a single setting share one visual operation. Keep the
-  // complete ID list in the report so a new ambiguous reuse can be reviewed.
+  // 同一设置的不同取值共用一个操作图形。报告保留完整 ID 列表，便于复核新增的歧义复用。
   const owners = new Map()
   for (const { command, icon } of rows) {
     const operation =
@@ -209,10 +208,10 @@ try {
       .setContentSize(1200, 800)
   })
   await verifyLabels(w, labels)
-  // Top-layer control hints otherwise cover the sample grid even after it replaces the page.
+  // 否则顶层控件提示会在样本网格替换页面后继续遮挡网格。
   await w.mouse.move(1, 1)
   await w.locator('[role="tooltip"]:visible').first().waitFor({state:'hidden'})
-  // The alpha mask is independent of the theme. Compare both libraries in one browser-side map.
+  // 透明度蒙版与主题无关，在浏览器内用同一张映射表比较两个图标库。
   const signatures = await w.evaluateHandle(() => new Map())
   for (const [prefix, group] of [
     ['action-icons', icons],

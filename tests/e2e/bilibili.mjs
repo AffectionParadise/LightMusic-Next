@@ -1,5 +1,4 @@
-// Opt-in live regression. Public samples, no account or alternate sources.
-// The permitted download stays in this run's isolated profile.
+// 按需联网回归，仅用公开样本，不登录或切源。获准下载的文件保存在本轮隔离资料中。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'

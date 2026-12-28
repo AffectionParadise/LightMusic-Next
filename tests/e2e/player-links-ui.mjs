@@ -108,7 +108,7 @@ try {
     const album = row.getByRole('button', { name: albumTitle, exact: true })
     assert.equal(await album.getAttribute('data-tip'), albumTitle)
     assert.equal(await album.textContent(), t.album)
-    // An overflowing inline button can be replaced in its entirety by the row's ellipsis.
+    // 溢出的行内按钮可能被整行省略号完全替代。
     const layout = await album.evaluate((el) => {
       const artist = el.parentElement.querySelector('.credit')
       const box = el.getBoundingClientRect()

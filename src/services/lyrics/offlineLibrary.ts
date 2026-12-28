@@ -64,7 +64,7 @@ async function header(file: string): Promise<Item | undefined> {
   }
 }
 
-// Folder consent lasts only in this process. IPC receives opaque selection keys, never a path.
+// 目录授权仅在本进程有效，IPC 只返回不透明选择键，隐藏路径。
 export class LocalAmllIndex {
   private folder = ''
   private records = new Map<string, Item>()
@@ -174,10 +174,10 @@ async function embedded(track: Local) {
   return { ...data, translation: data.translation || track.translation }
 }
 
-// This is intentionally offline: a cache miss must never initiate a provider request.
+// 此处严格离线，缓存未命中时禁止请求来源。
 function libraryFolder(track: Local) {
   if (!track.path || !track.folderRoot || !track.folder) return ''
-  // Only use the scan's display hierarchy. Do not derive folders from an absolute path.
+  // 只用扫描得到的显示层级，禁止从绝对路径推导文件夹。
   const parts = track.folder.split('/')
   if (parts.length > 16 || parts.some(p => !p.trim() || /^(?:\.|\.\.)$/.test(p.trim()) || /[\\:\p{Cc}]/u.test(p))) return ''
   const name = parts.map(component).join('/')

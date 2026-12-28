@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Playwright mouse events go straight to Chromium. Windows can still turn a
-// click into a window drag even when elementFromPoint returns the button.
+// Playwright 鼠标事件直达 Chromium。即使 elementFromPoint 返回按钮，Windows 也可能把点击识别成窗口拖动。
 export async function checkPlayerTitlebar(app, page) {
   if (process.platform !== 'win32') return
   const { default: koffi } = await import('koffi')
@@ -16,7 +15,7 @@ export async function checkPlayerTitlebar(app, page) {
   })
   const { ratio, y, button, gaps } = await page.locator('header .collapse').evaluate(async (el) => {
     await Promise.all(el.getAnimations().map((a) => a.finished))
-    // Allow the renderer to publish its updated drag regions to the native window.
+    // 等待渲染进程把更新的拖动区域发布到原生窗口。
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const rect = el.getBoundingClientRect()
     const drag = el.parentElement.querySelector('.title-drag').getBoundingClientRect()
@@ -37,7 +36,7 @@ export async function checkPlayerTitlebar(app, page) {
     const row = origin.readInt32LE(4) + Math.round(y * ratio)
     const at = (x) => {
       const column = origin.readInt32LE(0) + Math.round(x * ratio)
-      return Number(hit(BigInt(hwnd), 0x84, 0, (row << 16) | (column & 0xffff))) // WM_NCHITTEST
+      return Number(hit(BigInt(hwnd), 0x84, 0, (row << 16) | (column & 0xffff))) // WM_NCHITTEST 检查原生窗口命中区。
     }
     assert.deepEqual(button.map(at), [1, 1, 1], 'Return button must receive mouse input (HTCLIENT)')
     assert.ok(gaps.length)

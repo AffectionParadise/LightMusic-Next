@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-// The endpoint and devicechange events are simulated. Windows still opens
-// the real WASAPI endpoint, with the fixture's PCM silenced before the sink.
+// 模拟端点和 devicechange 事件。Windows 仍打开真实 WASAPI 端点，在输出前将样本 PCM 静音。
 export async function verifyRouting({ w, app, send, state, id, output }) {
   const native = output !== 'browser'
   const key = native ? 'nativeDevice' : 'device'
@@ -102,8 +101,7 @@ export async function verifyRouting({ w, app, send, state, id, output }) {
   await plug(false)
   await expect((s) => !s.prefs[key] && !s.playing)
   if (native) {
-    // Chromium may republish its groups when unrelated display outputs
-    // disappear. Keep a real WASAPI endpoint open through those snapshots.
+    // 无关显示输出消失时 Chromium 可能重发设备分组，采集这些快照期间保持真实 WASAPI 端点打开。
     await settings({ nativeDevice: '', depth: 'S16LE', pauseOnDisconnect: false })
     const publish = (physical, group, label) => w.evaluate(([deviceId, groupId, label]) => {
       navigator.mediaDevices.enumerateDevices = async () => [

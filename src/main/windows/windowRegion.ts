@@ -7,9 +7,8 @@ export function windowHandle(win: BrowserWindow) {
   return handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE()
 }
 
-// Electron rounds transparent bounds outwards when converting back to DIP.
-// Restoring those bounds repeatedly can add a pixel on every maximize or F11.
-// Keep the exact frame only while the target display and its DPI still match.
+// Electron 将透明窗口边界转回 DIP 时向外舍入，反复恢复可能每次最大化或按 F11 都增大一像素。
+// 仅当目标屏幕与 DPI 均未变时保留精确边框。
 export function captureFrame(win: BrowserWindow) {
   try {
     const user = (createRequire(import.meta.url)('koffi') as typeof import('koffi')).load('user32.dll')
@@ -30,7 +29,7 @@ export function captureFrame(win: BrowserWindow) {
       if (win.isDestroyed() || monitor(hwnd, 0) !== display || dpi(hwnd) !== resolution) return false
       const current = Buffer.alloc(16)
       if (get(hwnd, current) && saved.equals(current)) return true
-      // SWP_NOACTIVATE | SWP_NOZORDER
+      // 不激活且不改变层级（SWP_NOACTIVATE、SWP_NOZORDER）。
       return !!move(hwnd, 0, x, y, width, height, 0x14)
     }
   } catch {
@@ -38,8 +37,7 @@ export function captureFrame(win: BrowserWindow) {
   }
 }
 
-// An opaque frameless window still has invisible resize margins. Its region
-// uses window-relative physical pixels, not the origin of the Chromium view.
+// 不透明无边框窗口仍有不可见缩放边距，其区域按相对窗口的物理像素定位，不能用 Chromium 视图原点。
 export function clientCorners(
   win: BrowserWindow,
   mode: 'main' | 'transparentMain' | 'mini' | 'transparentMini'
@@ -70,7 +68,7 @@ export function clientCorners(
         if (last && apply(hwnd, 0, 1)) last = ''
         return
       }
-      point.fill(0) // ClientToScreen overwrites the supplied client origin.
+      point.fill(0) // ClientToScreen 会覆盖传入的客户区原点。
       if (!windowRect(hwnd, frame) || !clientRect(hwnd, client) || !toScreen(hwnd, point)) return
       const x = point.readInt32LE(0) - frame.readInt32LE(0)
       const y = point.readInt32LE(4) - frame.readInt32LE(4)
@@ -78,16 +76,13 @@ export function clientCorners(
       const height = Math.min(client.readInt32LE(12), reveal ?? Infinity)
       if (width <= 0 || height <= 0) return
       const curve = Math.min(Math.floor(Math.min(width, height) / 2), Math.round(radius))
-      // Even an unchanged DIP rectangle can acquire a different pixel width
-      // or a new resize margin on another display. Cache only native geometry.
+      // 同一 DIP 矩形在另一屏幕也可能有不同像素宽度或缩放边距，仅缓存原生几何信息。
       const outerWidth = frame.readInt32LE(8) - frame.readInt32LE(0)
       const outerHeight = frame.readInt32LE(12) - frame.readInt32LE(4)
       const key = [x, y, width, height, outerWidth, outerHeight, curve].join(',')
-      // Chrome or the shell can remove a region without changing the
-      // client geometry on restore. Do not trust a stale geometry key.
+      // 恢复时 Chrome 或系统可能移除窗口区域却不改变客户区尺寸，不可信任过期的几何键。
       if (!force && key === last && (!main || regionBox(hwnd, frame) === 3)) return
-      // Leave Chromium's antialiased fringe intact on transparent windows.
-      // The region excludes the invisible HTTOPLEFT/HTTOPRIGHT hotspots.
+      // 透明窗口保留 Chromium 的抗锯齿边缘，区域排除不可见的 HTTOPLEFT 和 HTTOPRIGHT 热区。
       const region = rect(0, 0, 0, 0)
       if (!region) return
       const band = rect(0, 0, 0, 0)
@@ -96,15 +91,13 @@ export function clientCorners(
         return
       }
       const add = (left: number, top: number, right: number, bottom: number) =>
-        set(band, left, top, right, bottom) && combine(region, region, band, 2) // RGN_OR
-      // Rasterize at the actual screen resolution. Rounding a logical
-      // scanline and then scaling it makes the stair steps several pixels tall.
+        set(band, left, top, right, bottom) && combine(region, region, band, 2) // 合并区域（RGN_OR）。
+      // 按屏幕实际分辨率光栅化，先舍入逻辑扫描线再缩放会产生数像素高的台阶。
       const ok = miniShape(width, height, curve, fringe).every((b) =>
         add(x + b.x, y + b.y, x + b.x + b.width, y + b.y + b.height)
       )
-      // HTLEFT and HTRIGHT live just outside the client on opaque windows.
-      // The main window also resizes vertically. Extend the straight edges
-      // through the invisible frame, keeping all four cutouts outside hit testing.
+      // 不透明窗口的 HTLEFT 和 HTRIGHT 紧邻客户区外侧。主窗口还可纵向缩放。将直边延至不可见边框，
+      // 四角切口均不参与命中检测。
       const grips =
         (outerWidth <= width || add(0, y + curve, outerWidth, y + height - curve)) &&
         (!main || outerHeight <= height || add(x + curve, 0, x + width - curve, outerHeight))
@@ -113,11 +106,11 @@ export function clientCorners(
         release(region)
         return
       }
-      // On success Windows takes ownership, including disposal at next resize.
+      // 成功后由 Windows 接管，并在下次调整尺寸时释放。
       if (apply(hwnd, region, 1)) last = key
       else release(region)
     }
   } catch {
-    // Keep the OS frame if native regions are unavailable.
+    // 原生区域不可用时保留系统边框。
   }
 }

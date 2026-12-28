@@ -8,8 +8,7 @@ const valid = (r?: Rect) => !!r && [r.x, r.y, r.width, r.height].every(Number.is
   r.width > 0 && r.height > 0
 const videoRatio = (aspect: number) => Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9
 
-// Both display areas and window bounds use DIPs. Only the canvas needs the
-// pixel density. Keep the controls usable if the movie is exceptionally wide.
+// 屏幕区域与窗口边界均用 DIP，仅画布需要像素密度。影片极宽时也须保证控件可用。
 export function pipLimits(area: Rect, aspect: number) {
   const minWidth = Math.min(320, area.width)
   const minHeight = Math.min(180, area.height)
@@ -37,8 +36,7 @@ function position(origin: number, span: number, value: number, snap: boolean) {
   return origin + offset
 }
 
-// Snap on release, never while crossing a shared display edge. A vertical
-// resize follows the dragged height, including on platforms without native lock.
+// 松手时才吸附，跨屏幕共用边缘时不吸附。纵向缩放跟随拖动高度，兼容无原生比例锁定的平台。
 export function settlePip(area: Rect, aspect: number, box: Rect, locked: boolean, snap: boolean, before?: Rect) {
   const vertical = !!before && Math.abs(box.height - before.height) * videoRatio(aspect) >
     Math.abs(box.width - before.width)
@@ -67,8 +65,7 @@ export function pipBounds(area: Rect, aspect: number, previous?: Rect) {
   }
 }
 
-// Reproject the available travel, not the desktop's global origin. Corners
-// stay attached after rotation, taskbar moves, scale changes or unplugging.
+// 按可移动空间重映射，避免依赖全局原点。旋转、移动任务栏、缩放或拔屏后仍贴角。
 export function restorePip(displays: PipDisplay[], fallback: PipDisplay, aspect: number, locked: boolean,
   saved?: PipPlacement): PipPlacement {
   if (!saved || !valid(saved.bounds) || !valid(saved.display?.workArea) || !Number.isSafeInteger(saved.display.id))

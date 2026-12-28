@@ -1,4 +1,4 @@
-// Exercise the Chromium picker and real keyboard focus without contacting music sites.
+// 验证 Chromium 选择器和真实键盘焦点，不连接音乐网站。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -50,7 +50,7 @@ try {
   const checkPicker = async (select, label, surface) => {
     await w.mouse.move(4, 4)
     const idle = await ring(surface)
-    // Dismissing with the mouse must not leave a ring on either surface.
+    // 鼠标关闭后两处均不应残留焦点环。
     await select.click()
     await w.waitForSelector('select:open')
     await w.mouse.click(4, 150)

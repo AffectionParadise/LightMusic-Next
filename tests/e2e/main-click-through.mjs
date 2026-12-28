@@ -1,4 +1,4 @@
-// Windows native flags, simulated cursor coordinates. Do not move the user's pointer.
+// 读取 Windows 原生标志，模拟光标坐标，不移动用户指针。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -134,7 +134,7 @@ try {
   await send({type:'settings',patch:{language:'en',reduce:true}})
   await lock()
   await row.getByRole('button',{name:'Unlock main window'}).waitFor()
-  // Tray popups intentionally dismiss if the foreground changes while loading.
+  // 加载期间若前台改变，托盘弹窗按设计关闭。
   await page.waitForFunction(()=>document.hasFocus())
   const opened=app.waitForEvent('window',{timeout:6000})
   await app.evaluate(()=>globalThis.testTray.emit('right-click',{}))

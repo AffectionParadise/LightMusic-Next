@@ -6,8 +6,7 @@ import { netEaseLevel, type MediaQuality } from '../../shared/quality'
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { body, json, obj, responseBytes } from '../media/remote'
 
-// Independent HTTP adapters for the ID-based protocols listed in docs/musicdl.md.
-// A resolver never receives a search term, file path, browser session or media range.
+// 按 docs/musicdl.md 中基于 ID 的协议分别适配 HTTP，禁止向解析器发送搜索词、文件路径、浏览器会话或媒体区间。
 type Info = Record<string, unknown>
 type Request = {
   url: string
@@ -61,7 +60,7 @@ function recording(t: Local, external: boolean): Recording | undefined {
   if ((source === 'NC' || source === 'KW') && /^[1-9]\d{0,21}$/.test(id)) return { source, id }
 }
 
-// 5sing also exposes a current, per-recording download decision on the song page.
+// 5sing 还在歌曲页逐首提供当前下载资格。
 async function fiveSingDownload(id: string, signal: AbortSignal) {
   const [kind, key] = id.split('_')
   const page = await body('https://5sing.kugou.com/' + kind + '/' + key + '.html', signal)
@@ -108,8 +107,7 @@ function requests({ source, id }: Recording, quality: MediaQuality, purpose: Pur
       return [
         haitang('kw', tier),
         { url: 'https://music.nxinxz.com/kw.php?id=' + id + '&level=' + tier + '&type=json' },
-        // The higher rendition occasionally points at a short error jingle.
-        // Ask for standard quality only when opening that CDN failed.
+        // 较高音质偶尔指向短提示音，仅在对应 CDN 打开失败时请求标准音质。
         ...(tier === 'standard'
           ? []
           : [
@@ -137,7 +135,7 @@ function requests({ source, id }: Recording, quality: MediaQuality, purpose: Pur
     }
     case 'FS': {
       const [songtype, songid] = id.split('_')
-      // This is a fixed legacy provider host, just like fiveSingApi. Only its HTTPS CDN may serve audio.
+      // 与 fiveSingApi 一样使用固定的旧版主机，音频仅允许来自其 HTTPS CDN。
       return [
         {
           url:
@@ -156,7 +154,7 @@ async function read(request: Request, signal: AbortSignal): Promise<Info> {
     redirect: 'manual',
     ...(form ? { method: 'POST', body: form, headers: { Referer: new URL('/', url).href } } : {})
   })
-  // Meting may send a direct 302 or a JSON response. Never follow an arbitrary Location.
+  // Meting 可返回 302 或 JSON，禁止跟随任意 Location。
   if (mode === 'redirect' && [301, 302, 303, 307, 308].includes(response.status)) {
     await response.body?.cancel()
     return { url: response.headers.get('location') }
@@ -180,8 +178,7 @@ function matches({ source, id }: Recording, info: Info, t: Local, purpose: Purpo
   return !(t.duration > 0 && seconds > 0 && Math.abs(t.duration - seconds) > Math.max(4, t.duration * 0.03))
 }
 
-// Some services return HTTP 200 and a candidate URL even for a nonexistent
-// MID. Require positive identity across the envelope and the chosen item.
+// 不存在的 MID 也可能返回 HTTP 200 和候选地址，须同时核对外层响应和选中项身份。
 function matchesQQ(id: string, reply: Info, data: Info) {
   let found = false
   for (const row of reply === data ? [reply] : [reply, data]) {
@@ -258,7 +255,7 @@ export function musicdlMedia(source: string, u: URL) {
   )
 }
 
-// A dead service must not delay every subsequent track. The keyspace is the fixed set of API hosts.
+// 按固定 API 主机记录失效状态，避免每首后续曲目重复等待。
 const next = { play: new WeakMap<Local, number>(), download: new WeakMap<Local, number>() }
 export async function* musicdlLinks(
   track: Local,
@@ -272,14 +269,12 @@ export async function* musicdlLinks(
   signal.throwIfAborted()
   const r = recording(track, external)
   if (!r) return
-  // QQ has a single fallback. It can take several seconds even for a
-  // successful reply. The player's and download manager's deadlines still win.
+  // QQ 只有一个回退源，成功也可能耗时数秒，仍以播放器和下载管理器的时限为准。
   const seen = new Set<string>()
   let count = 0
   if (purpose === 'download' && r.source === 'FS') {
     try {
-      // Author permission and media resolution are two sequential requests.
-      // A slow page must not consume the fresh address lookup's entire budget.
+      // 作者授权和媒体解析先后请求，慢页面不能耗尽新地址的查询时间。
       const page = AbortSignal.any([signal, AbortSignal.timeout(5000)])
       if (!(await fiveSingDownload(r.id, page)) || page.aborted) return
     } catch {
@@ -296,8 +291,7 @@ export async function* musicdlLinks(
     const index = (start + i) % options.length
     const request = options[index]
     signal.throwIfAborted()
-    // A matched candidate is short-lived and cannot resume on the next click.
-    // Try its remaining addresses only if the shared time budget allows it.
+    // 匹配结果短时有效，下次点击无法续用，仅在共享时限允许时尝试剩余地址。
     if (budget.aborted || (!matched && count >= 3)) return
     const host = new URL(request.url).host
     if (!resolverReady(host) || (request.afterMediaFailure && host !== failedHost))
@@ -316,8 +310,7 @@ export async function* musicdlLinks(
     } catch (error) {
       signal.throwIfAborted()
       if (!budget.aborted) resolverFailed(host, error)
-      // The single QQ reader owns the entire 8 s deadline. If the shared
-      // timer fires first, count its timeout but never the caller's abort.
+      // QQ 单一查询独享 8 秒，共享计时先到期也算超时，调用者取消除外。
       else if (r.source === 'QQ' && budget.reason?.name === 'TimeoutError')
         resolverFailed(host, budget.reason)
       continue
@@ -328,8 +321,7 @@ export async function* musicdlLinks(
     if (!matches(r, reply, track, purpose) || (data !== reply && !matches(r, data, track, purpose)))
       continue
     if (r.source === 'QQ' && !matchesQQ(r.id, reply, data)) continue
-    // The KG request explicitly selects download mode. Generic playback-only
-    // resolvers must confirm download availability in their own response.
+    // 酷狗明确请求下载模式，通用播放解析器须在自己的响应中确认下载资格。
     if (
       purpose === 'download' &&
       r.source !== 'KG' &&
@@ -348,8 +340,7 @@ export async function* musicdlLinks(
       }
       if (seen.has(url) || !musicdlMedia(r.source, new URL(url))) continue
       seen.add(url)
-      // Keep the winning endpoint first for future requests. If the caller
-      // resumes after a broken CDN, advance instead of repeating that address.
+      // 后续优先使用成功的接口，若因 CDN 中断而恢复则跳到下一地址。
       cursor.set(track, index)
       if (report) {
         delete report.fileChecksum

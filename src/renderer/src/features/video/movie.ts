@@ -2,7 +2,7 @@ import { dashTier } from '../../../../shared/bili'
 import type { Track, Prefs } from '../../../../shared/model'
 import { bufferGoal } from '../../../../core/hlsBuffer'
 import type Hls from 'hls.js'
-// A crossfade can have two MediaSource pipelines, with independent lifetimes.
+// 交叉淡化可能同时存在两条独立生命周期的媒体源管线。
 type Stream = {
   loader?: Hls
   dashLevel?: number
@@ -28,7 +28,7 @@ export function switchDash(el: HTMLVideoElement, limit: number) {
   const level = loader.levels.findIndex((v) => v.name === String(qn))
   if (level < 0) return
   stream.dashLevel = qn
-  // Keep the current fragment and the independent AAC buffer playing.
+  // 保持当前片段和独立 AAC 缓冲继续播放。
   if (el.paused) loader.currentLevel = level
   else loader.nextLevel = level
 }
@@ -138,8 +138,7 @@ export function cancelProbe() {
 }
 export async function available(t: Track, probeId: number) {
   cancelProbe()
-  // A retry after changing resolution needs a fresh media request, even
-  // when Chromium still has the previous failed probe for the same track.
+  // 分辨率改变后重试须重新请求媒体，避免 Chromium 复用同曲上次失败的探测。
   const preview = 'light://media/' + t.id + '?preview=' + probeId
   const req = (pending = new AbortController())
   return new Promise<boolean>((resolve, reject) => {

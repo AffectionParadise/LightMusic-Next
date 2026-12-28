@@ -1,4 +1,4 @@
-// The viewer owns only the two navigation URLs below. Media validation is handled by the page.
+// 查看器只处理下列两个导航地址，媒体由页面校验。
 const home = new URL('./', self.location.href).href
 const cacheName = 'lightmusic-next-lyrics-shell-v1'
 
@@ -14,7 +14,7 @@ async function update(cacheMode = 'no-cache') {
   return response
 }
 
-// A page or an extension may have changed the DOM. Never serve staged markup unless it matches the build.
+// 页面或扩展可能修改过 DOM，暂存的标记与构建版本一致后才能使用。
 const shellHash = ''
 async function install() {
   const cache = await caches.open(cacheName)

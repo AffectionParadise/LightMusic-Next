@@ -53,7 +53,7 @@ it.each([...new Set([...songChannels, 'ME', 'XM'])])(
     expect(deniesTrackDownload(t)).toBe(false)
     expect(() => checkCatalogue(t, 'play')).not.toThrow()
     expect(() => checkCatalogue(t, 'download')).not.toThrow()
-    // KuGou and QQ require a fresh download decision even when playback used the same file.
+    // 即使播放使用同一文件，酷狗和 QQ 仍须单独重新判定下载资格。
     expect(sameDownloadFile(t, proof)).toBe(source !== 'KG' && source !== 'QQ')
     for (const override of [{ id: '43' }, { source: 'other' }, { seconds: 248 }])
       expect(sameDownloadFile(t, { ...proof, ...override })).toBe(false)

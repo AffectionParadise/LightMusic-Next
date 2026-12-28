@@ -36,14 +36,13 @@ export function checkRegion(
       y = top - frame.readInt32LE(4)
     const width = client.readInt32LE(8),
       height = client.readInt32LE(12)
-    // getBounds() includes the invisible resize frame, rounded outward twice.
+    // getBounds() 含不可见尺寸调整边框，向外取整两次。
     if (!main)
       assert(
         Math.abs(width / scale - expectedWidth) <= 2 && Math.abs(height / scale - expectedHeight) <= 2,
         JSON.stringify({ width, height, scale, expectedWidth, expectedHeight })
       )
-    // All four diagonals should meet the expected curve within a physical
-    // pixel of the raster edge. The transparent guard leaves one pixel for AA.
+    // 四条对角线在栅格边缘一个物理像素内应与预期曲线相交。透明保护区为抗锯齿预留一像素。
     const radius = (main ? 8 : 20) * scale
     if (!native)
       for (const right of [false, true])

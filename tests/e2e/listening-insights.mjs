@@ -12,8 +12,7 @@ mkdirSync(output, { recursive: true })
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 
-// Five fictional titles and 100 minutes of report credit, as in the design example.
-// D is an aggregate-only entry with no playable file. E crosses Saturday midnight.
+// 沿用设计示例的五个虚构标题和 100 分钟报告时长。D 仅有汇总记录，无可播放文件。E 跨越周六午夜。
 const titles = { A: '潮汐笔记', B: '北岸来信', C: '纸月亮', D: '橙花', E: '末班渡船' }
 const ids = Object.keys(titles)
 const data = {},
@@ -163,7 +162,7 @@ try {
   await back(first.locator('.annual-history'))
   assert.equal(await order.locator('[data-value=days]').getAttribute('aria-pressed'), 'true')
 
-  // Observe entry, exit and reversal on actual frames while the panel remains mounted.
+  // 保持面板挂载，在真实帧上观察入场、退场和反向。
   await toggle.scrollIntoViewIfNeeded()
   const frames = await toggle.evaluate(async (button) => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))

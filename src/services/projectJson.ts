@@ -43,7 +43,7 @@ export function projectJson(data: unknown, fps = 25) {
       try {
         text = decodeURIComponent(text.replace(/\+/g, ' '))
       } catch {
-        /* literal % */
+        /* 按字面保留百分号。 */
       }
       put(Number(b.time_start) / 1000, Number(b.time_end) / 1000, text)
     }

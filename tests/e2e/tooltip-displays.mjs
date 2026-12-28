@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Hover coordinates are local to the window. A native entrance animation can
-// move the window off the pointer even when the target's DOMRect never moves.
+// 悬停使用窗口内坐标。即使目标 DOMRect 始终不变，原生入场动画也可能让窗口移出指针。
 export async function stableHintWindow(page) {
   await page.evaluate(async () => {
     let last = '', same = 0
@@ -16,8 +15,7 @@ export async function stableHintWindow(page) {
   })
 }
 
-// The test window is transparent, non-focusable and mouse-through. Do not
-// use OS hotkeys or change the user's display scale or screen arrangement.
+// 测试窗口透明、不可聚焦且鼠标穿透。禁止使用系统热键或修改用户的屏幕缩放与排列。
 export async function testDisplays(app, w) {
   const win = await app.browserWindow(w)
   const old = await win.evaluate((b) => b.getBounds())
@@ -32,8 +30,7 @@ export async function testDisplays(app, w) {
   const check = async (target, label) => {
     const hint = active.filter({ hasText: label })
     await hint.waitFor()
-    // Start the six-frame stability check when the entrance has actually
-    // finished. Window transitions can delay the start of the first frame.
+    // 入场实际结束后才开始六帧稳定性检查。窗口过渡可能延迟首帧开始。
     await hint.evaluate(async el => {
       await new Promise(resolve => requestAnimationFrame(resolve))
       await Promise.all(el.getAnimations().map(animation => animation.finished))
@@ -110,8 +107,7 @@ export async function testDisplays(app, w) {
     }
     console.log('PASS native corners at ' + scale * 100 + '%')
   }
-  // Also verify real Electron main → preload → renderer clipping. Put part
-  // of the transparent test window beyond the leftmost display on Windows.
+  // 同时验证 Electron 主进程经预加载到渲染进程的真实裁剪。Windows 下让透明测试窗口部分越过最左侧屏幕。
   if (process.platform === 'win32') {
     const all = await app.evaluate(({ screen }) => screen.getAllDisplays().map((d) => d.bounds))
     const edge = all.reduce((a, b) => (a.x < b.x ? a : b))
@@ -155,8 +151,7 @@ export async function testDisplays(app, w) {
     await hover(queue, '播放队列')
     console.log('PASS native ' + action)
   }
-  // CDP changes the backing scale while retaining real BrowserWindow
-  // movement. It complements, but cannot manufacture, a second monitor.
+  // CDP 调整底层缩放，同时保留 BrowserWindow 真实移动。这只能补充验证，无法替代第二块屏幕。
   const cdp = await w.context().newCDPSession(w)
   const dpi = (factor) =>
     cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -310,7 +305,7 @@ export async function testDisplays(app, w) {
   await check(w.locator('header button[data-tip="Close"]'), 'Close')
   await set({ language: 'zh' })
   await check(close, '关闭')
-  // End the adjacent-hover session before the next cold-dwell assertion.
+  // 结束相邻悬停会话后再断言首次停留。
   await w.keyboard.press('Escape')
   await closed()
   await w.mouse.move(25, 200)

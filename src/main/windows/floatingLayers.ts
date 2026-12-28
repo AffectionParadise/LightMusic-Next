@@ -3,8 +3,7 @@ import { restoreTaskbarLayer, watchIslandForeground } from './islandTaskbar'
 import { backgroundTest } from './testWindow'
 import { desktopPaused } from './windowRecovery'
 
-// All pinned players share a foreground observer. A fullscreen transition
-// can resize the same foreground HWND without firing a foreground event.
+// 所有置顶播放器共用前台观察器，全屏切换可在不触发前台事件时调整同一前台 HWND。
 const windows = new Map<BrowserWindow, () => boolean>()
 let unwatch: (() => void) | undefined
 let interval: NodeJS.Timeout | undefined
@@ -25,9 +24,8 @@ function sync() {
 }
 
 function onForeground(activation = true) {
-  // The native observer already coalesced moves outside the WinEvent hook.
-  // A second event-loop turn here can leave lyrics or PiP over the first
-  // frame when a game changes its display mode without losing focus.
+  // 原生观察器已在 WinEvent 钩子外合并移动。
+  // 再等一轮事件循环可能使不失焦切换显示模式的游戏首帧仍被歌词或画中画遮挡。
   if (activation) return schedule()
   clearImmediate(pending)
   pending = undefined
@@ -41,8 +39,7 @@ function schedule() {
   })
 }
 
-// Settings broadcasts and the two wake passes must use the same policy.
-// Calling setAlwaysOnTop(true) before yielding would flash over a video.
+// 设置广播与两轮唤醒共用同一策略，让出前先调用 setAlwaysOnTop(true) 会在视频上闪现。
 export function setFloatingPin(win: BrowserWindow | undefined, enabled: boolean) {
   if (!win || backgroundTest || win.isDestroyed() || desktopPaused()) return
   if (enabled && process.platform === 'win32' && win.isVisible() && !win.isMinimized()) {

@@ -58,8 +58,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
     [prefs.keyMini, cn('迷你模式', 'Mini player')]
   ].filter(([key]) => key)
 
-  // Both the picker and a drop append unique IDs. Prefer newly added tracks
-  // without interpreting localized messages or playing anything automatically.
+  // 选择器和拖放均追加唯一编号。优先选新增曲目，不解析本地化消息或自动播放。
   useEffect(() => {
     const old = previous.current
     previous.current = local

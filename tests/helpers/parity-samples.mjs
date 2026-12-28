@@ -11,7 +11,7 @@ export const playbackMatrix =
   'NC:orange NC:search@3 KG:new@1 QQ:search@5 KW:instrumental@10 MG:new@1 QI:search@3 FS:search@1 HF:search@1 GG:search@1 FA:hotSongs@1 LZ:newAlbum@1 BI:recommended@1 QS:instrumental ME:programSearch@3 XM:saved@2 NC:mvTop@1 KG:mvTop@1 QQ:mv@2 KW:mv@1 QI:mvTop@27 FS:mvTop@1 HK:mvTop@1 BI:mvTop@1 YY:saved@3 FA:mvTop@101 LZ:mvTop@1'.split(
     ' '
   )
-// Send the same catalogue entry to both engines. Never save provider URLs in a report.
+// 向两个引擎传入同一目录项，报告禁止保存来源网址。
 export async function collectSamples(routes, options = {}) {
   const server = await createServer({
     configFile: false,
@@ -32,8 +32,7 @@ export async function collectSamples(routes, options = {}) {
     const getItems = async (source, kind) => {
       const signal = AbortSignal.timeout(30000)
       if (kind === 'saved') return savedSamples(source, remoteTrack)
-      // Fixed IDs from the original download-recovery run. Search positions
-      // drift, especially for Qishui. Keep the original catalogue flags.
+      // 沿用最初下载恢复测试的固定 ID。搜索排名会漂移，汽水尤其明显，保留原目录标志。
       if (kind === 'direct') {
         const pinned = {
           MG: ['69098400002', '尘埃', '王菲', 0],
@@ -47,8 +46,7 @@ export async function collectSamples(routes, options = {}) {
         if (source === 'QS') Object.assign(t.remote, { onlyVipPlay: false, onlyVipDownload: true })
         return [t]
       }
-      // Search rankings change between quality runs. Keep these comparisons
-      // tied to the same public catalogue IDs as the initial failure report.
+      // 音质测试之间排名可能变化，始终按首份故障报告的同一公开目录 ID 比较。
       if (source === 'NC' && (kind === 'nocturne' || kind === 'nightSong')) {
         const id = kind === 'nocturne' ? '1394617453' : '3385543623'
         return (await search('夜曲', source, 1, signal)).filter((t) => String(t.remote?.id) === id)

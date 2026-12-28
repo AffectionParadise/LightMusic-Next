@@ -7,7 +7,7 @@ export function useFoliaScan(job?: string) {
     const worker = new Worker(new URL('./foliaWorker.ts', import.meta.url), { type: 'module' })
     let alive = true
     let index = 0
-    // Pace the next slice when UI frames fall behind. Never wait on a hidden document.
+    // 界面掉帧时放慢后续切片，文档隐藏时不等待。
     let last = 0, slow = 0, frame = 0
     const sample = (now: number) => {
       slow = !document.hidden && last && now - last > 55 ? slow + 1 : Math.max(0, slow - 1)
@@ -38,7 +38,7 @@ export function useFoliaScan(job?: string) {
     worker.onmessage = event => { void next(event.data) }
     worker.onerror = () => { void next(null) }
     const timer = setTimeout(async () => {
-      // Verify an actual GPU before moving the 92 MB weights across IPC.
+      // 确认 GPU 可用再跨进程传输 92 MB 权重。
       const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null)
       void next(adapter && !adapter.info.isFallbackAdapter ? undefined : null)
     }, 0)

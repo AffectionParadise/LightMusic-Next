@@ -1,4 +1,4 @@
-// Real public catalogue and renderer. Use a new library, no playback.
+// 使用真实公开目录和渲染进程，新建曲库，不播放。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'

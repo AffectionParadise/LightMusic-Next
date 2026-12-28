@@ -3,9 +3,7 @@ import JSON5 from 'json5'
 import { arrangeVoices, type Furigana, type Line } from '../../core/lyrics'
 import { clock, phrase, timeline, type Piece } from './importTimeline'
 
-// A separately timed space closes the lead, followed by an overlapping
-// parenthesized response. Only split when both delimiters are timed tokens.
-// Other clock reversals still fail the normal phrase checks.
+// 独立计时的空格结束主唱，随后接重叠的括号应答。仅当两端分隔符均带时间才拆分，其他倒序仍按常规短语检查判错。
 export function rhythmicaLine(parts: Piece[], notes: Furigana[]): Line {
   const at = parts.findIndex(
     (p, i) =>
@@ -39,8 +37,7 @@ export interface RhythmicaCell {
   ruby?: string
 }
 
-// Binary projects and the editor's grid export use an empty timed cell
-// for a word end. Do not extend a syllable across that silence.
+// 二进制工程和编辑器网格导出用带时间的空单元表示词尾，音节不能跨过这段静音。
 export function appendCells(rows: Line[], cells: RhythmicaCell[]) {
   let body = '',
     reading = '',
@@ -100,7 +97,7 @@ function grid(raw: string) {
 }
 
 function jsonTrack(raw: string) {
-  // The published JSON extension writes trailing commas on both arrays.
+  // 公开 JSON 扩展的两个数组均带尾逗号。
   const data: unknown = JSON5.parse(raw)
   if (!Array.isArray(data) || data.length > 50000) throw Error('Invalid RhythmicaLyrics JSON')
   const rows: Line[] = []
@@ -125,7 +122,7 @@ function jsonTrack(raw: string) {
 
 function frames(value: string) {
   const match = value.match(/^(\d+):([0-5]\d):(\d\d)$/)
-  // The official Rec example contains 00:41:60, equivalent to 00:42:00.
+  // 官方 Rec 示例的 00:41:60 等同于 00:42:00。
   if (!match || Number(match[3]) > 60) throw Error('Invalid JoyHack time')
   return (Number(match[1]) * 60 + Number(match[2])) * 60 + Number(match[3])
 }

@@ -2,8 +2,7 @@ import { cleanMusicText, musicTerms, searchFields } from './localMusic'
 import type { HistoryIndex } from './historyView'
 import type { Track } from '../shared/model'
 
-// Separate the identity of a play from its searchable fields. A changing album or
-// playlist must not duplicate the title, artist and current library metadata.
+// 播放标识与搜索字段分离，专辑或歌单变化不应重复存储标题、艺人和当前曲库元数据。
 const width = 7
 export type HistoryDictionary = { words: string[]; cells: Uint32Array }
 export async function historyDocuments(
@@ -66,8 +65,7 @@ export async function historyDocuments(
   return { keys, dictionary: { words, cells: cells.subarray(0, pos) } }
 }
 
-// The worker supplies phonetic aliases. Its failure path uses the same literal fields
-// and row mapping without importing the language conversion library in the UI.
+// 工作线程提供读音别名，失败时复用字面字段和行映射，避免界面加载语言转换库。
 export function historyLookup(
   { words, cells }: HistoryDictionary,
   alias?: (word: string, latin: boolean) => string
@@ -92,7 +90,7 @@ export function historyLookup(
             if (alias && (expanded[id] ??= phonetic[id] ?? alias(words[id], latin)).includes(term))
               continue terms
           }
-          // Keep compact inputs such as "titleartist" matching across field boundaries.
+          // 允许「歌名歌手」一类紧凑输入跨字段匹配。
           if (text === undefined) {
             text = ''
             for (let j = start; j < start + width; j++) text += plain[cells[j]] || ''

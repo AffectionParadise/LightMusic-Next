@@ -61,7 +61,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
       className="backdrop effects"
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return
-        // Don't let the backdrop take focus after the dialog returns it.
+        // 弹窗归还焦点后避免背景再次夺取。
         e.preventDefault()
         close()
       }}

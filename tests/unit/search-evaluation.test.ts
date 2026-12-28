@@ -21,8 +21,7 @@ const aliases = [
   '蓝色天空'
 ]
 const english = ['Autumn', 'Winter', 'Forest', 'Wonder', 'Yellow', 'Jungle', 'Sunset', 'Morning', 'Purple']
-// Labels are fixed before looking at either order. Unrelated rows are explicit
-// negatives. Synthetic provider IDs exercise identity, not real catalogue support.
+// 查看两种排序前先固定标签。无关行明确为负样本。合成来源 ID 只验证身份，不能证明真实目录支持。
 function sample(kind: string, i: number): Case {
   const w = Math.floor(i / 5),
     mode = i % 5
@@ -234,8 +233,7 @@ it('replays disjoint development and held-out queries for every kind', () => {
 }, 15000)
 
 it('compares diversity and fusion on duplicates, unique releases and uneven provider counts', () => {
-  // The requested studio release is exclusive to one site in half of the
-  // fixtures. Multiple votes must not displace it on every query.
+  // 半数样本的目标录音室版本只在一个站点提供。多票不能让它在每次查询中都被挤掉。
   const cases: Case[] = Array.from({ length: 30 }, (_, i) => {
     const term = '小城' + i
     const groups = sources.slice(0, 8).map((source, j) => {

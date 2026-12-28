@@ -78,8 +78,7 @@ async function kugou(id: string, signal: AbortSignal) {
     return listeners(info)
   } catch (e) {
     signal.throwIfAborted()
-    // The public mobile directory also works when opening a pasted ID.
-    // Only retry transient failures, never an access denial or mismatched ID.
+    // 粘贴 ID 也能打开移动端公开目录。仅重试临时故障，拒绝访问或 ID 不符时停止。
     if (!(e instanceof Error) || !/^HTTP (404|500|502|503|504)$/.test(e.message)) throw e
     const r = await get('https://mobiles.kugou.com/api/v3/singer/info?singerid=' + id, signal)
     if (Number(r.status) !== 1) throw e

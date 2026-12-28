@@ -1,4 +1,4 @@
-// A day number represents a local calendar date, never an instant or UTC offset.
+// 日编号表示本地日期，不代表时刻或 UTC 偏移。
 export const dayMs = 86400000
 export const localDay = (d = new Date()) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / dayMs
 export const dayDate = (day: number) => new Date(day * dayMs)
@@ -13,7 +13,7 @@ export type Span = { start: number; end: number }
 export const lastDay = Date.UTC(2244, 0, 1) / dayMs - 1
 export const validYear = (y: number) => Number.isInteger(y) && y >= 1970 && y <= 2243
 export const yearQuery = (year: number): Query => ({ kind: 'year', day: Date.UTC(year, 0, 1) / dayMs })
-// Text fields use local calendar dates. Reject impossible dates instead of rolling them into the next month.
+// 文本字段使用本地日期，非法日期直接拒绝，避免自动进位到下月。
 export function parseDay(text: string): number | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return
   const day = Date.parse(text) / dayMs

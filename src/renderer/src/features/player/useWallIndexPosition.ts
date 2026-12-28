@@ -97,8 +97,7 @@ export function useWallIndexPosition({ view, entries, scope, path, tab, query, c
       if (i >= 0) return reveal(i)
     }
     if (old.entries === entries) return
-    // Undo and redo should return to the two ends of this drag, unless
-    // the user scrolled elsewhere or an intervening edit changed the rows.
+    // 撤销和重做回到拖动两端，除非用户另行滚动或期间编辑改变了行。
     const move = drag.current
     if (move && old.entries.length === entries.length) {
       const { key, from, to, start, end } = move
@@ -111,8 +110,7 @@ export function useWallIndexPosition({ view, entries, scope, path, tab, query, c
         if (Math.abs(old.top - end) < 2) return place(start)
       }
     }
-    // Insertion or deletion above the viewport must not replace the row
-    // under the pointer. Track the occurrence, including duplicate songs.
+    // 视口上方增删时保持指针下原行，按具体位置跟踪重复歌曲。
     const first = Math.floor(old.top / rowHeight)
     const key = old.entries[first]?.key
     if (key && entries[first]?.key !== key) {

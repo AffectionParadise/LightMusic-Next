@@ -1,5 +1,4 @@
-// LightMusic's QrcDecodeHelper uses little-endian 32-bit halves and
-// nonstandard substitution tables. A platform 3DES cipher is not compatible.
+// 轻音的 QrcDecodeHelper 使用小端 32 位半块和非标准替换表，与系统 3DES 实现不兼容。
 const boxes = [
   'e4d12fb83a6c59070f74e2d1a6cb953841e8d62bfc973a50fc8249175b3ea06d',
   'f18e6b34972dc05a3d47f28fc01a69b50e7ba4d158c6932fd8a13f42b67c05e9',
@@ -52,7 +51,7 @@ function schedule(label: string, reverse: boolean) {
   return reverse ? rounds.reverse() : rounds
 }
 const stages = [schedule('!@#)(NHL', true), schedule('123ZXC!@', false), schedule('!@#)(*$%', true)]
-// Apply the outer permutations just once for the three consecutive stages.
+// 连续三个阶段只执行一次外层置换。
 const initial = Array.from(
   { length: 64 },
   (_, i) => 56 - (i % 8) * 8 + (i < 32 ? 1 : 0) + 2 * (Math.floor(i / 8) % 4)

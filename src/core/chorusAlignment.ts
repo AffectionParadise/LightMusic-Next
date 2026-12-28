@@ -1,9 +1,7 @@
 import type { LyricPlan, Range } from './chorusLyrics'
 import type { SongSection } from '../shared/songSections'
 
-// A long instrumental gap in line-timed lyrics gets assigned to the
-// preceding line. Use the duration sung on the other take if available,
-// otherwise use the release heard on the recording.
+// 按行计时会把长间奏划给上一行。优先取另一段的演唱时长，缺失时取录音的实际收音点。
 function alignTails({ rows, duration }: LyricPlan, heard: SongSection[], chosen: Range[]) {
   const [a, b] = heard
   const other = chosen.findIndex((r, i) => i > 0 && Math.abs(r.start - b.start) <= 1.5)
@@ -32,7 +30,7 @@ function alignTails({ rows, duration }: LyricPlan, heard: SongSection[], chosen:
         )
       : -1
   if (echo > 0 && chosen[0].end > a.end! + 5 && chosen[other].end > b.end! + 5) {
-    // The intro returns as a tag after both sung releases.
+    // 两段人声结束后，前奏作为尾句再现。
     return chosen.map((r, i) =>
       i === 0 || i === other ? { ...r, end: rows[(i === 0 ? cut : echo) - 1].sungUntil } : r
     )
@@ -50,8 +48,7 @@ function alignTails({ rows, duration }: LyricPlan, heard: SongSection[], chosen:
   const paired = rows.find((l) => l.text === last.text && near(l.start - last.start, b.start - a.start))
   if (!paired) return
   const length = paired.sungUntil - paired.start
-  // Two open-ended rows can both be a long held note. Look for a
-  // shorter rendition before trimming both at the audio boundary.
+  // 两个未标结束的行都可能是长音，按音频边界截短前先查找较短唱法。
   const bounded = (l: LyricPlan['rows'][number], i: number) =>
     l.text === last.text &&
     (l.timed || i + 1 < rows.length) &&
@@ -65,8 +62,7 @@ function alignTails({ rows, duration }: LyricPlan, heard: SongSection[], chosen:
   )
 }
 
-// Compare original words on the two audio timelines without assuming the
-// lyric provider used the same line breaks in both performances.
+// 对照两条音频时间轴上的原词，允许歌词服务对两段采用不同分行。
 export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Range[]): Range[] | undefined {
   const { rows, duration, candidates } = plan
   const [a, b] = heard
@@ -74,9 +70,8 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
   const span = a.end - a.start
   const gap = b.start - a.start
   const take = chosen?.[0]
-  // A duplicated verse and hook may be indexed as four alternating
-  // ranges. Confirm a new, equally delayed line after both verse
-  // releases and a shared cadence, rather than assuming four hooks.
+  // 重复的主歌和副歌可能被索引为四个交替区间。核对两段主歌结束后是否有等延迟新行及相同收束，
+  // 避免误判为四次副歌。
   if (
     chosen?.length === 4 &&
     heard.length === 2 &&
@@ -114,8 +109,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
         { start: heads[1].start, end: tails[1].sungUntil }
       ]
   }
-  // In translated or reworded verses only a short tag may repeat
-  // verbatim. Confirm the longer lead and release on all three takes.
+  // 翻译或改词后可能仅有短尾句逐字重复，须在三段中都核对较长的引入和收尾。
   if (
     !take &&
     heard.length === 3 &&
@@ -147,8 +141,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     )
       return heads.map((l, i) => ({ start: l!.start, end: tails[i]!.sungUntil }))
   }
-  // A pickup shared by two verses must not displace a hook already
-  // confirmed by four or more performances.
+  // 两段主歌共有的弱起不能取代四次以上演唱已确认的副歌。
   if (chosen && chosen.length >= 4 && chosen[0].start >= duration * 0.12) return
   const common = (lag: number) =>
     rows.filter(
@@ -158,9 +151,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
         l.text.length >= 3 &&
         rows.some((r) => r.text === l.text && Math.abs(r.start - l.start - lag) < 1.5)
     )
-  // With three takes the strongest sound can be a return with different
-  // words. Check the other lyric take before accepting a full verse
-  // that runs all the way up to (or includes) this refrain.
+  // 三次演唱中最强音频段可能已改词。采纳延伸到或包含副歌的完整主歌前，先核对另一段歌词。
   if (
     take &&
     chosen?.length === 2 &&
@@ -191,9 +182,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     }
   }
   if (!take) {
-    // A pair of long word-timed lines can be too short in line count
-    // to stand on its own. Confirm it with both audio boundaries and
-    // the rest before the next sung section.
+    // 两条较长的逐字歌词可能因行数不足无法独立判定，需结合音频两端边界和下一段演唱前的停顿。
     const complete = candidates.find((c) => {
       const p = c.ranges[0]
       if (c.ranges.length < 3 || Math.abs(p.start - a.start) > 1 || Math.abs(p.end - a.end!) > 2)
@@ -211,13 +200,11 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     take && take.end - take.start >= 54 && take.end - a.end > 12 && Math.abs(take.start - a.start) < 3
   const head = matching.find((l) => l.start >= a.start - (clipped ? 0.5 : 1.5))
   if (!head) return
-  // Favor a coincident pair over an earlier or later line if the
-  // same words continue all the way through both performances.
+  // 两段歌词始终相同时，优先选择时间重合的一对，避免偏到前后行。
   if (take && chosen) {
     let ranges = chosen
     const ahead = take.start - head.start
-    // Two identical lead-ins do not outweigh another complete take
-    // starting at the hook. Check the preceding line on that take too.
+    // 两个相同的引入段不足以推翻从副歌开始的另一次完整演唱，也要核对该段上一行。
     const supportedPickup =
       ahead <= 0 ||
       chosen.length < 3 ||
@@ -228,8 +215,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     if (
       supportedPickup &&
       Math.abs(head.start - a.start) < 1 &&
-      // Keep a fully repeated lead unless the aligned entrance restores
-      // a missing long line, or the lyric timing includes a trailing gap.
+      // 保留完整重复的引入段，除非对齐起点能补回缺失的长行，或歌词计时含尾部空白。
       ((ahead > 6 && ahead < 14 && head.sungUntil - head.start > 6) ||
         (Math.abs(take.start - a.start) > 2 &&
           (chosen.length === 2 || chosen[2].start - chosen[1].end > 1) &&
@@ -255,9 +241,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     if (ranges !== chosen)
       return [...ranges, ...chosen.filter((r) => r.start >= ranges.at(-1)!.end)].slice(0, 5)
   }
-  // Line-only lyrics sometimes repeat a single tag throughout a break.
-  // Use the shared audio release inside its first occurrence, not the
-  // display timeout of the last copy.
+  // 行级歌词有时在间奏中反复显示短尾句，应取首次出现时共有的音频收尾点，忽略末次显示超时。
   if (
     chosen?.length === 2 &&
     matching.length >= 4 &&
@@ -284,8 +268,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     }
   }
   const near = head.start - a.start <= 5
-  // The audio and two separated pairs of short lines can agree even
-  // when the intervening answers were split differently.
+  // 即使中间应答句分行不同，音频和两组相隔的短句仍可能吻合。
   if (!take) {
     if (!near || matching.at(-1)!.start - head.start < 10) return
   } else {
@@ -301,8 +284,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
       head.start - take.end > 8 &&
       a.end - head.start >= 13 &&
       matching.at(-1)!.start - head.start > 9
-    // A long repeated verse can straddle the true hook. Check that
-    // the matching words persist into the second half of the estimate.
+    // 较长的重复主歌可能跨越真实副歌，须检查匹配文字是否延续至估计区间后半段。
     const extended = take.end - take.start >= 54 && take.end - a.end < 4
     const later =
       near &&
@@ -311,9 +293,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
       (extended || take.end < a.start + span * 0.45) &&
       span >= 22 &&
       matching.at(-1)!.start > a.start + span * 0.5
-    // A chorus with varied answers can score only short word matches
-    // until its final back-to-back repeats. Restore the earlier take if
-    // the audio delay agrees and repeated words span both halves.
+    // 应答多变的副歌可能直到末尾连续重唱才有长文字匹配。若音频延迟一致且两半均有重复歌词，则补回前段。
     const reprise =
       near &&
       Math.abs(b.start - take.start) < 5 &&
@@ -331,8 +311,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
     return { start: l.start, end: finish?.sungUntil ?? end }
   })
   if (aligned[0].end > paired.start || aligned.some((r) => r.end - r.start < 12)) return
-  // Retain separate, confirmed returns after the aligned takes. An
-  // overlapping fragment of the same performance is not another return.
+  // 保留对齐段之后独立确认的再现，排除同一次演唱的重叠片段。
   for (const r of chosen ?? []) {
     if (r.start >= aligned.at(-1)!.end && r.end - r.start >= span * 0.55 && aligned.length < 5)
       aligned.push(r)
@@ -340,9 +319,7 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
   return aligned
 }
 
-// Resolve a disagreement between two *complete* pairs. Prefer the long
-// sung section over a short lyrical suffix or a verse ending immediately
-// before it. Never move to a louder instrumental break on energy alone.
+// 两对完整匹配冲突时，优先取较长演唱段，排除短尾句及紧邻其前的主歌。不能仅凭能量转到更响的间奏。
 function reconcileTakes(
   plan: LyricPlan,
   chosen: Range[],
@@ -354,9 +331,7 @@ function reconcileTakes(
     [first, second] = chosen
   if (!a?.end || !b?.end || !second || rows.length < 8) return
   const length = a.end - a.start
-  // Dense verse answers can keep the same backing and cadence after
-  // the words change. Trust the full pair only when both drops agree,
-  // the pickups line up, and no other occurrence gets swallowed.
+  // 主歌密集应答换词后仍可能沿用伴奏与节奏。须两次回落一致、弱起对齐且不吞掉其他段落，才采信完整配对。
   if (
     length >= 35 &&
     a.start < duration * 0.18 &&
@@ -379,8 +354,7 @@ function reconcileTakes(
         i === 0 ? { start: a.start, end: a.end! } : i === j ? { start: b.start, end: b.end! } : r
       )
   }
-  // A final repeat followed by the verse can absorb that entire verse.
-  // Match its first and last sung lines to the two confirmed takes.
+  // 末次重复可能吞入后续主歌，需把首尾演唱行与已确认的两段核对。
   const last = heard[2]
   if (
     chosen.length === 3 &&
@@ -401,9 +375,7 @@ function reconcileTakes(
     if (start && end && end.start > start.start + 10)
       return [first, second, { start: start.start, end: end.end }]
   }
-  // A shared opening followed by different words can resolve with
-  // two short answers. The last one may be delayed in the reprise.
-  // Keep the breath and the last note in the acoustic decision.
+  // 同起不同词的段落可由两句短应答收尾，再现时末句可能推迟，声学判定要包含换气与末音。
   if (
     length >= 30 &&
     Math.abs(first.start - a.start) < 1 &&
@@ -437,9 +409,7 @@ function reconcileTakes(
         { ...second, end: echo.sungUntil }
       ]
   }
-  // A second half with different words can disappear from a lyric
-  // match. Require the same offsets in both takes, continuous singing,
-  // and a long final line or a rest at the shared acoustic release.
+  // 改词可能使后半段失配。要求两段偏移一致、演唱连续，并在共同收音处有长末句或停顿。
   if (
     length >= 26 &&
     length <= 54 &&
@@ -477,9 +447,7 @@ function reconcileTakes(
         ...chosen.slice(2)
       ]
   }
-  // Overlapping lyric candidates can consist of two consecutive halves
-  // and one full performance. Require both audio entrances and both
-  // releases before substituting a longer, paired lyric candidate.
+  // 重叠候选可能是连续两半和一次完整演唱，换用更长配对前须确认两个起点和两个终点。
   const earlierLift =
     first.start - a.start > 10 &&
     Math.abs(first.end - a.end) < 3 &&
@@ -502,9 +470,7 @@ function reconcileTakes(
       return [...paired.ranges, ...chosen.filter((r) => r.start >= paired.ranges.at(-1)!.end)].slice(0, 5)
   }
   if (length < 18 || length > 52 || a.start < duration * 0.21 || a.start > duration * 0.42) return
-  // An opening quotation can have the same words and timing as the hook.
-  // Require three complete, later performances in the recording and
-  // confirmation of each entrance in the lyric timeline.
+  // 开头引用可能与副歌词、时相同。要求后续有三段完整演唱，且歌词时间轴确认每次起点。
   if (
     heard.length === 3 &&
     chosen.length >= 4 &&
@@ -539,13 +505,10 @@ function reconcileTakes(
   if (before.length < 3) return
   if (suffix) {
     let altered: LyricPlan['rows'][number] | undefined
-    // A pickup confirmed by the first two verses need not belong
-    // to the hook. Check the words directly ahead of the next take.
+    // 前两段主歌共有的弱起未必属于副歌，要核对下次演唱前的歌词。
     if (chosen.length >= 3 && before.filter((l) => l.start < first.start).length === 1) {
       const prior = rows.find((l) => Math.abs(l.start - a.start) <= 1.5)
-      // A different lyric sung in the same slot can still be the first
-      // line. Require a complete, comparable phrase and two strong
-      // entrances, not a word from the preceding refrain.
+      // 同位置换词也可算首句，须有可比的完整乐句和两次强起音，排除上一副歌的残词。
       if (prior && Math.min(lifts[0], lifts[1]) > 2)
         altered = rows.find(
           (l) =>
@@ -576,8 +539,7 @@ function reconcileTakes(
       ...chosen.slice(2).map((r, i) => (!i && altered ? { ...r, start: altered.start } : r))
     ]
   }
-  // When the opening lyrics are repeated at the very entrance of the
-  // audio winner, that winner can itself be the second occurrence.
+  // 开头歌词恰在最佳音频匹配起点重复时，该起点可能已是第二次出现。
   if (
     intro &&
     chosen.length >= 3 &&
@@ -601,9 +563,8 @@ function reconcileTakes(
     .map(({ start, end }) => ({ start, end: end! }))
 }
 
-// Check the final lyric candidate against the full recording. Only move
-// a release when the entrances line up and there is evidence beyond
-// the last shared word (or a real break inside a long untimed line).
+// 用完整录音复核最终歌词候选。起点对齐且末个共同词之后仍有依据，或无逐字时间的长行内确有间断，
+// 才移动结束点。
 export function vocalEdges(
   plan: LyricPlan,
   chosen: Range[],
@@ -618,8 +579,7 @@ export function vocalEdges(
   const agreed = reconcileTakes(plan, chosen, heard, drop)
   if (agreed) return agreed
   const near = (x: number, y: number) => Math.abs(x - y) < 1
-  // A hook with alternating answers can start one full line pair
-  // earlier. Require the same lead and answer on every performance.
+  // 交替应答的副歌可能提前一整对行开始，要求各次领唱和应答一致。
   if (chosen.length >= 3 && a.start - first.start > 8 && near(a.end, first.end)) {
     const indices = chosen.map((r) => rows.findIndex((l) => l.start === r.start))
     const i = indices[0]
@@ -639,8 +599,7 @@ export function vocalEdges(
       return chosen.map((r, j) => ({ ...r, start: rows[indices[j] - 2].start }))
     }
   }
-  // A repeated short answer may be indexed more often than the complete
-  // line. Use the preceding pickup if both detached takes start there.
+  // 短应答的索引次数可能多于整行。两次独立演唱都从前面的弱起开始时纳入弱起。
   if (
     a.start > duration * 0.48 &&
     chosen.length === 2 &&
@@ -654,8 +613,7 @@ export function vocalEdges(
       return chosen.map((r, i) => ({ ...r, start: heads[i]!.start }))
     }
   }
-  // A short repeated lead-in is weaker than three matched openings
-  // covering the same releases and the full audio pair.
+  // 若三个起点覆盖相同收尾和完整音频配对，优先于短引入的重复。
   if (
     chosen.length >= 3 &&
     a.start - first.start > 4 &&
@@ -686,9 +644,7 @@ export function vocalEdges(
   const diff = a.end - first.end
   const fall = drop(a.end)
 
-  // A short coda may quote the same words after all three releases.
-  // Require an actual word ending at each cut and a break before the
-  // repeated coda on the first take. Never infer this from line lengths.
+  // 三段收尾后可能重复同词短尾声。每个切点均须有真实词尾，首段在尾声前还须有间隔，不能按行长推断。
   if (
     chosen.length >= 3 &&
     heard.length >= 3 &&
@@ -730,8 +686,7 @@ export function vocalEdges(
       first.end - l.start <= 8.01
   )
   let end = first.end
-  // Two different answers can converge on the same timed final line.
-  // Keep both real word endings if the long audio continuation agrees.
+  // 不同应答可汇入同一计时末行。长音频延续吻合时保留两个真实词尾。
   if (diff > 10 && diff < 25 && near(first.start, a.start) && near(second.start, b.start)) {
     const tail = rows.find((l) => l.timed && l.start > first.end && Math.abs(l.sungUntil - a.end!) < 2.5)
     const echo =
@@ -743,8 +698,7 @@ export function vocalEdges(
     if (tail && echo && tail.sungUntil <= second.start && echo.sungUntil <= (chosen[2]?.start ?? duration))
       return [{ ...first, end: tail.sungUntil }, { ...second, end: echo.sungUntil }, ...chosen.slice(2)]
   }
-  // An explicitly sung copy of the same last line beats a loudness dip.
-  // For line-only lyrics use a bounded rendition as a duration estimate.
+  // 确认再次唱出相同末句优先于响度下降。行级歌词用边界明确的另一段估计时长。
   if (open && Math.abs(diff) < 3 && fall > 4) {
     const replies = rows.filter(
       (l) =>
@@ -762,14 +716,13 @@ export function vocalEdges(
     diff <= 16 &&
     (fall > 5 || (fall > 1 && contrast > 0.35) || (fall > 3 && drop(b.end) > 3))
   ) {
-    // The last answer can change even though the music continues.
+    // 音乐延续时末次应答仍可能变化。
     const tail = rows.find(
       (l) => l.timed && l.start >= first.end - 0.1 && Math.abs(l.sungUntil - a.end!) < 1.2
     )
     end = tail?.sungUntil ?? a.end
   } else if (diff < -5 && diff >= -16 && fall > 1.5) {
-    // Do not let an instrumental or long post-chorus count as a sung
-    // extension unless the same words still continue after the release.
+    // 收尾后仍有相同歌词才算演唱延伸，排除间奏或长副歌后段。
     const last = rows.find((l) => near(l.end, a.end!) && l.start >= a.start)
     const repeated = rows.some(
       (l) =>

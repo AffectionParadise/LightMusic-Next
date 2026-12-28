@@ -1,5 +1,4 @@
-// Opt-in transport diagnosis, separate from playback. Never follow media URLs,
-// use a real recording ID, or print a response, token, address or DNS record.
+// 按需诊断传输，独立于播放。禁止跟随媒体网址、使用真实录音 ID 或打印响应、令牌、地址及 DNS 记录。
 import { request } from 'node:https'
 import * as dns from 'node:dns/promises'
 const hosts = [

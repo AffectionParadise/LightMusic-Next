@@ -69,8 +69,7 @@ export async function lookup(
     timer: ReturnType<typeof setTimeout> | undefined
   const tolerate = aggregate && !req.originalOrder && !policy.legacy && req.kind === 'music'
   let phonetic: RankOptions['phonetic']
-  // Only Latin queries can use the optional dictionary. Load concurrently
-  // with provider responses; never delay network dispatch or persist a query.
+  // 可选词典仅用于拉丁字母查询，与来源请求并行加载，避免延迟发起网络请求或保存查询词。
   if (tolerate && policy.pinyin !== false && /^[a-z ]{5,64}$/i.test(req.term)) {
     covers.push(
       import('pinyin-pro')
@@ -100,7 +99,7 @@ export async function lookup(
   function batch(mode: Mode = 'final'): SearchPage {
     const available = sites.flatMap((k) => (groups.has(k) ? [groups.get(k)!] : []))
     const items = available.map((g) => g.items)
-    // Match lyric excerpts without persisting them or exposing private Local fields.
+    // 匹配歌词片段时禁止持久化片段或暴露 Local 私有字段。
     const originals = new Map<CatalogueTrack, Local>()
     const songs = available.map((g) =>
       g.songs.map((t) => {
@@ -185,9 +184,7 @@ export async function lookup(
       waitingForExact = true
       send('exact')
     }, 100)
-    // Both deadlines start at the first formal response, even if scoring or
-    // another callback at 100 ms occupied the main thread.
-    // Leave room for IPC and one paint within the +120 ms first-click budget.
+    // 两个时限都从首个正式响应算起，100 毫秒时的评分或回调占用主线程也不顺延。首击额外 120 毫秒内还需预留 IPC 和一次绘制。
     fallbackTimer = setTimeout(() => send('fallback'), 200)
   }
   function clear() {

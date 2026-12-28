@@ -1,5 +1,5 @@
 #!/bin/sh
-# Self-extracting installer. Keep the payload after the marker and the final exit.
+# 自解压安装器，载荷必须放在标记和最后的退出语句之后。
 set -eu
 PATH=/usr/bin:/bin
 export PATH

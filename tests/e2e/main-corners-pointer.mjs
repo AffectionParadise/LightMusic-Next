@@ -1,5 +1,4 @@
-// Explicit, attended Windows desktop test. Uses OS input, not DOM events.
-// Only start a gesture on the tested HWND with the expected native hit code.
+// 显式启动且有人值守的 Windows 桌面测试。使用系统输入，仅在受测 HWND 返回预期原生命中码时开始手势。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir, release } from 'node:os'
@@ -80,8 +79,7 @@ const move = async (x, y) => {
   const previous = expected
   assert(set(x, y))
   expected = [x, y]
-  // Under CPU pressure GetCursorPos may briefly report the previous
-  // position. Never re-inject the move or accept a third position.
+  // CPU 繁忙时 GetCursorPos 可能短暂返回旧位置。禁止重复注入移动或接受第三个位置。
   if (cursor().every((v, i) => v === previous[i])) await delay(12)
   verify()
 }
@@ -152,8 +150,7 @@ async function run(mode) {
           width: 760,
           height: 530
         })
-        // Put a contrast board behind the isolated HWND so a transparent
-        // cutout can be distinguished from an opaque black corner.
+        // 在隔离 HWND 后放对比色板，区分透明镂空与不透明黑角。
         b.board = new b.constructor({
           show: false,
           frame: false,
@@ -232,8 +229,7 @@ async function run(mode) {
               covered = [px, py]
             }
           }
-        // A shell notification can cover a valid lower grip. Leave it alone.
-        // Wait only while the correct hit code, focus and pointer are intact.
+        // 系统通知可能盖住有效下拖柄，不干预通知。只在命中码、焦点和指针均正确时等待。
         if (covered) {
           console.log(mode, 'waiting for shell overlay over grip', code)
           for (let i = 0; i < 60; i++) {
@@ -308,8 +304,7 @@ async function run(mode) {
         await delay(45)
         const grab = [...from]
         if (code === 2) {
-          // Cross the system drag threshold within the title strip first.
-          // A single large jump can land over a control before capture begins.
+          // 先在标题条内越过系统拖动阈值。单次大跳可能在捕获前落到控件上。
           guard()
           if (pressed(1) >= 0) throw Error('Button released')
           const distance = Math.hypot(dest[0] - from[0], dest[1] - from[1])
@@ -334,8 +329,7 @@ async function run(mode) {
           previous = end
         }
         if (reverse) {
-          // Demand two observed peaks separated by a valley, not just a
-          // successful return to the original size after input coalescing.
+          // 须观测到两峰夹一谷，避免输入合并后仅凭恢复原尺寸就通过。
           const change = Math.abs(dest[0] - from[0]) / 3
           const a = sizes.slice(0, steps + 1)
           const b = sizes.slice(steps + 1, steps * 3)
@@ -353,7 +347,7 @@ async function run(mode) {
       await delay(hold ? 550 : 135)
       video?.end()
       let messages = await w.evaluate((b, n) => b.transcript.slice(n), begin)
-      // Do not begin the next gesture inside a stalled native sizing loop.
+      // 原生尺寸调整循环停滞时不得开始下一手势。
       for (let i = 0; i < 12 && !messages.includes(0x232); i++) {
         verify()
         await delay(25)
@@ -369,8 +363,7 @@ async function run(mode) {
     await delay(1400)
     verify()
     if (Number(foreground()) !== hwnd && process.argv.includes('--wait-idle')) {
-      // Windows may deny focus to a newly launched app. Only activate the
-      // inert part of this exact title bar after another idle/owner check.
+      // Windows 可能拒绝新启动应用获取焦点。再次检查空闲状态和归属后，只激活该标题条的无操作区域。
       assert(idle() >= 15000 && pressed(1) >= 0, 'Desktop no longer idle')
       await w.evaluate((b) => b.setAlwaysOnTop(true))
       try {
@@ -421,8 +414,7 @@ async function run(mode) {
     }
     validate()
     if (videoPath) {
-      // Keep both test windows in the same z-order band. An intervening
-      // overlay hides the green reference and invalidates every exposure test.
+      // 两个测试窗口保持同一层级。夹在中间的浮层会挡住绿色参照，使全部背景暴露测试失效。
       assert(place(hwnd, -1n, 0, 0, 0, 0, 0x13))
       assert(place(boardH, hwnd, 0, 0, 0, 0, 0x13))
       for (let i = 0; i < 20; i++) {
@@ -442,8 +434,7 @@ async function run(mode) {
     const stress = rounds ? await import('../helpers/main-corner-stress.mjs') : null
     await using load = await stress?.startLoad()
     if (stress) {
-      // Keep a contrasting backing under the entire swept area. A dropped
-      // strip in an alpha surface can expose the desktop instead of black.
+      // 整个扫过区域下方保留对比背景。透明表面漏绘条带时可能透出桌面，未必显示黑色。
       const [x, y, width, height] = content()
       assert(place(boardH, hwnd, x - 100, y - 100, width + 130, height + 130, 0x10))
       await delay(400)
@@ -507,8 +498,7 @@ async function run(mode) {
     await w.evaluate((b) => b.board.destroy())
     await delay(650)
     if (stress && mode === 'transparent') {
-      // Check the explicit player material separately from a normal page
-      // hosted by an alpha-capable window. It must keep the desktop visible.
+      // 单独比较播放器显式材质与透明窗口承载的普通页面，前者必须让桌面可见。
       await page.evaluate(() => window.light.playerPage(true))
       try {
         await page.waitForFunction(
@@ -537,7 +527,7 @@ async function run(mode) {
       [16, -1, 1],
       [17, 1, 1]
     ]
-    // Alternate growth and shrinkage to stay clear of work area boundaries.
+    // 交替伸缩，避开工作区边界。
     for (const [i, [code, sx, sy]] of sides.entries()) {
       const before = frame()
       const magnitude = i === 3 || i === 6 || i === 7 ? -27 : 33
@@ -576,7 +566,7 @@ async function run(mode) {
     const area = Buffer.alloc(40)
     area.writeUInt32LE(area.length)
     assert(info(monitor(hwnd, 0), area))
-    // Use the outer desktop edge, not the seam between monitors.
+    // 使用桌面外缘，避开屏幕之间的接缝。
     const left = !other || home.area.x < other.area.x
     const x = left ? area.readInt32LE(4) : area.readInt32LE(12) - 1
     const y = Math.floor((area.readInt32LE(8) + area.readInt32LE(16)) / 2)
@@ -585,7 +575,7 @@ async function run(mode) {
     const workWidth = area.readInt32LE(28) - area.readInt32LE(20)
     const snapped = await w.evaluate((b) => b.isSnapped())
     const box = content()
-    // Windows respects the minimum size when the work area is narrow.
+    // 工作区较窄时 Windows 仍遵守最小尺寸。
     const minWidth = await w.evaluate((b) => b.getMinimumSize()[0])
     const tileWidth = Math.max(workWidth / 2, Math.round((minWidth * dpi(hwnd)) / 96))
     const half =

@@ -67,7 +67,7 @@ function favorite(raw: unknown) {
   return id
 }
 
-// The official website owns sign-in. No passwords, SMS forms or media grants here.
+// 登录由官网负责，此处不接收密码、短信表单或媒体授权。
 export const account: ProviderAccount = {
   feeds: ['daily', 'likes', 'playlists', 'collection'],
   async self(client) {

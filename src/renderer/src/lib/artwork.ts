@@ -12,7 +12,7 @@ export function surface(w: number, h: number) {
   canvas.height = h
   return canvas.getContext('2d', { willReadFrequently: true })!
 }
-// The main canvas, settings preview and accent share their most recent decode.
+// 主画布、设置预览与强调色共用最近一次解码结果。
 let last: { src: string; result: Promise<Artwork> } | undefined
 export function sample(src: string) {
   if (last?.src !== src) {
@@ -34,8 +34,7 @@ async function decode(src: string): Promise<Artwork> {
   return { image, ...palette(g.getImageData(0, 0, 64, 64).data) }
 }
 
-// Share one palette across the main canvas and the dialog surface. Bound
-// concurrency during rapid switches and keep the image path as a fallback.
+// 主画布与弹窗共用调色板，快速切换时限制并发，保留图像路径作为回退。
 let theme: { src: string; result: Promise<Artwork> } | undefined
 let sampling = false
 function themeColors(src: string) {
@@ -92,7 +91,7 @@ export async function loadArtwork({
       const art = colorsOnly && src.startsWith('light://theme/') ? await themeColors(src) : await sample(src)
       return { ...art, position: src === fallback ? position(imagePosition) : [0.5, 0.5] }
     } catch {
-      // A missing cover can still use the theme image, then its palette.
+      // 封面缺失时依次使用主题图片和调色板。
     }
   }
   return { colors: [rgb(base), rgb(accent), rgb(fg)] }
@@ -100,7 +99,7 @@ export async function loadArtwork({
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export const flowing = ['fluid', 'fbm', 'cloud', 'mesh', 'aurora']
-// Artwork.java draws in normalized coordinates except for the circular grooves.
+// 除圆形唱片纹路外，Artwork.java 均按归一化坐标绘制。
 export function render(g: Pen, art: Artwork, p: Settings, t: number) {
   const { width: w, height: h } = g.canvas
   const { colors, image } = art,
@@ -201,8 +200,7 @@ export function render(g: Pen, art: Artwork, p: Settings, t: number) {
 
 const luminance = (color: RGB) =>
   linear(color[0]) * 0.2126 + linear(color[1]) * 0.7152 + linear(color[2]) * 0.0722
-// Local, smoothly interpolated readability mask, as in BackgroundReadability.
-// Dialog text can have multiple translucent cards and highlights below it.
+// 沿用 BackgroundReadability 的局部平滑插值蒙版，弹窗文字下方可能叠有多层半透明卡片和高光。
 export const dialogMask = () => surface(32, 24)
 
 function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB, target: number) {
@@ -237,7 +235,7 @@ function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB, target
 export function filters(raw: Pen, out: Pen, mask: Pen, p: Settings, base: RGB, fg: RGB, dialog = false) {
   const { width: w, height: h } = raw.canvas
   const blur = Math.min(w, h) * (p.texture === 'fluid' ? 0.008 + p.blur / 2100 : p.blur / 950)
-  // Draw beyond the crop so blur never exposes transparent edges.
+  // 绘制超出裁切边界，避免模糊后露出透明边缘。
   const bleed = blur * 2.5
   out.save()
   out.filter = 'blur(' + blur + 'px) hue-rotate(' + p.hue + 'deg)'
@@ -250,8 +248,7 @@ export function filters(raw: Pen, out: Pen, mask: Pen, p: Settings, base: RGB, f
     shade = p.shade / 100
   const offset = 127.5 * (1 - contrast) + (p.brightness - 100) * 2.55
   const warmth = p.temperature * 0.65
-  // A low-resolution frame is magnified to fill the window. Keep even old
-  // presets with grain enabled below a visible stipple when upscaled.
+  // 低分辨率画面会放大至全窗，限制旧预设的颗粒强度，避免放大后出现明显斑点。
   const grain = p.grain * Math.min(1, w / 1600)
   let seed = 731
   for (let y = 0, k = 0; y < h; y++) {

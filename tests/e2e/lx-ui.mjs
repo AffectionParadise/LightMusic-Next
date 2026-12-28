@@ -44,8 +44,7 @@ mkdirSync(shots, { recursive: true })
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
 delete env.ELECTRON_RUN_AS_NODE
 let app, w
-// Xvfb can leave Chromium's screenshot compositor waiting after a relaunch.
-// Capture the same WebContents without bringing the test window to the foreground.
+// 重启后 Xvfb 可能让 Chromium 截图合成器一直等待。直接截取同一 WebContents，不把窗口带到前台。
 async function screenshot(name) {
   await w.waitForFunction(() => document.fonts.status === 'loaded')
   const win = await app.browserWindow(w)
@@ -132,7 +131,7 @@ try {
     enabled: true,
     providers: ['wy']
   })
-  // Exercise the real light:// media handler with deterministic test-only HTTPS responses.
+  // 用确定的测试 HTTPS 响应验证真实 light:// 媒体处理。
   const body = await app.evaluate(async ({ net }) => {
     const https = process.getBuiltinModule('node:https')
     const dns = process.getBuiltinModule('node:dns/promises')
@@ -168,8 +167,7 @@ try {
     }
   })
   assert.equal(body, 'ID3 fixture')
-  // The transport is mocked. Electron still has to resolve the URL through LX and
-  // decode a known 440 Hz tone through the real media handler and player.
+  // 只模拟传输层，Electron 仍须经 LX 解析网址，再用真实媒体处理器和播放器解码已知的 440 Hz 音调。
   await app.evaluate(() => {
     const http = process.getBuiltinModule('node:http')
     const { EventEmitter } = process.getBuiltinModule('node:events')
@@ -316,7 +314,7 @@ try {
   await send('lxToggle')
   assert.equal((await state()).lxSource.enabled, false)
   await app.close()
-  // Recreate a single-source 0.19.1 profile to exercise migration on startup.
+  // 重建 0.19.1 单音源资料以验证启动迁移。
   const storage = join(profile, 'lx-source.json')
   const first = JSON.parse(readFileSync(storage, 'utf8')).scripts[0]
   writeFileSync(storage, JSON.stringify(first))
@@ -334,7 +332,7 @@ try {
     ])
   )
   assert.ok(Date.now() - timeout < 9000)
-  // Exercise an integrity-checking script and a mirror race without fetching external code.
+  // 在不获取外部代码的情况下验证脚本完整性检查与镜像竞速。
   const fixture = `/** @name Mirror 🌾
  * @version 1
  */

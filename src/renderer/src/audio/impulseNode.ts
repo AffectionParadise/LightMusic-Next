@@ -16,16 +16,14 @@ function report(value: Status) {
   for (const fn of listeners) fn()
 }
 
-// ConvolverNode handles long IRs outside the sample loop. Leave dry audio
-// connected until the selected kernel has been decoded at this context's rate.
+// 长脉冲响应交给卷积节点处理，按当前采样率解码完成前保留干声。
 export function impulseNode(ctx: AudioContext, input: AudioNode, output: AudioNode) {
   const dry = ctx.createGain()
   input.connect(dry).connect(output)
   let selected = '',
     mix = 0,
     sequence = 0
-  // The reference driver adds a mirrored send without attenuating the
-  // direct return. Keep both coefficients at 0.5 for a unity mono fold.
+  // 参考驱动增加镜像发送且不衰减直达声，两个系数均设为 0.5 以保持单声道合并增益为一。
   const bus = ctx.createGain()
   bus.channelCountMode = 'explicit'
   bus.channelCount = 2

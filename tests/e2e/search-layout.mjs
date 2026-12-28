@@ -1,4 +1,4 @@
-// Rendering and keyboard checks. Source traffic is replaced with deterministic lookup responses.
+// 验证渲染与键盘操作，音源流量替换为确定的查询响应。
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
@@ -42,7 +42,7 @@ try {
     ipcMain.handle('lookup', async (event, id, { kind, source, term, retry }) => {
       if (term === '离线') throw Error('offline')
       if (term === '慢请求') await new Promise((resolve) => { globalThis.finishSlowLookup = resolve })
-      // Let React clean up the outgoing category after the new request starts.
+      // 待新请求开始后让 React 清理原分类。
       if (kind === 'music') {
         await new Promise((resolve) => setTimeout(resolve, 80))
         if (cancelled.has(id)) throw Error('cancelled lookup ' + id)
@@ -108,7 +108,7 @@ try {
   const state = section.locator('.lookup-term')
   const size = async (width) =>
     section.evaluate(async (el, width) => {
-      // Container queries refer to the content box and exclude outer padding.
+      // 容器查询以内容盒为准，不计外侧内边距。
       Object.assign(el.style, {
         width: width + 'px',
         boxSizing: 'content-box',
@@ -197,9 +197,9 @@ try {
     assert(await input.evaluate((el) => el === document.activeElement))
     await zoomTo(1)
     await checkIds(920, 'userId')
-    // Keep container styles fixed and shrink just the tab row to its exact content width.
+    // 固定容器样式，只把标签行缩至其实际内容宽度。
     const exact = await tabs.evaluate((bar) => {
-      // Measure the controls at their intrinsic widths, including both borders.
+      // 测量控件固有宽度，计入两侧边框。
       const previous = bar.style.width
       bar.style.width = 'max-content'
       const width = Math.ceil(bar.getBoundingClientRect().width)
@@ -486,7 +486,7 @@ try {
   await album.focus()
   const scrollY = await list.evaluate((el) => el.scrollTop)
   assert.ok(scrollY > 0)
-  // Exercise both clicks on the same row, clear of the inline playback controls.
+  // 两次点击都落在同一行，避开行内播放控件。
   await album.dblclick({ position: { x: 4, y: 24 } })
   await w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
   await w.locator('.result-back:visible').click()
@@ -521,7 +521,7 @@ try {
     for (const zoom of [1, 1.25, 1.5]) {
       await zoomTo(zoom)
       await size(350)
-      // Measure the text itself, not the outer box of the animated suffix.
+      // 测量文字本身，避免量到动画后缀的外框。
       const offset = await count.evaluate((el) => {
         const top = (node) => {
           const range = document.createRange()
@@ -541,7 +541,7 @@ try {
   await back.click()
   console.log('PASS bilingual progressive search status alignment and final count')
 
-  // The selected ID type must stay visible even when chosen through More.
+  // 即使从更多菜单选取，已选 ID 类型也须保持可见。
   await input.fill('')
   await modes.selectOption('playlistId')
   await section.locator('.lookup-return').waitFor()
@@ -569,8 +569,7 @@ try {
     for (const prop of ['width', 'box-sizing', 'flex', 'min-width', 'padding-inline', 'max-width'])
       el.style.removeProperty(prop)
   })
-  // Use real window geometry here. A container-only resize misses the floating
-  // transport as well as the search header painting on top of its buttons.
+  // 这里要用真实窗口尺寸。只改容器大小会漏掉悬浮播放栏及搜索页头盖住其按钮的问题。
   const win = await app.browserWindow(w)
   const findKey = process.platform === 'darwin' ? 'Meta+f' : 'Control+f'
   await modes.selectOption('music')
@@ -606,7 +605,7 @@ try {
   ]) {
     await win.evaluate((b, h) => b.setContentSize(690, h), height)
     await settings({ language, barLift, appearanceMode: language === 'en' ? 'light' : 'dark' })
-    // As in viewport-layout, stress zoom beyond the automatic fit limit.
+    // 与 viewport-layout 一样，测试超过自动适配上限的缩放。
     await w.waitForTimeout(330)
     await zoomTo(zoom)
     const [width, actualHeight] = await checkDock()
@@ -634,7 +633,7 @@ try {
   await w.waitForFunction(() => document.activeElement?.matches('.search-row-more'))
   await w.keyboard.press(findKey)
   await checkDock()
-  // Repeating Find with the input still focused must bring it back into view.
+  // 输入框仍聚焦时再次查找应使其回到视口。
   await section.evaluate((page) => { page.scrollTop = page.scrollHeight })
   assert.ok(await input.evaluate((el) => el === document.activeElement))
   await w.keyboard.press(findKey)
@@ -759,7 +758,7 @@ try {
   })
   assert.ok(bar.overflow > 0)
   assert.equal(bar.style, 'thin')
-  // Windows draws a line-scroll button at each end of the picker scrollbar.
+  // Windows 在选择器滚动条两端绘制逐行滚动按钮。
   if (process.platform === 'win32') {
     await w.mouse.click(bar.x, bar.bottom)
     await w.waitForFunction(() => document.querySelector('.popup-menu')?.scrollTop > 0)

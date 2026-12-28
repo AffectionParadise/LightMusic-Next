@@ -1,4 +1,4 @@
-// Run after the application build and before packaging/signing. No downloaded executables.
+// 应用构建后、打包签名前运行，仅使用本机可执行文件。
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ if (!lib || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported MNN platf
 const dir = resolve('out/main/mnn')
 const vendor = resolve('third-party/folia/inference')
 if (!existsSync('out/main/foliaNative.js')) throw Error('Run npm run build first')
-// VS Build Tools ships a private CMake. Use it without changing the user's PATH.
+// 使用 VS Build Tools 自带的 CMake，保留用户 PATH。
 if (platform === 'win32') {
   const finder = join(process.env['ProgramFiles(x86)'] || process.env.ProgramFiles, 'Microsoft Visual Studio/Installer/vswhere.exe')
   if (existsSync(finder)) {
@@ -49,15 +49,14 @@ if (!process.argv.includes('--check')) {
   const compiled = await prepareBundledMnn()
   const bytes = readFileSync(join(compiled, lib))
   const sha256 = createHash('sha256').update(bytes).digest('hex')
-  // Only stage a runtime which has actually passed the ABI and graph tests.
+  // 仅暂存实际通过 ABI 和计算图测试的运行时。
   const fixture = mkdtempDisposableSync(join(staging, 'smoke-'))
   try {
     const target = fixture.path
     for (const file of ['mnn.cjs', 'packedWeights.cjs']) copyFileSync(join(vendor, 'electron/analysis', file), join(target, file))
     writeFileSync(join(target, lib), bytes)
     writeFileSync(join(target, 'identity.json'), JSON.stringify({ sha256, platform, arch, MNN_COMMIT }))
-    // Windows holds a loaded DLL open until process exit. Keep the parent free to clean up,
-    // including on graph errors or a native crash.
+    // Windows 在进程退出前一直锁定 DLL，让父进程在计算图报错或原生崩溃时也能清理文件。
     execFileSync(process.execPath, [resolve('scripts/folia-native-smoke.mjs'), target],
       { stdio: 'inherit', windowsHide: true })
     mkdirSync(dir, { recursive: true })

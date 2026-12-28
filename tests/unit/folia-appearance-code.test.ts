@@ -5,8 +5,7 @@ import { decodeDisplay, transferPlan, selectedPatch } from '../../src/main/prefe
 import { portableIds } from '../../src/shared/portable'
 import { update } from '../../src/main/preferences/preferences'
 
-// Folia 0.8.6 appearanceCodec.ts at 770fe5c9. Keep these wire names
-// independent of the production mapping so omissions cannot hide in a loop.
+// 对照 Folia 0.8.6 在 770fe5c9 的 appearanceCodec.ts。传输字段名独立于生产映射，避免循环比对掩盖遗漏。
 const cases: [string, string | null][] = [
   ['t', 'theme'],
   ['vm', 'visualizerMode'],
@@ -117,8 +116,7 @@ it('decodes the complete set without collisions or leaking extra properties into
     .toEqual({ unknown0: { active: true }, unknown1: {}, unknown2: 'folia-settings' })
 })
 
-// Exercise the transfer allowlist as well as the codec. A recognized name can
-// otherwise be silently dropped between decoding and group selection.
+// 同时验证迁移白名单和编解码器，避免已识别字段在解码与分组选取之间被静默丢弃。
 const samples: Record<string, [unknown, string]> = {
   t:[{l:{n:'Day',bg:'#ffffff',pc:'#202020',ac:'#112233',sc:'#222222'},
     d:{n:'Night',bg:'#101010',pc:'#ffffff',ac:'#eeeeee',sc:'#dedede'}},'foliaDisplay.pair'],

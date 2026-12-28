@@ -18,8 +18,7 @@ try {
   page.on('pageerror',err=>issues.push(err.message))
   await page.locator('main').waitFor()
   await page.context().addInitScript(() => {
-    // Observe the actual Miro glyph layout in the demo only. Do not change
-    // any dimensions, frame timing, rendering operations or the lyric data.
+    // 只观察演示中 Miro 的实际字形布局，不改尺寸、帧时序、绘制操作或歌词数据。
     const proto = CanvasRenderingContext2D.prototype
     const measure = proto.measureText
     const write = proto.fillText

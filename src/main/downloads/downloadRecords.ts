@@ -36,8 +36,7 @@ const record = z.object({
     .optional()
 })
 const archive = z.object({ version: z.literal(1), records: z.array(record).max(10000) })
-// Export an allowlist only. No directories, signed media, credentials, lyric
-// ownership or instructions to run a job are accepted from a portable file.
+// 只导出白名单字段。便携文件不得提供目录、签名媒体、凭据、歌词归属或执行任务的指令。
 export function exportRecords(jobs: Job[]) {
   return {
     version: 1,

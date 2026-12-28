@@ -4,8 +4,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-// Local fixture and simulated signed-in accounts. Exercise the real favorite
-// order, queue commands, popup positions and keyboard focus, without playback.
+// 用本地样本模拟登录账号，验证实际收藏顺序、队列命令、弹层位置与键盘焦点，不启动播放。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-mv-tools-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -84,8 +83,7 @@ try {
     if (state.overflow > 1) await shot(name + '-overflow')
     assert.ok(state.height <= 54 && state.overflow <= 1 && state.gap <= 20)
     assert.deepEqual(state.outside, [])
-    // The app's fitZoom keeps at least 690 × 490 usable pixels. The smaller
-    // forced zoom below additionally stress-tests horizontal constraints.
+    // 应用的 fitZoom 至少保留 690 × 490 可用像素。下方强制缩小比例进一步检验横向约束。
     if (await page.evaluate(() => innerWidth >= 690 && innerHeight >= 490)) {
       assert.ok(await bar.evaluate(el => [...el.querySelectorAll('button, select')].every(b => {
         const box = b.getBoundingClientRect()

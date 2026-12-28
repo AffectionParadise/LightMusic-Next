@@ -1,7 +1,7 @@
 import { asRows, get } from './catalogue'
 import { obj } from '../media/remote'
 
-// The PC catalogue may return fewer rows than requested and advances by a server-provided cursor.
+// PC 目录可能不足一页，按服务端游标继续。
 const pages = new Map<string, { cursor: string; until: number }>()
 export async function sodaArtist(id: string, page: number, albums: boolean, signal: AbortSignal) {
   if (!/^\d{1,24}$/.test(id)) throw Error('id')
@@ -19,7 +19,7 @@ export async function sodaArtist(id: string, page: number, albums: boolean, sign
   if (code) throw Error('restricted')
   const next = String(data.next_cursor ?? '')
   const valid = /^\d{1,24}$/.test(next) && BigInt(next) > BigInt(cursor)
-  // A successful, empty public result omits the collection rather than returning [].
+  // 公开接口成功返回空结果时会省略集合字段。
   const rows =
     data[type] === undefined && data.status_info && next && !data.has_more ? [] : asRows(data[type])
   const more =

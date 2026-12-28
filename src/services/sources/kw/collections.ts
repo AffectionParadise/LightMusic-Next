@@ -102,8 +102,7 @@ export async function collectionPage(id: string, album: boolean, page: number, s
   })
 }
 
-// The search endpoint often has no release for live versions and covers.
-// Never query by title or make a detail request for each unassigned track.
+// 搜索接口常缺少现场版和翻唱版的发行信息，禁止按标题补查或为每首未归属曲目请求详情。
 export async function repairAlbums(rows: Local[], signal: AbortSignal) {
   const groups = new Map<string, Local[]>()
   for (const t of rows) {

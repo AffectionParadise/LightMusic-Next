@@ -1,8 +1,7 @@
-// Opt-in live file audit. Run after npm run build. No accounts, logged URLs or retained media.
-// node tests/live/download-parity.mjs direct,auto,manual 'QS=晚风=鹿晗=KW'
-// Use cold-off,cold alone for a control and a matched download without ever starting playback.
-// Optional auto-off/manual-off disable download matching. -alternate exercises the separate
-// Match download command if the original request failed.
+// 按需联网核查文件。在 npm run build 后运行，不用账号，不记录网址，不留存媒体。
+// 示例命令 node tests/live/download-parity.mjs direct,auto,manual 'QS=晚风=鹿晗=KW'
+// 只用 cold-off,cold 可不启动播放，对照直接下载与匹配下载。auto-off/manual-off 可禁用下载匹配。
+// 原始请求失败时用 -alternate 验证独立的匹配下载命令。
 import { parseFile } from 'music-metadata'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
@@ -126,7 +125,7 @@ try {
 
   await app.evaluate(({ dialog }, folder) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
-    // Observe only the protocol response sent to the player. Ignore speculative resolver probes.
+    // 只观察发送给播放器的协议响应，忽略解析器预探测。
     globalThis.prefixes = []
     globalThis.Response = new Proxy(globalThis.Response, {
       construct(target, args) {
@@ -279,7 +278,7 @@ try {
       row.error = (await state()).error || 'no decoded audio'
       if (auto) return
     }
-    // The handoff ID stays set on a promoted deck. Read state again after Chromium publishes its decoder.
+    // 备用播放器接管后仍保留交接 ID，等 Chromium 发布解码器后重读状态。
     if (s) {
       await w.waitForTimeout(1350)
       const settled = await state()
@@ -309,8 +308,7 @@ try {
           : {})
       }
     const transfer = async (type) => {
-      // A second download of a completed track gets a new job ID. The
-      // original record survives even after its audited file is removed.
+      // 已完成的曲目再次下载会得到新任务 ID。即使删除核查文件，原记录仍保留。
       const completed = await w.evaluate(
         async (id) =>
           (await window.light.initial()).jobs
@@ -470,7 +468,7 @@ function fullDecode(file, dir) {
   unlinkSync(pcm)
   return +seconds.toFixed(2)
 }
-// Ignore rewritten tags. Compare FLAC STREAMINFO (including audio MD5), or the start of MP3/AAC frames.
+// 忽略重写的标签。比较 FLAC 的 STREAMINFO（含音频 MD5）或 MP3、AAC 帧起始部分。
 function fingerprint(b) {
   if (b.length < 42) return
   if (b.toString('ascii', 0, 4) === 'fLaC' && !(b[4] & 127)) {

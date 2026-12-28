@@ -34,7 +34,7 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
   const press = async (key, code, value) => {
     await field(key).locator('input[type=range]').press(code)
     await wait(key, value)
-    // The main process applies the preference before React paints the matching frame.
+    // 主进程先应用偏好，React 随后绘制相应帧。
     await w.waitForFunction(
       ([key, value]) =>
         document.querySelector('[data-pref="' + key + '"] input[type=range]')?.valueAsNumber === value,

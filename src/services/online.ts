@@ -162,7 +162,7 @@ export async function search(
   signal.throwIfAborted()
   if (!groups.length) throw Error('在线服务暂时不可用，请稍后重试')
   if (source !== 'ALL') return groups[0]
-  // ListUtil.joinAll in the Java client interleaves sources in registration order.
+  // 沿用 Java 客户端 ListUtil.joinAll 的来源注册顺序交错合并。
   const results = new Map<string, Local>()
   const lists = groups.filter(Boolean)
   for (let i = 0; i < Math.max(0, ...lists.map((list) => list.length)); i++)
@@ -198,12 +198,9 @@ async function searchPages(
   await Promise.all(Array.from({ length: Math.min(6, keys.length) }, worker))
   return groups
 }
-// A switch probe has a short deadline shared by old resolvers, the provider
-// and the additional address sources. Do not spend it all on the first layer.
+// 切换探测时限较短，旧解析器、来源及其他地址服务共享预算，避免首层耗尽时间。
 const sourceCandidates = new WeakSet<Local>()
-// 5sing and forum listings omit both album and duration. Never accept a title
-// match alone. For a shortlisted recording, estimate the length from the
-// constant-rate MP3 header and the CDN's validated full byte count.
+// 5sing 和论坛列表缺少专辑及时长，不能只按标题匹配。入围录音按恒定码率 MP3 文件头和 CDN 核验的完整字节数估算时长。
 async function measureDuration(track: Local, purpose: Purpose, signal: AbortSignal) {
   const response = await stream(track, 'bytes=0-16383', signal, 128000, purpose)
   const size = Number(response.headers.get('content-range')?.split('/')[1])
@@ -215,8 +212,7 @@ async function measureDuration(track: Local, purpose: Purpose, signal: AbortSign
   const length = await prefixDuration(data, size, response.headers.get('content-type') || 'audio/mpeg')
   if (length) track.duration = length
 }
-// The chooser only needs a single page. Automatic playback and download
-// consumers resume the generator when none of the ranked links worked.
+// 选择器只需一页，自动播放和下载在已排序链接均失败后再继续迭代。
 export async function alternatives(t: Local, signal: AbortSignal, manual = false): Promise<Local[]> {
   for await (const choices of rankedAlternatives(t, signal, manual ? 'manual' : 'automatic')) {
     if (choices.length) return choices.slice(0, manual ? 12 : 5).map(({ t }) => t)
@@ -230,13 +226,12 @@ export async function* alternativeBatches(
   mode: SwitchMode = 'automatic'
 ): AsyncGenerator<Local[], void> {
   for await (const ranked of rankedAlternatives(t, signal, mode)) {
-    // Downloads compare eligible recordings inside the transfer manager.
+    // 下载在传输管理器内比较符合资格的录音。
     if (mode === 'manual' || mode === 'download') {
       yield ranked.map(({ t }) => t)
       continue
     }
-    // A rounded timestamp can shift the score by a fraction of a point.
-    // All confirmed copies of the same recording must compete on delivery.
+    // 时间戳取整可造成微小分差，同一录音的已确认副本均须按实际交付效果比较。
     const exact: Local[] = []
     const remaining: typeof ranked = []
     for (const row of ranked) {
@@ -256,8 +251,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   const manual = mode === 'manual'
   if (t.video || !t.source || !t.title || (!t.artist && !manual) || (mode === 'automatic' && isXmLive(t))) return
   const fallback = mode === 'automatic' || mode === 'download'
-  // A programme may also be a song. Only search song catalogues when
-  // the release and duration can be verified independently.
+  // 节目也可能是歌曲，仅当可独立验证发行版本和时长时才搜索歌曲目录。
   const episode = fallback && sourceManifest(t.source)?.group === 'program'
   const catalogues = episode ? [...programOnly] : [...songChannels, 'ME']
   if (episode && t.album?.trim() && t.duration > 0) {
@@ -267,15 +261,13 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   const targets = catalogues.filter((k) => k !== t.source && sourceManifest(k))
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
-  // Some catalogues return nothing for "title artist" despite having an
-  // exact match indexed under the title. Only reach this extra page after
-  // the first candidates fail. Keep the same artist and version checks.
+  // 部分目录按标题能精确命中，追加艺人反而无结果。首批失败后才补查，艺人与版本检查不变。
   if (fallback && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
   for (const query of new Set(keywords)) {
     if (!query.trim()) continue
     signal.throwIfAborted()
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(4200)])
-    // Matching alternate streams only needs track metadata.
+    // 匹配备选流只需曲目元数据。
     const hits = await searchPages(targets, query, 1, deadline, false)
     signal.throwIfAborted()
     const all = hits.flat()
@@ -338,8 +330,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     const ranked = fresh(mode === 'upgrade' ? shortlist.filter((c) => sameRecording(t, c)) : shortlist)
     if (ranked.length) yield ranked
 
-    // A forum may just embed the same Kuwo/NetEase ID. Only check untried
-    // recordings after the catalogue matches fail, never for downloads.
+    // 论坛可能只是嵌入同一酷我或网易云 ID，仅在目录匹配失败后检查未尝试的录音，下载禁用。
     if (mode !== 'automatic' || !(t.duration > 0)) continue
     const posts = shortlist
       .filter((c) => !c.duration && (c.source === 'HF' || c.source === 'GG'))
@@ -363,9 +354,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     if (verified.length) yield verified
   }
 
-  // Qishui can omit an exact Qianqian recording from both title searches.
-  // Only after those batches fail, try its release metadata. Do not query
-  // a second time for a denied file or relax the recording checks.
+  // 汽水两次标题搜索都可能漏掉匹配的千千录音，均失败后才查发行信息。文件被拒时禁止再查，也不能放宽身份核验。
   if (!fallback || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
   const soda = sourceAdapter('QS')
   if (!soda?.searchCandidates) return
@@ -477,8 +466,7 @@ async function resolveLink(
   return link
 }
 
-// An LX or Java resolver may silently downgrade a lossless request. Keep its
-// working stream until the provider has actually delivered a better one.
+// LX 或 Java 解析器可能静默降低无损请求的音质，来源实际交付更好版本前保留可用流。
 export async function preferLosslessStream<T extends { response: Response }>(
   initial: T,
   quality: MediaQuality,
@@ -519,14 +507,12 @@ export async function preferLosslessStream<T extends { response: Response }>(
   }
 }
 
-// A download may open a new request on a verified audio link for this
-// exact track and level. Never share a response body, a Range or a reader.
+// 下载可针对同一曲目和档位的已验证音频链接另开请求，禁止共享响应体、范围和读取器。
 const recent = new WeakMap<
   Local,
   Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean }>
 >()
-// A short pause should be an HTTP continuation of the authorized download.
-// Never share its address with playback, another job or a different tier.
+// 短暂停后延续已授权下载的 HTTP 传输，地址禁止与播放、其他任务或档位共用。
 const activeFiles = new WeakMap<
   object,
   { id: string; quality: MediaQuality; tag: string; until: number; url: string }
@@ -603,8 +589,7 @@ export async function stream(
         return part
       } catch (error) {
         signal.throwIfAborted()
-        // Only an expired / missing location may trigger fresh resolution.
-        // A denial, trial or malformed response must not be retried here.
+        // 仅地址失效或缺失时重新解析，拒绝、试听或响应异常时禁止在此重试。
         if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
       }
     }
@@ -612,8 +597,7 @@ export async function stream(
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = viewer ? undefined : recent.get(t)?.get(quality)
   const embedded = t.source === 'HF' || t.source === 'GG'
-  // Re-read the post before reusing a link. Its author may have changed
-  // the embedded song since the start of playback.
+  // 复用链接前重读帖子，作者可能在播放开始后更换了内嵌歌曲。
   const binding =
     purpose === 'download' && embedded ? await adapter.playbackTarget?.(t, signal, purpose) : undefined
   const target = binding?.track || t
@@ -631,8 +615,7 @@ export async function stream(
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
-      // Expired links need a fresh resolution. Transient failures use the
-      // decoder's single retry budget, including when the link was cached.
+      // 过期链接需重新解析，临时失败共用解码器的一次重试机会，缓存链接也一样。
       if (purpose === 'play' && (e instanceof NotAvailable || e instanceof PlaybackHttpError)) throw e
     }
   }
@@ -652,9 +635,7 @@ export async function stream(
     const link: Link = direct
       ? { url: direct, format: '' }
       : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
-          // A 5sing lookup can return an empty result even for the first
-          // request or a separate upgrade. Obtain a new decision for exactly
-          // the same song and tier. A denial is final, even on the retry.
+          // 5sing 首次查询或单独升级都可能返回空结果，只为同一歌曲及档位重新取授权，任何一次明确拒绝都须停止。
           if (
             purpose === 'download' &&
             track.source === 'FS' &&
@@ -664,8 +645,7 @@ export async function stream(
             await delay(range ? 850 : 1800, undefined, { signal: probe })
             return resolveLink(track, probe, quality, purpose)
           }
-          // A successful but empty NetEase result can be specific to the
-          // requested tier. Never retry a refusal, trial or a different ID.
+          // 网易云成功但为空的结果可能只影响当前档位，拒绝、试听或 ID 不同时禁止重试。
           if (
             purpose === 'download' &&
             !track.video &&
@@ -727,8 +707,7 @@ export async function stream(
     return accept(await native(signal))
   } catch (error) {
     signal.throwIfAborted()
-    // Only recover from a missing address, stale CDN or transport failure. A
-    // provider refusal or a trial must not become a request to another service.
+    // 仅在地址缺失、CDN 失效或传输失败时恢复，来源拒绝或仅试听时禁止转向其他服务。
     const retryable =
       error instanceof EmptyMediaLink ||
       (!(error instanceof NotAvailable) &&
@@ -762,8 +741,7 @@ export async function stream(
     throw error
   }
 }
-// Follow capped responses only on the rendition selected for this download.
-// Keep signed addresses out of the queue, checkpoints and renderer state.
+// 仅对本次下载选定的版本续取限长响应，队列、断点和渲染状态均不得保存签名地址。
 const continuations = new WeakMap<Response, (range: string) => Promise<Response>>()
 const verifiedFiles = new WeakMap<Response, number>()
 export const expectedDuration = (response: Response) => verifiedFiles.get(response)
@@ -814,7 +792,7 @@ async function openMedia(
         continuations.set(response, (range) =>
           fetchMedia(link.via || t.source || '', t, range, signal, { ...link, url }, true)
         )
-      // Keep subsequent seeks on the working mirror for this short-lived playback link.
+      // 同一短期播放链接后续跳转继续使用已验证可用的镜像。
       if (url !== link.url) {
         link.url = url
         link.backups = urls.filter((candidate) => candidate !== url)
@@ -850,8 +828,7 @@ async function fetchMedia(
     if (musicdl && !musicdlMedia(provider, u)) throw new NotAvailable()
     const headers: Record<string, string> = range ? { Range: range } : {}
     if (download && range && ifRange) headers['If-Range'] = ifRange
-    // Migu can return a capped response to a plain GET even though it
-    // advertises the whole object to the player. Start at byte zero explicitly.
+    // 咪咕可能向播放器标示完整大小却对普通 GET 限长，显式从字节零请求。
     if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'
     if (provider === 'BI') headers.Referer = 'https://www.bilibili.com/'
     if (provider === 'LZ' && u.hostname === 'media.tinglizhi.com') {
@@ -869,8 +846,7 @@ async function fetchMedia(
       if (direct) throw new NotAvailable()
       const next = URL.parse(res.headers.get('location')!, u)
       if (download && provider === 'QS' && recording) {
-        // Normalize HTTP redirects from the same CDN exactly like initial
-        // mirror addresses. Never fetch outside the authorized HTTPS hosts.
+        // 同一 CDN 的 HTTP 重定向与初始镜像地址按相同规则规范化，仅访问获授权的 HTTPS 主机。
         if (!next) throw Error('incomplete')
         if (next.protocol === 'http:') next.protocol = 'https:'
         checkMediaPath(next)
@@ -882,8 +858,7 @@ async function fetchMedia(
       url = next.href
       continue
     }
-    // A confirmed Qishui audio rendition can come from an MP4 video
-    // cache. Only downloads also validate the completed file's track list.
+    // 已确认的汽水音频可能来自 MP4 视频缓存，下载完成后还需核验文件轨道列表。
     const audioMp4 =
       download &&
       !t.video &&
@@ -898,8 +873,7 @@ async function fetchMedia(
           : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
         ).test(res.headers.get('content-type') || ''))
     ) {
-      // Downloads without a Range are validated by the transfer manager,
-      // which records partial files as interrupted and retries from byte zero.
+      // 无 Range 下载由传输管理器校验，将不完整文件记录为中断并从头重试。
       if ((range || !download) && !validMediaRange(res, range)) {
         await res.body?.cancel()
         throw Error('incomplete')
@@ -910,8 +884,7 @@ async function fetchMedia(
             ? res.headers.get('content-range')?.split('/')[1]
             : res.headers.get('content-length')
         )
-        // A very short error jingle is still valid audio. Require a plausible
-        // full-track size when the CDN reports it, even on a 1 KiB seek probe.
+        // 短错误提示音也是有效音频。即使只探测 1 KiB，也要在 CDN 给出总大小时确认符合整曲规模。
         if (size > 0 && size < (recording?.seconds ?? t.duration) * 3000) {
           await res.body?.cancel()
           throw Error('incomplete')
@@ -955,9 +928,7 @@ async function fetchMedia(
       return res
     }
     await res.body?.cancel()
-    // A mirror can omit the media type even for the initial GET. Discard
-    // the body and try only the same rendition's authorized alternative.
-    // Never reinterpret a document, an access denial or an unknown payload.
+    // 镜像在首次 GET 也可能省略媒体类型，丢弃响应体且仅尝试同版本已授权的备选地址。禁止重解释文档、拒绝响应或未知载荷。
     if (download && provider === 'QS' && recording && (res.status === 200 || res.status === 206)) {
       const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
       if (

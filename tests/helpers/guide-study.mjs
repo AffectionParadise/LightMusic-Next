@@ -1,4 +1,4 @@
-// Synthetic, non-personal material for a single participant or an install test.
+// 用于单名参与者或安装测试的合成材料，不含个人信息。
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -48,7 +48,7 @@ function prepare(code) {
   assert.match(code ?? '', /^(?:[AB](?:0[1-9]|10)|P(?:0[1-9]|[1-9]\d))$/, 'Use A01–A10, B01–B10 or P01–P99')
   mkdirSync(parent, { recursive: true })
   const root = join(parent, code)
-  mkdirSync(root) // Never overwrite a previous session or reuse its profile.
+  mkdirSync(root) // 禁止覆盖先前会话或复用其资料。
   prepareStudy(root)
   const row = {
     code,
@@ -62,7 +62,7 @@ function prepare(code) {
   console.log('Prepared an empty folder, two synthetic tracks, one LRC and a legacy sample for', code)
 }
 
-// Count the ten assigned seats, including early exits. Never read pilot data.
+// 统计分配的十个名额，包含提前退出者。禁止读取预试数据。
 export function summarize(group, read) {
   assert.match(group ?? '', /^[AB]$/)
   const pending = []

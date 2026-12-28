@@ -60,7 +60,7 @@ export function MusicNavigation(props: BrowseProps) {
     if (g) covers.arrive(release.current)
   }, [covers, g?.key])
   function closeGroup(destination: typeof m.view) {
-    // Reselecting the active tab also returns to the same grid.
+    // 再次选择当前标签也返回原网格。
     const returning = g && destination === m.view
     if (returning) covers.capture(release.current?.querySelector<HTMLElement>('.music-art'))
     m.restoreGroup.current = returning ? g.key : undefined
@@ -190,7 +190,7 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
       covers.cancel()
       return
     }
-    // Keep the exact scroll offset unless the grid reflowed while in detail.
+    // 除非查看详情期间网格发生重排，否则精确恢复滚动偏移。
     const row = Math.floor(index / columns)
     const top = m.groupOffset.current
     const viewport = ref.current!.clientHeight - bottom

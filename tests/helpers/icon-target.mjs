@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Exercise the artwork, not just the center of a wide label. This runs against
-// real buttons, so callers must use a temporary profile and check the effect.
+// 实际点击图形本身，不能只点宽标签中央。操作会触发真实按钮，调用方须使用临时资料并检查效果。
 export async function clickGlyph(page, control, selector = '[data-icon]') {
   await control.hover()
   const point = await control.evaluate(async (button, selector) => {

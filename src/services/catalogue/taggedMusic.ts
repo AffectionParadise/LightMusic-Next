@@ -17,8 +17,7 @@ import { decodeSongs } from '../online'
 import { localPage, pageRows, combineTagged } from './tagResults'
 import type { TagParams } from '../../shared/recommendations'
 
-// Cursors are provider timestamps, not ordinary list offsets. Keep recent page
-// boundaries per category, including the preceding IDs for inclusive boundaries.
+// 游标使用来源时间戳。按分类保存近期分页边界及前一页 ID，以处理包含端点的响应。
 type Boundary = { time: number; ids: Set<string> }
 const boundaries = new Map<string, Map<number, Boundary>>()
 export async function premium(cat: string, page: number, signal: AbortSignal): Promise<Results> {
@@ -261,7 +260,7 @@ export async function biliTag({ page, signal }: Context, key: string, p: string)
   const rank = fetchList('ranking/v2?type=all&rid=' + id, true)
   const recent = fetchList('dynamic/region?rid=' + id + '&pn=' + page + '&ps=30', false)
     .catch(async error => {
-      // newlist can repeat the first page for every pn. Only use it as a preview.
+      // newlist 可能无论 pn 取何值都返回首页，仅供预览。
       if (page !== 1 || !/^schema -404$|^HTTP 404$/.test(error.message)) throw error
       const first = await fetchList('newlist?rid=' + id + '&pn=1&ps=30', false)
       if (!first.songs.length) throw error

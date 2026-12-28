@@ -41,8 +41,7 @@ export function parseQueue(text: string) {
   if ((text.match(/(?<!\\)"/g)?.length ?? 0) % 2) invalid = true
   return { action, invalid, ...filters, query: words.join(' ') }
 }
-// Public track objects are replaced on edits. A weak key lets discarded
-// libraries and old track versions release their normalized search fields.
+// 编辑会替换公开曲目对象。使用弱键让旧曲库和旧曲目版本能释放归一化搜索字段。
 const searchable = new WeakMap<Track, string>()
 function searchText(track: Track) {
   let text = searchable.get(track)
@@ -53,10 +52,8 @@ function searchText(track: Track) {
   return text
 }
 
-// One compact string per block of occurrences. A term cannot contain
-// whitespace, so newlines can delimit rows after replacing embedded ones.
-// Normalize a block at once and skip blocks that lack the longest term.
-// No string or weak-map entry per track, or extra index per view.
+// 将多行位置合为一个字符串。词项不含空白，先替换内嵌换行，再按换行分隔各行。整块归一化并跳过缺少最长词项的块，
+// 避免逐曲分配字符串、弱映射或按视图重复建索引。
 const blockSize = 256
 export function queueTextSearch(all: string[], trackAt: (i: number) => Track | undefined) {
   const blocks: string[] = []
@@ -67,7 +64,7 @@ export function queueTextSearch(all: string[], trackAt: (i: number) => Track | u
       const t = trackAt(i)
       fields.push(t?.title ?? '', ' ', t?.artist ?? '', ' ', t?.album ?? '', '\n')
     }
-    // Track fields are the even slots. The separators remain intact.
+    // 偶数位置存曲目字段，保留分隔符。
     for (let i = 0; i < fields.length; i += 2) {
       if (fields[i].includes('\n')) fields[i] = fields[i].replaceAll('\n', ' ')
     }
@@ -131,8 +128,7 @@ export function matchesQueue(track: Track, index: number, filter: ReturnType<typ
   return queueMatcher(filter)(track, index)
 }
 
-// Reorder occurrences by queue key, not track ID. The current occurrence
-// remains the anchor when moving matches immediately after it.
+// 按队列键重排重复项，将匹配项移至当前项之后时保持当前项为锚点。
 export function moveMatches(queue: State['queue'], current: string, ids: string[], where: 'next' | 'end') {
   const moving = new Set(ids)
   if (where === 'next') moving.delete(current)

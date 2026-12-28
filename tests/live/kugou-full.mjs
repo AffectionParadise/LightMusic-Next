@@ -181,8 +181,7 @@ try {
   console.log('file', bytes.length, 'digest', job.digest?.length)
   assert.ok(bytes.length > 0 && job.total === bytes.length)
   step = 'digest'
-  // Compare the media payload before and after the tag writer. Earlier job
-  // formats have no file digest. Newer ones also cover the rewritten tags.
+  // 比对写标签前后的媒体数据。旧任务格式没有文件摘要，新格式还覆盖重写的标签。
   const transfers = await app.evaluate(async () => {
     const files = (await Promise.all(globalThis.kgTransfers)).filter(Boolean)
     return files.map((bytes) => {

@@ -16,11 +16,10 @@ type Input = { dir: string; temp: string } & (
 )
 type LiveInput = { part: StemInput; index: number; count: number }
 
-// A live session and a full scan must feed exactly the same stereo samples to the graph.
+// 实时会话和完整扫描须向计算图输入完全相同的立体声样本。
 function separator(model: Model) {
   const n = stemSamples, x = new Float32Array(2 * n)
-  // Per-lane storage is private. Both consumers copy out the parts they keep
-  // before dispatching the next window to this model.
+  // 每路使用私有缓冲区，两个调用方均须在派发下一窗口前复制所需部分。
   const output = [new Float32Array(8 * n)]
   return async ({ pcm }: StemInput) => {
     if (pcm.length !== 2 * n) throw Error('Invalid window')
@@ -35,9 +34,7 @@ function separator(model: Model) {
   }
 }
 
-// A single descheduled CPU lane stalls the whole synchronous inference. Give
-// only the live utility a small boost during each bounded inference. Leave
-// smaller hosts, custom priorities, background scans and idle periods alone.
+// 单路 CPU 失去调度即可阻塞整个同步推理。仅在限时推理期间稍提高实时辅助进程优先级，低配机器、自定义优先级、后台扫描和空闲期保持不变。
 function boostLiveInference() {
   if (process.platform !== 'win32' || process.type !== 'utility' || availableParallelism() < 12) return
   const { PRIORITY_NORMAL, PRIORITY_ABOVE_NORMAL } = constants.priority
@@ -46,9 +43,9 @@ function boostLiveInference() {
     setPriority(0, PRIORITY_ABOVE_NORMAL)
     return () => {
       try { if (getPriority() === PRIORITY_ABOVE_NORMAL) setPriority(0, PRIORITY_NORMAL) }
-      catch { /* best effort in a short-lived utility */ }
+      catch { /* 短时辅助进程中尽力执行。 */ }
     }
-  } catch { /* the OS may disallow changing priority */ }
+  } catch { /* 系统可能禁止调整优先级。 */ }
 }
 
 async function live(model: Model): Promise<never> {
@@ -58,7 +55,7 @@ async function live(model: Model): Promise<never> {
   for (;;) {
     const { part, index, count } = await new Promise<LiveInput>(resolve =>
       port.once('message', event => resolve(event.data)))
-    // A delayed delivery can also mean a near-empty queue.
+    // 交付延迟也可能意味着队列即将耗尽。
     const restore = boostLiveInference()
     let data: Float32Array
     try { data = await separate(part) } finally { restore?.() }
@@ -75,12 +72,10 @@ async function infer(input: Input): Promise<FoliaFeatures | undefined> {
   const api = createRequire(import.meta.url)('./mnn/mnn.cjs') as { loadBeatThis: Load; loadHtdemucs: Load }
   const bytes = await verified(dir, task === 'beat' ? 5 : 4)
   const load = task === 'beat' ? api.loadBeatThis : api.loadHtdemucs
-  // Under contention a fixed set of P-cores can starve MNN's synchronous thread pool.
-  // Let the OS place these threads, reserving spare capacity on smaller machines.
+  // 争用时绑定固定性能核可能导致 MNN 同步线程池饥饿，交由系统调度并为小型设备预留余量。
   const { instances, threads } = nativeStemPlan(task === 'stems' ? input.frames : 0, availableParallelism(), freemem())
   const model = load(bytes, { threads, scratchDir: temp })
-  // The library owns its tensors now. Retire the private readFile allocation
-  // before MNN allocates activation buffers for the first inference.
+  // 张量已由库接管，首次推理分配激活缓冲区前释放 readFile 私有内存。
   const allocation = bytes.buffer
   if (allocation instanceof ArrayBuffer && bytes.byteLength === allocation.byteLength &&
       'transfer' in allocation && typeof allocation.transfer === 'function') allocation.transfer(0)
@@ -102,8 +97,7 @@ async function infer(input: Input): Promise<FoliaFeatures | undefined> {
       features.beatProvider = 'MNN'
       return mixSnapshot(features, true)
     }
-    // Clone only before the first run. The replicas share immutable weights, never
-    // activations. Keep the original alive until all in-flight clones are done.
+    // 只在首次运行前克隆，副本共享只读权重并独立保存激活值。全部副本用完后再释放原对象。
     while (models.length < instances && freemem() >= 4 * 1024 ** 3) {
       try { models.push(model.clone()) } catch { break }
     }

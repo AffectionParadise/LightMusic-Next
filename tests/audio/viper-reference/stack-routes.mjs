@@ -1,4 +1,4 @@
-// Run after the individual playback scenarios in docs/reports/viper-stack.md.
+// 完成 docs/reports/viper-stack.md 的各个播放场景后运行。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -44,7 +44,7 @@ for (const output of ['shared', 'browser', 'exclusive']) {
   }
 }
 
-// Also require the complete matrix and the original reconstruction limits.
+// 同时要求矩阵完整并满足原有重建误差限制。
 execFileSync(process.execPath, [fileURLToPath(new URL('./phase-routes.mjs', import.meta.url)), base])
 const data = read('phase-routes')
 for (const { key, route } of data.routes) {

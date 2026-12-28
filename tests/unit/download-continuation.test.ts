@@ -33,7 +33,7 @@ it('matches beyond the visible Qishui page without changing pagination or reques
   expect(second[0].title).toBe('Other 30')
   expect(requests).toBe(1)
   const all = await api.searchCandidates!('Wanted', signal)
-  expect(requests).toBe(2) // one stable page set plus a fresh match lookup
+  expect(requests).toBe(2) // 一组稳定分页数据，另加一次新的匹配查询。
   expect(all).toHaveLength(200)
   expect(all[109].title).toBe('Wanted')
 })

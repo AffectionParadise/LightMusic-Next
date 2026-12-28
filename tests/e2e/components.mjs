@@ -99,16 +99,14 @@ export async function testComponents({ app, w, send, read, snap, click }) {
       .find((win) => win.webContents.getURL().endsWith('#desktop'))
       .setContentSize(320, 136)
   )
-  // Native resizing emits pointerout while the toolbar strip is being
-  // restored. Enter the reading area once the complete frame is present.
+  // 原生调整窗口时恢复工具条会触发 pointerout。待完整帧出现后进入阅读区。
   const waitForStrip = height => desk.waitForFunction((strip) => {
     const reading = document.querySelector('.desk-reading')
     return innerWidth === 320 && innerHeight === reading.offsetHeight + strip
   }, height)
   const enterToolbar = async () => {
     await waitForStrip(deskTools)
-    // Bounds round to the target a few frames before the last native
-    // setShape. Let the hit region settle before entering the lyrics.
+    // 边界取整会比最后一次原生 setShape 提前几帧达标。待命中区域稳定再进入歌词区。
     await desk.evaluate(async () => {
       for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
     })

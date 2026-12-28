@@ -1,4 +1,4 @@
-// Same CSS rectangle as the temporary unlock strip. Electron bounds and cursor are in DIP.
+// 与临时解锁条共用 CSS 矩形，Electron 边界和光标均以 DIP 表示。
 export const unlockStrip = { width: 184, height: 56 } as const
 export function overUnlockStrip(bounds: Rect, cursor: { x: number; y: number }, zoom: number) {
   const x = cursor.x - bounds.x
@@ -37,7 +37,7 @@ export function zoomPatch(p: Zoom, direction: -1 | 0 | 1) {
     direction === 0 ? 100 : zoomSteps[Math.max(0, Math.min(zoomSteps.length - 1, at + direction))]
   return next === 100 ? { uiZoomEnabled: false } : { uiZoomEnabled: true, uiZoomStep: next }
 }
-// Fit magnification to the usable area. Only an explicit preset may shrink the UI below 100%.
+// 按可用区域调整缩放，仅显式预设可将界面缩至 100% 以下。
 export function fitZoom(p: Zoom, width: number, height: number) {
   const requested = requestedZoom(p)
   if (requested <= 100) return requested

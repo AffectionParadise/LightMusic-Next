@@ -25,7 +25,7 @@
   font-weight: 500;
   white-space: nowrap;
 }
-/* A short final line should retain the same button widths as the first. */
+/* 末行项目较少时按钮仍与首行等宽。 */
 .page-tabs:where(.report-tabs, .tag-tabs, .studio-tabs) > button {
   flex-grow: 0;
 }
@@ -48,7 +48,7 @@
   color: var(--fg);
 }
 .page-tabs > button:is([aria-current], [aria-pressed='true'], [aria-selected='true']) {
-  /* Keep the same text metrics when selecting a content-sized tab. */
+  /* 按内容定宽的标签在选中时保持文字度量不变。 */
   background: transparent;
   color: var(--fg);
 }

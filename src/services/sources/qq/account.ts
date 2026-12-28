@@ -24,8 +24,7 @@ import { entityPlays } from '../../../shared/playCount'
 import { qqCover, qqPlaylistCover, qqSong } from '../../catalogue/catalogue'
 import { songFields, supplement } from '../../catalogue/songFields'
 
-// Keep profile data out of the renderer. Only the verified owner identifier
-// can enter the encrypted session record when no numeric ID is available.
+// 资料不传入渲染进程。缺少数字 ID 时只允许已核实的所有者标识进入加密会话记录。
 type Profile = { key?: string; created?: ReturnType<typeof playlistCard>[]; total?: number }
 const profiles = new WeakMap<Self, Profile>()
 
@@ -48,7 +47,7 @@ async function dislikes(client: AccountClient, user: Self, feed: keyof typeof fi
   const data = await musicRpc(client, 'music.feedback.FeedbackBlack', 'GetDislikeList', {
     Cmd: cmd, Page: page, ...(state && { [cursor]: state.last })
   })
-  // Page is not a reliable echo of the requested page. Follow the provider's per-kind ID cursor.
+  // Page 字段未必等于请求页码，按来源各类型的 ID 游标翻页。
   if (data.Retcode !== 0) throw Error('unavailable')
   const rows = data[field]
   if (!Array.isArray(rows)) throw Error('invalid')
@@ -148,8 +147,7 @@ function playlistCard(row: Record<string, unknown>, playlist: string, title: str
     ...cardImage(qqPlaylistCover(row))
   }
 }
-// The profile and home shelf may carry just a title and a playlist ID.
-// Use the same authenticated partition and bind every response before merging.
+// 资料和首页列表可能只有标题和歌单 ID，使用同一认证分区，每份响应先核验再合并。
 const completeCards: NonNullable<ProviderAccount['completeCards']> = async (client, user, feed, items) => {
   if (profiles.get(user)?.key) await completeSubscriptions(client, user, feed, items)
   if (!['playlists', 'collection', 'recommended', 'home'].includes(feed)) return
@@ -360,8 +358,7 @@ export const account: ProviderAccount = {
     return ids.flatMap((id) => (found.has(id) ? qqSong(found.get(id)!) : []))
   },
   async like(client, id, _value, user) {
-    // The Web RPC for directory 201 returned business code 80105 even with
-    // retCode=0. Only use the official UI, then verify owner and membership.
+    // 目录 201 的网页 RPC 即使 retCode=0 也可能返回业务码 80105。仅用官方界面，随后核验所有者和成员关系。
     if (!client.confirmFavorite) throw Error('unsupported')
     const track = await lookup(client, id)
     await client.confirmFavorite(String(track.mid))
@@ -369,7 +366,7 @@ export const account: ProviderAccount = {
     if (current?.id !== user.id) throw Error('expired')
   },
   async self(client) {
-    // A public profile lookup (or a VIP flag) cannot authenticate a visitor.
+    // 公开资料或 VIP 标志均无法验证访问者身份。
     const data = await musicRpc(client, 'music.UserInfo.userInfoServer', 'GetLoginUserInfo', {})
     const user = obj(data.userinfo ?? data.userInfo ?? data.info ?? data)
     const id = user.uin ?? user.Uin ?? user.musicid ?? user.musicId
@@ -391,8 +388,7 @@ export const account: ProviderAccount = {
     if (user.retCode != null && user.retCode !== 0) throw Error('unavailable')
     if (me && key) profiles.set(me, { key })
     if (!data.info || (key && me)) return me
-    // This request has no caller-supplied user selector. Only use the host's
-    // own profile after GetLoginUserInfo succeeds in the same session.
+    // 请求不接收调用方指定的用户，只有同一会话内 GetLoginUserInfo 成功才使用宿主自身资料。
     const response = await client.fetch(
       'https://c6.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?format=json&inCharset=utf-8&outCharset=utf-8&notice=0&cid=205360838&needNewCode=0&hostUin=0&reqfrom=1',
       { signal: client.signal, headers: { Referer: 'https://y.qq.com/' } }
@@ -418,8 +414,7 @@ export const account: ProviderAccount = {
         ? { id: 'QQ:' + encrypted, name: user.nick.trim().slice(0, 80), avatar: portrait }
         : undefined)
     if (!host) throw Error('unavailable')
-    // A verified web profile can expose only an opaque encrypt_uin. Keep that
-    // stable owner for restoration. Compare mobile IDs only with numeric IDs.
+    // 已核实的网页资料可能仅提供不透明的 encrypt_uin，保留作恢复身份。移动端 ID 仅与数字 ID 比较。
     if (numeric) verifyQQOwner(client, numeric.id)
     const lists = obj(details.mydiss)
     const created = Array.isArray(lists.list)

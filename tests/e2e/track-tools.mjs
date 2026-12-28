@@ -166,7 +166,7 @@ try {
   assert(Math.abs(initial.box.x + initial.box.width - initial.area.x - initial.area.width) <= 2)
   await mini.getByRole('button', { name: '更多操作' }).click()
   await mini.getByRole('tab', { name: '窗口' }).click()
-  // Switching edges keeps the chosen offset. Docking from free mode starts centered.
+  // 切换边缘保留已选偏移，从自由模式停靠则从居中开始。
   await mini.getByRole('button', { name: '顶部', exact: true }).click()
   await w.waitForFunction(async () => (await window.light.initial()).prefs.miniEdge === 'top')
   assert.equal((await read()).prefs.miniPosition, 300)
@@ -175,7 +175,7 @@ try {
   await mini.getByRole('button', { name: '底部', exact: true }).click()
   await mini.keyboard.press('Escape')
   await mini.waitForFunction(() => Math.abs(innerHeight - 88) <= 2)
-  // Wait for the final frames, which round to the same CSS height at 125% DPI.
+  // 等待最后几帧，在 125% DPI 下它们可能取整为相同 CSS 高度。
   await mini.waitForTimeout(240)
   await w.waitForFunction(async () => (await window.light.initial()).prefs.miniEdge === 'bottom')
   const next = await inspect()

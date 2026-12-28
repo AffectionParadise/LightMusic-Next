@@ -1,4 +1,4 @@
-/* The native window reserves a separate strip for controls. The lyric viewport
+/* 原生窗口为控件单独留出区域，面板展开时歌词视口保持原屏幕坐标。 */
    stays anchored to the same screen coordinates when the palette unfolds. */
 .desktop {
   position: relative;
@@ -83,7 +83,7 @@
   opacity: 1;
 }
 
-/* Preview and desktop use the same font metrics and colour treatment. */
+/* 预览和桌面共用字体度量及颜色处理。 */
 .desk-view {
   --desk-ink: #f7f9ff;
   --desk-accent: oklch(from var(--lyric, var(--accent)) 0.8 min(0.17, max(0.12, c)) h);
@@ -351,7 +351,7 @@
   opacity: 1;
 }
 
-/* Editing controls have a separate native hit area from the lyric canvas. */
+/* 编辑控件和歌词画布各有独立原生命中区。 */
 .desk-tools {
   color: var(--fg);
   position: absolute;

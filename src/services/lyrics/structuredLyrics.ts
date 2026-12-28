@@ -10,7 +10,7 @@ export function objects(value: unknown): ObjectRow[] {
 }
 export const cleanText = (v: unknown) => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ') : '')
 export function yamlData(raw: string) {
-  // A lyric document never needs aliases, application types or merge keys.
+  // 歌词文档无需别名、应用类型或合并键。
   if (/(?:^|[\s,[{])(?:[&*][^\s,}\]]+|<<:|!!)/m.test(raw)) throw Error('Invalid YAML reference')
   const value = yaml(raw, { schema: JSON_SCHEMA, maxDepth: 24 })
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid lyrics document')
@@ -27,8 +27,7 @@ const seconds = (v: unknown) => ms(v, 1000)
 function wordLine(row: Cue, words: Cue[]) {
   if (!words.length || !Number.isSafeInteger(row.start)) return row
   if (words.some((w, i) => !(w.start >= row.start) || (i > 0 && w.start < words[i - 1].start))) return row
-  // Keep punctuation and spaces from the transcript if the recognizer
-  // omitted them from the word array.
+  // 识别器的词数组缺少标点和空格时，从转写原文补回。
   let cursor = 0
   const result: string[] = []
   for (const [i, w] of words.entries()) {
@@ -158,7 +157,7 @@ export function timedJson(value: unknown): Cue[] {
     try {
       rich = JSON.parse(data.richsync_body)
     } catch {
-      /* Try the other available tracks. */
+      /* 尝试其他可用轨道。 */
     }
   }
   const lines = objects(rich)
@@ -172,8 +171,7 @@ export function timedJson(value: unknown): Cue[] {
       )
     })
   if (lines.some((s) => 'text' in s && ('startMillis' in s || 'start_time' in s))) {
-    // Two exports use the same keys. Millisecond writers emit integers
-    // throughout and long numeric spans even for short, adjacent cues.
+    // 两种导出的键相同，毫秒格式全用整数，即使相邻短句的数值跨度也很大。
     const spans = lines
       .map((s) => Number(s.end_time) - Number(s.start_time))
       .filter((v) => v > 0)

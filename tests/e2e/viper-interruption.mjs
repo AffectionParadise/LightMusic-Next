@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Exercise recovery on the real graph without changing system devices.
+// 在真实音频图验证恢复，不改变系统设备。
 export async function checkInterruption({ w, read, send, capture, initial, native, results, flat }) {
   await send({ type: 'settings', patch: {
     viperEnabled: true, viperReference: true, viperRoom: 'studio', viperLatency: true,

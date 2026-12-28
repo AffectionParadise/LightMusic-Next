@@ -32,9 +32,7 @@ export async function enrich(songs: Local[], signal: AbortSignal, full = false) 
     if (!budget.aborted) completeMiguTrack(track, detail)
   })
 }
-// On a miss the desktop search can return the same cached chart for unrelated
-// queries. Keep corrections, aliases, pinyin and partial matches. Only discard
-// a whole page when the server's own highlight terms match no catalogue field.
+// 桌面搜索未命中时，不同查询可能收到同一缓存榜单。保留纠错、别名、拼音和部分匹配，仅当服务端高亮词与所有目录字段均不匹配时丢弃整页。
 function unrelatedChart(group: Record<string, unknown>, query: string, songs: Local[]) {
   if (
     String(group.isFromCache) !== '1' ||
@@ -93,10 +91,9 @@ export async function searchPage(q: string, page: number, signal: AbortSignal) {
     const group = obj(data.songResultData)
     const songs = decode(data)
     if (unrelatedChart(group, q, songs)) return { songs: [], items: [], more: false }
-    // Sparse search editions can lack all three image sizes. Do not turn
-    // a search into a second request for every track on the page.
+    // 搜索精简版可能缺少全部三种尺寸的图片，避免逐曲发起二次请求。
     await enrich(songs, signal)
-    // One search group may contain multiple editions. The total counts groups.
+    // 一个搜索分组可能含多个版本，总数统计分组。
     const total = resultCount(group.totalCount)
     return { songs, items: [], more: songs.length > 0 && (total == null || page * 30 < total) }
   } catch (error) {

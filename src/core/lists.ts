@@ -59,7 +59,7 @@ export function editList(
     ids.some((id, i) => id !== snapshot[i] || !Object.hasOwn(tracks, id))
   )
     return
-  // Source views reorder visible slots only. Removal uses original indices.
+  // 来源视图只重排可见位置，移除仍按原索引。
   if (edit.source !== undefined) {
     if (edit.id !== 'scratchpad' || !edit.source || !['move', 'sort'].includes(edit.action)) return
     const inSource = (id: string) => (tracks[id].source || 'local') === edit.source
@@ -70,7 +70,7 @@ export function editList(
     let i = 0
     return ids.map(id => inSource(id) ? updated[i++] : id)
   }
-  // Favorites share one persisted ID list, but the song tab only edits audio.
+  // 收藏共用持久化标识列表，歌曲页仅编辑音频。
   if (edit.id === 'liked') {
     const songs = songIds(ids,tracks)
     const changed = editRows(songs, edit, tracks, sort, desc)

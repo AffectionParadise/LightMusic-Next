@@ -1,8 +1,7 @@
 import { useMemo, type Ref } from 'react'
 import { bleed, displacement } from './barLens'
 
-// Alpha from local sRGB luma. The clipped result is a blend weight.
-// RGB is either a constant veil or a scaled copy of the sampled light.
+// 由局部 sRGB 亮度计算透明度，截断后作为混合权重。颜色取固定遮罩或按比例缩放的采样光。
 function response(gain: number, bias: number, reflect = 0, white = 0) {
   return `${reflect} 0 0 0 ${white}
           0 ${reflect} 0 0 ${white}
@@ -18,12 +17,10 @@ const shade = response(0.35, 0.14, 0.32)
 const channels = { in: 'SourceGraphic', in2: 'rim', xChannelSelector: 'R', yChannelSelector: 'G' } as const
 const bounds = { x: 0, y: 0, width: '100%', height: '100%', colorInterpolationFilters: 'sRGB' } as const
 
-// The shadow extends 9px past the controls. Align its cutout with the
-// overscanned glass and use the actual moving contour for both layers.
+// 阴影超出控件 9 像素，镂空与扩展玻璃对齐，两层共用实际运动轮廓。
 const offset = 9 - bleed
 
-// Render the two small displacement maps once. The animated surfaces
-// scale independently of the hit targets, even at fractional display scales.
+// 两张小位移图只绘制一次。动画表面独立于点击区缩放，兼容分数显示比例。
 const controlScale = 16
 
 function controlMap(width: number, height: number) {
@@ -45,11 +42,11 @@ function controlMap(width: number, height: number) {
       const edge = Math.min(1, Math.hypot(cap, v) / radius) ** 3
       const i = (y * canvas.width + x) * 4
       if (halfFlat) {
-        // Magnify the rail, tapering the effect into the end caps.
+        // 放大轨道，向两端逐渐减弱。
         image.data[i] = 127.5 - (u * 0.19 + Math.sign(u) * cap * 0.36 * edge) * k
         image.data[i + 1] = 127.5 - v * (0.51 - 0.55 * edge) * k
       } else {
-        // A shallow crown with a steep, inward-turning circular bevel.
+        // 浅弧顶配合向内急弯的圆形斜面。
         const bend = (0.12 + 0.21 * edge ** 2) * k
         image.data[i] = 127.5 - u * bend
         image.data[i + 1] = 127.5 - v * bend
@@ -94,23 +91,21 @@ export function GlassFilters({
         <feImage ref={map} preserveAspectRatio="none" result="rim" />
         <feGaussianBlur in="SourceGraphic" stdDeviation="12" edgeMode="duplicate" result="frost" />
 
-        {/* Keep the displacement texture independent of the backdrop. Mix two
-            depths using broad pools of light so small glyphs don't shimmer. */}
+        {/* 位移纹理独立于背景。用大面积光斑混合两种深度，避免小字闪烁。 */}
         <feDisplacementMap {...channels} scale={displacement * 1.1} result="far" />
         <feDisplacementMap {...channels} scale={displacement * 0.76} result="near" />
         <feColorMatrix in="frost" values={illumination} result="energy" />
         <feComposite in="far" in2="energy" operator="in" result="lit" />
         <feComposite in="lit" in2="near" operator="over" result="bent" />
 
-        {/* The blue channel encodes proximity to the rim. Preserve sharp
-            details there, but limit contrast under labels and controls. */}
+        {/* 蓝色通道表示与边缘的接近程度，边缘保留细节，标签和控件下方降低对比度。 */}
         <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1.1 0 0" result="edge" />
         <feComposite in="bent" in2="edge" operator="in" result="reflection" />
         <feComposite in="reflection" in2="frost" operator="over" result="body" />
         <feColorMatrix in="frost" values={lightTheme ? liftShadows : softenHighlights} result="tint" />
         <feComposite in="tint" in2="body" operator="over" result="plate" />
 
-        {/* Catch the color of the refracted light on the outer few pixels. */}
+        {/* 仅在最外几像素采集折射光颜色。 */}
         <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 4 0 -3" result="lip" />
         <feColorMatrix in="bent" values={glint} result="shine" />
         <feComposite in="shine" in2="lip" operator="in" result="sparkle" />

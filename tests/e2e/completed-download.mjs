@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 
-// Check the resolved IPC result on each poll, never the truthiness of its Promise.
+// 每次轮询都检查 IPC 完成值，不能只看 Promise 对象是否为真。
 export async function completedDownload(page, timeout = 10000) {
   const deadline = Date.now() + timeout
   let job

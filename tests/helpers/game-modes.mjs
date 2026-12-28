@@ -1,5 +1,4 @@
-// Interactive only. Keep the same native game HWND and swap chain alive
-// through each transition, including direct exclusive/borderless swaps.
+// 仅交互执行。各次切换都保持同一原生游戏 HWND 和交换链，含独占与无边框直接互切。
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { displayOf } from './frame-probe.mjs'
@@ -46,14 +45,13 @@ export async function gameModes(api) {
     [...tracked, 'tray'].forEach((k, i) => {
       assert.ok(post(w, 0x8000 + 13, i, ids[k] || 0))
     })
-  // Open another process without registering it as a player or a game.
-  // This exercises the same unknown-window path as an unrelated overlay.
+  // 打开另一进程且不注册为播放器或游戏，验证无关浮层所走的未知窗口路径。
   await present(w)
   const overlay = await openOverlay()
   try {
     const [left, top, right, bottom] = box(ids.pip)
-    // Keep the witness in its own topmost band without activating it.
-    // SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING
+    // 观测窗独立置顶且不激活，使用 SWP_NOACTIVATE 和 SWP_SHOWWINDOW，
+    // 并组合 SWP_NOOWNERZORDER 与 SWP_NOSENDCHANGING。
     assert.ok(place(overlay.hwnd, -1, left, top, right - left, bottom - top, 0x650))
     const coverState = () => ({
       hit: knownRole(hit(...center(ids.pip))),
@@ -88,7 +86,7 @@ export async function gameModes(api) {
     'PiP recovered without activation'
   )
 
-  // A normal window in the Alt+Tab order precedes the menu's opening.
+  // 先让普通窗口进入 Alt+Tab 顺序，再打开菜单。
   await focus(role)
   await openTray()
   const requested = performance.now()
@@ -104,8 +102,7 @@ export async function gameModes(api) {
       throw Error('mode entry failed ' + name + ' ' + entered.hr + ' observed ' + entered.mode)
     await delay(duration)
     let s = await station.request()
-    // A successful mode change can return before DXGI delivers frame 1.
-    // Preserve the original checkpoint and require an actual Present.
+    // 切换模式成功可能早于 DXGI 交付首帧。保留原检查点，还必须观测到真实 Present。
     const windowed = name === 'windowed'
     const settled = local.filter((k) =>
       windowed ? k !== 'main' && !pin(k) : !same(hit(...center(ids[k])), w)
@@ -209,8 +206,7 @@ export async function gameModes(api) {
   )
 
   try {
-    // Positive control after the clean sequence. Distinguish an external
-    // HWND that survives a fullscreen handoff from the player's own PiP.
+    // 干净序列后执行阳性对照。区分全屏交接后仍存在的外部 HWND 与播放器自身画中画。
     await present(w)
     const normal = await station.request('windowed')
     assert.ok(normal.mode === mode.windowed && !normal.exclusive && onGame(), 'windowed control')
@@ -242,11 +238,9 @@ export async function gameModes(api) {
         'pre-existing overlay across exclusive entry',
         { persisted, heldFrames: held.frames, foreign: held.foreign, observation: identified }
       )
-      // Raise once more after entry. Only attribute subsequent frame
-      // hits to this part of the control.
+      // 入场后再次抬高对照窗，只有之后的命中帧才归入本阶段。
       raise()
-      // Capture the actual first hit, before a game that loses the
-      // foreground releases DXGI and the restored PiP moves back on top.
+      // 捕获实际首次命中，赶在失去前台的游戏释放 DXGI、还原的画中画重新置顶之前。
       const first = hit(...center(ids.pip))
       const entry = same(first, blocker.hwnd) && api.sampleCover(ids.pip, first, false)
       await delay(1250)
@@ -262,9 +256,7 @@ export async function gameModes(api) {
         !observation.own &&
         additional > 0
       const protectedFrame = same(h, w) && !observation && !additional
-      // Raising the control can cost the game its foreground and cause
-      // it to release DXGI. Require a recorded neutral release, never a
-      // player activation, timeout, or switch to an unknown application.
+      // 抬高对照窗可能使游戏失焦并释放 DXGI。须记录自然释放，不能用激活播放器、超时或切入未知应用替代。
       interrupted = !status.mode && !status.exclusive && status.releaseCause === 1
       const stepped = status.frames > held.frames
       const sustained = status.exclusive && onGame() && stepped && (covered || protectedFrame)

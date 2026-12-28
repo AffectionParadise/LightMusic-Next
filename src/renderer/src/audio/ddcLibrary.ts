@@ -61,8 +61,7 @@ export function correctionFor(p: DdcSelection, rate: number) {
   return plan
 }
 
-// One library snapshot for the panel and the audio graph. No database queries
-// on the audio thread or while processing frequent player state updates.
+// 面板与音频图共用快照，避免在音频线程或高频状态更新时查询数据库。
 export function deviceCorrection(rate: number) {
   let post: ((message: Record<string, unknown>) => void) | undefined
   let previous = '',

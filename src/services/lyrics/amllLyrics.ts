@@ -20,8 +20,7 @@ const readers = {
   spl: parseSPL
 }
 
-// A leading sequence of LRC timestamps repeats a line. EsLyric instead has
-// sung text between square timestamps. Keep ordinary LRC on its own path.
+// 连续起始时间戳表示 LRC 重复行，EsLyric 则在方括号时间戳间有唱词，普通 LRC 单独处理。
 export function musicNotation(raw: string) {
   if (/^\[Lyricify Quick Export\]/im.test(raw) || /^\[lyrics:\s*format@Lyricify Syllable/im.test(raw))
     return 'lqe'
@@ -35,8 +34,7 @@ const valid = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 2 ** 32 - 1
 type Syllable = LyricLine['words'][number] & { romanWord?: string; ruby?: { word: string }[] }
 
-// AMLL timestamps are absolute milliseconds. Rebuild the small set of fields
-// the player understands instead of forwarding provider objects through IPC.
+// AMLL 使用绝对毫秒，仅重建播放器理解的字段，禁止通过 IPC 透传来源对象。
 function voice(row: LyricLine, lineOnly: boolean) {
   if (!Array.isArray(row?.words)) return
   const words: Word[] = [],
@@ -77,7 +75,7 @@ function voice(row: LyricLine, lineOnly: boolean) {
   const roman = clean(row.romanLyric).trim()
   if (romanWords.length) {
     line.romanWords = romanWords
-    // Word runs must reconstruct the string used by highlighted lyric views.
+    // 逐字片段拼接后须还原高亮歌词视图使用的字符串。
     romanWords.forEach((word, i) => {
       if (i) word.text = ' ' + word.text
     })
@@ -94,8 +92,7 @@ function fromLines(rows: LyricLine[], lineOnly = false): LyricsData {
     const line = voice(row, lineOnly)
     if (!line) continue
     duet ||= line.side === 'end'
-    // AMLL places a backing part immediately after its lead, including
-    // pickups that start earlier. Attach before sorting on start time.
+    // AMLL 将伴唱紧跟主唱存放，即使伴唱先起，也应先关联再按起点排序。
     if (row.isBG === true) {
       const lead = voices.at(-1)
       if (lead) (lead.backing ??= []).push(line)
@@ -145,7 +142,7 @@ function fromLines(rows: LyricLine[], lineOnly = false): LyricsData {
 }
 
 export function amllJson(raw: string) {
-  // Avoid treating second-based subtitle arrays or Li Zhi's lines as AMLL.
+  // 避免将以秒计时的字幕数组或荔枝文本误判为 AMLL。
   const data = JSON.parse(raw)
   const rows = Array.isArray(data)
     ? data

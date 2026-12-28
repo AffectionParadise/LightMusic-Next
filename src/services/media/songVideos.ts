@@ -26,7 +26,7 @@ function qqMv(t: Row) {
   )
 }
 
-// QQ's per-song feed can be empty even when the track explicitly lists an official MV.
+// 即使曲目明确列有官方 MV，QQ 的单曲视频流也可能为空。
 async function qqVideos(id: string, signal: AbortSignal) {
   const { songid, track } = await qqSongDetail(id, signal)
   const data = await qqRequest(

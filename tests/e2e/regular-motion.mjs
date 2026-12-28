@@ -85,8 +85,7 @@ try {
   await click('继续预览')
   await w.waitForTimeout(400)
   assert.notEqual(await preview(), paused)
-  // Follow the same visible phrase while the example clock wraps. The
-  // previous and next lines should also keep their current screen positions.
+  // 示例时钟循环时跟踪同一句可见歌词。前后两行也应保持屏幕位置。
   const seam = await words.evaluate(async el => {
     const until = performance.now() + 22000
     let last

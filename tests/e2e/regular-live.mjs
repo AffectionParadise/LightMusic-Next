@@ -148,7 +148,7 @@ async function measure(ms) {
   }, ms)
 }
 
-// Capture only presentation and timing metadata. Never log text or paths.
+// 只采集呈现和计时元数据，日志不得记录文字或路径。
 const appearance = list => list.evaluate(el => {
   const root = el.closest('.words')
   const css = getComputedStyle(el)
@@ -197,7 +197,7 @@ async function inspect({ id, target, start, next }) {
   }
   await seek(target.startTime)
   await preview.locator('.line.now [data-voice=lead] > div[data-track=sub]').first().waitFor()
-  // Verify the fallback then bring back the original to observe its long notes.
+  // 先验证回退，再恢复原版观察长音。
   await row('lyricHideOriginal').getByRole('switch').click()
   const expected = await adjustRegular(w, panel)
   await seek(target.startTime)
@@ -266,8 +266,7 @@ async function inspect({ id, target, start, next }) {
   assert.ok(depth.mask.includes(expected.fadeTop + '%') && depth.mask.includes(100 - expected.fadeBottom + '%'))
   assert.equal(depth.feather, expected.feather / 100 + 'em')
   assert.ok(depth.contrast.includes(expected.contrast + '%'))
-  // Compare the same source word at two thresholds. Disabling motion
-  // amplitudes must leave its time-based sweep intact.
+  // 在两个阈值下比较同一原词。禁用动作幅度后仍应保留按时间推进的扫色。
   await set({ regularLook: { ...expected, sustain: 3000, soft: false, lift: 0, halo: 0, magnify: 0 } })
   await seek(target.startTime + 0.2)
   await w.waitForTimeout(350)
@@ -296,8 +295,7 @@ async function inspect({ id, target, start, next }) {
   await supplemental(expected)
 }
 
-// A separate, authored timing fixture exercises tags absent from the local
-// library. openLyrics is session-only and never replaces the song's sidecar.
+// 另编定时样本覆盖本地库缺少的标签。openLyrics 仅对本次会话有效，不覆盖同名歌词文件。
 async function supplemental(expected) {
   const file = join(profile.path, 'labels.ttml')
   const cue = (from, to, value, roman = '') =>
@@ -345,8 +343,7 @@ async function sampleTracks(ids) {
     await seek(start)
     await player.locator('.line.now').first().waitFor()
     await w.waitForTimeout(300)
-    // The inspector needs both a visible translation and a following
-    // transition. Pick a note between the two threshold settings.
+    // 检查器需要可见译文和随后的过渡，选取介于两个阈值之间的音符。
     for (const [index, line] of s.lines.entries()) {
       const next = s.lines[index + 1]?.time
       if (!line.sub || line.side || !next || next > s.duration - 4) continue

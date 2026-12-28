@@ -32,8 +32,7 @@ export function serverEdits(read: Read, owner: string) {
     return playlist
   }
   async function write(method: string, params: Record<string, string>) {
-    // Do not retry a mutation on disconnect. Read the resulting collection
-    // again instead of treating the HTTP status as a successful write.
+    // 断线时不重试写入，重新读取集合核实结果，不能仅按 HTTP 状态认定成功。
     try { await read(method, params) } catch (error) {
       if (error instanceof Error && error.message === 'auth') throw error
       throw Error('uncertain')

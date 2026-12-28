@@ -1,4 +1,4 @@
-// Run on a built app, without accessing a user profile or external media.
+// 运行构建后的应用，不访问用户资料或外部媒体。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,7 +60,7 @@ async function checkWindows(app, ids) {
     } while (Date.now() < deadline)
     assert.fail('No matching playback or window state')
   }
-  // Keep forced collection isolated from the natural memory curve.
+  // 将强制回收与自然内存曲线分开。
   const cdp = process.argv.includes('--gc') ? await page.context().newCDPSession(page) : undefined
   const sample = async (stage, n) => {
     if (cdp && (stage === 'start' || stage === 'end' ||

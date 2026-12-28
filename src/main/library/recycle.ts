@@ -85,7 +85,7 @@ export async function recycle(lib: Library, ids: string[]) {
       s.tracks[id].missing = true
       trackChanged(s, id)
     } catch {
-      /* Retain inaccessible items in their original lists. */
+      /* 不可访问的条目仍留在原列表中。 */
     }
   }
   const lyricResult = await companions.trash(answer, moved)

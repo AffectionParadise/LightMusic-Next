@@ -1,5 +1,5 @@
 import type { Track } from './model'
-// A conservative local group. Do not combine different artists by title alone.
+// 本地谨慎分组，禁止仅凭同名标题合并不同艺人。
 export function albumMembers(t: Track, library: Record<string, Track>) {
   if (!t.artist?.trim() || !t.album?.trim() || t.video || t.source || t.missing) return []
   const members = Object.values(library).filter(

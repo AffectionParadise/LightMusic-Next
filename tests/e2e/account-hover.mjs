@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-// Signed-in renderer, isolated library and local IPC responses only.
+// 仅使用已登录的渲染进程、隔离曲库和本地 IPC 响应。
 const sources = {
   NC: ['playlists', 'videos', 'likes', 'counts'],
   KG: ['playlists', 'videos'],
@@ -305,8 +305,7 @@ try {
     await w.getByLabel('推荐音源', { exact: true }).selectOption('ALL')
     await chooser(w.locator('.recommendation-link'))
   })
-  // Account-only playlists can open the track list or dispatch a directory
-  // command directly. Record the latter without starting a real player.
+  // 账号专属歌单可打开曲目列表或直接发出目录命令。后者只记录，不启动真实播放器。
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('command')
     ipcMain.handle('command', (_, command) => {
@@ -322,7 +321,7 @@ try {
       await nav.click()
       await panel.locator('.account-heading .account-avatar').waitFor()
       const session = panel.locator('.account-session-toggle')
-      // Website-only accounts enter the session panel directly.
+      // 仅支持网站的账号直接进入会话面板。
       if ((await session.getAttribute('aria-expanded')) === 'true') {
         await session.click()
         await panel.locator('.account-session').waitFor({ state: 'hidden' })

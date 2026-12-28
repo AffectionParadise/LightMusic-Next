@@ -26,7 +26,7 @@ export function performers(t: Track) {
 }
 export function releaseKey(t: Track) {
   if (t.libraryGroup?.album) return groupKey(t.libraryGroup.album.id)
-  // Untagged music belongs to its own folder. Never merge unrelated "unknown" albums.
+  // 无标签音乐按所在文件夹归类，避免合并无关的未知专辑。
   return t.album
     ? JSON.stringify([
         normalized(t.album),

@@ -2,11 +2,9 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { gpuChoices } from '../../shared/graphics'
 
-// Chromium selects its adapter before Library is constructed. Mirror just this
-// setting beside the profile instead of parsing the entire library twice.
+// Chromium 在构造 Library 前选择适配器。仅在资料目录旁镜像此设置，避免两次解析整个曲库。
 const switches = { 'high-performance': 'force_high_performance_gpu', 'low-power': 'force_low_power_gpu' }
-// Keep diagnostic payloads, driver details and inactive adapters in the main
-// process. A saved power class is not evidence of an active graphics device.
+// 诊断数据、驱动详情和非活动适配器留在主进程，已存功耗档位不能证明当前使用的显卡。
 export function activeAdapter(info: unknown) {
   const devices = (info as { gpuDevice?: unknown })?.gpuDevice
   if (!Array.isArray(devices)) return ''
@@ -21,8 +19,7 @@ export function activeAdapter(info: unknown) {
   return ids.map(v => '0x' + v.toString(16).padStart(4,'0')).join(' · ')
 }
 
-// The complete query can stall rendering on Windows. Only ask on request,
-// and reuse an in-flight or successful read until the GPU process exits.
+// Windows 完整查询可能阻塞渲染。按需查询，在 GPU 进程退出前复用进行中或已成功的读取。
 export function adapterReader(read: () => Promise<unknown>) {
   let pending: Promise<string> | undefined
   return {
@@ -51,7 +48,7 @@ export function gpuStartup(
       const value = readFileSync(file, 'utf8').trim()
       if (gpuChoices.includes(value)) stored = value
     } catch {
-      /* New profile or unavailable startup cache. */
+      /* 新资料或启动缓存不可用。 */
     }
   }
   const explicit = Object.entries(switches).find(([, name]) => command.hasSwitch(name))

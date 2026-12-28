@@ -1,5 +1,4 @@
-// Exercise real Vite glob resolution with provider directories physically absent.
-// Nothing in the working source tree is renamed or edited.
+// 在来源目录实际缺失时验证真实 Vite 通配解析，不重命名或编辑当前源码树。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, cpSync, rmSync, realpathSync } from 'node:fs'
 import { join, resolve, dirname, basename } from 'node:path'

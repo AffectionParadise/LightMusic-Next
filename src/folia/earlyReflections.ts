@@ -1,8 +1,7 @@
-// First-order reflections for the bundled cinema's axis-aligned acoustic
-// mesh. Send delays and relative levels only, never decoded audio.
+// 为内置影院的轴对齐声学网格计算一次反射，仅传延迟和相对电平，不传解码音频。
 type Vec = [number,number,number]
 type Mesh = {positions:Float32Array;indices:Uint32Array;materials:string[];triangleMaterials:Uint16Array}
-export type RoomPath = [number,number] // excess seconds, gain
+export type RoomPath = [number,number] // 额外延迟（秒）、增益
 export type Reflections = [RoomPath[],RoomPath[]]
 const factors:Record<string,number>={
   wood:.64,carpet:.32,'ceiling-absorber':.25,'wall-absorber':.2,

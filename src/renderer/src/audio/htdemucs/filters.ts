@@ -10,8 +10,7 @@ export type NeuralRequest = {
 }
 export type NeuralPair = [Float32Array, Float32Array]
 
-// Smooth source power over a short Hann window. Feed ratios (rather than
-// fixed-phase PCM) to the live time-stretched decks, preserving their phase.
+// 短汉宁窗平滑源功率，向实时变速播放台传递比例以保留各自相位。
 function powers(channels: Float32Array[][], pos: number) {
   const result = channels.map(() => new Float32Array(513))
   const fft = spectrum(1024)
@@ -27,8 +26,7 @@ function activity(bins: Float32Array[]) {
   return energy[3] / (energy.reduce((x, y) => x + y, 0) + 1e-6)
 }
 
-// Real cepstrum -> causal minimum-phase FIR. Unity maps to an impulse,
-// avoiding an extra STFT buffer delay when a transition starts or ends.
+// 从实倒谱构造因果最小相位 FIR。单位增益对应脉冲，避免过渡首尾增加一帧短时傅里叶变换延迟。
 const taps = 128
 function minimumPhase(logGain: Float32Array, out: Float32Array, offset: number) {
   const n = logGain.length,
@@ -67,7 +65,7 @@ export function compileStems(req: NeuralRequest, audio: Float32Array[][][]) {
         let sum = 1e-7,
           removed = 0,
           vocal = 0
-        // A small neighbourhood reduces musical noise and tolerates decoder jitter.
+        // 小邻域可减轻音乐噪声并容忍解码抖动。
         for (let j = Math.max(0, center - 2); j <= Math.min(512, center + 2); j++)
           for (let s = 0; s < 4; s++) {
             const e = amounts[side][s][j] * (3 - Math.abs(center - j))
@@ -75,7 +73,7 @@ export function compileStems(req: NeuralRequest, audio: Float32Array[][][]) {
             if (s === 3) vocal += e
             else removed += cut[s] * e
           }
-        // A low-confidence voice estimate in a drum or backing bin is often bleed.
+        // 鼓或伴奏频点中置信度低的人声估计常来自串音。
         removed += cut[3] * vocal * clamp((vocal / sum - 0.22) / 0.5, 0, 1)
         energy += sum - 1e-7
         logGain[k] = logGain[(512 - k) % 512] = Math.log(1 - (active * removed) / sum)

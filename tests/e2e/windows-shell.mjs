@@ -1,5 +1,4 @@
-// Explicit, interactive Windows test only. Never invoked by the offline suite.
-// Run from the build root after compiling tests/helpers/display-fixture.cpp.
+// 仅显式交互式 Windows 测试，离线套件不调用。编译 tests/helpers/display-fixture.cpp 后从构建根目录运行。
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
@@ -142,8 +141,7 @@ function hit(x, y) {
   buffer.writeInt32LE(y, 4)
   return root(at(buffer.readBigInt64LE()), 2)
 }
-// Click only the blank client area of the test program. Never click a
-// foreign window or an unknown control, even if the desktop changed.
+// 只点测试程序客户区的空白处。即使桌面发生变化，也禁止点击其他窗口或未知控件。
 async function selectHelper(h) {
   assert.ok([...helpers].some((helper) => helper.hwnd === h && helper.owns()) && !isMin(h))
   const old = pos()
@@ -170,11 +168,10 @@ async function selectHelper(h) {
   }
 }
 const present = async (h) => {
-  // A shell overlay or a DXGI interruption can minimize the fixture.
-  // Never move the pointer to Windows' minimized-window sentinel.
+  // 系统浮层或 DXGI 中断可能让样本最小化。禁止将指针移到 Windows 最小化窗口的哨兵坐标。
   assert.ok([...helpers].some((helper) => helper.hwnd === h && helper.owns()))
   if (isMin(h)) {
-    showWindow(h, 9) // SW_RESTORE
+    showWindow(h, 9) // SW_RESTORE 还原窗口。
     await until('test window restored', () => !isMin(h))
   }
   if (!same(fg(), h)) {
@@ -247,7 +244,7 @@ async function cleanup() {
         'Refuse to close an unverified desktop'
       )
       if (process.argv.includes('--check-minimized-cleanup') && station.owns()) {
-        showWindow(station.hwnd, 6) // SW_MINIMIZE
+        showWindow(station.hwnd, 6) // SW_MINIMIZE 最小化窗口。
         await until('minimized witness', () => isMin(station.hwnd))
       }
       await present(station.hwnd)
@@ -359,8 +356,7 @@ async function exercise() {
     for (const k of playerRoles())
       if (state(k).endsWith('/other')) console.log('obstruction', k, obstruction(ids[k]))
   }
-  // Check transient covers between checkpoints too. Only emit the category
-  // on a new hit. Do not retain identities of other applications.
+  // 检查点间也要检测短暂遮挡。仅在新命中时输出类别，不保存其他应用身份。
   let lastCover, since, observation
   const sampleCover = (h, top, sustained) => {
     const [l, t, r, b] = box(h)
@@ -547,7 +543,7 @@ async function exercise() {
       'Alt+Tab dismissed menu',
       changes(samples, 'front')
     )
-    // Emulate an activation request which loses the foreground to another program.
+    // 模拟激活请求发出后前台被其他程序抢走。
     await present(station.hwnd)
     await app.evaluate(() => globalThis.trayFixture.emit('right-click', {}))
     await delay(400)
@@ -658,8 +654,7 @@ async function exercise() {
     )
     await main.getByRole('button', { name: '暂停', exact: true }).first().click()
     await create('pip', () => main.locator('.video-pip-trigger').click(), '.pip-player')
-    // Keep the other surfaces on their initial monitor when testing an
-    // exclusive swap chain on a secondary output.
+    // 在副输出上测试独占交换链时，其他界面留在初始显示器上。
     const [x, y, r, b] = displayOf(station.hwnd)
     if (String(displayOf(ids.pip)) !== String([x, y, r, b])) {
       const dest = await app.evaluate(

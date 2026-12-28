@@ -7,8 +7,7 @@ import {
   type VerifiedQuality
 } from '../shared/quality'
 
-// Providers can skip tiers or silently downgrade. Check every distinct request,
-// keep one replayable request per observed tier and prefer its native request.
+// 来源可跳档或静默降级。逐个核对不同请求，每个实测档保留一个可重放请求，优先原档请求。
 export async function inspectSourceQuality(
   source: string | undefined,
   signal: AbortSignal,
@@ -27,8 +26,7 @@ export async function inspectSourceQuality(
         if (attempt.aborted) continue
         const tier = deliveredLevel(label)
         if (tier === undefined) {
-          // A playable stream without a measurable tier may still be switched
-          // to, but cannot be advertised as a particular quality.
+          // 可播但档位无法测量的流允许切换，不能标为特定音质。
           unknown ??= { level, label: label || '—' }
           continue
         }
@@ -40,7 +38,7 @@ export async function inspectSourceQuality(
         )
           found.set(tier, { level, tier, label })
       } catch {
-        // Failure at one level says nothing about the remaining renditions.
+        // 某档失败不代表其余档位也失败。
       }
     }
   }

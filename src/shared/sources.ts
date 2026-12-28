@@ -20,7 +20,7 @@ export const channels = {
   QS: '汽水音乐'
 }
 
-// Persisted Java IDs use this order even in builds with a subset of providers.
+// 即使构建只包含部分来源，持久化的 Java ID 也沿用此顺序。
 export type SourceId = keyof typeof channels
 export type SourceManifest = {
   group: 'song' | 'program' | 'other'
@@ -33,7 +33,7 @@ export type SourceManifest = {
 }
 const stableIds = Object.keys(channels) as SourceId[]
 export const sourceIndex = (id: string) => stableIds.indexOf(id as SourceId)
-// Only plain data may enter the renderer. Network code remains in the main process.
+// 仅向渲染进程发送纯数据，网络逻辑留在主进程。
 const manifests = import.meta.glob<SourceManifest>('../services/sources/*/manifest.ts', {
   eager: true,
   import: 'default'
@@ -49,11 +49,11 @@ const group = (name: SourceManifest['group']) =>
 export const songChannels = group('song')
 export const programOnly = group('program')
 export const otherChannels = group('other')
-// The Java preferences store an index in this original five-entry table.
+// Java 偏好中保存原始五项表的索引。
 export const videoHeights = [240, 480, 720, 1080, 1440]
 export const videoLimits = [240, 360, 480, 720, 1080, 1440, 2160]
 export const firstParty: string[] = installedSources.filter((id) => sourceManifest(id)?.playable)
-// Availability is determined by the media request for the selected recording.
+// 可用性由所选录音的实际媒体请求决定。
 export function canAttemptPlayback(track?: Pick<import('./model').Track, 'source' | 'album'>) {
   return (
     !!track &&

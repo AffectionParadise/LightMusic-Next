@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { checkLyricSweep } from './lyric-viewport.mjs'
 
-// Historical native PTS, with no lyrics, audio or assumption of a client build.
+// 历史原生 PTS，不含歌词或音频，不依赖特定客户端构建。
 const samples = readFileSync('docs/reports/data/lyrics-native-frames.csv', 'utf8')
   .trim().split(/\r?\n/).slice(1).map(line => line.split(','))
 const trace = (section, values) => {
@@ -25,7 +25,7 @@ export async function measureWave(list, section) {
     const previous = tracks.map(a => a.currentTime)
     for (const track of tracks) track.pause()
     function position(t) {
-      // The second singer starts focusing before the scroll handoff.
+      // 第二位歌手在滚动交接前开始聚焦。
       tracks.forEach((track, i) => {
         track.currentTime = Math.max(0, t + previous[i] - previous[0])
       })
@@ -74,7 +74,7 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   }, resolve('tests/fixtures/lyric-motion.ttml'))
   await send({ type: 'openLyrics' })
   await list.getByText('A shadow on the slope').waitFor()
-  // The historical recording is portrait. Exercise the same phrase in both layouts.
+  // 历史录制为竖屏，在两种布局下验证同一句。
   const initial = await resize([740, 550])
   await seek(1.1)
   await settle()

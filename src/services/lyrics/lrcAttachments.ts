@@ -12,8 +12,7 @@ export function separateLanguages(a: string, b: string) {
   return script(a) * script(b) === 2
 }
 
-// A second square tag normally repeats the line. Only treat it as a word
-// onset when another timestamp follows actual sung text.
+// 第二个方括号标签通常表示重复行，仅当真实唱词后另有时间戳才视为词起点。
 export function normalizeClocks(raw: string) {
   return normalizeLyricTags(raw)
     .replace(

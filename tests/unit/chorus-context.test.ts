@@ -45,8 +45,7 @@ describe('compare the interior and the exterior of a musical phrase', () => {
     const detect = (valid = true) => earlierTake(170, 224, 150, moving, entry, exit, () => valid)
     expect(detect()).toBeUndefined()
     entry[54] = 1
-    // The matching pattern could extend into an instrumental loop.
-    // Independently require a release at the end of this performance.
+    // 匹配模式可能延伸到器乐循环，须独立要求本次演唱结尾出现释放。
     expect(detect()).toBeUndefined()
     exit[108] = 0.5
     expect(detect()).toEqual({ start: 27, end: 54 })

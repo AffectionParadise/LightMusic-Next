@@ -1,5 +1,5 @@
 import { type Entry, Order } from './queue'
-// Only successful playback or a new user selection ends the current failed run.
+// 仅播放成功或用户重新选择才结束连续失败。
 export class Failures {
   private failed = new Set<string>()
   reset() {

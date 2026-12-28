@@ -92,8 +92,7 @@ try {
     report.probes.push(probe)
   }
   if (process.argv.includes('--samples')) {
-    // Fixed IDs from the 2026-12-17 catalogue. Exercise both quality orders on
-    // the same episodes even when the ranking changes. Do not save signed URLs.
+    // 固定采用 2026-12-17 目录 ID。即使排名改变也在相同节目上测试两种音质顺序，不保存签名网址。
     report.samples = []
     for (const id of [
       3326856, 984899, 1032953, 144796, 11326256, 4010182, 80180, 224805, 5911789, 6733589, 6733630,
@@ -112,7 +111,7 @@ try {
           } catch (error) {
             row[quality] = reason(error)
           }
-          // The resolver tries both candidate URLs before reporting protection.
+          // 解析器先尝试两个候选网址，再报告受保护状态。
           if (row[quality] === 'protected' || row[quality] === 'programme-access') break
         }
       } catch (error) {

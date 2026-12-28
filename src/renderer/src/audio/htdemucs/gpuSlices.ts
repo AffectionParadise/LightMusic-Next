@@ -1,65 +1,49 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Folia 20381e2ad5faa65f5effd6419c918ab10c8d1761 · src/services/analysis/gpuSlices.ts
+// 移植自 Folia 20381e2ad5faa65f5effd6419c918ab10c8d1761 · src/services/analysis/gpuSlices.ts
 /// <reference types="@webgpu/types" />
 
-// src/services/analysis/gpuSlices.ts
-// How the WebGPU analysis runtimes (htdemucsWgsl, beatThisWgsl, percussive) cut a run into slices
-// and hand them to the GPU, shared so the three pace alike.
-//
-// The GPU only switches work between command buffers, so a run is cut into several submits to let
-// the visualizer's frames in between. Two things went wrong with cutting by what a submit took from
-// submit to done (the 'auto' slicing this replaces): on Windows (Dawn on D3D12) that round trip is
-// not the GPU's time but mostly the wait for the GPU process to look - about 3 ms a submit with an
-// idle GPU, and 2-4 whole frames (17-25 ms at 120 Hz) while it is busy presenting the visualizer -
-// so every stage looked too long, got cut one dispatch per submit, and a 3.9 s htdemucs segment
-// took 3-16 s instead of ~0.1 s (a user's 2026-11-14 log, reproduced on an RTX 5070 Ti). On an M4
-// the round trip is cheap and the same rule behaved.
-//
-// So here a slice is cut by GPU time measured with timestamp queries (each runtime profiles its
-// dispatches on its first runs, `DispatchCosts`), never by the round trip; and the next slice is
-// let go when the last one is done or the next display frame comes, whichever is first, with up to
-// `inFlight` slices queued (`createSliceQueue`). Where completions come back promptly that is one
-// slice at a time, as before; where they come back late the queue keeps the GPU fed instead of
-// waiting frames for each. Results are the same whatever the cut: same dispatches, same order.
+// 统一三种 WebGPU 分析任务的分片节奏。GPU 只能在命令缓冲区之间切换，拆分提交才能穿插可视化帧。
+// 旧算法按提交至完成的往返时间切片。在 Windows 的 Dawn 与 D3D12 下，
+// 该值主要反映 GPU 进程响应等待，空闲时约 3 毫秒，120 Hz 显示忙时约 17 至 25 毫秒，
+// 导致每片仅一次调度。2026 年 11 月 14 日的用户日志和 RTX 5070 Ti 复现显示，
+// 3.9 秒的片段耗时从约 0.1 秒增至 3 至 16 秒，M4 上则正常。
+// 改用 DispatchCosts 根据首轮时间戳估算 GPU 成本。上一片完成或下一帧到来即可提交，
+// 队列上限为 inFlight。回调及时则逐片执行，回调滞后时也能保持 GPU 忙碌。分片不改变调度顺序和结果。
 
 export interface SlicePacing {
-    /** The GPU time a slice is cut to, ms, by the measured costs of its dispatches. */
+    /** 按调度实测成本确定的每片 GPU 时间预算，单位为毫秒。 */
     sliceMs: number;
-    /** Slices queued on the GPU at once; 1 waits for each before the next is submitted. */
+    /** 同时排队的分片数，设为 1 时逐片等待。 */
     inFlight: number;
-    /** Resolves at the next display frame: with inFlight > 1 a slice is let go at it too. */
+    /** 下一显示帧到来时完成，允许多片在途时也可提交新片。 */
     frame?: () => Promise<void>;
 }
 
-/** The submit side of a GPUQueue, all a slice queue needs (and all a unit test has to fake). */
+/** 分片队列仅依赖 GPUQueue 的提交接口，测试也只需模拟此部分。 */
 export interface SubmitQueue {
     submit(commandBuffers: Iterable<GPUCommandBuffer>): void;
     onSubmittedWorkDone(): Promise<void>;
 }
 
 export interface SliceQueue {
-    /** Submits one slice; resolves when the next may be recorded, or with `last` when every slice is done. */
+    /** 提交一片，允许记录下一片时返回。末片须等全部完成。 */
     submit(commands: GPUCommandBuffer, last?: boolean): Promise<void>;
-    /** Slices submitted so far. */
+    /** 已提交的分片数。 */
     readonly slices: number;
-    /** Time spent waiting in `submit`, ms. */
+    /** 提交时累计等待的毫秒数。 */
     readonly waitedMs: number;
-    /** Each slice's submit-to-done time, ms, in order of completion. */
+    /** 按完成顺序记录每片的往返耗时，单位为毫秒。 */
     readonly roundTrips: readonly number[];
 }
 
-/** One slice at a time, each waited for: what a run without pacing does. */
+/** 未启用节奏控制时逐片提交并等待。 */
 export const SERIAL_PACING: SlicePacing = { sliceMs: Infinity, inFlight: 1 };
-/** A paced run's pacing when none is given: quarter-frame slices at 120 Hz, one at a time. */
+/** 默认按 120 Hz 下四分之一帧的时长逐片执行。 */
 export const DEFAULT_PACING: SlicePacing = { sliceMs: 2, inFlight: 1 };
-/** A timestamp query set holds at most this many queries (WebGPU's limit): two a profiled dispatch. */
+/** WebGPU 单个查询集的容量上限，每次调度测量占两项。 */
 export const MAX_TIMESTAMP_QUERIES = 4096;
 
-/**
- * Submits slices under `pacing`: with inFlight 1 each is waited for before the next; above that the
- * next is let go once the last is done or the next frame comes, while no more than inFlight are on
- * the GPU. A `last` slice waits for all of them.
- */
+/** 按配置提交。并发为一时逐片等待，否则上一片完成或新帧到达即可继续，但不能超过并发上限，末片等待所有任务完成。 */
 export const createSliceQueue = (queue: SubmitQueue, pacing: SlicePacing = SERIAL_PACING): SliceQueue => {
     const inFlight = Math.max(1, Math.floor(pacing.inFlight));
     const pending: Promise<void>[] = [];
@@ -77,7 +61,7 @@ export const createSliceQueue = (queue: SubmitQueue, pacing: SlicePacing = SERIA
                 unfinished -= 1;
                 roundTrips.push(performance.now() - started);
             });
-            // A slice nobody awaits any more (the run threw) must not end as an unhandled rejection.
+            // 运行抛错后无人等待的分片也须处理拒绝。
             done.catch(() => undefined);
             pending.push(done);
             try {
@@ -98,11 +82,7 @@ export const createSliceQueue = (queue: SubmitQueue, pacing: SlicePacing = SERIA
     };
 };
 
-/**
- * The dispatches a new slice starts at: walking the costs in order, a slice is closed before the
- * dispatch that would take it past `sliceMs`. A dispatch longer than that is a slice of its own -
- * only splitting the kernel would get under it.
- */
+/** 按顺序累加成本，在下一调度将超过预算时切片。单次调度超限则独占一片，继续细分需拆分内核。 */
 export const planCuts = (costs: ArrayLike<number>, sliceMs: number): Set<number> => {
     const cuts = new Set<number>();
     let sum = 0;
@@ -117,17 +97,14 @@ export const planCuts = (costs: ArrayLike<number>, sliceMs: number): Set<number>
     return cuts;
 };
 
-/** How many profiled runs a cost table averages; it is used from the first on. */
+/** 参与成本均值计算的运行次数，首轮后即可使用。 */
 const PROFILE_RUNS = 2;
 
 /**
- * One graph's GPU time per dispatch, from timestamp queries over its first PROFILE_RUNS runs
- * (averaged: Chromium quantises timestamps to 100 µs, so a minimum would read low). The first run
- * is cut at its stage boundaries and profiled; from the second on the table cuts, the second still
- * profiled into the average. A first table that comes back empty or broken (a driver answering
- * zeros) is given up on: the graph then stays cut at its stage boundaries. A broken later run is
- * dropped and the table kept. Runtimes keep one per graph and device (not per model instance), so a
- * model released while idle and loaded again is not profiled again.
+ * 按计算图统计前 PROFILE_RUNS 轮每次调度的 GPU 均值。
+ * Chromium 将时间戳量化到 100 微秒，取最小值会低估。首轮按阶段切片，第二轮起按表切片并继续采样。
+ * 首轮数据缺失或驱动返回全零时永久按阶段切片，后续异常只丢弃当轮。按设备和计算图缓存，
+ * 模型空闲释放后重新加载无需再测。
  */
 export class DispatchCosts {
     private sums: Float64Array | null = null;
@@ -137,23 +114,23 @@ export class DispatchCosts {
 
     constructor(private readonly dispatches: number) {}
 
-    /** Whether the next run should be profiled. */
+    /** 下轮是否采样。 */
     get wanted(): boolean {
         return !this.broken && this.runs < PROFILE_RUNS;
     }
 
-    /** The averaged costs once ready (after one profiled run), else null. */
+    /** 首轮采样后的平均成本，未就绪时为空。 */
     get costs(): Float64Array | null {
         if (this.broken || this.runs === 0 || !this.sums) return null;
         return this.sums.map(sum => sum / this.runs);
     }
 
-    /** Whether this graph will never get a table (timestamps unusable): cut at stage boundaries for good. */
+    /** 时间戳不可用时永久按阶段边界切片。 */
     get unusable(): boolean {
         return this.broken;
     }
 
-    /** One profiled run's durations, ms per dispatch in order. */
+    /** 按调度顺序记录单轮耗时，单位为毫秒。 */
     record(durations: ArrayLike<number>): void {
         if (this.broken || this.runs >= PROFILE_RUNS) return;
         let total = 0;
@@ -173,12 +150,12 @@ export class DispatchCosts {
         this.cuts = null;
     }
 
-    /** Marks the table unusable, for a device without timestamp-query (or a graph past its query limit). */
+    /** 设备不支持时间戳查询或计算图超限时标记成本表不可用。 */
     giveUp(): void {
         this.broken = true;
     }
 
-    /** The dispatches a slice starts at for `sliceMs`, or null while there is no table. */
+    /** 按时间预算计算各片起点，无成本表时返回空值。 */
     cutsFor(sliceMs: number): Set<number> | null {
         const costs = this.costs;
         if (!costs) return null;
@@ -187,43 +164,40 @@ export class DispatchCosts {
     }
 }
 
-/** Durations, ms, from a resolved timestamp query set written as begin/end pairs per dispatch. */
+/** 根据各调度成对的起止时间戳计算耗时，单位为毫秒。 */
 export const durationsFromTicks = (ticks: BigInt64Array, dispatches: number): Float64Array => {
     const durations = new Float64Array(dispatches);
     for (let index = 0; index < dispatches; index += 1) durations[index] = Number(ticks[index * 2 + 1] - ticks[index * 2]) / 1e6;
     return durations;
 };
 
-/** The median of some values, 0 for none. */
+/** 取中位数，空集返回零。 */
 export const median = (values: readonly number[]): number => {
     if (!values.length) return 0;
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[sorted.length >> 1];
 };
 
-/** What one paced run reports, for the caller's log. */
+/** 供调用方记录的单轮运行报告。 */
 export interface PacedRunStats {
     slices: number;
-    /** The slice size the pacing asks for, ms of GPU. */
+    /** 每片请求的 GPU 时长，单位为毫秒。 */
     sliceMs: number;
-    /** Whether this run was cut by the cost table (else at its stage boundaries). */
+    /** 本轮是否按成本表切片，否则按阶段边界切片。 */
     byCosts: boolean;
-    /** Slices this run kept queued at once: 1 when it was cut at its stage boundaries. */
+    /** 本轮同时排队的分片数，按阶段切片时为一。 */
     inFlight: number;
-    /** Slices a run cut by the cost table keeps queued at once (the pacing's). */
+    /** 按成本表切片时配置的并发数。 */
     pacedInFlight: number;
-    /** Median submit-to-done time of the run's slices, ms. */
+    /** 本轮分片往返耗时的中位数，单位为毫秒。 */
     roundTripMs: number;
-    /**
-     * With the run that completed a cost table: its dispatches, their summed and longest GPU time, and
-     * the slices a run is cut into at `sliceMs` from now on.
-     */
+    /** 成本表完成当轮记录调度次数、GPU 总耗时、最长耗时及按预算计算的后续分片数。 */
     costs?: { dispatches: number; totalMs: number; longestMs: number; slices: number };
-    /** Set when this run found the timestamps unusable. */
+    /** 本轮发现时间戳不可用时设置。 */
     noTimestamps?: boolean;
 }
 
-/** The cost summary a run reports when its table has just become ready, for slices of `sliceMs`. */
+/** 成本表刚就绪时按分片时间预算汇总成本。 */
 export const costSummary = (costs: Float64Array, sliceMs: number): NonNullable<PacedRunStats['costs']> => {
     let total = 0;
     let longest = 0;

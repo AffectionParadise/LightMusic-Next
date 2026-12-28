@@ -1,4 +1,4 @@
-// Exercise the real settings page, primary window and isolated Folia document.
+// 验证真实设置页、主窗口和隔离的 Folia 文档。
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -259,7 +259,7 @@ for (const restart of [false, true]) {
     const canvasWidth = () =>
       frame.evaluate(() => Math.max(...Array.from(document.querySelectorAll('canvas'), (e) => e.width)))
     const width = await canvasWidth()
-    // Observe the actual stage configuration, including changes while mounted.
+    // 观察舞台实际配置，含挂载期间的变化。
     await w.evaluate(() => {
       const post = MessagePort.prototype.postMessage
       window.restoreStageProbe = () => {

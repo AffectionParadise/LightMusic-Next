@@ -12,8 +12,7 @@ export const stageBackgrounds = ['host', 'common', 'latent', 'monet', 'nomand', 
 export const stageRows = ['current', 'translation', 'romanization']
 export const stageFollowers = ['next', 'translation', 'romanization']
 
-// An empty pool follows the installed catalogue, including future bundled effects.
-// A nonempty pool is an explicit selection and may contain just one effect.
+// 空池跟随已安装目录并自动纳入未来内置效果，非空池按明确选择执行，允许仅一项。
 const displayBase = {
   pool: [] as string[],
   backgrounds: {} as Record<string, Record<string, string | number | boolean>>,
@@ -121,8 +120,7 @@ export function validFoliaDisplay(value: unknown): value is FoliaDisplay {
     data.subtitleScale >= 0.5 && data.subtitleScale <= 2
 }
 
-// Repeated Next rows advance through the song. Repeating a language instead
-// would make the renderer silently drop a row. Keep imported layouts readable.
+// 重复 Next 行会继续推进歌曲，重复语言则可能让渲染器静默丢行，须保持导入布局可读。
 export function changeStageRow(layout: string, index: number, value: string) {
   const rows = layout.split('+')
   if (index < 0 || index > rows.length || index > 2) return layout
@@ -140,7 +138,7 @@ export function changeStageRow(layout: string, index: number, value: string) {
   return validStageRows(next) ? next : layout
 }
 
-// The player, wallpaper and OBS follow mode must agree on combined vs separate tracks.
+// 播放器、壁纸和 OBS 跟随模式必须统一分轨或合轨设置。
 export function stageTracks(p: Pick<Prefs, 'foliaDisplay' | 'romaji' | 'translation' | 'furigana' | 'style'>, lines: Line[]) {
   const { rows, content } = p.foliaDisplay
   const explicit = rows !== 'auto' || content !== 'auto'

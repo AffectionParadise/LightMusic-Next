@@ -4,8 +4,7 @@ import type { Frame } from './chorus'
 
 type Rows = LyricPlan['rows']
 
-// Two word-timed renditions of similar duration with a real gap after
-// the first. Require a common held phrase or a separate final line.
+// 两段逐字演唱时长相近、首段后确有间隔时，还须有共同延长句或独立末行。
 export function sungRelease(rows: Rows, pair: Pick<SongSection, 'end'>[]) {
   const [a, b] = pair.map((p) => rows.findIndex((l) => l.timed && Math.abs(l.sungUntil - p.end!) < 0.03))
   if (a < 1 || b <= a || !rows[a + 1] || rows[a + 1].start - rows[a].sungUntil < 5) return false
@@ -17,9 +16,7 @@ export function sungRelease(rows: Rows, pair: Pick<SongSection, 'end'>[]) {
   )
 }
 
-// A new drum pattern can move the timing maximum across an entire
-// word-timed line. Treat agreement between separate vocal takes as a
-// constraint only if the neighbouring line or a rest disambiguates it.
+// 鼓型变化可使最优时间偏移整行。仅在邻行或停顿能消除歧义时，才用独立人声的一致性约束定位。
 export function confirmWords(
   frames: (Frame | undefined)[],
   rows: Rows,
@@ -66,8 +63,7 @@ export function confirmWords(
     return total / 6
   }
   if (tail.timed) {
-    // A long break after a mixed line/word transcript can place
-    // its final tag beyond the release heard in a different take.
+    // 行与逐字计时混用后接长间隔时，末句可能超出另一段的实际收音点。
     if (
       Math.abs(x.start - a.start) < 1 &&
       Math.abs(y.start - b.start) > 12 &&
@@ -80,8 +76,7 @@ export function confirmWords(
       lift(a.end + 2) < -6
     )
       end = x.end
-    // A held note can dip before the actual release. Require the word
-    // times and the two independent acoustic edges to coincide.
+    // 持续音可在实际收音前变弱，须逐字时间与两个独立声学边缘吻合。
     if (
       a.end - end > 1.5 &&
       Math.abs(x.end - a.end) < 1 &&
@@ -92,7 +87,7 @@ export function confirmWords(
       )
     )
       end = a.end
-    // Lyrics stop at a beat drop or a short repeated exclamation.
+    // 歌词在重拍落下或短促重复感叹处结束。
     if (end > a.end && Math.abs(a.end - x.start) < 1 && Math.abs(b.end - y.start) < 1 && lift(a.end) > 4)
       end = a.end
     if (
@@ -109,11 +104,9 @@ export function confirmWords(
     x.end - a.end > 2.5 &&
     x.end - a.end < 6
   ) {
-    // A final answer may occupy only the beginning of a long line
-    // timestamp that includes the following instrumental break.
+    // 末次应答可能只占长行计时的开头，其余为后续间奏。
     if (!next.timed && next.sungUntil - x.end > 6 && lift(x.end) < -2.5 && parts.length === 2) end = x.end
-    // Two different last words follow a shared prefix. Confirm the
-    // word boundaries against BOTH releases before extending it.
+    // 相同前缀后接不同末词，延长前用两个收音点核对词界。
     if (
       next.timed &&
       Math.abs(next.sungUntil - x.end) < 1 &&

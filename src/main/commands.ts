@@ -26,8 +26,7 @@ import { categories, favoriteSorts } from '../core/favorites'
 import { centerOps } from '../shared/downloadCenter'
 const idLimit = 512
 const id = z.string().max(idLimit)
-// Electron already cloned the command. Validate the entire list, including
-// holes, without allocating another 200k element array or per-key issues.
+// Electron 已复制命令。逐项校验列表（含空槽），避免再创建含 20 万个元素的数组或逐键分配错误对象。
 const queueKeys = z.custom<string[]>((keys) => {
   if (!Array.isArray(keys) || keys.length > 200000) return false
   for (let i = 0; i < keys.length; i++) {
@@ -117,9 +116,7 @@ const unit = z.enum([
   'updates'
 ])
 const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
-// A queue occurrence is not a history or favorite key. Dispatch these
-// batches directly so unrelated union branches cannot validate every key
-// and build thousands of errors before reaching the right discriminant.
+// 队列条目键与历史、收藏键不同。直接分派这些批次，避免无关联合分支逐键校验并产生大量错误。
 export const queueEditSchema = z.object({
   type: z.literal('queueEdit'),
   action: z.enum(queueActions),
@@ -397,7 +394,7 @@ export const commandSchema = z.union([
       })
       .strict()
   }),
-  // Legacy theme IDs are UUID-shaped hashes without UUID version bits.
+  // 旧主题标识是外形类似 UUID 的哈希，没有 UUID 版本位。
   z.object({
     type: z.literal('deleteTheme'),
     id: z.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/)

@@ -187,7 +187,7 @@
   gap: .6rem;
   width: 100%;
   min-height: 44px;
-  /* Align the title and chevron with the content inside the card border. */
+  /* 标题和箭头与卡片边框内的内容对齐。 */
   padding: 9px calc(var(--stage-inset) + 1px);
   line-height: 1.5;
   text-align: start;
@@ -309,7 +309,7 @@
     flex-basis: 9rem;
   }
 }
-/* Below the width needed by the shortest English choices, move the
+/* 宽度不足以容纳最短英文选项时改为纵排，保留键盘与焦点行为。 */
    selection vertically, keeping the same keyboard and focus behavior. */
 @container folia-settings (max-width: 18rem) {
   .folia-weight {

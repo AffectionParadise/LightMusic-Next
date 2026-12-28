@@ -1,5 +1,5 @@
-// Opt-in public network audit. No audio requests or account data.
-// A full run visits thousands of tags. LIGHTMUSIC_SITES=XM,KG limits the scope.
+// 按需公开联网核查，不请求音频或使用账号数据。完整运行遍历数千标签，可用
+// LIGHTMUSIC_SITES=XM,KG 限制范围。
 import { createServer } from 'vite'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'

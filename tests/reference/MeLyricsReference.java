@@ -5,7 +5,7 @@ import net.doge.catalog.model.NetMusicInfo;
 import net.doge.catalog.source.NetResourceSource;
 import net.doge.sdk.service.music.info.impl.musicinfo.MeMusicInfoReq;
 
-// Compare the original adapter without writing or printing audience messages.
+// 比对原始适配器，不写入或打印观众消息。
 class MeLyricsReference {
     public static void main(String[] ids) throws Exception {
         for (String id : ids) {

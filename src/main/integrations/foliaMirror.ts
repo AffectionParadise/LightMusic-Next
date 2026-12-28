@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { publicThemeRecord, restorableFingerprint, themeRow, type ThemeRecord } from './foliaArchive'
 
-// Folia v0.8.6 syncMerkle.ts uses UTF-16 code units and unsigned 32-bit
-// bucket summaries. These detect changes, not authenticity.
+// Folia v0.8.6 的 syncMerkle.ts 使用 UTF-16 代码单元和无符号 32 位分桶摘要，仅用于检测变化，不验证真伪。
 function checksum(value: string) {
   let h = 2166136261
   for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 16777619)
@@ -50,15 +49,14 @@ export function serverUpdates(input: unknown[], existing: ThemeRecord[]) {
   return newestThemes(accepted)
 }
 
-// Cache only for one authenticated connection. Never install a partial
-// transfer, or quietly mix two remote revisions on a cancelled download.
+// 缓存仅限单次已验证连接。禁止安装不完整传输，取消下载时不得混用远端两个版本。
 export class FoliaMirror {
   private rows: ThemeRecord[] = []
   async refresh(read: ReadThemes) {
     const raw = await read('themes/manifest')
     let next: ThemeRecord[] = []
     if (raw === null) {
-      // Earlier servers only implement the cursor-based export.
+      // 旧服务端仅支持基于游标的导出。
       const seen = new Set<string>()
       let cursor: string | null = null
       do {

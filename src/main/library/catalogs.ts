@@ -72,7 +72,7 @@ export async function manageCatalogs(
       const original = lib.catalogs
       const count = original.size
       const selected: string[] = []
-      // Resolve only newly selected folders. Imported paths stay offline until the user chooses Scan.
+      // 仅解析新选文件夹。导入路径在用户主动扫描前保持离线。
       for (const dir of catalogs(r.filePaths).values()) {
         const resolved = await realpath(dir).catch(() => dir)
         if (catalogs([resolved]).size) selected.push(resolved)

@@ -27,8 +27,7 @@ function respond(body: string | Buffer | null, status = 200, mime = playlist) {
   })
 }
 
-// Hls.js consumes the original fragmented MP4 bytes. Only opaque identifiers,
-// never a CDN address or a client-selected byte range, cross the process boundary.
+// Hls.js 使用原始分片 MP4 字节。跨进程仅传不透明标识，排除 CDN 地址和客户端自选字节范围。
 export async function biliStream(
   t: Local,
   token: string,

@@ -30,8 +30,7 @@ const nc = z
     dt: z.number().nullish()
   })
   .catchall(z.unknown())
-// Keep blurPicUrl usable offline, but request a real cover in the same
-// batched detail lookup as missing covers. No transient flag in saved data.
+// 保留 blurPicUrl 供离线使用，与缺封面项一起批查真实封面，临时标志不入库。
 const blurred = new WeakSet<Local>()
 function netEaseCover(song: Record<string, unknown>) {
   const album = obj(song.album),
@@ -42,7 +41,7 @@ function netEaseCover(song: Record<string, unknown>) {
 type Song = Record<string, unknown>
 const valid = (id: unknown) => /^[1-9]\d{0,22}$/.test(String(id))
 
-// Fetch one page at most. A sparse or unordered response never changes the requested order.
+// 最多取一页，即使响应稀疏或乱序也保持请求顺序。
 async function details(keys: string[], signal: AbortSignal) {
   const ids = [...new Set(keys.filter(valid))].slice(0, 30)
   const found = new Map<string, Song>()

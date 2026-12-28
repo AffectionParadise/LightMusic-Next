@@ -106,7 +106,7 @@ export function HistoryPage(props: Props) {
     try {
       const parsed = JSON.parse(recall('filter', 'history.range') ?? 'null')
       if (validQuery(parsed) && typeof parsed !== 'number') range = parsed
-    } catch { /* Keep the default range. */ }
+    } catch { /* 沿用默认范围。 */ }
     return { ...saved, view, sort, range, search: recall('text', 'history.query') ?? saved.search,
       sessions: view === 'timeline' && recall('filter', 'history.sessions') === '1' }
   }),
@@ -160,9 +160,7 @@ export function HistoryPage(props: Props) {
     s.historyRevision !== undefined &&
     s.historyRevision > (pageRevision ?? 0)
   const busy = loading || !!progress || pending || error || refreshing
-  // Finishing the previous play and starting the next can each publish a new
-  // revision. Keep a complete view until both its index and search are ready.
-  // Never reuse search results across a deletion, clear or change of filters.
+  // 前曲结束与下曲启动可能各发布一次修订，索引和搜索都就绪前保留完整视图。删除、清空和切换筛选后禁止复用旧搜索结果。
   const painted = useRef<
     { rows: Row[]; data: typeof snapshot; filter: HistoryFilter; tailRevision?: number; fallback: boolean } | undefined
   >(undefined)
@@ -203,7 +201,7 @@ export function HistoryPage(props: Props) {
   function show(value?: Menu) {
     if (!value) return displayMenu(undefined)
     if (busy) return
-    // Freeze action targets while the popup is open, including on track change.
+    // 菜单打开期间固定操作目标，切歌时也不改变。
     const group =
       value.group ?? (value.row && !picked.has(rowKey(value.row, f.view)) ? [value.row] : chosen)
     if (group.length > historyBatchLimit && !value.manage) return
@@ -295,7 +293,7 @@ export function HistoryPage(props: Props) {
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (
-        // Native modal dialogs make the page inert without setting the DOM attribute.
+        // 原生模态框会让页面不可交互，但不会设置对应文档属性。
         blockedShortcut(e) ||
         !search.current?.getClientRects().length ||
         search.current.closest('[inert]') ||
@@ -330,7 +328,7 @@ export function HistoryPage(props: Props) {
       } else if (primary && e.key.toLowerCase() === 'i') {
         if (!busy && !e.repeat) invert()
       } else if (primary && e.key.toLowerCase() === 'z' && undo) send({ type: 'history', action: 'undo' })
-      // A playback refresh can unmount the focused row while preserving the selection.
+      // 播放刷新可能卸载焦点行并保留选中状态。
       else if (listDelete(e) && selected.length &&
         (e.target === document.body || (e.target as Element)?.closest('.hist-page'))) remove()
       else return
@@ -449,7 +447,7 @@ export function HistoryPage(props: Props) {
       ;(trigger ?? search.current)?.focus({ preventScroll: true })
       memory.focus = undefined
     }
-    // The virtualizer measures its scrolling element after the first render.
+    // 虚拟列表首次渲染后才测量滚动元素。
     if (!origin.startsWith('group:')) return restore()
     const frame = requestAnimationFrame(restore)
     return () => cancelAnimationFrame(frame)

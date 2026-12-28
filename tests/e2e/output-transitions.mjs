@@ -48,7 +48,7 @@ function tone(id, frequency) {
   for (let i = 0; i < rate * duration; i++)
     data.writeInt16LE(
       Math.round(
-        // Different head and tail tones make an overlap measurable even on a self-transition.
+        // 首尾用不同音调，同曲过渡也可测重叠。
         (smart ? 5000 : 10000) * Math.sin((i * 2 * Math.PI * (repeat && i < rate * duration / 2 ? 880 : frequency)) / rate) +
           (smart
             ? 16000 *
@@ -90,7 +90,7 @@ function aiff(id, frequency) {
   head.writeUInt16BE(1, 20)
   head.writeUInt32BE(samples.length / 2, 22)
   head.writeUInt16BE(16, 26)
-  // Extended precision sample rate, 48000 Hz.
+  // 扩展精度采样率 48000 Hz。
   head.writeUInt16BE(0x400e, 28)
   head.writeUInt16BE(48000, 30)
   head.write('SSND', 38)
@@ -334,7 +334,7 @@ try {
         const body = wav.subarray(from, to + 1)
         const init = { status: match ? 206 : 200, headers }
         if (!interrupted) return new Response(body, init)
-        // Keep both responses in flight across pause and resume.
+        // 暂停和恢复期间保持两次响应都未完成。
         let offset = 0
         return new Response(new ReadableStream({
           async pull(controller) {
@@ -379,8 +379,7 @@ try {
       }
     }, fixtures)
   const w = await app.firstWindow()
-  // Record AudioParam scheduling as well as the mixed PCM. Relative signal
-  // thresholds alone are sensitive to peaks in a compressed test tone.
+  // 记录 AudioParam 调度与混合 PCM，单靠相对阈值易受压缩测试音峰值干扰。
   const recordRamps = () => {
     const original = AudioParam.prototype.linearRampToValueAtTime
     window.ramps = []
@@ -454,8 +453,7 @@ try {
     await w.waitForSelector('main')
   }
   if (output !== 'browser') {
-    // Inspect actual mixed samples then silence the payload before the real
-    // WASAPI subprocess. No mock output or changes to the system volume.
+    // 检查实际混合样本，在发送给真实 WASAPI 子进程前静音。不模拟输出或更改系统音量。
     await app.evaluate(({ ipcMain }) => {
       globalThis.blocks = []
       ipcMain.prependListener('pcm', (e, token, rate, bytes) => {
@@ -483,8 +481,7 @@ try {
       })
     })
   }
-  // Record actual decode readiness before each handoff. Force Chromium to
-  // reject AIFF even on builds that can play it, but use the real PCM converter.
+  // 每次交接前记录实际解码就绪状态。即使 Chromium 能播 AIFF，也强制其拒绝该格式，保留真实 PCM 转换器。
   await w.evaluate((pcm) => {
     const media = HTMLMediaElement.prototype
     const src = Object.getOwnPropertyDescriptor(media, 'src')
@@ -508,8 +505,7 @@ try {
   }, converted)
   await w.evaluate(recordRamps)
   await wait((s) => ids.every((id) => s.tracks[id] && !s.tracks[id].video))
-  // Exercise the actual end event, including stop, repeat, an edit while the
-  // spare deck is ready, wrap-around and both shuffle policies.
+  // 验证真实结束事件，含停止、重复、备用播放器就绪时编辑、循环回绕和两种随机策略。
   if (['wav', 'pcm', 'hls'].includes(kind)) {
     for (const [mode, round] of [[100, true], [101, true], [102, true], [103, true], [104, true], [104, false]]) {
       const index = mode === 103 ? 3 : 0
@@ -614,7 +610,7 @@ try {
         if (native) await app.evaluate(() => { globalThis.blocks = [] })
         else await w.evaluate(() => { window.framesAudio = [] })
         if (continuous) {
-          // Observe natural boundaries without triggering seek's overlap reset.
+          // 观察自然边界，避免跳转触发重叠重置。
           for (let mark = 10; mark < exit; mark += 10) {
             const at = await wait(s => s.session !== current.session || s.time >= mark)
             assert.equal(at.session, current.session)
@@ -813,7 +809,7 @@ try {
     assert.ok(both.length > 25)
     assert.ok(both.at(-1)[0] - both[0][0] > plan.seconds * 0.55)
     const tail = frames.slice(-40)
-    // A percussion transient can leak into both bins for a single frame.
+    // 打击声瞬态可能在单帧内泄漏到两个频带。
     const rms = (i) => Math.sqrt(tail.reduce((n, f) => n + f[i] ** 2, 0) / tail.length)
     console.log('tail RMS', rms(1), rms(2))
     assert.ok(rms(2) > 0.01 && rms(1) < rms(2) * 0.1)
@@ -935,8 +931,7 @@ try {
         assert.ok(durations.every((ms) => ms >= 900 && ms <= 1001))
       }
       for (const i of [1, 2, 3]) {
-        // One isolated AAC transient can be louder than an entire steady tone.
-        // Use a high percentile of the recording for each tone's reference level.
+        // 单次 AAC 瞬态可能比整段稳定音更响，各音调以录制结果的高百分位作为参考电平。
         const steady = (n) => {
           const levels = frames.map((f) => f[n]).sort((a, b) => a - b)
           return levels[Math.floor(levels.length * 0.94)]
@@ -944,9 +939,8 @@ try {
         const l = steady(i),
           r = steady(i + 1)
         assert.ok(l > 0.003 && r > 0.003, 'missing tone ' + [l, r])
-        // AAC transients can excite an unrelated bin in a single 512-sample
-        // block. Measure sustained tone edges, preserving the actual start and
-        // end indices. The quiet-block check above still inspects every block.
+        // AAC 瞬态可能在单个 512 样本块中激发无关频带。测量持续音的边缘并保留实际起止索引，
+        // 上方静音检查仍逐块执行。
         const edge = (n, level, step) => (_, j) =>
           [0, 1, 2].every((offset) => frames[j + step * offset]?.[n] > level * 0.15)
         const a = frames.findLastIndex(edge(i, l, -1))

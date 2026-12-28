@@ -6,8 +6,7 @@ const host = 'https://github.com/chthollyphile/folia-major/releases/download/mod
 const assets = { 4: '650988943', 5: '650988936' }
 const block = 2 * 1024 * 1024
 
-// Folia's fixed export is a binary weight bundle, not an ONNX graph. The
-// public HF mirrors don't consistently carry it. Keep custom mirrors explicit.
+// Folia 固定导出的是二进制权重包，不能当作 ONNX 图。公开 HF 镜像不一定提供该包，自定义镜像须明确指定。
 export async function downloadStems(
   tmp: string,
   mirror: string | boolean,
@@ -23,8 +22,7 @@ export async function downloadStems(
       ? mirror + '/HUAI4236/folia-models/resolve/main/' + name
       : host + name
   const official = url === host + name
-  // Reuse the temporary GitHub release redirect in memory for this job
-  // only. Avoid making dozens of release lookups on slow connections.
+  // 仅在当前任务内存中复用 GitHub 发行临时重定向，避免慢连接反复查询数十次。
   let location = url
   const stop = new AbortController()
   const signal = AbortSignal.any([stop.signal, cancel])
@@ -35,8 +33,7 @@ export async function downloadStems(
     let offset = start
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted()
-      // A slow connection can still be making steady progress. Limit idle
-      // time, not the time needed for an entire file or range.
+      // 慢连接也可能稳定推进，仅限制空闲时长，不限制整文件或完整范围的传输用时。
       const idle = new AbortController()
       const timer = setTimeout(() => idle.abort(), 60000)
       let complete = false
@@ -87,8 +84,7 @@ export async function downloadStems(
         await reader?.cancel().catch(() => {})
         if (signal.aborted || attempt >= 2 || offset > end) throw error
         if (official) location = attempt === 0 ? releaseAsset : url
-        // A host which ignores Range must restart the whole stream. For
-        // 206 responses retain verified bounds and resume at the next byte.
+        // 主机忽略 Range 时须从头重传。收到 206 时保留已验证边界，从下一字节续传。
         if (complete) {
           written -= offset - start
           offset = start
@@ -99,7 +95,7 @@ export async function downloadStems(
     }
   }
   try {
-    // Only start parallel readers when the server actually honors Range.
+    // 仅当服务端确实支持 Range 时才并行读取。
     if (!(await part(0))) {
       let next = block
       const run = async () => {

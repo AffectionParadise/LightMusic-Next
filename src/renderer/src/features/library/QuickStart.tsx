@@ -517,8 +517,7 @@ export function TrackHint({
   )
 }
 
-// The tip lives above the real playback bar. The arrow follows the actual
-// button on resize, even when a compact layout hides neighboring controls.
+// 提示位于实际播放栏上方，调整大小时箭头追随真实按钮，紧凑布局隐藏相邻控件也不受影响。
 export function PlayerHint({
   guide,
   en,
@@ -535,8 +534,7 @@ export function PlayerHint({
   const media = useMemo(() => guideMedia(track, s), [track, s.lines, s.lyricGraphic, s.loadingLyrics])
   const words = media === 'graphic' || media === 'lyrics'
   const point = !done && !help && !!track && (words || !!s.loadingLyrics || !!track.video)
-  // The inline and floating cards live under different parents. Transfer
-  // focus only to a replacement in this commit, never after dismissal.
+  // 行内卡片与浮动卡片父级不同。仅在本次提交存在替代卡片时转移焦点，关闭后不转移。
   useLayoutEffect(() => {
     const box = ref.current
     if (!box) return
@@ -565,8 +563,7 @@ export function PlayerHint({
     const control = bar?.querySelector<HTMLElement>(help ? '.volume' : '.open-cover')
     if (!bar || !box) return
     if (inline) {
-      // Only the card should scroll. Scrolling its ancestors can displace
-      // the current track under the playback bar on a short viewport.
+      // 仅滚动卡片，避免矮视口下滚动祖先将当前曲目挤到播放栏下。
       const observer = new ResizeObserver(() => {
         const focused = document.activeElement
         if (!focused || !box.contains(focused)) return
@@ -584,7 +581,7 @@ export function PlayerHint({
       box.style.bottom = innerHeight - bar.getBoundingClientRect().top + 10 + 'px'
       return
     }
-    // The slider disappears on compact bars. The mute button stays operable.
+    // 紧凑栏隐藏滑块后静音按钮仍可操作。
     const described = control.querySelector('button') ?? control
     const old = described.getAttribute('aria-describedby')
     let frame = 0

@@ -7,7 +7,7 @@ import { obj, responseBytes } from '../media/remote'
 type Clip = { mix: string; url: string }
 const previews = new WeakMap<Local, Map<string, Clip>>()
 
-// These are lists of chord names, with no note durations or bar positions.
+// 这里只列和弦名称，不含音符时值和小节位置。
 export function chordSets(row: Record<string, unknown>) {
   const names = (v: unknown) =>
     Array.isArray(v)
@@ -50,8 +50,7 @@ export function registerClips(track: Local, mix: string) {
   }
 }
 
-// Remove only the standard external MusicXML declaration. No external files,
-// custom entities, stylesheets or embedded web content are needed to draw notes.
+// 仅移除标准外部 MusicXML 声明。绘谱无需外部文件、自定义实体、样式表或内嵌网页。
 function musicXml(bytes: Buffer) {
   const invalid = (): never => {
     throw Error('Invalid sheet preview')

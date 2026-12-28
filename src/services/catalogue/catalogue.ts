@@ -20,7 +20,7 @@ export type Results = import('../../shared/comments').CommentPage & {
   ncGap?: { positions: number[]; unlisted: number }
   lyricHits?: Record<string, LyricHit>
   chart?: Record<string, import('../../shared/model').ChartPosition>
-  // Aligned by occurrence. The same recording can occupy multiple slots.
+  // 按出现次序对齐，同一录音可以占多个位置。
   chartOrder?: number[]
   chartSlots?: number
   categories?: string[]
@@ -86,7 +86,7 @@ export function tracks(
 ): Results {
   const rows = asRows(data).slice(0, 1000)
   if (!chart) return { items: [], songs: rows.flatMap((row) => songFields(map(row), row)) }
-  // Assign slots before discarding malformed rows. A missing song never promotes its successor.
+  // 先分配位置再丢弃异常行，避免后续歌曲顶替缺失项。
   const offset = (chart.page - 1) * 30
   const entries = rows.flatMap((row, i) => {
     const reported = resultCount(chart.position?.(row))
@@ -115,8 +115,7 @@ export function lyricTracks(
   })
   return { ...result, lyricHits }
 }
-// Some providers return a complete list, while others return a slice and a total.
-// Keep the provider's order (including repeated recordings) when changing pages.
+// 兼容全量和分页加总数两种响应，翻页保留来源顺序及重复录音。
 export function playlistPage(
   result: Results,
   page: number,
@@ -145,7 +144,7 @@ export async function qqRequest(module: string, method: string, param: Row, sign
   if (r.code !== 0 || obj(r.req).code !== 0) throw Error('schema ' + String(obj(r.req).code))
   return obj(obj(r.req).data)
 }
-// The plaza uses flat URLs, while category and feed cards nest the sizes in cover.
+// 广场直接返回地址，分类和动态卡片在 cover 下按尺寸嵌套。
 export function qqPlaylistCover(t: Row) {
   const cover = obj(t.cover)
   return (

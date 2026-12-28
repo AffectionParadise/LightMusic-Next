@@ -6,7 +6,7 @@ import { kgCatalogue, kgClient, kgSpecial } from './kgCatalogue'
 import { loadTags } from './playlistTags'
 import { radioGroups } from './radioGroups'
 
-// Values stay in the main process. Renderers only see labels.
+// 原值留在主进程，渲染进程只接收标签。
 export type TagFeed = Map<string, string>
 type Add = (label: unknown, value: unknown) => void
 type Reader = (signal: AbortSignal, add: Add) => Promise<void>
@@ -30,7 +30,7 @@ const fa =
       if (key && /^[\w%-]+$/.test(key)) add($(a).text(), type === 'video' ? key + ' ' : ' ' + key)
     })
   }
-// Both Ximalaya columns come from the same pair of requests.
+// 喜马拉雅两栏复用同一对请求。
 let xmRequest: ReturnType<typeof radioGroups> | undefined
 const xm =
   (rank: boolean): Reader =>
@@ -66,8 +66,7 @@ const readers = {
   },
   kgLists: async (signal, add) => {
     const groups = field(await kgSpecial(signal), 'data', 'tagids')
-    // The mobile directory has a different taxonomy. A failed refresh should
-    // keep all six last-known groups instead of silently replacing them.
+    // 移动端分类体系不同，刷新失败时保留上次的六组数据，避免静默替换。
     for (const k of ['主题', '语种', '风格', '年代', '心情', '场景']) {
       const rows = rowsOf(field(groups, k, 'data'))
       if (!rows.length) throw Error('schema kgLists')
@@ -193,13 +192,13 @@ const readers = {
   },
   meRadio: async (signal, add) => {
     const data = obj((await get(me + 'dramaapi/tag', signal)).info)
-    // Current responses group filters by label. Keep the legacy flat arrays as well.
+    // 当前响应按标签分组，同时兼容旧版平铺数组。
     for (const g of rowsOf(data.index)) {
       const pos = ['标签', '完结度', '年代', '性向'].indexOf(clean(g.label))
       if (pos < 0) continue
       for (const t of rowsOf(g.items)) {
         if (!Number(t.id)) continue
-        // The new index uses integrity, orientation, era, tag. Legacy tags below use three fields.
+        // 新索引使用 integrity、orientation、era、tag 四项，下方旧标签用三项。
         add(t.name, [1, 3, 2, 0].map((j) => (pos === j ? t.id : 0)).join(' '))
       }
     }

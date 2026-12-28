@@ -4,8 +4,7 @@ import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 
-// Opt-in, fixed CPU pressure. No disk, GPU, network or audio activity.
-// Workers also stop on their own if the test runner stops responding.
+// 按需施加固定 CPU 压力，无磁盘、GPU、网络和音频活动。测试程序失去响应时工作线程也会自行停止。
 if (!isMainThread && workerData === 'regular-lyrics-load') {
   const until = performance.now() + 480000
   parentPort.postMessage('ready')
@@ -30,8 +29,7 @@ function usage(before, now) {
   return 100 * (1 - (now.idle - before.idle) / (now.total - before.total))
 }
 
-// Check before creating the Electron profile or starting any load workers.
-// Every candidate consists of two adjacent, non-overlapping 3-second samples.
+// 在创建 Electron 资料或启动负载线程前检查。每个候选含两个相邻且不重叠的三秒样本。
 export async function waitForIdle() {
   const history = [snapshot()]
   for (let seconds = 1; seconds <= 600; seconds++) {
@@ -82,7 +80,7 @@ export async function withPlaybackLoad(run) {
     assert.ok(loads.length, 'Missing CPU samples')
     loads.sort((a, b) => a - b)
     const percentile = p => +loads[Math.ceil(p * loads.length) - 1].toFixed(1)
-    // Includes this Node runner and its workers, never the separate Electron processes.
+    // 仅计本 Node 测试进程及其工作线程，排除独立 Electron 进程。
     const spent = process.cpuUsage(cpu)
     console.log('cpu', JSON.stringify({
       cores, workers: count, seconds: loads.length, p10: percentile(0.1), p50: percentile(0.5), p90: percentile(0.9),

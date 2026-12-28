@@ -54,7 +54,7 @@ import { vocalTimeline, type VocalFrame } from '../../../../core/vocals'
 import { useLyricFont } from './useLyricFont'
 import type { Shared } from '../../App'
 
-// One media sample per frame, shared by leads, backing vocals and the cue.
+// 每帧只取一次媒体采样，供主唱、伴唱和提示共用。
 const LyricClock = createContext<ReturnType<typeof usePlaybackClock>>({
   read: () => 0,
   subscribe: () => () => {}
@@ -75,16 +75,14 @@ type VoiceMetrics = { font: string; tracking: string; width: number }
 const ReaderMetrics = createContext<Map<string, VoiceMetrics> | null>(null)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-// Samples describe the remaining distance. A linear() stop at each original
-// time preserves the small overshoot as well as the travel between samples.
+// 采样值表示剩余距离。按原时间设置 linear() 停靠点，保留轻微过冲和采样间的移动。
 const displacement = (curve: number[]) => 'linear(' + curve.map(value => 1 - value).join(',') + ')'
 const scrollEase = {
   duet: displacement(duetRowCurve), wide: displacement(wideRowCurve),
   handoff: displacement(handoffSpring), regular: displacement(rowSpring)
 }
 
-// Canvas text measurement is synchronous. Reuse the same backing store for
-// simultaneous voices without retaining any lyrics or stale font settings.
+// 画布文字测量为同步操作。并发声部复用底层缓冲，不保留歌词或旧字体设置。
 let ruler: CanvasRenderingContext2D | null
 function measureContext(font: string, spacing: string) {
   if (!font) return null
@@ -96,8 +94,7 @@ function measureContext(font: string, spacing: string) {
   return ruler
 }
 
-// The player and the current-song preview share a decoder sample and a
-// React batch. A paused preview and the example clock never subscribe.
+// 播放器与当前歌曲预览共用解码采样和 React 批次。暂停预览与示例时钟不订阅。
 const readers = new Set<(time: number, rate: number) => void>()
 let nextFrame = 0
 let lastSample = -1
@@ -106,8 +103,7 @@ function readFrame(at: number) {
   const rate = media.playbackRate
   if (!media.paused && !media.seeking && !document.hidden && media.readyState >= 3) {
     const position = media.currentTime
-    // Chromium can report one identical audio block for several paints.
-    // Only bridge a short block. A stalled decoder must not run on a timer.
+    // 多帧可能收到相同音频块。仅短暂补间，解码器停滞时不能按计时器继续。
     if (position !== lastSample) {
       lastSample = position
       sampleAt = at
@@ -176,9 +172,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
   const text = useRef<HTMLSpanElement>(null)
-  // Seed a replacement voice with the last measurement for its
-  // column, weight and size. In particular, a held word can mount its glyphs
-  // directly instead of replacing the whole word on the next commit.
+  // 替换声部复用同列、字重和字号的上次测量，长音可直接挂载各字形，无需下次提交替换整个词。
   const metrics = useContext(ReaderMetrics)
   const [{ font, tracking, width }, setMetrics] = useState<VoiceMetrics>(() =>
     (voiceStyle && metrics?.get(voiceStyle)) || { font: '', tracking: '0px', width: Infinity }
@@ -199,8 +193,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
       setMetrics(prev => prev.font === next.font && prev.tracking === next.tracking && prev.width === next.width
         ? prev : next)
     }
-    // Cached roles can use their last measurement for this commit. The
-    // initial ResizeObserver delivery corrects it after normal layout.
+    // 已缓存角色在本次提交使用上次尺寸，布局后由首次尺寸观察结果校正。
     if ((!voiceStyle || !metrics?.has(voiceStyle)) && !span.closest('[data-scrubbing]')) measure()
     const observer = new ResizeObserver(measure)
     observer.observe(box)
@@ -213,7 +206,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
     return paintWords(parts, width, measure)
   }, [line, end, timed, font, typeface, tracking, width])
-  // The list's lift and halo have both settled 350 ms after a word.
+  // 逐词结束 350 毫秒后抬升和光晕均已稳定。
   const rests = useMemo(() => words.map((w, i) =>
     i > 0 && w.startTime - words[i - 1].endTime >= 0.35
   ), [words])
@@ -222,7 +215,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     const ctx = measureContext(font, tracking)
     if (!ctx) return []
     return words.map((w) => {
-      // Leave cursive runs, wrapped fragments and whitespace intact.
+      // 保持连写片段、换行片段与空白原样。
       if (
         w.segments ||
         w.fragment ||
@@ -250,7 +243,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
   const groups = useMemo(() => {
     const result: number[][] = []
     for (const [i, word] of words.entries()) {
-      // Per-letter motion must not introduce a line break inside an English word.
+      // 逐字动效不能在英文单词内部引入换行。
       const latin = /^[\p{Script=Latin}\p{M}\p{N}'’]+$/u
       if (
         i &&
@@ -280,8 +273,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
   const motion = words.map((w, i) => {
     const progress = paintedProgress(words, i, clock)
     if (!desktop && frontIndex < 0 && w.text.trim()) {
-      // Keep the last sung visual row in view during a rest. The next
-      // word may be on a different screen of an oversized cue.
+      // 休止时保留最后唱到的可见行，超长句的下一词可能位于另一屏。
       if (progress >= 1) completed = i
       else frontIndex = clock < w.startTime && completed >= 0 ? completed : i
     }
@@ -292,8 +284,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
       const glyph = wideGlyph(progress, 0, 1, (clock - w.endTime) * 1000)
       return { ...glyph, offset: line.singer ? duetLift(progress) : glyph.offset, progress }
     }
-    // A single timed phrase may wrap. Keep the halo and lift with the
-    // moving edge instead of lighting all visual rows at once.
+    // 单个定时乐句可能换行，光晕与抬升跟随进度边缘，避免同时点亮所有行。
     const from = w.fragment?.from ?? 0
     const to = w.fragment?.to ?? 1
     const effect = wordMotion(
@@ -306,7 +297,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
   })
   if (frontIndex < 0) frontIndex = completed
   useLayoutEffect(() => {
-    // Only oversized cues need a new measurement when the sweep advances.
+    // 扫光推进时仅超长句需要重新测量。
     const span = text.current
     if (desktop || !span?.closest('[data-overflow-cue]')) return
     span.dispatchEvent(new Event('lyricfront', { bubbles: true }))
@@ -385,8 +376,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
   )
 }
 
-// The cue clock can tick several times within one decoder block. Only
-// reconcile a word when its sweep, neighbours or release actually changed.
+// 同一解码块内时钟可更新多次，仅在词的扫光、邻接或释放状态变化时更新。
 const WordPaint = memo(function WordPaint({
   w, line, start, letters, fragment, current, progress, front, tail, desktop,
   reduce, gentle, envelope, glow, shift, blur, fontSize, magnification
@@ -550,14 +540,11 @@ const LyricRows = memo(function LyricRows({
   setReading: (reading: boolean) => void
 }) {
   const typeface = useLyricFont(s.prefs)
-  // Before the first timestamp, the reader is already parked on row zero.
-  // Resolve its neighbours now so the first note doesn't start a filter
-  // and opacity animation on every row in both readers.
+  // 首个时间戳前已停在第零行，提前确定相邻行，避免首音触发两个阅读器所有行的滤镜和透明度动画。
   const timed = s.lines[0]?.time >= 0
   const focus = frame.groups.size ? frame.groups : new Set(timed ? [Math.max(0, frame.anchor)] : [])
   const depths = lyricDepths(s.lines, focus)
-  // Most lines keep the same distance and have no active voices on a handoff.
-  // Don't reformat every timestamp and rebuild every voice for each new lead.
+  // 交接时大多数行距离不变且无活动声部，避免每次主唱变化都重建所有声部和时间戳。
   return s.lines.map((_, i) => (
     <LyricRow
       key={i}
@@ -657,8 +644,7 @@ const LyricRow = memo(function LyricRow({
           }
         }}
         onClick={(e) => {
-          // A physical mouse keeps single-click focus for Ctrl+C. Assistive
-          // activation and touchscreen taps need no second click.
+          // 鼠标单击保留焦点便于复制，辅助操作与触屏轻触无需二次点击。
           if (e.detail === 0 || (e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') locate(l)
         }}
         onDoubleClick={(e) => {
@@ -700,7 +686,7 @@ const LyricRow = memo(function LyricRow({
       aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
       onDoubleClick={() => locate(l)}
     >
-      {/* The inert studio never exposes timestamp controls. */}
+      {/* 不可交互的工作室不暴露时间戳控件。 */}
       {!studio && l.time >= 0 && (
         <button
           className="stamp"
@@ -755,19 +741,18 @@ export function Lyrics({
   const [activity, touched] = useState(0)
   const reduce = useMotion(s.prefs).lyrics
   const { translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal } = s.prefs
-  // One interruptible transition for the whole document, independent of clock ticks.
+  // 整份文档共用一次可中断过渡，与时钟更新无关。
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
   const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset)
-  // A word sweep should only update its active voices. The list, menu and
-  // scroll effects need a new frame only when a vocal boundary is crossed.
+  // 逐词扫光仅更新活动声部，跨越声部边界才刷新列表、菜单和滚动效果。
   const timeline = useMemo(() => vocalTimeline(s.lines), [s.lines])
   const position = useSyncExternalStore(clock.subscribe, () => timeline.position(clock.read()))
   const frame = useMemo(() => timeline.frame(position), [timeline, position])
   const index = frame.anchor,
     lastLead = frame.leads.at(-1) ?? index,
     synced = s.lines[0]?.time >= 0
-  // Reserve the overlapping lead's space before its first note.
+  // 叠加主唱开始前预留空间。
   const next = s.lines[lastLead + 1]
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
   const tailIndex = anticipate ? lastLead + 1 : lastLead
@@ -803,8 +788,7 @@ export function Lyrics({
       running.clear()
     }
     let resume = 0
-    // A sidecar can replace the loading view after the session starts.
-    // Use the mounted reader at seek time, never the one from registration.
+    // 会话开始后附属歌词可能替换加载视图，跳转时使用当前挂载的阅读器。
     let marked: HTMLDivElement | null = null
     function clearSeek() {
       pendingFocus.current = false
@@ -813,9 +797,9 @@ export function Lyrics({
     }
     function afterSeek() {
       cancelAnimationFrame(resume)
-      // Commit the new time once with no CSS interpolation from the old words.
+      // 新时间一次提交，不从旧词触发样式插值。
       resume = requestAnimationFrame(() => {
-        // A jump within the same cue does not rerun the centering effect.
+        // 同一句内跳转不重新触发居中。
         if (marked && pendingFocus.current) settleFocus(marked)
         resume = requestAnimationFrame(clearSeek)
       })
@@ -859,8 +843,7 @@ export function Lyrics({
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
   const typeface = useLyricFont(s.prefs)
-  // A backing vocal and a translation can share a size but differ in
-  // weight and width. Cache only layout roles, never text or nodes.
+  // 伴唱与译文即使字号相同，字重和宽度也可能不同。只缓存布局角色，不保留文字或节点。
   const metrics = useMemo(() => new Map<string, VoiceMetrics>(),
     [s.session, typeface, s.prefs.fontSize, look.secondary, look.weight, look.tracking, look.column])
   const previousList = useRef<{ element: HTMLDivElement; session: number; anchor: number; offset: number }>(undefined)
@@ -880,8 +863,7 @@ export function Lyrics({
     const previousLead = previousLeads.current[0]
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
-    // A new track may render an empty shell before the sidecar arrives.
-    // Anchor the first real cue directly, even if the session is already known.
+    // 新曲附属歌词载入前可能只渲染空壳，首句真实歌词直接定位，即使会话已知。
     previousList.current = el && synced ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset } : undefined
     if (!el || reading || menu || !synced) {
       stop()
@@ -899,17 +881,13 @@ export function Lyrics({
     const duet = row.hasAttribute('data-singer')
     const duration = duet ? look.duetDuration : look.duration
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
-    // The media element can finish seeking before React receives the new
-    // snapshot. Include that commit in the same no-transition style pass.
-    // A freshly mounted list has no preceding visual state to transition from.
+    // 媒体跳转可能早于 React 收到新快照结束。该次提交也禁用过渡，新挂载列表没有可过渡的旧状态。
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     center()
     const delta = el.scrollTop - previous
-    // Reading scrollTop above has already resolved the new styles. End
-    // only transitions actually started by this jump, avoiding a second
-    // style pass on every off-screen row just to toggle transition:none.
+    // 上方读取滚动位置已解析新样式，仅终止本次跳转触发的过渡，避免为了关闭动画再次计算所有屏外行。
     if (mark || el.dataset.seeking || (!preview && media.seeking)) {
       settleFocus(el)
       pendingFocus.current = false
@@ -926,14 +904,12 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      // Send only the two endpoints to each moving layer. All rows in the
-      // wave share the sampled easing, with their own additive delay.
+      // 每个移动图层只传两个端点，各行共用采样缓动曲线并叠加各自延迟。
       const easing = duet ? scrollEase.duet : look.smooth ? scrollEase.wide :
         handoff ? scrollEase.handoff : scrollEase.regular
       const template = new KeyframeEffect(null, { translate: ['0 ' + delta + 'px', '0 0px'] },
         { duration, easing, composite: 'add', fill: 'backwards' })
-      // Measure the union of both viewports before starting any animations.
-      // Keep one extra row on either side for overlapping springs and glow.
+      // 开始动画前测量两个视口的并集，各多留一行容纳弹簧位移和光晕。
       const top = Math.min(previous, el.scrollTop)
       const bottom = Math.max(previous, el.scrollTop) + el.clientHeight
       let first = Math.max(0, target - 3)
@@ -941,8 +917,7 @@ export function Lyrics({
       while (first > 0 && (el.children[first] as HTMLElement).offsetTop > top) first--
       while (end < el.children.length - 1 && (el.children[end] as HTMLElement).offsetTop < bottom) end++
       first = Math.max(0, first - 1)
-      // Date the whole cascade once. play() would put every row on a
-      // pending start until the compositor acknowledges the next commit.
+      // 整段级联共用起始时刻，逐行调用 play() 会使所有行等待合成器确认下次提交。
       const live = regular && s.playing && !preview && !media.paused
       const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
         ? entranceAge() : 0
@@ -968,8 +943,7 @@ export function Lyrics({
       if (Math.abs(el.scrollTop - before) >= 1) stop()
     }
     el.addEventListener('lyricfront', reflow)
-    // A wrapped cue can cross the viewport several times without a change
-    // of line. Follow its front and any late measurement during a drag.
+    // 同一句换行后可能跨越多个视口，拖动时跟随其前缘及迟到的测量结果。
     if (preview && !studio && !row.hasAttribute('data-overflow-cue') && !last.hasAttribute('data-overflow-cue'))
       return () => el.removeEventListener('lyricfront', reflow)
     const resize = new ResizeObserver(reflow)
@@ -1009,8 +983,7 @@ export function Lyrics({
     s.lines,
     s.session
   ])
-  // Open the reader on the exact occurrence chosen in Folia. Repeated text
-  // cannot identify a row and a reading-only jump must not seek the player.
+  // 按 Folia 中选择的具体位置打开阅读器，重复文本不能定位行，仅阅读跳转不能改变播放进度。
   useLayoutEffect(() => {
     const list = ref.current
     if (initialGap === undefined || !list || !synced) return

@@ -1,5 +1,4 @@
-// Same 100k catalogue as queue-load. Keep the large drawer visible while the
-// audio clock advances. Spectral checks use output-transitions.mjs separately.
+// 复用 queue-load 的十万条目录，音频时钟推进时保持大抽屉可见。频谱另由 output-transitions.mjs 检查。
 import { _electron as electron } from 'playwright'
 import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve, basename } from 'node:path'

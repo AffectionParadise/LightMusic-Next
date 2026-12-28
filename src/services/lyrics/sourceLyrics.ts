@@ -10,8 +10,7 @@ export type SourceLyrics = LyricsData & {
   tracks: Partial<Record<'trans' | 'roma', LyricAsset>>
 }
 
-// Some services supply a string with no file name, or return plain LRC on a
-// karaoke endpoint. Never derive a path or extension from a remote file name.
+// 部分服务只返回无文件名的文本，卡拉 OK 接口也可能返回普通 LRC，禁止按远程文件名推导路径或扩展名。
 export function textFormat(text: string): LyricFormat {
   const head = text.trimStart()
   if (/^\{(?:title|t|artist|subtitle|start_of_chorus):/im.test(head)) return 'txt'
@@ -59,8 +58,7 @@ async function unpack(raw: string | Buffer, type?: LyricFormat) {
   return { parsed, file: { format, bytes } }
 }
 
-// The main process keeps the provider payload separate from the playback
-// clock. Both live playback and reimport use the very same file decoder.
+// 主进程将来源数据和播放时钟分开，实时播放与重新导入共用同一文件解码器。
 export async function sourceLyrics(
   raw: string | Buffer,
   format?: LyricFormat,

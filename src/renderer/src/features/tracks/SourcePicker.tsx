@@ -96,7 +96,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
     setLevels({})
     measure({})
     requests.current.clear()
-    // Give each provider a turn before checking more editions from the same catalogue.
+    // 先轮询各音源，再检查同一目录的更多版本。
     const providers = new Set<string | undefined>()
     const queue = [...(original ? [original] : []), recording]
     const later: Track[] = []
@@ -196,8 +196,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
     wait(id)
     fail('')
     try {
-      // Replay the request that actually yielded the best stream. A provider
-      // can map a high-tier request to an entirely different rendition.
+      // 重放实际获得最佳流的请求，音源可能将高等级请求映射为另一版本。
       const result = await probe(id)
       const quality =
         requested === undefined ? result?.level : result?.verified.find((o) => o.tier === requested)?.level

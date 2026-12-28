@@ -1,4 +1,4 @@
-// Absolute media seconds, independent of the lyric offset and playback speed.
+// 使用绝对媒体秒数，独立于歌词偏移及播放速度。
 export type SongSection = {
   kind: 'chorus' | 'climax' | 'vocal'
   start: number
@@ -6,8 +6,7 @@ export type SongSection = {
   estimate?: 'lyrics' | 'combined' | 'audio'
 }
 
-// Apply the catalogue duration first and the actual media length once known.
-// A point cue has no implicit end, even when a later lyric is known.
+// 先按目录时长处理，实际媒体长度已知后再更新。即使有下一句歌词，点标记也无隐含终点。
 export function songSections(value: unknown, duration: number): SongSection[] {
   if (!Array.isArray(value)) return []
   const limit = duration > 0 && Number.isFinite(duration) ? duration : 86400

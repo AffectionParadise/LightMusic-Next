@@ -26,12 +26,12 @@ const kg = z
     Duration: z.number().nullish()
   })
   .catchall(z.unknown())
-// A malformed neighbouring hit must not remove an otherwise valid provider.
+// 相邻命中项异常不能移除有效来源。
 function kugouCredits(t: z.infer<typeof kg>) {
   const singers = credits(t.Singers)
   if (singers.length) return singers
   const ids = Array.isArray(t.SingerId) ? t.SingerId : [t.SingerId]
-  // A slash may be part of a single artist's name, e.g. AC/DC.
+  // 斜线可能属于单个艺人名称，如 AC/DC。
   const names = artistNames(t.SingerName)
   const parts = names.length === 1 && ids.length > 1 ? displayText(t.SingerName).split('/') : names
   return parts.map((name, i) => ({ name: name.trim(), id: String(ids[i] || '') }))
@@ -97,9 +97,7 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     )
       throw error
   }
-  // The mobile and web catalogues share album_audio_id (not audio_id).
-  // This only supplements missing search results. Media still goes through
-  // the ordinary provider checks for the selected recording and quality.
+  // 移动和网页目录共用 album_audio_id，勿混用 audio_id。仅补全缺失搜索结果，所选录音和音质仍须常规媒体校验。
   const modern = await kgCatalogue(
     '/v2/search/song',
     signal,

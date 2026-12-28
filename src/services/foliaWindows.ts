@@ -1,7 +1,6 @@
 import { stemWindow, windowSamples, type StemSummary } from '../core/foliaAnalysis'
 
-// Keep the original PCM in the main process. Even if one lane is much slower,
-// neither side may advance more than two four-lane groups past the last result.
+// 原始 PCM 留在主进程。即使某路明显变慢，任一侧最多领先上次结果两个四路分组。
 const ahead = 8 * windowSamples
 
 export class StemFeed {
@@ -19,8 +18,7 @@ export class StemFeed {
 
 type Done = { lane: number; start: number; summary: StemSummary }
 
-// Give the first available lane the next window. Publish in sample order,
-// irrespective of the order in which native calls complete.
+// 空闲通道先接收下一窗口，按采样顺序发布结果，忽略原生调用的完成次序。
 export async function scanWindows(count: number, lanes: number,
   infer: (lane: number, start: number) => Promise<StemSummary>,
   publish: (start: number, summary: StemSummary) => void) {
@@ -46,7 +44,7 @@ export async function scanWindows(count: number, lanes: number,
       }
     }
   } finally {
-    // Never release Koffi handles while another native call is still running.
+    // 其他原生调用尚未结束时禁止释放 Koffi 句柄。
     await Promise.allSettled(pending.values())
   }
 }

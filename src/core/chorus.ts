@@ -9,8 +9,7 @@ function marked(ranges: Range[], estimate: SongSection['estimate']): SongSection
   return ranges.map(({ start, end }) => ({ kind: 'chorus', start, end, estimate }))
 }
 
-// Average the spectrum already emitted by the playback clock into two frames
-// per media second. No PCM, lyrics or recording fingerprints are persisted.
+// 将播放时钟输出的频谱按媒体时间每秒平均成两帧，不持久化 PCM、歌词或录音指纹。
 const edges = [1, 3, 5, 7, 9, 12, 16, 21, 27, 35, 46, 60, 80, 105, 138, 181, 238]
 export type Frame = { shape: Float32Array; energy: number; fine?: Float32Array }
 function distance(a: Frame, b: Frame) {
@@ -86,16 +85,14 @@ export class ChorusAudio {
     this.count++
     return change && slot % 2 === 0
   }
-  // An accompaniment that repeats every bar will also match itself
-  // at short delays. Do not accept it as a pair of independent refrains.
+  // 逐小节重复的伴奏在短延迟下也会自匹配，不能视作两段独立副歌。
   private loop(start: number) {
     for (let lag = 1; lag <= 12; lag++) {
       if (this.similarity(start, start + lag, 24 - lag) > 0.85) return true
     }
     return false
   }
-  // Compare the changing spectral contour to a time-shifted version of
-  // itself. Stationary tones, silence and gaps from seeking provide no evidence.
+  // 比较频谱轮廓随时间的变化和它的延迟版本。稳定音、静音及跳转造成的空缺均无参考价值。
   private similarity(a: number, b: number, length: number) {
     let error = 0,
       variation = 0
@@ -108,16 +105,13 @@ export class ChorusAudio {
     }
     return variation < length * 0.12 ? 0 : Math.max(0, 1 - (2 * error) / variation)
   }
-  // A long repeated verse can outscore a shorter hook. Prefer an
-  // independent lyric match when *both* entrances and the intervening
-  // delay agree with the strongest recurring audio passage.
+  // 长主歌重复得分可能高于短副歌。两次起点及间隔均与最强重复音频吻合时，优先采信独立的歌词匹配。
   entrance(candidates: Candidate[]) {
     if (!this.scanned?.length) return
     const [a, b] = this.scanned
     if (!b) return
     const leader = candidates.find((c) => c.strong)
-    // The loudest recurrence may be only a suffix. A third take
-    // of that suffix does not invalidate the first two full takes.
+    // 最响的重复段可能只是末尾。末尾第三次出现不影响前两段完整匹配。
     if (
       leader &&
       leader.ranges.length === 2 &&
@@ -160,15 +154,12 @@ export class ChorusAudio {
         this.support(c.ranges)
     )
   }
-  // Only refine boundaries once the whole track is available. For
-  // playback-clock data absence of a match may just mean a seek.
+  // 取得整首曲目后才细化边界，播放时钟数据未匹配可能只是用户跳转所致。
   refine({ rows, candidates, duration }: LyricPlan, leader: Candidate) {
     if (!this.scanned) return
     const [a, b] = leader.ranges
     const [x, y] = this.scanned
-    // With a rewritten opener the last two takes can be the only
-    // literal text match. Verify equal spacing, line rhythm and an
-    // independent timed release before accepting the first take.
+    // 首段改词时可能只有后两段文字相同。首段须通过等间距、行节奏和独立收尾时间校验。
     const z = this.scanned[2]
     if (
       x?.end &&
@@ -195,9 +186,7 @@ export class ChorusAudio {
       )
         return [{ start: first[0].start, end: tail.sungUntil }, ...leader.ranges]
     }
-    // A short repeated tag can sit at the end of a longer build.
-    // Confirm that the isolated take actually contains a sung lead
-    // and ends at a timed phrase, before the instrumental break.
+    // 长铺垫末尾也可能有短重复句。确认独立段落有人声主旋律，并在间奏前按时间标记收句。
     if (x?.end && !y && leader.ranges.length === 3 && x.start > duration * 0.55) {
       const last = leader.ranges[2]
       const lead = rows.filter((l) => l.timed && l.start >= x.start - 1 && l.start < last.start)
@@ -211,8 +200,7 @@ export class ChorusAudio {
       )
         return [{ start: lead[0].start, end: tail.sungUntil }]
     }
-    // Trust an entire pair with matching entrances and releases before
-    // searching inside it for weaker local transitions.
+    // 先采信起止均匹配的整对段落，再查找段内较弱的局部过渡。
     if (x && y && leader.ranges.length === 2 && a.end - a.start > 44 && x.start > a.start + 12) {
       const exact = candidates.find(
         (c) =>
@@ -220,14 +208,13 @@ export class ChorusAudio {
           Math.abs(c.ranges[0].start - x.start) <= 1 &&
           Math.abs(c.ranges[1].start - y.start) <= 1 &&
           Math.abs(c.ranges[0].end - x.end!) <= 2 &&
-          // The last line can be held longer in the reprise.
+          // 再现段末句可能拖得更长。
           Math.abs(c.ranges[1].end - y.end!) <= 6
       )
       if (exact && exact !== leader && this.support(exact.ranges)) return exact.ranges
     }
     if (a.start > duration * 0.42 && x && y) {
-      // A short cluster late in the song can outscore an earlier refrain.
-      // Trust the earlier words when the long-range audio delay agrees.
+      // 后期短句组可能比前段副歌得分高，长间隔音频延迟吻合时采信前段歌词。
       const prior = candidates.find(
         ({ strong, ranges: [p, q] }) =>
           strong &&
@@ -263,9 +250,7 @@ export class ChorusAudio {
         score = Math.max(score, this.similarity(k, k + Math.round(lag * 2) + shift, 24))
       return score
     }
-    // A loud match in the *middle* of a repeated verse does not
-    // establish its entrance. Look for a common breath and sustained
-    // increase in level at a lyric boundary in both performances.
+    // 重复主歌中间的强匹配不能确定起点，须在两段歌词边界同时找到换气和持续增强的音量。
     if (a.end - a.start > 44 && x && x.start > a.start + 12) {
       for (const c of candidates) {
         const [p, q] = c.ranges
@@ -294,16 +279,14 @@ export class ChorusAudio {
     }
     const startScore = confidence(a.start)
     if (startScore > 0.12) return
-    // A new melody may start before the first verbatim repeated words.
-    // Move back only across consistently timed phrases with a shared rest.
+    // 新旋律可能早于逐字重复的歌词，仅沿节奏一致且有共同停顿的乐句回溯。
     const first = rows.findIndex((l) => l.start === a.start),
       second = rows.findIndex((l) => l.start === b.start)
     for (let i = first - 1; i > 0 && i >= first - 5; i--) {
       const p = rows[i]
       if (a.start - p.start > 16) break
       if (p.start <= duration * 0.15 || p.start - rows[i - 1].sungUntil <= 1.25) continue
-      // Different line breaks are common. Pair the pauses by elapsed
-      // time, independently of the number of lines in each take.
+      // 分行常有差异，按经过的时间匹配停顿，无需两段行数相同。
       for (let j = second - 1; j > first && j >= second - 6; j--) {
         const q = rows[j]
         if (
@@ -318,8 +301,7 @@ export class ChorusAudio {
           ]
       }
     }
-    // For a long repeated verse followed by a hook, require a transition
-    // from dissimilar to sustained similar sound in both performances.
+    // 长主歌重复后接副歌时，两段声音须从不相似转为持续相似。
     if (a.end - a.start < 40) return
     for (const c of candidates) {
       const [p, q] = c.ranges
@@ -378,13 +360,11 @@ export class ChorusAudio {
       if (i < 0) before += f.energy
       else after += f.energy
     }
-    // A sustained rise six seconds ahead must not pull the entrance into
-    // the preceding verse. Require an onset in this very half-second too.
+    // 六秒后的持续增强可能把起点拉到前一主歌，要求当前半秒内也有起音。
     return Math.min(after / 12, this.frames[start]!.energy) - before / 6
   }
   private continuing(start: number, length: number) {
-    // Compare the trailing second against the pre-chorus baseline. Confirm
-    // extension over several notes so a single changed note is not an ending.
+    // 比较末秒与副歌前的基准，跨多个音符确认延伸，避免将单个变音误判为结束。
     let base = 0
     for (let i = 1; i <= 6; i++) base += this.frames[start - i]!.energy
     const last = this.frames[start + length + 1]
@@ -400,8 +380,7 @@ export class ChorusAudio {
   }
   detect() {
     if (this.scanned) return this.timed ?? this.scanned
-    // Require two separated twelve-second phrases with a clear entrance,
-    // not just the loudest stretch or a beat that loops throughout the song.
+    // 要求两个分离的十二秒乐句且起音清晰，排除单纯的最响段或全曲循环节拍。
     const b = this.slot - 24
     if (!this.repeat && b >= 38 && this.lift(b) > 5) {
       for (let a = 6; a <= b - 32; a++) {
@@ -456,8 +435,7 @@ export function estimatedChorus(plan: LyricPlan | Candidate[] = [], audio?: Chor
   if (leader) return finish(leader.ranges, 'lyrics')
   const heard = audio?.detect() ?? []
   if (!Array.isArray(plan) && heard.length && plan.rows.length >= 10) {
-    // In a sufficiently populated lyric timeline, a repeated riff alone
-    // in an instrumental gap is not evidence of a sung refrain.
+    // 歌词时间轴足够完整时，间奏中的重复乐句不足以证明存在演唱副歌。
     const rows = plan.rows
     const complete = rows.at(-1)!.start - rows[0].start > plan.duration * 0.45
     if (complete) {
@@ -469,7 +447,7 @@ export function estimatedChorus(plan: LyricPlan | Candidate[] = [], audio?: Chor
         !anchors.slice(0, 2).every(sung)
       )
         return []
-      // An instrumental reprise cannot invalidate the two sung takes.
+      // 器乐再现不影响两次人声演唱的判定。
       return heard.filter((_, i) => sung(anchors[i]))
     }
   }

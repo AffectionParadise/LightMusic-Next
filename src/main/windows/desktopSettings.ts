@@ -50,7 +50,7 @@ const stageKeys: (keyof Prefs)[] = [
   'wallpaperShade',
   'wallpaperIdle'
 ]
-// Allowlist the current stage, excluding file paths, source URLs, history and network settings.
+// 仅允许当前舞台所需字段，排除文件路径、来源地址、历史和网络设置。
 export function stageState(s: State) {
   const stage = empty()
   const song = active(s)
@@ -130,8 +130,7 @@ export class DesktopSettings {
     this.sync()
   }
   attach(w: BrowserWindow, transparent: boolean) {
-    // Windows client-only frames emit full-screen events even when Electron
-    // reports isFullScreen() as false. Use the same state for F11 and clipping.
+    // Windows 仅客户区窗口即使 isFullScreen() 返回 false 也可能发出全屏事件，F11 和裁剪须使用同一状态。
     if (win && (transparent || needsClientFrame())) {
       const customFrame = { win: w, fullscreen: false, normal: w.getBounds() }
       this.customFrame = customFrame
@@ -153,7 +152,7 @@ export class DesktopSettings {
     )
     w.on('move', this.schedule)
     w.on('resize', this.schedule)
-    // Restoring to the same bounds need not emit a resize event.
+    // 恢复到相同边界未必触发尺寸变化事件。
     w.on('restore', this.schedule)
     w.on('show', this.schedule)
     w.on('enter-full-screen', this.schedule)
@@ -186,8 +185,8 @@ export class DesktopSettings {
     )
   }
   isMaximized(w: BrowserWindow) {
-    // Windows may round a client-only frame one DIP beyond the work area.
-    // Electron emits maximize but then returns false from isMaximized().
+    // Windows 可能将仅客户区窗口向工作区外舍入 1 DIP，
+    // 导致 Electron 发出最大化事件后 isMaximized() 却返回 false。
     return w.isMaximized() || (this.customFrame?.win === w && !!this.source.state().maximized)
   }
   unmaximize(w: BrowserWindow) {
@@ -195,8 +194,7 @@ export class DesktopSettings {
     const restore = this.customFrame.beforeMax
     this.customFrame.beforeMax = undefined
     if (w.isMaximized()) w.unmaximize()
-    // After maximize → F11 → F11 the event can fire without actually
-    // restoring the HWND. Use the last normal bounds if the display changed.
+    // 最大化后连按两次 F11 可能触发事件却未实际恢复 HWND，显示器变化时使用最后的正常边界。
     if (!restore?.() && (w.isMaximized() || this.source.state().maximized))
       w.setBounds(this.customFrame.normal)
     this.source.state().maximized = false
@@ -234,8 +232,7 @@ export class DesktopSettings {
     if (this.customFrame?.win === w && !w.isMinimized() && !this.isFullscreen(w) && !this.isMaximized(w))
       this.customFrame.normal = w.getBounds()
     const [width, height] = w.getContentSize()
-    // Windows reports a 0 × 0 client area while minimized. Ignore transient sizes
-    // without suspending tray, screen and wallpaper updates.
+    // Windows 最小化时报告 0 × 0 客户区，忽略瞬态尺寸但继续更新托盘、屏幕和壁纸。
     const zoom = !w.isMinimized() && width > 0 && height > 0 ? fitZoom(p, width, height) : this.appliedZoom
     if (zoom !== this.appliedZoom) {
       w.webContents.setZoomFactor(zoom / 100)
@@ -304,7 +301,7 @@ export class DesktopSettings {
         ...b,
         show: false,
         frame: false,
-        // A frameless HWND otherwise retains resize insets when WorkerW sizes the outer rect.
+        // WorkerW 设置外框尺寸时，无边框 HWND 可能仍保留缩放内边距。
         thickFrame: false,
         focusable: false,
         skipTaskbar: true,
@@ -344,7 +341,7 @@ export class DesktopSettings {
         this.ready = true
         this.push()
         if (this.status !== 'starting') return
-        // Attach before first show. No desktop shell changes during isolated tests.
+        // 首次显示前附加，隔离测试中不改桌面外壳。
         const placed = backgroundTest ? Promise.resolve(undefined) : placeOnDesktop(stage, b)
         void placed
           .then((check) => {
@@ -378,8 +375,7 @@ export class DesktopSettings {
     const hide = !s.playing && s.prefs.wallpaperIdle === 'hide'
     const styleChanged =
       this.sentStyle?.style !== s.prefs.style || this.sentStyle?.wallpaperStyle !== s.prefs.wallpaperStyle
-    // Keep style changes current even during idle hiding. Queue a fresh snapshot
-    // before showing the window again, without forwarding hidden playback ticks.
+    // 空闲隐藏时仍更新样式，再次显示前排入新快照，隐藏期间不转发播放计时。
     if (styleChanged || hide !== (this.status === 'hidden') || (update && !hide)) this.push()
     if (hide && this.status !== 'hidden') {
       this.stage.webContents.setBackgroundThrottling(true)

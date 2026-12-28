@@ -50,7 +50,7 @@ function stage(sampleRate = 48000) {
         a[i] = level * Math.sin((2 * Math.PI * n * freq) / sampleRate)
         b[i] = stereo ? level * Math.sin((2 * Math.PI * n * freq * 1.3) / sampleRate) : a[i]
       }
-      // Match Web Audio: cleared return buffers, then sum with the direct stereo link.
+      // 与 Web Audio 一致，先清空返回缓冲，再与立体声直达通路求和。
       left.fill(0)
       right.fill(0)
       fx.process([[a, b]], [[left, right]])
@@ -158,7 +158,7 @@ it('keeps stereo continuous when several scene changes arrive during one reflect
   let step = 0, frame = 0
   for (let block = 0; block < 90; block++) {
     set(scenes[block % scenes.length].patch)
-    if (block % 5 === 3) continue // Two settings messages before the next audio block.
+    if (block % 5 === 3) continue // 下一个音频块之前收到两条设置消息。
     const input = [0, 1].map((ch) =>
       Float32Array.from({ length: 128 }, (_, i) =>
         0.13 * Math.sin((2 * Math.PI * (frame + i) * 90) / 48000 + ch * 1.23)

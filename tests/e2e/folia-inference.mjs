@@ -80,7 +80,7 @@ export async function verify(app, w, state, patch, fallback) {
       console.log('PASS Nebbia fallback without WebGPU')
       return
     }
-    // The already-open preview should use the newly loaded models without saving.
+    // 已打开的预览应直接使用新加载的模型，无需保存。
     await inspector.getByText(/已缓存 13 个字形/).waitFor()
     await w.locator('.fx-close').click()
     await w.locator('.fx-workspace').waitFor({ state: 'detached' })
@@ -104,7 +104,7 @@ export async function verify(app, w, state, patch, fallback) {
           } })
         }
         if (data?.strokes) {
-          // A late preview batch and the playback cache may answer the same glyph.
+          // 迟到的预览批次和播放缓存可能同时返回同一字形。
           for (const glyph of data.strokes) if (glyph.paths.length) glyphs.add(JSON.parse(glyph.key)[0])
           window.inkProbe.paths = glyphs.size
         }
@@ -220,7 +220,7 @@ export async function verify(app, w, state, patch, fallback) {
           if (!options.file.includes('gst-launch')) return spawn.call(this, options)
           const event = { fast: options.args.includes('--gst-disable-registry-update') }
           if (decoderFault && event.fast) {
-            // Omit the required core plugin in this test process only.
+            // 仅在本次测试进程中省去必需的核心插件。
             options.args = options.args.map(arg => arg.startsWith('--gst-plugin-load=')
               ? arg.replace('../lib/gstreamer-1.0/gstcoreelements.dll,', '') : arg)
           }
@@ -249,7 +249,7 @@ export async function verify(app, w, state, patch, fallback) {
               try {
                 const level = getPriority(child.pid)
                 if (level !== levels.at(-1)) levels.push(level)
-              } catch { /* child may already have exited */ }
+              } catch { /* 子进程可能已退出。 */ }
             }, 100)
             child.once('exit', () => clearInterval(timer))
           }
@@ -389,7 +389,7 @@ export async function verify(app, w, state, patch, fallback) {
           results.samples++
         }, 50)
       })
-      // Model one delayed inference after the normal prefetch buffer has filled.
+      // 模拟常规预取缓冲填满后一次推理延迟。
       await w.waitForTimeout(5500)
       await app.evaluate(() => { globalThis.nativeProbe.delay = 4200 })
       await w.waitForTimeout(15500)
@@ -437,7 +437,7 @@ export async function verify(app, w, state, patch, fallback) {
     await button('伴奏').click()
     await wait('ready')
     assert.equal(await w.locator('[data-mixer]').getAttribute('data-backend'), native ? 'mnn' : 'webgpu')
-    // Hold a future block in the test host to exercise the actual underrun path.
+    // 在测试宿主扣留一个后续块，触发真实缓冲欠载。
     if (native) await app.evaluate(() => { globalThis.nativeProbe.hold = true })
     else await w.evaluate(() => {
       const post = Worker.prototype.postMessage
@@ -450,8 +450,7 @@ export async function verify(app, w, state, patch, fallback) {
         return post.call(this, data, ...args)
       }
     })
-    // A naturally late block can also produce 'dry'. Release only the request
-    // actually held by this test, within the same 12 s deadline.
+    // 自然迟到的数据块也可能产生 dry 状态，仅在同一 12 秒期限内释放测试实际扣留的请求。
     const until = Date.now() + timeout
     for (;;) {
       const held = native ? await app.evaluate(() => typeof globalThis.nativeProbe.resume === 'function')

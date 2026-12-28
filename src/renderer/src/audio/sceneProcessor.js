@@ -1,6 +1,5 @@
-// Return the difference from the direct stereo path. State-variable filters
-// keep the poles fixed while controls move, so gains can ramp without
-// interpolating unstable IIR coefficients. No per-sample allocations.
+// 返回相对直通立体声的差值。状态变量滤波器在调节时固定极点，增益渐变无需插值不稳定的 IIR 系数。
+// 采样循环不分配内存。
 class Band {
   constructor(hz) {
     const g = Math.tan(Math.PI * Math.min(hz / sampleRate, 0.45))
@@ -86,8 +85,7 @@ class ListeningStage extends AudioWorkletProcessor {
     const b = this.seatR[(this.seatPos + n - config.right) % n] * config.rightGain
     return channel === 0 ? a + config.crossfeed * (b - a) : b + config.crossfeed * (a - b)
   }
-  // Keep both read heads fixed throughout a crossfade. Several selections
-  // can arrive in one render block. Only the latest destination is pending.
+  // 交叉淡化期间固定两个读头，同一渲染块内多次选择只保留最后目标。
   moveTaps() {
     if (this.tapA === this.nextA && this.tapB === this.nextB) return
     if (this.mix > 0) {
@@ -109,9 +107,9 @@ class ListeningStage extends AudioWorkletProcessor {
     this.seat = this.pendingSeat
     if (this.banks) for (const bank of this.banks) for (const f of bank) f.reset()
   }
-  // Keep moderate input linear and approach full scale smoothly at high levels.
+  // 中等输入保持线性，高电平平滑趋近满幅。
   peak(x) {
-    // Preserve the linear signal when the final linked limiter is available.
+    // 末端有联动限幅器时保持信号线性。
     if (this.protectedOutput) return x
     const a = Math.abs(x)
     return a <= 0.84 ? x : Math.sign(x) * (0.84 + 0.14 * Math.tanh((a - 0.84) / 0.14))
@@ -124,7 +122,7 @@ class ListeningStage extends AudioWorkletProcessor {
       r = input[1] || l
     const left = output[0],
       right = output[1]
-    // Web Audio clears output buffers before each call. Zero is exact bypass.
+    // Web Audio 每次调用前清空输出缓冲，零值即完全旁路。
     if (!this.options || (!this.active && this.mix === 0)) return true
     const p = this.options,
       ring = this.walls,
@@ -143,8 +141,7 @@ class ListeningStage extends AudioWorkletProcessor {
       }
       this.lowL += (a - this.lowL) * this.lfeTime
       this.lowR += (b - this.lowR) * this.lfeTime
-      // A linked detector keeps the phantom center stable. In Smart mode
-      // the bass lift falls as the low band takes over the energy budget.
+      // 联动检测保持虚拟中置稳定，智能模式在低频能量占优时减小低音增益。
       const low = this.lowL * this.lowL + this.lowR * this.lowR
       this.power += this.slowTime * (a * a + b * b - this.power)
       this.bassPower += this.slowTime * (low - this.bassPower)
@@ -157,7 +154,7 @@ class ListeningStage extends AudioWorkletProcessor {
         side = (a - b) * 0.5
       let rearA = ring[(this.pos + size - this.tapA) % size]
       let rearB = ring[(this.pos + size - this.tapB) % size]
-      // Crossfade old and new reflection positions, without bending pitch.
+      // 交叉淡化新旧反射位置以避免变调。
       if (this.transition > 0) {
         rearA += this.transition * (ring[(this.pos + size - this.fromA) % size] - rearA)
         rearB += this.transition * (ring[(this.pos + size - this.fromB) % size] - rearB)
@@ -170,7 +167,7 @@ class ListeningStage extends AudioWorkletProcessor {
       this.pos = (this.pos + 1) % size
       let center = mid
       let wide = side + this.width * (0.36 * side + 0.31 * rearA - 0.22 * rearB)
-      // Stereo-derived center, LFE and two delayed surrounds fold into stereo.
+      // 将立体声推导出的中置、低频和两路延迟环绕折回立体声。
       const lfe = 0.5 * (this.lowL + this.lowR)
       center += this.width * (this.cinema * (0.08 * mid + 0.14 * lfe) + this.hall * 0.13 * (rearA + rearB))
       wide += this.width * this.cinema * (0.13 * rearA - 0.19 * rearB)

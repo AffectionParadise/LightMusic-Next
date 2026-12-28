@@ -116,7 +116,7 @@ export async function editFoliaProject(
     requireSong(s, c.track, c.session)
     preview(data)
   } else {
-    // Re-serialize projected fields only. The renderer cannot choose a path or write arbitrary bytes.
+    // 仅重新序列化筛选后的字段，渲染端不能指定路径或写入任意字节。
     const text = serializeFia(data.voices!, 0)
     const save = await dialog.showSaveDialog(main, { defaultPath: 'LightMusic.fia', filters })
     if (save.canceled || !save.filePath) return ''

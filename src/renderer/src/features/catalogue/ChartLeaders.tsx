@@ -33,7 +33,7 @@ export function useChartPreview(props: Props, visit: Visit) {
             item={preview}
             close={() => setPreview(undefined)}
             visit={(kind, id, source, title, cover) => {
-              // Restore focus before the destination snapshots its return position.
+              // 目标页记录返回位置前先恢复焦点。
               flushSync(() => setPreview(undefined))
               visit(kind, id, source, title, cover)
             }}

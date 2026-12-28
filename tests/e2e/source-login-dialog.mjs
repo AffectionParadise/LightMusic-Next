@@ -23,7 +23,7 @@ try {
     await w.waitForTimeout(300)
     await w.screenshot({ path: join(shots, name + '.png') })
   }
-  // A local, non-login QR and a bundled portrait. No live credentials in screenshots.
+  // 使用本地非登录二维码与内置头像，截图不含真实凭据。
   const image =
     'data:image/jpeg;base64,' + readFileSync('resources/theme/images/autumn.jpg').toString('base64')
   const sample =
@@ -295,7 +295,7 @@ try {
   assert.equal(await fold.getAttribute('aria-controls'), await sources.getAttribute('id'))
   assert.equal(await fold.getAttribute('aria-expanded'), 'true')
   assert.equal(await fold.locator('small').innerText(), '2')
-  // Sample the exit and reverse it before the old rows are removed.
+  // 在旧行移除前采样退场并反向。
   const movement = await sources.evaluate(async (group) => {
     const button = document.querySelector('aside .account-toggle')
     const height = () => group.getBoundingClientRect().height
@@ -344,7 +344,7 @@ try {
     await tabs.evaluate((el) => {
       const title = el.previousElementSibling.getBoundingClientRect()
       const bar = el.getBoundingClientRect()
-      // Shared page tabs shrink to fit all labels, including the selected icon.
+      // 共享页签收缩以容纳全部标签和已选图标。
       const css = getComputedStyle(el)
       const labels = [...el.querySelectorAll(':scope > button:not(.page-tab-more) > .page-tab-content')]
       const natural =
@@ -407,8 +407,7 @@ try {
   await escape()
   await settings({ showTabText: true })
   await w.locator('aside.icons-only .account-login-trigger').waitFor()
-  // The short viewport scrolls the header and results together. Verify that the list
-  // can actually occupy the space above the player once the header has scrolled out.
+  // 矮视口中页头随结果一起滚动。确认页头滚出后列表能实际占满播放器上方空间。
   await w
     .locator('.account-viewport .account-results')
     .evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
@@ -436,7 +435,7 @@ try {
   await escape()
   assert.equal(await nav('NC').count(), 0)
   assert.equal(await heading.count(), 0)
-  // Signing out does not change the main window's independent compact breakpoint.
+  // 退出账号不改变主窗口独立的紧凑布局断点。
   await w.locator('aside.icons-only .account-login-trigger').waitFor()
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await main.evaluate((win) => win.webContents.setZoomFactor(1))

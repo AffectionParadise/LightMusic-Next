@@ -112,7 +112,7 @@ function restoreResultFocus(node: HTMLDivElement, r: Result) {
 
 type Result = {
   pendingView?: boolean
-  // Belongs to the current entity. A sibling response describes only its list.
+  // 当前实体持有此状态，同级响应只描述其列表。
   detailCard?: {
     info?: PlaylistInfo
     preview?: Entity
@@ -202,8 +202,7 @@ export function Discover(props: DiscoverProps) {
     initialSection={switched.current ? props.memoryScope?.split(':')[1] : props.initialSection} />
 }
 
-// Source-specific filters are children of the same artist page. Only the
-// request uses the suffixed ID. Header actions always use the artist ID.
+// 音源筛选属于同一歌手页，仅请求使用带后缀的编号，页头操作使用歌手编号。
 function artistSection(kind: string) {
   switch (kind) {
     case 'kgRecentId':
@@ -220,16 +219,14 @@ function artistSection(kind: string) {
   }
 }
 
-// Keep only the controls for this visit while replacing its rows. The Back
-// stack contains parent pages, so it must never supply sibling filters.
+// 换行时只保留本次访问的控件，不能从返回栈的父页继承同级筛选。
 function filterChoices(previous: Result | undefined, kind: string, term: string) {
   if (previous?.source === 'XM' && previous.kind === kind && previous.xm?.groups) {
     const groups = previous.xm.groups
     const index = groups.findIndex((group) =>
       group.selected !== term && group.options.some((option) => option.term === term)
     )
-    // A parent change invalidates only its descendants. Keep the chosen
-    // control interactive while the request for its new list is in flight.
+    // 父项变化仅使后代失效，请求新列表期间已选控件仍可操作。
     if (index >= 0) return {
       xm: { groups: [...groups.slice(0, index), { ...groups[index], selected: term }] }
     }
@@ -303,8 +300,7 @@ function Station({
   const anchor = useRef(0),
     filterInput = useRef<HTMLInputElement>(null)
   const tabs = useRef(new Map<string, { current: Result; trail: Result[] }>())
-  // Back and tab switching restore serialized cards without another IPC call.
-  // Keep the detail count for those snapshots until a fresh result replaces it.
+  // 返回和切换标签时直接恢复已序列化卡片。保留快照中的详情数量，直到新结果替换。
   const detailCounts = useRef(new Map<string, number>())
   const rememberCount = useCallback((info: PlaylistInfo) => {
     const count = info.plays ?? info.item.plays
@@ -330,8 +326,7 @@ function Station({
   function position(result: Result): Result {
     if (result.source === 'XM') result = { ...result, episodeId: episodePicker.current?.value }
     const selection = selected.map((index) => ({ index, id: ids[index] }))
-    // A short provider batch may still be filling when we leave. Restoring
-    // it should resume on a visible tail, not replay the interrupted fetch.
+    // 离开时短批次可能仍在补齐。恢复时按可见尾部续载，避免重发中断请求。
     result = { ...result, selection, rangeStart: anchor.current, deferFill: !request && !saved && !history.current.length }
     const active = document.activeElement
     const row = active?.closest<HTMLElement>('[data-result-id]')
@@ -353,8 +348,7 @@ function Station({
     show(page)
   }
   function remember() {
-    // A pending filter is only a placeholder. Its request will be superseded
-    // when switching tabs and must never become a cached empty page.
+    // 待完成筛选只是占位，切换标签后请求失效，不能缓存为空页。
     if (result?.pendingView || msg) {
       tabs.current.delete(tab.current)
       return
@@ -366,8 +360,7 @@ function Station({
       })
   }
   function choose(id: string) {
-    // Refresh has its own button. A repeat click must not reset a loaded
-    // cursor, cancel the in-flight filter, or replay the first page.
+    // 刷新有独立按钮，重复点击不重置游标、取消筛选或重载首页。
     if (id === tab.current && !history.current.length) return
     resumeDetail.current = undefined
     if (memoryScope) saveView('tab', scope, id)
@@ -435,8 +428,7 @@ function Station({
     void load(kind, id, 1, title, true, site)
   })
   const returning = useRef<Result | null>(null)
-  // Restore scroll and focus before measuring the destination. A deferred
-  // callback could otherwise move a different result after a rapid reopen.
+  // 测量目标前恢复滚动和焦点，避免快速重开时延迟回调移动其他结果。
   useLayoutEffect(() => {
     const node = view.current
     const previous = returning.current
@@ -447,8 +439,7 @@ function Station({
   }, [result])
   const positionKey = (kind: string, term: string, text: string) =>
     scope + '.' + kind + '.' + viewId(term + '\n' + text)
-  // A sibling view starts at the visible card or the first row below the
-  // pinned tabs. Back already restores the precise row from this visit.
+  // 同级视图从可见卡片或吸顶标签下首行开始，返回操作另行恢复精确行。
   const scrollKey = result && !result.pendingView && !result.detailCard && (result.items.length || result.songs.length)
     ? rootView ? positionKey(result.kind, result.term, filter)
       : result.kind === 'saved' ? 'favorites.' + saved?.kind
@@ -582,7 +573,7 @@ function Station({
     if (key !== token.current) return
     if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
       throw Error('unavailable')
-    // Do not mix two different cursors if the provider recovers between pages.
+    // 音源在跨页间恢复时不能混用两套游标。
     if (kind === 'xmLatest' && !!current.xm?.latestByAlbum !== !!r.xm?.latestByAlbum) {
       await load(kind, term, 1, current.name, false, source, true)
       return
@@ -594,8 +585,7 @@ function Station({
       return
     }
     const items = appendPage(current.items, r.items, entityKey)
-    // A playlist is an ordered sequence. Identical IDs on two consecutive
-    // pages can represent two distinct positions in the same list.
+    // 歌单有序，相邻页相同编号可能对应不同位置。
     const songs =
       (kind === 'albumId' || kind === 'playlistId') &&
       r.songs.length &&
@@ -665,7 +655,7 @@ function Station({
     show(merged)
   }
   const [attempt, setAttempt] = useState<() => void>()
-  // A pin or a sort can replace the item at a selected position without changing the count.
+  // 置顶和排序可能在数量不变时替换所选位置的条目。
   const savedOrder = result?.kind === 'saved' ? ids : undefined
   const previousSaved = useRef<{ result: typeof result; filter: string; ids: string[] } | undefined>(undefined)
   const previewRows = useRef<{ key: number; ids: string[] } | undefined>(undefined)
@@ -686,8 +676,7 @@ function Station({
     const picked = late
       ? selected.map((index) => ({ index, id: prior.ids[index] }))
       : snapshot && snapshot === result ? snapshot.selection : undefined
-    // Preserve duplicate playlist entries by position. If rows have moved,
-    // only restore a selection when its original track can still be found.
+    // 按位置保留歌单重复项，行移动后仅在原曲仍可找到时恢复选择。
     const restored = new Set<number>()
     const start = late ? anchor.current : snapshot?.rangeStart
     let nextAnchor: number | undefined
@@ -747,8 +736,7 @@ function Station({
       if (token.current === key) wait(false)
     }
   }
-  // A detail can outlive a preview request, or the user can return before
-  // it finishes. Preserve the stored position or the live scroll, respectively.
+  // 详情停留超过预览请求时保留保存位置，提前返回时保留实时滚动位置。
   function settlePreview(key: number, data?: import('../../../../shared/lookup').SearchPage) {
     const complete = (entry: Result): Result => ({
       ...entry, ...data, loadingKey: undefined, settledKey: key, incomplete: !data,
@@ -774,8 +762,7 @@ function Station({
         kind === tab.current && result?.kind === kind && result.source === target && result.term === term &&
         !history.current.length && push !== true) return
     if (push === true && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
-    // Commit the user's last choice before starting I/O. An interrupted
-    // request never gets a result render, and a detail ID is not a filter.
+    // 请求前先提交用户最终选择。被打断的请求不会渲染结果，详情编号也不能用作筛选。
     const atRoot = memoryScope && page === 1 && push !== true && !history.current.length &&
       kind === tab.current && target === source
     const changingFilter = atRoot && result?.kind === kind && result.term !== term
@@ -804,8 +791,7 @@ function Station({
     if (force && isRecommendation(kind)) reloadTags((n) => n + 1)
     status('')
     wait(true)
-    // Give the destination the whole pane before its request resolves. This
-    // also leaves a working Back action while loading, retrying or offline.
+    // 请求完成前目标页即占满面板，加载、重试和离线时都能返回。
     const root = !push && kind === tab.current && result?.kind !== kind &&
       (sourceSectionOwner(kind) === target || (atRoot && isRecommendation(kind)))
     const filtering = changingFilter && isRecommendation(kind)
@@ -814,7 +800,7 @@ function Station({
         history.current = [...history.current.slice(-23), position(result)]
       }
       filterBy('')
-      // A second navigation can arrive before this placeholder receives any rows.
+      // 占位页收到列表前可能再度导航。
       show({
         ...(filtering ? { categories: result?.categories } : choices),
         items: [], songs: [], kind, term, name, page, source: target, detailCard, y: startY,
@@ -1013,8 +999,7 @@ function Station({
       return pop()
     const sample = kind === 'kgSheetsId' && /^pick_\d+_[1-9]\d*$/.test(id)
     if (!sample && kind === 'kgSheetsId' && parent?.kind === kind) {
-      // A collection's sample list is a detail. Leaving it via another
-      // section must also leave the collection's saved parent behind.
+      // 合集样例列表属于详情，跨分区离开时也须清除合集保存的父页。
       if (parent.term === id) return pop()
       history.current.pop()
     }
@@ -1270,7 +1255,7 @@ function Station({
   const collectionFeed = isRecommendation(result?.kind ?? '') && cards.length > 0 &&
     cards.slice(0, 6).every((item) => collectionKinds.includes(item.kind))
   const feature = !filter && cards.length >= (featureRank ? 3 : 6) && (featureRank || collectionFeed)
-  // Keep ordinary rows aligned even when filtering removes the featured trio.
+  // 筛选移除前三个推荐项后普通行仍对齐。
   const collectionGrid = feature || collectionFeed || (result?.ended && collectionKinds.includes(result.kind))
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
@@ -1464,8 +1449,7 @@ function Station({
       )}
     </>
   )
-  // The instrument view has playback actions, the collections view does
-  // not. Keep the category controls above that variable-height row.
+  // 乐器页有播放操作，合集页没有。分类控件置于此可变高度行上方。
   const sheetSection = sourceRoot && active === 'kgSheetsId'
   const selectionActions = !!selected.length && (
     <MenuButton
@@ -1953,7 +1937,7 @@ function Station({
           {cards.map((t, index) => {
             const key = entityKey(t)
             const hero = feature && index < 3
-            // Aggregated charts can come from different providers on the same row.
+            // 聚合榜单同一行可含不同音源。
             const top = hero && t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
             const previewLabel = cn('查看榜单前三名', 'View top 3')
             const art = t.image || result?.kind === 'saved' ? 'light://art/tile-' + key : undefined
@@ -2163,15 +2147,14 @@ function Station({
         <div className={hasVideo ? 'video-grid' : 'song-results'}>
           {!hasVideo && !!songsVisible?.length && <TrackHeading en={en} showPlays={showPlays} extra />}
           {songsVisible?.map((t, i) => {
-            // A combined feed has one order even when several sources report their own top three.
+            // 合并列表共用一个顺序，即使各音源均返回各自前三名。
             const original = resultPositions[i] ?? i
             const rowTitle = mediaTitle(t.title, en, t.video)
             const videoSource = t.video && result?.ended
               ? sourceName(t.source) + (t.catalogueMatch ? cn(' · 目录匹配', ' · Catalogue match') : '')
               : ''
             const rank = inDiscover && result?.source === 'ALL' ? undefined : positions?.[original] ?? t.chart?.rank
-            // Only chart views have a podium. A recommendation's list index
-            // changes when filtered and must not imply a ranking.
+            // 仅榜单展示领奖台，推荐列表筛选后的序号不表示排名。
             const ordinal = positions ? rank ?? original + 1 : undefined
             const leader = t.video ? undefined : leaderRank(ordinal)
             const playing = chartRow === undefined ? t.id === playingId : chartRow === i
@@ -2343,8 +2326,7 @@ function Station({
             en={en}
             auto={
               !filter &&
-              // An artist's entire page may already be saved. Keep the
-              // next artist accessible without polling the whole library.
+              // 当前歌手整页可能均已保存，仍须允许访问下一位歌手，避免轮询整个曲库。
               !(result.source === 'YY' && localVideoFeed(result.term) && result.emptyPages) &&
               (result.more === true ||
                 !result.failed?.length ||

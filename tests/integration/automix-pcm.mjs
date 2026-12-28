@@ -4,8 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// Fourfold windowed-sinc interpolation for spotting inter-sample overs.
-// Finite support, no extrapolation past the ends. Not a certified meter.
+// 四倍加窗 sinc 插值检测采样间过冲。支撑区间有限，端点外不外推，未作计量认证。
 function interpolatedPeak(data, peak) {
   const taps = 32
   for (const frac of [0.25, 0.5, 0.75]) {
@@ -24,8 +23,7 @@ function interpolatedPeak(data, peak) {
   return peak
 }
 
-// Replay the actual output processor with the existing 128-frame lookahead.
-// Keep the delayed samples at both ends when comparing the same timestamps.
+// 用现有 128 帧前瞻重放真实输出处理器。比较相同时间戳时保留两端延迟样本。
 export function guardMix(data, rate = 44100) {
   let Signal
   compileFunction(
@@ -62,8 +60,7 @@ export function guardMix(data, rate = 44100) {
   return result
 }
 
-// Inputs are interleaved stereo Float32, 44.1 kHz. Only report measurements,
-// never include filenames, metadata, raw samples or local paths in the log.
+// 输入为 44.1 kHz 交织立体声 Float32。仅报告测量值，日志禁止含文件名、元数据、原始样本或本地路径。
 export function measure(data, rate = 44100) {
   assert.ok(Number.isSafeInteger(rate) && rate >= 8000)
   const frame = Math.round(rate / 100) * 2

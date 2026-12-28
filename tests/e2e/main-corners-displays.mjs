@@ -31,7 +31,7 @@ async function until(test, reason) {
   assert.fail(reason)
 }
 
-// Only move the test HWND. Never change system DPI, cursor, topology or focus.
+// 只移动测试 HWND，不改系统 DPI、光标、显示拓扑或焦点。
 async function run(mode) {
   using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-cross-corners-'))
   const alpha = mode === 'transparent'
@@ -52,8 +52,7 @@ async function run(mode) {
   delete env.ELECTRON_RUN_AS_NODE
   let entry = resolve('.')
   if (mode === 'win10-policy') {
-    // Simulate only the version check. The compositor and windows are real
-    // and still belong to the current host operating system.
+    // 只模拟版本检查，合成器和窗口均来自宿主真实系统。
     const url = pathToFileURL(resolve('out/main/index.js')).href
     entry = join(profile.path, 'version.cjs')
     writeFileSync(
@@ -110,7 +109,7 @@ async function run(mode) {
     const check = () => {
       assert.equal(region(hwnd, box), native ? 0 : 3, mode + ' region')
       if (clientOnly) {
-        // A custom HTCAPTION alone can move this window but cannot snap it.
+        // 单独自定义 HTCAPTION 可移动窗口，却无法支持贴靠。
         assert(style(hwnd, -16) & 0x40000, 'Windows resize frame missing')
       }
       if (alpha) {
@@ -151,8 +150,7 @@ async function run(mode) {
         if (!data.length) return
         stats.frames++
         let lit = false
-        // Check the actual outermost rows and columns of a dark scene,
-        // plus a central scanline, without counting rounded transparent pixels.
+        // 检查暗场最外侧各行各列和中央扫描线，排除圆角透明像素。
         for (const [first, step, length] of [
           [0, 1, width],
           [(height - 1) * width, 1, width],
@@ -174,8 +172,7 @@ async function run(mode) {
       })
       return stats
     })
-    // The seam is crossed in physical pixels. Logical display matching
-    // can change before the window's actual WM_DPICHANGED notification.
+    // 按物理像素跨越拼接处。逻辑显示匹配可能在收到实际 WM_DPICHANGED 前发生变化。
     const move = async (target, steps) => {
       const [x, y, width, height] = frame()
       for (let i = 1; i <= steps; i++) {
@@ -203,9 +200,8 @@ async function run(mode) {
         [other, home, other, home].map((d) => Math.round(d.scale * 96))
       )
     if (!other) {
-      // A single monitor cannot deliver a real WM_DPICHANGED. Exercise the
-      // handoff where Electron picks another scale first, including negative
-      // screen coordinates. All changes are local to the hidden test process.
+      // 单屏无法产生真实 WM_DPICHANGED。验证 Electron 率先选取另一缩放比例时的交接，含负屏幕坐标。
+      // 所有改动限于隐藏测试进程。
       const start = frame()
       const left = -Math.floor(start[2] / 3)
       await app.evaluate(({ screen }) => {
@@ -237,11 +233,10 @@ async function run(mode) {
       check()
       console.log(mode, 'simulated display mismatch only')
     }
-    // Alternate sides while growing and shrinking, including odd pixel widths.
+    // 交替从两侧放大和缩小，覆盖奇数像素宽度。
     const [x, y, width, height] = frame()
     if (process.argv.includes('--stress')) {
-      // No desktop input or focus. Exercise the real HWND and compositor
-      // without treating this as an attended DWM or live mouse test.
+      // 不向桌面输入或抢焦点。验证真实 HWND 与合成器，不计为有人值守的 DWM 或实鼠测试。
       const { startLoad } = await import('../helpers/main-corner-stress.mjs')
       await using load = await startLoad()
       await w.evaluate((b) => b.webContents.setBackgroundThrottling(false))
@@ -275,8 +270,7 @@ async function run(mode) {
     }
     if (!native) {
       assert(clear(hwnd, 0, 1))
-      // The restore listener queues the native update. Wait for that turn
-      // before inspecting the HWND from this separate test process.
+      // 恢复监听器会排队执行原生更新。从另一测试进程检查 HWND 前须等待该轮执行完。
       await w.evaluate((b) => {
         b.emit('restore')
         return new Promise((resolve) => setImmediate(resolve))
@@ -286,8 +280,7 @@ async function run(mode) {
     }
     for (const target of other ? [home, other] : [home]) {
       await move(target, 1)
-      // Use real half-screen bounds but simulate shell snap state. The
-      // window stays hidden, so no system shortcuts reach the user's apps.
+      // 使用真实半屏边界并模拟系统贴靠状态。窗口保持隐藏，避免向用户应用发送系统快捷键。
       const saved = await w.evaluate((b) => b.getBounds())
       for (const side of [0, 1]) {
         await w.evaluate(

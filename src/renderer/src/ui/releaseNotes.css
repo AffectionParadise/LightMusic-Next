@@ -150,7 +150,7 @@ dialog.decision[data-release] {
 .decision[data-release] .decision-actions [data-answer='cancel'] {
   margin-left: auto;
 }
-/* The two reminder choices and the two answers each fit a row on a
+/* 窄窗口将两个提醒选项和两个答复各排一行，版本标题在标记下方独占全宽。 */
    narrow surface. Give the version title the full width below the badge. */
 @media (max-width: 420px) {
   .decision[data-release] .decision-top {

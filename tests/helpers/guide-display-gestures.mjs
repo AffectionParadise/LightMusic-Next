@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 
-// The operator disconnects and reconnects the secondary display. Keep
-// scripted motion separate from the native title-bar gesture assertions.
+// 操作者断开并重连副屏。脚本移动与原生标题栏手势分别验证。
 export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, hotplugOnly }) {
   const probe = await app.evaluateHandle(({ screen, BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main'))
@@ -23,7 +22,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
           events.push({ type: 'start' })
         }
       ],
-      [0x0003, (_, value) => positions?.add(value.readUInt32LE(0))], // WM_MOVE
+      [0x0003, (_, value) => positions?.add(value.readUInt32LE(0))], // WM_MOVE 表示窗口移动。
       [
         0x02e0,
         (value) => events.push({ type: 'dpi', value: value.readUInt16LE(0), dragging: !!positions })
@@ -90,8 +89,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
     }
     throw Error('Unfinished display scenario: ' + label)
   }
-  // The application only expands an inline card again at 868 CSS px.
-  // Follow every intermediate resize, including Windows' reconnect sizes.
+  // 应用在 868 CSS 像素时才重新展开行内卡片。跟踪所有尺寸中间态，含 Windows 重连时的尺寸。
   const layout = await w.evaluateHandle(() => {
     let compact = innerWidth < 844
     const resize = () => {
@@ -140,8 +138,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
     console.log('PASS', label)
     return s
   }
-  // Move in short steps across the seam and observe the real HWND at each
-  // sample. This exercises DPI changes without claiming mouse input.
+  // 小步跨越屏幕接缝，每次采样都观察真实 HWND。验证 DPI 变化，不计为实际鼠标输入。
   const sweep = async (target) => {
     const win = await app.browserWindow(w)
     const start = await read()
@@ -197,8 +194,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
     const events = s.events.slice(start.events.length)
     console.log('Gesture evidence', JSON.stringify(events))
     assert.ok(!events.some((e) => ['removed', 'added'].includes(e.type)), 'Topology changed during drag')
-    // A single gesture can cross the seam and reverse before release.
-    // Attribute the final DPI to its own complete move loop.
+    // 一次手势可能跨屏后在释放前反向，最终 DPI 须归入对应的完整移动循环。
     const at = events.findLastIndex((e) => e.type === 'dpi')
     assert.ok(at > 0 && events[at].dragging, 'DPI did not change during drag')
     assert.equal(events[at].value, Math.round(96 * target.scale))
@@ -217,8 +213,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
     await verify('Initial primary', primary)
     if (!hotplugOnly) {
       await drag(second, 'Drag A to B')
-      // On a headless right-hand display, expose a portion of the title
-      // bar on A for the operator. B must still own the window before drag.
+      // 使用右侧无头屏时，在 A 屏露出部分标题栏供操作者使用。拖动前窗口仍须归 B 屏。
       if (second.area.x >= primary.area.x + primary.area.width) {
         const win = await app.browserWindow(w)
         try {
@@ -256,8 +251,7 @@ export async function checkDisplayGestures({ app, w, dpi, checkGeometry, help, h
     await delay(600)
     const detached = await read()
     if (detached.minimized) {
-      // Respect the Windows option to minimize on disconnect. Restore like
-      // a taskbar activation. Never move or resize an offscreen window here.
+      // 遵守 Windows 断开时最小化的选项，按任务栏激活方式恢复。此处禁止移动或调整屏外窗口。
       console.log('Windows minimized on disconnect, testing restore')
       const win = await app.browserWindow(w)
       try {

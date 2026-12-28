@@ -12,7 +12,7 @@ let stage = 'open'
 async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   const { detected, tagPath, mime } = await tagFormat(path)
   const file = File.createFromPath(path, mime)
-  // TagLib reads sample entries that music-metadata can miss on some M4A files.
+  // 部分 M4A 的采样条目会被 music-metadata 漏读，可由 TagLib 读取。
   let rate = 0,
     channels = 0,
     width = 0,
@@ -87,7 +87,7 @@ for (const path of files) {
       continue
     }
     if (before.nlink !== 1) throw Error()
-    // Only the download manager's disposable copy can bypass manual edit backups.
+    // 仅下载管理器的临时副本可跳过手动编辑备份。
     if (download) {
       if (!/\.part\.[^.]+$/i.test(path)) throw Error()
       await saveAndVerify(path, patch, true)
@@ -111,8 +111,7 @@ for (const path of files) {
     await rename(tmp, path)
     results.push(path)
   } catch (error) {
-    // Only disposable download copies may be retried by the parent. Never
-    // repeat a manual edit or expose paths in the renderer's job record.
+    // 父进程只可重试一次性下载副本，禁止重复手动编辑或在渲染进程任务记录中暴露路径。
     if (
       download &&
       ['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code || '')

@@ -3,8 +3,7 @@ import { snapValue } from '../../../core/componentMotion'
 import { numberDraftForm } from './ValidatedForm'
 import './precision.css'
 
-// Only embedded editors need to distinguish a frame reset from a real
-// move to another control. Other documents keep synchronous blur commits.
+// 仅内嵌编辑器区分帧重置和真正转移焦点，其他文档仍在失焦时同步提交。
 export const EditorFocus = createContext<{
   recover: () => Promise<boolean>
   draft: { current: ((cancel: boolean) => void) | null }
@@ -35,7 +34,7 @@ export function ExactValue({
   display,
   aria
 }: Props) {
-  // Snapshot on open. A moving playhead must neither overwrite a draft nor seek on an untouched blur.
+  // 打开时记录快照。进度移动不能覆盖草稿，未编辑失焦时也不能跳转。
   const [initial, edit] = useState<number>()
   const button = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -68,8 +67,7 @@ export function ExactValue({
     if (next !== value) change(next)
   }
 
-  // Posting Save from the parent does not guarantee that Chromium has
-  // dispatched blur in this document. Read the current field synchronously.
+  // 父级发出保存消息时当前文档可能尚未触发失焦，须同步读取当前字段。
   useLayoutEffect(() => {
     const field = input.current
     if (!inspector || !editing || !field) return
@@ -102,8 +100,7 @@ export function ExactValue({
         aria-hidden={editing || undefined}
         disabled={disabled || editing}
         onPointerDown={(e) => {
-          // Focus the editor directly. Moving focus through a button that is
-          // about to disappear can send focus back to the embedding window.
+          // 直接聚焦编辑器，避免先经过即将消失的按钮使焦点回到宿主窗口。
           if (e.isPrimary && e.button === 0) e.preventDefault()
         }}
         onKeyDown={(e) => {
@@ -121,7 +118,7 @@ export function ExactValue({
             if (e.target === e.currentTarget) e.preventDefault()
           }}
           onClick={(e) => {
-            // The entire readout toggles, including its unit. A drag still selects digits.
+            // 整块读数含单位均可切换，拖动仍可选取数字。
             e.preventDefault()
             if (Math.abs(pointer.current - e.clientX) < 4) close('apply')
           }}
@@ -140,8 +137,7 @@ export function ExactValue({
               const field = e.currentTarget
               const doc = field.ownerDocument
               if (inspector && !exit.current && !e.relatedTarget) {
-                // Losing activation of the entire document can leave the
-                // field selected. Preserve it until a real move or Save.
+                // 整个文档失去激活时字段可能仍被选中，保留至真正转移焦点或保存。
                 if (doc.activeElement === field) return
                 const resume = await inspector.recover()
                 if (input.current !== field || doc.activeElement === field) return

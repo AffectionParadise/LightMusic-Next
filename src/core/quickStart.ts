@@ -19,8 +19,7 @@ export function firstCandidate(tracks: Iterable<Track | undefined>) {
   return video
 }
 
-// Only the scan that the user initiated can supply the highlighted track.
-// Directory observers may have appended other items while it was running.
+// 仅从用户主动发起的扫描中确定高亮曲目，扫描期间目录监听器可能另加条目。
 export function importOutcome(tracks: Track[], existing: string[]): ImportOutcome {
   if (!tracks.length) return { kind: 'empty' }
   const old = new Set(existing)
@@ -49,8 +48,7 @@ export type GuideTask = {
 
 export const idleGuide: GuideTask = { phase: 'idle', page: 'local' }
 
-// Only explicit metadata or an instrumental cue is evidence of an instrumental.
-// A track without a matching sidecar may still have lyrics elsewhere.
+// 仅明确元数据或纯音乐提示可作纯音乐依据。缺少匹配的伴随文件时仍可能有其他歌词。
 export function guideMedia(
   track: Track | undefined,
   state: Pick<State, 'lines' | 'loadingLyrics' | 'lyricGraphic'>
@@ -73,7 +71,7 @@ export function afterImport(result: ImportOutcome, folder: boolean): GuideTask {
 }
 
 export type Sample = { session: number; time: number; ticks: number }
-// A restored position, seek or stalled clock must not count as a new start.
+// 恢复位置、跳转或时钟停滞均不计作新开始。
 export function playbackSample(
   previous: Sample | undefined,
   state: Pick<State, 'session' | 'startedSession' | 'playing' | 'deferred' | 'error'>,
@@ -103,8 +101,7 @@ export function guidePlayback(
   failed: boolean
 ): GuideTask {
   if (!id || (task.phase !== 'starting' && task.phase !== 'explore' && task.phase !== 'done')) return task
-  // Commands cross IPC. While retrying, the last failure may still be
-  // present on the previous session. Only a new failure belongs to the retry.
+  // 命令跨 IPC 传递，重试时上次会话可能仍留有失败状态，仅新失败归本次重试。
   if (task.phase === 'starting' && (task.target !== id || (failed && task.session === session))) return task
   if (failed && id === task.target)
     return { phase: 'pick', page: task.page, target: id, failed: true, session }

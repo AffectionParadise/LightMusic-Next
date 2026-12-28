@@ -3,7 +3,7 @@ import { obj, rowsOf } from '../../media/remote'
 import { deniesDownload, hasPlaybackBlock } from '../../../shared/access'
 import { fileHash, numeric } from './records'
 
-// Advisory metadata only. Never grant a download or cache an address here.
+// 仅作元数据提示，此处禁止授予下载权或缓存地址。
 export async function downloadTiers(mix: string, album: string, hash: string, signal: AbortSignal) {
   const { appid, clientver } = kgClient()
   const data = await kgCatalogue(

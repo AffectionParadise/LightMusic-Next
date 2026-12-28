@@ -31,7 +31,7 @@ export const ReleaseNotes = lazy(async () => {
   try {
     return await import('./ReleaseNotes')
   } catch {
-    // A missing renderer chunk must not prevent a user from updating the app.
+    // 渲染资源块缺失不能阻止用户更新应用。
     return { default: ({ notes }: ReleaseInfo) => <p>{notes}</p> }
   }
 })
@@ -148,7 +148,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
   useLayoutEffect(() => {
     const node = dialog.current!
     openModal(node)
-    // A multi-row footer may need to scroll to reveal the safe answer.
+    // 多行页脚可能需要滚动才能显示安全选项。
     safe.current?.focus()
     return () => closeModal(node)
   }, [])

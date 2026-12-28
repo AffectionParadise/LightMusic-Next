@@ -1,6 +1,6 @@
 import type { Rectangle, BrowserWindow } from 'electron'
 
-// A caller that tracks logical bounds can retarget without rounding them through getBounds().
+// 记录逻辑边界的调用方可直接重设目标，避开 getBounds() 引入的舍入。
 export function resizeMotion(win: BrowserWindow, draw: (rect: Rectangle) => void) {
   let timer: NodeJS.Timeout | undefined, target: Rectangle | undefined
   const stop = () => {
@@ -48,8 +48,7 @@ export function resizeMotion(win: BrowserWindow, draw: (rect: Rectangle) => void
           stop()
           return draw(rect)
         }
-        // Ease both ends of a drawer reveal so the first frame doesn't jump
-        // dozens of pixels. Keep the desktop lyric toolbar's quick ease-out.
+        // 抽屉展开两端使用缓动，避免首帧跳动数十像素。桌面歌词工具栏沿用快速缓出。
         const progress = travel
           ? t * t * t * (10 + t * (-15 + 6 * t))
           : drawer

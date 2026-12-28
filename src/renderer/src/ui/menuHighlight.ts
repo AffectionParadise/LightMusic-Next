@@ -1,5 +1,4 @@
-// Each portal owns exactly one highlight. Native listeners stay inside the
-// physical menu, even when React bubbles a child menu's events to its parent.
+// 每个传送门仅有一个高亮。即使子菜单事件沿 React 树冒泡，原生监听也只处理当前实体菜单。
 export function bindMenuHighlight(menu: HTMLElement) {
   const mark = menu.querySelector<HTMLElement>(':scope > .menu-highlight')!
   let current: HTMLButtonElement | null = null
@@ -19,8 +18,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
     const left = item.offsetLeft
     const width = item.offsetWidth
     const height = item.offsetHeight
-    // An async badge update does not end an interrupted animation unless
-    // the row actually moved or changed size.
+    // 异步标记更新时，只有行实际移动或改变尺寸才结束已中断的动画。
     if (
       current === item &&
       destination?.top === top &&
@@ -29,8 +27,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
       destination.height === height
     )
       return
-    // Compare intended rows, never the in-flight rectangle. Successive moves
-    // can be several rows ahead of the painted position during a fast sweep.
+    // 比较目标行，避免按动画中的矩形判断。快速扫过时连续移动可能领先绘制位置数行。
     const previous = destination
     const slide =
       !instant &&
@@ -55,7 +52,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
     const item = button && menu.contains(button) && !button.disabled ? button : null
     if (!instant && current === item && menu.hasAttribute('data-pointing')) return
     menu.setAttribute('data-pointing', '')
-    // Arrow keys and Enter must continue from the row the pointer last chose.
+    // 方向键和回车键从指针最后选中的行继续。
     if (item && (item !== current || !instant)) {
       pointing = true
       item.focus({ preventScroll: true })
@@ -65,8 +62,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
   }
   function move(e: PointerEvent) {
     if (e.pointerType === 'touch') return
-    // Keyboard navigation can highlight a menu the cursor never entered.
-    // Only real movement, not a layout-driven pointerleave, retires that mark.
+    // 键盘可高亮指针未进入的菜单。只有真实移动才能清除标记，布局导致的离开事件无效。
     if (!(e.target instanceof Element) || !menu.contains(e.target)) return clear()
     point = { x: e.clientX, y: e.clientY }
     pointer(e.target, false)
@@ -85,7 +81,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
     show(item, instant)
   }
   function focus(e: FocusEvent) {
-    // Dismissing a child restores focus even when its hover timeout fired.
+    // 即使因悬停超时关闭子菜单也恢复焦点。
     if (!pointing && e.target instanceof HTMLButtonElement && e.target.matches('[data-list-keys] :focus-visible'))
       keyboard(e.target)
   }
@@ -100,8 +96,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
     scroll()
   }
 
-  // Item insertion, wrapping, async availability and font changes may shift
-  // the active item without resizing a menu that has already hit max-height.
+  // 菜单达到最大高度后，插入、换行、异步可用状态和字体变化仍可能移动活动项却不改变菜单尺寸。
   function align() {
     if (point) scroll()
     else if (current) show(current, true)

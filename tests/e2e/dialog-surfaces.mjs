@@ -10,8 +10,8 @@ export async function checkSurface(page, selector) {
   assert.ok(await page.locator(selector).first().evaluate((el) => {
     const box = el.getBoundingClientRect()
     const style = getComputedStyle(el)
-    // DOMRect and VisualViewport retain fractional CSS pixels at mixed DPI.
-    // innerWidth rounds e.g. a 578 physical-pixel surface at 125% to 462.
+    // 混合 DPI 下 DOMRect 和 VisualViewport 保留小数 CSS 像素，innerWidth 会取整，
+    // 如 578 物理像素在 125% 时为 462。
     return style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
       box.width <= visualViewport.width && box.height <= visualViewport.height
   }), selector)
@@ -64,8 +64,7 @@ export async function testDialogSurfaces({ w, click, send, read, snap }) {
   await capture('commands')
   await close('dialog.command-palette[open]')
 
-  // A single queue stays open while home, the independent dialog source and
-  // the fallback change. Validate actual rendered pixels, not just saved values.
+  // 保持同一队列打开，切换首页、独立弹窗来源及回退选项。核对真实像素和保存值。
   await $('footer .queue-trigger').click()
   await check('.queue-panel')
   await solid('home', '#274869')
@@ -105,8 +104,7 @@ export async function testDialogSurfaces({ w, click, send, read, snap }) {
 }
 
 async function checkStillWorkers(page, send) {
-  // Keep the independently selected dialog background solid. The same
-  // procedural scene must paint identically if worker startup is unavailable.
+  // 独立选择的弹窗背景保持纯色。工作线程无法启动时同一程序生成场景应绘制一致。
   await page.evaluate(() => {
     const Original = window.Worker
     window.stillProbe = { Original, fail: false, completed: 0, failed: 0, live: 0 }

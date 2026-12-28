@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
-// Use a real fragmented M4A. Separate moof/mdat pairs also verify ordering.
+// 使用真实分片 M4A，独立的 moof/mdat 对也能验证顺序。
 function fixture(dir) {
   const gst = resolve('resources/gstreamer'),
     bin = join(gst, 'bin')
@@ -17,7 +17,7 @@ function fixture(dir) {
       'audiotestsrc',
       'num-buffers=300',
       'freq=587',
-      // Below the analyser's -30 dB ceiling, so adjacent FFT bins do not clip.
+      // 低于分析器的 -30 dB 上限，防止相邻 FFT 频带截幅。
       'volume=0.03',
       '!',
       'audioconvert',
@@ -87,8 +87,7 @@ try {
     ({ dialog }, [folder, parts]) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
       globalThis.requested = []
-      // One clear audio/mp4 SegmentBase presentation, with real AAC fragments
-      // and a flat SIDX. The 6.4 s synthetic signal has a known 587 Hz peak.
+      // 使用明文 audio/mp4 SegmentBase、真实 AAC 分片和单层 SIDX。6.4 秒合成信号有已知 587 Hz 峰值。
       const [init, ...chunks] = parts.map((p) => Buffer.from(p, 'base64'))
       const index = Buffer.alloc(32 + 12 * chunks.length)
       index.writeUInt32BE(index.length, 0)
@@ -258,7 +257,7 @@ try {
   }
   const play = async (n) => send({ type: 'play', ids: [rows[n].id] })
   if (exclusive) {
-    // Inspect signal energy before writing silence to the real WASAPI sink.
+    // 向真实 WASAPI 端点写静音前检查信号能量。
     await app.evaluate(({ ipcMain }) => {
       globalThis.energy = []
       ipcMain.prependListener('pcm', (_event, token, rate, bytes) => {
@@ -327,8 +326,7 @@ try {
   assert.equal(standalone.kind, 'lyrics')
   assert.equal(readFileSync(join(target, standalone.fileName), 'utf8'), lrc)
   await send({ type: 'settings', patch: { autoSwitch: true } })
-  // The synthetic provider owns a detached element, just like the site.
-  // Only this isolated session serves the fixture. Never request a real license.
+  // 模拟来源像网站一样持有脱离文档的元素。仅本隔离会话提供样本，禁止请求真实许可。
   const playerURL = 'https://www.missevan.com/sound/player?id=2'
   const before = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
   await app.evaluate(

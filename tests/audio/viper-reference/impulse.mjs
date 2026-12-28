@@ -1,4 +1,4 @@
-// Run from the fixture directory. The renderer only uses OfflineAudioContext.
+// 从样本目录运行，渲染进程仅用 OfflineAudioContext。
 import { _electron as electron } from 'playwright'
 import { build } from 'esbuild'
 import fs from 'node:fs'

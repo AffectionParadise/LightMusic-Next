@@ -49,7 +49,7 @@ async function kuwo(
         id,
       signal
     )
-    // A 407 reply can include an unrelated announcement instead of music.
+    // 407 响应可能含无关公告而非音乐。
     if (
       Number(r.code) === 407 &&
       /海外|地区|区域|国外|境外|地域|region|country|overseas/i.test(String(r.msg || r.message || ''))
@@ -62,7 +62,7 @@ async function kuwo(
     allowed(!r.freeTrialInfo && !r.trialInfo && !Number(r.is_pay))
     allowed(!Number(info.is_pay) && !info.freeTrialInfo && !info.trialInfo)
     if (!info.url) continue
-    // Kuwo sometimes returns the service announcement instead of the song.
+    // 酷我有时返回服务公告，不能当作歌曲。
     if (String(info.url).includes('/n2/73/84/3759149332.mp3'))
       throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
     allowed(Number(info.bitrate || 128) >= 32)

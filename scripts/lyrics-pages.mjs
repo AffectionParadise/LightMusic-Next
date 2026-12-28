@@ -8,7 +8,7 @@ const guides = new URL('../docs/guides/', import.meta.url)
 const read = (file) => readFileSync(new URL(file, guides))
 const clips = ['words', 'line', 'duet']
 
-// Derive the opening still from each independent VP8 frame. It travels with the HTML even on a slow link.
+// 从各独立 VP8 帧提取起始静帧，慢速网络下也能随 HTML 一同显示。
 function still(data) {
   const offset = data.indexOf('ANMF')
   if (offset < 0 || data.toString('ascii', offset + 24, offset + 28) !== 'VP8 ')
@@ -19,7 +19,7 @@ function still(data) {
   return Buffer.concat([header, chunk]).toString('base64')
 }
 
-// No blanket copy of docs, build outputs, or the caller's working directory.
+// 按清单复制，避免带入整个文档目录、构建输出或调用者的工作目录。
 export function createLyricsPages(out) {
   let html = read('lyrics-watch.html').toString('utf8').replaceAll('\r\n', '\n')
   const published = new Map()
@@ -43,7 +43,7 @@ export function createLyricsPages(out) {
   )
   published.set('index.html', html)
 
-  // Match the page's serialization (HTML5 parser, before UI state or any downloaded media).
+  // 按页面方式序列化，取 HTML5 解析后、写入界面状态和下载媒体前的内容。
   const markup = '<!doctype html>\n' + load(html)('html').prop('outerHTML')
   const hash = createHash('sha256').update(markup).digest('hex')
   const worker = read('lyrics-watch-sw.js').toString('utf8').replaceAll('\r\n', '\n')

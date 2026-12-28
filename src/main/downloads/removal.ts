@@ -170,7 +170,7 @@ export async function removeDownloads(
   const affected = new Set<string>()
   for (const [key, target] of targets) {
     try {
-      // Check again after the prompt and after every asynchronous file operation.
+      // 提示结束及每次异步文件操作后都重新检查。
       const { path, job } = target.records[0]
       const now = await inspect(path, job)
       if (now?.identity !== target.identity) continue
@@ -194,7 +194,7 @@ export async function removeDownloads(
       for (const row of target.records) affected.add(pathKey(row.path))
       completed.push(...target.records.filter(unchanged))
     } catch {
-      // Never fall back to unlink. Keep failed records so the user can retry.
+      // 禁止回退到直接删除，保留失败记录供用户重试。
     }
   }
   if (moved.size) {

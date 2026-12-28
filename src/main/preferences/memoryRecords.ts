@@ -49,8 +49,7 @@ export class MemoryRecords {
       revision !== this.sourceGeneration.get(source)
     )
       return result
-    // Copy only what the lyric renderer accepts. Native download bytes,
-    // signed links, account state and the original media stay out of this map.
+    // 仅复制歌词渲染端接受的内容。原生下载字节、签名链接、账号状态及原媒体不进入此映射。
     const { lyric, translation, roman, kana, format, voices, rawTtml, sourceText } = result
     const data = { lyric, translation, roman, kana, format, voices, rawTtml, sourceText }
     const bytes = Buffer.byteLength(JSON.stringify(data))

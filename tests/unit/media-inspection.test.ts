@@ -22,10 +22,10 @@ const mp3 = () => {
 
 function taggedMp3(version: number) {
   const data = Buffer.alloc(100000)
-  data.set([73, 68, 51, version, 0, 0, 0, 5, 0, 0]) // 81920 tag bytes
+  data.set([73, 68, 51, version, 0, 0, 0, 5, 0, 0]) // 标签占 81920 字节。
   data.write('TIT2', 10)
   data.writeUInt32BE(4, 14)
-  data.write('APIC', 20) // Part of the title, not a frame.
+  data.write('APIC', 20) // 属于标题的一部分，不能识别成帧。
   data.write('APIC', 24)
   data.writeUInt32BE(version === 4 ? 0x040000 : 65536, 28)
   data.fill(0x45, 34, 34 + 65536)
@@ -110,8 +110,7 @@ it('skips a large cover for MP3 probing and excludes ID3 from the bitrate on pla
   expect(new Uint8Array(await probe.arrayBuffer())).toEqual(tag)
   const seek = rememberDelivery(partial(mp3(), size + offset, 'audio/flac', offset), link)
   expect(qualityLabel(track, seek)).toBe('MP3 · ≈128 kbps')
-  // A newly signed link has no verified prefix. Its raw size includes the
-  // artwork and must not replace the player's previously measured quality.
+  // 新签名链接还没有验证过的前缀。原始大小包含封面，不能覆盖播放器之前实测的音质。
   const renewed = rememberDelivery(partial(mp3(), size + offset, 'audio/mpeg', offset), {})
   expect(qualityLabel(track, renewed)).not.toBe(qualityLabel(track, probe))
   expect(hasMediaPrefix(renewed)).toBe(false)

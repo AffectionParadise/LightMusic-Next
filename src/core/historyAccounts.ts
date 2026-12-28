@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { HistoryEvent } from '../shared/playHistory'
 
-/** Internal to the main process and the library snapshot. Never send owner keys via IPC. */
+/** 仅供主进程和曲库快照内部使用，禁止通过 IPC 发送归属键。 */
 export type StoredPlay = HistoryEvent & { owner?: string }
 export type RecentPlay = Pick<StoredPlay, 'id' | 'source' | 'owner'>
 export const ownerKey = (value: unknown) =>
@@ -44,8 +44,7 @@ export function publicPlay(row: StoredPlay, accounts: Map<string, string>): Hist
   return event
 }
 
-// Keep the global ordering for merged views, with independent slots for each source account.
-// Switching accounts is a projection, never an implicit removal.
+// 合并视图保留全局顺序，各音源账号独占位置。切换账号仅改变可见项，不能隐式删除。
 export function recentView(entries: RecentPlay[], accounts: Map<string, string>, limit: number) {
   const seen = new Set<string>()
   const count = new Map<string, number>()

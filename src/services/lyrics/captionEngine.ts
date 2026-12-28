@@ -12,8 +12,7 @@ const execute = promisify(execFile)
 const name = process.platform === 'win32' ? 'Captions.exe' : 'Captions'
 const root = process.resourcesPath && join(process.resourcesPath, 'captions', name)
 const engine = root && !process.defaultApp ? root : resolve('.scratch/build/media-engine', name)
-// Encoded control words can resemble a list of readable timestamped
-// hexadecimal strings. Decode these before considering a generic transcript.
+// 编码控制字可能像带时间戳的十六进制文本，在尝试通用转写格式前先解码。
 export function encodedCaptions(ext: string, bytes: Buffer) {
   if (['mcc', 'scc', 'dvbttx'].includes(ext)) return true
   if (ext === 'cin' && bytes.toString('latin1', 0, 8) === 'Captions') return true

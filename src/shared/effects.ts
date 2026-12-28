@@ -44,7 +44,7 @@ export const sound = {
   mono: false,
   tape: false
 }
-// Changing recordings should not reset ReplayGain, routing, fade preferences or the effects master switch.
+// 切换录音时保留 ReplayGain、路由、淡化偏好和音效总开关。
 export function resetTrackEffects(p: typeof sound) {
   const { replay, albumGain, smartGain, smartTarget, autoRate, rate, fade, effectsOn } = p
   Object.assign(p, sound, { replay, albumGain, smartGain, smartTarget, autoRate, rate, fade, effectsOn })

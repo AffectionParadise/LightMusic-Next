@@ -131,8 +131,7 @@ function AutoMixPanel({
     plan = view?.plan
   const recent = useSyncExternalStore(mixEvents.subscribe, mixEvents.get)
   const preview = useRef<HTMLDivElement>(null)
-  // Reanalysis temporarily drops the plan and trace. Keep only the last measured
-  // size for this track pair, never the previous analysis or its accessible text.
+  // 重新分析会暂时清空计划和跟踪结果。只保留当前曲目对上次实测尺寸，不保留旧分析或无障碍文本。
   useLayoutEffect(() => {
     const el = preview.current
     if (!el || view?.session == null) return

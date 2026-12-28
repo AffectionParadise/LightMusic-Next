@@ -1,6 +1,6 @@
 @import './textFields.css';
 
-/* Shared flat colors follow the theme and cover accent. */
+/* 共享纯色跟随主题和封面强调色。 */
 main,
 .cinema .video,
 .mini {
@@ -13,7 +13,7 @@ button,
 input:where(:not([type='checkbox'])) {
   appearance: none;
 }
-/* A rounded field owns its entire focus stroke, including at fractional scales.
+/* 分数缩放时圆角字段也须完整显示焦点描边。目录搜索框展开前保持按钮为圆形。 */
    Keep the collapsed catalogue search button circular until the field opens. */
 :is(
   .filter, .hist-search, .pref-search, .wall-search, .search-field, .page-filter.open, .command-search,
@@ -42,7 +42,7 @@ input:where(:not([type='checkbox'])) {
     }
   }
 
-  /* The page filter and global search also transition their geometry. */
+  /* 页面筛选与全局搜索还会过渡尺寸和位置。 */
   main &:not(.page-filter, .search-field) {
     transition:
       background-color var(--field-out) ease-out,
@@ -53,7 +53,7 @@ input:where(:not([type='checkbox'])) {
     }
   }
 
-  /* Chromium clips ::selection to the input radius even on a transparent input. */
+  /* 即使输入框透明，Chromium 仍会按输入框圆角裁剪文本选区。 */
   &:not(.page-filter) input {
     transition: none;
   }
@@ -66,7 +66,7 @@ input:where(:not([type='checkbox'])) {
     padding-block: 0;
   }
 }
-/* Keep the hit area still. Only the trailing control moves, never the text. */
+/* 点击区保持原位，仅末端控件移动，文字不动。 */
 main button.field-clear {
   display: grid;
   flex: none;
@@ -112,7 +112,7 @@ main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-sea
   color: var(--accent);
   transition-duration: var(--field-in);
 }
-/* Preserve rectangular selection while the page filter collapses, too. */
+/* 页面筛选收起时也保持矩形选区。 */
 :is(.date-inputs, .date-jump, .page-filter) input {
   border-radius: 0;
   background: none;
@@ -214,7 +214,7 @@ meter::-webkit-meter-even-less-good-value {
   outline: 2px solid var(--selected);
   outline-offset: 0;
 }
-/* Transparent pickers cover a separate visible control. Mark only that
+/* 透明选择器覆盖独立可见控件，仅在选择器自身获得键盘焦点时标记该表面。 */
    surface, and only when the select itself has keyboard focus. */
 :where(html[data-list-keys]) .lookup-more:has(> select:focus-visible) > span,
 :where(html[data-list-keys]) :is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
@@ -238,7 +238,7 @@ meter::-webkit-meter-even-less-good-value {
     gap: 12px;
     justify-content: space-between;
   }
-  /* Long filenames and font names must not push the picker icon out of the field. */
+  /* 长文件名和字体名不能将选择器图标挤出字段。 */
   @media (forced-colors: none) {
     main :is(.dialog, .movie-settings) select:where(:not([multiple], .audio-quality, .source-level, .time-field *)) {
       display: -webkit-inline-box;
@@ -304,7 +304,7 @@ meter::-webkit-meter-even-less-good-value {
   :is(main, :where(.mini)) select:open::picker-icon {
     rotate: 180deg;
   }
-  /* Keep the picker's line-scroll arrows on long menus. The generic
+  /* 长菜单保留选择器逐行滚动箭头，下方通用滚动条规则仅绘制滑块和轨道。 */
      ::-webkit-scrollbar rules below only draw a thumb and track. */
   :is(main, :where(.mini)) select::picker(select),
   .popup-menu,
@@ -353,7 +353,7 @@ meter::-webkit-meter-even-less-good-value {
     color: var(--muted);
     font-size: 12px;
   }
-  /* Keep the 2px visual gutter inside the hit area. A margin would send the
+  /* 2 像素视觉间隙计入点击区，避免外边距使指针在相邻选项间落回选择器。 */
      pointer back to the picker between adjacent options. */
   :is(main, :where(.mini)) option {
     position: relative;
@@ -389,7 +389,7 @@ meter::-webkit-meter-even-less-good-value {
     font-weight: 600;
     color: var(--control-focus);
   }
-  /* During wheel scrolling the pointer is stationary. Paint the newly exposed
+  /* 滚轮滚动时指针静止，下一次移动前直接高亮新露出的行，避免双重高亮。 */
      row directly until the next pointer move, without a second highlight. */
   :is(main, :where(.mini)) select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
   :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
@@ -464,7 +464,7 @@ main .time-field > select::picker(select) {
   min-width: 82px;
 }
 
-/* A single 28px target keeps the 18px mark and its focus ring inside the row. */
+/* 统一使用 28 像素目标，使 18 像素标记及焦点环处于行内。 */
 .list-check {
   display: inline-block;
   position: relative;
@@ -528,7 +528,7 @@ main .time-field > select::picker(select) {
   }
 }
 
-/* Keep the switch thumb 3px from the track edge at any scale. */
+/* 各缩放级别下开关滑块均距轨道边缘 3 像素。 */
 main input[type='checkbox']:not([data-multi]),
 main .switch-indicator {
   appearance: none;
@@ -586,7 +586,7 @@ main input[type='checkbox']:not([data-multi]):disabled {
   cursor: default;
 }
 
-/* The native input retains its large hit area. The track and fill
+/* 原生输入保留大点击区。轨道和填充沿逻辑行内轴绘制，也适用于自下而上的方向。 */
    use its logical inline axis so the same rail also works from bottom to top. */
 input[type='range'] {
   --travel: calc(100% - var(--knob));
@@ -640,14 +640,14 @@ input[type='range']::-webkit-slider-thumb {
   box-shadow: var(--thumb-glow, none);
   transition: background-color 0.12s;
 }
-/* A clock tick, keyboard focus or pointer capture must never resize a thumb. */
+/* 播放时钟、键盘焦点和指针捕获均不能改变滑块尺寸。 */
 input[type='range']:enabled:hover::-webkit-slider-thumb {
   background-color: color-mix(in srgb, var(--thumb-color, var(--accent)) 72%, var(--fg));
 }
 input[type='range']:enabled:is(:active, [data-dragging])::-webkit-slider-thumb {
   background-color: var(--fg);
 }
-/* Both halos are centered on the native thumb, so they stay aligned during
+/* 两层光晕都以原生滑块为中心，跳转、调音量或捕获指针时保持对齐，包括轨道两端。 */
    seeks, volume changes and pointer capture, including at either end. */
 :is(.progress, .volume, .mini .grow) input[type='range']:enabled {
   --thumb-color: color-mix(in srgb, var(--accent) 68%, white);
@@ -697,7 +697,7 @@ main:is(.reduce, .still-feedback) .switch-indicator::after {
   overflow: visible;
 }
 
-/* Keep the scroll gutter quiet until a list is in use. */
+/* 列表未使用时弱化滚动条区域。 */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

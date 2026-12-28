@@ -12,8 +12,7 @@ type Reorder = {
   move: (key: string, anchor: string, after: boolean, version?: number, origin?: number) => void
 }
 
-// Chromium's native drag can lose drop and dragend when either virtual row
-// is recycled. Capture on the stable viewport once a press becomes a drag.
+// 虚拟行回收可能使 Chromium 原生拖动丢失放下和结束事件。按下转为拖动时由稳定视口捕获指针。
 export function useWallReorder({ view, cancel, enabled, entries, version, rowHeight, move }: Reorder) {
   const [source, show] = useState<Entry>()
   const [landing, point] = useState<{ key: string; side: 'before' | 'after' }>()
@@ -58,7 +57,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       const speed = inside ? wallEdgeSpeed(offset, box.height) : 0
       if (!speed || speed * remainder < 0) remainder = 0
       if (ms && speed) {
-        // Keep fractional travel at high refresh rates and fractional DPI.
+        // 高刷新率和分数缩放下保留小数位移。
         const before = el.scrollTop
         const step = speed * ms / 1000 + remainder
         el.scrollTop = before + step
@@ -104,8 +103,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       stop.current = null
       listeners.abort()
       cancelAnimationFrame(frame)
-      // Escape can cancel a press before capture. Chromium still sends
-      // a click on release if the pointer is over the original button.
+      // Esc 可在捕获前取消按下，若松开时指针仍在原按钮上，Chromium 仍会发送点击。
       if (!commit) suppress.current = true
       if (!active) return
       const target = commit && hit

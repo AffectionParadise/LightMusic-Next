@@ -1,5 +1,4 @@
-// Generate a disposable local catalogue with independently playable, distinct
-// melodies and decoded PNG covers. All artefacts live below a new directory.
+// 在新目录下生成临时本地目录样本，含各自可独立播放的不同旋律及已解码 PNG 封面。
 import { mkdirSync, mkdtempSync, writeFileSync, writeSync, openSync, closeSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { crc32, deflateSync } from 'node:zlib'
@@ -86,7 +85,7 @@ for (let i = 0; i < count; i++) {
   const no = String(i + 1).padStart(6, '0')
   const path = join(dir, 'music-' + Math.floor(i / 1000), no + '.wav')
   if (i % 1000 === 0) mkdirSync(join(dir, 'music-' + Math.floor(i / 1000)))
-  // The first four base-32 digits encode the index without collisions.
+  // 前四个三十二进制数字无冲突地编码索引。
   let seq = i
   for (let beat = 0; beat < 16; beat++) {
     if (beat === 4) seq = Math.imul(i + 17, 2654435761) >>> 0

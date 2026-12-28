@@ -1,5 +1,5 @@
-// light://folia only. Keep each bucket in one row so size checks and updates
-// are atomic across preview, player and desktop windows. No host file grants.
+// 仅限 light://folia。每个存储桶独占一行，确保预览、
+// 播放器和桌面窗口跨窗口检查容量和更新的原子性，不授权读取宿主文件。
 type Bucket = 'data' | 'cache'
 type Items = Map<string, unknown>
 const encoder = new TextEncoder()

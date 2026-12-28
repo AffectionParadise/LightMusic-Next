@@ -9,8 +9,7 @@ function stationId(value: unknown) {
     ? String(value) : undefined
 }
 
-// The personalized feed and v2/get can both return placeholder zeroes.
-// Cache only public IDs and totals, never a user's list or its order.
+// 个性推荐和 v2/get 都可能用零占位。仅缓存公开 ID 和总数，排除用户列表及顺序。
 export async function recommendedRadios(raw: unknown, signal: AbortSignal) {
   signal.throwIfAborted()
   const rows = asRows(raw)

@@ -201,7 +201,7 @@ try {
     return p.cardInObs && p.wallStyle === 'hatch' && p.songThemeMode === 'auto' && !p.foliaAiEnabled
   })
   console.log('PASS Folia appearance preview, linked theme choice, cancel and apply, no external AI activated')
-  // Ask for a code without touching the real system clipboard.
+  // 请求验证码，不动用系统剪贴板。
   const { code } = JSON.parse(await send({ type: 'transferPrefs', action: 'share', theme: true }))
   assert(code.startsWith('LM1'))
   await send({ type: 'settings', patch: { fontSize: 38 } })

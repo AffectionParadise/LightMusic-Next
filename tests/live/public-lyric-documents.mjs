@@ -1,4 +1,4 @@
-// Reopen only the published IDs in the audit. Do not persist the lyric text.
+// 仅重新打开核查中已发布的 ID，不保存歌词正文。
 import { createServer } from 'vite'
 import { load } from 'cheerio'
 import { JSON_SCHEMA, load as yaml } from 'js-yaml'
@@ -61,8 +61,7 @@ try {
       const doc = JSON.parse(raw)
       const lines = await rows(raw),
         synced = await rows(doc.syncedLyrics)
-      // These are independent publications. Their line breaks, clock
-      // precision and sometimes the actual transcript can differ.
+      // 这些版本独立发布，分行、时间精度和实际转写内容都可能不同。
       const document = yaml(doc.lyricsfile, { schema: JSON_SCHEMA, maxDepth: 24 })
       const original = document.lines
       const clocks = lines.filter(

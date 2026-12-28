@@ -19,7 +19,7 @@ export async function dragTextarea(page, field, delta) {
   return after.height - box.height
 }
 
-// A visible grip alone doesn't guarantee that the surrounding layout allows resizing.
+// 即使拖柄可见，周围布局也未必允许调整尺寸。
 export async function checkTextarea(page, field) {
   await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await field.scrollIntoViewIfNeeded()
@@ -44,8 +44,7 @@ export async function checkTextarea(page, field) {
   assert.deepEqual(await surface(), idle, 'blur should restore the idle surface')
 }
 
-// Check rendered elements, including attributes passed by props, plugin rows
-// and portal content. Never inspect or print field values or user text.
+// 检查实际渲染元素，含属性传递、插件行和传送门内容。禁止检查或打印字段值和用户文字。
 export async function checkControls(page, context) {
   const issues = await page.locator('body').evaluate((body) => {
     const found = new Set()
@@ -54,7 +53,7 @@ export async function checkControls(page, context) {
     for (const el of body.querySelectorAll(
       '[title],svg title,video[controls],audio[controls],datalist,input[list]'
     )) {
-      // Imported icons can keep an empty title node referenced by aria-labelledby.
+      // 导入的图标可能保留 aria-labelledby 引用的空 title 节点。
       if (el.localName === 'title' && !el.hasAttribute('title') && !el.textContent.trim()) continue
       fail(el, 'native hint or widget')
     }

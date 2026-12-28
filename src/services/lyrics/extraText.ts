@@ -40,7 +40,7 @@ function clean(text: string) {
     .trim()
 }
 
-// MIDI lyric/text events are in ticks. Sort tracks before applying the tempo map.
+// MIDI 歌词和文本事件以时钟单位记录，先排序轨道再应用速度映射。
 export function midiLyrics(buf: Buffer, companion?: Ncn | string): LyricsData {
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'RMID') {
     const limit = Math.min(buf.length, 8 + buf.readUInt32LE(4))
@@ -277,7 +277,7 @@ export function extraText(
     if (/<!DOCTYPE|<!ENTITY/i.test(raw)) throw Error('Unsupported entity')
     const $ = load(raw, { xml: true })
     if (reading && ext === 'xml') {
-      // Read only the lyrics element of a songbook. Ignore titles, chords and stage notes.
+      // 只读取歌本的歌词元素，忽略标题、和弦和舞台备注。
       const lyrics = $.root().children('song').children('lyrics')
       if (lyrics.length) {
         const lines = lyrics.find('verse > lines')
@@ -339,8 +339,7 @@ export function extraText(
       put(+m[1], +m[2], m[3].replace(/""/g, '"'))
     return rows
   }
-  // PJS and bracketed timecodes default to tenths. The explicit frame switch
-  // uses the import FPS, independent of any embedded MicroDVD frame header.
+  // PJS 和方括号时间码默认以十分之一秒计。显式切换到帧时用导入帧率，忽略内嵌的 MicroDVD 帧头。
   const units = pjsFrames === true ? (Number.isFinite(fps) && fps >= 1 && fps <= 240 ? fps : 25) : 10
   const bpm = Number(raw.match(/^#BPM:([\d.,]+)/im)?.[1].replace(',', '.'))
   let beat = 15 / bpm,
@@ -348,7 +347,7 @@ export function extraText(
   let phrase: Caption | undefined
   const mpRate = Number(raw.match(/^FORMAT=(\d+(?:\.\d+)?)\s*$/im)?.[1]) || 1
   let relative = 0
-  // Iterate non-empty lines lazily, including for large standalone subtitles.
+  // 逐行按需读取非空行，兼顾大型独立字幕。
   for (const [line] of raw.matchAll(/[^\n]+/g)) {
     if (line.length > 32768) continue
     const m = line.trim().match(/^\{(\d+)\}\{(\d+)\}(.*)$/)

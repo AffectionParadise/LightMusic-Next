@@ -26,8 +26,7 @@ export async function media({ song, id, purpose, quality, signal }: PlaybackRequ
   return videoRendition(urls, purpose, (row) => validatedUrl(row.url))
 }
 
-// The web-capable response carries a numeric songKind. Its playback URLs
-// are also issued for uploads whose author has disabled downloads.
+// 网页响应含数字 songKind，作者禁用下载的上传作品也能获得播放地址。
 async function checkWebDownload(kind: string, id: string, songKind: unknown, signal: AbortSignal) {
   const type = kind === 'yc' ? 1 : kind === 'fc' ? 2 : kind === 'bz' ? 3 : 0
   if (!type || String(songKind) !== String(type)) throw new NotAvailable('audio-download')
@@ -111,7 +110,7 @@ export async function link({
     String(data.songType ?? data.songtype).toLowerCase() === kind &&
     quality < 320000
   ) {
-    // Do not fall back to the original low tier on an upgrade.
+    // 升级时禁止回退到原先的低档位。
     const tiers = quality < 192000 ? ['sq', 'hq'] : ['sq']
     const links = new Set<string>()
     for (const tier of tiers) {

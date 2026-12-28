@@ -1,7 +1,7 @@
 .song-card-bounds {
   position: absolute;
   inset: 64px 20px calc(var(--bar-space, 100px) + 14px);
-  /* Keep the now-playing card above the playback stage and bottom controls. */
+  /* 播放中卡片位于播放舞台和底部控件之上。 */
   z-index: 24;
   pointer-events: none;
 }

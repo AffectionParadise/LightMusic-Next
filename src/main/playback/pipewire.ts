@@ -25,8 +25,8 @@ function format(info: Fields): PipeWireFormat {
   }
 }
 
-// Based on Folia 0.8.6's electron/hifi/pipewireProbe.cjs. Electron does not
-// set mpv's audio-client-name. Never associate streams by label or default sink.
+// 基于 Folia 0.8.6 的 electron/hifi/pipewireProbe.cjs。Electron 不设置 mpv 的 audio-client-name，
+// 禁止按标签或默认输出关联音频流。
 export function pipewireReading(rows: unknown, own: Set<number>): PipeWireReading {
   if (!Array.isArray(rows) || rows.length > 100000) return { status: 'unavailable' }
   const nodes = new Map<number, Fields>()
@@ -100,7 +100,7 @@ export function pipewireReading(rows: unknown, own: Set<number>): PipeWireReadin
     }
     filters++
   }
-  // A virtual sink, cycle or incomplete graph is not proof of a hardware path.
+  // 虚拟输出、环路或不完整拓扑都不能证明存在硬件通路。
   return { status: 'ok', stream: format(stream), filters, clock }
 }
 

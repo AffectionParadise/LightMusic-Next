@@ -62,7 +62,7 @@
   display: grid;
   min-width: 0;
 }
-/* Reserve the selected weight even before the longest label is selected. */
+/* 最长标签未选中前也按选中字重预留宽度。 */
 .segment-label::after {
   content: attr(data-label);
   font-weight: 600;
@@ -82,7 +82,7 @@
 :is(.segments, .segment-track) > button:enabled:active:not([aria-disabled='true']) {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
-/* The selected fill represents state. Focus follows only the item reached
+/* 选中填色表示状态，焦点只跟随键盘到达的选项，避免整组出现第二层轮廓。 */
    by keyboard, so the whole group never gains a second outline. */
 :is(.segments, .segment-track) > button:focus-visible {
   outline-color: currentColor;
@@ -92,7 +92,7 @@
   flex: none;
 }
 
-/* Position the mark in the track's coordinates. A translate percentage
+/* 按轨道坐标定位标记。百分比位移以标记自身为基准，过渡中横向选项变为整行时可能跨越多条轨道。 */
    is relative to the mark itself and can span several tracks when a
    horizontal selection turns into a full-width row mid-transition. */
 :where(.pref-card .segment-setting, .dev-query) .segments {
@@ -119,7 +119,7 @@
   }
 }
 
-/* A short pane must allow both the visible label and its selected-weight
+/* 矮面板允许可见标签和选中字重测量项同时换行，使等宽列与滑动标记同步。 */
    measurement to reflow. Keep the equal columns and sliding marker in sync. */
 @media (max-width: 620px) {
   .dialog .segments > button {
@@ -134,7 +134,7 @@
   }
 }
 
-/* Only opt in for short labels. Measure the actual content inside the
+/* 仅短标签启用，按偏好卡片内实际内容测量，较窄时保留堆叠布局。 */
    preferences card and retain the stacked layout at smaller widths. */
 @container (min-width: 204px) {
   .segment-setting[data-compact] > .segments:has(> button:nth-child(3):last-child) {

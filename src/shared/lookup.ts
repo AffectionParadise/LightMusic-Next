@@ -38,8 +38,7 @@ export function isLookup(kind: string) {
   return searchKinds.some((id) => id === kind)
 }
 
-// A provider that ignores the offset can still return a full-looking last page.
-// Track exhaustion per provider, even when a different provider added results.
+// 忽略偏移量的来源在末页仍可能返回满页，即使其他来源有新增结果也要逐源记录是否耗尽。
 export function repeatedSites(previous: (CatalogueTrack | Entity)[], page: SearchPage) {
   const prior = new Set(previous.map(hitKey))
   const rows = [...page.songs, ...page.items]

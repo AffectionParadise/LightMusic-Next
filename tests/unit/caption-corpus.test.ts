@@ -21,8 +21,7 @@ it(
       missing: [],
       unsupported: []
     }
-    // Keep direct and user-assisted results separate. No adjusted timings
-    // from this second pass are used for the first-pass compatibility count.
+    // 区分直接导入与用户辅助结果。第二轮调整的时间不计入首轮兼容性统计。
     const assisted: Record<string, string[]> = { frames: [], fromEnd: [], fromStart: [], unresolved: [] }
     const check = (rows: Awaited<ReturnType<typeof captionFile>>[number]['cues']) => {
       if (rows.length !== 5) return 'missing'
@@ -49,7 +48,7 @@ it(
             result.unsupported.push(file)
             continue
           }
-          // The Phoenix writer uses frame numbers. The import dialog also offers tenths.
+          // Phoenix 写入器使用帧号，导入对话框还可选择十分之一秒。
           const tracks = await captionFile(
             join(root, file),
             25,
@@ -61,8 +60,7 @@ it(
           const status = check(rows)
           result[status].push(status === 'matched' ? name : file)
           if (status === 'timing') {
-            // The generator changes its global frame rate midway through
-            // iteration. UTX and the bracketed dialect have no embedded rate.
+            // 生成器在迭代中途改变全局帧率。UTX 和方括号变体均未嵌入帧率。
             const frames = ['UnknownSubtitle70', 'UtxFrames'].includes(name)
             const fromEnd = name.startsWith('F4')
             const adjusted = await captionFile(

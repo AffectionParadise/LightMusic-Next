@@ -9,14 +9,13 @@ import {
   type AudioLevel
 } from '../shared/quality'
 
-// A missing quality measurement is not evidence of a downgrade.
+// 缺少音质实测值不能证明降级。
 export function belowPreference(label: string | undefined, level: AudioLevel) {
   const actual = streamTier(label)
   return !!actual && qualityMarks.indexOf(actual) < audioLevels.indexOf(level)
 }
 
-// The catalogue lists a ceiling, not the stream the provider will actually return.
-// Try capable sources first, then unknown ceilings, then known lower tiers.
+// 目录只给出音质上限，实际取流可能不同。依次尝试满足要求、上限未知、确定较低的来源。
 function ceiling(t: Local, target: number) {
   const mark = qualityMark({
     ...t,
@@ -27,8 +26,7 @@ function ceiling(t: Local, target: number) {
   return level >= target ? 0 : 1 + target - level
 }
 
-// A group contains only recordings with the same match score. Keep the first
-// playable fallback while checking peers, without blocking on a slow resolver.
+// 仅同匹配分的录音分到一组。检查同组候选时保留首个可播备选，避免慢解析阻塞。
 export async function choosePlayback(
   group: Local[],
   level: AudioLevel,
@@ -60,8 +58,7 @@ export async function choosePlayback(
       const actual = streamTier(label)
       const diff = actual ? qualityMarks.indexOf(actual) - target : Infinity
       if (requirePreferred && (!actual || diff < 0)) continue
-      // A verified higher tier beats every downgrade. Use an unmeasured
-      // stream only when none of the measured alternatives are playable.
+      // 已验证的高档优先于任何降级，仅在已测候选均不可播时才用未测流。
       const distance = diff < 0 ? audioLevels.length - diff : diff
       if (!best || distance < best.distance || (distance === best.distance && index < best.index))
         best = { track, distance, index }
@@ -77,9 +74,7 @@ export async function choosePlayback(
   }
 }
 
-// A provider may deliver SQ only when asked for a higher rendition. Retry
-// distinct higher requests only after all peers missed the requested tier.
-// The returned request must follow the recording through warm-up and seeks.
+// 部分来源请求更高音质才返回 SQ。同组均未命中目标档后再试不同高档，预热和跳转须沿用返回的录音请求。
 export async function chooseRendition(
   group: Local[],
   preferred: AudioLevel,

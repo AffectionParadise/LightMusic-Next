@@ -87,7 +87,7 @@ function GapSearch({
   )
 }
 
-// Bound the number of rows even when a document has only one timed sentence.
+// 即使文档只有一句带时标的歌词也限制行数。
 function Matches({
   rows,
   current,

@@ -1,5 +1,4 @@
-// These renderers lose the current line without WebGL2. Other GPU styles
-// already draw readable lyrics through their own Canvas or DOM paths.
+// 这些渲染器缺少 WebGL2 时会丢失当前行，其他 GPU 样式可通过 Canvas 或 DOM 显示歌词。
 export const needsWebGL2 = new Set([
   'mod:lizi-558-tape-memory:stage',
   'mod:lizi-564-darkroom:stage',
@@ -35,8 +34,7 @@ export const needsWebGL2 = new Set([
   'mod:candy-flight:candy-flight'
 ])
 
-// One capability check per selection in the stage's own document. Release
-// the probe immediately so it can't compete with the real renderer.
+// 每次选择只在舞台自己的文档中检查一次能力，立即释放探针以免与正式渲染器争用资源。
 export function stageMode(mode: string) {
   if (!needsWebGL2.has(mode)) return mode
   const canvas = document.createElement('canvas')

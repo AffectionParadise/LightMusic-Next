@@ -1,12 +1,11 @@
-// Run inside a clean measurement directory containing the pinned reference.so.
+// 在仅含指定版本 reference.so 的测量目录运行。
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 execFileSync(process.execPath, [fileURLToPath(new URL('focus-setup.mjs', import.meta.url))])
 const stereo = Buffer.alloc(147456 * 4)
-// Independent, repeatable stereo programme. A moving pan with short
-// attacks tests localisation, then correlated and anti-phase treble.
+// 可复现的独立立体声素材。先以移动声像和短起音测试定位，再测试相关与反相高频。
 let seed = 1701
 const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1
 for (let i = 4096; i < 140000; i++) {
@@ -41,8 +40,7 @@ for (const set of ['main', 'verify', 'decay', 'right', 'stereo']) {
   )
 }
 
-// Use a separate maximum length sequence for system identification.
-// Invert halfway through to reject any constant output bias.
+// 用独立最大长度序列辨识系统，过半后反相以消除固定输出偏置。
 {
   const data = JSON.parse(fs.readFileSync('main/full.json'))
   data.mode = 'probe'

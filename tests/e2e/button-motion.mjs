@@ -1,5 +1,4 @@
-// Sample CSS transitions in the actual renderer. The fixtures keep time-limited
-// controls (e.g. a toast) alive long enough to seek both transition directions.
+// 在真实渲染进程采样 CSS 过渡，延长限时控件如轻提示的停留时间，以便定位双向过渡。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
@@ -46,7 +45,7 @@ try {
   })
   const buttons = [search, ...(await w.locator('#button-probes button').all())]
   const leave = () => w.mouse.move(6, 6)
-  // Compare with the component styles at rest, hovered, and after leaving.
+  // 比较组件静止、悬停和移出后的样式。
   const sample = async (button, hover) => {
     if (hover) await button.hover()
     else await leave()
@@ -66,7 +65,7 @@ try {
       const frames = new Set()
       const inks = new Set()
       const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      // Chromium can report the same transition endpoint as either RGB or OKLab.
+      // Chromium 对相同过渡终点可能返回 RGB 或 OKLab。
       const pixel = (value) => {
         ctx.fillStyle = style.getPropertyValue('--base')
         ctx.fillRect(0, 0, 1, 1)
@@ -134,8 +133,7 @@ try {
           continue
         }
         assert.ok(result.changes.length > 0, name)
-        // Preserve the original contrast at each endpoint. Translucent fills
-        // are composited over the theme base when checking intermediate frames.
+        // 各终点保留原对比度。检查中间帧时，将半透明填充叠加到主题底色上。
         if (normal.end.fill !== hovered.end.fill) {
           assert.ok(result.min >= Math.min(2, normal.min, hovered.min), JSON.stringify(result))
         }
@@ -145,7 +143,7 @@ try {
         )
       }
     }
-    // Interrupt the search fill before and after the label switches.
+    // 在标签切换前后分别中断搜索填充动画。
     for (const fraction of [0.3, 0.7]) {
       await search.hover()
       await search.evaluate((el, progress) => {

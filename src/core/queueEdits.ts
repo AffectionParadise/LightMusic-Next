@@ -56,8 +56,7 @@ const validQueue = (q: Entry[], tracks: State['tracks']) => {
   return result
 }
 
-// Queue arrays and Order plans are immutable between edits. Snapshots share the
-// untouched records. Bound retained references as well as the number of actions.
+// 编辑之间队列数组和 Order 计划不可变。快照共享未改记录，既限制操作数也限制保留的引用数。
 export class QueueEdits {
   readonly order = new Order()
   private undo: History[] = []
@@ -121,9 +120,8 @@ export class QueueEdits {
     const prior = this.plan
     if (!this.changed && this.last === s.queue && mode === this.mode && prior) {
       if (prior === p) return
-      // Decoder startup appends the current occurrence to "heard", but the
-      // visible history excludes it. Do not invalidate an in-flight edit when
-      // that is the only change. Loops and history truncation still publish.
+      // 解码器启动会将当前条目加入已听记录，但可见历史排除它。仅此变化不使编辑失效，
+      // 循环或截断历史仍须发布。
       const shown = s.queueView?.played
       const heard = p.heard
       if (
@@ -204,8 +202,7 @@ export class QueueEdits {
       if (s.current === snap.current)
         this.order.restore({ ...snap.plan, heard: this.order.plan.heard }, queue, s.current)
       else {
-        // A song may have advanced in the meantime. Restore compatible edits
-        // without rewinding the listening path or starting a different player.
+        // 期间可能已切歌，恢复兼容编辑时不回退收听路径或启动另一播放器。
         const p = this.order.plan
         this.order.restore({ ...p, pins: snap.plan.pins, tail: snap.plan.tail }, queue, s.current)
       }
@@ -228,7 +225,7 @@ export class QueueEdits {
       const history = undo ? this.undo : this.redo
       const prior = history.at(-1)
       if (!prior) return ''
-      // If an appended track has since started, do not remove it on undo.
+      // 新增曲目若已播放，撤销时不移除。
       if (
         s.current &&
         !prior.queue.some((e) => e.key === s.current) &&
@@ -265,13 +262,11 @@ export class QueueEdits {
       current = s.current
     if (action === 'remove') {
       if (!keys.length) return ''
-      // Mark occurrences rather than copying tens of thousands of string
-      // references into another Set. Validate the entire edit before mutation.
+      // 标记条目以避免向新集合复制数万个字符串引用。修改前校验整个编辑。
       const positions = queuePositions(q)
       const drop = new Uint8Array(q.length)
       let count = 0
-      // Shift selections, select-all and reversed views often form long runs.
-      // Check both neighbours by key before growing the full occurrence map.
+      // Shift 连选、全选和逆序视图常含长连续段，扩充完整映射前先按键核对两侧邻项。
       let last = keys.length >= 512 ? q.findIndex((e) => e.key === keys[0]) - 1 : -2
       for (const key of keys) {
         const i = q[last + 1]?.key === key ? last + 1
@@ -337,8 +332,7 @@ export class QueueEdits {
         )
         if (result.every((v, i) => v === q[i])) return ''
         s.queue = result
-        // Only adjacent, versioned moves of the same occurrences share history.
-        // Publish every intermediate layout so concurrent views can reject stale drops.
+        // 仅相邻且带版本的同组条目移动共享历史。发布每个中间布局，让并发视图拒绝过期拖放。
         const last = this.drag
         const time = performance.now()
         if (version !== undefined && last && last.version === version && last.queue === q &&

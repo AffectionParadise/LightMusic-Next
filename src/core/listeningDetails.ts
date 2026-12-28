@@ -37,8 +37,7 @@ export function topGroups(map: Map<string, number>, total: number) {
   return rows
 }
 
-// PlayHistory owns the unique, chronological event keys. Traverse the unfiltered
-// rows first so an omitted play can still connect two members of one session.
+// PlayHistory 维护按时间排序的唯一事件键。先遍历未筛选行，让省略的播放仍能连接同一会话的两条记录。
 export function playStatistics(skip: number) {
   let previous: HistoryEvent | undefined
   const source = new Map<string, number>()
@@ -80,7 +79,7 @@ export function playStatistics(skip: number) {
     const album = row.album.trim()
     albums.set(album, (albums.get(album) ?? 0) + amount)
 
-    // Each retained key visits this branch once, even when it crosses midnight.
+    // 每个保留键仅进入此分支一次，即使跨午夜也一样。
     const seen = tracks.get(row.id)
     if (seen === undefined) {
       tracks.set(row.id, false)
@@ -97,8 +96,7 @@ export function playStatistics(skip: number) {
       return
     behavior.whole++
     if (!(row.duration > 0)) return
-    // Legacy rows restored without measured coverage have a zero sentinel.
-    // A manual "finished" flag, position or playback rate is never evidence.
+    // 旧记录无实测覆盖率时以零占位，手动听完标记、进度及倍速均不能作证。
     if (row.covered > 0) {
       behavior.coverage.eligible++
       if (row.covered / row.duration >= 0.9) behavior.coverage.matched++
@@ -126,8 +124,7 @@ export function playStatistics(skip: number) {
   return { add, result }
 }
 
-// A full report may include independent legacy totals. Check each track and
-// slot so surplus credit elsewhere cannot disguise inconsistent details.
+// 完整报告可能含独立旧汇总，逐曲逐时段核对，避免其他位置的多计掩盖明细不一致。
 export function listeningDetails(
   report: ListeningReport,
   log: ListeningLog,

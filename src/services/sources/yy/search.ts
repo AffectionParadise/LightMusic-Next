@@ -5,8 +5,7 @@ import type { Results } from '../../catalogue/catalogue'
 import { directoryVideos, clearDirectory } from './directory'
 import { body, clean, json, obj, rowsOf } from '../../media/remote'
 
-// The website uses the last sort key. Older results only include a video ID.
-// Never feed a catalogue page number into the site's cursor reconstruction.
+// 网站使用末条排序键，旧结果只有视频 ID。禁止用目录页码重建站点游标。
 let dnsFailure: { until: number; error: Error } | undefined
 const yyCursors = new Map<string, { at: number; id: string | null }>()
 const key = (q: string, page: number) => JSON.stringify([q, page])
@@ -70,8 +69,7 @@ export async function videoPage(q: string, page: number, signal: AbortSignal): P
     if (match.more) remember(q, page + 1, null)
     return match
   }
-  // A catalogue cursor must never become a site-wide search cursor. Let
-  // existing site-wide pages and direct video IDs keep their own routes.
+  // 目录游标与全站搜索游标严格分开，已有全站分页和直接视频 ID 沿用各自路由。
   const cachedMiss =
     page === 1 && dnsFailure && Date.now() < dnsFailure.until ? dnsFailure.error : undefined
   try {
@@ -94,7 +92,7 @@ export async function videoPage(q: string, page: number, signal: AbortSignal): P
     if (!cachedMiss && (error.cause as NodeJS.ErrnoException)?.code === 'ENOTFOUND')
       dnsFailure = { until: Date.now() + 60000, error }
     const match = await directoryVideos(q, page, signal)
-    // A miss in a bounded catalogue says nothing about a site-wide query.
+    // 有限目录未命中不能说明全站搜索结果。
     if (!match.songs.length && !match.total) throw error
     if (match.more) remember(q, page + 1, null)
     return match

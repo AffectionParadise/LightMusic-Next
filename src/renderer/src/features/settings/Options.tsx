@@ -104,8 +104,7 @@ export function Options({
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
-  // Snapshot the mode when entering from the player. A shuffle during editing
-  // must never move a draft to the next track's effect.
+  // 从播放器进入时记录模式，编辑中随机切换不能将草稿移到下一首的效果。
   const [selectedStyle, editStyle] = useState(() => panel === 'style:current' ? p.style : '')
   const fromSearch = kind === 'style' && id === 'normal'
   const editMode = fromSearch ? 'normal' : selectedStyle
@@ -131,7 +130,7 @@ export function Options({
   const customStyle = (mode: string) => {
     if (mode === 'normal') return regularCustom
     if (mode !== 'tune') return !!p.foliaProfiles?.[mode]
-    // Tune also stores these four settings outside the per-effect profile.
+    // Tune 还在单个效果配置外单独保存这四项设置。
     return p.tuneCharacter !== defaults.tuneCharacter || p.tuneScene !== defaults.tuneScene ||
       p.tuneKeywordColors !== defaults.tuneKeywordColors || p.tuneKeywords !== defaults.tuneKeywords ||
       Object.keys(p.foliaProfiles?.tune ?? {}).some(key => key !== 'tuning')
@@ -214,7 +213,7 @@ export function Options({
     sourceChoice: cn('手动换源', 'Switch source'),
     info: t?.video ? cn('视频信息', 'Video details') : cn('音频信息', 'Track information')
   }
-  // The floating handle leaves the tree while a panel is open.
+  // 面板打开时卸载浮动手柄。
   const fromScratch = panel === 'settings:appearance:scratchHandle'
   const dialog = useDialogFocus<HTMLElement>(
     kind,
@@ -245,7 +244,7 @@ export function Options({
       cancelled = true
     }
   }, [kind, s.session, s.lines.length, s.lyricFormat])
-  // settings:<page>[:<pref>] is an explicit destination. Plain settings resumes browsing.
+  // settings:<page>[:<pref>] 指向明确目标，单独的 settings 恢复浏览位置。
   const destination = kind === 'settings' && id?.replace(/^guide-/, '')
   const linkedTab = destination && Object.hasOwn(settingsPages, destination) ? destination as SettingsTab : undefined
   const linkedPref = id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : pref
@@ -270,7 +269,7 @@ export function Options({
   )
   useRecord('settings', 'settings.tab', tab, kind === 'settings')
   useBrowsePosition(dialog, kind === 'style' && !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
-  // Returning from a specific effect takes precedence over the older saved tab position.
+  // 从具体效果返回优先于此前保存的标签位置。
   useLayoutEffect(() => {
     const origin = styleOrigin.current
     const body = dialog.current?.querySelector('.body')
@@ -601,7 +600,7 @@ export function Options({
                     en ? ['All', 'Favorites', 'Recent', 'Archive'] : ['全部', '收藏', '最近使用', '已归档']
                   }
                   change={(i) => {
-                    // Keep cards in place while choosing from Recent, including on double-click.
+                    // 从最近使用中选择时保持卡片原位，包括双击。
                     if (i === 2) snapshotRecent(s.themeRecent)
                     sortThemes(i)
                     preview('')

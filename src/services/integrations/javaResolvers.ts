@@ -13,8 +13,7 @@ import {
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { json, obj, responseBytes, mediaItem, mediaRows } from '../media/remote'
 
-// These optional services receive a public recording ID or hash, never search
-// text, account cookies, local filenames, credentials or the playback range.
+// 可选服务只接收公开录音 ID 或哈希，禁止发送搜索词、账号 Cookie、本地文件名、凭据或播放区间。
 async function read(url: string, signal: AbortSignal, init: RequestInit = {}) {
   const r = await fetch(url, { ...init, signal, redirect: 'error', credentials: 'omit' })
   return obj(json((await responseBytes(r)).toString('utf8')))
@@ -31,11 +30,10 @@ async function songV1(
     body: JSON.stringify({ url: id, level, type: 'json' })
   })
   if (Number(r.status) !== 200) return
-  // Both services have shipped object and array envelopes. Do not select
-  // a different recording when a response contains several versions.
+  // 两项服务均出现过对象和数组响应，存在多个版本时不得改选其他录音。
   const item = mediaItem(r.data, id)
   if (!item) return
-  // Keep envelope-level restrictions even when the item itself omits them.
+  // 条目缺少限制字段时仍保留外层响应的限制。
   if (r.trialInfo || r.freeTrialInfo || hasPlaybackBlock(r)) return
   return permitsFile(r) ? item : { ...item, noDownload: true }
 }
@@ -49,7 +47,7 @@ async function znnu(id: string, level: string, signal: AbortSignal) {
   const decoded = Buffer.from(key, 'base64')
   if (![16, 24, 32].includes(decoded.length)) return
   const timestamp = String(Math.floor(Date.now() / 1000))
-  // Let the service obtain the network address from this connection.
+  // 由服务从当前连接取得网络地址。
   const args = new URLSearchParams({
     act: 'song',
     id,
@@ -78,7 +76,7 @@ async function znnu(id: string, level: string, signal: AbortSignal) {
   aes.setAuthTag(bytes('tag'))
   return obj(json(Buffer.concat([aes.update(bytes('ciphertext')), aes.final()]).toString('utf8')))
 }
-// Apply only to fresh resolver envelopes and the returned file, never to a search hit.
+// 仅适用于本次解析响应及返回的文件，搜索命中项不适用。
 function permitsFile(meta: Record<string, unknown>) {
   return (
     !deniesDownload(meta) &&
@@ -142,9 +140,7 @@ async function vkeys(id: string, quality: MediaQuality, signal: AbortSignal, rep
 type ResolverInfo = Record<string, unknown> | undefined
 type Reader = { host: string; run: (signal: AbortSignal) => Promise<ResolverInfo> }
 
-// Keep ordinary lookups sequential. A switch probe has less time than
-// one resolver's timeout. Stagger its readers under the same deadline so
-// a slow first response neither blocks the next reader nor gets discarded.
+// 普通查询依次执行。切换探测比单个解析超时更短，在同一时限内错开启动请求，防止首个慢响应阻塞后续请求或被提前丢弃。
 async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: number) {
   const stop = new AbortController()
   const budget = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(timeout)])
@@ -158,8 +154,7 @@ async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: nu
       index,
       run(attempt)
         .catch((error) => {
-          // Short switch probes, the winning reader and explicit cancellation
-          // can all close the shared budget. None indicates a host failure.
+          // 短时切换探测、已有成功结果或主动取消均可提前结束共享等待，不能据此判定主机故障。
           if (!budget.aborted) resolverFailed(host, error)
           return undefined
         })
@@ -214,8 +209,7 @@ export async function* javaLinks(
   )
     return
   const fileId = netEaseFileId(t)
-  // The old KuGou resolver now requires an API key. Keep hashes on the
-  // provider's own tracker, including for anonymous playback.
+  // 旧酷狗解析器已要求 API 密钥，哈希仅发给来源自己的跟踪服务，匿名播放也一样。
   if (t.source !== 'NC' && t.source !== 'QQ') return
   if (purpose === 'download' && (t.noDownload || !(t.duration > 0) || (t.source === 'NC' && !fileId)))
     return

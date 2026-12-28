@@ -1,4 +1,4 @@
-// Move only a standalone nested reference repository, never copy/delete a live checkout.
+// 仅移动独立的嵌套参考仓库，禁止复制或删除使用中的工作区。
 import { existsSync, lstatSync, realpathSync, renameSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'

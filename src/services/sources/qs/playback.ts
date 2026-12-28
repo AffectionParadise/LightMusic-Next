@@ -36,7 +36,7 @@ async function sodaMedia(
   const levels = ['medium', 'higher', 'highest', 'lossless', 'hi_res']
   const max =
     quality > 999000 ? 4 : quality >= 999000 ? 3 : quality >= 320000 ? 2 : quality > 128000 ? 1 : 0
-  // A playable URL alone cannot supersede a download restriction.
+  // 仅有播放地址不能覆盖下载限制。
   const requested = levels.slice(0, max + 1).reverse()
   const player = URL.parse(String(field(data, 'track_player', 'url_player_info')))
   allowed(player && player.origin === 'https://vod-luna.douyin.com' && !player.username && !player.password)
@@ -54,8 +54,7 @@ async function sodaMedia(
       Number(row.Duration) > 0 &&
       full > 0 &&
       Number(row.Duration) < full - Math.max(3, full * 0.02))
-  // Preview responses sometimes contain just a single tier above the user's
-  // quality limit. Report the refusal without selecting or opening that tier.
+  // 试听响应有时仅含高于用户音质上限的一个档位，直接报告受限，禁止选择或打开该档位。
   if (choices.length && choices.every(excerpt)) throw new NotAvailable('preview')
   let missing = Array.isArray(delivery.PlayInfoList) && delivery.PlayInfoList.length === 0
   let denied = false

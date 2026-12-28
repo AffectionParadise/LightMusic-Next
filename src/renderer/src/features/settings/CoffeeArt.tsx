@@ -1,4 +1,4 @@
-// A short, silent toast. The illustration moves independently of the scan target.
+// 短暂无声提示，插画独立于扫码目标移动。
 export function CoffeeArt({ celebrating }: { celebrating: boolean }) {
   return (
     <svg

@@ -1,10 +1,10 @@
-// electron-builder's Windows resource editor is disabled in the offline, unsigned build.
+// 离线未签名构建禁用了 electron-builder 的 Windows 资源编辑器。
 module.exports = async function afterPack({ electronPlatformName, appOutDir, packager }) {
   if (electronPlatformName !== 'win32') return
   const fs = await import('node:fs')
   const { join } = await import('node:path')
   const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit')
-  // Use the effective metadata, including version overrides used by upgrade tests.
+  // 采用实际生效的元数据，包含升级测试覆盖的版本号。
   const { version, productName } = packager.appInfo
   const filename = productName + '.exe'
   const path = join(appOutDir, filename)

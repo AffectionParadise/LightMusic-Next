@@ -1,4 +1,4 @@
-// Only anonymous catalogue, DNS and application-status checks. No media or account access.
+// 仅匿名检查目录、DNS 和应用状态，不访问媒体或账号。
 import assert from 'node:assert/strict'
 import { lookup, Resolver } from 'node:dns/promises'
 import { createServer } from 'vite'
@@ -12,8 +12,7 @@ const server = await createServer({
 })
 const task = () => AbortSignal.timeout(15000)
 const host = 'video-api.yinyuetai.com'
-// Opt in explicitly. Only the public service names below go to external
-// resolvers. Never use the returned addresses for application requests.
+// 显式启用。仅将下列公开服务名发给外部解析器。禁止将返回地址用于应用请求。
 async function compareDNS(name) {
   const query = async (server) => {
     const resolver = new Resolver({ timeout: 2500, tries: 1 })

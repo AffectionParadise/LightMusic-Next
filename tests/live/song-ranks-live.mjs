@@ -1,4 +1,4 @@
-// Network smoke test for the provider list and decoded media. Always isolate playback.
+// 联网冒烟测试覆盖来源列表及解码媒体，播放始终隔离。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { mkdtempSync } from 'node:fs'

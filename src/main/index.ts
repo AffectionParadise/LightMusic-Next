@@ -258,8 +258,7 @@ async function browse(
   preview?: (songs: Local[], page: Awaited<ReturnType<typeof discover>>) => void
 ) {
   signal.throwIfAborted()
-  // Use the current local favorites only for an explicit source-specific
-  // request. This result must not outlive edits in the public page cache.
+  // 仅指定来源的明确请求可用当前本地收藏。编辑后公共页面缓存中的对应结果须立即失效。
   if (kind === 'mvTop' && localVideoFeed(term)) {
     const feed = sourceAdapter(source)?.favoriteVideos
     if (!feed) throw Error('catalog-restricted')
@@ -303,14 +302,13 @@ async function browse(
   signal.throwIfAborted()
   if (epoch !== catalogueEpoch) throw Error('catalog-cancelled')
   if (source === 'KW' && kind === 'artistId' && page === 1) {
-    // A new ranking supersedes cached pages of the previous visit.
+    // 新榜单替换上次访问的分页缓存。
     const prefix = JSON.stringify([source, kind, term]).slice(0, -1) + ','
     for (const stored of browseCache.keys()) if (stored.startsWith(prefix)) browseCache.delete(stored)
   }
   if (
     !signal.aborted &&
-    // RSS owns one snapshot for both orders and all pages. Per-page TTLs
-    // could mix generations or retain an incomplete stats response.
+    // RSS 的两种顺序和全部页共用一个快照，逐页过期可能混合版本或保留不完整的统计响应。
     !(source === 'XM' && value.xm?.feedCount != null) &&
     !value.failed?.length &&
     !value.ncGap &&
@@ -326,8 +324,7 @@ async function browse(
   }
   return value
 }
-// A menu and a dialog can request the same page, including the next page
-// when a reopened dialog fills a batch. The term includes order and cursor.
+// 菜单和对话框可能请求同一页，重开对话框补足批次时也可能请求相同下一页。查询条件包含顺序和游标。
 function commentPage(source: string, term: string, page: number) {
   return browse('comments', term, page, AbortSignal.timeout(6500), source)
 }
@@ -350,7 +347,7 @@ import { estimateTempo } from '../shared/foliaDirector'
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
 const appTitle = 'LightMusic'
 app.setName(appTitle)
-// Use the same identity as install-desktop.sh for desktop portal permissions.
+// 桌面门户权限使用与 install-desktop.sh 一致的身份。
 if (process.platform === 'linux') app.setDesktopName('org.lightmusic.desktop.electron.desktop')
 if (nativeWayland(process.platform, app.commandLine.getSwitchValue('ozone-platform'), process.env)) {
   const features = shortcutPortal(app.commandLine.getSwitchValue('enable-features'), app.commandLine.getSwitchValue('disable-features'))
@@ -375,7 +372,7 @@ if (
     fs.accessSync(portable, fs.constants.W_OK)
     profile = portable
   } catch {
-    /* fall back to AppData */
+    /* 回退到 AppData。 */
   }
 }
 if (process.env.LIGHTMUSIC_PROFILE) profile = process.env.LIGHTMUSIC_PROFILE
@@ -444,7 +441,7 @@ const fmRecorder = new FmRecorder(status => {
   }
 })
 const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.webContents)
-// A monitor observes a fatal exception without handling it or changing exit semantics.
+// 监视致命异常，但不接管异常或改变退出行为。
 process.on('uncaughtExceptionMonitor', (_error, origin) => incident(profile, 'main', origin))
 app.on('render-process-gone', (_event, _web, details) => {
   if (incident(profile, 'renderer', details.reason, details.exitCode)) recorder.refreshIncidents(profile)
@@ -552,8 +549,7 @@ const directoryArt = new EntityArtwork(() => s.favorites, findFavoriteCover, () 
   }, 160)
 })
 const { entities, art } = directoryArt
-// Avatars share the restricted artwork protocol. Bound the transient cache
-// independently so browsing a long thread never evicts a saved album cover.
+// 头像共用受限图片协议，临时缓存独立限容，防止浏览长讨论时挤出已保存的专辑封面。
 const galleryArt = new Map<string, string>()
 function galleryPages(photos?: import('../shared/model').GalleryPhoto[]) {
   return photos?.map(({ title, src }) => {
@@ -603,8 +599,7 @@ function cacheSummary(value: PlaylistInfo) {
   const key = entityKey(value.item)
   summaryCache.set(key, { time: Date.now(), value })
 }
-// Browse and detail responses are cached independently. Project the current
-// count onto copies so a fallback never becomes a provider-supplied value.
+// 浏览与详情响应独立缓存，当前计数写入副本，避免回退值被视为来源返回值。
 function catalogueCard(raw: Entity) {
   const key = entityKey(raw)
   const summary = recentSummary(key)
@@ -671,7 +666,7 @@ function registeredCover(id: string) {
   registerCover(track)
   return art.get(id)
 }
-// Upgrade pre-existing libraries in small batches, without replacing edited tags.
+// 小批量升级已有曲库，保留用户编辑过的标签。
 async function restoreAudioMetadata(songs: Local[]) {
   const cached = new Set(await fs.promises.readdir(cache))
   const missingCover = (t: Local) =>
@@ -693,7 +688,7 @@ async function restoreAudioMetadata(songs: Local[]) {
   for (let start = 0; start < pending.length && !exiting; start += 64) {
     const batch = pending.slice(start, start + 64).filter((t) => lib.data[t.id] === t)
     if (!batch.length) continue
-    // Invalidate stale image URLs before restoring them under the same content hash.
+    // 以相同内容哈希恢复图片前，先让旧图片地址失效。
     const stale = batch.filter((t) => t.cover && missingCover(t))
     if (stale.length) {
       for (const t of stale) {
@@ -795,8 +790,7 @@ function broadcast(channel: string, value: unknown, aux = false) {
   }
   desktopSettings.broadcast(channel, value)
   island?.broadcast(channel, value)
-  // Initial state is a pull from the renderer. Earlier broadcasts have no
-  // consumer yet and would encode the full catalog again on queue-resync.
+  // 初始状态由渲染端拉取。此前广播尚无人接收，队列重新同步时还会重复编码整个目录。
   for (const [role, w] of windows)
     if (!w.isDestroyed() && (channel !== 'state' || value !== s || queueSenders.has(w)) &&
         (!aux || role !== 'main') && (role === 'main' || w.isVisible()))
@@ -905,7 +899,7 @@ function syncBackgroundKeys(){
 const reportUpdate: UpdateProgress = (message, kind, manual, detail) => {
   s.updateMessage = message
   s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual, time: Date.now(), ...detail }
-  // Download progress is transient. It must not schedule library writes or resync audio.
+  // 下载进度仅为瞬时状态，不触发曲库写入或音频重同步。
   if (!exiting) broadcast('state', s)
 }
 let startupUpdateTimer: NodeJS.Timeout | undefined
@@ -938,7 +932,7 @@ function scheduleUpdateReminder() {
   reminderTimer.unref()
 }
 function runUpdate(main: BrowserWindow, automatic = false) {
-  // An earlier manual check or a due reminder already covers the startup check.
+  // 先前手动检查或到期提醒已经覆盖启动检查。
   clearTimeout(startupUpdateTimer)
   return checkUpdate(
     main, root, profile, s.prefs.language === 'en', reportUpdate,
@@ -1076,7 +1070,7 @@ function material() {
     const kind = selected === 'mica' ? 'mica' : selected === 'acrylic' ? 'acrylic' : 'none'
     if (!alphaMainWindow) w.setBackgroundMaterial(kind)
     s.materialActive = selected === 'transparent' || (!alphaMainWindow && kind !== 'none' && winBuild >= 22621)
-    // Keep the alpha fringe transparent even outside the player page.
+    // 即使离开播放页也要保持半透明边缘透明。
     w.setBackgroundColor(alphaMainWindow || s.materialActive ? '#00000000' : '#101927')
   } catch {
     s.materialActive = false
@@ -1094,13 +1088,11 @@ function show(role: Role, passiveRetry = false) {
     present(old, 'focus')
     return old
   }
-  // Windows can fill the area outside miniDock's animated window region
-  // with white until the drawer finishes opening. Let the desktop show through.
+  // Windows 可能在抽屉展开前把 miniDock 动态窗口区域外部填白，此处让桌面透出。
   const desk = role === 'desktop',
     main = role === 'main',
-    // Win10 can expose an unpainted black strip opposite the moving edge
-    // on software-composited frames. Keep the normal page background opaque
-    // in CSS and let the compositor retain the previous client underneath.
+    // Windows 10 软件合成时，移动边缘对侧可能出现未绘制的黑条。CSS 保持普通页面背景不透明，
+    // 让合成器在下层保留上一帧客户区。
     softwareFrame = main && needsClientFrame() && !acceleratedCompositor(),
     transparent = desk || softwareFrame || (role === 'mini' && transparentMini()) ||
       (main && s.prefs.playerMaterial === 'transparent' && ['win32', 'darwin'].includes(process.platform)),
@@ -1140,13 +1132,11 @@ function show(role: Role, passiveRetry = false) {
       nodeIntegration: false,
       webSecurity: true,
       ...playerUI,
-      // The hidden mini renderer must be able to acknowledge its first paint
-      // even if Chromium has already classified the window as occluded.
+      // 即使 Chromium 已判定窗口被遮挡，隐藏的迷你渲染端仍须能确认首帧绘制。
       backgroundThrottling: role === 'mini' ? false : !main || s.prefs.backgroundThrottling
     }
   })
-  // At fractional DPI the initial native frame can exceed the stored bounds
-  // by more than edge rounding. Correct it once before showing or recording it.
+  // 分数 DPI 下初始原生边框可能超出存储边界，误差大于边缘舍入。显示或记录前校正一次。
   if (main && process.platform === 'win32' && s.prefs.rememberWindow && lib.bounds.main) {
     const saved = fit('main')
     const actual = w.getNormalBounds()
@@ -1195,8 +1185,7 @@ function show(role: Role, passiveRetry = false) {
     })
     desktopSettings.attach(w, transparent)
     if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
-    // Audio keeps running with background throttling disabled, so document.hidden
-    // alone does not tell the spectrum when to stop rendering.
+    // 禁用后台节流时音频持续运行，仅凭 document.hidden 无法判断频谱何时停绘。
     const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())
     w.on('hide', visibility)
     w.on('show', visibility)
@@ -1297,7 +1286,7 @@ function show(role: Role, passiveRetry = false) {
         s.mini = false
         const player = windows.get('main')
         if (player && !player.isDestroyed()) {
-          // Renderer recovery is not a request to activate the player.
+          // 恢复渲染进程不意味着要激活播放器。
           present(player, 'inactive')
           if (retryOpaque) {
             s.mini = true
@@ -1314,8 +1303,7 @@ function show(role: Role, passiveRetry = false) {
     if (desk) desktopDock = undefined
   })
   if (role === 'mini') {
-    // ready-to-show may be the empty transparent page before React has received
-    // its state. Only hand over once the mini strip has had a frame to paint.
+    // ready-to-show 时 React 可能尚未收到状态，只有透明空页。迷你条至少绘制一帧后才交接。
     const failed = () => {
       if (!exiting && !w.isDestroyed()) w.destroy()
     }
@@ -1352,7 +1340,7 @@ function show(role: Role, passiveRetry = false) {
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     if (main)
       acknowledge(w, (updated) => {
-        // A check started immediately after launch takes precedence over the restart notice.
+        // 启动后立即发起的检查优先于重启通知。
         if (s.updateFeedback) return
         const en = s.prefs.language === 'en'
         const message = updated
@@ -1370,8 +1358,7 @@ function show(role: Role, passiveRetry = false) {
     }
   }
   w.once('ready-to-show', presentLoadedWindow)
-  // A Wayland compositor may withhold frame callbacks until the surface
-  // is mapped. Keep the same tray/mini startup checks whichever event wins.
+  // Wayland 合成器可能等表面映射后才回调帧，无论哪一事件先到，托盘与迷你模式均执行相同启动检查。
   const ozone = app.commandLine.getSwitchValue('ozone-platform')
   if (process.platform === 'linux' && (ozone === 'wayland' ||
     (ozone !== 'x11' && process.env.XDG_SESSION_TYPE === 'wayland')))
@@ -1380,14 +1367,13 @@ function show(role: Role, passiveRetry = false) {
   return w
 }
 function toggleWindow(role: 'mini' | 'desktop') {
-  // An existing BrowserWindow cannot switch between opaque and transparent
-  // compositing. Recreate it while the main player is still in control.
+  // 已有 BrowserWindow 无法切换透明与不透明合成，须在主播放器仍掌控时重建。
   if (role === 'mini' && !s.mini && miniDock && miniDock.transparent !== transparentMini())
     windows.get('mini')?.destroy()
   s[role] = !s[role]
   if (role === 'mini') {
     recallPlayer()
-    // Leave the main window painted until the first mini frame is ready.
+    // 迷你窗口首帧就绪前保持主窗口画面。
     if (switching) switching.switchTo(s.mini, s.prefs.reduce, !s.mini || !miniLocked())
     else if (!s.mini) show('main')
     else if (!windows.has('mini')) show('mini')
@@ -1567,8 +1553,7 @@ function closeMain() {
 let lastMediaError: { session: number; reason: string; providerPlayer: boolean } | undefined
 const currentMediaError = () => (lastMediaError?.session === s.session ? lastMediaError.reason : '')
 let replacement: Local | undefined, lookup: AbortController | undefined
-// A byte-range probe may succeed even if the decoder's next request fails.
-// Keep failed versions out of automatic retries until the queue item changes.
+// 字节范围探测成功后，解码器下次请求仍可能失败。队列项改变前避免自动重试失败版本。
 const failedVersions = new Set<string>()
 type SourceMenu = {
   token: string
@@ -1579,8 +1564,7 @@ type SourceMenu = {
 }
 let sourceMenu: SourceMenu | undefined
 
-// A quality check is optional. It must never turn a working stream into a
-// playback failure, override a manual choice, or loop after restoring the original.
+// 音质检查为可选操作，不得中断可用流、覆盖手选项或在恢复原流后循环重试。
 let checkedSession = -1,
   upgradedSession = -1
 let upgradeTask: AbortController | undefined
@@ -1591,9 +1575,7 @@ let playbackLevel: AudioLevel | undefined
 function playbackPrefs(level?: AudioLevel) {
   return level === undefined ? s.prefs : { ...s.prefs, playQuality: level, preferLossless: false }
 }
-// Keep the current stream active until a separate media element has decoded
-// the requested recording at the live playhead. Only automatic upgrades must
-// meet the preferred tier. A manual choice may deliberately lower quality.
+// 独立媒体元素在当前播放位置解码目标录音前保持原流。仅自动升级须达到首选档位，手选可主动降档。
 type WarmTrack = {
   level?: AudioLevel
   upgrade: boolean
@@ -1724,7 +1706,7 @@ function cancelSourceMenu() {
   sourceMenu = undefined
 }
 function matchingReference(t: Local) {
-  // Forum entries can omit the length. Never borrow a replacement's clock.
+  // 论坛条目可能无时长，不借用替代录音的时钟。
   const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
   return duration > 0 && !t.duration ? { ...t, duration } : t
 }
@@ -1787,8 +1769,7 @@ async function switchSource(
     const probeResult = choice && menu?.probes.get(choice.id)
     const verified = probeResult?.verified.find((o) => o.level === choice?.quality)
     const expected = verified?.tier
-    // Confirming the exact rendition already playing must not start a second
-    // network request or risk interrupting playback on a slow connection.
+    // 确认当前播放的同一版本时避免二次网络请求，以免慢网下中断播放。
     if (
       choice &&
       verified &&
@@ -1813,8 +1794,7 @@ async function switchSource(
       : alternativeBatches(matchingReference(t), signal, upgrade ? 'upgrade' : 'automatic')
     for await (const candidates of batches) {
       if (cancelled() || (automatic && !s.playing)) return automatic ? '' : expired
-      // For a running track the second decoder performs the validation itself.
-      // Avoid another probe in front of the user's choice.
+      // 播放期间由第二解码器完成校验，用户选择前无需额外探测。
       const manualHandoff = !!choice && s.playing && s.startedSession === session && !s.deferred && !s.error
       const probe = automatic ? probeRecording : probeStream
       let selection: { track: Local; request?: AudioLevel } | undefined
@@ -1841,8 +1821,7 @@ async function switchSource(
           stage = await warmTrack(selection.track, task.signal, true, selection.request)
           if (cancelled() || !s.playing) return ''
           if (stage) break
-          // A successful range probe may still downgrade or fail at the live playhead.
-          // Try the remaining exact matches once each, keeping the original deck alive.
+          // 范围探测成功仍可能在当前播放位置降级或失败。保持原轨，逐个尝试其余精确匹配一次。
           eligible.splice(eligible.indexOf(selection.track), 1)
           selection = undefined
         }
@@ -1865,8 +1844,7 @@ async function switchSource(
       const original = candidate.id === t.id
       cancelSkip()
       cancelSourceMenu()
-      // A staged switch can replace the live decoder without a new session.
-      // Its old spare deck and selected rendition no longer describe the loop.
+      // 预备切换可在同一会话内更换活动解码器，旧备用轨和所选版本已不再反映当前循环。
       if (isSingleRepeat(s)) {
         foliaScan.stop()
         autoMix.stop()
@@ -1887,11 +1865,9 @@ async function switchSource(
       s.embeddedSource = stage?.via
       s.lxPlayback = stage?.lx
       s.actualQuality = stage?.label
-      // A prepared switch keeps the playback clock, lyric scroll and WASAPI
-      // device alive. The unique handoff ID selects the already playing deck.
+      // 预备切换保留播放时钟、歌词滚动和 WASAPI 设备，通过唯一交接标识选中已播放的轨道。
       if (!stage) {
-        // A source can fail while the worklet is already feeding silence.
-        // Invalidate the old decoder's token without restarting the sink.
+        // 音源失败时音频工作线程可能已在输出静音，使旧解码器令牌失效即可，无需重启输出端。
         if (request === 'failure' && s.startedSession !== session && s.pcmSession === undefined)
           sink.continueOpening(session, session + 1)
         s.pcmSession = undefined
@@ -2032,8 +2008,7 @@ function recoverAudio(reason: string) {
   upgradeTask?.abort()
   const track = active(s)
   if (!replacement) providerFallback = lastMediaError?.session === s.session && lastMediaError.providerPlayer
-  // A protected episode may still have an independently playable copy.
-  // Keep the site's player available even if a replacement fails after probing.
+  // 受限节目仍可能有独立可播副本。替代来源探测后失败也要保留站点播放器。
   if (s.prefs.autoSwitch && track?.source && !isXmLive(track)) void switchSource()
   else finishAudioFailure(currentMediaError() || reason)
 }
@@ -2058,8 +2033,7 @@ function startMePlayback() {
     return false
   const provider = track.source
   clearPlaybackSource()
-  // Retire the failed media decoder. Delayed errors and clocks from it must
-  // never advance the queue or overwrite the provider's position.
+  // 停用失败的媒体解码器，其延迟错误与时钟不得推进队列或覆盖来源进度。
   const token = ++s.session
   styleDirector.reopen(token)
   lastMediaError = undefined
@@ -2083,8 +2057,7 @@ function startMePlayback() {
     completedEpisode()
     s.deferred = true
     s.time = 0
-    // Stop-after-track keeps the same queue entry and session. Otherwise the
-    // renderer's last clock wins over the reset position in the state update.
+    // 播完即停会保留队列条目和会话，需防止渲染端末次时钟覆盖状态重置的位置。
     broadcast('clock', { session: token, time: 0, duration: s.duration, bins: [], peak: 0 })
     move(1, true)
   }
@@ -2128,8 +2101,7 @@ function select(key: string, play = true, time = 0, options: {
   order.loading(key)
   if (mePlayer) closeMePlayer()
   s.stopping = false
-  // A promoted decoder already feeds the same mixer. Keep the native process,
-  // worklet token and both HLS manifests alive until the overlap has finished.
+  // 已接管的解码器正在向同一混音器供流，重叠结束前保持原生进程、工作线程令牌及两份 HLS 清单有效。
   if (prepared) {
     s.pcmSession ??= s.session
     releaseStreams(new Set([active(s)?.id ?? '', s.next ?? '']))
@@ -2144,8 +2116,7 @@ function select(key: string, play = true, time = 0, options: {
   if (!afterFailure) failures.reset()
   lookup?.abort()
   cancelSourceMenu()
-  // The spare has already opened the effective recording through the queue
-  // ID. Keep that mapping for range reads, but retire the one-shot stage ID.
+  // 备用轨已通过队列标识打开实际录音。保留映射供范围读取，撤销一次性预备标识。
   const repeat = prepared && key === s.current && isSingleRepeat(s)
   if (repeat) s.handoff = undefined
   else clearPlaybackSource()
@@ -2163,8 +2134,7 @@ function select(key: string, play = true, time = 0, options: {
   const adjusted = tools.start(t, key, time)
   time = explicit ? Math.min(time, t?.duration || time) : adjusted
   const session = ++s.session
-  // Restore the paused decoder at the saved position. Reuse this session on
-  // first play, but don't open a live station or a video in the background.
+  // 按保存进度恢复暂停的解码器，首次播放复用会话，避免后台打开直播电台或视频。
   const prebuffer = options.startup && !t?.video && !isXmLive(t)
   s.deferred = !!t?.remote && !play && !prebuffer
   const same = key === s.current && (s.lines.length > 0 || !!s.lyricGraphic) && play
@@ -2244,8 +2214,7 @@ async function advanceVideo(key: string, auto: boolean, requested = false) {
     const ok = await prepareVideo(item.id)
     if (ok === undefined || session !== s.session || !s.queue.some((e) => e.key === item.key)) return
     if (!ok) continue
-    // A failed audio item may already be paused when it requests a video
-    // fallback. Only discard it if playback stopped during the probe.
+    // 失败的音频项请求视频回退时可能已暂停，仅在探测期间播放停止才丢弃。
     if (auto && !s.playing && (!s.error || s.tools?.sleepResult)) return
     rememberMusic(!auto && s.playing)
     select(item.key, true, 0, { requested })
@@ -2382,7 +2351,7 @@ function toggle() {
     if(first)order.accept(first,1,s.queue.length)
     select(first || '')
   } else if (s.deferred && !s.error) {
-    // Keep the prepared lyrics and any user-selected recording on first play.
+    // 首次播放保留已准备的歌词及用户手选录音。
     s.deferred = false
     s.playing = true
     s.pcmSession = undefined
@@ -2528,7 +2497,7 @@ async function directoryTracks(key: string, task: AbortController, purpose: 'pla
   if (!item || !kind) return
   const source = item.source || 'NC'
   const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
-  // One snapshot keeps the same playlist order across all pages.
+  // 所有分页共用同一快照，保证歌单顺序一致。
   const pages = requireSource(source).downloadPages?.(kind, item.id)
   const result = await readDirectory(source, kind, item.id, (section, id, page) => {
     deadline.throwIfAborted()
@@ -2640,7 +2609,7 @@ function restoreFoliaConnection() {
         autoSegmentation: p.foliaAiAutoSegmentation, autoTheme: p.foliaAiAutoTheme, dailyLimit: p.foliaAiDailyLimit
       })
       return
-    } catch { /* Incomplete legacy configuration must not keep the previous key alive. */ }
+    } catch { /* 旧配置不完整时不能保留上一个键。 */ }
   }
   resetFoliaAi()
   p.foliaAiEnabled = false
@@ -2671,7 +2640,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     refresh()
     return result
   }
-  // Resolve relative shortcuts against the latest step even when React is still painting.
+  // 即使 React 尚未绘制完毕，快捷键对缩放和音量的增减也要基于上一步的最新值计算。
   if (c.type === 'uiZoom') c = { type: 'settings', patch: zoomPatch(s.prefs, c.direction) }
   if (c.type === 'volumeStep') {
     const p = s.prefs
@@ -3131,10 +3100,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         refresh()
         return 'ok'
       case 'seek': {
-        // During ordinary playback the decoder's seeked event immediately
-        // ticks all readers. Sending a full state too rebuilds both lyric
-        // trees and can arrive before the decoder confirms the new position.
-        // Paused windows and external players still need the state snapshot.
+        // 正常播放时解码器 seeked 事件会立即更新所有读取方。额外发送完整状态会重建两棵歌词树，
+        // 并可能早于解码器确认新位置。暂停窗口及外部播放器仍需状态快照。
         const clockOnly = s.playing && s.startedSession === s.session && !s.stopping && !s.deferred &&
           !s.error && !s.handoff && !mePlayer && !active(s)?.video && !tools.sleep.plan.timer &&
           s.prefs.output === 'browser' && s.prefs.transition === 'normal'
@@ -3314,7 +3281,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (c.patch.theme) applyTheme(s.prefs.theme)
         if ('concurrency' in c.patch) downloads.pump()
         if (!mePlayer && audioQuality !== preferredAudio(s.prefs) && active(s)?.source && !active(s)?.video) {
-          // Reopen the same recording, including any manually selected replacement.
+          // 重新打开同一录音，包括手选替代版本。
           cancelSourceMenu()
           cancelSkip()
           lookup?.abort()
@@ -3344,7 +3311,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           dashTier(s.biliDelivery.available, s.prefs.mvQuality) != null
         if (quality !== s.prefs.mvQuality && active(s)?.video && active(s)?.source && !inStream) {
           select(s.current, s.playing, s.time)
-          // Explicit quality changes must reload the paused video to preserve its frame.
+          // 手动更改音质须重载已暂停视频以保留画面。
           s.deferred = false
         }
         if (
@@ -3422,12 +3389,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!key || /[\/\\\0]/.test(key) || key === '.' || key === '..') return ''
         if (url.host === 'art' && !registeredCover(key) && !avatars.has(key) && !galleryArt.has(key))
           return s.prefs.language === 'en' ? 'Image expired' : '图片已失效'
-        // Match the viewer's full-resolution lookup and its original-size fallback.
+        // 与查看器共用全分辨率查找及原始尺寸回退。
         if (url.host === 'art') url.search = '?large'
         const response = await net.fetch(url.href, { signal: AbortSignal.timeout(15000) })
         const bytes = await boundedBytes(response, 32 * 1024 * 1024)
-        // Electron nativeImage cannot decode all browser image formats.
-        // Preserve animated sources, and never infer an extension from the URL.
+        // Electron 的 nativeImage 无法解码全部浏览器图片格式。保留动态图源，禁止从网址推断扩展名。
         const ext = /^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6)) && bytes.length >= 14
           ? 'gif'
           : rasterMime(bytes) === 'image/webp'
@@ -4697,8 +4663,7 @@ function connect() {
       await command({ type: 'play', ids, index })
       if (s.session === before || s.queue[index]?.key !== s.current ||
           s.queue.length !== ids.length || !s.queue.every((e, i) => e.id === ids[i])) return
-      // Matched source pages are part of this queue, not manual requests.
-      // Every edit or replacement creates a different immutable queue.
+      // 匹配的来源页面属于当前队列，不计作手动请求。每次编辑或替换均生成新的不可变队列。
       let expected = s.queue
       return (more) => {
         if (s.queue !== expected || exiting) return false
@@ -4782,8 +4747,7 @@ function connect() {
       checkPlaybackQuality()
     }
   })
-  // Renderer notifications can only select the saved endpoint or the system
-  // default. Discard snapshots for a route that the user already changed.
+  // 渲染端通知仅能选取已保存端点或系统默认值，用户已变更路由时丢弃旧快照。
   ipcMain.on('outputEvent', (e, event, preference) => {
     if (!trusted(e, true) || preference !== outputPreference(s.prefs)) return
     const browser = s.prefs.output === 'browser'
@@ -4855,8 +4819,7 @@ function connect() {
     if (!w) return
     queueSenders.delete(w)
     e.sender.send('state', stateFor(w))
-    // App is dynamically imported after the document has loaded. Wait for
-    // its first state request before letting VS Code attach to the page.
+    // 文档加载后动态导入 App，等待首次状态请求后再允许 VS Code 附加到页面。
     if (snapshotPending && w === windows.get('main')) {
       snapshotPending = false
       try {
@@ -4867,7 +4830,7 @@ function connect() {
     }
   })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
-  // The dialog belongs to the main frame. Closing it must never close its host.
+  // 对话框属于主框架，关闭时不得连带关闭宿主。
   let biliFrame: IpcMainInvokeEvent['senderFrame'] = null
   ipcMain.handle('bili-window', (e, term: unknown, title: unknown = '') => {
     if (!trusted(e, true) || !installedSources.includes('BI') || !isBiliDetailTerm(term) ||
@@ -4928,8 +4891,7 @@ function connect() {
   ipcMain.handle('history-page', (e, offset) => {
     if (!trusted(e, true) || !Number.isSafeInteger(offset) || offset < 0)
       throw Error('Invalid history request')
-    // One page per message. Moving a string avoids cloning every nested slot object
-    // through both IPC and contextBridge when advancing a long timeline.
+    // 每条消息一页。长时间轴翻页时传递字符串，避免每个嵌套时段对象经 IPC 和 contextBridge 重复复制。
     return JSON.stringify(lib.historyBook.page(offset, lib.data))
   })
   ipcMain.handle('listening-report', (e, query, scope, details, library) => {
@@ -5025,7 +4987,7 @@ function connect() {
       force === true
     )
   })
-  // Collection information and its track list have independent requests, retries and lifetimes.
+  // 合集信息与曲目列表独立请求、重试，各自管理生命周期。
   for (const detailKind of ['playlist', 'artist', 'radio', 'user', 'rank'] as const) {
     ipcMain.on('cancel-' + detailKind + '-info', (e, source, id) => {
       if (!trusted(e, true) || typeof source !== 'string' || typeof id !== 'string') return
@@ -5059,7 +5021,7 @@ function connect() {
       const signal = AbortSignal.any([control.signal, AbortSignal.timeout(9000)])
       try {
         if (detailKind === 'rank') {
-          // Most providers only publish chart metadata in their directory.
+          // 多数来源仅在目录发布榜单元数据。
           const item =
             (!force && previous) ||
             (await browse('rank', '', 1, signal, source, force)).items.find(
@@ -5112,7 +5074,7 @@ function connect() {
       const current = () => !signal.aborted && s.session === session && active(s)?.id === id && lib.data[id] === track
       try {
         if (match) return await localLibrary.fill.matchOne(track, signal, current, choices, lyrics, data => {
-          // A file opened by hand is pinned for this session. Save the preference for the next play.
+          // 手动打开的文件在当前会话固定，偏好留到下次播放生效。
           if (!current() || manualLyricSession === session) return
           if (!data) return loadSongLyrics(track, true)
           lyricRequest?.abort()
@@ -5125,14 +5087,14 @@ function connect() {
         if (other) putSongs([other])
         return info
       } catch {
-        // Never propagate file names, digest queries or upstream responses to the renderer.
+        // 禁止向渲染端传递文件名、摘要查询或上游响应。
         throw Error('NetEase details unavailable')
       } finally {
         if (detailsTask?.control === control) detailsTask = undefined
       }
     })
   }
-  // Keep preview cancellation independent from the catalogue scrolling behind it.
+  // 取消预览与后方目录滚动相互独立。
   ipcMain.on('cancel-chart-leaders', (e, key) => {
     if (trusted(e, true) && chartPreview && chartPreview.key === key) chartPreview.task.abort()
   })
@@ -5181,7 +5143,7 @@ function connect() {
     const source = z.enum(['ALL', ...installedSources]).parse(rawSource)
     const countOnly = kind === 'comments' && page === 1 && options?.commentCountOnly === true
     if (!trusted(e, true)) {
-      // The mini player can only read the total for the currently playing resource.
+      // 迷你播放器仅读取当前播放资源的总数。
       const track = active(s)
       if (
         !countOnly ||
@@ -5198,7 +5160,7 @@ function connect() {
     if (['suggest', 'trends', 'comments'].includes(kind)) {
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
-      // Account-specific votes must never enter the public page cache or a guest request in flight.
+      // 账号投票不得进入公共页面缓存或进行中的访客请求。
       const personalized =
         kind === 'comments' &&
         (source === 'NC' ||
@@ -5232,9 +5194,9 @@ function connect() {
         : ''
     const task = new AbortController()
     if (source === 'XM' && kind === 'radioId' && typeof term === 'string' && term.startsWith('fm_') && retry === true) {
-      // Programme refresh must never cancel a foreground catalogue request.
+      // 节目刷新不得取消前台目录请求。
       const r = await browse('radioId', z.string().max(50).parse(term), 1, AbortSignal.timeout(8000), 'XM', true)
-      // An initial request may have failed before this station was registered.
+      // 电台登记前首次请求可能已失败。
       const missing = r.songs.filter(song => !lib.data[song.id])
       if (missing.length) putSongs(missing)
       return { items: [], songs: r.songs.map(song => publicInfo(lib.data[song.id] || song)), xm: r.xm, more: false }
@@ -5282,7 +5244,7 @@ function connect() {
       )
       if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
     }
-    // A pasted ID or song credit can open a directory without a preceding tile.
+    // 粘贴标识或点击歌曲署名可直接打开目录，此前可能没有卡片。
     const direct = /^(album|playlist|rank|artist|radio|user)Id$/.exec(kind)
     if (direct && page === 1 && data.songs.length) {
       const item: Entity = { source, kind: direct[1] as Entity['kind'], id: term, name: data.album?.item.name || term, by: '' }
@@ -5477,7 +5439,7 @@ function connect() {
     if (!trusted(e, true) || key !== s.session || s.stopping || mePlayer) return
     if (event === 'advance') {
       if (tools.sleep.blocked) return
-      // Never advance a stale shuffle entry after a seek, manual choice or reorder.
+      // 跳转、手选或重排后不得继续使用过期的随机条目。
       const current = active(s)
       const smart =
         s.prefs.transition === 'automix' && s.autoMix?.key === msg && s.autoMix?.session === key
@@ -5556,8 +5518,7 @@ function connect() {
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  // The debug inspector can stay attached after the final quit event.
-  // By this point all windows have closed and the library flush has ended.
+  // 最终退出事件后调试器仍可能保持附加，此时所有窗口已关闭，曲库也已写完。
   app.once('quit', () => app.releaseSingleInstanceLock())
   app.on('second-instance', () => {
     if (windows.size) bring()
@@ -5619,9 +5580,8 @@ else {
       event.preventDefault()
       savingOnExit = true
       void lib.finish().then(() => {
-        // A hidden or paused renderer can veto beforeunload after the tray
-        // has gone. Only retire our own player windows, only after the last
-        // library write. Browser login and external tools keep their guards.
+        // 托盘退出后隐藏或暂停的渲染端仍可否决 beforeunload。仅在曲库最后写入后关闭自有播放器窗口，
+        // 保留浏览器登录和外部工具的关闭保护。
         const players = [...windows.values()].filter(w => !w.isDestroyed())
         for (const win of players)
           if (!win.webContents.isDestroyed())
@@ -5723,7 +5683,7 @@ else {
         })
       }
       await restoreLx(profile, s)
-      // Earlier libraries classified every local manifest as a movie.
+      // 旧曲库把所有本地清单都归为影片。
       const manifests = startupSongs.filter(
         (t) => t.format === 'M3U8' && t.video && t.path && !t.missing
       )
@@ -5782,8 +5742,7 @@ else {
         cache,
         (id) => {
           if (warming?.id === id) return warming.track
-          // A restored original is also served through its staged ID, including
-          // subsequent range requests made by the promoted decoder.
+          // 恢复原录音后仍通过预备标识提供服务，包括接管后的解码器发起的范围请求。
           if (s.handoff === id) id = active(s)?.id || ''
           return replacement && active(s)?.id === id ? replacement : lib.data[id]
         },
@@ -5797,7 +5756,7 @@ else {
           return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
         },
         (id, track, label, via, lx, session, delivery) => {
-          // The first response can arrive after the prepared deck takes over.
+          // 首个响应可能晚于预备轨接管。
           if (s.transitionFrom != null && session === 'next-' + s.transitionFrom && id === active(s)?.id)
             session = String(s.session)
           if (session === 'next-' + s.session && id === s.next) {
@@ -5848,8 +5807,7 @@ else {
           if (requestSession === 'next-' + s.session && id === s.next) {
             const view = s.autoMix
             return (error) => {
-              // A self-transition can be ready before the spare even opens.
-              // Don't advertise a usable plan if that decoder failed to load.
+              // 同曲过渡可能早于备用轨打开就绪，备用解码器加载失败时不得标记方案可用。
               const repeat = isSingleRepeat(s)
               if (error && view && s.autoMix === view && (view.status === 'analyzing' || (repeat && view.status === 'ready')) &&
                   s.session === view.session && s.nextKey === view.key && id === s.next &&
@@ -5917,8 +5875,7 @@ else {
         s.dark = nativeTheme.shouldUseDarkColors
         refresh()
       })
-      // Keep the first renderer out of the tray setup breakpoint. If startup
-      // is paused after window creation, Chromium can stay on about:blank.
+      // 首个渲染进程须避开托盘初始化断点，建窗后暂停启动可使 Chromium 停在 about:blank。
       if (debugSnapshot) {
         createTray()
         trayActions()

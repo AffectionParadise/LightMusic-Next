@@ -1,4 +1,4 @@
-// Use public programs from the spoken/ME probes. Never save or log comments.
+// 使用语音及 ME 探测的公开节目，不保存或记录评论。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

@@ -74,7 +74,7 @@ export async function clearUpdateCache(root: string, profile: string, en: boolea
 }
 
 
-// Never forward URLs, filesystem paths or server-provided text from exceptions.
+// 禁止转发异常中的网址、文件路径或服务端文本。
 function failureReason(error: unknown, en: boolean) {
   const t = (zh: string, english: string) => (en ? english : zh)
   if (error instanceof Error) {
@@ -141,7 +141,7 @@ export function acknowledge(w: BrowserWindow, onRestart: (updated: boolean) => v
         onRestart(true)
       }
     } catch {
-      /* The broker rolls back if startup fails. */
+      /* 启动失败由代理程序回滚。 */
     }
   }, 3000)
 }
@@ -157,7 +157,7 @@ export async function checkUpdate(
   const t = (zh: string, english: string) => (en ? english : zh)
   if (clearing) return
   if (running) {
-    // A manual request can follow an automatic check without starting a second download.
+    // 自动检查后可接手动请求，无需再启动一次下载。
     if (!startup) {
       running.manual = true
       report(running.message, running.kind, true, running.detail)
@@ -258,7 +258,7 @@ export async function checkUpdate(
         }
       } catch (error) {
         journal.failure(error)
-        /* Ignore an incomplete pending record. */
+        /* 忽略不完整的待处理记录。 */
       }
     }
     if (!stage) {

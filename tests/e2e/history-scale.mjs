@@ -52,7 +52,7 @@ const lists = [
   { id: 'local', kind: 'local', title: '本地音乐', ids },
   { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
 ]
-// Distinct metadata defeats the repeated-play search cache without creating thousands of media files.
+// 用不同元数据避开重复播放搜索缓存，无需创建成千上万的媒体文件。
 const distinct = process.argv.includes('--distinct')
 const anchor = new Date().setHours(16, 0, 0, 0) - 86400000
 const sample = Array.from({ length: 50000 }, (_, i) => {

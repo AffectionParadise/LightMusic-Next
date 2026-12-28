@@ -3,8 +3,7 @@ export type BarStyle = (typeof barStyles)[number]
 
 export const scenes = ['home', 'player', 'visual', 'dialog', 'mini'] as const
 export type Scene = (typeof scenes)[number]
-// Stable values also used by the main process IPC validator. "tide" is the
-// original Electron identifier for Java's BREATHE motion.
+// 主进程 IPC 校验也依赖这些稳定值，tide 是 Electron 最初对应 Java BREATHE 动效的标识。
 export const textures = [
   'original',
   'solid',
@@ -81,8 +80,7 @@ export const pictureNames = [
   ['Default', 'Solid', 'Cover', 'Drift', 'Gradient', 'Mono', 'Mist', 'Dusk']
 ]
 
-// BackgroundPreset.apply from LightMusic 3.1. Preserve the chosen source, not
-// the previous recipe's filters, when switching between built-in styles.
+// 沿用轻音 3.1 的 BackgroundPreset.apply。切换内置风格时保留所选来源，清除上一方案滤镜。
 export const recipes = [
   [
     '原景',

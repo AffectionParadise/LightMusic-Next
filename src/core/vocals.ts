@@ -8,8 +8,7 @@ export type VocalFrame = {
 }
 type Interval = { start: number; end: number; row: number; line: Line }
 
-// Build a static interval tree once per song. A seek has the same result as
-// continuous playback, including an earlier voice still holding a long note.
+// 每曲只建一次静态区间树，跳转与连续播放结果一致，包括前一声部尚未结束的长音。
 export function vocalTimeline(lines: Line[]) {
   const parts: Interval[] = []
   const boundaries = new Set<number>()
@@ -65,8 +64,7 @@ export function vocalTimeline(lines: Line[]) {
       visit(mid + 1, hi)
     }
     visit(0, parts.length)
-    // A backing entrance cannot steal focus from a lead. In a short silence
-    // retain the last position, without extending the last syllable.
+    // 和声进入不能夺走主唱焦点。短静音时保留上次位置，不延长末音节。
     const anchor = leads[0] ?? groups.values().next().value ?? currentLine(lines, t)
     return { anchor, active, leads, groups }
   }

@@ -21,7 +21,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     return page === 1
       ? browse({ source: 'QS', kind: 'rankId', term: songCharts[kind], page, signal })
       : { items: [], songs: [], more: false }
-  // The Java client also ships the public chart directory. Entries contain no songs.
+  // Java 客户端也自带公开榜单目录，条目不含歌曲。
   if (kind === 'rank')
     return tiles(
       'QS',
@@ -107,8 +107,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     if (chart && obj(data.chart).id != null && String(obj(data.chart).id) !== term) throw Error('schema id')
     let all = asRows(rows)
     if (chart) {
-      // A rank and its attached track can disagree. Repair only from the
-      // matching ID on this same chart, keeping the empty slot otherwise.
+      // 排名可能与随附曲目不符，仅按同榜匹配 ID 修复，否则保留空位。
       const byId = new Map(all.map(trackOf).map((track) => [String(track.id), track]))
       all = all.map((row) => {
         const id = obj(row.rank).track_id
@@ -130,7 +129,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         }
       )
     }, chart ? { page: 1 } : undefined)
-    // The chart endpoint returns the full snapshot even with a nonzero cursor.
+    // 榜单接口即使游标非零也会返回完整快照。
     if (chart) return { ...entries, total: all.length, more: false }
     if (whole) {
       const result = { ...entries, total: all.length, more: page * 30 < all.length }
@@ -169,7 +168,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     ]
   })
   if (key === 'album') {
-    // Search suggestions can carry only the album ID, name and release date.
+    // 搜索建议可能仅含专辑 ID、名称与发行日期。
     await supplement(
       found.items.filter((t) => !t.image && /^[1-9]\d{0,23}$/.test(t.id)),
       signal,

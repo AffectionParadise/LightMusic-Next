@@ -26,11 +26,11 @@ export function readMemory(raw: string | null, now = Date.now()) {
       const { key, kind, value, at } = row
       rows.set(kind + ':' + key, { kind, key, value, at })
     }
-  } catch { /* Invalid storage never blocks launch. */ }
+  } catch { /* 存储损坏也要允许启动。 */ }
   return rows
 }
 
-// The history module may pause only this session or all sessions.
+// 历史记录可仅暂停本次会话，也可暂停全部会话。
 export function browsePaused(s: {
   prefs: Pick<Prefs, 'privateBrowsing'> & { historyPrivate?: boolean }
   privateSession?: boolean
@@ -67,7 +67,7 @@ export function launchPage(s: Pick<State, 'navigation' | 'lists' | 'prefs'>): Li
   return saved
 }
 
-// Keep paths and long resource identifiers out of storage keys.
+// 存储键不含路径或过长的资源标识。
 export function viewId(name: string) {
   let a = 2166136261, b = 5381
   for (let i = 0; i < name.length; i++) {

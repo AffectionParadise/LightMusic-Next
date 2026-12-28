@@ -28,7 +28,7 @@ import { useResultSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
 import type { PreferencePage } from '../../../../shared/settingsDefaults'
 
-// A page keeps its identity when the navigation order or language changes.
+// 导航顺序或语言改变时保留页面身份。
 export const settingsPages = {
   appearance: ['appearanceSettings', '外观', 'Appearance'],
   lyrics: ['lyricSettings', '歌词', 'Lyrics'],
@@ -83,8 +83,7 @@ type Props = {
   en: boolean
 }
 
-// Inspect declarative labels only. Inactive pages (including audio previews)
-// should never mount just to populate the search index.
+// 仅检查声明式标签，禁止仅为构建搜索索引就挂载未激活页面及音频预览。
 type SearchHit = { tab: SettingsTab; index: number; title: string; word?: string; activate?: () => void }
 function labels(content: ReactNode, words: string[], settings: SearchItem[]) {
   Children.forEach(content, (child) => {
@@ -124,8 +123,7 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
       const items: SearchItem[] = []
       labels(body, words, items)
       for (const entry of entries ?? []) items.push(typeof entry === 'string' ? { label: entry } : entry)
-      // A nested component may also expose its label through a declarative row.
-      // Keep the scope local so identical labels in different contexts stay accessible.
+      // 嵌套组件也可能通过声明式行公开标签。限制在局部去重，保留不同上下文的同名项。
       const seen = new Set<string>()
       for (const { label, pref = '', aliases = '', activate } of items) {
         const key = normalize(label)
@@ -138,8 +136,7 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
     })
   }
   if (exact.length) return exact
-  // Short section names such as “显示” should not hide matching controls.
-  // Page names also take precedence over internal keys (Desktop vs desktop lyrics).
+  // 「显示」等短分区名不能遮蔽匹配控件。页面名优先于内部键，避免混淆「桌面」与「桌面歌词」。
   return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
 }
 
@@ -149,7 +146,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
   const { selection, cursor, select: highlight, pointerProps, clearPreview } = useResultSelection()
   const [current, mark] = useState(0)
   const page = useRef<HTMLDivElement>(null)
-  // During an anchor jump, intermediate sections are not new selections.
+  // 锚点跳转途中经过的分区不计为新选择。
   const jumpFrame = useRef<number | undefined>(undefined)
   const realign = useRef<(() => void) | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
@@ -181,8 +178,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     stopJump()
     if (moving) followScroll()
   }
-  // If the user folds the bottom of a long card, keep the switch under the
-  // pointer. Retire the extra scroll range as soon as they scroll back up.
+  // 折叠长卡片底部时保持开关在指针下，用户向上滚动后释放多余滚动范围。
   function holdPosition() {
     const el = page.current
     if (el?.scrollTop) el.style.setProperty('--held-offset', el.scrollTop + 'px')
@@ -202,7 +198,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         elements.find((el) => normalize(el.getAttribute('aria-label') || el.textContent || '') === key) ??
         elements.find((el) => normalize(el.textContent || '').includes(key))
       if (target?.matches('input,select')) target = target.closest('label') || target
-      // Several independently searchable headings may edit the same preference.
+      // 多个可独立搜索的标题可能编辑同一偏好。
       target = target?.closest<HTMLElement>('[data-setting-label], [data-pref]') || target
     }
     if (target) {
@@ -223,14 +219,12 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         getComputedStyle(preview).position === 'sticky'
           ? preview.offsetHeight
           : 0
-      // On short windows share the remaining space between the sticky preview
-      // and the focused row, instead of pushing its lower edge out of view.
+      // 矮窗口下吸顶预览与焦点行分配剩余高度，避免焦点行下缘超出视口。
       const room = scroller.clientHeight - inset - row.offsetHeight
       const top = inset ? inset + Math.min(13, Math.max(0, room / 2)) : 5
       const frame = scroller.getBoundingClientRect()
       const start = row.getBoundingClientRect().top - frame.top + scroller.scrollTop - top
-      // A wrapped control can be below its label. Keep the focused option
-      // inside the pane even when the entire setting cannot fit.
+      // 控件可能换行到标签下方。即使无法容纳整个设置项，也要让焦点选项留在面板内。
       const focus = document.activeElement
       if (room < top && focus && target?.contains(focus)) {
         const bottom = focus.getBoundingClientRect().bottom - frame.bottom + scroller.scrollTop
@@ -242,8 +236,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     const max = scroller.scrollHeight - scroller.clientHeight
     const destination = Math.max(0, Math.min(offset(), max))
     const position = scroller.scrollTop
-    // Folder status and storage reports can change the height above a link after mount.
-    // Keep the destination in place only until the user takes over.
+    // 目录状态和存储报告挂载后可能改变上方高度，仅在用户接管前固定目标位置。
     if (!smooth) {
       realign.current = () => {
         if (scroller.contains(row)) scroller.scrollTop = offset()
@@ -251,8 +244,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     }
     if (reduce || !smooth || Math.abs(destination - position) <= 1) scroller.scrollTop = destination
     else {
-      // Use the wheel's damping curve. Native smooth scrolling can still deliver
-      // compositor frames after the user interrupts or selects another section.
+      // 沿用滚轮阻尼，避免原生平滑滚动在用户打断或切换分区后仍提交合成帧。
       const initial = { position, destination, velocity: 0 }
       const start = performance.now()
       const tick = (now: number) => {
@@ -311,8 +303,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       scroller.scrollTop = Number.isFinite(y) ? y : 0
       followScroll()
     }
-    // jump / followScroll already measured the fully expanded initial layout.
-    // Only subsequent changes should animate, including after a search or tab restore.
+    // 跳转和跟随滚动已测量完全展开的初始布局，仅后续变化播放动画，搜索或恢复标签后也一样。
     scroller.dataset.ready = ''
     return () => {
       stopJump()
@@ -327,8 +318,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     const bar = anchors.current
     const active = bar?.children[current]
     if (!bar || !active) return
-    // Keep the tab in its horizontal strip. Revealing outer scroll ports
-    // here would pull a focused editor under the footer on short screens.
+    // 仅在横向栏内显示目标标签。滚动外层可能导致矮屏下焦点编辑器被页脚遮挡。
     const reveal = () => {
       const item = active.getBoundingClientRect()
       const strip = bar.getBoundingClientRect()
@@ -350,7 +340,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
         field.current?.select()
       }
     }
-    // Let a nested list (e.g. runtime logs) handle its own search first.
+    // 优先让嵌套列表处理自身搜索，如运行日志。
     window.addEventListener('keydown', focus)
     return () => window.removeEventListener('keydown', focus)
   }, [])
@@ -516,7 +506,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
             >
               {pages[tab].map(({ title, body }, i) => (
                 <section key={i} aria-label={title}>
-                  {/* Anchor indices must always refer to sections, even when help is visible. */}
+                  {/* 显示帮助时锚点索引也始终对应分区。 */}
                   {i === 0 && lesson}
                   <div className="pref-card">
                     {pages[tab].length > 1 && <h4>{title}</h4>}
@@ -534,7 +524,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
 
 function FontPreview({ font }: { font: string }) {
   useLayoutEffect(() => {
-    // Two faces can be visible while one preview closes and the next opens.
+    // 预览切换时前后两面可能同时可见。
     const slot = 'preview:' + font
     bindFont(slot, font)
     return () => bindFont(slot, '')

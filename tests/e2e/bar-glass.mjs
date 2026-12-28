@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// A filter can appear in computed CSS even if its sampling image has no
-// dimensions. Compare rendered pixels, using stripes behind the real footer.
+// 采样图像尺寸为零时计算样式仍可能显示滤镜。用真实底栏后的条纹比对渲染像素。
 export async function checkGlass({ app, w, settings, snap }) {
   const dock = w.locator('.playback-bar')
   const glass = dock.locator('.bar-glass')
@@ -20,7 +19,7 @@ export async function checkGlass({ app, w, settings, snap }) {
     w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const sample = async () => {
     await frame()
-    // Read an unoccupied part of the bar, away from the advancing clock.
+    // 在栏内空白处取样，避开走动的时钟。
     const data = await pixels(app, w, {
       x: Math.round(bounds.x + bounds.width * 0.23),
       y: Math.round(bounds.y),
@@ -94,7 +93,7 @@ export async function checkGlass({ app, w, settings, snap }) {
       assert.deepEqual(await dock.boundingBox(), bounds)
       assert.deepEqual(await seek.boundingBox(), slider)
       await snap('bar-liquid-pressed', glass)
-      // Follow a drag around a corner. The opposite edge stays anchored.
+      // 沿拐角拖动，对边保持锚定。
       await w.mouse.move(bounds.x + 14, bounds.y + bounds.height / 2)
       await w.waitForFunction(() => {
         const path = document.querySelector('.bar-optics g use')
@@ -116,8 +115,7 @@ export async function checkGlass({ app, w, settings, snap }) {
     await snap('bar-liquid-detail', dock)
     await snap('bar-liquid-rest', glass)
 
-    // A cancelled touch (e.g. the OS taking over a gesture) must not leave
-    // the rim held up, even when there is no subsequent pointerup.
+    // 系统接管手势等情况会取消触摸，即使后续没有 pointerup，边缘也要回落。
     const touch = { pointerType: 'touch', pointerId: 31, isPrimary: true, clientX: x, clientY: y }
     await dock.dispatchEvent('pointerdown', touch)
     await w.waitForFunction(
@@ -132,8 +130,7 @@ export async function checkGlass({ app, w, settings, snap }) {
       rest
     )
 
-    // Use the opposite extreme for each theme. The clear rim may reflect
-    // these colors fully, but the area behind the labels needs contrast.
+    // 各主题使用反差最大的颜色。透明边缘可全量反射，标签背景仍须保持对比度。
     for (const mode of ['light', 'dark']) {
       await settings({ appearanceMode: mode })
       await w.locator('main.' + mode).waitFor()
@@ -185,8 +182,7 @@ export async function checkGlass({ app, w, settings, snap }) {
   await w.locator('.bar-glass[data-lens]').waitFor()
 }
 
-// The liquid finish belongs to the dock. Crossing the speaker used to
-// dismiss an open menu after a short hover and flash a second surface.
+// 液态效果属于停靠栏。过去划过扬声器时短暂悬停会收起菜单并闪现第二层表面。
 async function checkDockPopups({ w, dock, snap }) {
   const speed = dock.locator('.rate-button')
   const volume = dock.locator('.volume')
@@ -238,7 +234,7 @@ async function checkDockPopups({ w, dock, snap }) {
       assert.ok(await panel.evaluate((el) => !getComputedStyle(el).backdropFilter.includes('url(')))
       if (key === speed) {
         await speaker.hover()
-        // Hold beyond the former 165ms handoff threshold.
+        // 保持时间超过原先 165 毫秒的交接阈值。
         await w.waitForTimeout(250)
         assert.ok(await panel.isVisible())
         assert.equal(await output.isVisible(), false)
@@ -269,8 +265,7 @@ async function checkDockPopups({ w, dock, snap }) {
     await speaker.hover()
     await output.waitFor()
     assert.ok(await output.evaluate((el) => !getComputedStyle(el).backdropFilter.includes('url(')))
-    // A real pointer crosses the gap diagonally. A jump by locator.click()
-    // would miss the premature pointerleave that used to hide the number.
+    // 真实指针斜穿间隙。locator.click() 跳转会漏掉曾导致数值提前隐藏的 pointerleave。
     const value = output.locator('.exact-readout')
     const box = await value.boundingBox()
     await w.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 18 })
@@ -289,8 +284,7 @@ async function checkDockPopups({ w, dock, snap }) {
   }
 }
 
-// Use real pointer events and sample the texture between the bar and its
-// controls. The moving outline must never become a new pointer target.
+// 用真实指针事件采样栏与控件之间的纹理。移动的轮廓不能成为命中目标。
 async function checkGlassButtons({ app, w, snap, frame }) {
   const dock = w.locator('.playback-bar')
   const layer = dock.locator('.bar-buttons')
@@ -331,7 +325,7 @@ async function checkGlassButtons({ app, w, snap, frame }) {
     assert.deepEqual(await play.boundingBox(), box)
     assert.deepEqual(await next.boundingBox(), bounds)
     await snap('bar-glass-play', dock)
-    // Move off the key before releasing so the current song keeps playing.
+    // 移出按键再释放，让当前歌曲继续播放。
     await w.mouse.move(20, 20)
   } finally {
     await w.mouse.up()
@@ -340,8 +334,7 @@ async function checkGlassButtons({ app, w, snap, frame }) {
   await play.hover()
   await settled()
   await w.mouse.move(center(bounds).x, center(bounds).y)
-  // In the middle of the handoff, the empty space between the two hit
-  // boxes must actually be inside the shared silhouette.
+  // 交接中途两处命中区之间的空隙必须落在共享轮廓内。
   await w.waitForFunction(
     ([x, y]) => {
       const bar = document.querySelector('.playback-bar').getBoundingClientRect()
@@ -385,8 +378,7 @@ async function checkGlassButtons({ app, w, snap, frame }) {
   await layer.waitFor({ state: 'hidden' })
 }
 
-// Check the actual fill under the lens as well as its CSS position. The
-// glass can grow and stretch, but the range's usable travel must not change.
+// 同时核对透镜下的实际填充与 CSS 位置。玻璃可伸缩，滑杆有效行程不可变。
 export async function checkGlassThumb({ app, w, settings, snap }, kind) {
   const seek = kind === 'progress'
   const host = w.locator(seek ? 'footer .seek-rail' : 'footer .volume')
@@ -466,8 +458,7 @@ export async function checkGlassThumb({ app, w, settings, snap }, kind) {
   )
 }
 
-// Scroll alternating panels under the lens. Keep the strip *outside* the
-// silhouette unchanged so only the cast shadow can affect its pixels.
+// 在透镜下滚动交替面板，保持轮廓外的条带不变，让投影成为影响该处像素的唯一因素。
 async function checkLighting({ app, w, glass, bounds, frame }) {
   const fixture = w.locator('#glass-test-pattern')
   const shine = glass.locator('#bar-rim [result="shine"]')
@@ -531,8 +522,7 @@ async function checkLighting({ app, w, glass, bounds, frame }) {
   }
 }
 
-// Chromium can be one compositor frame behind requestAnimationFrame in
-// a hidden window. Request a fresh screenshot of the CSS-pixel rectangle.
+// 隐藏窗口中 Chromium 的合成可能比 requestAnimationFrame 落后一帧。按 CSS 像素区域重新截图。
 async function pixels(app, w, clip) {
   const png = await w.screenshot({ clip, scale: 'css' })
   const bytes = await app.evaluate(({ nativeImage }, data) => {

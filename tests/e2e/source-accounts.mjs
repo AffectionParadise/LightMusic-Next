@@ -63,7 +63,7 @@ try {
   console.log('PASS installed account and website entries, widths, keyboard and English')
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'zh' } })
-  // Renderer-only fixture. No login, cloud call or access to a user profile.
+  // 仅用于渲染进程的样本，不登录、不访问云端或用户资料。
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('discover')
     ipcMain.handle('discover', (_, kind, term, page, source) => ({

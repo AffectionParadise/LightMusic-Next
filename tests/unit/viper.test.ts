@@ -17,7 +17,7 @@ const neutral = {
   ...viperDefaults,
   mono: false,
   viperEnabled: true,
-  // Keep the original voicing tests independent of reference calibration.
+  // 原有音色测试独立于参考校准。
   viperReference: false,
   viperBass: 0,
   viperClarity: 0,
@@ -55,7 +55,7 @@ function sine(rate: number, hz: number, amplitude = 0.08) {
     (_, i) => amplitude * Math.sin((i * 2 * Math.PI * hz) / rate)
   )
 }
-// Measure only settled samples. All test tones contain whole cycles in 100 ms.
+// 只测稳定后的样本。所有测试音在 100 毫秒内均为整数周期。
 function amplitude(x: Float32Array, rate: number, hz: number) {
   let a = 0,
     b = 0
@@ -105,7 +105,7 @@ it('keeps the reference extension subtle and the measured low contour distinct f
   const x = sine(48000, 5200, 0.24)
   configure({ viperReference: true, viperExciter: 100 })
   const [out] = render(x)
-  // The 48 kHz reference has 0.826% THD here. The fifth harmonic lies beyond Nyquist.
+  // 48 kHz 参考信号在这里的总谐波失真为 0.826%，第五次谐波超出奈奎斯特频率。
   const thd = Math.hypot(...[2, 3, 4].map((k) => amplitude(out, 48000, 5200 * k))) / amplitude(out, 48000, 5200)
   expect(Math.abs(thd - 0.00826)).toBeLessThan(0.0005)
   const bass = sine(48000, 30, 0.025)
@@ -138,8 +138,7 @@ it.each([44100, 48000, 88200, 96000, 192000])('aligns the measured direct peaks 
     configure({ ...patch, viperReference: true, viperLatency: true })
     const [x] = render(hit, right)
     const peak = x.reduce((p, v, i) => (Math.abs(v) > Math.abs(x[p]) ? i : p), 0)
-    // The speaker high-pass changes the impulse shape. Its first nonzero
-    // sample shows whether the disabled headphone delay leaked through.
+    // 扬声器高通会改变脉冲形状。从首个非零样本可判断已关闭的耳机延迟是否泄漏。
     const frame = patch.viperSpeaker ? x.findIndex((v) => v !== 0) : peak
     expect(frame, JSON.stringify(patch)).toBe(Math.round((frames * rate) / 48000))
   }
@@ -175,8 +174,7 @@ it('reconstructs the measured lead without moving the main peak or leaking into 
 
 it.each([44100, 48000, 96000])('keeps delayed headphone reflections smooth on live activation at %i Hz', (rate) => {
   const { configure, render } = stage(rate, true)
-  // Start at a crest. At 48 kHz the first large Studio reflection
-  // repeats a cold start step 1729 samples after activation.
+  // 从波峰开始。在 48 kHz 下，Studio 的首次强反射会在启用 1729 个采样点后重现冷启动阶跃。
   const tone = Float32Array.from({ length: 128 * 140 }, (_, i) =>
     0.13 * Math.cos((2 * Math.PI * i * Math.round(90 * 128 * 140 / rate)) / (128 * 140))
   )
@@ -460,7 +458,7 @@ it('keeps both channels bounded through rapid edits at the highest output rate',
   const { configure, render } = stage(192000)
   const signal = sine(192000, 110, 0.75)
   const right = sine(192000, 8000, 0.75)
-  // Change faster than the ramp and wrap the 30 ms delay line several times.
+  // 变化速度超过渐变速度，让 30 毫秒延迟线回绕数次。
   for (let i = 0; i < 160; i++) {
     configure(
       {
@@ -602,7 +600,7 @@ it('finishes the ramp on schedule even when other settings resend the same plan'
   const block = new Float32Array(128).fill(0.25)
   configure({ viperTrim: -12 })
   let end = 0
-  // At 48 kHz the 12 ms transition should end inside the fifth block.
+  // 48 kHz 下 12 毫秒过渡应在第五个块内完成。
   for (let i = 0; i < 5; i++) {
     configure({ viperTrim: -3 }, false)
     const [out] = render(block)
@@ -631,8 +629,7 @@ it.each([44100, 48000, 96000, 192000])(
   'distinguishes each FET control at %i Hz using matched input and a fixed baseline',
   (rate) => {
     const { configure, render } = stage(rate)
-    // Cross the knee in both directions. The last third exposes the recovery
-    // phase and makes a percentage accidentally applied per sample detectable.
+    // 双向跨越拐点。末三分之一暴露恢复阶段，可检出误按每个采样点应用百分比的问题。
     const x = Float32Array.from({ length: Math.floor(rate * 0.36) }, (_, i) => {
       const t = i / rate
       return (t < 0.1 ? 0.117 : t < 0.18 ? 0.52 : 0.07) * Math.sin(2 * Math.PI * 1000 * t)
@@ -678,7 +675,7 @@ it.each([44100, 48000, 96000, 192000])(
     expect(delta(run({ viperAgc: 70, viperAutoGain: true }), run({ viperAgc: 70 }))).toBe(0)
     expect(delta(run({ viperAutoKnee: true, viperKnee: 22 }), run({ viperAutoKnee: true }))).toBe(0)
   },
-  // Each rate renders twenty full envelopes through the actual worklet in a VM.
+  // 每种采样率均在虚拟机内通过实际音频工作线程渲染二十个完整包络。
   20000
 )
 

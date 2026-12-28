@@ -1,4 +1,4 @@
-// Run after npm run build. Public catalogue, temporary library, muted output.
+// 在 npm run build 后用公开目录、临时曲库和静音输出运行。
 import assert from 'node:assert/strict'
 import { recommendationTab } from '../e2e/recommendation-tab.mjs'
 import { spawnSync } from 'node:child_process'
@@ -204,8 +204,7 @@ try {
     const id = 'fm_1011'
     const t = (await get('radioId', id)).songs[0]
     if (process.argv.includes('--network')) {
-      // Only this test instance's FM requests are affected. Keep real manifests,
-      // TS segments, the protocol handler, hls.js, Web Audio and the app clock.
+      // 仅影响本测试实例的 FM 请求，保留真实清单、TS 分片、协议处理、hls.js、Web Audio 和应用时钟。
       await app.evaluate(() => {
         const request = globalThis.fetch
         const sim = (globalThis.fmTest = { mode: 'normal', drops: 0, limited: 0, offline: 0, ok: 0 })
@@ -301,7 +300,7 @@ try {
       assert.ok(stats.offline && outage.stalls > 0)
       const t0 = Date.now()
       const stalled = await read()
-      // HLS starts a new timeline on reattachment. Ignore stale signal from before the outage.
+      // HLS 重新连接后开启新时间线，忽略中断前的残留信号。
       const ok = await check(
         (v) =>
           v.current && v.id === id && v.playing && Math.abs(v.clock - stalled.clock) > 0.4 && v.peak > 0

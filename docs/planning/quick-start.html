@@ -320,8 +320,7 @@ function play(id) {
   target = id
   phase = 'starting'
   draw()
-  // This prototype simulates the outcome of a media request. The application
-  // must instead wait for the matching playback session and advancing clock.
+  // 原型模拟媒体请求结果，实际应用须等对应会话的播放时钟开始前进。
   timer = setTimeout(() => {
     if (fail) {
       fail = false

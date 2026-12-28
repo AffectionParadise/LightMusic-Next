@@ -56,8 +56,7 @@ jobs:
         run: npm run build
       - name: Verify Folia rendering
         run: |
-          # Require native hardware on ARM. Intel guests with no GL must
-          # demonstrate readable lyrics, tracked separately from GPU passes.
+          # ARM 要求原生硬件。无 GL 的 Intel 虚拟机需验证歌词可读性，结果与 GPU 验收分开记录。
           if [[ "$FOLIA_ARCH" == arm64 ]]; then
             node tests/e2e/folia-gpu.mjs --hardware
           else

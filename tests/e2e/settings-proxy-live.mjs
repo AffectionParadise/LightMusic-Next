@@ -1,5 +1,4 @@
-// Opt-in: anonymous chart metadata only. A temporary CONNECT proxy forwards
-// TLS unmodified to one fixed endpoint. Never inspect the encrypted payload.
+// 按需启用，仅获取匿名榜单元数据。临时 CONNECT 代理原样转发 TLS 至固定端点，禁止检查加密载荷。
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'

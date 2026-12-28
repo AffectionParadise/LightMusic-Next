@@ -81,7 +81,7 @@ try {
       return new Response('', { status: 503 })
     }
   })
-  // Avoid replacing the user's clipboard.
+  // 避免覆盖用户剪贴板。
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, 'writeText', {
       value: async (text) => {

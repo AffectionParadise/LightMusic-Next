@@ -133,7 +133,7 @@ ir[0] = 0.8
 ir[24] = 0.6
 const payload = Array(2048).fill(0)
 payload.splice(0, 2048, 120000, ir.length, ...new Int32Array(ir.buffer))
-// Use signed integers for Android's int32 parameter transport.
+// 按 Android 的 int32 约定传输有符号整数参数。
 for (const k of [0, 50, 80])
   add(
     'ir' + k,
@@ -243,7 +243,7 @@ for (const c of list) {
     return [...raw.filter((x) => before.includes(x[0])), raw.find((x) => x[0] === id) ?? v]
   })
 }
-// Limit sweeps use the identical input and AGC settings as the main run.
+// 极限扫描复用主测试的输入和 AGC 设置。
 if (process.argv.includes('--gains')) {
   const source = list.splice(0)
   for (const row of source.filter((c) => c.name.startsWith('agc'))) {

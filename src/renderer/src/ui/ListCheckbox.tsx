@@ -9,7 +9,7 @@ type Props = {
   toggle: (next: boolean, shift: boolean) => void
 }
 
-/** Keep the native checkbox as the entire hit target, including inside a text label. */
+/** 原生复选框覆盖完整点击区，包含嵌在文字标签内时。 */
 export function ListCheckbox({ title, className, checked, mixed = false, disabled, toggle }: Props) {
   const Mark = mixed ? Minus : Check
   return (

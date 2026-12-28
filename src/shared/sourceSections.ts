@@ -1,7 +1,6 @@
 import type { BrowseKind } from './catalogue'
 
-// Only expose these roots for their own provider. Some catalogue routes
-// also accept detail IDs, so a tab needs a specific initial term.
+// 这些入口仅对所属来源开放。部分目录路由还接受详情 ID，因此标签页须指定初始查询值。
 const sections = {
   XM: [
     { kind: 'xmFm', icon: 'liveFm', zh: 'FM 直播电台', en: 'Live FM radio' },
@@ -57,8 +56,7 @@ export function sectionTerm(source: string, kind: string) {
   return section && 'term' in section ? section.term : ''
 }
 
-// Preserve the order of the common sections across providers. Exclusive
-// sections sit alongside their peers, even inside the overflow menu.
+// 各来源共用分区的顺序一致，专属分区紧邻同类项，折叠菜单也遵循此规则。
 const sectionOrder = [
   'xmHome',
   'xmCategory',

@@ -35,8 +35,7 @@ type Candidate = {
 }
 const normalized = (input: string) => input.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
 
-// Never relax the automatic match threshold. Only a credit discrepancy with
-// otherwise exact evidence is worth a separate, explicit decision.
+// 绝不放宽自动匹配阈值。仅署名不符、其余证据精确时才值得另行请用户决定。
 function reviewCandidate(t: Local, ref: Candidate['reference'], hit: Local, source: string, prefs: Fields): Candidate | undefined {
   if (hit.video || hit.source !== source || !ref.album.trim() || !knownArtist(hit.artist) ||
       !cleanText(hit.artist) || normalized(hit.artist) === normalized(ref.artist) ||
@@ -51,8 +50,7 @@ export function matchReference(t: Local) {
   if (!t.path || t.video || t.missing || !t.duration || t.source || t.remote) return
   let artist = t.artist.trim() || t.localMatch?.artist || ''
   let title = (t.tagTitle || t.localMatch?.title || t.title).trim()
-  // Only resolve an absent artist when the file already supplies a clear
-  // artist - title pair. A title alone is too ambiguous to send or match.
+  // 文件已提供明确的「艺人 - 标题」组合时才补全缺失艺人，单独标题歧义过大，不能发送或匹配。
   const parts = t.title.match(/^(.{1,80}?)\s+[-–—]\s+(.{1,150})$/)
   if (!t.tagTitle && parts && (!artist || artist === parts[1])) {
     artist = parts[1]
@@ -122,8 +120,7 @@ export class MetadataFill {
     return wantsMatch(t, this.lib.s.prefs) && !!matchReference(t)
   }
   overview() {
-    // The settings view polls watcher status. Do not walk a large library
-    // for every heartbeat, or for every song in a running match.
+    // 设置页会轮询监听状态，避免每次心跳或逐曲匹配时遍历整个大型曲库。
     const ids = this.lib.s.lists.find((list) => list.id === 'local')?.ids ?? []
     const fields = matchFields.map((key) => Number(this.lib.s.prefs[key])).join('')
     const previous = this.totals
@@ -467,7 +464,7 @@ export class MetadataFill {
         publishedCount = progress.updated
       }
       if (progress.done === rows.length) break
-      // Empty results are valid. Back off only when all selected providers failed.
+      // 空结果有效，仅当所选来源全部失败才退避。
       failures = progress.failed > failedBefore ? failures + 1 : 0
       const pause = failures >= 3 ? 30000 : 500
       if (failures >= 3) {

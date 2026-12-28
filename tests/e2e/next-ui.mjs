@@ -144,7 +144,7 @@ try {
       ),
       true
     )
-    // The full menu scrolls in short windows. Each focused item must still fit.
+    // 矮窗口中完整菜单可滚动，每个聚焦项仍须完整可见。
     for (let i = 0; i < await items.count(); i++) {
       await w.keyboard.press(i === 0 ? 'Home' : 'ArrowDown')
       assert.ok(await items.nth(i).evaluate((button) => {

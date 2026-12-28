@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Small, isolated DOM samples for the shipped renderer styles. The regular
-// app tests exercise the corresponding menu, playback and dialog handlers.
+// 用小型独立 DOM 样本检查发布样式。相应菜单、播放和弹窗处理由常规应用测试覆盖。
 const samples = [
   ['local more', '<div class="music-group"><button class="music-group-more">More</button></div>'],
   ['card more', '<div class="tile"><button class="btn resource-more">More</button></div>'],
@@ -156,7 +155,7 @@ const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
 try {
   const page = await app.firstWindow()
   await page.locator('main').waitFor()
-  // Fix geometry only. No duplicate copies of the interaction rules.
+  // 仅固定几何尺寸，不复制交互规则。
   await page.addStyleTag({
     content: `
     #hover-samples { position: fixed; z-index: 100000; inset: 0; display: grid; place-items: center; }
@@ -198,8 +197,7 @@ try {
         'display'
       ]
       for (const [i, el] of document.querySelectorAll('#sample *').entries()) {
-        // The shortcut field is still recording. Compare its label and icon,
-        // leaving the text input's own editing ring intact.
+        // 快捷键仍在录制。比对标签和图标，保留文本框编辑焦点环。
         if (el.matches('input.hotkey')) continue
         for (const pseudo of ['', '::after', '::before']) {
           const s = getComputedStyle(el, pseudo || null)

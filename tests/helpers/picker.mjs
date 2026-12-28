@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// The destination changes immediately, even if the background is still moving.
-// Also count any static row fills to catch overlapping or stale highlights.
+// 即使背景仍在移动，目标也应立即变化。同时统计各行静态填充，捕获重叠或残留高亮。
 export async function pickerPreviews(menu) {
   return menu.evaluate((el) => {
     const rows = [...el.querySelectorAll('option, [role="option"]')]

@@ -1,4 +1,4 @@
-// Run after the Electron build. Public catalogues, no login, playback or downloads.
+// Electron 构建后运行。使用公开目录，不登录、不播放、不下载。
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -35,7 +35,7 @@ try {
     await w.waitForFunction((x) => Math.abs(innerWidth - x) <= 2, width)
     await w.waitForTimeout(130)
   }
-  // Observe the actual IPC handler. Do not substitute any responses.
+  // 观察真实 IPC 处理，不替换任何响应。
   await app.evaluate(({ ipcMain }) => {
     const original = ipcMain._invokeHandlers.get('discover')
     const replies = (globalThis.sectionLog = [])
@@ -215,8 +215,7 @@ try {
       const destination = [detail.source, detail.kind.slice(0, -2), detail.term].join('-')
       verify(selectedId === destination, kind + ' destination ' + selectedId + ' → ' + destination)
     }
-    // A public album can have a restricted episode list. Verify the metadata
-    // and Back path, then still require an actual episode list on a public sample.
+    // 公开专辑的节目列表可能受限。验证元数据和返回路径后，仍须用公开样本取得实际节目列表。
     const limited =
       (kind === 'xmHome' || kind === 'xmCategory') &&
       detail?.kind === 'radioId' &&

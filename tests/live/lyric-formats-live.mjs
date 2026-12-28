@@ -1,4 +1,4 @@
-// Probe only public lyric data. Never save lyrics, URLs, account data or song metadata.
+// 只探测公开歌词数据，不保存歌词、网址、账号数据或歌曲元数据。
 import { createServer } from 'vite'
 import { isDeepStrictEqual } from 'node:util'
 const dev = await createServer({

@@ -1,5 +1,4 @@
-// The first request precedes firstWindow(). Install the fixture before loading
-// the unmodified main bundle, without touching the user's profile or network.
+// 首次请求早于 firstWindow()。加载原主进程包之前先装入样本，不访问用户资料或网络。
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -259,8 +259,7 @@ export function Library({
       changeKind('user')
       requestAnimationFrame(() => input.current?.focus())
     } else {
-      // The user search category survives visits to other pages. Keep the two
-      // sidebar destinations distinct even after navigating away and back.
+      // 跨页保留用户搜索分类，离开再返回时仍区分侧栏的两个入口。
       if (id === 'search' && kind === 'user' && s.prefs.userTabEnabled) changeKind('music')
       change(id)
     }
@@ -421,7 +420,7 @@ export function Library({
   function change(id: string, linked = false) {
     setOrigin(undefined)
     setReturned(undefined)
-    // Re-selecting the active library is not a request to clear its filter or selection.
+    // 再次选择当前曲库不清空筛选或选区。
     personal.close()
     if (id === 'local' && page === id && !linked && !catalogue && !creditPage) return
     if (id !== page) {
@@ -447,8 +446,7 @@ export function Library({
     context(null)
     if (id === page) scroll.current?.scrollTo(0, 0)
   }
-  // Commit the destination before focusing. The list filter and the online
-  // search box share a ref and the previous input may still be mounted.
+  // 列表筛选与在线搜索共用引用，旧输入框可能尚未卸载。先提交目标再聚焦。
   const lastRequest = useRef(pageRequest)
   useLayoutEffect(() => {
     if (!pageRequest || lastRequest.current === pageRequest) return
@@ -497,8 +495,7 @@ export function Library({
     })
     return () => cancelAnimationFrame(frame)
   }, [pageRequest])
-  // Player links have their own navigation stack. Keep the underlying list,
-  // query, filters and scroll position mounted while looking at the credits.
+  // 播放器链接有独立导航栈，查看演职信息时保留底层列表、查询、筛选及滚动位置。
   const creditSequence = useRef(0)
   const visitCredit: VisitCredit = target => showCredit({ ...target, id: ++creditSequence.current })
   useLayoutEffect(() => {
@@ -506,8 +503,7 @@ export function Library({
   }, [creditRequest])
   const [batches, setBatches] = useState(1)
   const batch = batchWindow(p.pageSize, batches, results.length)
-  // Keep the main process sort in sync so "Save current order" always
-  // operates on the same order the user sees.
+  // 同步主进程排序，确保保存的顺序与用户所见一致。
   const orderKey = list && page !== 'liked' ? listMemoryKey(page) : ''
   const priorOrder = useRef<string | undefined>(undefined)
   const defaultOrder = useRef(p.sort + (p.desc ? '/desc' : '/asc'))
@@ -571,14 +567,14 @@ export function Library({
     ;(target ?? input.current)?.focus()
     setReturned(undefined)
   },[returned])
-  // Routes share the outer section. Only the inner lists restore saved rows.
+  // 不同路由共用外层分区，仅内层列表恢复已保存的行。
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0)
   }, [page])
   const motion = useMotion(p)
   const covers = useArtworkMotion(motion.collections)
   useLayoutEffect(() => covers.cancel, [covers, page, music.view])
-  // History and the listening report have their own staged entrance.
+  // 历史与听歌报告各自处理分阶段入场。
   const skipPageFade =
     motion.overlays ||
     (creditPage || discovering ? motion.collections : motion.lists || page === 'history' || page === 'annual')
@@ -651,13 +647,12 @@ export function Library({
     if(pickedKeys.length && old[anchor.current]!==keys[anchor.current])anchor.current=Math.max(0,keys.indexOf(old[anchor.current]))
     if(chosen.length!==pickedKeys.length)pickKeys(chosen.map(i=>keys[i]))
   },[keys,menu,chosen,pickedKeys])
-  // Queue changes also update history and clone preferences. Neither should
-  // rescan the background library for every handoff or drawer interaction.
+  // 队列变化还会更新历史和克隆偏好，避免换曲与抽屉操作反复扫描后台曲库。
   const showPlays = useMemo(
     () => tracks.some(({ t }) => visiblePlays(t, p) != null),
     [tracks, p.showSongPlays]
   )
-  // Sorting, missing-file selection and edits belong to the current filtered view only.
+  // 排序、选择缺失文件和编辑仅作用于当前筛选视图。
   const canEditList = list && !fav.on && !music.browsing && !!(tracks.length || scoped) &&
     (!local || (!music.rule && music.view === 'songs'))
   const hasMissing = useMemo(() => tracks.some(({ t }) => t.missing), [tracks])
@@ -670,8 +665,7 @@ export function Library({
     estimateSize: () => height,
     overscan: 8
   })
-  // Repeated keydowns can arrive before the next paint. Move focus now for
-  // mounted neighbours and keep just the latest jump across a virtual gap.
+  // 下一帧前可能连续收到按键。已挂载的相邻项立即聚焦，跨虚拟间隙只保留最后一次跳转。
   const listScope = local ? 'local.' + music.view + '.' + viewId(music.current?.key ?? '') :
     fav.on ? 'favorites.' + favoriteTab : listMemoryKey(page)
   useBrowsePosition(scroll, (list && !saved && !online && !music.browsing && keys.length && !music.searching)
@@ -681,8 +675,7 @@ export function Library({
     const target = pendingRow.current
     if (!target) return
     const list = scroll.current
-    // Unmounting the source moves focus to body. Any other focus change
-    // belongs to the user and must cancel this jump.
+    // 源节点卸载会使焦点落到文档主体，其他焦点变化视为用户操作并取消跳转。
     const unmounted = !target.from.isConnected && document.activeElement === document.body
     if (!list || keys[target.index] !== target.key || (!unmounted && document.activeElement !== target.from)) {
       pendingRow.current = null
@@ -699,8 +692,7 @@ export function Library({
   useEffect(() => {
     v.measure()
   }, [height, v])
-  // The virtualizer keeps the previous offset while the result list is unmounted.
-  // Reset only after the first batch has mounted, never when appending.
+  // 结果列表卸载时虚拟器保留旧偏移。仅首批挂载后重置，追加时不重置。
   useLayoutEffect(() => {
     if (!newSearch.current || !scroll.current || !online || catalogue || !results.length) return
     newSearch.current = false
@@ -708,7 +700,7 @@ export function Library({
   }, [results, online, catalogue, v])
   const task = guide.task
   const [guideRow, setGuideRow] = useState<HTMLDivElement | null>(null)
-  // Return to a stable item even after sorting or removing the item opened in detail.
+  // 排序或移除详情项后也返回稳定条目。
   const favoriteFocus=useRef<{key:string;index:number}|undefined>(undefined)
   const wasDetail=useRef(false)
   useLayoutEffect(()=>{
@@ -778,7 +770,7 @@ export function Library({
   function clearSelection() {
     const node = scroll.current
     if (node && document.activeElement?.closest('.track-toolbar, .lookup-tools')) {
-      // Keep keyboard navigation in view when the focused toolbar becomes inert.
+      // 焦点工具栏失去交互能力时仍保持键盘目标可见。
       const visible = v.getVirtualItems().filter(
         (item) => item.start >= node.scrollTop && item.end <= node.scrollTop + node.clientHeight
       )
@@ -816,7 +808,7 @@ export function Library({
     return () => cancelAnimationFrame(frame)
   }, [online, catalogue])
   useEffect(() => {
-    // A hidden navigation item can still be opened from playback history.
+    // 已隐藏的导航项仍可从播放历史打开。
     if (!title && page !== 'annual') change('local')
   }, [title, page])
   useEffect(() => {
@@ -824,7 +816,7 @@ export function Library({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return
       const primary = listPrimary(e)
       const focusSearch = primary && e.key.toLowerCase() === 'f'
-      // Scrolling can collapse the heading while its own query still has focus.
+      // 滚动收起标题时，其查询框可能仍有焦点。
       const inQuery = focusSearch && e.target === input.current
       const back = inResult && !menu && !chosen.length && !e.defaultPrevented && !e.isComposing &&
         (e.altKey && e.key === 'ArrowLeft' || e.key === 'Escape' && !filter)
@@ -848,7 +840,7 @@ export function Library({
         if (online) condense(false)
         input.current.focus()
         input.current.select()
-        // Focusing an already active field won't scroll it back from the results.
+        // 再次聚焦活动输入框不会自动将它从结果区滚回。
         const field = online ? input.current.form : input.current.closest('.filter')
         field?.scrollIntoView({ block: 'nearest' })
         return
@@ -1928,7 +1920,7 @@ export function Library({
                                 if (e.shiftKey && e.button === 0) e.preventDefault()
                               }}
                               onPointerDown={(e) => {
-                                // Let Chromium start a text selection instead of reordering the row.
+                                // 允许 Chromium 开始文本选择，避免误触行排序。
                                 e.currentTarget.draggable =
                                   (!!list && !p.sort) && !scoped &&
                                   !(e.target as Element).closest('.trackTitle strong, .bound-mv, .credit, span[data-tip]')

@@ -27,8 +27,7 @@ async function challengeRequest(client: AccountClient, mid: string, dfid: string
   }
   return request(client, code ? '/v2/get_userinfo_qrcode' : '/v2/qrcode', params)
 }
-// The standard client uses the login_token request and a per-request reply key.
-// Use the HTTPS gateway. The QR host only handles v2, and the legacy login host lacks valid TLS.
+// 标准客户端使用 login_token 请求和逐请求回复密钥。统一走 HTTPS 网关，二维码主机仅支持 v2，旧登录主机缺少有效 TLS。
 async function renew(client: AccountClient) {
   const session = kugouSession(client)
   const now = Date.now()
@@ -161,8 +160,7 @@ export const account: ProviderAccount = {
       userid
     })
     const user = obj(data.userinfo ?? data.info ?? data)
-    // The QR confirmation binds the numeric ID. Some get_my_info responses omit
-    // that field. Require a matching nickname on that same verified session.
+    // 扫码确认绑定数字 ID，部分 get_my_info 响应省略该字段，须在同一已验证会话中核对昵称。
     const returned = user.userid ?? user.user_id ?? user.userId ?? user.uid
     const result = identity(returned ?? userid, user.nickname ?? user.nick_name)
     if (

@@ -234,7 +234,7 @@ try {
   await choice.last().check()
   await capture('download-batch')
   await action('trash').click()
-  // The OS trash operation can finish several frames after the prompt closes.
+  // 提示关闭后系统移入回收站可能还要数帧。
   await w.waitForFunction(() => document.querySelectorAll('.job.dl-grid').length === 1)
   assert.deepEqual(
     (await state()).jobs.map((j) => j.id),

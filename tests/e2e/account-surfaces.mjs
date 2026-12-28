@@ -1,4 +1,4 @@
-// Render account pages without a stored session, playback or remote mutations.
+// 渲染账号页时不保存会话、不播放、不修改远端数据。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -8,8 +8,7 @@ import { matrix } from './account-fixtures.mjs'
 import { accountSources } from '../../src/shared/sourceAccounts.ts'
 import { feedName, feeds, sectionOf } from '../../src/renderer/src/features/accounts/sections.ts'
 
-// Some accounts expose only session actions. Exercise extra feed groups when
-// their source is registered without turning website-only logins into feeds.
+// 部分账号只有会话操作。来源已注册时验证额外动态分组，避免仅支持网页登录的账号生成动态。
 const additional = {
   XM: ['suggestedRadios radios purchasedAlbums'],
   ME: ['fm recommended suggestedRadios', 'likes radios playlists collection', 'following followers myRadio'],
@@ -145,8 +144,7 @@ async function exercise(dpi, variants) {
     const activate = async (el) => {
       await el.press('Enter')
     }
-    // The same logical item must survive both breakpoint crossings, including
-    // the transition from a scrollable list to a scrollable account page.
+    // 两次跨越断点都应保留同一项，包括从列表滚动切换为账号整页滚动。
     async function resizeWhileFocused() {
       const row = panel.locator('.account-item').nth(5)
       await row.evaluate((el) => {
@@ -195,7 +193,7 @@ async function exercise(dpi, variants) {
       await w.locator('main.' + light).waitFor()
       const screenSession = emulate ? await w.context().newCDPSession(w) : undefined
       if (screenSession) {
-        // Large displays may exceed the physical work area of the test runner.
+        // 大屏尺寸可能超出测试机的实际工作区。
         await screenSession.send('Emulation.setDeviceMetricsOverride', {
           width, height, mobile: false, deviceScaleFactor: dpi, screenWidth: width, screenHeight: height
         })

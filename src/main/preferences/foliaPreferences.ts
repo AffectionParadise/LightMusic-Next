@@ -8,9 +8,8 @@ import { effectProfile } from '../../shared/effectProfiles'
 import { stageModes, validFoliaDisplay, validStageRows, visualValue, type FoliaDisplay } from '../../shared/foliaPresentation'
 import { appearanceTunings, nebbiaChoice, tuningCodes } from './foliaTuningCodes'
 
-// Folia's appearanceCodec and settingsTransfer/settingDestinations at 770fe5c.
-// Only equivalent primitive preferences cross formats. Never treat a foreign
-// theme, mod, endpoint, URL or localStorage key as an app setting.
+// 依据 Folia 770fe5c 的 appearanceCodec 和 settingsTransfer/settingDestinations，仅转换等价基础偏好。
+// 外部主题、模组、端点、网址和 localStorage 键不得视为应用设置。
 const shortFields = {
   ...foliaFontCodes,
   t: 'theme',
@@ -113,9 +112,9 @@ export function decodeFoliaCode(code: string) {
   const bytes = Buffer.from(encoded, 'base64')
   const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   if (!object(value)) throw Error('Invalid Folia settings')
-  // Unknown short names cannot become a format marker or a file command.
+  // 未知短名称不得成为格式标记或文件命令。
   const fields = Object.entries(value).map(([k, v], i) => {
-    // Report unsupported URL fields as skipped without retaining any address.
+    // 不支持的网址字段报告为已跳过，不保留任何地址。
     if (k === 'ubl' || k === 'ubid') return [shortFields[k], null]
     if (k === 't' && object(v)) {
       const unpack = (face: unknown) => object(face) ? {
@@ -156,8 +155,7 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
     settings.scratchHandle = handle === 'line' ? 'slim' : handle
     skipped--
   }
-  // Resolve switching before generation as in Folia. A theme code alone
-  // cannot start an AI service. Only an explicit cover source selects Auto.
+  // 沿用 Folia 的顺序，先解析切换再生成。主题代码本身不能启动 AI 服务，仅明确选择封面来源时才选自动模式。
   const switching = view.songThemeAutoSwitchEnabled
   const generating = view.songThemeAutoGenerateEnabled
   if (typeof switching === 'boolean') {
@@ -292,7 +290,7 @@ export function foliaPreferences(packet: unknown, prefs: Prefs) {
     }
     if (mapped) skipped--
   }
-  // Import strengths without enabling analysis, installing models or changing network permissions.
+  // 仅导入强度，不启用分析、安装模型或改变网络权限。
   if (object(view.smartBeat)) {
     const effects = view.smartBeat.ef ?? view.smartBeat.effects
     let mapped = false

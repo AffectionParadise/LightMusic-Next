@@ -15,7 +15,7 @@ import { obj, mediaRows } from '../../media/remote'
 import { get } from '../../catalogue/catalogue'
 
 // The public fullClip also includes an "MP3播放地址" with an .mp4 suffix
-// and sometimes a separate excerpt. Neither is a lower resolution video.
+// 有时另含独立片段，两者都不能视作低分辨率视频。
 export function videoChoices(urls: unknown, quality: number) {
   const videos = mediaRows(urls).filter((row) => {
     const type = String(row.streamType)

@@ -1,5 +1,4 @@
-// Interactive Windows check. All desktop and power transitions come from the
-// person at the keyboard. No global shortcuts, screenshots or injected events.
+// 交互式 Windows 检查，桌面与电源切换均由用户执行。不发全局快捷键、不截图、不注入事件。
 import assert from 'node:assert/strict'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,7 +35,7 @@ function nativeReader(island, witness, existing) {
     point = Buffer.alloc(8),
     name = Buffer.alloc(128),
     cloak = Buffer.alloc(4)
-  // Label external windows without retaining their titles, classes, PIDs or handles on disk.
+  // 为外部窗口标记类别，标题、类名、进程号和句柄均不落盘。
   const labels = new Map([
     [island, 'island'],
     [witness, 'reference'],

@@ -25,7 +25,7 @@ export function ColorSetting({
   )
 }
 
-// Use for small, fixed lists. Keep dynamic device, file and source lists searchable.
+// 适用于固定短列表，设备、文件和音源等动态列表保留搜索。
 export function ChoiceSetting<T extends string | number>({
   value,
   options,
@@ -74,8 +74,7 @@ export function SettingExplanation({
   const [expanded, toggle] = useState(false)
   const id = useId()
   const description = useRef<HTMLDivElement>(null)
-  // At the bottom of a scrollable card the text can otherwise open below
-  // the viewport. With reduced motion the list of animations is empty.
+  // 滚动卡片底部的说明可能展开到视口外。减少动效时动画列表为空。
   useEffect(() => {
     const text = description.current
     if (!expanded || !text) return

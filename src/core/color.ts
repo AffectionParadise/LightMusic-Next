@@ -11,7 +11,7 @@ export function rgbHex(rgb: Channels) {
   return '#' + rgb.map((n) => n.toString(16).padStart(2, '0')).join('')
 }
 
-// HSV uses degrees and percentages. Keep the last hue when crossing the gray axis.
+// HSV 使用角度与百分比，经过灰轴时保留上次色相。
 export function rgbToHsv([r, g, b]: Channels, lastHue = 0): Channels {
   const v = Math.max(r, g, b)
   const delta = v - Math.min(r, g, b)

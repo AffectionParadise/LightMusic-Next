@@ -1,4 +1,4 @@
-// Opt-in public catalogue and word timing audit. Does not request any audio.
+// 按需核查公开目录和逐字时间，不请求音频。
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { createServer } from 'vite'

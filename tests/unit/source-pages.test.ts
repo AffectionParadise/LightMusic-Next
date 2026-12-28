@@ -42,7 +42,7 @@ it('QS splits its 200-entry alternate response, preserves exact IDs and flags, a
   expect(calls.map((u) => [u.searchParams.get('real_offset'), u.searchParams.get('limit')])).toEqual([
     ['0', '200']
   ])
-  // Both pages still probe the primary, but the fallback ranking is read once.
+  // 两页仍分别探测主来源，回退榜单只读取一次。
   expect(mock.mock.calls.map(([raw]) => new URL(String(raw)).hostname)).toEqual([
     'api.qishui.com', 'api-vehicle.volcengine.com', 'api.qishui.com'
   ])

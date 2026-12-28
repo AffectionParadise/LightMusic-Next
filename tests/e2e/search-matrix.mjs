@@ -1,4 +1,4 @@
-// UI-only fixtures complement the real endpoint matrix in tests/live/search-matrix.mjs.
+// 界面样本补充 tests/live/search-matrix.mjs 的真实接口矩阵。
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -146,8 +146,7 @@ try {
   let managed = false
   for (const kind of keys) {
     await type.selectOption(kind)
-    // The account shortcut depends on the current provider, and can vanish
-    // on the next provider switch. Exercise it before iterating real sources.
+    // 账号快捷入口依赖当前来源，切源后可能消失。遍历真实来源之前先验证。
     if (await picker.locator('option[value="manage-account"]').count()) {
       const before = await picker.inputValue()
       await picker.focus()

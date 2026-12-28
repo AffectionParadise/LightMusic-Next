@@ -5,7 +5,7 @@
   line-height: 1.7;
   color: color-mix(in srgb, var(--fg) 84%, transparent);
 }
-/* Preserve the same frame when navigating between the list and a panel. */
+/* 列表与面板切换时保持外框不变。 */
 :is(.style, .style-adjust) .dialog {
   width: min(1080px, 94vw);
   height: min(720px, 92vh);
@@ -118,7 +118,7 @@
   padding: 8px 12px;
 }
 .fx-workspace :is(.fx-play, .primary) {
-  /* Keep the text legible when foreground and background swap. */
+  /* 前景与背景互换后仍须保证文字清晰。 */
   transition-property: filter, box-shadow;
 }
 .fx-workspace .primary,
@@ -413,7 +413,7 @@
   }
 }
 @media (max-width: 670px) {
-  /* Keep a complete preview and a usable control viewport at high zoom.
+  /* 高缩放时保留完整预览和可用控件区，工具栏与操作换行时允许弹窗主体滚动。 */
      Let the dialog body scroll when its toolbar and actions also wrap. */
   .style-adjust .dialog > .body:has(.fx-workspace) {
     overflow-y: auto;

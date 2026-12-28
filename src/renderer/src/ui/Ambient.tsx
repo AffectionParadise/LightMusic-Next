@@ -63,7 +63,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const softwareMix = useSoftwareMix(s)
   const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
     save = s.prefs.powerSave || (softwareMix && !preview)
-  // Give the empty library a slow current without keeping paused tracks moving.
+  // 空曲库可缓慢流动，暂停曲目保持静止。
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const playing = s.playing || preview
@@ -211,9 +211,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     function draw(now: number) {
       id = 0
       if (!art || !raw || preparing || asleep.current || !visible || document.hidden) return
-      // Commit alongside the lyric sweep, never from a worker message.
-      // Even if Chromium stops issuing frames, there is at most one result
-      // waiting and no second job until that result reaches this canvas.
+      // 与歌词扫光同帧提交，工作线程消息不直接提交。浏览器停止出帧时至多暂存一个结果，绘制前不启动新任务。
       const completed = ready
       if (completed) {
         out.putImageData(completed, 0, 0)
@@ -256,8 +254,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       if (refresh && !prepared) {
         const t = animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0
         if (frames) {
-          // Keep the previous complete canvas until the next texture is ready.
-          // A resize or a different song closes the worker and drops its reply.
+          // 新纹理就绪前保留上一张完整画布。尺寸或歌曲变化时关闭工作线程并丢弃旧响应。
           frames.paint(t, image => {
             if (!image) frames = undefined
             if (!image || asleep.current || !visible || document.hidden) dirty = true
@@ -275,8 +272,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     function present(now: number, refresh: boolean) {
       const { width: w, height: h } = out.canvas
       if (refresh) {
-        // Resizing clears the visible canvas. Commit its size and pixels in the
-        // same frame, even if several ResizeObserver notifications preceded it.
+        // 修改尺寸会清空可见画布，多次尺寸通知后仍在同一帧提交尺寸和像素。
         if (el.width !== w) el.width = w
         if (el.height !== h) el.height = h
         dirty = false

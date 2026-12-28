@@ -74,7 +74,7 @@ export function loadLayout(): MusicLayout {
     )
       return obj
   } catch {
-    /* Use the standard view when storage is unavailable. */
+    /* 存储不可用时使用标准视图。 */
   }
   return defaults
 }

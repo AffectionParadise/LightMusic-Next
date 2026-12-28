@@ -1,6 +1,6 @@
 @import './actionButtons.css';
 
-/* Keep the component's endpoints. Skip the low-contrast part of the fill ramp
+/* 保留组件两端颜色，标签切换原配色的同时跳过填色渐变中对比度较低的部分。 */
    at the same instant the label switches between its two original colors. */
 button:enabled:is(
     .toast-source,
@@ -23,7 +23,7 @@ button:enabled:is(
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
-  /* A keyboard focus change must drop the pointer's fill in the same frame. */
+  /* 键盘焦点变化时同帧撤销指针填色。 */
   :where(html[data-list-keys]) & {
     transition: none;
   }

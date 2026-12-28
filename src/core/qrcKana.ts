@@ -1,7 +1,6 @@
 import type { Line } from './lyrics'
 
-// QRC stores character counts and readings in a single header. Credits
-// consume entries too. A count is in Unicode characters, layout uses UTF-16.
+// QRC 在同一头部保存字数和读音，署名也占条目。计数按 Unicode 字符，布局按 UTF-16。
 export function attachQrcKana(raw: string, lines: Line[]) {
   const header = raw.match(/^\[kana:([^\]\r\n]+)\]/im)?.[1]
   if (!header || header.length > 500000) return
@@ -14,7 +13,7 @@ export function attachQrcKana(raw: string, lines: Line[]) {
       end: m.index + m[0].length
     }))
   )
-  // Never shift the rest of a song by one when a tag is malformed.
+  // 标签损坏时避免后续整曲错位一项。
   if (tokens.reduce((n, t) => n + Number(t[1]), 0) !== chars.length) return
   let cursor = 0
   for (const [, count, reading] of tokens) {

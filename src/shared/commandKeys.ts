@@ -31,8 +31,7 @@ export const settingsDestinations = [
 export const visualizerCommand = (id: string) => 'visualizer-' + id.replaceAll(':', '-')
 export const themeCommand = (id: string) => 'theme-' + id
 
-// IDs are stable across language, current media, settings pages and restarts.
-// Only these names can come back from a saved shortcut or global accelerator.
+// 切换语言、媒体、设置页及重启后 ID 保持稳定。已存快捷键和全局加速键只能映射回这些名称。
 export const commandGroups = {
   panel: 'palette execute help settingsFind',
   playback:
@@ -122,7 +121,7 @@ export function commandKey(p: PreferenceKeys, id: string, mac: boolean) {
   if (Object.hasOwn(p.commandKeys, id)) return p.commandKeys[id].key
   if (id !== 'palette') return ''
   const fallback = defaultPaletteKey(mac)
-  // A pre-palette profile may already own Ctrl+K.
+  // 命令面板推出前的配置可能已占用 Ctrl+K。
   return bindings.some((k) => p[k] === fallback) ||
     Object.values(p.commandKeys).some((item) => item.key === fallback)
     ? ''
@@ -135,7 +134,7 @@ export function commandForKey(p: PreferenceKeys, key: string, mac: boolean) {
   if (commandKey(p, 'palette', mac) === key) return 'palette'
   return Object.keys(p.commandKeys).find((id) => p.commandKeys[id].key === key)
 }
-// A background binding must not take common editing commands away from other apps.
+// 后台快捷键不得抢占其他应用的常用编辑命令。
 export function globalAllowed(key: string) {
   if (key === 'Alt+Space') return false
   return (
@@ -172,8 +171,7 @@ export function validCommandKey(key: string) {
   )
 }
 
-// On profile import, retire only obsolete bindings. A newly reserved shortcut
-// must not cause unrelated valid commands to revert to their defaults.
+// 导入配置时仅移除过时绑定，新增保留键不能导致其他有效命令恢复默认值。
 export function migrateShortcutPrefs(data: object) {
   const next = { ...data } as Record<string, unknown>
   for (const name of bindings) {
@@ -194,8 +192,7 @@ export function migrateShortcutPrefs(data: object) {
   return next
 }
 
-// Validate the entire patch before changing either side of a shared binding.
-// An empty key means explicitly unbound, absence means use the platform default.
+// 先校验全部修改再更新共享绑定的两端。空键表示明确解绑，字段缺失时沿用平台默认值。
 export function applyCommandKeys(p: PreferenceKeys, data: object) {
   if (!Object.hasOwn(data, 'commandKeys') && !bindings.some((k) => Object.hasOwn(data, k))) return
   const next = { ...shortcuts }

@@ -2,14 +2,13 @@ import assert from 'node:assert/strict'
 import { resolve, join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 
-// Sample actual painted backgrounds beneath text and monochrome icons.
-// Keep focus, layout, image masks, selection and button fills unchanged.
+// 采样文字和单色图标下的实际背景，保持焦点、布局、图片蒙版、选区与按钮填充不变。
 export async function sampleOverlay(root) {
   const page = root.page()
   await root.waitFor()
   const marks = await root.evaluate((host) => {
     const samples = []
-    // Compare the actual cascaded fills. The About page has its own illustration.
+    // 比较层叠后实际填充，关于页有独立插画。
     if (host.matches('.dialog, .queue-panel, dialog')) {
       const probe = document.createElement('i')
       probe.hidden = true
@@ -275,7 +274,7 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
           await shot('match-pressed', '.nc-details')
           await w.mouse.up()
           await $('.nc-details [role=status]').waitFor()
-          // Stop at the real consent prompt. No identifiers leave the profile.
+          // 停在真实授权提示，不向外发送标识。
           await shot('match-confirm', 'dialog.decision[open][data-kind="settings"]')
           assert.equal(await match.getAttribute('aria-busy'), 'true')
           await w.keyboard.press('Escape')

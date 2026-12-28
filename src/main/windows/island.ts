@@ -40,8 +40,7 @@ type Source = {
   closed: () => void
 }
 
-// Keep the gap around the card clickable in other apps. Both surfaces share
-// one selected session and neither gets access to the main player bridge.
+// 卡片周围间隙允许点击其他应用。两个界面共用所选会话，均无法访问主播放器桥接。
 export function musicIsland(source: Source) {
   let card: BrowserWindow | undefined
   const manager = new IslandLayoutManager(source.memory, source.home, reserved)
@@ -92,7 +91,7 @@ export function musicIsland(source: Source) {
       return {
         menuColors: { base: theme.background, fg: theme.colors.textPrimary, accent: theme.colors.accent }
       }
-    // An external session must not expose the main player's cover.
+    // 外部会话不得暴露主播放器封面。
     return { dialog: sceneSource(s, theme, 'dialog', external ? undefined : active(s)?.cover) }
   }
   function snapshot() {
@@ -132,7 +131,7 @@ export function musicIsland(source: Source) {
   }
   function recoverSoon() {
     if (!windows || inactive() || restoring || recoverySoon) return
-    // Let Windows finish the current activation or visibility transaction.
+    // 等待 Windows 完成当前激活或可见性变更。
     recoverySoon = setTimeout(() => {
       recoverySoon = undefined
       recover()
@@ -140,12 +139,10 @@ export function musicIsland(source: Source) {
   }
   function foregroundChanged(activation: boolean) {
     if (inactive()) return
-    // Already outside the native callback. Floating strips and detached
-    // cards need the same immediate fullscreen handoff as docked ones.
+    // 已退出原生回调，浮动条和独立卡片与停靠组件一样需要立即让出全屏。
     recover()
     if (!activation || !docked || beforeFocus) return
-    // Explorer can raise its own taskbar several frames after Win+D without
-    // moving the strip or removing WS_EX_TOPMOST. Check just this transition.
+    // 按 Win+D 数帧后，资源管理器可能抬高任务栏而不移动条带或移除 WS_EX_TOPMOST，仅检查此次过渡。
     clearInterval(switching)
     let remaining = 8
     switching = setInterval(() => {
@@ -186,7 +183,7 @@ export function musicIsland(source: Source) {
     if (inactive() || metricsTimer) return
     cancelMove()
     dismiss(false)
-    // Keep the first deadline so a long burst cannot starve recovery.
+    // 保留首次截止时间，防止长时间密集事件无限推迟恢复。
     metricsTimer = setTimeout(() => {
       metricsTimer = undefined
       if (inactive() || strip.isDestroyed()) return
@@ -197,7 +194,7 @@ export function musicIsland(source: Source) {
       reconcile()
       clearTimeout(settleTimer)
       settleTimer = setTimeout(reconcile, 900)
-      // Let Windows choose the foreground window before accepting keyboard focus again.
+      // 让 Windows 先确定前台窗口，再重新接受键盘焦点。
       for (const w of deferredFocus) blockIslandActivation(w, false)
       deferredFocus.clear()
     }, 140)
@@ -209,7 +206,7 @@ export function musicIsland(source: Source) {
     reposition()
     for (const win of [strip, card]) {
       if (!win || win.isDestroyed() || !ready.has(win) || win.isMinimized()) continue
-      // Focus keeps its fullscreen geometry but must still yield to games.
+      // 专注模式保留全屏尺寸，但仍须让位于游戏。
       if (!windows || backgroundTest) {
         if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, windowPolicy.level)
         if (!win.isVisible()) present(win, 'inactive')
@@ -261,8 +258,7 @@ export function musicIsland(source: Source) {
       }
     }
   }
-  // Native positioning can pump messages and close the window before returning.
-  // Stop this pass rather than reading a dead HWND or publishing stale placement.
+  // 原生定位返回前可能处理消息并关闭窗口。立即终止本轮，避免读取失效 HWND 或发布过期位置。
   function currentSurface(w: BrowserWindow) {
     return !inactive() && !w.isDestroyed() && (w === strip || w === card)
   }
@@ -395,7 +391,7 @@ export function musicIsland(source: Source) {
     }
     if (menu) {
       if ('id' in c) return
-      // Checkboxes apply immediately. Keep the menu and its keyboard focus.
+      // 勾选立即生效，保持菜单及其键盘焦点。
       if (c.kind === 'lock') {
         manager.setting(source.memory.value.locked ? 'unlock' : 'lock')
         reposition()
@@ -544,8 +540,8 @@ export function musicIsland(source: Source) {
       case 'focus': {
         if (!card || !placement) return
         if (beforeFocus) return restore()
-        // Fractional DPI rounds both native edges outwards. Reapplying getBounds()
-        // grows the card each time. Preserve the requested size plus any user drag.
+        // 分数 DPI 会将原生边缘向外舍入，反复应用 getBounds() 会让卡片逐次增大。
+        // 保留请求尺寸及用户拖动增量。
         const { requested, actual } = placement
         const current = card.getBounds()
         beforeFocus = {
@@ -653,8 +649,7 @@ export function musicIsland(source: Source) {
         nodeIntegration: false
       }
     })
-    // Chromium rounds the constructor's DIP extents differently at fractional
-    // scale. Normalize once, while hidden, using the same path as later moves.
+    // 分数缩放时 Chromium 构造器对 DIP 尺寸的舍入方式不同，隐藏期间沿后续移动路径统一校正一次。
     if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
     if (role === 'island' && windows)
       correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
@@ -665,21 +660,20 @@ export function musicIsland(source: Source) {
           visibleOnFullScreen: windowPolicy.visibleOnFullScreen
         })
       } catch {
-        // Older macOS window servers may reject the workspace option.
+        // 较旧的 macOS 窗口服务器可能拒绝工作区选项。
       }
     } else if (process.platform === 'linux') {
       try {
         w.setAlwaysOnTop(true, windowPolicy.level)
       } catch {
-        // Some Wayland compositors ignore native always-on-top levels.
+        // 部分 Wayland 合成器忽略原生置顶层级。
       }
     }
     if (!backgroundTest && windows) {
       w.setAlwaysOnTop(true, windowPolicy.level)
-      // Explorer can lower a window without an Electron move/visibility
-      // event. Defer work until after the native Z-order change completes.
+      // 资源管理器可能在无 Electron 移动或显隐事件时降低窗口层级，待原生层级变更完成后再处理。
       w.hookWindowMessage(0x0047, () => {
-        // WM_WINDOWPOSCHANGED
+        // 窗口位置已改变（WM_WINDOWPOSCHANGED）。
         if (ready.has(w)) recoverSoon()
       })
     }
@@ -746,8 +740,7 @@ export function musicIsland(source: Source) {
           layout()
           web.send('island-state', snapshot())
           if (!first || inactive()) return
-          // The user might already have switched applications while the
-          // renderer loaded. Respect fullscreen before the very first show.
+          // 渲染加载期间用户可能已切换应用，首次显示前就要检查全屏状态。
           const stale = opener !== undefined && opener !== currentForeground()
           opener = undefined
           if (role === 'island-menu' && stale) return dismiss(false)
@@ -779,9 +772,8 @@ export function musicIsland(source: Source) {
   strip.on('blur', recoverSoon)
   strip.on('always-on-top-changed', recoverSoon)
   if (windows) {
-    // showInactive can reapply the primary monitor's minimum tracking height
-    // after the hidden strip was sized correctly. Correct it synchronously
-    // on show, without moving, activating or saving the window.
+    // 隐藏条带即使已正确调整尺寸，showInactive 仍可能重新套用主屏最小跟踪高度。显示时同步修正，
+    // 不移动、激活或保存窗口。
     strip.on('show', () => {
       if (inactive() || manager.move || !stripPlacement || strip.isDestroyed()) return
       const { requested } = stripPlacement
@@ -800,8 +792,7 @@ export function musicIsland(source: Source) {
       if (!ready.size) return
       const s = source.state()
       if (channel === 'state') {
-        // Main-player state changes must not resend a Windows thumbnail and
-        // lyric document, or interrupt a drag in the external session.
+        // 主播放器状态变化不得重复发送 Windows 缩略图和歌词文档，也不能打断外部会话中的拖动。
         if (external) {
           const surface = islandSurface(s)
           if (

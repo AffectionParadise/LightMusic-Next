@@ -28,7 +28,7 @@ export interface PlaylistInfo {
   language?: string
 }
 
-// Only identifiers are passed to provider adapters. Never request a pasted URL.
+// 只向来源适配器传递标识，禁止请求粘贴的网址。
 export function validPlaylistId(source: string, id: string) {
   if (source === 'BI') return /^(?:ml|(?:series|season)[1-9]\d{0,22}_)?[1-9]\d{0,23}$/.test(id)
   if (source === 'FS') return /^[1-9]\d{0,21}_[a-zA-Z0-9]{1,90}$/.test(id)
@@ -40,7 +40,7 @@ export function validPlaylistId(source: string, id: string) {
 export interface PlaylistOrigin {
   source: string
   id: string
-  /** Original provider, another provider already in this library, or on-disk music. */
+  /** 原始来源、曲库已有的其他来源或本地音乐。 */
   target: string
 }
 
@@ -94,7 +94,7 @@ export function playlistInput(text: string, source: string) {
     site = 'YY'
     id = path.match(/^\/playlist\/(\d+)$/)?.[1]
   } else if (url.hostname === 'share.yinyuetai.com' && !path && url.hash.startsWith('#/plshatre?')) {
-    // The public mobile router spells this share page "plshatre".
+    // 移动端公开路由将此分享页拼作 plshatre。
     const ids = new URLSearchParams(url.hash.slice('#/plshatre?'.length)).getAll('id')
     if (ids.length !== 1) return
     site = 'YY'

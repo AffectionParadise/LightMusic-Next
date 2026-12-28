@@ -26,9 +26,8 @@ function stop(status: Status = 'off') {
 }
 function sendBatch(weights?: Uint8Array[]) {
   if (!worker || busy || !queue.size) return
-  // Keep the first visible character on the warmed pipeline. Return it before
-  // batching the rest so the stage can redraw without waiting for the slowest glyph.
-  // Queue only descriptors. A rasterized 3 × 256 × 256 glyph already costs 768 KiB.
+  // 预热的管线先返回首个可见字，再批量处理其余字，避免等待最慢字形。队列只保存描述信息，
+  // 单个栅格化字形已占 768 KiB。
   const glyphs: GlyphInput[] = []
   for (const [key, spec] of queue) {
     const glyph = renderCanon(...spec)

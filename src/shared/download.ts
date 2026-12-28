@@ -2,8 +2,7 @@ import { isLyricFormat, lyricExtensions } from './lyricFiles'
 import type { Job, Local, TagPatch, Track } from './model'
 import { firstParty, sourceManifest } from './sources'
 
-// Tag the requested release. A matched recording can fill gaps but must not
-// rename the song or clear tags already embedded in the downloaded audio.
+// 按请求的发行版写标签。匹配录音只补缺项，禁止改歌名或清除下载音频中已有的标签。
 export function downloadFields(track: Local, recording = track): TagPatch {
   const result: TagPatch = {}
   for (const field of ['title', 'artist', 'album'] as const) {
@@ -30,8 +29,7 @@ export function canDownload(track?: Track) {
   return !!track?.source && firstParty.includes(track.source) && !track.noDownload
 }
 
-// On-demand episodes can recover through another programme catalogue.
-// The manual song chooser and live radio keep their original scope.
+// 点播节目可由其他节目目录恢复，手动选歌和直播电台保留原范围。
 export function canMatchDownload(track?: Track, mode: 'manual' | 'automatic' = 'manual') {
   return (
     !!track?.source &&
@@ -45,8 +43,7 @@ export function canMatchDownload(track?: Track, mode: 'manual' | 'automatic' = '
   )
 }
 
-// An ordinary click always asks for this recording. The transfer manager
-// rechecks provider permissions. Only the explicit alternate action skips it.
+// 普通点击始终先请求当前录音，由传输管理器重查来源权限，只有明确选择替代项才跳过。
 export function canRequestDownload(track?: Track) {
   return canDownload(track) || canMatchDownload(track, 'automatic')
 }

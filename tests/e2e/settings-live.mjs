@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os'
 import { _electron as electron } from 'playwright'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
-// A session uses a private, disposable library. Settings are exercised through
-// the real controls, then read from the main process and a second launch.
+// 每个会话使用独立临时曲库。通过真实控件操作设置，再从主进程和二次启动读取。
 const id = 'b'.repeat(64)
 const report = {}
 let w, app, env, profile
@@ -191,7 +190,7 @@ async function run(name, task, initial = {}) {
 }
 async function effects(data) {
   await w.evaluate(() => {
-    // Observe actual graph connections without changing the audio path.
+    // 观察真实音频图连接，不改变音频路径。
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (destination, ...args) {
       const result = connect.call(this, destination, ...args)
@@ -275,7 +274,7 @@ async function effects(data) {
   await group(5)
   await on('Verb')
   for (const k of ['Area', 'RoomWidth', 'Damping', 'Dry', 'ReverbWet', 'Balance']) await drag(k)
-  // The cross-channel gain may already exist when the window opens.
+  // 打开窗口时跨声道增益可能已存在。
   await w.evaluate(() => {
     window.crossRamps = []
     const ramp = AudioParam.prototype.linearRampToValueAtTime
@@ -727,7 +726,7 @@ async function connections() {
       id
     )
   try {
-    // Reserve loopback addresses for all endpoints. Never contact an existing player.
+    // 所有端点预留回环地址，禁止接触已有播放器。
     const ports = await Promise.all(Array.from({ length: 10 }, port))
     for (const s of services.slice(0, 6)) await new Promise((ok) => s.close(ok))
     await link({
@@ -775,7 +774,7 @@ async function connections() {
     await set('player', () => card('stage').locator('select').selectOption('demo'), 'demo')
     await set('basis', () => click('timestamp', card('stage')), 'timestamp')
     await check('sticky', '保留最后的歌词')
-    // No real account or Discord client is needed for the unavailable state.
+    // 不可用状态无需真实账号或 Discord 客户端。
     assert.equal(process.platform, 'win32', 'Use a Windows test machine with Discord closed')
     for (let i = 0; i < 10; i++)
       assert.ok(!existsSync('\\\\.\\pipe\\discord-ipc-' + i), 'Close Discord on the test machine')
@@ -814,9 +813,8 @@ async function connections() {
   }
 }
 
-// Render macOS-only controls in the isolated Windows test window. Only the
-// platform property shown by the renderer is simulated. The command path,
-// persistence and process restart stay real. No native macOS effects tested.
+// 在隔离 Windows 测试窗口渲染 macOS 专用控件。只模拟渲染进程看到的平台属性，命令、
+// 持久化与重启仍走真实流程。未验证 macOS 原生效果。
 async function showMacControls() {
   await app.evaluate(({ BrowserWindow }) => {
     const contents = BrowserWindow.getAllWindows().find((win) =>

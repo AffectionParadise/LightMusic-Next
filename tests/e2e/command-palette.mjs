@@ -194,7 +194,7 @@ async function checkCategories(en) {
     await w.locator('main:not(.reduce):not(.still-feedback)').waitFor()
     await checkSlide(row, 'button:nth-of-type(2)', { stable: true })
     await checkSlide(row, 'button:first-of-type', { stable: true })
-    // Burst clicks must reach the same end as individual page turns.
+    // 连点和逐页翻动应到达同一终点。
     for (const [arrow, page] of [
       [arrows.last(), pages.at(-1)],
       [arrows.first(), pages[0]]
@@ -547,7 +547,7 @@ try {
   await press('Escape')
   await editor.waitFor({ state: 'hidden' })
   const mainButton = w.getByRole('button', { name: 'Main menu', exact: true })
-  // During a fade the overlay remains mounted, but only the live copy should intercept keys.
+  // 渐隐期间浮层仍挂载，只有活动副本可拦截按键。
   await mainButton.focus()
   await w.evaluate(() => {
     const shell = document.createElement('div')
@@ -643,8 +643,7 @@ try {
   const binding = process.platform === 'darwin' ? 'Meta+K' : 'Ctrl+K'
   await set({ keyMute: binding })
   await until((s) => s.prefs.keyMute === binding, 'custom binding registered')
-  // A restored text field owns text-editing shortcuts. Move to the header
-  // to exercise the existing player binding outside text entry.
+  // 恢复后的文本框接管编辑快捷键。移至页头验证非输入态播放器绑定。
   await input.focus()
   await press(shortcut)
   assert.equal(await dialog.count(), 0)

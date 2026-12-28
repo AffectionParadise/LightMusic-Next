@@ -7,8 +7,7 @@ const maxBytes = 16 * 1024 * 1024
 const maxBatch = 256
 const day = () => isoDay(localDay())
 
-// Files can only be constructed here, never from renderer-provided names.
-// "Overwrite" applies once on first use of this stream in an app session.
+// 文件仅在此处构造，拒用渲染进程提供的文件名。覆盖模式只在本次应用会话首次使用此流时生效。
 export class DebugFile {
   readonly directory: string
   private extension: string
@@ -45,8 +44,7 @@ export class DebugFile {
     this.problem = ''
     mkdirSync(this.directory, { recursive: true })
     const truncate = this.mode === 'overwrite' && !this.started
-    // No truncation when changing modes, rolling over at midnight or toggling
-    // capture. Delay creation until the first actual entry.
+    // 切换模式、跨午夜或开关采集均不截断文件，首条实际记录到达才创建。
     if (truncate) writeFileSync(file, '', { mode: 0o600 })
     else appendFileSync(file, '', { mode: 0o600 })
     this.started = true
@@ -59,7 +57,7 @@ export class DebugFile {
         try {
           unlinkSync(join(this.directory, name))
         } catch {
-          /* A viewer may have it open. */
+          /* 查看器可能正占用文件。 */
         }
       }
     }

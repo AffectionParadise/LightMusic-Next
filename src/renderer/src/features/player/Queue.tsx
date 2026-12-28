@@ -61,7 +61,7 @@ type Expansion = (view: QueueContext) => void
 export function Queue(props: Props & { expand: Expansion }) {
   const panel = useDialogFocus<HTMLElement>('queue', '.queue-trigger')
   useLayoutEffect(() => {
-    // The cinema toolbar sits at the top. Audio controls sit at the bottom.
+    // 影院工具栏位于顶部，音频控件位于底部。
     const box = panel.current!
     const surface = box.parentElement!
     function layout() {
@@ -197,8 +197,7 @@ export function QueueBoard({
     [name, text] = useState('')
   const [drop, over] = useState<{ key: string; after: boolean }>(),
     drag = useRef<string[]>([])
-  // The drop handler uses this render's queue revision. Retire a drag from
-  // the previous order before a recycled row can submit it as a fresh edit.
+  // 放下操作使用本次渲染的队列版本。排序改变后先结束旧拖动，避免复用行误提交。
   useLayoutEffect(() => {
     if (!drag.current.length) return
     drag.current = []
@@ -221,8 +220,7 @@ export function QueueBoard({
     if (video) return all.slice(all.indexOf(current) + 1).filter((k) => byKey.get(k)?.track?.video)
     return view?.upcoming ?? all.filter((k) => k !== current)
   }, [video, view?.upcoming, all, current, byKey])
-  // Group only on request. Keep original occurrence keys, even for different
-  // releases with the same title. The preview never merges recordings.
+  // 仅按需分组，同名不同版本保留原始位置键，预览不合并录音。
   const reviewRows = useMemo(() => {
     if (!review) return
     const grouped = new Map<string, { label: string; keys: string[]; ids: Set<string> }>()
@@ -256,7 +254,7 @@ export function QueueBoard({
     return { labels, keys: Array.from(labels.keys()) }
   }, [review, queue, tracks, en, bad])
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
-  // Keep the committed query while the IME is composing a candidate.
+  // 输入法组词期间沿用已提交查询。
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
   const matches = useMemo(() => {
@@ -306,8 +304,7 @@ export function QueueBoard({
   }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video, reviewRows])
   const v = useQueueWindow(list, keys.length, size, groupAt, groupHeight)
   const exists = byKey
-  // Select-all already owns the immutable visible order. Keep that exact
-  // snapshot so a later filter or insertion cannot silently select new rows.
+  // 全选已持有不可变的可见顺序快照，保留该快照以免后续筛选或插入悄然选中新行。
   const allPicked = chosen === keys
   const picked = useMemo(() => allPicked
     ? { size: chosen.length, has: (key: string) => chosen.includes(key) }
@@ -328,8 +325,7 @@ export function QueueBoard({
     send({ type: 'queueEdit', action, version: view?.version, keys, ...extra })
   }
   const pendingMatch = useRef<number | undefined>(undefined)
-  // A delayed match (including after undoing a reorder) must never override
-  // newer keyboard or pointer navigation and scroll the list back.
+  // 迟到的匹配结果包括撤销排序后的结果，不能覆盖更新的键盘或指针导航并滚回旧位置。
   const point = (key: string) => {
     window.clearTimeout(pendingMatch.current)
     setCursor(key)
@@ -429,8 +425,7 @@ export function QueueBoard({
   useBrowsePosition(list, !review && !needle && !locate && keys.length ? memoryKey + '.' + tab : '',
     listRows(keys.length, (i) => keys[i], size))
   useLayoutEffect(() => {
-    // Restore zero as well as non-zero offsets. A changed queue or tab owns
-    // its own bookmark and must not inherit a stale pixel offset.
+    // 滚动偏移为零时同样恢复。不同队列和标签各有书签，不能继承旧偏移。
     const saved = beforeSearch.current
     if (!saved) return
     if (review || saved.tab !== tab || saved.version !== view?.version) beforeSearch.current = undefined
@@ -446,7 +441,7 @@ export function QueueBoard({
       if (initial) return
     }
     if (!needle || !matches.length) return
-    // Coalesce typing without delaying explicit next/previous or moving focus.
+    // 合并连续输入，不延迟明确的上一项或下一项操作，不移动焦点。
     const first = matches[0]
     pendingMatch.current = window.setTimeout(() => reveal(first, false), 85)
     return () => window.clearTimeout(pendingMatch.current)
@@ -536,8 +531,7 @@ export function QueueBoard({
       k = e.key.toLowerCase()
     if (k === 'escape') {
       if (naming) closeNaming()
-      // The drawer can restore a previous query. Escape belongs to the area
-      // the user is operating, not to a filter left in the other control.
+      // 抽屉可恢复旧查询，Esc 只处理用户当前操作的区域，忽略其他控件的残留筛选。
       else if (picked.size && list.current?.contains(e.target as Node)) clear()
       else if (query) input('')
       else if (picked.size) clear()

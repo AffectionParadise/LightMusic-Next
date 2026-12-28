@@ -21,7 +21,7 @@ const profile = mkdtempSync(join(tmpdir(), 'lightmusic-desktop-keys-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
 if (wayland) {
   assert(env.WAYLAND_DISPLAY)
-  // The host display is used only for sending keys into the nested compositor.
+  // 宿主显示仅用于向嵌套合成器发送按键。
   delete env.DISPLAY
 } else if (!mac) delete env.WAYLAND_DISPLAY
 delete env.ELECTRON_RUN_AS_NODE

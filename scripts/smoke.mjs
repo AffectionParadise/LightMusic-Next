@@ -17,8 +17,7 @@ import {
 import { resolve, join, dirname, basename } from 'node:path'
 const directory = process.argv.find((arg) => arg.startsWith('--dist-dir='))?.slice('--dist-dir='.length)
 const zip = resolve(directory || 'dist', update.artifact)
-// Optional Windows release gate. A signed update envelope alone does not
-// establish the Authenticode status of either executable.
+// 可选的 Windows 发布检查。更新清单签名无法证明两个可执行文件的 Authenticode 状态。
 function checkAuthenticode(file) {
   if (!process.argv.includes('--require-authenticode')) return
   if (process.platform !== 'win32') throw Error('Authenticode acceptance requires Windows')
@@ -28,7 +27,7 @@ function checkAuthenticode(file) {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      // A pwsh parent can put PowerShell 7 modules before the system ones.
+      // pwsh 父进程可能将 PowerShell 7 模块排在系统模块之前。
       String.raw`$ErrorActionPreference='Stop'
         Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1"
         (Get-AuthenticodeSignature -LiteralPath $env:LIGHTMUSIC_VERIFY_EXE).Status.ToString()`
@@ -124,7 +123,7 @@ await update.replace(target, stage, async () => {
   return existsSync(ack) && readFileSync(ack, 'utf8') === version
 })
 console.log('PASS NSIS payload verified, started, acknowledged and retained original profile')
-// Failures retain their artifacts. Only remove the successful test's own temporary tree.
+// 失败时保留产物，仅删除通过测试自身的临时目录。
 if (dirname(workspace) === runs && realpathSync(workspace) === workspace) {
   rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
 }

@@ -2,8 +2,7 @@ import { fontFamily } from './fonts'
 const faces = new Map<string, FontFace>()
 export const cssFont = (family: string) => '"' + family + '"'
 const uses = new Map<string, string>()
-// Keep only faces that are visible in this document. Previewing a folder
-// of CJK fonts should not pin every decoded font for the entire session.
+// 只保留当前文档可见的字体。预览中日韩字体目录时避免在整个会话中常驻所有已解码字体。
 export function bindFont(slot: string, key: string) {
   const old = uses.get(slot)
   if (key) uses.set(slot, key)

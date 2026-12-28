@@ -3,13 +3,13 @@ import { audioNames, qualityInfo, qualityMarks } from '../../../../shared/qualit
 import { channels } from '../../../../shared/sources'
 import type { Track } from '../../../../shared/model'
 
-// Keep the paths and original colors of TrackBadges, including the light variants.
+// 保留曲目标记原路径和颜色，包括浅色变体。
 const badges = import.meta.glob<string>('../../../../../resources/icon/{source,format,quality}/**/*.svg', {
   eager: true,
   import: 'default',
   query: '?inline'
 })
-// Pseudo-elements keep the native option text intact for keyboard search.
+// 用伪元素保留原生选项文字，支持键盘搜索。
 export function sourceIcon(source: string, group: 'source' | 'quality' = 'source') {
   const file = source.toLowerCase() + '.svg'
   const dir = '../../../../../resources/icon/' + group + '/'
@@ -121,7 +121,7 @@ export function TrackBadges({
   quality?: string
   en: boolean
 }) {
-  // Only show resolved formats for online tracks.
+  // 在线曲目仅显示已解析的格式。
   const resolved = quality?.split(' · ')[0]
   const format = track.source
     ? resolved && /^[a-z0-9]{2,5}$/i.test(resolved)

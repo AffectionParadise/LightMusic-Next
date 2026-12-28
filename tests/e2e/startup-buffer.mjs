@@ -23,8 +23,7 @@ try {
         return new Response(
           '<audio src="https://www.chatcyf.com/slow.mp3"></audio><audio src="https://www.chatcyf.com/stuck.mp3"></audio><audio src="https://www.chatcyf.com/trickle.mp3"></audio><audio src="https://www.chatcyf.com/intro.mp3"></audio>'
         )
-      // Valid silent MP3 frames after a padded ID3v2 tag. Slow response takes
-      // longer than one idle interval, but each individual chunk arrives on time.
+      // 填充后的 ID3v2 标签之后放有效静音 MP3 帧。慢响应总耗时超过一次空闲间隔，但每个分块都按时到达。
       const frame = Buffer.alloc(417)
       frame.set([255, 251, 144, 100])
       if (u.pathname === '/intro.mp3') {
@@ -82,8 +81,7 @@ try {
       skipFailed: false,
       autoSwitch: false,
       autoUpgrade: false,
-      // This test measures network reuse across the handoff. Replaying the
-      // completed first sample from memory would suppress the request entirely.
+      // 测试交接期间的网络复用。若从内存重放已完成的首份样本，将不会发出请求。
       memoryReplay: false,
       diskCache: false,
       hotSearch: false,

@@ -1,9 +1,8 @@
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
-// The remaining styles use canvas, DOM or both. A moving timecode or a
-// built-in text fallback cannot stand in for a WebGL2 renderer.
+// 其他样式使用画布、DOM 或两者结合。时间码变化和内置文字回退均不能代替 WebGL2 渲染器。
 export const expectedGL = new Set([
-  // Sandglint uses its transparent 2D layer over the default player surface.
+  // Sandglint 将透明二维图层叠加在默认播放器表面上。
   ...[...needsWebGL2].filter(id => id !== 'mod:sandglint:sandglint'),
   'tune', 'sonnet', 'tempera', 'lumiere', 'hanabi', 'machi', 'nebbia', 'metaphor', 'pendolo',
   'mod:lizi-510-blockwall:stage', 'mod:lizi-542-thunderhead:stage',

@@ -2,9 +2,7 @@ import type { Line } from '../../core/lyrics'
 import { phrase, timeline, type Piece } from './importTimeline'
 import { appendCells, rhythmicaTrack, type RhythmicaCell } from './rhythmica'
 
-// The two Legacy examples bundled with AI Karaoke CD+G Creator use the
-// version 11 character table. Only consume that table. The following region
-// contains unrelated paths, artwork, layout and audio settings.
+// AI Karaoke CD+G Creator 的两个旧版示例使用第 11 版字符表。只读该表，跳过后续路径、图片、布局和音频设置。
 export function powerKaraoke(buf: Buffer) {
   const count = buf.readUInt32LE(4)
   if (buf.readUInt32LE(0) !== 11 || !count || count > 100000 || count * 26 + 8 > buf.length)
@@ -39,7 +37,7 @@ export function powerKaraoke(buf: Buffer) {
     }
     const event = buf.readUInt32LE(p)
     if (event > 1 || Boolean(marker & 256) !== Boolean(event)) throw Error('Unsupported PowerKaraoke event')
-    // An optional fixed-size presentation event precedes the Unicode field.
+    // Unicode 字段前可有固定长度的展示事件。
     p += 4 + event * 1044
     const char = buf.readUInt32LE(p),
       breakPage = buf.readUInt32LE(p + 4),
@@ -50,7 +48,7 @@ export function powerKaraoke(buf: Buffer) {
     p += 4
     const last = parts.at(-1)
     if (end && last) last.end = time
-    // Generated display wraps can fall inside a word. Only authored breaks end a line.
+    // 自动折行可能落在词中，仅按作者写入的换行断句。
     if (breakPage) continue
     if (char === 10 || char === 13) {
       pending = true
@@ -66,9 +64,7 @@ export function powerKaraoke(buf: Buffer) {
   return timeline(rows)
 }
 
-// RhythmicaLyrics 6.4 saves HSPDA variables in a directory followed by
-// storage blocks. Read only three required arrays and the optional readings.
-// The PVal pointer fields, Sakura commands and media references are inert.
+// RhythmicaLyrics 6.4 用目录和后续存储块保存 HSPDA 变量。仅读三个必需数组与可选读音，忽略 PVal 指针、Sakura 命令和媒体引用。
 function variables(b: Buffer) {
   if (b.toString('latin1', 0, 4) !== 'hspv' || b.readUInt32LE(4) !== 0x1000)
     throw Error('Invalid RLF header')
@@ -120,8 +116,7 @@ function rlfText(bytes: Buffer, count: number) {
     const block = bytes.subarray(i, i + length)
     const stop = block.indexOf(0)
     if (stop < 0) throw Error('Unterminated RLF string')
-    // A timed gap is a single raw SUB byte. Check before decoding as
-    // Shift_JIS can map 0x1A to U+001C depending on the ICU build.
+    // 定时间隔是单个原始 SUB 字节，须在解码前检查，部分 ICU 的 Shift_JIS 会将 0x1A 映射为 U+001C。
     i += length
     if (!stop || (stop === 1 && block[0] === 0x1a)) {
       out.push('')
@@ -168,7 +163,7 @@ export function rhythmica(b: Buffer) {
     if (length > chars.rows || length >= clocks.cols) throw Error('Invalid RLF line width')
     const cells: RhythmicaCell[] = []
     for (let x = 0; x <= length; x++) {
-      // The character array has lines on axis 1. Timing and kana use axis 2.
+      // 字符数组沿第一轴分行，时间和假名沿第二轴分行。
       const raw = clocks.bytes.readInt32LE(4 * (y * clocks.cols + x))
       if (raw < 0 || raw > 60480000) throw Error('Invalid RLF time')
       cells.push({

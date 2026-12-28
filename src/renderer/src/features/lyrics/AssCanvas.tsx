@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react'
 import type Jassub from 'jassub'
 import { media } from '../../audio/audio'
 
-// One canvas and decoder per selected ASS track. The decoder only receives
-// subtitle content, bundled fonts and static application assets, never a file path.
+// 每条选中的 ASS 字幕独占画布和解码器，只传字幕内容、内置字体与静态资源，不传文件路径。
 export function AssCanvas({
   script,
   scale,

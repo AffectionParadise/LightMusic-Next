@@ -3,7 +3,7 @@ import { body, json, obj, remoteTrack } from '../../media/remote'
 
 type Category = 1001 | 1002 | 1003 | 1005 | 3114
 
-// The regular results page has no offset. Only the JSON endpoint can continue it.
+// 普通结果页无偏移量，仅 JSON 接口支持续页。
 export async function dbPage(cat: Category, term: string, page: number, signal: AbortSignal) {
   const query = 'search?cat=' + cat + '&q=' + encodeURIComponent(term)
   const { load } = await import('cheerio')

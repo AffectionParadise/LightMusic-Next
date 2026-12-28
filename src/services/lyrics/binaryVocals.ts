@@ -148,8 +148,7 @@ function valueTree(input: Buffer) {
   return parse(0)
 }
 
-// JUCE ValueTree. Only inspect the song metadata held in memory. Never
-// instantiate the referenced plugin or deserialize executable objects.
+// 只检查内存中 JUCE ValueTree 的歌曲元数据，禁止实例化引用的插件或反序列化可执行对象。
 export function voisona(bytes: Buffer, ext = 'tssln') {
   const root = valueTree(bytes)
   const expected =

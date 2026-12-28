@@ -33,7 +33,7 @@ export function releaseEntries(raw: unknown): ReleaseEntry[] {
   return entries
 }
 
-// Public context only. History never selects an installer or influences the signed feed.
+// 仅限公开上下文，历史记录不参与安装包选择或影响签名更新源。
 export async function updateHistory() {
   closeUpdateHistory()
   const controller = new AbortController()

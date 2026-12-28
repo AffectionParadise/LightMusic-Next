@@ -32,7 +32,7 @@ function matchesWeekday(day: number, filter: string) {
       : weekday === Number(filter)
 }
 
-// Report queries use credited local time, even when playback began on a different day.
+// 报告按本地计入时间查询，允许播放开始于另一天。
 function reportMatcher(f: HistoryFilter) {
   const span = bounds(f.range)
   const { segment, scope } = f
@@ -65,8 +65,7 @@ function reportMatcher(f: HistoryFilter) {
   }
 }
 
-// Reuse the report's credited slots. A history date is a start date, while a report
-// date can exclude part of a play that crossed a calendar or six-hour boundary.
+// 复用报告计入时段。历史按开始日期，报告可能排除跨日或跨六小时时段的部分播放。
 export function historySummary(rows: HistoryRow[], range: Query) {
   const span = range.kind === 'all' ? undefined : bounds(range)
   const periods = [0, 0, 0, 0]
@@ -152,7 +151,7 @@ export const defaultHistory = (): HistoryFilter => ({
   search: ''
 })
 export const dayOf = (e: Row) => (e.started ? localDay(new Date(e.started)) : -1)
-// Pages arrive newest first. Process each once, including a session spanning a page boundary.
+// 按从新到旧顺序逐页处理一次，包括跨页会话。
 export function createHistoryIndex(today: number) {
   const events: Row[] = [],
     year: Row[] = [],
@@ -327,8 +326,7 @@ export function historyIndex(
   return historyView(index.finish(), history, positions, tracks, early)
 }
 export type HistoryIndex = ReturnType<typeof historyIndex>
-// Calendar dates are newest-first unless the clock moved backwards during recording.
-// Only ordinary timeline ranges can be bounded this way. Report slots can cross midnight.
+// 录制时钟未回拨则日期从新到旧。此边界仅适用于普通时间轴，报告时段可跨午夜。
 function firstBefore(dates: number[], day: number) {
   let lo = 0,
     hi = dates.length

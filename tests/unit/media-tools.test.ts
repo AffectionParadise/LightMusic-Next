@@ -397,7 +397,7 @@ function pgsFrame() {
     header.writeUInt16BE(payload.length, 11)
     parts.push(header, Buffer.from(payload))
   }
-  // One 16 x 16 white square and a subsequent clear composition.
+  // 先显示一个 16 × 16 白色方块，再执行清屏合成。
   const rle = Array.from({ length: 16 }, () => [0, 144, 1, 0, 0]).flat()
   segment(1000, 22, [7, 128, 4, 56, 16, 0, 0, 128, 0, 0, 1, 0, 0, 0, 0, 0, 80, 0, 80])
   segment(1000, 23, [1, 0, 0, 80, 0, 80, 0, 16, 0, 16])

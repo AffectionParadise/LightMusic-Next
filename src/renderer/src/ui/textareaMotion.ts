@@ -1,4 +1,4 @@
-// Keep Chromium's resize grip, including its selection and scrollbar handling.
+// 保留 Chromium 原生缩放手柄及其选区和滚动条处理。
 function scrollPanes(field: HTMLTextAreaElement) {
   const panes: HTMLElement[] = []
   for (let pane = field.parentElement; pane; pane = pane.parentElement) {
@@ -10,7 +10,7 @@ function scrollPanes(field: HTMLTextAreaElement) {
 function fit(field: HTMLTextAreaElement, panes = scrollPanes(field)) {
   let height = window.innerHeight
   for (const pane of panes) {
-    // Do not feed a content-sized dialog's own height back into its child.
+    // 随内容定高的弹窗不能将自身高度回传给子项。
     if (pane.clientHeight && (pane.scrollHeight > pane.clientHeight || pane.matches('.pref-page, .tool-body')))
       height = Math.min(height, pane.clientHeight)
   }
@@ -18,8 +18,7 @@ function fit(field: HTMLTextAreaElement, panes = scrollPanes(field)) {
   if (field.style.getPropertyValue('--textarea-room') !== room) field.style.setProperty('--textarea-room', room)
 }
 
-// Chromium exposes text coordinates without cloning the value into a mirror
-// or changing the selection. Older engines can keep native caret scrolling.
+// Chromium 可直接提供文本坐标，无需复制文本到镜像或改变选择，旧引擎沿用原生光标滚动。
 type TextareaWithRanges = HTMLTextAreaElement & {
   createValueRange?: (start: number, end: number) => { getBoundingClientRect(): DOMRect; disconnect(): void }
 }
@@ -38,7 +37,7 @@ function readingPosition(field: HTMLTextAreaElement) {
   const caret = field.selectionDirection === 'backward' ? field.selectionStart : field.selectionEnd
   let line = lineAt(field, caret)
   if (!line || line.top < 0 || line.top + line.height > field.clientHeight) {
-    // The user can read elsewhere while the caret remains off screen.
+    // 光标位于屏外时用户仍可阅读其他位置。
     if (scroll < 1) return { scroll, edge: 'top' }
     const box = field.getBoundingClientRect()
     const point = document.caretPositionFromPoint?.(box.left + box.width / 2, box.top + box.height / 2)
@@ -58,8 +57,7 @@ export function watchTextareaResize() {
   let anchor: { pane: HTMLElement; fraction: number; scroll: number } | undefined
   let reading: ReturnType<typeof readingPosition>
 
-  // Preserve the proportion of free space above the editor. A nearest-edge
-  // scroll alone alternates between the top and bottom on maximize/restore.
+  // 保持编辑器上方空余空间的比例，单纯就近滚动会在最大化和还原时在上下边缘间跳动。
   function remember(field: HTMLTextAreaElement) {
     anchor = undefined
     const pane = scrollPanes(field).find((p) => p.scrollHeight > p.clientHeight)
@@ -72,8 +70,7 @@ export function watchTextareaResize() {
   }
 
   function align(field: HTMLTextAreaElement) {
-    // During a gesture the pointer owns the grip. Applying the pre-drag
-    // fraction here would shift it even on a density-only change.
+    // 拖动期间手柄跟随指针，即使仅密度变化也不能按拖动前的比例移位。
     if (!drag && anchor && anchor.pane.contains(field)) {
       const { pane, fraction } = anchor
       const box = field.getBoundingClientRect()
@@ -109,8 +106,7 @@ export function watchTextareaResize() {
     visibility.observe(field)
   }
 
-  // Reverse only scroll introduced by this gesture. A tall field may straddle
-  // two scroll ports in short windows. Consume the displacement inside out.
+  // 仅撤销本次手势引入的滚动。矮窗口下高字段可跨两个滚动区，按从内到外的顺序消化位移。
   let followed = new Map<HTMLElement, number>()
   function revealGrip() {
     if (!drag?.isConnected) return
@@ -158,14 +154,12 @@ export function watchTextareaResize() {
     const edge = css.direction === 'rtl' ? event.clientX - rect.left : rect.right - event.clientX
     const grip = parseFloat(css.getPropertyValue('--textarea-gutter')) || 14
     if (edge > grip || rect.bottom - event.clientY > grip || css.resize !== 'vertical') return
-    // Chromium's native grip can resize an unfocused editor without selecting
-    // it. Keep the same focus and viewport anchor as a drag after typing.
+    // 原生手柄可在未聚焦编辑器时直接调整大小，保持与输入后拖动相同的焦点和视口锚点。
     field.focus({ preventScroll: true })
     drag = field
     pointer = event.pointerId
     lastHeight = rect.height
-    // The file viewer sizes the whole dialog to its contents. Centering it
-    // on every move would move the grip only half the requested distance.
+    // 文件查看器按内容调整弹窗尺寸，每次移动都居中会使手柄只移动请求距离的一半。
     const viewer = field.closest<HTMLElement>('.lyricFile > .dialog')
     if (viewer && !viewer.hasAttribute('data-file-inset')) {
       viewer.style.setProperty('--file-inset', (viewer.offsetTop / innerHeight) * 100 + 'vh')
@@ -178,8 +172,7 @@ export function watchTextareaResize() {
     observer.observe(field, { box: 'border-box' })
   }
 
-  // Capture intent before the desktop reflows. IntersectionObserver may
-  // already report the editor as offscreen by the time the work area settles.
+  // 桌面重排前记录意图，工作区稳定后交叉观察器可能已将编辑器判为屏外。
   function park() {
     if (drag) parked = drag
     else if (visible && document.activeElement instanceof HTMLTextAreaElement) parked = document.activeElement
@@ -201,8 +194,7 @@ export function watchTextareaResize() {
         if (field instanceof HTMLTextAreaElement && (field.style.height || field === drag) && field.clientHeight)
           fit(field)
       }
-      // Wrapping above an editor changes its offset even if its size stayed
-      // fixed. Respect a user who has scrolled away from the focused field.
+      // 编辑器上方换行会改变偏移，即使自身尺寸未变。用户已滚离焦点字段时保留其位置。
       if (
         active instanceof HTMLTextAreaElement &&
         active.clientHeight &&
@@ -224,7 +216,7 @@ export function watchTextareaResize() {
 
   const listeners = new AbortController()
   const options = { capture: true, signal: listeners.signal }
-  // A monitor handoff can change the pixel ratio with no CSS viewport resize.
+  // 跨屏可能只改变设备像素比，样式视口尺寸不变。
   function density() {
     matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', () => {
       density()
@@ -255,7 +247,7 @@ export function watchTextareaResize() {
       return
     }
     if (!(e.target instanceof HTMLElement) || !e.target.contains(field)) return
-    // Do not adopt the clamped offset produced by our own correction.
+    // 不采纳自身纠正产生的截断偏移。
     if (anchor?.pane === e.target && anchor.scroll === e.target.scrollTop) return
     parked = undefined
     remember(field)

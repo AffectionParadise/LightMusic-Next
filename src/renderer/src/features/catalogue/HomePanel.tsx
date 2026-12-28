@@ -44,8 +44,7 @@ const remoteActions = {
   Stop: ['stopPlayback', '停止', 'Stop']
 } satisfies Record<(typeof remoteKeys)[number], [IconName, string, string]>
 
-// Only the instructions and address fields change height. Keep the credential,
-// remember switch and submit button in normal flow throughout the transition.
+// 仅说明和地址字段改变高度，凭据、记住开关及提交按钮始终处于常规布局流。
 function ConnectionSection({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {

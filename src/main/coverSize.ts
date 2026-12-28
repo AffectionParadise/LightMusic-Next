@@ -1,6 +1,6 @@
 import { rasterMime } from '../shared/picture'
 
-// Bound decoded pixels as well as the HTTP body before asking Electron to decode.
+// 交给 Electron 解码前，同时限制 HTTP 正文大小和解码后像素数。
 export function fitsCover(bytes: Buffer, minimum = 1) {
   const type = rasterMime(bytes)
   const fits = (w: number, h: number) => w >= minimum && h >= minimum && w <= 4096 && h <= 4096
@@ -20,7 +20,7 @@ export function fitsCover(bytes: Buffer, minimum = 1) {
     }
   }
   if (type !== 'image/jpeg') return false
-  // JPEG dimensions live in the start-of-frame segment, after optional EXIF/ICC data.
+  // JPEG 尺寸位于可选 EXIF 或 ICC 数据后的帧起始段。
   for (let pos = 2; pos + 4 <= bytes.length && bytes[pos] === 255;) {
     while (bytes[pos] === 255) pos++
     const marker = bytes[pos++]

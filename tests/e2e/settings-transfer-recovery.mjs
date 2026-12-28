@@ -1,6 +1,5 @@
-// The remote control replies are fixtures. Failures, retries, file transfers
-// and lyric sidecars run through the real download manager. --public-sample
-// fetches a fresh licensed WAV on each successful bridge request.
+// 替换远程控制应答。失败、重试、文件传输和外置歌词均走真实下载管理器。
+// --public-sample 每次桥接成功时重新获取已授权 WAV。
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -249,7 +248,7 @@ try {
   }
   assert.deepEqual(failures, [])
   if (online) {
-    // Synthetic markers only. Verify actual files produced by Download lyrics.
+    // 仅使用合成标记，验证下载歌词功能实际生成的文件。
     const toggle = async (key, checked) => {
       const box = row(key).locator('input')
       if ((await box.isChecked()) !== checked) await box.click()

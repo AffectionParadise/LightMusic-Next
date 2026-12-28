@@ -146,8 +146,7 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
   console.log('PASS guided setup, picker cancellation, empty folder, search focus, import, playback, favorites and lyrics')
 }
 
-// Use the real editor while the album is open. Adding a shortcut used to
-// move the entire tool row and suppress the heart without rendering a button.
+// 专辑打开时使用真实编辑器。过去新增快捷操作会移动整行工具、挤掉爱心，却未绘出按钮。
 async function checkToolbarArrangement(w) {
   const editor = w.locator('.choice-studio:has([data-pref=barLayout])')
   const row = w.locator('footer.sidecontrols .right')
@@ -323,8 +322,7 @@ async function checkAlbumColumn({ app, w, send, read, snap }) {
 
 export async function testPlayerUi({ app, w, click, snap, send, read }) {
   const $ = (s) => w.locator(s)
-  // The cover button extends over the text. Exercise the physical hit area,
-  // including pointer release, instead of dispatching a click to the button.
+  // 封面按钮覆盖文字。验证实际命中区和指针释放，避免直接向按钮派发点击。
   const clickSongText = async (part) => {
     const text = $('footer .openSong .song ' + part)
     await text.waitFor()

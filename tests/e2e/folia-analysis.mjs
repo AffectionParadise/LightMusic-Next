@@ -93,7 +93,7 @@ try {
   const whole = process.argv.includes('--whole-play')
   if (whole || controls) assert.ok(song && native && process.argv.includes('--mixer'))
   if (process.argv.includes('--continuity') || controls || whole) {
-    // Observe the actual final Web Audio bus in the isolated player. Keep no audio.
+    // 观察隔离播放器最终 Web Audio 总线，不保留音频。
     await w.addInitScript(() => {
       const connect = AudioNode.prototype.connect
       const create = AudioContext.prototype.createMediaElementSource

@@ -36,8 +36,7 @@ function circle(c: Ink, r: number, fill: string | CanvasGradient) {
   c.fill()
 }
 
-// Same engraved disc on the responsive sleeve and the offline print. No cover
-// URLs, fonts, or network requests are needed to render or save the artwork.
+// 自适应封套和离线印刷共用刻纹唱片，绘制和保存均无需封面网址、字体或网络请求。
 // 海报直接绘制唱片，屏幕上唱片独立滑动，轴心和角度与印刷构图一致。
 export function sleeve(c: Ink, year: string, disc: Ink = c) {
   c.save()
@@ -170,8 +169,7 @@ function gradient(c: Ink, h: number, colors: string[]) {
   return fill
 }
 
-// Each time bucket provides a control point for the mountain silhouette.
-// Keep the illustration deterministic, including its printed texture.
+// 每个时间段提供一个山形控制点，插图和印刷纹理均可复现。
 function horizon(c: Ink, r: ListeningReport, paper: boolean) {
   const colors = paper ? ['#efe7d5', '#f5e6c4', '#f2b987'] : ['#101c3b', '#553964', '#cf695e', '#ffb771']
   c.fillStyle = gradient(c, 680, colors)
@@ -233,7 +231,7 @@ function horizon(c: Ink, r: ListeningReport, paper: boolean) {
   c.fill()
 }
 
-// Light trails follow the selected range, interpolating between buckets.
+// 光轨按所选范围在时间段之间插值。
 function auroraArt(c: Ink, r: ListeningReport) {
   c.fillStyle = gradient(c, 895, ['#070d25', '#26205a', '#133554', '#0a122a'])
   c.fillRect(0, 0, 1200, 895)
@@ -361,7 +359,7 @@ export function drawPoster(
 ) {
   canvas.width = 1200
   canvas.height = 1600
-  // The preview is read back for export. Use the same CPU raster path on each redraw.
+  // 导出需回读预览，各次重绘统一使用 CPU 栅格化。
   const c = canvas.getContext('2d', { willReadFrequently: true })!
   const orbit = style === 'orbit'
   const aurora = style === 'aurora'
@@ -381,7 +379,7 @@ export function drawPoster(
     sleeve(c, recordStamp(report))
     c.restore()
   } else horizon(c, report, paper)
-  // Print grain is confined to the illustration and never covers typography.
+  // 印刷颗粒仅覆盖插图，避开文字。
   let seed = report.year
   function random() {
     seed = (seed * 16807) % 2147483647

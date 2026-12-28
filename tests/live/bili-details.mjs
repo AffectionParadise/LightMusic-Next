@@ -1,5 +1,5 @@
-// Opt-in only. No posts or account changes. Real network, media and local decode.
-// node tests/live/bili-details.mjs [--login]
+// 仅显式启用，使用真实网络、媒体和本地解码，不发帖或更改账号。
+// 运行 node tests/live/bili-details.mjs [--login]。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync, statSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -75,8 +75,7 @@ async function decode(file, video) {
     try {
       media.src = url
       const analyser = ctx.createAnalyser()
-      // Pull decoded samples through a silent output even when the test
-      // window is hidden. Measure before muting, never change system volume.
+      // 即使测试窗口隐藏，也通过静音输出拉取已解码样本。静音前测量，禁止更改系统音量。
       const sink = ctx.createGain()
       sink.gain.value = 0
       ctx.createMediaElementSource(media).connect(analyser).connect(sink).connect(ctx.destination)
@@ -137,8 +136,7 @@ async function run() {
     )
   await assertAccount()
   log('verified', await phase(page))
-  // Count only API categories on the isolated Electron session. Never inspect
-  // headers, request parameters, response bodies or account identifiers.
+  // 隔离 Electron 会话只统计接口类别，禁止检查请求头、参数、响应体或账号标识。
   await app.evaluate(({ session }) => {
     const proto = Object.getPrototypeOf(session.defaultSession)
     const original = proto.fetch
@@ -216,7 +214,7 @@ async function run() {
     assert.equal(await modal.getAttribute('data-source'), 'BI')
   }
   const clicked = async (name) => button(name).click()
-  // Sine wave, computer fan (P2) and rain. Keep the system volume unchanged.
+  // 使用正弦波、电脑风扇声（P2）和雨声，保持系统音量不变。
   const samples = [
     ['video', 'BV1Jr421W7Xq', 61, true],
     ['part', 'BV1QK4y1e7uZ_p2', 97, true],

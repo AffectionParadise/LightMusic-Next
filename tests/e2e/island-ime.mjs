@@ -1,5 +1,5 @@
-// Opt-in Windows desktop test for Sogou Pinyin's SoPY_Comp candidate window. Type into the focused fixture using the system IME.
-// The test never changes the input language or sends global keys.
+// 按需验证 Windows 搜狗拼音 SoPY_Comp 候选窗。通过系统输入法在已聚焦样本中输入，
+// 不切换语言或发送全局按键。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -20,8 +20,7 @@ const visible = user.func('int __stdcall IsWindowVisible(uintptr_t)')
 const rect = user.func('int __stdcall GetWindowRect(uintptr_t,void *)')
 user.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')(-4)
 
-// Identify the system input surface close to the editor. Do not capture
-// candidate text, window titles, screenshots or the user's typing history.
+// 识别编辑器附近的系统输入界面，不采集候选文本、窗口标题、截图或用户输入历史。
 function candidates(hwnd) {
   const area = Buffer.alloc(16),
     b = Buffer.alloc(16),
@@ -100,8 +99,7 @@ try {
       return { session, playing, islandPosition }
     })
   const prior = await state()
-  // Keyboard movement deliberately cancels on blur. Acquire the foreground
-  // before entering movement, including when Windows blocks activation.
+  // 键盘移动按设计在失焦时取消。进入移动模式前先获前台焦点，含 Windows 阻止激活的情况。
   const target = await win.evaluate((w) => {
     w.setTitle('轻音 · I13 输入法验收')
     w.show()
@@ -201,8 +199,7 @@ try {
     assert.equal(app.windows().filter((w) => w.url().endsWith('#island-menu')).length, 0)
     console.log('PASS I13', step)
   }
-  // The strip has no editable field. Use a transient probe in the real moving
-  // window, then cross-check the actual settings search with the island open.
+  // 条带没有编辑框。先在真实移动窗口放置临时探针，再保持音乐岛打开核对真实设置搜索。
   await strip.evaluate(() => {
     const el = document.createElement('input')
     el.id = 'ime-probe'

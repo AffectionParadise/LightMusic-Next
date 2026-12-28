@@ -67,7 +67,7 @@ function entry(
       data.avatarurl,
       data.user_pic,
       data.headurl,
-      // The retired Kuwo CDN on port 81 has no valid HTTPS certificate.
+      // 酷我已停用的 81 端口 CDN 缺少有效 HTTPS 证书。
       typeof data.u_pic === 'string'
         ? data.u_pic.replace(/^http:\/\/img1\.kwcdn\.kuwo\.cn:81\//i, 'https://img1.kuwo.cn/')
         : undefined
@@ -177,8 +177,7 @@ const numberId = (id: unknown) => {
   if (!/^\d{1,120}$/.test(String(id))) throw Error('id')
   return String(id)
 }
-// Use a separate cursor for a QQ session that started on the RPC fallback.
-// Never merge a page or a count from the H5 feed into that session.
+// 从 RPC 回退开始的 QQ 会话使用独立游标，禁止混入 H5 分页和计数。
 export async function qqCommentPage(
   id: string,
   page: number,
@@ -350,13 +349,12 @@ async function readComments(
   ): Results => {
     if (!Array.isArray(list)) throw Error('schema')
     const reported = totalCount(count)
-    // Some providers send a placeholder zero alongside actual comments.
+    // 部分来源返回真实评论时仍用零占位。
     const total = reported === 0 && (list.length > 0 || more) ? undefined : reported
     const threads = rowsOf(list.slice(0, 100))
       .map((r) => entry(fn(r), r, source))
       .filter((x): x is CommentEntry => !!x)
-    // Bind the floor to the actual NetEase resource, including embedded
-    // players, without inheriting the outer list's pagination cursor.
+    // 楼层绑定实际网易云资源，内嵌播放器也不沿用外层列表的分页游标。
     if (source === 'NC' && !ncFloor) {
       for (const row of threads) {
         if (row.replyCount && row.id && /^[1-9]\d{0,23}$/.test(row.id)) {
@@ -403,7 +401,7 @@ async function readComments(
           threadId: thread, parentCommentId: ncFloor[1], time: ncFloor[2] || -1, limit: 20
         }, signal, client)
         const data = obj(reply.data), parent = obj(data.ownerComment)
-        // Continuations omit ownerComment. Every such reply must bind to the requested parent.
+        // 续页省略 ownerComment，每条回复须绑定所请求的父评论。
         if ((!ncFloor[2] || data.ownerComment != null) && String(parent.commentId) !== ncFloor[1] ||
             (parent.threadId && parent.threadId !== thread))
           throw Error('mismatch')
@@ -419,7 +417,7 @@ async function readComments(
         })
         return result(rows, fields, !!data.hasMore && !!next && next !== ncFloor[2], data.totalCount, next)
       }
-      // v2 uses an offset cursor for top comments and a timestamp for the latest list.
+      // v2 的热门评论用偏移量，最新列表用时间戳。
       if (hot || page === 1 || cursor || client) {
         const r = await ncEapi(
           '/api/v2/resource/comments',
@@ -477,7 +475,7 @@ async function readComments(
         headers: { Referer: 'https://kuwo.cn/' + referer + '/' + id }
       })
       const r = obj(json((await responseBytes(response)).toString('utf8')))
-      // An empty response without a count does not confirm zero comments.
+      // 空响应缺少计数时无法确认评论数为零。
       if ('data' in r || (r.rows == null && Number(r.total) === 0)) return finish([], false, totalCount(r.total))
       return result(r.rows, (t) => [t.u_name, t.msg, t.like_num, [t.reply]], undefined, r.total)
     }
@@ -622,11 +620,9 @@ async function readComments(
       }
       if (Number(r.code) || Number(r.subcode)) throw Error('restricted')
       const data = obj(r.comment)
-      // QQ can return multiple full pages with commenttotal=0. In that case
-      // its paging flag is independent of the unavailable total.
+      // QQ 可能连续返回满页且 commenttotal=0，此时单独依据分页标志判断。
       const hasMore = totalCount(r.morecomment)
-      // Empty QQ playlists can explicitly return null instead of an array.
-      // An absent list or an ambiguous response must still fail without a badge.
+      // QQ 空歌单可明确返回 null。列表缺失或响应含义不明时按失败处理，不显示徽标。
       const empty = kind === 'playlist' && page === 1 && data.commentlist === null &&
         totalCount(r.code) === 0 && totalCount(r.subcode) === 0 && hasMore === 0 &&
         totalCount(data.commenttotal) === 0

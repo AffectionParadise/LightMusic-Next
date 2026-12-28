@@ -4,8 +4,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
-// Same React component and stylesheet as the player. Render only the
-// controls under test. The temporary browser context never leaves this page.
+// 沿用播放器的 React 组件和样式表，只渲染受测控件。临时浏览器上下文始终停留在此页。
 const host = 'https://tooltips.test'
 const entry = resolve('tests/e2e/virtual-hints-fixture.tsx')
 const bundle = await build({
@@ -92,8 +91,7 @@ try {
   const target = page.locator('#target'),
     active = page.locator('.control-hint:popover-open')
 
-  // CDP supplies the virtual desktop. Calibrate the headless browser's
-  // non-client border from a real input event rather than guessing its size.
+  // 由 CDP 提供虚拟桌面。根据真实输入事件校准无头浏览器的非客户区边框，避免猜测。
   await page.evaluate(() => {
     addEventListener('pointermove', (e) => {
       window.border = [e.screenX - e.clientX - screenX, e.screenY - e.clientY - screenY]
@@ -127,8 +125,7 @@ try {
   async function place(left, top = 60) {
     await move(left, top)
     await frame()
-    // Chromium may resize the non-client frame when the destination has
-    // a different DPI. Settle on the requested desktop origin.
+    // 目标 DPI 不同时 Chromium 可能调整非客户区边框，等窗口稳定在指定桌面原点。
     await move(left, top)
     return sync()
   }
@@ -206,8 +203,7 @@ try {
   assert(Math.abs((await place(-1150)).dpr - 1.75) < 0.001)
   await sample(second, 450)
   console.log('PASS 32 native-bound moves in two directions and no stale reopen')
-  // Put the window across the seam and move the trigger across it. Check
-  // both sides independently, including when a button spans both displays.
+  // 让窗口跨越接缝并移动触发控件穿过接缝。分别检查两侧，含按钮横跨双屏的情况。
   let across = await place(-380)
   const seam = Math.round(-across.x)
   assert.equal(across.regions.length, 2)
@@ -216,8 +212,7 @@ try {
   await sample(second, seam - 32)
   await sample(start, seam - 16)
   console.log('PASS spanning window, single-side and split anchors on both sides')
-  // A keyboard hint should remain open and choose the new screen when
-  // only its anchor moves across the seam, without restarting its transition.
+  // 只有锚点跨过接缝时，键盘提示应保持打开并选用新屏幕，不重启动画。
   await page.mouse.move(16, 36)
   await page.locator('#focus').focus()
   await page.keyboard.press('Tab')
@@ -241,8 +236,7 @@ try {
   await page.keyboard.press('Escape')
   await closed()
   console.log('PASS keyboard anchor traverses seam without hiding')
-  // Move the second screen down so that a strip along the top of the
-  // window has no output. The tooltip must flip down, away from that gap.
+  // 下移第二屏，使窗口顶部一条区域没有显示输出。提示须向下翻转以避开该空隙。
   await call('Emulation.updateScreen', { screenId: second.id, top: 300 })
   const low = (await screens()).find((s) => s.id === second.id)
   across = await place(-380)
@@ -255,8 +249,7 @@ try {
   await delay(540)
   await closed()
   console.log('PASS offset monitor gap, flip and hidden trigger')
-  // The primary change rebases the whole virtual desktop. Do not reuse the
-  // negative origin, a cached ID or the old desktop's working area.
+  // 切换主屏会重设整个虚拟桌面坐标，不能复用旧负原点、缓存 ID 或旧工作区。
   await sample(start, 530)
   await call('Emulation.setPrimaryScreen', { screenId: second.id })
   await closed()

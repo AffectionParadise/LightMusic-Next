@@ -41,7 +41,7 @@ export function songVideoTerm(t: Track) {
   return !t.programId && !t.video && validSongVideoId(t.source || '', id) ? id : ''
 }
 
-// Preserve a stable identity per part while public comments belong to the parent video.
+// 各分段保留稳定身份，公开评论归所属视频。
 export function videoPart(id: string) {
   const m = /^(BV[a-zA-Z0-9]{1,40})_p([1-9]\d{0,4})_([1-9]\d{0,22})$/.exec(id)
   if (m) return { bvid: m[1], page: Number(m[2]), cid: m[3] }

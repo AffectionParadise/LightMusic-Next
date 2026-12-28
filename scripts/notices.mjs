@@ -8,7 +8,7 @@ const roots = [
   '@tanstack/react-virtual',
   'lucide-react',
   'marked',
-  // Dependencies bundled in the local Folia renderer, including its lazy stages.
+  // 本地 Folia 渲染器及其懒加载舞台打包的依赖。
   'pixi.js',
   'three',
   'twgl.js',

@@ -51,8 +51,7 @@ function localRecords(value: unknown, library: Local[]) {
     const key = matchingKey(item)
     if (key) map.set(key, map.has(key) ? null : item)
   }
-  // Group repeated records once. Do not rebuild a potentially large set of
-  // existing bookmarks for every copy of the same fingerprint in a file.
+  // 重复记录统一分组，避免为文件内同一指纹的每份副本重建大型书签集合。
   const records = new Map<string, (typeof source.records)[number]>()
   for (const row of source.records) {
     const prior = records.get(row.key)
@@ -92,7 +91,7 @@ export function compareNotes(data: string, library: Local[], report: ImportNotes
       combined.push(m)
       seen.add(identity)
     }
-    // A seek can quantize the decoded position. Keep the current playhead for sub-ms drift.
+    // 跳转可能量化解码位置，偏差不足一毫秒时保留现有播放头。
     const changed = position != null && (n?.position == null || Math.abs(position - n.position) >= 0.001)
     const next = changed && position && (!item.duration || position < item.duration) ? position : n?.position
     if (next === n?.position && combined.length === (n?.marks?.length || 0)) continue

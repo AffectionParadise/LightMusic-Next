@@ -1,11 +1,8 @@
-// Run with node tests/e2e/effect-matrix.mjs browser|shared|exclusive wav|pcm|hls
-// Add --quick for routing and overload cases or --sweep for live control
-// transitions on WAV. --scene-sweep cycles all recommended scenes on WAV.
-// --formats tests WASAPI rate/depth changes. --restart recreates the DSP
-// clock at each rate. --device=N selects a Windows endpoint (1-based).
-// Every run uses its own disposable application profile.
-// A live, muted sweep. Native captures are silenced before the real sink.
-// The exclusive run briefly owns the configured default playback device.
+// 运行 node tests/e2e/effect-matrix.mjs browser|shared|exclusive wav|pcm|hls。--quick 检查路由与过载，
+// --sweep 检查 WAV 实时控件过渡，--scene-sweep 遍历 WAV 推荐场景，--formats 测试
+// WASAPI 采样率与位深变化，--restart 在各采样率重建 DSP 时钟，--device=N 按从 1 开始的序号选取
+// Windows 端点。每次使用独立临时资料，实时扫描保持静音，原生采集在实际输出前静音。
+// 独占测试会短暂占用所配默认播放设备。
 import { _electron as electron } from 'playwright'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
@@ -31,8 +28,7 @@ if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone'
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
 const interrupt = process.argv.includes('--viper-interrupt')
-// --pcm-live keeps the genuine media URL. It requires a Chromium build
-// without native AIFF support, so it cannot pass on a different decoder.
+// --pcm-live 保留真实媒体网址，要求 Chromium 构建不原生支持 AIFF，确保无法借其他解码器通过。
 const natural = process.argv.includes('--pcm-live')
 const startAudit = natural || process.argv.includes('--pcm-start') || process.argv.includes('--pcm-cold')
 const rejectFirstRead = process.argv.includes('--pcm-start')
@@ -56,7 +52,7 @@ const id = 'd'.repeat(64),
   duration = quick ? 30 : 120
 const tones = [60, 120, 250, 500, 1000, 2000, 3000, 4000, 8000, 12000, 16000, 5200, 4300, 2330]
 function fixture() {
-  // One cycle is repeated exactly. Stereo side energy is distinct from center content.
+  // 精确重复一个周期，立体声侧向能量与中心内容不同。
   const block = Buffer.alloc(4800 * 4)
   for (let i = 0; i < 4800; i++)
     for (let ch = 0; ch < 2; ch++) {
@@ -89,8 +85,7 @@ function fixture() {
   file.writeUInt32LE(file.length - 44, 40)
   file.fill(block, 44)
   if (spaceAudit) {
-    // 12 kHz, phased halfway between samples. Identical PCM before
-    // decoding on all three routes, opposite polarity on the right.
+    // 12 kHz，相位置于相邻采样点中间。三条路径解码前 PCM 相同，右声道反相。
     const probe = Buffer.alloc(16)
     for (let i = 0; i < 4; i++) {
       probe.writeInt16LE(i < 2 ? 14745 : -14745, 4 * i)
@@ -98,8 +93,7 @@ function fixture() {
     }
     file.fill(probe, 44 + 80 * rate * 4, 44 + 100 * rate * 4)
   }
-  // Last eight seconds are percussive. Punch should react to attacks,
-  // without imposing a static EQ change on the sustained test signal.
+  // 末八秒为打击声。冲击效果应响应起音，不能对持续信号施加固定均衡。
   const bursts = Buffer.from(block)
   for (let i = 0; i < 4800; i++) {
     const gain = 0.08 + 1.35 * Math.exp(-i / 530)
@@ -183,7 +177,7 @@ const track = {
   duration: format === 'hls' ? 0 : duration,
   replayGain: levelAudit ? 6 : -6,
   playbackNotes: levelAudit ? {
-    // Simulate stale gain metadata for a recording replaced on disk.
+    // 模拟磁盘录音被替换后增益元数据过期。
     marks: [],
     measurement: { lufs: -22, peak: -9, wave: [0.3] },
     albumAnalysis: { lufs: -22, peak: -9, count: 1, group: 'peak test' }
@@ -226,10 +220,8 @@ delete env.ELECTRON_RUN_AS_NODE
 const releaseOutput = await reserveAudioOutput()
 const results = [],
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-// Inspect every consecutive sample during both leisurely edits and rapid
-// reversals. A 90 Hz sine is smooth enough to expose control discontinuities.
-// Capture interleaved samples from the same render block. Independent
-// analyser reads can straddle a quantum and distort the measured side level.
+// 缓慢编辑和快速反向时逐样本检查。90 Hz 正弦足够平滑，可暴露控制突变。交织样本取自同一渲染块，
+// 分次读分析器可能跨块，导致侧向电平失真。
 async function tapStereo(w, sweep) {
   await w.evaluate((sweep) => {
     const tap = new AudioWorkletNode(window.end.context, 'light-tap')
@@ -351,7 +343,7 @@ async function checkAutomation(w, send, native) {
   const values = native ? await app.evaluate(summarize) : await w.evaluate(summarize)
   console.log('SWEEP', output, values)
   results.push(values)
-  // A full render block of digital silence is never part of this stereo tone.
+  // 此立体声测试音不含整块数字静音。
   assert.ok(values.longestZeroRun < 2 * 128, 'effect switch muted a render block')
   assert.ok(values.active > 50000 && values.count > 48000 * 4 && values.peak < 1 && values.step < 0.022)
 }
@@ -360,7 +352,7 @@ async function measure() {
   const w = await app.firstWindow()
   w.setDefaultTimeout(16000)
   const native = output !== 'browser'
-  // The injected probe only reads the end of the graph. No DSP is simulated.
+  // 注入的探针只读音频图末端，保留真实 DSP。
   if (native)
     await app.evaluate(({ ipcMain }) => {
       globalThis.samples = []
@@ -393,8 +385,7 @@ async function measure() {
       const events = window.pcmEvents = []
       let count = 0
       const record = name => events.push({ name, ms: Math.round(performance.now()) })
-      // Some Chromium builds decode AIFF. Fail only the first media URL to
-      // exercise the application's real GStreamer conversion and PCM replay.
+      // 部分 Chromium 可解码 AIFF。只让首个媒体网址失败，以验证实际 GStreamer 转换和 PCM 重放。
       const proto = HTMLMediaElement.prototype
       const src = Object.getOwnPropertyDescriptor(proto, 'src')
       Object.defineProperty(proto, 'src', {
@@ -421,8 +412,7 @@ async function measure() {
               }
               return src.set.call(this, value)
             }
-            // Exercise the native-output startup race deterministically. A
-            // second decoder error must not abort the pending PCM conversion.
+            // 稳定复现原生输出的启动竞态。第二次解码报错不得终止等待中的 PCM 转换。
             this.addEventListener(
               'error',
               () =>
@@ -477,8 +467,7 @@ async function measure() {
   console.log('ROUTE', format, output, initial.outputInfo || 'Web Audio', src)
   if (formats)
     return verifyFormats({ app, w, send, read, initial, id, results, output, deviceIndex, restart })
-  // A frozen analyser or the last buffered WASAPI packets can still look
-  // healthy. Require a live clock on the same session and device as well.
+  // 分析器冻结或仅剩 WASAPI 尾包时读数仍可能正常，须同时验证同一会话和设备的时钟推进。
   let lastTime = initial.time
   const checkPlayback = (state, name) => {
     assert.ok(
@@ -507,7 +496,7 @@ async function measure() {
         window.end.context.sampleRate,
         window.sweep.splice(0).flatMap((block) => Array.from(block))
       ])
-    // Consume the capture window. A stalled tap must fail the next check.
+    // 读完采集窗口，采样点若停滞，下次检查必须失败。
     const [hz, raw] = samples,
       n = Math.round(hz / 10)
     assert.ok(raw.length >= 2 * n)
@@ -539,7 +528,7 @@ async function measure() {
         return (Math.hypot(a, b) * 2) / n
       })
     )
-    // The exciter generates the second harmonic of the isolated 5.2 kHz tone.
+    // 激励器产生独立 5.2 kHz 测试音的二次谐波。
     const harmonic = Math.max(bands[tones.length], bands.at(-1))
     bands.pop()
     bands.splice(tones.length, 1)
@@ -552,7 +541,7 @@ async function measure() {
     assert.equal(names.filter((n) => n === 'pcm').length, rejectFirstRead ? 2 : 1)
     if (natural) assert.ok(names.includes('native-error') && names.indexOf('native-error') < names.indexOf('pcm'))
     assert.ok(names.includes('loadedmetadata') && names.includes('playing'))
-    // The browser tap was just attached. Wait for a complete first window.
+    // 浏览器采样点刚接入，等待首个完整窗口。
     await w.waitForTimeout(350)
     await capture()
     await w.waitForTimeout(450)
@@ -631,7 +620,7 @@ async function measure() {
         color('auto gain', { viperAgc: 100, viperTarget: -12 })
         color('peak ceiling', { viperCeiling: -12 })
         if ('viperImpulse' in initial.prefs) {
-          // A two-tap, stereo WAV stored in this run's isolated IR library.
+          // 将双抽头立体声 WAV 存入本轮隔离的脉冲响应库。
           const impulse = readFileSync(join(dir, 'tone.wav')).subarray(0, 44 + 4096)
           impulse.writeUInt32LE(impulse.length - 8, 4)
           impulse.writeUInt32LE(impulse.length - 44, 40)
@@ -698,7 +687,7 @@ async function measure() {
               viperRoomWidth,
               viperDamping
             })
-          // Let the master limiter release after the +3 dB direct path and reverb tail.
+          // 等待 +3 dB 直达声和混响尾音过后主限幅器释放。
           color('room dry', { viperVerb: true, viperDry: 50, viperReverbWet: 0 }, 1100)
           const fet = { viperFet: true, viperThreshold: -25, viperRatio: 6 }
           for (const [key, value] of Object.entries({
@@ -788,8 +777,7 @@ async function measure() {
   add('stack', hot, 500)
   add('stack limiter', { ...hot, limiter: true }, 500)
   add('master bypass', { ...hot, effectsOn: false }, 970)
-  // Exercise optional device correction via the normal, local VDC import.
-  // Keep it separate because the base build does not ship this module.
+  // 通过常规本地 VDC 导入验证可选设备校正。基础构建未附带此模块，单独测试。
   async function corrections() {
     assert.ok('ddcEnabled' in initial.prefs, 'DDC is unavailable in this build')
     async function importVdc(name, c) {
@@ -833,9 +821,7 @@ async function measure() {
       wait: 700
     })
   }
-  // Confirm the limiter has released on the sustained signal before
-  // measuring the independent transient reference. A seek resets the DSP
-  // but can still drain an already-rendered block from the media graph.
+  // 测量独立瞬态参考前，确认限幅器已在持续信号上释放。跳转虽会重置 DSP，音频图仍可能输出已渲染的一个块。
   if (rack) selected.push({ name: 'return to unity', patch: {}, wait: 1050 })
   if (bassAudit) {
     const bass = selected.find((c) => c.name === 'viper/bass-subwoofer')
@@ -859,8 +845,7 @@ async function measure() {
       ...selected.filter((c) => ['viper/gain stack', 'master bypass', 'return to unity'].includes(c.name))
     ]
   }
-  // Both the complete matrix and the dedicated ViPER run compare AGC
-  // against the same ReplayGain and compression chain with AGC disabled.
+  // 完整矩阵与 ViPER 专测均以同一 ReplayGain 和压缩链关闭 AGC 后的结果为基准。
   const gainIndex = selected.findIndex((c) => c.name === 'viper/gain stack')
   if (rack) assert.ok(gainIndex >= 0)
   if (gainIndex >= 0) {

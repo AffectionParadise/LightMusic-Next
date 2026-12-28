@@ -344,7 +344,7 @@
   }
 }
 
-/* The match summary, provider and quality are independent of the title.
+/* 匹配摘要、音源和音质独立于标题，已填充、等待及空态均支持重排。 */
    Reflow both populated rows and the pending/empty states. */
 @media (max-width: 630px) {
   .sourceChoice .dialog {

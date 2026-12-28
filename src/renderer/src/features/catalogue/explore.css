@@ -1,4 +1,4 @@
-/* Online library pages share a source picker. Search has its own navigation
+/* 在线曲库页共用音源选择器，搜索单独管理导航与结果，推荐分类保持单行。 */
    and result state. Recommendation categories stay in a single row. */
 .library .content:is(.search-page, .discover-page) {
   container-type: inline-size;
@@ -361,7 +361,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 .reduce .page-filter .pattern {
   transition: none;
 }
-/* Preserve the search form and favorites state for Back. Remove their
+/* 返回时保留搜索表单和收藏状态。展示资源时移出原控件的布局与键盘导航。 */
    controls from layout and keyboard navigation while showing a resource. */
 .content:has(> .entity-detail)
   > :is(.explore-heading, .search-field, .search-start, .heading, .favorite-tabs) {
@@ -402,7 +402,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   font-size: 16px;
   min-width: 0;
 }
-/* An empty or failed feed still has filters. Keep the message and retry
+/* 列表为空或失败时仍显示筛选，提示和重试紧邻，不为播放操作留空。 */
    together without reserving the space normally used by playback actions. */
 .discoveryTitle[data-feedback] {
   flex-wrap: wrap;
@@ -435,7 +435,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   margin-bottom: 10px;
 }
 .catalogue-scroll {
-  /* Fetching the next segment temporarily removes the rows below the track. */
+  /* 加载下一段时暂时移除轨道下的行。 */
   scrollbar-gutter: stable;
   margin-inline: -6px;
   padding-top: 4px;
@@ -507,7 +507,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   box-shadow: 0 5px 12px #0002;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
 }
-/* Keep the count inside the portrait's lower arc and clear of the play button. */
+/* 计数位于头像下弧内，避开播放按钮。 */
 .tile-art:is([data-entity-kind='artist'], [data-entity-kind='user']) > .cover-stats {
   border-radius: 0;
   justify-content: center;
@@ -517,7 +517,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     padding-inline-end: max(14%, 44px);
   }
 }
-/* Dialogs restore focus to their trigger. Only the current input method
+/* 弹窗关闭会恢复触发焦点，仅当前输入方式可抬升卡片或显示临时操作。 */
    should lift a card or reveal its transient actions. */
 :where(html:not([data-list-keys])) .tile:hover,
 :where(html[data-list-keys]) .tile:has(:focus-visible) {
@@ -585,7 +585,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 @container (min-width: 655px) {
   .collection-grid {
-    /* One grid for 4, 5 or 6 standard cards and the optional trio of featured cards. */
+    /* 同一网格容纳四、五或六张普通卡片及可选的三张精选卡片。 */
     --cards-per-row: 4;
     grid-template-columns: repeat(calc(3 * var(--cards-per-row)), minmax(0, 1fr));
     column-gap: 16px;
@@ -605,7 +605,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     position: relative;
     overflow: hidden;
     min-height: clamp(130px, 16cqw, 183px);
-    /* Reserve the image column. Text and metadata must end before the cover
+    /* 预留图片列，文字和元数据止于封面之前，兼容超长更新说明。 */
        begins, even when a provider returns a long update description. */
     padding: clamp(15px, 2cqw, 26px) 47% clamp(15px, 2cqw, 26px) clamp(15px, 2cqw, 26px);
     border-radius: 17px;
@@ -660,7 +660,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    /* The single-line glyph allowance would expose the top of the third line. */
+    /* 单行字形留白会露出第三行顶部。 */
     overflow-clip-margin: initial;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -704,7 +704,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     display: none;
   }
   .collection-grid {
-    /* Keep the centre free to open the card, even at high zoom. */
+    /* 高缩放时也为打开卡片保留中部区域。 */
     grid-template-columns: repeat(auto-fill, minmax(clamp(30%, 130px, 100%), 1fr));
     gap: 18px 13px;
   }
@@ -727,7 +727,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     flex-basis: 0;
     flex-grow: 1;
   }
-  /* Give the title its natural width before the spacer takes the rest.
+  /* 标题先按自然宽度排在返回旁，占位再吸收余宽，命令组整体换行。 */
      Keep it beside Back and let the commands wrap as a group of controls. */
   .discoveryTitle.entity-detail > strong {
     flex: 0 1 auto;
@@ -782,7 +782,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 
-/* A single 240px cover can fill several screens at high zoom. Keep two
+/* 高缩放时单张 240 像素封面可能跨越多屏。能容纳计数和三个动作时保留双列。 */
    columns when the artwork can still hold the count and all three actions. */
 @container (width < 310px) {
   .catalogue-scroll :is(.album-skeletons, .tiles) {
@@ -801,7 +801,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     gap: 2px;
   }
 }
-/* Allow a source picker to move as a whole when the page filter expands. */
+/* 页面筛选展开时允许音源选择器整体换行。 */
 @container (max-width: 570px) {
   .discover-page .explore-heading {
     flex-wrap: wrap;

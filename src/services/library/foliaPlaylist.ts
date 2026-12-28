@@ -6,8 +6,7 @@ import { lxCounterparts, lxIdentity } from './lxCounterparts'
 import { remoteTrack } from '../media/remote'
 import { providers, sourceNames, sameOnlineSong } from './foliaIdentity'
 
-// File data is never a playback descriptor. Reuse the actual library object or
-// reconstruct a minimal provider reference. Paths below are lookup keys only.
+// 复用真实曲库对象或重建最小来源引用，文件数据不能充当播放描述，下方路径仅供查询。
 export const playlistLimit = 8 * 1024 * 1024
 const maxEntries = 20000
 const envelope = z.object({
@@ -55,7 +54,7 @@ function pathParts(raw = '') {
 function portable(t: Local) {
   const parts = pathParts(t.path)
   const folder = pathParts(t.folder)
-  // Only use a library-relative folder when it is a real suffix of this path.
+  // 仅当曲库相对目录确为路径后缀时使用。
   const tail = folder.length && parts.slice(-1 - folder.length, -1).join('/') === folder.join('/')
     ? folder.length + 1 : 2
   return parts.slice(-tail).join('/')
@@ -87,7 +86,7 @@ function indexLibrary(library: Local[], platforms: readonly string[]) {
       online.set(key, online.has(key) ? null : t)
     }
   }
-  // Bound temporary allocations independently of library size.
+  // 临时内存上限独立于曲库规模。
   if (platforms.length) for (let i = 0; i < library.length; i += 512) {
     for (const hit of lxCounterparts(library.slice(i,i+512),platforms)) {
       if (hit) counterparts.set(hit.id,counterparts.has(hit.id) ? null : hit.track)
@@ -149,8 +148,7 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
       const existing = index.online.get(source + ':' + id)
       if (existing === null) return
       if (existing) return existing
-      // Native Folia QQ and KuGou records may use a song MID or hash while
-      // the same LightMusic record has a different numeric catalogue ID.
+      // Folia 的 QQ 和酷狗记录可能以歌曲 MID 或哈希标识，同一录音在轻音中可能使用数字目录 ID。
       const key = lxIdentity(source,id)
       const actual = key && index.counterparts.get(key)
       if (actual === null) return
@@ -158,9 +156,7 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
         matched()
         return actual
       }
-      // IDs alone are sufficient on these providers. Never invent the hash or
-      // asset descriptor required by other providers. The normal source adapter
-      // must authorize playback, and imports never grant download rights.
+      // 仅这些来源能单凭 ID 定位，禁止伪造其他来源所需的哈希或资源描述。播放须由正常适配器授权，导入不授予下载权。
       const supported = (['NC', 'KW'].includes(source) && /^[1-9]\d{0,17}$/.test(id)) ||
         (source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id))
       if (supported && firstParty.includes(source)) {
@@ -169,8 +165,7 @@ function resolve(row: z.infer<typeof entry>, index: ReturnType<typeof indexLibra
       }
     }
   }
-  // A snapshot has no path, network descriptor or authority to request media.
-  // Its private identity allows another export without attaching it to a server.
+  // 快照不携带路径、网络描述或媒体权限，私有标识支持脱离服务器再次导出。
   const id = 'folia-' + createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   const known = index.ids.get(id)
   if (known) return known.foliaRef ? known : undefined

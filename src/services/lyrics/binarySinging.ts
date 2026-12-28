@@ -75,8 +75,7 @@ function muta(b: Buffer) {
   return performance(480, tempos, tracks)
 }
 
-// Only scalar positions and length-delimited fields from the SVIP3 schema.
-// Unknown protobuf fields are skipped without instantiating arbitrary types.
+// 仅解析 SVIP3 定义的标量位置和长度限定字段，跳过未知 protobuf 字段，禁止实例化任意类型。
 export function fields(b: Buffer) {
   let p = 0,
     count = 0

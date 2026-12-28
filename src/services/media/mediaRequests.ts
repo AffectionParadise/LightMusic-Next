@@ -4,7 +4,7 @@ import { qqKey, qqNumber, verifyTrack, RecordingMismatch } from '../catalogue/qq
 import { kgCatalogue } from '../catalogue/kgCatalogue'
 import type { MediaQuality } from '../../shared/quality'
 
-// The Android tracker selects the requested rendition using the recording's original hash.
+// Android 跟踪服务按录音原始哈希选择请求的版本。
 export async function kgTracker(
   hash: string,
   quality: MediaQuality,
@@ -131,7 +131,7 @@ export async function qqVkey(id: string, name: string, signal: AbortSignal) {
   )
 }
 
-// Saved tracks may contain only the stable recording ID, or an expired link.
+// 已保存曲目可能只有稳定录音 ID 或失效链接。
 export async function radioTrack(id: string, signal: AbortSignal) {
   const { load } = await import('cheerio')
   const $ = load(await body('https://www.chatcyf.com/radio/', signal))

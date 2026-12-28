@@ -185,7 +185,7 @@ it.each([403, 429, 451, 200])(
     await expect(stream(t, null, signal())).rejects.toThrow()
     expect(mock).toHaveBeenCalledTimes(2)
     await expect(stream(t, null, signal(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-    // Downloads re-read the audio detail but cannot contact either CDN without a matching SID and size.
+    // 下载重新读取音频详情，但 SID 和大小不匹配时两个 CDN 均不得访问。
     expect(mock).toHaveBeenCalledTimes(3)
   }
 )

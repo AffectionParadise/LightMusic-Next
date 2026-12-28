@@ -6,8 +6,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright'
 
-// Pin the two Java originals. Check the actual rendered resource, never visit
-// a QR destination or send an image to a remote scanner.
+// 固定两份 Java 原始资源。检查实际渲染结果，禁止访问二维码目标或将图片提交远端识别。
 const posters = {
   weixin: '254dd3cda4ac3b7f56505b097029afd6a9f2f450e91ee3a476b0c451391ab891',
   alipay: '2646a9347bd43e2f5c9a15683de498e00f83ab74cd98f07522b23d58ed6e8cf7'

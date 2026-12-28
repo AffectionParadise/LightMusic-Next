@@ -29,12 +29,11 @@ import { validFillOrder } from '../../shared/fillOrder'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
-// Only migrate a complete saved library. An ordinary live settings patch
-// (for example the master toggle by itself) must never change the tuning.
+// 仅迁移完整的已保存曲库。常规实时设置补丁（如只切换总开关）不得改变调音。
 export function restorePreferences(prefs: Prefs, data: unknown) {
   update(prefs, data && typeof data === 'object' ? migrateShortcutPrefs(data) : data)
   if (!data || typeof data !== 'object' || 'viperReference' in data || !('viperEnabled' in data)) return
-  // Avoid a 6 dB dry jump or a new tonal balance on an existing active rack.
+  // 避免现有活动效果链出现 6 dB 干声突变或音色平衡变化。
   if (prefs.viperEnabled || prefs.viperVerb) prefs.viperReference = false
   else if (prefs.viperReference && 'viperDry' in data && typeof data.viperDry === 'number' && Number.isFinite(data.viperDry))
     prefs.viperDry /= 2
@@ -114,8 +113,7 @@ export function update(prefs: Prefs, data: unknown) {
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
     if (k === 'foliaAnalysis') {
-      // Keep the original boolean values for off/on. Unknown values must
-      // never grant permission to start an inference task.
+      // 保留原开关布尔值，未知值不得授权启动推理。
       if (typeof raw === 'boolean' || raw === 'cached') prefs.foliaAnalysis = raw
       continue
     }
@@ -133,8 +131,7 @@ export function update(prefs: Prefs, data: unknown) {
     }
     if (k === 'fillOrder' && !validFillOrder(raw)) continue
     if (!validPlayerChoice(k,raw) || !validRecording(k, raw)) continue
-    // The dedicated Folia configuration command allows 512 characters and
-    // 1000 requests. Use the same validated values when reading a library.
+    // Folia 专用配置命令允许 512 字符和 1000 次请求，读取曲库时使用相同的已校验值。
     if (k === 'foliaAiEndpoint' || k === 'foliaAiDailyLimit') {
       Reflect.set(prefs, k, raw)
       continue
@@ -289,7 +286,7 @@ export function update(prefs: Prefs, data: unknown) {
     Reflect.set(prefs, k, value)
   }
   prefs.firLatency = Math.max(0, Math.min(prefs.firLatency,prefs.taps.length-1))
-  // Older profiles stored Traditional Chinese in the script selector.
+  // 旧配置将繁体中文存于文字系统选择器。
   if (prefs.script === 'tw') {
     prefs.script = 'original'
     prefs.traditionalLyric = true

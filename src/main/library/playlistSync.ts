@@ -14,8 +14,7 @@ type Lib = Pick<Library,'s'|'data'|'save'>
 const keyOf = (item:PlaylistOrigin) => entityKey({...item,kind:'playlist'})
 const maxSongs = 10000
 
-// Restrict conversion to records the user already has. An album, artist and duration
-// must agree and the result must be unique. A title alone never confers access.
+// 仅转换用户已有记录。专辑、艺人和时长须一致且结果唯一，标题本身不赋予访问权限。
 function destination(lib:Lib, origin:PlaylistOrigin) {
   if (origin.target === origin.source) return (song:Local) => song
   const bins = new Map<number, Local[]>()
@@ -73,7 +72,7 @@ async function collect(read: ReadPage,origin: PlaylistOrigin, signal: AbortSigna
       if(tracks.has(t.id)) duplicates++
       else tracks.set(t.id,t)
     }
-    // A declared total counts positions, including repeated recordings.
+    // 声明总数按位置计数，包含重复录音。
     const more = batch.more ?? (total!=null && seen<total)
     if (!more || (total!=null && seen>=total && total>0)) {
       if (total!=null && total>seen) dropped+=total-seen

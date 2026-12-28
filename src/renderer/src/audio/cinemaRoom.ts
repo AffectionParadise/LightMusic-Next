@@ -1,7 +1,6 @@
 import type { Reflections } from '../../../folia/earlyReflections'
 
-// A scene may describe only short, passive echoes. Enforce the bounds in
-// the player even when the renderer sends a malformed or stale message.
+// 场景只允许短暂被动回声。播放器即使收到畸形或过期消息也要限制范围。
 export function validReflections(value:unknown):value is Reflections {
   return Array.isArray(value) && value.length===2 && value.every(row=>
     Array.isArray(row) && row.length>0 && row.length<=24 && row.every(tap=>

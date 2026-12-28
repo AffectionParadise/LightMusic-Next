@@ -307,7 +307,7 @@ try {
     await band.hover()
     await band.press('ArrowUp')
     assert.equal(await page.locator('.eq .hot').count(), 1)
-    // Jump across the window edge. No pointermove or blur is delivered to the app.
+    // 直接跳出窗口边缘，应用不会收到 pointermove 或 blur。
     const departure = await page.evaluateHandle(() => {
       const trace = []
       const controller = new AbortController()

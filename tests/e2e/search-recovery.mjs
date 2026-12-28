@@ -1,5 +1,4 @@
-// Opt in with an isolated Electron build. Keep the real renderer, IPC,
-// network and source handlers. Intercept only the OS browser launch.
+// 在隔离 Electron 构建上按需启用。保留真实渲染进程、IPC、网络和来源逻辑，只拦截系统浏览器启动。
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -112,8 +111,7 @@ try {
           n
         )
       else await w.waitForTimeout(350)
-      // A 30-row network page can straddle the configured 50-row render batch.
-      // Scroll through the next batch as well before comparing resource IDs.
+      // 每页 30 行可能跨越配置的 50 行渲染批次。再滚过下一批后才比对资源 ID。
       const fetched = await loaded()
       const rows = scroll.locator('.tile,.resource-song')
       if ((await rows.count()) < fetched) {

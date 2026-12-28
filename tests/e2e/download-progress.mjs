@@ -1,4 +1,4 @@
-// Local zero-filled streams only. No media or network connection is required.
+// 只用本地全零流，无需媒体文件或网络。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

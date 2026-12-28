@@ -36,12 +36,11 @@ export type MediaRequest = {
   pin: number
   revision: number
   time?: number
-  /** Local continuation for a fresh poll. Never sent to the Windows helper. */
+  /** 仅供下次本地轮询延续使用，不发送至 Windows 辅助进程。 */
   verified?: () => void
 }
 
-// One hidden helper for the lifetime of the connection. One request in flight,
-// with a bounded queue for clicks during a poll. Only numbers and verbs cross stdin.
+// 每个连接保持一个隐藏辅助进程。一次只处理一个请求，轮询期间点击进入限长队列。标准输入仅传数字和操作名。
 export function windowsMedia(receive: (report?: MediaReport) => void) {
   const child = spawn(
     join(
@@ -113,14 +112,13 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
       if (++failures >= 3) return fail()
     }
     buffer = ''
-    // A → B → A can finish while the first A poll is still reading artwork.
+    // 首次轮询 A 仍在读封面时，A → B → A 可能已完成。
     if (!sent || sent.generation !== generation) return write()
     if (report) {
       const current = report.track
       if (sent.action === 'seek' && report.accepted && current?.revision === sent.revision)
         report.acceptedSeek = sent.time
-      // The command reply describes the song BEFORE the skip. PotPlayer may
-      // still publish those same credits on the first successful follow-up.
+      // 命令回复描述切歌前的歌曲，PotPlayer 首次后续请求成功时仍可能返回相同署名。
       if (skip(sent) && report.accepted && current?.revision === sent.revision) {
         skipping = { id: current.id, revision: current.revision, until: Date.now() + 2000 }
         verify = undefined
@@ -130,8 +128,7 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
           queue.length = 0
           skipping = undefined
         } else if (current.revision !== revision) {
-          // Only relative skips can follow a confirmed transition on the same
-          // player. Seeks, toggles and artist clicks belong to one revision.
+          // 仅相对切歌可跟随同一播放器已确认的切换，跳转、开关和艺人点击均绑定单一版本。
           for (let i = queue.length - 1; i >= 0; i--) {
             const request = queue[i]
             if (skip(request) && request.revision === revision) request.revision = current.revision
@@ -140,7 +137,7 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
           skipping = undefined
         }
       }
-      // A zero-duration reset or new art can precede the title by one poll.
+      // 时长归零或新封面可能比标题早一次轮询。
       if (!skipping) receive(report)
       if (!closed && sent.generation === generation && report.track?.revision === sent.revision)
         sent.verified?.()

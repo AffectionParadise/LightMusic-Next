@@ -18,8 +18,7 @@ function numericIssue(input: HTMLInputElement, en: boolean) {
 }
 type Issues = Record<string, string>
 
-// The browser still parses numeric input. Keep the same bounds on both submit
-// paths, including controls inside a collapsed set of filters.
+// 浏览器仍解析数字输入。两种提交路径使用相同范围，包含已折叠筛选中的控件。
 export function useMusicValidation(en: boolean) {
   const [issues, setIssues] = useState<Issues>({})
   function clear(key?: string) {

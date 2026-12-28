@@ -51,7 +51,7 @@ export function verifyTrack(track: Row, id: string, known?: unknown) {
   return track
 }
 
-// Only share pending lookups with the same cancellation lifetime.
+// 仅共享取消时机相同的进行中查询。
 const pending = new WeakMap<AbortSignal, Map<string, Promise<Row>>>()
 export async function qqDetail(id: string, signal: AbortSignal, known?: unknown) {
   signal.throwIfAborted()
@@ -104,7 +104,7 @@ export async function qqBatch(
   return found
 }
 
-// Missing rows are normal. Never zip a partial response with the user's queue.
+// 缺行属于正常情况，禁止按位置将部分响应与用户队列配对。
 export async function enrich(songs: Local[], signal: AbortSignal) {
   signal.throwIfAborted()
   const budget = AbortSignal.any([signal, AbortSignal.timeout(2500)])

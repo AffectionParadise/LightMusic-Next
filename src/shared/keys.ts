@@ -17,8 +17,7 @@ export const bindings = Object.keys(shortcuts) as Binding[]
 export function chord(
   e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'> & { code?: string }
 ) {
-  // Option-modified letters, shifted digits and non-Latin layouts can report
-  // a symbol instead of the accelerator's letter or digit.
+  // Option 加字母、Shift 加数字和非拉丁布局可能上报符号，无法直接取得快捷键的字母或数字。
   if ((e.key === ' ' || e.code === 'Space') && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey)
     return 'Alt+Space'
   const typed = e.key.length === 1 ? e.key.toUpperCase() : e.key
@@ -33,8 +32,7 @@ export function chord(
     .filter(Boolean)
     .join('+')
 }
-// Chromium may send VK_PROCESSKEY on the first or last IME keystroke
-// before/after the DOM composition session.
+// 在 DOM 输入法组合会话开始前或结束后，Chromium 可能对首个或末个按键发送 VK_PROCESSKEY。
 export function compositionKey(e: KeyboardEvent) {
   return e.isComposing || e.keyCode === 229
 }
@@ -52,16 +50,14 @@ export function editingShortcut(e: KeyboardEvent) {
     )
 }
 
-// Exiting overlays remain mounted for the fade. Their inert ancestor has
-// already returned focus, so only an interactive layer can own the keyboard.
+// 退场浮层为淡出而保持挂载，其 inert 祖先已归还焦点，仅交互层可接管键盘。
 type ShortcutOwner = 'recordings' | 'zoom'
 export function shortcutOverlayOpen(owner?: ShortcutOwner) {
   const overlay = ':is(dialog[open], .popup-menu, .backdrop, .comment-panel, select:open):not([inert], [inert] *)'
   if (owner === 'zoom') {
     return !!document.querySelector(overlay + ':not(.settings:has(.pref-page[data-page="desktop"]))')
   }
-  // The recorder shortcuts also switch/close the monitor and open it from
-  // its settings page. Other dialogs and native pickers still own their keys.
+  // 录制快捷键也可切换或关闭监视器，或从设置页打开它。其他弹窗和原生选择器保留按键处理权。
   return !!document.querySelector(
     owner === 'recordings'
       ? overlay + ':not(.dev-overlay, .settings:has(.pref-page[data-page="developer"]))'

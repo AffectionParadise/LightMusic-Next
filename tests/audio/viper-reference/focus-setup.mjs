@@ -1,6 +1,5 @@
-// From a fresh measurement directory holding reference.so. Each folder
-// uses an isolated Android instance, the same input and the same parameters
-// for each local variant. The original binary remains outside the repo.
+// 从仅含 reference.so 的新测量目录运行。各目录独享 Android 实例，本地各变体共用输入与参数，
+// 原始二进制留在仓库外。
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'

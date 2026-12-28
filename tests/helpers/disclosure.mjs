@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Compare the full layout, not just the arrow animation. Sampling a paused
-// transition is deterministic even when CI drops frames.
+// 比较完整布局，包含箭头动画。即使持续集成丢帧，采样暂停的过渡也能得到确定结果。
 export async function checkDisclosure(root, trigger, target = '') {
   const samples = await root.evaluate(
     async (el, { trigger, target }) => {
@@ -50,8 +49,7 @@ export async function checkDisclosure(root, trigger, target = '') {
           resize.pause()
           resize.currentTime = resize.effect.getTiming().duration * 0.4
         }
-        // Chromium does not expose transitions inside the native details slot.
-        // Sample it once layout starts changing, which can take several frames.
+        // Chromium 不暴露原生 details 插槽内的过渡，须等布局开始变化再采样，可能需要数帧。
         const deadline = performance.now() + 350
         do {
           await frame()

@@ -1,4 +1,4 @@
-// Run after npm run build. Suspend only the muted player's Web Audio graph.
+// 在 npm run build 后运行，只暂停静音播放器的 Web Audio 图。
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -69,7 +69,7 @@ try {
     () => window.outputContext && +document.querySelector('#audio-system').dataset.clock > 0.45
   )
   await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
-  // This test reads the upcoming subtitle, which is optional and off by default.
+  // 本例读取即将显示的字幕，该功能可选且默认关闭。
   const display = await w.evaluate(async () => (await window.light.initial()).prefs.foliaDisplay)
   await send({ type: 'settings', patch: { style: 'sonnet', foliaDisplay: { ...display, upcoming: true } } })
   const stage = w.frameLocator('iframe.folia').locator('#stage')
@@ -81,8 +81,7 @@ try {
     await ctx.suspend()
   })
 
-  // Sonnet shows upcoming lines. At 9.98 s the 10 s line must not alternate
-  // with the 12 s line as identical clock packets arrive every 40 ms.
+  // Sonnet 会显示后续行。在 9.98 秒时每隔 40 毫秒收到相同时钟包，10 秒与 12 秒两行不得交替闪动。
   const seek = (time) => send({ type: 'seek', time, session })
   const boundary = async () => {
     await seek(9.98)
@@ -110,8 +109,7 @@ try {
   }
   await boundary()
 
-  // Read only timestamps on the real renderer port. The first packet after
-  // pointer release must not revert to the position from before the drag.
+  // 只读真实渲染端口时间戳。松开指针后的首包不得退回拖动前的位置。
   const bar = await w.locator('.progress input[type=range]').first().boundingBox()
   await w.mouse.move(bar.x + bar.width * 0.2, bar.y + bar.height / 2)
   await w.mouse.down()
@@ -136,7 +134,7 @@ try {
   )
   await boundary()
 
-  // A small seek within the old acknowledgement tolerance crosses the same line.
+  // 在旧应答容差内小幅跳转也会跨过同一行。
   await w.locator('.progress .exact-readout:visible').first().click()
   const position = w.locator('.progress .exact-value input:visible').first()
   await position.fill('10.18')

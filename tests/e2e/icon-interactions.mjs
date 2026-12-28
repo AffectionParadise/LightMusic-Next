@@ -53,9 +53,8 @@ try {
   await palette.screenshot({ path: join(out, 'commands.png'), animations: 'disabled' })
   const count = await options.count()
   assert.ok(count > 0)
-  // Use physical down/up on the glyph. Intercept the resulting click only during the
-  // hit-test sweep. Never run arbitrary commands (quit, delete, system integration).
-  // Individual safe actions are executed and checked after the listener is removed.
+  // 在字形上实际按下和释放，仅在命中扫描时拦截点击。禁止随意执行退出、删除或系统集成命令。
+  // 移除监听后分别执行和核对安全操作。
   const probe = await palette.evaluateHandle((dialog) => {
     let target
     const observe = (e) => {
@@ -292,7 +291,7 @@ try {
   assert.equal(await button('取消静音').getAttribute('aria-pressed'), 'true')
   await measure(button('取消静音'), 'unmute')
   assert.equal(await button('静音').getAttribute('aria-pressed'), 'false')
-  // The dock shows the current volume state. The palette describes the action it will perform.
+  // 停靠栏显示当前音量状态，命令面板描述即将执行的操作。
   await button('静音').click()
   await button('取消静音').waitFor()
   await button('主菜单').click()

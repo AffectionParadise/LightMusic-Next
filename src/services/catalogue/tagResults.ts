@@ -1,7 +1,6 @@
 import { asRows, type Results, type Row } from './catalogue'
 
-// These providers ignore offset or refresh the entire selection on every request.
-// Keep one short-lived snapshot per fixed list, never per user-supplied term.
+// 这些来源忽略偏移量或每次刷新全部内容，仅按固定列表短暂缓存快照，禁止按用户输入词缓存。
 const snapshots = new Map<string, { at: number; rows: Row[] }>()
 export const clearFeedRows = () => snapshots.clear()
 export async function feedRows(
@@ -26,8 +25,7 @@ export const localPage = (result: Results, total: number, page: number): Results
   more: page * 30 < total
 })
 
-// Java may map a label to several backing lists. Preserve the order of each list;
-// a failed sibling must not discard the successful results or substitute a default feed.
+// Java 可将同一标签映射到多个列表。各列表保持原序，部分失败时保留成功结果，避免用默认流替代。
 export async function combineTagged(jobs: Promise<Results>[], signal: AbortSignal): Promise<Results> {
   if (!jobs.length) throw Error('schema unknown tag')
   if (jobs.length === 1) return jobs[0]

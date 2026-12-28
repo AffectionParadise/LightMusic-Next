@@ -7,8 +7,7 @@ import { readHistoryPages, type HistorySnapshot } from '../../../../core/history
 import { api } from '../../audio/audio'
 
 const empty = createHistoryIndex(localDay()).finish()
-// A trip to a report may reuse the previous pages after verifying the head.
-// A weak reference lets the browser reclaim the index as soon as the page closes.
+// 从报告返回时核实列表头后可复用旧页。弱引用允许页面关闭后立即回收索引。
 let cache: WeakRef<HistorySnapshot> | undefined
 export function sourceName(id: string, en: boolean) {
   if (!id || id === 'local') return en ? 'Local' : '本地'

@@ -34,7 +34,7 @@ const tracks = JSON.parse(
 )
 if (tracks[0]?.cues[0]?.end !== 2.4) throw Error('Caption engine smoke test failed')
 const packages = process.env.NUGET_PACKAGES || join(homedir(), '.nuget', 'packages')
-// Explicitly stage the native bitmap renderer even after an incremental publish.
+// 增量发布后也要显式放入原生位图渲染器。
 const suffix = { win: 'win32', osx: 'macos', linux: 'linux.nodependencies' }[os]
 const library = { win: 'libSkiaSharp.dll', osx: 'libSkiaSharp.dylib', linux: 'libSkiaSharp.so' }[os]
 const native = join(packages, 'skiasharp.nativeassets.' + suffix, '3.119.4')

@@ -16,8 +16,7 @@ async function identify(path: string): Promise<FileIdentity | undefined> {
   if (stat?.isFile() && stat.size > 0) return { path, size: stat.size, mtime: stat.mtimeMs }
 }
 
-// Only the main process sees file paths. The volatile capability is replaced
-// on each choice, and a changed or missing file must be selected again.
+// 仅主进程可见路径。每次选择均替换临时访问凭证，文件变更或丢失须重新选择。
 export class BackgroundVideo {
   private selected?: FileIdentity
   private id = ''

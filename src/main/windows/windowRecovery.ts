@@ -6,8 +6,7 @@ let locked = false
 let sleeping = false
 export const desktopPaused = () => locked || sleeping
 
-// These are independent OS states. A window created during a lock must
-// inherit the existing state, even when suspend and unlock arrive out of order.
+// 这些系统状态彼此独立。锁屏时创建的窗口须继承已有状态，即使挂起和解锁事件乱序到达。
 function update(lock: boolean, sleep: boolean) {
   const wasPaused = desktopPaused()
   locked = lock
@@ -43,8 +42,7 @@ export function watchDesktopPower(observer: Subscriber) {
 
 export const usableDisplay = ({ workArea }: Display) => workArea.width > 0 && workArea.height > 0
 
-// Coalesce changes and repeat once after the OS finishes repositioning
-// windows. A deliberate drag cancels the pending correction.
+// 合并变化，系统完成窗口重排后再执行一次。主动拖动取消待处理的校正。
 export function watchWindowDisplays(
   win: BrowserWindow,
   hold: () => void,
@@ -74,8 +72,7 @@ export function watchWindowDisplays(
     hold()
   }
   function changed() {
-    // Metrics from the lock screen must not replace the pre-lock snapshot.
-    // Do not let a continuous stream of DPI notifications starve the first pass.
+    // 锁屏指标不得覆盖锁屏前快照，持续的 DPI 通知也不能无限推迟首轮处理。
     if (desktopPaused() || firstPending) return
     pause()
     firstPending = true

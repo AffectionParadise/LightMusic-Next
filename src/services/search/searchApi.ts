@@ -4,7 +4,7 @@ import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { body, clean, json, obj, responseBytes, rowsOf } from '../media/remote'
 
 const md5 = (s: string) => createHash('md5').update(s).digest('hex')
-// Java's BiReqBuilder derives the query signature from the current public navigation response.
+// 沿用 Java 的 BiReqBuilder，根据当前公开导航响应生成查询签名。
 export async function biliSearch(term: string, kind: 'user' | 'mv', page: number, signal: AbortSignal) {
   return biliSigned(
     'web-interface/wbi/search/type',
@@ -83,7 +83,7 @@ export async function programCategories(signal: AbortSignal) {
   return ids
 }
 
-// Use the public app/version fields of QsReqBuilder, without persistent device identifiers.
+// 沿用 QsReqBuilder 的公开应用及版本字段，省略持久设备标识。
 export function sodaSearchUrl(kind: string, term: string, page: number) {
   const params = new URLSearchParams({
     q: term,
@@ -110,7 +110,7 @@ export function sodaSearchUrl(kind: string, term: string, page: number) {
 }
 
 export function kuwoSongs(word: string, page: number) {
-  // Omitting vermerge, cluster or strategy changes both ranking and the returned versions.
+  // 省略 vermerge、cluster 或 strategy 会同时改变排名和返回版本。
   return (
     'https://search.kuwo.cn/r.s?' +
     new URLSearchParams({
@@ -135,16 +135,14 @@ export function kuwoSongs(word: string, page: number) {
   )
 }
 
-// The system transport follows the desktop proxy and DNS configuration. Use
-// it only for a temporary transport error, never to retry an authorization
-// failure, rate limit, certificate error, cancellation or a valid empty page.
+// 系统传输沿用桌面代理和 DNS 配置。仅临时传输故障可重试，授权失败、限流、证书错误、取消或有效空页均除外。
 type SearchFetch = (url: string, init: RequestInit) => Promise<Response>
 let desktopSearch: SearchFetch | undefined
 export function setDesktopSearchTransport(transport?: SearchFetch) {
   desktopSearch = transport
 }
 
-// The resource endpoint caps each batch at 20. Keep the 30-row windows of cloudsearch.
+// 资源接口每批最多 20 项，保留 cloudsearch 的 30 行窗口。
 export async function ncLyricPage(term: string, page: number, signal: AbortSignal) {
   const start = (page - 1) * 30
   const songs = new Map<string, Record<string, unknown>>()
@@ -192,7 +190,7 @@ export async function ncSearch(term: string, type: number, page: number, signal:
     signal.throwIfAborted()
     if (!canRetry(error, signal)) throw error
     if (type === 1006) return obj(await ncLyricPage(term, page, signal))
-    // The public web endpoint does not implement MV or short video search.
+    // 公开网页接口未实现 MV 或短视频搜索。
     if (type === 1004 || type === 1014) {
       if (!desktopSearch) throw error
       return cloudSearch(4500, desktopSearch)
@@ -277,7 +275,7 @@ export async function miguSearch(term: string, kind: string, page: number, signa
   return obj(json((await responseBytes(r)).toString('utf8')))
 }
 
-// Same desktop request signature as QqCrypto.zzcSign in the Java client.
+// 采用 Java 客户端 QqCrypto.zzcSign 的桌面请求签名。
 function qqSearchSignature(payload: string) {
   const digest = createHash('sha1').update(payload).digest()
   const hex = digest.toString('hex')

@@ -38,22 +38,19 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     queueLength = 0,
     keyboard = false,
     offset: number | undefined
-  // Keep logical animation frames separate from the OS bounds, which Windows
-  // rounds outwards at fractional scale factors and uses in move/resize events.
+  // 逻辑动画帧与系统边界分开维护。分数缩放时 Windows 对边界向外舍入，并在移动和缩放事件中使用该值。
   let requested = base,
     known = base,
     applying = false,
     userWidth: number | undefined,
     settle: NodeJS.Timeout | undefined,
     motion: NodeJS.Timeout | undefined
-  // On Windows a growing HWND can expose its unpainted bottom edge between
-  // Chromium frames. Keep the backing window still and reveal its region.
+  // Windows 下 HWND 增高时，Chromium 帧间可能露出未绘制的底边。保持底层窗口静止，逐步显示其区域。
   let backing: Rect | undefined
   let revision = 0
   let repaint: number | undefined
   let pending: { start: () => void; timeout: NodeJS.Timeout } | undefined
-  // Chromium paints the antialiased transparent edge. Opaque windows
-  // rely on the native region for both the outline and hit testing.
+  // 透明边缘由 Chromium 抗锯齿绘制，不透明窗口的轮廓与命中检测均依赖原生区域。
   const opaque = surface?.transparent === false
   const roundClient = surface && clientCorners(w, surface.transparent ? 'transparentMini' : 'mini')
   const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
@@ -75,8 +72,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
   }
   if (nativeCorners || roundClient) {
-    // SetWindowRgn sends synchronous position notifications. Let Windows
-    // finish the current sizing message before updating the hit region.
+    // SetWindowRgn 同步发送位置通知，等 Windows 处理完当前缩放消息再更新命中区域。
     let refresh: NodeJS.Immediate | undefined
     const update = () => {
       if (applying || refresh) return
@@ -99,8 +95,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (!opaque) w.setShape([])
     backing = undefined
     syncCorners(true)
-    // Request a fresh frame after swapping the cropped surface for its
-    // final size, even if the player is paused and has no other invalidation.
+    // 裁剪画面切到最终尺寸后主动请求新帧，即使播放器暂停且没有其他重绘触发条件。
     if (surface) {
       repaint = ++revision
       w.webContents.send('mini-frame', repaint)
@@ -120,8 +115,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (offset) b = { ...b, y: b.y + offset }
     known = w.getBounds()
     if (equal(known, b)) return
-    // Some platforms report a rounded resize inside setBounds. It is not
-    // a user drag and must not cancel the current animation.
+    // 部分平台在 setBounds 内报告舍入后的尺寸变化，不能当作用户拖动并取消当前动画。
     applying = true
     try {
       w.setBounds(b)
@@ -130,12 +124,10 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       applying = false
     }
   }
-  // Apply transient switch offsets to the logical bounds only, so the dock
-  // position and the saved width never accumulate display rounding.
+  // 临时切换偏移仅作用于逻辑边界，防止停靠位置和已存宽度累积屏幕舍入误差。
   function shift(dy?: number) {
     if (w.isDestroyed()) return
-    // Even an instant handoff calls shift() at completion. Some shells
-    // accept show() during a display change without actually showing a window.
+    // 即使瞬时交接也会在完成时调用 shift()。屏幕变化期间部分系统接受 show() 却未实际显示窗口。
     if (dy === undefined && !w.isVisible() && !w.isMinimized() && surface?.active?.()) recovery?.changed()
     if (offset === dy) return
     offset = dy
@@ -145,7 +137,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (dy === undefined) verify()
   }
   function constrain(height: number) {
-    // Windows may resize synchronously while applying a smaller maximum.
+    // Windows 应用更小上限时可能同步改变尺寸。
     applying = true
     try {
       w.setMaximumSize(640, height)
@@ -155,12 +147,11 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }
   function move(b: Rect) {
     if (w.isDestroyed()) return
-    // Whole-pixel snapping can produce identical consecutive frames.
+    // 整像素吸附可使相邻帧相同。
     if (resize.active() && equal(requested, b)) return
     requested = b
     if (backing && resize.active()) return clip(b)
-    // Apply the final constraint before positioning the frame. Changing it
-    // afterwards can leave an extra physical pixel at the bottom on Windows.
+    // 定位前先应用最终约束，Windows 下事后更改可能在底部多留一个物理像素。
     const atRest = !resize.active() || (!menu && b.height === base.height)
     if (atRest && w.getMaximumSize()[1] !== b.height) constrain(b.height)
     place(b)
@@ -196,26 +187,24 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       clearClip()
       return start()
     }
-    // Reversals start at the visible edge, even if the full surface is larger.
+    // 反向从可见边缘开始，即使完整画面更大。
     backing ??= requested
     if (target.height <= backing.height && !pending) return start()
     resize.stop()
     cancelPending()
     clip(requested)
-    // A second request may arrive before the first compositor acknowledgement.
-    // Never shrink the underlying surface past the currently visible edge.
+    // 第二次请求可能早于首次合成确认，底层画面不能缩至当前可见边缘以内。
     if (target.height > backing.height) {
       backing = target
       place(backing)
     }
-    // A hidden or stalled renderer may not schedule another animation frame.
+    // 隐藏或停滞的渲染端可能不再调度下一动画帧。
     pending = { start, timeout: setTimeout(start, 120) }
     w.webContents.send('mini-frame', ++revision)
   }
   function panel(value: MiniPanel | null, count = 0) {
     if (w.isDestroyed()) return
-    // A click may arrive before the final native move/resize has settled.
-    // Capture that frame with the previous drawer orientation still intact.
+    // 点击可能早于原生移动或缩放稳定，须在抽屉仍沿用旧方向时记录该帧。
     if (settle && w.isVisible() && !w.isMinimized() && !acceptBounds()) return
     queueLength = count
     menu = value
@@ -237,8 +226,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     base = miniBounds(monitor.workArea, rect, prefs())
     layout(animate)
   }
-  // Remember the last chosen screen across a temporary disconnect. The
-  // fallback is a safe landing place, not a new user-selected position.
+  // 临时断连时记住最后选定的屏幕，备用屏幕只供安全安置，不视作新选择。
   let detached: { monitor: typeof monitor; base: Rect } | undefined
   function hold() {
     cancelCheck()
@@ -282,9 +270,8 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     reset(rect, false)
     verify()
   }
-  // A visible HWND can still be off-screen or have an empty compositor
-  // surface. Inspect only a small alpha sample after the switch, never on
-  // playback ticks. Discard replies from a prior show or a new drag.
+  // 可见 HWND 仍可能在屏幕外或合成表面为空。仅切换后抽取少量透明度样本，不随播放计时检查。
+  // 再次显示或开始拖动时丢弃旧回复。
   let check: NodeJS.Timeout | undefined
   let generation = 0
   function cancelCheck() {
@@ -302,8 +289,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       if (token !== generation) return
       check = undefined
       if (!ready()) return
-      // On fractional DPI Windows can round the invisible resize margins
-      // outward a second time. Verify the painted client, not those margins.
+      // 分数 DPI 下 Windows 可能再次向外舍入不可见缩放边距，应核对已绘制的客户区。
       const bounds = w.getContentBounds?.() ?? w.getBounds()
       const displays = screen.getAllDisplays()
       if (!displays.some(miniDisplayReady)) return recovery?.changed()
@@ -311,8 +297,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
         Math.abs(bounds.width - requested.width) <= 2 && Math.abs(bounds.height - requested.height) <= 2
       let ok = placed
       if (ok && surface.transparent) {
-        // A graphics driver reset can leave a readback pending indefinitely.
-        // Cancel this generation before replacing the backing window.
+        // 显卡驱动重置可能使回读无限等待，替换底层窗口前取消本轮任务。
         check = setTimeout(() => {
           if (token !== generation) return
           check = undefined
@@ -345,8 +330,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     clearTimeout(settle)
     settle = undefined
     const bounds = w.getBounds()
-    // Only the width is user-resizable. Outward rounding of the HWND
-    // height must not push an upward-opening strip down a DIP on each drag.
+    // 用户仅可调整宽度。HWND 高度向外舍入不能让向上展开的条带每次拖动都下移 1 DIP。
     const drawer = above ? requested.height - base.height : 0
     const rect = { ...bounds, y: bounds.y + drawer, height: base.height }
     const display = screen.getDisplayMatching(rect)
@@ -356,8 +340,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       return false
     }
     detached = undefined
-    // Prefer an explicit resize over a transient width reported during
-    // WM_DPICHANGED. A move on its own must preserve the saved logical width.
+    // 明确缩放优先于 WM_DPICHANGED 期间的暂时宽度。单独移动须保留已存逻辑宽度。
     if (userWidth !== undefined) rect.width = userWidth
     else if (display.scaleFactor !== monitor.scaleFactor || Math.abs(rect.width - known.width) <= 2)
       rect.width = prefs().miniWidth
@@ -374,8 +357,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     cancelCheck()
     stop()
     resize.stop()
-    // A drag can interrupt the wait for a compositor frame. Keep the visible
-    // crop until layout commits the new width, rather than flashing the whole drawer.
+    // 拖动可能中断等待合成帧。布局提交新宽度前保留可见裁剪区，避免整个抽屉闪现。
     if (backing) {
       cancelPending()
       clip({ ...requested, width: w.getBounds().width })
@@ -429,8 +411,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
     const cursor = screen.getCursorScreenPoint()
     const visible = w.getContentBounds?.() ?? w.getBounds()
-    // The shell can move a tucked window back onto its work area without
-    // sending a user move or changing the monitor. Repair only that snap-back.
+    // 系统可能在无用户移动事件且屏幕未变时将收起的窗口移回工作区，仅修复这种回弹。
     if (progress === 1 && Math.abs(visible.x - base.x) <= 2 && Math.abs(visible.y - base.y) <= 2 &&
         !equal(known, w.getBounds())) {
       move(requested)
@@ -450,7 +431,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (screen.getAllDisplays().some((d) => d.id !== current.id && intersects(hidden, d.bounds))) return
     slide(1)
   }, 80)
-  // A deliberate drag takes priority over the delayed OS restore pass.
+  // 用户主动拖动优先于延迟的系统恢复操作。
   const userMove = () => {
     if (applying || recovery?.paused()) return
     recovery?.cancel()
@@ -497,8 +478,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   })
   const reveal = () => surface ? relocate() : reset()
   w.on('show', reveal)
-  // A minimized or edge-hidden window can be restored onto a different work
-  // area without a show event. Reveal the strip before restarting auto-hide.
+  // 最小化或贴边隐藏的窗口可能在另一工作区恢复且不触发显示事件。先露出条带再恢复自动隐藏。
   w.on('restore', reveal)
   w.once('closed', () => {
     cancelCheck()

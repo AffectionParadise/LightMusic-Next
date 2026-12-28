@@ -1,4 +1,4 @@
-// Only request the beginning of the file. Never persist service links, IDs or media.
+// 只请求文件开头，不保存服务链接、ID 或媒体。
 export async function sampleTracks({
   items,
   source,

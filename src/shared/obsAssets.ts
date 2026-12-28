@@ -1,4 +1,4 @@
-// Folia 0.8.6 OBS custom properties. See third-party/folia/README.md.
+// Folia 0.8.6 的 OBS 自定义属性，见 third-party/folia/README.md。
 export const obsSlots={
   background:'--folia-obs-custom-bg',
   portrait:'--folia-obs-custom-portrait',
@@ -24,7 +24,7 @@ export function createObsCss(images:ObsImages,limit=cssLimit) {
   }))
   if(!items.length)return
   let flattened=0
-  // The final payload includes the outer base64 encoding of each pack, not just image bytes.
+  // 最终数据量包括每包外层 Base64 编码的开销，不能只统计图片字节。
   const shrink=(raw:typeof items)=>{
     const item=raw.sort((a,b)=>b.url.length-a.url.length)[0]
     if(!item)throw Error('size')
@@ -49,7 +49,7 @@ export function createObsCss(images:ObsImages,limit=cssLimit) {
   }
 }
 
-// Ignore malformed properties independently. Never resolve user-provided URLs or paths.
+// 逐项忽略异常属性，禁止解析用户提供的网址或路径。
 export function readObsCss(style:Pick<CSSStyleDeclaration,'getPropertyValue'>) {
   let remaining=cssLimit
   const read=(slot:ObsSlot)=>{

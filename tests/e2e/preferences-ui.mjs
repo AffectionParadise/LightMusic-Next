@@ -61,7 +61,7 @@ try {
         })
       }
       if (u.hostname === 'cdn.kugou.com') {
-        // Empty MPEG-1 Layer III frames at 44.1 kHz and 128 kbps.
+        // 44.1 kHz、128 kbps 的 MPEG-1 Layer III 空帧。
         const bytes = Buffer.alloc(417 * 160)
         for (let i = 0; i < 160; i++) bytes.writeUInt32BE(0xfffb9000, i * 417)
         return new Response(bytes, {

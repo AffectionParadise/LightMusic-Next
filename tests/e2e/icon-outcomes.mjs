@@ -85,7 +85,7 @@ try {
   assert.equal((await read()).prefs.volume, 0.35)
   console.log('PASS selection, inversion, clear, mute and parameter entry')
 
-  // Keep the first native save request pending. No system dialog or user file is involved.
+  // 挂起首个原生保存请求，不涉及系统对话框或用户文件。
   await app.evaluate(({ dialog }, file) => {
     globalThis.saves = 0
     dialog.showSaveDialog = () => {

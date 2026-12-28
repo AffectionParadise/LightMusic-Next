@@ -77,8 +77,7 @@ try {
   assert.equal((await read()).wallpaperEnabled, false)
   assert.ok((await read()).windowing.displays.length)
   if (process.platform === 'win32') {
-    // Minimized Chromium windows can report a 0 × 0 client area and restore
-    // without a resize. Let pending resize handlers run on both sides.
+    // Chromium 窗口最小化后客户区可能为零，恢复时又不触发 resize。前后都让待处理的尺寸事件执行完。
     await resize(1110, 790)
     for (const scale of [100, 125, 80]) {
       const prefs = scale === 100 ? { uiZoomEnabled: false } : { uiZoomEnabled: true, uiZoomStep: scale }
@@ -95,8 +94,7 @@ try {
       assert.ok(near((await native()).zoom, scale / 100), 'Restoring changed ' + scale + '% zoom')
       assert.equal((await read()).windowing.zoom, scale)
     }
-    // A change made while minimized must be picked up on restore even if the
-    // restored window has exactly the same size as before.
+    // 即使恢复后尺寸不变，也须应用最小化期间的修改。
     await send({ type: 'min' })
     await until(async () => (await native()).minimized)
     await patch({ uiZoomEnabled: false })
@@ -168,7 +166,7 @@ try {
     assert.equal(await stage.evaluate(() => typeof window.light.send), 'undefined')
     assert.equal((await native('wallpaper')).focus, false)
     if (process.platform === 'win32') {
-      // WorkerW positions the outer rect. Any non-client frame would leave bare desktop.
+      // WorkerW 按外框定位，非客户区边框会使桌面露出。
       const bounds = await app.evaluate(({ BrowserWindow, screen }) => {
         const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#wallpaper'))
         const outer = w.getBounds()
@@ -182,7 +180,7 @@ try {
     await until(
       async () => (await read()).windowing.wallpaper === 'hidden' && !(await native('wallpaper')).visible
     )
-    // Local silence and synchronized lyrics exercise the real clock and Folia iframe offline.
+    // 用本地静音音轨和同步歌词离线验证真实时钟及 Folia 内嵌页。
     const file = join(profile, '晚风.wav')
     const allStyles = process.argv.includes('--styles')
     const wav = Buffer.alloc(44 + 16000 * (allStyles ? 300 : 30))

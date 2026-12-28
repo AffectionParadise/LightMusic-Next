@@ -16,8 +16,7 @@ export const maxBindings = 32
 export const routeKey = (s: Pick<State, 'prefs' | 'deviceMissing' | 'outputFallback'>) =>
   outputPreference(s.prefs) + (s.outputFallback ? '/fallback' : s.deviceMissing ? '/missing' : '/normal')
 
-// Resolve the default alias to its concrete Chromium sink. Group IDs can
-// change on a reload, so use them only to join entries in this enumeration.
+// 将默认别名解析到具体 Chromium 输出端。分组 ID 可能在重载后改变，仅用于本次枚举内关联。
 export function browserEndpoint(
   devices: Pick<MediaDeviceInfo, 'deviceId' | 'groupId' | 'label'>[],
   selected: string

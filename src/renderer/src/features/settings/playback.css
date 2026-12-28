@@ -36,7 +36,7 @@
   gap: 4px;
   overflow-wrap: anywhere;
 }
-/* Keep both route actions together when the device name needs its own row. */
+/* 设备名单独占行时两项路由操作保持在一起。 */
 .pref-page[data-page='playback'] {
   container-type: inline-size;
 }
@@ -87,7 +87,7 @@
   --disclosure-label-wrap: normal;
 }
 .automix-preview > [aria-busy='true'] {
-  /* Before the first result, reserve the heading and two detail lines. */
+  /* 首次返回结果前预留标题和两行详情。 */
   min-block-size: var(--mix-preview-size, calc(1lh + 2 * (18px + 4px)));
   align-content: center;
 }

@@ -1,4 +1,4 @@
-/* A modal, window-sized reading surface. The app's transport keeps playing underneath. */
+/* 阅读层以模态铺满窗口，底层播放不中断。 */
 dialog.year-story {
   --hot: #ffd39a;
   --calendar-ink: #131b30;
@@ -592,7 +592,7 @@ dialog.year-story {
 .year-story[data-paused='true'] .story-steps button[aria-current] i {
   animation-play-state: paused !important;
 }
-/* Reserve the staged entrance for opening the story. Later turns have a
+/* 仅首次打开故事时分段入场，后续翻页直接显示单章内容，由插图传达方向。 */
    single, already readable chapter, with direction carried by its artwork. */
 .year-story[data-still='false']:not([data-back]) .story-copy > * {
   animation: story-text 0.48s var(--ease) both;

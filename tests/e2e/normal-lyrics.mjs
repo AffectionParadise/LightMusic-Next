@@ -84,7 +84,7 @@ async function sizes() {
       BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).setContentSize(width, height)
     }, [width, height])
     await w.waitForTimeout(180)
-    // Direct page magnification also exercises sizes beyond the app's presets.
+    // 直接缩放页面以覆盖应用预设之外的尺寸。
     await app.evaluate(({ BrowserWindow }, zoom) => {
       BrowserWindow.getAllWindows().find(win => win.webContents.getURL().endsWith('#main')).webContents.setZoomFactor(zoom / 100)
     }, zoom)

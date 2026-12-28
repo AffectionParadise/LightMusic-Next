@@ -1,4 +1,4 @@
-// Public catalogue through the real renderer IPC. Run with --expiry for a real two-minute wait.
+// 通过真实渲染进程 IPC 读取公开目录。传 --expiry 实际等待两分钟。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -18,8 +18,7 @@ let stage = 'startup'
 try {
   const w = await app.firstWindow()
   await w.waitForSelector('main')
-  // Pass every fetch through unchanged. Record only endpoint categories and public
-  // numeric IDs/counts, never URLs, enclosure data, headers or media tokens.
+  // 所有请求原样转发。仅记录端点类别和公开数字 ID 及数量，禁止记录网址、附件数据、请求头或媒体令牌。
   await app.evaluate(() => {
     const original = globalThis.fetch
     const events = []

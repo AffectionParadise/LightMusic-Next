@@ -20,8 +20,7 @@ type Props = {
   items: Choice[]
 }
 
-// The rail stays inside the modal. Browsing another page never changes the
-// current filter or sends a command, even for the timer and queue actions.
+// 分类栏留在弹窗内。翻页浏览不改筛选也不执行命令，含定时和队列操作。
 export function CommandRail({ en, label, categories, items }: Props) {
   const row = useRef<HTMLDivElement>(null)
   const destination = useRef<number | undefined>(undefined)
@@ -43,12 +42,12 @@ export function CommandRail({ en, label, categories, items }: Props) {
     const slots = Number(el.style.getPropertyValue('--slots'))
     const last = buttons.length - slots
     if (!slots || last <= 0) return
-    // Continue from the intended stop even if the previous slide is still running.
+    // 上次滑动尚未结束也从预期停靠位置继续。
     const start =
       destination.current ?? Math.round((el.scrollLeft * last) / (el.scrollWidth - el.clientWidth))
     let next = start + direction
     if (page) {
-      // Spread the overlap across pages so the last click isn't a one-item nudge.
+      // 将重叠项分摊至各页，避免最后一次点击仅移动一项。
       const steps = Math.ceil(last / slots)
       const stops = Array.from({ length: steps + 1 }, (_, i) => Math.round((i * last) / steps))
       next =
@@ -67,7 +66,7 @@ export function CommandRail({ en, label, categories, items }: Props) {
       if (!rail.clientWidth || !cells.length) return
       const css = getComputedStyle(rail)
       const gap = parseFloat(getComputedStyle(el).columnGap)
-      // Measure the natural icon and label widths, independent of the slots.
+      // 独立于格位测量图标和标签的自然宽度。
       const widths = cells.map((cell) => cell.getBoundingClientRect().width + gap)
       const total = widths.reduce((sum, width) => sum + width, 0) - gap
       const paged = total > fitTabRow(rail, css, total) - 1

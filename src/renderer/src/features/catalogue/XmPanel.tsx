@@ -388,7 +388,7 @@ export function XmPanel(props: Props) {
           )}
         </small>
       )}
-      {/* The library may still show older counts after the feed expires. */}
+      {/* 订阅过期后曲库仍可能显示旧计数。 */}
       {data?.feedCount != null && album && (
         <button
           type="button"

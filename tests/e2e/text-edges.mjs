@@ -1,5 +1,4 @@
-// A glyph can lose its last stroke even when scrollWidth === clientWidth.
-// Compare the same labels with and without clipping at their intrinsic widths.
+// 即使 scrollWidth === clientWidth，字形也可能缺少末笔。按固有宽度对比同一标签裁剪前后。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -71,8 +70,7 @@ const samples = [
 const families = ['Segoe UI', ...fonts.map((f) => f.family)]
 const dimensions = { cols: 5, width: 160, height: 48 }
 
-// Preserve the selectors and inherited font styles, isolate the label from
-// parent layout, then let it shrink in a fixed-width flex row.
+// 保留选择器和继承字体样式，将标签与父布局隔离，再允许它在固定宽度的弹性行内收缩。
 function mount({ samples, dimensions: { cols, width, height } }) {
   const grid = document.createElement('div')
   grid.id = 'edge-test'
@@ -98,8 +96,7 @@ function mount({ samples, dimensions: { cols, width, height } }) {
   }
 }
 
-// Decode only on a mismatch. Electron's nativeImage gives device pixels
-// without requiring an additional PNG dependency or saved baseline files.
+// 仅不匹配时解码。Electron 的 nativeImage 可直接获得设备像素，无需额外 PNG 依赖或基准文件。
 function changedCells({ nativeImage }, { clipped, open, scale, dimensions: { cols, width, height } }) {
   const [a, b] = [clipped, open].map((data) => nativeImage.createFromBuffer(Buffer.from(data, 'base64')))
   const stride = a.getSize().width
@@ -130,7 +127,7 @@ async function checkLabels(app, scale) {
   const page = await app.firstWindow()
   await page.waitForSelector('main > .ambient[data-art]')
   assert.equal(await page.evaluate(() => devicePixelRatio), scale)
-  // The grid includes controls from windows whose styles may be separate Vite chunks.
+  // 网格含不同窗口的控件，其样式可能由 Vite 分别分块。
   const assets = resolve('out/renderer/assets')
   for (const file of readdirSync(assets)) {
     if (/^(?:MusicIsland|mini)-.+\.css$/.test(file))
@@ -201,12 +198,12 @@ async function checkLabels(app, scale) {
           const css = getComputedStyle(el)
           const cell = el.closest('#edge-test > div')
           if (el.getBoundingClientRect().right > cell.getBoundingClientRect().right) return true
-          // Detail text must show the full title and credits, including unbroken names.
+          // 详情须完整显示标题和署名，包括无法断行的名称。
           if (el.closest('.info-record')) {
             const text = document.createRange()
             text.selectNodeContents(el)
             const lines = text.getClientRects()
-            // Source Han ink extends up to a pixel beyond the fractional line box.
+            // 思源字体的笔画可能超出小数行框最多一个像素。
             return (
               lines.length < 2 ||
               lines[0].top === lines[lines.length - 1].top ||

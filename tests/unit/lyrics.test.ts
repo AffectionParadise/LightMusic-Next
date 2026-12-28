@@ -95,7 +95,7 @@ it('keeps independent word clocks for aligned secondary tracks', () => {
   expect(line.romanWords?.[1].startTime).toBeCloseTo(1.26)
 })
 
-// Short original fixture encoded with the Java QrcDecodeHelper.
+// 用 Java QrcDecodeHelper 编码的短篇原创样本。
 const qrc =
   'c90db2e3f6940a43f7471bcb5fa5516ed668524b1f38b70ef9715b28f251d6b1acdf6879a67568aa3ba2b15445fddd94b443eff5a3847fd4382b910e341d804d'
 const mrc =

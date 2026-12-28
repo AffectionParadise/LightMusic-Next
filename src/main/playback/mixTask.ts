@@ -15,8 +15,7 @@ type Input = {
   device?: number
 }
 const url = new URL('./mixWorker.js', import.meta.url)
-// Native ORT owns process-global backend state. An isolated process lets a
-// driver failure or cancellation release its resources without killing audio.
+// 原生 ORT 维护进程全局后端状态。独立进程可在驱动失败或任务取消时释放资源，避免中止音频。
 function nativeAnalysis(
   input: Input,
   runtime: string,

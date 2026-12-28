@@ -37,13 +37,11 @@ export class AutoMix {
   private sections?: State['songSections']
   private previous?: MixKind
   private device?: number
-  // A promoted remote deck will not fetch its beginning again. Retain only
-  // features for the exact media session, never the compressed response.
+  // 接管后的远程轨不会重新获取开头。仅保留对应媒体会话的特征，不保留压缩响应。
   private streamed = new Map<Local, { session: number; key: string; models: string; scan: MixFeatures }>()
   private boundaries: Partial<Record<keyof Pair, { start: number; pcm: Int16Array }>> = {}
   private requests = new Set<string>()
-  // Only the main renderer can request the currently planned pair. Never
-  // accept filenames, arbitrary time ranges or media IDs from IPC.
+  // 仅主渲染端可请求当前计划的曲目对。拒绝从 IPC 接收文件名、任意时间范围或媒体标识。
   async neuralWindow(
     s: State,
     session: number,
@@ -99,7 +97,7 @@ export class AutoMix {
       return
     return { pcm: [x, y], weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length) }
   }
-  // Evict completed scans only. The live transition keeps its own features.
+  // 只淘汰已完成的扫描，当前过渡独立保留自身特征。
   scanRecords(clear=false) {
     const count=this.scans.size
     if(clear)this.scans.clear()
@@ -140,8 +138,7 @@ export class AutoMix {
     this.fadeInput = undefined
   }
 
-  // Observe the same response being played, without another request or a disk
-  // cache. Reject fragments, live streams and permission-limited deliveries.
+  // 观察正在播放的同一响应，不另发请求或建磁盘缓存。排除分片、直播及权限受限的内容。
   observe(t: Local, r: Response, session: string | null, s: State, delivered = t): Writer | undefined {
     const observer = this.listeners.get(t)
     const size = fullLength(r),
@@ -164,9 +161,7 @@ export class AutoMix {
     )
       return
     observer.pending = true
-    // A paused decoder can stop pulling long before the end of a song.
-    // Use the same bounded storage for readAhead and analysis. Cancelling
-    // analysis must never invalidate the bytes still feeding playback.
+    // 暂停解码器可能提前停止拉取。预读与分析共用限容存储，取消分析不得使仍在供应播放的字节失效。
     const memory = Buffer.alloc(size)
     let offset = 0
     return {
@@ -202,8 +197,7 @@ export class AutoMix {
       const readSignal = AbortSignal.any([signal, cacheRead.signal])
       return await Promise.race([this.audioCache.mixInput(key, readSignal, repeat), observer])
     } finally {
-      // The response can finish even if the replacement cannot be cached.
-      // Release only this pending lookup, leaving the active decoder alone.
+      // 替代内容无法缓存时响应仍可能结束，仅释放待处理查询，不干扰活动解码器。
       cacheRead?.abort()
       signal.removeEventListener('abort', cancel)
       if (this.listeners.get(t) === entry!) this.listeners.delete(t)
@@ -262,13 +256,12 @@ export class AutoMix {
       (await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels, repeat))
     if (!pcm || signal.aborted) return
     if (neural && stereo) {
-      // No complete recording in the renderer or persistent cache.
+      // 渲染端和持久缓存均不保留完整录音。
       const start = side === 'a' ? Math.max(0, pcm.length / 2 - 44100 * 30) : 0
       this.boundaries[side] = { start: start / 44100, pcm: pcm.slice(2 * start, 2 * (start + 44100 * 30)) }
       if (repeat) this.boundaries.b = start ? { start: 0, pcm: pcm.slice(0, 2 * 44100 * 30) } : this.boundaries.a
     }
-    // Reuse validated features across output switches and promoted decks.
-    // Only the active pair holds PCM, never the 40-entry analysis cache.
+    // 切换输出或备用轨接管时复用已验证特征。仅当前曲目对持有 PCM，40 项分析缓存不保存 PCM。
     if (cached) return cached
     const features = await runMixTask(
       { pcm, rate, channels, models, side: repeat ? undefined : side, dir, device, threads: p.mixThreads },
@@ -281,8 +274,7 @@ export class AutoMix {
     }
     return features
   }
-  // A fixed repeat fade needs only the ending level, not beat tracking or
-  // inference. Reuse the measurement only across a confirmed promotion.
+  // 固定循环淡变仅需末尾音量，无需节拍跟踪或推理。仅在确认接管后复用测量结果。
   private prepareFade(s: State, track: Local, key: string, duration: number) {
     const { session, current, handoff } = s
     const token = JSON.stringify(['fade', session, current, track.id, key, handoff])
@@ -309,18 +301,17 @@ export class AutoMix {
       if (!pcm || signal.aborted || this.job !== job || s.session !== session || s.handoff !== handoff ||
         s.prefs.transition !== 'crossfade' || !isSingleRepeat(s) || s.current !== current) return
       const measured = pcm.length / (rate * 2)
-      // Metadata may still be pending. Both clocks validate the measured
-      // duration again before applying the offset.
+      // 元数据可能仍在加载，两套时钟应用偏移前均重新验证实测时长。
       if (s.duration && Math.abs(measured - s.duration) > 1) return
       s.repeatFade = { session, key: current, duration: measured, offset: quietOutro(pcm, rate) }
       this.publish()
     }).catch(() => {
-      // Missing or cancelled analysis leaves the ordinary fixed fade intact.
+      // 分析缺失或取消时保留常规固定淡变。
     })
   }
   sync(s: State, a: Local | undefined, b: Local | undefined, currentPrefs: Prefs) {
     if (s.prefs.transition !== 'automix' || s.stopping) this.streamed.clear()
-    // Inventory is refreshed when returning to AutoMix, never on the audio clock.
+    // 返回 AutoMix 时刷新清单，避免按音频时钟刷新。
     if (s.prefs.transition === 'automix' && !s.mixDevices) s.mixDevices = mixDevices()
     if (s.prefs.transition !== 'automix') s.mixDevices = undefined
     this.device = s.prefs.mixGpu
@@ -337,7 +328,7 @@ export class AutoMix {
       !a ||
       !b ||
       !key ||
-      // Pausing may keep the in-flight online pair, never start a new one.
+      // 暂停可保留正在处理的在线曲目对，不新建任务。
       (!s.playing && (!this.job || (!a.source && !b.source))) ||
       s.stopping ||
       s.deferred ||
@@ -376,7 +367,7 @@ export class AutoMix {
       s.autoMix = fade ? undefined : { session, key, status: 'unsupported' }
       return
     }
-    // Authenticated playback bypasses the guest replay cache in media.ts.
+    // 已认证播放跳过 media.ts 的访客重播缓存。
     const ak = listener(a.source) ? '' : this.audioCache.key(a, currentPrefs, true),
       bk = sameRepeat ? ak : listener(b.source) ? '' : this.audioCache.key(b, p, true)
     if (fade) return this.prepareFade(s, a, ak, duration)
@@ -389,8 +380,7 @@ export class AutoMix {
       ak,
       bk,
       b.source && p.autoSwitch,
-      // A remote duration can arrive with the first audio frames. Restarting
-      // here would lose the only response that contains the beginning.
+      // 远程时长可能随首批音频帧到达，此时重启会丢失唯一含开头的响应。
       a.path ? Math.round(duration) : undefined,
       p.crossfadeSeconds,
       p.mixStems && p.mixNeural && s.mixFiles?.[4],
@@ -435,9 +425,8 @@ export class AutoMix {
       AbortSignal.timeout(
         Math.min(
           920000,
-          // A backward seek extends the real playback window. Keep a pending
-          // CPU vocal pass alive on short tracks. Replacing either deck still
-          // aborts the job immediately, and results cannot move a frozen plan.
+          // 向后跳转延长实际播放窗口，短曲仍保留待完成的 CPU 人声分析。任一轨替换都立即中止任务，
+          // 结果不能改变已冻结方案。
           Math.max(
             p.mixVocalModel && !p.mixSuspend ? 90000 : 15000,
             Math.ceil(((duration || 900) - (Number.isFinite(s.time) ? s.time : 0)) * 1000)
@@ -445,8 +434,7 @@ export class AutoMix {
         )
       )
     ])
-    // Publish DSP immediately. Optional inference may outlast a short song.
-    // Freeze the chosen plan before preroll so a late model can never move the handoff.
+    // 立即发布 DSP 结果，可选推理可能比短曲更久。预滚前冻结方案，避免迟到模型结果改变交接点。
     const modelKey = JSON.stringify([
       this.modelDir(),
       this.device,
@@ -481,8 +469,7 @@ export class AutoMix {
         })
       }
       available[side] = value
-      // Publish the first validated DSP pass for both decks immediately.
-      // Optional model results may arrive after the transition has begun.
+      // 两轨首次通过校验的 DSP 结果立即发布，可选模型结果可能在过渡开始后才到达。
       if (sameRepeat) {
         available.b = value
         view.fallbackFade = { duration: value.duration, offset: mixFallbackOffset(value) }
@@ -493,15 +480,14 @@ export class AutoMix {
       this.publish()
     }
     const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number) => {
-      // A staged quality switch may keep the same track object and session.
-      // Only a fresh observation may seed the following repeat in that case.
+      // 预备音质切换可能保留同一曲目对象和会话，此时下轮重复只能基于新观测。
       if (sameRepeat && s.handoff) this.streamed.delete(t)
       const prior = this.streamed.get(t)
       if (
         prior &&
         !s.handoff &&
         prior.models === modelKey &&
-        // Matched online releases may round their durations to whole seconds.
+        // 匹配的在线发行版时长可能取整到秒。
         (!length || Math.abs(prior.scan.duration - length) < 0.5 ||
           (side === 'a' && s.actualRecording && Math.abs(prior.scan.duration - length) <= 1)) &&
         (prior.session === session || (side === 'a' && prior.session === s.transitionFrom)) &&
@@ -517,8 +503,7 @@ export class AutoMix {
       )
       if (!available[side] || (sameRepeat && available[side] !== result)) accept(side, result)
     }
-    // Prefetch only lyrics for the queued song. Never search for a different
-    // recording or let a late reply modify a new playback session.
+    // 仅预取队列歌曲的歌词，不搜索其他录音，迟到响应不得修改新播放会话。
     if (!sameRepeat && p.mixVocals && !b.lyric && b.source && !b.restricted && p.onlineLyrics && this.previewLyrics) {
       void this.previewLyrics(b, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
         .then((text) => {

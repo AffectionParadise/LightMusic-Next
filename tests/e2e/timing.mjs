@@ -20,8 +20,7 @@ try {
   await w.waitForSelector('#audio-system', { state: 'attached' })
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
   const result = { packaged, platform: process.platform, checked: new Date().toISOString() }
-  // Record a generated tone with simultaneous red/blue transitions through Chromium.
-  // The measurement includes encoding and UI analysis, and does not observe speakers.
+  // 通过 Chromium 录制合成音调及同步红蓝变化。测量涵盖编码和界面分析，不观察扬声器。
   const bytes = await w.evaluate(async () => {
     const canvas = document.createElement('canvas')
     canvas.width = 320
