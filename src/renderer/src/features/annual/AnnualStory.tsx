@@ -5,10 +5,9 @@ import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { api } from '../../audio/audio'
-import { usePaneMotion } from '../../lib/useMotion'
+import { enterArtwork, rewindStory, storyPosition } from './annualMotion'
 import {
   amount,
-  enterArtwork,
   highlights,
   record,
   drawPoster,
@@ -279,7 +278,7 @@ function Chapter({ report: r, en, index }: { index: number } & Data) {
               : t('平均每个听歌日 ' + h.avg + '。', h.avg + ' on an average listening day.')}
           </p>
         </div>
-        <div className="story-graphic" data-modal-frame>
+        <div className="story-graphic">
           <Turntable report={r} />
         </div>
       </>
@@ -506,7 +505,7 @@ function Studio({
           {message}
         </div>
       </div>
-      <div className="story-graphic story-print" data-modal-frame>
+      <div className="story-graphic story-print">
         <canvas key={style} ref={ref} data-modal-frame aria-label={t('导出预览', 'Poster preview')} />
       </div>
     </>
@@ -517,7 +516,9 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [options, update] = useState<Print>({ style: 'orbit', hide: false })
   const [page, setPage] = useState(studio ? last : 0)
+  const [destination, request] = useState({ index: page, replay: false })
   const viewport = useRef<HTMLDivElement>(null)
+  const resume = useRef<ReturnType<typeof storyPosition>>(undefined)
   const [back, setBack] = useState<boolean>()
   const [paused, pause] = useState(studio)
   const [hidden, hide] = useState(document.hidden)
@@ -526,18 +527,17 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
     ? ['Intro', report.daily.length === 1 ? 'Day' : 'Calendar', 'Rhythm', 'Patterns', 'Tracks', 'Poster']
     : ['序章', report.daily.length === 1 ? '节奏' : '日历', '时段', '足迹', '单曲', '海报']
   const still = reduce
-  usePaneMotion(viewport, page, still)
-  const running = !paused && !hidden && !still && page < last
+  const turning = destination.index !== page
+  const running = !paused && !hidden && !still && !turning && page < last
   function select(target: number, replay = false) {
-    if (page === target || target < 0 || target > last) return
-    setBack(replay ? undefined : target < page)
-    setPage(target)
+    request({ index: target, replay })
   }
-  const next = () => select(page + 1)
-  const prev = () => select(page - 1)
+  const next = () => request(({ index }) => ({ index: Math.min(last, index + 1), replay: false }))
+  const prev = () => request(({ index }) => ({ index: Math.max(0, index - 1), replay: false }))
   useLayoutEffect(() => {
     const el = ref.current!
     const opener = document.activeElement
+    resume.current = storyPosition(el)
     openModal(el)
     function visibility() {
       hide(document.hidden)
@@ -545,19 +545,38 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
     document.addEventListener('visibilitychange', visibility)
     return () => {
       document.removeEventListener('visibilitychange', visibility)
-      closeModal(el)
+      closeModal(el, rewindStory)
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
     }
   }, [])
   useLayoutEffect(() => {
-    if (page === 0 && back === undefined) enterArtwork(viewport.current?.querySelector('.story-orbit') ?? null)
+    if (page === 0 && back === undefined)
+      enterArtwork(viewport.current?.querySelector('.story-orbit') ?? null, resume.current)
+    resume.current = undefined
   }, [page, back])
+  // 退场期间只更新目的章节。反向回到原章时浏览器从当前帧折返，不重挂图表或重置进度。
+  useLayoutEffect(() => {
+    if (!turning) return
+    const pane = viewport.current!
+    const leaving = still ? [] : [...pane.children].flatMap(el =>
+      el.getAnimations().filter(a => a instanceof CSSTransition && a.transitionProperty === 'opacity')
+    )
+    let cancelled = false
+    function commit() {
+      if (cancelled) return
+      setBack(destination.replay ? undefined : destination.index < page)
+      setPage(destination.index)
+    }
+    if (leaving.length) void Promise.allSettled(leaving.map(a => a.finished)).then(commit)
+    else commit()
+    return () => { cancelled = true }
+  }, [page, destination, turning, still])
   useLayoutEffect(() => {
     const modal = ref.current!
     if (!modal.contains(document.activeElement)) {
       modal.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true })
     }
-  }, [page, still])
+  }, [page, still, turning])
   return (
     <dialog
       ref={ref}
@@ -627,7 +646,11 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
         ref={viewport}
         key={page}
         className="story-viewport"
-        data-modal-frame
+        data-leaving={turning ? (destination.index < page ? 'back' : 'next') : undefined}
+        aria-hidden={turning || undefined}
+        inert={turning}
+        data-modal-scroll
+        data-modal-frame="group"
         tabIndex={-1}
         aria-live="polite"
         aria-atomic="true"
@@ -685,7 +708,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
           ))}
         </div>
         <div className="story-controls">
-          <button aria-label={t('上一章', 'Previous chapter')} disabled={page === 0} onClick={prev}>
+          <button aria-label={t('上一章', 'Previous chapter')} disabled={destination.index === 0} onClick={prev}>
             <ArrowLeft />
           </button>
           <button

@@ -199,6 +199,9 @@
 .annual-artwork .annual-vinyl {
   z-index: 2;
 }
+.annual[data-returning] .annual-artwork:not([data-enter]) {
+  opacity: 0;
+}
 .annual-copy {
   padding: clamp(22px, 3.3cqw, 40px) clamp(24px, 4.1cqw, 59px);
   position: relative;
@@ -719,14 +722,24 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays, .still-lists) .annual {
+    transition: opacity var(--disclosure-time) var(--ease-out);
+  }
+  main:not(.reduce, .still-overlays, .still-lists) .annual[data-returning] {
+    opacity: 0.74;
+    transition-timing-function: ease-in;
+  }
   main:not(.reduce, .still-overlays, .still-lists) .annual-edition {
     animation: annual-reveal 180ms ease-out;
   }
   main:not(.reduce, .still-overlays, .still-lists) .annual-artwork[data-enter] {
-    animation: annual-set-down calc(2.5 * var(--disclosure-time)) var(--ease-out);
+    animation: annual-set-down calc(3 * var(--disclosure-time)) var(--ease-out);
   }
   main:not(.reduce, .still-overlays, .still-lists) .annual-artwork[data-enter] .annual-vinyl {
-    animation: annual-slide-out calc(3 * var(--disclosure-time)) var(--ease-out) var(--disclosure-fade) backwards;
+    animation: annual-slide-out calc(3 * var(--disclosure-time)) cubic-bezier(0.22, 0.72, 0.19, 1) var(--disclosure-fade) backwards;
+  }
+  main:not(.reduce, .still-overlays, .still-lists) .annual-artwork[data-enter] .annual-jacket {
+    animation: annual-release calc(3 * var(--disclosure-time)) var(--ease-out) var(--disclosure-fade) backwards;
   }
   main:not(.reduce) .annual-chart i {
     transition:
@@ -743,18 +756,28 @@
 @keyframes annual-set-down {
   from {
     opacity: 0;
-    transform: translate(5%, 3%) rotate(4deg) scale(0.92);
+    transform: translate(4%, 4%) rotate(5deg) scale(0.91);
   }
-  55% {
+  56% {
     opacity: 1;
+    transform: translate(-0.4%, -0.35%) rotate(-0.55deg) scale(1.008);
+  }
+}
+@keyframes annual-release {
+  38% {
+    transform: translate(-1.1%, 0.16%) rotate(-0.6deg);
   }
 }
 @keyframes annual-slide-out {
   from {
     transform: translate(-12%, 2%) rotate(-32deg) scale(0.96);
   }
-  78% {
-    transform: translate(0.55%, -0.08%) rotate(0.6deg);
+  40% {
+    filter: brightness(1.12);
+  }
+  76% {
+    transform: translate(0.65%, -0.09%) rotate(0.75deg);
+    filter: brightness(1);
   }
   to {
     transform: none;

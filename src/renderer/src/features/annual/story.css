@@ -608,20 +608,49 @@ dialog.year-story {
 .year-story[data-still='false']:not([data-back], [data-page='0']) .story-graphic {
   animation: story-expand 0.8s var(--ease) both;
 }
-.year-story[data-still='false'][data-back] .story-graphic {
-  animation: story-turn 280ms ease-out;
+/* 文字先落位，图像沿翻页方向稍后收稳。仅一章参与布局，快速折返沿当前进度恢复。 */
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays) .year-story[data-still='false'] .story-viewport {
+    --turn: clamp(10px, 1.2vw, 22px);
+    & > :is(.story-copy, .story-graphic) {
+      transition:
+        opacity var(--disclosure-fade) var(--ease-out),
+        translate calc(1.5 * var(--disclosure-time)) var(--ease-out),
+        scale calc(1.5 * var(--disclosure-time)) var(--ease-out);
+    }
+    & > .story-graphic {
+      --travel: 1.4;
+    }
+    &[data-leaving] > :is(.story-copy, .story-graphic) {
+      opacity: 0.38;
+      translate: calc(-1 * var(--turn) * var(--travel, 1)) 0;
+      scale: 0.984;
+      transition-duration: calc(0.5 * var(--disclosure-time));
+      transition-timing-function: ease-in;
+    }
+    &[data-leaving='back'] {
+      --turn: clamp(-22px, -1.2vw, -10px);
+    }
+  }
+  @starting-style {
+    main:not(.reduce, .still-overlays) .year-story[data-still='false'][data-back] .story-viewport > :is(.story-copy, .story-graphic) {
+      opacity: 0.38;
+      translate: calc(var(--direction, 1) * var(--turn) * var(--travel, 1)) 0;
+      scale: 0.984;
+    }
+  }
 }
-.year-story[data-back='true'] .story-graphic {
-  --turn-x: -10px;
+.year-story[data-back='true'] {
+  --direction: -1;
 }
 .year-story[data-still='false'] .story-print canvas {
   animation: story-print 0.47s var(--ease);
 }
 .year-story[data-still='false'] .story-dial svg {
-  animation: story-clock 1.2s var(--ease);
+  animation: story-clock calc(2.5 * var(--disclosure-time)) var(--ease);
 }
 .year-story[data-still='false'] .story-grid svg {
-  animation: story-sweep 1.2s var(--ease);
+  animation: story-sweep calc(2 * var(--disclosure-time)) var(--ease);
 }
 /* 仅打开和主动重播时执行完整序列。返回上一章用短过渡，暂停时仍允许入场结束。 */
 @property --story-arc {
@@ -699,11 +728,6 @@ dialog.year-story {
 @keyframes story-flow {
   to {
     stroke-dashoffset: -1070;
-  }
-}
-@keyframes story-turn {
-  from {
-    transform: translateX(var(--turn-x, 10px));
   }
 }
 .story-halo {
@@ -790,15 +814,19 @@ dialog.year-story {
 @keyframes story-orbit-open {
   from {
     opacity: 0;
-    transform: scale(0.83);
+    transform: scale(0.81);
   }
-  50% {
+  64% {
     opacity: 1;
+    transform: scale(1.012);
   }
 }
 @keyframes story-seat {
   from {
     transform: translateY(6%) rotate(-52deg) scale(0.84);
+  }
+  72% {
+    transform: translateY(-0.4%) rotate(0.7deg) scale(1.009);
   }
 }
 @keyframes story-glint {
@@ -833,15 +861,13 @@ dialog.year-story {
 }
 @keyframes story-clock {
   from {
-    transform: rotate(-75deg) scale(0.5);
+    transform: rotate(calc(-15deg * var(--direction, 1))) scale(0.93);
   }
 }
 @keyframes story-sweep {
   from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
+    opacity: 0.65;
+    transform: translateX(calc(2% * var(--direction, 1)));
   }
 }
 @keyframes story-text {

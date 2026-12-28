@@ -25,6 +25,7 @@ import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
 import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
+import { useReportExit } from '../annual/annualMotion'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { helpTip, settingHelp } from '../settings/settingHelp'
 import { DownloadAll } from '../tracks/DownloadAll'
@@ -253,7 +254,8 @@ export function Library({
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
   const saved = fav.on && (fav.mixed || favoriteTab !== 'song')
   const available=(t:Track)=>fav.on?favoritePlayable(t):canPlay(t)&&(page!=='local'||!t.missing)
-  function navigate(id: string) {
+  const navigate = (id: string) => leaveReport(id, () => openLibraryPage(id))
+  function openLibraryPage(id: string) {
     if (id === 'find-user') {
       change('search')
       changeKind('user')
@@ -528,6 +530,7 @@ export function Library({
   const local = page==='local'
   const music = useMusic(s,local,filter,liked)
   const content = useRef<HTMLElement>(null)
+  const leaveReport = useReportExit(content, page === 'annual' && !covered)
   const inResult = origin && (origin.kind === 'playlist' ? page === origin.key
     : local && music.view === 'albums' && music.current?.key === origin.key)
   function openMatch(hit: Origin) {
@@ -1383,7 +1386,7 @@ export function Library({
               data-tip={l.title + ' · ' + description}
               aria-current={!account && l.id === page ? 'page' : undefined}
               {...sidebarMenu.bind(l.id)}
-              onClick={() => change(l.id)}
+              onClick={() => navigate(l.id)}
             >
               {navigationMenu(l.id, l.title, true)}
               {sidebarLabels ? (
@@ -1505,17 +1508,17 @@ export function Library({
             en={en}
             send={send}
             open={open}
-            library={() => change('local')}
+            library={() => navigate('local')}
             bookmark={reportPage.current}
             back={
               reportFromHistory || !tabs.annualTabEnabled
-                ? () => {
+                ? () => leaveReport('history', () => {
                     if (beforeReport.current) memory.current = beforeReport.current
                     change('history')
-                  }
+                  })
                 : undefined
             }
-            visitHistory={(input) => {
+            visitHistory={(input) => leaveReport('history', () => {
               memory.current = {
                 top: 0,
                 filter: historyDrillFilter(input),
@@ -1524,7 +1527,7 @@ export function Library({
                 from: beforeReport.current
               }
               change('history')
-            }}
+            })}
           />
         ) : page === 'history' ? (
           <HistoryPage

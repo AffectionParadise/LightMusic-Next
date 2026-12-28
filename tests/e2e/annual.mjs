@@ -63,6 +63,7 @@ async function holdEntrance(w, name) {
 
 async function checkJacket(w) {
   const art = w.locator('.annual-artwork')
+  await w.waitForFunction(() => document.querySelector('.annual-artwork')?.getAnimations()[0]?.playState === 'paused')
   const frames = await art.evaluate(el => {
     const disc = el.querySelector('.annual-vinyl')
     const face = el.querySelector('.annual-jacket')
@@ -81,10 +82,29 @@ async function checkJacket(w) {
   assert.ok(start.x < middle.x && middle.x < end.x, 'record slides out')
   assert.equal(end.x, 0)
   await w.locator('.annual-artwork[data-enter]').waitFor({ state: 'detached' })
+  // 对照同一时间点，核对收回轨迹和中途点回报告的衔接。
+  const turn = await w.getByRole('button', { name: '本地音乐', exact: true }).evaluate(local => {
+    const report = document.querySelector('.nav[aria-current=page]')
+    const page = document.querySelector('.annual')
+    const art = page.querySelector('.annual-artwork')
+    const disc = art.querySelector('.annual-vinyl')
+    const read = () => new DOMMatrix(getComputedStyle(disc).transform).m41
+    local.click()
+    const reverse = art.getAnimations({ subtree: true })
+    reverse.forEach(a => { a.pause(); a.currentTime = 290 })
+    const result = { x: read(), inert: page.inert, reverse: reverse.map(a => a.playbackRate) }
+    report.click()
+    return { ...result, resumed: read(), active: !page.inert && !page.hasAttribute('aria-hidden') }
+  })
+  assert.ok(turn.inert && turn.active && turn.reverse.length >= 2 && turn.reverse.every(n => n < 0))
+  assert.equal(turn.x, middle.x)
+  assert.equal(turn.resumed, turn.x)
+  await w.locator('.annual-artwork[data-enter]').waitFor({ state: 'detached' })
 }
 
 async function checkOrbit(w) {
   const orbit = w.locator('.year-story[open] .story-orbit')
+  await w.waitForFunction(() => document.querySelector('.year-story[open] .story-orbit')?.getAnimations()[0]?.playState === 'paused')
   const frames = await orbit.evaluate(el => {
     const days = el.querySelector('.orbit-days')
     const pane = el.closest('.story-viewport')
@@ -108,6 +128,7 @@ async function checkOrbit(w) {
 async function checkStoryExit(w) {
   await holdEntrance(w, 'story-orbit-open')
   await w.locator('.annual-begin').click()
+  await w.waitForFunction(() => document.querySelector('.year-story[open] .story-orbit')?.getAnimations()[0]?.playState === 'paused')
   const result = await w.locator('.year-story[open] .story-orbit').evaluate(async orbit => {
     for (const a of orbit.getAnimations({ subtree: true })) {
       a.pause()
@@ -126,13 +147,20 @@ async function checkStoryExit(w) {
     await Promise.resolve()
     const exit = document.querySelector('[data-surface-exit] .story-orbit')
     const after = sample(exit)
-    const inert = exit.closest('[data-surface-exit]').inert
+    const rates = exit.getAnimations({ subtree: true }).map(a => a.playbackRate)
+    const shell = exit.closest('[data-surface-exit]')
+    const delay = shell.getAnimations()[0].effect.getTiming().delay
+    const inert = shell.inert
     document.querySelector('.annual-begin').click()
-    return { before, after, inert }
+    await Promise.resolve()
+    return { before, after, inert, rates, delay, resumed: sample(document.querySelector('.year-story[open] .story-orbit')) }
   })
   assert.equal(result.before[0], 255)
   assert.notEqual(result.before[2], 'none')
   assert.deepEqual(result.after, result.before)
+  assert.deepEqual(result.resumed, result.before)
+  assert.ok(result.rates.length >= 4 && result.rates.every(rate => rate < 0))
+  assert.ok(result.delay >= 340 / Math.abs(result.rates[0]), 'cover behind the story stays hidden during rewind')
   assert.ok(result.inert)
   await w.locator('.year-story[open] .story-orbit').waitFor()
   assert.equal(await w.locator('[data-surface-exit] .story-orbit').count(), 0)
@@ -141,6 +169,23 @@ async function checkStoryExit(w) {
   await w.keyboard.press('ArrowLeft')
   await w.locator('.year-story[open][data-page="0"]').waitFor()
   assert.equal(await w.locator('.story-orbit[data-enter]').count(), 0, 'short turn on chapter return')
+  // 连点不同章节后折返，不应重挂原章、遗留退场层或从头计时。
+  await w.locator('.story-viewport').evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true })
+    .filter(a => a instanceof CSSTransition).map(a => a.finished)))
+  const rapid = await w.locator('.year-story[open]').evaluate(async el => {
+    const pane = el.querySelector('.story-viewport')
+    const steps = el.querySelectorAll('.story-steps button')
+    const clock = el.querySelector('[aria-current=step] i')
+    const chapters = []
+    for (const n of [2, 4, 1, 0]) {
+      steps[n].click()
+      await Promise.resolve()
+      chapters.push([el.dataset.page, pane.inert])
+    }
+    return { chapters, same: el.querySelector('.story-viewport') === pane && el.contains(clock) }
+  })
+  assert.deepEqual(rapid.chapters, [['0', true], ['0', true], ['0', true], ['0', false]])
+  assert.ok(rapid.same)
   await w.keyboard.press('Escape')
   await w.locator('.year-story').waitFor({ state: 'detached' })
   assert.ok(await w.locator('.annual-begin').evaluate(el => el === document.activeElement))

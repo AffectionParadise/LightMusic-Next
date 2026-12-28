@@ -166,7 +166,7 @@
   transform-origin: left;
 }
 .year-story[data-still='false'] .story-segments strong {
-  animation: insight-draw 1s var(--ease) calc(0.25s + var(--i) * 0.11s) both;
+  animation: insight-draw calc(2 * var(--disclosure-time)) var(--ease) calc(var(--i) * 45ms) both;
 }
 @keyframes insight-draw {
   from {

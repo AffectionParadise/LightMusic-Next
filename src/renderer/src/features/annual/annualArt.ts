@@ -19,14 +19,6 @@ export function amount(ms: number, en: boolean) {
 
 export const timeLabel = (ms: number, en: boolean) => (ms ? amount(ms, en).join(' ') : '—')
 
-// 完成或打断后清理一次性样式和扫光蒙版，防止之后切换动效偏好时重播。
-export function enterArtwork(node: Element | null) {
-  if (!node) return
-  node.setAttribute('data-enter', '')
-  const entry = node.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity)
-  void Promise.allSettled(entry.map(a => a.finished)).then(() => node.removeAttribute('data-enter'))
-}
-
 const tau = Math.PI * 2
 type Ink = CanvasRenderingContext2D
 function circle(c: Ink, r: number, fill: string | CanvasGradient) {

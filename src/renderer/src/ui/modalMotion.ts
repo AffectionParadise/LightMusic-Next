@@ -7,7 +7,10 @@ function dismissExit(doc: Document) {
   exits.get(doc)?.()
 }
 
-function leave(node: HTMLElement, modal: boolean) {
+// 插画可在不可交互的副本上反向播放，返回与画面同步的退场时长。
+type Rewind = (source: HTMLElement, copy: HTMLElement) => number
+
+function leave(node: HTMLElement, modal: boolean, rewind?: Rewind) {
   const doc = node.ownerDocument
   const root = node.closest(modal ? 'main' : '[data-reduce]') ?? node.closest('main') ?? doc.body
   if (
@@ -48,13 +51,14 @@ function leave(node: HTMLElement, modal: boolean) {
   }
   const copy = node.cloneNode(true) as HTMLElement
   // 克隆体画布为空且禁用样式动画。仅对明确参与短退场的插图保留当前画面。
-  const frames = node.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]')
-  copy.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]').forEach((target, i) => {
+  const selector = '[data-modal-frame], [data-modal-frame="group"] > *'
+  const frames = node.querySelectorAll<HTMLElement | SVGElement>(selector)
+  copy.querySelectorAll<HTMLElement | SVGElement>(selector).forEach((target, i) => {
     const source = frames[i]
     if (source instanceof HTMLCanvasElement && target instanceof HTMLCanvasElement)
       target.getContext('2d')?.drawImage(source, 0, 0)
-    const { transform, opacity, maskImage } = getComputedStyle(source)
-    Object.assign(target.style, { transform, opacity, maskImage })
+    const { transform, opacity, maskImage, translate, scale } = getComputedStyle(source)
+    Object.assign(target.style, { transform, opacity, maskImage, translate, scale })
   })
   if (copy.hasAttribute('data-dialog-blend')) {
     delete copy.dataset.dialogBlend
@@ -108,13 +112,16 @@ function leave(node: HTMLElement, modal: boolean) {
     child.scrollTop = originals[i].scrollTop
     child.scrollLeft = originals[i].scrollLeft
   })
+  const reverse = rewind?.(node, copy)
   const duration = modal ? 130 : 110
-  copy.animate([{ translate: '0 0' }, { translate: '0 4px' }], {
+  if (!reverse) copy.animate([{ translate: '0 0' }, { translate: '0 4px' }], {
     duration,
     easing: 'ease-in',
     fill: 'both'
   })
   const fade = shell.animate([{ opacity: shell.style.opacity || '1' }, { opacity: 0 }], {
+    // 让前景先沿入场路径收回，避免透出下层同一位置的另一张封面。
+    delay: reverse ?? 0,
     duration,
     easing: 'ease-out',
     fill: 'both'
@@ -128,10 +135,10 @@ export function openModal(node: HTMLDialogElement | null) {
   node.showModal()
 }
 
-export function closeModal(node: HTMLDialogElement | null) {
+export function closeModal(node: HTMLDialogElement | null, rewind?: Rewind) {
   if (!node?.open) return
   try {
-    leave(node, true)
+    leave(node, true, rewind)
   } finally {
     node.close()
   }
