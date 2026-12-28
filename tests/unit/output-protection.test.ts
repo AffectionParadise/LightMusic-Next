@@ -2,7 +2,7 @@ import { compileWorklet } from '../helpers/audio-worklet'
 import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { expect, it } from 'vitest'
 
-const loadWorklet = compileWorklet('signal')
+const loadWorklet = await compileWorklet('signal')
 const block = 128
 
 function processor(sampleRate = 48000) {

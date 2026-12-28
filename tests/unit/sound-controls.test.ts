@@ -18,7 +18,7 @@ type Shift = {
   port: { onmessage: (e: { data: { pitch: number; reset?: boolean } }) => void }
   process: (input: Float32Array[][], output: Float32Array[][]) => boolean
 }
-const loadWorklet = compileWorklet('signal')
+const loadWorklet = await compileWorklet('signal')
 function newShift(sampleRate: number) {
   let Signal!: new () => Shift
   loadWorklet(sampleRate, (name: string, processor: typeof Signal) => {

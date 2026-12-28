@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { compileFunction } from 'node:vm'
+import { registerSignal } from '../helpers/audio-worklet.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -23,13 +23,12 @@ function interpolatedPeak(data, peak) {
   return peak
 }
 
+const create = await registerSignal()
+
 // 用现有 128 帧前瞻重放真实输出处理器。比较相同时间戳时保留两端延迟样本。
 export function guardMix(data, rate = 44100) {
   let Signal
-  compileFunction(
-    readFileSync(new URL('../../src/renderer/src/audio/signal.js', import.meta.url), 'utf8'),
-    ['sampleRate', 'AudioWorkletProcessor', 'registerProcessor']
-  )(
+  create(
     rate,
     class {
       port = {}

@@ -21,7 +21,7 @@ type Stage = {
   }
   process: (ins: Float32Array[][], outs: Float32Array[][]) => boolean
 }
-const loadWorklet = compileWorklet('sceneProcessor')
+const loadWorklet = await compileWorklet('sceneProcessor')
 function stage(sampleRate = 48000) {
   let Node!: new () => Stage
   loadWorklet(sampleRate, (name: string, cl: typeof Node) => {

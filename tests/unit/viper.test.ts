@@ -7,7 +7,7 @@ import { viperDefaults, viperProfiles, type ViperSettings } from '../../src/shar
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { viperPlan } from '../../src/renderer/src/audio/viper'
 
-const loadWorklet = compileWorklet('signal')
+const loadWorklet = await compileWorklet('signal')
 type Config = Partial<ViperSettings> & { mono?: boolean; reverb?: number; echo?: number }
 type Processor = {
   port: { onmessage: (message: { data: Record<string, unknown> }) => void }

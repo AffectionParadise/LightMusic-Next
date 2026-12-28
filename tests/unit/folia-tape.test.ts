@@ -7,7 +7,7 @@ type Signal = {
   port: { onmessage(e:{data: Config}): void }
   process(input:Float32Array[][],output:Float32Array[][]): boolean
 }
-const load = compileWorklet('signal')
+const load = await compileWorklet('signal')
 function rack(rate:number) {
   let processor!: Signal
   load(rate,(id:string, Type:new()=>Signal) => { if (id === 'light-signal') processor = new Type() })

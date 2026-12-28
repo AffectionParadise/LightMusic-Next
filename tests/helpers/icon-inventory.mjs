@@ -65,18 +65,30 @@ export function projectArtwork() {
   const controls = resolve('src/renderer/src/ui/Controls.tsx')
   const source = read(controls)
   const files = new Set()
-  const icons = [...source.matchAll(/import (\w+) from '([^']+\.svg)\?inline'/g)].map(([, name, path]) => {
-    const file = resolve(dirname(controls), path)
-    assert(!files.has(file), 'Duplicate registration: ' + name)
-    files.add(file)
-    return image(name, read(file))
-  })
-  const keys = source
-    .match(/const art = \{([^}]+)\}/)[1]
-    .split(',')
-    .map((key) => key.trim())
-    .filter(Boolean)
-  assert.deepEqual(keys.sort(), icons.map(({ name }) => name).sort())
+  const groups = [...source.matchAll(/import \* as (\w+) from '(\.\/icons\/\w+)'/g)]
+  const keys = source.match(/const art = \{([^}]+)\}/)[1].split(',').map(key => key.trim()).filter(Boolean)
+  assert.deepEqual(keys.sort(), groups.map(([, name]) => '...' + name).sort())
+  const names = new Set()
+  const icons = []
+  for (const [, , location] of groups) {
+    const entry = resolve(dirname(controls), location + '.ts')
+    const registry = ts.createSourceFile(entry, read(entry), ts.ScriptTarget.Latest, true)
+    for (const item of registry.statements) {
+      assert(ts.isExportDeclaration(item) && !item.isTypeOnly && ts.isNamedExports(item.exportClause), entry)
+      const spec = item.moduleSpecifier.text
+      assert.match(spec, /\.svg\?inline$/)
+      const file = resolve(dirname(entry), spec.slice(0, -'?inline'.length))
+      for (const key of item.exportClause.elements) {
+        assert.equal(key.propertyName?.text, 'default')
+        const name = key.name.text
+        assert(!names.has(name), 'Duplicate icon key: ' + name)
+        assert(!files.has(file), 'Duplicate registration: ' + name)
+        names.add(name)
+        files.add(file)
+        icons.push(image(name, read(file)))
+      }
+    }
+  }
   const labels = []
   for (const path of list(root, /\.svg$/)) {
     const key = relative(root, path).replaceAll('\\', '/')

@@ -3,7 +3,7 @@ import { compileWorklet } from '../helpers/audio-worklet'
 import { defaults, type Track } from '../../src/shared/model'
 import { playbackGain } from '../../src/core/playbackControl'
 import { measureAudio } from '../../src/core/loudness'
-const load=compileWorklet('signal')
+const load=await compileWorklet('signal')
 type Reading={db:number;seconds:number;revision:number}
 type Signal={
   port:{onmessage(e:{data:Record<string,unknown>}):void;postMessage:(report:Reading)=>void}

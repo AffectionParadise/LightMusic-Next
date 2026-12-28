@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { compileFunction } from 'node:vm'
+import { registerSignal } from '../../helpers/audio-worklet.ts'
 import { registerHooks } from 'node:module'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
@@ -27,11 +27,8 @@ registerHooks({
 })
 const { viperPlan } = await import(pathToFileURL(resolve(root, 'viper.ts')).href)
 let Processor
-compileFunction(fs.readFileSync(resolve(root, 'signal.js'), 'utf8'), [
-  'sampleRate',
-  'AudioWorkletProcessor',
-  'registerProcessor'
-])(
+const create = await registerSignal(resolve(root, 'signal.js'))
+create(
   hz,
   class {
     port = {}

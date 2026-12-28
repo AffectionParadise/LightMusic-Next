@@ -1,8 +1,7 @@
 // 对播放所用处理器施压，Node 计时无法推断浏览器调度或声卡实际延迟。
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
-import { compileFunction } from 'node:vm'
+import { registerSignal } from '../../helpers/audio-worklet.ts'
 import { viperDefaults } from '../../../src/shared/viper.ts'
 import { measurePeaks } from './true-peak.mjs'
 
@@ -14,10 +13,7 @@ registerHooks({
   }
 })
 const { viperPlan } = await import('../../../src/renderer/src/audio/viper.ts')
-const create = compileFunction(
-  readFileSync(new URL('../../../src/renderer/src/audio/signal.js', import.meta.url), 'utf8'),
-  ['sampleRate', 'AudioWorkletProcessor', 'registerProcessor']
-)
+const create = await registerSignal()
 function fixture(rate) {
   const length = Math.ceil((1.5 * rate) / 128) * 128
   let seed = 7348
