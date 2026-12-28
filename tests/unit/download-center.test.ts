@@ -548,6 +548,45 @@ it('orders pending jobs independently of the active transfer and skips future an
   moveJobs(jobs, [jobs[0], jobs[1]], 'first')
   expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'c', 'd', 'b'])
 })
+it.each(['folder', 'quality', 'name', 'duplicate', 'missing', 'recording'])(
+  '下载预览确认前发生变更时整批停止并要求复核（%s）',
+  async (change) => {
+    connectDecisions(({ token }) => {
+      if (change === 'folder') lib.folder = join(dir, 'other')
+      if (change === 'quality') lib.s.prefs.downloadQuality = 128000
+      if (change === 'name') lib.s.prefs.downloadPattern = '{title}'
+      if (change === 'duplicate') lib.s.prefs.duplicate = 'skip'
+      if (change === 'missing') delete lib.data.a
+      if (change === 'recording') lib.data.b.remote = { id: 14 }
+      answerDecision(token, 'alternate')
+    })
+    const result = await d.enqueue({ type: 'queueDownloads', ids: ['a', 'b'], preview: true })
+    expect(result).toContain('重新确认')
+    expect(lib.s.jobs).toEqual([])
+  }
+)
+
+it('预览期间有同类任务入队时不会静默缩减普通下载批次', async () => {
+  connectDecisions(({ token }) => {
+    lib.s.jobs.push(make('a', '已暂停'))
+    answerDecision(token, 'alternate')
+  })
+  const result = await d.enqueue({ type: 'queueDownloads', ids: ['a', 'b'], preview: true })
+  expect(result).toContain('重新确认')
+  expect(lib.s.jobs.map((job) => job.id)).toEqual(['a'])
+})
+
+it('音乐批次允许并行加入歌词任务或调整视频清晰度', async () => {
+  connectDecisions(({ token }) => {
+    lib.s.jobs.push({ ...make('lyric-a', '已暂停'), trackId: 'a', kind: 'lyrics' })
+    lib.s.prefs.mvDownloadQuality = 720
+    answerDecision(token, 'alternate')
+  })
+  const result = await d.enqueue({ type: 'queueDownloads', ids: ['a', 'b'], preview: true })
+  expect(result).toBe('')
+  expect(lib.s.jobs.map((job) => job.id)).toEqual(['b', 'a', 'lyric-a'])
+})
+
 it.each(['queued', 'settings'])('does not silently change a directory batch during preview (%s)', async change => {
   lib.s.prefs.downloadSwitch = true
   connectDecisions(({ token }) => {

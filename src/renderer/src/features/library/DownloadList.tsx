@@ -1,204 +1,40 @@
-import { ListViewport } from '../../ui/ListViewport'
-import { sourceName } from '../../../../shared/catalogue'
-import { useJob, useJobs } from './downloadProgress'
-import { useAccounts } from '../accounts/session'
-import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowsePosition'
-import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
-import { downloadCredits, type VisitCredit } from '../../../../shared/trackCredits'
-import { TrackLinks } from '../tracks/TrackLinks'
-import { selectedTextIn } from '../../ui/textSelection'
-import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
-import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
-import { viewId } from '../../../../core/browseMemory'
-import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
-import { BusyIcon } from '../../ui/BusyIcon'
-import { tileCover } from '../../../../shared/picture'
-import { canManage, jobGroup, needsFile, queueOrder, inQueue } from '../../../../shared/downloadCenter'
-import { audioLevels, deliveredLevel } from '../../../../shared/quality'
-import {
-  ChevronDown,
-  ChevronRight,
-  ListFilterPlus,
-  Pause,
-  XCircle,
-  Captions,
-  CalendarClock,
-  GripVertical
-} from 'lucide-react'
-import {
-  requestedQuality,
-  DownloadFileActions,
-  DownloadDetails,
-  DownloadSummary,
-  JobTools,
-  ScheduleBar
-} from './DownloadTools'
-import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { FieldClear, FilterInput } from '../../ui/Inputs'
-import { useMotion, usePaneMotion } from '../../lib/useMotion'
-import { ListFilter as ActionListFilter } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
-  ArrowDownToLine,
-  ArrowDown,
-  ArrowUp,
-  Ban,
-  Check,
-  CircleCheck,
-  CircleAlert,
-  Clock3,
-  FileMusic,
-  FolderSearch,
-  Link2,
-  Unlink2,
-  ListChecks,
-  SquareCheck,
-  SquareMinus,
-  Search,
-  Video,
-  FileText,
-  SkipForward
+  ArrowDown, ArrowDownToLine, ArrowUp, Ban, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck,
+  ListChecks, ListFilter as ActionListFilter, ListFilterPlus, Search, SkipForward
 } from 'lucide-react'
-import { acceptsJob, canMatchDownload, describeBytes, type JobAction } from '../../../../shared/download'
-import type { Job } from '../../../../shared/model'
-import { settingHelp } from '../settings/settingHelp'
-import { QualityBadge, SourceBadge } from '../tracks/TrackBadges'
-import { canComment } from '../../../../shared/comments'
-import { CommentMenuItem } from '../comments/CommentMenuItem'
-import { Btn } from '../../ui/Btn'
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { viewId } from '../../../../core/browseMemory'
+import { canManage, jobGroup } from '../../../../shared/downloadCenter'
+import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
+import type { VisitCredit } from '../../../../shared/trackCredits'
 import type { Shared } from '../../App'
-import { ListCheckbox } from '../../ui/ListCheckbox'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
+import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { Icon } from '../../ui/Controls'
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
+import { ListCheckbox } from '../../ui/ListCheckbox'
+import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
+import { ListViewport } from '../../ui/ListViewport'
 import { PageTabs } from '../../ui/PageTabs'
-import { Choice, MenuButton, PopupMenu } from '../../ui/Popups'
-import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
+import { Choice, MenuButton } from '../../ui/Popups'
+import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowsePosition'
+import { useItemMenu } from '../../ui/useItemMenu'
+import { JobMenu, type JobAnchor } from './DownloadActions'
+import { jobAction } from './downloadJob'
+import {
+  downloadBatches, downloadOrder, downloadResults, groups, selectDownloadRange,
+  selectionLimit as limit, type Group, type Order, type SelectionMode
+} from './downloadListModel'
+import { useJobs } from './downloadProgress'
+import { DownloadRow } from './DownloadRow'
+import { DownloadDetails, DownloadSummary, JobTools, ScheduleBar } from './DownloadTools'
 import './downloads.css'
-type Props = Pick<Shared, 's' | 'en' | 'send'>
 
-function jobAction(jobs: Job[], action: JobAction | 'pause' | 'resume', send: Props['send']) {
-  const valid = jobs.filter((job) =>
-    action === 'pause' || action === 'resume' ? canManage(job, action) : acceptsJob(job, action)
-  )
-  return {
-    count: valid.length,
-    run() {
-      if (!valid.length) return
-      const jobIds = valid.map((job) => job.id)
-      return action === 'pause' || action === 'resume'
-        ? send({ type: 'downloadCenter', operation: action, jobIds })
-        : send({ type: 'manageJobs', action, jobIds })
-    }
-  }
-}
+export { DownloadActions } from './DownloadActions'
 
-function qualityNotice(job: Job, en: boolean) {
-  if (job.state !== '已完成' || !job.higherPlaybackQuality) return
-  return en
-    ? 'Below playback quality · Played at ' + job.higherPlaybackQuality + ' · Saved at ' + job.actualQuality
-    : '低于播放音质 · 播放 ' + job.higherPlaybackQuality + ' · 保存 ' + job.actualQuality
-}
-
-export function DownloadActions({ s, en, send }: Props) {
-  const enabled = (action: JobAction) => s.jobs.some((j) => acceptsJob(j, action))
-  const menu = (
-    <>
-      <DownloadFileActions s={s} en={en} send={send} />
-      {!!s.videoDestination && (
-        <button onClick={() => send({ type: 'videoFolder' })}>
-          <Icon name="videoFolder" />
-          {en ? 'MV folder' : 'MV 目录'}
-        </button>
-      )}
-      <button
-        data-tip={settingHelp('relinkFolder', en)}
-        disabled={!s.jobs.some((j) => j.state === '已完成' && (j.fileName || j.previousName))}
-        onClick={() => send({ type: 'relinkFolder' })}
-      >
-        <FolderSearch />
-        {en ? 'Relink folder' : '关联下载目录'}
-      </button>
-      <hr />
-      <button
-        data-tip={settingHelp('retryJobs', en)}
-        disabled={!enabled('retry')}
-        onClick={() => send({ type: 'retryJobs' })}
-      >
-        <Icon name="retryUnfinished" />
-        {en ? 'Retry unfinished' : '重试未完成任务'}
-      </button>
-      <button
-        data-tip={settingHelp('cancelJobs', en)}
-        disabled={!enabled('cancel')}
-        onClick={() => send({ type: 'manageJobs', action: 'cancel' })}
-      >
-        <Ban />
-        {en ? 'Cancel all downloads' : '取消全部下载'}
-      </button>
-      <button
-        data-tip={settingHelp('clearJobs', en)}
-        disabled={!enabled('remove')}
-        onClick={() => send({ type: 'clearJobs' })}
-      >
-        <Icon name="downloadsClear" />
-        {en ? 'Clear records' : '清理记录'}
-      </button>
-    </>
-  )
-  return (
-    <>
-      {s.downloadsUndo && (
-        <Btn
-          title={en ? 'Undo record removal' : '撤销移除记录'}
-          click={() => send({ type: 'downloadCenter', operation: 'undo' })}
-        >
-          <Icon name="undoRecord" />
-        </Btn>
-      )}
-      <MenuButton
-        cls="pill dl-folder"
-        title={en ? 'Download folders' : '下载目录'}
-        menuClass="dl-folders two-line-menu"
-        content={
-          <>
-            <button role="menuitem" onClick={() => send({ type: 'downloadFolder' })}>
-              <Icon name="downloadFolder" />
-              <span>
-                {en ? 'Audio and lyrics' : '音频与歌词'}
-                <small>{s.downloadDestination || (en ? 'Downloads' : '下载')}</small>
-              </span>
-            </button>
-            <button role="menuitem" onClick={() => send({ type: 'videoFolder' })}>
-              <Icon name="videoFolder" />
-              <span>
-                {en ? 'Music videos' : 'MV 视频'}
-                <small>{s.videoDestination || (en ? 'Same as audio' : '与音频目录相同')}</small>
-              </span>
-            </button>
-          </>
-        }
-      >
-        <Icon name="jobFolders" />
-        {en ? 'Folder' : '下载目录'}
-        <ChevronDown />
-      </MenuButton>
-      <MenuButton title={en ? 'More download actions' : '更多下载操作'} content={menu}>
-        <Icon name="manageDownloads" />
-      </MenuButton>
-    </>
-  )
-}
-
-const states: Record<string, string> = {
-  等待中: 'Queued',
-  下载中: 'Downloading',
-  已完成: 'Complete',
-  已取消: 'Cancelled',
-  已暂停: 'Paused',
-  中断: 'Interrupted',
-  失败: 'Failed',
-  已跳过: 'Skipped'
-}
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'>
 const statusIcons = {
   all: ListChecks,
   active: ArrowDownToLine,
@@ -206,524 +42,9 @@ const statusIcons = {
   retry: CircleAlert,
   skipped: SkipForward
 }
-const groups = ['all', 'active', 'retry', 'done', 'skipped'] as const
-type Group = (typeof groups)[number]
-const group = jobGroup
-type Order = 'title' | 'size' | 'status' | 'addedAt' | 'finishedAt' | 'quality'
-const qualityRank = (j: Job) => audioLevels.findIndex((x) => x === deliveredLevel(j.actualQuality))
-const sizeOf = (j: Job) => j.total || j.bytes
-const fileOf = (j: Job, title: string) => j.fileName || j.previousName || title
-const limit = 10000
+const readOrder = (group: Group) => downloadOrder(recall('sort', 'downloads.' + group))
 
-type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number; origin: HTMLElement } }
-
-function JobMenu({
-  open,
-  s,
-  en,
-  send,
-  menu,
-  jobs: originalJobs,
-  checked,
-  schedule,
-  toggle,
-  close
-}: Props & Pick<Shared, 'open'> & {
-  schedule: (ids: string[]) => void
-  menu: JobAnchor
-  jobs: Job[]
-  checked: boolean
-  toggle?: () => void
-  close: () => void
-}) {
-  const cn = (zh: string, eng: string) => (en ? eng : zh)
-  const jobs = useJobs(originalJobs)
-  const j = jobs[0]
-  const many = jobs.length > 1
-  const track = s.tracks[j.trackId || j.id]
-  const done = j.state === '已完成'
-  const active = acceptsJob(j, 'cancel')
-  const linked = group(j) === 'done'
-  const media = j.kind === 'video' ? Video : j.kind === 'lyrics' ? FileText : FileMusic
-  const Graphic = many ? ListChecks : media
-  const heading = many ? cn('已选 ' + jobs.length + ' 项', jobs.length + ' selected') : fileOf(j, downloadCredits(j, track).title)
-  const status = done && !linked ? cn('未关联', 'Unlinked') : en ? states[j.state] : j.state
-  const total = jobs.reduce((bytes, job) => bytes + sizeOf(job), 0)
-  const summary = many
-    ? [cn('批量操作', 'Batch actions'), total && describeBytes(total)]
-    : [status, j.actualQuality || j.format?.toUpperCase(), total && describeBytes(total)]
-  const action = (id: JobAction, text: string, icon: React.ReactNode) => {
-    const { count, run } = jobAction(jobs, id, send)
-    if (!count) return null
-    return (
-      <button
-        role="menuitem"
-        className={id === 'remove' ? 'recycle dl-delete' : undefined}
-        data-tip={id === 'remove' ? settingHelp('removeJob', en) : undefined}
-        onClick={run}
-      >
-        {icon}
-        <span>{text}</span>
-        {many && <b className="dl-menu-count">{count}</b>}
-      </button>
-    )
-  }
-  const ready = !many && linked && j.kind !== 'lyrics'
-  const retry = jobs.some((item) => acceptsJob(item, 'retry'))
-  const cancel = jobs.some((item) => acceptsJob(item, 'cancel'))
-  const remove = jobs.some((item) => acceptsJob(item, 'remove'))
-  const progress = active && j.total > 0 ? Math.min(100, (j.bytes * 100) / j.total) : 0
-  const accounts = useAccounts(false)
-  // 音源检查失败不足以判定登录过期。
-  const blocked = new Map<string, number>()
-  for (const job of jobs) {
-    if (job.issue !== 'source' || job.matchOnly || job.kind === 'lyrics' || !acceptsJob(job, 'retry')) continue
-    const source = job.originalSource || s.tracks[job.trackId || job.id]?.source
-    if (source) blocked.set(source, (blocked.get(source) || 0) + 1)
-  }
-  const accountHelp = accounts?.some(a => a.phase !== 'public' && blocked.has(a.source))
-  const blockedSummary = !blocked.size ? '' : many
-    ? [...blocked].map(([source, count]) => sourceName(source) + ' × ' + count).join(' · ')
-    : [
-        ...[...blocked.keys()].map(source => sourceName(source)),
-        requestedQuality(j, en),
-        j.subfolder || cn('下载目录', 'Download folder')
-      ].filter(Boolean).join(' · ')
-  return (
-    <PopupMenu anchor={menu.at} close={close} label={cn('下载任务操作', 'Download actions')} cls="dl-menu">
-      <div className="dl-menu-info" data-state={many ? 'batch' : group(j)}>
-        <i>
-          <Graphic size={19} />
-        </i>
-        <div>
-          <strong data-tip={heading}>{heading}</strong>
-          <small>{summary.filter(Boolean).join(' · ')}</small>
-        </div>
-        {!many && progress > 0 && <progress value={progress} max={100} />}
-        {!many && j.reason && <p data-tip={j.reason}>{j.reason}</p>}
-        {!many && qualityNotice(j, en) && <p>{qualityNotice(j, en)}</p>}
-        {blocked.size > 0 && (
-          <p data-tip={blockedSummary}>
-            {cn('音源未提供下载', 'Download unavailable from source')} · {blockedSummary}
-          </p>
-        )}
-      </div>
-      <hr />
-      {accountHelp && (
-        <button role="menuitem" onClick={() => open('settings:sources')}
-          data-tip={cn('登录不保证下载权限，返回后请手动重试原任务', 'Access depends on the source. Return to retry manually.')}>
-          <Icon name="users" />
-          <span>{cn('检查音源账号', 'Check music accounts')}</span>
-        </button>
-      )}
-      {ready && (
-        <button role="menuitem" onClick={() => send({ type: 'playDownload', id: j.id })}>
-          <Icon name="playDownloaded" />
-          {cn('播放下载文件', 'Play downloaded file')}
-        </button>
-      )}
-      {!many && track && canComment(track) && (
-        <CommentMenuItem
-          target={track}
-          label={track.video ? cn('视频评论', 'Video comments') : cn('歌曲评论', 'Track comments')}
-          onClick={() => open('comments:' + track.id)}
-        />
-      )}
-      {!many && linked && (
-        <button role="menuitem" onClick={() => send({ type: 'showDownload', id: j.id })}>
-          <Icon name="locateFile" />
-          {cn('打开所在位置', 'Show in folder')}
-        </button>
-      )}
-      {!many && done && (
-        <button
-          role="menuitem"
-          data-tip={settingHelp('relinkDownload', en)}
-          onClick={() => send({ type: 'relinkDownload', id: j.id })}
-        >
-          <Link2 />
-          {cn('关联下载文件…', 'Relink file…')}
-        </button>
-      )}
-      {action(
-        'retry',
-        many
-          ? cn('重试选中任务', 'Retry selected')
-          : j.matchOnly
-            ? cn('重新查找其他来源', 'Retry other sources')
-            : cn('重新下载', 'Retry download'),
-        <Icon name={!many && j.matchOnly ? 'matchRecording' : 'downloadAgain'} />
-      )}
-      {!many &&
-        (retry || j.state === '已取消') &&
-        !j.matchOnly &&
-        j.kind === 'music' &&
-        canMatchDownload(track) && (
-          <button
-            role="menuitem"
-            onClick={() => send({ type: 'downloadAlternative', id: j.trackId || j.id })}
-          >
-            <Icon name="downloadSource" />
-            {cn('换源下载', 'Download from another source')}
-          </button>
-        )}
-      <JobTools jobs={jobs} s={s} send={send} en={en} schedule={schedule} />
-      {action(
-        'cancel',
-        many ? cn('取消选中下载', 'Cancel selected') : cn('取消下载', 'Cancel download'),
-        <Ban />
-      )}
-      {(cancel || retry || (!many && done)) && <hr />}
-      {toggle && (
-        <button role="menuitem" onClick={toggle}>
-          {checked ? <SquareMinus /> : <SquareCheck />}
-          {checked ? cn('取消选择', 'Clear selection') : cn('选择此任务', 'Select this job')}
-        </button>
-      )}
-      {remove &&
-        action(
-          'remove',
-          many ? cn('移除选中记录…', 'Remove selected records…') : cn('移除记录…', 'Remove record…'),
-          <Icon name="downloadRemove" />
-        )}
-    </PopupMenu>
-  )
-}
-
-function DownloadRow({
-  navigate,
-  s,
-  en,
-  send,
-  j: original,
-  checked,
-  toggle,
-  pick,
-  menuOpen,
-  openMenu,
-  expanded,
-  expand,
-  disabled
-}: Props & {
-  navigate: VisitCredit
-  expanded: boolean
-  expand: (keyboard: boolean) => void
-  menuOpen: boolean
-  openMenu: (at: JobAnchor['at']) => void
-  j: Job
-  checked: boolean
-  toggle: (on: boolean, shift: boolean) => void
-  pick: (shift: boolean, additive: boolean) => void
-  disabled: boolean
-}) {
-  const j = useJob(original)
-  const cn = (zh: string, eng: string) => (en ? eng : zh)
-  const track = s.tracks[j.trackId || j.id]
-  const recording = downloadCredits(j, track)
-  const source = j.actualSource || track?.source
-  const done = j.state === '已完成'
-  const playable = group(j) === 'done' && j.kind !== 'lyrics'
-  const active = j.state === '下载中'
-  const cover = j.kind === 'lyrics' ? undefined : tileCover(track?.cover)
-  const phases = {
-    resolve: cn('解析音源', 'Resolving'),
-    transfer: cn('下载中', 'Downloading'),
-    verify: cn('校验文件', 'Verifying'),
-    tags: cn('写入标签', 'Tagging'),
-    lyrics: cn('保存歌词', 'Saving lyrics'),
-    publish: cn('保存文件', 'Saving')
-  }
-  const phase = active && j.phase && phases[j.phase]
-  const missing = needsFile(j)
-  const retry = acceptsJob(j, 'retry')
-  const name = fileOf(j, recording.title)
-  const kind = j.kind === 'video' ? 'MV' : j.kind === 'lyrics' ? cn('歌词', 'Lyrics') : cn('音频', 'Audio')
-  const Media = j.kind === 'video' ? Video : j.kind === 'lyrics' ? FileText : FileMusic
-  const play = () => send({ type: 'playDownload', id: j.id })
-  const pct = j.total ? Math.min(100, Math.floor((j.bytes * 100) / j.total)) : undefined
-  const remain = j.speed && j.total > j.bytes ? Math.ceil((j.total - j.bytes) / j.speed) : 0
-  const status = j.busy
-    ? cn('处理中', 'Working')
-    : j.startAt
-      ? cn('定时开始', 'Scheduled')
-      : phase ||
-        (missing
-          ? j.integrity === 'changed'
-            ? cn('文件已变化', 'Changed')
-            : j.integrity === 'missing'
-              ? cn('文件缺失', 'Missing')
-              : cn('未关联', 'Unlinked')
-          : j.duplicateOf
-            ? cn('可能重复', 'Duplicate')
-            : (en ? states[j.state] : j.state) || j.state)
-  const Status = missing
-    ? Unlink2
-    : j.startAt
-      ? CalendarClock
-      : j.state === '已暂停'
-        ? Pause
-        : j.state === '已取消'
-          ? XCircle
-          : done
-            ? j.fileName
-              ? CircleCheck
-              : Unlink2
-            : retry
-              ? CircleAlert
-              : j.state === '等待中'
-                ? Clock3
-                : active
-                  ? ArrowDownToLine
-                  : SkipForward
-  const primary = (label: string, text: string, icon: React.ReactNode, click: () => void, cls = '') => (
-    <Btn title={label} cls={'dl-primary ' + cls} click={click}>
-      {icon}
-      <span>{text}</span>
-    </Btn>
-  )
-  const notice = qualityNotice(j, en)
-  const detail = [j.actualQuality || j.format?.toUpperCase(), j.lyricFormat?.toUpperCase()]
-    .filter(Boolean)
-    .join(' + ')
-  return (
-    <div
-      role="listitem"
-      className="job dl-grid"
-      data-state={group(j)}
-      data-selected={checked}
-      data-menu={menuOpen}
-      tabIndex={0}
-      onMouseDown={(e) => {
-        if (e.shiftKey && e.button === 0 && isRowContent(e)) e.preventDefault()
-      }}
-      onClick={(e) => {
-        if (!isRowContent(e) || selectedTextIn(e) || (e.target as Element).closest('.dl-grip')) return
-        e.currentTarget.focus({ preventScroll: true })
-        pick(e.shiftKey, e.ctrlKey || e.metaKey)
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        e.currentTarget.focus({ preventScroll: true })
-        openMenu({ x: e.clientX, y: e.clientY, origin: e.currentTarget })
-      }}
-      onKeyDown={(e) => {
-        if (e.ctrlKey || e.metaKey || e.altKey || blockedShortcut(e.nativeEvent)) return
-        if (e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter')) {
-          e.preventDefault()
-          e.stopPropagation()
-          if (e.repeat) return
-          if (e.key === ' ') pick(e.shiftKey, !e.shiftKey)
-          else if (playable) play()
-          else expand(true)
-          return
-        }
-        if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
-        e.preventDefault()
-        e.stopPropagation()
-        const origin = e.target instanceof HTMLElement ? e.target : e.currentTarget
-        const b = origin.getBoundingClientRect()
-        openMenu({ x: b.left + 6, y: b.bottom, origin })
-      }}
-      onClickCapture={(e) => captureRowClick(e, j.id)}
-      onDoubleClick={(e) => {
-        if (playable && isRowDoubleClick(e, j.id)) play()
-      }}
-    >
-      <ListCheckbox
-        className="dl-check"
-        title={cn('选择', 'Select') + ' ' + recording.title + ' ' + kind}
-        checked={checked}
-        disabled={disabled}
-        toggle={toggle}
-      />
-      <div className="dl-track" data-kind={j.kind}>
-        {canManage(j, 'move') && (
-          <span className="dl-grip" aria-hidden="true">
-            <GripVertical size={14} />
-          </span>
-        )}
-        {playable ? (
-          <Btn
-            cls="dl-art"
-            title={cn('播放下载文件', 'Play downloaded file')}
-            click={(e) => {
-              if (e.detail < 2) play()
-            }}
-          >
-            <Media />
-            {cover && (
-              <img
-                key={cover}
-                src={cover}
-                loading="lazy"
-                alt=""
-                onError={(e) => (e.currentTarget.hidden = true)}
-              />
-            )}
-            <span className="dl-play" aria-hidden="true">
-              <Icon name="playSolid" size={20} />
-            </span>
-          </Btn>
-        ) : (
-          <span className="dl-art">
-            <Media />
-            {cover && (
-              <img
-                key={cover}
-                src={cover}
-                loading="lazy"
-                alt=""
-                onError={(e) => (e.currentTarget.hidden = true)}
-              />
-            )}
-          </span>
-        )}
-        <div className="job-name">
-          <button
-            className="dl-open"
-            aria-expanded={expanded}
-            aria-controls={expanded ? 'dl-detail-' + j.id : undefined}
-            data-tip={name}
-            onClick={(e) => expand(e.detail === 0)}
-          >
-            <strong>{recording.title}</strong>
-            <ChevronDown size={14} />
-          </button>
-          <div className="dl-meta">
-            {source && <SourceBadge en={en} source={source} />}
-            {j.actualQuality && j.kind !== 'lyrics' && j.kind !== 'video' && (
-              <QualityBadge download en={en} track={track || { source }} quality={j.actualQuality} />
-            )}
-            <span className="credit-line" data-tip={notice || j.reason || detail}>
-              {notice && <b>{cn('低于播放音质', 'Below playback quality')} · </b>}
-              <TrackLinks track={recording} en={en} only="artists" compact navigate={navigate} />
-              {recording.artist && (j.reason || detail) ? ' · ' : ''}
-              {j.reason || detail || (!recording.artist && kind)}
-            </span>
-            {j.embeddedLyrics === false && <b>{cn('歌词未嵌入', 'Lyrics not embedded')}</b>}
-            {j.lyricWarning && <b>{cn('缺少歌词', 'Missing lyrics')}</b>}
-            {j.tagWarning && (
-              <span>{cn('音频已保存，标签未写入', 'Audio saved without updated tags')}</span>
-            )}
-            <span className="dl-small-size">{sizeOf(j) > 0 ? describeBytes(sizeOf(j)) : ''}</span>
-          </div>
-        </div>
-      </div>
-      <div className="dl-size">
-        {sizeOf(j) > 0 ? describeBytes(sizeOf(j)) : '—'}
-        {active && j.total > 0 && (
-          <small>
-            {cn('已下载 ', 'Saved ')}
-            {describeBytes(j.bytes)}
-          </small>
-        )}
-      </div>
-      <div className="job-status">
-        <div>
-          {j.busy || active ? <BusyIcon inline={false} /> : <Status />}
-          <span>{status}</span>
-          {active && pct !== undefined && <b>{pct}%</b>}
-        </div>
-        {j.startAt && (
-          <small data-tip={new Date(j.startAt).toLocaleString()}>
-            {new Date(j.startAt).toLocaleString([], {
-              month: 'short',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit'
-            })}
-          </small>
-        )}
-        {(active || (j.state === '已暂停' && !!j.bytes)) && (
-          <progress aria-label={recording.title} value={j.total ? j.bytes : undefined} max={j.total || 1} />
-        )}
-        {j.state === '已暂停' && !!j.bytes && (
-          <small>
-            {cn('已接收 ', 'Received ')}
-            {describeBytes(j.bytes)}
-          </small>
-        )}
-        {active && !!j.speed && (
-          <small>
-            {describeBytes(j.speed)}/s
-            {remain > 0 ? ' · ' + Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0') : ''}
-          </small>
-        )}
-      </div>
-      <div className="dl-controls">
-        {canManage(j, 'pause') &&
-          primary(cn('暂停下载', 'Pause download'), cn('暂停', 'Pause'), <Icon name="taskPause" />, () =>
-            send({ type: 'downloadCenter', operation: 'pause', jobIds: [j.id] })
-          )}
-        {canManage(j, 'resume') &&
-          primary(cn('继续下载', 'Resume download'), cn('继续', 'Resume'), <Icon name="taskResume" />, () =>
-            send({ type: 'downloadCenter', operation: 'resume', jobIds: [j.id] })
-          )}
-        {(retry || j.state === '已取消') &&
-          !j.matchOnly &&
-          j.kind === 'music' &&
-          canMatchDownload(track) && (
-            <Btn
-              title={cn('换源下载', 'Download from another source')}
-              cls="dl-match"
-              click={() => send({ type: 'downloadAlternative', id: j.trackId || j.id })}
-            >
-              <Icon name="downloadSource" />
-            </Btn>
-          )}
-        {retry &&
-          primary(
-            j.matchOnly ? cn('重新查找其他来源', 'Retry other sources') : cn('重新下载', 'Retry download'),
-            cn('重试', 'Retry'),
-            <Icon name={j.matchOnly ? 'matchRecording' : 'downloadAgain'} />,
-            () => send({ type: 'retry', id: j.id }),
-            'dl-retry'
-          )}
-        {j.state === '已取消' &&
-          primary(
-            cn('重新下载', 'Download again'),
-            cn('重下', 'Restart'),
-            <Icon name="downloadAgain" />,
-            () => send({ type: 'downloadCenter', operation: 'redownload', jobIds: [j.id] })
-          )}
-        {group(j) === 'done' &&
-          (j.tagWarning && canManage(j, 'repairTags')
-            ? primary(
-                cn('补写标签', 'Repair tags'),
-                cn('补写标签', 'Tags'),
-                <Icon name="repairTags" />,
-                () => send({ type: 'downloadCenter', operation: 'repairTags', jobIds: [j.id] })
-              )
-            : j.lyricWarning && canManage(j, 'repairLyrics')
-              ? primary(cn('补全歌词', 'Repair lyrics'), cn('补全歌词', 'Lyrics'), <Captions />, () =>
-                  send({ type: 'downloadCenter', operation: 'repairLyrics', jobIds: [j.id] })
-                )
-              : primary(
-                  cn('打开所在位置', 'Show in folder'),
-                  cn('查看文件', 'Locate'),
-                  <Icon name="locateFile" />,
-                  () => send({ type: 'showDownload', id: j.id })
-                ))}
-        {missing &&
-          primary(cn('关联下载文件', 'Relink file'), cn('关联文件', 'Relink'), <Link2 />, () =>
-            send({ type: 'relinkDownload', id: j.id })
-          )}
-        <button
-          type="button"
-          className="btn dl-more"
-          {...menuTrigger(menuOpen, openMenu)}
-          aria-label={cn('任务操作', 'Job actions') + ' · ' + recording.title}
-          data-tip={cn('更多操作', 'More actions')}
-        >
-          <Icon name="jobActions" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-export function DownloadList({ open, s, en, send, searchInput, navigate }: Props & Pick<Shared, 'open'> & {
+export function DownloadList({ open, s, en, send, searchInput, navigate }: Props & {
   searchInput: RefObject<HTMLInputElement | null>
   navigate: VisitCredit
 }) {
@@ -734,11 +55,6 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   useRecord('tab', 'downloads.group', scope)
   const [query, search] = useText('downloads.query')
   const [selection, select] = useState(new Set<string>())
-  const readOrder = (group: Group) => {
-    const [field, dir] = (recall('sort', 'downloads.' + group) || '').split('/')
-    const key = (['title', 'size', 'status', 'addedAt', 'finishedAt', 'quality'] as Order[]).find((k) => k === field)
-    return key ? { key, desc: dir === 'desc' } : undefined
-  }
   const [order, sort] = useState(() => readOrder(scope))
   useRecord('sort', 'downloads.' + scope, order ? order.key + (order.desc ? '/desc' : '/asc') : '')
   const [multi, setMulti] = useState(false)
@@ -778,73 +94,13 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     ? ['All', 'Queue', 'Attention', 'Complete', 'Other']
     : ['全部', '下载队列', '待处理', '已完成', '其他记录']
   const sortable = useJobs(s.jobs, order?.key === 'size')
-  const { jobs, counts } = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const counts = { all: 0, active: 0, done: 0, retry: 0, skipped: 0 }
-    const jobs = sortable.filter((j) => {
-      const recording = q ? downloadCredits(j, s.tracks[j.trackId || j.id]) : undefined
-      if (
-        q &&
-        ![
-          recording?.title,
-          j.fileName,
-          j.previousName,
-          j.format,
-          j.actualSource,
-          j.originalSource,
-          recording?.artist,
-          recording?.album,
-          j.batchName,
-          s.tracks[j.trackId || j.id]?.album,
-          s.tracks[j.trackId || j.id]?.artist
-        ].some((v) => v?.toLowerCase().includes(q))
-      )
-        return false
-      const key = group(j)
-      counts[key]++
-      counts.all++
-      return scope === 'all' || scope === key
-    })
-    if (order)
-      jobs.sort(
-        (a, b) =>
-          (order.desc ? -1 : 1) *
-          (order.key === 'addedAt' || order.key === 'finishedAt'
-            ? (a[order.key] || 0) - (b[order.key] || 0)
-            : order.key === 'quality'
-              ? qualityRank(a) - qualityRank(b)
-              : order.key === 'size'
-                ? sizeOf(a) - sizeOf(b)
-                : order.key === 'status'
-                  ? groups.indexOf(group(a)) - groups.indexOf(group(b))
-                  : a.title.localeCompare(b.title, en ? 'en' : 'zh-CN', { numeric: true }))
-      )
-    const ordered =
-      !order && (scope === 'active' || scope === 'all')
-        ? [
-            ...queueOrder(jobs),
-            ...jobs
-              .filter((j) => !inQueue(j))
-              .sort((a, b) => groups.indexOf(group(a)) - groups.indexOf(group(b)))
-          ]
-        : jobs
-    return { jobs: ordered, counts }
-  }, [query, scope, order, sortable, s.tracks, en])
-  const { batches, visible } = useMemo(() => {
-    const batchKey = (j: Job) =>
-      scope === 'all' && !order && j.batchId ? group(j) + '/' + j.batchId : j.batchId || ''
-    const batches = new Map<string, Job[]>()
-    for (const job of jobs)
-      if (job.batchId) {
-        const key = batchKey(job)
-        if (!batches.has(key)) batches.set(key, [])
-        batches.get(key)!.push(job)
-      }
-    const visible = jobs.filter(
-      (j) => !j.batchId || !folded.has(batchKey(j)) || batches.get(batchKey(j))?.[0] === j
-    )
-    return { batches, visible }
-  }, [jobs, folded, order, scope])
+  const { jobs, counts } = useMemo(
+    () => downloadResults(sortable, s.tracks, query, scope, order, en),
+    [sortable, s.tracks, query, scope, order, en]
+  )
+  const sections = scope === 'all' && !order
+  const view = useMemo(() => downloadBatches(jobs, folded, sections), [jobs, folded, sections])
+  const { batches, visible, keyOf, collapsed } = view
   const rows = useVirtualizer({
     count: visible.length,
     // 吸顶标签在文档流中位于虚拟行之前，测量高行后处理键盘跳转须计入标签偏移。
@@ -878,9 +134,9 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   useLayoutEffect(focusRow)
   const virtualItems = rows.getVirtualItems()
   const lastItem = virtualItems.at(-1)
-  const selected = jobs.filter((j) => selection.has(j.id))
-  const removeSelected = jobAction(selected, 'remove', send)
-  const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
+  const selected = useMemo(() => jobs.filter((j) => selection.has(j.id)), [jobs, selection])
+  const removeSelected = useMemo(() => jobAction(selected, 'remove', send), [selected, send])
+  const target = menu ? visible.find((j) => j.id === menu.id && !collapsed(j)) : undefined
   const inSelection = !!target && selection.has(target.id)
   const all = jobs.length > 0 && selected.length === jobs.length
   const clearSelection = () => {
@@ -906,40 +162,11 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     anchor.current = ''
     select(new Set(all ? [] : jobs.slice(0, limit).map((j) => j.id)))
   }
-  const toggle = (index: number, on: boolean, shift: boolean) => {
-    const from = shift ? jobs.findIndex((j) => j.id === anchor.current) : -1
-    const next = new Set(selected.map((j) => j.id))
-    const start = from < 0 ? index : from
-    for (let i = Math.min(start, index); i <= Math.max(start, index); i++) {
-      if (on && next.size < limit) next.add(jobs[i].id)
-      if (!on) next.delete(jobs[i].id)
-    }
-    if (from < 0) anchor.current = jobs[index].id
-    select(next)
-  }
-  // 折叠批次仅保留标题虚拟位置，无可操作行。
-  const collapsed = (job: Job) => {
-    if (!job.batchId) return false
-    const key = scope === 'all' && !order ? group(job) + '/' + job.batchId : job.batchId
-    return folded.has(key) && (batches.get(key)?.length ?? 0) > 1
-  }
-  function pickRow(index: number, shift: boolean, additive: boolean) {
-    const job = visible[index]
-    const from = shift ? visible.findIndex((j) => j.id === anchor.current && !collapsed(j)) : -1
-    if (from < 0) {
-      if (additive) toggle(jobs.indexOf(job), !selection.has(job.id), false)
-      else {
-        anchor.current = job.id
-        select(new Set([job.id]))
-      }
-      return
-    }
-    const next = new Set(additive ? selected.map((j) => j.id) : [])
-    for (let i = Math.min(from, index); i <= Math.max(from, index); i++) {
-      if (!collapsed(visible[i])) next.add(visible[i].id)
-      if (next.size > limit) return
-    }
-    select(next)
+  const pick = (index: number, shift: boolean, mode: SelectionMode) => {
+    const next = selectDownloadRange(view, index, shift ? anchor.current : '', selected, mode)
+    if (!next) return
+    anchor.current = next.anchor
+    select(next.ids)
   }
   const actions = [
     ['pause', cn('暂停所选', 'Pause selected'), <Icon name="pauseSelection" />],
@@ -1035,7 +262,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
         if (!visible[to]) return
         if (e.shiftKey) {
           if (!anchor.current || !selected.length) anchor.current = visible[index].id
-          pickRow(to, true, false)
+          pick(to, true, 'replace')
         } else anchor.current = visible[to].id
         pending.current = { index: to, id: visible[to].id, source: target }
         rows.scrollToIndex(to, { align: 'auto' })
@@ -1157,7 +384,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                   anchor.current = ''
                 }
               : selected.length < limit
-                ? () => toggle(jobs.indexOf(target), true, false)
+                ? () => pick(visible.indexOf(target), false, 'check')
                 : undefined
           }
         />
@@ -1260,26 +487,25 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           >
             {virtualItems.map((item) => {
               const j = visible[item.index]
-              const batch =
-                scope === 'all' && !order && j.batchId ? group(j) + '/' + j.batchId : j.batchId || ''
+              const batch = keyOf(j)
               const section =
-                scope === 'all' && !order && (!item.index || group(visible[item.index - 1]) !== group(j))
-              const members = batches.get(batch) || []
-              const collapsed = members.length > 1 && folded.has(batch)
+                sections && (!item.index || jobGroup(visible[item.index - 1]) !== jobGroup(j))
+              const { members = [], completed = 0 } = batches.get(batch) ?? {}
+              const isFolded = collapsed(j)
               function toggleGroup() {
                 const next = new Set(folded)
-                if (collapsed) next.delete(batch)
+                if (isFolded) next.delete(batch)
                 else next.add(batch)
                 fold(next)
               }
               function selectGroup(header: HTMLElement) {
                 if (members.length > limit) return
-                anchor.current = collapsed ? '' : j.id
+                anchor.current = isFolded ? '' : j.id
                 select(new Set(members.map((x) => x.id)))
                 // 折叠分组的键盘目标保留在标题。
                 header.closest('.dl-slot')?.querySelector<HTMLElement>('.job')?.focus({ preventScroll: true })
               }
-              const movable = !order && canManage(j, 'move') && !collapsed
+              const movable = !order && canManage(j, 'move') && !isFolded
               return (
                 <div
                   className="dl-slot"
@@ -1292,8 +518,8 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                   key={item.key}
                 >
                   {section && (
-                    <div className="dl-section" data-state={group(j)}>
-                      {terms[groups.indexOf(group(j))]} <small>{counts[group(j)]}</small>
+                    <div className="dl-section" data-state={jobGroup(j)}>
+                      {terms[groups.indexOf(jobGroup(j))]} <small>{counts[jobGroup(j)]}</small>
                     </div>
                   )}
                   {members.length > 1 && members[0] === j && (
@@ -1301,19 +527,19 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                       {groupMenu.render(batch, j.batchName || cn('批量下载', 'Batch'), (header) => (
                         <>
                           <button role="menuitem" onClick={toggleGroup}>
-                            {collapsed ? <ChevronRight /> : <ChevronDown />}
-                            <span>{collapsed ? cn('展开分组', 'Expand group') : cn('收起分组', 'Collapse group')}</span>
+                            {isFolded ? <ChevronRight /> : <ChevronDown />}
+                            <span>{isFolded ? cn('展开分组', 'Expand group') : cn('收起分组', 'Collapse group')}</span>
                           </button>
                           <Choice icon="selectGroup" disabled={members.length > limit} click={() => selectGroup(header)}>
                             {cn('选择整组', 'Select group')}
                           </Choice>
                         </>
                       ))}
-                      <button aria-expanded={!collapsed} onClick={toggleGroup}>
+                      <button aria-expanded={!isFolded} onClick={toggleGroup}>
                         <ChevronRight aria-hidden />
                         <b>{j.batchName || cn('批量下载', 'Batch')}</b>
                         <span>
-                          {members.filter((x) => group(x) === 'done').length} / {members.length}
+                          {completed} / {members.length}
                         </span>
                       </button>
                       <button
@@ -1325,7 +551,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                       </button>
                     </div>
                   )}
-                  {!collapsed && (
+                  {!isFolded && (
                     <DownloadRow
                       navigate={navigate}
                       expanded={opened === j.id}
@@ -1334,6 +560,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                       en={en}
                       send={send}
                       j={j}
+                      movable={movable}
                       menuOpen={menu?.id === j.id}
                       openMenu={(at) =>
                         showMenu(
@@ -1344,8 +571,8 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                       }
                       checked={selection.has(j.id)}
                       disabled={!selection.has(j.id) && selected.length >= limit}
-                      toggle={(next, shift) => toggle(jobs.indexOf(j), next, shift)}
-                      pick={(shift, additive) => pickRow(item.index, shift, additive)}
+                      toggle={(next, shift) => pick(item.index, shift, next ? 'check' : 'uncheck')}
+                      pick={(shift, additive) => pick(item.index, shift, additive ? 'toggle' : 'replace')}
                     />
                   )}
                   <Reveal
@@ -1353,7 +580,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                     className="dl-detail-reveal"
                     keepTriggerVisible={opened === j.id && details?.keyboard}
                   >
-                    {!collapsed && opened === j.id && (
+                    {!isFolded && opened === j.id && (
                       <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} navigate={navigate} />
                     )}
                   </Reveal>

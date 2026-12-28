@@ -1,0 +1,324 @@
+import { createHash } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { NotAvailable } from '../../services/media/mediaPolicy'
+import {
+  continueDownload,
+  expectedDuration,
+  deliveredSource,
+  qualityLabel,
+  stream
+} from '../../services/online'
+import type { Job, Local, Prefs } from '../../shared/model'
+import { saveBiliMovie } from './biliMovie'
+import { saveQiMovie } from './qiMovie'
+import { downloadBody } from './downloadBody'
+import type { DownloadFile } from './downloadFiles'
+import { retryDownload } from './downloadIssue'
+import { improveDownload, type DownloadUpgrade } from './downloadUpgrade'
+import type { LivePauses } from './livePauses'
+import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
+import { reserveSpace, type Bandwidth } from './transferPolicy'
+
+export class ChangedRendition extends Error {}
+
+export function transferIdentity(
+  recording: Local,
+  quality: Prefs['downloadQuality'] | number,
+  source?: string
+) {
+  return createHash('sha256')
+    .update(JSON.stringify([recording.id, recording.source, quality, source]))
+    .digest('hex')
+}
+
+export type TransferContext = {
+  job: Job
+  prefs: Prefs
+  file: DownloadFile
+  signal: AbortSignal
+  refresh: (progressOnly?: boolean) => void
+  bandwidth: Bandwidth
+  live: LivePauses
+  resumeDir?: string
+}
+
+// 整次传输只对应一份录音。仅凭 200 响应不可确认切源，每次尝试独立计空闲超时。
+export async function transfer(
+  recording: Local,
+  context: TransferContext,
+  upgrade?: DownloadUpgrade,
+  original?: Job
+) {
+  const { job, prefs, file, signal: control, refresh, bandwidth, live, resumeDir } = context
+  const { path: temp, claim: owned } = file
+  // 每次尝试独立核对前缀的录音标识、来源、所选音质与实际提供方。
+  const checkpoint = resumeDir ? new TransferCheckpoint(resumeDir, job.id) : undefined
+  control.throwIfAborted()
+  const pending = job.checkpointBytes
+  const previousSource = job.actualSource
+  if (
+    recording.video &&
+    recording.source === 'BI' &&
+    !recording.path &&
+    (await saveBiliMovie(
+      recording,
+      prefs.mvDownloadQuality,
+      job,
+      temp,
+      control,
+      owned,
+      refresh,
+      prefs.mediaTimeout,
+      (n, signal) => bandwidth.take(n, signal),
+      checkpoint,
+      live
+    ))
+  ) {
+    await checkpoint?.clear()
+    return '.mp4'
+  }
+  const segmented = recording.video && (recording.source === 'QI' || recording.source === 'MG')
+  if (segmented) {
+    job.restartReason = 'segments'
+    job.actualSource = recording.source
+    job.actualQuality = 'MP4'
+  }
+  if (
+    segmented &&
+    (await saveQiMovie(
+      recording,
+      prefs.mvDownloadQuality,
+      job,
+      temp,
+      control,
+      owned,
+      refresh,
+      prefs.mediaTimeout,
+      (n, s) => bandwidth.take(n, s),
+      checkpoint
+    ))
+  ) {
+    await checkpoint?.clear()
+    return '.mp4'
+  }
+  job.bytes = job.total = 0
+  job.actualSource = recording.source
+  delete job.actualQuality
+  const stalled = new AbortController()
+  const idle = setTimeout(() => stalled.abort(), prefs.mediaTimeout * 1000)
+  const restartTimer = () => idle.refresh()
+  const signal = AbortSignal.any([control, stalled.signal])
+  try {
+    const quality = recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality
+    const identity = (source?: string) => transferIdentity(recording, quality, source)
+    const request = (range: string | null) =>
+      stream(
+        recording,
+        range,
+        signal,
+        quality,
+        'download',
+        false,
+        prefs.javaResolvers,
+        range ? checkpoint?.ifRange : undefined,
+        job,
+        original
+      )
+    const saved = await checkpoint?.range()
+    // 禁止发送其他歌曲或来源的校验标识。
+    const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
+    let r = await request(range).catch((error) => {
+      if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
+        return request(null)
+      throw error
+    })
+    const rangeReturned = r.status === 206
+    let prefixBytes = 0
+    if (range && checkpoint && r.status === 206) {
+      if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
+        prefixBytes = await checkpoint.restore(temp, owned)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK restore.' + prefixBytes)
+      } else {
+        await r.body?.cancel()
+        r = await request(null)
+      }
+    }
+    // 核实实际下载响应。禁止复用解码地址、混拼字节范围或仅凭目录标记切换可播原曲。
+    if (!prefixBytes && upgrade) {
+      r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
+      if (upgrade.used) recording = upgrade.used
+    }
+    job.actualSource = deliveredSource(recording, r)
+    if (job.actualSource && job.actualSource !== job.originalSource)
+      job.switched = [...new Set([...(job.switched || []), job.actualSource])]
+    job.actualQuality = qualityLabel(recording, r)
+    restartTimer()
+    const body = await downloadBody(
+      r,
+      prefixBytes,
+      !!recording.video,
+      (range) => continueDownload(r, range),
+      signal,
+      restartTimer
+    )
+    if (prefixBytes) delete job.restartReason
+    else if (range) job.restartReason = rangeReturned ? 'invalid' : 'range'
+    else if (pending) job.restartReason = 'invalid'
+    else if (job.restartReason === 'segments') delete job.restartReason
+    job.resumedBytes = prefixBytes
+    delete job.checkpointBytes
+    job.bytes = prefixBytes
+    job.total = body.total
+    try {
+      await reserveSpace(dirname(temp), Math.max(0, body.total - prefixBytes), prefs.downloadReserve)
+    } catch (error) {
+      body.cancel()
+      throw error
+    }
+    job.phase = 'transfer'
+    refresh()
+    const writer = createWriteStream(temp, { flags: prefixBytes ? 'a' : 'wx' })
+    let created = !!prefixBytes
+    writer.once('open', () => {
+      created = true
+      owned()
+    })
+    const saveCheckpoint = (target: TransferCheckpoint, written?: number) =>
+      target.save(temp, r, identity(job.actualSource), job.total, written).catch(() => undefined)
+    let snapshot: ReturnType<typeof saveCheckpoint> | undefined
+    let last = performance.now()
+    let savedBytes = prefixBytes,
+      savedAt = last
+    const transient = checkpointProblem(r, job.total)
+    const detach =
+      !prefixBytes &&
+      r.status === 200 &&
+      (transient === 'weakTag' || transient === 'noTag') &&
+      (recording.source === 'BI' || recording.source === 'NC' || recording.source === 'QS')
+        ? live.attach(job, writer, signal)
+        : undefined
+    const timer = setInterval(() => {
+      if (live.waiting(job)) {
+        restartTimer()
+        last = performance.now()
+        return
+      }
+      const now = performance.now()
+      job.speed = Math.round(
+        ((prefixBytes + writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last)
+      )
+      last = now
+      job.bytes = prefixBytes + writer.bytesWritten
+      if (
+        checkpoint &&
+        created &&
+        !snapshot &&
+        job.bytes < job.total &&
+        now - savedAt >= 15000 &&
+        job.bytes - savedBytes >= Math.max(1048576, job.total / 10)
+      ) {
+        savedBytes = job.bytes
+        savedAt = now
+        snapshot = saveCheckpoint(checkpoint, savedBytes).finally(() => {
+          snapshot = undefined
+        })
+      }
+      refresh(true)
+    }, 500)
+    const { cancel, chunks } = body
+    signal.addEventListener('abort', cancel, { once: true })
+    writer.once('error', cancel)
+    try {
+      let interrupted: Error | undefined
+      async function* paced() {
+        try {
+          for await (const chunk of chunks()) {
+            await bandwidth.take(chunk.byteLength, signal, restartTimer)
+            while (live.waiting(job)) await live.waiting(job)
+            signal.throwIfAborted()
+            yield chunk
+          }
+        } catch (error) {
+          // 生成器抛错会销毁仍在打开的文件流，丢失 write() 已接收的字节。先写完前缀再报告传输错误，
+          // 取消时仍立即中止。
+          if (signal.aborted || !(error instanceof Error) || !retryDownload(error)) throw error
+          interrupted = error
+        }
+      }
+      await pipeline(paced(), writer, { signal })
+      signal.throwIfAborted()
+      if (interrupted) throw interrupted
+    } finally {
+      detach?.()
+      signal.removeEventListener('abort', cancel)
+      clearInterval(timer)
+      delete job.speed
+      // 首块被拒时文件可能仍在打开，Windows 下先关闭再移除。
+      if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
+      await snapshot
+      job.bytes = prefixBytes + writer.bytesWritten
+      if (created && job.bytes && (!job.total || job.bytes < job.total)) {
+        if (checkpoint) job.checkpointBytes = await saveCheckpoint(checkpoint)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1' && job.checkpointBytes)
+          console.error('LM_CHECK save.' + job.checkpointBytes)
+        if (job.checkpointBytes) delete job.restartReason
+        else job.restartReason = checkpoint ? checkpointProblem(r, job.total) || 'save' : 'alternate'
+      }
+    }
+    job.bytes = prefixBytes + writer.bytesWritten
+    if (!job.bytes || (job.total && job.bytes !== job.total)) throw Error('incomplete')
+    if (!job.total) job.total = job.bytes
+    await checkpoint?.clear()
+    job.phase = 'verify'
+    if (prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
+      job.resumedBytes = 0
+      job.restartReason = 'invalid'
+      throw new ChangedRendition('incomplete')
+    }
+    const expected = expectedDuration(r)
+    if (expected !== undefined) {
+      // 检查完整临时文件，包含续传前缀。短试听也可能有有效文件头及正确的 Content-Length。
+      const { parseFile } = await import('music-metadata')
+      const { format } = await parseFile(temp, { duration: true, skipCovers: true })
+      signal.throwIfAborted()
+      if (
+        (recording.source === 'QS' || recording.source === 'XM') &&
+        (format.hasVideo || format.hasAudio === false)
+      )
+        throw new NotAvailable('audio-download')
+      if (!format.duration || !Number.isFinite(format.duration) || Math.abs(format.duration - expected) > 3)
+        throw new NotAvailable('audio-download')
+    }
+    // 续传从媒体内部开始，即使范围响应标注 octet-stream，也用恢复的文件头识别类型。
+    let header: Buffer | undefined
+    if (prefixBytes && !recording.video) {
+      const file = await open(temp, 'r')
+      try {
+        const first = Buffer.alloc(128)
+        const { bytesRead } = await file.read(first, 0, first.length, 0)
+        header = first.subarray(0, bytesRead)
+      } finally {
+        await file.close()
+      }
+    }
+    const ext = body.extension(header)
+    if (!recording.video) {
+      const name = ext.slice(1).toUpperCase()
+      const seconds = expected ?? recording.duration
+      const measured = qualityLabel(recording, r, job.bytes, seconds)
+      job.actualQuality = measured.startsWith(name)
+        ? measured
+        : [name, ...measured.split(' · ').filter((part) => /kbps$/.test(part))].join(' · ')
+    }
+    return ext
+  } catch (error) {
+    control.throwIfAborted()
+    if (stalled.signal.aborted) throw new DOMException('Download timed out', 'TimeoutError')
+    throw error
+  } finally {
+    clearTimeout(idle)
+  }
+}
