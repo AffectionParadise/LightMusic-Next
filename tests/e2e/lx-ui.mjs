@@ -518,7 +518,10 @@ try {
     ...[2, 3].map(v => `exports.manifest={name:'Example',manifestVersion:${v},provides:{providers:[{id:'ceru.qq'}]}}
       exports.activate=ctx=>ctx.providers.register('ceru.qq',{tracks:{resolve(){}}})`),
     "module.exports={manifest:{name:'Example',apiVersion:2,kind:'provider',sourceId:'demo.v1'},handlers:{search(){}}}",
-    'export async function stream(){} export async function search(){}'
+    `export async function stream(){} export async function search({query}){
+      return {tracks:[{id:'1',title:query,artist:'Demo',providerData:{token:'hidden'}},
+        {id:'2',title:'Private',needLogin:true}]}
+    }`
   ]
   const filePaths = scripts.map((s, i) => {
     const path = join(dir, 'source-' + i + '.js')
@@ -534,10 +537,35 @@ try {
   assert.deepEqual(plugins.map(x => x.providers), [['tx'], ['tx'], ['tx'], [], []])
   assert.ok(plugins.every(x => !x.enabled))
   await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), plugins[1].id)
-  for (const { id } of plugins.slice(3)) {
-    assert.match(await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), id), /原播放器/)
-    assert.equal((await state()).lxSources.find(x => x.enabled).id, plugins[1].id)
-  }
+  assert.match(await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), plugins[3].id), /原播放器/)
+  assert.equal((await state()).lxSources.find(x => x.enabled).id, plugins[1].id)
+  assert.equal(await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), plugins[4].id), '')
+  const token = crypto.randomUUID()
+  const results = await w.evaluate(([id, token]) => window.light.send({ type: 'lxSearch', id, query: 'Demo', token }),
+    [plugins[4].id, token])
+  assert.doesNotMatch(results, /hidden|providerData/)
+  const { items } = JSON.parse(results)
+  assert.deepEqual(items.map(x => x.restricted), [false, true])
+  const playResult = key => w.evaluate(([token, key]) => window.light.send({ type: 'lxPlay', token, key }), [token, key])
+  assert.match(await playResult(items[1].key), /选择/)
+  await w.evaluate(token => window.light.send({ type: 'lxSearchCancel', token }), token)
+  assert.match(await playResult(items[0].key), /重新搜索/)
+  await click('主菜单')
+  await w.getByRole('menuitem', { name: '音源配置' }).click()
+  const catalogField = w.getByRole('textbox', { name: '搜索当前插件' })
+  await catalogField.fill('第一首')
+  await catalogField.press('Enter')
+  await w.locator('.lx-hits').getByRole('button', { name: /第一首/ }).waitFor()
+  assert.ok(await w.locator('.lx-hits').getByRole('button', { name: /Private/ }).isDisabled())
+  await catalogField.fill('第二首')
+  await catalogField.press('Enter')
+  await w.locator('.lx-hits').getByRole('button', { name: /第二首/ }).waitFor()
+  assert.equal(await w.locator('.lx-hits').getByText('第一首').count(), 0)
+  await w.keyboard.press('Escape')
+  assert.equal(await catalogField.inputValue(), '')
+  await w.keyboard.press('Escape')
+  await w.locator('.source-config-dialog').waitFor({ state: 'hidden' })
+  await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), plugins[1].id)
   // 中途关窗必须取消当前批次，下一次校验不受旧任务阻塞。
   const hanging = join(dir, 'hang.js')
   writeFileSync(hanging, 'void 0')

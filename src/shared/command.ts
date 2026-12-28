@@ -181,6 +181,9 @@ export type Command =
   | { type: 'fontList' | 'fontImport' | 'fontSystem' }
   | { type: 'fontDelete'; id: string }
   | LxCommand
+  | { type: 'lxSearch'; id: string; query: string; token: string }
+  | { type: 'lxSearchCancel'; token: string }
+  | { type: 'lxPlay'; token: string; key: string }
   | { type: 'switchSource'; session: number; token: string; id: string; quality?: AudioLevel }
   | { type: 'effectProfile'; mode: string; payload: string; keywords?: string }
   | { type: 'settings'; patch: Partial<Prefs> }

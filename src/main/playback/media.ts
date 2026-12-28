@@ -79,6 +79,12 @@ export async function playbackStream(
   prefs: Prefs,
   report?: (lx: LxPlayback) => void
 ) {
+  if (track.source === 'LX') {
+    // 插件自己的目录编号无法交给内置平台。切换或移除后也不得复用其他音源的同号曲目。
+    const media = await lxStream(track, range, signal, preferredAudio(prefs), prefs.mediaTimeout * 1000, report)
+    if (!media) throw Error('Plugin track unavailable')
+    return media
+  }
   if (track.source && !sourceManifest(track.source)) throw Error('source')
   const level = preferredAudio(prefs)
   const native = async (probe: AbortSignal) => ({
@@ -139,6 +145,8 @@ export function setupProtocol(
   displays.protocol.handle('light', (req) =>
     renderAssets.has(new URL(req.url).host) ? handle(req) : new Response(null, { status: 403 })
   )
+  // Ogg 等容器可在首包后再次读取缓存。同一次播放的后续范围请求保留解析回退提示。
+  const fallback = new WeakMap<Local, { session: string; key: string; lx: LxPlayback }>()
   protocol.handle('light', handle)
   async function handle(req: Request) {
     const u = new URL(req.url),
@@ -283,7 +291,7 @@ export function setupProtocol(
       if (u.host === 'cover' && /^[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(id))
         file = join(cache, id)
       const t = get(id)
-      if (t?.source && !t.path && !sourceManifest(t.source)) return new Response(null, { status: 404 })
+      if (t?.source && t.source !== 'LX' && !t.path && !sourceManifest(t.source)) return new Response(null, { status: 404 })
       if (u.host === 'hls' && t && (isXmLive(t) || (t.source === 'XM' && replayId.test(String(t.remote?.id)))) && req.method === 'GET') {
         const live = requireSource('XM').live
         if (!live) throw Error('source')
@@ -389,13 +397,15 @@ export function setupProtocol(
           const session = u.searchParams.get('session')
           const next = prepareNext?.(t, session)
           const settings = prefs(id)
-          const key = next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
+          const key = t.source === 'LX' || next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
           // 循环时即使 t 是替代录音也保留队列标识，缓存键已标识实际来源和请求档位。
           // 预备音质或升级探测另有标识，无会话。
           const reuseFallback = id === t.id || /^next-\d+$/.test(session ?? '')
           const cached = key && (await audioCache?.hit(key, headers.get('range'), reuseFallback))
           if (cached) {
-            quality(id, t, cached.label, cached.via, undefined, session)
+            const saved = fallback.get(t)
+            const lx = saved && saved.session === session && saved.key === key ? saved.lx : undefined
+            quality(id, t, cached.label, cached.via, lx, session)
             return cached.response
           }
           const report = watch?.(id, t, session)
@@ -429,6 +439,8 @@ export function setupProtocol(
             .finally(() => clearTimeout(timer))
           report?.()
           const delivered = next?.selected?.track ?? t
+          if (session && key && delivered === t && lx && !lx.used && !signal.aborted)
+            fallback.set(t, { session, key, lx })
           const source = deliveredSource(delivered, r)
           const label = qualityLabel(delivered, r)
           // 签名范围重试获取的新链接可能无 ID3 或 STREAMINFO 依据，保留解码器最初实测的音质。

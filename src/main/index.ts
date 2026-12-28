@@ -124,7 +124,7 @@ import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
 import { songIds, trackKey } from '../core/favorites'
 import { update } from './preferences/preferences'
-import { configureLx, restoreLx } from './integrations/lx'
+import { cancelLxSearch, configureLx, restoreLx, searchLx, takeLxTrack } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
 import { mediaLyrics, resolveLyrics } from '../services/lyrics/songLyrics'
 import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
@@ -3054,6 +3054,17 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (s.prefs.uiFont === 'file:' + c.id) s.prefs.uiFont = 'system'
         if (s.prefs.lyricFont === 'file:' + c.id) s.prefs.lyricFont = 'inherit'
         break
+      }
+      case 'lxSearch':
+        return searchLx(c.id, c.query, c.token, s.prefs.language === 'en')
+      case 'lxSearchCancel':
+        cancelLxSearch(c.token)
+        return ''
+      case 'lxPlay': {
+        const song = takeLxTrack(c.token, c.key)
+        if (!song) return s.prefs.language === 'en' ? 'Search again or select another track.' : '请重新搜索或选择其他曲目'
+        putSongs([song])
+        return command({ type: 'play', ids: [song.id], session: s.session })
       }
       case 'lxCancel':
       case 'lxExport':

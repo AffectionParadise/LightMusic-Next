@@ -229,6 +229,12 @@ export const commandSchema = z.union([
     })
     .strict(),
   z.object({ type: z.literal('lxCancel') }).strict(),
+  z.object({
+    type: z.literal('lxSearch'), id: z.string().regex(/^[a-f0-9]{64}$/),
+    query: z.string().trim().min(1).max(120), token: z.string().uuid()
+  }).strict(),
+  z.object({ type: z.literal('lxSearchCancel'), token: z.string().uuid() }).strict(),
+  z.object({ type: z.literal('lxPlay'), token: z.string().uuid(), key: z.string().regex(/^lx-[a-f0-9]{64}$/) }).strict(),
   z
     .object({
       type: z.literal('lxImportUrl'),

@@ -55,6 +55,9 @@ globalThis.onmessage = async ({ data }) => {
       const cb = pending.get(data.id)
       pending.delete(data.id)
       cb?.(data.error ? new Error('LX request failed') : null, data.response, data.response?.body)
+    } else if (data.kind === 'search') {
+      const rows = await globalThis.searchCatalog(data.query)
+      sendMessage({ kind: 'results', rows })
     } else if (data.kind === 'resolve') {
       const url = await handler(data.query)
       sendMessage({ kind: 'url', url })

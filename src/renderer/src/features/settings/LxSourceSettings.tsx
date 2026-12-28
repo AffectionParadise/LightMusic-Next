@@ -20,6 +20,7 @@ import type { LxCommand, State } from '../../../../shared/model'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { SettingExplanation } from './SettingExplanation'
 import { ClearField } from '../../ui/Inputs'
+import { PluginSearch } from './PluginSearch'
 import { Disclosure, Reveal } from '../../ui/Disclosure'
 
 const platforms: Record<string, string> = { wy: 'NC', tx: 'QQ', kg: 'KG', kw: 'KW', mg: 'MG', qs: 'QS' }
@@ -64,7 +65,8 @@ export function LxSourceSettings({
   const [details, inspect] = useState('')
   const menu = useItemMenu()
   const selected = sources.find(x => x.selected)
-  const current = selected?.providers.length ? source : undefined
+  const usable = (x: (typeof sources)[number]) => !!x.providers.length || !!(x.extension?.search && x.extension.resolver)
+  const current = selected && usable(selected) ? source : undefined
   const format = selected?.extension?.format || 'LX'
   const importing = busy === 'lxImportUrl' || busy === 'lxImport'
 
@@ -79,9 +81,11 @@ export function LxSourceSettings({
   const providers = (keys: string[]) => keys.map((k) => names[k] || k).join(' · ')
   const fields = lxFields(en)
   const compatible = sources.filter(x => x.providers.length).length
+  const catalogs = sources.filter(x => !x.providers.length && usable(x)).length
   const scoped = !scope || compatible === sources.length
     ? sources
-    : sources.filter(x => scope === 1 ? x.providers.length : !x.providers.length)
+    : sources.filter(x => scope === 1 ? x.providers.length : scope === 2
+      ? !x.providers.length && usable(x) : !usable(x))
   const items = scoped.filter((x) =>
     [x.name, x.author, x.version, x.id, x.extension?.format || 'LX', x.extension?.identity, providers(x.providers), ...x.providers]
       .join(' ')
@@ -149,6 +153,15 @@ export function LxSourceSettings({
         setError(message)
         return
       }
+      if (command.type === 'lxSelect' || command.type === 'lxToggle') {
+        requestAnimationFrame(() => {
+          const field = panel.current?.querySelector<HTMLInputElement>('.lx-catalog input')
+          if (field && !field.closest('[inert]')) {
+            field.focus({ preventScroll: true })
+            field.scrollIntoView({ block: 'nearest' })
+          }
+        })
+      }
       if (command.type === 'lxVerify')
         report(
           cn(
@@ -186,6 +199,7 @@ export function LxSourceSettings({
           </strong>
           {current?.enabled ? (
             <div className="lx-providers">
+              {!current.providers.length && <span>{cn('独立曲库 · 仅用于下方搜索', 'Plugin catalog · search below')}</span>}
               {current.providers.map((key) => (
                 <span key={key}>
                   {platforms[key] && <SourceBadge source={platforms[key]} en={en} />}
@@ -206,6 +220,11 @@ export function LxSourceSettings({
           </button>
         )}
       </div>
+      <Reveal>
+        {selected?.enabled && selected.extension?.search && selected.extension.resolver && (
+          <PluginSearch key={selected.id} id={selected.id} en={en} />
+        )}
+      </Reveal>
       <div className="source-config-heading">
         <strong>{cn('添加音源', 'Add sources')}</strong>
         <small>JS · JSON · ZIP</small>
@@ -356,8 +375,9 @@ export function LxSourceSettings({
                 label={cn('按兼容性筛选', 'Filter by compatibility')}
                 items={[
                   cn('全部', 'All'),
-                  cn('可启用', 'Compatible') + ' ' + compatible,
-                  cn('仅管理', 'Manage only') + ' ' + (sources.length - compatible)
+                  cn('平台解析', 'Resolvers') + ' ' + compatible,
+                  cn('独立曲库', 'Catalogs') + ' ' + catalogs,
+                  cn('仅管理', 'Manage only') + ' ' + (sources.length - compatible - catalogs)
                 ]}
                 value={scope}
                 change={value => { show(value); inspect('') }}
@@ -370,7 +390,7 @@ export function LxSourceSettings({
               <div className="lx-record" key={x.id} data-selected={x.selected} {...menu.bind(x.id)}>
                 {menu.render(x.id, x.name, () => (
                   <>
-                    <Choice icon="enableLx" disabled={!!busy || x.enabled || !x.providers.length} click={() => void run({ type: 'lxSelect', id: x.id })}>
+                    <Choice icon="enableLx" disabled={!!busy || x.enabled || !usable(x)} click={() => void run({ type: 'lxSelect', id: x.id })}>
                       {x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}
                     </Choice>
                     <Choice icon={details === x.id ? 'hideDetails' : 'open'} click={() => inspect(details === x.id ? '' : x.id)}>
@@ -392,9 +412,9 @@ export function LxSourceSettings({
                   <button
                     className="lx-choose"
                     disabled={!!busy}
-                    aria-pressed={x.providers.length ? x.enabled : undefined}
-                    aria-expanded={!x.providers.length ? details === x.id : undefined}
-                    onClick={() => x.providers.length
+                    aria-pressed={usable(x) ? x.enabled : undefined}
+                    aria-expanded={!usable(x) ? details === x.id : undefined}
+                    onClick={() => usable(x)
                       ? !x.enabled && void run({ type: 'lxSelect', id: x.id })
                       : inspect(details === x.id ? '' : x.id)}
                   >
@@ -402,10 +422,11 @@ export function LxSourceSettings({
                       {x.name}
                       {x.version && <span className="lx-version">{x.version}</span>}
                     </span>
-                    <small>{[x.extension?.format || 'LX', providers(x.providers) || x.author || x.extension?.identity].filter(Boolean).join(' · ')}</small>
+                    <small>{[x.extension?.format || 'LX', providers(x.providers) || (usable(x) ? cn('独立曲库', 'Plugin catalog') : x.author || x.extension?.identity)].filter(Boolean).join(' · ')}</small>
                     <b>
                       {x.enabled && <Check size={15} aria-hidden />}
-                      {!x.providers.length ? cn('仅管理', 'Manage only') : x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}
+                      {!usable(x) ? cn('仅管理', 'Manage only') : x.enabled ? cn('使用中', 'Active') :
+                        x.providers.length ? cn('切换使用', 'Use') : cn('启用并搜索', 'Use catalog')}
                     </b>
                   </button>
                   <button
@@ -431,7 +452,9 @@ export function LxSourceSettings({
                         x.extension.resolver && cn('解析', 'Resolver'),
                         ...x.extension.qualities
                       ].filter(Boolean).join(' / ')}</p>}
-                      {!x.providers.length && <p>{cn('已校验入库。此插件没有可匹配的轻音播放接口，可导出到原播放器使用。',
+                      {!x.providers.length && usable(x) && <p>{cn('启用后从此插件搜索并播放。部分服务需要原播放器中的账号或密钥。',
+                        'Enable to search and play from this plugin. Some services require an account or a key in the original player.')}</p>}
+                      {!usable(x) && <p>{cn('已校验入库。此插件没有可匹配的轻音播放接口，可导出到原播放器使用。',
                         'Verified and saved. No matching playback interface in LightMusic. Export to the original player to use it.')}</p>}
                       {Object.entries(x.qualities).map(([k, levels]) => (
                         <div className="lx-tiers" key={k}>

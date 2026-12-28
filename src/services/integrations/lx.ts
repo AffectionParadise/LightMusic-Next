@@ -58,6 +58,14 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
       ? { strMediaMid: String(r.mediaMid), mediaMid: String(r.mediaMid) }
       : {}),
     ...(source === 'mg' && r.contentId ? { contentId: String(r.contentId) } : {}),
+    duration: track.duration,
+    ...(source === 'kg' ? {
+      baseHash: r.hash ? String(r.hash) : undefined,
+      hash320: r.hqHash ? String(r.hqHash) : undefined,
+      hashSq: r.sqHash ? String(r.sqHash) : undefined,
+      mixsongid: /^\d+$/.test(id) ? id : undefined
+    } : {}),
+    ...(source === 'mg' && r.songId ? { miguSongId: String(r.songId) } : {}),
     songId: source === 'tx' && r.songId ? String(r.songId) : id,
     hash: hash ? String(hash) : undefined,
     name: track.title,

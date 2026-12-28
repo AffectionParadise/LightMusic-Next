@@ -1,0 +1,38 @@
+.lx-catalog,
+.lx-hits {
+  display: grid;
+  min-inline-size: 0;
+  gap: 6px;
+}
+.lx-catalog form,
+.lx-hits button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lx-catalog form {
+  flex-wrap: wrap;
+}
+.lx-catalog .clear-field {
+  flex: 1 1 165px;
+  min-inline-size: 0;
+}
+.lx-hits button {
+  min-inline-size: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: start;
+}
+.lx-hits button > span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.lx-hits small {
+  display: block;
+  color: var(--muted);
+}
+.lx-hits svg {
+  flex: none;
+  color: var(--accent);
+}

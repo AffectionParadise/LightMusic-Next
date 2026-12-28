@@ -19,12 +19,15 @@ import {
 import md5 from 'blueimp-md5/js/md5.js?raw'
 import bootstrap from '../lxWorker.js?raw'
 import adapters from '../sourceWorker.js?raw'
+import { catalogTracks, sourceTier, type CatalogRequest } from './pluginCatalog'
+import { checkCatalogue } from '../../services/media/mediaPolicy'
 import {
   libraryLimit as limit, scriptLimit, sourceArchive, sourceJobs, sourceLink,
   type SourceFile as Input, type SourceJob as Job
 } from '../../services/integrations/sourcePackages'
 
 // 在工作线程内运行随附的 UMD 实现，不提供 Node 桥接。
+declare const LX_HTML_PARSER: string
 const worker = [md5, adapters, bootstrap].join('\n;\n')
 const extension = z.object({
   format: z.enum(['MusicFree', 'Ceru v2', 'Ceru v3', 'Baka V2', 'MyGo']),
@@ -85,6 +88,7 @@ const message = z.discriminatedUnion('kind', [
     url: z.string().max(8192),
     options: z.unknown()
   }),
+  z.object({ kind: z.literal('results'), rows: z.array(z.record(z.string(), z.unknown())).max(20) }),
   z.object({ kind: z.literal('url'), url: z.string().max(8192) })
 ])
 
@@ -92,7 +96,7 @@ const message = z.discriminatedUnion('kind', [
 async function invoke(
   meta: Script['meta'],
   signal: AbortSignal,
-  query?: ReturnType<typeof musicQuery>,
+  query?: ReturnType<typeof musicQuery> | CatalogRequest,
   diagnostic?: LxPlayback
 ) {
   signal.throwIfAborted()
@@ -129,7 +133,8 @@ async function invoke(
       'data:text/html;charset=utf-8,' +
         encodeURIComponent('<meta http-equiv="Content-Security-Policy" content="' + policy + '">')
     )
-    await web.executeJavaScript('(' + installWorker.toString() + ')(' + JSON.stringify(worker) + ')')
+    const code = !meta.extension || meta.extension.format === 'MusicFree' ? LX_HTML_PARSER + '\n;' + worker : worker
+    await web.executeJavaScript('(' + installWorker.toString() + ')(' + JSON.stringify(code) + ')')
     let payload: unknown = { kind: 'init', meta }
     let initialized = false
     for (let i = 0; i < 12; i++) {
@@ -163,9 +168,14 @@ async function invoke(
         const details = m.kind === 'extension' ? m.details : undefined
         const sources = m.kind === 'ready' ? capabilities(m.sources) : mappedProviders(m.details)
         if (!query) return { sources, details }
-        if (!sources[query.source]?.includes(query.info.type)) throw Error('Unsupported quality')
+        if ('kind' in query) {
+          if (!details?.search || !details.resolver || details.identity !== meta.extension?.identity ||
+              details.format !== meta.extension.format) throw Error('Provider changed')
+        } else if (!sources[query.source]?.includes(query.info.type)) throw Error('Unsupported quality')
         initialized = true
-        payload = { kind: 'resolve', query }
+        payload = 'kind' in query && query.kind === 'search' ? query : { kind: 'resolve', query }
+      } else if (m.kind === 'results' && initialized && query && 'kind' in query && query.kind === 'search') {
+        return { rows: m.rows }
       } else if (m.kind === 'url' && initialized) {
         return { url: publicUrl(m.url, 'playback').href }
       } else throw Error('Invalid LX event')
@@ -210,6 +220,66 @@ function installWorker(source: string) {
         else receive = resolve
       })
   })
+}
+
+
+// 仅按用户选中的插件执行搜索。旧结果不得调用新插件，也不能把原始实体交给渲染进程。
+type Matches = ReturnType<typeof catalogTracks>
+let search: { token: string; script: Script; controller: AbortController; matches?: Matches } | undefined
+const selectedEntities = new Map<string, { entry: NonNullable<ReturnType<Matches['get']>>; until: number }>()
+export function cancelLxSearch(token?: string) {
+  if (!search || (token && search.token !== token)) return
+  search.controller.abort()
+  search = undefined
+}
+
+async function lookup(script: Script, query: string, signal: AbortSignal) {
+  const result = await invoke(script.meta, signal, { kind: 'search', query })
+  signal.throwIfAborted()
+  if (script !== current || !result.rows) throw Error('Stale search')
+  return catalogTracks(id(script), result.rows, script.meta.extension?.format)
+}
+
+export async function searchLx(key: string, query: string, token: string, en: boolean) {
+  const script = current
+  if (!script?.enabled || !script.meta.extension?.search || !script.meta.extension.resolver || key !== id(script))
+    return en ? 'Select the source again.' : '请重新选择音源'
+  cancelLxSearch()
+  const controller = new AbortController()
+  search = { script, token, controller }
+  try {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
+    const matches = await lookup(script, query, signal)
+    if (search?.controller !== controller) return ''
+    search.matches = matches
+    return JSON.stringify({ items: Array.from(matches.values(), ({ track }) => ({
+      key: track.id, title: track.title, artist: track.artist, restricted: track.restricted
+    })) })
+  } catch {
+    if (controller.signal.aborted) return ''
+    return en ? 'Search failed. Check the source or try again.' : '搜索失败，请检查音源服务或稍后重试'
+  }
+}
+
+export function takeLxTrack(token: string, key: string) {
+  if (!search || search.token !== token || search.script !== current || !current?.enabled) return
+  const entry = search.matches?.get(key)
+  if (!entry || entry.track.restricted) return
+  // 连续切歌时仅短暂复用所点条目的原始数据。重开后按标题重新查询并严格校验原编号。
+  selectedEntities.set(key, { entry, until: Date.now() + 60000 })
+  if (selectedEntities.size > 20) selectedEntities.delete(selectedEntities.keys().next().value!)
+  return entry.track
+}
+
+async function pluginUrl(script: Script, t: Local, quality: AudioLevel, signal: AbortSignal, diagnostic: LxPlayback) {
+  const cached = selectedEntities.get(t.id)
+  const entry = cached && cached.until > Date.now()
+    ? cached.entry
+    : (await lookup(script, t.title, signal)).get(t.id)
+  if (!entry || entry.track.restricted || entry.track.title !== t.title || entry.track.artist !== t.artist)
+    throw Error('Track unavailable')
+  const type = sourceTier(quality, script.meta.extension!.qualities)
+  return (await invoke(script.meta, signal, { kind: 'entity', info: { type, entity: entry.entity } }, diagnostic)).url
 }
 
 function summary(s: State) {
@@ -540,7 +610,7 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
         if (target === current) next = entries[0] ? { ...entries[0], enabled: false } : undefined
       }
     } else if (current) next = { ...current, enabled: !current.enabled }
-    if (next?.enabled && !Object.keys(next.sources).length)
+    if (next?.enabled && !Object.keys(next.sources).length && !(next.meta.extension?.search && next.meta.extension.resolver))
       return en ? 'This plugin needs its native player.' : '此插件需要原播放器支持，无法接管轻音播放。'
     stage = 'storage'
     if (next) {
@@ -554,6 +624,10 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
       await unlink(file).catch((e: NodeJS.ErrnoException) => {
         if (e.code !== 'ENOENT') throw e
       })
+    if (current !== next) {
+      cancelLxSearch()
+      selectedEntities.clear()
+    }
     list = entries
     current = next
     summary(s)
@@ -584,19 +658,26 @@ export async function lxStream(
   report?: (result: LxPlayback) => void
 ) {
   const script = current
-  if (!script?.enabled || !sourceManifest(t.source)) return
-  const query = musicQuery(t, quality, script.sources)
-  if (!query) return
+  if (!script?.enabled) return
+  const native = t.source === 'LX'
+  if (native) {
+    if (t.remote?.plugin !== id(script) || t.video || t.path || !script.meta.extension?.search ||
+        !script.meta.extension.resolver) throw Error('Plugin not selected')
+    checkCatalogue(t, 'play')
+  } else if (!sourceManifest(t.source)) return
+  const query = native ? undefined : musicQuery(t, quality, script.sources)
+  if (!query && !native) return
   const diagnostic: LxPlayback = { name: script.meta.name, used: false }
   const cached = recent.get(t)?.get(quality)
   // 脚本或音频服务器停滞时，为内置播放留足时间。
   const budget = new AbortController()
-  const timer = setTimeout(() => budget.abort(), Math.min(7000, Math.floor(timeoutMs * 0.55)))
+  const timer = setTimeout(() => budget.abort(), native ? timeoutMs : Math.min(7000, Math.floor(timeoutMs * 0.55)))
   const deadline = AbortSignal.any([signal, budget.signal])
   try {
     const url =
       cached?.script === script && cached.until > Date.now()
         ? cached.url
+        : native ? await pluginUrl(script, t, quality, deadline, diagnostic)
         : (await invoke(script.meta, deadline, query, diagnostic)).url
     if (!url || current !== script) return
     const raw = await lxAudio(url, range, deadline)
@@ -623,7 +704,7 @@ export async function lxStream(
     recent.set(t, links)
     return response
   } catch {
-    recent.get(t)?.delete(quality)
+    if (cached && recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
     signal.throwIfAborted()
     if (current === script) report?.(diagnostic)
   } finally {

@@ -1,9 +1,17 @@
 import { defineConfig } from 'electron-vite'
+import { buildSync } from 'esbuild'
 import react from '@vitejs/plugin-react'
 import { randomBytes } from 'node:crypto'
 const nonce = randomBytes(20).toString('base64')
 export default defineConfig({
   main: {
+    // 随应用编译已有 HTML 解析库的浏览器版，插件工作线程不接触 Node 或宿主 DOM。
+    define: {
+      LX_HTML_PARSER: JSON.stringify(buildSync({
+        stdin: { contents: "import { load } from 'cheerio/slim'; globalThis.cheerio = { load }", resolveDir: process.cwd() },
+        platform: 'browser', bundle: true, minify: true, write: false
+      }).outputFiles[0].text)
+    },
     build: {
       rollupOptions: {
         external: ['onnxruntime-web', 'koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
