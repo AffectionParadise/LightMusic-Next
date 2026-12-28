@@ -681,7 +681,7 @@ export function musicIsland(source: Source) {
     if (role === 'island-menu' && !backgroundTest) trackPopup(w, () => {
       if (popup === w) dismiss(false)
     })
-    attachHintRegions(w)
+    attachHintRegions(w, () => moving === w && !manager.move?.keyboard)
     const web = w.webContents
     w.on('blur', () => {
       if (w === popup) dismiss(false)

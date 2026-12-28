@@ -116,7 +116,10 @@ async function drag(page, selector, dx, dy, { hold = 0, abort = '', back = false
     const current = await pos(page)
     await page.mouse.move(x + start.x - current.x, y + start.y - current.y)
   }
-  if (abort === 'Escape') await page.keyboard.press('Escape')
+  if (abort === 'Escape') {
+    assert.ok(await page.locator(selector).evaluate((el) => el.hasPointerCapture(1)), '拖动期间应保持指针捕获')
+    await page.keyboard.press('Escape')
+  }
   if (abort === 'lost')
     await page.locator(selector).evaluate((el) => {
       if (el.hasPointerCapture(1)) el.releasePointerCapture(1)

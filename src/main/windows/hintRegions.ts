@@ -8,7 +8,7 @@ const refreshAll = () => {
 }
 
 // 仅靠渲染端裁剪无法区分屏幕接缝与错位屏幕间的空隙。主进程维护拓扑，预加载维护相对边缘。
-export function attachHintRegions(win: BrowserWindow) {
+export function attachHintRegions(win: BrowserWindow, dragging?: () => boolean) {
   // 被遮挡的 WebView 可能漏掉最后一次 mouseleave。直接通知 Chromium，使悬停样式和脚本预览均退出，
   // 不改变焦点、移动系统指针或模拟点击。
   const web = win.webContents
@@ -30,9 +30,11 @@ export function attachHintRegions(win: BrowserWindow) {
     const next = win.getContentBounds()
     if (bounds.x !== next.x || bounds.y !== next.y || bounds.width !== next.width || bounds.height !== next.height) {
       bounds = next
-      // 原生拖动在屏幕接缝处可能停止发送事件。全程使用 DIP 坐标，窗口内部拖动不中断。
-      const { x, y } = screen.getCursorScreenPoint()
-      if (x < next.x || y < next.y || x >= next.x + next.width || y >= next.y + next.height) leave()
+      // 窗口跟随指针时可能暂时落后。此时合成离开事件会取消指针捕获，松开后由 Chromium 重新命中。
+      if (!dragging?.()) {
+        const { x, y } = screen.getCursorScreenPoint()
+        if (x < next.x || y < next.y || x >= next.x + next.width || y >= next.y + next.height) leave()
+      }
     }
     const regions = visibleRegions(next, displays)
     const value = regions ? JSON.stringify(regions) : ''
