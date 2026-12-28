@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 import { bindInputs, claim, discard, matchesInputs, primePrograms, usesBlocks } from '../../src/folia/huajianPrograms'
 
@@ -120,4 +122,29 @@ it('cleans up earlier submissions if another shader cannot be prepared', () => {
   expect(driver.deleteShader).toHaveBeenCalledTimes(2)
   expect(driver.deleteProgram).toHaveBeenCalledOnce()
   expect(claim(gl, program)).toBeUndefined()
+})
+
+it('花笺只缓存着色器精度，探测画布立即释放，再次查询无需重新创建', async () => {
+  const startup = '../../src/folia/visualizerStartup.mjs'
+  const { adaptVisualizerStartup } = await import(startup)
+  const file = 'third-party/folia/mods/community/huajian/vendor/pixi.min.mjs'
+  const code = adaptVisualizerStartup(readFileSync(file, 'utf8'), file)
+  const start = code.indexOf('let _s;function ya()')
+  const end = code.indexOf('function qp(', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+
+  for (const precision of [23, 0, null]) {
+    const loseContext = vi.fn()
+    const getContext = vi.fn(() => ({
+      getExtension: (name: string) => name === 'WEBGL_lose_context' ? { loseContext } : null,
+      getShaderPrecisionFormat: () => precision === null ? null : { precision }
+    }))
+    const j = { get: () => ({ createCanvas: () => ({ getContext }) }) }
+    const probe = runInNewContext(code.slice(start, end) + ';[Kp(), Kp(), _s]', { j })
+    const expected = precision ? 'highp' : 'mediump'
+    expect(probe).toEqual([expected, expected, null])
+    expect(getContext).toHaveBeenCalledOnce()
+    expect(loseContext).toHaveBeenCalledOnce()
+  }
 })

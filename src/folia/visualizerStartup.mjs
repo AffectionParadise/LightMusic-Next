@@ -17,6 +17,16 @@ function pixi(source) {
   let code = once(source, probe + ',e=t.getContext("2d")', probe + ',e=t.getContext("2d",{willReadFrequently:true})')
   code = once(code, probe + '.getContext("2d")', probe + '.getContext("2d",{willReadFrequently:true})')
 
+  // PIXI 只需要首次查询得到的精度。花笺直接指定纹理数量，通常不会走上游释放探测画布的路径。
+  code = once(code, 'const r=ya();r&&r.getShaderPrecisionFormat&&(Ci=r.getShaderPrecisionFormat(r.FRAGMENT_SHADER,r.HIGH_FLOAT).precision?"highp":"mediump")',
+    `const r=ya();
+    try {
+      if (r?.getShaderPrecisionFormat?.(r.FRAGMENT_SHADER, r.HIGH_FLOAT)?.precision) Ci="highp";
+    } finally {
+      _s = null;
+      r?.getExtension("WEBGL_lose_context")?.loseContext();
+    }`)
+
   // 将链接提交与变量反射分离，沿用 PIXI 的着色器工厂、变换反馈选项和程序键。
   code = once(code, 'function Zy(r,t){const e=Ph(', 'function linkEarly(r,t){const e=Ph(')
   code = once(code, 'r.linkProgram(i),r.getProgramParameter(i,r.LINK_STATUS)',
