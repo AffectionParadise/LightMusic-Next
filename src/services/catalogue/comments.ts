@@ -622,8 +622,8 @@ async function readComments(
       const data = obj(r.comment)
       // QQ 可能连续返回满页且 commenttotal=0，此时单独依据分页标志判断。
       const hasMore = totalCount(r.morecomment)
-      // QQ 空歌单可明确返回 null。列表缺失或响应含义不明时按失败处理，不显示徽标。
-      const empty = kind === 'playlist' && page === 1 && data.commentlist === null &&
+      // QQ 歌单和专辑的某个排序没有评论时可返回 null。只接受明确为空的第一页。
+      const empty = (kind === 'playlist' || kind === 'album') && page === 1 && data.commentlist === null &&
         totalCount(r.code) === 0 && totalCount(r.subcode) === 0 && hasMore === 0 &&
         totalCount(data.commenttotal) === 0
       return result(

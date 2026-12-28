@@ -150,18 +150,20 @@ it('does not show a placeholder zero or stop paging when QQ returns comments wit
   expect(end.more).toBe(false)
   expect((await comments('QQ', 'new.song.89', 1, signal())).total).toBe(0)
 })
-it('accepts a null QQ playlist comment list only for an explicitly confirmed empty result', async () => {
+it.each(['new.playlist.91', 'new.album.91', 'hot.album.91'])('requires a confirmed empty first page for QQ %s', async term => {
   const comment = { commentlist: null, commenttotal: 0 }
   const empty = { code: 0, subcode: 0, morecomment: 0, comment }
   const request = vi.fn()
   vi.stubGlobal('fetch', request)
-  const read = (extra: Record<string, unknown>) => {
+  const read = (extra: Record<string, unknown>, page = 1) => {
     request.mockResolvedValueOnce(Response.json({ ...empty, ...extra }))
-    return comments('QQ', 'new.playlist.91', 1, signal())
+    return comments('QQ', term, page, signal())
   }
   expect(await read({})).toMatchObject({ total: 0, threads: [], more: false })
+  await expect(read({}, 2)).rejects.toThrow()
   for (const extra of [
-    { code: 1 }, { subcode: 1 }, { code: undefined }, { morecomment: 1 },
+    { code: 1 }, { subcode: 1 }, { code: undefined }, { subcode: undefined },
+    { morecomment: 1 }, { morecomment: undefined }, { comment: { commentlist: null } },
     { comment: { commenttotal: 0 } }, { comment: { ...comment, commenttotal: 5 } }
   ]) await expect(read(extra)).rejects.toThrow()
 })
