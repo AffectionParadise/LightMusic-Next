@@ -1,9 +1,9 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { search, stream } from '../../src/services/online'
-import { channels, songChannels } from '../../src/shared/sources'
+import { channels, songChannels, type SourceId } from '../../src/shared/sources'
 import { remoteTrack } from '../../src/services/providers'
 const row = { id: '12', name: '夜曲', title: '夜曲', artist: '原唱' }
-const fixtures: Record<string, unknown> = {
+const fixtures: Record<SourceId, unknown> = {
   NC: { result: { songs: [{ ...row, ar: [{ name: '原唱' }] }] } },
   KG: {
     data: {
@@ -29,7 +29,7 @@ const fixtures: Record<string, unknown> = {
   QS: { result_groups: [{ data: [{ entity: { track: row } }] }] }
 }
 afterEach(() => vi.unstubAllGlobals())
-it.each(Object.keys(channels))(
+it.each(Object.keys(channels) as SourceId[])(
   'decodes a public %s response with the original source number',
   async (key) => {
     const data = fixtures[key]
