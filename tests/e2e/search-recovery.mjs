@@ -120,6 +120,9 @@ try {
         })
         await rows.nth(fetched - 1).waitFor({ state: 'attached' })
       }
+      // 先回到列表顶部，等待可见批次已触发的补页结束，避免把请求途中的数量当作返回基准。
+      await scroll.evaluate((el) => { el.scrollTop = 0 })
+      await scroll.locator('.lazy-tail[data-state="busy"]').waitFor({ state: 'detached' })
       const total = await loaded()
       assert.ok(total >= n)
       if (source === 'XM') assert.ok(total > n)
@@ -132,9 +135,6 @@ try {
         assert.ok(keys.length >= fetched)
         assert.equal(new Set(keys).size, keys.length)
       }
-      await scroll.evaluate((el) => {
-        el.scrollTop = 0
-      })
       if (source === 'DB' && kind === 'album') {
         const target = await external(first, 'music.douban.com')
         assert.equal(target.pathname.split('/')[2], text.split('-').pop())
@@ -146,12 +146,13 @@ try {
           source === 'HK' ? 'haokan.baidu.com' : 'www.yinyuetai.com'
         )
         if (source === 'HK') assert.match(url.searchParams.get('vid'), /^\d+$/)
-        else assert.match(url.pathname, /^\/video\/\d+$/)
+        else assert.match(url.pathname, /^\/watch\/[1-9]\d{0,23}$/)
       } else {
         const destinations = kind === 'programSearch' ? await first.locator('.credit').count() : 1
         assert.ok(destinations > 0)
         for (let i = 0; i < destinations; i++) {
           const button = kind === 'programSearch' ? first.locator('.credit').nth(i) : first
+          console.log(label, 'open', i + 1, await button.getAttribute('data-kind') || kind)
           await button.press('Enter')
           await w.locator('.entity-detail').waitFor()
           await w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
@@ -183,7 +184,10 @@ try {
       }
       console.log(label, n, total)
     } catch (e) {
-      console.error(label, String(e).slice(0, 190))
+      console.error(label, String(e).slice(0, 190), await scroll.evaluate(el => ({
+        loading: el.getAttribute('aria-busy'), lookup: el.getAttribute('data-lookup'),
+        detail: !!el.querySelector('.playlist-summary'), tail: el.querySelector('.lazy-tail')?.getAttribute('data-state')
+      })).catch(() => undefined))
       process.exitCode = 1
       if (await w.locator('.entity-detail').count()) await w.keyboard.press('Alt+ArrowLeft')
     }

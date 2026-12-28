@@ -328,7 +328,8 @@ function Station({
     if (result.source === 'XM') result = { ...result, episodeId: episodePicker.current?.value }
     const selection = selected.map((index) => ({ index, id: ids[index] }))
     // 离开时短批次可能仍在补齐。恢复时按可见尾部续载，避免重发中断请求。
-    result = { ...result, selection, rangeStart: anchor.current, deferFill: !request && !saved && !history.current.length }
+    const deferFill = !saved && !history.current.length && (!request || !!result.ended)
+    result = { ...result, selection, rangeStart: anchor.current, deferFill }
     const active = document.activeElement
     const row = active?.closest<HTMLElement>('[data-result-id]')
     const y = view.current?.scrollTop || 0
