@@ -1,3 +1,4 @@
+import { PRESETS } from '../../third-party/folia/mods/community/cocteau-dreams/lib/settings.mjs'
 import { fileURLToPath } from 'node:url'
 
 const programs = JSON.stringify(fileURLToPath(new URL('./huajianPrograms.ts', import.meta.url)).replaceAll('\\', '/'))
@@ -228,6 +229,15 @@ export function adaptVisualizerStartup(source, filename) {
         const show = () => { if (startsRef.current) onStart(key); };
         layer.addEventListener('lm-first-draw', show, { once: true });
         return () => layer.removeEventListener('lm-first-draw', show);`)
+  }
+  if (path.endsWith('/mods/params/paramStore.ts')) {
+    const edit = JSON.stringify(fileURLToPath(new URL('./editStageParameter.ts', import.meta.url)).replaceAll('\\', '/'))
+    const edited = once(source, '...withoutSecretValues(scope, patch)',
+      '...editStageParameter(scope, withoutSecretValues(scope, patch), state.byScope[scope], scenePresets)')
+    const visible = once(edited, 'Object.freeze(mergeFoliumParamValues(schema, stored))',
+      'Object.freeze(visibleStageParameters(scope, mergeFoliumParamValues(schema, stored), scenePresets))')
+    return 'import { editStageParameter, visibleStageParameters } from ' + edit + ';\n' +
+      'const scenePresets = ' + JSON.stringify(PRESETS) + ';\n' + visible
   }
   if (!path.includes('/mods/community/')) return
   if (path.endsWith('/community/huajian/vendor/pixi.min.mjs')) return pixi(source)
