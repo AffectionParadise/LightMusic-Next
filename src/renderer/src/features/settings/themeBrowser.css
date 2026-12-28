@@ -6,14 +6,14 @@
   margin: 10px 0 12px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   background: color-mix(in srgb, var(--accent) 8%, var(--panel));
 }
 .theme-overview-art {
   width: 88px;
   aspect-ratio: 1.8;
   overflow: hidden;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: var(--hover);
 }
 .theme-overview-art :is(img, span) {
@@ -45,7 +45,7 @@
   margin: 10px 0 12px;
   padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   background:
     linear-gradient(120deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 56%),
     color-mix(in srgb, var(--accent) 7%, var(--panel));
@@ -55,7 +55,7 @@
   width: 88px;
   aspect-ratio: 1.8;
   overflow: hidden;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: var(--hover);
 }
 .theme-overview-art :is(img, span) {
@@ -195,7 +195,7 @@
   padding: 20px;
   text-align: center;
   border: 1px dashed var(--line);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   color: var(--muted);
   background: color-mix(in srgb, var(--hover) 48%, transparent);
 }
@@ -237,7 +237,7 @@
   justify-content: flex-start;
   gap: 6px;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
 }
 .themes .chosen {
   border-color: var(--accent);
@@ -247,7 +247,7 @@
   width: 100%;
   object-fit: cover;
   aspect-ratio: 1.8;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
 }
 .themes button > span {
   display: flex;
@@ -258,7 +258,7 @@
   font-size: 13px;
 }
 .themes button > span:first-child {
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   overflow: hidden;
 }
 .themes .theme-card-meta {
@@ -308,7 +308,7 @@
 }
 .styles button {
   padding: 10px 3px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   background: var(--hover);
   font-size: 13px;
 }

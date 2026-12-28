@@ -6,7 +6,7 @@
 }
 .about-heading {
   padding: 18px 20px;
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   border: 1px solid var(--line);
   background:
     radial-gradient(
@@ -25,7 +25,7 @@
   --border: var(--line);
   --tone: color-mix(in srgb, var(--accent) 70%, var(--fg));
   --ink: var(--tone);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .update-history > button {
   justify-self: start;

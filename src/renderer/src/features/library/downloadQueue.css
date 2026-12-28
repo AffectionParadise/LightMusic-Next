@@ -70,7 +70,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--panel);
   color: var(--muted);
   font-size: 12px;
@@ -79,7 +79,7 @@
   --order-inset: 6px;
   margin-inline-start: calc(-1 * var(--order-inset));
   padding-inline: var(--order-inset);
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   max-width: 100%;
   justify-content: flex-start;
   height: clamp(24px, 100% - 8px, 30px);
@@ -130,7 +130,7 @@
 .dl-batch button {
   font-size: 12px;
   height: 29px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   padding: 0 9px;
   gap: 5px;
   background: var(--hover);
@@ -153,7 +153,7 @@
   padding-block: 0;
   height: var(--job-height);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 :where(html:not([data-list-keys])) .job:hover,
 :where(html[data-list-keys]) .job:where(:focus-visible, :has(:focus-visible)),
@@ -171,8 +171,8 @@
 :is(.popup-menu, .menu-exit).dl-menu {
   width: min(288px, calc(100vw - 16px));
   max-height: calc(100vh - 24px);
-  padding: 7px;
-  border-radius: 17px;
+  --menu-inset: 7px;
+  --menu-radius: var(--card-radius);
 }
 .dl-menu .dl-menu-info {
   display: grid;
@@ -189,7 +189,7 @@
   height: 36px;
   color: var(--accent);
   background: var(--selected);
-  border-radius: 11px;
+  border-radius: var(--field-radius);
 }
 .dl-menu-info[data-state='retry'] > i {
   color: var(--danger);
@@ -239,7 +239,7 @@
   min-width: 24px;
   padding: 2px 6px;
   text-align: center;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   background: var(--hover);
 }
 .context.dl-menu button {

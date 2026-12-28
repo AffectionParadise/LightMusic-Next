@@ -525,7 +525,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
     <div
       style={{ ...style, borderRadius: nativeCorners ? 0 : miniRadius }}
       className={
-        'mini' +
+        'mini corners-' + p.corners +
         (motion.reduce ? ' reduce' : '') +
         (motion.feedback ? ' still-feedback' : '') +
         (motion.overlays ? ' still-overlays' : '') +

@@ -71,13 +71,16 @@ try {
       const b = button.getBoundingClientRect()
       return {
         focus: [...el.querySelectorAll('button:enabled')].indexOf(button),
+        radius: getComputedStyle(button).borderRadius,
+        highlight: getComputedStyle(mark).borderRadius,
         delta: Math.max(...['top', 'left', 'width', 'height'].map((k) => Math.abs(a[k] - b[k]))),
         opacity: getComputedStyle(mark).opacity,
         moving: mark.getAnimations().length
       }
     })
     if (expected !== undefined) assert.equal(pos.focus, expected, JSON.stringify(pos))
-    assert.ok(pos.delta < 1 && pos.opacity === '1' && !pos.moving, JSON.stringify(pos))
+    assert.equal(pos.radius, pos.highlight)
+    assert.ok(parseFloat(pos.radius) > 0 && pos.delta < 0.1 && pos.opacity === '1' && !pos.moving, JSON.stringify(pos))
   }
   const hidden = async (menu) => {
     assert.equal(await menu.locator('.menu-highlight').evaluate((m) => getComputedStyle(m).opacity), '0')

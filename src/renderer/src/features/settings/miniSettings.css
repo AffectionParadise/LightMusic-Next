@@ -4,7 +4,7 @@
 .mini-preview,
 .mini-docking {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background:
     radial-gradient(
       ellipse at 15% 15%,
@@ -49,7 +49,7 @@
   margin: 10px 0 12px;
   padding: 11px 12px 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: color-mix(in srgb, var(--base) 42%, transparent);
 }
 .island-setting-preview-heading {
@@ -202,7 +202,7 @@
 .mini-presets button {
   min-height: 30px;
   padding: 2px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   border: 1px solid var(--line);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -235,7 +235,7 @@
   position: relative;
   width: 140px;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   border: 2px solid var(--control-edge);
   background:
     linear-gradient(151deg, transparent 47%, var(--hover) 48%, transparent 80%),

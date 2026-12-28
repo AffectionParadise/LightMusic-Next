@@ -28,7 +28,7 @@
 }
 :is(.popup-menu, .menu-exit).account-chooser {
   width: min(300px, calc(100vw - 16px));
-  padding: 7px;
+  --menu-inset: 7px;
 }
 :is(.popup-menu, .menu-exit).account-chooser.favorite-sources {
   width: min(280px, calc(100vw - 16px));
@@ -56,7 +56,7 @@
   width: 34px;
   height: 34px;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 .account-chooser .track-mark img {
@@ -88,7 +88,7 @@
   padding: 2px 7px;
   font-size: 11px;
   font-weight: 550;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 :is(.reduce, .still-overlays) .account-link .account-chevron {
   transition: none;
@@ -171,7 +171,7 @@
   bottom: -1px;
   right: -4px;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   background: var(--panel);
 }
 .account-portrait .track-mark img {
@@ -314,7 +314,7 @@
   min-height: 64px;
   padding: 8px 5px;
   gap: 12px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   position: relative;
   content-visibility: auto;
   contain-intrinsic-block-size: auto 48px;
@@ -412,7 +412,7 @@
 .account-message {
   padding: 11px 14px;
   background: var(--hover);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   margin-bottom: 10px;
 }
 .account-message svg {
@@ -498,7 +498,7 @@
 }
 .account-loading :is(span, i) {
   background: var(--hover);
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
 }
 .account-loading span {
   grid-row: span 2;
@@ -617,7 +617,7 @@
   overflow-wrap: anywhere;
   padding: 4px 8px;
   margin-block: 4px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   transition: background-color var(--disclosure-fade) var(--ease-out);
 }
 :where(html:not([data-list-keys])) .sync-samples button:hover,

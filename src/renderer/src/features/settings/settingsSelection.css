@@ -51,7 +51,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   margin: 4px 0;
   background: var(--hover);
 }
@@ -84,7 +84,7 @@
   padding: 15px 0 11px;
   background: var(--hover);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   transition-property: color;
 }
 :where(html:not([data-list-keys])) .font-choices button:hover,

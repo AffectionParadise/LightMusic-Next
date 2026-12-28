@@ -20,7 +20,7 @@
 .lx-hits button {
   min-inline-size: 0;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   text-align: start;
 }
 .lx-hits button > span {

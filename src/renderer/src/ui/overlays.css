@@ -7,7 +7,7 @@
 .toast {
   border: 1px solid var(--line);
   box-shadow: 0 14px 55px #0004;
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   z-index: 8;
 }
 .context button,
@@ -15,7 +15,7 @@
   justify-content: flex-start;
   display: flex;
   width: 100%;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   text-align: left;
   padding: 9px 12px;
 }
@@ -45,7 +45,7 @@
   background: var(--hover);
   color: var(--accent);
   font-weight: 600;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   padding: 5px 9px;
 }
 :where(html:not([data-list-keys])) .toast-source:hover:not(:disabled) {

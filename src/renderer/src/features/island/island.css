@@ -109,7 +109,7 @@ button.island-source {
   margin: auto;
   padding: 0;
   border: 1px solid #ffffff36;
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   background: var(--flyout-background);
   color: var(--fg);
   font-size: 13px;
@@ -126,7 +126,7 @@ button.island-source {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   text-align: left;
 }
 .island-picker header {
@@ -496,8 +496,8 @@ main.island-menu-host {
 .island-menu-host[data-above] .island-position-menu {
   transform-origin: center bottom;
 }
-.island-position-menu .menu-highlight {
-  border-radius: 11px;
+.island-position-menu {
+  --menu-item-radius: var(--field-radius);
 }
 .island-menu-host .island-position-menu button {
   height: 40px;
@@ -511,7 +511,7 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
 .island-position-menu .island-map {
   background: var(--card-fill);
   box-shadow: var(--tool-edge);
-  border-radius: 14px;
+  border-radius: var(--menu-item-radius);
 }
 .island-menu-host .island-moves button {
   flex: 1;
@@ -564,7 +564,7 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
 .island-position-menu .island-grid button {
   padding: 0;
   height: auto;
-  border-radius: 10px;
+  border-radius: var(--menu-item-radius);
   justify-content: center;
   color: color-mix(in srgb, var(--fg) 54%, transparent);
 }

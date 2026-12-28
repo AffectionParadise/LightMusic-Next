@@ -1,3 +1,5 @@
+import { highlightBounds } from './highlightBounds'
+
 // 每个传送门仅有一个高亮。即使子菜单事件沿 React 树冒泡，原生监听也只处理当前实体菜单。
 export function bindMenuHighlight(menu: HTMLElement) {
   const mark = menu.querySelector<HTMLElement>(':scope > .menu-highlight')!
@@ -14,10 +16,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
       mark.setAttribute('data-static', '')
       return
     }
-    const top = item.offsetTop
-    const left = item.offsetLeft
-    const width = item.offsetWidth
-    const height = item.offsetHeight
+    const { top, left, width, height } = highlightBounds(menu, item)
     // 异步标记更新时，只有行实际移动或改变尺寸才结束已中断的动画。
     if (
       current === item &&

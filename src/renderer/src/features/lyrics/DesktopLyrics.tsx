@@ -350,6 +350,7 @@ export function DesktopLyrics({
       ref={root}
       className={[
         'desktop',
+        'corners-' + p.corners,
         p.lock && 'locked',
         p.reduce && 'reduce',
         under && 'under',

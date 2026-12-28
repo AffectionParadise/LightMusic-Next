@@ -289,6 +289,19 @@ try {
   assert(await editor.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await trigger('themeSpectrum').click()
   await button('HSV').click()
+  // 顶层原生弹窗和背后的主题编辑器必须同步更新，不能靠重开窗口刷新圆角。
+  for (const [corners, outer, inner] of [['small', '4px', '4px'], ['large', '22px', '16px']]) {
+    await set({ corners })
+    await w.waitForSelector('main.corners-' + corners)
+    assert.equal(await editor.evaluate((el) => getComputedStyle(el).borderRadius), outer)
+    const radii = await picker.evaluate((el) =>
+      [el, el.querySelector('.color-plane'), el.querySelector('.color-compare')].map(
+        (node) => getComputedStyle(node).borderRadius
+      )
+    )
+    assert.deepEqual(radii, [outer, inner, inner])
+    assert.equal(await button('HSV').getAttribute('aria-pressed'), 'true')
+  }
   await shot('compact-picker')
   assert(
     await picker.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)

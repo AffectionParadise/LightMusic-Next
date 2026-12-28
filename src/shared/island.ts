@@ -163,6 +163,7 @@ export function islandSnapshot(s: State) {
       videoSeek,
       seekStep,
       language,
+      corners: p.corners,
       reduce,
       reduceOverlays,
       followSystemMotion,

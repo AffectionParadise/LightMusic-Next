@@ -9,7 +9,7 @@
   box-sizing: border-box;
   width: max-content;
   border: 1px solid var(--tip-edge);
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--tip-fill);
   color: var(--tip-ink);
   box-shadow:
@@ -94,7 +94,7 @@
 }
 .control-hint[data-kind='help'] {
   padding: 9px 12px 10px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .control-hint .hint-copy,
 .control-hint strong {
@@ -196,14 +196,11 @@
 :where(main, .mini, .desktop):has(select:open, .popup-menu, #lookup-suggestions, .desk-choices, .seek-rail .tip) .control-hint {
   visibility: hidden;
 }
-.corners-small :is(.control-hint, .tip, .volume output) {
-  border-radius: 6px;
-}
 @media (max-height: 96px) {
   .control-hint {
     padding: 4px 8px;
     max-width: min(var(--tip-space, 240px), 100vw - 8px);
-    border-radius: 8px;
+    border-radius: var(--compact-radius);
   }
 }
 :is(.reduce, .still-overlays, .still-feedback) :is(.control-hint, .tip, .volume output) {

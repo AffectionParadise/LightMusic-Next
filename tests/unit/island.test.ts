@@ -83,7 +83,9 @@ it('exposes only current display data, with no stale lyric or favorite when ther
   s.prefs.islandLyricAlign = 'right'
   s.prefs.islandLyricBackground = false
   s.prefs.islandLyricSize = 19
+  s.prefs.corners = 'large'
   const view = islandSnapshot(s)
+  expect(view.prefs.corners).toBe('large')
   expect(view.prefs.reduceOverlays).toBe(true)
   expect(view.prefs.islandLyricOnly).toBe(true)
   expect(view.prefs.islandLyricAlign).toBe('right')

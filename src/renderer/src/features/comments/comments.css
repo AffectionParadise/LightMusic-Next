@@ -107,7 +107,7 @@
   min-width: 32px;
   min-height: 32px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   color: var(--muted);
   font-size: 12px;
   font-weight: 550;
@@ -195,7 +195,7 @@
   height: min(730px, 88vh);
   max-height: 90vh;
   padding: 0;
-  border-radius: 21px;
+  border-radius: var(--dialog-radius);
 }
 .comment-embedded {
   width: 100%;
@@ -230,7 +230,7 @@
 .comment-title img {
   width: 60px;
   height: 60px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   box-shadow: 0 4px 12px #0002;
 }
 .comment-title :is(h2, p) {
@@ -414,7 +414,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
 .comment-expand {
   min-height: 28px;
   padding-inline: 7px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 :where(html:not([data-list-keys])) :is(.comment-expand, .reply-toggle):hover,
 :where([data-list-keys]) :is(.comment-expand, .reply-toggle):focus-visible {
@@ -441,7 +441,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
 .reply-count {
   min-width: 19px;
   padding-inline: 5px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 11px;
   line-height: 18px;
@@ -454,7 +454,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   box-shadow: inset 0 0 0 1px var(--line), var(--card-shadow);
   padding-inline: 14px;
   margin-block: var(--summary-gap);
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
 }
 .comment-replies .comment-row {
   gap: 10px;

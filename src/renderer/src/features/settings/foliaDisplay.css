@@ -193,7 +193,7 @@
   text-align: start;
   color: inherit;
   background: transparent;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   overflow-wrap: anywhere;
   transition: background-color var(--field-in), color var(--field-in);
 }

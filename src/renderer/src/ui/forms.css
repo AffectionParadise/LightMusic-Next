@@ -1,3 +1,4 @@
+@import './corners.css';
 @import './textFields.css';
 
 /* 共享纯色跟随主题和封面强调色。 */
@@ -319,7 +320,7 @@ meter::-webkit-meter-even-less-good-value {
     margin-block: 6px;
     padding: 5px;
     border: 1px solid var(--control-edge);
-    border-radius: 14px;
+    border-radius: var(--panel-radius);
     background: var(--control-background);
     color: var(--fg);
     font-size: 13px;
@@ -366,7 +367,7 @@ meter::-webkit-meter-even-less-good-value {
     padding: 7px 34px 7px 11px;
     line-height: 1.45;
     min-height: 36px;
-    border-radius: 10px;
+    border-radius: var(--row-radius);
     transition: none;
   }
   :is(main, :where(.mini)) option::checkmark {
@@ -425,7 +426,7 @@ meter::-webkit-meter-even-less-good-value {
   inset: 0 auto auto 0;
   pointer-events: none;
   z-index: -1;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background-color: var(--hover);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -477,7 +478,7 @@ main .time-field > select::picker(select) {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--compact-radius);
   background: transparent;
   outline: none;
 }

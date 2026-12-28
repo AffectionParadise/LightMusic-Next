@@ -54,11 +54,14 @@ main:has(> .popup-layer > .backdrop) {
   }
 }
 :is(.popup-menu, .menu-exit) {
+  --menu-radius: var(--panel-radius);
+  --menu-inset: 6px;
+  --menu-item-radius: max(2px, var(--menu-radius) - var(--menu-inset));
   position: fixed;
   z-index: 20;
-  border-radius: 14px;
+  border-radius: var(--menu-radius);
   width: 202px;
-  padding: 6px;
+  padding: var(--menu-inset);
   max-height: min(70vh, calc(100vh - 20px));
   max-width: min(360px, calc(100vw - 16px));
   overflow: auto;
@@ -70,8 +73,8 @@ main:has(> .popup-layer > .backdrop) {
 :is(.popup-menu, .menu-exit).main-menu {
   width: min(268px, calc(100vw - 16px));
   max-height: calc(100vh - 70px);
-  padding: 8px;
-  border-radius: 17px;
+  --menu-radius: var(--card-radius);
+  --menu-inset: 8px;
 }
 .main-menu .menu-heading {
   color: var(--muted);
@@ -115,7 +118,7 @@ main:has(> .popup-layer > .backdrop) {
   width: auto;
   padding: 0 13px;
   gap: 7px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--hover);
   color: var(--fg);
   font-size: 13px;
@@ -180,7 +183,7 @@ main:has(> .popup-layer > .backdrop) {
   inset: 0 auto auto 0;
   background: var(--hover);
   opacity: 0;
-  border-radius: 8px;
+  border-radius: var(--menu-item-radius);
   transition: transform 115ms var(--ease-out);
   pointer-events: none;
 }
@@ -194,6 +197,7 @@ main:has(> .popup-layer > .backdrop) {
 }
 :is(.popup-menu, .menu-exit) button {
   position: relative;
+  border-radius: var(--menu-item-radius);
   transition-property: color;
   font-size: 13.5px;
   gap: 11px;
@@ -700,7 +704,7 @@ main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
   position: absolute;
   display: flex;
   flex-direction: column;
-  border-radius: 17px;
+  border-radius: var(--card-radius);
   width: min(500px, calc(100% - 24px));
   height: 476px;
   overflow: hidden;

@@ -28,7 +28,7 @@
 .reading-editor {
   margin-block: 4px 12px;
   padding: 0 14px 10px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: var(--card-fill);
 }
 .reading-fields {

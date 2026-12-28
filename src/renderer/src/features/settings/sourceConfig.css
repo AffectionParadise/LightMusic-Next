@@ -50,7 +50,7 @@
 .source-config-dialog .lx-auto span { flex: 1; }
 .source-config-dialog .lx-panel > .disclosure .lx-url {
   background: var(--hover);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   margin-block-start: 12px;
   padding: 12px;
 }

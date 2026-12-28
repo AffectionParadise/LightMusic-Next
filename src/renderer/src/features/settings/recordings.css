@@ -69,7 +69,7 @@
 }
 .dev-disk {
   padding: 0 12px 3px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   background: var(--hover);
   margin: 6px 0;
 }
@@ -174,7 +174,7 @@
 .dev-plot {
   border: 1px solid var(--line);
   background: var(--card-well);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .dev-lines {
   max-height: min(clamp(132px, 27vh, 300px), var(--list-limit, 100dvh));
@@ -195,7 +195,7 @@
   grid-template-columns: 62px 57px 1fr;
   align-items: baseline;
   text-align: start;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   font:
     12px/1.6 ui-monospace,
     Consolas,

@@ -33,7 +33,7 @@
 .dev-versions {
   padding: 12px 14px;
   background: var(--hover);
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   user-select: text;
 }
 .dev-versions dt,

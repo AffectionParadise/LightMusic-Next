@@ -5,7 +5,7 @@
 .library-overview,
 .library-folder,
 .library-match {
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   margin: 10px 0;
   padding: 10px 14px;
   background: color-mix(in srgb, var(--hover) 84%, transparent);
@@ -123,7 +123,7 @@
   padding: 12px;
   margin-block: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   background: var(--hover);
 }
 .disk-rules > .library-buttons {justify-content: flex-start}
@@ -165,7 +165,7 @@
 }
 .pref-page[data-page='local'] .library-feedback {
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--hover);
   font-size: 12px;
   color: inherit;

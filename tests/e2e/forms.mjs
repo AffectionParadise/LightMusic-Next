@@ -488,9 +488,20 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const sizes = $('[data-pref="windowSize"] select')
   const toggle = $('.pref-page label').filter({ hasText: '紧凑列表' }).locator('input')
   const wheel = $('.pref-page .lm-slider').first()
-  const open = async () => {
+  const open = async (panel, row, field, segment) => {
     await sizes.click()
     await w.waitForSelector('.pref-page select:open')
+    const radii = await sizes.evaluate((el) => {
+      const group = document.querySelector('[data-pref="corners"] .segments')
+      return [
+        getComputedStyle(el, '::picker(select)').borderRadius,
+        getComputedStyle(el.querySelector('option:checked')).borderRadius,
+        getComputedStyle(group).borderRadius,
+        getComputedStyle(group, '::before').borderRadius,
+        getComputedStyle(group.querySelector('[aria-pressed=true]')).borderRadius
+      ]
+    })
+    assert.deepEqual(radii, [panel, row, field, segment, segment].map((v) => v + 'px'))
     assert.ok(
       await sizes.evaluate((el) => {
         const button = getComputedStyle(el)
@@ -527,7 +538,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await set({ wheelStep: 200 })
   await verifySwitches()
   await verifyRails('.pref-page .lm-slider')
-  await open()
+  await open(14, 10, 11, 8)
   await shot('picker')
   await w.keyboard.press('Escape')
   await w.waitForTimeout(220)
@@ -536,6 +547,11 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await radius.getByRole('button', { name: '大' }).click()
   await w.waitForSelector('.corners-large')
   await checkRoundedField(search, '22px')
+  await open(22, 16, 22, 19)
+  await sizes.locator('option:enabled').nth(2).hover()
+  await alignedPicker(sizes, 2)
+  await w.keyboard.press('Escape')
+  await w.waitForSelector('.pref-page select:open', { state: 'hidden' })
   await toggle.click()
   await w.mouse.move(12, 20)
   await shot('large')
@@ -570,7 +586,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await draft.press('Escape')
   await verifySwitches()
   await verifyRails('.pref-page .lm-slider')
-  await open()
+  await open(4, 4, 4, 2)
   await shot('light-picker')
   await sizes.locator('option:enabled').nth(1).hover()
   await sizes.locator('option:enabled').first().hover()

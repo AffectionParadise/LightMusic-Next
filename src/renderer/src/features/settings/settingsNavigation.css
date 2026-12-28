@@ -99,7 +99,7 @@
   min-height: 36px;
   padding: 7px 11px;
   font-size: 13.5px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   line-height: 1.25;
 }
 .pref-side svg,

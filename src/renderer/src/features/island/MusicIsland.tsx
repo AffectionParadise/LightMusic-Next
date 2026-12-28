@@ -307,7 +307,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
     <main
       ref={root}
       className={
-        'music-island' +
+        'music-island corners-' + p.corners +
         (still ? ' reduce' : '') +
         (motion.overlays ? ' still-overlays' : '') +
         (lyricOnly ? ' island-lyric-only' : '') +

@@ -50,7 +50,7 @@
   font-size: 12px;
   color: var(--fg);
   background: var(--card-well);
-  border-radius: 20px;
+  border-radius: var(--dialog-radius);
 }
 .engine-head > span::before {
   content: '';
@@ -132,7 +132,7 @@
 .engine-stats > div {
   align-content: center;
   background: var(--hover);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   padding: 10px 12px;
 }
 .engine-stats .engine-buffer {
@@ -171,7 +171,7 @@
 }
 .engine-report li {
   background: var(--hover);
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   padding: 9px 10px;
   gap: 5px;
   flex-wrap: wrap;
@@ -192,7 +192,7 @@
 }
 .engine-events {
   padding: 7px 12px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: var(--hover);
   max-height: min(155px, var(--list-limit, 100dvh));
   overflow: auto;

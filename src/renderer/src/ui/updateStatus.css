@@ -5,7 +5,7 @@
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   border: 1px solid color-mix(in srgb, var(--update-tone) 26%, var(--line));
   background: color-mix(in srgb, var(--update-tone) 8%, var(--hover));
   color: var(--fg);

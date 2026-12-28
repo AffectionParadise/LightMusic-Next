@@ -186,7 +186,7 @@
   color: var(--control-focus);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   padding: 4px 9px;
-  border-radius: 20px;
+  border-radius: var(--dialog-radius);
   font-size: 12px;
 }
 .source-login-title .btn {
@@ -260,7 +260,7 @@
 }
 .source-login-dialog .source-account {
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
   background: color-mix(in srgb, var(--fg) 4%, transparent);
   transition:

@@ -2,7 +2,7 @@
   width: min(588px, 90vw);
   max-height: 91vh;
   padding: 18px 24px 14px;
-  border-radius: 21px;
+  border-radius: var(--dialog-radius);
 }
 .info .dialog > .row h2 {
   font-size: 18px;
@@ -28,7 +28,7 @@
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   box-shadow: 0 6px 18px #0002;
 }
 .info-record > div,
@@ -111,7 +111,7 @@
 .track-info button {
   gap: 6px;
   font-size: 13px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   padding: 8px 10px;
 }
 .info-origin button {

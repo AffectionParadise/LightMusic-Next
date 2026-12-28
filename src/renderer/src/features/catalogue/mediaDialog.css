@@ -81,7 +81,7 @@
   min-width: 28px;
   min-height: 28px;
   padding-inline: 7px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 :where(html:not([data-list-keys])) .hub-notice button:enabled:hover {
   background: var(--hover);
@@ -179,7 +179,7 @@
 }
 .hub-poster {
   position: relative;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   overflow: hidden;
   color: #fff;
   min-height: 354px;
@@ -347,7 +347,7 @@
   padding-inline: 20px;
   margin-top: 14px;
   font-size: 14px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
 }
 .podcast-art {
   display: grid;
@@ -476,7 +476,7 @@
   place-items: center;
   height: 43px;
   width: 43px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: var(--selected);
   color: var(--accent);
 }
@@ -514,7 +514,7 @@
 .podcast-feed {
   display: flex;
   align-items: center;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   margin-bottom: 4px;
   padding-right: 4px;
 }
@@ -562,7 +562,7 @@
 .podcast-feed .hub-cover {
   width: 35px;
   height: 35px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
 }
 .media-hub .podcast-feed .hub-cover svg {
   width: 20px;

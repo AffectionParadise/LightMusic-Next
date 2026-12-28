@@ -40,7 +40,7 @@ aside {
   height: 43px;
   justify-content: flex-start;
   gap: 13px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   padding: 0 16px;
   margin-bottom: 3px;
   white-space: nowrap;
@@ -71,7 +71,7 @@ aside {
 }
 .content {
   padding: 26px 24px 0 26px;
-  border-radius: 17px;
+  border-radius: var(--card-radius);
   display: flex;
   flex-direction: column;
   background: color-mix(in srgb, var(--base) 46%, transparent);
@@ -201,7 +201,7 @@ aside {
   text-align: center;
 }
 .item {
-  border-radius: 9px;
+  border-radius: var(--row-radius);
 }
 /* 仅由行设置填色。队列单元格复用曲目布局，下次滚动时父行可能已绑定其他项。 */
 :is(.item[data-row], .resource-song, .queue-entry).current {
@@ -218,7 +218,7 @@ aside {
 .trackTitle img {
   width: 42px;
   height: 42px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 .compact .trackTitle img {
   width: 31px;

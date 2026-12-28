@@ -87,12 +87,12 @@
   margin-bottom: 4px;
   border: 1px solid var(--line);
   background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent), var(--hover);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 .lx-current > svg {
   box-sizing: content-box;
   padding: 10px;
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
 }
@@ -152,7 +152,7 @@
   accent-color: var(--accent);
 }
 .lx-record {
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   border: 1px solid var(--line);
   min-width: 0;
 }
@@ -221,7 +221,7 @@
   align-items: center;
   gap: 3px 12px;
   text-align: left;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   padding: 10px 12px;
 }
 :where(html:not([data-list-keys])) .lx-choose:hover {

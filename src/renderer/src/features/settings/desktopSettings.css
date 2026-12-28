@@ -4,7 +4,7 @@
 .desk-poster {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 .desk-scale {
   display: flex;
@@ -46,7 +46,7 @@
 .desk-window-sample > div {
   width: min(68%, 168px);
   height: 78px;
-  border-radius: 9px;
+  border-radius: var(--compact-radius);
   position: relative;
   display: flex;
   align-items: start;
@@ -133,7 +133,7 @@
 .desk-zoom button,
 .desk-steps button,
 .desk-screens button {
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   min-height: 32px;
   padding: 5px;
   background: var(--hover);
@@ -175,13 +175,14 @@
 .desk-map button {
   position: absolute;
   padding: 2px;
+  border-radius: var(--row-radius);
   justify-content: center;
   overflow: hidden;
 }
 .desk-map button span {
   width: 100%;
   height: 100%;
-  border-radius: 9px;
+  border-radius: max(2px, var(--row-radius) - 2px);
   background: var(--panel);
   border: 2px solid var(--line);
   display: grid;

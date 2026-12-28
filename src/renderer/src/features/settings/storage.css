@@ -5,7 +5,7 @@
 .cache-summary,
 .storage-path {
   background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 9%, transparent), var(--hover));
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   padding: 4px 15px 12px;
   margin-block: 6px;
 }
@@ -105,7 +105,7 @@
   color: color-mix(in srgb, var(--kind, var(--accent)) 54%, currentColor);
   background: color-mix(in srgb, var(--kind, var(--accent)) 13%, transparent);
   padding: 8px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   width: 34px;
   height: 34px;
   box-sizing: border-box;
@@ -156,7 +156,7 @@
 .storage-feedback {
   margin: 0 0 10px;
   background: var(--hover);
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   padding: 8px 12px;
   line-height: 1.6;
   font-size: 12px;
@@ -221,7 +221,7 @@
     width: 26px;
     height: 26px;
     padding: 5px;
-    border-radius: 8px;
+    border-radius: var(--compact-radius);
   }
   .storage-path .storage-buttons {
     grid-column: 2/-1;

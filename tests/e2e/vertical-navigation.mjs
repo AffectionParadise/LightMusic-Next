@@ -74,9 +74,11 @@ try {
       const a = selected.getBoundingClientRect()
       const b = mark.getBoundingClientRect()
       const delta = ['top', 'left', 'width', 'height'].map((edge) => Math.abs(b[edge] - a[edge]))
-      return { scroll: el.scrollTop, delta, moving }
+      const radius = getComputedStyle(selected).borderRadius
+      return { scroll: el.scrollTop, delta, moving, radius, highlight: getComputedStyle(mark).borderRadius }
     })
-    assert.ok(Math.max(...result.delta) < 1, JSON.stringify(result))
+    assert.equal(result.highlight, result.radius)
+    assert.ok(parseFloat(result.radius) > 0 && Math.max(...result.delta) < 0.1, JSON.stringify(result))
     if (immediate) assert.equal(result.moving, 0)
     return result.scroll
   }

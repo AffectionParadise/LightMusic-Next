@@ -258,7 +258,7 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
     <main
       data-above={l.menuAbove || undefined}
       className={
-        'island-menu-host' + (light ? ' light' : ' dark') + (reduce ? ' reduce still-overlays' : '')
+        'island-menu-host corners-' + p.corners + (light ? ' light' : ' dark') + (reduce ? ' reduce still-overlays' : '')
       }
       style={
         {

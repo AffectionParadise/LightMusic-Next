@@ -7,7 +7,7 @@
   margin-block: 6px 12px;
   background: color-mix(in srgb, var(--hover) 60%, transparent);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   color: var(--fg);
   flex-wrap: wrap;
 }
@@ -75,7 +75,7 @@
   margin-block: 8px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--hover) 42%, transparent);
-  border-radius: 16px;
+  border-radius: var(--card-radius);
 }
 .choice-studio small,
 .choice-sample {

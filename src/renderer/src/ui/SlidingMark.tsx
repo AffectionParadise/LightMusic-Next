@@ -1,9 +1,11 @@
-// 两元素共用定位父级，滚动和弹窗变换时同步移动，无需监听滚动或逐帧测量。
-function slidePosition(selected: HTMLElement) {
+import { highlightBounds } from './highlightBounds'
+
+function slidePosition(group: HTMLElement, selected: HTMLElement) {
+  const { left, top, width, height } = highlightBounds(group, selected)
   return {
-    transform: `translate(${selected.offsetLeft}px, ${selected.offsetTop}px)`,
-    width: selected.offsetWidth + 'px',
-    height: selected.offsetHeight + 'px'
+    transform: `translate(${left}px, ${top}px)`,
+    width: width + 'px',
+    height: height + 'px'
   }
 }
 
@@ -45,7 +47,7 @@ function followSelection(node: HTMLSpanElement | null) {
       last = undefined
       return
     }
-    const box = slidePosition(target)
+    const box = slidePosition(group, target)
     const inset = vertical ? parseFloat(getComputedStyle(group).scrollPaddingBottom) || 0 : 0
     if (vertical) {
       // 缩小视口或增高播放器可能遮挡偏移未变的选中项，保留用户主动滚出视口的位置。

@@ -1,3 +1,5 @@
+import { highlightBounds } from './highlightBounds'
+
 // 可定制选择器在滚动浮层中渲染子项。仅附加一个非选项节点，焦点、按键和提交仍由浏览器管理。
 export function createPickerHighlight() {
   const mark = document.createElement('span')
@@ -17,13 +19,14 @@ export function createPickerHighlight() {
   }
 
   function align() {
-    if (!current?.isConnected || !current.offsetHeight) return clear()
-    // offsetTop 忽略进行中的变换。Chromium 滚动时也按文档报告选择器偏移，须扣除原点。
-    const x = current.offsetLeft - mark.offsetLeft
-    const y = current.offsetTop - mark.offsetTop
-    mark.style.width = current.offsetWidth + 'px'
-    mark.style.height = current.offsetHeight + 'px'
-    mark.style.transform = `translate(${x}px, ${y}px)`
+    const menu = mark.parentElement
+    if (!menu || !current?.isConnected || !current.offsetHeight) return clear()
+    const box = menu instanceof HTMLSelectElement
+      ? optionBounds(menu, current, mark)
+      : highlightBounds(menu, current)
+    mark.style.width = box.width + 'px'
+    mark.style.height = box.height + 'px'
+    mark.style.transform = `translate(${box.left}px, ${box.top}px)`
   }
   const sizes = new ResizeObserver(align)
   const changes = new MutationObserver(clear)
@@ -62,4 +65,18 @@ export function createPickerHighlight() {
     align()
   }
   return { move, clear }
+}
+
+// 原生选择器在顶层绘制，不能使用触发框的位置。以首个可见选项为原点，避开高亮自身的过渡。
+function optionBounds(menu: HTMLSelectElement, row: HTMLElement, mark: HTMLElement) {
+  const first = menu.querySelector<HTMLOptionElement>('option:not([hidden])')
+  const start = first?.offsetHeight ? first : row
+  const origin = start.getBoundingClientRect()
+  const box = row.getBoundingClientRect()
+  return {
+    left: start.offsetLeft - mark.offsetLeft + (box.left - origin.left),
+    top: start.offsetTop - mark.offsetTop + (box.top - origin.top),
+    width: box.width,
+    height: box.height
+  }
 }

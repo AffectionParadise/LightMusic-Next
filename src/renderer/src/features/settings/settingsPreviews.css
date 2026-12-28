@@ -27,7 +27,7 @@
   text-align: center;
   line-height: 1.3;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
 }
 .bar-choices input[type='radio'] {
   position: absolute;
@@ -54,7 +54,7 @@
   align-self: stretch;
   width: 100%;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: var(--compact-radius);
   background:
     radial-gradient(ellipse 70% 95% at 68% 120%, #1b304f 60%, transparent 61%),
     radial-gradient(ellipse 68% 95% at 12% 94%, #486197 58%, transparent 59%),

@@ -3,7 +3,6 @@ main,
 .mini,
 .cinema .video,
 .lm-inspector {
-  --field-radius: 11px;
   --textarea-gutter: 14px;
   --grip-in: 0s;
   --field-in: 0s;
@@ -26,11 +25,7 @@ main,
   --field-hot-stroke: inset 0 0 0 1px var(--field-hot-edge);
   --field-ring: inset 0 0 0 1.5px var(--accent);
 }
-.corners-small {
-  --field-radius: 4px;
-}
 .corners-large {
-  --field-radius: 22px;
   --textarea-gutter: 18px;
 }
 input,

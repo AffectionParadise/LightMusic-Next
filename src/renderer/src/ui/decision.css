@@ -20,7 +20,7 @@ dialog.decision {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--dialog-radius);
   box-shadow:
     0 22px 76px #0003,
     0 4px 16px #0001;
@@ -80,7 +80,7 @@ dialog.decision[data-kind='backup'] {
   display: grid;
   place-items: center;
   flex: none;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .decision-mark {
   width: 40px;
@@ -132,7 +132,7 @@ dialog.decision[data-kind='backup'] {
   padding: 0 14px;
   margin: 0;
   background: var(--card-fill);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   overflow: auto;
   user-select: text;
 }
@@ -235,7 +235,7 @@ dialog.decision[data-kind='backup'] {
   padding: 11px 14px;
   cursor: pointer;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .decision-choices label:has(:disabled) {
   cursor: default;

@@ -8,7 +8,7 @@
   align-items: center;
   gap: 3px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: color-mix(in srgb, var(--base) 36%, transparent);
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
   overflow: clip;
@@ -19,7 +19,7 @@
   height: 36px;
   padding: 0 10px;
   gap: 6px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   color: color-mix(in srgb, var(--fg) 78%, transparent);
   font-size: 14px;
   font-weight: 500;
@@ -53,7 +53,7 @@
   color: var(--fg);
 }
 .page-tabs > .slide-mark {
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: color-mix(in srgb, var(--accent) 19%, transparent);
   outline: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
   outline-offset: -1px;

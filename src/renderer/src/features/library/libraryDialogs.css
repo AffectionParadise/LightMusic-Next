@@ -50,7 +50,7 @@
 }
 .guide-steps button {
   gap: 8px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   padding: 6px;
   font-size: 13px;
   color: var(--guide-text);
@@ -99,7 +99,7 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 17px;
+  border-radius: var(--card-radius);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -216,7 +216,7 @@
 }
 .guide-links button {
   text-align: left;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   justify-content: start;
   gap: 12px;
   padding: 14px 9px;
@@ -254,7 +254,7 @@
 .guide-recover,
 .guide-keys button {
   padding-inline: 6px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   color: var(--guide-key);
   gap: 4px;
   min-height: 27px;

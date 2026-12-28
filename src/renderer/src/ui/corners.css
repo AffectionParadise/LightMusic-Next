@@ -1,0 +1,25 @@
+/* 浮层、卡片和操作行共用同一档圆角。短行收紧半径，保留图标、文字和焦点环的空间。 */
+:root {
+  --compact-radius: 8px;
+  --row-radius: 10px;
+  --field-radius: 11px;
+  --panel-radius: 14px;
+  --card-radius: 17px;
+  --dialog-radius: 20px;
+}
+.corners-small {
+  --compact-radius: 4px;
+  --row-radius: 4px;
+  --field-radius: 4px;
+  --panel-radius: 4px;
+  --card-radius: 4px;
+  --dialog-radius: 4px;
+}
+.corners-large {
+  --compact-radius: 12px;
+  --row-radius: 16px;
+  --field-radius: 22px;
+  --panel-radius: 22px;
+  --card-radius: 22px;
+  --dialog-radius: 22px;
+}

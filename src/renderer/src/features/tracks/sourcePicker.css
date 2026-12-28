@@ -2,7 +2,7 @@
   width: min(735px, 94vw);
   max-height: min(720px, 92vh);
   padding: 18px 22px 20px;
-  border-radius: 21px;
+  border-radius: var(--dialog-radius);
 }
 .sourceChoice .dialog > .body {
   display: flex;
@@ -39,7 +39,7 @@
   width: 66px;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   box-shadow: 0 3px 10px #0002;
 }
 .source-descr,
@@ -99,7 +99,7 @@
   font-size: 12px;
   color: var(--muted);
   padding: 2px 7px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 .source-list-title > button,
 .source-return .source-restore {
@@ -195,7 +195,7 @@
   flex: none;
   padding: 10px 14px;
   min-height: 64px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   cursor: pointer;
   border: 1px solid transparent;
   background: var(--card-fill);

@@ -108,7 +108,7 @@ details > summary,
   min-block-size: 44px;
   max-inline-size: 100%;
   padding: 8px var(--summary-inset);
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   line-height: 1.5;
   overflow-wrap: anywhere;
   cursor: pointer;

@@ -31,13 +31,17 @@ export async function alignedPicker(menu, index, instant = false) {
   if (!instant) await mark.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)))
   const state = await mark.evaluate((el, i) => {
     const a = el.getBoundingClientRect()
-    const b = el.parentElement.querySelectorAll('option, [role="option"]')[i].getBoundingClientRect()
+    const row = el.parentElement.querySelectorAll('option, [role="option"]')[i]
+    const b = row.getBoundingClientRect()
     return {
+      radius: getComputedStyle(row).borderRadius,
+      highlight: getComputedStyle(el).borderRadius,
       delta: Math.max(...['left', 'top', 'width', 'height'].map((k) => Math.abs(a[k] - b[k]))),
       motion: el.getAnimations().length,
       visible: getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
     }
   }, index)
-  assert.ok(state.delta < 1 && state.visible && !state.motion, JSON.stringify(state))
+  assert.equal(state.highlight, state.radius)
+  assert.ok(parseFloat(state.radius) > 0 && state.delta < 0.1 && state.visible && !state.motion, JSON.stringify(state))
   assert.deepEqual(await pickerPreviews(menu), [index])
 }

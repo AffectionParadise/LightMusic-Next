@@ -492,8 +492,6 @@
 }
 .desk-choice .segments {
   width: 78%;
-  padding: 3px;
-  border-radius: 10px;
 }
 .desk-choice .segments button {
   min-width: 0;
@@ -506,9 +504,6 @@
 }
 .desk-choice .segment-label {
   grid-template-columns: minmax(0, 1fr);
-}
-.desk-choice .segments::before {
-  border-radius: 7px;
 }
 @container (max-width:365px) {
   .desk-bar {

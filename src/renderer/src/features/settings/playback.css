@@ -11,7 +11,7 @@
 .blend-preview {
   flex-wrap: wrap;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background:
     linear-gradient(110deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent), var(--hover);
   padding: 12px 14px;
@@ -21,7 +21,7 @@
   color: var(--accent);
   padding: 9px;
   box-sizing: content-box;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .playback-route .pill {
@@ -59,7 +59,7 @@
 .playback-jump {
   width: 100%;
   min-height: 46px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   text-align: left;
   padding: 6px;
 }

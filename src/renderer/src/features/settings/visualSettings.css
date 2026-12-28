@@ -45,7 +45,7 @@
 .pref-grid nav button {
   display: block;
   text-align: left;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   width: 100%;
   padding: 9px 15px;
   margin-bottom: 2px;
@@ -75,7 +75,7 @@
   top: 0;
   z-index: 2;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: var(--base);
   padding: 16px 18px;
   margin: 12px 0;
@@ -155,7 +155,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
   position: relative;
   flex: 0 0 clamp(72px, 18%, 112px);
   height: 36px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   background:
     radial-gradient(ellipse at 12% 120%, var(--accent), transparent 88%),
     linear-gradient(115deg, var(--base), var(--muted));
@@ -221,7 +221,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
 .style-tools {
   position: sticky;
   top: 0;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   padding: 6px;
   background: color-mix(in srgb, var(--panel) 48%, transparent);
   backdrop-filter: blur(28px);
@@ -238,7 +238,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
 .style-item {
   display: flex;
   align-items: stretch;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   overflow: hidden;
   background: var(--hover);
 }
@@ -265,11 +265,8 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
 .style-star[aria-pressed='true'] {
   color: var(--accent);
 }
-.corners-small :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
-  border-radius: 4px;
-}
-.corners-large :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
-  border-radius: 22px;
+:is(.corners-small, .corners-large) :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
+  border-radius: var(--field-radius);
 }
 .mini .grow {
   min-width: 0;

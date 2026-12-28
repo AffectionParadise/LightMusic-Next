@@ -6,7 +6,7 @@ dialog.donation {
   max-height: none;
   padding: 0;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: var(--dialog-radius);
   border: 1px solid var(--line);
   color: var(--fg);
   font: inherit;
@@ -95,7 +95,7 @@ dialog.donation {
 }
 .donation-code {
   flex-direction: column;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   color: var(--muted);
   cursor: zoom-in;
   padding: 4px;
@@ -106,7 +106,7 @@ dialog.donation {
   width: auto;
   max-width: 100%;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   forced-color-adjust: none;
 }
 .donation-code span {

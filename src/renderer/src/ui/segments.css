@@ -1,10 +1,11 @@
 .segments,
 .segment-track {
+  --segment-radius: max(2px, var(--field-radius) - 3px);
   --segment-motion: 220ms cubic-bezier(0.333, 0, 0.667, 1);
   position: relative;
   isolation: isolate;
   background: var(--hover);
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   box-shadow: inset 0 0 0 1px var(--line);
   padding: 3px;
   max-width: 100%;
@@ -16,7 +17,7 @@
 }
 .segments::before,
 .segment-track > .slide-mark {
-  border-radius: 8px;
+  border-radius: var(--segment-radius);
   background: var(--accent);
   box-shadow: 0 2px 5px #0001;
 }
@@ -55,7 +56,7 @@
   min-width: max-content;
   font-size: 12.5px;
   line-height: 1.25;
-  border-radius: 8px;
+  border-radius: var(--segment-radius);
   transition: color 160ms, background-color 160ms;
 }
 .segment-label {

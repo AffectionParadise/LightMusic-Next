@@ -21,7 +21,7 @@
   width: max(100%, var(--value-width));
   height: var(--value-height);
   box-sizing: border-box;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 .exact-value::before {
   content: '';
@@ -61,7 +61,7 @@
   margin: 0;
   padding: 0 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   color: inherit;
   background: transparent;
   font: inherit;
