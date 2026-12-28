@@ -98,11 +98,13 @@ npm run build
 
 运行 `npm run check:comments` 可单独检查项目维护的源码、脚本、工作流和文档示例页。检查器用 TypeScript 语法树定位 JS/TS 注释，其他语言按仓库使用的注释语法识别，报告相对路径和行号。它不会判断中文说明是否准确，也不会执行模板中的代码。修改生成脚本时，另行复查模板产生的注释和上游匹配串。
 
-`npm run lint` 同时检查[基础层和服务层依赖](../AGENTS.md#文件归属与依赖方向)。移动入口后按[源码地图](project-layout.md#从运行环境判断归属)核对源码和运行文件名，再执行完整构建。跨模块调用、动态加载与运行时路径仍需对应测试验证。
+`npm run lint` 同时检查[基础层和服务层依赖](../AGENTS.md#文件归属与依赖方向)。单独执行 `npm run check:architecture` 可检查源码分层与同步循环。加上 `-- --sizes` 会列出超过或达到千行的文件，供[逐项复查](project-layout.md#分层与大文件检查)。移动入口后按[源码地图](project-layout.md#从运行环境判断归属)核对源码和运行文件名，再执行完整构建。跨模块调用、动态加载与运行时路径仍需对应测试验证。
 
 ### 全量单测的输入
 
 首次运行 `npm test` 时，[测试准备脚本](../scripts/check-caption-formats.mjs)会先构建字幕引擎，再用 [libse 写入器](../scripts/caption-fixtures/Program.cs)生成合成字幕，随后启动测试。引擎与语料保存在当前检出的 `.scratch/` 中。只有选中字幕引擎相关测试时才检查引擎，只有选中语料测试时才重新生成样本。工具链缺失会直接报错，可按[字幕引擎设置](#修改资源与字幕引擎)指定 SDK 和离线包源。单独运行其他测试，例如 `npm test -- tests/unit/listening.test.ts`，不依赖 .NET。
+
+Windows 下运行视频导出用例时，[插件准备脚本](../tests/helpers/movieDecoderSetup.ts)在测试工作进程启动前用真实 GStreamer 生成一次临时插件清单。各任务使用独立副本，退出后删除临时清单。原生 ARM64 安装使用系统管理的插件清单。若插件冷启动超时，先错开并发构建，单独运行 `npm test -- tests/unit/movie-audio.test.ts tests/unit/stage-media.test.ts`，检查解码和导出结果后再跑全部单测。
 
 推荐标签和音效导出使用独立提取的基准，干净检出无需另装 Java、Android 或驱动。两份基准分别来自 [LightMusic Java](https://github.com/IceBearUniverse/LightMusic/tree/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700) 的标签、音源映射和加载顺序，以及 [ViPER4Android FX](https://github.com/vipersaudio/viper4android_fx/tree/4a48d8a4ce24aefd2444c3f1e65a2ad498012968/android_4.x-5.x/res) 的专家面板字段与选项值。
 

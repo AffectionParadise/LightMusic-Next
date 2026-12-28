@@ -117,7 +117,7 @@
 
 | 维护任务 | 先看这里 | 再核对 |
 | --- | --- | --- |
-| 找到功能所属模块 | [目录与依赖](project-layout.md) | [调用路径](architecture/architecture.md) |
+| 找到功能所属模块 | [目录与依赖](project-layout.md) · [分层检查](project-layout.md#分层与大文件检查) | [调用路径](architecture/architecture.md) |
 | 编写注释和整理目录 | [中文注释](../AGENTS.md#中文注释) | [文件归属与依赖方向](../AGENTS.md#文件归属与依赖方向) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |

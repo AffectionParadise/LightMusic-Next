@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { inspectArchitecture } from '../../scripts/check-architecture.mjs'
+
+const inspect = entries => inspectArchitecture(new Map(Object.entries(entries))).errors
+
+test('检查跨层静态导入、再导出、归一化路径、类型和延迟加载', () => {
+  const errors = inspect({
+    'core/rule.ts': "export * from '../services/a'",
+    'renderer/page.tsx': "const a = import('../shared/../main/store')",
+    'services/api.ts': "import type { Page } from '../renderer/page'",
+    'shared/model.ts': "import { get, type K } from '../core/rule'",
+    'preload/index.ts': "const a = require('../services/api')"
+  })
+  assert.equal(errors.length, 5)
+  assert.ok(errors.every(s => s.includes('不允许的跨层依赖')))
+})
+
+test('区分共享契约中的纯类型和运行时依赖，忽略注释及示例文本', () => {
+  assert.deepEqual(inspect({
+    'shared/model.ts': "import { type A } from '../core/a'\nexport type B = import('../core/a').B",
+    'core/a.ts': "import '../shared/model'\nconst demo = \"require('../main/fixture')\"",
+    'main/index.ts': "import { app } from 'electron'\nimport '../services/api'",
+    'services/api.ts': "import { task } from './workers/task'\n// import '../main/index'"
+  }), [])
+})
+
+test('识别同步循环依赖，排除类型、原始文本与异步回调', () => {
+  const graph = {
+    'core/index.ts': "export * from './other.js'",
+    'core/other.ts': "import './data'",
+    'core/data/index.ts': "import '../index'"
+  }
+  assert.match(inspect(graph)[0], /index\.ts → core\/other\.ts → core\/data\/index\.ts → core\/index\.ts/)
+  for (const code of ["import('../index')", "import raw from '../index?raw'", "export type { A } from '../index'"]) {
+    assert.deepEqual(inspect({ ...graph, 'core/data/index.ts': code }), [])
+  }
+})
+
+test('检查直接和间接引入的系统能力以及有启动副作用的后台入口', () => {
+  const errors = inspect({
+    'renderer/ui.ts': "import '../core/mapping'\nimport 'electron/renderer'",
+    'core/mapping.ts': "import('./fileInfo')",
+    'core/fileInfo.ts': "import 'node:fs'",
+    'shared/index.ts': "import 'path'",
+    'services/analysis/model.ts': "import '../workers/scan'",
+    'services/workers/scan.ts': "import 'node:worker_threads'"
+  })
+  assert.equal(errors.length, 4)
+  assert.match(errors.join('\n'), /renderer\/ui\.ts → core\/mapping\.ts → core\/fileInfo\.ts → node:fs/)
+  assert.match(errors.join('\n'), /后台任务入口/)
+})

@@ -1,0 +1,156 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
+import { posix } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+
+// 仅允许源码层之间列出的方向。Folia 面板与播放器复用界面控件。
+const allowed = {
+  shared: [],
+  core: ['shared'],
+  services: ['shared', 'core'],
+  main: ['shared', 'core', 'services'],
+  preload: ['shared', 'core'],
+  renderer: ['shared', 'core', 'folia'],
+  folia: ['shared', 'core', 'renderer']
+}
+
+function dependencies(file, source) {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest)
+  const edges = []
+  function visit(node) {
+    let spec
+    let type = false
+    let lazy = false
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      spec = node.moduleSpecifier
+      const clause = node.importClause
+      const names = clause?.namedBindings?.elements ?? node.exportClause?.elements
+      type = !!(node.isTypeOnly || clause?.isTypeOnly ||
+        (!clause?.name && names?.length && names.every(item => item.isTypeOnly)))
+    } else if (ts.isImportTypeNode(node)) {
+      spec = node.argument.literal
+      type = true
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      spec = node.moduleReference.expression
+      type = node.isTypeOnly
+    } else if (ts.isCallExpression(node)) {
+      lazy = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      if (lazy || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) spec = node.arguments[0]
+    }
+    if (spec && ts.isStringLiteralLike(spec)) {
+      edges.push({ id: spec.text, type, lazy, line: tree.getLineAndCharacterOfPosition(spec.getStart(tree)).line + 1 })
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  return edges
+}
+
+const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']
+function resolveFile(files, path) {
+  if (files.has(path)) return path
+  const stem = path.replace(/\.[cm]?jsx?$/, '')
+  for (const suffix of extensions) {
+    if (files.has(stem + suffix)) return stem + suffix
+    if (files.has(path + '/index' + suffix)) return path + '/index' + suffix
+  }
+}
+
+// 只统计同步加载的模块环。异步导入仍须遵守分层，类型引用不产生运行时依赖。
+function checkCycles(graph, errors) {
+  const visited = new Set()
+  const stack = new Set()
+  function walk(file) {
+    if (stack.has(file)) {
+      const trace = [...stack]
+      errors.push('同步循环依赖 ' + trace.slice(trace.indexOf(file)).concat(file).join(' → '))
+      return
+    }
+    if (visited.has(file)) return
+    visited.add(file)
+    stack.add(file)
+    for (const next of graph.get(file)) walk(next)
+    stack.delete(file)
+  }
+  for (const file of graph.keys()) walk(file)
+}
+
+export function inspectArchitecture(files) {
+  const errors = []
+  const graph = new Map()
+  const runtime = new Map()
+  const nodeModules = new Map()
+  const sizes = []
+  for (const [file, source] of files) {
+    const layer = file.split('/')[0]
+    sizes.push({ file, lines: source.trimEnd().split('\n').length })
+    graph.set(file, new Set())
+    runtime.set(file, new Set())
+    if (!Object.hasOwn(allowed, layer)) {
+      errors.push(file + ' 缺少源码层归属')
+      continue
+    }
+    for (const { id, type, lazy, line } of dependencies(file, source)) {
+      const issue = reason => errors.push(file + ':' + line + ' ' + reason + ' → ' + id)
+      if (id === 'electron' || id.startsWith('electron/')) {
+        if (!['main', 'preload'].includes(layer)) issue('禁止直接引用 Electron')
+        continue
+      }
+      if (isBuiltin(id) && !type) {
+        if (layer === 'core') nodeModules.set(file, id)
+        if (['shared', 'renderer', 'preload'].includes(layer)) issue('不可直接加载 Node.js 模块')
+      }
+      if (!id.startsWith('.')) continue
+      const path = posix.join(posix.dirname(file), id.split(/[?#]/, 1)[0])
+      const target = path.split('/')[0]
+      if (Object.hasOwn(allowed, target) && target !== layer &&
+          !allowed[layer].includes(target) && !(type && layer === 'shared' && target === 'core')) {
+        issue('不允许的跨层依赖')
+      }
+      if (type || /\?raw(?:&|$)/.test(id)) continue
+      const next = resolveFile(files, path)
+      if (!next) continue
+      if (next.startsWith('services/workers/') && next !== 'services/workers/task.ts') {
+        issue('后台任务入口不能作为普通模块加载')
+      }
+      runtime.get(file).add(next)
+      if (!lazy) graph.get(file).add(next)
+    }
+  }
+  checkCycles(graph, errors)
+
+  // 迁移、文件信息等核心算法在 Node.js 中运行。防止界面通过中间模块间接引入它们。
+  const visited = new Set()
+  function checkBrowser(file, trace) {
+    if (visited.has(file)) return
+    visited.add(file)
+    if (nodeModules.has(file)) errors.push('界面间接加载 Node.js 模块 ' + [...trace, file, nodeModules.get(file)].join(' → '))
+    for (const child of runtime.get(file)) checkBrowser(child, [...trace, file])
+  }
+  for (const file of files.keys()) if (/^(renderer|preload|folia)\//.test(file)) checkBrowser(file, [])
+  return { errors, sizes: sizes.sort((a, b) => b.lines - a.lines) }
+}
+
+if (import.meta.main) {
+  const root = fileURLToPath(new URL('../src/', import.meta.url))
+  const files = new Map()
+  const styles = []
+  const reportSizes = process.argv.includes('--sizes')
+  for (const name of readdirSync(root, { recursive: true })) {
+    const file = name.replaceAll('\\', '/')
+    if (extensions.includes(posix.extname(name))) {
+      files.set(file, readFileSync(root + name, 'utf8'))
+    } else if (reportSizes && name.endsWith('.css')) {
+      styles.push({ file, lines: readFileSync(root + name, 'utf8').trimEnd().split('\n').length })
+    }
+  }
+  const { errors, sizes } = inspectArchitecture(files)
+  console.log('检查 ' + files.size + ' 个源码模块，发现 ' + errors.length + ' 个依赖问题。')
+  if (reportSizes) {
+    const large = sizes.concat(styles).filter(item => item.lines >= 1000).sort((a, b) => b.lines - a.lines)
+    for (const { file, lines } of large) console.log(lines, 'src/' + file)
+  }
+  for (const error of errors) console.error(error)
+  if (errors.length) process.exitCode = 1
+}

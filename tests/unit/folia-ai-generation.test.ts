@@ -1,6 +1,7 @@
+import { readableSongTheme } from '../../src/shared/foliaColors'
 import { expect, it, vi } from 'vitest'
 import { empty } from '../../src/shared/model'
-import { autoSegmentable, instrumentalThemeTitle, readableSongTheme, segmentBatches } from '../../src/core/foliaAiInput'
+import { autoSegmentable, instrumentalThemeTitle, segmentBatches } from '../../src/core/foliaAiInput'
 import { lyricSegmentEntries, segmentationRows } from '../../src/core/lyricSegmentation'
 import { generateFoliaTheme } from '../../src/core/foliaTheme'
 import { configureFoliaAi } from '../../src/main/integrations/foliaAi'

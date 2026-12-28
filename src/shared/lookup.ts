@@ -1,5 +1,25 @@
-import { hitKey } from '../core/searchHit'
 import type { CatalogueTrack, Entity } from './model'
+
+// 来源、发行和录音身份独立于展示顺序。
+export type Hit = {
+  source?: string
+  id: string
+  kind?: string
+  name?: string
+  title?: string
+  by?: string
+  artist?: string
+  album?: string
+  credits?: { name: string }[]
+  duration?: number
+  video?: boolean
+  lyricHit?: { text: string }
+  suggestion?: boolean
+  catalogueMatch?: boolean
+}
+export function hitKey(t: Hit) {
+  return JSON.stringify([t.source, t.kind || 'track', t.id])
+}
 
 export const searchKinds = [
   'music',

@@ -19,6 +19,29 @@
 
 后台任务的**源码位置与运行文件名分别维护**。例如，扫描入口位于 `src/services/workers/scan.ts`，[构建配置](../electron.vite.config.ts) 仍将它输出为 `out/main/scan.js`。调整源码目录时同时核对入口键、运行时相对地址、动态加载和测试替身。不要从普通模块导入会立即监听消息的入口。
 
+### 分层与大文件检查
+
+在根目录执行 `npm run check:architecture -- --sizes`。先看报错所列的调用路径，再按文件规模复核职责。[检查脚本](../scripts/check-architecture.mjs)区分类型、同步加载、字面量动态导入和原始文本。共享层提供声明和校验，核心层依赖共享层。渲染端与预加载端不直接接触服务和主进程实现。[回归示例](../tests/integration/architecture.mjs)覆盖循环、再导出及间接引入系统模块。
+
+| 要改动的行为 | 状态与副作用归属 |
+| --- | --- |
+| 预览或取消搜索 | [搜索消息](../src/main/ipc/search.ts)维护当前请求、搜索历史和发布条件，[服务](../src/services/search/lookup.ts)聚合并排序响应 |
+| 歌词舞台与双主题 | [舞台消息](../src/main/ipc/stage.ts)管理导出、背景和探针的生命周期。[主题命令](../src/main/integrations/foliaCommands.ts)负责会话及保存，[颜色校验](../src/shared/foliaColors.ts)和[亮度与混色](../src/shared/color.ts)供校验与预览共用 |
+| 听歌报告、音效和诊断 | [报告与海报](../src/main/ipc/history.ts)、[设备音效](../src/main/ipc/effects.ts)、[开发者诊断](../src/main/ipc/diagnostics.ts)通过同一[主窗口校验入口](../src/main/ipc/mainWindow.ts)确定发送者 |
+| 下载确认与落盘 | [队列](../src/main/downloads/downloads.ts)协调[预览与复核](../src/main/downloads/downloadPreview.ts)、[录音选择](../src/main/downloads/downloadRecording.ts)、[传输](../src/main/downloads/downloadTransfer.ts)、[文件发布](../src/main/downloads/downloadFiles.ts)、[歌词](../src/main/downloads/downloadLyrics.ts)及[失败分类](../src/main/downloads/downloadIssue.ts) |
+| 下载列表选择与操作 | [可见行与范围](../src/renderer/src/features/library/downloadListModel.ts)供键鼠入口共用。[任务状态](../src/renderer/src/features/library/downloadJob.ts)同时驱动[行](../src/renderer/src/features/library/DownloadRow.tsx)和[菜单](../src/renderer/src/features/library/DownloadActions.tsx) |
+
+### 大文件复查顺序
+
+按改动时最容易漏掉的状态转换安排复查。行数由检查脚本现场统计。
+
+| 模块 | 优先核对的边界 | 验证方式 |
+| --- | --- | --- |
+| [主进程](../src/main/index.ts) | 仍集中管理窗口创建、播放会话、偏好副作用和命令分派。拆出处理器时保留窗口身份检查，明确取消和退出清理的调用者 | 对比消息名、参数、回退值，检查窗口销毁后迟到的返回值。运行[搜索回写测试](../tests/unit/search-ipc.test.ts)和[主窗口回归](../tests/e2e/app.mjs) |
+| [目录](../src/renderer/src/features/catalogue/Discover.tsx)和[曲库](../src/renderer/src/features/library/Library.tsx) | 区分服务端分页、渲染批次、滚动锚点和多选范围。切换详情时让旧请求失效，返回后先恢复列表和焦点 | 运行[固定分页返回](../tests/e2e/search-return.mjs)、[懒加载](../tests/e2e/search-lazy.mjs)与[下载中心](../tests/e2e/download-center.mjs)。另用[联网恢复](../tests/e2e/search-recovery.mjs)核对真实来源的翻页与受限入口 |
+| [设置](../src/renderer/src/features/settings/Options.tsx)和[账号](../src/renderer/src/features/accounts/AccountPage.tsx) | 按同一组偏好的读取、保存、恢复和回显组织页面。涉及多个窗口或账号时保留单一状态来源。设置说明表与控件编排分开复核 | 对照[设置测试](../tests/e2e/settings-defaults.mjs)，使用操作名称与作用范围共同定位同名按钮 |
+| [界面控件](../src/renderer/src/ui/Controls.tsx)、[全局样式](../src/renderer/src/style.css)与[音频处理](../src/renderer/src/audio/signal.js) | 图标注册表、主题层叠与实时音频各有运行约束。拆分前核对静态资源的构建方式、CSS 顺序和音频线程可用环境 | 复查图标映射、界面尺寸、音频工作线程加载和实际输出，避免在逐帧路径增加分配 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
@@ -27,7 +50,7 @@
 | 系统或外部应用 | 区分[操作系统能力](../src/main/system.ts)与[外部服务集成](../src/main/integrations/) |
 | 页面与路由 | [应用外壳](../src/renderer/src/App.tsx)挂载[功能页面](../src/renderer/src/features/) |
 | 通用交互 | 先复用[通用控件](../src/renderer/src/ui/)，将可独立测试的规则放在[核心模块](../src/core/) |
-| 新增命令 | 从[共享契约](../src/shared/)确定输入和返回值，主进程执行前做[命令检查](../src/main/commands.ts) |
+| 新增命令 | 从[命令类型](../src/shared/command.ts)与[桥接契约](../src/shared/bridge.ts)确定输入和返回值，主进程执行前做[命令检查](../src/main/commands.ts) |
 | 页面调用 | 对照[预加载桥](../src/preload/index.ts)与[设置页](../src/renderer/src/features/settings/)，检查允许的操作和回显 |
 | 持久化偏好 | 在[共享模型](../src/shared/model.ts)定义字段，同步更新[设置校验](../src/main/preferences/)和旧配置的默认行为 |
 

@@ -3,7 +3,7 @@ import type { Line } from '../core/lyrics'
 import type { Prefs } from './model'
 import { validDirector, type StyleDirector } from './foliaDirector'
 import { validFoliaFonts, type FoliaFonts } from './foliaFonts'
-import { readablePair, songPair } from '../core/foliaPair'
+import { readablePair, songPair } from './foliaColors'
 import type { FoliaPair } from './foliaAi'
 
 export const stageModes = catalog.styles.map(({ id }) => id).filter(id => id !== 'normal')

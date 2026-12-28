@@ -1,5 +1,3 @@
-import { brightness } from './palette'
-import type { FoliaAiTheme } from '../shared/foliaAi'
 import type { LyricSegmentEntry } from './lyricSegmentation'
 import type { State, Track } from '../shared/model'
 
@@ -63,14 +61,6 @@ export function themeExcerpt(entries: LyricSegmentEntry[]) {
     lyric += (lyric ? '\n' : '') + line.text
   }
   return lyric
-}
-
-export function readableSongTheme(
-  theme: Pick<FoliaAiTheme, 'background' | 'textPrimary' | 'lyricHighlight'>
-) {
-  const bg = brightness(theme.background)
-  const contrast = (color: number) => (Math.max(bg, color) + 0.05) / (Math.min(bg, color) + 0.05)
-  return contrast(brightness(theme.textPrimary)) >= 4.5 && contrast(brightness(theme.lyricHighlight)) >= 3
 }
 
 export function foliaPrompt(task: 'segmentation' | 'theme', input: { lines?: string[]; title?: string; lyric?: string }) {

@@ -1,5 +1,5 @@
-import { spectrumTypes } from '../core/spectrum'
-import { sorts } from '../core/lists'
+import { spectrumTypes } from './spectrum'
+import { sorts } from './listSort'
 import catalog from './catalog.json'
 import { scenes } from './listening'
 import { eqPresets } from './eqPresets'

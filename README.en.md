@@ -334,7 +334,7 @@ When you click an online track, the view sends a command through the preload bri
 
 The [source map](docs/project-layout.md#development-layout) lists directories and dependencies. The [provider guide](docs/architecture/source-modules.md#english-summary) explains how to add a source.
 
-Write project code comments in Simplified Chinese. Run `npm run check:comments` separately or as part of `npm run lint`. See the [contributor guidelines](AGENTS.md#中文注释) for scope and file placement.
+Write project code comments in Simplified Chinese. Run `npm run check:comments` separately or as part of `npm run lint`. Use [the module check](docs/project-layout.md#分层与大文件检查) to review dependencies and large files. See the [contributor guidelines](AGENTS.md#中文注释) for scope and file placement.
 
 For design proposals and prototypes, see [development references](docs/README.md#开发与维护) in Chinese. Before tuning performance, compare the sample sizes and methods in the [benchmark reports](docs/README.md#性能与内存).
 

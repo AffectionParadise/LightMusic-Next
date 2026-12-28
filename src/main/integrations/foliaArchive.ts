@@ -1,7 +1,7 @@
 import { Unzip, UnzipInflate, zipSync } from 'fflate'
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { songPair, readablePair } from '../../core/foliaPair'
+import { songPair, readablePair } from '../../shared/foliaColors'
 import type { FoliaAiTheme } from '../../shared/foliaAi'
 import type { Theme } from '../../core/theme'
 import type { Local, Prefs } from '../../shared/model'

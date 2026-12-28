@@ -1,5 +1,5 @@
 import { knownArtist, recordingTitle, simplifyChinese, splitArtists } from './match'
-import type { Hit } from './searchHit'
+import type { Hit } from '../shared/lookup'
 
 export type SearchEvidence = {
   grade: number

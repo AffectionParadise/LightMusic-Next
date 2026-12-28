@@ -1,6 +1,6 @@
 import type { Prefs } from '../../shared/model'
 import { foliaFontCodes, readFoliaFonts } from '../../shared/foliaFonts'
-import { songPair, readablePair } from '../../core/foliaPair'
+import { songPair, readablePair } from '../../shared/foliaColors'
 import catalog from '../../shared/catalog.json'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { validGraphics } from '../../shared/graphics'

@@ -1,11 +1,11 @@
 import { active, type Command, type State } from '../../shared/model'
 import { recoverSegmentRows } from '../../core/foliaProject'
-import { songColors, songPair, readablePair } from '../../core/foliaPair'
+import { songColors, songPair, readablePair, readableSongTheme } from '../../shared/foliaColors'
 import { normalizeFoliaAiEndpoint, type FoliaAiReply } from '../../shared/foliaAi'
 import { privateMode } from '../../shared/playHistory'
 import { validLyricSegmentStore, type LyricSegmentRow } from '../../shared/lyricSegmentation'
 import { displayLines } from '../../core/lyricDisplay'
-import { autoSegmentable, instrumentalThemeTitle, readableSongTheme, segmentBatches, themeExcerpt } from '../../core/foliaAiInput'
+import { autoSegmentable, instrumentalThemeTitle, segmentBatches, themeExcerpt } from '../../core/foliaAiInput'
 import {
   lyricSegmentEntries,
   partsFromCuts,

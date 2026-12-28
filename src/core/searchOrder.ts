@@ -1,4 +1,4 @@
-import { hitKey, type Hit } from './searchHit'
+import { hitKey, type Hit } from '../shared/lookup'
 import { searchMatcher, fallbackMatcher, compareEvidence, type SearchEvidence } from './searchRelevance'
 import { sameRecording, splitArtists, knownArtist } from './match'
 

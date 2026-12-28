@@ -36,7 +36,7 @@ flowchart TB
 | 页面筛选、滚动、弹层和选择 | [界面模块](../../src/renderer/src/features/)管理当前交互 | 迟到的旧查询写进新页面，焦点或批量操作跨页面泄漏 |
 | 媒体文件和缓存 | [播放服务](../../src/main/playback/)与[下载任务](../../src/main/downloads/)管理文件和会话 | 把缓存路径、过期地址或未经确认的下载结果当作永久记录 |
 
-[共享模型](../../src/shared/model.ts)定义跨层结构。[预加载层](../../src/preload/index.ts)只提供必要的调用和订阅。接收命令时主进程检查发送者、顶层页面和[参数](../../src/main/commands.ts)。新增设置同时检查默认值、旧数据转换、合法范围、显示说明与实际消费位置。
+[共享模型](../../src/shared/model.ts)维护状态和默认值。[命令类型](../../src/shared/command.ts)与[桥接契约](../../src/shared/bridge.ts)定义跨进程输入和返回值。[预加载层](../../src/preload/index.ts)只提供必要的调用和订阅。接收命令时主进程检查发送者、顶层页面和[参数](../../src/main/commands.ts)。新增设置同时检查默认值、旧数据转换、合法范围、显示说明与实际消费位置。
 
 ## 播放历史
 
@@ -97,7 +97,7 @@ flowchart TB
 
 ## 保存文件与更新
 
-[下载管理](../../src/main/downloads/downloads.ts)为每个任务准备临时文件，检查完整性，再用同目录硬链接发布。文件系统不支持时使用排他复制，复制期间目标可能已可见。随附歌词按最终文件名另存。移除记录默认保留文件，移入回收站前还会复核任务快照与实际文件。失败时保留记录供处理。用户操作见[下载指南](../guides/playback.md)。
+[下载管理](../../src/main/downloads/downloads.ts)在[入队前](../../src/main/downloads/downloadPreview.ts)重新核对预览时的录音、队列、目录和选项。[文件模块](../../src/main/downloads/downloadFiles.ts)为每个任务准备临时文件，检查完整性，再用同目录硬链接发布。文件系统不支持时使用排他复制，复制期间目标可能已可见。[随附歌词](../../src/main/downloads/downloadLyrics.ts)按最终文件名另存。移除记录默认保留文件，移入回收站前还会复核任务快照与实际文件。失败时保留记录供处理。用户操作见[下载指南](../guides/playback.md)。
 
 [更新器](../../src/main/updater.ts)和[外部校验脚本](../../resources/update.cjs)核对平台、架构、版本、签名与摘要，同卷准备替换和回滚。测试更新时同时验证失败恢复和用户资料保留。[发布文档](../updating.md)说明了签名输入、清单位置与操作次序。
 

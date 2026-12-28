@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
-import type { Bridge, State } from '../shared/model'
+import type { Bridge } from '../shared/bridge'
+import type { State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 

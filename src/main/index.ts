@@ -6,8 +6,13 @@ import { responseBytes as boundedBytes } from '../services/media/remote'
 import { browsePaused } from '../core/browseMemory'
 import { libraryPage } from '../core/libraryPage'
 import { historyAction } from './library/historyActions'
-import { privateMode, validHistoryScope } from '../shared/playHistory'
-import { isoDay,validQuery } from '../core/listeningRange'
+import type { MainWindowFor } from './ipc/mainWindow'
+import { connectStage } from './ipc/stage'
+import { connectEffects } from './ipc/effects'
+import { connectDiagnostics } from './ipc/diagnostics'
+import { connectHistory } from './ipc/history'
+import { connectSearch } from './ipc/search'
+import { privateMode } from '../shared/playHistory'
 import { manageCatalogs, scanOptions } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
 import { albumByline, releaseDate } from '../shared/albumDate'
@@ -64,17 +69,13 @@ import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { pageReset } from '../shared/settingsDefaults'
-import { bindSongTheme } from '../shared/playerChoices'
-import { recordAutoFailure, resetFoliaAi, cancelFoliaAi, clearFoliaAiKey, loadFoliaUsage, configureFoliaAi, discoverFoliaAiModels, foliaAiStatus as readFoliaAiStatus, requestFoliaAi, FoliaAiError } from './integrations/foliaAi'
-import { readablePair, songPair } from '../core/foliaPair'
-import { readableSongTheme } from '../core/foliaAiInput'
-import type { FoliaAiReply } from '../shared/foliaAi'
+import { loadFoliaUsage, FoliaAiError } from './integrations/foliaAi'
+import { foliaCommand, foliaAiFailure, restoreFoliaConnection } from './integrations/foliaCommands'
 import { readStrokes } from './playback/strokeFiles'
 import { StemSource } from './playback/stemSource'
 import { hasNative } from './playback/foliaNative'
 import { FoliaScanController } from './playback/foliaScan'
 import { editFoliaProject, transferFoliaProject, offlineLyrics } from './integrations/foliaProject'
-import { foliaAiJson, generateFoliaDraft, saveSegments } from './integrations/foliaAiGeneration'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -88,8 +89,7 @@ import { registerSystemMedia, systemMediaStartup } from './integrations/systemMe
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic, placeCurrentLyric } from './work'
 import { outputPreference } from '../shared/output'
-import { validV4aExport, exportV4a } from '../shared/v4aExport'
-import { saveV4aFolder } from './preferences/v4aFolder'
+
 import { endpoints } from '../services/media/endpoints'
 import { Output } from '../services/media/wasapi'
 import { parseReadings } from '../core/japanese'
@@ -98,7 +98,6 @@ import { releaseStreams } from '../services/media/hls'
 import { windowTheme } from './windows/windowTheme'
 import { sceneSource } from '../shared/sceneSource'
 import { cacheLocation } from './preferences/cacheLocation'
-import { ddcService } from './preferences/ddcLibrary'
 import { analysisRecords, coverFiles, inspectMedia, libraryCopies } from './preferences/storage'
 import { storageLabels, streamLimit, type CleanupResult, type StorageReport } from '../shared/storage'
 import { syncThemeLibrary } from './integrations/syncThemeLibrary'
@@ -163,8 +162,7 @@ import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
 import { mediaLyrics, resolveLyrics } from '../services/lyrics/songLyrics'
-import { available as captionsAvailable } from '../services/lyrics/captionEngine'
-import type { DeveloperInfo } from '../shared/model'
+
 import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
 import { AudioCache } from './playback/mediaBuffer'
 import { NextSource } from './playback/nextSource'
@@ -210,17 +208,14 @@ import { radioInfo } from '../services/catalogue/radioInfo'
 import { artistInfo } from '../services/catalogue/artistInfo'
 import { favoritePlaylistTag, isMusicHall, localVideoFeed } from '../shared/recommendations'
 import { linkedVideo } from '../services/media/mvDetails'
-import { lookup as searchLookup, lookupSchema } from '../services/search/lookup'
 import { isLookup } from '../shared/lookup'
-import { missedPages, restoredPage } from '../core/appendPage'
 import { validArtistId } from '../shared/artist'
 import { playlistInfo } from '../services/catalogue/playlistInfo'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { MixInstaller } from './playback/mixInstaller'
-import { StageProbe } from './playback/stageProbe'
-import { MovieExport } from './playback/movieExport'
-import { movieTrack, movieAudioFormats } from './playback/movieAudio'
-import { backgroundVideo, videoFormats } from './playback/backgroundVideo'
+
+
+import { backgroundVideo } from './playback/backgroundVideo'
 import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
@@ -513,10 +508,8 @@ function syncThrottling() {
   if (!exiting && main && !main.isDestroyed() && main.getBackgroundThrottling() !== throttle)
     main.setBackgroundThrottling(throttle)
 }
-let activeLookup: { id: number; task: AbortController } | undefined
 let chartPreview: { key: string; task: AbortController } | undefined
-let query: AbortController | undefined,
-  catalogueQuery: AbortController | undefined,
+let catalogueQuery: AbortController | undefined,
   creditQuery: AbortController | undefined,
   videoQuery: AbortController | undefined
 function useTemporaryLyrics(data: Parameters<typeof displayLyrics>[2]) {
@@ -1329,8 +1322,7 @@ function show(role: Role, passiveRetry = false) {
   }
   if (main) w.webContents.on('render-process-gone', () => {
     sink.stop()
-    stageProbe.stop()
-    void movieExport.cancel()
+    stopStage?.()
   })
   const startupForeground = main && !backgroundTest ? currentForeground() : undefined
   function presentLoadedWindow() {
@@ -2599,28 +2591,6 @@ async function downloadDirectory(c: DirectoryRequest) {
 }
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
-function restoreFoliaConnection() {
-  const p = s.prefs
-  if (p.foliaAiEndpoint && p.foliaAiModel) {
-    try {
-      configureFoliaAi({
-        endpoint: p.foliaAiEndpoint, model: p.foliaAiModel, enabled: p.foliaAiEnabled,
-        provider: p.foliaAiProvider as import('../shared/foliaAi').FoliaAiProvider,
-        autoSegmentation: p.foliaAiAutoSegmentation, autoTheme: p.foliaAiAutoTheme, dailyLimit: p.foliaAiDailyLimit
-      })
-      return
-    } catch { /* 旧配置不完整时不能保留上一个键。 */ }
-  }
-  resetFoliaAi()
-  p.foliaAiEnabled = false
-}
-
-function foliaAiFailure(error: unknown) {
-  const failure: FoliaAiReply = error instanceof FoliaAiError
-    ? { ok: false, code: error.code, message: error.message }
-    : { ok: false, code: 'network', message: '远程 AI 请求失败' }
-  return JSON.stringify(failure)
-}
 async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'videoPip') {
     const ok = c.action === 'prepare'
@@ -3178,7 +3148,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         update(s.prefs, c.patch)
         if ('style' in c.patch || 'foliaRandom' in c.patch || 'foliaDisplay' in c.patch || 'historyPrivate' in c.patch)
           styleDirector.changed(s.prefs, lib.data[active(s)?.id ?? ''], s.session, privateMode(s) || !!s.privateTrack, prior, 'style' in c.patch)
-        if (Object.keys(c.patch).some(key => key.startsWith('foliaAi'))) restoreFoliaConnection()
+        if (Object.keys(c.patch).some(key => key.startsWith('foliaAi'))) restoreFoliaConnection(s.prefs)
         if ('language' in c.patch || 'languageSystem' in c.patch) systemLanguage()
         if ('miniClickThrough' in c.patch || 'miniSkipTaskbar' in c.patch) applyMiniInteraction()
         if (('lyricMemory' in c.patch || 'historyPrivate' in c.patch) && (!s.prefs.lyricMemory || privateMode(s)))
@@ -4167,59 +4137,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         applyTheme(id)
         break
       }
-      case 'foliaAiConfigure': {
-        try {
-          if (c.enabled && ((c.autoTheme ?? s.prefs.foliaAiAutoTheme) || (c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation)) &&
-              !(c.dailyLimit ?? s.prefs.foliaAiDailyLimit))
-            throw new FoliaAiError('quota', '自动任务需要设置每日上限')
-          configureFoliaAi({
-            endpoint: c.endpoint,
-            model: c.model,
-            enabled: c.enabled,
-            provider: (c.provider ?? s.prefs.foliaAiProvider) as import('../shared/foliaAi').FoliaAiProvider,
-            autoSegmentation: c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation,
-            autoTheme: c.autoTheme ?? s.prefs.foliaAiAutoTheme,
-            dailyLimit: c.dailyLimit ?? s.prefs.foliaAiDailyLimit
-          }, c.apiKey)
-          s.prefs.foliaAiEndpoint = c.endpoint
-          s.prefs.foliaAiModel = c.model
-          s.prefs.foliaAiEnabled = c.enabled
-          s.prefs.foliaAiProvider = c.provider ?? s.prefs.foliaAiProvider
-          s.prefs.foliaAiAutoSegmentation = c.autoSegmentation ?? s.prefs.foliaAiAutoSegmentation
-          s.prefs.foliaAiAutoTheme = c.autoTheme ?? s.prefs.foliaAiAutoTheme
-          s.prefs.foliaAiDailyLimit = c.dailyLimit ?? s.prefs.foliaAiDailyLimit
-          lib.later()
-          refresh()
-          return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
-        } catch (error) {
-          return foliaAiFailure(error)
-        }
-      }
-      case 'foliaAiClearKey':
-        clearFoliaAiKey()
-        return JSON.stringify({ ok: true })
-      case 'foliaAiStatus':
-        return JSON.stringify(readFoliaAiStatus({ endpoint: s.prefs.foliaAiEndpoint, model: s.prefs.foliaAiModel, enabled: s.prefs.foliaAiEnabled }))
-      case 'foliaAiTest': {
-        const started = Date.now()
-        try {
-          const result = foliaAiJson(await requestFoliaAi('test', {}, fetch, c.jobId, c.probe))
-          if (!result || typeof result !== 'object' || (result as { ok?: unknown }).ok !== true)
-            throw new FoliaAiError('invalidShape', '连接测试返回格式无效')
-          return JSON.stringify({ ok: true, elapsedMs: Date.now() - started })
-        } catch (error) {
-          return foliaAiFailure(error)
-        }
-      }
-      case 'foliaAiModels': {
-        try {
-          return JSON.stringify({ ok: true, models: await discoverFoliaAiModels(fetch, c.jobId, c.probe) })
-        } catch (error) {
-          return foliaAiFailure(error)
-        }
-      }
-      case 'foliaAiCancel':
-        return JSON.stringify({ ok: cancelFoliaAi(c.jobId) })
       case 'offlineLyrics':
         return offlineLyrics(main, s, c, lib.data, track =>
           s.prefs.lyricMemory && !privateMode(s) && !s.privateTrack && track.source && !listener(track.source)
@@ -4232,83 +4149,16 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         } catch {
           return foliaAiFailure(new FoliaAiError('invalidShape', '工程与当前歌词不匹配或文件不可用'))
         }
-      case 'saveLyricSegments': {
-        try {
-          saveSegments(s, c.track, c.session, c.rows)
-          refresh()
-          return JSON.stringify({ ok: true })
-        } catch (error) {
-          return foliaAiFailure(error)
-        }
-      }
-      case 'foliaAiGenerate': {
-        try {
-          if(c.auto&&c.task==='theme'&&s.prefs.songThemeMode==='custom')
-            throw new FoliaAiError('stale','已固定当前主题')
-          const reply = await generateFoliaDraft(s, c)
-          if (c.auto && reply.theme) {
-            if (s.prefs.songThemes[c.track] || !s.playing || !s.prefs.foliaAiAutoTheme || s.prefs.songThemeMode==='custom')
-              throw new FoliaAiError('stale', '自动主题已取消')
-            const raw = await command({ type: 'saveSongTheme', track: c.track, session: c.session, pair: reply.pair,
-              theme: { name: reply.theme.name, mode: reply.theme.mode, background: reply.theme.background,
-                accent: reply.theme.accent, textPrimary: reply.theme.textPrimary,
-                lyricHighlight: reply.theme.lyricHighlight, spectrum: reply.theme.spectrum } })
-            const saved = JSON.parse(raw)
-            if (!saved.ok) recordAutoFailure(c.task, new FoliaAiError(saved.code, ''))
-            return raw
-          }
-          if (c.auto) refresh()
-          return JSON.stringify(reply)
-        } catch (error) {
-          if (c.auto) recordAutoFailure(c.task, error)
-          return foliaAiFailure(error)
-        }
-      }
-      case 'saveSongTheme': {
-        const track = s.tracks[c.track]
-        if (!track || active(s)?.id !== c.track || (c.session !== undefined && s.session !== c.session) ||
-            track.video || privateMode(s) || s.privateTrack)
-          return foliaAiFailure(new FoliaAiError('unavailable', '当前歌曲不支持单曲主题'))
-        const pair = songPair(c.pair, s.lines.map(line => line.text))
-        if (c.pair && (!pair || !readablePair(pair))) return foliaAiFailure(new FoliaAiError('contrast', '请检查两种外观的对比度'))
-        if (!readableSongTheme(c.theme)) return foliaAiFailure(new FoliaAiError('contrast', '请提高正文和歌词高亮与背景的对比度'))
-        const previous = s.prefs.songThemes[c.track]
-        const reusable = !!previous && previous !== '-' && !previous.startsWith('#') &&
-          previous !== s.prefs.theme && !s.themeArchive.includes(previous) &&
-          s.themes.some((theme) => theme.id === previous && theme.category === 'folia-song' && !theme.image) &&
-          Object.values(s.prefs.songThemes).filter((value) => value === previous).length === 1
-        const id = reusable ? previous : crypto.randomUUID()
-        const bindings = bindSongTheme(s.prefs.songThemes, c.track, id)
-        if (!bindings) return foliaAiFailure(new FoliaAiError('capacity', '单曲主题数量已达上限'))
-        const theme = pair ? (c.theme.mode === 'LIGHT' ? pair.light : pair.dark) : c.theme
-        const saved = {
-          id,
-          folia: pair,
-          zh: theme.name,
-          en: theme.name,
-          mode: theme.mode,
-          background: theme.background,
-          image: '',
-          colors: {
-            textPrimary: theme.textPrimary,
-            accent: theme.accent,
-            lyricHighlight: theme.lyricHighlight,
-            spectrum: theme.spectrum
-          },
-          category: 'folia-song'
-        }
-        const existing = s.themes.find((item) => item.id === id)
-        if (existing) Object.assign(existing, saved)
-        else s.themes.push(saved)
-        s.prefs.songThemes = bindings
-        if (s.prefs.songThemeMode === 'off') s.prefs.songThemeMode = 'manual'
-        if (c.apply) {
-          s.prefs.theme = id
-          applyTheme(id)
-        }
-        refresh()
-        return JSON.stringify({ ok: true })
-      }
+      case 'foliaAiConfigure':
+      case 'foliaAiClearKey':
+      case 'foliaAiStatus':
+      case 'foliaAiTest':
+      case 'foliaAiModels':
+      case 'foliaAiCancel':
+      case 'saveLyricSegments':
+      case 'foliaAiGenerate':
+      case 'saveSongTheme':
+        return foliaCommand(s, c, { applyTheme, refresh, persist: () => lib.later() })
       case 'starTheme': {
         if ([...catalog.themes, ...s.themes].some((x) => x.id === c.id))
           s.themeStars = s.themeStars.includes(c.id)
@@ -4525,112 +4375,20 @@ function recordListening(position: number, running = true) {
   else if (lib.historyBook.tick(position)) lib.later()
 }
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
+  if (event.sender.isDestroyed()) return false
   const frame = event.senderFrame
-  if (frame !== event.sender.mainFrame || !frame || frame.url.split('#')[0] !== base.split('#')[0])
+  if (!frame || frame !== event.sender.mainFrame || frame.url.split('#')[0] !== base.split('#')[0])
     return false
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
 const shortcutCapture = new WeakSet<IpcMainEvent['sender']>()
 const pipewire = createPipewireProbe(process.platform, () => [process.pid, ...app.getAppMetrics().map(m => m.pid)])
-const stageProbe = new StageProbe(() => app.getAppMetrics())
-const movieExport = new MovieExport()
+let stopStage: (() => void) | undefined
+let cancelSearch: (() => void) | undefined
 function connect() {
-  app.once('before-quit', () => void movieExport.cancel())
-  ipcMain.handle('lyric-movie', (e, request: unknown) => {
-    if (!trusted(e, true)) return 'error'
-    const session = s.session
-    const track = lib.data[active(s)?.id ?? '']
-    return movieExport.handle(request, session, async (codec) => {
-      const extension = codec === 'vp9' ? 'webm' : 'mov'
-      const name = codec === 'vp9' ? 'WebM · VP9 Alpha'
-        : codec === 'prores' ? 'ProRes 4444 · RGBA' : 'QuickTime Animation · RGBA'
-      const choice = await dialog.showSaveDialog(windows.get('main')!, {
-        defaultPath: ((track?.title || 'LightMusic').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100).trim() || 'LightMusic') + '-lyrics.' + extension,
-        filters: [{ name, extensions: [extension] }]
-      })
-      return choice.canceled ? undefined : choice.filePath
-    }, {
-      root, cache,
-      track: movieTrack(track),
-      current: () => s.session === session,
-      choose: async () => {
-        const result = await dialog.showOpenDialog(windows.get('main')!, {
-          properties: ['openFile'],
-          filters: [{name:s.prefs.language==='en'?'Local audio':'本地音频',extensions:movieAudioFormats}]
-        })
-        return result.canceled ? undefined : result.filePaths[0]
-      }
-    })
-  })
-  let choosingBackdrop = false
-  ipcMain.handle('video-backdrop', async (event, remove: unknown) => {
-    if (typeof remove !== 'boolean' || !trusted(event, true) || choosingBackdrop) return 'error'
-    choosingBackdrop = true
-    try {
-      let path: string | undefined
-      if (!remove) {
-        const selected = await dialog.showOpenDialog(windows.get('main')!, {
-          properties: ['openFile'], filters: [{ name: s.prefs.language === 'en' ? 'Video' : '视频', extensions: videoFormats }]
-        })
-        if (selected.canceled || !selected.filePaths[0]) return 'cancel'
-        path = selected.filePaths[0]
-      }
-      s.videoBackdropFile = await backgroundVideo.choose(profile, path)
-      s.prefs.videoBackdrop = !remove
-      refresh()
-      return 'ok'
-    } catch {
-      return 'error'
-    } finally {
-      choosingBackdrop = false
-    }
-  })
-  app.once('before-quit', () => stageProbe.stop())
-  ipcMain.handle('stage-probe', (event, token: unknown, start: unknown) => {
-    if (!trusted(event, true) || typeof token !== 'string' || !/^[a-f0-9-]{36}$/.test(token) || typeof start !== 'boolean') return
-    return start ? stageProbe.begin(token, s, mixInstaller.dir) : stageProbe.stop(token)
-  })
-  const ddc = ddcService(profile, (url, signal) =>
-    net.fetch(url, { signal, credentials: 'omit', redirect: 'error' })
-  )
-  let savingV4a = false
-  ipcMain.handle('export-v4a', async (e, options: unknown) => {
-    if (!trusted(e, true) || savingV4a || !validV4aExport(options)) throw Error('Invalid export')
-    savingV4a = true
-    try {
-      if (options.format === 'folder') {
-        const prefs = structuredClone(s.prefs)
-        const choice = await dialog.showOpenDialog(windows.get('main')!, {
-          properties: ['openDirectory', 'createDirectory']
-        })
-        if (choice.canceled || !choice.filePaths[0]) return false
-        await saveV4aFolder(choice.filePaths[0], options.name, prefs)
-        return true
-      }
-      const { filename, text } = exportV4a(s.prefs, options)
-      const save = await dialog.showSaveDialog(windows.get('main')!, {
-        defaultPath: filename,
-        filters: [{ name: 'ViPER4Android FX', extensions: [options.format] }]
-      })
-      if (save.canceled || !save.filePath) return false
-      if (!save.filePath.toLowerCase().endsWith('.' + options.format)) throw Error()
-      await fs.promises.writeFile(save.filePath, text, { mode: 0o600 })
-      return true
-    } catch {
-      throw Error('ViPER export failed')
-    } finally {
-      savingV4a = false
-    }
-  })
-  ipcMain.handle('device-effects', (e, request: unknown) => {
-    if (!trusted(e, true) || !lib.deviceEffects.handle(s, request)) return false
-    refresh()
-    return true
-  })
-  ipcMain.handle('ddc-library', (e, request: unknown) => {
-    if (!trusted(e, true)) throw Error('Invalid sender')
-    return ddc(request)
-  })
+  const windowFor: MainWindowFor = event => trusted(event, true) ? windows.get('main') : undefined
+  stopStage = connectStage(windowFor, lib, { profile, root, cache, modelDir: () => mixInstaller.dir }, refresh)
+  connectEffects(windowFor, lib, profile, refresh)
   const sourceAccounts = new SourceAccounts({
     entity: cover,
     isFavorite: key => s.favorites.some(item => entityKey(item) === key),
@@ -4848,74 +4606,8 @@ function connect() {
     e.sender.send('bili-details', null)
     return true
   })
-  ipcMain.on('diagnostic-heap', (e, id, bytes) => {
-    if (trusted(e, true)) recorder.heap(id, bytes)
-  })
-  ipcMain.handle('developer-recording', async (e, kind, action, after) => {
-    if (!trusted(e, true) || (kind !== 'memory' && kind !== 'runtime') ||
-        !Number.isSafeInteger(after) || after < 0) throw Error('Invalid recording request')
-    if (action === 'clear') recorder.clear(kind)
-    else if (action === 'folder') {
-      const folder = await recorder.folder(kind)
-      if (await shell.openPath(folder)) throw Error('Cannot open log folder')
-    } else if (action !== 'read') throw Error('Invalid recording action')
-    return recorder.read(kind, after)
-  })
-  ipcMain.handle('developer-info', (e): DeveloperInfo => {
-    if (!trusted(e, true)) throw Error('窗口不可用')
-    const has = (file: string) => fs.existsSync(join(root, file))
-    const win = process.platform === 'win32'
-    return {
-      version: app.getVersion(),
-      packaged: app.isPackaged,
-      platform: process.platform,
-      arch: process.arch,
-      electron: process.versions.electron,
-      chrome: process.versions.chrome,
-      node: process.versions.node,
-      resources: {
-        icons: has('logo.png') && (!win || has('logo.ico')),
-        themes: catalog.themes.every((theme) => !theme.image || has('theme/images/' + theme.image)),
-        updater: has('update.json') && has('update.cjs'),
-        captions: captionsAvailable(),
-        dictionary: fs.existsSync(join(app.getAppPath(), 'node_modules/kuromoji/dict/base.dat.gz')),
-        ...(win ? { gstreamer: has('gstreamer/bin/gst-launch-1.0.exe') } : {})
-      }
-    }
-  })
-  ipcMain.handle('open-developer-tools', (e) => {
-    if (!trusted(e, true)) throw Error('窗口不可用')
-    if (e.sender.isDevToolsOpened()) e.sender.devToolsWebContents?.focus()
-    else e.sender.openDevTools({ mode: 'detach' })
-  })
-  ipcMain.handle('history-page', (e, offset) => {
-    if (!trusted(e, true) || !Number.isSafeInteger(offset) || offset < 0)
-      throw Error('Invalid history request')
-    // 每条消息一页。长时间轴翻页时传递字符串，避免每个嵌套时段对象经 IPC 和 contextBridge 重复复制。
-    return JSON.stringify(lib.historyBook.page(offset, lib.data))
-  })
-  ipcMain.handle('listening-report', (e, query, scope, details, library) => {
-    if (!trusted(e, true) || !validQuery(query)) throw Error('Invalid report request')
-    if (scope !== undefined && !validHistoryScope(scope)) throw Error('Invalid history selection')
-    if (details !== undefined && typeof details !== 'boolean') throw Error('Invalid report details')
-    if (library !== undefined && typeof library !== 'boolean') throw Error('Invalid report library')
-    return lib.historyBook.report(query, scope, details, new Date(), library)
-  })
-  ipcMain.handle('listening-poster', async (e, range, data) => {
-    if (!trusted(e, true) || !validQuery(range) || typeof range==='number' || range.kind!=='custom' || !(data instanceof Uint8Array) ||
-        data.length > 8 * 1024 * 1024 || data.length < 24) throw Error('Invalid poster request')
-    const bytes = Buffer.from(data)
-    if (bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a' ||
-        bytes.readUInt32BE(16) !== 1200 || bytes.readUInt32BE(20) !== 1600) throw Error('Invalid poster')
-    const { canceled, filePath } = await dialog.showSaveDialog(windows.get('main')!, {
-      defaultPath: 'LightMusic-' + isoDay(range.day) + (range.end===range.day?'':'_'+isoDay(range.end)) + '.png',
-      filters: [{ name: 'PNG', extensions: ['png'] }]
-    })
-    if (canceled || !filePath) return false
-    if (!/\.png$/i.test(filePath)) throw Error('Invalid file type')
-    await fs.promises.writeFile(filePath, bytes)
-    return true
-  })
+  connectDiagnostics(windowFor, recorder, root)
+  connectHistory(windowFor, lib)
   ipcMain.handle('command', async (e, c) => {
     if (!trusted(e) || !c || typeof c.type !== 'string') return '无效操作'
     if (
@@ -5304,89 +4996,7 @@ function connect() {
       total: data.total
     }
   })
-  ipcMain.on('cancel-lookup',(e,id)=>{
-    if(trusted(e,true)&&activeLookup && id===activeLookup.id)activeLookup.task.abort()
-  })
-  ipcMain.handle('lookup',async(e,rawId,input,rawPreview)=>{
-    if(!trusted(e,true))throw Error('window')
-    const id=z.number().int().positive().safe().parse(rawId)
-    const request=lookupSchema.parse(input)
-    const wantsPreview=z.boolean().optional().parse(rawPreview)
-    const {kind,source,page}=request
-    const episode=kind==='programSearch'?programInput(request.term,source):undefined
-    if(episode){request.term=programLink(episode);request.source=z.enum(installedSources).parse(episode.source)}
-    const {term}=request
-    activeLookup?.task.abort()
-    const task=new AbortController()
-    activeLookup={id,task}
-    try{
-      const data=await searchLookup(request,task.signal,{
-        item:catalogueCard,
-        songs:tracks=>{putSongs(tracks);return tracks.map(publicInfo)}
-      },wantsPreview ? partial=>{
-        if(!task.signal.aborted && !e.sender.isDestroyed()){
-          e.sender.send('lookup-ready',{id,page:partial})
-          refresh()
-        }
-      } : undefined, undefined, {
-        legacy:process.env.LIGHTMUSIC_SEARCH_RANKING==='legacy',
-        legacyPreview:process.env.LIGHTMUSIC_SEARCH_PREVIEW==='legacy',
-        diversity:process.env.LIGHTMUSIC_SEARCH_DIVERSITY!=='0',
-        fuzzy:process.env.LIGHTMUSIC_SEARCH_SPELLING!=='0',
-        pinyin:process.env.LIGHTMUSIC_SEARCH_PINYIN!=='0'
-      })
-      task.signal.throwIfAborted()
-      if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
-        if(s.prefs.rememberSources && !browsePaused(s))s.sourceMemory[kind]=source
-        const music=kind==='music'
-        const history=music?s.searches:s.catalogSearches[kind]||[]
-        const next=[term,...history.filter(x=>x!==term)].slice(0,s.prefs.searchLimit)
-        if(music)s.searches=next
-        else s.catalogSearches[kind]=next
-      }
-      if(kind==='music'){
-        s.partialPages=request.retry?(data.failed.length?s.partialPages??{}:restoredPage(s.partialPages,source,page)):missedPages(page===1?undefined:s.partialPages,page,data.failed)
-        s.partial=Object.keys(s.partialPages)
-      }
-      refresh()
-      return data
-    }finally{if(activeLookup?.task===task)activeLookup=undefined}
-  })
-  ipcMain.handle('search', async (e, q, source, page, retry = false) => {
-    if (!trusted(e, true)) return []
-    const term = z.string().trim().min(1).max(200).parse(q)
-    query?.abort()
-    const task = (query = new AbortController())
-    const partial: string[] = []
-    let cause = ''
-    const rows = await search(
-      term,
-      z.enum(['ALL', ...installedSources]).parse(source),
-      z.number().int().min(1).max(500).parse(page),
-      task.signal,
-      (key, reason) => {
-        cause = reason
-        partial.push(key)
-      }
-    ).catch((e) => {
-      if (!task.signal.aborted && cause && source !== 'ALL') throw Error('search-' + cause)
-      throw e
-    })
-    if (task.signal.aborted) return []
-    if (retry === true) {
-      s.partialPages = restoredPage(s.partialPages, source, page)
-    } else {
-      s.partialPages = missedPages(page === 1 ? undefined : s.partialPages, page, partial)
-      if (page === 1) {
-        if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory.music = source
-        s.searches = [term, ...s.searches.filter((x) => x !== term)].slice(0, s.prefs.searchLimit)
-      }
-    }
-    s.partial = Object.keys(s.partialPages)
-    putSongs(rows)
-    refresh()
-    return rows.map(publicInfo)
-  })
+  cancelSearch = connectSearch(windowFor, s, { catalogueCard, putSongs, refresh })
   ipcMain.on('pcm', (event, token, rate, bytes) => {
     if (
       !trusted(event, true) ||
@@ -5559,8 +5169,7 @@ else {
     trayMenu?.dispose()
     cancelSkip()
     abortProbe()
-    query?.abort()
-    activeLookup?.task.abort()
+    cancelSearch?.()
     chartPreview?.task.abort()
     catalogueQuery?.abort()
     creditQuery?.abort()
@@ -5618,7 +5227,7 @@ else {
       })
       app.once('will-quit', stopHistoryAccounts)
       loadFoliaUsage(profile)
-      restoreFoliaConnection()
+      restoreFoliaConnection(s.prefs)
       s.videoBackdropFile = await backgroundVideo.restore(profile)
       systemLanguage()
       app.on('browser-window-focus', () => {

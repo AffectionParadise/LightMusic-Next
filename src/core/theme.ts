@@ -1,5 +1,5 @@
 import { Unzip, UnzipInflate, zipSync, strToU8, strFromU8 } from 'fflate'
-import { readablePair, songPair } from './foliaPair'
+import { readablePair, songPair } from '../shared/foliaColors'
 import type { FoliaPair } from '../shared/foliaAi'
 import { z } from 'zod'
 const color = z.string().regex(/^#[a-f0-9]{6}([a-f0-9]{2})?$/i)
