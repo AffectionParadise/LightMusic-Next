@@ -1,3 +1,4 @@
+import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -30,15 +31,7 @@ export function sample(dir) {
       cwd: dir,
       windowsHide: true,
       timeout: 20000,
-      env: {
-        ...process.env,
-        PATH: bin + ';' + process.env.PATH,
-        GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-        GST_REGISTRY_FORK: 'no',
-        GST_PLUGIN_PATH: '',
-        GST_REGISTRY: join(dir, 'fixture.bin'),
-        GST_PLUGIN_SCANNER: join(gst, 'libexec/gstreamer-1.0/gst-plugin-scanner.exe')
-      }
+      env: bundledMediaEnv(resolve('resources'), dir)
     }
   )
   const b = readFileSync(join(dir, 'sample.mp4'))

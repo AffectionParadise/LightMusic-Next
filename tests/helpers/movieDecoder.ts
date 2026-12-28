@@ -1,3 +1,4 @@
+import { offlineRegistry } from '../../src/main/playback/mediaRuntime'
 import { constants, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inject } from 'vitest'
@@ -12,6 +13,6 @@ declare module 'vitest' {
 export function useMovieDecoder() {
   const registry = inject('movieDecoderRegistry')
   return (dir: string) => {
-    if (registry) copyFileSync(registry, join(dir, 'registry.bin'), constants.COPYFILE_EXCL)
+    if (registry) copyFileSync(registry, join(dir, offlineRegistry), constants.COPYFILE_EXCL)
   }
 }

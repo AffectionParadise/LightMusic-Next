@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import type { TestProject } from 'vitest/node'
-import { mediaRuntime } from '../../src/main/playback/mediaRuntime'
+import { mediaRuntime, offlineRegistry } from '../../src/main/playback/mediaRuntime'
 
 // 在工作线程启动前探测一次，避免两套导出测试并发扫描相同的 GStreamer 插件目录。
 export default function setup(project: TestProject) {
@@ -18,7 +18,7 @@ export default function setup(project: TestProject) {
   const cleanup = () => rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   try {
     const { gstCommand, env } = mediaRuntime(resolve('resources'), dir)
-    const path = join(dir, 'registry.bin')
+    const path = join(dir, offlineRegistry)
     if (env.GST_REGISTRY !== path) {
       // 系统安装的 ARM64 运行时自行管理插件清单。
       project.provide('movieDecoderRegistry', '')

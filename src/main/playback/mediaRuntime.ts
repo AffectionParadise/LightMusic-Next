@@ -1,10 +1,44 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+// 旧清单含有 Media Foundation 的设备探测结果，不与离线管线或独占输出混用。
+export const offlineRegistry = 'offline-plugins-v1.bin'
+
+// Windows 同时枚举硬件编码器会阻塞其他冷启动。文件解码和转封装使用随附的软件编解码器。
+// 新增管线需同时核对元素所属插件和离线样本，实际需要设备的输出端另行配置。
+const offlinePlugins = [
+  'coreelements', 'app', 'typefindfunctions', 'playback', 'autodetect',
+  'audioconvert', 'audioparsers', 'audioresample', 'audiotestsrc', 'audiofx', 'volume',
+  'level', 'equalizer', 'replaygain', 'spectrum', 'soundtouch',
+  'wavparse', 'wavenc', 'aiff', 'flac', 'id3demux', 'mpg123', 'ogg', 'opus', 'vorbis',
+  'libav', 'isomp4', 'matroska', 'avi', 'flv', 'mpegtsdemux', 'hls', 'adaptivedemux2',
+  'openh264', 'theora', 'vpx', 'videoconvertscale', 'videoparsersbad', 'videotestsrc', 'subparse'
+].join(',')
+
+export function bundledMediaEnv(root: string, cache: string): NodeJS.ProcessEnv {
+  const gst = join(root, 'gstreamer')
+  const plugins = join(gst, 'lib/gstreamer-1.0')
+  const registry = join(cache, offlineRegistry)
+  const scanner = join(gst, 'libexec/gstreamer-1.0/gst-plugin-scanner.exe')
+  return {
+    ...process.env,
+    PATH: join(gst, 'bin') + ';' + process.env.PATH,
+    GST_PLUGIN_SYSTEM_PATH: plugins,
+    GST_PLUGIN_SYSTEM_PATH_1_0: plugins,
+    GST_PLUGIN_PATH: '',
+    GST_PLUGIN_PATH_1_0: '',
+    GST_PLUGIN_LOADING_WHITELIST: offlinePlugins,
+    GST_REGISTRY_FORK: 'no',
+    GST_REGISTRY: registry,
+    GST_REGISTRY_1_0: registry,
+    GST_PLUGIN_SCANNER: scanner,
+    GST_PLUGIN_SCANNER_1_0: scanner
+  }
+}
+
 // 本地转换与离线 MV 重新封装共用随附的 Windows 插件。
 export function mediaRuntime(root: string, cache: string) {
-  const gst = join(root, 'gstreamer'),
-    bin = join(gst, 'bin')
+  const bin = join(root, 'gstreamer', 'bin')
   const win = process.platform === 'win32'
   const native = process.env.GSTREAMER_1_0_ROOT_MSVC_ARM64
   const gstNative =
@@ -23,18 +57,7 @@ export function mediaRuntime(root: string, cache: string) {
     existsSync(path)
   )
   if (!gstCommand && !ffmpeg) throw Error('此格式需要安装 GStreamer 或 FFmpeg')
-  const env =
-    !win || gstNative
-      ? process.env
-      : {
-          ...process.env,
-          PATH: bin + ';' + process.env.PATH,
-          GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-          GST_PLUGIN_PATH: '',
-          GST_REGISTRY_FORK: 'no',
-          GST_REGISTRY: join(cache, 'registry.bin'),
-          GST_PLUGIN_SCANNER: join(gst, 'libexec/gstreamer-1.0/gst-plugin-scanner.exe')
-        }
+  const env = !win || gstNative ? process.env : bundledMediaEnv(root, cache)
   return { gstCommand, ffmpeg, env }
 }
 

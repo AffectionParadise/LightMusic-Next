@@ -1,4 +1,5 @@
 // 真实本地解码、渲染和封装，禁止使用默认音乐资料或扬声器。
+import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
@@ -25,14 +26,7 @@ const run = (args) =>
   execFileSync(join(gst, 'bin/gst-launch-1.0.exe'), ['-q', ...args], {
     cwd: dir,
     windowsHide: true,
-    env: {
-      ...process.env,
-      PATH: join(gst, 'bin') + ';' + process.env.PATH,
-      GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-      GST_PLUGIN_PATH: '',
-      GST_REGISTRY_FORK: 'no',
-      GST_REGISTRY: join(dir, 'gst.bin')
-    }
+    env: bundledMediaEnv(resolve('resources'), dir)
   })
 let app
 try {

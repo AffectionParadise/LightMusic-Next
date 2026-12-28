@@ -1,3 +1,4 @@
+import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -52,14 +53,7 @@ export function flacFixture(profile, buffers = 180) {
         cwd: profile,
         windowsHide: true,
         timeout: 20000,
-        env: {
-          ...process.env,
-          PATH: bin + ';' + process.env.PATH,
-          GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-          GST_PLUGIN_PATH: '',
-          GST_REGISTRY_FORK: 'no',
-          GST_REGISTRY: join(profile, 'test-registry.bin')
-        }
+        env: bundledMediaEnv(resolve('resources'), profile)
       }
     )
   const example = readFileSync(join(profile, 'fixture.flac'))

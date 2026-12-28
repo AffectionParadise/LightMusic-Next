@@ -1,4 +1,5 @@
 // 音源矩阵可选用 Windows 样本。系统声音和派生文件仅留本机，禁止将媒体数据加入 Git。
+import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, copyFileSync, writeFileSync } from 'node:fs'
@@ -42,14 +43,7 @@ export async function systemSound(profile, online = false) {
       cwd: profile,
       windowsHide: true,
       timeout: 20000,
-      env: {
-        ...process.env,
-        PATH: bin + ';' + process.env.PATH,
-        GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-        GST_PLUGIN_PATH: '',
-        GST_REGISTRY_FORK: 'no',
-        GST_REGISTRY: join(profile, 'licensed-registry.bin')
-      }
+      env: bundledMediaEnv(resolve('resources'), profile)
     })
   const { format } = await parseFile(wav)
   const duration = format.duration
