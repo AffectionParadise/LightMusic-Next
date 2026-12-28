@@ -48,6 +48,104 @@ writeFileSync(
   })
 )
 const launch = () => electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+// 即使慢速测试机仍在等待导航点击返回，也要捕获入场首帧，保持故事时钟不变。
+async function holdEntrance(w, name) {
+  await w.evaluate(key => {
+    function start(e) {
+      if (e.animationName !== key) return
+      document.removeEventListener('animationstart', start, true)
+      for (const a of e.target.getAnimations({ subtree: true }))
+        if (a.effect.getTiming().iterations !== Infinity) a.pause()
+    }
+    document.addEventListener('animationstart', start, true)
+  }, name)
+}
+
+async function checkJacket(w) {
+  const art = w.locator('.annual-artwork')
+  const frames = await art.evaluate(el => {
+    const disc = el.querySelector('.annual-vinyl')
+    const face = el.querySelector('.annual-jacket')
+    const animations = el.getAnimations({ subtree: true })
+    const read = time => {
+      for (const a of animations) a.currentTime = time
+      const x = new DOMMatrix(getComputedStyle(disc).transform).m41
+      return { x, opacity: Number(getComputedStyle(el).opacity), front: Number(getComputedStyle(face).zIndex) }
+    }
+    const states = [read(0), read(290)]
+    for (const a of animations) a.finish()
+    return [...states, { x: new DOMMatrix(getComputedStyle(disc).transform).m41 }]
+  })
+  const [start, middle, end] = frames
+  assert.ok(start.opacity < middle.opacity && middle.front > 0, 'sleeve stays above the moving record')
+  assert.ok(start.x < middle.x && middle.x < end.x, 'record slides out')
+  assert.equal(end.x, 0)
+  await w.locator('.annual-artwork[data-enter]').waitFor({ state: 'detached' })
+}
+
+async function checkOrbit(w) {
+  const orbit = w.locator('.year-story[open] .story-orbit')
+  const frames = await orbit.evaluate(el => {
+    const days = el.querySelector('.orbit-days')
+    const pane = el.closest('.story-viewport')
+    const entry = el.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations !== Infinity)
+    const read = time => {
+      for (const a of entry) a.currentTime = time
+      return { arc: parseFloat(getComputedStyle(days).getPropertyValue('--story-arc')), height: pane.scrollHeight }
+    }
+    const angles = [read(0), read(500)]
+    for (const a of entry) a.play()
+    return angles
+  })
+  assert.ok(frames[0].arc <= 0 && frames[1].arc > 0 && frames[1].arc < 360)
+  assert.equal(frames[0].height, frames[1].height)
+  await w.locator('.year-story[open] .story-orbit[data-enter]').waitFor({ state: 'detached' })
+  assert.equal(await orbit.locator('.orbit-days').evaluate(el => getComputedStyle(el).maskImage), 'none')
+  assert.equal(await orbit.locator('canvas').evaluate(el => el.getAnimations()[0].playState), 'paused')
+}
+
+// 在刻度展开途中关闭并立即重开。不可交互的退场层必须保留当时的刻度和唱片像素。
+async function checkStoryExit(w) {
+  await holdEntrance(w, 'story-orbit-open')
+  await w.locator('.annual-begin').click()
+  const result = await w.locator('.year-story[open] .story-orbit').evaluate(async orbit => {
+    for (const a of orbit.getAnimations({ subtree: true })) {
+      a.pause()
+      a.currentTime = 340
+    }
+    const sample = root => {
+      const canvas = root.querySelector('canvas')
+      return [
+        canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3],
+        getComputedStyle(canvas).transform,
+        getComputedStyle(root.querySelector('.orbit-days')).maskImage
+      ]
+    }
+    const before = sample(orbit)
+    orbit.closest('dialog').querySelector('.story-close').click()
+    await Promise.resolve()
+    const exit = document.querySelector('[data-surface-exit] .story-orbit')
+    const after = sample(exit)
+    const inert = exit.closest('[data-surface-exit]').inert
+    document.querySelector('.annual-begin').click()
+    return { before, after, inert }
+  })
+  assert.equal(result.before[0], 255)
+  assert.notEqual(result.before[2], 'none')
+  assert.deepEqual(result.after, result.before)
+  assert.ok(result.inert)
+  await w.locator('.year-story[open] .story-orbit').waitFor()
+  assert.equal(await w.locator('[data-surface-exit] .story-orbit').count(), 0)
+  await w.keyboard.press('ArrowRight')
+  await w.locator('.year-story[open][data-page="1"]').waitFor()
+  await w.keyboard.press('ArrowLeft')
+  await w.locator('.year-story[open][data-page="0"]').waitFor()
+  assert.equal(await w.locator('.story-orbit[data-enter]').count(), 0, 'short turn on chapter return')
+  await w.keyboard.press('Escape')
+  await w.locator('.year-story').waitFor({ state: 'detached' })
+  assert.ok(await w.locator('.annual-begin').evaluate(el => el === document.activeElement))
+}
+
 let app = await launch()
 const errors = []
 async function mainWindow() {
@@ -84,8 +182,10 @@ try {
   }
   await size(1280, 900)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await holdEntrance(w, 'annual-set-down')
   await w.getByRole('button', { name: '听歌报告', exact: true }).click()
   await w.locator('.annual-total').waitFor()
+  await checkJacket(w)
   const original = await data()
   await send({ type: 'settings', patch: { annualTabEnabled: false } })
   const reportTab = w.getByRole('button', { name: '听歌报告', exact: true })
@@ -199,10 +299,13 @@ try {
       )
     assert.deepEqual(overflow, [])
   }
+  await checkStoryExit(w)
+  await holdEntrance(w, 'story-orbit-open')
   await w.locator('.annual-begin').click()
   await chapter(0)
   await story.getByRole('button', { name: '暂停回顾' }).click()
   assert.equal(await story.getAttribute('data-paused'), 'true')
+  await checkOrbit(w)
   await captureStory('story')
   assert.equal(await story.locator('.orbit-days line').count(), original.daily.length)
   const active = story.locator('[aria-current] i')
@@ -330,6 +433,7 @@ try {
   const range = async (kind) => {
     await w.locator('[data-range="' + kind + '"]').click()
     await w.locator('[data-range="' + kind + '"][aria-pressed=true]').waitFor()
+    assert.equal(await w.locator('.annual-artwork[data-enter]').count(), 0, 'no repeat entrance on ' + kind)
   }
   const checkBars = async (n) => {
     await w.waitForFunction(
@@ -553,6 +657,7 @@ try {
   await chapter(0)
   assert.equal(await story.getAttribute('data-still'), 'true')
   assert.equal(await story.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  assert.equal(await w.locator('.annual-artwork').evaluate(el => el.getAnimations({ subtree: true }).length), 0)
   await story.getByRole('button', { name: 'Poster', exact: true }).click()
   await chapter(5)
   await captureStory('compact-studio')

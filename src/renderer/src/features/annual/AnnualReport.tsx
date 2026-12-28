@@ -25,7 +25,7 @@ import type { ListeningReport } from '../../../../core/listening'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
-import { amount, highlights, sleeve, timeLabel } from './annualArt'
+import { amount, enterArtwork, highlights, sleeve, timeLabel } from './annualArt'
 import { AnnualStory, Calendar } from './AnnualStory'
 import { ReportRange } from './ReportRange'
 import { localDay, type Query } from '../../../../core/listeningRange'
@@ -71,15 +71,25 @@ type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
   visitHistory?: (input: HistoryDrill) => void
 }
 function Artwork({ year }: { year: string }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = ref.current!.getContext('2d')!
+  const jacket = useRef<HTMLCanvasElement>(null)
+  const vinyl = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const c = jacket.current!.getContext('2d')!
+    const disc = vinyl.current!.getContext('2d')!
+    disc.reset()
     c.setTransform(2, 0, 0, 2, 0, 0)
     c.clearRect(0, 0, 700, 616)
     c.translate(0, 154)
-    sleeve(c, year)
+    sleeve(c, year, disc)
+    const { e, f } = disc.getTransform()
+    disc.canvas.style.transformOrigin = `${100 * e / disc.canvas.width}% ${100 * f / disc.canvas.height}%`
   }, [year])
-  return <canvas aria-hidden="true" ref={ref} width={1400} height={1232} />
+  return (
+    <div className="annual-artwork" aria-hidden="true">
+      <canvas ref={vinyl} className="annual-vinyl" width={1400} height={1232} />
+      <canvas ref={jacket} className="annual-jacket" width={1400} height={1232} />
+    </div>
+  )
 }
 
 export function AnnualReport(props: Props & { back?: () => void }) {
@@ -194,7 +204,11 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     const el = page.current
     if (!ready || !el || restored.current) return
     restored.current = true
-    if (!bookmark.anchor) return
+    if (!bookmark.anchor) {
+      // 每次访问仅展开一次，切换周期或统计更新时替换内容，不重播入场。
+      enterArtwork(el.querySelector('.annual-artwork'))
+      return
+    }
     const fallback = bookmark.anchor.startsWith('plays:')
       ? '[data-visit=plays]'
       : bookmark.anchor.startsWith('week:')

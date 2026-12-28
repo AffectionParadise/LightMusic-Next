@@ -248,6 +248,10 @@ dialog.year-story {
 }
 .story-orbit {
   width: min(38vw, 57vh);
+  /* 固定滚动范围，给外圈和投影保留绘制空间，避免旋转画布的透明四角撑高视口。 */
+  overflow: clip;
+  overflow-clip-margin: min(12vw, 13vh);
+  pointer-events: none;
 }
 .orbit-rings,
 .orbit-rings::before,
@@ -276,10 +280,14 @@ dialog.year-story {
   width: 112%;
   height: 112%;
 }
-.story-orbit canvas {
+.orbit-platter {
+  position: relative;
+  width: 100%;
+  filter: drop-shadow(0 20px 24px #01081188);
+}
+.orbit-platter canvas {
   width: 100%;
   display: block;
-  filter: drop-shadow(0 20px 24px #01081188);
 }
 .orbit-sheen {
   inset: 5%;
@@ -598,7 +606,7 @@ dialog.year-story {
 .year-story[data-still='false'] .story-copy > :nth-child(n + 4) {
   animation-delay: 0.18s;
 }
-.year-story[data-still='false']:not([data-back]) .story-graphic {
+.year-story[data-still='false']:not([data-back], [data-page='0']) .story-graphic {
   animation: story-expand 0.8s var(--ease) both;
 }
 .year-story[data-still='false'][data-back] .story-graphic {
@@ -616,8 +624,28 @@ dialog.year-story {
 .year-story[data-still='false'] .story-grid svg {
   animation: story-sweep 1.2s var(--ease);
 }
-.year-story[data-still='false']:not([data-back]) .orbit-days {
-  animation: story-expand 1s var(--ease) both;
+/* 仅打开和主动重播时执行完整序列。返回上一章用短过渡，暂停时仍允许入场结束。 */
+@property --story-arc {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-overlays) .year-story[data-still='false'] .story-orbit[data-enter] {
+    animation: story-orbit-open calc(3 * var(--disclosure-time)) var(--ease-out);
+
+    & .orbit-platter {
+      animation: story-seat calc(3.5 * var(--disclosure-time)) var(--ease) backwards;
+    }
+    & .orbit-sheen {
+      animation: story-glint calc(4 * var(--disclosure-time)) var(--ease-out) var(--disclosure-fade) backwards;
+    }
+    & .orbit-days {
+      /* 单个蒙版扫过全年日期，兼容闰年。 */
+      mask-image: conic-gradient(black var(--story-arc), transparent calc(var(--story-arc) + 26deg));
+      animation: story-trace calc(4 * var(--disclosure-time)) var(--ease-out) var(--disclosure-time) backwards;
+    }
+  }
 }
 .year-story[data-still='true'] *,
 .year-story[data-still='true'] *::before,
@@ -758,6 +786,38 @@ dialog.year-story {
 @keyframes story-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@keyframes story-orbit-open {
+  from {
+    opacity: 0;
+    transform: scale(0.83);
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes story-seat {
+  from {
+    transform: translateY(6%) rotate(-52deg) scale(0.84);
+  }
+}
+@keyframes story-glint {
+  from {
+    opacity: 0;
+    transform: rotate(-75deg);
+  }
+  42% {
+    opacity: 1;
+    transform: rotate(8deg);
+  }
+}
+@keyframes story-trace {
+  from {
+    --story-arc: -26deg;
+  }
+  to {
+    --story-arc: 360deg;
   }
 }
 @keyframes story-breathe {

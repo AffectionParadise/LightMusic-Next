@@ -8,6 +8,7 @@ import { api } from '../../audio/audio'
 import { usePaneMotion } from '../../lib/useMotion'
 import {
   amount,
+  enterArtwork,
   highlights,
   record,
   drawPoster,
@@ -38,9 +39,9 @@ const Turntable = memo(function Turntable({ report }: Pick<Data, 'report'>) {
     record(c, year)
   }, [year])
   return (
-    <div className="story-orbit" aria-hidden="true">
-      <div className="orbit-rings" />
-      <svg className="orbit-days" viewBox="-168 -168 336 336">
+    <div className="story-orbit" aria-hidden="true" data-modal-frame>
+      <div className="orbit-rings" data-modal-frame />
+      <svg className="orbit-days" viewBox="-168 -168 336 336" data-modal-frame>
         {daily.map((ms, i) => (
           <line
             key={i}
@@ -55,8 +56,10 @@ const Turntable = memo(function Turntable({ report }: Pick<Data, 'report'>) {
           />
         ))}
       </svg>
-      <canvas ref={canvas} width={900} height={900} />
-      <div className="orbit-sheen" />
+      <div className="orbit-platter" data-modal-frame>
+        <canvas ref={canvas} width={900} height={900} data-modal-frame />
+        <div className="orbit-sheen" data-modal-frame />
+      </div>
     </div>
   )
 })
@@ -276,7 +279,7 @@ function Chapter({ report: r, en, index }: { index: number } & Data) {
               : t('平均每个听歌日 ' + h.avg + '。', h.avg + ' on an average listening day.')}
           </p>
         </div>
-        <div className="story-graphic">
+        <div className="story-graphic" data-modal-frame>
           <Turntable report={r} />
         </div>
       </>
@@ -503,8 +506,8 @@ function Studio({
           {message}
         </div>
       </div>
-      <div className="story-graphic story-print">
-        <canvas key={style} ref={ref} aria-label={t('导出预览', 'Poster preview')} />
+      <div className="story-graphic story-print" data-modal-frame>
+        <canvas key={style} ref={ref} data-modal-frame aria-label={t('导出预览', 'Poster preview')} />
       </div>
     </>
   )
@@ -525,9 +528,9 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const still = reduce
   usePaneMotion(viewport, page, still)
   const running = !paused && !hidden && !still && page < last
-  function select(target: number) {
+  function select(target: number, replay = false) {
     if (page === target || target < 0 || target > last) return
-    setBack(target < page)
+    setBack(replay ? undefined : target < page)
     setPage(target)
   }
   const next = () => select(page + 1)
@@ -546,6 +549,9 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
     }
   }, [])
+  useLayoutEffect(() => {
+    if (page === 0 && back === undefined) enterArtwork(viewport.current?.querySelector('.story-orbit') ?? null)
+  }, [page, back])
   useLayoutEffect(() => {
     const modal = ref.current!
     if (!modal.contains(document.activeElement)) {
@@ -621,6 +627,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
         ref={viewport}
         key={page}
         className="story-viewport"
+        data-modal-frame
         tabIndex={-1}
         aria-live="polite"
         aria-atomic="true"
@@ -645,7 +652,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
             <button
               aria-label={t('重新回顾', 'Replay story')}
               onClick={() => {
-                select(0)
+                select(0, true)
                 pause(false)
               }}
             >

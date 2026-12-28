@@ -19,6 +19,14 @@ export function amount(ms: number, en: boolean) {
 
 export const timeLabel = (ms: number, en: boolean) => (ms ? amount(ms, en).join(' ') : '—')
 
+// 完成或打断后清理一次性样式和扫光蒙版，防止之后切换动效偏好时重播。
+export function enterArtwork(node: Element | null) {
+  if (!node) return
+  node.setAttribute('data-enter', '')
+  const entry = node.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity)
+  void Promise.allSettled(entry.map(a => a.finished)).then(() => node.removeAttribute('data-enter'))
+}
+
 const tau = Math.PI * 2
 type Ink = CanvasRenderingContext2D
 function circle(c: Ink, r: number, fill: string | CanvasGradient) {
@@ -30,7 +38,8 @@ function circle(c: Ink, r: number, fill: string | CanvasGradient) {
 
 // Same engraved disc on the responsive sleeve and the offline print. No cover
 // URLs, fonts, or network requests are needed to render or save the artwork.
-export function sleeve(c: Ink, year: string) {
+// 海报直接绘制唱片，屏幕上唱片独立滑动，轴心和角度与印刷构图一致。
+export function sleeve(c: Ink, year: string, disc: Ink = c) {
   c.save()
   c.translate(448, 154)
   const glow = c.createRadialGradient(0, 0, 100, 0, 0, 285)
@@ -64,7 +73,8 @@ export function sleeve(c: Ink, year: string) {
     c.bezierCurveTo(131, -57 + 210 * t, 160, 85 - 251 * t, 258, -102 + 64 * t)
     c.stroke()
   }
-  record(c, year)
+  if (disc !== c) disc.setTransform(c.getTransform())
+  record(disc, year)
   c.restore()
 }
 

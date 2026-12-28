@@ -50,6 +50,16 @@ function leave(node: HTMLElement, modal: boolean) {
     shell.style.opacity = backdrop.opacity
   }
   const copy = node.cloneNode(true) as HTMLElement
+  // A clone has empty canvases and its CSS animations are disabled. Preserve
+  // the displayed frame only on artwork that opts into the short exit paint.
+  const frames = node.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]')
+  copy.querySelectorAll<HTMLElement | SVGElement>('[data-modal-frame]').forEach((target, i) => {
+    const source = frames[i]
+    if (source instanceof HTMLCanvasElement && target instanceof HTMLCanvasElement)
+      target.getContext('2d')?.drawImage(source, 0, 0)
+    const { transform, opacity, maskImage } = getComputedStyle(source)
+    Object.assign(target.style, { transform, opacity, maskImage })
+  })
   if (copy.hasAttribute('data-dialog-blend')) {
     delete copy.dataset.dialogBlend
     copy.style.backgroundImage = style.backgroundImage

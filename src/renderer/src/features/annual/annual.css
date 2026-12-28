@@ -172,15 +172,32 @@
     radial-gradient(ellipse at 63% 100%, #18504a 0%, transparent 56%),
     linear-gradient(115deg, #091b26, #113a3c 66%, #0b252b);
 }
-.annual-hero canvas {
+.annual-artwork {
   position: absolute;
   z-index: -1;
   height: 200%;
   width: auto;
   right: clamp(-35px, calc(48cqw - 400px), 0px);
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   mask-image: linear-gradient(90deg, transparent 5%, black 42%);
+  aspect-ratio: 700 / 616;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  pointer-events: none;
+}
+/* 两层保持绘制宽高比，使百分比位移在宽、矮页头中也对齐封套开口。 */
+.annual-artwork canvas {
+  grid-area: 1 / 1;
+  max-width: 100%;
+  max-height: 100%;
+}
+.annual-artwork .annual-jacket {
+  z-index: 1;
+}
+.annual-artwork .annual-vinyl {
+  z-index: 2;
 }
 .annual-copy {
   padding: clamp(22px, 3.3cqw, 40px) clamp(24px, 4.1cqw, 59px);
@@ -317,11 +334,11 @@
 :where(html:not([data-list-keys])) .annual-blank button:hover:not(:disabled) {
   color: #08292e;
 }
-.annual-blank canvas {
+.annual-blank .annual-artwork {
   height: auto;
   width: 75%;
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   right: -4%;
 }
 .annual-panels {
@@ -646,12 +663,12 @@
   color: var(--muted);
 }
 @container annual (max-width:1020px) {
-  .annual-hero:not(.annual-blank) canvas {
+  .annual-hero:not(.annual-blank) .annual-artwork {
     width: 78%;
     height: auto;
     top: 50%;
     right: -6%;
-    transform: translateY(-50%);
+    translate: 0 -50%;
   }
   .annual-panels {
     gap: 13px;
@@ -664,7 +681,7 @@
   .annual-panels {
     grid-template-columns: minmax(0, 1fr);
   }
-  .annual-hero canvas {
+  .annual-artwork {
     mask-image: linear-gradient(90deg, transparent 18%, black 40%);
   }
   .annual-blank p {
@@ -678,7 +695,7 @@
   }
 }
 @container annual (max-width:535px) {
-  .annual-hero canvas {
+  .annual-artwork {
     opacity: 0.5;
     mask-image: linear-gradient(90deg, transparent 30%, black 90%);
   }
@@ -705,6 +722,12 @@
   main:not(.reduce, .still-overlays, .still-lists) .annual-edition {
     animation: annual-reveal 180ms ease-out;
   }
+  main:not(.reduce, .still-overlays, .still-lists) .annual-artwork[data-enter] {
+    animation: annual-set-down calc(2.5 * var(--disclosure-time)) var(--ease-out);
+  }
+  main:not(.reduce, .still-overlays, .still-lists) .annual-artwork[data-enter] .annual-vinyl {
+    animation: annual-slide-out calc(3 * var(--disclosure-time)) var(--ease-out) var(--disclosure-fade) backwards;
+  }
   main:not(.reduce) .annual-chart i {
     transition:
       height 0.4s,
@@ -715,6 +738,26 @@
 @keyframes annual-reveal {
   from {
     opacity: 0.74;
+  }
+}
+@keyframes annual-set-down {
+  from {
+    opacity: 0;
+    transform: translate(5%, 3%) rotate(4deg) scale(0.92);
+  }
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes annual-slide-out {
+  from {
+    transform: translate(-12%, 2%) rotate(-32deg) scale(0.96);
+  }
+  78% {
+    transform: translate(0.55%, -0.08%) rotate(0.6deg);
+  }
+  to {
+    transform: none;
   }
 }
 @keyframes annual-rise {
