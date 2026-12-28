@@ -186,6 +186,8 @@ Use **Open lyrics file** for supported singing projects, scores, songbooks, PK2 
 
 [Open the frame viewer](https://affectionparadise.github.io/LightMusic-Next/) to compare sustained notes, line scrolling and duet handoffs. Choose a lower bandwidth preview, download a silent MP4 or save all three clips for offline viewing. See [sources and measurements](docs/guides/lyrics-native.md#参考来源).
 
+The [lyrics design review](docs/planning/amll-lyrics.md) (in Chinese) uses player screenshots and an interactive comparison to explore how backgrounds affect reading ahead and bilingual layouts.
+
 #### Timer and player views
 
 Choose **More → Sleep timer** to set a duration, a local time or a track count. You can let the current track finish. Click the large artwork to zoom, rotate or save it.

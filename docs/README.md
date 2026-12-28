@@ -149,6 +149,7 @@
 | 音乐岛 | [窗口位置与移动](planning/music-island.md) | [拖动原型](planning/music-island.html) |
 | 听歌报告 | [统计维度与计算](planning/listening-insights.md) | [报告原型](planning/listening-insights.html) |
 | 歌词 | [逐字与滚动实现](guides/apple-music-lyrics.md) | [歌词示例](guides/apple-music-lyrics.html) |
+| 普通歌词视觉 | [背景与预读层级](planning/amll-lyrics.md) | [亮度对照](planning/amll-lyrics.html) |
 | 搜索 | [界面评估](planning/search-redesign.md) | [宽窄屏布局](planning/search-ui.md) |
 | 定时停止 | [行为评估](planning/sleep-timer-review.md) | [当前操作](guides/playback.md#定时停止与精确输入) |
 

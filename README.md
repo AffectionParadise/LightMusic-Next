@@ -189,6 +189,8 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 [在线逐帧观看三段录屏](https://affectionparadise.github.io/LightMusic-Next/)，对照长音上浮、逐行跟随和中文对唱。网页可切换画质、下载无声 MP4 或保存离线版。详见[录屏来源与校准方法](docs/guides/lyrics-native.md#参考来源)。
 
+[普通歌词设计评审](docs/planning/amll-lyrics.md)用播放页实测和交互示意，比较不同背景下的下一句预读和双语排版。
+
 #### 切换样式和窗口
 
 在 **歌词选项 → 歌词样式** 选择普通歌词或全幅 Folia。播放页的 **播放选项 → 调整** 可直达当前动效，按 `Ctrl+F` 查找参数。在样式列表选「已调整」可找回改过的效果。点样式旁的调节图标可[预览并保存参数](third-party/folia/README.md#按效果调节)。打开「切歌时自动切换 Folia 样式」，可按随机范围、单曲记忆或 BPM 切换效果。

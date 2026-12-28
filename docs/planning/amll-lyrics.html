@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>歌词背景与阅读层级 · LightMusic 设计对照</title>
+<style>
+:root{color-scheme:dark;--page:#121318;--surface:#1d1f26;--fg:#faf8f5;--sub:#bcbdc9;--line:#ffffff1b;--hint:#ffc498;--ring:#ffd5b7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:var(--fg);font-variant-numeric:tabular-nums}
+main{width:min(1140px,93%);margin:auto;padding:34px 0 32px}
+header,.toolbar,.caption,.lineup,.scale,.metric,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{justify-content:flex-start;color:var(--hint);font-size:14px;font-weight:650;letter-spacing:.04em;gap:9px}
+.brand svg{width:26px;height:26px}
+.brand span{color:var(--sub);padding-left:10px;border-left:1px solid #ffffff40;font-size:13px;letter-spacing:.1em}
+h1,h2,p{margin:0}
+h1{margin:6px 0 3px;font-size:clamp(26px,3vw,36px);line-height:1.38;letter-spacing:.015em}
+p,small{color:var(--sub)}
+small,.caption{font-size:13px}
+header{align-items:flex-end;margin-bottom:20px}
+button,input{font:inherit;accent-color:var(--hint);cursor:pointer}
+button{border:1px solid var(--line);border-radius:10px;padding:7px 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface);color:inherit;font-size:14px;min-height:38px}
+button:hover,.switch label:hover{background:#ffffff15}
+button:focus-visible,.switch label:has(:focus-visible),input[type=range]:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+button[aria-pressed=true]{background:#533523;color:#ffdab9}
+button svg{width:17px;height:17px}
+.switch{display:inline-flex;align-items:stretch;max-width:100%;background:#0d0e13;border-radius:13px;padding:4px;border:1px solid var(--line);gap:3px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch label{display:grid;place-items:center;flex:1 0 auto;position:relative;cursor:pointer;font-size:14px;line-height:1.45;padding:7px 14px;border-radius:9px;color:var(--sub);text-align:center}
+.switch label:has(:checked){background:#40332d;color:var(--hint);box-shadow:inset 0 0 0 1px #ffc49833;font-weight:700}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+figure{margin:0;min-width:0;container-type:inline-size}
+.caption{padding:0 3px 9px;color:var(--sub);gap:5px}
+.caption strong{font-size:15px;display:flex;align-items:center;gap:8px;color:var(--fg)}
+.caption strong:before{background:#979ba8;display:block;content:'';width:7px;height:7px;border-radius:50%}
+.after .caption strong:before{background:var(--hint)}
+.frame{
+  position:relative;isolation:isolate;border-radius:22px;overflow:hidden;
+  --field:#51332b;--sky:#364257;--warm:#ec9556;--lilac:#8b7587;
+  --text:239 244 252;--lit:255 255 255;--veil:24 21 32;
+  --anchor:46%;--next:.36;--rest:.38;
+  color:rgb(var(--text));height:clamp(298px,72cqw,405px);background:var(--field);
+  box-shadow:inset 0 0 0 1px #ffffff1e
+}
+.light .frame{--text:34 42 54;--lit:34 42 54;--veil:255 249 244;--field:#daba9f;--warm:#efb071;--sky:#c5c9d5;--lilac:#a09ca0}
+.spacious .frame{--anchor:27%}
+.field,.shade{position:absolute;inset:0;z-index:-1}
+.field{inset:-4%;background:
+  radial-gradient(ellipse 76% 22% at 36% 56%,color-mix(in srgb,var(--warm) 64%, transparent),transparent 97%),
+  radial-gradient(ellipse 55% 33% at 77% 33%,var(--lilac),transparent 94%),
+  radial-gradient(ellipse 80% 56% at 24% 0%,var(--sky),transparent),
+  radial-gradient(ellipse 82% 47% at 95% 79%,var(--warm),transparent 93%),var(--field);
+  transform:rotate(-5deg) scale(1.12);filter:blur(9px)}
+.shade{background:rgb(var(--veil)/.25)}
+.after .field{background:
+  radial-gradient(ellipse 63% 36% at 95% 18%,var(--warm),transparent),
+  radial-gradient(ellipse 81% 54% at 10% 0%,var(--sky),transparent),
+  radial-gradient(ellipse 75% 59% at 13% 104%,var(--lilac),transparent),
+  radial-gradient(ellipse 70% 54% at 100% 120%,var(--warm),transparent),var(--field)}
+.after .shade{background:radial-gradient(ellipse 85% 57% at 31% var(--anchor),rgb(var(--veil)/.64),rgb(var(--veil)/.36) 60%,transparent 97%)}
+.light .after .shade{background:radial-gradient(ellipse 86% 64% at 32% var(--anchor),#fffbf3bf,#fbeee646 74%,transparent)}
+.verse{position:absolute;inset:0;mask-image:linear-gradient(transparent,black 21%,black 79%,transparent);font-size:clamp(23px,5.75cqw,34px);font-weight:700;letter-spacing:-.012em}
+.spacious .verse{mask-image:linear-gradient(transparent,black 15%,black 83%,transparent)}
+.verse>div{position:absolute;inset-inline:10% 4%;top:calc(var(--anchor) + var(--i)*24%);line-height:1.32;transform:translateY(-50%) scale(.94);transform-origin:left center;opacity:.36;filter:blur(.06em)}
+.spacious .verse>div{top:calc(var(--anchor) + var(--i)*28%)}
+.verse .now{transform:translateY(-50%);opacity:1;filter:none;color:rgb(var(--text)/var(--rest))}
+.verse .far{opacity:.30;filter:blur(.085em)}
+.verse .next{opacity:var(--next)}
+.verse span{display:block;font-size:.59em;font-weight:500;opacity:.78;line-height:1.48;margin-top:.32em;letter-spacing:normal}
+.verse .now span{color:rgb(var(--text));opacity:.9}
+.verse b{color:rgb(var(--lit));font-weight:inherit;display:inline-block;transform:translateY(-.04em)}
+.after .verse .next{filter:none;transform:translateY(-50%) scale(.97)}
+.after .verse .prev{opacity:.32;filter:blur(.047em)}
+.after .verse .far{opacity:.21}
+.after .verse .now b{text-shadow:0 0 .35em rgb(var(--lit)/.16)}
+.light .after .verse .now b{text-shadow:none}
+.clean .verse{opacity:0}
+.toolbar{margin:14px 0 22px}
+.toolbar p{flex:1 1 350px;font-size:14px}
+.panel{border-top:1px solid var(--line);padding-top:19px}
+h2{font-size:20px;letter-spacing:.02em}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,5vw,80px);margin:16px 0 18px}
+.metric{gap:16px}
+.grade{flex:1}
+.grade small{display:block}
+.grade strong{font-size:clamp(24px,2.6vw,34px);line-height:1.4;letter-spacing:-.035em}
+.grade:last-child strong,output{color:var(--hint)}
+.scale label{font-size:15px}
+.scale output{font-size:19px;font-weight:700}
+input[type=range]{display:block;width:100%;height:30px;margin:4px 0;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:4px;background:linear-gradient(to right,var(--hint) var(--amount),#44444f var(--amount))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--hint);box-shadow:0 1px 4px #0004}
+input[type=range]::-moz-range-track{height:6px;border-radius:4px;background:linear-gradient(to right,var(--hint) var(--amount),#44444f var(--amount))}
+input[type=range]::-moz-range-thumb{height:18px;width:18px;border:0;border-radius:50%;background:var(--hint)}
+.scale small{flex:1 1 170px}
+#swatches{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin-top:12px}
+#swatches i{height:18px;border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff13}
+.note{font-size:13px;line-height:1.85;padding:14px 18px;border-radius:14px;background:var(--surface)}
+.note b{color:var(--fg)}
+@media(max-width:800px){
+  main{padding-top:20px;width:92%}
+  .compare,.lab{grid-template-columns:1fr;gap:18px}
+  .frame{height:clamp(254px,62cqw,360px)}
+  .verse{font-size:clamp(20px,5.95cqw,30px)}
+  .verse>div{inset-inline:8% 2%}
+  .toolbar{margin:12px 0 18px}
+  .toolbar p{flex:1 1 190px;font-size:13px}
+}
+@media(max-width:485px){
+  header .switch{width:100%}
+  .switch label{padding:8px 5px;font-size:13px;flex-shrink:1;min-width:0}
+  .caption{font-size:12px}
+  .caption strong{font-size:14px}
+  .note{padding:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  button,.switch label,.verse{transition:opacity .2s,background-color .2s,color .2s}
+  .verse>div{transition:top .28s cubic-bezier(.2,.7,.3,1)}
+}
+@media(forced-colors:active){
+  .switch label:has(:checked){outline:2px solid Highlight}
+  input[type=range]{appearance:auto}
+  .verse>div,.after .verse>div{opacity:1;filter:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 11v6m5-10v14m5-18v22m5-16v10m5-8v6"/></svg>LightMusic <span>普通歌词 · 设计研究</span></div>
+    <h1>歌词背景与阅读层级</h1>
+    <p>对照同一句歌词，看看下一句能否提前读清。</p>
+  </div>
+  <div class="switch" role="radiogroup" aria-label="实测样本">
+    <label><input type="radio" name="scene" value="0" checked>经典深色</label>
+    <label><input type="radio" name="scene" value="1">经典浅色</label>
+    <label><input type="radio" name="scene" value="2">舒展深色</label>
+  </div>
+</header>
+<section class="compare" aria-label="同尺寸概念对照">
+  <figure class="before">
+    <figcaption class="caption"><strong>当前参数</strong>上一句和下一句同等淡出</figcaption>
+    <div class="frame"><div class="field"></div><div class="shade"></div></div>
+  </figure>
+  <figure class="after">
+    <figcaption class="caption"><strong>建议参数</strong>亮区移向边缘，下一句先清晰</figcaption>
+    <div class="frame"><div class="field"></div><div class="shade"></div></div>
+  </figure>
+</section>
+<div class="toolbar">
+  <p>两幅均为缩放示意。文字来自同一组自拟排版样本，背景用渐变模拟。</p>
+  <button id="clean" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-3 3 2 5-6 5 5"/></svg><span>只看背景</span></button>
+</div>
+<section class="panel" aria-label="基于实测背景的对比度估算">
+  <div class="lineup">
+    <h2>在原底色上试调亮度</h2>
+    <div class="switch" role="radiogroup" aria-label="试调对象">
+      <label><input type="radio" name="part" value="0" checked>下一句</label>
+      <label><input type="radio" name="part" value="1">本句未唱字</label>
+    </div>
+  </div>
+  <div class="lab">
+    <div>
+      <div class="scale"><label for="alpha">文字不透明度</label><output for="alpha" id="value"></output></div>
+      <input id="alpha" type="range" min="15" max="100" step="1" value="56" aria-describedby="origin">
+      <div class="scale"><small id="origin"></small><button type="button" id="reset">重置此项</button></div>
+    </div>
+    <div>
+      <div class="metric" aria-live="polite">
+        <div class="grade"><small>原参数中位数</small><strong id="before"></strong></div>
+        <div class="grade"><small>试调后最低值</small><strong id="lowest"></strong></div>
+        <div class="grade"><small>试调后中位数</small><strong id="median"></strong></div>
+      </div>
+      <div id="swatches" aria-hidden="true"></div>
+      <small id="record"></small>
+    </div>
+  </div>
+  <p class="note"><b>读数方法</b>　色块按从左到右、从上到下排列。读取实际播放页在 12.95 秒停帧时的 15 个背景点，只替换前景不透明度。数值未计入模糊、字缘、辉光和建议背景，不能代表改版实测结果。示意页不播放音频，也不保存设置。</p>
+</section>
+<template id="verse">
+  <div class="verse">
+    <div style="--i:-1" class="prev">路边的长椅<span lang="en">A bench by the road</span></div>
+    <div style="--i:0" class="now"><b>海面折</b>出一线光<span lang="en">Light on the water</span></div>
+    <div style="--i:1" class="next">窗外的风慢了<span lang="en">The wind settles</span></div>
+    <div style="--i:2" class="far">穿过安静的街区<span lang="en">Through the quiet streets</span></div>
+  </div>
+</template>
+<noscript>打开 JavaScript 后可试调亮度。技术文档收录了相同的静态读数。</noscript>
+</main>
+<script>
+// 分别在下一短语和第六个字内按 5 × 3 网格采样，逐行记录。
+const samples = [
+  {"name":"经典深色","ink":[239,244,252],"base":[36,38],"target":[56,60],"colors":[["694937","674735","664634","644533","634231","674736","654533","634432","614232","604031","654635","624332","604132","5f4031","5d3f30"],["6b5346","6b5346","6b5346","6b5346","6b5346","715648","715648","715648","715648","715648","765848","765848","765848","755848","755848"]]},
+  {"name":"经典浅色","ink":[34,42,54],"base":[36,38],"target":[68,70],"colors":[["b2a199","b2a19a","b2a29b","b4a59e","b2a59e","b1a19a","b1a19a","b1a29b","b2a49e","b1a39e","b1a29b","b0a19b","b0a29c","b0a29e","afa29d"],["b3a198","b3a198","b3a198","b3a198","b3a198","b5a298","b5a298","b5a298","b5a298","b5a298","b6a298","b6a298","b6a298","b6a298","b6a298"]]},
+  {"name":"舒展深色","ink":[239,244,252],"base":[36,48],"target":[60,60],"colors":[["745848","755848","745848","745848","745848","775948","775948","775a48","775a48","775948","795946","795846","795946","795947","795946"],["5a5759","5a5759","5a5759","5a5759","5a5759","5b5758","5b5758","5b5758","5c5758","5c5758","595355","595355","595355","5a5355","5a5354"]]}
+]
+const find = selector => document.querySelector(selector)
+const bars = [find('.before .frame'),find('.after .frame')]
+for(const frame of bars) frame.append(find('#verse').content.cloneNode(true))
+const alpha = find('#alpha')
+const selected = name => Number(find('input[name="'+name+'"]:checked').value)
+const palette = () => samples[selected('scene')]
+const tuning = samples.map(data=>data.target.slice())
+const rgb = hex => hex.match(/../g).map(x=>parseInt(x,16))
+function lightness(bytes) {
+  const v = bytes.map(n => n/255).map(n => n <= .04045 ? n/12.92 : ((n+.055)/1.055)**2.4)
+  return .2126*v[0] + .7152*v[1] + .0722*v[2]
+}
+function ratios(percent) {
+  const data = palette()
+  return data.colors[selected('part')].map(hex=>{
+    const bg = rgb(hex)
+    const a = lightness(bg)+.05
+    const b = lightness(bg.map((c,i)=>c+(data.ink[i]-c)*percent/100))+.05
+    return Math.max(a,b)/Math.min(a,b)
+  }).sort((a,b)=>a-b)
+}
+function render() {
+  const part = selected('part'), data = palette(), pick = Number(alpha.value)
+  const old = ratios(data.base[part]), next = ratios(pick)
+  const fmt = n => n.toFixed(2)+'∶1'
+  const values = tuning[selected('scene')]
+  values[part] = pick
+  for(const [i,frame] of bars.entries()) {
+    const [ahead,rest] = i===0 ? data.base : values
+    frame.style.setProperty('--next',ahead/100)
+    frame.style.setProperty('--rest',rest/100)
+  }
+  alpha.style.setProperty('--amount',(pick-15)*100/85+'%')
+  alpha.setAttribute('aria-valuetext',pick+'%')
+  find('#value').value=pick+'%'
+  find('#origin').textContent='原值 '+data.base[part]+'%　建议起点 '+data.target[part]+'%'
+  find('#before').textContent=fmt(old[7])
+  find('#lowest').textContent=fmt(next[0])
+  find('#median').textContent=fmt(next[7])
+}
+function selectSample() {
+  const data=palette(), part=selected('part')
+  document.body.classList.toggle('light',selected('scene')===1)
+  document.body.classList.toggle('spacious',selected('scene')===2)
+  alpha.value=tuning[selected('scene')][part]
+  find('#swatches').replaceChildren(...data.colors[part].map(hex=>{
+    const chip=document.createElement('i')
+    chip.style.backgroundColor='#'+hex
+    return chip
+  }))
+  find('#record').textContent=data.name+' · '+(part===0?'「窗外的风慢了」文字范围':'「线」字所在范围')+' · 5 × 3 取样'
+  render()
+}
+for(const radio of document.querySelectorAll('input[type=radio]')) radio.addEventListener('change',selectSample)
+alpha.addEventListener('input',render)
+find('#reset').addEventListener('click',()=>{
+  alpha.value=palette().target[selected('part')]
+  render()
+})
+find('#clean').addEventListener('click',()=>{
+  const hidden=document.body.classList.toggle('clean')
+  find('.compare').querySelectorAll('.verse').forEach(row=>row.setAttribute('aria-hidden',String(hidden)))
+  find('#clean').setAttribute('aria-pressed',String(hidden))
+  find('#clean span').textContent=hidden?'显示歌词':'只看背景'
+})
+selectSample()
+</script>
+</body>
+</html>
