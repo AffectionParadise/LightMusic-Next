@@ -151,6 +151,11 @@ try {
           range = 0,
           animated = false,
           blocked = false
+        // 新节点出现时上一项可能仍在展开。保留原有观测时限，待高度过渡结束再测下一个开关。
+        const resizing = () => page.getAnimations({ subtree: true }).some((a) =>
+          a instanceof CSSTransition && a.effect?.target?.matches('.reveal-block') &&
+          ['height', 'block-size'].includes(a.transitionProperty)
+        )
         const samples = new Set()
         const begin = performance.now()
         input.click()
@@ -184,7 +189,7 @@ try {
           if (
             performance.now() - begin > (still ? 90 : 295) &&
             (child ? !!childNode : input.checked) !== initial &&
-            !page.querySelector('.reveal-block[inert]')
+            !page.querySelector('.reveal-block[inert]') && !resizing()
           )
             break
         } while (performance.now() - begin < 1100)
@@ -198,6 +203,7 @@ try {
           animated,
           frames: samples.size,
           stale: !!page.querySelector('.reveal-block[inert]'),
+          resizing: resizing(),
           focus: document.activeElement === input
         }
       },
@@ -241,7 +247,7 @@ try {
         for (const index of [a, b]) {
           const result = await probe(key, child, index, still)
           const message = [width, zoom, tab, key, JSON.stringify(result)].join(' ')
-          assert.ok(!result.error && !result.stale && result.focus, message)
+          assert.ok(!result.error && !result.stale && !result.resizing && result.focus, message)
           assert.notEqual(result.initial, result.final, message)
           assert.ok(result.drift <= 1.2 && result.overflow <= 1, message)
           assert.equal(result.animated, !!child && !still, message)

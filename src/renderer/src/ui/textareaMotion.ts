@@ -1,3 +1,11 @@
+import { listInsets } from './listInsets'
+
+// 回顶按钮悬浮在末行上方。拖柄、阅读位置和缩窗后的最大高度须使用同一块可操作区域。
+function editorHeight(pane: HTMLElement) {
+  const reserve = pane.matches('[data-return-space]:not([data-return-side])') ? listInsets(pane).space : 0
+  return pane.clientHeight - reserve
+}
+
 // 保留 Chromium 原生缩放手柄及其选区和滚动条处理。
 function scrollPanes(field: HTMLTextAreaElement) {
   const panes: HTMLElement[] = []
@@ -12,7 +20,7 @@ function fit(field: HTMLTextAreaElement, panes = scrollPanes(field)) {
   for (const pane of panes) {
     // 随内容定高的弹窗不能将自身高度回传给子项。
     if (pane.clientHeight && (pane.scrollHeight > pane.clientHeight || pane.matches('.pref-page, .tool-body')))
-      height = Math.min(height, pane.clientHeight)
+      height = Math.min(height, editorHeight(pane))
   }
   const room = Math.floor(height * 0.8) + 'px'
   if (field.style.getPropertyValue('--textarea-room') !== room) field.style.setProperty('--textarea-room', room)
@@ -63,7 +71,7 @@ export function watchTextareaResize() {
     const pane = scrollPanes(field).find((p) => p.scrollHeight > p.clientHeight)
     if (!pane) return
     const box = field.getBoundingClientRect()
-    const room = pane.clientHeight - box.height
+    const room = editorHeight(pane) - box.height
     if (room <= 0) return
     const offset = box.top - pane.getBoundingClientRect().top - pane.clientTop
     anchor = { pane, fraction: Math.max(0, Math.min(1, offset / room)), scroll: pane.scrollTop }
@@ -74,12 +82,22 @@ export function watchTextareaResize() {
     if (!drag && anchor && anchor.pane.contains(field)) {
       const { pane, fraction } = anchor
       const box = field.getBoundingClientRect()
-      const room = pane.clientHeight - box.height
+      const room = editorHeight(pane) - box.height
       const offset = box.top - pane.getBoundingClientRect().top - pane.clientTop
       if (room > 0) pane.scrollBy({ top: offset - room * fraction, behavior: 'instant' })
     }
     field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
-    if (anchor) anchor.scroll = anchor.pane.scrollTop
+    if (anchor) {
+      // 最小行高可能大于回顶按钮上方的空位。此时按钮靠侧面停放，优先保证文本框本身完整可见。
+      const { pane } = anchor
+      const box = field.getBoundingClientRect()
+      if (box.height > editorHeight(pane) && box.height <= pane.clientHeight) {
+        const offset = box.top - pane.getBoundingClientRect().top - pane.clientTop
+        const shift = Math.min(0, offset) + Math.max(0, offset + box.height - pane.clientHeight)
+        if (shift) pane.scrollBy({ top: shift, behavior: 'instant' })
+      }
+      anchor.scroll = pane.scrollTop
+    }
     if (!drag && reading) {
       if (reading.edge) field.scrollTop = reading.edge === 'bottom' ? field.scrollHeight : 0
       else if (reading.line && reading.line.index <= field.textLength) {
@@ -118,8 +136,9 @@ export function watchTextareaResize() {
       if (pane.scrollHeight <= pane.clientHeight) continue
       const top = pane.getBoundingClientRect().top + pane.clientTop
       const padding = parseFloat(getComputedStyle(pane).scrollPaddingBottom) || 0
-      const inset = Math.max(0, Math.min(margin + padding, (pane.clientHeight - rect.height) / 2))
-      const delta = Math.max(-distance, bottom - (top + pane.clientHeight - inset))
+      const height = editorHeight(pane)
+      const inset = Math.max(0, Math.min(margin + padding, (height - rect.height) / 2))
+      const delta = Math.max(-distance, bottom - (top + height - inset))
       if (Math.abs(delta) < 0.5) continue
       const before = pane.scrollTop
       pane.scrollBy({ top: delta, behavior: 'instant' })

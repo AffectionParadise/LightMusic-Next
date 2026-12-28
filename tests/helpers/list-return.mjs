@@ -68,9 +68,12 @@ export function listChecks(w, win, shots) {
       const target = el.nextElementSibling.querySelector('.back-to-top')
       const b = target.getBoundingClientRect()
       const bounds = el.getBoundingClientRect()
+      // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
       const side = el.hasAttribute('data-return-side')
       const left = side ? bounds.right : bounds.left
-      const right = bounds.right + (side ? parseFloat(getComputedStyle(el).marginInlineEnd) : 0)
+      const right = side
+        ? Math.min(innerWidth, bounds.right + parseFloat(getComputedStyle(el).marginInlineEnd))
+        : bounds.right
       const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
       return {
         rect: [b.x, b.y, b.width, b.height],

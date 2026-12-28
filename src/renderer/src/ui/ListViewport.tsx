@@ -75,7 +75,9 @@ export function ListViewport<T extends Tag = 'div'>({
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       // 矮封面墙从侧边留位，保持虚拟列表末行的滚动终点不变。
       const reserve = sideDock ? Math.max(size + 12, space) : space
-      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, Math.max(0, (list.offsetWidth - size) / 2))
+      // 矮视口中按钮与文本编辑器可能必须并排。按底部留白和滚动条宽度收拢右侧间距。
+      const edgeGap = list.offsetWidth - list.clientWidth + (reserve - size) / 2
+      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, edgeGap, Math.max(0, (list.offsetWidth - size) / 2))
       if (parent) {
         const bounds = listInsets(parent)
         if (bounds.overflow === 'auto' || bounds.overflow === 'scroll') {
