@@ -217,7 +217,9 @@ try {
     await im.decode()
   })
   await snap('background')
-  await w.getByText('恢复默认', { exact: true }).first().click()
+  // 透明度和背景都有恢复按钮，只点击与主界面背景对应的操作。
+  await w.getByRole('button', { name: '恢复默认', exact: true })
+    .and(w.locator('button[aria-description*="主界面的默认背景"]')).click()
   await w.waitForFunction(async () => !(await window.light.initial()).scenes.home)
   await send({
     type: 'picture',
