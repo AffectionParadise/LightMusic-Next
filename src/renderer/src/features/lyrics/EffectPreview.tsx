@@ -181,7 +181,7 @@ export function Preview({
         inert={!regular}
       >
         {regular ? (
-          <RegularPreview key={real || pending ? 'track' : 'example'} s={state} example={!real && !pending}
+          <RegularPreview key={real || pending ? s.session : 'example'} s={state} example={!real && !pending}
             start={real || pending ? time : samplePeriod + 8} liveTime={followPlayer || pending ? time : undefined}
             {...{ en, duration, running }} />
         ) : !stageReady ? <BusyIcon /> : <Folia

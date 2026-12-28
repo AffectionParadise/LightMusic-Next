@@ -116,6 +116,7 @@ export function positionLyrics(
   list.scrollTop = scroll
   if (voices.length > 1 || bands[0].wrapped || list.hasAttribute('data-vocal-stack'))
     arrangeVoices(list, voices, bands, clearance)
+  return visible
 }
 
 // 方向键仅在阅读器内导航，跳过隐藏占位和重复时间戳按钮。

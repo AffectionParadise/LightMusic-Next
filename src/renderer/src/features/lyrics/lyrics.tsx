@@ -78,7 +78,7 @@ export function Lyrics({
   const style = useMemo(() => regular ? regularStyle(look, s.prefs.fontSize) : undefined,
     [regular, look, s.prefs.fontSize])
   const ref = useRef<HTMLDivElement>(null)
-  const springs = useRef(new Set<Animation>())
+  const springs = useRef(new Map<Animation, number>())
   const pendingFocus = useRef(false)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
@@ -131,7 +131,7 @@ export function Lyrics({
     const player = media
     const running = springs.current
     const cancel = () => {
-      for (const a of running) a.cancel()
+      for (const a of running.keys()) a.cancel()
       running.clear()
     }
     let resume = 0
@@ -193,7 +193,15 @@ export function Lyrics({
   // 伴唱与译文即使字号相同，字重和宽度也可能不同。只缓存布局角色，不保留文字或节点。
   const metrics = useMemo(() => new Map<string, VoiceMetrics>(),
     [s.session, typeface, s.prefs.fontSize, look.secondary, look.weight, look.tracking, look.column])
-  const previousList = useRef<{ element: HTMLDivElement; session: number; anchor: number; offset: number }>(undefined)
+  // 仅按会改变行盒和锚点的值识别排版变化，忽略同值设置的异步副本。
+  const layout = useMemo(() => ({}), [
+    metrics, look.leading, look.secondaryGap, look.spacing, look.anchor, look.duetSpacing, look.duetAnchor,
+    look.spacious, look.compact, look.duet, s.prefs.lyricAlign, translation, romaji, furigana,
+    lyricReadingFirst, lyricHideOriginal
+  ])
+  const previousList = useRef<{
+    element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout
+  }>(undefined)
   const previousLeads = useRef<number[]>([])
   const entranceAge = useEffectEvent(() => frame.leads[0] === index
     ? missedEntrance(clock.read(), s.lines[index].time, media.playbackRate) : 0)
@@ -201,18 +209,21 @@ export function Lyrics({
     const el = ref.current
     const running = springs.current
     function stop() {
-      for (const a of running) a.cancel()
+      for (const a of running.keys()) a.cancel()
       running.clear()
     }
     const prior = previousList.current
     const fresh = prior?.element !== el
     const changed = fresh || prior?.session !== s.session
+    // 拉动滑块时直接跟随新位置。旧弹簧若继续叠加，会把同一乐句推到屏幕外。
+    const reflowing = prior && prior.layout !== layout
     // 两个声部间可能只有数毫秒的空档，继续沿用刚才的主唱计算交接停留。
     const previousLead = previousLeads.current[0] ?? prior?.anchor ?? -1
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     // 新曲附属歌词载入前可能只渲染空壳，首句真实歌词直接定位，即使会话已知。
-    previousList.current = el && synced ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset } : undefined
+    previousList.current = el && synced
+      ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset, layout } : undefined
     if (!el || reading || menu || !synced) {
       stop()
       if (el && changed) el.scrollTop = 0
@@ -236,8 +247,9 @@ export function Lyrics({
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     const wasStacked = el.hasAttribute('data-vocal-stack')
-    center()
-    const delta = el.scrollTop - previous
+    const visible = center()
+    const scroll = el.scrollTop
+    const delta = scroll - previous
     // 上方读取滚动位置已解析新样式，仅终止本次跳转触发的过渡，避免为了关闭动画再次计算所有屏外行。
     if (mark || el.dataset.seeking || (!preview && media.seeking)) {
       settleFocus(el)
@@ -246,6 +258,7 @@ export function Lyrics({
     if (mark) delete el.dataset.seeking
     if (
       jump ||
+      reflowing ||
       reduce ||
       !duration ||
       (studio && !s.playing) || (!preview && media.seeking) ||
@@ -255,11 +268,25 @@ export function Lyrics({
       Math.abs(delta) > el.clientHeight
     ) {
       stop()
-    } else if (Math.abs(delta) >= 1) {
+    } else if (Math.abs(delta) >= 1 && visible) {
+      // 密集字幕在上一段动画结束前就会换行。接续新主唱行的实际位移，避免多个延迟动画相加。
+      let travel = delta
+      for (const [animation, distance] of running) {
+        const effect = animation.effect as KeyframeEffect
+        if (effect.target === row) {
+          travel += distance * (1 - (effect.getComputedTiming().progress ?? 1))
+          break
+        }
+      }
+      stop()
+      // 窄预览也要给高亮行和上浮留出空间，保留原有的缓动与行间延迟。
+      const lower = Math.min(0, scroll - visible.top + 2)
+      const upper = Math.max(0, scroll + el.clientHeight - visible.bottom - 2)
+      travel = Math.max(lower, Math.min(travel, upper))
       // 每个移动图层只传两个端点，各行共用采样缓动曲线并叠加各自延迟。
       const easing = duet ? scrollEase.duet : look.smooth ? scrollEase.wide :
         handoff ? scrollEase.handoff : scrollEase.regular
-      const template = new KeyframeEffect(null, { translate: ['0 ' + delta + 'px', '0 0px'] },
+      const template = new KeyframeEffect(null, { translate: ['0 ' + travel + 'px', '0 0px'] },
         { duration, easing, composite: 'add', fill: 'backwards' })
       // 开始动画前测量两个视口的并集，各多留一行容纳弹簧位移和光晕。
       const top = Math.min(previous, el.scrollTop)
@@ -274,7 +301,7 @@ export function Lyrics({
       const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
         ? entranceAge() : 0
       const start = live ? (age ? performance.now() - age : document.timeline.currentTime) : null
-      for (let i = first; i <= end; i++) {
+      for (let i = first; travel && i <= end; i++) {
         const rank = (i - target) * Math.sign(delta) + 1
         const delay = duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
           (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
@@ -285,7 +312,7 @@ export function Lyrics({
         const animation = new Animation(effect, document.timeline)
         if (start == null) animation.play()
         else animation.startTime = start
-        running.add(animation)
+        running.set(animation, travel)
         animation.onfinish = () => running.delete(animation)
       }
     }
@@ -322,6 +349,7 @@ export function Lyrics({
     studio,
     answerDelay,
     look,
+    layout,
     reading,
     menu,
     synced,

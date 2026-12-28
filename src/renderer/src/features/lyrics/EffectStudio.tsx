@@ -289,7 +289,7 @@ export function EffectStudio(props: Props) {
       </div>
       <div className="fx-columns">
         <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady}
-          key={mode === 'normal' ? s.session : mode} />
+          key={mode} />
         <div className="fx-parameters" onFocusCapture={event => {
           // 矮窗口一次放不下预览和参数。聚焦查找或面板时让出整个可编辑区。
           if (mode === 'normal') event.currentTarget.scrollIntoView({ block: 'nearest' })

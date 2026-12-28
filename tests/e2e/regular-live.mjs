@@ -2,6 +2,7 @@ import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { checkWordStyles, probeSong, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
+import { verifyContinuity } from '../helpers/regular-continuity.mjs'
 import { verifyOverflow } from '../helpers/regular-overflow.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
@@ -24,11 +25,17 @@ function writeTimeline(path) {
   })
   writeFileSync(path, '<tt><body><div>' + rows.join('') + '</div></body></tt>')
 }
+const continuity = process.argv.includes('--continuity')
+assert.ok(!continuity || process.argv.includes('--fixture') && !overlay, 'Use --fixture --continuity')
 function fixture(directory) {
   const path = join(directory, '参数验证')
   writeTone(path + '.wav', 320, 120)
   writeTimeline(path + '.ttml')
-  return [path + '.wav']
+  if (!continuity) return [path + '.wav']
+  const second = join(directory, '连续切换')
+  writeTone(second + '.wav', 420, 120)
+  writeTimeline(second + '.ttml')
+  return [path + '.wav', second + '.wav']
 }
 const probe = process.argv.find(arg => arg.startsWith('--probe='))
 const trigger = process.argv.find(arg => arg.startsWith('--trigger='))
@@ -485,7 +492,9 @@ try {
   }
   const whole = process.argv.includes('--whole')
   const jumps = process.argv.includes('--jumps')
-  if (process.argv.includes('--extremes')) {
+  if (continuity) {
+    await verifyContinuity({ ...runner, waitForLyrics, close, load })
+  } else if (process.argv.includes('--extremes')) {
     await play(ids[0])
     await verifyOverflow({ w, app, set, load, open, close, seek, preview, player })
   } else if (probe) await withPlaybackLoad(() => probeSong(runner, Number(probe.slice(8))))
