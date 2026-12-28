@@ -12,7 +12,7 @@ import { mediaTitle } from '../tracks/mediaTitle'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
-import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { ChevronDown, MapPin, MessageSquareText } from 'lucide-react'
 import {
   commentAuthor,
@@ -46,14 +46,17 @@ function RichText({ text, runs, en }: { text: string; runs?: CommentRun[]; en: b
   const ref = useRef<HTMLDivElement>(null)
   const [long, canExpand] = useState(false)
   const [expanded, expand] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!
-    const resize = new ResizeObserver(() => {
+    const measure = () => {
       canExpand(el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 5 + 2)
-    })
+    }
+    // 首次绘制前给展开按钮留位，追加评论时不推走已定位的行。
+    measure()
+    const resize = new ResizeObserver(measure)
     resize.observe(el)
     return () => resize.disconnect()
-  }, [text])
+  }, [text, runs])
   return (
     <>
       <div ref={ref} className={'comment-text foldable-text' + (expanded ? ' expanded' : ' folded')}>

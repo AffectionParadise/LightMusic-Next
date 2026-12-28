@@ -303,9 +303,21 @@ try {
   await click('收藏', w.locator('.resource-song').first())
   await click('更多操作', w.locator('.resource-song').first())
   await menuCount('歌曲评论', '31')
+  // 记录长评论第一次有尺寸的那一帧，避免展开按钮稍后插入并推走下面的行。
+  const firstFrame = w.waitForFunction(() => {
+    const text = [...document.querySelectorAll('.comment-row .comment-text')].find(
+      (el) => el.textContent.includes('第一次听这首歌是在一个雨天')
+    )
+    if (!text?.clientHeight) return false
+    return {
+      overflow: text.scrollHeight > text.clientHeight + 2,
+      toggle: text.nextElementSibling?.matches('.comment-expand[aria-expanded=false]') ?? false
+    }
+  })
   await w.getByRole('menuitem', { name: '歌曲评论' }).click()
   const panel = w.getByRole('dialog', { name: '评论' })
   await panel.getByText('新评1').waitFor()
+  assert.deepEqual(await (await firstFrame).jsonValue(), { overflow: true, toggle: true })
   assert.match(await panel.innerText(), /杭州/)
   assert.match(await panel.innerText(), /31/)
   const times = panel.locator('time')
@@ -422,6 +434,7 @@ try {
     return fits
   }), 'A tall inherited line box must not shift or clip the avatar initial')
   const broken = panel.locator('.comment-row').filter({ hasText: '新评1' }).first()
+  await broken.scrollIntoViewIfNeeded()
   await broken.locator('div.comment-avatar').waitFor()
   assert.equal(await broken.locator('.comment-avatar').innerText(), '城')
   console.log('PASS avatar preview, QQ GIF, keyboard, focus, scroll, missing and broken avatars')
