@@ -530,6 +530,13 @@ export type State = {
     author: string
     description: string
     qualities: Record<string, string[]>
+    extension?: {
+      format: 'MusicFree' | 'Ceru v2' | 'Ceru v3' | 'Baka V2' | 'MyGo'
+      identity: string
+      resolver: boolean
+      search: boolean
+      qualities: string[]
+    }
     selected: boolean
     enabled: boolean
   }[]
@@ -677,7 +684,7 @@ export type Clock = { session: number; time: number; duration: number; bins: num
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxCommand =
   | { type: 'lxSelect' | 'lxDelete' | 'lxVerify'; id: string }
-  | { type: 'lxRemove' | 'lxToggle' }
+  | { type: 'lxRemove' | 'lxToggle' | 'lxCancel' }
   | { type: 'lxImport'; feedback?: boolean; activate?: boolean }
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }

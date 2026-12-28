@@ -1,4 +1,4 @@
-# 歌词、音质与 LX 音源 · Lyrics, quality and LX sources
+# 歌词、音质与音源配置 · Lyrics, quality and source configuration
 
 [文档中心](../README.md) · [播放与下载](playback.md) · [设置](settings.md)
 
@@ -158,11 +158,15 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 
 ## LX 自定义音源
 
-[查看脚本与平台逐项验证记录](../reports/lx-source-audit.md)
+[多格式导入实测](../reports/source-packages.md) · [LX 脚本与平台逐项验证记录](../reports/lx-source-audit.md)
 
-1. 在「设置 → 音源 → LX 音源」选择「导入文件」，可多选本地 UTF-8 JS 脚本，或选择本应用导出的 JSON 备份。也可通过「链接导入」粘贴 HTTPS 原始脚本直链。只导入可信脚本，单个脚本限制 1 MiB，整库限制 64 MiB。导入时脚本会执行初始化，关闭自动启用后也会校验。校验失败的文件会单独列出，其他有效脚本仍然保存。若脚本依赖原文校验，请保留原始换行符。
-2. 默认启用最后一个有效音源。关闭「导入后启用最后一个有效音源」可保留当前选择。按名称、作者或平台搜索，展开详情可查看脚本声明的音质、重新校验、导出原始 JS 或移除。仅有一个音源可以启用，切换后当前在线歌曲从原进度重新取流。移除启用中的音源将恢复内置解析。「导出全部」将所有脚本保存到一个 JSON 文件，重新导入时会再次校验并去重。备份可能含有脚本内的私密信息，请妥善保管。
-3. 支持 [LX 桌面端脚本协议](https://lxmusic.toside.cn/desktop/custom-source) 的 `inited`、`request`、`musicUrl`、`lx.utils.crypto.md5` 及部分缓冲区工具。已映射网易云 wy、QQ 音乐 tx、酷狗 kg、酷我 kw 和咪咕 mg。按声明的音质匹配 128k、320k、flac、flac24bit。脚本无法解析时回退内置音源。下载、本地文件和视频继续走原有路径。
+从主窗口右上角「主菜单 → 音源配置」或「设置 → 音源 → 音源配置 → 配置」打开同一弹窗。主题和频谱仍可在各自的设置中调整。
+
+选择「链接导入」可填入[声库](https://hebijunge.github.io/musicfree-plugins/)的 MusicFree、LX、澜音 Ceru v2 / v3、Baka V2 或 MyGo 链接。选择预设只会填入地址并切换为「仅导入」。核对后再提交。订阅按导入当时的清单读取，需要更新时重新导入。
+
+1. 「导入文件」支持多选 UTF-8 JS、订阅 JSON、离线 ZIP 和轻音备份。链接也支持公网 HTTPS 直链。只导入可信脚本，校验时会在隔离环境执行初始化。单个脚本限 5 MiB，ZIP 限 16 MiB，音源库限 256 项、64 MiB。失败项会列出原因，其余有效脚本会保存。导入过程中点「取消导入」可放弃本批更改。
+2. 按名称、协议或平台搜索。可启用项会显示匹配的内置平台，具体播放取决于插件、授权和服务状态。「仅管理」表示已识别插件，但没有匹配的播放接口或曲目编号，可查看详情、重新校验、导出或移除。勾选「导入后启用最后一个兼容音源」会切换解析，关闭可保留当前选择。同时只能启用一项。移除或停用后会恢复内置解析。「导出全部」只保存脚本和显示名称，不包含启用状态。恢复时重新校验并按脚本内容去重。
+3. 支持 [LX 桌面端脚本协议](https://lxmusic.toside.cn/desktop/custom-source) 的 `inited`、`request`、`musicUrl`、`lx.utils.crypto.md5` 及部分缓冲区工具。已映射网易云 wy、QQ 音乐 tx、酷狗 kg、酷我 kw、咪咕 mg 和汽水音乐 qs。按声明的音质匹配 128k、320k、flac、flac24bit。脚本无法解析时回退内置音源。下载、本地文件和视频继续走原有路径。
 4. 脚本在隔离 Worker 中运行。匹配的在线歌曲名称、歌手、专辑、平台编号等会提供给脚本。脚本下载和初始化仅允许使用公网域名的 HTTPS 服务。播放解析和音频流支持公网域名或公网 IPv4，使用 HTTP 80 或 HTTPS 443。HTTP 流量未加密，请留意歌曲信息泄露和内容被篡改的风险。脚本可使用 GET、HEAD、POST 和有限请求头。若解析失败，播放器会尝试内置音源。在「音频信息 → 播放与输出 → LX 解析」可查看本次实际使用的脚本或回退状态。依赖私网、Node.js、其他加密辅助函数、更新接口或 `local` 扩展的脚本可能不兼容。仓库不附带第三方音源。
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
 
@@ -216,8 +220,10 @@ Open **More actions → Track details → Switch source**. The player samples al
 
 Each recording defaults to its highest verified tier. Choose another tier before switching, or use the [quality badge](../screenshots/quick-quality.png) on the bottom bar to switch the current recording without searching other providers. You can also pick a tier when switching back to the original. This choice applies to the current playback only. A provider may deliver a lower tier. The top card shows the actual stream. The player buffers the new recording in silence, aligns the playheads and crossfades. Failed or cancelled switches leave playback unchanged. Switching while paused keeps playback paused. Download permissions are unchanged.
 
-**LX playback.** In **Settings → Sources → LX sources**, import trusted UTF-8 JS files (up to 1 MiB each), a direct HTTPS link, or a JSON backup from this player. Scripts run on import, including when automatic activation is off. Valid scripts are saved independently. By default the last valid script is enabled. Search by name, author or platform, then expand a source to verify its capabilities, export the original script or remove it. Export all saves a private JSON backup. Importing a backup validates the scripts again. Removing the active script disables LX until another source is enabled.
+**Source configuration.** Open the main menu or go to **Settings → Sources → Source configuration → Configure**. A preset fills the URL and selects **Import only**. Confirm to read the current MusicFree, LX, Ceru v2 / v3, Baka V2 or MyGo package. Import again to refresh. You can also import trusted JS files (5 MiB each), ZIP archives (16 MiB each), JSON subscriptions and LightMusic backups. The library holds up to 256 scripts and 64 MiB. Scripts initialize during import. Cancelling discards the batch.
 
-The [LX desktop interface](https://lxmusic.toside.cn/desktop/custom-source) subset covers `inited`, `request`, `musicUrl`, `lx.utils.crypto.md5` and basic buffer helpers for wy, tx, kg, kw and mg. The player chooses among the declared 128k, 320k, flac and flac24bit tiers. Failed resolution falls back to built-in playback. Local tracks, videos and downloads keep their existing paths.
+Filter the library by compatibility, platform or name. **Manage only** entries can be inspected, verified, exported and removed. Enabling a compatible resolver still depends on platform access and the services it uses. Removing or disabling it restores built-in resolution. **Export all** saves scripts and names in a private JSON backup. Import validates them again and merges duplicates.
+
+The [LX desktop interface](https://lxmusic.toside.cn/desktop/custom-source) subset covers `inited`, `request`, `musicUrl`, `lx.utils.crypto.md5` and basic buffer helpers for wy, tx, kg, kw, mg and qs. The player chooses among the declared 128k, 320k, flac and flac24bit tiers. Failed resolution falls back to built-in playback. Local tracks, videos and downloads keep their existing paths.
 
 A sandboxed worker receives matching online track details and platform IDs. Script downloads and initialization require public HTTPS domains. Playback requests and audio streams support public domains and public IPv4 addresses on HTTP port 80 or HTTPS port 443. HTTP traffic is unencrypted and may expose track information or be modified in transit. The request bridge supports GET, HEAD and POST with limited headers. On resolution failure the player tries built-in sources. Check **Track information → Playback and output → LX resolution** for the actual source or fallback status. Scripts requiring private hosts, Node.js, additional crypto helpers, update APIs or the LX `local` extension may be incompatible. Keep the profile’s `lx-source.json` private because scripts can contain credentials.

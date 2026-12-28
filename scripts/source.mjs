@@ -202,6 +202,7 @@ const entries = [
   'docs/parity/java-audit.md',
   'docs/reports/quality-verification.md',
   'docs/reports/lx-source-audit.md',
+  'docs/reports/source-packages.md',
   'docs/planning/product-roadmap.md',
   'docs/planning/quick-start.md',
   'docs/planning/quick-start.html',

@@ -50,7 +50,7 @@ globalThis.onmessage = async ({ data }) => {
         }
       }
       // 通过函数作用域隔离脚本声明和桥接层。
-      await new Function(data.meta.rawScript)()
+      await globalThis.registerSource(data.meta.rawScript, globalThis.lx)
     } else if (data.kind === 'reply') {
       const cb = pending.get(data.id)
       pending.delete(data.id)

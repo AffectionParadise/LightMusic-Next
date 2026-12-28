@@ -10,7 +10,7 @@ import type { Local } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
 import { checkCatalogue, checkMediaPath } from '../media/mediaSources'
 
-export const providers: Record<string, string> = { NC: 'wy', QQ: 'tx', KG: 'kg', KW: 'kw', MG: 'mg' }
+export const providers: Record<string, string> = { NC: 'wy', QQ: 'tx', KG: 'kg', KW: 'kw', MG: 'mg', QS: 'qs' }
 const tiers = ['128k', '320k', 'flac', 'flac24bit']
 export const supported = z.record(
   z.string(),
@@ -21,7 +21,7 @@ export const supported = z.record(
   })
 )
 export function capabilities(value: unknown) {
-  // 无关扩展（如本地歌词提供方）结构可能不同，仅校验可请求的五种来源。
+  // 无关扩展（如本地歌词提供方）结构可能不同，仅校验可请求的来源。
   const raw = z.record(z.string(), z.unknown()).parse(value)
   const sources: Record<string, string[]> = {}
   for (const key of Object.values(providers)) {
@@ -215,15 +215,17 @@ export class LxImportError extends Error {
       | 'script'
       | 'timeout'
       | 'providers'
-      | 'storage',
+      | 'storage'
+      | 'checksum'
+      | 'subscription',
     readonly status?: number
   ) {
     super(code)
   }
 }
 
-async function readLimited(res: import('node:http').IncomingMessage, method = 'GET') {
-  if (method !== 'HEAD' && Number(res.headers['content-length']) > lxMaxBytes) {
+async function readLimited(res: import('node:http').IncomingMessage, method = 'GET', max = lxMaxBytes) {
+  if (method !== 'HEAD' && Number(res.headers['content-length']) > max) {
     res.destroy()
     throw new LxImportError('size')
   }
@@ -231,7 +233,7 @@ async function readLimited(res: import('node:http').IncomingMessage, method = 'G
   let size = 0
   for await (const chunk of res) {
     size += chunk.length
-    if (size > lxMaxBytes) throw new LxImportError('size')
+    if (size > max) throw new LxImportError('size')
     chunks.push(chunk)
   }
   return Buffer.concat(chunks)
@@ -248,11 +250,13 @@ export function lxScriptUrl(input: string) {
   }
 }
 
-export async function downloadLxScript(input: string, signal: AbortSignal) {
+export async function downloadLxScript(input: string, signal: AbortSignal, max = lxMaxBytes) {
   let url = lxScriptUrl(input)
   for (let hop = 0; hop < 4; hop++) {
     const res = await open(url, signal, 'GET', {
-      Accept: 'application/javascript, text/javascript, text/plain, */*',
+      Accept: url.hostname === 'api.github.com' && url.pathname.includes('/contents/')
+        ? 'application/vnd.github.raw+json'
+        : 'application/javascript, text/javascript, text/plain, */*',
       'Accept-Encoding': 'identity',
       'User-Agent': 'LightMusic'
     })
@@ -270,7 +274,7 @@ export async function downloadLxScript(input: string, signal: AbortSignal) {
       res.destroy()
       throw new LxImportError('html')
     }
-    return { bytes: await readLimited(res), name: url.pathname.split('/').pop() || 'source.js' }
+    return { bytes: await readLimited(res, 'GET', max), name: url.pathname.split('/').pop() || 'source.js' }
   }
   throw new LxImportError('download')
 }

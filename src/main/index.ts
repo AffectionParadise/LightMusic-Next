@@ -3786,6 +3786,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (s.prefs.lyricFont === 'file:' + c.id) s.prefs.lyricFont = 'inherit'
         break
       }
+      case 'lxCancel':
       case 'lxExport':
         return configureLx(c, main, profile, s)
       case 'lxVerify':

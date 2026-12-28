@@ -103,6 +103,7 @@ import { ScratchHandle } from './features/library/ScratchHandle'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
 import { SourceLoginDialog } from './features/settings/SourceAccounts'
+import { SourceConfigDialog } from './features/settings/SourceConfigDialog'
 import { DonationDialog } from './features/settings/DonationDialog'
 import { Options } from './features/settings/Options'
 import { CommandPalette } from './features/commands/CommandPalette'
@@ -1320,16 +1321,13 @@ export function App() {
                 click={() => send({type:'mainClickThrough',enabled:true})}>
                 {cn('主窗口点击穿透', 'Main window click-through')}
               </Choice>
-              <Choice icon="spectrum" click={() => open('spectrum')}>
-                {cn('频谱设置', 'Spectrum settings')}
-              </Choice>
-              <Choice icon="palette" click={() => open('theme')}>
-                {cn('主题与配色', 'Themes')}
-              </Choice>
               <hr />
               <div className="menu-heading">{cn('应用与帮助', 'App and help')}</div>
               <Choice icon="settings" click={() => open('settings')}>
                 {cn('设置', 'Settings')}
+              </Choice>
+              <Choice icon="sourceConfig" click={() => open('sourceConfig')}>
+                {cn('音源配置', 'Source configuration')}
               </Choice>
               <Choice icon="users" click={() => open('settings:sources')}>
                 {cn('音源账号', 'Music accounts')}
@@ -1565,6 +1563,8 @@ export function App() {
             send={send}
             close={() => open('')}
           />
+        ) : panel === 'sourceConfig' ? (
+          <SourceConfigDialog s={s} en={en} close={() => open('')} />
         ) : panel === 'sourceLogin' ? (
           <SourceLoginDialog en={en} close={() => open('')} />
         ) : panel === 'homeLibrary' ? (

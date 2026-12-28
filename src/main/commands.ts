@@ -228,6 +228,7 @@ export const commandSchema = z.union([
       id: z.string().regex(/^[a-f0-9]{64}$/)
     })
     .strict(),
+  z.object({ type: z.literal('lxCancel') }).strict(),
   z
     .object({
       type: z.literal('lxImportUrl'),

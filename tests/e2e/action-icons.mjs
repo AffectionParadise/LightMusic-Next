@@ -41,12 +41,14 @@ try {
     ['家庭媒体库', 'homeLibrary'],
     ['播客订阅', 'podcast'],
     ['添加文件夹', 'addFolder'],
-    ['频谱设置', 'spectrum'],
+    ['音源配置', 'sourceConfig'],
     ['捐赠', 'donate'],
     ['检查更新', 'updateApp']
   ]) {
     await verifyIcon('menuitem', label, glyph)
   }
+  for (const name of ['频谱设置', '主题与配色'])
+    assert.equal(await w.getByRole('menuitem', { name, exact: true }).count(), 0)
   await w.keyboard.press('Escape')
   for (const showTabText of [true, false]) {
     await w.evaluate((showTabText) => window.light.send({ type: 'settings', patch: { showTabText } }), showTabText)

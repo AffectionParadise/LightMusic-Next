@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { Prefs, State } from '../../../../shared/model'
 import { installedSources } from '../../../../shared/sources'
 import { SourcePicker } from '../catalogue/SearchPanel'
-import { lxFields, LxSourceSettings } from './LxSourceSettings'
+import { lxFields } from './LxSourceSettings'
+import { SourceConfigEntry } from './SourceConfigDialog'
 import { SettingExplanation } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
 import './sources.css'
@@ -29,11 +30,11 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
       body: <SourceAccounts en={en} />
     },
     {
-      title: cn('LX 音源', 'LX sources'),
+      title: cn('音源配置', 'Source configuration'),
       keywords:
-        '脚本 导入与使用 导出 管理 启用 备份 自定义 链接 直链 切换 校验 内置解析 音源库 JS JSON URL HTTPS import and use export script backup resolver LX',
+        '脚本 订阅 导入与使用 导出 管理 启用 备份 自定义 链接 直链 切换 校验 内置解析 音源库 JS JSON ZIP URL HTTPS import and use export script backup resolver LX 洛雪 MusicFree 澜音 CeruMusic Baka MyGo',
       entries: [lx.files, lx.link, lx.activate, ...(s.lxSources?.length ? [lx.backup] : [])],
-      body: <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
+      body: <SourceConfigEntry s={s} en={en} />
     },
     {
       title: cn('搜索来源', 'Search source'),
@@ -60,7 +61,7 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
           <p className="pref-note">
             <DisclosureLabel
               expanded={p.rememberSources}
-              more={cn('默认来源用于搜索，LX 脚本用于获取播放地址。', 'Search uses this default. LX scripts resolve playback URLs.')}
+              more={cn('此设置用于搜索，播放解析可在「音源配置」中调整。', 'This default is for search. Manage playback in Source configuration.')}
               less={cn('各分类优先使用上次选择的音源。', 'Each section uses its last selection when available.')}
             />
           </p>

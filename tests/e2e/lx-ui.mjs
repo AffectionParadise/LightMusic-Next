@@ -309,8 +309,13 @@ try {
   await w.waitForTimeout(500)
   await screenshot('about.png')
   await w.locator('.pref-grid nav').getByText('音源', { exact: true }).click()
+  const entry = w.locator('.source-config-entry')
+  await entry.click()
   await w.locator('.lx-current').waitFor()
   await screenshot('lx.png')
+  await w.keyboard.press('Escape')
+  await w.locator('.source-config-dialog').waitFor({ state: 'hidden' })
+  assert.ok(await entry.evaluate(el => document.activeElement === el))
   await send('lxToggle')
   assert.equal((await state()).lxSource.enabled, false)
   await app.close()
@@ -386,9 +391,9 @@ try {
     }
     syncBuiltinESMExports()
   }, fixture)
-  await click('设置')
-  await w.locator('.pref-grid nav').getByText('音源', { exact: true }).click()
-  const panel = w.locator('.lx-panel')
+  await click('主菜单')
+  await w.getByRole('menuitem', { name: '音源配置' }).click()
+  const panel = w.locator('.source-config-dialog .lx-panel')
   await panel.getByRole('button', { name: '链接导入' }).click()
   const field = panel.getByRole('textbox', { name: '音源链接' })
   const submit = panel.getByRole('button', { name: '导入并启用' })
@@ -421,7 +426,7 @@ try {
   assert.equal(await panel.locator('.lx-choose[aria-pressed="true"]').count(), 0)
   await panel.locator('.lx-current button').click()
   await panel.locator('.lx-current[data-active="true"]').waitFor()
-  await w.locator('.pref-page').evaluate((el) => el.scrollTo(0, 0))
+  await w.locator('.source-config-dialog .body').evaluate((el) => el.scrollTo(0, 0))
   await screenshot('sources-library.png')
   const search = panel.getByRole('textbox', { name: '搜索音源' })
   await search.fill('酷我')
@@ -436,7 +441,7 @@ try {
   await panel.getByRole('button', { name: '重新校验' }).click()
   await panel
     .locator('.lx-message')
-    .filter({ hasText: /初始化成功/ })
+    .filter({ hasText: /已重新初始化/ })
     .waitFor()
   const exportFile = join(dir, 'export.js')
   const backup = join(dir, 'sources.json')
@@ -507,6 +512,48 @@ try {
   await send('lxRemove')
   assert.equal((await state()).lxSource, undefined)
   assert.ok(!existsSync(join(profile, 'lx-source.json')))
+  // 用最小的本地注册样本检查协议隔离，不请求任何歌曲。
+  const scripts = [
+    "module.exports={name:'Example',platform:'qq',getMediaSource(){}}",
+    ...[2, 3].map(v => `exports.manifest={name:'Example',manifestVersion:${v},provides:{providers:[{id:'ceru.qq'}]}}
+      exports.activate=ctx=>ctx.providers.register('ceru.qq',{tracks:{resolve(){}}})`),
+    "module.exports={manifest:{name:'Example',apiVersion:2,kind:'provider',sourceId:'demo.v1'},handlers:{search(){}}}",
+    'export async function stream(){} export async function search(){}'
+  ]
+  const filePaths = scripts.map((s, i) => {
+    const path = join(dir, 'source-' + i + '.js')
+    writeFileSync(path, s)
+    return path
+  })
+  await app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ filePaths, canceled: false })
+  }, filePaths)
+  await w.evaluate(() => window.light.send({ type: 'lxImport', activate: false }))
+  const plugins = (await state()).lxSources
+  assert.deepEqual(plugins.map(x => x.extension.format), ['MusicFree', 'Ceru v2', 'Ceru v3', 'Baka V2', 'MyGo'])
+  assert.deepEqual(plugins.map(x => x.providers), [['tx'], ['tx'], ['tx'], [], []])
+  assert.ok(plugins.every(x => !x.enabled))
+  await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), plugins[1].id)
+  for (const { id } of plugins.slice(3)) {
+    assert.match(await w.evaluate(id => window.light.send({ type: 'lxSelect', id }), id), /原播放器/)
+    assert.equal((await state()).lxSources.find(x => x.enabled).id, plugins[1].id)
+  }
+  // 中途关窗必须取消当前批次，下一次校验不受旧任务阻塞。
+  const hanging = join(dir, 'hang.js')
+  writeFileSync(hanging, 'void 0')
+  await app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ filePaths, canceled: false })
+  }, [goodFile, hanging])
+  const beforeClose = (await state()).lxSources
+  await click('主菜单')
+  await w.getByRole('menuitem', { name: '音源配置' }).click()
+  await click('导入文件')
+  await w.getByRole('button', { name: '取消导入' }).waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.source-config-dialog').waitFor({ state: 'hidden' })
+  assert.deepEqual((await state()).lxSources, beforeClose)
+  assert.equal(await w.evaluate(id => window.light.send({ type: 'lxVerify', id }), plugins[0].id), '')
+  console.log('PASS MusicFree, Ceru v2/v3, Baka V2 and MyGo registration and provider isolation')
   console.log(
     'PASS LX file and URL import, MD5, concurrent mirrors, isolation, blocked local network, disable, restore, invalid replacement, timeout, removal and About'
   )

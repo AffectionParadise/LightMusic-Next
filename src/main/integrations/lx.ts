@@ -10,8 +10,6 @@ import type { Local, State, LxCommand, LxPlayback } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
 import {
   capabilities,
-  downloadLxScript,
-  lxMaxBytes,
   LxImportError,
   lxAudio,
   lxRequest,
@@ -20,9 +18,37 @@ import {
 } from '../../services/integrations/lx'
 import md5 from 'blueimp-md5/js/md5.js?raw'
 import bootstrap from '../lxWorker.js?raw'
+import adapters from '../sourceWorker.js?raw'
+import {
+  libraryLimit as limit, scriptLimit, sourceArchive, sourceJobs, sourceLink,
+  type SourceFile as Input, type SourceJob as Job
+} from '../../services/integrations/sourcePackages'
 
 // 在工作线程内运行随附的 UMD 实现，不提供 Node 桥接。
-const worker = md5 + '\n;\n' + bootstrap
+const worker = [md5, adapters, bootstrap].join('\n;\n')
+const extension = z.object({
+  format: z.enum(['MusicFree', 'Ceru v2', 'Ceru v3', 'Baka V2', 'MyGo']),
+  identity: z.string().min(1).max(150), name: z.string().min(1).max(100),
+  version: z.string().max(40), author: z.string().max(100), description: z.string().max(512),
+  search: z.boolean(), resolver: z.boolean(), qualities: z.array(z.string().max(32)).max(20)
+}).refine(v => v.search || v.resolver)
+
+function mappedProviders(v: z.infer<typeof extension>) {
+  // 仅用注册的平台键映射，标题和文件名都不参与播放路由。
+  const ids: Record<string, string> = {
+    netease: 'wy', qq: 'tx', kugou: 'kg', kuwo: 'kw', migu: 'mg', qishui: 'qs'
+  }
+  const key = v.identity.toLowerCase().replace(/^ceru\./, '').replace(/\.v\d+$/, '')
+  // MyGo 等聚合插件使用自己的曲目编号，不能从内置平台编号推断。
+  const names = Object.hasOwn(ids, key) ? [ids[key]] : []
+  if (!v.resolver || !names.length) return {}
+  const aliases: Record<string, string> = {
+    standard: '128k', high: '320k', lossless: 'flac', super: 'flac24bit', hires: 'flac24bit'
+  }
+  const tiers = new Set(v.qualities.map(q => aliases[q] || q))
+  const levels = ['128k', '320k', 'flac', 'flac24bit'].filter(q => tiers.has(q))
+  return Object.fromEntries(names.map(n => [n, levels.length ? levels : ['128k']]))
+}
 
 const metadata = z.object({
   name: z.string().min(1).max(100),
@@ -30,7 +56,8 @@ const metadata = z.object({
   author: z.string().max(100),
   description: z.string().max(512),
   homepage: z.string().max(512),
-  rawScript: z.string().min(1).max(lxMaxBytes)
+  rawScript: z.string().min(1).max(scriptLimit),
+  extension: extension.optional()
 })
 const stored = z.object({
   meta: metadata,
@@ -42,10 +69,15 @@ type Script = z.infer<typeof stored>
 let list: Script[] = []
 let current: Script | undefined
 let damaged = false
-const limit = 64 * 1024 * 1024
-const id = (v: Script) => createHash('sha256').update(v.meta.rawScript).digest('hex')
+const hashes = new WeakMap<Script['meta'], string>()
+function id(v: Script) {
+  const value = hashes.get(v.meta) || createHash('sha256').update(v.meta.rawScript).digest('hex')
+  hashes.set(v.meta, value)
+  return value
+}
 const recent = new WeakMap<Local, Map<AudioLevel, { script: Script; url: string; until: number }>>()
 const message = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('extension'), details: extension }),
   z.object({ kind: z.literal('ready'), sources: z.unknown(), registered: z.literal(true) }),
   z.object({
     kind: z.literal('http'),
@@ -127,9 +159,10 @@ async function invoke(
             return web.executeJavaScript('window.lxReply(' + JSON.stringify(reply) + ')')
           })
           .catch(stop)
-      } else if (m.kind === 'ready' && !initialized) {
-        const sources = capabilities(m.sources)
-        if (!query) return { sources }
+      } else if ((m.kind === 'ready' || m.kind === 'extension') && !initialized) {
+        const details = m.kind === 'extension' ? m.details : undefined
+        const sources = m.kind === 'ready' ? capabilities(m.sources) : mappedProviders(m.details)
+        if (!query) return { sources, details }
         if (!sources[query.source]?.includes(query.info.type)) throw Error('Unsupported quality')
         initialized = true
         payload = { kind: 'resolve', query }
@@ -193,7 +226,12 @@ function summary(s: State) {
     selected: x === current,
     author: x.meta.author,
     description: x.meta.description,
-    qualities: x.sources
+    qualities: x.sources,
+    extension: x.meta.extension && {
+      format: x.meta.extension.format, identity: x.meta.extension.identity,
+      resolver: x.meta.extension.resolver, search: x.meta.extension.search,
+      qualities: x.meta.extension.qualities
+    }
   }))
 }
 export async function restoreLx(profile: string, s: State) {
@@ -219,7 +257,7 @@ export async function restoreLx(profile: string, s: State) {
 }
 
 function parseScript(bytes: Buffer, name: string) {
-  if (bytes.length > lxMaxBytes) throw new LxImportError('size')
+  if (bytes.length > scriptLimit) throw new LxImportError('size')
   const rawScript = new TextDecoder('utf8', { fatal: true }).decode(bytes)
   if (/^\s*</.test(rawScript)) throw new LxImportError('html')
   if (!rawScript.trim() || rawScript.includes('\0')) throw new LxImportError('format')
@@ -250,7 +288,7 @@ const backup = z.object({
         text: z
           .string()
           .min(1)
-          .max(lxMaxBytes + 1)
+          .max(scriptLimit + 1)
       })
     )
     .min(1)
@@ -278,33 +316,70 @@ async function exportScripts(main: BrowserWindow, key?: string, feedback?: boole
   await writeFile(filePath, data, { mode: 0o600 })
   return feedback ? JSON.stringify({ saved: single ? 1 : list.length }) : ''
 }
-type Input = { name: string; bytes: Buffer }
-type Job = { label: string; load: () => Promise<Input[]> }
 async function pickScript(main: BrowserWindow): Promise<Job[]> {
   const { filePaths, canceled } = await dialog.showOpenDialog(main, {
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'LX Music', extensions: ['js', 'json'] }]
+    filters: [{ name: 'LightMusic', extensions: ['js', 'json', 'zip'] }]
   })
   if (canceled) return []
   return filePaths.map((path) => ({
     label: basename(path),
     load: async () => {
       const info = await stat(path)
-      if (!info.isFile()) throw new LxImportError('format')
-      if (/\.json$/i.test(path)) {
-        if (info.size > limit) throw new LxImportError('size')
-        try {
-          const data = backup.parse(JSON.parse(await readFile(path, 'utf8')))
-          return data.scripts.map((x) => ({ name: x.name, bytes: Buffer.from(x.text) }))
-        } catch {
-          throw new LxImportError('format')
-        }
-      }
-      if (!/\.js$/i.test(path)) throw new LxImportError('format')
-      if (info.size > lxMaxBytes) throw new LxImportError('size')
+      if (!info.isFile() || !/\.(?:js|json|zip)$/i.test(path)) throw new LxImportError('format')
+      if (info.size > (/\.js$/i.test(path) ? scriptLimit : limit)) throw new LxImportError('size')
       return [{ bytes: await readFile(path), name: basename(path) }]
     }
   }))
+}
+
+type Batch = { label: string; inputs?: Input[]; error?: unknown }
+async function* batches(jobs: Job[], signal: AbortSignal): AsyncGenerator<Batch> {
+  let count = 0
+  for (const job of jobs) {
+    signal.throwIfAborted()
+    try {
+      const [file] = await job.load()
+      if (/\.zip$/i.test(file.name) || file.bytes.subarray(0, 4).toString('hex') === '504b0304') {
+        const inputs = sourceArchive(file.bytes)
+        count += inputs.length
+        if (count > 256) throw new LxImportError('size')
+        yield { label: job.label, inputs }
+      } else if (/\.json$/i.test(file.name) || /^\s*\{\s*"/.test(file.bytes.subarray(0, 100).toString())) {
+        let doc: unknown
+        try {
+          doc = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(file.bytes))
+        } catch {
+          throw new LxImportError('format')
+        }
+        const copy = backup.safeParse(doc)
+        if (copy.success) {
+          count += copy.data.scripts.length
+          if (count > 256) throw new LxImportError('size')
+          yield { label: job.label, inputs: copy.data.scripts.map(x => ({ name: x.name, bytes: Buffer.from(x.text) })) }
+          continue
+        }
+        const items = sourceJobs(doc, signal)
+        count += items.length
+        if (count > 256) throw new LxImportError('size')
+        // 网络并发有界，校验和激活严格遵循清单顺序。
+        for (let i = 0; i < items.length; i += 4) {
+          signal.throwIfAborted()
+          const chunk = items.slice(i, i + 4)
+          const results = await Promise.allSettled(chunk.map(item => item.load()))
+          for (const [j, item] of results.entries()) {
+            const label = chunk[j].label
+            yield item.status === 'fulfilled' ? { label, inputs: item.value } : { label, error: item.reason }
+          }
+        }
+      } else {
+        if (++count > 256) throw new LxImportError('size')
+        yield { label: job.label, inputs: [file] }
+      }
+    } catch (error) {
+      yield { label: job.label, error }
+    }
+  }
 }
 
 const failures = {
@@ -317,14 +392,16 @@ const failures = {
     'Cannot reach the source server during initialization. Check your connection or retry later.'
   ],
   download: ['脚本下载失败，请检查链接和网络。', 'Download failed. Check the link and connection.'],
-  size: ['单个脚本上限为 1 MiB，备份上限为 64 MiB。', 'Limit of 1 MiB per script or 64 MiB per backup.'],
+  size: ['单脚本限 5 MiB，离线包限 16 MiB，音源库限 256 项、64 MiB。', 'Limits: 5 MiB per script, 16 MiB per ZIP, 256 entries and 64 MiB in total.'],
+  checksum: ['文件与清单中的 SHA-256 不符，已拒绝导入。', 'SHA-256 mismatch. File rejected.'],
+  subscription: ['无法识别订阅清单或插件地址。', 'Unrecognized subscription or plugin location.'],
   html: [
     '收到的是网页，请使用 JS 文件直链或下载原始脚本。',
     'Received a web page. Use the raw JavaScript link or save the original script.'
   ],
   format: [
-    '请选择 UTF-8 编码的 JS 脚本或本应用导出的 JSON 备份。',
-    'Choose a UTF-8 JS file or a JSON backup exported by this app.'
+    '请选择 UTF-8 脚本、JSON 清单、轻音备份或 ZIP 离线包。',
+    'Choose a UTF-8 script, JSON subscription, LightMusic backup or ZIP archive.'
   ],
   script: [
     '脚本初始化失败，请检查脚本版本、完整性和网络。',
@@ -344,20 +421,33 @@ const failures = {
   ]
 }
 
+let importing: AbortController | undefined
 async function initialize(meta: Script['meta']) {
-  const deadline = AbortSignal.timeout(6500)
-  const { sources } = await invoke(meta, deadline).catch((error) => {
+  const timer = AbortSignal.timeout(6500)
+  const deadline = importing ? AbortSignal.any([importing.signal, timer]) : timer
+  const { sources, details } = await invoke(meta, deadline).catch((error) => {
     if (deadline.aborted) throw new LxImportError('timeout')
     throw error
   })
   if (!sources) throw new LxImportError('providers')
+  if (details) {
+    meta.extension = details
+    meta.name = details.format === 'MyGo' && meta.name.startsWith('MyGo · ') ? meta.name : details.name
+    meta.version = details.version || meta.version
+    meta.author = details.author || meta.author
+    meta.description = details.description || meta.description
+  }
   return sources
 }
 let configuring = false
 export async function configureLx(command: LxCommand, main: BrowserWindow, profile: string, s: State) {
   const file = join(profile, 'lx-source.json')
   const en = s.prefs.language === 'en'
-  if (configuring) return en ? 'An LX operation is in progress.' : '正在处理 LX 音源，请稍候'
+  if (command.type === 'lxCancel') {
+    importing?.abort()
+    return ''
+  }
+  if (configuring) return en ? 'A source operation is in progress.' : '正在处理音源，请稍候'
   configuring = true
   let next = current
   let stage: keyof typeof failures = 'storage'
@@ -372,20 +462,16 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
       const target = entries[index]
       if (!target) return en ? 'Source unavailable.' : '音源不存在，请重新选择'
       stage = 'script'
-      const sources = await initialize(target.meta)
-      if (JSON.stringify(sources) === JSON.stringify(target.sources)) return ''
-      entries[index] = { ...target, sources }
+      const meta = { ...target.meta }
+      const sources = await initialize(meta)
+      entries[index] = { ...target, meta, sources }
       if (current === target) next = entries[index]
     } else if (command.type === 'lxImport' || command.type === 'lxImportUrl') {
-      const jobs: Job[] =
-        command.type === 'lxImportUrl'
-          ? [
-              {
-                label: 'HTTPS',
-                load: async () => [await downloadLxScript(command.url, AbortSignal.timeout(12000))]
-              }
-            ]
-          : await pickScript(main)
+      importing = new AbortController()
+      const signal = importing.signal
+      const jobs: Job[] = command.type === 'lxImportUrl'
+        ? [{ label: 'HTTPS', load: async () => [await sourceLink(command.url, signal)] }]
+        : await pickScript(main)
       if (!jobs.length) return ''
       let bytes = entries.reduce((n, x) => n + Buffer.byteLength(x.meta.rawScript), 0)
       let passed = 0
@@ -401,19 +487,19 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
             : failures[code][en ? 1 : 0]
         errors.push(name + ' · ' + description + status)
       }
-      for (const job of jobs) {
+      for await (const { label, inputs, error } of batches(jobs, signal)) {
+        signal.throwIfAborted()
         stage = command.type === 'lxImportUrl' ? 'download' : 'storage'
-        let inputs: Input[]
-        try {
-          inputs = await job.load()
-        } catch (error) {
-          fail(job.label, error)
+        if (!inputs) {
+          fail(label, error)
           continue
         }
         for (const input of inputs) {
+          signal.throwIfAborted()
           try {
             stage = 'format'
             const meta = parseScript(input.bytes, input.name)
+            if (input.version) meta.version = input.version
             let entry = seen.get(meta.rawScript)
             if (!entry) {
               stage = 'script'
@@ -428,22 +514,23 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
               }
               if (index < 0) {
                 if (bytes + input.bytes.length > limit || entries.length >= 256)
-                  throw new LxImportError('storage')
+                  throw new LxImportError('size')
                 bytes += input.bytes.length
                 entries.push(entry)
               } else entries[index] = entry
               seen.set(meta.rawScript, entry)
             }
             passed++
-            if (command.activate !== false) next = { ...entry, enabled: true }
-            else if (!next || id(next) === id(entry)) next = entry
+            if (command.activate !== false && Object.keys(entry.sources).length) next = { ...entry, enabled: true }
+            else if (!next || id(next) === id(entry) || (!Object.keys(next.sources).length && Object.keys(entry.sources).length)) next = entry
           } catch (error) {
             fail(input.name, error)
           }
         }
       }
+      signal.throwIfAborted()
       saved = seen.size
-      if (!passed) return (en ? 'LX source unchanged. ' : 'LX 音源未更改。') + errors.join('\n')
+      if (!passed) return (en ? 'No sources changed. ' : '音源库未更改。') + errors.join('\n')
     } else if (command.type === 'lxSelect' || command.type === 'lxDelete' || command.type === 'lxRemove') {
       const target = 'id' in command ? entries.find((x) => id(x) === command.id) : current
       if (!target) return en ? 'Source unavailable.' : '音源不存在，请重新选择'
@@ -453,6 +540,8 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
         if (target === current) next = entries[0] ? { ...entries[0], enabled: false } : undefined
       }
     } else if (current) next = { ...current, enabled: !current.enabled }
+    if (next?.enabled && !Object.keys(next.sources).length)
+      return en ? 'This plugin needs its native player.' : '此插件需要原播放器支持，无法接管轻音播放。'
     stage = 'storage'
     if (next) {
       const selected = id(next)
@@ -476,10 +565,12 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
           errors.join('\n')
       : ''
   } catch (error) {
+    if (importing?.signal.aborted) return en ? 'Import cancelled. No changes saved.' : '已取消导入，未更改音源库。'
     const code = error instanceof LxImportError ? error.code : stage
     const status = error instanceof LxImportError && error.status ? ' (HTTP ' + error.status + ')' : ''
-    return (en ? 'LX source unchanged. ' : 'LX 音源未更改。') + failures[code][en ? 1 : 0] + status
+    return (en ? 'No sources changed. ' : '音源库未更改。') + failures[code][en ? 1 : 0] + status
   } finally {
+    importing = undefined
     configuring = false
   }
 }

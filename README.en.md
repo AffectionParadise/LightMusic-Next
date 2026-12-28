@@ -244,7 +244,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | [Playback](docs/guides/playback.md#播放控制) | Next-track preparation, transitions, loudness, queue behavior, quality, video and track tools |
 | Audio output | Devices, effects and equalizer, output path, sample rate, bit depth and resampling |
 | [Local library](docs/guides/local-library.md) | Watch music folders, exclude subfolders, fill missing tags in the library, prioritize local or online lyrics, sort and manage history |
-| Sources | [Sign in from the sidebar or Settings, browse personal sections and sync favorites](docs/reports/source-account-verification.md), [LX scripts](docs/guides/lyrics-and-sources.md#lx-自定义音源), default search source, per-section memory, fallback and retries |
+| Sources | [Sign in from the sidebar or Settings, browse personal sections and sync favorites](docs/reports/source-account-verification.md), [Source configuration and imports](docs/guides/lyrics-and-sources.md#lx-自定义音源), default search source, per-section memory, fallback and retries |
 | Search | Suggestions, trends, history and page size |
 | Downloads | Folders, naming, concurrency, duplicates, quality and lyrics |
 | General | Startup, initial volume, language and updates |
@@ -289,7 +289,7 @@ An existing profile from an earlier Electron build may still be in its original 
 
 **Updates.** In **Settings → About**, check for updates, browse release history or opt into preview builds. Startup checks use the stable channel by default. You can skip a release, defer reminders for a day or resume a cancelled download. The updater reuses matching installer blocks when available. Background downloads are optional and installation needs confirmation. Clients expecting previous filenames need one manual upgrade. For a portable Windows installation, quit the app and back up `LightMusic Data`. Copy its contents into an empty `%APPDATA%\LightMusic-Next` before first launch. Keep the original until you verify your library.
 
-**Network choices.** Third-party resolvers, playback recovery and online lookup for missing lyrics are enabled by default. Download recovery across providers is initially off. External resolvers may receive a track ID or hash and requested quality. Online lyric matching can use song and artist names. LX scripts initialize during import and may make network requests. Only import trusted scripts and keep LX backups private.
+**Network choices.** Third-party resolvers, playback recovery and online lookup for missing lyrics are enabled by default. Download recovery across providers is initially off. External resolvers may receive a track ID or hash and requested quality. Online lyric matching can use song and artist names. Source plugins initialize during import and may make network requests. Only import trusted scripts and keep plugin backups private.
 
 ## Troubleshooting
 

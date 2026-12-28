@@ -569,6 +569,7 @@ import settingsFind from '../../../../resources/icon/action/settingsFind.svg?inl
 import shortcutsSettings from '../../../../resources/icon/action/shortcutsSettings.svg?inline'
 import showSpectrum from '../../../../resources/icon/action/showSpectrum.svg?inline'
 import sourceSettings from '../../../../resources/icon/action/sourceSettings.svg?inline'
+import sourceConfig from '../../../../resources/icon/action/sourceConfig.svg?inline'
 import spectrumAbove from '../../../../resources/icon/action/spectrumAbove.svg?inline'
 import spectrumCurve from '../../../../resources/icon/action/spectrumCurve.svg?inline'
 import spectrumFast from '../../../../resources/icon/action/spectrumFast.svg?inline'
@@ -1021,6 +1022,7 @@ const art = {
   shortcutsSettings,
   showSpectrum,
   sourceSettings,
+  sourceConfig,
   spectrumAbove,
   spectrumCurve,
   spectrumFast,

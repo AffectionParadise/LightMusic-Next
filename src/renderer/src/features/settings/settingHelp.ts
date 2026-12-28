@@ -1978,8 +1978,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Use a separate folder for music videos or follow the audio download location.'
   ],
   lxSource: [
-    '从文件或原始脚本链接导入 LX 音源。脚本会请求第三方服务，请只使用可信来源。',
-    'Import an LX provider from a file or a direct script link. Scripts contact external services, so use trusted sources only.'
+    '仅自动启用最后一个能与轻音匹配的解析器。导入不会改变搜索来源或下载权限。',
+    'Only the last compatible resolver is activated. Importing leaves search settings and download permissions unchanged.'
   ],
   themeMode: [
     '指定主题适用的深浅外观，影响默认控件与文字的明暗。',

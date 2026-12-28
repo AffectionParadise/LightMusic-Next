@@ -59,7 +59,7 @@
 | [下载整个目录](guides/playback.md#下载整个目录) | 核对保存位置、曲目和跳过原因 |
 | [找回已有下载](guides/playback.md#找回已有下载) | 重新关联磁盘上已有的文件 |
 | [比较音质与版本](guides/lyrics-and-sources.md#无损偏好与手动换源) | 手动选择其他来源的同一录音 |
-| [LX 脚本](guides/lyrics-and-sources.md#lx-自定义音源) | 导入、启用和备份自定义音源 |
+| [音源配置](guides/lyrics-and-sources.md#lx-自定义音源) | 导入脚本、订阅和离线包，筛选、启用和备份音源 |
 | [musicdl 备用接口](guides/musicdl.md) | 核对备用请求的适用范围 |
 
 </details>
@@ -254,7 +254,7 @@
 | 整个目录播放 | [封面播放与逐源分页](reports/directory-play-live.md) |
 | 整个目录下载 | [分页与入队](reports/directory-download-live.md)和[保存位置、暂停与回放](reports/directory-downloads.md) |
 | 公开播客 | [RSS、Atom 与续播](reports/podcast-downloads.md) |
-| 外部解析 | [LX 脚本](reports/lx-source-audit.md)和[musicdl 故障恢复](reports/musicdl-download-check.md) |
+| 外部解析 | [多格式导入](reports/source-packages.md)、[LX 脚本](reports/lx-source-audit.md)和[musicdl 故障恢复](reports/musicdl-download-check.md) |
 | 历史样本 | [早期播放抽样](reports/media-playback-check.md)和[历史取流对照](reports/java-search-media-check.md) |
 
 </details>
@@ -321,7 +321,7 @@ Start with the [English manual](../README.en.md) for installation, playback, sho
 | --- | --- |
 | [Playback history](guides/history.md#playback-history) | Search the timeline and resume a session |
 | [Listening report](guides/annual.md#listening-report) | Explore listening patterns and protect poster privacy |
-| [Lyrics and sources](guides/lyrics-and-sources.md#english) | Choose lyric formats, quality and LX scripts |
+| [Lyrics and sources](guides/lyrics-and-sources.md#english) | Choose lyric formats, quality and custom sources |
 | [Source tree](project-layout.md#development-layout) | Find modules, tests and build tools |
 | [Provider modules](architecture/source-modules.md#english-summary) | Add a source and verify its integration |
 | [Optional donations](guides/donation.md#english) | Find ways to support the project |
