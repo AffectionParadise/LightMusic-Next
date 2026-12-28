@@ -1,4 +1,143 @@
-# 大文件职责复查与 GStreamer 并发回归
+# 大文件职责复查与并发、窗口回归
+
+## 第四轮逐项复查 77 个文件与桌面歌词工具栏
+
+2026 年 12 月 28 日，在 Windows x64、Node.js 26.15.1、Electron 45.7.0 下复查。**原清单 77 项中，44 项发生了本轮代码或样式改动，24 项降至 500 行以下。** 当前工作区仍有 54 项达到阈值，其中 53 项来自原清单。没有千行文件。上一轮记录的桌面歌词首次悬停超时已复现并修复。
+
+### 范围和结果
+
+运行 `npm run check:architecture -- --sizes`。沿用第三轮的物理行口径，恰好 500 行计入。工作区开始时有 40 个目标文件已带改动。独立副本最初基于 `b70a7e99`。先后对齐画中画、圆角、媒体和反馈表单提交，随后合入普通歌词与表单修订，最终代码核对基于 `28b47a3b`，只叠加本轮改动。两份代码都做检查，以区分既有差异、并行开发和本轮影响。表中行数记录本次工作区快照，入口缩短包含移往新文件的内容。
+
+| 快照 | 扫描源码 | 扫描样式 | ≥500 行源码 | ≥500 行样式 | 静态依赖问题 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 完成拆分的工作区 | 1,351 | 211 | 53 | 1 | 0 |
+| 独立副本 | 1,340 | 206 | 50 | 1 | 0 |
+
+原清单四份样式均低于 500 行。另行复查并行修改后达到 505 行的 [studio.css](../../src/renderer/src/features/lyrics/studio.css)。它按工作室容器、预览和参数区共同约束短窗口布局。本轮保留其层叠关系，已回测普通歌词参数与预览。新拆出的文件均未达到阈值。
+
+### 首次移入后工具栏未显示
+
+1. **复现。** 隔离资料启动 Electron，将桌面歌词在 320 与 400 像素宽之间切换。高度先设为 136，等到内容区等于阅读区高度加工具条高度。分别在就位时、下一帧、再过四帧只移动一次指针，共 5、5、3 轮。旧构建在原 3.5 秒时限内通过 9 轮，超时 4 轮。
+2. **原因。** [主进程](../../src/main/windows/hintRegions.ts)把移动和尺寸变更合并到 16 毫秒后的回调。一次跟踪中，3,914 毫秒收到原生移动，3,918 毫秒命中阅读区，3,919 毫秒前一轮布局同步按系统指针坐标补发移出。阅读区收到坐标为负一的移出，取消了 100 毫秒的进入等待。自动化指针与系统指针的位置可以不同。
+3. **修复。** 同步等待期间，Chromium 在当前内容区内收到移动、进入或按下时确认这一次边界，保留显示器裁剪同步。窗口外移动不确认命中，下一次位置变化仍检查指针。拖动中由[桌面窗口](../../src/main/windows/desktop.ts)保留捕获。移除组件用例中固定等待四帧的补偿，原时限不变。
+4. **复测。** 同一探针 13/13 通过。加入透明度与指针可操作性断言后，修复构建连续三组共 39/39 通过。补上窗口外坐标判断后，独立副本与实际工作区各通过 13/13。合并圆角改动后独立副本又通过 13/13。[计时测试](../../tests/unit/windowHintRegions.test.ts)覆盖裁剪、再次移动、拖动和关闭取消。[组件测试](../../tests/e2e/components.mjs)实际点击字号和显示选项。运行 `npm run test:desktop` 可复测，已有构建可单跑 `node tests/e2e/desktop-toolbar.mjs`。
+
+### 依赖与行为核对
+
+- [共享输出取值](../../src/shared/output.ts)统一迁移、偏好校验、设置、音频图和 WASAPI 的采样率与位深。偏好校验解除对原生进程启动模块的依赖。[路由回归](../../tests/unit/outputRoute.test.ts)使用可控节点验证就绪前切换、旧会话、暂停、设备切换和关闭。实体音频设备能力另行验证。
+- [队列](../../src/shared/queue.ts)和[歌词行](../../src/shared/lyricLine.ts)的跨层数据类型独立于算法。[架构回归](../../tests/integration/architecture.mjs)新增音源反向依赖调度、下载和集成引用 IPC、音频引用控件的反例。静态规则不推断运行时拼接的路径。
+- [导入预览](../../src/main/library/legacyPreview.ts)等待确认后，曲库按提交时的收藏重建索引。回归在确认期间新增同一收藏，提交后和重新加载后都只有一份。[目录追加](../../tests/unit/appendCatalogue.test.ts)分别覆盖有序歌单重复、缺失位置、榜期变化、重复搜索页和无结果失败。
+- 两份代码各比对 4 组按相对导入顺序展开并归一化空白的样式文本，拆分前后相同。[Folia 缓存](../../scripts/folia.mjs)递归登记相对样式导入。两份代码中 HTDemucs 原模块与拆分版本各 49 组导出值及函数参数组合逐项相等，覆盖单精度与半精度生成文本。未据此推断 GPU 实测性能。
+- [封面浏览器](../../src/renderer/src/features/player/coverBrowser.css)的常规标题最多两行，紧凑布局为单行。原测试统一要求单行省略，分开验证后，在 Segoe UI、100% 缩放、短中文标题上发现两种布局都有像素差异。负字距会使字形越过裁剪边缘。沿行内方向等量增加内边距并扣除外边距，保持行宽和垂直裁剪。125% 缩放下思源字体英文样本的下伸笔画仍缺 7 个设备像素，标题改用封面文字区相同的 1.46 倍行高。对照放开裁剪的截图，并检查超长标题行数和溢出。导航测试分别核对固定行标记的平移和可换行标记的四个位置、尺寸属性，逐一比较时长和曲线。
+- 迷你窗口挂载后，原生过渡仍可能在继续。提示测试曾在“展开主窗口”处超时，现与窗口悬停测试共用[交接检查](../../tests/helpers/mini-ready.mjs)。在主窗口隐藏、迷你窗口屏幕位置和渲染透明度就位后操作。该用例验证稳态，独立的桌面歌词测试仍覆盖刚改完尺寸的首次进入。
+- [长音频读取](../../src/main/playback/stemPcm.ts)在两份全量套件与桌面脚本并行时，480 秒样本曾超过默认 5 秒时限。44.1 kHz 双声道 16 位文件直接分块读入预分配数组，84,672,000 字节的数据区从 646 次读调用降至 81 次，未增加整段复制。单声道继续小块展开。返回前复核取消状态，[边界测试](../../tests/unit/folia-inference.test.ts)新增末帧左右声道逐值检查。
+
+### 验收记录
+
+| 检查 | 结果与证据 |
+| --- | --- |
+| 静态检查 | 分阶段在两份代码上运行 `npm run typecheck`、`npm run lint` 和 `npm run check:architecture -- --sizes`。架构 9 项、中文注释规则 5 项通过。首次检查暴露的重复诊断、旧路径、再导出、测试字节类型与多余导入已修正。 |
+| 构建 | 两份代码均通过 `npm run build`。在独立副本单独修改选择器子样式时，Folia 的缓存键改变。恢复原内容后缓存键复原。构建保留第三方依赖的 Rollup 注解提示。 |
+| 全量自动化 | 独立副本 346 个文件、4,970 项通过。工作区 352 个文件、5,063 项通过。两边各自运行 `npm test`，使用项目默认配置，未跳过用例。 |
+| 媒体用例 | 并行修改后的工作区首轮有 5 项失败。4 项网易云离线成功样本缺当次下载许可，补齐字段后保留拒绝与缺少许可用例。QQ 二跳限制在运行期间更新，在新代码单测和全量中复核。后续发现酷狗备用镜像的旧样本只有 ID3 标记，无法读取时长，改用 4 秒本地合成波形和真实长度，保留中断、续传、变更版本、字节和校验和断言。四个相关文件定向 212 项通过。 |
+| 音源可移除性 | 两份代码的 `npm run test:source-modules` 各通过 5 组，覆盖单一、多个和全部来源目录缺失。 |
+| 桌面歌词和窗口 | 实测首次悬停、选项点击、预览、设置、拖动、交接、窗口圆角、音乐岛、迷你窗口、画中画退出与循环重开。双语导航在改变方向和减少动效下均通过。提示测试覆盖混合 DPI 模拟、缩放、失焦、移动、内嵌参数页和首次错误。 |
+| 页面与交互 | 主界面、表单、控件、设置分组、队列、历史、听歌报告、曲库、LX、菜单、面板、行操作、普通歌词、播放器和工作室均有实窗回归。曲库脚本改用模块解析定位 Pixi，适配上层依赖目录。工作室逐一打开 119 个效果设置，含普通歌词的 120 个面板验证重置与动效。折叠场景 machi 曾只采到 2 个高度，原断言单独复测采到 4 个，位置偏差为零。 |
+| 视口 | [视口测试](../../tests/e2e/viewport-layout.mjs)共 14 组中英文、设备和应用缩放组合，最小 CSS 视口 345×245。设备及页面缩放均覆盖 100%、125%、150%、175%、200%。[文字像素](../../tests/e2e/text-edges.mjs)按 5 档缩放、5 种字体和 59 个标签检查中英文及长文本。[封面浏览器](../../tests/e2e/player-choices.mjs)按 1366×768、1920×1080、2560×1440、1100×800、950×720 依次设置上述五档应用缩放，实际 CSS 视口分别为 1367×770、1536×865、1706×961、628×458、475×361，均未检出裁切，重开和重启状态通过。 |
+| 文档和差异 | 运行 `npm run check:docs`，核对本轮文件链接、原有报告、命令及表单。分组检查 `git diff --check`，独立副本的前四批共 144 个代码、样式、配置与测试文件逐项比对待提交内容，后补的音源样本类型约束单独核对。 |
+
+### 失败复现和测试范围
+
+- 双份全量与 Electron 回归同时运行时，独立副本的 480 秒 PCM 边界用例超过 5 秒，工作区下载切换有 5 项在原等待时限内未完成。保留时限和断言，后续分别运行。未重复双份套件叠加桌面脚本的相同压力，不能据此推断任意负载下均无超时。
+- 工作区有并行修改。一次测试启动后新增了 WM 音源目录，运行中的清单和磁盘一度不一致，5,061 项中有 1 项失败。随后的定向回归尚缺 WM 下载切换样本，另有 1 项失败。480 秒 PCM 在此次定向回归中耗时 64 毫秒。并行开发补齐登记后，目录、长音频与下载切换 48 项复测通过。随后全量 5,063 项中余 1 项缺 WM 离线搜索样本。补入仅用于目录解析的虚构元数据，按 SourceId 检查样本表，避免再把漏登误报为服务不可用。WM 适配器及配套样本留在并行工作区。独立副本只提交通用类型约束，补充约束后独立复测 28 项搜索相关测试通过，双方均复核类型。
+- 在工作区复查规范时，Electron Vite 自动生成的临时配置文件头被当作手写注释。按构建器的根目录、文件名、13 位毫秒时间戳和后缀限定范围，保留正式配置、本地配置和子目录脚本的检查。保留生成文件复测，增加[正反例](../../tests/integration/comments.mjs)。
+- 36 组桌面测试入口分阶段执行。独立副本主要覆盖 `appearance` 的桌面、组件、表单、设置与音乐岛模式，以及 `desktop-toolbar`、`desktop-settings`、`main-corners`、`window-hover`、`window-handoff`、`app`、`queue-plan`、`history`、`library-ui`、`settings-organization`、`lx-ui`、`normal-lyrics`、`regular-motion` 和 `viewport-layout`。补测 `row-actions`、`ui-motion`、`navigation-motion`、`vertical-navigation`、`menu-motion`、`list-feedback`、`list-panels`、`browser-ui`、`tooltips`、`studio --all`、`studio-motion`、`history-filters`、`history-playlist` 和 `annual`。`lx-batch` 只在工作区存在，按工作区版本验证。`text-edges` 与 `player-choices` 在修正标题后用工作区构建通过。复现入口为 `node tests/e2e/<脚本名>.mjs`，参数放在文件名后。
+
+桌面回归使用隔离资料和本地样本。界面测试用 Electron 与 Playwright 操作实际窗口，自动化输入、设备缩放和窗口环境各有局限。没有实测物理跨屏、外接独占音频设备、第三方账号登录、在线录音播放下载、跨系统安装包和发行流程。未将模拟服务响应或本地波形作为平台授权或联网成功的证据。高并发编解码器数据沿用前几轮原始记录。
+
+### 逐文件复核
+
+按开始时行数排序。行数相同的文件可能调整了依赖或接线。未改动的复杂控制器仍列出应优先关注的边界。
+
+| 序号 | 文件 | 起始行数 | 复查行数 | 处理 | 结论 |
+| ---: | --- | ---: | ---: | --- | --- |
+| 1 | [App.tsx](../../src/renderer/src/App.tsx) | 963 | 888 | 调整 | 将主菜单交给 MainMenu，窗口外壳保留面板栈、快捷键装配和播放页切换。后续可按窗口角色继续分离。 |
+| 2 | [features/library/Library.tsx](../../src/renderer/src/features/library/Library.tsx) | 939 | 920 | 调整 | 提取 usePlaylistOrder，侧栏读取同一初始排序。路由、返回焦点和曲目选区仍共用当前页面。 |
+| 3 | [features/history/HistoryPage.tsx](../../src/renderer/src/features/history/HistoryPage.tsx) | 921 | 826 | 调整 | 提取 useHistoryMemory 和 HistoryStatus，区分普通浏览记忆与报告返回快照。列表和抽屉仍由页面协调。 |
+| 4 | [audio/audio.ts](../../src/renderer/src/audio/audio.ts) | 908 | 864 | 调整 | 将设备切换、PCM 采集和故障恢复交给 outputRoute，复用共享采样率。计时、切歌和交接仍共用会话。 |
+| 5 | [features/player/Queue.tsx](../../src/renderer/src/features/player/Queue.tsx) | 908 | 869 | 调整 | 提取 QueueSearch，方向键复用 rowDestination。保留队列独有的条目键、置顶和移动语义。 |
+| 6 | [main/index.ts](../../src/main/index.ts) | 906 | 863 | 调整 | 后台快捷键按焦点注册和释放，触发时重读当前状态。入口继续编排服务就绪和退出顺序。 |
+| 7 | [main/windows/playerWindows.ts](../../src/main/windows/playerWindows.ts) | 854 | 854 | 调整 | 让桌面窗口向命中同步提供拖动状态。窗口表仍统一检查实例身份、切换与销毁。 |
+| 8 | [features/accounts/useAccountBrowser.ts](../../src/renderer/src/features/accounts/useAccountBrowser.ts) | 840 | 840 | 保留 | 保留账号路由、请求序号与返回快照的共同所有者。云端写操作仍与导航耦合，扩展时先分离确认与回写。 |
+| 9 | [main/windows/island.ts](../../src/main/windows/island.ts) | 822 | 822 | 保留 | 保留音乐岛主体、卡片与菜单的共同恢复和收起顺序。换屏恢复与手势耦合仍重，新增策略先提取几何计算。 |
+| 10 | [ui/forms.css](../../src/renderer/src/ui/forms.css) | 797 | 82 | 调整 | 按字段表面、下拉选择、复选与开关、滑块分开，入口维持层叠次序和滚动条。内嵌页按实际导入更新缓存。 |
+| 11 | [features/accounts/AccountItems.tsx](../../src/renderer/src/features/accounts/AccountItems.tsx) | 794 | 794 | 保留 | 复查账号列表键盘、焦点与实体操作，保留目录和视频网格两套命中语义。下一种实体先复用现有行映射。 |
+| 12 | [features/commands/extendedCommands.ts](../../src/renderer/src/features/commands/extendedCommands.ts) | 792 | 792 | 保留 | 命令登记依赖同一上下文及排序，保留集中注册。新动作不得复制权限判断或独立派发实现。 |
+| 13 | [ui/Popups.tsx](../../src/renderer/src/ui/Popups.tsx) | 783 | 500 | 调整 | 移出 DialogLayer 的弹层挂载、焦点约束和退场清理。菜单仍共享锚点测量，原导出继续可用。 |
+| 14 | [main/integrations/lx.ts](../../src/main/integrations/lx.ts) | 779 | 483 | 调整 | 分离 LX 脚本结构、文件批次与隔离工作线程宿主。脚本选择和取消归入口，保留消息校验与原始资源引用。 |
+| 15 | [main/downloads/downloads.ts](../../src/main/downloads/downloads.ts) | 777 | 712 | 调整 | 将校验、歌词补写、封面与标签维护交给 downloadMaintenance，等待确认后再查任务归属。队列持有并发和取消。 |
+| 16 | [services/sources/nc/account.ts](../../src/services/sources/nc/account.ts) | 777 | 653 | 调整 | 提取网易云账号卡片转换和分页大小。凭据续期、游标与账号请求仍在原适配器内。 |
+| 17 | [main/library/library.ts](../../src/main/library/library.ts) | 774 | 644 | 调整 | 将读档、回退、审计及导入确认分给 legacyPreview。提交前重新建立收藏索引，同步备份与失败恢复仍在曲库。 |
+| 18 | [features/lyrics/lyrics.tsx](../../src/renderer/src/features/lyrics/lyrics.tsx) | 765 | 574 | 调整 | LyricRows 处理单行声部、复制、跳转与预览限制，容器保留阅读位置与滚动，保留 TextLine 导出。 |
+| 19 | [features/island/MusicIsland.tsx](../../src/renderer/src/features/island/MusicIsland.tsx) | 761 | 553 | 调整 | 时间线与播放时钟订阅单独维护。主体仍管理窗口状态、手势和事件派发。 |
+| 20 | [main/playback/session.ts](../../src/main/playback/session.ts) | 749 | 749 | 保留 | 按会话统一处理选曲、失败回退及结束上报，避免多个模块独立推进队列。外部播放生命周期仍是后续拆分点。 |
+| 21 | [features/catalogue/useCatalogueSession.ts](../../src/renderer/src/features/catalogue/useCatalogueSession.ts) | 744 | 669 | 调整 | appendCatalogue 负责追加、缺页、重复项与榜期判断。请求取消、回到第一页及滚动仍归目录会话。 |
+| 22 | [features/player/PlaybackTools.tsx](../../src/renderer/src/features/player/PlaybackTools.tsx) | 738 | 595 | 调整 | CaptionOverlay 管理字幕呈现，播放工具页保留面板选择、操作与关闭行为。 |
+| 23 | [shared/model.ts](../../src/shared/model.ts) | 718 | 718 | 调整 | 队列条目、视图和计时歌词转为共享契约。旧路径保留类型再导出，其他领域派生类型仍是纯类型引用。 |
+| 24 | [features/library/QuickStart.tsx](../../src/renderer/src/features/library/QuickStart.tsx) | 716 | 200 | 调整 | 拆出引导步骤、曲目提示与播放提示，统一由原向导决定当前任务和完成状态。 |
+| 25 | [main/playback/renditions.ts](../../src/main/playback/renditions.ts) | 715 | 715 | 保留 | 音质切换、预热和录音探测共用当前候选与失效序号。新增匹配策略时先提取纯排序规则。 |
+| 26 | [main/playback/playbackTools.ts](../../src/main/playback/playbackTools.ts) | 706 | 706 | 保留 | 保留章节、书签、定时器和字幕任务共用的当前录音。字幕转换扩展时应分离任务存储与取消。 |
+| 27 | [features/accounts/AccountPage.tsx](../../src/renderer/src/features/accounts/AccountPage.tsx) | 697 | 697 | 保留 | 账号页负责会话栏、入口和操作面板装配，数据请求由账号浏览会话持有。保留通用实体详情入口。 |
+| 28 | [audio/htdemucs/kernels.ts](../../src/renderer/src/audio/htdemucs/kernels.ts) | 688 | 459 | 调整 | 分离分组统计和傅里叶变换，归约屏障只维护一份。保留上游出处、许可、绑定顺序及原导出。 |
+| 29 | [ui/Tooltip.tsx](../../src/renderer/src/ui/Tooltip.tsx) | 683 | 500 | 调整 | 拆分提示文字与可见区域定位。触发、关闭与指针订阅保留在 Tooltip，内嵌构建跟踪两个新依赖。 |
+| 30 | [main/actions/router.ts](../../src/main/actions/router.ts) | 653 | 653 | 保留 | 主命令派发仍统一失效下载、目录及播放请求。继续拆分前先为跨操作取消建立单一序号持有者。 |
+| 31 | [features/catalogue/HomePanel.tsx](../../src/renderer/src/features/catalogue/HomePanel.tsx) | 649 | 649 | 保留 | 家庭媒体库连接、目录和返回操作共用当前服务端。新增协议应进入服务层，避免页面处理认证细节。 |
+| 32 | [features/history/HistoryList.tsx](../../src/renderer/src/features/history/HistoryList.tsx) | 642 | 543 | 调整 | 虚拟窗口、分组行测量和按位置绘制移入 HistoryWindow，历史动作保留原入口。 |
+| 33 | [services/online.ts](../../src/services/online.ts) | 640 | 263 | 调整 | 搜索和候选排序与链接解析、时长核验及流缓存分开。只暴露候选标记操作，保留音质标签和播放入口。 |
+| 34 | [main/integrations/sourceAccounts.ts](../../src/main/integrations/sourceAccounts.ts) | 631 | 631 | 保留 | 保留登录窗口、账号修订与会话失效的一致性。新增来源的字段解析仍应留在来源适配器。 |
+| 35 | [services/sources/qq/account.ts](../../src/services/sources/qq/account.ts) | 629 | 516 | 调整 | QQ 首页推荐、资料缓存和卡片补全移入 homeFeed，账号写操作保留在原模块。 |
+| 36 | [features/comments/Comments.tsx](../../src/renderer/src/features/comments/Comments.tsx) | 624 | 327 | 调整 | 分离 CommentRow 的富文本、作者入口和楼层回复，页面只协调排序、翻页和选中的资源。 |
+| 37 | [features/library/DownloadList.tsx](../../src/renderer/src/features/library/DownloadList.tsx) | 610 | 610 | 保留 | 下载列表筛选、焦点和拖动共享当前任务集合。详情与批量命令已分离，重排不能引用筛选前序号。 |
+| 38 | [audio/htdemucs/runtime.ts](../../src/renderer/src/audio/htdemucs/runtime.ts) | 607 | 607 | 保留 | 保留模型管线创建、缓冲复用和销毁顺序，计算着色器已独立。新增设备后端需单独验证资源释放。 |
+| 39 | [features/library/MusicCarePanel.tsx](../../src/renderer/src/features/library/MusicCarePanel.tsx) | 606 | 606 | 保留 | 保留本地曲目检查、选择与修复确认的批次一致性。章节和分组已有独立组件，新增修复规则应留在核心层。 |
+| 40 | [main/playback/media.ts](../../src/main/playback/media.ts) | 597 | 494 | 调整 | 本地扫描和转码移入 localConversion，协议与会话响应仍通过媒体入口访问。 |
+| 41 | [main/commands.ts](../../src/main/commands.ts) | 580 | 580 | 保留 | 保留严格命令联合校验和范围约束，复用字段规则时须保留不同操作的必填条件。 |
+| 42 | [folia/stage.jsx](../../src/folia/stage.jsx) | 574 | 574 | 保留 | 保留 Folia 舞台注册、错误边界和连接顺序，遵守上游适配边界。新效果算法与舞台挂载分开。 |
+| 43 | [features/lyrics/EffectStudio.tsx](../../src/renderer/src/features/lyrics/EffectStudio.tsx) | 571 | 363 | 调整 | 效果预览、示例与普通歌词预览独立，工作室负责参数与面板协调。预览仍禁止跳转真实录音。 |
+| 44 | [core/chorusTiming.ts](../../src/core/chorusTiming.ts) | 569 | 256 | 调整 | 提取节拍网格、局部估算及权重计算，时间校正保留原入口。以相同单位和边界验证。 |
+| 45 | [features/lyrics/MovieSettings.tsx](../../src/renderer/src/features/lyrics/MovieSettings.tsx) | 569 | 569 | 保留 | 导出范围、预览、提交及取消共用同一次任务快照，新增编码参数应进入共享契约。 |
+| 46 | [services/sources/bi/account.ts](../../src/services/sources/bi/account.ts) | 560 | 526 | 调整 | 提取哔哩哔哩账号媒体列表映射。登录及历史游标留在适配器，不改变接口权限。 |
+| 47 | [features/tracks/ScoreLibrary.tsx](../../src/renderer/src/features/tracks/ScoreLibrary.tsx) | 560 | 341 | 调整 | ScoreReader 承担版本选择与图谱阅读，曲谱索引和资源选择留在曲库页面。 |
+| 48 | [features/settings/AutoMixPanel.tsx](../../src/renderer/src/features/settings/AutoMixPanel.tsx) | 556 | 556 | 保留 | 保留混音设置与过渡预览的共用取值，音频分析和模型安装不进入页面。新增预览优先独立组件。 |
+| 49 | [main/playback/autoMix.ts](../../src/main/playback/autoMix.ts) | 553 | 553 | 保留 | 保留下一录音、分窗任务和预热失效的统一管理，防止过期窗口写入新会话。 |
+| 50 | [core/listening.ts](../../src/core/listening.ts) | 552 | 474 | 调整 | 将时段、曲目和分段统计移入 listeningBreakdown，事件累计、存储和报告入口继续由原模块拥有。 |
+| 51 | [features/catalogue/SearchPanel.tsx](../../src/renderer/src/features/catalogue/SearchPanel.tsx) | 552 | 552 | 保留 | 保留搜索输入、历史与跨来源状态的协调，结果页继续使用目录会话，后续按请求和视觉反馈分层。 |
+| 52 | [core/playHistory.ts](../../src/core/playHistory.ts) | 548 | 548 | 保留 | 历史索引、撤销和持久快照共用事件身份，避免删除与恢复分属不同写入者。查询投影已独立。 |
+| 53 | [services/catalogue/comments.ts](../../src/services/catalogue/comments.ts) | 547 | 396 | 调整 | 拆出网易云楼层和豆瓣网页评论解析，共用分页参数。聚合层继续校验资源、来源与游标。 |
+| 54 | [features/catalogue/Discover.tsx](../../src/renderer/src/features/catalogue/Discover.tsx) | 545 | 545 | 保留 | 保留路由、普通结果和详情壳，分页合并已抽离。不同来源继续使用统一详情导航。 |
+| 55 | [features/accounts/accountDetails.css](../../src/renderer/src/features/accounts/accountDetails.css) | 539 | 290 | 调整 | 将账号记录、封面与列表项样式分离，保留页头、会话操作与小窗口滚动顺序。 |
+| 56 | [features/settings/SettingsPanel.tsx](../../src/renderer/src/features/settings/SettingsPanel.tsx) | 539 | 431 | 调整 | 将分区声明、检索和显示分离，搜索只读分区模型，避免为建立索引挂载未打开的预览。 |
+| 57 | [features/lyrics/regularLyrics.css](../../src/renderer/src/features/lyrics/regularLyrics.css) | 538 | 208 | 调整 | 按阅读视口、行与字词、响应式跟随拆分。保留对唱、滚动留白及减少动效顺序。 |
+| 58 | [features/settings/MiniSettings.tsx](../../src/renderer/src/features/settings/MiniSettings.tsx) | 532 | 167 | 调整 | 音乐岛设置和迷你窗口预览独立，原页面保留迷你模式设置，继续共用控件和偏好。 |
+| 59 | [features/commands/CommandPalette.tsx](../../src/renderer/src/features/commands/CommandPalette.tsx) | 527 | 527 | 保留 | 保留命令面板的输入、固定、过滤和焦点状态。动作登记仍走命令模块，防止两条派发路径。 |
+| 60 | [features/annual/annualArt.ts](../../src/renderer/src/features/annual/annualArt.ts) | 525 | 525 | 保留 | 各海报画法共用画布、排版和导出尺寸，保留集中绘制。新增主题可按画法拆分。 |
+| 61 | [features/annual/DatePicker.tsx](../../src/renderer/src/features/annual/DatePicker.tsx) | 525 | 525 | 保留 | 保留日期选择、键盘移动和月份翻页的焦点逻辑，日期范围计算复用核心方法。 |
+| 62 | [features/library/DownloadTools.tsx](../../src/renderer/src/features/library/DownloadTools.tsx) | 520 | 209 | 调整 | 拆出 DownloadDetails 与 JobTools，区分单任务信息和批量操作。列表与菜单共用任务资格。 |
+| 63 | [features/lyrics/FoliaSync.tsx](../../src/renderer/src/features/lyrics/FoliaSync.tsx) | 520 | 259 | 调整 | 分离 FoliaMatches 和 FoliaTiming，匹配列表、偏移编辑和同步会话各自负责呈现与状态。 |
+| 64 | [audio/audioHandoff.ts](../../src/renderer/src/audio/audioHandoff.ts) | 519 | 519 | 保留 | 双播放台预热、交叉淡化、提升与回收共用交接令牌，保留单一取消顺序。 |
+| 65 | [features/settings/PlayerChoices.tsx](../../src/renderer/src/features/settings/PlayerChoices.tsx) | 519 | 276 | 调整 | 顺序编辑和底栏预览交给 OrderEditor，规则与偏移编辑保留各自的校验和保存语义。 |
+| 66 | [features/settings/help/appearanceHelp.ts](../../src/renderer/src/features/settings/help/appearanceHelp.ts) | 518 | 518 | 保留 | 按设置键组织的帮助条目，保留双语索引。新增项核对实际默认值与入口。 |
+| 67 | [features/settings/help/effectsHelp.ts](../../src/renderer/src/features/settings/help/effectsHelp.ts) | 518 | 518 | 保留 | 按效果设置键组织的帮助条目，保留参数单位和依赖说明，避免另建平行文案表。 |
+| 68 | [features/effects/Equalizer.tsx](../../src/renderer/src/features/effects/Equalizer.tsx) | 517 | 173 | 调整 | 拆出 EqualizerGraph 与 EqualizerPresets，设置写入仍走原入口。检查拖动捕获、撤销及键盘步进。 |
+| 69 | [features/catalogue/PlaylistHeader.tsx](../../src/renderer/src/features/catalogue/PlaylistHeader.tsx) | 513 | 513 | 保留 | 保留通用实体头与关联操作，用户头像和评论资料已有独立组件。来源差异不能再生成详情壳。 |
+| 70 | [core/historyView.ts](../../src/core/historyView.ts) | 510 | 510 | 保留 | 历史范围、索引和视图投影共享筛选语义。事件持久化不进入视图，扩展筛选时先验证索引与直查结果。 |
+| 71 | [features/island/IslandPosition.tsx](../../src/renderer/src/features/island/IslandPosition.tsx) | 510 | 305 | 调整 | 移出 useIslandMove 处理拖动、键盘和令牌，页面保留屏幕布局及确认控件。 |
+| 72 | [main/windows/miniDock.ts](../../src/main/windows/miniDock.ts) | 505 | 505 | 保留 | 吸附、裁剪和校验共用当前窗口和位置序号，保留关闭、换屏及迟到结果处理。 |
+| 73 | [features/catalogue/KugouPanel.tsx](../../src/renderer/src/features/catalogue/KugouPanel.tsx) | 505 | 505 | 保留 | 保留酷狗功能入口、分类选择和返回协调。目录分页复用会话，来源限制和解析仍在服务层。 |
+| 74 | [services/sources/kg/feeds.ts](../../src/services/sources/kg/feeds.ts) | 504 | 504 | 保留 | 保留酷狗账号推荐、收藏视频和电台的来源特有分页。扩展社交接口时再按游标和授权边界提取。 |
+| 75 | [features/tracks/trackRow.css](../../src/renderer/src/features/tracks/trackRow.css) | 503 | 298 | 调整 | 抽离通用行列与操作区，断点规则保留原位置。虚拟行高与普通目录换行策略分别核对。 |
+| 76 | [features/settings/EngineReport.tsx](../../src/renderer/src/features/settings/EngineReport.tsx) | 502 | 328 | 调整 | 诊断采样、输出重开原因与统计计算移到 engineDiagnostics，页面负责选择和显示。 |
+| 77 | [services/media/meAudio.ts](../../src/services/media/meAudio.ts) | 501 | 357 | 调整 | 将媒体清单、字节范围与分片规则移入 meManifest，清单消费者直接引用类型。会话读取与释放保留原入口。 |
 
 ## 第三轮复核 500 行及以上的源码和样式
 

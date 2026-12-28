@@ -35,6 +35,9 @@
 
 按改动时最容易漏掉的状态转换安排复查。行数由检查脚本现场统计。[逐项复查及冷启动实测](reports/architecture-large-files.md)记录本轮入口和回归条件。
 
+- [桌面歌词窗口](../src/main/windows/desktop.ts)持有拖动手势，[窗口命中和显示器裁剪](../src/main/windows/hintRegions.ts)按最新位置同步。首次悬停失败可运行[工具栏复现用例](../tests/e2e/desktop-toolbar.mjs)。[后台快捷键](../src/main/windows/backgroundShortcuts.ts)管理焦点切换和退出释放。
+- [共享输出取值](../src/shared/output.ts)供设置和迁移校验使用。[设备路由](../src/renderer/src/audio/outputRoute.ts)切换采集节点，[设备监视](../src/renderer/src/audio/deviceRoute.ts)核对端点变化。队列条目和歌词行分别见[队列契约](../src/shared/queue.ts)和[歌词契约](../src/shared/lyricLine.ts)。
+- [旧库预览](../src/main/library/legacyPreview.ts)读取、审计并确认导入内容。[下载维护](../src/main/downloads/downloadMaintenance.ts)核实文件、补词并修复标签。[页面合并](../src/renderer/src/features/catalogue/appendCatalogue.ts)处理重复项和榜期切换，网络取消与滚动位置仍由详情会话管理。
 - [目录请求](../src/main/library/catalogueQueries.ts)管理缓存和失效时机，[目录消息](../src/main/ipc/catalogue.ts)负责窗口校验和结果发布，[展示数据](../src/main/library/catalogueView.ts)维护卡片和图片引用。[目录分页读取](../src/main/downloads/directoryReader.ts)为播放和下载提供同一快照内的有序曲目。
 - [设置会话](../src/main/preferences/settingsSession.ts)核对重置与回退的原始快照。设置界面从 [Options](../src/renderer/src/features/settings/Options.tsx) 进入对应分区。渲染端通用操作类型归 [appContract](../src/renderer/src/lib/appContract.ts)，控件不依赖页面入口。
 - [曲目选区](../src/renderer/src/features/tracks/trackSelection.ts)由曲库和目录复用。账号请求、身份和行投影分别见 [accountRequest](../src/main/integrations/accountRequest.ts)、[accountRows](../src/main/integrations/accountRows.ts)、[accountFeed](../src/main/integrations/accountFeed.ts)。
