@@ -79,8 +79,13 @@ export async function testOverlayWindows({ app, w, send, read, click, set, modes
     // 设置壁纸可能使异形窗口失焦。切换主题后再进入，随控件移入展开的条带。
     await desk.locator('.desk-reading').hover()
     await desk.locator('.desktop.editing').waitFor()
+    const height = await desk.evaluate(() => innerHeight)
     await desk.locator('[data-tip="显示选项"]').click()
+    // 原生窗口扩大后可能迟一帧报告指针离开。沿展开后的工具栏移到选项，确认指针在新区域内。
+    await desk.waitForFunction(before => innerHeight > before, height)
+    await desk.locator('.desk-bar').hover()
     await desk.locator('.desk-choices').hover()
+    await desk.locator('.editing .desk-choices:hover').waitFor()
     await audit(mode + '-desk', '.editing .desk-bar', desk)
     await audit(mode + '-desk-options', '.editing .desk-choices', desk)
     await desk.keyboard.press('Escape')

@@ -3,6 +3,8 @@ import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/com
 import { createPickerHighlight } from '../ui/pickerHighlight'
 import { watchTextareaResize } from '../ui/textareaMotion'
 
+const previewExit = 'lightmusic-preview-exit'
+
 // 键盘滚动时 Chromium 会保留静止指针处的悬停。仅输入方式切换时更新临时填色，实际选择、
 // 焦点轮廓和播放曲目独立维护。
 export function useInputModality(host: Window = window) {
@@ -41,7 +43,11 @@ export function useInputModality(host: Window = window) {
       clearReturn()
       pendingExit = host.setTimeout(() => {
         pendingExit = 0
-        if (syntheticExit && !root.matches(':hover')) pointer()
+        if (syntheticExit && !root.matches(':hover')) {
+          pointer()
+          // 临时键盘提示可能晚于工具栏的移出检查结束。指针仍在窗外时，再通知预览收起。
+          host.dispatchEvent(new Event(previewExit))
+        }
       }, 450)
     }
     function leave(e: PointerEvent) {
@@ -110,6 +116,7 @@ export function useInputModality(host: Window = window) {
 
 function watchPreviewExit(reset: () => void, signal: AbortSignal) {
   window.addEventListener('blur', reset, { signal })
+  window.addEventListener(previewExit, reset, { signal })
   window.addEventListener('pointercancel', reset, { signal, capture: true })
   document.documentElement.addEventListener('pointerleave', reset, { signal })
   document.addEventListener('visibilitychange', () => {

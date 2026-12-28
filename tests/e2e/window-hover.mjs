@@ -271,6 +271,18 @@ async function desktop() {
       () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '1'
     )
   })
+  await check('desktop window boundary after Escape', async () => {
+    await overReading()
+    await menu.click()
+    await page.locator('.desk-choices').waitFor()
+    await page.keyboard.press('Escape')
+    // 窗口边界在 Esc 后收缩时，Chromium 用 (-1, -1) 报告无位移的离开，之后不再发送移动事件。
+    await page.mouse.move(-1, -1)
+    await page.locator('.desk-choices').waitFor({ state: 'hidden' })
+    await page.waitForFunction(
+      () => getComputedStyle(document.querySelector('.desk-tools')).opacity === '0'
+    )
+  })
   await check('desktop exit before Escape', async () => {
     for (const inside of [false, true]) {
       await overReading()
