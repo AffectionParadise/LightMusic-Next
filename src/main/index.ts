@@ -52,7 +52,7 @@ import { registerSystemMedia } from './integrations/systemMediaControls'
 import { Output } from '../services/media/wasapi'
 import { streamLimit } from '../shared/storage'
 import { proxy, trimCache } from './system'
-import { backgroundCommands } from './windows/commandShortcuts'
+import { createBackgroundShortcuts } from './windows/backgroundShortcuts'
 import { FmRecorder } from './playback/fmRecorder'
 import { sheetImage } from '../services/catalogue/sheets'
 import { startPreferences } from '../core/behavior'
@@ -313,61 +313,19 @@ const sectionTimeline = new SectionTimeline({
     if (input && !signal.aborted) return analyzeChorus(root, cache, input, duration, signal)
   }
 })
-const backgroundKeys = backgroundCommands((id) => {
-  if (exiting || !s.prefs.shortcutsOn || !s.prefs.commandKeys[id]?.global) return
-  const main = windows.get('main')
-  if (!main || main.isDestroyed()) return
-  if (
-    ![
-      'toggle',
-      'play',
-      'pause',
-      'stop',
-      'previous',
-      'next',
-      'rewind',
-      'forward',
-      'mute',
-      'volumeUp',
-      'volumeDown',
-      'like',
-      'jot',
-      'desktop',
-      'mini',
-      'island',
-      'mark',
-      'repeatLine',
-      'clearLoop',
-      'loop',
-      'repeat',
-      'sequence',
-      'repeatOne',
-      'shuffle'
-    ].includes(id)
-  )
-    player.bring()
-  syncBackgroundKeys()
-  main.webContents.send('command-shortcut', id)
-})
-function syncBackgroundKeys() {
-  if (exiting || !app.isReady()) return
-  const failed = backgroundKeys.sync(s.prefs)
-  const received = backgroundKeys.received
-  if (
-    (s.shortcutFailures || []).join() !== failed.join() ||
-    (s.shortcutReceived || []).join() !== received.join()
-  ) {
-    s.shortcutFailures = failed
-    s.shortcutReceived = received
-    broadcast('state', s)
-  }
-}
+const backgroundKeys = createBackgroundShortcuts(
+  () => s,
+  () => windows.get('main'),
+  () => exiting,
+  () => player.bring(),
+  () => broadcast('state', s)
+)
 let timerBlocksNext = false
 function refresh() {
   if (exiting) return
   costs?.count('refresh')
   if (process.platform === 'darwin' && app.isReady() && !exiting) player?.refreshDock()
-  syncBackgroundKeys()
+  backgroundKeys.sync()
   environment.sync()
   if (!exiting) {
     const recording = playback.recording()
@@ -594,8 +552,7 @@ else {
   app.on('second-instance', () => {
     if (windows.size) player.bring()
   })
-  app.on('browser-window-focus', syncBackgroundKeys)
-  app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
+  backgroundKeys.listen()
   let savingOnExit = false
   app.on('before-quit', (event) => {
     if (savingOnExit) return event.preventDefault()

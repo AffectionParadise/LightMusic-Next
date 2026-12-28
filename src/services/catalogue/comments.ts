@@ -1,16 +1,17 @@
-import { canSortComments, commentKinds, ncCommentPrefixes, type CommentEntry } from '../../shared/comments'
+import { canSortComments, commentKinds, type CommentEntry } from '../../shared/comments'
 import { parseForum } from './forum'
 import { MissingKugouCommentId } from './kgCollections'
 import { kgCommentFloor, kgCommentThreads } from './kgCommentThreads'
 import { qqCommentThreads } from './qqCommentThreads'
-import { entry, note, numberId, totalCount, type Parts, type CommentList } from './commentEntries'
+import { entry, note, numberId, totalCount, type CommentList } from './commentEntries'
 import { fiveSingComments } from '../integrations/fiveSingApi'
-import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import type { AccountClient } from '../integrations/sourceAccount'
 import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/remote'
-import { get, type Results, type Row } from './catalogue'
+import { get, type Results } from './catalogue'
 import { miguInfo } from './miguInfo'
 import { biliComments } from './biliComments'
+import { ncCommentThreads } from './ncCommentThreads'
+import { dbCommentThreads } from './dbCommentThreads'
 
 export { qqCommentPage } from './qqCommentThreads'
 
@@ -97,89 +98,8 @@ async function readComments(
     )
   }
   switch (source) {
-    case 'NC': {
-      const prefix: Record<string, string> = ncCommentPrefixes
-      const mlog = kind === 'video' && id.startsWith('mlog_')
-      const clip = kind === 'video' && !/^\d+$/.test(id)
-      const videoId = mlog
-        ? String((await ncWeapi('mlog/video/convert/id', { mlogId: id.slice(5) }, signal)).data ?? '')
-        : id.replace(/^clip_/, '')
-      if (clip && !/^[\w-]{1,120}$/.test(videoId)) throw Error('id')
-      const thread = clip ? 'R_VI_62_' + videoId : prefix[kind] + numberId(id)
-      const fields = (t: Row): Parts => [
-        obj(t.user).nickname,
-        t.content,
-        t.likedCount,
-        [
-          ...rowsOf(t.beReplied).filter(
-            (v) => !ncFloor || String(v.beRepliedCommentId) !== ncFloor[1]
-          ),
-          ...rowsOf(obj(t.showFloorComment).comments).map((c) => ({
-            ...c,
-            beReplied: rowsOf(c.beReplied).filter(
-              (v) => !t.commentId || String(v.beRepliedCommentId) !== String(t.commentId)
-            )
-          }))
-        ]
-      ]
-      if (ncFloor) {
-        if (cursor) throw Error('cursor')
-        const reply = await ncWeapi('resource/comment/floor/get', {
-          threadId: thread, parentCommentId: ncFloor[1], time: ncFloor[2] || -1, limit: 20
-        }, signal, client)
-        const data = obj(reply.data), parent = obj(data.ownerComment)
-        // 续页省略 ownerComment，每条回复须绑定所请求的父评论。
-        if ((!ncFloor[2] || data.ownerComment != null) && String(parent.commentId) !== ncFloor[1] ||
-            (parent.threadId && parent.threadId !== thread))
-          throw Error('mismatch')
-        const next = /^\d{1,24}$/.test(String(data.time)) ? String(data.time) : undefined
-        const seen = new Set([ncFloor[1]])
-        if (!Array.isArray(data.comments)) throw Error('schema')
-        const rows = rowsOf(data.comments).filter(row => {
-          const key = String(row.commentId)
-          if ((data.ownerComment == null || row.parentCommentId != null) && String(row.parentCommentId) !== ncFloor[1]) return false
-          if (!/^\d{1,24}$/.test(key) || seen.has(key) || (row.threadId && row.threadId !== thread)) return false
-          seen.add(key)
-          return true
-        })
-        return result(rows, fields, !!data.hasMore && !!next && next !== ncFloor[2], data.totalCount, next)
-      }
-      // v2 的热门评论用偏移量，最新列表用时间戳。
-      if (hot || page === 1 || cursor || client) {
-        const r = await ncEapi(
-          '/api/v2/resource/comments',
-          {
-            threadId: thread,
-            showInner: true,
-            pageNo: page,
-            pageSize: size,
-            cursor: hot ? 'normalHot#' + offset : cursor || '0',
-            sortType: hot ? 2 : 3
-          },
-          signal,
-          client?.fetch
-        )
-        if (r.code !== 200) throw Error('restricted')
-        const data = obj(r.data)
-        if (Array.isArray(data.comments)) {
-          const next = !hot && /^\d{1,24}$/.test(String(data.cursor)) ? String(data.cursor) : undefined
-          const more =
-            next && next === cursor ? false : typeof data.hasMore === 'boolean' ? data.hasMore : undefined
-          return result(data.comments, fields, more, data.totalCount, next)
-        }
-        if (cursor || client) throw Error('schema')
-      }
-      const r = await query(
-        'https://music.163.com/api/v1/resource/comments/' + thread + '?limit=' + size + '&offset=' + offset
-      )
-      if (r.code !== 200) throw Error('restricted')
-      return result(
-        hot ? r.hotComments : r.comments,
-        fields,
-        hot ? false : typeof r.more === 'boolean' ? r.more : undefined,
-        r.total
-      )
-    }
+    case 'NC':
+      return ncCommentThreads({ id, kind, hot, page, offset, size, signal }, result, ncFloor, cursor, client)
     case 'KW': {
       const digest = kind === 'song' ? 15 : kind === 'playlist' ? 8 : kind === 'video' ? 7 : 2
       const referer = { 15: 'play_detail', 7: 'mvplay', 8: 'playlist_detail', 2: 'rankList' }[digest]
@@ -346,79 +266,8 @@ async function readComments(
         hot ? rowsOf(list).length : kind === 'video' ? data.count : obj(data.page).totalCount
       )
     }
-    case 'DB': {
-      const { load } = await import('cheerio')
-      const game = kind === 'radio' && id.startsWith('game_')
-      const book = kind === 'radio' && id.startsWith('book_')
-      const domain = kind === 'album' ? 'music' : book ? 'book' : 'movie'
-      const target = numberId(book || game ? id.slice(5) : id)
-      const url = game
-        ? 'https://www.douban.com/game/' +
-          target +
-          '/comments?sort=' +
-          (hot ? 'score' : 'time') +
-          '&start=' +
-          offset
-        : 'https://' +
-          domain +
-          '.douban.com/subject/' +
-          target +
-          '/comments/?start=' +
-          offset +
-          '&limit=' +
-          size +
-          '&status=P&sort=' +
-          (hot ? 'new_score' : 'time')
-      const $ = load(await body(url, signal))
-      const posts = $('.comment-item')
-      if (!posts.length && !$('#comments,#comments-list,.comment-list').length) throw Error('restricted')
-      const total = totalCount(
-        $(game ? '#content h1' : 'li.is-active')
-          .text()
-          .match(/[（(](\d+)[）)]/)?.[1]
-      )
-      const threads = posts
-        .toArray()
-        .slice(0, 100)
-        .flatMap((n) => {
-          const post = $(n)
-          const author = post.find(game ? '.user-info a' : '.comment-info a').first()
-          const rating = (
-            game ? post.find('.user-info span').eq(2) : post.find('[class*="allstar"]').first()
-          )
-            .attr('class')
-            ?.match(/allstar(\d+)/)?.[1]
-          const time = post.find(game ? '.pubtime' : '.comment-time').first()
-          const message = post.find(game ? '.short' : 'p.comment-content').first()
-          const c = entry(
-            [
-              author.text(),
-              message.length ? message.text() : post.find('.short').text(),
-              post
-                .find(game ? '.digg span' : '.vote-count')
-                .first()
-                .text()
-                .trim()
-            ],
-            {
-              userId: author.attr('href')?.match(/\/people\/([^/]+)\//)?.[1],
-              avatar: post.find('.avatar img').attr('src'),
-              timeLabel: time.text().trim().slice(0, 40),
-              time: (time.attr('title') || time.text())
-                .trim()
-                .replace(/[年月]/g, '-')
-                .replace('日', ''),
-              newAlbumScore: rating ? Math.floor(Number(rating) / 10) * 2 : undefined
-            }
-          )
-          return c ? [c] : []
-        })
-      return finish(
-        threads,
-        total != null ? page * size < total : !!$('a.next,.next a, .paginator a.next').length,
-        total
-      )
-    }
+    case 'DB':
+      return dbCommentThreads({ id, kind, hot, page, offset, size, signal }, finish)
     case 'LZ': {
       const { load } = await import('cheerio')
       const root = 'https://www.lizhinb.com/'

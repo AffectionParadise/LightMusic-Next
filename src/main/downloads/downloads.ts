@@ -16,16 +16,14 @@ import {
 import type { Job, Local } from '../../shared/model'
 import { deliveredLevel } from '../../shared/quality'
 import { lyricSources } from '../../shared/sources'
-import { ask } from '../decision'
 import type { Library } from '../library/library'
 import { checkFolder, folderName, folderPath } from './directoryDownload'
-import { optionalAsset } from './downloadBody'
 import { DownloadFile, downloadStem } from './downloadFiles'
 import { downloadProblem } from './downloadIssue'
 import { downloadSidecar, embeddedText, lyricFile, publishLyrics } from './downloadLyrics'
 import { previewDownloads, type DirectoryBatch } from './downloadPreview'
 import { downloadRecording, type PlaybackContext } from './downloadRecording'
-import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
+import { recordsFile, verifyFile } from './downloadRecords'
 import { tagDownload } from './downloadTags'
 import { LivePauses } from './livePauses'
 import { verifiedSize, removeDownloads } from './removal'
@@ -39,8 +37,9 @@ import {
   readFormat,
   reserveSpace
 } from './transferPolicy'
+import { maintainDownloads } from './downloadMaintenance'
 
-export { embeddedText, lyricFile }
+export { embeddedText, lyricFile } from './downloadLyrics'
 
 export class Downloads {
   private publishing = new Set<string>()
@@ -486,75 +485,11 @@ export class Downloads {
         )
       return this.tr('已加入队列 ', 'Queued ') + n + ' / ' + jobs.length
     }
-    if (op === 'details') {
-      const j = jobs[0],
-        path = this.lib.published[j.id]
-      if (!path) return ''
-      await ask({
-        kind: 'audio',
-        title: j.title,
-        description: this.tr('文件位置', 'File locations'),
-        items: [
-          path,
-          ...[...(j.lyricFiles || []), ...(j.coverFile ? [j.coverFile] : [])].map(
-            (r) => path.slice(0, -extname(path).length) + '.' + r.suffix
-          )
-        ].map((file) => ({ title: basename(file), detail: file }))
-      })
-      return ''
-    }
-    if (op === 'repairCover' || op === 'repairTags') {
-      if (
-        (await ask({
-          kind: 'edit',
-          title:
-            op === 'repairCover'
-              ? this.tr('更新内嵌封面？', 'Update embedded artwork?')
-              : this.tr('重新写入标签？', 'Rewrite tags?'),
-          description: this.tr(
-            '用歌曲信息更新本地文件。跳过播放中、共享和已变化的文件。',
-            'Update files using track information. Playing, shared and changed files are skipped.'
-          ),
-          items: jobs.map((j) => ({ title: j.title, detail: j.fileName })),
-          confirm: this.tr('更新', 'Update')
-        })) !== 'confirm'
-      )
-        return ''
-    }
-    let n = 0
-    for (const j of jobs) {
-      if (this.ended || !this.lib.s.jobs.includes(j) || j.busy || this.removing.has(j)) continue
-      j.busy = true
-      if (j === jobs[0] || jobs.length < 10) this.refresh()
-      try {
-        if (op === 'verify' || op === 'duplicates') {
-          if (await verifyFile(this.lib, j)) n++
-        } else if (op === 'repairLyrics') {
-          const track = this.lib.data[j.trackId || j.id],
-            file = this.lib.published[j.id]
-          if (!track?.remote || !file || !(await verifyFile(this.lib, j))) continue
-          const signal = AbortSignal.timeout(15000)
-          const source = await optionalAsset(signal, 15000, (s) => lyrics(track, s))
-          if (!source || !(await verifiedSize(file, j)) || this.lib.published[j.id] !== file) continue
-          const before = new Set(j.lyricFiles),
-            stem = file.slice(0, -extname(file).length)
-          await publishLyrics(j, stem, source, this.lib.s.prefs, signal, 'repair')
-          if (j.lyricFiles?.some((receipt) => !before.has(receipt))) {
-            delete j.lyricWarning
-            n++
-          }
-        } else if (op === 'repairTags' || op === 'repairCover' || op === 'saveCover') {
-          if (await repairFile(this.lib, j, op, this.coverWindow?.())) n++
-        }
-      } catch {
-        if (op === 'verify' || op === 'duplicates') j.integrity = 'changed'
-      } finally {
-        delete j.busy
-      }
-    }
-    if (op === 'duplicates')
-      return this.tr('可能重复的文件 ', 'Possible duplicates ') + flagDuplicates(jobs)
-    return this.tr('成功处理 ', 'Processed ') + n + ' / ' + jobs.length
+    return maintainDownloads(this.lib, op, jobs, {
+      skip: (job) => this.ended || this.removing.has(job),
+      refresh: this.refresh,
+      coverWindow: this.coverWindow
+    })
   }
   stop(id: string) {
     const j = this.lib.s.jobs.find((j) => j.id === id)

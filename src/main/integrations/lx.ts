@@ -4,71 +4,22 @@ import { sourceManifest } from '../../shared/sources'
 import { BrowserWindow, dialog } from 'electron'
 import { readFile, writeFile, stat, rename, unlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { join, basename } from 'node:path'
+import { join } from 'node:path'
 import { z } from 'zod'
 import type { Local, State, LxCommand, LxPlayback } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
-import {
-  capabilities,
-  LxImportError,
-  lxAudio,
-  lxRequest,
-  musicQuery,
-  publicUrl
-} from '../../services/integrations/lx'
-import md5 from 'blueimp-md5/js/md5.js?raw'
-import bootstrap from '../lxWorker.js?raw'
-import adapters from '../sourceWorker.js?raw'
-import { catalogTracks, sourceTier, type CatalogRequest } from './pluginCatalog'
+import { LxImportError, lxAudio, musicQuery } from '../../services/integrations/lx'
+import { catalogTracks, sourceTier } from './pluginCatalog'
 import { checkCatalogue } from '../../services/media/mediaPolicy'
 import {
-  libraryLimit as limit, scriptLimit, sourceArchive, sourceJobs, sourceLink,
-  type SourceFile as Input, type SourceJob as Job
+  libraryLimit as limit,
+  sourceLink,
+  type SourceJob as Job
 } from '../../services/integrations/sourcePackages'
+import { type Script, stored } from './lxScript'
+import { invoke } from './lxWorker'
+import { original, pickScript, batches, parseScript } from './lxImport'
 
-// 在工作线程内运行随附的 UMD 实现，不提供 Node 桥接。
-declare const LX_HTML_PARSER: string
-const worker = [md5, adapters, bootstrap].join('\n;\n')
-const extension = z.object({
-  format: z.enum(['MusicFree', 'Ceru v2', 'Ceru v3', 'Baka V2', 'MyGo']),
-  identity: z.string().min(1).max(150), name: z.string().min(1).max(100),
-  version: z.string().max(40), author: z.string().max(100), description: z.string().max(512),
-  search: z.boolean(), resolver: z.boolean(), qualities: z.array(z.string().max(32)).max(20)
-}).refine(v => v.search || v.resolver)
-
-function mappedProviders(v: z.infer<typeof extension>) {
-  // 仅用注册的平台键映射，标题和文件名都不参与播放路由。
-  const ids: Record<string, string> = {
-    netease: 'wy', qq: 'tx', kugou: 'kg', kuwo: 'kw', migu: 'mg', qishui: 'qs'
-  }
-  const key = v.identity.toLowerCase().replace(/^ceru\./, '').replace(/\.v\d+$/, '')
-  // MyGo 等聚合插件使用自己的曲目编号，不能从内置平台编号推断。
-  const names = Object.hasOwn(ids, key) ? [ids[key]] : []
-  if (!v.resolver || !names.length) return {}
-  const aliases: Record<string, string> = {
-    standard: '128k', high: '320k', lossless: 'flac', super: 'flac24bit', hires: 'flac24bit'
-  }
-  const tiers = new Set(v.qualities.map(q => aliases[q] || q))
-  const levels = ['128k', '320k', 'flac', 'flac24bit'].filter(q => tiers.has(q))
-  return Object.fromEntries(names.map(n => [n, levels.length ? levels : ['128k']]))
-}
-
-const metadata = z.object({
-  name: z.string().min(1).max(100),
-  version: z.string().max(40),
-  author: z.string().max(100),
-  description: z.string().max(512),
-  homepage: z.string().max(512),
-  rawScript: z.string().min(1).max(scriptLimit),
-  extension: extension.optional()
-})
-const stored = z.object({
-  meta: metadata,
-  bom: z.boolean().optional(),
-  sources: z.record(z.string(), z.array(z.string())),
-  enabled: z.boolean()
-})
-type Script = z.infer<typeof stored>
 let list: Script[] = []
 let current: Script | undefined
 let damaged = false
@@ -79,149 +30,6 @@ function id(v: Script) {
   return value
 }
 const recent = new WeakMap<Local, Map<AudioLevel, { script: Script; url: string; until: number }>>()
-const message = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('extension'), details: extension }),
-  z.object({ kind: z.literal('ready'), sources: z.unknown(), registered: z.literal(true) }),
-  z.object({
-    kind: z.literal('http'),
-    id: z.number().int(),
-    url: z.string().max(8192),
-    options: z.unknown()
-  }),
-  z.object({ kind: z.literal('results'), rows: z.array(z.record(z.string(), z.unknown())).max(20) }),
-  z.object({ kind: z.literal('url'), url: z.string().max(8192) })
-])
-
-// 短生命周期文档采用不透明源，无预加载、Node 桥接或直接网络访问。仅由 Blob 工作线程执行用户所选文件。
-async function invoke(
-  meta: Script['meta'],
-  signal: AbortSignal,
-  query?: ReturnType<typeof musicQuery> | CatalogRequest,
-  diagnostic?: LxPlayback
-) {
-  signal.throwIfAborted()
-  const host = new BrowserWindow({
-    show: false,
-    skipTaskbar: true,
-    webPreferences: {
-      partition: 'lx-isolated',
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      nodeIntegrationInWorker: false,
-      webSecurity: true,
-      devTools: false,
-      backgroundThrottling: false
-    }
-  })
-  const requests = new AbortController()
-  const network = AbortSignal.any([signal, requests.signal])
-  const web = host.webContents
-  web.setWindowOpenHandler(() => ({ action: 'deny' }))
-  web.on('will-navigate', (e) => e.preventDefault())
-  web.session.setPermissionRequestHandler((_w, _p, cb) => cb(false))
-  web.session.setPermissionCheckHandler(() => false)
-  const stop = () => {
-    if (!host.isDestroyed()) host.destroy()
-  }
-  let initIssue: LxImportError | undefined
-  signal.addEventListener('abort', stop, { once: true })
-  try {
-    const policy =
-      "default-src 'none'; script-src 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'"
-    await host.loadURL(
-      'data:text/html;charset=utf-8,' +
-        encodeURIComponent('<meta http-equiv="Content-Security-Policy" content="' + policy + '">')
-    )
-    const code = !meta.extension || meta.extension.format === 'MusicFree' ? LX_HTML_PARSER + '\n;' + worker : worker
-    await web.executeJavaScript('(' + installWorker.toString() + ')(' + JSON.stringify(code) + ')')
-    let payload: unknown = { kind: 'init', meta }
-    let initialized = false
-    for (let i = 0; i < 12; i++) {
-      signal.throwIfAborted()
-      const result = await web.executeJavaScript('window.nextMessage(' + JSON.stringify(payload) + ')')
-      const m = message.parse(JSON.parse(result))
-      if (m.kind === 'http') {
-        // LX 脚本可能并发尝试多个镜像，首个响应缓慢时不得阻塞其他请求。
-        payload = undefined
-        const scope = initialized ? 'playback' : 'script'
-        void lxRequest(m.url, m.options, network, scope)
-          .catch((error) => {
-            if (scope === 'script')
-              initIssue =
-                error instanceof LxImportError
-                  ? error
-                  : new LxImportError(error.message === 'Blocked LX address' ? 'address' : 'network')
-            return undefined
-          })
-          .then((response) => {
-            if (network.aborted) return
-            if (scope === 'script' && response?.statusCode && response.statusCode >= 400)
-              initIssue = new LxImportError('script', response.statusCode)
-            if (scope === 'playback' && diagnostic && response?.statusCode && response.statusCode >= 400)
-              diagnostic.httpStatus = response.statusCode
-            const reply = { kind: 'reply', id: m.id, error: !response, response }
-            return web.executeJavaScript('window.lxReply(' + JSON.stringify(reply) + ')')
-          })
-          .catch(stop)
-      } else if ((m.kind === 'ready' || m.kind === 'extension') && !initialized) {
-        const details = m.kind === 'extension' ? m.details : undefined
-        const sources = m.kind === 'ready' ? capabilities(m.sources) : mappedProviders(m.details)
-        if (!query) return { sources, details }
-        if ('kind' in query) {
-          if (!details?.search || !details.resolver || details.identity !== meta.extension?.identity ||
-              details.format !== meta.extension.format) throw Error('Provider changed')
-        } else if (!sources[query.source]?.includes(query.info.type)) throw Error('Unsupported quality')
-        initialized = true
-        payload = 'kind' in query && query.kind === 'search' ? query : { kind: 'resolve', query }
-      } else if (m.kind === 'results' && initialized && query && 'kind' in query && query.kind === 'search') {
-        return { rows: m.rows }
-      } else if (m.kind === 'url' && initialized) {
-        return { url: publicUrl(m.url, 'playback').href }
-      } else throw Error('Invalid LX event')
-    }
-    throw Error('Request limit')
-  } catch (error) {
-    if (!query && initIssue && !(error instanceof LxImportError)) throw initIssue
-    throw error
-  } finally {
-    requests.abort()
-    signal.removeEventListener('abort', stop)
-    stop()
-  }
-}
-
-function installWorker(source: string) {
-  const task = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
-  const queue: string[] = []
-  let receive: ((msg: string) => void) | undefined
-  function deliver(value: string) {
-    if (receive) {
-      const cb = receive
-      receive = undefined
-      cb(value)
-    } else if (queue.length < 12) queue.push(value)
-  }
-  task.onerror = () => deliver('{}')
-  task.onmessage = (e) => {
-    try {
-      const msg = JSON.stringify(e.data)
-      deliver(msg.length <= 300000 ? msg : '{}')
-    } catch {
-      deliver('{}')
-    }
-  }
-  Object.assign(window, {
-    lxReply: (payload: unknown) => task.postMessage(payload),
-    nextMessage: (payload: unknown) =>
-      new Promise<string>((resolve) => {
-        if (payload !== undefined) task.postMessage(payload)
-        if (queue.length) resolve(queue.shift()!)
-        else receive = resolve
-      })
-  })
-}
-
 
 // 仅按用户选中的插件执行搜索。旧结果不得调用新插件，也不能把原始实体交给渲染进程。
 type Matches = ReturnType<typeof catalogTracks>
@@ -326,45 +134,6 @@ export async function restoreLx(profile: string, s: State) {
   summary(s)
 }
 
-function parseScript(bytes: Buffer, name: string) {
-  if (bytes.length > scriptLimit) throw new LxImportError('size')
-  const rawScript = new TextDecoder('utf8', { fatal: true }).decode(bytes)
-  if (/^\s*</.test(rawScript)) throw new LxImportError('html')
-  if (!rawScript.trim() || rawScript.includes('\0')) throw new LxImportError('format')
-  const tag = (key: string) =>
-    rawScript
-      .slice(0, 4096)
-      .match(new RegExp('@' + key + '[ \\t]+([^\\r\\n*]*)'))?.[1]
-      .trim() || ''
-  return metadata.parse({
-    rawScript,
-    name: (tag('name') || name).slice(0, 100),
-    version: tag('version').slice(0, 40),
-    author: tag('author')
-      .replace(/^https?:\/\/(.+?)[/?#].*$/i, '$1')
-      .slice(0, 100),
-    description: tag('description').slice(0, 512),
-    homepage: tag('homepage').slice(0, 512)
-  })
-}
-
-// 备份仅含脚本文本与显示名，不信任其他用户提供文件中的能力声明和激活状态。
-const backup = z.object({
-  format: z.literal('LightMusic-LX-1'),
-  scripts: z
-    .array(
-      z.object({
-        name: z.string().max(100),
-        text: z
-          .string()
-          .min(1)
-          .max(scriptLimit + 1)
-      })
-    )
-    .min(1)
-    .max(256)
-})
-const original = (x: Script) => (x.bom ? '\uFEFF' : '') + x.meta.rawScript
 async function exportScripts(main: BrowserWindow, key?: string, feedback?: boolean) {
   const single = key ? list.find((x) => id(x) === key) : undefined
   if (!list.length || (key && !single)) throw Error('Unknown source')
@@ -385,71 +154,6 @@ async function exportScripts(main: BrowserWindow, key?: string, feedback?: boole
   if (Buffer.byteLength(data) > limit) throw new LxImportError('size')
   await writeFile(filePath, data, { mode: 0o600 })
   return feedback ? JSON.stringify({ saved: single ? 1 : list.length }) : ''
-}
-async function pickScript(main: BrowserWindow): Promise<Job[]> {
-  const { filePaths, canceled } = await dialog.showOpenDialog(main, {
-    properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'LightMusic', extensions: ['js', 'json', 'zip'] }]
-  })
-  if (canceled) return []
-  return filePaths.map((path) => ({
-    label: basename(path),
-    load: async () => {
-      const info = await stat(path)
-      if (!info.isFile() || !/\.(?:js|json|zip)$/i.test(path)) throw new LxImportError('format')
-      if (info.size > (/\.js$/i.test(path) ? scriptLimit : limit)) throw new LxImportError('size')
-      return [{ bytes: await readFile(path), name: basename(path) }]
-    }
-  }))
-}
-
-type Batch = { label: string; inputs?: Input[]; error?: unknown }
-async function* batches(jobs: Job[], signal: AbortSignal): AsyncGenerator<Batch> {
-  let count = 0
-  for (const job of jobs) {
-    signal.throwIfAborted()
-    try {
-      const [file] = await job.load()
-      if (/\.zip$/i.test(file.name) || file.bytes.subarray(0, 4).toString('hex') === '504b0304') {
-        const inputs = sourceArchive(file.bytes)
-        count += inputs.length
-        if (count > 256) throw new LxImportError('size')
-        yield { label: job.label, inputs }
-      } else if (/\.json$/i.test(file.name) || /^\s*\{\s*"/.test(file.bytes.subarray(0, 100).toString())) {
-        let doc: unknown
-        try {
-          doc = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(file.bytes))
-        } catch {
-          throw new LxImportError('format')
-        }
-        const copy = backup.safeParse(doc)
-        if (copy.success) {
-          count += copy.data.scripts.length
-          if (count > 256) throw new LxImportError('size')
-          yield { label: job.label, inputs: copy.data.scripts.map(x => ({ name: x.name, bytes: Buffer.from(x.text) })) }
-          continue
-        }
-        const items = sourceJobs(doc, signal)
-        count += items.length
-        if (count > 256) throw new LxImportError('size')
-        // 网络并发有界，校验和激活严格遵循清单顺序。
-        for (let i = 0; i < items.length; i += 4) {
-          signal.throwIfAborted()
-          const chunk = items.slice(i, i + 4)
-          const results = await Promise.allSettled(chunk.map(item => item.load()))
-          for (const [j, item] of results.entries()) {
-            const label = chunk[j].label
-            yield item.status === 'fulfilled' ? { label, inputs: item.value } : { label, error: item.reason }
-          }
-        }
-      } else {
-        if (++count > 256) throw new LxImportError('size')
-        yield { label: job.label, inputs: [file] }
-      }
-    } catch (error) {
-      yield { label: job.label, error }
-    }
-  }
 }
 
 const failures = {

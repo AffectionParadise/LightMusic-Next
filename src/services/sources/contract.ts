@@ -1,7 +1,7 @@
 import type { Local } from '../../shared/model'
 import type { MediaQuality } from '../../shared/quality'
 import type { Context, Results } from '../catalogue/catalogue'
-import type { AudioList } from '../media/meAudio'
+import type { AudioList } from '../media/meManifest'
 import type { Purpose } from '../media/mediaPolicy'
 import type { SourceLyrics } from '../lyrics/sourceLyrics'
 export type EnhancedAudio = 'Hi-Res' | 'Atmosphere' | 'Master'

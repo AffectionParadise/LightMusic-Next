@@ -38,7 +38,12 @@ it.each([11,12,480,481,1200,1201])('checks real PCM boundaries and the last seek
     const pcm = await directStemPcm(path,signal,true)
     if (seconds < 12 || seconds > 1200) return expect(pcm).toBeUndefined()
     expect(pcm?.length).toBe(n*2)
-    if (seconds <= 480) return expect(pcm).toBeInstanceOf(Int16Array)
+    if (seconds <= 480) {
+      expect(pcm).toBeInstanceOf(Int16Array)
+      if (!(pcm instanceof Int16Array)) throw Error('未读取到连续音频')
+      expect([...pcm.subarray(-2)]).toEqual([23, 39])
+      return
+    }
     if (!pcm || pcm instanceof Int16Array) throw Error('Expected bounded window reads')
     const head = await pcm.window(0,signal)
     expect(head.pcm.length).toBe(stemSamples*2)

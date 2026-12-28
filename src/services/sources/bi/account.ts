@@ -1,52 +1,13 @@
 import { read } from './accountRequest'
 import { renderSVG } from 'uqr'
-import { accountCard, cardDate, cardText } from '../../integrations/accountCards'
-import {
-  accountAvatar,
-  identity,
-  type AccountItem,
-  type ProviderAccount
-} from '../../integrations/sourceAccount'
-import { audioSong } from '../../media/biliAudio'
+import { accountCard, cardText } from '../../integrations/accountCards'
+import { accountAvatar, identity, type ProviderAccount } from '../../integrations/sourceAccount'
 import { obj, rowsOf } from '../../media/remote'
-import { api, numberId, video } from './common'
-
-function accountId(value: unknown) {
-  return typeof value === 'string' || Number.isSafeInteger(value) ? numberId(value) : ''
-}
+import { api } from './common'
+import { accountId, list, media } from './accountMedia'
 
 const passport = 'https://passport.bilibili.com'
 const qr = passport + '/x/passport-login/web/qrcode/'
-function list(value: unknown, total?: unknown) {
-  if (value == null && total === 0) return []
-  if (!Array.isArray(value)) throw Error('invalid')
-  return value
-}
-
-function media(rows: unknown[], more: boolean, folder = false) {
-  const items = rowsOf(rows).flatMap<AccountItem>((row) => {
-    if (Number(row.state) < 0 || !cardText(row.title)) return []
-    if (folder) {
-      if (Number(row.attr) & 1) return []
-      const upper = obj(row.upper)
-      if (row.type === 12)
-        return audioSong({ ...row, uid: upper.mid, uname: upper.name }).map((song) => ({ song }))
-      if (row.type !== 2) return []
-    }
-    if (row.goto && row.goto !== 'av') return []
-    const history = obj(row.history)
-    if (row.history && history.business !== 'archive') return []
-    const playedAt = row.history ? cardDate(row.view_at, true) : undefined
-    return video({
-      ...row,
-      bvid: row.bvid ?? history.bvid,
-      author: row.author_name ?? row.author,
-      mid: row.author_mid ?? row.mid,
-      playCount: obj(row.cnt_info).play ?? obj(row.stat).view ?? row.playCount ?? row.play
-    }).map((song) => ({ song, playedAt }))
-  })
-  return { items, missing: rows.length - items.length, more: more && rows.length > 0 }
-}
 
 const historyPages = new WeakMap<
   AbortSignal,

@@ -1,4 +1,4 @@
-import type { AudioList } from './meAudio'
+import type { AudioList } from './meManifest'
 import { NotAvailable } from './mediaPolicy'
 
 function requireField(valid: unknown): asserts valid {

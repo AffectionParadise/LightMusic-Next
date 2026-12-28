@@ -405,8 +405,8 @@ it('restores only complete segments of the same validated playlist and detects d
 it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 'weak-tag'])(
   'matches fresh KuGou file checksums across media mirrors (%s)',
   async (variant) => {
-    const content = Buffer.alloc(64000, 8)
-    content.write('ID3')
+    // 续传合并后同时检查字节、校验和与实际时长，使用可解码的四秒本地样本。
+    const content = guideWave(4)
     const hash = createHash('md5').update(content).digest('hex')
     Object.assign(lib.data.a, { source: 'KG', format: 'KG', remote: { id: '44', hash } })
     lib.s.prefs.connectionRetries = 1
@@ -427,7 +427,7 @@ it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 
           status: 1,
           hash: variant === 'new-identity' && decisions === 2 ? 'a'.repeat(32) : hash,
           timeLength: 4,
-          url: ['https://cdn.kugou.com/music.mp3']
+          url: ['https://cdn.kugou.com/music.wav']
         })
       }
       if (url.hostname !== 'cdn.kugou.com') throw Error('unexpected')
@@ -435,7 +435,7 @@ it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 
       expect(headers.get('if-range')).toBeNull()
       const range = headers.get('range')
       ranges.push(range)
-      const type = { 'content-type': 'audio/mpeg' }
+      const type = { 'content-type': 'audio/wav' }
       if (ranges.length === 1) {
         return new Response(
           new ReadableStream({
@@ -449,7 +449,7 @@ it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 
           {
             headers: {
               ...type,
-              'content-length': '64000',
+              'content-length': String(content.length),
               ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"first"' } : {}),
               ...(variant === 'weak-tag' ? { etag: 'W/"weak"' } : {})
             }
@@ -464,12 +464,12 @@ it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 
           headers: {
             ...type,
             ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"second"' } : {}),
-            'content-range': 'bytes 4096-63999/64000',
-            'content-length': '59904'
+            'content-range': 'bytes 4096-' + (content.length - 1) + '/' + content.length,
+            'content-length': String(tail.length)
           }
         })
       }
-      return new Response(content, { headers: { ...type, 'content-length': '64000' } })
+      return new Response(Uint8Array.from(content), { headers: { ...type, 'content-length': String(content.length) } })
     })
     d.add('a')
     await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })

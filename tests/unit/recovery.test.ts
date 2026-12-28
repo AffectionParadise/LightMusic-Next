@@ -755,7 +755,7 @@ it.each([10, 1])(
       if (url.pathname === '/Song_V1')
         return Response.json({
           status: 200,
-          data: { id: 13, duration: 10000, url: 'https://a.music.126.net/audio.wav' }
+          data: { id: 13, duration: 10000, canDownload: 1, url: 'https://a.music.126.net/audio.wav' }
         })
       if (url.hostname !== 'a.music.126.net') throw Error('unexpected')
       return new Response(wav, {

@@ -71,10 +71,12 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
         }
         const output = new Int16Array(frames * 2)
         const bytes = Buffer.from(output.buffer)
-        const mono = channels === 1 ? Buffer.alloc(131072) : undefined
+        // 双声道直接读入目标数组，按兆字节分批减少长录音的异步调度。单声道仍用小块进行声道复制。
+        const mono = channels === 1 ? Buffer.alloc(128 * 1024) : undefined
+        const chunk = mono?.length ?? 1024 * 1024
         for (let offset = 0; offset < size;) {
           signal.throwIfAborted()
-          const n = Math.min(131072, size - offset)
+          const n = Math.min(chunk, size - offset)
           const target = mono ?? bytes
           if ((await file.read(target, mono ? 0 : offset, n, pos + offset)).bytesRead !== n) return
           if (mono) {
@@ -84,6 +86,7 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
           offset += n
         }
         if ((await file.stat()).mtimeMs !== stat.mtimeMs) return
+        signal.throwIfAborted()
         return output
       }
       pos += size + (size & 1)

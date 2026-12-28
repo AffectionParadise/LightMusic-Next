@@ -266,3 +266,15 @@ it('restores relative Java lyric placement on a resized or negative-coordinate d
   })
   expect(lib.bounds.desktop).toEqual({ x: 180, y: 105, width: 680, height: 136 })
 })
+
+it('导入确认期间收藏同一歌单，提交和重启后各保留一份', async () => {
+  const data = { playlistCollection: [a] }
+  const favorite = decode(pack(data), true).favorites[0]
+  connectDecisions(({ token }) => {
+    lib.s.favorites.push(favorite)
+    answerDecision(token, 'confirm')
+  })
+  await load(data)
+  expect(lib.s.favorites).toHaveLength(1)
+  expect(new Library(dir).s.favorites).toHaveLength(1)
+})
