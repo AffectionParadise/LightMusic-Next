@@ -111,7 +111,7 @@ export function GlassFilters({
 
       {interactive && (
         <>
-          <ControlFilter id="bar-thumb" width={36} height={22} />
+          <ControlFilter id="bar-thumb" width={16} height={14} />
           <ControlFilter id="bar-button" width={48} height={48} />
         </>
       )}

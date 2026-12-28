@@ -135,7 +135,7 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
       : value + (id === 'volume' ? '%' : id === 'speed' ? '×' : id === 'offset' ? ' s' : '')
   const update = (n: number) => edit(prefix + Number(Math.min(max, Math.max(min, n)).toFixed(2)))
   return (
-    <div className="command-options parameter-control">
+    <div className="command-options parameter-control" data-playback-range={id === 'seek' || id === 'volume' || undefined}>
       <button aria-label={tr('减少', 'Decrease')} onClick={() => update(value - step)}>
         <Icon name={id === 'pitch' ? 'pitchDown' : 'decrease'} size={15} />
       </button>

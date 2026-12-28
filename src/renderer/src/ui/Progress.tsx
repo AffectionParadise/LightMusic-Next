@@ -212,6 +212,7 @@ function SeekProgress({
           type="range"
           aria-label={en ? 'Progress' : '播放进度'}
           disabled={!total || readOnly}
+          data-dragging={dragging || undefined}
           aria-description={description}
           aria-valuetext={timestamp(shown) + (currentPart ? ' · ' + sectionLabel(currentPart, en) : '')}
           min={0}

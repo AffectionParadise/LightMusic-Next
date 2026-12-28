@@ -323,7 +323,6 @@ button.island-source {
 }
 .music-island .progress input[type='range'] {
   --thickness: 3px;
-  --thumb-glow: none;
 }
 .island-bottom {
   grid-area: controls;

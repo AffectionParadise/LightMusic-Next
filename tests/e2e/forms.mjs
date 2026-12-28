@@ -275,6 +275,48 @@ async function testPickerPreview(w, picker, shot) {
   assert.equal(await picker.inputValue(), original)
 }
 
+// 滑块是 Chromium 内部的伪元素。固定进度，避开悬停预览刻度，在真实值上方采样光晕。
+async function checkPlaybackThumb(w, input) {
+  const revealed = () => input.evaluate((el) => getComputedStyle(el).getPropertyValue('--thumb-reveal').trim())
+  const box = await input.boundingBox()
+  const x = await input.evaluate((el) => {
+    const { x, width } = el.getBoundingClientRect()
+    const knob = parseFloat(getComputedStyle(el).getPropertyValue('--knob'))
+    return x + knob / 2 + (width - knob) * (el.valueAsNumber - Number(el.min)) / (Number(el.max) - Number(el.min))
+  })
+  const y = box.y + box.height / 2
+  const away = () => w.mouse.move(x, y - 36)
+  const glow = async () => {
+    await w.waitForTimeout(260)
+    return w.screenshot({ clip: { x: Math.round(x) - 4, y: Math.round(y) - 9, width: 8, height: 5 } })
+  }
+  await away()
+  assert.equal(await revealed(), '0')
+  const idle = await glow()
+  const hover = () => w.mouse.move(box.x + box.width * 0.2, y)
+  await hover()
+  await away()
+  await hover()
+  assert.equal(await revealed(), '1')
+  assert.ok(!idle.equals(await glow()), 'hover lights the current value')
+  await w.mouse.move(x, y)
+  await w.mouse.down()
+  try {
+    await away()
+    assert.equal(await revealed(), '1', 'dragging outside keeps the thumb visible')
+    assert.deepEqual(await input.boundingBox(), box)
+  } finally {
+    await w.mouse.up()
+  }
+  assert.equal(await revealed(), '0', 'pointer focus alone should not keep the thumb visible')
+  await w.keyboard.press('Tab')
+  await w.keyboard.press('Shift+Tab')
+  assert.ok(await input.evaluate((el) => el.matches(':focus-visible')))
+  assert.equal(await revealed(), '1', 'keyboard focus reveals the current value')
+  await w.mouse.move(x + 3, y - 36)
+  assert.equal(await revealed(), '0')
+}
+
 // 按 Chromium 真实设备缩放比例测试同一控件，含 125%。
 export async function testForms({ app, w, send, read, snap, click, scale }) {
   const $ = (s) => w.locator(s)
@@ -303,15 +345,17 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
             fill.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
             track.boxShadow === 'none' &&
             fill.boxShadow === 'none',
-          Boolean(css.getPropertyValue('--thumb-glow').trim())
+          Boolean(css.getPropertyValue('--thumb-glow').trim()),
+          css.getPropertyValue('--thumb-motion')
         ]
       })
     )
     assert.ok(rails.length > 0)
-    for (const [total, filled, flat, lit] of rails) {
+    for (const [total, filled, flat, lit, motion] of rails) {
       assert.ok(total < 1 && filled < 1, selector + ' alignment ' + [total, filled])
       assert.ok(flat, selector + ' should have a solid fill and unlit track')
       assert.equal(lit, glow, selector + ' thumb light')
+      if (glow) assert.match(motion, /opacity .*,\s*scale /s, selector + ' thumb transitions')
     }
   }
   const verifySwitches = async () => {
@@ -359,6 +403,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await shot('player')
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
+  await checkPlaybackThumb(w, $('.seek-rail input:visible').first())
+  await checkPlaybackThumb(w, $('.volume input[type="range"]:visible').first())
   await $('.volume').first().hover()
   await $('.volume .exact-readout:visible').first().click()
   const volumeDraft = $('.volume .exact-editor input')

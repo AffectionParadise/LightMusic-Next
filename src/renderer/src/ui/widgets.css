@@ -529,8 +529,9 @@ main:has(> .popup-layer > .backdrop) {
   position: absolute;
   left: var(--preview);
   translate: -50% 0;
-  width: 3px;
-  height: 11px;
+  width: 2px;
+  height: 9px;
+  opacity: .8;
   border-radius: 99px;
   pointer-events: none;
   background: var(--fg);
@@ -602,8 +603,8 @@ main:has(> .popup-layer > .backdrop) {
   .playback-bar:not(.sidecontrols) .right .volume input[type='range'] {
     display: none;
     transition:
-      opacity 140ms,
-      display 140ms allow-discrete;
+      opacity var(--disclosure-fade) var(--ease-out),
+      display var(--disclosure-fade) allow-discrete;
     opacity: 0;
     pointer-events: none;
     position: absolute;

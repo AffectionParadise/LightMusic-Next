@@ -428,12 +428,29 @@ export async function checkGlassThumb({ app, w, settings, snap }, kind) {
         value,
         error: Math.hypot(cx - bounds.x - parseFloat(css.left), cy - bounds.y - parseFloat(css.top)),
         width: parseFloat(css.width) * parseFloat(css.scale) * new DOMMatrix(css.transform).a,
-        visible: css.visibility === 'visible' && css.opacity === '1'
+        height: parseFloat(css.height) * parseFloat(css.scale) * new DOMMatrix(css.transform).d,
+        visible: css.visibility === 'visible' && css.opacity === '1',
+        hidden: css.visibility === 'hidden' && css.opacity === '0'
       }
     })
   const hover = await measure()
-  assert.ok(hover.visible && hover.width > 18 && hover.error < 1, kind + ' hover ' + JSON.stringify(hover))
+  assert.ok(
+    hover.visible && hover.width >= 11 && hover.width <= 14 && hover.height >= 10 && hover.height <= 12 && hover.error < 1,
+    kind + ' hover ' + JSON.stringify(hover)
+  )
   const box = await input.boundingBox()
+  // 窄栏中音量滑杆移到浮层。移出时透镜也应走完淡出，不能被 display:none 突然切断。
+  const exit = await host.evaluateHandle((el) => {
+    const state = { faded: false }
+    const observe = (event) => {
+      if (event.target !== el || event.pseudoElement !== '::after' || event.propertyName !== 'opacity') return
+      if (getComputedStyle(el, '::after').opacity !== '0') return
+      state.faded = true
+      el.removeEventListener('transitionend', observe)
+    }
+    el.addEventListener('transitionend', observe)
+    return state
+  })
   await w.mouse.down()
   try {
     await w.waitForFunction(
@@ -441,10 +458,14 @@ export async function checkGlassThumb({ app, w, settings, snap }, kind) {
         document.querySelector('footer [data-gripping]')?.style.getPropertyValue('--thumb-force') === '1'
     )
     const held = await measure()
-    assert.ok(held.visible && held.width > hover.width + 5 && held.error < 1, kind + ' press')
+    assert.ok(
+      held.visible && held.width > hover.width + 1 && held.width < 16 && held.height > hover.height && held.height < 14 && held.error < 1,
+      kind + ' press ' + JSON.stringify(held)
+    )
     assert.deepEqual(await input.boundingBox(), box)
     await snap('bar-glass-' + kind)
-    const clip = { x: Math.round(held.cx) - 10, y: Math.round(held.cy) - 7, width: 20, height: 14 }
+    // 在小透镜内部采样，避免未折射的外围光晕稀释测量结果。
+    const clip = { x: Math.round(held.cx) - 5, y: Math.round(held.cy) - 4, width: 10, height: 8 }
     const bent = await pixels(app, w, clip)
     await lens.evaluate((el) => el.setAttribute('scale', '0'))
     const flat = await pixels(app, w, clip)
@@ -476,6 +497,9 @@ export async function checkGlassThumb({ app, w, settings, snap }, kind) {
   await w.waitForFunction(
     () => !document.querySelector('footer [data-gripping], footer [style*="--thumb-force"]')
   )
+  assert.ok((await measure()).hidden, kind + ' lens must disappear after leaving')
+  assert.ok(await exit.evaluate((state) => state.faded), kind + ' lens did not finish fading out')
+  await exit.dispose()
 }
 
 // 在透镜下滚动交替面板，保持轮廓外的条带不变，让投影成为影响该处像素的唯一因素。
