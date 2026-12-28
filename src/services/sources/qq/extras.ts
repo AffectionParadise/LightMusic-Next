@@ -110,6 +110,8 @@ async function moments(id: string, signal: AbortSignal) {
       signal
     )
   const first = await read('')
+  // 时刻评论为空时，首页可返回 null 列表、结束标记和空游标。
+  if (first.CmList === null && first.HasMore === 0 && first.NextPos === '') return notes([])
   const rows = asRows(first.CmList).slice(0, 15)
   if (
     first.HasMore &&

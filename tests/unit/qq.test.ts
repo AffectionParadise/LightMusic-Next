@@ -329,6 +329,23 @@ it('scopes sheet previews to the requested song and the approved picture host an
   expect(sheetImage(images[0].split('/').at(-1)!)).toBe(url)
   await expect(sheets(qqSong(song())[0], rows[0].id)).rejects.toThrow('Unknown sheet')
 })
+it('accepts a null first page of QQ timestamp comments only with a terminal flag and empty cursor', async () => {
+  let data: Row = { CmList: null, HasMore: 0, NextPos: '' }
+  const calls = mock((method) => (method === 'get_song_detail_yqq' ? { track_info: song() } : data))
+  const read = () => page('qqMomentsId', 'testMid')
+  await expect(read()).resolves.toMatchObject({ notes: [], more: false })
+  expect(calls).toEqual(['get_song_detail_yqq', 'GetSongTsCmList'])
+  for (const invalid of [
+    { HasMore: 0, NextPos: '' },
+    { CmList: null, NextPos: '' },
+    { CmList: null, HasMore: 0 },
+    { CmList: null, HasMore: 1, NextPos: '' },
+    { CmList: null, HasMore: 0, NextPos: 'opaque' }
+  ]) {
+    data = invalid
+    await expect(read()).rejects.toThrow('schema')
+  }
+})
 it('uses the timestamp cursor, filters out-of-range markers and deduplicates comments', async () => {
   const pos: unknown[] = []
   mock((method, p) => {
