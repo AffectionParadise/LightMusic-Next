@@ -22,8 +22,8 @@ export const lyricsHelp = {
     'With word highlighting on, line timing is used to estimate progress only when word timing is missing.'
   ],
   normalLyricOffsets: [
-    '在普通歌词参数中打开本曲校时，正值让歌词提前，负值让歌词延后。保存后仅作用于本曲的当前歌词版本，与全局偏移相加。',
-    'Open Track timing in regular lyrics. Positive values advance the lyrics and negative values delay them. Saving adds this adjustment to the global offset for this track and lyric version only.'
+    '普通歌词参数中的「本曲校时」以毫秒为单位，正值提前，负值延后。保存后仅对本曲当前歌词版本生效，与全局偏移相加。重置后保存可移除校时，最多保留 256 条。',
+    'In regular lyrics, Track timing adds milliseconds to the global offset for this track and lyric version only. Positive values advance the lyrics and negative values delay them. Reset and save to remove a correction. Up to 256 are kept.'
   ],
   offset: [
     '歌词慢了就调大，快了就调小。正值提前，负值延后。设置页按毫秒预览，点「应用偏移」后保存。点「取消」保留原值。',
