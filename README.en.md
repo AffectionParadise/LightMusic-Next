@@ -340,7 +340,9 @@ For design proposals and prototypes, see [development references](docs/README.md
 
 ## Reporting issues and contributing
 
-In an [issue](https://github.com/AffectionParadise/LightMusic-Next/issues), include the app version, OS, CPU, steps, expected result and observed behavior. For online tracks, include the source, category, title, artist and failing stage. For lyrics, include a shareable timing sample and the failing timestamp. Remove cookies, keys, signed URLs, personal paths and private scripts. In a [pull request](https://github.com/AffectionParadise/LightMusic-Next/pulls), explain the change, scope and verification. Include before and after screenshots for UI changes.
+[Search existing reports](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue) before you [choose an issue form](https://github.com/AffectionParadise/LightMusic-Next/issues/new/choose). Report one problem at a time. For bugs, describe the steps, what happened and what you expected. Include the failing stage for provider issues or the timestamp for lyrics. Remove credentials and personal data. See the [reporting guide](docs/guides/issues.md#report-an-issue).
+
+In a [pull request](https://github.com/AffectionParadise/LightMusic-Next/pulls), explain the change, scope and verification. Include before and after screenshots for UI changes.
 
 ## Acknowledgments
 

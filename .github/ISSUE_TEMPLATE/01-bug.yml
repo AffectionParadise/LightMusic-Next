@@ -1,0 +1,63 @@
+name: 软件故障 · Bug report
+description: 崩溃、界面、音频设备、安装更新等问题 · App, audio, UI or installation
+title: "[故障] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **标题示例**　`[故障] 音效切换预设后，进度继续但没有声音`
+
+        [先查已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，每条只写一件事。可用中文或英文。
+        这里公开可见。请移除账号、Cookie、密钥、签名链接、个人路径和私有脚本，勿公开漏洞细节。
+        English is welcome. Search first and remove private data from text and attachments.
+  - type: input
+    id: version
+    attributes:
+      label: 轻音版本与安装方式 · Version and installation
+      description: 见「设置 → 关于」。打不开时可写安装包名，源码运行请填提交号。
+      placeholder: "0.26.0 · Windows 安装包"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统版本与架构 · OS and architecture
+      description: Linux 请注明 X11 或 Wayland。架构不确定可写未知。
+      placeholder: "Windows 11 24H2 x64 / macOS 15 arm64 / Ubuntu 24.04 x64 Wayland"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 · Steps to reproduce
+      description: 从哪个页面开始、做了什么、多久出现一次？偶发故障可写出错前最后几个动作。
+      placeholder: |
+        1. 播放一首本地音频
+        2. 打开音效，切换预设
+        3. 重复切换三次，第二次开始无声
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 · Actual result
+      description: 写下报错原文或可观察的现象。若升级后才出现，可补充上一个正常版本。
+      placeholder: |
+        进度条继续前进，暂停后重新播放才有声音。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 · Expected result
+      description: 说明完成同一操作后，应能看到或听到什么。
+      placeholder: |
+        切换预设时声音持续播放。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充材料（选填） · Optional evidence
+      description: 界面问题可附缩放比例和截图，音频问题可附设备、输出模式与采样率。也可附「设置 → 开发者 → 复制诊断摘要」，请先检查隐私。

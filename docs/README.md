@@ -24,7 +24,7 @@
 | [更新和回滚](updating.md) | 比较更新通道，处理下载中断与安装失败 |
 | [按现象排障](guides/troubleshooting.md) | 从无声、缺词、路径失效或启动失败开始排查 |
 
-仍未解决时，可在[问题反馈](https://github.com/AffectionParadise/LightMusic-Next/issues)中附上版本、系统和操作步骤。请先移除账号、Cookie、签名链接与个人路径。
+仍未解决时，先看[提交 Issue 的示例和隐私检查](guides/issues.md)，再[选择反馈表单](https://github.com/AffectionParadise/LightMusic-Next/issues/new/choose)。
 
 ### 曲库、在线内容与播放
 
@@ -320,6 +320,7 @@ Start with the [English manual](../README.en.md) for installation, playback, sho
 
 | Topic | What the English section covers |
 | --- | --- |
+| [Report an issue](guides/issues.md#report-an-issue) | Choose a form, describe a problem and protect private data |
 | [Playback history](guides/history.md#playback-history) | Search the timeline and resume a session |
 | [Listening report](guides/annual.md#listening-report) | Explore listening patterns and protect poster privacy |
 | [Lyrics and sources](guides/lyrics-and-sources.md#english) | Choose lyric formats, quality and custom sources |

@@ -1,0 +1,36 @@
+name: 功能建议 · Feature request
+description: 补充能力或改进已有操作 · Propose a new capability or improve a workflow
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **标题示例**　`[建议] 下载管理支持只重试选中的失败任务`
+
+        [先查已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，每条只写一件事。可用中文或英文。
+        这里公开可见。请移除账号、Cookie、密钥、签名链接、个人路径和私有脚本，勿公开漏洞细节。
+        English is welcome. Search first and remove private data from text and attachments.
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景与困难 · Use case and problem
+      description: 说明在什么场景下想完成什么，当前哪一步不方便。
+      placeholder: |
+        批量下载结束后，有几首因网络中断而失败。我只想重试其中两首，现在需要逐行操作。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望达到的效果 · Desired outcome
+      description: 用一个具体例子说明怎样算完成。可以描述交互，无需给出代码方案。
+      placeholder: |
+        选中两个失败任务后一次重试。未选中的任务保持原状态，已完成的文件不重复下载。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现有做法或参考（选填） · Workarounds and references
+      description: 可说明替代办法、限制条件或附草图。引用其他产品时，请说明希望借鉴的操作。

@@ -1,0 +1,37 @@
+name: 文档纠错 · Documentation
+description: 说明不准确、链接失效或缺少关键步骤 · Incorrect or missing documentation
+title: "[文档] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **标题示例**　`[文档] 使用手册中某个菜单路径与当前版本不一致`
+
+        [先查已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，每条只写一件事。可用中文或英文。
+        这里公开可见。请移除账号、Cookie、密钥、签名链接、个人路径和私有脚本，勿公开漏洞细节。
+        English is welcome. Search first and remove private data from text and attachments.
+  - type: input
+    id: location
+    attributes:
+      label: 页面与小节 · Page and section
+      description: 提供公开文档链接或文件名和小节名，不要填写个人电脑上的绝对路径。
+      placeholder: docs/guides/settings.md · 开发者
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 需要更正的地方 · What needs correcting
+      description: 指出原文或链接、遇到的困难，以及与实际界面的差异。如与版本有关，请注明版本。
+      placeholder: |
+        说明中只写了「复制摘要」，在界面上查找该名称没有结果。
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议修改（选填） · Suggested correction
+      description: 可直接给出替换文字、遗漏步骤、公开参考链接或脱敏截图。
+      placeholder: |
+        写明完整路径「设置 → 开发者 → 复制诊断摘要」。

@@ -1,0 +1,70 @@
+name: 歌词、字幕与动效 · Lyrics & visuals
+description: 缺词、时间偏移、逐字高亮、字幕排版或 Folia 动效 · Timing, layout or effects
+title: "[歌词与动效] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **标题示例**　`[歌词与动效] 拖动进度后，逐字高亮比声音晚约半秒`
+
+        [先查已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，每条只写一件事。可用中文或英文。
+        这里公开可见。请移除账号、Cookie、密钥、签名链接、个人路径和私有脚本，勿公开漏洞细节。
+        English is welcome. Search first and remove private data from text and attachments.
+  - type: input
+    id: version
+    attributes:
+      label: 轻音版本与安装方式 · Version and installation
+      description: 见「设置 → 关于」。打不开时可写安装包名，源码运行请填提交号。
+      placeholder: "0.26.0 · Windows 安装包"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统版本与架构 · OS and architecture
+      description: Linux 请注明 X11 或 Wayland。架构不确定可写未知。
+      placeholder: "Windows 11 24H2 x64 / macOS 15 arm64 / Ubuntu 24.04 x64 Wayland"
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: 内容来源与显示方式 · Source and display mode
+      description: 写明本地或在线来源、已知格式和显示位置。动效问题请注明样式名。
+      placeholder: 本地 ASS 字幕 · 播放页 / 在线逐字歌词 · 桌面歌词 / Folia · 镜台
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 · Steps to reproduce
+      description: 从播放、暂停、拖动或切换样式中的哪一步开始出现？请标明可定位的时间点或操作顺序。
+      placeholder: |
+        1. 用默认偏移播放本地字幕
+        2. 从 00:03 拖到 00:12，观察第一行高亮
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 · Actual result
+      description: 如有偏移请写清提前或滞后。卡顿可注明持续时间、是否可恢复及复现频率。
+      placeholder: |
+        声音在 00:12.000 开始，高亮在 00:12.500 开始，约晚 500 毫秒。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 · Expected result
+      description: 说明完成同一操作后，应能看到或听到什么。
+      placeholder: |
+        高亮应在 00:12.000 与声音同步开始。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充材料（选填） · Optional evidence
+      description: 可贴几行用「甲、乙」替换正文的最小时间轴。动效问题可附显卡、缩放比例和帧率设置。请勿上传整首歌词、音视频或私有资源。

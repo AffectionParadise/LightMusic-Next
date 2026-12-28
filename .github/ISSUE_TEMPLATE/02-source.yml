@@ -1,0 +1,86 @@
+name: 音源与下载 · Providers & downloads
+description: 搜索、目录、取流、换源、下载或写入失败 · Online content and file transfers
+title: "[音源] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **标题示例**　`[音源] 某音源下载暂停后继续，进度从零开始`
+
+        [先查已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，每条只写一件事。可用中文或英文。
+        这里公开可见。请移除账号、Cookie、密钥、签名链接、个人路径和私有脚本，勿公开漏洞细节。
+        English is welcome. Search first and remove private data from text and attachments.
+  - type: input
+    id: version
+    attributes:
+      label: 轻音版本与安装方式 · Version and installation
+      description: 见「设置 → 关于」。打不开时可写安装包名，源码运行请填提交号。
+      placeholder: "0.26.0 · Windows 安装包"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统版本与架构 · OS and architecture
+      description: Linux 请注明 X11 或 Wayland。架构不确定可写未知。
+      placeholder: "Windows 11 24H2 x64 / macOS 15 arm64 / Ubuntu 24.04 x64 Wayland"
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: 音源与接入方式 · Provider and integration
+      description: 注明内置音源或扩展名称与版本。账号只需说明是否登录，换源后可补充实际音源。
+      placeholder: 酷狗音乐 · 内置 · 未登录
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 首次出错的环节 · First failing stage
+      options:
+        - 账号登录或扩展导入 · Sign-in or import
+        - 搜索与热搜 · Search
+        - 推荐、榜单与目录详情 · Discovery and details
+        - 播放与音质选择 · Playback and quality
+        - 换源与音质升级 · Fallback or upgrade
+        - 下载、暂停与续传 · Download or resume
+        - 文件、标签与歌词写入 · File or metadata
+        - 其他或无法确定 · Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 · Steps to reproduce
+      description: 提供可公开的搜索词、曲名与歌手或条目 ID，并注明音质和操作。所有条目都受影响时可说明范围。
+      placeholder: |
+        1. 搜索「示例曲目」，选择歌手甲的录音室版
+        2. 选择标准音质下载，在约 40% 时暂停
+        3. 点击继续
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 · Actual result
+      description: 记录出错时间和时区、失败提示或错误码。请删除请求地址中的签名和令牌。
+      placeholder: |
+        约 20:10（UTC+8）点击继续后，任务从 0% 重新下载。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 · Expected result
+      description: 说明完成同一操作后，应能看到或听到什么。
+      placeholder: |
+        从已下载的进度继续，完成后只保留一个文件。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充材料（选填） · Optional evidence
+      description: 可附任务详情截图或一组对照，例如同一条目在原站、另一音质或另一音源的结果。请勿上传音乐文件、原始网络请求或脚本。

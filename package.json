@@ -24,7 +24,7 @@
     "lint": "eslint src tests",
     "check:comments": "node --test tests/integration/comments.mjs && node scripts/check-comments.mjs",
     "check:architecture": "node --test tests/integration/architecture.mjs && node scripts/check-architecture.mjs",
-    "check:docs": "node scripts/check-docs.mjs",
+    "check:docs": "node --test tests/integration/issue-forms.mjs && node scripts/check-docs.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "test:release-notes": "node --test tests/integration/release-notes.mjs",
     "test": "vitest run --config vitest.config.ts",

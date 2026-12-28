@@ -333,7 +333,7 @@ npm run dev:snapshot
 
 ## 问题反馈与贡献
 
-提交 [Issue](https://github.com/AffectionParadise/LightMusic-Next/issues) 时写明版本、系统和架构、复现步骤、预期及实际结果。在线问题请注明音源、分类、歌名和歌手。歌词问题请附可分享的最小时间轴和出错时刻。删除账号、Cookie、签名链接、本地路径和私密脚本。
+先[搜索已有反馈](https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue)，再[选择 Issue 表单](https://github.com/AffectionParadise/LightMusic-Next/issues/new/choose)。每条只写一件事。故障请写清复现步骤、实际和预期结果。音源问题请注明失败环节，歌词问题请给出时间点。提交前请清除凭据和个人信息。参见[填写示例与隐私检查](docs/guides/issues.md)。
 
 提交 [Pull Request](https://github.com/AffectionParadise/LightMusic-Next/pulls) 时说明影响范围和验证结果，界面改动附前后截图。提交标题和正文按[提交说明格式](docs/commit-messages.md)填写。
 

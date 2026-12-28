@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 搜索已有反馈 · Search existing issues
+    url: https://github.com/AffectionParadise/LightMusic-Next/issues?q=is%3Aissue
+    about: 包括已关闭的问题。相同现象请在原帖补充新线索。 · Includes closed reports.
+  - name: 按现象排障 · Troubleshooting
+    url: https://github.com/AffectionParadise/LightMusic-Next/blob/main/docs/guides/troubleshooting.md
+    about: 先查启动、无声、缺词、下载和更新问题。 · Check common fixes and reporting examples.
