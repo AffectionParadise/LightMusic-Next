@@ -8,6 +8,8 @@
 *.log
 .env*
 *.tsbuildinfo
+# 构建工具在根目录编译配置时生成的临时模块。
+/electron.vite.config.[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].mjs
 /x.includes*
 *.pem
 *.key

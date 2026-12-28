@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inspectComments } from '../../scripts/check-comments.mjs'
+import { inspectComments, temporaryViteConfig } from '../../scripts/check-comments.mjs'
+
+test('仅把根目录带毫秒时间戳的构建配置视作临时文件', () => {
+  assert.equal(temporaryViteConfig('electron.vite.config.1798466582974.mjs'), true)
+  for (const name of [
+    'electron.vite.config.ts', 'electron.vite.config.mjs', 'electron.vite.config.local.mjs',
+    'electron.vite.config.2026.mjs', 'electron.vite.config.1798466582974.ts',
+    'src/electron.vite.config.1798466582974.mjs'
+  ]) assert.equal(temporaryViteConfig(name), false, name)
+})
 
 test('定位行尾、文档、表达式内和文件末尾的非中文说明', () => {
   const source = [

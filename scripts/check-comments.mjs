@@ -65,11 +65,17 @@ export function inspectComments(file, source) {
   return { count: ranges.size, lines: [...lines] }
 }
 
+// 仅排除 Electron Vite 在仓库根目录短暂写入的毫秒时间戳配置。读取前它也可能已经消失。
+export function temporaryViteConfig(file) {
+  return /^electron\.vite\.config\.\d{13}\.mjs$/.test(file)
+}
+
 // 源码归档也能离线检查，不依赖 Git 索引，避免遗漏尚未暂存的新文件。
 function* files(dir = '') {
   const roots = ['.github', 'scripts', 'src', 'resources', 'tests', 'docs', 'third-party']
   for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
     const file = dir ? dir + '/' + item.name : item.name
+    if (temporaryViteConfig(file)) continue
     if (item.isDirectory()) {
       if (!dir && !roots.includes(item.name)) continue
       if (dir === 'third-party' && item.name !== 'folia') continue
