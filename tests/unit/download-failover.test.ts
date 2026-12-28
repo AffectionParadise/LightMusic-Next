@@ -48,7 +48,8 @@ const cases: Record<string, unknown[]> = {
   LZ: [session, { trackId: 13, url: null }],
   FA: [radio, { msg: { songs: [{ id: 13, url: '' }] } }],
   HF: ['<audio controlslist="nodownload"></audio>'],
-  GG: ['<audio controlslist="nodownload"></audio>']
+  GG: ['<audio controlslist="nodownload"></audio>'],
+  WM: []
 }
 function response(payload: unknown) {
   if (typeof payload === 'function') return payload() as Response

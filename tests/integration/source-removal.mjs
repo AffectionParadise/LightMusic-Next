@@ -10,7 +10,7 @@ for (const missing of [
   ['HF'],
   ['NC', 'KG', 'XM', 'FA', 'BI', 'DB', 'QS'],
   ['QQ', 'MG', 'KW', 'QI', 'ME', 'HK', 'DT', 'HF', 'GG', 'FS', 'YY', 'LZ'],
-  'NC KG QQ KW MG XM QI ME HK DB DT BI HF GG FS YY FA LZ QS'.split(' ')
+  'NC KG QQ KW MG XM QI ME HK DB DT BI HF GG FS YY FA LZ QS WM'.split(' ')
 ]) {
   const root = mkdtempSync(join(realpathSync(scratch), 'source-check-'))
   const modules = resolve('src/services/sources')

@@ -3,7 +3,7 @@ import { pageRepairs } from '../catalogue/songFields'
 import { z } from 'zod'
 import { searchKinds, type SearchRequest, type SearchPage } from '../../shared/lookup'
 import { sourcesFor, pageable, type BrowseKind } from '../../shared/catalogue'
-import { installedSources, songChannels, sourceManifest } from '../../shared/sources'
+import { installedSources, musicSearchChannels, songChannels } from '../../shared/sources'
 import { createRanker, type Hit, type Ranked, type RankOptions } from '../../core/searchOrder'
 import type { Local, Entity, CatalogueTrack } from '../../shared/model'
 import { querySource } from '../providers'
@@ -29,11 +29,7 @@ export function lookupSources(req: SearchRequest) {
   const all = music ? [...songChannels] : sourcesFor(req.kind)
   if (req.category && (req.kind !== 'programSearch' || !['ALL', 'ME'].includes(req.source)))
     throw Error('category')
-  if (
-    req.source !== 'ALL' &&
-    !all.includes(req.source) &&
-    !(music && ['FA', 'LZ'].includes(req.source) && sourceManifest(req.source))
-  )
+  if (req.source !== 'ALL' && !(music ? musicSearchChannels : all).some((id) => id === req.source))
     throw Error('source')
   const sites = req.category ? ['ME'] : req.source === 'ALL' ? all : [req.source]
   return sites.filter(

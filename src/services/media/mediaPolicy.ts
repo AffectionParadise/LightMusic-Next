@@ -188,6 +188,13 @@ export function directVideoHost(source: string, u: URL) {
   )
 }
 export function mediaHost(source: string, u: URL) {
+  if (source === 'WM')
+    return (
+      u.origin === 'https://upload.wikimedia.org' &&
+      !u.username && !u.password && !u.search && !u.hash &&
+      /^\/wikipedia\/commons\/[\da-f]\/[\da-f]{2}\/[^/]+\.flac$/i.test(u.pathname) &&
+      !/%(?:2f|5c|00)/i.test(u.pathname)
+    )
   return (
     u.protocol === 'https:' &&
     !u.port &&

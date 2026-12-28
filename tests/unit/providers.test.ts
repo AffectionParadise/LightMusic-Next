@@ -26,6 +26,21 @@ const fixtures: Record<SourceId, unknown> = {
   YY: { data: [row] },
   FA: '<audio title="夜曲" src="https://www.chatcyf.com/music/test.mp3"></audio>',
   LZ: { items: [row] },
+  // 仅验证离线目录解析。虚构的文件与许可字段不能用作真实下载证据。
+  WM: {
+    query: { pages: [{
+      pageid: 12, ns: 6, title: 'File:Fixture.flac',
+      imageinfo: [{
+        url: 'https://upload.wikimedia.org/wikipedia/commons/0/00/Fixture.flac',
+        mime: 'audio/x-flac', duration: 120, size: 2048, sha1: '0'.repeat(40),
+        extmetadata: {
+          ObjectName: { value: row.title },
+          LicenseShortName: { value: 'CC0' },
+          LicenseUrl: { value: 'https://creativecommons.org/publicdomain/zero/1.0/' }
+        }
+      }]
+    }] }
+  },
   QS: { result_groups: [{ data: [{ entity: { track: row } }] }] }
 }
 afterEach(() => vi.unstubAllGlobals())

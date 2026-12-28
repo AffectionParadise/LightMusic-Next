@@ -57,7 +57,7 @@ export async function openMedia(
       if (!download && link.biliDelivery) biliDeliveries.set(delivered, link.biliDelivery)
       if (download && link.fileChecksum) renditionChecksums.set(delivered, link.fileChecksum)
       // QQ 的备用解析没有整文件校验值，需对落盘文件再验时长。酷狗续传沿用平台的版本哈希校验。
-      const verifyGuestFile = link.musicdl && provider === 'QQ' && t.duration > 0
+      const verifyGuestFile = ((link.musicdl && provider === 'QQ') || provider === 'WM') && t.duration > 0
       if (download && (link.netEaseFileId || link.recording || verifyGuestFile))
         verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
       if (download && response.status === 206)
@@ -105,6 +105,7 @@ async function fetchMedia(
     // 咪咕可能向播放器标示完整大小却对普通 GET 限长，显式从字节零请求。
     if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'
     if (provider === 'BI') headers.Referer = 'https://www.bilibili.com/'
+    if (provider === 'WM') headers['User-Agent'] = 'LightMusic-Next (https://github.com/AffectionParadise/LightMusic-Next)'
     if (provider === 'LZ' && u.hostname === 'media.tinglizhi.com') {
       headers.Referer = 'https://www.lizhinb.com/'
       headers.Origin = 'https://www.lizhinb.com'
@@ -117,7 +118,8 @@ async function fetchMedia(
     })
     if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
       await res.body?.cancel()
-      if (direct) throw new NotAvailable()
+      // 共享资源的许可只对应查询到的原文件，不能接受重定向到另一录音。
+      if (direct || provider === 'WM') throw new NotAvailable()
       const next = URL.parse(res.headers.get('location')!, u)
       if (download && provider === 'QS' && recording) {
         // 同一 CDN 的 HTTP 重定向与初始镜像地址按相同规则规范化，仅访问获授权的 HTTPS 主机。
@@ -171,10 +173,10 @@ async function fetchMedia(
         (!t.video || direct || binary || !download || musicdl || netEaseFileId || recording)
       ) {
         const post = !download && (t.source === 'HF' || t.source === 'GG') ? t : undefined
-        return detectMedia(
+        const detected = await detectMedia(
           res,
           !!t.video,
-          direct || binary || !!musicdl || !!post || !!netEaseFileId || !!recording,
+          direct || binary || provider === 'WM' || !!musicdl || !!post || !!netEaseFileId || !!recording,
           // 下载也要核对 FLAC 的采样时长，但不能由一次下载探测改写曲库时长。
           t.video || (download && !(t.duration > 0)) ? undefined : t,
           (range) =>
@@ -185,6 +187,11 @@ async function fetchMedia(
               headers: { ...headers, Range: range }
             })
         )
+        if (provider === 'WM' && detected.headers.get('content-type') !== 'audio/flac') {
+          await detected.body?.cancel()
+          throw new NotAvailable()
+        }
+        return detected
       }
       if ((format || t.video) && binary) {
         const h = new Headers(res.headers)

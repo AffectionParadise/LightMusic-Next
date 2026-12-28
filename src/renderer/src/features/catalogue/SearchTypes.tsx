@@ -1,8 +1,7 @@
 import { type IconName, Icon } from '../../ui/Controls'
 import {
   programOnly,
-  songChannels,
-  installedSources,
+  musicSearchChannels,
   channels,
   otherChannels
 } from '../../../../shared/sources'
@@ -55,10 +54,7 @@ export function sourceMode(key: string): string {
   return 'music'
 }
 export function searchSources(kind: string) {
-  const keys =
-    kind === 'music'
-      ? [...songChannels, ...installedSources.filter((k) => k === 'LZ' || k === 'FA')]
-      : sourcesFor(kind)
+  const keys = kind === 'music' ? musicSearchChannels : sourcesFor(kind)
   return kind.endsWith('Id') ? keys : ['ALL', ...keys]
 }
 
@@ -104,7 +100,7 @@ export function SourcePicker({
                     ? en
                       ? ' Hot'
                       : ' 热门'
-                    : ' MV'
+                    : k === 'WM' ? ' · CC0' : ' MV'
                 : ''
           return (
             <option key={k} value={k} className="source-option" style={sourceIcon(k)}>

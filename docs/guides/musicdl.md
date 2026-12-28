@@ -28,6 +28,31 @@
 
 可用环境变量 `LIGHTMUSIC_GUEST_MP3` 指定有权使用的本地 MP3 作反向对照。本次文件播放至 59.604 秒，虽收到 FLAC 类型和后缀，实际识别与保存仍是 MP3，约 128 kbps。上述结果不证明线上歌曲的母带质量或平台完整下载权限。线上只核对目录与解析元数据，未读取歌曲文件。
 
+### 三个平台的复核结果
+
+2026-12-28 再次匿名查询。只读取目录、权限和取链响应，未访问这三个平台的音乐文件。测试不使用账号、会员凭据或私有密钥。
+
+| 音源 | 轻音现在如何处理 | 联网能确认的范围 |
+| --- | --- | --- |
+| 网易云 | 平台交付较低档位时，针对同一首免费录音核对 SQ 大小、时长及当前用途的上限。播放可用[按码率查询的接口](https://github.com/HyPlayer/NeteaseCloudMusicAPI/blob/main/NeteaseCloudMusicApi/CloudMusicApiProviders.cs)复核，下载单独核验。申请下载明确要求登录时停止。 | 271 秒样本的上限是 `exhigh`，平台与 JFJT 都报 MP3 320 kbps。另查 30 条，27 条有 SQ 库存，符合免费且 `pl >= 999000` 的有 0 条，符合免费且 `dl >= 999000` 的有 2 条。抽取其中一条申请下载，HTTP 200 内业务码为 301。 |
+| QQ 音乐 | 落月两个版本的网关错误和超时分别退避，域名故障与 HTTP 429 仍按主机处理。V3 同时兼容[状态表](https://doc.vkeys.cn/v3/指南/status.html)的 0 和[接口示例](https://doc.vkeys.cn/v3/音乐模块/QQ音乐/点歌相关接口/2-link.html)的 200，核验移动分享页和 MID。 | [落月说明](https://doc.vkeys.cn/v3/index.html)已标明 V2 无法提供高音质。复测 V2 报 503，V3 链接和详情报 2，最后一次取链明确返回 Redis 异常。两者均未得到可验的无损文件，能否恢复取决于上游。 |
+| 酷狗 | 已获权完整音频仍返回原哈希的有损文件时，按本次用途检查[分档权限](https://github.com/MakcRe/KuGouMusicApi/blob/main/module/privilege_lite.js)。同发行版只有一个符合条件的目标档时，再向[跟踪服务](https://github.com/MakcRe/KuGouMusicApi/blob/main/module/song_url.js)复核版本与时长。 | 30 条中 29 条有匹配的 SQ 记录，播放与下载各有 5 条符合游客分档条件。抽取一条通过轻音分别取链，都命中目标哈希，平台声明 FLAC、173 秒、16,354,189 字节。音频内容和完整性未验。 |
+
+### 无需登录的公开无损录音
+
+进入「搜索 → 歌曲」，单独选择「维基共享 · CC0」，输入 `Goldberg Variations BWV 988` 或完整的 `.flac` 文件名。它使用 [MediaWiki 文件信息接口](https://www.mediawiki.org/wiki/API:Imageinfo)，不参加全部音源搜索、自动换源或跨平台同名匹配。搜索索引繁忙时可用原文件名重试。
+
+只列出明确标为 CC0 且许可链接、文件名、媒体类型与原件地址均可核对的 FLAC。每次重新取链核对页面编号和文件摘要。更换原件、移除许可或跳转到其他文件时停止。下载任务在写入标签前验证原件的 SHA-1，添加封面、歌词或标签后的文件摘要可能变化。
+
+在 Windows 上用 `node tests/live/cc0-flac.mjs --no4` 独立发起播放和下载请求，比较字节并校验采样。用 `node tests/live/cc0-flac.mjs --ranges` 复测第 29 变奏的分段播放，两段都需要返回正确的 HTTP 206 和字节范围。该模式只测播放。测试使用独立资料，收齐后在隐藏的 Electron 音频元素中静音按原速播放至结束。它验证解码与播放时钟，不评价扬声器、实时弱网连续性或录音制作过程。
+
+本次使用 Kimiko Ishizaka 演奏的巴赫《哥德堡变奏曲》。两份原件均为 FLAC、24 位、96 kHz、双声道，下载字节数与 SHA-1 匹配发布页。随附 GStreamer 解码出的完整 PCM 与 FLAC 的 STREAMINFO 摘要一致。
+
+| CC0 录音 | 文件大小 | 每声道采样数 | 完整播放结果 |
+| --- | ---: | ---: | --- |
+| [第 4 变奏](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_05_Variatio_4_a_1_Clav.flac) | 19,961,973 字节 | 6,583,040 | 独立播放流与下载逐字节相同。整曲取流和 `--no4 --ranges` 分段取流均自然结束于 68.573 秒。 |
+| [第 29 变奏](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_30_Variatio_29_a_1_ovvero_2_Clav.flac) | 37,382,085 字节 | 12,390,400 | 轻音单独下载通过。另取的同摘要完整原件在本地自然结束于 129.067 秒。独立播放流和两段 HTTP 206 复测均未在 240 秒内收齐，未通过在线整曲取流验收。 |
+
 ## 首次接入记录
 
 对每条新增请求分别测试。下表的实播时间来自静音 Electron 播放器。首段验证为取到 HTTP 206 的 8,192 字节音频并检查音频特征。首段验证不代表完整下载。表中资料不含签名地址。

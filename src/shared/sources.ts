@@ -17,7 +17,8 @@ export const channels = {
   YY: '音悦台',
   FA: '发姐',
   LZ: '李志',
-  QS: '汽水音乐'
+  QS: '汽水音乐',
+  WM: '维基共享'
 }
 
 // 即使构建只包含部分来源，持久化的 Java ID 也沿用此顺序。
@@ -49,6 +50,11 @@ const group = (name: SourceManifest['group']) =>
 export const songChannels = group('song')
 export const programOnly = group('program')
 export const otherChannels = group('other')
+// 独立曲库只接受用户明确选择的搜索，聚合搜索与自动匹配仍使用原来的歌曲来源。
+export const musicSearchChannels = [
+  ...songChannels,
+  ...otherChannels.filter((id) => id === 'LZ' || id === 'FA' || id === 'WM')
+]
 // Java 偏好中保存原始五项表的索引。
 export const videoHeights = [240, 480, 720, 1080, 1440]
 export const videoLimits = [240, 360, 480, 720, 1080, 1440, 2160]

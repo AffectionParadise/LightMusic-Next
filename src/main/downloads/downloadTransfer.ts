@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { NotAvailable } from '../../services/media/mediaPolicy'
+import { renditionChecksums } from '../../services/media/mediaResponse'
 import {
   continueDownload,
   expectedDuration,
@@ -273,6 +274,14 @@ export async function transfer(
     if (!job.total) job.total = job.bytes
     await checkpoint?.clear()
     job.phase = 'verify'
+    // 维基共享资源用 SHA-1 标识公开原件。核对含断点前缀的完整字节，写入标签后文件将发生改变。
+    if (recording.source === 'WM') {
+      const expected = renditionChecksums.get(r)
+      if (!expected || !/^[a-f0-9]{40}$/.test(expected)) throw Error('incomplete')
+      const digest = createHash('sha1')
+      for await (const bytes of createReadStream(temp, { signal })) digest.update(bytes)
+      if (digest.digest('hex') !== expected) throw new ChangedRendition('incomplete')
+    }
     if (prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
       job.resumedBytes = 0
       job.restartReason = 'invalid'
