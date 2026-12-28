@@ -194,7 +194,7 @@
   padding: 7px 12px;
   border-radius: 11px;
   background: var(--hover);
-  max-height: 155px;
+  max-height: min(155px, var(--list-limit, 100dvh));
   overflow: auto;
 }
 .engine-events > div {

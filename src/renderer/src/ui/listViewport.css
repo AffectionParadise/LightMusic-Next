@@ -1,3 +1,7 @@
+/* 日志等列表在顶部插入新行时，浏览器的滚动锚定会抵消回顶动画。 */
+[data-list-viewport][data-returning] {
+  overflow-anchor: none;
+}
 /* 停靠区独立于虚拟行和无障碍网格。 */
 [data-return-space][data-return-side] {
   margin-inline-end: var(--return-space);

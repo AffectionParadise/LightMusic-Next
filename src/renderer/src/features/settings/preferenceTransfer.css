@@ -159,7 +159,7 @@
 .transfer-linked small { color: var(--muted); }
 .transfer-changes {
   margin: 0 12px 10px;
-  max-height: 240px;
+  max-height: min(240px, var(--list-limit, 100dvh));
   overflow: auto;
   border-radius: 6px;
   user-select: text;

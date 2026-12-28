@@ -1,10 +1,11 @@
-// 使用构建后的 Electron 和独立的离线样本，避免读取用户的曲库、账号及系统字体。
+// 使用构建后的 Electron 和独立的离线样本，避免读取用户的曲库和账号。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtempDisposableSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { listChecks } from '../helpers/list-return.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-return-'))
@@ -52,50 +53,10 @@ const resize = (width, height, zoom = 1) => win.evaluate((b, [width, height, zoo
   b.setContentSize(width, height)
   b.webContents.setZoomFactor(zoom)
 }, [width, height, zoom])
-const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+const { check, frame } = listChecks(w, win, shots)
 const close = async () => {
   await w.keyboard.press('Escape')
   await w.locator('.backdrop, dialog.command-palette[open]').first().waitFor({ state: 'hidden' })
-}
-
-async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w } = {}) {
-  const list = scope.locator(selector)
-  const button = scope.locator(selector + ' + .list-return .back-to-top')
-  await list.waitFor()
-  await list.scrollIntoViewIfNeeded()
-  await w.mouse.move(1, 1)
-  await list.evaluate(el => { el.scrollTop = el.scrollHeight })
-  await button.waitFor()
-  await frame()
-  await button.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished.catch(() => {}))))
-  assert.equal(await button.getAttribute('aria-label'), en ? 'Back to top' : '回到顶部')
-  const metrics = await list.evaluate((el, last) => {
-    const target = el.nextElementSibling.querySelector('.back-to-top')
-    const b = target.getBoundingClientRect()
-    const bounds = el.getBoundingClientRect()
-    const final = last && el.querySelector(last)?.getBoundingClientRect()
-    return {
-      rect: [b.x, b.y, b.width, b.height],
-      bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
-      hit: target.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)),
-      inside: b.left >= bounds.left - 1 && b.right <= bounds.right + 1 &&
-        b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
-      clear: !last || (!!final && final.bottom <= b.top + 1),
-      height: el.clientHeight, y: el.scrollTop
-    }
-  }, last)
-  if (shot && shots) {
-    const png = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
-    writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))
-  }
-  assert.ok(metrics.hit && metrics.inside && metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
-  if (keyboard) await button.press('Enter')
-  else await button.click()
-  await button.waitFor({ state: 'detached' })
-  await frame()
-  assert.equal(await list.evaluate(el => el.scrollTop), 0, selector + ' scroll')
-  assert.ok(await scope.locator(focus || selector).evaluate(el => document.activeElement === el), selector + ' focus')
-  console.log('PASS', selector, shot ?? '')
 }
 
 try {
@@ -115,6 +76,21 @@ try {
   const list = w.locator(style)
   await list.evaluate(el => { el.scrollTop = el.scrollHeight })
   await w.locator(style + ' + .list-return button').waitFor()
+  // 末端包含按钮留白。编辑后返回及重新打开时，恢复同一个位置和可操作的末行。
+  const end = await list.evaluate(el => el.scrollTop)
+  const edit = w.locator('.style-item [data-edit]').last()
+  const mode = await edit.getAttribute('data-edit')
+  await edit.click()
+  await w.getByRole('button', { name: '返回歌词样式' }).click()
+  await w.locator('[data-edit="' + mode + '"]:focus').waitFor()
+  await frame()
+  assert.ok(Math.abs(await list.evaluate(el => el.scrollTop) - end) < 1, 'style editor return')
+  await close()
+  await open('style')
+  await w.locator(style + ' + .list-return button').waitFor()
+  await frame()
+  assert.ok(Math.abs(await list.evaluate(el => el.scrollTop) - end) < 1, 'style reopen')
+  console.log('PASS style edit and reopen', end)
   await w.locator('.style-tools input').fill('no-such-lyric-style')
   await w.locator('.style-item').first().waitFor({ state: 'detached' })
   await w.locator(style + ' + .list-return button').waitFor({ state: 'detached' })
@@ -137,9 +113,26 @@ try {
   await open('settings:appearance')
   await check('.pref-side nav', { shot: 'categories' })
   await check('.pref-page', { keyboard: true, shot: 'settings' })
-  await w.evaluate(() => {
-    window.queryLocalFonts = async () => Array.from({ length: 64 }, (_, i) => ({ family: 'Test family ' + i }))
-  })
+  const page = w.locator('.pref-page[data-page=appearance]')
+  const switchTo = async name => {
+    await w.locator('.pref-side nav button[data-page="' + name + '"]').click()
+    await w.locator('.pref-page[data-page="' + name + '"][data-ready]').waitFor()
+    await frame()
+  }
+  await page.evaluate(el => { el.scrollTop = 540 })
+  await frame()
+  const held = await page.evaluate(el => el.scrollTop)
+  assert.ok(held > 500)
+  await switchTo('lyrics')
+  await switchTo('appearance')
+  assert.equal(await page.evaluate(el => el.scrollTop), held, 'settings tab return')
+  await w.locator('.pref-page + .list-return .back-to-top').click()
+  await w.locator('.pref-page[data-returning]').waitFor({ state: 'detached' })
+  await frame()
+  await switchTo('lyrics')
+  await switchTo('appearance')
+  assert.equal(await page.evaluate(el => el.scrollTop), 0, 'settings return stored')
+  console.log('PASS settings tab restore and clear')
   await w.locator('.type-library').getByText('系统字体', { exact: true }).click()
   const inner = w.locator('.type-list')
   await inner.waitFor()

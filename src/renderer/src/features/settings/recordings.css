@@ -177,7 +177,7 @@
   border-radius: 12px;
 }
 .dev-lines {
-  max-height: clamp(132px, 27vh, 300px);
+  max-height: min(clamp(132px, 27vh, 300px), var(--list-limit, 100dvh));
   min-height: 100px;
   padding: 4px;
   overflow: auto;

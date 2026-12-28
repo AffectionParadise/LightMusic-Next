@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export async function listWindow(app) {
+  const w = await app.firstWindow()
+  const win = await app.browserWindow(w)
+  const errors = []
+  w.on('pageerror', e => errors.push(e.name))
+  const { check, frame } = listChecks(w, win)
+  const resize = async (width, height, zoom = 1) => {
+    await win.evaluate((b, [width, height, zoom]) => {
+      b.setContentSize(width, height)
+      b.webContents.setZoomFactor(zoom)
+    }, [width, height, zoom])
+    await frame()
+  }
+  return { w, win, errors, check, frame, resize }
+}
+
+// 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
+export function listChecks(w, win, shots) {
+  const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false } = {}) {
+    const list = scope.locator(selector)
+    const button = scope.locator(selector + ' + .list-return .back-to-top')
+    await list.waitFor()
+    if (!compact) await scope.locator(selector + '[data-return-space]').waitFor()
+    await list.scrollIntoViewIfNeeded()
+    await w.mouse.move(1, 1)
+    await frame()
+    const info = await list.evaluate(el => {
+      const css = getComputedStyle(el)
+      const height = el.clientHeight - (parseFloat(css.scrollPaddingTop) || 0) - (parseFloat(css.scrollPaddingBottom) || 0)
+      const end = el.scrollHeight - el.clientHeight
+      return { height, end, overflow: css.overflowY, space: el.hasAttribute('data-return-space') }
+    })
+    if (compact && !info.space) {
+      assert.ok(['visible', 'hidden', 'clip'].includes(info.overflow) || info.end < Math.min(144, Math.max(48, info.height / 3)) + 1, selector + JSON.stringify(info))
+      assert.equal(await button.count(), 0)
+      console.log('SHORT', selector, info)
+      return false
+    }
+    assert.ok(info.space, selector + ' ' + JSON.stringify(info))
+    const position = async y => list.evaluate((el, y) => { el.scrollTop = y ?? el.scrollHeight }, y)
+    const ancestors = () => list.evaluate(el => {
+      const offsets = []
+      for (let p = el.parentElement; p; p = p.parentElement) offsets.push(p.scrollTop)
+      return offsets
+    })
+    await position(0)
+    await button.waitFor({ state: 'detached' })
+    const origin = await ancestors()
+    const threshold = Math.ceil(Math.min(144, Math.max(48, info.height / 3)))
+    // 有滚动吸附的列表只能停在行首，按实际落点检查触发条件。
+    await position(threshold - 4)
+    await frame()
+    if (await list.evaluate(el => el.scrollTop) < threshold - 1)
+      assert.equal(await button.count(), 0, selector + ' before threshold')
+    await position(threshold + 2)
+    if (await list.evaluate(el => el.scrollTop) < threshold) await position(threshold + 40)
+    await button.waitFor()
+    await position()
+    await frame()
+    await button.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished.catch(() => {}))))
+    assert.equal(await button.getAttribute('aria-label'), en ? 'Back to top' : '回到顶部')
+    const metrics = await list.evaluate((el, last) => {
+      const target = el.nextElementSibling.querySelector('.back-to-top')
+      const b = target.getBoundingClientRect()
+      const bounds = el.getBoundingClientRect()
+      const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
+      return {
+        rect: [b.x, b.y, b.width, b.height],
+        bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
+        cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
+        hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
+          target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
+        inside: b.left >= bounds.left - 1 && b.right <= bounds.right + 1 &&
+          b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
+        clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1),
+        bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop
+      }
+    }, last)
+    if (shot && shots) {
+      const png = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
+      writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))
+    }
+    assert.ok(metrics.hit && metrics.inside && metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
+    if (keyboard) await button.press('Enter')
+    else await button.click()
+    await button.waitFor({ state: 'detached' })
+    await scope.locator(selector + '[data-returning]').waitFor({ state: 'detached' })
+    await frame()
+    assert.equal(await list.evaluate(el => el.scrollTop), 0, selector + ' scroll')
+    assert.ok(await scope.locator(focus || selector).evaluate(el => document.activeElement === el), selector + ' focus')
+    assert.deepEqual(await ancestors(), origin, selector + ' parent scroll')
+    console.log('PASS', selector, shot ?? '', threshold, metrics.y)
+    return true
+  }
+  return { check, frame }
+}

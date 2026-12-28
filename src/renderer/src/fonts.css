@@ -65,7 +65,7 @@ body {
 }
 .type-list {
   overflow: auto;
-  max-height: min(300px, 37vh);
+  max-height: min(300px, 37vh, var(--list-limit, 100dvh));
   padding-right: 5px;
   overscroll-behavior: contain;
 }

@@ -36,6 +36,11 @@ export function ListViewport<T extends Tag = 'div'>({
   useLayoutEffect(() => {
     const list = viewport.current!
     const host = anchor.current!
+    // 抽屉和对话框拥有独立滚动范围，回顶不能越过它们去滚动背景页面。
+    const outer = list.parentElement?.closest<HTMLElement>(
+      '.content, .hist-page, .queue-full, [data-list-viewport], .reveal-overlay, [role="dialog"], dialog'
+    )
+    const parent = outer?.hasAttribute('data-list-viewport') ? outer : null
     let distance = 0
     let clearance = 0
     let scrollable = false
@@ -70,9 +75,19 @@ export function ListViewport<T extends Tag = 'div'>({
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       // 矮封面墙从侧边留位，保持虚拟列表末行的滚动终点不变。
       const reserve = sideDock ? Math.max(size + 12, space) : space
-      const inset = sideDock ? -(reserve + size) / 2 : Math.min(16, Math.max(0, (list.offsetWidth - size) / 2))
+      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, Math.max(0, (list.offsetWidth - size) / 2))
+      if (parent) {
+        const bounds = listInsets(parent)
+        if (bounds.overflow === 'auto' || bounds.overflow === 'scroll') {
+          // 内层末项和按钮须能一起进入外层视口。两个按钮靠右停放时沿水平方向错开。
+          list.style.setProperty('--list-limit', Math.max(0, bounds.height) + 'px')
+          const gapRight = parent.getBoundingClientRect().right - list.getBoundingClientRect().right
+          if (!sideDock) inset += Math.min(Math.max(0, list.clientWidth - size - inset), Math.max(0, bounds.size + 8 - gapRight))
+        } else list.style.removeProperty('--list-limit')
+      }
       clearance = sideDock ? 0 : space + gap
-      distance = height > space ? Math.max(96, height * 0.9) : 0
+      // 一小段滚动后即可返回，大窗口不必先滚满一屏。
+      distance = height > space ? Math.min(144, Math.max(48, height / 3)) : 0
       list.style.setProperty('--return-space', reserve + 'px')
       host.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-inset', inset + 'px')
@@ -82,9 +97,8 @@ export function ListViewport<T extends Tag = 'div'>({
     jump.current = () => {
       animation?.abort()
       // 矮窗口下页面也可能将工具栏滚出视口。
-      const outer = list.parentElement?.closest<HTMLElement>('.content, .hist-page, .queue-full, [data-list-viewport]')
       const targets: HTMLElement[] = [list]
-      if (outer && !outer.hasAttribute('data-list-viewport') && outer.scrollTop > 0) targets.push(outer)
+      if (outer?.matches('.content, .hist-page, .queue-full') && outer.scrollTop > 0) targets.push(outer)
       const motion = matchMedia('(prefers-reduced-motion: reduce)')
       const reduced = () => motion.matches || !!list.closest('.reduce, .still-lists')
       if (reduced()) {
@@ -134,6 +148,7 @@ export function ListViewport<T extends Tag = 'div'>({
     function observe() {
       resize.disconnect()
       resize.observe(list)
+      if (parent) resize.observe(parent)
       if (list.firstElementChild) resize.observe(list.firstElementChild)
       if (list.lastElementChild) resize.observe(list.lastElementChild)
     }
