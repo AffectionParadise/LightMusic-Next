@@ -1,4 +1,4 @@
-import type { Line } from '../core/lyrics'
+import type { Line } from './lyricLine'
 
 export const miniDisplayDefaults = {
   miniClickThrough: false,

@@ -1,8 +1,7 @@
-import { nativeOptions, type OutputReopen } from '../../shared/output'
+import { sampleRates, depths, nativeOptions, type OutputReopen } from '../../shared/output'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-export const sampleRates = [44100, 48000, 88200, 96000, 192000]
-export const depths = ['auto', 'S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE']
+export { sampleRates, depths } from '../../shared/output'
 export function sinkProcess(
   root: string,
   cache: string,

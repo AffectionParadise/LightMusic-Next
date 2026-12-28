@@ -1,4 +1,4 @@
-import type { Line } from '../core/lyrics'
+import type { Line } from './lyricLine'
 
 export type MovieFormat = { width: number; height: number; fps: number; frames: number }
 export const movieSizes = [

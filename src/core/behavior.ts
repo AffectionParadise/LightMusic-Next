@@ -1,6 +1,6 @@
 import { miniEdges } from './mini'
 import { sorts } from './lists'
-import { endpointId } from '../shared/output'
+import { endpointId, sampleRates } from '../shared/output'
 import { allowedKey, type Binding } from '../shared/keys'
 import type { Prefs } from '../shared/model'
 import catalog from '../shared/catalog.json'
@@ -271,7 +271,7 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   if (endpointId(audio.device)) prefs.nativeDevice = audio.device
   if (typeof audio.rate === 'number') {
     prefs.autoRate = audio.rate === 0
-    if ([44100, 48000, 88200, 96000, 192000].includes(audio.rate)) prefs.rate = audio.rate
+    if (sampleRates.includes(audio.rate)) prefs.rate = audio.rate
     else prefs.autoRate = true
   }
   if ([16, 24, 32].includes(Number(audio.bits))) prefs.depth = 'S' + audio.bits + 'LE'

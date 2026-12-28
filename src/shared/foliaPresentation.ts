@@ -1,5 +1,5 @@
 import catalog from './catalog.json'
-import type { Line } from '../core/lyrics'
+import type { Line } from './lyricLine'
 import type { Prefs } from './model'
 import { validDirector, type StyleDirector } from './foliaDirector'
 import { validFoliaFonts, type FoliaFonts } from './foliaFonts'

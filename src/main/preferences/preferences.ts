@@ -14,8 +14,7 @@ import { videoLimits } from '../../shared/sources'
 import { miniEdges, miniLimits } from '../../core/mini'
 import { maxGlassTint, windowOptionValid } from '../../shared/windowOptions'
 import { sorts } from '../../core/lists'
-import { endpointId } from '../../shared/output'
-import { depths } from '../../services/media/wasapi'
+import { endpointId, sampleRates, depths } from '../../shared/output'
 import { parseSpectrumId, spectrumRates } from '../../core/spectrum'
 import { validListeningKey } from '../../shared/listening'
 import { validCurve, curves, limits as effectLimits, type CurveName } from '../../shared/effects'
@@ -237,7 +236,7 @@ export function update(prefs: Prefs, data: unknown) {
       (k === 'deskMode' && !['single', 'dual', 'next'].includes(value))
     )
       continue
-    if (k === 'rate' && ![44100, 48000, 88200, 96000, 192000].includes(value)) continue
+    if (k === 'rate' && !sampleRates.includes(value)) continue
     if (k==='downloadAfter' && !['none','notify','folder'].includes(value)) continue
     if ((k==='downloadReserve'||k==='downloadLimit')&&!Number.isInteger(value))continue
     if (k === 'videoMode' && !['stop', 'repeat', 'next'].includes(value)) continue

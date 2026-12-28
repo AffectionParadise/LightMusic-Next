@@ -1,4 +1,5 @@
-import type { Line, timeline } from '../core/lyrics'
+import type { timeline } from '../core/lyrics'
+import type { Line } from './lyricLine'
 import { stageModes as effects } from './foliaPresentation'
 
 /** 每次队列切换只选择一次，桌面与播放器共用同一具体模式。 */

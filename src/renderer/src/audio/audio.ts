@@ -6,13 +6,14 @@ import { playbackBridge } from './playbackBridge'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
-import { deviceRoute } from './deviceRoute'
+import { sampleRates } from '../../../shared/output'
+import { outputRoute } from './outputRoute'
 import { isSingleRepeat } from '../../../core/queue'
 import { repeatFadeOffset } from '../../../core/repeatFade'
 import { mixPlan } from '../../../core/playbackControl'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
-import { glide, onProcessorFailure, stereoInput } from './mixing'
+import { glide, stereoInput } from './mixing'
 import { sound } from '../../../shared/effects'
 import {
   available,
@@ -84,7 +85,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       // 静音 Web Audio 输出驱动 WASAPI 工作线程，
       // Windows 合并唤醒时默认 10 毫秒回调可能滞后。
       latencyHint: navigator.userAgent.includes('Windows') ? 'playback' : 'interactive',
-      ...([44100, 48000, 88200, 96000, 192000].includes(initial) ? { sampleRate: initial } : {})
+      ...(sampleRates.includes(initial) ? { sampleRate: initial } : {})
     })
   } catch {
     ctx = new AudioContext()
@@ -159,63 +160,14 @@ export function attachAudio(notify: (c: Clock) => void) {
     last = -1000,
     started = false,
     isVideo = false,
-    desired = 0,
-    device = ''
-  let tap: AudioWorkletNode | undefined,
-    route = 0,
-    waitingOutput = false
+    desired = 0
+  let waitingOutput = false
   spectrumBus = {
     source: analysis,
     ready: (token) =>
       token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
   }
-  const outputs = deviceRoute(api)
-  const routeTo = async (target: string) => {
-    const key = ++route
-    device = target
-    outputs.changing()
-    tap?.port.postMessage(-1)
-    try {
-      const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
-      if (target === 'native') {
-        if (![44100, 48000, 88200, 96000, 192000].includes(ctx.sampleRate)) throw Error()
-        await dsp.ready
-        if (key !== route) return
-        if (!tap) {
-          tap = new AudioWorkletNode(ctx, 'light-tap', {
-            channelCount: 2,
-            channelCountMode: 'explicit',
-            outputChannelCount: [2]
-          })
-          fade.connect(tap)
-          tap.connect(ctx.destination)
-          tap.port.onmessage = ({ data }) => {
-            if (playing && device === 'native' && data.token === pcmSession)
-              api.pcm(pcmSession, ctx.sampleRate, data.bytes)
-          }
-          onProcessorFailure(tap, () => {
-            console.error('PCM processing failed')
-            tap?.disconnect()
-            if (tap) fade.disconnect(tap)
-            tap = undefined
-            if (device === 'native') outputs.failed(true)
-          })
-        }
-        fade.disconnect(ctx.destination)
-        if ('setSinkId' in ctx) await output.setSinkId({ type: 'none' }).catch(() => {})
-
-        if (route === key) tap.port.postMessage(playing ? pcmSession : -1)
-      } else {
-        fade.connect(ctx.destination)
-        if ('setSinkId' in ctx) await output.setSinkId(target)
-        else if (target) throw Error('Output routing unavailable')
-        if (key === route) outputs.connected(target)
-      }
-    } catch (e) {
-      console.error('Output failed', e instanceof Error ? e.name : 'invalid')
-      if (key === route && target) outputs.failed(target === 'native')
-    }
-  }
+  const output = outputRoute(api, ctx, fade, dsp.ready, () => playing ? pcmSession : undefined)
   const report = (event: 'failed' | 'started' | 'ended', msg?: string) => {
     engine.record(event)
     return api.report(session, event, msg)
@@ -516,21 +468,10 @@ export function attachAudio(notify: (c: Clock) => void) {
     ctx,
     () =>
       playing && id && !waitingOutput && !stopping && !media.ended && !media.error
-        ? { session, route, media, started, epoch: outputEpoch }
+        ? { session, route: output.version, media, started, epoch: outputEpoch }
         : null,
     () => void play(),
-    async () => {
-      if (device === 'native' || !('setSinkId' in ctx)) return
-      const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
-      const key = route
-      // Chromium 跳过已选设备的请求。将两次操作一起入队，确保后续路由优先。
-      try {
-        await Promise.all([output.setSinkId({ type: 'none' }), output.setSinkId(device)])
-      } catch (error) {
-        if (key === route && device) outputs.failed(false)
-        throw error
-      }
-    }
+    output.recover
   )
   function apply(s: State) {
     mixer.update(s)
@@ -564,7 +505,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     const next = promoted || (changed && s.playing ? handoff.commit(s.handoff) : undefined)
     committed = s.handoff
-    outputs.update(s)
+    output.update(s)
     const native = p.output !== 'browser' && !s.outputFallback && !s.mePlayback
     const resume = waitingOutput && (!!s.outputInfo || !native)
     waitingOutput = native && s.playing && !s.outputInfo
@@ -748,9 +689,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       }
     }
     const target = native ? 'native' : s.deviceMissing || s.outputFallback ? '' : p.device
-    if (target !== device) void routeTo(target)
-    else if (target === 'native' && tap && ((changed && !next) || start || !playing))
-      tap.port.postMessage(playing ? pcmSession : -1)
+    output.select(target, (changed && !next) || start || !playing)
     // 暂停渐变独立于曲目淡化和无缝换源。
     const smooth =
       p.smoothPause &&
@@ -854,7 +793,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     endStream(media)
     off()
     offClock()
-    route++
+    output.dispose()
     clearTimeout(stall)
     clearTimeout(reconnect)
     probeOff()
@@ -862,10 +801,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     handoff.close()
     cancelProbe()
     system.dispose()
-    outputs.dispose()
-    tap?.disconnect()
     stop()
-    clearTimeout(reconnect)
     clearTimeout(pauseTimer)
     clearTimeout(advanceTimer)
     clearTimeout(pictureCheck)

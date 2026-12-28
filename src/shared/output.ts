@@ -1,3 +1,7 @@
+// 设置、迁移、渲染端音频图与原生输出共同支持的取值。自动位深由界面单独翻译。
+export const sampleRates: readonly number[] = Object.freeze([44100, 48000, 88200, 96000, 192000])
+export const depths: readonly string[] = Object.freeze(['auto', 'S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE'])
+
 export function outputPreference(p: { output: string; device: string; nativeDevice: string }) {
   return p.output + ':' + (p.output === 'browser' ? p.device : p.nativeDevice)
 }

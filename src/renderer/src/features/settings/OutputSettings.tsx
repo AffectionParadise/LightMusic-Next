@@ -7,7 +7,7 @@ import { SegmentSetting } from '../../ui/Controls'
 import type { SettingSection } from './SettingsPanel'
 import type { SettingControls } from './SettingControls'
 
-import type { Endpoint } from '../../../../shared/output'
+import { type Endpoint, sampleRates, depths } from '../../../../shared/output'
 
 export function outputSections(
   { s, set, open, cn, p, explain, range, check, segmented, selectOne }: SettingControls,
@@ -71,7 +71,7 @@ export function outputSections(
                 {check('lowLatency', cn('低延迟', 'Low latency'))}
                 {selectOne('depth', cn('请求格式', 'Requested format'), [
                   ['auto', cn('自动协商', 'Negotiate')],
-                  ...['S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE'].map((x) => [x, x])
+                  ...depths.filter(x => x !== 'auto').map((x) => [x, x])
                 ])}
                 <p>
                   {cn(
@@ -113,7 +113,7 @@ export function outputSections(
                 <SegmentSetting
                   title={cn('处理采样率', 'Processing rate')}
                   value={String(p.rate)}
-                  options={[44100, 48000, 88200, 96000, 192000].map((n) => [String(n), n / 1000 + ' kHz'])}
+                  options={sampleRates.map((n) => [String(n), n / 1000 + ' kHz'])}
                   change={(value) => set({ rate: Number(value) })}
                 />
               )}

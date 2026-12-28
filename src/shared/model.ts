@@ -8,8 +8,8 @@ import { sound } from './effects'
 import { ddcDefaults } from './ddc'
 import { acousticDefaults } from './listening'
 import type { BarStyle, Picture, Scene } from './appearance'
-import type { Entry } from '../core/queue'
-import type { Line } from '../core/lyrics'
+import type { Entry, QueueView } from './queue'
+import type { Line } from './lyricLine'
 export const entityKey = (t: Pick<Entity, 'kind' | 'id' | 'source'>) =>
   (t.source && t.source !== 'NC' ? t.source + '-' : '') + t.kind + '-' + t.id
 export type GalleryPhoto = { src: string; title: string }
@@ -619,7 +619,7 @@ export type State = {
   duration: number
   error: string
   playbackErrorId?: string
-  queueView?: import('../core/queue').QueueView
+  queueView?: QueueView
   canUndo: boolean
   island?: boolean
   islandPosition?: import('./island').IslandPreferences

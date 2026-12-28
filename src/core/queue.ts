@@ -1,4 +1,6 @@
-export type Entry = { id: string; key: string }
+import type { Entry } from '../shared/queue'
+
+export type { Entry, QueueView } from '../shared/queue'
 
 // 队列标识可重复，单曲循环中只有当前条目可继承手选或恢复的录音。
 export function isSingleRepeat(s: { prefs: { mode: number }; current: string; nextKey?: string }) {
@@ -104,21 +106,6 @@ export type QueuePlan = {
   draw?: string
   retire?: string
   once?: boolean
-}
-export type QueueView = {
-  version: number
-  pins: string[]
-  tail: string[]
-  played: string[]
-  upcoming: string[]
-  next?: string
-  previous?: string
-  retire?: string
-  once?: boolean
-  failed: string[]
-  canRedo: boolean
-  undoLabel?: string
-  saved?: string[]
 }
 const fresh = (at: string, pins: string[] = []): QueuePlan => ({
   version: 1,
