@@ -1,0 +1,238 @@
+import { load } from 'cheerio'
+import type { Cue } from './structuredLyrics'
+import { ms, cues } from './subtitleTiming'
+import { type Line, timedPart } from '../../core/lyrics'
+
+// 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
+export function ttml(raw: string) {
+  const prefix = raw.match(/<([\w.-]+):tt[\s>]/)?.[1]
+  const xml = prefix
+    ? raw.replace(/(<\/?)([\w.-]+):(tt|body|div|p|span|br)(?=[\s/>])/g, (all, open, name, element) =>
+        name === prefix ? open + element : all
+      )
+    : raw
+  const $ = load(xml, { xml: true }),
+    rows: Cue[] = []
+  const root = $.root().children().first()
+  const parameter = (key: string) => root.attr('ttp:' + key) || root.attr(key)
+  const number = (key: string, fallback: number) => {
+    const v = Number(parameter(key))
+    return v > 0 && Number.isFinite(v) ? v : fallback
+  }
+  const [num, den] = (parameter('frameRateMultiplier') || '1 1').trim().split(/\s+/).map(Number)
+  const fps = number('frameRate', 30) * (num > 0 && den > 0 ? num / den : 1)
+  const parts = number('subFrameRate', 1)
+  const ticks = number('tickRate', parameter('frameRate') ? fps * parts : 1)
+  function clock(value?: string) {
+    const f = value?.match(/^(\d+):(\d{2}):(\d{2}):(\d+)(?:\.(\d+))?$/)
+    if (f)
+      return Math.round(
+        (+f[1] * 3600 + +f[2] * 60 + +f[3] + (+f[4] + Number(f[5] || 0) / parts) / fps) * 1000
+      )
+    const u = value?.match(/^(\d+(?:\.\d+)?)([ft])$/)
+    return u ? Math.round((+u[1] * 1000) / (u[2] === 'f' ? fps : ticks)) : ms(value)
+  }
+  const paragraphs = $('body p, body tt\\:p, tt\\:body tt\\:p')
+  // 容器定义局部时钟，音乐导出也可能在段内使用绝对音节时间及独立伴唱起点。
+  function resolveTimes(node: typeof paragraphs, origin: number, level: number, inherited: boolean) {
+    if (level > 64) throw Error('Nested TTML')
+    const seq = node.attr('timeContainer') === 'seq'
+    const children = node.children('body,div,p,span')
+    const inVoice = node.is('p,span')
+    const onset = children.filter('[begin]').first().attr('begin')
+    const relative =
+      !inVoice ||
+      seq ||
+      !!(
+        onset &&
+        /^[\d.]+(?:ms|s|f|t)$/.test(onset) &&
+        clock(onset) < origin &&
+        !children.is('[ttm\\:role],[role]') &&
+        !node.attr('itunes:key')
+      )
+    let cursor = origin,
+      last = origin
+    for (const el of children.toArray()) {
+      const child = $(el)
+      const base = seq ? cursor : relative ? origin : 0
+      const begin = clock(child.attr('begin')),
+        end = clock(child.attr('end')),
+        duration = clock(child.attr('dur'))
+      const timed = Number.isFinite(begin)
+      const start = timed ? base + begin : seq ? cursor : origin
+      const stop = Number.isFinite(end) ? base + end : start + duration
+      if (
+        timed ||
+        (child.is('p') && (seq || inherited || Number.isFinite(duration))) ||
+        (seq && child.is('span'))
+      )
+        child.attr('begin', start + 'ms')
+      if (Number.isFinite(stop)) child.attr('end', stop + 'ms')
+      const nested = resolveTimes(child, start, level + 1, inherited || timed || seq)
+      cursor = Number.isFinite(stop) ? stop : nested
+      last = Math.max(cursor, last)
+    }
+    return last
+  }
+  resolveTimes(root, 0, 0, false)
+  const chinese = (node: typeof paragraphs) =>
+    /^zh(?:-|$)/i.test(node.attr('xml:lang') || node.parents('[xml\\:lang]').first().attr('xml:lang') || '')
+  const extra = new Map<string, Partial<Record<'sub' | 'roman', typeof paragraphs>>>()
+  $('[for]').each((_, el) => {
+    const key = $(el).attr('for')!
+    const pair = extra.get(key) ?? {}
+    const type = $(el).parents().is('transliterations,transliteration,romanizations') ? 'roman' : 'sub'
+    if (!pair[type] || chinese($(el))) pair[type] = $(el)
+    extra.set(key, pair)
+  })
+  // 分别读取主唱、伴唱、翻译或注音时间轴。
+  function timedText(node: typeof paragraphs, from: number, until: number, separate: boolean) {
+    node.find('br,tt\\:br').replaceWith(' ')
+    const spans = node
+      .find('[begin]')
+      .toArray()
+      .flatMap((item) => {
+        const word = $(item)
+        const begin = clock(word.attr('begin'))
+        if (word.find('[begin]').length || !Number.isSafeInteger(begin)) return []
+        const end = clock(word.attr('end'))
+        return [{ word, begin, end: Number.isFinite(end) ? end : begin + clock(word.attr('dur')) }]
+      })
+    const own = clock(node.attr('begin'))
+    const start =
+      separate && spans.length
+        ? spans[0].begin
+        : Number.isSafeInteger(own)
+          ? own
+          : (spans[0]?.begin ?? from)
+    if (!Number.isSafeInteger(start)) {
+      const text = node.text().replace(/\s+/g, ' ').trim()
+      if (!text) return
+      const voice: Line = { time: -1, text, words: [] }
+      return { voice, start: NaN, end: NaN, text }
+    }
+    let end = clock(node.attr('end'))
+    if (!Number.isFinite(end)) end = start + clock(node.attr('dur'))
+    const tail = spans.at(-1)?.end
+    if ((separate || !Number.isFinite(end)) && tail != null && Number.isFinite(tail)) end = tail
+    if (!Number.isFinite(end)) end = until
+    spans.forEach(({ word, begin, end: stop }, j) => {
+      const finish = Number.isFinite(stop) ? stop : (spans[j + 1]?.begin ?? end)
+      word.text('<' + (begin - start) + ',' + (finish > begin ? finish - begin : 0) + '>' + word.text())
+    })
+    const text = node.text().replace(/\s+/g, ' ').trim()
+    const voice = timedPart(start, end, text)
+    if (!voice.text.trim()) return
+    return { voice, start, end, text }
+  }
+  const voices: Line[] = []
+  const pending: Line[] = []
+  const agents = new Map<string, 'start' | 'end'>()
+  paragraphs.each((i, el) => {
+    const p = $(el)
+    const agentOf = (node: typeof p) => node.attr('ttm:agent') || node.attr('agent')
+    const roleOf = (node: typeof p) => node.attr('ttm:role') || node.attr('role') || ''
+    const bg = (node: typeof p) => /(?:^|\s)x-bg(?:$|\s)/i.test(roleOf(node))
+    const owner = agentOf(p) || agentOf(p.parents('[ttm\\:agent],[agent]').first())
+    const keyOf = (node: typeof p) => node.attr('itunes:key') || node.attr('xml:id')
+    const id = keyOf(p) || 'p' + i
+    const from = clock(p.attr('begin')),
+      to = clock(p.attr('end'))
+    const until = Number.isFinite(to) ? to : from + clock(p.attr('dur'))
+    // 读取父节点文本前先提取各声部子树，p 的时间范围可能覆盖两人，包括伴唱的提前进入或拖尾。
+    function part(node: typeof p, key: string, separate: boolean) {
+      const pair = { ...extra.get(key) }
+      const ruby: { base: string; reading: string }[] = []
+      node.find('ruby,[tts\\:ruby="container"],[ruby="container"]').each((_, el) => {
+        const element = $(el)
+        const reading = element.find('rt,[tts\\:ruby="text"],[ruby="text"]').remove().text().trim()
+        element.find('rp,[tts\\:ruby="delimiter"]').remove()
+        const base = element.text().trim()
+        if (base && /^[\p{L}\p{M} '’.-]+$/u.test(reading)) ruby.push({ base, reading })
+      })
+      let kana: string | undefined
+      node.find('*').each((_, child) => {
+        const annotation = $(child)
+        const role = roleOf(annotation)
+        if (/kana|furigana/i.test(role)) kana = annotation.remove().text().trim()
+        else if (/roman|translit/i.test(role)) pair.roman = annotation.remove()
+        else if (/translat/i.test(role)) {
+          if (!pair.sub || chinese(annotation)) pair.sub = annotation
+          annotation.remove()
+        }
+      })
+      const parsed = timedText(node, from, until, separate)
+      if (!parsed) return
+      const { voice, start, end, text } = parsed
+      if (kana) voice.kana = kana
+      let cursor = 0
+      for (const { base, reading } of ruby) {
+        const start = voice.text.indexOf(base, cursor)
+        if (start < 0) continue
+        cursor = start + base.length
+        const spans = (voice.furigana ??= [])
+        spans.push({ start, end: cursor, reading })
+      }
+      voice.id = key
+      voice.agent = agentOf(node) ?? owner
+      for (const type of ['sub', 'roman'] as const) {
+        const annotation = pair[type]
+        if (!annotation) continue
+        const track = timedText(annotation.clone(), start, end, true)?.voice
+        if (!track) continue
+        voice[type] = track.text
+        if (track.words.length) voice[type === 'sub' ? 'subWords' : 'romanWords'] = track.words
+      }
+      return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman } }
+    }
+    const backing: Line[] = []
+    const layers = p
+      .find('*')
+      .filter((_, child) => bg($(child)))
+      .toArray()
+    for (const [j, child] of layers.entries()) {
+      const layer = $(child)
+      const item = part(layer, keyOf(layer) ?? id + '-bg' + j, true)
+      if (item) backing.push(item.voice)
+      layer.remove()
+    }
+    const main = part(p, id, backing.length > 0)
+    if (!main || bg(p)) {
+      // 独立 x-bg 段落可能早于首句主唱，也可能只是无主唱文本的容器。
+      const prev = voices.at(-1)
+      const target = prev ? (prev.backing ??= []) : pending
+      if (main) target.push(main.voice)
+      target.push(...backing)
+      return
+    }
+    const line = main.voice
+    if (pending.length || backing.length) line.backing = [...pending.splice(0), ...backing]
+    voices.push(line)
+    rows.push(main.cue)
+  })
+  // 仅含伴唱的文件也可提供可读的定时文本。
+  for (const voice of pending) {
+    voices.push(voice)
+    rows.push({
+      start: Math.round(voice.time * 1000),
+      end: Math.round((voice.endTime ?? NaN) * 1000),
+      text: voice.text,
+      translation: voice.sub,
+      roman: voice.roman
+    })
+  }
+  for (const lead of voices)
+    for (const part of [lead, ...(lead.backing ?? [])]) {
+      if (part.agent && !agents.has(part.agent)) agents.set(part.agent, agents.size % 2 ? 'end' : 'start')
+    }
+  if (agents.size > 1)
+    for (const lead of voices) {
+      lead.side = lead.agent ? agents.get(lead.agent) : undefined
+      for (const part of lead.backing ?? []) part.side = (part.agent && agents.get(part.agent)) || lead.side
+    }
+  return {
+    ...cues(rows),
+    rawTtml: raw,
+    voices: voices.some((v) => v.time < 0) ? voices : voices.sort((a, b) => a.time - b.time)
+  }
+}

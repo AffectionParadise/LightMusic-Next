@@ -1,50 +1,45 @@
-import { setTimeout as delay } from 'node:timers/promises'
-import { bindFiveSing, takeFiveSing } from './media/fiveSingUpgrade'
-import { sameDownloadFile } from './media/downloadAccess'
-import {
-  checkCatalogue,
-  checkMediaPath,
-  mediaHost,
-  NotAvailable,
-  EmptyMediaLink,
-  directVideoHost,
-  type Purpose
-} from './media/mediaPolicy'
-import { miguInfo } from './catalogue/miguInfo'
-import { seconds } from './catalogue/catalogue'
-import type { Link } from './sources/contract'
-import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './media/mediaInspection'
+import { qualityLabel, prefixDuration } from './media/mediaInspection'
+import type { Local } from '../shared/model'
 import { sourceAdapter } from './sources/registry'
-import { listener } from './integrations/sourceAccount'
-import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
-import { programOnly, sourceManifest, songChannels } from '../shared/sources'
-import { isXmLive } from '../shared/ximalaya'
-import { downloadMirror, PlaybackHttpError, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
-import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
-import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
-import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
-import { audioFile } from './media/meAudio'
-import {
-  audioLevels,
-  qualityMarks,
-  streamTier,
-  type AudioLevel,
-  type MediaQuality
-} from '../shared/quality'
-import { forum, playerTrack } from './catalogue/forum'
-import { type SourceLyrics } from './lyrics/sourceLyrics'
+import { songChannels, sourceManifest, programOnly } from '../shared/sources'
+import { querySource } from './providers'
+import { catalogueIssue, serviceError } from './media/streamErrors'
+import { type Purpose, NotAvailable, checkCatalogue, EmptyMediaLink } from './media/mediaPolicy'
 import { responseBytes } from './media/remote'
-import { resolveMedia } from './media/mediaSources'
 import {
+  sameRecording,
   alternateKeywords,
   matchSources,
-  rankSources,
-  sameRecording,
-  sameRecordingCredits
+  sameRecordingCredits,
+  rankSources
 } from '../core/match'
-import { querySource, obj } from './providers'
-import { z } from 'zod'
-import { type Local } from '../shared/model'
+import { isXmLive } from '../shared/ximalaya'
+import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
+import { miguInfo } from './catalogue/miguInfo'
+import { seconds } from './catalogue/catalogue'
+import { forum, playerTrack } from './catalogue/forum'
+import type { SourceLyrics } from './lyrics/sourceLyrics'
+import {
+  type MediaQuality,
+  streamTier,
+  qualityMarks,
+  audioLevels,
+  type AudioLevel
+} from '../shared/quality'
+import type { Link } from './sources/contract'
+import { resolveMedia } from './media/mediaSources'
+import { listener } from './integrations/sourceAccount'
+import { openMedia } from './media/responseStream'
+import { bindFiveSing, takeFiveSing } from './media/fiveSingUpgrade'
+import { strongTag, PlaybackHttpError } from './media/mediaResponse'
+import { netEaseFileId, type JavaResolverReport, javaLinks } from './integrations/javaResolvers'
+import { sameDownloadFile } from './media/downloadAccess'
+import { setTimeout as delay } from 'node:timers/promises'
+import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
+import { musicdlLinks } from './integrations/musicdl'
+
+export { serviceError, catalogueIssue, mediaIssue } from './media/streamErrors'
+export { biliDelivery, deliveredSource, expectedDuration, continueDownload } from './media/responseStream'
 
 export { qualityLabel }
 
@@ -52,102 +47,6 @@ export function decodeSongs(source: string, raw: unknown): Local[] {
   const decode = sourceAdapter(source)?.decode
   if (!decode) throw Error('source')
   return decode(raw)
-}
-export function serviceError(e: unknown, timedOut = false) {
-  const message = e instanceof Error ? e.message : ''
-  if (timedOut || (e instanceof Error && e.name === 'TimeoutError')) return 'timeout'
-  if (
-    e instanceof Error &&
-    /^(?:ERR_TLS_CERT_ALTNAME_INVALID|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT)$/.test(
-      String((e.cause as NodeJS.ErrnoException)?.code)
-    )
-  )
-    return 'certificate'
-  if (message === 'HF maintenance') return 'hfMaintenance'
-  if (/HTTP (401|402|403|412|451)|restricted|schema (-352|-412|22001)/.test(message)) return 'restricted'
-  if (/HTTP 429|schema 2001/.test(message)) return 'limited'
-  if (/HTTP 4(04|10)/.test(message)) return 'offline'
-  if (e instanceof SyntaxError || e instanceof z.ZodError || /^schema/.test(message)) return 'format'
-  return 'network'
-}
-export function catalogueIssue(source: string, error: unknown, timedOut = false) {
-  if (source === 'YY' && !timedOut && error instanceof Error) {
-    if (error.message === 'YY website') return 'yyWebsite'
-    if (error.message === 'restricted YY 1102') return 'yyProtocol'
-    if ((error.cause as NodeJS.ErrnoException)?.code === 'ENOTFOUND') return 'yyDns'
-  }
-  return serviceError(error, timedOut)
-}
-export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
-  if (e instanceof NotAvailable) {
-    if (e.detail === 'preview')
-      return en ? 'The source only provided a preview. Full playback and download are unavailable.'
-        : '音源仅提供试听片段，无法完整播放或下载'
-    if (e.vkeysCode != null)
-      return en
-        ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'
-        : 'Vkeys 返回 ' + e.vkeysCode + '，QQ 音乐也未提供完整音频'
-    if (e.detail === 'region')
-      return en ? 'Kuwo restricts this track in the current region' : '酷我限制了当前地区对该曲目的访问'
-    if (e.detail === 'qq-address')
-      return en ? 'QQ Music did not issue a track URL (104003)' : 'QQ 音乐未提供该录音的地址（104003）'
-    if (e.detail === 'migu-member')
-      return en
-        ? 'Migu requires a membership for the full recording.'
-        : '咪咕音乐要求会员权限，当前无法获取完整歌曲'
-    if (e.detail === 'migu-segment')
-      return en ? 'A Migu MV segment is missing. Please retry later.' : '咪咕 MV 分段暂时缺失，请稍后重试'
-    if (e.detail === 'migu-login')
-      return en ? 'Migu requires sign-in for this quality.' : '咪咕音乐要求登录后才能获取此档音质或画质'
-    if (e.detail === 'yy-quality')
-      return en
-        ? 'YinYueTai has no full video within the selected resolution limit.'
-        : '音悦台没有符合当前画质上限的完整视频'
-    if (e.detail === 'yy-missing')
-      return en ? 'YinYueTai returned no video for this ID.' : '音悦台未返回这个编号的视频详情'
-    if (e.detail === 'video-address')
-      return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
-    if (e.detail === 'audio-download')
-      return en ? 'This source does not offer a full download' : '当前来源未开放完整歌曲下载'
-    if (e.detail === 'nc-mv-play-only')
-      return en
-        ? 'NetEase Music allows playback only for this MV in the current session.'
-        : '网易云音乐当前仅允许播放此 MV，未开放下载'
-    if (e.detail === 'video-download')
-      return en ? 'The source does not allow this video to be downloaded.' : '来源未开放该视频的下载权限'
-    if (e.detail === 'login')
-      return en
-        ? 'Sign in on the Li Zhi website to watch this video. Playback unchanged.'
-        : '该视频需在李志官网登录后观看，原播放状态已保留'
-    if (e.detail === 'programme-access')
-      return en
-        ? 'This episode requires authorization. Check access on the source site.'
-        : '本期节目需要授权，请到原站确认收听权限'
-    if (e.detail === 'podcast')
-      return en
-        ? 'This episode is missing from the public podcast feed. Listen on Ximalaya.'
-        : '公开订阅中没有该期完整音频，请到喜马拉雅收听'
-    if (e.detail === 'protected')
-      return en
-        ? 'MissEvan provided a protected audio stream. Open the source page.'
-        : '猫耳仅提供受保护的分段音轨，请在原站收听'
-    if (e.detail === 'playlist')
-      return en
-        ? 'Only a streaming playlist is available. Open the source page.'
-        : '来源仅提供分段播放列表，可在原站收听'
-    return en ? 'No authorized full media' : '来源未提供可用的完整媒体'
-  }
-  const issue = serviceError(e, timedOut)
-  if (issue === 'hfMaintenance')
-    return en ? 'HiFiTi is under maintenance. Try again later.' : 'HiFiTi 正在维护，请稍后重试'
-  if (issue === 'restricted')
-    return en ? 'Access restricted by the source' : '来源限制访问，请在原站检查权限'
-  if (issue === 'certificate')
-    return en ? 'Source certificate validation failed' : '来源证书验证失败，连接已停止'
-  if (issue === 'limited') return en ? 'Rate limited. Try later.' : '请求过于频繁，请稍后重试'
-  if (issue === 'offline') return en ? 'Source address no longer available' : '来源地址已失效'
-  if (issue === 'timeout') return en ? 'Media request timed out' : '获取媒体超时'
-  return ''
 }
 export async function search(
   q: string,
@@ -393,10 +292,6 @@ export async function lyrics(t: Local, signal?: AbortSignal): Promise<SourceLyri
   const timeout = AbortSignal.timeout(adapter.lyricTimeout ?? 6500)
   return resolve(t, signal ? AbortSignal.any([signal, timeout]) : timeout)
 }
-const resolvedSources = new WeakMap<Response, string>()
-const biliDeliveries = new WeakMap<Response, NonNullable<Link['biliDelivery']>>()
-export const biliDelivery = (r: Response) => biliDeliveries.get(r)
-export const deliveredSource = (t: Local, r: Response) => resolvedSources.get(r) || t.source
 async function resolveLink(
   t: Local,
   signal: AbortSignal,
@@ -740,213 +635,4 @@ export async function stream(
       throw new NotAvailable(error.detail, report.vkeysCode)
     throw error
   }
-}
-// 仅对本次下载选定的版本续取限长响应，队列、断点和渲染状态均不得保存签名地址。
-const continuations = new WeakMap<Response, (range: string) => Promise<Response>>()
-const verifiedFiles = new WeakMap<Response, number>()
-export const expectedDuration = (response: Response) => verifiedFiles.get(response)
-export function continueDownload(first: Response, range: string) {
-  const read = continuations.get(first)
-  if (!read) throw Error('incomplete')
-  return read(range)
-}
-
-async function openMedia(
-  t: Local,
-  range: string | null,
-  signal: AbortSignal,
-  link: Link,
-  download = false,
-  ifRange?: string
-) {
-  if (link.playlist) return audioFile(link.playlist, range, signal, download)
-  const urls = [link.url, ...(link.backups || [])]
-  const provider = link.via || t.source || ''
-  const fetchUrl = (url: string, requestSignal: AbortSignal) =>
-    fetchMedia(provider, t, range, requestSignal, { ...link, url }, download, ifRange)
-  for (const [index, candidate] of urls.entries()) {
-    signal.throwIfAborted()
-    try {
-      const first = { url: candidate, response: await fetchUrl(candidate, signal) }
-      const { url, response } =
-        download && ((t.video && provider === 'BI') || (range && provider === 'QS' && link.recording))
-          ? await downloadMirror(
-              first,
-              urls.slice(index + 1),
-              signal,
-              range,
-              ifRange,
-              fetchUrl,
-              link.fileChecksum
-            )
-          : first
-      const delivered = t.video
-        ? response
-        : rememberDelivery(response, download ? {} : link, link.enhancement)
-      if (link.via) resolvedSources.set(delivered, link.via)
-      if (!download && link.biliDelivery) biliDeliveries.set(delivered, link.biliDelivery)
-      if (download && link.fileChecksum) renditionChecksums.set(delivered, link.fileChecksum)
-      if (download && (link.netEaseFileId || link.recording))
-        verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
-      if (download && response.status === 206)
-        continuations.set(response, (range) =>
-          fetchMedia(link.via || t.source || '', t, range, signal, { ...link, url }, true)
-        )
-      // 同一短期播放链接后续跳转继续使用已验证可用的镜像。
-      if (url !== link.url) {
-        link.url = url
-        link.backups = urls.filter((candidate) => candidate !== url)
-      }
-      return delivered
-    } catch (e) {
-      signal.throwIfAborted()
-      const retryable =
-        e instanceof Error &&
-        ((!!link.recording && e.message === 'incomplete') ||
-          /^HTTP (404|408|410|500|502|503|504)$/.test(e.message) ||
-          /^(ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ERR_TLS_CERT_ALTNAME_INVALID|UND_ERR_(CONNECT_TIMEOUT|SOCKET|HEADERS_TIMEOUT))$/.test(
-            String(obj(e.cause).code)
-          ))
-      if (!retryable || index === urls.length - 1 || (e instanceof PlaybackHttpError && !e.retryable)) throw e
-    }
-  }
-  throw new NotAvailable()
-}
-async function fetchMedia(
-  provider: string,
-  t: Local,
-  range: string | null,
-  signal: AbortSignal,
-  { url, format, musicdl, netEaseFileId, recording }: Link,
-  download = false,
-  ifRange?: string
-) {
-  for (let i = 0; i < 4; i++) {
-    const u = new URL(url)
-    const direct = i === 0 && !!t.video && directVideoHost(provider, u)
-    if (!direct && !mediaHost(provider, u)) break
-    if (musicdl && !musicdlMedia(provider, u)) throw new NotAvailable()
-    const headers: Record<string, string> = range ? { Range: range } : {}
-    if (download && range && ifRange) headers['If-Range'] = ifRange
-    // 咪咕可能向播放器标示完整大小却对普通 GET 限长，显式从字节零请求。
-    if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'
-    if (provider === 'BI') headers.Referer = 'https://www.bilibili.com/'
-    if (provider === 'LZ' && u.hostname === 'media.tinglizhi.com') {
-      headers.Referer = 'https://www.lizhinb.com/'
-      headers.Origin = 'https://www.lizhinb.com'
-    }
-    const res = await fetch(u, {
-      signal,
-      redirect: direct ? 'error' : 'manual',
-      credentials: 'omit',
-      headers
-    })
-    if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
-      await res.body?.cancel()
-      if (direct) throw new NotAvailable()
-      const next = URL.parse(res.headers.get('location')!, u)
-      if (download && provider === 'QS' && recording) {
-        // 同一 CDN 的 HTTP 重定向与初始镜像地址按相同规则规范化，仅访问获授权的 HTTPS 主机。
-        if (!next) throw Error('incomplete')
-        if (next.protocol === 'http:') next.protocol = 'https:'
-        checkMediaPath(next)
-        if (/login|passport|denied|forbidden|paywall/i.test(next.hostname + next.pathname))
-          throw new NotAvailable()
-        if (!mediaHost(provider, next) || next.href === u.href || i === 3) throw Error('incomplete')
-      }
-      if (!next) throw new NotAvailable()
-      url = next.href
-      continue
-    }
-    // 已确认的汽水音频可能来自 MP4 视频缓存，下载完成后还需核验文件轨道列表。
-    const audioMp4 =
-      download &&
-      !t.video &&
-      provider === 'QS' &&
-      !!recording &&
-      /^(?:(?:video|application)\/mp4|audio\/x-mp4)(?:\s*;|$)/i.test(res.headers.get('content-type') || '')
-    if (
-      (res.status === 200 || res.status === 206) &&
-      (audioMp4 ||
-        (t.video
-          ? /^(?:video\/mp4|application\/octet-stream)(?:\s*;|$)/i
-          : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
-        ).test(res.headers.get('content-type') || ''))
-    ) {
-      // 无 Range 下载由传输管理器校验，将不完整文件记录为中断并从头重试。
-      if ((range || !download) && !validMediaRange(res, range)) {
-        await res.body?.cancel()
-        throw Error('incomplete')
-      }
-      if (recording || (musicdl && t.duration > 0)) {
-        const size = Number(
-          res.status === 206
-            ? res.headers.get('content-range')?.split('/')[1]
-            : res.headers.get('content-length')
-        )
-        // 短错误提示音也是有效音频。即使只探测 1 KiB，也要在 CDN 给出总大小时确认符合整曲规模。
-        if (size > 0 && size < (recording?.seconds ?? t.duration) * 3000) {
-          await res.body?.cancel()
-          throw Error('incomplete')
-        }
-      }
-      const binary = /^application\/octet-stream/i.test(res.headers.get('content-type') || '')
-      const fromStart = res.status === 200 || /^bytes 0-/i.test(res.headers.get('content-range') || '')
-      if (
-        fromStart &&
-        (!t.video || direct || binary || !download || musicdl || netEaseFileId || recording)
-      ) {
-        const post = !download && (t.source === 'HF' || t.source === 'GG') ? t : undefined
-        return detectMedia(
-          res,
-          !!t.video,
-          direct || binary || !!musicdl || !!post || !!netEaseFileId || !!recording,
-          download || t.video ? undefined : t,
-          (range) =>
-            fetch(u, {
-              signal: AbortSignal.any([signal, AbortSignal.timeout(2400)]),
-              redirect: 'error',
-              credentials: 'omit',
-              headers: { ...headers, Range: range }
-            })
-        )
-      }
-      if ((format || t.video) && binary) {
-        const h = new Headers(res.headers)
-        h.set(
-          'content-type',
-          t.video
-            ? 'video/mp4'
-            : format === 'flac'
-              ? 'audio/flac'
-              : format === 'm4a'
-                ? 'audio/mp4'
-                : 'audio/mpeg'
-        )
-        return new Response(res.body, { status: res.status, headers: h })
-      }
-      return res
-    }
-    await res.body?.cancel()
-    // 镜像在首次 GET 也可能省略媒体类型，丢弃响应体且仅尝试同版本已授权的备选地址。禁止重解释文档、拒绝响应或未知载荷。
-    if (download && provider === 'QS' && recording && (res.status === 200 || res.status === 206)) {
-      const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-      if (
-        !mime ||
-        /^(?:binary\/octet-stream|application\/(?:binary|download|force-download|x-download))$/.test(mime)
-      )
-        throw Error('incomplete')
-    }
-    if (range && res.status === 416) throw Error('HTTP 416')
-    if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) {
-      if (!download && !t.video && ![404, 410].includes(res.status)) throw new PlaybackHttpError(res)
-      throw Error('HTTP ' + res.status)
-    }
-    if ([401, 402, 403, 451].includes(res.status)) {
-      if (download) throw new NotAvailable()
-      throw Error('HTTP ' + res.status)
-    }
-    break
-  }
-  throw Error('来源没有提供可用音频')
 }

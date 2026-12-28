@@ -1,14 +1,14 @@
+import { read } from './accountRequest'
 import { renderSVG } from 'uqr'
 import { accountCard, cardDate, cardText } from '../../integrations/accountCards'
 import {
   accountAvatar,
   identity,
-  type AccountClient,
   type AccountItem,
   type ProviderAccount
 } from '../../integrations/sourceAccount'
 import { audioSong } from '../../media/biliAudio'
-import { json, obj, responseBytes, rowsOf } from '../../media/remote'
+import { obj, rowsOf } from '../../media/remote'
 import { api, numberId, video } from './common'
 
 function accountId(value: unknown) {
@@ -17,18 +17,6 @@ function accountId(value: unknown) {
 
 const passport = 'https://passport.bilibili.com'
 const qr = passport + '/x/passport-login/web/qrcode/'
-async function read(client: AccountClient, url: string) {
-  const res = await client.fetch(url, {
-    signal: client.signal,
-    headers: { Referer: 'https://www.bilibili.com/' }
-  })
-  const body = obj(json((await responseBytes(res)).toString('utf8')))
-  client.signal.throwIfAborted()
-  if (body.code === -101) throw Error('expired')
-  if (body.code !== 0) throw Error('unavailable')
-  return obj(body.data)
-}
-
 function list(value: unknown, total?: unknown) {
   if (value == null && total === 0) return []
   if (!Array.isArray(value)) throw Error('invalid')

@@ -1,396 +1,58 @@
-import { load } from 'cheerio'
-import { deepVocal, voisona } from './binaryVocals'
-import { builder, karaFun, wyTracks } from './karaokeProject'
-import { inflateSync } from 'node:zlib'
-import { vocalProject } from './vocalProjects'
+import { ms, enhanced, cues, published, subtitle } from './subtitleTiming'
 import {
-  interchange,
-  vocalExtensions,
-  singingExtensions,
-  binarySingingExtensions
-} from '../../shared/lyricFiles'
-import { binarySinging } from './binarySinging'
-import { guitarPro, humdrum, noteworthy, cdgProject, karaokeEdn } from './scoreImports'
-import { bookText, bookBinary } from './songBooks'
-import { singingImport, openSvip } from './singingImports'
-import { karaokeImport, vividLyrics, editorProject } from './karaokeImports'
-import { powerKaraoke, rhythmica } from './legacyKaraoke'
-import { emk } from './karaokeTracks'
-import { jsonImport, lyricsNext } from './richImports'
-import { lrc2 } from './lrc2'
-import { foliaDocument } from './foliaDocument'
-import { awlrcTracks } from './awlrc'
-import { decodeSongText as decode } from './lyricEncoding'
-import {
-  songbook,
+  type Cue,
+  unwrapTrack,
   lyricsfile,
   yamlData,
-  timedJson,
-  unwrapTrack,
   youtubeXml,
-  type Cue
+  timedJson,
+  songbook
 } from './structuredLyrics'
-import { inlineRuby, lrcTracks, normalizeClocks, separateLanguages } from './lrcAttachments'
-import { timedPart, type Line } from '../../core/lyrics'
-import { textQuality } from '../../core/lyricText'
-import { netEaseLyric, stamp } from '../../core/neteaseLyrics'
+import { load } from 'cheerio'
 import {
+  normalizeTimed,
+  type LyricsData,
+  lizhiLyrics,
   kugouLyrics,
   kuwoLyrics,
   kuwoText,
-  lizhiLyrics,
   miguDocument,
-  normalizeTimed,
   qqLyrics,
-  qrcText,
-  type LyricsData
+  qrcText
 } from './lyricFormats'
-
+import { netEaseLyric } from '../../core/neteaseLyrics'
+import { textQuality } from '../../core/lyricText'
 import { rowsOf } from '../media/remote'
-import { amllJson, musicLyrics, musicNotation } from './amllLyrics'
-import { happyLyrics, singStar, musicXml, packedSong, scoreText, singingGame } from './scoreLyrics'
-import { asLyrics, extraText, midiLyrics } from './extraText'
+import { inlineRuby, normalizeClocks, lrcTracks } from './lrcAttachments'
+import { packedSong, musicXml, singStar, happyLyrics, scoreText, singingGame } from './scoreLyrics'
+import { karaFun, wyTracks, builder } from './karaokeProject'
+import { rhythmica, powerKaraoke } from './legacyKaraoke'
+import { emk } from './karaokeTracks'
+import { midiLyrics, extraText, asLyrics } from './extraText'
+import { vividLyrics, editorProject, karaokeImport } from './karaokeImports'
+import { guitarPro, karaokeEdn, cdgProject, humdrum, noteworthy } from './scoreImports'
+import { bookBinary, bookText } from './songBooks'
+import {
+  binarySingingExtensions,
+  singingExtensions,
+  vocalExtensions,
+  interchange
+} from '../../shared/lyricFiles'
+import { binarySinging } from './binarySinging'
+import { vocalProject } from './vocalProjects'
+import { singingImport, openSvip } from './singingImports'
+import { voisona, deepVocal } from './binaryVocals'
+import { decodeSongText as decode } from './lyricEncoding'
+import { inflateSync } from 'node:zlib'
+import { foliaDocument } from './foliaDocument'
+import { awlrcTracks } from './awlrc'
+import { lrc2 } from './lrc2'
+import { lyricsNext, jsonImport } from './richImports'
+import { ttml } from './ttml'
+import { amllJson, musicNotation, musicLyrics } from './amllLyrics'
 
 const limit = 4000000
 export const documentLimit = (ext: string) => (ext === 'rlf' ? 32000000 : limit)
-
-function ms(raw?: string) {
-  if (!raw) return NaN
-  const unit = raw.match(/^(\d+(?:\.\d+)?)(ms|s|m|h)$/)
-  if (unit) return Math.round(Number(unit[1]) * { ms: 1, s: 1000, m: 60000, h: 3600000 }[unit[2]]!)
-  if (!/^(?:\d+:){0,2}\d+(?:[.,]\d+)?$/.test(raw)) return NaN
-  return Math.round(
-    raw
-      .replace(',', '.')
-      .split(':')
-      .reduce((t, x) => 60 * t + Number(x), 0) * 1000
-  )
-}
-
-function cues(rows: Cue[]): LyricsData {
-  const lyric: string[] = [],
-    translation: string[] = [],
-    roman: string[] = []
-  for (const { start, end, text, translation: sub, roman: pron } of rows) {
-    if (!text.trim()) continue
-    const tag = Number.isSafeInteger(start) && start >= 0 ? stamp(start) : ''
-    lyric.push(tag + (tag ? text : text.replace(/<-?\d+,-?\d+>/g, '')))
-    if (tag && Number.isSafeInteger(end) && end > start) lyric.push(stamp(end))
-    translation.push(sub ? tag + sub : '')
-    roman.push(pron ? tag + pron : '')
-  }
-  if (!lyric.length) throw Error('No lyrics')
-  return {
-    lyric: lyric.join('\n'),
-    translation: translation.some(Boolean) ? translation.join('\n') : undefined,
-    roman: roman.some(Boolean) ? roman.join('\n') : undefined
-  }
-}
-
-// 允许发布纯文本，禁止将来源数值默认值误当作零时间戳。
-function published(rows: Cue[]): LyricsData {
-  if (rows.some((row) => Number.isSafeInteger(row.start))) return cues(rows)
-  return { lyric: rows.map((row) => row.text).join('\n') }
-}
-
-function enhanced(text: string, start: number, end: number) {
-  const tags = [...text.matchAll(/<((?:\d+:){1,2}\d+(?:\.\d+)?)>/g)]
-  if (!tags.length) return text
-  if (!Number.isFinite(start)) return text.replace(/<((?:\d+:){1,2}\d+(?:\.\d+)?)>/g, '')
-  const result = [text.slice(0, tags[0].index)]
-  for (const [i, tag] of tags.entries()) {
-    const word = text.slice(tag.index + tag[0].length, tags[i + 1]?.index)
-    const at = ms(tag[1]),
-      until = tags[i + 1] ? ms(tags[i + 1][1]) : end
-    if (word) result.push('<' + (at - start) + ',' + (until > at ? until - at : 0) + '>' + word)
-  }
-  return result.join('')
-}
-
-function subtitle(raw: string, ass: boolean) {
-  const rows: Cue[] = []
-  if (ass) {
-    for (const line of raw.split('\n')) {
-      if (!/^Dialogue:/i.test(line)) continue
-      const fields = line.split(','),
-        start = ms(fields[1]?.trim()),
-        end = ms(fields[2]?.trim())
-      let offset = 0
-      const text = fields
-        .slice(9)
-        .join(',')
-        .replace(/\{([^}]*)\}/g, (_, tags: string) => {
-          const absolute = tags.match(/\\kt(\d+)/i)
-          if (absolute) offset = Number(absolute[1]) * 10
-          const k = tags.match(/\\k[fo]?(\d+)/i)
-          if (!k) return ''
-          const length = Number(k[1]) * 10,
-            at = offset
-          offset += length
-          return '<' + at + ',' + length + '>'
-        })
-        .replace(/\\[nNh]/g, ' ')
-      rows.push({ start, end, text })
-    }
-  } else {
-    for (const block of raw.split(/\n[ \t]*\n+/)) {
-      const lines = block.split('\n'),
-        i = lines.findIndex((l) => l.includes('-->'))
-      if (i < 0) continue
-      const times = lines[i].trim().split(/\s*-->\s*/)
-      const start = ms(times[0]),
-        end = ms(times[1]?.split(/\s/)[0])
-      const [main = '', ...rest] = lines.slice(i + 1).map((s) =>
-        s
-          .replace(/<ruby>([^<]+)<rt>([^<]+)<\/rt><\/ruby>/gi, '$1{$2}')
-          .replace(/<\/?[a-z][^>]*>/gi, '')
-          .replace(/&amp;/g, '&')
-          .replace(/&lt;/g, '<')
-          .replace(/&gt;/g, '>')
-      )
-      const translation = rest.length && separateLanguages(main, rest[0]) ? rest.join(' ') : undefined
-      const line = translation
-        ? main
-        : [main, ...rest].join(' ').replace(/(\p{Script=Han}) +(?=\p{Script=Han})/gu, '$1')
-      rows.push({ start, end, text: enhanced(line, start, end), translation })
-    }
-  }
-  return cues(rows)
-}
-
-// 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
-function ttml(raw: string) {
-  const prefix = raw.match(/<([\w.-]+):tt[\s>]/)?.[1]
-  const xml = prefix
-    ? raw.replace(/(<\/?)([\w.-]+):(tt|body|div|p|span|br)(?=[\s/>])/g, (all, open, name, element) =>
-        name === prefix ? open + element : all
-      )
-    : raw
-  const $ = load(xml, { xml: true }),
-    rows: Cue[] = []
-  const root = $.root().children().first()
-  const parameter = (key: string) => root.attr('ttp:' + key) || root.attr(key)
-  const number = (key: string, fallback: number) => {
-    const v = Number(parameter(key))
-    return v > 0 && Number.isFinite(v) ? v : fallback
-  }
-  const [num, den] = (parameter('frameRateMultiplier') || '1 1').trim().split(/\s+/).map(Number)
-  const fps = number('frameRate', 30) * (num > 0 && den > 0 ? num / den : 1)
-  const parts = number('subFrameRate', 1)
-  const ticks = number('tickRate', parameter('frameRate') ? fps * parts : 1)
-  function clock(value?: string) {
-    const f = value?.match(/^(\d+):(\d{2}):(\d{2}):(\d+)(?:\.(\d+))?$/)
-    if (f)
-      return Math.round(
-        (+f[1] * 3600 + +f[2] * 60 + +f[3] + (+f[4] + Number(f[5] || 0) / parts) / fps) * 1000
-      )
-    const u = value?.match(/^(\d+(?:\.\d+)?)([ft])$/)
-    return u ? Math.round((+u[1] * 1000) / (u[2] === 'f' ? fps : ticks)) : ms(value)
-  }
-  const paragraphs = $('body p, body tt\\:p, tt\\:body tt\\:p')
-  // 容器定义局部时钟，音乐导出也可能在段内使用绝对音节时间及独立伴唱起点。
-  function resolveTimes(node: typeof paragraphs, origin: number, level: number, inherited: boolean) {
-    if (level > 64) throw Error('Nested TTML')
-    const seq = node.attr('timeContainer') === 'seq'
-    const children = node.children('body,div,p,span')
-    const inVoice = node.is('p,span')
-    const onset = children.filter('[begin]').first().attr('begin')
-    const relative =
-      !inVoice ||
-      seq ||
-      !!(
-        onset &&
-        /^[\d.]+(?:ms|s|f|t)$/.test(onset) &&
-        clock(onset) < origin &&
-        !children.is('[ttm\\:role],[role]') &&
-        !node.attr('itunes:key')
-      )
-    let cursor = origin,
-      last = origin
-    for (const el of children.toArray()) {
-      const child = $(el)
-      const base = seq ? cursor : relative ? origin : 0
-      const begin = clock(child.attr('begin')),
-        end = clock(child.attr('end')),
-        duration = clock(child.attr('dur'))
-      const timed = Number.isFinite(begin)
-      const start = timed ? base + begin : seq ? cursor : origin
-      const stop = Number.isFinite(end) ? base + end : start + duration
-      if (
-        timed ||
-        (child.is('p') && (seq || inherited || Number.isFinite(duration))) ||
-        (seq && child.is('span'))
-      )
-        child.attr('begin', start + 'ms')
-      if (Number.isFinite(stop)) child.attr('end', stop + 'ms')
-      const nested = resolveTimes(child, start, level + 1, inherited || timed || seq)
-      cursor = Number.isFinite(stop) ? stop : nested
-      last = Math.max(cursor, last)
-    }
-    return last
-  }
-  resolveTimes(root, 0, 0, false)
-  const chinese = (node: typeof paragraphs) =>
-    /^zh(?:-|$)/i.test(node.attr('xml:lang') || node.parents('[xml\\:lang]').first().attr('xml:lang') || '')
-  const extra = new Map<string, Partial<Record<'sub' | 'roman', typeof paragraphs>>>()
-  $('[for]').each((_, el) => {
-    const key = $(el).attr('for')!
-    const pair = extra.get(key) ?? {}
-    const type = $(el).parents().is('transliterations,transliteration,romanizations') ? 'roman' : 'sub'
-    if (!pair[type] || chinese($(el))) pair[type] = $(el)
-    extra.set(key, pair)
-  })
-  // 分别读取主唱、伴唱、翻译或注音时间轴。
-  function timedText(node: typeof paragraphs, from: number, until: number, separate: boolean) {
-    node.find('br,tt\\:br').replaceWith(' ')
-    const spans = node
-      .find('[begin]')
-      .toArray()
-      .flatMap((item) => {
-        const word = $(item)
-        const begin = clock(word.attr('begin'))
-        if (word.find('[begin]').length || !Number.isSafeInteger(begin)) return []
-        const end = clock(word.attr('end'))
-        return [{ word, begin, end: Number.isFinite(end) ? end : begin + clock(word.attr('dur')) }]
-      })
-    const own = clock(node.attr('begin'))
-    const start =
-      separate && spans.length
-        ? spans[0].begin
-        : Number.isSafeInteger(own)
-          ? own
-          : (spans[0]?.begin ?? from)
-    if (!Number.isSafeInteger(start)) {
-      const text = node.text().replace(/\s+/g, ' ').trim()
-      if (!text) return
-      const voice: Line = { time: -1, text, words: [] }
-      return { voice, start: NaN, end: NaN, text }
-    }
-    let end = clock(node.attr('end'))
-    if (!Number.isFinite(end)) end = start + clock(node.attr('dur'))
-    const tail = spans.at(-1)?.end
-    if ((separate || !Number.isFinite(end)) && tail != null && Number.isFinite(tail)) end = tail
-    if (!Number.isFinite(end)) end = until
-    spans.forEach(({ word, begin, end: stop }, j) => {
-      const finish = Number.isFinite(stop) ? stop : (spans[j + 1]?.begin ?? end)
-      word.text('<' + (begin - start) + ',' + (finish > begin ? finish - begin : 0) + '>' + word.text())
-    })
-    const text = node.text().replace(/\s+/g, ' ').trim()
-    const voice = timedPart(start, end, text)
-    if (!voice.text.trim()) return
-    return { voice, start, end, text }
-  }
-  const voices: Line[] = []
-  const pending: Line[] = []
-  const agents = new Map<string, 'start' | 'end'>()
-  paragraphs.each((i, el) => {
-    const p = $(el)
-    const agentOf = (node: typeof p) => node.attr('ttm:agent') || node.attr('agent')
-    const roleOf = (node: typeof p) => node.attr('ttm:role') || node.attr('role') || ''
-    const bg = (node: typeof p) => /(?:^|\s)x-bg(?:$|\s)/i.test(roleOf(node))
-    const owner = agentOf(p) || agentOf(p.parents('[ttm\\:agent],[agent]').first())
-    const keyOf = (node: typeof p) => node.attr('itunes:key') || node.attr('xml:id')
-    const id = keyOf(p) || 'p' + i
-    const from = clock(p.attr('begin')),
-      to = clock(p.attr('end'))
-    const until = Number.isFinite(to) ? to : from + clock(p.attr('dur'))
-    // 读取父节点文本前先提取各声部子树，p 的时间范围可能覆盖两人，包括伴唱的提前进入或拖尾。
-    function part(node: typeof p, key: string, separate: boolean) {
-      const pair = { ...extra.get(key) }
-      const ruby: { base: string; reading: string }[] = []
-      node.find('ruby,[tts\\:ruby="container"],[ruby="container"]').each((_, el) => {
-        const element = $(el)
-        const reading = element.find('rt,[tts\\:ruby="text"],[ruby="text"]').remove().text().trim()
-        element.find('rp,[tts\\:ruby="delimiter"]').remove()
-        const base = element.text().trim()
-        if (base && /^[\p{L}\p{M} '’.-]+$/u.test(reading)) ruby.push({ base, reading })
-      })
-      let kana: string | undefined
-      node.find('*').each((_, child) => {
-        const annotation = $(child)
-        const role = roleOf(annotation)
-        if (/kana|furigana/i.test(role)) kana = annotation.remove().text().trim()
-        else if (/roman|translit/i.test(role)) pair.roman = annotation.remove()
-        else if (/translat/i.test(role)) {
-          if (!pair.sub || chinese(annotation)) pair.sub = annotation
-          annotation.remove()
-        }
-      })
-      const parsed = timedText(node, from, until, separate)
-      if (!parsed) return
-      const { voice, start, end, text } = parsed
-      if (kana) voice.kana = kana
-      let cursor = 0
-      for (const { base, reading } of ruby) {
-        const start = voice.text.indexOf(base, cursor)
-        if (start < 0) continue
-        cursor = start + base.length
-        const spans = (voice.furigana ??= [])
-        spans.push({ start, end: cursor, reading })
-      }
-      voice.id = key
-      voice.agent = agentOf(node) ?? owner
-      for (const type of ['sub', 'roman'] as const) {
-        const annotation = pair[type]
-        if (!annotation) continue
-        const track = timedText(annotation.clone(), start, end, true)?.voice
-        if (!track) continue
-        voice[type] = track.text
-        if (track.words.length) voice[type === 'sub' ? 'subWords' : 'romanWords'] = track.words
-      }
-      return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman } }
-    }
-    const backing: Line[] = []
-    const layers = p
-      .find('*')
-      .filter((_, child) => bg($(child)))
-      .toArray()
-    for (const [j, child] of layers.entries()) {
-      const layer = $(child)
-      const item = part(layer, keyOf(layer) ?? id + '-bg' + j, true)
-      if (item) backing.push(item.voice)
-      layer.remove()
-    }
-    const main = part(p, id, backing.length > 0)
-    if (!main || bg(p)) {
-      // 独立 x-bg 段落可能早于首句主唱，也可能只是无主唱文本的容器。
-      const prev = voices.at(-1)
-      const target = prev ? (prev.backing ??= []) : pending
-      if (main) target.push(main.voice)
-      target.push(...backing)
-      return
-    }
-    const line = main.voice
-    if (pending.length || backing.length) line.backing = [...pending.splice(0), ...backing]
-    voices.push(line)
-    rows.push(main.cue)
-  })
-  // 仅含伴唱的文件也可提供可读的定时文本。
-  for (const voice of pending) {
-    voices.push(voice)
-    rows.push({
-      start: Math.round(voice.time * 1000),
-      end: Math.round((voice.endTime ?? NaN) * 1000),
-      text: voice.text,
-      translation: voice.sub,
-      roman: voice.roman
-    })
-  }
-  for (const lead of voices)
-    for (const part of [lead, ...(lead.backing ?? [])]) {
-      if (part.agent && !agents.has(part.agent)) agents.set(part.agent, agents.size % 2 ? 'end' : 'start')
-    }
-  if (agents.size > 1)
-    for (const lead of voices) {
-      lead.side = lead.agent ? agents.get(lead.agent) : undefined
-      for (const part of lead.backing ?? []) part.side = (part.agent && agents.get(part.agent)) || lead.side
-    }
-  return {
-    ...cues(rows),
-    rawTtml: raw,
-    voices: voices.some((v) => v.time < 0) ? voices : voices.sort((a, b) => a.time - b.time)
-  }
-}
 
 function lrc(raw: string) {
   if (!/<\d+:\d+/.test(raw)) return raw
