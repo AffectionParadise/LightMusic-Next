@@ -31,6 +31,10 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
     if (e.detail === 'preview')
       return en ? 'The source only provided a preview. Full playback and download are unavailable.'
         : '音源仅提供试听片段，无法完整播放或下载'
+    if (e.vkeysCode === 2 || e.vkeysCode === 503)
+      return en
+        ? 'Vkeys is temporarily unavailable (' + e.vkeysCode + '). QQ Music did not return a full track.'
+        : '落月服务暂时异常（' + e.vkeysCode + '），QQ 音乐也未返回完整音频'
     if (e.vkeysCode != null)
       return en
         ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'

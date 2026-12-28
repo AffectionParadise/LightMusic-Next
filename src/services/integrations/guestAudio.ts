@@ -57,7 +57,28 @@ export function blockedQQ(row: Info) {
 }
 
 export function qqMids(row: Info) {
-  return [row.mid, row.songmid, row.song_mid, row.songMid]
+  return [row.mid, row.songmid, row.song_mid, row.songMid, row.songMID]
+}
+
+// V3 示例使用移动分享页。该地址仅作身份核对，参数不能覆盖请求的 MID，也不用于取流。
+function qqDetailMatches(value: unknown, id: string) {
+  const u = typeof value === 'string' && URL.parse(value)
+  if (!u || u.username || u.password || u.hash) return false
+  const mids = ['songmid', 'mid', 'songMid', 'songMID', 'song_mid'].flatMap((key) =>
+    u.searchParams.getAll(key)
+  )
+  if (mids.some((mid) => mid !== id)) return false
+  if (u.origin === 'https://i.y.qq.com' && u.pathname === '/v8/playsong.html') {
+    return (
+      u.searchParams.getAll('songmid').length === 1 &&
+      u.searchParams.getAll('type').every((type) => type === '0' || type === '1')
+    )
+  }
+  if (u.origin !== 'https://y.qq.com') return false
+  const detail =
+    /^\/n\/ryqq\/songDetail\/([a-z0-9]+)\/?$/i.exec(u.pathname) ??
+    /^\/n\/yqq\/song\/([a-z0-9]+)\.html$/i.exec(u.pathname)
+  return detail?.[1] === id
 }
 
 // 无效 MID 也可能返回 HTTP 200。所有提供的标识都应指向同一首录音，不能仅验证其中一项。
@@ -78,12 +99,7 @@ export function matchesQQ(id: string, reply: Info, data: Info, seconds: number) 
       found = true
     }
     if (row.link == null || row.link === '') continue
-    const u = typeof row.link === 'string' && URL.parse(row.link)
-    if (!u || u.origin !== 'https://y.qq.com' || u.username || u.password) return false
-    const detail =
-      /^\/n\/ryqq\/songDetail\/([a-z0-9]+)\/?$/i.exec(u.pathname) ??
-      /^\/n\/yqq\/song\/([a-z0-9]+)\.html$/i.exec(u.pathname)
-    if (detail?.[1] !== id) return false
+    if (!qqDetailMatches(row.link, id)) return false
     found = true
   }
   return found

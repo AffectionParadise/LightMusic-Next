@@ -19,6 +19,7 @@ import { obj, rowsOf } from '../../media/remote'
 import { kgCatalogue, kgClient } from '../../catalogue/kgCatalogue'
 import { type MediaQuality } from '../../../shared/quality'
 import { numeric, fileHash } from './records'
+import { losslessTier } from './availability'
 import { listener } from '../../integrations/sourceAccount'
 import { kgTracker } from '../../media/mediaRequests'
 import { get, type Row } from '../../catalogue/catalogue'
@@ -106,6 +107,45 @@ export async function videoFile(hash: string, size: number, purpose: Purpose, si
   allowed(Number(file.filesize) === size)
   return file
 }
+async function losslessVersion(
+  release: { mix: string; album: string },
+  hash: string,
+  seconds: number,
+  requested: 999000 | 'hires',
+  purpose: Purpose,
+  signal: AbortSignal,
+  backups: string[]
+) {
+  const probe = AbortSignal.any([signal, AbortSignal.timeout(2400)])
+  try {
+    const target = await losslessTier(release, hash, seconds, requested === 'hires', purpose, probe)
+    probe.throwIfAborted()
+    if (!target || target.hash === hash.toLowerCase() || listener('KG')) return
+    const candidate = await kgTracker(target.hash, target.quality, probe, release, purpose)
+    probe.throwIfAborted()
+    checkKugouLimit('tracker', candidate)
+    checkAccess(candidate, purpose)
+    const duration = Number(candidate.timeLength ?? candidate.time_length)
+    const size = candidate.fileSize ?? candidate.filesize
+    if (
+      listener('KG') ||
+      Number(candidate.status) !== 1 ||
+      !(Number(candidate.priv_status) > 0) ||
+      [candidate.errcode, candidate.error_code, candidate.err_code, candidate.pay_type,
+        candidate.is_free_part, candidate.is_pay, candidate.needLogin, candidate.loginRequired].some(hasTrialMarker) ||
+      fileHash(candidate.hash).toLowerCase() !== target.hash ||
+      !(Math.abs(duration - seconds) <= 2) ||
+      (size != null && Number(size) !== target.bytes) ||
+      !/^flac$/i.test(String(candidate.extName ?? candidate.extname))
+    )
+      return
+    return { url: mirrors('KG', [candidate.url].flat(), backups), hash: target.hash }
+  } catch {
+    signal.throwIfAborted()
+    // 高档没有独立授权时沿用已核验的原件，不向其他解析服务发送该版本哈希。
+  }
+}
+
 async function kugou(
   song: Local,
   signal: AbortSignal,
@@ -170,6 +210,7 @@ async function kugou(
     album = numeric(song.remote?.releaseId)
   const release = mix && mix === String(song.remote?.id) && album ? { mix, album } : undefined
   const standard = typeof requested === 'number' && requested < 192000
+  let standardOnly = false
   let tracker = await kgTracker(hash, requested, signal, release, purpose).catch((error) => {
     signal.throwIfAborted()
     if (listener('KG')) throw error
@@ -200,6 +241,7 @@ async function kugou(
     ) {
       checkAccess(tracker, purpose)
       signal.throwIfAborted()
+      standardOnly = true
       tracker = await kgTracker(hash, 128000, signal, release, purpose)
       checkKugouLimit('tracker', tracker)
       checkPreview(tracker)
@@ -253,6 +295,23 @@ async function kugou(
         : []
     if (urls.length) {
       checkLength(song, tracker.timeLength || tracker.time_length)
+      // 仅当原件已获权但按原哈希交付有损音频时，才查询同一发行版的其他档位。
+      if (
+        !standardOnly &&
+        !listener('KG') &&
+        release &&
+        (requested === 999000 || requested === 'hires') &&
+        fileHash(tracker.hash).toLowerCase() === hash.toLowerCase() &&
+        /^(mp3|ogg|m4a|aac)$/i.test(String(tracker.extName ?? tracker.extname)) &&
+        Number(tracker.priv_status) > 0 &&
+        song.duration > 0
+      ) {
+        const selected = await losslessVersion(release, hash, song.duration, requested, purpose, signal, backups)
+        if (selected) {
+          confirmChecksum?.(selected.hash)
+          return selected.url
+        }
+      }
       if (purpose === 'play' && String(tracker.hash).toLowerCase() === hash.toLowerCase())
         confirmRecording?.(Number(tracker.timeLength || tracker.time_length), tracker)
       confirmChecksum?.(tracker.hash)

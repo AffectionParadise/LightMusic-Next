@@ -73,6 +73,7 @@ function encrypt(data: string, key: string) {
 export async function ncWeapi(
   path:
     | 'v3/song/detail'
+    | 'song/enhance/player/url'
     | 'w/nuser/account/get'
     | 'logout'
     | 'cloudvideo/video/sub'

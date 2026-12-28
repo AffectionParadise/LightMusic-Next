@@ -104,6 +104,7 @@ export function netEaseFileId(t: Local) {
 }
 
 export type JavaResolverReport = { vkeysCode?: number; netEaseFileId?: string }
+const vkeysV3 = 'api.vkeys.cn/music/tencent/song/link'
 async function vkeys(
   id: string,
   quality: MediaQuality,
@@ -112,20 +113,26 @@ async function vkeys(
   seconds: number
 ) {
   const r = await read(
-    'https://api.vkeys.cn/music/tencent/song/link?mid=' + id + '&quality=' + vkeysLevel(quality),
+    'https://' + vkeysV3 + '?mid=' + id + '&quality=' + vkeysLevel(quality),
     signal
   )
   const code = Number(r.code)
-  if (code === 0) {
+  // 状态码表以 0 表示成功，播放链接示例为 200。两者都必须核实录音，不能只凭 HTTP 状态取地址。
+  if (r.code === 0 || r.code === '0' || r.code === 200 || r.code === '200') {
     const item = mediaRows(r.data).find((row) => qqMids(row).includes(id))
     if (!item || !matchesQQ(id, r, item, seconds)) return
+    if (item.type != null && ![0, 1].includes(Number(item.type))) return
+    if (code === 200 && (item.pay == null || item.interval == null || !(seconds > 0))) return
     return { ...item, canDownload: explicitDownload(r, item) }
   }
+  // 服务端系统异常也会包在 HTTP 200 中。只暂停此接口，单曲没有指定音质时继续走平台。
+  if ([1, 2, 4, 110000, 500, 502, 503, 504].includes(code))
+    resolverFailed(vkeysV3, Error(code === 4 ? 'HTTP 429' : 'HTTP 503'))
   if (Number.isSafeInteger(code)) report.vkeysCode = code
 }
 
 type ResolverInfo = Record<string, unknown> | undefined
-type Reader = { host: string; run: (signal: AbortSignal) => Promise<ResolverInfo> }
+type Reader = { host: string; route?: string; run: (signal: AbortSignal) => Promise<ResolverInfo> }
 
 // 普通查询依次执行。切换探测比单个解析超时更短，在同一时限内错开启动请求，防止首个慢响应阻塞后续请求或被提前丢弃。
 async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: number) {
@@ -136,13 +143,13 @@ async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: nu
   function start() {
     const index = next++
     const attempt = AbortSignal.any([budget, AbortSignal.timeout(2000)])
-    const { host, run } = jobs[index]
+    const { host, route, run } = jobs[index]
     pending.set(
       index,
       run(attempt)
         .catch((error) => {
           // 短时切换探测、已有成功结果或主动取消均可提前结束共享等待，不能据此判定主机故障。
-          if (!budget.aborted) resolverFailed(host, error)
+          if (!budget.aborted) resolverFailed(host, error, route)
           return undefined
         })
         .then((info) => ({ index, info }))
@@ -208,8 +215,8 @@ export async function* javaLinks(
       jobs.push({ host, run: (s) => songV1(host, id, level, s) })
     jobs.push({ host: 'music.znnu.com', run: (s) => znnu(id, level, s) })
   }
-  if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id))
-    jobs.push({ host: 'api.vkeys.cn', run: (s) => vkeys(id, quality, s, report, t.duration) })
+  if (t.source === 'QQ' && /^[a-zA-Z0-9]{1,64}$/.test(id) && resolverReady(vkeysV3))
+    jobs.push({ host: 'api.vkeys.cn', route: vkeysV3, run: (s) => vkeys(id, quality, s, report, t.duration) })
   const available = jobs.filter(({ host }) => resolverReady(host))
   for await (const info of resolverResults(available, signal, timeout)) {
     let url: string

@@ -16,6 +16,7 @@ import { ncEapi, ncWeapi } from '../../integrations/neteaseApi'
 import { netEaseLevel } from '../../../shared/quality'
 import { listener } from '../../integrations/sourceAccount'
 import { explicitDownload, hasPlaybackBlock } from '../../../shared/access'
+import { restoreLossless } from './lossless'
 
 export async function link({
   song: t,
@@ -168,6 +169,23 @@ export async function link({
       checkAudioAddress(purpose, details.url)
     if (typeof details.url !== 'string' || !details.url || !['mp3', 'flac', 'm4a'].includes(type))
       throw new NotAvailable()
+    // 只有当前响应明确交付较低档位，才核对这首录音是否另有游客获权的无损版。
+    if (
+      !client &&
+      quality >= 999000 &&
+      type !== 'flac' &&
+      reply.code === 200 &&
+      String(details.id) === sid &&
+      details.fee === 0 &&
+      ['standard', 'higher', 'exhigh'].includes(String(details.level)) &&
+      t.duration > 0
+    ) {
+      const upgraded = await restoreLossless(sid, t.duration, purpose, signal)
+      if (upgraded) {
+        confirmChecksum?.(upgraded.md5)
+        return { url: upgraded.url, format: 'flac' }
+      }
+    }
     format = type
     // 仅采用来源返回的档位，实际值可能与请求不同。
     if (details.level === 'sky') enhancement = 'Atmosphere'

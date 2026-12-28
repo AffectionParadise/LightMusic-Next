@@ -310,10 +310,11 @@ export async function* musicdlLinks(
       )
     } catch (error) {
       signal.throwIfAborted()
-      if (!budget.aborted) resolverFailed(host, error)
+      const route = v2 ? vkeysV2 : host
+      if (!budget.aborted) resolverFailed(host, error, route)
       // QQ 各查询共享 8 秒。共享计时先到期也算超时，调用者取消除外。
       else if (r.source === 'QQ' && budget.reason?.name === 'TimeoutError')
-        resolverFailed(host, budget.reason)
+        resolverFailed(host, budget.reason, route)
       continue
     }
     signal.throwIfAborted()

@@ -5,7 +5,7 @@ export function resolverReady(host: string) {
   return (retryAt.get(host) ?? 0) <= Date.now()
 }
 
-export function resolverFailed(host: string, error: unknown) {
+export function resolverFailed(host: string, error: unknown, route = host) {
   if (!(error instanceof Error)) return
   const dns = (error.cause as { code?: string } | undefined)?.code
   const now = Date.now()
@@ -21,5 +21,7 @@ export function resolverFailed(host: string, error: unknown) {
   )
     until = now + 60000
   else return
-  retryAt.set(host, Math.max(until, retryAt.get(host) ?? 0))
+  // 域名解析失败和服务限流对整站有效。单个版本的网关错误与超时不能冻结另一版本。
+  const key = dns === 'ENOTFOUND' || error.message === 'HTTP 429' ? host : route
+  retryAt.set(key, Math.max(until, retryAt.get(key) ?? 0))
 }
