@@ -1,0 +1,313 @@
+/* 在线曲库页共用音源选择器，搜索单独管理导航与结果，推荐分类保持单行。 */
+.library .content:is(.search-page, .discover-page) {
+  container-type: inline-size;
+  padding-inline: clamp(16px, 2.55vw, 48px);
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--base) 60%, transparent),
+    color-mix(in srgb, var(--base) 29%, transparent)
+  );
+}
+.library .content[hidden] {
+  display: none;
+}
+.explore-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.explore-heading h1 {
+  font-size: clamp(23px, 3.2cqw, 32px);
+  font-weight: 720;
+  line-height: 1.35;
+}
+.search-page .explore-heading {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.search-page .segments {
+  flex: none;
+  margin-left: 3px;
+}
+.search-page .segments button {
+  height: 28px;
+}
+@container (max-width: 540px) {
+  .search-page .explore-heading {
+    column-gap: 8px;
+  }
+  .search-page .segments button {
+    padding-inline: 8px;
+  }
+}
+.source-picker,
+.search-type {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.source-picker::before,
+option.source-option::before {
+  content: '';
+  flex: none;
+  width: 19px;
+  height: 19px;
+  pointer-events: none;
+  background: var(--source-icon) center / contain no-repeat;
+}
+.light .source-picker::before,
+.light option.source-option::before {
+  background-image: var(--source-light);
+}
+.source-picker[data-source='ALL']::before,
+option.source-option[value='ALL']::before {
+  mask: url('../../../../../resources/icon/nav/hall.svg') center / contain no-repeat;
+  background: var(--accent);
+}
+option.source-option[value='manage-account']::before {
+  mask: url('../../../../../resources/icon/action/users.svg') center / contain no-repeat;
+  background: currentColor;
+}
+.source-picker::before {
+  position: absolute;
+  left: 11px;
+  z-index: 1;
+}
+option.source-option {
+  gap: 10px;
+  white-space: nowrap;
+}
+.source-picker select.station::picker(select) {
+  min-width: max(184px, anchor-size(width));
+}
+.source-picker select.station,
+.search-type select {
+  field-sizing: content;
+  max-width: 178px;
+  font-weight: 550;
+}
+.source-picker select.station {
+  padding-left: 38px;
+  max-width: none;
+  gap: 5px;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 55px;
+  margin: 2px 2px 21px;
+  padding: 0 10px 0 19px;
+  flex: none;
+  --field-time: var(--field-out);
+  transition:
+    background-color var(--field-time) ease-out,
+    box-shadow var(--field-time) ease-out;
+}
+.search-field:focus-within {
+  --field-time: var(--field-in);
+}
+.search-field > svg {
+  color: var(--muted);
+}
+.search-type .id-entry svg,
+.search-field > .category-icon,
+.explore-heading .segments .category-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.search-type .id-entry svg {
+  margin-inline-end: 9px;
+  color: var(--accent);
+}
+.search-type select::picker(select) {
+  min-width: 175px;
+}
+.explore-heading .segments button {
+  gap: 5px;
+  padding-inline: 9px;
+}
+.search-type {
+  border-right: 1px solid var(--line);
+  height: 23px;
+  padding-right: 5px;
+}
+main .search-type select:not([multiple]) {
+  padding: 0 8px;
+  font-size: 15px;
+  border-color: transparent;
+  background-image: none;
+  gap: 6px;
+}
+main .search-type select:not(:hover, :open, :focus-visible) {
+  background-color: transparent;
+  box-shadow: none;
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font-size: 16px;
+  height: 100%;
+}
+.search-field input::placeholder,
+.page-filter input::placeholder {
+  color: var(--muted);
+}
+.search-submit {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex: none;
+}
+.search-submit:disabled {
+  background: var(--hover);
+  color: var(--fg);
+}
+.search-submit:hover:not(:disabled) {
+  box-shadow: 0 0 0 3px var(--selected);
+}
+.search-start {
+  padding: 1px 4px 0;
+}
+.search-start .reveal-block:has(.history-chips) + .reveal-block section {
+  margin-top: 22px;
+}
+.search-caption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 650;
+  margin: 6px 0 15px;
+}
+.search-caption svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.trending-section .search-caption {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.trending-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.trending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.trending-section > .trending-toggle {
+  display: flex;
+  width: fit-content;
+  margin: 10px auto;
+}
+.search-caption > button {
+  margin-left: auto;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.trending-terms,
+.quick-types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  column-gap: clamp(16px, 6cqw, 85px);
+}
+.trending-terms button {
+  min-width: 0;
+  height: clamp(36px, 5.5vh, 44px);
+  border-radius: 9px;
+  justify-content: flex-start;
+  gap: 15px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+.trending-terms[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(6px, 2cqw, 32px);
+}
+.trending-terms[data-columns='3'] button {
+  height: clamp(33px, 5vh, 40px);
+  gap: clamp(5px, 1.2cqw, 12px);
+  padding-inline: clamp(4px, 1cqw, 10px);
+}
+.trending-terms b {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.trending-terms button:nth-child(-n + 3) b {
+  color: var(--accent);
+}
+.trending-terms span {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trending-terms button svg {
+  margin-left: auto;
+  width: 16px;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.trending-terms button:is(:hover, :where([data-list-keys]) :focus-visible) svg {
+  opacity: 1;
+}
+:where(html:not([data-list-keys])) .trending-terms button:hover,
+:where(html:not([data-list-keys])) .search-caption > button:hover {
+  background: var(--hover);
+}
+:where(html:not([data-list-keys])) .quick-types button:hover {
+  background: var(--line);
+}
+.quick-types {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.quick-types button {
+  background: var(--hover);
+  border-radius: 14px;
+  min-height: clamp(50px, 10vh, 86px);
+  gap: 12px;
+  font-weight: 550;
+}
+.quick-types button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--selected);
+}
+.quick-types svg {
+  color: var(--accent);
+  width: 20px;
+}
+.search-status {
+  color: var(--muted);
+  text-align: center;
+  padding: 22px;
+}
+.partial-retry {
+  font-size: 12px;
+  align-self: flex-end;
+  max-width: 50%;
+  margin-bottom: 6px;
+  color: var(--muted);
+}

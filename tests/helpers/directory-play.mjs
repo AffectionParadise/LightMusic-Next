@@ -7,7 +7,16 @@ export async function checkDirectoryPlay(card, inset = 8) {
   await card.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const hero = await art.evaluate((el) => getComputedStyle(el).display === 'contents')
   if (hero) await card.locator('button').first().hover()
-  else if (inset === 2) await art.hover({ position: { x: 7, y: 7 } })
+  else if (await art.evaluate(el => el.matches('.fav-open img'))) {
+    // 收藏混排用整行按钮打开详情。仍从真实封面取样，不能强制穿过按钮悬停底图。
+    const visit = card.locator('.fav-open > .fav-visit')
+    const position = await visit.evaluate(button => {
+      const cover = button.parentElement.querySelector('img').getBoundingClientRect()
+      const box = button.getBoundingClientRect()
+      return { x: cover.left + 7 - box.left, y: cover.top + 7 - box.top }
+    })
+    await visit.hover({ position })
+  } else if (inset === 2) await art.hover({ position: { x: 7, y: 7 } })
   else await art.hover()
   await target.evaluate(async (button) => {
     await Promise.allSettled(button.getAnimations().map((anim) => anim.finished))

@@ -1,0 +1,83 @@
+/* 原生窗口为控件单独留出区域，面板展开时歌词视口保持原屏幕坐标。 */
+.desktop {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  height: 100vh;
+  width: 100vw;
+  color: white;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  --tool-color: oklch(from var(--lyric, var(--accent)) 0.84 min(0.14, max(0.095, c)) h);
+}
+.desk-reading {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: min(100%, var(--reading-height));
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+  container-type: size;
+}
+.desktop.under .desk-reading {
+  top: 0;
+  bottom: auto;
+}
+.desktop.moving .desk-reading {
+  cursor: grabbing;
+}
+.desktop.locked .desk-reading {
+  pointer-events: none;
+  cursor: default;
+}
+.desk-reading::after {
+  content: '';
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--tool-color) 64%, transparent);
+  box-shadow:
+    inset 0 0 0 1px #060e2133,
+    0 1px 6px #060e2114;
+  opacity: 0;
+  transition: opacity 180ms;
+  pointer-events: none;
+}
+.desk-grip {
+  position: absolute;
+  width: 18px;
+  height: 100%;
+  z-index: 1;
+  cursor: ew-resize;
+  display: grid;
+  place-content: center;
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.desk-grip[data-edge='left'] {
+  left: 0;
+}
+.desk-grip[data-edge='right'] {
+  right: 0;
+}
+.desk-grip::after {
+  content: '';
+  width: 4px;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--tool-color);
+  box-shadow:
+    0 0 0 2px #101327a8,
+    0 2px 6px #0007;
+  transition: height 150ms;
+}
+.desk-grip:hover::after {
+  height: 36px;
+}
+.desktop.editing .desk-reading::after,
+.desktop.editing .desk-grip {
+  opacity: 1;
+}

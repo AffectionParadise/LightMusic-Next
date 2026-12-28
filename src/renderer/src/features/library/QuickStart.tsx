@@ -1,7 +1,8 @@
+import { LibraryGuideLinks } from './LibraryGuideLinks'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { tileCover } from '../../../../shared/picture'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronRight, FolderInput, Keyboard, Search } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, Keyboard } from 'lucide-react'
 import { duration, type State, type Track } from '../../../../shared/model'
 import { candidate, firstCandidate, guideMedia } from '../../../../core/quickStart'
 import { Icon } from '../../ui/Controls'
@@ -276,31 +277,7 @@ export function StartCard({ s, guide, en, open, send }: Props & Pick<Shared,'sen
         )}
       </section>
       {blank && (
-        <div className="guide-links">
-          <button disabled={task.busy} onClick={() => guide.show('search')}>
-            <Search />
-            <span>
-              <strong>{cn('在线搜索', 'Search online')}</strong>
-              <small>
-                {cn('没有本地音乐？输入歌名或歌手找歌', 'No local files? Find a song by title or artist.')}
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
-          <button className="legacy-link" disabled={task.busy} onClick={() => guide.settings('storage')}>
-            <FolderInput />
-            <span>
-              <strong>{cn('从旧版迁移', 'Import a previous library')}</strong>
-              <small>
-                {cn(
-                  '迁移歌单与收藏，音乐文件需另行复制',
-                  'Move playlists and favorites. Copy audio files separately.'
-                )}
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
-        </div>
+        <LibraryGuideLinks en={en} empty busy={task.busy} search={() => guide.show('search')} migrate={() => guide.settings('storage')} />
       )}
       {blank && <div className="guide-wall">
         <strong>{cn('封面墙布局','Cover layout')}</strong>

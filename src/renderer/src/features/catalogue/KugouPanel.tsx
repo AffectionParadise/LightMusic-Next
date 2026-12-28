@@ -31,6 +31,10 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   useRecord('filter', 'online.KG.rank', term, books && kind === 'kgBooksId' && term.startsWith('rank_'))
   if (!books && !artist && !albums && !videos && !scores && !chart && !data) return null
   const tags = data?.tags
+  const tagOptions = () =>
+    tags?.map(({ id, name }) => (
+      <option key={id} value={id}>{name}</option>
+    ))
   const ranks = data?.bookRanks ?? []
   const shelf = term.startsWith('rank_') ? 'rank' : /^\d+$/.test(term) ? 'category' : term
   const chartKey = term.replace(/^(wave|physical_(?:week|month|year))_\d+$/, '$1')
@@ -145,11 +149,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
                   onChange={(e) => score(mode + '_' + instrument + '_' + e.target.value)}
                 >
                   <option value="0">{cn('全部风格', 'All genres')}</option>
-                  {tags.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
+                  {tagOptions()}
                 </select>
               </FilterField>
             )}
@@ -199,11 +199,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
                 <option value="" disabled>
                   {cn('免费听书分类', 'Free audiobook category')}
                 </option>
-                {tags.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                {tagOptions()}
               </select>
             </FilterField>
           )}

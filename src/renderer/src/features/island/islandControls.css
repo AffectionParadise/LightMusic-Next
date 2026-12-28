@@ -1,0 +1,192 @@
+.island-move-message {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.island-feedback {
+  position: absolute;
+  pointer-events: none;
+  inset: 3px 117px 3px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 9px;
+  background: var(--base);
+  font-size: 12px;
+}
+.island-feedback button {
+  pointer-events: auto;
+  color: var(--accent);
+  padding: 4px;
+  background: var(--hover);
+  border-radius: 6px;
+  min-height: 28px;
+}
+.island-feedback button:hover {
+  background: var(--selected);
+}
+main.island-menu-host {
+  font-family: var(--ui-type), 'Microsoft YaHei UI', sans-serif;
+  background: transparent;
+}
+.island-menu-host .island-position-menu {
+  width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  scroll-padding-block: 8px;
+  transform-origin: center top;
+  animation: none;
+}
+.island-menu-host[data-above] .island-position-menu {
+  transform-origin: center bottom;
+}
+.island-position-menu {
+  --menu-item-radius: var(--field-radius);
+}
+.island-menu-host .island-position-menu button {
+  height: 40px;
+}
+.island-position-menu .island-moves {
+  display: flex;
+  gap: 8px;
+}
+main.island-menu-host .island-position-menu .island-moves button,
+main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
+.island-position-menu .island-map {
+  background: var(--card-fill);
+  box-shadow: var(--tool-edge);
+  border-radius: var(--menu-item-radius);
+}
+.island-menu-host .island-moves button {
+  flex: 1;
+  padding: 0 6px;
+  justify-content: center;
+  gap: 7px;
+}
+.island-position-menu .island-moves button span {
+  flex: 0 1 auto;
+}
+.island-position-menu .island-moves .control-icon {
+  transition: translate 160ms var(--ease-out);
+}
+:where(html:not([data-list-keys])) .island-moves button:enabled:hover .control-icon,
+.island-position-menu:not([data-pointing]) .island-moves button:enabled:focus-visible .control-icon {
+  translate: 0 -2px;
+}
+.island-position-menu .island-map {
+  margin-block: 8px;
+  background-image: var(--tool-tint);
+  border-radius: var(--card-radius);
+}
+.island-position-menu .menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 4px 13px 0;
+  font-size: 13px;
+}
+.island-position-menu .menu-heading strong {
+  font-weight: 650;
+}
+.island-position-menu .menu-heading span {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 550;
+}
+.island-position-menu .menu-heading [data-preview] {
+  color: var(--fg);
+}
+.island-position-menu .island-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  height: 102px;
+  padding: 1px 7px 8px;
+}
+.island-position-menu .island-grid button {
+  padding: 0;
+  height: auto;
+  border-radius: var(--menu-item-radius);
+  justify-content: center;
+  color: color-mix(in srgb, var(--fg) 54%, transparent);
+}
+.island-slot {
+  background: currentColor;
+  border-radius: 4px;
+  width: 16px;
+  height: 4px;
+  transition: width 130ms var(--ease-out);
+}
+.island-grid button:enabled:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .island-slot {
+  width: 23px;
+  color: var(--accent);
+}
+main.island-menu-host .island-position-menu button[aria-checked='true'] {
+  color: var(--accent);
+  background-color: var(--tool-selected);
+  box-shadow: var(--tool-selected-edge);
+}
+.island-position-menu .island-grid button .control-icon {
+  width: 25px;
+  height: 25px;
+}
+.island-menu-host .island-position-menu > button[role='menuitemcheckbox'] {
+  height: 36px;
+  margin-bottom: 4px;
+  font-weight: 550;
+  transition-property: color, scale, box-shadow, background-color;
+  transition-duration: 125ms, 165ms, 180ms, 180ms;
+}
+.island-menu-host .island-position-menu hr {
+  margin: 8px 0 6px;
+}
+.island-position-menu > button span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.island-position-menu small,
+.island-position-menu hr ~ button {
+  color: var(--muted);
+}
+.island-position-menu small {
+  font-size: 12px;
+  font-weight: 450;
+}
+.island-position-menu button:disabled {
+  opacity: .56;
+  cursor: not-allowed;
+}
+.island-menu-host .island-position-menu button[aria-checked='true']:disabled {
+  opacity: .8;
+}
+.music-island button[data-action='position'][aria-expanded='true'] {
+  color: var(--accent);
+  background: #ffffff1c;
+}
+@media (forced-colors: active) {
+  :is(.music-island, .island-menu-host) .control-icon,
+  .island-grid button i {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background: ButtonText;
+  }
+  .music-island button:disabled .control-icon {
+    background: GrayText;
+  }
+  .island-grid button[aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .island-feedback button,
+  .island-position-menu .island-grid button {
+    border: 1px solid ButtonText;
+  }
+}
+.island-expand {
+  flex: 1;
+  align-self: stretch;
+  padding-inline: 4px;
+}

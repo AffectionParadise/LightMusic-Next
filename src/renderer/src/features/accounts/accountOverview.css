@@ -1,0 +1,268 @@
+.account-nav .track-mark img {
+  width: 19px;
+  height: 19px;
+}
+.btn.pill.account-link {
+  width: auto;
+  gap: 5px;
+}
+.account-link.cloud-link {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 10%, var(--hover));
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.account-link.cloud-link .control-icon {
+  color: var(--control-focus);
+  width: 17px;
+  height: 17px;
+}
+.account-link.cloud-link:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.account-link .account-chevron {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.account-link[aria-expanded='true'] .account-chevron {
+  rotate: 180deg;
+}
+:is(.popup-menu, .menu-exit).account-chooser {
+  width: min(300px, calc(100vw - 16px));
+  --menu-inset: 7px;
+}
+:is(.popup-menu, .menu-exit).account-chooser.favorite-sources {
+  width: min(280px, calc(100vw - 16px));
+}
+.account-chooser .menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 4px;
+  padding: 6px 5px 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.account-chooser .menu-heading small {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.account-chooser .track-mark {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border-radius: var(--row-radius);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.account-chooser .track-mark img {
+  width: 21px;
+  height: 21px;
+}
+.account-chooser .account-identity {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.account-chooser .account-identity strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-chooser .account-identity small[dir] {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.account-chooser.two-line-menu button .account-recent {
+  color: var(--control-focus);
+  background: var(--selected);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 550;
+  border-radius: var(--compact-radius);
+}
+:is(.reduce, .still-overlays) .account-link .account-chevron {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-link .account-chevron {
+    transition: none;
+  }
+}
+.account-link.recommendation-link {
+  color: color-mix(in srgb, var(--fg) 90%, var(--accent));
+  background: color-mix(in srgb, var(--accent) 14%, var(--base));
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  font-weight: 650;
+}
+.account-link.recommendation-link:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 23%, var(--base));
+  border-color: color-mix(in srgb, var(--accent) 54%, transparent);
+}
+.account-link-mark {
+  color: var(--accent);
+  flex: none;
+}
+.hist-head > .account-link {
+  width: auto;
+  padding-inline: 12px;
+  border-radius: 18px;
+}
+.hist-head:has(.account-link) {
+  flex-wrap: wrap;
+}
+.library .content.account-content {
+  container-type: inline-size;
+  --account-gap: clamp(10px, 1.8vh, 16px);
+  --account-outline: var(--line);
+  --account-fill: var(--card-fill);
+  gap: var(--account-gap);
+  padding: clamp(12px, 2.2vw, 24px) clamp(8px, 1.5vw, 18px) 0 clamp(12px, 2.2vw, 24px);
+}
+.account-content small {
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 12px;
+}
+.account-heading,
+.account-tools,
+.account-toolbar,
+.account-entry,
+.account-actions,
+.session-actions,
+.account-recovery,
+.sync-identity,
+.sync-route,
+.session-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.account-heading {
+  gap: 12px;
+  min-height: 48px;
+}
+.account-content > .account-heading,
+.account-stack > .account-tabs {
+  margin-right: 6px;
+}
+.account-portrait {
+  position: relative;
+  flex: none;
+}
+.account-heading .account-avatar {
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.account-portrait .track-mark {
+  position: absolute;
+  bottom: -1px;
+  right: -4px;
+  padding: 2px;
+  border-radius: var(--compact-radius);
+  background: var(--panel);
+}
+.account-portrait .track-mark img {
+  width: 18px;
+  height: 18px;
+}
+.account-content :is(.account-identity, .account-name) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.account-content :is(.account-identity, .account-name) > *,
+.sync-options li,
+.sync-identity strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-heading .account-identity h1 {
+  font-size: 23px;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin: 0;
+}
+.account-identity small i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent), #28d39c 65%);
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.account-content .account-tabs > button:not(.page-tab-more) {
+  flex: 1 1 0;
+  min-width: max-content;
+  height: 34px;
+}
+.account-tabs button[aria-pressed='false'] .page-tab-content svg {
+  display: none;
+}
+.account-content .recommendation-choices {
+  flex: none;
+  width: var(--choices-width, 100%);
+  max-width: 100%;
+  overflow: clip;
+}
+.account-content .recommendation-filters :is(.choice-item, .choice-measure i) {
+  max-width: none;
+}
+@container (width < 435px) {
+  .account-content .recommendation-filters .choice-item {
+    height: auto;
+    min-height: 29px;
+    padding-block: 4px;
+  }
+  .account-content .recommendation-filters .choice-item > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+}
+.account-content .account-results {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+  scroll-padding-top: 4px;
+  padding-right: 2px;
+}
+.account-content .account-results > :is(.account-heading, .account-tabs, .recommendation-choices) {
+  margin-bottom: var(--account-gap);
+}
+.account-content .account-tools {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  margin: 0 0 8px;
+}
+.account-toolbar {
+  min-height: 36px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-toolbar :is(b, strong) {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.account-total,
+.sync-overview dd {
+  font-variant-numeric: tabular-nums;
+}

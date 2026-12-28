@@ -1,0 +1,222 @@
+/* 工作室面板沿用播放器配色与滑块尺寸。 */
+.effects .studio {
+  --edge: color-mix(in srgb, var(--fg) 11%, transparent);
+  --signal: var(--overlay-accent);
+  --fill: oklch(from var(--accent) 0.52 min(c, 0.19) h);
+  --contrast: white;
+  color: var(--fg);
+  --surface: var(--card-fill);
+  --well: var(--card-well);
+  border: 1px solid var(--edge);
+  box-shadow: 0 28px 90px #0004;
+  border-radius: 21px;
+  padding: 0;
+  width: min(968px, calc(100vw - 42px));
+  height: min(732px, calc(100dvh - 38px));
+  max-height: none;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.dark .effects .studio {
+  --fill: var(--signal);
+  --contrast: #101b29;
+}
+.studio-head,
+.studio-tabs,
+.studio-footer,
+.fx-heading,
+.tone-header,
+.tone-header b,
+.tone-mode,
+.tone-steps,
+.preset-picker,
+.eq-caption {
+  display: flex;
+  align-items: center;
+}
+.studio-head {
+  padding: 15px 21px 7px 24px;
+  gap: 12px;
+}
+.studio-logo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--selected);
+  color: var(--signal);
+  border-radius: 11px;
+}
+.studio-logo .control-icon {
+  width: 23px;
+  height: 23px;
+}
+.studio-head h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  margin: 0;
+  font-weight: 650;
+}
+.studio-sample {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 3px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.effects-power {
+  margin-left: auto;
+  max-width: 48%;
+  font-size: 13px;
+}
+.studio .effects-power .setting-line {
+  gap: 5px;
+  justify-content: flex-end;
+  min-height: 34px;
+  padding: 0;
+}
+.studio .effects-power .setting-info {
+  margin: 0 4px 0 0;
+}
+.studio .effects-power .explained-setting {
+  border: 0;
+}
+.studio .effects-power .setting-description p {
+  max-height: 60px;
+  overflow: auto;
+}
+.studio-close {
+  margin-left: 6px;
+  color: var(--muted);
+}
+.studio-tabs.page-tabs {
+  margin: 0 16px 6px;
+}
+.studio-tabs.page-tabs button {
+  height: 34px;
+  /* 固定文字度量，避免长英文分组在选中时换行。 */
+  font-weight: 600;
+}
+.studio-tabs .control-icon {
+  width: 17px;
+  height: 17px;
+}
+.effects .studio-body {
+  scrollbar-gutter: stable;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overscroll-behavior: contain;
+}
+.studio-mix,
+.studio-grid,
+.studio-side,
+.studio-column {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.studio-mix {
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1.67fr) minmax(300px, 1fr);
+}
+.studio-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.studio-column,
+.studio-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio-side {
+  grid-template-rows: auto auto;
+}
+.studio-column {
+  align-content: start;
+}
+.studio .equalizer,
+.studio .tone-card,
+.fx-module {
+  padding: 12px 16px;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--card-shadow);
+}
+.studio .setting-line {
+  min-height: 35px;
+  gap: 5px;
+  padding-block: 4px;
+}
+.studio .explained-setting {
+  min-width: 0;
+  border-color: var(--edge);
+}
+.studio .setting-info {
+  color: color-mix(in srgb, var(--fg) 51%, transparent);
+  width: 27px;
+  height: 27px;
+}
+.studio .setting-info svg {
+  width: 15px;
+  height: 15px;
+}
+.studio .setting-info:hover {
+  color: var(--signal);
+}
+.studio .setting-description p {
+  margin: 0;
+}
+.studio .equalizer .explained-setting,
+.studio .tone-card .explained-setting {
+  border: 0;
+}
+.fx-module > .explained-setting:last-child,
+.fx-module > .reveal-block:last-child > .explained-setting:last-child {
+  border-bottom-color: transparent;
+}
+.studio .eq-controls {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.studio .equalizer {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.studio .equalizer > * {
+  flex: none;
+}
+.studio .equalizer > .explained-setting:first-child .setting-line {
+  padding-top: 0;
+}
+.eq-head {
+  gap: 10px;
+}
+.eq-head .pill {
+  height: 31px;
+  font-size: 12px;
+  padding-inline: 11px;
+}
+.studio .segments {
+  font-size: 13px;
+}
+.preset-picker,
+.tone-steps {
+  gap: 4px;
+}
+.preset-picker > button,
+.tone-rates button,
+.tone-steps button,
+.studio .tone-reset,
+.fx-heading button {
+  display: inline-flex;
+  background: var(--well);
+  border-radius: 8px;
+  height: 30px;
+  min-width: 0;
+  font-size: 12px;
+}

@@ -1,0 +1,326 @@
+@import './segments.css';
+
+/* 轻音弹出动效和共享控件。 */
+main {
+  --danger: #ffafb4;
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --panel-edge: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+main.light {
+  --danger: #a92640;
+}
+.popup-menu,
+.menu-exit {
+  background: var(--flyout-background);
+}
+:is(.popup-menu, .menu-exit),
+.queue-panel {
+  border: 1px solid var(--panel-edge, var(--line));
+  box-shadow:
+    0 9px 34px #040a1f36,
+    0 2px 7px #040a1f16;
+  color: var(--fg);
+}
+.desk-choices {
+  animation: popup-in 150ms var(--ease-out, ease-out);
+}
+.popup-layer {
+  display: contents;
+}
+/* 高缩放时显示控件可能使隐藏溢出的窗口发生滚动。弹窗保持视口居中，列表自行管理滚动偏移。 */
+main:has(> .popup-layer > .backdrop) {
+  overflow: clip;
+}
+.popup-layer[inert] > * {
+  pointer-events: none;
+}
+.backdrop {
+  animation: shade-in 165ms ease-out;
+}
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--slide, 6px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+:is(.popup-menu, .menu-exit) {
+  --menu-radius: var(--panel-radius);
+  --menu-inset: 6px;
+  --menu-item-radius: max(2px, var(--menu-radius) - var(--menu-inset));
+  position: fixed;
+  z-index: 20;
+  border-radius: var(--menu-radius);
+  width: 202px;
+  padding: var(--menu-inset);
+  max-height: min(70vh, calc(100vh - 20px));
+  max-width: min(360px, calc(100vw - 16px));
+  overflow: auto;
+  scroll-padding-block: 4px;
+  overscroll-behavior: contain;
+  animation: popup-in 180ms var(--ease-out);
+  -webkit-app-region: no-drag;
+}
+:is(.popup-menu, .menu-exit).main-menu {
+  width: min(268px, calc(100vw - 16px));
+  max-height: calc(100vh - 70px);
+  --menu-radius: var(--card-radius);
+  --menu-inset: 8px;
+}
+.main-menu .menu-heading {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+  padding: 6px 12px 4px;
+}
+:is(.popup-menu, .menu-exit).main-menu button {
+  height: auto;
+  min-height: 33px;
+  padding: 6px 11px;
+  gap: 11px;
+}
+.main-menu button span:has(kbd) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.main-menu kbd {
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 11px;
+  opacity: 0.64;
+  white-space: nowrap;
+}
+@media (max-height: 540px) {
+  :is(.popup-menu, .menu-exit).main-menu button {
+    min-height: 31px;
+    padding-block: 3px;
+  }
+  .main-menu .menu-heading {
+    padding-block: 4px 3px;
+  }
+  :is(.popup-menu, .menu-exit).main-menu hr {
+    margin-block: 3px;
+  }
+}
+.toolbar .btn.list-more {
+  width: auto;
+  padding: 0 13px;
+  gap: 7px;
+  border-radius: var(--row-radius);
+  background: var(--hover);
+  color: var(--fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+:where(html:not([data-list-keys])) .toolbar .btn.list-more:enabled:hover,
+.toolbar .btn.list-more[aria-expanded='true'] {
+  color: var(--control-focus);
+  background: var(--selected);
+}
+.toolbar .btn.list-more[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+@media (max-width: 750px) {
+  .toolbar .btn.list-more {
+    width: 34px;
+    padding: 0;
+  }
+  .toolbar .btn.list-more > span {
+    display: none;
+  }
+}
+:is(.popup-menu, .menu-exit).library-actions {
+  width: max-content;
+  min-width: min(202px, calc(100vw - 16px));
+  max-height: 82vh;
+}
+@media (max-height: 680px) {
+  :is(.popup-menu, .menu-exit).library-actions button {
+    height: 32px;
+  }
+}
+:is(.popup-menu, .menu-exit).library-actions button:disabled {
+  color: color-mix(in srgb, var(--fg) 58%, transparent);
+  background: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+:is(.popup-menu, .menu-exit) > button > svg.lucide:first-child {
+  stroke-width: 1.8;
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+:is(.popup-menu, .menu-exit).track-menu {
+  min-width: min(246px, calc(100vw - 16px));
+  width: max-content;
+}
+:is(.popup-menu, .menu-exit).child-menu {
+  width: 225px;
+  z-index: 21;
+}
+.submenu-anchor button[aria-expanded='true'] {
+  color: var(--accent);
+}
+.context.menu-exit {
+  animation: none;
+  pointer-events: none;
+}
+.menu-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--hover);
+  opacity: 0;
+  border-radius: var(--menu-item-radius);
+  transition: transform 115ms var(--ease-out);
+  pointer-events: none;
+}
+.menu-highlight[data-static] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-highlight {
+    transition: none;
+  }
+}
+:is(.popup-menu, .menu-exit) button {
+  position: relative;
+  border-radius: var(--menu-item-radius);
+  transition-property: color;
+  font-size: 13.5px;
+  gap: 11px;
+  height: 36px;
+  padding: 0 11px;
+}
+:is(.popup-menu, .menu-exit).two-line-menu > button {
+  height: auto;
+  min-height: 56px;
+  padding: 9px 12px;
+}
+.two-line-menu > button + button {
+  margin-top: 4px;
+}
+.two-line-menu > button > span:has(> small) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  line-height: 1.4;
+}
+.two-line-menu > button small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.popup-menu, .menu-exit) button:hover:not(:disabled) {
+  background: none;
+  color: var(--fg);
+}
+.popup-menu button:disabled:hover {
+  background: none;
+}
+:is(.popup-menu, .menu-exit) button:active:not(:disabled) {
+  background: var(--selected);
+}
+:is(.popup-menu, .menu-exit) button:focus-visible {
+  outline-offset: -1px;
+  outline-width: 1px;
+}
+.popup-menu[data-pointing] button:focus-visible {
+  outline: none;
+}
+:is(.popup-menu, .menu-exit) button span {
+  flex: 1;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+}
+/* 溢出分类显示完整操作名，长译文允许换行，弹窗退出时也一样。 */
+:is(.popup-menu, .menu-exit).library-actions:is(.choice-menu, .page-tab-menu) > button {
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+}
+:is(.popup-menu, .menu-exit):is(.choice-menu, .page-tab-menu, .main-menu) > button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: start;
+}
+:is(.popup-menu, .menu-exit) button .control-icon {
+  width: 17px;
+  height: 17px;
+}
+:is(.popup-menu, .menu-exit) button[aria-checked='true'],
+:is(.popup-menu, .menu-exit) button[aria-checked='true']:hover {
+  color: var(--accent);
+  font-weight: 600;
+}
+:is(.popup-menu, .menu-exit) .menu-check {
+  margin-left: auto;
+}
+/* 命令可用纯文本或图标、开关、子菜单箭头旁的标签，文字需要换行前保持行高一致。 */
+:is(.popup-menu, .menu-exit):not(.main-menu, .two-line-menu, .scratch-menu) {
+  & > button[role^='menuitem'],
+  & > .submenu-anchor > button {
+    min-height: 36px;
+    height: auto;
+    padding-block: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    & > span:not([role='img'], .unknown-mark, .control-icon) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    & > svg {
+      flex: none;
+    }
+  }
+  @media (max-height: 680px) {
+    &.library-actions > button[role^='menuitem'] {
+      min-height: 32px;
+    }
+  }
+}
+:is(.popup-menu, .menu-exit) {
+  --switch-width: 30px;
+  --switch-height: 18px;
+}
+:is(.popup-menu, .menu-exit) hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 5px 8px;
+}
+:is(.popup-menu, .menu-exit) .recycle,
+:is(.popup-menu, .menu-exit) .recycle:hover:not(:disabled),
+.missing-mark {
+  color: var(--danger);
+}
+.dialog:focus,
+.queue-panel:focus {
+  outline: none;
+}
+.dialog .end .pill {
+  min-width: 76px;
+  height: 36px;
+}
+.btn,
+.pill {
+  transition: color 100ms ease-out;
+}

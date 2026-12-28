@@ -1,0 +1,369 @@
+.filter,
+.nav {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    box-shadow 0.16s,
+    scale 0.13s var(--ease-out);
+}
+.filter .btn,
+.dl-search button,
+.hist-search button,
+.queue-board .filter button:where(:not(.qb-note)) {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  transition: color 100ms ease-out;
+}
+.filter .btn .control-icon,
+.filter > .control-icon {
+  width: 15px;
+  height: 15px;
+}
+:where(html:not([data-list-keys])) .filter .btn:enabled:hover,
+:where(html:not([data-list-keys])) .dl-search button:enabled:hover,
+:where(html:not([data-list-keys])) .hist-search button:enabled:hover,
+:where(html:not([data-list-keys])) .queue-board .filter button:enabled:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+.nav {
+  position: relative;
+}
+.nav .control-icon {
+  transition: translate 170ms var(--ease-out);
+}
+:where(html:not([data-list-keys])) .nav:hover .control-icon {
+  translate: 2px 0;
+}
+.toolbar .pill .control-icon {
+  width: 16px;
+  height: 16px;
+}
+:is(.toolbar, main > header) .btn:enabled:is([aria-expanded='true'], [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--selected);
+}
+.heart-button.on .control-icon,
+.favorite[aria-pressed='true'] .control-icon {
+  animation: heart 370ms var(--ease-out);
+}
+@keyframes heart {
+  0% {
+    scale: 0.65;
+  }
+  40% {
+    scale: 1.26;
+  }
+  70% {
+    scale: 0.93;
+  }
+  100% {
+    scale: 1;
+  }
+}
+/* 来源与格式采用路径图形，避免字形随系统字体变化。 */
+.track-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  min-height: 17px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.quality-unknown {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  line-height: 1.35;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.mini-list button > [data-quality] {
+  flex: none;
+}
+.mini-list [data-quality] img,
+.job-name [data-quality] img {
+  height: 16px;
+}
+.job-name .track-mark {
+  vertical-align: middle;
+}
+.track-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.track-mark img,
+.trackTitle .track-mark img,
+.compact .trackTitle .track-mark img,
+.queue-entry .track-mark img {
+  width: auto;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 0;
+}
+.track-mark img + img,
+.light .track-mark img:first-child {
+  display: none;
+}
+.light .track-mark img + img {
+  display: block;
+}
+.compact .track-badges {
+  margin-top: 1px;
+  min-height: 14px;
+}
+.compact .track-badges .track-mark img {
+  height: 14px;
+}
+.unknown-mark {
+  font-size: 10px;
+  line-height: 15px;
+  border-radius: 4px;
+  padding-inline: 5px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.playing-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  gap: 2px;
+  flex: none;
+}
+.playing-mark i {
+  width: 2px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.playing-mark i:nth-child(2) {
+  height: 16px;
+  animation-delay: -0.4s;
+}
+.playing-mark i:nth-child(3) {
+  height: 13px;
+  animation-delay: -0.66s;
+}
+.playing-mark i:nth-child(4) {
+  height: 9px;
+  animation-delay: -0.18s;
+}
+.playing-mark.moving i {
+  animation-name: meter;
+  animation-duration: 0.78s;
+  animation-iteration-count: infinite;
+}
+@keyframes meter {
+  0%,
+  100% {
+    scale: 1 0.45;
+  }
+  36% {
+    scale: 1 1.1;
+  }
+  72% {
+    scale: 1 0.68;
+  }
+}
+.item .number .control-icon {
+  width: 19px;
+  height: 19px;
+}
+.trackTitle div {
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+}
+.trackTitle > img {
+  flex: none;
+}
+
+/* 时间条按轨道、缓冲、已播放、段落、预览线和滑块依次绘制。 */
+.seek-rail,
+.seek-rail .tip {
+  --preview: calc(var(--knob) / 2 + var(--preview-fraction) * (100% - var(--knob)));
+}
+.seek-rail {
+  position: relative;
+  flex: 1;
+  min-width: 20px;
+  display: flex;
+  align-items: center;
+}
+.seek-buffer {
+  position: absolute;
+  inset: 0 calc(var(--knob) / 2);
+  pointer-events: none;
+  z-index: 1;
+}
+.seek-buffer > i {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  height: var(--section-height);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.seek-rail > input[type='range'] {
+  --thickness: var(--section-height);
+  isolation: auto;
+}
+.seek-rail > input[type='range']::after {
+  z-index: 1;
+}
+.seek-rail > input[type='range']::-webkit-slider-runnable-track {
+  z-index: 4;
+}
+@media (forced-colors: active) {
+  .seek-buffer { display: none; }
+}
+.seek-rail[data-hover]::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  /* 在布局时居中，避免 translate 将奇数设备像素宽的线移到半像素上。 */
+  left: calc(var(--preview) - var(--preview-width) / 2);
+  width: var(--preview-width);
+  height: 9px;
+  opacity: .8;
+  border-radius: 99px;
+  pointer-events: none;
+  background: var(--fg);
+}
+.progress input[type='range'] {
+  width: 100%;
+  height: 24px;
+}
+.tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: clamp(min(50%, 102px), var(--preview), max(50%, 100% - 102px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100%, 204px);
+  width: max-content;
+  white-space: nowrap;
+}
+.tip span {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  white-space: nowrap;
+}
+.volume {
+  position: relative;
+}
+.volume output {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+}
+:where(html:not([data-stage-pointer])) .volume input:hover + output,
+.volume input:active + output,
+:where(html[data-list-keys]) .volume input:focus-visible + output {
+  display: block;
+}
+.mini .grow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+.mini .seek-rail input {
+  height: 16px;
+}
+.mini .tip {
+  bottom: 16px;
+  padding: 6px 10px;
+}
+.right {
+  width: auto;
+  min-width: 26%;
+}
+@media (max-width: 1050px) {
+  .right {
+    min-width: 0;
+  }
+  .right .btn,
+  .sidecontrols .row .btn {
+    width: 31px;
+    height: 31px;
+  }
+}
+@container dock (max-width: 1120px) {
+  .playback-bar:not(.sidecontrols) .right .volume input[type='range'] {
+    display: none;
+    transition:
+      opacity var(--disclosure-fade) var(--ease-out),
+      display var(--disclosure-fade) allow-discrete;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    bottom: 100%;
+    right: -10px;
+    background-color: var(--control-background);
+    border-radius: 8px;
+    width: 95px;
+    max-width: none;
+    height: 27px;
+    /* 指针使浮层淡出时保留当前滑块的制表焦点顺序，使下一次方向键仍能调节同一滑块。 */
+    &:focus-visible {
+      display: block;
+    }
+  }
+  .playback-bar:not(.sidecontrols) .right .volume:is(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active)) input[type='range'] {
+    display: block;
+    opacity: 1;
+    pointer-events: auto;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .playback-bar:not(.sidecontrols) .right .volume output {
+    bottom: calc(100% + 27px);
+  }
+}
+
+/* 读数位于横向滑块末端上方，确保从扬声器斜移到数字的路径仍在悬停区内。 */
+@container dock (width > 1120px) {
+  .playback-bar:not(.sidecontrols) .volume:hover:not([data-dismissed])::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 24px;
+    clip-path: polygon(0 100%, 75% 0, 100% 0, 100% 100%);
+  }
+}
+
+/* 音量点击区固定，菜单关闭前由菜单接管指针，即使移出时经过扬声器也一样。 */
+.playback-bar .right .volume > output:has(.exact-value) {
+  translate: none;
+}
+main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
+.playback-bar:not(.sidecontrols) .right .volume[data-dismissed] {
+  & > output:has(.exact-value) {
+    display: none;
+    transition: none;
+  }
+  @container dock (max-width: 1120px) {
+    &:is(:hover, :focus-within) > input[type='range'] {
+      display: none;
+      transition: none;
+    }
+  }
+}

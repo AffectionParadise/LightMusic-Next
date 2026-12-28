@@ -1,3 +1,4 @@
+import { LibraryGuideLinks } from './LibraryGuideLinks'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { tileCover } from '../../../../shared/picture'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -5,10 +6,8 @@ import {
   ArrowUpRight,
   Check,
   ChevronRight,
-  FolderInput,
   Keyboard,
-  Library,
-  Search
+  Library
 } from 'lucide-react'
 import { active, duration, type Track } from '../../../../shared/model'
 import { canAttemptPlayback } from '../../../../shared/sources'
@@ -300,29 +299,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
           </button>
         )}
       </div>
-      <div className="guide-links">
-        <button onClick={() => visit('search')}>
-          <Search />
-          <span>
-            <strong>{cn('在线搜索', 'Search online')}</strong>
-            <small>{cn('输入歌名或歌手，按回车搜索', 'Enter a title or artist and press Enter')}</small>
-          </span>
-          <ChevronRight />
-        </button>
-        <button className="legacy-link" onClick={() => settings('storage')}>
-          <FolderInput />
-          <span>
-            <strong>{cn('导入旧版数据', 'Import a previous library')}</strong>
-            <small>
-              {cn(
-                '迁移歌单与收藏，音乐文件需另行复制',
-                'Move playlists and favorites. Copy audio files separately.'
-              )}
-            </small>
-          </span>
-          <ChevronRight />
-        </button>
-      </div>
+      <LibraryGuideLinks en={en} search={() => visit('search')} migrate={() => settings('storage')} />
       <div className="guide-keys">
         <div className="row">
           <Keyboard aria-hidden="true" />

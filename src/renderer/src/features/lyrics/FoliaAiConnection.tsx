@@ -45,6 +45,15 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
     completionTokens: 0
   })
   const [message, setMessage] = useState('')
+  const feedback = (
+    <Reveal className="folia-message-reveal">
+      {message && (
+        <p className="folia-ai-message" role="status">
+          {message}
+        </p>
+      )}
+    </Reveal>
+  )
   const [saved, setSaved] = useState<FoliaAiStatus>()
   const [help, setHelp] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -423,13 +432,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
             <div className="folia-exchange">
               <Reveal>{help && <HelpPrompt en={en} notify={setMessage} />}</Reveal>
             </div>
-            <Reveal className="folia-message-reveal">
-              {message && (
-                <p className="folia-ai-message" role="status">
-                  {message}
-                </p>
-              )}
-            </Reveal>
+            {feedback}
           </div>
         )}
       </Reveal>

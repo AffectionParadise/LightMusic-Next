@@ -1,0 +1,178 @@
+.preset-picker > button,
+.tone-steps button,
+.fx-heading button {
+  width: 30px;
+}
+.preset-picker .current-eq {
+  width: 200px;
+  gap: 9px;
+  padding-inline: 10px;
+  justify-content: flex-start;
+  color: var(--fg);
+}
+.current-eq span {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.studio
+  :is(.preset-picker, .tone-steps, .tone-rates)
+  button:is(:where(html:not([data-list-keys]) *):hover:enabled, [aria-pressed='true'], .on) {
+  color: var(--signal);
+  background: var(--selected);
+}
+.eq-display {
+  margin-block: 4px;
+  background: var(--well);
+  border: 1px solid var(--edge);
+  padding: 8px 6px 4px;
+  border-radius: 12px;
+}
+.eq-caption {
+  justify-content: space-between;
+  margin: 0 7px 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.eq-caption span,
+.eq-caption button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eq-caption span::before {
+  content: '';
+  width: 15px;
+  height: 2px;
+  background: var(--signal);
+}
+.eq-caption button {
+  min-height: 27px;
+  padding-inline: 7px;
+  border-radius: 7px;
+}
+:where(html:not([data-list-keys])) .eq-caption button:hover {
+  background: var(--hover);
+}
+.eq-caption button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: var(--signal);
+}
+.eq-graph {
+  display: block;
+  width: 100%;
+  color: var(--signal);
+  overflow: visible;
+}
+.eq-graph line {
+  stroke: var(--edge);
+  stroke-width: 0.75;
+}
+.eq-graph .zero {
+  stroke: var(--muted);
+  stroke-dasharray: 3 4;
+}
+.eq-graph .eq-guide {
+  stroke: var(--signal);
+  stroke-dasharray: 2 3;
+}
+.eq-graph .eq-output {
+  stroke: var(--signal);
+  opacity: 0.33;
+  stroke-width: 3.1;
+}
+.eq-graph polyline {
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.eq-graph text {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.eq-graph circle {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 1.65;
+}
+.eq-graph .eq-point {
+  touch-action: none;
+  cursor: ns-resize;
+}
+.eq-graph .hot,
+.eq-graph .eq-legend {
+  fill: var(--signal);
+}
+.eq-graph .eq-legend {
+  paint-order: stroke;
+  stroke: var(--well);
+  stroke-width: 4;
+  pointer-events: none;
+}
+.eq-graph.bypass :is(polyline, circle, .eq-area) {
+  opacity: 0.46;
+}
+.studio .equalizer [data-pref='eq'] .setting-line {
+  min-height: 24px;
+  padding: 0;
+  font-size: 13px;
+}
+.studio .eq {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+}
+.studio .eq > div {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 5px 0;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.studio .eq > div.hot,
+:where(html[data-list-keys]) .studio .param-grid:has(:focus-visible),
+.studio .param-grid:has(input:focus) {
+  background: color-mix(in srgb, var(--signal) 8%, transparent);
+  color: var(--signal);
+}
+.studio .eq output {
+  font-size: 12px;
+  width: auto;
+  text-align: center;
+  color: var(--fg);
+  font-weight: 600;
+}
+.studio .eq .hot output {
+  color: var(--signal);
+}
+.studio .eq small {
+  font-size: 11.5px;
+}
+.studio .eq input.lm-slider {
+  height: clamp(75px, calc(100dvh - 675px), 107px);
+  width: 32px;
+  --thickness: 4px;
+}
+.studio .eq-foot {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 4px;
+}
+.studio .param-grid {
+  padding-block: 1px;
+}
+.studio .param-head .setting-line {
+  min-height: 29px;
+  font-size: 12px;
+  gap: 1px;
+}
