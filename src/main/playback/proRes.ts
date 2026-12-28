@@ -1,10 +1,12 @@
-import { spawn } from 'node:child_process'
-import { mkdtemp, open, rename, rmdir, stat, unlink } from 'node:fs/promises'
+import { mkdtemp, open, rename, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { AlphaMovie } from '../../services/media/alphaMovie'
-import { mediaRuntime } from './mediaRuntime'
-
-type Runtime = { root: string; cache: string }
+import {
+  runMovieEncoder,
+  alphaProbeStrip,
+  removeMovieFiles,
+  type MovieRuntime as Runtime
+} from './movieEncoder'
 
 // 仅将私有目录的固定路径交给 gst-launch，禁止插入所选文件名、用户目录、曲目元数据或渲染端字符串。
 const pipeline = [
@@ -22,43 +24,7 @@ const decode = [
   'video/x-raw,format=RGBA', '!', 'filesink', 'location=sample.rgba'
 ]
 
-export async function runMovieEncoder(runtime: Runtime, cwd: string, args: string[], signal: AbortSignal,
-  progressFile = 'encoded.mov') {
-  signal.throwIfAborted()
-  const { gstCommand, env } = mediaRuntime(runtime.root, runtime.cache)
-  if (!gstCommand) throw Error('encoder')
-  const child = spawn(gstCommand, ['-q', ...args], { cwd, env, windowsHide: true, stdio: 'ignore' })
-  const stop = () => { child.kill() }
-  signal.addEventListener('abort', stop, { once: true })
-  let size = 0, running = true
-  const timeout = setTimeout(stop, 60000)
-  const progress = setInterval(async () => {
-    const next = await stat(join(cwd, progressFile)).catch(() => undefined)
-    if (running && next && next.size > size && child.exitCode === null && !signal.aborted) {
-      size = next.size
-      timeout.refresh()
-    }
-  }, 10000)
-  try {
-    const result = await new Promise<number | null>(resolve => {
-      child.once('error', () => resolve(null))
-      child.once('close', code => resolve(code))
-    })
-    signal.throwIfAborted()
-    if (result !== 0) throw Error('encoder')
-  } finally {
-    running = false
-    signal.removeEventListener('abort', stop)
-    clearTimeout(timeout)
-    clearInterval(progress)
-  }
-}
-
-async function clean(directory: string) {
-  for (const name of ['source.mov','encoded.mov','sample.rgba'])
-    await unlink(join(directory,name)).catch(() => undefined)
-  await rmdir(directory).catch(() => undefined)
-}
+const clean = (dir: string) => removeMovieFiles(dir, ['source.mov','encoded.mov','sample.rgba'])
 
 export async function proResJob(output: string, runtime: Runtime, audio: boolean) {
   const directory = await mkdtemp(join(dirname(output), '.lightmusic-movie-'))
@@ -68,7 +34,7 @@ export async function proResJob(output: string, runtime: Runtime, audio: boolean
     cancel: () => clean(directory),
     async finish(signal: AbortSignal, current: () => boolean) {
       try {
-        await runMovieEncoder(runtime,directory,audio ? [...pipeline,...sound] : pipeline,signal)
+        await runMovieEncoder(runtime,directory,audio ? [...pipeline,...sound] : pipeline,signal,'encoded.mov')
         if ((await stat(encoded)).size < 128) throw Error('encoder')
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
@@ -88,15 +54,11 @@ export async function testProRes(runtime: Runtime) {
     directory = await mkdtemp(join(runtime.cache,'.movie-test-'))
     const width = 1280
     movie = await AlphaMovie.create(join(directory,'source.mov'),{width,height:720,fps:24,frames:1})
-    const strip = Buffer.alloc(width*4*16)
-    for (let row=0; row<16; row++) {
-      strip.fill(128,(row*width+400)*4,(row*width+800)*4)
-      strip.fill(255,(row*width+800)*4,(row+1)*width*4)
-    }
+    const strip = alphaProbeStrip(width)
     await movie.append(0,strip,0)
     await movie.finish(signal)
-    await runMovieEncoder(runtime,directory,pipeline,signal)
-    await runMovieEncoder(runtime,directory,decode,signal)
+    await runMovieEncoder(runtime,directory,pipeline,signal,'encoded.mov')
+    await runMovieEncoder(runtime,directory,decode,signal,'sample.rgba')
     const file = await open(join(directory,'sample.rgba'),'r')
     try {
       const pixels = Buffer.alloc(width*4)

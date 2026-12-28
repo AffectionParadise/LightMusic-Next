@@ -1,16 +1,20 @@
-import { mkdtemp, open, rename, rmdir, unlink } from 'node:fs/promises'
+import { mkdtemp, open, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { AlphaMovie } from '../../services/media/alphaMovie'
 import { muxAlphaWebm } from '../../services/media/alphaWebm'
 import type { MovieFormat } from '../../shared/lyricMovie'
-import { runMovieEncoder } from './proRes'
+import {
+  runMovieEncoder,
+  alphaProbeStrip,
+  removeMovieFiles,
+  type MovieRuntime as Runtime
+} from './movieEncoder'
 
-type Runtime = { root: string; cache: string }
-
-// 仅向启动器传内部名称和已验证帧率。分开存文件，避免长片段中两个编码器互相阻塞。
+// 仅向启动器传内部名称和已验证帧率。各路独立读取并落盘，防止长片段的音频与视频相互等待。
 function encode(mask: boolean, fps: number) {
-  return ['filesrc', mask ? 'location=mask.mov' : 'location=source.mov', '!', 'qtdemux', 'name=src',
-    'src.video_0', '!', 'avdec_qtrle', '!', 'videoconvert', '!',
+  const name = mask ? 'mask' : 'color'
+  return ['filesrc', mask ? 'location=mask.mov' : 'location=source.mov', '!', 'qtdemux', 'name=' + name,
+    name + '.video_0', '!', 'avdec_qtrle', '!', 'videoconvert', '!',
     mask ? 'video/x-raw,format=I420,colorimetry=1:4:5:1' : 'video/x-raw,format=I420', '!',
     'vp9enc', 'deadline=1', 'cpu-used=5', 'threads=4', 'row-mt=true', 'lag-in-frames=0',
     'keyframe-mode=disabled', 'keyframe-max-dist=' + (fps * 2),
@@ -21,11 +25,8 @@ function encode(mask: boolean, fps: number) {
 const sound = ['filesrc', 'location=source.mov', '!', 'qtdemux', 'name=src', 'src.audio_0', '!',
   'audioconvert', '!', 'opusenc', 'bitrate=192000', 'frame-size=20', '!', 'oggmux', '!', 'filesink', 'location=sound.ogg']
 
-async function clean(dir: string) {
-  for (const name of ['source.mov', 'mask.mov', 'color.ivf', 'alpha.ivf', 'sound.ogg', 'encoded.webm', 'check.i420'])
-    await unlink(join(dir, name)).catch(() => undefined)
-  await rmdir(dir).catch(() => undefined)
-}
+const clean = (dir: string) => removeMovieFiles(dir,
+  ['source.mov', 'mask.mov', 'color.ivf', 'alpha.ivf', 'sound.ogg', 'encoded.webm', 'check.i420'])
 
 async function verifyMask(runtime: Runtime, dir: string, signal: AbortSignal) {
   await runMovieEncoder(runtime, dir, ['filesrc', 'location=alpha.ivf', '!', 'avdemux_ivf', '!', 'vp9dec',
@@ -63,9 +64,12 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
       async finish(signal: AbortSignal) {
         await color.finish(signal)
         await mask.finish(signal)
-        if (audio) await runMovieEncoder(runtime, dir, sound, signal, 'sound.ogg')
-        await runMovieEncoder(runtime, dir, encode(false, format.fps), signal, 'color.ivf')
-        await runMovieEncoder(runtime, dir, encode(true, format.fps), signal, 'alpha.ivf')
+        // 各分支使用不同的解封装器和文件接收器，共享一次插件装载。封装和发布仍需等待全部分支成功。
+        signal.throwIfAborted()
+        if (!current()) throw Error('changed')
+        const args = [...encode(false, format.fps), ...encode(true, format.fps)]
+        if (audio) args.push(...sound)
+        await runMovieEncoder(runtime, dir, args, signal, 'color.ivf', 'alpha.ivf', ...(audio ? ['sound.ogg'] : []))
         await muxAlphaWebm(dir, format, audio, signal)
         if (probe) await verifyMask(runtime, dir, signal)
         signal.throwIfAborted()
@@ -96,11 +100,7 @@ export async function testVp9(runtime: Runtime) {
       true, () => true, true)
     async function* silence() { yield Buffer.alloc(48000 / 24 * 4) }
     await movie.audio(silence(), signal)
-    const strip = new Uint8Array(width * 4 * 16)
-    for (let row = 0; row < 16; row++) {
-      strip.fill(128, (row * width + 400) * 4, (row * width + 800) * 4)
-      strip.fill(255, (row * width + 800) * 4, (row + 1) * width * 4)
-    }
+    const strip = alphaProbeStrip(width)
     await movie.append(0, strip, 0)
     await movie.finish(signal)
     return true

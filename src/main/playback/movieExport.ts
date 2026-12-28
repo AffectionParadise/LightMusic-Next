@@ -162,6 +162,8 @@ export class MovieExport {
       if (!job.movie || job.pending || job.controller.signal.aborted) return 'error'
       clearTimeout(job.timer)
       if (value.type === 'finish') {
+        // 选择输出后可能已经换曲。开始封装前检查，发布前仍由编码器复核。
+        if (audio && !audio.current()) throw Error('changed')
         const signal = job.controller.signal
         job.pending = job.movie.finish(signal).then(() => job.proRes?.finish(signal, () => !!audio?.current()))
         await job.pending

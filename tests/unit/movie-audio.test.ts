@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'n
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { vp9Movie } from '../../src/main/playback/vp9'
 import { MovieExport } from '../../src/main/playback/movieExport'
 import { movieTrack, usableAudio } from '../../src/main/playback/movieAudio'
 import { mediaRuntime } from '../../src/main/playback/mediaRuntime'
@@ -112,6 +113,31 @@ describe('Alpha video with local PCM', () => {
       expect(decoded.status,decoded.stderr?.toString().slice(-180)).toBe(0)
       expect(readFileSync(join(cache,'decoded.i420'))).toHaveLength(720 * 1280 * 1.5 * 5)
       expect(readFileSync(join(cache,'decoded.pcm'))).toHaveLength(5 * (48000 / 30) * 4)
+    } finally {
+      await clean()
+    }
+  })
+  it.runIf(process.platform === 'win32')('会话在编码前或封装后失效时都保留旧文件并清理临时平面', async () => {
+    const { cache, clean } = setup()
+    try {
+      prepareDecoder(cache)
+      const file = join(cache, 'remain.webm')
+      writeFileSync(file, 'keep')
+      for (const staleAt of [1, 2]) {
+        let checks = 0
+        // 不存在的运行时能证明失效检查确实发生在启动编码器之前。
+        const runtime = { root: staleAt === 1 ? join(cache, 'missing') : root, cache }
+        const movie = await vp9Movie(file, runtime, { ...format, frames: 1 }, false, () => ++checks < staleAt)
+        try {
+          await movie.append(0, new Uint8Array(720 * 4).fill(255), 100)
+          await expect(movie.finish(new AbortController().signal)).rejects.toThrow('changed')
+          expect(checks).toBe(staleAt)
+          expect(readFileSync(file, 'utf8')).toBe('keep')
+        } finally {
+          await movie.cancel()
+        }
+        expect(readdirSync(cache).some(name => name.startsWith('.lightmusic-'))).toBe(false)
+      }
     } finally {
       await clean()
     }
