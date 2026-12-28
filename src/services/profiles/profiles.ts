@@ -151,7 +151,7 @@ export async function profile(
       ? 'dramaapi/' + (radio ? 'getuserdramas' : 'getusersubscriptions') + '?s=&order=0&page=' + page
       : 'person/getuseralbum?type=' + (kind === 'userCreatedId' ? 0 : 1) + '&p=' + page
     const r = await pull('https://www.missevan.com/' + route + '&user_id=' + id + '&page_size=30')
-    if (r.success === false) throw Error('restricted')
+    if (r.success === false || field(r, 'info', 'is_hidden') === true) throw Error('restricted')
     const list = asRows(field(r, 'info', 'Datas'))
     const result = tiles(source, drama ? 'radio' : 'playlist', list, (t) => [
       t.id,

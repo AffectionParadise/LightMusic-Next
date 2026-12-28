@@ -167,6 +167,19 @@ it('returns unique NC subscribers with the server paging decision and optional g
   })
   await expect(discover('playlistSubscribersId', '133', 1, sig(), 'QQ')).rejects.toThrow('source')
 })
+it.each(['userCreatedId', 'userSavedId', 'userRadiosId', 'userSubscriptionsId'] as const)(
+  'distinguishes hidden ME %s from an empty list and a malformed response',
+  async (kind) => {
+    let info: Record<string, unknown> = { is_hidden: true }
+    mock(() => ({ success: true, info }))
+    const read = () => discover(kind, '42', 1, sig(), 'ME')
+    await expect(read()).rejects.toThrow('restricted')
+    info = { is_hidden: false, Datas: [], pagination: { count: 0 } }
+    await expect(read()).resolves.toMatchObject({ items: [], more: false, total: 0 })
+    info = { is_hidden: 'false' }
+    await expect(read()).rejects.toThrow('schema')
+  }
+)
 it('keeps organization IDs separate from actors and requests the server-sized page only once', async () => {
   mock((u) => {
     const kind = u.pathname.split('/').at(-1)!
