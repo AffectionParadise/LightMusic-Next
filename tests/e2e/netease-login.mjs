@@ -78,11 +78,18 @@ try {
   assert.ok(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   const reopened = app.waitForEvent('window')
   await action('Sign in on website').click()
-  await (await reopened).waitForURL('https://music.163.com/#/login')
+  const site = await reopened
+  await site.waitForURL('https://music.163.com/#/login')
+  const before = (await state()).checks
+  await action('Check sign-in').waitFor()
   await app.evaluate(() => { globalThis.officialTest.verified = true })
-  await action('Check sign-in').click()
+  // 不点击检查登录。只有轻音自身的轮询取得本人资料后，官网窗口才应自动关闭。
   await action('Sign out').waitFor()
+  assert.ok((await state()).checks > before)
+  assert.ok(site.isClosed())
   assert.equal(app.windows().length, 1)
+  assert.equal(await row.locator('.account-name > span').textContent(), 'Offline')
+  await w.locator('aside .account-nav[data-source="NC"]').waitFor({ state: 'attached' })
   assert.equal((await state()).sessions, 2)
   assert.equal((await state()).scans, 0)
   assert.doesNotMatch(await row.innerText(), /8821/)
