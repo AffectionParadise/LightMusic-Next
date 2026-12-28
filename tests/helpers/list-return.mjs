@@ -60,9 +60,16 @@ export function listChecks(w, win, shots) {
     await position(threshold + 2)
     if (await list.evaluate(el => el.scrollTop) < threshold) await position(threshold + 40)
     await button.waitFor()
+    const extent = await list.evaluate(el => el.scrollHeight)
     await position()
     await frame()
     await button.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished.catch(() => {}))))
+    // 延迟布局的行进入视口后会用实测高度替换占位。仅当内容变高时继续滚到新末尾。
+    if (await list.evaluate((el, previous) => el.scrollHeight > previous, extent)) {
+      await position()
+      await frame()
+      assert.ok(await list.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight <= 1), selector + ' end')
+    }
     assert.equal(await button.getAttribute('aria-label'), en ? 'Back to top' : '回到顶部')
     const metrics = await list.evaluate((el, last) => {
       const target = el.nextElementSibling.querySelector('.back-to-top')

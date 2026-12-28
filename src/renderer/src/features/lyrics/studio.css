@@ -346,16 +346,16 @@
 .style .style-tune-current svg {
   flex: none;
 }
-.style .styles {
-  scroll-margin-block-start: 60px;
-}
+.style .styles,
 .style .style-item {
   scroll-margin-block-start: 60px;
 }
-@media (max-width: 920px) {
+@media (max-width: 920px), (max-height: 530px) {
   .style .style-tools {
     position: relative;
   }
+}
+@media (max-width: 920px) {
   .style .style-tools .segments {
     order: 1;
     width: 100%;
@@ -379,11 +379,6 @@
 }
 .style .style-tools .clear-field {
   flex: 1 1 106px;
-}
-@media (max-height: 530px) {
-  .style .style-tools {
-    position: relative;
-  }
 }
 @media (min-width: 1040px) {
   .style .styles {
