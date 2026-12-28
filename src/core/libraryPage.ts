@@ -1,6 +1,7 @@
+import { type LibraryPage } from '../shared/libraryCommands'
+import { favoritePages } from '../shared/libraryCommands'
 import { sourceSectionOwner } from '../shared/sourceSections'
 import type { List } from '../shared/model'
-export const favoritePages = ['song', 'playlist', 'rank', 'album', 'artist', 'radio', 'mv', 'user'] as const
 export const recommendations = [
   'recommended',
   'hot',
@@ -18,7 +19,6 @@ export const recommendations = [
   'latestPlaylists',
   'tags'
 ] as const
-export type LibraryPage = { page: string; favorite: (typeof favoritePages)[number]; section?: string }
 type StartupTabs = { key: string; items: [string, string, string][] }
 const startupTabs = new Map<string, StartupTabs>([
   ['local', { key: 'local.view', items: [
@@ -89,3 +89,7 @@ export function javaPage(raw: Record<string, unknown>, lists: List[]) {
   const section = tab === 1 ? recommendations[index(raw.recommendTabIndex)] : undefined
   return libraryPage({ page, favorite, section }, lists)
 }
+
+export { favoritePages } from '../shared/libraryCommands'
+
+export { type LibraryPage } from '../shared/libraryCommands'

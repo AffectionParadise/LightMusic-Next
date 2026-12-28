@@ -1,38 +1,7 @@
+import { type QueueCommand } from '../shared/queue'
 import { Order, entries, queuePositions, type Entry, type QueuePlan, type QueueView } from './queue'
 import type { State } from '../shared/model'
 
-export const queueActions = [
-  'next',
-  'pinLast',
-  'tail',
-  'release',
-  'addLast',
-  'before',
-  'after',
-  'remove',
-  'keep',
-  'dedupe',
-  'reverse',
-  'shuffle',
-  'clear',
-  'done',
-  'skip',
-  'once',
-  'undo',
-  'redo',
-  'retry',
-  'save',
-  'restore',
-  'forget'
-] as const
-export type QueueCommand = {
-  type: 'queueEdit'
-  action: (typeof queueActions)[number]
-  keys?: string[]
-  anchor?: string
-  version?: number
-  name?: string
-}
 export type QueueSnapshot = { queue: Entry[]; current: string; time: number; plan: QueuePlan }
 type History = QueueSnapshot & { label: string }
 export type QueueSave = { plan: QueuePlan; slots: Record<string, QueueSnapshot> }
@@ -416,3 +385,5 @@ export class QueueEdits {
     return ''
   }
 }
+
+export { queueActions, type QueueCommand } from '../shared/queue'

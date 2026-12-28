@@ -1,7 +1,6 @@
+import { type ReadingMode } from '../shared/lyricLine'
 import type { Line } from './lyrics'
 
-export type ReadingMode = 'auto' | 'japanese' | 'provided'
-export type SongReadings = { mode: ReadingMode; corrections: string }
 const kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u
 const han = /\p{Script=Han}/u
 const other = /(?![\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{Script=Latin}ー々])\p{L}/u
@@ -85,3 +84,5 @@ export function parseReadings(input: unknown) {
 export function allowHanReadings(lines: Line[], mode: ReadingMode) {
   return mode === 'japanese' || (mode === 'auto' && inferJapanese(lines))
 }
+
+export { type ReadingMode, type SongReadings } from '../shared/lyricLine'

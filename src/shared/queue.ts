@@ -16,3 +16,36 @@ export type QueueView = {
   undoLabel?: string
   saved?: string[]
 }
+
+export const queueActions = [
+  'next',
+  'pinLast',
+  'tail',
+  'release',
+  'addLast',
+  'before',
+  'after',
+  'remove',
+  'keep',
+  'dedupe',
+  'reverse',
+  'shuffle',
+  'clear',
+  'done',
+  'skip',
+  'once',
+  'undo',
+  'redo',
+  'retry',
+  'save',
+  'restore',
+  'forget'
+] as const
+export type QueueCommand = {
+  type: 'queueEdit'
+  action: (typeof queueActions)[number]
+  keys?: string[]
+  anchor?: string
+  version?: number
+  name?: string
+}

@@ -1,3 +1,4 @@
+import { type ListEdit } from '../shared/libraryCommands'
 import { sorts } from '../shared/listSort'
 import type { List, Track } from '../shared/model'
 import { songIds } from './favorites'
@@ -28,15 +29,6 @@ export function compareTracks(key: string, desc: boolean) {
       (typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y)))
     )
   }
-}
-export type ListEdit = {
-  type: 'listEdit'
-  id: string
-  snapshot: string[]
-  action: 'clear' | 'reverse' | 'dedupe' | 'remove' | 'move' | 'sort'
-  source?: string
-  positions?: number[]
-  target?: number
 }
 export function editList(
   ids: string[],
@@ -137,3 +129,5 @@ export function jotTracks(lists: List[], ids: string[], en: boolean, origin?: st
   }
   return { added: added.length, duplicate, rejected }
 }
+
+export { type ListEdit } from '../shared/libraryCommands'

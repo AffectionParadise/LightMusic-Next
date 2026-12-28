@@ -116,3 +116,6 @@ export function playbackSurface(
   }
   return shown ? { override: 'acrylic' } : {}
 }
+
+export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
+export type MiniPanel = (typeof miniPanels)[number]

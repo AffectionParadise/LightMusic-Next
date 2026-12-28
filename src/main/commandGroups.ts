@@ -53,3 +53,25 @@ export type FoliaCommand = Extract<Command, { type: (typeof foliaActions)[number
 export function isFoliaAction(c: Command): c is FoliaCommand {
   return folia.has(c.type)
 }
+
+// 已通过 IPC 的分支共用同一份分派表。交叉类型保留原命令的参数以及共享 type 联合中的具体名称。
+function commandGroup<T extends Command['type']>(...types: T[]) {
+  const group = new Set<Command['type']>(types)
+  return (c: Command): c is Command & { type: T } => group.has(c.type)
+}
+
+export const isFavoriteAction = commandGroup(
+  'favoriteCopy', 'favoritePin', 'favoriteReplay', 'favoriteUndo', 'favoriteSort', 'favoriteRemove', 'favoriteOrder'
+)
+export const isHistoryAction = commandGroup(
+  'clearHistory', 'forgetSearch', 'clearSection', 'rememberSource', 'clearSearch', 'clearBrowsing'
+)
+export const isCatalogAction = commandGroup(
+  'librarySettings', 'catalogDefaults', 'catalogFile', 'catalogRules', 'catalogIgnore', 'catalogWatch'
+)
+export const isMixAction = commandGroup(
+  'mixFile', 'mixModels', 'openMixModels'
+)
+export const isStorageAction = commandGroup(
+  'openCacheFolder', 'clearMemoryRecords', 'storageReport', 'clearStorage', 'cacheUsage', 'clearCache'
+)

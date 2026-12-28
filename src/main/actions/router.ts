@@ -1,4 +1,7 @@
-import { isAppearanceAction, isFoliaAction, isPluginConfiguration } from '../commandGroups'
+import {
+  isAppearanceAction, isFoliaAction, isPluginConfiguration,
+  isFavoriteAction, isHistoryAction, isCatalogAction, isMixAction, isStorageAction
+} from '../commandGroups'
 import { cancelLxSearch, searchLx, takeLxTrack } from '../integrations/lx'
 import type { PlaybackSession } from '../playback/session'
 import type { PlayerWindows } from '../windows/playerWindows'
@@ -290,7 +293,9 @@ export function createCommandRouter({
       refresh()
       return ''
     }
-    if (isPluginConfiguration(c) || isAppearanceAction(c)) return preferences(c, main)
+    if (isFavoriteAction(c) || isHistoryAction(c) || isCatalogAction(c)) return library(c, main)
+    if (isPluginConfiguration(c) || isAppearanceAction(c) || isMixAction(c) || isStorageAction(c))
+      return preferences(c, main)
     if (isFoliaAction(c)) return toolActions(c, main)
     switch (c.type) {
       case 'tags':
@@ -299,19 +304,6 @@ export function createCommandRouter({
       case 'listEdit':
       case 'refreshTracks':
       case 'history':
-      case 'favoriteCopy':
-      case 'favoritePin':
-      case 'favoriteReplay':
-      case 'favoriteUndo':
-      case 'favoriteSort':
-      case 'favoriteRemove':
-      case 'favoriteOrder':
-      case 'clearHistory':
-      case 'forgetSearch':
-      case 'clearSection':
-      case 'rememberSource':
-      case 'clearSearch':
-      case 'clearBrowsing':
       case 'saveImage':
       case 'libraryPage':
       case 'motto':
@@ -321,12 +313,6 @@ export function createCommandRouter({
       case 'musicSnapshot':
       case 'musicCare':
       case 'musicImport':
-      case 'librarySettings':
-      case 'catalogDefaults':
-      case 'catalogFile':
-      case 'catalogRules':
-      case 'catalogIgnore':
-      case 'catalogWatch':
       case 'catalogRoots':
       case 'files':
       case 'folder':
@@ -369,15 +355,6 @@ export function createCommandRouter({
       case 'chooseCacheFolder':
       case 'defaultCacheFolder':
       case 'cacheLocation':
-      case 'mixFile':
-      case 'mixModels':
-      case 'openMixModels':
-      case 'openCacheFolder':
-      case 'clearMemoryRecords':
-      case 'storageReport':
-      case 'clearStorage':
-      case 'cacheUsage':
-      case 'clearCache':
       case 'searchWebsite':
       case 'updateLink':
       case 'aboutLink':

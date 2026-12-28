@@ -16,6 +16,15 @@ test('检查跨层静态导入、再导出、归一化路径、类型和延迟�
   assert.ok(errors.every(s => s.includes('不允许的跨层依赖')))
 })
 
+test('新的共享命令和选项不反向导入核心实现类型', () => {
+  const errors = inspect({
+    'shared/command.ts': "type A = import('../core/queueEdits').QueueCommand",
+    'shared/windowOptions.ts': "export type { Options } from '../core/mini'"
+  })
+  assert.equal(errors.length, 2)
+  assert.ok(errors.every(s => s.includes('不允许的跨层依赖')))
+})
+
 test('区分共享契约中的纯类型和运行时依赖，忽略注释及示例文本', () => {
   assert.deepEqual(inspect({
     'shared/model.ts': "import { type A } from '../core/a'\nexport type B = import('../core/a').B",

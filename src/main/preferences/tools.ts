@@ -1,4 +1,4 @@
-import { isAppearanceAction, isPluginConfiguration, pluginNeedsRefresh } from '../commandGroups'
+import { isMixAction, isStorageAction, isAppearanceAction, isPluginConfiguration, pluginNeedsRefresh } from '../commandGroups'
 import type { PlaybackSession } from '../playback/session'
 
 import type { Connections } from '../integrations/connections'
@@ -95,6 +95,8 @@ export function createPreferenceTools({
       refresh()
       return message
     }
+    if (isMixAction(c)) return mixCommand(c, lib, main, mixInstaller, autoMix, syncAutoMix, () => broadcast('state', s))
+    if (isStorageAction(c)) return storageCommand(c, lib, main, { profile, cache, audioCache, autoMix, queries, refresh })
     switch (c.type) {
       case 'starStyle':
         if (catalog.styles.some((t) => t.id === c.id))
@@ -171,17 +173,6 @@ export function createPreferenceTools({
         } else if (c.type === 'defaultCacheFolder') location.choose('')
         return JSON.stringify(location.info())
       }
-      case 'mixFile':
-      case 'mixModels':
-      case 'openMixModels':
-        return mixCommand(c, lib, main, mixInstaller, autoMix, syncAutoMix, () => broadcast('state', s))
-      case 'openCacheFolder':
-      case 'clearMemoryRecords':
-      case 'storageReport':
-      case 'clearStorage':
-      case 'cacheUsage':
-      case 'clearCache':
-        return storageCommand(c, lib, main, { profile, cache, audioCache, autoMix, queries, refresh })
       case 'searchWebsite': {
         const target =
           c.source === 'HK'

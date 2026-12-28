@@ -1,23 +1,16 @@
+import {
+  categories,
+  type Category,
+  favoriteSorts,
+  type FavoriteSort,
+  type FavoriteInfo,
+  type FavoriteMeta,
+  type FavoriteView
+} from '../shared/libraryCommands'
 import { entityKey, type Entity, type State, type Track } from '../shared/model'
 import { sourceName } from '../shared/catalogue'
 import { canAttemptPlayback } from '../shared/sources'
 
-export const categories = ['song', 'mv', 'playlist', 'album', 'artist', 'rank', 'radio', 'user'] as const
-export type Category = (typeof categories)[number]
-export const favoriteSorts = ['manual', 'recent', 'title', 'artist'] as const
-export type FavoriteSort = (typeof favoriteSorts)[number]
-export type FavoriteInfo = { at?: number; pinned?: boolean }
-export type FavoriteMeta = Record<string, FavoriteInfo>
-export type FavoriteView = Partial<Record<Category, FavoriteSort>>
-export type FavoriteNotice = { id: number; message: string; key?: string; undo?: number; error?: boolean }
-export type FavoriteCommand =
-  | { type: 'favoriteUndo'; id: number; hold?: boolean }
-  | { type: 'favoritePin'; key: string; value: boolean }
-  | { type: 'favoriteSort'; kind: Category; sort: FavoriteSort }
-  | { type: 'favoriteCopy'; items: string[]; target?: string; name?: string }
-  | { type: 'favoriteOrder'; items: string[]; snapshot: string[] }
-  | { type: 'favoriteRemove'; keys: string[] }
-  | { type: 'favoriteReplay' }
 type Collection = Pick<State, 'lists' | 'tracks' | 'favorites'>
 export const trackKey = (id: string) => 't:' + id
 export const resourceKey = (e: Entity) => 'e:' + entityKey(e)
@@ -176,3 +169,5 @@ export function restorePositions<T>(
   }
   return out.concat(current.slice(i))
 }
+
+export { categories, type Category, favoriteSorts, type FavoriteSort, type FavoriteInfo, type FavoriteMeta, type FavoriteView, type FavoriteNotice, type FavoriteCommand } from '../shared/libraryCommands'

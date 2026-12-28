@@ -1,3 +1,4 @@
+import { type MiniPanel } from '../shared/windowOptions'
 import type { Rect } from './layout'
 import { stepVolume } from './volume'
 // 预览、透明窗口、原生区域和自动隐藏命中区共用 DIP 半径。展开抽屉不改变曲线。
@@ -131,8 +132,6 @@ export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
     rect.x >= area.x - 2 && rect.y >= area.y - 2 &&
     rect.x + rect.width <= area.x + area.width + 2 && rect.y + rect.height <= area.y + area.height + 2)
 }
-export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
-export type MiniPanel = (typeof miniPanels)[number]
 export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number; nativeCorners: boolean }
 // 原生尺寸变化涉及合成器，避免在 60 Hz 屏以双倍刷新率调整尺寸，高刷屏也要限制系统调用。
 export function miniFrameInterval(hz: number) {
@@ -179,3 +178,5 @@ export function intersects(rect: Rect, other: Rect) {
     rect.y + rect.height > other.y
   )
 }
+
+export { miniPanels, type MiniPanel } from '../shared/windowOptions'

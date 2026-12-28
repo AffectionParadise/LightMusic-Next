@@ -2,12 +2,66 @@ import type { Picture, Scene } from './appearance'
 import type { LxCommand, Prefs, TagPatch } from './model'
 import type { AudioLevel } from './quality'
 
+// 只有名称的通用命令与主进程校验共享一份清单。字体和脚本命令保留各自的操作类型。
+export const directCommands = [
+  'toggle',
+  'stop',
+  'next',
+  'previous',
+  'undo',
+  'reverse',
+  'dedupe',
+  'clear',
+  'clearHistory',
+  'clearSearch',
+  'island',
+  'mini',
+  'desktop',
+  'main',
+  'musicAccounts',
+  'fullscreen',
+  'wallpaperMode',
+  'min',
+  'max',
+  'quit',
+  'close',
+  'legacy',
+  'legacyFolder',
+  'closeVideo',
+  'cancelProbe',
+  'backup',
+  'restore',
+  'unlock',
+  'downloadFolder',
+  'importTheme',
+  'themeFolder',
+  'exportFolder',
+  'exportTheme',
+  'chooseFolder',
+  'chooseVideoFolder',
+  'videoFolder',
+  'defaultVideoFolder',
+  'clearJobs',
+  'relinkFolder',
+  'retryJobs',
+  'recenter',
+  'streamMetrics',
+  'importReadings',
+  'cacheUsage',
+  'cacheLocation',
+  'chooseCacheFolder',
+  'defaultCacheFolder',
+  'clearCache',
+  'openLyrics',
+  'updates'
+] as const
+
 export type Command =
   | {type:'foliaSync';action:'read'|'write'|'download'|'upload'|'downloadAll'|'writeMerged'|'restoreServer'}
   | import('./portable').TransferCommand
   | { type: 'graphicsAdapter' }
   | { type: 'islandPosition'; action: import('./island').IslandSetting }
-  | import('../core/queueEdits').QueueCommand
+  | import('./queue').QueueCommand
   | { type:'clearMemoryRecords';kind:'source';source:string }
   | { type:'clearMemoryRecords';kind:'lyrics'|'playlists'|'mix' }
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
@@ -15,7 +69,7 @@ export type Command =
   | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' | 'import' | 'download' | 'copy' }
   | { type: 'storageReport' | 'openMixModels' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }
-  | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
+  | { type:'libraryPage'; navigation: import('./libraryCommands').LibraryPage }
   | { type:'motto' }
   | { type: 'saveImage'; src: string }
   | import('./localLibrary').LocalCommand
@@ -41,7 +95,7 @@ export type Command =
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | { type: 'updateLink'; url: string }
   | { type: 'updateAction'; action: 'cancel' | 'clearCache' | 'history' | 'closeHistory' }
-  | import('../core/lists').ListEdit
+  | import('./libraryCommands').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
   | { type: 'refreshTracks'; items: string[] }
   | { type: 'picture'; key: Scene; value?: Picture; name?: string }
@@ -108,7 +162,7 @@ export type Command =
   | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
   | import('./playHistory').HistoryAction
   | { type: 'forgetSearch'; kind: string; term: string }
-  | import('../core/favorites').FavoriteCommand
+  | import('./libraryCommands').FavoriteCommand
   | { type: 'favorite'; key: string; value?: boolean }
   | {
       type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'jot' | 'reorder'
@@ -122,62 +176,10 @@ export type Command =
       session?: number
     }
   | { type: 'mainClickThrough'; enabled: boolean }
-  | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
+  | { type: 'miniMenu'; panel: import('./windowOptions').MiniPanel | null }
   | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' | 'movie' }
   | { type: 'trackCredit'; session: number; id: string; slot: number; entry?: string }
-  | {
-      type:
-        | 'toggle'
-        | 'stop'
-        | 'next'
-        | 'previous'
-        | 'undo'
-        | 'reverse'
-        | 'dedupe'
-        | 'clear'
-        | 'clearHistory'
-        | 'clearSearch'
-        | 'island'
-        | 'mini'
-        | 'desktop'
-        | 'main'
-        | 'musicAccounts'
-        | 'fullscreen'
-        | 'wallpaperMode'
-        | 'min'
-        | 'max'
-        | 'quit'
-        | 'close'
-        | 'legacy'
-        | 'legacyFolder'
-        | 'closeVideo'
-        | 'cancelProbe'
-        | 'backup'
-        | 'restore'
-        | 'unlock'
-        | 'downloadFolder'
-        | 'importTheme'
-        | 'themeFolder'
-        | 'exportFolder'
-        | 'exportTheme'
-        | 'chooseFolder'
-        | 'chooseVideoFolder'
-        | 'videoFolder'
-        | 'defaultVideoFolder'
-        | 'clearJobs'
-        | 'relinkFolder'
-        | 'retryJobs'
-        | 'recenter'
-        | 'streamMetrics'
-        | 'importReadings'
-        | 'cacheUsage'
-        | 'cacheLocation'
-        | 'chooseCacheFolder'
-        | 'defaultCacheFolder'
-        | 'clearCache'
-        | 'openLyrics'
-        | 'updates'
-    }
+  | { type: (typeof directCommands)[number] }
   | { type: 'fontList' | 'fontImport' | 'fontSystem' }
   | { type: 'fontDelete'; id: string }
   | LxCommand
@@ -200,7 +202,7 @@ export type Command =
       type: 'saveReadings'
       track: string
       dictionary: string
-      mode: import('../core/japanese').ReadingMode
+      mode: import('./lyricLine').ReadingMode
       corrections: string
     }
   | { type: 'exportReadings'; dictionary: string }

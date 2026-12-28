@@ -47,3 +47,6 @@ export type Line = {
   after?: string[]
   kind?: 'instrumental'
 }
+
+export type ReadingMode = 'auto' | 'japanese' | 'provided'
+export type SongReadings = { mode: ReadingMode; corrections: string }

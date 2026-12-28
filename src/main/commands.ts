@@ -11,10 +11,11 @@ import { preferencePages } from '../shared/settingsDefaults'
 import { ruleLimit } from '../shared/localLibrary'
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
-import { miniPanels } from '../core/mini'
+import { miniPanels } from '../shared/windowOptions'
 import { z } from 'zod'
+import { directCommands } from '../shared/command'
 import { isReleaseLink, readReminder } from '../shared/update'
-import { queueActions } from '../core/queueEdits'
+import { queueActions } from '../shared/queue'
 import { motions, scenes, textures } from '../shared/appearance'
 import { tempoOutcomes } from '../shared/foliaDirector'
 import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
@@ -22,7 +23,7 @@ export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
 ])
-import { categories, favoriteSorts } from '../core/favorites'
+import { categories, favoriteSorts } from '../shared/libraryCommands'
 import { centerOps } from '../shared/downloadCenter'
 const idLimit = 512
 const id = z.string().max(idLimit)
@@ -58,63 +59,7 @@ const songPalette = z.strictObject({
   wordColors: z.array(z.strictObject({ word: z.string().min(1).max(24), color })).max(12).optional(),
   lyricsIcons: z.array(z.string().max(24)).max(6).optional()
 })
-const unit = z.enum([
-  'toggle',
-  'next',
-  'stop',
-  'previous',
-  'undo',
-  'reverse',
-  'dedupe',
-  'clear',
-  'clearHistory',
-  'clearSearch',
-  'island',
-  'mini',
-  'desktop',
-  'main',
-  'musicAccounts',
-  'fullscreen',
-  'wallpaperMode',
-  'min',
-  'max',
-  'quit',
-  'close',
-  'legacy',
-  'legacyFolder',
-  'closeVideo',
-  'cancelProbe',
-  'backup',
-  'restore',
-  'unlock',
-  'downloadFolder',
-  'importTheme',
-  'themeFolder',
-  'exportFolder',
-  'exportTheme',
-  'chooseFolder',
-  'chooseVideoFolder',
-  'videoFolder',
-  'defaultVideoFolder',
-  'clearJobs',
-  'relinkFolder',
-  'retryJobs',
-  'recenter',
-  'streamMetrics',
-  'importReadings',
-  'cacheUsage',
-  'cacheLocation',
-  'chooseCacheFolder',
-  'defaultCacheFolder',
-  'clearCache',
-  'fontList',
-  'fontImport',
-  'fontSystem',
-  'lxRemove',
-  'lxToggle',
-  'openLyrics',
-  'updates'
-])
+const unit = z.enum([...directCommands, 'fontList', 'fontImport', 'fontSystem', 'lxRemove', 'lxToggle'])
 const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
 // 队列条目键与历史、收藏键不同。直接分派这些批次，避免无关联合分支逐键校验并产生大量错误。
 export const queueEditSchema = z.object({

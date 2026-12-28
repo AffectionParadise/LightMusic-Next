@@ -16,6 +16,12 @@ const allowed = {
   folia: ['shared', 'core', 'renderer']
 }
 
+// 保留已有的纯类型引用。新的跨进程数据形状放在共享层，不能取自具体算法。
+const existingCoreTypes = new Set([
+  'shared/model.ts', 'shared/bridge.ts', 'shared/folia.ts',
+  'shared/playbackTools.ts', 'shared/sceneSource.ts', 'shared/tray.ts'
+])
+
 function dependencies(file, source) {
   if (file.endsWith('.css')) return styleDependencies(source)
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest)
@@ -127,7 +133,7 @@ export function inspectArchitecture(files) {
       if (/^renderer\/src\/(?:lib|ui|audio)\//.test(file) && path.startsWith('renderer/src/features/'))
         issue('渲染基础模块不能引用功能页面')
       if (Object.hasOwn(allowed, target) && target !== layer &&
-          !allowed[layer].includes(target) && !(type && layer === 'shared' && target === 'core')) {
+          !allowed[layer].includes(target) && !(type && existingCoreTypes.has(file) && target === 'core')) {
         issue('不允许的跨层依赖')
       }
       if (type || /\?raw(?:&|$)/.test(id)) continue

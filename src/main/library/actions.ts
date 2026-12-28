@@ -1,3 +1,4 @@
+import { isFavoriteAction, isHistoryAction, isCatalogAction } from '../commandGroups'
 import type { PlaybackSession } from '../playback/session'
 import { responseBytes as boundedBytes } from '../../services/media/remote'
 import { browsePaused } from '../../core/browseMemory'
@@ -195,22 +196,10 @@ export function createLibraryActions({
       refresh()
       return result
     }
+    if (isFavoriteAction(c)) return favorites.act(c)
+    if (isHistoryAction(c)) return historyCommand(c, lib, refresh, finishCommand)
+    if (isCatalogAction(c)) return localLibrary.command(c, main)
     switch (c.type) {
-      case 'favoriteCopy':
-      case 'favoritePin':
-      case 'favoriteReplay':
-      case 'favoriteUndo':
-      case 'favoriteSort':
-      case 'favoriteRemove':
-      case 'favoriteOrder':
-        return favorites.act(c)
-      case 'clearHistory':
-      case 'forgetSearch':
-      case 'clearSection':
-      case 'rememberSource':
-      case 'clearSearch':
-      case 'clearBrowsing':
-        return historyCommand(c, lib, refresh, finishCommand)
       case 'saveImage':
         return saveImage(main, s, c.src, (key) => hasCover(key) || avatars.has(key) || galleryArt.has(key))
       case 'libraryPage': {
@@ -319,13 +308,6 @@ export function createLibraryActions({
           refresh()
         })
       }
-      case 'librarySettings':
-      case 'catalogDefaults':
-      case 'catalogFile':
-      case 'catalogRules':
-      case 'catalogIgnore':
-      case 'catalogWatch':
-        return localLibrary.command(c, main)
       case 'catalogRoots': {
         const before = lib.catalogs
         const msg = await manageCatalogs(lib, main, cache, c.action, c.id)
