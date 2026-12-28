@@ -1,7 +1,7 @@
 import type { Local, State } from '../../shared/model'
 import { blockPosition, maxStemDuration, rate, stemEligibility } from '../../core/stemMixer'
 import { stemWindow, windowSamples } from '../../core/foliaAnalysis'
-import { files, verified } from '../../services/mixCatalog'
+import { files, verified } from '../../services/analysis/mixCatalog'
 import { directStemPcm, type WindowedPcm } from './stemPcm'
 import { hasNative } from './foliaNative'
 import { openNativeMixer, type NativeMix } from './nativeMixer'

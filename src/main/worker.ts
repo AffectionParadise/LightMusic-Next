@@ -1,4 +1,4 @@
-import { task } from '../services/worker'
+import { task } from '../services/workers/task'
 export { task }
 
 export function metadataTask<T>(data: unknown, signal?: AbortSignal) {

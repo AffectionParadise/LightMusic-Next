@@ -19,7 +19,7 @@
 
 需要定期更新的文件夹可在 **设置 → 本地曲库 → 目录与扫描** 中登记。选择「复扫」或「复扫全部」后先核对路径，再检查新增与离线数量，确认后才会更新。移除目录登记不会移除歌曲或磁盘文件。新登记时会解析本机目录联接，同一个实际目录只登记一次。 如需自动收录、排除子目录或仅在曲库内补全缺失信息，请看[本地曲库设置](local-library.md)。
 
-[扫描器](../../src/services/scan.ts)识别 AIFF、AIF、M4A、MP3、WAV、FLAC、Ogg、Opus、AAC，以及 MP4、M4V、WebM、MKV、MOV、FLV、M3U8。扩展名通过筛选后，播放仍取决于封装、编码和可用解码器。
+[扫描器](../../src/services/workers/scan.ts)识别 AIFF、AIF、M4A、MP3、WAV、FLAC、Ogg、Opus、AAC，以及 MP4、M4V、WebM、MKV、MOV、FLV、M3U8。扩展名通过筛选后，播放仍取决于封装、编码和可用解码器。
 
 ### 标签、封面与原文件
 

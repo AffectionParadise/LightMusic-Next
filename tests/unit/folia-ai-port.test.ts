@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { strongBeats } from '../../src/services/mixModels'
+import { strongBeats } from '../../src/services/analysis/mixModels'
 import { empty } from '../../src/shared/model'
 import type { ConnectionOptions } from '../../src/shared/connections'
 import { foliaSites, compatibleParameters, geminiParameters } from '../../src/shared/foliaProviders'

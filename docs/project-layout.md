@@ -8,6 +8,17 @@
 
 ## 目录职责
 
+### 从运行环境判断归属
+
+| 要找的代码 | 入口与下一步 |
+| --- | --- |
+| 在线请求 | [查询入口](../src/services/providers.ts) 和 [播放入口](../src/services/online.ts) 协调多来源请求。单个来源的实现从 [注册表](../src/services/sources/registry.ts) 找到对应目录 |
+| 后台任务 | [主进程调度](../src/main/worker.ts) 使用 [线程封装](../src/services/workers/task.ts)。[后台入口](../src/services/workers/) 接收消息并执行扫描、标签读写、语言转换、JSON5 解析、混音和副歌分析。原生推理单独通过 Electron 辅助进程接收消息 |
+| 模型和分轨 | [模型目录](../src/services/analysis/mixCatalog.ts) 校验本地权重，[推理实现](../src/services/analysis/mixModels.ts) 计算特征，[分窗调度](../src/services/analysis/foliaWindows.ts) 维护采样顺序。播放生命周期由 [主进程](../src/main/playback/) 管理 |
+| 设备和字幕 | [输出设备枚举](../src/services/media/endpoints.ts) 归媒体服务。[字幕工程解析](../src/services/lyrics/projectJson.ts) 与其他歌词格式共用时间转换逻辑 |
+
+后台任务的**源码位置与运行文件名分别维护**。例如，扫描入口位于 `src/services/workers/scan.ts`，[构建配置](../electron.vite.config.ts) 仍将它输出为 `out/main/scan.js`。调整源码目录时同时核对入口键、运行时相对地址、动态加载和测试替身。不要从普通模块导入会立即监听消息的入口。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
@@ -24,7 +35,7 @@
 
 | 修改目标 | 从哪里开始 |
 | --- | --- |
-| 扫描文件 | [扫描器](../src/services/scan.ts)负责读取，主进程负责[曲库写入](../src/main/library/) |
+| 扫描文件 | [扫描器](../src/services/workers/scan.ts)负责读取，主进程负责[曲库写入](../src/main/library/) |
 | 导入旧数据 | [旧版读取](../src/core/legacy.ts)处理输入格式，再核对[字段转换](../src/core/behavior.ts) |
 | 新增音源 | 先读[接入约定](architecture/source-modules.md)，适配器放入[音源目录](../src/services/sources/) |
 | 搜索与推荐 | [搜索](../src/services/search/)和[内容目录](../src/services/catalogue/)各自维护请求与分页 |

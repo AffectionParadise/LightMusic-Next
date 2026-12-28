@@ -1,4 +1,4 @@
-import { stemWindow, windowSamples, type StemSummary } from '../core/foliaAnalysis'
+import { stemWindow, windowSamples, type StemSummary } from '../../core/foliaAnalysis'
 
 // 原始 PCM 留在主进程。即使某路明显变慢，任一侧最多领先上次结果两个四路分组。
 const ahead = 8 * windowSamples

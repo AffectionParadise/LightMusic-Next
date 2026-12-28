@@ -21,7 +21,7 @@ import { isXmLive } from '../../shared/ximalaya'
 import { runMixTask } from './mixTask'
 import { mixDevices } from './mixDevices'
 import { listener } from '../../services/integrations/sourceAccount'
-import { files, verified } from '../../services/mixCatalog'
+import { files, verified } from '../../services/analysis/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
 import { fullLength, mixInputLimit, type AudioCache, type Writer } from './mediaBuffer'
 

@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { availableParallelism } from 'node:os'
 import { verified } from './mixCatalog'
 import type { InferenceSession } from 'onnxruntime-web'
-import { spectrum, wheel, type MixFeatures, type Tempo } from '../core/mixAnalysis'
+import { spectrum, wheel, type MixFeatures, type Tempo } from '../../core/mixAnalysis'
 
 type Run = (name: string, input: Float32Array, shape: number[]) => Promise<InferenceSession.ReturnType>
 function peaks(data: Float32Array) {

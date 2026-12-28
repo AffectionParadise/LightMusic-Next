@@ -16,7 +16,7 @@ try {
   const shared = process.argv.includes('--shared')
   const selected = process.argv.includes('--device')
   const device = selected
-    ? (await (await dev.ssrLoadModule('/src/services/endpoints.ts')).endpoints())[0]?.id
+    ? (await (await dev.ssrLoadModule('/src/services/media/endpoints.ts')).endpoints())[0]?.id
     : ''
   if (selected) assert.ok(shared && device, 'No active Windows output device')
   const proc = sinkProcess(

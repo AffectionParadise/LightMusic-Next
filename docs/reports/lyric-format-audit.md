@@ -22,7 +22,7 @@
 前三行复用 **172 组样本**，共 73 组至少有一个入口与预期不符。按组计数，同一方言的不同特征会分开测试。包含 4 个应拒绝的对照组。单元格中的“行首”比较整组时间序列，额外行也会引起差异。多个译文选哪一种、同刻双行是否为翻译等需要用户偏好。`.lml` 只读后备也是有意限制。因此不能把差异数直接当作未支持的格式种数或故障率。
 
 - [文件选择](../../src/main/index.ts)合并 `songFileExtensions` 和 `readableLyrics`，共 147 种后缀。[播放时同名查找](../../src/services/lyrics/localLyrics.ts)的主列表有 140 种，另认 `.amll.json`、`.amll.ttml` 和后备 `.lml`。[下载格式表](../../src/shared/lyricFiles.ts)的 29 种后缀都有正向样本。
-- 只有手动列表包含 `c dat dv htm html ini xmp`。保留对配置、脚本和网页的自动查找限制。[曲库扫描](../../src/services/scan.ts)标记同名歌词时漏掉播放入口可选的 `mid midi kar abc ly mxl cdg zip`，也未按双后缀识别 AMLL。此处按代码比对，未操作用户曲库。
+- 只有手动列表包含 `c dat dv htm html ini xmp`。保留对配置、脚本和网页的自动查找限制。[曲库扫描](../../src/services/workers/scan.ts)标记同名歌词时漏掉播放入口可选的 `mid midi kar abc ly mxl cdg zip`，也未按双后缀识别 AMLL。此处按代码比对，未操作用户曲库。
 - 手动列同时检查后缀白名单和真实 `readLyrics`，没有自动点击系统文件选择器。同名列实际写临时文件后调用 `sidecar`。无后缀列走 [sourceLyrics](../../src/services/lyrics/sourceLyrics.ts)，不传类型，也不运行站点预处理。公开音源另测。
 
 ## 第一批建议修复

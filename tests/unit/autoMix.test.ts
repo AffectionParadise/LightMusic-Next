@@ -5,7 +5,7 @@ import { defaults, type Track } from '../../src/shared/model'
 import { mixPlan } from '../../src/core/playbackControl'
 import { transitionDuration, transitionGains } from '../../src/core/transition'
 import { update } from '../../src/main/preferences/preferences'
-import { vocalSpectrum } from '../../src/services/mixModels'
+import { vocalSpectrum } from '../../src/services/analysis/mixModels'
 import { commandSchema } from '../../src/main/commands'
 
 const p = { ...defaults, transition: 'automix', mixMax: 16 }

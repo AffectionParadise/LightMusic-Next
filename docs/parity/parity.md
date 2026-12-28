@@ -25,7 +25,7 @@
   - 验证 tests/e2e/app.mjs 已验证
 - Java 入口 **TrackScanner、AudioFile、SortMethod、TrackSorter**
   - 行为 多文件导入、元数据与 10 种排序，兼容原版排序编号
-  - 目标文件 src/services/scan.ts、src/core/lists.ts
+  - 目标文件 src/services/workers/scan.ts、src/core/lists.ts
   - 验证 10 种升降序及空标题、重复项、旧编号单测通过。中文使用系统排序规则，生僻字同序性未全部验证
 - Java 入口 **LibraryBulkAction**
   - 行为 统一歌单、指定目标导入、失效文件检查、重读标签、行拖动、保存顺序、清空、倒序与去重
@@ -33,7 +33,7 @@
   - 验证 实测旧版两类歌单均可导入和检查文件。整表操作在筛选时禁用
 - Java 入口 **MetadataField、MetadataEditor**
   - 行为 18 字段、四页编辑器、封面与文件属性
-  - 目标文件 src/services/catalogue/tagValues.ts、src/services/metadata.ts、src/renderer/src/features/catalogue/Tags.tsx
+  - 目标文件 src/services/catalogue/tagValues.ts、src/services/workers/metadata.ts、src/renderer/src/features/catalogue/Tags.tsx
   - 验证 合成 WAV、MP3、FLAC、AIFF、Ogg Vorbis、Opus 和 M4A 往返，混合值、清空、备份验证通过。其他播放器对自定义字段的兼容性尚未全验
 - Java 入口 **QsTrackReq、LzMusicUrlReq、LzMvUrlReq**
   - 行为 汽水按权限分开选播放和下载音质，李志站尝试标准音质或首集免费线路
@@ -237,7 +237,7 @@
   - 验证 [样式窗口](../screenshots/style-library.png)，重启回读
 - Java 入口 **AudioDevices、AudioOutputSettings**
   - 行为 Windows 输出设备、重采样质量和低延迟选项
-  - 目标文件 src/services/endpoints.ts、src/services/media/wasapi.ts
+  - 目标文件 src/services/media/endpoints.ts、src/services/media/wasapi.ts
   - 验证 默认及显式端点静音共享协商通过，未做独占及热插拔测试
 - Java 入口 **ArtistMenu、UserMenu**
   - 行为 作品、专辑、MV、公开歌单、电台与订阅

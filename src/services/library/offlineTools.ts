@@ -1,4 +1,4 @@
-import { projectJson } from '../projectJson'
+import { projectJson } from '../lyrics/projectJson'
 import { execFile } from 'node:child_process'
 import { constants, statSync } from 'node:fs'
 import { copyFile, lstat, mkdtemp, readFile, rm, statfs, writeFile } from 'node:fs/promises'

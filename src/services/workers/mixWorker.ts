@@ -1,6 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads'
-import { enhanceMix } from './mixModels'
-import { analyzeMix } from '../core/mixAnalysis'
+import { enhanceMix } from '../analysis/mixModels'
+import { analyzeMix } from '../../core/mixAnalysis'
 
 type Input = {
   pcm: Int16Array

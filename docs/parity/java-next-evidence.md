@@ -97,7 +97,7 @@ try {
 | 本地音乐与目录 | 源码与回归入口 |
 | --- | --- |
 | Java | [TrackScanner](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/library/TrackScanner.java)<br>[TrackSorter](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/library/TrackSorter.java)<br>[ManageCatalogDialog](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/library/ManageCatalogDialog.java)<br>[MetadataEditor](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/ui/library/MetadataEditor.java) |
-| Next | [metadata.ts](../../src/services/metadata.ts)<br>[fileIdentity.ts](../../src/main/library/fileIdentity.ts)<br>[Library.tsx](../../src/renderer/src/features/library/Library.tsx) |
+| Next | [metadata.ts](../../src/services/workers/metadata.ts)<br>[fileIdentity.ts](../../src/main/library/fileIdentity.ts)<br>[Library.tsx](../../src/renderer/src/features/library/Library.tsx) |
 | 测试 | [library-ui.mjs](../../tests/e2e/library-ui.mjs)<br>[metadata.mjs](../../tests/e2e/metadata.mjs) |
 
 </details>
@@ -172,7 +172,7 @@ try {
 **歌词解析和标注 · 源码与回归入口**
 
 - **Java** [LyricParser](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/LyricParser.java)<br>[JapaneseRomanizerHelper](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/lyrics/JapaneseRomanizerHelper.java)
-- **Next** [lyrics.ts](../../src/core/lyrics.ts)<br>[songLyrics.ts](../../src/services/lyrics/songLyrics.ts)<br>[language.ts](../../src/services/language.ts)<br>[japanese.ts](../../src/core/japanese.ts)
+- **Next** [lyrics.ts](../../src/core/lyrics.ts)<br>[songLyrics.ts](../../src/services/lyrics/songLyrics.ts)<br>[language.ts](../../src/services/workers/language.ts)<br>[japanese.ts](../../src/core/japanese.ts)
 - **测试** [lyrics-ui.mjs](../../tests/e2e/lyrics-ui.mjs)<br>[lyric-vocals-ui.mjs](../../tests/e2e/lyric-vocals-ui.mjs)
 
 | 歌词画面与样式 | 源码与回归入口 |

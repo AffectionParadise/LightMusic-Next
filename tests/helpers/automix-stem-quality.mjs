@@ -3,7 +3,7 @@ import { ipcRenderer } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileFunction } from 'node:vm'
-import { verified } from '../../src/services/mixCatalog'
+import { verified } from '../../src/services/analysis/mixCatalog'
 import { predict } from '../../src/renderer/src/audio/htdemucs/worker'
 import { compileStems } from '../../src/renderer/src/audio/htdemucs/filters'
 

@@ -32,7 +32,7 @@
 
 ## 可选本地模型
 
-内置算法无需额外下载。对于下表中的 ONNX 模型，开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
+内置算法无需额外下载。对于下表中的 ONNX 模型，开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/analysis/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
 
 | 选项 | 文件及来源 |
 | --- | --- |
@@ -83,7 +83,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 
 参考 [HyPlayer Nightday 的规划器](https://github.com/HyPlayer/HyPlayer/tree/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/AutoMix) 和[过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs)，按 Electron 的双播放器架构实现。平台差异包括 Chromium 保调变速、媒体时钟校准、Web Audio 滤波与尾音、进程内分析缓存和隔离的原生推理进程。未引入 WinUI、Signalsmith 或独立 PCM 副本的波形对齐。不同设备、录音和负载下的输出不会逐样本相同。
 
-1. [音频分析](../../src/core/mixAnalysis.ts)计算首尾起音、四拍网格、调性、分段能量和变化点。[本地推理](../../src/services/mixModels.ts)分阶段更新特征。
+1. [音频分析](../../src/core/mixAnalysis.ts)计算首尾起音、四拍网格、调性、分段能量和变化点。[本地推理](../../src/services/analysis/mixModels.ts)分阶段更新特征。
 2. [方案选择](../../src/core/autoMix.ts)对专辑无缝、节拍同步、整小节滤波、短拍滤波、自然收尾、混响收尾和交叉淡化打分。考虑半速与倍速关系、速度稳定性、调性、人声、截断、段落变化和上一方案。
 3. [队列协调](../../src/main/playback/autoMix.ts)按会话和下一队列项隔离任务。[实际播放](../../src/renderer/src/audio/smartBlend.ts)使用同一对解码器，经过低频交接、响度补偿、软限幅和既有音效链送至系统共享或 WASAPI。接管时复用正在发声的播放器，避免重新解码。
 4. 运行 `npm run build` 后执行下表命令。基础样本为脚本生成的节拍和正弦波，模拟网络使用隔离响应。真实音源测试需要显式运行。它们能验证衔接时序和输出，无法代替不同音乐类型的主观试听。

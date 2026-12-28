@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MixInstaller } from '../../src/main/playback/mixInstaller'
 import { defaults, type State } from '../../src/shared/model'
-import { files } from '../../src/services/mixCatalog'
+import { files } from '../../src/services/analysis/mixCatalog'
 
-vi.mock('../../src/services/mixCatalog', async (original) => {
-  const api = await original<typeof import('../../src/services/mixCatalog')>()
+vi.mock('../../src/services/analysis/mixCatalog', async (original) => {
+  const api = await original<typeof import('../../src/services/analysis/mixCatalog')>()
   const bytes = Buffer.alloc(4 * 1024 * 1024 + 3, 85)
   bytes[bytes.length - 1] = 77
   return {

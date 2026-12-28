@@ -1,13 +1,13 @@
-import { tagText } from './media/tagText'
-import { readFields, writeFields, verifyFields } from './catalogue/tagValues'
-import { tagFields, type TagDetails } from '../shared/tags'
+import { tagText } from '../media/tagText'
+import { readFields, writeFields, verifyFields } from '../catalogue/tagValues'
+import { tagFields, type TagDetails } from '../../shared/tags'
 import { workerData, parentPort } from 'node:worker_threads'
 import { constants } from 'node:fs'
 import { stat, copyFile, rename, unlink, lstat } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { File } from 'node-taglib-sharp'
-import { localMetadata, tagFormat } from './media/localAudio'
-import type { TagPatch } from '../shared/model'
+import { localMetadata, tagFormat } from '../media/localAudio'
+import type { TagPatch } from '../../shared/model'
 let stage = 'open'
 async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   const { detected, tagPath, mime } = await tagFormat(path)

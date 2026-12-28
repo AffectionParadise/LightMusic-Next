@@ -1,5 +1,5 @@
 import JSON5 from 'json5'
-import { task } from '../worker'
+import { task } from '../workers/task'
 import { body, obj, clean, remoteTrack } from '../media/remote'
 import { get, asRows, tiles, resultCount, kwArtists, tracks, metadata, type Row } from './catalogue'
 import { picture } from '../../shared/picture'

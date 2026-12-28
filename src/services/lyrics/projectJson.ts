@@ -1,5 +1,5 @@
-import type { SubtitleRow } from '../shared/playbackTools'
-import { readClock } from './lyrics/productionText'
+import type { SubtitleRow } from '../../shared/playbackTools'
+import { readClock } from './productionText'
 type Row = Record<string, unknown>
 const row = (value: unknown): Row => (value && typeof value === 'object' ? (value as Row) : {})
 const items = (value: unknown): Row[] =>

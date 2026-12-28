@@ -5,10 +5,10 @@ import { basename, join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { MixInstaller } from '../../src/main/playback/mixInstaller'
 import { defaults } from '../../src/shared/model'
-import { files } from '../../src/services/mixCatalog'
+import { files } from '../../src/services/analysis/mixCatalog'
 
-vi.mock('../../src/services/mixCatalog', async original => {
-  const real = await original<typeof import('../../src/services/mixCatalog')>()
+vi.mock('../../src/services/analysis/mixCatalog', async original => {
+  const real = await original<typeof import('../../src/services/analysis/mixCatalog')>()
   const files = real.files.map(([name], i) => {
     const bytes = Buffer.alloc(i + 1, i)
     return [name, bytes.length, createHash('sha256').update(bytes).digest('hex')] as const

@@ -6,7 +6,7 @@ import { assTrack, renderScript } from '../../src/services/lyrics/ass'
 import { captionFile } from '../../src/services/lyrics/captionFile'
 import { extraText } from '../../src/services/lyrics/extraText'
 import { subtitles } from '../../src/core/subtitles'
-import { projectJson } from '../../src/services/projectJson'
+import { projectJson } from '../../src/services/lyrics/projectJson'
 
 it('keeps layered overrides, commas and drawings at original script positions after timing edits', () => {
   const raw = [

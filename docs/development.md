@@ -94,6 +94,12 @@ npm test
 npm run build
 ```
 
+### 注释和目录检查
+
+运行 `npm run check:comments` 可单独检查项目维护的源码、脚本、工作流和文档示例页。检查器用 TypeScript 语法树定位 JS/TS 注释，其他语言按仓库使用的注释语法识别，报告相对路径和行号。它不会判断中文说明是否准确，也不会执行模板中的代码。修改生成脚本时，另行复查模板产生的注释和上游匹配串。
+
+`npm run lint` 同时检查[基础层和服务层依赖](../AGENTS.md#文件归属与依赖方向)。移动入口后按[源码地图](project-layout.md#从运行环境判断归属)核对源码和运行文件名，再执行完整构建。跨模块调用、动态加载与运行时路径仍需对应测试验证。
+
 ### 全量单测的输入
 
 首次运行 `npm test` 时，[测试准备脚本](../scripts/check-caption-formats.mjs)会先构建字幕引擎，再用 [libse 写入器](../scripts/caption-fixtures/Program.cs)生成合成字幕，随后启动测试。引擎与语料保存在当前检出的 `.scratch/` 中。只有选中字幕引擎相关测试时才检查引擎，只有选中语料测试时才重新生成样本。工具链缺失会直接报错，可按[字幕引擎设置](#修改资源与字幕引擎)指定 SDK 和离线包源。单独运行其他测试，例如 `npm test -- tests/unit/listening.test.ts`，不依赖 .NET。

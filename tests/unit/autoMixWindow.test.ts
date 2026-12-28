@@ -3,7 +3,7 @@ import { AutoMix } from '../../src/main/playback/autoMix'
 import { defaults, type Local, type State } from '../../src/shared/model'
 import { windowStamp } from '../../src/core/autoMix'
 import { repeatFadeOffset } from '../../src/core/repeatFade'
-import { files, verified } from '../../src/services/mixCatalog'
+import { files, verified } from '../../src/services/analysis/mixCatalog'
 import { MiB, readAhead, type AudioCache } from '../../src/main/playback/mediaBuffer'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
 import { runMixTask } from '../../src/main/playback/mixTask'
@@ -13,8 +13,8 @@ vi.mock('../../src/main/playback/mixTask', () => ({ runMixTask: vi.fn() }))
 vi.mock('../../src/main/playback/chorusAnalysis', () => ({
   decodeChorus: vi.fn(async () => new Int16Array(44100 * 2 * 30))
 }))
-vi.mock('../../src/services/mixCatalog', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/services/mixCatalog')>()),
+vi.mock('../../src/services/analysis/mixCatalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/services/analysis/mixCatalog')>()),
   verified: vi.fn()
 }))
 function fixture(override: object = {}) {

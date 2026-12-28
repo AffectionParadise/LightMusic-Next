@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { empty, type Local } from '../../src/shared/model'
-import { files } from '../../src/services/mixCatalog'
+import { files } from '../../src/services/analysis/mixCatalog'
 import { coldStemPlugins, stemPluginEnv } from '../../src/main/playback/mediaRuntime'
 import { directStemPcm } from '../../src/main/playback/stemPcm'
 import { StemSource } from '../../src/main/playback/stemSource'
 import { openNativeMixer } from '../../src/main/playback/nativeMixer'
 import { blockPosition, firstMixWindow, nativeStart, overlap, rate, stemJoin } from '../../src/core/stemMixer'
-import { scanWindows, StemFeed } from '../../src/services/foliaWindows'
+import { scanWindows, StemFeed } from '../../src/services/analysis/foliaWindows'
 import { nativeStemPlan, stemSamples, stemWindow, windowSamples } from '../../src/core/foliaAnalysis'
 
 it('feeds bounded private stereo windows, including the short final window', () => {
@@ -62,8 +62,8 @@ it('waits for outstanding native work before propagating a failed lane', async (
 const mock = vi.hoisted(() => ({ fork: vi.fn(), available: vi.fn(() => true) }))
 vi.mock('../../src/main/playback/stemPcm', () => ({ directStemPcm: vi.fn() }))
 vi.mock('../../src/main/playback/chorusAnalysis', () => ({ decodeChorus: vi.fn() }))
-vi.mock('../../src/services/mixCatalog', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/services/mixCatalog')>(),
+vi.mock('../../src/services/analysis/mixCatalog', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/services/analysis/mixCatalog')>(),
   verified: async () => Buffer.alloc(1)
 }))
 vi.mock('electron', () => ({ utilityProcess: { fork: mock.fork } }))

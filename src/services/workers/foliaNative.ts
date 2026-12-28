@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module'
 import { availableParallelism, constants, freemem, getPriority, setPriority } from 'node:os'
-import { mixBlock } from '../core/stemMixer'
-import { analyzeMix } from '../core/mixAnalysis'
-import { scanWindows } from './foliaWindows'
-import { beats } from './mixModels'
-import { verified } from './mixCatalog'
+import { mixBlock } from '../../core/stemMixer'
+import { analyzeMix } from '../../core/mixAnalysis'
+import { scanWindows } from '../analysis/foliaWindows'
+import { beats } from '../analysis/mixModels'
+import { verified } from '../analysis/mixCatalog'
 import { mixSnapshot, nativeStemPlan, stemSamples, summarizeStems, windowSamples,
-  type FoliaFeatures, type StemInput } from '../core/foliaAnalysis'
+  type FoliaFeatures, type StemInput } from '../../core/foliaAnalysis'
 
 type Tensor = { data: Float32Array; dims: number[] }
 type Model = { clone(): Model; run(inputs: Tensor[], reuse?: Float32Array[]): Promise<Tensor[]>; release(): void }

@@ -1,10 +1,10 @@
-import { mergeReadings, furiganaFor, needsFurigana } from '../core/furigana'
-import { needsReading, reading, japaneseLine, parseReadings } from '../core/japanese'
+import { mergeReadings, furiganaFor, needsFurigana } from '../../core/furigana'
+import { needsReading, reading, japaneseLine, parseReadings } from '../../core/japanese'
 import { parentPort, workerData } from 'node:worker_threads'
 import { Converter } from 'opencc-js'
-import { spacedRomaji } from '../core/mora'
+import { spacedRomaji } from '../../core/mora'
 import kuromoji from 'kuromoji'
-import type { Line } from '../core/lyrics'
+import type { Line } from '../../core/lyrics'
 const { lines, script, romaji, furigana, traditionalLyric, dict, allowHan, dictionary } = workerData as {
   lines: Line[]
   script: string

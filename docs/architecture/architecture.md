@@ -81,7 +81,7 @@ flowchart TB
 
 ## 从来源到可播放媒体
 
-1. **本地扫描**。[扫描器](../../src/services/scan.ts)在工作线程遍历目录、去重并提取标签、时长和封面。主进程登记媒体身份。`light://media` 处理范围读取，错误的字节区间返回 416。定位失败时分别检查文件是否移动、范围响应和容器索引。
+1. **本地扫描**。[扫描器](../../src/services/workers/scan.ts)在工作线程遍历目录、去重并提取标签、时长和封面。主进程登记媒体身份。`light://media` 处理范围读取，错误的字节区间返回 416。定位失败时分别检查文件是否移动、范围响应和容器索引。
 2. **在线浏览**。[来源清单](source-matrix.md)决定可见入口。[搜索](../../src/services/search/)与[推荐目录](../../src/services/catalogue/)分别组织请求。页面按来源、类型和原始标识识别实体。接近列表末端时追加下一批，保留来源自己的页码、偏移或游标。检查重复项时区分实体去重和队列中有意重复的条目。
 3. **解析与选择**。[在线服务](../../src/services/online.ts)按来源请求媒体。[媒体适配](../../src/services/media/mediaSources.ts)与[匹配规则](../../src/core/match.ts)分别处理原站取流与其他候选。对比歌手、版本、时长等信息，保留原曲目的收藏与队列身份。下载单独解析。曲目目录质量、实际媒体和本地文件分别记录，详见[音质核验](../reports/quality-verification.md)。
 4. **取流与解码**。直连媒体和 HLS 走不同路径。`light://hls` 使用会话内资源标识，本地清单的相对路径受所在目录约束。Chromium 无法解码时，兼容路径受平台和可用运行时影响。临时 PCM WAV 会占用磁盘。检查[平台支持](platforms.md)与[媒体能力](media-capabilities.md)。
@@ -89,7 +89,7 @@ flowchart TB
 
 ## 输出、歌词与视频
 
-**声音**。音频图在输出前处理[均衡、音调与空间效果](../../src/renderer/src/audio/dsp.ts)。自动衔接时两路解码在效果前混合。[AutoMix 的执行路径](automix.md#lightmusic-的执行路径)说明如何从分析结果选择交接点、预读下一首并在可听中点推进队列。浏览器负责常规输出。Windows 的可选 WASAPI 路径在音量和淡变之后采集双声道 Float32，经会话和长度校验送往 [GStreamer 子进程](../../src/services/media/wasapi.ts)。设备枚举由[端点服务](../../src/services/endpoints.ts)提供。协商超时、子进程失败或管道积压时检查浏览器回退。端点协商结果只能说明软件链路这一段的格式。
+**声音**。音频图在输出前处理[均衡、音调与空间效果](../../src/renderer/src/audio/dsp.ts)。自动衔接时两路解码在效果前混合。[AutoMix 的执行路径](automix.md#lightmusic-的执行路径)说明如何从分析结果选择交接点、预读下一首并在可听中点推进队列。浏览器负责常规输出。Windows 的可选 WASAPI 路径在音量和淡变之后采集双声道 Float32，经会话和长度校验送往 [GStreamer 子进程](../../src/services/media/wasapi.ts)。设备枚举由[端点服务](../../src/services/media/endpoints.ts)提供。协商超时、子进程失败或管道积压时检查浏览器回退。端点协商结果只能说明软件链路这一段的格式。
 
 **歌词与画面**。主窗口隐藏后仍保留媒体元素。普通歌词、独立桌面歌词和迷你窗围绕同一播放位置排版。频谱按可见性启停分析器。[Folia 组件](../../src/renderer/src/features/lyrics/Folia.tsx)把歌词、时钟与频谱经专用通道交给 `light://folia/index.html`。沙箱使用本地[舞台](../../src/folia/stage.jsx)与模组，独立限制资源来源和动态编译。渲染故障时先检查普通歌词和时钟，再核对舞台包与模组资源。
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { empty, type Local } from '../../src/shared/model'
-import { files } from '../../src/services/mixCatalog'
+import { files } from '../../src/services/analysis/mixCatalog'
 import { FoliaScanController } from '../../src/main/playback/foliaScan'
 
 const native = vi.hoisted(() => vi.fn())

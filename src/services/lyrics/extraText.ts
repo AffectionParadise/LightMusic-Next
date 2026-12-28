@@ -1,7 +1,7 @@
 import { vsq } from './binaryVocals'
 import { gameVocals, ncn, type Ncn, type GameTrack } from './karaokeTracks'
 import { tickClock } from './vocalProjects'
-import { projectJson } from '../projectJson'
+import { projectJson } from './projectJson'
 import { productionText } from './productionText'
 import { load } from 'cheerio'
 import { stamp } from '../../core/neteaseLyrics'

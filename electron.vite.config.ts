@@ -8,14 +8,14 @@ export default defineConfig({
       rollupOptions: {
         external: ['onnxruntime-web', 'koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
         input: {
-          metadata: 'src/services/metadata.ts',
-          json5Worker: 'src/services/json5Worker.ts',
-          foliaNative: 'src/services/foliaNative.ts',
-          mixWorker: 'src/services/mixWorker.ts',
-          chorusWorker: 'src/services/chorusWorker.ts',
-          language: 'src/services/language.ts',
+          metadata: 'src/services/workers/metadata.ts',
+          json5Worker: 'src/services/workers/json5Worker.ts',
+          foliaNative: 'src/services/workers/foliaNative.ts',
+          mixWorker: 'src/services/workers/mixWorker.ts',
+          chorusWorker: 'src/services/workers/chorusWorker.ts',
+          language: 'src/services/workers/language.ts',
           index: 'src/main/index.ts',
-          scan: 'src/services/scan.ts'
+          scan: 'src/services/workers/scan.ts'
         }
       }
     }

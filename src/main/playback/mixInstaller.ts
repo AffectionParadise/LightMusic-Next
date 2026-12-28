@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import type { State, Prefs } from '../../shared/model'
 import { validMixMirror } from '../../core/autoMix'
 import { downloadStems } from './downloadStems'
-import { files, verified } from '../../services/mixCatalog'
+import { files, verified } from '../../services/analysis/mixCatalog'
 
 const sources = [
   'musetric/beat-this-onnx',

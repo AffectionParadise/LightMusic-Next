@@ -90,7 +90,7 @@ import { readTags, editTags, displayLyrics, lyricText, lyricGraphic, placeCurren
 import { outputPreference } from '../shared/output'
 import { validV4aExport, exportV4a } from '../shared/v4aExport'
 import { saveV4aFolder } from './preferences/v4aFolder'
-import { endpoints } from '../services/endpoints'
+import { endpoints } from '../services/media/endpoints'
 import { Output } from '../services/media/wasapi'
 import { parseReadings } from '../core/japanese'
 import { localHlsInfo } from '../services/media/localHlsInfo'

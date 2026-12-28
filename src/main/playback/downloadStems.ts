@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { open } from 'node:fs/promises'
-import { files } from '../../services/mixCatalog'
+import { files } from '../../services/analysis/mixCatalog'
 
 const host = 'https://github.com/chthollyphile/folia-major/releases/download/models-v1/'
 const assets = { 4: '650988943', 5: '650988936' }
