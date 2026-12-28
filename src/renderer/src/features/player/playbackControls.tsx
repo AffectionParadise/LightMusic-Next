@@ -8,6 +8,7 @@ import { Choice, MenuButton } from '../../ui/Popups'
 import { rangeStyle } from '../../ui/Inputs'
 import { Progress } from '../../ui/Progress'
 import { active } from '../../../../shared/model'
+import { regularPreset, regularPresetLabel, type RegularAppearance } from '../../../../shared/regularAppearance'
 import { role } from '../../audio/audio'
 import { LyricStatus } from '../lyrics/LyricStatus'
 import { modes, modeLabels, modeEnglish } from '../commands/playerCommands'
@@ -24,6 +25,21 @@ type Options = {
   note: (value: Toast) => void
   drag: React.ComponentProps<typeof Progress>['drag']
   dragTo: React.ComponentProps<typeof Progress>['dragTo']
+}
+
+function NormalLyricsEntry({ look, en, open }: Pick<Shared, 'en' | 'open'> & { look: RegularAppearance }) {
+  const preset = regularPresetLabel(regularPreset(look), en)
+  const hint = en
+    ? `${preset} · Preview and adjust typography, scrolling and word highlighting`
+    : `${preset} · 预览并调整排版、换行和逐字高亮`
+  return (
+    <Choice icon="styleControls" hint={hint} click={() => open('style:current')}>
+      <span className="normal-lyrics-entry">
+        {en ? 'Normal lyric controls' : '普通歌词参数'}
+        <small aria-hidden="true">{preset}</small>
+      </span>
+    </Choice>
+  )
 }
 
 export function playbackControls({ shared, time, total, full, animated, liked, note, drag, dragTo }: Options) {
@@ -178,6 +194,7 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
   const lyricOptions = (
     <MenuButton
       title={cn('歌词选项', 'Lyric options')}
+      menuClass={!animated && p.style === 'normal' ? cn('normal-lyrics-menu', 'normal-lyrics-menu is-english') : undefined}
       content={
         <>
           {!animated && !t?.video && !s.lyricGraphic && <LyricStatus s={s} time={time} en={en} />}
@@ -186,6 +203,7 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
               <Choice icon="style" hint={settingHelp('style', en)} click={() => open('style')}>
                 {cn('歌词样式', 'Lyric style')}
               </Choice>
+              {p.style === 'normal' && <NormalLyricsEntry look={p.regularLook} en={en} open={open} />}
               <Choice icon="background" click={() => open(full ? 'background:player' : 'background:home')}>
                 {cn('背景', 'Background')}
               </Choice>

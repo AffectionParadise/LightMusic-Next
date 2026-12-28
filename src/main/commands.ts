@@ -295,7 +295,7 @@ export const commandSchema = z.union([
   }),
   z.object({
     type: z.literal('miniAction'),
-    action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'download', 'quit', 'sleepTimer','movie'])
+    action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'style:current', 'download', 'quit', 'sleepTimer', 'movie'])
   }),
   z.object({ type: z.enum(['files', 'folder', 'checkFiles']), list: id.optional() }),
   z.object({ type: z.literal('refreshTracks'), items: z.array(id).min(1).max(20000) }),

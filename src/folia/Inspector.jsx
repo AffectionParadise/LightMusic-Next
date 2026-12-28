@@ -22,7 +22,7 @@ import { StrokeControl } from './StrokeControl'
 import { StorageControl } from './StorageControl'
 import { scaleTarget } from './scaleTarget'
 import { handwritingModes } from '../shared/foliaPresentation'
-import { RegularControls } from './RegularControls'
+import { RegularControls, regularMatches } from './RegularControls'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -99,23 +99,31 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       const previous = root.querySelector('[data-found]')
       previous?.removeAttribute('data-found')
       const needle = text.trim().toLowerCase()
-      const rows = needle ? [...root.querySelectorAll('.st-row, [data-folium-kind] > .grid > label, .lm-tune-words')]
+      const rows = !needle ? [] : mode === 'normal' ? regularMatches(root, needle)
+        : [...root.querySelectorAll('.st-row, [data-folium-kind] > .grid > label, .lm-tune-words')]
         .filter(row => {
           if (!row.clientHeight || row.closest('[inert]')) return false
           const title = row.querySelector('span[id$="_label"], .truncate, span')
           return (title?.textContent || row.innerText.split('\n')[0]).toLowerCase().includes(needle)
-        }) : []
+        })
       const from = rows.indexOf(previous)
       const index = !rows.length ? -1 : !step || from < 0 ? 0 : (from + step + rows.length) % rows.length
       if (index >= 0) {
         const target = rows[index]
         target.dataset.found = ''
-        target.scrollIntoView({ block: 'center', behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
+        const reveal = () => {
+          // 逐字输入时上一次展开可能刚结束，只有当前命中项可以继续定位。
+          if (target.isConnected && target.hasAttribute('data-found'))
+            target.scrollIntoView({ block: 'center', behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
+        }
+        const fold = mode === 'normal' ? target.closest('[data-settings-fold]') : null
+        if (fold?.querySelector(':scope > button[aria-expanded="false"]')) openFoldedGroup(fold, reveal)
+        else reveal()
       }
       port.postMessage({ matchIndex: index + 1, matchCount: rows.length })
     }
     const reset = async ({ data, ports }) => {
-      if (mode !== 'normal' && typeof data?.findParameter === 'string') {
+      if (typeof data?.findParameter === 'string') {
         search(data.findParameter, data.step)
         return
       }
@@ -166,7 +174,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       }
     }
     const escape = (event) => {
-      if (mode !== 'normal' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault()
         port.postMessage({ focusFinder: true })
       }
@@ -243,7 +251,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
       >
-      <ListViewport as="main" en={en}
+      <ListViewport as="main" en={en} sideDock={mode === 'normal'}
         ref={viewport}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
         onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}

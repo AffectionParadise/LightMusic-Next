@@ -26,7 +26,11 @@ For English instructions, see the [overview](../../README.en.md) or open the [us
 
 ### 在普通播放页跟唱和阅读
 
-在 **设置 → 歌词 → 歌词样式 → 样式与参数** 中点击「普通」右侧的调节图标。也可以从「歌词选项 → 歌词样式」进入，或在设置里直接搜索「歌词字号」等参数名。这里可以预览字号、对齐和副歌词顺序，设置滚动后的恢复跟随时间。播放带时间轴的歌曲时，左侧显示「跟随播放」，与播放页使用相同的进度、倍速、歌词偏移和高亮色。跟随期间暂停歌曲，预览也会停下，此时调整播放位置，两处一起定位。点「继续预览」可以单独试看，恢复歌曲播放后自动重新跟随。若打开面板时歌曲已经暂停，默认先独立预览。主动点「暂停预览」只暂停左侧，歌曲继续播放。没有定时歌词时循环显示示例。两处可用宽度不同，长句会分别折行。
+当前样式为「普通」时，在底栏或播放页打开 **歌词选项 → 普通歌词参数**。入口右侧显示「经典」「舒展」或「自定义」。迷你窗从 **更多操作 → 歌词 → 普通歌词参数** 进入。使用其他样式时，在 **歌词选项 → 歌词样式** 中点「普通」右侧的调节图标。
+
+按 `Ctrl+F`（macOS 用 `⌘F`）查找参数。输入「字号」「对唱」或英文名称会自动展开对应分组。按 `Enter` 定位下一项，`Shift+Enter` 返回上一项。也可以在设置中直接搜索「歌词字号」等参数名。
+
+面板可预览字号、对齐和副歌词顺序，设置滚动后的恢复跟随时间。播放带时间轴的歌曲时，左侧显示「跟随播放」，与播放页使用相同的进度、倍速、歌词偏移和高亮色。跟随期间暂停歌曲，预览也会停下，此时调整播放位置，两处一起定位。点「继续预览」可以单独试看，恢复歌曲播放后自动重新跟随。若打开面板时歌曲已经暂停，默认先独立预览。主动点「暂停预览」只暂停左侧，歌曲继续播放。没有定时歌词时循环显示示例。两处可用宽度不同，长句会分别折行。
 
 「经典」沿用原有的歌词位置与弹簧换行。「舒展」把当前行向上移动，增大行距，换成平滑滚动、轻柔长音和对唱分栏。切换预设会替换进阶调整，保留字号、对齐、罗马音优先、隐藏原文和恢复跟随。若要撤销本次调整，直接返回并重新打开面板。
 
@@ -173,6 +177,8 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
 
 ## English
+
+With **Normal** selected, open **Lyric options → Normal lyric controls** in the bottom bar or player. In the mini player, open **More actions → Lyrics → Controls**. Use `Ctrl+F` (`⌘F` on macOS) to find a control, including those in collapsed sections. Press `Enter` or `Shift+Enter` to move between matches. Save to apply your changes or close to discard them.
 
 Scroll to read lyrics without timestamps. When a track mixes timed and untimed lines, only timed lines highlight, seek or set practice loops. The player temporarily uses the regular lyrics layout and keeps your preferred effects. To restore sync, open a timed file from the lyrics menu.
 

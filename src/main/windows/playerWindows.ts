@@ -693,7 +693,7 @@ export function createPlayerWindows({
           return ''
         }
         const t = active(s)
-        if (c.action === 'sleepTimer' ? !s.tools : !miniActions(t)[c.action]) return '不可用'
+        if (c.action === 'sleepTimer' ? !s.tools : !miniActions(t, s.prefs.style)[c.action]) return '不可用'
         if (c.action === 'download') return command({ type: 'download', id: t.id })
         bring()
         windows.get('main')?.webContents.send('track-tool', c.action)

@@ -556,6 +556,17 @@
   height: 15px;
   stroke-width: 1.85;
 }
+.mini-lyric-tools {
+  display: flex;
+  gap: 6px;
+}
+.mini-lyric-tools > button:first-child {
+  flex: 1;
+}
+.mini-lyric-tools > button + button {
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+  background: var(--hover);
+}
 .mini-style-link svg:last-child {
   margin-left: auto;
   color: var(--muted);

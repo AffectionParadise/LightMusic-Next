@@ -225,7 +225,7 @@ export function EffectStudio(props: Props) {
   const { s, en, theme, mode, back, close } = props
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const style = catalog.styles.find((item) => item.id === mode)
-  const name = en ? style?.en : style?.zh
+  const name = mode === 'normal' ? cn('普通歌词参数', 'Normal lyrics') : en ? style?.en : style?.zh
   const p = s.prefs
   const motion = useMotion(p)
   const closing = useLayerClosing()
@@ -428,7 +428,7 @@ export function EffectStudio(props: Props) {
   }
   return (
     <div className="fx-workspace" ref={workspace} data-mode={mode} onKeyDown={(event) => {
-      if (mode !== 'normal' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault()
         finder()?.select()
       }
@@ -490,29 +490,30 @@ export function EffectStudio(props: Props) {
       <div className="fx-columns">
         <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady}
           key={mode === 'normal' ? s.session : mode} />
-        <div className="fx-parameters">
-          {mode !== 'normal' && (
-            <div className="fx-finder">
-              <ClearField searchIcon="search" disabled={!ready || error}
-                aria-label={cn('查找参数', 'Find a control')} placeholder={cn('查找参数', 'Find a control')}
-                clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
-                change={text => {
-                  find(text)
-                  channel.current?.postMessage({ findParameter: text })
-                }}
-                onKeyDown={event => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
-                  event.preventDefault()
-                  channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
-                }} />
-              <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
-                aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
-                data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
-                onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
-                {query.trim() ? hit.index + ' / ' + hit.count : 'Ctrl F'}
-              </button>
-            </div>
-          )}
+        <div className="fx-parameters" onFocusCapture={event => {
+          // 矮窗口一次放不下预览和参数。聚焦查找或面板时让出整个可编辑区。
+          if (mode === 'normal') event.currentTarget.scrollIntoView({ block: 'nearest' })
+        }}>
+          <div className="fx-finder">
+            <ClearField searchIcon="search" disabled={!ready || error}
+              aria-label={cn('查找参数', 'Find a control')} placeholder={cn('查找参数', 'Find a control')}
+              clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
+              change={text => {
+                find(text)
+                channel.current?.postMessage({ findParameter: text })
+              }}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
+                event.preventDefault()
+                channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
+              }} />
+            <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
+              aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
+              data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
+              onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
+              {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
+            </button>
+          </div>
           <iframe
             ref={parameters}
             data-ready={ready || undefined}
@@ -526,13 +527,13 @@ export function EffectStudio(props: Props) {
         </div>
       </div>
       <div className="fx-actions" aria-busy={saving} data-save={saveState}>
-        <small role="status">
+        <small role="status" data-optional={(mode === 'normal' && !error && saveState === 'idle') || undefined}>
           {saving ? <BusyIcon /> : <Info size={15} aria-hidden />}
           <span>
             {error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
               : saving ? cn('正在保存参数…', 'Saving settings…')
               : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
-              : mode === 'normal' ? cn('进阶调整仅用于普通歌词。预览不会改变当前播放。', 'Advanced controls apply to Normal lyrics only. Preview leaves playback unchanged.')
+              : mode === 'normal' ? cn('预览不影响播放，保存后生效。', 'Preview only. Save to apply changes.')
               : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')}
           </span>
         </small>

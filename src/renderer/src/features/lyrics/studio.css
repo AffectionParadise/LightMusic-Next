@@ -458,4 +458,40 @@
   .fx-actions small {
     min-width: min(155px, 100%);
   }
+  /* 普通歌词在窄窗中固定标题与保存区。高度不足时，只在中间滚动预览和参数。 */
+  .fx-workspace[data-mode="normal"] {
+    min-block-size: 0;
+  }
+  .fx-workspace[data-mode="normal"] .fx-columns {
+    min-block-size: 0;
+    grid-template-rows: max(92px, 32%) minmax(min(100%, 182px), 1fr);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 670px) and (max-height: 470px) {
+  .fx-workspace[data-mode="normal"] :is(.fx-toolbar, .fx-actions, .fx-columns) {
+    padding-block: 5px;
+  }
+  .fx-workspace[data-mode="normal"] .fx-finder {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 510px) and (max-height: 470px) {
+  /* 跨样式编辑时优先让两个保存动作并排，加载和保存失败的说明始终可见。 */
+  .fx-workspace[data-mode="normal"] .fx-actions:has(.pill + .pill) {
+    gap: 6px;
+  }
+  .fx-actions:has(.pill + .pill) small[data-optional] {
+    position: absolute;
+    clip-path: inset(50%);
+    min-width: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .fx-workspace[data-mode="normal"] .fx-actions:has(.pill + .pill) .pill {
+    flex: 1;
+    padding-inline: 6px;
+  }
 }

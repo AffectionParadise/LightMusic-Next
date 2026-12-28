@@ -238,4 +238,4 @@ export type Command =
       id: string
       name?: string
     }
-export type TrackTool = 'comments' | 'sheets' | 'mv' | 'info' | 'style'
+export type TrackTool = 'comments' | 'sheets' | 'mv' | 'info' | 'style' | 'style:current'

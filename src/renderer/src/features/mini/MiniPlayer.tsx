@@ -351,12 +351,13 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
       </div>
     )
   }
-  const enabled = miniActions(t)
+  const enabled = miniActions(t, p.style)
   const liked = s.lists.find((l) => l.id === 'liked')?.ids.includes(t?.id)
   function action(name: keyof typeof enabled, label: string, icon: ReactNode) {
     return (
       <button
-        className={name === 'style' ? 'mini-style-link' : undefined}
+        className={name === 'style' || name === 'style:current' ? 'mini-style-link' : undefined}
+        aria-label={name === 'style:current' ? cn('普通歌词参数', 'Normal lyric controls') : undefined}
         disabled={!enabled[name]}
         onClick={() => {
           send({ type: 'miniAction', action: name })
@@ -395,7 +396,10 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           () => set({ wordByWord: !p.wordByWord }),
           <Icon name="wordHighlight" />
         )}
-        {action('style', cn('歌词样式', 'Lyric styles'), <Icon name="style" />)}
+        <div className="mini-lyric-tools">
+          {action('style', cn('歌词样式', 'Lyric styles'), <Icon name="style" />)}
+          {enabled['style:current'] && action('style:current', cn('普通歌词参数', 'Controls'), <Icon name="styleControls" />)}
+        </div>
         <button className="mini-style-link" onClick={()=>send({type:'miniAction',action:'movie'})}>
           <Icon name="alphaVideo" />
           {cn('导出透明歌词视频','Export lyric video')}

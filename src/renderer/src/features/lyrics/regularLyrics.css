@@ -1,5 +1,27 @@
+:is(.popup-menu, .menu-exit).normal-lyrics-menu {
+  width: 232px;
+}
+:is(.popup-menu, .menu-exit).normal-lyrics-menu.is-english {
+  width: 298px;
+}
+.normal-lyrics-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.normal-lyrics-entry small {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--inner-radius, 7px);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .lyric-availability,
-.lyric-menu > .lyric-status {
+:is(.lyric-menu, .normal-lyrics-menu) > .lyric-status {
   padding: 6px 12px;
   font-size: 12px;
   line-height: 1.45;

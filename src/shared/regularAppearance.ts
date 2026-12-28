@@ -57,6 +57,17 @@ export function sameAppearance(a: RegularAppearance, b: RegularAppearance) {
   return (Object.keys(regularDefaults) as (keyof RegularAppearance)[]).every(key => a[key] === b[key])
 }
 
+// 快捷入口和参数面板按同一组进阶值识别预设，字号、对齐等通用选项独立保存。
+export function regularPreset(look: RegularAppearance) {
+  return sameAppearance(look, regularDefaults) ? 'classic' : sameAppearance(look, spaciousDefaults) ? 'spacious' : ''
+}
+
+export function regularPresetLabel(preset: ReturnType<typeof regularPreset>, en: boolean) {
+  if (preset === 'classic') return en ? 'Classic' : '经典'
+  if (preset === 'spacious') return en ? 'Spacious' : '舒展'
+  return en ? 'Custom' : '自定义'
+}
+
 export function validRegularAppearance(input: unknown): input is RegularAppearance {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false
   // 兼容曾保存手动亮度标记的样式。渲染仍只取原有的 contrast，避免丢弃同组的其他设置。
