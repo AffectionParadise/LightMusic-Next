@@ -612,7 +612,7 @@ input[type='range']::after {
 }
 input[type='range']::before {
   inset-inline: var(--cap);
-  background: var(--buffered, none), var(--line);
+  background: var(--line);
 }
 input[type='range']::after {
   inset-inline-start: calc(var(--cap) + var(--start) * var(--travel));

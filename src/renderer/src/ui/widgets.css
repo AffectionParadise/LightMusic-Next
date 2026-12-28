@@ -511,25 +511,52 @@ main:has(> .popup-layer > .backdrop) {
   flex: none;
 }
 
-/* 悬停指示器对齐原生滑块的有效行程。 */
+/* 时间条按轨道、缓冲、已播放、段落、预览线和滑块依次绘制。 */
 .seek-rail,
 .seek-rail .tip {
   --preview: calc(var(--knob) / 2 + var(--preview-fraction) * (100% - var(--knob)));
 }
 .seek-rail {
-  --buffer-color: color-mix(in srgb, var(--fg) 24%, transparent);
   position: relative;
   flex: 1;
   min-width: 20px;
   display: flex;
   align-items: center;
 }
+.seek-buffer {
+  position: absolute;
+  inset: 0 calc(var(--knob) / 2);
+  pointer-events: none;
+  z-index: 1;
+}
+.seek-buffer > i {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  height: var(--section-height);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+}
+.seek-rail > input[type='range'] {
+  --thickness: var(--section-height);
+  isolation: auto;
+}
+.seek-rail > input[type='range']::after {
+  z-index: 1;
+}
+.seek-rail > input[type='range']::-webkit-slider-runnable-track {
+  z-index: 4;
+}
+@media (forced-colors: active) {
+  .seek-buffer { display: none; }
+}
 .seek-rail[data-hover]::before {
   content: '';
   position: absolute;
-  left: var(--preview);
-  translate: -50% 0;
-  width: 2px;
+  z-index: 3;
+  /* 在布局时居中，避免 translate 将奇数设备像素宽的线移到半像素上。 */
+  left: calc(var(--preview) - var(--preview-width) / 2);
+  width: var(--preview-width);
   height: 9px;
   opacity: .8;
   border-radius: 99px;

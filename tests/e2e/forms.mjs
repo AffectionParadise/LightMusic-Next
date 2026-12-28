@@ -275,6 +275,59 @@ async function testPickerPreview(w, picker, shot) {
   assert.equal(await picker.inputValue(), original)
 }
 
+// 用分离的缓冲区间检查圆角和间隙。夹具只覆盖当前渲染文档，离开时恢复浏览器的 TimeRanges。
+async function checkSeekRail(w, input) {
+  const restore = await input.evaluateHandle((el) => {
+    const media = HTMLMediaElement.prototype
+    const original = Object.getOwnPropertyDescriptor(media, 'buffered')
+    const total = Number(el.max)
+    const spans = [[0, 0.4], [0.52, 0.65], [0.76, 1.1]]
+    Object.defineProperty(media, 'buffered', {
+      configurable: true,
+      get: () => ({
+        length: spans.length,
+        start: (i) => spans[i][0] * total,
+        end: (i) => spans[i][1] * total
+      })
+    })
+    return () => Object.defineProperty(media, 'buffered', original)
+  })
+  try {
+    const box = await input.boundingBox()
+    const rail = input.locator('..')
+    const segments = rail.locator('.seek-buffer > i')
+    for (const fraction of [0.18, 0.68, 0.683, 0.69, 0.18]) {
+      const x = box.x + box.width * fraction
+      await w.mouse.move(x, box.y + box.height / 2)
+      await segments.nth(2).waitFor()
+      await rail.evaluate((el, x) => {
+        const line = getComputedStyle(el, '::before')
+        const width = parseFloat(line.width)
+        const fill = getComputedStyle(el.querySelector('input'), '::after')
+        if (Math.abs(width * devicePixelRatio - Math.round(2 * devicePixelRatio)) > 0.05 ||
+            line.translate !== 'none' || Number(line.zIndex) <= Number(fill.zIndex))
+          throw Error('Preview line must keep a whole device pixel width above the fill')
+        if (Math.abs(el.getBoundingClientRect().left + parseFloat(line.left) + width / 2 - x) > 1)
+          throw Error('Preview line left the pointer')
+      }, x)
+    }
+    const regions = await segments.evaluateAll((items) => items.map((item) => {
+      const track = item.parentElement.getBoundingClientRect()
+      const rect = item.getBoundingClientRect()
+      return [
+        Math.round(100 * (rect.x - track.x) / track.width),
+        Math.round(100 * (rect.right - track.x) / track.width),
+        parseFloat(getComputedStyle(item).borderRadius) >= rect.height / 2
+      ]
+    }))
+    assert.deepEqual(regions, [[0, 40, true], [52, 65, true], [76, 100, true]])
+  } finally {
+    await restore.evaluate((reset) => { reset() })
+    await restore.dispose()
+    await w.mouse.move(4, 4)
+  }
+}
+
 // 滑块是 Chromium 内部的伪元素。固定进度，避开悬停预览刻度，在真实值上方采样光晕。
 async function checkPlaybackThumb(w, input) {
   const revealed = () => input.evaluate((el) => getComputedStyle(el).getPropertyValue('--thumb-reveal').trim())
@@ -403,6 +456,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await shot('player')
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
+  await checkSeekRail(w, $('.seek-rail input:visible').first())
   await checkPlaybackThumb(w, $('.seek-rail input:visible').first())
   await checkPlaybackThumb(w, $('.volume input[type="range"]:visible').first())
   await $('.volume').first().hover()

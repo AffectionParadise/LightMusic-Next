@@ -7,7 +7,8 @@ import { Layer } from './Popups'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { duration, timestamp, type Command, type Prefs, type State } from '../../../shared/model'
 import { currentLine } from '../../../core/lyrics'
-import { rangePosition, rangeStyle } from './Inputs'
+import { rangePosition } from './Inputs'
+import { rangeStyle, snapToDevicePixel } from './rangeStyle'
 import { media, role } from '../audio/audio'
 
 type Drag = { session: number; time: number; pendingFrom?: number } | null
@@ -95,31 +96,22 @@ function SeekProgress({
       (en ? '. Shift + Left or Right to jump between starts.' : '。按 Shift 加左右方向键定位片段起点。')
   }, [parts, en])
   const ratio = (v: number) => Math.min(1, Math.max(0, v / (total || 1)))
-  const percent = (v: number) => 100 * ratio(v) + '%'
   const step = video ? p.videoSeek : p.seekStep
   const remaining = video ? p.videoRemaining : p.remaining
-  const buffered: string[] = []
+  const buffered = []
   if (role === 'main' && total > 0) {
     const ranges = media.buffered
     for (let i = 0; i < ranges.length; i++) {
-      const a = percent(ranges.start(i)),
-        b = percent(ranges.end(i))
-      buffered.push(
-        'linear-gradient(to right, transparent ' +
-          a +
-          ', var(--buffer-color) ' +
-          a +
-          ' ' +
-          b +
-          ', transparent ' +
-          b +
-          ')'
-      )
+      const start = ratio(ranges.start(i))
+      const end = ratio(ranges.end(i))
+      if (end > start) {
+        buffered.push(<i key={i} style={{ left: start * 100 + '%', width: (end - start) * 100 + '%' }} />)
+      }
     }
   }
   const bar = {
     ...rangeStyle(ratio(shown)),
-    '--buffered': buffered.join(',') || 'none',
+    '--preview-width': snapToDevicePixel(2) + 'px',
     '--preview-fraction': ratio(target ?? 0)
   } as CSSProperties
   function seek(v: number) {
@@ -206,6 +198,7 @@ function SeekProgress({
         />
       </small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !dragging && hover !== null) || undefined}>
+        <span className="seek-buffer" aria-hidden="true">{buffered}</span>
         {slots.layers}
         <input
           ref={input}

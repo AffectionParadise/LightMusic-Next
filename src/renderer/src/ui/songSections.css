@@ -34,21 +34,13 @@ main[data-immersive] .sidecontrols .seek-rail {
   --section-light: 0.54;
   --section-hot: 0.62;
 }
-.seek-rail .song-sections + input[type='range'] {
-  --thickness: var(--section-height);
-  isolation: auto;
-}
 .seek-rail[data-hover]:has(.song-sections)::before {
-  z-index: 2;
   box-shadow: 0 0 2px #14142450;
-}
-.seek-rail .song-sections + input[type='range']::-webkit-slider-runnable-track {
-  z-index: 3;
 }
 .song-sections {
   position: absolute;
   inset: 0 calc(var(--knob) / 2);
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
   user-select: none;
   /* 紧凑视图沿用同一 --value 驱动滑块平滑插值。 */
