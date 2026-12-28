@@ -50,6 +50,14 @@ test('公开反馈选择页、指南和源码包指向同一组表单', () => {
   })
 })
 
+test('音源表单在用户选择前不预判故障环节', () => {
+  const stage = parse('02-source.yml').body.find((field) => field.id === 'stage')
+  assert.equal(stage.type, 'dropdown')
+  assert.equal(stage.validations.required, true)
+  const { options, default: initial } = stage.attributes
+  assert.equal(options[initial], '其他或无法确定 · Other or unsure')
+})
+
 for (const [index, form] of forms.entries()) {
   test(files[index] + ' 字段、分类和必填项', () => {
     const inputs = form.body.filter((field) => field.type !== 'markdown')

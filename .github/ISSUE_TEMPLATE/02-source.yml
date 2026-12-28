@@ -39,7 +39,10 @@ body:
     id: stage
     attributes:
       label: 首次出错的环节 · First failing stage
+      description: 请选择最先出现异常的步骤。无法判断时保留默认项。
+      default: 0
       options:
+        - 其他或无法确定 · Other or unsure
         - 账号登录或扩展导入 · Sign-in or import
         - 搜索与热搜 · Search
         - 推荐、榜单与目录详情 · Discovery and details
@@ -47,7 +50,6 @@ body:
         - 换源与音质升级 · Fallback or upgrade
         - 下载、暂停与续传 · Download or resume
         - 文件、标签与歌词写入 · File or metadata
-        - 其他或无法确定 · Other or unsure
     validations:
       required: true
   - type: textarea
