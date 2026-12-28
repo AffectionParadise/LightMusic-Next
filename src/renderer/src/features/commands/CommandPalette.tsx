@@ -1,3 +1,4 @@
+import { useCommandUsage } from './useCommandUsage'
 import { ListViewport } from '../../ui/ListViewport'
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
@@ -6,7 +7,6 @@ import { Icon } from '../../ui/Controls'
 import { ListEnd } from '../../ui/LazyTail'
 import { useResultSelection } from '../../lib/Interactions'
 import {
-  commandIds,
   commandGroups,
   commandKey,
   groups,
@@ -25,7 +25,6 @@ import { englishCommand, loadPhonetics, parseQuery } from './commandQuery'
 import { playerCommands, type Action, type PaletteContext } from './playerCommands'
 import './commands.css'
 
-const storageKey = 'lightmusic.commands.v1'
 const queueBatch = 60
 // 结果标题和无障碍名称保留完整分类名。
 const shortNames: Partial<Record<CommandGroup, string>> = {
@@ -36,23 +35,6 @@ const shortNames: Partial<Record<CommandGroup, string>> = {
   tools: 'Tools',
   settings: 'Settings'
 }
-type Usage = { pinned: string[]; recent: string[]; frequency: Record<string, number> }
-function loadUsage(): Usage {
-  const ids = (value: unknown) =>
-    Array.isArray(value) ? [...new Set(value.filter((x): x is string => commandIds.includes(x)))] : []
-  try {
-    const data = JSON.parse(localStorage.getItem(storageKey) || '{}')
-    const frequency: Record<string, number> = {}
-    for (const id of commandIds) {
-      const value = data.frequency?.[id]
-      if (Number.isSafeInteger(value) && value > 0) frequency[id] = value
-    }
-    return { pinned: ids(data.pinned), recent: ids(data.recent).slice(0, 5), frequency }
-  } catch {
-    return { pinned: [], recent: [], frequency: {} }
-  }
-}
-
 function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: () => void; initial: string; chosen?: (id:string,title:string)=>void }) {
   const { s, en, send } = ctx
   const tr = (zh: string, english: string) => (en ? english : zh)
@@ -72,7 +54,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
       mounted = false
     }
   }, [])
-  const [usage, update] = useState(loadUsage)
+  const { usage, togglePin, record } = useCommandUsage()
   const { selection, cursor, select, pointerProps, hovered, clearPreview } = useResultSelection()
   const [limit, extend] = useState(queueBatch)
   const parsed = parseQuery(input)
@@ -101,15 +83,6 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
     extend(queueBatch)
     if (results.current) results.current.scrollTop = 0
     field.current?.focus()
-  }
-  function save(value: Usage) {
-    update(value)
-    // 仅持久化命令编号，保护搜索、参数及曲目信息。
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(value))
-    } catch {
-      // 只读资料下仍允许在本次会话使用面板。
-    }
   }
   const filter = useMemo(() => parseQueue(queue ? text : ''), [queue, text])
   const [category, showGroup] = useState<CommandGroup | undefined>(() =>
@@ -231,8 +204,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
 
   function pin() {
     if (!pinnable) return
-    const ids = pinned ? usage.pinned.filter((x) => x !== current.id) : [current.id, ...usage.pinned]
-    save({ ...usage, pinned: ids })
+    togglePin(current.id)
     if (home) select(0)
     field.current?.focus()
   }
@@ -252,11 +224,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
           ? id
           : item.id
       if (!initial && !queue && !transient(used)) chosen?.(used, en ? item.en : item.zh)
-      if (!transient(used)) save({
-        ...usage,
-        frequency: { ...usage.frequency, [used]: (usage.frequency[used] || 0) + 1 },
-        recent: [used, ...usage.recent.filter((x) => x !== used)].slice(0, 5)
-      })
+      if (!transient(used)) record(used)
       if (queue && !batch && s.prefs.queueKeepOpen) field.current?.focus()
       else close()
     }

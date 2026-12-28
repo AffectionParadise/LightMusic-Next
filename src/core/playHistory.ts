@@ -1,74 +1,22 @@
 import { type Local, type State, type Track } from '../shared/model'
 import { catalogueLabels } from '../shared/trackCredits'
-import { historyAccounts, ownerKey, publicPlay, recentView, restoreRecent, visiblePlay,
-  type RecentPlay, type StoredPlay } from './historyAccounts'
+import {
+  historyAccounts,
+  publicPlay,
+  recentView,
+  restoreRecent,
+  visiblePlay,
+  type RecentPlay
+} from './historyAccounts'
 import { recordHistory, type HistoryEnd, type HistoryPage } from '../shared/playHistory'
-import { bounds, dayMs, localDay, yearQuery } from './listeningRange'
+import { bounds, localDay, yearQuery } from './listeningRange'
 import { ListeningLog } from './listening'
 import { listeningDetails, playStatistics } from './listeningDetails'
 import { libraryStatistics } from './listeningLibrary'
 import type { HistoryScope } from '../shared/playHistory'
 import type { Query } from './listeningRange'
-
-type Row = StoredPlay
-const number = (v: unknown, max = Number.MAX_SAFE_INTEGER) =>
-  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : 0
-const text = (v: unknown, max = 512) => (typeof v === 'string' ? v.slice(0, max) : '')
-const reasons: HistoryEnd[] = ['ended', 'changed', 'failed', 'interrupted', 'stopped']
+import { type Row, historyNumber, restoreHistoryRecord } from './historyRecord'
 const pageSize = 1000
-
-function restore(raw: unknown): Row | undefined {
-  if (!raw || typeof raw !== 'object') return
-  const r = raw as Row
-  if (
-    !text(r.id) ||
-    (r.owner !== undefined && (!ownerKey(r.owner) || !text(r.source, 80))) ||
-    !Number.isSafeInteger(r.started) ||
-    !number(r.started, 8640000000000000) ||
-    !/^e[0-9]{1,15}$/.test(text(r.key))
-  )
-    return
-  const slots: Record<number, number> = {}
-  let remaining = number(r.ms)
-  if (r.slots && typeof r.slots === 'object')
-    for (const [k, v] of Object.entries(r.slots)) {
-      if (
-        Number.isInteger(+k) &&
-        +k >= 0 &&
-        +k < 400000 &&
-        Number.isSafeInteger(v) &&
-        number(v, dayMs) &&
-        v <= remaining
-      ) {
-        slots[+k] = v
-        remaining -= v
-      }
-    }
-  return {
-    key: r.key,
-    id: text(r.id),
-    title: text(r.title),
-    artist: text(r.artist),
-    album: text(r.album),
-    source: text(r.source, 80),
-    owner: ownerKey(r.owner),
-    list: text(r.list) || undefined,
-    origin: text(r.origin, 180) || undefined,
-    quality: text(r.quality, 100) || undefined,
-    video: r.video === true,
-    podcast: r.podcast === true,
-    started: r.started,
-    updated: Math.max(r.started, number(r.updated, 8640000000000000)),
-    duration: number(r.duration),
-    start: r.start === 0 || number(r.start) ? r.start : undefined,
-    position: number(r.position),
-    ms: number(r.ms),
-    covered: number(r.covered),
-    end: reasons.includes(r.end) ? r.end : 'interrupted',
-    resume: ['finished', 'reset', 'hidden'].includes(r.resume || '') ? r.resume : undefined,
-    slots
-  }
-}
 
 // 与曲库一同保存，防止写入中断造成事件与报告增量不一致，时钟更新时不广播日志。
 export class PlayHistory {
@@ -166,7 +114,7 @@ export class PlayHistory {
     const known = new Set<string>()
     if (Array.isArray(raw))
       for (const value of raw) {
-        const row = restore(value)
+        const row = restoreHistoryRecord(value)
         if (!row || known.has(row.key)) continue
         known.add(row.key)
         this.events.push(row)
@@ -220,7 +168,7 @@ export class PlayHistory {
     if (!offset && this.state.prefs.rememberLongMedia)
       for (const id of this.oldPositions) {
         const t = data[id]
-        const p = number(t?.playbackNotes?.position)
+        const p = historyNumber(t?.playbackNotes?.position)
         if (p && t.duration >= 600) positions[id] = p
       }
     return {
@@ -305,7 +253,7 @@ export class PlayHistory {
     this.session = s.session
     if (!recordHistory(s)) return
     if (this.lastPrune !== localDay(new Date(now))) this.prune(now)
-    const start = number(s.time)
+    const start = historyNumber(s.time)
     this.active = {
       key: 'e' + ++this.sequence,
       id: t.id,
@@ -340,7 +288,7 @@ export class PlayHistory {
     const s = this.state
     if (!this.active || this.session !== s.session || !recordHistory(s)) return false
     this.active.duration = s.duration || this.active.duration
-    this.active.position = number(position)
+    this.active.position = historyNumber(position)
     this.active.quality = s.actualQuality || this.active.quality
     const { id } = this.active
     const previous = this.log.credit(id)

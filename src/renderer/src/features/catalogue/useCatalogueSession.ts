@@ -1,3 +1,4 @@
+import { restoreResultFocus, captureResultFocus } from './resultFocus'
 import { sectionNames } from './sectionNames'
 import { restoredBatches, useBrowsePosition } from '../../ui/useBrowsePosition'
 import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
@@ -23,30 +24,6 @@ import { isLookup } from '../../../../shared/lookup'
 import { artistSection, filterChoices, profileIdentity, type Result, type StationProps } from './catalogueResult'
 import { useCatalogueTracks } from './useCatalogueTracks'
 import { appendCatalogue } from './appendCatalogue'
-
-const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
-function restoreResultFocus(node: HTMLDivElement, r: Result) {
-  const point = r.focused
-  const row = point && node.querySelector<HTMLElement>('[data-result-id="' + CSS.escape(point.key) + '"]')
-  if (point && row) {
-    node.scrollTop += row.getBoundingClientRect().top - node.getBoundingClientRect().top - point.offset
-    const target = row.querySelectorAll<HTMLElement>(focusTargets)[point.part] ?? row
-    target.focus({ preventScroll: true })
-    return
-  }
-  if (point && r.kind === 'saved') {
-    const entries = node.querySelectorAll<HTMLElement>('[data-favorite-key]')
-    const neighbor = entries[Math.min(point.index, entries.length - 1)]
-    const fallback =
-      neighbor?.querySelector<HTMLElement>(focusTargets) ??
-      document.querySelector<HTMLElement>('.favorite-tabs [aria-current]')
-    fallback?.focus({ preventScroll: true })
-    fallback?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-    return
-  }
-  if (r.focusAt != null && r.focusAt >= 0)
-    node.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({ preventScroll: true })
-}
 
 export type CatalogueSession = ReturnType<typeof useCatalogueSession>
 
@@ -91,17 +68,7 @@ export function useCatalogueSession(props: StationProps) {
     // 离开时短批次可能仍在补齐。恢复时按可见尾部续载，避免重发中断请求。
     const deferFill = !saved && !history.current.length && (!request || !!result.ended)
     result = { ...result, selection, rangeStart: anchor.current, deferFill }
-    const active = document.activeElement
-    const row = active?.closest<HTMLElement>('[data-result-id]')
-    const y = view.current?.scrollTop || 0
-    const focusAt = Array.from(view.current?.querySelectorAll(focusTargets) ?? []).findIndex(el => el === active)
-    if (!row || !view.current?.contains(row)) return { ...result, filter, y, focusAt, focused: undefined }
-    return { ...result, filter, y, focusAt, focused: {
-      key: row.dataset.resultId!,
-      index: Array.from(view.current.querySelectorAll('[data-result-id]')).indexOf(row),
-      part: Array.from(row.querySelectorAll(focusTargets)).findIndex(el => el === active),
-      offset: row.getBoundingClientRect().top - view.current.getBoundingClientRect().top
-    }}
+    return { ...result, filter, ...captureResultFocus(view.current) }
   }
   const restoring = useRef<Result | undefined>(undefined)
   function restorePage(page: Result) {

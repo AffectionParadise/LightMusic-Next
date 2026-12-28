@@ -1,68 +1,14 @@
 import { cardText } from '../../integrations/accountCards'
-import {
-  accountAvatar,
-  cardImage,
-  recentTracks,
-  identity,
-  type AccountClient,
-  type ProviderAccount,
-  type Subscription
-} from '../../integrations/sourceAccount'
-import { ncWeapi, ncEapi } from '../../integrations/neteaseApi'
+import { accountAvatar, cardImage, recentTracks, identity, type ProviderAccount } from '../../integrations/sourceAccount'
+import { ncEapi } from '../../integrations/neteaseApi'
 import { recommendedRadios } from '../../catalogue/neteaseCounts'
 import { obj, rowsOf } from '../../media/remote'
-import { decode, playlistTracks } from './search'
+import { playlistTracks } from './search'
 import { NotAvailable } from '../../media/mediaPolicy'
 import { restrictionHint, hasPlaybackBlock } from '../../../shared/access'
 import { ncCommentPrefixes } from '../../../shared/comments'
 import { valid, size, cards, songs, recommendedMvs } from './accountCards'
-
-function call(
-  client: AccountClient,
-  path: Parameters<typeof ncWeapi>[0],
-  params: Parameters<typeof ncWeapi>[1] = {}
-) {
-  return ncWeapi(path, params, client.signal, client)
-}
-
-async function likes(client: AccountClient, user: { id: string }) {
-  const { ids } = await call(client, 'song/like/get', { uid: user.id })
-  if (!Array.isArray(ids) || !ids.every(valid) || ids.length > 50000) throw Error('invalid')
-  return [...new Set(ids.map(String))]
-}
-async function resolve(client: AccountClient, ids: string[]) {
-  if (ids.length > size || !ids.every(valid)) throw Error('invalid')
-  if (!ids.length) return []
-  const data = await call(client, 'v3/song/detail', { c: JSON.stringify(ids.map((id) => ({ id }))) })
-  if (!Array.isArray(data.songs)) throw Error('invalid')
-  const byId = new Map(rowsOf(data.songs).map((row) => [String(row.id), row]))
-  return decode({ result: { songs: ids.filter((id) => byId.has(id)).map((id) => byId.get(id)) } })
-}
-
-const savedPaths = {
-  albums: 'album/sublist',
-  artists: 'artist/sublist',
-  videos: 'cloudvideo/allvideo/sublist',
-  radios: 'djradio/get/subed'
-} as const
-async function saved(client: AccountClient, kind: Subscription['kind'], offset: number) {
-  const data = await call(client, savedPaths[kind], { offset, limit: size, total: true })
-  return cards(kind === 'radios' ? data.djRadios : data.data, data, offset, false, kind)
-}
-async function hasSaved(client: AccountClient, target: Subscription) {
-  for (let page = 0; page < 10; page++) {
-    const result = await saved(client, target.kind, page * size)
-    if (
-      result.items.some(
-        (item) => 'target' in item && item.target?.id === target.id && !!item.target.clip === !!target.clip
-      )
-    )
-      return true
-    if (result.missing) throw Error('uncertain')
-    if (!result.more) return false
-  }
-  throw Error('limit')
-}
+import { call, likes, resolve, saved, hasSaved } from './accountLookup'
 const historyCursors = new WeakMap<AbortSignal, Map<number, number>>()
 const cursors = {
   newSongs: new WeakMap<AbortSignal, Map<number, number>>(),

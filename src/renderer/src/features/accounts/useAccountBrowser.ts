@@ -1,7 +1,8 @@
+import { useMemberCooldown } from './useMemberCooldown'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
-import { accountItemLimit, kugouMemberCooldownMs } from '../../../../shared/sourceAccounts'
+import { accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
   PersonalLink,
@@ -66,14 +67,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   const [checking, checkRow] = useState<string>()
   const [writing, lock] = useState(false)
   const [paused, pause] = useState(false)
-  const [retryAt, restrict] = useState(0)
-  const restricted = retryAt > 0
-  useEffect(() => {
-    if (!retryAt) return
-    // 多处触发同一冷却时保留原截止时间。
-    const timer = setTimeout(() => restrict(0), Math.max(0, retryAt - Date.now()))
-    return () => clearTimeout(timer)
-  }, [retryAt])
+  const { restricted, restrict, clearRestriction } = useMemberCooldown()
   const [blocked, block] = useState(false)
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
@@ -280,7 +274,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         }
         if (append) pause(true)
         if (result.error === 'listRestricted') {
-          restrict(result.memberRestriction?.retryAt ?? Date.now() + kugouMemberCooldownMs)
+          restrict(result.memberRestriction?.retryAt)
           block(true)
         }
         if (result.error === 'uncertain' || result.error === 'unchanged') requireCheck(true)
@@ -364,7 +358,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
           show(accountError('network', en))
           return
         }
-        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) restrict(0)
+        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) clearRestriction()
         move({ feed: q.feed, list: q.list, page: q.page, variant: q.variant })
         pause(false)
         const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
@@ -374,7 +368,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         set(next)
       }
       if (q.op === 'preview') {
-        restrict(0)
+        clearRestriction()
         requireCheck(false)
         preview(result.preview)
         view.current?.scrollTo(0, 0)
@@ -594,7 +588,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         if (generation !== request.current || !currentSession(a)) return
         if (result.error || typeof result.liked !== 'boolean') {
           if (result.error === 'listRestricted')
-            restrict(result.memberRestriction?.retryAt ?? Date.now() + kugouMemberCooldownMs)
+            restrict(result.memberRestriction?.retryAt)
           show(accountError(result.error ?? 'unavailable', en, result.memberRestriction))
           return
         }

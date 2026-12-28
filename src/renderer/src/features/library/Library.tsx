@@ -1,3 +1,4 @@
+import { PlaylistActions, usePlaylistSources } from './PlaylistActions'
 import type { LibraryControls, ListControls } from '../../ui/listControls'
 import { useListViewport } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
@@ -19,13 +20,12 @@ import { defaultHistory, historyDrillFilter } from '../../../../core/historyView
 import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { useReportExit } from '../annual/annualMotion'
-import { DownloadAll } from '../tracks/DownloadAll'
 import { ChevronRight, Search, Disc3 } from 'lucide-react'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, useImperativeHandle, type Ref } from 'react'
 import { DownloadList, DownloadActions } from './DownloadList'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
-import { Choice, Layer, Submenu } from '../../ui/Popups'
+import { Layer } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import type { VisitCredit } from '../../../../shared/trackCredits'
 import { active, entityKey, type Track } from '../../../../shared/model'
@@ -34,7 +34,7 @@ import { AccountNavigation, useAccountNavigation } from '../accounts/AccountNavi
 import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { SearchPanel, type CatalogueRequest } from '../catalogue/SearchPanel'
-import { canAttemptPlayback as canPlay, channels } from '../../../../shared/sources'
+import { canAttemptPlayback as canPlay } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
 import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
@@ -48,7 +48,7 @@ import { FavoriteTabs, FavoriteTools, FavoriteResults, FavoriteEmpty, useFavorit
 import { trackKey } from '../../../../core/favorites'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useLibraryRows } from './useLibraryRows'
-import { LibrarySidebar, libraryNavigation, PlaylistFiles } from './LibrarySidebar'
+import { LibrarySidebar, libraryNavigation } from './LibrarySidebar'
 import { LibraryTrackList } from './LibraryTrackList'
 import { LibraryTrackMenu } from './LibraryTrackMenu'
 import { LibraryToolbar } from './LibraryToolbar'
@@ -140,19 +140,8 @@ export function Library({
   const tabs = s.prefs
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
-  const [laterView, setLaterView] = useState('')
-  const sources = useMemo(() => {
-    const counts = new Map<string, number>()
-    if (list?.id === 'scratchpad') for (const id of list.ids) {
-      const key = s.tracks[id]?.source || 'local'
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [list, s.tracks])
-  const laterSource = sources.has(laterView) ? laterView : ''
-  const sourceName = (key: string) => !key ? cn('全部来源', 'All sources') :
-    key === 'local' ? cn('本地音乐', 'Local music') :
-      Object.hasOwn(channels, key) ? channels[key as keyof typeof channels] : key
+  const sourceFilter = usePlaylistSources(list, s, en)
+  const { laterSource, sourceName } = sourceFilter
   const listHeading = laterSource ? title + ' · ' + sourceName(laterSource) : title
   const queueApi=useRef<ListControls>(null)
   const queue = page === 'queue',
@@ -178,57 +167,14 @@ export function Library({
   }
   function playlistActions(nested = false) {
     return (
-      <>
-        {!!sources.size && (
-          <Submenu icon="listFilter" label={cn('按来源查看', 'View by source')}>
-            {([['', list!.ids.length], ...sources] as [string, number][]).map(([key, count]) =>
-              <Choice key={key} icon="listFilter" active={laterSource === key} click={() => {
-                setLaterView(key)
-                choose([])
-                context(null)
-                anchor.current = 0
-                scroll.current?.scrollTo(0, 0)
-              }}>
-                {sourceName(key)} · {count}
-              </Choice>
-            )}
-          </Submenu>
-        )}
-        {!nested && list && (
-          <DownloadAll en={en} send={send} name={title || list.title}
-            getIds={() => laterSource ? tracks.map(({ t }) => t.id) : list.ids}
-            enabled={() => laterSource ? tracks.some(({ t }) => !!t.source) : list.ids.some(id => !!s.tracks[id]?.source)} />
-        )}
-        {!nested && list && <PlaylistFiles s={s} en={en} send={send} id={list.id} count={list.ids.length} />}
-        <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
-          {cn('保存当前排序', 'Save current order')}
-        </Choice>
-        <Choice icon="reverse" disabled={scoped || !!laterSource} click={() => editList('reverse')}>
-          {cn('倒序', 'Reverse')}
-        </Choice>
-        <hr />
-        <Choice icon="deduplicate" disabled={scoped || !!laterSource} click={() => editList('dedupe')}>
-          {cn('移除重复项', 'Remove duplicates')}
-        </Choice>
-        <Choice
-          icon="reloadTags"
-          disabled={!tracks.some(({ t }) => !t.source)}
-          click={() => send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })}
-        >
-          {cn('重新读取标签', 'Reload tags')}
-        </Choice>
-        <Choice
-          icon="missingFile"
-          disabled={!hasMissing}
-          click={() => choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))}
-        >
-          {cn('选中失效文件', 'Select missing files')}
-        </Choice>
-        <hr />
-        <Choice icon="playlistEmpty" danger disabled={scoped || !!laterSource} click={() => editList('clear')}>
-          {cn('清空歌单', 'Clear playlist')}
-        </Choice>
-      </>
+      <PlaylistActions s={s} en={en} send={send} list={list} title={title} rows={rows}
+        filter={sourceFilter} nested={nested} onSource={key => {
+          sourceFilter.setLaterView(key)
+          choose([])
+          context(null)
+          anchor.current = 0
+          scroll.current?.scrollTo(0, 0)
+        }} />
     )
   }
   const [origin,setOrigin] = useState<Origin>()
@@ -368,7 +314,7 @@ export function Library({
     lookup, viewport, playingPage, visitCredit
   })
   const {
-    tracks, scoped, canEditList, hasMissing, v, anchor, choose, chosen, menu, context, ids,
+    tracks, scoped, canEditList, v, anchor, choose, chosen, menu, context, ids,
     available, play, clearSelection, locate, editList, action, selectAll, invert
   } = rows
   const { a, b, density, width } = music.layout
