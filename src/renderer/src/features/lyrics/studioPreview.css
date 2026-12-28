@@ -1,0 +1,124 @@
+.fx-screen {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  flex: 1;
+  background:
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 75%),
+    radial-gradient(ellipse at 0% 100%, #8972da2e, transparent 70%), var(--base);
+}
+.fx-screen .words {
+  position: absolute;
+  inset: 0;
+}
+/* 普通歌词沿用播放页的字号、文字起点和留白。预览滚动到边界时不带动弹窗。 */
+.fx-screen .lyric-scroll {
+  overscroll-behavior: contain;
+}
+.fx-screen .folia {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+.fx-sample {
+  border-top: 1px solid var(--line);
+  padding: 11px 16px;
+  gap: 12px;
+  font-size: 13px;
+}
+.fx-sample .fx-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.fx-sample > span {
+  flex: 1;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-sample small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.fx-sample small::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fx-sample[data-running='true'] small::before {
+  background: var(--accent);
+}
+.fx-finder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 12px 2px;
+}
+.fx-finder .clear-field {
+  min-width: 0;
+  flex: 1;
+}
+.fx-finder .clear-field input {
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+.fx-finder > button {
+  height: 32px;
+  min-width: 58px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.fx-finder > .fx-return {
+  min-width: 32px;
+  width: 32px;
+  padding: 0;
+}
+.fx-finder > .fx-return:disabled {
+  opacity: .45;
+}
+.fx-finder > button:enabled {
+  color: var(--fg);
+  background: var(--hover);
+}
+.fx-finder > button:enabled:hover {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fx-parameters {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+.fx-parameters iframe {
+  flex: 1;
+  min-height: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+}
+.fx-parameters iframe:not([data-ready]) {
+  visibility: hidden;
+}
+.fx-parameters > small {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}

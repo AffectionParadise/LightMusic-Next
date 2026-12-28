@@ -1,8 +1,17 @@
+import { hintTitles } from './hintTitles'
 import { useCallback, useId, useLayoutEffect, useRef } from 'react'
 import { parseHintRegions } from '../../../shared/hintRegions'
 import { numberDraftForm, validationHint } from './ValidatedForm'
 import './tooltip.css'
-import { type Trigger, blocked, actions, hoveredTrigger, accessibleName, openMenu, content, triggers, pressTargets } from './hintContent'
+import {
+  type Trigger,
+  blocked,
+  hoveredTrigger,
+  openMenu,
+  content,
+  triggers,
+  pressTargets
+} from './hintContent'
 import { type Viewport, viewport, position, inView } from './hintLayout'
 
 /** 即使提示关闭也为图标按钮保留永久无障碍名称。 */
@@ -142,32 +151,7 @@ function connect(tip: HTMLDivElement) {
     tip.hidePopover()
     tip.hidden = true
   }
-  const importedLabels = new WeakMap<Trigger, string>()
-  function adopt(node: Trigger, text: string) {
-    const previous = importedLabels.get(node)
-    // 不得覆盖应用显式提供的标签或提示。
-    if (node.dataset.tip === previous) {
-      if (text) node.dataset.tip = text
-      else delete node.dataset.tip
-    }
-    if (
-      node.matches(actions) &&
-      !node.textContent?.trim() &&
-      !node.hasAttribute('aria-labelledby') &&
-      (node.getAttribute('aria-label') ?? undefined) === previous
-    ) {
-      if (text) node.setAttribute('aria-label', text)
-      else node.removeAttribute('aria-label')
-    }
-    if (text) importedLabels.set(node, text)
-    else importedLabels.delete(node)
-  }
-  function migrateTitle(node: Trigger) {
-    const text = node.getAttribute('title')
-    if (text === null) return
-    node.removeAttribute('title')
-    adopt(node, text.trim())
-  }
+  const { migrateTitle, migrateSvg, disconnectTitles } = hintTitles(document, resumeHint)
   function resumeHint(target: Trigger) {
     if (owner || blockedAt) return
     if (target.matches(':focus-visible')) schedule(target, false)
@@ -175,45 +159,6 @@ function connect(tip: HTMLDivElement) {
       const hit = document.elementFromPoint(x, y)
       if (hit && target.contains(hit)) schedule(hit, true)
     }
-  }
-  // 指针停止后图标才可能加载完成。仅观察当前操作或图形的插入，以及其标题文字变化。
-  const svgTitles = new MutationObserver((records) => {
-    for (const { target, addedNodes } of records) {
-      const title = target instanceof Element ? target : target.parentElement
-      if (title instanceof window.SVGTitleElement) {
-        if (title.isConnected) adoptSvgTitle(title, true)
-        continue
-      }
-      for (const node of addedNodes) {
-        if (!(node instanceof Element) || !node.isConnected) continue
-        if (node instanceof window.SVGTitleElement) adoptSvgTitle(node, true)
-        else for (const child of node.querySelectorAll('title'))
-          if (child instanceof window.SVGTitleElement) adoptSvgTitle(child, true)
-      }
-    }
-  })
-  function adoptSvgTitle(title: SVGTitleElement, late = false) {
-    svgTitles.observe(title, { childList: true, characterData: true, subtree: true })
-    const parent = title.parentElement
-    const text = title.textContent?.trim()
-    if (!(parent instanceof window.SVGElement) || !text) return
-    // 为管理节点生命周期的渲染器和编号引用保留节点。
-    title.textContent = ''
-    if (title.id) title.setAttribute('aria-label', text)
-    const button = parent.closest<Trigger>(actions)
-    const target = parent.localName === 'svg' && button ? button : parent
-    adopt(target, text)
-    if (target === parent && !parent.hasAttribute('aria-hidden') && !accessibleName(parent))
-      parent.setAttribute('aria-label', text)
-    if (late) resumeHint(target)
-  }
-  function migrateSvg(source: Element) {
-    // 图标可忽略指针事件，键盘焦点也落在操作控件上。
-    const graphic = source.closest(actions) ?? source.closest('svg')
-    if (!graphic) return
-    for (const title of graphic.querySelectorAll('title'))
-      if (title instanceof window.SVGTitleElement) adoptSvgTitle(title)
-    svgTitles.observe(graphic, { childList: true, subtree: true })
   }
   function update() {
     if (owner) migrateTitle(owner)
@@ -329,7 +274,7 @@ function connect(tip: HTMLDivElement) {
     if (!(source instanceof Element)) return hide()
     // 渲染器可能在插入节点前就设置标题属性。
     if (event.type !== 'pointermove') {
-      svgTitles.disconnect()
+      disconnectTitles()
       migrateSvg(source)
       for (
         let node = source.closest<Trigger>('[title]');
@@ -480,7 +425,7 @@ function connect(tip: HTMLDivElement) {
     unsubscribe?.()
     layout.disconnect()
     titles.disconnect()
-    svgTitles.disconnect()
+    disconnectTitles()
     clearPress()
     controller.abort()
     reset()

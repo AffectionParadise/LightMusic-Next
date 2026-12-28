@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { checkSlide } from '../helpers/slide-mark.mjs'
+import { checkSlide, checkSlideEdge } from '../helpers/slide-mark.mjs'
 
 const root = mkdtempDisposableSync(join(tmpdir(), 'lm-page-tabs-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/page-tabs')
@@ -248,11 +248,15 @@ try {
         for (const t of next) t.currentTime = 0
         const restart = left()
         for (const t of next) t.finish()
-        return { origin, mid, restart, end: left(), expected: destination.offsetLeft }
+        return {
+          origin, mid, restart,
+          end: mark.getBoundingClientRect().left,
+          expected: destination.getBoundingClientRect().left
+        }
       })
       assert.notEqual(interrupted.mid, interrupted.origin)
       assert.ok(Math.abs(interrupted.restart - interrupted.mid) < 1, JSON.stringify(interrupted))
-      assert.equal(interrupted.end, interrupted.expected)
+      checkSlideEdge(interrupted.end, interrupted.expected)
       await w.emulateMedia({ reducedMotion: 'reduce' })
       await checkSlide(nav, 'button:first-of-type', { animated: false })
       await w.emulateMedia({ reducedMotion: 'no-preference' })

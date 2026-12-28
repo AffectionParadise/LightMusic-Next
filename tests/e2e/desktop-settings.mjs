@@ -343,9 +343,16 @@ try {
   }
   await patch({ uiZoomEnabled: false, hideFullscreenButton: false })
   await page.keyboard.press('F11')
-  await until(async () => (await native()).fullscreen && (await read()).windowing.fullscreen)
+  // 主进程的窗口快照可能早于渲染器提交，Esc 由当前界面的全屏状态决定。
+  // 在原有等待预算内同时核对原生窗口、应用状态和用户看见的切换按钮。
+  async function fullscreen(active) {
+    const icon = active ? 'toggleFullscreen' : 'fullscreen'
+    return (await native()).fullscreen === active && (await read()).windowing.fullscreen === active &&
+      page.locator('header [data-icon="' + icon + '"]').first().isVisible()
+  }
+  await until(() => fullscreen(true))
   await page.keyboard.press('Escape')
-  await until(async () => !(await native()).fullscreen)
+  await until(() => fullscreen(false))
   if ((await read()).windowing.tray) {
     await patch({ minimizeToTray: true })
     await send({ type: 'min' })

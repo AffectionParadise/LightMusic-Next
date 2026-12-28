@@ -1,5 +1,7 @@
 import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
+import { globSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 import { stableHintWindow } from './tooltip-displays.mjs'
 
@@ -702,7 +704,11 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
     await $('.search-type select').selectOption(kind)
     Object.assign(icons, await readIcons())
   }
-  assert.equal(new Set(Object.values(icons)).size, 20)
+  // 按本次构建实际存在的音源清单逐一核对，既要发现漏项，也要发现重复图标。
+  const providers = globSync('*/manifest.ts', { cwd: 'src/services/sources' })
+    .map(file => basename(dirname(file)).toUpperCase())
+  assert.deepEqual(Object.keys(icons).sort(), ['ALL', ...providers].sort())
+  assert.equal(new Set(Object.values(icons)).size, providers.length + 1)
   for (const [id, icon] of Object.entries(icons)) assert.match(icon, /^url\(/, id)
   await w.keyboard.press('Escape')
   await $('.source-picker select').selectOption('NC')
