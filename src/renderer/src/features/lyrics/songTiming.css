@@ -1,0 +1,43 @@
+.fx-finder > .fx-track-clock {
+  min-width: 32px;
+  padding: 0;
+}
+.fx-finder > .fx-track-clock:is([aria-expanded=true], [data-adjusted]) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.fx-finder:has(.fx-track-adjust) > :not(.fx-track-adjust, .fx-track-clock) {
+  display: none;
+}
+.fx-track-adjust {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  animation: fx-track-in var(--disclosure-time) var(--ease-out);
+}
+.fx-track-adjust .offset-ruler {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+.fx-track-adjust .offset-ruler span {
+  top: 0;
+}
+.fx-track-adjust .offset-ruler::after {
+  top: 16px;
+}
+.fx-track-adjust > button {
+  min-width: 7.5em;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.fx-track-adjust > button:enabled:hover {
+  background: var(--hover);
+}
+@keyframes fx-track-in {
+  from { opacity: 0 }
+}

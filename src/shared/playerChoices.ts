@@ -1,3 +1,4 @@
+import { validLyricCalibration, type LyricCalibration } from './normalLyricTiming'
 import { validLyricSegmentStore } from './lyricSegmentation'
 import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiModel, validFoliaAiProvider } from './foliaAi'
 
@@ -67,6 +68,7 @@ export const playerChoices = {
   songThemeMode: 'off',
   songThemes: {} as Record<string, string>,
   lyricSegments: {} as import('./lyricSegmentation').LyricSegmentStore,
+  normalLyricOffsets: {} as LyricCalibration,
   foliaAiEndpoint: '',
   foliaAiModel: '',
   foliaAiEnabled: false,
@@ -224,6 +226,8 @@ export function validPlayerChoice(key: string, value: unknown) {
       return ['off', 'manual', 'auto', 'custom'].includes(String(value))
     case 'songThemes':
       return validBindings(value)
+    case 'normalLyricOffsets':
+      return validLyricCalibration(value)
     case 'lyricSegments':
       return validLyricSegmentStore(value)
     case 'foliaAiEndpoint':

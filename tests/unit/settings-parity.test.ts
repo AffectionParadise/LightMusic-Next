@@ -22,6 +22,7 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  normalLyricOffsets: { '01020304-aabbccdd': 250, '10203040-bbccddee': -125 },
   lyricSegments: { sample: [{ startMs: 0, textDigest: '11223344', occurrence: 0, voice: 'lead', source: 'manual', cuts: [1] }] },
   foliaAiEndpoint: 'https://example.com/' + 'a'.repeat(492),
   foliaAiModel: 'sample',

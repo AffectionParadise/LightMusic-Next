@@ -14,6 +14,7 @@ import { ClearField } from '../../ui/Inputs'
 import { ColorPicker } from '../../ui/ColorPicker'
 import { useLayerClosing } from '../../ui/Popups'
 import { watchReaderCover } from './readerCover'
+import { SongTiming, useTimingDraft } from './SongTiming'
 import './studio.css'
 import { type Props, Preview } from './EffectPreview'
 
@@ -24,6 +25,7 @@ export function EffectStudio(props: Props) {
   const name = mode === 'normal' ? cn('普通歌词参数', 'Normal lyrics') : en ? style?.en : style?.zh
   const p = s.prefs
   const motion = useMotion(p)
+  const timing = useTimingDraft(s, mode === 'normal')
   const closing = useLayerClosing()
   const workspace = useRef<HTMLDivElement>(null)
   // 即使面板和字形边界不变，跨进程快照也会克隆设置。重新绑定会暴露并重绘整个阅读器。
@@ -46,7 +48,14 @@ export function EffectStudio(props: Props) {
   const [query, find] = useState('')
   const [canReturn, allowReturn] = useState(false)
   const [hit, locate] = useState({ index: 0, count: 0 })
-  const finder = () => workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
+  const finder = () => {
+    const field = workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
+    if (field && !field.offsetWidth) {
+      timing.show(false)
+      requestAnimationFrame(() => field.select())
+    }
+    return field
+  }
   const [error, fail] = useState(false)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
   const saving = saveState === 'saving'
@@ -200,7 +209,7 @@ export function EffectStudio(props: Props) {
         : effectProfile(mode, JSON.parse(JSON.stringify(snapshot.profile)))
       if (!latest) throw Error('Invalid effect profile')
       const result = mode === 'normal'
-        ? await window.light.send({ type: 'settings', patch: { ...latest.tuning, ...(use ? { style: mode } : {}) } })
+        ? await window.light.send({ type: 'settings', patch: { ...latest.tuning, ...timing.patch, ...(use ? { style: mode } : {}) } })
         : await window.light.send({
             type: 'effectProfile',
             mode,
@@ -259,6 +268,7 @@ export function EffectStudio(props: Props) {
             setSaveState('idle')
             find('')
             locate({ index: 0, count: 0 })
+            timing.change(0)
             const resetProfile = mode === 'normal' ? { tuning: regularSettings(defaults) } : mode === 'tune'
               ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
               : {}
@@ -288,7 +298,7 @@ export function EffectStudio(props: Props) {
         </button>
       </div>
       <div className="fx-columns">
-        <Preview {...props} profile={profile} keywords={keywords} stageReady={stageReady}
+        <Preview {...props} s={timing.preview} profile={profile} keywords={keywords} stageReady={stageReady}
           key={mode} />
         <div className="fx-parameters" onFocusCapture={event => {
           // 矮窗口一次放不下预览和参数。聚焦查找或面板时让出整个可编辑区。
@@ -313,6 +323,7 @@ export function EffectStudio(props: Props) {
               onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
               {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
             </button>
+            <SongTiming draft={timing} en={en} disabled={!ready || error || saving} />
             {mode === 'normal' && (
               <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
                 aria-label={cn('回到参数顶部', 'Back to top of controls')}

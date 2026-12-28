@@ -12,26 +12,42 @@ export function readerClock() {
   const listeners = new Set<() => void>()
   let frame = 0
   let speed = 1
+  let compensation = 0
+  let seekFloor = 0
+  let committed = 0
   function notify() {
     for (const listener of listeners) listener()
+  }
+  function read(snapshot = committed) {
+    const position = lyricFrame(snapshot, frame, snapshot, speed)
+    // 拖动落点是新音轨片段的下界。输出缓冲填满之前不能退回上一字。
+    return Math.max(seekFloor, position - compensation)
   }
   return {
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    read(snapshot: number) {
-      return lyricFrame(snapshot, frame, snapshot, speed)
+    read,
+    // 快照更新可能在两个音频块之间。此时也要通知仍在显示的预览，不能等下一帧解码。
+    commit(snapshot: number) {
+      const before = read()
+      committed = snapshot
+      if (before !== read()) notify()
     },
-    sample(snapshot: number, position: number, rate: number) {
+    sample(snapshot: number, position: number, rate: number, latency = 0) {
       const next = lyricFrame(snapshot, position, frame, rate)
       if (frame === next && speed === rate) return
+      if (next < seekFloor - 0.5 || next >= seekFloor + latency * rate) seekFloor = 0
+      compensation = latency * rate
       frame = next
       speed = rate
       notify()
     },
-    reset() {
-      if (!frame) return
+    reset(floor = 0) {
+      if (!frame && !compensation && seekFloor === floor) return
+      seekFloor = floor
+      compensation = 0
       frame = 0
       notify()
     }

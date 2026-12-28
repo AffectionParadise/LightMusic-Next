@@ -2,6 +2,8 @@ import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { checkWordStyles, probeSong, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
+import { installRoute, reserveRoute, route, verifyRoute } from '../helpers/regular-output.mjs'
+import { verifyCalibration } from '../helpers/regular-calibration.mjs'
 import { verifyContinuity } from '../helpers/regular-continuity.mjs'
 import { verifyOverflow } from '../helpers/regular-overflow.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
@@ -25,13 +27,14 @@ function writeTimeline(path) {
   })
   writeFileSync(path, '<tt><body><div>' + rows.join('') + '</div></body></tt>')
 }
+const calibration = process.argv.includes('--calibration')
 const continuity = process.argv.includes('--continuity')
 assert.ok(!continuity || process.argv.includes('--fixture') && !overlay, 'Use --fixture --continuity')
 function fixture(directory) {
   const path = join(directory, '参数验证')
   writeTone(path + '.wav', 320, 120)
   writeTimeline(path + '.ttml')
-  if (!continuity) return [path + '.wav']
+  if (!continuity && !calibration) return [path + '.wav']
   const second = join(directory, '连续切换')
   writeTone(second + '.wav', 420, 120)
   writeTimeline(second + '.ttml')
@@ -49,13 +52,15 @@ const paths = process.argv.includes('--fixture') ? fixture(profile.path)
   : process.env.LIGHTMUSIC_TEST_TRACKS?.split(delimiter).filter(Boolean) ?? []
 assert.ok(paths.length, 'Set LIGHTMUSIC_TEST_TRACKS to local tracks with same-name lyrics or pass --fixture')
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+if (route) env.LIGHTMUSIC_TEST_OUTPUT = '1'
 delete env.ELECTRON_RUN_AS_NODE
 delete env.LIGHTMUSIC_TEST_TRACKS
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
   version: 1, lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids: [] }], data: {},
-  prefs: { style: 'normal', autoCheckUpdates: false, onlineLyrics: false, crossLyrics: 'off', followSystemMotion: false,
+  prefs: { style: 'normal', output: route?.output ?? 'browser', autoCheckUpdates: false, onlineLyrics: false, crossLyrics: 'off', followSystemMotion: false,
     transition: 'normal', wordByWord: true, simulateLyrics: true, translation: true, romaji: true }
 }))
+const release = await reserveRoute()
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND'], env })
 const w = await app.firstWindow()
 w.setDefaultTimeout(14000)
@@ -88,6 +93,7 @@ async function waitForLyrics(ready) {
   throw Error('Timed out waiting for the selected lyrics and readings')
 }
 async function play(id) {
+  if (route && route.output !== 'browser') await app.evaluate(() => { globalThis.activePackets = 0 })
   await send({ type: 'play', ids: [id], index: 0 })
   await waitForLyrics(s => s.playing && s.queue.find(e => e.key === s.current)?.id === id &&
     s.duration > 0 && (overlay || s.lines.length > 1))
@@ -101,6 +107,7 @@ async function play(id) {
     await waitForLyrics(s => s.lines[0]?.text.startsWith('Window'))
   }
   await w.waitForTimeout(500)
+  await verifyRoute(app, w)
   const s = await state()
   assert.ok(s.playing && s.lines.length > 1 && s.duration > 0)
   const lines = s.lines
@@ -470,6 +477,7 @@ async function sampleTracks(ids) {
 
 try {
   await w.locator('main').waitFor()
+  await installRoute(app, w)
   await w.keyboard.press('Escape')
   await app.evaluate(({ dialog }, paths) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
@@ -492,7 +500,10 @@ try {
   }
   const whole = process.argv.includes('--whole')
   const jumps = process.argv.includes('--jumps')
-  if (continuity) {
+  if (calibration) {
+    assert.ok(process.argv.includes('--fixture') && !overlay, 'Use --fixture --calibration')
+    await verifyCalibration({ ...runner, close, waitForLyrics })
+  } else if (continuity) {
     await verifyContinuity({ ...runner, waitForLyrics, close, load })
   } else if (process.argv.includes('--extremes')) {
     await play(ids[0])
@@ -510,5 +521,6 @@ try {
   } else await sampleTracks(ids)
 } finally {
   await app.close()
+  release()
   profile.remove()
 }

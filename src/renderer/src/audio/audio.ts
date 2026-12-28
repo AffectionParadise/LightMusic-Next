@@ -10,6 +10,7 @@ import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
 import { sampleRates } from '../../../shared/output'
 import { outputRoute } from './outputRoute'
+import { attachOutputTiming } from './outputTiming'
 import { isSingleRepeat } from '../../../core/queue'
 import { repeatFadeOffset } from '../../../core/repeatFade'
 import { mixPlan } from '../../../core/playbackControl'
@@ -270,6 +271,9 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers, plan.fadeOffset)
   }
   let firLag = 0
+  let nativeOutput = false
+  const graphDelay = () => firLag + engine.lookahead
+  const detachTiming = attachOutputTiming(ctx, graphDelay, () => nativeOutput)
   let advanceTimer = 0
   function scheduleBoundary() {
     clearTimeout(advanceTimer)
@@ -311,7 +315,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     const c = {
       session,
-      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : (firLag + engine.lookahead) * media.playbackRate)),
+      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : graphDelay() * media.playbackRate)),
       duration: !live && Number.isFinite(media.duration) ? media.duration : 0,
       live: live || liveStream(media),
       buffering: engine.waiting || media.readyState < 2,
@@ -489,6 +493,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     committed = s.handoff
     output.update(s)
     const native = p.output !== 'browser' && !s.outputFallback && !s.mePlayback
+    nativeOutput = native
     const resume = waitingOutput && (!!s.outputInfo || !native)
     waitingOutput = native && s.playing && !s.outputInfo
     if (waitingOutput) {
@@ -804,6 +809,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(advanceTimer)
     clearTimeout(pictureCheck)
     clearInterval(timer)
+    detachTiming()
     pcm.reset()
     stopRenderWatch()
     dsp.close()

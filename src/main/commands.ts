@@ -3,6 +3,7 @@ import { validRegularAppearance } from '../shared/regularAppearance'
 import { islandSettings } from '../shared/island'
 import { canSaveArtwork } from '../shared/artwork'
 import {homeActions,homeProtocols,remoteKeys} from '../shared/home'
+import { validLyricCalibration } from '../shared/normalLyricTiming'
 import { historyBatchLimit } from '../shared/playHistory'
 import { mediaActions } from '../shared/playbackTools'
 import { portableIds,shareLimit } from '../shared/portable'
@@ -417,6 +418,7 @@ export const commandSchema = z.union([
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       regularLook: z.custom(validRegularAppearance).optional(),
+      normalLyricOffsets: z.custom(validLyricCalibration).optional(),
       foliaDisplay: z.custom(validFoliaDisplay).optional(),
       lyricReadingFirst: z.boolean().optional(),
       lyricHideOriginal: z.boolean().optional(),

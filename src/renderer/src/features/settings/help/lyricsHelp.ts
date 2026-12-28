@@ -21,6 +21,10 @@ export const lyricsHelp = {
     '开启逐字高亮后，缺少逐字时间轴的歌词会按每行时长估算进度。已有逐字时间轴的歌词仍使用原始时间。',
     'With word highlighting on, line timing is used to estimate progress only when word timing is missing.'
   ],
+  normalLyricOffsets: [
+    '在普通歌词参数中打开本曲校时，正值让歌词提前，负值让歌词延后。保存后仅作用于本曲的当前歌词版本，与全局偏移相加。',
+    'Open Track timing in regular lyrics. Positive values advance the lyrics and negative values delay them. Saving adds this adjustment to the global offset for this track and lyric version only.'
+  ],
   offset: [
     '歌词慢了就调大，快了就调小。正值提前，负值延后。设置页按毫秒预览，点「应用偏移」后保存。点「取消」保留原值。',
     'Positive values show lyrics earlier and negative values show them later. Preview in milliseconds in Settings. Choose Apply offset to save, or Cancel to keep the previous value.'

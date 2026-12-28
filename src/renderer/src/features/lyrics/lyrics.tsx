@@ -29,6 +29,7 @@ import { useMotion } from './useVocalFrame'
 import { missedEntrance } from './readerClock'
 import { vocalTimeline } from '../../../../core/vocals'
 import { useLyricFont } from './useLyricFont'
+import { useSongTiming } from './SongTiming'
 import type { Shared } from '../../lib/appContract'
 import { LyricClock, useWordTime, usePlaybackClock } from './useLyricClock'
 import { Appearance, ReaderMetrics, type VoiceMetrics } from './TextLine'
@@ -72,8 +73,13 @@ export function Lyrics({
   studio = false
 }: Shared & { time: number; total: number; preview: boolean; studio?: boolean; initialGap?: number }) {
   const lines = useReadingLines(state)
-  const s = useMemo(() => ({ ...state, lines }), [state, lines])
-  const regular = s.prefs.style === 'normal'
+  const regular = state.prefs.style === 'normal'
+  const timingKey = useSongTiming(state, regular)
+  const adjustment = state.prefs.normalLyricOffsets?.[timingKey] ?? 0
+  // 行定位、双击跳转和高亮都使用同一有效偏移，原始时间轴与全局设置保持独立。
+  const s = useMemo(() => ({ ...state, lines, prefs: adjustment
+    ? { ...state.prefs, offset: state.prefs.offset + adjustment / 1000 } : state.prefs
+  }), [state, lines, adjustment])
   const look = regular ? s.prefs.regularLook : regularDefaults
   const style = useMemo(() => regular ? regularStyle(look, s.prefs.fontSize) : undefined,
     [regular, look, s.prefs.fontSize])
@@ -91,7 +97,7 @@ export function Lyrics({
   // 整份文档共用一次可中断过渡，与时钟更新无关。
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
-  const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset)
+  const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio)
   // 逐词扫光仅更新活动声部，跨越声部边界才刷新列表、菜单和滚动效果。
   const timeline = useMemo(() => vocalTimeline(s.lines), [s.lines])
   const position = useSyncExternalStore(clock.subscribe, () => timeline.position(clock.read()))
@@ -186,7 +192,7 @@ export function Lyrics({
     if (moved) read()
   }
   function offsetBy(step: number) {
-    const offset = step ? Math.round((s.prefs.offset + step) * 1000) / 1000 : 0
+    const offset = step ? Math.round((state.prefs.offset + step) * 1000) / 1000 : 0
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
   const typeface = useLyricFont(s.prefs)
@@ -576,8 +582,8 @@ export function Lyrics({
           {selected.time >= 0 && (
             <>
               <div className="offset-label">
-                {cn('歌词偏移', 'Lyric offset')}　{s.prefs.offset > 0 ? '+' : ''}
-                {s.prefs.offset} s
+                {adjustment ? cn('全局歌词偏移', 'Global offset') : cn('歌词偏移', 'Lyric offset')}　{state.prefs.offset > 0 ? '+' : ''}
+                {state.prefs.offset} s
               </div>
               <div className="offset-steps">
                 {[0.5, 0.1, 0, -0.1, -0.5].map((step) => (
