@@ -128,7 +128,7 @@ export function setupProtocol(
     session?: string | null,
     delivery?: import('../../shared/bili').BiliDelivery
   ) => void,
-  watch?: (id: string, track: Local, session?: string | null) => (e?: unknown, timeout?: boolean) => void,
+  watch?: (id: string, track: Local, session?: string | null, preview?: string | null) => (e?: unknown, timeout?: boolean) => void,
   audioCache?: AudioCache,
   profile?: string,
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
@@ -408,7 +408,7 @@ export function setupProtocol(
             quality(id, t, cached.label, cached.via, lx, session)
             return cached.response
           }
-          const report = watch?.(id, t, session)
+          const report = watch?.(id, t, session, u.searchParams.get('preview'))
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
           // 首个响应后停止计时，正常流可能持续数小时。

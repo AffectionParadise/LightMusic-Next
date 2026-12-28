@@ -104,6 +104,13 @@ export function inspectArchitecture(files) {
       if (!id.startsWith('.')) continue
       const path = posix.join(posix.dirname(file), id.split(/[?#]/, 1)[0])
       const target = path.split('/')[0]
+      // 主进程入口仅做装配。会话与偏好只报告结果，消息处理器负责授权和转发。
+      if (layer === 'main' && /^main\/index(?:\.[cm]?[jt]s)?$/.test(path))
+        issue('主进程模块不能反向引用应用入口')
+      if (/^main\/(?:playback|preferences|library|windows)\//.test(file) && path.startsWith('main/ipc/'))
+        issue('领域模块不能引用消息装配层')
+      if (/^renderer\/src\/audio\/(?:signal\.js$|worklet\/)/.test(file) && !path.startsWith('renderer/src/audio/worklet/'))
+        issue('音频线程只能引用独立处理模块')
       // 应用外壳负责装配功能。共享控件和订阅即使只用类型，也不能要求某个页面存在。
       if (/^renderer\/src\/(?:features|lib|ui)\//.test(file) && /^renderer\/src\/App(?:\.[cm]?[jt]sx?)?$/.test(path))
         issue('渲染模块不能引用应用入口')

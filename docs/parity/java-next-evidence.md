@@ -126,7 +126,7 @@ try {
 | 匹配、音质与换源 | 源码与回归入口 |
 | --- | --- |
 | Java | [MusicSourceMatcher](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/catalog/match/MusicSourceMatcher.java)<br>[AudioQuality](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/playback/AudioQuality.java)<br>[VideoQuality](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/playback/VideoQuality.java) |
-| Next | [match.ts](../../src/core/match.ts)<br>[sourceQuality.ts](../../src/core/sourceQuality.ts)<br>[playerSwitch.ts](../../src/main/playback/playerSwitch.ts)<br>[SourcePicker.tsx](../../src/renderer/src/features/tracks/SourcePicker.tsx) |
+| Next | [match.ts](../../src/core/match.ts)<br>[sourceQuality.ts](../../src/core/sourceQuality.ts)<br>[playerSwitch.ts](../../src/main/windows/playerSwitch.ts)<br>[SourcePicker.tsx](../../src/renderer/src/features/tracks/SourcePicker.tsx) |
 | 测试 | [source-chooser.mjs](../../tests/e2e/source-chooser.mjs)<br>[access-switch.mjs](../../tests/e2e/access-switch.mjs) |
 
 </details>

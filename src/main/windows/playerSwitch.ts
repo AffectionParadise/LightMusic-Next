@@ -1,5 +1,5 @@
 import { miniFrameInterval } from '../../core/mini'
-import { backgroundTest, present } from '../windows/testWindow'
+import { backgroundTest, present } from './testWindow'
 import { screen, type BrowserWindow } from 'electron'
 
 // 0 表示完整播放器，1 表示迷你模式。两窗共用时钟，反向时从当前位移继续，避免重播入场。

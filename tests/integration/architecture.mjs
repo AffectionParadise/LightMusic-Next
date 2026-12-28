@@ -71,3 +71,21 @@ test('Node 直接加载账号契约，保留受限原因和冷却时间', async 
   assert.equal(error.message, 'listRestricted')
   assert.equal(error.restriction, reason)
 })
+
+test('主进程装配、领域和音频线程保持单向依赖', () => {
+  const errors = inspect({
+    'main/library/sample.ts': "import type { App } from '../index'",
+    'main/playback/session.ts': "import { audio } from '../ipc/audio'",
+    'main/preferences/save.ts': "export * from '../ipc/application'",
+    'main/windows/main.ts': "import('../index.js')",
+    'renderer/src/audio/worklet/fir.js': "import '../../ui/Controls'"
+  })
+  assert.equal(errors.length, 5)
+  assert.match(errors.join('\n'), /不能反向引用应用入口/)
+  assert.match(errors.join('\n'), /不能引用消息装配层/)
+  assert.match(errors.join('\n'), /音频线程/)
+  assert.deepEqual(inspect({
+    'main/ipc/audio.ts': "import type { PlaybackSession } from '../playback/session'",
+    'renderer/src/audio/signal.js': "import './worklet/stereoTone.js'"
+  }), [])
+})
