@@ -5,7 +5,7 @@
   text-align: start;
   gap: 10px;
   padding: 12px;
-  border-radius: var(--inner-radius);
+  border-radius: var(--field-radius, 11px);
   color: var(--accent);
   transition: background-color var(--disclosure-fade) var(--ease-out);
 }

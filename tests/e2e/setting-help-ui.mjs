@@ -124,13 +124,44 @@ try {
   }))
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await w.locator('.pref-grid nav [data-page="sources"]').click()
-  await w.locator('.source-config-entry').click()
+  const rounded = (el, pseudo) => {
+    const style = getComputedStyle(el, pseudo)
+    const radius = parseFloat(style.getPropertyValue('--field-radius'))
+    return radius > 0 && ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].every(
+      (corner) => parseFloat(style['border' + corner + 'Radius']) === radius
+    )
+  }
+  const entry = w.locator('.source-config-entry')
+  await entry.hover()
+  await w.waitForFunction(() => {
+    const el = document.querySelector('.source-config-entry:hover')
+    return el && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
+  })
+  assert.ok(await entry.evaluate(rounded))
+  await entry.click()
+  assert.equal(await entry.getAttribute('aria-expanded'), 'true')
+  assert.ok(await entry.evaluate(rounded))
   await checkDisclosure(w.locator('.lx-panel'), 'button[aria-expanded]', '.disclosure')
   await w.locator('.source-config-dialog .source-login-title .btn').click()
   await w.locator('.source-config-dialog').waitFor({ state: 'hidden' })
+  assert.ok(await entry.evaluate((el) => document.activeElement === el))
   console.log('PASS font preview, reading and picture panels, reduced motion and source URL transitions')
   const search = w.locator('.pref-search input')
+  await search.fill('播放失败时自动换源')
+  await search.press('Enter')
+  const hit = await setting('autoSwitch').elementHandle()
+  await hit.evaluate((el) => {
+    const glow = el.getAnimations({ subtree: true }).find((a) => a.effect.pseudoElement === '::after')
+    if (!glow) throw Error('未显示搜索结果定位高亮')
+    glow.pause()
+    glow.currentTime = 100
+  })
+  assert.ok(await hit.evaluate(rounded, '::after'))
+  assert.equal(await hit.evaluate((el) => getComputedStyle(el, '::after').pointerEvents), 'none')
+  // 高亮过程中切换搜索，旧行不能在新结果页继续着色。
   await search.fill('回滚导入')
+  assert.equal(await hit.getAttribute('data-setting-hit'), null)
+  await hit.dispose()
   await w.locator('.pref-results button').filter({ hasText: '回滚导入' }).first().click()
   await setting('restore').waitFor()
   const anchor = w.locator('.pref-anchors button').last()

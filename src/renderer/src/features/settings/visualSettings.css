@@ -244,7 +244,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
 }
 .style-item button {
   background: transparent;
-  border-radius: 0;
+  border-radius: inherit;
   padding: 10px 6px;
 }
 .style-item button:first-child {

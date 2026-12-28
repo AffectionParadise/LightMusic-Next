@@ -149,6 +149,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
   const page = useRef<HTMLDivElement>(null)
   // 锚点跳转途中经过的分区不计为新选择。
   const jumpFrame = useRef<number | undefined>(undefined)
+  const clearHit = useRef<(() => void) | undefined>(undefined)
   const realign = useRef<(() => void) | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
   const anchors = useRef<HTMLDivElement>(null)
@@ -183,6 +184,23 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
   function holdPosition() {
     const el = page.current
     if (el?.scrollTop) el.style.setProperty('--held-offset', el.scrollTop + 'px')
+  }
+  function showHit(row: HTMLElement) {
+    // 无内边距的设置行单独绘制底色，保留原有分隔线、焦点环和控件位置。
+    const highlightRow = row.matches('.explained-setting, .shortcut-entry, .shortcut-editor, .folia-presentation')
+    row.dataset.settingHit = highlightRow ? 'row' : 'control'
+    const animation = row.animate([{ backgroundColor: 'var(--selected)', offset: 0 }], {
+      duration: 950,
+      pseudoElement: highlightRow ? '::after' : null
+    })
+    const clear = () => {
+      if (clearHit.current !== clear) return
+      clearHit.current = undefined
+      animation.cancel()
+      delete row.dataset.settingHit
+    }
+    clearHit.current = clear
+    animation.onfinish = animation.oncancel = clear
   }
   function jump(index: number, match?: string | HTMLElement, smooth = true) {
     const scroller = page.current
@@ -256,10 +274,8 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       jumpFrame.current = requestAnimationFrame(tick)
     }
     mark(index)
-    if (target && !reduce)
-      row.animate([{ backgroundColor: 'var(--selected)' }, { backgroundColor: 'transparent' }], {
-        duration: 950
-      })
+    clearHit.current?.()
+    if (target && !reduce) showHit(target)
   }
   function openHit(item: SearchHit) {
     if (item.activate) item.activate()
@@ -308,6 +324,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     scroller.dataset.ready = ''
     return () => {
       stopJump()
+      clearHit.current?.()
       observer?.disconnect()
     }
   }, [tab, searching])

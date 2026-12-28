@@ -21,11 +21,9 @@
 .media-hub :is(.hub-header, .hub-notice, .hub-bar, .hub-summary, .hub-buttons) {
   flex: none;
 }
-.media-hub :is(.hub-header, .hub-notice) {
+.media-hub .hub-header {
   padding: 0 var(--hub-pad);
   border-bottom: 1px solid var(--hub-rule);
-}
-.media-hub .hub-header {
   min-height: 68px;
   gap: 22px;
 }
@@ -66,7 +64,9 @@
   height: 20px;
 }
 .media-hub .hub-notice {
-  padding-block: 6px;
+  margin: 8px calc(var(--hub-pad) - 10px) 0;
+  padding: 6px 10px;
+  border-radius: var(--field-radius, 11px);
   font-size: 13px;
   background: var(--hover);
   gap: 8px;

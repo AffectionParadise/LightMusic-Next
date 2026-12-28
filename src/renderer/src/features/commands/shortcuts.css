@@ -128,6 +128,7 @@
   padding: 4px 8px;
   background: var(--hover);
   border-inline-start: 3px solid var(--accent);
+  border-radius: min(8px, var(--field-radius, 11px));
 }
 @container (max-width:400px) {
   .shortcut-entry {

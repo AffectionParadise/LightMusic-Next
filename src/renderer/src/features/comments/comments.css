@@ -392,7 +392,8 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   color: var(--muted);
   background: var(--hover);
   padding: 3px 6px;
-  border-left: 2px solid var(--accent);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 4px;
   box-decoration-break: clone;
 }
 .comment-emoji {
@@ -495,7 +496,7 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
 .comment-replies .comment-replies {
   padding-inline: 12px 0;
   border-inline-start: 2px solid color-mix(in srgb, var(--accent) 36%, transparent);
-  border-radius: 0 8px 8px 0;
+  border-radius: min(8px, var(--field-radius, 11px));
   box-shadow: none;
 }
 .comment-replies .comment-replies .comment-avatar {

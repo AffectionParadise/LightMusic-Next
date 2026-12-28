@@ -195,7 +195,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  border-radius: 0;
+  border-radius: var(--field-radius, 11px);
   padding: 16px;
   background: var(--card-fill);
 }

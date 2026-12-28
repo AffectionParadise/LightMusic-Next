@@ -20,6 +20,29 @@
   --disclosure-time: 0s;
   --disclosure-fade: 0s;
 }
+:where([data-setting-hit='control']) {
+  border-radius: var(--field-radius, 11px);
+}
+.pref-page [data-setting-hit='row'] {
+  position: relative;
+  isolation: isolate;
+}
+.pref-page [data-setting-hit='row']::after {
+  content: '';
+  position: absolute;
+  inset: 2px -8px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: var(--field-radius, 11px);
+}
+/* 折叠容器只允许向外绘制 3px，按需渲染的快捷键行会裁剪整个行框。 */
+.pref-page .reveal-block [data-setting-hit='row']::after {
+  inset-inline: -3px;
+}
+.pref-page .shortcut-entry[data-setting-hit='row']::after,
+.pref-page .disclosure [data-setting-hit='row']::after {
+  inset-inline: 0;
+}
 .pref-results button {
   transition: none;
   width: 100%;
