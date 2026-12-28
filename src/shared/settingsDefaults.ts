@@ -27,7 +27,7 @@ export const pageGroups = {
     group('界面与歌词字体', 'Interface and lyric fonts', 'uiFont', 'lyricFont'),
     group('窗口与列表', 'Window and lists', 'windowSize', 'rememberWindow', 'showSongPlays',
       'compact', 'shadow', 'corners', 'wheelStep'),
-    group('进度条与播放按钮', 'Timeline and controls', 'showSongSections', 'showChorus', 'autoDetectChorus',
+    group('进度条与播放按钮', 'Timeline and controls', 'showSongSections', 'showSectionSeek', 'showChorus', 'autoDetectChorus',
       'chorusAudio', 'preAnalyzeChorus', 'showSeekButtons', 'showSheetButton'),
     group('播放页封面', 'Now playing artwork', 'immersiveCover', 'coverBounce', 'coverTilt'),
     group('导航与栏目', 'Navigation and sections', 'showTabText', 'showMotto', 'annualTabEnabled',

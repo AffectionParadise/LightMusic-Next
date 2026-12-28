@@ -458,6 +458,7 @@ const commands = {
   coverTilt: '封面指针倾斜',
   showSeekButtons: '显示快进与快退',
   showSongSections: '显示歌曲段落',
+  showSectionSeek: '显示“跳转到歌曲段落”按钮',
   showChorus: '显示副歌',
   showSheetButton: '显示曲谱入口',
   translation: '翻译歌词',
@@ -724,7 +725,7 @@ async function layout() {
   }
   const nav = (icon) => el('.library aside button.nav [data-icon="' + icon + '"]')
   const flags = Object.fromEntries(
-    [...Object.keys(tabs), 'showMotto', 'showTabText', 'showSeekButtons'].map((k) => [k, true])
+    [...Object.keys(tabs), 'showMotto', 'showTabText', 'showSeekButtons', 'showSectionSeek'].map((k) => [k, true])
   )
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -749,6 +750,7 @@ async function layout() {
   await el('.sidebar-motto').waitFor({ state: 'detached' })
   await turnOff('showTabText')
   await el('.library aside.icons-only').waitFor({ state: 'attached' })
+  await turnOff('showSectionSeek')
   await turnOff('showSeekButtons')
   await el('footer [data-icon="skipAhead"]').waitFor({ state: 'detached' })
   await row('compact').locator('input[type=checkbox]').first().check()
@@ -760,6 +762,7 @@ async function layout() {
   await el('[data-density=tight]').first().waitFor({ state: 'attached' })
   for (const icon of Object.values(tabs)) assert.equal(await nav(icon).count(), 0, icon)
   assert.equal(await el('footer [data-icon="skipAhead"]').count(), 0)
+  await checkPrefs({ showSectionSeek: false })
   await set(flags)
   await el('.sidebar-motto').waitFor()
   await el('footer [data-icon="skipAhead"]').first().waitFor()

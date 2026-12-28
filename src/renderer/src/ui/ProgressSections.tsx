@@ -15,7 +15,7 @@ progressExtensions.register({
   id: 'section-seek',
   slot: 'progress.trailing',
   hideWhenCollapsed: true,
-  available: view => view.parts.length > 0,
+  available: view => view.showSectionSeek !== false && view.parts.length > 0,
   View: function SectionSeek({ parts, en, seek, disabled }) {
     return (
       <MenuButton

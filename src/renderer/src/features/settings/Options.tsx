@@ -964,6 +964,7 @@ export function Options({
                     body: (
                       <>
                         {check('showSongSections', cn('显示歌曲片段标记', 'Show song markers'))}
+                        {check('showSectionSeek', cn('显示“跳转到歌曲段落”按钮', 'Show “Jump to section” button'), !p.showSongSections)}
                         {check('showChorus', cn('显示副歌', 'Show choruses'), !p.showSongSections)}
                         {check(
                           'autoDetectChorus',

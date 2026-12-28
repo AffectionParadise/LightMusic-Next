@@ -25,6 +25,7 @@ const groups = {
     'remaining',
     'showSeekButtons',
     'showSongSections',
+    'showSectionSeek',
     'showChorus',
     'autoDetectChorus',
     'chorusAudio',

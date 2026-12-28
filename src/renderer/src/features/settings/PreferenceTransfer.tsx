@@ -80,6 +80,7 @@ const transferNames: Record<string, [string, string]> = {
   wordByWord: ['逐字歌词', 'Word timing'],
   keepWordLyrics: ['保留逐字时间', 'Preserve word timing'],
   hideLyricCredits: ['隐藏制作信息', 'Hide lyric credits'],
+  showSectionSeek: ['段落跳转按钮', 'Jump to section button'],
   showChorus: ['副歌标记', 'Chorus markers'],
   spectrum: ['显示频谱', 'Show spectrum'],
   spectrumType: ['频谱样式', 'Spectrum style'],

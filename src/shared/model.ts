@@ -276,6 +276,7 @@ export const defaults = {
   ...miniDefaults,
   showSeekButtons: false,
   showSongSections: true,
+  showSectionSeek: true,
   showChorus: true,
   autoDetectChorus: true,
   chorusAudio: true,

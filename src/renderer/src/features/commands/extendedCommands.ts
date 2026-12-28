@@ -659,6 +659,7 @@ export function extendedCommands(
     ['blendCover', 'blendCover', '封面背景混色', 'Blend cover colors'],
     ['showSeekButtons', 'seekButtons', '显示快进与快退', 'Show seek buttons'],
     ['showSongSections', 'songSections', '显示歌曲段落', 'Show song sections'],
+    ['showSectionSeek', 'sectionSeek', '显示“跳转到歌曲段落”按钮', 'Show “Jump to section” button'],
     ['showChorus', 'showChorus', '显示副歌', 'Show chorus'],
     ['showSheetButton', 'showSheetButton', '显示曲谱入口', 'Show sheet music entry'],
     ['translation', 'translate', '翻译歌词', 'Translation'],

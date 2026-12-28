@@ -8,6 +8,7 @@ export type ProgressView = {
   seek: (seconds: number) => void
   en: boolean
   parts: SongSection[]
+  showSectionSeek?: boolean
   focus?: SongSection
   disabled: boolean
 }

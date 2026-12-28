@@ -1531,6 +1531,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在后台分析当前歌曲的本地文件或已写完的播放缓存，无需等到副歌重唱。不会额外下载。关闭后或文件不可用时，只分析已播放的音频。',
     'Analyze the current local file or complete playback cache in the background, before the chorus repeats. No extra downloads. When disabled or unavailable, only audio already played is analyzed.'
   ],
+  showSectionSeek: [
+    '歌曲有片段标记且进度条空间充足时显示跳转菜单。隐藏按钮后，标记仍会显示，聚焦进度条后仍可按 Shift + ← / → 跳转。',
+    'Show a menu when a song has markers and the seek bar has room. Hiding it keeps the markers and Shift + ← / → shortcuts on the focused seek bar.'
+  ],
   showSongSections: [
     '进度条内的渐变色段表示副歌或高潮。菱形表示仅有起点的片段或开唱。悬停查看时间，聚焦进度条后按 Shift + ← / → 跳转。关闭后停止补查。',
     'Gradients on the seek bar mark choruses and highlights. Diamonds mark single cues or vocal entries. Hover for times or focus the slider and use Shift + ← / → to jump. Turn off to stop lookups.'

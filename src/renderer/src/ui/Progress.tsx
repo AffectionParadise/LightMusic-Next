@@ -13,7 +13,7 @@ import { media, role } from '../audio/audio'
 type Drag = { session: number; time: number; pendingFrom?: number } | null
 type Props = {
   s: Pick<State, 'session' | 'playing' | 'stopping' | 'lines' | 'songSections'> & {
-    prefs: Pick<Prefs, 'remaining' | 'videoRemaining' | 'seekStep' | 'videoSeek' | 'offset'>
+    prefs: Pick<Prefs, 'remaining' | 'videoRemaining' | 'seekStep' | 'videoSeek' | 'offset'> & Partial<Pick<Prefs, 'showSectionSeek'>>
   }
   send: (command: Extract<Command, { type: 'seek' }>) => void
   set: (prefs: Partial<Prefs>) => void
@@ -130,7 +130,7 @@ function SeekProgress({
     send({ type: 'seek', session, time: next })
   }
   const slots = useProgressViews(input, role === 'main' && !video, session, {
-    en, time: shown, total, parts, focus, seek, disabled: readOnly || !total || dragging
+    en, time: shown, total, parts, focus, seek, showSectionSeek: p.showSectionSeek, disabled: readOnly || !total || dragging
   })
   function at(e: Parameters<typeof rangePosition>[0]) {
     if (parts.length) hitWindow.current = 5 * total / Math.max(1, e.currentTarget.clientWidth)
