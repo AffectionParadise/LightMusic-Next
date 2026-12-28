@@ -25,10 +25,14 @@
 
 | 要改动的行为 | 状态与副作用归属 |
 | --- | --- |
+| 命令和偏好 | [共享命令](../src/shared/command.ts)与[默认偏好](../src/shared/preferences.ts)维护字段和默认值。[命令校验](../src/main/commands.ts)先验证输入，再由[命令分组](../src/main/commandGroups.ts)供路由及处理器识别 |
+| 混音和采样 | [混音服务](../src/main/playback/mixServices.ts)装配模型、分轨与扫描，[目录检查](../src/main/playback/mixInventory.ts)防止过时结果回写。[PCM 读取](../src/main/playback/pcmFrames.ts)处理短读，[频谱连接](../src/renderer/src/audio/spectrumBus.ts)随音频图切换 |
 | 预览或取消搜索 | [搜索消息](../src/main/ipc/search.ts)维护当前请求、搜索历史和发布条件，[服务](../src/services/search/lookup.ts)聚合并排序响应 |
 | 歌词舞台与双主题 | [舞台消息](../src/main/ipc/stage.ts)管理导出、背景和探针的生命周期。[主题命令](../src/main/integrations/foliaCommands.ts)负责会话及保存，[颜色校验](../src/shared/foliaColors.ts)和[亮度与混色](../src/shared/color.ts)供校验与预览共用 |
 | 听歌报告、音效和诊断 | [报告与海报](../src/main/ipc/history.ts)、[设备音效](../src/main/ipc/effects.ts)、[开发者诊断](../src/main/ipc/diagnostics.ts)通过同一[主窗口校验入口](../src/main/ipc/mainWindow.ts)确定发送者 |
-| 下载确认与落盘 | [队列](../src/main/downloads/downloads.ts)协调[预览与复核](../src/main/downloads/downloadPreview.ts)、[录音选择](../src/main/downloads/downloadRecording.ts)、[传输](../src/main/downloads/downloadTransfer.ts)、[文件发布](../src/main/downloads/downloadFiles.ts)、[歌词](../src/main/downloads/downloadLyrics.ts)及[失败分类](../src/main/downloads/downloadIssue.ts) |
+| 下载确认与落盘 | [队列](../src/main/downloads/downloads.ts)协调[预览与复核](../src/main/downloads/downloadPreview.ts)、[录音选择](../src/main/downloads/downloadRecording.ts)、[传输](../src/main/downloads/downloadTransfer.ts)、[标签、校验与发布顺序](../src/main/downloads/publishDownload.ts)、[文件占用和改名](../src/main/downloads/downloadFiles.ts)、[歌词](../src/main/downloads/downloadLyrics.ts)及[失败分类](../src/main/downloads/downloadIssue.ts) |
+| 目录、歌单和队列 | [目录焦点](../src/renderer/src/features/catalogue/resultFocus.ts)保存和恢复同一结果行。[歌单操作](../src/renderer/src/features/library/PlaylistActions.tsx)使用曲库当前可见行。[队列弹层](../src/renderer/src/features/player/QueueSurface.tsx)处理锚点、退场和焦点，选择逻辑由队列面板持有 |
+| 歌词舞台与提示 | [舞台状态](../src/folia/stageStatus.jsx)在实际渲染后向宿主报告结果。[工具提示](../src/renderer/src/ui/Tooltip.tsx)按文档接入[标题迁移](../src/renderer/src/ui/hintTitles.ts)，独立窗口使用自己的节点类型 |
 | 下载列表选择与操作 | [可见行与范围](../src/renderer/src/features/library/downloadListModel.ts)供键鼠入口共用。[任务状态](../src/renderer/src/features/library/downloadJob.ts)同时驱动[行](../src/renderer/src/features/library/DownloadRow.tsx)和[菜单](../src/renderer/src/features/library/DownloadActions.tsx) |
 
 ### 大文件复查顺序
