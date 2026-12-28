@@ -58,6 +58,18 @@ it('七个流体光斑从显示中的混合色接续，首尾无跳色', () => {
   expect(blendPalette(white, [[20, 20, 20], [80, 155, 255]], 0.01)[6]).toEqual(white[0])
 })
 
+it('复用相邻取色结果时仍与逐像素完整搜索选择同一遮罩', () => {
+  for (const base of [[13, 14, 30], [243, 241, 236]] as RGB[]) {
+    const inks = [{ fg: [255, 255, 255] as RGB, alpha: 0.62, target: 3 },
+      { fg: [125, 30, 70] as RGB, alpha: 0.91, target: 4.5 }]
+    for (let i = 0; i < 256; i++) {
+      const bg: RGB = [i, 255 - i, (i * 17) % 256]
+      const applied = (i % 23) * 0.04
+      expect(readingVeil(bg, base, inks, applied)).toBe(Math.max(applied, readingVeil(bg, base, inks)))
+    }
+  }
+})
+
 it('局部校正考虑半透明字色，足够清楚的底色不再加深', () => {
   const black: RGB = [10, 10, 10], white: RGB = [250, 250, 250]
   for (const [base, fg] of [[black, white], [white, black]]) {

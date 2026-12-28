@@ -64,12 +64,13 @@
     .line[data-ahead] .line-body:not(.singing) {
     transition-duration: 180ms, 210ms, var(--lr-focus);
   }
-  :is(.system-material .playpage, .playpage.cinema) .words[data-regular-reader]::before {
+  :is(main.system-material, main:has(> video.video-backdrop)) .playpage .words[data-regular-reader]::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse closest-side at 50% var(--lr-anchor), color-mix(in srgb, var(--base) 62%, transparent), transparent);
+    background: radial-gradient(ellipse 86% 80% at 50% var(--lr-anchor),
+      color-mix(in srgb, var(--base) 77%, transparent) 36%, transparent);
   }
 }
 .words[data-regular-reader] .lyric-scroll[data-tight]:not(.reading, .untimed) {

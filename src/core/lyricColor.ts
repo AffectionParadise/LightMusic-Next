@@ -55,10 +55,9 @@ export function readingContrast(bg: RGB, fg: RGB, alpha: number) {
 export type Ink = { fg: RGB; alpha: number; target: number }
 
 // 在当前主题的可用亮度区间里找最小局部遮罩。极端自定义字色无法达标时，保留最佳值。
-export function readingVeil(bg: RGB, base: RGB, inks: Ink[]) {
+export function readingVeil(bg: RGB, base: RGB, inks: Ink[], applied = 0) {
   let best = 0, bestScore = 0
-  for (let step = 0; step <= 22; step++) {
-    const weight = step * 0.04
+  function quality(weight: number) {
     const r = bg[0] + (base[0] - bg[0]) * weight
     const g = bg[1] + (base[1] - bg[1]) * weight
     const b = bg[2] + (base[2] - bg[2]) * weight
@@ -68,11 +67,19 @@ export function readingVeil(bg: RGB, base: RGB, inks: Ink[]) {
       score = Math.min(score, contrast(r, g, b, luma, ink.fg, ink.alpha) / ink.target)
       if (score <= bestScore) break
     }
-    if (score >= 1) return weight
+    return score
+  }
+  // 整列共用同一遮罩。相邻像素通常已达到要求，保留当前强度即可。
+  // 若未达到则完整搜索，避免假定自定义字色的对比度单调变化。
+  if (applied > 0 && quality(applied) >= 1) return applied
+  for (let step = 0; step <= 22; step++) {
+    const weight = step * 0.04
+    const score = quality(weight)
+    if (score >= 1) return Math.max(applied, weight)
     if (score > bestScore) {
       bestScore = score
       best = weight
     }
   }
-  return best
+  return Math.max(applied, best)
 }

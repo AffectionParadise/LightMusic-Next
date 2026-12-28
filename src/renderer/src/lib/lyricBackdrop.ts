@@ -97,7 +97,8 @@ export function lyricProtection(canvas: HTMLCanvasElement, base: RGB, fg: RGB, m
       for (let y = Math.floor(zone.top * 24); y < zone.bottom * 24; y++)
         for (let x = Math.floor(zone.left * 40); x < zone.right * 40; x++) {
           const k = 4 * (40 * y + x)
-          strength = Math.max(strength, readingVeil([bytes[k], bytes[k + 1], bytes[k + 2]], base, zone.inks))
+          strength = readingVeil([bytes[k], bytes[k + 1], bytes[k + 2]], base, zone.inks, strength)
+          if (strength >= 0.88) return strength
         }
     }
     return strength
