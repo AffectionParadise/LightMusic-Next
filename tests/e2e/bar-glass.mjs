@@ -65,6 +65,26 @@ export async function checkGlass({ app, w, settings, snap }) {
       y = bounds.y + bounds.height * 0.17
     const path = glass.locator('#bar-outline')
     const rest = await path.getAttribute('d')
+    const invalidations = await path.evaluate((node) => {
+      const observer = new MutationObserver(() => {})
+      observer.observe(node, { attributes: true, attributeFilter: ['d'] })
+      for (let i = 0; i < 30; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+      const count = observer.takeRecords().length
+      observer.disconnect()
+      return count
+    })
+    assert.equal(invalidations, 0, 'Keyboard navigation should leave the resting lens intact')
+    assert.deepEqual(await w.locator('.library-wrap').evaluate(el => {
+      const lens = document.querySelector('.bar-glass')
+      const result = []
+      for (let i = 0; i < 3; i++) {
+        el.dispatchEvent(new Event('scroll'))
+        result.push(lens.hasAttribute('data-travel'))
+      }
+      return result
+    }), [false, true, true])
+    await w.waitForFunction(() => !document.querySelector('.bar-glass[data-travel]'))
+    assert.match(await glass.evaluate(el => getComputedStyle(el).backdropFilter), /bar-rim/)
     const seek = dock.locator('.progress input')
     const slider = await seek.boundingBox()
     const rim = () =>

@@ -52,7 +52,11 @@ export function contour({ width, height, radius }: LensSize, x = 0, y = 0, force
 // 同一纹理的红绿通道记录采样坐标，蓝通道记录边缘清晰度。缩放屏幕下距离和光学深度仍以 CSS 像素表示。
 export const displacement = 86
 
+let texture: { key: string; href: string } | undefined
+
 export function lensMap({ width, height, radius }: LensSize) {
+  const key = [width, height, radius, devicePixelRatio].join('/')
+  if (texture?.key === key) return texture.href
   const canvas = document.createElement('canvas')
   canvas.width = Math.min(Math.round(width * devicePixelRatio), 2560)
   canvas.height = Math.min(Math.round(height * devicePixelRatio), 224)
@@ -74,18 +78,11 @@ export function lensMap({ width, height, radius }: LensSize) {
   })
   // 大面板主体平坦，按行批量填充平坦区，仅对斜边和圆角做光学计算。
   const pixels = new Uint32Array(image.data.buffer)
-  const neutral = new Uint32Array(new Uint8Array([128, 128, 0, 255]).buffer)[0]
   const insetX = Math.ceil((canvas.width * r) / width)
   for (let y = 0; y < canvas.height; y++) {
     const py = ((y + 0.5) * height) / canvas.height
     const dy = py - clamp(py, r, height - r)
-    const flat = Math.abs(dy) <= radius - bevel && insetX * 2 < canvas.width
     for (let x = 0; x < canvas.width; x++) {
-      if (flat && x === insetX) {
-        const row = y * canvas.width
-        pixels.fill(neutral, row + insetX, row + canvas.width - insetX)
-        x = canvas.width - insetX
-      }
       const px = ((x + 0.5) * width) / canvas.width
       const dx = px - clamp(px, r, width - r)
       const d = Math.sqrt(dx * dx + dy * dy)
@@ -96,10 +93,18 @@ export function lensMap({ width, height, radius }: LensSize) {
       image.data[i + 1] = 127.5 - dy * k
       image.data[i + 2] = 255 * (1 - clamp((radius - d) / bevel, 0, 1)) ** 1.4
       image.data[i + 3] = 255
+      // 斜边的直线段与中央一样，同一行内法线恒定。
+      if (x === insetX && insetX * 2 < canvas.width) {
+        const end = canvas.width - insetX
+        pixels.fill(pixels[i / 4], i / 4 + 1, y * canvas.width + end)
+        x = end - 1
+      }
     }
   }
   ctx.putImageData(image, 0, 0)
-  return canvas.toDataURL()
+  const href = canvas.toDataURL()
+  texture = { key, href }
+  return href
 }
 
 // 按秒精确推进阻尼振子。反向时保留速度，使再次点击能平滑打断释放。
@@ -193,7 +198,8 @@ export function followLight(
       const surfaceLift = rail ? lift * 0.42 : lift
       light.style.setProperty('--lift', String(surfaceLift))
       const center = x + (trailX - x) * 0.55
-      outline.setAttribute('d', surfaceLift ? contour(size, center, trailY, surfaceLift) : contour(size))
+      const path = surfaceLift ? contour(size, center, trailY, surfaceLift) : contour(size)
+      if (outline.getAttribute('d') !== path) outline.setAttribute('d', path)
     }
     const flowing = buttons.paint(dt, rail ? 0 : lift, x - bleed, y - bleed)
     if (flowing || velocity || pressure !== Number(down) || glide) schedule()
@@ -242,13 +248,16 @@ export function followLight(
     if (event.isPrimary && (contact === undefined || contact === event.pointerId)) release()
   }
   function reset() {
+    // 窗口中的导航键不应使空闲播放栏的裁剪、反光和背景滤镜全部失效。
+    if (!frame && contact === undefined && !rail && !light.hasAttribute('data-lit')) return
     release()
     clearRail()
     buttons.reset()
     cancelAnimationFrame(frame)
     frame = last = pressure = velocity = 0
     light.style.removeProperty('--lift')
-    outline.setAttribute('d', contour(size))
+    const path = contour(size)
+    if (outline.getAttribute('d') !== path) outline.setAttribute('d', path)
   }
   const controller = new AbortController()
   const options = { signal: controller.signal, capture: true, passive: true }

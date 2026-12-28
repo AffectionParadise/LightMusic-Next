@@ -62,28 +62,56 @@ export const BarSurface = memo(function BarSurface({
       if (!el || !image || opaque.matches) return
       const href = lensMap(size)
       if (href) {
-        image.setAttribute('href', href)
+        if (image.getAttribute('href') !== href) image.setAttribute('href', href)
         el.dataset.lens = 'true'
       }
+    }
+    // 连续滚动或调整窗口时仅采样一次背景。单次定位保留完整折射。
+    let settled = 0
+    let previous = -Infinity
+    const travel = () => {
+      if (!el.dataset.lens) return
+      const now = performance.now()
+      if (now - previous < 92 || settled) {
+        if (!settled) el.dataset.travel = ''
+        clearTimeout(settled)
+        settled = window.setTimeout(() => {
+          settled = 0
+          delete el.dataset.travel
+        }, 145)
+      }
+      previous = now
+    }
+    const scroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.library-wrap')) travel()
     }
     const controls = buttons.current && buttonGlass(buttons.current)
     const observer = new ResizeObserver(() => {
       if (!bar.offsetWidth || !bar.offsetHeight || opaque.matches) return
       // 观察未变换的控件平面。路径随尺寸实时变化，待稳定后再适配纹理。
       const { width, height } = bar.getBoundingClientRect()
+      if (size.width === width + 2 * bleed && size.height === height + 2 * bleed && el.dataset.lens) return
+      travel()
       controls?.reset()
       size.width = width + 2 * bleed
       size.height = height + 2 * bleed
       size.radius = Math.min(parseFloat(getComputedStyle(bar).borderTopLeftRadius), height / 2)
       path.setAttribute('d', contour(size))
-      image.setAttribute('width', String(Math.round(size.width)))
-      image.setAttribute('height', String(Math.round(size.height)))
+      for (const dim of ['width', 'height'] as const) {
+        const value = String(Math.round(size[dim]))
+        if (image.getAttribute(dim) !== value) image.setAttribute(dim, value)
+      }
       clearTimeout(pending)
       if (el.dataset.lens) pending = window.setTimeout(draw, 90)
       else draw()
     })
     const reset = () => {
       clearTimeout(pending)
+      clearTimeout(settled)
+      settled = 0
+      previous = -Infinity
+      delete el.dataset.travel
+      document.removeEventListener('scroll', scroll, true)
       observer.disconnect()
       stop?.()
       stop = undefined
@@ -95,12 +123,19 @@ export const BarSurface = memo(function BarSurface({
       if (opaque.matches) return
       el.style.setProperty('--bar-bleed', bleed + 'px')
       observer.observe(bar)
+      document.addEventListener('scroll', scroll, { capture: true, passive: true })
       if (light.current && controls) stop = followLight(bar, light.current, path, size, controls)
     }
-    update()
-    opaque.addEventListener('change', update)
+    const visibility = () => {
+      if (document.hidden) reset()
+      else update()
+    }
+    visibility()
+    document.addEventListener('visibilitychange', visibility)
+    opaque.addEventListener('change', visibility)
     return () => {
-      opaque.removeEventListener('change', update)
+      document.removeEventListener('visibilitychange', visibility)
+      opaque.removeEventListener('change', visibility)
       reset()
     }
   }, [lens, reduce])

@@ -11,7 +11,6 @@ function response(gain: number, bias: number, reflect = 0, white = 0) {
 
 const liftShadows = response(-0.76, 0.57, 0, 1)
 const softenHighlights = response(0.68, -0.132)
-const illumination = response(1.37, -0.12)
 const glint = response(0.8, -0.012, 0.6, 0.45)
 const shade = response(0.35, 0.14, 0.32)
 const channels = { in: 'SourceGraphic', in2: 'rim', xChannelSelector: 'R', yChannelSelector: 'G' } as const
@@ -91,12 +90,10 @@ export function GlassFilters({
         <feImage ref={map} preserveAspectRatio="none" result="rim" />
         <feGaussianBlur in="SourceGraphic" stdDeviation="12" edgeMode="duplicate" result="frost" />
 
-        {/* 位移纹理独立于背景。用大面积光斑混合两种深度，避免小字闪烁。 */}
+        {/* 双深度只合成一次。外沿亮度直接采样现场，避免再次执行位移和模糊。 */}
         <feDisplacementMap {...channels} scale={displacement * 1.1} result="far" />
         <feDisplacementMap {...channels} scale={displacement * 0.76} result="near" />
-        <feColorMatrix in="frost" values={illumination} result="energy" />
-        <feComposite in="far" in2="energy" operator="in" result="lit" />
-        <feComposite in="lit" in2="near" operator="over" result="bent" />
+        <feComposite in="far" in2="near" operator="arithmetic" k2=".55" k3=".45" result="bent" />
 
         {/* 蓝色通道表示与边缘的接近程度，边缘保留细节，标签和控件下方降低对比度。 */}
         <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1.1 0 0" result="edge" />
@@ -107,7 +104,7 @@ export function GlassFilters({
 
         {/* 仅在最外几像素采集折射光颜色。 */}
         <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 4 0 -3" result="lip" />
-        <feColorMatrix in="bent" values={glint} result="shine" />
+        <feColorMatrix in="SourceGraphic" values={glint} result="shine" />
         <feComposite in="shine" in2="lip" operator="in" result="sparkle" />
         <feComposite in="sparkle" in2="plate" operator="over" />
       </filter>

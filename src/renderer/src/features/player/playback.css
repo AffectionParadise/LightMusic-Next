@@ -211,6 +211,9 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   --glass-range: saturate(130%) contrast(88%) brightness(108%);
   --glass-reflex: #ffffff55;
 }
+.bar-glass[data-finish='liquid'][data-lens][data-travel] {
+  backdrop-filter: var(--glass-range) blur(12px);
+}
 .bar-glass[data-lens]::after {
   opacity: .76;
 }
@@ -223,6 +226,10 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   z-index: -2;
   backdrop-filter: url(#bar-depth);
   mask-image: url(#bar-mask);
+}
+.playback-bar:not([data-moving]):has(> [data-lens][data-travel])::before {
+  background: #0003;
+  backdrop-filter: none;
 }
 .bar-surface[data-finish='liquid']:not([data-lens])::before {
   content: '';
