@@ -106,10 +106,7 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   }, height)
   const enterToolbar = async () => {
     await waitForStrip(deskTools)
-    // 边界取整会比最后一次原生 setShape 提前几帧达标。待命中区域稳定再进入歌词区。
-    await desk.evaluate(async () => {
-      for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
-    })
+    // 首次命中不应被延后的原生移出事件覆盖，不用固定帧数掩盖竞争。
     await desk.locator('.desk-reading').hover()
     await desk.locator('.desktop.editing').waitFor()
   }

@@ -42,6 +42,15 @@ export function attachHintRegions(win: BrowserWindow, dragging?: () => boolean) 
     previous = value
     win.webContents.send('hint-regions', value)
   }
+  // 原生移动和缩放延后合并。若 Chromium 已在新边界中收到指针，旧的系统坐标不能再撤销这次进入。
+  // 只确认当前几何位置，保留定时器同步显示器裁剪。此后再移动窗口仍会核对实际指针。
+  web.on('before-mouse-event', (_, mouse) => {
+    if (!timer || win.isDestroyed() || win.isMinimized()) return
+    if (mouse.type !== 'mouseMove' && mouse.type !== 'mouseEnter' && mouse.type !== 'mouseDown') return
+    const next = win.getContentBounds()
+    // 捕获期间也可能收到窗口外的移动，不能用它确认一次进入。
+    if (mouse.x >= 0 && mouse.y >= 0 && mouse.x < next.width && mouse.y < next.height) bounds = next
+  })
   const move = () => {
     timer ??= setTimeout(sync, 16)
   }

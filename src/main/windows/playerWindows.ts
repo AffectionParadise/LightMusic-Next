@@ -295,7 +295,7 @@ export function createPlayerWindows({
     }
     if (!desk) followPlayerDesktop(w)
     let retryOpaque = false
-    attachHintRegions(w)
+    attachHintRegions(w, desk ? () => !!desktopDock?.dragging() : undefined)
     if (process.platform === 'win32' && !desk && !backgroundTest) {
       const sync = taskbarPlayback(
         w,

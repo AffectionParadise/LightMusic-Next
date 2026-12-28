@@ -301,5 +301,5 @@ export function desktopWindow(
   })
   restore()
   sync()
-  return { restore, sync, handle }
+  return { restore, sync, handle, dragging: () => !!gesture }
 }
