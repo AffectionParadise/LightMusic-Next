@@ -12,8 +12,20 @@ export function useInputModality(host: Window = window) {
     const stopTextareas = host === window ? watchTextareaResize() : undefined
     let picker: HTMLSelectElement | null = null
     const highlight = host === window ? createPickerHighlight() : undefined
+    const floating = host === window && (host.location.hash === '#desktop' || host.location.hash === '#mini')
     let keys = false
+    let syntheticExit = false
+    let pendingExit = 0
+    let dismissal: MutationObserver | undefined
+    function clearReturn() {
+      dismissal?.disconnect()
+      dismissal = undefined
+      if (pendingExit) host.clearTimeout(pendingExit)
+      pendingExit = 0
+    }
     function pointer(e?: Event) {
+      syntheticExit = false
+      clearReturn()
       if (keys) {
         keys = false
         root.removeAttribute('data-list-keys')
@@ -25,7 +37,39 @@ export function useInputModality(host: Window = window) {
         highlight.move(e.target)
       else highlight.clear()
     }
+    function keepHint() {
+      clearReturn()
+      pendingExit = host.setTimeout(() => {
+        pendingExit = 0
+        if (syntheticExit && !root.matches(':hover')) pointer()
+      }, 450)
+    }
+    function leave(e: PointerEvent) {
+      // 收起工具栏时原生窗口会同步缩小，Chromium 可能把边界改变报告为无位移的移出。
+      // 给启动按钮留出退场期间的键盘提示。真实移动、按下及后续按键始终优先。
+      const boundary = floating && e.clientX === -1 && e.clientY === -1 && !e.movementX && !e.movementY
+      if (!boundary || !keys || !pendingExit) pointer(e)
+      syntheticExit = boundary
+    }
     function key(e: KeyboardEvent) {
+      if (floating && !e.isComposing) {
+        clearReturn()
+        const layer = e.key === 'Escape' && root.querySelector('.desk-choices, .mini-drawer')?.closest('.popup-layer')
+        if (layer && layer.parentElement) {
+          // 原生边界可能在 Esc 之前移走，之后直接移出不会再触发第二次离开。
+          // 从弹层实际卸载时算起给用户看清焦点的时间，兼容关闭动画和慢帧。
+          dismissal = new MutationObserver(() => {
+            if (layer.isConnected) return
+            keepHint()
+          })
+          dismissal.observe(layer.parentElement, { childList: true })
+          // 编辑框消费 Esc 时弹层不会卸载。
+          pendingExit = host.setTimeout(clearReturn, 1500)
+        } else {
+          syntheticExit = false
+          keepHint()
+        }
+      }
       if (!keys && !e.isComposing && /^(Arrow(Down|Up|Left|Right)|Home|End|Page(Up|Down)|Tab|Enter|Escape| )$/.test(e.key)) {
         keys = true
         root.setAttribute('data-list-keys', '')
@@ -46,7 +90,7 @@ export function useInputModality(host: Window = window) {
     host.addEventListener('pointerdown', pointer, true)
     host.addEventListener('pointermove', pointer, true)
     // 直接离开紧凑窗口或在 Folia 沙箱内移动时本文档不会收到指针移动事件。
-    root.addEventListener('pointerleave', pointer)
+    root.addEventListener('pointerleave', leave)
     host.addEventListener('folia-pointer', pointer)
     host.addEventListener('wheel', pointer, true)
     return () => {
@@ -57,7 +101,7 @@ export function useInputModality(host: Window = window) {
       host.removeEventListener('pointercancel', pointer, true)
       host.removeEventListener('pointerdown', pointer, true)
       host.removeEventListener('pointermove', pointer, true)
-      root.removeEventListener('pointerleave', pointer)
+      root.removeEventListener('pointerleave', leave)
       host.removeEventListener('folia-pointer', pointer)
       host.removeEventListener('wheel', pointer, true)
     }
