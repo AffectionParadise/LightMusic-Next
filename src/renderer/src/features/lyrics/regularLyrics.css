@@ -1,6 +1,14 @@
 @import './lyricViewport.css';
 @import './lyricTokens.css';
 
+/* 矮阅读区里让密集的片头署名至少能同时显示两行，保留演唱乐句的字号。 */
+@container (max-height: 240px) {
+  .words[data-regular-reader] .lyric-scroll .line[data-credit] {
+    font-size: min(calc(var(--size) * 1.2), max(16px, 12.5cqh));
+    padding-block: min(calc(.38em * var(--lr-spacing, 1)), 2.4cqh);
+  }
+}
+
 /* 首尾均保留空间，避免窄播放器下百分比内边距压缩滚动区实测内容盒。 */
 .lyric-scroll:not(.untimed)::before,
 .lyric-scroll:not(.untimed)::after {

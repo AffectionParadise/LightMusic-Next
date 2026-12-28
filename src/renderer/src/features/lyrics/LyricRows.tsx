@@ -1,6 +1,7 @@
 import { Icon } from '../../ui/Controls'
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import {
+  denseCreditEnd,
   lyricDepths,
   lyricTracks,
   trackWords,
@@ -55,12 +56,14 @@ export const LyricRows = memo(function LyricRows({
   const timed = s.lines[0]?.time >= 0
   const focus = frame.groups.size ? frame.groups : new Set(timed ? [Math.max(0, frame.anchor)] : [])
   const depths = lyricDepths(s.lines, focus)
+  const credits = useMemo(() => denseCreditEnd(s.lines), [s.lines])
   // 交接时大多数行距离不变且无活动声部，避免每次主唱变化都重建所有声部和时间戳。
   return s.lines.map((_, i) => (
     <LyricRow
       key={i}
       i={i}
       lines={s.lines}
+      credit={i < credits}
       prefs={s.prefs}
       session={s.session}
       total={total}
@@ -78,9 +81,10 @@ export const LyricRows = memo(function LyricRows({
 })
 
 const LyricRow = memo(function LyricRow({
-  i, lines, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance
+  i, lines, credit, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance
 }: Pick<State, 'lines' | 'prefs' | 'session'> & {
   i: number
+  credit: boolean
   total: number
   typeface: string
   en: boolean
@@ -123,7 +127,7 @@ const LyricRow = memo(function LyricRow({
           line={part}
           end={original ? end : part.words.at(-1)!.endTime}
           fontSize={p.fontSize * (bg ? 0.77 : 1) * (primary ? 1 : secondary)}
-          voiceStyle={`${bg}-${primary}-${side ?? 'full'}`}
+          voiceStyle={`${credit}-${bg}-${primary}-${side ?? 'full'}`}
           typeface={typeface}
           reduce={reduce}
         />
@@ -188,6 +192,7 @@ const LyricRow = memo(function LyricRow({
   return (
     <div
       data-index={i}
+      data-credit={credit || undefined}
       data-singer={l.singer}
       data-answering={l.singer && answering || undefined}
       data-wait={l.kind === 'instrumental' || undefined}

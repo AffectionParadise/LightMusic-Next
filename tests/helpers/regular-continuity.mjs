@@ -1,15 +1,36 @@
 import assert from 'node:assert/strict'
 
 // 仅记录位置与同步误差，不保留歌词。独立暂停和手动阅读期间不要求与播放页同帧。
-function followFrames() {
+function followFrames(checkDirection = false) {
+  const positions = new Map()
+  // 仅看当前行会漏掉前后行的反弹。逐帧比较同一节点在视口中的位置，排除换行时的节点更替。
+  function motion(list, current) {
+    const view = list.getBoundingClientRect()
+    const index = Number(current.dataset.index)
+    for (let i = Math.max(0, index - 3); i <= Math.min(list.children.length - 1, index + 3); i++) {
+      const row = list.children[i]
+      const rect = row.getBoundingClientRect()
+      const top = rect.top - view.top
+      const prior = positions.get(row)
+      if (prior !== undefined && rect.bottom > view.top && rect.top < view.bottom) {
+        result.compared++
+        result.backward = Math.max(result.backward, top - prior)
+      }
+      positions.set(row, top)
+    }
+  }
   const rows = new Set()
-  const result = { checked: 0, mismatched: 0, words: 0, drift: 0, clipped: 0, animations: 0 }
+  const result = { checked: 0, mismatched: 0, words: 0, drift: 0, clipped: 0, animations: 0, backward: 0, compared: 0 }
   let id
   function sample() {
     const [page, preview] = ['.playpage', '.fx-screen'].map(name => document.querySelector(name + ' .lyric-scroll'))
     const a = page?.querySelector('.line[aria-current]')
     const b = preview?.querySelector('.line[aria-current]')
     if (a && b) {
+      if (checkDirection) {
+        motion(page, a)
+        motion(preview, b)
+      }
       result.checked++
       rows.add(b.dataset.index)
       if (a.dataset.index !== b.dataset.index) result.mismatched++
@@ -136,11 +157,12 @@ export async function verifyContinuity({ w, app, ids, play, send, seek, open, cl
   await open()
   await seek(21)
   await w.waitForTimeout(250)
-  await w.evaluate(followFrames)
+  await w.evaluate(followFrames, true)
   await w.waitForTimeout(1300)
   const dense = await w.evaluate(() => window.finishRegularCheck())
   assert.ok(dense.rows >= 4 && dense.words > 0 && !dense.mismatched && !dense.drift &&
     !dense.clipped && dense.animations === 1, JSON.stringify(dense))
+  assert.ok(dense.compared > 0 && dense.backward <= 2, JSON.stringify(dense))
   console.log('PASS scrub, cancellation, switch, pause, rejoin, anchor and dense captions',
     JSON.stringify({ seeks, edits, dense }))
 }

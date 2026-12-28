@@ -23,7 +23,7 @@ import { CornerDownLeft } from 'lucide-react'
 import { active, timestamp } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
 import { media } from '../../audio/audio'
-import { rowSpring, handoffSpring, rowDelay, wideRowCurve, wideRowDelay, duetRowCurve } from '../../../../core/motion'
+import { lyricScrollMotion } from './lyricScrollMotion'
 import { Choice, PopupMenu } from '../../ui/Popups'
 import { useMotion } from './useVocalFrame'
 import { missedEntrance } from './readerClock'
@@ -43,12 +43,6 @@ function ClockedGraphic({ revision, session }: { revision: number; session: numb
 }
 
 // 采样值表示剩余距离。按原时间设置 linear() 停靠点，保留轻微过冲和采样间的移动。
-const displacement = (curve: number[]) => 'linear(' + curve.map(value => 1 - value).join(',') + ')'
-const scrollEase = {
-  duet: displacement(duetRowCurve), wide: displacement(wideRowCurve),
-  handoff: displacement(handoffSpring), regular: displacement(rowSpring)
-}
-
 function settleFocus(list: HTMLDivElement) {
   for (const animation of list.getAnimations({ subtree: true })) {
     if (animation instanceof CSSTransition && animation.playState !== 'finished' &&
@@ -84,7 +78,7 @@ export function Lyrics({
   const style = useMemo(() => regular ? regularStyle(look, s.prefs.fontSize) : undefined,
     [regular, look, s.prefs.fontSize])
   const ref = useRef<HTMLDivElement>(null)
-  const springs = useRef(new Map<Animation, number>())
+  const springs = useMemo(lyricScrollMotion, [])
   const pendingFocus = useRef(false)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
@@ -135,11 +129,7 @@ export function Lyrics({
   useLayoutEffect(() => {
     reset()
     const player = media
-    const running = springs.current
-    const cancel = () => {
-      for (const a of running.keys()) a.cancel()
-      running.clear()
-    }
+    const cancel = springs.stop
     let resume = 0
     // 会话开始后附属歌词可能替换加载视图，跳转时使用当前挂载的阅读器。
     let marked: HTMLDivElement | null = null
@@ -184,7 +174,7 @@ export function Lyrics({
       clearSeek()
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [s.session, s.handoff, preview, studio])
+  }, [s.session, s.handoff, preview, studio, springs])
   function release(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.id !== e.pointerId) return
     const moved = drag.current.active
@@ -213,11 +203,7 @@ export function Lyrics({
     ? missedEntrance(clock.read(), s.lines[index].time, media.playbackRate) : 0)
   useLayoutEffect(() => {
     const el = ref.current
-    const running = springs.current
-    function stop() {
-      for (const a of running.keys()) a.cancel()
-      running.clear()
-    }
+    const { stop } = springs
     const prior = previousList.current
     const fresh = prior?.element !== el
     const changed = fresh || prior?.session !== s.session
@@ -275,52 +261,15 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1 && visible) {
-      // 密集字幕在上一段动画结束前就会换行。接续新主唱行的实际位移，避免多个延迟动画相加。
-      let travel = delta
-      for (const [animation, distance] of running) {
-        const effect = animation.effect as KeyframeEffect
-        if (effect.target === row) {
-          travel += distance * (1 - (effect.getComputedTiming().progress ?? 1))
-          break
-        }
-      }
-      stop()
-      // 窄预览也要给高亮行和上浮留出空间，保留原有的缓动与行间延迟。
-      const lower = Math.min(0, scroll - visible.top + 2)
-      const upper = Math.max(0, scroll + el.clientHeight - visible.bottom - 2)
-      travel = Math.max(lower, Math.min(travel, upper))
-      // 每个移动图层只传两个端点，各行共用采样缓动曲线并叠加各自延迟。
-      const easing = duet ? scrollEase.duet : look.smooth ? scrollEase.wide :
-        handoff ? scrollEase.handoff : scrollEase.regular
-      const template = new KeyframeEffect(null, { translate: ['0 ' + travel + 'px', '0 0px'] },
-        { duration, easing, composite: 'add', fill: 'backwards' })
-      // 开始动画前测量两个视口的并集，各多留一行容纳弹簧位移和光晕。
-      const top = Math.min(previous, el.scrollTop)
-      const bottom = Math.max(previous, el.scrollTop) + el.clientHeight
-      let first = Math.max(0, target - 3)
-      let end = Math.min(el.children.length - 1, target + 3)
-      while (first > 0 && (el.children[first] as HTMLElement).offsetTop > top) first--
-      while (end < el.children.length - 1 && (el.children[end] as HTMLElement).offsetTop < bottom) end++
-      first = Math.max(0, first - 1)
-      // 整段级联共用起始时刻，逐行调用 play() 会使所有行等待合成器确认下次提交。
       const live = regular && s.playing && !preview && !media.paused
       const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
         ? entranceAge() : 0
-      const start = live ? (age ? performance.now() - age : document.timeline.currentTime) : null
-      for (let i = first; travel && i <= end; i++) {
-        const rank = (i - target) * Math.sign(delta) + 1
-        const delay = duet ? (previousLead === index - 1 ? answerDelay : 0) : handoff ? 0 :
-          (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
-        if (age >= duration + delay) continue
-        const effect = new KeyframeEffect(template)
-        effect.target = el.children[i]
-        effect.updateTiming({ delay })
-        const animation = new Animation(effect, document.timeline)
-        if (start == null) animation.play()
-        else animation.startTime = start
-        running.set(animation, travel)
-        animation.onfinish = () => running.delete(animation)
-      }
+      const nextTime = s.lines[target + 1]?.time ?? Infinity
+      springs.move({
+        list: el, target, previous, visible, look, duet, handoff, live, age,
+        answerDelay: previousLead === index - 1 ? answerDelay : 0,
+        interval: (nextTime - s.lines[target].time) * 1000 / s.prefs.speed
+      })
     }
     const reflow = () => {
       const before = el.scrollTop
@@ -366,6 +315,8 @@ export function Lyrics({
     s.prefs.lyricReadingFirst,
     s.prefs.lyricHideOriginal,
     s.prefs.offset,
+    s.prefs.speed,
+    springs,
     regular,
     s.lines,
     s.session
