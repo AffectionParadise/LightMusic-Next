@@ -74,6 +74,7 @@ export async function ncWeapi(
   path:
     | 'v3/song/detail'
     | 'song/enhance/player/url'
+    | 'song/enhance/player/url/v1'
     | 'w/nuser/account/get'
     | 'logout'
     | 'cloudvideo/video/sub'

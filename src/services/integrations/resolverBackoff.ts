@@ -17,6 +17,7 @@ export function resolverFailed(host: string, error: unknown, route = host) {
   else if (
     error.name === 'TimeoutError' ||
     error.name === 'TypeError' ||
+    (route !== host && error instanceof SyntaxError) ||
     /^HTTP (429|5\d\d)$/.test(error.message)
   )
     until = now + 60000

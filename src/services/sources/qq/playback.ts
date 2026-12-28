@@ -72,7 +72,7 @@ async function tencent(
   }
   files.add('')
   for (const name of files) {
-    const r = await qqVkey(id, name, signal)
+    const r = await qqVkey(id, name, signal, purpose)
     if (Array.isArray(r.midurlinfo) && !r.midurlinfo.length) {
       checkAudioAccess(purpose, r)
       throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')

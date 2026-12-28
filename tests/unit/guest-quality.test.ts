@@ -98,6 +98,138 @@ const better = {
   time: 175000
 }
 
+it.each(['lower', 'gateway'] as const)(
+  'uses the web SQ request after an authorized NC %s response',
+  async (mode) => {
+    const paths: string[] = []
+    let pl = 999000
+    let blocked = false
+    vi.stubGlobal('fetch', async (input: string) => {
+      const { pathname } = new URL(input)
+      paths.push(pathname)
+      if (pathname.startsWith('/eapi/')) return Response.json({ code: 200, data: [info] })
+      if (pathname.endsWith('v3/song/detail'))
+        return Response.json({
+          code: 200,
+          privileges: [{ ...grant, pl }],
+          songs: [{ id: 42, dt: 175000, sq: { size: better.size } }]
+        })
+      if (pathname.endsWith('player/url')) {
+        if (blocked) return Response.json({ code: 200, data: [{ ...info, needLogin: true }] })
+        return mode === 'gateway'
+          ? new Response(null, { status: 503 })
+          : Response.json({ code: 200, data: [info] })
+      }
+      return Response.json({ code: 200, data: [better] })
+    })
+    const read = async () =>
+      (
+        await ncLink({
+          song: song('NC'),
+          id: '42',
+          requested: 999000,
+          quality: 999000,
+          enhanced: false,
+          purpose: 'play',
+          signal,
+          backups: []
+        })
+      )?.url
+    expect(await read()).toBe(sq)
+    expect(paths.at(-1)).toBe('/weapi/song/enhance/player/url/v1')
+    paths.length = 0
+    blocked = true
+    expect(await read()).toBe(low)
+    expect(paths.at(-1)).toBe('/weapi/song/enhance/player/url')
+    pl = 320000
+    expect(await read()).toBe(low)
+    expect(paths.at(-1)).toBe('/weapi/v3/song/detail')
+  }
+)
+
+it.each(['play', 'download'] as const)(
+  'requires an independent valid QQ %s grant for the same lossless file',
+  async (purpose) => {
+    const track = song('QQ')
+    track.remote!.mediaMid = 'abc'
+    const seen: string[] = []
+    let old: Record<string, unknown> = {}
+    let grant: Record<string, unknown> = {}
+    let gateway = false
+    let requiresLogin = ''
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const req = JSON.parse(String(init.body)).req
+      seen.push(req.method)
+      expect(req.param.filename).toEqual(['F000abc.flac'])
+      if (gateway && req.method === 'CgiGetVkey') return new Response(null, { status: 503 })
+      const item = {
+        result: 0,
+        songmid: mid,
+        canDownload: 1,
+        ...(req.method === 'CgiGetVkey' ? { purl: '', ...old } : { purl: 'F000abc.flac', ...grant })
+      }
+      return Response.json({
+        code: 0,
+        req: {
+          code: 0,
+          data: {
+            sip: ['https://dl.stream.qqmusic.qq.com/'],
+            needLogin: requiresLogin === req.method,
+            midurlinfo: [item]
+          }
+        }
+      })
+    })
+    const read = () => resolveMedia(track, signal, 999000, purpose)
+    expect(await read()).toBe(file)
+    expect(seen).toEqual(['CgiGetVkey', 'UrlGetVkey'])
+    gateway = true
+    expect(await read()).toBe(file)
+    gateway = false
+    for (requiresLogin of ['CgiGetVkey', 'UrlGetVkey']) {
+      seen.length = 0
+      await expect(read()).rejects.toBeInstanceOf(NotAvailable)
+      expect(seen.at(-1)).toBe(requiresLogin)
+    }
+    requiresLogin = ''
+    for (grant of [
+      { songmid: 'other' },
+      { filename: 'F000Other.flac' },
+      { loginRequired: true },
+      { result: 104003 },
+      { is_trial: 1 },
+      ...(purpose === 'download' ? [{ canDownload: false }] : [])
+    ]) {
+      await expect(read()).rejects.toBeInstanceOf(NotAvailable)
+    }
+    grant = {}
+    for (old of [
+      { result: 104003 },
+      { result: 104013 },
+      { needLogin: true },
+      { is_trial: 1 },
+      ...(purpose === 'download' ? [{ canDownload: 0 }] : [])
+    ]) {
+      seen.length = 0
+      await expect(read()).rejects.toBeInstanceOf(NotAvailable)
+      expect(seen).toEqual(['CgiGetVkey'])
+    }
+  }
+)
+
+it('isolates a non-JSON V3 outage and stops retries before exposing any media URL', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.now() - 30000)
+  const fetcher = vi.fn(async () => new Response('<html>service unavailable</html>'))
+  vi.stubGlobal('fetch', fetcher)
+  for (let i = 0; i < 2; i++)
+    expect((await javaLinks(song('QQ'), 999000, 'play', signal).next()).done).toBe(true)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(60000)
+  await javaLinks(song('QQ'), 999000, 'play', signal).next()
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
 it('does not suspend V3 after an HTTP gateway error on V2', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(Date.now() + 120000)
@@ -214,6 +346,7 @@ it.each(['play', 'download'] as const)(
     Object.assign(t.remote!, { hash, kgMixId: '42', releaseId: '7' })
     const lower = 'https://cdn.kugou.com/first.mp3',
       higher = 'https://cdn.kugou.com/second.flac'
+    let original = {}
     let related: object[] = [same],
       correction = {}
     const calls: string[] = []
@@ -231,13 +364,21 @@ it.each(['play', 'download'] as const)(
         timeLength: 175,
         hash: target,
         ...(target === hash
-          ? { url: [lower], extName: 'mp3' }
+          ? { url: [lower], extName: 'mp3', ...original }
           : { url: [higher], extName: 'flac', ...correction })
       })
     })
     const read = () => resolveMedia(t, signal, 999000, purpose)
     expect(await read()).toBe(higher)
     expect(calls).toEqual([hash + ':' + purpose, purpose, sqHash + ':' + purpose])
+    t.remote!.hqHash = 'e'.repeat(32)
+    for (original of [{ url: [], fail_process: [] }, { hash: t.remote!.hqHash }])
+      expect(await read()).toBe(higher)
+    original = { fail_process: ['pkg'] }
+    calls.length = 0
+    expect(await read()).toBe(lower)
+    expect(calls).toHaveLength(1)
+    original = {}
     for (const bad of [
       { privilege: 10 },
       { pay_type: 3 },
@@ -262,6 +403,7 @@ it.each(['play', 'download'] as const)(
       { timeLength: 30 },
       { fileSize: 12000001 },
       { loginRequired: true },
+      { fail_process: ['buy'] },
       { isTrial: 1 },
       { extName: 'mflac' }
     ])

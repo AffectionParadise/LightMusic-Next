@@ -3,6 +3,8 @@ import { listener } from '../integrations/sourceAccount'
 import { qqKey, qqNumber, verifyTrack, RecordingMismatch } from '../catalogue/qqTracks'
 import { kgCatalogue } from '../catalogue/kgCatalogue'
 import type { MediaQuality } from '../../shared/quality'
+import { explicitDownload } from '../../shared/access'
+import { checkAudioAccess, hasTrialMarker, NotAvailable, type Purpose } from './mediaPolicy'
 
 // Android 跟踪服务按录音原始哈希选择请求的版本。
 export async function kgTracker(
@@ -112,7 +114,7 @@ export function qqFile(mid: string, quality: MediaQuality) {
           : 'M500'
   return prefix + mid + (prefix.startsWith('M') ? '.mp3' : '.flac')
 }
-export async function qqVkey(id: string, name: string, signal: AbortSignal) {
+export async function qqVkey(id: string, name: string, signal: AbortSignal, purpose: Purpose = 'play') {
   const param = {
     ...(name ? { filename: [name] } : {}),
     guid: '0',
@@ -122,13 +124,52 @@ export async function qqVkey(id: string, name: string, signal: AbortSignal) {
     loginflag: listener('QQ') ? 1 : 0,
     platform: '20'
   }
-  return qqMedia(
-    {
-      req: { module: 'vkey.GetVkeyServer', method: 'CgiGetVkey', param },
-      comm: { ct: '26', cv: '2010101', v: '2010101' }
-    },
-    signal
-  )
+  const request = (module: string, method: string) =>
+    qqMedia({ req: { module, method, param }, comm: { ct: '26', cv: '2010101', v: '2010101' } }, signal)
+  const guest = !listener('QQ') && /^(F000|RS01)[a-z0-9]+\.flac$/i.test(name)
+  const first = await request('vkey.GetVkeyServer', 'CgiGetVkey').catch((error) => {
+    signal.throwIfAborted()
+    if (!guest || !(error instanceof Error) || !/^HTTP (500|502|503|504)$/.test(error.message))
+      throw error
+  })
+  signal.throwIfAborted()
+  function checkGuest(data: Record<string, unknown>, item: Record<string, unknown>) {
+    checkAudioAccess(purpose, data, item)
+    for (const row of [data, item])
+      if ([row.is_trial, row.is_pay, row.needLogin, row.loginRequired, row.playAuth].some(hasTrialMarker))
+        throw new NotAvailable()
+  }
+  // 新版 RPC 只补同一个无损文件的空地址或网关错误，明确拒绝和设备限制由调用方照常处理。
+  if (first) {
+    if (!guest) return first
+    const items = rowsOf(first.midurlinfo)
+    const item = items[0]
+    if (items.length === 1) checkGuest(first, item)
+    if (
+      items.length !== 1 ||
+      item.songmid !== id ||
+      item.purl ||
+      !(item.result === 0 || item.result === '0') ||
+      (item.filename && item.filename !== name) ||
+      hasTrialMarker(item.errtype) ||
+      (purpose === 'download' && !explicitDownload(item))
+    )
+      return first
+  }
+  if (listener('QQ')) throw Error('changed')
+  const other = await request('music.vkey.GetVkey', 'UrlGetVkey').catch((error) => {
+    signal.throwIfAborted()
+    if (first && error instanceof Error && /^HTTP (500|502|503|504)$/.test(error.message)) return first
+    throw error
+  })
+  signal.throwIfAborted()
+  if (listener('QQ')) throw Error('changed')
+  const items = rowsOf(other.midurlinfo)
+  const item = items[0]
+  if (items.length !== 1 || item.songmid !== id || (item.filename && item.filename !== name))
+    throw new NotAvailable()
+  checkGuest(other, item)
+  return other
 }
 
 // 已保存曲目可能只有稳定录音 ID 或失效链接。

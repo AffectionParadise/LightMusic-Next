@@ -107,6 +107,15 @@ export async function videoFile(hash: string, size: number, purpose: Purpose, si
   allowed(Number(file.filesize) === size)
   return file
 }
+// 成功响应可能保留空的失败步骤列表。只要包含一项购买或其他处理要求，就不能选择该档。
+function blockedTier(row: Row) {
+  return [
+    row.errcode, row.error_code, row.err_code, row.pay_type, row.is_free_part,
+    row.is_pay, row.needLogin, row.loginRequired,
+    Array.isArray(row.fail_process) ? row.fail_process.length : row.fail_process
+  ].some(hasTrialMarker)
+}
+
 async function losslessVersion(
   release: { mix: string; album: string },
   hash: string,
@@ -131,8 +140,7 @@ async function losslessVersion(
       listener('KG') ||
       Number(candidate.status) !== 1 ||
       !(Number(candidate.priv_status) > 0) ||
-      [candidate.errcode, candidate.error_code, candidate.err_code, candidate.pay_type,
-        candidate.is_free_part, candidate.is_pay, candidate.needLogin, candidate.loginRequired].some(hasTrialMarker) ||
+      blockedTier(candidate) ||
       fileHash(candidate.hash).toLowerCase() !== target.hash ||
       !(Math.abs(duration - seconds) <= 2) ||
       (size != null && Number(size) !== target.bytes) ||
@@ -293,25 +301,30 @@ async function kugou(
       : Number(tracker.status) === 1 && typeof tracker.url === 'string' && tracker.url
         ? [tracker.url]
         : []
-    if (urls.length) {
-      checkLength(song, tracker.timeLength || tracker.time_length)
-      // 仅当原件已获权但按原哈希交付有损音频时，才查询同一发行版的其他档位。
-      if (
-        !standardOnly &&
-        !listener('KG') &&
-        release &&
-        (requested === 999000 || requested === 'hires') &&
-        fileHash(tracker.hash).toLowerCase() === hash.toLowerCase() &&
-        /^(mp3|ogg|m4a|aac)$/i.test(String(tracker.extName ?? tracker.extname)) &&
-        Number(tracker.priv_status) > 0 &&
-        song.duration > 0
-      ) {
-        const selected = await losslessVersion(release, hash, song.duration, requested, purpose, signal, backups)
-        if (selected) {
-          confirmChecksum?.(selected.hash)
-          return selected.url
-        }
+    if (urls.length) checkLength(song, tracker.timeLength || tracker.time_length)
+    // 跟踪可能给出同录音的 HQ 哈希，或确认了原录音却未分配地址。仍须单独核对目标档的权限。
+    const delivered = fileHash(tracker.hash).toLowerCase()
+    if (
+      !standardOnly &&
+      !listener('KG') &&
+      release &&
+      (requested === 999000 || requested === 'hires') &&
+      delivered &&
+      (delivered === hash.toLowerCase() || delivered === fileHash(song.remote?.hqHash).toLowerCase()) &&
+      (!urls.length || /^(mp3|ogg|m4a|aac)$/i.test(String(tracker.extName ?? tracker.extname))) &&
+      Number(tracker.status) === 1 &&
+      Number(tracker.priv_status) > 0 &&
+      !blockedTier(tracker) &&
+      song.duration > 0 &&
+      Math.abs(Number(tracker.timeLength ?? tracker.time_length) - song.duration) <= 2
+    ) {
+      const selected = await losslessVersion(release, hash, song.duration, requested, purpose, signal, backups)
+      if (selected) {
+        confirmChecksum?.(selected.hash)
+        return selected.url
       }
+    }
+    if (urls.length) {
       if (purpose === 'play' && String(tracker.hash).toLowerCase() === hash.toLowerCase())
         confirmRecording?.(Number(tracker.timeLength || tracker.time_length), tracker)
       confirmChecksum?.(tracker.hash)
