@@ -121,6 +121,23 @@ async function checkOrbit(w) {
   assert.equal(frames[0].height, frames[1].height)
   await w.locator('.year-story[open] .story-orbit[data-enter]').waitFor({ state: 'detached' })
   assert.equal(await orbit.locator('.orbit-days').evaluate(el => getComputedStyle(el).maskImage), 'none')
+  const visible = await orbit.evaluate(el => {
+    const pane = el.closest('.story-viewport')
+    const days = el.querySelector('.orbit-days').getBoundingClientRect()
+    const parent = el.getBoundingClientRect()
+    const view = pane.getBoundingClientRect()
+    // 刻度应画出唱片的正方形范围，旋转中的透明四角不能撑出滚动条。
+    const spin = el.querySelector('canvas').getAnimations()[0]
+    const old = spin.currentTime
+    const sizes = [0, 3000, 6000].map(t => {
+      spin.currentTime = t
+      return [pane.scrollWidth - pane.clientWidth, pane.scrollHeight - pane.clientHeight]
+    })
+    spin.currentTime = old
+    return getComputedStyle(el).overflow === 'visible' && days.top < parent.top && days.bottom > parent.bottom &&
+      days.top >= view.top && days.bottom <= view.bottom && sizes.every(([x, y]) => x <= 1 && y <= 1)
+  })
+  assert.ok(visible, '唱片旋转时外圈刻度完整且无多余滚动条')
   assert.equal(await orbit.locator('canvas').evaluate(el => el.getAnimations()[0].playState), 'paused')
 }
 

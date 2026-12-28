@@ -246,11 +246,12 @@ dialog.year-story {
   place-items: center;
   position: relative;
 }
+.story-viewport:has(.story-orbit) {
+  container-type: size;
+}
 .story-orbit {
-  width: min(38vw, 57vh);
-  /* 固定滚动范围，给外圈和投影保留绘制空间，避免旋转画布的透明四角撑高视口。 */
-  overflow: clip;
-  overflow-clip-margin: min(12vw, 13vh);
+  /* 呼吸外圈与投影可超出碟片，按章节可用高度为两侧预留空间。 */
+  width: min(38vw, 57vh, 70cqh);
   pointer-events: none;
 }
 .orbit-rings,
@@ -264,16 +265,12 @@ dialog.year-story {
   border-radius: 50%;
 }
 .orbit-rings::before {
-  inset: 0;
-  border: none;
-  outline: 1px solid #c9fff322;
-  outline-offset: min(3vw, 4vh);
+  inset: -5%;
+  border-color: #c9fff322;
 }
 .orbit-rings::after {
-  inset: 0;
-  border: none;
-  outline: 1px solid #c9fff313;
-  outline-offset: min(6vw, 7vh);
+  inset: -10%;
+  border-color: #c9fff313;
 }
 .orbit-days {
   position: absolute;
@@ -283,7 +280,10 @@ dialog.year-story {
 .orbit-platter {
   position: relative;
   width: 100%;
-  filter: drop-shadow(0 20px 24px #01081188);
+  /* 只裁掉旋转画布的透明四角，阴影随圆形轮廓绘制在裁剪区外。 */
+  overflow: clip;
+  border-radius: 50%;
+  filter: drop-shadow(0 min(20px, 2vh) min(24px, 2.4vh) #01081188);
 }
 .orbit-platter canvas {
   width: 100%;
@@ -925,6 +925,9 @@ dialog.year-story {
   .story-orbit,
   .story-dial {
     width: min(56vw, 36vh);
+  }
+  .story-orbit {
+    margin-block: min(11vw, 8vh);
   }
   .story-copy {
     align-self: end;
