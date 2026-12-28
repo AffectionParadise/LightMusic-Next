@@ -1,7 +1,7 @@
+import { canManage, jobProgress } from '../shared/downloadCenter'
 import { dashTier, isBiliDetailTerm } from '../shared/bili'
 import { Connections } from './integrations/connections'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
-import { rasterMime } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
 import { browsePaused } from '../core/browseMemory'
 import { libraryPage } from '../core/libraryPage'
@@ -13,9 +13,8 @@ import { connectDiagnostics } from './ipc/diagnostics'
 import { connectHistory } from './ipc/history'
 import { connectSearch } from './ipc/search'
 import { privateMode } from '../shared/playHistory'
-import { manageCatalogs, scanOptions } from './library/catalogs'
+import { manageCatalogs } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
-import { albumByline, releaseDate } from '../shared/albumDate'
 import { LocalLibrary } from './library/localLibrary'
 import { matchSelection } from './library/metadataFill'
 import { needsContainerCheck, restoreContainer } from './library/audioRepair'
@@ -30,29 +29,8 @@ import { preferredAudio, streamTier, deliveredLevel, type AudioLevel, type Sourc
 import { inspectSourceQuality } from '../core/sourceQuality'
 import { belowPreference, chooseRendition } from '../core/playbackChoice'
 import { editList, appendUnique, jotTracks, replaceListIds, scratchpadLimit } from '../core/lists'
-import {
-  app,
-  nativeTheme,
-  powerMonitor,
-  powerSaveBlocker,
-  net,
-  nativeImage,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  Menu,
-  Tray,
-  protocol,
-  shell,
-  screen,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent
-} from 'electron'
+import { app, nativeTheme, powerMonitor, powerSaveBlocker, net, nativeImage, BrowserWindow, dialog, ipcMain, Menu, Tray, protocol, shell, screen, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { acceptsJob } from '../shared/download'
-import { directoryKind } from '../shared/directoryDownload'
-import { readDirectory, directoryCandidates, directoryLimit } from './downloads/directoryDownload'
-import type { DirectoryRequest } from '../shared/downloadCenter'
-import { canManage,jobProgress } from '../shared/downloadCenter'
 import { Notification } from 'electron'
 import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
 import { join, dirname, extname } from 'node:path'
@@ -66,9 +44,7 @@ import { DeveloperRecorder } from './diagnostics/recordings'
 import { createPipewireProbe } from './playback/pipewire'
 import { incident } from './diagnostics/localReports'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
-import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
-import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
-import { pageReset } from '../shared/settingsDefaults'
+import { candidate as guideCandidate, firstCandidate, type ImportOutcome } from '../core/quickStart'
 import { loadFoliaUsage, FoliaAiError } from './integrations/foliaAi'
 import { foliaCommand, foliaAiFailure, restoreFoliaConnection } from './integrations/foliaCommands'
 import { readStrokes } from './playback/strokeFiles'
@@ -89,21 +65,18 @@ import { registerSystemMedia, systemMediaStartup } from './integrations/systemMe
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic, placeCurrentLyric } from './work'
 import { outputPreference } from '../shared/output'
-
 import { endpoints } from '../services/media/endpoints'
 import { Output } from '../services/media/wasapi'
-import { parseReadings } from '../core/japanese'
 import { localHlsInfo } from '../services/media/localHlsInfo'
 import { releaseStreams } from '../services/media/hls'
 import { windowTheme } from './windows/windowTheme'
 import { sceneSource } from '../shared/sceneSource'
 import { cacheLocation } from './preferences/cacheLocation'
-import { analysisRecords, coverFiles, inspectMedia, libraryCopies } from './preferences/storage'
-import { storageLabels, streamLimit, type CleanupResult, type StorageReport } from '../shared/storage'
+import { streamLimit } from '../shared/storage'
 import { syncThemeLibrary } from './integrations/syncThemeLibrary'
 import { transferPreferences } from './preferences/transferPreferences'
 import { displayChanges, exportDisplay, readDisplay } from './preferences/displayTransfer'
-import { proxy, trimCache, cacheUsage } from './system'
+import { proxy, trimCache } from './system'
 import { backgroundCommands } from './windows/commandShortcuts'
 import { desktopWindow } from './windows/desktop'
 import { FmRecorder } from './playback/fmRecorder'
@@ -132,18 +105,12 @@ import { trayPanel } from './windows/trayPanel'
 import { systemTrayMenu } from './windows/systemTrayMenu'
 import { taskbarPlayback } from './windows/taskbarPlayback'
 import type { TrayAction, TrayView } from '../shared/tray'
-let switching: ReturnType<typeof playerSwitch> | undefined
-let mainRecovery: ReturnType<typeof watchMainWindow> | undefined
-let trayMenu: ReturnType<typeof trayPanel> | undefined
 import { miniActions } from '../shared/miniActions'
 import { creditAt, creditLabels, type VisitCredit } from '../shared/trackCredits'
 import { sheets, sheetImage } from '../services/catalogue/sheets'
-let desktopDock: ReturnType<typeof desktopWindow> | undefined
-let miniDock: ReturnType<typeof dock> | undefined
 import { recycle } from './library/recycle'
-import { fingerprint, relocationCandidates } from '../services/library/fileMatch'
 import { audit } from './audit'
-import { sections, startPreferences } from '../core/behavior'
+import { startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { entries, chooseQueue, isSingleRepeat } from '../core/queue'
 import { repeatFadeOffset } from '../core/repeatFade'
@@ -151,194 +118,80 @@ import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { Favorites } from './library/favorites'
-import { importCopies } from './library/importCopies'
-import { PlaylistSync } from './library/playlistSync'
 import { setLocalDisplay } from './library/localDisplay'
 import { exchangePlaylist } from './library/playlistFile'
 import { EntityArtwork } from './library/entityArtwork'
 import { validAlbumId } from '../shared/album'
-import { favoriteIds, songIds, trackKey } from '../core/favorites'
+import { songIds, trackKey } from '../core/favorites'
 import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
 import { mediaLyrics, resolveLyrics } from '../services/lyrics/songLyrics'
-
 import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
 import { AudioCache } from './playback/mediaBuffer'
 import { NextSource } from './playback/nextSource'
 import { scan, setupProtocol, convert, playbackStream } from './playback/media'
-import {
-  alternativeBatches,
-  alternatives,
-  deliveredSource,
-  qualityLabel,
-  lyrics,
-  search,
-  catalogueIssue,
-  serviceError,
-  mediaIssue
-} from '../services/online'
-import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue/recommendationTags'
-import { requireSource } from '../services/sources/registry'
-import { discover, kinds, artwork } from '../services/catalogue/discover'
-import { accountComments } from './integrations/accountComments'
-import { kgCommentTarget, canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
-import { createHash } from 'node:crypto'
+import { alternativeBatches, alternatives, deliveredSource, qualityLabel, lyrics, search, serviceError, mediaIssue } from '../services/online'
+import { createDirectoryReader } from './downloads/directoryReader'
+import { SettingsSession, type SettingsChange } from './preferences/settingsSession'
+import { artwork } from '../services/catalogue/discover'
 import { entityKey, type Entity } from '../shared/model'
-import { chartPreviewRows, chartRanks, leaderRank, type ChartPreview } from '../shared/chartLeaders'
 import { installedSources, sourceManifest } from '../shared/sources'
 import { canQueueDirectorySong } from './playback/directoryPlay'
-import { MemoryRecords } from './preferences/memoryRecords'
-import { sourceName as memorySourceName } from '../shared/catalogue'
 import { SourceAccounts } from './integrations/sourceAccounts'
 import { KugouMemberError, memberRestrictionMessage } from '../shared/sourceAccounts'
 import { SourceSessions } from './integrations/sourceSessions'
 import { listener, onListenerChange } from '../services/integrations/sourceAccount'
 import { platformWindow } from './integrations/platformWindow'
-import { clearWebsiteChannels, websiteChannel } from './integrations/yinyuetaiWindow'
-import { channelUrl } from '../shared/yinyuetai'
 import { sourceAdapter } from '../services/sources/registry'
 import { entityPage } from '../services/catalogue/otherCatalogue'
-import { detailPlays } from '../shared/playCount'
-import { validPlaylistId, type PlaylistInfo } from '../shared/playlist'
+import { validPlaylistId } from '../shared/playlist'
 import { validUserId } from '../shared/user'
 import { userInfo } from '../services/catalogue/userInfo'
-import { programInput, programLink, validRadioId } from '../shared/radio'
+import { validRadioId } from '../shared/radio'
 import { radioInfo } from '../services/catalogue/radioInfo'
 import { artistInfo } from '../services/catalogue/artistInfo'
-import { favoritePlaylistTag, isMusicHall, localVideoFeed } from '../shared/recommendations'
 import { linkedVideo } from '../services/media/mvDetails'
-import { isLookup } from '../shared/lookup'
 import { validArtistId } from '../shared/artist'
 import { playlistInfo } from '../services/catalogue/playlistInfo'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { MixInstaller } from './playback/mixInstaller'
-
-
 import { backgroundVideo } from './playback/backgroundVideo'
 import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
-import { previewPage } from '../services/catalogue/songFields'
-import { QueryCache, SharedPages } from './preferences/queryCache'
-type PageResult = Awaited<ReturnType<typeof discover>>
-const summaryCache = new QueryCache<PlaylistInfo>(96, 4 * 1024 * 1024)
-let summaryTask: { key: string; control: AbortController } | undefined
-const browseCache = new QueryCache<PageResult>(30, 12 * 1024 * 1024)
-const pages = new SharedPages<PageResult>()
-const playlistSync = new PlaylistSync((origin, page, signal) =>
-  discover('playlistId', origin.id, page, signal, origin.source), ask)
-let catalogueEpoch = 0
-function invalidateRequests() {
-  playlistSync.cancel()
-  catalogueEpoch++
-  pages.clear()
-  summaryTask?.control.abort()
-}
-const unsubscribeSession = onListenerChange(() => {
-  invalidateRequests()
-  browseCache.clear()
-  summaryCache.clear()
-})
-app.once('will-quit', unsubscribeSession)
-const memoryRecords = new MemoryRecords(browseCache,summaryCache)
-async function browse(
-  kind: Parameters<typeof discover>[0],
-  term: string,
-  page: number,
-  signal: AbortSignal,
-  source = 'NC',
-  force = false,
-  category = '',
-  preview?: (songs: Local[], page: Awaited<ReturnType<typeof discover>>) => void
-) {
-  signal.throwIfAborted()
-  // 仅指定来源的明确请求可用当前本地收藏。编辑后公共页面缓存中的对应结果须立即失效。
-  if (kind === 'mvTop' && localVideoFeed(term)) {
-    const feed = sourceAdapter(source)?.favoriteVideos
-    if (!feed) throw Error('catalog-restricted')
-    function* saved() {
-      for (const id of favoriteIds(s)) {
-        const track = lib.data[id]
-        if (track?.source === source && track.video) yield track
-      }
-    }
-    const playlists = term === favoritePlaylistTag
-      ? s.favorites.filter(t => t.source === source && t.kind === 'playlist').map(t => t.id)
-      : undefined
-    return feed(saved(), page, signal, playlists).catch((e) => {
-      throw Error('catalog-' + catalogueIssue(source, e, signal.aborted))
-    })
-  }
-  const key = JSON.stringify([source, kind, term, page, category])
-  const epoch = catalogueEpoch
-  if (force) {
-    browseCache.delete(key)
-    pages.cancel(key)
-  }
-  const hit = browseCache.get(key)
-  const ttl = source === 'XM' && (kind === 'xmFm' || term.startsWith('fm_')) ? 30000 : 120000
-  if (hit && Date.now() - hit.time < ttl) return hit.value
-  const read = async (request = signal) => {
-    if (source === 'YY' && kind === 'recommended' && channelUrl(term)) {
-      const feed = sourceAdapter(source)?.websitePlaylists
-      if (!feed) throw Error('source')
-      const ids = await websiteChannel(term, request, force && page === 1)
-      return feed(page, request, ids)
-    }
-    return discover(kind, term, page, request, source, force, category)
-  }
-  const value = await (preview ? previewPage(signal, () => read(), (songs, page) => {
-    if (epoch === catalogueEpoch) preview(songs, page)
-  }) :
-    pages.read(key, signal, read)).catch((e) => {
-    throw Error('catalog-' + catalogueIssue(source, e, signal.aborted))
-  })
-  signal.throwIfAborted()
-  if (epoch !== catalogueEpoch) throw Error('catalog-cancelled')
-  if (source === 'KW' && kind === 'artistId' && page === 1) {
-    // 新榜单替换上次访问的分页缓存。
-    const prefix = JSON.stringify([source, kind, term]).slice(0, -1) + ','
-    for (const stored of browseCache.keys()) if (stored.startsWith(prefix)) browseCache.delete(stored)
-  }
-  if (
-    !signal.aborted &&
-    // RSS 的两种顺序和全部页共用一个快照，逐页过期可能混合版本或保留不完整的统计响应。
-    !(source === 'XM' && value.xm?.feedCount != null) &&
-    !value.failed?.length &&
-    !value.ncGap &&
-    (value.items.length ||
-      value.songs.length ||
-      value.bili?.chart?.length ||
-      value.kg?.excerpt?.length ||
-      value.notes?.length ||
-      value.photos?.length ||
-      (kind === 'comments' && value.total !== undefined))
-  ) {
-    browseCache.set(key, { time: Date.now(), value })
-  }
-  return value
-}
-// 菜单和对话框可能请求同一页，重开对话框补足批次时也可能请求相同下一页。查询条件包含顺序和游标。
-function commentPage(source: string, term: string, page: number) {
-  return browse('comments', term, page, AbortSignal.timeout(6500), source)
-}
-import { picture, scenes, type Scene } from '../shared/appearance'
-import { sound, resetTrackEffects } from '../shared/effects'
+import { resetTrackEffects } from '../shared/effects'
 import { Downloads } from './downloads/downloads'
 import { DownloadProgress } from './downloads/progress'
 import { costs } from './diagnostics/performance'
-import { loadThemeFolders, loadTheme, saveTheme } from './preferences/themes'
-import { deleteArchivedTheme } from './preferences/deleteTheme'
-import {HomeLibrary} from './library/homeLibrary'
-import {expireEpisodes} from '../services/library/episodeRetention'
+import { HomeLibrary } from './library/homeLibrary'
+import { expireEpisodes } from '../services/library/episodeRetention'
 import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
 import { adapterReader, gpuStartup } from './preferences/graphics'
 import { defaultProfile } from './preferences/profile'
 import catalog from '../shared/catalog.json'
 import { StyleDirector } from './playback/styleDirector'
 import { estimateTempo } from '../shared/foliaDirector'
+import { createCatalogueQueries } from './library/catalogueQueries'
+import { createCatalogueView } from './library/catalogueView'
+import { connectCatalogue } from './ipc/catalogue'
+import { createFileImports, pickMusic } from './library/fileImports'
+import { historyCommand, confirmHistoryPolicy } from './preferences/historyCommands'
+import { appearanceCommand } from './preferences/appearanceCommands'
+import { mixCommand } from './playback/mixCommands'
+import { readingCommand } from './preferences/readingCommands'
+import { storageCommand } from './preferences/storageCommands'
+import { checkFiles } from './library/checkFiles'
+import { saveImage } from './library/saveImage'
 
+let switching: ReturnType<typeof playerSwitch> | undefined
+let mainRecovery: ReturnType<typeof watchMainWindow> | undefined
+let trayMenu: ReturnType<typeof trayPanel> | undefined
+let desktopDock: ReturnType<typeof desktopWindow> | undefined
+let miniDock: ReturnType<typeof dock> | undefined
+const queries = createCatalogueQueries(() => lib)
+const { browse, playlistSync, browseCache, summaryCache, memoryRecords } = queries
+app.once('will-quit', queries.dispose)
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
 const appTitle = 'LightMusic'
 app.setName(appTitle)
@@ -383,32 +236,6 @@ const cache = location.info().active
 const podcasts = new Podcasts(profile, () => s.prefs)
 const home=new HomeLibrary(profile, () => lib.save())
 const audioCache = new AudioCache(cache)
-let cleaningStorage = false
-function cacheProtection() {
-  let key = s.current
-  let id = active(s)?.id
-  const current = () => {
-    if (key !== s.current) {
-      key = s.current
-      id = active(s)?.id
-    }
-    return id
-  }
-  return { current, covers: coverFiles(lib.data), audio: audioCache }
-}
-function queryCounts() {
-  return { browse: browseCache.size, details: summaryCache.size, tags: cachedTagFeeds() }
-}
-function clearQueries() {
-  const counts = queryCounts()
-  clearTagCache()
-  invalidateRequests()
-  summaryCache.clear()
-  browseCache.clear()
-  clearWebsiteChannels()
-  for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
-  return counts.browse + counts.details + counts.tags
-}
 app.setPath('userData', profile)
 protocol.registerSchemesAsPrivileged([
   {
@@ -508,10 +335,6 @@ function syncThrottling() {
   if (!exiting && main && !main.isDestroyed() && main.getBackgroundThrottling() !== throttle)
     main.setBackgroundThrottling(throttle)
 }
-let chartPreview: { key: string; task: AbortController } | undefined
-let catalogueQuery: AbortController | undefined,
-  creditQuery: AbortController | undefined,
-  videoQuery: AbortController | undefined
 function useTemporaryLyrics(data: Parameters<typeof displayLyrics>[2]) {
   lyricRequest?.abort()
   manualLyricSession = s.session
@@ -541,83 +364,8 @@ const directoryArt = new EntityArtwork(() => s.favorites, findFavoriteCover, () 
     broadcast('state', s)
   }, 160)
 })
-const { entities, art } = directoryArt
-// 头像共用受限图片协议，临时缓存独立限容，防止浏览长讨论时挤出已保存的专辑封面。
-const galleryArt = new Map<string, string>()
-function galleryPages(photos?: import('../shared/model').GalleryPhoto[]) {
-  return photos?.map(({ title, src }) => {
-    const key = 'gallery-' + createHash('sha256').update(src).digest('hex')
-    galleryArt.delete(key)
-    if (galleryArt.size >= 2048) galleryArt.delete(galleryArt.keys().next().value!)
-    galleryArt.set(key, src)
-    return { title, src: 'light://art/' + key }
-  })
-}
-const avatars = new Map<string, { src: string; original?: string }>()
-const commentAuthors = new Map<string, Entity>()
-function profileAvatar(src?: string, original?: string) {
-  if (!src) return
-  const key = 'avatar-' + createHash('sha256').update(JSON.stringify([src, original])).digest('hex')
-  avatars.delete(key)
-  if (avatars.size >= 1024) avatars.delete(avatars.keys().next().value!)
-  avatars.set(key, { src, original })
-  return 'light://art/' + key
-}
-function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
-  return rows.map((row) => {
-    if (row.author && row.userId && validUserId(source, row.userId)) {
-      const user: Entity = {
-        kind: 'user',
-        source,
-        id: row.userId,
-        name: row.author,
-        by: '',
-        image: row.avatarOriginal || row.avatar
-      }
-      const key = entityKey(user)
-      commentAuthors.delete(key)
-      if (commentAuthors.size >= 1024) commentAuthors.delete(commentAuthors.keys().next().value!)
-      commentAuthors.set(key, user)
-    }
-    const avatar = profileAvatar(row.avatar, row.avatarOriginal)
-    const mine = !!row.userId && listener(source)?.user.id === row.userId
-    return { ...row, ...(mine ? { mine } : {}), avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
-  })
-}
-function recentSummary(key: string) {
-  const hit = summaryCache.get(key)
-  return hit && Date.now() - hit.time < 120000 ? hit.value : undefined
-}
-function cacheSummary(value: PlaylistInfo) {
-  const key = entityKey(value.item)
-  summaryCache.set(key, { time: Date.now(), value })
-}
-// 浏览与详情响应独立缓存，当前计数写入副本，避免回退值被视为来源返回值。
-function catalogueCard(raw: Entity) {
-  const key = entityKey(raw)
-  const summary = recentSummary(key)
-  const plays = detailPlays(raw, summary?.plays ?? summary?.item.plays, raw.plays ?? entities.get(key)?.plays)
-  const item = raw.kind === 'album'
-    ? { ...raw, plays, by: albumByline(raw.by), published: releaseDate(raw.published) }
-    : plays === raw.plays ? raw : { ...raw, plays }
-  return cover(item)
-}
-function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo {
-  const item = { ...value.item }
-  if (previous) {
-    item.by ||= previous.by
-    item.image ||= previous.image
-  }
-  if (item.kind === 'album') item.by = albumByline(item.by)
-  item.plays = detailPlays(item, value.plays ?? item.plays, previous?.plays)
-  const summary = { ...value, item: cover(item), plays: item.plays }
-  const owner = value.publicOwner
-  if (owner) summary.publicOwner = { ...owner, avatar: profileAvatar(owner.avatar) }
-  return summary
-}
-function cover(item: Entity) {
-  return directoryArt.register(item)
-}
+const catalogueView = createCatalogueView(directoryArt, queries.recentSummary)
+const { entities, art, avatars, galleryArt, cover, catalogueCard } = catalogueView
 async function findFavoriteCover(item: Entity, signal: AbortSignal) {
   const { source = 'NC', id, kind } = item
   if (exiting || !sourceManifest(source) || typeof id !== 'string') return
@@ -2356,116 +2104,13 @@ function toggle() {
 }
 const musicCare = new MusicCare()
 const musicImport = new MusicImport()
-async function pickMusic(kind: 'files' | 'folder') {
-  const r = await dialog.showOpenDialog(windows.get('main')!, {
-    properties: [kind === 'files' ? 'openFile' : 'openDirectory', 'multiSelections'],
-    filters: [
-      {
-        name: '媒体',
-        extensions: [
-          'mp3',
-          'm4a',
-          'wav',
-          'ogg',
-          'opus',
-          'aac',
-          'flac',
-          'aiff',
-          'aif',
-          'mp4',
-          'm4v',
-          'mov',
-          'webm',
-          'mkv',
-          'm3u8',
-          'flv'
-        ]
-      }
-    ]
-  })
-  return r.canceled ? [] : r.filePaths
-}
-
-async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcome> {
-  if (!paths.length) return { kind: 'cancelled' }
-  const list = s.lists.find((l) => l.id === listId)
-  if (!list) return { kind: 'listMissing' }
-  const scanned = (await scan(paths, s.prefs, cache, scanOptions(lib)))
-    .filter(t=>listId!=='local'||!lib.excludedMusic.has(t.id))
-  if (!s.lists.includes(list)) return { kind: 'listMissing' }
-  if (!scanned.length && paths.length === 1) {
-    try {
-      await fs.promises.access(paths[0], fs.constants.R_OK)
-    } catch {
-      return { kind: 'failed' }
-    }
-    if (!s.lists.includes(list)) return { kind: 'listMissing' }
-  }
-  const data=lib.data
-  const tracks=await importCopies(data,scanned,s.prefs.language==='en',ask)
-  if (!tracks || data!==lib.data) return { kind:'cancelled' }
-  if (!s.lists.includes(list)) return {kind:'listMissing'}
-  const result = importOutcome(tracks, list.ids)
-  lib.add(tracks.filter(t=>data[t.id]!==t))
-  if (list.id === 'liked') {
-    const before=s.favoriteNotice?.id
-    await favorites.setTracks(tracks.map(t=>t.id), true)
-    if (s.favoriteNotice?.id!==before && s.favoriteNotice?.error) return {kind:'failed'}
-  } else list.ids = appendUnique(list.ids, tracks.map((t) => t.id))
-  refresh()
-  return result
-}
-
-async function importFiles(paths: string[], listId = 'local') {
-  const result = await addFiles(paths, listId)
-  const en = s.prefs.language === 'en'
-  if (result.kind === 'cancelled') return ''
-  if (result.kind === 'listMissing') return en ? 'Playlist unavailable' : '歌单不可用'
-  if (result.kind !== 'imported') return en ? 'No media found' : '没有可导入的音乐'
-  if (en) return result.added ? 'Added ' + result.added + ' tracks' : 'Updated existing tracks'
-  return result.added ? '已添加 ' + result.added + ' 首曲目' : '曲目已存在，已更新信息'
-}
+let fileImports: ReturnType<typeof createFileImports>
 function applyTheme(id: string) {
   if (![...catalog.themes, ...s.themes].some((x) => x.id === id) || s.themeArchive.includes(id))
     id = 'default'
   s.prefs.theme = id
   s.themeRecent = [id, ...s.themeRecent.filter((i) => i !== id)].slice(0, 10)
 }
-async function confirmClear(label: string, count: number, listening = false, scoped = false) {
-  if (!count && !listening) return false
-  const en = s.prefs.language === 'en'
-  return (await ask({
-    kind: 'remove',
-    danger: true,
-    title: en ? 'Clear ' + label + '?' : '清空' + label + '？',
-    description: scoped
-      ? (en ? 'Clear visible history and its report contributions, including older device records. Other accounts and media files are kept.'
-        : '清空当前可见的历史记录及对应的报告统计，包含本机旧记录。其他账号的记录和磁盘文件会保留。')
-      : listening
-      ? (en ? 'All playback history and reports for every year will be deleted. Files, bookmarks and separate long media positions are kept.'
-        : '将清空播放历史和所有年份的听歌报告，无法撤销。文件、书签及独立保存的长音频进度会保留。')
-      : en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
-      : '将移除 ' + count + ' 条记录，无法撤销。磁盘上的文件会保留。',
-    confirm: en ? 'Clear history' : '清空记录'
-  })) === 'confirm'
-}
-
-async function confirmPreset(name: string, background: boolean, replace: boolean) {
-  const en = s.prefs.language === 'en'
-  const type = background ? (en ? 'background preset' : '背景预设') : (en ? 'effect preset' : '音效预设')
-  const label = replace ? (en ? 'Replace' : '覆盖') : (en ? 'Delete' : '删除')
-  return (await ask({
-    kind: 'settings',
-    danger: true,
-    title: en ? label + ' ' + type + '?' : label + type + '？',
-    description: replace
-      ? en ? 'The saved preset will be replaced with your current settings.' : '当前设置将覆盖同名预设，原有设置无法恢复。'
-      : en ? 'This removes the saved preset. Current settings are kept.' : '只删除已保存的预设，当前设置会保留。',
-    items: [{ title: name }],
-    confirm: label
-  })) === 'confirm'
-}
-
 function seekInSession(main: BrowserWindow, session: number, time: number) {
   if (session !== s.session || !Number.isFinite(time) || !(s.duration > 0)) return
   if (sourceMenu) lookup?.abort()
@@ -2481,24 +2126,7 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
   return true
 }
 
-let directoryLoad: AbortController | undefined
-
-async function directoryTracks(key: string, task: AbortController, purpose: 'play' | 'download') {
-  const item = entities.get(key) ?? s.favorites.find((e) => entityKey(e) === key)
-  const kind = item && directoryKind(item)
-  if (!item || !kind) return
-  const source = item.source || 'NC'
-  const deadline = AbortSignal.any([task.signal, AbortSignal.timeout(180000)])
-  // 所有分页共用同一快照，保证歌单顺序一致。
-  const pages = requireSource(source).downloadPages?.(kind, item.id)
-  const result = await readDirectory(source, kind, item.id, (section, id, page) => {
-    deadline.throwIfAborted()
-    const signal = AbortSignal.any([deadline, AbortSignal.timeout(15000)])
-    return pages ? pages(page, signal) : browse(section, id, page, signal, source)
-  }, purpose)
-  deadline.throwIfAborted()
-  return { ...result, name: item.name, source }
-}
+let directories: ReturnType<typeof createDirectoryReader>
 
 async function playDirectory(key: string) {
   abortProbe()
@@ -2509,7 +2137,7 @@ async function playDirectory(key: string) {
   const stale = () => task.signal.aborted || exiting || session !== s.session ||
     request !== downloadRequest || queue !== s.queue
   try {
-    const result = await directoryTracks(key, task, 'play')
+    const result = await directories.directoryTracks(key, task, 'play')
     if (stale()) return ''
     if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
     const songs = result.songs.filter(t => canQueueDirectorySong(t, result.source))
@@ -2534,63 +2162,8 @@ async function playDirectory(key: string) {
   }
 }
 
-async function downloadDirectory(c: DirectoryRequest) {
-  const en = s.prefs.language === 'en'
-  if (directoryLoad) return en ? 'Another directory is being prepared' : '已有目录正在准备下载'
-  const task = new AbortController()
-  directoryLoad = task
-  const tooMany = en ? 'Select up to 10,000 tracks per batch' : '一次最多下载 1 万首，请分批选择'
-  try {
-    let missing = 0, duplicates = 0, partial = false
-    let source: string | undefined
-    let name = c.name
-    let songs: Local[]
-    if (c.key) {
-      const result = await directoryTracks(c.key, task, 'download')
-      if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
-      songs = result.songs
-      source = result.source
-      partial = result.partial
-      missing = result.missing
-      duplicates = result.duplicates
-      name = result.name
-    } else {
-      songs = [...new Set(c.ids)].map(id => lib.data[id])
-      duplicates = (c.ids?.length || 0) - songs.length
-    }
-    const { available, skipped, pending, alternatives } = directoryCandidates(
-      songs, s.jobs, s.prefs.downloadSwitch, source, !!listener('NC')
-    )
-    if (!available.length) {
-      if (pending) return en ? 'All eligible tracks are already queued' : '可下载的曲目已在下载队列中'
-      return en ? 'No downloadable tracks in this directory' : '此目录中没有可下载的曲目'
-    }
-    if (available.length > directoryLimit) return tooMany
-    return await downloads.enqueue({
-      type: 'queueDownloads', ids: available.map(t => t.id), name: name?.trim().slice(0, 160), preview: true
-    }, {
-      separate: c.destination === 'subfolder',
-      skipped, pending, missing, duplicates, partial, alternatives,
-      tracks: new Map(available.map(t => [t.id, t])),
-      publish: ids => {
-        task.signal.throwIfAborted()
-        if (c.key) {
-          const selected = new Set(ids)
-          putSongs(available.filter(t => selected.has(t.id)))
-        }
-      }
-    })
-  } catch (error) {
-    if (task.signal.aborted) return ''
-    if (error instanceof Error && error.message === 'Directory limit') return tooMany
-    return en ? 'Could not prepare the full directory. Try again.' : '未能完整读取目录，请稍后重试'
-  } finally {
-    directoryLoad = undefined
-    refresh()
-  }
-}
 let downloadRequest = 0
-let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
+const settingsSession = new SettingsSession()
 async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'videoPip') {
     const ok = c.action === 'prepare'
@@ -2621,26 +2194,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     if (level === undefined) return ''
     c = { type: 'settings', patch: { [key]: level, mute: false } }
   }
-  let restoring: typeof openedSettings
-  const resetScenes = c.type === 'resetSettingsPage' && c.page === 'themes'
-  if (c.type === 'resetSettingsPage') {
-    if (openedSettings?.id !== c.id) return 'Settings session expired'
-    const { patch, items } = pageReset(c.page, s)
-    if (!items.length) return ''
-    c = { type: 'settings', patch }
-  }
-  if (c.type === 'settingsSession') {
-    if (c.action === 'open') {
-      openedSettings = settingsSnapshot(c.id, s)
-      return ''
-    }
-    if (c.action === 'close') {
-      if (openedSettings?.id === c.id) openedSettings = undefined
-      return ''
-    }
-    if (openedSettings?.id !== c.id) return 'Settings session expired'
-    restoring = openedSettings
-    c = { type: 'settings', patch: changedPreferences(restoring.prefs, s.prefs) }
+  let change: SettingsChange | undefined
+  if (c.type === 'resetSettingsPage' || c.type === 'settingsSession') {
+    const result = settingsSession.prepare(c, s)
+    if (typeof result === 'string') return result
+    change = result
+    c = { type: 'settings', patch: change.patch }
   }
   if (
     [
@@ -2692,7 +2251,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     }
   }
   if (c.type === 'playDirectory') return playDirectory(c.key)
-  if (c.type === 'downloadDirectory') return downloadDirectory(c)
+  if (c.type === 'downloadDirectory') return directories.downloadDirectory(c)
   if(c.type==='queueDownloads'){
     try{return await downloads.enqueue(c)}finally{refresh()}
   }
@@ -3013,51 +2572,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           select(c.id, true, 0, { requested: true })
         }
         break
-      case 'importReadings': {
-        const pick = await dialog.showOpenDialog(main, {
-          properties: ['openFile'],
-          filters: [{ name: 'UTF-8', extensions: ['txt'] }]
-        })
-        const file = pick.filePaths[0]
-        if (!file || pick.canceled) return ''
-        if (/\.txt$/i.test(file) && (await fs.promises.stat(file)).size <= 16384) {
-          const text = (await fs.promises.readFile(file, 'utf8'))
-            .replace(/^\uFEFF/, '')
-            .replace(/\r\n/g, '\n')
-          if (text.trim() && parseReadings(text)) return JSON.stringify({ dictionary: text })
-        }
-        return s.prefs.language === 'en'
-          ? 'Invalid dictionary or more than 4096 characters'
-          : '词典格式无效或超过 4096 字符'
-      }
-      case 'exportReadings': {
-        if (!c.dictionary.trim() || !parseReadings(c.dictionary))
-          return s.prefs.language === 'en' ? 'Invalid readings' : '读音格式无效'
-        const save = await dialog.showSaveDialog(main, {
-          defaultPath: 'LightMusic-readings.txt',
-          filters: [{ name: 'UTF-8', extensions: ['txt'] }]
-        })
-        if (save.canceled || !save.filePath) return ''
-        if (!/\.txt$/i.test(save.filePath))
-          return s.prefs.language === 'en' ? 'Choose a .txt file' : '请选择 .txt 文件'
-        await fs.promises.writeFile(save.filePath, c.dictionary, 'utf8')
-        return s.prefs.language === 'en' ? 'Dictionary exported' : '词典已导出'
-      }
-      case 'saveReadings': {
-        if ((active(s)?.id ?? '') !== c.track)
-          return s.prefs.language === 'en' ? 'Track changed' : '歌曲已切换，请重新编辑'
-        if (!parseReadings(c.dictionary) || !parseReadings(c.corrections))
-          return s.prefs.language === 'en' ? 'Check the reading format' : '请检查读音格式'
-        s.readingDictionary = c.dictionary
-        if (c.track) {
-          if (c.mode === 'auto' && !c.corrections.trim()) lib.readings.delete(c.track)
-          else lib.readings.set(c.track, { mode: c.mode, corrections: c.corrections })
-          s.songReadings = lib.readings.get(c.track)
-        }
-        displayLyrics(s, refresh)
-        refresh()
-        return ''
-      }
+      case 'importReadings':
+      case 'exportReadings':
+      case 'saveReadings':
+        return readingCommand(c, lib, main, refresh)
       case 'lyricGraphic':
         return c.session === s.session && c.revision === s.lyricGraphic ? lyricGraphic() : ''
       case 'lyricText':
@@ -3101,31 +2619,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return ''
       }
       case 'settings': {
-        const days = c.patch.historyDays
-        if (days && (!s.prefs.historyDays || days < s.prefs.historyDays) && lib.historyBook.hasData) {
-          const en = s.prefs.language === 'en'
-          const answer = await ask({kind:'remove',danger:true,
-            title: en ? 'Shorten history retention?' : '缩短明细保留时间？',
-            description: en ? 'Details older than '+days+' days will be permanently removed. Reports and undated records are kept.' : '将永久移除最近 '+days+' 天以前的播放明细，保留听歌报告与无日期的旧记录。',
-            confirm: en ? 'Apply' : '确认调整'})
-          if(answer !== 'confirm'){refresh();return restoring?'Revert cancelled':''}
+        const consent = confirmHistoryPolicy(lib, c.patch)
+        if (consent && !(await consent)) {
+          refresh()
+          return change?.restore ? 'Revert cancelled' : ''
         }
-        if (c.patch.historyLimit === 0 && s.prefs.historyLimit && lib.listening.hasData) {
-          const en = s.prefs.language === 'en'
-          const answer = await ask({
-            kind: 'remove',
-            title: en ? 'Pause listening history?' : '暂停记录播放历史？',
-            description: en
-              ? 'A limit of zero pauses recording. Existing history and reports are kept.'
-              : '上限设为 0 将暂停记录。已有历史和听歌报告会保留。',
-            confirm: en ? 'Pause recording' : '暂停记录'
-          })
-          if (answer !== 'confirm') {
-            refresh()
-            return restoring ? 'Revert cancelled' : ''
-          }
-        }
-        if (restoring && openedSettings !== restoring) return 'Settings session expired'
+        if (change && !change.current()) return 'Settings session expired'
         const audioQuality = preferredAudio(s.prefs)
         const autoUpgrade = s.prefs.autoUpgrade
         const quality = s.prefs.mvQuality
@@ -3214,22 +2713,18 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         if ('material' in c.patch || 'playerMaterial' in c.patch) material()
         if ('language' in c.patch || 'languageSystem' in c.patch) trayActions()
-        if (resetScenes) s.scenes = {}
+        if (change?.resetScenes) s.scenes = {}
         if (s.scenes.home && ('blur' in c.patch || 'shade' in c.patch)) {
           if ('blur' in c.patch) s.scenes.home.blur = s.prefs.blur
           if ('shade' in c.patch) s.scenes.home.shade = s.prefs.shade
         }
-        if (restoring) {
-          s.scenes = structuredClone(restoring.scenes)
-          s.wallpaper = restoring.wallpaper
+        if (change?.restore) {
+          s.scenes = structuredClone(change.restore.scenes)
+          s.wallpaper = change.restore.wallpaper
         }
         if (previousProxy !== s.prefs.proxy) {
           proxy(s.prefs.proxy)
-          invalidateRequests()
-          summaryCache.clear()
-          browseCache.clear()
-          clearWebsiteChannels()
-          for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
+          queries.clearQueries()
         }
         if (
           'script' in c.patch ||
@@ -3303,101 +2798,21 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if(result)return result
         break
       }
-      case 'clearHistory': {
-        const old = new Set(s.history)
-        const revision = s.historyAccountRevision
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size,
-          lib.listening.hasData || lib.historyBook.hasData, lib.historyBook.hasOtherAccounts))) return ''
-        if (revision !== s.historyAccountRevision) return s.prefs.language === 'en'
-          ? 'Account changed. Review history again.' : '账号已切换，请重新核对播放历史。'
-        lib.historyBook.clear()
-        break
-      }
+      case 'clearHistory':
       case 'forgetSearch':
-        if (!isLookup(c.kind)) return ''
-        if(c.kind==='music')s.searches=s.searches.filter(x=>x!==c.term)
-        else s.catalogSearches[c.kind]=(s.catalogSearches[c.kind]||[]).filter(x=>x!==c.term)
-        break
-      case 'clearSection': {
-        if (!sections.includes(c.id)) return ''
-        const old = new Set(s.catalogSearches[c.id])
-        const labels: Record<string, [string, string]> = {
-          playlist: ['歌单', 'playlist'], artist: ['歌手', 'artist'], album: ['专辑', 'album'],
-          radio: ['电台', 'radio'], user: ['用户', 'user'], mv: ['MV', 'MV'],
-          lyricSearch: ['歌词', 'lyric'], programSearch: ['节目', 'show']
-        }
-        const name = labels[c.id]
-        if (!name || !(await confirmClear(s.prefs.language === 'en'
-          ? name[1] + ' search history' : name[0] + '搜索历史', old.size))) return ''
-        s.catalogSearches[c.id] = (s.catalogSearches[c.id] || []).filter((q) => !old.has(q))
-        break
-      }
+      case 'clearSection':
       case 'rememberSource':
-        if (!s.prefs.rememberSources || browsePaused(s)) return ''
-        if (
-          ['music', 'discover', ...sections].includes(c.id) &&
-          c.name &&
-          (c.name === 'ALL' || sourceManifest(c.name))
-        )
-          s.sourceMemory[c.id] = c.name
-        break
+      case 'clearSearch':
+      case 'clearBrowsing':
+        return historyCommand(c, lib, refresh, finishCommand)
       case 'starStyle':
         if (catalog.styles.some((t) => t.id === c.id))
           s.styleStars = s.styleStars.includes(c.id)
             ? s.styleStars.filter((v) => v !== c.id)
             : [c.id, ...s.styleStars]
         break
-      case 'clearSearch': {
-        const old = new Set(s.searches)
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'song search history' : '歌曲搜索历史', old.size))) return ''
-        s.searches = s.searches.filter((q) => !old.has(q))
-        break
-      }
-      case 'saveImage': {
-        const url = new URL(c.src)
-        const key = decodeURIComponent(url.pathname.slice(1))
-        if (!key || /[\/\\\0]/.test(key) || key === '.' || key === '..') return ''
-        if (url.host === 'art' && !registeredCover(key) && !avatars.has(key) && !galleryArt.has(key))
-          return s.prefs.language === 'en' ? 'Image expired' : '图片已失效'
-        // 与查看器共用全分辨率查找及原始尺寸回退。
-        if (url.host === 'art') url.search = '?large'
-        const response = await net.fetch(url.href, { signal: AbortSignal.timeout(15000) })
-        const bytes = await boundedBytes(response, 32 * 1024 * 1024)
-        // Electron 的 nativeImage 无法解码全部浏览器图片格式。保留动态图源，禁止从网址推断扩展名。
-        const ext = /^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6)) && bytes.length >= 14
-          ? 'gif'
-          : rasterMime(bytes) === 'image/webp'
-            ? 'webp'
-            : /^ftyp(avi[fs])$/.test(bytes.toString('latin1', 4, 12))
-              ? 'avif'
-              : 'png'
-        let output: Uint8Array = bytes
-        if (ext === 'png') {
-          const img = nativeImage.createFromBuffer(bytes)
-          if (img.isEmpty() || img.getSize().height * img.getSize().width > 35000000) throw Error('image')
-          output = img.toPNG()
-        }
-        const name = ext.toUpperCase()
-        const result = await dialog.showSaveDialog(main, {
-          defaultPath: 'LightMusic.' + ext,
-          filters: [{ name, extensions: [ext] }]
-        })
-        if (result.canceled || !result.filePath) return ''
-        if (extname(result.filePath).toLowerCase() !== '.' + ext)
-          return s.prefs.language === 'en' ? 'Choose a ' + name + ' file' : '请选择 ' + name + ' 文件'
-        await fs.promises.writeFile(result.filePath, output)
-        return s.prefs.language === 'en' ? 'Image saved' : '图片已保存'
-      }
-      case 'clearBrowsing':
-        if (c.scope === 'all' || c.scope === 'navigation') delete s.navigation
-        if (c.scope === 'all' || c.scope === 'sources') {
-          s.sourceMemory = {}
-          if (s.navigation) delete s.navigation.section
-        }
-        if (c.scope === 'favorites' && s.navigation) s.navigation.favorite = 'song'
-        lib.later()
-        refresh()
-        return ''
+      case 'saveImage':
+        return saveImage(main, s, c.src, key => !!registeredCover(key) || avatars.has(key) || galleryArt.has(key))
       case 'libraryPage': {
         if (s.prefs.rememberLibraryPage && !browsePaused(s)) {
           const nav = libraryPage(c.navigation, s.lists)
@@ -3493,7 +2908,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'files':
       case 'folder':
-        return importFiles(await pickMusic(c.type), c.list)
+        return fileImports.importFiles(await pickMusic(main, c.type), c.list)
       case 'legacyFolder':
       case 'legacy': {
         const result = await lib.import(c.type === 'legacyFolder')
@@ -3594,163 +3009,17 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         } else if (c.type === 'defaultCacheFolder') location.choose('')
         return JSON.stringify(location.info())
       }
-      case 'mixFile': {
-        if (c.action === 'get') {
-          void mixInstaller.install(s.prefs, s.prefs.mixMirror, c.model)
-          return ''
-        }
-        const dir = mixInstaller.dir
-        const en = s.prefs.language === 'en'
-        const bank = (c.model === 0 && !s.mixFiles?.[5]) || (c.model === 5 && !s.mixFiles?.[0])
-        const name = ['Beat This!', 'S-KEY', 'MDX-Net', '', 'HTDemucs', 'Beat This! · MNN'][c.model] +
-          (bank ? ' + mel-filterbank.bin' : '')
-        const answer = await ask({
-          kind: 'trash',
-          danger: true,
-          title: en ? 'Move AutoMix model to trash?' : '将 AutoMix 模型移至回收站？',
-          description: en
-            ? 'To use this model again, restore its files or download it again.'
-            : '再次使用前，需要恢复模型文件或重新下载。',
-          items: [{ title: name, detail: dir }],
-          confirm: en ? 'Move to trash' : '移至回收站'
-        })
-        if (answer !== 'confirm') return ''
-        if (!(await mixInstaller.remove(c.model, dir, path => shell.trashItem(path)))) return 'error'
-        if (c.model === 4 && s.prefs.mixNeuralAuto) {
-          s.prefs.mixNeuralAuto = false
-          lib.later()
-        }
-        autoMix.invalidate()
-        syncAutoMix()
-        return ''
-      }
+      case 'mixFile':
       case 'mixModels':
-        if (c.action === 'choose' || c.action === 'default' || c.action === 'copy') {
-          const folder =
-            c.action === 'default'
-              ? ''
-              : (await dialog.showOpenDialog(main, { properties: ['openDirectory', 'createDirectory'] }))
-                  .filePaths[0]
-          if (folder === undefined) return ''
-          const originals = c.action === 'copy' ? await mixInstaller.present() : []
-          if (!(await mixInstaller.choose(folder).catch(() => false))) return 'error'
-          s.mixFolder = mixInstaller.name
-          if (originals.length) void mixInstaller.importFiles(originals)
-          autoMix.invalidate()
-          syncAutoMix()
-          broadcast('state', s)
-        } else if (c.action === 'cancel') mixInstaller.cancel()
-        else if (c.action === 'import') {
-          const picked = await dialog.showOpenDialog(main, {
-            properties: ['openFile', 'multiSelections'],
-            filters: [{ name: 'AutoMix', extensions: ['onnx', 'bin'] }]
-          })
-          if (!picked.canceled) void mixInstaller.importFiles(picked.filePaths)
-        } else void mixInstaller.install(s.prefs, c.action === 'download' ? s.prefs.mixMirror : c.action === 'mirror')
-        return ''
-      case 'openMixModels': {
-        const dir = mixInstaller.dir
-        await fs.promises.mkdir(dir, { recursive: true })
-        return (await shell.openPath(dir)) ? 'error' : ''
-      }
+      case 'openMixModels':
+        return mixCommand(c, lib, main, mixInstaller, autoMix, syncAutoMix, () => broadcast('state', s))
       case 'openCacheFolder':
-        return (await shell.openPath(cache)) ? 'error' : ''
-      case 'clearMemoryRecords': {
-        if(cleaningStorage)return 'busy'
-        const provider=c.kind==='source'?installedSources.find(id=>id===c.source):undefined
-        if(c.kind==='source'&&!provider)return 'invalid'
-        const en=s.prefs.language==='en'
-        const label=provider?memorySourceName(provider):c.kind==='mix'?'AutoMix':c.kind==='lyrics'?(en?'Lyrics':'在线歌词'):(en?'Playlists':'在线歌单')
-        cleaningStorage=true
-        try{
-          if(await ask({
-            kind:'settings',
-            title:en?'Clear '+label+' cache?':'清理'+label+'缓存？',
-            description:en?'Only temporary records in memory will be cleared. Playback, sign-ins, playlists and downloaded files stay intact.':'仅清理内存中的临时记录。保留播放状态、登录信息、个人歌单和已下载的文件。',
-            confirm:en?'Clear':'清理'
-          })!=='confirm')return ''
-          if (c.kind === 'playlists' || c.kind === 'source') invalidateRequests()
-          const records=c.kind==='mix'?autoMix.scanRecords(true):memoryRecords.clear(c.kind,provider)
-          return JSON.stringify({records})
-        }finally{cleaningStorage=false}
-      }
-      case 'storageReport': {
-        const [media, web, copies] = await Promise.all([
-          inspectMedia(cache, cacheProtection()).catch(() => null),
-          main.webContents.session.getCacheSize().catch(() => null),
-          libraryCopies(profile)
-        ])
-        return JSON.stringify({
-          media, web, copies, replayBytes: audioCache.memoryBytes(), checked: Date.now(), queries: queryCounts(),
-          memory: memoryRecords.report(installedSources.map(source=>({source,active:!!sourceAdapter(source)})),autoMix.scanRecords()),
-          analysis: analysisRecords(lib.data, s, active(s)?.id)
-        } satisfies StorageReport)
-      }
-      case 'clearStorage': {
-        if (cleaningStorage) return 'busy'
-        cleaningStorage = true
-        try {
-          const { scope } = c
-          const en = s.prefs.language === 'en'
-          const label = storageLabels[scope][en ? 1 : 0]
-          const answer = await ask({
-            kind: 'settings',
-            title: en ? 'Clear ' + label.toLowerCase() + '?' : '清理' + label + '？',
-            description: scope === 'analysis'
-              ? (en ? 'Remove unused track and album measurements. Keep playing tracks, applied loudness targets, markers and tags.'
-                : '删除未使用的单曲与专辑分析。保留当前曲目、已应用响度目标的分析、标记和原始标签。')
-              : scope === 'all'
-                ? (en ? 'Clear eligible audio, unused artwork, web resources and cached queries. Keep music, downloads, analysis, history and backups.'
-                  : '清理可释放的转码和在线音频、闲置封面、网络资源和查询结果。保留原曲、下载、音频分析、历史及备份。')
-                : (en ? 'Only this category will be cleared. Music, downloads, history and backups are kept.'
-                  : '仅清理这一类缓存。保留原曲、下载文件、历史和备份。'),
-            confirm: en ? 'Clear' : '清理'
-          })
-          if (answer !== 'confirm') return ''
-          const result: CleanupResult = { bytes: 0, files: 0, records: 0, failed: 0, web: false }
-          if (scope === 'analysis') {
-            result.records = analysisRecords(lib.data, s, active(s)?.id, true).removable
-            if (result.records) refresh()
-          }
-          if (scope === 'queries' || scope === 'all') result.records = clearQueries()
-          if (scope === 'all') result.records += memoryRecords.clear('lyrics')
-          if (scope === 'all' || scope === 'pcm' || scope === 'images' || scope === 'streams') {
-            try {
-              if (scope === 'all' || scope === 'streams') result.bytes += audioCache.clearMemory()
-              await inspectMedia(cache, cacheProtection(), { scope, result })
-            } catch {
-              result.failed++
-            }
-          }
-          if (scope === 'web' || scope === 'all') {
-            try {
-              await main.webContents.session.clearCache()
-              result.web = true
-            } catch {
-              result.failed++
-            }
-          }
-          return JSON.stringify(result)
-        } finally {
-          cleaningStorage = false
-        }
-      }
+      case 'clearMemoryRecords':
+      case 'storageReport':
+      case 'clearStorage':
       case 'cacheUsage':
-        return JSON.stringify(await cacheUsage(cache))
-      case 'clearCache': {
-        const en = s.prefs.language === 'en'
-        const answer = await ask({
-          kind: 'settings',
-          title: en ? 'Clear cache?' : '清理缓存？',
-          description: en ? 'Remove cached transcodes, online audio and search results. Downloads and original files are kept.'
-            : '将清理转码、在线音频和查询缓存，保留下载文件和本地原文件。',
-          confirm: en ? 'Clear cache' : '清理缓存'
-        })
-        if (answer !== 'confirm') return ''
-        clearQueries()
-        const freed = audioCache.clear() + trimCache(cache, 0, active(s)?.id)
-        return (s.prefs.language === 'en' ? 'Cleared ' : '已清理 ') + (freed / 1048576).toFixed(1) + ' MiB'
-      }
+      case 'clearCache':
+        return storageCommand(c, lib, main, { profile, cache, audioCache, autoMix, queries, refresh })
       case 'searchWebsite': {
         const target = c.source === 'HK'
           ? 'https://haokan.baidu.com/web/search/page?query='
@@ -3890,103 +3159,21 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'updates':
         await runUpdate(main)
         return ''
-      case 'picture': {
-        if (c.name) {
-          const old = s.designs.find((x) => x.name === c.name)
-          if (old && (!(await confirmPreset(old.name, true, !!c.value)) || !s.designs.includes(old))) return ''
-          s.designs = s.designs.filter((x) => x.name !== c.name)
-          if (c.value) s.designs = [{ name: c.name, value: c.value }, ...s.designs].slice(0, 48)
-        } else if (c.value) s.scenes[c.key] = c.value
-        else delete s.scenes[c.key]
-        break
-      }
-      case 'wallpaper': {
-        if (!scenes.includes(c.id as Scene)) break
-        const r = await dialog.showOpenDialog(main, {
-          properties: ['openFile'],
-          filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
-        })
-        const file = r.filePaths[0]
-        if (!file) return ''
-        if ((await fs.promises.stat(file)).size > 33554432) throw Error()
-        const image = nativeImage.createFromPath(file),
-          size = image.getSize()
-        if (image.isEmpty() || size.width * size.height > 35000000) throw Error()
-        const path = join(profile, 'themes')
-        await fs.promises.mkdir(path, { recursive: true })
-        const name = crypto.randomUUID() + '.png'
-        await fs.promises.writeFile(join(path, name), image.toPNG(), { flag: 'wx' })
-        s.wallpaper = name
-        const key = c.id as Scene
-        s.scenes[key] = { ...(s.scenes[key] || s.scenes.home || picture), source: 'custom', image: name }
-        break
-      }
-      case 'checkFiles': {
-        const en = s.prefs.language === 'en'
-        const list = c.list==='history'?{ids:[...lib.historyBook.trackIds(true)]}:s.lists.find((l) => l.id === (c.list || 'local'))
-        if (!list) return en ? 'Playlist unavailable' : '歌单不可用'
-        const items = [...new Set(list.ids)].map((id) => lib.data[id]).filter((t) => t?.path)
-        if (!items.length) return en ? 'No local files to check' : '歌单中没有可检查的本地文件'
-        const bad = await audit(items)
-        for (const t of items) if (lib.data[t.id] === t) publishTrack(s, publicInfo(t))
-        refresh()
-        if (!bad.length) return en ? 'All files are accessible' : '所有本地文件均可访问'
-        const canRelink=items.some(t=>t.missing&&t.fingerprint&&!t.remote)
-        const result = await ask({
-          kind: 'warning',
-          title: en ? bad.length + ' files are unavailable' : bad.length + ' 个文件无法访问',
-          description: en ? 'The library entries are kept.' : '曲库中仍保留这些记录。',
-          items: bad.map((title) => ({ title })),
-          confirm: canRelink ? (en ? 'Find moved files' : '重新关联文件') : undefined
-        })
-        if (!canRelink || result !== 'confirm') return ''
-        const {filePaths}=await dialog.showOpenDialog(main,{properties:['openDirectory']})
-        if(!filePaths[0])return ''
-        const scanned=await scan(filePaths,{...s.prefs,recursive:true,minimum:0},cache)
-        const candidates=relocationCandidates(items,scanned).filter(({to})=>!lib.data[to.id]&&!lib.excludedMusic.has(to.id))
-        if(!candidates.length)return en?'No unambiguous matches':'没有唯一匹配的文件'
-        let changed=0
-        for(let offset=0;offset<candidates.length;offset+=20){
-        const pairs=candidates.slice(offset,offset+20)
-        const decision = await ask({
-          kind: 'link',
-          title: (en ? 'Relink matching files?' : '重新关联匹配的文件？')+' '+(offset+1)+'–'+(offset+pairs.length)+' / '+candidates.length,
-          description: en ? 'Review each sampled match. Only library paths will change.' : '请核对抽样匹配的原路径和新路径。仅更新曲库记录。',
-          items: pairs.map(({ from, to }) => ({ title: from.path!, detail: '→ ' + to.path })),
-          confirm: en ? 'Relink' : '确认关联'
-        })
-        if (decision !== 'confirm') break
-        for(const {from,to} of pairs){
-          const check=await fingerprint(to.path!).catch(()=>undefined)
-          if(!check||check.sample!==from.fingerprint?.sample||fs.existsSync(from.path!)||lib.data[from.id]!==from||lib.data[to.id]||!from.missing)continue
-          const replace=(id:string)=>id===from.id?to.id:id
-          to.addedAt=from.addedAt
-          to.localMatch=from.localMatch
-          to.playbackNotes=from.playbackNotes
-          to.chapters=from.chapters??to.chapters
-          const rules=lib.readings.get(from.id)
-          if(rules){lib.readings.set(to.id,rules);lib.readings.delete(from.id)}
-          lib.add([to])
-          for(const entry of s.lists)entry.ids=entry.ids.map(replace)
-          if (s.favoriteMeta?.[trackKey(from.id)]) {
-            s.favoriteMeta[trackKey(to.id)] = s.favoriteMeta[trackKey(from.id)]
-            delete s.favoriteMeta[trackKey(from.id)]
-          }
-          s.history=s.history.map(replace)
-          lib.listening.relink(from.id, to.id)
-          lib.historyBook.relink(from.id, to.id)
-          s.queue=s.queue.map(entry=>({...entry,id:replace(entry.id)}))
-          queueEdits.replaceId(replace)
-          delete lib.data[from.id]
-          delete s.tracks[from.id]
-          trackChanged(s, from.id)
-          if(active(s)?.id===to.id)select(s.current,false,s.time)
-          changed++
-        }
-        refresh()
-        }
-        return en?'Relinked '+changed+' files':'已重新关联 '+changed+' 个文件'
-      }
+      case 'picture':
+      case 'wallpaper':
+      case 'themeFolder':
+      case 'importTheme':
+      case 'exportFolder':
+      case 'exportTheme':
+      case 'saveEffect':
+      case 'dropEffect':
+      case 'copyTheme':
+      case 'starTheme':
+      case 'deleteTheme':
+      case 'archiveTheme':
+        return appearanceCommand(c, lib, main, { root, profile, refresh, applyTheme, finishCommand })
+      case 'checkFiles':
+        return checkFiles(lib, main, c.list, cache, queueEdits, refresh, select)
       case 'restore': {
         const result = await lib.restore()
         if (result === 'restart') {
@@ -4081,63 +3268,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!item) return s.prefs.language==='en'?'Item unavailable':'资源不可用'
         return favorites.setEntity(item,c.value)
       }
-      case 'themeFolder': {
-        const result = await loadThemeFolders(join(profile, 'themes'))
-        if (!result) return ''
-        s.themes.push(...result.themes)
-        if (result.themes[0]) applyTheme(result.themes[0].id)
-        refresh()
-        return s.prefs.language === 'en'
-          ? 'Imported ' + result.themes.length + ', skipped ' + result.skipped
-          : '导入 ' + result.themes.length + ' 个主题，跳过 ' + result.skipped + ' 个'
-      }
-      case 'importTheme': {
-        const theme = await loadTheme(join(profile, 'themes'))
-        if (theme) {
-          s.themes.push(theme)
-          applyTheme(theme.id)
-        }
-        break
-      }
-      case 'exportFolder':
-      case 'exportTheme': {
-        const theme = [...catalog.themes, ...s.themes].find((x) => x.id === s.prefs.theme)
-        if (theme) await saveTheme(root, join(profile, 'themes'), theme, c.type === 'exportFolder')
-        break
-      }
-      case 'saveEffect': {
-        const name = c.id.trim().slice(0, 40)
-        if (!name) break
-        const old = s.presets.find((p) => p.name === name)
-        if (old && (!(await confirmPreset(name, false, true)) || !s.presets.includes(old))) return ''
-        const values = Object.fromEntries(
-          Object.keys(sound).map((k) => [k, Reflect.get(s.prefs, k)])
-        ) as typeof sound
-        s.presets = [{ name, values }, ...s.presets.filter((x) => x.name !== name)].slice(0, 60)
-        break
-      }
-      case 'dropEffect': {
-        const old = s.presets.find((p) => p.name === c.id)
-        if (old && (await confirmPreset(old.name, false, false))) s.presets = s.presets.filter((p) => p !== old)
-        break
-      }
-      case 'copyTheme': {
-        const base = [...catalog.themes, ...s.themes].find((x) => x.id === c.id)
-        if (!base) return '主题已失效'
-        const id = crypto.randomUUID()
-        const { accent, textPrimary, lyricHighlight, spectrum } = c
-        s.themes.push({
-          id,
-          zh: c.name,
-          en: c.name,
-          colors: { ...base.colors, accent, textPrimary, lyricHighlight, spectrum },
-          mode: c.mode,
-          background: c.background,
-          image: c.image ? base.image : ''
-        })
-        applyTheme(id)
-        break
-      }
       case 'offlineLyrics':
         return offlineLyrics(main, s, c, lib.data, track =>
           s.prefs.lyricMemory && !privateMode(s) && !s.privateTrack && track.source && !listener(track.source)
@@ -4160,24 +3290,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'foliaAiGenerate':
       case 'saveSongTheme':
         return foliaCommand(s, c, { applyTheme, refresh, persist: () => lib.later() })
-      case 'starTheme': {
-        if ([...catalog.themes, ...s.themes].some((x) => x.id === c.id))
-          s.themeStars = s.themeStars.includes(c.id)
-            ? s.themeStars.filter((i) => i !== c.id)
-            : [c.id, ...s.themeStars]
-        break
-      }
-      case 'deleteTheme':
-        return deleteArchivedTheme(s, profile, c.id, lib.save, refresh)
-      case 'archiveTheme': {
-        if (s.themes.some((x) => x.id === c.id)) {
-          s.themeArchive = s.themeArchive.includes(c.id)
-            ? s.themeArchive.filter((i) => i !== c.id)
-            : [c.id, ...s.themeArchive]
-          if (s.prefs.theme === c.id) applyTheme('default')
-        }
-        break
-      }
       case 'captionCorrection':
         return tools.correct(c)
       case 'albumMeasurement':
@@ -4367,6 +3479,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       default:
         return '操作不可用'
     }
+  return finishCommand()
+}
+function finishCommand() {
   if (s.current && !s.queue.some((e) => e.key === s.current)) select('')
   refresh()
   return ''
@@ -4385,6 +3500,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
 const shortcutCapture = new WeakSet<IpcMainEvent['sender']>()
 const pipewire = createPipewireProbe(process.platform, () => [process.pid, ...app.getAppMetrics().map(m => m.pid)])
 let stopStage: (() => void) | undefined
+let cancelCatalogue: (() => void) | undefined
 let cancelSearch: (() => void) | undefined
 function connect() {
   const windowFor: MainWindowFor = event => trusted(event, true) ? windows.get('main') : undefined
@@ -4403,7 +3519,7 @@ function connect() {
     },
     artwork: song => {
       const src = artwork(song.remote?.albumThumbUrl, song.video)
-      return src ? galleryPages([{ src, title: '' }])?.[0]?.src : undefined
+      return src ? catalogueView.galleryPages([{ src, title: '' }])?.[0]?.src : undefined
     },
     installed: source => !!sourceManifest(source),
     provider: source => sourceAdapter(source)?.account,
@@ -4659,91 +3775,19 @@ function connect() {
     if (!trusted(event, true)) throw Error('Invalid sender')
     const input = guideImportSchema.parse(source)
     try {
-      return await addFiles(Array.isArray(input) ? input : await pickMusic(input))
+      return await fileImports.addFiles(Array.isArray(input) ? input : await pickMusic(windows.get('main')!, input))
     } catch {
       return { kind: 'failed' }
     }
   })
   ipcMain.handle('drop', (e, files, list) =>
     trusted(e, true)
-      ? importFiles(
+      ? fileImports.importFiles(
           z.array(z.string().max(32768)).max(20000).parse(files),
           z.string().max(512).optional().parse(list)
         )
       : ''
   )
-  ipcMain.handle('recommendation-tags', (e, kind, source, force) => {
-    if (!trusted(e, true)) throw Error('窗口不可用')
-    return tagOptions(
-      z.enum(kinds).parse(kind),
-      z.enum(['ALL', ...installedSources]).parse(source),
-      force === true
-    )
-  })
-  // 合集信息与曲目列表独立请求、重试，各自管理生命周期。
-  for (const detailKind of ['playlist', 'artist', 'radio', 'user', 'rank'] as const) {
-    ipcMain.on('cancel-' + detailKind + '-info', (e, source, id) => {
-      if (!trusted(e, true) || typeof source !== 'string' || typeof id !== 'string') return
-      if (summaryTask?.key === entityKey({ kind: detailKind, source, id })) summaryTask.control.abort()
-    })
-    ipcMain.handle(detailKind + '-info', async (e, source, id, force = false) => {
-      if (
-        !trusted(e, true) ||
-        typeof source !== 'string' ||
-        typeof id !== 'string' ||
-        typeof force !== 'boolean' ||
-        !(detailKind === 'rank'
-          ? /^[\w-]{1,120}$/.test(id) && sourceManifest(source)?.browse.includes('rank')
-          : detailKind === 'user'
-            ? validUserId(source, id)
-            : detailKind === 'artist'
-              ? validArtistId(source, id) && source !== 'DB'
-              : detailKind === 'radio'
-                ? source !== 'DB' && validRadioId(source, id)
-                : validPlaylistId(source, id))
-      )
-        throw Error('invalid ' + detailKind)
-      const key = entityKey({ kind: detailKind, source, id })
-      summaryTask?.control.abort()
-      const previous =
-        entities.get(key) || s.favorites.find((item) => entityKey(item) === key) || commentAuthors.get(key)
-      const hit = !force && recentSummary(key)
-      if (hit) return catalogueSummary(hit, previous)
-      const control = new AbortController()
-      summaryTask = { control, key }
-      const signal = AbortSignal.any([control.signal, AbortSignal.timeout(9000)])
-      try {
-        if (detailKind === 'rank') {
-          // 多数来源仅在目录发布榜单元数据。
-          const item =
-            (!force && previous) ||
-            (await browse('rank', '', 1, signal, source, force)).items.find(
-              (entry) => entry.kind === 'rank' && entityKey(entry) === key
-            )
-          signal.throwIfAborted()
-          if (!item) return previous ? { item: previous, tags: [], partial: true } : undefined
-          return catalogueSummary({ item, tags: [], tracks: item.trackCount }, previous)
-        }
-        const value =
-          detailKind === 'user'
-            ? await userInfo(source, id, signal, previous)
-            : detailKind === 'artist'
-              ? await artistInfo(source, id, signal)
-              : detailKind === 'radio'
-                ? await radioInfo(source, id, signal)
-                : await playlistInfo(source, id, signal, true)
-        signal.throwIfAborted()
-        cacheSummary(value)
-        return catalogueSummary(value, previous)
-      } catch {
-        if (control.signal.aborted || !previous) return
-        cover(previous)
-        return { item: previous, tags: [], partial: true }
-      } finally {
-        if (summaryTask?.control === control) summaryTask = undefined
-      }
-    })
-  }
   let detailsTask: {id: string; control: AbortController} | undefined
   ipcMain.on('cancel-netease', (e, id) => {
     if (trusted(e, true) && typeof id === 'string' && id.length <= 512 && detailsTask?.id === id)
@@ -4787,215 +3831,9 @@ function connect() {
       }
     })
   }
-  // 取消预览与后方目录滚动相互独立。
-  ipcMain.on('cancel-chart-leaders', (e, key) => {
-    if (trusted(e, true) && chartPreview && chartPreview.key === key) chartPreview.task.abort()
-  })
-  ipcMain.handle('chart-leaders', async (e, rawKey, retry): Promise<ChartPreview> => {
-    if (!trusted(e, true) || typeof retry !== 'boolean') throw Error('window')
-    const key = z.string().min(1).max(240).parse(rawKey)
-    const item = entities.get(key) ?? s.favorites.find((t) => entityKey(t) === key)
-    if (!item || item.kind !== 'rank' || item.id.length > 200) throw Error('chart')
-    const source = z.enum(installedSources).parse(item.source || 'NC')
-    if (!sourceManifest(source)?.browse.includes('rankId')) throw Error('source')
-    chartPreview?.task.abort()
-    const task = new AbortController()
-    chartPreview = { key, task }
-    const signal = AbortSignal.any([task.signal, AbortSignal.timeout(15000)])
-    try {
-      const data = await browse('rankId', item.id, 1, signal, source, retry)
-      signal.throwIfAborted()
-      if (!trusted(e, true)) throw Error('window')
-      if (data.bili?.chart?.length)
-        return chartPreviewRows(data.bili.chart.filter((t) => leaderRank(t.rank)).slice(0, 3)
-          .map((video) => ({ rank: video.rank, title: video.title, by: video.singer, video })), data.bili.chart.length)
-      if (data.kg?.excerpt?.length)
-        return chartPreviewRows(data.kg.excerpt.filter((t) => leaderRank(t.rank)).slice(0, 3)
-          .map((t) => ({ rank: t.rank, title: t.name, by: t.by })), data.kg.excerpt.length)
-      if (data.failed?.length && !data.songs.length && !data.items.length) throw Error('unavailable')
-      if (!data.songs.length && data.items.some((t) => t.kind === 'album')) {
-        const albums = data.items.filter((t) => t.kind === 'album').slice(0, 3)
-        return chartPreviewRows(albums.map((t, i) => ({ rank: i + 1, title: t.name, by: t.by })), albums.length)
-      }
-      const gaps = data.ncGap?.positions ?? data.kg?.unavailablePositions
-      const ranks = data.chartOrder ?? chartRanks(data.songs.map((t) => data.chart?.[t.id]?.rank), gaps)
-      const top = data.songs.map((song, i) => ({ song, rank: ranks[i] }))
-        .filter(({ rank, song }) => leaderRank(rank) && !song.video && song.source === source)
-        .sort((a, b) => a.rank - b.rank).slice(0, 3)
-      if (top.length) {
-        putSongs(top.map(({ song }) => song))
-        refresh()
-      }
-      const rows = top.map(({ rank, song }) => ({ rank, title: song.title, by: song.artist, track: publicInfo(song) }))
-      return chartPreviewRows(rows, data.chartSlots ?? ranks.length, gaps)
-    } finally {
-      if (chartPreview?.task === task) chartPreview = undefined
-    }
-  })
-  ipcMain.handle('discover', async (e, kind, term, page, rawSource = 'NC', retry = false, options = {}) => {
-    const source = z.enum(['ALL', ...installedSources]).parse(rawSource)
-    const countOnly = kind === 'comments' && page === 1 && options?.commentCountOnly === true
-    if (!trusted(e, true)) {
-      // 迷你播放器仅读取当前播放资源的总数。
-      const track = active(s)
-      if (
-        !countOnly ||
-        !trusted(e) ||
-        !s.mini ||
-        windows.get('mini')?.webContents !== e.sender ||
-        !track ||
-        !canComment(track) ||
-        source !== commentSource(track) ||
-        term !== commentTerm(track, false)
-      )
-        throw Error('窗口不可用')
-    }
-    if (['suggest', 'trends', 'comments'].includes(kind)) {
-      const query = z.string().max(200).parse(term)
-      const index = z.number().int().min(1).max(500).parse(page)
-      // 账号投票不得进入公共页面缓存或进行中的访客请求。
-      const personalized =
-        kind === 'comments' &&
-        (source === 'NC' ||
-          (source === 'KG' && !!kgCommentTarget(query)) ||
-          (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)) ||
-          source === 'BI')
-      const account = personalized ? listener(source) : undefined
-      const data = account
-          ? await accountComments(source, query, index, account.client, retry === true)
-          : kind === 'comments'
-            ? retry === true
-              ? await browse('comments', query, index, AbortSignal.timeout(6500), source, true)
-              : await commentPage(source, query, index)
-            : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
-      if (personalized && account !== listener(source)) throw Error('changed')
-      if (countOnly) return { items: [], songs: [], total: data.total }
-      return data.threads ? { ...data, threads: prepareAvatars(data.threads, data.commentSource || source) } : data
-    }
-    if (kind === 'programSearch' && typeof term === 'string') {
-      const direct = programInput(term, source)
-      if (direct) term = programLink(direct)
-    }
-    const tool = kind === 'mv' && options?.tool === true
-    const fromPlayer = options?.fromPlayer === true
-    const category =
-      kind === 'programSearch' && (source === 'ME' || source === 'ALL')
-        ? z
-            .string()
-            .max(100)
-            .parse(options?.category ?? '')
-        : ''
-    const task = new AbortController()
-    if (source === 'XM' && kind === 'radioId' && typeof term === 'string' && term.startsWith('fm_') && retry === true) {
-      // 节目刷新不得取消前台目录请求。
-      const r = await browse('radioId', z.string().max(50).parse(term), 1, AbortSignal.timeout(8000), 'XM', true)
-      // 电台登记前首次请求可能已失败。
-      const missing = r.songs.filter(song => !lib.data[song.id])
-      if (missing.length) putSongs(missing)
-      return { items: [], songs: r.songs.map(song => publicInfo(lib.data[song.id] || song)), xm: r.xm, more: false }
-    }
-    if (tool) {
-      videoQuery?.abort()
-      videoQuery = task
-    } else if (fromPlayer) {
-      creditQuery?.abort()
-      creditQuery = task
-    } else {
-      catalogueQuery?.abort()
-      catalogueQuery = task
-    }
-    const previewId = source === 'KW' && page === 1 && ['rankId', 'hotSongs', 'new', 'rising'].includes(kind)
-      ? z.number().int().positive().safe().optional().parse(options?.previewId)
-      : undefined
-    const data = await browse(
-      z.enum(kinds).parse(kind),
-      z.string().max(200).parse(term),
-      z.number().int().min(1).max(500).parse(page),
-      source === 'ALL' && isMusicHall(kind)
-        ? task.signal
-        : AbortSignal.any([
-            task.signal,
-            AbortSignal.timeout(sections.includes(kind) && source !== 'ALL' ? 12000 : 15000)
-          ]),
-      source,
-      retry === true,
-      category,
-      previewId ? (songs, page) => {
-        if (task.signal.aborted || e.sender.isDestroyed() || !trusted(e, true)) return
-        putSongs(songs)
-        e.sender.send('chart-ready', { id: previewId, songs: songs.map((song, i) => {
-          const rank = page.chartOrder?.[i]
-          return rank ? { ...publicInfo(song), chart: { rank, period: '' } } : publicInfo(song)
-        }) })
-      } : undefined
-    )
-    if (task.signal.aborted) throw Error('查询已取消')
-    if (!tool && !fromPlayer && retry !== true && sections.includes(kind) && term.trim() && page === 1) {
-      s.catalogSearches[kind] = [term, ...(s.catalogSearches[kind] || []).filter((v) => v !== term)].slice(
-        0,
-        s.prefs.searchLimit
-      )
-      if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
-    }
-    // 粘贴标识或点击歌曲署名可直接打开目录，此前可能没有卡片。
-    const direct = /^(album|playlist|rank|artist|radio|user)Id$/.exec(kind)
-    if (direct && page === 1 && data.songs.length) {
-      const item: Entity = { source, kind: direct[1] as Entity['kind'], id: term, name: data.album?.item.name || term, by: '' }
-      if (!entities.has(entityKey(item))) cover(item)
-    }
-    const items = data.items.map(catalogueCard)
-    let album: PlaylistInfo | undefined
-    if (data.album) {
-      cacheSummary(data.album)
-      album = catalogueSummary(data.album, entities.get(entityKey(data.album.item)))
-    }
-    putSongs(data.songs)
-    const preview = data.bili?.preview
-    const bili = data.bili
-      ? {
-          ...data.bili,
-          ...(preview && {
-            preview: {
-              ...preview,
-              images: galleryPages(preview.images.map((src) => ({ src, title: '' })))!.map((t) => t.src)
-            }
-          }),
-          ...(data.bili.episodes && {
-            episodes: data.bili.episodes.map((episode) => ({
-              ...episode,
-              ...(episode.cover && {
-                cover: galleryPages([{ title: episode.title, src: episode.cover }])?.[0]?.src
-              })
-            }))
-          })
-        }
-      : undefined
-    refresh()
-    return {
-      items,
-      album,
-      songs: data.songs.map((song, i) => {
-        const position = data.chart?.[song.id]
-        const rank = data.chartOrder?.[i]
-        if (rank) return { ...publicInfo(song), chart: { period: '', ...position, rank } }
-        if (position) return { ...publicInfo(song), chart: position }
-        const hit = data.lyricHits?.[song.id]
-        return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
-      }),
-      bili,
-      kg: data.kg,
-      xm: data.xm?.subjects ? {
-        ...data.xm,
-        subjects: data.xm.subjects.map(t => ({ ...t, cover: t.cover ? galleryPages([{ title: t.title, src: t.cover }])?.[0]?.src : undefined }))
-      } : data.xm,
-      ncGap: data.ncGap,
-      photos: galleryPages(data.photos),
-      categories: data.categories,
-      notes: data.notes,
-      failed: data.failed,
-      more: data.more,
-      total: data.total
-    }
+  cancelCatalogue = connectCatalogue(windowFor, lib, queries, catalogueView, {
+    putSongs, refresh,
+    isMini: event => trusted(event) && windows.get('mini')?.webContents === event.sender
   })
   cancelSearch = connectSearch(windowFor, s, { catalogueCard, putSongs, refresh })
   ipcMain.on('pcm', (event, token, rate, bytes) => {
@@ -5141,7 +3979,7 @@ else {
     if (savingOnExit) return event.preventDefault()
     if (exiting) return
     nativeMedia?.close()
-    directoryLoad?.abort()
+    directories?.cancel()
     floatingVideo?.flush()
     lib?.historyBook.finish('interrupted')
     backgroundKeys.release()
@@ -5171,10 +4009,7 @@ else {
     cancelSkip()
     abortProbe()
     cancelSearch?.()
-    chartPreview?.task.abort()
-    catalogueQuery?.abort()
-    creditQuery?.abort()
-    videoQuery?.abort()
+    cancelCatalogue?.()
     if (lib) {
       lyricRequest?.abort()
       sectionTimeline.stop()
@@ -5262,6 +4097,7 @@ else {
         trayMenu?.refresh()
         broadcast('state',s)
       })
+      fileImports = createFileImports(lib, favorites, cache, refresh)
       s.appVersion = app.getVersion()
       localLibrary = new LocalLibrary(lib, cache, refresh, search)
       s.startupGpu = renderGpu.active
@@ -5343,6 +4179,7 @@ else {
         },
         process.env.LIGHTMUSIC_LEGACY_PROGRESS === '1' ? undefined : (job) => downloadProgress.update(job)
       )
+      directories = createDirectoryReader(lib, catalogueView, browse, downloads, putSongs, refresh)
       restoreCovers(startupSongs)
       startupSongs = []
       if(s.jobs.some(j=>j.state==='等待中'))setImmediate(()=>downloads.pump())

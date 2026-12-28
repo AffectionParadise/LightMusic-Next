@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { missedPages, restoredPage } from '../../core/appendPage'
-import { browsePaused } from '../../core/browseMemory'
+import { rememberSearch } from '../../core/browseMemory'
 import { search } from '../../services/online'
 import { lookup as searchLookup, lookupSchema } from '../../services/search/lookup'
 import type { Entity, Local, State } from '../../shared/model'
@@ -18,15 +18,6 @@ export function connectSearch(windowFor: MainWindowFor, s: State, publish: {
   const { catalogueCard, putSongs, refresh } = publish
   let activeLookup: { id: number; task: AbortController } | undefined
   let query: AbortController | undefined
-
-  function remember(kind: string, source: string, term: string) {
-    if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
-    const music = kind === 'music'
-    const history = music ? s.searches : s.catalogSearches[kind] || []
-    const next = [term, ...history.filter(x => x !== term)].slice(0, s.prefs.searchLimit)
-    if (music) s.searches = next
-    else s.catalogSearches[kind] = next
-  }
 
   ipcMain.on('cancel-lookup',(e,id)=>{
     if(windowFor(e)&&activeLookup && id===activeLookup.id)activeLookup.task.abort()
@@ -74,7 +65,7 @@ export function connectSearch(windowFor: MainWindowFor, s: State, publish: {
       task.signal.throwIfAborted()
       if (!current()) throw Error('window')
       if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
-        remember(kind, source, term)
+        rememberSearch(s, kind, source, term)
       }
       if(kind==='music'){
         s.partialPages=request.retry?(data.failed.length?s.partialPages??{}:restoredPage(s.partialPages,source,page)):missedPages(page===1?undefined:s.partialPages,page,data.failed)
@@ -110,7 +101,7 @@ export function connectSearch(windowFor: MainWindowFor, s: State, publish: {
       s.partialPages = restoredPage(s.partialPages, source, page)
     } else {
       s.partialPages = missedPages(page === 1 ? undefined : s.partialPages, page, partial)
-      if (page === 1) remember('music', source, term)
+      if (page === 1) rememberSearch(s, 'music', source, term)
     }
     s.partial = Object.keys(s.partialPages)
     putSongs(rows)

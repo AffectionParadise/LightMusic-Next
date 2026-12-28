@@ -38,6 +38,16 @@ export function browsePaused(s: {
   return s.prefs.privateBrowsing && !!(s.privateSession || s.prefs.historyPrivate)
 }
 
+// 三个搜索入口只在首屏成功时调用。浏览记忆与搜索历史的开关相互独立。
+export function rememberSearch(s: State, kind: string, source: string, term: string) {
+  if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
+  const music = kind === 'music'
+  const history = music ? s.searches : s.catalogSearches[kind] || []
+  const next = [term, ...history.filter(x => x !== term)].slice(0, s.prefs.searchLimit)
+  if (music) s.searches = next
+  else s.catalogSearches[kind] = next
+}
+
 export function listMemoryKey(page: string) {
   return page === 'local' ? 'local.list' : page === 'liked' ? 'favorites.list' : 'list.' + viewId(page)
 }
