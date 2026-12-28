@@ -1,13 +1,10 @@
 /* 列表较短、为空或加载时，从标签自然位置起仍预留整个视口。滚动容器保持为定位基准和分页哨兵的直接父级。 */
-   replacement is short, empty or still loading. The scrollport remains the
-   offset parent and the direct parent of the lazy pagination sentinel. */
 .catalogue-scroll:has(.detail-navigation) {
   padding-top: 0;
   overflow-anchor: none;
   --detail-nav-height: 0px;
 }
 /* 吸顶按钮已可见，若为整个滚动区域留白，聚焦按钮时会把卡片滚回视口。 */
-   scroll the card back into view when focusing one of those buttons. */
 @container style(--detail-nav-height) {
   .catalogue-scroll
     :is(.tile, .resource-song, .gallery, .lazy-tail, .detail-feedback, .catalogue-scroll > .kg-extras)

@@ -5,7 +5,6 @@
 }
 body {
   /* 不改变省略宽度，为超出边界的字形留出绘制空间。此处使用普通长度，Chromium 会将 max() 解析为零。 */
-     Use a plain length here. Chromium resolves max() to zero for this property. */
   --text-clip-margin: 0.2em;
   font:
     14px 'Segoe UI',
@@ -57,7 +56,6 @@ input[type='checkbox'] {
 button {
   padding: 0;
   /* 临时填色只跟随实际命中目标，避免快速扫过时多个按钮因淡化同时高亮。 */
-     every button leaves several targets lit during a quick pointer sweep. */
   transition: color 100ms ease-out;
   display: inline-flex;
   align-items: center;
@@ -157,7 +155,6 @@ footer,
   height: 34px;
 }
 /* 沙箱舞台可能直接接收移动事件，宿主仍保留上一个控件的原生悬停状态。 */
-   the host's native :hover on the previous control. */
 :where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']),
 :where(html:not([data-list-keys])) .nav:enabled:hover,
 .context button:enabled:hover,
@@ -234,7 +231,6 @@ footer,
   display: none !important;
 }
 /* 从迷你模式滑入时主区最多平移 26 像素，视觉位移不能影响文档滚动范围或菜单关闭。 */
-   that visual movement out of document scroll geometry and menu dismissal. */
 #root:has(> main) {
   overflow: clip;
 }
@@ -309,7 +305,6 @@ header .brand {
   letter-spacing: -0.4px;
 }
 /* 圆盘和边缘沿用按钮位置时间轴，含反向过程。伪元素只绘制继承颜色。 */
-   The pseudo-element only paints the inherited colors. */
 @property --collapse-disc {
   syntax: '<color>';
   inherits: true;
@@ -614,7 +609,6 @@ aside {
   border-radius: 9px;
 }
 /* 仅由行设置填色。队列单元格复用曲目布局，下次滚动时父行可能已绑定其他项。 */
-   parent can be rebound to a different entry on the very next scroll event. */
 :is(.item[data-row], .resource-song, .queue-entry).current {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
@@ -987,8 +981,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   visibility: hidden;
 }
 /* 首轮交错动画后保持开头各行独立。休止时保留少量固定图层，避免每次交接都提升新层，待对应行远离再释放。 */
-   Hold a small, fixed set through vocal rests instead of promoting a
-   new layer at every handoff. Release it when those rows recede. */
 .words[data-regular-reader] .lyric-scroll:not([data-covered], [data-scrubbing], .low-motion, .reading, .untimed)
   > :nth-child(-n + 3 of .line:not([data-wait])):not([data-distance='4']) {
   will-change: transform;
@@ -1222,7 +1214,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   max-width: 100%;
 }
 /* 各字母即使错时抬升，柔边仍沿整个词连续移动。 */
-   when the individual letters rise at different times. */
 .line .word:not(.sustained),
 .line .lyric-glyph {
   --edge: calc(var(--progress) + var(--travel) * var(--feather));
@@ -1250,7 +1241,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   --sweep: 270deg;
 }
 /* 首尾均保留空间，避免窄播放器下百分比内边距压缩滚动区实测内容盒。 */
-   the scrollport's measured content box on a narrow player. */
 .lyric-scroll:not(.untimed)::before,
 .lyric-scroll:not(.untimed)::after {
   content: '';
@@ -1357,7 +1347,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   transition-delay: var(--duet-hold);
 }
 /* 短暂重叠的入场需在上一主唱结束前清晰显示，退出乐句保持正常失焦时长。 */
-   retires. Keep the normal defocus duration on the outgoing phrase. */
 :where(.lyric-scroll.playing .line[data-paired] + .line.now) .line-body.singing {
   transition-duration: 140ms, 150ms, 260ms;
 }
@@ -1370,7 +1359,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   transition: none;
 }
 /* 拖动时准确跟随音节，无需为沿途每行生成模糊图层。 */
-   surface for every line crossed between pointer down and release. */
 .lyric-scroll[data-scrubbing] .line .line-body,
 .lyric-scroll[data-scrubbing] .line.now .word {
   filter: none;
@@ -1395,7 +1383,6 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
   }
 }
 /* 普通阅读器逐帧计算包络，若每次采样又重启动画会滞后于扫光。 */
-   Restarting a second CSS transition on every sample trails the sweep. */
 .words:not([data-regular-reader]) .lyric-scroll.playing:not([data-seeking]) .word {
   transition:
     translate 35ms linear,

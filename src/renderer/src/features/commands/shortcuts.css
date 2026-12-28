@@ -3,7 +3,6 @@
   min-width: 0;
 }
 /* 屏外快捷键按需测量，上方行替换估算高度时保持可见行位置。 */
-   as the rows above it replace their estimated heights. */
 .settings .pref-page[data-page='shortcuts'] {
   overflow-anchor: auto;
 }

@@ -1,5 +1,4 @@
 /* 在线曲库页共用音源选择器，搜索单独管理导航与结果，推荐分类保持单行。 */
-   and result state. Recommendation categories stay in a single row. */
 .library .content:is(.search-page, .discover-page) {
   container-type: inline-size;
   padding-inline: clamp(16px, 2.55vw, 48px);
@@ -362,7 +361,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   transition: none;
 }
 /* 返回时保留搜索表单和收藏状态。展示资源时移出原控件的布局与键盘导航。 */
-   controls from layout and keyboard navigation while showing a resource. */
 .content:has(> .entity-detail)
   > :is(.explore-heading, .search-field, .search-start, .heading, .favorite-tabs) {
   display: none;
@@ -403,7 +401,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   min-width: 0;
 }
 /* 列表为空或失败时仍显示筛选，提示和重试紧邻，不为播放操作留空。 */
-   together without reserving the space normally used by playback actions. */
 .discoveryTitle[data-feedback] {
   flex-wrap: wrap;
   gap: 10px;
@@ -518,7 +515,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
 }
 /* 弹窗关闭会恢复触发焦点，仅当前输入方式可抬升卡片或显示临时操作。 */
-   should lift a card or reveal its transient actions. */
 :where(html:not([data-list-keys])) .tile:hover,
 :where(html[data-list-keys]) .tile:has(:focus-visible) {
   .tile-art {
@@ -606,7 +602,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     overflow: hidden;
     min-height: clamp(130px, 16cqw, 183px);
     /* 预留图片列，文字和元数据止于封面之前，兼容超长更新说明。 */
-       begins, even when a provider returns a long update description. */
     padding: clamp(15px, 2cqw, 26px) 47% clamp(15px, 2cqw, 26px) clamp(15px, 2cqw, 26px);
     border-radius: 17px;
     color: white;
@@ -728,7 +723,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     flex-grow: 1;
   }
   /* 标题先按自然宽度排在返回旁，占位再吸收余宽，命令组整体换行。 */
-     Keep it beside Back and let the commands wrap as a group of controls. */
   .discoveryTitle.entity-detail > strong {
     flex: 0 1 auto;
     max-width: 75%;
@@ -783,7 +777,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 
 /* 高缩放时单张 240 像素封面可能跨越多屏。能容纳计数和三个动作时保留双列。 */
-   columns when the artwork can still hold the count and all three actions. */
 @container (width < 310px) {
   .catalogue-scroll :is(.album-skeletons, .tiles) {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr));

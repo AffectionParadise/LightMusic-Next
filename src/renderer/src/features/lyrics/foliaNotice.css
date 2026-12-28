@@ -1,5 +1,4 @@
 /* 标题栏仍可拖动，菜单、弹窗和播放错误保留原层级，仅卡片接收指针事件。 */
-   in their usual layers. Only the card itself accepts pointer input. */
 .toast.folia-notice {
   --inset: clamp(12px, 1.6vw, 22px);
   --notice-travel: min(16px, var(--inset));

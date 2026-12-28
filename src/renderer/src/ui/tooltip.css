@@ -1,5 +1,4 @@
 /* 命令、连续跳转预览和可编辑音量读数共用同一表面，确保在图片和视频上均清晰。 */
-   editable volume readout. Keep all three legible over artwork and video. */
 .control-hint,
 .tip,
 .volume output {

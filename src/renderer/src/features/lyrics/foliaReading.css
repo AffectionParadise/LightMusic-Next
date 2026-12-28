@@ -26,8 +26,6 @@ main:not(.reduce, .still-feedback) header .folia-status[role='status'] {
   animation-fill-mode: backwards;
 }
 /* 状态标签跟随 Folia 紧凑播放栏一起显隐，避免播放栏淡出后左上角留有孤立控件。 */
-   same visibility timeline as the bar instead of leaving a lone control in
-   the upper-left corner after the bar has faded. */
 main.visual-page:not(.reduce, .still-overlays)
   .folia-status {
   transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;

@@ -28,7 +28,6 @@ main.light {
   display: contents;
 }
 /* 高缩放时显示控件可能使隐藏溢出的窗口发生滚动。弹窗保持视口居中，列表自行管理滚动偏移。 */
-   Keep its modal centred on the viewport. Lists still own their scroll offset. */
 main:has(> .popup-layer > .backdrop) {
   overflow: clip;
 }
@@ -248,7 +247,6 @@ main:has(> .popup-layer > .backdrop) {
   text-overflow: ellipsis;
 }
 /* 溢出分类显示完整操作名，长译文允许换行，弹窗退出时也一样。 */
-   another line, including while the popup is animating out. */
 :is(.popup-menu, .menu-exit).library-actions:is(.choice-menu, .page-tab-menu) > button {
   height: auto;
   min-height: 34px;
@@ -273,7 +271,6 @@ main:has(> .popup-layer > .backdrop) {
   margin-left: auto;
 }
 /* 命令可用纯文本或图标、开关、子菜单箭头旁的标签，文字需要换行前保持行高一致。 */
-   or submenu arrow. Keep the same row height until the text needs to wrap. */
 :is(.popup-menu, .menu-exit):not(.main-menu, .two-line-menu, .scratch-menu) {
   & > button[role^='menuitem'],
   & > .submenu-anchor > button {
@@ -618,7 +615,6 @@ main:has(> .popup-layer > .backdrop) {
     max-width: none;
     height: 27px;
     /* 指针使浮层淡出时保留当前滑块的制表焦点顺序，使下一次方向键仍能调节同一滑块。 */
-       the popup. The next arrow key must still adjust this same range. */
     &:focus-visible {
       display: block;
     }
@@ -637,7 +633,6 @@ main:has(> .popup-layer > .backdrop) {
 }
 
 /* 读数位于横向滑块末端上方，确保从扬声器斜移到数字的路径仍在悬停区内。 */
-   diagonal travel from the speaker to the number inside the hover area. */
 @container dock (width > 1120px) {
   .playback-bar:not(.sidecontrols) .volume:hover:not([data-dismissed])::before {
     content: '';
@@ -650,7 +645,6 @@ main:has(> .popup-layer > .backdrop) {
 }
 
 /* 音量点击区固定，菜单关闭前由菜单接管指针，即使移出时经过扬声器也一样。 */
-   dismissed, even when the cursor crosses the speaker on the way out. */
 .playback-bar .right .volume > output:has(.exact-value) {
   translate: none;
 }

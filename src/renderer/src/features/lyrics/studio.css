@@ -414,7 +414,6 @@
 }
 @media (max-width: 670px) {
   /* 高缩放时保留完整预览和可用控件区，工具栏与操作换行时允许弹窗主体滚动。 */
-     Let the dialog body scroll when its toolbar and actions also wrap. */
   .style-adjust .dialog > .body:has(.fx-workspace) {
     overflow-y: auto;
   }

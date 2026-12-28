@@ -1,5 +1,4 @@
 /* 说明动画仅引起内部内容重排，弹窗尺寸观察器和操作行不参与该过渡。 */
-   the dialog's resize observer and its action row out of that transition. */
 .theme .dialog.editing-theme {
   height: min(538px, 90vh);
 }

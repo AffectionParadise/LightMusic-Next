@@ -117,7 +117,6 @@
   flex-wrap: wrap;
   gap: 8px;
   /* 尾部外边距会在警告卸载后才与预览折叠，导致整个弹窗二次调整尺寸。 */
-     unmounts, triggering a second (whole-dialog) resize. */
   margin-top: 8px;
   font-size: 13px;
 }
@@ -179,7 +178,6 @@
   max-width: 108px;
 }
 /* 仅定时模式切换有动画，过渡中调整大小时视口相关值仍须逐帧同步。 */
-   the current frame even when resizing during that transition. */
 @property --timer-half-height {
   syntax: '<length>';
   inherits: false;

@@ -1,5 +1,4 @@
 /* 默认时长为零，确保强制颜色和动效偏好立即生效。跨字段按 Tab 时焦点入场快于淡出。 */
-   immediately. Focus enters faster than it fades when tabbing between fields. */
 main,
 .mini,
 .cinema .video,
@@ -121,7 +120,6 @@ textarea {
   transition-timing-function: var(--ease-out, ease-out);
 }
 /* 边缘熄灭慢于点亮，反向时两层阴影始终内嵌，避免拖动手柄与周围布局移动。 */
-   throughout reversals so the grip and the surrounding layout stay still. */
 textarea:focus:not([aria-invalid='true']) {
   box-shadow:
     var(--field-ring, inset 0 0 0 1.5px var(--accent)),

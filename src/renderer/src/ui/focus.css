@@ -1,5 +1,4 @@
 /* 可选标题、元数据、歌词和转写文本沿用表面配色，播放器提取当前封面颜色时强调色可能改变。 */
-   The accent can change while the player samples the active cover. */
 @media (forced-colors: none) {
   ::selection {
     background-color: var(--accent, var(--st-accent, Highlight));
@@ -18,8 +17,6 @@
  * 每份文档包括沙箱歌词舞台各有焦点上下文。用内描边防止列表裁切和边缘控件丢失焦点环，字段、
  * 滑块和游走焦点列表可提供专门提示。
  */
-   context. Use an inset ring so clipped list rows and edge controls keep it.
-   Fields, slider thumbs and roving lists can provide a more specific cue. */
 :focus:where(:not(:focus-visible)) {
   outline: none;
 }
@@ -40,12 +37,8 @@
  * 真实焦点环及持久选择不受指针移动影响。
  */
 /* 单击当前键盘目标不会再次触发焦点事件。 */
-   Pair transient fills and motion with :where([data-list-keys]) :focus-visible.
-   Keep the actual ring and persistent selection independent of pointer travel. */
-/* 点击已有键盘焦点的目标不会再次触发聚焦事件。 */
 @media (forced-colors: none) {
   /* 组件可提供自己的焦点环。仅覆盖指针按下的目标，直到下次按键、焦点变化或失焦。 */
-     pointer-pressed target until the next key, focus change or blur. */
   [data-pointer-focus]:focus-visible {
     outline: none !important;
   }

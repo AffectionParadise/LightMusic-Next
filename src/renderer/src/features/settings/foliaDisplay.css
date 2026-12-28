@@ -310,7 +310,6 @@
   }
 }
 /* 宽度不足以容纳最短英文选项时改为纵排，保留键盘与焦点行为。 */
-   selection vertically, keeping the same keyboard and focus behavior. */
 @container folia-settings (max-width: 18rem) {
   .folia-weight {
     flex-wrap: wrap;

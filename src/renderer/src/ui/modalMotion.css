@@ -1,5 +1,4 @@
 /* 退出画面不可交互，子项不得重启入场过渡，尤其命令空态和日历单元格。 */
-   (in particular the command empty state and calendar cells). */
 [data-surface-exit] *,
 [data-surface-exit] *::before,
 [data-surface-exit] *::after {

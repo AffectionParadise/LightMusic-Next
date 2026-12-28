@@ -95,7 +95,6 @@
   transition: opacity 160ms ease-out, transform 210ms cubic-bezier(.2,.8,.2,1);
 }
 /* 为含进度控件的原生条保留 88 像素。指针和键盘均离开时，下一组才可借用播放控制区。 */
-   borrows the transport's area only while pointer and keyboard are away. */
 .mini-strip.mini-pairs:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])):has(.mini-lyric b:nth-child(2)) {
   & > :is(button:not(.mini-art), .mini-transport, .heart-button, .timer-badge) {
     opacity: 0;
@@ -230,7 +229,6 @@
     display: none;
   }
   /* 分两层复用时间线上方高度，音量编辑器替换标题和歌词时仍保留封面旁位置。 */
-     beside the cover, even while the volume editor replaces them. */
   .mini-strip {
     --tools: 4;
     display: grid;

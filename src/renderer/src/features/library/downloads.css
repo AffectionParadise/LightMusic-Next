@@ -988,7 +988,6 @@
   }
 }
 /* 高缩放时标题、状态与操作无法并列，保留两个排序按钮，允许实测行高随进度增长。 */
-   side. Keep both sort buttons and let the measured row grow for progress. */
 @container downloads (width < 360px) {
   .download-center .dl-labels {
     grid-template-columns: max-content 1fr 1fr auto;

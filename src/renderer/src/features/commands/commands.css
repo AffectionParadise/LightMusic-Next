@@ -388,7 +388,6 @@ main .command-list:has(> .picker-highlight) [data-command][aria-selected] {
 }
 
 /* 快捷键图例和分类栏争用高度时，结果列表至少保留一个完整键盘目标。 */
-   keyboard legend and the category rail compete for vertical space. */
 @media (max-height: 360px) {
   dialog.command-palette {
     margin-block-start: 6px;

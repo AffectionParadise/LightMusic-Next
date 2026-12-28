@@ -14,7 +14,6 @@ input:where(:not([type='checkbox'])) {
   appearance: none;
 }
 /* 分数缩放时圆角字段也须完整显示焦点描边。目录搜索框展开前保持按钮为圆形。 */
-   Keep the collapsed catalogue search button circular until the field opens. */
 :is(
   .filter, .hist-search, .pref-search, .wall-search, .search-field, .page-filter.open, .command-search,
   .hub-input, .ddc-search, .dev-query > div:not(.segments),
@@ -215,7 +214,6 @@ meter::-webkit-meter-even-less-good-value {
   outline-offset: 0;
 }
 /* 透明选择器覆盖独立可见控件，仅在选择器自身获得键盘焦点时标记该表面。 */
-   surface, and only when the select itself has keyboard focus. */
 :where(html[data-list-keys]) .lookup-more:has(> select:focus-visible) > span,
 :where(html[data-list-keys]) :is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
   box-shadow: inset 0 -2px var(--control-focus, var(--accent));
@@ -305,7 +303,6 @@ meter::-webkit-meter-even-less-good-value {
     rotate: 180deg;
   }
   /* 长菜单保留选择器逐行滚动箭头，下方通用滚动条规则仅绘制滑块和轨道。 */
-     ::-webkit-scrollbar rules below only draw a thumb and track. */
   :is(main, :where(.mini)) select::picker(select),
   .popup-menu,
   .menu-exit,
@@ -354,7 +351,6 @@ meter::-webkit-meter-even-less-good-value {
     font-size: 12px;
   }
   /* 2 像素视觉间隙计入点击区，避免外边距使指针在相邻选项间落回选择器。 */
-     pointer back to the picker between adjacent options. */
   :is(main, :where(.mini)) option {
     position: relative;
     font-weight: 400;
@@ -390,7 +386,6 @@ meter::-webkit-meter-even-less-good-value {
     color: var(--control-focus);
   }
   /* 滚轮滚动时指针静止，下一次移动前直接高亮新露出的行，避免双重高亮。 */
-     row directly until the next pointer move, without a second highlight. */
   :is(main, :where(.mini)) select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
   :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
     background-color: var(--preview-fill, var(--hover));
@@ -587,7 +582,6 @@ main input[type='checkbox']:not([data-multi]):disabled {
 }
 
 /* 原生输入保留大点击区。轨道和填充沿逻辑行内轴绘制，也适用于自下而上的方向。 */
-   use its logical inline axis so the same rail also works from bottom to top. */
 input[type='range'] {
   --travel: calc(100% - var(--knob));
   --cap: calc(var(--knob) / 2);
@@ -648,7 +642,6 @@ input[type='range']:enabled:is(:active, [data-dragging])::-webkit-slider-thumb {
   background-color: var(--fg);
 }
 /* 两层光晕都以原生滑块为中心，跳转、调音量或捕获指针时保持对齐，包括轨道两端。 */
-   seeks, volume changes and pointer capture, including at either end. */
 :is(.progress, .volume, .mini .grow) input[type='range']:enabled {
   --thumb-color: color-mix(in srgb, var(--accent) 68%, white);
   --thumb-glow: 0 0 4px var(--accent), 0 0 9px 1px color-mix(in srgb, var(--accent) 58%, transparent);

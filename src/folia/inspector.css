@@ -111,7 +111,6 @@
   padding-left: 40px;
 }
 /* 说明文字单独占行。动画高度计入间距，避免增删容器使后续行跳动 8 像素。 */
-   so adding or removing the wrapper never moves the following row by 8px. */
 .lm-inspector .st-row:not(:has(.st-slider-stacked)) > .reveal-block {
   margin-top: -8px;
 }
@@ -298,7 +297,6 @@
   color: inherit;
 }
 /* 部分图片网格在父视口布局前读取尺寸，首次测量已展开分区时禁用动画。 */
-   effect. Never animate already-open sections during that first measurement. */
 .lm-inspector:not([data-disclosure-viewport='ready']),
 .lm-inspector:is(.still-feedback, .still-overlays) {
   --disclosure-time: 0s;

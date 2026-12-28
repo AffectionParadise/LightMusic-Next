@@ -145,7 +145,6 @@
   color: var(--muted);
 }
 /* 云端、本地收藏和更多共用操作列，逐个固定最小宽度会将末个目标挤入时间列。 */
-   per button would push the last hit target into the time column. */
 .account-items .track-line .track-actions:has(> button:nth-child(3)) > button {
   min-width: 24px;
   flex: 1;
@@ -294,7 +293,6 @@
     flex-shrink: 0;
   }
   /* 状态和 MV 旁保留可读标题，预留音源标志，将多余标记折到可见行以外。 */
-     source mark and wrap excess badges out of the single visible line. */
   .track-line .trackTitle .track-name:has(> small) {
     flex: 1 0 auto;
     max-width: calc(100% - 24px);
@@ -375,7 +373,6 @@
 }
 @container track-list (max-width:405px) {
   /* 拥挤的收藏列表中 MV 和标题保持相邻，标题与播放目标也提供完整状态和保存日期。 */
-     The full status and saved date are also on the title and play target. */
   .track-name:has(.fav-blocked, .bound-mv) .fav-stamp,
   .track-name:has(.bound-mv) .fav-blocked {
     display: none;
@@ -390,7 +387,6 @@
     display: none;
   }
   /* 虚拟行不能增高，按钮与时间共用末列，第二行保留两个元数据链接。 */
-     and timing, keeping both metadata links in the second line. */
   .track-line.track.item:is([data-row], .queue-entry > *) {
     --action-inset: max(1px, var(--row-half) - 26px);
     grid-template-columns: 32px minmax(0, 1.25fr) minmax(0, 1fr) max(52px, var(--action-width));
@@ -425,7 +421,6 @@
 }
 @container track-list (width < 350px) {
   /* 保留带编号的播放控件，装饰封面的空间让给标题、来源、队列状态及歌手链接。 */
-     for the title, source, queue status and artist links. */
   .track-line.track.item:is([data-row], .queue-entry > *) {
     --gutter: 0px;
     & .trackTitle > img {
@@ -441,7 +436,6 @@
   }
 }
 /* 常规目录行可将专辑、操作及时长移到标题与歌手下方，保持虚拟曲库行高不变。 */
-   title and artists without changing the height of virtual library rows. */
 @container track-list (width < 350px) {
   .track-line.track.item.resource-song {
     grid-template-columns: 32px minmax(0, 1fr) var(--action-width) var(--timing-width, 44px);
@@ -486,7 +480,6 @@
   }
 }
 /* 账号列表处于常规布局流，可将操作移到两行元数据下方，不影响虚拟曲库行高。 */
-   the two lines of metadata without changing virtual library row heights. */
 @container track-list (width < 320px) {
   .account-items .track-line.track.item {
     grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1fr);

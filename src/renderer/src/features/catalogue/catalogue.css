@@ -69,7 +69,6 @@
   transition: transform 0.32s var(--ease-out);
 }
 /* 视频卡片可能带作者实体标记，即使匹配人物头像规则也应保留矩形封面。 */
-   rectangular even when the shared people/avatar rule is also present. */
 .account-items[data-layout='videos'] .tile-art,
 .account-items[data-layout='videos'] .tile-art > img {
   --video-tile-radius: 13px;

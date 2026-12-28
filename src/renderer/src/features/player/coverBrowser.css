@@ -465,7 +465,6 @@
   .browse-lyric span { display: none; }
 }
 /* 高缩放时播放栏已有歌曲和控制，优先保留首行选项，标题和操作置于其上。 */
-   Reserve the first row of choices, with the title and its actions above. */
 @container wall (height < 255px) {
   .wall-stage .browse-hero {
     padding: 4px 10px;

@@ -1,5 +1,4 @@
 /* 文本操作沿用歌曲信息样式，尺寸和位置由紧凑工具栏、多行说明或弹窗页脚等所属布局决定。 */
-   that owns it (compact toolbars, multiline descriptions, dialog footers). */
 :is(
   button.pill:where(
       :not(
@@ -64,7 +63,6 @@
     color: var(--fg);
   }
   /* 持久控件静止时沿用输入框表面，命令保留动作色，不能从标签或按下状态推断实际状态。 */
-     keeps its action tint. Never infer state from its label or :active. */
   &:is([aria-expanded], [aria-pressed]) {
     --action-tint: var(--field-bed);
     --action-stroke: var(--field-edge);
@@ -99,7 +97,6 @@
     font-variant-numeric: tabular-nums;
   }
   /* 纯文字开关两种状态均预留标记，图标、多行状态卡片和逐字拆分编辑器自带标记。 */
-     status cards and the per-character split editor carry their own marks. */
   &:where(:not(:has(> .control-icon, > svg), .choice-status *, .folia-boundaries *)) {
     &[aria-pressed]::before {
       content: '';
@@ -160,7 +157,6 @@
 }
 
 /* 图片上的禁用操作仍需清晰可读。文字和图标只弱化一次，避免嵌套标签或实色主按钮重复叠加透明度。 */
-   avoids compounding opacity on nested labels or a solid primary fill. */
 button:is(
     .pill,
     .tool-primary,
@@ -189,7 +185,6 @@ button:is(
 }
 
 /* 危险操作、实色主按钮和播放开关各用自身配色，不改标签透明度。 */
-   on their own palettes. Do not change the opacity of their labels. */
 button:is(
     .primary,
     .studio-done,
@@ -209,7 +204,6 @@ button:is(
 }
 
 /* 选中色块和实色播放操作的文字已与底色配对，按下时以内描边保留配色。 */
-   the underlying color. An inner stroke keeps that pair intact on press. */
 :is(
     .sleep-quick,
     .tone-rates,
@@ -336,7 +330,6 @@ button:is(
 }
 
 /* 给按钮加滤镜会让绝对定位的伪元素改以封面为基准，按下时标题和署名将脱离点击区。 */
-   and drop the title and byline from the hit area during pointer-down. */
 button.open-cover:enabled:active:not([aria-disabled='true']) > .cover,
 button.wall-tile:enabled:active:not([aria-disabled='true']) {
   filter: brightness(0.85);

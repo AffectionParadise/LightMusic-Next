@@ -76,7 +76,6 @@
   font-size: 13px;
 }
 /* 输入框和选择器共用单行网格，滚动时保持挂载。优先收缩输入框以避开音源选择器。 */
-   Shrink the field first so that its right edge clears the source picker. */
 @media (height > 610px) {
   @container (width >= 500px) {
     .search-page .lookup-chrome {
@@ -515,7 +514,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   field-sizing: fixed;
 }
 /* 两种状态共用同一格。即使重试、排序和加载提示均可见，选曲也不能移动结果。 */
-   results, even when retry, sort and the loading indicator are visible. */
 .search-page > .lookup-state {
   flex-wrap: nowrap;
   flex: none;
@@ -1117,7 +1115,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     }
   }
   /* 选择器收起时保留音源标记和箭头，菜单显示完整名称及账号状态。 */
-     the full names, including account status. */
   @container (width < 420px) {
     .lookup-chrome .source-picker select.station {
       width: 54px;

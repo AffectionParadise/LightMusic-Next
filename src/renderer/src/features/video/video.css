@@ -223,7 +223,6 @@
   }
 }
 /* 通用命中检测规则不参与 :has() 失效计算，避免单个歌词字等无关变化触发整个主区样式重算。 */
-   unrelated DOM changes (including a single lyric word) restyle all of main. */
 @container style(--video-controls-asleep: 1) {
   .video.sleep .video-chrome * {
     pointer-events: none;

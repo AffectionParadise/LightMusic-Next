@@ -486,7 +486,6 @@
   outline-color: currentColor;
 }
 /* 概览与筛选同步收起，避免任一面板绘制超出当前高度而短暂产生第二个滚动区。 */
-   beyond its current height and briefly create a second scroll range. */
 .hist-overview {
   display: flow-root;
   overflow: clip;
@@ -1512,7 +1511,6 @@
   }
 }
 /* 虚拟行高 64 像素。在右侧操作挤压前将时间或续播进度移至两行元数据下方。 */
-   below the two lines of metadata before the right-hand actions crowd it. */
 @container tracks (max-width: 410px) {
   .hist-row {
     display: grid;
@@ -1592,7 +1590,6 @@
   }
 }
 /* 视图标签独占整行时，所有操作置于日期范围下一行，展开的筛选和标签放在其下。 */
-   under the date range. Expanding filters and chips stays below that line. */
 @container history (max-width: 760px) {
   .hist-header {
     display: grid;
@@ -1777,7 +1774,6 @@
 }
 
 /* 自动外边距可能使弹性子项超出面板，操作被浮动播放器遮住。底部预留区也要可滚动。 */
-   under the floating player. Keep its reserved bottom inset scrollable. */
 .hist-body > .hist-empty {
   width: 100%;
   max-height: 100%;

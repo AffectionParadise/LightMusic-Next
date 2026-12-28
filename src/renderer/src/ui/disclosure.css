@@ -1,5 +1,4 @@
 /* 全局减少动效规则不覆盖详情内容伪元素，此处也须遵守应用与系统偏好。 */
-   which isn't covered by the global ".reduce *" rule. */
 :root {
   --disclosure-time: 220ms;
   --disclosure-fade: 160ms;
@@ -16,7 +15,6 @@
 }
 
 /* 两侧留白放在动画槽内。关闭时仅占摘要高度，即使正文从行内文字或表单开始。 */
-   its summary, even when the body starts with inline text or a form. */
 details,
 .setting-lesson,
 .folia-ai-connection {
@@ -55,8 +53,6 @@ details[open]::details-content,
  * 原生切换事件晚于槽位开始关闭，独立计时隐藏可能让后续 React 过渡在清理前冻结。
  * 统一由 Disclosure 管理高度、交互禁用和正文移除。
  */
-   its own timer can freeze the later React transition before cleanup. Here
-   Disclosure owns the height, inert state and removal of the entire body. */
 details:is(.nc-details, :has(> .reply-toggle))::details-content {
   content-visibility: visible;
   padding-block: 0;

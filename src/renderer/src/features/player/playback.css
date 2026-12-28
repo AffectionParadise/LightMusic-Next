@@ -1,5 +1,4 @@
 /* 列表延伸至玻璃下方，预留滚动空间使末行和键盘焦点完整移到播放栏上方。 */
-   scroll its last row and keyboard focus completely above the controls. */
 main {
   --bar-space: 103px;
 }
@@ -151,7 +150,6 @@ main.visual-page .folia {
   backdrop-filter: none;
 }
 /* 首次入场时列表整体移动，入场结束后启用滚动边缘蒙版，不干扰弹出动画。 */
-   when the entrance settles, without interfering with the popup animation. */
 main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   mask-image: none;
 }
@@ -280,7 +278,6 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 }
 .bar-light svg {
   /* 近缘反光锐利，远缘较宽较暗的反光沿边缘移动，并在指针减速时追上。 */
-     travels along the far rim and catches up as the pointer slows. */
   mask-image:
     radial-gradient(ellipse calc(116px + 42px * var(--lift)) 82% at var(--light-x) var(--light-y),
       black 4%, #0009 43%, transparent 100%),
@@ -300,7 +297,6 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   background: radial-gradient(ellipse, #fff, #ffffff85 30%, transparent 69%);
 }
 /* 透镜与轨道共用 --value 和 --knob。只拉伸绘制内容，确保焦点、点击检测和段落标记仍对齐。 */
-   stretches, so focus, hit testing and section markers stay calibrated. */
 @supports (left: anchor(left)) {
   .playback-bar:not([data-moving]):has(> [data-lens] #bar-thumb) {
     :is(.seek-rail, .volume) {
@@ -383,7 +379,6 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   }
 }
 /* 双按钮共用轮廓，两层折射面在下方独立移动，图标均位于玻璃上方。 */
-   surfaces move independently underneath. Keep all glyphs above the glass. */
 .bar-buttons {
   position: absolute;
   inset: 0;
@@ -527,7 +522,6 @@ main:not(.still-feedback) .bar-surface {
   initial-value: #ffbd52;
 }
 /* 解码只更新两个采样色。可听重叠期间按色相插值，避免中间发灰或突变。 */
-   across the audible overlap without a grey midpoint or a hard cut. */
 .playback-mix-cue {
   --beam-start: var(--mix-from, var(--mix-to, #ffbd52));
   --beam-end: var(--mix-to, var(--mix-from, #ffbd52));
@@ -582,7 +576,6 @@ main:not(.still-feedback) .bar-surface {
   --distance: calc(1000 * var(--beam-travel) / var(--beam-period));
 }
 /* 每圈一段虚线和一个间隙，移动中心前缘短而柔，尾迹较长，跨越路径接缝仍保持一致。 */
-   moving centre and a longer wake behind it, even across the path seam. */
 .playback-mix-cue rect {
   width: 100%;
   height: 100%;
@@ -613,7 +606,6 @@ main:not(.still-feedback) .bar-surface {
   content: '';
 }
 /* 外层省略把行内按钮视为整体，每个名称独占一列，保留短名称与分隔符间距。 */
-   own column, keeping short names and the spaces around separators intact. */
 :is(.song > span, .browse-meta, .video-title span):has(> .credit) {
   display: grid;
   grid-auto-flow: column;
@@ -791,7 +783,6 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 }
 @media (hover: hover) {
   /* 专辑列中的曲目快捷键位于页脚外，焦点跨行移动时点击区保持不变。 */
-     their hit targets in place as focus moves between the two rows. */
   :is(.playback-bar[data-custom], .album-meta):not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
     --bar-actions-hidden: 1;
   }
@@ -857,7 +848,6 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 .sidecontrols .right {
   grid-area: 3/1;
   /* 默认和自定义布局均沿用编辑器顺序，即使没有音质开关也不把余宽分配给某个按钮。 */
-     individual button owns the spare room, even without a quality switch. */
   justify-content: space-between;
   gap: 4px;
 }
@@ -1185,7 +1175,6 @@ main[data-immersive] .art-switch:hover {
   }
 }
 /* 有无两个可选的 32 像素按钮都保留相同的进度拖动范围，仅选项按钮需要空间时偏离中心。 */
-   Only shift off center when the options button needs the space. */
 .playback-bar[data-mode='compact'] {
   --compact-width: 400px;
   inset: auto 72px calc(16px + var(--bar-lift,0px)) clamp(12px, 100% - var(--compact-width) - 72px, 72px);
@@ -1270,7 +1259,6 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   right: 68px;
 }
 /* 五键播放控制宽 472 像素，两侧各留 110 像素和 12 像素间距后才并排放置两个操作。 */
-   side plus a 12px gap before placing both actions side by side. */
 @media (max-width: 716px) {
   .btn.folia-pin {
     right: 18px;
@@ -1292,8 +1280,6 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
 /* 右下角入口跟随 Folia 紧凑栏进入空闲状态，开启常驻播放控制时也保持可用。 */
-   same idle state as the bar and remains available when persistent transport
-   controls are enabled. */
 main.visual-page:not(.reduce, .still-overlays) :is(.folia-launch,.folia-pin) {
   transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
 }

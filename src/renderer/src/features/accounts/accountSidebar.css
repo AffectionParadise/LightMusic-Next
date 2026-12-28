@@ -2,7 +2,6 @@
   scrollbar-gutter: stable;
 }
 /* 箭头占用标题前方留白，使文字和登录操作与下方歌单标题对齐。 */
-   and the sign-in action aligned with the playlist heading below it. */
 .library > aside .account-caption:has(.account-toggle) {
   padding-inline-start: 0;
   container-type: inline-size;
@@ -58,7 +57,6 @@
   background: none;
 }
 /* 祖先元素平移会更改当前音源的定位基准，使滑动标记在反向时脱离按钮。 */
-   and separate the shared sliding mark from its button during a reversal. */
 .library .account-sources > .reveal-block {
   translate: none;
 }

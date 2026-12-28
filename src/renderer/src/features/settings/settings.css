@@ -520,7 +520,6 @@
   flex-shrink: 0;
 }
 /* 说明紧跟标签。卡片较窄时轨道或数值列控件移至下一行。 */
-   a value column use the next line when the card itself is narrow. */
 @container preference (width < 420px) {
   .pref-card .setting-line {
     column-gap: 6px;
@@ -617,7 +616,6 @@
   pointer-events: none;
 }
 /* 滚动位置截断前，在末分区内容布局时一并预留 5 像素导航内缩。 */
-   same layout as its content, before scrollTop clamps. */
 .pref-page > section:last-child:not(:only-child) {
   display: flow-root;
   min-block-size: calc(100% - 5px);
@@ -880,7 +878,6 @@
   }
 }
 /* 矮窗口也保留页面滚动以支持锚点导航，控件被裁切前允许标题移出。 */
-   window. The heading may move out of the way before controls are clipped. */
 @media (max-height: 440px) {
   .settings .dialog {
     height: calc(100vh - 10px);
@@ -910,7 +907,6 @@
 }
 @media (max-width: 530px) {
   /* 匹配主窗口图标栏，实时调整尺寸时搜索仍置于标题和关闭按钮之间。 */
-     between the dialog title and Close, including during live resize. */
   .settings .dialog > .row > .grow {
     anchor-name: --settings-search;
   }

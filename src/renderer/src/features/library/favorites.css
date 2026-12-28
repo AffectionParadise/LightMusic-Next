@@ -116,7 +116,6 @@
   }
 }
 /* 批量操作替换排序控件时保持指针下首曲位置，辅助技术及提示仍可获取完整名称。 */
-   batch actions. The full names remain available to assistive tech and hints. */
 @container (max-width: 770px) {
   .favorites-page .favorite-options button.pill:not(.account-link) {
     width: 34px;

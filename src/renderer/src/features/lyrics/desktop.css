@@ -1,5 +1,4 @@
 /* 原生窗口为控件单独留出区域，面板展开时歌词视口保持原屏幕坐标。 */
-   stays anchored to the same screen coordinates when the palette unfolds. */
 .desktop {
   position: relative;
   isolation: isolate;

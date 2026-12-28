@@ -309,7 +309,6 @@ dialog.decision[data-kind='backup'] {
   }
 }
 /* 多行标题和多个操作可能占满弹窗，标题随说明滚动，确保选项可达。 */
-   the title scroll with the explanation and keep the answers reachable. */
 @media (max-height: 420px) {
   dialog.decision {
     --answer-limit: 45dvh;
@@ -329,7 +328,6 @@ dialog.decision[data-kind='backup'] {
     padding-inline: 14px;
   }
   /* 聚焦的文件列表连同滚动留白和弹窗两侧边框都应放入卡片，长路径仍可用首尾键滚动。 */
-     and the two dialog borders. Long paths still scroll with Home and End. */
   dialog.decision .decision-card .decision-items {
     max-height: calc(var(--decision-limit) - var(--answer-limit) - 12px);
   }

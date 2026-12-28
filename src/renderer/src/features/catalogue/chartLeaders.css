@@ -1,5 +1,4 @@
 /* 预览按钮独立于榜单和播放入口。紧凑卡片下独占一行，长名称仍可使用全宽。 */
-   On compact tiles it gets its own row so even long names keep the full width. */
 .tile.chart-feature:has(> .chart-preview-link) {
   --preview-height: 34px;
   --preview-width: 86px;

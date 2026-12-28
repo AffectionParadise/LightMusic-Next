@@ -16,7 +16,6 @@ main[data-immersive] .sidecontrols .progress-action {
 }
 
 /* 分段带共用原生轨道高度和滑块行程，原生输入在下方绘制缓冲与填充，在上方绘制滑块。 */
-   paints its buffer and fill beneath the bands, and its thumb above them. */
 .seek-rail {
   --section-base: var(--accent);
   --section-height: 5px;
@@ -86,7 +85,6 @@ main[data-immersive] .sidecontrols .seek-rail {
   opacity: 0.88;
 }
 /* 播放蒙版逐帧扫过渐变，直接给分段带着色，避免模糊移动蒙版而新建图层。 */
-   band in place instead of blurring its moving mask into a new surface. */
 .song-sections i:not([data-point])::after {
   content: '';
   position: absolute;

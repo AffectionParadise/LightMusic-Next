@@ -649,7 +649,6 @@ main.island-menu-host .island-position-menu button[aria-checked='true'] {
   padding-inline: 4px;
 }
 /* 读数属于整块胶囊，沿弧边显示键盘提示，避免歌词周围重复描边。 */
-   curved edge instead of drawing a second frame around the lyrics. */
 .music-island button.island-expand:focus {
   outline: none;
 }

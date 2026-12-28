@@ -1,7 +1,6 @@
 @import './actionButtons.css';
 
 /* 保留组件两端颜色，标签切换原配色的同时跳过填色渐变中对比度较低的部分。 */
-   at the same instant the label switches between its two original colors. */
 button:enabled:is(
     .toast-source,
     .fx-reset,

@@ -565,7 +565,6 @@ button.comment-avatar:is(:enabled:hover, :where([data-list-keys]) :focus-visible
   }
 }
 /* 高缩放时标题随列表滚动，回复和发送按钮置于同一视口，避免嵌套滚动条。 */
-   and its send button fit in one viewport without nested scrollbars. */
 @media (max-height: 440px) {
   .dialog.comment-panel:not(.comment-panel-embedded) {
     overflow-y: auto;

@@ -151,7 +151,6 @@ dialog.decision[data-release] {
   margin-left: auto;
 }
 /* 窄窗口将两个提醒选项和两个答复各排一行，版本标题在标记下方独占全宽。 */
-   narrow surface. Give the version title the full width below the badge. */
 @media (max-width: 420px) {
   .decision[data-release] .decision-top {
     display: grid;

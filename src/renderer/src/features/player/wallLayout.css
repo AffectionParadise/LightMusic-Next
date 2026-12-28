@@ -156,14 +156,12 @@
   background: radial-gradient(ellipse at center, transparent 50%, rgb(0 0 0 / .4));
 }
 /* 以可见行为基准插值共享距离，回收时不为每张封面单独启动过渡。 */
-   virtual rows never starts a separate transition for each cover. */
 @property --wall-space {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
 }
 /* 电台始终有标题。网格开关不能以其高度为初值，深处行的高度变化动画可能将整面墙移出屏幕。 */
-   animating that difference on a deep row can move the whole wall offscreen. */
 .wall-surface { --wall-space: var(--grid-caption); overflow: clip; }
 :where([data-suite="grid"]) .wall-surface:where([data-side-title="false"]) {
   transition: --wall-space var(--disclosure-time) var(--ease-out);
@@ -444,7 +442,6 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   .wall-index .queue-heading { position: absolute; inset: 6px 6px auto auto; z-index: 1; padding: 0; }
   .wall-index .queue-heading > :not(button) { display: none; }
   /* 关闭按钮只预留一列。PageTabs 测量自然宽度，含暂时折入更多菜单的选项。 */
-     natural width, including choices temporarily folded under More. */
   .wall-index .queue-bar { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
   .wall-index .queue-bar .qb-tabs { grid-column: 1; width: 100%; }
 }
