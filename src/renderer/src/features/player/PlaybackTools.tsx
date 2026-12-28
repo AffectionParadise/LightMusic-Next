@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { ActionSwitch, Reveal, useDisclosureViewport } from '../../ui/Disclosure'
 import {
   MapPin as ActionMapPin,
@@ -321,7 +322,7 @@ export function PlaybackToolsPanel({
             }}
           />
         </nav>
-        <div className="body tool-body scroll" key={tab} ref={body}>
+        <ListViewport en={en} className="body tool-body scroll" key={tab} ref={body}>
           {tab === 'edit' && <CaptionEditor s={s} send={send} en={en} />}
           {tab === 'discovery' && (
             <section className="tool-section">
@@ -713,7 +714,7 @@ export function PlaybackToolsPanel({
               )}
             </>
           )}
-        </div>
+        </ListViewport>
       </section>
     </div>
   )

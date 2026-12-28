@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { listPrimary, rowDestination } from '../../ui/listKeys'
@@ -325,7 +326,7 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
       en={en}
       cls="music-care"
     >
-      <div className="music-body">
+      <ListViewport en={en} className="music-body">
         {details ? (
           t ? (
             <>
@@ -559,7 +560,7 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
             )}
           </>
         )}
-      </div>
+      </ListViewport>
       <div className="music-end">
         {!details && tab === 'summary' ? (
           <>

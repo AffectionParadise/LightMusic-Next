@@ -1,33 +1,51 @@
-import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithRef } from 'react'
+import { createElement, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref } from 'react'
 import { advanceScroll } from '../../../core/componentMotion'
 import { Btn } from './Btn'
-import { Icon } from './Controls'
+import { createIcon } from './createIcon'
+import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
 import { Reveal } from './Disclosure'
-import { listInsets } from './useBrowsePosition'
+import { listInsets } from './listInsets'
 import './listViewport.css'
 
+const Icon = createIcon({ backToTop })
+
+type Tag = 'div' | 'main' | 'nav' | 'aside' | 'section' | 'ol' | 'ul' | 'article'
+type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
+  as?: T
+  ref?: Ref<HTMLElementTagNameMap[T]>
+  en: boolean
+  enabled?: boolean
+  sideDock?: boolean
+  /** 虚拟列表在恢复滚动位置前同步更新末行占位。 */
+  contentHeight?: number
+  onReturn?: () => void
+}
+
 // 保留原滚动节点和子项，以支持虚拟行、吸顶标题、滚动恢复及无障碍网格。按钮作为锚定的同级节点。
-export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef<'div'> & { en: boolean }) {
+export function ListViewport<T extends Tag = 'div'>({
+  as, en, enabled = true, sideDock = false, contentHeight, onReturn, ref, style, ...props
+}: Props<T>) {
   const anchorName = '--list-' + useId()
-  const viewport = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLElementTagNameMap[T]>(null)
+  const shown = useRef(false)
   const anchor = useRef<HTMLDivElement>(null)
   const jump = useRef<() => void>(undefined)
   const [visible, show] = useState(false)
-  useImperativeHandle(ref, () => viewport.current!, [])
+  useImperativeHandle(ref, () => viewport.current!, [as])
 
   useLayoutEffect(() => {
     const list = viewport.current!
     const host = anchor.current!
     let distance = 0
     let clearance = 0
-    let shown = false
+    let scrollable = false
     let animation: AbortController | undefined
     function update() {
       let y = list.scrollTop
       let end = list.scrollHeight - list.clientHeight
       // 只有长列表需要末行下的停靠区，判断长度时排除该区域，避免筛选后残留空白。
       const hasSpace = list.hasAttribute('data-return-space')
-      const needsSpace = distance > 0 && end - (hasSpace ? clearance : 0) >= distance
+      const needsSpace = scrollable && distance > 0 && end - (hasSpace ? clearance : 0) >= distance
       if (needsSpace !== hasSpace) {
         list.toggleAttribute('data-return-space', needsSpace)
         const atEnd = end > 0 && y >= end - 1
@@ -37,30 +55,36 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
       }
       // 使用不同阈值，避免小幅反向滚动时控件闪烁。
       const returning = animation && !animation.signal.aborted
-      const threshold = returning ? 40 : distance * (shown ? 0.55 : 1)
+      const threshold = returning ? 40 : distance * (shown.current ? 0.55 : 1)
       const next = needsSpace && y >= threshold
-      if (next !== shown) {
+      if (next !== shown.current) {
         if (!next && host.contains(document.activeElement)) list.focus({ preventScroll: true })
-        shown = next
+        shown.current = next
         show(next)
       }
-      if (shown) host.style.setProperty('--read', Math.min(1, y / end).toFixed(3) + 'turn')
+      if (shown.current) host.style.setProperty('--read', Math.min(1, y / end).toFixed(3) + 'turn')
     }
     function measure() {
-      const { height, dock, size, space } = listInsets(list)
-      clearance = space
+      const { height, dock, size, space, overflow, gap } = listInsets(list)
+      // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
+      scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
+      // 矮封面墙从侧边留位，保持虚拟列表末行的滚动终点不变。
+      const reserve = sideDock ? Math.max(size + 12, space) : space
+      const inset = sideDock ? -(reserve + size) / 2 : Math.min(16, Math.max(0, (list.offsetWidth - size) / 2))
+      clearance = sideDock ? 0 : space + gap
       distance = height > space ? Math.max(96, height * 0.9) : 0
-      list.style.setProperty('--return-space', space + 'px')
+      list.style.setProperty('--return-space', reserve + 'px')
       host.style.setProperty('--return-size', size + 'px')
-      host.style.setProperty('--clearance', dock + (space - size) / 2 + 'px')
+      host.style.setProperty('--return-inset', inset + 'px')
+      host.style.setProperty('--clearance', dock + (reserve - size) / 2 + 'px')
       update()
     }
     jump.current = () => {
       animation?.abort()
       // 矮窗口下页面也可能将工具栏滚出视口。
-      const outer = list.parentElement?.closest<HTMLElement>('.content, .hist-page, .queue-full')
+      const outer = list.parentElement?.closest<HTMLElement>('.content, .hist-page, .queue-full, [data-list-viewport]')
       const targets: HTMLElement[] = [list]
-      if (outer && outer.scrollTop > 0) targets.push(outer)
+      if (outer && !outer.hasAttribute('data-list-viewport') && outer.scrollTop > 0) targets.push(outer)
       const motion = matchMedia('(prefers-reduced-motion: reduce)')
       const reduced = () => motion.matches || !!list.closest('.reduce, .still-lists')
       if (reduced()) {
@@ -71,6 +95,7 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
       const entries = targets.map(el => ({
         el, last: el.scrollTop, initial: { position: el.scrollTop, destination: 0, velocity: 0 }
       }))
+      list.setAttribute('data-returning', '')
       const start = performance.now()
       const run = new AbortController()
       animation = run
@@ -93,7 +118,10 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
         else stop()
       }
       let frame = requestAnimationFrame(tick)
-      signal.addEventListener('abort', () => cancelAnimationFrame(frame))
+      signal.addEventListener('abort', () => {
+        cancelAnimationFrame(frame)
+        list.removeAttribute('data-returning')
+      })
     }
     // 浮动按钮位于滚动元素外，将其上的滚轮输入转给当前列表，保留触控板高精度增量。
     function wheel(event: WheelEvent) {
@@ -123,15 +151,26 @@ export function ListViewport({ en, ref, style, ...props }: ComponentPropsWithRef
       list.removeEventListener('scroll', update)
       host.removeEventListener('wheel', wheel)
     }
-  }, [])
+  }, [as, enabled, sideDock, contentHeight])
 
   return (
     <>
-      <div tabIndex={-1} {...props} ref={viewport} style={{ ...style, anchorName }} data-list-viewport="" />
+      {createElement(as ?? 'div', {
+        tabIndex: -1, ...props, ref: viewport, style: { ...style, anchorName },
+        'data-list-viewport': '', 'data-return-side': sideDock || undefined
+      })}
       <div ref={anchor} className="list-return" style={{ positionAnchor: anchorName }}>
         <Reveal mode="overlay">
           {visible && (
-            <Btn cls="back-to-top" title={en ? 'Back to top' : '回到顶部'} click={() => jump.current?.()}>
+            <Btn
+              type="button"
+              cls="back-to-top"
+              title={en ? 'Back to top' : '回到顶部'}
+              click={() => {
+                onReturn?.()
+                jump.current?.()
+              }}
+            >
               <Icon name="backToTop" size={20} />
             </Btn>
           )}

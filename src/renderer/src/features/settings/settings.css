@@ -607,7 +607,7 @@
   }
 }
 /* 折叠期间保留的位置仅作为最小范围，不额外增加内边距。 */
-.pref-page::after {
+.pref-page::before {
   content: '';
   position: absolute;
   inset: 100% auto auto 0;

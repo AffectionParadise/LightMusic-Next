@@ -1,6 +1,7 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 
 export function Btn({
+  type,
   title,
   hint,
   pressed,
@@ -9,6 +10,7 @@ export function Btn({
   cls = '',
   disabled = false
 }: {
+  type?: 'button'
   title: string
   hint?: string
   pressed?: boolean
@@ -19,6 +21,7 @@ export function Btn({
 }) {
   return (
     <button
+      type={type}
       aria-label={title}
       aria-description={hint}
       aria-pressed={pressed}

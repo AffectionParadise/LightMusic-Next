@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { MusicNumber, useMusicValidation, type MusicValidation } from './MusicFields'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -344,9 +345,9 @@ function Filters({ music, en, reset }: MusicProps) {
         music.show('')
       }}
     >
-      <div className="music-body">
+      <ListViewport en={en} className="music-body">
         <FilterFields music={music} en={en} draft={draft} update={update} validation={validation} />
-      </div>
+      </ListViewport>
       <div className="music-end">
         <small className="music-foot-note">
           {count ? (en ? count + ' active' : '已选 ' + count + ' 项') : en ? 'No filters' : '未设筛选条件'}
@@ -574,11 +575,11 @@ export function MusicPanels(props: MusicProps) {
             ) : music.panel === 'filter' ? (
               <Filters {...props} />
             ) : music.panel === 'issues' ? (
-              <div className="music-body">
+              <ListViewport en={en} className="music-body">
                 {job?.issues?.map((text, i) => (
                   <p key={i}>{text}</p>
                 ))}
-              </div>
+              </ListViewport>
             ) : (
               <FolderImport {...props} />
             )}

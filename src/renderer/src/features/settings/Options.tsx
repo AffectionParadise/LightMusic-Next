@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { ManageMemory, StartupPage } from './Browsing'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
@@ -462,7 +463,7 @@ export function Options({
             </Btn>
           </div>
         )}
-        <div className="body" ref={kind === 'style' ? stylePane : undefined} key={draft ? 'editor' : 'body'}>
+        <ListViewport en={en} className="body" ref={kind === 'style' ? stylePane : undefined} key={draft ? 'editor' : 'body'}>
           {kind === 'lyricFile' && !lyricSource && s.loadingLyrics ? (
             <p role="status"><BusyIcon />{cn('正在加载歌词…', 'Loading lyrics…')}</p>
           ) : kind === 'lyricFile' && (
@@ -2114,7 +2115,7 @@ export function Options({
             />
           )}
           {kind === 'spectrum' && <SpectrumSettings s={s} en={en} set={set} />}
-        </div>
+        </ListViewport>
         {kind === 'spectrum' && (
           <div className="end">
             <button

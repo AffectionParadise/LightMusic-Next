@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { showArtwork } from '../../ui/ResourceTools'
 import { useEffect, useRef, useState, type Ref } from 'react'
 import type { Track } from '../../../../shared/model'
@@ -155,7 +156,7 @@ function Station({ recording, record, data, term, en, songs, current, playing, p
         </small>
       )}
       {schedule.length ? (
-        <ol key={day} tabIndex={0} aria-label={cn('节目时段', 'Broadcast times')}>
+        <ListViewport as="ol" en={en} key={day} tabIndex={0} aria-label={cn('节目时段', 'Broadcast times')}>
           {schedule.map((t) => {
             const replaying = selected?.key === t.replay && selected?.id === current && playing
             const on = day === '1' && t.id === info.current
@@ -177,7 +178,7 @@ function Station({ recording, record, data, term, en, songs, current, playing, p
               </li>
             )
           })}
-        </ol>
+        </ListViewport>
       ) : (
         <small role="status">
           {cn(

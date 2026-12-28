@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -121,7 +122,8 @@ const Models = memo(function Models({
   }, [items, selected])
   const found = items.some((x) => x.id === selected)
   return (
-    <div
+    <ListViewport
+      en={en}
       className="ddc-models"
       ref={list}
       role="group"
@@ -157,7 +159,7 @@ const Models = memo(function Models({
           {selected === id && <Check size={16} aria-hidden />}
         </button>
       ))}
-    </div>
+    </ListViewport>
   )
 })
 

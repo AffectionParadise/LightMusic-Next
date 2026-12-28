@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { Icon } from '../../ui/Controls'
 import { useId, useRef, useState } from 'react'
@@ -161,8 +162,8 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
           save(false)
         }}
       >
-        <div className="music-smart">
-          <div className="smart-library music-body">
+        <ListViewport en={en} className="music-smart">
+          <ListViewport en={en} className="smart-library music-body">
             <h3>{tr('快速打开', 'Quick picks')}</h3>
             <div className="smart-presets">
               {presets.map((r, i) => {
@@ -292,8 +293,8 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                   : tr('M3U8 仅含列表和本机路径。', 'M3U8 contains only the list and local paths.')}
               </small>
             </div>
-          </div>
-          <div className="music-body smart-edit">
+          </ListViewport>
+          <ListViewport en={en} className="music-body smart-edit">
             <div className="smart-heading">
               <h3>
                 {editing >= 0
@@ -426,8 +427,8 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                 validation={validation}
               />
             </details>
-          </div>
-        </div>
+          </ListViewport>
+        </ListViewport>
         <div className="music-end">
           {error && <FieldMessage id={nameId + '-save-error'} text={error} />}
           {editing >= 0 && (

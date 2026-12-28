@@ -446,7 +446,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
         </MediaEmpty>
       )}
       {tab === 1 && h.host && remote && (
-        <div className="hub-page scroll">
+        <ListViewport en={en} className="hub-page scroll">
           <div className="hub-bar">
             <div className="hub-copy">
               <h3>{cn('我的设备', 'My devices')}</h3>
@@ -507,10 +507,10 @@ export function HomePanel({ s, en, open, send }: Shared) {
               </div>
             </div>
           ))}
-        </div>
+        </ListViewport>
       )}
       {tab === 2 && (
-        <div className="hub-page scroll">
+        <ListViewport en={en} className="hub-page scroll">
           <h3>{cn('跨设备传递进度', 'Transfer listening progress')}</h3>
           <p>
             {cn(
@@ -642,7 +642,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {cn('确认合并前，本地进度和书签不会改变。', 'Nothing changes until you confirm a merge.')}
             </p>
           )}
-        </div>
+        </ListViewport>
       )}
     </MediaDialog>
   )

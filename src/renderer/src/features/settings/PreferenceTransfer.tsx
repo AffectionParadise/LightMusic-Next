@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useRef, useState } from 'react'
 import {
   portableIds,
@@ -109,6 +110,7 @@ function displayValue(key: string, value: string, tr: Tr) {
   return value || '—'
 }
 function GroupPicker({
+  en,
   preview,
   selected,
   keepMode,
@@ -124,6 +126,7 @@ function GroupPicker({
   choose: (groups: PortableGroup[]) => void
   busy: boolean
   tr: Tr
+  en: boolean
 }) {
   const [expanded, expand] = useState<PortableGroup>()
   const groupIds = preview ? preview.groups.map((g) => g.id) : portableIds
@@ -237,7 +240,8 @@ function GroupPicker({
                 {changes && (
                   <Reveal>
                     {show && (
-                      <div
+                      <ListViewport
+                        en={en}
                         className="transfer-changes"
                         tabIndex={0}
                         role="region"
@@ -254,7 +258,7 @@ function GroupPicker({
                               : '→ ' + displayValue(item.key, item.to, tr)}</span>
                           </div>
                         ))}
-                      </div>
+                      </ListViewport>
                     )}
                   </Reveal>
                 )}
@@ -466,6 +470,7 @@ export function PreferenceTransfer({ en, builtIn }: { en: boolean; builtIn: bool
               <GroupPicker
                 key={preview?.token ?? 'export'}
                 tr={tr}
+                en={en}
                 preview={preview}
                 selected={selected}
                 keepMode={keepMode}

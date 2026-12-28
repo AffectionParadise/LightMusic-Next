@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useMemo, useState } from 'react'
 import type { Shared } from '../../App'
 import { aiFeedback, decode } from './foliaAiFeedback'
@@ -193,14 +194,14 @@ export function FoliaSegmentation({ s, en, close }: Props) {
           <>
             <FoliaAiConnection en={en} session={s.session} task="segmentation" track={track.id} onGenerated={acceptRemote} />
             <div className="folia-segmentation-grid">
-              <div className="folia-segmentation-list" role="listbox" aria-label={cn('歌词行', 'Lyric lines')}>
+              <ListViewport en={en} className="folia-segmentation-list" role="listbox" aria-label={cn('歌词行', 'Lyric lines')}>
                 {entries.map((entry, index) => (
                   <button key={entry.key} type="button" role="option" aria-selected={index === selected}
                     className={index === selected ? 'selected' : ''} onClick={() => choose(index)}>
                     <small>{index + 1}</small><span>{entry.line.text}</span>
                   </button>
                 ))}
-              </div>
+              </ListViewport>
               <div className="folia-segmentation-editor">
                 <label>
                   <span>{cn('当前原文', 'Original line')}</span>

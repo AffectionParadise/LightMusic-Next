@@ -520,7 +520,7 @@ export function SearchPanel({
           <Icon name="clearSearches" size={18} />
         </button>
       </div>
-      <div className="history-chips">
+      <ListViewport en={en} className="history-chips">
         {history.map((term) => (
           <span key={term} className="lookup-chip" {...recentMenu.bind(kind + ':' + term)}>
             {recentMenu.render(kind + ':' + term, term, (row) => (
@@ -546,7 +546,7 @@ export function SearchPanel({
             </button>
           </span>
         ))}
-      </div>
+      </ListViewport>
     </section>
   )
   const textHint = source==='BI' && kind==='mv'

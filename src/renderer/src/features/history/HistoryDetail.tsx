@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useLayoutEffect, useRef } from 'react'
 import type { HistoryMemory } from './HistoryPage'
 import { Icon } from '../../ui/Controls'
@@ -157,7 +158,8 @@ export function HistoryDetail({
     [t('最近记录', 'Last recorded'), events.length ? timestamp(events[0], today, en, true) : '—']
   ]
   return (
-    <section
+    <ListViewport
+      as="section" en={en}
       className="hist-detail"
       data-cover-viewport=""
       role="region"
@@ -271,6 +273,6 @@ export function HistoryDetail({
           ))}
         </>
       )}
-    </section>
+    </ListViewport>
   )
 }

@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { sourceName } from '../../../../shared/catalogue'
 import { officialAccountSources, upgradedWebsiteSources, type AccountRequest } from '../../../../shared/sourceAccounts'
@@ -50,14 +51,14 @@ export function SourceLoginDialog({ en, close }: { en: boolean; close: () => voi
             <Icon name="close" />
           </button>
         </div>
-        <div className="body">
+        <ListViewport en={en} className="body">
           <p className="source-login-note" id="source-login-note">
             {en
               ? 'Choose a source and sign in on its website or scan with its mobile app. Saved sign-ins are encrypted on this device and checked on startup.'
               : '选择音源，在官网登录或用对应的手机 App 扫码。保存的登录信息会在本机加密，重启轻音时重新验证。'}
           </p>
           <AccountList accounts={accounts} en={en} dialog />
-        </div>
+        </ListViewport>
       </section>
     </div>
   )

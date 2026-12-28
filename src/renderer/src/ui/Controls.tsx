@@ -1,3 +1,4 @@
+import { createIcon } from './createIcon'
 // 轻音控件和专用操作图标，蒙版继承主题与状态。
 import { Segments } from './Segments'
 export { Segments, moveSegment } from './Segments'
@@ -1601,29 +1602,7 @@ export const spectrumIcons = {
   mirrorWave: 'spectrumMirrorWave'
 } as const satisfies Record<(typeof import('../../../core/spectrum').spectrumTypes)[number], IconName>
 
-export function Icon({
-  name,
-  cls = '',
-  size,
-  label
-}: {
-  name: IconName
-  cls?: string
-  size?: number
-  /** 仅用于独立状态，按钮自行提供无障碍名称。 */
-  label?: string
-}) {
-  return (
-    <i
-      aria-hidden={label ? undefined : true}
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      data-icon={name}
-      className={'control-icon ' + cls}
-      style={{ maskImage: 'url("' + art[name] + '")', width: size, height: size }}
-    />
-  )
-}
+export const Icon = createIcon(art)
 
 /** 主要播放控制共用实心图标，菜单采用线性播放和暂停图标。 */
 export function PlaybackToggleIcon({ playing, size }: { playing: boolean; size?: number }) {

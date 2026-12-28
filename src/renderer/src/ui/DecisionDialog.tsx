@@ -1,3 +1,4 @@
+import { ListViewport } from './ListViewport'
 import { openModal, closeModal } from './modalMotion'
 import { Reveal, useDisclosureViewport } from './Disclosure'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -210,13 +211,13 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
             {' · '}
             {describeBytes(entries.reduce((sum, item) => sum + item.bytes, 0))}
           </summary>
-          <ul>
+          <ListViewport as="ul" en={en}>
             {entries.map((item) => (
               <li dir="auto" key={item.path} data-tip={item.path}>
                 {prefix && item.path.startsWith(prefix) ? item.path.slice(prefix.length) : item.path}
               </li>
             ))}
-          </ul>
+          </ListViewport>
         </details>
       </div>
     )
@@ -284,11 +285,11 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
         )}
         <div className="decision-body" ref={body} data-modal-scroll hidden={!!release && !release.notes}>
           {release && release.notes && (
-            <article className="release-notes" data-modal-scroll aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
+            <ListViewport as="article" en={en} className="release-notes" data-modal-scroll aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
               <Suspense fallback={<p>{tr('正在加载更新说明…', 'Loading release notes…')}</p>}>
                 <ReleaseNotes {...release} />
               </Suspense>
-            </article>
+            </ListViewport>
           )}
           {!release && (
             <p id="decision-description">
@@ -299,7 +300,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           )}
           {children}
           {!!items?.length && (
-            <ul className="decision-items" data-modal-scroll aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>
+            <ListViewport as="ul" en={en} className="decision-items" data-modal-scroll aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>
               {items.slice(0, limit).map(({ title, detail, reason, badge }, i) => (
                 <li key={i}>
                   {kind === 'settings' ? (
@@ -330,7 +331,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
                   </button>
                 </li>
               )}
-            </ul>
+            </ListViewport>
           )}
           {spec.includeDesigns && (
             <label className="decision-designs">
@@ -401,11 +402,11 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
                 </label>
                 <details>
                   <summary>{tr('查看封面路径', 'Review cover paths')}</summary>
-                  <ul>
+                  <ListViewport as="ul" en={en}>
                     {covers.map((c) => (
                       <li key={c.path}>{c.path} · {describeBytes(c.bytes)}</li>
                     ))}
-                  </ul>
+                  </ListViewport>
                 </details>
               </div>
             )}

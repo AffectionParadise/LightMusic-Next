@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -123,7 +124,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
           </div>
         }
       />
-      <div className="ir-list">
+      <ListViewport en={en} className="ir-list">
         {list.map(({ id, name, rate, channels, frames }) => (
           <div className="ir-item" key={id} {...menu.bind(id)}>
             {menu.render(id, name, (row) => (
@@ -168,7 +169,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
             </button>
           </div>
         ))}
-      </div>
+      </ListViewport>
       <small role="status" data-error={!!error || !!missing || status === 'failed'}>
         {!error && (busy || (!missing && status === 'loading')) && <BusyIcon />}
         {note}

@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Shared } from '../../App'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
@@ -401,12 +402,12 @@ export function LyricRules({ s, set, en }: Props) {
       </div>
       <Reveal>
         {!!preview.hidden.length && (
-          <div className="choice-sample scroll" tabIndex={0} aria-label={en ? 'Hidden line preview' : '过滤命中预览'}>
+          <ListViewport en={en} className="choice-sample scroll" tabIndex={0} aria-label={en ? 'Hidden line preview' : '过滤命中预览'}>
             {preview.hidden.slice(0, 80).map((line, i) => (
               <span key={i} data-tip={line}>{line}</span>
             ))}
             {preview.hidden.length>80&&<small>{en ? 'Showing the first 80 matches' : '仅预览前 80 项命中'}</small>}
-          </div>
+          </ListViewport>
         )}
       </Reveal>
       <Reveal>

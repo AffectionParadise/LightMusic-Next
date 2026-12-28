@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useRef, useState } from 'react'
 import type { MusicPreferences, MusicPreferenceChange } from '../../../../shared/sourceAccounts'
 import { Btn } from '../../ui/Btn'
@@ -136,7 +137,7 @@ function Preferences({ en, revision, close }: Props & { close: () => void }) {
           <div className="grow" />
           <Btn title={t('关闭', 'Close')} disabled={phase === 'saving'} click={leave}><Icon name="close" /></Btn>
         </div>
-        <div className="body scroll">
+        <ListViewport en={en} className="body scroll">
           <p>{scope}</p>
           {profile?.profiles.map(({ key, name, score }) => {
             const label = names[key]?.[Number(en)] ?? name
@@ -159,7 +160,7 @@ function Preferences({ en, revision, close }: Props & { close: () => void }) {
               </div>
             )
           })}
-        </div>
+        </ListViewport>
         <div className="qq-preference-footer">
           <span role="status">{status}</span>
           {phase === 'failed' ? (

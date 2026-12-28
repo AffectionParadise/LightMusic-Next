@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { recall, remember } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
@@ -390,7 +391,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
           />
           <kbd aria-hidden={!!query}>Ctrl F</kbd>
         </div>
-        <nav aria-label={cn('设置分类', 'Settings categories')} className="sliding">
+        <ListViewport as="nav" en={en} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <SlidingMark />
           {tabs.flatMap((i) => {
             const group = groups[i]
@@ -413,7 +414,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
               </button>
             ]
           })}
-        </nav>
+        </ListViewport>
       </aside>
       <div className="pref-content">
         {searching ? (
@@ -421,7 +422,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
             <h3 aria-live="polite">
               {cn('搜索结果', 'Results')} · {hits.length}
             </h3>
-            <div className="pref-results" ref={list} onPointerLeave={clearPreview}>
+            <ListViewport en={en} className="pref-results" ref={list} onPointerLeave={clearPreview}>
               {hits.map((hit, i) => {
                 const icon = settingsPages[hit.tab][0]
                 return (
@@ -451,7 +452,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
                   {cn('没有匹配的设置，试试「字体」或「换源」。', 'No matches. Try “font” or “source”.')}
                 </p>
               )}
-            </div>
+            </ListViewport>
           </>
         ) : (
           <>
@@ -484,7 +485,8 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
                 <SlidingMark />
               </div>
             )}
-            <div
+            <ListViewport
+              en={en} onReturn={interruptJump}
               className="pref-page"
               data-page={tab}
               key={tab}
@@ -514,7 +516,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
                   </div>
                 </section>
               ))}
-            </div>
+            </ListViewport>
           </>
         )}
       </div>
@@ -716,7 +718,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
         <Reveal>{message && <p role="status">{message}</p>}</Reveal>
         <Reveal>
           {!!rows.length && (
-            <div className="type-list">
+            <ListViewport en={en} className="type-list">
               {rows.map((f) => (
                 <div key={f.key} className="type-item">
                   <button
@@ -764,7 +766,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                   <Disclosure>{preview === f.key && <FontPreview font={f.key} />}</Disclosure>
                 </div>
               ))}
-            </div>
+            </ListViewport>
           )}
         </Reveal>
         <Reveal>{!busy && !rows.length && !!options.length && <p>{cn('没有匹配的字体', 'No matching fonts')}</p>}</Reveal>

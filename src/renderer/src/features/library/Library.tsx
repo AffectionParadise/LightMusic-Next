@@ -1342,7 +1342,7 @@ export function Library({
   return (
     <AccountNavigation.Provider value={personal.navigation}>
     <div className="library" data-import-list={!account && songList ? page : undefined}>
-      <aside ref={sidebar} className={'sliding' + (sidebarLabels ? '' : ' icons-only')}>
+      <ListViewport as="aside" en={en} ref={sidebar} className={'sliding' + (sidebarLabels ? '' : ' icons-only')}>
         <SlidingMark />
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
         {nav.map(([id, name, icon]) => (
@@ -1402,7 +1402,7 @@ export function Library({
           )
         })}
         {p.showMotto&&sidebarLabels&&<SidebarMotto en={en}/>}
-      </aside>
+      </ListViewport>
       {creditPage && (
         <section ref={content} className="content discover-page player-credit-page" data-kind={creditPage.kind} data-term={creditPage.term}>
           <Discover

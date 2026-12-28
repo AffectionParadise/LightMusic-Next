@@ -182,7 +182,7 @@ details[open] > summary > svg.lucide-chevron-down {
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
-[data-disclosure-viewport]::after {
+[data-disclosure-viewport]::before {
   content: '';
   position: absolute;
   inset: 100% auto auto 0;

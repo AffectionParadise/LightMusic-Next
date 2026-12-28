@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useState } from 'react'
 import type { Command } from '../../../../shared/model'
 import type { Line } from '../../../../core/lyrics'
@@ -97,12 +98,12 @@ export function FoliaOfflineLyrics({ en, disabled, open }: { en: boolean; disabl
             {result.partial && (result.online ? cn('最多列出 30 份，请细化关键词。', 'Up to 30 shown. Refine your query.') :
               cn('已达扫描上限，请选择子目录。', 'Scan limit reached. Choose a subfolder.'))}
             {disabled && cn('请先关闭当前工程。', 'Close the current project first.')}</p>
-          <div className="fia-results">
+          <ListViewport en={en} className="fia-results">
             {result.matches.map(item => <button key={item.key} className="pill" disabled={disabled || busy}
               onClick={() => void request({ type: 'offlineLyrics', action: result.online ? 'onlineSelect' : 'select', key: item.key })}>
               {[item.exact && cn('编号匹配', 'ID match'), item.identity, item.id && item.identity !== 'AMLL:' + item.id && 'AMLL:' + item.id, item.title, item.artist, item.album].filter(Boolean).join(' · ')}
             </button>)}
-          </div>
+          </ListViewport>
         </>}</Reveal>
         <p>{cn('离线导出 ZIP，含 FIA、增强 LRC 和跳过清单。读取本机歌词和获准的临时缓存，不联网补词。总量上限 32 MiB。',
           'Save FIA, enhanced LRC and a skip report in a ZIP. Uses local files and permitted cached lyrics only. Limit 32 MiB.')}</p>

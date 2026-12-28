@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { State } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
+import { ListViewport } from '../../ui/ListViewport'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { iconHint } from '../../ui/Tooltip'
 import { LxSourceSettings } from './LxSourceSettings'
@@ -52,9 +53,9 @@ export function SourceConfigDialog({ s, en, close }: Props & { close: () => void
             <Icon name="close" />
           </button>
         </div>
-        <div className="body">
+        <ListViewport en={en} className="body">
           <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
-        </div>
+        </ListViewport>
       </section>
     </div>
   )

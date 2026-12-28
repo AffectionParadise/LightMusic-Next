@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { Icon } from '../../ui/Controls'
 import { ListEnd } from '../../ui/LazyTail'
 import { listPrimary, rowDestination } from '../../ui/listKeys'
@@ -144,7 +145,8 @@ export function LogViewer({ lines, en, clear }: Props) {
           ))}
         </select>
       </div>
-      <div
+      <ListViewport
+        en={en}
         className="dev-lines"
         tabIndex={0}
         role="group"
@@ -202,7 +204,7 @@ export function LogViewer({ lines, en, clear }: Props) {
           </button>
         ))}
         {visible.length > logBatch && visible.length <= limit && <ListEnd kind="logs" en={en} />}
-      </div>
+      </ListViewport>
       <div className="dev-bar">
         <small role="status">
           {result === 'failed'

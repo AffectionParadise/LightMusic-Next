@@ -11,6 +11,7 @@ import { monetPortraitActions } from '@/components/visualizer/monet/portraitUplo
 import { SettingsKitThemeContext, settingsTokens } from '@/components/modal/settings/kit/kitTheme'
 import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
+import { ListViewport } from '../renderer/src/ui/ListViewport'
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../renderer/src/ui/Disclosure'
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
@@ -225,17 +226,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   return (
     <EditorFocus.Provider value={{ recover: restoreEditor, draft: numericDraft }}>
       <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
-      <main
-        ref={viewport}
-        onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
-        onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
-        onFocusCapture={() => { leavingEditor.current = false }}
-        lang={en ? 'en' : 'zh-CN'}
-        className={
-          'st-window lm-inspector corners-' + corners +
-          (reduce ? ' reduce' : '') + (stillFeedback ? ' still-feedback' : '') +
-          (stillOverlays ? ' still-overlays' : '')
-        }
+      <div className={'lm-inspector-frame' + (reduce ? ' reduce' : '')}
         style={{
           ...settingsTokens(isDaylight, theme),
           '--base': theme.backgroundColor,
@@ -251,6 +242,18 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           '--st-track': 'color-mix(in srgb, var(--text-primary) 19%, transparent)',
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
+      >
+      <ListViewport as="main" en={en}
+        ref={viewport}
+        onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
+        onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
+        onFocusCapture={() => { leavingEditor.current = false }}
+        lang={en ? 'en' : 'zh-CN'}
+        className={
+          'st-window lm-inspector corners-' + corners +
+          (reduce ? ' reduce' : '') + (stillFeedback ? ' still-feedback' : '') +
+          (stillOverlays ? ' still-overlays' : '')
+        }
       >
         <Hints />
         {mode === 'normal' ? (
@@ -349,7 +352,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
         </>}
-      </main>
+      </ListViewport>
+      </div>
       </SettingsKitThemeContext.Provider>
     </EditorFocus.Provider>
   )

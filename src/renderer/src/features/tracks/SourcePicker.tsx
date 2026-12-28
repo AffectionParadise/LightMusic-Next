@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
@@ -295,7 +296,8 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
             : cn('正在匹配歌手、版本和时长…', 'Matching artists, versions and duration…')}
         </div>
       ) : (
-        <div
+        <ListViewport
+          en={en}
           ref={group}
           className="source-versions"
           role="radiogroup"
@@ -360,7 +362,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
               </span>
             </div>
           ))}
-        </div>
+        </ListViewport>
       )}
       <Reveal>
         {error && !!choices?.length && (

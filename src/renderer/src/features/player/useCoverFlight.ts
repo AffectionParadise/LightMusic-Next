@@ -1,14 +1,14 @@
 import { useWallMorph } from './useWallMorph'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { wallCursorAfterEdit, wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type wallLayout } from './wallLayout'
 import { readPosition, savePosition, useWallSnapshot, wallKey } from './wallMemory'
 
 type WallView = {
-  columns: number; stride: number; height: number; offset: number; period: number
+  columns: number; stride: number; width: number; height: number; offset: number; period: number
   layout: ReturnType<typeof wallLayout>
 }
 type FollowOptions = WallView & {
-  width: number; gap: number; now: number; current: string
+  gap: number; now: number; current: string
   collection: string; query: string; limited: boolean
   items: WallEntry[]
   follow: boolean; reduce: boolean; locate: number
@@ -58,27 +58,32 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     cancelAnimationFrame(frame.current)
     if (viewport.current) delete viewport.current.dataset.following
   }
+  // 键盘定位后可能立即切换歌单，不能等下一帧的滚动事件才保存位置。
+  const remember = useCallback(() => {
+    const el = viewport.current
+    const view = previous.current?.view
+    // 切换布局时浏览器会先按过渡中的尺寸截短滚动距离，不能覆盖用户的原始锚点。
+    if (!el || !view || el.clientWidth !== view.width || el.clientHeight !== view.height) return
+    if (Math.abs(el.scrollTop - last.current) > .5) {
+      last.current = el.scrollTop
+      origin.current = { view, top: el.scrollTop }
+    }
+  }, [viewport])
   useLayoutEffect(() => {
     const el = viewport.current!
-    const remember = () => {
-      const view = previous.current?.view
-      if (view && Math.abs(el.scrollTop - last.current) > .5) {
-        last.current = el.scrollTop
-        origin.current = { view, top: el.scrollTop }
-      }
-    }
     el.addEventListener('scroll', remember)
     return () => {
       el.removeEventListener('scroll', remember)
       interrupt()
     }
-  }, [viewport])
+  }, [viewport, remember])
 
   useLayoutEffect(() => {
     const el = viewport.current
-    if (!el || !width) return
+    // 侧边停靠会收窄视口，等列数对应实际宽度后再恢复首行，避免按中间布局换算两次。
+    if (!el || !width || el.clientWidth !== width) return
     const old = previous.current
-    const view = { columns, stride, height, offset, period, layout, end: Math.max(0, el.scrollHeight - el.clientHeight) }
+    const view = { columns, stride, width, height, offset, period, layout, end: Math.max(0, el.scrollHeight - el.clientHeight) }
     previous.current = { view, current, items, query, limited, locate }
     const changed = old && old.current !== current
     const locating = old && old.locate !== locate
@@ -174,7 +179,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   }, [viewport, width, height, columns, stride, gap, layout, offset, period, now, current, items,
     query, limited, collection, reduce, locate, follow])
 
-  return { cursor, focus, interrupt }
+  return { cursor, focus, interrupt, remember }
 }
 
 // 队列可能多次包含同一录音，切歌时跟踪具体队列项，仅在曲库列表中使用录音编号。

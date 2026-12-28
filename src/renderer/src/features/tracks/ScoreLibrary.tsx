@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Track } from '../../../../shared/model'
@@ -446,7 +447,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                 </div>
               )}
             </div>
-            <div className="score-editions">
+            <ListViewport en={en} className="score-editions">
               {matches.map((t) => {
                 const active =
                   !edition?.adapted &&
@@ -504,7 +505,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                   </button>
                 )
               })}
-            </div>
+            </ListViewport>
           </aside>
           <section
             className="score-stage body"

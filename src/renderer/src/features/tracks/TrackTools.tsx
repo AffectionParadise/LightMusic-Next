@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
@@ -146,7 +147,7 @@ function Browser({ track, en, tool, close, send }: Props) {
             ))}
           </select>
         </div>
-        <div className="body" key={source}>
+        <ListViewport en={en} className="body" key={source}>
           {loading ? (
             <p role="status"><BusyIcon />{cn('正在加载…', 'Loading…')}</p>
           ) : failed ? (
@@ -197,7 +198,7 @@ function Browser({ track, en, tool, close, send }: Props) {
           ) : !hasMore && !missing.length && videos.length > 0 ? (
             <ListEnd en={en} kind="videos" />
           ) : null)}
-        </div>
+        </ListViewport>
         <div className="row tool-footer">
           {!!missing.length && !loading && !failed && (
             <small data-tip={missing.join(' · ')}>

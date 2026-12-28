@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
@@ -369,7 +370,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       {!!data?.trend?.length && (
         <details>
           <summary>{cn('音乐指数趋势', 'Music index history')}</summary>
-          <div className="kg-history" tabIndex={0}>
+          <ListViewport en={en} className="kg-history" tabIndex={0}>
             {data.trend.map((t) => (
               <div key={t.date}>
                 <time dateTime={t.date}>{t.date}</time>
@@ -377,13 +378,13 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
                 <span>{format(t.score)}</span>
               </div>
             ))}
-          </div>
+          </ListViewport>
         </details>
       )}
       {!!data?.charts?.length && (
         <details>
           <summary>{cn('上榜记录', 'Chart history')}</summary>
-          <div className="kg-history" tabIndex={0}>
+          <ListViewport en={en} className="kg-history" tabIndex={0}>
             {data.charts.map((c) => (
               <div key={c.id}>
                 <span>{c.name}</span>
@@ -397,7 +398,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
                 </span>
               </div>
             ))}
-          </div>
+          </ListViewport>
         </details>
       )}
       {data?.downloadTiers && (

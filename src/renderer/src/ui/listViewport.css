@@ -1,5 +1,8 @@
 /* 停靠区独立于虚拟行和无障碍网格。 */
-[data-return-space]::after {
+[data-return-space][data-return-side] {
+  margin-inline-end: var(--return-space);
+}
+[data-return-space]:not([data-return-side])::after {
   content: '';
   display: block;
   height: var(--return-space);
@@ -7,12 +10,12 @@
   grid-column: 1 / -1;
   pointer-events: none;
 }
-[data-return-space] :focus-visible {
+[data-return-space]:not([data-return-side]) :focus-visible {
   scroll-margin-bottom: var(--return-space);
 }
 .list-return {
   position: absolute;
-  right: calc(anchor(right) + 16px);
+  right: calc(anchor(right) + var(--return-inset, 16px));
   bottom: calc(anchor(bottom) + var(--clearance, 0px));
   z-index: 3;
   pointer-events: none;
@@ -25,6 +28,7 @@
   position: relative;
   display: grid;
   place-items: center;
+  cursor: pointer;
   width: var(--return-size);
   height: var(--return-size);
   min-width: 0;
@@ -37,6 +41,10 @@
   outline-offset: 2px;
 }
 .btn.back-to-top .control-icon {
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
   max-width: calc(var(--return-size) - 8px);
   max-height: calc(var(--return-size) - 8px);
 }

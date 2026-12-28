@@ -1,3 +1,4 @@
+import { listInsets } from './listInsets'
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { viewId } from '../../../core/browseMemory'
 import { recall, remember } from './browseMemory'
@@ -37,17 +38,7 @@ export function listRows(count: number, id: Rows['id'], height: number): Rows {
   return { count, id, index: (y) => Math.floor(y / height), top: (i) => i * height }
 }
 
-// 虚拟跳转沿用原生 Tab 滚动的边界。矮窗口中底栏可能位于滚动留白内或列表外。
-export function listInsets(el: HTMLElement) {
-  const style = getComputedStyle(el)
-  const top = parseFloat(style.scrollPaddingTop) || 0
-  const dock = parseFloat(style.scrollPaddingBottom) || 0
-  // 矮窗口高缩放下仍保留完整一行，控件与虚拟跳转共用同一测量结果。
-  const height = el.clientHeight - top - dock
-  const [size, space] = height >= 140 ? [40, 60] : height >= 108 ? [32, 40] : [24, 26]
-  // 短列表不添加尾部占位，按自然滚动范围截断。
-  return { top, height, dock, size, space, bottom: dock + space }
-}
+export { listInsets }
 
 export function useListViewport() {
   const scroll = useRef<HTMLDivElement>(null)

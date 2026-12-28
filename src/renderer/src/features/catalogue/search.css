@@ -811,6 +811,12 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   overflow-y: auto;
   scroll-snap-type: y proximity;
 }
+.history-chips[data-returning] {
+  scroll-snap-type: none;
+}
+.search-start .history-chips[data-return-space]::after {
+  flex-basis: 100%;
+}
 .search-start .history-chips {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import {
   useEffect,
   useLayoutEffect,
@@ -121,7 +122,8 @@ function Matches({
     return () => observer.disconnect()
   }, [current, query, rows.length])
   return (
-    <div
+    <ListViewport
+      en={en}
       className="sync-results"
       ref={host}
       role="listbox"
@@ -158,7 +160,7 @@ function Matches({
           )
         })}
       </div>
-    </div>
+    </ListViewport>
   )
 }
 

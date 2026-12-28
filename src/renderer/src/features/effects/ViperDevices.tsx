@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
@@ -130,7 +131,7 @@ export function ViperDevices({ s, en }: Props) {
               onChange={(e) => void act({ action: 'toggle', enabled: e.target.checked }, '')}
             />
           </label>
-          <div className="device-bindings">
+          <ListViewport en={en} className="device-bindings">
             {routes.map((d) => (
               <div className="device-detail" key={d.id}>
                 {d.id === id && <Check size={15} aria-label={text('当前设备', 'Current device')} />}
@@ -158,7 +159,7 @@ export function ViperDevices({ s, en }: Props) {
                 </button>
               </div>
             ))}
-          </div>
+          </ListViewport>
           <p>
             {text(
               '保存 ViPER、DDC、均衡、声场与设备调音，保留音量、速度和音效总开关。首次绑定后，未绑定设备使用原声设置。',

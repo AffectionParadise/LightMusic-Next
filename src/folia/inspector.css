@@ -10,7 +10,8 @@
   block-size: 1px;
   overflow: hidden;
 }
-.lm-inspector {
+.lm-inspector-frame {
+  display: contents;
   --accent: var(--st-accent);
   --on-accent: contrast-color(var(--accent));
   --line: color-mix(in srgb, var(--fg) 18%, transparent);
@@ -25,6 +26,8 @@
   --hover: var(--st-fill);
   --selected: color-mix(in srgb, var(--accent) 17%, transparent);
   --muted: var(--st-t2);
+}
+.lm-inspector {
   height: 100%;
   overflow: auto;
   color: var(--text-primary);

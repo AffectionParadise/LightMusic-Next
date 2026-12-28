@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { FieldClear, useSearchHint } from '../../ui/Inputs'
 import { imageAction } from '../../ui/ResourceTools'
 import { largeCover, tileCover } from '../../../../shared/picture'
@@ -216,9 +217,10 @@ const Wall = memo(function Wall({
   const captionHeight = height < font * 8 + gap * 2 ? 0 : Math.ceil(font * 1.55) + 6
   const caption = captions ? captionHeight : 0
   const available = Math.max(62, height - gap - caption)
-  const cell = Math.min(160, Math.max(102, width / 10.9), available)
+  const maxCell = 160
+  const cell = Math.min(maxCell, Math.max(102, width / 10.9), available)
   const columns = sideTitle ? Math.max(1, Math.floor((width - gap) / (font * 11))) :
-    lattice ? Math.max(2, Math.ceil((width - gap) / Math.min(160, available))) :
+    lattice ? Math.max(2, Math.ceil((width - gap) / Math.min(maxCell, available))) :
     Math.max(3, Math.round((width - gap) / cell), Math.ceil((width - gap) / available))
   const stagger = bravais ? 0.5 : 0
   const pitch = Math.max(gap + 1, Math.floor((width - gap) / (columns + stagger)))
@@ -231,6 +233,7 @@ const Wall = memo(function Wall({
   const loop = bravais && !p.wallFinite && !query && !collection && period > 0
   const offset = loop ? period * (2 + Math.ceil((height / stride + 3) / period)) : 0
   const rows = period + 2 * offset
+  const contentHeight = rows * stride + gap * 2
   const grid = useVirtualizer({
     count: width ? rows : 0,
     getScrollElement: () => viewport.current,
@@ -243,7 +246,7 @@ const Wall = memo(function Wall({
   useLayoutEffect(() => {
     if (locate) viewport.current?.scrollIntoView({ block: 'nearest' })
   }, [locate])
-  const { cursor, focus, interrupt } = useCoverFollow(viewport, {
+  const { cursor, focus, interrupt, remember } = useCoverFollow(viewport, {
     width, height, columns, stride, gap, layout, offset, period, now, current: s.current, items,
     query, limited, collection, reduce: useMotion(p).collections, locate, follow: p.wallFollow
   })
@@ -299,6 +302,7 @@ const Wall = memo(function Wall({
       viewport.current?.scrollIntoView({ block: 'nearest' })
       focus(0)
       grid.scrollToIndex(offset, { align: 'start' })
+      remember()
       if (play) choose(0)
     }
   }))
@@ -317,7 +321,12 @@ const Wall = memo(function Wall({
     })
   }
   return (
-    <div
+    <ListViewport
+      en={en}
+      enabled={width > 0 && !loop}
+      sideDock={height < 2 * maxCell}
+      contentHeight={contentHeight}
+      onReturn={manualScroll}
       ref={viewport}
       className="cover-wall scroll"
       data-loop={loop}
@@ -354,6 +363,7 @@ const Wall = memo(function Wall({
           focus(i)
           e.currentTarget.scrollIntoView({ block: 'nearest' })
           grid.scrollToIndex(primaryRow(layout.row(i)), { align: 'auto' })
+          remember()
         } else return
         e.preventDefault()
         e.stopPropagation()
@@ -375,11 +385,11 @@ const Wall = memo(function Wall({
         className="wall-surface"
         data-side-title={sideTitle}
         style={{
-          height: rows * stride + gap * 2,
+          height: contentHeight,
           '--tile-width': size + 'px',
           '--tile-height': stride - gap - caption + 'px',
           '--grid-caption': (p.wallCard ? captionHeight : 0) + 'px',
-          '--wall-anchor': (grid.scrollOffset ?? 0) / Math.max(1, rows * stride + gap * 2 - height) * rows,
+          '--wall-anchor': (grid.scrollOffset ?? 0) / Math.max(1, contentHeight - height) * rows,
           '--caption-size': caption + 'px'
         } as CSSProperties}
       >
@@ -474,7 +484,7 @@ const Wall = memo(function Wall({
           )
         })}
       </div>
-    </div>
+    </ListViewport>
   )
 })
 

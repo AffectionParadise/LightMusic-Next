@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
@@ -278,6 +279,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
   function key(e: KeyboardEvent<HTMLDialogElement>) {
     e.stopPropagation()
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (e.key !== 'Escape' && (e.target as Element).closest('.back-to-top')) return
     const modifier = primary === '⌘' ? e.metaKey : e.ctrlKey
     if (e.key === 'Escape') back()
     else if (
@@ -415,7 +417,8 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
             </button>
           )}
         </div>
-        <div
+        <ListViewport
+          en={en} onReturn={() => field.current?.focus({ preventScroll: true })}
           className="command-list scroll"
           data-pointing={hovered || undefined}
           onPointerLeave={clearPreview}
@@ -467,7 +470,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
           {queue && tracks.length > queueBatch && tracks.length <= limit && (
             <div aria-hidden="true"><ListEnd en={en} kind="songs" /></div>
           )}
-        </div>
+        </ListViewport>
         {!count && (
           <div className="command-empty">
             <Icon name={queue ? 'queue' : 'search'} size={28} />

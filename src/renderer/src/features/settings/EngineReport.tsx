@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { PipeWire } from './PipeWire'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { correctionFor } from '../../audio/ddcLibrary'
@@ -465,7 +466,8 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
         )}
       </div>
       <SettingExplanation pref="engineLog" en={en} title={cn('最近播放日志', 'Recent events')} />
-      <div
+      <ListViewport
+        en={en}
         className="engine-events"
         tabIndex={events.length ? 0 : undefined}
         role="region"
@@ -484,7 +486,7 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
             {cn('暂无播放事件', 'No playback events yet')}
           </div>
         )}
-      </div>
+      </ListViewport>
       <details
         className="engine-diagnostics"
         key={scanId + ':' + en}

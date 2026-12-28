@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useDisclosureViewport } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { Check as ActionCheck } from 'lucide-react'
@@ -113,7 +114,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             </button>
           ))}
         </nav>
-        <div className="body studio-body" ref={area}>
+        <ListViewport en={en} className="body studio-body" ref={area}>
           <StageStatus en={en} enabled={p.effectsOn} />
           <SectionTips key={page} page={'fx-'+page} en={en} mode={p.tipsMode} touch={p.tipsTouch}/>
           {page === 'scenes' && <SoundScenes {...shared} />}
@@ -137,7 +138,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
           )}
           {page === 'viper' && <ViperPanel {...shared} />}
           <Advanced {...shared} page={page} taps={taps} write={write} loaded={() => go('equalizer')} />
-        </div>
+        </ListViewport>
         <div className="studio-footer">
           <button
             className="studio-reset"

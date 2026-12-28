@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
@@ -281,9 +282,9 @@ function MonitorDialog({ close, ...props }: View & { close: () => void }) {
             <Icon name="close" size={19} />
           </button>
         </header>
-        <div className="body">
+        <ListViewport en={en} className="body">
           <RecordingPanel {...props} expanded />
-        </div>
+        </ListViewport>
       </section>
     </div>
   )
