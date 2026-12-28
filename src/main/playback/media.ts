@@ -186,7 +186,7 @@ export function setupProtocol(
       if (u.host === 'folia') {
         if (
           req.method !== 'GET' ||
-          !/^\/(?:index\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx))$/.test(
+          !/^\/(?:index\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx|glb))$/.test(
             u.pathname
           )
         )
@@ -200,6 +200,7 @@ export function setupProtocol(
         if (extension === '.css') headers.set('Content-Type', 'text/css; charset=utf-8')
         else if (extension === '.js') headers.set('Content-Type', 'text/javascript; charset=utf-8')
         else if (extension === '.html') headers.set('Content-Type', 'text/html; charset=utf-8')
+        else if (extension === '.glb') headers.set('Content-Type', 'model/gltf-binary')
         headers.set('Access-Control-Allow-Origin', '*')
         headers.set(
           'Cache-Control',

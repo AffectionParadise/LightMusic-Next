@@ -31,6 +31,7 @@ const mime: Record<string, string> = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
+  '.glb': 'model/gltf-binary',
   '.fpx': 'application/octet-stream'
 }
 function reply(res: ServerResponse, status: number, object: unknown) {
@@ -386,7 +387,7 @@ export class Broadcast {
       return res.end(page)
     }
     if (
-      /^\/folia\/(?:index\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx))$/.test(
+      /^\/folia\/(?:index\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx|glb))$/.test(
         path
       )
     ) {

@@ -1,4 +1,5 @@
 import { PRESETS } from '../../third-party/folia/mods/community/cocteau-dreams/lib/settings.mjs'
+import { adaptSignalScreens, emitSignalAssets } from './signalAssets.mjs'
 import { fileURLToPath } from 'node:url'
 
 const programs = JSON.stringify(fileURLToPath(new URL('./huajianPrograms.ts', import.meta.url)).replaceAll('\\', '/'))
@@ -108,6 +109,10 @@ function community(code, path) {
     let next = once(code, 'if (document.fonts?.ready) {',
       'if (!document.fonts?.addEventListener && document.fonts?.ready) {')
     if (path.endsWith('/signal-channel/client.mjs')) {
+      // 快速切换时加载可能尚未返回引擎，销毁入口也必须能取消它。
+      next = once(next, 'void createSignalEngine(host, {',
+        'const pendingScene = new AbortController(); void createSignalEngine(host, { controller: pendingScene,')
+      next = once(next, 'engine?.dispose();', 'pendingScene.abort(); engine?.dispose();')
       next = once(next, "host.dataset.signalState = 'loading';",
         "host.dataset.signalState = 'loading'; host.setAttribute('data-folia-initializing', '');")
       next = once(next, "host.dataset.signalState = 'error';",
@@ -168,15 +173,22 @@ function community(code, path) {
     const mask = once(once(next, 'return s.getContext("2d");',
       'return s.getContext("2d", read ? {willReadFrequently:true} : undefined);'),
       'const stencil = canvas(144, 144);', 'const stencil = canvas(144, 144, true);')
-    // 大量细线圆头会增加 Skia 开销。半径不超过一物理像素时改用等长等宽的方头，圆点、圆弧及粗线保留圆头。
-    // 小预览中线条重叠密集，不做此优化。
+    // 阶梯同一帧可绘制数千条直线。中等线宽只对长线使用方端点，
+    // 两端按圆帽与方帽的面积差内缩。短线、圆点、宽线和小尺寸预览保留原样。
     const draw = 'stroke(a[0], a[1], b[0], b[1], w, col);'
-    return once(mask, draw, `if (c === light && unit * dpr >= 480 && w > 0 && w * dpr <= 2 &&
-            (a[0] !== b[0] || a[1] !== b[1])) {
-            c.lineCap = "square";
-            ${draw}
-            c.lineCap = "round";
-        } else ${draw}`)
+    return once(mask, draw, `if (c === light && unit * dpr >= 480 && w > 0 && w * dpr <= 4) {
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const d2 = dx * dx + dy * dy;
+            const thin = w * dpr <= 2;
+            if (thin ? d2 > 0 : d2 >= 16 * w * w) {
+                const inset = thin ? 0 : (1 - Math.PI / 4) * w / (2 * Math.sqrt(d2));
+                c.lineCap = "square";
+                stroke(a[0] + dx * inset, a[1] + dy * inset, b[0] - dx * inset, b[1] - dy * inset, w, col);
+                c.lineCap = "round";
+                return;
+            }
+        }
+        ${draw}`)
   }
   if (path.endsWith('/signal-channel/vendor/signal-engine.mjs')) {
     // 此处调用 scene.compile() 会在灯光、透明度和后处理生效前多编译一套变体。
@@ -187,6 +199,12 @@ function community(code, path) {
                     prepareMaterial(material, scene, object);
                     _this.lmPending.add(properties.get(material).currentProgram);
                 } else renderObject(object, scene, camera, geometry, material, group);`)
+    next = adaptSignalScreens(next, once)
+    next = once(next, 'const controller = new AbortController();',
+      'const controller = engineOptions.controller ?? new AbortController();')
+    next = once(next, 'const model = gltf.scene;', `await Promise.all(imgs.map(texture => texture.image?.decode?.()));
+    signal.throwIfAborted();
+    const model = gltf.scene;`)
     next = once(next, 'function render(frame) {', 'let initial = true; function render(frame) {')
     next = once(next, 'composer.render();\n\t\treturn angle;', `if (initial && r.extensions.has('KHR_parallel_shader_compile')) {
             initial = false;
@@ -197,6 +215,12 @@ function community(code, path) {
                 const deadline = performance.now() + 1100;
                 const gl = r.getContext();
                 gl.flush();
+                // 每次只提交一张纹理，利用并行编译的等待时间，避免首帧集中上传。
+                for (const image of imgs) {
+                    if (signal.aborted || gl.isContextLost()) return;
+                    r.initTexture(image);
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                }
                 do {
                     await new Promise(resolve => setTimeout(resolve, 12));
                     if (signal.aborted || gl.isContextLost() || performance.now() >= deadline) return;
@@ -230,6 +254,17 @@ export function adaptVisualizerStartup(source, filename) {
         layer.addEventListener('lm-first-draw', show, { once: true });
         return () => layer.removeEventListener('lm-first-draw', show);`)
   }
+  if (path.endsWith('/machi/createMachiRuntime.ts'))
+    return once(source, 'stepMachiDegrade(this.degradeState, this.frameTimes)',
+      'stepMachiDegrade(this.degradeState, this.frameTimes, frameRate)')
+  if (path.endsWith('/machi/engine/quality.ts')) {
+    // 预览、节能档可低于 60 帧。沿用原来的连续慢帧判定，避免把主动限帧当作负载。
+    const input = once(source, 'stepMachiDegrade = (state: MachiDegradeState, intervals: readonly number[])',
+      "stepMachiDegrade = (state: MachiDegradeState, intervals: readonly number[], fps?: number | 'off')")
+    return once(input, 'const threshold = resolveMachiDegradeThreshold(refresh);',
+      `const target = typeof fps === 'number' && fps > 0 && fps < 60 ? (1000 / fps) * DEGRADE_SLACK : 0;
+    const threshold = Math.max(target, resolveMachiDegradeThreshold(refresh));`)
+  }
   if (path.endsWith('/mods/params/paramStore.ts')) {
     const edit = JSON.stringify(fileURLToPath(new URL('./editStageParameter.ts', import.meta.url)).replaceAll('\\', '/'))
     const edited = once(source, '...withoutSecretValues(scope, patch)',
@@ -240,6 +275,8 @@ export function adaptVisualizerStartup(source, filename) {
       'const scenePresets = ' + JSON.stringify(PRESETS) + ';\n' + visible
   }
   if (!path.includes('/mods/community/')) return
+  if (path.endsWith('/signal-channel/vendor/signal-engine.mjs') && this?.emitFile)
+    source = emitSignalAssets(source, asset => this.emitFile(asset))
   if (path.endsWith('/community/huajian/vendor/pixi.min.mjs')) return pixi(source)
   if (path.endsWith('/community/huajian/client.mjs')) return client(source.replaceAll('\r\n', '\n'))
   return community(source.replaceAll('\r\n', '\n'), path)

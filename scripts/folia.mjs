@@ -400,7 +400,7 @@ export async function buildFolia(output) {
   cpSync(join(ready, 'index.html'), index)
   for (const name of readdirSync(assets)) {
     if (
-      /^[\w.-]+-[\w-]{8}\.(?:js|css|woff2?|png|svg|fpx)$/.test(name) &&
+      /^[\w.-]+-[\w-]{8}\.(?:js|css|woff2?|png|svg|fpx|glb)$/.test(name) &&
       !existsSync(join(ready, 'assets', name))
     )
       rmSync(join(assets, name))
