@@ -29,6 +29,7 @@ import { modStorage } from './modStorage'
 import { createFoliumAudio } from '@/mods/folium/audio'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
+import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore'
 import { stageBeatEffects } from './beatEffects'
 import { songHandoff } from './songHandoff'
 import { beatLevel, canPredict, predictionLimit } from './playbackClock'
@@ -397,6 +398,16 @@ function Stage({ port }) {
           entry?.beatEffects, analysis, profile.beatEffects,
           shown && (id => shown(id, props.visualizerTunings ?? {}, !!props.background?.transparent))
         )
+        // 街景在读取鼓点前还会检查全局模式。只消费本次传入的分析，避免另起分析任务。
+        // 自动降级也需要知道宿主帧率上限，防止把预期的帧间隔当作设备变慢。
+        const smartMode = active ? 'cached' : 'off'
+        const rate = props.frameLimit > 0 ? props.frameLimit : 'off'
+        const settings = useVisualizerSettingsStore.getState()
+        if (settings.smartBeat.mode !== smartMode || settings.visualizerFrameRate !== rate)
+          useVisualizerSettingsStore.setState({
+            smartBeat: { ...settings.smartBeat, mode: smartMode },
+            visualizerFrameRate: rate
+          })
         beatClock = active
         setBeatFxLiveEffects(strengths)
         setBeatFxIntensities(clockStrength, clockStrength)
