@@ -30,9 +30,11 @@ For English instructions, see the [overview](../../README.en.md) or open the [us
 
 按 `Ctrl+F`（macOS 用 `⌘F`）查找参数。输入「字号」「对唱」或英文名称会自动展开对应分组。按 `Enter` 定位下一项，`Shift+Enter` 返回上一项。也可以在设置中直接搜索「歌词字号」等参数名。
 
-面板可预览字号、对齐和副歌词顺序，设置滚动后的恢复跟随时间。播放带时间轴的歌曲时，左侧显示「跟随播放」，与播放页使用相同的进度、倍速、歌词偏移和高亮色。跟随期间暂停歌曲，预览也会停下，此时调整播放位置，两处一起定位。点「继续预览」可以单独试看，恢复歌曲播放后自动重新跟随。若打开面板时歌曲已经暂停，默认先独立预览。主动点「暂停预览」只暂停左侧，歌曲继续播放。没有定时歌词时循环显示示例。两处可用宽度不同，长句会分别折行。
+面板可预览字号、对齐和副歌词顺序，设置滚动后的恢复跟随时间。播放带时间轴的歌曲时，左侧显示「跟随播放」，与播放页使用相同的进度、倍速、歌词偏移和高亮色。跟随期间暂停歌曲，预览也会停下，此时调整播放位置，两处一起定位。点「继续预览」可以单独试看，恢复歌曲播放后自动重新跟随。若打开面板时歌曲已经暂停，默认先独立预览。主动点「暂停预览」只暂停左侧，歌曲继续播放。只有纯文本歌词时，预览显示原文，可直接滚动阅读。没有歌词时才循环显示示例。
 
-「经典」沿用原有的歌词位置与弹簧换行。「舒展」把当前行向上移动，增大行距，换成平滑滚动、轻柔长音和对唱分栏。切换预设会替换进阶调整，保留字号、对齐、罗马音优先、隐藏原文和恢复跟随。若要撤销本次调整，直接返回并重新打开面板。
+在预览里滚动可试用恢复跟随时间和跟随按钮位置，双击歌词不会跳播。预览与播放页按各自可用宽度折行。参数列表较长时，点击查找框右侧的向上箭头可回到参数顶部。
+
+「经典」沿用原有的歌词位置与弹簧换行。「舒展」把当前行向上移动，增大行距，换成平滑滚动、轻柔长音和对唱分栏。切换预设会保留字号、对齐、罗马音优先、隐藏原文和恢复跟随。点「自定义」可找回最近一套进阶调整，即使保存了内置预设并重启也能找回。再次修改进阶参数会更新这套自定义值。
 
 | 进阶调整 | 可以调整的内容 |
 | --- | --- |
@@ -43,9 +45,9 @@ For English instructions, see the [overview](../../README.en.md) or open the [us
 | 逐字与长音 | 未唱文字亮度、高亮边缘羽化、上浮、辉光、放大、长音风格和判定时长。长音效果需要逐字时间轴 |
 | 对唱与交接 | 识别独立且成对的男声、女声标签，合唱居中。可设置位置、行距、换行时长与停留。原有声部标注优先，交接不改变演唱时间 |
 
-点击滑块旁的数值可精确输入。在小窗口和长歌词下，播放器会优先保证当前句可见。「减少动画」会限制动效，已保存的参数保留。宽屏分栏与手动滚动后的跟随按钮需在播放页查看。
+点击滑块旁的数值可精确输入。在小窗口和长歌词下，播放器会优先保证当前句可见。「减少动画」会限制动效，已保存的参数保留。宽屏分栏需在左右分栏的播放页查看。
 
-使用其他样式时，点「仅保存」可保留当前样式，点「保存并使用」可切换到普通歌词。点「恢复默认」重置整个普通歌词面板，保存后才生效。返回或关闭会放弃未保存的调整。旧版设置自动沿用。Folia 中的「阅读歌词」也使用这套列表的对齐、副歌词顺序和恢复跟随时间，字号由阅读面板适配。
+使用其他样式时，点「仅保存」可保留当前样式，点「保存并使用」可切换到普通歌词。点「恢复默认」重置整个普通歌词面板，保存后才生效并清除自定义值。返回或关闭会放弃未保存的调整。旧版设置自动沿用。Folia 中的「阅读歌词」也使用这套列表的对齐、副歌词顺序和恢复跟随时间，字号由阅读面板适配。
 
 - 在「歌词选项」顶部查看当前主文的时间来源。右键某个声部可看该声部的时间。「逐行时间 · 模拟逐字中」表示按行时长估算进度。关闭「普通歌词模拟逐字」可只给有真实词时的句子扫色。关闭「逐字高亮」则全部按行显示。
 - 鼠标单击正文后按 Ctrl+C 或 Cmd+C 复制。双击正文、单击左侧时间戳或触屏轻点正文可以定位。正文按命中的主唱或和声跳转，时间戳始终定位到主唱。拖动阅读不会跳播。
@@ -179,6 +181,10 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 ## English
 
 With **Normal** selected, open **Lyric options → Normal lyric controls** in the bottom bar or player. In the mini player, open **More actions → Lyrics → Controls**. Use `Ctrl+F` (`⌘F` on macOS) to find a control, including those in collapsed sections. Press `Enter` or `Shift+Enter` to move between matches. Save to apply your changes or close to discard them.
+
+**Classic** and **Spacious** keep your general settings. **Custom** recalls your latest advanced edits even after you save a built-in preset and restart. Further advanced edits replace that set. **Reset** clears it only after you save.
+
+Scroll the preview to try the return button and follow delay without seeking. Untimed lyrics display as scrollable text. The sample appears only when there are no lyrics. Use the up arrow next to the search box to return to the top of the controls.
 
 Scroll to read lyrics without timestamps. When a track mixes timed and untimed lines, only timed lines highlight, seek or set practice loops. The player temporarily uses the regular lyrics layout and keeps your preferred effects. To restore sync, open a timed file from the lyrics menu.
 

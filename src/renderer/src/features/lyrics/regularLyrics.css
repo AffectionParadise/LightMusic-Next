@@ -363,6 +363,13 @@
 .lyric-scroll:not(.untimed)::after {
   height: calc(100% - var(--lr-anchor, 46%));
 }
+/* 对唱的目标位置可以高于或低于普通行，首尾的可滚动距离须覆盖这两个位置。 */
+.words[data-regular-reader] > .lyric-scroll:not(.untimed):has(> [data-singer])::before {
+  height: max(var(--lr-anchor), var(--lr-duet-anchor));
+}
+.words[data-regular-reader] > .lyric-scroll:not(.untimed):has(> [data-singer])::after {
+  height: calc(100% - min(var(--lr-anchor), var(--lr-duet-anchor)));
+}
 /* 仅减少共用矮视口的两项间留白。 */
 @container (max-height: 520px) {
   .line[data-paired],

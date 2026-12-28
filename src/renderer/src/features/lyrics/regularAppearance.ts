@@ -13,6 +13,7 @@ export function regularStyle(p: RegularAppearance, size: number) {
     '--lr-secondary-gap': p.secondaryGap / 100 + 'em',
     '--lr-column': p.column + '%',
     '--lr-anchor': p.anchor + '%',
+    '--lr-duet-anchor': p.duetAnchor + '%',
     '--lr-fade-top': p.fadeTop + '%',
     '--lr-fade-bottom': p.fadeBottom + '%',
     '--lr-opacity': p.opacity / 100,

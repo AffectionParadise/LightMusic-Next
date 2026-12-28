@@ -414,26 +414,22 @@ main.full .playback-bar:not(.sidecontrols) .playback-grip {
   main.full .playpage.stack:has(> .words) {
     padding-inline: 0;
   }
-  .playpage.stack .words .lyric-scroll {
+  :is(.playpage.stack, .fx-screen) .words .lyric-scroll {
     padding-inline-end: 7px;
   }
-  .playpage.stack .words .line {
+  :is(.playpage.stack, .fx-screen) .words .line {
     padding-inline: 4px;
   }
 }
+/* 矮视口只在副行放不下时缩小空隙。先保留主行的字高，再按实际副行数量分摊剩余空间。 */
 @container (max-height: 155px) {
-  .playpage .words .line-body p {
-    margin-block-start: .08em;
-    line-height: 1.32;
+  :is(.playpage, .fx-screen) .words[data-regular-reader] .line-body:has(> p + p) {
+    --lr-sub-count: 2;
   }
-}
-@container (max-height: 110px) {
-  .playpage .words .line:has(.line-body p) {
-    line-height: 1.2;
-    & .line-body p {
-      margin-block-start: 0;
-      line-height: 1.2;
-    }
+  :is(.playpage, .fx-screen) .words[data-regular-reader] .line-body > p {
+    --lr-sub-room: calc((100cqh - 4px - var(--size) * 1.2 * var(--lr-leading)) / var(--lr-sub-count, 1));
+    margin-block-start: clamp(0px, var(--lr-sub-room) - 1.48em, var(--lr-secondary-gap));
+    line-height: clamp(1.2em, var(--lr-sub-room), 1.48em);
   }
 }
 .playpage .no-lyrics {

@@ -3,14 +3,27 @@ import { _electron as electron } from 'playwright'
 import { checkWordStyles, probeSong, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
-import { regularDefaults } from '../../src/shared/regularAppearance.ts'
+import { writeTone } from '../helpers/library-wave.mjs'
+import { regularDefaults, spaciousDefaults } from '../../src/shared/regularAppearance.ts'
 import assert from 'node:assert/strict'
 import { join, resolve, delimiter, basename } from 'node:path'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
-const paths = process.env.LIGHTMUSIC_TEST_TRACKS?.split(delimiter).filter(Boolean) ?? []
-assert.ok(paths.length, 'Set LIGHTMUSIC_TEST_TRACKS to a list of local tracks with same-name lyrics')
+// 离线样本走实际媒体解码与本地歌词读取，交互调整期间预留足够播放时间。
+function fixture(directory) {
+  const path = join(directory, '参数验证')
+  writeTone(path + '.wav', 320, 120)
+  const rows = Array.from({ length: 40 }, (_, index) => {
+    const from = index * 3
+    return '<p begin="' + from + 's" end="' + (from + 3) + 's">' +
+      '<span begin="' + from + 's" end="' + (from + 2.2) + 's">Window</span>' +
+      '<span begin="' + (from + 2.2) + 's" end="' + (from + 3) + 's"> ' + index + '</span>' +
+      '<span ttm:role="x-translation">窗口 ' + index + '</span></p>'
+  })
+  writeFileSync(path + '.ttml', '<tt><body><div>' + rows.join('') + '</div></body></tt>')
+  return [path + '.wav']
+}
 const probe = process.argv.find(arg => arg.startsWith('--probe='))
 const trigger = process.argv.find(arg => arg.startsWith('--trigger='))
 if (trigger) {
@@ -19,6 +32,9 @@ if (trigger) {
 }
 if (process.argv.includes('--idle')) await waitForIdle()
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-regular-live-'))
+const paths = process.argv.includes('--fixture') ? fixture(profile.path)
+  : process.env.LIGHTMUSIC_TEST_TRACKS?.split(delimiter).filter(Boolean) ?? []
+assert.ok(paths.length, 'Set LIGHTMUSIC_TEST_TRACKS to local tracks with same-name lyrics or pass --fixture')
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 delete env.LIGHTMUSIC_TEST_TRACKS
@@ -297,18 +313,20 @@ async function inspect({ id, target, start, next }) {
 
 // 另编定时样本覆盖本地库缺少的标签。openLyrics 仅对本次会话有效，不覆盖同名歌词文件。
 async function supplemental(expected) {
-  const file = join(profile.path, 'labels.ttml')
+  const load = async (name, body) => {
+    const file = join(profile.path, name + '.ttml')
+    writeFileSync(file, '<tt><body><div>' + body + '</div></body></tt>')
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, file)
+    await send({ type: 'openLyrics' })
+  }
   const cue = (from, to, value, roman = '') =>
     '<p begin="' + from + 's" end="' + to + 's"><span begin="' + from + 's" end="' + to + 's">' +
     value + '</span>' + (roman ? '<span ttm:role="x-roman">' + roman + '</span>' : '') + '</p>'
-  writeFileSync(file, '<tt><body><div>' +
-    cue(1, 2, '开始') + cue(2.99, 3, '男：') + cue(3, 5.99, '甲') +
+  await load('labels', cue(1, 2, '开始') + cue(2.99, 3, '男：') + cue(3, 5.99, '甲') +
     cue(5.99, 6, '女：') + cue(6, 9, '乙') + cue(9, 11, '丙', 'bing') +
-    cue(11, 13, '丁') + cue(13, 15, '结束') + cue(29, 30, '尾') + '</div></body></tt>')
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-  }, file)
-  await send({ type: 'openLyrics' })
+    cue(11, 13, '丁') + cue(13, 15, '结束') + cue(29, 30, '尾'))
   await seek(5)
   await player.locator('[data-singer=male].now').waitFor()
   await player.locator('[data-singer=female].now').waitFor()
@@ -333,6 +351,45 @@ async function supplemental(expected) {
     el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize))
   assert.ok(Math.abs(height - 1.52) < 0.01)
   console.log('PASS supplemental duet tags, spacing, anchor, delay, compact interlude and romanization')
+  if (!process.argv.includes('--fixture')) return
+  // 首尾的可滚动距离应同时容纳对唱和普通行的定位，尤其是两种位置相差较大时。
+  await load('edges', cue(0.99, 1, '男：') + cue(1, 4.99, '东') + cue(4.99, 5, '女：') +
+    cue(5, 9, '西') + cue(9, 13, '南') + cue(13, 17, '北') + cue(17, 25, '末'))
+  await set({ offset: 0, speed: 1 })
+  for (const [time, anchor, duetAnchor] of [[1.15, 20, 69], [18, 70, 27]]) {
+    await set({ regularLook: { ...spaciousDefaults, anchor, duetAnchor } })
+    await open()
+    await seek(time)
+    await w.waitForFunction(goal => ['.playpage', '.fx-screen'].every(root => {
+      const list = document.querySelector(root + ' .lyric-scroll')
+      const row = list?.querySelector('.line[aria-current][data-singer]')
+      if (!row) return false
+      const position = (row.offsetTop + row.offsetHeight / 2 - list.scrollTop) / list.clientHeight
+      return Math.abs(position * 100 - goal) < 1
+    }), duetAnchor, { timeout: 2600 })
+    await close()
+  }
+  await load('untimed', '<p>日光<span role="x-translation">Day</span></p><p>树影</p>')
+  await player.locator('.line').filter({ hasText: '日光' }).first().waitFor()
+  await open()
+  await w.locator('.fx-screen .untimed').waitFor()
+  assert.deepEqual(await preview.locator('.line').allTextContents(), await player.locator('.line').allTextContents())
+  assert.ok(await w.locator('.fx-play').isDisabled())
+  await close()
+  console.log('PASS first and last duet positions, untimed preview')
+}
+
+// 同一帧读取两处实际排版，防止对话框通用样式覆盖歌词副行。
+async function compareTypography() {
+  const [playing, previewing] = await w.evaluate(() => ['.playpage', '.fx-screen'].map(root => {
+    const list = document.querySelector(root + ' .lyric-scroll')
+    const line = list.querySelector('.line[aria-current]')
+    const text = getComputedStyle(line.querySelector('[data-track=text]'))
+    const sub = getComputedStyle(line.querySelector('[data-track=sub]'))
+    return [line.dataset.index, getComputedStyle(list).paddingLeft, text.fontFamily, text.fontSize, text.fontWeight,
+      text.letterSpacing, text.lineHeight, text.color, sub.fontSize, sub.color, sub.lineHeight, sub.marginTop]
+  }))
+  assert.deepEqual(previewing, playing)
 }
 async function sampleTracks(ids) {
   let example
@@ -367,6 +424,7 @@ async function sampleTracks(ids) {
     assert.ok(first.advance > 3.5 && second.advance > 3.5, 'audio clock did not advance')
     assert.ok(first.signal || second.signal, 'no decoded audio signal')
     assert.ok(first.ticks > 10, 'missing word progression')
+    if (process.argv.includes('--fixture')) await compareTypography()
     assert.ok(second.overlap >= 99 && second.checks > 0 && second.drift < 1, 'clock mismatch')
     assert.ok((await state()).playing)
     await close()

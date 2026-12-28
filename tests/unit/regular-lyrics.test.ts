@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { regularDefaults, spaciousDefaults, validRegularAppearance } from '../../src/shared/regularAppearance'
+import { regularDefaults, regularPreset, selectRegularPreset, spaciousDefaults, validRegularAppearance } from '../../src/shared/regularAppearance'
 import { defaults } from '../../src/shared/model'
 import { readRegularDraft, regularSettings } from '../../src/shared/regularLyrics'
 
@@ -29,6 +29,26 @@ describe('ordinary lyrics inspector', () => {
     expect(read(look)?.tuning.regularLook).toMatchObject({ contrast: 53, leading: 146 })
     expect(read({ ...look, manualContrast: 1 })).toBeUndefined()
     expect(read({ ...look, extra: true })).toBeUndefined()
+  })
+
+  it('recalls the latest custom appearance without storing nested copies or touching built-ins', () => {
+    const custom = { ...spaciousDefaults, weight: 850, duration: 1320, halo: 0, duet: false }
+    let current = custom
+    for (let i = 0; i < 40; i++) {
+      const preset = i % 2 ? 'classic' : 'spacious'
+      current = selectRegularPreset(current, preset)
+      expect(regularPreset(current)).toBe(preset)
+      expect(current.custom).toEqual(custom)
+    }
+    const saved = JSON.parse(JSON.stringify(current))
+    expect(readRegularDraft({ tuning: { ...base, regularLook: saved } })?.tuning.regularLook).toEqual(current)
+    expect(selectRegularPreset(saved, 'custom')).toEqual(custom)
+    expect(regularDefaults.custom).toBeUndefined()
+    expect(spaciousDefaults.custom).toBeUndefined()
+    expect(selectRegularPreset(regularDefaults, 'custom')).toBe(regularDefaults)
+    for (const value of [false, null, {}, { ...custom, halo: 181 }, { ...custom, custom }]) {
+      expect(validRegularAppearance({ ...current, custom: value })).toBe(false)
+    }
   })
 
   it('rejects incomplete, mistyped and out-of-range drafts', () => {

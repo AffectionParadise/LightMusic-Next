@@ -128,7 +128,8 @@ const LyricRow = memo(function LyricRow({
   const l: ReadingLine = lines[i]
   const secondary = p.style === 'normal' ? p.regularLook.secondary / 100 : 0.59
   function locate(l: Line) {
-    if (l.time < 0) return
+    // 参数预览可以阅读与恢复跟随，但任何手势都不能定位真实歌曲。
+    if (studio || l.time < 0) return
     seek({ session, prefs: p }, l)
     setReading(false)
   }
@@ -173,13 +174,13 @@ const LyricRow = memo(function LyricRow({
         data-agent={l.agent}
         data-side={side}
         data-active={on || undefined}
-        role={l.time >= 0 ? 'button' : undefined}
+        role={!studio && l.time >= 0 ? 'button' : undefined}
         aria-label={label ? [label, ...tracks.map(k => l[k])].join(' · ') : undefined}
         data-tip={!studio && l.time >= 0 && !l.kind ? hint : undefined}
-        aria-description={l.time >= 0 && !l.kind ? hint : undefined}
+        aria-description={!studio && l.time >= 0 && !l.kind ? hint : undefined}
         tabIndex={-1}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (!studio && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault()
             e.stopPropagation()
             if (l.time >= 0)
@@ -227,10 +228,10 @@ const LyricRow = memo(function LyricRow({
       className={voices ? 'line now' : 'line'}
       data-distance={distance}
       data-paired={paired || undefined}
-      aria-description={en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
+      aria-description={studio ? undefined : en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
       onDoubleClick={() => locate(l)}
     >
-      {/* 不可交互的工作室不暴露时间戳控件。 */}
+      {/* 工作室允许阅读，不提供跳播用的时间戳控件。 */}
       {!studio && l.time >= 0 && (
         <button
           className="stamp"
@@ -565,9 +566,10 @@ export function Lyrics({
       <div
         role="group"
         aria-label={cn('歌词', 'Lyrics')}
-        aria-description={synced
-          ? cn('方向键选择歌词，回车定位，Home 恢复跟随', 'Arrow keys to choose a line, Enter to jump, Home to follow')
-          : cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')}
+        aria-description={!synced
+          ? cn('方向键阅读歌词，Home 回到开头', 'Arrow keys to read, Home to return to the top')
+          : studio ? cn('方向键阅读预览，Home 恢复跟随', 'Arrow keys to read the preview, Home to follow')
+          : cn('方向键选择歌词，回车定位，Home 恢复跟随', 'Arrow keys to choose a line, Enter to jump, Home to follow')}
         tabIndex={0}
         ref={ref}
         data-scrubbing={preview && !studio || undefined}
@@ -590,6 +592,7 @@ export function Lyrics({
         }}
         onContextMenu={(e) => {
           e.preventDefault()
+          if (studio) return
           const row = (e.target as HTMLElement).closest<HTMLElement>('.line')
           if (!row || drag.current?.active) return
           const voice = voiceAt(row, s.lines[Number(row.dataset.index)], e.target)

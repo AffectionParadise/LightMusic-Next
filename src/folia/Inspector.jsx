@@ -48,6 +48,13 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   stillFeedback, stillOverlays, hydrate, tracks }) {
   useInputModality()
   const viewport = useRef(null)
+  const canReturn = useRef(false)
+  function reportScroll() {
+    const next = viewport.current.scrollTop > 1
+    if (next === canReturn.current) return
+    canReturn.current = next
+    port.postMessage({ canReturn: next })
+  }
   useDisclosureViewport(viewport, mode)
   const entry = getVisualizerRegistryEntry(mode)
   const adapter = getVisualizerTuning(mode)
@@ -79,6 +86,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       persisted.current = next
       port.postMessage({ profile: next })
     }
+  }
+  // 数字框失焦和切换预设可能在同一批事件到达。每次从最新草稿合并，避免用旧渲染值回写其他字段。
+  function editRegular(patch) {
+    const current = draft.current.tuning
+    const delta = typeof patch === 'function' ? patch(current) : patch
+    change({ tuning: { ...current, ...delta } })
   }
   useEffect(() => {
     let resetting = false
@@ -123,6 +136,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       port.postMessage({ matchIndex: index + 1, matchCount: rows.length })
     }
     const reset = async ({ data, ports }) => {
+      if (mode === 'normal' && data?.returnToTop) {
+        viewport.current.scrollTo({ top: 0, behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
+        return
+      }
       if (typeof data?.findParameter === 'string') {
         search(data.findParameter, data.step)
         return
@@ -155,12 +172,13 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       }
       if (!data?.resetProfile) return
       numericDraft.current?.(true)
-      await pendingBlur.current
+      // 普通参数只更换本地草稿。同步完成，保证紧随其后的保存读到默认值。
+      if (mode !== 'normal') await pendingBlur.current
       viewport.current.querySelector('[data-found]')?.removeAttribute('data-found')
       holdDisclosurePosition(viewport.current)
       resetting = true
       try {
-        hydrate(mode, data.resetProfile)
+        if (mode !== 'normal') hydrate(mode, data.resetProfile)
         persisted.current = data.resetProfile
         draft.current = read(data.resetProfile)
         show(draft.current)
@@ -251,7 +269,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
       >
-      <ListViewport as="main" en={en} sideDock={mode === 'normal'}
+      <ListViewport as="main" en={en} enabled={mode !== 'normal'}
+        onScroll={mode === 'normal' ? reportScroll : undefined}
         ref={viewport}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
         onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
@@ -265,7 +284,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       >
         <Hints />
         {mode === 'normal' ? (
-          <RegularControls en={en} tracks={tracks} value={value.tuning} change={change} />
+          <RegularControls en={en} tracks={tracks} value={value.tuning} set={editRegular} />
         ) : <>
         <h3>{en ? 'Presentation' : '画面'}</h3>
         <div className="lm-common">

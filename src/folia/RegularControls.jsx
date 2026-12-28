@@ -1,7 +1,7 @@
 import React from 'react'
 import { FoldedGroup, Group, Row, Segmented, Slider, Toggle } from '@/components/modal/settings/kit'
 import { regularSearch } from '../shared/regularLyrics'
-import { regularFields, regularDefaults, regularPreset, regularPresetLabel, spaciousDefaults } from '../shared/regularAppearance'
+import { regularFields, regularDefaults, regularPreset, regularPresetLabel, selectRegularPreset } from '../shared/regularAppearance'
 
 const groups = [
   ['type', '文字细节', 'Typography', ['weight', 'tracking', 'leading', 'secondary', 'secondaryGap']],
@@ -17,7 +17,7 @@ export function regularMatches(root, needle) {
   const matches = names => names.some(name => name.toLowerCase().includes(needle))
   const rows = []
   const preset = root.querySelector('[data-regular-preset]')?.closest('.st-row')
-  if (preset && matches(['排版与动效', '预设', '经典', '舒展', 'Style preset', 'Classic', 'Spacious'])) rows.push(preset)
+  if (preset && matches(['排版与动效', '预设', '经典', '舒展', '自定义', 'Style preset', 'Classic', 'Spacious', 'Custom'])) rows.push(preset)
   for (const label of root.querySelectorAll('[data-regular]')) {
     const key = label.dataset.regular
     const group = groups.find(([, , , keys]) => keys.includes(key))
@@ -35,10 +35,9 @@ function format(n, unit, en) {
   return n + unit
 }
 
-export function RegularControls({ en, tracks, value, change }) {
+export function RegularControls({ en, tracks, value, set }) {
   const cn = (zh, english) => en ? english : zh
   const label = key => <span data-regular={key}>{regularSearch[key][Number(en)]}</span>
-  const set = patch => change({ tuning: { ...value, ...patch } })
   const look = value.regularLook
   const preset = regularPreset(look)
   const notes = {
@@ -53,7 +52,12 @@ export function RegularControls({ en, tracks, value, change }) {
   }
   function field(key) {
     const range = regularFields[key]
-    const write = v => set({ regularLook: { ...look, [key]: v } })
+    const write = v => set(({ regularLook }) => {
+      const next = { ...regularLook, [key]: v }
+      // 用户开始编辑另一套排版后，新值即为自定义，不把旧快照叠加到它上面。
+      if (regularPreset(next) === 'custom') delete next.custom
+      return { regularLook: next }
+    })
     return (
       <Row key={key} label={label(key)} note={notes[key]}>
         {range ? (
@@ -69,10 +73,15 @@ export function RegularControls({ en, tracks, value, change }) {
       <div className="lm-common">
         <Group bare def={{ id: 'lm-regular', titleKey: 'options.lyricRenderSection' }}>
           <Row label={<span data-regular-preset>{cn('排版与动效', 'Style preset')}</span>}
-            note={cn('经典沿用原有布局。舒展采用靠上的阅读位置、平滑换行和轻柔长音。切换预设会替换下方进阶参数，保留字号、对齐、副歌词和跟随设置。',
-              'Classic keeps the original layout. Spacious moves lyrics up and softens scrolling and sustained notes. Presets replace advanced controls only.')}>
-            <Segmented value={preset} onChange={v => set({ regularLook: v === 'classic' ? regularDefaults : spaciousDefaults })}
-              options={[{ value: 'classic', label: cn('经典', 'Classic') }, { value: 'spacious', label: cn('舒展', 'Spacious') }]} />
+            note={cn('切换排版保留常用设置。调整进阶参数后可用「自定义」找回最近一套调整。恢复默认并保存会清除这套调整。',
+              'Presets keep general settings. Custom recalls your latest advanced edits. Reset and save to clear them.')}>
+            <Segmented value={preset}
+              onChange={id => set(current => ({ regularLook: selectRegularPreset(current.regularLook, id) }))}
+              options={[
+                { value: 'classic', label: cn('经典', 'Classic') },
+                { value: 'spacious', label: cn('舒展', 'Spacious') },
+                { value: 'custom', label: cn('自定义', 'Custom'), disabled: preset !== 'custom' && !look.custom }
+              ]} />
           </Row>
           <Row label={label('lyricAlign')}>
             <Segmented value={value.lyricAlign} onChange={lyricAlign => set({ lyricAlign })}

@@ -31,7 +31,8 @@ const regularSample = [
   ['夜の星', 'Yoru no hoshi', '夜晚的星星', 'Stars at night']
 ]
 
-const samplePeriod = regularSample.length * 4
+// 各轮之间留出一段间奏，便于在空队列中预览紧凑间奏和恢复跟随。
+const samplePeriod = (regularSample.length + 1) * 4
 
 function RegularPreview({ s, en, start, duration, running, example, liveTime }: {
   s: State; en: boolean; start: number; duration: number; running: boolean; example: boolean; liveTime?: number
@@ -57,7 +58,7 @@ function RegularPreview({ s, en, start, duration, running, example, liveTime }: 
         // 三份副本保证两侧相邻内容一致。末行动画结束后在乐句中段重设基准。
         if (example && cursor.current >= 2 * samplePeriod + 2.5)
           cursor.current = samplePeriod + cursor.current % samplePeriod
-        else if (!example) cursor.current %= duration
+        else if (!example && duration > 0) cursor.current %= duration
       }
       previous = at
       if (!still || at - sampled >= 100) {
@@ -112,17 +113,19 @@ function Preview({
   const [fallback, setFallback] = useState('')
   const song = active(s)
   const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
-  const real = !!(song && timed && s.duration > 0)
   const regular = mode === 'normal'
+  const length = s.duration || (regular ? song?.duration : 0) || 0
+  const plain = regular && !!song && s.lines.length > 0 && !timed
+  const real = plain || !!(song && timed && (length > 0 || regular))
   const pending = regular && !!song && !real && s.loadingLyrics
-  const duration = real ? s.duration : regular ? 3 * samplePeriod : 20
+  const duration = real ? length : regular ? 3 * samplePeriod : 20
   // 切换队列时保留工作室和用户暂停选择，仅重启时钟，真实时间轴替换示例歌词时同样处理。
   const initial = { session: s.session, real, start: real ? time : regular ? samplePeriod + 8 : 0 }
   const [origin, remember] = useState(initial)
   if (origin.session !== s.session || origin.real !== real) remember(initial)
   const start = origin.start
   const followPlayer = regular && real && enabled && (s.playing || !audition)
-  const running = !pending && enabled && (!followPlayer || s.playing)
+  const running = !plain && !pending && enabled && (!followPlayer || s.playing)
   function togglePreview() {
     if (regular && real && !s.playing && !running) auditionWhilePaused(true)
     play(!running)
@@ -133,7 +136,7 @@ function Preview({
     if (!regular) return sample
     const lines = Array.from({ length: regularSample.length * 3 }, (_, index) => {
       const [text, roman, zh, english] = regularSample[index % regularSample.length]
-      const time = index * 4
+      const time = (index + Math.floor(index / regularSample.length)) * 4
       // 预览使用含末字长音的真实逐音节时序，关闭模拟高亮后仍可用。
       const timed = (phrase: string) => {
         const split = phrase.includes(' ') ? phrase.lastIndexOf(' ') + 1 : phrase.length - 1
@@ -175,7 +178,8 @@ function Preview({
     () => ({ session: s.session, time: start, duration, peak: 0, bins: spectrum ?? [] }),
     [s.session, start, duration, spectrum]
   )
-  const action = running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'
+  const action = plain ? (en ? 'Untimed lyrics · scroll to read' : '无时间轴，可滚动阅读')
+    : running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'
   const title = fallback === mode
     ? en ? 'WebGL2 unavailable · Using Partita' : 'WebGL2 不可用，暂用「云阶」'
     : real || pending ? song.title : en ? 'Sample lyrics' : '示例歌词'
@@ -185,7 +189,7 @@ function Preview({
       <div
         className="fx-screen"
         style={!regular && s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
-        inert
+        inert={!regular}
       >
         {regular ? (
           <RegularPreview key={real || pending ? 'track' : 'example'} s={state} example={!real && !pending}
@@ -206,7 +210,7 @@ function Preview({
       <div className="fx-sample" data-running={running}>
         <button
           className="fx-play"
-          disabled={pending}
+          disabled={pending || plain}
           aria-label={action}
           data-tip={action}
           onClick={togglePreview}
@@ -214,7 +218,7 @@ function Preview({
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
         <span data-tip={title}>{title}</span>
-        <small>{pending ? (en ? 'Loading lyrics…' : '正在加载歌词…') : followPlayer && running ? (en ? 'In sync' : '跟随播放') :
+        <small>{plain ? action : pending ? (en ? 'Loading lyrics…' : '正在加载歌词…') : followPlayer && running ? (en ? 'In sync' : '跟随播放') :
           running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>
     </div>
@@ -248,6 +252,7 @@ export function EffectStudio(props: Props) {
   const [revision, reset] = useState(0)
   const [ready, setReady] = useState(false)
   const [query, find] = useState('')
+  const [canReturn, allowReturn] = useState(false)
   const [hit, locate] = useState({ index: 0, count: 0 })
   const finder = () => workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
   const [error, fail] = useState(false)
@@ -292,6 +297,7 @@ export function EffectStudio(props: Props) {
     const { port1, port2 } = new MessageChannel()
     disconnect()
     channel.current = port1
+    allowReturn(false)
     port1.onmessage = ({ data, ports }) => {
       if (channel.current !== port1) return
       if (data?.checkEditorFocus && ports[0]) {
@@ -342,6 +348,7 @@ export function EffectStudio(props: Props) {
         setKeywords(data.keywords)
       if (data?.ready) setReady(true)
       if (data?.focusFinder) finder()?.select()
+      if (mode === 'normal' && typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
       if (Number.isSafeInteger(data?.matchIndex) && Number.isSafeInteger(data?.matchCount))
         locate({ index: data.matchIndex, count: data.matchCount })
       if (data?.failed) fail(true)
@@ -459,6 +466,7 @@ export function EffectStudio(props: Props) {
           onClick={() => {
             setSaveState('idle')
             find('')
+            locate({ index: 0, count: 0 })
             const resetProfile = mode === 'normal' ? { tuning: regularSettings(defaults) } : mode === 'tune'
               ? { tuning: { character: 'original', scene: 'auto', keywordColors: true } }
               : {}
@@ -513,6 +521,14 @@ export function EffectStudio(props: Props) {
               onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
               {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
             </button>
+            {mode === 'normal' && (
+              <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
+                aria-label={cn('回到参数顶部', 'Back to top of controls')}
+                data-tip={cn('回到参数顶部', 'Back to top of controls')}
+                onClick={() => channel.current?.postMessage({ returnToTop: true })}>
+                <Icon name="backToTop" size={17} />
+              </button>
+            )}
           </div>
           <iframe
             ref={parameters}

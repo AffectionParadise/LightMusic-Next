@@ -202,6 +202,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.lm-inspector .st-row:has([data-regular-preset]) .segments > button:disabled {
+  opacity: .5;
+}
 .lm-inspector button:enabled {
   cursor: pointer;
 }

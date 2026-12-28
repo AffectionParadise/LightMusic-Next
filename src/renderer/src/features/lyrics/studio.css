@@ -165,8 +165,9 @@
   position: absolute;
   inset: 0;
 }
+/* 普通歌词沿用播放页的字号、文字起点和留白。预览滚动到边界时不带动弹窗。 */
 .fx-screen .lyric-scroll {
-  padding-inline: 5%;
+  overscroll-behavior: contain;
 }
 .fx-screen .folia {
   position: absolute;
@@ -232,6 +233,14 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+.fx-finder > .fx-return {
+  min-width: 32px;
+  width: 32px;
+  padding: 0;
+}
+.fx-finder > .fx-return:disabled {
+  opacity: .45;
 }
 .fx-finder > button:enabled {
   color: var(--fg);
@@ -418,9 +427,6 @@
   .fx-workspace .fx-columns {
     min-block-size: 22rem;
   }
-  .fx-workspace[data-mode="normal"] .fx-screen .lyric-scroll {
-    padding-inline-start: max(5%, 48px);
-  }
   .fx-columns {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 37% minmax(0, 1fr);
@@ -459,7 +465,7 @@
   }
   .fx-workspace[data-mode="normal"] .fx-columns {
     min-block-size: 0;
-    grid-template-rows: max(92px, 32%) minmax(min(100%, 182px), 1fr);
+    grid-template-rows: max(106px, 36%) minmax(min(100%, 182px), 1fr);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -468,8 +474,17 @@
   .fx-workspace[data-mode="normal"] :is(.fx-toolbar, .fx-actions, .fx-columns) {
     padding-block: 5px;
   }
+  .fx-workspace[data-mode="normal"] .fx-columns {
+    gap: 6px;
+  }
   .fx-workspace[data-mode="normal"] .fx-finder {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 670px) and (max-height: 320px) {
+  /* 极矮窗口首屏显示试听和查找栏。让参数帧的上边缘留在视口内，避免 Chromium 暂停帧内的键盘定位。 */
+  .fx-workspace[data-mode="normal"] .fx-columns {
+    grid-template-rows: max(106px, 100% - 42px) minmax(min(100%, 182px), 1fr);
   }
 }
 @media (max-width: 510px) and (max-height: 470px) {

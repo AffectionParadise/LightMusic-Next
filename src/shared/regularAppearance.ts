@@ -38,13 +38,16 @@ export const regularSwitches = {
   centered: ['跟随按钮居中', 'Center return button']
 } as const
 
-export type RegularAppearance = Record<keyof typeof regularFields, number> &
+type AppearanceValues = Record<keyof typeof regularFields, number> &
   Record<keyof typeof regularSwitches, boolean>
 
-export const regularDefaults = {
+// 使用内置预设时随配置保留最近一套自定义参数。快照只有实际数值，不能层层嵌套。
+export type RegularAppearance = AppearanceValues & { custom?: AppearanceValues }
+
+export const regularDefaults: RegularAppearance = {
   ...Object.fromEntries(Object.entries(regularFields).map(([key, field]) => [key, field[4]])),
   ...Object.fromEntries(Object.keys(regularSwitches).map(key => [key, false]))
-} as RegularAppearance
+} as AppearanceValues
 
 export const spaciousDefaults: RegularAppearance = {
   ...regularDefaults,
@@ -54,12 +57,12 @@ export const spaciousDefaults: RegularAppearance = {
 }
 
 export function sameAppearance(a: RegularAppearance, b: RegularAppearance) {
-  return (Object.keys(regularDefaults) as (keyof RegularAppearance)[]).every(key => a[key] === b[key])
+  return (Object.keys(regularDefaults) as (keyof AppearanceValues)[]).every(key => a[key] === b[key])
 }
 
 // 快捷入口和参数面板按同一组进阶值识别预设，字号、对齐等通用选项独立保存。
 export function regularPreset(look: RegularAppearance) {
-  return sameAppearance(look, regularDefaults) ? 'classic' : sameAppearance(look, spaciousDefaults) ? 'spacious' : ''
+  return sameAppearance(look, regularDefaults) ? 'classic' : sameAppearance(look, spaciousDefaults) ? 'spacious' : 'custom'
 }
 
 export function regularPresetLabel(preset: ReturnType<typeof regularPreset>, en: boolean) {
@@ -68,7 +71,21 @@ export function regularPresetLabel(preset: ReturnType<typeof regularPreset>, en:
   return en ? 'Custom' : '自定义'
 }
 
+export function selectRegularPreset(look: RegularAppearance, preset: ReturnType<typeof regularPreset>): RegularAppearance {
+  const { custom, ...active } = look
+  const saved = regularPreset(active) === 'custom' ? active : custom
+  if (preset === 'custom') return saved ?? look
+  const base = preset === 'classic' ? regularDefaults : spaciousDefaults
+  return saved ? { ...base, custom: saved } : base
+}
+
 export function validRegularAppearance(input: unknown): input is RegularAppearance {
+  if (!input || typeof input !== 'object' || !Object.hasOwn(input, 'custom')) return validValues(input)
+  const { custom, ...active } = input as Record<string, unknown>
+  return validValues(active) && validValues(custom)
+}
+
+function validValues(input: unknown): input is AppearanceValues {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false
   // 兼容曾保存手动亮度标记的样式。渲染仍只取原有的 contrast，避免丢弃同组的其他设置。
   const fixed = Object.hasOwn(input, 'manualContrast')
