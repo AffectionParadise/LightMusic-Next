@@ -1,71 +1,56 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { AccountLink } from '../accounts/AccountNavigation'
 import { BusyIcon } from '../../ui/BusyIcon'
-import { SegmentNav } from '../../ui/SegmentNav'
-import { Choice } from '../../ui/Popups'
-import { useItemMenu } from '../../ui/useItemMenu'
 import { recordHistory } from '../../../../shared/playHistory'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal, useDisclosureViewport } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { HistoryDrill, ReportSelection } from '../../../../core/historyView'
+import type { HistoryDrill } from '../../../../core/historyView'
 import { Icon as Glyph } from '../../ui/Controls'
-import {
-  AudioLines,
-  RotateCw,
-  Disc3,
-  Sparkles,
-  Headphones,
-  Moon,
-  Sun,
-  Sunrise,
-  Sunset
-} from 'lucide-react'
+import { AudioLines, RotateCw, Sparkles, Headphones } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { canAttemptPlayback } from '../../../../shared/sources'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { api } from '../../audio/audio'
 import { amount, highlights, sleeve, timeLabel } from './annualArt'
 import { enterArtwork } from './annualMotion'
-import { AnnualStory, Calendar } from './AnnualStory'
+import { AnnualStory } from './AnnualStory'
 import { ReportRange } from './ReportRange'
 import { localDay, type Query } from '../../../../core/listeningRange'
-import { axisLabel, periodTitle, recordStamp, spanLabel, trendTitle, tickVisible } from './reportLabels'
+import { periodTitle, recordStamp, spanLabel } from './reportLabels'
 import './annual.css'
 import { ListeningInsights } from './ListeningInsights'
-import { daysHeard, InsightTrack } from './InsightTracks'
-import { WeekdayDistribution } from './WeekdayDistribution'
-import { EqualProgress, share, TopFive } from './ReportPatterns'
+import { ReportRankings } from './ReportRankings'
+import { ReportTrends } from './ReportTrends'
+import { changeReportRange, type ReportBookmark } from './reportBookmark'
 import { PlaybackBreakdown } from './PlaybackBreakdown'
 import { LibraryBreakdown } from './LibraryBreakdown'
 import type { PanelControls } from './ReportPanel'
-import type { LibraryDimension } from '../../../../core/listeningLibrary'
 import { readReport } from './readReport'
-import type { PlayDimension } from '../../../../core/listeningDetails'
 import './listeningPatterns.css'
 import './reportPatterns.css'
 
-export type ReportBookmark = {
-  query?: Query
-  selection?: ReportSelection
-  fullReport?: boolean
-  metric?: 'time' | 'average' | 'count'
-  segment?: number
-  artists?: boolean
-  ranking?: 'time' | 'days' | 'months'
-  artistName?: string
-  plays?: boolean
-  playView?: PlayDimension | 'albumName'
-  catalog?: boolean
-  libraryView?: LibraryDimension
-  footprints?: boolean
-  matrix?: boolean
-  weekCell?: number
-  bucket?: number
-  scroll?: number
-  anchor?: string
-  info?: boolean
+export type { ReportBookmark }
+
+function useReportPanel(bookmark: ReportBookmark, key: 'plays' | 'catalog', retry: () => void) {
+  const [open, setOpen] = useState(!!bookmark[key])
+  const [failed, setFailed] = useState(false)
+  const controls: PanelControls = {
+    open,
+    failed,
+    toggle(next) {
+      bookmark[key] = next
+      setFailed(false)
+      setOpen(next)
+    },
+    retry() {
+      setFailed(false)
+      retry()
+    }
+  }
+  return { controls, setFailed }
 }
+
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
   library: () => void
   bookmark: ReportBookmark
@@ -100,40 +85,22 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const page = useRef<HTMLDivElement>(null)
   useDisclosureViewport(page, 'annual')
   const [selection, limit] = useState(bookmark.fullReport ? undefined : bookmark.selection)
-  const [inspect, inspectPlays] = useState(!!bookmark.plays)
-  const [playError, setPlayError] = useState(false)
-  const [catalog, inspectLibrary] = useState(!!bookmark.catalog)
-  const [libraryError, setLibraryError] = useState(false)
+  const [retry, reload] = useState(0)
+  const refresh = () => reload(n => n + 1)
+  const { controls, setFailed: setPlayError } = useReportPanel(bookmark, 'plays', refresh)
+  const { controls: libraryControls, setFailed: setLibraryError } = useReportPanel(bookmark, 'catalog', refresh)
+  const inspect = controls.open
+  const catalog = libraryControls.open
   const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
   function choose(q: Query) {
-    inspectPlays(false)
-    setPlayError(false)
-    inspectLibrary(false)
-    setLibraryError(false)
-    Object.assign(bookmark, {
-      query: q,
-      segment: undefined,
-      metric: undefined,
-      bucket: undefined,
-      artists: false,
-      ranking: 'time',
-      artistName: undefined,
-      plays: false,
-      playView: undefined,
-      catalog: false,
-      libraryView: undefined,
-      footprints: false,
-      matrix: false,
-      weekCell: undefined,
-      anchor: undefined,
-      scroll: 0
-    })
+    controls.toggle(false)
+    libraryControls.toggle(false)
+    changeReportRange(bookmark, q)
     change(q)
   }
   const key = JSON.stringify(query)
   const [report, update] = useState<ListeningReport>()
   const [error, failed] = useState(false)
-  const [retry, reload] = useState(0)
   const [info, show] = useState(!!bookmark.info)
   const [story, present] = useState<{ data: ListeningReport; studio: boolean }>()
   const enabled = recordHistory(s) && s.prefs.historyReports
@@ -169,32 +136,6 @@ export function AnnualReport(props: Props & { back?: () => void }) {
     }
   }, [query, selection, inspect, catalog, tracks, lists, retry, enabled, s.session, s.playing,
     s.history.length, s.historyRevision, s.prefs.historySkip])
-  const controls: PanelControls = {
-    open: inspect,
-    failed: playError,
-    toggle: (open) => {
-      bookmark.plays = open
-      setPlayError(false)
-      inspectPlays(open)
-    },
-    retry: () => {
-      setPlayError(false)
-      reload((n) => n + 1)
-    }
-  }
-  const libraryControls: PanelControls = {
-    open: catalog,
-    failed: libraryError,
-    toggle: (open) => {
-      bookmark.catalog = open
-      setLibraryError(false)
-      inspectLibrary(open)
-    },
-    retry: () => {
-      setLibraryError(false)
-      reload((n) => n + 1)
-    }
-  }
   function begin(studio: boolean) {
     if (report?.ms) present({ data: report, studio })
   }
@@ -377,7 +318,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
         />
       )}
       {error ? (
-        <button className="pill" onClick={() => reload(retry + 1)}>
+        <button className="pill" onClick={refresh}>
           <RotateCw size={15} aria-hidden="true" />
           {t('无法读取报告，重试', 'Could not load. Retry')}
         </button>
@@ -404,53 +345,14 @@ function Edition({
   begin
 }: Props & { report: ListeningReport; controls: PanelControls; libraryControls: PanelControls; begin: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
-  const menu = useItemMenu()
-  const [artists, setArtist] = useState(!!bookmark.artists)
-  const tab = (next: boolean) => {
-    bookmark.artists = next
-    setArtist(next)
-  }
-  const [picked, select] = useState<number | undefined>(bookmark.bucket)
-  const viewBucket = (index: number) => {
-    const item = r.buckets[index]
-    visitHistory?.({
-      range: { kind: 'custom', day: item.start, end: item.end },
-      period: r.step === 'period' ? String(index) : undefined,
-      total: item.ms
-    })
-  }
-  const max = Math.max(...r.buckets.map((m) => m.ms))
-  const peak = r.buckets.findIndex((m) => m.ms === max)
-  const bucket = picked != null && r.buckets[picked]?.ms ? picked : peak
-  const focus = r.buckets[bucket]
-  const groupLabel = (i: number) => axisLabel(r, i, en, true)
   const periodName = periodTitle(r, en)
   const isDay = r.daily.length === 1
   const [n, unit] = amount(r.ms, en)
-  const period = r.periods.indexOf(Math.max(...r.periods))
-  const periods = [t('凌晨', 'Night'), t('上午', 'Morning'), t('下午', 'Afternoon'), t('夜晚', 'Evening')]
-  const Icon = [Moon, Sunrise, Sun, Sunset][period]
   const playable = (id: string) => canAttemptPlayback(s.tracks[id]) && !s.tracks[id].missing
-  const [ranking, sort] = useState(bookmark.ranking ?? 'time')
-  const [artistName, expandArtist] = useState(bookmark.artistName)
-  const data = r.insights
-  const patterns = data?.patterns
-  const months = patterns?.months
-  const options: ['time' | 'days' | 'months', string][] = [['time', t('总时长', 'Time')]]
-  if (data && data.dayRange.min !== data.dayRange.max) options.push(['days', t('听歌天数', 'Days heard')])
-  if (months) options.push(['months', t('跨月常听', 'Months heard')])
-  const order = options.some(([key]) => key === ranking) ? ranking : 'time'
-  const byDays = order === 'days'
-  const byMonth = order === 'months'
-  const tied = (byMonth ? months?.tied : byDays ? data?.dayRange.tied : 0) ?? 0
-  const tracks = byMonth && months ? months.leaders : byDays && data ? data.dayLeaders : r.tracks
-  const ids = tracks.map((row) => row.id).filter(playable)
-  const playOne = (id: string) =>
-    send({ type: 'play', ids: [id], origin: t('听歌报告', 'Listening report') })
-  const actions = { playable, playOne, en, visitHistory }
-  const lead = focus.lead
-  const play = (index: number) =>
-    send({ type: 'play', ids, index, origin: t('听歌报告', 'Listening report') })
+  const patterns = r.insights?.patterns
+  const playTracks = (ids: string[], index?: number) =>
+    send({ type: 'play', ids, ...(index !== undefined && {index}), origin: t('听歌报告', 'Listening report') })
+  const actions = { playable, playOne: (id: string) => playTracks([id]), en, visitHistory }
   const disabled = !recordHistory(s) || !s.prefs.historyReports
   const h = r.ms ? highlights(r, en) : null
   return (
@@ -539,445 +441,9 @@ function Edition({
         <>
           <ListeningInsights report={r} bookmark={bookmark} {...actions} />
           <div className="annual-panels">
-            <div className="annual-trends">
-              <div className="annual-heading">
-                <h2>{trendTitle(r.step, en)}</h2>
-                <span>{t('听歌时长', 'Listening time')}</span>
-              </div>
-              <div
-                className="annual-chart"
-                style={{ gridTemplateColumns: 'repeat(' + r.buckets.length + ', minmax(0,1fr))' }}
-                role="group"
-                aria-label={trendTitle(r.step, en)}
-              >
-                {r.buckets.map((v, i) => (
-                  <button
-                    key={i}
-                    disabled={!v.ms}
-                    aria-pressed={bucket === i}
-                    data-tip={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
-                    aria-label={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
-                    onClick={() => {
-                      bookmark.bucket = i
-                      select(i)
-                    }}
-                  >
-                    <span>
-                      <i style={{ height: v.ms ? Math.max(4, (100 * v.ms) / max) + '%' : '2px' }} />
-                    </span>
-                    <small>{tickVisible(i, r.buckets.length) ? axisLabel(r, i, en) : '\u00a0'}</small>
-                  </button>
-                ))}
-              </div>
-              {visitHistory && (
-                <button
-                  className="annual-history bucket-detail"
-                  data-visit="trend"
-                  onClick={() => viewBucket(bucket)}
-                >
-                  <Glyph name="rangeHistory" size={15} />
-                  {groupLabel(bucket)} · {t('查看播放', 'View plays')}
-                </button>
-              )}
-              <div className="annual-bucket" aria-live="polite">
-                <b>
-                  {groupLabel(bucket)} · {timeLabel(focus.ms, en)}
-                </b>
-                {bucket === peak && <small>{t('时长最高', 'Peak')}</small>}
-                {lead && (
-                  <button
-                    disabled={!playable(lead.id)}
-                    data-tip={
-                      playable(lead.id)
-                        ? t('播放', 'Play') + ' · ' + lead.title
-                        : t('曲库中已无可播放版本', 'No playable version in your library')
-                    }
-                    onClick={() => playOne(lead.id)}
-                  >
-                    <Glyph name="playSolid" size={16} />
-                    <span>{en ? 'Top track · ' + lead.title : '最常听《' + lead.title + '》'}</span>
-                  </button>
-                )}
-              </div>
-              {r.previous && (
-                <div className="report-compare">
-                  <span>
-                    {t('上期', 'Previous')} · {spanLabel(r.previous)}
-                  </span>
-                  <b>{r.previous.ms ? timeLabel(r.previous.ms, en) : t('暂无记录', 'No records')}</b>
-                  {visitHistory && !!r.previous.ms && (
-                    <button
-                      data-visit="previous"
-                      className="annual-history"
-                      aria-label={t('查看上期明细', 'View previous plays')}
-                      data-tip={t('查看上期明细', 'View previous plays')}
-                      onClick={() =>
-                        visitHistory({
-                          range: { kind: 'custom', day: r.previous!.start, end: r.previous!.end },
-                          total: r.previous!.ms
-                        })
-                      }
-                    >
-                      <Glyph name="rangeHistory" size={15} />
-                    </button>
-                  )}
-                  {r.previous.ms > 0 && (
-                    <strong>
-                      {r.ms === r.previous.ms
-                        ? t('持平', 'Unchanged')
-                        : (r.ms > r.previous.ms ? '+' : '−') +
-                          timeLabel(Math.abs(r.ms - r.previous.ms), en)}
-                    </strong>
-                  )}
-                </div>
-              )}
-              {patterns && <EqualProgress en={en} patterns={patterns} visit={visitHistory} />}
-              {!isDay && (
-                <div className="annual-period">
-                  <div className="annual-heading">
-                    <h2>
-                      <Icon />
-                      {t('常听时段', 'Listening time of day')}
-                    </h2>
-                    <b>
-                      {periods[period]} · {Math.round((100 * r.periods[period]) / r.ms)}%
-                    </b>
-                  </div>
-                  <div>
-                    {r.periods.map((v, i) => (
-                      <span key={i} className={period === i ? 'peak' : ''} style={{ flex: v }} />
-                    ))}
-                  </div>
-                  <div className="annual-parts">
-                    {periods.map((name, i) => (
-                      <button
-                        className="annual-period-link"
-                        key={i}
-                        data-visit={'period-' + i}
-                        disabled={!r.periods[i] || !visitHistory}
-                        onClick={() =>
-                          visitHistory?.({ range: r.query, period: String(i), total: r.periods[i] })
-                        }
-                        data-tip={
-                          String(i * 6).padStart(2, '0') +
-                          ':00 – ' +
-                          String((i + 1) * 6).padStart(2, '0') +
-                          ':00'
-                        }
-                      >
-                        {name}
-                        <b>{timeLabel(r.periods[i], en)}</b>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {h && (
-                <div className="annual-calendar">
-                  <div className="annual-heading">
-                    <h2>
-                      {isDay
-                        ? t('听歌时段', 'Listening hours')
-                        : r.daily.length > 366
-                          ? t('历年足迹', 'Timeline')
-                          : t('听歌日历', 'Calendar')}
-                    </h2>
-                    <span>
-                      {r.days} {t('天', r.days === 1 ? 'day' : 'days')}
-                    </span>
-                  </div>
-                  <Calendar
-                    report={r}
-                    en={en}
-                    initialCell={bookmark.anchor}
-                    onOpen={
-                      visitHistory
-                        ? (i, aggregate) =>
-                            aggregate
-                              ? viewBucket(i)
-                              : visitHistory({
-                                  range: { kind: 'day', day: r.range.start + i },
-                                  total: r.daily[i]
-                                })
-                        : undefined
-                    }
-                  />
-                  <dl>
-                    {isDay ? (
-                      <>
-                        <div>
-                          <dt>{t('最常收听', 'Peak period')}</dt>
-                          <dd>
-                            {h.period} · {h.share}%
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t('常听歌手', 'Top artist')}</dt>
-                          <dd>{r.artists[0]?.name || '—'}</dd>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div>
-                          <dt>{t('听得最久的一天', 'Longest listening day')}</dt>
-                          <dd>
-                            {h.day} · {timeLabel(h.best, en)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t('最长连续区间', 'Longest streak')}</dt>
-                          <dd>{h.streak}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('一周听歌高峰', 'Top weekday')}</dt>
-                          <dd>
-                            {h.weekday} · {timeLabel(h.weekdayMs, en)}
-                          </dd>
-                        </div>
-                      </>
-                    )}
-                  </dl>
-                </div>
-              )}
-            </div>
-            <div className="annual-top">
-              <div className="annual-heading">
-                <SegmentNav en={en}
-                  label={t('收听排行', 'Listening charts')}
-                  value={artists ? 'artists' : 'tracks'}
-                  options={[
-                    ['tracks', t('单曲榜', 'Tracks')],
-                    ['artists', t('歌手榜', 'Artists')]
-                  ]}
-                  icons={[
-                    <Glyph key="tracks" name="trackRanking" size={15} cls="action-symbol" />,
-                    <Glyph key="artists" name="artistRanking" size={15} cls="action-symbol" />
-                  ]}
-                  onChange={(key) => tab(key === 'artists')}
-                />
-                {!artists && (
-                  <button className="annual-play" disabled={!ids.length} onClick={() => play(0)}>
-                    <Glyph name="chartPlay" />
-                    {t('播放榜单', 'Play top tracks')}
-                  </button>
-                )}
-                {artists && (
-                  <span>
-                    {r.artistCount} {t('组署名', r.artistCount === 1 ? 'artist' : 'artists')}
-                  </span>
-                )}
-              </div>
-              <Reveal>
-                {!artists && options.length > 1 && (
-                  <div className="annual-order">
-                    <SegmentNav
-                      en={en}
-                      label={t('单曲榜排序', 'Rank tracks by')}
-                      value={order}
-                      options={options}
-                      onChange={(key) => {
-                        bookmark.ranking = key
-                        sort(key)
-                      }}
-                    />
-                    <span>
-                      {tied > 1
-                        ? t(tied + ' 首并列第一', tied + ' tied for first')
-                        : byMonth
-                          ? t('按年月去重', 'Distinct months')
-                          : byDays
-                            ? t('按日期去重', 'Distinct dates')
-                            : t('按时长累计', 'Total time')}
-                    </span>
-                  </div>
-                )}
-              </Reveal>
-              <ol>
-                {(artists ? r.artists : tracks).map((row, i) => {
-                  const track = 'id' in row
-                  const monthTrack = track && byMonth ? months?.leaders[i] : undefined
-                  const monthLabel =
-                    monthTrack &&
-                    monthTrack.months + t(' 个月', monthTrack.months === 1 ? ' month' : ' months')
-                  const days =
-                    track && data
-                      ? (monthTrack?.days ?? (byDays ? data.dayLeaders : data.timeLeaders)[i]?.days)
-                      : 0
-                  const credit = !track && patterns?.artists.find((a) => a.name === row.name)
-                  const expanded = !!credit && artistName === credit.name
-                  const toggle = () => {
-                    bookmark.artistName = !expanded && credit ? credit.name : undefined
-                    expandArtist(bookmark.artistName)
-                  }
-                  const index = track ? ids.indexOf(row.id) : -1
-                  const title = track ? row.title : row.name
-                  const itemKey = track ? 'track:' + row.id : 'artist:' + row.name
-                  const visitKey = itemKey
-                  const details = () => {
-                    bookmark.anchor = visitKey
-                    visitHistory?.({
-                      range: r.query,
-                      track: track ? row.id : undefined,
-                      artist: track ? undefined : row.name,
-                      total: row.ms
-                    })
-                  }
-                  const desc = track
-                    ? row.artist
-                    : row.count + t(' 首', row.count === 1 ? ' track' : ' tracks')
-                  const cover = track ? s.tracks[row.id]?.cover : undefined
-                  const body = (
-                    <>
-                      <span className="annual-rank">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="annual-tile">
-                        <Disc3 />
-                        {cover && (
-                          <img
-                            alt=""
-                            loading="lazy"
-                            src={cover}
-                            onError={(e) => {
-                              e.currentTarget.hidden = true
-                            }}
-                          />
-                        )}
-                      </span>
-                      <span className="annual-title">
-                        <b>{title}</b>
-                        <small>{desc}</small>
-                      </span>
-                      <span className="annual-length">
-                        {monthLabel ?? (byDays && !!days ? daysHeard(days, en) : timeLabel(row.ms, en))}
-                        {!!days && <small>{byDays ? timeLabel(row.ms, en) : daysHeard(days, en)}</small>}
-                      </span>
-                    </>
-                  )
-                  return (
-                    <li
-                      key={itemKey}
-                      className="annual-history-rank"
-                      onKeyDownCapture={(e) => {
-                        if (
-                          expanded &&
-                          e.key === 'Escape' &&
-                          !e.defaultPrevented &&
-                          e.currentTarget.contains(e.target as Node)
-                        ) {
-                          e.stopPropagation()
-                          toggle()
-                          e.currentTarget.querySelector<HTMLButtonElement>('.artist-toggle')?.focus()
-                        }
-                      }}
-                      {...((track || visitHistory) && menu.bind(itemKey))}
-                    >
-                      {menu.render(itemKey, title, () => (
-                        <>
-                          {track && (
-                            <Choice icon="play" disabled={index < 0} click={() => play(index)}>
-                              {t('播放', 'Play')}
-                            </Choice>
-                          )}
-                          {visitHistory && (
-                            <Choice icon="rangeHistory" click={details}>
-                              {t('查看播放明细', 'View plays')}
-                            </Choice>
-                          )}
-                        </>
-                      ))}
-                      {track ? (
-                        <button
-                          className="annual-row"
-                          disabled={index < 0}
-                          onClick={() => play(index)}
-                          aria-label={
-                            monthTrack
-                              ? [
-                                  title,
-                                  desc,
-                                  monthLabel,
-                                  daysHeard(monthTrack.days, en),
-                                  timeLabel(row.ms, en)
-                                ].join(' · ')
-                              : undefined
-                          }
-                          data-tip={
-                            index < 0
-                              ? t('曲库中已无可播放版本', 'No playable version in your library')
-                              : title + ' · ' + desc + (monthTrack ? ' · ' + timeLabel(row.ms, en) : '')
-                          }
-                        >
-                          {body}
-                        </button>
-                      ) : credit ? (
-                        <button
-                          className="annual-row artist-toggle"
-                          aria-expanded={expanded}
-                          onClick={toggle}
-                          data-tip={
-                            title +
-                            ' · ' +
-                            (expanded
-                              ? t('收起代表曲', 'Hide top track')
-                              : t('展开代表曲', 'Show top track'))
-                          }
-                        >
-                          {body}
-                          <Glyph name="down" size={14} />
-                        </button>
-                      ) : (
-                        <div className="annual-row" data-tip={title}>
-                          {body}
-                        </div>
-                      )}
-                      {visitHistory && (
-                        <button
-                          className="annual-history"
-                          aria-label={t('查看播放明细', 'View plays') + ' · ' + title}
-                          data-tip={t('查看播放明细', 'View plays')}
-                          data-visit={visitKey}
-                          onClick={details}
-                        >
-                          <Glyph name="rangeHistory" size={16} />
-                        </button>
-                      )}
-                      {credit && (
-                        <Reveal className="artist-reveal">
-                          {expanded && (
-                            <InsightTrack
-                              {...actions}
-                              track={credit.lead}
-                              anchor="credit"
-                              caption={
-                                (credit.tied > 1
-                                  ? t('并列代表曲', 'Joint top track')
-                                  : t('代表曲', 'Top track')) +
-                                ' · ' +
-                                timeLabel(credit.lead.ms, en) +
-                                ' · ' +
-                                t('占该署名 ', 'Share ') +
-                                share(credit.lead.ms, credit.ms)
-                              }
-                              drill={{ range: r.query }}
-                            />
-                          )}
-                        </Reveal>
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
-              <Reveal>
-                {!artists && patterns?.topFiveMs !== undefined && (
-                  <TopFive en={en} total={r.ms} ms={patterns.topFiveMs} />
-                )}
-              </Reveal>
-              <Reveal>
-                {artists && !r.artists.length && (
-                  <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>
-                )}
-              </Reveal>
-              {r.daily.length >= 7 && <WeekdayDistribution report={r} bookmark={bookmark} {...actions} />}
-            </div>
+            <ReportTrends report={r} bookmark={bookmark} highlights={h} {...actions} />
+            <ReportRankings report={r} bookmark={bookmark} actions={actions}
+              coverOf={id => s.tracks[id]?.cover} playTracks={playTracks} />
           </div>
           <LibraryBreakdown
             library={r.library}

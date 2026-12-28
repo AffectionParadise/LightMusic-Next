@@ -2,7 +2,7 @@ import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check, FileInput } from 'lucide-react'
 import { viperDefaults, type ViperSettings } from '../../../../shared/viper'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { profileLimit, readV4aProfile } from '../../audio/v4aProfile'
 
 type Preview = ReturnType<typeof readV4aProfile> & { name: string }

@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { Scan } from 'lucide-react'
 import { miniEdges, miniLimits, miniRadius, miniWidths } from '../../../../core/mini'
 import type { Theme } from '../../../../core/theme'
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import { Ambient } from '../../ui/Ambient'
 import { currentLine } from '../../../../core/lyrics'
 import {

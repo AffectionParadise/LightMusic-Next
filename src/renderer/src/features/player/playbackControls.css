@@ -1,0 +1,285 @@
+.playback-bar .transport {
+  display: contents;
+}
+.playback-bar .center {
+  grid-area: 1/2;
+  margin: 0;
+  gap: clamp(10px, 1.65vw, 24px);
+}
+.playback-bar .center:has(> :nth-child(7)) {
+  gap: 7px;
+}
+.playback-bar .play,
+.playback-bar .play:hover:not(:disabled) {
+  background: var(--fg);
+  color: var(--base);
+  box-shadow: 0 3px 10px #06102126;
+}
+.playback-bar .play:active:not(:disabled) {
+  filter: brightness(.92);
+}
+.playback-bar .play .control-icon {
+  width: 22px;
+  height: 22px;
+}
+.playback-bar .center > :is(:first-child, :last-child) .control-icon {
+  width: 19px;
+  height: 19px;
+}
+.playback-bar .progress {
+  grid-area: 2/2;
+}
+/* 时间和歌词预览避开播放按钮。 */
+.playback-bar:not(.sidecontrols) .tip {
+  bottom: calc(100% + 8px + 44px + 2px + 8px);
+}
+main[data-idle-cursor],main[data-idle-cursor] * {cursor:none!important}
+main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-auto-hide]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.playback-bar[data-custom] .right .bar-tools::before {display:none}
+.bar-divider {display:none}
+.dock-slot { display: flex; align-items: center; }
+.playback-grip {
+  position:absolute;
+  inset-block-start:-4px;
+  inset-inline-start:50%;
+  translate:-50%;
+  z-index:3;
+  width:min(88px,32%);
+  height:14px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  color:var(--fg);
+  background:transparent;
+  border-radius:8px;
+  touch-action:none;
+  cursor:ns-resize;
+}
+.playback-grip::before {
+  content:'';
+  inline-size:52%;
+  block-size:3px;
+  background:currentColor;
+  opacity:.34;
+  border-radius:inherit;
+}
+.playback-grip:is(:hover,:focus-visible,:active,[aria-expanded=true])::before { opacity:1 }
+.playback-zone {
+  position:fixed;
+  z-index:3;
+  pointer-events:none;
+  inset:50% 12px 12px;
+  border:2px dashed var(--accent);
+  border-radius:var(--field-radius);
+  opacity:0;
+  transition:opacity var(--disclosure-fade) var(--ease-out);
+}
+.playback-zone[data-visible] { opacity:1 }
+.reduce .playback-zone { transition:none }
+@media (prefers-reduced-motion:reduce) { .playback-zone { transition:none } }
+.playback-bar > .compact-tools {
+  position:absolute;
+  inset:auto 0 calc(100% + 6px);
+  z-index:2;
+  margin-inline:auto;
+  width:fit-content;
+  max-width:100%;
+}
+.compact-tools [role=group] {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  padding:6px;
+  border-radius:var(--field-radius);
+  background:var(--panel);
+  color:var(--fg);
+  border:1px solid var(--line);
+}
+@media (forced-colors:active) {
+  .playback-grip::before { background:ButtonText; opacity:1; }
+}
+@media (hover: hover) {
+  /* 专辑列中的曲目快捷键位于页脚外，焦点跨行移动时点击区保持不变。 */
+  :is(.playback-bar[data-custom], .album-meta):not(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) {
+    --bar-actions-hidden: 1;
+  }
+  /* 以通用后续兄弟选择器结尾的 :has() 规则也会触发歌词阅读器样式重算。 */
+  @container style(--bar-actions-hidden: 1) {
+    .dock-slot[data-hover=true],
+    .playback-bar[data-custom] .bar-divider ~ * {
+      opacity: 0;
+      pointer-events: none;
+      translate: 0 4px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    main:not(.reduce, .still-feedback) .dock-slot[data-hover=true],
+    main:not(.reduce, .still-feedback) .playback-bar[data-custom][data-mode] .bar-divider ~ * {
+      transition: opacity var(--disclosure-fade) var(--ease-out), translate var(--disclosure-time) var(--ease-out);
+    }
+  }
+}
+.playback-bar[data-persist][data-idle] .progress {opacity:0;pointer-events:none}
+.playback-bar .right {
+  grid-area: 1/3/3/4;
+  width: 100%;
+  gap: 6px;
+}
+.playback-bar:not(.sidecontrols) .bar-tools::before {
+  content: '';
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+  margin-inline: 8px;
+}
+.playback-bar .volume {
+  min-width: 0;
+}
+.playback-bar[data-mode='sidebar'] {
+  inset: auto;
+  border-radius: 9px;
+  grid-template-columns: 100%;
+  grid-template-rows: 24px 48px 34px;
+  gap: 8px;
+  padding: 7px 0;
+}
+.sidecontrols .dock-card {
+  display: none;
+}
+.sidecontrols .bar-glass {
+  opacity: 0;
+}
+.sidecontrols .progress {
+  grid-area: 1/1;
+}
+.sidecontrols .center {
+  grid-area: 2/1;
+  justify-content: space-between;
+  gap: 0;
+  padding-inline: 4px;
+}
+.sidecontrols .center .play {
+  width: 46px;
+  height: 46px;
+}
+.sidecontrols .right {
+  grid-area: 3/1;
+  /* 默认和自定义布局均沿用编辑器顺序，即使没有音质开关也不把余宽分配给某个按钮。 */
+  justify-content: space-between;
+  gap: 4px;
+}
+.sidecontrols .bar-tools {
+  gap: 4px;
+  flex: none;
+}
+.sidecontrols .rate-button:has(small) {
+  min-width: max-content;
+  padding-inline: 1px;
+  white-space: nowrap;
+}
+.sidecontrols .volume input {
+  display: block;
+  min-width: 36px;
+}
+.playback-bar .volume input {
+  max-width: 100%;
+}
+@container (max-width: 340px) {
+  .dock-card .now-actions {
+    gap: 4px;
+  }
+  .dock-card .now-actions .btn {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 1050px) {
+  .playback-bar:not(.sidecontrols) .bar-tools::before {
+    margin-inline: 5px;
+  }
+}
+@media (max-width: 980px) {
+  .playback-bar:not(.sidecontrols) {
+    padding-inline: 12px;
+    grid-template-columns: minmax(0, 1fr) 35% minmax(0, 1fr);
+  }
+  .playback-bar:not(.sidecontrols) :is(.right, .bar-tools) {
+    gap: 4px;
+  }
+  .playback-bar .dock-card {
+    gap: 5px;
+  }
+  .playback-bar .openSong {
+    gap: 8px;
+  }
+  .playback-bar .song strong {
+    font-size: 14px;
+  }
+  .playback-bar .center {
+    gap: 7px;
+  }
+  .playback-bar:not(.sidecontrols) .center .btn:not(.play) {
+    width: 31px;
+    height: 31px;
+  }
+}
+@media (max-width: 843px) {
+  .playback-bar:not(.sidecontrols) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 40px 39px 21px;
+    padding: 7px 15px 8px;
+  }
+  .playback-bar .dock-card {
+    grid-area: 1/1;
+    gap: 14px;
+  }
+  .playback-bar:not(.sidecontrols) .right {
+    grid-area: 1/2;
+  }
+  .playback-bar:not(.sidecontrols) .center {
+    grid-area: 2/1/3/3;
+    gap: 18px;
+  }
+  .playback-bar:not(.sidecontrols) .center .play {
+    width: 39px;
+    height: 39px;
+  }
+  .playback-bar:not(.sidecontrols) .progress {
+    grid-area: 3/1/4/3;
+  }
+  .playback-bar:not(.sidecontrols) .tip {
+    bottom: calc(100% + 7px + 40px + 39px + 4px + 8px);
+  }
+  .playback-bar .cover {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+  }
+  .playback-bar .song span {
+    margin-top: 0;
+  }
+  .playback-bar:not(.sidecontrols) .progress input {
+    height: 20px;
+  }
+  .library .content > .empty {
+    overflow-y: auto;
+    justify-content: safe center;
+  }
+}
+@media (max-height: 610px) {
+  .sidecontrols .center .play {
+    width: 40px;
+    height: 40px;
+  }
+  .bar-slot {
+    height: 120px;
+  }
+  .playback-bar[data-mode='sidebar'] {
+    grid-template-rows: 24px 42px 34px;
+    gap: 3px;
+  }
+}

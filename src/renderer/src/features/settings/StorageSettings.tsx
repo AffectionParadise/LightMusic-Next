@@ -27,7 +27,7 @@ import {
   type StorageReport
 } from '../../../../shared/storage'
 import type { Prefs } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { SegmentSetting } from '../../ui/Controls'
 import { Spinner } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'

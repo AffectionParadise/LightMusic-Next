@@ -1,4 +1,4 @@
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import { Choice } from '../../ui/Popups'
 
 type Props = {

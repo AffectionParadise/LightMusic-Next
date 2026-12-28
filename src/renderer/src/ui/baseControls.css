@@ -1,0 +1,230 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  /* 不改变省略宽度，为超出边界的字形留出绘制空间。此处使用普通长度，Chromium 会将 max() 解析为零。 */
+  --text-clip-margin: 0.2em;
+  font:
+    14px 'Segoe UI',
+    'Microsoft YaHei UI',
+    sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+/* 仅正文可选，控件、拖动表面和同步歌词禁止文本选取。 */
+.playlist-name h2,
+.playlist-caption,
+.playlist-owner,
+.playlist-owner button,
+.playlist-tags,
+.playlist-description p,
+.sidebar-motto > div:first-child,
+.tile > button :is(strong, small),
+.trackTitle strong,
+.track > span[data-tip],
+.track-credits,
+.track-credits .credit,
+.resource-song .song :is(strong, span, .credit),
+.lyric-excerpt,
+.photo-view header span {
+  user-select: text;
+  cursor: text;
+}
+:is(.playlist-owner button, .credit, .tile > button) :is(strong, small):hover,
+.playlist-owner button:hover,
+.credit:hover {
+  cursor: pointer;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  min-width: 0;
+}
+button,
+select,
+input[type='range'],
+input[type='checkbox'] {
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+button {
+  padding: 0;
+  /* 临时填色只跟随实际命中目标，避免快速扫过时多个按钮因淡化同时高亮。 */
+  transition: color 100ms ease-out;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+/* 默认悬停优先级低于组件状态和实心按钮配色。 */
+:where(html:not([data-list-keys])) button:enabled:where(:hover:not([aria-disabled='true'])) {
+  color: var(--accent);
+}
+button svg,
+.nav svg,
+.filter svg {
+  height: 19px;
+  width: 19px;
+  stroke-width: 1.8;
+  flex: none;
+}
+img {
+  object-fit: cover;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 28px;
+  letter-spacing: 0.3px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 15px;
+  color: var(--accent);
+  margin: 22px 0 8px;
+}
+small,
+.time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.row,
+.center,
+.end,
+header,
+footer,
+.filter,
+.transport,
+.right,
+.progress,
+.volume,
+.brand,
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.center {
+  justify-content: center;
+}
+.end {
+  justify-content: flex-end;
+}
+.muted,
+.song span,
+.count,
+.item small,
+.caption,
+.titles,
+.empty p {
+  color: var(--muted);
+}
+.on,
+.current strong,
+.current .number {
+  color: var(--accent);
+}
+.btn {
+  flex: none;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+/* 沙箱舞台可能直接接收移动事件，宿主仍保留上一个控件的原生悬停状态。 */
+:where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']),
+:where(html:not([data-list-keys])) .nav:enabled:hover,
+.context button:enabled:hover,
+:where(html:not([data-list-keys])) .link:enabled:hover {
+  background: var(--hover);
+}
+.control-icon {
+  display: inline-block;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+  transition: scale 140ms ease-out;
+}
+:where(html:not([data-list-keys], [data-stage-pointer])) .btn:hover:not(:disabled, [aria-disabled='true']) .control-icon {
+  scale: 1.06;
+}
+.btn:active:not(:disabled, [aria-disabled='true']) .control-icon {
+  scale: 0.93;
+}
+.btn.play {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.play .control-icon {
+  width: 100%;
+  height: 100%;
+}
+.center {
+  gap: 13px;
+}
+.center .control-icon:not(.play .control-icon) {
+  width: 21px;
+  height: 21px;
+}
+.divider {
+  height: 16px;
+  background: var(--line);
+  width: 1px;
+  margin: 0 8px;
+}
+.pill {
+  background: var(--hover);
+  border-radius: var(--field-radius, 11px);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 13px;
+  height: 36px;
+  white-space: nowrap;
+  flex: none;
+}
+.dialog .pill .control-icon,
+.theme-tools .control-icon,
+.track-info button .control-icon {
+  width: 16px;
+  height: 16px;
+}
+.pill svg {
+  width: 16px;
+  height: 16px;
+}
+.primary,
+.primary:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+:where(html:not([data-list-keys])) .primary:enabled:hover:not([aria-disabled='true']) {
+  box-shadow: 0 0 0 3px var(--selected);
+}
+[hidden] {
+  display: none !important;
+}

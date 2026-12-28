@@ -1,4 +1,4 @@
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import type { EffectProfile } from '../../../../shared/effectProfiles'
 import { nebbiaPreset } from '../../../../shared/nebbiaPresets'
 

@@ -1,6 +1,6 @@
 import { moveSeat, seatResponse } from '../../../../shared/listening'
 import type { Prefs } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { ChoiceSetting, SettingExplanation } from '../settings/SettingExplanation'
 import { Reveal } from '../../ui/Disclosure'
 import './seatMap.css'

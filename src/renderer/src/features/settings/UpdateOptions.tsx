@@ -1,6 +1,5 @@
-import { ListViewport } from '../../ui/ListViewport'
 import { Suspense, useEffect, useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { projectUrl, readReminder, type ReleaseEntry } from '../../../../shared/update'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ReleaseNotes } from '../../ui/DecisionDialog'
@@ -111,8 +110,7 @@ export function UpdateOptions({ s, set, send, en, busy }: Props) {
                     ))}
                   </select>
                 </label>
-                <ListViewport
-                  as="article" en={en}
+                <article
                   className="release-notes"
                   tabIndex={0}
                   key={item.version}
@@ -125,7 +123,7 @@ export function UpdateOptions({ s, set, send, en, busy }: Props) {
                       notes={item.notes || tr('此版本暂无说明。', 'No release notes.')}
                     />
                   </Suspense>
-                </ListViewport>
+                </article>
               </>
             ) : (
               <div className="update-tools">

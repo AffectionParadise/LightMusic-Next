@@ -1,0 +1,257 @@
+.library-wrap,
+.library,
+.content,
+.scroll,
+.jobs,
+.empty,
+.transport,
+.body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.library {
+  display: flex;
+  height: 100%;
+  padding: 8px 18px 0 12px;
+}
+aside {
+  flex: 0 0 clamp(165px, 17vw, 225px);
+  padding: 5px 12px 15px 2px;
+  overflow: auto;
+}
+.caption {
+  padding: 16px 12px 9px 16px;
+  font-size: 12px;
+  letter-spacing: 0.8px;
+}
+.library > aside .caption.row {
+  /* 标题行高度不变，为图标保留完整点击目标。 */
+  padding-block: 10px 3px;
+  gap: 0;
+  white-space: nowrap;
+}
+.caption .btn {
+  width: 34px;
+  height: 34px;
+}
+.nav {
+  width: 100%;
+  height: 43px;
+  justify-content: flex-start;
+  gap: 13px;
+  border-radius: 9px;
+  padding: 0 16px;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.nav small {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.nav.selected small {
+  color: inherit;
+}
+.playlist-nav span {
+  min-width: 0;
+  text-align: left;
+}
+.playlist-nav small {
+  padding-left: 2px;
+}
+.selected {
+  color: var(--accent);
+  background: var(--selected) !important;
+}
+.nav.selected {
+  font-weight: 600;
+}
+.content {
+  padding: 26px 24px 0 26px;
+  border-radius: 17px;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--base) 46%, transparent);
+  border: 1px solid var(--hover);
+}
+.heading {
+  padding: 0 6px 21px;
+  gap: 12px;
+}
+.count {
+  font-size: 15px;
+  align-self: flex-end;
+  margin-bottom: 5px;
+}
+.filter {
+  --reveal-gap: 9px;
+  width: clamp(140px, 22vw, 280px);
+  height: 35px;
+  padding: 0 12px;
+  color: var(--muted);
+}
+.filter input {
+  flex: 1;
+  color: var(--fg);
+  font-size: 13px;
+}
+.filter svg {
+  width: 16px;
+}
+.filter input::placeholder {
+  color: var(--muted);
+}
+.toolbar {
+  padding: 0 5px 12px;
+  flex-wrap: wrap;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding-bottom: 5vh;
+  gap: 10px;
+}
+.empty h2 {
+  font-size: 21px;
+  letter-spacing: 0.5px;
+}
+.empty p {
+  margin: 0 0 16px;
+}
+.discArt {
+  width: 140px;
+  height: 140px;
+  place-items: center;
+  display: grid;
+  margin-bottom: 18px;
+  position: relative;
+}
+.discArt:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 12px var(--hover),
+    inset 0 0 0 13px var(--hover);
+}
+.discArt div {
+  display: grid;
+  place-items: center;
+  width: 94px;
+  height: 94px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--accent) 8%, transparent 9% 19%, var(--accent) 20% 21%, transparent 22%),
+    repeating-radial-gradient(circle, #17203490 0 2px, #d3eeff22 2px 3px),
+    conic-gradient(from 195deg, #0c203c, var(--accent), #0b1830, #4d7b92, #161f36, var(--accent), #0c203c);
+  box-shadow: 0 10px 40px #0a14283d;
+  transform: rotate(-20deg);
+}
+.discArt svg {
+  width: 92%;
+  height: 92%;
+  stroke-width: 0.4;
+  color: #fff9;
+}
+.scroll,
+.jobs {
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+.job {
+  padding: 12px;
+  border-bottom: 1px solid var(--hover);
+}
+.job strong {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  max-width: 40%;
+}
+.job progress {
+  width: min(14vw, 160px);
+  accent-color: var(--accent);
+}
+.track {
+  display: grid;
+  grid-template-columns: 38px minmax(116px, 1.6fr) 1fr 1fr 30px var(--timing-width, 50px);
+  align-items: center;
+  gap: 13px;
+  padding: 0 10px;
+  position: absolute;
+  width: 100%;
+  font-size: 13px;
+}
+.titles {
+  position: static;
+  height: 38px;
+  font-size: 12px;
+}
+.titles span:first-child {
+  text-align: center;
+}
+.item {
+  border-radius: 9px;
+}
+/* 仅由行设置填色。队列单元格复用曲目布局，下次滚动时父行可能已绑定其他项。 */
+:is(.item[data-row], .resource-song, .queue-entry).current {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+:where(html:not([data-list-keys])) :is(.item[data-row], .resource-song, .queue-entry):hover {
+  background: var(--hover);
+}
+.trackTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.trackTitle img {
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+}
+.compact .trackTitle img {
+  width: 31px;
+  height: 31px;
+}
+.trackTitle div {
+  min-width: 0;
+}
+.trackTitle strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.number,
+.favorite {
+  height: 32px;
+  color: var(--muted);
+}
+.favorite svg,
+.favorite .control-icon,
+.number svg {
+  height: 16px;
+  width: 16px;
+}
+.heading > h1,
+.trackTitle strong,
+.item > span,
+.song > *,
+.nav span,
+.context button {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}

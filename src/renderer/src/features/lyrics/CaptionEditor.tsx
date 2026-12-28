@@ -2,7 +2,7 @@ import { Undo2 as ActionUndo2, LocateFixed as ActionLocateFixed, Check as Action
 import { Segments } from '../../ui/Controls'
 import { useEffect, useState, useMemo } from 'react'
 import type { SubtitleRow } from '../../../../shared/playbackTools'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { SpinnerField } from '../../ui/Inputs'
 import { ValidatedForm } from '../../ui/ValidatedForm'

@@ -1,7 +1,7 @@
 import { directoryKind } from '../../../../shared/directoryDownload'
 import { entityKey, type Entity } from '../../../../shared/model'
 import type { DirectoryRequest } from '../../../../shared/downloadCenter'
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { Choice, MenuButton, Submenu } from '../../ui/Popups'
 

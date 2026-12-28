@@ -1,0 +1,248 @@
+footer {
+  min-height: 98px;
+  flex: none;
+  justify-content: space-between;
+  padding: 8px 26px 10px;
+  gap: 12px;
+}
+.openSong {
+  width: 23%;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 13px;
+}
+.cover {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 9px;
+  box-shadow: 0 5px 14px #0003;
+}
+.song {
+  min-width: 0;
+  line-height: 1.5;
+}
+.song strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.song span {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.transport {
+  max-width: 510px;
+  flex-direction: column;
+  gap: 4px;
+}
+main.full {
+  --header-height: 40px;
+}
+.full header {
+  gap: 5px;
+}
+main.full > header[data-player-blur] {
+  background-color: color-mix(in srgb, var(--base) 32%, transparent);
+  backdrop-filter: blur(14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce) > header {
+    transition: opacity var(--disclosure-fade) var(--ease-out);
+  }
+  main.full:not(.reduce) > header {
+    transition: opacity var(--disclosure-fade) var(--ease-out), backdrop-filter var(--disclosure-time) var(--ease-out), background-color var(--disclosure-fade);
+  }
+}
+.full header .btn {
+  width: 32px;
+  height: 32px;
+}
+.full .divider {
+  background: currentColor;
+  opacity: 0.7;
+  height: 18px;
+}
+.cover {
+  position: relative;
+  z-index: 1;
+}
+.sidecontrols .row {
+  gap: 2px;
+}
+.sidecontrols .progress small,
+.sidecontrols .time {
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 52px;
+}
+.right {
+  width: 26%;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.volume {
+  gap: 4px;
+}
+.volume input {
+  width: clamp(55px, 7vw, 124px);
+}
+.progress {
+  width: 100%;
+  gap: 9px;
+  position: relative;
+}
+.progress input {
+  flex: 1;
+  min-width: 20px;
+}
+.progress small,
+.time {
+  min-width: 42px;
+  text-align: center;
+}
+.playpage {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex: 1;
+  min-height: 0;
+  padding: 0 5% 4vh;
+  gap: clamp(12px, 2.2vw, 42px);
+}
+.album {
+  --controls-width: min(30vw, 48vh, 100vh - 305px, 100%);
+  width: 31vw;
+  min-width: 300px;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+/* 固定歌词列，播放器跟随封面静止时的边界。 */
+main:not([data-immersive]) .album > :is(.cover, .album-meta, .bar-anchor) {
+  width: var(--controls-width);
+}
+main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
+  container: album-controls / inline-size;
+}
+/* 矮窗口预留六个工具和音量滑块的位置。 */
+@container album-controls (width < 264px) {
+  .album .album-meta .song strong {
+    font-size: 19px;
+  }
+  .album .album-meta .now-actions .btn {
+    width: 30px;
+    height: 30px;
+  }
+  .playback-bar.sidecontrols :is(.right, .volume, .bar-tools) {
+    gap: clamp(0px, (100cqi - 240px) / 6, 4px);
+  }
+  .playback-bar.sidecontrols .volume input {
+    min-width: 32px;
+  }
+  .sidecontrols .right .btn {
+    /* 数字倍速占常规按钮宽度，音量预留 36 像素。 */
+    --tool-size: clamp(24px, (100cqi - 70px) / 5, 34px);
+    width: var(--tool-size);
+    height: var(--tool-size);
+  }
+  .sidecontrols .right .quality-trigger .track-mark img {
+    max-width: min(28px, var(--tool-size));
+  }
+  .playback-bar.sidecontrols .center {
+    gap: 0;
+    padding-inline: 0;
+  }
+}
+@container album-controls (width < 300px) {
+  .playback-bar.sidecontrols .center:has(> :nth-child(7)) {
+    gap: 0;
+    padding-inline: 0;
+    & .btn:not(.play) {
+      --skip-size: clamp(24px, (100cqi - 46px) / 6, 34px);
+      width: var(--skip-size);
+      height: var(--skip-size);
+    }
+    & .btn.play {
+      --play-size: clamp(32px, 100cqi - 144px, 40px);
+      width: var(--play-size);
+      height: var(--play-size);
+    }
+  }
+}
+.album .cover {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 4.5%;
+  margin-bottom: 8px;
+  box-shadow: 0 6px 18px #0004;
+  transition: transform 0.12s ease-out;
+}
+.album-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.album .song {
+  flex: 1;
+  text-align: left;
+  max-width: 100%;
+}
+.album .song strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(19px, 1.88vw, 28px);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.album .song span {
+  font-size: clamp(13px, 1.16vw, 17px);
+}
+.sidecontrols {
+  width: 100%;
+}
+.sidecontrols .center {
+  margin: 11px auto;
+}
+.bars {
+  display: block;
+  width: 100%;
+  height: clamp(36px, calc(16vh - 64px), 76px);
+  color: var(--spectrum, var(--accent));
+  cursor: pointer;
+}
+.words,
+.no-lyrics,
+.video {
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.no-lyrics {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 20px;
+}
+.words {
+  container-type: size;
+}
+@media (min-width: 960px) and (min-height: 640px) {
+  /* 歌词加载或缺失时保持专辑和控件位置。 */
+  main:not([data-immersive]) .playpage:not(.stack, .cinema) .album {
+    --controls-width: min(28vw, 45vh, 100vh - 305px, 100%);
+    align-self: safe flex-end;
+    margin-block-end: clamp(0px, calc(38vh - 273px), 25vh);
+    gap: 8px;
+  }
+  main:not([data-immersive]) .playpage:not(.stack, .cinema) .album .bars {
+    height: clamp(36px, 5vh, 76px);
+  }
+}

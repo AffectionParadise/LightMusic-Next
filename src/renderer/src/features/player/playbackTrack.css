@@ -1,0 +1,195 @@
+.playback-bar .dock-card,
+.playback-bar .right,
+.bar-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.playback-bar .dock-card {
+  grid-area: 1/1/3/2;
+  container-type: inline-size;
+  max-width: 445px;
+  gap: clamp(8px, 1.4vw, 24px);
+}
+.playback-bar .openSong {
+  position: relative;
+  align-items: center;
+  width: auto;
+  display: flex;
+  flex: 0 1 auto;
+}
+.openSong .open-cover {
+  flex: none;
+}
+@property --mix-progress {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --beam-start {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffbd52;
+}
+@property --beam-end {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffbd52;
+}
+/* 解码只更新两个采样色。可听重叠期间按色相插值，避免中间发灰或突变。 */
+.playback-mix-cue {
+  --beam-start: var(--mix-from, var(--mix-to, #ffbd52));
+  --beam-end: var(--mix-to, var(--mix-from, #ffbd52));
+  transition: --beam-start 300ms ease-out, --beam-end 300ms ease-out;
+  color: color-mix(in oklch shorter hue, var(--beam-start), var(--beam-end) var(--mix-progress));
+  --beam-head: oklch(from currentColor .97 .045 h);
+  --beam-body: oklch(from currentColor .81 clamp(.12, c, .18) h);
+  --beam-tail: oklch(from currentColor .72 .16 calc(h - 32));
+  --beam-glow: oklch(from currentColor .75 .18 h / .84);
+  --beam-radius: 17px;
+  --beam-period: 3.2;
+  position: absolute;
+  inset: -6px -7px;
+  border-radius: var(--beam-radius);
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
+}
+.light .playback-mix-cue {
+  --beam-head: oklch(from currentColor .89 .1 h);
+  --beam-body: oklch(from currentColor .56 .19 h);
+  --beam-tail: oklch(from currentColor .51 .17 calc(h - 32));
+  --beam-glow: oklch(from currentColor .56 .18 h / .6);
+}
+.playback-mix-ring {
+  --beam-radius: 50%;
+  --beam-period: 4.4;
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  margin: auto;
+  width: 32vmin;
+  height: 32vmin;
+}
+@media (max-width: 980px) {
+  .playback-mix-card {
+    inset: -4px -3px -4px -6px;
+    --beam-radius: 13px;
+  }
+}
+.playback-mix-cue > svg {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  overflow: visible;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: var(--beam-light);
+  filter: drop-shadow(0 0 2px var(--beam-glow)) drop-shadow(0 0 6px var(--beam-glow));
+  --distance: calc(1000 * var(--beam-travel) / var(--beam-period));
+}
+/* 每圈一段虚线和一个间隙，移动中心前缘短而柔，尾迹较长，跨越路径接缝仍保持一致。 */
+.playback-mix-cue rect {
+  width: 100%;
+  height: 100%;
+  rx: calc(var(--beam-radius) - 1px);
+  ry: calc(var(--beam-radius) - 1px);
+  --dash: calc(var(--beam-length) * var(--span));
+  stroke-dasharray: var(--dash) calc(1000 - var(--dash));
+  stroke-dashoffset: calc(var(--dash) * .86 - var(--distance));
+}
+.playback-mix-ring rect {
+  rx: 50%;
+  ry: 50%;
+}
+.still-feedback .playback-mix-cue {
+  display: none;
+}
+@media (forced-colors: active) {
+  .playback-mix-cue {
+    outline: 2px solid Highlight;
+  }
+  .playback-mix-cue > svg {
+    display: none;
+  }
+}
+.openSong .open-cover::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+/* 外层省略把行内按钮视为整体，每个名称独占一列，保留短名称与分隔符间距。 */
+:is(.song > span, .browse-meta, .video-title span):has(> .credit) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  white-space: pre;
+}
+:is(.song, .browse-meta, .video-title) :is(.credit, .credit-label) {
+  position: relative;
+  display: block;
+  margin: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+:is(.song, .browse-meta, .video-title) .credit:is(:hover, :where([data-list-keys]) :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.song, .browse-meta, .video-title) .credit-divider {
+  display: inline;
+  margin: 0;
+}
+.openSong .cover {
+  object-fit: cover;
+  border-radius: 12px;
+}
+.now-actions {
+  flex: none;
+  gap: 5px;
+}
+.now-actions .btn:disabled {
+  opacity: 0.5;
+}
+.context:has(.track-download) {
+  min-width: 200px;
+  width: max-content;
+}
+.context .track-download[aria-busy='true'] {
+  position: relative;
+  color: var(--accent);
+  opacity: 1;
+}
+.track-download[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  left: 7.5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--downloaded, 25%), var(--line) 0);
+  mask: radial-gradient(transparent 59%, #000 63%);
+}
+main:not(.reduce) .track-download[data-indeterminate]::after {
+  animation: downloading 1s linear infinite;
+}
+@keyframes downloading {
+  to {
+    rotate: 1turn;
+  }
+}
+.album .now-actions {
+  gap: clamp(0px, 0.5vw - 4px, 6px);
+}
+.album .now-actions .btn {
+  width: clamp(30px, 3vw, 38px);
+  height: clamp(30px, 3vw, 38px);
+}

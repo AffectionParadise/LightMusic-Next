@@ -4,7 +4,7 @@ import { parseReadings, type ReadingMode } from '../../../../core/japanese'
 import { SettingExplanation } from './SettingExplanation'
 import { useId, useState, type ReactNode } from 'react'
 import { validProxy } from '../../../../shared/keys'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 type Part = Pick<Shared, 's' | 'set' | 'send' | 'en'>
 
 const readingLimit = 4096

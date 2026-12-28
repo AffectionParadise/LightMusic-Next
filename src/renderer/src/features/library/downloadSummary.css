@@ -1,0 +1,158 @@
+.dl-side {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+.dl-side-dot {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+}
+.dl-summary,
+.dl-summary-stat,
+.dl-quick,
+.dl-space,
+.dl-schedule,
+.dl-group,
+.dl-group button,
+.dl-search-tools,
+.dl-open,
+.dl-meter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.dl-summary {
+  margin: 0 6px 12px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 11%, transparent), var(--hover));
+  font-variant-numeric: tabular-nums;
+}
+.dl-meter {
+  height: 34px;
+  width: 34px;
+  flex: none;
+  position: relative;
+  color: var(--accent);
+  justify-content: center;
+}
+.dl-meter:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent) var(--portion),
+    color-mix(in srgb, var(--accent) 22%, transparent) 0
+  );
+  mask: radial-gradient(closest-side, transparent 80%, #000 84%);
+}
+.dl-summary-stat {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 14px;
+}
+.dl-summary-stat span,
+.dl-space,
+.dl-group span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dl-space[data-low='true'] {
+  color: var(--danger);
+}
+.dl-space {
+  margin-right: 14px;
+}
+.dl-quick {
+  gap: 2px;
+  flex: none;
+}
+.dl-quick .btn,
+.dl-search-tools > .btn {
+  width: 32px;
+  height: 32px;
+}
+.dl-quick .btn :is(svg, .control-icon),
+.dl-search-tools > .btn :is(svg, .control-icon) {
+  width: 17px;
+  height: 17px;
+}
+.dl-search-tools {
+  gap: 5px;
+}
+.dl-summary .btn.on,
+:where(html:not([data-list-keys])) .dl-open:hover,
+:where(html:not([data-list-keys])) .dl-group button:hover,
+:where(html:not([data-list-keys])) .dl-detail-actions .btn:hover {
+  color: var(--accent);
+}
+.dl-open {
+  max-width: 100%;
+  min-height: 26px;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.dl-open strong {
+  min-width: 0;
+}
+.dl-open svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted);
+  transition:
+    transform var(--disclosure-time) var(--ease-out),
+    color var(--disclosure-fade);
+}
+.dl-open[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+.dl-track .dl-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 8px;
+  padding: 0;
+}
+.dl-track[data-kind='video'] .dl-art {
+  width: 60px;
+  height: 36px;
+}
+.dl-art img,
+.dl-art .dl-play {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dl-track button.dl-art .dl-play {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  background: rgb(0 0 0/0.5);
+  color: white;
+  transition: opacity 0.18s;
+}
+:where(html:not([data-list-keys])) .dl-track button.dl-art:hover .dl-play,
+:where(html[data-list-keys]) .dl-track button.dl-art:focus-visible .dl-play {
+  opacity: 1;
+}
+:where(html:not([data-list-keys])) .dl-track button.dl-art:hover > svg,
+:where(html[data-list-keys]) .dl-track button.dl-art:focus-visible > svg {
+  visibility: hidden;
+}

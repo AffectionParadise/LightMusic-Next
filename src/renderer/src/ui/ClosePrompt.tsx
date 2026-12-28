@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PanelBottomClose, PictureInPicture2, Power } from 'lucide-react'
 import { DecisionDialog } from './DecisionDialog'
-import type { Shared } from '../App'
+import type { Shared } from '../lib/appContract'
 import './closePrompt.css'
 
 export function ClosePrompt({

@@ -7,8 +7,11 @@ export const accountItemLimit = 1500
 export const kugouMemberCooldownMs = 60000
 export type MemberRestriction = { code: 20028 | 34139; retryAt: number }
 export class KugouMemberError extends Error {
-  constructor(readonly restriction: MemberRestriction) {
+  readonly restriction: MemberRestriction
+
+  constructor(restriction: MemberRestriction) {
     super('listRestricted')
+    this.restriction = restriction
   }
 }
 export function memberRestrictionMessage(en: boolean, restriction?: MemberRestriction) {

@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Clock, State } from '../../../../shared/model'
 import { currentLine } from '../../../../core/lyrics'
 import { MiniLines } from './MiniLines'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Progress } from '../../ui/Progress'
 
 // 只有进度控件和当前歌词依赖时钟，每个迷你渲染器仅订阅一次，与抽屉和队列无关。

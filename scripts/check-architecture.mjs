@@ -104,6 +104,11 @@ export function inspectArchitecture(files) {
       if (!id.startsWith('.')) continue
       const path = posix.join(posix.dirname(file), id.split(/[?#]/, 1)[0])
       const target = path.split('/')[0]
+      // 应用外壳负责装配功能。共享控件和订阅即使只用类型，也不能要求某个页面存在。
+      if (/^renderer\/src\/(?:features|lib|ui)\//.test(file) && /^renderer\/src\/App(?:\.[cm]?[jt]sx?)?$/.test(path))
+        issue('渲染模块不能引用应用入口')
+      if (/^renderer\/src\/(?:lib|ui)\//.test(file) && path.startsWith('renderer/src/features/'))
+        issue('渲染基础模块不能引用功能页面')
       if (Object.hasOwn(allowed, target) && target !== layer &&
           !allowed[layer].includes(target) && !(type && layer === 'shared' && target === 'core')) {
         issue('不允许的跨层依赖')

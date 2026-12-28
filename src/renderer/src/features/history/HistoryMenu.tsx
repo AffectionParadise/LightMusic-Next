@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { iconHint } from '../../ui/Tooltip'
 import { PlaylistChoices } from '../../ui/PlaylistChoices'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'

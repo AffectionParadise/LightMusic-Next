@@ -19,7 +19,7 @@ import {
   type SourceProbe,
   type AudioLevel
 } from '../../../../shared/quality'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { SourceBadge, QualityBadge, sourceIcon } from './TrackBadges'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './sourcePicker.css'

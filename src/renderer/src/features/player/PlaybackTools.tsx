@@ -28,7 +28,7 @@ import { helpTip } from '../settings/settingHelp'
 import { CaptionSettings } from './CaptionSettings'
 import { ToolHeading } from './ToolHeading'
 import { Btn } from '../../ui/Btn'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { useDialogFocus } from '../../ui/Popups'
 import './playbackTools.css'
 

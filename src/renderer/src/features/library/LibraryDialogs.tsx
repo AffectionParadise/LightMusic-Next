@@ -13,7 +13,7 @@ import {
 import { active, duration, type Track } from '../../../../shared/model'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import { Icon } from '../../ui/Controls'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import './libraryDialogs.css'
 
 export type GuidePage = 'local' | 'search' | 'lyrics'

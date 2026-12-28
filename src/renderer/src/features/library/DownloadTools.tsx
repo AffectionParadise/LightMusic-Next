@@ -30,7 +30,7 @@ import { acceptsJob, canMatchDownload, describeBytes } from '../../../../shared/
 import type { Job } from '../../../../shared/model'
 import { audioLevels, qualityName, type AudioLevel } from '../../../../shared/quality'
 import { Btn } from '../../ui/Btn'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { TimeField } from '../../ui/Inputs'
 import { DatePicker } from '../annual/DatePicker'

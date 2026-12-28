@@ -1,0 +1,281 @@
+.param input,
+.pattern {
+  width: 28%;
+  padding: 7px 11px;
+  color: inherit;
+  min-width: 0;
+}
+.param {
+  padding: 4px 0;
+}
+.still-lists .library :is(.track, .playlist-nav, .playlist-cover, .catalogue-scroll, .entity-detail),
+.still-lists .library :is(.track, .playlist-nav, .catalogue-scroll, .entity-detail) * {
+  transition-duration: 0s !important;
+}
+.categories {
+  max-height: 85px;
+  overflow: auto;
+}
+.settings .dialog {
+  width: min(790px, 94vw);
+  height: min(650px, 90vh);
+}
+.settings .body {
+  overflow: hidden;
+  display: flex;
+  padding: 0;
+}
+.pref-grid {
+  display: grid;
+  grid-template-columns: 153px minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+  width: 100%;
+  padding: 10px 0;
+}
+.pref-grid nav,
+.pref-page {
+  overflow: auto;
+  min-height: 0;
+  padding-right: 9px;
+}
+.pref-grid nav {
+  border-right: 1px solid var(--line);
+}
+.pref-grid nav button {
+  display: block;
+  text-align: left;
+  border-radius: 9px;
+  width: 100%;
+  padding: 9px 15px;
+  margin-bottom: 2px;
+}
+.pref-grid nav button.chosen,
+:where(html:not([data-list-keys])) .pref-grid nav button:enabled:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+.pref-grid h3 {
+  margin: 0 0 14px;
+}
+.pref-page .row {
+  flex-wrap: wrap;
+}
+.pref-page .pattern {
+  width: 55%;
+}
+.dialog {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.picture-preview {
+  isolation: isolate;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--base);
+  padding: 16px 18px;
+  margin: 12px 0;
+  display: grid;
+  gap: 4px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.picture-preview span {
+  font-size: 12px;
+  opacity: 0.78;
+}
+.picture-preview strong {
+  font-size: 22px;
+}
+.picture-recipes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.picture-recipes button {
+  min-height: 36px;
+  font-size: 13px;
+}
+.picture-recipes button::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--swatch, var(--accent));
+  box-shadow: inset 0 0 0 1px #ffffff35;
+}
+.preset-0 {
+  --swatch: linear-gradient(150deg, #98c8f2 47%, #5ca599 48%);
+}
+.preset-1 {
+  --swatch: linear-gradient(140deg, #fff, #97a8db);
+}
+.preset-2 {
+  --swatch: linear-gradient(120deg, #6952ce, #eca0d9, #4bc4f9);
+}
+.preset-3 {
+  --swatch: linear-gradient(40deg, #121139, #21b5ad, #0a1c49);
+}
+.preset-4 {
+  --swatch: linear-gradient(145deg, #f6786a, #ffdfa0);
+}
+.preset-5 {
+  --swatch: radial-gradient(circle, #ff8262 28%, #171720 30%, #64718b 60%, #111222);
+}
+.preset-6 {
+  --swatch: radial-gradient(at 30% 35%, #dfbaff, #9057bb, #242f75);
+}
+.picture-settings {
+  margin: 12px 0;
+}
+.picture-settings summary {
+  font-weight: 600;
+}
+main.system-material,
+.material-sample::after {
+  background-color: color-mix(in srgb, var(--base) var(--material-tint), transparent);
+}
+@media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  main.system-material:not(.reduce, .still-feedback, .player-transparent),
+  main:not(.reduce, .still-feedback) .material-sample::after {
+    transition: background-color var(--disclosure-fade) var(--ease-out);
+  }
+}
+main.player-transparent {
+  background: transparent;
+}
+main.player-transparent :is(.song, .titles, .lyrics, header) {
+  text-shadow: 0 1px 4px color-mix(in srgb, var(--base) 80%, transparent);
+}
+.material-sample {
+  position: relative;
+  flex: 0 0 clamp(72px, 18%, 112px);
+  height: 36px;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse at 12% 120%, var(--accent), transparent 88%),
+    linear-gradient(115deg, var(--base), var(--muted));
+}
+.material-sample::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.material-note {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 2px 12px;
+}
+.material-note small {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.material-note .pill {
+  flex: none;
+  height: 32px;
+  padding-inline: 10px;
+  margin-inline-start: auto;
+}
+.material-note small > :last-child {
+  display: none;
+}
+@container preference (width < 420px) {
+  .material-note {
+    flex-wrap: wrap;
+  }
+  .material-note small {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .material-sample {
+    flex: 1;
+    height: 32px;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  main.system-material:not(.player-transparent) {
+    background-color: var(--base);
+  }
+  .material-note small > :first-child,
+  .material-sample {
+    display: none;
+  }
+  .material-note small > :last-child {
+    display: inline;
+  }
+}
+@media (forced-colors: active) {
+  main.system-material:not(.player-transparent) {
+    background-color: Canvas;
+  }
+}
+.style-tools {
+  position: sticky;
+  top: 0;
+  border-radius: 14px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--panel) 48%, transparent);
+  backdrop-filter: blur(28px);
+  margin-bottom: 8px;
+  z-index: 1;
+}
+.style-tools .pattern {
+  flex: 1;
+}
+.styles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.style-item {
+  display: flex;
+  align-items: stretch;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--hover);
+}
+.style-item button {
+  background: transparent;
+  border-radius: 0;
+  padding: 10px 6px;
+}
+.style-item button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.style-item.selected {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+:where(html:not([data-list-keys])) .style-item button:enabled:hover {
+  background: var(--hover);
+}
+.style-star {
+  color: var(--muted);
+}
+.style-star[aria-pressed='true'] {
+  color: var(--accent);
+}
+.corners-small :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
+  border-radius: 4px;
+}
+.corners-large :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
+  border-radius: 22px;
+}
+.mini .grow {
+  min-width: 0;
+  overflow: hidden;
+}
+.mini .grow input {
+  width: 100%;
+  -webkit-app-region: no-drag;
+}

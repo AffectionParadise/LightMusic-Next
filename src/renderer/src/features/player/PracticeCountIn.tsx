@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SpinnerField } from '../../ui/Inputs'
 import { ChoiceSetting, SettingExplanation } from '../settings/SettingExplanation'
 import { ToolHeading } from './ToolHeading'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { active } from '../../../../shared/model'
 
 export function PracticeCountIn({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>) {

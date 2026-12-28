@@ -1,7 +1,7 @@
 import { usePreviewExit } from '../../lib/Interactions'
 import { useEffect, useRef, useState } from 'react'
 import { active } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import './songCard.css'
 
 export function SongCard({

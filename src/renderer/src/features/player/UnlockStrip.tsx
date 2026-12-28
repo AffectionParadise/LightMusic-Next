@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { unlockStrip } from '../../../../shared/desktop'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Btn } from '../../ui/Btn'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'

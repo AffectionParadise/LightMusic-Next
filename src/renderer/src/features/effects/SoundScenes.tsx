@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { AudioLines, Check, LayoutGrid, Sparkles, SlidersHorizontal } from 'lucide-react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { sceneIcons } from './sceneIcons'

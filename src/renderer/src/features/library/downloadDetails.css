@@ -1,0 +1,174 @@
+.dl-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 34px;
+  margin-inline: -4px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dl-grip svg {
+  pointer-events: none;
+}
+.dl-slot:not([data-movable]) .dl-grip {
+  visibility: hidden;
+}
+.jobs[data-moving] {
+  cursor: grabbing;
+  user-select: none;
+}
+.dl-slot[data-over='after'] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.dl-slot[data-over='true'] {
+  box-shadow: inset 0 2px var(--accent);
+}
+.dl-group {
+  margin: 3px 5px;
+  justify-content: space-between;
+  background: var(--hover);
+  border-radius: 9px;
+  padding: 3px 8px;
+}
+.dl-group button {
+  min-width: 0;
+  padding-inline: 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  height: 27px;
+}
+.dl-group button:last-child {
+  flex: none;
+}
+.dl-group > button[aria-expanded] > svg {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.dl-group > button[aria-expanded='true'] > svg {
+  rotate: 90deg;
+}
+.dl-group b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dl-group span,
+.dl-group svg {
+  flex: none;
+}
+:where(html:not([data-list-keys])) .dl-group button:enabled:hover {
+  background: var(--hover);
+}
+.dl-group :is(svg, .control-icon) {
+  width: 15px;
+  height: 15px;
+}
+/* 即使卡片占满视口也保持键盘触发按钮可见。 */
+.dl-slot:has(.dl-open:focus-visible) .dl-detail-reveal {
+  scroll-margin-block-start: var(--job-height);
+}
+.dl-detail {
+  padding: 12px 15px;
+  background: var(--hover);
+  border-radius: 12px;
+  margin: var(--detail-gap) 8px calc(var(--detail-gap) - var(--row-gap)) 42px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12px;
+}
+.dl-detail dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 9px 18px;
+  margin: 0 0 9px;
+}
+.dl-detail dl div {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+.dl-detail dt {
+  color: var(--muted);
+  flex: none;
+}
+.dl-detail dd {
+  margin: 0;
+  user-select: text;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.popup-menu, .menu-exit).dl-folders {
+  width: max-content;
+  min-width: min(232px, calc(100vw - 16px));
+}
+.btn.dl-folder {
+  width: auto;
+  padding-inline: 12px;
+  gap: 6px;
+  border-radius: 18px;
+}
+.btn.dl-folder svg:last-child {
+  width: 14px;
+}
+.dl-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dl-detail-actions .btn > :is(svg, .control-icon) {
+  width: 15px;
+  height: 15px;
+}
+.dl-detail-actions .btn {
+  width: auto;
+  height: 30px;
+  font-size: 12px;
+  padding: 0 9px;
+  gap: 7px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+.dl-schedule {
+  margin: 0 6px 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.dl-schedule button {
+  color: inherit;
+  background: var(--hover);
+  border-radius: 10px;
+  height: 34px;
+  font: inherit;
+  padding-inline: 8px;
+}
+.dl-schedule button[type='submit'] {
+  color: var(--accent);
+}
+.dl-schedule button:disabled {
+  opacity: 0.45;
+}
+.download-center[data-compact='true'] .dl-slot {
+  --job-height: 52px;
+  --detail-gap: 10px;
+}
+.download-center[data-compact='true'] .dl-art {
+  height: 32px;
+  width: 32px;
+}
+.download-center[data-compact='true'] .dl-meta {
+  margin-top: 0;
+}
+.download-center[data-compact='true'] .job-status {
+  line-height: 1.2;
+}
+.download-center[data-compact='true'] .job-status progress {
+  margin: 2px 0;
+}
+.dl-menu.popup-menu {
+  max-height: min(545px, calc(100vh - 28px));
+  overflow: auto;
+}
+.dl-menu .submenu-anchor button {
+  width: 100%;
+}

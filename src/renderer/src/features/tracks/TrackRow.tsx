@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { duration, type Prefs, type Track } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { menuTrigger } from '../../ui/useItemMenu'
 import fallback from '../../../../../resources/icon/brand/cover.svg'

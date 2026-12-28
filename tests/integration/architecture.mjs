@@ -50,3 +50,24 @@ test('检查直接和间接引入的系统能力以及有启动副作用的后�
   assert.match(errors.join('\n'), /renderer\/ui\.ts → core\/mapping\.ts → core\/fileInfo\.ts → node:fs/)
   assert.match(errors.join('\n'), /后台任务入口/)
 })
+
+test('禁止基础控件和窗口订阅反向依赖特定页面或应用入口', () => {
+  const errors = inspect({
+    'renderer/src/ui/Toggle.tsx': "import type { Send } from '../App'",
+    'renderer/src/lib/window.ts': "import('../features/mini/timeline')",
+    'renderer/src/features/music/Page.tsx': "export type { Shared } from '../ui/../../App.tsx'",
+    'renderer/src/ui/Widget.tsx': "import type { Shared } from '../lib/appContract'",
+    'renderer/src/App.tsx': "import './features/music/Page'"
+  })
+  assert.equal(errors.length, 3)
+  assert.equal(errors.filter(error => error.includes('应用入口')).length, 2)
+  assert.equal(errors.filter(error => error.includes('功能页面')).length, 1)
+})
+
+test('Node 直接加载账号契约，保留受限原因和冷却时间', async () => {
+  const { KugouMemberError } = await import('../../src/shared/sourceAccounts.ts')
+  const reason = { code: 20028, retryAt: 1000 }
+  const error = new KugouMemberError(reason)
+  assert.equal(error.message, 'listRestricted')
+  assert.equal(error.restriction, reason)
+})

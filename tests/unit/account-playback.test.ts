@@ -77,6 +77,33 @@ async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[])
   return { act, accept, write, page, play, resources }
 }
 
+it('rejects a mixed-source page before registering cards or looking up metadata', async () => {
+  const foreign = remoteTrack('QQ', 'id', 'Other account', '', '', 0)[0]
+  const enrich = vi.fn(async () => {})
+  const { page, resources } = await fixture(async () => ({
+    items: [{ title: 'Album', entity: { kind: 'albumId', id: '12' } }, track(1), { song: foreign }],
+    more: false
+  }), enrich)
+  const result = await page('daily')
+  expect(result.error).toBe('changed')
+  expect(result.page).toBeUndefined()
+  expect(resources).toEqual([])
+  expect(enrich).not.toHaveBeenCalled()
+})
+
+it('rechecks the source after asynchronous enrichment and retains the previous session handles', async () => {
+  let stale = false
+  const { page, play, accept } = await fixture(
+    async () => ({ items: [track(1)], more: false }),
+    async ([item]) => { if (stale) item.source = 'QQ' }
+  )
+  const first = await page('daily')
+  stale = true
+  expect((await page('daily')).error).toBe('changed')
+  expect((await play([first.page!.items[0].key])).error).toBeUndefined()
+  expect(accept).toHaveBeenCalledOnce()
+})
+
 it('resolves a video uploader without playing and queues the selected video only on play', async () => {
   const clips = ['a', 'b'].map((id) => {
     const [song] = remoteTrack('NC', id.repeat(32), 'Clip ' + id, 'Creator', 'MV', 30, true)

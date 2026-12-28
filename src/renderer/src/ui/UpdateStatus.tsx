@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, Info } from 'lucide-react'
 import type { State } from '../../../shared/model'
 import { describeBytes } from '../../../shared/download'
-import type { Send } from '../App'
+import type { Send } from '../lib/appContract'
 import { BusyIcon } from './BusyIcon'
 import './updateStatus.css'
 

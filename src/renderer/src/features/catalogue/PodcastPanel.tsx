@@ -22,7 +22,7 @@ import {
   SearchX,
   Settings2
 } from 'lucide-react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { active, timestamp } from '../../../../shared/model'

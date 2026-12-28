@@ -8,7 +8,7 @@ import { Icon } from '../../ui/Controls'
 import type { Guide } from './useQuickStart'
 import './quickStart.css'
 import { WallChoice } from '../player/WallIndex'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 
 type Props = { s: State; en: boolean; guide: Guide }
 const translate = (en: boolean) => (zh: string, english: string) => (en ? english : zh)

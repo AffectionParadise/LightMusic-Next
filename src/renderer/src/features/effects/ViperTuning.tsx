@@ -17,7 +17,7 @@ import {
   viperDefaults,
   viperLimits
 } from '../../../../shared/viper'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Slider } from '../../ui/Inputs'
 import { MenuButton } from '../../ui/Popups'
 import { SettingExplanation } from '../settings/SettingExplanation'

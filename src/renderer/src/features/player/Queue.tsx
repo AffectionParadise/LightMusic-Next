@@ -1,53 +1,38 @@
 import { ListViewport } from '../../ui/ListViewport'
 import type { ListControls } from '../../ui/listControls'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
-import { timerLabel } from '../../../../core/sleepClock'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, listPrimary } from '../../ui/listKeys'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
-import {
-  useLayoutEffect,
-  useSyncExternalStore,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type Ref,
-  type MouseEvent,
-  type KeyboardEvent
-} from 'react'
-import { rowsFor } from './queueRows'
+import { useLayoutEffect, useImperativeHandle, useRef, useState, type Ref, type MouseEvent, type KeyboardEvent } from 'react'
 import { useQueueWindow } from './queueWindow'
-import { Check, ChevronDown, Filter } from 'lucide-react'
+import { ChevronDown, Filter } from 'lucide-react'
 import type { VisitCredit } from '../../../../shared/trackCredits'
-import { CreditChoices, TrackLinks } from '../tracks/TrackLinks'
-import { active, duration, type Track } from '../../../../shared/model'
-import { sourceName } from '../../../../shared/catalogue'
+import { TrackLinks } from '../tracks/TrackLinks'
+import { active, type Track } from '../../../../shared/model'
 import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
-import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn } from '../../ui/Btn'
-import type { Shared } from '../../App'
-import { DownloadAll } from '../tracks/DownloadAll'
-import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
+import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
-import { type MenuAnchor, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
-import { askUser } from '../../ui/DecisionDialog'
+import { type MenuAnchor, useDialogFocus } from '../../ui/Popups'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
 import { QueueNow } from './QueueNow'
 import './queue.css'
+import { useQueueResults, type Tab, type QueueReview } from './useQueueResults'
+import { QueueMenu, type MenuState, queueModeLabels } from './QueueMenu'
+import { modes as modeIcon } from '../commands/playerCommands'
 
-type Tab = 'plan' | 'all' | 'played'
 type Action = QueueCommand['action']
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { details: VisitCredit }
 export type QueueContext = {
   tab: Tab
-  review?: 'source' | 'versions' | 'issues'
+  review?: QueueReview
   query: string
   filter: boolean
   selected: string[]
@@ -124,11 +109,7 @@ type BoardProps = Props & {
   onJot?: (ids: string[]) => void
   comments?: (t: Track) => void
 }
-const toKeys = (values: string[]) => Array.from(new Set(values))
 const groupHeight = 24
-const modes = ['单曲播放', '单曲循环', '顺序播放', '列表循环', '随机播放']
-const english = ['Play once', 'Repeat one', 'In order', 'Repeat all', 'Shuffle']
-const modeIcon = ['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const
 
 function highlight(text: string, value: string) {
   const part = value
@@ -161,7 +142,7 @@ export function QueueBoard({
 }: BoardProps) {
   const full = !expand
   const cn = (a: string, b: string) => (en ? b : a)
-  const { queue, tracks, current, prefs, queueView: view } = s
+  const { current, prefs, queueView: view } = s
   const mode = prefs.mode,
     video = !!active(s)?.video,
     single = mode === 100 || mode === 101
@@ -187,12 +168,7 @@ export function QueueBoard({
   useRecord('filter', memoryKey, filter ? '1' : '')
   const [cursor, setCursor] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
     [chosen, select] = useState<string[]>(initial?.selected ?? [])
-  const [menu, popup] = useState<{
-    anchor: MenuAnchor
-    key?: string
-    batch?: boolean
-    type: 'row' | 'edit' | 'mode' | 'saved'
-  }>()
+  const [menu, popup] = useState<MenuState>()
   const [naming, namePanel] = useState(false),
     [name, text] = useState('')
   const [drop, over] = useState<{ key: string; after: boolean }>(),
@@ -205,122 +181,15 @@ export function QueueBoard({
   }, [view?.version, tab, review, filter, query])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const { all, byKey, totals, subscribe, read, matchText } = rowsFor(s)
-  const stats = useSyncExternalStore(subscribe, read)
-  const { dup, hasPlays } = stats ?? { dup: 0, hasPlays: false }
-  const pins = useMemo(() => new Set(view?.pins), [view?.pins])
-  const tails = useMemo(() => new Set(view?.tail), [view?.tail])
-  const bad = useMemo(() => new Set([...(stats?.missing ?? []), ...(view?.failed ?? [])]), [stats, view?.failed])
-  const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
-  const played = useMemo(
-    () => toKeys((view?.played ?? []).slice().reverse()).filter((k) => byKey.has(k)),
-    [view?.played, byKey]
-  )
-  const upcoming = useMemo(() => {
-    if (video) return all.slice(all.indexOf(current) + 1).filter((k) => byKey.get(k)?.track?.video)
-    return view?.upcoming ?? all.filter((k) => k !== current)
-  }, [video, view?.upcoming, all, current, byKey])
-  // 仅按需分组，同名不同版本保留原始位置键，预览不合并录音。
-  const reviewRows = useMemo(() => {
-    if (!review) return
-    const grouped = new Map<string, { label: string; keys: string[]; ids: Set<string> }>()
-    const labels = new Map<string, string>()
-    for (const { key, id } of queue) {
-      const track = tracks[id]
-      if (!track || (review === 'issues' && !bad.has(key))) continue
-      const title = track.title
-        .normalize('NFKC')
-        .replace(
-          /\s*[(（](?:live|remix|现场|伴奏|翻唱|重制|录音室|演唱会|demo|acoustic)[^()]*[)）]\s*$/iu,
-          ''
-        )
-        .trim()
-      const label =
-        review === 'versions'
-          ? title
-          : track.source
-            ? sourceName(track.source)
-            : cn('本地音乐', 'Local music')
-      const code = label.toLocaleLowerCase().replace(/\s+/g, ' ')
-      const group = grouped.get(code) ?? { label, keys: [] as string[], ids: new Set<string>() }
-      group.keys.push(key)
-      group.ids.add(id)
-      grouped.set(code, group)
-    }
-    for (const group of grouped.values()) {
-      if (review === 'versions' && group.ids.size < 2) continue
-      for (const key of group.keys) labels.set(key, group.label)
-    }
-    return { labels, keys: Array.from(labels.keys()) }
-  }, [review, queue, tracks, en, bad])
-  const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
-  // 输入法组词期间沿用已提交查询。
-  const needle = query.trim(),
-    parsed = useMemo(() => parseQueue(query), [query])
-  const matches = useMemo(() => {
-    if (!needle || parsed.invalid || parsed.action) return []
-    const match = queueMatcher(parsed)
-    if (/^#\d+$/.test(parsed.query)) {
-      const key = all[Number(parsed.query.slice(1)) - 1]
-      const row = byKey.get(key, Number(parsed.query.slice(1)) - 1)
-      return row?.track && match(row.track, row.i) && (base === all || base.includes(key)) ? [key] : []
-    }
-    if (!parsed.artist && !parsed.album && parsed.query) return matchText(base, parsed.query)
-    return base.filter((k) => {
-      const row = byKey.get(k)
-      return row?.track && match(row.track, row.i)
-    })
-  }, [all, byKey, base, parsed, needle, matchText])
-  const hits = useMemo(() => new Set(matches), [matches])
-  const keys = filter && needle ? matches : base
-  const groupAt = useMemo(() => {
-    const headings = new Map<number, string>()
-    if (!reviewRows && (tab !== 'plan' || video)) return headings
-    const label = (k: string) =>
-      reviewRows
-        ? reviewRows.labels.get(k)!
-        : pins.has(k)
-          ? cn('手动点播', 'Requests')
-          : tails.has(k)
-            ? cn('队尾', 'End of queue')
-            : mode === 104
-              ? prefs.shuffleRoundNoRepeat
-                ? cn('本轮随机', 'This shuffle round')
-                : cn('本次抽取', 'Next draw')
-              : cn('按队列顺序', 'In order')
-    if (!reviewRows && !pins.size && !tails.size && keys.length) {
-      headings.set(0, label(keys[0]) + ' · ' + keys.length)
-      return headings
-    }
-    for (let i = 0; i < keys.length;) {
-      const start = i,
-        group = label(keys[i])
-      do {
-        i++
-      } while (i < keys.length && label(keys[i]) === group)
-      headings.set(start, group + ' · ' + (i - start))
-    }
-    return headings
-  }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video, reviewRows])
+  const results = useQueueResults({ s, en, tab, review, query, filter, chosen, cursor })
+  const {
+    all, byKey, hasPlays, pins, tails, bad, liked, upcoming, base, needle,
+    matches, hits, keys, groupAt, picked, allPicked, selected, selectedIds,
+    index, hit, isSearching, randomOpen, stop, loop, heard, strategy, next, nextKey, time, other
+  } = results
   const v = useQueueWindow(list, keys.length, size, groupAt, groupHeight)
   const exists = byKey
-  // 全选已持有不可变的可见顺序快照，保留该快照以免后续筛选或插入悄然选中新行。
-  const allPicked = chosen === keys
-  const picked = useMemo(() => allPicked
-    ? { size: chosen.length, has: (key: string) => chosen.includes(key) }
-    : new Set(chosen.filter((k) => exists.has(k))), [allPicked, chosen, exists])
-  const selected = useMemo(() => allPicked ? keys :
-    picked.size ? keys.filter((k) => picked.has(k)) : [], [allPicked, keys, picked])
-  const selectedIds = () => selected.map((k) => byKey.get(k)!.track.id)
-  const index = useMemo(() => keys.indexOf(cursor), [keys, cursor])
   const indexBefore = useRef(0)
-  const hit = matches.indexOf(cursor)
-  const isSearching = !!needle
-  const [known, unknown] = useMemo(
-    () => stats || (selected.length && selected.length < 4096) ? totals(selected.length ? selected : base) : [0, 0],
-    [base, totals, selected, stats]
-  )
-  const randomOpen = mode === 104 && !prefs.shuffleRoundNoRepeat && !video
   const edit = (action: Action, keys?: string[], extra?: Partial<QueueCommand>) => {
     send({ type: 'queueEdit', action, version: view?.version, keys, ...extra })
   }
@@ -502,24 +371,6 @@ export function QueueBoard({
     else if (!batch) point(k)
     popup({ type: 'row', key: k, anchor: at, batch })
   }
-  const menuTrack = menu?.key ? byKey.get(menu.key)?.track : undefined
-  const group = menu?.key && picked.has(menu.key) ? selected : menu?.key ? [menu.key] : selected
-  const ids = useMemo(() => menu?.type === 'row'
-    ? group.map((k) => byKey.get(k)?.track?.id).filter((id): id is string => !!id)
-    : [], [menu?.type, group, byKey])
-  const allLiked = menu?.type === 'row' && ids.length > 0 && ids.every((id) => liked.has(id))
-  async function confirmClear() {
-    const result = await askUser({
-      kind: 'remove',
-      title: cn('停止播放并清空队列？', 'Stop and clear the queue?'),
-      description: cn(
-        '将移出 ' + all.length + ' 项，保留音乐文件。撤销会恢复至暂停状态。',
-        'Remove ' + all.length + ' entries. Files are kept. Undo restores paused playback.'
-      ),
-      confirm: cn('停止并清空', 'Stop and clear')
-    })
-    if (result === 'confirm') edit('clear')
-  }
   function closeNaming() {
     namePanel(false)
     root.current?.querySelector<HTMLButtonElement>('.qb-manage')?.focus({ preventScroll: true })
@@ -593,43 +444,6 @@ export function QueueBoard({
     ['all', cn('全部', 'All')],
     ['played', cn('已播', 'Played')]
   ]
-  const stop = s.tools?.remainingTracks === 1
-  const loop = s.tools?.a != null && s.tools.b != null
-  const heard = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const key of view?.played ?? []) counts.set(key, (counts.get(key) ?? 0) + 1)
-    return counts
-  }, [view?.played])
-  const strategy = loop
-    ? cn('A–B 循环中', 'A–B loop')
-    : s.tools?.sleepId
-      ? timerLabel(s.tools, en, Date.now(), true) + (s.tools.quitAfter ? cn(' · 退出轻音', ' · Quit') : '')
-      : video
-        ? ({
-            next: cn('连续观看', 'Play next video'),
-            repeat: cn('视频循环', 'Repeat video'),
-            stop: cn('播完停止', 'Stop after video')
-          }[prefs.videoMode] ?? '')
-        : view?.retire
-          ? cn('播完移出', 'Remove after playing')
-          : view?.once
-            ? cn('本次接着播', 'Continue once')
-            : mode === 100
-              ? cn('本曲结束后停止', 'Play once')
-              : mode === 101
-                ? cn('单曲循环中', 'Repeat one')
-                : !upcoming.length && mode === 102
-                  ? cn('播完停止', 'End of queue')
-                  : !upcoming.length && all.length
-                    ? cn('下一轮', 'Next round')
-                    : cn('正在播放', 'Now playing')
-  const nextKey = video ? upcoming[0] : view?.next
-  const next = nextKey && byKey.get(nextKey)?.track
-  const time = !stats && (!selected.length || selected.length >= 4096) ? '…' :
-    (unknown ? cn('至少 ', '≥ ') : '') +
-    (known ? duration(known) : '0:00') +
-    (unknown ? ' · ' + unknown + cn(' 首待定', ' unknown') : '')
-  const other = picked.size - selected.length
   const title = cn('播放队列', 'Play queue')
   const editMenu = cn('整理队列', 'Manage queue')
   const renderRows = v.getVirtualItems()
@@ -647,7 +461,7 @@ export function QueueBoard({
             data-tip={cn('切换播放模式', 'Playback mode')}
           >
             <Icon name={modeGlyph} />
-            <span>{(en ? english : modes)[mode - 100]}</span>
+            <span>{queueModeLabels(en)[mode - 100]}</span>
             <ChevronDown />
           </button>
         )}
@@ -1078,244 +892,16 @@ export function QueueBoard({
         )}
       </ActionSwitch>
       {menu && (
-        <PopupMenu anchor={menu.anchor} label={editMenu} close={() => popup(undefined)} cls="qb-menu">
-          {menu.type === 'mode' ? (
-            <>
-              {modes.map((m, i) => {
-                const modeName = modeIcon[i]
-                return (
-                  <button
-                    key={m}
-                    role="menuitem"
-                    onClick={() => send({ type: 'settings', patch: { mode: i + 100 } })}
-                  >
-                    <Icon name={modeName} />
-                    {en ? english[i] : m}
-                    {mode === i + 100 && <Check />}
-                  </button>
-                )
-              })}
-              {mode === 104 && (
-                <button role="menuitem" onClick={() => edit('shuffle')}>
-                  <Icon name="queueShuffle" />
-                  {cn('重新随机待播', 'Reshuffle upcoming')}
-                </button>
-              )}
-            </>
-          ) : menu.type === 'row' ? (
-            <>
-              {group.length === 1 && menuTrack && (
-                <button role="menuitem" onClick={() => send({ type: 'select', id: group[0] })}>
-                  <Icon name="play" />
-                  {cn('播放', 'Play')}
-                </button>
-              )}
-              {group.some((k) => k !== current) && (
-                <>
-                  <button role="menuitem" onClick={() => run('next', group)}>
-                    <Icon name="queueMoveNext" />
-                    {cn('下一首播放', 'Play next')}
-                  </button>
-                  <button role="menuitem" onClick={() => run('pinLast', group)}>
-                    <Icon name="requestEnd" />
-                    {cn('加到点播末尾', 'End of requests')}
-                  </button>
-                  <button role="menuitem" onClick={() => run('tail', group)}>
-                    <Icon name="queueMoveEnd" />
-                    {cn('移至队尾', 'Move to end')}
-                  </button>
-                  {group.some((k) => pins.has(k) || tails.has(k)) && (
-                    <button role="menuitem" onClick={() => run('release', group)}>
-                      <Icon name="releasePriority" />
-                      {cn('取消优先或延后', 'Release priority or delay')}
-                    </button>
-                  )}
-                </>
-              )}
-              {group.length === 1 && group[0] === current && !video && (
-                <>
-                  <button role="menuitem" onClick={() => edit('done')}>
-                    <Icon name={view?.retire ? 'keepAfter' : 'removeAfter'} />
-                    {view?.retire
-                      ? cn('取消播完移出', 'Keep after playing')
-                      : cn('播完移出', 'Remove after playing')}
-                  </button>
-                  <button role="menuitem" onClick={() => edit('skip')}>
-                    <Icon name="removeSkip" />
-                    {cn('立即移出并切歌', 'Remove and skip')}
-                  </button>
-                </>
-              )}
-              {menuTrack?.source && group.length === 1 && group[0] === current && !video && (
-                <button role="menuitem" onClick={() => open('sourceChoice')}>
-                  <Icon name="sourceSwitch" />
-                  {cn('选择播放版本', 'Switch source')}
-                </button>
-              )}
-              {menuTrack && !menuTrack.source && group.length === 1 && bad.has(group[0]) && (
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    const job = s.jobs.find((j) => j.trackId === menuTrack.id && j.kind !== 'lyrics')
-                    send(job ? { type: 'relinkDownload', id: job.id } : { type: 'relinkFolder' })
-                  }}
-                >
-                  <Icon name="linkFile" />
-                  {cn('重新定位文件', 'Relink file')}
-                </button>
-              )}
-              {group.some((k) => bad.has(k)) && (
-                <button
-                  role="menuitem"
-                  onClick={() =>
-                    edit(
-                      'retry',
-                      group.filter((k) => bad.has(k))
-                    )
-                  }
-                >
-                  <Icon name="queueRetry" />
-                  {cn('重试失败项', 'Retry failed tracks')}
-                </button>
-              )}
-              <button role="menuitem" onClick={() => send({ type: 'like', ids })}>
-                <Icon name={allLiked ? 'favorited' : 'favorite'} />
-                {allLiked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
-              </button>
-              <Submenu label={cn('加入歌单', 'Add to playlist')} icon="addToPlaylist">
-                {s.lists
-                  .filter((l) => l.kind === 'local')
-                  .map((l) => (
-                    <button
-                      key={l.id}
-                      role="menuitem"
-                      onClick={() => send({ type: 'addTo', list: l.id, ids })}
-                    >
-                      <Icon name="playlistAdd" />
-                      <span>{l.title}</span>
-                    </button>
-                  ))}
-              </Submenu>
-              {menuTrack && group.length === 1 && (
-                <>
-                  <CreditChoices track={menuTrack} en={en} navigate={details} />
-                  <TrackShortcuts track={menuTrack} onComments={comments} en={en} send={send} open={open} jobs={s.jobs} />
-                </>
-              )}
-              {group.length > 1 && <SelectionDownloads ids={ids} s={s} en={en} send={send} />}
-              {group.some((k) => k !== current) && (
-                <button role="menuitem" className="qb-danger" onClick={() => run('remove', group)}>
-                  <Icon name={group.includes(current) ? 'queueKeepOnly' : 'queueRemove'} />
-                  {group.includes(current)
-                    ? cn('移出其余项，保留当前', 'Remove others, keep current')
-                    : cn('移出队列', 'Remove from queue')}
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <button role="menuitem" disabled={!current} onClick={locateCurrent}>
-                <Icon name="locatePlaying" />
-                {cn('定位当前曲目', 'Locate current track')}
-              </button>
-              <button role="menuitem" disabled={!keys.length} onClick={invert}>
-                <Icon name="invertSelection" />
-                {cn('反选队列', 'Invert selection')}
-              </button>
-              {other > 0 && (
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    setTab('all')
-                    input('')
-                  }}
-                >
-                  <Icon name="revealSelection" />
-                  {cn('显示全部选中项', 'Reveal entire selection')}
-                </button>
-              )}
-              <Submenu label={cn('分组与检查', 'Group and inspect')} icon="queueInspect">
-                {(['source', 'versions', 'issues'] as const).map((k) => (
-                  <button
-                    key={k}
-                    role="menuitem"
-                    onClick={() => {
-                      input('')
-                      setTab('all', k)
-                      list.current?.scrollTo(0, 0)
-                    }}
-                  >
-                    {k === 'versions' ? <Icon name="compareTracks" /> : k === 'issues' ? <Icon name="queueFaults" /> : <Icon name="queueSource" />}
-                    {k === 'versions'
-                      ? cn('预览疑似重复', 'Preview similar versions')
-                      : k === 'issues'
-                        ? cn('失效与缺失', 'Failed or missing') + ' · ' + (stats ? bad.size : '…')
-                        : cn('按音源分组', 'Group by source')}
-                  </button>
-                ))}
-              </Submenu>
-              {!!bad.size && (
-                <button role="menuitem" onClick={() => edit('retry', [...bad])}>
-                  <Icon name="queueRetry" />
-                  {cn('重试失败项', 'Retry failed entries')} · {bad.size}
-                </button>
-              )}
-              <DownloadAll en={en} send={send} name={cn('播放队列', 'Play queue')}
-                enabled={queue.some(e => !!tracks[e.id]?.source)} getIds={() => queue.map(e => e.id)} />
-              <button role="menuitem" disabled={!all.length} onClick={() => open('saveQueue')}>
-                <Icon name="saveQueue" />
-                {cn('队列另存为歌单', 'Save queue as playlist')}
-              </button>
-              <button
-                role="menuitem"
-                disabled={!all.length || (view?.saved?.length ?? 0) >= 5}
-                onClick={() => namePanel(true)}
-              >
-                <Icon name="saveSnapshot" />
-                {cn('保存本地快照', 'Save local snapshot')}
-              </button>
-              {view?.saved?.map((item) => (
-                <Submenu key={item} label={item} icon="queueSnapshot">
-                  <button role="menuitem" onClick={() => edit('restore', [], { name: item })}>
-                    <Icon name="restoreQueue" />
-                    {cn('恢复并暂停', 'Restore paused')}
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={async () => {
-                      const ok = await askUser({
-                        kind: 'remove',
-                        title: cn('删除队列快照？', 'Delete queue snapshot?'),
-                        description: item,
-                        confirm: cn('删除', 'Delete')
-                      })
-                      if (ok === 'confirm') edit('forget', [], { name: item })
-                    }}
-                  >
-                    <Icon name="deleteSnapshot" />
-                    {cn('删除快照', 'Delete snapshot')}
-                  </button>
-                </Submenu>
-              ))}
-              <button role="menuitem" disabled={!dup} onClick={() => edit('dedupe')}>
-                <Icon name="deduplicate" />
-                {cn('队列去重', 'Deduplicate queue')} · {stats ? dup : '…'}
-              </button>
-              <button role="menuitem" disabled={all.length < 2} onClick={() => edit('reverse')}>
-                <Icon name="reverse" />
-                {cn('队列倒序', 'Reverse queue')}
-              </button>
-              <button role="menuitem" disabled={!upcoming.length} onClick={() => edit('keep')}>
-                <Icon name="keepCurrent" />
-                {cn('清空待播，保留当前', 'Clear upcoming, keep current')}
-              </button>
-              <button role="menuitem" className="qb-danger" disabled={!all.length} onClick={confirmClear}>
-                <Icon name="queueClear" />
-                {cn('停止并清空全部', 'Stop and clear all')}
-              </button>
-            </>
-          )}
-        </PopupMenu>
+        <QueueMenu s={s} en={en} send={send} open={open} menu={menu} results={results}
+          editMenu={editMenu} edit={edit} run={run} invert={invert} locateCurrent={locateCurrent}
+          close={() => popup(undefined)} comments={comments} details={details}
+          nameSnapshot={() => namePanel(true)}
+          inspect={kind => {
+            input('')
+            setTab('all', kind)
+            if (kind) list.current?.scrollTo(0, 0)
+          }}
+        />
       )}
     </div>
   )

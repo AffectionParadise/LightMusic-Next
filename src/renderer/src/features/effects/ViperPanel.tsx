@@ -15,7 +15,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react'
 import { viperModes, viperDefaults, viperLimits, viperProfiles } from '../../../../shared/viper'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { engine } from '../../audio/dsp'
 import { viperFilters, type ViperTone } from '../../audio/viper'
 import { Segments } from '../../ui/Controls'

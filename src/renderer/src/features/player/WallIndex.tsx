@@ -1,7 +1,7 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Check, ChevronRight, GripVertical, ListMusic } from 'lucide-react'
 import { active, duration, trackByline } from '../../../../shared/model'
 import { tileCover } from '../../../../shared/picture'

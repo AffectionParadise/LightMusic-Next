@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Slider } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { ChoiceSetting, SettingExplanation, SettingRow } from './SettingExplanation'

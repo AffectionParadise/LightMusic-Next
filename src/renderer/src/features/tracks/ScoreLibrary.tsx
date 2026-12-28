@@ -1,11 +1,10 @@
-import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Track } from '../../../../shared/model'
 import type { Sheet, SheetResult } from '../../../../shared/sheets'
 import { api } from '../../audio/audio'
 import { Btn } from '../../ui/Btn'
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import { Choice, useDialogFocus } from '../../ui/Popups'
@@ -447,7 +446,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                 </div>
               )}
             </div>
-            <ListViewport en={en} className="score-editions">
+            <div className="score-editions">
               {matches.map((t) => {
                 const active =
                   !edition?.adapted &&
@@ -505,7 +504,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                   </button>
                 )
               })}
-            </ListViewport>
+            </div>
           </aside>
           <section
             className="score-stage body"

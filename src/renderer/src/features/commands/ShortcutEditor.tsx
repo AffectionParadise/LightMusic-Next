@@ -14,7 +14,7 @@ import {
   validCommandKey,
   type CommandGroup
 } from '../../../../shared/commandKeys'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Icon, Segments, type IconName } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { ClearField } from '../../ui/Inputs'

@@ -1,6 +1,6 @@
 import { Reveal } from '../../ui/Disclosure'
 import { useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { SegmentSetting } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { clearMemory, recall } from '../../ui/browseMemory'

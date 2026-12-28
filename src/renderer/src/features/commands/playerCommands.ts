@@ -2,7 +2,7 @@ import { sleepTime, wallTime } from '../../../../core/sleepClock'
 import { sourceName } from '../../../../shared/catalogue'
 import type { SourceAccount } from '../../../../shared/sourceAccounts'
 import { active, timestamp } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import type { IconName } from '../../ui/Controls'
 import { speedControl } from '../settings/ToneControls'
 import {

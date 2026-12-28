@@ -1,171 +1,37 @@
-import { createHmac, randomUUID } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
-import { z } from 'zod'
-import {
-  kgCommentTarget,
-  qqCommentId,
-  qqSongId,
-  ncCommentPrefixes,
-  type NcCommentKind
-} from '../../shared/comments'
+import { randomUUID } from 'node:crypto'
 import {
   accountSources,
   websiteOnlySources,
   upgradedWebsiteSources,
-  accountItemLimit,
   KugouMemberError,
-  personalFeeds,
   type AccountSource,
   type SourceAccount,
   type AccountRequest,
-  type AccountResult,
-  type SyncPreview
+  type AccountResult
 } from '../../shared/sourceAccounts'
 import type { LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { AccountCheckDenied, publishListener } from '../../services/integrations/sourceAccount'
+import { accountSong, nativeId } from './accountRows'
 import { accountTargets } from './accountTargets'
-import { continueQueue, queueRows, type AccountRow, type QueueWriter } from './accountQueue'
+import { accountSchema, accountFailure, renewalError } from './accountRequest'
+import { accountLikes, type AccountLikesState } from './accountLikes'
+import {
+  readAccountFeed,
+  type AccountFeedState, type AccountFeedOptions
+} from './accountFeed'
+import { continueQueue, queueRows, type QueueWriter } from './accountQueue'
 import { canQueueDirectorySong } from '../playback/directoryPlay'
 import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import type { PersonalAction } from '../../shared/sourceAccounts'
-import { entityKey, type Entity, type Local, type Track } from '../../shared/model'
+import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import type { LoginMode, PlatformWindow } from './platformWindow'
 import type { SourceSessions } from './sourceSessions'
 
-const base = { source: z.enum(accountSources), revision: z.number().int().nonnegative() }
-const id = z.string().regex(/^[1-9]\d{0,22}$/)
-export const accountSchema = z
-  .discriminatedUnion('op', [
-    z.strictObject({ op: z.literal('status') }),
-    z.strictObject({
-      ...base,
-      op: z.literal('login'),
-      registerDevice: z.boolean().optional(),
-      official: z.literal(true).optional()
-    }),
-    z.strictObject({
-      ...base,
-      op: z.enum(['check', 'refreshQr', 'disconnect', 'preview', 'website', 'renew', 'logout'])
-    }),
-    z.strictObject({
-      ...base,
-      op: z.literal('feed'),
-      feed: z.enum(personalFeeds),
-      variant: z.string().regex(/^(?:[1-9]\d{0,9}|\d{4}-\d{2}-\d{2})$/).optional(),
-      page: z.number().int().min(1).max(1700),
-      list: z.uuid().optional(),
-      continuation: z.uuid().optional()
-    }),
-    z.strictObject({ ...base, op: z.literal('likeStatus'), key: z.uuid() }),
-    z.strictObject({
-      ...base,
-      op: z.literal('play'),
-      key: z.uuid(),
-      keys: z.array(z.uuid()).min(1).max(accountItemLimit).refine(keys => new Set(keys).size === keys.length).optional()
-    }),
-    z.strictObject({
-      ...base,
-      op: z.literal('tracks'),
-      action: z.enum(['play', 'insert', 'append', 'download']),
-      keys: z
-        .array(z.uuid())
-        .min(1)
-        .max(500)
-        .refine((keys) => new Set(keys).size === keys.length)
-    }),
-    z.strictObject({
-      ...base,
-      op: z.literal('link'),
-      key: z.uuid(),
-      target: z.enum(['entity', 'album', 'artist', 'comments']),
-      artistIndex: z.number().int().min(0).max(29).optional()
-    }),
-    z.strictObject({
-      ...base,
-      source: z.literal('QQ'),
-      op: z.literal('musicPreferences'),
-      changes: z.array(z.strictObject({
-        key: z.string().regex(/^\d{1,12}$/),
-        from: z.int().min(0).max(100),
-        score: z.int().min(1).max(99)
-      })).min(1).max(32).refine(rows => new Set(rows.map(row => row.key)).size === rows.length).optional()
-    }),
-    z.strictObject({
-      ...base,
-      source: z.literal('QQ'),
-      op: z.literal('createPlaylist'),
-      name: z.string().min(1).max(40).refine(s => s === s.trim() && [...s].length <= 20 && !/\p{Cc}/u.test(s))
-    }),
-    z.strictObject({ ...base, op: z.literal('dislike'), key: z.uuid() }),
-    z.strictObject({ ...base, op: z.literal('like'), key: z.uuid(), value: z.boolean() }),
-    z.strictObject({
-      ...base,
-      op: z.literal('trackLike'),
-      song: z.string().max(64),
-      value: z.boolean().optional()
-    }),
-    z.strictObject({ ...base, op: z.literal('subscribe'), key: z.uuid(), value: z.boolean() }),
-    z.strictObject({ ...base, op: z.literal('member'), key: z.uuid(), list: z.uuid(), value: z.boolean() }),
-    z.strictObject({
-      ...base,
-      op: z.literal('sync'),
-      preview: z.uuid(),
-      direction: z.enum(['pull', 'push'])
-    }),
-    z.strictObject({
-      ...base,
-      op: z.literal('comment'),
-      kind: z.enum(Object.keys(ncCommentPrefixes) as NcCommentKind[]).optional(),
-      action: z.enum(['post', 'reply', 'delete', 'like', 'unlike']),
-      song: z.string().max(80),
-      comment: z.string().max(256).optional(),
-      content: z.string().trim().min(1).max(140).optional()
-    })
-  ])
-  .refine((q) => {
-    if (q.op === 'login')
-      return (q.registerDevice === undefined || q.source === 'KG') &&
-        (!q.official || q.source === 'NC' || q.source === 'QQ' || q.source === 'XM')
-    if (q.op === 'link' && q.artistIndex !== undefined) return q.target === 'artist'
-    if (q.op !== 'comment' && q.op !== 'trackLike') return true
-    if (q.source === 'KG' && q.op === 'comment') {
-      if (q.action === 'like' || q.action === 'unlike') return false
-      if (q.comment !== undefined && !id.safeParse(q.comment).success) return false
-      return q.kind === 'playlist' || q.kind === 'album'
-        ? !!kgCommentTarget('new.' + q.kind + '.' + q.song)
-        : (!q.kind || q.kind === 'song') &&
-            /^[1-9]\d{0,15}$/.test(q.song) &&
-            Number.isSafeInteger(Number(q.song))
-    }
-    if (q.source !== 'QQ')
-      return (
-        id.safeParse(q.song).success &&
-        (q.op !== 'comment' || q.comment === undefined || id.safeParse(q.comment).success)
-      )
-    return (
-      qqSongId.test(q.song) &&
-      (q.op !== 'comment' ||
-        ((!q.kind || q.kind === 'song') && (q.comment === undefined || qqCommentId.test(q.comment))))
-    )
-  })
-  .refine(
-    (q) =>
-      q.op !== 'comment' ||
-      (!!q.comment === (q.action !== 'post') &&
-        !!q.content === (q.action === 'post' || q.action === 'reply'))
-  )
+export { accountSchema }
 
-type Preview = {
-  key: string
-  local: string[]
-  remote: string[]
-  pull: Local[]
-  push: string[]
-  until: number
-}
-type Entry = {
+type Entry = AccountFeedState & AccountLikesState & {
   window: PlatformWindow
   restoring?: { owner?: string; retryAt?: number; denials?: number; ready?: Promise<void> }
   temporary?: boolean
@@ -173,10 +39,6 @@ type Entry = {
   portrait?: { key: string; src: string }
   checked?: number
   expires?: NodeJS.Timeout
-  salt: string
-  items: Map<string, AccountRow>
-  queue?: ReturnType<typeof continueQueue>
-  preview?: Preview
   working?: boolean
   issuingQr?: boolean
   checkAfterClose?: boolean
@@ -186,10 +48,7 @@ type Entry = {
   poll?: LoginChallenge['check']
   refresh?: LoginChallenge['refresh']
 }
-type Options = {
-  artwork?: (song: Local) => string | undefined
-  describe?: (song: Local) => Track
-  enrich?: (source: AccountSource, songs: Local[], signal: AbortSignal) => Promise<void> | undefined
+type Options = AccountFeedOptions & {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
@@ -197,14 +56,6 @@ type Options = {
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
   accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
-  entity?: (item: Entity) => void
-  isFavorite?: (key: string) => boolean
-}
-const nativeId = (t: Local) => String(t.remote?.id || '')
-const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
-// 会话行可打开私有列表，但不得将其转为公共目录资源。
-function privateDirectory(item: { title: string; directory?: { private?: boolean } }) {
-  return item.directory?.private === true
 }
 
 export class SourceAccounts {
@@ -424,8 +275,7 @@ export class SourceAccounts {
       if (this.sessions.get(source) !== entry || client.signal.aborted) throw Error('changed')
     }
     entry.working = true
-    let submitted = false
-    let completed = 0
+    const progress = { submitted: false, completed: 0 }
     try {
       if (entry.restoring) {
         entry.restoring.retryAt = undefined
@@ -476,16 +326,12 @@ export class SourceAccounts {
       if (q.op === 'check') return {}
       if (q.op === 'renew') {
         if (!api.renew) throw Error('unsupported')
-        let denied: 'renewDenied' | 'renewUnchanged' | undefined
+        let denied: ReturnType<typeof renewalError>
         try {
           await api.renew(client)
         } catch (error) {
-          if (
-            !(error instanceof Error) ||
-            (error.message !== 'renewDenied' && error.message !== 'renewUnchanged')
-          )
-            throw error
-          denied = error.message
+          denied = error instanceof Error ? renewalError(error.message) : undefined
+          if (!denied) throw error
         }
         validate()
         const verified = await api.self(client)
@@ -514,7 +360,7 @@ export class SourceAccounts {
         if (source !== 'QQ' || !api.musicPreferences) throw Error('unsupported')
         const preferences = await api.musicPreferences(client, q.changes, () => {
           validate()
-          submitted = true
+          progress.submitted = true
         })
         validate()
         return { preferences }
@@ -523,195 +369,27 @@ export class SourceAccounts {
         if (source !== 'QQ' || !api.createPlaylist || !api.canEditPlaylists?.(user)) throw Error('unsupported')
         await api.createPlaylist(client, user, q.name, () => {
           validate()
-          submitted = true
+          progress.submitted = true
         })
         validate()
         return {}
       }
-      let replacement:Local|undefined
-      if(q.op==='dislike'&&api.fmFeedback){
-        const item=entry.items.get(q.key)
-        if(!item||!('song' in item)||item.song.source!==source||item.feedback!=='fm'||
-          item.origin?.feed!=='fm'||!api.fmFeedback.accepts(item.song))throw Error('changed')
+      let replacement: Local | undefined
+      if (q.op === 'dislike' && api.fmFeedback) {
+        const item = accountSong(entry, source, q.key)
+        if (item.feedback !== 'fm' || item.origin?.feed !== 'fm' || !api.fmFeedback.accepts(item.song))
+          throw Error('changed')
         entry.items.delete(q.key)
-        submitted=true
-        replacement=await api.fmFeedback.submit(client,user,item.song)
+        progress.submitted = true
+        replacement = await api.fmFeedback.submit(client, user, item.song)
         validate()
-        if(!replacement)return {}
-        if(replacement.source!==source||replacement.path||replacement.video||!replacement.remote)throw Error('invalid')
+        if (!replacement) return {}
+        if (replacement.source !== source || replacement.path || replacement.video || !replacement.remote)
+          throw Error('invalid')
       }
-      const request=q
-      if (request.op === 'feed'||replacement) {
-        const q:Extract<AccountRequest,{op:'feed'}>=request.op==='feed'?request:
-          {source,revision:request.revision,op:'feed',feed:'fm',page:1}
-        const selected = q.list && entry.items.get(q.list)
-        // 来源也须按自身白名单核对请求的选择器。
-        const allowed=source==='QQ'&&['dailyHistory','fm'].includes(q.feed)||source==='KG'&&['recommended','dailyHistory'].includes(q.feed)
-        if (q.variant && (!allowed || q.page !== 1))
-          throw Error('unsupported')
-        const list = selected && 'playlist' in selected ? selected.playlist : q.variant
-        if (q.list && !selected) throw Error('changed')
-        if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed))
-          throw Error('unsupported')
-        const data:Awaited<ReturnType<typeof api.feed>> = replacement?{items:[{song:replacement}],more:false}:
-          await api.feed(client, user, q.feed, q.page, list)
-        validate()
-        if (data.items.length > 500) throw Error('limit')
-        if (api.completeCards) {
-          await api.completeCards(client, user, q.feed, data.items)
-          validate()
-        }
-        // 账号页绕过目录搜索。仅补全公开录音标识，排除上传文件、节目、私有列表和视频标识。
-        if (this.options.enrich && q.feed !== 'cloud') {
-          const songs = data.items.flatMap((item) => {
-            if (!('song' in item)) return []
-            const t = item.song
-            return t.source === source && !t.path && !t.video && t.remote?.id && !t.remote.programId ? [t] : []
-          })
-          if (songs.length) {
-            const budget = AbortSignal.any([client.signal, AbortSignal.timeout(2500)])
-            try {
-              await this.options.enrich(source, songs, budget)
-            } catch {
-              // 可选详情查找失败不得丢弃有效的个人页面。
-            }
-            validate()
-          }
-        }
-        // 长列表中保持已打开的父项有效，操作键被淘汰后拒绝执行。
-        if (q.list && selected) {
-          entry.items.delete(q.list)
-          entry.items.set(q.list, selected)
-        }
-        for (const key of entry.items.keys()) {
-          if (entry.items.size + data.items.length <= accountItemLimit) break
-          entry.items.delete(key)
-        }
-        const origin = { feed: q.feed, list: q.list, page: q.page, more: data.more }
-        const items = data.items.map((item) => {
-          const links = accountTargets(source, item)
-          const image = 'image' in item ? picture(item.image) ?? avatarPicture(item.image) : undefined
-          const resource = !('song' in item) && !privateDirectory(item)
-            ? item.playlist
-              ? ({
-                  kind: 'playlist',
-                  id: item.playlist,
-                  name: item.title,
-                  by: item.subtitle || '',
-                  source
-                } satisfies Entity)
-              : links.entity
-                ? ({
-                    kind: links.entity.kind.replace(/Id$/, '') as Entity['kind'],
-                    id: links.entity.term,
-                    name: item.title,
-                    by: item.subtitle || '',
-                    source
-                  } satisfies Entity)
-                : undefined
-            : undefined
-          // 用户明确打开个人资料前，均按账号行定位。
-          const directory = resource?.kind === 'user' ? undefined : resource
-          if (resource && !('song' in item)) {
-            // 公开图片保留在主进程目录，下方会话句柄在账号断开时失效。
-            this.options.entity?.({
-              ...resource, image, plays: item.plays, trackCount: item.trackCount ?? item.episodes
-            })
-          }
-          const track = 'song' in item ? this.options.describe?.(item.song) : undefined
-          const videoId = 'song' in item && track?.video && source === 'BI'
-            ? track.resourceId || nativeId(item.song)
-            : undefined
-          const key = randomUUID()
-          if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm'))
-            item.feedback = q.feed
-          if ('song' in item && api.dislike && source === 'QQ' && q.feed === 'radar') item.feedback = 'fm'
-          if ('song' in item && q.feed==='fm' && api.fmFeedback?.accepts(item.song)) item.feedback='fm'
-          entry.items.set(key, { ...item, ...(image ? { image } : {}), origin })
-          const fingerprint =
-            'song' in item
-              ? ['song', nativeId(item.song), item.song.remote?.programId, !!item.song.video]
-              : item.playlist
-                ? ['playlist', item.playlist]
-                : item.target
-                  ? [item.target.kind, item.target.id]
-                  : item.entity
-                    ? [item.entity.kind, item.entity.id]
-                    : item.profile
-                      ? ['profile', item.profile]
-                      : ['info', item.title, item.subtitle]
-          return {
-            key,
-            ...(links.entity && { entity: links.entity.kind }),
-            ...(links.album && { albumLink: true }),
-            ...(links.artist && { artistLink: links.artist.name }),
-            ...(links.artists && {
-              artists: links.artists.map(({ name, destination }) => ({ name, linked: !!destination }))
-            }),
-            ...(image && { cover: 'light://art/avatar-account-' + key }),
-            ...(!('song' in item) && {
-              followers: item.followers,
-              following: item.following,
-              playlists: item.playlists,
-              albums: item.albums,
-              saves: item.saves,
-              episodes: item.episodes,
-              published: item.published,
-              trackCount: item.trackCount,
-              plays: item.plays,
-              description: item.description?.slice(0, 300)
-            }),
-            ...(track && {
-              comments: canComment(track),
-              download: canRequestDownload(track),
-              ...(track.video && { plays: track.videoPlays ?? track.plays }),
-              video: track.video,
-              ...(videoId && { videoId })
-            }),
-            ...(item.playedAt && { playedAt: item.playedAt }),
-            ...(data.group && { group: data.group.slice(0, 80) }),
-            ...('song' in item &&
-              data.plays?.has(nativeId(item.song)) && { plays: data.plays.get(nativeId(item.song)) }),
-            identity: createHmac('sha256', entry.salt)
-              .update(JSON.stringify(fingerprint))
-              .digest('base64url'),
-            ...(directory && {
-              resourceKey: entityKey(directory),
-              resource: { kind: directory.kind, id: directory.id }
-            }),
-            ...(resource?.kind === 'user' && this.options.isFavorite?.(entityKey(resource)) && { profileFavorite: true }),
-            track:
-              'song' in item
-                ? !!nativeId(item.song) && !item.song.video && !item.song.remote?.programId
-                : undefined,
-            kind:
-              'song' in item
-                ? ('song' as const)
-                : item.playlist
-                  ? ('playlist' as const)
-                  : ('info' as const),
-            subscription: api.subscribe && 'subscription' in item ? item.subscription : undefined,
-            editable: api.member && 'editable' in item ? item.editable : undefined,
-            feedback: 'song' in item ? item.feedback : undefined,
-            ...('song' in item && {
-              ...(q.feed === 'playlist' && !canQueueDirectorySong(item.song, source) && { unavailable: true }),
-              cover: this.options.artwork?.(item.song),
-              album: item.song.album?.slice(0, 160),
-              duration: item.song.duration
-            }),
-            title: ('song' in item ? item.song.title : item.title).slice(0, 240),
-            subtitle: ('song' in item ? item.song.artist : item.subtitle)?.slice(0, 180)
-          }
-        })
-        const queue = entry.queue
-        const proceed = q.continuation && queue?.ticket === q.continuation &&
-          queue.append(origin, data.items, source, data.missing)
-        if (!proceed&&!replacement) entry.queue = undefined
-        return {
-          page: { items, more: data.more, missing: data.missing,
-            ...(data.variants?.length && { variants: data.variants, selectedVariant: data.selectedVariant }) },
-          continuation: proceed ? queue?.ticket : undefined
-        }
+      if (q.op === 'feed' || replacement) {
+        const page = q.op === 'feed' ? q : { source, revision: q.revision, op: 'feed', feed: 'fm', page: 1 } as const
+        return await readAccountFeed(page, { api, client, user, entry, options: this.options, validate, replacement })
       }
       if (q.op === 'link') {
         const item = entry.items.get(q.key)
@@ -745,8 +423,7 @@ export class SourceAccounts {
         if (!this.options.dispatch) throw Error('unsupported')
         // 分派前解析整个批次，不得因键过期而静默截断。
         const songs = q.keys.map((key) => {
-          const item = entry.items.get(key)
-          if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
+          const item = accountSong(entry, source, key)
           if (q.action === 'download' && !canRequestDownload(this.options.describe?.(item.song)))
             throw Error('unsupported')
           return item.song
@@ -756,18 +433,18 @@ export class SourceAccounts {
         return { feedback }
       }
       if (q.op === 'dislike') {
-        const item = entry.items.get(q.key)
-        if (!api.dislike || !item || !('song' in item) || item.song.source !== source || !item.feedback)
+        const item = accountSong(entry, source, q.key)
+        if (!api.dislike || !item.feedback)
           throw Error('changed')
         entry.items.delete(q.key)
-        submitted = true
+        progress.submitted = true
         await api.dislike(client, item.feedback, nativeId(item.song))
         validate()
         return {}
       }
       if (q.op === 'member') {
         const list = entry.items.get(q.list)
-        const track = entry.items.get(q.key)
+        const track = accountSong(entry, source, q.key)
         if (
           !api.member ||
           (api.canEditPlaylists && !api.canEditPlaylists(user)) ||
@@ -775,14 +452,11 @@ export class SourceAccounts {
           !('playlist' in list) ||
           !list.editable ||
           !list.playlist ||
-          !track ||
-          !('song' in track) ||
-          track.song.source !== source ||
           track.song.video ||
           track.song.remote?.programId
         )
           throw Error('changed')
-        submitted = true
+        progress.submitted = true
         await api.member(client, user, list.playlist, nativeId(track.song), q.value)
         validate()
         return {}
@@ -794,56 +468,15 @@ export class SourceAccounts {
           item.target?.kind !== 'videos' || item.target.id !== nativeId(item.song))) throw Error('changed')
         const target = 'song' in item ? item.target : item.playlist ?? item.target
         if (!target) throw Error('changed')
-        submitted = true
+        progress.submitted = true
         await api.subscribe(client, user, target, q.value)
         validate()
         item.subscription = q.value
         return {}
       }
-      const readLike = async (id: string) => {
-        if (api.liked) return api.liked(client, user, id)
-        if (!api.likes) throw Error('unsupported')
-        return (await api.likes(client, user)).includes(id)
-      }
-      const writeLike = async (id: string, value: boolean) => {
-        if (!api.like) throw Error('unsupported')
-        entry.preview = undefined
-        submitted = true
-        await api.like(client, id, value, user)
-        validate()
-        if (!api.likes) {
-          submitted = false
-          return
-        }
-        // 写入成功后喜欢列表可能尚未更新，只重试读取。
-        for (const ms of [0, 800, 2000]) {
-          validate()
-          if (ms) await delay(ms, undefined, { signal: client.signal })
-          validate()
-          const actual = await readLike(id)
-          validate()
-          if (actual === value) {
-            submitted = false
-            return
-          }
-        }
-        if (source === 'QQ') {
-          submitted = false
-          throw Error('unchanged')
-        }
-        throw Error('uncertain')
-      }
-      if (q.op === 'trackLike') {
-        if (!api.likes || !api.like) throw Error('unsupported')
-        const liked = await readLike(q.song)
-        validate()
-        if (q.value === undefined || q.value === liked) return { liked }
-        await writeLike(q.song, q.value)
-        return { liked: q.value }
-      }
       if (q.op === 'comment') {
         if (!api.comment) throw Error('unsupported')
-        submitted = true
+        progress.submitted = true
         await api.comment(client, user, q)
         validate()
         return {}
@@ -864,112 +497,14 @@ export class SourceAccounts {
         })
         return { continuation: entry.queue?.ticket }
       }
-      if (q.op === 'like' || q.op === 'likeStatus') {
-        const item = entry.items.get(q.key)
-        if (!item || !('song' in item) || item.song.source !== source) throw Error('changed')
-        const id = nativeId(item.song)
-        if (!api.likes || !api.like || !id || item.song.video || item.song.remote?.programId)
-          throw Error('unsupported')
-        const liked = await readLike(id)
-        validate()
-        if (q.op === 'likeStatus') return { liked }
-        if (liked !== q.value) await writeLike(id, q.value)
-        validate()
-        return {}
-      }
-      if (!api.likes || !api.resolve || !api.like) throw Error('unsupported')
-      const localItems = () =>
-        new Map(
-          this.options
-            .local(source)
-            .filter(
-              (t) =>
-                t.source === source &&
-                !t.path &&
-                !t.video &&
-                !t.remote?.programId &&
-                (source === 'QQ'
-                  ? qqSongId.test(nativeId(t)) && !/^\d+$/.test(nativeId(t))
-                  : /^[1-9]\d{0,22}$/.test(nativeId(t)))
-            )
-            .map((t) => [nativeId(t), t])
-        )
-      // 网络往返前即消耗，失败或取消的请求也计入。
-      const plan = entry.preview
-      entry.preview = undefined
-      if (q.op === 'sync' && (!plan || q.preview !== plan.key || Date.now() >= plan.until))
-        throw Error('changed')
-      const local = localItems()
-      const remote = [...new Set(await api.likes(client, user))]
-      validate()
-      const known = new Set(remote),
-        localIds = [...local.keys()]
-      if (q.op === 'preview') {
-        const incoming = remote.filter((id) => !local.has(id))
-        const outgoing = localIds.filter((id) => !known.has(id))
-        const batch = incoming.slice(0, 30),
-          push = outgoing.slice(0, source === 'QQ' ? 1 : 10)
-        const details = batch.length ? await api.resolve(client, batch) : []
-        validate()
-        if (
-          details.some(
-            (t) =>
-              t.source !== source ||
-              t.path ||
-              t.video ||
-              t.remote?.programId ||
-              !batch.includes(nativeId(t))
-          )
-        )
-          throw Error('changed')
-        const resolved = new Map(details.map((t) => [nativeId(t), t]))
-        const pull = batch.flatMap((id) => resolved.get(id) ?? [])
-        if (!equal([...localItems().keys()], localIds)) throw Error('changed')
-        const key = randomUUID()
-        entry.preview = { key, local: localIds, remote, pull, push, until: Date.now() + 120000 }
-        const preview: SyncPreview = {
-          key,
-          expires: entry.preview.until,
-          remainingPull: incoming.length - batch.length,
-          remainingPush: outgoing.length - push.length,
-          pull: pull.length,
-          push: push.length,
-          matched: local.size - outgoing.length,
-          missing: batch.length - pull.length,
-          samples: pull.map((t) => t.title),
-          uploads: push.map((id) => local.get(id)!.title)
-        }
-        return { preview }
-      }
-      if (
-        q.op !== 'sync' ||
-        !plan ||
-        q.preview !== plan.key ||
-        Date.now() >= plan.until ||
-        !equal([...localItems().keys()], plan.local) ||
-        !equal(remote, plan.remote)
-      )
-        throw Error('changed')
-      if (q.direction === 'pull') {
-        if (plan.pull.length) await this.options.accept(plan.pull, false)
-        validate()
-        const saved = localItems()
-        if (plan.pull.some((song) => !saved.has(nativeId(song)))) throw Error('uncertain')
-        return { completed: plan.pull.length }
-      }
-      for (const id of plan.push) {
-        validate()
-        if (!localItems().has(id)) throw Error('changed')
-        if (api.liked) {
-          const existing = await readLike(id)
-          validate()
-          if (existing) throw Error('changed')
-        }
-        await writeLike(id, true)
-        completed++
-      }
-      validate()
-      return { completed }
+      // 等待已验证的私有操作完成，避免 finally 提前释放本次会话的写入锁。
+      const request = q.op === 'like' || q.op === 'likeStatus' || q.op === 'trackLike' || q.op === 'sync'
+        ? q : { source, revision: q.revision, op: q.op } as const
+      return await accountLikes(request, {
+        api, client, user, entry, validate, progress,
+        localTracks: () => this.options.local(source),
+        accept: songs => this.options.accept(songs, false)
+      })
     } catch (error) {
       validate()
       const message = error instanceof Error ? error.message : 'network'
@@ -995,6 +530,7 @@ export class SourceAccounts {
           return { error: 'pending' }
         this.close(source, 'expired')
       }
+      const { submitted, completed } = progress
       if (submitted && message !== 'unsupported')
         return { error: 'uncertain', ...(q.op === 'sync' && { completed }) }
       if (q.op === 'sync' && completed)
@@ -1024,36 +560,10 @@ export class SourceAccounts {
         Date.now() >= (this.qrRetry.get(q.source) ?? 0)
       )
         this.qrRetry.set(q.source, Date.now() + 60000)
-      const known = [
-        'vault',
-        'changed',
-        'expired',
-        'busy',
-        'unsupported',
-        'maintenance',
-        'privateListUnavailable',
-        'unavailable',
-        'uncertain',
-        'limit',
-        'unchanged',
-        'renewDenied',
-        'renewUnchanged',
-        'qrLimited',
-        'qrInterrupted',
-        'qrRejected',
-        'qrFailed',
-        'qrNotCompleted',
-        'qrUnconfirmed',
-        'listRestricted'
-      ]
       return {
         accounts: this.views(),
         ...(e instanceof KugouMemberError && { memberRestriction: e.restriction }),
-        error: known.includes(error)
-          ? (error as AccountResult['error'])
-          : error === 'HTTP 429'
-            ? 'limit'
-            : 'network'
+        error: accountFailure(error)
       }
     }
   }

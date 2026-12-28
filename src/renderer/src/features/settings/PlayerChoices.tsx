@@ -1,6 +1,6 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
 import { OffsetRuler } from '../../ui/OffsetRuler'
 import { displayLines } from '../../../../core/lyricDisplay'

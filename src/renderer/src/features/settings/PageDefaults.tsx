@@ -4,7 +4,7 @@ import { defaults, type State } from '../../../../shared/model'
 import { connectionReset, pageReset, type PreferencePage } from '../../../../shared/settingsDefaults'
 import { Icon } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
-import type { useConnections } from './Connections'
+import type { useConnections } from './useConnections'
 
 type Props = {
   page: PreferencePage | 'connections'

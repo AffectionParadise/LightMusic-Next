@@ -1,0 +1,251 @@
+.job.dl-grid[data-selected='true'] {
+  background: var(--selected);
+}
+.dl-track {
+  gap: 13px;
+}
+.dl-track .dl-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--hover);
+  flex: none;
+}
+.dl-track button.dl-art {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+:where(html:not([data-list-keys])) .dl-track button.dl-art:hover {
+  background: var(--accent);
+  color: var(--base);
+}
+.dl-track button.dl-art svg {
+  width: 16px;
+  height: 16px;
+}
+.dl-art svg {
+  width: 20px;
+  height: 20px;
+}
+.job .job-name {
+  min-width: 0;
+  flex: 1;
+}
+.job .job-name strong,
+.dl-meta > span:not(.track-mark) {
+  display: block;
+  white-space: nowrap;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+}
+.job .job-name strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dl-meta {
+  font-size: 12px;
+  margin-top: 4px;
+  gap: 7px;
+  color: var(--muted);
+  line-height: 18px;
+}
+.dl-meta .track-mark {
+  flex: none;
+}
+.dl-meta > span.dl-small-size:not(.track-mark) {
+  display: none;
+}
+.dl-size,
+.job-status {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dl-size {
+  white-space: nowrap;
+}
+.job-status {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.job-status > div {
+  gap: 6px;
+}
+.job-status b {
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+}
+.job-status svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.dl-size small,
+.job-status small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+}
+.dl-size small {
+  margin-top: 5px;
+}
+.job[data-state='done'] .job-status svg {
+  color: var(--dl-ok);
+}
+.job[data-state='retry'] .job-status {
+  color: var(--danger);
+}
+.job[data-state='active'] .job-status,
+.job .dl-retry {
+  color: var(--accent);
+}
+.job .job-status progress {
+  width: 100%;
+  height: 5px;
+  border: 0;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.job-status progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.job-status progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 260ms linear;
+}
+.job-status progress:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(90deg, var(--line) 30%, var(--accent), var(--line) 70%);
+  background-size: 240% 100%;
+  animation: transfer 1.6s infinite linear;
+}
+@keyframes transfer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.dl-controls {
+  gap: 5px;
+  justify-content: flex-end;
+}
+.dl-controls .btn {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+:where(html:not([data-list-keys])) .dl-controls .btn:hover {
+  background: var(--hover);
+}
+.dl-controls .btn :is(svg, .control-icon) {
+  width: 17px;
+  height: 17px;
+}
+.dl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 0;
+  gap: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.dl-empty h2 {
+  color: var(--fg);
+  font-size: 19px;
+}
+.dl-empty p {
+  font-size: 13px;
+}
+.dl-empty > svg {
+  color: var(--accent);
+}
+@container downloads (max-width:720px) {
+  .download-tools {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dl-search.filter {
+    width: 100%;
+  }
+  .download-center .dl-grid {
+    grid-template-columns: max-content minmax(0, 1fr) 130px 100px;
+    gap: 9px;
+    padding-inline: 6px;
+  }
+  .dl-size,
+  .dl-size-order {
+    display: none;
+  }
+  .dl-controls {
+    gap: 2px;
+  }
+  .dl-meta > span.dl-small-size:not(.track-mark) {
+    display: block;
+    flex: none;
+  }
+  .dl-batch button > span:not(.control-icon) {
+    display: none;
+  }
+  .dl-search.filter {
+    width: min(47%, 236px);
+  }
+}
+@container downloads (max-width:530px) {
+  .dl-order {
+    --order-inset: 3px;
+  }
+  .download-center .dl-grid {
+    grid-template-columns: max-content minmax(0, 1fr) 98px 86px;
+    gap: 5px;
+    padding-inline: 3px;
+  }
+  .dl-track {
+    gap: 6px;
+  }
+  .dl-track .dl-art {
+    width: 29px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .dl-controls .btn {
+    width: 28px;
+    height: 28px;
+  }
+  .dl-meta > span.dl-small-size:not(.track-mark) {
+    display: none;
+  }
+  .job-status > div {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .job-status svg {
+    display: none;
+  }
+  .dl-controls .btn :is(svg, .control-icon) {
+    width: 15px;
+    height: 15px;
+  }
+  .dl-batch {
+    --reveal-gap: 2px;
+  }
+}

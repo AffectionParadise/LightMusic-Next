@@ -3,7 +3,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Activity, FileText, FolderOpen, Maximize2 } from 'lucide-react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { bindings, chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import {
   sampleIntervals,

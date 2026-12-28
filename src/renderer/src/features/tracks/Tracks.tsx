@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { media } from '../../audio/audio'
 import { streamInfo } from '../video/movie'
 type Audio = { label: string; language: string; enabled: boolean }
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 type Option = { language?: string; label?: string; lang?: string; name?: string }
 const identity = (v: Option, i: number) =>
   [v.language || v.lang || '', v.label || v.name || String(i)].join('|').slice(0, 150)

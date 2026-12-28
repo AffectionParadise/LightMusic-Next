@@ -1,0 +1,496 @@
+/* 概览与筛选同步收起，避免任一面板绘制超出当前高度而短暂产生第二个滚动区。 */
+.hist-overview {
+  display: flow-root;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  block-size: auto;
+  transition:
+    block-size var(--disclosure-time) var(--ease-out),
+    margin-bottom var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade) ease-out;
+}
+.hist-overview[inert] {
+  block-size: 0;
+  margin-bottom: 12px;
+  opacity: 0;
+}
+.hist-header > .reveal-block {
+  overflow-clip-margin: initial;
+  translate: none;
+  transition:
+    block-size var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade) ease-out;
+}
+.hist-navigation,
+.hist-tools,
+.hist-numbers,
+.hist-detail-head {
+  justify-content: space-between;
+}
+.hist-navigation {
+  gap: 10px;
+}
+.hist-navigation .hist-tabs {
+  flex: 1;
+}
+.hist-selection {
+  /* 选择时固定右侧两列和视图标签。 */
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--hist-count-width) var(--hist-choice) var(--hist-action);
+  gap: var(--hist-gap);
+  justify-items: end;
+  font-size: 12px;
+}
+.hist-selection button {
+  white-space: nowrap;
+}
+.hist-selection-menu {
+  grid-column: 1;
+}
+.hist-selection .hist-count {
+  height: var(--hist-button);
+  padding-inline: 7px;
+  color: var(--ink);
+  background: var(--selected);
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hist-pick {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--hist-button);
+  gap: 4px;
+  border: 1px solid var(--line);
+  background: var(--hist-surface);
+  border-radius: var(--field-radius, 11px);
+  padding: 2px;
+}
+.hist-pick .reveal-inline {
+  --reveal-gap: 4px;
+  position: relative;
+  overflow-clip-margin: 2px;
+}
+.hist-pick .reveal-inline::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  height: 15px;
+  width: 1px;
+  background: var(--line);
+}
+.hist-pick button {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  gap: 5px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 550;
+  transition: color var(--disclosure-fade), background-color var(--disclosure-fade);
+}
+.hist-pick .hist-locate {
+  width: calc(var(--hist-button) - 4px);
+  height: calc(var(--hist-button) - 6px);
+  color: var(--ink);
+}
+.hist-pick .hist-check {
+  flex: 1;
+}
+.hist-pick button:enabled:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
+  background: var(--selected);
+  color: var(--ink);
+}
+.hist-selection .hist-count:enabled:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--selected));
+}
+.hist-view-tools {
+  flex: none;
+  margin-inline-start: auto;
+  gap: var(--hist-gap);
+}
+.hist-page .hist-organize,
+.hist-page .hist-sort,
+.hist-page .hist-filter-button {
+  flex: none;
+}
+.hist-page :is(.hist-organize button, .hist-sort, .hist-filter-button) {
+  height: var(--hist-button);
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius, 11px);
+  background: var(--hist-surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background-color var(--disclosure-fade), border-color var(--disclosure-fade), color var(--disclosure-fade);
+}
+.hist-page .hist-grouping:lang(en) {
+  min-width: 10.25em;
+}
+.hist-page .hist-sort {
+  position: relative;
+  width: var(--hist-choice);
+  cursor: pointer;
+  gap: 7px;
+}
+.hist-sort > svg:last-of-type {
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.hist-sort:has(select:open) > svg:last-of-type {
+  rotate: 180deg;
+}
+.hist-page .hist-sort:has(select:focus-visible) {
+  box-shadow: none;
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+/* 筛选数量出现或增加位数时保持相邻操作位置。 */
+.hist-page .hist-filter-button {
+  width: var(--hist-action);
+  --reveal-gap: 4px;
+  padding-inline: 6px;
+  gap: 4px;
+}
+.hist-view-tools :is(.hist-grouping, .hist-filter-button) > svg:last-child {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.hist-page .hist-organize button[aria-pressed='true'],
+.hist-page .hist-sort:is([data-active='true'], :has(select:open)),
+.hist-page .hist-filter-button:is([aria-expanded='true'], [data-active='true']) {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--ink);
+}
+:where(html:not([data-list-keys])) .hist-page .hist-tools :is(.hist-organize button, .hist-sort, .hist-filter-button):hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 14%, var(--hover));
+}
+.hist-merge-check {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  transition: background-color var(--disclosure-fade), border-color var(--disclosure-fade);
+}
+.hist-merge[aria-pressed='true'] .hist-merge-check {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.hist-merge-check svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+  transition: opacity var(--disclosure-fade), scale var(--disclosure-time) var(--ease-out);
+}
+.hist-merge[aria-pressed='false'] .hist-merge-check svg {
+  scale: .65;
+  opacity: 0;
+}
+.hist-filter-button > svg:last-child {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.hist-filter-button[aria-expanded='true'] > svg:last-child {
+  rotate: 180deg;
+}
+.hist-filter-count {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  min-width: 18px;
+  padding-inline: 4px;
+  border-radius: 10px;
+}
+@media (forced-colors: active) {
+  .hist-merge[aria-pressed='true'] .hist-merge-check,
+  .hist-filter-count {
+    outline: 1px solid ButtonText;
+  }
+}
+.hist-page .hist-sort span {
+  white-space: nowrap;
+}
+.hist-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 var(--side) 6px;
+  min-height: 26px;
+  flex: none;
+  font-size: 12px;
+  color: var(--ink);
+}
+.hist-loading:has(progress),
+.hist-refresh {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: 480px;
+  max-width: 88%;
+  bottom: calc(var(--bar-space) + 10px);
+  z-index: 4;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--flyout-background);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #0001;
+  pointer-events: none;
+}
+.hist-refresh {
+  width: max-content;
+}
+.hist-loading progress {
+  background: transparent;
+  flex: 1;
+  height: 4px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.hist-loading progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.hist-loading progress::-webkit-progress-value {
+  background: var(--ink);
+  transition: width 0.15s;
+}
+.hist-body[data-filtering='true'] .hist-scroll {
+  opacity: 0.58;
+  transition: opacity 0.18s 0.08s;
+}
+.hist-body:not([data-filtering='true']) .hist-scroll {
+  transition: opacity 0.18s;
+}
+.hist-search {
+  position: relative;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.hist-search[data-searching='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 12%;
+  width: 19%;
+  height: 2px;
+  border-radius: 5px;
+  background: var(--ink);
+  animation: history-search 0.85s ease-in-out infinite alternate;
+}
+@keyframes history-search {
+  to {
+    transform: translateX(300%);
+  }
+}
+.hist-search[data-searching='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.hist-batch,
+.hist-quick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hist-batch {
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 63%, transparent);
+  border: 1px solid var(--line);
+}
+.hist-summary:has(.hist-batch) {
+  gap: 12px;
+}
+.hist-summary .hist-batch + .hist-report {
+  margin-left: 0;
+}
+.hist-batch button {
+  font-size: 12px;
+  color: var(--fg);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.hist-batch button:last-of-type {
+  color: var(--muted);
+}
+:where(html:not([data-list-keys])) .hist-batch button:hover {
+  background: var(--selected);
+  color: var(--ink);
+}
+:where(html:not([data-list-keys])) .hist-batch button:has([data-icon='historyDelete']):hover {
+  color: var(--danger, var(--fg));
+  background: color-mix(in srgb, var(--danger, #dc5660) 13%, transparent);
+}
+.hist-day .list-check {
+  margin-left: 6px;
+  margin-right: -6px;
+  flex: none;
+}
+.hist-day:has(input:checked, .list-check input:indeterminate) {
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+}
+.hist-quick {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.hist-quick button {
+  --reveal-gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 10px;
+  min-height: 28px;
+  background: color-mix(in srgb, var(--base) 63%, transparent);
+  border-radius: 15px;
+}
+.hist-quick button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--selected);
+  font-weight: 600;
+}
+.hist-page:not([data-reduce='true']) .hist-batch {
+  animation: hist-rise 0.23s cubic-bezier(0.2, 0.76, 0.2, 1);
+}
+.hist-page:not([data-reduce='true']) .hist-batch button {
+  animation: hist-rise 0.26s cubic-bezier(0.2, 0.76, 0.2, 1) both;
+}
+.hist-page:not([data-reduce='true']) .hist-batch button:nth-child(2) {
+  animation-delay: 30ms;
+}
+.hist-page:not([data-reduce='true']) .hist-batch button:nth-child(3) {
+  animation-delay: 55ms;
+}
+.hist-page:not([data-reduce='true']) .hist-batch button:nth-child(4) {
+  animation-delay: 80ms;
+}
+@container history (max-width:820px) {
+  .hist-batch button span {
+    display: none;
+  }
+  .hist-batch button {
+    padding: 0 7px;
+  }
+}
+@container history (max-width:570px) {
+  .hist-batch {
+    display: none;
+  }
+  .hist-summary .hist-batch + .hist-report {
+    margin-left: auto;
+  }
+  .hist-day {
+    gap: 3px;
+  }
+  .hist-day button {
+    padding-inline: 5px;
+  }
+  .hist-day .list-check {
+    margin-right: 0;
+  }
+  .hist-day small {
+    margin-left: 2px;
+  }
+}
+
+.hist-tools {
+  flex-wrap: nowrap;
+  transition: padding-block var(--disclosure-time) var(--ease-out);
+  padding: 10px 0;
+}
+.hist-dates {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.hist-dates .segment-nav {
+  flex: 1;
+}
+@container history (width > 760px) {
+  .hist-page:not([data-view='timeline']) .hist-dates {
+    /* 与上方等宽，预留选中计数空间。 */
+    max-width: calc(100% - var(--hist-action) - var(--hist-choice) - 2 * var(--hist-gap) - var(--hist-count-width) - 10px);
+    flex-basis: 0;
+  }
+}
+.hist-page .hist-quick button {
+  transition: background-color var(--disclosure-fade), color var(--disclosure-fade);
+}
+.hist-chips button,
+.hist-fields label[data-active='true'] {
+  background: var(--selected);
+  color: var(--ink);
+}
+.hist-fields label {
+  position: relative;
+  padding: 0 8px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+.hist-fields label:hover {
+  background: var(--hover);
+}
+.hist-sort select,
+.hist-fields select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.hist-options {
+  background: color-mix(in srgb, var(--base) 45%, transparent);
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.hist-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  gap: 6px;
+}
+@container history (min-width:900px) {
+  .hist-fields {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.hist-fields label {
+  border-radius: 9px;
+  justify-content: space-between;
+  min-height: 30px;
+  min-width: 0;
+  font-size: 12px;
+}
+.hist-options .report-range {
+  margin-bottom: 9px;
+}
+.hist-chips {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 1px 0 9px;
+}
+.hist-chips button {
+  font-size: 12px;
+  min-height: 25px;
+  max-width: 210px;
+  border-radius: 18px;
+}
+.hist-chips button:last-child {
+  background: none;
+}

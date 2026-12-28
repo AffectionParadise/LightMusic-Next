@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { displayKey, requestedZoom, zoomSteps } from '../../../../shared/desktop'
 import { active, type Prefs } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import type { SettingSection } from './SettingsPanel'

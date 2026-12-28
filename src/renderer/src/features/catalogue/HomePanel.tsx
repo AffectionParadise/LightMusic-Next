@@ -25,7 +25,7 @@ import {
   ShieldCheck,
   Unplug
 } from 'lucide-react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Icon, type IconName } from '../../ui/Controls'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'

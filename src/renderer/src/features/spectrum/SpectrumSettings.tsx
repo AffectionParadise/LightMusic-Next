@@ -10,7 +10,7 @@ import {
   spectrumNames,
   spectrumEnglish
 } from '../../../../core/spectrum'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Slider } from '../../ui/Inputs'
 import { Spectrum } from './Spectrum'
 

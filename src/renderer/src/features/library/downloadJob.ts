@@ -3,7 +3,7 @@ import { acceptsJob, canMatchDownload, type JobAction } from '../../../../shared
 import { canManage, jobGroup, needsFile } from '../../../../shared/downloadCenter'
 import type { Job, Track } from '../../../../shared/model'
 import { downloadCredits } from '../../../../shared/trackCredits'
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 
 const states: Record<string, string> = {
   等待中: 'Queued',

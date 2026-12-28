@@ -1,0 +1,277 @@
+.btn:is(.folia-launch,.folia-pin) {
+  position: absolute;
+  z-index: 4;
+  right: 18px;
+  bottom: calc(22px + var(--bar-lift,0px));
+  width: 42px;
+  height: 42px;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--base) 76%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 14px #05091024;
+  -webkit-app-region: no-drag;
+}
+.btn.folia-pin {
+  right: 68px;
+}
+/* 五键播放控制宽 472 像素，两侧各留 110 像素和 12 像素间距后才并排放置两个操作。 */
+@media (max-width: 716px) {
+  .btn.folia-pin {
+    right: 18px;
+    bottom: calc(72px + var(--bar-lift, 0px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.visual-page:not(.reduce, .still-overlays) .btn.folia-pin {
+    transition: opacity 180ms ease, translate 220ms var(--ease-out),
+      right var(--disclosure-time) var(--ease-out), bottom var(--disclosure-time) var(--ease-out),
+      visibility 0s linear 0s;
+  }
+}
+.btn.folia-pin[aria-pressed='true'] {
+  color: var(--action-ink);
+}
+.btn:is(.folia-launch,.folia-pin):is(:where(html:not([data-stage-pointer])) :hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+  color: var(--action-ink);
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+/* 右下角入口跟随 Folia 紧凑栏进入空闲状态，开启常驻播放控制时也保持可用。 */
+main.visual-page:not(.reduce, .still-overlays) :is(.folia-launch,.folia-pin) {
+  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
+}
+main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-persist]))
+  :is(.folia-launch,.folia-pin) {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 12px;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 180ms;
+}
+.backdrop.folia-tools {
+  place-items: end;
+  padding: 12px 16px 74px;
+  background: transparent;
+}
+.folia-tools > .dialog {
+  width: min(350px, 100%);
+  max-height: calc(100vh - 86px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 15px;
+  background: var(--flyout-background);
+  border-radius: var(--card-radius);
+  transform-origin: bottom right;
+  font-size: 14px;
+}
+.folia-tools .dialog > * {
+  flex: none;
+}
+.folia-tools :is(.dock-card, .openSong, .folia-audio) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.folia-tools .openSong {
+  position: relative;
+  width: auto;
+  flex: 1;
+}
+.folia-tools .song {
+  flex: 1;
+}
+.folia-tools .song > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.folia-tools .open-cover .cover {
+  width: 44px;
+  height: 44px;
+}
+.folia-tools .dock-card .now-actions {
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.folia-tools .btn {
+  width: 32px;
+  height: 32px;
+}
+.folia-tools .folia-audio {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.folia-audio .volume {
+  flex: 1;
+  min-width: 0;
+  gap: 9px;
+}
+.folia-audio .volume input {
+  flex: 1;
+  min-width: 0;
+}
+.folia-audio .volume > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.folia-tools h4 {
+  margin: 12px 4px 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.folia-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.folia-actions .btn {
+  width: 100%;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 10px;
+  justify-content: flex-start;
+  gap: 9px;
+  border-radius: 10px;
+  background: var(--card-fill);
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.folia-actions .btn .control-icon {
+  color: var(--action-ink);
+}
+.folia-actions .btn:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--accent) 17%, var(--hover));
+}
+.folia-tools-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-block: 5px 2px;
+}
+.folia-current {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--field-radius);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-fill));
+  margin-bottom: 6px;
+}
+.folia-tools .folia-current .btn {
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  padding: 7px 10px;
+  gap: 9px;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: start;
+}
+.folia-current .btn:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.folia-current .btn:last-child {
+  flex: none;
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+}
+.folia-current .btn:first-child > span:not(.control-icon) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.folia-current small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-current + .folia-actions > .btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.folia-current strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.folia-current .btn:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.folia-tools .folia-tools-heading h4 { margin-block: 0; }
+.folia-tools .folia-tools-heading .link {
+  flex: none;
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  color: var(--accent);
+  white-space: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding-inline: 6px 2px;
+  font-size: 12px;
+}
+.folia-tools .dialog > label {
+  margin-top: 12px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  font-size: 13px;
+}
+@media (max-height: 525px) {
+  .folia-tools > .dialog {
+    padding: 12px;
+  }
+  .folia-tools .folia-audio {
+    padding-block: 6px;
+  }
+  .folia-tools h4 {
+    margin-block: 8px 5px;
+  }
+  .folia-tools .dialog > label {
+    margin-top: 8px;
+    min-height: 36px;
+    padding-top: 7px;
+  }
+}
+@media (max-height: 600px) and (min-width: 530px) {
+  .folia-tools > .dialog {
+    width: min(720px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    column-gap: 16px;
+    align-items: center;
+  }
+  .folia-tools .dialog > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .folia-tools .folia-tools-heading { grid-area: 1 / 2; }
+  .folia-tools .folia-current { grid-area: 2 / 2; }
+  .folia-tools .folia-current + .folia-actions { grid-area: 3 / 2 / 5; }
+  .folia-tools .dialog > label { grid-area: 5 / 2; }
+  .folia-tools > .dialog > label {
+    margin-top: 4px;
+    padding-top: 2px;
+    min-height: 32px;
+  }
+  .folia-tools h4 { margin-block: 4px; }
+  .folia-tools .folia-current .btn { padding-block: 4px; }
+  .folia-tools .folia-actions .btn {
+    min-height: 34px;
+    padding: 4px 6px;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (forced-colors: active) {
+  main .bar-glass.bar-surface[data-finish],
+  main .bar-surface[data-finish] {
+    background: Canvas;
+    border: 1px solid ButtonText;
+  }
+}

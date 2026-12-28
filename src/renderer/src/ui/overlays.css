@@ -1,0 +1,125 @@
+.context,
+.toast {
+  background: var(--flyout-background);
+}
+.context,
+.dialog,
+.toast {
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 55px #0004;
+  border-radius: 16px;
+  z-index: 8;
+}
+.context button,
+.link {
+  justify-content: flex-start;
+  display: flex;
+  width: 100%;
+  border-radius: 9px;
+  text-align: left;
+  padding: 9px 12px;
+}
+.context button svg {
+  width: 16px;
+  height: 16px;
+}
+.toast {
+  position: absolute;
+  bottom: calc(var(--bar-space) + 6px);
+  width: max-content;
+  max-width: min(480px, calc(100% - 48px));
+  padding: 9px 17px 9px 11px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.toast-source {
+  transition-property: filter, box-shadow;
+  flex: none;
+  pointer-events: auto;
+  background: var(--hover);
+  color: var(--accent);
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 5px 9px;
+}
+:where(html:not([data-list-keys])) .toast-source:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.toast-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.toast:is([data-kind='playback'], [data-kind='error']) .toast-icon {
+  color: color-mix(in srgb, #f47858 72%, var(--fg));
+}
+.toast[data-kind='success'] .toast-icon {
+  color: color-mix(in srgb, #30ad83 72%, var(--fg));
+}
+.toast[data-kind='loading'] svg {
+  animation: spin-loader 1s linear infinite;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+}
+.dialog {
+  padding: 20px 24px 24px;
+  width: min(550px, 89vw);
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--fg);
+}
+.body {
+  overflow: auto;
+  padding: 6px 10px 2px 0;
+}
+.dialog label,
+.link {
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--hover);
+  gap: 8px;
+}
+.dialog output {
+  width: 45px;
+  text-align: right;
+}
+.dialog label input[type='range'] {
+  width: 38%;
+  margin-left: auto;
+}
+.dialog .name {
+  width: 100%;
+  padding: 12px;
+  margin: 16px 0;
+}
+.dialog p {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.dialog .end {
+  flex-wrap: wrap;
+}
+.dialog .wrap,
+.dialog .end {
+  margin-top: 12px;
+}

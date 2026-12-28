@@ -1,0 +1,121 @@
+.background > .dialog {
+  width: min(720px, 92vw);
+  max-height: 90vh;
+}
+.background > .dialog .body {
+  margin: 12px -8px 0 0;
+  padding: 0 8px 0 0;
+}
+.pref-card {
+  position: relative;
+  padding: 14px 18px 9px;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--line);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+  margin: 2px 0 14px;
+}
+.settings .pref-card {
+  container: preference / inline-size;
+  overflow-wrap: anywhere;
+}
+.pref-card:has(.about-music) {
+  background: transparent;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.reading-editor {
+  margin-block: 4px 12px;
+  padding: 0 14px 10px;
+  border-radius: 14px;
+  background: var(--card-fill);
+}
+.reading-fields {
+  padding-block-start: var(--summary-gap);
+}
+.reading-fields summary {
+  color: var(--accent);
+}
+.reading-guide,
+.reading-meta,
+.reading-save {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.reading-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.reading-heading,
+.reading-actions,
+.reading-meta,
+.reading-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.reading-heading,
+.reading-meta,
+.reading-save {
+  justify-content: space-between;
+}
+.reading-heading label {
+  min-height: 0;
+  border: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fg);
+}
+.reading-actions {
+  gap: 6px;
+}
+.reading-actions .pill {
+  height: 32px;
+  padding-inline: 10px;
+}
+.reading-meta {
+  align-items: baseline;
+}
+.reading-meta > :first-child,
+.reading-save > span {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+.reading-meta > :last-child {
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.reading-field textarea[aria-invalid='true'] + .reading-meta > :first-child {
+  color: var(--danger);
+}
+.reading-save {
+  padding-block-start: 8px;
+}
+.reading-save button {
+  margin-inline-start: auto;
+}
+.pref-card > h4 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 7px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+.segment-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  min-height: 48px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--hover);
+}

@@ -12,7 +12,7 @@ import {
   vdcLimit,
   type DdcEntry
 } from '../../../../shared/ddc'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { changeDdc, ddcFileError, ddcState, ensureDdc, subscribeDdc } from '../../audio/ddcLibrary'
 import { engine } from '../../audio/dsp'
 import { ClearField } from '../../ui/Inputs'

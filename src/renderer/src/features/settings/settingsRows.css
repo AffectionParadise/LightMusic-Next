@@ -1,0 +1,179 @@
+.setting-line:has(.segment-setting) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.setting-line > .segment-setting {
+  display: contents;
+}
+.segment-setting .segments {
+  order: 1;
+  margin-left: auto;
+  min-width: min(210px, 100%);
+}
+.segment-setting .segments button {
+  min-width: 0;
+  white-space: normal;
+}
+.segment-setting .segments:has(button:nth-child(4)) button {
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.cache-summary .setting-line > button.pill {
+  flex: none;
+}
+.setting-line .import-summary {
+  min-width: 0;
+  text-wrap: balance;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.setting-line .import-action {
+  flex: 0 0 min(158px, 48%);
+  white-space: normal;
+  height: auto;
+  min-height: 33px;
+  padding: 7px 10px;
+  line-height: 1.35;
+}
+.setting-line .import-action svg {
+  width: 16px;
+  height: 16px;
+}
+.pref-card > :is(label, .segment-setting, .explained-setting, .slider):last-child,
+.pref-card > .reveal-block:last-child > .explained-setting:last-child {
+  border-bottom-color: transparent;
+}
+.pref-card > p:not(:empty),
+.pref-card :where(.reveal-block) > p:not(:empty) {
+  margin: 10px 0 8px;
+  line-height: 1.6;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pref-card :is(p, strong) > .disclosure-label {
+  display: grid;
+}
+.pref-card :is(p, strong) > .disclosure-label > span {
+  white-space: normal;
+}
+.pref-card > button.link {
+  padding-block: 7px;
+  min-height: 44px;
+}
+.pref-card > .row,
+.pref-card > .reveal-block > .row,
+.pref-card > .pill,
+.pref-card > .download-folders {
+  margin-block: 9px;
+}
+.pref-card > .row > .link {
+  flex: 1;
+  min-width: 0;
+}
+.pref-card .setting-line > label > span,
+.pref-card label {
+  overflow-wrap: anywhere;
+}
+.pref-card label > select,
+.pref-card .setting-line select {
+  max-width: 50%;
+}
+.pref-card .proxy-address {
+  width: 210px;
+  padding: 8px 12px;
+}
+.pref-card .hotkey {
+  min-width: 0;
+  max-width: 50%;
+}
+.pref-card .setting-info {
+  flex-shrink: 0;
+}
+/* 说明紧跟标签。卡片较窄时轨道或数值列控件移至下一行。 */
+@container preference (width < 420px) {
+  .pref-card .setting-line {
+    column-gap: 6px;
+    row-gap: 4px;
+    flex-wrap: wrap;
+  }
+  .pref-card .setting-line:has(> label > input[type='checkbox']) {
+    flex-wrap: nowrap;
+  }
+  .pref-card .setting-line > label > input[type='checkbox'] {
+    flex: none;
+  }
+  .settings .pref-card .setting-line > span:first-child,
+  .settings .pref-card .setting-line > :is(.segment-setting, label) > span:first-child {
+    max-width: calc(100% - 34px);
+    text-wrap: balance;
+  }
+  .pref-card .setting-line:has(> .slider-row) {
+    row-gap: 2px;
+  }
+  /* 空行让帮助与轨道的命中区相隔两个间距。 */
+  .pref-card .setting-line:has(> .slider-row)::after {
+    content: '';
+    flex-basis: 100%;
+  }
+  .settings .pref-card .setting-line > .slider-row > input.lm-slider {
+    flex: 1 1 0;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .pref-card label:has(> select):not(.source-picker) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .pref-card .setting-line > .import-action,
+  .pref-card .setting-line > .source-default,
+  .pref-card label:not(.source-picker) > select {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+  .settings .pref-card .source-default :is(.source-picker, select.station) {
+    width: 100%;
+  }
+  .pref-card .setting-line > .choice-rule {
+    display: contents;
+  }
+  .pref-card .choice-rule .clear-field {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .pref-card .proxy-address {
+    flex-basis: 100%;
+  }
+  .pref-card .proxy-address + button {
+    margin-inline-start: auto;
+  }
+  .pref-card .folia-ai-heading {
+    flex-wrap: wrap;
+  }
+  .pref-card .folia-ai-heading > div {
+    flex-basis: 100%;
+  }
+}
+.pref-card .folia-ai-heading p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container preference (width < 335px) {
+  .segment-setting .segments:has(> button:nth-child(4)) {
+    --segment-columns: 2;
+    width: 100%;
+  }
+  .segment-setting .segments:has(> button:nth-child(5)) {
+    --segment-columns: 3;
+  }
+}
+@container preference (width < 245px) {
+  .segment-setting .segments:has(> button:nth-child(3):last-child) {
+    --segment-columns: 1;
+    width: 100%;
+  }
+  .segment-setting .segments:has(> button:nth-child(5):last-child) {
+    --segment-columns: 2;
+  }
+}

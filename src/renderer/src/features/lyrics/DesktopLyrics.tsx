@@ -15,7 +15,7 @@ import {
   type ReactNode
 } from 'react'
 import { active, defaults, type Prefs } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { useMotion, useVocalFrame } from './useVocalFrame'
 import { introCountdown, lineEnd, type Line } from '../../../../core/lyrics'
 import { deskHeight } from '../../../../core/desktop'

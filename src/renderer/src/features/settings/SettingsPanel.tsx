@@ -26,7 +26,7 @@ import { Icon as ControlIcon, Segments } from '../../ui/Controls'
 import { FilePlus2 } from 'lucide-react'
 import { usePaneMotion } from '../../lib/useMotion'
 import { useResultSelection } from '../../lib/Interactions'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import type { PreferencePage } from '../../../../shared/settingsDefaults'
 
 // 导航顺序或语言改变时保留页面身份。

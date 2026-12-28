@@ -1,0 +1,196 @@
+.hist-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+  container: body / inline-size;
+}
+.hist-scroll,
+.hist-detail,
+.hist-empty {
+  padding-bottom: calc(var(--bar-space) + 14px);
+  scroll-padding-bottom: calc(var(--bar-space) + 14px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hist-scroll {
+  padding-inline: calc(var(--side) - 10px);
+  flex: 1;
+  min-width: 0;
+  container: tracks / inline-size;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+.hist-lines {
+  position: relative;
+}
+.hist-row,
+.hist-day {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.hist-day {
+  padding-inline-end: 4px;
+  background: var(--paper);
+  border-radius: 11px;
+  color: var(--ink);
+  font-weight: 610;
+}
+.hist-day[data-sticky='true'] {
+  position: sticky;
+  z-index: 2;
+  background: color-mix(in srgb, var(--base) 96%, var(--ink));
+  box-shadow:
+    0 3px 9px #00000008,
+    inset 0 -1px var(--line);
+}
+.hist-day[data-sticky='true']:has(input:checked, .list-check input:indeterminate) {
+  background: color-mix(in srgb, var(--base) 88%, var(--ink));
+}
+.hist-day small {
+  font-weight: 400;
+  margin-left: 8px;
+}
+.hist-day-toggle[aria-expanded='true'] svg,
+.hist-group[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.hist-day-toggle svg,
+.hist-group svg {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.hist-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1.4cqw, 20px);
+  padding: 0 10px;
+  border-radius: 13px;
+}
+.hist-page[data-view='timeline'] .hist-scroll {
+  scroll-padding-top: 45px;
+}
+:where(html:not([data-list-keys])) .hist-row:hover,
+:where(html[data-list-keys]) .hist-row:where(:focus-visible, :has(:focus-visible)) {
+  background: var(--hover);
+}
+.hist-row[data-inspected='true'] {
+  box-shadow: inset 3px 0 var(--ink);
+  background: color-mix(in srgb, var(--selected) 60%, transparent);
+}
+.hist-row[data-inspected='true'] .hist-inspect {
+  color: var(--ink);
+}
+.hist-row[data-picked='true'] {
+  background: var(--selected);
+}
+.hist-row[data-picked='true']:has(+ .hist-row[data-picked='true']) {
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+.hist-row[data-picked='true'] + .hist-row[data-picked='true'] {
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+}
+.hist-row .list-check {
+  margin-inline: -4px;
+}
+.hist-row button {
+  padding: 0;
+  min-width: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.hist-row .hist-cover,
+.hist-art {
+  height: 42px;
+  width: 42px;
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.hist-art {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: linear-gradient(145deg, var(--selected), var(--hover));
+}
+.hist-art img,
+.hist-hover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hist-hover {
+  display: grid;
+  place-items: center;
+  background: #10232e85;
+  color: white;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.hist-row[data-current='true'] .hist-hover,
+.hist-cover:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) .hist-hover {
+  opacity: 1;
+}
+.hist-row[data-current='true'] b {
+  color: var(--ink);
+}
+.hist-song {
+  flex: 1;
+  min-width: 0;
+}
+.hist-song b {
+  font-size: 14px;
+  font-weight: 580;
+}
+.hist-row .hist-song .credit-line {
+  gap: 3px;
+}
+.hist-row .hist-song .credit-line button {
+  min-height: 21px;
+  line-height: 21px;
+}
+.hist-row :is(b, small, div > span),
+.hist-fields label span,
+.hist-chips button span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hist-row small {
+  margin-top: 4px;
+}
+.hist-origin {
+  width: 15%;
+  font-size: 12px;
+}
+.hist-stat {
+  width: 13%;
+  min-width: 76px;
+  font-size: 12px;
+}
+.hist-stat > i,
+.hist-stat > i i {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.hist-stat > i i {
+  background: var(--ink);
+}
+.hist-date {
+  width: 114px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.hist-group {
+  font-size: 12px;
+}

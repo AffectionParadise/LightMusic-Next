@@ -1,5 +1,5 @@
 import { active, type Prefs } from '../../../../shared/model'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import { Icon } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'

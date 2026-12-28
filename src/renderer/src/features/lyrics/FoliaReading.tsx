@@ -1,7 +1,7 @@
 import { useMemo, type ComponentProps } from 'react'
 import type { foliaContent } from '../../../../shared/folia'
 import { Btn } from '../../ui/Btn'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'

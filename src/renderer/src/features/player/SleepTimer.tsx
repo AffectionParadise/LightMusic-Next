@@ -14,7 +14,7 @@ import {
   type SleepPlan,
   type SleepReason
 } from '../../../../core/sleepClock'
-import type { Send } from '../../App'
+import type { Send } from '../../lib/appContract'
 import { Icon, Segments } from '../../ui/Controls'
 import { SpinnerField, TimeField } from '../../ui/Inputs'
 import { SettingExplanation } from '../settings/SettingExplanation'

@@ -1,0 +1,96 @@
+.explained-setting[data-pref='barStyle'] {
+  container: bar-setting / inline-size;
+}
+.explained-setting[data-pref='barStyle'] .setting-line {
+  flex-wrap: wrap;
+  row-gap: 7px;
+  padding-block: 11px;
+}
+.bar-choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+@container bar-setting (width < 420px) {
+  .bar-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.dialog .bar-choices label {
+  position: relative;
+  display: grid;
+  justify-content: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 54px 1fr;
+  gap: 6px;
+  padding: 3px 3px 7px;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.3;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.bar-choices input[type='radio'] {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+:where(html:not([data-list-keys])) .bar-choices label:hover,
+.bar-choices label:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border-color: var(--accent);
+}
+.bar-choices label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bar-thumbnail {
+  position: relative;
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9px;
+  background:
+    radial-gradient(ellipse 70% 95% at 68% 120%, #1b304f 60%, transparent 61%),
+    radial-gradient(ellipse 68% 95% at 12% 94%, #486197 58%, transparent 59%),
+    radial-gradient(circle at 57% 42%, #ffeac6 6%, transparent 7%),
+    linear-gradient(164deg, #444d8a, #ae8ebe 43%, #ffc194 70%);
+}
+.bar-thumbnail .bar-surface {
+  position: absolute;
+  inset: auto 6px 7px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px #080e1926;
+}
+.bar-thumbnail .bar-surface[data-finish='liquid'] {
+  border-radius: 10px;
+  backdrop-filter: blur(1px) var(--glass-range);
+  box-shadow: inset 0 1px 2px #fffb, inset 0 -1px 2px #fff5;
+}
+.bar-thumbnail .bar-surface::after {
+  content: '';
+  width: 46%;
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(to right, currentColor 37%, var(--line) 37%);
+}
+.bar-thumbnail .bar-selected {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: none;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--base);
+}
+.bar-choices :checked + .bar-thumbnail .bar-selected { display: block; }

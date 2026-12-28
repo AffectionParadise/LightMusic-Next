@@ -1,6 +1,6 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useMemo, useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { FoliaExchange, FoliaExchangeRow } from './FoliaExchange'
 import { recoverSegmentRows } from '../../../../core/foliaProject'

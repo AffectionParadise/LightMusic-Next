@@ -2,7 +2,7 @@ import { entityKey, type Entity, type List } from '../../../../shared/model'
 import { firstParty } from '../../../../shared/sources'
 import { sourceName } from '../../../../shared/catalogue'
 import { validPlaylistId } from '../../../../shared/playlist'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 

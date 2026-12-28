@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Shared } from '../../App'
+import type { Shared } from '../../lib/appContract'
 import type { Theme } from '../../../../core/theme'
 import { FoliaExchange } from './FoliaExchange'
 import { songColors, songPair, readableSongTheme } from '../../../../shared/foliaColors'

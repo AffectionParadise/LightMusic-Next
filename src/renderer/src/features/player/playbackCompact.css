@@ -1,0 +1,67 @@
+/* 有无两个可选的 32 像素按钮都保留相同的进度拖动范围，仅选项按钮需要空间时偏离中心。 */
+.playback-bar[data-mode='compact'] {
+  --compact-width: 400px;
+  inset: auto 72px calc(16px + var(--bar-lift,0px)) clamp(12px, 100% - var(--compact-width) - 72px, 72px);
+  margin-inline: auto;
+  max-width: var(--compact-width);
+  border-radius: 20px;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 40px;
+  gap: 14px;
+  padding: 7px 16px 7px 10px;
+}
+.playback-bar[data-mode='compact']:where(:has(.center > :nth-child(5))) {
+  --compact-width: 472px;
+}
+main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
+  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2,.7,.2,1);
+}
+.playback-bar[data-mode='compact'][data-idle]:not([data-persist]) {
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 12px;
+}
+.playback-bar[data-mode='compact'] .center {
+  grid-area: 1/1;
+  gap: 4px;
+}
+.playback-bar[data-mode='compact'] .center .btn:not(.play) {
+  width: 32px;
+  height: 32px;
+}
+.playback-bar[data-mode='compact'] .center .play {
+  width: 38px;
+  height: 38px;
+}
+.playback-bar[data-mode='compact'] .center .control-icon {
+  width: 18px;
+  height: 18px;
+}
+.playback-bar[data-mode='compact'] .progress {
+  grid-area: 1/2;
+  min-width: 0;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.playback-bar[data-mode='compact'] .progress .tip {
+  bottom: calc(100% + 16px);
+}
+.playback-bar[data-mode='compact'] .progress input[type='range'] {
+  height: 24px;
+}
+@media (max-width: 540px) {
+  .playback-bar[data-mode='compact'] {
+    --compact-width: 274px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 38px 24px;
+    gap: 2px;
+    padding: 7px 12px;
+  }
+  .playback-bar[data-mode='compact'] .progress {
+    grid-area: 2/1;
+  }
+  .playback-bar[data-mode='compact'] .progress .tip {
+    bottom: calc(100% + 52px);
+  }
+}

@@ -1,0 +1,487 @@
+.library .content.history-content {
+  padding: 0;
+  container: history / size;
+  isolation: isolate;
+}
+.hist-page {
+  --ink: color-mix(in srgb, var(--accent) 66%, var(--fg));
+  --paper: color-mix(in srgb, var(--base) 90%, transparent);
+  --side: clamp(14px, 2.8cqw, 40px);
+  --hist-button: 36px;
+  --hist-action: 108px;
+  --hist-choice: 128px;
+  --hist-count-width: 78px;
+  --hist-gap: 8px;
+  --hist-surface: color-mix(in srgb, var(--base) 36%, transparent);
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  position: relative;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hist-page:lang(en) {
+  --hist-action: 132px;
+  --hist-choice: 154px;
+}
+/* PageTabs 按自身标签内边距判断是否折叠。 */
+.hist-page button:where(:not(.page-tabs > button)),
+.history-private-badge {
+  border-radius: 10px;
+  gap: 6px;
+  padding: 0 9px;
+  min-height: 30px;
+  transition: color 100ms ease-out;
+}
+:where(html:not([data-list-keys])) :is(.hist-page button, .history-private-badge):hover:where(:enabled) {
+  background: var(--hover);
+}
+.hist-page button:active:not(:disabled) {
+  filter: brightness(.92);
+}
+.hist-page button:disabled {
+  opacity: 0.48;
+}
+/* 立即阻止过期操作，仅在刷新较慢时淡化。 */
+.hist-header[data-refreshing='true'] button:disabled {
+  transition: color 100ms ease-out, opacity 0s 300ms;
+}
+.hist-page :is(button, .hist-row):focus-visible,
+.hist-search:has(> input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.hist-page label:has(> select:focus-visible) {
+  box-shadow: inset 0 -2px var(--ink);
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.hist-page :is(svg, .control-icon) {
+  flex: none;
+}
+.hist-page :is(small, p) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hist-header {
+  padding: clamp(12px, 2.7cqh, 27px) var(--side) 0;
+  /* 筛选展开时吸顶日期下也须保留一整行。 */
+  max-height: calc(100% - var(--bar-space) - 128px);
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  flex: none;
+}
+.hist-head,
+.hist-summary,
+.hist-view-tools,
+.hist-organize,
+.hist-discover,
+.hist-notice,
+.hist-navigation,
+.hist-selection,
+.hist-search,
+.hist-tools,
+.hist-dates,
+.hist-chips,
+.hist-fields label,
+.hist-sort,
+.hist-day,
+.hist-detail-head,
+.hist-numbers,
+.hist-play-actions,
+.hist-create footer,
+.hist-undo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hist-head h1 {
+  letter-spacing: -0.035em;
+  font-size: clamp(20px, 3.1cqw, 27px);
+  margin: 0 auto 0 0;
+}
+.hist-head {
+  flex-wrap: wrap;
+  reading-flow: flex-visual;
+}
+.history-private-badge {
+  position: relative;
+  flex: none;
+}
+.hist-head > button,
+.history-private-badge {
+  padding: 0;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+}
+.hist-search {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--base) 53%, transparent);
+  border-radius: 24px;
+  padding: 0 12px;
+  height: 35px;
+  color: var(--muted);
+  width: clamp(234px, 29cqw, 320px);
+}
+.hist-search input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  font-size: 13px;
+  color: var(--fg);
+  outline: none;
+}
+.hist-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.hist-page .hist-search button {
+  min-height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  margin-right: -8px;
+}
+.hist-summary,
+.hist-notice {
+  margin: 17px 0 11px;
+  min-height: 92px;
+  padding: 12px 17px;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--accent) 12%, var(--paper)),
+    color-mix(in srgb, var(--accent) 4%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line));
+  border-radius: 17px;
+  gap: 14px;
+}
+.hist-summary {
+  background:
+    radial-gradient(
+      ellipse at 95% 160%,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      transparent 58%
+    ),
+    linear-gradient(
+      112deg,
+      color-mix(in srgb, var(--accent) 11%, var(--paper)),
+      color-mix(in srgb, var(--accent) 3%, transparent)
+    );
+}
+.hist-notice {
+  min-height: 54px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.hist-notice span,
+.hist-discover {
+  margin-right: auto;
+}
+.hist-summary {
+  gap: clamp(10px, 2.3cqw, 38px);
+}
+.hist-summary > button {
+  flex: none;
+  margin-left: auto;
+}
+.hist-reading {
+  min-width: 0;
+}
+.hist-reading > small,
+.hist-reading div span,
+.hist-day button span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hist-reading > small:first-child {
+  color: var(--ink);
+  font-weight: 570;
+  letter-spacing: 0.025em;
+}
+.hist-reading div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.hist-reading strong {
+  font-size: clamp(18px, 2.25cqw, 26px);
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.hist-reading div span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hist-reading div span[hidden] {
+  display: none;
+}
+.hist-reading div i {
+  display: inline-block;
+  border-radius: 50%;
+  vertical-align: middle;
+  width: 3px;
+  height: 3px;
+  margin: 0 3px;
+  background: currentColor;
+  opacity: 0.58;
+}
+.hist-reading .hist-coverage {
+  font-size: 11px;
+}
+.hist-week-plot {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  flex: 1 0 144px;
+  max-width: 230px;
+}
+.hist-week-plot button {
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+  border-radius: 8px;
+}
+.hist-week-plot button span {
+  width: clamp(5px, 0.8cqw, 10px);
+  height: 33px;
+  display: flex;
+  align-items: end;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.hist-week-plot i {
+  width: 100%;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 66%, transparent);
+  transition:
+    height 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background 0.2s,
+    scale 0.2s;
+  transform-origin: bottom;
+}
+.hist-week-plot button:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) i {
+  scale: 1.28 1.06;
+}
+.hist-week-plot button:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible, :last-child) i {
+  background: var(--ink);
+}
+.hist-week-plot button:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible, :last-child) small {
+  color: var(--ink);
+}
+.hist-week-plot button i[data-empty='true'] {
+  opacity: 0.4;
+}
+.hist-week-plot button small {
+  font-size: 10px;
+  line-height: 13px;
+}
+.hist-periods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 410px;
+  max-width: 540px;
+  margin-inline: auto;
+}
+.hist-periods button {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 7px 9px;
+  background: color-mix(in srgb, var(--base) 33%, transparent);
+  text-align: left;
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(html:not([data-list-keys])) .hist-periods button:hover:enabled,
+:where(html[data-list-keys]) .hist-periods button:focus-visible:enabled {
+  background: var(--paper);
+  color: var(--ink);
+}
+.hist-periods button small {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+.hist-periods button b {
+  font-weight: 560;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hist-periods button span {
+  background: var(--line);
+  height: 4px;
+  border-radius: 3px;
+}
+.hist-periods button i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 52%, transparent), var(--ink));
+  transition: width 0.32s cubic-bezier(0.2, 0.75, 0.25, 1);
+  transform-origin: left;
+}
+.hist-page[data-reduce='false'] .hist-periods i {
+  animation: hist-grow 0.38s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+}
+@keyframes hist-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@container history (max-width:850px) {
+  .hist-periods {
+    flex: 1 1 244px;
+  }
+  .hist-periods button {
+    padding: 8px 5px;
+  }
+  .hist-periods button b {
+    display: none;
+  }
+}
+@container history (max-width:655px) {
+  .hist-summary:has(.hist-periods) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hist-summary .hist-periods {
+    grid-column: 1/-1;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+  }
+  .hist-periods button {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+}
+.hist-organize button,
+.hist-day small,
+.hist-discover button {
+  white-space: nowrap;
+}
+.hist-day-toggle {
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.hist-day > :is(.hist-group-report, [data-history-menu]) {
+  flex: none;
+  width: 34px;
+  padding: 0;
+}
+.hist-jump {
+  display: inline-flex;
+  position: relative;
+  gap: 5px;
+  flex: none;
+  align-items: center;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 530;
+  padding: 6px 9px;
+  color: var(--ink);
+  background: var(--selected);
+}
+:where(html:not([data-list-keys])) .hist-jump:hover {
+  background: var(--hover);
+}
+.hist-jump select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+@container tracks (max-width:520px) {
+  .hist-day:has(.hist-jump) button small {
+    display: none;
+  }
+  .hist-jump {
+    padding-inline: 5px;
+  }
+}
+.hist-day small {
+  flex: none;
+}
+.hist-day button:focus-visible {
+  outline-offset: -2px;
+}
+.hist-page .hist-track-report {
+  justify-content: center;
+  width: 100%;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  margin: 4px 0 8px;
+  min-height: 36px;
+}
+:where(html:not([data-list-keys])) .hist-page .hist-track-report:hover {
+  background: var(--selected);
+}
+.hist-page:not([data-reduce='true']) .hist-reading {
+  animation: hist-fade 0.18s ease-out;
+}
+.hist-spark {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 37px;
+  color: var(--ink);
+}
+.hist-spark i {
+  flex: 1;
+  min-width: 4px;
+  max-width: 7px;
+  border-radius: 5px;
+  background: currentColor;
+  transform-origin: bottom;
+  transition: height 0.45s;
+}
+.hist-spark i:last-child {
+  background: var(--accent);
+}
+.hist-discover button {
+  font-size: 12px;
+  padding: 0 5px;
+  color: var(--muted);
+}
+.hist-notice button,
+.hist-play-actions button,
+.hist-head > button[aria-pressed='true'],
+.history-private-badge {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 600;
+}
+.hist-summary .hist-report,
+.hist-selection .hist-play {
+  height: var(--hist-button);
+  min-width: var(--hist-action);
+  padding-inline: 12px;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: var(--field-radius, 11px);
+}
+.hist-selection .hist-play {
+  grid-column: 3;
+  width: var(--hist-action);
+}
+.hist-page .hist-play.primary:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.hist-page .hist-play.primary:focus-visible {
+  outline-color: currentColor;
+}

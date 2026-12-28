@@ -1,0 +1,173 @@
+/* 从迷你模式滑入时主区最多平移 26 像素，视觉位移不能影响文档滚动范围或菜单关闭。 */
+#root:has(> main) {
+  overflow: clip;
+}
+main,
+.mini {
+  isolation: isolate;
+  width: 100vw;
+  height: 100vh;
+  color: var(--fg);
+  background: var(--base);
+  position: relative;
+  overflow: hidden;
+}
+main,
+.mini,
+.desktop {
+  --hover: color-mix(in srgb, var(--fg) 8%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 64%, transparent);
+  --line: color-mix(in srgb, var(--fg) 18%, transparent);
+  --selected: color-mix(in srgb, var(--accent) 17%, transparent);
+  --on-accent: contrast-color(var(--accent));
+  --panel: color-mix(in srgb, var(--base) 92%, var(--fg));
+}
+main {
+  --header-height: 56px;
+  display: flex;
+  flex-direction: column;
+}
+.ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+header {
+  height: var(--header-height, 56px);
+  padding: 0 14px 0 24px;
+  gap: 4px;
+  -webkit-app-region: drag;
+  flex: none;
+  position: relative;
+  z-index: 3;
+}
+:where(html:not([data-list-keys])) header .close:hover:not(:disabled) {
+  background: #c64448;
+  color: white;
+}
+main > header :is(.brand, .brand *, .title-drag, .window-controls) {
+  -webkit-app-region: drag;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+main > header .title-drag {
+  align-self: stretch;
+  min-width: 32px;
+}
+main > header :is(button, input, select, a, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+header .brand {
+  gap: 8px;
+}
+.brand img {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.brand b {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+/* 圆盘和边缘沿用按钮位置时间轴，含反向过程。伪元素只绘制继承颜色。 */
+@property --collapse-disc {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --collapse-rim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+.collapse {
+  --collapse-motion: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --collapse-size: 35px;
+  --collapse-surface: var(--base);
+  --collapse-paint: var(--collapse-motion);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 26px;
+  border-radius: 999px;
+  transition:
+    left var(--collapse-motion),
+    top var(--collapse-motion),
+    padding var(--collapse-motion),
+    --collapse-disc var(--collapse-paint),
+    --collapse-rim var(--collapse-paint),
+    color var(--collapse-paint);
+}
+/* 圆形背景独立于标准模式较宽的点击区。 */
+.collapse::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
+  width: var(--collapse-size);
+  height: var(--collapse-size);
+  border-radius: 50%;
+  background-color: var(--collapse-disc);
+  border: 1px solid var(--collapse-rim);
+  pointer-events: none;
+  transition: scale 140ms var(--ease-out);
+}
+.collapse .control-icon {
+  width: 21px;
+  height: 21px;
+  transition: translate 140ms var(--ease-out), scale 140ms var(--ease-out);
+}
+.collapse[data-moving] {
+  color: inherit;
+}
+.collapse:enabled:is(:where(html:not([data-stage-pointer])) :hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active) {
+  --collapse-paint: 150ms var(--ease-out);
+  --collapse-disc: color-mix(in srgb, var(--collapse-surface) var(--collapse-fill, 78%), transparent);
+  --collapse-rim: color-mix(in srgb, currentColor var(--collapse-edge, 32%), transparent);
+}
+.collapse:focus-visible {
+  outline: none;
+}
+.collapse:focus-visible::before {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.collapse:enabled:active {
+  --collapse-fill: 92%;
+  --collapse-edge: 100%;
+}
+main:not(.reduce, .still-feedback) .collapse:enabled:active::before {
+  scale: 0.92;
+}
+main:not(.reduce, .still-feedback) .collapse:enabled:active .control-icon {
+  translate: 0 1px;
+  scale: 0.94;
+}
+@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
+  main[data-immersive] .collapse::before,
+  .collapse:enabled:is(:where(html:not([data-stage-pointer])) :hover:not([data-moving]), :where([data-list-keys]) :focus-visible, :active)::before {
+    background-color: var(--collapse-surface);
+  }
+}
+@media (forced-colors: active) {
+  /* 蒙版和图标共用同一对系统颜色。 */
+  .collapse::before,
+  .collapse .control-icon {
+    forced-color-adjust: none;
+    color: var(--collapse-ink, ButtonText);
+  }
+  .collapse::before {
+    background-color: var(--collapse-paper, ButtonFace);
+    border-color: currentColor;
+  }
+  .collapse:enabled:hover:not([data-moving]) {
+    --collapse-paper: Highlight;
+    --collapse-ink: HighlightText;
+  }
+}
