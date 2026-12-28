@@ -1,6 +1,7 @@
 import { open, lstat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { endianness } from 'node:os'
+import { readPcmFrames } from './pcmFrames'
 import { maxStemDuration, rate } from '../../core/stemMixer'
 import { contextSamples, stemSamples, stemWindow, windowSamples, type StemInput } from '../../core/foliaAnalysis'
 
@@ -54,14 +55,11 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
                 const now = await fd.stat()
                 if (!now.isFile() || now.dev !== stat.dev || now.ino !== stat.ino ||
                     now.size !== stat.size || now.mtimeMs !== stat.mtimeMs) throw Error('PCM changed')
-                const data = new Int16Array((last - first) * 2)
-                const n = (last - first) * channels * 2
-                if ((await fd.read(Buffer.from(data.buffer), 0, n, from + first * channels * 2)).bytesRead !== n ||
-                    (await fd.stat()).mtimeMs !== stat.mtimeMs) throw Error('Incomplete PCM')
+                const data = await readPcmFrames(
+                  fd.read.bind(fd), from + first * channels * 2, last - first, channels, signal
+                )
+                if (!data || (await fd.stat()).mtimeMs !== stat.mtimeMs) throw Error('Incomplete PCM')
                 signal.throwIfAborted()
-                if (channels === 1) {
-                  for (let i = last - first - 1; i >= 0; i--) data[2*i] = data[2*i+1] = data[i]
-                }
                 return stemWindow(data, start - first)
               } finally {
                 await fd.close()
@@ -69,22 +67,7 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
             }
           }
         }
-        const output = new Int16Array(frames * 2)
-        const bytes = Buffer.from(output.buffer)
-        // 双声道直接读入目标数组，按兆字节分批减少长录音的异步调度。单声道仍用小块进行声道复制。
-        const mono = channels === 1 ? Buffer.alloc(128 * 1024) : undefined
-        const chunk = mono?.length ?? 1024 * 1024
-        for (let offset = 0; offset < size;) {
-          signal.throwIfAborted()
-          const n = Math.min(chunk, size - offset)
-          const target = mono ?? bytes
-          if ((await file.read(target, mono ? 0 : offset, n, pos + offset)).bytesRead !== n) return
-          if (mono) {
-            const src = new Int16Array(mono.buffer, mono.byteOffset, n / 2)
-            for (let i = 0; i < n; i += 2) output[offset + i] = output[offset + i + 1] = src[i / 2]
-          }
-          offset += n
-        }
+        const output = await readPcmFrames(file.read.bind(file), pos, frames, channels, signal)
         if ((await file.stat()).mtimeMs !== stat.mtimeMs) return
         signal.throwIfAborted()
         return output

@@ -1,3 +1,4 @@
+import type { IFormat } from 'music-metadata'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { open } from 'node:fs/promises'
@@ -79,7 +80,7 @@ export async function transfer(
     ))
   ) {
     await checkpoint?.clear()
-    return '.mp4'
+    return { ext: '.mp4', format: undefined }
   }
   const segmented = recording.video && (recording.source === 'QI' || recording.source === 'MG')
   if (segmented) {
@@ -103,7 +104,7 @@ export async function transfer(
     ))
   ) {
     await checkpoint?.clear()
-    return '.mp4'
+    return { ext: '.mp4', format: undefined }
   }
   job.bytes = job.total = 0
   job.actualSource = recording.source
@@ -287,11 +288,13 @@ export async function transfer(
       job.restartReason = 'invalid'
       throw new ChangedRendition('incomplete')
     }
+    let verifiedFormat: IFormat | undefined
     const expected = expectedDuration(r)
     if (expected !== undefined) {
       // 检查完整临时文件，包含续传前缀。短试听也可能有有效文件头及正确的 Content-Length。
       const { parseFile } = await import('music-metadata')
       const { format } = await parseFile(temp, { duration: true, skipCovers: true })
+      verifiedFormat = format
       signal.throwIfAborted()
       if (
         (recording.source === 'QS' || recording.source === 'XM') &&
@@ -322,7 +325,7 @@ export async function transfer(
         ? measured
         : [name, ...measured.split(' · ').filter((part) => /kbps$/.test(part))].join(' · ')
     }
-    return ext
+    return { ext, format: verifiedFormat }
   } catch (error) {
     control.throwIfAborted()
     if (stalled.signal.aborted) throw new DOMException('Download timed out', 'TimeoutError')

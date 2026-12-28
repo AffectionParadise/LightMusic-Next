@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { statfs } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { createHash } from 'node:crypto'
+import type { IFormat } from 'music-metadata'
 import type { Job } from '../../shared/model'
 import { audioLevels, deliveredLevel, isHiRes } from '../../shared/quality'
 
@@ -39,7 +40,12 @@ export async function reserveSpace(folder: string, bytes: number, minimum: numbe
 }
 export async function checksum(path: string, signal?: AbortSignal) {
   const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path, { signal })) hash.update(chunk)
+  // 校验完整文件时合并小读请求。保留流式背压及每块取消，不把整首录音读入内存。
+  for await (const chunk of createReadStream(path, { signal, highWaterMark: 1024 * 1024 })) {
+    signal?.throwIfAborted()
+    hash.update(chunk)
+  }
+  signal?.throwIfAborted()
   return hash.digest('hex')
 }
 // 部分来源仅返回容器，缺时长和音质档位。采用音频解析器测得的码率，不使用请求的下载档位。
@@ -65,14 +71,18 @@ export function applyMeasuredRate(j: Job) {
   )
     j.actualQuality = label + ' · ' + rate + ' kbps'
 }
-export async function readFormat(j: Job, file: string) {
-  if (j.kind === 'lyrics') return
+export async function readFormat(j: Job, file: string, confirmed?: IFormat): Promise<boolean> {
+  if (j.kind === 'lyrics') return false
   try {
-    const { parseFile } = await import('music-metadata')
-    const { format: f } = await parseFile(file, {
-      skipCovers: true,
-      duration: j.kind !== 'video' && !deliveredLevel(j.actualQuality)
-    })
+    let f = confirmed
+    if (!f) {
+      const { parseFile } = await import('music-metadata')
+      const result = await parseFile(file, {
+        skipCovers: true,
+        duration: j.kind !== 'video' && !deliveredLevel(j.actualQuality)
+      })
+      f = result.format
+    }
     j.codec = f.codec || f.container
     j.sampleRate = f.sampleRate
     j.bitDepth = f.bitsPerSample
@@ -80,8 +90,10 @@ export async function readFormat(j: Job, file: string) {
     j.bitrate = f.bitrate && Math.round(f.bitrate)
     applyMeasuredRate(j)
     if (f.duration && Number.isFinite(f.duration)) j.duration = f.duration
+    return true
   } catch {
     /* 其他解码器仍可能播放此处不支持的容器。 */
+    return false
   }
 }
 export function betterQuality(before?: string, after?: string) {

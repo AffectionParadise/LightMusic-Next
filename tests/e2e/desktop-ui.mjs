@@ -65,6 +65,12 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   })
   await desk.locator('[data-tip*="显示选项"]').click()
   await $('.desk-choices').waitFor()
+  // 扩展原生点击区域时 Chromium 会报告无位移的指针离开。用键盘接管后再测量布局，
+  // 避免截图和跨进程读数占用离开宽限期。纯鼠标退出和失焦由窗口悬停回归单独检查。
+  await desk.keyboard.press('Tab')
+  await desk.waitForFunction(() =>
+    document.hasFocus() && !!document.querySelector('.desktop.editing :focus-visible')
+  )
   await checkSurface(desk, '.desk-bar')
   await checkSurface(desk, '.desk-choices')
   await wait()

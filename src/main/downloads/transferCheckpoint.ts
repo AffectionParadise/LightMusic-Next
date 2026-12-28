@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { checksum } from './transferPolicy'
 import { pipeline } from 'node:stream/promises'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
@@ -6,11 +7,6 @@ import { join } from 'node:path'
 import { renditionChecksums, strongTag, validMediaRange } from '../../services/media/mediaResponse'
 
 type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number; segments?: number }
-async function hash(path: string) {
-  const h = createHash('sha256')
-  for await (const chunk of createReadStream(path)) h.update(chunk)
-  return h.digest('hex')
-}
 export { strongTag }
 // 依 RFC 9110 第 8.8.2.2 和 13.1.5 节，仅服务端未发实体标签时才回退到 Last-Modified。
 // 两次响应均须有规范 HTTP 日期并留足时钟余量，弱 ETag 不得改作强日期校验。
@@ -130,7 +126,7 @@ export class TransferCheckpoint {
         !Number.isSafeInteger(value.size) ||
         part.size !== value.bytes ||
         !value.bytes ||
-        value.digest !== (await hash(this.file))
+        value.digest !== (await checksum(this.file))
       )
         throw Error()
       this.checked = value
@@ -160,7 +156,7 @@ export class TransferCheckpoint {
     if (!c) throw Error('missing checkpoint')
     await copyFile(this.file, temp, constants.COPYFILE_EXCL)
     owned()
-    if ((await hash(temp)) !== c.digest) throw Error('checkpoint changed')
+    if ((await checksum(temp)) !== c.digest) throw Error('checkpoint changed')
     return c.bytes
   }
   // 前缀数据与元数据均落盘后才能续传。
@@ -197,7 +193,7 @@ export class TransferCheckpoint {
       // 实时快照仅覆盖文件写入器已确认的前缀。
       await pipeline(createReadStream(temp, { end: bytes - 1 }), createWriteStream(tmp, { flags: 'wx' }))
       if ((await lstat(tmp)).size !== bytes) throw Error('incomplete checkpoint')
-      const digest = await hash(tmp)
+      const digest = await checksum(tmp)
       await rename(tmp, this.file)
       const data = JSON.stringify({ ...stamp, digest })
       const prepared = this.meta + '.' + crypto.randomUUID()

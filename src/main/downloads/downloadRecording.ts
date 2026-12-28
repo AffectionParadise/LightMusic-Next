@@ -32,6 +32,7 @@ export async function downloadRecording(
   let embedded: Local | undefined
   let recording = t
   let ext = ''
+  let confirmed: Awaited<ReturnType<typeof transfer>>['format']
   const seconds = (original && original.duration) || context?.duration
   const known = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
   const reference =
@@ -59,12 +60,14 @@ export async function downloadRecording(
     signal.throwIfAborted()
     await file.clear()
     job.phase = 'resolve'
-    ext = await transfer(
+    const result = await transfer(
       track,
       transferContext,
       upgrade,
       original?.actualSource === 'FS' && track === t ? original : undefined
     )
+    ext = result.ext
+    confirmed = result.format
     recording = upgrade?.used ?? track
   }
 
@@ -190,9 +193,11 @@ export async function downloadRecording(
       if (!(await match(exact || !!job.upgradeOf))) throw error
     }
   }
-  if (!recording.video && (!deliveredLevel(job.actualQuality) || (job.resumedBytes && ext === '.flac')))
-    await readFormat(job, file.path)
+  // 仅使用成功候选的完整文件测量值，换源重试不得复用上一录音的结果。
+  const measured = !recording.video &&
+    (!!confirmed || !deliveredLevel(job.actualQuality) || (!!job.resumedBytes && ext === '.flac')) &&
+    await readFormat(job, file.path, confirmed)
   if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
     job.higherPlaybackQuality = context?.quality
-  return { ext, recording, embedded }
+  return { ext, recording, embedded, measured }
 }

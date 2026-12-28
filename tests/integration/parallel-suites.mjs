@@ -1,0 +1,101 @@
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempDisposableSync, readFileSync, realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+// 在已构建的主副本运行，参数为另一个准备好依赖的可信工作副本。两个套件保留各自的并发和时限。
+if (!process.argv[2]) throw Error('请提供第二个独立工作副本的目录')
+const roots = [realpathSync('.'), realpathSync(process.argv[2])]
+if (roots[0] === roots[1]) throw Error('两个套件不能共享同一个工作目录')
+const suites = roots.map(root => {
+  const manifest = join(root, 'package.json')
+  const pkg = JSON.parse(readFileSync(manifest, 'utf8'))
+  if (pkg.name !== 'lightmusic-next' || !existsSync(join(root, 'vitest.config.ts')))
+    throw Error('副本缺少轻音项目或全量测试配置')
+  const bin = createRequire(manifest).resolve('vitest/package.json')
+  return [join(dirname(bin), 'vitest.mjs'), 'run', '--config', 'vitest.config.ts', '--reporter=verbose']
+})
+if (!existsSync(join(roots[0], 'out/main/index.js'))) throw Error('请先构建主副本')
+using scratch = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-parallel-'))
+const started = performance.now()
+const elapsed = () => Math.round(performance.now() - started)
+const windows = []
+function run(label, cwd, args, onLine, env = {}) {
+  const start = elapsed()
+  const child = spawn(process.execPath, args, {
+    cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...env, NO_COLOR: '1' }
+  })
+  const failures = [], tail = []
+  for (const input of [child.stdout, child.stderr]) {
+    const lines = createInterface({ input, crlfDelay: Infinity })
+    lines.on('line', line => {
+      const clean = line.replace(/\x1b\[[0-9;]*m/g, '').trim()
+      if (/^(× |FAIL |Error: |AssertionError|TimeoutError|.*\.waitFor: Timeout)/.test(clean))
+        failures.push(clean)
+      if (!onLine && clean) {
+        const safe = clean.replaceAll(cwd, '.').replace(/https?:\/\/\S+/g, '…')
+        tail.push(safe.slice(0, 360))
+        if (tail.length > 18) tail.shift()
+      }
+      onLine?.(clean)
+    })
+  }
+  return new Promise(resolve => {
+    child.on('error', error => failures.push(error.message))
+    child.on('close', code => {
+      const end = elapsed()
+      console.log(label, { start, end, code })
+      if (code !== 0) {
+        process.exitCode = 1
+        console.error(label, onLine ? failures.slice(0, 12) : tail)
+      }
+      resolve({ start, end })
+    })
+  })
+}
+
+async function suite(args, i) {
+  const label = '全量' + (i + 1)
+  const pcm = [], downloads = []
+  const interval = await run(label, roots[i], args, line => {
+    if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
+    const time = line.match(/ (\d+)ms$/)?.[1]
+    if (!time) return
+    const sample = { at: elapsed(), ms: Number(time) }
+    if (line.includes('checks real PCM boundaries and the last seek at 480 s ')) pcm.push(sample)
+    if (line.includes('recovers a missing ') && line.includes(' download only when enabled '))
+      downloads.push(sample)
+  })
+  return { label, ...interval, pcm, downloads }
+}
+
+async function desktop() {
+  // 桌面回归独占主副本的构建结果。不同窗口用例依次运行，互不抢占焦点。
+  for (const command of [
+    'appearance --components', 'desktop-toolbar', 'appearance --desktop',
+    'desktop-settings', 'window-hover', 'appearance --forms'
+  ]) {
+    const [name, ...args] = command.split(' ')
+    windows.push(await run(command, roots[0], ['tests/e2e/' + name + '.mjs', ...args], undefined, {
+      LIGHTMUSIC_SHOTS: join(scratch.path, 'shots'),
+      LIGHTMUSIC_PROFILE: join(scratch.path, 'profile'),
+      LIGHTMUSIC_TEST_WINDOWS: 'hidden'
+    }))
+  }
+}
+
+const [a, b] = await Promise.all([...suites.map(suite), desktop()])
+for (const { label, pcm, downloads } of [a, b]) {
+  // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
+  const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
+    && windows.some(w => w.start <= at && at <= w.end)
+  console.log(label, '480 秒读盘', pcm, '切源耗时', downloads.map(x => x.ms),
+    '三路同时运行时观测到的用例数', pcm.filter(observed).length, downloads.filter(observed).length)
+  if (!pcm.some(observed) || !downloads.some(observed)) {
+    process.exitCode = 1
+    console.error(label, '未观察到足够重叠，不能判为并发验收通过')
+  }
+}

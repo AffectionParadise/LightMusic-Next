@@ -15,26 +15,23 @@ import {
 } from '../../shared/downloadCenter'
 import type { Job, Local } from '../../shared/model'
 import { deliveredLevel } from '../../shared/quality'
-import { lyricSources } from '../../shared/sources'
 import type { Library } from '../library/library'
 import { checkFolder, folderName, folderPath } from './directoryDownload'
-import { DownloadFile, downloadStem } from './downloadFiles'
+import { DownloadFile } from './downloadFiles'
 import { downloadProblem } from './downloadIssue'
-import { downloadSidecar, embeddedText, lyricFile, publishLyrics } from './downloadLyrics'
+import { lyricFile } from './downloadLyrics'
 import { previewDownloads, type DirectoryBatch } from './downloadPreview'
 import { downloadRecording, type PlaybackContext } from './downloadRecording'
 import { recordsFile, verifyFile } from './downloadRecords'
-import { tagDownload } from './downloadTags'
+import { publishDownload } from './publishDownload'
 import { LivePauses } from './livePauses'
 import { verifiedSize, removeDownloads } from './removal'
 import { TransferCheckpoint } from './transferCheckpoint'
 import {
   applyMeasuredRate,
   Bandwidth,
-  betterQuality,
   checksum,
   freeSpace,
-  readFormat,
   reserveSpace
 } from './transferPolicy'
 import { maintainDownloads } from './downloadMaintenance'
@@ -543,12 +540,12 @@ export class Downloads {
       root = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder,
       dir = folderPath(root, job.subfolder)
     const file = new DownloadFile(dir)
-    const temp = file.path
     const run = async () => {
       if (!t?.remote) throw Error('missing recording')
       await checkFolder(root, job.subfolder, true)
       await reserveSpace(dir, 0, this.lib.s.prefs.downloadReserve)
       control.signal.throwIfAborted()
+      let measured = false
       let ext = '.mp3',
         recording = t
       let source: SourceLyrics | undefined
@@ -593,87 +590,13 @@ export class Downloads {
         ext = result.ext
         recording = result.recording
         embedded = result.embedded
+        measured = result.measured
       }
-      const audio = !recording.video && job.kind !== 'video' && job.kind !== 'lyrics'
-      const { downloadLyrics, embedLyrics, downloadSwitchAudioOnly, downloadLyricTracks } = this.lib.s.prefs
-      const preferOriginal = downloadSwitchAudioOnly && (t.source !== recording.source || t.id !== recording.id)
-      const lyricCandidates =
-        audio && (downloadLyrics || embedLyrics)
-          ? (preferOriginal ? [t, recording] : [recording]).filter((item) =>
-              lyricSources.includes(item.source || '')
-            )
-          : []
-      let fetched: SourceLyrics | undefined
-      if (audio || (job.kind === 'video' && ext === '.mp4')) {
-        if (audio && job.upgradeOf && !betterQuality(job.previousQuality, job.actualQuality)) {
-          job.state = '已跳过'
-          job.reason = this.tr(
-            '未取得更高音质，已保留原文件',
-            'No higher quality found. Original retained.'
-          )
-          return
-        }
-        if (audio && embedLyrics && lyricCandidates.length) {
-          job.phase = 'lyrics'
-          this.refresh()
-          fetched = await downloadSidecar(lyricCandidates, control.signal, downloadLyrics && downloadLyricTracks)
-          control.signal.throwIfAborted()
-        }
-        job.phase = 'tags'
-        this.refresh()
-        // 论坛可能直接提供内嵌目录文件，即使缺少专辑或封面也要保留帖子身份供取词。
-        const details =
-          recording === t && this.lib.s.prefs.downloadSwitchAudioOnly && embedded?.source === job.actualSource
-            ? embedded
-            : recording
-        const lyric = audio && embedLyrics ? { text: embeddedText(fetched), written: false } : undefined
-        const size = await tagDownload(temp, ext, t, control.signal, details, this.coverWindow?.(), 'all', lyric)
-        if (lyric) job.embeddedLyrics = lyric.written
-        // 播放、重新关联和移除都按发布时的文件大小核验。
-        if (size !== undefined) job.bytes = job.total = size
-        else job.tagWarning = true
-      }
-      job.phase = 'verify'
-      await readFormat(job, temp)
-      job.digest = await checksum(temp, control.signal)
-      job.verifiedAt = Date.now()
-      job.integrity = 'ok'
-      const { downloadPattern } = this.lib.s.prefs
-      const duplicate = job.upgradeOf ? 'rename' : this.lib.s.prefs.duplicate
-      job.phase = 'publish'
-      const target = await file.publishNamed(
-        {
-          base: downloadStem(downloadPattern, t),
-          ext,
-          duplicate,
-          en: this.lib.s.prefs.language === 'en',
-          withLyrics: downloadLyrics && lyricCandidates.length > 0,
-          preferOriginal,
-          publishing: this.publishing
-        },
-        control.signal
-      )
-      if (!target) {
-        job.state = '已跳过'
-        return
-      }
-      job.fileName = basename(target + ext)
-      job.format = ext.slice(1)
-      this.lib.published[job.id] = target + ext
-      if (downloadLyrics && lyricCandidates.length) {
-        // 媒体文件已提交，可选来源即使忽略取消也不得让队列一直停在 100%。
-        job.phase = 'lyrics'
-        this.refresh()
-        const side = embedLyrics
-          ? fetched
-          : await downloadSidecar(lyricCandidates, control.signal, downloadLyricTracks)
-        if (side) await publishLyrics(job, target, side, this.lib.s.prefs, control.signal, 'download')
-        else job.lyricWarning = true
-      } else if (source) {
-        await publishLyrics(job, target, source, this.lib.s.prefs, control.signal, 'companions')
-      }
-      job.state = '已完成'
-      this.pendingCompletion = true
+      await publishDownload(this.lib, {
+        job, track: t, recording, source, embedded, ext, measured, file,
+        signal: control.signal, publishing: this.publishing, refresh: this.refresh, coverWindow: this.coverWindow
+      })
+      if (job.state === '已完成') this.pendingCompletion = true
     }
     run()
       .catch((e) => {

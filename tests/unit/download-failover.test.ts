@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { metadataTask } from '../../src/main/worker'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Library } from '../../src/main/library/library'
@@ -10,9 +12,12 @@ import { canMatchDownload, canRequestDownload } from '../../src/shared/download'
 import { miniActions } from '../../src/shared/miniActions'
 import { installedSources } from '../../src/shared/sources'
 
+// 只记录实际解析次数，保留解析器、临时文件和完整字节校验。
+vi.mock('music-metadata', { spy: true })
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 afterEach(() => {
+  vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -80,11 +85,15 @@ it('covers every manual song download entry, excluding videos, programmes and im
 })
 
 // 提供与现有播放候选相同的发行版。下载仍须重新获得来源授权并独立读取完整文件。
-it.each(Object.keys(cases))('recovers a missing %s download only when enabled', async (source) => {
+it.each(Object.keys(cases))('recovers a missing %s download only when enabled', source => recover(source))
+it.each([false, true])('reuses the duration check until a tagged copy replaces the original (%s)',
+  retag => recover('NC', retag, true))
+
+async function recover(source: string, retag = false, verifyDuration = false) {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'lightmusic-recovery-')))
   const original = track(source)
-  const replacement = track(source === 'KW' ? 'KG' : 'KW')
-  const bytes = Buffer.alloc(44 + 120 * 8000)
+  const replacement = track(verifyDuration ? 'HF' : source === 'KW' ? 'KG' : 'KW')
+  const bytes = Buffer.alloc(44 + 120 * 8000 + (retag ? 22 : 0))
   bytes.write('RIFF')
   bytes.writeUInt32LE(bytes.length - 8, 4)
   bytes.write('WAVEfmt ', 8)
@@ -96,7 +105,26 @@ it.each(Object.keys(cases))('recovers a missing %s download only when enabled', 
   bytes.writeUInt16LE(1, 32)
   bytes.writeUInt16LE(8, 34)
   bytes.write('data', 36)
-  bytes.writeUInt32LE(bytes.length - 44, 40)
+  bytes.writeUInt32LE(120 * 8000, 40)
+  const published = Buffer.from(bytes)
+  if (retag) {
+    // 真实 WAV 的 LIST/INFO 标题从 A 改为 B，长度和音频帧不变，只有文件内容和摘要不同。
+    const offset = 44 + 120 * 8000
+    bytes.write('LIST', offset)
+    bytes.writeUInt32LE(14, offset + 4)
+    bytes.write('INFOINAM', offset + 8)
+    bytes.writeUInt32LE(2, offset + 16)
+    bytes.write('A', offset + 20)
+    bytes.copy(published)
+    published.write('B', offset + 20)
+    vi.mocked(metadataTask).mockImplementationOnce(async input => {
+      const { files } = input as { files: string[] }
+      const copy = readFileSync(files[0])
+      copy.write('B', offset + 20)
+      writeFileSync(files[0], copy)
+      return files
+    })
+  }
   try {
     const lib = new Library(dir)
     lib.folder = dir
@@ -107,11 +135,33 @@ it.each(Object.keys(cases))('recovers a missing %s download only when enabled', 
       downloadLyrics: false,
       javaResolvers: false
     })
+    let onRefresh: (() => void) | undefined
     const d = new Downloads(
       lib,
-      () => {},
+      () => onRefresh?.(),
       () => ({ duration: 120, replacement })
     )
+    // 直接观察队列交还槽位的刷新。在原有一秒内给出停滞阶段，不依赖轮询时机。
+    async function runJob(start: () => void) {
+      const began = performance.now()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const phase = () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state
+      try {
+        start()
+        await new Promise<void>((resolve, reject) => {
+          timer = setTimeout(() => reject(Error(source + ' 下载等待超时 ' + phase())), 1000)
+          onRefresh = () => {
+            if (!d.running.size) resolve()
+          }
+          onRefresh()
+        })
+        expect(d.running.size).toBe(0)
+        expect(performance.now() - began, source + ' ' + phase()).toBeLessThanOrEqual(1000)
+      } finally {
+        clearTimeout(timer)
+        onRefresh = undefined
+      }
+    }
     const grants: string[] = []
     let replies: unknown[] = []
     vi.stubGlobal('fetch', async (input: string | URL) => {
@@ -120,7 +170,9 @@ it.each(Object.keys(cases))('recovers a missing %s download only when enabled', 
         return Response.json({ code: 200, privileges: [{ id: 13, st: 0, dl: 128000 }] })
       if (replies.length) return response(replies.shift())
       grants.push(u.hostname)
-      if (u.hostname === 'mobi.kuwo.cn' && replacement.source === 'KW')
+      if (verifyDuration && u.hostname === 'www.hifiti.net')
+        return new Response('<div class="abc-splayer-player" data-type="kuwo" data-href="13"></div>')
+      if (u.hostname === 'mobi.kuwo.cn' && (replacement.source === 'KW' || verifyDuration))
         return Response.json({
           code: 200,
           data: { rid: '13', duration: 120, url: 'https://file.kuwo.cn/full.mp3' }
@@ -137,30 +189,34 @@ it.each(Object.keys(cases))('recovers a missing %s download only when enabled', 
       return response(null)
     })
     replies = [...cases[source]]
-    d.add(original.id)
-    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    await runJob(() => d.add(original.id))
     expect(replies).toEqual([])
     expect(grants).toEqual([])
     expect(lib.s.jobs[0]).toMatchObject({ state: '失败', reason: '当前来源未开放完整歌曲下载' })
     lib.s.prefs.downloadSwitch = true
     replies = [...cases[source]]
-    d.retry(original.id)
-    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    await runJob(() => d.retry(original.id))
     expect(replies).toEqual([])
     expect(lib.s.jobs[0]).toMatchObject({
       state: '已完成',
-      actualSource: replacement.source,
+      // 论坛匹配到绑定录音后，实际来源应是交付文件的提供方。
+      actualSource: verifyDuration ? 'KW' : replacement.source,
       trackId: original.id
     })
     expect(grants).toEqual(
-      source === 'KW' ? ['gateway.kugou.com', 'cdn.kugou.com'] : ['mobi.kuwo.cn', 'file.kuwo.cn']
+      verifyDuration ? ['www.hifiti.net', 'mobi.kuwo.cn', 'file.kuwo.cn'] :
+        source === 'KW' ? ['gateway.kugou.com', 'cdn.kugou.com'] : ['mobi.kuwo.cn', 'file.kuwo.cn']
     )
     expect(lib.data[original.id].source).toBe(source)
-    expect(readFileSync(lib.published[original.id]).equals(bytes)).toBe(true)
+    expect(readFileSync(lib.published[original.id]).equals(published)).toBe(true)
+    expect(lib.s.jobs[0].digest).toBe(createHash('sha256').update(published).digest('hex'))
+    expect(lib.s.jobs[0]).toMatchObject({ sampleRate: 8000, channels: 1, bitDepth: 8 })
+    const { parseFile } = await import('music-metadata')
+    expect(parseFile).toHaveBeenCalledTimes(retag ? 2 : 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-})
+}
 
 it.each(['play', 'download'] as const)('ends an NC preview-only %s request without another lookup', async purpose => {
   const fetch = vi.fn(async () => response({ data: [{ id: 13, code: -110, freeTrialInfo: { end: 30 }, url: null }] }))
