@@ -125,7 +125,10 @@ export async function related(source: string, term: string, signal: AbortSignal)
     const r = await req(
       'https://c.y.qq.com/v8/fcg-bin/fcg_v8_simsinger.fcg?singer_mid=' + id + '&num=10&utf8=1&format=json'
     )
-    return tiles('QQ', 'artist', field(r, 'singers', 'items'), (t) => [
+    const singers = obj(r.singers)
+    // 没有相似歌手时，接口会显式返回空值及结束标记。
+    const empty = singers.items === null && singers.hasmore === 0 && (r.code === undefined || r.code === 0)
+    return tiles('QQ', 'artist', empty ? [] : singers.items, (t) => [
       t.mid,
       t.name,
       '',

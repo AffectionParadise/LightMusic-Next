@@ -61,6 +61,23 @@ it('keeps artist recommendations separate from music and video', async () => {
   await expect(discover('related', 'song.A', 1, signal(), 'QQ')).rejects.toThrow()
   expect(fn).toHaveBeenCalledTimes(1)
 })
+it('requires a terminal QQ singer group before showing an empty recommendation list', async () => {
+  const read = () => discover('related', 'artist.A', 1, signal(), 'QQ')
+  const singers = { items: null, hasmore: 0 }
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ singers }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(read()).resolves.toMatchObject({ items: [], songs: [] })
+  for (const invalid of [
+    { singers: { hasmore: 0 } },
+    { singers: { items: null } },
+    { singers: { items: null, hasmore: 1 } },
+    { singers: { items: {}, hasmore: 0 } },
+    { code: 403, singers }
+  ]) {
+    fetch.mockResolvedValueOnce(Response.json(invalid))
+    await expect(read()).rejects.toThrow('schema')
+  }
+})
 it('uses the Java web recommendation routes and reports a login requirement without retrying', async () => {
   const f = vi.fn(async (url: string, init?: RequestInit) => {
     expect(init?.method).toBe('POST')
