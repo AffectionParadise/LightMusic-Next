@@ -21,7 +21,7 @@
 
 ### 分层与大文件检查
 
-在根目录执行 `npm run check:architecture -- --sizes`。先看报错所列的调用路径，再按文件规模复核职责。[检查脚本](../scripts/check-architecture.mjs)区分类型、同步加载、字面量动态导入和原始文本。共享层提供声明和校验，核心层依赖共享层。渲染端与预加载端不直接接触服务和主进程实现。[回归示例](../tests/integration/architecture.mjs)覆盖循环、再导出及间接引入系统模块。
+在根目录执行 `npm run check:architecture -- --sizes`。先看报错所列的调用路径，再复核达到 500 行的文件。脚本会检查静态相对样式导入的循环和丢失文件。复查口径及分组决定见[验收记录](reports/architecture-large-files.md)。[检查脚本](../scripts/check-architecture.mjs)区分类型、同步加载、字面量动态导入和原始文本。共享层提供声明和校验，核心层依赖共享层。渲染端与预加载端不直接接触服务和主进程实现。[回归示例](../tests/integration/architecture.mjs)覆盖循环、再导出及间接引入系统模块。
 
 | 要改动的行为 | 状态与副作用归属 |
 | --- | --- |
@@ -63,6 +63,9 @@
 | 修改目标 | 从哪里开始 |
 | --- | --- |
 | 当前播放与换源 | [播放会话](../src/main/playback/session.ts)选择队列条目，[音源切换](../src/main/playback/renditions.ts)维护实际录音和交接状态，[视频探测](../src/main/playback/videoProbe.ts)与[歌词](../src/main/playback/songLyrics.ts)分别管理取消。消息接收见[音频 IPC](../src/main/ipc/audio.ts) |
+| 窗口状态和实时进度 | [队列同步](../src/main/ipc/stateChannel.ts)隔离窗口增量基线，[下载存储](../src/renderer/src/lib/downloadProgress.ts)接收批次，界面通过[订阅](../src/renderer/src/features/library/downloadProgress.ts)获取最新任务 |
+| 视频和导出 | [媒体流](../src/renderer/src/audio/videoStream.ts)管理连接、音轨与探测。[编码进程](../src/main/playback/movieEncoder.ts)处理取消和进度，[VP9](../src/main/playback/vp9.ts)与 [ProRes](../src/main/playback/proRes.ts)分别定义编码、检查和发布 |
+| 在线媒体 | [入口](../src/services/online.ts)选择录音与候选来源，[响应与续传](../src/services/media/responseStream.ts)保留文件身份，[错误分类](../src/services/media/streamErrors.ts)解释失败 |
 | 曲库注册 | [曲目登记](../src/main/library/trackRegistry.ts)恢复封面与旧元数据，[曲库动作](../src/main/library/actions.ts)处理列表、迁移与导入 |
 | 扫描文件 | [扫描器](../src/services/workers/scan.ts)负责读取，主进程负责[曲库写入](../src/main/library/) |
 | 导入旧数据 | [旧版读取](../src/core/legacy.ts)处理输入格式，再核对[字段转换](../src/core/behavior.ts) |
