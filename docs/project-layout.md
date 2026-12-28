@@ -41,27 +41,29 @@
 
 | 模块 | 优先核对的边界 | 验证方式 |
 | --- | --- | --- |
-| [主进程](../src/main/index.ts) | 仍集中管理窗口创建、播放会话、偏好副作用和命令分派。拆出处理器时保留窗口身份检查，明确取消和退出清理的调用者 | 对比消息名、参数、回退值，检查窗口销毁后迟到的返回值。运行[搜索回写测试](../tests/unit/search-ipc.test.ts)和[主窗口回归](../tests/e2e/app.mjs) |
+| [主进程](../src/main/index.ts) | 在就绪前应用[启动配置](../src/main/preferences/startup.ts)，就绪后连接[消息](../src/main/ipc/application.ts)与[命令分派](../src/main/actions/router.ts)。新功能按状态所有者放置 | 对比消息名、参数、回退值，检查窗口销毁后迟到的返回值。运行[搜索回写测试](../tests/unit/search-ipc.test.ts)和[主窗口回归](../tests/e2e/app.mjs) |
 | [目录](../src/renderer/src/features/catalogue/Discover.tsx)和[曲库](../src/renderer/src/features/library/Library.tsx) | 区分服务端分页、渲染批次、滚动锚点和多选范围。切换详情时让旧请求失效，返回后先恢复列表和焦点 | 运行[固定分页返回](../tests/e2e/search-return.mjs)、[懒加载](../tests/e2e/search-lazy.mjs)与[下载中心](../tests/e2e/download-center.mjs)。另用[联网恢复](../tests/e2e/search-recovery.mjs)核对真实来源的翻页与受限入口 |
 | [设置](../src/renderer/src/features/settings/Options.tsx)和[账号](../src/renderer/src/features/accounts/AccountPage.tsx) | 按同一组偏好的读取、保存、恢复和回显组织页面。涉及多个窗口或账号时保留单一状态来源。设置说明表与控件编排分开复核 | 对照[设置测试](../tests/e2e/settings-defaults.mjs)，使用操作名称与作用范围共同定位同名按钮 |
-| [界面控件](../src/renderer/src/ui/Controls.tsx)、[全局样式](../src/renderer/src/style.css)与[音频处理](../src/renderer/src/audio/signal.js) | 图标注册表、主题层叠与实时音频各有运行约束。拆分前核对静态资源的构建方式、CSS 顺序和音频线程可用环境 | 复查图标映射、界面尺寸、音频工作线程加载和实际输出，避免在逐帧路径增加分配 |
+| [界面控件](../src/renderer/src/ui/Controls.tsx)、[全局样式](../src/renderer/src/style.css)与[音频处理](../src/renderer/src/audio/signal.js) | [图标分组](../src/renderer/src/ui/icons/)静态导出资源，主题按样式入口的顺序生效。[音频线程](../src/renderer/src/audio/worklet/)由构建工具合为独立资源 | 复查图标映射、界面尺寸、音频工作线程加载和实际输出，避免在逐帧路径增加分配 |
 
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
 | --- | --- |
-| 启动、托盘与窗口 | 从[主进程入口](../src/main/index.ts)找到生命周期事件，再查[窗口模块](../src/main/windows/)中的尺寸、显隐和恢复逻辑 |
+| 启动、托盘与窗口 | [窗口生命周期](../src/main/windows/playerWindows.ts)创建与销毁主窗口、迷你窗口和桌面歌词。[托盘](../src/main/windows/playerTray.ts)负责菜单与状态，[窗口交接](../src/main/windows/playerSwitch.ts)负责可中断的切换 |
 | 系统或外部应用 | 区分[操作系统能力](../src/main/system.ts)与[外部服务集成](../src/main/integrations/) |
 | 页面与路由 | [应用外壳](../src/renderer/src/App.tsx)挂载[功能页面](../src/renderer/src/features/) |
 | 通用交互 | 先复用[通用控件](../src/renderer/src/ui/)，将可独立测试的规则放在[核心模块](../src/core/) |
 | 新增命令 | 从[命令类型](../src/shared/command.ts)与[桥接契约](../src/shared/bridge.ts)确定输入和返回值，主进程执行前做[命令检查](../src/main/commands.ts) |
 | 页面调用 | 对照[预加载桥](../src/preload/index.ts)与[设置页](../src/renderer/src/features/settings/)，检查允许的操作和回显 |
-| 持久化偏好 | 在[共享模型](../src/shared/model.ts)定义字段，同步更新[设置校验](../src/main/preferences/)和旧配置的默认行为 |
+| 持久化偏好 | 在[共享模型](../src/shared/model.ts)定义字段，同步更新[设置校验](../src/main/preferences/preferences.ts)和旧配置的默认行为。提交后由[设置应用](../src/main/preferences/applySettings.ts)协调[窗口变化](../src/main/windows/preferenceEffects.ts)与播放响应 |
 
 ### 曲库、媒体与歌词
 
 | 修改目标 | 从哪里开始 |
 | --- | --- |
+| 当前播放与换源 | [播放会话](../src/main/playback/session.ts)选择队列条目，[音源切换](../src/main/playback/renditions.ts)维护实际录音和交接状态，[视频探测](../src/main/playback/videoProbe.ts)与[歌词](../src/main/playback/songLyrics.ts)分别管理取消。消息接收见[音频 IPC](../src/main/ipc/audio.ts) |
+| 曲库注册 | [曲目登记](../src/main/library/trackRegistry.ts)恢复封面与旧元数据，[曲库动作](../src/main/library/actions.ts)处理列表、迁移与导入 |
 | 扫描文件 | [扫描器](../src/services/workers/scan.ts)负责读取，主进程负责[曲库写入](../src/main/library/) |
 | 导入旧数据 | [旧版读取](../src/core/legacy.ts)处理输入格式，再核对[字段转换](../src/core/behavior.ts) |
 | 新增音源 | 先读[接入约定](architecture/source-modules.md)，适配器放入[音源目录](../src/services/sources/) |

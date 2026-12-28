@@ -46,6 +46,14 @@
 5. **证明合并安全。** 先为重复实现分别覆盖有效、空、失败和边界输入。只有契约、单位、身份和错误处理一致时才共用实现。来源特有的字段、授权状态和分页限制留在适配器。消除循环时将双方需要的契约下移，禁止用延迟导入或类型断言掩盖依赖问题。
 6. **提交前对比。** 运行 `npm run check:architecture` 检查层间引用与同步循环。路径拼接、运行时注入、上游别名与外部包的内部依赖需人工追踪。跨模块拆分还应覆盖原入口回归，说明合并了哪些判断、验证了哪些边界、仍有哪些混合职责。
 
+### 主进程与实时资源的职责
+
+- **装配入口。** [主进程](src/main/index.ts)决定初始化、连接和停止的顺序。新增命令按[路由](src/main/actions/router.ts)交给领域处理器，消息通道在 [IPC](src/main/ipc/) 校验窗口、主框架和参数。领域模块不导入主进程入口和 IPC 注册器。只注入实际需要的操作或只读视图，禁止用全局上下文代替依赖声明。
+- **窗口所有权。** [窗口控制器](src/main/windows/playerWindows.ts)管理实例、首帧、重建和关闭。延迟回调同时核对角色与实例，旧窗口不得删除同角色的新窗口。托盘与迷你窗口通过同一命令改变设置。退出时先停止新请求，保存成功后才对自有窗口处理卸载阻塞。用 `node tests/e2e/window-handoff.mjs` 和 `node tests/e2e/tray-quit.mjs` 复查。
+- **播放所有权。** [播放会话](src/main/playback/session.ts)持有切歌、暂停、失败和取消语义。[音源切换](src/main/playback/renditions.ts)区分当前轨、预备轨、已接管的预备轨和预览。用队列键、会话号和请求标识校验归属，同一曲目也要重测重开、迟到报错、改变音质和手动歌词。关闭时取消待处理任务、探测与重试。
+- **设置副作用。** 统一在[设置处理器](src/main/preferences/applySettings.ts)完成确认、快照复核、校验和分发。窗口动作根据归一化后的实际差异执行，多个字段触发同一动作时只执行一次。检查原值回写、无关改动、重置、回退及旧版导入。回归见[会话测试](tests/unit/main-sessions.test.ts)。
+- **音频线程。** [处理器入口](src/renderer/src/audio/signal.js)只引用 [worklet](src/renderer/src/audio/worklet/) 的独立计算代码，禁止引入界面、系统接口和动态分块。保留处理器注册名、消息、采样单位和单实例历史。单测与参考测量共用[编译入口](tests/helpers/audio-worklet.ts)，另用生产资源核对采样与真实播放。测试辅助模块避免同目录同名异扩展，以免解析顺序改变实际加载的脚本。
+
 ### 大文件与并发任务的边界
 
 - **区分装配和契约。** 渲染端的 `Shared` 与 `Send` 归 [appContract](src/renderer/src/lib/appContract.ts)。功能、共享控件与基础模块不得从 `App.tsx` 反向导入。`ui/`、`lib/` 通过参数或事件接收功能动作，类型也遵守这个方向。新增例外前先在[架构用例](tests/integration/architecture.mjs)说明必要性。
@@ -58,7 +66,7 @@
 | 任务 | 修改入口 | 交付前验证 |
 | --- | --- | --- |
 | 页面、弹层和控件 | [功能界面](src/renderer/src/features/) · [共享控件](src/renderer/src/ui/) | 中英文、键盘焦点、关闭后焦点归还、窄窗口、无数据和加载失败 |
-| 设置与命令 | [共享模型](src/shared/model.ts)和[命令类型](src/shared/command.ts) → [预加载](src/preload/index.ts) → [命令校验](src/main/commands.ts) → [主进程](src/main/index.ts) | 旧配置缺字段、非法值、保存重启、恢复默认和帮助文案 |
+| 设置与命令 | [共享模型](src/shared/model.ts)和[命令类型](src/shared/command.ts) → [预加载](src/preload/index.ts) → [命令校验](src/main/commands.ts) → [命令路由](src/main/actions/router.ts)与[设置应用](src/main/preferences/applySettings.ts) | 旧配置缺字段、非法值、保存重启、恢复默认和帮助文案 |
 | 播放与输出 | [播放会话](src/main/playback/) · [音频图](src/renderer/src/audio/) · [队列](src/core/queue.ts) | 切歌时忽略前一会话、拖动不跳回、暂停不计时、设备回退可见 |
 | 曲库与迁移 | [曲库写入](src/main/library/) · [旧版读取](src/core/legacy.ts) | 临时资料目录内验证导入、重复导入、取消、重启和恢复 |
 | 音源、歌词和下载 | [来源模块](src/services/sources/) · [媒体策略](src/services/media/mediaPolicy.ts) · [取词](src/services/lyrics/) | 空结果、登录限制、试听、失败取消、来源身份和下载资格 |
@@ -77,9 +85,9 @@
 **默认使用线性图标。面性图标用于直接播放、播放控制组内的切歌键，以及已收藏、已星标、已置顶的状态标记。** 菜单与命令面板中的动作保留线性。所有横向和纵向三点按钮均用等距实心圆，独立三点复用 `more`，复合图标保留主体轮廓。先按[图标层级与状态](docs/architecture/interaction.md#图标层级与状态)判断角色，再核对主窗口、迷你窗口、弹层、导航、菜单、命令面板与设置预览。
 
 1. **先核对功能，再选图标。** 对照实际行为，确认操作对象、动作、作用范围和结果。只有功能完全相同才可复用同一图标键。例如歌单、收藏和播放队列的「反选当前列表」都用 `invertSelection`，无需按页面复制 SVG 或注册别名。同一动作沿用一致的提示和快捷键。
-2. **功能有差异就用不同图形。** 先查[图标库](resources/icon/)和 [Controls.tsx](src/renderer/src/ui/Controls.tsx) 中的 `art` 映射。找不到语义匹配的图标时自行绘制。相近功能可共用主体轮廓，用清晰的结构或动作符号区分。例如「移出歌单」用列表与减号，「删除本地文件」用文件与垃圾桶。禁止借用近义图标占位，或只改颜色、大小、文案和文件名来区分功能。
+2. **功能有差异就用不同图形。** 先查[图标库](resources/icon/)和[静态图标分组](src/renderer/src/ui/icons/)，再核对 [Controls.tsx](src/renderer/src/ui/Controls.tsx) 中的 `art` 映射。找不到语义匹配的图标时自行绘制。相近功能可共用主体轮廓，用清晰的结构或动作符号区分。例如「移出歌单」用列表与减号，「删除本地文件」用文件与垃圾桶。禁止借用近义图标占位，或只改颜色、大小、文案和文件名来区分功能。
 3. **按角色绘制。** 使用 `viewBox="0 0 24 24"`。线性图标用 `fill="none"`、`stroke="currentColor"`、1.8 基准线宽及圆形端点和转角。面性播放组复用 `previousSolid`、`PlaybackToggleIcon`、`nextSolid`，按钮已有圆底时图形不再带外圈。线面两版保持朝向、重心与外轮廓一致。填充使用 `currentColor`，复合状态图形只填充表达状态的部分。悬停、按压和禁用保留原图形。禁止用渐变、阴影、贴图或 Emoji 绘制图标。
-4. **统一接入。** 新操作图标按功能用小驼峰命名，放入 [resources/icon/action/](resources/icon/action/)，在 `Controls.tsx` 中按 `?inline` 导入并注册到 `art`，通过 `Icon` 或共享控件的 `icon` 属性使用。纯图标按钮提供可访问名称。动作改变时同步更新图形、提示和可访问名称。状态型切换按钮用 `aria-pressed` 表达状态，选中与禁用不能只靠颜色。
+4. **统一接入。** 新操作图标按功能用小驼峰命名，放入 [resources/icon/action/](resources/icon/action/)，在 [icons](src/renderer/src/ui/icons/) 的播放、曲库、歌词或界面分组按 `?inline` 静态导出。每个键和文件仅登记一次，各分组由 `Controls.tsx` 合并到 `art`，通过 `Icon` 或共享控件的 `icon` 属性使用。纯图标按钮提供可访问名称。动作改变时同步更新图形、提示和可访问名称。状态型切换按钮用 `aria-pressed` 表达状态，选中与禁用不能只靠颜色。
 5. **交付前验收。** 新增、修改或重新分配图标后运行 `npm run test:icons`。在 16 px、24 px 和实际显示尺寸下检查裁切、粘连和辨识度，核对深浅主题、自定义背景及交互状态。把相近操作并排看，隐藏文字后仍应能区分。自动测试检查渲染和重复图形，功能是否匹配还需逐项核对。
 
 ### 用户界面设计与验收
