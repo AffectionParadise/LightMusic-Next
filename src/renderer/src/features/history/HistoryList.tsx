@@ -1,5 +1,6 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { viewId } from '../../../../core/browseMemory'
-import { useBrowsePosition } from '../../ui/useBrowsePosition'
+import { listInsets, useBrowsePosition } from '../../ui/useBrowsePosition'
 import {
   useImperativeHandle,
   type Ref,
@@ -46,6 +47,7 @@ const WindowRow = memo(function WindowRow({ draw, ...item }: WindowItem & { draw
 })
 
 function HistoryWindow({
+  en,
   scroll,
   focusTarget,
   layout,
@@ -54,6 +56,7 @@ function HistoryWindow({
   identity,
   view
 }: {
+  en: boolean
   scroll: RefObject<HTMLDivElement | null>
   focusTarget: RefObject<string | undefined>
   layout: Layout
@@ -123,11 +126,11 @@ function HistoryWindow({
   if (sticky >= 0 && sticky < first) add(sticky)
   for (let i = first; i < end; i++) add(i)
   return (
-    <div className="hist-scroll" ref={scroll} data-cover-viewport="">
+    <ListViewport en={en} className="hist-scroll" ref={scroll} data-cover-viewport="">
       <div className="hist-lines" key={view} style={{ height: layout.height }}>
         {items}
       </div>
-    </div>
+    </ListViewport>
   )
 }
 
@@ -270,8 +273,7 @@ export function HistoryList({
     const el = scroll.current
     if (!el) return
     el.scrollIntoView({ block: 'end' })
-    const bottom = parseFloat(getComputedStyle(el).paddingBottom) || 0
-    const height = el.clientHeight - bottom
+    const height = el.clientHeight - listInsets(el).bottom
     const header = timeline ? headingHeight : 0
     const start = layout.offsets[index],
       end = layout.offsets[index + 1]
@@ -384,6 +386,7 @@ export function HistoryList({
   }
   return (
     <HistoryWindow
+      en={en}
       scroll={scroll}
       focusTarget={focusTarget}
       layout={layout}

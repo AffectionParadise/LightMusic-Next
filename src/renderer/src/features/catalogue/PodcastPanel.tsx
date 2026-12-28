@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
@@ -242,7 +243,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
         <div className="podcast-split">
           <div className="podcast-shelf">
             <MediaSearch en={en} label={cn('搜索订阅', 'Find shows')} value={filter} edit={setFilter} />
-            <div className="podcast-feeds scroll">
+            <ListViewport en={en} className="podcast-feeds scroll">
               {!feeds.length && <p>{cn('未找到订阅', 'No matching shows')}</p>}
               {feeds.map((feed) => (
                 <div
@@ -281,7 +282,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   </button>
                 </div>
               ))}
-            </div>
+            </ListViewport>
           </div>
           {selected ? (
             <div className="hub-browser" ref={browser} data-cover-viewport="">
@@ -305,7 +306,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   {reverse ? cn('倒序', 'Reversed') : cn('原始顺序', 'Feed order')}
                 </button>
               </div>
-              <div className="hub-tracks scroll" key={JSON.stringify([selected.id, query, reverse])}>
+              <ListViewport en={en} className="hub-tracks scroll" key={JSON.stringify([selected.id, query, reverse])}>
                 {!episodes.length && (
                   <MediaEmpty icon={SearchX} title={cn('没有匹配的单集', 'No matching episodes')} />
                 )}
@@ -374,7 +375,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                     </div>
                   )
                 })}
-              </div>
+              </ListViewport>
             </div>
           ) : (
             <MediaEmpty icon={ListMusic} title={cn('选择播客查看单集', 'Choose a show')}>

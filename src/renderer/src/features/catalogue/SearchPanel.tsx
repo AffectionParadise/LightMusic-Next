@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { Icon, type IconName } from '../../ui/Controls'
 import { TrendingSearches } from './TrendingSearches'
 import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
@@ -803,7 +804,7 @@ export function SearchPanel({
         />
       </div>
       {!hasResults && (
-        <div className="scroll search-start" key={source}>
+        <ListViewport en={en} className="scroll search-start" key={source}>
           <Reveal>{historyList}</Reveal>
           <Reveal>
             {trends && (
@@ -818,7 +819,7 @@ export function SearchPanel({
               </div>
             )}
           </Reveal>
-        </div>
+        </ListViewport>
       )}
     </>
   )

@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey, type Entity, type Track } from '../../../../shared/model'
 import { coverPosition, type ArtworkMotion } from '../../lib/entityMotion'
@@ -1068,7 +1069,7 @@ export function AccountPage({
     <>
       {top}
       {controls}
-      <div
+      <ListViewport en={en}
         className={short ? 'account-results' : 'scroll account-results'}
         ref={short ? undefined : bindView}
         aria-busy={busy}
@@ -1883,14 +1884,14 @@ export function AccountPage({
             )}
           </>
         )}
-      </div>
+      </ListViewport>
     </>
   )
   return (
     <>
-      <div className={short ? 'scroll account-viewport' : 'account-stack'} ref={short ? bindView : undefined}>
+      <ListViewport en={en} className={short ? 'scroll account-viewport' : 'account-stack'} ref={short ? bindView : undefined}>
         {page}
-      </div>
+      </ListViewport>
       <Layer portal>
         {discussion && (
           <Comments

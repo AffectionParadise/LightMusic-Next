@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import type { CommentOperation } from '../../../../shared/sourceAccounts'
 import { Choice } from '../../ui/Popups'
 import { useCommentActions } from './CommentActions'
@@ -546,7 +547,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
           )}
         </div>
         {editor}
-        <div className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
+        <ListViewport en={en} className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
           {!!data?.topics?.length && (
             <details className="comment-thread">
               <summary>
@@ -596,7 +597,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
           ) : !failed && !data?.more && (data?.threads?.length || data?.notes?.length) ? (
             <ListEnd en={en} kind="comments" />
           ) : null}
-        </div>
+        </ListViewport>
       </section>
   )
   return embedded ? (

@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import type { ListControls } from '../../ui/listControls'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { timerLabel } from '../../../../core/sleepClock'
@@ -824,7 +825,7 @@ export function QueueBoard({
           </button>
         )}
       </Reveal>
-      <div
+      <ListViewport en={en}
         className="queue-list scroll"
         role="grid"
         aria-label={title}
@@ -1015,7 +1016,7 @@ export function QueueBoard({
             })}
           </div>
         )}
-      </div>
+      </ListViewport>
       <ActionSwitch selected={!!picked.size} className="row queue-foot">
         {picked.size ? (
           <>

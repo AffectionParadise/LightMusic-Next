@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { AccountLink } from '../accounts/AccountNavigation'
 import { sectionNames } from './sectionNames'
 import { restoredBatches, useBrowsePosition } from '../../ui/useBrowsePosition'
@@ -1686,7 +1687,7 @@ function Station({
       {videoTools
         ? videoTools(selected.length ? batch : noSelection, selectionActions, clearVideoSelection)
         : !sheetSection && toolbar}
-      <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
+      <ListViewport en={en} className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-switched={result?.detailCard ? '' : undefined}
         data-source-section={sourceRoot ? active : undefined}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
@@ -2355,7 +2356,7 @@ function Station({
         {!loading && !msg && !!atEnd && (
           <ListEnd en={en} kind={ids.length ? (hasVideo ? 'videos' : 'songs') : 'results'} />
         )}
-      </div>
+      </ListViewport>
     </>
   )
 }

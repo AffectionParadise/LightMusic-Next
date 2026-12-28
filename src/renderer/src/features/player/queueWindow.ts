@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from 'react'
+import { listInsets } from '../../ui/useBrowsePosition'
 
 // Queue rows have a fixed height and only section starts carry an extra
 // heading. Keep those offsets, never a measurements array for the entire queue.
@@ -108,9 +109,10 @@ export function useQueueWindow(
     const a = layout.offset(i),
       b = layout.offset(i + 1)
     if (a === 0 && el.scrollTop === 0 && align === 'center') return
-    if (align === 'center') scrollToOffset((a + b - el.clientHeight) / 2)
+    const available = Math.max(b - a, el.clientHeight - listInsets(el).bottom)
+    if (align === 'center') scrollToOffset((a + b - available) / 2)
     else if (a < el.scrollTop) scrollToOffset(a)
-    else if (b > el.scrollTop + el.clientHeight) scrollToOffset(b - el.clientHeight)
+    else if (b > el.scrollTop + available) scrollToOffset(b - available)
   }
   return {
     fast,

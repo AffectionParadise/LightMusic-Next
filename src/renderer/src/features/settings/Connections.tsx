@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { MenuButton, Choice } from '../../ui/Popups'
 import { Icon as ControlIcon, Segments, type IconName } from '../../ui/Controls'
@@ -360,8 +361,9 @@ function Card({
   )
 }
 
-function ServerLibrary({ account, tr, working, run }: {
+function ServerLibrary({ account, en, tr, working, run }: {
   account: AccountState
+  en: boolean
   tr: Tr
   working: boolean
   run: (action: ConnectionAction) => Promise<void>
@@ -447,7 +449,7 @@ function ServerLibrary({ account, tr, working, run }: {
           {tr('删除歌单', 'Delete playlist')}
         </button>}</Reveal>
       </form>}</Reveal>
-    <div className="cx-songs scroll" key={JSON.stringify([library?.view, library?.value, library?.page])}>
+    <ListViewport en={en} className="cx-songs scroll" key={JSON.stringify([library?.view, library?.value, library?.page])}>
       {library?.entries.map(row => <div key={row.id}>
         <div><b data-tip={row.title}>{row.title}</b><small data-tip={row.artist}>{row.artist}</small></div>
         <button className="pill" disabled={working} onClick={() => void browse(row.view, row.id)}>
@@ -482,7 +484,7 @@ function ServerLibrary({ account, tr, working, run }: {
       </div>)}
       <Reveal>{!items?.length && !library?.entries.length &&
         <small>{tr('当前没有结果，试试其他关键词。', 'No results. Try a different query.')}</small>}</Reveal>
-    </div>
+    </ListViewport>
     <Reveal>{library && (library.more || library.page > 0) && <div className="cx-actions">
       <button className="pill" disabled={working || !library.page}
         onClick={() => void browse(library.view, library.value, library.page - 1)}>{tr('上一页', 'Previous')}</button>
@@ -585,7 +587,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
               </small>
             </>
           ) : (
-            <ServerLibrary account={a} tr={tr} working={!!working} run={run} />
+            <ServerLibrary account={a} en={m.en} tr={tr} working={!!working} run={run} />
           )}
         </>
       ) : (

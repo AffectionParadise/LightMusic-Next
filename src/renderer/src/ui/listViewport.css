@@ -1,0 +1,69 @@
+/* Reserve a landing area independent of the virtual rows and ARIA grid. */
+[data-return-space]::after {
+  content: '';
+  display: block;
+  height: var(--return-space);
+  flex: none;
+  grid-column: 1 / -1;
+  pointer-events: none;
+}
+[data-return-space] :focus-visible {
+  scroll-margin-bottom: var(--return-space);
+}
+.list-return {
+  position: absolute;
+  right: calc(anchor(right) + 16px);
+  bottom: calc(anchor(bottom) + var(--clearance, 0px));
+  z-index: 3;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.list-return .reveal-overlay:not([inert]) .back-to-top {
+  pointer-events: auto;
+}
+.list-return .btn.back-to-top {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--return-size);
+  height: var(--return-size);
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--panel) 92%, var(--accent));
+  color: var(--fg);
+  box-shadow: 0 3px 12px #06152926, inset 0 1px #ffffff14;
+  outline-offset: 2px;
+}
+.btn.back-to-top .control-icon {
+  max-width: calc(var(--return-size) - 8px);
+  max-height: calc(var(--return-size) - 8px);
+}
+.btn.back-to-top::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: conic-gradient(var(--accent) var(--read), var(--line) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 1.5px));
+}
+.list-return .btn.back-to-top:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--panel) 78%, var(--accent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(main:not(.reduce, .still-lists)) .back-to-top .control-icon {
+    transition: scale 140ms ease-out, translate var(--disclosure-fade) var(--ease-out);
+  }
+  :where(html:not([data-list-keys]) main:not(.reduce, .still-lists)) .back-to-top:hover:not(:active) .control-icon {
+    translate: 0 -2px;
+  }
+}
+@media (forced-colors: active) {
+  .list-return .btn.back-to-top { border-color: ButtonText; }
+  .list-return .back-to-top .control-icon {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+  .btn.back-to-top::after { display: none; }
+}

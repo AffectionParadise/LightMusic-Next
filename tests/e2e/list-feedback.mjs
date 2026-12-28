@@ -129,6 +129,72 @@ try {
           }),
       selector
     )
+  async function checkReturnMotion(list) {
+    const motion = await list.evaluate(async (el) => {
+      const host = el.nextElementSibling
+      const paint = () => new Promise((done) => requestAnimationFrame(done))
+      async function transition(top, leaving) {
+        el.scrollTop = top
+        for (let i = 0; i < 10; i++) {
+          await paint()
+          const wrap = host.firstElementChild
+          if (!wrap || wrap.inert !== leaving) continue
+          const fade = wrap.getAnimations().find((a) => a.transitionProperty === 'opacity')
+          if (!fade) continue
+          fade.pause()
+          fade.currentTime = fade.effect.getTiming().duration / 2
+          const opacity = Number(getComputedStyle(wrap).opacity)
+          const hidden = wrap.getAttribute('aria-hidden') === 'true'
+          fade.play()
+          return hidden === leaving && opacity > 0 && opacity < 1
+        }
+        return false
+      }
+      const enter = await transition(el.scrollHeight, false)
+      const exit = await transition(0, true)
+      el.scrollTop = el.scrollHeight
+      await paint()
+      return { enter, exit }
+    })
+    assert.deepEqual(motion, { enter: true, exit: true }, 'intermediate frames before reversal')
+  }
+  async function backToTop(list, selector, keyboard) {
+    const control = w.locator('.back-to-top')
+    await control.waitFor({ state: 'detached' })
+    await list.evaluate((el) => { el.scrollTop = 30 })
+    await frame()
+    assert.equal(await control.count(), 0, selector + ' near top')
+    if (keyboard) await checkReturnMotion(list)
+    else await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await w.getByRole('button', { name: '回到顶部', exact: true }).waitFor()
+    await frame()
+    assert.ok(await control.evaluate((button, selector) => {
+      const box = button.getBoundingClientRect()
+      const bar = document.querySelector('.playback-bar').getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + box.height / 2
+      return box.bottom < bar.top && button.contains(document.elementFromPoint(x, y)) &&
+        !document.elementsFromPoint(x, box.top + 1).some((el) => el.closest(selector))
+    }, selector), selector + ' clear of dock and last row')
+    if (keyboard) {
+      const interrupted = await list.evaluate(async (el) => {
+        const button = el.nextElementSibling.querySelector('button')
+        const start = el.scrollTop
+        button.click()
+        const paint = () => new Promise((done) => requestAnimationFrame(done))
+        for (let i = 0; i < 10 && el.scrollTop === start; i++) await paint()
+        const partial = el.scrollTop
+        window.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }))
+        for (let i = 0; i < 4; i++) await paint()
+        return partial < start && partial > 0 && el.scrollTop === partial
+      })
+      assert.ok(interrupted, selector + ' wheel interrupts smooth return')
+      await control.press('Enter')
+    } else await control.click()
+    await control.waitFor({ state: 'detached' })
+    assert.equal(await list.evaluate((el) => el.scrollTop), 0, selector + ' returned to top')
+    assert.ok(await list.evaluate((el) => el === document.activeElement), selector + ' focus restored')
+  }
   async function sweep(selector, scroller) {
     await w.locator(selector).first().waitFor()
     await w.mouse.move(4, 4)
@@ -168,6 +234,13 @@ try {
         el.scrollTop = top
       }, top)
       await frame()
+      // Reversing direction expands the search header by nearly a full row.
+      // Compare the stationary pointer with the row in the same painted layout.
+      if (selector.startsWith('.search-page')) {
+        await w.waitForFunction(() => !document.querySelector('.lookup-chrome')
+          .getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition))
+        await frame()
+      }
       const rows = await state(selector)
       expect(
         rows.every((r) => !r.tweens.length && (r.current || r.hover || r.fill === cold)),
@@ -189,6 +262,7 @@ try {
       exited.every((r) => !r.hover && (r.current || r.fill === cold)),
       selector + ' exit'
     )
+    await backToTop(list, selector, selector === music)
     console.log('Checked', selector)
   }
   // Only actual selections and the keyboard focus may remain highlighted.
@@ -225,6 +299,14 @@ try {
       selector + ' stale hover'
     )
   }
+  async function checkEnd(selector) {
+    const button = w.getByRole('button', { name: '回到顶部', exact: true })
+    await button.waitFor()
+    assert.ok(await button.evaluate((el, selector) => {
+      const active = document.querySelector(selector)
+      return active && active.getBoundingClientRect().bottom <= el.getBoundingClientRect().top
+    }, selector), selector + ' End leaves the active row clear')
+  }
   await go('本地音乐')
   const music = '.local-music .item[data-row]'
   await sweep(music, '.local-music .scroll:has(.item)')
@@ -257,6 +339,7 @@ try {
       1,
       key || 'burst'
     )
+    if (key === 'End') await checkEnd(music + ':focus')
   }
   await w.keyboard.press('Shift+ArrowDown')
   await w.keyboard.press('Shift+ArrowDown')
@@ -282,6 +365,7 @@ try {
         .map((row) => row.matches('[data-focus]') && row.id === id)
     })
     assert.deepEqual(active, [true], key + ' queue focus')
+    if (key === 'End') await checkEnd(queue + '[data-focus]')
   }
   await verifySelection(queue, '[aria-selected=true]', 2)
   await go('播放历史')
@@ -292,6 +376,9 @@ try {
   await w.keyboard.press('Space')
   await w.keyboard.press('ArrowUp')
   await verifySelection('.hist-row', '[data-picked=true]', 1)
+  await w.keyboard.press('End')
+  await frame()
+  await checkEnd('.hist-row:focus')
   await go('下载管理')
   await sweep('.jobs .job', '.jobs')
   const jobs = w.locator('.jobs .job')
@@ -357,6 +444,31 @@ try {
   const active = (await state(favorites)).filter((r) => r.hover)
   assert.equal(active.length, 1)
   assert.notEqual(active[0].fill, clear)
+  const top = w.getByRole('button', { name: 'Back to top', exact: true })
+  await top.waitFor()
+  await w.emulateMedia({ forcedColors: 'active' })
+  await frame()
+  assert.ok(await top.evaluate((button) => {
+    const icon = button.querySelector('[data-icon="backToTop"]')
+    return getComputedStyle(icon).backgroundColor !== getComputedStyle(button).backgroundColor
+  }), 'visible return arrow under forced colors')
+  assert.ok(await top.evaluate((button) => {
+    const finalRow = document.querySelector('.favorites-page .item[data-row="95"]')
+    return finalRow.getBoundingClientRect().bottom < button.getBoundingClientRect().top
+  }), 'narrow favorites last row is not obscured')
+  assert.equal(await top.evaluate((button) => {
+    const list = button.closest('.list-return').previousElementSibling
+    button.click()
+    return list.scrollTop
+  }), 0, 'reduced motion returns in the same frame')
+  await w.locator('.back-to-top').waitFor({ state: 'detached' })
+  const filter = w.getByPlaceholder('Search all favorites')
+  await filter.fill('Echo 95')
+  await w.waitForFunction(() => {
+    const list = document.querySelector('.favorites-page [data-list-viewport]')
+    return list && list.innerText.includes('Echo 95') && !list.hasAttribute('data-return-space')
+  })
+  assert.equal(await w.locator('.back-to-top').count(), 0, 'no control for a single match')
   assert.deepEqual(errors, [])
   assert.deepEqual([...problems], [])
   console.log('PASS list feedback at scale', scale)

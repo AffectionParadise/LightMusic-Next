@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { currentChartRow, type ChartPreview } from '../../../../shared/chartLeaders'
@@ -126,7 +127,7 @@ function ChartLeaders({ item, en, s, send, close, visit }: Props & {
           </div>
           <Btn title={t('关闭', 'Close')} click={close}><Icon name="close" /></Btn>
         </div>
-        <div className="leaders-body scroll" aria-busy={loading}>
+        <ListViewport en={en} className="leaders-body scroll" aria-busy={loading}>
           {rows.length ? (
             <>
             <ol className="leaders-list" aria-label={title}>
@@ -212,7 +213,7 @@ function ChartLeaders({ item, en, s, send, close, visit }: Props & {
               </div>
             )
           )}
-        </div>
+        </ListViewport>
         <div className="leaders-foot">
           <button className="pill" onClick={() => visit('rankId', item.id, item.source || 'NC', item.name,
             ref.current?.querySelector('.leaders-head > img') ?? null)}>

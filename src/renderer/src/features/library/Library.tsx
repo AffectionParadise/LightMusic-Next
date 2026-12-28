@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import type { LibraryControls, ListControls } from '../../ui/listControls'
 import { listRows, useBrowsePosition, useListViewport } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
@@ -1893,7 +1894,7 @@ export function Library({
                 ) : (
                   <>
                     <TrackHeading en={en} showPlays={showPlays} extra columns={local?{first:labelOf(a,en),second:labelOf(b,en)}:undefined}/>
-                    <div className="scroll" ref={bindList}>
+                    <ListViewport en={en} className="scroll" ref={bindList}>
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
                           const i = item.index,
@@ -2033,7 +2034,7 @@ export function Library({
                         (!batch.pending || !!filter) && !s.partial.length && !report?.failed.length && (
                           <ListEnd en={en} kind="songs" />
                         )}
-                    </div>
+                    </ListViewport>
                   </>
                 )}
               </>

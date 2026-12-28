@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { bindToastPause } from '../../lib/Interactions'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { iconHint } from '../../ui/Tooltip'
@@ -821,7 +822,7 @@ export function FavoriteResults({
   })
   const tr = (a: string, b: string) => (en ? b : a)
   return (
-    <div className="scroll fav-results" ref={scroller}>
+    <ListViewport en={en} className="scroll fav-results" ref={scroller}>
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map((i) => {
           const r = v.rows[i.index],
@@ -939,7 +940,7 @@ export function FavoriteResults({
           )
         })}
       </div>
-    </div>
+    </ListViewport>
   )
 }
 export function FavoriteToast({

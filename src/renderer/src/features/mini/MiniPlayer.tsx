@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { Hints, iconHint } from '../../ui/Tooltip'
 import { TimerBadge } from '../player/SleepTimer'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
@@ -105,7 +106,7 @@ function MiniQueue({ s, send, en }: Shared) {
       </div>
     )
   const results = (
-    <div
+    <ListViewport en={en}
       className="mini-list"
       ref={list}
       onScroll={(e) => scroll(e.currentTarget.scrollTop)}
@@ -182,7 +183,7 @@ function MiniQueue({ s, send, en }: Shared) {
           )
         })}
       </div>
-    </div>
+    </ListViewport>
   )
   const label = en ? 'Find in queue' : '查找队列'
   return (

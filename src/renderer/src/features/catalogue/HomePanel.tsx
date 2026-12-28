@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
@@ -340,7 +341,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {cn('仅限允许下载的音频，单个文件最大 512 MiB', 'Permitted audio only, up to 512 MiB each')}
             </span>
           </div>
-          <div ref={tracks} className="hub-tracks tool-body scroll" key={JSON.stringify([host, h.query])}>
+          <ListViewport en={en} ref={tracks} className="hub-tracks tool-body scroll" key={JSON.stringify([host, h.query])}>
             {h.folder && (
               <button className="hub-action" disabled={task.busy}
                 onClick={() => void act('folder', {value: ''})}>
@@ -428,7 +429,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
             ) : !task.busy && !task.error && h.items.length > 0 ? (
               <ListEnd en={en} kind="songs" />
             ) : null}
-          </div>
+          </ListViewport>
         </div>
       )}
       {tab === 1 && (!h.host || !remote) && (

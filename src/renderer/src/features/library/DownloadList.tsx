@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { sourceName } from '../../../../shared/catalogue'
 import { useJob, useJobs } from './downloadProgress'
 import { useAccounts } from '../accounts/session'
@@ -847,6 +848,9 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   }, [jobs, folded, order, scope])
   const rows = useVirtualizer({
     count: visible.length,
+    // The sticky labels precede the virtual rows in normal flow. Include
+    // their offset when resolving a keyboard jump after measuring tall rows.
+    paddingStart: top,
     scrollPaddingStart: top,
     scrollPaddingEnd: bottom,
     getScrollElement: () => scroll.current,
@@ -1160,7 +1164,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           }
         />
       )}
-      <div
+      <ListViewport en={en}
         className="jobs"
         ref={bindJobs}
         tabIndex={-1}
@@ -1252,7 +1256,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           <div
             role="list"
             style={{
-              paddingTop: virtualItems[0]?.start,
+              paddingTop: virtualItems.length ? virtualItems[0].start - top : 0,
               paddingBottom: lastItem ? Math.max(0, rows.getTotalSize() - lastItem.end) : 0
             }}
           >
@@ -1375,7 +1379,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
             </button>
           </div>
         )}
-      </div>
+      </ListViewport>
     </section>
   )
 }

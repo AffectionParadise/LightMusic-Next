@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { Shared } from '../../App'
@@ -179,7 +180,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
         onClick={() => changeFolder(path.slice(0,-1))}>
         <Icon name="back" /><span>{trail.join(' / ')}</span>
       </button>}</Reveal>
-    <div className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}
+    <ListViewport en={en} className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}
       onScroll={scrolled}
       onDragStart={e => e.preventDefault()} data-reordering={!!reorder.source}
       data-pointer-focus={reorder.source ? '' : undefined}>
@@ -231,7 +232,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
           </button>
         })}
       </div>
-    </div>
+    </ListViewport>
     <Reveal mode="overlay" className="wall-drag-preview">{reorder.source &&
       <div aria-hidden>
         <Cover src={tileCover(s.tracks[reorder.source.id]?.cover)} paused={false} tilt={false} reduce />

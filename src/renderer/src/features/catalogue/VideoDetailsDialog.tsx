@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { duration } from '../../../../shared/model'
@@ -203,7 +204,7 @@ export function VideoDetailsDialog({
             <X size={18} />
           </button>
         </div>
-        <div className="bili-window-scroll" ref={scrollRef}>
+        <ListViewport en={en} className="bili-window-scroll" ref={scrollRef}>
           {video && (
             <>
               <section className="bili-window-hero">
@@ -310,7 +311,7 @@ export function VideoDetailsDialog({
             </>
           )}
           {children}
-        </div>
+        </ListViewport>
       </section>
     </div>
   )

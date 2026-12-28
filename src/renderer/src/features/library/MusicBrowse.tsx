@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowsePosition'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarPlus, Disc3, Folder, MicVocal, Music2 } from 'lucide-react'
@@ -211,7 +212,7 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
     return () => cancelAnimationFrame(frame)
   }, [width, columns, height, bottom, virtual, m.groups, m.restoreGroup, m.groupOffset, covers])
   return (
-    <div className="scroll music-grid" ref={bind}>
+    <ListViewport en={en} className="scroll music-grid" ref={bind}>
       <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map(({ index: start, start: y }) => (
           <div
@@ -306,6 +307,6 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
           </div>
         ))}
       </div>
-    </div>
+    </ListViewport>
   )
 }

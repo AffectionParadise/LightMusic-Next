@@ -40,6 +40,18 @@ export function listRows(count: number, id: Rows['id'], height: number): Rows {
 
 // Virtual jumps need the same bounds as native Tab scrolling. The dock may
 // be inside the scroll padding or already outside the list in a short window.
+export function listInsets(el: HTMLElement) {
+  const style = getComputedStyle(el)
+  const top = parseFloat(style.scrollPaddingTop) || 0
+  const dock = parseFloat(style.scrollPaddingBottom) || 0
+  // Keep room for a whole row when the user combines a short window with
+  // high zoom. The same measurement drives the control and the virtual jump.
+  const height = el.clientHeight - top - dock
+  const [size, space] = height >= 140 ? [40, 60] : height >= 108 ? [32, 40] : [24, 26]
+  // Short lists have no end spacer and clamp to their natural scroll range.
+  return { top, height, dock, size, space, bottom: dock + space }
+}
+
 export function useListViewport() {
   const scroll = useRef<HTMLDivElement>(null)
   const [bounds, setBounds] = useState({ width: 0, top: 0, bottom: 0 })
@@ -48,9 +60,7 @@ export function useListViewport() {
     if (!el) return
     function measure() {
       if (!el?.clientWidth) return
-      const style = getComputedStyle(el)
-      const top = parseFloat(style.scrollPaddingTop) || 0
-      const bottom = parseFloat(style.scrollPaddingBottom) || 0
+      const { top, bottom } = listInsets(el)
       const width = el.clientWidth
       setBounds(old => old.width === width && old.top === top && old.bottom === bottom ? old : { width, top, bottom })
     }

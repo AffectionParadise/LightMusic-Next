@@ -339,6 +339,7 @@ import submenuMore from '../../../../resources/icon/action/submenuMore.svg?inlin
 import applyPreset from '../../../../resources/icon/action/applyPreset.svg?inline'
 import applyThemeEdit from '../../../../resources/icon/action/applyThemeEdit.svg?inline'
 import backToPlayer from '../../../../resources/icon/action/backToPlayer.svg?inline'
+import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
 import chartPlay from '../../../../resources/icon/action/chartPlay.svg?inline'
 import chooseCache from '../../../../resources/icon/action/chooseCache.svg?inline'
 import clearCache from '../../../../resources/icon/action/clearCache.svg?inline'
@@ -1238,6 +1239,7 @@ const art = {
   applyPreset,
   applyThemeEdit,
   backToPlayer,
+  backToTop,
   chartPlay,
   chooseCache,
   clearCache,

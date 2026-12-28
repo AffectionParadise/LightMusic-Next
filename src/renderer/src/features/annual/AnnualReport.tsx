@@ -1,3 +1,4 @@
+import { ListViewport } from '../../ui/ListViewport'
 import { AccountLink } from '../accounts/AccountNavigation'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { SegmentNav } from '../../ui/SegmentNav'
@@ -225,7 +226,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       props.visitHistory?.({ ...input, scope: selection?.scope })
     })
   return (
-    <div
+    <ListViewport en={en}
       className="annual"
       ref={page}
       onClickCapture={remember}
@@ -370,7 +371,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       ) : (
         <p role="status"><BusyIcon />{t('正在整理记录…', 'Loading…')}</p>
       )}
-    </div>
+    </ListViewport>
   )
 }
 
