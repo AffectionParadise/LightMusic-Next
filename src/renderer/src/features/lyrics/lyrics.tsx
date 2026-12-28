@@ -405,7 +405,8 @@ export function Lyrics({
     const prior = previousList.current
     const fresh = prior?.element !== el
     const changed = fresh || prior?.session !== s.session
-    const previousLead = previousLeads.current[0]
+    // 两个声部间可能只有数毫秒的空档，继续沿用刚才的主唱计算交接停留。
+    const previousLead = previousLeads.current[0] ?? prior?.anchor ?? -1
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     // 新曲附属歌词载入前可能只渲染空壳，首句真实歌词直接定位，即使会话已知。
@@ -422,7 +423,9 @@ export function Lyrics({
       return
     }
     const last = (el.children[Math.max(target, tailIndex)] as HTMLElement | undefined) ?? row
-    const center = () => positionLyrics(el, row, last, look)
+    // 和声的起止不一定与主唱重合，位置和尺寸监听都要覆盖仍在发声的乐句。
+    const rows = [...new Set([row, ...Array.from(frame.groups, i => el.children[i] as HTMLElement), last])]
+    const center = () => positionLyrics(el, row, last, rows, look)
     const duet = row.hasAttribute('data-singer')
     const duration = duet ? look.duetDuration : look.duration
     const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
@@ -430,6 +433,7 @@ export function Lyrics({
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
+    const wasStacked = el.hasAttribute('data-vocal-stack')
     center()
     const delta = el.scrollTop - previous
     // 上方读取滚动位置已解析新样式，仅终止本次跳转触发的过渡，避免为了关闭动画再次计算所有屏外行。
@@ -445,6 +449,7 @@ export function Lyrics({
       (studio && !s.playing) || (!preview && media.seeking) ||
       el.dataset.seeking ||
       el.hasAttribute('data-covered') ||
+      wasStacked || el.hasAttribute('data-vocal-stack') ||
       Math.abs(delta) > el.clientHeight
     ) {
       stop()
@@ -485,7 +490,7 @@ export function Lyrics({
     const reflow = () => {
       const before = el.scrollTop
       center()
-      if (Math.abs(el.scrollTop - before) >= 1) stop()
+      if (Math.abs(el.scrollTop - before) >= 1 || el.hasAttribute('data-vocal-stack')) stop()
     }
     el.addEventListener('lyricfront', reflow)
     // 同一句换行后可能跨越多个视口，拖动时跟随其前缘及迟到的测量结果。
@@ -493,8 +498,7 @@ export function Lyrics({
       return () => el.removeEventListener('lyricfront', reflow)
     const resize = new ResizeObserver(reflow)
     resize.observe(el)
-    resize.observe(row)
-    if (last !== row) resize.observe(last)
+    for (const active of rows) resize.observe(active)
     let disposed = false
     if (document.fonts.status === 'loading') void document.fonts.ready.then(() => {
       if (!disposed) reflow()
@@ -506,6 +510,7 @@ export function Lyrics({
     }
   }, [
     index,
+    frame,
     lastLead,
     tailIndex,
     s.playing,
@@ -521,6 +526,7 @@ export function Lyrics({
     s.prefs.fontSize,
     s.prefs.lyricAlign,
     s.prefs.translation,
+    s.prefs.romaji,
     s.prefs.lyricReadingFirst,
     s.prefs.lyricHideOriginal,
     s.prefs.offset,

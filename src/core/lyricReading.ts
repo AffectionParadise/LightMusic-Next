@@ -139,6 +139,60 @@ export function lyricDepths(lines: Line[], focus: Set<number>) {
 
 export type Band = { top: number; bottom: number }
 
+export type VocalBands = { full: Band; text: Band; focus: Band }
+
+// 多个声部的歌词与译文可能相距数屏。先压缩空白，再缩小到演唱轨，最后才取每个声部正在唱的行。
+// 同时演唱时使用相同比例，保留原有的主次关系。所有计算都相对布局盒，不能反馈到下一轮测量。
+export function vocalWindows(height: number, voices: VocalBands[], rise: number) {
+  if (!voices.length || height <= 0) return
+  const depth = (b: Band) => b.bottom - b.top
+  const solo = voices.length === 1
+  if (solo) {
+    const { text, focus } = voices[0]
+    // 单个超长声部只剩一行空间时，边缘不露出相邻行的残字，也不缩小用户选择的字号。
+    if (depth(text) <= height || depth(focus) * 2 + rise <= height) return
+    rise = Math.min(rise, Math.max(0, height - depth(focus)))
+  }
+  const start = Math.min(...voices.map(v => v.full.top))
+  const end = Math.max(...voices.map(v => v.full.bottom))
+  if (end - start + rise <= height) return
+  const gap = solo ? 0 : Math.min(12, height * 0.08 / voices.length)
+  const room = height - gap * (voices.length + 1)
+  const total = (key: keyof VocalBands) => voices.reduce((n, v) => n + depth(v[key]) + rise, 0)
+  const key = total('full') <= room ? 'full' : total('text') <= room ? 'text' : 'focus'
+  const length = total(key)
+  const scale = Math.min(1, room / Math.max(1, length))
+  let y = (height - length * scale - gap * (voices.length - 1)) / 2
+  return voices.map(v => {
+    const b = v[key]
+    const top = b.top - v.full.top - rise
+    const bottom = v.full.bottom - b.bottom
+    const shift = y - top * scale
+    y += (depth(b) + rise) * scale + gap
+    return { top, bottom, shift, scale, key }
+  })
+}
+
+// 各声部按优先级排列。先保护同一时刻正在唱的字，再扩展到所在轨和包含译文的完整声部。
+// 不把已放不下的声部重新带入计算，避免两组超长歌词在相邻帧之间争夺视口。
+export function fitVocalBands(height: number, voices: VocalBands[]) {
+  let { top, bottom } = voices[0].focus
+  const kept = []
+  function include(item: Band) {
+    const start = Math.min(top, item.top)
+    const end = Math.max(bottom, item.bottom)
+    if (end - start > height) return false
+    top = start
+    bottom = end
+    return true
+  }
+  for (const voice of voices) if (include(voice.focus)) kept.push(voice)
+  for (const voice of kept) include(voice.text)
+  let complete = kept.length === voices.length
+  for (const voice of kept) if (!include(voice.full)) complete = false
+  return { top, bottom, complete }
+}
+
 // 优先保留正常渐隐边距，舞台较矮时先回收边距以保持演唱行可见。
 export function lyricPosition(height: number, preferred: number, first: Band, last: Band, margin = 0.23) {
   const span = last.bottom - first.top

@@ -423,6 +423,10 @@ main.full .playback-bar:not(.sidecontrols) .playback-grip {
 }
 /* 矮视口只在副行放不下时缩小空隙。先保留主行的字高，再按实际副行数量分摊剩余空间。 */
 @container (max-height: 155px) {
+  /* 极端字号与双倍行高会让单个行盒就高于阅读区。保留字号，只收回过量行距。 */
+  :is(.playpage, .fx-screen) .words[data-regular-reader] .line-body:not(.backing-lyric) > div:not(:has(.lyric-ruby)) {
+    line-height: clamp(1.15em, 1em * var(--lr-leading), 100cqh - .54em);
+  }
   :is(.playpage, .fx-screen) .words[data-regular-reader] .line-body:has(> p + p) {
     --lr-sub-count: 2;
   }

@@ -371,6 +371,28 @@
 .words[data-regular-reader] > .lyric-scroll:not(.untimed):has(> [data-singer])::after {
   height: calc(100% - min(var(--lr-anchor), var(--lr-duet-anchor)));
 }
+/* 同唱声部放不下或长句只能显示一行时，隔离当前可见内容。滚动阅读时立即恢复所有原文、副行和时间戳。 */
+.lyric-scroll[data-vocal-stack]:not(.reading, .untimed) {
+  mask-image: none;
+}
+.lyric-scroll[data-vocal-stack]:not(.reading, .untimed) :is(.line-body:not([data-vocal-window]), .stamp) {
+  visibility: hidden;
+}
+.lyric-scroll[data-vocal-stack]:not(.reading, .untimed)
+  .line-body[data-vocal-window]:not([data-vocal-window='full']) > [data-track]:not([data-vocal-visible]),
+.lyric-scroll[data-vocal-stack]:not(.reading, .untimed)
+  .line-body[data-vocal-window='focus'] [data-track]:has(.word[data-vocal-visible]) .word:not([data-vocal-visible]) {
+  visibility: hidden;
+}
+.lyric-scroll[data-vocal-stack]:not(.reading, .untimed) .line.now .line-body[data-vocal-window] {
+  clip-path: var(--lr-window);
+  transform-origin: var(--align) top;
+  /* 退出临时布局时，常规聚焦动画不能从临时偏移量起步。 */
+  transform: none;
+  translate: 0 var(--lr-place);
+  scale: var(--lr-fit);
+  transition: none;
+}
 /* 仅减少共用矮视口的两项间留白。 */
 @container (max-height: 520px) {
   .line[data-paired],
@@ -425,7 +447,7 @@
   inline-size: max(min(100%, 15rem), var(--lr-column));
   margin-inline: auto;
 }
-.words[data-spacious] .lyric-scroll:not(.reading, .untimed, [data-tight]) {
+.words[data-spacious] .lyric-scroll:not(.reading, .untimed, [data-tight], [data-vocal-stack]) {
   mask-image: linear-gradient(transparent, #000 var(--lr-fade-top),
     #000 calc(100% - var(--lr-fade-bottom)), transparent);
 }

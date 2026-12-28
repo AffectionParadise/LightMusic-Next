@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
-  duetDelay, duetLines, lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode
+  duetDelay, duetLines, fitVocalBands, lyricDepths, lyricLoadState, lyricPosition, lyricScrollTarget, lyricTracks, timingMode, vocalWindows
 } from '../../src/core/lyricReading'
 import { parseLyric, type Line } from '../../src/core/lyrics'
 import { commandSchema } from '../../src/main/commands'
@@ -152,6 +152,48 @@ it('keeps real syllables, overlapping parts, gaps and untimed cues on their own 
   for (const change of [
     { time: 1 }, { time: 1.071 }, { words: [] }, { backing: [line] }, { text: '女：' }
   ]) expect(lyricScrollTarget([tag, { ...phrase, ...change }], 0, 0)).toBe(0)
+})
+
+it('keeps a timed secondary track in view before expanding to the full lyric', () => {
+  const band = (top: number, bottom: number) => ({ top, bottom })
+  const voice = { full: band(100, 320), text: band(150, 300), focus: band(210, 250) }
+  expect(fitVocalBands(120, [voice])).toEqual({ ...voice.focus, complete: false })
+  expect(fitVocalBands(150, [voice])).toEqual({ ...voice.text, complete: false })
+  expect(fitVocalBands(220, [voice])).toEqual({ ...voice.full, complete: true })
+  const next = { full: band(330, 440), text: band(330, 410), focus: band(330, 365) }
+  const together = fitVocalBands(160, [next, voice])
+  expect(together).toEqual({ top: 210, bottom: 365, complete: false })
+  expect(fitVocalBands(60, [next, voice])).toEqual({ ...next.focus, complete: false })
+})
+
+it('fits distant active words into distinct windows without changing their relative sizes', () => {
+  const band = (top: number, height: number) => ({ top, bottom: top + height })
+  const voices = [0, 1200, 2000].map((top, i) => ({
+    full: band(top, 700), text: band(top + 100, 540), focus: band(top + 410, i ? 62 : 84)
+  }))
+  expect(vocalWindows(3000, voices, 10)).toBeUndefined()
+  expect(vocalWindows(145, voices.slice(1, 2), 10)).toBeUndefined()
+  const [solo] = vocalWindows(70, voices.slice(1, 2), 14)!
+  expect(solo).toMatchObject({ key: 'focus', scale: 1 })
+  expect(solo.top + solo.shift).toBe(0)
+  expect(solo.shift + 410 + 62).toBe(70)
+  for (const height of [110, 208, 320, 690, 2200]) {
+    const plan = vocalWindows(height, voices, 14)!
+    let last = 0
+    for (const [i, { scale, shift, top, bottom }] of plan.entries()) {
+      const { focus, full } = voices[i]
+      const a = (focus.top - full.top - 14) * scale + shift
+      const b = (focus.bottom - full.top) * scale + shift
+      expect(top + full.top).toBeLessThanOrEqual(focus.top - 14)
+      expect(full.bottom - bottom).toBeGreaterThanOrEqual(focus.bottom)
+      expect(scale).toBe(plan[0].scale)
+      expect(scale).toBeGreaterThan(0)
+      expect(scale).toBeLessThanOrEqual(1)
+      expect(a).toBeGreaterThan(last)
+      expect(b).toBeLessThan(height)
+      last = b
+    }
+  }
 })
 
 it('keeps both lead bands inside the mask or gives the entering voice priority when impossible', () => {

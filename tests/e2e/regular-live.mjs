@@ -2,6 +2,7 @@ import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { checkWordStyles, probeSong, repeatedSeeks, scenarios, traceActions, wholeSong } from '../helpers/regular-playback.mjs'
 import { waitForIdle, withPlaybackLoad } from '../helpers/regular-load.mjs'
+import { verifyOverflow } from '../helpers/regular-overflow.mjs'
 import { adjustRegular } from '../helpers/regular-controls.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 import { regularDefaults, spaciousDefaults } from '../../src/shared/regularAppearance.ts'
@@ -10,10 +11,10 @@ import { join, resolve, delimiter, basename } from 'node:path'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
-// 离线样本走实际媒体解码与本地歌词读取，交互调整期间预留足够播放时间。
-function fixture(directory) {
-  const path = join(directory, '参数验证')
-  writeTone(path + '.wav', 320, 120)
+// 同一份自编时间轴可单独用于本地音频。临时打开不更改原歌词，也不将测试声部计入音源原生能力。
+const overlay = process.argv.includes('--overlay')
+const testLyrics = overlay || process.argv.includes('--fixture')
+function writeTimeline(path) {
   const rows = Array.from({ length: 40 }, (_, index) => {
     const from = index * 3
     return '<p begin="' + from + 's" end="' + (from + 3) + 's">' +
@@ -21,7 +22,12 @@ function fixture(directory) {
       '<span begin="' + (from + 2.2) + 's" end="' + (from + 3) + 's"> ' + index + '</span>' +
       '<span ttm:role="x-translation">窗口 ' + index + '</span></p>'
   })
-  writeFileSync(path + '.ttml', '<tt><body><div>' + rows.join('') + '</div></body></tt>')
+  writeFileSync(path, '<tt><body><div>' + rows.join('') + '</div></body></tt>')
+}
+function fixture(directory) {
+  const path = join(directory, '参数验证')
+  writeTone(path + '.wav', 320, 120)
+  writeTimeline(path + '.ttml')
   return [path + '.wav']
 }
 const probe = process.argv.find(arg => arg.startsWith('--probe='))
@@ -43,7 +49,7 @@ writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
   prefs: { style: 'normal', autoCheckUpdates: false, onlineLyrics: false, crossLyrics: 'off', followSystemMotion: false,
     transition: 'normal', wordByWord: true, simulateLyrics: true, translation: true, romaji: true }
 }))
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND'], env })
 const w = await app.firstWindow()
 w.setDefaultTimeout(14000)
 const click = name => w.getByRole('button', { name, exact: true }).first().click()
@@ -64,12 +70,29 @@ async function close() {
   await w.locator('.fx-close').click()
   await w.locator('.fx-workspace').waitFor({ state: 'detached' })
 }
+// IPC 返回的是异步快照。逐次等待实际结果，避免把尚在准备读音的空副行视为已加载。
+async function waitForLyrics(ready) {
+  const deadline = Date.now() + 14000
+  do {
+    const s = await state()
+    if (!s.loadingLyrics && !s.preparingReadings && ready(s)) return
+    await w.waitForTimeout(50)
+  } while (Date.now() < deadline)
+  throw Error('Timed out waiting for the selected lyrics and readings')
+}
 async function play(id) {
   await send({ type: 'play', ids: [id], index: 0 })
-  await w.waitForFunction(async id => {
-    const s = await window.light.initial()
-    return s.playing && s.queue.find(e => e.key === s.current)?.id === id && !s.loadingLyrics && s.lines.length > 1
-  }, id)
+  await waitForLyrics(s => s.playing && s.queue.find(e => e.key === s.current)?.id === id &&
+    s.duration > 0 && (overlay || s.lines.length > 1))
+  if (overlay) {
+    const file = join(profile.path, 'overlay.ttml')
+    writeTimeline(file)
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
+    }, file)
+    await send({ type: 'openLyrics' })
+    await waitForLyrics(s => s.lines[0]?.text.startsWith('Window'))
+  }
   await w.waitForTimeout(500)
   const s = await state()
   assert.ok(s.playing && s.lines.length > 1 && s.duration > 0)
@@ -312,15 +335,17 @@ async function inspect({ id, target, start, next }) {
 }
 
 // 另编定时样本覆盖本地库缺少的标签。openLyrics 仅对本次会话有效，不覆盖同名歌词文件。
+async function load(name, body) {
+  const file = join(profile.path, name + '.ttml')
+  writeFileSync(file, '<tt xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>' + body + '</div></body></tt>')
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, file)
+  const before = (await state()).lyricRevision
+  await send({ type: 'openLyrics' })
+  await waitForLyrics(s => s.lyricRevision !== before && s.lines.length > 0)
+}
 async function supplemental(expected) {
-  const load = async (name, body) => {
-    const file = join(profile.path, name + '.ttml')
-    writeFileSync(file, '<tt><body><div>' + body + '</div></body></tt>')
-    await app.evaluate(({ dialog }, path) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-    }, file)
-    await send({ type: 'openLyrics' })
-  }
   const cue = (from, to, value, roman = '') =>
     '<p begin="' + from + 's" end="' + to + 's"><span begin="' + from + 's" end="' + to + 's">' +
     value + '</span>' + (roman ? '<span ttm:role="x-roman">' + roman + '</span>' : '') + '</p>'
@@ -351,7 +376,7 @@ async function supplemental(expected) {
     el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize))
   assert.ok(Math.abs(height - 1.52) < 0.01)
   console.log('PASS supplemental duet tags, spacing, anchor, delay, compact interlude and romanization')
-  if (!process.argv.includes('--fixture')) return
+  if (!testLyrics) return
   // 首尾的可滚动距离应同时容纳对唱和普通行的定位，尤其是两种位置相差较大时。
   await load('edges', cue(0.99, 1, '男：') + cue(1, 4.99, '东') + cue(4.99, 5, '女：') +
     cue(5, 9, '西') + cue(9, 13, '南') + cue(13, 17, '北') + cue(17, 25, '末'))
@@ -424,7 +449,7 @@ async function sampleTracks(ids) {
     assert.ok(first.advance > 3.5 && second.advance > 3.5, 'audio clock did not advance')
     assert.ok(first.signal || second.signal, 'no decoded audio signal')
     assert.ok(first.ticks > 10, 'missing word progression')
-    if (process.argv.includes('--fixture')) await compareTypography()
+    if (testLyrics) await compareTypography()
     assert.ok(second.overlap >= 99 && second.checks > 0 && second.drift < 1, 'clock mismatch')
     assert.ok((await state()).playing)
     await close()
@@ -460,7 +485,10 @@ try {
   }
   const whole = process.argv.includes('--whole')
   const jumps = process.argv.includes('--jumps')
-  if (probe) await withPlaybackLoad(() => probeSong(runner, Number(probe.slice(8))))
+  if (process.argv.includes('--extremes')) {
+    await play(ids[0])
+    await verifyOverflow({ w, app, set, load, open, close, seek, preview, player })
+  } else if (probe) await withPlaybackLoad(() => probeSong(runner, Number(probe.slice(8))))
   else if (whole || jumps) {
     await withPlaybackLoad(async () => {
       if (whole) await wholeSong(runner)
