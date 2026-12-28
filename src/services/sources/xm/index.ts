@@ -7,13 +7,14 @@ import { capture } from './capture'
 import { fmId, replayId } from '../../../shared/ximalaya'
 import { program } from './podcast'
 import { browse } from './browse'
+import { userDirectories } from './userDirectory'
 import { search, decode } from './search'
 import { link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
   account,
-  directBrowse: ['userDescId', 'userRecommendedId', 'radioDescId'],
+  directBrowse: ['userDescId', 'userRecommendedId', 'radioDescId', ...userDirectories.keys()],
   live: liveResponse,
   capture,
   async stationInfo(id, signal) {

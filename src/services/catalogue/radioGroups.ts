@@ -58,6 +58,10 @@ export async function radioGroups(signal: AbortSignal) {
   if (groups.size) cache = { until: Date.now() + 600000, groups }
   return groups
 }
+export function radioCover(value: unknown) {
+  const cover = clean(value)
+  return cover && !/^https?:/i.test(cover) ? 'https://imagev2.xmcdn.com/' + cover.replace(/^\/+/, '') : cover
+}
 export async function rankedRadio(
   { category, sub, rank }: RadioGroup,
   page: number,
@@ -78,14 +82,8 @@ export async function rankedRadio(
   if (!rank) return tiles('XM', 'radio', data.albums, (t) => [t.albumId, t.title, t.nickname, t.coverPath])
   const list = rowsOf(data.rankList)[0]?.albums
   if (!Array.isArray(list)) throw Error('schema')
-  const result = tiles('XM', 'radio', list.slice((page - 1) * 30, page * 30), (t) => {
-    const img = clean(t.cover)
-    return [
-      t.id,
-      t.albumTitle,
-      t.anchorName,
-      img && !/^https?:/i.test(img) ? 'https://imagev2.xmcdn.com/' + img.replace(/^\/+/, '') : img
-    ]
-  })
+  const result = tiles('XM', 'radio', list.slice((page - 1) * 30, page * 30), (t) => [
+    t.id, t.albumTitle, t.anchorName, radioCover(t.cover)
+  ])
   return { ...result, total: list.length, more: page * 30 < list.length }
 }

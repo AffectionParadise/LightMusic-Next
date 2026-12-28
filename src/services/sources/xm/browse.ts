@@ -1,14 +1,14 @@
 import { fmPage, stationPage } from './fm'
 import { context, playerWindow, related } from './episodes'
 import { features } from './features'
-import { optional } from './web'
+import { optional, web } from './web'
+import { userDirectories, userDirectory } from './userDirectory'
 import { albumSelection, searchPage } from './search'
 import { podcastMode, podcastPage } from './podcast'
-import { radioGroups, rankedRadio } from '../../catalogue/radioGroups'
+import { radioCover, radioGroups, rankedRadio } from '../../catalogue/radioGroups'
 import {
   playlistPage,
   asRows,
-  get,
   tiles,
   tracks,
   metadata,
@@ -16,9 +16,11 @@ import {
   type Results
 } from '../../catalogue/catalogue'
 import { recommendationParam } from '../../../shared/recommendations'
-import { remoteTrack, obj, clean } from '../../media/remote'
+import { remoteTrack, clean } from '../../media/remote'
 
 export async function browse(ctx: Context): Promise<Results> {
+  const directory = userDirectories.get(ctx.kind)
+  if (directory) return userDirectory(ctx, directory)
   if (ctx.kind === 'xmFm') return fmPage(ctx)
   if (ctx.kind === 'xmRelated') return related(ctx.term, ctx.signal)
   if (ctx.kind === 'xmFeed') {
@@ -38,52 +40,27 @@ export async function browse(ctx: Context): Promise<Results> {
   if (ctx.kind.startsWith('radio') && ctx.term.startsWith('fm_') && ctx.kind.endsWith('Id')) return stationPage(ctx)
   if (ctx.kind !== 'hotRadio') return xmPage(ctx)
   const dynamic = await radioGroups(ctx.signal)
-  if (dynamic.has(ctx.term)) {
-    const row = dynamic.get(ctx.term)!
-    const result = await rankedRadio(row, ctx.page, ctx.signal)
-    return { ...result, categories: [...dynamic.keys()] }
-  }
-  return { ...(await xmPage(ctx)), categories: [...dynamic.keys()] }
+  const row = dynamic.get(ctx.term)
+  const result = row ? await rankedRadio(row, ctx.page, ctx.signal) : await xmPage(ctx)
+  return { ...result, categories: [...dynamic.keys()] }
 }
 async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
-  const req = async (path: string) => {
-    const r = await get('https://www.ximalaya.com/revision/' + path, signal)
-    if (r.ret === 407 && path.startsWith('album/v1/getTracksList?')) throw Error('restricted album list')
-    if (r.ret !== 200 || obj(r.data).riskLevel) throw Error('restricted')
-    return obj(r.data)
-  }
   const group = recommendationParam('XM', kind, term)
   if (kind === 'hotRadio' && group) {
-    const data = await req(
-      'metadata/v2/channel/albums?groupId=' + group + '&pageNum=' + page + '&pageSize=30&sort=1&metadata='
+    const data = await web(
+      'metadata/v2/channel/albums?groupId=' + group + '&pageNum=' + page + '&pageSize=30&sort=1&metadata=',
+      signal
     )
-    const result = tiles('XM', 'radio', data.albums, (t) => {
-      const cover = clean(t.albumCoverPath)
-      return [
-        t.albumId,
-        t.albumTitle,
-        t.albumUserNickName,
-        cover && !/^https?:/i.test(cover) ? 'https://imagev2.xmcdn.com/' + cover.replace(/^\/+/, '') : cover
-      ]
-    })
+    const result = tiles('XM', 'radio', data.albums, (t) => [
+      t.albumId, t.albumTitle, t.albumUserNickName, radioCover(t.albumCoverPath)
+    ])
     return {
       ...result,
       more: typeof data.hasMore === 'boolean' ? data.hasMore : result.items.length === 30
     }
   }
   if (kind === 'hotRadio')
-    return tiles(
-      'XM',
-      'radio',
-      (
-        await req(
-          'category/queryCategoryPageAlbums?category=yinyue&subcategory=&meta=&sort=0&page=' +
-            page +
-            '&perPage=30&useCache=false'
-        )
-      ).albums,
-      (t) => [t.albumId, t.title, t.nickname, t.coverPath]
-    )
+    return rankedRadio({ category: 'yinyue', sub: '', rank: false }, page, signal)
   const album = kind === 'radioId' || kind === 'radioDescId'
   if (album || kind === 'userId' || kind === 'userDescId') {
     const reverse = kind === 'radioDescId'
@@ -91,7 +68,7 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
     if (mode) return podcastPage(term, page, reverse, signal, mode)
     let data
     try {
-      data = await req(
+      data = await web(
         album
           ? 'album/v1/getTracksList?sort=' +
               (kind === 'radioDescId' ? 1 : 0) +
@@ -106,7 +83,8 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
               (kind === 'userId' ? 1 : 2) +
               '&page=' +
               page +
-              '&pageSize=30&keyWord='
+              '&pageSize=30&keyWord=',
+        signal
       )
     } catch (error) {
       signal.throwIfAborted()

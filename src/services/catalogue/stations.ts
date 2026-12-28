@@ -1,5 +1,38 @@
-import { metadata, type Row } from './catalogue'
+import { asRows, get, metadata, resultCount, tiles, type Mapping, type Row } from './catalogue'
 import { obj, remoteTrack, rowsOf, clean } from '../media/remote'
+
+// 猫耳的标签、推荐与常规目录共用返回格式。服务明确拒绝时不能继续读取残留的列表。
+export async function meDirectory(path: string, signal: AbortSignal) {
+  const data = await get('https://www.missevan.com/' + path, signal)
+  if (data.success === false) throw Error('restricted')
+  return data
+}
+
+export const meAlbum: Mapping = (t) => [t.id, t.title, t.username, t.front_cover || t.cover_image]
+
+export async function meTagPlaylists(tag: string, order: 0 | 1, page: number, signal: AbortSignal) {
+  const data = await meDirectory(
+    `explore/tagalbum?order=${order}&tid=${encodeURIComponent(tag)}&p=${page}&pagesize=30`,
+    signal
+  )
+  return tiles('ME', 'playlist', data.albums, meAlbum)
+}
+
+export function dramaPage(group: Row, page: number, actor = false) {
+  const p = obj(group.pagination)
+  if (p.p != null && Number(p.p) !== page) throw Error('schema page')
+  const list = asRows(group.Datas)
+  const result = tiles('ME', 'radio', actor ? list.map((t) => t.drama || t) : list, (t) => [
+    t.id,
+    t.name,
+    t.author || t.type_name,
+    t.cover
+  ])
+  const total = resultCount(p.count)
+  const more =
+    typeof p.has_more === 'boolean' ? p.has_more : p.maxpage != null ? page < Number(p.maxpage) : undefined
+  return { ...result, more, total }
+}
 
 // 三个节目集合沿用 Java MeRadioInfoReq 指定的顺序。
 export function dramaEpisodes(info: Row, id: string) {

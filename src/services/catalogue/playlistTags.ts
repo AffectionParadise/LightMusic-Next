@@ -3,6 +3,7 @@ import { asRows, get, qqRequest, qqPlaylistTile, tiles, type Results } from './c
 import { clean, field, rowsOf, obj, body, json } from '../media/remote'
 import { kgCatalogue } from './kgCatalogue'
 import { kgTag } from './taggedKugou'
+import { meDirectory, meTagPlaylists } from './stations'
 type Tag = { id: string; special?: boolean; digest?: string }
 type Tags = Map<string, Tag>
 const cache = new Map<string, { expires: number; data: Tags }>()
@@ -58,8 +59,7 @@ export async function loadTags(source: string, signal: AbortSignal) {
       break
     }
     case 'ME': {
-      const r = await get('https://www.missevan.com/malbum/recommand', signal)
-      if (r.success === false) throw Error('restricted')
+      const r = await meDirectory('malbum/recommand', signal)
       for (const group of Object.values(obj(r.info)))
         if (Array.isArray(group)) for (const pair of group) if (Array.isArray(pair)) add(pair[1], pair[0])
       break
@@ -140,19 +140,7 @@ export async function playlistTags(
     )
     return tiles(source, 'playlist', data.v_playlist, qqPlaylistTile)
   }
-  if (source === 'ME') {
-    const data = await get(
-      'https://www.missevan.com/explore/tagalbum?order=1&tid=' + id + '&p=' + page + '&pagesize=30',
-      signal
-    )
-    if (data.success === false) throw Error('restricted')
-    return tiles(source, 'playlist', data.albums, (t) => [
-      t.id,
-      t.title,
-      t.username,
-      t.front_cover || t.cover_image
-    ])
-  }
+  if (source === 'ME') return meTagPlaylists(id, 1, page, signal)
   return kwTagPlaylists(id, tag.special === true, page, signal)
 }
 export async function kwTagPlaylists(id: string, special: boolean, page: number, signal: AbortSignal) {

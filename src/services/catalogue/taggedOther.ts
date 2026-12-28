@@ -8,6 +8,7 @@ import { combineTagged, localPage, pageRows } from './tagResults'
 import { fiveSingDirectory } from '../integrations/fiveSing'
 import { rankedRadio } from './radioGroups'
 import { kwTagPlaylists } from './playlistTags'
+import { dramaPage, meAlbum, meDirectory, meTagPlaylists } from './stations'
 
 const me = 'https://www.missevan.com/'
 async function programs(ctx: Context, tag: string, order?: number) {
@@ -118,30 +119,19 @@ export async function otherTag(ctx: Context, key: string, p: string): Promise<Re
   }
   if (key === 'CAT_RADIO_ME') {
     const filters = (d === undefined ? [c, 0, a, b, 0] : [a, b, c, d, 0]).join('_')
-    const r = await get(
-      me +
-        'dramaapi/filter?filters=' +
-        encodeURIComponent(filters) +
-        '&order=1&page=' +
-        page +
-        '&page_size=30',
+    const r = await meDirectory(
+      'dramaapi/filter?filters=' + encodeURIComponent(filters) + '&order=1&page=' + page + '&page_size=30',
       signal
     )
-    return tiles('ME', 'radio', field(r, 'info', 'Datas'), (t) => [
-      t.id,
-      t.name,
-      t.author || t.type_name,
-      t.cover
-    ])
+    return dramaPage(obj(r.info), page)
   }
   if (key === 'CAT_CV_ME') {
     return combineTagged(
       ['getseiys', 'getorganizations'].map(async (route) => {
-        const r = await get(
-          me + 'organization/' + route + '?initial=' + q + '&p=' + page + '&page_size=30',
+        const r = await meDirectory(
+          'organization/' + route + '?initial=' + q + '&p=' + page + '&page_size=30',
           signal
         )
-        if (r.success === false) throw Error('restricted')
         const info = obj(r.info)
         const pagination = obj(info.pagination)
         if (pagination.p != null && Number(pagination.p) !== page) throw Error('schema page')
@@ -157,26 +147,11 @@ export async function otherTag(ctx: Context, key: string, p: string): Promise<Re
       signal
     )
   }
-  if (key === 'NEW_PLAYLIST_ME' || key === 'CAT_PLAYLIST_ME' || key === 'EXP_PLAYLIST_ME') {
-    const explore = key === 'EXP_PLAYLIST_ME'
-    const path = explore
-      ? 'explore/getAlbumFromTag/' + q
-      : 'explore/tagalbum?order=' +
-        (key === 'NEW_PLAYLIST_ME' ? 1 : 0) +
-        '&tid=' +
-        q +
-        '&p=' +
-        page +
-        '&pagesize=30'
-    const data = json(await body(me + path, signal))
-    const list = asRows(explore ? data : obj(data).albums)
-    const result = tiles('ME', 'playlist', explore ? pageRows(list, page) : list, (t) => [
-      t.id,
-      t.title,
-      t.username,
-      t.front_cover || t.cover_image
-    ])
-    return explore ? localPage(result, list.length, page) : result
+  if (key === 'NEW_PLAYLIST_ME' || key === 'CAT_PLAYLIST_ME')
+    return meTagPlaylists(p.trim(), key === 'NEW_PLAYLIST_ME' ? 1 : 0, page, signal)
+  if (key === 'EXP_PLAYLIST_ME') {
+    const list = asRows(json(await body(me + 'explore/getAlbumFromTag/' + q, signal)))
+    return localPage(tiles('ME', 'playlist', pageRows(list, page), meAlbum), list.length, page)
   }
   if (key === 'EXP_PROGRAM_ME') return programs(ctx, q)
   if (key === 'INDEX_CAT_PROGRAM_ME')

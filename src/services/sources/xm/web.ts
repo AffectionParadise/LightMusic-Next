@@ -5,14 +5,13 @@ export const numeric = /^[1-9]\d{0,19}$/
 export async function webData(path: string, signal: AbortSignal) {
   const base = path.startsWith('/') ? 'https://www.ximalaya.com' : 'https://www.ximalaya.com/revision/'
   const reply = await get(base + path, signal)
-  if (
-    (path.startsWith('/web-glue-server/')
-      ? reply.code !== 0
-      : reply.ret !== (path.startsWith('/m-revision/') || path.startsWith('/seo-service/') ? 0 : 200)) ||
-    obj(reply.data).riskLevel ||
-    !reply.data
-  )
-    throw Error('restricted')
+  if (reply.ret === 407 && path.startsWith('album/v1/getTracksList?')) throw Error('restricted album list')
+  // 老版主播专辑和订阅响应可能仅含 data。明确返回失败时，即使附有列表也不得采用。
+  const legacy = /^user\/(pub|sub)\?/.test(path) && reply.ret === undefined && reply.code === undefined
+  const ok = path.startsWith('/web-glue-server/')
+    ? reply.code === 0
+    : reply.ret === (path.startsWith('/m-revision/') || path.startsWith('/seo-service/') ? 0 : 200)
+  if ((!ok && !legacy) || obj(reply.data).riskLevel || !reply.data) throw Error('restricted')
   return reply.data
 }
 export async function web(path: string, signal: AbortSignal) {
