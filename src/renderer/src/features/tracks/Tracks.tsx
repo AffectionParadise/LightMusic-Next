@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { media } from '../../audio/audio'
-import { streamInfo } from '../video/movie'
+import { streamInfo } from '../../audio/videoStream'
 type Audio = { label: string; language: string; enabled: boolean }
 import type { Shared } from '../../lib/appContract'
 type Option = { language?: string; label?: string; lang?: string; name?: string }

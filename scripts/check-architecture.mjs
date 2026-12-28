@@ -15,7 +15,18 @@ const allowed = {
   folia: ['shared', 'core', 'renderer']
 }
 
+// 仅解析项目使用的静态相对导入。保留换行用于诊断，避免把样式注释中的示例算作依赖。
+function styleDependencies(source) {
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, text => text.replace(/[^\n]/g, ' '))
+  const imports = /^\s*@import\s+(?:url\(\s*)?['"]?([^'"\s);]+)['"]?/gm
+  return Array.from(css.matchAll(imports), match => ({
+    id: match[1],
+    line: css.slice(0, match.index + match[0].indexOf('@')).split('\n').length
+  }))
+}
+
 function dependencies(file, source) {
+  if (file.endsWith('.css')) return styleDependencies(source)
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest)
   const edges = []
   function visit(node) {
@@ -101,7 +112,11 @@ export function inspectArchitecture(files) {
         if (layer === 'core') nodeModules.set(file, id)
         if (['shared', 'renderer', 'preload'].includes(layer)) issue('不可直接加载 Node.js 模块')
       }
-      if (!id.startsWith('.')) continue
+      if (!id.startsWith('.')) {
+        if (/^renderer\/src\/audio\/(?:signal\.js$|worklet\/)/.test(file) && !type)
+          issue('音频线程不能引入外部运行时依赖')
+        continue
+      }
       const path = posix.join(posix.dirname(file), id.split(/[?#]/, 1)[0])
       const target = path.split('/')[0]
       // 主进程入口仅做装配。会话与偏好只报告结果，消息处理器负责授权和转发。
@@ -112,9 +127,9 @@ export function inspectArchitecture(files) {
       if (/^renderer\/src\/audio\/(?:signal\.js$|worklet\/)/.test(file) && !path.startsWith('renderer/src/audio/worklet/'))
         issue('音频线程只能引用独立处理模块')
       // 应用外壳负责装配功能。共享控件和订阅即使只用类型，也不能要求某个页面存在。
-      if (/^renderer\/src\/(?:features|lib|ui)\//.test(file) && /^renderer\/src\/App(?:\.[cm]?[jt]sx?)?$/.test(path))
+      if (/^renderer\/src\/(?:features|lib|ui|audio)\//.test(file) && /^renderer\/src\/App(?:\.[cm]?[jt]sx?)?$/.test(path))
         issue('渲染模块不能引用应用入口')
-      if (/^renderer\/src\/(?:lib|ui)\//.test(file) && path.startsWith('renderer/src/features/'))
+      if (/^renderer\/src\/(?:lib|ui|audio)\//.test(file) && path.startsWith('renderer/src/features/'))
         issue('渲染基础模块不能引用功能页面')
       if (Object.hasOwn(allowed, target) && target !== layer &&
           !allowed[layer].includes(target) && !(type && layer === 'shared' && target === 'core')) {
@@ -122,7 +137,10 @@ export function inspectArchitecture(files) {
       }
       if (type || /\?raw(?:&|$)/.test(id)) continue
       const next = resolveFile(files, path)
-      if (!next) continue
+      if (!next) {
+        if (file.endsWith('.css')) issue('找不到样式依赖')
+        continue
+      }
       if (next.startsWith('services/workers/') && next !== 'services/workers/task.ts') {
         issue('后台任务入口不能作为普通模块加载')
       }
@@ -147,20 +165,20 @@ export function inspectArchitecture(files) {
 if (import.meta.main) {
   const root = fileURLToPath(new URL('../src/', import.meta.url))
   const files = new Map()
-  const styles = []
+  let styles = 0
   const reportSizes = process.argv.includes('--sizes')
   for (const name of readdirSync(root, { recursive: true })) {
     const file = name.replaceAll('\\', '/')
-    if (extensions.includes(posix.extname(name))) {
+    if (extensions.includes(posix.extname(name)) || name.endsWith('.css')) {
+      if (name.endsWith('.css')) styles++
       files.set(file, readFileSync(root + name, 'utf8'))
-    } else if (reportSizes && name.endsWith('.css')) {
-      styles.push({ file, lines: readFileSync(root + name, 'utf8').trimEnd().split('\n').length })
     }
   }
   const { errors, sizes } = inspectArchitecture(files)
-  console.log('检查 ' + files.size + ' 个源码模块，发现 ' + errors.length + ' 个依赖问题。')
+  console.log('检查 ' + (files.size - styles) + ' 个源码模块和 ' + styles + ' 个样式文件，发现 ' + errors.length + ' 个依赖问题。')
   if (reportSizes) {
-    const large = sizes.concat(styles).filter(item => item.lines >= 1000).sort((a, b) => b.lines - a.lines)
+    const large = sizes.filter(item => item.lines >= 500)
+    console.log('达到 500 行的文件共 ' + large.length + ' 个，其中达到 1000 行的文件有 ' + large.filter(item => item.lines >= 1000).length + ' 个。')
     for (const { file, lines } of large) console.log(lines, 'src/' + file)
   }
   for (const error of errors) console.error(error)

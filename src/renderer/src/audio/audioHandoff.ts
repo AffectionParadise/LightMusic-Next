@@ -7,7 +7,7 @@ import { makeDeck, smartBlend, prepareStems } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
 import { transitionCue, type MixCovers } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
-import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
+import { attachStream, endStream, liveStream, streamInfo } from './videoStream'
 import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
 

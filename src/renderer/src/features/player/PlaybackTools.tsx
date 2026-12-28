@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { SleepTimer } from './SleepTimer'
 import { AssCanvas } from '../lyrics/AssCanvas'
-import { streamStatus } from '../video/movie'
+import { streamStatus } from '../../audio/videoStream'
 import { media } from '../../audio/audio'
 import { CaptionEditor } from '../lyrics/CaptionEditor'
 import { discovery } from '../../../../core/discovery'
@@ -21,7 +21,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Captions, FilePenLine } from 'lucide-react'
 import { Icon, Segments } from '../../ui/Controls'
 import { active, type State } from '../../../../shared/model'
-import { indexCaptions, markSelector, markText, type SubtitleRow, type ToolCommand } from '../../../../shared/playbackTools'
+import {
+  indexCaptions,
+  markSelector,
+  markText,
+  type SubtitleRow,
+  type ToolCommand
+} from '../../../../shared/playbackTools'
 import { SpinnerField } from '../../ui/Inputs'
 import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
 import { helpTip } from '../settings/settingHelp'

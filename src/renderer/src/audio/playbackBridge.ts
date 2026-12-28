@@ -1,5 +1,5 @@
 import { QueueReceiver } from '../../../core/queueTransfer'
-import { progress } from '../features/library/downloadProgress'
+import { progress } from '../lib/downloadProgress'
 import type { Bridge, State } from '../../../shared/model'
 
 // 跨隔离环境后重建快照，避免各订阅者经桥接重复克隆曲库。

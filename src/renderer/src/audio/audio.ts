@@ -14,8 +14,17 @@ import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
 import { glide, onProcessorFailure, stereoInput } from './mixing'
 import { sound } from '../../../shared/effects'
-import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo, switchDash } from '../features/video/movie'
+import {
+  available,
+  cancelProbe,
+  attachStream,
+  endStream,
+  liveStream,
+  streamInfo,
+  switchDash
+} from './videoStream'
 import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
+
 declare global {
   interface Window {
     light: Bridge

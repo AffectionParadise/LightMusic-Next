@@ -89,3 +89,17 @@ test('主进程装配、领域和音频线程保持单向依赖', () => {
     'renderer/src/audio/signal.js': "import './worklet/stereoTone.js'"
   }), [])
 })
+
+test('音频服务不依赖页面或第三方音频线程模块，样式也检查循环和缺失引用', () => {
+  const errors = inspect({
+    'renderer/src/audio/bridge.ts': "import '../features/library/progress'",
+    'renderer/src/audio/worklet/test.js': "import 'react'",
+    'renderer/src/ui/input.css': "/* @import './ignore.css'; */\n@import url('./base.css');",
+    'renderer/src/ui/base.css': "@import './input.css';\n@import './missing.css';"
+  })
+  assert.equal(errors.length, 4)
+  assert.match(errors.join('\n'), /基础模块不能引用功能页面/)
+  assert.match(errors.join('\n'), /外部运行时依赖/)
+  assert.match(errors.join('\n'), /同步循环依赖/)
+  assert.match(errors.join('\n'), /base.css:2 找不到样式依赖/)
+})

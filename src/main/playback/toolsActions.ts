@@ -1,3 +1,4 @@
+import { isFoliaAction } from '../commandGroups'
 import type { PlaybackSession } from '../playback/session'
 import { privateMode } from '../../shared/playHistory'
 import { appendUnique } from '../../core/lists'
@@ -54,6 +55,8 @@ export function createPlaybackToolsHandler({
     songLyrics: { useTemporaryLyrics }
   } = playback
   return async function handle(c: Command, main: BrowserWindow): Promise<string> {
+    if (isFoliaAction(c))
+      return foliaCommand(s, c, { applyTheme, refresh, persist: () => lib.later() })
     switch (c.type) {
       case 'openLyrics': {
         const session = s.session
@@ -154,16 +157,6 @@ export function createPlaybackToolsHandler({
         } catch {
           return foliaAiFailure(new FoliaAiError('invalidShape', '工程与当前歌词不匹配或文件不可用'))
         }
-      case 'foliaAiConfigure':
-      case 'foliaAiClearKey':
-      case 'foliaAiStatus':
-      case 'foliaAiTest':
-      case 'foliaAiModels':
-      case 'foliaAiCancel':
-      case 'saveLyricSegments':
-      case 'foliaAiGenerate':
-      case 'saveSongTheme':
-        return foliaCommand(s, c, { applyTheme, refresh, persist: () => lib.later() })
       case 'captionCorrection':
         return tools.correct(c)
       case 'albumMeasurement':

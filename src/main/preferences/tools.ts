@@ -1,3 +1,4 @@
+import { isAppearanceAction, isPluginConfiguration, pluginNeedsRefresh } from '../commandGroups'
 import type { PlaybackSession } from '../playback/session'
 
 import type { Connections } from '../integrations/connections'
@@ -78,6 +79,22 @@ export function createPreferenceTools({
     ...app.getAppMetrics().map((m) => m.pid)
   ])
   return async function handle(c: Command, main: BrowserWindow): Promise<string> {
+    if (isAppearanceAction(c))
+      return appearanceCommand(c, lib, main, { root, profile, refresh, applyTheme, finishCommand })
+    if (isPluginConfiguration(c)) {
+      if (!pluginNeedsRefresh(c)) return configureLx(c, main, profile, s)
+      const before = s.lxSources?.find((x) => x.enabled)?.id
+      const message = await configureLx(c, main, profile, s)
+      const after = s.lxSources?.find((x) => x.enabled)?.id
+      if (before !== after) {
+        audioCache.clear()
+        const track = active(s)
+        if (s.current && track?.source && !lib.data[track.id]?.path && !track.video)
+          select(s.current, s.playing, s.time)
+      }
+      refresh()
+      return message
+    }
     switch (c.type) {
       case 'starStyle':
         if (catalog.styles.some((t) => t.id === c.id))
@@ -202,28 +219,6 @@ export function createPreferenceTools({
         break
       }
 
-      case 'lxCancel':
-      case 'lxExport':
-        return configureLx(c, main, profile, s)
-      case 'lxVerify':
-      case 'lxSelect':
-      case 'lxDelete':
-      case 'lxImportUrl':
-      case 'lxImport':
-      case 'lxRemove':
-      case 'lxToggle': {
-        const before = s.lxSources?.find((x) => x.enabled)?.id
-        const message = await configureLx(c, main, profile, s)
-        const after = s.lxSources?.find((x) => x.enabled)?.id
-        if (before !== after) {
-          audioCache.clear()
-          const track = active(s)
-          if (s.current && track?.source && !lib.data[track.id]?.path && !track.video)
-            select(s.current, s.playing, s.time)
-        }
-        refresh()
-        return message
-      }
       case 'updateAction':
         if (c.action === 'history') return updateHistory()
         if (c.action === 'closeHistory') closeUpdateHistory()
@@ -234,19 +229,6 @@ export function createPreferenceTools({
       case 'updates':
         await runUpdate(main)
         return ''
-      case 'picture':
-      case 'wallpaper':
-      case 'themeFolder':
-      case 'importTheme':
-      case 'exportFolder':
-      case 'exportTheme':
-      case 'saveEffect':
-      case 'dropEffect':
-      case 'copyTheme':
-      case 'starTheme':
-      case 'deleteTheme':
-      case 'archiveTheme':
-        return appearanceCommand(c, lib, main, { root, profile, refresh, applyTheme, finishCommand })
       default:
         return '操作不可用'
     }

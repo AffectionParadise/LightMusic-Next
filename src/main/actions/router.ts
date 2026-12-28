@@ -1,3 +1,4 @@
+import { isAppearanceAction, isFoliaAction, isPluginConfiguration } from '../commandGroups'
 import { cancelLxSearch, searchLx, takeLxTrack } from '../integrations/lx'
 import type { PlaybackSession } from '../playback/session'
 import type { PlayerWindows } from '../windows/playerWindows'
@@ -289,6 +290,8 @@ export function createCommandRouter({
       refresh()
       return ''
     }
+    if (isPluginConfiguration(c) || isAppearanceAction(c)) return preferences(c, main)
+    if (isFoliaAction(c)) return toolActions(c, main)
     switch (c.type) {
       case 'tags':
       case 'localDisplay':
@@ -382,29 +385,8 @@ export function createCommandRouter({
       case 'fontSystem':
       case 'fontImport':
       case 'fontDelete':
-      case 'lxCancel':
-      case 'lxExport':
-      case 'lxVerify':
-      case 'lxSelect':
-      case 'lxDelete':
-      case 'lxImportUrl':
-      case 'lxImport':
-      case 'lxRemove':
-      case 'lxToggle':
       case 'updateAction':
       case 'updates':
-      case 'picture':
-      case 'wallpaper':
-      case 'themeFolder':
-      case 'importTheme':
-      case 'exportFolder':
-      case 'exportTheme':
-      case 'saveEffect':
-      case 'dropEffect':
-      case 'copyTheme':
-      case 'starTheme':
-      case 'deleteTheme':
-      case 'archiveTheme':
         return preferences(c, main)
       case 'openLyrics':
       case 'home':
@@ -413,15 +395,6 @@ export function createCommandRouter({
       case 'offlineLyrics':
       case 'foliaEdit':
       case 'foliaProject':
-      case 'foliaAiConfigure':
-      case 'foliaAiClearKey':
-      case 'foliaAiStatus':
-      case 'foliaAiTest':
-      case 'foliaAiModels':
-      case 'foliaAiCancel':
-      case 'saveLyricSegments':
-      case 'foliaAiGenerate':
-      case 'saveSongTheme':
       case 'captionCorrection':
       case 'albumMeasurement':
       case 'styleEstimate':

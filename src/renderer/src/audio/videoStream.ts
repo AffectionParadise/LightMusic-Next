@@ -1,6 +1,6 @@
-import { dashTier } from '../../../../shared/bili'
-import type { Track, Prefs } from '../../../../shared/model'
-import { bufferGoal } from '../../../../core/hlsBuffer'
+import { dashTier } from '../../../shared/bili'
+import type { Track, Prefs } from '../../../shared/model'
+import { bufferGoal } from '../../../core/hlsBuffer'
 import type Hls from 'hls.js'
 // 交叉淡化可能同时存在两条独立生命周期的媒体源管线。
 type Stream = {

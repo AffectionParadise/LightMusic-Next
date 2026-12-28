@@ -1,3 +1,4 @@
+import type { FoliaCommand } from '../commandGroups'
 import { active, type Command, type Prefs, type State } from '../../shared/model'
 import { privateMode } from '../../shared/playHistory'
 import { bindSongTheme } from '../../shared/playerChoices'
@@ -11,8 +12,6 @@ import { foliaAiJson, generateFoliaDraft, saveSegments } from './foliaAiGenerati
 
 type SaveTheme = Extract<Command, { type: 'saveSongTheme' }>
 type Configure = Extract<Command, { type: 'foliaAiConfigure' }>
-type FoliaCommand = Extract<Command, { type: 'foliaAiConfigure' | 'foliaAiStatus' | 'foliaAiTest' |
-  'foliaAiModels' | 'foliaAiClearKey' | 'foliaAiCancel' | 'foliaAiGenerate' | 'saveLyricSegments' }> | SaveTheme
 type Effects = {
   refresh: () => void
   persist: () => void

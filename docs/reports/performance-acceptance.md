@@ -448,7 +448,7 @@ node tests/e2e/performance-cycle.mjs --native --repeat-playback --heap-diagnosti
 
 ### P0 下载进度
 
-[下载进度通道](../../src/main/downloads/progress.ts)按任务合并 250 ms 内最新样本。重试等状态刷新时旧批次失效，任务控制器、全局版本与递增序号共同防止过期样本回写。[下载视图](../../src/renderer/src/features/library/downloadProgress.ts)用独立订阅覆盖进度字段，保持权威快照不变。普通传输、哔哩哔哩与视频下载的进度接入，终态走原业务路径，断点与暂停、失败及重试保持独立。
+[下载进度通道](../../src/main/downloads/progress.ts)按任务合并 250 ms 内最新样本。重试等状态刷新时旧批次失效，任务控制器、全局版本与递增序号共同防止过期样本回写。[下载视图](../../src/renderer/src/lib/downloadProgress.ts)用独立订阅覆盖进度字段，保持权威快照不变。普通传输、哔哩哔哩与视频下载的进度接入，终态走原业务路径，断点与暂停、失败及重试保持独立。
 
 | 60 秒稳定期 | 全局广播，前 → 后 | 曲库文件变更，前 → 后 |
 | --- | --- | --- |

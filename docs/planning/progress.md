@@ -144,7 +144,7 @@
 
 1. 继续对照 `src/services/providers.ts`、`catalogue.ts`、`stations.ts`、`otherCatalogue.ts` 与 `mediaSources.ts`。需处理服务恢复后可访问的关键词接口、5sing 分页异常、汽水搜索建议与原搜索的差异、哔哩哔哩完整歌单详情、失效域名、TLS、授权和媒体格式。用户公开歌单、子类电台、图文详情、标签、热评分页、回复层级、关联推荐、曲目版本匹配及高清质量尚未逐站对齐。可运行 `npm run test:tags`、`npm run test:threads`、`npm run test:comments-ui`、`npm run test:providers`、`npm run test:catalog`、`npm run test:related`、`npm run test:profiles`、`npm run test:online`、`npm run test:stations` 与 `npm run test:download`。
 2. `src/services/media/wasapi.ts` 已支持选择设备，默认及指定端点的静音共享协商均通过。尚无独占硬件成功、拔插、多声卡切换、逐项声学对齐和长时间同步证据。浏览器设备选择与原生模式使用不同的设备体系。运行 `node tests/e2e/app.mjs --wasapi` 检查共享协商。硬件 DAC 未报告的字段显示未知。
-3. `src/renderer/src/features/video/movie.ts` 的 HLS 支持本地明文子目录分片。内嵌字幕、音轨、质量选择依赖解码器和媒体提供，已实测暂停后重建 480p 画面并保持 3 秒定位。工作区新增 `node tests/e2e/multitrack.mjs`，加 `--packaged` 可复测便携版。两版均通过本地明文 HLS 的双音轨频谱切换及暂停时中英文字幕切换、关闭。仍需其他容器多轨样本、网络重连、长时间播放及更复杂的混合队列交接和授权完整下载验收。标签回写还需对照更多容器、编码及异常磁盘。回收站操作已单独确认并用模拟系统接口验证，未移动真实用户文件。
+3. `src/renderer/src/audio/videoStream.ts` 的 HLS 支持本地明文子目录分片。内嵌字幕、音轨、质量选择依赖解码器和媒体提供，已实测暂停后重建 480p 画面并保持 3 秒定位。工作区新增 `node tests/e2e/multitrack.mjs`，加 `--packaged` 可复测便携版。两版均通过本地明文 HLS 的双音轨频谱切换及暂停时中英文字幕切换、关闭。仍需其他容器多轨样本、网络重连、长时间播放及更复杂的混合队列交接和授权完整下载验收。标签回写还需对照更多容器、编码及异常磁盘。回收站操作已单独确认并用模拟系统接口验证，未移动真实用户文件。
 4. `src/core/legacy.ts` 和 `src/core/behavior.ts` 已映射 12 组快捷键、7 组历史、样式收藏、播放和桌面歌词等兼容配置。旧代理、路径和未支持的字段不会自动应用。六类收藏已按来源导入，未识别字段保留在备份中。真实个人库、旧下载路径与所有版本的主题未验。导入不会执行旧任务或写入旧目录。可用 `npm run test:legacy` 验证合成往返，`npm run test:behavior` 核对窗口行为。
 5. 13 组设置均有入口，已加入空曲库首次指南。原版细项、英文覆盖、背景高级效果、弹窗取消范围、迷你模式细节和系统材质尚未逐项对齐。已对比近似同尺寸的播放页并实测窄窗切换，仍缺同一歌曲的逐像素、更多 DPI、多显示器、长句歌词、长期隐藏负载及音画同步的完整对照。超长双语歌词超过 400 万对候选时采用有序线性匹配，精度可能与 Java 不同。
 6. 更新器已在临时副本中验证，正式源、公钥、代码签名、真实进程接管和断电恢复仍待上线前验证。没有上传或发布。

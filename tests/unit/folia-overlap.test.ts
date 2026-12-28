@@ -10,7 +10,7 @@ vi.mock('../../src/renderer/src/audio/htdemucs/prepare', () => ({
   neuralPrep: () => ({ prepare: vi.fn(), take: vi.fn(), clear: vi.fn() })
 }))
 vi.mock('../../src/renderer/src/audio/transitionCue', () => ({ transitionCue: () => vi.fn() }))
-vi.mock('../../src/renderer/src/features/video/movie', () => ({
+vi.mock('../../src/renderer/src/audio/videoStream', () => ({
   liveStream: () => false, endStream: vi.fn(), streamInfo: () => undefined
 }))
 

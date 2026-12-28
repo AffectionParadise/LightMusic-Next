@@ -3,7 +3,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempDisposableSync, readFileSync, w
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DownloadProgress } from '../../src/main/downloads/progress'
-import { ProgressStore } from '../../src/renderer/src/features/library/downloadProgress'
+import { ProgressStore } from '../../src/renderer/src/lib/downloadProgress'
 import { libraryChunks, SnapshotWriter, writeBuffers } from '../../src/main/library/snapshotWriter'
 import { Library, publicInfo } from '../../src/main/library/library'
 import { AudioCache } from '../../src/main/playback/mediaBuffer'

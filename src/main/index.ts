@@ -46,7 +46,7 @@ import { StemSource } from './playback/stemSource'
 import { hasNative } from './playback/foliaNative'
 import { FoliaScanController } from './playback/foliaScan'
 import { PlaybackTools } from './playback/playbackTools'
-import { empty, active, type Command, type Clock, type State } from '../shared/model'
+import { empty, active, type Command, type State } from '../shared/model'
 import type { Local } from '../shared/model'
 import { registerSystemMedia } from './integrations/systemMediaControls'
 import { Output } from '../services/media/wasapi'
@@ -58,7 +58,7 @@ import { sheetImage } from '../services/catalogue/sheets'
 import { startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { isSingleRepeat } from '../core/queue'
-import { QueueSender } from '../core/queueTransfer'
+import { createStateChannel } from './ipc/stateChannel'
 import { QueueEdits } from '../core/queueEdits'
 import { Library } from './library/library'
 import { Favorites } from './library/favorites'
@@ -76,7 +76,6 @@ import { backgroundVideo } from './playback/backgroundVideo'
 import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { Downloads } from './downloads/downloads'
-import { DownloadProgress } from './downloads/progress'
 import { costs } from './diagnostics/performance'
 import { HomeLibrary } from './library/homeLibrary'
 import { expireEpisodes } from '../services/library/episodeRetention'
@@ -87,7 +86,7 @@ import { createCatalogueQueries } from './library/catalogueQueries'
 import { createFileImports } from './library/fileImports'
 
 const queries = createCatalogueQueries(() => lib)
-const { browse, browseCache, summaryCache, memoryRecords } = queries
+const { browse, memoryRecords } = queries
 app.once('will-quit', queries.dispose)
 const dir = dirname(fileURLToPath(import.meta.url))
 const {
@@ -108,11 +107,6 @@ const podcasts = new Podcasts(profile, () => s.prefs)
 const home = new HomeLibrary(profile, () => lib.save())
 const audioCache = new AudioCache(cache)
 const windows = new Map<Role, BrowserWindow>()
-const downloadProgress = new DownloadProgress((batch) => {
-  const main = windows.get('main')
-  if (!exiting && main && !main.isDestroyed() && !main.webContents.isDestroyed())
-    main.webContents.send('download-progress', batch)
-})
 const fmRecorder = new FmRecorder((status) => {
   if (!exiting) {
     s.fmRecording = status
@@ -202,42 +196,12 @@ const environment = playbackEnvironment(
   () => playback?.toggle(),
   refresh
 )
-const queueSenders = new WeakMap<BrowserWindow, QueueSender>()
-let performanceSequence = 0
-function stateFor(w: BrowserWindow) {
-  let sender = queueSenders.get(w)
-  if (!sender) {
-    sender = new QueueSender()
-    queueSenders.set(w, sender)
-  }
-  const end = costs?.start('state.encode')
-  const packet = sender.send(s)
-  end?.()
-  if (costs) {
-    costs.gauge('queue', s.queue.length)
-    costs.gauge(
-      'lists.ids',
-      s.lists.reduce((n, l) => n + l.ids.length, 0)
-    )
-    costs.gauge('jobs.active', s.jobs.filter((job) => job.state === '下载中').length)
-    costs.gauge('cache.pages', browseCache.size)
-    costs.gauge('cache.details', summaryCache.size)
-    costs.gauge('cache.estimated', browseCache.estimatedBytes + summaryCache.estimatedBytes)
-    costs.gauge('cache.art', tracks.catalogueView.art.size)
-    costs.gauge('cache.entities', tracks.catalogueView.entities.size)
-    const metrics = audioCache.metrics()
-    costs.gauge('audio.reserved', metrics.reservedBytes)
-    costs.gauge('audio.replay', metrics.replayBytes)
-    const role = [...windows].find(([, window]) => w === window)?.[0]
-    if (role) costs.count('state.' + role)
-    costs.count('queueBase' in packet ? 'state.delta' : 'state.base')
-    if ('catalogPages' in packet)
-      for (const page of packet.catalogPages) costs.count('state.catalogBytes', page.byteLength)
-    costs.gauge('state.sequence', ++performanceSequence)
-    return { ...packet, performanceSequence }
-  }
-  return packet
-}
+const { sendState, syncSender, resetSender, publish, downloadProgress } = createStateChannel(
+  windows,
+  () => s,
+  () => exiting,
+  { queries, audioCache, catalogue: () => tracks.catalogueView }
+)
 function broadcast(channel: string, value: unknown, aux = false) {
   if (channel === 'state' && value === s && !aux) {
     costs?.count('state.broadcast')
@@ -249,22 +213,7 @@ function broadcast(channel: string, value: unknown, aux = false) {
     nativeMedia?.sync()
   }
   player?.broadcast(channel, value)
-  // 初始状态由渲染端拉取。此前广播尚无人接收，队列重新同步时还会重复编码整个目录。
-  for (const [role, w] of windows)
-    if (
-      !w.isDestroyed() &&
-      (channel !== 'state' || value !== s || queueSenders.has(w)) &&
-      (!aux || role !== 'main') &&
-      (role === 'main' || w.isVisible())
-    )
-      w.webContents.send(
-        channel,
-        channel === 'state' && value === s
-          ? stateFor(w)
-          : role === 'mini' && channel === 'clock'
-            ? { ...(value as Clock), bins: [], peak: 0 }
-            : value
-      )
+  publish(channel, value, aux)
 }
 function sharedOutput() {
   return s.prefs.output === 'browser' || !!s.outputFallback
@@ -469,13 +418,6 @@ let router: ReturnType<typeof createCommandRouter>
 let tracks: ReturnType<typeof createTrackRegistry>
 let updates: ReturnType<typeof createUpdateChecks>
 let ipc: ReturnType<typeof connectApplication> | undefined
-function sendState(w: BrowserWindow) {
-  if (!exiting && !w.isDestroyed() && queueSenders.has(w)) w.webContents.send('state', stateFor(w))
-}
-function syncSender(w: BrowserWindow) {
-  queueSenders.delete(w)
-  w.webContents.send('state', stateFor(w))
-}
 function command(c: Command, fromDownload = false): Promise<string> {
   return router.dispatch(c, fromDownload)
 }
@@ -742,7 +684,7 @@ else {
         icon,
         appTitle,
         sendState,
-        resetSender: (w) => queueSenders.delete(w),
+        resetSender,
         syncThrottling,
         stopPlayback: () => {
           playback.detachRenderer()
