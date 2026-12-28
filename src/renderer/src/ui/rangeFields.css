@@ -1,0 +1,137 @@
+/* 原生输入保留大点击区。轨道和填充沿逻辑行内轴绘制，也适用于自下而上的方向。 */
+input[type='range'] {
+  --travel: calc(100% - var(--knob));
+  --cap: calc(var(--knob) / 2);
+  --thickness: 5px;
+  --start: min(var(--value), var(--origin));
+  --end: max(var(--value), var(--origin));
+  appearance: none;
+  isolation: isolate;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  height: 24px;
+  overflow: visible;
+  touch-action: none;
+  cursor: pointer;
+  outline: none;
+  border-radius: 999px;
+}
+input[type='range']::before,
+input[type='range']::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  block-size: var(--thickness);
+  inset-block: 0;
+  margin-block: auto;
+  border-radius: 999px;
+}
+input[type='range']::before {
+  inset-inline: var(--cap);
+  background: var(--line);
+}
+input[type='range']::after {
+  inset-inline-start: calc(var(--cap) + var(--start) * var(--travel));
+  inset-inline-end: calc(var(--cap) + (1 - var(--end)) * var(--travel));
+  background: var(--accent);
+}
+input[type='range']::-webkit-slider-runnable-track {
+  position: relative;
+  z-index: 1;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: var(--thumb-color, var(--accent));
+  box-shadow: var(--thumb-glow, none);
+  transition: background-color 0.12s;
+}
+/* 播放时钟、键盘焦点和指针捕获均不能改变滑块尺寸。 */
+input[type='range']:enabled:hover::-webkit-slider-thumb {
+  background-color: color-mix(in srgb, var(--thumb-color, var(--accent)) 72%, var(--fg));
+}
+input[type='range']:enabled:is(:active, [data-dragging])::-webkit-slider-thumb {
+  background-color: var(--fg);
+}
+/* 只缩放播放滑块的绘制层。保留原生点击区和行程，普通滑块与玻璃透镜共用同一显隐状态。 */
+@media (forced-colors: none) {
+  :is(.seek-rail, .volume, .mini-volume, .tray-volume, .pip-volume, [data-playback-range]) {
+    --thumb-reveal: 0;
+    --thumb-glow:
+      0 0 6px 2px color-mix(in srgb, var(--accent) 85%, transparent),
+      0 0 16px 5px color-mix(in srgb, var(--accent) 48%, transparent);
+    --thumb-motion:
+      opacity var(--disclosure-fade) var(--ease-out, ease-out),
+      scale var(--disclosure-time) var(--ease-out, ease-out),
+      box-shadow var(--disclosure-fade) var(--ease-out, ease-out);
+
+    :where(html:not([data-list-keys], [data-stage-pointer])) &:has(> input[type='range']:enabled:hover),
+    :where(html[data-list-keys]) &:has(> input[type='range']:enabled:focus-visible),
+    &:has(> input[type='range']:enabled:is(:active, [data-dragging])) {
+      --thumb-reveal: 1;
+      --thumb-visibility: visible;
+    }
+    &:has(> input[type='range']:enabled:is(:active, [data-dragging])) {
+      --thumb-glow:
+        0 0 7px 2px var(--accent),
+        0 0 18px 6px color-mix(in srgb, var(--accent) 60%, transparent);
+    }
+    & > input[type='range']::-webkit-slider-thumb {
+      opacity: var(--thumb-reveal);
+      scale: calc(.32 + .26 * var(--thumb-reveal));
+      transition: var(--thumb-motion);
+    }
+    & > input[type='range']:enabled::-webkit-slider-thumb {
+      background: color-mix(in srgb, var(--accent) 12%, white);
+      box-shadow: 0 0 0 1px var(--accent), var(--thumb-glow);
+    }
+    & > input[type='range']:enabled:is(:active, [data-dragging])::-webkit-slider-thumb {
+      scale: .68;
+    }
+  }
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:is(.reduce, .still-feedback) input[type='range']::-webkit-slider-thumb,
+main:is(.reduce, .still-feedback) input[type='checkbox']:not([data-multi])::after,
+main:is(.reduce, .still-feedback) .switch-indicator::after {
+  transition: none;
+}
+.slider-row input[data-neutral] {
+  background: linear-gradient(
+      90deg,
+      transparent calc(var(--origin) * 100% - 1px),
+      var(--muted) calc(var(--origin) * 100% - 1px) calc(var(--origin) * 100% + 1px),
+      transparent calc(var(--origin) * 100% + 1px)
+    )
+    center/var(--travel) 14px no-repeat;
+}
+.eq input[type='range'] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: linear-gradient(var(--muted), var(--muted)) center/18px 1px no-repeat;
+}
+.volume input[type='range'],
+.mini input[type='range'] {
+  --thickness: 4px;
+}
+.mini .progress input {
+  --thickness: 3px;
+}
+.mini .progress {
+  bottom: 4px;
+}
+.mini .grow:has(input[type='range']) {
+  overflow: visible;
+}

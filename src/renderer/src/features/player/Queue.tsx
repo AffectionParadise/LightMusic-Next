@@ -2,7 +2,7 @@ import { ListViewport } from '../../ui/ListViewport'
 import type { ListControls } from '../../ui/listControls'
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
-import { listDelete, listPrimary } from '../../ui/listKeys'
+import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
 import { useLayoutEffect, useImperativeHandle, useRef, useState, type Ref, type MouseEvent, type KeyboardEvent } from 'react'
@@ -18,7 +18,6 @@ import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { type MenuAnchor, useDialogFocus } from '../../ui/Popups'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
@@ -27,6 +26,7 @@ import './queue.css'
 import { useQueueResults, type Tab, type QueueReview } from './useQueueResults'
 import { QueueMenu, type MenuState, queueModeLabels } from './QueueMenu'
 import { modes as modeIcon } from '../commands/playerCommands'
+import { QueueSearch } from './QueueSearch'
 
 type Action = QueueCommand['action']
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { details: VisitCredit }
@@ -416,13 +416,8 @@ export function QueueBoard({
           v.scrollToIndex(edge + d, { align: 'auto' })
         }
       } else {
-        const i =
-          k === 'home'
-            ? 0
-            : k === 'end'
-              ? keys.length - 1
-              : Math.min(keys.length - 1, Math.max(0, index + d))
-        if (keys[i]) {
+        const i = rowDestination(e.key, index, keys.length)
+        if (i !== undefined && keys[i]) {
           if (e.shiftKey) {
             if (!anchor.current) anchor.current = cursor
             pick(keys[i], true)
@@ -571,43 +566,9 @@ export function QueueBoard({
                 list.current?.scrollTo(0, 0)
               }}
             />
-            <div className="filter">
-              <Icon name="queueSearch" />
-              <FilterInput
-                ref={search}
-                value={query}
-                onValue={input}
-                placeholder={cn('查找队列', 'Find in queue')}
-                aria-label={cn('查找队列', 'Find in queue')}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    go(e.shiftKey ? -1 : 1)
-                  }
-                }}
-              />
-              <div className="qb-find-actions" data-active={isSearching} inert={!isSearching}>
-                {isSearching && matches.length === 0 && tab !== 'all' ? (
-                  <button className="qb-note" {...iconHint(cn('在全部队列中查找', 'Find in all tracks'))}
-                    onClick={() => { setTab('all'); focusSearch() }}>
-                    <Icon name="queueSearch" size={15} />
-                    {cn('查找全部', 'Find in all')}
-                  </button>
-                ) : isSearching && (
-                  <>
-                    <small aria-live="polite">
-                      {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
-                    </small>
-                    {matches.length > 1 && (
-                      <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
-                        <Icon name="nextMatch" size={15} />
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-              <FieldClear visible={!!query} label={cn('清除查找', 'Clear search')} onClear={() => input('')} />
-            </div>
+            <QueueSearch en={en} search={search} query={query} input={input} go={go}
+              searching={isSearching} count={matches.length} hit={hit} tab={tab}
+              showAll={() => { setTab('all'); focusSearch() }} />
             <button
               className="btn qb-matches"
               {...iconHint(cn('仅看匹配', 'Matches only'))}

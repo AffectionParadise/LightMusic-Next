@@ -3,6 +3,7 @@ import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { styleDependencies } from './styleDependencies.mjs'
 
 // 仅允许源码层之间列出的方向。Folia 面板与播放器复用界面控件。
 const allowed = {
@@ -13,16 +14,6 @@ const allowed = {
   preload: ['shared', 'core'],
   renderer: ['shared', 'core', 'folia'],
   folia: ['shared', 'core', 'renderer']
-}
-
-// 仅解析项目使用的静态相对导入。保留换行用于诊断，避免把样式注释中的示例算作依赖。
-function styleDependencies(source) {
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, text => text.replace(/[^\n]/g, ' '))
-  const imports = /^\s*@import\s+(?:url\(\s*)?['"]?([^'"\s);]+)['"]?/gm
-  return Array.from(css.matchAll(imports), match => ({
-    id: match[1],
-    line: css.slice(0, match.index + match[0].indexOf('@')).split('\n').length
-  }))
 }
 
 function dependencies(file, source) {
@@ -122,10 +113,14 @@ export function inspectArchitecture(files) {
       // 主进程入口仅做装配。会话与偏好只报告结果，消息处理器负责授权和转发。
       if (layer === 'main' && /^main\/index(?:\.[cm]?[jt]s)?$/.test(path))
         issue('主进程模块不能反向引用应用入口')
-      if (/^main\/(?:playback|preferences|library|windows)\//.test(file) && path.startsWith('main/ipc/'))
+      if (/^main\/(?:playback|preferences|library|windows|downloads|integrations)\//.test(file) && path.startsWith('main/ipc/'))
         issue('领域模块不能引用消息装配层')
       if (/^renderer\/src\/audio\/(?:signal\.js$|worklet\/)/.test(file) && !path.startsWith('renderer/src/audio/worklet/'))
         issue('音频线程只能引用独立处理模块')
+      else if (file.startsWith('renderer/src/audio/') && path.startsWith('renderer/src/ui/'))
+        issue('音频模块不能依赖界面控件')
+      if (file.startsWith('services/sources/') && /^services\/(?:online|media\/onlineStream)(?:\.[cm]?[jt]s)?$/.test(path))
+        issue('音源实现不能依赖聚合搜索与媒体调度入口')
       // 应用外壳负责装配功能。共享控件和订阅即使只用类型，也不能要求某个页面存在。
       if (/^renderer\/src\/(?:features|lib|ui|audio)\//.test(file) && /^renderer\/src\/App(?:\.[cm]?[jt]sx?)?$/.test(path))
         issue('渲染模块不能引用应用入口')

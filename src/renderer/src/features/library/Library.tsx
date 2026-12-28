@@ -2,7 +2,7 @@ import type { LibraryControls, ListControls } from '../../ui/listControls'
 import { useListViewport } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
 import { launchPage, listMemoryKey } from '../../../../core/browseMemory'
-import { choice, recall, remember, useRecord } from '../../ui/browseMemory'
+import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useMusic } from './useMusic'
 import { SmartPanel } from './SmartPanel'
@@ -52,7 +52,7 @@ import { LibrarySidebar, libraryNavigation, PlaylistFiles } from './LibrarySideb
 import { LibraryTrackList } from './LibraryTrackList'
 import { LibraryTrackMenu } from './LibraryTrackMenu'
 import { LibraryToolbar } from './LibraryToolbar'
-import { playlistOrder } from './playlistOrder'
+import { usePlaylistOrder } from './usePlaylistOrder'
 
 export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
 
@@ -302,26 +302,7 @@ export function Library({
   useLayoutEffect(() => {
     if (creditRequest) showCredit({ ...creditRequest, id: ++creditSequence.current, fromPlayer: true })
   }, [creditRequest])
-  // 同步主进程排序，确保保存的顺序与用户所见一致。
-  const orderKey = list && page !== 'liked' ? listMemoryKey(page) : ''
-  const priorOrder = useRef<string | undefined>(undefined)
-  const defaultOrder = useRef(p.sort + (p.desc ? '/desc' : '/asc'))
-  useLayoutEffect(() => {
-    const changed = priorOrder.current !== orderKey
-    priorOrder.current = orderKey
-    if (!orderKey || !p.rememberSort) return
-    if (changed) {
-      const savedOrder = recall('sort', orderKey) ?? defaultOrder.current
-      if (savedOrder) {
-        const { sort, desc } = playlistOrder(savedOrder)
-        if (sort !== p.sort || desc !== p.desc) {
-          set({ sort, desc })
-          return
-        }
-      }
-    }
-    remember('sort', orderKey, p.sort + (p.desc ? '/desc' : '/asc'))
-  }, [orderKey, p.sort, p.desc, p.rememberSort])
+  const defaultOrder = usePlaylistOrder(list && page !== 'liked' ? listMemoryKey(page) : '', p, set)
   const local = page==='local'
   const music = useMusic(s,local,filter,liked)
   const content = useRef<HTMLElement>(null)
@@ -589,7 +570,7 @@ export function Library({
       <LibrarySidebar
         s={s} en={en} send={send} open={open} sidebar={sidebar} account={!!account}
         nav={nav} page={page} selectedPage={selectedPage} navigate={navigate}
-        liked={liked} defaultOrder={defaultOrder.current} fav={fav}
+        liked={liked} defaultOrder={defaultOrder} fav={fav}
         openFavorite={mode => { change('liked'); fav.show(mode) }}
         listActions={canEditList ? () => playlistActions(true) : undefined}
       />

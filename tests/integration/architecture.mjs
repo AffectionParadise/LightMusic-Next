@@ -103,3 +103,21 @@ test('音频服务不依赖页面或第三方音频线程模块，样式也检�
   assert.match(errors.join('\n'), /同步循环依赖/)
   assert.match(errors.join('\n'), /base.css:2 找不到样式依赖/)
 })
+
+test('音源不得绕回调度入口，下载、集成与音频底层不依赖装配和界面', () => {
+  const errors = inspect({
+    'services/sources/xx/read.ts': "import type { Track } from '../../online.js'",
+    'services/sources/xx/play.ts': "import('../../media/onlineStream')",
+    'main/downloads/save.ts': "export * from '../ipc/register'",
+    'main/integrations/account.ts': "import '../ipc/session'",
+    'renderer/src/audio/mix.ts': "import '../ui/Controls'"
+  })
+  assert.equal(errors.length, 5)
+  assert.match(errors.join('\n'), /音源实现不能依赖/)
+  assert.match(errors.join('\n'), /音频模块不能依赖/)
+  assert.deepEqual(inspect({
+    'services/sources/xx/read.ts': "import type { AudioList } from '../../media/meManifest'",
+    'main/ipc/downloads.ts': "import '../downloads/save'",
+    'renderer/src/audio/mix.ts': "import '../lib/artwork'"
+  }), [])
+})

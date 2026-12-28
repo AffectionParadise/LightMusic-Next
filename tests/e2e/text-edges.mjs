@@ -54,6 +54,7 @@ const samples = [
   'div.fx-sample span',
   'div.mini-list strong',
   'div.browse-title strong',
+  'div.compact-wall div.browse-title strong',
   'div.playback-tools span.media-tool-title',
   'div.playback-tools button.media-mark b',
   'div.song-tools button.tool-filter span',
@@ -81,6 +82,8 @@ function mount({ samples, dimensions: { cols, width, height } }) {
   for (const sample of samples) {
     const cell = document.createElement('div')
     cell.style.cssText = `display:flex;align-items:center;height:${height}px;padding:0 8px`
+    // 封面墙的常规标题允许两行，短窗口使用同一标题的单行布局。
+    if (sample.startsWith('div.compact-wall ')) cell.style.container = 'wall / size'
     grid.append(cell)
     let parent = cell
     for (const spec of sample.split(' ')) {
@@ -152,7 +155,9 @@ async function checkLabels(app, scale) {
             const css = getComputedStyle(el)
             const expectedFlow = el.closest('.info-record')
               ? css.whiteSpace === 'normal' && css.overflowWrap === 'anywhere'
-              : css.textOverflow === 'ellipsis'
+              : el.dataset.edge === 'div.browse-title strong'
+                ? css.webkitLineClamp === '2' && css.overflowWrap === 'anywhere' && css.overflowY === 'hidden'
+                : css.textOverflow === 'ellipsis'
             if (!expectedFlow || !el.offsetWidth || el.clientWidth < el.scrollWidth)
               throw Error(
                 'Unexpected sample geometry: ' +
@@ -198,6 +203,12 @@ async function checkLabels(app, scale) {
           const css = getComputedStyle(el)
           const cell = el.closest('#edge-test > div')
           if (el.getBoundingClientRect().right > cell.getBoundingClientRect().right) return true
+          if (el.dataset.edge === 'div.browse-title strong') {
+            const height = parseFloat(css.lineHeight) * 2
+            return css.webkitLineClamp !== '2' || css.overflowY !== 'hidden' ||
+              Math.abs(el.clientHeight - height) > 1 || el.scrollHeight <= el.clientHeight ||
+              el.scrollWidth > el.clientWidth
+          }
           // 详情须完整显示标题和署名，包括无法断行的名称。
           if (el.closest('.info-record')) {
             const text = document.createRange()
@@ -216,7 +227,7 @@ async function checkLabels(app, scale) {
         })
         .map((el) => el.dataset.edge)
     })
-    assert.deepEqual(broken, [], `Expected full details and single-line list labels at ${scale}×, ${font}`)
+    assert.deepEqual(broken, [], `Expected full details, two-line cover titles and single-line list labels at ${scale}×, ${font}`)
   }
   console.log(
     'PASS',

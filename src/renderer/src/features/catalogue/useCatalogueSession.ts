@@ -19,9 +19,10 @@ import type { CatalogueRequest } from './SearchPanel'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
 import { entityPageTitle } from './PlaylistHeader'
-import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
+import { isLookup } from '../../../../shared/lookup'
 import { artistSection, filterChoices, profileIdentity, type Result, type StationProps } from './catalogueResult'
 import { useCatalogueTracks } from './useCatalogueTracks'
+import { appendCatalogue } from './appendCatalogue'
 
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 function restoreResultFocus(node: HTMLDivElement, r: Result) {
@@ -273,7 +274,6 @@ export function useCatalogueSession(props: StationProps) {
           originalOrder: current.originalOrder
         })
       : undefined
-    const ended = data ? repeatedSites([...current.items, ...current.songs], data) : undefined
     const r = data
       ? { ...data, photos: undefined, ncGap: undefined, kg: undefined, xm: undefined }
       : await api.discover(kind, term, page, source, false, {
@@ -281,85 +281,10 @@ export function useCatalogueSession(props: StationProps) {
           fromPlayer: request?.fromPlayer
         })
     if (key !== token.current) return
-    if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
-      throw Error('unavailable')
-    // 音源在跨页间恢复时不能混用两套游标。
-    if (kind === 'xmLatest' && !!current.xm?.latestByAlbum !== !!r.xm?.latestByAlbum) {
+    const merged = appendCatalogue(current, r, data, batched ? portions.next : current.batches, view.current?.scrollTop || 0)
+    if (!merged) {
       await load(kind, term, 1, current.name, false, source, true)
       return
-    }
-    const previousPeriod = current.songs[0]?.chart?.period
-    const period = r.songs[0]?.chart?.period
-    if (previousPeriod && period && previousPeriod !== period) {
-      await load(kind, term, 1, current.name, false, source, true)
-      return
-    }
-    const items = appendPage(current.items, r.items, entityKey)
-    // 歌单有序，相邻页相同编号可能对应不同位置。
-    const songs =
-      (kind === 'albumId' || kind === 'playlistId') &&
-      r.songs.length &&
-      (r.total != null || current.total != null || (kind === 'playlistId' && source === 'YY'))
-        ? [...current.songs, ...r.songs]
-        : appendPage(current.songs, r.songs, (t) => t.id)
-    const photos = r.photos ? appendPage(current.photos || [], r.photos, (t) => t.src) : current.photos
-    const notes = r.notes ? appendPage(current.notes || [], r.notes, (t) => t) : current.notes
-    const subjects = r.xm?.subjects && appendPage(current.xm?.subjects || [], r.xm.subjects, t => t.id)
-    const added =
-      (subjects?.length || 0) > (current.xm?.subjects?.length || 0) ||
-      !!r.kg?.unavailable ||
-      items !== current.items ||
-      songs !== current.songs ||
-      (photos?.length || 0) > (current.photos?.length || 0) ||
-      (notes?.length || 0) > (current.notes?.length || 0)
-    const pending = missedPages(current.pending, page, r.failed)
-    const merged: Result = {
-      ...current,
-      xm: subjects ? { ...current.xm, subjects } : current.xm?.latestByAlbum
-        ? { ...current.xm, missingUpdates: (current.xm.missingUpdates || 0) + (r.xm?.missingUpdates || 0) }
-        : current.xm,
-      kg: r.kg?.unavailable
-        ? {
-            ...current.kg,
-            unavailable: (current.kg?.unavailable || 0) + r.kg.unavailable,
-            unavailablePositions: [
-              ...(current.kg?.unavailablePositions || []),
-              ...(r.kg.unavailablePositions || [])
-            ]
-          }
-        : current.kg,
-      bili: 'bili' in r && r.bili ? r.bili : current.bili,
-      ncGap: r.ncGap ? {
-        positions: [...(current.ncGap?.positions || []), ...r.ncGap.positions],
-        unlisted: r.ncGap.unlisted
-      } : current.ncGap,
-      issues: data ? { ...current.issues, ...data.issues } : current.issues,
-      ended,
-      batches: batched ? portions.next : current.batches,
-      deferFill: false,
-      items,
-      songs,
-      photos,
-      notes,
-      emptyPages: added ? 0 : (current.emptyPages || 0) + 1,
-      more:
-        (data && ended ? anotherPage(data,ended) : r.more !== false) &&
-        (added ||
-          (source === 'YY' && localVideoFeed(term) && r.more === true) ||
-          !!(
-            r.more &&
-            !current.emptyPages &&
-            !r.items.length &&
-            !r.songs.length &&
-            !r.photos?.length &&
-            !r.notes?.length
-          )),
-      total: r.total ?? current.total,
-      pending,
-      failed: Object.keys(pending),
-      categories: r.categories?.length ? r.categories : current.categories,
-      page,
-      y: view.current?.scrollTop || 0
     }
     appended.current = merged
     show(merged)

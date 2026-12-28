@@ -1,0 +1,102 @@
+:is(.popup-menu, .menu-exit).normal-lyrics-menu {
+  width: 232px;
+}
+:is(.popup-menu, .menu-exit).normal-lyrics-menu.is-english {
+  width: 298px;
+}
+.normal-lyrics-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.normal-lyrics-entry small {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--compact-radius);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--accent) 76%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.lyric-availability,
+:is(.lyric-menu, .normal-lyrics-menu) > .lyric-status {
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lyric-availability .lyric-status {
+  color: var(--fg);
+  font-weight: 600;
+}
+.lyric-scroll {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  --sung: var(--lyric-ink, #fff);
+  --feather: var(--lr-feather, 0.68em);
+  --unsung: color-mix(in srgb, var(--fg) var(--lr-contrast, 38%), transparent);
+  --shine: color-mix(in srgb, var(--sung) 45%, white);
+  height: 100%;
+  overflow-y: auto;
+  --stamp-width: 60px;
+  padding: 0 0.6em 0 max(var(--stamp-width), clamp(48px, 4.6vw, 72px));
+  overflow-anchor: none;
+  position: relative;
+  mask-image: linear-gradient(transparent, #0009 calc(var(--lr-fade-top, 24%) * 11 / 24),
+    #000 var(--lr-fade-top, 24%), #000 calc(100% - var(--lr-fade-bottom, 26%)),
+    #000a calc(100% - var(--lr-fade-bottom, 26%) * 12 / 26), transparent);
+  scrollbar-width: none;
+  scroll-padding-block: 9cqh max(15cqh, 50px);
+}
+.words:has(> .lyric-scroll:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--field-radius);
+}
+.words > .lyric-scroll:focus-visible {
+  outline: none;
+}
+/* 矮屏下超长活动行可使用完整阅读区域。 */
+.lyric-scroll:where([data-tight]:not(.reading, .untimed)) {
+  mask-image: linear-gradient(transparent, #000 min(var(--lr-fade-top, 100%), var(--lyric-fade)),
+    #000 calc(100% - min(var(--lr-fade-bottom, 100%), var(--lyric-fade))), transparent);
+}
+@media (forced-colors: active) {
+  .words:has(> .lyric-scroll:focus-visible) {
+    outline-color: Highlight;
+  }
+  .words .lyric-scroll .line .line-body,
+  .words .lyric-scroll .line .word,
+  .words .lyric-scroll .line .lyric-glyph {
+    color: CanvasText;
+    opacity: 1;
+    filter: none;
+    text-shadow: none;
+  }
+  .words .line-body.singing > div {
+    text-decoration: underline;
+    text-decoration-color: Highlight;
+  }
+  .words .lyric-scroll {
+    mask-image: none;
+  }
+}
+.light .lyric-scroll {
+  --sung: var(--lyric-ink, var(--fg));
+  --shine: color-mix(in srgb, var(--sung) 72%, var(--lyric));
+}
+.lyric-scroll[data-covered] {
+  visibility: hidden;
+}
+/* 首轮交错动画后保持开头各行独立。休止时保留少量固定图层，避免每次交接都提升新层，待对应行远离再释放。 */
+.words[data-regular-reader] .lyric-scroll:not([data-covered], [data-scrubbing], .low-motion, .reading, .untimed)
+  > :nth-child(-n + 3 of .line:not([data-wait])):not([data-distance='4']) {
+  will-change: transform;
+}
+.lyric-scroll.untimed {
+  padding-block: 14cqh;
+}

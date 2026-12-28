@@ -1,54 +1,23 @@
 import { useDialogSurface } from '../../ui/useDialogSurface'
 import { openModal, closeModal } from '../../ui/modalMotion'
-import { BusyIcon } from '../../ui/BusyIcon'
 import { Hints } from '../../ui/Tooltip'
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode
-} from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { AppWindow, Check, ChevronDown, RectangleHorizontal, RectangleVertical } from 'lucide-react'
-import { useReadingLine } from '../lyrics/useReadingLine'
-import { currentLine, lineEnd } from '../../../../core/lyrics'
+import { Check, ChevronDown, RectangleHorizontal, RectangleVertical } from 'lucide-react'
 import { defaults } from '../../../../shared/model'
-import { ArtistButtons } from '../tracks/ArtistButtons'
-import type {
-  IslandAction,
-  IslandBridge,
-  IslandClock,
-  IslandLayout,
-  IslandState
-} from '../../../../shared/island'
+import type { IslandAction, IslandLayout, IslandState } from '../../../../shared/island'
 import { fontFamily, lyricFamily } from '../../../../shared/fonts'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { sample } from '../../lib/artwork'
 import { useMotion } from '../../lib/useMotion'
 import { useInputModality } from '../../lib/Interactions'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
-import { Progress } from '../../ui/Progress'
-import { DeskLine } from '../lyrics/DeskLine'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { islandInputOwnsKey, PositionMenu, useIslandMove } from './IslandPosition'
 import './island.css'
+import { bridge, type View, compact, publishClock } from './islandClock'
+import { Timeline, IslandArtists } from './IslandTimeline'
 
-const bridge = window.light as unknown as IslandBridge
-const compact = location.hash === '#island'
-type View = { s: IslandState; layout: IslandLayout }
-
-// 时钟更新不触发封面解码、控件或焦点管理。
-let clock: IslandClock | undefined
-const listeners = new Set<() => void>()
-function subscribe(update: () => void) {
-  listeners.add(update)
-  return () => {
-    listeners.delete(update)
-  }
-}
 export function MusicIsland() {
   useInputModality()
   const [s, update] = useState<IslandState>()
@@ -57,12 +26,11 @@ export function MusicIsland() {
     () =>
       bridge.watch(
         (next) => {
-          clock = undefined
+          publishClock(undefined)
           update(next)
         },
         (c) => {
-          clock = c
-          for (const notify of listeners) notify()
+          publishClock(c)
         },
         resize
       ),
@@ -93,11 +61,6 @@ function useTint(cover?: string) {
     }
   }, [cover])
   return colors
-}
-
-function IslandArtists({ s }: { s: IslandState }) {
-  return s.track && <ArtistButtons key={s.session} by={s.track.by} en={s.prefs.language === 'en'}
-    visit={i => bridge.act('credit', s.session, i)} />
 }
 
 function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) => void }) {
@@ -585,176 +548,5 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
         </>
       )}
     </main>
-  )
-}
-
-function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { still: boolean; lyricOnly: boolean; lyricAlign?: string }) {
-  const { track, lines, session, playing, prefs: p } = s
-  const en = p.language === 'en'
-  const sample = useSyncExternalStore(subscribe, () =>
-    playing && clock?.session === session ? clock : undefined
-  )
-  const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
-  const time = sample?.time ?? s.time,
-    total = sample?.duration || s.duration
-  const at = (drag?.session === session ? drag.time : time) + p.offset
-  const reader = useReadingLine(lines, session, en)
-  const index = reader.reading ? reader.index : currentLine(lines, at)
-  const line = !s.error && lines[index]?.text.trim() ? lines[index] : undefined
-  const end = line ? lineEnd(lines, index, total, p.offset) : 0
-  const subtitle = line && ((p.translation && line.sub) || (p.romaji && line.roman))
-  const media = s.media
-  const connection =
-    media &&
-    {
-      connecting: en ? 'Connecting to Windows…' : '正在连接 Windows…',
-      waiting: en ? 'Waiting for a media session' : '等待播放器开启系统媒体控制',
-      unavailable: en ? 'Windows media unavailable' : 'Windows 媒体会话不可用',
-      rejected: en ? 'Player declined the request' : '播放器未接受操作',
-      connected: !s.duration ? (en ? 'Timeline unavailable' : '播放器未提供时间轴') : ''
-    }[media.status]
-  const status =
-    connection ||
-    (s.error
-      ? en
-        ? 'Playback failed'
-        : '播放失败'
-      : s.loadingLyrics
-        ? en
-          ? 'Loading lyrics…'
-          : '正在载入歌词…'
-        : !track
-          ? en
-            ? 'Select a track'
-            : '选择一首歌曲'
-          : index < 0 && lines[0]?.time >= 0
-            ? en
-              ? 'Intro'
-              : '前奏'
-            : en
-              ? 'No synced lyrics'
-              : '暂无同步歌词')
-  const title = track?.title || (media ? media.player?.name || 'Windows' : 'LightMusic')
-  const center = layout.portrait || layout.focus
-  // 手动导航时保留聚焦的阅读器，仅定时歌词为入场动画更换节点。
-  const live = (
-    <div
-      className="island-current"
-      key={session + '-' + (reader.reading ? 'reader' : index)}
-      data-timed={!!line && !reader.reading}
-      data-highlight={p.wordByWord}
-      data-tip={compact ? undefined : line?.text || title}
-      {...reader.props}
-    >
-      <DeskLine
-        line={line}
-        title={title}
-        time={at}
-        end={end}
-        reduce={still}
-        simulate={p.wordByWord && p.simulateLyrics}
-        align={lyricAlign || (!compact && center ? 'center' : 'left')}
-      />
-    </div>
-  )
-  if (compact && lyricOnly)
-    return <div className="island-readout island-lyric-only-readout">{line ? live : null}</div>
-  if (compact)
-    return (
-      <>
-        <div className="island-readout">
-          {live}
-          {total > 0 && (
-            <span className="island-elapsed" aria-hidden>
-              <i style={{ scale: Math.min(1, Math.max(0, time / total)) + ' 1' }} />
-            </span>
-          )}
-        </div>
-        {media ? (
-          <Icon name="spectrum" />
-        ) : (
-          <span className="island-levels" aria-hidden>
-            {[0.4, 0.72, 1, 0.6, 0.35].map((base, i) => (
-              <i
-                key={i}
-                style={{ scale: '1 ' + (still || !sample ? base : 0.13 + 0.87 * sample.levels[i]) }}
-              />
-            ))}
-          </span>
-        )}
-      </>
-    )
-  function neighbor(i: number) {
-    const row = lines[i]
-    if (!row?.text) return <span />
-    if (reader.reading)
-      return (
-        <button className="island-neighbor" dir="auto" data-tip={row.text} onClick={() => reader.choose(i)}>
-          {row.text}
-        </button>
-      )
-    if (row.time < 0 || !total) return <span />
-    const time = Math.min(total, Math.max(0, row.time - p.offset))
-    return (
-      <button
-        className="island-neighbor"
-        disabled={media?.seek === false}
-        dir="auto"
-        data-tip={row.text}
-        onClick={() => bridge.act('seek', session, time)}
-      >
-        {row.text}
-      </button>
-    )
-  }
-  return (
-    <>
-      <div className="island-lines" data-align={center ? 'center' : 'left'}>
-        {!layout.focus && neighbor(index - 1)}
-        <div className="island-lead">
-          {live}
-          {media?.status === 'rejected' && line && (
-            <div className="island-translation" role="status">
-              {connection}
-            </div>
-          )}
-          {subtitle && media?.status !== 'rejected' && (
-            <div className="island-translation" dir="auto">
-              {subtitle}
-            </div>
-          )}
-          {!line && (
-            <div className="island-translation">
-              {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && (
-                <BusyIcon size={12} />
-              )}
-              {track?.artist && <>{layout.focus && track.by?.length ? <IslandArtists s={s} /> : track.artist} · </>}
-              {status}
-            </div>
-          )}
-          {!track && !media && (
-            <button className="island-browse" onClick={() => bridge.act('main', session)}>
-              <AppWindow />
-              {en ? 'Browse music' : '去主窗口选歌'}
-            </button>
-          )}
-        </div>
-        {!layout.focus && neighbor(index + 1)}
-      </div>
-      <Progress
-        s={s}
-        liveFm={s.liveFm}
-        en={en}
-        time={time}
-        total={total}
-        readOnly={media?.seek === false}
-        video={!!track?.video}
-        drag={drag}
-        dragTo={dragTo}
-        send={(c) => bridge.act('seek', c.session, c.time)}
-        set={() => bridge.act('remaining', session)}
-        smooth={!still}
-      />
-    </>
   )
 }

@@ -1,0 +1,256 @@
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
+import { createPortal } from 'react-dom'
+
+const Closing = createContext(false)
+export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+export function useLayerClosing() {
+  return useContext(Closing)
+}
+
+// 保留原表面、滚动位置和画布直至退出完成，立即释放焦点、指针输入及焦点约束。
+export function Layer({
+  children,
+  portal,
+  fullscreen,
+  fadeOnly,
+  cssTransition
+}: {
+  children: ReactNode
+  portal?: boolean
+  fullscreen?: boolean
+  fadeOnly?: boolean
+  /** 图层禁用交互后由表面自行反转过渡。 */
+  cssTransition?: boolean
+}) {
+  const [host, setHost] = useState(() => (fullscreen ? document.fullscreenElement : null))
+  useLayoutEffect(() => {
+    if (!fullscreen) return
+    const update = () => setHost(document.fullscreenElement)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [fullscreen])
+  const visible = !!children
+  const last = useRef<ReactNode>(null)
+  const resume = useRef<(() => void) | undefined>(undefined)
+  const shell = useRef<HTMLDivElement>(null)
+  const [mounted, setMounted] = useState(visible)
+  useLayoutEffect(() => {
+    if (visible) last.current = children
+  }, [visible, children])
+  useLayoutEffect(() => {
+    if (visible) {
+      resume.current?.()
+      resume.current = undefined
+      setMounted(true)
+      return
+    }
+    if (!mounted) return
+    const finish = () => {
+      last.current = null
+      setMounted(false)
+    }
+    const surface = shell.current?.firstElementChild
+    if (!surface || reducedMotion.matches || surface.closest('.reduce,.still-overlays')) return finish()
+    if (cssTransition) {
+      // 保留表面直至过渡结束。重开时样式从当前帧反向，仅取消本次待执行卸载。
+      const pending = surface.getAnimations().filter((a) => a instanceof CSSTransition)
+      if (!pending.length) return finish()
+      let closing = true
+      void Promise.allSettled(pending.map((a) => a.finished)).then(() => {
+        if (closing) finish()
+      })
+      return () => { closing = false }
+    }
+    const panel = surface.querySelector(':scope > [role="dialog"]')
+    const comments = surface.matches('.comment-backdrop')
+    const timing: KeyframeAnimationOptions = {
+      duration: comments ? 95 : fadeOnly ? 200 : 145,
+      easing: 'ease-in',
+      fill: 'forwards'
+    }
+    // 退出前先记录两段入场动画，避免继承实时入场透明度使半开的队列重新变亮。
+    const fade = surface.animate([{ opacity: getComputedStyle(surface).opacity }, { opacity: 0 }], timing)
+    const target = panel || surface
+    const css = getComputedStyle(target)
+    const hold = panel ? { opacity: css.opacity } : {}
+    const slide = fadeOnly
+      ? undefined
+      : target.animate(
+          [
+            { ...hold, translate: css.translate, scale: css.scale },
+            {
+              ...hold,
+              translate: comments ? '0 3px' : surface.matches('.queue-screen') ? '12px 4px' : '0 6px',
+              scale: comments ? 1 : panel ? 0.985 : 1
+            }
+          ],
+          timing
+        )
+    let completed = false
+    fade.onfinish = () => {
+      completed = true
+      finish()
+    }
+    return () => {
+      fade.onfinish = null
+      if (!completed && surface.isConnected) {
+        // 重开同层时取消退场，保留屏幕当前帧及退场下方未完成的入场状态。
+        const opacity = getComputedStyle(surface).opacity
+        const pose = { translate: css.translate, scale: css.scale, ...(panel && { opacity: css.opacity }) }
+        resume.current = () => {
+          if (
+            reducedMotion.matches ||
+            surface !== shell.current?.firstElementChild ||
+            !surface.contains(target) ||
+            surface.closest('.reduce,.still-overlays')
+          ) return
+          // 空白末关键帧跟随实时样式终点。
+          const options = { duration: timing.duration, easing: 'ease-out' }
+          surface.animate([{ opacity }, {}], options)
+          if (slide) target.animate([pose, {}], options)
+        }
+      }
+      fade.cancel()
+      slide?.cancel()
+    }
+  }, [visible, mounted, fadeOnly, cssTransition])
+  if (!visible && !mounted) return null
+  const layer = (
+    <Closing.Provider value={!visible}>
+      <div ref={shell} className="popup-layer" inert={!visible} aria-hidden={!visible || undefined}>
+        {visible ? children : last.current}
+      </div>
+    </Closing.Provider>
+  )
+  if (host) return createPortal(layer, host)
+  return portal ? createPortal(layer, document.querySelector('main')!) : layer
+}
+
+const focusable =
+  'button:enabled,input:enabled,select:enabled,textarea:enabled,summary,[tabindex="0"],a[href]'
+// 观察自然尺寸。缩放动画不改变布局与测量，即使菜单在过渡中更换内容。
+export function watchSize(el: HTMLElement, place?: () => void) {
+  let last: { width: number; height: number; x: number; y: number; vw: number; vh: number } | undefined
+  let motion: Animation | undefined
+  let resizing = 0
+  const observer = new ResizeObserver(() => {
+    place?.()
+    const old = last
+    const width = el.offsetWidth,
+      height = el.offsetHeight
+    const x = el.offsetLeft + width / 2,
+      y = el.offsetTop + height / 2
+    last = { width, height, x, y, vw: innerWidth, vh: innerHeight }
+    // 每次拖动都重播弹窗缩放会让手柄偏离指针。
+    if (el.querySelector('textarea[data-resizing]')) {
+      motion?.cancel()
+      return
+    }
+    // 视口变化可能在绘制前多次报告尺寸。队列也会在父级变化后重算锚点和最大高度，这些都属于同一次重排，无需内容过渡。
+    if (old && (old.vw !== innerWidth || old.vh !== innerHeight)) {
+      motion?.cancel()
+      cancelAnimationFrame(resizing)
+      resizing = requestAnimationFrame(() => { resizing = 0 })
+    }
+    if (
+      resizing ||
+      reducedMotion.matches ||
+      !old ||
+      !width ||
+      !height ||
+      !old.width ||
+      !old.height ||
+      // 自身作为展开视口的弹窗已同步动画高度和偏移，额外缩放会移动控件。
+      el.hasAttribute('data-disclosure-viewport') ||
+      el.closest('.reduce,.still-overlays,[inert]')
+    )
+      return
+    if (Math.abs(old.width - width) + Math.abs(old.height - height) < 3) return
+    // 段落展开已用布局动画，逐帧缩放整个弹窗会反复重启尺寸动画。
+    if (
+      !place &&
+      width === old.width &&
+      el.getAnimations({ subtree: true }).some((animation) => {
+        if (!(animation instanceof CSSTransition)) return false
+        if (['height', 'block-size'].includes(animation.transitionProperty)) return true
+        // Chromium 仅公开摘要箭头，不公开原生详情槽位。
+        return (
+          animation.transitionProperty === 'rotate' &&
+          animation.effect instanceof KeyframeEffect &&
+          animation.effect.target?.closest('summary')
+        )
+      })
+    ) {
+      motion?.cancel()
+      return
+    }
+    // 大幅变化按视图切换处理，展开时限制文字变形。
+    const ratio = (n: number) => Math.max(0.84, Math.min(1.16, n))
+    const delta = (n: number) => Math.min(30, Math.max(-30, n))
+    motion?.cancel()
+    motion = el.animate(
+      [
+        {
+          scale: ratio(old.width / width) + ' ' + ratio(old.height / height),
+          translate: delta(old.x - x) + 'px ' + delta(old.y - y) + 'px'
+        },
+        { scale: '1 1', translate: '0 0' }
+      ],
+      { duration: 190, easing: 'cubic-bezier(.2,.75,.22,1)' }
+    )
+  })
+  observer.observe(el, { box: 'border-box' })
+  return () => {
+    observer.disconnect()
+    cancelAnimationFrame(resizing)
+    motion?.cancel()
+  }
+}
+
+// 模态弹窗和临时队列共用焦点边界。
+export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: string) {
+  const ref = useRef<T>(null)
+  const closing = useLayerClosing()
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && !closing) return watchSize(el)
+  }, [closing])
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || closing) return
+    const last = document.activeElement as HTMLElement | null
+    if (!el.contains(last)) el.focus({ preventScroll: true })
+    const behind = [
+      ...document.querySelectorAll<HTMLElement>(
+        'main > :is(header,footer,.library-wrap,.playpage,.folia,.folia-launch):not([inert]), main > .popup-layer:not([inert]) > .backdrop:not([inert])'
+      )
+    ].filter((node) => !node.contains(el))
+    for (const item of behind) item.inert = true
+    function trap(e: KeyboardEvent) {
+      if (e.key !== 'Tab' || el?.closest('[inert]') || document.querySelector('.popup-menu,dialog:modal')) return
+      const items = [...el!.querySelectorAll<HTMLElement>(focusable)].filter(
+        (x) => x.tabIndex >= 0 && x.getClientRects().length && !x.closest('[inert]')
+      )
+      const i = items.indexOf(document.activeElement as HTMLElement)
+      if (i === -1 || (e.shiftKey ? i === 0 : i === items.length - 1)) {
+        e.preventDefault()
+        items[e.shiftKey ? items.length - 1 : 0]?.focus()
+      }
+    }
+    document.addEventListener('keydown', trap)
+    return () => {
+      document.removeEventListener('keydown', trap)
+      for (const item of behind) item.inert = false
+      if (last?.isConnected && !el.contains(last)) last.focus({ preventScroll: true })
+      else if (fallback) document.querySelector<HTMLElement>(fallback)?.focus({ preventScroll: true })
+    }
+  }, [key, closing, fallback])
+  return ref
+}

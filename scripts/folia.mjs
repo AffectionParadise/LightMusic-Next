@@ -13,7 +13,8 @@ import {
   realpathSync,
   statSync
 } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
+import { styleDependencies } from './styleDependencies.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { adaptVisualizerStartup } from '../src/folia/visualizerStartup.mjs'
 
@@ -314,10 +315,22 @@ ${marker}
 // 禁止修改运行中的快照或尚未构建完成的共享缓存。
 export function foliaCachePath() {
   const hash = createHash('sha256')
+  const included = new Set()
   function include(path) {
+    if (included.has(path)) return
+    included.add(path)
     if (statSync(path).isDirectory()) {
       for (const name of readdirSync(path).sort()) include(join(path, name))
-    } else hash.update(path.slice(root.length)).update(readFileSync(path))
+      return
+    }
+    const contents = readFileSync(path)
+    hash.update(path.slice(root.length)).update(contents)
+    // 嵌入面板与主界面共享样式。按实际导入递归登记，避免只改子样式时沿用旧缓存。
+    if (path.endsWith('.css')) {
+      for (const { id } of styleDependencies(contents.toString())) {
+        if (id.startsWith('.')) include(resolve(dirname(path), id.split(/[?#]/, 1)[0]))
+      }
+    }
   }
   for (const path of [
     entry,
@@ -330,13 +343,9 @@ export function foliaCachePath() {
     join(root, 'src/renderer/src/ui/listViewport.css'),
     join(root, 'src/renderer/src/ui/Disclosure.tsx'),
     join(root, 'resources/icon/action/backToTop.svg'),
-    join(root, 'src/renderer/src/ui/disclosure.css'),
     join(root, 'src/renderer/src/ui/Segments.tsx'),
-    join(root, 'src/renderer/src/ui/segments.css'),
     join(root, 'src/renderer/src/ui/rangeStyle.ts'),
     join(root, 'src/renderer/src/ui/RangeField.tsx'),
-    join(root, 'src/renderer/src/ui/colorPicker.css'),
-    join(root, 'src/renderer/src/ui/forms.css'),
     join(root, 'src/renderer/src/ui/pickerHighlight.ts'),
     join(root, 'src/renderer/src/lib/Interactions.ts'),
     join(root, 'resources/icon/form/down.svg'),
@@ -344,10 +353,11 @@ export function foliaCachePath() {
     join(root, 'src/shared/foliaPresentation.ts'),
     join(root, 'src/shared/catalog.json'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
+    join(root, 'src/renderer/src/ui/hintContent.ts'),
+    join(root, 'src/renderer/src/ui/hintLayout.ts'),
     join(root, 'src/renderer/src/ui/ValidatedForm.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),
-    join(root, 'src/renderer/src/ui/textFields.css'),
     join(root, 'src/renderer/src/ui/focus.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),

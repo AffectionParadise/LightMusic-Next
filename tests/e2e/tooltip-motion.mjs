@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { waitForMiniReady } from '../helpers/mini-ready.mjs'
 import { stableHintWindow } from './tooltip-displays.mjs'
 
 async function testWindows(app, w) {
@@ -13,6 +14,7 @@ async function testWindows(app, w) {
     const page = await opened
     page.setDefaultTimeout(6000)
     await page.locator('.control-hint').waitFor({ state: 'attached' })
+    if (type === 'mini') await waitForMiniReady(app, w, page)
     await stableHintWindow(page)
     await page.mouse.move(34, 25)
     if (type === 'island') {

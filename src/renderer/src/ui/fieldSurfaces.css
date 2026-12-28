@@ -1,0 +1,172 @@
+/* 共享纯色跟随主题和封面强调色。 */
+main,
+.cinema .video,
+.mini {
+  --control-edge: color-mix(in srgb, var(--fg) 16%, transparent);
+  --control-well: color-mix(in srgb, var(--base) 87%, var(--fg));
+  --control-focus: color-mix(in srgb, var(--accent) 55%, var(--fg));
+}
+
+button,
+input:where(:not([type='checkbox'])) {
+  appearance: none;
+}
+/* 分数缩放时圆角字段也须完整显示焦点描边。目录搜索框展开前保持按钮为圆形。 */
+:is(
+  .filter, .hist-search, .pref-search, .wall-search, .search-field, .page-filter.open, .command-search,
+  .hub-input, .ddc-search, .dev-query > div:not(.segments),
+  .hist-create > input, .qb-name input, .fav-copy input
+) {
+  border: 0;
+  border-radius: var(--field-radius, 11px);
+  background: var(--field-fill, var(--field-bed));
+  box-shadow: var(--field-stroke);
+
+  &:where(:hover:not(:focus-within, :disabled, :has(input:disabled))) {
+    background-color: var(--field-hot);
+    box-shadow: var(--field-hot-stroke);
+  }
+
+  &:has(:where(input, textarea, select):focus),
+  :where(html[data-list-keys]) &:focus-within {
+    background: var(--field-focus-fill, var(--selected));
+    outline: none;
+    box-shadow: var(--field-ring);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* 页面筛选与全局搜索还会过渡尺寸和位置。 */
+  main &:not(.page-filter, .search-field) {
+    transition:
+      background-color var(--field-out) ease-out,
+      box-shadow var(--field-out) ease-out;
+
+    &:focus-within {
+      transition-duration: var(--field-in);
+    }
+  }
+
+  /* 即使输入框透明，Chromium 仍会按输入框圆角裁剪文本选区。 */
+  &:not(.page-filter) input {
+    transition: none;
+  }
+  & input {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    outline: none;
+    padding-block: 0;
+  }
+}
+/* 点击区保持原位，仅末端控件移动，文字不动。 */
+main button.field-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--muted);
+
+  &:enabled,
+  &:disabled {
+    transition:
+      opacity var(--field-in) ease-out,
+      translate var(--field-out) var(--ease-out),
+      scale var(--field-out) cubic-bezier(0.2, 0.8, 0.25, 1.15),
+      background-color var(--field-in) ease-out,
+      color var(--field-in) ease-out,
+      visibility var(--field-in);
+  }
+  &:disabled {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+    translate: 3px 0;
+    scale: 0.82;
+    transition-timing-function: ease-out;
+    transition-duration: var(--field-in);
+  }
+  &:enabled:active {
+    scale: 0.9;
+  }
+  :where(html[data-list-keys]) &:focus-visible,
+  :where(html:not([data-list-keys])) &:enabled:hover {
+    background-color: var(--line);
+    color: var(--fg);
+  }
+}
+main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-search, .search-field) > :is(svg, .control-icon) {
+  transition: color var(--field-out) ease-out;
+}
+main :is(.filter, .hist-search, .wall-search, .pref-search, .hub-input, .ddc-search, .search-field):has(input:focus) > :is(svg, .control-icon) {
+  color: var(--accent);
+  transition-duration: var(--field-in);
+}
+/* 页面筛选收起时也保持矩形选区。 */
+:is(.date-inputs, .date-jump, .page-filter) input {
+  border-radius: 0;
+  background: none;
+  padding-block: 0;
+  box-shadow: none;
+}
+.filter input,
+.search-field input {
+  padding-inline: 0;
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+input:where([type='radio']) {
+  margin: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  cursor: pointer;
+}
+input:where([type='radio']):enabled:hover {
+  outline: 2px solid var(--field-hot-edge);
+  outline-offset: 1px;
+}
+input:where([type='radio']):enabled:active {
+  background-color: var(--selected);
+}
+input:where([type='radio']:checked) {
+  border: 5px solid var(--accent);
+}
+input:where([type='radio']:disabled) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+progress,
+meter {
+  appearance: none;
+  height: 5px;
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar,
+meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: inherit;
+  background: var(--line);
+}
+progress::-webkit-progress-value,
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: inherit;
+  background: var(--accent);
+}

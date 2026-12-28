@@ -1,5 +1,4 @@
-import type { PreferencePage } from '../../../../shared/settingsDefaults'
-import { type ReactNode, Children, isValidElement, useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect } from 'react'
 import { useResultSelection } from '../../lib/Interactions'
 import { usePaneMotion } from '../../lib/useMotion'
 import { advanceScroll } from '../../../../core/componentMotion'
@@ -11,120 +10,11 @@ import { ListViewport } from '../../ui/ListViewport'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { ChevronRight } from 'lucide-react'
 import { moveTabFocus } from '../../ui/PageTabs'
+import { type Props, type SettingsTab, settingsPages, tabs, groups } from './settingsSections'
+import { normalize, searchSettings, type SearchHit } from './settingsSearch'
+export { settingsPages, type SettingsTab, type SettingSection, type SectionRequest } from './settingsSections'
 
 export { FontPicker } from './FontPicker'
-
-// 导航顺序或语言改变时保留页面身份。
-export const settingsPages = {
-  appearance: ['appearanceSettings', '外观', 'Appearance'],
-  lyrics: ['lyricSettings', '歌词', 'Lyrics'],
-  themes: ['themeSettings', '主题与配色', 'Themes'],
-  mini: ['miniSettings', '迷你模式', 'Mini player'],
-  desktop: ['desktopSettings', '桌面', 'Desktop'],
-  graphics: ['motionSettings', '动画与性能', 'Motion & performance'],
-  playback: ['playbackSettings', '播放控制', 'Playback'],
-  output: ['outputSettings', '音频输出', 'Audio output'],
-  local: ['librarySettings', '本地曲库', 'Local library'],
-  sources: ['sourceSettings', '音源', 'Sources'],
-  search: ['searchSettings', '搜索与推荐', 'Search'],
-  downloads: ['downloadSettings', '下载', 'Downloads'],
-  general: ['generalSettings', '常规', 'General'],
-  shortcuts: ['shortcutsSettings', '快捷键', 'Shortcuts'],
-  network: ['networkSettings', '网络连接', 'Network'],
-  connections: ['connectionsSettings', '连接与集成', 'Connections'],
-  storage: ['storageSettings', '存储与备份', 'Storage & backup'],
-  about: ['aboutApp', '关于', 'About'],
-  engine: ['engineSettings', '播放引擎', 'Engine'],
-  developer: ['developerSettings', '开发者', 'Developer']
-} as const satisfies Record<PreferencePage | 'engine' | 'connections', readonly [string, string, string]>
-export type SettingsTab = keyof typeof settingsPages
-const tabs = Object.keys(settingsPages) as SettingsTab[]
-const groups: Partial<Record<SettingsTab, [string, string]>> = {
-  appearance: ['界面', 'Interface'],
-  playback: ['音乐', 'Music'],
-  general: ['应用', 'Application'],
-  engine: ['高级', 'Advanced']
-}
-type SearchItem = { label: string; pref?: string; aliases?: string; activate?: () => void }
-export type SettingSection = {
-  title: string
-  keywords: string
-  body: ReactNode
-  entries?: (string | SearchItem)[]
-}
-export type SectionRequest =
-  { target: 'movie' } |
-  { index: number; word?: string }
-  | { pref: string; focus?: boolean; align?: 'section' | 'row' }
-type Props = {
-  lesson?: ReactNode
-  pageAction: ReactNode
-  initialQuery?: string
-  pages: Record<SettingsTab, SettingSection[]>
-  sectionRequest: { current: SectionRequest | undefined }
-  tab: SettingsTab
-  changeTab: (value: SettingsTab) => void
-  reduce: boolean
-  reduceOverlays: boolean
-  en: boolean
-}
-
-// 仅检查声明式标签，禁止仅为构建搜索索引就挂载未激活页面及音频预览。
-type SearchHit = { tab: SettingsTab; index: number; title: string; word?: string; activate?: () => void }
-function labels(content: ReactNode, words: string[], settings: SearchItem[]) {
-  Children.forEach(content, (child) => {
-    if (typeof child === 'string') words.push(child)
-    else if (isValidElement<{ title?: string; children?: ReactNode; pref?: string }>(child)) {
-      const { title, children, pref } = child.props
-      if (title) words.push(title)
-      if (title && pref) settings.push({ label: title, pref })
-      if (children && child.type !== 'button') labels(children, words, settings)
-    }
-  })
-}
-function normalize(value: string) {
-  return value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s·/、_-]/g, '')
-}
-
-function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => string, terms: string[]) {
-  const query = terms.join('')
-  const matches = (text: string) => {
-    const value = normalize(text)
-    return terms.every((term) => value.includes(term))
-  }
-  const exact: SearchHit[] = []
-  const partial: SearchHit[] = []
-  const related: SearchHit[] = []
-  const destinations: SearchHit[] = []
-  for (const tab of tabs) {
-    const name = heading(tab)
-    pages[tab].forEach(({ title, entries, body, keywords }, index) => {
-      const location = { tab, index, title }
-      if ((!index && normalize(name) === query) || normalize(title) === query)
-        destinations.push(location)
-      const words: string[] = []
-      const items: SearchItem[] = []
-      labels(body, words, items)
-      for (const entry of entries ?? []) items.push(typeof entry === 'string' ? { label: entry } : entry)
-      // 嵌套组件也可能通过声明式行公开标签。限制在局部去重，保留不同上下文的同名项。
-      const seen = new Set<string>()
-      for (const { label, pref = '', aliases = '', activate } of items) {
-        const key = normalize(label)
-        if (seen.has(key) || !matches([label, pref, aliases].join(' '))) continue
-        seen.add(key)
-        const bucket = key === query ? exact : partial
-        bucket.push({ ...location, word: label, activate })
-      }
-      if (!seen.size && matches([name, title, keywords, ...words].join(' '))) related.push(location)
-    })
-  }
-  if (exact.length) return exact
-  // 「显示」等短分区名不能遮蔽匹配控件。页面名优先于内部键，避免混淆「桌面」与「桌面歌词」。
-  return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
-}
 
 export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]

@@ -237,7 +237,11 @@
   font-weight: 690;
   font-size: clamp(21px, min(2.25vw, 4.3vh), 39px);
   letter-spacing: -0.02em;
-  line-height: 1.33;
+  /* 负字距和斜体会让首尾笔画越过行框。只扩展行内绘制空间，避免露出被截去的第三行。 */
+  padding-inline: var(--text-clip-margin);
+  margin-inline: calc(-1 * var(--text-clip-margin));
+  /* 与封面文字区同高，为思源字体的下伸笔画留出空间。 */
+  line-height: 1.46;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

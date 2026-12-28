@@ -173,7 +173,19 @@ try {
     }
     await open('shortcuts')
     await scopes.waitFor()
-    if (!en) assert.deepEqual(await style(scopes), reference)
+    if (!en) {
+      // 音量设置可以换行，标记同时调整位置和尺寸。快捷键范围固定一行，只平移。
+      // 逐个属性比较时长和缓动，避免把两种定位方式误判成外观差异。
+      const scopeStyle = await style(scopes)
+      assert.equal(scopeStyle[6], 'translate')
+      assert.equal(reference[6], 'left, top, width, height')
+      assert.deepEqual(reference, [
+        ...scopeStyle.slice(0, 6), reference[6],
+        Array(4).fill(scopeStyle[7]).join(', '),
+        Array(4).fill(scopeStyle[8]).join(', '),
+        scopeStyle[9]
+      ])
+    }
     const buttons = scopes.getByRole('button')
     assert.equal(await scopes.locator('[tabindex="0"]').count(), 1)
     await scopes.screenshot({ path: join(shots, en ? 'scopes-en.png' : 'scopes.png') })

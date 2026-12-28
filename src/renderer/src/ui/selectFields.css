@@ -1,0 +1,285 @@
+:is(main, :where(.mini)) select {
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--field-radius, 11px);
+  background: var(--field-bed);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition:
+    background-color var(--field-out) ease-out,
+    border-color var(--field-out) ease-out;
+}
+.dialog select {
+  max-width: 55%;
+}
+.dialog label > select {
+  min-width: min(43%, 210px);
+}
+:is(main, :where(.mini)) select:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+:where(html:not([data-list-keys])) :is(main, :where(.mini)) select:enabled:hover {
+  border-color: var(--field-hot-edge);
+  background-color: var(--field-hot);
+  transition-duration: var(--field-in);
+}
+:is(main, :where(.mini)) select:enabled:is(:active, :where([data-list-keys]) :focus-visible, :open) {
+  border-color: var(--accent);
+  background-color: var(--selected);
+}
+:is(main, :where(.mini)) select:enabled:focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: 0;
+}
+/* 透明选择器覆盖独立可见控件，仅在选择器自身获得键盘焦点时标记该表面。 */
+:where(html[data-list-keys]) .lookup-more:has(> select:focus-visible) > span,
+:where(html[data-list-keys]) :is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
+  box-shadow: inset 0 -2px var(--control-focus, var(--accent));
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+:is(main, :where(.mini)) option {
+  color: var(--fg);
+  background: var(--base);
+}
+@supports (appearance: base-select) {
+  :is(main, :where(.mini)) select:not([multiple]),
+  :is(main, :where(.mini)) select:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+  :is(main, :where(.mini)) select:not([multiple]) {
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+  }
+  /* 长文件名和字体名不能将选择器图标挤出字段。 */
+  @media (forced-colors: none) {
+    main :is(.dialog, .movie-settings) select:where(:not([multiple], .audio-quality, .source-level, .time-field *)) {
+      display: -webkit-inline-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 1;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 28px;
+      position: relative;
+      align-content: center;
+      overflow: hidden;
+      padding-inline-end: 32px;
+    }
+    main
+      :is(.dialog, .movie-settings)
+      select:where(:not([multiple], .audio-quality, .source-level, .time-field *))::picker-icon {
+      position: absolute;
+      inset-inline-end: 10px;
+      top: 50%;
+      translate: 0 -50%;
+    }
+  }
+  main select.audio-quality:not([multiple]) {
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  main select.audio-quality::picker-icon {
+    margin-left: auto;
+  }
+  main select.audio-quality::before,
+  main select.audio-quality option.source-option::before {
+    content: '';
+    flex: none;
+    width: 42px;
+    height: 18px;
+    background: var(--source-icon) center / contain no-repeat;
+    pointer-events: none;
+  }
+  .light select.audio-quality::before,
+  .light select.audio-quality option.source-option::before {
+    background-image: var(--source-light);
+  }
+  main select.audio-quality::picker(select) {
+    min-width: max(190px, anchor-size(width));
+  }
+  :is(main, :where(.mini)) select::picker-icon {
+    content: '';
+    flex: none;
+    width: 15px;
+    height: 15px;
+    margin-left: 4px;
+    mask: url('../../../../resources/icon/form/down.svg') center/contain no-repeat;
+    background: currentColor;
+    color: color-mix(in srgb, var(--fg) 78%, transparent);
+    transition:
+      rotate 0.19s var(--ease-out),
+      color 0.16s;
+  }
+  :is(main, :where(.mini)) select:enabled:hover::picker-icon,
+  :is(main, :where(.mini)) select:open::picker-icon {
+    color: var(--accent);
+  }
+  :is(main, :where(.mini)) select:open::picker-icon {
+    rotate: 180deg;
+  }
+  /* 长菜单保留选择器逐行滚动箭头，下方通用滚动条规则仅绘制滑块和轨道。 */
+  :is(main, :where(.mini)) select::picker(select),
+  .popup-menu,
+  .menu-exit,
+  .lookup-tips,
+  .command-list,
+  .desk-choices {
+    scrollbar-color: color-mix(in srgb, currentColor 34%, transparent) transparent;
+    scrollbar-width: thin;
+  }
+  :is(main, :where(.mini)) select::picker(select) {
+    min-width: max(156px, anchor-size(width));
+    max-width: min(420px, calc(100vw - 18px));
+    max-height: min(52vh, 402px);
+    margin-block: 6px;
+    padding: 5px;
+    border: 1px solid var(--control-edge);
+    border-radius: var(--panel-radius);
+    background: var(--control-background);
+    color: var(--fg);
+    font-size: 13px;
+    overscroll-behavior: contain;
+    opacity: 0;
+    translate: 0 -3px;
+    transition:
+      background-color var(--dialog-fade, 0s) ease-in-out,
+      opacity 0.12s,
+      translate 0.12s var(--ease-out),
+      display 0.12s allow-discrete,
+      overlay 0.12s allow-discrete;
+  }
+  :is(main, :where(.mini)) select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.17s;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -5px;
+    }
+  }
+  main optgroup {
+    background: transparent;
+    padding: 8px 0 0;
+    margin-top: 5px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  /* 2 像素视觉间隙计入点击区，避免外边距使指针在相邻选项间落回选择器。 */
+  :is(main, :where(.mini)) option {
+    position: relative;
+    font-weight: 400;
+    font-size: 13px;
+    margin-inline: 0;
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    background: transparent padding-box;
+    border-block: 1px solid transparent;
+    padding: 7px 34px 7px 11px;
+    line-height: 1.45;
+    min-height: 36px;
+    border-radius: var(--row-radius);
+    transition: none;
+  }
+  :is(main, :where(.mini)) option::checkmark {
+    content: '';
+    position: absolute;
+    right: 12px;
+    width: 10px;
+    height: 6px;
+    border: solid var(--accent);
+    border-width: 0 0 2px 2px;
+    rotate: -45deg;
+    margin-top: -3px;
+  }
+  :is(main, :where(.mini)) option:checked {
+    --preview-fill: var(--selected);
+    font-weight: 600;
+    color: var(--control-focus);
+  }
+  /* 滚轮滚动时指针静止，下一次移动前直接高亮新露出的行，避免双重高亮。 */
+  :is(main, :where(.mini)) select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
+  :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
+    background-color: var(--preview-fill, var(--hover));
+  }
+  :is(main, :where(.mini)) select > .picker-highlight {
+    border-block: 1px solid transparent;
+    background-clip: padding-box;
+  }
+  :is(main, :where(.mini)) select:has(option:checked:hover) > .picker-highlight {
+    background-color: var(--selected);
+  }
+  :is(main, :where(.mini)) select:not([data-picker-keys]) option:focus-visible {
+    outline: none;
+  }
+  :is(main, :where(.mini)) select[data-picker-keys] option:enabled:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+  :is(main, :where(.mini)) option:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  :is(main, :where(.mini)):is(.reduce, .still-overlays) select::picker(select),
+  :is(main, :where(.mini)):is(.reduce, .still-feedback) select::picker-icon {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(main, :where(.mini)) select::picker(select),
+    :is(main, :where(.mini)) select::picker-icon {
+      transition: none;
+    }
+  }
+}
+
+.picker-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: var(--row-radius);
+  background-color: var(--hover);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  main:not(.reduce, .still-feedback) .picker-highlight[data-sliding] {
+    transition:
+      transform 135ms var(--ease-out),
+      width 135ms var(--ease-out),
+      height 135ms var(--ease-out),
+      background-color 110ms ease-out;
+  }
+}
+
+.time-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+main .time-field > select:not([multiple]) {
+  width: 64px;
+  max-width: none;
+  padding-inline: 10px 7px;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+main .time-field > select::picker-icon {
+  margin-left: 0;
+}
+main .time-field > select::picker(select) {
+  min-width: 82px;
+}

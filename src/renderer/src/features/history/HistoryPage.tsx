@@ -1,5 +1,3 @@
-import { validQuery } from '../../../../core/listeningRange'
-import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState, useRef, useMemo, useCallback, useLayoutEffect } from 'react'
 import { Search, History, CalendarClock, CirclePlay } from 'lucide-react'
@@ -10,7 +8,6 @@ import {
   type HistoryFilter,
   type ReportSelection
 } from '../../../../core/historyView'
-import type { ReportBookmark } from '../annual/AnnualReport'
 import { HistoryOverview } from './HistoryOverview'
 import { type Query } from '../../../../core/listeningRange'
 import {
@@ -42,22 +39,11 @@ import { HistoryList, rowKey } from './HistoryList'
 import { HistoryMenu, PlaylistDialog } from './HistoryMenu'
 import { AccountLink } from '../accounts/AccountNavigation'
 import './history.css'
+import { type HistoryMemory, useHistoryMemory } from './useHistoryMemory'
+import { RefreshNotice, HistoryEmpty } from './HistoryStatus'
+export { type HistoryMemory } from './useHistoryMemory'
 
 const viewIcons = { recent: History, timeline: CalendarClock, resume: CirclePlay }
-
-function RefreshNotice({ en }: { en: boolean }) {
-  const [visible, setVisible] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 300)
-    return () => clearTimeout(timer)
-  }, [])
-  return visible ? (
-    <div className="hist-loading hist-refresh" role="status">
-      <BusyIcon inline={false} />
-      {en ? 'Refreshing history…' : '正在更新历史…'}
-    </div>
-  ) : null
-}
 
 export type Menu = {
   anchor: HTMLElement | { x: number; y: number; origin?: HTMLElement }
@@ -67,20 +53,7 @@ export type Menu = {
   fromCount?: boolean
   selection?: boolean
 }
-export type HistoryMemory = {
-  filter: HistoryFilter
-  top: number
-  returnTo?: ReportBookmark
-  revision?: number
-  from?: HistoryMemory
-  picked?: HistorySelection
-  detail?: string
-  gather?: boolean
-  expanded?: boolean
-  folded?: Set<string>
-  focus?: string
-  drawerTop?: number
-}
+
 type Props = Shared & {
   memory: HistoryMemory
   report: (range: Query, selection?: ReportSelection) => void
@@ -97,32 +70,8 @@ export function HistoryPage(props: Props) {
     l = labels(en)
   const { data: snapshot, week, today, loading, error, retry, undo, progress, pageRevision, tailRevision } =
     useHistory(s, !!(memory.focus || memory.top || memory.picked))
-  const [f, filter] = useState(() => {
-    const saved = memory.filter
-    if (memory.returnTo || saved.reportOnly || memory.picked || memory.focus || memory.top) return saved
-    const view = choice<HistoryFilter['view']>('tab', 'history.view', ['recent','timeline','resume'], saved.view)
-    const sort = choice<HistoryFilter['sort']>('sort', 'history.sort', ['latest','count','time','progress'], saved.sort)
-    let range = saved.range
-    try {
-      const parsed = JSON.parse(recall('filter', 'history.range') ?? 'null')
-      if (validQuery(parsed) && typeof parsed !== 'number') range = parsed
-    } catch { /* 沿用默认范围。 */ }
-    return { ...saved, view, sort, range, search: recall('text', 'history.query') ?? saved.search,
-      sessions: view === 'timeline' && recall('filter', 'history.sessions') === '1' }
-  }),
-    [reset, bump] = useState(0)
-  const [picked, pick] = useState(() => memory.picked ?? HistorySelection.of()),
-    [detail, setDetail] = useState(memory.detail)
-  const [expanded, expand] = useState(!!memory.expanded),
-    [gather, group] = useState(memory.gather ?? recall('filter', 'history.gather') !== '0')
-  const ordinary = !memory.returnTo && !f.reportOnly
-  useRecord('tab', 'history.view', f.view, ordinary)
-  useRecord('filter', 'history.range', JSON.stringify(f.range), ordinary)
-  useRecord('filter', 'history.sessions', f.sessions ? '1' : '', ordinary)
-  useRecord('filter', 'history.gather', gather ? '1' : '0', ordinary)
-  useRecord('sort', 'history.sort', f.sort, ordinary)
-  useRecord('text', 'history.query', f.search, ordinary)
-  useLayoutEffect(() => { memory.filter = f }, [memory, f])
+  const { f, filter, reset, bump, picked, pick, detail, setDetail, expanded, expand, gather, group } =
+    useHistoryMemory(memory)
   const inspect = (e?: Row) => {
     memory.drawerTop = 0
     setDetail(e?.key)
@@ -781,52 +730,8 @@ export function HistoryPage(props: Props) {
         inert={!!progress || refreshing || pending}
       >
         {error || loading || !visibleRows.length ? (
-          <div className="hist-empty">
-            {!error && (waiting || loading || progress) ? <BusyIcon inline={false} size={29} /> : <History size={29} />}
-            <b>
-              {error
-                ? t('无法读取历史', 'History unavailable')
-                : waiting
-                  ? t('正在筛选历史…', 'Filtering history…')
-                  : loading || progress
-                    ? t('正在读取历史…', 'Loading history…')
-                    : focus
-                      ? t('没有符合条件的记录', 'No matching plays')
-                      : f.view === 'resume'
-                        ? t('还没有待续听的内容', 'Nothing to resume')
-                        : t('从下一次播放开始', 'Your next play will appear here')}
-            </b>
-            {!busy && (
-              <p>
-                {f.reportOnly
-                  ? t(
-                      '早期报告只保存分时统计。已过期的明细也不会在此显示。',
-                      'Older reports kept time totals only. Expired details are unavailable.'
-                    )
-                  : f.view === 'resume' && !focus
-                    ? t(
-                        '播放至少 3 秒后中断的内容会显示在这里。',
-                        'Stop after at least 3 seconds to resume here.'
-                      )
-                    : focus
-                      ? t('请尝试其他日期或关键词。', 'Try another date or keyword.')
-                      : t(
-                          '成功播放后，记录会按时间出现在这里。',
-                          'Playback history starts when audio starts.'
-                        )}
-              </p>
-            )}
-            {(!busy || error) && (
-              <button className="pill" onClick={error ? retry : focus ? clear : () => library('local')}>
-                <Icon name={error ? 'refresh' : focus ? 'clearFilters' : 'local'} size={15} />
-                {error
-                  ? t('重试', 'Retry')
-                  : focus
-                    ? t('清除筛选', 'Reset filters')
-                    : t('前往曲库', 'Open library')}
-              </button>
-            )}
-          </div>
+          <HistoryEmpty en={en} error={error} waiting={waiting} loading={loading || !!progress} focus={focus}
+            f={f} busy={busy} retry={retry} clear={clear} library={library} />
         ) : (
           <HistoryList
             details={props.details}

@@ -267,7 +267,8 @@ try {
   assert.equal(await send({ type: 'saveImage', src: 'file:///invalid' }), '参数不正确')
   // 使用 Pixi 安装包的浏览器能力样本，保存并比对原始字节。
   for(const [ext,parser] of [['avif','Avif'],['webp','Webp']]){
-    const detection=readFileSync(resolve('node_modules/pixi.js/lib/assets/detections/parsers/detect'+parser+'.mjs'),'utf8')
+    const fixture = new URL('./assets/detections/parsers/detect' + parser + '.mjs', import.meta.resolve('pixi.js'))
+    const detection = readFileSync(fixture, 'utf8')
     const data=Buffer.from(detection.match(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/)[1],'base64')
     const name='a'.repeat(64)+'.'+ext
     writeFileSync(join(profile,'media-cache',name),data)
