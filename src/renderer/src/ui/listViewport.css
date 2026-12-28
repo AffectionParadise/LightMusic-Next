@@ -43,6 +43,8 @@
   color: var(--fg);
   box-shadow: 0 3px 12px #06152926, inset 0 1px #ffffff14;
   outline-offset: 2px;
+  /* 外层 Reveal 负责进退场，按钮独立淡化，不改变命中区和进度环的位置。 */
+  opacity: .58;
 }
 .btn.back-to-top .control-icon {
   background-color: currentColor;
@@ -60,19 +62,34 @@
   background: conic-gradient(var(--accent) var(--read), var(--line) 0);
   mask: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 1.5px));
 }
-.list-return .btn.back-to-top:is(:hover, :focus-visible) {
+:where(html:not([data-list-keys], [data-stage-pointer])) .list-return .btn.back-to-top:hover,
+.list-return .btn.back-to-top:is(:focus-visible, :active) {
+  opacity: 1;
   background: color-mix(in srgb, var(--panel) 78%, var(--accent));
 }
 @media (prefers-reduced-motion: no-preference) {
-  :where(main:not(.reduce, .still-lists)) .back-to-top .control-icon {
-    transition: scale 140ms ease-out, translate var(--disclosure-fade) var(--ease-out);
-  }
-  :where(html:not([data-list-keys]) main:not(.reduce, .still-lists)) .back-to-top:hover:not(:active) .control-icon {
-    translate: 0 -2px;
+  .list-return:not(:where(.reduce, .still-lists, .still-feedback) *) {
+    & .btn.back-to-top {
+      transition:
+        opacity var(--disclosure-time) var(--ease-out, ease-out),
+        background-color var(--disclosure-fade) var(--ease-out, ease-out);
+      &:is(:hover, :focus-visible, :active) {
+        transition-duration: var(--disclosure-fade);
+      }
+    }
+    & .back-to-top .control-icon {
+      transition: scale 140ms ease-out, translate var(--disclosure-fade) var(--ease-out, ease-out);
+    }
+    :where(html:not([data-list-keys], [data-stage-pointer])) & .back-to-top:hover:not(:active) .control-icon {
+      translate: 0 -2px;
+    }
   }
 }
 @media (forced-colors: active) {
-  .list-return .btn.back-to-top { border-color: ButtonText; }
+  .list-return .btn.back-to-top {
+    border-color: ButtonText;
+    opacity: 1;
+  }
   .list-return .back-to-top .control-icon {
     forced-color-adjust: none;
     background-color: ButtonText;

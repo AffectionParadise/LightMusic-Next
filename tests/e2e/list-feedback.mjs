@@ -158,6 +158,31 @@ try {
     })
     assert.deepEqual(motion, { enter: true, exit: true }, 'intermediate frames before reversal')
   }
+  async function checkReturnOpacity(control, page = w) {
+    const settled = () => control.evaluate(async (el) => {
+      await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+      return Number(getComputedStyle(el).opacity)
+    })
+    const idle = await settled()
+    assert.ok(idle >= 0.5 && idle < 0.8, 'resting control leaves the list visible')
+    await control.hover()
+    assert.equal(await settled(), 1)
+    const box = await control.boundingBox()
+    await page.mouse.move(4, 4)
+    const middle = await control.evaluate((el) => {
+      const fade = el.getAnimations().find((a) => a.transitionProperty === 'opacity')
+      if (!fade) return null
+      fade.pause()
+      fade.currentTime = fade.effect.getTiming().duration / 2
+      return Number(getComputedStyle(el).opacity)
+    })
+    assert.ok(middle > idle && middle < 1, 'opacity has an intermediate frame')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    assert.equal(await settled(), 1, 'hover reverses the fade')
+    assert.deepEqual(await control.boundingBox(), box)
+    await page.mouse.move(4, 4)
+    assert.equal(await settled(), idle)
+  }
   async function backToTop(list, selector, keyboard) {
     const control = w.locator('.back-to-top')
     await control.waitFor({ state: 'detached' })
@@ -177,6 +202,7 @@ try {
         !document.elementsFromPoint(x, box.top + 1).some((el) => el.closest(selector))
     }, selector), selector + ' clear of dock and last row')
     if (keyboard) {
+      await checkReturnOpacity(control)
       const interrupted = await list.evaluate(async (el) => {
         const button = el.nextElementSibling.querySelector('button')
         const start = el.scrollTop
@@ -445,11 +471,17 @@ try {
   assert.notEqual(active[0].fill, clear)
   const top = w.getByRole('button', { name: 'Back to top', exact: true })
   await top.waitFor()
+  await top.hover()
+  assert.equal(await top.evaluate((el) => getComputedStyle(el).opacity), '1')
+  await w.mouse.move(4, 4)
+  assert.ok(await top.evaluate((el) => Number(getComputedStyle(el).opacity) < 1 &&
+    !el.getAnimations().some((a) => a.transitionProperty === 'opacity')), 'reduced motion fades immediately')
   await w.emulateMedia({ forcedColors: 'active' })
   await frame()
   assert.ok(await top.evaluate((button) => {
     const icon = button.querySelector('[data-icon="backToTop"]')
-    return getComputedStyle(icon).backgroundColor !== getComputedStyle(button).backgroundColor
+    return getComputedStyle(button).opacity === '1' &&
+      getComputedStyle(icon).backgroundColor !== getComputedStyle(button).backgroundColor
   }), 'visible return arrow under forced colors')
   assert.ok(await top.evaluate((button) => {
     const finalRow = document.querySelector('.favorites-page .item[data-row="95"]')
@@ -468,6 +500,25 @@ try {
     return list && list.innerText.includes('Echo 95') && !list.hasAttribute('data-return-space')
   })
   assert.equal(await w.locator('.back-to-top').count(), 0, 'no control for a single match')
+  // 迷你窗口没有主窗口的 main 祖先，按钮本身和 Reveal 外层的过渡都要能独立工作。
+  await w.emulateMedia({ forcedColors: 'none' })
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
+  const opened = app.waitForEvent('window')
+  await w.evaluate(() => window.light.send({ type: 'mini' }))
+  const mini = await opened
+  await mini.emulateMedia({ reducedMotion: 'no-preference' })
+  await mini.getByRole('button', { name: 'Queue', exact: true }).click()
+  const miniList = mini.locator('.mini-list')
+  await mini.locator('.mini-list[data-return-space]').waitFor()
+  await mini.mouse.move(4, 4)
+  await checkReturnMotion(miniList)
+  const back = mini.locator('.mini-list + .list-return .back-to-top')
+  await back.waitFor()
+  await checkReturnOpacity(back, mini)
+  await back.click()
+  await back.waitFor({ state: 'detached' })
+  assert.equal(await miniList.evaluate((el) => el.scrollTop), 0)
+  assert.ok(await miniList.evaluate((el) => el === document.activeElement))
   assert.deepEqual(errors, [])
   assert.deepEqual([...problems], [])
   console.log('PASS list feedback at scale', scale)

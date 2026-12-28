@@ -272,7 +272,7 @@ details[open] > summary > svg.lucide-chevron-down {
 .reveal-overlay {
   transition:
     opacity var(--disclosure-fade) ease-out,
-    translate var(--disclosure-time) var(--ease-out);
+    translate var(--disclosure-time) var(--ease-out, ease-out);
 }
 .reveal-overlay[inert] {
   opacity: 0;
