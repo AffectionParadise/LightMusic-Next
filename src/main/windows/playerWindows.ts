@@ -1,3 +1,4 @@
+import { applyPlayerSurface } from './playerSurface'
 import { createPlayerTray } from './playerTray'
 import { ask, disconnectDecisions } from '../decision'
 import { app, BrowserWindow, screen, type IpcMainEvent } from 'electron'
@@ -8,7 +9,6 @@ import type { PlaybackTools } from '../playback/playbackTools'
 import { active, type Command } from '../../shared/model'
 import { fitWindow, mainBounds } from '../../core/layout'
 import { miniPlacement } from '../../core/mini'
-import { playbackSurface } from '../../shared/windowOptions'
 import { miniInteraction, syncMiniWindow, windowPin, type WindowEffects } from './preferenceEffects'
 import { desktopWindow } from './desktop'
 import { deskHeight, deskTools, restoreDesk } from '../../core/desktop'
@@ -174,38 +174,7 @@ export function createPlayerWindows({
   let alphaMainWindow = false
   function material() {
     const w = windows.get('main')
-    if (!w) return
-    const winBuild = process.platform === 'win32' ? Number(process.getSystemVersion().split('.')[2]) : 0
-    const surface = playbackSurface(
-      s.prefs.playerMaterial,
-      playerPageVisible,
-      process.platform,
-      winBuild,
-      alphaMainWindow,
-      s.prefs.material
-    )
-    const selected = surface.override ?? s.prefs.material
-    s.playerSurface = surface.override ?? surface.status
-    s.materialActive = false
-    try {
-      if (process.platform === 'darwin') {
-        const enabled = selected === 'acrylic' || selected === 'transparent'
-        w.setVibrancy(selected === 'acrylic' ? 'under-window' : null)
-        w.setBackgroundColor(enabled ? '#00000000' : '#101927')
-        s.materialActive = enabled
-        return
-      }
-      if (process.platform !== 'win32') return
-      const kind = selected === 'mica' ? 'mica' : selected === 'acrylic' ? 'acrylic' : 'none'
-      if (!alphaMainWindow) w.setBackgroundMaterial(kind)
-      s.materialActive =
-        selected === 'transparent' || (!alphaMainWindow && kind !== 'none' && winBuild >= 22621)
-      // 即使离开播放页也要保持半透明边缘透明。
-      w.setBackgroundColor(alphaMainWindow || s.materialActive ? '#00000000' : '#101927')
-    } catch {
-      s.materialActive = false
-      if (surface.override) s.playerSurface = 'unavailable'
-    }
+    if (w && !w.isDestroyed()) applyPlayerSurface(w, s, playerPageVisible, alphaMainWindow)
   }
   function show(role: Role, passiveRetry = false) {
     const old = windows.get(role)

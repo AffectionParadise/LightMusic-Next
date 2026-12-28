@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Ear, Headphones, Speaker } from 'lucide-react'
 import { acousticDefaults, earBands, devices } from '../../../../shared/listening'
 import type { Shared } from '../../lib/appContract'
-import { previewContext } from '../../audio/audio'
+import { previewContext } from '../../audio/spectrumBus'
 import { Slider } from '../../ui/Inputs'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 

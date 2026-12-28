@@ -2,7 +2,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef } from 'react'
 import { envelope, filters, levels, nextFrame, spectrumId } from '../../../../core/spectrum'
 import type { Prefs } from '../../../../shared/model'
-import { connectSpectrum } from '../../audio/audio'
+import { connectSpectrum } from '../../audio/spectrumBus'
 import { spectrumPainter } from './spectrumPaint'
 
 type Props = {

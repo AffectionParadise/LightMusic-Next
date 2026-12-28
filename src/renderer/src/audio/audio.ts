@@ -1,3 +1,4 @@
+import { attachSpectrum } from './spectrumBus'
 import { liveMixer } from './liveMixer'
 import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
@@ -49,34 +50,6 @@ export function presentVideoFrames(session: number) {
 }
 
 // 仅在频谱可见时读取效果后信号，避免逐帧读取时钟分析器改变平滑和峰值。
-let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
-export function previewContext() {
-  const ctx = spectrumBus?.source.context
-  return ctx instanceof AudioContext ? ctx : undefined
-}
-export function connectSpectrum(token: number) {
-  if (!spectrumBus) return
-  const { source, ready } = spectrumBus
-  const rate = source.context.sampleRate
-  const node = source.context.createAnalyser()
-  node.fftSize = rate > 96000 ? 8192 : rate > 48000 ? 4096 : 2048
-  node.smoothingTimeConstant = 0
-  node.maxDecibels = -16
-  node.minDecibels = -80
-  const bins = new Uint8Array(node.frequencyBinCount)
-  source.connect(node)
-  return {
-    rate,
-    fftSize: node.fftSize,
-    read() {
-      if (!ready(token)) return
-      node.getByteFrequencyData(bins)
-      return bins
-    },
-    close: () => source.disconnect(node)
-  }
-}
-
 export function attachAudio(notify: (c: Clock) => void) {
   if (role !== 'main') return api.onClock(notify)
   const initial = Number(localStorage.getItem('rate'))
@@ -165,11 +138,9 @@ export function attachAudio(notify: (c: Clock) => void) {
     isVideo = false,
     desired = 0
   let waitingOutput = false
-  spectrumBus = {
-    source: analysis,
-    ready: (token) =>
-      token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
-  }
+  const releaseSpectrum = attachSpectrum(analysis, (token) =>
+    token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
+  )
   const output = outputRoute(api, ctx, fade, dsp.ready, () => playing ? pcmSession : undefined)
   const report = (event: 'failed' | 'started' | 'ended', msg?: string) => {
     engine.record(event)
@@ -836,7 +807,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     pcm.reset()
     stopRenderWatch()
     dsp.close()
-    spectrumBus = undefined
+    releaseSpectrum()
     void ctx.close()
   }
 }

@@ -1,3 +1,4 @@
+import { WindowControls } from './WindowControls'
 import { Btn } from './ui/Btn'
 import { recordingLive } from '../../shared/ximalaya'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
@@ -242,24 +243,7 @@ export function App() {
   const pinTitle = pinnedStyle ? cn('取消本曲固定','Unpin song') : cn('为本曲固定当前样式','Pin style to song')
   const nativeButtons = s.windowing?.platform === 'darwin' && p.nativeMacTrafficLights
   const controlsLeft = !nativeButtons && p.titlebarSide === 'left'
-  const controls = !nativeButtons && (
-    <div className="window-controls">
-      <Btn title={cn('最小化', 'Minimize')} click={() => send({ type: 'min' })}>
-        <Icon name="minimize" />
-      </Btn>
-      {!s.windowing?.fullscreen && (
-        <Btn
-          title={s.maximized ? cn('还原窗口', 'Restore window') : cn('最大化', 'Maximize')}
-          click={() => send({ type: 'max' })}
-        >
-          <Icon name={s.maximized ? 'restoreWindow' : 'maximize'} />
-        </Btn>
-      )}
-      <Btn title={cn('关闭', 'Close')} cls="close" click={() => send({ type: 'close' })}>
-        <Icon name="close" />
-      </Btn>
-    </div>
-  )
+  const controls = !nativeButtons && <WindowControls s={s} en={en} send={send} />
   return (
     <AccountActions.Provider value={{ settings: () => open('settings:sources'), note: (message, failed) => note({ message, kind: failed ? 'error' : 'success' }) }}>
     <main

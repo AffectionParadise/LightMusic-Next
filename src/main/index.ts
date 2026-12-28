@@ -1,3 +1,4 @@
+import { createMixServices } from './playback/mixServices'
 import { createTrackRegistry } from './library/trackRegistry'
 import { createUpdateChecks } from './preferences/updateChecks'
 import { configureStartup } from './preferences/startup'
@@ -42,9 +43,6 @@ import { DeveloperRecorder } from './diagnostics/recordings'
 import { incident } from './diagnostics/localReports'
 import { loadFoliaUsage } from './integrations/foliaAi'
 import { restoreFoliaConnection } from './integrations/foliaCommands'
-import { StemSource } from './playback/stemSource'
-import { hasNative } from './playback/foliaNative'
-import { FoliaScanController } from './playback/foliaScan'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type State } from '../shared/model'
 import type { Local } from '../shared/model'
@@ -57,7 +55,6 @@ import { FmRecorder } from './playback/fmRecorder'
 import { sheetImage } from '../services/catalogue/sheets'
 import { startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
-import { isSingleRepeat } from '../core/queue'
 import { createStateChannel } from './ipc/stateChannel'
 import { QueueEdits } from '../core/queueEdits'
 import { Library } from './library/library'
@@ -65,23 +62,19 @@ import { Favorites } from './library/favorites'
 import { restoreLx } from './integrations/lx'
 import { AudioCache } from './playback/mediaBuffer'
 import { scan, setupProtocol } from './playback/media'
-import { lyrics, search } from '../services/online'
+import { search } from '../services/online'
 import { createDirectoryReader } from './downloads/directoryReader'
 import { artwork } from '../services/catalogue/discover'
 import { installedSources } from '../shared/sources'
 import { listener, onListenerChange } from '../services/integrations/sourceAccount'
 import { analyzeChorus } from './playback/chorusAnalysis'
-import { MixInstaller } from './playback/mixInstaller'
 import { backgroundVideo } from './playback/backgroundVideo'
-import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { Downloads } from './downloads/downloads'
 import { costs } from './diagnostics/performance'
 import { HomeLibrary } from './library/homeLibrary'
 import { expireEpisodes } from '../services/library/episodeRetention'
 import { Podcasts } from '../services/catalogue/podcast'
-import { StyleDirector } from './playback/styleDirector'
-import { estimateTempo } from '../shared/foliaDirector'
 import { createCatalogueQueries } from './library/catalogueQueries'
 import { createFileImports } from './library/fileImports'
 
@@ -236,76 +229,11 @@ const sink = new Output(root, cache, fallbackOutput, (info) => {
   s.outputInfo = info
   broadcast('state', s)
 })
-const mixInstaller = new MixInstaller(
-  profile,
-  (status) => {
-    s.mixInstall = status
-    if (status?.state !== 'downloading') void refreshMixFiles()
-    if (status?.state === 'done') {
-      autoMix.invalidate()
-      syncAutoMix()
-    }
-    if (!exiting) broadcast('state', s)
-  },
-  fetch,
-  hasNative()
-)
-const stemSource = new StemSource(root, cache, () => mixInstaller.dir)
-const styleDirector = new StyleDirector()
-const foliaScan = new FoliaScanController(
-  root,
-  cache,
-  () => mixInstaller.dir,
-  () => {
-    const scan = s.foliaScan
-    if (
-      scan?.session === s.session &&
-      scan.data?.beatTimes.length &&
-      s.prefs.foliaDisplay.director?.strategy === 'bpm'
-    )
-      styleDirector.measured(s.prefs, s.session, estimateTempo(scan.data.beatTimes))
-    if (!exiting) broadcast('state', s)
-  },
-  {
-    key: (track) => (s.lxPlayback?.used ? '' : audioCache.key(track, playback.currentPrefs(), true)),
-    read: (key, signal) => audioCache.mixInput(key, signal)
-  }
-)
-const autoMix = new AutoMix(
-  root,
-  cache,
-  () => mixInstaller.dir,
-  audioCache,
-  () => broadcast('state', s),
-  async (track, signal) => (await lyrics(track, signal))?.lyric
-)
-async function refreshMixFiles() {
-  const dir = mixInstaller.dir
-  const sizes = await mixInstaller.inventory()
-  if (!exiting && dir === mixInstaller.dir) {
-    const changed = s.mixFiles?.[4] !== sizes[4]
-    s.mixFiles = sizes
-    if (changed || s.prefs.foliaAnalysis) syncAutoMix()
-    broadcast('state', s)
-  }
-}
-function syncAutoMix() {
-  const local = playback.recording()
-  if (!exiting && (!stemSource.active(s, local) || s.prefs.foliaAnalysis !== true)) foliaScan.sync(s, local)
-  if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
-  const fade = s.prefs.transition === 'crossfade' && isSingleRepeat(s)
-  if (
-    !exiting &&
-    (fade ||
-      autoMix.preparingFade ||
-      s.repeatFade ||
-      s.prefs.transition === 'automix' ||
-      s.autoMix ||
-      s.mixDevices)
-  ) {
-    autoMix.sync(s, local, isSingleRepeat(s) ? local : lib.data[s.next ?? ''], playback.currentPrefs())
-  }
-}
+const { mixInstaller, stemSource, styleDirector, foliaScan, autoMix, syncAutoMix, refreshMixFiles } =
+  createMixServices({
+    root, cache, profile, audioCache, state: () => s, playback: () => playback,
+    lookup: (id) => lib.data[id], isExiting: () => exiting, notify: () => broadcast('state', s)
+  })
 const sectionTimeline = new SectionTimeline({
   key: (track) => track.path || (s.lxPlayback?.used ? '' : audioCache.key(track, playback.currentPrefs())),
   async read(track, key, duration, signal) {
@@ -693,7 +621,7 @@ else {
         }
       })
       s.mixFolder = mixInstaller.name
-      const inventory = mixInstaller.inventory().catch(() => undefined)
+      const inventory = refreshMixFiles(true).catch(() => undefined)
       queueEdits.reset(s, lib.queueSave)
       queueEdits.sync(s)
       lib.queueSave = queueEdits.save
@@ -711,9 +639,8 @@ else {
       s.mediaBackend = mediaStartup.active && s.prefs.nativeSmtc ? 'starting' : 'chromium'
       recorder.observe(s)
       s.home = home.view
-      const [, mixFiles] = await Promise.all([podcasts.init(), inventory, cleanStreams])
+      await Promise.all([podcasts.init(), inventory, cleanStreams])
       if (exiting) return
-      if (mixFiles) s.mixFiles = mixFiles
       s.podcasts = podcasts.view()
       if (podcasts.cleanup) {
         await expireEpisodes(
