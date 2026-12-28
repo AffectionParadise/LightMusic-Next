@@ -303,18 +303,28 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
   useLayoutEffect(() => {
     // Wayland 新窗口显示前可能没有动画帧，从已运行的父窗口检查样式和画布布局。
     let timer: number
+    let current = true
+    const failed = () => {
+      if (current && !win.closed) win.close()
+    }
     const show = () => {
       if (win.closed) return
       if (!surfaceReady(win, canvas.current)) {
         timer = window.setTimeout(show, 32)
         return
       }
-      void window.light.send({ type: 'videoPip', action: 'show', session: s.session }).then(error => {
-        if (error && !win.closed) win.close()
-      }, () => win.close())
+      void window.light.send({ type: 'videoPip', action: 'show', session: s.session }).then(async error => {
+        if (!error || !current || win.closed) return
+        // 循环交界时，主进程可能先换会话，界面尚未收到更新。由新会话接管同一窗口。
+        const latest = await window.light.initial()
+        if (!latest || latest.session === s.session) failed()
+      }).catch(failed)
     }
     timer = window.setTimeout(show, 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
   }, [win, s.session])
   useEffect(() => {
     wake()

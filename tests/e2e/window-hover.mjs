@@ -443,6 +443,25 @@ async function picture() {
     await Promise.all([again.waitForEvent('close'), again.keyboard.down('Escape')])
     await w.keyboard.up('Escape')
   })
+  await check('picture reopen across repeat', async () => {
+    // 让旧会话的显示请求与下一轮播放交接，子窗口必须存活并继续出画。
+    const session = await w.evaluate(async () => (await window.light.initial()).session)
+    await send({ type: 'seek', session, time: 5.4 })
+    await button.focus()
+    await w.waitForFunction(() => {
+      const video = document.querySelector('.video video')
+      return video.currentTime >= video.duration - 0.1 && !video.ended
+    })
+    const next = await open(() => w.keyboard.press('Enter'), '.pip-player', 'picture repeat')
+    await w.waitForFunction(() => {
+      const video = document.querySelector('.video video')
+      return !video.paused && video.currentTime > 0.15 && video.currentTime < 3
+    })
+    assert.notEqual(await w.evaluate(async () => (await window.light.initial()).session), session)
+    await next.waitForFunction(() => document.querySelector('.pip-player > canvas')?.width > 300)
+    await Promise.all([next.waitForEvent('close'), next.keyboard.down('Escape')])
+    await w.keyboard.up('Escape')
+  })
 }
 try {
   await w.locator('main').waitFor()
