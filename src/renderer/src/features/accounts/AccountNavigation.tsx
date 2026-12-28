@@ -9,6 +9,7 @@ import { useChoice } from '../../ui/browseMemory'
 import { MenuButton } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { useSignedInAccounts } from './session'
+import type { AccountScroll } from './useAccountScroll'
 import { feeds, sectionsOf, sectionOf, type Section } from './sections'
 import './accounts.css'
 import './accountSidebar.css'
@@ -21,6 +22,7 @@ type Destination = {
   fallback?: boolean
   preview?: boolean
   visitId: number
+  scroll: AccountScroll
 }
 type Navigation = {
   accounts: SourceAccount[]
@@ -42,6 +44,13 @@ export function useAccountNavigation(beforeOpen: () => void) {
     }
   }, [route, current])
   const sequence = useRef(0)
+  const positions = useRef(new Map<AccountSource, AccountScroll>())
+  useLayoutEffect(() => {
+    const slots = positions.current
+    for (const [source, slot] of slots)
+      if (!route || !accounts.some(a => a.source === source && a.revision === slot.revision))
+        slots.delete(source)
+  }, [accounts, route])
   function visit(a: SourceAccount, section: Section, feed?: PersonalFeed, preview?: boolean) {
     if (!route && document.activeElement instanceof HTMLElement) {
       const focused = document.activeElement
@@ -53,8 +62,12 @@ export function useAccountNavigation(beforeOpen: () => void) {
     const choices = sectionsOf(a)
     const supported = choices.includes(section)
     const valid = feed && feed !== 'playlist' && sectionOf(feed) === section && a.feeds.includes(feed)
+    const last = positions.current.get(a.source)
+    const scroll = last?.revision === a.revision ? last : { revision: a.revision }
+    positions.current.set(a.source, scroll)
     move({
       preview,
+      scroll,
       visitId: ++sequence.current,
       fallback: !supported || (!!feed && !valid),
       source: a.source,

@@ -5,6 +5,8 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { matrix } from './account-fixtures.mjs'
+import { checkAccountScroll } from '../helpers/account-session-scroll.mjs'
+import { listWindow } from '../helpers/list-return.mjs'
 import { accountSources } from '../../src/shared/sourceAccounts.ts'
 import { feedName, feeds, sectionOf } from '../../src/renderer/src/features/accounts/sections.ts'
 
@@ -354,6 +356,12 @@ async function exercise(dpi, variants) {
         failures.length,
         JSON.stringify(failures.slice(-2))
       )
+    }
+    // 复用双登录联网检查的交互断言，账号和栏目仍由上方离线样本提供。
+    if (dpi === 1.25) {
+      await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'zh', reduce: false } }))
+      await w.reload()
+      await checkAccountScroll(await listWindow(app))
     }
   } finally {
     await app.close()

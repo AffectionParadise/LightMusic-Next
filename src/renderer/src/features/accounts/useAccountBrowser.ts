@@ -16,6 +16,7 @@ import { appendPage, replaceKeys, type Loaded } from './pages'
 import { accountError, requestAccount, currentSession } from './session'
 import { sectionOf, type Section } from './sections'
 import { useAccountSelection } from './useAccountSelection'
+import { useAccountScroll, type AccountScroll } from './useAccountScroll'
 import { useAccountFocus, type AccountLocation } from './useAccountFocus'
 
 type Page = {
@@ -38,7 +39,7 @@ type Snapshot = {
 export type AccountBrowserOptions = AccountLocation & {
   account: SourceAccount
   en: boolean
-  initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean }
+  initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean; scroll?: AccountScroll }
   changeSection: (section: Section, feed?: PersonalFeed) => void
   back: () => void
   notice: (message: string, failed: boolean) => void
@@ -56,7 +57,6 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     [plan, preview] = useState<SyncPreview>()
   const variants = data ? data.variants : route?.variants
   const selectedVariant = data ? data.selectedVariant : route?.variant
-  const [sessionOpen, showSession] = useState(false)
   const sessionTrigger = useRef<HTMLButtonElement>(null)
   const section = initial.section
   const [parent, remember] = useState<Snapshot>()
@@ -102,6 +102,10 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     visit(...args)
   }
   const [adding, choose] = useState<{ key: string; title: string }>()
+  const [sessionOpen, showSession] = useAccountScroll(
+    initial.scroll, section, route?.feed ?? initial.feed ?? visible[0], view,
+    !!data || !visible.length, !!(initial.preview || plan || detail || recording || parent || adding)
+  )
   const [editable, editList] = useState<{ key: string; title: string }>()
   const request = useRef(0)
   // 加载状态会替换工具栏，按动作查找新按钮。
@@ -225,7 +229,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     if (q.op === 'feed' && !append) {
       if (q.feed !== 'playlist' || q.list !== pendingDirectoryPlay.current)
         pendingDirectoryPlay.current = undefined
-      showSession(false)
+      if (route) showSession(false)
       inspect(undefined)
       pause(false)
       requireCheck(false)

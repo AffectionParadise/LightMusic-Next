@@ -3,7 +3,8 @@ import { entityKey } from '../../../../shared/model'
 import type { PersonalFeed } from '../../../../shared/sourceAccounts'
 import type { ArtworkMotion } from '../../lib/entityMotion'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
-import { useShortAccount } from './accountViewport'
+import { shortAccountQuery, useShortAccount } from './accountViewport'
+import { readAccountOffsets, restoreAccountOffsets } from './useAccountScroll'
 import type { Section } from './sections'
 
 export type AccountLocation = {
@@ -32,24 +33,35 @@ export function useAccountFocus(
     // 从更多菜单选择后标签可能变宽，确保操作栏在播放栏上方可见，焦点仍留在菜单按钮。
     view.current?.querySelector('.' + anchor)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [route, section, short])
-  const resumeOffset = useRef(0)
+  // 切换滚动容器时旧元素可能已失去溢出，须在滚动时记住位置。
+  const resume = useRef<ReturnType<typeof readAccountOffsets>>(undefined)
   const bindView = useCallback((node: HTMLDivElement) => {
-    const headerHeight = () => {
-      const results = node.querySelector<HTMLElement>(':scope > .account-results')
-      return results
-        ? results.getBoundingClientRect().top - node.getBoundingClientRect().top + node.scrollTop
-        : 0
-    }
     view.current = node
-    if (resumeOffset.current > 0) node.scrollTop = headerHeight() + resumeOffset.current
-    const active = document.activeElement
-    if (active instanceof HTMLElement && node.contains(active))
-      active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    const panel = node.closest('.account-content')
+    const combined = node.classList.contains('account-viewport')
+    const media = window.matchMedia(shortAccountQuery)
+    const remember = (event: Event) => {
+      // 窗口变高时，浏览器可能在断点通知前先压缩滚动范围并派发 scroll。
+      if (combined !== media.matches) return
+      const target = event.target
+      if (target === node || (!combined && target instanceof HTMLElement && target.matches('.account-session-scroll')))
+        resume.current = readAccountOffsets(node)
+    }
+    panel?.addEventListener('scroll', remember, true)
     return () => {
-      resumeOffset.current = Math.max(0, node.scrollTop - headerHeight())
+      panel?.removeEventListener('scroll', remember, true)
       view.current = null
     }
   }, [])
+  useLayoutEffect(() => {
+    const node = view.current
+    if (!node) return
+    const cancel = resume.current && restoreAccountOffsets(node, resume.current)
+    const active = document.activeElement
+    if (active instanceof HTMLElement && node.contains(active))
+      active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    return cancel
+  }, [short])
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
   function backButton() {

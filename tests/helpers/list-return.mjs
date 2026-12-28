@@ -68,6 +68,9 @@ export function listChecks(w, win, shots) {
       const target = el.nextElementSibling.querySelector('.back-to-top')
       const b = target.getBoundingClientRect()
       const bounds = el.getBoundingClientRect()
+      const side = el.hasAttribute('data-return-side')
+      const left = side ? bounds.right : bounds.left
+      const right = bounds.right + (side ? parseFloat(getComputedStyle(el).marginInlineEnd) : 0)
       const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
       return {
         rect: [b.x, b.y, b.width, b.height],
@@ -75,7 +78,7 @@ export function listChecks(w, win, shots) {
         cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
         hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
           target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
-        inside: b.left >= bounds.left - 1 && b.right <= bounds.right + 1 &&
+        inside: b.left >= left - 1 && b.right <= right + 1 &&
           b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
         clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1),
         bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop

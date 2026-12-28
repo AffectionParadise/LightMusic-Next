@@ -155,7 +155,7 @@ export function AccountPage(props: Props) {
       <div id="account-session-panel">
         <Reveal mode="details" keepTriggerVisible={false}>
           {sessionOpen && (
-            <ListViewport en={en} className="account-session-scroll scroll">
+            <ListViewport en={en} sideDock={!short} className="account-session-scroll scroll">
               <SessionPanel en={en} account={a}>
                 {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
                 {(a.canRenew || a.sessionControls) &&
@@ -612,6 +612,7 @@ export function AccountPage(props: Props) {
     <>
       <ListViewport
         en={en}
+        sideDock={short}
         className={short ? 'scroll account-viewport' : 'account-stack'}
         ref={short ? bindView : undefined}
       >
