@@ -150,6 +150,29 @@ try {
     assert.ok((step.mid - step.start) * (step.to - step.mid) > 0, JSON.stringify(step))
   }
   await aligned(root, 1)
+  // 相邻长译文改变行高，移动和高度须连续过渡，重排后仍与目标重合。
+  const taller = await root.evaluate((el) => {
+    const mark = el.querySelector('.menu-highlight')
+    const button = el.querySelectorAll('button:enabled')[2]
+    const from = mark.getBoundingClientRect().height
+    button.style.minHeight = '60px'
+    const rect = button.getBoundingClientRect()
+    button.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerType: 'mouse', clientX: rect.left + 20, clientY: rect.top + 10
+    }))
+    const height = mark.getAnimations().find((a) => a.transitionProperty === 'height')
+    if (!height) throw Error('No height transition')
+    height.pause()
+    height.currentTime = height.effect.getTiming().duration / 2
+    const mid = mark.getBoundingClientRect().height
+    for (const move of mark.getAnimations()) move.finish()
+    return { from, mid, to: rect.height }
+  })
+  assert.ok(taller.from < taller.mid && taller.mid < taller.to, JSON.stringify(taller))
+  await aligned(root, 2)
+  await buttons.nth(2).evaluate((b) => b.style.removeProperty('min-height'))
+  await key('ArrowUp')
+  await aligned(root, 1)
   await buttons.nth(5).hover()
   await aligned(root, 5, true)
   await w.mouse.move(8, 8)
@@ -188,6 +211,23 @@ try {
   assert.ok(await more.evaluate((b) => b === document.activeElement))
   await row.click({ button: 'right' })
   await settle(root)
+  await key('Home')
+  for (const [corners, outer, inner] of [['small', 4, 2], ['large', 22, 16], ['normal', 14, 8]]) {
+    await w.evaluate((corners) => window.light.send({ type: 'settings', patch: { corners } }), corners)
+    await w.locator('main.corners-' + corners).waitFor()
+    await aligned(root, 0)
+    const radii = await root.evaluate((menu) =>
+      [menu, menu.querySelector('.menu-highlight')].map((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))
+    )
+    assert.deepEqual(radii, [outer, inner], 'context menu ' + corners)
+  }
+  // 独立工具窗口会为两侧滚动槽同时留白。即使没有溢出，左槽也会移动绝对定位原点。
+  await root.evaluate((menu) => { menu.style.scrollbarGutter = 'stable both-edges' })
+  await key('ArrowDown')
+  await aligned(root, 1)
+  await root.evaluate((menu) => menu.style.removeProperty('scrollbar-gutter'))
+  await key('Home')
+  await aligned(root, 0)
   const subs = root.locator('button[aria-haspopup=menu]')
   const first = subs.nth(0)
   const second = subs.nth(1)

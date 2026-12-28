@@ -16,7 +16,7 @@ footer {
   flex: none;
   width: 58px;
   height: 58px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   box-shadow: 0 5px 14px #0003;
 }
 .song {

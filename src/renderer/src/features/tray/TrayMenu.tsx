@@ -120,7 +120,7 @@ function Playback({ view }: { view: TrayView }) {
                 <i />
               </span>
             )}
-            <span>{track?.by.length
+            <span>{track?.by?.length
               ? <ArtistButtons by={track.by} en={en} visit={i => send('credit', i, track.session)} />
               : subtitle}</span>
           </span>
@@ -325,7 +325,7 @@ export function TrayMenu() {
   return (
     <main
       lang={view.en ? 'en' : 'zh-CN'}
-      className={['tray-window', light ? 'light' : 'dark', view.reduce && 'reduce', closing && 'closing']
+      className={['tray-window', 'corners-' + view.corners, light ? 'light' : 'dark', view.reduce && 'reduce', closing && 'closing']
         .filter(Boolean)
         .join(' ')}
       style={

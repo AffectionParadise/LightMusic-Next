@@ -13,7 +13,7 @@
 .normal-lyrics-entry small {
   flex: none;
   padding: 1px 7px;
-  border-radius: var(--inner-radius, 7px);
+  border-radius: var(--compact-radius);
   font-size: 12px;
   font-weight: 550;
   line-height: 1.55;
@@ -55,7 +55,7 @@
 .words:has(> .lyric-scroll:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .words > .lyric-scroll:focus-visible {
   outline: none;
@@ -105,7 +105,7 @@
   font-size: calc(var(--size) * 1.2);
   font-weight: var(--lr-weight, 700);
   padding: calc(clamp(0.38em, 3.1cqh, 0.76em) * var(--lr-spacing, 1)) 0.42em;
-  border-radius: 0.48em;
+  border-radius: var(--dialog-radius);
   overflow-wrap: anywhere;
   line-height: var(--lr-leading, 1.32);
   user-select: none;
@@ -237,10 +237,10 @@
 .lyric-scroll.untimed .line-body {
   opacity: 0.78;
 }
-.line:is(:hover, :where([data-list-keys]) :focus-within):has(.stamp) {
+.line:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-within):has(.stamp) {
   background-color: var(--hover);
 }
-.lyric-scroll .line:is(.now, :hover, :where([data-list-keys]) :focus-within) .line-body {
+.lyric-scroll .line:is(.now, :where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-within) .line-body {
   filter: none;
   opacity: 1;
   transform: none;
@@ -262,6 +262,7 @@
   direction: ltr;
   width: var(--stamp-width);
   height: 32px;
+  border-radius: var(--compact-radius);
   opacity: 0;
   transition: opacity 180ms ease;
 }
@@ -269,7 +270,7 @@
   flex: none;
   pointer-events: none;
 }
-.line:hover .stamp,
+:where(html:not([data-list-keys])) .line:hover .stamp,
 :where(html[data-list-keys]) .line:focus-within .stamp {
   opacity: 1;
 }
@@ -400,7 +401,7 @@
 .lyric-scroll .line-body:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 0.14em;
-  border-radius: 0.2em;
+  border-radius: var(--compact-radius);
 }
 .line-body.backing-lyric {
   margin-top: 0.24em;

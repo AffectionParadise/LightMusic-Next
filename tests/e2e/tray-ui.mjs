@@ -266,6 +266,9 @@ export async function testTray({ app, w, send, read, snap }) {
     ),
     bottom: document.querySelector('.tray-bottom').getBoundingClientRect().top
   }))
+  // 缺少可点击的歌手信息时，封面旁保留普通署名。
+  await display({ corners: 'small', track: { id: 'plain', title: 'No links', artist: 'Plain credit' } })
+  await menu.locator('main.corners-small .tray-byline', { hasText: 'Plain credit' }).waitFor()
   await display({})
   await menu.waitForTimeout(300)
   const initial = await layout()

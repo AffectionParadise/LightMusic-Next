@@ -8,6 +8,7 @@ type Mode = 'full' | 'compact' | 'sidebar'
 // 三种布局共用已挂载控件。切换前测量实时位置，含尚未完成的反向移动。
 export function PlaybackBar({
   mode,
+  corners,
   finish,
   lightTheme,
   powerSave,
@@ -17,6 +18,7 @@ export function PlaybackBar({
   children
 }: {
   mode: Mode
+  corners: string
   finish: BarStyle
   lightTheme: boolean
   powerSave: boolean
@@ -300,6 +302,7 @@ export function PlaybackBar({
       onBlur={e=>{ if (expanded && !e.currentTarget.contains(e.relatedTarget)) expand(false) }}
       data-custom={layout?'':undefined} data-persist={persist?'':undefined}>
       <BarSurface
+        corners={corners}
         finish={finish}
         lightTheme={lightTheme}
         refract={!powerSave && mode !== 'sidebar'}

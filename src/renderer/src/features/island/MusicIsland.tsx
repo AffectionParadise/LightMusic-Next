@@ -406,7 +406,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               </button>
               <span>
                 <strong dir="auto">{title}</strong>
-                <small dir="auto">{track?.by.length ? <IslandArtists s={s} /> : byline}</small>
+                <small dir="auto">{track?.by?.length ? <IslandArtists s={s} /> : byline}</small>
               </span>
             </div>
           )}
@@ -728,7 +728,7 @@ function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { still: b
               {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && (
                 <BusyIcon size={12} />
               )}
-              {track?.artist && <>{layout.focus ? <IslandArtists s={s} /> : track.artist} · </>}
+              {track?.artist && <>{layout.focus && track.by?.length ? <IslandArtists s={s} /> : track.artist} · </>}
               {status}
             </div>
           )}

@@ -36,7 +36,7 @@
 .sync-step .btn {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--hover);
   flex: none;
 }
@@ -94,7 +94,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
 }
 .sync-results > div {
   position: relative;
@@ -106,7 +106,7 @@
   align-items: center;
   gap: 10px;
   padding-inline: 10px;
-  border-radius: 11px;
+  border-radius: var(--row-radius);
   cursor: pointer;
 }
 .sync-results [role='option']:hover {
@@ -119,7 +119,7 @@
 .sync-ordinal {
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   min-width: 30px;
   padding-inline: 5px;
   height: 30px;
@@ -163,7 +163,7 @@
   opacity: 1;
   background: var(--sync-tint);
   box-shadow: inset 0 0 0 1px var(--sync-line);
-  border-radius: 10px;
+  border-radius: var(--row-radius);
 }
 .folia-sync .sync-step {
   border-bottom: 1px solid var(--line);
@@ -204,7 +204,7 @@
   align-items: center;
   justify-content: flex-start;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   gap: 12px;
   color: var(--muted);
   line-height: 1.5;
@@ -227,7 +227,7 @@
   display: grid;
   gap: 8px;
   padding: 16px;
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   background: var(--sync-tint);
   box-shadow: inset 0 0 0 1px var(--sync-line);
 }

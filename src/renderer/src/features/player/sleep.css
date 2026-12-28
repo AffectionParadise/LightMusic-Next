@@ -48,7 +48,7 @@
   background: transparent;
   border: none;
   color: var(--muted);
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   min-height: 32px;
   font-size: 13px;
   white-space: nowrap;

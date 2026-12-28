@@ -31,7 +31,7 @@
   text-align: left;
   width: 100%;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--row-radius);
 }
 :where(html:not([data-list-keys])) .tool-row:hover,
 :where(html[data-list-keys]) .tool-row:focus-visible {
@@ -42,7 +42,7 @@
   height: 67px;
   object-fit: cover;
   background: var(--hover);
-  border-radius: 6px;
+  border-radius: var(--compact-radius);
 }
 .tool-row span {
   flex: 1;
@@ -65,7 +65,7 @@
   height: 100%;
   overflow: auto;
   background: var(--card-well);
-  border-radius: 10px;
+  border-radius: var(--row-radius);
 }
 .score-view img {
   aspect-ratio: auto 1 / 1.414;

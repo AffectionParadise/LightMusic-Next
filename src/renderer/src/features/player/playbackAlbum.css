@@ -178,7 +178,7 @@ main[data-immersive] .collapse {
 .art-switch {
   gap: 5px;
   padding: 6px 11px;
-  border-radius: 20px;
+  border-radius: var(--dialog-radius);
   font-size: 13px;
   background: var(--hover);
 }
@@ -190,7 +190,7 @@ main[data-immersive] .art-switch {
   margin: 16px 0 0 34px;
   background: #0004;
 }
-main[data-immersive] .art-switch:hover {
+:where(html:not([data-list-keys])) main[data-immersive] .art-switch:hover {
   background-color: #0008;
 }
 @media (max-height: 610px) {

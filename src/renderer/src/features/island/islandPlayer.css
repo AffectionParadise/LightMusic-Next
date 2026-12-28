@@ -16,7 +16,7 @@ main.music-island {
   grid-template-areas: 'art tools' 'art lines' 'art progress' 'art controls';
   column-gap: 23px;
   padding: 10px 20px 12px 0;
-  border-radius: 22px;
+  border-radius: var(--dialog-radius);
   border: 1px solid #ffffff30;
   background:
     radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--glow) 25%, transparent), transparent 58%),
@@ -86,7 +86,7 @@ button.island-source {
   -webkit-app-region: no-drag;
   padding: 6px;
   margin-left: -6px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   gap: 3px;
   max-width: 45%;
 }
@@ -183,6 +183,8 @@ button.island-source {
   grid-area: art;
   display: block;
   margin: -10px 0 -12px;
+  --art-edge: max(0px, var(--dialog-radius) - 1px);
+  border-radius: var(--art-edge) 0 0 var(--art-edge);
   overflow: hidden;
   position: relative;
   text-align: left;
@@ -200,6 +202,7 @@ button.island-source {
   scale: 1.035;
 }
 .island-open {
+  border-radius: inherit;
   width: 100%;
   height: 100%;
 }
@@ -274,12 +277,13 @@ button.island-source {
   min-height: 0;
   font-size: 13px;
   color: #ffffffa8;
-  border-radius: 5px;
+  border-radius: var(--compact-radius);
 }
 .island-lead {
   min-width: 0;
 }
 .island-current {
+  border-radius: var(--row-radius);
   font-weight: 670;
   font-size: 23px;
   animation: island-enter 210ms ease-out;
@@ -302,7 +306,7 @@ button.island-source {
   min-height: 28px;
   margin-top: 3px;
   padding-inline: 8px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   color: var(--accent);
 }
 :where(html:not([data-list-keys])) .island-browse:hover,
@@ -428,6 +432,7 @@ main.music-island[data-mode='strip'].island-lyric-only .island-readout .island-c
   -webkit-app-region: drag;
 }
 .music-island .island-expand {
+  border-radius: var(--row-radius);
   padding-block: 4px;
 }
 .island-grip {
@@ -443,7 +448,7 @@ main.music-island[data-mode='strip'].island-lyric-only .island-readout .island-c
   min-width: 130px;
   padding: 4px 6px;
   line-height: 1.25;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   z-index: 1;
   text-align: center;
   pointer-events: none;

@@ -80,6 +80,20 @@ button:is(.music-card, .tool-row, .annual-row, .lx-choose, .dev-line, .viper-mod
   transition-property: color;
 }
 
+/* 临时填色只在进入时渐显。扫过列表或切回键盘时，旧命中区立即清空，焦点环始终同帧出现。 */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :where(main, .desktop, .mini):not(.reduce, .still-feedback) :is(
+    .mini-actions button, .mini-flag, .mini-style-link, .mini-empty button, .mini-entry > button[data-row],
+    .mini-pin, .art-switch, .qb-mode, .qb-skip, .qb-note, .wall-entry, .wall-locate, .wall-spine button, .tool-row,
+    .folia-actions .btn, .island-action, .island-browse, .island-source, .island-picker button,
+    .desk-bar .btn, .pip-chrome .btn, .movie-transport .btn,
+    /* 开关与浮动工具要在状态改变的同一帧更新底色，保留其显隐和图标过渡。 */
+    .playback-bar .center > :where(.btn:not([aria-pressed], [aria-expanded]))
+  ):enabled:is(:where(html:not([data-list-keys], [data-stage-pointer])) :hover, :where([data-list-keys]) :focus-visible,
+    [aria-pressed='true'], [aria-expanded='true'], [aria-current='true']) {
+    transition: color 100ms ease-out, background-color 125ms var(--ease-out);
+  }
+}
 /* 仅新选命令缓入，长按方向键或扫过多个选项时残留高亮会混淆当前目标。 */
 main:not(.reduce, .still-feedback) .command-list:not([data-pointing]) [aria-selected='true'] {
   transition:

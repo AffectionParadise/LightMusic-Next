@@ -71,7 +71,7 @@
   height: 0;
   overflow: hidden;
 }
-:is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover:not([aria-disabled='true']) {
+:where(html:not([data-list-keys], [data-stage-pointer])) :is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover:not([aria-disabled='true']) {
   background: var(--hover);
   color: var(--fg);
 }

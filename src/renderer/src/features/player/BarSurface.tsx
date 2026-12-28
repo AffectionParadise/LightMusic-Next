@@ -9,11 +9,13 @@ let firstBar = true
 
 export const BarSurface = memo(function BarSurface({
   finish,
+  corners,
   lightTheme,
   refract,
   reduce
 }: {
   finish: BarStyle
+  corners: string
   lightTheme: boolean
   refract: boolean
   reduce: boolean
@@ -48,6 +50,7 @@ export const BarSurface = memo(function BarSurface({
       delete el.dataset.starting
     }
   }, [finish])
+  // 仅切换圆角不会触发 ResizeObserver，需要同步重建玻璃轮廓和折射贴图。
   useLayoutEffect(() => {
     const el = surface.current
     const image = map.current
@@ -138,7 +141,7 @@ export const BarSurface = memo(function BarSurface({
       opaque.removeEventListener('change', visibility)
       reset()
     }
-  }, [lens, reduce])
+  }, [lens, reduce, corners])
   return (
     <>
       <div

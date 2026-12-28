@@ -61,6 +61,8 @@
   color: var(--muted);
 }
 .mini-empty button {
+  border-radius: var(--row-radius);
+  padding: 6px 10px;
   color: var(--accent);
 }
 .mini-queue-pane {
@@ -116,13 +118,13 @@
   width: 100%;
   padding: 0 9px 0 6px;
   gap: 10px;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   text-align: left;
 }
 .mini-entry > img {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--compact-radius);
 }
 .mini-entry > span:not([data-quality]) {
   flex: 1;
@@ -240,7 +242,7 @@
   transition-property: color;
   justify-content: flex-start;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
   padding: 0 6px;
 }
 .mini-actions,
@@ -327,7 +329,7 @@
 :where(html:not([data-list-keys])) .mini-actions .mini-quit:hover {
   color: #ef7878;
 }
-:where(html:not([data-list-keys])) .mini-drawer button:hover:not(:disabled, [aria-selected='true'], [aria-pressed='true'], [aria-current]) {
+:where(html:not([data-list-keys])) .mini-drawer button:hover:not(:disabled, .segments *, [aria-selected='true'], [aria-pressed='true'], [aria-current]) {
   background: var(--hover);
 }
 .mini.reduce *,

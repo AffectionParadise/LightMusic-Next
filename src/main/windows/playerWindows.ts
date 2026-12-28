@@ -649,6 +649,7 @@ export function createPlayerWindows({
       }
     }
     if (changed.dock) miniDock?.reset()
+    if (changed.miniCorners) miniDock?.refreshCorners()
     if (changed.shadow)
       for (const [role, w] of windows)
         if (!w.isDestroyed()) w.setHasShadow(role !== 'desktop' && s.prefs.shadow)

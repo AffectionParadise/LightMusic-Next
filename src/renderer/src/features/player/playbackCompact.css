@@ -4,7 +4,7 @@
   inset: auto 72px calc(16px + var(--bar-lift,0px)) clamp(12px, 100% - var(--compact-width) - 72px, 72px);
   margin-inline: auto;
   max-width: var(--compact-width);
-  border-radius: 20px;
+  border-radius: var(--dialog-radius);
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 40px;
   gap: 14px;

@@ -21,6 +21,7 @@
 }
 .openSong .open-cover {
   flex: none;
+  border-radius: var(--row-radius);
 }
 @property --mix-progress {
   syntax: '<percentage>';
@@ -47,7 +48,7 @@
   --beam-body: oklch(from currentColor .81 clamp(.12, c, .18) h);
   --beam-tail: oklch(from currentColor .72 .16 calc(h - 32));
   --beam-glow: oklch(from currentColor .75 .18 h / .84);
-  --beam-radius: 17px;
+  --beam-radius: var(--card-radius);
   --beam-period: 3.2;
   position: absolute;
   inset: -6px -7px;
@@ -75,7 +76,7 @@
 @media (max-width: 980px) {
   .playback-mix-card {
     inset: -4px -3px -4px -6px;
-    --beam-radius: 13px;
+    --beam-radius: var(--panel-radius);
   }
 }
 .playback-mix-cue > svg {
@@ -150,7 +151,7 @@
 }
 .openSong .cover {
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: inherit;
 }
 .now-actions {
   flex: none;

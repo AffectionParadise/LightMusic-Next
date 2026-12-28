@@ -9,7 +9,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   :where(summary, [role='button'], [role='link'], [role='tab'], a[href]) {
-    border-radius: 6px;
+    border-radius: var(--compact-radius, 6px);
   }
 }
 

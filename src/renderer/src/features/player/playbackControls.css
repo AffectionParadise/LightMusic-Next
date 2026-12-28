@@ -55,7 +55,7 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
   padding:0;
   color:var(--fg);
   background:transparent;
-  border-radius:8px;
+  border-radius:var(--compact-radius);
   touch-action:none;
   cursor:ns-resize;
 }
@@ -141,7 +141,7 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
 }
 .playback-bar[data-mode='sidebar'] {
   inset: auto;
-  border-radius: 9px;
+  border-radius: var(--row-radius);
   grid-template-columns: 100%;
   grid-template-rows: 24px 48px 34px;
   gap: 8px;
@@ -254,10 +254,12 @@ main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-au
   .playback-bar:not(.sidecontrols) .tip {
     bottom: calc(100% + 7px + 40px + 39px + 4px + 8px);
   }
+  .playback-bar .open-cover {
+    border-radius: var(--row-radius);
+  }
   .playback-bar .cover {
     width: 38px;
     height: 38px;
-    border-radius: 9px;
   }
   .playback-bar .song span {
     margin-top: 0;

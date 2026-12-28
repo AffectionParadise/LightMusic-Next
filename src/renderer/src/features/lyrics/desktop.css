@@ -39,7 +39,7 @@
   display: flex;
   align-items: center;
   padding: 4px 7px;
-  border-radius: 23px;
+  border-radius: var(--dialog-radius);
   width: max-content;
   max-width: 100%;
 }
@@ -115,7 +115,7 @@
   gap: 5px;
   overflow: auto;
   padding: 5px 10px;
-  border-radius: 16px;
+  border-radius: var(--card-radius);
 }
 .desk-choices > .desk-choice {
   height: auto;
@@ -186,7 +186,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-radius: 22px;
+  border-radius: var(--dialog-radius);
   transform: translateX(-50%);
   color: var(--fg);
   background: var(--flyout-background);

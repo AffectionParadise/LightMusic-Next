@@ -316,7 +316,7 @@
     bottom: 100%;
     right: -10px;
     background-color: var(--control-background);
-    border-radius: 8px;
+    border-radius: var(--compact-radius);
     width: 95px;
     max-width: none;
     height: 27px;

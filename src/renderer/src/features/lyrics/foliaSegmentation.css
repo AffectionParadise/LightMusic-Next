@@ -1,8 +1,8 @@
 .folia-segmentation .dialog { width: min(920px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); }
 .folia-segmentation-intro { margin: 4px 0 0; color: var(--text-secondary); }
 .folia-segmentation-grid { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.3fr); gap: 16px; min-height: 320px; }
-.folia-segmentation-list { overflow: auto; border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
-.folia-segmentation-list button { display: flex; gap: 10px; width: 100%; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; padding: 9px 10px; }
+.folia-segmentation-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 6px; }
+.folia-segmentation-list button { display: flex; gap: 10px; width: 100%; border: 0; border-radius: var(--row-radius); background: transparent; color: inherit; text-align: left; padding: 9px 10px; }
 .folia-segmentation-list button.selected { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .folia-segmentation-list small { min-width: 24px; color: var(--text-secondary); }
 .folia-segmentation-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -14,7 +14,7 @@
 .folia-segmentation-import label { flex: 1; }
 .folia-segmentation-import textarea { font: 13px/1.6 ui-monospace, Consolas, monospace; }
 .folia-segmentation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.folia-segmentation-chips span { border-radius: 8px; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.folia-segmentation-chips span { border-radius: var(--compact-radius); padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .folia-segmentation-hint, .folia-segmentation-count { color: var(--text-secondary); font-size: 13px; }
 .folia-segmentation-empty { padding: 72px 16px; text-align: center; color: var(--text-secondary); }
 .folia-segmentation-message { color: var(--accent); }
@@ -91,7 +91,7 @@
   cursor: crosshair;
   color: var(--accent);
   background-color: var(--hover);
-  border-radius: 6px;
+  border-radius: var(--compact-radius);
 }
 .fia-wave-message { position: sticky; left: 6px; width: min(72vw,32rem); padding: 6px; }
 .fia-strip {
@@ -99,7 +99,7 @@
   overflow-y: hidden;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .fia-lane {
   display: grid;
@@ -119,7 +119,7 @@
   white-space: pre;
   text-overflow: ellipsis;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--compact-radius);
   background: var(--card-fill);
   color: var(--fg);
   font-size: 13px;

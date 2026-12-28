@@ -25,6 +25,7 @@ export type TrayView = {
   miniLocked?: boolean
   mainClickThrough?: boolean
   mainTop?: boolean
+  corners: string
   uiFont?: string
   en: boolean
   reduce: boolean

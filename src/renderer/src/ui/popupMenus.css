@@ -1,9 +1,11 @@
 @import './segments.css';
 
 /* 轻音弹出动效和共享控件。 */
+:root {
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+}
 main {
   --danger: #ffafb4;
-  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --panel-edge: color-mix(in srgb, var(--fg) 14%, transparent);
 }
 main.light {
@@ -65,7 +67,7 @@ main:has(> .popup-layer > .backdrop) {
   max-height: min(70vh, calc(100vh - 20px));
   max-width: min(360px, calc(100vw - 16px));
   overflow: auto;
-  scroll-padding-block: 4px;
+  scroll-padding-block: var(--menu-inset);
   overscroll-behavior: contain;
   animation: popup-in 180ms var(--ease-out);
   -webkit-app-region: no-drag;
@@ -184,7 +186,10 @@ main:has(> .popup-layer > .backdrop) {
   background: var(--hover);
   opacity: 0;
   border-radius: var(--menu-item-radius);
-  transition: transform 115ms var(--ease-out);
+  transition:
+    transform 125ms var(--ease-out),
+    width 125ms var(--ease-out),
+    height 125ms var(--ease-out);
   pointer-events: none;
 }
 .menu-highlight[data-static] {
@@ -236,11 +241,20 @@ main:has(> .popup-layer > .backdrop) {
   background: var(--selected);
 }
 :is(.popup-menu, .menu-exit) button:focus-visible {
-  outline-offset: -1px;
-  outline-width: 1px;
+  outline-offset: -2px;
+  outline-width: 2px;
 }
 .popup-menu[data-pointing] button:focus-visible {
   outline: none;
+}
+/* 持久选择与展开的父级使用浅底。悬停和方向键移动仍只绘制一层滑动高亮。 */
+:is(.popup-menu, .menu-exit):not(.tool-panel) :is(
+  button[aria-checked='true']:enabled,
+  .submenu-anchor > button[aria-expanded='true']
+) {
+  background-color: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+  transition: background-color 130ms var(--ease-out), color 100ms ease-out;
 }
 :is(.popup-menu, .menu-exit) button span {
   flex: 1;

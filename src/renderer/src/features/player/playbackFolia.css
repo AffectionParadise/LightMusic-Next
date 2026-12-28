@@ -135,7 +135,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   padding: 8px 10px;
   justify-content: flex-start;
   gap: 9px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--card-fill);
   text-align: start;
   font-size: 13px;

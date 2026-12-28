@@ -62,8 +62,21 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
       return [...bar.querySelectorAll('button, input')]
         .filter((el) => {
           const b = el.getBoundingClientRect()
+          let topEdge = r.top
+          if (el.matches('.playback-bar > .playback-grip')) {
+            // 拖柄沿上沿跨内外两侧。核对圆角、声明的偏移和两侧命中，避免裁剪后只剩半个热区。
+            const style = getComputedStyle(el)
+            topEdge += parseFloat(style.insetBlockStart)
+            const x = r.left + r.width / 2
+            if (
+              style.borderTopLeftRadius !== style.getPropertyValue('--compact-radius').trim() ||
+              !Number.isFinite(topEdge) || Math.abs(b.top - topEdge) > 1 || b.top < 0 ||
+              b.top >= r.top || b.bottom <= r.top || Math.abs(b.left + b.width / 2 - x) > 1 ||
+              [r.top - 2, r.top + 2].some(y => document.elementFromPoint(x, y) !== el)
+            ) return true
+          }
           return (
-            b.width && (b.x < r.x - 1 || b.right > r.right + 1 || b.y < r.y - 1 || b.bottom > r.bottom + 1)
+            b.width && (b.x < r.x - 1 || b.right > r.right + 1 || b.y < topEdge - 1 || b.bottom > r.bottom + 1)
           )
         })
         .map((el) => el.getAttribute('aria-label'))

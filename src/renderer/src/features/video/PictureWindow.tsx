@@ -354,7 +354,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
   const by = trackByline(track)
   const muted = p.mute || !p[volume]
   return (
-    <main className={'pip-player dark' + (asleep ? ' is-idle' : '') + (reduce ? ' reduce' : '') +
+    <main className={'pip-player dark corners-' + p.corners + (asleep ? ' is-idle' : '') + (reduce ? ' reduce' : '') +
         (pip.closing ? ' is-closing' : '')}
       style={style} aria-label={tr('视频画中画', 'Picture in picture')}
       onPointerMove={() => wake()} onPointerDown={() => wake()} onFocus={() => wake()}

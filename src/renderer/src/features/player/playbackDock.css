@@ -15,7 +15,7 @@ main {
 .library .content {
   overflow: hidden;
   border-bottom: none;
-  border-radius: 20px 20px 0 0;
+  border-radius: var(--dialog-radius) var(--dialog-radius) 0 0;
   background: linear-gradient(
     155deg,
     color-mix(in srgb, var(--base) 50%, transparent),
@@ -61,7 +61,7 @@ main.visual-page .folia {
   padding: 8px 17px 10px;
   isolation: isolate;
   -webkit-app-region: no-drag;
-  border-radius: 22px;
+  border-radius: var(--dialog-radius);
 }
 .playback-bar[data-moving] {
   pointer-events: none;

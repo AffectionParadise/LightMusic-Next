@@ -98,7 +98,7 @@ main.tray-window {
   width: 56px;
   height: 56px;
   box-shadow: 0 4px 10px #06112426;
-  border-radius: 12px;
+  border-radius: var(--row-radius);
 }
 .tray-art .cover {
   width: 100%;
@@ -275,7 +275,7 @@ main.tray-window {
   position: relative;
   flex-direction: column;
   gap: 6px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   font-size: 12px;
   line-height: 1.3;
   padding: 4px;
@@ -317,12 +317,13 @@ main.tray-window {
   position: relative;
   padding: 4px;
   height: 46px;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   transition:
     background-color 180ms,
     box-shadow 180ms;
 }
-.tray-lyrics > button {
+.tray-menu .tray-lyrics > button {
+  border-radius: max(2px, var(--panel-radius) - 4px);
   flex: 1;
   height: 100%;
   justify-content: flex-start;

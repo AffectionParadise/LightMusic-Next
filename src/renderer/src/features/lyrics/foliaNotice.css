@@ -10,7 +10,7 @@
   max-width: calc(100% - 2 * var(--inset));
   padding: 11px 10px 11px 12px;
   gap: 11px;
-  border-radius: 17px;
+  border-radius: var(--card-radius);
   border-color: var(--panel-edge);
   box-shadow: 0 9px 34px #040a1f36, 0 2px 7px #040a1f16;
   color: var(--fg);
@@ -46,7 +46,7 @@
   content: '';
   position: absolute;
   inset: 4px;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: color-mix(in srgb, currentColor 13%, transparent);
 }
 .folia-notice-ring {

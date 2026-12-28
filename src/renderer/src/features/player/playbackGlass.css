@@ -36,17 +36,17 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 }
 /* 光学效果统一置于实际播放控件下方的单一平面。 */
 .playback-bar[data-mode='full']:has(> [data-finish='liquid']) {
-  border-radius: 31px;
+  border-radius: var(--glass-radius);
 }
 .playback-bar[data-mode='compact']:has(> [data-finish='liquid']) {
-  border-radius: 26px;
+  border-radius: min(var(--glass-radius), var(--dialog-radius) + 6px);
 }
 .playback-bar:not(.sidecontrols):has(> [data-finish='liquid']) {
   color: var(--fg);
   --muted: color-mix(in srgb, var(--fg) 79%, transparent);
 }
-.playback-bar:has(> [data-finish='liquid']) .open-cover .cover {
-  border-radius: 15px;
+.playback-bar:has(> [data-finish='liquid']) .open-cover {
+  border-radius: var(--panel-radius);
 }
 .bar-surface[data-finish='liquid'] {
   --bar-tint: calc(31% + var(--bar-strength, 0%));

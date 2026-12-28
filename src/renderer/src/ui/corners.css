@@ -6,6 +6,7 @@
   --panel-radius: 14px;
   --card-radius: 17px;
   --dialog-radius: 20px;
+  --glass-radius: 31px;
 }
 .corners-small {
   --compact-radius: 4px;
@@ -14,6 +15,7 @@
   --panel-radius: 4px;
   --card-radius: 4px;
   --dialog-radius: 4px;
+  --glass-radius: 4px;
 }
 .corners-large {
   --compact-radius: 12px;
@@ -22,4 +24,5 @@
   --panel-radius: 22px;
   --card-radius: 22px;
   --dialog-radius: 22px;
+  --glass-radius: 38px;
 }

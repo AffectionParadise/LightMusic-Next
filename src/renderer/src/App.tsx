@@ -564,6 +564,7 @@ export function App() {
       )}
       {!watching && (
         <PlaybackBar
+          corners={p.corners}
           autoHide={p.foliaAutoHide && s.playing && !panel && !drag}
           cursor={full && s.playing && !panel && !drag ? p.cursorMode : 'visible'}
           persist={p.persistentTransport}

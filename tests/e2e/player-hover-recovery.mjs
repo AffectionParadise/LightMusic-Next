@@ -100,6 +100,25 @@ try {
   })
   await send({ type: 'toggle' })
   await w.waitForFunction(async () => !(await window.light.initial()).playing)
+  // 只改变圆角时尺寸不变，玻璃轮廓与内侧封面也应立即跟随。
+  for (const [corners, radius, cover] of [['small', 4, 4], ['large', 38, 22], ['normal', 31, 14]]) {
+    await set({ barStyle: 'liquid', corners })
+    const glass = w.locator('main.corners-' + corners + ' .playback-bar[data-mode=full] .bar-glass[data-lens]')
+    await glass.waitFor()
+    await w.waitForFunction((radius) => {
+      const bar = document.querySelector('.playback-bar[data-mode=full]')
+      const r = Math.min(radius, bar.getBoundingClientRect().height / 2)
+      return bar.querySelector('#bar-outline')?.getAttribute('d')?.includes('A' + r + ' ' + r + ' ')
+    }, radius)
+    const radii = await glass.evaluate((el) => {
+      const bar = el.parentElement
+      return [bar, el, bar.querySelector('.open-cover'), bar.querySelector('.open-cover .cover')].map(
+        (node) => parseFloat(getComputedStyle(node).borderTopLeftRadius)
+      )
+    })
+    assert.deepEqual(radii, [radius, radius, cover, cover])
+  }
+  await set({ barStyle: 'frosted' })
   const register = async (type) => {
     const event = app.waitForEvent('window', { timeout: 10000 })
     await send({ type })

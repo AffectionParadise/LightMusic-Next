@@ -4,7 +4,7 @@ import {
   miniFrame,
   miniShape,
   miniContains,
-  miniRadius,
+  miniCornerRadius,
   miniHeightStep,
   miniFrameInterval,
   type MiniPanel,
@@ -54,18 +54,19 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   const opaque = surface?.transparent === false
   const roundClient = surface && clientCorners(w, surface.transparent ? 'transparentMini' : 'mini')
   const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
+  const radius = () => miniCornerRadius(prefs().corners)
   function clip({ width, height }: Rect) {
     if (opaque && roundClient) {
       const scale = screen.getDisplayMatching(w.getBounds()).scaleFactor
-      roundClient(miniRadius * scale, false, Math.round(height * scale))
-    } else w.setShape(miniShape(width, height))
+      roundClient(radius() * scale, false, Math.round(height * scale))
+    } else w.setShape(miniShape(width, height, radius()))
   }
   let shaped: { width: number; height: number } | undefined
   function syncCorners(force = false) {
     if (backing || (!nativeCorners && !roundClient) || w.isDestroyed() || w.isMinimized()) return
     const bounds = w.getBounds()
     if (roundClient) {
-      roundClient(miniRadius * screen.getDisplayMatching(bounds).scaleFactor, force)
+      roundClient(radius() * screen.getDisplayMatching(bounds).scaleFactor, force)
     } else if (force || shaped?.width !== bounds.width || shaped.height !== bounds.height) {
       shaped = bounds
       clip(bounds)
@@ -418,7 +419,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       hover = 0
       return
     }
-    if (miniContains(visible, cursor)) {
+    if (miniContains(visible, cursor, radius())) {
       last = now
       if (!hover) hover = now
       if (progress && now - hover >= 80) slide(0)
@@ -492,6 +493,12 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     reset(rect?: Rect) {
       detached = undefined
       reset(rect)
+    },
+    refreshCorners() {
+      if (w.isDestroyed() || w.isMinimized()) return
+      // 展开期间窗口可能高于实际可见区域，保持当前帧的裁切和动画方向。
+      if (backing) clip(requested)
+      else syncCorners(true)
     },
     panel, shift, transparent: surface?.transparent
   }

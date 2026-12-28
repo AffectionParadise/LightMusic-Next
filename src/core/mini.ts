@@ -1,7 +1,10 @@
 import type { Rect } from './layout'
 import { stepVolume } from './volume'
-// 条带宽 88 DIP，封面 11 DIP，两侧留 9 至 12 DIP。抽屉展开或条带缩放时固定外侧曲线。
+// 预览、透明窗口、原生区域和自动隐藏命中区共用 DIP 半径。展开抽屉不改变曲线。
 export const miniRadius = 20
+export function miniCornerRadius(corners: string) {
+  return corners === 'small' ? 4 : corners === 'large' ? 22 : miniRadius
+}
 
 // Electron 对 DIP 矩形取并集。嵌套条带避免分数缩放时行间露缝，并保持中央边缘贯穿全高。
 export function miniShape(width: number, height: number, curve = miniRadius, fringe = 0): Rect[] {
@@ -159,10 +162,10 @@ export function collapsedBounds(window: Rect, edge: string, progress: number, pe
   return { ...window, x: window.x + x, y: window.y + y }
 }
 // 自动隐藏按 DIP 轮询光标，即使条带大部分在工作区外，也按可见圆角轮廓命中。
-export function miniContains(rect: Rect, cursor: Pick<Rect, 'x' | 'y'>) {
+export function miniContains(rect: Rect, cursor: Pick<Rect, 'x' | 'y'>, curve = miniRadius) {
   const x = cursor.x - rect.x + 0.5, y = cursor.y - rect.y + 0.5
   if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return false
-  const radius = Math.min(miniRadius, rect.width / 2, rect.height / 2)
+  const radius = Math.min(curve, rect.width / 2, rect.height / 2)
   const dx = Math.max(0, radius - Math.min(x, rect.width - x))
   const dy = Math.max(0, radius - Math.min(y, rect.height - y))
   return dx * dx + dy * dy <= radius * radius

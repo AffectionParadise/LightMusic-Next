@@ -1,7 +1,7 @@
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Scan } from 'lucide-react'
-import { miniEdges, miniLimits, miniRadius, miniWidths } from '../../../../core/mini'
+import { miniEdges, miniLimits, miniCornerRadius, miniWidths } from '../../../../core/mini'
 import type { Theme } from '../../../../core/theme'
 import type { Send } from '../../lib/appContract'
 import { Ambient } from '../../ui/Ambient'
@@ -271,7 +271,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
       <div ref={area} className="mini-preview-fit" aria-hidden="true" inert>
         <div
           className="mini mini-sample"
-          style={{ width: p.miniWidth, borderRadius: miniRadius, zoom: Math.min(1, (space || 240) / p.miniWidth) }}
+          style={{ width: p.miniWidth, borderRadius: miniCornerRadius(p.corners), zoom: Math.min(1, (space || 240) / p.miniWidth) }}
         >
           <div className={'mini-strip' + miniLayout(s)}>
             <Ambient s={s} theme={theme} scene="mini" preview />

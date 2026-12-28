@@ -6,7 +6,7 @@ import {
   miniEdges,
   miniWidths,
   type MiniLayout,
-  miniRadius,
+  miniCornerRadius,
   miniPanels
 } from '../../../../core/mini'
 import { active } from '../../../../shared/model'
@@ -322,7 +322,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   }
   return (
     <div
-      style={{ ...style, borderRadius: nativeCorners ? 0 : miniRadius }}
+      style={{ ...style, borderRadius: nativeCorners ? 0 : miniCornerRadius(p.corners) }}
       className={
         'mini corners-' + p.corners +
         (motion.reduce ? ' reduce' : '') +

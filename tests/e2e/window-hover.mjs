@@ -40,6 +40,33 @@ async function open(start, selector, label) {
   await checkControls(page, label)
   return page
 }
+// 在同一个已打开窗口内更新偏好，确保子文档、窗口快照和控件都跟随，且不重建焦点。
+async function roundSurfaces(page, selectors) {
+  const focused = await page.evaluateHandle(() => document.activeElement)
+  for (const corners of ['small', 'large', 'normal']) {
+    await set({ corners })
+    await page.locator('.corners-' + corners).first().waitFor()
+    const results = await page.evaluate((selectors) => selectors.map(([selector, token]) => {
+      const el = document.querySelector(selector)
+      if (!el) throw Error('Missing ' + selector)
+      const css = getComputedStyle(el)
+      return [selector, css.borderTopLeftRadius, css.getPropertyValue('--' + token + '-radius').trim()]
+    }), selectors)
+    for (const [selector, css, expected] of results) {
+      assert.equal(css, expected, selector + ' ' + corners + ' ' + css + ' vs ' + expected)
+      assert.ok(parseFloat(css) > 0, selector)
+    }
+    assert.ok(await focused.evaluate((el) => el === document.activeElement), 'focus lost on ' + corners)
+    if (shots) {
+      // 仅等待有限的入场过渡，避免截到首帧的缩小态或静止前的半透明边缘。
+      await page.evaluate(() => Promise.allSettled(document.getAnimations()
+        .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+        .map((a) => a.finished)))
+      await shot(page, selectors[0][0].split(' ')[0].slice(1) + '-' + corners)
+    }
+  }
+  await focused.dispose()
+}
 async function shot(page, name) {
   if (!shots) return
   await page.screenshot({ path: join(shots, name + '-' + scale + '.png') })
@@ -129,6 +156,7 @@ async function trayMenu() {
   const show = () => app.evaluate(() => globalThis.testTray.emit('right-click', {}))
   const page = await open(show, '.tray-menu', 'tray')
   if (compact) await resize(page, 328, 432)
+  await roundSurfaces(page, [['.tray-menu', 'dialog'], ['.tray-art .cover', 'row'], ['.tray-modes button', 'panel'], ['.tray-lyrics', 'panel']])
   const record = page.locator('.tray-open')
   const icon = page.locator('.tray-record > .control-icon')
   const tool = page.locator('.tray-modes .tray-tool').first()
@@ -165,6 +193,7 @@ async function island() {
     '.island-browse',
     'music island'
   )
+  await roundSurfaces(page, [['.music-island', 'dialog'], ['.island-source', 'compact'], ['.island-browse', 'compact']])
   const cover = page.locator('.island-cover')
   await check('island cover', () => keyboardTakeover(cover, cover.locator('img'), 'scale'))
   const browse = page.locator('.island-browse')
@@ -201,6 +230,15 @@ async function island() {
       'island position'
     )
     try {
+      await roundSurfaces(panel, [['.island-position-menu', 'dialog'], ['.island-map', 'card'], ['.island-grid button', 'field']])
+      const delta = await panel.locator('.island-position-menu').evaluate(async (menu) => {
+        const mark = menu.querySelector('.menu-highlight')
+        await Promise.allSettled(menu.getAnimations({ subtree: true }).map((a) => a.finished))
+        const a = mark.getBoundingClientRect()
+        const b = menu.querySelector('button:focus').getBoundingClientRect()
+        return Math.max(...['top', 'left', 'right', 'bottom'].map((edge) => Math.abs(a[edge] - b[edge])))
+      })
+      assert.ok(delta < 0.1, 'island menu highlight offset ' + delta)
       const move = panel.locator('.island-moves button:enabled').first()
       await panel.mouse.move(1, 1)
       await move.press('End')
@@ -251,8 +289,10 @@ async function desktop() {
     await overReading()
   })
   await check('desktop options', async () => {
+    const restingHeight = await page.evaluate(() => innerHeight)
     for (let i = 0; i < 3; i++) {
-      // 收起菜单可能让原生条带移出指针位置。
+      // 菜单先退场，原生窗口随后收回。下一次悬停须在还原的阅读区内命中。
+      if (i) await page.waitForFunction(height => Math.abs(innerHeight - height) <= 1, restingHeight)
       await overReading()
       await menu.click()
       await page.locator('.desk-choices').waitFor()
@@ -299,6 +339,8 @@ async function desktop() {
     // 即使指针仍在外面，新键盘交互也应接管焦点。
     await menu.press('Enter')
     await page.locator('.desk-choices').waitFor()
+    // 原生窗口展开时可能收到指针离开。由键盘保持菜单，截图耗时不占用指针退出宽限期。
+    await roundSurfaces(page, [['.desk-bar', 'dialog'], ['.desk-choices', 'card']])
     await page.keyboard.press('Escape')
     await page.locator('.desk-choices').waitFor({ state: 'hidden' })
     // 在外侧停满关闭宽限期和渐隐时间。
@@ -351,6 +393,14 @@ async function mini() {
         await page.locator('.mini-launcher:has([data-icon=miniTools])').click()
       }
       await drawer.waitFor()
+      if (!i) {
+        await roundSurfaces(page, [['.mini-art .cover', 'row'], ['.mini-actions button', 'compact']])
+        const active = page.locator('.mini-tabs .segments button[aria-selected=true]')
+        assert.ok(await active.evaluate((button) =>
+          getComputedStyle(button).borderRadius === getComputedStyle(button.closest('.segments'), '::before').borderRadius
+        ))
+        assert.equal(await launcher.getAttribute('aria-expanded'), 'true')
+      }
       await page.keyboard.press('Tab')
       if (i === 2) await blurAndRestore(page)
       await page.keyboard.press('Escape')
@@ -391,6 +441,7 @@ async function picture() {
   const page = await open(() => button.click(), '.pip-player', 'picture')
   if (compact) await resize(page, 384, 230)
   else await resize(page, 550, 330)
+  await roundSurfaces(page, [['.pip-metrics', 'field']])
   const close = page.locator('.pip-head .btn').last()
   const play = page.locator('.pip-play')
   await check('picture close button', () => keyboardTakeover(close, close, 'backgroundColor', 'Shift+Tab'))

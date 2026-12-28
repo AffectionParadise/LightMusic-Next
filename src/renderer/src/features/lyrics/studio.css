@@ -86,7 +86,7 @@
     600 12px/22px 'Segoe UI',
     sans-serif;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--compact-radius);
 }
 .fx-actions {
   border-top: 1px solid var(--line);
@@ -147,7 +147,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   overflow: hidden;
   background: var(--base);
   border: 1px solid var(--line);

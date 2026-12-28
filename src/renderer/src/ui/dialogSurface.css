@@ -79,8 +79,16 @@ main .tool-panel button:where(:not(.exact-readout)) {
   font-weight: 550;
   transition:
     color 125ms ease,
+    background-color var(--tool-fill-time, 0s) var(--ease-out),
     scale 165ms var(--ease-out),
     box-shadow 150ms ease;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  main:not(.reduce, .still-feedback) .tool-panel button:enabled:is(
+    :where(html:not([data-list-keys], [data-stage-pointer])) :hover, [aria-pressed='true']
+  ) {
+    --tool-fill-time: 125ms;
+  }
 }
 .tool-panel button:enabled:active:where(:not(.exact-readout)) {
   scale: 0.96;

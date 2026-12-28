@@ -16,7 +16,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
       mark.setAttribute('data-static', '')
       return
     }
-    const { top, left, width, height } = highlightBounds(menu, item)
+    const { top, left, width, height } = highlightBounds(menu, item, mark)
     // 异步标记更新时，只有行实际移动或改变尺寸才结束已中断的动画。
     if (
       current === item &&
@@ -31,9 +31,11 @@ export function bindMenuHighlight(menu: HTMLElement) {
     const slide =
       !instant &&
       previous !== undefined &&
-      Math.abs(top - previous.top) <= 3 * height &&
-      previous.width === width &&
-      previous.height === height &&
+      // 布局坐标保留两位小数，换成同精度整数比较，避免 176.8 - 77.8 大于 99。
+      Math.round(Math.abs(top - previous.top) * 100) <= 3 * Math.round(Math.max(previous.height, height) * 100) &&
+      // 多行译文与相邻等宽行连续变形。不同分组、跨栏和远跳不穿过其他操作。
+      Math.abs(previous.width - width) < 1 &&
+      current?.closest('[data-menu-grid]') === item.closest('[data-menu-grid]') &&
       !Array.from(menu.querySelectorAll<HTMLElement>('hr, .menu-heading, button:disabled')).some(
         (separator) => (separator.offsetTop - top) * (separator.offsetTop - previous.top) < 0
       )
@@ -85,6 +87,8 @@ export function bindMenuHighlight(menu: HTMLElement) {
       keyboard(e.target)
   }
   function scroll() {
+    // focusin 可能先启动相邻行过渡，随后 scrollIntoView 才滚动。即使目标行没变也要停止旧位移。
+    if (current) mark.setAttribute('data-static', '')
     if (point) pointer(document.elementFromPoint(point.x, point.y), true)
   }
   function wheel(e: WheelEvent) {
@@ -97,7 +101,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
 
   // 菜单达到最大高度后，插入、换行、异步可用状态和字体变化仍可能移动活动项却不改变菜单尺寸。
   function align() {
-    if (point) scroll()
+    if (point) pointer(document.elementFromPoint(point.x, point.y), true)
     else if (current) show(current, true)
   }
   const sizes = new ResizeObserver(align)

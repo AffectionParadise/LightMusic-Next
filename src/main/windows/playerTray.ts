@@ -86,6 +86,7 @@ export function createPlayerTray({
       island: !!s.island,
       wallpaperMode: s.windowing?.wallpaper === 'unsupported' ? undefined : s.wallpaperEnabled,
       desktop: s.desktop,
+      corners: p.corners,
       uiFont: p.uiFont,
       locked: p.lock,
       miniLocked: s.mini && !!tray && !tray.isDestroyed() && p.miniClickThrough,

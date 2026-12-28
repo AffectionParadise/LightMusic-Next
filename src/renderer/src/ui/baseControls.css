@@ -103,6 +103,9 @@ small,
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+button.time {
+  border-radius: var(--compact-radius);
+}
 .grow {
   flex: 1;
   min-width: 0;

@@ -28,6 +28,7 @@ export function windowEffects(prefs: Prefs, patch: Partial<Prefs>) {
     const any = (...fields: (keyof Prefs)[]) => fields.some((key) => changed.has(key))
     return {
       desktop: [...changed].some((key) => Object.hasOwn(desktopDefaults, key)),
+      miniCorners: changed.has('corners'),
       miniInteraction: any('miniClickThrough', 'miniSkipTaskbar'),
       pip: any('pipLock', 'rememberPip', 'pipSnap'),
       resize: changed.has('windowSize'),

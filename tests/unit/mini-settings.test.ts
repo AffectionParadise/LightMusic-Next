@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
 import {
-  miniRadius, miniShape, miniContains, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
+  miniCornerRadius, miniRadius, miniShape, miniContains, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
 } from '../../src/core/mini'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
@@ -22,6 +22,22 @@ it('keeps a single symmetric outer curve throughout a mini drawer reveal', () =>
       const left = Math.min(...bands.filter(b => b.y <= y).map(b => b.x))
       const dy = Math.max(0, miniRadius - y - 0.5)
       expect(Math.abs(Math.hypot(miniRadius - left, dy) - miniRadius)).toBeLessThanOrEqual(0.5)
+    }
+  }
+})
+
+it('keeps the mini player hit area aligned with the native shape for each corner setting', () => {
+  const rect = { x: -482, y: 65, width: 460, height: 88 }
+  expect(miniCornerRadius('legacy')).toBe(miniRadius)
+  for (const [mode, expected] of [['small', 4], ['normal', 20], ['large', 22]] as const) {
+    const radius = miniCornerRadius(mode)
+    expect(radius).toBe(expected)
+    const bands = miniShape(rect.width, rect.height, radius)
+    for (let y = 0; y <= radius; y++) {
+      const edge = Math.min(...bands.filter(b => b.y <= y).map(b => b.x))
+      const hit = (x: number) => miniContains(rect, { x: rect.x + x, y: rect.y + y }, radius)
+      expect(hit(edge)).toBe(true)
+      expect(hit(edge - 1)).toBe(false)
     }
   }
 })

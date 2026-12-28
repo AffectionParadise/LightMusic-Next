@@ -308,6 +308,7 @@ try {
     const win = await app.browserWindow(card)
     await win.evaluate((w, data) => w.webContents.send('island-state', data), model)
     await card.locator('.island-cover strong', { hasText: '音樂島' }).waitFor()
+    assert.equal(await card.locator('.island-cover small').innerText(), model.track.artist)
     await capture(card, 'long-' + language)
     const pos = await open(() => card.locator('[data-action=position]').click(), '.island-position-menu')
     await pos.emulateMedia({ forcedColors, reducedMotion: 'reduce' })

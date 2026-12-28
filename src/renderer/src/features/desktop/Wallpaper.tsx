@@ -49,7 +49,7 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
   const motion = useMotion(p)
   return (
     <main
-      className={'desktop-stage' + (motion.reduce ? ' reduce' : '')}
+      className={'desktop-stage corners-' + p.corners + (motion.reduce ? ' reduce' : '')}
       style={
         {
           '--base': theme.background,

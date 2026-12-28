@@ -132,6 +132,10 @@ it('置顶和桌面同步按实际变化触发，音量、原值回写和无效�
       .filter(([, enabled]) => enabled)
       .map(([name]) => name)
   ).toEqual(['desktop', 'miniTop'])
+  const corners = windowEffects(prefs, { corners: 'large' })
+  prefs.corners = 'large'
+  expect(corners()).toMatchObject({ miniCorners: true, dock: false, resize: false })
+  expect(windowEffects(prefs, { corners: 'large' })().miniCorners).toBe(false)
   const rejected = windowEffects(prefs, { windowSize: prefs.windowSize })
   expect(rejected().resize).toBe(false)
 })

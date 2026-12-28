@@ -104,7 +104,7 @@ main.pip-player {
   max-width: 100%;
   padding: 3px 9px;
   border: 1px solid #ffffff26;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   color: white;
   background: #111927a6;
   font-size: 12px;
@@ -203,7 +203,7 @@ main.pip-player {
   max-height: 32vh;
   overflow: auto;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: #060a11c9;
   font-size: 13px;
 }
