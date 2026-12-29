@@ -34,6 +34,8 @@ export async function freeSpace(folder: string) {
   return fs && fs.blocks > 0 ? fs.bavail * fs.bsize : undefined
 }
 export async function reserveSpace(folder: string, bytes: number, minimum: number) {
+  // 尚无预留和文件长度时无需查询卷容量，获得响应长度后仍按实际字节检查。
+  if (bytes === 0 && minimum === 0) return
   const free = await freeSpace(folder)
   if (free !== undefined && free < bytes + minimum * 1048576)
     throw Object.assign(Error('space'), { code: 'ENOSPC' })

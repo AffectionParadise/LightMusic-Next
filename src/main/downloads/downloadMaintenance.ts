@@ -8,6 +8,8 @@ import type { Library } from '../library/library'
 import { optionalAsset } from './downloadBody'
 import { publishLyrics } from './downloadLyrics'
 import { flagDuplicates, repairFile, verifyFile } from './downloadRecords'
+import { deliveredLevel } from '../../shared/quality'
+import { applyMeasuredRate } from './transferPolicy'
 import { verifiedSize } from './removal'
 
 // 调度器保留并发与取消状态。等待确认后重新检查任务归属，再逐个占用文件。
@@ -91,4 +93,22 @@ export async function maintainDownloads(
   if (op === 'duplicates')
     return tr('可能重复的文件 ', 'Possible duplicates ') + flagDuplicates(jobs)
   return tr('成功处理 ', 'Processed ') + n + ' / ' + jobs.length
+}
+
+// 仅在现有档位不足以判断升级资格时读盘。上一条任务的等待期间，后续记录可能被移除。
+export async function inspectUpgradeQuality(lib: Library, jobs: Job[], skip: (j: Job) => boolean) {
+  for (const j of jobs) {
+    if (deliveredLevel(j.actualQuality) || j.busy || skip(j)) continue
+    applyMeasuredRate(j)
+    if (!deliveredLevel(j.actualQuality) && lib.published[j.id]) {
+      j.busy = true
+      try {
+        await verifyFile(lib, j)
+      } catch {
+        j.integrity = 'changed'
+      } finally {
+        delete j.busy
+      }
+    }
+  }
 }

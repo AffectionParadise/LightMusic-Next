@@ -109,9 +109,19 @@ export async function transfer(
   job.bytes = job.total = 0
   job.actualSource = recording.source
   delete job.actualQuality
+  // 只为请求和等待下一段响应计时。读盘、限速、写入背压和最终核验仍响应用户取消。
+  const saved = await checkpoint?.range()
+  control.throwIfAborted()
   const stalled = new AbortController()
-  const idle = setTimeout(() => stalled.abort(), prefs.mediaTimeout * 1000)
-  const restartTimer = () => idle.refresh()
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const restartTimer = () => {
+    if (idle) idle.refresh()
+    else idle = setTimeout(() => stalled.abort(), prefs.mediaTimeout * 1000)
+  }
+  const pauseTimer = () => {
+    clearTimeout(idle)
+    idle = undefined
+  }
   const signal = AbortSignal.any([control, stalled.signal])
   try {
     const quality = recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality
@@ -129,9 +139,9 @@ export async function transfer(
         job,
         original
       )
-    const saved = await checkpoint?.range()
     // 禁止发送其他歌曲或来源的校验标识。
     const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
+    restartTimer()
     let r = await request(range).catch((error) => {
       if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
         return request(null)
@@ -141,7 +151,10 @@ export async function transfer(
     let prefixBytes = 0
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
+        pauseTimer()
         prefixBytes = await checkpoint.restore(temp, owned)
+        signal.throwIfAborted()
+        restartTimer()
         if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK restore.' + prefixBytes)
       } else {
         await r.body?.cancel()
@@ -174,6 +187,7 @@ export async function transfer(
     delete job.checkpointBytes
     job.bytes = prefixBytes
     job.total = body.total
+    pauseTimer()
     try {
       await reserveSpace(dirname(temp), Math.max(0, body.total - prefixBytes), prefs.downloadReserve)
     } catch (error) {
@@ -204,7 +218,7 @@ export async function transfer(
         : undefined
     const timer = setInterval(() => {
       if (live.waiting(job)) {
-        restartTimer()
+        idle?.refresh()
         last = performance.now()
         return
       }
@@ -237,23 +251,29 @@ export async function transfer(
       let interrupted: Error | undefined
       async function* paced() {
         try {
+          restartTimer()
           for await (const chunk of chunks()) {
-            await bandwidth.take(chunk.byteLength, signal, restartTimer)
+            pauseTimer()
+            await bandwidth.take(chunk.byteLength, signal)
             while (live.waiting(job)) await live.waiting(job)
             signal.throwIfAborted()
             yield chunk
+            restartTimer()
           }
         } catch (error) {
           // 生成器抛错会销毁仍在打开的文件流，丢失 write() 已接收的字节。先写完前缀再报告传输错误，
           // 取消时仍立即中止。
           if (signal.aborted || !(error instanceof Error) || !retryDownload(error)) throw error
           interrupted = error
+        } finally {
+          pauseTimer()
         }
       }
       await pipeline(paced(), writer, { signal })
       signal.throwIfAborted()
       if (interrupted) throw interrupted
     } finally {
+      pauseTimer()
       detach?.()
       signal.removeEventListener('abort', cancel)
       clearInterval(timer)
@@ -325,6 +345,7 @@ export async function transfer(
         ? measured
         : [name, ...measured.split(' · ').filter((part) => /kbps$/.test(part))].join(' · ')
     }
+    signal.throwIfAborted()
     return { ext, format: verifiedFormat }
   } catch (error) {
     control.throwIfAborted()

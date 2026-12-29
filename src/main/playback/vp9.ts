@@ -11,7 +11,13 @@ import {
 } from './movieEncoder'
 
 // 仅向启动器传内部名称和已验证帧率。各路独立读取并落盘，防止长片段的音频与视频相互等待。
-function encode(mask: boolean, fps: number) {
+function encode(mask: boolean, fps: number, probe = false) {
+  // 探测时从同一编码流分出解码支路，避免为一帧透明度校验再次启动运行时。
+  // 两个队列隔离解码与封装的预滚，正常导出仍只写 IVF。
+  const check = mask && probe ? [
+    '!', 'tee', 'name=verify', '!', 'queue', '!', 'vp9dec', 'threads=1', '!', 'video/x-raw,format=I420',
+    '!', 'filesink', 'location=check.i420', 'verify.', '!', 'queue'
+  ] : []
   const name = mask ? 'mask' : 'color'
   return ['filesrc', mask ? 'location=mask.mov' : 'location=source.mov', '!', 'qtdemux', 'name=' + name,
     name + '.video_0', '!', 'avdec_qtrle', '!', 'videoconvert', '!',
@@ -19,7 +25,7 @@ function encode(mask: boolean, fps: number) {
     'vp9enc', 'deadline=1', 'cpu-used=5', 'threads=4', 'row-mt=true', 'lag-in-frames=0',
     'keyframe-mode=disabled', 'keyframe-max-dist=' + (fps * 2),
     mask ? 'min-quantizer=0' : 'min-quantizer=8', mask ? 'max-quantizer=0' : 'max-quantizer=28',
-    '!', 'avmux_ivf', '!', 'filesink', mask ? 'location=alpha.ivf' : 'location=color.ivf']
+    ...check, '!', 'avmux_ivf', '!', 'filesink', mask ? 'location=alpha.ivf' : 'location=color.ivf']
 }
 
 const sound = ['filesrc', 'location=source.mov', '!', 'qtdemux', 'name=src', 'src.audio_0', '!',
@@ -28,9 +34,7 @@ const sound = ['filesrc', 'location=source.mov', '!', 'qtdemux', 'name=src', 'sr
 const clean = (dir: string) => removeMovieFiles(dir,
   ['source.mov', 'mask.mov', 'color.ivf', 'alpha.ivf', 'sound.ogg', 'encoded.webm', 'check.i420'])
 
-async function verifyMask(runtime: Runtime, dir: string, signal: AbortSignal) {
-  await runMovieEncoder(runtime, dir, ['filesrc', 'location=alpha.ivf', '!', 'avdemux_ivf', '!', 'vp9dec',
-    '!', 'video/x-raw,format=I420', '!', 'filesink', 'location=check.i420'], signal, 'check.i420')
+async function verifyMask(dir: string) {
   const f = await open(join(dir, 'check.i420'), 'r')
   try {
     const b = Buffer.alloc(1280)
@@ -62,24 +66,27 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
         await mask.append(index, gray, top, repeat)
       },
       async finish(signal: AbortSignal) {
-        await color.finish(signal)
-        await mask.finish(signal)
+        // 两个文件独立刷新，即使一路失败也要等另一路关闭，不能与取消清理争用句柄。
+        const planes = await Promise.allSettled([color.finish(signal), mask.finish(signal)])
+        for (const plane of planes) if (plane.status === 'rejected') throw plane.reason
         // 各分支使用不同的解封装器和文件接收器，共享一次插件装载。封装和发布仍需等待全部分支成功。
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
-        const args = [...encode(false, format.fps), ...encode(true, format.fps)]
+        const args = [...encode(false, format.fps), ...encode(true, format.fps, probe)]
         if (audio) args.push(...sound)
-        await runMovieEncoder(runtime, dir, args, signal, 'color.ivf', 'alpha.ivf', ...(audio ? ['sound.ogg'] : []))
+        const outputs: [string, string, ...string[]] = ['color.ivf', 'alpha.ivf']
+        if (audio) outputs.push('sound.ogg')
+        if (probe) outputs.push('check.i420')
+        await runMovieEncoder(runtime, dir, args, signal, ...outputs)
         await muxAlphaWebm(dir, format, audio, signal)
-        if (probe) await verifyMask(runtime, dir, signal)
+        if (probe) await verifyMask(dir)
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
         await rename(join(dir, 'encoded.webm'), output)
         await clean(dir)
       },
       async cancel() {
-        await color.cancel()
-        await mask.cancel()
+        await Promise.all([color.cancel(), mask.cancel()])
         await clean(dir)
       }
     }
@@ -103,11 +110,13 @@ export async function testVp9(runtime: Runtime) {
     const strip = alphaProbeStrip(width)
     await movie.append(0, strip, 0)
     await movie.finish(signal)
+    // 成功时内层临时平面已经清理。外层探测目录仅持有发布的样片。
+    movie = undefined
     return true
   } catch {
     return false
   } finally {
     await movie?.cancel()
-    if (directory) await clean(directory)
+    if (directory) await removeMovieFiles(directory, ['encoded.webm'])
   }
 }

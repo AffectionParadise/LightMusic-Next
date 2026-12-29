@@ -12,6 +12,7 @@ type Job = {
   movie?: AlphaMovie | Awaited<ReturnType<typeof vp9Movie>>
   proRes?: Awaited<ReturnType<typeof proResJob>>
   pending?: Promise<void>
+  closing?: Promise<void>
   timer?: ReturnType<typeof setTimeout>
 }
 type AudioContext = {
@@ -70,12 +71,21 @@ export class MovieExport {
   async cancel() {
     const job = this.active
     if (!job) return
-    job.controller.abort()
-    clearTimeout(job.timer)
-    await job.pending?.catch(() => undefined)
-    await job.movie?.cancel()
-    await job.proRes?.cancel()
-    if (this.active === job) this.active = undefined
+    if (!job.closing) {
+      // 窗口关闭、超时和用户取消可以重叠。先登记清理任务，再同步通知中止监听器。
+      clearTimeout(job.timer)
+      job.closing = Promise.resolve().then(async () => {
+        try {
+          await job.pending?.catch(() => undefined)
+          await job.movie?.cancel()
+          await job.proRes?.cancel()
+        } finally {
+          if (this.active === job) this.active = undefined
+        }
+      })
+      job.controller.abort()
+    }
+    await job.closing
   }
   private arm(job: Job) {
     clearTimeout(job.timer)
@@ -91,6 +101,7 @@ export class MovieExport {
   ): Promise<MovieStatus> {
     if (!valid(value)) return 'error'
     const { token } = value
+    let owned: Job | undefined
     try {
       if (value.type === 'probe') return testAlphaEncoder() ? 'ok' : 'error'
       if (value.type === 'probeProRes' || value.type === 'probeVp9') {
@@ -105,6 +116,7 @@ export class MovieExport {
       if (value.type === 'start') {
         if (this.active || session !== value.session) return 'error'
         const job: Job = { token, session, controller: new AbortController() }
+        owned = job
         this.active = job
         const { signal } = job.controller
         if (value.codec && value.codec !== 'qtrle' && (!audio || !await this.canEncode(audio, value.codec)))
@@ -154,6 +166,7 @@ export class MovieExport {
       }
       const job = this.active
       if (!job || token !== job.token) return 'error'
+      owned = job
       if (value.type === 'cancel') {
         await this.cancel()
         return 'cancel'
@@ -178,11 +191,9 @@ export class MovieExport {
       this.arm(job)
       return 'ok'
     } catch (error) {
-      const job = this.active
-      if (job?.token === token) {
-        if (job.controller.signal.aborted) return 'cancel'
-        await this.cancel()
-      }
+      // 旧对话框可能在同一会话复用令牌后才报错，只允许本次请求清理原实例。
+      if (owned?.controller.signal.aborted) return 'cancel'
+      if (owned && this.active === owned) await this.cancel()
       if ((error as NodeJS.ErrnoException).code === 'ENOSPC') return 'space'
       if (
         error instanceof Error &&

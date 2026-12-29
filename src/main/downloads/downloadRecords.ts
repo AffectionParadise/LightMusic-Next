@@ -144,19 +144,29 @@ export async function verifyFile(lib: Library, j: Job, full = true) {
     j.verifiedAt = Date.now()
     return false
   }
+  const original = j.digest
+  const measured = full ? { ...j } : undefined
   const before = await fileIdentity(path).catch(() => undefined)
   let result: Job['integrity'] = before ? 'changed' : 'missing'
   if (before && (await verifiedSize(path, j))) {
     if (!full && j.integrity === 'changed') return false
     const digest = full ? await checksum(path) : undefined
+    if (measured && digest && (!original || digest === original)) {
+      measured.digest = digest
+      await readFormat(measured, path)
+    }
     const after = await fileIdentity(path).catch(() => undefined)
     if (after?.identity === before.identity && (!digest || !j.digest || digest === j.digest)) {
-      if (digest) j.digest = digest
-      if (full) await readFormat(j, path)
       result = digest ? 'ok' : j.integrity === 'ok' ? 'ok' : 'unchecked'
     }
   }
   if (lib.published[j.id] !== path || !lib.s.jobs.includes(j)) return false
+  // 摘要和格式都属于刚才读到的文件，等磁盘身份和任务关联同时复核通过再写回。
+  if (j.digest !== original || j.fileName !== basename(path)) return false
+  if (measured && result === 'ok') {
+    const { digest, codec, sampleRate, bitDepth, channels, bitrate, actualQuality, duration } = measured
+    Object.assign(j, { digest, codec, sampleRate, bitDepth, channels, bitrate, actualQuality, duration })
+  }
   if (full || result === 'changed' || result === 'missing') {
     j.integrity = result
     j.verifiedAt = Date.now()

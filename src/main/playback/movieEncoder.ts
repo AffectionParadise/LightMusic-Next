@@ -16,7 +16,8 @@ export function alphaProbeStrip(width: number) {
 }
 
 export async function removeMovieFiles(dir: string, files: readonly string[]) {
-  for (const name of files) await unlink(join(dir, name)).catch(() => undefined)
+  // 同一私有目录内各路产物互不依赖，等固定清单全部清理完再删除目录。
+  await Promise.all(files.map((name) => unlink(join(dir, name)).catch(() => undefined)))
   await rmdir(dir).catch(() => undefined)
 }
 
