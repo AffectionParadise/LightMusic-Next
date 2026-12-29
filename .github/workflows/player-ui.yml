@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       endurance:
-        description: Test playback on a hosted Apple Silicon guest
+        description: Run a 61-minute Folia switching test on a hosted Apple Silicon guest
         type: boolean
         default: false
       folia:
@@ -72,8 +72,8 @@ jobs:
   endurance:
     if: contains(github.event.head_commit.message, '[folia-soak]') || inputs.endurance
     name: folia-virtual-metal
-    runs-on: macos-26
-    timeout-minutes: 28
+    runs-on: macos-15
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v6
         with:
@@ -91,14 +91,16 @@ jobs:
           echo "METAL_DEVICES=$devices" >> "$GITHUB_ENV"
           echo FOLIA_ARCH=arm64 >> "$GITHUB_ENV"
       - name: Build full player
+        id: buildplayer
         run: |
           npm ci --no-audit --no-fund
           node scripts/runtime.mjs
           npm run build
-      - name: Recheck 57 effects
-        run: node tests/e2e/folia-gpu.mjs --hardware
       - name: Exercise playback and switching on hosted Metal
-        run: node tests/e2e/folia-endurance.mjs --minutes=8 --gc
+        run: node tests/e2e/folia-endurance.mjs --minutes=61 --trio
+      - name: Recheck all Folia previews
+        if: ${{ !cancelled() && steps.buildplayer.outcome == 'success' }}
+        run: node tests/e2e/folia-gpu.mjs --hardware
       - uses: actions/upload-artifact@v7
         if: always()
         with:
