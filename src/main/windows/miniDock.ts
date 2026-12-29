@@ -13,10 +13,10 @@ import {
   miniBounds,
   miniDisplayReady,
   miniPlacement,
-  miniVisible,
   intersects,
   type MiniAnchor
 } from '../../core/mini'
+import { miniSurfaceCheck } from './miniSurfaceCheck'
 import { clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
@@ -135,7 +135,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     last = Date.now()
     if (progress) reset()
     else place(backing ?? requested)
-    if (dy === undefined) verify()
+    if (dy === undefined) inspection.verify()
   }
   function constrain(height: number) {
     // Windows 应用更小上限时可能同步改变尺寸。
@@ -230,7 +230,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // 临时断连时记住最后选定的屏幕，备用屏幕只供安全安置，不视作新选择。
   let detached: { monitor: typeof monitor; base: Rect } | undefined
   function hold() {
-    cancelCheck()
+    inspection.cancel()
     clearTimeout(settle)
     settle = undefined
     userWidth = undefined
@@ -269,64 +269,17 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     resize.stop()
     clearClip()
     reset(rect, false)
-    verify()
+    inspection.verify()
   }
-  // 可见 HWND 仍可能在屏幕外或合成表面为空。仅切换后抽取少量透明度样本，不随播放计时检查。
-  // 再次显示或开始拖动时丢弃旧回复。
-  let check: NodeJS.Timeout | undefined
-  let generation = 0
-  function cancelCheck() {
-    clearTimeout(check)
-    check = undefined
-    generation++
-  }
-  function verify() {
-    cancelCheck()
-    if (!surface || recovery?.busy() || !w.isVisible() || w.isMinimized() || offset !== undefined) return
-    const token = generation
-    const ready = () => token === generation && !w.isDestroyed() && w.isVisible() && !w.isMinimized() &&
-      !resize.active() && !pending && !progress && !motion && !settle && offset === undefined
-    const inspect = async (retry: boolean) => {
-      if (token !== generation) return
-      check = undefined
-      if (!ready()) return
-      // 分数 DPI 下 Windows 可能再次向外舍入不可见缩放边距，应核对已绘制的客户区。
-      const bounds = w.getContentBounds?.() ?? w.getBounds()
-      const displays = screen.getAllDisplays()
-      if (!displays.some(miniDisplayReady)) return recovery?.changed()
-      const placed = miniVisible(bounds, displays) &&
-        Math.abs(bounds.width - requested.width) <= 2 && Math.abs(bounds.height - requested.height) <= 2
-      let ok = placed
-      if (ok && surface.transparent) {
-        // 显卡驱动重置可能使回读无限等待，替换底层窗口前取消本轮任务。
-        check = setTimeout(() => {
-          if (token !== generation) return
-          check = undefined
-          if (ready()) {
-            cancelCheck()
-            surface.failed()
-          }
-        }, 1800)
-        try {
-          const pixels = (await w.webContents.capturePage({
-            x: Math.floor(bounds.width / 2), y: above ? bounds.height - 48 : 40, width: 4, height: 4
-          })).toBitmap()
-          ok = pixels.some((value, index) => index % 4 === 3 && value > 0)
-        } catch {
-          ok = false
-        }
-        if (token !== generation) return
-        clearTimeout(check)
-        check = undefined
-      }
-      if (!ready() || ok) return
-      if (retry) return surface.failed()
-      if (!placed) reset(miniPlacement(undefined, displays, surface.fallback(), prefs()), false)
-      w.webContents.invalidate()
-      check = setTimeout(() => void inspect(true), 160)
+  const inspection = miniSurfaceCheck(w, surface, {
+    available: () => !recovery?.busy() && offset === undefined,
+    stable: () => !resize.active() && !pending && !progress && !motion && !settle,
+    geometry: () => ({ requested, above }),
+    displaysChanged: () => recovery?.changed(),
+    recenter: (displays) => {
+      if (surface) reset(miniPlacement(undefined, displays, surface.fallback(), prefs()), false)
     }
-    check = setTimeout(() => void inspect(false), 100)
-  }
+  })
   function acceptBounds() {
     clearTimeout(settle)
     settle = undefined
@@ -355,7 +308,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }
   function changed() {
     if (applying || recovery?.busy() || w.isDestroyed() || offset !== undefined || !w.isVisible() || w.isMinimized() || equal(known, w.getBounds())) return
-    cancelCheck()
+    inspection.cancel()
     stop()
     resize.stop()
     // 拖动可能中断等待合成帧。布局提交新宽度前保留可见裁剪区，避免整个抽屉闪现。
@@ -371,7 +324,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       if (w.isDestroyed() || !w.isVisible() || w.isMinimized()) return
       if (!acceptBounds()) return
       layout(false)
-      verify()
+      inspection.verify()
     }, 120)
   }
   function slide(end: number) {
@@ -396,7 +349,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       !w.isVisible() ||
       w.isMinimized() ||
       offset !== undefined ||
-      check ||
+      inspection.pending() ||
       settle ||
       motion ||
       resize.active() ||
@@ -435,6 +388,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // 用户主动拖动优先于延迟的系统恢复操作。
   const userMove = () => {
     if (applying || recovery?.paused()) return
+    inspection.cancel()
     recovery?.cancel()
     if (progress) {
       stop()
@@ -468,7 +422,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
   })
   w.on('hide', () => {
-    cancelCheck()
+    inspection.cancel()
     offset = undefined
     if (!w.isMinimized() && surface?.active?.() && !recovery?.busy()) recovery?.changed()
     if (recovery?.busy()) {
@@ -482,7 +436,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // 最小化或贴边隐藏的窗口可能在另一工作区恢复且不触发显示事件。先露出条带再恢复自动隐藏。
   w.on('restore', reveal)
   w.once('closed', () => {
-    cancelCheck()
+    inspection.cancel()
     cancelPending()
     clearInterval(timer)
     clearTimeout(settle)

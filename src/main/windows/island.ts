@@ -1,18 +1,15 @@
 import { windowTheme } from './windowTheme'
 import { sceneSource } from '../../shared/sceneSource'
-import { BrowserWindow, screen, type Display, type Rectangle } from 'electron'
-import { followPlayerDesktop } from './virtualDesktop'
-import { desktopPaused, usableDisplay, watchDesktopPower } from './windowRecovery'
+import { type BrowserWindow, screen, type Display, type Rectangle } from 'electron'
+import { desktopPaused, usableDisplay } from './windowRecovery'
+import { watchIslandRecovery } from './islandRecovery'
 import { islandMedia, type LyricsLookup } from './islandMedia'
 import {
   autoHideHeight,
   correctStripSize,
   crossIslandSeam,
-  blockIslandActivation,
   currentForeground,
-  trackPopup,
-  restoreTaskbarLayer,
-  watchIslandForeground
+  trackPopup
 } from './islandTaskbar'
 import { islandBounds, islandMenuBounds } from '../../core/island'
 import { IslandLayoutManager } from './islandLayout'
@@ -23,10 +20,9 @@ import { miniWheelVolume } from '../../core/mini'
 import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
 import { creditAt, type VisitCredit } from '../../shared/trackCredits'
-import { displayPartition, playerUI } from './displaySession'
-import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { createIslandWindow, sameBounds, type IslandRole } from './islandWindow'
+import { backgroundTest, present } from './testWindow'
 import { attachHintRegions } from './hintRegions'
-import { islandWindowPolicy } from '../../core/islandPolicy'
 
 type Source = {
   memory: IslandMemory
@@ -55,13 +51,6 @@ export function musicIsland(source: Source) {
   const lastIds = new WeakMap<BrowserWindow, number>()
   let beforeFocus: Rectangle | undefined
   let placement: { requested: Rectangle; actual: Rectangle } | undefined
-  let recovery: NodeJS.Timeout | undefined
-  let recoverySoon: NodeJS.Timeout | undefined
-  let switching: NodeJS.Timeout | undefined
-  let unwatch: (() => void) | undefined
-  let metricsTimer: NodeJS.Timeout | undefined
-  let restoring = false
-  let settleTimer: NodeJS.Timeout | undefined
   let focusDisplay: number | undefined
   const windows = process.platform === 'win32'
   const inactive = () => disposed || desktopPaused()
@@ -69,9 +58,7 @@ export function musicIsland(source: Source) {
   let external: ReturnType<typeof islandMedia> | undefined
   let externalPrefs = ''
   let disposed = false
-  const windowPolicy = islandWindowPolicy()
   const ready = new Set<BrowserWindow>()
-  const deferredFocus = new Set<BrowserWindow>()
   let initialized = false
   const initial = manager.solve(false)?.strip || islandBounds(source.home(), false)
   const strip = create('island', initial)
@@ -104,133 +91,27 @@ export function musicIsland(source: Source) {
     externalPrefs = external ? JSON.stringify([view.prefs, view.dialog ?? view.menuColors]) : ''
     for (const w of ready) w.webContents.send('island-state', view)
   }
-  function recover() {
-    if (
-      inactive() ||
-      metricsTimer ||
-      manager.move ||
-      !ready.has(strip) ||
-      strip.isDestroyed()
-    )
-      return
-    if (windows && !backgroundTest) {
-      restoring = true
-      try {
-        const available = restoreTaskbarLayer(strip)
-        if (card && ready.has(card)) restoreTaskbarLayer(card)
-        if (!available) return
-      } finally {
-        restoring = false
-      }
-    }
-    if (beforeFocus || !docked || inactive() || strip.isDestroyed()) return
-    const b = strip.getBounds()
-    const d = screen.getDisplayMatching(b)
-    const target = islandBounds(d, true, b.x, reserved(d))
-    if (Math.abs(target.y - b.y) > 1 || Math.abs(target.x - b.x) > 1) reposition()
-  }
-  function recoverSoon() {
-    if (!windows || inactive() || restoring || recoverySoon) return
-    // 等待 Windows 完成当前激活或可见性变更。
-    recoverySoon = setTimeout(() => {
-      recoverySoon = undefined
-      recover()
-    }, 0)
-  }
-  function foregroundChanged(activation: boolean) {
-    if (inactive()) return
-    // 已退出原生回调，浮动条和独立卡片与停靠组件一样需要立即让出全屏。
-    recover()
-    if (!activation || !docked || beforeFocus) return
-    // 按 Win+D 数帧后，资源管理器可能抬高任务栏而不移动条带或移除 WS_EX_TOPMOST，仅检查此次过渡。
-    clearInterval(switching)
-    let remaining = 8
-    switching = setInterval(() => {
-      recover()
-      if (!--remaining) {
-        clearInterval(switching)
-        switching = undefined
-      }
-    }, 16)
-  }
-  function startRecovery() {
-    if (!windows || inactive() || recovery) return
-    recovery = setInterval(recover, 250)
-    if (!backgroundTest) unwatch ??= watchIslandForeground(foregroundChanged)
-  }
-  function setDocked(next: boolean) {
-    docked = next
-    if (!docked) {
-      clearInterval(switching)
-      switching = undefined
-    }
-  }
-  function stopRecovery() {
-    unwatch?.()
-    unwatch = undefined
-    clearInterval(recovery)
-    clearInterval(switching)
-    switching = undefined
-    clearTimeout(recoverySoon)
-    clearTimeout(metricsTimer)
-    clearTimeout(settleTimer)
-    settleTimer = undefined
-    recovery = recoverySoon = metricsTimer = undefined
-    cancelMove()
-    dismiss(false)
-  }
-  function metricsChanged() {
-    if (inactive() || metricsTimer) return
-    cancelMove()
-    dismiss(false)
-    // 保留首次截止时间，防止长时间密集事件无限推迟恢复。
-    metricsTimer = setTimeout(() => {
-      metricsTimer = undefined
-      if (inactive() || strip.isDestroyed()) return
-      if (!screen.getAllDisplays().some(usableDisplay)) {
-        metricsChanged()
-        return
-      }
-      reconcile()
-      clearTimeout(settleTimer)
-      settleTimer = setTimeout(reconcile, 900)
-      // 让 Windows 先确定前台窗口，再重新接受键盘焦点。
-      for (const w of deferredFocus) blockIslandActivation(w, false)
-      deferredFocus.clear()
-    }, 140)
-  }
-  function reconcile() {
-    if (inactive() || metricsTimer || manager.move || strip.isDestroyed() ||
-        !screen.getAllDisplays().some(usableDisplay)) return
-    bar = undefined
-    reposition()
-    for (const win of [strip, card]) {
-      if (!win || win.isDestroyed() || !ready.has(win) || win.isMinimized()) continue
-      // 专注模式保留全屏尺寸，但仍须让位于游戏。
-      if (!windows || backgroundTest) {
-        if (!backgroundTest && !win.isAlwaysOnTop()) win.setAlwaysOnTop(true, windowPolicy.level)
-        if (!win.isVisible()) present(win, 'inactive')
-      }
-      win.webContents.invalidate()
-    }
-    recover()
-  }
-  function pauseForDesktopSwitch() {
-    stopRecovery()
-    for (const w of ready) {
-      if (!w.isDestroyed() && w.isFocusable()) {
-        deferredFocus.add(w)
-        blockIslandActivation(w, true)
-      }
-    }
-  }
-  const stopPower = watchDesktopPower({
-    pause: pauseForDesktopSwitch,
-    resume() {
-      startRecovery()
-      metricsChanged()
+  const recovery = watchIslandRecovery(strip, {
+    ready,
+    card: () => card,
+    moving: () => !!manager.move,
+    docked: () => docked && !beforeFocus,
+    interrupt() {
+      cancelMove()
+      dismiss(false)
+    },
+    alignDock() {
+      const b = strip.getBounds()
+      const d = screen.getDisplayMatching(b)
+      const target = islandBounds(d, true, b.x, reserved(d))
+      if (Math.abs(target.y - b.y) > 1 || Math.abs(target.x - b.x) > 1) reposition()
+    },
+    restoreLayout() {
+      bar = undefined
+      reposition()
     }
   })
+  const { recoverSoon } = recovery
 
   const published = new WeakMap<BrowserWindow, string>()
   function layout() {
@@ -291,11 +172,6 @@ export function musicIsland(source: Source) {
     }
     return { requested, actual: w.getBounds() }
   }
-  function sameBounds(a: Rectangle, b: Rectangle) {
-    return (
-      a.x === b.x && a.y === b.y && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1
-    )
-  }
   function restore() {
     if (!card || !beforeFocus) return
     beforeFocus = undefined
@@ -309,7 +185,8 @@ export function musicIsland(source: Source) {
     const nextStrip = applyBounds(strip, result.strip, stripPlacement)
     if (!nextStrip) return
     stripPlacement = nextStrip
-    if (result.docked !== docked) setDocked(result.docked)
+    if (docked && !result.docked) recovery.stopSwitching()
+    docked = result.docked
     if (beforeFocus && card) {
       const bounds = card.getBounds()
       const screenBounds = (screen.getAllDisplays().find(d => d.id === focusDisplay && usableDisplay(d)) ??
@@ -420,7 +297,7 @@ export function musicIsland(source: Source) {
     }
     if (beforeFocus) return
     if (c.kind === 'start') {
-      if (c.id <= (lastIds.get(w) || 0) || manager.move || metricsTimer) return
+      if (c.id <= (lastIds.get(w) || 0) || manager.move || recovery.pending()) return
       lastIds.set(w, c.id)
       const b = box(w)
       manager.begin(role, b, c)
@@ -483,13 +360,7 @@ export function musicIsland(source: Source) {
     clearTimeout(noticeTimer)
     source.memory.close()
     external?.close()
-    stopRecovery()
-    setDocked(false)
-    deferredFocus.clear()
-    stopPower()
-    screen.off('display-removed', metricsChanged)
-    screen.off('display-added', metricsChanged)
-    screen.off('display-metrics-changed', metricsChanged)
+    recovery.close()
     collapse()
     if (!strip.isDestroyed()) strip.destroy()
     source.closed()
@@ -542,13 +413,7 @@ export function musicIsland(source: Source) {
         if (beforeFocus) return restore()
         // 分数 DPI 会将原生边缘向外舍入，反复应用 getBounds() 会让卡片逐次增大。
         // 保留请求尺寸及用户拖动增量。
-        const { requested, actual } = placement
-        const current = card.getBounds()
-        beforeFocus = {
-          ...requested,
-          x: requested.x + current.x - actual.x,
-          y: requested.y + current.y - actual.y
-        }
+        beforeFocus = box(card)
         const display = screen.getDisplayMatching(beforeFocus)
         focusDisplay = display.id
         card.setBounds(display.bounds)
@@ -621,63 +486,13 @@ export function musicIsland(source: Source) {
         return source.send({ type: action })
     }
   }
-  function create(role: 'island' | 'island-card' | 'island-menu', bounds: Rectangle) {
+  function create(role: IslandRole, bounds: Rectangle) {
     const url = source.url + '#' + role
     const fromStrip = role === 'island-card' && strip.isFocused()
     let opener = role === 'island' || backgroundTest ? undefined : currentForeground()
-    const w = new BrowserWindow({
-      ...bounds,
-      show: false,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      hasShadow: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      thickFrame: false,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
-      fullscreenable: false,
-      ...testWindowOptions,
-      webPreferences: {
-        ...playerUI,
-        partition: displayPartition,
-        preload: source.preload,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false
-      }
+    const w = createIslandWindow(role, bounds, source.preload, (win) => {
+      if (ready.has(win)) recoverSoon()
     })
-    // 分数缩放时 Chromium 构造器对 DIP 尺寸的舍入方式不同，隐藏期间沿后续移动路径统一校正一次。
-    if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
-    if (role === 'island' && windows)
-      correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
-    if (process.platform === 'darwin') {
-      try {
-        w.setAlwaysOnTop(true, windowPolicy.level)
-        w.setVisibleOnAllWorkspaces(windowPolicy.visibleOnAllWorkspaces, {
-          visibleOnFullScreen: windowPolicy.visibleOnFullScreen
-        })
-      } catch {
-        // 较旧的 macOS 窗口服务器可能拒绝工作区选项。
-      }
-    } else if (process.platform === 'linux') {
-      try {
-        w.setAlwaysOnTop(true, windowPolicy.level)
-      } catch {
-        // 部分 Wayland 合成器忽略原生置顶层级。
-      }
-    }
-    if (!backgroundTest && windows) {
-      w.setAlwaysOnTop(true, windowPolicy.level)
-      // 资源管理器可能在无 Electron 移动或显隐事件时降低窗口层级，待原生层级变更完成后再处理。
-      w.hookWindowMessage(0x0047, () => {
-        // 窗口位置已改变（WM_WINDOWPOSCHANGED）。
-        if (ready.has(w)) recoverSoon()
-      })
-    }
-    if (role !== 'island-menu') followPlayerDesktop(w)
     if (role === 'island-menu' && !backgroundTest) trackPopup(w, () => {
       if (popup === w) dismiss(false)
     })
@@ -690,9 +505,6 @@ export function musicIsland(source: Source) {
         reposition()
       }
     })
-    web.setWindowOpenHandler(() => ({ action: 'deny' }))
-    web.on('will-navigate', (e) => e.preventDefault())
-    web.on('will-attach-webview', (e) => e.preventDefault())
     web.ipc.on(
       'island-action',
       (e, action: IslandAction | 'position', session?: unknown, time?: number) => {
@@ -735,7 +547,7 @@ export function musicIsland(source: Source) {
           if (first && role === 'island') {
             reposition()
             if (disposed || w.isDestroyed()) return
-            startRecovery()
+            recovery.start()
           }
           layout()
           web.send('island-state', snapshot())
@@ -745,7 +557,7 @@ export function musicIsland(source: Source) {
           opener = undefined
           if (role === 'island-menu' && stale) return dismiss(false)
           if (windows && !backgroundTest && (role === 'island' || stale || (fromStrip && !strip.isFocused())))
-            recover()
+            recovery.recover()
           else present(w, role === 'island' ? 'inactive' : 'focus')
         } else if (ready.has(w) && (external ? external.accepts(action, session) : session === source.state().session)) {
           if (manager.move && ['expand', 'portrait', 'focus', 'dock', 'quieter', 'louder'].includes(action))
@@ -780,9 +592,6 @@ export function musicIsland(source: Source) {
       correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
     })
   }
-  screen.on('display-removed', metricsChanged)
-  screen.on('display-added', metricsChanged)
-  screen.on('display-metrics-changed', metricsChanged)
 
   return {
     close,

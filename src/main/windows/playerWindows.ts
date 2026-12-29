@@ -7,27 +7,24 @@ import { acknowledge, type UpdateProgress } from '../updater'
 import type { DeveloperRecorder } from '../diagnostics/recordings'
 import type { PlaybackTools } from '../playback/playbackTools'
 import { active, type Command } from '../../shared/model'
-import { fitWindow, mainBounds } from '../../core/layout'
-import { miniPlacement } from '../../core/mini'
-import { miniInteraction, syncMiniWindow, windowPin, type WindowEffects } from './preferenceEffects'
+import { mainBounds } from '../../core/layout'
+import { playerDisplay, playerWindowFrames, type Role } from './playerWindowFrames'
+import { miniInteraction, syncMiniWindow, type WindowEffects } from './preferenceEffects'
 import { desktopWindow } from './desktop'
-import { deskHeight, deskTools, restoreDesk } from '../../core/desktop'
 import { dock } from './miniDock'
 import { miniBorder } from './miniBorder'
-import { displayPartition, playbackRendererOptions, playerUI } from './displaySession'
 import { mainClickThrough } from './mainClickThrough'
 import { DesktopSettings } from './desktopSettings'
-import { needsClientFrame } from './mainCorners'
 import { resizeBacking } from './resizeBacking'
 import { IslandMemory } from './islandMemory'
 import { musicIsland } from './island'
-import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { backgroundTest, present } from './testWindow'
 import { videoPip } from './videoPip'
 import { attachHintRegions } from './hintRegions'
 import { playerSwitch } from './playerSwitch'
 import { watchMainWindow } from './mainRecovery'
 import { followPlayerDesktop, playerDesktop, recallPlayer } from './virtualDesktop'
-import { currentForeground } from './islandTaskbar'
+import { bindPlayerDocument, loadMiniDocument, loadPlayerDocument } from './playerDocument'
 import { setFloatingPin } from './floatingLayers'
 import { desktopPaused } from './windowRecovery'
 import { taskbarPlayback } from './taskbarPlayback'
@@ -37,7 +34,7 @@ import type { Library } from '../library/library'
 import { mediaLyrics } from '../../services/lyrics/songLyrics'
 import { lyrics, search } from '../../services/online'
 
-export type Role = 'main' | 'mini' | 'desktop'
+export type { Role }
 export type PlayerWindows = ReturnType<typeof createPlayerWindows>
 export function createPlayerWindows({
   lib,
@@ -116,34 +113,15 @@ export function createPlayerWindows({
     url: base + '#wallpaper',
     preload: join(dir, '../preload/wallpaper.cjs')
   })
-  function miniWorkArea() {
-    const player = windows.get('main')
-    return player && !player.isDestroyed()
-      ? screen.getDisplayMatching(player.isMinimized() ? player.getNormalBounds() : player.getBounds())
-          .workArea
-      : screen.getPrimaryDisplay().workArea
-  }
-  let miniSurfaceFailed = false
-  function acceleratedCompositor() {
-    return (
-      app.isHardwareAccelerationEnabled() &&
-      !/disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
-    )
-  }
-  function transparentMini() {
-    if (process.platform !== 'win32' || s.prefs.miniCompatibility || miniSurfaceFailed) return false
-    return acceleratedCompositor()
-  }
-  function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
-    if (role === 'mini') return miniPlacement(box, screen.getAllDisplays(), miniWorkArea(), s.prefs)
-    const areas = screen
-      .getAllDisplays()
-      .map((d) => d.workArea)
-      .filter((a) => a.width > 0 && a.height > 0)
-    if (!areas.length) return
-    const primary = screen.getPrimaryDisplay().workArea
-    return fitWindow(box, primary.width > 0 && primary.height > 0 ? primary : areas[0], areas, 690, 490)
-  }
+  const frames = playerWindowFrames({
+    s,
+    mainWindow: () => windows.get('main'),
+    savedBounds: (role) => lib.bounds[role],
+    dir,
+    icon,
+    appTitle
+  })
+  const desktopAllowed = () => !isExiting() && s.desktop && !(s.prefs.hideDeskVideo && active(s)?.video)
   const pointerLock = mainClickThrough(
     () => screen.getCursorScreenPoint(),
     () =>
@@ -180,75 +158,16 @@ export function createPlayerWindows({
     const old = windows.get(role)
     if (old && !old.isDestroyed()) {
       if (role === 'desktop') {
-        if (!desktopPaused() && !(s.prefs.hideDeskVideo && active(s)?.video)) present(old, 'inactive')
+        if (!desktopPaused() && desktopAllowed()) present(old, 'inactive')
         return old
       }
       recallPlayer()
       present(old, 'focus')
       return old
     }
-    // Windows 可能在抽屉展开前把 miniDock 动态窗口区域外部填白，此处让桌面透出。
-    const desk = role === 'desktop',
-      main = role === 'main',
-      // Windows 10 软件合成时，移动边缘对侧可能出现未绘制的黑条。CSS 保持普通页面背景不透明，
-      // 让合成器在下层保留上一帧客户区。
-      softwareFrame = main && needsClientFrame() && !acceleratedCompositor(),
-      transparent =
-        desk ||
-        softwareFrame ||
-        (role === 'mini' && transparentMini()) ||
-        (main &&
-          s.prefs.playerMaterial === 'transparent' &&
-          ['win32', 'darwin'].includes(process.platform)),
-      bounds = screen.getPrimaryDisplay().workArea
-    const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
-    const initial = mainBounds(s.prefs.windowSize, bounds)
-    const placement = desk || (main && !s.prefs.rememberWindow) ? undefined : fit(role)
-    const width = reading?.width ?? (main ? initial.width : Math.min(bounds.width, s.prefs.miniWidth)),
-      height = reading ? reading.height + deskTools : main ? initial.height : 88
-    const w = new BrowserWindow({
-      hasShadow: !desk && s.prefs.shadow,
-      maximizable: main,
-      ...(main && process.platform === 'darwin'
-        ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 14, y: 14 } }
-        : {}),
-      frame: false,
-      show: false,
-      width,
-      height,
-      icon,
-      title: appTitle,
-      minWidth: main ? Math.min(690, placement?.width ?? width) : role === 'mini' ? 340 : 1,
-      maxWidth: role === 'mini' ? 640 : undefined,
-      minHeight: main ? Math.min(490, placement?.height ?? height) : desk ? 1 : height,
-      maxHeight: role === 'mini' ? height : undefined,
-      transparent,
-      backgroundColor: transparent ? '#00000000' : '#101927',
-      skipTaskbar: desk,
-      alwaysOnTop: windowPin(role, s.prefs),
-      ...testWindowOptions,
-      ...placement,
-      ...(desk || (main && needsClientFrame()) ? { thickFrame: false } : {}),
-      webPreferences: {
-        partition: main ? undefined : displayPartition,
-        ...playbackRendererOptions(main ? s : undefined, app.commandLine),
-        preload: join(dir, '../preload/index.cjs'),
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
-        webSecurity: true,
-        ...playerUI,
-        // 即使 Chromium 已判定窗口被遮挡，隐藏的迷你渲染端仍须能确认首帧绘制。
-        backgroundThrottling: role === 'mini' ? false : !main || s.prefs.backgroundThrottling
-      }
-    })
-    // 分数 DPI 下初始原生边框可能超出存储边界，误差大于边缘舍入。显示或记录前校正一次。
-    if (main && process.platform === 'win32' && s.prefs.rememberWindow && lib.bounds.main) {
-      const saved = fit('main')
-      const actual = w.getNormalBounds()
-      if (saved && (Math.abs(actual.width - saved.width) > 2 || Math.abs(actual.height - saved.height) > 2))
-        w.setBounds(saved)
-    }
+    const desk = role === 'desktop'
+    const main = role === 'main'
+    const { w, transparent } = frames.create(role)
     windows.set(role, w)
     if (main && process.platform === 'win32') {
       const page = w.webContents
@@ -276,8 +195,12 @@ export function createPlayerWindows({
       taskbarSync.add(sync)
       w.once('closed', () => taskbarSync.delete(sync))
     }
-    w.webContents.on('did-start-navigation', (event) => {
-      if (event.isMainFrame && !event.isSameDocument) resetSender(w)
+    const current = () => windows.get(role) === w
+    const activeWindow = () => current() && !isExiting()
+    bindPlayerDocument(w, {
+      current,
+      resetSender,
+      main: main ? { disconnect: disconnectDecisions, stopPlayback } : undefined
     })
     if (role === 'main') recorder.attach(w.webContents)
     if (main) {
@@ -319,11 +242,14 @@ export function createPlayerWindows({
         },
         {
           transparent,
-          fallback: miniWorkArea,
+          fallback: frames.miniWorkArea,
           active: () => !isExiting() && s.mini && !!switching,
           failed: () => {
-            if (isExiting() || !s.mini || w.isDestroyed()) return
-            if (transparent) retryOpaque = miniSurfaceFailed = true
+            if (isExiting() || !s.mini || windows.get('mini') !== w || w.isDestroyed()) return
+            if (transparent) {
+              frames.disableTransparentMini()
+              retryOpaque = true
+            }
             w.destroy()
           }
         }
@@ -349,6 +275,7 @@ export function createPlayerWindows({
         }
       })
       const displayMaximized = (maximized: boolean) => {
+        if (windows.get('main') !== w) return
         s.maximized = maximized
         if (!isExiting()) sendState(w)
       }
@@ -365,7 +292,7 @@ export function createPlayerWindows({
           lib.bounds.desktop = b
           lib.later()
         },
-        () => !isExiting() && s.desktop && !(s.prefs.hideDeskVideo && active(s)?.video)
+        desktopAllowed
       )
     }
     if (main)
@@ -378,26 +305,14 @@ export function createPlayerWindows({
           lib.later()
         }
       })
-    else w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    w.webContents.on('will-navigate', (e) => e.preventDefault())
-    w.webContents.on('will-attach-webview', (e) => e.preventDefault())
-    if (main) {
-      w.webContents.on('did-start-navigation', (event) => {
-        if (event.isMainFrame && !event.isSameDocument) disconnectDecisions()
-      })
-      w.webContents.on('render-process-gone', disconnectDecisions)
-      w.on('closed', () => {
-        if (windows.get(role) === w) disconnectDecisions()
-      })
-    }
     w.on('close', (e) => {
-      if (isExiting() || windows.get(role) !== w) return
+      if (!activeWindow()) return
       e.preventDefault()
       if (main) void closeMain()
       else toggleWindow(role)
     })
     w.on('closed', () => {
-      if (windows.get(role) !== w) return
+      if (!current()) return
       windows.delete(role)
       if (main) {
         mainRecovery = undefined
@@ -432,54 +347,20 @@ export function createPlayerWindows({
       if (desk) desktopDock = undefined
     })
     if (role === 'mini') {
-      // ready-to-show 时 React 可能尚未收到状态，只有透明空页。迷你条至少绘制一帧后才交接。
-      const failed = () => {
-        if (!isExiting() && !w.isDestroyed()) w.destroy()
-      }
-      let opener = backgroundTest ? undefined : currentForeground()
-      const deadline = setTimeout(failed, 10000)
-      w.once('closed', () => clearTimeout(deadline))
-      w.webContents.once('render-process-gone', failed)
-      w.webContents.ipc.on('mini-ready', (event, ...args: unknown[]) => {
-        if (
-          windows.get(role) !== w ||
-          args.length ||
-          event.senderFrame !== w.webContents.mainFrame ||
-          switching ||
-          !miniDock ||
-          isExiting()
-        )
-          return
-        clearTimeout(deadline)
+      loadMiniDocument(w, base + '#mini', activeWindow, (canActivate) => {
         const player = windows.get('main')
-        if (!player || player.isDestroyed()) return failed()
+        if (!player || player.isDestroyed() || !miniDock || switching) return false
         switching = playerSwitch(player, w, miniDock.shift, transparent)
-        if (s.mini) {
-          const activate =
-            !passiveRetry && !miniLocked() && (opener === undefined || opener === currentForeground())
-          switching.switchTo(true, s.prefs.reduce, activate)
-        }
-        opener = undefined
-        w.webContents.setBackgroundThrottling(true)
+        if (s.mini) switching.switchTo(true, s.prefs.reduce, !passiveRetry && !miniLocked() && canActivate)
+        return true
       })
-      void w.loadURL(base + '#mini').catch(failed)
       return w
     }
-    if (main)
-      w.webContents.on('render-process-gone', () => {
-        if (windows.get('main') === w) stopPlayback()
-      })
-    const startupForeground = main && !backgroundTest ? currentForeground() : undefined
-    function presentLoadedWindow() {
-      w.removeListener('ready-to-show', presentLoadedWindow)
-      w.webContents.removeListener('did-finish-load', presentLoadedWindow)
-      if (isExiting() || w.isDestroyed() || windows.get(role) !== w) return
-      if (desk && process.platform === 'darwin')
-        w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    loadPlayerDocument(w, base + '#' + role, main, activeWindow, (switchedAway) => {
       if (main)
         acknowledge(w, (updated) => {
           // 启动后立即发起的检查优先于重启通知。
-          if (s.updateFeedback) return
+          if (!activeWindow() || s.updateFeedback) return
           const en = s.prefs.language === 'en'
           const message = updated
             ? en
@@ -493,26 +374,16 @@ export function createPlayerWindows({
       if (
         main
           ? !s.mini && !(hasTray() && s.prefs.startup === 'tray')
-          : s.desktop && !desktopPaused() && !(s.prefs.hideDeskVideo && active(s)?.video)
+          : !desktopPaused() && desktopAllowed()
       ) {
-        const switchedAway = startupForeground !== undefined && startupForeground !== currentForeground()
         present(w, desk || switchedAway ? 'inactive' : 'normal')
       }
-    }
-    w.once('ready-to-show', presentLoadedWindow)
-    // Wayland 合成器可能等表面映射后才回调帧，无论哪一事件先到，托盘与迷你模式均执行相同启动检查。
-    const ozone = app.commandLine.getSwitchValue('ozone-platform')
-    if (
-      process.platform === 'linux' &&
-      (ozone === 'wayland' || (ozone !== 'x11' && process.env.XDG_SESSION_TYPE === 'wayland'))
-    )
-      w.webContents.once('did-finish-load', presentLoadedWindow)
-    void w.loadURL(base + '#' + role)
+    })
     return w
   }
   function toggleWindow(role: 'mini' | 'desktop') {
     // 已有 BrowserWindow 无法切换透明与不透明合成，须在主播放器仍掌控时重建。
-    if (role === 'mini' && !s.mini && miniDock && miniDock.transparent !== transparentMini())
+    if (role === 'mini' && !s.mini && miniDock && miniDock.transparent !== frames.transparentMini())
       windows.get('mini')?.destroy()
     s[role] = !s[role]
     if (role === 'mini') {
@@ -579,7 +450,7 @@ export function createPlayerWindows({
   function sync() {
     const desk = windows.get('desktop')
     if (desk && s.desktop && !desktopPaused() && !desk.isDestroyed()) {
-      if (s.prefs.hideDeskVideo && active(s)?.video) desk.hide()
+      if (!desktopAllowed()) desk.hide()
       else if (!desk.isVisible()) present(desk, 'inactive')
     }
     trayControl.refresh()
@@ -598,7 +469,7 @@ export function createPlayerWindows({
     for (const [role, w] of windows)
       if (role === 'mini') {
         setFloatingPin(w, s.prefs.miniTop)
-        miniDock?.reset(fit('mini'))
+        miniDock?.reset(frames.miniBounds())
       }
   }
   function applySettings(changed: WindowEffects) {
@@ -686,10 +557,7 @@ export function createPlayerWindows({
         island = musicIsland({
           visit: visitCredit,
           memory: islandMemory,
-          home: () =>
-            main.isDestroyed()
-              ? screen.getPrimaryDisplay()
-              : screen.getDisplayMatching(main.isMinimized() ? main.getNormalBounds() : main.getBounds()),
+          home: () => playerDisplay(main),
           url: base,
           preload: join(dir, '../preload/island.cjs'),
           lookup: (song, online, preferred, signal, onLocalCover) =>
