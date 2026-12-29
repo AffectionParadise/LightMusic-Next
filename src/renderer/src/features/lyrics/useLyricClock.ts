@@ -82,7 +82,11 @@ export function usePlaybackClock(time: number, playing: boolean, session: number
     const reset = (event: Event) => {
       lastSample = -1
       alignment.current?.reset()
-      clock.reset(event.type === 'seeking' ? player.currentTime : 0)
+      // seek 事件先于新的 IPC 快照到达。同步更新本地基准，避免 readerClock
+      // 用旧句的 snapshot 保护首帧，回跳后焦点仍停在后方歌词。
+      const floor = event.type === 'seeking' ? player.currentTime : 0
+      if (event.type === 'seeking') snapshot.current = floor
+      clock.reset(floor, event.type === 'seeking')
     }
     if (!readers.size) nextFrame = requestAnimationFrame(readFrame)
     readers.add(sample)

@@ -63,6 +63,16 @@ it('applies the delay once at playback speed, without drifting or going behind a
   }
 })
 
+it('commits the seek floor before a delayed playback snapshot arrives', () => {
+  const clock = readerClock()
+  clock.commit(100)
+  clock.sample(100, 100.02, 1, 0.07)
+  clock.reset(10, true)
+  expect(clock.read()).toBe(10)
+  clock.sample(10, 10.01, 1, 0.07)
+  expect(clock.read()).toBeGreaterThanOrEqual(10)
+})
+
 it('updates the following reader between decoded blocks even during the closing animation', () => {
   const clock = readerClock()
   clock.commit(1)

@@ -50,7 +50,8 @@ export function readerClock() {
       speed = rate
       notify()
     },
-    reset(floor = 0) {
+    reset(floor = 0, commit = false) {
+      if (commit) committed = floor
       if (!frame && !compensation && seekFloor === floor) return
       seekFloor = floor
       compensation = 0
