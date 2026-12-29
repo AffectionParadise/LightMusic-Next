@@ -125,6 +125,7 @@
 | 查阅第八轮入口拆分与并发验收 | [第八轮报告](reports/architecture-round8.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
 | 查阅第九轮命令、装配、账号和目录拆分验收 | [第九轮报告](reports/architecture-round9.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
 | 查阅第十轮应用外壳、窗口、音频和账号请求验收 | [第十轮报告](reports/architecture-round10.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
+| 查阅第十一轮主进程装配、窗口所有权、播放工具和曲库入口验收 | [第十一轮报告](reports/architecture-round11.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |
 | 新增音源或修复接口 | [音源接入](architecture/source-modules.md) | [历次实现](architecture/sources.md) |

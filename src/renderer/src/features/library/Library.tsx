@@ -49,6 +49,7 @@ import { LibraryToolbar } from './LibraryToolbar'
 import { usePlaylistOrder } from './usePlaylistOrder'
 import { useLibraryOverlay } from './useLibraryOverlay'
 import { useLibraryDestinations, type LibraryRequest } from './useLibraryDestinations'
+import { libraryColumnLayout, libraryContentClass, rememberedLibraryNavigation } from './libraryViewModel'
 
 export type { LibraryRequest }
 
@@ -111,15 +112,15 @@ export function Library({
   const { local, queue, online, download, discovering, showingDetail, catalogSearch, guidePage } = route
   const selectedPage = page === 'search' && kind === 'user' && s.prefs.userTabEnabled ? 'find-user' : page
   useEffect(() => {
-    if (s.prefs.rememberLibraryPage)
-      send({
-        type: 'libraryPage',
-        navigation: {
-          page: selectedPage,
-          favorite: s.prefs.rememberTabs ? favoriteTab : 'song',
-          section: discovering && s.prefs.rememberTabs ? section : undefined
-        }
-      })
+    const navigation = rememberedLibraryNavigation({
+      rememberPage: s.prefs.rememberLibraryPage,
+      rememberTabs: s.prefs.rememberTabs,
+      page: selectedPage,
+      favorite: favoriteTab,
+      section,
+      discovering
+    })
+    if (navigation) send({ type: 'libraryPage', navigation })
   }, [selectedPage, favoriteTab, section, s.prefs.rememberLibraryPage, s.prefs.rememberTabs])
   const sidebar = useRef<HTMLElement>(null)
   const cn = (a: string, b: string) => (en ? b : a)
@@ -206,6 +207,7 @@ export function Library({
     tracks, scoped, canEditList, v, anchor, choose, context, ids, play, locate
   } = rows
   const { a, b, density, width } = music.layout
+  const columnLayout = libraryColumnLayout(local, density, p.compact, a, b, width)
   const rememberFavorite = useFavoriteFocus(fav, saved, !!creditPage, v, covers, input)
   const { invite, showHint, highlighted, guidedTrack, targetHidden, queueWarning } = useGuideTarget({
     s, page, filter, list, guide, guiding, rows, scroll
@@ -297,9 +299,9 @@ export function Library({
       </section>:<section
         ref={covered ? undefined : content}
         hidden={covered}
-        data-density={local?(density==='auto'?(p.compact?'tight':'standard'):density):undefined}
-        data-cols={local?(a==='hidden'?'1':'0')+(b==='hidden'?'1':'0'):undefined}
-        style={local?{'--title-fr':width+'fr','--field-fr':(100-width)/(a==='hidden'||b==='hidden'?1:2)+'fr'} as React.CSSProperties:undefined}
+        data-density={columnLayout.density}
+        data-cols={columnLayout.columns}
+        style={columnLayout.style as React.CSSProperties | undefined}
         data-condensed={online && condensed || undefined}
         onFocusCapture={(e) => {
           rememberFavorite(e.target)
@@ -307,16 +309,7 @@ export function Library({
             condense(false)
         }}
         onScrollCapture={(e) => lookup.onScroll(e.target as HTMLElement)}
-        className={
-          'content' + (local?' local-music':'') + (page === 'annual' ? ' annual-content' : page==='history'?' history-content':'') +
-          (online
-            ? ' search-page'
-            : discovering
-              ? ' discover-page'
-              : page === 'liked'
-                ? ' favorites-page'
-                : '')
-        }
+        className={libraryContentClass(page, online, discovering)}
       >
         {online && <SearchPanel {...lookup.panel} />}
         {page === 'annual' ? (

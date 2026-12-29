@@ -17,7 +17,7 @@ import { createCommandRouter } from './actions/router'
 import { connectAudio } from './ipc/audio'
 import { connectApplication } from './ipc/application'
 import { Connections } from './integrations/connections'
-import { createSenderCheck, type MainWindowFor } from './ipc/mainWindow'
+import { createMainWindowBindings, createSenderCheck } from './ipc/mainWindow'
 import { privateMode } from '../shared/playHistory'
 import { LocalLibrary } from './library/localLibrary'
 import { MusicCare } from './library/musicCare'
@@ -264,7 +264,7 @@ let fileImports: ReturnType<typeof createFileImports>
 let directories: ReturnType<typeof createDirectoryReader>
 const isExiting = () => exiting
 const trusted = createSenderCheck(windows, base, isExiting)
-const mainWindow = () => windows.get('main')
+const { mainWindow, windowFor } = createMainWindowBindings(windows, (event, main) => trusted(event, main))
 let playback: ReturnType<typeof createPlaybackSession>
 let player: ReturnType<typeof createPlayerWindows>
 let router: ReturnType<typeof createCommandRouter>
@@ -280,7 +280,6 @@ function finishCommand() {
   return ''
 }
 function connect() {
-  const windowFor: MainWindowFor = (event) => (trusted(event, true) ? mainWindow() : undefined)
   const { select } = playback
   const { catalogueView, putSongs, restoreCovers, registeredCover, trackArtwork } = tracks
   const { reportUpdate, runUpdate, scheduleUpdateReminder } = updates

@@ -29,9 +29,12 @@ import { ToolHeading } from './ToolHeading'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../lib/appContract'
 import { useDialogFocus } from '../../ui/Popups'
+import { EmptyState } from '../../ui/EmptyState'
+import { SearchX } from 'lucide-react'
 import './playbackTools.css'
 import { fmt } from './CaptionOverlay'
 import { useOverflowHint } from '../../ui/Tooltip'
+import { captionAlignment } from './playbackToolsModel'
 export { CaptionOverlay } from './CaptionOverlay'
 
 function StreamStatus({ en }: { en: boolean }) {
@@ -149,10 +152,7 @@ export function PlaybackToolsPanel({
   const query = filter.trim().toLowerCase()
   const filtered = query ? marks.filter((x) => markText(x).toLowerCase().includes(query)) : marks
   const cueTitle = cn('字幕秒数', 'Cue seconds')
-  const validCue = target !== '' && +target >= 0 && +target <= 604800
-  const scale = anchor && time > anchor.media + 0.5 ? (+target - anchor.caption) / (time - anchor.media) : 0
-  const offset = anchor ? anchor.caption - scale * anchor.media - s.prefs.subtitleOffset : 0
-  const canAlign = validCue && scale >= 0.5 && scale <= 2 && Math.abs(offset) <= 600
+  const { validCue, scale, offset, canAlign } = captionAlignment(anchor, target, time, s.prefs.subtitleOffset)
   return (
     <ToolsDialog title={title} close={close} panel={ref}>
       <div className="row">
@@ -378,7 +378,16 @@ export function PlaybackToolsPanel({
                 />
               )}
             </Reveal>
-            <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
+            <Reveal>
+              {filter && !filtered.length && (
+                <EmptyState
+                  compact
+                  icon={SearchX}
+                  title={cn('没有匹配项', 'No matches')}
+                  description={cn('清除筛选后查看全部标记。', 'Clear the filter to view all markers.')}
+                />
+              )}
+            </Reveal>
             {filtered.map((x) => (
               <div className="media-mark" key={x.time + ':' + markSelector(x)}>
                 <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time) + ' · ' + markText(x)}>

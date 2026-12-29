@@ -1,0 +1,58 @@
+{
+  "round": 11,
+  "date": "2026-12-29",
+  "workingTree": "E:/编程之路/Electron/我的项目/LightMusic-Next",
+  "mode": "受控并发，两个独立副本各使用 --maxWorkers=2",
+  "copies": [
+    {
+      "label": "全量1",
+      "root": ".",
+      "files": 413,
+      "tests": 5528,
+      "exitCode": 0,
+      "durationMs": 166599,
+      "vp9Ms": 803,
+      "pcm480SecondsMs": 75,
+      "switchDownloadSamples": 14
+    },
+    {
+      "label": "全量2",
+      "root": ".scratch/round11/peer",
+      "files": 413,
+      "tests": 5527,
+      "exitCode": 0,
+      "durationMs": 166501,
+      "vp9Ms": 757,
+      "pcm480SecondsMs": 71,
+      "switchDownloadSamples": 14
+    }
+  ],
+  "desktop": {
+    "scenarios": [
+      "appearance --components",
+      "desktop-toolbar",
+      "appearance --desktop",
+      "desktop-settings",
+      "window-hover",
+      "appearance --forms"
+    ],
+    "passed": 6
+  },
+  "system": {
+    "samples": 34,
+    "saturatedSamples": 4,
+    "peakCpuPercent": 99.5,
+    "minimumFreeMiB": 34357
+  },
+  "excludedTests": [
+    "tests/unit/caption-corpus.test.ts",
+    "tests/unit/media-tools.test.ts",
+    "tests/unit/embedded-ass.test.ts"
+  ],
+  "exclusionReason": "本机没有可用的 .NET 10 SDK 与字幕引擎 NuGet 依赖。其余 Vitest 全量测试仍通过，未使用模拟结果。",
+  "diagnosticBeforeCapping": {
+    "defaultWorkerRun": "出现一次间歇性 Folia 定时断言，以及桌面启动和窗口悬停等待超时",
+    "observedPeakCpuPercent": 99.9,
+    "resolution": "保留诊断失败，使用原时限和 --maxWorkers=2 重叠复测后通过"
+  }
+}

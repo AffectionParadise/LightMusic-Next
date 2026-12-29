@@ -90,6 +90,17 @@
 
 第十轮拆分继续保留 [playerWindows](../src/main/windows/playerWindows.ts) 的窗口实例所有权。若拆分模块只转发单次调用，继续拆分会削弱资源归属和关闭时序，因此在报告中保留原边界与复查理由。
 
+### 第十一轮拆分入口
+
+| 功能 | 入口与边界 | 复查重点 |
+| --- | --- | --- |
+| 主进程装配 | [mainWindow](../src/main/ipc/mainWindow.ts)统一主窗口绑定和可信发送者解析，[index](../src/main/index.ts)保留连接、初始化与退出顺序 | 异步 IPC 回调前后都要重新核对窗口身份，领域模块不能拥有窗口生命周期 |
+| 窗口所有权 | [windowOwnership](../src/main/windows/windowOwnership.ts)计算角色和实例发布资格，[playerWindows](../src/main/windows/playerWindows.ts)管理创建、首帧、重建和关闭 | 旧实例迟到回调不能删除或改写同角色的新窗口 |
+| 播放工具 | [playbackToolsModel](../src/renderer/src/features/player/playbackToolsModel.ts)计算字幕对齐，[PlaybackTools](../src/renderer/src/features/player/PlaybackTools.tsx)负责控件和动作 | 空歌词、非法偏移、有效时间轴和手动切换都使用同一纯模型 |
+| 曲库入口 | [libraryViewModel](../src/renderer/src/features/library/libraryViewModel.ts)归一化内容类名、布局和导航，[Library](../src/renderer/src/features/library/Library.tsx)编排面板 | 目录、历史、下载和账号切换不能各自维护记忆导航或跨层状态 |
+
+第十一轮报告记录了 26 个初始大文件的逐项结论和受控双副本回归。拆分后 `Library.tsx` 低于 500 行，仍保留原页面入口和公开数据格式。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

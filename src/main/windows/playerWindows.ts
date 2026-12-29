@@ -26,6 +26,7 @@ import { taskbarPlayback } from './taskbarPlayback'
 import { miniActions } from '../../shared/miniActions'
 import { creditAt, type VisitCredit } from '../../shared/trackCredits'
 import type { Library } from '../library/library'
+import { canPublishWindow, ownsWindow } from './windowOwnership'
 
 export type { Role }
 export type PlayerWindows = ReturnType<typeof createPlayerWindows>
@@ -155,8 +156,8 @@ export function createPlayerWindows({
     const main = role === 'main'
     const { w, transparent } = frames.create(role)
     windows.set(role, w)
-    const current = () => windows.get(role) === w
-    const activeWindow = () => current() && !isExiting() && !w.isDestroyed()
+    const current = () => ownsWindow(windows.get(role), w)
+    const activeWindow = () => canPublishWindow(windows.get(role), w, isExiting())
     if (!desk) followPlayerDesktop(w)
     let retryOpaque = false
     attachHintRegions(w, desk ? () => !!desktopDock?.dragging() : undefined)

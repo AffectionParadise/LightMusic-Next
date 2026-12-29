@@ -107,6 +107,14 @@
 - **窗口所有权边界。** [playerWindows](src/main/windows/playerWindows.ts) 继续作为窗口实例所有者。若新模块只转发一次调用、不能独立验证资源生命周期，则保留原入口并在报告中写明理由。窗口协议拆分必须覆盖错误参数、迟到消息、关闭中回调和角色替换。
 - **本轮验证。** 新模型至少覆盖有效、空数据、非法输入和旧会话回包。运行定向单测、类型检查、注释检查、架构检查、Lint、构建和双副本全量回归。并发报告同时记录系统短时饱和样本，不能把系统采样当成单项失败，也不能用单项通过替代重叠负载验收。
 
+### 第十一轮大文件拆分边界
+
+- **主进程装配。** [主窗口绑定](src/main/ipc/mainWindow.ts)只提供主窗口读取和可信发送者解析。[index.ts](src/main/index.ts)继续拥有服务连接、初始化顺序和退出清理。新增绑定不得持有窗口实例生命周期，也不得让领域模块反向导入 IPC 注册器。
+- **窗口所有权。** [windowOwnership](src/main/windows/windowOwnership.ts)只做角色、实例和发布资格判断。[playerWindows](src/main/windows/playerWindows.ts)继续拥有创建、首帧、重建、关闭和角色替换。迟到回调发布前必须同时核对角色和当前实例，不能用只转发一次的控制器掩盖资源归属。
+- **播放工具。** [playbackToolsModel](src/renderer/src/features/player/playbackToolsModel.ts)集中字幕对齐等纯计算，[PlaybackTools](src/renderer/src/features/player/PlaybackTools.tsx)只组合控件和显式动作。空歌词、非法偏移和有效时间轴要在纯模型中分别验证，模型不能引用主进程或服务实现。
+- **曲库入口。** [libraryViewModel](src/renderer/src/features/library/libraryViewModel.ts)维护内容类名、列布局和记忆导航的归一化，[Library](src/renderer/src/features/library/Library.tsx)只编排目录、历史、下载和账号面板。切换入口时使用同一导航键，不能在 JSX 分支重复读写持久状态。
+- **受控并发验收。** 双副本全量回归可以为每套 Vitest 设置 `--maxWorkers=2` 以避免宿主机长期饱和，但必须保留两套全量和桌面回归的实际重叠、原有截止时间和阶段计时。先记录默认并发的失败与负载，再用受控并发复测，不得通过延长超时、跳过断言或模拟结果消除问题。报告要分别列出两份代码版本、文件数、测试数、桌面场景、重叠用例和系统采样。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。
