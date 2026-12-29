@@ -1,6 +1,7 @@
 import { ambientBudget, ambientEnvelope } from '../../../core/ambientMotion'
 import { readEnergy, silence, type SpectrumEnergy } from '../../../core/spectrumEnergy'
-import { previewContext, shareSpectrum } from '../audio/spectrumBus'
+import { previewContext } from '../audio/spectrumBus'
+import { spectrumFrameScheduler } from '../audio/spectrumFrameScheduler'
 import type { Settings } from './artwork'
 
 export type Meter = (bands?: Readonly<SpectrumEnergy>) => void
@@ -31,10 +32,20 @@ export function clockEnergy() {
 export function ambientLink(session: number, fps: number, save: boolean) {
   const envelope = ambientEnvelope()
   const budget = ambientBudget(fps, save)
-  let subscription: ReturnType<typeof shareSpectrum>
+  let subscription: ReturnType<typeof spectrumFrameScheduler.subscribe> | undefined
+  let live = false
   function release() {
     subscription?.close()
     subscription = undefined
+    live = false
+  }
+  function ensureSubscription() {
+    subscription ??= spectrumFrameScheduler.subscribe(
+      // 背景预算最高为 30 帧，避免只因设置允许 60 帧就把 FFT 读取翻倍。
+      () => ({ session, playing: live, paused: !live, fps: Math.min(30, fps) }),
+      () => {}
+    )
+    return subscription
   }
   return {
     envelope,
@@ -58,10 +69,10 @@ export function ambientLink(session: number, fps: number, save: boolean) {
     ) {
       let input: Readonly<SpectrumEnergy> | undefined
       if (playing && tuning.linkAmount > 0) {
-        if (subscription && !subscription.current()) release()
-        // 失败退避由频谱总线按音频图管理。新图就绪后下一次采样即可接入。
-        subscription ??= shareSpectrum(session)
-        if (subscription) input = subscription.energy(now)
+        live = true
+        // 调度器只在窗口内保留一份分析器和一份频谱快照，当前调用负责首帧即时取样。
+        const frame = ensureSubscription().sample(now)
+        if (frame?.source === 'live' && frame.session === session) input = frame.energy
         else input = fallback.sample(now)
       } else if (subscription) release()
       envelope.advance(input, dt, tuning)

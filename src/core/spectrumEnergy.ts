@@ -1,3 +1,7 @@
+import type { SpectrumBands } from '../shared/spectrumFrame'
+
+export type { SpectrumBands } from '../shared/spectrumFrame'
+
 // 频段按实际采样率分界。计算与频谱条数、渲染样式、颜色及显示上限无关。
 export type SpectrumEnergy = { bass: number; body: number; air: number }
 export const silence = (): SpectrumEnergy => ({ bass: 0, body: 0, air: 0 })
@@ -31,5 +35,32 @@ export function readEnergy(out: SpectrumEnergy, bins: ArrayLike<number>, rate: n
   out.bass = band(bins, first, middle)
   out.body = band(bins, middle, upper)
   out.air = band(bins, upper, Math.min(n, Math.ceil(10500 * scale)))
+  return out
+}
+
+function clearBands(out: SpectrumBands) {
+  out.bass = out.lowMid = out.mid = out.vocal = out.treble = 0
+  return out
+}
+
+function edge(hz: number, scale: number, count: number) {
+  return Math.max(1, Math.min(count, Math.ceil(hz * scale)))
+}
+
+// 五频段沿用 Folium 的物理范围，边界按当前采样率和 FFT 条数计算。
+export function readSpectrumBands(out: SpectrumBands, bins: ArrayLike<number>, rate: number) {
+  const n = bins.length
+  if (n < 4 || n > 16384 || !Number.isFinite(rate) || rate < 8000 || rate > 768000) return clearBands(out)
+  const scale = (2 * n) / rate
+  const bass = edge(20, scale, n)
+  const lowMid = edge(150, scale, n)
+  const mid = edge(400, scale, n)
+  const vocal = edge(1000, scale, n)
+  const treble = edge(3500, scale, n)
+  out.bass = band(bins, bass, lowMid)
+  out.lowMid = band(bins, lowMid, mid)
+  out.mid = band(bins, mid, vocal)
+  out.vocal = band(bins, vocal, treble)
+  out.treble = band(bins, treble, n)
   return out
 }

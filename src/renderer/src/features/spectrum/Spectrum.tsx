@@ -2,7 +2,8 @@ import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef } from 'react'
 import { envelope, filters, levels, nextFrame, spectrumId } from '../../../../core/spectrum'
 import type { Prefs } from '../../../../shared/model'
-import { shareSpectrum } from '../../audio/spectrumBus'
+import { spectrumFrameScheduler } from '../../audio/spectrumFrameScheduler'
+import type { SpectrumFrame } from '../../../../shared/spectrumFrame'
 import { spectrumPainter } from './spectrumPaint'
 
 type Props = {
@@ -26,11 +27,13 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const preview = !open
   const wake = useRef<() => void>(() => {})
+  const wakeSpectrum = useRef<() => void>(() => {})
   const { reduce } = useMotion(p)
   const settings = useRef({ p, playing, reduce })
   useEffect(() => {
     settings.current = { p, playing, reduce }
     wake.current()
+    wakeSpectrum.current()
   }, [
     playing,
     p.spectrumType,
@@ -48,7 +51,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
   useEffect(() => {
     const el = ref.current!
     if (!el || suspended) return
-    let source: ReturnType<typeof shareSpectrum>
+    let latest: SpectrumFrame | undefined
     let paint: ReturnType<typeof spectrumPainter>
     let bands: ReturnType<typeof filters>
     let motion: ReturnType<typeof envelope>
@@ -64,12 +67,14 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     let visible = false,
       shown = false,
       dirty = true
+    function receive(frame: SpectrumFrame) {
+      const changed = frame.sampleRate !== latest?.sampleRate || frame.fftSize !== latest?.fftSize
+      latest = frame
+      if (changed) dirty = true
+      if (frame.playing || preview) queue()
+    }
     function queue() {
       if (!id && visible && shown && !document.hidden) id = requestAnimationFrame(draw)
-    }
-    function release() {
-      source?.close()
-      source = undefined
     }
     function invalidate() {
       dirty = true
@@ -80,8 +85,8 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       if (!visible || !shown || document.hidden) {
         cancelAnimationFrame(id)
         id = last = 0
-        release()
       } else invalidate()
+      wakeSpectrum.current()
     }
     function draw(now: number) {
       id = 0
@@ -94,11 +99,9 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       due = nextFrame(now, due, fps)
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       last = now
-      if (playing && !source?.current()) {
-        release()
-        source = shareSpectrum(session)
-        if (source) dirty = true
-      } else if (!playing && source) release()
+      // 调度器已广播最新帧。仅在首个绘制回调前即时取样，避免高刷新屏重复触发 FFT。
+      if (!latest) frameSubscription?.sample(now)
+      const frame = latest
 
       if (dirty || ratio !== devicePixelRatio) {
         width = el.clientWidth
@@ -113,7 +116,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
         }
         el.getContext('2d')!.setTransform(w / width, 0, 0, h / height, 0, 0)
         paint = spectrumPainter(el, spectrumId(p.spectrumType), width, height, p.spectrumGradient)
-        bands = filters(p.spectrumMax, source?.rate, source?.fftSize)
+        bands = filters(p.spectrumMax, frame?.sampleRate || undefined, frame?.fftSize || undefined)
         const n = Math.max(2, Math.min(180, Math.floor(width / p.spectrumStep)))
         if (count !== n) {
           count = n
@@ -123,7 +126,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
         dirty = false
       }
       const demo = preview && !playing
-      const bins = source?.read(now)
+      const bins = playing && frame?.source === 'live' && frame.session === session ? frame.bins : undefined
       if (bins) {
         levels(bands, bins, count, target, scratch)
         // 保留低频峰值，略微平滑孤立频点并抬升微弱高频。
@@ -146,6 +149,21 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     }
 
     wake.current = invalidate
+    // 播放页和设置预览共用同一份窗口快照，暂停时预览仍使用静态示例。
+    const frameSubscription = spectrumFrameScheduler.subscribe(
+      () => {
+        const { p, playing, reduce } = settings.current
+        return {
+          session,
+          playing,
+          paused: !playing,
+          enabled: visible && shown && !document.hidden,
+          fps: reduce || p.powerSave ? 12 : p.spectrumFps
+        }
+      },
+      receive
+    )
+    wakeSpectrum.current = frameSubscription.wake
     const resize = new ResizeObserver(invalidate)
     resize.observe(el)
     const theme = new MutationObserver(invalidate)
@@ -163,8 +181,9 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     window.addEventListener('resize', invalidate)
     return () => {
       wake.current = () => {}
+      wakeSpectrum.current = () => {}
       cancelAnimationFrame(id)
-      release()
+      frameSubscription?.close()
       off()
       resize.disconnect()
       theme.disconnect()

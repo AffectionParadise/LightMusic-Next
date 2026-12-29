@@ -1,0 +1,165 @@
+import { expect, it, vi } from 'vitest'
+import { readSpectrumBands } from '../../src/core/spectrumEnergy'
+import {
+  createSpectrumFrameScheduler,
+  type SpectrumFrameSchedulerHost
+} from '../../src/renderer/src/audio/spectrumFrameScheduler'
+
+function fakeHost() {
+  let next = 1
+  const queue = new Map<number, (now: number) => void>()
+  const host: SpectrumFrameSchedulerHost = {
+    requestFrame: vi.fn((callback) => {
+      const id = next++
+      queue.set(id, callback)
+      return id
+    }),
+    cancelFrame: vi.fn((id) => queue.delete(id)),
+    hidden: () => false
+  }
+  return {
+    host,
+    flush(now: number) {
+      const callbacks = [...queue.values()]
+      queue.clear()
+      callbacks.forEach((callback) => callback(now))
+    }
+  }
+}
+
+function source(rate = 48000) {
+  const bins = new Uint8Array(1024).fill(255)
+  const energy = { bass: 0.8, body: 0.6, air: 0.4 }
+  return {
+    rate,
+    fftSize: 2048,
+    current: () => true,
+    read: vi.fn(() => bins),
+    energy: vi.fn(() => energy),
+    close: vi.fn()
+  }
+}
+
+it('在同一窗口向两个消费者广播同一份 SpectrumFrame，并只读取一次 FFT', () => {
+  const { host, flush } = fakeHost()
+  const input = source()
+  const open = vi.fn(() => input)
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const state = { session: 7, playing: true, fps: 60 }
+  const firstFrames: unknown[] = []
+  const secondFrames: unknown[] = []
+  const first = scheduler.subscribe(() => state, (frame) => firstFrames.push(frame))
+  const second = scheduler.subscribe(() => state, (frame) => secondFrames.push(frame))
+
+  const firstFrame = first.sample(100)
+  const secondFrame = second.sample(100)
+  expect(firstFrame).toBeDefined()
+  expect(secondFrame).toBe(firstFrame)
+  expect(firstFrames.at(-1)).toBe(firstFrame)
+  expect(secondFrames.at(-1)).toBe(firstFrame)
+  expect(firstFrame).toMatchObject({
+    session: 7,
+    frameId: 1,
+    timestamp: 100,
+    sampleRate: 48000,
+    fftSize: 2048,
+    source: 'live',
+    playing: true,
+    paused: false,
+    degraded: false
+  })
+  expect(firstFrame!.power).toBe(1)
+  expect(input.read).toHaveBeenCalledTimes(1)
+  expect(input.energy).toHaveBeenCalledTimes(1)
+  expect(open).toHaveBeenCalledTimes(1)
+
+  flush(120)
+  expect(input.read).toHaveBeenCalledTimes(2)
+  expect(firstFrames.at(-1)).toMatchObject({ frameId: 2, timestamp: 120 })
+  expect(scheduler.getStats()).toMatchObject({ subscribers: 2, frameId: 2, reads: 2, publishes: 2 })
+
+  first.close()
+  second.close()
+  expect(input.close).toHaveBeenCalledTimes(1)
+  expect(host.cancelFrame).toHaveBeenCalled()
+})
+
+it('不同 rAF 时间戳落在同一预算帧内时复用最近快照', () => {
+  const { host } = fakeHost()
+  const input = source()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const state = { session: 4, playing: true, fps: 30 }
+  const first = scheduler.subscribe(() => state, () => {})
+  const second = scheduler.subscribe(() => state, () => {})
+
+  const frame = first.sample(100)
+  expect(second.sample(116)).toBe(frame)
+  expect(input.read).toHaveBeenCalledTimes(1)
+  expect(second.sample(131)).not.toBe(frame)
+  expect(input.read).toHaveBeenCalledTimes(2)
+  first.close()
+  second.close()
+})
+
+it('刷新率为 0 时跟随宿主 rAF，而不是退回固定 60 帧', () => {
+  const { host, flush } = fakeHost()
+  const input = source()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const state = { session: 5, playing: true, fps: 0 }
+  const subscription = scheduler.subscribe(() => state, () => {})
+
+  subscription.sample(100)
+  flush(103)
+  flush(106)
+  expect(input.read).toHaveBeenCalledTimes(3)
+  subscription.close()
+})
+
+it('会话变化时关闭旧分析器，迟到帧不会继续属于旧会话', () => {
+  const { host } = fakeHost()
+  const firstInput = source()
+  const secondInput = source(44100)
+  const open = vi.fn()
+    .mockReturnValueOnce(firstInput)
+    .mockReturnValueOnce(secondInput)
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const state = { session: 1, playing: true, fps: 30 }
+  const frames: Array<{ session: number; frameId: number; sampleRate: number }> = []
+  const subscription = scheduler.subscribe(() => state, (frame) => frames.push(frame))
+
+  expect(subscription.sample(10)?.session).toBe(1)
+  state.session = 2
+  subscription.wake()
+  expect(subscription.sample(20)).toMatchObject({ session: 2, sampleRate: 44100 })
+  expect(frames.map((frame) => frame.session)).toEqual([1, 2])
+  expect(firstInput.close).toHaveBeenCalledTimes(1)
+  expect(open).toHaveBeenCalledTimes(2)
+  subscription.close()
+  expect(secondInput.close).toHaveBeenCalledTimes(1)
+})
+
+it('分析器不可用时发布降级帧，暂停后发布静音帧而不保留旧频谱', () => {
+  const { host } = fakeHost()
+  const open = vi.fn(() => undefined)
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const state = { session: 3, playing: true, paused: false, fps: 60 }
+  const frames: Array<{ source: string; degraded: boolean; session: number }> = []
+  const subscription = scheduler.subscribe(() => state, (frame) => frames.push(frame))
+
+  expect(subscription.sample(50)).toMatchObject({ source: 'fallback', degraded: true, session: 3 })
+  state.playing = false
+  state.paused = true
+  subscription.wake()
+  expect(subscription.sample(60)).toMatchObject({ source: 'silent', degraded: false, session: 3, playing: false })
+  expect(frames.map((frame) => frame.source)).toEqual(['fallback', 'silent'])
+  expect(open).toHaveBeenCalledTimes(1)
+  subscription.close()
+})
+
+it('五频段边界按实际采样率计算，输出保持归一化', () => {
+  const bins = new Uint8Array(2048).fill(255)
+  const bands = { bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }
+  expect(readSpectrumBands(bands, bins, 96000)).toBe(bands)
+  expect(bands).toEqual({ bass: 1, lowMid: 1, mid: 1, vocal: 1, treble: 1 })
+  expect(Object.values(bands).every((value) => value >= 0 && value <= 1)).toBe(true)
+})
