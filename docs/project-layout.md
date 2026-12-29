@@ -100,6 +100,17 @@
 | 安装包缺文件 | 检查[三进程构建配置](../electron.vite.config.ts)与[发布工作流](../.github/workflows/release.yml)分别收集了哪些文件 |
 | 更新失败 | 从[更新器](../src/main/updater.ts)定位失败阶段，再查[校验逻辑](../resources/update.cjs) |
 
+### 从交互定位异步任务
+
+| 要排查的行为 | 状态归属和入口 | 首先检查 |
+| --- | --- | --- |
+| 账号切换、云盘和继续加载 | [浏览状态](../src/renderer/src/features/accounts/useAccountBrowser.ts)、[请求](../src/renderer/src/features/accounts/useAccountRequests.ts)、[分页](../src/renderer/src/features/accounts/useAccountPaging.ts)、[云盘](../src/renderer/src/features/accounts/useAccountCloud.ts) | 列表被替换后，旧确认框和状态查询是否失效 |
+| 队列多选、跳转与拖动 | [选区](../src/renderer/src/features/player/queueSelection.ts)、[键盘导航](../src/renderer/src/features/player/useQueueNavigation.ts)、[排序](../src/renderer/src/features/player/useQueueReorder.ts) | 是否按队列键处理，过滤后隐藏项是否保留 |
+| 目录翻页、头部和错误 | [会话](../src/renderer/src/features/catalogue/useCatalogueSession.ts)、[补页](../src/renderer/src/features/catalogue/cataloguePaging.ts)、[详情头部](../src/renderer/src/features/catalogue/useCatalogueHeader.ts)、[响应](../src/renderer/src/features/catalogue/catalogueResponse.ts) | 分开查看访问序号、缺页、末页和详情请求 |
+| 应用启动、唤醒与退出 | [装配](../src/main/index.ts)、[生命周期](../src/main/lifecycle/)、[窗口切换](../src/main/windows/playerSwitch.ts)、[扫描与转换](../src/main/playback/localConversion.ts) | 入口只连接依赖，按资源所有者找启动、撤销和清理 |
+| 下载、重新关联与校验 | [队列](../src/main/downloads/downloads.ts)、[计划](../src/main/downloads/downloadPlan.ts)、[执行](../src/main/downloads/executeDownload.ts)、[关联](../src/main/downloads/downloadLinks.ts)、[维护](../src/main/downloads/downloadMaintenance.ts) | 对照传输阶段、任务归属、文件身份及已有摘要 |
+| 目录与视频样式 | [目录入口](../src/renderer/src/features/catalogue/explore.css)、[视频入口](../src/renderer/src/features/video/video.css) | 先按导入次序查看布局、实体卡片、控制栏与字幕的规则 |
+
 ## 主要依赖
 
 - Electron 提供 Chromium 和主进程。TypeScript、electron-vite、Vite 与 electron-builder 分别承担类型检查、编译和分发。

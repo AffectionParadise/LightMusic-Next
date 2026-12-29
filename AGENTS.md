@@ -81,6 +81,14 @@
 - **按实际格式选择解码路径。** [歌词视频音频](src/main/playback/movieAudio.ts)只直读头部、长度、通道和采样率全部吻合的标准 PCM。带附加块的输入走原解码器。对照解码后的字节与起点，核对截断、取消和旧文件保留。用 [队列完成通知](tests/helpers/download-idle.ts)观察下载槽位回收，保留阶段时限及最终内容断言。
 - **并发回归按实际产物验收。** 编码器启动前和发布前分别核对会话，进度监视覆盖每路输出。用 [VP9 并发回归](tests/integration/vp9-startup.mjs) 在 Windows 上执行 `node tests/integration/vp9-startup.mjs 8`，依据机器容量复测原失败负载。记录并发数、超时、失败数及耗时范围，核对解码后的音视频长度、透明度和取消时旧文件不变。用 `node tests/e2e/lyric-movie.mjs` 检查实际导出。
 
+### 账号、目录、队列和后台任务
+
+- **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。
+- **按出现位置选择和排序。** 菜单、快捷键与拖动共用[队列选择](src/renderer/src/features/player/queueSelection.ts)。逐项核对同一歌曲多次入队、过滤后保留隐藏选项、失效锚点、播放优先级和撤销。用 [列表回归](tests/e2e/list-shortcuts.mjs)区分行焦点和容器代理焦点，操作前检查真正接收按键的节点。菜单遇到滚动时对照[原滚动链和底部位置](src/renderer/src/ui/menuScroll.ts)，区分视口扩大后的自动调整与主动滚动，复测分数缩放下工具栏过渡期间的 Shift+F10。
+- **按生命周期装配。** [启动](src/main/lifecycle/startupMedia.ts)、[系统事件](src/main/lifecycle/sessionEvents.ts)与[退出](src/main/lifecycle/shutdown.ts)不依赖消息注册器。[发送方校验](src/main/ipc/mainWindow.ts)在异步选择前后均检查。曲库扫描和转换直接调用[本地转换模块](src/main/playback/localConversion.ts)，避免经播放协议入口加载其余服务。后台任务只接受一次有效终态，测试无结果退出、无效消息、取消和迟到回调。
+- **把超时计在等待的资源上。** [下载传输](src/main/downloads/downloadTransfer.ts)的网络空闲计时不包含本地断点、磁盘背压和主动限速。测试本地等待超过阈值、远端真实停顿、响应截断和中途取消，不能只加大时限。重新关联或导出先复核[下载任务](src/main/downloads/downloadLinks.ts)或[导出实例](src/main/playback/movieExport.ts)，同时覆盖同名目标、重复取消与退出。文件大小相同仍要验证已有摘要。
+- **检查原生回调能否重入。** [窗口切换](src/main/windows/playerSwitch.ts)在安装首帧计时器之前也可能被中断。移动、显示或隐藏窗口后核对交接是否仍有效。用[受控时序](tests/unit/player-switch-interrupt.test.ts)与[桌面交接](tests/e2e/window-handoff.mjs)核对位移和最终透明度。缩窗后重新定位阅读区，再测试工具栏操作，单次悬停的首次命中与退出另行验证。
+
 ## 从正确的层开始
 
 | 任务 | 修改入口 | 交付前验证 |
