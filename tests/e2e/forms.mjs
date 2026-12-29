@@ -1,3 +1,4 @@
+import { waitForMiniReady } from '../helpers/mini-ready.mjs'
 import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { globSync } from 'node:fs'
@@ -730,6 +731,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const mini = await opened
   mini.setDefaultTimeout(6500)
   await mini.locator('.control-hint').waitFor({ state: 'attached' })
+  await waitForMiniReady(app, w, mini)
   await stableHintWindow(mini)
   await mini.getByRole('button', { name: '音量', exact: true }).click()
   await mini.getByLabel('迷你播放器音量').fill('0.38')
@@ -739,7 +741,16 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const readout = mini.locator('.mini-volume .exact-readout')
   await readout.click()
   const level = mini.locator('.mini-volume .exact-editor input')
+  await mini.waitForFunction(() => {
+    const editor = document.querySelector('.mini-volume .exact-editor')
+    return editor && editor.querySelector('input') === document.activeElement && getComputedStyle(editor).opacity === '1'
+  })
   await level.fill('-1')
+  // 控件已获键盘焦点时，窗口边界移过指针不应取消待显示的数字校验提示。
+  await level.evaluate((input) => {
+    if (!input.matches(':focus:invalid')) throw Error('未保留无效输入焦点')
+    document.documentElement.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+  })
   await checkNumberHint(mini, level, '请输入不小于 0 的数值。')
   await level.fill('57')
   await level.press('Escape')

@@ -46,7 +46,22 @@ export class Library {
   extra: Record<string, unknown> = {}
   folder = ''
   videoFolder = ''
+  private spaceRevision = 0
+  // 切走后再回到同一路径，旧的容量查询也不能覆盖当前目录的结果。
+  async updateDownloadSpace(measure: (folder: string) => Promise<number | undefined>, active: () => boolean) {
+    const folder = this.folder
+    const revision = ++this.spaceRevision
+    const available = await measure(folder)
+    if (!active() || revision !== this.spaceRevision || folder !== this.folder || available === this.s.downloadFree)
+      return false
+    this.s.downloadFree = available
+    return true
+  }
   setDownloadFolders(folder: string, videoFolder: string) {
+    if (folder !== this.folder) {
+      this.spaceRevision++
+      delete this.s.downloadFree
+    }
     this.folder = folder
     this.videoFolder = videoFolder
     this.s.downloadDestination = basename(folder) || undefined

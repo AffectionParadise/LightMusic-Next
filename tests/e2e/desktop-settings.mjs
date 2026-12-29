@@ -25,12 +25,23 @@ const errors = []
 let app, page
 async function launch() {
   app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
-  page = await app.firstWindow()
-  page.setDefaultTimeout(7000)
   const check = (w) => w.on('pageerror', (e) => errors.push(e.message))
-  check(page)
+  for (const window of app.windows()) check(window)
   app.on('window', check)
-  await page.locator('header').first().waitFor()
+  // 重启时壁纸窗口也会恢复。首个窗口不保证是主界面，按角色找窗口和等待页头共用原时限。
+  const first = await app.firstWindow()
+  const end = performance.now() + 7000
+  const main = () => app.windows().find(window => window.url().endsWith('#main'))
+  let target = main()
+  while (!target && performance.now() < end) {
+    await delay(16)
+    target = main()
+  }
+  assert.ok(target && performance.now() < end, '未在 7000 毫秒内识别主窗口')
+  if (first !== target) console.log('桌面恢复时首个窗口不是主界面')
+  page = target
+  page.setDefaultTimeout(7000)
+  await page.locator('header').first().waitFor({ timeout: Math.max(1, end - performance.now()) })
 }
 const read = () => page.evaluate(() => window.light.initial())
 const send = (c) => page.evaluate((cmd) => window.light.send(cmd), c)

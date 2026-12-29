@@ -405,7 +405,10 @@ function connect(tip: HTMLDivElement) {
   document.addEventListener('focusin', point, { signal, capture: true })
   document.addEventListener('invalid', invalid, { signal, capture: true })
   document.addEventListener('input', editing, { signal, capture: true })
-  document.documentElement.addEventListener('pointerleave', () => hide(), { signal })
+  document.documentElement.addEventListener('pointerleave', () => {
+    // 指针离开窗口不等于键盘失焦，保留当前输入框待显示及已显示的校验提示。
+    if (!validating()) hide()
+  }, { signal })
   window.addEventListener('folia-pointer', () => hide(), { signal })
   for (const event of [
     'pointerdown',

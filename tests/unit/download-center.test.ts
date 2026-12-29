@@ -1,3 +1,4 @@
+import { downloadIdle } from '../helpers/download-idle'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,6 +15,7 @@ import { Library } from '../../src/main/library/library'
 import { metadataTask } from '../../src/main/worker'
 import { Downloads, embeddedText } from '../../src/main/downloads/downloads'
 import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
+import * as transferPolicy from '../../src/main/downloads/transferPolicy'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
   applyMeasuredRate,
@@ -45,6 +47,7 @@ import { commandSchema } from '../../src/main/commands'
 vi.mock('electron', () => ({ dialog: {}, shell: { trashItem: vi.fn() } }))
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 let dir: string, lib: Library, d: Downloads
+let idle: ReturnType<typeof downloadIdle>
 const make = (id: string, state = '等待中'): Job => ({
   id,
   state,
@@ -74,7 +77,8 @@ beforeEach(() => {
       remote: { id: 13 }
     }))
   )
-  d = new Downloads(lib, () => {})
+  idle = downloadIdle()
+  d = new Downloads(lib, idle.refresh)
   vi.mocked(shell.trashItem).mockReset()
   connectDecisions(({ token }) => answerDecision(token, 'confirm'))
 })
@@ -84,6 +88,60 @@ afterEach(() => {
   vi.unstubAllGlobals()
   rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
 })
+function delayedSpace() {
+  let resolve!: (bytes: number) => void
+  const result = new Promise<number>((done) => { resolve = done })
+  return { result, resolve }
+}
+
+it.each(['newer', 'folder', 'shutdown'] as const)('discards late storage replies after %s', async (reason) => {
+  const pending = delayedSpace()
+  const measure = vi.spyOn(transferPolicy, 'freeSpace').mockReturnValueOnce(pending.result)
+  try {
+    lib.s.downloadFree = 8
+    const first = op('storage')
+    if (reason === 'newer') {
+      measure.mockResolvedValueOnce(32)
+      await op('storage')
+    } else if (reason === 'folder') {
+      lib.setDownloadFolders(join(dir, 'other'), '')
+      lib.setDownloadFolders(dir, '')
+    } else d.shutdown()
+    pending.resolve(16)
+    await first
+    expect(lib.s.downloadFree).toBe(reason === 'newer' ? 32 : reason === 'folder' ? undefined : 8)
+  } finally {
+    measure.mockRestore()
+  }
+})
+
+it('releases the slot after publication while the space display is still pending', async () => {
+  const pending = delayedSpace()
+  const measure = vi.spyOn(transferPolicy, 'freeSpace').mockReturnValueOnce(pending.result)
+  const content = Buffer.alloc(64000)
+  content.write('ID3')
+  vi.stubGlobal('fetch', async (input: URL | string) => {
+    const url = new URL(input)
+    if (url.pathname.includes('player/url'))
+      return Response.json({ data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/full.mp3' }] })
+    if (url.hostname === 'cdn.music.126.net')
+      return new Response(content, { headers: { 'content-type': 'audio/mpeg', 'content-length': '64000' } })
+    throw Error('未预期的请求')
+  })
+  try {
+    d.add('a')
+    await vi.waitFor(() => expect(measure).toHaveBeenCalledWith(dir), { timeout: 3000 })
+    expect(lib.s.jobs[0].state).toBe('已完成')
+    expect(d.running.size).toBe(0)
+    expect(readFileSync(lib.published.a)).toEqual(content)
+    pending.resolve(32)
+    await vi.waitFor(() => expect(lib.s.downloadFree).toBe(32))
+  } finally {
+    pending.resolve(32)
+    measure.mockRestore()
+  }
+})
+
 it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] as const)(
   'compares only authorized mirrors for a %s video delivery',
   async (variant) => {
@@ -140,6 +198,7 @@ it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] 
 it.each([true, false])(
   'reopens the selected alternate after it disappears from search (strong validator %s)',
   async (strong) => {
+    const phase = () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队'
     lib.s.prefs.downloadQuality = 128000
     const match = { ...lib.data.a, id: 'same-copy' }
     lib.data.a.source = 'KG'
@@ -182,9 +241,9 @@ it.each([true, false])(
       } finally {
         vi.useRealTimers()
       }
-      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      await idle.wait(d, () => '暂停后 ' + phase())
       await op('resume', ['a'])
-      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      await idle.wait(d, () => '恢复后 ' + phase())
       expect(lib.s.jobs[0]).toMatchObject({
         state: '已完成',
         actualSource: 'NC',

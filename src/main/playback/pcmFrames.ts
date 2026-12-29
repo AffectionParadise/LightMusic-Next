@@ -1,3 +1,13 @@
+// 仅接受无压缩的有符号 16 位 PCM，采样率、块对齐和字节率须互相吻合。
+export function pcm16Channels(format: Buffer, sampleRate: number) {
+  if (format.length < 16) return 0
+  const channels = format.readUInt16LE(2)
+  if ((channels !== 1 && channels !== 2) || format.readUInt16LE(0) !== 1 ||
+      format.readUInt32LE(4) !== sampleRate || format.readUInt32LE(8) !== sampleRate * channels * 2 ||
+      format.readUInt16LE(12) !== channels * 2 || format.readUInt16LE(14) !== 16) return 0
+  return channels
+}
+
 // 读取区间和整段解码共用同一条读入路径。数据块上限约束取消延迟，短读从实际偏移继续。
 type ReadAt = (bytes: Buffer, offset: number, length: number, position: number) => Promise<{ bytesRead: number }>
 

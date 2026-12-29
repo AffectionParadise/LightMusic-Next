@@ -17,6 +17,7 @@ import { Order, entries } from '../../src/core/queue'
 import { Failures } from '../../src/core/failures'
 import { fitWindow } from '../../src/core/layout'
 import { Library } from '../../src/main/library/library'
+import { downloadIdle } from '../helpers/download-idle'
 import { Downloads } from '../../src/main/downloads/downloads'
 import { metadataTask } from '../../src/main/worker'
 import { audit } from '../../src/main/audit'
@@ -544,13 +545,14 @@ it.each([false, true])(
       album: automatic ? '换源专辑' : track.album,
       remote: { id: '13', download: 1 }
     }
+    const idle = downloadIdle()
     const manager = new Downloads(
       lib,
-      () => {},
+      idle.refresh,
       () => ({ duration: 4, replacement, manual: true })
     )
     manager.add('x')
-    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    await idle.wait(manager, () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
     expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'NC' })
     expect(tagWorker).toHaveBeenCalledWith(
       expect.objectContaining({ download: true, patch: { title, artist: '测试', album: '原始专辑' } }),
@@ -576,9 +578,10 @@ it.each(['manual', 'match', 'mismatch'])(
       remote: { id: '13', payPlay: '0000', payDown: '1100', download: 1 }
     }
     const rates: string[] = []
+    const idle = downloadIdle()
     const manager = new Downloads(
       lib,
-      () => {},
+      idle.refresh,
       () => ({ duration: 4, replacement, manual: mode === 'manual' })
     )
     vi.stubGlobal('fetch', async (input: URL | string) => {
@@ -593,7 +596,7 @@ it.each(['manual', 'match', 'mismatch'])(
     })
     lib.s.prefs.downloadQuality = 999000
     manager.add('x', 'music', mode !== 'manual')
-    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    await idle.wait(manager, () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
     if (mode === 'manual') {
       // 只选过播放源不能视为同意此次下载切换来源。
       expect(lib.s.jobs[0]).toMatchObject({ state: '失败', actualSource: 'NC' })
@@ -1570,7 +1573,8 @@ it.each(['default', 'manual', 'automatic', 'empty', 'invalid', 'failure', 'both 
     const track = lib.data.x
     track.album = '海风'
     const replacement = { ...track, id: 'KW_44', source: 'KW', remote: { id: '44' } }
-    const manager = new Downloads(lib, () => {}, () => ({ duration: 4, replacement }))
+    const idle = downloadIdle()
+    const manager = new Downloads(lib, idle.refresh, () => ({ duration: 4, replacement }))
     const auto = variant === 'automatic'
     const keep = variant === 'manual' || auto
     expect(lib.s.prefs.downloadSwitchAudioOnly).toBe(false)
@@ -1620,7 +1624,7 @@ it.each(['default', 'manual', 'automatic', 'empty', 'invalid', 'failure', 'both 
       writeFileSync(join(dir, file + ' (1).roma.lrc'), 'user reading')
     }
     manager.add('x', 'music', !auto)
-    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    await idle.wait(manager, () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
     const job = lib.s.jobs[0]
     expect(job).toMatchObject({ state: '已完成', trackId: 'x', originalSource: 'NC', actualSource: 'KW' })
     expect(readFileSync(lib.published.x).equals(audio)).toBe(true)
@@ -1654,9 +1658,10 @@ it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
     const track = lib.data.x
     track.album = 'Album'
     const replacement = { ...track, source: 'KW', id: 'KW_44', remote: { id: '44', download: 1 } }
+    const idle = downloadIdle()
     const manager = new Downloads(
       lib,
-      () => {},
+      idle.refresh,
       () => ({ duration: 4, replacement })
     )
     Object.assign(lib.s.prefs, {
@@ -1694,7 +1699,7 @@ it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
       })
     })
     manager.add('x')
-    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    await idle.wait(manager, () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
     expect(calls[0]).toBe('/original.mp3')
     if (variant === 'disabled' || variant === 'denied') expect(calls).toEqual(['/original.mp3'])
     else expect(calls[1]).toBe('/alternate.mp3')

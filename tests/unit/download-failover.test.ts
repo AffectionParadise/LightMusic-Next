@@ -1,3 +1,4 @@
+import { downloadIdle } from '../helpers/download-idle'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { metadataTask } from '../../src/main/worker'
@@ -135,32 +136,16 @@ async function recover(source: string, retag = false, verifyDuration = false) {
       downloadLyrics: false,
       javaResolvers: false
     })
-    let onRefresh: (() => void) | undefined
+    const idle = downloadIdle()
     const d = new Downloads(
       lib,
-      () => onRefresh?.(),
+      idle.refresh,
       () => ({ duration: 120, replacement })
     )
-    // 直接观察队列交还槽位的刷新。在原有一秒内给出停滞阶段，不依赖轮询时机。
     async function runJob(start: () => void) {
       const began = performance.now()
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const phase = () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state
-      try {
-        start()
-        await new Promise<void>((resolve, reject) => {
-          timer = setTimeout(() => reject(Error(source + ' 下载等待超时 ' + phase())), 1000)
-          onRefresh = () => {
-            if (!d.running.size) resolve()
-          }
-          onRefresh()
-        })
-        expect(d.running.size).toBe(0)
-        expect(performance.now() - began, source + ' ' + phase()).toBeLessThanOrEqual(1000)
-      } finally {
-        clearTimeout(timer)
-        onRefresh = undefined
-      }
+      start()
+      await idle.wait(d, () => source + ' ' + (lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state), began)
     }
     const grants: string[] = []
     let replies: unknown[] = []

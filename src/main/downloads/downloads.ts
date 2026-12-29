@@ -389,13 +389,18 @@ export class Downloads {
     })
     return ''
   }
+  private async refreshSpace(notify = false) {
+    if (this.ended) return
+    const changed = await this.lib.updateDownloadSpace(freeSpace, () => !this.ended)
+    if (changed && notify && !this.ended) this.refresh()
+  }
   async operations(c: CenterRequest) {
     const op = c.operation,
       ids = c.jobIds ? new Set(c.jobIds) : null
     const all = this.lib.s.jobs
     const jobs = all.filter((j) => (!ids || ids.has(j.id)) && !this.removing.has(j) && canManage(j, op))
     if (op === 'storage') {
-      this.lib.s.downloadFree = await freeSpace(this.lib.folder)
+      await this.refreshSpace()
       for (let i = 0; i < jobs.length && !this.ended; i += 12) {
         await Promise.all(
           jobs
@@ -626,7 +631,8 @@ export class Downloads {
         delete job.busy
         job.elapsed = (job.elapsed || 0) + Math.round(performance.now() - began)
         if (!inQueue(job)) job.finishedAt = Date.now()
-        if (job.state === '已完成') this.lib.s.downloadFree = await freeSpace(this.lib.folder)
+        // 这里只更新容量显示。发布后立刻交还槽位，下载前的空间预留仍由传输负责。
+        if (job.state === '已完成') void this.refreshSpace(true)
         this.running.delete(job.id)
         this.pump()
         this.refresh()

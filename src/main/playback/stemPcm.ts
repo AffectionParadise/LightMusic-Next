@@ -1,7 +1,7 @@
 import { open, lstat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { endianness } from 'node:os'
-import { readPcmFrames } from './pcmFrames'
+import { pcm16Channels, readPcmFrames } from './pcmFrames'
 import { maxStemDuration, rate } from '../../core/stemMixer'
 import { contextSamples, stemSamples, stemWindow, windowSamples, type StemInput } from '../../core/foliaAnalysis'
 
@@ -33,10 +33,8 @@ export async function directStemPcm(path: string, signal: AbortSignal, windowed 
       if (pos + size > stat.size) return
       if (key === 'fmt ') {
         if (channels || size < 16 || (await file.read(header, 0, 16, pos)).bytesRead !== 16) return
-        channels = header.readUInt16LE(2)
-        if (![1, 2].includes(channels) || header.readUInt16LE(0) !== 1 || header.readUInt32LE(4) !== rate ||
-            header.readUInt32LE(8) !== rate * channels * 2 || header.readUInt16LE(12) !== channels * 2 ||
-            header.readUInt16LE(14) !== 16) return
+        channels = pcm16Channels(header, rate)
+        if (!channels) return
       } else if (key === 'data') {
         const frames = size / (channels * 2)
         if (!channels || !Number.isSafeInteger(frames) || frames < rate * 12 || frames > rate * maxStemDuration) return

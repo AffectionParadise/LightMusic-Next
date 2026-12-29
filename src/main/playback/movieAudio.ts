@@ -1,6 +1,7 @@
+import { pcm16Channels, readPcmFrames } from './pcmFrames'
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { constants, existsSync } from 'node:fs'
+import { lstat, open, stat } from 'node:fs/promises'
 import { isAbsolute, extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Local } from '../../shared/model'
@@ -52,6 +53,43 @@ export function canDecodeAudio(root: string, cache: string) {
     return false
   }
 }
+// 仅直读固定的 44 字节 WAV 头及紧随其后的单块双声道样本。
+// 扩展格式、附加块、非标准长度和其他采样率仍交由原解码器识别。
+async function* directMoviePcm(path: string, start: number, signal: AbortSignal) {
+  if (extname(path).toLowerCase() !== '.wav') return false
+  const before = await lstat(path)
+  if (!before.isFile() || before.size <= 44 || (before.size - 44) % 4 !== 0) return false
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
+  try {
+    const info = await file.stat()
+    if (!info.isFile() || info.size !== before.size || info.dev !== before.dev || info.ino !== before.ino)
+      return false
+    const header = Buffer.alloc(44)
+    if ((await file.read(header, 0, 44, 0)).bytesRead !== 44 ||
+        header.toString('latin1', 0, 4) !== 'RIFF' || header.readUInt32LE(4) + 8 !== info.size ||
+        header.toString('latin1', 8, 16) !== 'WAVEfmt ' || header.readUInt32LE(16) !== 16 ||
+        pcm16Channels(header.subarray(20, 36), movieSampleRate) !== 2 ||
+        header.toString('latin1', 36, 40) !== 'data' || header.readUInt32LE(40) + 44 !== info.size)
+      return false
+
+    signal.throwIfAborted()
+    const frames = (info.size - 44) / 4
+    for (let first = Math.round(start * movieSampleRate); first < frames;) {
+      const count = Math.min(movieSampleRate, frames - first)
+      const samples = await readPcmFrames(file.read.bind(file), 44 + first * 4, count, 2, signal)
+      // 开始直读后不得切回解码器拼接两份录音。每一块交付前检查文件是否发生变化。
+      const latest = await file.stat()
+      signal.throwIfAborted()
+      if (!samples || latest.size !== info.size || latest.mtimeMs !== info.mtimeMs) throw Error('decode')
+      yield new Uint8Array(samples.buffer)
+      first += count
+    }
+    return true
+  } finally {
+    await file.close()
+  }
+}
+
 // 解码器仅接收主进程选择的本地文件，禁止使用当前播放器的增益、设备、音效、网络链接或播放时钟。
 export async function* moviePcm(
   path: string,
@@ -61,6 +99,8 @@ export async function* moviePcm(
   signal: AbortSignal
 ) {
   if (!usableAudio(path) || !(await stat(path)).isFile()) throw Error('decode')
+  signal.throwIfAborted()
+  if (yield* directMoviePcm(path, start, signal)) return
   signal.throwIfAborted()
   const { gstCommand, ffmpeg, env } = mediaRuntime(root, cache)
   const args = gstCommand

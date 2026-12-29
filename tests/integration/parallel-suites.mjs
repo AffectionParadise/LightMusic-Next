@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempDisposableSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { cpus, freemem, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
@@ -22,22 +22,47 @@ using scratch = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-parallel-'))
 const started = performance.now()
 const elapsed = () => Math.round(performance.now() - started)
 const windows = []
+// 系统采样只用于说明当时的负载，不能据此判断某个进程的耗时，也不改变并发或截止时间。
+function usage() {
+  let idle = 0, total = 0
+  for (const { times } of cpus()) {
+    idle += times.idle
+    for (const value of Object.values(times)) total += value
+  }
+  return { idle, total }
+}
+let previous = usage(), lowestFree = freemem(), peak = 0, samples = 0, saturated = 0
+function sample() {
+  const current = usage()
+  const delta = current.total - previous.total
+  if (delta > 0) {
+    const busy = 100 * (1 - (current.idle - previous.idle) / delta)
+    samples++
+    if (busy >= 95) saturated++
+    peak = Math.max(peak, busy)
+  }
+  previous = current
+  lowestFree = Math.min(lowestFree, freemem())
+}
+const monitor = setInterval(sample, 5000).unref()
+
 function run(label, cwd, args, onLine, env = {}) {
   const start = elapsed()
   const child = spawn(process.execPath, args, {
     cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, ...env, NO_COLOR: '1' }
   })
-  const failures = [], tail = []
+  const failures = [], errors = [], tail = []
   for (const input of [child.stdout, child.stderr]) {
     const lines = createInterface({ input, crlfDelay: Infinity })
     lines.on('line', line => {
       const clean = line.replace(/\x1b\[[0-9;]*m/g, '').trim()
-      if (/^(× |FAIL |Error: |AssertionError|TimeoutError|.*\.waitFor: Timeout)/.test(clean))
-        failures.push(clean)
+      const safe = clean.replaceAll(cwd, '.').replace(/https?:\/\/\S+/g, '…').slice(0, 360)
+      // 单列阶段错误，避免大量用例名称占满输出后看不到失败位置。
+      if (/^(× |FAIL )/.test(clean)) failures.push(safe)
+      if (/^(Error: |AssertionError|TimeoutError|.*\.waitFor: Timeout)/.test(clean)) errors.push(safe)
       if (!onLine && clean) {
-        const safe = clean.replaceAll(cwd, '.').replace(/https?:\/\/\S+/g, '…')
-        tail.push(safe.slice(0, 360))
+        tail.push(safe)
         if (tail.length > 18) tail.shift()
       }
       onLine?.(clean)
@@ -50,7 +75,7 @@ function run(label, cwd, args, onLine, env = {}) {
       console.log(label, { start, end, code })
       if (code !== 0) {
         process.exitCode = 1
-        console.error(label, onLine ? failures.slice(0, 12) : tail)
+        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] : tail)
       }
       resolve({ start, end })
     })
@@ -88,6 +113,9 @@ async function desktop() {
 }
 
 const [a, b] = await Promise.all([...suites.map(suite), desktop()])
+clearInterval(monitor)
+sample()
+console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
 for (const { label, pcm, downloads } of [a, b]) {
   // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
   const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
