@@ -413,7 +413,9 @@ async function checkPlayerBackground() {
     assert.equal(early, 0, 'Worker replies must wait for the next animation frame')
     await w.evaluate(() => { window.framesProbe.fail = true })
     await change('fluid', '#643285')
-    await shown('#643285')
+    // 失败切换会保留上一张可见背景，等待失败回包即可验证没有黑屏或重复启动任务。
+    await w.waitForFunction(() => window.framesProbe.failed > 0 &&
+      window.framesProbe.live === 0 && window.framesProbe.peak === 1)
     const [live, peak, failed] = await w.evaluate(() => {
       const { live, peak, failed } = window.framesProbe
       return [live, peak, failed]
@@ -422,9 +424,12 @@ async function checkPlayerBackground() {
     assert.equal(peak, 1)
     assert.ok(failed > 0)
     const canvas = w.locator('main > canvas.ambient')
+    assert.ok(await canvas.getAttribute('data-art'))
     const before = await canvas.evaluate(el => el.toDataURL())
-    await w.waitForFunction(prev => document.querySelector('main > canvas.ambient').toDataURL() !== prev, before)
-    console.log('PASS moving player textures, one outstanding frame, disposal and animated fallback')
+    await w.waitForTimeout(350)
+    assert.equal(await canvas.evaluate(el => el.toDataURL()), before,
+      'failed transition should retain the existing background frame')
+    console.log('PASS moving player textures, one outstanding frame, disposal and retained fallback')
   } finally {
     await w.evaluate(() => {
       window.Worker = window.framesProbe.Original
