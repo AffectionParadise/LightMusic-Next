@@ -1,6 +1,6 @@
 import { useRecentSearches } from './useRecentSearches'
 import { programInput } from '../../../../shared/radio'
-import { supports } from '../../../../shared/catalogue'
+import { sourceName, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../lib/appContract'
 import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
 import { useResultSelection } from '../../lib/Interactions'
@@ -12,7 +12,7 @@ import { ListViewport } from '../../ui/ListViewport'
 import { Choice, Layer } from '../../ui/Popups'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
-import { SourcePicker, searchSources, CategoryIcon, SearchTypes } from './SearchTypes'
+import { SourcePicker, searchSources, idTypeLabels, CategoryIcon, SearchTypes } from './SearchTypes'
 import { channels } from '../../../../shared/sources'
 import { TrendingSearches } from './TrendingSearches'
 import './search.css'
@@ -47,7 +47,7 @@ export function SearchPanel({
   q: string
   hasResults: boolean
   input: RefObject<HTMLInputElement | null>
-  changeKind: (key: string, quick?: boolean) => void
+  changeKind: (key: string, quick?: boolean) => string | undefined
   changeSource: (key: string) => void
   restore: () => void
   edit: (text: string) => void
@@ -65,13 +65,27 @@ export function SearchPanel({
     mv: 'MV',
     radio: source === 'DB' ? cn('电影、图书与游戏', 'Movies, books & games') : cn('电台', 'Radio'),
     user: cn('用户', 'Users'),
-    playlistId: cn('歌单 ID', 'Playlist ID'),
-    rankId: cn('榜单 ID', 'Chart ID'),
-    albumId: cn('专辑 ID', 'Album ID'),
-    artistId: cn('歌手 ID', 'Artist ID'),
-    radioId: cn('电台 ID', 'Radio ID'),
-    userId: cn('用户 ID', 'User ID')
+    ...idTypeLabels(en)
   }
+  const [change, announce] = useState<{ from: string; to: string; kind: string }>()
+  const site = (key: string) => key === 'ALL' ? cn('全部音源', 'All sources') : sourceName(key)
+  const notice = change && change.kind === kind && change.to === source && !hasResults
+    ? change.from === 'ALL' && kind.endsWith('Id')
+      ? cn(`按 ID 打开需要指定音源，已选择${site(source)}`, `Opening by ID requires one source. Selected ${site(source)}.`)
+      : cn(
+        `${site(change.from)}不支持${kinds[kind]}，已切换至${site(source)}`,
+        `${site(change.from)} does not support ${kinds[kind]}. Switched to ${site(source)}.`
+      )
+    : undefined
+  useEffect(() => {
+    if (!change) return
+    if (!notice) {
+      announce(undefined)
+      return
+    }
+    const timer = setTimeout(() => announce(undefined), 2400)
+    return () => clearTimeout(timer)
+  }, [change, notice])
   const [problem, setProblem] = useState('')
   // 保留原生有效性状态供辅助技术读取，改用行内提示说明错误，避免原生气泡。
   useLayoutEffect(() => {
@@ -92,6 +106,7 @@ export function SearchPanel({
   const directLabel = deep?.kind === 'biliInfoId'
     ? cn('音视频详情', 'Media details')
     : deep && kinds[deep.kind].replace(/ ID$/, '')
+  const resolvedId = byId && inputTerm && (link || inputTerm.length <= 200) ? validTarget(kind, inputTerm, source) : undefined
   const direct = kind === 'programSearch' && /^id:/i.test(inputTerm)
   const history = music ? s.searches : s.catalogSearches[kind] || []
   const clearTitle = music
@@ -219,6 +234,16 @@ export function SearchPanel({
     ? cn('搜索视频，或粘贴链接、输入 vid: 加编号','Search videos, paste a link or use vid: followed by an ID')
     : source==='BI' && kind==='playlistId'
     ? cn('输入 am 歌单、ml 收藏夹编号或链接','Enter an am playlist or ml folder ID or link')
+    : source === 'FS' && kind === 'playlistId'
+    ? cn('输入用户编号_歌单编号，或粘贴 5sing 歌单链接', 'Enter userID_playlistID or a 5sing playlist link')
+    : source === 'DB' && kind === 'radioId'
+    ? cn('电影编号、book_图书编号、game_游戏编号或链接', 'Film ID, book_ID, game_ID or link')
+    : source === 'XM' && kind === 'radioId'
+    ? cn('专辑编号、fm_电台编号或公开链接', 'Album ID, fm_stationID or public URL')
+    : source === 'QQ' && kind === 'artistId'
+    ? cn('输入歌手数字 ID、MID 或主页链接', 'Enter an artist ID, MID or profile URL')
+    : kind === 'rankId' && !['NC', 'KG', 'QQ', 'KW'].includes(source)
+    ? cn('输入当前音源的榜单 ID', 'Enter a chart ID for this source')
     : byId
     ? cn('输入' + kinds[kind] + ' 或粘贴完整链接', kinds[kind] + ' or full URL')
     : kind === 'lyricSearch'
@@ -236,7 +261,9 @@ export function SearchPanel({
       <div className="lookup-chrome">
         <div className="explore-heading lookup-heading">
           <h1>{cn('搜索', 'Search')}</h1>
-          <div className="grow" />
+          <div className="grow lookup-change-slot" aria-hidden="true">
+            <span data-active={notice ? '' : undefined}>{cn('已自动换源', 'Source switched')}</span>
+          </div>
           <Reveal mode="inline">
             {hasResults && !!history.length && (
               <button
@@ -269,13 +296,16 @@ export function SearchPanel({
             )}
           </Reveal>
           <Layer fadeOnly>{showHistory && historyList}</Layer>
+          <span className="lookup-announcement" role="status" aria-atomic="true">{notice}</span>
           <SourcePicker
             value={source}
+            notice={notice || ''}
             options={searchSources(kind)}
             label={cn('搜索音源', 'Search source')}
             en={en}
             onChange={(k) => {
               setEditing(false)
+              announce(undefined)
               changeSource(k)
             }}
             music={music}
@@ -307,10 +337,13 @@ export function SearchPanel({
               return
             }
             if (
-              (byId && !validTarget(kind, inputTerm, source)) ||
+              (byId && !resolvedId) ||
               (direct && !programInput(inputTerm, source))
             ) {
-              setProblem(cn('请检查当前音源的 ID 或完整链接', 'Check the ID or full URL for this provider'))
+              setProblem(link && deep && deep.kind !== kind
+                ? cn(`这是${directLabel}链接，请切换到对应分类后打开。`, `This link is for ${directLabel}. Choose the matching category.`)
+                : cn(`请检查${site(source)}的${kinds[kind]}或完整链接。`, `Check the ${kinds[kind]} or URL for ${site(source)}.`))
+              input.current?.focus()
               return
             }
             pick(inputTerm)
@@ -456,10 +489,14 @@ export function SearchPanel({
           kind={kind}
           labels={kinds}
           en={en}
-          restore={restore}
+          restore={() => {
+            announce(undefined)
+            restore()
+          }}
           change={(key, quick) => {
             setEditing(false)
-            changeKind(key, quick)
+            const fallback = changeKind(key, quick)
+            announce(fallback ? { from: source, to: fallback, kind: key } : undefined)
             input.current?.focus()
           }}
         />
@@ -473,10 +510,12 @@ export function SearchPanel({
             )}
           </Reveal>
           <Reveal>
-            {!trends && !tips.length && !history.length && !deep && (
+            {!trends && !tips.length && !history.length && (byId || !deep) && (
               <div className="lookup-guide">
-                <CategoryIcon source={source} kind={kind} />
-                <span>{textHint}</span>
+                <CategoryIcon source={resolvedId?.source ?? source} kind={kind} />
+                <span>{resolvedId && (link || inputTerm !== resolvedId.id || resolvedId.source !== source)
+                  ? site(resolvedId.source) + ' · ' + resolvedId.id
+                  : textHint}</span>
               </div>
             )}
           </Reveal>

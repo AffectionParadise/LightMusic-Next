@@ -143,6 +143,7 @@ export type Bridge = {
       songs: CatalogueTrack[]
       bili?: import('./bili').BiliDetails
       album?: import('./playlist').PlaylistInfo
+      artistMid?: string
       failed?: string[]
       categories?: string[]
       kg?: import('./kugou').KugouDetails

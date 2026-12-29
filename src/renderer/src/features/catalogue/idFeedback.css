@@ -1,0 +1,111 @@
+/* 详情到达后状态层只在原位淡出，首行与虚拟列表从第一帧起就使用最终位置。 */
+.search-page .catalogue-scroll:has(> .lookup-id-state) {
+  position: relative;
+}
+.lookup-id-state {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: min(100%, 64vh);
+  padding: clamp(16px, 4vh, 48px) clamp(4px, 3cqw, 42px);
+}
+.lookup-id-state[inert] {
+  position: absolute;
+  inset: 0 0 auto;
+  max-height: 100%;
+  overflow: clip;
+}
+.lookup-id-card {
+  width: min(100%, 432px);
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--dialog-radius);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
+  padding: clamp(20px, 4cqw, 36px);
+}
+.lookup-id-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 17px;
+  color: var(--accent);
+  border-radius: var(--panel-radius);
+  background: var(--selected);
+}
+.lookup-id-card h2 {
+  margin: 0 0 6px;
+  font-size: clamp(18px, 3cqw, 22px);
+  line-height: 1.35;
+}
+.lookup-id-target {
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.lookup-id-reason {
+  padding-top: 10px;
+  line-height: 1.6;
+  text-wrap: pretty;
+  color: var(--muted);
+}
+.lookup-id-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  --reveal-gap: 10px;
+  gap: var(--reveal-gap);
+  margin-top: 21px;
+}
+.lookup-id-actions .pill {
+  justify-content: center;
+  min-height: 36px;
+  gap: 6px;
+  padding-inline: 16px;
+}
+/* 矮窗口按可用高度收紧状态卡，保留可换行的说明和完整的按钮命中区。 */
+@media (max-height: 610px) {
+  .lookup-id-state {
+    padding-block: 4px;
+    min-height: min(100%, 52vh);
+  }
+  .lookup-id-card {
+    width: min(100%, 504px);
+    padding: 12px clamp(12px, 3cqw, 20px);
+  }
+  .lookup-id-status {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 13px;
+    text-align: start;
+  }
+  .lookup-id-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    grid-row: 1 / 3;
+  }
+  .lookup-id-card h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .lookup-id-status > .reveal-block {
+    grid-column: 1 / -1;
+  }
+  .lookup-id-reason {
+    padding-top: 5px;
+    line-height: 1.4;
+  }
+  .lookup-id-actions {
+    margin-top: 12px;
+    justify-content: flex-end;
+  }
+  .lookup-id-actions .pill {
+    padding-inline: 12px;
+  }
+}

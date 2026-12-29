@@ -45,6 +45,7 @@ export type CatalogueRequest = {
   id: number
   name?: string
   fromPlayer?: boolean
+  byId?: boolean
 }
 export const programStation = (source: string) => programOnly.some((key) => key === source)
 export function sourceMode(key: string): string {
@@ -58,13 +59,25 @@ export function searchSources(kind: string) {
   return kind.endsWith('Id') ? keys : ['ALL', ...keys]
 }
 
+export function idTypeLabels(en: boolean): Record<string, string> {
+  return {
+    playlistId: en ? 'Playlist ID' : '歌单 ID',
+    rankId: en ? 'Chart ID' : '榜单 ID',
+    albumId: en ? 'Album ID' : '专辑 ID',
+    artistId: en ? 'Artist ID' : '歌手 ID',
+    radioId: en ? 'Radio ID' : '电台 ID',
+    userId: en ? 'User ID' : '用户 ID'
+  }
+}
+
 export function SourcePicker({
   value,
   options,
   en,
   label,
   onChange,
-  music
+  music,
+  notice
 }: {
   value: string
   options: readonly string[]
@@ -72,16 +85,17 @@ export function SourcePicker({
   label: string
   onChange: (key: string) => void
   music?: boolean
+  notice?: string
 }) {
   const accounts = useAccounts(false)
   const actions = useAccountContext(AccountActions)
   const bound = accounts?.find(a => a.source === value)
   return (
-    <label className="source-picker" data-source={value} style={sourceIcon(value)}>
+    <label className="source-picker" data-source={value} style={sourceIcon(value)} data-switched={notice ? '' : undefined}>
       <select
         className="station"
         aria-label={label}
-        data-tip={value === 'ALL' ? (en ? 'All sources' : '全部音源') : channels[value as keyof typeof channels]}
+        data-tip={notice || (value === 'ALL' ? (en ? 'All sources' : '全部音源') : channels[value as keyof typeof channels])}
         value={value}
         onChange={(e) => e.target.value === 'manage-account' ? actions?.settings() : onChange(e.target.value)}
       >
@@ -116,6 +130,7 @@ export function SourcePicker({
           <option className="source-option" value="manage-account">{en ? 'Manage music accounts…' : '管理音源账号…'}</option>
         )}
       </select>
+      {notice !== undefined && <span key={value} className="source-change-ring" aria-hidden="true" />}
     </label>
   )
 }

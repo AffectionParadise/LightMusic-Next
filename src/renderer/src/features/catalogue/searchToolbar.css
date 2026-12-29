@@ -74,6 +74,78 @@
 #lookup-problem {
   margin: 0 6px 8px;
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lookup-change-slot {
+  display: flex;
+  align-items: center;
+  position: relative;
+  pointer-events: none;
+}
+.lookup-change-slot > span {
+  position: absolute;
+  right: 3px;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 6px 0;
+  transition: opacity var(--disclosure-fade) var(--ease-out), translate var(--disclosure-time) var(--ease-out);
+}
+/* 窄栏和滚动收拢时只强调选择器，保留完整的朗读和悬停说明。 */
+@container (min-width: 560px) {
+  .search-page:not([data-condensed]) .lookup-change-slot > [data-active] {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.lookup-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+/* 强调层只覆盖选择器表面。动效不改变选项锚点、命中区域和独立的键盘焦点。 */
+.lookup-heading .source-change-ring {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--field-radius, 11px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  opacity: 0;
+  transition: opacity var(--disclosure-fade) var(--ease-out);
+}
+.lookup-heading .source-picker:where([data-switched]:not(:focus-within)) .source-change-ring {
+  opacity: 1;
+  animation: lookup-source-arrive 1550ms var(--ease-out) both;
+}
+@keyframes lookup-source-arrive {
+  0% { opacity: .18; scale: .97; }
+  20% { opacity: 1; scale: 1.018; }
+  43% { opacity: 1; scale: 1; }
+  100% { opacity: .66; scale: 1; }
+}
+.reduce .lookup-change-slot > span,
+.reduce .lookup-heading .source-picker .source-change-ring {
+  transition: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .lookup-change-slot > span,
+  .lookup-heading .source-picker .source-change-ring {
+    transition: none;
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .lookup-heading .source-change-ring {
+    border: 2px solid Highlight;
+    box-shadow: none;
+  }
 }
 /* 输入框和选择器共用单行网格，滚动时保持挂载。优先收缩输入框以避开音源选择器。 */
 @media (height > 610px) {
@@ -279,6 +351,8 @@ main .lookup-more.search-type select:not([multiple]) {
 }
 .lookup-guide {
   display: flex;
+  overflow-wrap: anywhere;
+  text-align: center;
   flex-direction: column;
   align-items: center;
   gap: 12px;

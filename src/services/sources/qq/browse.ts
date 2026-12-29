@@ -202,15 +202,28 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       (t) => [t.singer_mid, t.singer_name, t.country, t.singer_pic]
     )
   if (kind === 'artistId') {
+    // 数字编号作为 singerMid 提交会成功返回空列表。首页取回正式 MID，后续分类统一使用它。
+    const numeric = /^\d+$/.test(term)
+    const singerId = numeric ? qqNumber(term) : undefined
+    if (numeric && !singerId) throw Error('id')
     const r = await req('musichall.song_list_server', 'GetSingerSongList', {
-      singerMid: term,
+      ...(numeric ? { singerId } : { singerMid: term }),
       begin,
       num: 30,
       order: 1
     })
-    if (r.singerMid != null && String(r.singerMid) !== term) throw Error('schema id')
+    if (numeric && r.singerId != null && String(r.singerId) !== term) throw Error('schema id')
+    if (!numeric && r.singerMid != null && r.singerMid !== term) throw Error('schema id')
     const entries = asRows(r.songList)
-    return playlistPage(tracks(entries, qqSong), page, r.totalNum, entries.length)
+    const result = playlistPage(tracks(entries, qqSong), page, r.totalNum, entries.length)
+    if (!numeric) return result
+    // 旧响应可能只有歌曲。合唱曲只能采用编号匹配的署名，缺少证据时保留原编号和歌曲。
+    const mid = r.singerMid ?? entries
+      .flatMap(t => rowsOf(obj(t.songInfo || t).singer))
+      .find(singer => String(singer.id) === term && singer.mid)?.mid
+    if (mid == null || mid === '') return result
+    if (typeof mid !== 'string' || !/^(?!\d+$)[\w-]{1,80}$/.test(mid)) throw Error('schema id')
+    return { ...result, artistMid: mid }
   }
   if (kind === 'albumId') {
     const r = await req('music.musichallAlbum.AlbumSongList', 'GetAlbumSongList', {

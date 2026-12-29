@@ -199,6 +199,10 @@ export function useCatalogueSession(props: StationProps) {
     request?.name ||
     request?.kind.endsWith('Id')
   )
+  // 只接管按编号打开的首屏。详情内切换标签、补页或跳转其他对象仍保留原来的返回栈。
+  const openingId = request?.byId && !history.current.length &&
+    (!result || (result.pendingView && !result.detailCard && result.kind === request.kind &&
+      result.term === request.term && result.source === request.source)) ? request : undefined
   const matchesDetail = (item: Entity) =>
     currentEntity(result, item.source || 'NC', item.kind, item.id)
   const cardPreview = result?.kind.endsWith('Id')
@@ -257,6 +261,7 @@ export function useCatalogueSession(props: StationProps) {
     show(merged)
   }
   const [attempt, setAttempt] = useState<() => void>()
+  const [inspectEmpty, setInspectEmpty] = useState<() => void>()
   async function retrySite(site: string) {
     if (!result || loading || !result.failed?.includes(site)) return
     const key = ++token.current
@@ -378,6 +383,7 @@ export function useCatalogueSession(props: StationProps) {
       error('')
       return
     }
+    setInspectEmpty(undefined)
     setAttempt(() => () => void load(kind, term, page, name, detailCard ? 'replace' : false, target, true, programCategory, author))
     error('')
     let previewed = false
@@ -390,7 +396,7 @@ export function useCatalogueSession(props: StationProps) {
         show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,fromCover,y:0,more:false})
       }):undefined
       if (data && previewed && key !== token.current) return settlePreview(key, data)
-      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, bili, kg, xm } =
+      const response =
         kind === 'saved'
           ? {
               items: s.favorites,
@@ -417,6 +423,12 @@ export function useCatalogueSession(props: StationProps) {
               show({ items: [], songs: rows, kind, term, page, name, source: target, author, detailCard, y: detailCard ? view.current?.scrollTop || 0 : 0, more: false })
             })
       if (key !== token.current) return
+      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, bili, kg, xm } = response
+      const firstId = request?.byId && !history.current.length && request.kind === kind &&
+        request.term === term && request.source === target && page === 1 && !push && !previewed && !data
+      // 详情和分页用正式 MID，首次请求的重试闭包仍须持有输入的数字编号。
+      const artistMid = kind === 'artistId' && target === 'QQ' && 'artistMid' in response ? response.artistMid : undefined
+      const identity = { term: artistMid ?? term, name: artistMid && name === term ? artistMid : name }
       if (
         !data?.failed.length &&
         !songs.length &&
@@ -430,8 +442,16 @@ export function useCatalogueSession(props: StationProps) {
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop') ||
           (target === 'YY' && localVideoFeed(term)))) &&
         !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
-        !detailCard && !profileTabs(target, kind, term).length
+        !detailCard && (firstId || !profileTabs(target, kind, term).length)
       ) {
+        if (firstId) {
+          if (failed?.length) error(cn('音源未能返回数据', 'The source did not respond'))
+          else if (profileTabs(target, kind, term).length > 1) {
+            // 首个分类没有公开条目并不意味着整个资料页为空，仍允许访问其他分类。
+            setInspectEmpty(() => () => show({ items: [], songs: [], kind, ...identity, page, source: target, more: false, y: 0 }))
+          }
+          return
+        }
         if (!data) error(
           failed?.length
             ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
@@ -500,9 +520,8 @@ export function useCatalogueSession(props: StationProps) {
         programCategory,
         author,
         kind,
-        term,
+        ...identity,
         page,
-        name,
         source: target,
         detailCard,
         y: previewed || detailCard ? view.current?.scrollTop || 0 : 0
@@ -547,6 +566,8 @@ export function useCatalogueSession(props: StationProps) {
                 : target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
                 ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
                 : cn('来源限制访问', 'Access restricted'),
+              missing: cn('未找到这项资源。请核对音源和编号，资源也可能已下架。', 'Item not found. Check the source and ID. The item may have been removed.'),
+              network: cn('未能获取音源数据，请检查网络或稍后重试。', 'Could not retrieve data. Check your connection or try again later.'),
               limited: cn('请求过于频繁', 'Rate limited'),
               timeout: cn('请求超时', 'Request timed out'),
               offline: cn('来源地址失效', 'Endpoint unavailable'),
@@ -629,7 +650,7 @@ export function useCatalogueSession(props: StationProps) {
     nav: { section, station, active, kinds, sourceRoot, sheetSection, inDiscover, available, choose, tagRefresh, reloadTags },
     search: { filter, filterBy, filterOpen, toggleFilter, filterInput, openFilter },
     header: {
-      detail, entityPage, artistView, profileKind, profileTerm, views, rankId, pageTitle,
+      detail, entityPage, openingId, inspectEmpty, artistView, profileKind, profileTerm, views, rankId, pageTitle,
       galleryDetail, preview, cardCount, rememberCount, detailCounts
     }
   }

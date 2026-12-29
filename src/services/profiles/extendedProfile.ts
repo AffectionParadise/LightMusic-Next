@@ -269,9 +269,12 @@ async function hkVideos(id:string, page:number, signal: AbortSignal):Promise<Res
     'https://haokan.baidu.com/web/author/listall?app_id=' + id + '&rn=20&ctime=' + cursor,
     signal
   )
+  // 作者目录会在 HTTP 成功时用 101007 表示暂时的请求错误，响应本身仍是有效 JSON。
+  if (Number(r.errno) === 101007) throw Error('network')
   if (Number(r.errno)) throw Error('schema ' + r.errno)
-  const data = obj(r.data),
-    next = clean(data.ctime)
+  const data = obj(r.data)
+  if (data.anti) throw Error('restricted')
+  const next = clean(data.ctime)
   const result = tracks(data.results, (row) => {
     const t = obj(row.content || row)
     return metadata(

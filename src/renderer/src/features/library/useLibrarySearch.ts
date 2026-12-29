@@ -2,12 +2,9 @@ import type { launchPage } from '../../../../core/browseMemory'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { batchWindow } from '../../../../core/batches'
 import { appendPage } from '../../../../core/appendPage'
-import { useRef, useState, useEffect } from 'react'
-import { userInput } from '../../../../shared/user'
-import { programInput, programLink, radioInput } from '../../../../shared/radio'
-import { artistInput } from '../../../../shared/artist'
-import { albumInput } from '../../../../shared/album'
-import { playlistInput } from '../../../../shared/playlist'
+import { useRef, useState, useEffect, useLayoutEffect } from 'react'
+import { programInput, programLink } from '../../../../shared/radio'
+import { validTarget } from '../catalogue/searchTarget'
 import type { Track } from '../../../../shared/model'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
@@ -114,10 +111,18 @@ export function useLibrarySearch({
     setMore(false)
     hint('')
   }
+  const focusOnReturn = useRef(false)
+  useLayoutEffect(() => {
+    if (catalogue || !focusOnReturn.current) return
+    focusOnReturn.current = false
+    // 详情卸载后搜索栏才解除隐藏，提前聚焦会落到文档根节点。
+    if (page === 'search') input.current?.focus({ preventScroll: true })
+  }, [catalogue, input, page])
   function backToSearch() {
+    focusOnReturn.current = !!catalogue
     clearResults()
     scroll.current?.scrollTo(0, 0)
-    input.current?.focus()
+    if (!catalogue) input.current?.focus()
   }
   function changeKind(key: string, quick = false) {
     if (key === kind) return
@@ -138,6 +143,8 @@ export function useLibrarySearch({
     setKind(key)
     input.current?.focus()
     if (quick && options.includes(prior) && !kind.endsWith('Id') && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
+    // 只有切换分类导致原音源不可用时才提示，不干扰主动选源或恢复分类偏好。
+    if (!options.includes(prior)) return next
   }
   function changeSource(key: string) {
     const mode = kind === 'music' ? sourceMode(key) : kind
@@ -207,23 +214,10 @@ export function useLibrarySearch({
     if (mode !== 'music') {
       api.cancelLookup()
       if (term.trim()) {
-        if (
-          mode === 'playlistId' ||
-          mode === 'albumId' ||
-          mode === 'artistId' ||
-          mode === 'radioId' ||
-          mode === 'userId'
-        ) {
-          const match =
-            mode === 'userId'
-              ? userInput(term, src)
-              : mode === 'radioId'
-                ? radioInput(term, src)
-                : mode === 'artistId'
-                  ? artistInput(term, src)
-                  : mode === 'albumId'
-                    ? albumInput(term, src)
-                    : playlistInput(term, src)
+        const byId = mode.endsWith('Id')
+        const original = term
+        if (byId) {
+          const match = validTarget(mode, term, src)
           if (!match) return
           term = match.id
           src = match.source
@@ -237,8 +231,9 @@ export function useLibrarySearch({
             pickCatalog(src)
           } else if (/^https?:\/\//i.test(term.trim())) return
         }
-        query(term)
-        setCatalogue({ kind: mode, term, source: src, id: ++request.current })
+        // 保留显式输入的链接和前缀供返回编辑，目录请求只带规范编号。
+        query(byId ? original : term)
+        setCatalogue({ kind: mode, term, source: src, id: ++request.current, byId })
       }
       return
     }

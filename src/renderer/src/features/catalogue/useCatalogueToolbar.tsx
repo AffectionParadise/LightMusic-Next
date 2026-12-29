@@ -14,7 +14,7 @@ import { sourceName } from '../../../../shared/catalogue'
 import { entityKey } from '../../../../shared/model'
 import { canComment, type CommentTarget } from '../../../../shared/comments'
 import { api } from '../../audio/audio'
-import { SourcePicker } from './SearchPanel'
+import { SourcePicker, idTypeLabels } from './SearchTypes'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { Btn } from '../../ui/Btn'
@@ -55,7 +55,7 @@ export function useCatalogueToolbar(
   const { s, en, send, saved, request, source, changeSource, memoryScope } = props
   const { result, loading, msg, retryStatus, load, retrySite, attempt, pop, view } = session
   const { selected, selectRows, batch, anchor, ids, allLiked, playableBatch, canPlay, downloadable } = session.tracks
-  const { detail, entityPage, pageTitle } = session.header
+  const { detail, entityPage, openingId, pageTitle } = session.header
   const { section, station, active, kinds, sourceRoot, available, choose, tagRefresh, reloadTags, inDiscover } = session.nav
   const { filterOpen, filter, toggleFilter, filterBy, filterInput, openFilter } = session.search
   const { canPage } = session
@@ -249,7 +249,13 @@ export function useCatalogueToolbar(
     card?.focus({ preventScroll: true })
     card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
-  const toolbar = (
+  // 加载和详情使用相同的根节点及返回键，内容到达时保留键盘焦点。
+  const toolbar = openingId ? (
+    <div className="row discoveryTitle entity-detail">
+      <ResultBack back={pop} en={en} autoFocus />
+      <strong>{idTypeLabels(en)[openingId.kind]}</strong>
+    </div>
+  ) : (
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
         data-feedback={inDiscover && !detail && (msg || retryStatus) ? '' : undefined}

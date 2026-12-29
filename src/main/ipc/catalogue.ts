@@ -326,12 +326,13 @@ export function connectCatalogue(
     }
     // 粘贴标识或点击歌曲署名可直接打开目录，此前可能没有卡片。
     const direct = /^(album|playlist|rank|artist|radio|user)Id$/.exec(kind)
+    const artistMid = source === 'QQ' && kind === 'artistId' ? data.artistMid : undefined
     if (direct && page === 1 && data.songs.length) {
       const item: Entity = {
         source,
         kind: direct[1] as Entity['kind'],
-        id: term,
-        name: data.album?.item.name || term,
+        id: artistMid ?? term,
+        name: data.album?.item.name || artistMid || term,
         by: ''
       }
       if (!entities.has(entityKey(item))) cover(item)
@@ -367,6 +368,7 @@ export function connectCatalogue(
     return {
       items,
       album,
+      ...(artistMid && { artistMid }),
       songs: data.songs.map((song, i) => {
         const position = data.chart?.[song.id]
         const rank = data.chartOrder?.[i]

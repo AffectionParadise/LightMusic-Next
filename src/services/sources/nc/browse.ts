@@ -133,6 +133,12 @@ async function netEase(
   async function get(route: string) {
     if (snapshot?.data) return snapshot.data
     const data = dict.parse(json(await body(base + route, signal)))
+    // 目录接口可能用 HTTP 200 包装资源不存在、限流或权限错误，不能统一报成网络故障。
+    if (kind.endsWith('Id')) {
+      if (data.code === 404 || data.code === 410) throw Error('catalogue missing')
+      if (data.code === 401 || data.code === 403) throw Error('restricted')
+      if (data.code === 429) throw Error('catalogue limited')
+    }
     if (data.code !== 200) throw Error('服务暂时不可用')
     if (snapshot) snapshot.data = data
     return data

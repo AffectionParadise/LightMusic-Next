@@ -16,6 +16,7 @@ export type Results = import('../../shared/comments').CommentPage & {
   items: Entity[]
   bili?: import('../../shared/bili').BiliDetails
   album?: import('../../shared/playlist').PlaylistInfo
+  artistMid?: string
   songs: Local[]
   ncGap?: { positions: number[]; unlisted: number }
   lyricHits?: Record<string, LyricHit>

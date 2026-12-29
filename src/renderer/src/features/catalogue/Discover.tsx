@@ -44,6 +44,7 @@ import { CatalogueHeader } from './CatalogueHeader'
 import { CatalogueSongs } from './CatalogueSongs'
 import { useCatalogueToolbar } from './useCatalogueToolbar'
 import { useCatalogueSession } from './useCatalogueSession'
+import { IdFeedback } from './IdFeedback'
 
 export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
@@ -78,7 +79,7 @@ function Station(props: StationProps) {
     view, episodePicker, captureCover, load, pop, moreResults, openKugou,
     nav: { active, sourceRoot, sheetSection },
     search: { filter, openFilter },
-    header: { detail, entityPage, artistView, detailCounts },
+    header: { detail, entityPage, openingId, inspectEmpty, artistView, detailCounts },
     tracks: { selected, selectRows, ids, songsVisible, hasVideo, playable, invert, selectAll }
   } = session
   const cn = (a: string, b: string) => (en ? b : a)
@@ -105,7 +106,7 @@ function Station(props: StationProps) {
         pop()
       }
       const primary = listPrimary(e)
-      if ((entityPage || (!saved && !request)) && primary && e.key.toLowerCase() === 'f') {
+      if (!openingId && (entityPage || (!saved && !request)) && primary && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         openFilter()
       }
@@ -321,14 +322,20 @@ function Station(props: StationProps) {
       {heading}
       {leaders.dialog}
       {videoMode ? videoActions : !sheetSection && toolbar}
-      <ListViewport en={en} className="scroll catalogue-scroll" ref={view} aria-busy={loading}
+      <ListViewport en={en} className="scroll catalogue-scroll" ref={view} aria-busy={loading || (!!openingId && !result)}
         data-switched={result?.detailCard ? '' : undefined}
         data-source-section={sourceRoot ? active : undefined}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
-        <CatalogueHeader s={s} send={send} en={en} session={session}>
-          {artistView && kugouPanel}
-          {artistView && qqPanel}
-        </CatalogueHeader>
+        <Reveal className="lookup-id-state" mode="overlay">
+          {openingId && <IdFeedback request={openingId} en={en} loading={!result || loading}
+            message={msg} retry={attempt} inspect={inspectEmpty} back={pop} />}
+        </Reveal>
+        {!openingId && (
+          <CatalogueHeader s={s} send={send} en={en} session={session}>
+            {artistView && kugouPanel}
+            {artistView && qqPanel}
+          </CatalogueHeader>
+        )}
         <Reveal>
           {result?.ncGap && (
             <p className="lookup-notice" role="status">
@@ -361,7 +368,7 @@ function Station(props: StationProps) {
         {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
           <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
         )}
-        {result?.source === 'XM' && (
+        {!openingId && result?.source === 'XM' && (
           <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.xm?.groups ? result.kind : result.kind + ':' + result.term}
             kind={result.kind} term={result.term} en={en}
             recording={s.fmRecording} record={id=>send({type:'fmRecord',id})}
@@ -372,7 +379,7 @@ function Station(props: StationProps) {
             }
           />
         )}
-        {!artistView && kugouPanel}
+        {!openingId && !artistView && kugouPanel}
         {sheetSection && toolbar}
         {result?.bili && (
           <BiliPanel
@@ -383,7 +390,7 @@ function Station(props: StationProps) {
             open={(id, title) => void window.light.openBiliDetails(id, title.slice(0, 240))}
           />
         )}
-        {result?.source === 'QI' && !loading && (
+        {!openingId && result?.source === 'QI' && !loading && (
           <QiPanel
             kind={result.kind}
             term={result.term}
@@ -391,7 +398,7 @@ function Station(props: StationProps) {
             open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
           />
         )}
-        {!artistView && qqPanel}
+        {!openingId && !artistView && qqPanel}
         {result?.detailCard && (loading || msg) && (
           <div className="detail-feedback" role="status">
             {loading ? cn('正在加载…', 'Loading…') : (
@@ -411,7 +418,7 @@ function Station(props: StationProps) {
             filter={filter}
           />
         )}
-        {loading && (!result || (result.pendingView && !detail && isRecommendation(result.kind))) && (
+        {loading && !openingId && (!result || (result.pendingView && !detail && isRecommendation(result.kind))) && (
           <div aria-hidden className="album-skeletons">
             {Array.from({ length: 8 }, (_, i) => (
               <i key={i} />
@@ -566,7 +573,7 @@ function Station(props: StationProps) {
             )
           })}
         </div>
-        {!!result &&
+        {!!result && !openingId &&
           !loading &&
           !msg && !result.failed?.length &&
           !songsVisible?.length &&

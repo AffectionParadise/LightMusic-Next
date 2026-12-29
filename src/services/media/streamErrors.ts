@@ -19,6 +19,10 @@ export function serviceError(e: unknown, timedOut = false) {
   return 'network'
 }
 export function catalogueIssue(source: string, error: unknown, timedOut = false) {
+  if (!timedOut && error instanceof Error) {
+    if (error.message === 'catalogue missing') return 'missing'
+    if (error.message === 'catalogue limited') return 'limited'
+  }
   if (source === 'YY' && !timedOut && error instanceof Error) {
     if (error.message === 'YY website') return 'yyWebsite'
     if (error.message === 'restricted YY 1102') return 'yyProtocol'
