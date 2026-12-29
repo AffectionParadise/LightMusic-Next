@@ -218,6 +218,8 @@ export function App() {
     <main
       style={style}
       data-immersive={immersive || undefined}
+      data-card-material={p.cardMaterial}
+      data-card-tint={p.cardTint}
       className={
         'corners-' +
         p.corners +
