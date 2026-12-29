@@ -108,6 +108,18 @@ it('backs off under sustained load, recovers with hysteresis and respects lower 
   expect(ambientBudget(10, true)(0, 0)).toBe(100)
 })
 
+it('连续阻塞跨过多个恢复周期仍保持降档，主动跳帧后才恢复', () => {
+  const budget = ambientBudget(60, false)
+  for (let i = 1; i <= 100; i++) {
+    expect(budget(i * 70, 70, 70)).toBe(1000 / (i < 3 ? 30 : 15))
+  }
+  expect(budget(9000, 67, 16)).toBe(1000 / 15)
+  expect(budget(9600, 67, 16)).toBe(1000 / 30)
+  expect(budget(10200, 600, 600)).toBe(1000 / 30)
+  expect(budget(10800, 600, 600)).toBe(1000 / 30)
+  expect(budget(11400, 600, 600)).toBe(1000 / 15)
+})
+
 function audioGraph() {
   const measure = vi.fn((bins: Uint8Array) => bins.fill(255))
   const context = {

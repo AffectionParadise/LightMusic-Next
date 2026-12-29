@@ -98,6 +98,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       (motion === 'flow' || motion === 'audio' || (texture === 'fluid' && motion === 'tide'))
     const baseInterval = 1000 / Math.min(save || idle ? 12 : 60, settings.fps)
     let interval = link ? link.budget(0, 0) : baseInterval
+    let reportedBudget = 0
     const source =
       settings.source === 'solid' ? settings.color : settings.source === 'gradient' ? accent + base : url
     const { time, texture: tex } = phase.current
@@ -111,6 +112,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     let disposed = false,
       id = 0,
       last = 0,
+      lastTick = 0,
       quiet = false,
       started = 0,
       dirty = true,
@@ -136,7 +138,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     }
     function visibility() {
       cancelAnimationFrame(id)
-      id = last = 0
+      id = last = lastTick = 0
       if (!visible || document.hidden || asleep.current) {
         link?.reset()
         if (link) dirty = true
@@ -223,6 +225,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     function draw(now: number) {
       id = 0
       if (!art || !raw || preparing || asleep.current || !visible || document.hidden) return
+      const frameGap = lastTick ? now - lastTick : 0
+      lastTick = now
       // 与歌词扫光同帧提交，工作线程消息不直接提交。浏览器停止出帧时至多暂存一个结果，绘制前不启动新任务。
       const completed = ready
       if (completed) {
@@ -248,8 +252,14 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       y += (ty - y) * smoothing
       if (link) {
         const active = link.envelope.active
-        interval = link.budget(now, quiet ? 0 : delta)
-        link.sample(now, dt, audio, tuning, fallbackFrame.current!)
+        const budget = link.budget(now, quiet ? 0 : delta, frameGap)
+        if (budget !== reportedBudget) {
+          reportedBudget = budget
+          el.dataset.linkFps = String(Math.round(1000 / budget))
+        }
+        interval = budget
+        // 首次采到信号时没有上一帧时间。只推进一小步，避免误入静音探测再等 50 毫秒。
+        link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
         quiet = motion === 'audio' && !link.envelope.active
         if (active || link.envelope.active) meter?.(link.envelope.active ? link.envelope.bands : undefined)
         if (!tuning.linkAmount && !link.envelope.active) interval = baseInterval
@@ -363,6 +373,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     void prepare()
     return () => {
       disposed = true
+      delete el.dataset.linkFps
       link?.reset()
       current.current.meter?.()
       preparing?.abort()

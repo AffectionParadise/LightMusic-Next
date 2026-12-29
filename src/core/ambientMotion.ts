@@ -59,14 +59,20 @@ export function ambientBudget(fps: number, save: boolean) {
   const low = Math.max(normal, 1000 / 15)
   let misses = 0
   let reducedUntil = 0
-  return (now: number, elapsed: number) => {
-    const interval = now < reducedUntil ? low : normal
-    if (elapsed > interval * 1.7 && elapsed < 500) {
+  return (now: number, elapsed: number, frameGap = 0) => {
+    if (normal === low) return normal
+    // 降档后绘制间隔包含主动跳过的帧。用相邻回调区分限帧和持续阻塞，
+    // 否则每帧耗时 70 毫秒时会每隔 2.5 秒误升档，再立刻退回。
+    const interval = reducedUntil ? low : normal
+    if (elapsed > interval * 1.7 || (elapsed > 0 && frameGap > normal * 1.7)) {
       if (++misses >= 3) {
         reducedUntil = now + 2500
         misses = 0
       }
-    } else misses = Math.max(0, misses - 1)
-    return now < reducedUntil ? low : normal
+    } else {
+      misses = Math.max(0, misses - 1)
+      if (now >= reducedUntil && !misses) reducedUntil = 0
+    }
+    return reducedUntil ? low : normal
   }
 }
