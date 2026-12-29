@@ -225,7 +225,7 @@ export function FineTiming({ s, set, time, en }: Props & { time: number }) {
         </strong>
         <OffsetRuler en={en} value={value} change={edit}/>
         <div className="timing-fill" aria-hidden>
-          <span style={{ transform: 'scaleX(' + fraction + ')' }} />
+          <span style={{ width: fraction * 100 + '%' }} />
         </div>
       </div>
       <SettingExplanation pref="offset" title={title} en={en}>

@@ -140,12 +140,12 @@
 }
 .hist-undo > .hist-countdown {
   height: 2px;
+  width: 100%;
   background: var(--accent);
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  transform-origin: left;
   animation: hist-time 10s linear forwards;
 }
 .dialog.hist-create {

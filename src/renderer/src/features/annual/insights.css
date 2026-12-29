@@ -163,13 +163,12 @@
 }
 .story-segments strong {
   background: linear-gradient(to right, var(--tone), var(--hot));
-  transform-origin: left;
 }
 .year-story[data-still='false'] .story-segments strong {
   animation: insight-draw calc(2 * var(--disclosure-time)) var(--ease) calc(var(--i) * 45ms) both;
 }
 @keyframes insight-draw {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0 round 10px);
   }
 }

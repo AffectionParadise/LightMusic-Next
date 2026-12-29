@@ -51,9 +51,10 @@
 }
 .island-elapsed i {
   display: block;
+  width: 0;
   height: 100%;
   background: var(--accent);
-  transform-origin: left;
+  transition: width 85ms linear;
 }
 .island-levels {
   display: flex;

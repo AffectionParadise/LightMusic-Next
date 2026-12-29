@@ -141,7 +141,6 @@
   max-width: 25px;
   border-radius: 5px 5px 2px 2px;
   background: color-mix(in srgb, var(--ink) 34%, var(--paper));
-  transform-origin: bottom;
 }
 .annual-chart button[aria-pressed='true'] {
   font-weight: 700;

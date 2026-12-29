@@ -215,10 +215,7 @@
 }
 @keyframes story-progress {
   from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
+    clip-path: inset(0 100% 0 0 round 3px);
   }
 }
 @keyframes story-spin {

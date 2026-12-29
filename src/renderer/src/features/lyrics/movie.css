@@ -125,12 +125,13 @@
 }
 .movie-progress span {
   display: block;
+  width: 0;
   height: 100%;
   background: var(--accent);
-  transform-origin: left;
+  border-radius: inherit;
 }
 main:not(.reduce, .still-feedback) .movie-progress span {
-  transition: transform 100ms linear;
+  transition: width 100ms linear;
 }
 main:not(.reduce, .still-feedback) .movie-preview canvas {
   animation: movie-enter 0.18s ease-out;

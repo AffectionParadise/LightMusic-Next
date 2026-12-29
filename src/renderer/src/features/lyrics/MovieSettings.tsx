@@ -464,7 +464,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
               aria-valuemax={frames}
               aria-valuenow={task.done}
             >
-              <span style={{ transform: 'scaleX(' + progress + ')' }} />
+              <span style={{ width: progress * 100 + '%' }} />
             </div>
           )}
         </>

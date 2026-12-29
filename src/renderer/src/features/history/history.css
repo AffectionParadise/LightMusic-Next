@@ -81,8 +81,11 @@
   display: none;
 }
 @keyframes hist-time {
+  from {
+    width: 100%;
+  }
   to {
-    scale: 0 1;
+    width: 0;
   }
 }
 @keyframes hist-rise {

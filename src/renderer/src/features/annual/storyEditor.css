@@ -154,14 +154,12 @@
   height: 3px;
 }
 .story-steps button i {
-  width: 100%;
+  width: 0;
   display: block;
   height: 100%;
   background: var(--tone);
-  transform: scaleX(0);
-  transform-origin: left;
 }
 .story-steps .past i,
 .story-steps [aria-current] i {
-  transform: scaleX(1);
+  width: 100%;
 }

@@ -47,8 +47,8 @@
 }
 .sample-progress i {
   display: block;
+  width: 0;
   height: 100%;
-  transform-origin: left;
   border-radius: inherit;
 }
 .reduce .sample-wave i { scale: none !important; }

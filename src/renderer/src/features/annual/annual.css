@@ -121,7 +121,7 @@
 }
 @keyframes annual-rise {
   from {
-    transform: scaleY(0);
+    height: 0;
   }
 }
 .annual-history-rank {

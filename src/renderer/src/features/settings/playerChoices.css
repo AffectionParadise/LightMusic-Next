@@ -150,8 +150,8 @@
 }
 .timing-fill span {
   display: block;
+  width: 0;
   height: 100%;
-  transform-origin: left;
   background: var(--accent);
 }
 .choice-sample,

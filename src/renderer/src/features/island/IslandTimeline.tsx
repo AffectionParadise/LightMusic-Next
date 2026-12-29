@@ -100,7 +100,7 @@ export function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { s
           {live}
           {total > 0 && (
             <span className="island-elapsed" aria-hidden>
-              <i style={{ scale: Math.min(1, Math.max(0, time / total)) + ' 1' }} />
+              <i style={{ width: Math.min(1, Math.max(0, time / total)) * 100 + '%' }} />
             </span>
           )}
         </div>

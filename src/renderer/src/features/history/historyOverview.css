@@ -331,14 +331,13 @@
   border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 52%, transparent), var(--ink));
   transition: width 0.32s cubic-bezier(0.2, 0.75, 0.25, 1);
-  transform-origin: left;
 }
 .hist-page[data-reduce='false'] .hist-periods i {
   animation: hist-grow 0.38s cubic-bezier(0.22, 0.75, 0.25, 1) both;
 }
 @keyframes hist-grow {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0 round 3px);
   }
 }
 @container history (max-width:850px) {

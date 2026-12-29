@@ -51,7 +51,7 @@ function ThemeSample({ draft, en, preview }: { draft: Theme; en: boolean; previe
       </div>
       {preview && <div className="sample-progress">
         {timestamp(time)}
-        <span><i style={{ background:accent, transform:'scaleX(' + progress + ')' }} /></span>
+        <span><i style={{ background:accent, width: progress * 100 + '%' }} /></span>
         {duration(preview.total)}
       </div>}
       <div className="center">
