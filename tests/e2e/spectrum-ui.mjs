@@ -264,10 +264,14 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
 
 async function checkThumb(app, w) {
   const rail = w.locator('.progress input:visible').first()
+  // 播放进度的滑块仅在悬停、键盘聚焦或拖动时显示，先命中真实输入区再测绘制层。
+  await rail.hover()
   const clip = await rail.boundingBox()
   const frames = []
-  // 为真实原生滑块指定独有颜色以统计像素。
-  await rail.evaluate((el) => el.style.setProperty('--thumb-color', '#00ff00'))
+  // 播放控件会覆盖普通滑块配色。只标记像素颜色，保留原有尺寸、透明度和过渡。
+  const marker = await w.addStyleTag({
+    content: '.progress .seek-rail input::-webkit-slider-thumb { background-color: #00ff00 !important }'
+  })
   await w.waitForTimeout(210)
   for (let i = 0; i < 12; i++) {
     const image = await w.screenshot({ clip })
@@ -293,7 +297,8 @@ async function checkThumb(app, w) {
     frames.push(bounds)
     await w.waitForTimeout(37)
   }
-  await rail.evaluate((el) => el.style.removeProperty('--thumb-color'))
+  await marker.evaluate(el => el.remove())
+  await w.mouse.move(30, 32)
   const [x, diameter] = frames[0]
   assert.ok(diameter > 0 && frames.at(-1)[0] > x, 'Thumb should advance')
   assert.ok(
