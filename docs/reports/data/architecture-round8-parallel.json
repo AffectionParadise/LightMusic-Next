@@ -1,0 +1,24 @@
+{
+  "round": 8,
+  "environment": {
+    "platform": "Windows",
+    "node": "26.15.1",
+    "timezone": "America/New_York",
+    "captionTests": "未运行，机器没有 .NET 10 SDK 和 NuGet 包"
+  },
+  "suites": [
+    {"name":"全量1","files":398,"tests":5471,"passed":true,"durationMs":82970,"vp9Ms":824,"pcm480Ms":73,"switchMs":[119,37,32,26,41,35,31,25,33,40,46,32,23,24]},
+    {"name":"全量2","files":398,"tests":5471,"passed":true,"durationMs":80710,"vp9Ms":955,"pcm480Ms":89,"switchMs":[114,25,29,25,32,28,23,25,29,30,32,30,24,24]}
+  ],
+  "desktop": [
+    "appearance --components",
+    "desktop-toolbar",
+    "appearance --desktop",
+    "desktop-settings",
+    "window-hover",
+    "appearance --forms"
+  ],
+  "overlap": {"vp9": 1,"pcm480": 1,"switchAndDownload": 14,"peakCpuPercent":91.5,"minimumFreeMiB":38251},
+  "focusedTests": {"files":5,"tests":31,"passed":true},
+  "checks": ["check:comments","check:architecture","check:architecture -- --sizes","check:docs","lint","typecheck","build"]
+}
