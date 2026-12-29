@@ -476,8 +476,10 @@ node tests/e2e/appearance.mjs --lyrics
 
 ### 复跑命令与边界
 
+前两条探测命令记录当时的本地测量条件，所用脚本与音频未随仓库分发。最后一条单测命令可在仓库根目录独立运行。
+
 ```powershell
-$env:LIGHTMUSIC_TEST_TRACKS = 'C:\Users\30710\Desktop\周林枫 - 阿嬷 (DJEva版).mp3'
+$env:LIGHTMUSIC_TEST_TRACKS = Read-Host '请输入用于复测的本地音频完整路径'
 node tests/e2e/roll-probe.mjs patched2 ama/880x640/1.5/2/low/0/8
 node tests/e2e/roll-probe.mjs patched075 ama/880x640/1.5/0.75/low/0/8
 npm test -- tests/unit/slow-alignment.test.ts tests/unit/lyric-scroll-motion.test.ts tests/unit/normal-timing.test.ts

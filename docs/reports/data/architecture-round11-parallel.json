@@ -1,7 +1,7 @@
 {
   "round": 11,
   "date": "2026-12-29",
-  "workingTree": "E:/编程之路/Electron/我的项目/LightMusic-Next",
+  "workingTree": ".",
   "mode": "受控并发，两个独立副本各使用 --maxWorkers=2",
   "copies": [
     {
