@@ -1,4 +1,4 @@
-import { checkForumMaintenance } from './forum'
+import { checkForumMaintenance, forumAuthorCard } from './forum'
 import { validUserId } from '../../shared/user'
 import { load } from 'cheerio'
 import { metadata, type Results } from './catalogue'
@@ -102,6 +102,7 @@ export async function forumAuthor(
     : 'user-thread-' + id + '-' + page + '.htm'
   const html = await body('https://' + hosts[site] + '/' + path, signal)
   const $ = load(html)
+  forumAuthorCard(site, id, $)
   const songs = forumListings(site, html, undefined, 200)
   const next = $('a[href]')
     .toArray()
@@ -117,6 +118,6 @@ export async function forumAuthor(
     !songs.length &&
     !$('.singer-list-title,.threadlist,.user-info,.abc-songlist-item,.user-thread,.thread').length
   )
-    throw Error('restricted')
+    throw Error('schema')
   return { items: [], songs, more: next }
 }

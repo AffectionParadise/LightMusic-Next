@@ -3,7 +3,7 @@ import { userLink, validUserId } from '../../shared/user'
 import type { PlaylistInfo } from '../../shared/playlist'
 import type { Entity } from '../../shared/model'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
-import { checkForumMaintenance } from './forum'
+import { forumAuthorCard } from './forum'
 import { get, resultCount } from './catalogue'
 import { body, clean, field, obj } from '../media/remote'
 import { hkAuthor } from '../sources/hk/author'
@@ -151,21 +151,14 @@ export async function userInfo(
       works: $('.people-nav li a').eq(1).find('u').text()
     })
   }
+  const card = forumAuthorCard(source, id, $)
+  if (!card.length) throw Error('schema')
   if (source === 'HF' && id.startsWith('singer_')) {
-    if (!$('.singer-list-title,.singer-brief-container').length) {
-      checkForumMaintenance(source, $)
-      throw Error('schema')
-    }
     return profile({
       name: text('h1').replace(/\s*歌曲合集.*$/, ''),
       text: text('.singer-brief-container'),
       image: img('.singer-avatar img,img.singer-avatar')
     })
-  }
-  const card = $('.col-md-2.text-center,.user-info').first()
-  if (!card.length) {
-    checkForumMaintenance(source, $)
-    throw Error('restricted')
   }
   const image = card.find('img').first().attr('src')
   return profile({

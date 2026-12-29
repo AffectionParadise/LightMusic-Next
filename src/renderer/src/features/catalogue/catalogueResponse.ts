@@ -117,6 +117,8 @@ export function catalogueError(
     case 'certificate':
       return cn('来源证书验证失败，连接已停止', 'Source certificate validation failed')
     case 'restricted':
+      if (context?.target === 'GG' && context.kind === 'userId')
+        return cn('咕咕音乐限制查看此用户的资料和作品。', 'Access to this profile and its posts is restricted.')
       return context?.target === 'HK' && context.kind === 'mv'
         ? cn(
             '好看视频搜索受限，可粘贴公开视频链接或输入 vid: 加视频编号。',

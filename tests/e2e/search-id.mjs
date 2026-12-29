@@ -41,7 +41,8 @@ try {
       if (term === '4559') return { ...empty, artistMid: 'emptyArtist' }
       if (term === '333') return { ...empty, failed: [source] }
       if (term === '444') throw Error('catalog-missing')
-      if (term === '555') throw Error('catalog-restricted')
+      if (term === '555' || (source === 'GG' && kind === 'userId')) throw Error('catalog-restricted')
+      if (source === 'HF' && kind === 'userId') throw Error('catalog-hfMaintenance')
       const song = { id: source + term, source, name: '示例 ' + term, artist: '艺人', duration: 230, format: source }
       return {
         ...empty, songs: [song],
@@ -229,8 +230,36 @@ try {
     }
     await leave(value)
   }
-  assert.deepEqual(errors, [])
   console.log('PASS English, narrow viewport, reduced motion, missing and restricted IDs')
+
+  await choose('userId')
+  for (const [site, id, en, zh] of [
+    ['GG', '1', /profile and its posts is restricted/, /限制查看此用户的资料和作品/],
+    ['HF', 'singer_19', /under maintenance/, /正在维护/]
+  ]) {
+    await source.selectOption(site)
+    await submit(id)
+    await done.waitFor()
+    assert.match(await reason.innerText(), en)
+    assert.equal(await card.locator('bdi').textContent(), id)
+    const before = (await calls()).length
+    await card.locator('.primary').click()
+    await done.waitFor()
+    assert.match(await reason.innerText(), en)
+    const requests = (await calls()).slice(before)
+    assert.deepEqual(requests, [{ kind: 'userId', term: id, source: site, page: 1, retry: true }])
+    await leave(id)
+    await settings({ language: 'zh' })
+    await p.getByRole('group', { name: '音源搜索方式' }).waitFor()
+    await submit(id)
+    await done.waitFor()
+    assert.match(await reason.innerText(), zh)
+    await leave(id)
+    await settings({ language: 'en' })
+    await p.getByRole('group', { name: 'Source search modes' }).waitFor()
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS forum access and maintenance feedback, single retry and input restore')
 } finally {
   await app.close()
   profile.remove()

@@ -6,8 +6,25 @@ import JSON5 from 'json5'
 // HiFiTi 维护时所有路由都可能返回 HTTP 200，只匹配维护空页模板，避免误判帖子或歌词正文。
 export function checkForumMaintenance(site: string, $: ReturnType<typeof load>) {
   if (site === 'HF' && $('.card-body.text-center > h4.card-title').toArray().some((el) =>
-    /^(?:大版本|系统|网站)?维护升级中/.test($(el).text().trim())
+    !$(el).closest('.thread,.message,.comment').length &&
+    /^(?:(?:大版本|系统|网站)?维护升级中|网站维护中)/.test($(el).text().trim())
   )) throw Error('HF maintenance')
+}
+
+// 资料与作品分开请求，拒绝页也可能带侧栏推荐。解析列表前先核对站点提示，不能只凭缺少资料卡推断权限。
+export function forumAuthorCard(site: string, id: string, $: ReturnType<typeof load>) {
+  const singer = site === 'HF' && id.startsWith('singer_')
+  const card = $(singer ? '.singer-list-title,.singer-brief-container' : '.col-md-2.text-center,.user-info').first()
+  if (!card.length) checkForumMaintenance(site, $)
+  for (const el of $('.card-body > h4.card-title,main').toArray()) {
+    const heading = $(el)
+    if (heading.closest('.thread,.message,.comment').length || (heading.is('main') && heading.children().length))
+      continue
+    const text = heading.text().trim()
+    if ((!singer && /^你?无权查看他人资料[。！!]?$/.test(text)) || /^(请完成验证|access denied)/i.test(text))
+      throw Error('restricted')
+  }
+  return card
 }
 
 interface Player {
