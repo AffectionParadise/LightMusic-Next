@@ -28,6 +28,11 @@ function silence() {
 const ids = JSON.parse(readFileSync(new URL('../fixtures/folia-57.json', import.meta.url), 'utf8'))
 assert.equal(ids.length, 57)
 assert.equal(new Set(ids).size, 57)
+const long = {
+  kana: 'そらとやま'.repeat(12),
+  romanization: Array(12).fill('sora to yama').join(' '),
+  translation: '天空与高山'.repeat(12)
+}
 const ttml =
   '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div>' +
   '<p begin="1s" end="5s">' +
@@ -42,6 +47,11 @@ const ttml =
   '<span begin="7s" end="20s" tts:ruby="text">ま</span></span></span>' +
   '<span ttm:role="x-roman"><span begin="6s" end="7.5s">ya</span><span begin="7.5s" end="20s">ma</span></span>' +
   '<span ttm:role="x-translation"><span begin="6s" end="8s">高</span><span begin="8s" end="20s">山</span></span>' +
+  '</p><p begin="21s" end="23.5s">' +
+  '<span begin="21s" end="23.5s" tts:ruby="container"><span tts:ruby="base">空と山</span>' +
+  '<span tts:ruby="text">' + long.kana + '</span></span>' +
+  '<span ttm:role="x-roman">' + long.romanization + '</span>' +
+  '<span ttm:role="x-translation">' + long.translation + '</span>' +
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
@@ -64,9 +74,17 @@ function inspectStage({ id, time, moving, baseline }) {
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
+  // 代码编辑器等模组将原词封装在 Shadow DOM，宿主自身的 textContent 为空。
+  const content = Array.from(stage.querySelectorAll('canvas,svg,iframe,img,span,div'))
+  for (const host of content) {
+    if (host.shadowRoot && !host.closest('[inert]'))
+      content.push(...host.shadowRoot.querySelectorAll('canvas,svg,iframe,img,span,div'))
+  }
   if (
-    !Array.from(stage.querySelectorAll('div,canvas,svg,span,iframe,img')).some((n) => {
+    !content.some((n) => {
       if (n.closest('[inert]') || !visible(n)) return false
+      if (n.matches('div,span') && !n.textContent?.trim() && getComputedStyle(n).backgroundImage === 'none')
+        return false
       const b = n.getBoundingClientRect()
       return (
         b.width > 0 &&
@@ -174,6 +192,37 @@ function inspectStage({ id, time, moving, baseline }) {
     bottom: Math.max(...positions.map((b) => b.bottom)) / innerHeight
   }
   return { rendered, time: moving ? shownTime : time, shownTime, progress, bounds }
+}
+
+// 长句专门检查软换行后首尾是否仍可见。逐个读取文字片段，避免只看外层容器。
+function inspectLong({ expected, id }) {
+  const panel = document.querySelector('.lm-captions')
+  if (panel?.dataset.mode !== id || panel.dataset.original !== '空と山') return { error: '长句未切换' }
+  const rects = []
+  const lines = {}
+  for (const [key, text] of Object.entries(expected)) {
+    const row = panel.querySelector('[data-companion="' + key + '"]')
+    if (!row?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || row.textContent !== text)
+      return { error: '长句缺失 ' + key + ' ' + row?.textContent?.length }
+    const range = document.createRange()
+    range.selectNodeContents(row)
+    const parts = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
+    if (!parts.length || parts.some((r) => r.top < -1 || r.bottom > innerHeight + 1 ||
+      r.left < -1 || r.right > innerWidth + 1)) return { error: '长句被裁切 ' + key }
+    if (rects.length && Math.min(...parts.map((b) => b.top)) < Math.max(...rects.map((b) => b.bottom)) - 2)
+      return { error: '长句叠行 ' + key }
+    lines[key] = new Set(parts.map((b) => Math.round(b.top))).size
+    rects.push(...parts)
+  }
+  return {
+    lines,
+    bounds: {
+      left: Math.min(...rects.map((b) => b.left)) / innerWidth,
+      right: Math.max(...rects.map((b) => b.right)) / innerWidth,
+      top: Math.min(...rects.map((b) => b.top)) / innerHeight,
+      bottom: Math.max(...rects.map((b) => b.bottom)) / innerHeight
+    }
+  }
 }
 
 function inspectHost(frame, bounds) {
@@ -322,6 +371,7 @@ try {
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
   if (process.platform === 'linux') {
     assert.equal(platform.ozone, desktop)
+    assert.equal((await read()).softwareGraphics, true, 'SwiftShader 应使用软件渲染预算')
     if (desktop === 'wayland') assert.ok(!platform.display && platform.wayland)
   }
   const frame = w.locator('main > iframe.folia[data-stage-state=ready]')
@@ -345,11 +395,31 @@ try {
       await pause()
       await send({ type: 'settings', patch: { style: id } })
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
-      await frame.waitFor({ state: 'visible' })
-      await w
-        .frameLocator('main > iframe.folia[data-stage-state=ready]')
-        .locator('#stage[data-mode="' + id + '"]:not(:has([data-folia-initializing]:not([inert] *)))')
-        .waitFor({ state: 'visible', timeout: 7500 })
+      const started = Date.now()
+      // 目标模式会先撤销旧舞台的 ready。每次读取当前文档，以免一直等待已卸载的 iframe。
+      for (;;) {
+        const handle = await frame.elementHandle({ timeout: 16500 })
+        try {
+          const host = await handle.contentFrame()
+          if (host) {
+            const ready = await host.evaluate(() => {
+              const stage = document.querySelector('#stage')
+              return {
+                mode: stage?.dataset.mode,
+                pending: !!stage?.querySelector('[data-folia-initializing]:not([inert] *)'),
+                content: !!stage?.childElementCount
+              }
+            })
+            row.rendered = ready.mode ?? ''
+            if (ready.mode === id && !ready.pending && ready.content) break
+          }
+        } finally {
+          await handle.dispose()
+        }
+        if (Date.now() - started >= 16500) throw Error('目标舞台未就绪，当前实际模式 ' + row.rendered)
+        await w.waitForTimeout(70)
+      }
+      row.readyMs = Date.now() - started
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false) => {
         const deadline = Date.now() + (row.samples.length ? 2000 : 6500)
@@ -425,12 +495,34 @@ try {
           time
         )
         await probe(time)
+        if (process.env.FOLIA_LOCAL_SAMPLES === '1' && time === 4.5) {
+          await w.screenshot({ path: join(output, 'folia-' + String(report.rows.length + 1) + '.png') })
+        }
       }
       phase = '恢复播放'
       await send({ type: 'toggle' })
       await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 7.3)
       await probe(7, true)
       await pause()
+      phase = '长句换行'
+      await send({ type: 'seek', time: 22, session })
+      await w.waitForFunction(() => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - 22) < 0.02)
+      const handle = await frame.elementHandle({ timeout: 4000 })
+      try {
+        const host = await handle.contentFrame()
+        const deadline = Date.now() + 3500
+        do {
+          row.long = await host.evaluate(inspectLong, { expected: long, id })
+          if (!row.long.error) row.long.error = await handle.evaluate(inspectHost, row.long.bounds)
+          if (!row.long.error) break
+          await w.waitForTimeout(70)
+        } while (Date.now() < deadline)
+        if (row.long.error) throw Error(row.long.error)
+        if (process.env.FOLIA_LOCAL_SAMPLES === '1' && id === 'tune')
+          await w.screenshot({ path: join(output, 'folia-long.png') })
+      } finally {
+        await handle.dispose()
+      }
       if (errors.length) throw Error(errors.join(' / '))
       row.status = 'pass'
     } catch (error) {

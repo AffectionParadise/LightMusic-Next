@@ -12,7 +12,6 @@
   color: #fff;
   font-size: clamp(12px, calc(clamp(16px, min(2.45vw, 3.45vh), 38px) * var(--caption-scale)), 64px);
   line-height: 1.36;
-  text-shadow: 0 1px 4px #0009, 0 0 14px #0006;
 }
 .lm-captions > div {
   flex: 0 1 auto;
@@ -26,8 +25,12 @@
   white-space: pre-wrap;
   text-wrap: balance;
 }
+/* 背景裁字上叠加文字阴影会把已唱部分涂灰。透明底时只给整行外轮廓投影。 */
+.lm-captions:not([data-shade]) > div {
+  filter: drop-shadow(0 1px 2px #000c) drop-shadow(0 0 5px #0008);
+}
 .lm-captions[data-shade] > div {
-  background: rgb(12 15 23 / 63%);
+  background: rgb(12 15 23 / 70%);
   box-shadow: inset 0 1px 0 #ffffff12;
 }
 .lm-captions [data-companion="kana"] { font-size: 0.79em; letter-spacing: 0.055em }
@@ -38,6 +41,7 @@
   background: linear-gradient(to right, #fff var(--progress), #ffffff91 var(--progress));
   background-clip: text;
   color: transparent;
+  text-shadow: none;
 }
 .lm-captions [dir="auto"]:dir(rtl) [data-syllable] {
   background-image: linear-gradient(to left, #fff var(--progress), #ffffff91 var(--progress));

@@ -30,14 +30,27 @@ jobs:
       - name: Install Linux desktop
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 openbox weston libgtk-3-0 libnss3 libasound2 libgbm1 libgl1-mesa-dri fonts-noto-cjk
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
+          sudo apt-get "${options[@]}" update -qq
+          sudo apt-get "${options[@]}" install -y --no-install-recommends xvfb xauth dbus-x11 openbox weston libgtk-3-0 libnss3 libasound2 libgbm1 libgl1-mesa-dri fonts-noto-cjk
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Prepare Electron
         run: node scripts/runtime.mjs
       - name: Build full player
-        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee "$RUNNER_TEMP/folia-build.log" || {
+            node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const log = readFileSync(process.env.RUNNER_TEMP + '/folia-build.log', 'utf8')
+          const errors = log.split(/\r?\n/).filter(line => /fatal error|heap limit|error:|failed to|aborted|killed/i.test(line))
+          console.log('::error title=Folia build::' + (errors.at(0) || 'Full build failed').slice(0, 320).replaceAll('%', '%25'))
+          NODE
+            exit 1
+          }
       - name: Verify synchronized lyrics in the player
         id: player
         run: bash tests/helpers/folia-companion-desktop.sh ${{ matrix.desktop }}
@@ -48,6 +61,7 @@ jobs:
           import { readFileSync } from 'node:fs'
           const report = JSON.parse(readFileSync('.scratch/runs/folia-companions.json', 'utf8'))
           const rows = report.rows ?? report.results
+          if (report.error) console.log('::warning title=Player::' + report.error.replaceAll('%', '%25'))
           function notice(title, value) {
             const text = JSON.stringify(value).replaceAll('%', '%25')
             console.log('::notice title=Folia ${{ matrix.desktop }} ' + title + '::' + text)

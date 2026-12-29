@@ -11,7 +11,6 @@ import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCinemaRoom } from '../../audio/cinemaRoom'
-import { useSoftwareMix } from '../../lib/useSoftwareMix'
 import { captionContent, stageDecoration, stageTimeline } from '../../../../core/foliaCaptions'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
 import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
@@ -129,7 +128,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [port, relayActivity, wallpaper])
   const { lyrics: still, fps, feedback, reduce } = useMotion(p)
   // Chromium 软件合成与 MNN 共用 CPU。仅混音器活动时限制舞台，不改变音频时钟或已存画质配置。
-  const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
+  // 软光栅化时双画布转场会堵塞音频时钟消息。字幕仍按窗口分辨率绘制。
+  const limitStage = s.softwareGraphics && !wallpaper && !studio && !preview
   const song = active(s)
   const autoTheme=p.foliaAiAutoTheme && p.songThemeMode!=='custom'
   const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
@@ -158,7 +158,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, autoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
-  const animateStyleSwitch = !preview && !studio && !reduce && !feedback && !still && !p.powerSave
+  const animateStyleSwitch = !limitStage && !preview && !studio && !reduce && !feedback && !still && !p.powerSave
   const overlap = useMemo(() => overlapTarget(s, animateStyleSwitch && !wallpaper), [s, animateStyleSwitch, wallpaper])
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
@@ -396,9 +396,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             stageReady.current = false
             setStageState('loading')
             window.clearTimeout(watchdog.current)
+            // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, 5000)
+            }, limitStage ? 15000 : 10000)
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)
@@ -416,7 +417,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         setPort(port1)
         watchdog.current = window.setTimeout(() => {
           if (!stageReady.current) retryStage(port1, 'timeout')
-        }, 5000)
+        }, limitStage ? 15000 : 10000)
       }}
     />
   )
