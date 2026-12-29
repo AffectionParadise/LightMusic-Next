@@ -1,6 +1,7 @@
 import { useLinkLimit, useMotion } from '../lib/useMotion'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { ambientFrameDue } from '../../../core/ambientMotion'
 import { linkedPicture, type Scene } from '../../../shared/appearance'
 import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
@@ -58,6 +59,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const linked = !reduce && amplitude[scene] > 0 && p.strength > 0 && linkedPicture(p)
   const token = linked ? s.session : -1
+  const link = useMemo(() => linked ? ambientLink(-1, p.fps, save) : undefined, [linked, p.fps, save, scene])
   const playing = s.playing || (preview && !linkedPicture(p))
   const lyricPlayer = scene === 'player' && s.prefs.style === 'normal' && !preview && !track?.video
   // 调整响应与强度时沿用当前包络、纹理和工作线程。
@@ -66,12 +68,14 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
   const current = useRef({ playing, audio: s.playing, tuning: p, meter })
   const fallbackFrame = useRef<ReturnType<typeof clockEnergy> | undefined>(undefined)
   fallbackFrame.current ??= clockEnergy()
-  useEffect(() => {
+  useLayoutEffect(() => () => link?.reset(), [link])
+  useLayoutEffect(() => {
+    link?.setSession(token)
     asleep.current = suspended
     current.current = { playing, audio: s.playing, tuning: p, meter }
     wake.current()
-  }, [playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter])
-  useEffect(() => {
+  }, [link, token, playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter])
+  useLayoutEffect(() => {
     if (linked) {
       fallbackFrame.current!.update(
         s.playing && !suspended ? bins : undefined,
@@ -89,7 +93,6 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       textRGB = rgb(fg)
     const intensity = reduce ? 0 : (amplitude[scene] * settings.strength) / 100
     const dynamic = intensity > 0 && motion !== 'still' && (motion !== 'audio' || linked)
-    const link = linked ? ambientLink(token, settings.fps, save) : undefined
     let lights: ReturnType<typeof ambientLights> | undefined
     const responsive = dynamic && motion === 'parallax'
     const animateTexture =
@@ -133,7 +136,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       ? settling ? Math.min(200, settings.fade) : 0
       : preview ? 0 : settings.fade
     function queue() {
-      if (!disposed && !preparing && !frames?.busy && !asleep.current && visible && !document.hidden && art && !id)
+      if (frames?.busy && (!link || dirty)) return
+      if (!disposed && !preparing && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
     }
     function visibility() {
@@ -229,17 +233,25 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       lastTick = now
       // 与歌词扫光同帧提交，工作线程消息不直接提交。浏览器停止出帧时至多暂存一个结果，绘制前不启动新任务。
       const completed = ready
-      if (completed) {
+      if (completed && (!link || dirty)) {
         out.putImageData(completed, 0, 0)
         ready = undefined
         if (!present(now, true)) {
           last = 0
           return
         }
+        if (link) {
+          queue()
+          return
+        }
       }
-      if (last && now - last < interval - 0.5) {
+      if (link ? !ambientFrameDue(now, last, interval) : last && now - last < interval - 0.5) {
         queue()
         return
+      }
+      if (ready) {
+        out.putImageData(ready, 0, 0)
+        ready = undefined
       }
       const delta = last ? now - last : 0
       const dt = Math.min(0.12, delta / 1000)
@@ -250,6 +262,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       speed += (targetSpeed - speed) * smoothing
       x += (tx - x) * smoothing
       y += (ty - y) * smoothing
+      let bass = false
       if (link) {
         const active = link.envelope.active
         const budget = link.budget(now, quiet ? 0 : delta, frameGap)
@@ -259,7 +272,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         }
         interval = budget
         // 首次采到信号时没有上一帧时间。只推进一小步，避免误入静音探测再等 50 毫秒。
-        link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
+        bass = link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
         quiet = motion === 'audio' && !link.envelope.active
         if (active || link.envelope.active) meter?.(link.envelope.active ? link.envelope.bands : undefined)
         if (!tuning.linkAmount && !link.envelope.active) interval = baseInterval
@@ -275,7 +288,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       const step =
         ((dt * speed * settings.speed) / 100) *
         amplitude[scene] *
-        (motion === 'audio' ? follow : 1 + (motion === 'flow' ? 0.55 * follow : 0))
+        (motion === 'audio' ? (bass ? follow : 0) : 1 + (motion === 'flow' ? 0.55 * follow : 0))
       if (dynamic) {
         elapsed += step
         textureTime += (step * settings.strength) / 100
@@ -286,19 +299,23 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       if (refresh && !prepared) {
         const t = animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0
         if (frames) {
-          // 新纹理就绪前保留上一张完整画布。尺寸或歌曲变化时关闭工作线程并丢弃旧响应。
+          // 首张完整纹理就绪后，光效可独立合成。工作线程只接受一份在途任务，
+          // 后续结果在下次联动提交时消费，不跟着工作线程的消息节奏抖动。
           frames.paint(t, image => {
             if (!image) frames = undefined
             if (!image || asleep.current || !visible || document.hidden) dirty = true
             else ready = image
+            cancelAnimationFrame(id)
+            id = 0
             queue()
           })
-          return
+          if (!link || dirty) return
+        } else {
+          render(raw, art, settings, t)
+          filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
         }
-        render(raw, art, settings, t)
-        filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
       }
-      if (completed || present(now, refresh)) queue()
+      if ((!link && completed) || present(now, refresh)) queue()
       else last = 0
     }
     function present(now: number, refresh: boolean) {
@@ -374,7 +391,6 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     return () => {
       disposed = true
       delete el.dataset.linkFps
-      link?.reset()
       current.current.meter?.()
       preparing?.abort()
       frames?.close()
@@ -385,7 +401,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, token, linked])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, link, linked])
   return (
     <canvas
       className="ambient"

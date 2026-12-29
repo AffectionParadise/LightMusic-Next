@@ -53,6 +53,14 @@ export function ambientEnvelope() {
   }
 }
 
+// 同一窗口的画布按 rAF 的公共时间戳选帧，避免两个挂载时刻不同的消费者长期错开 FFT。
+// 跳过已经错过的时隙，迟到的绘制与下一次提交之间至少留出半帧左右的间隔。
+export function ambientFrameDue(now: number, last: number, interval: number) {
+  if (!last) return true
+  if (now - last < interval * 0.45) return false
+  return Math.floor((now + 0.5) / interval) > Math.floor((last + 0.5) / interval)
+}
+
 // 观察连续超出帧预算的情况，避免单次切歌引发降档，恢复前留出迟滞时间。
 export function ambientBudget(fps: number, save: boolean) {
   const normal = 1000 / Math.min(save ? 12 : 30, fps)

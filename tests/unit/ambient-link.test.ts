@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { ambientBudget, ambientEnvelope } from '../../src/core/ambientMotion'
+import { ambientBudget, ambientEnvelope, ambientFrameDue } from '../../src/core/ambientMotion'
 import { readEnergy, silence } from '../../src/core/spectrumEnergy'
 import { attachSpectrum, shareSpectrum } from '../../src/renderer/src/audio/spectrumBus'
 import { ambientLink, clockEnergy } from '../../src/renderer/src/lib/ambientLink'
@@ -130,6 +130,56 @@ function audioGraph() {
   const source = { context, connect: vi.fn(), disconnect: vi.fn() }
   return { source, context, measure, graph: source as unknown as AnalyserNode }
 }
+
+it.each([[60, 24], [144, 30], [120, 15], [90, 12]])('在 %i Hz 下同屏画布按相同的 %i 帧时隙采样', (hz, fps) => {
+  const collect = (from: number) => {
+    const times = []
+    let last = 0
+    for (let i = from; i < 5 * hz; i++) {
+      const now = i * 1000 / hz
+      if (!ambientFrameDue(now, last, 1000 / fps)) continue
+      if (i >= hz) times.push(i)
+      last = now
+    }
+    return times
+  }
+  const page = collect(1)
+  expect(page).toHaveLength(fps * 4)
+  expect(collect(7)).toEqual(page)
+  expect(ambientFrameDue(1001, 999, 1000 / fps)).toBe(false)
+})
+
+it('等待音频图时不拖延新图接入，换歌释放旧订阅并延续光效', () => {
+  const link = ambientLink(1, 30, false)
+  const fallback = clockEnergy()
+  link.sample(1, 1 / 30, true, full, fallback)
+  const { graph, source, measure } = audioGraph()
+  let token = 1
+  const detach = attachSpectrum(graph, t => t === token)
+  try {
+    for (let n = 1; n <= 8; n++) link.sample(33 * n, 1 / 30, true, full, fallback)
+    expect(measure).toHaveBeenCalledTimes(8)
+    const before = link.envelope.motion
+    expect(before).toBeGreaterThan(0)
+    link.setSession(2)
+    link.setSession(2)
+    expect(source.disconnect).toHaveBeenCalledTimes(1)
+    expect(link.sample(300, 1 / 30, true, full, fallback)).toBe(false)
+    expect(measure).toHaveBeenCalledTimes(8)
+    expect(link.envelope.motion).toBeGreaterThan(before * 0.8)
+    token = 2
+    expect(link.sample(333, 1 / 30, true, full, fallback)).toBe(true)
+    expect(measure).toHaveBeenCalledTimes(9)
+    measure.mockImplementation((bins: Uint8Array) => bins.fill(0))
+    expect(link.sample(366, 1 / 30, true, full, fallback)).toBe(false)
+    expect(link.envelope.active).toBe(true)
+    expect(link.sample(400, 1 / 30, false, full, fallback)).toBe(false)
+  } finally {
+    link.reset()
+    detach()
+  }
+  expect(source.disconnect).toHaveBeenCalledTimes(2)
+})
 
 it('shares one read per frame with the bars and releases only the last consumer', () => {
   const { graph, measure, source, context } = audioGraph()

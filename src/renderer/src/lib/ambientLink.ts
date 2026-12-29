@@ -32,15 +32,19 @@ export function ambientLink(session: number, fps: number, save: boolean) {
   const envelope = ambientEnvelope()
   const budget = ambientBudget(fps, save)
   let subscription: ReturnType<typeof shareSpectrum>
-  let retry = 0
   function release() {
     subscription?.close()
     subscription = undefined
-    retry = 0
   }
   return {
     envelope,
     budget,
+    setSession(next: number) {
+      if (session === next) return
+      // 旧会话不再提供数据，保留当前光照和缩放，让包络平滑趋向新信号。
+      release()
+      session = next
+    },
     reset() {
       release()
       envelope.reset()
@@ -55,15 +59,14 @@ export function ambientLink(session: number, fps: number, save: boolean) {
       let input: Readonly<SpectrumEnergy> | undefined
       if (playing && tuning.linkAmount > 0) {
         if (subscription && !subscription.current()) release()
-        if (!subscription && now >= retry) {
-          // 图重建或设备不可用时退回时钟，避免每一帧重试创建分析节点。
-          retry = now + 500
-          subscription = shareSpectrum(session)
-        }
+        // 失败退避由频谱总线按音频图管理。新图就绪后下一次采样即可接入。
+        subscription ??= shareSpectrum(session)
         if (subscription) input = subscription.energy(now)
         else input = fallback.sample(now)
       } else if (subscription) release()
       envelope.advance(input, dt, tuning)
+      // 包络的余量只用于缩放和边光的退场，静音、定位和暂停时不能继续推进纹理。
+      return (input?.bass ?? 0) > 0
     }
   }
 }
