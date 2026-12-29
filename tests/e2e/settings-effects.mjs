@@ -1066,6 +1066,39 @@ async function placement({ id, other, w, el, read, send, set }) {
   }
 }
 
+async function checkExportPulse(app, w, session, beats) {
+  // 从迷你播放器的导出入口进设置。只挂起文件选择，导出状态及舞台消息沿用真实通道。
+  await app.evaluate(({ BrowserWindow, dialog }) => {
+    const main = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes('index.html'))
+    const original = dialog.showSaveDialog
+    // 舞台可能先回报导出状态。提前保留取消结果，直到导出收到它之后再恢复文件选择器。
+    const choice = Promise.withResolvers()
+    dialog.showSaveDialog = () => choice.promise
+    globalThis.finishPulseDialog = (restore = false) => {
+      choice.resolve({ canceled: true })
+      if (!restore) return
+      dialog.showSaveDialog = original
+      delete globalThis.finishPulseDialog
+    }
+    main.webContents.send('track-tool', 'settings:lyrics:movie')
+  })
+  try {
+    const panel = w.locator('.lyric-movie')
+    await panel.getByRole('button', { name: '导出透明视频', exact: true }).click()
+    await w.waitForFunction(() => window.probe.exporting && !window.probe.analysis)
+    await app.evaluate(() => globalThis.finishPulseDialog())
+    await panel.locator('.movie-actions [role=status]').filter({ hasText: '已取消' }).waitFor()
+    await w.waitForFunction(() => !window.probe.exporting && !!window.probe.analysis)
+    const restored = await w.evaluate(() => ({ session: window.probe.session, beats: window.probe.analysis }))
+    assert.deepEqual(restored, { session, beats })
+    await w.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    console.log('PASS stage released analysis during export and restored the current session after cancellation')
+  } finally {
+    await app.evaluate(() => globalThis.finishPulseDialog?.(true))
+  }
+}
+
 async function pulse({ app, set, send, read, w, id, other, el, path }) {
   // 仅为现有 AutoMix 会话补足缺失的模型输出。
   const beats = { beatTimes: [0.5, 1, 1.5, 2], downbeats: [0.5] }
@@ -1118,6 +1151,7 @@ async function pulse({ app, set, send, read, w, id, other, el, path }) {
     await set({ reduce: false })
     await w.waitForFunction(() => !window.probe.staticMode && !!window.probe.analysis)
     assert.deepEqual(await w.evaluate(() => window.probe.analysis), beats)
+    await checkExportPulse(app, w, (await read()).session, beats)
     await set({ foliaBeatPulse: false })
     await w.waitForFunction(() => !window.probe.analysis)
   } finally {
