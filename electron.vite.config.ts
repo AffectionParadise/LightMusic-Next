@@ -5,8 +5,11 @@ import { randomBytes } from 'node:crypto'
 const nonce = randomBytes(20).toString('base64')
 export default defineConfig({
   main: {
-    // 随应用编译已有 HTML 解析库的浏览器版，插件工作线程不接触 Node 或宿主 DOM。
     define: {
+      // 未分发 ws 的两个可选原生扩展。构建时排除探测，避免热更新将缺失模块提升为启动异常。
+      'process.env.WS_NO_BUFFER_UTIL': 'true',
+      'process.env.WS_NO_UTF_8_VALIDATE': 'true',
+      // 随应用编译已有 HTML 解析库的浏览器版，插件工作线程不接触 Node 或宿主 DOM。
       LX_HTML_PARSER: JSON.stringify(buildSync({
         stdin: { contents: "import { load } from 'cheerio/slim'; globalThis.cheerio = { load }", resolveDir: process.cwd() },
         platform: 'browser', bundle: true, minify: true, write: false
