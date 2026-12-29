@@ -13,6 +13,7 @@ import { handwriting } from './handwriting'
 import { ClearField } from '../../ui/Inputs'
 import { ColorPicker } from '../../ui/ColorPicker'
 import { useLayerClosing } from '../../ui/Popups'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { watchReaderCover } from './readerCover'
 import { SongTiming, useTimingDraft } from './SongTiming'
 import './studio.css'
@@ -23,6 +24,7 @@ export function EffectStudio(props: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const style = catalog.styles.find((item) => item.id === mode)
   const name = mode === 'normal' ? cn('普通歌词参数', 'Normal lyrics') : en ? style?.en : style?.zh
+  const nameHint = useOverflowHint(name || '')
   const p = s.prefs
   const motion = useMotion(p)
   const timing = useTimingDraft(s, mode === 'normal')
@@ -50,6 +52,8 @@ export function EffectStudio(props: Props) {
   const [hit, locate] = useState({ index: 0, count: 0 })
   const finder = () => {
     const field = workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
+    // 缩放或回看预览后查找框可能仍有焦点，再次按快捷键不会触发焦点进入事件。
+    field?.closest('.fx-parameters')?.scrollIntoView({ block: 'nearest' })
     if (field && !field.offsetWidth) {
       timing.show(false)
       requestAnimationFrame(() => field.select())
@@ -149,7 +153,7 @@ export function EffectStudio(props: Props) {
         setKeywords(data.keywords)
       if (data?.ready) setReady(true)
       if (data?.focusFinder) finder()?.select()
-      if (mode === 'normal' && typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
+      if (typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
       if (Number.isSafeInteger(data?.matchIndex) && Number.isSafeInteger(data?.matchCount))
         locate({ index: data.matchIndex, count: data.matchCount })
       if (data?.failed) fail(true)
@@ -234,6 +238,12 @@ export function EffectStudio(props: Props) {
       port1.close()
     }
   }
+  const status = error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
+    : saving ? cn('正在保存参数…', 'Saving settings…')
+    : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
+    : mode === 'normal' ? cn('预览不影响播放，保存后生效。', 'Preview only. Save to apply changes.')
+    : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')
+  const statusHint = useOverflowHint(status)
   return (
     <div className="fx-workspace" ref={workspace} data-mode={mode} onKeyDown={(event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
@@ -255,11 +265,12 @@ export function EffectStudio(props: Props) {
           autoFocus
           onClick={back}
           aria-label={cn('返回歌词样式', 'Back to styles')}
+          data-tip={cn('返回歌词样式', 'Back to styles')}
         >
           <Icon name="back" size={18} />
           <span>{cn('歌词样式', 'Lyric styles')}</span>
         </button>
-        <h2 data-tip={name}>{name}</h2>
+        <h2 ref={nameHint}>{name}</h2>
         <span className="fx-family">{mode === 'normal' ? 'LightMusic' : mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
         <button
           className="fx-reset"
@@ -302,7 +313,7 @@ export function EffectStudio(props: Props) {
           key={mode} />
         <div className="fx-parameters" onFocusCapture={event => {
           // 矮窗口一次放不下预览和参数。聚焦查找或面板时让出整个可编辑区。
-          if (mode === 'normal') event.currentTarget.scrollIntoView({ block: 'nearest' })
+          event.currentTarget.scrollIntoView({ block: 'nearest' })
         }}>
           <div className="fx-finder">
             <ClearField searchIcon="search" disabled={!ready || error}
@@ -324,14 +335,12 @@ export function EffectStudio(props: Props) {
               {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
             </button>
             <SongTiming draft={timing} en={en} disabled={!ready || error || saving} />
-            {mode === 'normal' && (
-              <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
-                aria-label={cn('回到参数顶部', 'Back to top of controls')}
-                data-tip={cn('回到参数顶部', 'Back to top of controls')}
-                onClick={() => channel.current?.postMessage({ returnToTop: true })}>
-                <Icon name="backToTop" size={17} />
-              </button>
-            )}
+            <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
+              aria-label={cn('回到参数顶部', 'Back to top of controls')}
+              data-tip={cn('回到参数顶部', 'Back to top of controls')}
+              onClick={() => channel.current?.postMessage({ returnToTop: true })}>
+              <Icon name="backToTop" size={17} />
+            </button>
           </div>
           <iframe
             ref={parameters}
@@ -346,15 +355,9 @@ export function EffectStudio(props: Props) {
         </div>
       </div>
       <div className="fx-actions" aria-busy={saving} data-save={saveState}>
-        <small role="status" data-optional={(mode === 'normal' && !error && saveState === 'idle') || undefined}>
+        <small role="status" ref={statusHint} data-optional={(!error && saveState === 'idle') || undefined}>
           {saving ? <BusyIcon /> : <Info size={15} aria-hidden />}
-          <span>
-            {error ? cn('无法读取参数，请重新加载。', 'Could not load settings. Reopen this effect.')
-              : saving ? cn('正在保存参数…', 'Saving settings…')
-              : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
-              : mode === 'normal' ? cn('预览不影响播放，保存后生效。', 'Preview only. Save to apply changes.')
-              : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')}
-          </span>
+          <span>{status}</span>
         </small>
         {p.style !== mode && (
           <button className="pill" disabled={!ready || error || saving} onClick={() => void save(false)}>

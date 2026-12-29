@@ -58,6 +58,13 @@
 .lm-inspector section:has(h3) > div:has(> h3) {
   padding-inline: 2px;
   margin-bottom: 9px;
+  /* 标题和预设组各自保持完整，窄到不能并排时整组换行。 */
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.lm-inspector section > div:has(> h3) > span {
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 .lm-advanced {
   margin: 20px 2px 9px;
@@ -211,6 +218,31 @@
 .lm-inspector :is(.st-row, [data-folium-kind]) select {
   width: 100%;
 }
+/* 内嵌页的宽度独立于播放器，长选项按可用宽度换行，给下拉箭头留出原有间距。 */
+.lm-inspector [data-folium-kind] select:not([multiple]) {
+  height: auto;
+  min-height: 34px;
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* 极矮的参数帧放不下锚点两侧的菜单，借用帧内整行空间，保留选项滚动和键盘选择。 */
+@media (max-height: 190px) and (forced-colors: none) {
+  .lm-inspector select:not([multiple])::picker(select) {
+    position-area: none;
+    position-try-fallbacks: none;
+    inset: 0;
+    margin: auto;
+    width: calc(100% - 12px);
+    min-width: 0;
+    max-width: 420px;
+    max-height: calc(100% - 4px);
+    padding-block: 2px;
+  }
+  .lm-inspector select:not([multiple]) option {
+    padding-block: 4px;
+  }
+}
 .lm-inspector [data-folium-kind] > .grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -315,6 +347,12 @@
   mask-position: center;
   mask-repeat: no-repeat;
   mask-size: contain;
+}
+@media (forced-colors: active) {
+  .lm-inspector .field-clear .control-icon {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 .lm-tune-words input {
   width: 100%;

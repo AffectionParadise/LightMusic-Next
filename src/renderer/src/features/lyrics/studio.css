@@ -141,34 +141,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* 固定标题和操作区。窄窗只在中间切换预览与参数，避免外层回顶按钮覆盖内嵌编辑器。 */
+.fx-toolbar,
+.fx-actions {
+  flex: none;
+}
+.fx-toolbar h2:focus-visible,
+.fx-sample > span:focus-visible,
+.fx-actions small:focus-visible {
+  outline-offset: -2px;
+}
 @media (max-width: 670px) {
-  /* 高缩放时保留完整预览和可用控件区，工具栏与操作换行时允许弹窗主体滚动。 */
-  .style-adjust .dialog > .body:has(.fx-workspace) {
-    overflow-y: auto;
-  }
-  .fx-workspace {
-    min-block-size: min-content;
-  }
-  .fx-workspace .fx-columns {
-    min-block-size: 22rem;
-  }
   .fx-columns {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 37% minmax(0, 1fr);
+    grid-template-rows: max(148px, 36%) minmax(min(100%, 182px), 1fr);
     gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .fx-audition {
-    position: relative;
     margin-right: 8px;
   }
   .fx-sample {
-    position: absolute;
-    bottom: 8px;
-    left: 8px;
-    padding: 0;
-    border: none;
+    padding: 3px 8px;
+    gap: 6px;
   }
-  .fx-sample > :not(button),
   .fx-back span,
   .fx-family {
     display: none;
@@ -184,49 +181,69 @@
   .fx-actions small {
     min-width: min(155px, 100%);
   }
-  /* 普通歌词在窄窗中固定标题与保存区。高度不足时，只在中间滚动预览和参数。 */
-  .fx-workspace[data-mode="normal"] {
-    min-block-size: 0;
-  }
-  .fx-workspace[data-mode="normal"] .fx-columns {
-    min-block-size: 0;
-    grid-template-rows: max(106px, 36%) minmax(min(100%, 182px), 1fr);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
 }
-@media (max-width: 670px) and (max-height: 470px) {
-  .fx-workspace[data-mode="normal"] :is(.fx-toolbar, .fx-actions, .fx-columns) {
+@media (max-height: 470px) {
+  .fx-workspace :is(.fx-toolbar, .fx-actions, .fx-columns) {
     padding-block: 5px;
   }
-  .fx-workspace[data-mode="normal"] .fx-columns {
+  .fx-columns {
     gap: 6px;
   }
-  .fx-workspace[data-mode="normal"] .fx-finder {
+  .fx-finder {
     margin-bottom: 4px;
   }
 }
-@media (max-width: 670px) and (max-height: 320px) {
-  /* 极矮窗口首屏显示试听和查找栏。让参数帧的上边缘留在视口内，避免 Chromium 暂停帧内的键盘定位。 */
-  .fx-workspace[data-mode="normal"] .fx-columns {
-    grid-template-rows: max(106px, 100% - 42px) minmax(min(100%, 182px), 1fr);
+@media (max-width: 670px) and (max-height: 360px) {
+  /* 错误说明换行时，中间滚动区仍需容纳查找栏和一个完整长选项。 */
+  .fx-columns {
+    grid-template-rows: max(90px, 100% - 44px) minmax(clamp(120px, 100%, 182px), 1fr);
   }
 }
-@media (max-width: 510px) and (max-height: 470px) {
-  /* 跨样式编辑时优先让两个保存动作并排，加载和保存失败的说明始终可见。 */
-  .fx-workspace[data-mode="normal"] .fx-actions:has(.pill + .pill) {
+@media (forced-colors: active) {
+  /* 强制色会把蒙版底色替换为按钮背景，返回、关闭和回顶仍需可辨认。 */
+  :is(.style, .style-adjust) .control-icon {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+  :is(.style, .style-adjust) :disabled .control-icon {
+    background-color: GrayText;
+  }
+}
+@media (max-width: 510px) {
+  .fx-toolbar {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .fx-toolbar .fx-back {
+    margin-left: -3px;
+    padding-inline: 4px;
+    width: 32px;
+  }
+  .fx-toolbar .fx-reset {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .fx-actions:has(.pill + .pill) {
     gap: 6px;
   }
-  .fx-actions:has(.pill + .pill) small[data-optional] {
-    position: absolute;
-    clip-path: inset(50%);
-    min-width: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .fx-workspace[data-mode="normal"] .fx-actions:has(.pill + .pill) .pill {
+  .fx-actions:has(.pill + .pill) .pill {
     flex: 1;
+    min-width: max-content;
     padding-inline: 6px;
+  }
+  /* 双按钮时保留说明图标和全文提示，错误与保存进度始终展示正文。 */
+  .fx-actions:has(.pill + .pill) small:not([data-optional]) {
+    flex-basis: 100%;
+  }
+  .fx-actions:has(.pill + .pill) small[data-optional] {
+    flex: none;
+    min-width: 0;
+    width: 20px;
+    height: 32px;
+    padding-left: 2px;
+    overflow: clip;
+  }
+  .fx-actions:has(.pill + .pill) small[data-optional] span {
+    white-space: nowrap;
   }
 }

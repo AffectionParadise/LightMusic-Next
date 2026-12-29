@@ -170,10 +170,11 @@ try {
     const slider = viewport.locator('input[type=range]').first()
     await slider.press('ArrowLeft')
     assert.equal(await slider.inputValue(), id === 'normal' ? '27' : '99', id)
-    await viewport.evaluate((el) => {
+    // 同一帧读出首次触底位置，避免下一帧迟到的停靠区补位掩盖滚动跳变。
+    const top = await viewport.evaluate((el) => {
       el.scrollTop = el.scrollHeight
+      return el.scrollTop
     })
-    const top = await viewport.evaluate((el) => el.scrollTop)
     await click('恢复默认')
     const defaults = viewport.locator('.lm-common .exact-readout')
     if (id === 'normal') await defaults.filter({ hasText: /^28$/ }).waitFor()

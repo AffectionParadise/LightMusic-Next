@@ -2,6 +2,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { useMotion } from '../../lib/useMotion'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlaybackToggleIcon } from '../../ui/Controls'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
 import { parseLyric } from '../../../../core/lyrics'
 import { active, type State } from '../../../../shared/model'
@@ -172,6 +173,7 @@ export function Preview({
   const title = fallback === mode
     ? en ? 'WebGL2 unavailable · Using Partita' : 'WebGL2 不可用，暂用「云阶」'
     : real || pending ? song.title : en ? 'Sample lyrics' : '示例歌词'
+  const titleHint = useOverflowHint(title)
   return (
     <div className="fx-audition">
       {/* 编辑数值时预览可能挂载嵌套帧。 */}
@@ -206,7 +208,7 @@ export function Preview({
         >
           <PlaybackToggleIcon playing={running} size={17} />
         </button>
-        <span data-tip={title}>{title}</span>
+        <span ref={titleHint}>{title}</span>
         <small>{plain ? action : pending ? (en ? 'Loading lyrics…' : '正在加载歌词…') : followPlayer && running ? (en ? 'In sync' : '跟随播放') :
           running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>

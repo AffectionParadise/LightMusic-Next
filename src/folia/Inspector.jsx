@@ -11,7 +11,6 @@ import { monetPortraitActions } from '@/components/visualizer/monet/portraitUplo
 import { SettingsKitThemeContext, settingsTokens } from '@/components/modal/settings/kit/kitTheme'
 import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
-import { ListViewport } from '../renderer/src/ui/ListViewport'
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../renderer/src/ui/Disclosure'
 import { FieldClear } from '../renderer/src/ui/FieldClear'
@@ -143,7 +142,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       port.postMessage({ matchIndex: index + 1, matchCount: rows.length })
     }
     const reset = async ({ data, ports }) => {
-      if (mode === 'normal' && data?.returnToTop) {
+      if (data?.returnToTop) {
         viewport.current.scrollTo({ top: 0, behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
         return
       }
@@ -276,8 +275,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
       >
-      <ListViewport as="main" en={en} enabled={mode !== 'normal'}
-        onScroll={mode === 'normal' ? reportScroll : undefined}
+      {/* 查找栏统一负责回顶。模组挂载或重置后不再补加浮标占位，首次触底的位置也保持不变。 */}
+      <main tabIndex={-1}
+        onScroll={reportScroll}
         ref={viewport}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
         onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
@@ -379,7 +379,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
         </>}
-      </ListViewport>
+      </main>
       </div>
       </SettingsKitThemeContext.Provider>
     </EditorFocus.Provider>
