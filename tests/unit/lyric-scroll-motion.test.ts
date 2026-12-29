@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { denseCreditCount, denseCreditEnd } from '../../src/core/lyricReading'
-import { lyricRun, passageDuration, runWaypoint } from '../../src/renderer/src/features/lyrics/lyricRun'
+import { blendBeats, lyricRun, passageDuration, runWaypoint } from '../../src/renderer/src/features/lyrics/lyricRun'
 import { glide, glideSpeed } from '../../src/renderer/src/features/lyrics/lyricScrollMotion'
 
 function sequence(texts: string[], step = 0.16) {
@@ -208,4 +208,20 @@ it('carries only the final short beat into a rest and stops before a long instru
   expect(lyricRun([...last, { ...rest, time: 1 }], 2, 365, 1)).toBeUndefined()
   expect(lyricRun(run, 2, 365, 0.5)).toBeUndefined()
   expect(lyricRun([...last.slice(0, 2), { ...last[2], endTime: 0.8 }, rest], 2, 365, 1)).toBeUndefined()
+})
+
+it('shares a dense two-beat move without lending time from a hold', () => {
+  expect(blendBeats({ gap: 100, following: 155 }, 365)).toBe(1)
+  expect(blendBeats({ gap: 150, following: 155 }, 365)).toBeCloseTo(0.5)
+  for (const run of [{ gap: 180, following: 180 }, { gap: 80, following: 365 }, { gap: 410, following: 100 }])
+    expect(blendBeats(run, 365)).toBe(0)
+
+  const run = { gap: 100, following: 155 }
+  const here = { top: 200, bottom: 250 }
+  const next = { top: 270, bottom: 320 }
+  const original = runWaypoint(run, 70, 300, 120, here, next, 190, 820)!
+  const planned = runWaypoint(run, 70, 300, 120, here, next, 190, 820, { origin: 290, end: 420 })!
+  expect(planned.goal).toBeGreaterThan(original.goal)
+  expect(planned.passage!.speed).not.toBeCloseTo(original.passage!.speed, 5)
+  expect(runWaypoint(run, 70, 300, 120, here, next, 190, 820, { origin: 420, end: 290 })).toEqual(original)
 })

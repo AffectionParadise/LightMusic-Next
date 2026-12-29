@@ -1,4 +1,4 @@
-import { runWaypoint, type LyricRun } from './lyricRun'
+import { blendBeats, runWaypoint, type LyricRun } from './lyricRun'
 import { regularDefaults } from '../../../../shared/regularAppearance'
 import { fitVocalBands, lyricPosition, vocalWindows, type Band } from '../../../../core/lyricReading'
 
@@ -52,7 +52,13 @@ function clearWindows(list: HTMLElement) {
 }
 
 // 只改动正在唱的声部，沿用原字形、时钟、方向、读屏文本与点击行为，无须复制歌词。
-function arrangeVoices(list: HTMLElement, voices: HTMLElement[], bands: ReturnType<typeof vocalBand>[], rise: number) {
+function arrangeVoices(
+  list: HTMLElement,
+  voices: HTMLElement[],
+  bands: ReturnType<typeof vocalBand>[],
+  rise: number,
+  scroll = list.scrollTop
+) {
   const active = voices.map((voice, i) => ({ voice, band: bands[i] }))
     .filter(({ voice }) => voice.classList.contains('singing'))
     .sort((a, b) => a.band.full.top - b.band.full.top)
@@ -66,7 +72,6 @@ function arrangeVoices(list: HTMLElement, voices: HTMLElement[], bands: ReturnTy
     return Array.from(track.querySelectorAll<HTMLElement>('.word')).filter(word =>
       Math.abs(word.offsetTop - baseline) < tolerance)
   })
-  const scroll = list.scrollTop
   clearWindows(list)
   if (!windows) return
   list.setAttribute('data-vocal-stack', '')
@@ -84,7 +89,8 @@ function arrangeVoices(list: HTMLElement, voices: HTMLElement[], bands: ReturnTy
 }
 
 export function positionLyrics(
-  list: HTMLElement, row: HTMLElement, last: HTMLElement, rows: HTMLElement[], look = regularDefaults, run?: LyricRun
+  list: HTMLElement, row: HTMLElement, last: HTMLElement, rows: HTMLElement[], look = regularDefaults, run?: LyricRun,
+  following?: LyricRun, origin?: number, apply = true
 ) {
   const height = list.clientHeight
   if (!height) return
@@ -120,7 +126,22 @@ export function positionLyrics(
     const nextBand = band(lead, list)
     const nextVisible = { top: nextBand.top - clearance, bottom: nextBand.bottom }
     const landing = lyricPosition(height, nextMiddle - height * anchor, nextVisible, nextVisible, margin)
-    waypoint = runWaypoint(advance, nextMiddle - middle, height, preferred, visible, nextBand, landing.scroll, look.duration)
+    let pair: { origin: number; end: number } | undefined
+    if (origin !== undefined && following && blendBeats(advance, look.duration)) {
+      const after = next.nextElementSibling
+      const afterVoice = after?.querySelector<HTMLElement>(':scope > [data-voice="lead"]')
+      if (after instanceof HTMLElement && afterVoice && !after.hasAttribute('data-singer')) {
+        const afterBand = band(afterVoice, list)
+        const afterVisible = { top: afterBand.top - clearance, bottom: afterBand.bottom }
+        const afterMiddle = after.offsetTop + after.offsetHeight / 2
+        const afterLanding = lyricPosition(height, afterMiddle - height * anchor, afterVisible, afterVisible, margin)
+        const point = runWaypoint(following, afterMiddle - nextMiddle, height,
+          nextMiddle - height * anchor, nextVisible, afterBand, afterLanding.scroll, look.duration)
+        if (point) pair = { origin, end: point.goal }
+      }
+    }
+    waypoint = runWaypoint(advance, nextMiddle - middle, height, preferred, visible, nextBand,
+      landing.scroll, look.duration, pair)
   }
   const { scroll, fade } = waypoint
     ? {
@@ -134,10 +155,10 @@ export function positionLyrics(
   list.toggleAttribute('data-tight', tight)
   if (tight) list.style.setProperty('--lyric-fade', fade + 'px')
   else list.style.removeProperty('--lyric-fade')
-  list.scrollTop = scroll
+  if (apply) list.scrollTop = scroll
   if (voices.length > 1 || bands[0].wrapped || list.hasAttribute('data-vocal-stack'))
-    arrangeVoices(list, voices, bands, clearance)
-  return { ...visible, passage: waypoint?.passage }
+    arrangeVoices(list, voices, bands, clearance, scroll)
+  return { ...visible, passage: waypoint?.passage, scroll }
 }
 
 // 方向键仅在阅读器内导航，跳过隐藏占位和重复时间戳按钮。

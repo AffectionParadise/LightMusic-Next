@@ -25,6 +25,7 @@ import { lyricSources } from '../../../../shared/sources'
 import { media } from '../../audio/audio'
 import { lyricRun } from './lyricRun'
 import { lyricScrollMotion } from './lyricScrollMotion'
+import { referenceTrack } from './slowAlignment'
 import { Choice, PopupMenu } from '../../ui/Popups'
 import { useMotion } from './useVocalFrame'
 import { missedEntrance } from './readerClock'
@@ -92,9 +93,12 @@ export function Lyrics({
   // 整份文档共用一次可中断过渡，与时钟更新无关。
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
-  const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio)
-  // 单曲练习速度优先。独立示例仍按自己的时钟，视频和音频共用同一套换行调度。
   const { queue, current, tracks, prefs, tools } = s
+  const referenceId = !studio && regular && !reduce && state.prefs.wordByWord &&
+    s.lines.some(line => !line.estimatedWordTiming && line.words.length)
+    ? referenceTrack(active(s)) : undefined
+  const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio, referenceId)
+  // 单曲练习速度优先。独立示例仍按自己的时钟，视频和音频共用同一套换行调度。
   const rate = useMemo(() => {
     if (preview) return prefs.speed
     if (tools?.notes.speed) return tools.notes.speed
@@ -255,7 +259,6 @@ export function Lyrics({
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
-    const wasStacked = el.hasAttribute('data-vocal-stack')
     const seeking = !!el.dataset.seeking || (!preview && media.seeking)
     const waiting = s.lines[index]?.kind === 'instrumental'
     // 稍长一拍的动画可能先于下一句结束。暂停时保留实际使用过的预读位置。
@@ -264,10 +267,15 @@ export function Lyrics({
     const run = (waiting || follow) && !duet && !handoff && target === index && rows.length === 1
       ? runs[target] : undefined
     if (run && previousList.current) previousList.current.prepared = target
-    const center = () => positionLyrics(el, row, last, rows, look, run)
-    const visible = center()
-    const scroll = el.scrollTop
+    const center = (origin = el.scrollTop, apply = true) => positionLyrics(el, row, last, rows, look, run,
+      runs[target + 1], origin, apply)
+    // 先只计算目标并让滚动弹簧准备首帧补偿，调用方在补偿写入后再提交 scrollTop。
+    const visible = center(previous, false)
+    const scroll = visible?.scroll ?? previous
     const delta = scroll - previous
+    const applyScroll = () => {
+      if (el.scrollTop !== scroll) el.scrollTop = scroll
+    }
     // 上方读取滚动位置已解析新样式，仅终止本次跳转触发的过渡，避免为了关闭动画再次计算所有屏外行。
     if (mark || seeking) {
       settleFocus(el)
@@ -276,17 +284,20 @@ export function Lyrics({
     if (mark) delete el.dataset.seeking
     if (
       jump ||
-      reflowing ||
       reduce ||
       !duration ||
       (studio && !s.playing && !run && !settling) ||
       seeking ||
       el.hasAttribute('data-covered') ||
-      wasStacked || el.hasAttribute('data-vocal-stack') ||
-      Math.abs(delta) > el.clientHeight
+      // 密集换行在窄视口中可能一次跨过一个视口。滚动弹簧会按可见区
+      // 夹紧每一行的位移，直接 stop 会让 scrollTop 在这一帧裸跳。
+      // 主动定位仍由 jump/seeking 分支立即定位，连续播放保留补偿动画。
+      (!run && Math.abs(delta) > el.clientHeight)
     ) {
+      applyScroll()
       stop()
     } else if (run && Math.abs(delta) < 1) {
+      applyScroll()
       springs.pause(!playing)
     } else if (Math.abs(delta) >= 1 && visible) {
       const live = regular && s.playing && !preview && !media.paused
@@ -296,12 +307,19 @@ export function Lyrics({
       springs.move({
         list: el, target, previous, visible, look, duet, handoff, live, age,
         answerDelay: previousLead === index - 1 ? answerDelay : 0,
+        targetScroll: scroll,
         interval: settling ? Infinity : Math.round((nextTime - s.lines[target].time) * 1000) / rate
       })
+      applyScroll()
+    } else {
+      applyScroll()
     }
     const reflow = () => {
+      // 播放中的密集换行由当前滚动弹簧接管。ResizeObserver 可能在同一帧
+      // 看到字形上浮和行高变化，立即重算会把平滑过渡改写成一次跳行。
+      if (springs.busy() && s.playing && !preview && !media.seeking) return
       const before = el.scrollTop
-      center()
+      center(before)
       if (Math.abs(el.scrollTop - before) >= 1 || el.hasAttribute('data-vocal-stack')) stop()
     }
     el.addEventListener('lyricfront', reflow)

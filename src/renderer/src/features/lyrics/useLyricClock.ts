@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { media } from '../../audio/audio'
 import { playbackTiming } from '../../audio/outputTiming'
+import { useLocalReference } from './localReference'
 import { readerClock } from './readerClock'
 
 // 每帧只取一次媒体采样，供主唱、伴唱和提示共用。
@@ -52,7 +53,9 @@ function bindPlayer(source?: PlayingClock) {
   for (const notify of bindings) notify()
 }
 
-export function usePlaybackClock(time: number, playing: boolean, session: number, offset: number, studio: boolean) {
+export function usePlaybackClock(time: number, playing: boolean, session: number, offset: number, studio: boolean,
+  referenceId?: string) {
+  const alignment = useLocalReference(referenceId, session)
   const clock = useMemo(readerClock, [session, playing])
   const snapshot = useRef(time)
   const pausedSession = useRef<number | undefined>(undefined)
@@ -73,10 +76,12 @@ export function usePlaybackClock(time: number, playing: boolean, session: number
     if (!studio) bindPlayer(channel)
     const player = media
     const sample = (position: number, rate: number, latency: number) => {
-      clock.sample(snapshot.current, position, rate, latency)
+      const shift = alignment.current?.read(player.currentTime, rate) ?? 0
+      clock.sample(snapshot.current, position, rate, latency - shift / rate)
     }
     const reset = (event: Event) => {
       lastSample = -1
+      alignment.current?.reset()
       clock.reset(event.type === 'seeking' ? player.currentTime : 0)
     }
     if (!readers.size) nextFrame = requestAnimationFrame(readFrame)
@@ -95,7 +100,7 @@ export function usePlaybackClock(time: number, playing: boolean, session: number
       player.removeEventListener('pause', reset)
       document.removeEventListener('visibilitychange', reset)
     }
-  }, [playing, clock, session, studio, source])
+  }, [playing, clock, session, studio, source, alignment])
   return useMemo(() => ({
     subscribe: source?.subscribe ?? clock.subscribe,
     read: () => (source ? source.read() : clock.read(time)) + offset

@@ -29,11 +29,11 @@ export function outputTiming(ctx: OutputClock) {
   }
 }
 
-let active: { graph: () => number; latency: () => number } | undefined
+let active: { input?: AudioNode; graph: () => number; latency: () => number } | undefined
 
-export function attachOutputTiming(ctx: AudioContext, graph: () => number, native: () => boolean) {
+export function attachOutputTiming(ctx: AudioContext, graph: () => number, native: () => boolean, input?: AudioNode) {
   const delay = outputTiming(ctx)
-  const current = { graph, latency: () => delay(native(), performance.now()) }
+  const current = { input, graph, latency: () => delay(native(), performance.now()) }
   active = current
   return () => {
     if (active === current) active = undefined

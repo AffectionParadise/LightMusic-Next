@@ -5,6 +5,12 @@ import type { Band } from '../../../../core/lyricReading'
 export type LyricRun = { gap: number; following: number; before?: number; after?: number } | 'intro' | 'approach'
 export type Passage = { duration: number; speed: number; pitch: number; reserve: number }
 
+// 只在两拍都短于当前换行动效时共享位移。长停顿必须保留真实的阅读停留。
+export function blendBeats(run: LyricRun, limit: number) {
+  if (typeof run === 'string' || !run.following || Math.max(run.gap, run.following) >= limit) return 0
+  return Math.max(0, Math.min(1, (180 - Math.min(run.gap, run.following)) / 60))
+}
+
 // 同刻多行交接时，跨过两三行所需的行程可能远大于一拍。仅用下沿的剩余空间延长交接，
 // 只多借不到一拍，下一拍从未完成的位置和速度继续，不改变歌词的起止时间。
 export function passageDuration(passage: Passage, distance: number, limit: number) {
@@ -60,7 +66,7 @@ export function lyricRun(lines: Line[], index: number, duration: number, rate: n
 // 以相邻行中心距离计算步长，长的一拍多走一段。两行放不下时仍由原来的声部定位保护高亮字。
 export function runWaypoint(
   run: LyricRun, pitch: number, height: number, preferred: number, here: Band, next: Band,
-  landing = preferred + pitch, limit = Infinity
+  landing = preferred + pitch, limit = Infinity, pair?: { origin: number; end: number }
 ) {
   const remaining = height - (next.bottom - here.top)
   if (pitch <= 0 || next.bottom <= here.bottom || remaining <= 0) return
@@ -86,12 +92,16 @@ export function runWaypoint(
   const offset = pitch * Math.min(1.1, Math.max(0.15, Math.min(0.82, weight + 0.1) + bias))
   // 下一句恢复常规锚点时，长行的上沿留白会把停靠位置推高。留出平滑减速的距离，不能越过终点。
   const stop = following ? upper : Math.min(upper, landing - pitch * 0.33)
-  const goal = Math.min(upper, Math.max(Math.min(stop, preferred + offset), Math.min(lower, landing)))
+  const blend = pair && pair.end > pair.origin ? blendBeats(run, limit) : 0
+  const average = pair && blend ? (pair.end - pair.origin) / (gap + following) : 0
+  const base = preferred + offset
+  const aim = pair ? base + (pair.origin + average * gap - base) * blend : base
+  const goal = Math.min(upper, Math.max(Math.min(stop, aim), Math.min(lower, landing)))
   // 跨越一次时钟采样以便承接速度。若剩余空间很小，应先把下一句带进视口。
   const reserve = Math.max(0, goal + height - next.bottom - 3)
   const duration = gap + Math.min(gap * 0.16, 36, gap * reserve / pitch * 0.65)
   const interval = Math.max((gap + following) / 2, Math.min(120, (gap + following + Math.max(before, after)) / 3))
   const exit = Math.max(0, Math.min(0.7 * pitch, 2 * (landing - goal)))
-  const speed = following ? pitch / interval : exit / gap
+  const speed = following ? pitch / interval * (1 - blend) + average * blend : exit / gap
   return { goal, nextBottom: next.bottom, passage: { duration, speed, pitch, reserve } }
 }

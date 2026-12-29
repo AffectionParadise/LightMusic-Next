@@ -13,7 +13,7 @@ type Move = { distance: number; slope?: number; tail?: number }
 type Options = {
   list: HTMLDivElement; target: number; previous: number; visible: Band & { passage?: Passage }
   look: RegularAppearance; duet: boolean; handoff: boolean; answerDelay: number
-  live: boolean; age: number; interval: number
+  live: boolean; age: number; interval: number; targetScroll?: number
 }
 
 // 横坐标控制点取 1/3 和 2/3，曲线参数即时间。两端斜率之和不超过 3，确保控制点有序。
@@ -32,6 +32,7 @@ export function glideSpeed(distance: number, slope: number, duration: number, el
 
 export function lyricScrollMotion() {
   const running = new Map<Animation, Move>()
+  const compensated = new Map<HTMLElement, string>()
   let exit: { row: number; at: number; speed: number; pausedAt?: number } | undefined
   // 暂停回执可能刚好越过下一句。只接续即将到达的相邻行，定位和切歌会清空记录。
   function arriving(row: number) {
@@ -55,10 +56,24 @@ export function lyricScrollMotion() {
     exit = undefined
     for (const animation of running.keys()) animation.cancel()
     running.clear()
+    for (const [row, translate] of compensated) {
+      if (row.style.translate === translate) row.style.removeProperty('translate')
+    }
+    compensated.clear()
   }
 
-  function move({ list, target, previous, visible, look, duet, handoff, answerDelay, live, age, interval }: Options) {
-    const scroll = list.scrollTop
+  // ResizeObserver 和逐字前缘会在同一帧内重复触发布局测量。只要还有滚动弹簧，
+  // 让当前过渡先完成，避免重排把 scrollTop 改写两次而出现直接跳行。
+  function busy() {
+    for (const animation of running.keys()) {
+      if (animation.playState === 'running' || animation.playState === 'paused') return true
+    }
+    return false
+  }
+
+  function move({ list, target, previous, visible, look, duet, handoff, answerDelay, live, age, interval,
+    targetScroll }: Options) {
+    const scroll = targetScroll ?? list.scrollTop
     const delta = scroll - previous
     const rest = new Map<Element, { distance: number; speed: number }>()
     // 相邻行的起步延迟不同。必须分别接续，套用主唱行的进度会让已移开的上行瞬间倒退。
@@ -121,11 +136,26 @@ export function lyricScrollMotion() {
       const delay = duet ? answerDelay : handoff || dense ? 0 :
         (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
       if (age >= duration + delay) continue
-      const curve = dense ? glide(distance, inherited?.speed ?? late, duration, passage?.speed) : undefined
-      const key = distance + '/' + (curve?.slope ?? '')
+      const element = row as HTMLElement
+      const startTranslate = !element.style.translate
+      if (startTranslate) {
+        // positionLyrics 先计算目标、再由调用方写入 scrollTop。预先抵消这次
+        // 位移，确保提交后的第一帧仍停在上一句，动画再从这里滑到目标。
+        element.style.translate = '0 ' + (inherited ? travel : distance) + 'px'
+        compensated.set(element, element.style.translate)
+      }
+      // 已有动画的行可能在同一帧收到第二次目标。保留它的完整剩余位移，
+      // 不能再次套用可见区上限，否则 scrollTop 已前进而行体只补了一半，
+      // 重排会呈现为“直接跳行”。新进入的行仍按上下沿限幅，避免预读撑出视口。
+      const travelDistance = inherited ? travel : distance
+      if (startTranslate) element.style.translate = '0 ' + travelDistance + 'px'
+      const curve = dense ? glide(travelDistance, inherited?.speed ?? late, duration, passage?.speed) : undefined
+      const key = travelDistance + '/' + (curve?.slope ?? '') + '/' + (startTranslate ? 'pre' : 'raw')
       let template = templates.get(key)
       if (!template) {
-        template = new KeyframeEffect(null, { translate: ['0 ' + distance + 'px', '0 0px'] },
+        template = new KeyframeEffect(null, {
+          translate: startTranslate ? ['0 0px', '0 ' + -travelDistance + 'px'] : ['0 ' + travelDistance + 'px', '0 0px']
+        },
           { duration, easing: curve?.easing ?? easing, composite: 'add', fill: 'backwards' })
         templates.set(key, template)
       }
@@ -133,11 +163,27 @@ export function lyricScrollMotion() {
       effect.target = row
       effect.updateTiming({ delay })
       const animation = new Animation(effect, document.timeline)
-      if (start == null) animation.play()
-      else animation.startTime = start
-      running.set(animation, { distance, slope: curve?.slope, tail: curve?.tail })
-      animation.onfinish = () => running.delete(animation)
+      if (start == null) {
+        animation.play()
+        // 先应用 backwards 填充帧，再让时间线推进。这样 scrollTop 在布局提交
+        // 后不会先露出一帧裸位移，密集换行也能从上一句连续滑入。
+        animation.currentTime = 0
+      } else {
+        const startAt = Number(start)
+        animation.startTime = startAt
+        // live 动画使用媒体时钟回溯后的 startTime。立即写入当前时间，
+        // 让 backwards 填充帧在本次布局提交中生效，避免下一帧才出现反向补偿。
+        animation.currentTime = Math.max(0, Number(document.timeline.currentTime) - startAt)
+      }
+      running.set(animation, { distance: travelDistance, slope: curve?.slope, tail: curve?.tail })
+      animation.onfinish = () => {
+        running.delete(animation)
+        if (compensated.get(element) === element.style.translate) {
+          element.style.removeProperty('translate')
+          compensated.delete(element)
+        }
+      }
     }
   }
-  return { move, stop, arriving, pause }
+  return { move, stop, arriving, pause, busy }
 }
