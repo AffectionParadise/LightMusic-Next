@@ -1,5 +1,4 @@
 import { AppHeader } from './features/shell/AppHeader'
-import { FoliaReading } from './features/lyrics/FoliaReading'
 import { WindowControls } from './WindowControls'
 import { Btn } from './ui/Btn'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
@@ -12,7 +11,6 @@ import type { OpenAuthor } from './features/comments/Comments'
 import { BiliDetailsDialog } from './features/catalogue/BiliDetailsWindow'
 import type { CatalogueRequest } from './features/catalogue/SearchPanel'
 import { AccountActions } from './features/accounts/CloudLike'
-import { TrackTools } from './features/tracks/TrackTools'
 import { Headphones } from 'lucide-react'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { Icon } from './ui/Controls'
@@ -22,10 +20,7 @@ import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { Hints, Layer, useToastAnchor } from './ui/Popups'
 import { UpdateAction, UpdateMeter } from './ui/UpdateStatus'
-import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
-import { NebbiaControls } from './features/player/NebbiaControls'
-import { FoliaTools } from './features/player/FoliaTools'
 import { PlaybackBar } from './features/player/PlaybackBar'
 import { Folia } from './features/lyrics/Folia'
 import { FoliaNotice } from './features/lyrics/FoliaNotice'
@@ -38,10 +33,7 @@ import { usePlaybackPage } from './ui/Cover'
 import { active } from '../../shared/model'
 import { foliaContent, supportsFolia } from '../../shared/folia'
 import { UnlockStrip } from './features/player/UnlockStrip'
-import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
 import { togglePin } from '../../shared/foliaDirector'
-import { FoliaThemePanel } from './features/lyrics/FoliaThemePanel'
-import { generateFoliaTheme } from '../../core/foliaTheme'
 import { api, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
@@ -55,23 +47,17 @@ import { FavoriteToast } from './features/library/Favorites'
 import { Library, type LibraryRequest } from './features/library/Library'
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
 import { PlayerHint } from './features/library/QuickStart'
-import { HomePanel } from './features/catalogue/HomePanel'
 import { ScratchHandle } from './features/library/ScratchHandle'
-import { PodcastPanel } from './features/catalogue/PodcastPanel'
-import { PlaybackToolsPanel } from './features/player/PlaybackTools'
-import { SourceLoginDialog } from './features/settings/SourceAccounts'
-import { SourceConfigDialog } from './features/settings/SourceConfigDialog'
 import { DonationDialog } from './features/settings/DonationDialog'
-import { Options } from './features/settings/Options'
 import { CommandPalette } from './features/commands/CommandPalette'
 import { ArtworkViewer } from './features/catalogue/Gallery'
 import { useAppWindow } from './lib/useAppWindow'
-import { silent } from './lib/windowState'
 import { useAppAppearance } from './features/settings/useAppAppearance'
 import { useCommandFeedback, commandToast, ToastIcon, type Toast } from './features/commands/useCommandFeedback'
 import { useAppCommands } from './features/commands/useAppCommands'
 import { playbackControls } from './features/player/playbackControls'
 import { playerCard } from './features/player/playerCard'
+import { AppPanelLayer } from './features/shell/AppPanelLayer'
 
 type BiliDetailsRequest = { term: string; title: string }
 
@@ -220,13 +206,6 @@ export function App() {
       />
     )
 
-  const [tool, ...idParts] = panel.split(':')
-  const scoreInstrument =
-    tool === 'sheets' && idParts.length === 2 && /^[1-4]$/.test(idParts[0]) && idParts[1].startsWith('KG-')
-      ? Number(idParts[0])
-      : 0
-  const toolId = scoreInstrument ? idParts[1] : idParts.join(':')
-  const toolTrack = toolId ? s.tracks[toolId] : t
   const quality = <QuickQuality s={s} en={en} trigger={qualityTrigger} />
   const toolsTitle = cn('播放选项', 'Playback options')
   const pinnedStyle = bindable && p.foliaDisplay.director?.pins.some(pair => pair[0] === t?.id)
@@ -503,100 +482,42 @@ export function App() {
 
         )}
       </Layer>
-      <Layer fullscreen>
-        {panel === 'foliaTools' ? (
-          <FoliaTools mode={p.style} title={toolsTitle} en={en} open={open}
-            song={dockCard} audio={<>{volume}{quality}</>}
-            playback={<>{modesBtn}{speeds}{effects}{queue}</>}
-            lyrics={<>{lyricOptions}{browseCovers}{p.style === 'nebbia' && <NebbiaControls en={en} send={send} profile={p.foliaProfiles.nebbia} />}</>}
-            segmentation={t && !privateMode(s) && !s.privateTrack ? (
-              <button className="btn folia-segmentation-launch" onClick={() => open('foliaSegmentation')}>
-                <Icon name="lyricsView" /><span>{cn('调整分词', 'Adjust segmentation')}</span>
-              </button>
-            ) : undefined}
-            theme={t && !privateMode(s) && !s.privateTrack ? (
-              <button className="btn folia-theme-launch" onClick={() => open('foliaTheme')}>
-                <Icon name="palette" /><span>{cn('生成歌曲主题', 'Generate song theme')}</span>
-              </button>
-            ) : undefined}
-            autoHide={p.foliaAutoHide} change={(foliaAutoHide) => set({ foliaAutoHide })} />
-        ) : panel === 'foliaReading' ? (
-          <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
-        ) : panel === 'foliaSegmentation' ? (
-          <FoliaSegmentation s={s} en={en} send={send} open={open} close={() => open('')} />
-        ) : panel === 'foliaTheme' && t ? (
-          <FoliaThemePanel
-            key={s.session}
-            time={pos}
-            total={total}
-            playing={s.playing && !drag && !clock.buffering}
-            s={s}
-            en={en}
-            theme={generateFoliaTheme(theme, t.title, sampled || coverColor)}
-            send={send}
-            open={open}
-            close={() => open('')}
-          />
-        ) : panel === 'sourceConfig' ? (
-          <SourceConfigDialog s={s} en={en} close={() => open('')} />
-        ) : panel === 'sourceLogin' ? (
-          <SourceLoginDialog en={en} close={() => open('')} />
-        ) : panel === 'homeLibrary' ? (
-          <HomePanel {...shared} />
-        ) : panel === 'podcast' ? (
-          <PodcastPanel {...shared} />
-        ) : (panel === 'playbackTools' || panel === 'sleepTimer') && t && s.tools ? (
-          <PlaybackToolsPanel timer={panel === 'sleepTimer'} key={t.id} {...shared} time={time} />
-        ) : ['sheets', 'mv', 'comments'].includes(tool) && toolTrack ? (
-          <TrackTools
-            key={tool + toolTrack.id + scoreInstrument}
-            scoreInstrument={scoreInstrument}
-            pageSize={s.prefs.commentPageSize}
-            track={toolTrack}
-            onAuthor={visitAuthor}
-            en={en}
-            tool={tool}
-            send={send}
-            close={() => open('')}
-          />
-        ) : panel === 'queue' ? (
-          <Queue
-            details={visitCredit}
-            {...shared}
-            expand={(queueContext) => {
-              open('')
-              expand(false)
-              requestPage({ page: 'queue',queueContext })
-            }}
-          />
-        ) : (
-          panel && panel !== 'commands' && panel !== 'donate' && (
-            <Options
-              key={panel.startsWith('settings:') ? panel : panel === 'theme' ? 'theme' : 'options'}
-              guide={guide}
-              {...shared}
-              s={original}
-              visit={(page) => {
-
-                open('')
-                setBrowse(false)
-                expand(page === 'lyrics')
-                if (page === 'lyrics') {
-                  setShowLyrics(true)
-                  requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('header .collapse')?.focus())
-                } else requestPage({ page })
-
-              }}
-              theme={theme}
-              bins={clock.session === s.session ? clock.bins : silent.bins}
-              panel={panel}
-              themePreview={preview}
-              preview={previewTheme}
-              time={time}
-            />
-          )
-        )}
-      </Layer>
+      <AppPanelLayer
+        panel={panel}
+        shared={shared}
+        s={s}
+        original={original}
+        clock={clock}
+        time={time}
+        total={total}
+        pos={pos}
+        p={p}
+        en={en}
+        theme={theme}
+        sampled={sampled}
+        coverColor={coverColor}
+        preview={preview}
+        suspended={suspended}
+        drag={drag}
+        guide={guide}
+        t={t}
+        dockCard={dockCard}
+        volume={volume}
+        quality={quality}
+        modesBtn={modesBtn}
+        speeds={speeds}
+        effects={effects}
+        queue={queue}
+        lyricOptions={lyricOptions}
+        browseCovers={browseCovers}
+        setBrowse={setBrowse}
+        setShowLyrics={setShowLyrics}
+        expand={expand}
+        requestPage={requestPage}
+        visitCredit={visitCredit}
+        visitAuthor={visitAuthor}
+        previewTheme={previewTheme}
+      />
       {closeTray !== undefined && (
         <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
       )}

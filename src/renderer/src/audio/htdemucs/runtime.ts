@@ -9,6 +9,13 @@ import {
     ADD, ATTN_SOFTMAX, GEMM_GELU, GEMM_RESIDUAL, GLU, GN_GLU_RESIDUAL, GN_INPLACE, ISTFT_A, ISTFT_B, LAYER_NORM, NORMALIZE, OVERLAP_ADD,
     STATS_FINAL, STATS_PARTIAL, STFT_A, STFT_B, TWIDDLE_N, attnOutSource, attnScoresSource, gemmSource, gemmTrSource, type GemmMode,
 } from './kernels';
+import {
+    HTDEMUCS_SEGMENT, HTDEMUCS_SOURCES, validateHtdemucsCreateOptions,
+    type HtdemucsCreateOptions, type HtdemucsWgslManifest,
+} from './runtimeContract';
+
+export { HTDEMUCS_SEGMENT, HTDEMUCS_SOURCES } from './runtimeContract';
+export type { HtdemucsCreateOptions, HtdemucsWgslManifest } from './runtimeContract';
 
 // 用 WebGPU 对 44.1 kHz 双声道混音的 172032 个采样执行一段 htdemucs，
 // 默认输出鼓分轨。逐步复现 htdemucs.onnx 的短时傅里叶变换与归一化、每个分支四层编码、
@@ -22,9 +29,6 @@ import {
 // 支持 shader-f16 时，每 16 项半精度乘加后以单精度累积并存储激活值，M4 上约快一成，
 // 鼓击结果保持一致。
 
-export const HTDEMUCS_SEGMENT = 172032;
-/** 按计算图顺序排列的声源。 */
-export const HTDEMUCS_SOURCES = ['drums', 'bass', 'other', 'vocals'] as const;
 const FRAMES = 168;
 const FREQ_TOKENS = 8;
 const BINS = 2048;
@@ -32,13 +36,6 @@ const DIM = 512;
 const HEADS = 8;
 /** 每批注意力头数。频域分支 1344 个词元的四头得分占 29 MB，分批便于切片。 */
 const HEADS_PER_DISPATCH = 4;
-
-export interface HtdemucsWgslManifest {
-    segment: number;
-    /** 仅半精度导出中原本就以半精度存储的张量标记为 f16。 */
-    tensors: Record<string, { byte_offset: number; shape: number[]; dtype: 'f32' | 'f16' }>;
-    bytes: number;
-}
 
 export interface HtdemucsWgslResult {
     left: Float32Array;
@@ -105,12 +102,9 @@ export class HtdemucsWgsl {
         device: GPUDevice,
         weights: Uint8Array,
         manifest: HtdemucsWgslManifest,
-        options: { source?: number; sources?: number[]; f16?: boolean } = {},
+        options: HtdemucsCreateOptions = {},
     ): Promise<HtdemucsWgsl> {
-        if (manifest.segment !== HTDEMUCS_SEGMENT) throw new Error(`htdemucs weights are for a ${manifest.segment}-sample segment, not ${HTDEMUCS_SEGMENT}`);
-        if (options.f16 && !device.features.has('shader-f16')) throw new Error('htdemucs f16 needs a device opened with shader-f16');
-        const sources = options.sources ?? [options.source ?? 0];
-        if (sources.length === 0 || sources.some(source => !(source >= 0 && source < HTDEMUCS_SOURCES.length))) throw new Error(`htdemucs sources must be indices into ${HTDEMUCS_SOURCES.join(', ')}, got ${sources.join(', ')}`);
+        const sources = validateHtdemucsCreateOptions(device, manifest, options);
         const mode: GemmMode = options.f16 ? 'f16' : 'f32';
         const ATTN_SCORES = attnScoresSource(mode);
         const ATTN_OUT = attnOutSource(mode);

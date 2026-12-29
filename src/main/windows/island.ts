@@ -17,12 +17,13 @@ import { moveSchema, type IslandMemory } from './islandMemory'
 import type { Surface } from '../../core/islandPlacement'
 import type { IslandMove, IslandSetting } from '../../shared/island'
 import { miniWheelVolume } from '../../core/mini'
-import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
+import { islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
 import { creditAt, type VisitCredit } from '../../shared/trackCredits'
 import { createIslandWindow, sameBounds, type IslandRole } from './islandWindow'
 import { backgroundTest, present } from './testWindow'
 import { attachHintRegions } from './hintRegions'
+import { acceptsIslandAction } from './islandProtocol'
 
 type Source = {
   memory: IslandMemory
@@ -244,6 +245,14 @@ export function musicIsland(source: Source) {
       if (menu || w === origin) dismiss()
       return
     }
+    if (c.kind === 'lyrics') {
+      // 仅当前菜单能修改这些偏好。保留菜单焦点，按常规设置广播更新条带、卡片及主窗口。
+      if (menu && windows)
+        void source.send({ type: 'settings', patch: c.patch }).catch(() => {
+          if (popup === w && !w.isDestroyed()) w.webContents.send('island-state', snapshot())
+        })
+      return
+    }
     if (c.kind === 'menu') {
       if (menu || beforeFocus || manager.move) return
       if (w === origin && c.anchor?.height) return dismiss()
@@ -253,13 +262,14 @@ export function musicIsland(source: Source) {
       const info = manager.info(role)
       const rows =
         4 +
+        Number(windows) +
         Number(!!card) +
         Number(info.canDock) +
         (info.displays.length > 1 ? info.displays.length : 0) +
         Number(info.undo) +
         Number(info.back) +
         (info.found ? 2 : 0)
-      const requested = islandMenuBounds(area, b, rows, c.anchor)
+      const requested = islandMenuBounds(area, b, rows, c.anchor, windows && source.state().prefs.islandLyricOnly)
       menuAbove = requested.above
       menuPointer = !!c.pointer
       origin = w
@@ -524,22 +534,7 @@ export function musicIsland(source: Source) {
           if (data.success) position(w, data.data)
           return
         }
-        if (
-          (role === 'island-menu' && action !== 'ready') ||
-          !islandActions.includes(action) ||
-          (role === 'island' && ['focus', 'portrait', 'display', 'dock'].includes(action)) ||
-          (role === 'island-card' && action === 'expand') ||
-          ((action === 'source' || action === 'online') &&
-            (role !== 'island-card' || process.platform !== 'win32')) ||
-          (action === 'source'
-            ? !Number.isSafeInteger(time) || time! < -1 || time! > 2147483647
-            : action === 'credit'
-              ? role !== 'island-card' || !Number.isSafeInteger(time) || time! < 0 || time! >= 30
-            : action === 'seek'
-              ? !Number.isFinite(time)
-              : time !== undefined)
-        )
-          return
+        if (!acceptsIslandAction(role, action, time)) return
         if (action === 'ready') {
           const first = !ready.has(w)
           published.delete(w)

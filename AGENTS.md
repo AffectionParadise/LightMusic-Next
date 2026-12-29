@@ -98,6 +98,15 @@
 - **目录发现。** [Discover](src/renderer/src/features/catalogue/Discover.tsx) 只组织视图和滚动锚点，[discoverModel](src/renderer/src/features/catalogue/discoverModel.ts) 负责摘要、末页和补页状态。目录请求必须沿用 [useCatalogueSession](src/renderer/src/features/catalogue/useCatalogueSession.ts) 的访问序号，后发先到、切换来源和返回详情时均不得写回旧结果。
 - **拆分后的验证。** 每个新模型至少覆盖有效、空数据、受限或失败和迟到回包。先运行对应的单测，再运行 `npm run typecheck`、`npm run check:comments`、`npm run check:architecture -- --sizes`、`npm run lint`、`npm run build`。并发任务要在独立副本中复测，报告同时记录代码版本、测试总数、超时阶段和实际落盘结果。
 
+### 第十轮大文件拆分边界
+
+- **应用外壳。** [App.tsx](src/renderer/src/App.tsx) 只连接窗口、播放和页面动作。[AppPanelLayer](src/renderer/src/features/shell/AppPanelLayer.tsx) 负责全屏面板分派，[appPanelModel](src/renderer/src/features/shell/appPanelModel.ts) 负责曲谱编号、工具集合和设置面板键。面板层只能通过显式 props 接收状态与动作，不能读取主进程或服务实现。
+- **窗口协议。** [islandProtocol](src/main/windows/islandProtocol.ts) 集中音乐岛角色、平台、动作和数值范围校验。[island.ts](src/main/windows/island.ts) 继续拥有窗口生命周期和状态机。新增窗口消息先在纯协议函数验证，再进入窗口或状态资源，禁止让渲染输入直接改变窗口位置和播放时间。
+- **音频运行时。** [runtimeContract](src/renderer/src/audio/htdemucs/runtimeContract.ts) 负责模型清单、分轨选择和 `shader-f16` 能力校验。[runtime.ts](src/renderer/src/audio/htdemucs/runtime.ts) 保留计算图和公开导出。设备能力检查不得依赖界面或主进程，模型参数必须在分配 GPU 缓冲区前拒绝无效输入。
+- **账号请求。** [accountRequestModel](src/renderer/src/features/accounts/accountRequestModel.ts) 统一任务分类、来源与修订号身份、续页凭据和写操作判断。[useAccountBrowser](src/renderer/src/features/accounts/useAccountBrowser.ts) 持有请求生命周期和界面状态，[accountRequest](src/main/integrations/accountRequest.ts) 只负责主进程协议校验。续页凭据只允许 page 大于 1 的 feed 请求携带，旧账号回包必须同时匹配来源、修订号和 active 阶段。
+- **窗口所有权边界。** [playerWindows](src/main/windows/playerWindows.ts) 继续作为窗口实例所有者。若新模块只转发一次调用、不能独立验证资源生命周期，则保留原入口并在报告中写明理由。窗口协议拆分必须覆盖错误参数、迟到消息、关闭中回调和角色替换。
+- **本轮验证。** 新模型至少覆盖有效、空数据、非法输入和旧会话回包。运行定向单测、类型检查、注释检查、架构检查、Lint、构建和双副本全量回归。并发报告同时记录系统短时饱和样本，不能把系统采样当成单项失败，也不能用单项通过替代重叠负载验收。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

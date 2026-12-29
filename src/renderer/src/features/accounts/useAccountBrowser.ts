@@ -1,6 +1,8 @@
 import { useMemberCooldown } from './useMemberCooldown'
-import { useEffect, useRef, useState } from 'react'
-import { entityKey, type Track } from '../../../../shared/model'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { entityKey } from '../../../../shared/model'
+import type { CommentTarget } from '../../../../shared/comments'
+import { sourceName } from '../../../../shared/catalogue'
 import { accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
@@ -20,13 +22,17 @@ import { sectionOf, type Section } from './sections'
 import { useAccountSelection } from './useAccountSelection'
 import { useAccountScroll, type AccountScroll } from './useAccountScroll'
 import type { AccountLocation } from './useAccountFocus'
-import { useAccountNavigation, useAccountKeys } from './useAccountNavigation'
+import { useAccountNavigation, useAccountKeys, type AccountAnchor } from './useAccountNavigation'
+import {
+  accountContinuation,
+  accountRequestWrites,
+  accountSessionIsCurrent,
+  accountTaskKind
+} from './accountRequestModel'
 
-type Snapshot = {
+type Snapshot = AccountAnchor & {
   route: Page
   data: Loaded
-  top: number
-  focus?: string
   parent?: Snapshot
   detail?: PersonalItem
   selected?: Set<string>
@@ -63,7 +69,13 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   const [fallbackNotice, explain] = useState(!!initial.fallback)
   const [detail, setDetail] = useState<PersonalItem>()
   const [recording, inspect] = useState<PersonalItem>()
-  const [discussion, discuss] = useState<Track>()
+  const [videoKey, showVideo] = useState<string>()
+  const videoDetail = videoKey ? data?.items.find((row) => row.key === videoKey) : undefined
+  const dismissedRequest = useRef<number>(0)
+  const videoOrigin = useRef<HTMLElement | null>(null)
+  const [discussion, discuss] = useState<CommentTarget>()
+  const [resolvedDiscussion, resolveDiscussion] = useState<CommentTarget>()
+  const commentOrigin = useRef<string>(undefined)
   const recordOrigin = useRef<{ top: number; focus: string } | undefined>(undefined)
   const [recheck, requireCheck] = useState(false)
   const previewTop = useRef(0)
@@ -72,9 +84,10 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   const {
     short, view, bindView, heading, returnTo, categoryAnchor, goTo: visit, anchor, toolbarFocus, saveFocus
   } = useAccountNavigation({
-    ...options, section, route, data, busy, message, plan, detail, recording, revision: a.revision
+    ...options, section, route, data, busy, message, plan, detail, recording, revision: a.revision, resolvedDiscussion
   })
   function goTo(...args: Parameters<typeof visit>) {
+    showVideo(undefined)
     visit(...args)
   }
   const [adding, choose] = useState<{ key: string; title: string }>()
@@ -83,19 +96,35 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     !!data || !visible.length, !!(initial.preview || plan || detail || recording || parent || adding)
   )
   const [editable, editList] = useState<{ key: string; title: string }>()
-  const pendingDirectoryPlay = useRef<string | undefined>(undefined)
   const { source, revision } = a,
     base = { source, revision }
+  useLayoutEffect(() => {
+    // 前台查询暂时禁用了该行。同帧先将焦点还给已启用的按钮，再由弹窗记录。
+    if (busy || !resolvedDiscussion) return
+    resolveDiscussion(undefined)
+    if (!covered) discuss(resolvedDiscussion)
+  }, [busy, covered, resolvedDiscussion])
   const nickname = a.name || cn('已登录', 'Signed in')
   const { confirm, cloudAction, cloud, markCloud, checking, checkRow, applyCloudChange } = useAccountCloud({
     account: a, requests, begin, returnTo, nickname, route, plan, en, cn, restrict, show, run, data, set
   })
   function save(focus: string) {
-    if (data && route)
-      remember({ route, data, top: view.current?.scrollTop ?? 0, focus, parent, detail, selected: picked })
+    if (!data || !route) return
+    // 账号详情会重新挂载网格，记录触发角色即可，无需保留原节点。
+    const trigger = document.activeElement?.closest('.resource-more')
+    const more = trigger?.closest<HTMLElement>('[data-item]')?.dataset.item === focus
+    remember({
+      route,
+      data,
+      top: view.current?.scrollTop ?? 0,
+      focus,
+      more,
+      parent,
+      detail,
+      selected: picked
+    })
   }
   function restore(saved: Snapshot) {
-    pendingDirectoryPlay.current = undefined
     reset()
     checkRow(undefined)
     pause(false)
@@ -129,19 +158,22 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     )
     return () => clearTimeout(id)
   }, [plan, en, pending])
-  async function run(q: AccountRequest, child = false, profileAction?: (key: string) => void) {
+  async function run(
+    q: AccountRequest,
+    child = false,
+    after?: { profile?: (key: string) => void; prepared?: () => void }
+  ) {
     const append = q.op === 'feed' && q.page > 1
-    const task = begin(append ? 'append' : q.op === 'feed' ? 'replace' : 'command')
+    const task = begin(accountTaskKind(q, append))
     if (!task) return
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
     saveFocus(q, append)
     block(false)
     if (!append || paused) show('')
     if (q.op === 'feed' && !append) {
-      if (q.feed !== 'playlist' || q.list !== pendingDirectoryPlay.current)
-        pendingDirectoryPlay.current = undefined
       if (route) showSession(false)
       inspect(undefined)
+      showVideo(undefined)
       pause(false)
       requireCheck(false)
       select(undefined)
@@ -166,21 +198,23 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     try {
       const result = await task.send(q)
       if (!task.owns() && q.op !== 'logout' && result.error !== 'expired') return
+      // 按 Esc 后忽略迟到的歌手或评论查询结果。
+      if (q.op === 'link' && videoDetail && dismissedRequest.current === task.version) return
       const fresh = result.accounts.find((item) => item.source === source)
       if (q.op === 'disconnect' && fresh?.phase === 'guest') return
       if (q.op === 'logout' && fresh?.phase === 'guest') {
         notice(
           result.error
             ? cn(
-                '本地已退出，未能确认平台会话已结束。请在网易云设备管理中核对。',
-                'Signed out locally. Check NetEase device management to confirm the remote sign-out.'
+                `本地已退出，未能确认${sourceName(source)}会话已结束。请在${sourceName(source)}设备管理中核对。`,
+                `Signed out locally. Check ${sourceName(source)} device management to confirm the remote sign-out.`
               )
             : cn('平台会话已结束，本地已退出', 'Platform session ended. Signed out locally.'),
           !!result.error
         )
         return
       }
-      if (fresh?.phase !== 'active' || fresh.revision !== revision) {
+      if (!accountSessionIsCurrent(fresh, { source, revision })) {
         notice(accountError(result.error || 'changed', en), true)
         return
       }
@@ -213,6 +247,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         if (result.error === 'changed' && (q.op === 'tracks' || q.op === 'play')) {
           select(undefined)
           inspect(undefined)
+          showVideo(undefined)
           show(
             cn(
               '列表已变化，请刷新后重新选择歌曲。',
@@ -251,7 +286,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         return
       }
       if (q.op === 'link') {
-        if (profileAction && result.destination?.kind === 'userId') {
+        if (after?.profile && result.destination?.kind === 'userId') {
           const resourceKey = entityKey({ source, kind: 'user', id: result.destination.term })
           set(
             (old) =>
@@ -260,13 +295,26 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
                 items: old.items.map((row) => (row.key === q.key ? { ...row, resourceKey } : row))
               }
           )
-          profileAction(resourceKey)
+          after.profile(resourceKey)
           return
         }
         if (result.destination) goTo({ ...result.destination, source }, q.key)
-        if (result.discussion) discuss(result.discussion)
+        if (result.discussion) {
+          commentOrigin.current = q.key
+          resolveDiscussion(result.discussion)
+        }
       }
-      if (q.op === 'tracks' && result.feedback) show(result.feedback)
+      if (q.op === 'play') showVideo((key) => (key === q.key ? undefined : key))
+      if (q.op === 'tracks') {
+        if (q.action === 'prepare') after?.prepared?.()
+        if (result.feedback) show(result.feedback)
+        else if (videoDetail && (q.action === 'append' || q.action === 'insert'))
+          show(
+            q.action === 'append'
+              ? cn('已加入播放队列', 'Added to queue')
+              : cn('已设为下一首播放', 'Playing next')
+          )
+      }
       if (q.op === 'play' || append) requests.continuation = result.continuation
       if (q.op === 'check') show(cn('已验证本人身份', 'Identity verified'))
       if (q.op === 'feed') {
@@ -319,7 +367,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     } catch {
       if (task.current()) {
         if (append) pause(true)
-        const write = ['member', 'subscribe', 'like', 'dislike', 'sync', 'logout'].includes(q.op)
+        const write = accountRequestWrites(q.op)
         if (q.op === 'sync' || q.op === 'preview') {
           if (plan) anchor.current = { top: previewTop.current }
           preview(undefined)
@@ -338,37 +386,40 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       feed,
       page,
       list,
-      continuation: page > 1 ? requests.continuation : undefined,
+      continuation: accountContinuation({ ...base, op: 'feed', feed, page, list }, page, requests.continuation),
       variant: page === 1 && route?.feed === feed ? route.variant : undefined
     })
-  const seeking =
-    pendingDirectoryPlay.current &&
-    route?.feed === 'playlist' &&
-    route.list === pendingDirectoryPlay.current &&
-    !data?.items.some((item) => item.kind === 'song' && !item.unavailable)
   const sentinel = useAccountPaging({
-    requests, route, data, load, view, short, seeking: !!seeking,
+    requests, route, data, load, view, short,
     blocked: !!(pending || plan || paused || recheck),
-    obscured: !!(recording || covered || discussion)
+    obscured: !!(recording || videoDetail || covered || discussion)
   })
   function act(action: PersonalAction, items: PersonalItem[]) {
     if (!items.length || items.length > 500 || busy) return
+    if (action === 'play' || action === 'insert' || action === 'append') {
+      items = items.filter((item) => !item.unavailable)
+      if (!items.length) return show(accountError('unavailable', en))
+    }
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
   }
   function link(item: PersonalItem, target: PersonalLink, artistIndex?: number) {
     if (!busy) void run({ ...base, op: 'link', target, key: item.key, artistIndex })
   }
-  function inspectItem(item: PersonalItem) {
+  function inspectItem(item: PersonalItem, video: boolean) {
     if (busy) return
     const current = requests.inspect()
-    if (a.source === 'BI' && item.video && item.videoId) {
+    if (video) {
       show('')
-      void window.light
-        .openBiliDetails(item.videoId, item.title.slice(0, 240))
-        .catch(() => false)
-        .then((opened) => {
-          if (!opened && current()) inspect(item)
-        })
+      const active = document.activeElement
+      videoOrigin.current = active instanceof HTMLElement && active.closest('[data-item]') ? active : null
+      if (a.source === 'BI' && item.video && item.videoId) {
+        void window.light
+          .openBiliDetails(item.videoId, item.title.slice(0, 240))
+          .catch(() => false)
+          .then((opened) => {
+            if (!opened && current()) showVideo(item.key)
+          })
+      } else showVideo(item.key)
       return
     }
     recordOrigin.current = { top: view.current?.scrollTop ?? 0, focus: item.key }
@@ -438,6 +489,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     } else openSection(initial.section, initial.feed)
   }, previous)
   function playFrom(item: PersonalItem) {
+    if (item.unavailable) return show(accountError('unavailable', en))
     const keys = songs.filter((song) => !!song.video === !!item.video).map((song) => song.key)
     if (!keys.includes(item.key) || keys.length > accountItemLimit) {
       show(
@@ -450,30 +502,6 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     }
     void run({ ...base, op: 'play', key: item.key, keys })
   }
-  function playDirectory(item: PersonalItem) {
-    if (busy || item.kind !== 'playlist') return
-    pendingDirectoryPlay.current = item.key
-    openAccountList(item)
-  }
-  useEffect(() => {
-    const key = pendingDirectoryPlay.current
-    if (!key || busy || !detail || detail.key !== key || route?.feed !== 'playlist' || route.list !== key)
-      return
-    if (!data || paused) {
-      pendingDirectoryPlay.current = undefined
-      return
-    }
-    const first = songs.find((item) => !item.unavailable)
-    if (!first) {
-      if (!data.more) {
-        pendingDirectoryPlay.current = undefined
-        show(cn('这个目录没有可播放的歌曲。', 'This directory has no playable songs.'))
-      }
-      return
-    }
-    pendingDirectoryPlay.current = undefined
-    playFrom(first)
-  }, [data, detail, busy, songs, paused, route])
   function openAccountList(item: PersonalItem) {
     if (busy || item.kind !== 'playlist') return
     save(item.key)
@@ -481,10 +509,26 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     editList(item.editable ? item : undefined)
     load('playlist', 1, item.key)
   }
+  function prepare(items: PersonalItem[], prepared: () => void) {
+    if (!items.length || items.length > 500 || items.some((item) => !item.media)) return
+    void run({ ...base, op: 'tracks', action: 'prepare', keys: items.map((item) => item.key) }, false, {
+      prepared
+    })
+  }
   function openChild(item: PersonalItem, feed: PersonalFeed, add = false) {
     save(item.key)
     if (add) choose(item)
     void run({ ...base, op: 'feed', feed, page: 1 }, true)
+  }
+  function closeVideo() {
+    dismissedRequest.current = requests.version
+    if (busy) returnTo.current = videoOrigin.current
+    showVideo(undefined)
+    show('')
+  }
+  function openComments(item: PersonalItem, target: CommentTarget) {
+    commentOrigin.current = item.key
+    discuss(target)
   }
   return {
     base,
@@ -496,7 +540,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     status: { pending, message, busy, writing, paused, blocked, restricted, recheck },
     viewport: { short, bindView, heading, categoryAnchor, sentinel },
     commands: { confirm, run, load, goTo, act, link, playFrom },
-    overlays: { discussion, discuss },
+    overlays: { discussion, discuss, commentOrigin, videoDetail, closeVideo },
     selection,
     rows: {
       view,
@@ -507,7 +551,8 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       cloudAction,
       openChild,
       openAccountList,
-      playDirectory
+      prepare,
+      openComments
     }
   }
 }

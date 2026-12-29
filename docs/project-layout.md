@@ -79,6 +79,17 @@
 
 本轮完成后再次执行 `npm run check:architecture -- --sizes`。行数用于定位复查对象，不能通过压行或空壳文件改变职责判断。需要保留在原文件的协议表和装配顺序，应在报告中写明资源所有者与未拆分理由。
 
+### 第十轮拆分入口
+
+| 功能 | 入口与边界 | 复查重点 |
+| --- | --- | --- |
+| 应用外壳 | [App](../src/renderer/src/App.tsx)连接共享状态和页面动作，[AppPanelLayer](../src/renderer/src/features/shell/AppPanelLayer.tsx)分派全屏面板，[appPanelModel](../src/renderer/src/features/shell/appPanelModel.ts)解析面板键 | 面板只接收显式 props，曲谱编号和设置缓存键由纯模型决定 |
+| 音乐岛窗口协议 | [islandProtocol](../src/main/windows/islandProtocol.ts)校验角色、平台、动作和参数，[island](../src/main/windows/island.ts)拥有窗口生命周期 | 非法动作、平台限制、越界时间、迟到消息和销毁中的窗口都要拒绝写回 |
+| htdemucs 运行时 | [runtimeContract](../src/renderer/src/audio/htdemucs/runtimeContract.ts)校验模型清单、声源和设备能力，[runtime](../src/renderer/src/audio/htdemucs/runtime.ts)执行计算图 | 分配缓冲区前拒绝错误 segment、无 shader-f16 设备和越界声源 |
+| 账号请求 | [accountRequestModel](../src/renderer/src/features/accounts/accountRequestModel.ts)管理任务分类、身份、续页和写操作，[useAccountBrowser](../src/renderer/src/features/accounts/useAccountBrowser.ts)持有生命周期 | 来源、修订号和 active 阶段共同确认回包归属，续页凭据不得泄露到首屏或命令 |
+
+第十轮拆分继续保留 [playerWindows](../src/main/windows/playerWindows.ts) 的窗口实例所有权。若拆分模块只转发单次调用，继续拆分会削弱资源归属和关闭时序，因此在报告中保留原边界与复查理由。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
