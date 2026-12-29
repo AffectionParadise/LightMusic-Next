@@ -77,7 +77,8 @@ export function ListViewport<T extends Tag = 'div'>({
       const reserve = sideDock ? Math.max(size + 12, space) : space
       // 回顶按钮与滚动内容边界保持固定间距。底部留位只负责末行和焦点，不再改变横向停靠，避免窄列和普通列的按钮贴边程度不同。
       const gutter = list.offsetWidth - list.clientWidth
-      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, Math.max(0, (list.offsetWidth - size) / 2))
+      const edgeGap = gutter + 8
+      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, edgeGap, Math.max(0, (list.offsetWidth - size) / 2))
       if (parent) {
         const bounds = listInsets(parent)
         if (bounds.overflow === 'auto' || bounds.overflow === 'scroll') {
@@ -91,6 +92,7 @@ export function ListViewport<T extends Tag = 'div'>({
       // 一小段滚动后即可返回，大窗口不必先滚满一屏。
       distance = height > space ? Math.min(144, Math.max(48, height / 3)) : 0
       list.style.setProperty('--return-space', reserve + 'px')
+      list.style.setProperty('--return-gutter', gutter + 'px')
       // 表单控件靠右对齐。扣除滚动条和已有内边距，只为按钮与焦点环补足剩余宽度。
       const inline = Math.max(0, inset + size + 4 - gutter - paddingEnd)
       list.style.setProperty('--return-inline', inline + 'px')

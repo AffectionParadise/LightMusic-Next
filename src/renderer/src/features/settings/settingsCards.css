@@ -12,7 +12,8 @@
   padding: 14px 18px 9px;
   border-radius: var(--card-radius);
   border: 1px solid var(--line);
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: var(--card-shadow);
   margin: 2px 0 14px;
 }
@@ -29,13 +30,17 @@
   --return-layout: form;
 }
 .settings .pref-page + .list-return {
-  --return-inset: 2px !important;
+  --return-inset: calc(var(--return-gutter, 0px) + 1px) !important;
+}
+.settings .pref-side nav + .list-return {
+  --return-inset: calc(var(--return-gutter, 0px) + 1px) !important;
 }
 :is(.settings .pref-page > section, .background > .dialog .body) > .pref-card:not(:has(.about-music)) {
-  padding-inline-end: min(var(--return-inline, 28px), 28px);
+  padding-inline-end: min(var(--return-inline, 28px), 34px);
 }
 .pref-card:has(.about-music) {
   background: transparent;
+  backdrop-filter: none;
   padding: 0;
   border: none;
   box-shadow: none;
@@ -44,7 +49,7 @@
   margin-block: 4px 12px;
   padding: 0 14px 10px;
   border-radius: var(--panel-radius);
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .reading-fields {
   padding-block-start: var(--summary-gap);

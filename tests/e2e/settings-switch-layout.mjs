@@ -69,7 +69,7 @@ try {
       console.log(JSON.stringify({ width, height, zoom, enabled, frames: samples.length, shift, gap, inset }))
       assert.equal(await stems.isChecked(), enabled)
       assert.ok(samples.length > 1 && shift < 1, 'switch shifted horizontally')
-      assert.ok(inset <= 32, 'unexpected empty column')
+      assert.ok(inset <= 36, 'unexpected empty column')
       assert.ok(gap >= 0, 'return button overlaps the switch column')
       if (!enabled) continue
       // 对齐回顶和清空按钮的中心线，再通过真实指针验证命中与焦点。
