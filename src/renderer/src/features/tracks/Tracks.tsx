@@ -1,13 +1,57 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { media } from '../../audio/audio'
 import { streamInfo } from '../../audio/videoStream'
+import { Icon } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
 type Audio = { label: string; language: string; enabled: boolean }
 import type { Shared } from '../../lib/appContract'
 type Option = { language?: string; label?: string; lang?: string; name?: string }
 const identity = (v: Option, i: number) =>
   [v.language || v.lang || '', v.label || v.name || String(i)].join('|').slice(0, 150)
 
-export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
+// 折叠时仍由 Tracks 同步媒体轨道，展开和收起只改变选择控件的呈现。
+function TrackOptions({ label, quality, children }: { label: string; quality?: string; children: ReactNode }) {
+  const [expanded, expand] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (!expanded) return
+    const group = root.current!
+    group.querySelector<HTMLElement>('select, [aria-pressed=true]')?.focus({ preventScroll: true })
+    const outside = (e: Event) => {
+      if (e.target instanceof Node && !group.contains(e.target)) expand(false)
+    }
+    document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [expanded])
+  return (
+    <div className="video-track-options" ref={root} onKeyDown={e => {
+      if (e.key !== 'Escape' || !expanded || e.defaultPrevented) return
+      e.preventDefault()
+      e.stopPropagation()
+      expand(false)
+      trigger.current?.focus({ preventScroll: true })
+    }}>
+      <button ref={trigger} className="btn" aria-expanded={expanded} aria-label={label}
+        data-tip={label} onClick={() => expand(!expanded)}>
+        {quality || <Icon name="more" />}
+      </button>
+      <Reveal mode="overlay" className="video-field-layer">
+        {expanded && <div className="video-fields" role="group" aria-label={label}>{children}</div>}
+      </Reveal>
+    </div>
+  )
+}
+
+export function Tracks({ s, send, compact, quality, children }: Pick<Shared, 's' | 'send'> & {
+  compact: boolean
+  quality?: string
+  children: ReactNode
+}) {
   const en = s.prefs.language === 'en'
   const [, redraw] = useState(0)
   useEffect(() => {
@@ -31,6 +75,14 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
   const { audioLanguage, captionLanguage } = s.tools?.notes ?? {}
   const aList = h?.audioTracks.length ? h.audioTracks : audio
   const cList = h?.subtitleTracks.length ? h.subtitleTracks : subs
+  const selectedAudio = h?.audioTracks.length ? h.audioTrack : audio.findIndex(t => t.enabled)
+  const selectedSub = h?.subtitleTracks.length ? h.subtitleTrack : subs.findIndex(t => t.mode === 'showing')
+  const hint = (label: string, item: Option | undefined, index: number) => {
+    const name = item?.name || item?.label || item?.lang || item?.language || (index >= 0 ? String(index + 1) : '')
+    return { 'aria-label': label, 'data-tip': name ? label + ' · ' + name : label }
+  }
+  const audioHint = hint(en ? 'Audio' : '音轨', aList[selectedAudio], selectedAudio)
+  const subHint = hint(en ? 'Embedded subtitles' : '内嵌字幕', cList[selectedSub], selectedSub)
   const aIndex = aList.findIndex((v, i) => identity(v, i) === audioLanguage)
   const cIndex =
     captionLanguage === 'off' ? -1 : cList.findIndex((v, i) => identity(v, i) === captionLanguage)
@@ -52,7 +104,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
         track.mode = i === cIndex ? 'showing' : 'disabled'
       })
   }, [s.session, h, cIndex, cList.length, captionLanguage])
-  return (
+  const fields = (
     <>
       {h && h.levels.length > 1 && (
         <select
@@ -72,7 +124,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       )}
       {h && h.audioTracks.length > 1 ? (
         <select
-          aria-label={en ? 'Audio' : '音轨'}
+          {...audioHint}
           value={h.audioTrack}
           onChange={(e) => {
             h.audioTrack = +e.target.value
@@ -88,8 +140,8 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       ) : (
         audio.length > 1 && (
           <select
-            aria-label={en ? 'Audio' : '音轨'}
-            value={audio.findIndex((t) => t.enabled)}
+            {...audioHint}
+            value={selectedAudio}
             onChange={(e) => {
               save('audioLanguage', audio, +e.target.value)
               audio.forEach((t, i) => {
@@ -107,7 +159,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       )}
       {h && h.subtitleTracks.length ? (
         <select
-          aria-label={en ? 'Embedded subtitles' : '内嵌字幕'}
+          {...subHint}
           value={h.subtitleTrack}
           onChange={(e) => {
             h.subtitleTrack = +e.target.value
@@ -124,8 +176,8 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       ) : (
         subs.length > 0 && (
           <select
-            aria-label={en ? 'Embedded subtitles' : '内嵌字幕'}
-            value={subs.findIndex((t) => t.mode === 'showing')}
+            {...subHint}
+            value={selectedSub}
             onChange={(e) => {
               save('captionLanguage', subs, +e.target.value)
               subs.forEach((t, i) => {
@@ -142,6 +194,17 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
           </select>
         )
       )}
+      {children}
     </>
+  )
+  if (!compact) return fields
+  if (!children && !cList.length && aList.length < 2 && (h?.levels.length ?? 0) < 2) return null
+  return (
+    <TrackOptions
+      label={en ? 'Quality, audio and subtitles' : '画质、音轨与字幕'}
+      quality={quality}
+    >
+      {fields}
+    </TrackOptions>
   )
 }

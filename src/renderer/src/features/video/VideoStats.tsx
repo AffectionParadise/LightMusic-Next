@@ -148,7 +148,10 @@ export function VideoStats({
     <section
       className="video-stats"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        // 从两端离开时先将焦点交还触发器，避免键盘落到浮层遮住的控制栏。
+        const edge = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey &&
+          (e.target as HTMLElement).matches(e.shiftKey ? '.row > button' : '.segments > button')
+        if (e.key === 'Escape' || edge) {
           e.preventDefault()
           e.stopPropagation()
           close()
@@ -162,7 +165,7 @@ export function VideoStats({
           <Icon name="close" />
         </Btn>
       </div>
-      <dl>
+      <dl tabIndex={0} aria-label={cn('播放统计明细', 'Playback statistics details')}>
         {rows.map(([key, value]) => (
           <div key={key}>
             <dt>{key}</dt>

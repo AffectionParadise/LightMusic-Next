@@ -44,6 +44,9 @@ main.pip-player {
   display: grid;
   place-items: center;
 }
+.pip-captions.video :is(.subtitle, .cue-plane) {
+  font-size: clamp(13px, 3.6vw, 24px) !important;
+}
 .pip-captions.video .subtitle {
   /* 使用小窗的可用空间约束用户设置的字幕底距，避免宽矮视频的多行字幕进入标题栏。 */
   --offset: max(var(--caption-bottom), var(--caption-offset));
@@ -52,12 +55,7 @@ main.pip-player {
   overflow: hidden auto;
   overscroll-behavior: contain;
   line-height: 1.35;
-  font-size: clamp(13px, 3.6vw, 24px) !important;
   transition: bottom 260ms var(--ease-out), max-height 260ms var(--ease-out);
-}
-.pip-captions .subtitle[tabindex] {
-  pointer-events: auto;
-  outline-offset: -2px;
 }
 .pip-player .pip-chrome {
   --accent: var(--pip-accent);
@@ -233,7 +231,7 @@ main.pip-player {
 /* 阅读长字幕期间固定可用高度，避免自动收起控制栏时丢失滚动位置。 */
 .pip-player.is-idle:not(:has(
   .pip-chrome :is(:where([data-list-keys]) :focus-visible, :active),
-  .pip-controls:hover, .progress:hover, .subtitle[tabindex]:is(:hover, :focus-visible)
+  .pip-controls:hover, .progress:hover, :is(.subtitle, .cue-plane)[tabindex]:is(:hover, :focus-visible)
 )) {
   cursor: none;
   .pip-chrome {

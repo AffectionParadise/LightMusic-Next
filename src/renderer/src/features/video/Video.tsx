@@ -1,6 +1,6 @@
 import type { Shared } from '../../lib/appContract'
 import type { VideoPip } from './PictureWindow'
-import { type Ref, type ReactNode, useRef, useState, useEffect, useImperativeHandle } from 'react'
+import { type CSSProperties, type Ref, type ReactNode, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle } from 'react'
 import { media } from '../../audio/audio'
 import { active, trackByline } from '../../../../shared/model'
 import { biliQualityNote } from '../../../../shared/bili'
@@ -8,12 +8,15 @@ import { blockedShortcut, editingShortcut, chord } from '../../../../shared/keys
 import { Btn } from '../../ui/Btn'
 import { Icon, Segments } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { LoaderCircle } from 'lucide-react'
 import { VideoStats } from './VideoStats'
 import { CaptionOverlay } from '../player/PlaybackTools'
 import { Tracks } from '../tracks/Tracks'
 import { settingHelp } from '../settings/settingHelp'
 import { videoLimits } from '../../../../shared/sources'
+
+const qualityLabels = videoLimits.map(v => v === 2160 ? '4K' : v === 1440 ? '2K' : v + 'p')
 
 export type VideoControls = {
   toggleFit: () => void
@@ -60,6 +63,23 @@ export function Video({
   const [dimensions, size] = useState<[number,number]>([0,0])
   const [error, report] = useState('')
   const [stats, showStats] = useState(false)
+  const [compact, compactControls] = useState(false)
+  useLayoutEffect(() => {
+    const video = box.current!
+    const header = video.querySelector<HTMLElement>('.video-top')!
+    const footer = video.querySelector<HTMLElement>('.videoActions')!
+    // 控制栏会随音轨加载、缩放和全屏切换重新换行。用同一帧的实际边界给字幕和统计面板留位。
+    const measure = () => {
+      const frame = video.getBoundingClientRect()
+      compactControls(frame.width < 600 || frame.height < 320)
+      video.style.setProperty('--caption-top', header.getBoundingClientRect().bottom - frame.top + 'px')
+      video.style.setProperty('--caption-bottom', frame.bottom - footer.getBoundingClientRect().top + 'px')
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    for (const el of [video, header, footer]) observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const firstFrame = useRef<number | undefined>(undefined)
   const stalled = useRef(0)
   useEffect(() => {
@@ -200,9 +220,14 @@ export function Video({
     return () => window.removeEventListener('keydown', key)
   }, [p.keyFull, p.shortcutsOn, p.videoHideMs, s.playing, floating.host])
   const by = trackByline(t)
+  const titleHint = useOverflowHint(t?.title || '')
+  const detail = [resolution, note].filter(Boolean).join(' · ')
+  const detailHint = useOverflowHint(detail)
+  const quality = videoLimits.indexOf(p.mvQuality)
   return (
     <div
       ref={box}
+      style={{ '--caption-offset': (s.tools?.notes.safeArea || 0) + '%' } as CSSProperties}
       className={'video' + (crop ? ' crop' : '') + (asleep && !pip ? ' sleep' : '') +
         (pip ? ' pip-away' : '') + (floating.closing ? ' pip-return' : '')}
       role="region"
@@ -210,7 +235,13 @@ export function Video({
       onPointerMove={wake}
       onPointerDown={wake}
       onFocus={wake}
-      onKeyDown={wake}
+      onKeyDown={(e) => {
+        wake()
+        if (!e.ctrlKey && !e.metaKey && !e.altKey &&
+          (e.target as Element).matches('.subtitle[tabindex], .cue-plane[tabindex], .video-stats dl, .video-fields') &&
+          /^(Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down))$/.test(e.key))
+          e.stopPropagation()
+      }}
       onClick={(e) => {
         if (e.target !== media) return
         clearTimeout(clickTimer.current)
@@ -236,20 +267,20 @@ export function Video({
               />
             )}
             <div className="video-title">
-              <strong data-tip={t.title}>{t.title}</strong>
+              <strong ref={titleHint} dir="auto">{t.title}</strong>
               <div>
                 {by && <span>{credits}</span>}
-                {resolution && <small data-tip={note || undefined}>{[resolution,note].filter(Boolean).join(' · ')}</small>}
+                {resolution && <small ref={detailHint}>{detail}</small>}
               </div>
             </div>
           </>
         )}
         <div className="grow" />
-        <div className="movie-actions">{actions}</div>
+        <div className="video-track-actions">{actions}</div>
         <Btn
           title={cn('视频专注模式', 'Focus on video')}
           pressed={p.videoFocus}
-            cls={p.videoFocus ? 'on' : ''}
+          cls={p.videoFocus ? 'on' : ''}
           click={() => set({ videoFocus: !p.videoFocus })}
         >
           <Icon name="videoFocus" />
@@ -311,20 +342,21 @@ export function Video({
           <div className="movie-transport">{transport}</div>
           <div className="movie-settings">
             {options}
-            <Tracks s={s} send={send} />
-            {t.source && (
-              <div
-                className="movie-quality"
-                data-tip={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
-              >
-                <Segments
-                  label={cn('MV 画质', 'MV quality')}
-                  items={videoLimits.map((v) => (v === 2160 ? '4K' : v === 1440 ? '2K' : v + 'p'))}
-                  value={videoLimits.indexOf(p.mvQuality)}
-                  change={(index) => set({ mvQuality: videoLimits[index] })}
-                />
-              </div>
-            )}
+            <Tracks s={s} send={send} compact={compact} quality={t.source ? qualityLabels[quality] : undefined}>
+              {t.source && (
+                <div
+                  className="movie-quality"
+                  data-tip={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
+                >
+                  <Segments
+                    label={cn('MV 画质', 'MV quality')}
+                    items={qualityLabels}
+                    value={quality}
+                    change={(index) => set({ mvQuality: videoLimits[index] })}
+                  />
+                </div>
+              )}
+            </Tracks>
             <Btn
               title={cn('加载字幕', 'Load subtitles')}
               cls={s.tools?.captionLabels.length ? 'on' : ''}

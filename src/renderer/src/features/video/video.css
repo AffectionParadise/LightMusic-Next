@@ -14,7 +14,7 @@
   display: grid;
   place-items: center;
   isolation: isolate;
-  container-type: inline-size;
+  container: cinema / size;
   background: #050609;
   color: var(--fg);
   overflow: hidden;
@@ -42,19 +42,29 @@
 .video-chrome {
   position: absolute;
   inset-inline: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
   transition: opacity 0.2s;
 }
-.video-chrome :is(button, select, input, .video-title, .progress, .volume) {
+.video-chrome :is(button, select, input, .video-title, .progress, .volume, .video-fields) {
   pointer-events: auto;
+}
+/* 渐变延伸到画面上，测量控制栏时只计入实际占位。 */
+.video-chrome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
 .video-top {
   top: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: clamp(13px, 2.75vh, 28px) var(--inset) 52px;
+  gap: clamp(3px, 1.25cqw, 12px);
+  padding: clamp(13px, 2.75vh, 28px) var(--inset) 8px;
+}
+.video-top::before {
+  bottom: -44px;
   background: linear-gradient(#030710de, #03071075 53%, transparent);
 }
 .video-top img {
@@ -66,6 +76,9 @@
 .video-title {
   min-width: 0;
   text-shadow: 0 1px 6px #0009;
+}
+.video-title :is(strong, small):focus-visible {
+  outline-offset: -2px;
 }
 .video-title strong,
 .video-title span {
@@ -89,6 +102,12 @@
   font-size: 13px;
 }
 .video-title small {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
   border: 1px solid #ffffff55;
   border-radius: calc(var(--compact-radius) / 2);
   padding: 0 5px;
@@ -96,7 +115,10 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.video .movie-actions,
+.video-title span + small {
+  max-width: 50%;
+}
+.video-track-actions,
 .movie-controls,
 .movie-transport,
 .movie-settings {
@@ -104,11 +126,12 @@
   align-items: center;
   gap: clamp(2px, 0.65vw, 12px);
 }
-.video .movie-actions {
+.video-track-actions {
+  flex: none;
   border-right: 1px solid var(--line);
   padding-right: 13px;
 }
-.video:fullscreen .movie-actions > :not(.queue-trigger) {
+.video:fullscreen .video-track-actions > :not(.queue-trigger) {
   display: none;
 }
 .video .video-close {
@@ -127,7 +150,10 @@
 }
 .videoActions {
   bottom: 0;
-  padding: 62px var(--inset) clamp(12px, 2.4vh, 26px);
+  padding: 8px var(--inset) clamp(12px, 2.4vh, 26px);
+}
+.videoActions::before {
+  top: -54px;
   background: linear-gradient(transparent, #030710b8 52%, #030710f5);
 }
 .videoActions .progress {
@@ -145,6 +171,15 @@
 }
 .movie-controls {
   justify-content: space-between;
+  flex-wrap: wrap;
+}
+.movie-settings {
+  flex: none;
+  width: max-content;
+  margin-left: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .movie-transport,
 .movie-settings {
@@ -157,9 +192,9 @@
   width: clamp(64px, 8vw, 126px);
 }
 .movie-settings select {
-  width: auto;
-  min-width: 50px;
-  max-width: clamp(74px, 10vw, 150px);
+  /* 选择框按同一宽度参与换行和排版，避免长轨道名加载后把全屏按钮单独挤到下一行。 */
+  width: clamp(96px, 12vw, 150px);
+  max-width: 100%;
   height: 30px;
   font-size: 13px;
   color-scheme: dark;
@@ -172,6 +207,10 @@
 .movie-quality .segments {
   background: #ffffff19;
 }
+.movie-quality {
+  min-width: 0;
+  max-width: 100%;
+}
 .movie-quality .segments button {
   font-size: 12px;
   padding: 0 5px;
@@ -181,10 +220,52 @@
 .movie-quality .segments button[aria-pressed='false'] {
   color: #fff;
 }
+.movie-settings .video-track-options > .btn:not(:has(.control-icon)) {
+  width: auto;
+  min-width: 46px;
+  padding-inline: 5px;
+  border-radius: var(--field-radius);
+  background: var(--hover);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.video-field-layer {
+  position: absolute;
+  right: var(--inset);
+  bottom: 100%;
+  width: min(360px, 100cqw - 2 * var(--inset));
+  z-index: 2;
+}
+.video-fields {
+  /* 保留一行选择器，更多轨道在面板内滚动。 */
+  --room: calc(100cqh - var(--caption-bottom) - var(--caption-top));
+  max-height: max(40px, var(--room));
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr));
+  gap: 8px;
+  padding: clamp(2px, (var(--room) - 37px) / 2, 10px) 10px;
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--line);
+  background: var(--flyout-background);
+  box-shadow: 0 10px 30px #0005;
+}
+.movie-settings .video-fields select {
+  width: 100%;
+}
+.video-fields .movie-quality {
+  grid-column: 1 / -1;
+}
+.video-fields .segments {
+  width: 100%;
+}
+.video-fields .segments button {
+  padding-inline: 1px;
+}
 .video .subtitle {
   position: absolute;
   z-index: 2;
-  bottom: clamp(99px, 15vh, 138px);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-width: 90%;
@@ -195,9 +276,53 @@
     0 2px 4px #000,
     0 0 6px #000a;
   pointer-events: none;
-  transition: bottom 0.19s;
+  transition: bottom 0.19s, max-height 0.19s;
 }
-.video .subtitle span {
+/* 普通字幕与定位字幕共用可读区域。短窗下避免用户底距把最后一行推入标题。 */
+.video {
+  --cue-top: var(--caption-top, 0px);
+  --cue-bottom: var(--caption-bottom, clamp(99px, 15vh, 138px));
+}
+.cinema .video .subtitle {
+  --offset: max(var(--cue-bottom), min(var(--caption-offset, 0%), 100% - var(--cue-top) - 1lh));
+  --available: calc(100% - var(--cue-top) - var(--offset));
+  bottom: var(--offset);
+  max-height: var(--available);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+/* 单一行高的长字幕按整行展示，译文和图片使用各自的自然高度。 */
+.cinema .video .subtitle:not(:has(.secondary-caption, img)) {
+  max-height: min(var(--available), max(1lh, round(down, var(--available), 1lh)));
+}
+.video .cue-region {
+  position: absolute;
+  inset: var(--cue-top) 0 var(--cue-bottom);
+  pointer-events: none;
+  transition: inset-block 0.19s;
+}
+.reduce .video .cue-region {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .video .cue-region {
+    transition: none;
+  }
+}
+.video .cue-region .cue-plane {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* 字幕靠近上下边界时，避免渐变再次压暗首尾两行。 */
+.cinema .video:has(.subtitle, .cue-region) .video-chrome::before {
+  inset-block: 0;
+}
+.video :is(.subtitle, .cue-plane)[tabindex] {
+  pointer-events: auto;
+  outline-offset: -2px;
+}
+.video .subtitle > span,
+.video .subtitle > div > span {
   background: #05070c82;
   padding: 0.1em 0.43em;
   border-radius: 0.22em;
@@ -208,15 +333,17 @@
   font-size: 14px;
   text-align: left;
 }
-.video.sleep:not(:has(.queue-screen)):not(:has(.video-chrome :is(:hover, :where([data-list-keys]) :focus-visible, :active, :open, [aria-expanded='true']))) {
+.video.sleep:not(:has(
+  .queue-screen, .video-chrome :is(:hover, :where([data-list-keys]) :focus-visible, :active, :open, [aria-expanded='true']),
+  :is(.subtitle, .cue-plane)[tabindex]:is(:hover, :focus-visible)
+)) {
   cursor: none;
   .video-chrome {
     opacity: 0;
     --video-controls-asleep: 1;
   }
-  .subtitle {
-    bottom: 6%;
-  }
+  --cue-top: 6%;
+  --cue-bottom: 6%;
 }
 /* 通用命中检测规则不参与 :has() 失效计算，避免单个歌词字等无关变化触发整个主区样式重算。 */
 @container style(--video-controls-asleep: 1) {
@@ -239,17 +366,7 @@
   border-radius: var(--row-radius);
   background: var(--flyout-background);
 }
-@container (max-width:1080px) {
-  .movie-controls:has(.movie-quality),
-  .movie-settings:has(.movie-quality) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .movie-controls:has(.movie-quality) .movie-transport {
-    margin-right: auto;
-  }
-}
-@container (max-width:880px) {
+@container cinema (max-width: 880px) {
   .movie-settings,
   .movie-transport {
     gap: 1px;
@@ -262,17 +379,10 @@
     margin: 0;
   }
   .movie-settings select {
-    max-width: 75px;
-  }
-  .movie-controls:has(select:nth-of-type(2)),
-  .movie-controls:has(.movie-quality) {
-    flex-wrap: wrap;
-  }
-  .movie-settings {
-    margin-left: auto;
+    width: 96px;
   }
 }
-@container (max-width:700px) {
+@container cinema (max-width: 700px) {
   .video-chrome .btn :is(svg, .control-icon) {
     width: 18px;
     height: 18px;
@@ -282,7 +392,6 @@
     height: 30px;
   }
   .movie-controls {
-    flex-wrap: wrap;
     gap: 4px;
   }
   .movie-transport .volume input {
@@ -293,33 +402,103 @@
   }
   .video-title div {
     font-size: 12px;
+    gap: 4px;
   }
+  .video-track-actions {
+    gap: 1px;
+    padding-right: 4px;
+  }
+}
+@container cinema (max-width: 480px) {
+  .video-top,
+  .videoActions {
+    padding-inline: 8px;
+  }
+  .video-title small {
+    padding-inline: 3px;
+  }
+  .movie-transport,
   .movie-settings {
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: space-between;
+    width: 100%;
   }
 }
-/* 多音轨和字幕轨时预留第二行控件。 */
-@media (max-width: 920px) {
-  .video:has(.movie-settings select:nth-of-type(2)) .subtitle,
-  .video:has(.movie-quality) .subtitle {
-    bottom: 142px;
+@container cinema (max-height: 300px) {
+  .video-top {
+    padding-block: 5px 4px;
+  }
+  .video-title div {
+    margin-top: 1px;
+  }
+  .videoActions {
+    padding-block: 4px 6px;
+  }
+  .videoActions .progress {
+    margin-bottom: 0;
+  }
+  .movie-controls {
+    gap: 2px;
+  }
+  .videoActions .btn.play {
+    height: 32px;
+    width: 32px;
+  }
+  .cinema .video .subtitle {
+    line-height: 1.3;
   }
 }
-@media (max-width: 680px) {
-  .video .subtitle {
-    bottom: 132px;
-  }
-}
-
 .playpage.cinema.video-focus {position:fixed;inset:0;padding:0;z-index:9;background:#050609}
 .cinema.video-focus .video {width:100%;height:100%;border-radius:0}
 main:has(.video-focus) > header {visibility:hidden}
-.video-stats {position:absolute;top:clamp(70px,12vh,108px);right:var(--inset);z-index:4;width:min(306px,88%);max-height:calc(100% - 174px);overflow:auto;background:var(--flyout-background);border:1px solid var(--line);border-radius:var(--card-radius);box-shadow:0 12px 42px #0006;padding:12px 16px;color:#f3f7ff;font-size:13px}
-.video-stats dl {margin:6px 0 14px;user-select:text;cursor:text}
-.video-stats dl div {display:flex;justify-content:space-between;gap:10px;padding:4px 0}
-.video-stats dt {color:var(--muted);flex-shrink:0}
-.video-stats dd {font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere;text-align:right}
+.video-stats {
+  /* 先为标题、明细和播放模式留出空间，余量足够时再避开上下工具栏。 */
+  --spare: calc((100% - 216px) / 2);
+  --top: clamp(8px, var(--spare), var(--caption-top, 70px));
+  position: absolute;
+  top: var(--top);
+  right: var(--inset);
+  z-index: 4;
+  width: min(306px, 100% - 2 * var(--inset));
+  max-height: calc(100% - var(--top) - clamp(8px, var(--spare), var(--caption-bottom, 104px)));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 6px;
+  background: var(--flyout-background);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: 0 12px 42px #0006;
+  padding: clamp(6px, 1.6vh, 12px) clamp(10px, 2vw, 16px);
+  color: var(--fg);
+  font-size: 13px;
+}
+.video-stats dl {
+  margin: 0;
+  padding-right: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  user-select: text;
+  cursor: text;
+}
+.video-stats dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.video-stats dt {
+  flex: none;
+  max-width: 48%;
+  color: var(--muted);
+}
+.video-stats dd {
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 .video-stats .segments {width:100%}
 .video-stats .segments button {min-width:0;padding-inline:2px;white-space:normal}
 

@@ -235,6 +235,9 @@ try {
   await cue.press('Space')
   await w.waitForFunction(() => window.original.paused)
   await send({ type: 'settings', patch: { videoHideMs: 0 } })
+  // 中段定位已经验证。交接前回到片头，避免六秒样本在两次窗口切换和自动隐藏期间自然循环。
+  await rail.press('Home')
+  await w.waitForFunction(() => window.original.paused && !window.original.seeking && window.original.currentTime < 0.2)
   await resize([320, 180])
   await pip.waitForFunction(() => innerWidth < 330)
   await titleSettled()

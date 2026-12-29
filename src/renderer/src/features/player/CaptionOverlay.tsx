@@ -1,3 +1,4 @@
+import { watchCaption } from './captionViewport'
 import { AssCanvas } from '../lyrics/AssCanvas'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type State } from '../../../../shared/model'
@@ -84,36 +85,39 @@ export function CaptionOverlay({ s, time }: { s: State; time: number }) {
             />
           )
       )}
-      {placed.map(({ c, i }, index) => {
-        const { vertical, position, line, size, align } = c.layout!
-        const end = align === 'right' || align === 'end'
-        const anchor = end ? 100 : align === 'left' || align === 'start' ? 0 : 50
-        const p = position ?? anchor
-        const length = size ?? (anchor === 50 ? Math.min(p, 100 - p) * 2 : end ? p : 100 - p)
-        const start = Math.max(0, Math.min(100 - length, p - (anchor * length) / 100))
-        const cross = line ?? (vertical ? 7 : 86)
-        const crossAxis = vertical === 'rl' ? 100 - cross : cross
-        return (
-          <div
-            className="cue-plane"
-            key={index}
-            style={{
-              writingMode: vertical
-                ? (('vertical-' + vertical) as 'vertical-lr' | 'vertical-rl')
-                : 'horizontal-tb',
-              fontSize: s.prefs.subtitleSize,
-              textAlign: align || 'center',
-              color: i ? '#ffde91' : 'white',
-              inlineSize: Math.max(12, length) + '%',
-              top: (vertical ? start : crossAxis) + '%',
-              left: (vertical ? crossAxis : start) + '%',
-              transform: vertical ? 'translateX(-' + crossAxis + '%)' : 'translateY(-' + crossAxis + '%)'
-            }}
-          >
-            {body(c, i)}
-          </div>
-        )
-      })}
+      {!!placed.length && <div className="cue-region">
+        {placed.map(({ c, i }, index) => {
+          const { vertical, position, line, size, align } = c.layout!
+          const end = align === 'right' || align === 'end'
+          const anchor = end ? 100 : align === 'left' || align === 'start' ? 0 : 50
+          const p = position ?? anchor
+          const length = Math.max(12, size ?? (anchor === 50 ? Math.min(p, 100 - p) * 2 : end ? p : 100 - p))
+          const start = Math.max(0, Math.min(100 - length, p - (anchor * length) / 100))
+          const cross = line ?? (vertical ? 7 : 86)
+          const crossAxis = vertical === 'rl' ? 100 - cross : cross
+          return (
+            <div
+              className="cue-plane"
+              ref={watchCaption}
+              key={index}
+              style={{
+                writingMode: vertical
+                  ? (('vertical-' + vertical) as 'vertical-lr' | 'vertical-rl')
+                  : 'horizontal-tb',
+                fontSize: s.prefs.subtitleSize,
+                textAlign: align || 'center',
+                color: i ? '#ffde91' : 'white',
+                inlineSize: length + '%',
+                top: (vertical ? start : crossAxis) + '%',
+                left: (vertical ? crossAxis : start) + '%',
+                transform: vertical ? 'translateX(-' + crossAxis + '%)' : 'translateY(-' + crossAxis + '%)'
+              }}
+            >
+              {body(c, i)}
+            </div>
+          )
+        })}
+      </div>}
       {n.announce && (
         <div className="caption-reader" aria-live="polite" aria-atomic="true">
           {rows.map(({ c }) => [c.speaker, c.text].filter(Boolean).join(' · ')).join(' · ')}
@@ -123,7 +127,8 @@ export function CaptionOverlay({ s, time }: { s: State; time: number }) {
         <div
           className={'subtitle dual-subtitles' + (s.prefs.highContrastCaptions ? ' strong-captions' : '')}
           aria-live="off"
-          style={{ fontSize: s.prefs.subtitleSize, bottom: n.safeArea ? n.safeArea + '%' : undefined }}
+          ref={watchCaption}
+          style={{ fontSize: s.prefs.subtitleSize }}
         >
           {visible.map(({ c, i }, index) => (
             <div className={i ? 'secondary-caption' : ''} key={index}>

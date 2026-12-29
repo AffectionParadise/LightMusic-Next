@@ -25,6 +25,7 @@
   text-overflow: ellipsis;
   color: var(--muted);
   font-size: 13px;
+  outline-offset: -2px;
 }
 .playback-tools nav {
   flex: none;
@@ -244,6 +245,21 @@
   }
   .playback-tools details.tool-section {
     --summary-inset: 8px;
+  }
+}
+/* 保留分段选择的方向键导航，短标签也不要在末尾拆开一个字母。 */
+@container (max-width: 400px) {
+  .playback-tools nav {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+  }
+  .playback-tools nav .segments {
+    max-width: none;
+  }
+  .playback-tools nav button {
+    min-width: max-content;
+    white-space: nowrap;
   }
 }
 @media (max-width: 740px), (max-height: 560px) {

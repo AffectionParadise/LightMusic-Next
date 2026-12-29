@@ -31,6 +31,7 @@ import type { Shared } from '../../lib/appContract'
 import { useDialogFocus } from '../../ui/Popups'
 import './playbackTools.css'
 import { fmt } from './CaptionOverlay'
+import { useOverflowHint } from '../../ui/Tooltip'
 export { CaptionOverlay } from './CaptionOverlay'
 
 function StreamStatus({ en }: { en: boolean }) {
@@ -72,6 +73,7 @@ export function PlaybackToolsPanel({
   timer
 }: { time: number; timer?: boolean } & Shared) {
   const ref = useDialogFocus<HTMLElement>('playback-tools')
+  const titleHint = useOverflowHint(active(s)?.title || '')
   const cn = (a: string, b: string) => (en ? b : a)
   const t = active(s),
     tools = s.tools
@@ -155,14 +157,17 @@ export function PlaybackToolsPanel({
     <ToolsDialog title={title} close={close} panel={ref}>
       <div className="row">
         <h2>{title}</h2>
-        <span className="media-tool-title" data-tip={t.title}>
+        <span className="media-tool-title" ref={titleHint}>
           {t.title}
         </span>
         <Btn title={cn('关闭', 'Close')} click={close}>
           <Icon name="close" />
         </Btn>
       </div>
-      <nav aria-label={title}>
+      <nav aria-label={title} onFocus={e => {
+        if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth)
+          e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }}>
         <Segments
           label={title}
           items={tabs.map((v) => v.text)}
