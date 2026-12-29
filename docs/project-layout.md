@@ -39,6 +39,10 @@
 
 按改动时最容易漏掉的状态转换安排复查。行数由检查脚本现场统计。[逐项复查及冷启动实测](reports/architecture-large-files.md)记录本轮入口和回归条件。
 
+- [预备轨归属](../src/main/playback/preparedRendition.ts)和[播放结果](../src/main/playback/playbackOutcomes.ts)核对当前会话与录音。[音频图](../src/renderer/src/audio/audioGraph.ts)持有节点和采样，[预热](../src/renderer/src/audio/warmAudio.ts)、[下一首预载](../src/renderer/src/audio/nextTrackPreload.ts)和[流重连](../src/renderer/src/audio/streamRecovery.ts)各自释放任务。
+- [主窗口文档](../src/main/windows/playerDocument.ts)管理导航与异常关闭，[首帧](../src/main/windows/playerWindowFrames.ts)负责显示交接。[迷你窗口检测](../src/main/windows/miniSurfaceCheck.ts)与[音乐岛恢复](../src/main/windows/islandRecovery.ts)分别处理过期的画面和桌面事件。
+- [录音合并](../src/main/library/mergeTrack.ts)核对新旧元数据，[曲库快照](../src/main/library/librarySnapshot.ts)选择保存字段和保留的曲目。[曲库命令](../src/renderer/src/features/library/useLibraryCommands.ts)与[历史操作](../src/renderer/src/features/history/useHistoryActions.ts)依据各自的可见列表处理选择。
+- [跨窗口队列](../src/shared/queueTransfer.ts)、[听歌报告](../src/shared/listeningReport.ts)、[定时关闭](../src/shared/sleepClock.ts)、[混音](../src/shared/autoMix.ts)和[分轨分析](../src/shared/foliaAnalysis.ts)在共享层定义跨进程数据。旧的核心模块路径保留类型导出。
 - [桌面歌词窗口](../src/main/windows/desktop.ts)持有拖动手势，[窗口命中和显示器裁剪](../src/main/windows/hintRegions.ts)按最新位置同步。首次悬停失败可运行[工具栏复现用例](../tests/e2e/desktop-toolbar.mjs)。[后台快捷键](../src/main/windows/backgroundShortcuts.ts)管理焦点切换和退出释放。
 - [共享输出取值](../src/shared/output.ts)供设置和迁移校验使用。[设备路由](../src/renderer/src/audio/outputRoute.ts)切换采集节点，[设备监视](../src/renderer/src/audio/deviceRoute.ts)核对端点变化。队列条目和歌词行分别见[队列契约](../src/shared/queue.ts)和[歌词契约](../src/shared/lyricLine.ts)。
 - [旧库预览](../src/main/library/legacyPreview.ts)读取、审计并确认导入内容。[下载维护](../src/main/downloads/downloadMaintenance.ts)核实文件、补词并修复标签。[页面合并](../src/renderer/src/features/catalogue/appendCatalogue.ts)处理重复项和榜期切换，网络取消与滚动位置仍由详情会话管理。
