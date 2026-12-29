@@ -194,6 +194,56 @@ it('preserves QQ reply, original author, time, likes and quoted content', async 
     replies: [{ author: 'Bob', text: 'root' }]
   })
 })
+it('reads authenticated Bilibili comments through the account transport and maps action state', async () => {
+  const key = '0123456789abcdef0123456789abcdef'
+  const sub = 'fedcba9876543210fedcba9876543210'
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        code: 0,
+        data: { wbi_img: { img_url: 'https://i0.hdslb.com/bfs/wbi/' + key + '.png', sub_url: 'https://i0.hdslb.com/bfs/wbi/' + sub + '.png' } }
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        code: 0,
+        data: {
+          cursor: { all_count: 1, is_end: true },
+          replies: [
+            {
+              oid: 123,
+              type: 1,
+              rpid: 456,
+              member: { uname: 'Bili listener' },
+              content: { message: 'hello from Bilibili' },
+              like: 4,
+              action: 1,
+              ctime: 1700000000,
+              rcount: 0
+            }
+          ]
+        }
+      })
+    )
+  const client = {
+    fetch: request,
+    csrf: async () => '',
+    signal: new AbortController().signal
+  }
+  const data = await comments('BI', 'new.video.123', 1, signal(), client)
+  expect(data.threads?.[0]).toMatchObject({
+    author: 'Bili listener',
+    text: 'hello from Bilibili',
+    likes: 4,
+    likedByMe: true,
+    timestamp: 1700000000000
+  })
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(new URL(request.mock.calls[1][0]).pathname).toBe('/x/v2/reply/wbi/main')
+  for (const [, init] of request.mock.calls)
+    expect(new Headers(init.headers).get('Referer')).toBe('https://www.bilibili.com/')
+})
 it.each([
   ['4909', 'R_MV_5_4909'],
   ['clip_abcdef12', 'R_VI_62_abcdef12'],
@@ -235,6 +285,36 @@ it('uses signed Kugou routes, preserves the hash and reads collection hot rows s
   expect(request.mock.calls[2][1].method).toBe('POST')
   expect(new URL(request.mock.calls[2][0]).searchParams.get('childrenid')).toBe('211')
   expect(list.threads?.map((t) => t.text)).toEqual(['hot'])
+})
+it('reads Kugou hot-word and classification metadata for album and playlist comments', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        list: [{ content: 'album comment', user_name: '甲' }],
+        count: 1,
+        hot_word_list: [{ content: '专辑热词' }],
+        classify_list: [{ label: '专辑分类' }]
+      })
+    )
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 8 } }))
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        list: [{ content: 'playlist comment', user_name: '乙' }],
+        count: 1,
+        hot_word_list: [{ word: '歌单热词' }],
+        classify_list: [{ name: '歌单分类' }]
+      })
+    )
+  vi.stubGlobal('fetch', request)
+  const album = await comments('KG', 'new.album.7', 1, signal())
+  const playlist = await comments('KG', 'new.playlist.8', 1, signal())
+  expect(album).toMatchObject({ topics: ['专辑热词'], classifications: ['专辑分类'] })
+  expect(playlist).toMatchObject({ topics: ['歌单热词'], classifications: ['歌单分类'] })
+  expect(new URL(request.mock.calls[0][0]).searchParams.get('childrenid')).toBe('7')
+  expect(new URL(request.mock.calls[2][0]).searchParams.get('childrenid')).toBe('8')
 })
 it('keeps 5sing image-only comments, strips playlist owner ID and respects MV author and page size', async () => {
   const request = vi

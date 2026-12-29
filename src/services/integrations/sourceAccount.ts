@@ -10,12 +10,21 @@ export type AccountClient = {
   fetch: AccountFetch
   csrf: () => Promise<string>
   kuwoUserId?: () => Promise<string | undefined>
+  getRefreshToken?: () => Promise<string | undefined>
+  setRefreshToken?: (value: string | undefined) => Promise<void>
   acceptQQLogin?: (uin: string, key: string) => Promise<void>
   confirmFavorite?: (mid: string) => Promise<void>
   signal: AbortSignal
 }
 export type Self = { id: string; name: string; avatar?: string }
 export type Subscription = { kind: 'albums' | 'artists' | 'videos' | 'radios'; id: string; clip?: boolean }
+// 只在已验证会话中使用，来源的列表句柄未必是目录 ID。
+export type AccountDirectory = {
+  private?: boolean
+  publicId?: string
+  owner?: string
+  audioIds?: string[]
+}
 export type AccountItem =
   | {
       song: Local
@@ -29,8 +38,10 @@ export type AccountItem =
       subtitle?: string
       image?: string
       profile?: string
+      profileName?: string
       entity?: { kind: import('../../shared/sourceAccounts').PersonalKind; id: string }
       playlist?: string
+      directory?: AccountDirectory
       subscription?: boolean
       target?: Subscription
       editable?: boolean
@@ -105,7 +116,8 @@ export interface ProviderAccount {
     user: Self,
     feed: PersonalFeed,
     page: number,
-    list?: string
+    list?: string,
+    parent?: { feed: PersonalFeed; directory?: AccountDirectory }
   ): Promise<FeedResult>
   completeCards?(client: AccountClient, user: Self, feed: PersonalFeed, items: AccountItem[]): Promise<void>
   likes?(client: AccountClient, user: Self): Promise<string[]>

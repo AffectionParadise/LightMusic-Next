@@ -34,12 +34,17 @@ it('recognizes generic downloads only by supported raster signatures', () => {
   for (const invalid of ['<html>', '<svg>', 'RIFF....WAVE', ''])
     expect(rasterMime(Buffer.from(invalid))).toBeUndefined()
 })
-it('only upgrades Kuwo album artwork and keeps the exact fallback', () => {
+it('only upgrades known Kuwo album and singer artwork and keeps the exact fallback', () => {
   const url = 'https://img4.kuwo.cn/star/albumcover/120/a/b.jpeg'
   expect(artworkCandidates(url, true)).toEqual([url.replace('120', '1000'), url.replace('120', '500'), url])
   expect(artworkCandidates(url, false)).toEqual([url])
+  const portrait = url.replace('albumcover', 'starheads')
+  expect(artworkCandidates(portrait, true)).toEqual([
+    portrait.replace('120', '1000'), portrait.replace('120', '500'), portrait
+  ])
+  expect(artworkCandidates(portrait, false)).toEqual([portrait])
   for (const other of [
-    url.replace('albumcover', 'starheads'),
+    url.replace('albumcover', 'unknown'),
     url + '?signed=1',
     url.replace('.cn', '.cn.invalid'),
     url.replace('120', '1200')

@@ -44,9 +44,10 @@ export async function improveDownload(
   // 播放记录只提示查找方向，队列歌曲可能从未播放。
   const needsUpgrade = () => {
     const label = qualityLabel(reference, best.response)
+    if (typeof quality === 'string') return deliveredLevel(label) !== quality
     return (
       belowPreference(label, quality) ||
-      ((typeof quality !== 'number' || quality >= 999000) && /^(?:MP3|AAC)$/.test(label))
+      (quality >= 999000 && /^(?:MP3|AAC)$/.test(label))
     )
   }
   const check = async (track: Local) => {

@@ -1,3 +1,4 @@
+import { withAccountReads } from '../../services/integrations/accountReads'
 import { needsContainerCheck, restoreContainer } from './audioRepair'
 import fs from 'node:fs'
 import { active } from '../../shared/model'
@@ -61,16 +62,20 @@ export function createTrackRegistry({
     if (isExiting() || !sourceManifest(source) || typeof id !== 'string') return
     switch (kind) {
       case 'playlist':
-        if (validPlaylistId(source, id)) return (await playlistInfo(source, id, signal)).item
+        if (validPlaylistId(source, id))
+          return (await withAccountReads(source, () => playlistInfo(source, id, signal))).item
         break
       case 'artist':
-        if (source !== 'DB' && validArtistId(source, id)) return (await artistInfo(source, id, signal)).item
+        if (source !== 'DB' && validArtistId(source, id))
+          return (await withAccountReads(source, () => artistInfo(source, id, signal))).item
         break
       case 'radio':
-        if (source !== 'DB' && validRadioId(source, id)) return (await radioInfo(source, id, signal)).item
+        if (source !== 'DB' && validRadioId(source, id))
+          return (await withAccountReads(source, () => radioInfo(source, id, signal))).item
         break
       case 'user':
-        if (validUserId(source, id)) return (await userInfo(source, id, signal, item)).item
+        if (validUserId(source, id))
+          return (await withAccountReads(source, () => userInfo(source, id, signal, item))).item
         break
       case 'album':
         if (validAlbumId(source, id) && sourceManifest(source)?.browse.includes('albumId'))
@@ -84,8 +89,7 @@ export function createTrackRegistry({
     }
   }
   function registerCover(t: import('../../shared/model').Local) {
-    const url =
-      artwork(t.remote?.albumThumbUrl, t.video) || (t.video && artwork(t.remote?.coverImgUrl, true))
+    const url = trackArtwork(t)
     if (!url) return
     art.set(t.id, url)
     t.cover = 'light://art/' + t.id
@@ -97,6 +101,9 @@ export function createTrackRegistry({
     if (!track || track.cover !== 'light://art/' + id) return
     registerCover(track)
     return art.get(id)
+  }
+  function trackArtwork(t: import('../../shared/model').Local) {
+    return artwork(t.remote?.albumThumbUrl, t.video) || (t.video && artwork(t.remote?.coverImgUrl, true))
   }
   // 小批量升级已有曲库，保留用户编辑过的标签。
   async function restoreAudioMetadata(songs: Local[]) {
@@ -214,6 +221,7 @@ export function createTrackRegistry({
     putSongs,
     restoreCovers,
     repairStartupTracks,
-    close: () => clearTimeout(coverUpdate)
+    close: () => clearTimeout(coverUpdate),
+    trackArtwork
   }
 }

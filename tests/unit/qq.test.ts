@@ -4,7 +4,7 @@ import { comments } from '../../src/services/catalogue/comments'
 import { discover, type Kind } from '../../src/services/catalogue/discover'
 import { playlistInfo } from '../../src/services/catalogue/playlistInfo'
 import { clearTagCache } from '../../src/services/catalogue/recommendationTags'
-import { enrich, qqDetail } from '../../src/services/catalogue/qqTracks'
+import { enrich, qqDetail, qqReference } from '../../src/services/catalogue/qqTracks'
 import { sheetImage, sheets } from '../../src/services/catalogue/sheets'
 import { qqMediaId } from '../../src/services/media/mediaRequests'
 import { resolveMedia, NotAvailable } from '../../src/services/media/mediaSources'
@@ -386,3 +386,37 @@ it.each(['hot', 'new'])(
     )
   }
 )
+
+it('restores missing QQ failover credits without changing the original recording or retrying a refusal', async () => {
+  const partial = { ...qqSong(song())[0], artist: '', album: '' }
+  const calls = mock((method) =>
+    method === 'get_song_detail_yqq'
+      ? { track_info: song() }
+      : { midurlinfo: [{ songmid: 'testMid', result: 104003 }] }
+  )
+  await expect(resolveMedia(partial, signal(), 'master', 'play')).rejects.toMatchObject({
+    detail: 'qq-address'
+  })
+  const ref = await qqReference(partial, signal())
+  expect(ref).toMatchObject({ id: partial.id, artist: '甲', duration: 200, album: '首张' })
+  expect(partial.artist).toBe('')
+  expect(calls).toEqual(['CgiGetVkey', 'get_song_detail_yqq'])
+  expect(await qqReference({ ...partial, duration: 0 }, signal())).toMatchObject({
+    artist: '甲',
+    duration: 200,
+    album: '首张'
+  })
+  for (const change of [
+    { mid: 'wrong' },
+    { id: 98 },
+    { title: '另一首' },
+    { interval: 198 },
+    { file: { media_mid: 'wrong' } }
+  ]) {
+    mock(() => ({ track_info: { ...song(), ...change } }))
+    expect(await qqReference(partial, signal())).toBe(partial)
+  }
+  const ctrl = new AbortController()
+  ctrl.abort()
+  await expect(qqReference(partial, ctrl.signal)).rejects.toMatchObject({ name: 'AbortError' })
+})

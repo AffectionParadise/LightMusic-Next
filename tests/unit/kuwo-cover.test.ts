@@ -27,6 +27,19 @@ it('uses Chromium for Kuwo artwork, including cached CDN aliases, without cookie
   expect(direct).not.toHaveBeenCalled()
 })
 
+it('upgrades Kuwo singer portraits from the starheads thumbnail path', () => {
+  const url = picture('http://img4.kuwo.cn/star/starheads/120/a/b.jpg')!
+  expect(artworkCandidates(url, 'tile')).toEqual([
+    'https://img4.kuwo.cn/star/starheads/500/a/b.jpg',
+    url
+  ])
+  expect(artworkCandidates(url, true)).toEqual([
+    'https://img4.kuwo.cn/star/starheads/1000/a/b.jpg',
+    'https://img4.kuwo.cn/star/starheads/500/a/b.jpg',
+    url
+  ])
+})
+
 it('keeps other providers on the existing transport with their own headers', async () => {
   const direct = vi.fn().mockResolvedValue(new Response())
   vi.stubGlobal('fetch', direct)

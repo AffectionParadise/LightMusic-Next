@@ -55,7 +55,7 @@ export const accountSchema = z
     z.strictObject({
       ...base,
       op: z.literal('tracks'),
-      action: z.enum(['play', 'insert', 'append', 'download']),
+      action: z.enum(['play', 'insert', 'append', 'download', 'favoriteVideo', 'prepare']),
       keys: z
         .array(z.uuid())
         .min(1)
@@ -129,6 +129,7 @@ export const accountSchema = z
         (!q.official || q.source === 'NC' || q.source === 'QQ' || q.source === 'XM')
       )
     if (q.op === 'link' && q.artistIndex !== undefined) return q.target === 'artist'
+    if (q.op === 'tracks' && q.action === 'favoriteVideo') return q.keys.length === 1
     if (q.op !== 'comment' && q.op !== 'trackLike') return true
     if (q.source === 'KG' && q.op === 'comment') {
       if (q.action === 'like' || q.action === 'unlike') return false
@@ -138,6 +139,13 @@ export const accountSchema = z
         : (!q.kind || q.kind === 'song') &&
             /^[1-9]\d{0,15}$/.test(q.song) &&
             Number.isSafeInteger(Number(q.song))
+    }
+    if (q.source === 'BI' && q.op === 'comment') {
+      return (
+        (q.kind === 'song' || q.kind === 'video') &&
+        (/^BV[a-zA-Z0-9]{1,40}$/.test(q.song) || /^[1-9]\d{0,22}$/.test(q.song)) &&
+        (q.comment === undefined || /^[1-9]\d{0,22}$/.test(q.comment))
+      )
     }
     if (q.source !== 'QQ')
       return (
@@ -157,7 +165,17 @@ export const accountSchema = z
         !!q.content === (q.action === 'post' || q.action === 'reply'))
   )
 
-const renewalErrors = ['renewDenied', 'renewUnchanged'] as const satisfies readonly AccountResult['error'][]
+const renewalErrors = [
+  'renewDenied',
+  'renewUnchanged',
+  'renewMissingToken',
+  'renewInfoRejected',
+  'renewTimestampInvalid',
+  'renewChallengeRejected',
+  'renewRefreshRejected',
+  'renewTokenMissingAfterRefresh',
+  'renewConfirmRejected'
+] as const satisfies readonly AccountResult['error'][]
 
 export function renewalError(message: string) {
   return renewalErrors.find((code) => code === message)
@@ -182,7 +200,8 @@ const publicErrors = [
   'qrFailed',
   'qrNotCompleted',
   'qrUnconfirmed',
-  'listRestricted'
+  'listRestricted',
+  'folderRestricted'
 ] as const satisfies readonly AccountResult['error'][]
 
 // 未知错误可能包含服务响应或凭据，只允许公开的错误代码进入渲染进程。

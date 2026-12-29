@@ -1,14 +1,13 @@
-import { detectMedia, rememberDelivery } from '../../services/media/mediaInspection'
-import { validMediaRange } from '../../services/media/mediaResponse'
+import { lxRendition } from './lxRendition'
 import { sourceManifest } from '../../shared/sources'
 import { BrowserWindow, dialog } from 'electron'
 import { readFile, writeFile, stat, rename, unlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { z } from 'zod'
-import type { Local, State, LxCommand, LxPlayback } from '../../shared/model'
+import type { Local, State, LxBatchResult, LxCommand, LxPlayback } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
-import { LxImportError, lxAudio, musicQuery } from '../../services/integrations/lx'
+import { LxImportError, musicQuery } from '../../services/integrations/lx'
 import { catalogTracks, sourceTier } from './pluginCatalog'
 import { checkCatalogue } from '../../services/media/mediaPolicy'
 import {
@@ -29,7 +28,6 @@ function id(v: Script) {
   hashes.set(v.meta, value)
   return value
 }
-const recent = new WeakMap<Local, Map<AudioLevel, { script: Script; url: string; until: number }>>()
 
 // 仅按用户选中的插件执行搜索。旧结果不得调用新插件，也不能把原始实体交给渲染进程。
 type Matches = ReturnType<typeof catalogTracks>
@@ -134,9 +132,9 @@ export async function restoreLx(profile: string, s: State) {
   summary(s)
 }
 
-async function exportScripts(main: BrowserWindow, key?: string, feedback?: boolean) {
-  const single = key ? list.find((x) => id(x) === key) : undefined
-  if (!list.length || (key && !single)) throw Error('Unknown source')
+async function exportScripts(main: BrowserWindow, key?: string, feedback?: boolean, entries = list) {
+  const single = key ? entries.find((x) => id(x) === key) : undefined
+  if (!entries.length || (key && !single)) throw Error('Unknown source')
   const ext = single ? 'js' : 'json'
   const label = single ? single.meta.name.replace(/[^\p{L}\p{N}_. -]/gu, '_').slice(0, 75) : 'Sources'
   const { canceled, filePath } = await dialog.showSaveDialog(main, {
@@ -149,11 +147,11 @@ async function exportScripts(main: BrowserWindow, key?: string, feedback?: boole
     ? original(single)
     : JSON.stringify({
         format: 'LightMusic-LX-1',
-        scripts: list.map((x) => ({ name: x.meta.name, text: original(x) }))
+        scripts: entries.map((x) => ({ name: x.meta.name, text: original(x) }))
       })
   if (Buffer.byteLength(data) > limit) throw new LxImportError('size')
   await writeFile(filePath, data, { mode: 0o600 })
-  return feedback ? JSON.stringify({ saved: single ? 1 : list.length }) : ''
+  return feedback ? JSON.stringify({ saved: single ? 1 : entries.length }) : ''
 }
 
 const failures = {
@@ -195,10 +193,21 @@ const failures = {
   ]
 }
 
-let importing: AbortController | undefined
-async function initialize(meta: Script['meta']) {
+function scriptFailure(error: unknown, en: boolean, fallback: keyof typeof failures) {
+  const code = error instanceof LxImportError ? error.code : fallback
+  const status = error instanceof LxImportError && error.status ? ' (HTTP ' + error.status + ')' : ''
+  const description = fallback === 'script' && code === 'address'
+    ? en
+      ? 'Initialization requires a public HTTPS domain. The script requested a blocked address.'
+      : '初始化时请求了受限地址，只允许公网域名的 HTTPS 请求。'
+    : failures[code][en ? 1 : 0]
+  return description + status
+}
+
+let operation: { controller: AbortController; token?: string } | undefined
+async function initialize(meta: Script['meta'], signal?: AbortSignal) {
   const timer = AbortSignal.timeout(6500)
-  const deadline = importing ? AbortSignal.any([importing.signal, timer]) : timer
+  const deadline = signal ? AbortSignal.any([signal, timer]) : timer
   const { sources, details } = await invoke(meta, deadline).catch((error) => {
     if (deadline.aborted) throw new LxImportError('timeout')
     throw error
@@ -213,12 +222,45 @@ async function initialize(meta: Script['meta']) {
   }
   return sources
 }
+function incompatible(script?: Script) {
+  return script?.enabled && !Object.keys(script.sources).length &&
+    !(script.meta.extension?.search && script.meta.extension.resolver)
+}
+
+async function verify(target: Script, signal?: AbortSignal) {
+  const meta = { ...target.meta }
+  const sources = await initialize(meta, signal)
+  const updated = { ...target, meta, sources }
+  if (incompatible(updated)) throw new LxImportError('providers')
+  return updated
+}
+
+// 在暂存副本上串行校验。每次只保留一个隔离窗口，失败项继续沿用上次成功的配置。
+async function verifyBatch(entries: Script[], ids: Set<string>, signal: AbortSignal, en: boolean, progress: (id: string) => void) {
+  const failed: NonNullable<LxBatchResult['failed']> = []
+  const result = { saved: 0, failed }
+  for (const [index, target] of entries.entries()) {
+    const key = id(target)
+    if (!ids.has(key)) continue
+    signal.throwIfAborted()
+    progress(key)
+    try {
+      entries[index] = await verify(target, signal)
+      result.saved++
+    } catch (error) {
+      result.failed.push({ id: key, error: scriptFailure(error, en, 'script') })
+    }
+  }
+  signal.throwIfAborted()
+  return result
+}
+
 let configuring = false
 export async function configureLx(command: LxCommand, main: BrowserWindow, profile: string, s: State) {
   const file = join(profile, 'lx-source.json')
   const en = s.prefs.language === 'en'
   if (command.type === 'lxCancel') {
-    importing?.abort()
+    if (operation && command.token === operation.token) operation.controller.abort()
     return ''
   }
   if (configuring) return en ? 'A source operation is in progress.' : '正在处理音源，请稍候'
@@ -231,18 +273,38 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
     let saved = 0
     const errors: string[] = []
     let entries = list.slice()
-    if (command.type === 'lxVerify') {
+    let result: LxBatchResult | undefined
+    if ('ids' in command) {
+      // 在同一把配置锁内按原库顺序解析目标，任一目标失效就放弃整个请求。
+      const ids = new Set(command.ids)
+      const targets = entries.filter(x => ids.has(id(x)))
+      if (!targets.length || targets.length !== command.ids.length)
+        return en ? 'The library changed. Review your selection.' : '音源库已变化，请重新确认所选项。'
+      if (command.type === 'lxBatchExport') return await exportScripts(main, undefined, true, targets)
+      if (command.type === 'lxBatchDelete') {
+        if (command.active !== (current?.enabled ? id(current) : null))
+          return en ? 'The active source changed. Review your selection.' : '当前音源已切换，请重新确认所选项。'
+        entries = entries.filter(x => !ids.has(id(x)))
+        if (current && ids.has(id(current))) next = entries[0] ? { ...entries[0], enabled: false } : undefined
+        result = { saved: targets.length, failed: [] }
+      } else {
+        operation = { token: command.token, controller: new AbortController() }
+        result = await verifyBatch(entries, ids, operation.controller.signal, en, key => {
+          main.webContents.send('lx-progress', { token: command.token, id: key })
+        })
+        if (!result.saved) return JSON.stringify(result)
+        if (current) next = entries[list.indexOf(current)]
+      }
+    } else if (command.type === 'lxVerify') {
       const index = entries.findIndex((x) => id(x) === command.id)
       const target = entries[index]
       if (!target) return en ? 'Source unavailable.' : '音源不存在，请重新选择'
       stage = 'script'
-      const meta = { ...target.meta }
-      const sources = await initialize(meta)
-      entries[index] = { ...target, meta, sources }
+      entries[index] = await verify(target)
       if (current === target) next = entries[index]
     } else if (command.type === 'lxImport' || command.type === 'lxImportUrl') {
-      importing = new AbortController()
-      const signal = importing.signal
+      operation = { controller: new AbortController() }
+      const { signal } = operation.controller
       const jobs: Job[] = command.type === 'lxImportUrl'
         ? [{ label: 'HTTPS', load: async () => [await sourceLink(command.url, signal)] }]
         : await pickScript(main)
@@ -251,15 +313,7 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
       let passed = 0
       const seen = new Map<string, Script>()
       const fail = (name: string, error: unknown) => {
-        const code = error instanceof LxImportError ? error.code : stage
-        const status = error instanceof LxImportError && error.status ? ' (HTTP ' + error.status + ')' : ''
-        const description =
-          stage === 'script' && code === 'address'
-            ? en
-              ? 'Initialization requires a public HTTPS domain. The script requested a blocked address.'
-              : '初始化时请求了受限地址，只允许公网域名的 HTTPS 请求。'
-            : failures[code][en ? 1 : 0]
-        errors.push(name + ' · ' + description + status)
+        errors.push(name + ' · ' + scriptFailure(error, en, stage))
       }
       for await (const { label, inputs, error } of batches(jobs, signal)) {
         signal.throwIfAborted()
@@ -277,7 +331,7 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
             let entry = seen.get(meta.rawScript)
             if (!entry) {
               stage = 'script'
-              const sources = await initialize(meta)
+              const sources = await initialize(meta, signal)
               const index = entries.findIndex((x) => x.meta.rawScript === meta.rawScript)
               const old = entries[index]
               entry = {
@@ -314,7 +368,7 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
         if (target === current) next = entries[0] ? { ...entries[0], enabled: false } : undefined
       }
     } else if (current) next = { ...current, enabled: !current.enabled }
-    if (next?.enabled && !Object.keys(next.sources).length && !(next.meta.extension?.search && next.meta.extension.resolver))
+    if (incompatible(next))
       return en ? 'This plugin needs its native player.' : '此插件需要原播放器支持，无法接管轻音播放。'
     stage = 'storage'
     if (next) {
@@ -323,7 +377,13 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
       const json = JSON.stringify({ version: 2, selected, scripts: entries })
       if (Buffer.byteLength(json) > limit) throw Error('LX storage limit')
       await writeFile(file + '.tmp', json, { mode: 0o600 })
-      await rename(file + '.tmp', file)
+      try {
+        operation?.controller.signal.throwIfAborted()
+        await rename(file + '.tmp', file)
+      } catch (error) {
+        await unlink(file + '.tmp').catch(() => {})
+        throw error
+      }
     } else
       await unlink(file).catch((e: NodeJS.ErrnoException) => {
         if (e.code !== 'ENOENT') throw e
@@ -335,6 +395,7 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
     list = entries
     current = next
     summary(s)
+    if (result) return JSON.stringify(result)
     if ('feedback' in command && command.feedback)
       return JSON.stringify({ saved, error: errors.join('\n') })
     return errors.length
@@ -343,12 +404,15 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
           errors.join('\n')
       : ''
   } catch (error) {
-    if (importing?.signal.aborted) return en ? 'Import cancelled. No changes saved.' : '已取消导入，未更改音源库。'
+    if (operation?.controller.signal.aborted) {
+      if (operation.token) return JSON.stringify({ saved: 0, cancelled: true } satisfies LxBatchResult)
+      return en ? 'Import cancelled. No changes saved.' : '已取消导入，未更改音源库。'
+    }
     const code = error instanceof LxImportError ? error.code : stage
     const status = error instanceof LxImportError && error.status ? ' (HTTP ' + error.status + ')' : ''
     return (en ? 'No sources changed. ' : '音源库未更改。') + failures[code][en ? 1 : 0] + status
   } finally {
-    importing = undefined
+    operation = undefined
     configuring = false
   }
 }
@@ -359,59 +423,54 @@ export async function lxStream(
   signal: AbortSignal,
   quality: AudioLevel,
   timeoutMs: number,
-  report?: (result: LxPlayback) => void
+  report?: (result: LxPlayback) => void,
+  probeOnly = false
 ) {
   const script = current
   if (!script?.enabled) return
   const native = t.source === 'LX'
   if (native) {
-    if (t.remote?.plugin !== id(script) || t.video || t.path || !script.meta.extension?.search ||
-        !script.meta.extension.resolver) throw Error('Plugin not selected')
+    if (
+      t.remote?.plugin !== id(script) ||
+      t.video ||
+      t.path ||
+      !script.meta.extension?.search ||
+      !script.meta.extension.resolver
+    )
+      throw Error('Plugin not selected')
     checkCatalogue(t, 'play')
   } else if (!sourceManifest(t.source)) return
   const query = native ? undefined : musicQuery(t, quality, script.sources)
   if (!query && !native) return
   const diagnostic: LxPlayback = { name: script.meta.name, used: false }
-  const cached = recent.get(t)?.get(quality)
-  // 脚本或音频服务器停滞时，为内置播放留足时间。
-  const budget = new AbortController()
-  const timer = setTimeout(() => budget.abort(), native ? timeoutMs : Math.min(7000, Math.floor(timeoutMs * 0.55)))
-  const deadline = AbortSignal.any([signal, budget.signal])
   try {
-    const url =
-      cached?.script === script && cached.until > Date.now()
-        ? cached.url
-        : native ? await pluginUrl(script, t, quality, deadline, diagnostic)
-        : (await invoke(script.meta, deadline, query, diagnostic)).url
-    if (!url || current !== script) return
-    const raw = await lxAudio(url, range, deadline)
-    if (!validMediaRange(raw, range)) {
-      await raw.body?.cancel()
-      throw Error('incomplete')
-    }
-    const link =
-      cached?.script === script && cached.url === url && cached.until > Date.now()
-        ? cached
-        : { url, script, until: Date.now() + 45000 }
-    const fromStart = raw.status === 200 || /^bytes 0-/i.test(raw.headers.get('content-range') || '')
-    const response = rememberDelivery(
-      fromStart ? await detectMedia(raw, false, true, t, (range) => lxAudio(url, range, deadline)) : raw,
-      link
+    const response = await lxRendition(
+      t,
+      range,
+      signal,
+      quality,
+      native ? timeoutMs : Math.min(7000, Math.floor(timeoutMs * 0.55)),
+      probeOnly,
+      script,
+      () => current === script && script.enabled,
+      (level) => {
+        if (native)
+          return {
+            type: sourceTier(level, script.meta.extension!.qualities),
+            resolve: (probe) => pluginUrl(script, t, level, probe, diagnostic)
+          }
+        const candidate = level === quality ? query : musicQuery(t, level, script.sources)
+        if (candidate)
+          return {
+            type: candidate.info.type,
+            resolve: async (probe) => (await invoke(script.meta, probe, candidate, diagnostic)).url
+          }
+      }
     )
-    if (current !== script) {
-      await response.body?.cancel().catch(() => {})
-      return
-    }
     report?.({ name: script.meta.name, used: true })
-    const links = recent.get(t) ?? new Map()
-    links.set(quality, link)
-    recent.set(t, links)
     return response
   } catch {
-    if (cached && recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
     signal.throwIfAborted()
     if (current === script) report?.(diagnostic)
-  } finally {
-    clearTimeout(timer)
   }
 }

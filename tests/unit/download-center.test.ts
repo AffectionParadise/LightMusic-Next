@@ -15,6 +15,7 @@ import { Library } from '../../src/main/library/library'
 import { metadataTask } from '../../src/main/worker'
 import { Downloads, embeddedText } from '../../src/main/downloads/downloads'
 import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
+import { renditionChecksums } from '../../src/services/media/mediaResponse'
 import * as transferPolicy from '../../src/main/downloads/transferPolicy'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
@@ -544,6 +545,36 @@ it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 
     if (variant !== 'weak-tag') expect(readdirSync(lib.resumeDir)).toEqual([])
   }
 )
+it('resumes Commons with the revalidated original digest, never an unquoted HTTP validator', async () => {
+  const input = join(dir, 'prefix.flac')
+  writeFileSync(input, 'fLaC')
+  const expected = createHash('sha1').update('fLaCwhole').digest('hex')
+  const checkpoint = new TransferCheckpoint(lib.resumeDir, 'commons')
+  const meta = (digest: string, etag: string, resume = false) => {
+    const headers = new Headers({ etag, 'last-modified': 'Sun, 06 Oct 2013 07:09:46 GMT' })
+    if (resume) headers.set('content-range', 'bytes 4-8/9')
+    const r = new Response(null, { status: resume ? 206 : 200, headers })
+    renditionChecksums.set(r, digest)
+    return r
+  }
+  const opaque = 'a'.repeat(32)
+  expect(checkpointProblem(meta(expected, 'W/"revision"'), 9)).toBe('weakTag')
+  expect(checkpointProblem(meta('a'.repeat(32), opaque), 9)).toBe('weakTag')
+  expect(await checkpoint.save(input, meta(expected, opaque), 'WM', 9)).toBe(4)
+  const next = new TransferCheckpoint(lib.resumeDir, 'commons')
+  expect(await next.range()).toBe('bytes=4-')
+  expect(next.ifRange).toBeUndefined()
+  expect(next.accepts(meta(expected, opaque, true), 'WM')).toBe(true)
+  expect(next.accepts(meta(expected, opaque, true), 'another')).toBe(false)
+  expect(next.accepts(meta('b'.repeat(40), opaque, true), 'WM')).toBe(false)
+  expect(next.accepts(meta(expected, 'W/"revision"', true), 'WM')).toBe(false)
+  const signal = new AbortController().signal
+  writeFileSync(input, 'fLaCother')
+  expect(await next.verifyRendition(input, signal)).toBe(false)
+  writeFileSync(input, 'fLaCwhole')
+  expect(await next.verifyRendition(input, signal)).toBe(true)
+})
+
 it('discards a range with a changed version even if Date and file length still look valid', async () => {
   const prefix = join(dir, 'prefix.mp3')
   writeFileSync(prefix, 'ID3')

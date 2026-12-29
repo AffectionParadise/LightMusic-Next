@@ -7,6 +7,17 @@ import { supplement } from '../../catalogue/songFields'
 import { clean, kugouAuthors, obj, remoteTrack, rowsOf } from '../../media/remote'
 import { mvBinding } from '../../media/mvBinding'
 
+// MV 搜索与账号动态也会返回裸文件名或带日期的 CDN 路径，只展开已知图片格式，拒绝任意相对地址。
+export function videoCover(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value !== 'string' || value.length > 1700) continue
+    const url = value.trim().replace(/%7Bsize%7D/ig, '{size}')
+    const short = url.match(/^\/?(?:mvhdpic\/(?:(?:\{size\}|\d{1,4})\/)?)?((?:\d{8}\/)?\d{10,40}\.jpe?g)$/i)
+    const image = picture(short ? 'https://imge.kugou.com/mvhdpic/400/' + short[1] : url)
+    if (image && !image.endsWith('/')) return image
+  }
+}
+
 export async function videoDetails(ids: string[], signal: AbortSignal) {
   const { appid, clientver, clienttime, mid, uuid, key } = kgClient()
   const d = await kgCatalogue(

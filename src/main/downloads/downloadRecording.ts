@@ -7,7 +7,7 @@ import { canMatchDownload } from '../../shared/download'
 import type { Job, Local } from '../../shared/model'
 import { deliveredLevel, type AudioLevel } from '../../shared/quality'
 import { sourceManifest } from '../../shared/sources'
-import { reconnectDownload, retryDownload, sourceRefused } from './downloadIssue'
+import { ExhaustedDownload, reconnectDownload, retryDownload, sourceRefused } from './downloadIssue'
 import { ChangedRendition, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
 import { missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { TransferCheckpoint } from './transferCheckpoint'
@@ -36,14 +36,14 @@ export async function downloadRecording(
   const seconds = (original && original.duration) || context?.duration
   const known = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
   const reference =
-    (job.matchOnly || prefs.downloadSwitch) && canMatchDownload(known)
+    (job.matchOnly || prefs.downloadSwitch) && (canMatchDownload(known) || known.source === 'QQ')
       ? await downloadReference(known, signal, (item) => {
           embedded = item
         })
       : known
   const preferred = context?.replacement
   const programme = sourceManifest(reference.source)?.group === 'program'
-  const automatic = prefs.downloadSwitch && canMatchDownload(t, 'automatic')
+  const automatic = prefs.downloadSwitch && canMatchDownload(reference, 'automatic')
   const eligible =
     preferred &&
     !preferred.path &&
@@ -174,7 +174,7 @@ export async function downloadRecording(
     if (!resumedMatch && !(await match())) throw Error('no matching download')
   } else if (!resumedMatch) {
     const upgrade: DownloadUpgrade | undefined =
-      prefs.downloadSwitch && canMatchDownload(t)
+      prefs.downloadSwitch && canMatchDownload(reference)
         ? {
             reference,
             playing: eligible && sameRecording(reference, eligible) ? eligible : undefined
@@ -190,7 +190,11 @@ export async function downloadRecording(
       if (!refused && !retryDownload(error)) throw error
       // 已知发行版时精确匹配。目录信息不全时仍可经 rankSources 按署名和时长或专辑匹配。
       const exact = (refused || programme) && reference.duration > 0 && !!reference.album
-      if (!(await match(exact || !!job.upgradeOf))) throw error
+      if (!(await match(exact || !!job.upgradeOf))) {
+        if (error instanceof NotAvailable && error.detail === 'qq-address')
+          throw new ExhaustedDownload(error.detail, error.vkeysCode)
+        throw error
+      }
     }
   }
   // 仅使用成功候选的完整文件测量值，换源重试不得复用上一录音的结果。

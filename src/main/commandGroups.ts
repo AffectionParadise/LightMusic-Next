@@ -3,7 +3,10 @@ import type { Command, LxCommand } from '../shared/model'
 // 只对经过 IPC 校验的命令分组。路由和具体处理器共用登记，不能据此判断未校验的输入是否可信。
 const pluginModes = {
   lxCancel: 'direct',
+  lxBatchExport: 'direct',
   lxExport: 'direct',
+  lxBatchDelete: 'refresh',
+  lxBatchVerify: 'refresh',
   lxVerify: 'refresh',
   lxSelect: 'refresh',
   lxDelete: 'refresh',

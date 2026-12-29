@@ -1,9 +1,24 @@
 import { sourceFields } from '../../core/searchHit'
 import { validUserId } from '../../shared/user'
+import { validPlaylistId } from '../../shared/playlist'
 import { validAlbumId } from '../../shared/album'
 import { validArtistId } from '../../shared/artist'
 import type { AccountItem } from '../../services/integrations/sourceAccount'
 import type { AccountSource, PersonalKind } from '../../shared/sourceAccounts'
+
+export function publicPlaylistId(source: AccountSource, item: Exclude<AccountItem, { song: unknown }>, feed: string) {
+  const { playlist, directory } = item
+  if (!playlist || directory?.private) return
+  if (source === 'BI') {
+    if (feed !== 'playlists' && feed !== 'collectedPlaylists') return
+    return /^[1-9]\d{0,22}$/.test(playlist) ? 'ml' + playlist : undefined
+  }
+  if (source === 'KG') {
+    const id = directory?.publicId
+    return id && /^(?:collection_[\w-]{1,69}|[1-9]\d{0,15})$/.test(id) ? id : undefined
+  }
+  return validPlaylistId(source, playlist) ? playlist : undefined
+}
 
 // 明确导航前标识仅留在主进程，不按标题搜索。
 export function accountTargets(source: AccountSource, item: AccountItem) {
@@ -66,10 +81,11 @@ export function accountTargets(source: AccountSource, item: AccountItem) {
     if (credits?.length === 1) target('artist', 'artistId', credits[0].id, credits[0].name)
     else if (credits?.length && source !== 'BI')
       destinations.artists = credits.map(({ name, id }) => ({
-        name: name.slice(0, 240), destination: target('artist', 'artistId', id, name, true)
+        name: name.slice(0, 240),
+        destination: target('artist', 'artistId', id, name, true)
       }))
   } else {
-    if (item.profile) target('entity', 'userId', item.profile, item.title)
+    if (item.profile) target('entity', 'userId', item.profile, item.profileName ?? item.title)
     else if (item.entity) target('entity', item.entity.kind, item.entity.id, item.title)
     else if (item.target && item.target.kind !== 'videos') {
       const types = { albums: 'albumId', artists: 'artistId', radios: 'radioId' } as const

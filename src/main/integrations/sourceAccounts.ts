@@ -1,8 +1,11 @@
+import { withAccountReads } from '../../services/integrations/accountReads'
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import {
   accountSources,
   websiteOnlySources,
   upgradedWebsiteSources,
+  accountItemLimit,
   KugouMemberError,
   type AccountSource,
   type SourceAccount,
@@ -16,7 +19,7 @@ import { accountTargets } from './accountTargets'
 import { accountSchema, accountFailure, renewalError } from './accountRequest'
 import { accountLikes, type AccountLikesState } from './accountLikes'
 import {
-  readAccountFeed,
+  readAccountFeed, publicRecording, favoriteVideoKey,
   type AccountFeedState, type AccountFeedOptions
 } from './accountFeed'
 import { continueQueue, queueRows, type QueueWriter } from './accountQueue'
@@ -50,6 +53,7 @@ type Entry = AccountFeedState & AccountLikesState & {
 }
 type Options = AccountFeedOptions & {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
+  register?: (songs: Local[]) => void
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: (reason?: 'verify') => void, mode?: LoginMode) => PlatformWindow
@@ -181,6 +185,54 @@ export class SourceAccounts {
     for (const source of this.sessions.keys()) this.close(source, 'shutdown')
     for (const win of this.sites.values()) win.dispose()
     this.sites.clear()
+  }
+  // 私有列表不进公共实体缓存。读取限量快照，不分发行句柄、不移动账号页面或替换当前选择。
+  async readDirectory(key: string, signal: AbortSignal) {
+    if (!z.uuid().safeParse(key).success) return
+    for (const [source, entry] of this.sessions) {
+      const item = entry.items.get(key)
+      if (!item || !('playlist' in item) || !item.playlist || !item.origin) continue
+      const api = this.options.provider(source)
+      const user = entry.user
+      if (!api || !user || !this.options.installed(source)) return
+      const session = entry.window.client
+      const lifetime = AbortSignal.any([session.signal, signal])
+      const client: typeof session = {
+        // 酷狗等来源用 client.signal 标识已验证会话。仅取消本次读取的请求，不改变会话身份。
+        ...session,
+        fetch: (url, init) => session.fetch(url, {
+          ...init, signal: init.signal ? AbortSignal.any([lifetime, init.signal]) : lifetime
+        })
+      }
+      const validate = () => {
+        signal.throwIfAborted()
+        if (session.signal.aborted || this.sessions.get(source) !== entry || entry.user?.id !== user.id ||
+            entry.items.get(key) !== item || !this.options.installed(source)) throw Error('changed')
+      }
+      validate()
+      const owner = await api.self(client)
+      validate()
+      if (owner?.id !== user.id) throw Error('expired')
+      const parent = { feed: item.origin.feed, directory: item.directory }
+      const songs: Local[] = []
+      const pages = new Set<string>()
+      let missing = 0
+      for (let page = 1; page <= 500; page++) {
+        const result = await withAccountReads(source, () => api.feed(client, user, 'playlist', page, item.playlist, parent), client)
+        validate()
+        if (result.items.length > 500) throw Error('Directory limit')
+        const part = result.items.flatMap(row => 'song' in row && row.song.source === source ? [row.song] : [])
+        const signature = JSON.stringify(part.map(track => track.id))
+        if (part.length && pages.has(signature) && result.more) throw Error('Repeated directory page')
+        pages.add(signature)
+        songs.push(...part)
+        missing += (result.missing ?? 0) + result.items.length - part.length
+        if (songs.length > accountItemLimit) throw Error('Directory limit')
+        if (!result.more) return { songs, missing, source, name: item.title }
+        if (!part.length && !result.missing) throw Error('Empty directory page')
+      }
+      throw Error('Directory limit')
+    }
   }
   private checkClosedWindow(source: AccountSource, entry: Entry) {
     if (entry.user || this.sessions.get(source) !== entry) return
@@ -420,14 +472,23 @@ export class SourceAccounts {
         return { destination }
       }
       if (q.op === 'tracks') {
-        if (!this.options.dispatch) throw Error('unsupported')
         // 分派前解析整个批次，不得因键过期而静默截断。
         const songs = q.keys.map((key) => {
           const item = accountSong(entry, source, key)
+          if (q.action === 'prepare' && !publicRecording(item.song, source)) throw Error('unsupported')
+          if ((q.action === 'play' || q.action === 'insert' || q.action === 'append') &&
+              item.origin?.feed === 'playlist' && !canQueueDirectorySong(item.song, source)) throw Error('unavailable')
+          if (q.action === 'favoriteVideo' && !favoriteVideoKey(item.song)) throw Error('unsupported')
           if (q.action === 'download' && !canRequestDownload(this.options.describe?.(item.song)))
             throw Error('unsupported')
           return item.song
         })
+        if (q.action === 'prepare') {
+          if (!this.options.register) throw Error('unsupported')
+          this.options.register(songs)
+          return {}
+        }
+        if (!this.options.dispatch) throw Error('unsupported')
         const feedback = await this.options.dispatch(songs, q.action)
         validate()
         return { feedback }

@@ -31,8 +31,10 @@ export async function openMedia(
   ifRange?: string
 ) {
   if (link.playlist) return audioFile(link.playlist, range, signal, download)
-  const urls = [link.url, ...(link.backups || [])]
   const provider = link.via || t.source || ''
+  // 音悦台可能返回多个清晰度。只有从头打开时才允许换文件，定位与断点禁止拼接不同视频。
+  const pinned = provider === 'YY' && (ifRange || (range && !/^bytes=0-/.test(range)))
+  const urls = pinned ? [link.url] : [link.url, ...(link.backups || [])]
   const fetchUrl = (url: string, requestSignal: AbortSignal) =>
     fetchMedia(provider, t, range, requestSignal, { ...link, url }, download, ifRange)
   for (const [index, candidate] of urls.entries()) {
@@ -110,7 +112,7 @@ async function fetchMedia(
       headers.Referer = 'https://www.lizhinb.com/'
       headers.Origin = 'https://www.lizhinb.com'
     }
-    const res =
+    let res =
       provider === 'WM'
         ? await commonsMedia(u, new Headers(headers), signal, Number(t.remote?.fileSize))
         : await fetch(u, {
@@ -124,8 +126,8 @@ async function fetchMedia(
       // 共享资源的许可只对应查询到的原文件，不能接受重定向到另一录音。
       if (direct || provider === 'WM') throw new NotAvailable()
       const next = URL.parse(res.headers.get('location')!, u)
-      if (download && provider === 'QS' && recording) {
-        // 同一 CDN 的 HTTP 重定向与初始镜像地址按相同规则规范化，仅访问获授权的 HTTPS 主机。
+      if (provider === 'QS' && recording) {
+        // 已核对录音的播放与下载采用同一重定向规则。站外跳转仅重试该版本的官方备用地址。
         if (!next) throw Error('incomplete')
         if (next.protocol === 'http:') next.protocol = 'https:'
         checkMediaPath(next)
@@ -152,6 +154,20 @@ async function fetchMedia(
           : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
         ).test(res.headers.get('content-type') || ''))
     ) {
+      // 咪咕有时给完整的 200 响应附加范围头。仅允许从零覆盖整个文件且与实体长度完全一致的情况。
+      if (provider === 'MG' && !download && !t.video && (!range || range === 'bytes=0-') && res.status === 200) {
+        const size = Number(res.headers.get('content-length'))
+        if (
+          Number.isSafeInteger(size) &&
+          size > 0 &&
+          !res.headers.has('content-encoding') &&
+          res.headers.get('content-range') === 'bytes 0-' + (size - 1) + '/' + size
+        ) {
+          const full = new Headers(res.headers)
+          full.delete('content-range')
+          res = new Response(res.body, { headers: full })
+        }
+      }
       // 无 Range 下载由传输管理器校验，将不完整文件记录为中断并从头重试。
       if ((range || !download) && !validMediaRange(res, range)) {
         await res.body?.cancel()

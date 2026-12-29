@@ -1,3 +1,4 @@
+import { readKey } from '../../integrations/accountReads'
 import { setImmediate as yieldTurn, setTimeout as delay } from 'node:timers/promises'
 import { asRows, kwArtists, kwSong, tracks, playlistPage, type Row, type Results } from '../../catalogue/catalogue'
 import { current, kwId, musicInfo, pc, recording, recover, web } from '../../catalogue/kuwo'
@@ -330,7 +331,8 @@ async function backup(id: string, page: number, signal: AbortSignal, state: Sess
 }
 
 async function readPage(id: string, page: number, signal: AbortSignal): Promise<Results> {
-  const old = sessions.get(id)
+  const key = readKey('KW', id)
+  const old = sessions.get(key)
   const active = old && old.expires > Date.now()
   const continuing = active && old.next === page
   const state: Session = {
@@ -371,8 +373,8 @@ async function readPage(id: string, page: number, signal: AbortSignal): Promise<
   state.verified = undefined
   state.expires = Date.now() + lifetime
   if (state.web || result.more === false) state.primary = undefined
-  if (page !== 1 && sessions.get(id) !== old) throw Error('schema page')
-  remember(id, state)
+  if (page !== 1 && sessions.get(key) !== old) throw Error('schema page')
+  remember(key, state)
   return result
 }
 export async function artistPage(id: string, page: number, signal: AbortSignal) {

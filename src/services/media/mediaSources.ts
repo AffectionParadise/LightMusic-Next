@@ -1,3 +1,4 @@
+import { withAccountReads } from '../integrations/accountReads'
 import { allowed, checkCatalogue, NotAvailable, type Purpose } from './mediaPolicy'
 import { sourceAdapter } from '../sources/registry'
 import type { PlaybackRequest } from '../sources/contract'
@@ -13,7 +14,8 @@ export async function resolveMedia(
   purpose: Purpose,
   backups: string[] = [],
   confirmRecording?: PlaybackRequest['confirmRecording'],
-  confirmChecksum?: PlaybackRequest['confirmChecksum']
+  confirmChecksum?: PlaybackRequest['confirmChecksum'],
+  attempted?: PlaybackRequest['attempted']
 ) {
   checkCatalogue(song, purpose)
   const enhanced = typeof requested === 'string'
@@ -23,16 +25,17 @@ export async function resolveMedia(
 
   const resolve = sourceAdapter(song.source)?.media
   if (!resolve) throw new NotAvailable()
-  return resolve({
+  return withAccountReads(song.source, () => resolve({
     song,
     id,
     signal,
     requested,
     quality,
     enhanced,
+    attempted,
     purpose,
     backups,
     confirmRecording,
     confirmChecksum
-  })
+  }))
 }

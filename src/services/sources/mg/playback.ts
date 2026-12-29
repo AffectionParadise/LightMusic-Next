@@ -1,3 +1,4 @@
+import { readFetch } from '../../integrations/accountReads'
 import { miguChannel, miguVideoUrl } from './video'
 import { completeMiguTrack } from './songs'
 import { explicitDownload, offFlag } from '../../../shared/access'
@@ -11,6 +12,7 @@ import {
   type Purpose
 } from '../../media/mediaPolicy'
 import { miguInfo } from '../../catalogue/miguInfo'
+import { audioRequests } from '../../../shared/quality'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { json, obj, responseBytes } from '../../media/remote'
@@ -22,7 +24,8 @@ async function migu(
   quality: number,
   purpose: Purpose,
   enhanced: boolean,
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  attempted?: PlaybackRequest['attempted']
 ) {
   const t = await miguInfo(id, signal)
   const clear = (v: unknown) =>
@@ -35,10 +38,9 @@ async function migu(
     id = String(t.copyrightId)
   }
   completeMiguTrack(song, t)
-  const rate = enhanced ? 'ZQ' : quality >= 999000 ? 'SQ' : quality >= 192000 ? 'HQ' : 'PQ'
   async function listen(rate: string) {
     // 公开 PC 收听接口即使匿名请求也须带频道。
-    const response = await fetch(
+    const response = await readFetch(
       'https://app.c.nf.migu.cn/MIGUM3.0/strategy/pc/listen/v1.0?scene=&netType=01&resourceType=2&copyrightId=' +
         id +
         '&contentId=' +
@@ -70,24 +72,26 @@ async function migu(
     }
     checkAudioAccess(purpose, ...levels)
   }
-  let selected = rate
-  let r = await listen(selected)
-  checkListen(r)
-  // HQ 可能成功但无歌曲，仅可按同一版权 ID 尝试 PQ，禁止替换成其他歌曲或试听。
-  const first = obj(r.data)
-  if (
-    rate !== 'PQ' &&
-    String(r.code) === '000000' &&
-    clear(r.cannotCode) &&
-    !first.url &&
-    !first.song &&
-    (clear(first.cannotCode) || ['440003', '440022'].includes(String(first.cannotCode)))
-  ) {
+  // 仅对同一版权 ID 的明确空档逐级回退。试听、登录限制和未知错误均停止。
+  let selected = ''
+  let r: Record<string, unknown> | undefined
+  for (const level of audioRequests('MG', enhanced ? 'hires' : quality)) {
+    if (attempted?.has(level)) continue
+    attempted?.add(level)
     signal.throwIfAborted()
-    selected = 'PQ'
+    selected = level === 'hires' ? 'ZQ' : level === 999000 ? 'SQ' : level === 320000 ? 'HQ' : 'PQ'
     r = await listen(selected)
     checkListen(r)
+    const row = obj(r.data)
+    if (
+      String(r.code) !== '000000' ||
+      !clear(r.cannotCode) ||
+      row.url ||
+      row.song ||
+      (!clear(row.cannotCode) && !['440003', '440022'].includes(String(row.cannotCode)))
+    ) break
   }
+  if (!r) throw new NotAvailable()
   const data = obj(r.data),
     info = obj(data.song)
   if (['440003', '440022'].includes(String(data.cannotCode))) throw new NotAvailable('migu-login')
@@ -99,7 +103,7 @@ async function migu(
       clear(info.vipType) &&
       (info.contentId == null || String(info.contentId) === String(t.contentId))
   )
-  // HQ 回退到 PQ 后重新核对实际返回档位。
+  // 按最终选择的档位重新核对下载资格。
   if (
     purpose === 'download' &&
     offFlag(t.isDownload) &&
@@ -130,8 +134,9 @@ export async function media({
   quality,
   signal,
   enhanced,
-  confirmRecording
+  confirmRecording,
+  attempted
 }: PlaybackRequest) {
   if (song.video) return miguVideoUrl(song, quality, purpose, signal)
-  return migu(song, id, signal, quality, purpose, enhanced, confirmRecording)
+  return migu(song, id, signal, quality, purpose, enhanced, confirmRecording, attempted)
 }

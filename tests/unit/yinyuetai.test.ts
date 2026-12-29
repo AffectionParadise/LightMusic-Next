@@ -4,7 +4,7 @@ import { favoriteVideoTag, recommendationTags } from '../../src/shared/recommend
 import { relatedTerm } from '../../src/shared/related'
 import { discover } from '../../src/services/catalogue/discover'
 import { lookup } from '../../src/services/search/lookup'
-import { catalogueIssue } from '../../src/services/online'
+import { catalogueIssue, stream } from '../../src/services/online'
 import { requireSource } from '../../src/services/sources/registry'
 import { videoChoices } from '../../src/services/sources/yy/playback'
 import { videos } from '../../src/services/sources/yy/videos'
@@ -512,3 +512,57 @@ it('distinguishes full video from audio and cut versions even with MP4 filenames
     )
   }
 })
+
+it.each(['backup', 'refresh', 'same', 'denied', 'range', 'changed', 'certificate'])(
+  'selects only verified full video URLs for %s',
+  async (mode) => {
+    const row = song('81')
+    const t = videos([row])[0]
+    const cdn = 'https://cdn.yinyuetai.com/'
+    const attempts: string[] = []
+    let reads = 0
+    vi.stubGlobal('fetch', async (input: URL | string) => {
+      const url = new URL(input)
+      if (url.hostname === 'video-api.yinyuetai.com') {
+        reads++
+        const other = mode === 'changed' && reads > 1
+        const url = cdn + (reads > 1 && ['refresh', 'certificate'].includes(mode) ? 'fresh.mp4' : 'old.mp4')
+        return reply({
+          ...row,
+          requirePayment: false,
+          fullClip: {
+            ...row.fullClip,
+            videoId: other ? '82' : row.id,
+            urls: [
+              { streamType: 1, url },
+              { streamType: 1, url },
+              { streamType: 5, url: cdn + 'audio.mp4' },
+              { streamType: 2, isPreview: true, url: cdn + 'preview.mp4' },
+              { streamType: 2, videoId: '82', url: cdn + 'other.mp4' },
+              { streamType: 2, requirePayment: true, url: cdn + 'paid.mp4' },
+              ...(['backup', 'denied', 'range'].includes(mode)
+                ? [{ streamType: 2, url: cdn + 'backup.mp4' }]
+                : [])
+            ]
+          }
+        })
+      }
+      attempts.push(url.pathname)
+      if (mode === 'certificate')
+        throw Object.assign(new TypeError('fetch failed'), {
+          cause: { code: 'ERR_TLS_CERT_ALTNAME_INVALID' }
+        })
+      if (url.pathname === '/old.mp4') return new Response(null, { status: mode === 'denied' ? 403 : 404 })
+      return new Response('video', { headers: { 'content-type': 'video/mp4', 'content-length': '5' } })
+    })
+    const opened = stream(t, mode === 'range' ? 'bytes=16-' : null, signal, 1080)
+    if (mode === 'backup' || mode === 'refresh') {
+      expect(await (await opened).text()).toBe('video')
+      expect(attempts).toEqual(['/old.mp4', mode === 'backup' ? '/backup.mp4' : '/fresh.mp4'])
+    } else {
+      await expect(opened).rejects.toThrow()
+      expect(attempts).toEqual(['/old.mp4'])
+    }
+    expect(reads).toBe(['refresh', 'same', 'changed', 'certificate'].includes(mode) ? 2 : 1)
+  }
+)

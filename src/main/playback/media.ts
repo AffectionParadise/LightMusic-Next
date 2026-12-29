@@ -38,11 +38,12 @@ export async function playbackStream(
   range: string | null,
   signal: AbortSignal,
   prefs: Prefs,
-  report?: (lx: LxPlayback) => void
+  report?: (lx: LxPlayback) => void,
+  probeOnly = false
 ) {
   if (track.source === 'LX') {
     // 插件自己的目录编号无法交给内置平台。切换或移除后也不得复用其他音源的同号曲目。
-    const media = await lxStream(track, range, signal, preferredAudio(prefs), prefs.mediaTimeout * 1000, report)
+    const media = await lxStream(track, range, signal, preferredAudio(prefs), prefs.mediaTimeout * 1000, report, probeOnly)
     if (!media) throw Error('Plugin track unavailable')
     return media
   }
@@ -55,7 +56,7 @@ export async function playbackStream(
       probe,
       track.video ? prefs.mvQuality : level,
       'play',
-      true,
+      probeOnly ? 'probe' : true,
       prefs.javaResolvers
     )
   })
@@ -63,7 +64,7 @@ export async function playbackStream(
   let lx: LxPlayback | undefined
   const first = await lxStream(track, range, signal, level, prefs.mediaTimeout * 1000, (result) => {
     lx = result
-  })
+  }, probeOnly)
   const { response } = first
     ? await preferLosslessStream({ response: first }, level, signal, native, track)
     : await native(signal).catch((error) => {

@@ -49,6 +49,9 @@ export function qqVideoRow(t: Row, extra: Row = {}) {
     .find(list => list.length)
   const by = singers ?? artistNames(names(t.singers) || names(t.singer_list) || t.singer_name || t.singername)
     .map(name => ({ name, id: '' }))
+  const cover = [t.picurl, t.mv_pic_url, t.cover, t.picUrl, extra.cover_pic]
+    .map(picture)
+    .find(Boolean)
   return metadata(
     remoteTrack(
       'QQ',
@@ -59,7 +62,7 @@ export function qqVideoRow(t: Row, extra: Row = {}) {
       t.duration || t.interval || extra.duration,
       true
     ),
-    t.picurl || t.mv_pic_url || extra.cover_pic,
+    cover,
     {
       credits: by,
       pubTime: videoDate(t.pubdate || t.publish_date || extra.pubdate),

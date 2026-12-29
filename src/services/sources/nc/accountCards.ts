@@ -118,6 +118,7 @@ export function cards(
           : playlist && scalar && valid(row.id) && typeof row.subscribed === 'boolean' && row.specialType !== 5
             ? row.subscribed
             : undefined,
+        ...(playlist && Number(row.privacy) > 0 && { directory: { private: true } }),
         playlist: playlist && scalar && valid(row.id) ? String(row.id) : undefined
       }
     ]

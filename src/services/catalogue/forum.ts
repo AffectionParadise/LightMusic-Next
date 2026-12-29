@@ -1,3 +1,5 @@
+import { withAccountReads } from '../integrations/accountReads'
+import { listener } from '../integrations/sourceAccount'
 import type { Local } from '../../shared/model'
 import { body, obj, remoteTrack } from '../media/remote'
 import { load } from 'cheerio'
@@ -153,15 +155,16 @@ export async function forum(t: Local, signal: AbortSignal, refresh = false) {
   const id = String(t.remote?.id)
   if (!['HF', 'GG'].includes(t.source || '') || !/^\d{1,20}$/.test(id) || t.video) throw Error('source')
   signal.throwIfAborted()
-  const memo = cache.get(t)
+  const signed = !!listener(t.source)
+  const memo = signed ? undefined : cache.get(t)
   if (!refresh && memo && Date.now() < memo.until) return memo.value
   const page =
     t.source === 'HF'
       ? 'https://www.hifiti.net/music/' + id
       : 'https://www.gggmusic.com/thread-' + id + '.htm'
-  const value = parseForum(await body(page, signal), t.source!)
+  const value = parseForum(await withAccountReads(t.source, () => body(page, signal)), t.source!)
   signal.throwIfAborted()
-  cache.set(t, { until: Date.now() + 60000, value })
+  if (!signed) cache.set(t, { until: Date.now() + 60000, value })
   return value
 }
 export function playerTrack(t: Local, info: ForumInfo) {

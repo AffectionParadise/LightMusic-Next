@@ -1,3 +1,4 @@
+import { readAccount, readFetch } from '../../integrations/accountReads'
 import {
   allowed,
   hasTrialMarker,
@@ -20,7 +21,7 @@ async function lizhiMedia(
   songDuration: number,
   confirmRecording?: PlaybackRequest['confirmRecording']
 ) {
-  // Java 每次操作都匿名重取标准免费版本。
+  // 两次调用共用同一会话，重新请求标准免费版本。
   const root = 'https://www.lizhinb.com/api/v1/'
   const path = video ? 'video/play' : 'music/play'
   let payload: Record<string, unknown>
@@ -39,13 +40,15 @@ async function lizhiMedia(
     allowed(/^\d{1,16}$/.test(id) && Number.isSafeInteger(Number(id)))
     payload = { trackId: Number(id), quality: 'standard', compact: true }
   }
-  const session = await fetch(root + 'music/session', { signal, redirect: 'manual' })
+  const session = await readFetch(root + 'music/session', { signal, redirect: 'manual' })
   const info = obj(json((await responseBytes(session)).toString('utf8')))
   checkAccess(info, purpose)
   checkAccess(obj(info.capabilities), purpose)
   allowed(video || (Array.isArray(info.qualities) && info.qualities.includes('standard')))
   allowed(typeof info.csrf === 'string' && !!info.csrf && info.csrf.length <= 2048)
-  const cookies = session.headers.getSetCookie().flatMap((raw) => {
+  // Cookie 由已验证的 Electron 分区管理，已有会话时接口可能不再发送 Set-Cookie。
+  const signed = !!readAccount('LZ')
+  const cookies = signed ? [] : session.headers.getSetCookie().flatMap((raw) => {
     const [pair, ...attrs] = raw.split(/;\s*/)
     if (!/^[\w.-]+=[^;\s]+$/.test(pair)) return []
     for (const attr of attrs) {
@@ -58,8 +61,8 @@ async function lizhiMedia(
     }
     return [pair]
   })
-  allowed(cookies.length)
-  const reply = await fetch(root + path, {
+  allowed(signed || cookies.length)
+  const reply = await readFetch(root + path, {
     signal,
     method: 'POST',
     redirect: 'manual',
@@ -67,7 +70,7 @@ async function lizhiMedia(
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Cookie: cookies.join('; '),
+      ...(!signed && { Cookie: cookies.join('; ') }),
       'X-CSRF-TOKEN': info.csrf
     }
   })

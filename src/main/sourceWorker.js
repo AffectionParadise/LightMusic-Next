@@ -122,8 +122,10 @@ globalThis.registerSource = async function registerSource(raw, lx) {
     return rows.slice(0, 20)
   }
   if (resolve) handler = async ({ info: { musicInfo: r, type, entity } }) => {
-    const q = { '128k': 'standard', '320k': 'high', flac: 'lossless', flac24bit: 'super' }[type]
-    const value = await resolve(entity || providerTrack(format, identity, r), details.qualities.includes(q) ? q : type)
+    // 优先保留插件自己声明的档名。平台映射传来的规范档名只转换为插件声明过的别名。
+    const aliases = { '128k': ['standard'], '320k': ['high'], flac: ['lossless'], flac24bit: ['hires', 'super'] }
+    const choice = details.qualities.includes(type) ? type : aliases[type]?.find(q => details.qualities.includes(q))
+    const value = await resolve(entity || providerTrack(format, identity, r), choice || type)
     if (value?.ok === false) throw Error('Cannot resolve track')
     if ([value, value?.data].some(x => x && (x.isTrial || x.isPreview || x.previewOnly ||
       x.freeTrialInfo || x.trialInfo || x.needLogin || x.needPay || x.isEncrypted || x.isDrm))) throw Error('Restricted media')

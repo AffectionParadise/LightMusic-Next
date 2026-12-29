@@ -57,7 +57,7 @@ export function commentAuthor(source: string, entry: CommentEntry): CommentAutho
 }
 
 export type CommentPage = {
-  commentUnavailable?: 'missingPlaylistId'
+  commentUnavailable?: 'missingPlaylistId' | 'missingPage'
   topics?: string[]
   classifications?: string[]
   commentSource?: string
@@ -108,6 +108,11 @@ export function kgCommentTarget(term: string) {
 export function qqCommentTarget(term: string) {
   const match = /^(?:new|hot)\.song\.([\w-]+)$/.exec(term)
   if (match && qqSongId.test(match[1])) return { kind: 'song' as const, id: match[1] }
+}
+export function biliCommentTarget(term: string) {
+  const match = /^(?:new|hot)\.(song|video)\.(BV[a-zA-Z0-9]{1,40}|[1-9]\d{0,22})$/.exec(term)
+  if (!match) return
+  return { kind: match[1] as 'song' | 'video', id: match[2] }
 }
 export function ncCommentTarget(term: string) {
   const match = /^(?:new|hot)\.([a-z]+)\.([1-9]\d{0,22})$/.exec(term)

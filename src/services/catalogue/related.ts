@@ -1,3 +1,4 @@
+import { readFetch } from '../integrations/accountReads'
 import { ncRelatedClips, qqSongDetail } from '../media/songVideos'
 import { ncRead, budget, canRetry } from '../integrations/neteaseRead'
 import { ncWeapi } from '../integrations/neteaseApi'
@@ -170,7 +171,7 @@ export async function related(source: string, term: string, signal: AbortSignal)
     if (Number(info.errno) || !meta.title) throw Error('restricted')
     if (String(meta.id) !== id) throw Error('schema id')
     const query = new URLSearchParams({ title: clean(meta.title), vid: id, act: 'pcRec', pd: 'pc' })
-    const response = await fetch('https://haokan.baidu.com/videoui/api/videorec?' + query, {
+    const response = await readFetch('https://haokan.baidu.com/videoui/api/videorec?' + query, {
       signal,
       redirect: 'error',
       headers: { Referer: page }

@@ -1,3 +1,4 @@
+import { readFetch } from '../../integrations/accountReads'
 import { miguCover, miguResource } from '../../catalogue/miguInfo'
 import { asRows, metadata, playlistPage, seconds, type Row } from '../../catalogue/catalogue'
 import {
@@ -155,7 +156,7 @@ async function requestRendition(t: Row, row: Row, purpose: Purpose, signal: Abor
     url: row.url,
     size: String(row.size)
   })
-  const response = await fetch('https://c.musicapp.migu.cn/MIGUM2.0/v1.0/content/mvplayinfo.do?' + params, {
+  const response = await readFetch('https://c.musicapp.migu.cn/MIGUM2.0/v1.0/content/mvplayinfo.do?' + params, {
     signal,
     headers: miguChannel,
     redirect: 'error',

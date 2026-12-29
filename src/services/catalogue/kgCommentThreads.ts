@@ -1,3 +1,4 @@
+import { kgCommentTarget } from '../../shared/comments'
 import { clean, obj, rowsOf } from '../media/remote'
 import type { AccountClient } from '../integrations/sourceAccount'
 import { kgCommentPage } from '../integrations/kgComments'
@@ -8,6 +9,19 @@ import type { Results, Row } from './catalogue'
 import { entry, numberId, totalCount, type CommentList } from './commentEntries'
 
 const pool = 'fc4be23b4e972707f36b8a828a93ba8a'
+
+function kgCommentMetadata(data: Row, out: Results) {
+  const topics = rowsOf(data.hot_word_list)
+    .map((row) => clean(row.content ?? row.word ?? row.name).slice(0, 50))
+    .filter(Boolean)
+    .slice(0, 20)
+  const classifications = rowsOf(data.classify_list)
+    .map((row) => clean(row.label ?? row.name ?? row.content).slice(0, 50))
+    .filter(Boolean)
+    .slice(0, 10)
+  if (topics.length) out.topics = topics
+  if (classifications.length) out.classifications = classifications
+}
 
 export async function kgCommentFloor(
   childrenid: string,
@@ -55,6 +69,7 @@ export async function kgCommentFloor(
 
 export async function kgCommentThreads(
   {
+    term,
     id,
     kind,
     hot,
@@ -65,6 +80,7 @@ export async function kgCommentThreads(
     signal,
     client
   }: {
+    term: string
     id: string
     kind: string
     hot: boolean
@@ -79,7 +95,7 @@ export async function kgCommentThreads(
 ): Promise<Results> {
   let r: Row
   const paging = { p: String(page), pagesize: String(size) }
-  if (client && !hot && (kind === 'song' || kind === 'album' || kind === 'playlist')) {
+  if (client && kgCommentTarget(term) && (kind === 'song' || kind === 'album' || kind === 'playlist')) {
     r = await kgCommentPage(client, kind, id, page, signal)
   } else if (kind === 'song') {
     const ext = hash || id
@@ -115,7 +131,9 @@ export async function kgCommentThreads(
     undefined,
     weighted ? rowsOf(list).length : r.count
   )
-  if (client && !hot) {
+  // MakcRe/KuGouMusicApi 的专辑、歌单和歌曲评论列表均返回这些字段，旧实现仅从已登录的歌曲详情回退中读取。
+  kgCommentMetadata(r, out)
+  if (client && kgCommentTarget(term)) {
     const session = kugouSession(client)
     const map = new Map(rowsOf(list).map((t) => [String(t.id), t]))
     for (const thread of out.threads ?? []) {
@@ -161,16 +179,8 @@ export async function kgCommentThreads(
         }
       ).catch(() => undefined)
       signal.throwIfAborted()
-      if (detail) {
-        out.topics = rowsOf(detail.hot_word_list)
-          .map((t) => clean(t.content).slice(0, 50))
-          .filter(Boolean)
-          .slice(0, 20)
-        out.classifications = rowsOf(detail.classify_list)
-          .map((t) => clean(t.label).slice(0, 50))
-          .filter(Boolean)
-          .slice(0, 10)
-      }
+      // 补充详情可能为空，只覆盖实际返回的分类或热词。
+      if (detail) kgCommentMetadata(detail, out)
     }
   }
   return out

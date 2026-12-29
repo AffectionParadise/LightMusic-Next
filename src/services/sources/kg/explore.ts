@@ -1,6 +1,6 @@
 import { kgCatalogue } from '../../catalogue/kgCatalogue'
 import { asRows, get, tiles, type Results, playlistPage, tracks, metadata } from '../../catalogue/catalogue'
-import { temporary, numeric, recording, fileHash, videoDetails, audioDetails } from './records'
+import { temporary, numeric, recording, fileHash, videoCover, videoDetails, audioDetails } from './records'
 import { obj, rowsOf, clean, remoteTrack, kugouAuthors } from '../../media/remote'
 import { pagination, bookShelf, bookSearch } from './bookShelf'
 import { scoreCatalogue } from './scoreCatalogue'
@@ -112,7 +112,7 @@ async function videos(term: string, page: number, signal: AbortSignal) {
       return hash
         ? metadata(
             remoteTrack('KG', hash, t.video_name, t.author_name, 'MV', Number(t.timelength) / 1000, true),
-            t.hdpic || t.cover,
+            videoCover(t.hdpic, t.pic, t.cover),
             { hash }
           )
         : []
@@ -173,7 +173,7 @@ async function linkedVideos(mix: string, signal: AbortSignal) {
         duration / 1000,
         true
       ),
-      row.hdpic || row.cover,
+      videoCover(row.hdpic, row.pic, row.cover),
       { hash, credits: artists }
     )
   }).songs
@@ -220,9 +220,6 @@ export async function mvSearch(term: string, page: number, signal: AbortSignal, 
         (t.Duration && duration > 0 && Math.abs(duration - Number(t.Duration)) > 2))
     )
       return []
-    const cover = /^\d{10,40}\.jpe?g$/i.test(clean(t.Pic))
-      ? 'https://imge.kugou.com/mvhdpic/400/' + t.Pic
-      : t.Pic
     return metadata(
       remoteTrack(
         'KG',
@@ -233,7 +230,7 @@ export async function mvSearch(term: string, page: number, signal: AbortSignal, 
         t.Duration || duration,
         true
       ),
-      cover || detail?.hdpic || detail?.cover,
+      videoCover(t.Pic, detail?.hdpic, detail?.pic, detail?.cover),
       { hash, credits: artists }
     )
   })

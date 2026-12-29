@@ -1,3 +1,4 @@
+import { readUser } from '../../integrations/accountReads'
 import {
   allowed,
   checkLength,
@@ -8,6 +9,7 @@ import {
   validatedUrl,
   type Purpose
 } from '../../media/mediaPolicy'
+import { audioRequests } from '../../../shared/quality'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { mediaItem, obj } from '../../media/remote'
@@ -20,7 +22,8 @@ async function kuwo(
   quality: number,
   purpose: Purpose,
   enhanced: boolean,
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  attempted?: PlaybackRequest['attempted']
 ) {
   allowed(/^\d+$/.test(id))
   if (song.video) {
@@ -35,15 +38,14 @@ async function kuwo(
     checkVideoAccess(detail, purpose)
     return validatedUrl(detail.url)
   }
-  const rates =
-    quality >= 999000
-      ? [...(enhanced ? ['4000kflac'] : []), '2000kflac', '320kmp3', '128kmp3']
-      : quality >= 192000
-        ? ['320kmp3', '128kmp3']
-        : ['128kmp3']
-  for (const rate of rates) {
+  for (const level of audioRequests('KW', enhanced ? 'hires' : quality)) {
+    if (attempted?.has(level)) continue
+    attempted?.add(level)
+    signal.throwIfAborted()
+    const rate = level === 'hires' ? '4000kflac' : level === 999000 ? '2000kflac'
+      : level === 320000 ? '320kmp3' : '128kmp3'
     const r = await get(
-      'https://mobi.kuwo.cn/mobi.s?f=web&source=kwplayer_ar_5.0.0.0_B_jiakong_vh.apk&user=0&type=convert_url_with_sign&br=' +
+      'https://mobi.kuwo.cn/mobi.s?f=web&source=kwplayer_ar_5.0.0.0_B_jiakong_vh.apk&user=' + readUser('KW') + '&type=convert_url_with_sign&br=' +
         rate +
         '&rid=' +
         id,
@@ -90,7 +92,8 @@ export async function media({
   quality,
   signal,
   enhanced,
-  confirmRecording
+  confirmRecording,
+  attempted
 }: PlaybackRequest) {
-  return kuwo(song, id, signal, quality, purpose, enhanced, confirmRecording)
+  return kuwo(song, id, signal, quality, purpose, enhanced, confirmRecording, attempted)
 }

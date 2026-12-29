@@ -115,7 +115,13 @@ it('uses the history cursor only for the next page of the same account and stops
     cursor,
     list: [{ history: { ...cursor, bvid: 'BV123' }, view_at: cursor.view_at, title: 'Clip' }]
   }
-  const client = mock(page, page, { count: 0, list: null }, { item: [{ goto: 'ad', title: 'Ad' }] })
+  const client = mock(
+    page,
+    page,
+    { count: 0, list: null },
+    { wbi_img: { img_url: 'https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png', sub_url: 'https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png' } },
+    { item: [{ goto: 'ad', title: 'Ad' }] }
+  )
   const read = (n: number, id = owner.id) => account.feed(client, { ...owner, id }, 'recentVideos', n)
   await expect(read(2)).rejects.toThrow('changed')
   expect(await read(1)).toMatchObject({ more: true, items: [{ playedAt: 1700000000000 }] })
@@ -124,4 +130,220 @@ it('uses the history cursor only for the next page of the same account and stops
   expect(client.fetch.mock.calls[1][0]).toContain('max=82&view_at=1700000000')
   expect((await account.feed(client, owner, 'watchLater', 1)).items).toEqual([])
   expect(await account.feed(client, owner, 'suggestedVideos', 1)).toMatchObject({ missing: 1, items: [] })
+})
+
+it('maps Bilibili recommendations and followed activity into playable and profile rows', async () => {
+  const client = mock(
+    { wbi_img: { img_url: 'https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png', sub_url: 'https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png' } },
+    { item: [{ bvid: 'BV1abc', title: '推荐视频', owner: { mid: 45, name: 'Creator' }, duration: '1:02', pic: 'https://i0.hdslb.com/a.jpg' }] },
+    {
+      items: [
+        {
+          modules: {
+            module_author: { mid: 45, name: 'Creator', pub_ts: 1700000000 },
+            module_dynamic: {
+              major: {
+                archive: {
+                  bvid: 'BV2abc',
+                  title: '关注视频',
+                  author: 'Creator',
+                  duration: '2:03',
+                  cover: 'https://i0.hdslb.com/following.jpg'
+                }
+              }
+            }
+          }
+        }
+      ],
+      offset: 'next',
+      has_more: true
+    },
+    { up_list: [{ mid: 45, uname: 'Creator', face: 'https://i0.hdslb.com/avatar.jpg' }] },
+    { items: [{ mid: 46, uname: 'Live creator' }] }
+  )
+  const recommendation = await account.feed(client, owner, 'suggestedVideos', 1)
+  expect(recommendation.items[0]).toMatchObject({ song: { video: true, title: '推荐视频' } })
+  expect(accountTargets('BI', recommendation.items[0]).entity).toEqual({
+    kind: 'userId',
+    term: '45',
+    name: 'Creator'
+  })
+  const dynamics = await account.feed(client, owner, 'followingDynamic', 1)
+  expect(dynamics).toMatchObject({
+    more: true,
+    items: [
+      {
+        song: {
+          video: true,
+          title: '关注视频',
+          remote: { albumThumbUrl: 'https://i0.hdslb.com/following.jpg' }
+        }
+      }
+    ]
+  })
+  expect(await account.feed(client, owner, 'recentFollowing', 1)).toMatchObject({
+    items: [{ title: 'Creator', profile: '45' }]
+  })
+  expect(await account.feed(client, owner, 'liveFollowing', 1)).toMatchObject({
+    items: [{ title: 'Live creator', profile: '46' }]
+  })
+})
+
+it('reads Bilibili audio collections and resolves them for cloud sync', async () => {
+  const collections = {
+    curPage: 1,
+    totalSize: 1,
+    data: [{ id: 159, title: '默认收藏', type: 1, song: 2, sids: [13598, 15664] }]
+  }
+  const client = mock(
+    collections,
+    collections,
+    { id: 13598, title: 'Audio A', author: 'Artist A', duration: 12, cover: 'https://i0.hdslb.com/a.jpg' },
+    { id: 15664, title: 'Audio B', author: 'Artist B', duration: 13, cover: 'https://i0.hdslb.com/b.jpg' },
+    true,
+    collections,
+    {}
+  )
+  expect(await account.feed(client, owner, 'audioCollections', 1)).toMatchObject({
+    items: [{ playlist: '159', trackCount: 2 }],
+    more: false
+  })
+  expect(await account.likes!(client, owner)).toEqual(['13598', '15664'])
+  expect(await account.resolve!(client, ['13598', '15664'])).toMatchObject([
+    { title: 'Audio A', source: 'BI' },
+    { title: 'Audio B', source: 'BI' }
+  ])
+  expect(await account.liked!(client, owner, '13598')).toBe(true)
+  await account.like!(client, '13598', false, owner)
+  const [, init] = client.fetch.mock.calls.at(-1)!
+  const form = new URLSearchParams(String(init?.body))
+  expect(form.get('rid')).toBe('13598')
+  expect(form.get('type')).toBe('12')
+  expect(form.get('del_media_ids')).toBe('159')
+})
+
+it('uses the authenticated Bilibili comment action contract for BV targets', async () => {
+  const client = mock({ aid: 123 }, {})
+  client.csrf = async () => 'csrf'
+  await account.comment!(client, owner, {
+    source: 'BI',
+    revision: 1,
+    op: 'comment',
+    kind: 'video',
+    action: 'like',
+    song: 'BV1test',
+    comment: '456'
+  })
+  const [, init] = client.fetch.mock.calls.at(-1)!
+  const form = new URLSearchParams(String(init?.body))
+  expect(form.get('type')).toBe('1')
+  expect(form.get('oid')).toBe('123')
+  expect(form.get('rpid')).toBe('456')
+  expect(form.get('action')).toBe('1')
+})
+
+it('maps account statistics and covers post, reply, unlike and delete comment actions', async () => {
+  const client = mock(
+    { following: 12, follower: 34, dynamic_count: 56 },
+    { vip_status: 1 },
+    {},
+    {},
+    {},
+    {}
+  )
+  client.csrf = async () => 'csrf'
+  expect(await account.feed(client, owner, 'accountStats', 1)).toMatchObject({
+    items: [{ title: '账号统计', subtitle: '关注 12 · 粉丝 34 · 动态 56 · 大会员' }],
+    more: false
+  })
+  const actions = [
+    { action: 'post' as const, content: 'hello' },
+    { action: 'reply' as const, comment: '456', content: 'reply' },
+    { action: 'unlike' as const, comment: '456' },
+    { action: 'delete' as const, comment: '456' }
+  ]
+  for (const action of actions) {
+    await account.comment!(client, owner, {
+      source: 'BI',
+      revision: 1,
+      op: 'comment',
+      kind: 'video',
+      song: '123',
+      ...action
+    })
+  }
+  const forms = client.fetch.mock.calls.slice(-4).map(([, init]) => new URLSearchParams(String(init?.body)))
+  expect(forms[0].get('message')).toBe('hello')
+  expect(forms[1].get('root')).toBe('456')
+  expect(forms[2].get('action')).toBe('0')
+  expect(forms[3].get('rpid')).toBe('456')
+})
+
+it('renews Bilibili web cookies with the old refresh token and persists the replacement', async () => {
+  const calls: { url: string; init?: RequestInit }[] = []
+  const setRefreshToken = vi.fn()
+  const client = {
+    fetch: vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url.includes('/cookie/info'))
+        return Response.json({ code: 0, data: { refresh: true, timestamp: Date.now() } })
+      if (url.includes('/correspond/1/')) return new Response('<div id="1-name">refresh-csrf-token-123456</div>')
+      if (url.endsWith('/cookie/refresh'))
+        return Response.json({ code: 0, data: { refresh_token: 'replacement-token' } })
+      if (url.endsWith('/confirm/refresh')) return Response.json({ code: 0, data: {} })
+      throw Error('unexpected ' + url)
+    }),
+    csrf: vi.fn().mockResolvedValueOnce('old-csrf').mockResolvedValueOnce('new-csrf'),
+    getRefreshToken: vi.fn().mockResolvedValue('old-token'),
+    setRefreshToken,
+    signal: new AbortController().signal
+  }
+  await account.renew!(client)
+  expect(setRefreshToken).toHaveBeenCalledWith('replacement-token')
+  const refresh = calls.find((call) => call.url.endsWith('/cookie/refresh'))
+  const confirm = calls.find((call) => call.url.endsWith('/confirm/refresh'))
+  const refreshForm = new URLSearchParams(String(refresh?.init?.body))
+  expect(Object.fromEntries(refreshForm)).toEqual({
+    csrf: 'old-csrf',
+    refresh_csrf: 'refresh-csrf-token-123456',
+    refresh_token: 'old-token',
+    source: 'main_web'
+  })
+  expect(Object.fromEntries(new URLSearchParams(String(confirm?.init?.body)))).toEqual({
+    csrf: 'new-csrf',
+    refresh_token: 'old-token'
+  })
+})
+
+it('reports missing Bilibili refresh credentials separately from platform denial', async () => {
+  const client = {
+    fetch: vi.fn(),
+    csrf: vi.fn(),
+    getRefreshToken: vi.fn().mockResolvedValue(undefined),
+    signal: new AbortController().signal
+  }
+  await expect(account.renew!(client)).rejects.toThrow('renewMissingToken')
+})
+
+it('keeps Bilibili renewal failures tied to the rejected platform phase', async () => {
+  const infoRejected = {
+    fetch: vi.fn().mockResolvedValue(Response.json({ code: -400, data: {} })),
+    csrf: vi.fn().mockResolvedValue('csrf'),
+    getRefreshToken: vi.fn().mockResolvedValue('old-token'),
+    signal: new AbortController().signal
+  }
+  await expect(account.renew!(infoRejected)).rejects.toThrow('renewInfoRejected')
+
+  const refreshRejected = {
+    fetch: vi.fn(async (url: string) => {
+      if (url.includes('/cookie/info'))
+        return Response.json({ code: 0, data: { refresh: true, timestamp: Date.now() } })
+      if (url.includes('/correspond/1/')) return new Response('<div id="1-name">refresh-csrf-token-123456</div>')
+      return Response.json({ code: -400, data: {} })
+    }),
+    csrf: vi.fn().mockResolvedValue('csrf'),
+    getRefreshToken: vi.fn().mockResolvedValue('old-token'),
+    signal: new AbortController().signal
+  }
+  await expect(account.renew!(refreshRejected)).rejects.toThrow('renewRefreshRejected')
 })

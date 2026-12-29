@@ -1,3 +1,4 @@
+import { readAccount } from '../integrations/accountReads'
 import { createHash } from 'node:crypto'
 import { get } from './catalogue'
 import { rowsOf } from '../media/remote'
@@ -27,6 +28,7 @@ export async function qiDirectory(path: string, params: Record<string, string>, 
     signal.throwIfAborted()
     // 仅在调用者时限内重试已核实的公开目录读取。
     if (
+      readAccount('QI') ||
       !mirror ||
       !(error instanceof Error) ||
       !(error === timeout?.reason || /^HTTP 5\d\d$/.test(error.message))

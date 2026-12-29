@@ -14,7 +14,7 @@ import { qqDetail, qqNumber } from '../../catalogue/qqTracks'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
-import { type MediaQuality } from '../../../shared/quality'
+import { audioRequests, type MediaQuality } from '../../../shared/quality'
 import { explicitDownload } from '../../../shared/access'
 import { qqVideo, qqVkey, qqMediaId, qqFile } from '../../media/mediaRequests'
 
@@ -26,7 +26,8 @@ async function tencent(
   purpose: Purpose,
   backups: string[],
   requested: MediaQuality,
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  attempted?: PlaybackRequest['attempted']
 ) {
   if (song.video) {
     const data = await qqVideo(id, signal)
@@ -65,13 +66,12 @@ async function tencent(
     ? embedded
     : await qqMediaId(id, signal, song.remote?.songId)
   // 来源默认可能是低码率 AAC，仅在成功但无地址时检查中间档，明确拒绝时停止。
-  const files = new Set([qqFile(mid, requested)])
-  if (quality >= 999000) {
-    if (typeof requested === 'string') files.add(qqFile(mid, 999000))
-    files.add(qqFile(mid, 320000))
-  }
-  files.add('')
-  for (const name of files) {
+  const levels = audioRequests('QQ', requested)
+  for (const level of [...levels, undefined]) {
+    if (level !== undefined && attempted?.has(level)) continue
+    signal.throwIfAborted()
+    if (level !== undefined) attempted?.add(level)
+    const name = level === undefined ? '' : qqFile(mid, level)
     const r = await qqVkey(id, name, signal, purpose)
     if (Array.isArray(r.midurlinfo) && !r.midurlinfo.length) {
       checkAudioAccess(purpose, r)
@@ -116,7 +116,8 @@ export async function media({
   requested,
   signal,
   backups,
-  confirmRecording
+  confirmRecording,
+  attempted
 }: PlaybackRequest) {
-  return tencent(song, id, signal, quality, purpose, backups, requested, confirmRecording)
+  return tencent(song, id, signal, quality, purpose, backups, requested, confirmRecording, attempted)
 }

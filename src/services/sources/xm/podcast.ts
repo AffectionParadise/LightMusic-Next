@@ -1,3 +1,4 @@
+import { readKey } from '../../integrations/accountReads'
 import { addEpisodeStats } from './episodes'
 import { optional, web } from './web'
 import { load } from 'cheerio'
@@ -91,7 +92,7 @@ export function parsePodcast(xml: string, album: string): Feed {
 }
 
 function cachedFeed(album: string) {
-  const hit = recent.get(album)
+  const hit = recent.get(readKey('XM', album))
   return hit && Date.now() - hit.at < 120000 ? hit.feed : undefined
 }
 
@@ -107,9 +108,10 @@ async function subscription(album: string, signal: AbortSignal, refresh = false)
     throw error
   })
   const feed = parsePodcast(xml, album)
-  recent.delete(album)
+  const key = readKey('XM', album)
+  recent.delete(key)
   if (recent.size >= 4) recent.delete(recent.keys().next().value!)
-  recent.set(album, { at: Date.now(), feed })
+  recent.set(key, { at: Date.now(), feed })
   return feed
 }
 
@@ -118,8 +120,9 @@ type FeedMode = 'restricted' | 'missing'
 const openFeeds = new Map<string, FeedMode>()
 export function podcastMode(album: string, openingCatalogue = false) {
   // 重新进入目录可再探测网页列表，已打开订阅中的显式统计请求仍须能续取 RSS。
-  if (openingCatalogue && !cachedFeed(album)) openFeeds.delete(album)
-  return openFeeds.get(album)
+  const key = readKey('XM', album)
+  if (openingCatalogue && !cachedFeed(album)) openFeeds.delete(key)
+  return openFeeds.get(key)
 }
 export async function podcastPage(
   album: string,
@@ -130,9 +133,10 @@ export async function podcastPage(
   withStats = false
 ) {
   const feed = await subscription(album, signal)
-  openFeeds.delete(album)
+  const key = readKey('XM', album)
+  openFeeds.delete(key)
   if (openFeeds.size >= 30) openFeeds.delete(openFeeds.keys().next().value!)
-  openFeeds.set(album, mode)
+  openFeeds.set(key, mode)
   const items = [...feed.episodes.values()]
   if (reverse) items.reverse()
   const songs = items
@@ -178,7 +182,7 @@ export async function program(id: string, signal: AbortSignal) {
     const basic = await optional(signal, s => web('user/basic?uid=' + uid, s))
     if (String(basic?.uid) === uid) artist = clean(basic?.nickName || basic?.nickname)
   }
-  artist ||= recent.get(String(album.albumId))?.feed.author || ''
+  artist ||= cachedFeed(String(album.albumId))?.author || ''
   return metadata(
     remoteTrack('XM', id, track.title, artist, album.title, track.duration),
     track.coverPath || album.coverPath,

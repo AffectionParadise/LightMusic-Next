@@ -17,6 +17,7 @@ export async function biliSigned(
     | 'web-interface/wbi/search/type'
     | 'web-interface/wbi/search/square'
     | 'web-interface/wbi/search/default'
+    | 'web-interface/wbi/index/top/feed/rcmd'
     | 'player/wbi/playurl'
     | 'v2/reply/wbi/main'
     | 'space/wbi/arc/search'
@@ -32,7 +33,9 @@ export async function biliSigned(
   const referer = options.referer ||
     ((path === 'space/wbi/arc/search' || path === 'polymer/web-space/home/seasons_series') && /^[1-9]\d{0,22}$/.test(params.mid)
       ? 'https://space.bilibili.com/' + params.mid
-      : 'https://search.bilibili.com/')
+      : path === 'web-interface/wbi/index/top/feed/rcmd'
+        ? 'https://www.bilibili.com/'
+        : 'https://search.bilibili.com/')
   const transport = options.fetch ?? fetch
   async function read(path: string) {
     const r = await transport(base + path, {

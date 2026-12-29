@@ -1,3 +1,4 @@
+import { readAccount } from '../../integrations/accountReads'
 import { miguVideos } from './video'
 import { artistInfo } from '../../catalogue/artistInfo'
 import { supplement } from '../../catalogue/songFields'
@@ -175,7 +176,7 @@ export async function migu(ctx: Context): Promise<Results> {
   try {
     const data = await miguPage(ctx)
     ctx.signal.throwIfAborted()
-    remember(ctx, data)
+    if (!readAccount('MG')) remember(ctx, data)
     return data
   } catch (error) {
     if (!['artist', 'album', 'playlist'].includes(ctx.kind)) throw error

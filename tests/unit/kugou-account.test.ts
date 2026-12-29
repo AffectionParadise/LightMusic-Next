@@ -12,6 +12,7 @@ import { accountComments } from '../../src/main/integrations/accountComments'
 import { kgTracker } from '../../src/services/media/mediaRequests'
 import { publishListener } from '../../src/services/integrations/sourceAccount'
 import { kgCommentTarget } from '../../src/shared/comments'
+import { artworkCandidates } from '../../src/shared/picture'
 
 const user = { id: '7', name: 'me' }
 const ok = (data: object) => ({ status: 1, error_code: 0, data })
@@ -44,6 +45,60 @@ describe('Kugou account', () => {
     await expect(kg.feed(client, user, 'playlists', 1)).rejects.not.toBeInstanceOf(AccountCheckDenied)
   })
 
+  it.each(['videos', 'likedVideos'] as const)('normalizes saved MV covers in %s before registering artwork', async (feed) => {
+    const filename = '20240201092907715068.jpg'
+    const cdn = 'https://imge.kugou.com/mvhdpic/'
+    const path = '20240201/' + filename
+    const { client } = fixture(ok({ info: [
+      { mvhash: hash, videoname: 'A', pic: filename },
+      { video_info: { base: { mv_hash: hash, video_name: 'B', hdpic: path } } },
+      { mvhash: hash, videoname: 'C', img: cdn + '%7Bsize%7D/' + path },
+      { mvhash: hash, videoname: 'D', cover: { url: 'http://imge.kugou.com/mvhdpic/{size}/' + path } },
+      { video_name: 'Read only', pic: filename },
+      { mvhash: hash, videoname: 'Unsafe', cover: 'https://example.org/' + filename, pic: '../' + filename }
+    ] }))
+    const { items } = await kg.feed(client, user, feed, 1)
+    expect(items.map((item) => 'song' in item ? item.song.remote?.albumThumbUrl : item.image)).toEqual([
+      cdn + '400/' + filename, cdn + '400/' + path, cdn + '400/' + path, cdn + '400/' + path,
+      cdn + '400/' + filename, undefined
+    ])
+    expect(items[4]).not.toHaveProperty('song')
+    expect(artworkCandidates(cdn + '400/' + path, 'tile')).toEqual([cdn + '720/' + path, cdn + '400/' + path])
+    expect(client.fetch).toHaveBeenCalledTimes(1)
+  })
+  it('repairs missing covers in one anonymous lookup, matching the video and recording independently', async () => {
+    const cover = 'https://imge.kugou.com/mvhdpic/400/20240201092907715068.jpg'
+    const { client } = fixture(ok({ info: [1, 2, 3, 4, 5].map(videoid => ({
+      videoid, videoname: 'Video ' + videoid, mvhash: videoid === 5 ? '' : hash
+    })) }))
+    const details = vi.fn(async (_url: string, _init: RequestInit) => Response.json(ok({
+      list: [4, 3, 2, 1].map(video_id => ({
+        video_id, hdpic: cover, is_publish: video_id === 3 ? 0 : 1, deleted: video_id === 4 ? 1 : 0,
+        mkv_sd_hash: video_id === 2 ? 'b'.repeat(32) : hash.toUpperCase()
+      }))
+    })))
+    vi.stubGlobal('fetch', details)
+    const { items } = await kg.feed(client, user, 'videos', 1)
+    expect(details).toHaveBeenCalledTimes(1)
+    const [, request] = details.mock.calls[0]
+    expect(request.credentials).toBe('omit')
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      token: '', data: ['1', '2', '3', '4'].map((video_id) => ({ video_id }))
+    })
+    expect(items.map(item => 'song' in item && item.song.remote?.albumThumbUrl)).toEqual([
+      cover, undefined, undefined, undefined, false
+    ])
+  })
+  it('keeps the video on a failed cover lookup but propagates cancellation', async () => {
+    const rows = ok({ info: [{ videoid: 1, videoname: 'Release', mvhash: hash }] })
+    const { client, controller } = fixture(rows, rows)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(Error('offline')).mockImplementationOnce(() => {
+      controller.abort()
+      return Promise.reject(Error('cancelled'))
+    }))
+    expect((await kg.feed(client, user, 'videos', 1)).items).toMatchObject([{ song: { title: 'Release' } }])
+    await expect(kg.feed(client, user, 'videos', 1)).rejects.toMatchObject({ name: 'AbortError' })
+  })
   it('only opens saved videos with a valid MV hash', async () => {
     const { client } = fixture(
       ok({ info: [{ mvhash: hash, videoname: 'Release', duration: 123000, play_count: 789 }, { video_name: 'Unavailable' }] })
@@ -210,6 +265,31 @@ describe('Kugou account', () => {
     const p = new URL(client.fetch.mock.calls[3][0]).searchParams
     expect(p.get('childrenid')).toBe('10')
     expect(p.get('r')).toBe('commentsv2/delcomment')
+  })
+  it('reads authenticated album and playlist comments with their upstream metadata', async () => {
+    const albumCode = '94f1792ced1df89aa68a7939eaf2efca'
+    const playlistCode = 'ca53b96fe5a1d9c22d71c8f522ef7c4f'
+    const page = (code: string, id: string, text: string) => ({
+      status: 1,
+      count: 1,
+      childrenid: id,
+      list: [{ id: 31, user_id: 9, user_name: 'Reader', content: text, special_child_id: id, code }],
+      hot_word_list: [{ content: text + '热词' }],
+      classify_list: [{ label: text + '分类' }]
+    })
+    const { client } = fixture(page(albumCode, '45', 'album'), ok({ specialid: 46 }), page(playlistCode, '46', 'playlist'))
+    vi.stubGlobal('fetch', client.fetch)
+    const album = await comments('KG', 'new.album.45', 1, client.signal, client)
+    const playlist = await comments('KG', 'new.playlist.46', 1, client.signal, client)
+    expect(album).toMatchObject({ topics: ['album热词'], classifications: ['album分类'] })
+    expect(playlist).toMatchObject({ topics: ['playlist热词'], classifications: ['playlist分类'] })
+    expect(client.fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      '/m.comment.service/v1/cmtlist',
+      '/api/v3/special/info',
+      '/m.comment.service/v1/cmtlist',
+    ])
+    expect(new URL(client.fetch.mock.calls[0][0]).searchParams.get('childrenid')).toBe('45')
+    expect(new URL(client.fetch.mock.calls[2][0]).searchParams.get('childrenid')).toBe('46')
   })
   it.each([0, '0'])('accepts an explicit empty playlist count %j without a list', async count => {
     const { client } = numericPlaylist({ status: 1, count, childrenid: '46' })

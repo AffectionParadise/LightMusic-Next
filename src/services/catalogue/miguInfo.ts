@@ -1,3 +1,4 @@
+import { readKey } from '../integrations/accountReads'
 import { mediaItem, mediaRows, obj, rowsOf } from '../media/remote'
 import { picture } from '../../shared/picture'
 import { get, type Row } from './catalogue'
@@ -37,14 +38,15 @@ function rememberPortraits(row: Row) {
 const pending = new Map<string, { request: Promise<Row>; abort: AbortController; readers: number }>()
 async function resource(query: string, signal: AbortSignal) {
   signal.throwIfAborted()
-  let entry = pending.get(query)
+  const key = readKey('MG', query)
+  let entry = pending.get(key)
   if (!entry) {
     const abort = new AbortController()
     const request = get(base + query, abort.signal).finally(() => {
-      if (pending.get(query)?.abort === abort) pending.delete(query)
+      if (pending.get(key)?.abort === abort) pending.delete(key)
     })
     entry = { request, abort, readers: 0 }
-    pending.set(query, entry)
+    pending.set(key, entry)
   }
   const current = entry
   current.readers++
@@ -53,8 +55,8 @@ async function resource(query: string, signal: AbortSignal) {
     signal.addEventListener('abort', stop, { once: true })
     current.request.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
   }).finally(() => {
-    if (!--current.readers && pending.get(query) === current) {
-      pending.delete(query)
+    if (!--current.readers && pending.get(key) === current) {
+      pending.delete(key)
       current.abort.abort()
     }
   })

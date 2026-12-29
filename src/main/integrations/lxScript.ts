@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { scriptLimit } from '../../services/integrations/sourcePackages'
+import { pluginTier } from './pluginCatalog'
 
 export const extension = z.object({
   format: z.enum(['MusicFree', 'Ceru v2', 'Ceru v3', 'Baka V2', 'MyGo']),
@@ -17,10 +18,7 @@ export function mappedProviders(v: z.infer<typeof extension>) {
   // MyGo 等聚合插件使用自己的曲目编号，不能从内置平台编号推断。
   const names = Object.hasOwn(ids, key) ? [ids[key]] : []
   if (!v.resolver || !names.length) return {}
-  const aliases: Record<string, string> = {
-    standard: '128k', high: '320k', lossless: 'flac', super: 'flac24bit', hires: 'flac24bit'
-  }
-  const tiers = new Set(v.qualities.map(q => aliases[q] || q))
+  const tiers = new Set(v.qualities.map(pluginTier))
   const levels = ['128k', '320k', 'flac', 'flac24bit'].filter(q => tiers.has(q))
   return Object.fromEntries(names.map(n => [n, levels.length ? levels : ['128k']]))
 }

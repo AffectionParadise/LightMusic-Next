@@ -4,6 +4,7 @@ import { offFlag } from '../../../shared/access'
 import { displayText } from '../../../shared/displayText'
 import { userLink, validUserId } from '../../../shared/user'
 import { asRows, get, picture, tracks, type Results, type Row } from '../../catalogue/catalogue'
+import { readKey } from '../../integrations/accountReads'
 import { body, json, obj } from '../../media/remote'
 import { videoRows } from './search'
 
@@ -48,7 +49,7 @@ const recent = new Map<string, { home: Home; until: number; forList: boolean }>(
 export async function hkAuthor(id: string, signal: AbortSignal, forList = false): Promise<Home> {
   signal.throwIfAborted()
   if (!validUserId('HK', id)) throw Error('id')
-  const key = id
+  const key = readKey('HK', id)
   let entry = pending.get(key)
   if (!entry) {
     const cached = recent.get(key)
@@ -111,7 +112,7 @@ const cursors = new Map<string, Cursor>()
 export async function hkVideos(id: string, page: number, signal: AbortSignal): Promise<Results> {
   signal.throwIfAborted()
   if (!validUserId('HK', id)) throw Error('id')
-  const key = (n: number) => id + '/' + n
+  const key = (n: number) => readKey('HK', id + '/' + n)
   const previous = cursors.get(key(page))
   if (page > 1 && (!previous || previous.until < Date.now())) throw Error('cursor')
   const cursor = previous?.next || ''

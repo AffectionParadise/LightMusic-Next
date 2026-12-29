@@ -49,13 +49,18 @@ export function artworkCandidates(src: string, large: boolean | 'tile') {
   }
   if (/^img\d*\.kuwo\.cn$/.test(host)) {
     if (path.startsWith('/star/userpl')) return sized(/(_)(\d+)(?=\.jpe?g$)/i.exec(path), 700)
-    return sized(/^(\/star\/albumcover\/)(\d+)(?=\/[\w./-]+$)/.exec(path), 1000)
+    const album = sized(/^(\/star\/albumcover\/)(\d+)(?=\/[\w./-]+$)/.exec(path), 1000)
+    if (album.length > 1) return album
+    // 酷我歌手目录仅给出 starheads/120 图片。CDN 支持更大尺寸路径，先请求卡片或横幅规格，再回退到缩略图。
+    return sized(/^(\/star\/starheads\/)(\d+)(?=\/)/.exec(path), 1000)
   }
   if (host === 'star.kuwo.cn') return sized(/^(\/star\/starheads\/)(\d+)(?=\/)/.exec(path), 1000)
   if (host === 'y.gtimg.cn')
     return sized(/^(\/music\/photo_new\/T00[12]R)(\d+)(x)\2(?=M000[\w-]+\.jpg$)/.exec(path))
   if (host === 'qpic.y.qq.com' && path.startsWith('/music_cover/'))
     return sized(/(\/)([1-9]\d*)$/.exec(path), 1000, 600)
+  if (host === 'imge.kugou.com' && path.startsWith('/mvhdpic/'))
+    return sized(/^(\/mvhdpic\/)([1-9]\d*)(?=\/(?:\d{8}\/)?\d+\.jpe?g$)/i.exec(path), 720, 720)
   if (host.endsWith('.kgimg.com') || host.endsWith('.kugou.com'))
     return sized(
       /^(\/(?:stdmusic|mcommon|soft\/collection|uploadpic\/softhead)\/)([1-9]\d*)(?=\/)/.exec(path),

@@ -1,3 +1,5 @@
+import { sameRecording } from '../../core/match'
+import { readKey } from '../integrations/accountReads'
 import type { Local } from '../../shared/model'
 import { obj, rowsOf } from '../media/remote'
 import { qqRequest, qqSong, type Row } from './catalogue'
@@ -58,17 +60,60 @@ export async function qqDetail(id: string, signal: AbortSignal, known?: unknown)
   const param = qqKey(id)
   let requests = pending.get(signal)
   if (!requests) pending.set(signal, (requests = new Map()))
-  let task = requests.get(id)
+  const slot = readKey('QQ', id)
+  let task = requests.get(slot)
   if (!task) {
     task = qqRequest('music.pf_song_detail_svr', 'get_song_detail_yqq', param, signal).finally(() =>
-      requests.delete(id)
+      requests.delete(slot)
     )
-    requests.set(id, task)
+    requests.set(slot, task)
   }
   const data = await task
   signal.throwIfAborted()
   const track = verifyTrack(obj(data.track_info), id, known)
   return { data, track }
+}
+
+// 旧的按 ID 导入记录可能只有标题。仅补全换源证据，原条目和本次取流的拒绝状态保持不变。
+export async function qqReference(t: Local, signal: AbortSignal): Promise<Local> {
+  const remote = t.remote
+  if (
+    t.source !== 'QQ' ||
+    t.path ||
+    t.video ||
+    !remote ||
+    remote.suggestion ||
+    !t.title?.trim() ||
+    (t.artist?.trim() && t.duration > 0)
+  )
+    return t
+  const id = String(remote.id || remote.songId || '')
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(2000)])
+  try {
+    const { track } = await qqDetail(id, budget, remote.songId)
+    budget.throwIfAborted()
+    if (
+      (qqNumber(id) ? String(track.id) !== id : track.mid !== id) ||
+      (remote.mediaMid && remote.mediaMid !== obj(track.file).media_mid) ||
+      (remote.releaseId &&
+        ![obj(track.album).mid, obj(track.album).id].some(
+          (key) => key != null && String(key) === String(remote.releaseId)
+        ))
+    )
+      return t
+    const song = qqSong(track)[0]
+    if (!song?.artist || !song.album || !(song.duration > 0)) return t
+    const reference = {
+      ...t,
+      artist: t.artist?.trim() || song.artist,
+      duration: t.duration || song.duration,
+      album: t.album || song.album
+    }
+    return sameRecording(reference, song) ? reference : t
+  } catch {
+    signal.throwIfAborted()
+    return t
+  }
 }
 
 export async function qqBatch(

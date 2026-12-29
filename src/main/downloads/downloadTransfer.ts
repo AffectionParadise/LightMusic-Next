@@ -4,7 +4,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { NotAvailable } from '../../services/media/mediaPolicy'
+import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaPolicy'
 import { renditionChecksums } from '../../services/media/mediaResponse'
 import {
   continueDownload,
@@ -143,7 +143,9 @@ export async function transfer(
     const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
     restartTimer()
     let r = await request(range).catch((error) => {
-      if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
+      // 重启后可能没有上次实际选中的档位。只有地址确实缺失时才从头重新选档，禁止拼接不同版本。
+      if (range && ((!recording.video && error instanceof EmptyMediaLink) ||
+          (error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))))
         return request(null)
       throw error
     })
@@ -303,7 +305,7 @@ export async function transfer(
       for await (const bytes of createReadStream(temp, { signal })) digest.update(bytes)
       if (digest.digest('hex') !== expected) throw new ChangedRendition('incomplete')
     }
-    if (prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
+    if (recording.source !== 'WM' && prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
       job.resumedBytes = 0
       job.restartReason = 'invalid'
       throw new ChangedRendition('incomplete')

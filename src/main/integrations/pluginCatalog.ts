@@ -8,11 +8,23 @@ const record = (v: unknown): Row => v && typeof v === 'object' && !Array.isArray
 const label = (x: unknown) => typeof x === 'string' && !/(?:https?:|file:|[a-z]:[\\/]|token=|cookie=)/i.test(x)
   ? x.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120) : ''
 
+// 独立曲库与平台映射共用档位顺序。部分扩展仅声明音质名称，取流时仍须传回其原始拼写。
+const names = new Map([
+  ['standard', '128k'], ['high', '320k'], ['lossless', 'flac'], ['super', 'flac24bit'], ['hires', 'flac24bit']
+])
+
+export function pluginTier(type: string) {
+  return names.get(type) ?? type
+}
+
 export function sourceTier(quality: AudioLevel, choices: string[]) {
   const rank = ['24k', '64k', '96k', '128k', '192k', '320k', 'flac', 'flac24bit', 'hires']
   const limit = quality === 999000 ? 6 : typeof quality === 'number' ? rank.indexOf(quality / 1000 + 'k') : 8
-  const valid = rank.filter(key => choices.includes(key))
-  return valid.filter(key => rank.indexOf(key) <= limit).at(-1) || valid[0] || '128k'
+  const valid = rank.flatMap((key, index) => {
+    const type = choices.includes(key) ? key : choices.find(choice => pluginTier(choice) === key)
+    return type ? [{ type, index }] : []
+  })
+  return valid.filter(item => item.index <= limit).at(-1)?.type || valid[0]?.type || '128k'
 }
 
 // 目录行可含临时链接。只有纯文本与插件、曲目标识的摘要可进入状态或曲库。

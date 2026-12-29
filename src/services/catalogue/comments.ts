@@ -1,3 +1,5 @@
+import { readFetch, readUser, withAccountReads } from '../integrations/accountReads'
+import { listener } from '../integrations/sourceAccount'
 import { canSortComments, commentKinds, type CommentEntry } from '../../shared/comments'
 import { parseForum } from './forum'
 import { MissingKugouCommentId } from './kgCollections'
@@ -23,7 +25,8 @@ export async function comments(
   client?: AccountClient
 ): Promise<Results> {
   try {
-    return await readComments(source, term, page, signal, client)
+    const reader = client ?? listener(source)?.client
+    return await withAccountReads(source, () => readComments(source, term, page, signal, reader), reader)
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof MissingKugouCommentId)
@@ -114,12 +117,13 @@ async function readComments(
         page +
         '&rows=' +
         size +
-        '&uid=0&prod=newWeb&httpsStatus=1'
-      const response = await fetch(url, {
+        '&uid=' + readUser('KW') + '&prod=newWeb&httpsStatus=1'
+      const response = await readFetch(url, {
         signal,
         redirect: 'error',
         credentials: 'omit',
-        headers: { Referer: 'https://kuwo.cn/' + referer + '/' + id }
+        // Chromium 拒绝将完整跨域页面路径作为来源地址。
+        headers: { Referer: client ? 'https://www.kuwo.cn/' : 'https://kuwo.cn/' + referer + '/' + id }
       })
       const r = obj(json((await responseBytes(response)).toString('utf8')))
       // 空响应缺少计数时无法确认评论数为零。
@@ -127,7 +131,7 @@ async function readComments(
       return result(r.rows, (t) => [t.u_name, t.msg, t.like_num, [t.reply]], undefined, r.total)
     }
     case 'KG':
-      return kgCommentThreads({ id, kind, hot, hash, page, size, offset, signal, client }, result)
+      return kgCommentThreads({ term, id, kind, hot, hash, page, size, offset, signal, client }, result)
     case 'QQ':
       return qqCommentThreads({ id, kind, hot, page, size, signal, cursor, client }, result)
     case 'BI': {
@@ -227,6 +231,12 @@ async function readComments(
           '&group_type=0&image_strategy=2&sort_type=' +
           (hot ? 'hot' : 'time')
       )
+      const status = obj(r.status_info)
+      if ([r.status_code, status.status_code, status.code].some(code => code != null && Number(code) !== 0))
+        throw Error('restricted')
+      // 空评论页可省略数组，响应缺失时不能推断为零。
+      if (r.comments == null && (r.count === 0 || r.count === '0') && r.has_more === false)
+        return finish([], false, 0)
       return result(
         r.comments,
         (t) => [obj(t.user).nickname, t.content, t.count_digged ?? t.digg_count],
@@ -271,10 +281,15 @@ async function readComments(
     case 'LZ': {
       const { load } = await import('cheerio')
       const root = 'https://www.lizhinb.com/'
-      const html = await body(root + (kind === 'video' ? 'live/' : '') + id + '/', signal)
+      const html = await body(root + (kind === 'video' ? 'live/' : '') + id + '/', signal).catch(error => {
+        signal.throwIfAborted()
+        if (error instanceof Error && /^HTTP (404|410)$/.test(error.message)) return undefined
+        throw error
+      })
+      if (html === undefined) return { items: [], songs: [], more: false, commentUnavailable: 'missingPage' }
       const post = load(html)('.comments.tabbar').attr('data-post_id')
       if (!post) throw Error('schema')
-      const response = await fetch(root + 'wp-admin/admin-ajax.php', {
+      const response = await readFetch(root + 'wp-admin/admin-ajax.php', {
         signal,
         method: 'POST',
         credentials: 'omit',

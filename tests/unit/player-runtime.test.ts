@@ -17,9 +17,31 @@ import {
   parseReadings,
   allowHanReadings
 } from '../../src/core/japanese'
-import { transitionDuration, transitionGains } from '../../src/core/transition'
+import { useOverlapCue, transitionDuration, transitionGains } from '../../src/core/transition'
 import { defaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
+
+it('keeps five-second cues during queue confirmation without promoting short or late fades', () => {
+  expect(useOverlapCue('crossfade', 5)).toBe(true)
+  expect(useOverlapCue('crossfade', 5, 4.78, 4.98)).toBe(true)
+  expect(useOverlapCue('crossfade', 8, 5.3, 5.4)).toBe(true)
+  expect(useOverlapCue('crossfade', 4.99)).toBe(false)
+  expect(useOverlapCue('crossfade', 5, 4.78, 4.81)).toBe(false)
+  expect(useOverlapCue('crossfade', 6, 4.1, 5.5)).toBe(false)
+  expect(useOverlapCue('crossfade', 5, 0, 5)).toBe(false)
+  expect(useOverlapCue('gapless', 5)).toBe(false)
+  expect(useOverlapCue('crossfade', transitionDuration('crossfade', 5, 16, 9, 1))).toBe(false)
+})
+
+it('uses the actual AutoMix overlap clock from two seconds up, including shortened fallback fades', () => {
+  expect(useOverlapCue('automix', 0)).toBe(false)
+  expect(useOverlapCue('automix', 0.2)).toBe(false)
+  expect(useOverlapCue('automix', 5, 1.99, 5)).toBe(false)
+  expect(useOverlapCue('automix', 2)).toBe(true)
+  expect(useOverlapCue('automix', 5, 3.2, 4.1)).toBe(true)
+  expect(useOverlapCue('automix', 4.99)).toBe(true)
+  expect(useOverlapCue('automix', 7)).toBe(true)
+})
 
 it('maintains a constant gain or power across the chosen overlap', () => {
   for (let i = 0; i <= 32; i++) {

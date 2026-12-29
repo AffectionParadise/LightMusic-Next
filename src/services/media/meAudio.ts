@@ -1,3 +1,5 @@
+import { withAccountReads } from '../integrations/accountReads'
+import { listener } from '../integrations/sourceAccount'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import type { Local } from '../../shared/model'
@@ -8,7 +10,7 @@ import { checkCatalogue, checkAccess, NotAvailable, type Purpose } from './media
 import { type Choice, address, manifestText, audioList, type Part, type AudioList, headers, mime } from './meManifest'
 export { type AudioList, audioList } from './meManifest'
 
-let prepared = new WeakMap<Local, { quality: number; choice: Choice; until: number }>()
+let prepared = new WeakMap<Local, { quality: number; choice: Choice; until: number; account?: AbortSignal }>()
 export async function meAudio(
   t: Local,
   quality: number,
@@ -23,7 +25,8 @@ export async function meAudio(
   // hls.js 将播放交回 HTMLMediaElement 时仅使用一次直链。
   const cached = prepared.get(t)
   prepared.delete(t)
-  if (!download && cached && cached.quality === quality && cached.until > Date.now()) return cached.choice
+  if (!download && cached && cached.account === listener('ME')?.client.signal &&
+      cached.quality === quality && cached.until > Date.now()) return cached.choice
   const reply = obj(json(await body('https://www.missevan.com/sound/getsound?soundid=' + id, signal)))
   const data = obj(field(reply, 'info', 'sound'))
   const access = [data.is_paid, data.episode_vip, data.need_pay, data.pay_type, data.vip]
@@ -180,7 +183,7 @@ export async function audioFile(
   return new Response(stream, { headers: { ...headers, 'Content-Type': mime[first.kind] } })
 }
 
-const parts = new Map<string, { owner: Local; part: Part; next?: Part; first: boolean }>()
+const parts = new Map<string, { owner: Local; account?: AbortSignal; part: Part; next?: Part; first: boolean }>()
 type ReadAhead = Pick<import('../../shared/model').Prefs, 'bufferMiB' | 'bufferSeconds' | 'mediaTimeout'>
 type PendingPart = {
   part: Part
@@ -279,9 +282,11 @@ async function servePart(
   settings?: ReadAhead
 ) {
   const session = generation
+  const account = listener('ME')?.client.signal
+  if (account) signal = AbortSignal.any([signal, account])
   if (token !== 'index.m3u8') {
     const ref = parts.get(token)
-    if (!ref || ref.owner !== t) throw new NotAvailable()
+    if (!ref || ref.owner !== t || ref.account !== account) throw new NotAvailable()
     const current = loadPart(t, ref.part, signal)
     if (
       ref.next &&
@@ -309,17 +314,17 @@ async function servePart(
       ])
     }
     signal.throwIfAborted()
-    if (session !== generation) throw new NotAvailable()
+    if (session !== generation || account !== listener('ME')?.client.signal) throw new NotAvailable()
     return new Response(new Uint8Array(data), {
       headers: { ...headers, 'Content-Type': mime[ref.part.kind] }
     })
   }
-  const choice = await meAudio(t, quality, 'play', signal)
+  const choice = await withAccountReads('ME', () => meAudio(t, quality, 'play', signal))
   signal.throwIfAborted()
-  if (session !== generation) throw new NotAvailable()
+  if (session !== generation || account !== listener('ME')?.client.signal) throw new NotAvailable()
   const list = choice.playlist
   if (!list) {
-    prepared.set(t, { choice, quality, until: Date.now() + 10000 })
+    prepared.set(t, { account, choice, quality, until: Date.now() + 10000 })
     return new Response(null, { status: 415, headers })
   }
   const lines = [
@@ -333,6 +338,7 @@ async function servePart(
     const key = randomUUID()
     parts.set(key, {
       owner: t,
+      account,
       part,
       next: list.parts[i + 1],
       first: i === (list.parts[0].kind === 'init' ? 1 : 0)

@@ -50,6 +50,57 @@ export function sourceLevels(source?: string): readonly AudioLevel[] {
       return [999000, 320000, 128000]
   }
 }
+// 增强档先找同名版本，缺档时不限于低于偏好的版本。数字档保留原有的流量上限。
+export function audioRequests(source: string | undefined, preferred: MediaQuality): AudioLevel[] {
+  const levels = sourceLevels(source)
+  if (typeof preferred === 'string') {
+    return levels.includes(preferred) ? [preferred, ...levels.filter((l) => l !== preferred)] : [...levels]
+  }
+  const limit =
+    preferred >= 192000 && preferred < 320000 && !levels.includes(192000)
+      ? 320000
+      : Math.max(128000, preferred)
+  return levels.filter((l) => typeof l === 'number' && l <= limit)
+}
+
+// 比较实际交付的版本。增强档精确匹配优先，其余按音质由高到低。数字档仍优先最接近的达标版本。
+export function audioPriority(actual: AudioLevel | undefined, preferred: AudioLevel) {
+  if (actual === undefined) return -1
+  const rank = audioLevels.indexOf(actual)
+  const target = audioLevels.indexOf(preferred)
+  if (actual === preferred) return audioLevels.length * 2
+  if (typeof preferred === 'string' || rank < target) return rank
+  return audioLevels.length * 2 - (rank - target)
+}
+
+// 同档可能包含几个不同码率，如汽水的 64 和 128 kbps。容器不同或无损压缩率不同不能据此判优。
+function lossyRate(label?: string) {
+  const match = label?.match(/^(MP3|AAC|M4A|OGG|OPUS|WMA)\s*·\s*≈?(\d+)\s*kbps$/i)
+  const rate = Number(match?.[2])
+  if (match && rate > 0 && rate <= 512) return { format: match[1].toUpperCase(), rate }
+}
+
+export function compareLossyRates(next?: string, current?: string) {
+  const a = lossyRate(next)
+  const b = lossyRate(current)
+  return a && b && a.format === b.format ? a.rate - b.rate : 0
+}
+
+export function compareAudio(next: string | undefined, current: string | undefined, preferred: AudioLevel) {
+  const rank = audioPriority(deliveredLevel(next), preferred) - audioPriority(deliveredLevel(current), preferred)
+  return rank || (typeof preferred === 'string' ? compareLossyRates(next, current) : 0)
+}
+
+// 高档降到 64 kbps 时仍有必要请求 128 档。普通偏好按原有档位上限停止。
+export function canImproveAudio(request: AudioLevel, current: string | undefined, preferred: AudioLevel) {
+  const tier = deliveredLevel(current)
+  if (tier === undefined) return true
+  if (request !== tier) return audioLevels.indexOf(request) > audioLevels.indexOf(tier)
+  if (typeof preferred !== 'string' || typeof request !== 'number' || request >= 999000) return false
+  const measured = lossyRate(current)
+  return !!measured && measured.rate * 1000 < request
+}
+
 export function preferredAudio(prefs: { playQuality: AudioLevel; preferLossless: boolean }): AudioLevel {
   return prefs.preferLossless && audioLevels.indexOf(prefs.playQuality) < 3 ? 999000 : prefs.playQuality
 }
@@ -90,8 +141,10 @@ function byRate(kbps: number): Tier | undefined {
 }
 export function streamTier(label?: string): Tier | undefined {
   if (!label) return
-  if (/\b(?:master|jymaster)\b|至臻母带/i.test(label)) return 'master'
-  if (/\b(?:atmosphere|sky)\b|至臻全景声/i.test(label)) return 'atmosphere'
+  const mark = qualityMarks.find((item) => item === label.toLowerCase())
+  if (mark) return mark
+  if (/\b(?:master|jymaster)\b|(?:至臻|超清)母带/i.test(label)) return 'master'
+  if (/\b(?:atmosphere|sky)\b|全景声/i.test(label)) return 'atmosphere'
   if (/\b(?:hr|hi[-_ ]?res|dsf|dff)\b/i.test(label)) return 'hr'
   if (/^(flac|alac|ape|wav|aiff?|wv|tak|tta)\b/i.test(label)) return 'sq'
   return byRate(Number(label.match(/(\d+)\s*kbps/i)?.[1]))

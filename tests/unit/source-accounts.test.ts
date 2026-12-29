@@ -79,6 +79,25 @@ function fixture(overrides: Partial<ProviderAccount> = {}, platform: 'NC' | 'QQ'
   return { manager, act, login, local, remote, like, self, accept, open, dispatch, entity }
 }
 describe('account boundaries', () => {
+  it('uses opaque session keys for a single local video favorite, independently of cloud likes', async () => {
+    const video = remoteTrack('NC', '73', 'Clip', 'Artist', 'MV', 190, true)[0]
+    const { act, login, dispatch, like } = fixture({
+      feeds: ['videos'],
+      feed: async () => ({ items: [{ song: video }, { song: song('81') }], more: false })
+    })
+    await login()
+    const [clip, track] = (await act({ op: 'feed', page: 1, feed: 'videos' })).page!.items
+    expect(clip.videoKey).toBe(video.id)
+    expect(track.videoKey).toBeUndefined()
+    const toggle = (...keys: string[]) => act({ op: 'tracks', action: 'favoriteVideo', keys })
+    expect((await toggle(clip.key)).error).toBeUndefined()
+    expect(dispatch).toHaveBeenCalledWith([video], 'favoriteVideo')
+    expect((await toggle(track.key)).error).toBe('unsupported')
+    await expect(toggle(clip.key, track.key)).rejects.toThrow('Invalid account request')
+    await expect(toggle(video.id)).rejects.toThrow('Invalid account request')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(like).not.toHaveBeenCalled()
+  })
   it('binds replacement feedback to a single live FM row and projects a fresh key',async()=>{
     const submit=vi.fn(async()=>song('23'))
     const {act,login}=fixture({feeds:['fm','daily'],fmFeedback:{accepts:()=>true,submit}})
@@ -677,6 +696,14 @@ describe('personal lists', () => {
     expect(manager.avatar(key)).toBe(cover)
     await act({ op: 'disconnect' })
     expect(manager.avatar(key)).toBeUndefined()
+  })
+  it('normalizes account directory artwork before exposing the session-bound handle', async () => {
+    const response = client({ code: 200, recommend: [{ id: 75, name: 'Spring', picUrl: 'http://p1.music.126.net/public/spring.jpg?param=300y300' }] })
+    const feed = await nc.feed(response, user, 'recommended', 1)
+    const { manager, act, login } = fixture({ feeds: ['recommended'], feed: async () => feed })
+    await login()
+    const item = (await act({ op: 'feed', feed: 'recommended', page: 1 })).page!.items[0]
+    expect(manager.avatar('avatar-account-' + item.key)).toBe('https://p1.music.126.net/public/spring.jpg')
   })
   it('takes only validated avatars from the provider’s own profile', async () => {
     const ncUser = await nc.self(

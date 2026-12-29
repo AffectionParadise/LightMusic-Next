@@ -2,6 +2,7 @@ import type { Local } from '../shared/model'
 import { sourceAdapter } from './sources/registry'
 import { songChannels, sourceManifest, programOnly } from '../shared/sources'
 import { querySource } from './providers'
+import { withAccountReads } from './integrations/accountReads'
 import { catalogueIssue } from './media/streamErrors'
 import {
   sameRecording,
@@ -14,6 +15,7 @@ import { isXmLive } from '../shared/ximalaya'
 import { playbackRestricted } from '../shared/access'
 import { miguInfo } from './catalogue/miguInfo'
 import { seconds } from './catalogue/catalogue'
+import { qqReference } from './catalogue/qqTracks'
 import { forum, playerTrack } from './catalogue/forum'
 import type { SourceLyrics } from './lyrics/sourceLyrics'
 import { measureDuration, markSourceCandidate } from './media/onlineStream'
@@ -69,7 +71,7 @@ async function searchPages(
       try {
         deadline.throwIfAborted()
         groups[i] = await querySource(key, q, page, deadline)
-        if (withCovers) await sourceAdapter(key)?.enrich?.(groups[i], deadline)
+        if (withCovers) await withAccountReads(key, async () => sourceAdapter(key)?.enrich?.(groups[i], deadline))
       } catch (e) {
         onFailure?.(key, catalogueIssue(key, e, deadline.aborted))
       }
@@ -92,6 +94,7 @@ export async function* alternativeBatches(
   signal: AbortSignal,
   mode: SwitchMode = 'automatic'
 ): AsyncGenerator<Local[], void> {
+  if (mode === 'automatic' && t.source === 'QQ') t = await qqReference(t, signal)
   for await (const ranked of rankedAlternatives(t, signal, mode)) {
     // 下载在传输管理器内比较符合资格的录音。
     if (mode === 'manual' || mode === 'download') {

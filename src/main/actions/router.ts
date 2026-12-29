@@ -27,6 +27,7 @@ import type { createDirectoryReader } from '../downloads/directoryReader'
 import { canQueueDirectorySong } from '../playback/directoryPlay'
 import { KugouMemberError, memberRestrictionMessage } from '../../shared/sourceAccounts'
 import { linkedVideo } from '../../services/media/mvDetails'
+import type { SourceAccounts } from '../integrations/sourceAccounts'
 import type { Downloads } from '../downloads/downloads'
 
 type CommandHandler = (c: Command, main: BrowserWindow) => Promise<string>
@@ -77,7 +78,7 @@ export function createCommandRouter({
   let downloadRequest = 0
   const { select, toggle, cancelSkip, allowLive, rememberMusic } = playback
   const { abortProbe, prepareVideo, unavailableVideo } = playback.video
-  async function playDirectory(key: string) {
+  async function playDirectory(key: string, account?: SourceAccounts) {
     const task = playback.video.begin()
     const session = s.session,
       queue = s.queue,
@@ -90,7 +91,9 @@ export function createCommandRouter({
       request !== downloadRequest ||
       queue !== s.queue
     try {
-      const result = await directories.directoryTracks(key, task, 'play')
+      const result = account
+        ? await account.readDirectory(key, AbortSignal.any([task.signal, AbortSignal.timeout(180000)]))
+        : await directories.directoryTracks(key, task, 'play')
       if (stale()) return ''
       if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
       const songs = result.songs.filter((t) => canQueueDirectorySong(t, result.source))
@@ -111,6 +114,18 @@ export function createCommandRouter({
     } catch (error) {
       if (stale()) return ''
       if (error instanceof KugouMemberError) return memberRestrictionMessage(en, error.restriction)
+      if (account && error instanceof Error) {
+        if (error.message === 'folderRestricted')
+          return en ? 'This account cannot open this folder.' : '当前账号无权查看这个收藏夹'
+        if (error.message === 'listRestricted')
+          return en
+            ? 'Kugou requires verification. Check Kugou and retry later.'
+            : '酷狗限制了歌单请求，请在酷狗查看验证提示后重试'
+        if (error.message === 'expired')
+          return en ? 'Session expired. Sign in again.' : '登录已过期，请重新登录'
+        if (error.message === 'changed')
+          return en ? 'Account or list changed. Refresh to continue.' : '账号或列表已变化，请刷新后重试'
+      }
       if (error instanceof Error && error.message === 'Directory preview')
         return en
           ? 'Only part of this directory is available. Open it to choose tracks.'

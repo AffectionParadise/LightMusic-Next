@@ -139,12 +139,12 @@ async function syncVisual(
 }
 
 export class Accounts {
+  private startup: FoliaStartup
+  private started = false
   private readonly audio = new NavidromeAudio()
   stream(id: string, req: Request) {
     return this.audio.read(this.view.navidrome.server?.stream === false ? undefined : this.auth.navidrome, id, req)
   }
-  private startup: FoliaStartup
-  private started = false
   private mirror = new FoliaMirror()
   private reporter?: ServerPlayback
   tick(state: import('../../shared/model').State) { this.reporter?.tick(state) }

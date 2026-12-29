@@ -7,7 +7,7 @@ import { sourceManifest } from '../../shared/sources'
 import { alternativeBatches } from '../../services/online'
 
 export type NextRendition = { track: Local; request?: AudioLevel }
-type Probe = (track: Local, signal: AbortSignal, level: AudioLevel) => Promise<string>
+type Probe = (track: Local, signal: AbortSignal, level: AudioLevel) => Promise<string | undefined>
 
 // 回退仅作用于备用轨的一个条目，保留队列项并固定所选录音供后续范围请求。
 export class NextSource {

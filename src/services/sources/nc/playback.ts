@@ -144,6 +144,22 @@ export async function link({
     checkAudioAccess(purpose, reply, details)
     if (purpose === 'download' && Number(details.code) === -110 && !details.url)
       throw new NotAvailable('audio-download')
+    // 增强档缺失时，外层成功而指定录音返回空的 404。只在确认为免费空档时继续比较其他版本。
+    if (
+      typeof requested === 'string' &&
+      reply.code === 200 &&
+      String(details.id) === sid &&
+      details.code === 404 &&
+      details.fee === 0 &&
+      details.url == null &&
+      details.br === 0 &&
+      details.size === 0 &&
+      !details.message &&
+      ![reply, details].some((row) =>
+        [row.is_pay, row.needLogin, row.loginRequired, row.playAuth].some(hasTrialMarker)
+      )
+    )
+      throw new EmptyMediaLink()
     const type = String(details.type ?? '').toLowerCase()
     if (
       hasTrialMarker(details.trialInfo) ||

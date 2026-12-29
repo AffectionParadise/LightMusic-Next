@@ -1,3 +1,4 @@
+import { readKey } from '../../integrations/accountReads'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Results } from '../../catalogue/catalogue'
 
@@ -48,6 +49,7 @@ export async function artistRequest(
   read: (signal: AbortSignal) => Promise<Results>
 ) {
   signal.throwIfAborted()
+  artist = readKey('KW', artist)
   const before = artist + ':' + (page - 1)
   const previous = pending.get(before)
   if (previous) await subscribe(before, previous, signal)

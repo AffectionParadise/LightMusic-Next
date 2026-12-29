@@ -40,14 +40,15 @@ function recording(t: Local, external: boolean, quality: MediaQuality): Recordin
       typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value) && !/^0+$/.test(value)
     if (!valid(hash)) return
     // 旧版跟踪服务不接收音质参数。只提交该录音已关联的版本哈希，并由平台重新判断本次用途。
-    const tier =
-      quality === 'hires' && valid(meta.hrHash)
-        ? meta.hrHash
-        : typeof quality === 'string' || quality >= 999000
-          ? meta.sqHash
+    const choices =
+      typeof quality === 'string'
+        ? [meta.hrHash, meta.sqHash, meta.hqHash]
+        : quality >= 999000
+          ? [meta.sqHash, meta.hqHash]
           : quality >= 192000
-            ? meta.hqHash
-            : undefined
+            ? [meta.hqHash]
+            : []
+    const tier = choices.find(valid)
     if (
       valid(tier) &&
       tier.toLowerCase() !== hash.toLowerCase() &&

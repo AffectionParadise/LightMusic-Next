@@ -182,6 +182,7 @@ const bridge: Bridge = {
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
   requestState: () => ipcRenderer.send('queue-resync'),
+  onLxProgress: (cb) => listen('lx-progress', cb),
   onDownloadProgress: (cb) => listen('download-progress', cb),
   onQueueUpdate: (cb) => listen<QueueUpdate>('state', cb),
   exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),

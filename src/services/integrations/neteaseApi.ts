@@ -1,3 +1,4 @@
+import { readAccount } from './accountReads'
 import {
   constants,
   createPublicKey,
@@ -22,7 +23,7 @@ export async function ncEapi(
     | `/api/user/getfolloweds/${string}`,
   payload: Record<string, unknown>,
   signal: AbortSignal,
-  transport: (url: string, init: RequestInit) => Promise<Response> = fetch
+  transport: (url: string, init: RequestInit) => Promise<Response> = readAccount('NC')?.client.fetch ?? fetch
 ) {
   const data = JSON.stringify(payload)
   const digest = createHash('md5')
@@ -152,6 +153,7 @@ export async function ncWeapi(
   signal: AbortSignal,
   client?: import('./sourceAccount').AccountClient
 ) {
+  client ??= readAccount('NC')?.client
   const csrf = client && (await client.csrf())
   if (csrf) payload = { ...payload, csrf_token: csrf }
   const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'

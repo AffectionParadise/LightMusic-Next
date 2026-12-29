@@ -1,5 +1,6 @@
 import {
   audioLevels,
+  compareLossyRates,
   deliveredLevel,
   sourceLevels,
   type AudioLevel,
@@ -7,7 +8,7 @@ import {
   type VerifiedQuality
 } from '../shared/quality'
 
-// 来源可跳档或静默降级。逐个核对不同请求，每个实测档保留一个可重放请求，优先原档请求。
+// 每个实测档只保留一个可重放请求。同格式先比较有损码率，无法区分时优先原档请求。
 export async function inspectSourceQuality(
   source: string | undefined,
   signal: AbortSignal,
@@ -31,10 +32,13 @@ export async function inspectSourceQuality(
           continue
         }
         const previous = found.get(tier)
+        const difference = compareLossyRates(label, previous?.label)
         if (
           !previous ||
-          level === tier ||
-          (previous.level !== tier && audioLevels.indexOf(level) < audioLevels.indexOf(previous.level))
+          difference > 0 ||
+          (difference === 0 &&
+            (level === tier ||
+              (previous.level !== tier && audioLevels.indexOf(level) < audioLevels.indexOf(previous.level))))
         )
           found.set(tier, { level, tier, label })
       } catch {

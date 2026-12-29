@@ -44,6 +44,7 @@ const record = z.strictObject({
   source: z.enum(['NC', 'QQ', 'QS', 'KG', 'BI', 'XM', ...officialAccountSources]),
   owner: z.string().max(165),
   cookies: z.array(cookie).max(256),
+  refreshToken: z.string().min(1).max(4096).optional(),
   kugou: kugou.optional()
 }).refine(({ source, owner }) =>
   /^[1-9]\d{0,23}$/.test(owner) ||
@@ -87,6 +88,7 @@ export class SourceSessions {
       source,
       owner,
       cookies,
+      refreshToken: source === 'BI' ? await client.getRefreshToken?.() : undefined,
       kugou: source === 'KG' ? kugouSession(client) : undefined
     })
     if (data.kugou ? data.kugou.userid !== owner : !cookies.length) throw Error('vault')
@@ -140,6 +142,7 @@ export class SourceSessions {
       }
       if (!count) throw Error('expired')
     }
+    if (source === 'BI') await client.setRefreshToken?.(data.refreshToken)
     return data.owner
   }
 }

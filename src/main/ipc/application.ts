@@ -2,6 +2,8 @@ import type { PlayerWindows } from '../windows/playerWindows'
 import { answerDecision, connectDecisions } from '../decision'
 import type { Role } from '../windows/playerWindows'
 import type { PlaybackSession } from '../playback/session'
+import type { CommandRouter } from '../actions/router'
+import { withAccountReads } from '../../services/integrations/accountReads'
 import { isBiliDetailTerm } from '../../shared/bili'
 import type { Connections } from '../integrations/connections'
 import type { MainWindowFor } from './mainWindow'
@@ -29,7 +31,6 @@ import { sheets } from '../../services/catalogue/sheets'
 import { entries } from '../../core/queue'
 import { type Library, publicInfo } from '../library/library'
 import { lyrics } from '../../services/online'
-import { artwork } from '../../services/catalogue/discover'
 import { entityKey } from '../../shared/model'
 import { installedSources, sourceManifest } from '../../shared/sources'
 import { SourceAccounts } from '../integrations/sourceAccounts'
@@ -63,8 +64,11 @@ export function connectApplication({
   connections,
   player,
   windowFor,
+  router,
+  sendState,
   syncSender,
-  debugSnapshot
+  debugSnapshot,
+  trackArtwork
 }: {
   lib: Library
   refresh: () => void
@@ -86,8 +90,11 @@ export function connectApplication({
   connections: Connections
   player: PlayerWindows
   windowFor: MainWindowFor
+  router: CommandRouter
+  sendState: (w: BrowserWindow) => void
   syncSender: (w: BrowserWindow) => void
   debugSnapshot: boolean
+  trackArtwork: (t: Local) => string | false | undefined
 }) {
   const s = lib.s
   const { cover, catalogueCard } = catalogueView
@@ -119,17 +126,25 @@ export function connectApplication({
   connectEffects(windowFor, lib, profile, refresh)
   const sourceAccounts = new SourceAccounts({
     entity: cover,
+    register(songs) {
+      putSongs(songs)
+      // 曲目工具发出自身命令前，先在主渲染进程解析标识。
+      const main = windows.get('main')
+      if (main) sendState(main)
+    },
     isFavorite: (key) => s.favorites.some((item) => entityKey(item) === key),
     describe: publicInfo,
-    enrich: (source, songs, signal) => sourceAdapter(source)?.enrich?.(songs, signal, true),
+    enrich: (source, songs, signal) =>
+      withAccountReads(source, async () => sourceAdapter(source)?.enrich?.(songs, signal, true)),
     async dispatch(songs, action) {
       putSongs(songs)
       const ids = songs.map((t) => t.id)
+      if (action === 'favoriteVideo') return command({ type: 'like', ids })
       if (action === 'download') return command({ type: 'queueDownloads', ids, preview: ids.length > 1 })
       return command({ type: action, ids })
     },
     artwork: (song) => {
-      const src = artwork(song.remote?.albumThumbUrl, song.video)
+      const src = trackArtwork(song)
       return src ? catalogueView.galleryPages([{ src, title: '' }])?.[0]?.src : undefined
     },
     installed: (source) => !!sourceManifest(source),
@@ -284,6 +299,8 @@ export function connectApplication({
     const parsed = (c.type === 'queueEdit' ? queueEditSchema : commandSchema).safeParse(c)
     if (!parsed.success) return '参数不正确'
     try {
+      if (parsed.data.type === 'playDirectory' && parsed.data.key.startsWith('account:'))
+        return await router.playDirectory(parsed.data.key.slice('account:'.length), sourceAccounts)
       return await command(parsed.data as Command)
     } catch {
       return '操作失败，请检查文件格式与权限'
@@ -357,7 +374,7 @@ export function connectApplication({
             s.lyricProvider = data.matchedSource
             displayLyrics(s, refresh, data)
           })
-        const { info, other } = await neteaseDetails(track, signal)
+        const { info, other } = await withAccountReads('NC', () => neteaseDetails(track, signal))
         if (!current()) throw Error('cancelled')
         if (other) putSongs([other])
         return info

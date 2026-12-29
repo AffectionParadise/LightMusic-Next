@@ -1,15 +1,18 @@
+import { readAccount, readFetch } from './accountReads'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { json, obj, responseBytes } from '../media/remote'
 
-// 仅这些固定 Java 端点使用 HTTP。禁止发送凭据、跟随重定向或使用未校验的媒体地址。
+// 旧匿名接口使用 HTTP。登录态读取限定固定 HTTPS 服务，禁止降级和重定向。
 async function request(
   path: string,
   query: URLSearchParams,
   signal: AbortSignal,
   headers?: Record<string, string>
 ) {
-  const r = await fetch('http://' + path + '?' + query, {
+  const secure = readAccount('FS') && path.startsWith('service.5sing.kugou.com/')
+  const endpoint = secure ? 'https://5sservice.kugou.com/' + path.slice('service.5sing.kugou.com/'.length) : 'http://' + path
+  const r = await readFetch(endpoint + '?' + query, {
     signal,
     redirect: 'error',
     credentials: 'omit',

@@ -38,6 +38,17 @@ it('checks the intermediate 192 kbps rendition on Soda', async () => {
   })
   expect(result?.verified.map((o) => o.tier)).toEqual([192000])
 })
+it('retains the stronger Soda rendition even if a lower request matches its nominal tier', async () => {
+  for (const slower of [128000, 192000]) {
+    const result = await inspectSourceQuality('QS', new AbortController().signal, async (level) => {
+      if (level !== 128000 && level !== 192000) throw Error('missing')
+      if (level === slower) await Promise.resolve()
+      return level === 128000 ? 'M4A · ≈65 kbps' : 'M4A · ≈130 kbps'
+    })
+    expect(result?.verified).toEqual([{ tier: 128000, level: 192000, label: 'M4A · ≈130 kbps' }])
+  }
+})
+
 it('stops probing when the source menu closes', async () => {
   const controller = new AbortController()
   let calls = 0

@@ -151,8 +151,7 @@ function categories(signal: AbortSignal) {
 function topics(id: string, signal: AbortSignal) {
   return menu(id, signal, async () => {
     const tree = await web('category/v2/metadata/info?categoryId=' + id, signal)
-    // A single branch (男频) has over 1,700 nodes. Walk level by level so
-    // sibling roots (女频) win over duplicate labels in deeper branches.
+    // 仅男频分支就有 1700 多个节点。逐层遍历让女频等同级根节点优先于深层重名标签。
     let level = rowsOf(tree.metadata)
     const labels = new Set<string>()
     const ids = new Set<string>()

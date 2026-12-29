@@ -2,6 +2,9 @@ import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaPolicy'
 import { mediaIssue } from '../../services/online'
 import type { Job } from '../../shared/model'
 
+// 单独标记已完成的换源搜索，避免用户把最初的拒绝误认为未发起匹配。
+export class ExhaustedDownload extends NotAvailable {}
+
 // 来源拒绝后停止向其请求。即便此前返回试听或登录页，其他来源也须独立允许完整下载。
 export function sourceRefused(error: unknown) {
   return (
@@ -70,6 +73,8 @@ export function downloadProblem(job: Job, error: unknown, en: boolean) {
     return job.kind === 'lyrics' ? 'lyrics' : 'network'
   }
   function reason() {
+    if (error instanceof ExhaustedDownload)
+      return problem + say('，自动换源未找到可下载的同版录音', '. No matching download on other sources')
     if (noMatch) return say('未找到可下载的同版录音', 'No matching download available')
     if (e?.name === 'TimeoutError')
       return say('下载超时，长时间没有收到数据', 'Download timed out waiting for data')

@@ -101,6 +101,9 @@ export function entry(
     ...((source === 'NC' || source === 'QQ') && typeof data.liked === 'boolean'
       ? { likedByMe: data.liked }
       : {}),
+    ...(source === 'BI' && (data.action === 0 || data.action === 1)
+      ? { likedByMe: Number(data.action) === 1 }
+      : {}),
     ...(data.showFloorComment ? { replyCount: totalCount(obj(data.showFloorComment).replyCount) } : {}),
     replies: [],
     timeLabel: clean(data.timeLabel) || undefined,

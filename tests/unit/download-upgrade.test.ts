@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { rememberDelivery } from '../../src/services/media/mediaInspection'
 import { defaults, type Local } from '../../src/shared/model'
 import {
   improveDownload,
@@ -201,6 +202,29 @@ it('uses a verified duration for unplayed catalogue entries without writing back
   expect(selected).toBe(lossless)
   expect(ref.duration).toBe(0)
   expect(plan.used?.source).toBe('KG')
+})
+
+it('selects the best available enhanced download from independent authorized copies', async () => {
+  const plan: DownloadUpgrade = { reference: track('QS'), peers: [track('KG'), track('QQ'), track('NC')] }
+  const first = audio()
+  const atmosphere = rememberDelivery(audio(true), {}, 'Atmosphere')
+  const master = rememberDelivery(audio(true), {}, 'Master')
+  const lower = audio(true)
+  vi.mocked(stream)
+    .mockResolvedValueOnce(atmosphere)
+    .mockResolvedValueOnce(master)
+    .mockResolvedValueOnce(lower)
+  const selected = await improveDownload(
+    first,
+    plan,
+    { ...prefs, downloadQuality: 'hires' },
+    new AbortController().signal,
+    () => {}
+  )
+  expect(selected).toBe(master)
+  expect(plan.used?.source).toBe('QQ')
+  expect([first, atmosphere, lower].every((r) => r.bodyUsed)).toBe(true)
+  expect(master.bodyUsed).toBe(false)
 })
 
 it('only trades an MP3 without a reported length for a verified lossless file', async () => {

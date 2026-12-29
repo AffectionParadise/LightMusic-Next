@@ -5,6 +5,7 @@ import type {
   FeedResult,
   Self
 } from '../../services/integrations/sourceAccount'
+import { withAccountReads } from '../../services/integrations/accountReads'
 import {
   accountItemLimit,
   type AccountRequest,
@@ -16,7 +17,7 @@ import { avatarPicture, picture } from '../../shared/picture'
 import { canComment } from '../../shared/comments'
 import { canRequestDownload } from '../../shared/download'
 import { canQueueDirectorySong } from '../playback/directoryPlay'
-import { accountTargets } from './accountTargets'
+import { accountTargets, publicPlaylistId } from './accountTargets'
 import type { continueQueue } from './accountQueue'
 
 import { isAccountRecording, nativeId, type AccountRows } from './accountRows'
@@ -32,6 +33,39 @@ export type AccountFeedOptions = {
   enrich?: (source: AccountSource, songs: Local[], signal: AbortSignal) => Promise<void> | undefined
   entity?: (item: Entity) => void
   isFavorite?: (key: string) => boolean
+}
+
+export function publicRecording(song: Local, source: AccountSource) {
+  return (
+    !song.path &&
+    song.source === source &&
+    !!nativeId(song) &&
+    song.id.startsWith(source + '-') &&
+    /^[A-Z]{2}-(?:MV-)?[a-f0-9]{64}$/.test(song.id)
+  )
+}
+function menuFields(track: Track) {
+  // 禁止将任意元数据、网址或未核实的署名映射到账号页。
+  const identifier = (value?: string) => (value && /^[\w.!~*-]{1,256}$/.test(value) ? value : undefined)
+  return {
+    id: track.id,
+    format: track.format,
+    noDownload: track.noDownload,
+    suggestion: track.suggestion,
+    resourceId: identifier(track.resourceId),
+    commentId: identifier(track.commentId),
+    mvId: identifier(track.mvId),
+    programId: identifier(track.programId)
+  }
+}
+export function favoriteVideoKey(song: Local) {
+  if (
+    song.video &&
+    nativeId(song) &&
+    song.id.startsWith(song.source + '-MV-') &&
+    /^[A-Z]{2}-MV-[a-f0-9]{64}$/.test(song.id)
+  )
+    return song.id
 }
 
 // 会话行可打开私有列表，但不得将其转为公共目录资源。
@@ -74,9 +108,20 @@ export async function readAccountFeed(
   const list = selected && 'playlist' in selected ? selected.playlist : q.variant
   if (q.list && !selected) throw Error('changed')
   if (q.feed === 'playlist' ? !list : !!q.list || !api.feeds.includes(q.feed)) throw Error('unsupported')
+  const parent =
+    selected && 'playlist' in selected && selected.origin
+      ? { feed: selected.origin.feed, directory: selected.directory }
+      : undefined
   const data: FeedResult = replacement
     ? { items: [{ song: replacement }], more: false }
-    : await api.feed(client, user, q.feed, q.page, list)
+    : await withAccountReads(
+        source,
+        () =>
+          parent
+            ? api.feed(client, user, q.feed, q.page, list, parent)
+            : api.feed(client, user, q.feed, q.page, list),
+        client
+      )
   validate()
   validatePage(data, source)
   if (api.completeCards) {
@@ -117,12 +162,13 @@ export async function readAccountFeed(
   const items = data.items.map((item) => {
     const links = accountTargets(source, item)
     const image = 'image' in item ? (picture(item.image) ?? avatarPicture(item.image)) : undefined
+    const publicId = !('song' in item) && publicPlaylistId(source, item, q.feed)
     const resource =
       !('song' in item) && !privateDirectory(item)
-        ? item.playlist
+        ? publicId
           ? ({
               kind: 'playlist',
-              id: item.playlist,
+              id: publicId,
               name: item.title,
               by: item.subtitle || '',
               source
@@ -131,8 +177,8 @@ export async function readAccountFeed(
             ? ({
                 kind: links.entity.kind.replace(/Id$/, '') as Entity['kind'],
                 id: links.entity.term,
-                name: item.title,
-                by: item.subtitle || '',
+                name: links.entity.name,
+                by: item.profileName ? '' : item.subtitle || '',
                 source
               } satisfies Entity)
             : undefined
@@ -149,11 +195,11 @@ export async function readAccountFeed(
       })
     }
     const track = 'song' in item ? options.describe?.(item.song) : undefined
+    const key = randomUUID()
     const videoId =
       'song' in item && track?.video && source === 'BI'
         ? track.resourceId || nativeId(item.song)
         : undefined
-    const key = randomUUID()
     if ('song' in item && api.dislike && (q.feed === 'daily' || q.feed === 'fm')) item.feedback = q.feed
     if ('song' in item && api.dislike && source === 'QQ' && q.feed === 'radar') item.feedback = 'fm'
     if ('song' in item && q.feed === 'fm' && api.fmFeedback?.accepts(item.song)) item.feedback = 'fm'
@@ -162,13 +208,15 @@ export async function readAccountFeed(
       'song' in item
         ? ['song', nativeId(item.song), item.song.remote?.programId, !!item.song.video]
         : item.playlist
-          ? ['playlist', item.playlist]
+          ? ['playlist', source === 'BI' && q.feed === 'audioCollections' ? 'audio' : 'list', item.playlist]
           : item.target
             ? [item.target.kind, item.target.id]
             : item.entity
               ? [item.entity.kind, item.entity.id]
               : item.profile
-                ? ['profile', item.profile]
+                ? q.feed === 'followingDynamic'
+                  ? ['post', item.profile, item.published, item.title]
+                  : ['profile', item.profile]
                 : ['info', item.title, item.subtitle]
     return {
       key,
@@ -192,10 +240,14 @@ export async function readAccountFeed(
         description: item.description?.slice(0, 300)
       }),
       ...(track && {
+        ...('song' in item &&
+          publicRecording(item.song, source) &&
+          track.id === item.song.id && { media: menuFields(track) }),
         comments: canComment(track),
         download: canRequestDownload(track),
         ...(track.video && { plays: track.videoPlays ?? track.plays }),
         video: track.video,
+        ...('song' in item && track.video && { videoKey: favoriteVideoKey(item.song) }),
         ...(videoId && { videoId })
       }),
       ...(item.playedAt && { playedAt: item.playedAt }),

@@ -41,6 +41,9 @@ export const personalFeeds = [
   'suggestedPrograms',
   'familiar',
   'suggestedVideos',
+  'followingDynamic',
+  'recentFollowing',
+  'liveFollowing',
   'topics',
   'receivedComments',
   'friends',
@@ -50,6 +53,8 @@ export const personalFeeds = [
   'home',
   'likes',
   'playlists',
+  'collectedPlaylists',
+  'audioCollections',
   'recommended',
   'playlist',
   'albums',
@@ -73,6 +78,7 @@ export const personalFeeds = [
   'following',
   'followers',
   'counts',
+  'accountStats',
   'level',
   'membership',
   'dislikedSongs',
@@ -113,7 +119,7 @@ export type SourceAccount = {
   sessionControls: boolean
 }
 export type PersonalKind = 'albumId' | 'artistId' | 'radioId' | 'userId'
-export type PersonalAction = 'play' | 'insert' | 'append' | 'download'
+export type PersonalAction = 'play' | 'insert' | 'append' | 'download' | 'favoriteVideo'
 export type PersonalLink = 'entity' | 'artist' | 'album' | 'comments'
 export type DirectoryFacts = {
   plays?: number
@@ -137,7 +143,12 @@ export type PersonalItem = DirectoryFacts & {
   download?: boolean
   unavailable?: boolean
   video?: boolean
+  /** 独立详情窗口使用的哔哩哔哩公开视频标识。 */
   videoId?: string
+  /** 本地曲库 ID 仅用于显示红心，实际操作仍须会话行键。 */
+  videoKey?: string
+  /** 共享操作使用公开目录字段，私有句柄及来源原始响应留在主进程。 */
+  media?: Pick<import('./model').Track, 'id' | 'resourceId' | 'commentId' | 'mvId' | 'programId' | 'format' | 'noDownload' | 'suggestion'>
   group?: string
   album?: string
   duration?: number
@@ -172,7 +183,7 @@ export type AccountRequest =
         | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string; continuation?: string; variant?: string }
         | { op: 'play'; key: string; keys?: string[] }
-        | { op: 'tracks'; keys: string[]; action: PersonalAction }
+        | { op: 'tracks'; keys: string[]; action: PersonalAction | 'prepare' }
         | { op: 'link'; key: string; target: PersonalLink; artistIndex?: number }
         | { op: 'likeStatus'; key: string }
         | { op: 'musicPreferences'; changes?: MusicPreferenceChange[] }
@@ -216,6 +227,13 @@ export type AccountResult = {
     | 'unchanged'
     | 'renewDenied'
     | 'renewUnchanged'
+    | 'renewMissingToken'
+    | 'renewInfoRejected'
+    | 'renewTimestampInvalid'
+    | 'renewChallengeRejected'
+    | 'renewRefreshRejected'
+    | 'renewTokenMissingAfterRefresh'
+    | 'renewConfirmRejected'
     | 'qrRejected'
     | 'qrFailed'
     | 'qrNotCompleted'
@@ -225,6 +243,7 @@ export type AccountResult = {
     | 'maintenance'
     | 'privateListUnavailable'
     | 'listRestricted'
+    | 'folderRestricted'
     | 'unavailable'
     | 'network'
     | 'changed'

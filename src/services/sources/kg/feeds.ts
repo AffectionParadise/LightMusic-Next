@@ -220,6 +220,13 @@ export const feed: ProviderAccount['feed'] = async (client, user, feed, page, li
               title: r.name,
               ...(ordinary(r, user) && counts.get(numeric(r.listid)) === 1 && { editable: true }),
               playlist: numeric(r.listid) || undefined,
+              ...(Number(r.is_publish) === 1 && Number(r.is_pri) === 0 && Number(r.is_drop ?? 0) === 0 &&
+                Number(r.status ?? 1) === 1 && {
+                  directory: {
+                    publicId: typeof r.global_collection_id === 'string' && /^collection_[\w-]{1,69}$/.test(r.global_collection_id)
+                      ? r.global_collection_id : numeric(r.specialid) || undefined
+                  }
+                }),
               ...accountCard(r, { tracks: r.count ?? r.songcount })
             }
           ]

@@ -1,5 +1,5 @@
 import type { Local } from '../../shared/model'
-import type { MediaQuality } from '../../shared/quality'
+import type { AudioLevel, MediaQuality } from '../../shared/quality'
 import type { Context, Results } from '../catalogue/catalogue'
 import type { AudioList } from '../media/meManifest'
 import type { Purpose } from '../media/mediaPolicy'
@@ -25,6 +25,8 @@ export type PlaybackRequest = {
   requested: MediaQuality
   quality: number
   enhanced: boolean
+  // 记录适配器因空地址已尝试的档位，核验实际音质后不重复请求。
+  attempted?: Set<AudioLevel>
   purpose: Purpose
   backups: string[]
   // 此处是对应版本的整文件校验值，不能用网址令牌代替。

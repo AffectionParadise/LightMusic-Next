@@ -180,3 +180,174 @@ it('cancels the pending reconnection when the consumer seeks away', async () => 
   expect(second?.aborted).toBe(true)
   expect(request).toHaveBeenCalledTimes(2)
 })
+
+it('keeps a slow first handshake alive within the original header budget and stops the spare', async () => {
+  vi.useFakeTimers()
+  let second: AbortSignal | undefined
+  const request = vi
+    .fn()
+    .mockImplementationOnce(
+      async () => new Promise((resolve) => setTimeout(() => resolve(reply(0, 11, 'abcdefghijkl')), 5200))
+    )
+    .mockImplementationOnce(async (_: URL, init: RequestInit) => {
+      second = init.signal!
+      return new Promise((_, reject) => second!.addEventListener('abort', () => reject(second!.reason)))
+    })
+  vi.stubGlobal('fetch', request)
+  const content = open().then((response) => response.text())
+  await vi.advanceTimersByTimeAsync(5300)
+  expect(await content).toBe('abcdefghijkl')
+  expect(second?.aborted).toBe(true)
+  expect(request).toHaveBeenCalledTimes(2)
+})
+
+it.each(['valid', 'changed', 'wrong-start', 'ignored', 'denied', 'cancel'])(
+  'preloads a bounded tail only for the verified full file and handles %s',
+  async (mode) => {
+    vi.useFakeTimers()
+    const half = 4 * 1024 * 1024
+    const size = half * 2
+    let main!: ReadableStreamDefaultController<Uint8Array>
+    let extra: AbortSignal | undefined
+    const bytes = new ReadableStream<Uint8Array>({
+      start(controller) {
+        main = controller
+      }
+    })
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(reply(0, size - 1, bytes, strong, size))
+      .mockImplementationOnce(async (_: URL, init: RequestInit) => {
+        extra = init.signal!
+        const headers = new Headers(init.headers)
+        expect(headers.get('if-range')).toBe(strong)
+        expect(headers.get('range')).toBe('bytes=' + half + '-' + (size - 1))
+        if (mode === 'denied') return new Response(null, { status: 403 })
+        if (mode === 'ignored') return new Response('ignored')
+        if (mode === 'cancel')
+          return new Promise((_, reject) => extra!.addEventListener('abort', () => reject(extra!.reason)))
+        const data = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(half).fill(66))
+            controller.close()
+          }
+        })
+        return reply(
+          mode === 'wrong-start' ? half - 1 : half,
+          size - 1,
+          data,
+          mode === 'changed' ? '"other"' : strong,
+          size
+        )
+      })
+    vi.stubGlobal('fetch', request)
+    const reader = (
+      await commonsMedia(url, new Headers({ range: 'bytes=0-' }), signal, size)
+    ).body!.getReader()
+    const first = reader.read()
+    await vi.advanceTimersByTimeAsync(1250)
+    main.enqueue(Uint8Array.of(65))
+    expect((await first).value).toEqual(Uint8Array.of(65))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(request).toHaveBeenCalledTimes(2)
+    if (mode === 'cancel') {
+      await reader.cancel()
+      expect(extra?.aborted).toBe(true)
+      return
+    }
+    // 首段跨过边界三个字节。切换时须精确裁切，其余情况按原连接继续。
+    main.enqueue(new Uint8Array(half + 2).fill(65))
+    main.enqueue(new Uint8Array(half - 3).fill(67))
+    main.close()
+    const firstPart = (await reader.read()).value!
+    const second = (await reader.read()).value!
+    expect(firstPart.byteLength).toBe(mode === 'valid' ? half - 1 : half + 2)
+    expect(firstPart.length + second.length + 1).toBe(size)
+    expect(second.at(0)).toBe(mode === 'valid' ? 66 : 67)
+    expect((await reader.read()).done).toBe(true)
+    expect(request).toHaveBeenCalledTimes(2)
+  }
+)
+
+it('joins two verified ranges at exact byte boundaries on a slow high-resolution file', async () => {
+  vi.useFakeTimers()
+  const block = 6 * 1024 * 1024
+  const size = 3 * block
+  let main!: ReadableStreamDefaultController<Uint8Array>
+  const bytes = new ReadableStream<Uint8Array>({
+    start(controller) {
+      main = controller
+    }
+  })
+  const ranges: string[] = []
+  vi.stubGlobal('fetch', async (_: URL, init: RequestInit) => {
+    const range = new Headers(init.headers).get('range')!
+    ranges.push(range)
+    if (ranges.length === 1) return reply(0, size - 1, bytes, opaque, size)
+    const number = ranges.length - 1
+    const data = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(block).fill(number + 1))
+        controller.close()
+      }
+    })
+    return reply(number * block, (number + 1) * block - 1, data, opaque, size)
+  })
+  const body = (await commonsMedia(url, new Headers({ range: 'bytes=0-' }), signal, size)).arrayBuffer()
+  await vi.advanceTimersByTimeAsync(1250)
+  main.enqueue(Uint8Array.of(1))
+  await vi.advanceTimersByTimeAsync(5)
+  main.enqueue(new Uint8Array(block + 100).fill(1))
+  const data = new Uint8Array(await body)
+  expect(data.length).toBe(size)
+  expect([data[block - 1], data[block], data[block * 2 - 1], data[block * 2], data.at(-1)]).toEqual([
+    1, 2, 2, 3, 3
+  ])
+  expect(ranges).toEqual([
+    'bytes=0-',
+    'bytes=' + block + '-' + (block * 2 - 1),
+    'bytes=' + 2 * block + '-' + (size - 1)
+  ])
+})
+
+it('waits for the original pending read when its standby times out', async () => {
+  vi.useFakeTimers()
+  const data = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('abc'))
+      setTimeout(() => {
+        controller.enqueue(new TextEncoder().encode('defghijkl'))
+        controller.close()
+      }, 8500)
+    }
+  })
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(reply(0, 11, data))
+    .mockRejectedValue(new DOMException('timeout', 'TimeoutError'))
+  vi.stubGlobal('fetch', request)
+  const body = (await open()).text()
+  await vi.advanceTimersByTimeAsync(8600)
+  expect(await body).toBe('abcdefghijkl')
+  expect(request).toHaveBeenCalledTimes(3)
+})
+
+it('keeps reading a slow live stream after the three speculative requests have lost', async () => {
+  vi.useFakeTimers()
+  const data = new ReadableStream({
+    start(controller) {
+      for (const [i, value] of ['abc', 'def', 'ghi', 'jkl'].entries())
+        setTimeout(() => controller.enqueue(new TextEncoder().encode(value)), (i + 1) * 7000)
+    }
+  })
+  const request = vi.fn()
+    .mockResolvedValueOnce(reply(0, 11, data))
+    .mockImplementation(async (_: URL, init: RequestInit) =>
+      new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))
+    )
+  vi.stubGlobal('fetch', request)
+  const body = (await open()).text()
+  await vi.advanceTimersByTimeAsync(28001)
+  expect(await body).toBe('abcdefghijkl')
+  expect(request).toHaveBeenCalledTimes(4)
+})

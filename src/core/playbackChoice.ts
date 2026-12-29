@@ -1,6 +1,9 @@
 import type { Local } from '../shared/model'
 import {
   audioLevels,
+  audioRequests,
+  canImproveAudio,
+  compareAudio,
   deliveredLevel,
   qualityMark,
   qualityMarks,
@@ -42,7 +45,7 @@ export async function choosePlayback(
   group: Local[],
   level: AudioLevel,
   signal: AbortSignal,
-  probe: (candidate: Local, signal: AbortSignal) => Promise<string>,
+  probe: (candidate: Local, signal: AbortSignal) => Promise<string | undefined>,
   requirePreferred = false,
   graceMs = 2500
 ) {
@@ -53,27 +56,26 @@ export async function choosePlayback(
   const done = new AbortController()
   const pending = AbortSignal.any([signal, done.signal])
   let next = 0
-  let best: { track: Local; distance: number; index: number } | undefined
+  let best: { track: Local; label: string; index: number } | undefined
   let grace: ReturnType<typeof setTimeout> | undefined
   async function worker() {
     while (!pending.aborted && next < order.length) {
       const index = next++
       const track = order[index].t
-      let label: string
+      let label: string | undefined
       try {
         label = await probe(track, pending)
       } catch {
         continue
       }
       if (pending.aborted) return
-      const actual = streamTier(label)
-      const diff = actual ? qualityMarks.indexOf(actual) - target : Infinity
-      if (requirePreferred && (!actual || diff < 0)) continue
-      // 已验证的高档优先于任何降级，仅在已测候选均不可播时才用未测流。
-      const distance = diff < 0 ? audioLevels.length - diff : diff
-      if (!best || distance < best.distance || (distance === best.distance && index < best.index))
-        best = { track, distance, index }
-      if (!distance) done.abort()
+      if (label === undefined) continue
+      const actual = deliveredLevel(label)
+      if (requirePreferred && (actual === undefined || audioLevels.indexOf(actual) < target)) continue
+      const difference = compareAudio(label, best?.label, level)
+      if (!best || difference > 0 || (difference === 0 && index < best.index))
+        best = { track, label, index }
+      if (actual === level) done.abort()
       else grace ??= setTimeout(() => done.abort(), graceMs)
     }
   }
@@ -85,38 +87,42 @@ export async function choosePlayback(
   }
 }
 
-// 部分来源请求更高音质才返回 SQ。同组均未命中目标档后再试不同高档，预热和跳转须沿用返回的录音请求。
+// 同组先比首选档，再比缺档时的备选。预热和跳转沿用交付最佳版本的请求，空地址不算可播放。
 export async function chooseRendition(
   group: Local[],
   preferred: AudioLevel,
   signal: AbortSignal,
-  probe: (track: Local, signal: AbortSignal, request: AudioLevel) => Promise<string>,
+  probe: (track: Local, signal: AbortSignal, request: AudioLevel) => Promise<string | undefined>,
   upgrade: boolean,
   current?: string
 ) {
   const target = audioLevels.indexOf(preferred)
   const lossless = target >= audioLevels.indexOf(999000)
+  const enhanced = typeof preferred === 'string'
   const upgrading = upgrade && !!current
+  const first = (t: Local) => (enhanced ? (audioRequests(t.source, preferred)[0] ?? preferred) : preferred)
   const eligible = new Set(group)
   // 已有可播原轨时先核对中间档，避免增强档探测超时或失败导致漏掉可用的 HQ。
   // 部分来源请求更高档才返回无损，仍需比较同一录音的这些版本。
   const intermediate = [320000, 192000] as const
   const higher = audioLevels.slice(target + 1)
-  const requests = upgrading
-    ? [preferred, ...intermediate.filter(level => typeof preferred === 'string' || level < preferred), ...(lossless ? higher : [])]
-    : lossless ? [preferred, ...higher] : [preferred]
+  const requests = enhanced
+    ? [preferred, ...audioLevels.toReversed().filter((level) => level !== preferred)]
+    : upgrading
+      ? [preferred, ...intermediate.filter((level) => level < preferred), ...(lossless ? higher : [])]
+      : lossless ? [preferred, ...higher, ...intermediate] : [preferred]
   let best: { track: Local; request: AudioLevel } | undefined
   let selected: string | undefined
   let budget = signal
   for (const request of requests) {
     if (budget.aborted || deliveredLevel(selected) === preferred) break
     const initial = request === preferred
-    if (!initial && upgrading && !belowPreference(selected ?? current, request))
+    if (!initial && !canImproveAudio(request, selected ?? (upgrading ? current : undefined), preferred))
       continue
     const batch = initial
       ? group
       : group.filter(
-          (t) => eligible.has(t) && sourceLevels(t.source).includes(request)
+          (t) => eligible.has(t) && first(t) !== request && sourceLevels(t.source).includes(request)
         )
     if (!batch.length) continue
     const labels = new Map<Local, string>()
@@ -126,8 +132,8 @@ export async function chooseRendition(
       budget,
       async (item, attempt) => {
         try {
-          const label = await probe(item, attempt, request)
-          labels.set(item, label)
+          const label = await probe(item, attempt, initial ? first(item) : request)
+          if (label !== undefined) labels.set(item, label)
           return label
         } catch (error) {
           // 明确拒绝或探测出错不能视为缺档。
@@ -135,7 +141,7 @@ export async function chooseRendition(
           throw error
         }
       },
-      !upgrading && (upgrade || !initial),
+      upgrade && !current,
       initial && lossless && !upgrading ? 6500 : 2500
     )
     if (!track) continue
@@ -143,12 +149,12 @@ export async function chooseRendition(
     const tier = deliveredLevel(label)
     if (upgrading && !improvesPlayback(current, label, preferred)) continue
     // 升级与目录搜索、解码预热共用截止时间，已命中更好版本时给接管留出时间。
-    if (upgrading && !best) budget = AbortSignal.any([signal, AbortSignal.timeout(1500)])
-    if (!best || (tier !== undefined && (!upgrading || belowPreference(selected, tier)))) {
-      best = { track, request }
+    if (!best) budget = AbortSignal.any([signal, AbortSignal.timeout(upgrading ? 1500 : 3200)])
+    if (!best || compareAudio(label, selected, preferred) > 0) {
+      best = { track, request: initial ? first(track) : request }
       selected = label
     }
-    if (tier !== undefined && !belowPreference(label, preferred)) break
+    if (!enhanced && tier !== undefined && !belowPreference(label, preferred)) break
   }
   return best
 }

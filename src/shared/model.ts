@@ -119,6 +119,8 @@ export type Local = Track & {
   remote?: Record<string, unknown>
   lyric?: string
   translation?: string
+  /** 只供本地歌词解码与离线导出使用，保留内嵌标签各自的原始时间。 */
+  embeddedTracks?: { translation?: string; roman?: string; kana?: string }
 }
 // 保留旧分组供 Java 备份往返，各歌单能力一致。
 export type List = {
@@ -372,9 +374,14 @@ export const empty = (): State => ({
 })
 export type Clock = { session: number; time: number; duration: number; bins: number[]; sampleRate?: number; peak: number; live?: boolean; buffering?: boolean }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
+export type LxBatchResult = { saved: number; failed?: { id: string; error: string }[]; cancelled?: boolean }
 export type LxCommand =
+  | { type: 'lxBatchVerify'; ids: string[]; token: string }
+  | { type: 'lxBatchExport'; ids: string[] }
+  | { type: 'lxBatchDelete'; ids: string[]; active: string | null }
+  | { type: 'lxCancel'; token?: string }
   | { type: 'lxSelect' | 'lxDelete' | 'lxVerify'; id: string }
-  | { type: 'lxRemove' | 'lxToggle' | 'lxCancel' }
+  | { type: 'lxRemove' | 'lxToggle' }
   | { type: 'lxImport'; feedback?: boolean; activate?: boolean }
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }

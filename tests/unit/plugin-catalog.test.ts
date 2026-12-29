@@ -29,6 +29,21 @@ describe('插件独立曲库', () => {
     expect([...catalogTracks(script, [{ title: '节目', ref }]).values()][0].track)
       .toMatchObject({ artist: '嘉宾', duration: 62 })
   })
+  it('独立曲库按声明的档名选档，映射播放也能把高解析请求交给只声明 hires 的插件', async () => {
+    const aliases = ['standard', 'high', 'lossless', 'super']
+    const resolve = (choices: string[], type: string) => run(
+      `module.exports={platform:'qq',supportedQualities:${JSON.stringify(choices)},getMediaSource(s,q){return q}}`,
+      { info: { type, entity: { id: 'signal' } } }
+    )
+    for (const pref of ['hires', 'atmosphere', 'master'] as const) {
+      expect(await resolve(aliases, sourceTier(pref, aliases))).toBe('super')
+      expect(await resolve(aliases.slice(0, 3), sourceTier(pref, aliases.slice(0, 3)))).toBe('lossless')
+    }
+    expect(await resolve(aliases, sourceTier(320000, aliases))).toBe('high')
+    expect(await resolve(aliases, sourceTier(128000, aliases))).toBe('standard')
+    expect(await resolve(['128k', 'hires'], 'flac24bit')).toBe('hires')
+    expect(await resolve(['flac24bit', 'super'], 'flac24bit')).toBe('flac24bit')
+  })
   it('低码率和高解析度按真实能力选档', () => {
     expect(sourceTier(128000, ['64k', '96k', '320k'])).toBe('96k')
     expect(sourceTier(320000, ['64k', '320k', 'flac'])).toBe('320k')

@@ -1,3 +1,4 @@
+import { withAccountReads } from '../../services/integrations/accountReads'
 import { rememberSearch } from '../../core/browseMemory'
 import type { MainWindowFor } from './mainWindow'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
@@ -9,7 +10,7 @@ import { type Library, publicInfo } from '../library/library'
 import { tagOptions } from '../../services/catalogue/recommendationTags'
 import { kinds } from '../../services/catalogue/discover'
 import { accountComments } from '../integrations/accountComments'
-import { kgCommentTarget, canComment, commentSource, commentTerm } from '../../shared/comments'
+import { canComment, commentSource, commentTerm } from '../../shared/comments'
 import { entityKey, type Entity } from '../../shared/model'
 import { chartPreviewRows, chartRanks, leaderRank, type ChartPreview } from '../../shared/chartLeaders'
 import { installedSources, sourceManifest } from '../../shared/sources'
@@ -101,14 +102,15 @@ export function connectCatalogue(
           if (!item) return previous ? { item: previous, tags: [], partial: true } : undefined
           return catalogueSummary({ item, tags: [], tracks: item.trackCount }, previous)
         }
-        const value =
+        const value = await withAccountReads(source, () =>
           detailKind === 'user'
-            ? await userInfo(source, id, signal, previous)
+            ? userInfo(source, id, signal, previous)
             : detailKind === 'artist'
-              ? await artistInfo(source, id, signal)
+              ? artistInfo(source, id, signal)
               : detailKind === 'radio'
-                ? await radioInfo(source, id, signal)
-                : await playlistInfo(source, id, signal, true)
+                ? radioInfo(source, id, signal)
+                : playlistInfo(source, id, signal, true)
+        )
         signal.throwIfAborted()
         if (windowFor(e) !== owner) return
         cacheSummary(value)
@@ -216,12 +218,7 @@ export function connectCatalogue(
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
       // 账号投票不得进入公共页面缓存或进行中的访客请求。
-      const personalized =
-        kind === 'comments' &&
-        (source === 'NC' ||
-          (source === 'KG' && !!kgCommentTarget(query)) ||
-          (source === 'QQ' && /^(?:new|hot)\.song\./.test(query)) ||
-          source === 'BI')
+      const personalized = kind === 'comments'
       const account = personalized ? listener(source) : undefined
       const data = account
         ? await accountComments(source, query, index, account.client, retry === true)

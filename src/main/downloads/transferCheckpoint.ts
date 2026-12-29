@@ -13,15 +13,26 @@ export { strongTag }
 function httpDate(value: unknown): value is string {
   return typeof value === 'string' && value.length === 29 && new Date(value).toUTCString() === value
 }
-// 这些来源用 MD5 标识文件，仅用于检查字节变化。身份和权限仍由新 HTTPS 解析确认，
+// 来源用 MD5 或维基共享的 SHA-1 标识文件，身份和权限仍由新 HTTPS 解析确认，
 // 本地前缀始终使用 SHA-256。
-const fileTag = (tag: string) => /^file:[0-9a-f]{32}$/.test(tag)
+const commonsTag = (tag: string) => /^file:[0-9a-f]{40}$/.test(tag)
+const fileTag = (tag: string) => /^file:[0-9a-f]{32}$/.test(tag) || commonsTag(tag)
 function validator(r: Response, httpOnly = false) {
   const tag = r.headers.get('etag')
+  const digest = renditionChecksums.get(r)
+  // 共享原件的未加引号版本串只能辅助判断，绝不作为 If-Range。续读时重新比对目录原件摘要。
+  if (
+    !httpOnly &&
+    digest &&
+    /^[0-9a-f]{40}$/.test(digest) &&
+    tag &&
+    /^[0-9a-f]{32}$/i.test(tag) &&
+    httpDate(r.headers.get('last-modified'))
+  )
+    return 'file:' + digest
   if (tag !== null && !strongTag(tag)) return
   // ETag 归属单一资源，同版本新地址可能指向其他镜像。优先使用来源的文件标识，接受续传前核验全部字节，
   // 旧检查点仍要求原始 HTTP 校验标识完全相同。
-  const digest = renditionChecksums.get(r)
   if (!httpOnly && digest && fileTag('file:' + digest)) return 'file:' + digest
   if (tag !== null) return tag
   const modified = r.headers.get('last-modified')
@@ -61,7 +72,7 @@ export class TransferCheckpoint {
   async verifyRendition(path: string, signal: AbortSignal) {
     const tag = this.checked?.tag
     if (!tag || !fileTag(tag)) return true
-    const digest = createHash('md5')
+    const digest = createHash(commonsTag(tag) ? 'sha1' : 'md5')
     for await (const bytes of createReadStream(path, { signal })) digest.update(bytes)
     return 'file:' + digest.digest('hex') === tag
   }
@@ -143,8 +154,7 @@ export class TransferCheckpoint {
       response.status === 206 &&
       source === c.source &&
       (fileTag(c.tag)
-        ? (!response.headers.has('etag') || strongTag(response.headers.get('etag'))) &&
-          'file:' + renditionChecksums.get(response) === c.tag
+        ? validator(response) === c.tag
         : validator(response, true) === c.tag) &&
       !response.headers.has('content-encoding') &&
       validMediaRange(response, 'bytes=' + c.bytes + '-') &&

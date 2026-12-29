@@ -1,15 +1,17 @@
 import { qualityLabel, prefixDuration } from './mediaInspection'
+import { selectAudioStream } from './audioFallback'
 import type { Local } from '../../shared/model'
 import { sourceAdapter } from '../sources/registry'
 import { sourceManifest } from '../../shared/sources'
+import { withAccountReads } from '../integrations/accountReads'
 import { serviceError } from './streamErrors'
 import { type Purpose, NotAvailable, checkCatalogue, EmptyMediaLink } from './mediaPolicy'
 import { responseBytes } from './remote'
 import { deniesDownload, hasPlaybackBlock } from '../../shared/access'
 import {
   type MediaQuality,
-  streamTier,
-  qualityMarks,
+  compareAudio,
+  deliveredLevel,
   audioLevels,
   type AudioLevel
 } from '../../shared/quality'
@@ -47,7 +49,8 @@ async function resolveLink(
   t: Local,
   signal: AbortSignal,
   requested: MediaQuality,
-  purpose: Purpose
+  purpose: Purpose,
+  attempted?: Set<AudioLevel>
 ): Promise<Link> {
   const quality = typeof requested === 'number' ? requested : 999000
   const backups: string[] = []
@@ -85,7 +88,8 @@ async function resolveLink(
       return
     recording = { source: t.source, id: String(t.remote.id), seconds }
   }
-  const custom = await adapter.link?.({
+  const resolve = adapter.link
+  const custom = resolve && await withAccountReads(t.source, () => resolve({
     song: t,
     id: String(t.remote?.id),
     signal,
@@ -96,9 +100,9 @@ async function resolveLink(
     backups,
     confirmRecording,
     confirmChecksum
-  })
+  }))
   const link: Link = custom ?? {
-    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording, confirmChecksum),
+    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording, confirmChecksum, attempted),
     format: '',
     backups
   }
@@ -122,13 +126,15 @@ export async function preferLosslessStream<T extends { response: Response }>(
   download = false
 ): Promise<T> {
   const full = (value: T) => /^audio\/(?:x-)?flac\b/i.test(value.response.headers.get('content-type') || '')
-  const rank = (value: T) => {
-    const tier = track && streamTier(qualityLabel(track, value.response))
-    return tier ? qualityMarks.indexOf(tier) : full(value) ? 3 : -1
-  }
-  const wanted = audioLevels.indexOf(quality as AudioLevel)
-  const initialRank = rank(initial)
-  if (wanted <= 0 || initialRank >= wanted || (wanted < 3 && initialRank < 0)) return initial
+  const label = (value: T) =>
+    (track && qualityLabel(track, value.response)) || (full(value) ? 'FLAC' : undefined)
+  const target = quality as AudioLevel
+  const wanted = audioLevels.indexOf(target)
+  const original = label(initial)
+  const first = deliveredLevel(original)
+  if (wanted <= 0 || first === target ||
+      (typeof quality === 'number' && first !== undefined && audioLevels.indexOf(first) >= wanted) ||
+      (wanted < 3 && first === undefined)) return initial
   const deadline = new AbortController()
   const timer = setTimeout(() => deadline.abort(), 3200)
   try {
@@ -138,7 +144,7 @@ export async function preferLosslessStream<T extends { response: Response }>(
       signal.throwIfAborted()
       return initial
     }
-    const useOther = rank(other) > initialRank && (initialRank >= 0 || full(other))
+    const useOther = compareAudio(label(other), original, target) > 0
     void (useOther ? initial : other).response.body?.cancel().catch(() => {})
     return useOther ? other : initial
   } catch (error) {
@@ -156,7 +162,12 @@ export async function preferLosslessStream<T extends { response: Response }>(
 // 下载可针对同一曲目和档位的已验证音频链接另开请求，禁止共享响应体、范围和读取器。
 const recent = new WeakMap<
   Local,
-  Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean; request?: MediaQuality }>
+  Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean; actual?: AudioLevel; request?: MediaQuality }>
+>()
+// 跳转或续传时重放选中的档位。只记录请求参数，登录音源仍按当前会话逐次核验地址。
+const chosenAudio = new WeakMap<
+  object,
+  { id: string; quality: MediaQuality; request: MediaQuality; account?: AbortSignal; javaResolvers: boolean }
 >()
 // 短暂停后延续已授权下载的 HTTP 传输，地址禁止与播放、其他任务或档位共用。
 const activeFiles = new WeakMap<
@@ -169,7 +180,7 @@ export async function stream(
   signal: AbortSignal,
   quality: MediaQuality = 128000,
   purpose: Purpose = 'play',
-  reuse = false,
+  reuse: boolean | 'probe' = false,
   javaResolvers = false,
   ifRange?: string,
   transfer?: object,
@@ -178,6 +189,7 @@ export async function stream(
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
+  const owner = purpose === 'download' ? transfer : reuse === true ? t : undefined
   const viewer = listener(t.source)
   if (viewer) {
     signal = AbortSignal.any([signal, viewer.client.signal])
@@ -187,7 +199,7 @@ export async function stream(
       t = await adapter.account.revalidate({ ...viewer.client, signal }, t, purpose)
   }
   checkCatalogue(t, purpose)
-  const remember = !viewer && reuse && purpose === 'play'
+  const remember = !viewer && reuse === true && purpose === 'play'
   const open = (link: Link, probe = signal) =>
     openMedia(t, range, probe, link, purpose === 'download', ifRange)
   const session =
@@ -254,6 +266,9 @@ export async function stream(
     cached &&
     cached.javaResolvers === javaResolvers &&
     cached.until > Date.now() &&
+    // 播放时曾降档的地址只供本次播放跳转，不能让独立下载跳过更好的候选。
+    (purpose !== 'download' || !cached.actual ||
+      audioLevels.indexOf(cached.actual) >= audioLevels.indexOf(quality as AudioLevel)) &&
     (remember || sameFile || (fileId && cached.link.netEaseFileId === fileId && !cached.link.via))
   ) {
     try {
@@ -266,6 +281,7 @@ export async function stream(
           cached.until = 0
         else recent.get(t)?.delete(quality)
       }
+      if (t.source === 'YY' && range && !/^bytes=0-/.test(range)) throw e
       // 过期链接需重新解析，临时失败共用解码器的一次重试机会，缓存链接也一样。
       if (purpose === 'play' && (e instanceof NotAvailable || e instanceof PlaybackHttpError)) throw e
     }
@@ -281,11 +297,12 @@ export async function stream(
   const ensureSession = () => {
     if (listener(t.source) !== viewer || (via && listener(via))) throw new NotAvailable()
   }
-  const native = async (probe: AbortSignal) => {
+  const opened = new Set<string>()
+  const openLevel = async (level: MediaQuality, probe: AbortSignal, attempted?: Set<AudioLevel>) => {
     ensureSession()
     const link: Link = direct
       ? { url: direct, format: '' }
-      : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
+      : await resolveLink(track, probe, level, purpose, attempted).catch(async (error) => {
           // 5sing 首次查询或单独升级都可能返回空结果，只为同一歌曲及档位重新取授权，任何一次明确拒绝都须停止。
           if (
             purpose === 'download' &&
@@ -295,17 +312,6 @@ export async function stream(
           ) {
             await delay(range ? 850 : 1800, undefined, { signal: probe })
             return resolveLink(track, probe, quality, purpose)
-          }
-          // 网易云成功但为空的结果可能只影响当前档位，拒绝、试听或 ID 不同时禁止重试。
-          if (
-            purpose === 'download' &&
-            !track.video &&
-            track.source === 'NC' &&
-            quality !== 128000 &&
-            error instanceof EmptyMediaLink
-          ) {
-            probe.throwIfAborted()
-            return resolveLink(track, probe, 128000, purpose)
           }
           throw error
         })
@@ -320,24 +326,70 @@ export async function stream(
       }
     }
     if (via) link.via = via
-    const response = await open(link, probe)
+    // 多个档位可能指向同一实际文件。只在本轮比较中去重，不能影响跳转、断点或下一次授权。
+    if (attempted && opened.has(link.url)) throw new EmptyMediaLink()
+    const response = await open(link, probe).catch(async (error) => {
+      probe.throwIfAborted()
+      if (
+        track.source !== 'YY' ||
+        !track.video ||
+        !fromStart ||
+        ifRange ||
+        cached ||
+        !['offline', 'certificate'].includes(serviceError(error))
+      )
+        throw error
+      // 旧地址失效时只重新读一次相同视频详情。新响应仍需完整校验，不重试相同的坏地址。
+      const identity =
+        serviceError(error) === 'certificate' ? (url: string) => new URL(url).origin : (url: string) => url
+      const expired = new Set([link.url, ...(link.backups ?? [])].map(identity))
+      const fresh = await resolveLink(track, probe, level, purpose)
+      probe.throwIfAborted()
+      const [url, ...backups] = [fresh.url, ...(fresh.backups ?? [])].filter(
+        (url) => !expired.has(identity(url))
+      )
+      if (!url) throw error
+      Object.assign(link, fresh, { url, backups })
+      return open(link, probe)
+    })
+    if (attempted) opened.add(link.url)
     if (!via && !direct) rememberFile(link, response)
-    return { link, response, request: quality }
-  }
-  function accept({ link, response, request }: { link: Link; response: Response; request?: MediaQuality }) {
-    if (remember) {
-      const links = recent.get(t) ?? new Map()
-      links.set(quality, { link, javaResolvers, request, until: Date.now() + 60000 })
-      recent.set(t, links)
-    }
-    return response
+    const request = attempted?.size ? [...attempted].at(-1) ?? level : level
+    return { link, response, request }
   }
   const fromStart = !range || /^bytes=0-/.test(range)
   // 不同档位的探测会交错完成。即使短期地址已过期，也要按该档首段胜出的原站请求续播，
   // 避免第三方较低码率文件的同一字节偏移被接到当前解码器。重新从头播放时重新比较。
   if (!fromStart && remember && !t.video && track === t && cached?.javaResolvers === javaResolvers &&
-      cached.request !== undefined && javaResolvers) {
-    return (await native(signal)).response
+      cached.request !== undefined && (javaResolvers || cached.request !== quality)) {
+    return (await openLevel(cached.request, signal)).response
+  }
+  const pinned = owner && !fromStart ? chosenAudio.get(owner) : undefined
+  if (pinned && pinned.id === track.id && pinned.quality === quality &&
+      pinned.account === viewer?.client.signal && pinned.javaResolvers === javaResolvers) {
+    return (await openLevel(pinned.request, signal)).response
+  }
+  // 选档菜单分别探测各档，非零范围沿用原文件。一次返回完整版本列表的来源由适配器直接选择。
+  const native = (probe: AbortSignal) =>
+    !direct && !track.video && !track.path && reuse !== 'probe' && fromStart &&
+    ['NC', 'QQ', 'KG', 'KW', 'MG', 'QI'].includes(track.source || '') &&
+    (typeof quality === 'string' || quality === 999000 ||
+        (track.source === 'NC' && (quality === 320000 || quality === 192000)))
+      ? selectAudioStream(track, quality, probe, openLevel)
+      : openLevel(quality, probe)
+  function accept({ link, response, request }: { link: Link; response: Response; request?: MediaQuality }) {
+    if (owner && fromStart) {
+      if (request !== undefined && request !== quality)
+        chosenAudio.set(owner, { id: track.id, quality, request, account: viewer?.client.signal, javaResolvers })
+      else chosenAudio.delete(owner)
+    }
+    if (remember) {
+      const links = recent.get(t) ?? new Map()
+      const actual = t.video ? undefined : deliveredLevel(qualityLabel(t, response))
+      links.set(quality, { link, javaResolvers, actual, request, until: Date.now() + 60000 })
+      recent.set(t, links)
+    }
+    return response
   }
   if (javaResolvers && !direct) {
     const javaBudget = sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined

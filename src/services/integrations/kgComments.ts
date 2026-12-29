@@ -81,7 +81,15 @@ export async function kgCommentPage(
     seen.set(reference(kind, id, String(row.id)), { page, pool: childrenid })
     if (seen.size > 500) seen.delete(seen.keys().next().value!)
   }
-  return { list: rows, count: r.count, childrenid, code }
+  // 上游评论列表还可能按 show_hotword_list/show_classify 返回热词和分类，在目录层限量映射后再送往渲染进程。
+  return {
+    list: rows,
+    count: r.count,
+    childrenid,
+    code,
+    hot_word_list: r.hot_word_list,
+    classify_list: r.classify_list
+  }
 }
 
 // 参考 MakcRe/KuGouMusicApi 的 module/_comment.js，从已登录页面重新解析评论池和父评论，禁止渲染进程指定作者或评论池。

@@ -9,6 +9,9 @@ import {
   lxRequest,
   musicQuery
 } from '../../src/services/integrations/lx'
+import { lxRendition } from '../../src/main/integrations/lxRendition'
+import { qualityLabel } from '../../src/services/media/mediaInspection'
+import { remoteTrack } from '../../src/services/media/remote'
 import { commandSchema } from '../../src/main/commands'
 
 const { lookup, request, httpRequest } = vi.hoisted(() => ({
@@ -197,6 +200,91 @@ describe('LX playback transport', () => {
     await expect(lxAudio('https://8.8.8.8/audio', null, signal())).rejects.toThrow()
     expect(httpRequest).not.toHaveBeenCalled()
     expect(request).toHaveBeenCalledTimes(2)
+  })
+  it.each(['hires', 'atmosphere', 'master'] as const)(
+    'selects the best delivered LX file after a missing or downgraded %s request and preserves its ranges',
+    async (quality) => {
+      const track = remoteTrack('KG', '52', 'Test signal', 'Tester', 'Album', 4)[0]
+      const script = {}
+      const types: string[] = []
+      const options = (range: string | null) =>
+        lxRendition(
+          track,
+          range,
+          signal(),
+          quality,
+          5000,
+          false,
+          script,
+          () => true,
+          (level) => {
+            const type =
+              typeof level === 'string'
+                ? 'flac24bit'
+                : level === 999000
+                  ? 'flac'
+                  : level === 320000
+                    ? '320k'
+                    : '128k'
+            return {
+              type,
+              resolve: async () => {
+                types.push(type)
+                if (type === 'flac24bit' && quality === 'hires') return
+                return 'https://fsandroid.tx.kugou.com/' + (type === '320k' ? 'hq' : 'lq')
+              }
+            }
+          }
+        )
+      const headers = { 'content-type': 'application/octet-stream' }
+      for (const rate of [128, 320]) {
+        const bytes = Buffer.alloc(rate * 500)
+        bytes.write('ID3')
+        respond(200, { ...headers, 'content-length': String(bytes.length) }, [bytes])
+      }
+      const selected = await options(null)
+      expect(qualityLabel(track, selected)).toContain('320 kbps')
+      expect((await selected.arrayBuffer()).byteLength).toBe(160000)
+      expect(types).toEqual(['flac24bit', 'flac', '320k'])
+      expect(request).toHaveBeenCalledTimes(2)
+      respond(206, { ...headers, 'content-range': 'bytes 20-22/160000' }, [Buffer.from('abc')])
+      const part = await options('bytes=20-22')
+      expect(part.headers.get('content-type')).toBe('audio/mpeg')
+      expect(await part.text()).toBe('abc')
+      expect(request.mock.calls.at(-1)?.[0].pathname).toBe('/hq')
+      expect(types).toHaveLength(3)
+      respond(206, { ...headers, 'content-range': 'bytes 23-25/180000' }, [Buffer.from('bad')])
+      await expect(options('bytes=23-25')).rejects.toThrow('Invalid audio response')
+    }
+  )
+
+  it('does not accept binary documents or retry an explicit LX denial as a missing tier', async () => {
+    const t = remoteTrack('KG', '52', 'Test signal', 'A', 'B', 4)[0]
+    const headers = { 'content-type': 'application/octet-stream' }
+    for (const [status, host] of [
+      [200, 'fsandroid.tx.kugou.com'],
+      [200, 'cdn.example.org'],
+      [403, 'fsandroid.tx.kugou.com']
+    ] as const) {
+      const resolve = vi.fn(async () => 'https://' + host + '/test')
+      respond(status, headers, [
+        Buffer.from(host === 'cdn.example.org' ? 'ID3          ' : '<html>denied</html>')
+      ])
+      await expect(
+        lxRendition(
+          t,
+          null,
+          signal(),
+          'master',
+          5000,
+          false,
+          {},
+          () => true,
+          (level) => ({ type: String(level), resolve })
+        )
+      ).rejects.toThrow()
+      expect(resolve).toHaveBeenCalledTimes(1)
+    }
   })
   it('selects LX tiers from the script capabilities despite old Kuwo masks', () => {
     const track = {

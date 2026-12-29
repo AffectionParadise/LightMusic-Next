@@ -1,3 +1,4 @@
+import { withAccountReads } from '../../integrations/accountReads'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fmId } from '../../../shared/ximalaya'
 import { obj } from '../../media/remote'
@@ -5,7 +6,7 @@ import { aacList, aacPart } from './aac'
 import { station } from './fm'
 
 async function endpoint(id: string, signal: AbortSignal) {
-  const row = await station('fm_' + id, signal)
+  const row = await withAccountReads('XM', () => station('fm_' + id, signal))
   const urls = obj(row.playUrl)
   const value = urls.aac64 || urls.aac24
   const u = typeof value === 'string' ? URL.parse(value) : null

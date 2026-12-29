@@ -1,3 +1,4 @@
+import { readKey } from '../integrations/accountReads'
 import { bookPictures, dbDocument, dbImage, gamePictures, mobileMoviePictures } from '../sources/db/subjects'
 import { get, asRows, type Results } from './catalogue'
 import { obj, clean, body } from '../media/remote'
@@ -8,7 +9,7 @@ import type { GalleryPhoto } from '../../shared/model'
 const cursors = new Map<string, { value: string; until: number }>()
 export async function albumPictures(id: string, page: number, signal: AbortSignal): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
-  const key = (i: number) => id + '/' + i
+  const key = (i: number) => readKey('DT', id + '/' + i)
   let from = page
   while (from > 1) {
     const cursor = cursors.get(key(from))

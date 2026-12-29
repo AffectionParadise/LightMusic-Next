@@ -110,6 +110,7 @@ export async function invoke(
       } else if (m.kind === 'results' && initialized && query && 'kind' in query && query.kind === 'search') {
         return { rows: m.rows }
       } else if (m.kind === 'url' && initialized) {
+        if (!m.url.trim() && !diagnostic?.httpStatus) return {}
         return { url: publicUrl(m.url, 'playback').href }
       } else throw Error('Invalid LX event')
     }

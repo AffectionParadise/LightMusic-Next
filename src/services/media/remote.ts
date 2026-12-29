@@ -1,3 +1,4 @@
+import { readFetch } from '../integrations/accountReads'
 import { createHash } from 'node:crypto'
 import { sourceIndex } from '../../shared/sources'
 import { displayText } from '../../shared/displayText'
@@ -92,7 +93,7 @@ export async function body(url: string, signal: AbortSignal, post?: unknown) {
   return (await bodyBytes(url, signal, post)).toString('utf8')
 }
 export async function bodyBytes(url: string, signal: AbortSignal, post?: unknown) {
-  let r = await fetch(url, {
+  let r = await readFetch(url, {
     signal,
     redirect: 'manual',
     ...(post === null

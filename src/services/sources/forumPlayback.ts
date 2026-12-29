@@ -1,3 +1,4 @@
+import { readFetch, withAccountReads } from '../integrations/accountReads'
 import { forum, playerTrack } from '../catalogue/forum'
 import { request } from '../search/sourceSearch'
 import { mediaHost, NotAvailable, validatedUrl, type Purpose } from '../media/mediaPolicy'
@@ -23,7 +24,7 @@ export async function ggRecording(t: Local, id: string, signal: AbortSignal) {
   const info = await forum(t, signal)
   if (!info.musicTag || info.player?.source !== 'KW' || info.player.id !== id) return
   try {
-    const response = await fetch('https://www.gggmusic.com/plugin/clih_music/api/parse_music.php', {
+    const response = await withAccountReads('GG', () => readFetch('https://www.gggmusic.com/plugin/clih_music/api/parse_music.php', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -33,7 +34,7 @@ export async function ggRecording(t: Local, id: string, signal: AbortSignal) {
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       credentials: 'omit',
       redirect: 'error'
-    })
+    }))
     const reply = obj(JSON.parse((await responseBytes(response, 65536)).toString('utf8')))
     if (String(reply.code) !== '0' || !Array.isArray(reply.data) || reply.data.length !== 1) return
     const item = obj(reply.data[0])

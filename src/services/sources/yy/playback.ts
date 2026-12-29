@@ -5,7 +5,7 @@ import {
   fullAccess,
   videoRendition,
   checkVideoAccess,
-  validatedUrl,
+  mirrors,
   type Purpose
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
@@ -14,7 +14,7 @@ import { type Local } from '../../../shared/model'
 import { obj, mediaRows } from '../../media/remote'
 import { get } from '../../catalogue/catalogue'
 
-// The public fullClip also includes an "MP3播放地址" with an .mp4 suffix
+// 公开的 fullClip 还包含后缀为 .mp4 的“MP3播放地址”，
 // 有时另含独立片段，两者都不能视作低分辨率视频。
 export function videoChoices(urls: unknown, quality: number) {
   const videos = mediaRows(urls).filter((row) => {
@@ -36,7 +36,14 @@ export function videoChoices(urls: unknown, quality: number) {
   return choices
 }
 
-async function yinyuetai(song: Local, id: string, signal: AbortSignal, quality: number, purpose: Purpose) {
+async function yinyuetai(
+  song: Local,
+  id: string,
+  signal: AbortSignal,
+  quality: number,
+  purpose: Purpose,
+  backups: string[]
+) {
   allowed(song.video && /^\d{1,24}$/.test(id))
   const reply = await get('https://video-api.yinyuetai.com/video/get?id=' + id, signal)
   allowed(reply.code == null || Number(reply.code) === 0)
@@ -54,9 +61,29 @@ async function yinyuetai(song: Local, id: string, signal: AbortSignal, quality: 
   fullAccess(clip, 'play')
   checkLength(song, clip.duration)
   const choices = videoChoices(clip.urls, quality)
-  return videoRendition(choices, purpose, (row) => validatedUrl(row.url))
+  // 每条完整视频都须独立核验。无权播放的行、剪辑和音频不能当作备用视频。
+  const urls = new Set<string>()
+  let failure: NotAvailable | undefined
+  for (const row of choices) {
+    try {
+      const url = videoRendition([row], purpose, (item) => {
+        allowed(item.videoId == null || String(item.videoId) === id)
+        allowed(!setFlag(item.requirePayment) && !offFlag(item.fullVersion))
+        return mirrors('YY', [item.url], [], true)
+      })
+      urls.add(url)
+      if (urls.size === 3) break
+    } catch (error) {
+      if (!(error instanceof NotAvailable)) throw error
+      failure ??= error
+    }
+  }
+  const [url, ...rest] = urls
+  if (!url) throw failure ?? new NotAvailable('video-address')
+  backups.push(...rest)
+  return url
 }
 
-export async function media({ song, id, purpose, quality, signal }: PlaybackRequest) {
-  return yinyuetai(song, id, signal, quality, purpose)
+export async function media({ song, id, purpose, quality, signal, backups = [] }: PlaybackRequest) {
+  return yinyuetai(song, id, signal, quality, purpose, backups)
 }

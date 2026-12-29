@@ -1,5 +1,6 @@
 import type { Local } from '../../shared/model'
 import { sameRecordingCredits } from '../../core/match'
+import { qqReference } from '../catalogue/qqTracks'
 import { forum } from '../catalogue/forum'
 import { musicDetail } from '../catalogue/kuwo'
 import { checkAccess } from './mediaPolicy'
@@ -13,6 +14,7 @@ export async function downloadReference(
   onEmbedded?: (track: Local) => void
 ): Promise<Local> {
   signal.throwIfAborted()
+  if (t.source === 'QQ') return qqReference(t, signal)
   if (
     (t.source !== 'HF' && t.source !== 'GG') ||
     t.video ||

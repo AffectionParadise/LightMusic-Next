@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { validProxy } from '../../shared/keys'
 import type { Local } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
+import { mediaHost } from '../media/mediaPolicy'
 import { checkCatalogue, checkMediaPath } from '../media/mediaSources'
 
 export const providers: Record<string, string> = { NC: 'wy', QQ: 'tx', KG: 'kg', KW: 'kw', MG: 'mg', QS: 'qs' }
@@ -42,14 +43,13 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
   const rank =
     quality === 128000 || quality === 192000 ? 0 : quality === 320000 ? 1 : quality === 999000 ? 2 : 3
   const available = sources[source]
-  const type =
-    tiers
-      .slice(0, rank + 1)
-      .reverse()
-      .find((q) => available.includes(q)) || available[0]
+  const candidates = tiers.slice(0, rank + 1).reverse().filter((q) => available.includes(q))
+  const hashes: Record<string, unknown> = { flac24bit: r.hrHash, flac: r.sqHash, '320k': r.hqHash }
+  // 有分档哈希时优先传递可对应的最高版本，避免把原始哈希当作高解析版本交给脚本。
+  const matched = source === 'kg' && candidates.find((q) => hashes[q])
+  const type = matched || candidates[0] || available[0]
   if (!type) return
-  const hash =
-    ({ flac24bit: r.hrHash, flac: r.sqHash, '320k': r.hqHash } as Record<string, unknown>)[type] || r.hash
+  const hash = hashes[type] || r.hash
   const id = String(r.id)
   const musicInfo = {
     source,
@@ -326,7 +326,7 @@ export async function lxRequest(
   return { statusCode: res.statusCode, statusMessage: res.statusMessage, headers: res.headers, body: value }
 }
 
-export async function lxAudio(url: string, range: string | null, signal: AbortSignal) {
+export async function lxAudio(url: string, range: string | null, signal: AbortSignal, source?: string) {
   for (let hop = 0; hop < 4; hop++) {
     const target = publicUrl(url, 'playback')
     checkMediaPath(target)
@@ -338,11 +338,19 @@ export async function lxAudio(url: string, range: string | null, signal: AbortSi
       continue
     }
     const type = res.headers['content-type'] || ''
+    // 酷狗同一完整文件的两个节点可分别返回音频类型和通用二进制类型。
+    // 后者仅允许官方 HTTPS 主机，调用方仍须验证文件头或已确认版本。
+    const binary =
+      source === 'KG' &&
+      mediaHost('KG', target) &&
+      /^application\/octet-stream(?:\s*;|$)/i.test(type) &&
+      !res.headers['content-encoding']
     if (
       ![200, 206].includes(status) ||
-      !/^audio\/(flac|x-flac|mpeg|mp3|mp4|aac|ogg|wav)(;|$)/i.test(type)
+      (!binary && !/^audio\/(flac|x-flac|mpeg|mp3|mp4|aac|ogg|wav)(;|$)/i.test(type))
     ) {
       res.destroy()
+      if (status === 404 || status === 410) throw Error('HTTP ' + status)
       throw Error('Invalid audio response')
     }
     const headers = new Headers({ 'Content-Type': type })

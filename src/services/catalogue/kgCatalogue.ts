@@ -1,3 +1,4 @@
+import { readAccount, readFetch } from '../integrations/accountReads'
 import { listener } from '../integrations/sourceAccount'
 import { kugouSession } from '../integrations/kgSession'
 import { createHash, randomUUID } from 'node:crypto'
@@ -57,14 +58,25 @@ export async function kgCatalogue(
   data?: unknown,
   router?: string
 ) {
-  // 仅这些固定 HTTPS 媒体端点可使用当前账号。
+  // 显式账号参数仅绑定这些固定网关路由。
   const media =
     (path === '/v5/url' && router === 'trackercdn.kugou.com') ||
     (path === '/v1/get_video_privilege' && router === 'media.store.kugou.com') ||
     (path === '/v2/interface/index' && router === 'trackermv.kugou.com')
-  const viewer = media ? listener('KG') : undefined
-  const session = viewer && kugouSession(viewer.client)
-  if (session && session.userid !== viewer?.user.id) throw Error('changed')
+  const accountList = path === '/v3/get_list_info' && router === 'pubsongs.kugou.com'
+  const replies = !router && ['/mcomment/v1/hot_replylist', '/m.comment.service/v1/hot_replylist', '/m.comment.service/v1/cmtlist'].includes(path)
+  const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
+  const scoped = accountList || replies || (rank && !router) ? readAccount('KG') : undefined
+  const viewer = media || scoped ? listener('KG') : undefined
+  if (scoped && viewer && scoped.client !== viewer.client) throw Error('changed')
+  const client = scoped?.client ?? viewer?.client
+  const session = client && kugouSession(client)
+  if (session && viewer && session.userid !== viewer.user.id) throw Error('changed')
+  if (rank && session) {
+    router = 'm.comment.service.kugou.com'
+    query = { ...query, kugouid: session.userid, clienttoken: session.token }
+  }
+  if (accountList && session) data = { ...obj(data), userid: Number(session.userid), token: session.token }
   const defaults = kgClient()
   const { appid, clienttime } = defaults
   const mid = session?.mid ?? defaults.mid
@@ -121,17 +133,16 @@ export async function kgCatalogue(
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
   const body = JSON.stringify(data)
   signKg(params, web, body)
-  // 这些 Java 评论接口在根层返回字段。旧歌曲主机只支持 HTTP，禁止重定向和发送凭据。
-  const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
+  // 访客榜单沿用公开主机，签名请求必须经 HTTPS 网关，即使移动源站仅支持 HTTP。
   const collection = path === '/m.comment.service/v1/cmtlist'
   const thread = path === '/mcomment/v1/hot_replylist' || path === '/m.comment.service/v1/hot_replylist'
   const root = rank || collection || thread || path === '/commentmain/v1/cmtlist'
-  const origin = rank
+  const origin = rank && !session
     ? 'http://m.comment.service.kugou.com'
     : path === '/kmr/v1/author/videos'
       ? 'https://openapicdn.kugou.com'
       : 'https://gateway.kugou.com'
-  const fetchMedia = viewer?.client.fetch ?? fetch
+  const fetchMedia = client?.fetch ?? readFetch
   const res = await fetchMedia((direct || origin) + path + '?' + params, {
     method: body || collection || thread ? 'POST' : 'GET',
     credentials: 'omit',

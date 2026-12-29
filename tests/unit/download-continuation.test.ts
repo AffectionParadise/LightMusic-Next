@@ -343,9 +343,13 @@ it.each(['ok', 'missing', 'different', 'denied', 'error', 'preview'])(
     else await expect(link).rejects.toThrow(NotAvailable)
   }
 )
-it.each(['https', 'http', 'loop', 'unknown', 'preview', 'login'])(
-  'validates redirects before resuming a confirmed Qishui rendition (%s)',
-  async (mode) => {
+it.each(
+  (['play', 'download'] as const).flatMap((purpose) =>
+    ['https', 'http', 'loop', 'unknown', 'preview', 'login'].map((mode) => ({ purpose, mode }))
+  )
+)(
+  'validates redirects before resuming a confirmed Qishui rendition ($purpose, $mode)',
+  async ({ purpose, mode }) => {
     const t = remoteTrack('QS', '52', 'Song', 'Singer', 'Album', 180)[0]
     const requested: string[] = []
     vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
@@ -392,7 +396,7 @@ it.each(['https', 'http', 'loop', 'unknown', 'preview', 'login'])(
         }
       })
     })
-    const task = stream(t, 'bytes=512-', signal, 128000, 'download', false, false, '"song"')
+    const task = stream(t, 'bytes=512-', signal, 128000, purpose, false, false, purpose === 'download' ? '"song"' : undefined)
     if (mode === 'login' || mode === 'preview') {
       await expect(task).rejects.toThrow(NotAvailable)
       expect(requested).toEqual(['https://v.douyinvod.com/one'])

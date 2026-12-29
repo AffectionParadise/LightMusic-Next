@@ -13,6 +13,7 @@ import { collectionInfo } from '../catalogue/collectionInfo'
 import { songFields } from '../catalogue/songFields'
 import { deniesDownload, hasPlaybackBlock } from '../../shared/access'
 import { clean, obj, remoteTrack, rowsOf } from './remote'
+import { picture } from '../../shared/picture'
 
 const base = 'https://www.bilibili.com/audio/music-service-c/web/'
 const menuId = (t: Row) => clean(t.menuId || obj(t.statistic).sid)
@@ -32,7 +33,7 @@ export function audioSong(t: Row, excerpt = false) {
   )
     return []
   return songFields(
-    metadata(remoteTrack('BI', id, t.title, t.author || t.uname, t.album, t.duration), t.cover || t.pic, {
+    metadata(remoteTrack('BI', id, t.title, t.author || t.uname, t.album, t.duration), picture(t.cover) || picture(t.pic), {
       catalogueMatch: excerpt,
       credits: t.uid && t.uname ? [{ id: clean(t.uid), name: clean(t.uname) }] : undefined
     }),

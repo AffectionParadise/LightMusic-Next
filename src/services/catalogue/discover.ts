@@ -1,3 +1,4 @@
+import { withAccountReads } from '../integrations/accountReads'
 import { cataloguePageSize } from '../../shared/catalogue'
 import { sections } from '../../core/behavior'
 import { replayId } from '../../shared/ximalaya'
@@ -49,7 +50,7 @@ export async function discover(
     if(match) {
       const lookup=requireSource(match.source).program
       if(!lookup)throw Error('source')
-      return {items:[],songs:page===1?await lookup(match.id,signal):[],more:false}
+      return {items:[],songs:page===1?await withAccountReads(match.source, () => lookup(match.id,signal)):[],more:false}
     }
     if(/^https?:\/\//i.test(term.trim()))throw Error('id')
   }
@@ -137,6 +138,14 @@ export async function plainPage(
   combined = false
 ): Promise<Result> {
   if (kind === 'lzId') source = 'LZ'
+  const read = () => readPage(kind, term, page, signal, source, combined)
+  const episodeDetail = source === 'XM' && ['xmHost', 'xmRelated', 'xmContext', 'xmWindow', 'xmFeed'].includes(kind)
+  const detail = kind.endsWith('Id') || kind === 'related' || kind === 'qqLists' || episodeDetail
+  return detail ? withAccountReads(source, read) : read()
+}
+async function readPage(
+  kind: Kind, term: string, page: number, signal: AbortSignal, source: string, combined: boolean
+): Promise<Result> {
   if (kind.endsWith('Id') && !kind.startsWith('user') && !/^[a-zA-Z0-9_-]{1,120}$/.test(term)) throw Error('id')
   if (!supports(source, kind)) throw Error('source')
   if (source === 'DT' && kind === 'albumId') return albumPictures(term, page, signal)

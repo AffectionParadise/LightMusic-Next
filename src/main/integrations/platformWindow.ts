@@ -1,3 +1,4 @@
+import { accountReadAllowed } from '../../services/integrations/accountReads'
 import { BrowserWindow, session } from 'electron'
 import { yinyuetaiSession } from './yinyuetaiWindow'
 import { randomUUID } from 'node:crypto'
@@ -8,7 +9,7 @@ const sites: Partial<Record<AccountSource, { start: string; navigation: string[]
   BI: {
     start: 'https://www.bilibili.com/',
     navigation: [],
-    api: ['passport.bilibili.com', 'api.bilibili.com', 'www.bilibili.com']
+    api: ['passport.bilibili.com', 'api.bilibili.com', 'api.vc.bilibili.com', 'www.bilibili.com']
   },
   NC: {
     start: 'https://music.163.com/#/login',
@@ -136,6 +137,7 @@ export function platformWindow(
   const partition = website ? 'persist:source-website-' + source : 'source-account-' + randomUUID()
   const ses = source === 'YY' ? yinyuetaiSession() : session.fromPartition(partition, { cache: false })
   const jar = { cookies: ses.cookies, hosts: config.api, dirty: false }
+  let refreshToken: string | undefined
   const changed = () => {
     jar.dirty = true
   }
@@ -300,15 +302,28 @@ export function platformWindow(
           for (const char of field.value) hash = (hash * 33 + char.charCodeAt(0)) | 0
           return String(hash & 0x7fffffff)
         }
+        if (source === 'BI') {
+          const [field] = await ses.cookies.get({ url: 'https://www.bilibili.com/', name: 'bili_jct' })
+          return field?.value || ''
+        }
         if (source !== 'NC') return ''
         const [field] = await ses.cookies.get({ url: 'https://music.163.com/', name: '__csrf' })
         return field?.value || ''
       },
+      getRefreshToken: async () => {
+        lifetime.signal.throwIfAborted()
+        return refreshToken
+      },
+      setRefreshToken: async (value) => {
+        lifetime.signal.throwIfAborted()
+        refreshToken = value
+      },
       fetch: async (url, init) => {
+        const nativeRead = accountReadAllowed(source, url)
         // 移动偏好页仅此特定 GET 请求需要当前 QQ 分区，不加入导航、通用接口或凭据导出主机范围。
         const preferencePage = source === 'QQ' && (init.method ?? 'GET') === 'GET' &&
           url === 'https://i.y.qq.com/n2/m/client/preferences_set_v2/index.html'
-        if (website || (!preferencePage && !allowed(url, config.api))) throw Error('unsupported')
+        if (website || (!nativeRead && !preferencePage && !allowed(url, config.api))) throw Error('unsupported')
         const signal = AbortSignal.any([
           lifetime.signal,
           AbortSignal.timeout(14000),
@@ -317,7 +332,7 @@ export function platformWindow(
         signal.throwIfAborted()
         const requestHeaders = new Headers(init.headers)
         for (const key of ['cookie', 'authorization', 'host']) requestHeaders.delete(key)
-        if (source === 'KW') {
+        if (source === 'KW' && !nativeRead) {
           const target = new URL(url)
           if (target.origin === 'https://vip1.kuwo.cn' && target.pathname === '/vip/v2/sysinfo') {
             // 官方网页资料需要 websid，仅绑定固定资料请求及相同 UID，禁止用于公共歌单请求。
@@ -331,10 +346,9 @@ export function platformWindow(
           }
           signal.throwIfAborted()
         }
-        if (source === 'MG') {
+        if (source === 'MG' && url.startsWith('https://app.c.nf.migu.cn/')) {
           // 官方 H5 客户端通过请求头使用当前登录分区自身的凭据。
           const site = 'https://app.c.nf.migu.cn/'
-          if (!url.startsWith(site)) throw Error('unsupported')
           for (const name of ['uid', 'pacmtoken']) {
             const [field] = await ses.cookies.get({ url: site, name })
             if (field?.value) requestHeaders.set(name, field.value)
@@ -346,7 +360,7 @@ export function platformWindow(
           headers: requestHeaders,
           signal,
           cache: 'no-store',
-          credentials: source === 'KW' && url.startsWith('https://nplserver.kuwo.cn/') ? 'omit' : 'include',
+          credentials: !nativeRead && source === 'KW' && url.startsWith('https://nplserver.kuwo.cn/') ? 'omit' : 'include',
           redirect: 'error'
         })
         signal.throwIfAborted()

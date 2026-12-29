@@ -1,5 +1,5 @@
-import { validFoliaDisplay } from '../shared/foliaPresentation'
 import { validRegularAppearance } from '../shared/regularAppearance'
+import { validFoliaDisplay } from '../shared/foliaPresentation'
 import { islandSettings } from '../shared/island'
 import { canSaveArtwork } from '../shared/artwork'
 import {homeActions,homeProtocols,remoteKeys} from '../shared/home'
@@ -61,6 +61,8 @@ const songPalette = z.strictObject({
   lyricsIcons: z.array(z.string().max(24)).max(6).optional()
 })
 const unit = z.enum([...directCommands, 'fontList', 'fontImport', 'fontSystem', 'lxRemove', 'lxToggle'])
+const lxId = z.string().regex(/^[a-f0-9]{64}$/)
+const lxBatchIds = z.array(lxId).min(1).max(256).refine(ids => new Set(ids).size === ids.length)
 const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
 // 队列条目键与历史、收藏键不同。直接分派这些批次，避免无关联合分支逐键校验并产生大量错误。
 export const queueEditSchema = z.object({
@@ -171,10 +173,13 @@ export const commandSchema = z.union([
   z
     .object({
       type: z.enum(['lxSelect', 'lxDelete', 'lxVerify', 'fontDelete']),
-      id: z.string().regex(/^[a-f0-9]{64}$/)
+      id: lxId
     })
     .strict(),
-  z.object({ type: z.literal('lxCancel') }).strict(),
+  z.object({ type: z.literal('lxCancel'), token: z.string().uuid().optional() }).strict(),
+  z.object({ type: z.literal('lxBatchVerify'), ids: lxBatchIds, token: z.string().uuid() }).strict(),
+  z.object({ type: z.literal('lxBatchExport'), ids: lxBatchIds }).strict(),
+  z.object({ type: z.literal('lxBatchDelete'), ids: lxBatchIds, active: lxId.nullable() }).strict(),
   z.object({
     type: z.literal('lxSearch'), id: z.string().regex(/^[a-f0-9]{64}$/),
     query: z.string().trim().min(1).max(120), token: z.string().uuid()

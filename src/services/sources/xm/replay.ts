@@ -1,3 +1,4 @@
+import { readKey } from '../../integrations/accountReads'
 import { replayId } from '../../../shared/ximalaya'
 import { replaySchedule } from './fm'
 import { aacList, aacPart } from './aac'
@@ -7,14 +8,15 @@ const history = new Map<string, { parts: Awaited<ReturnType<typeof aacList>>['pa
 export async function replayResponse(key: string, token: string, session: string, signal: AbortSignal) {
   const m = replayId.exec(key)
   if (!m || !/^\d{1,18}$/.test(session) || !/^(index\.m3u8|\d{1,5}\.aac)$/.test(token)) throw Error('id')
-  let row = history.get(key)
+  const snapshot = readKey('XM', key)
+  let row = history.get(snapshot)
   if (!row || row.expires < Date.now()) {
     const { slot } = await replaySchedule(key, signal)
     const { parts } = await aacList(slot.url, m[1], true, signal)
     const total = parts.reduce((sum, p) => sum + p.seconds, 0)
     if (Math.abs(total - (Number(m[3]) - Number(m[2])) / 1000) > 15) throw Error('duration')
     row = { parts, expires: Date.now() + 600000 }
-    history.set(key, row)
+    history.set(snapshot, row)
     if (history.size > 4) history.delete(history.keys().next().value!)
   }
   const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
