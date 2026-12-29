@@ -7,8 +7,11 @@
   overflow-anchor: none;
 }
 /* 停靠区独立于虚拟行和无障碍网格。 */
-[data-return-space][data-return-side] {
+[data-return-space][data-return-side='true'] {
   margin-inline-end: var(--return-space);
+}
+[data-list-viewport][data-return-space][data-return-side='inside'] {
+  padding-inline-end: var(--return-inline);
 }
 [data-return-space]:not([data-return-side])::after {
   content: '';

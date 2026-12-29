@@ -43,8 +43,7 @@
   flex: 1;
   min-height: 0;
   gap: 12px;
-  --return-layout: form;
-  padding: 2px 7px 8px 1px;
+  padding: 2px 21px 8px 1px;
   margin-right: -7px;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -63,7 +62,7 @@
 }
 /* 章节筛选框按条数出现，不能让已显示的开关和操作随之横移。 */
 .playback-tools .tool-body > :is(.tool-section, .caption-edit) {
-  padding-inline-end: min(var(--return-inline, 28px), 28px);
+  padding-inline-end: var(--return-inline, 31px);
 }
 .playback-tools h3,
 .playback-tools summary {

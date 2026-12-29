@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { listInsets, returnPlacement } from '../../src/renderer/src/ui/listInsets'
+
+// 模拟左右各一像素的边框。分数位置、命中和焦点另外通过 Electron 验证。
+function viewport(width: number, height: number, side?: string) {
+  return {
+    dataset: { returnSide: side },
+    style: { overflowY: 'auto', scrollPaddingTop: '0px', scrollPaddingBottom: '0px' },
+    clientWidth: width, clientHeight: height, clientLeft: 1, clientTop: 1,
+    offsetWidth: width + 9, offsetHeight: height + 2, scrollTop: 0,
+    matches: () => false,
+    getBoundingClientRect: () => ({ left: 0, bottom: height })
+  } as unknown as HTMLElement
+}
+
+const place = (el: HTMLElement, parent: HTMLElement | null = null) => returnPlacement(el, parent, listInsets(el))
+beforeEach(() => { vi.stubGlobal('getComputedStyle', (el: HTMLElement) => el.style) })
+afterEach(() => { vi.unstubAllGlobals() })
+
+it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界的间距', () => {
+  const el = viewport(300, 240)
+  el.style.scrollPaddingTop = el.style.scrollPaddingBottom = '6px'
+  el.style.paddingInlineEnd = '21px'
+  expect(place(el)).toMatchObject({ inset: 16, clearance: 9, inline: 31 })
+  Object.assign(el, { clientWidth: 307, clientHeight: 233 })
+  expect(place(el)).toMatchObject({ inset: 9, clearance: 16, inline: 31 })
+  el.style.scrollPaddingBottom = '120px'
+  expect(place(el).clearance).toBe(136)
+})
+
+it('父级仅允许滚动或停靠区不相交时无需错开，真正相交时不随滚动回跳', () => {
+  const parent = viewport(300, 320)
+  const el = viewport(296, 124, 'inside')
+  let bottom = 360
+  Object.assign(el, { getBoundingClientRect: () => ({ left: 0, bottom: bottom - parent.scrollTop }) })
+  expect(place(el, parent)).toMatchObject({ inset: 16, limit: 320 })
+  Object.assign(parent, { matches: () => true })
+  expect(place(el, parent).inset).toBe(60)
+  parent.scrollTop = 100
+  expect(place(el, parent).inset).toBe(60)
+  bottom = 180
+  expect(place(el, parent).inset).toBe(16)
+  parent.style.overflowY = 'visible'
+  expect(place(el, parent).limit).toBeNull()
+})
+
+it('换行标签内置留位不重复扣减，外置停靠和极矮视口仍有独立空间', () => {
+  const chips = viewport(260, 80, 'inside')
+  const { inline } = place(chips)
+  chips.style.paddingInlineEnd = inline + 'px'
+  expect(inline).toBe(52)
+  expect(place(chips).inline).toBe(inline)
+  expect(listInsets(chips).size).toBe(40)
+  expect(place(viewport(260, 80, 'true')).inset).toBe(-30)
+  const short = viewport(260, 56)
+  expect(listInsets(short)).toMatchObject({ size: 24, space: 32 })
+  expect(place(short).clearance).toBe(9)
+})

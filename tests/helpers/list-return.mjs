@@ -21,7 +21,7 @@ export async function listWindow(app) {
 // 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
 export function listChecks(w, win, shots) {
   const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false } = {}) {
+  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size } = {}) {
     const list = scope.locator(selector)
     const button = scope.locator(selector + ' + .list-return .back-to-top')
     await list.waitFor()
@@ -76,7 +76,7 @@ export function listChecks(w, win, shots) {
       const b = target.getBoundingClientRect()
       const bounds = el.getBoundingClientRect()
       // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
-      const side = el.hasAttribute('data-return-side')
+      const side = el.dataset.returnSide === 'true'
       const left = side ? bounds.right : bounds.left
       const right = side
         ? Math.min(innerWidth, bounds.right + parseFloat(getComputedStyle(el).marginInlineEnd))
@@ -84,13 +84,15 @@ export function listChecks(w, win, shots) {
       const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
       return {
         rect: [b.x, b.y, b.width, b.height],
+        edges: [bounds.left + el.clientLeft + el.clientWidth - b.right, bounds.top + el.clientTop + el.clientHeight - b.bottom],
         bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
         cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
         hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
           target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
         inside: b.left >= left - 1 && b.right <= right + 1 &&
           b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
-        clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1),
+        clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1) &&
+          (el.dataset.returnSide !== 'inside' || Array.from(el.children).every(row => row.getBoundingClientRect().right <= b.left + 1)),
         bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop
       }
     }, last)
@@ -99,6 +101,11 @@ export function listChecks(w, win, shots) {
       writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))
     }
     assert.ok(metrics.hit && metrics.inside && metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
+    if (size) {
+      // 锚点坐标保留分数，滚动区的 clientWidth 则是整数。
+      assert.ok(metrics.rect.slice(2).every(n => Math.abs(n - size) < 1) && metrics.edges.every(n => Math.abs(n - 8) <= 1),
+        selector + ' ' + JSON.stringify(metrics))
+    }
     if (keyboard) await button.press('Enter')
     else await button.click()
     await button.waitFor({ state: 'detached' })
@@ -107,7 +114,7 @@ export function listChecks(w, win, shots) {
     assert.equal(await list.evaluate(el => el.scrollTop), 0, selector + ' scroll')
     assert.ok(await scope.locator(focus || selector).evaluate(el => document.activeElement === el), selector + ' focus')
     assert.deepEqual(await ancestors(), origin, selector + ' parent scroll')
-    console.log('PASS', selector, shot ?? '', threshold, metrics.y)
+    console.log('PASS', selector, shot ?? '', threshold, metrics.y, ...(size ? metrics.edges : []))
     return true
   }
   return { check, frame }

@@ -93,13 +93,13 @@
 .history-chips[data-returning] {
   scroll-snap-type: none;
 }
-.search-start .history-chips[data-return-space]::after {
-  flex-basis: 100%;
-}
 .search-start .history-chips {
   display: flex;
   flex-wrap: wrap;
-  max-height: calc(2 * var(--keyword-height) + var(--keyword-gap));
+  /* 常规窗口显示三行。矮窗口允许标题滚出，保留回顶按钮与末行的完整命中区。 */
+  --step: calc(var(--keyword-height) + var(--keyword-gap));
+  --history-height: min(var(--list-limit, 100vh), var(--search-room, 100vh) - 12px);
+  max-height: calc(round(down, clamp(var(--step), var(--history-height) + var(--keyword-gap), 3 * var(--step)), var(--step)) - var(--keyword-gap));
 }
 .lookup-chip {
   display: flex;

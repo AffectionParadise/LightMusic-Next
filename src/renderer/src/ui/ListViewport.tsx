@@ -4,7 +4,7 @@ import { Btn } from './Btn'
 import { createIcon } from './createIcon'
 import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
 import { Reveal } from './Disclosure'
-import { listInsets } from './listInsets'
+import { listInsets, returnPlacement } from './listInsets'
 import './listViewport.css'
 
 const Icon = createIcon({ backToTop })
@@ -15,7 +15,8 @@ type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
   ref?: Ref<HTMLElementTagNameMap[T]>
   en: boolean
   enabled?: boolean
-  sideDock?: boolean
+  /** 封面墙在滚动条外留位，换行的历史标签在滚动条内留位，二者都不追加空行。 */
+  sideDock?: boolean | 'inside'
   /** 虚拟列表在恢复滚动位置前同步更新末行占位。 */
   contentHeight?: number
   onReturn?: () => void
@@ -70,35 +71,21 @@ export function ListViewport<T extends Tag = 'div'>({
       if (shown.current) host.style.setProperty('--read', Math.min(1, y / end).toFixed(3) + 'turn')
     }
     function measure() {
-      const { height, dock, size, space, overflow, gap, paddingEnd } = listInsets(list)
+      const bounds = listInsets(list)
+      const { height, size, space, overflow, gap } = bounds
+      const placement = returnPlacement(list, parent, bounds)
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
-      // 矮封面墙从侧边留位，保持虚拟列表末行的滚动终点不变。
-      const reserve = sideDock ? Math.max(size + 12, space) : space
-      // 回顶按钮与滚动内容边界保持固定间距。底部留位只负责末行和焦点，不再改变横向停靠，避免窄列和普通列的按钮贴边程度不同。
-      const gutter = list.offsetWidth - list.clientWidth
-      const edgeGap = gutter + 8
-      let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, edgeGap, Math.max(0, (list.offsetWidth - size) / 2))
-      if (parent) {
-        const bounds = listInsets(parent)
-        if (bounds.overflow === 'auto' || bounds.overflow === 'scroll') {
-          // 内层末项和按钮须能一起进入外层视口。两个按钮靠右停放时沿水平方向错开。
-          list.style.setProperty('--list-limit', Math.max(0, bounds.height) + 'px')
-          const gapRight = parent.getBoundingClientRect().right - list.getBoundingClientRect().right
-          if (!sideDock) inset += Math.min(Math.max(0, list.clientWidth - size - inset), Math.max(0, bounds.size + 8 - gapRight))
-        } else list.style.removeProperty('--list-limit')
-      }
       clearance = sideDock ? 0 : space + gap
       // 一小段滚动后即可返回，大窗口不必先滚满一屏。
       distance = height > space ? Math.min(144, Math.max(48, height / 3)) : 0
-      list.style.setProperty('--return-space', reserve + 'px')
-      list.style.setProperty('--return-gutter', gutter + 'px')
-      // 表单控件靠右对齐。扣除滚动条和已有内边距，只为按钮与焦点环补足剩余宽度。
-      const inline = Math.max(0, inset + size + 4 - gutter - paddingEnd)
-      list.style.setProperty('--return-inline', inline + 'px')
+      if (placement.limit === null) list.style.removeProperty('--list-limit')
+      else list.style.setProperty('--list-limit', placement.limit + 'px')
+      list.style.setProperty('--return-space', placement.reserve + 'px')
+      list.style.setProperty('--return-inline', placement.inline + 'px')
       host.style.setProperty('--return-size', size + 'px')
-      host.style.setProperty('--return-inset', inset + 'px')
-      host.style.setProperty('--clearance', dock + (reserve - size) / 2 + 'px')
+      host.style.setProperty('--return-inset', placement.inset + 'px')
+      host.style.setProperty('--clearance', placement.clearance + 'px')
       update()
     }
     jump.current = () => {
@@ -159,11 +146,21 @@ export function ListViewport<T extends Tag = 'div'>({
       if (list.firstElementChild) resize.observe(list.firstElementChild)
       if (list.lastElementChild) resize.observe(list.lastElementChild)
     }
-    const children = new MutationObserver(observe)
-    children.observe(list, { childList: true })
+    // 显隐或滚动方式切换时，稳定滚动条可能使内容尺寸保持不变。忽略自身写入的布局变量。
+    let overflowY = list.style.overflowY
+    const children = new MutationObserver(records => {
+      if (records.some(record => record.type === 'childList')) observe()
+      if (overflowY !== list.style.overflowY || records.some(record => record.attributeName !== 'style')) {
+        overflowY = list.style.overflowY
+        measure()
+      }
+    })
+    children.observe(list, { childList: true, attributes: true, attributeFilter: ['class', 'style'] })
+    if (parent) children.observe(parent, { attributeFilter: ['data-return-space', 'data-return-side', 'class'] })
     observe()
     list.addEventListener('scroll', update, { passive: true })
     host.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('resize', measure)
     measure()
     return () => {
       animation?.abort()
@@ -172,6 +169,7 @@ export function ListViewport<T extends Tag = 'div'>({
       resize.disconnect()
       list.removeEventListener('scroll', update)
       host.removeEventListener('wheel', wheel)
+      window.removeEventListener('resize', measure)
     }
   }, [as, enabled, sideDock, contentHeight])
 

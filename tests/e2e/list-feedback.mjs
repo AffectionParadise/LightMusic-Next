@@ -1,6 +1,7 @@
 // 用 Chromium 真实命中测试覆盖离线曲库、队列、历史、下载和查询样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
+import { listChecks } from '../helpers/list-return.mjs'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -34,6 +35,7 @@ try {
         ])
       ),
       history: ids,
+      searches: Array.from({ length: 20 }, (_, i) => '最近搜索 ' + i),
       queue: ids.map((id) => ({ id, key: id })),
       current: ids[0],
       jobs: ids.map((id, i) => ({
@@ -423,6 +425,13 @@ try {
   await results.nth(1).press('ArrowDown')
   await w.keyboard.press('Shift+ArrowDown')
   await verifySelection('.search-page .track.item', '.selected', 2)
+  // 结果页弹层与首页共用历史列表，内层回顶后仍可用键盘关闭并回到原入口。
+  const recent = w.locator('.lookup-history')
+  await recent.press('ArrowDown')
+  await w.locator('.lookup-recent .lookup-keyword:focus').waitFor()
+  await listChecks(w, win).check('.lookup-recent .history-chips', { size: 40, keyboard: true })
+  await w.keyboard.press('Escape')
+  await w.locator('.lookup-history:focus').waitFor()
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
   const field = w.locator('.pref-search input')
   await field.fill('播放')

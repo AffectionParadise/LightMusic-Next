@@ -7,7 +7,7 @@ import { listWindow } from '../helpers/list-return.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-setting-switch-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
-  version: 1,
+  version: 1, data: {}, lists: [],
   prefs: {
     autoResume: false, autoCheckUpdates: false, hotSearch: false, suggest: false,
     language: 'zh', languageSystem: false, followSystemMotion: false, reduce: false
@@ -69,8 +69,8 @@ try {
       console.log(JSON.stringify({ width, height, zoom, enabled, frames: samples.length, shift, gap, inset }))
       assert.equal(await stems.isChecked(), enabled)
       assert.ok(samples.length > 1 && shift < 1, 'switch shifted horizontally')
-      assert.ok(inset <= 36, 'unexpected empty column')
-      assert.ok(gap >= 0, 'return button overlaps the switch column')
+      assert.ok(inset <= 32, 'unexpected empty column')
+      assert.ok(gap >= 3, 'return button overlaps the switch focus ring')
       if (!enabled) continue
       // 对齐回顶和清空按钮的中心线，再通过真实指针验证命中与焦点。
       await mirror.locator('summary').click()

@@ -27,16 +27,10 @@
 }
 /* 开关展开镜像等可清空字段时，整列控件与回顶按钮始终各占自己的位置。 */
 :is(.settings .pref-page, .background > .dialog .body) {
-  --return-layout: form;
-}
-.settings .pref-page + .list-return {
-  --return-inset: calc(var(--return-gutter, 0px) + 1px) !important;
-}
-.settings .pref-side nav + .list-return {
-  --return-inset: calc(var(--return-gutter, 0px) + 1px) !important;
+  padding-inline-end: 21px;
 }
 :is(.settings .pref-page > section, .background > .dialog .body) > .pref-card:not(:has(.about-music)) {
-  padding-inline-end: min(var(--return-inline, 28px), 34px);
+  padding-inline-end: var(--return-inline, 31px);
 }
 .pref-card:has(.about-music) {
   background: transparent;

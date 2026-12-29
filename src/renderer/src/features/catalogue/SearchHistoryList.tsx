@@ -60,7 +60,7 @@ export function SearchHistoryList({
           <Icon name="clearSearches" size={18} />
         </button>
       </div>
-      <ListViewport en={en} className="history-chips">
+      <ListViewport en={en} className="history-chips" sideDock="inside">
         {history.map((term) => (
           <span key={term} className="lookup-chip" {...recentMenu.bind(kind + ':' + term)}>
             {recentMenu.render(

@@ -96,10 +96,11 @@ export function useHistoryViewport({ rows, f, data, memory, reset, gather, reduc
     const el = scroll.current
     if (!el) return
     el.scrollIntoView({ block: 'end' })
-    const height = el.clientHeight - listInsets(el).bottom
     const header = timeline ? headingHeight : 0
     const start = layout.offsets[index],
       end = layout.offsets[index + 1]
+    // 矮窗口中先保证吸顶日期和焦点行能完整显示，避免回顶留白把首行或末行推到上边界之外。
+    const height = Math.max(header + end - start, el.clientHeight - listInsets(el).bottom)
     if (center) el.scrollTop = (start + end - height - header) / 2
     else if (start < el.scrollTop + header) el.scrollTop = start - header
     else if (end > el.scrollTop + height) el.scrollTop = end - height
