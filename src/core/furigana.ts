@@ -87,42 +87,75 @@ export function mergeReadings(primary: Furigana[] = [], extra: Furigana[] = []) 
 }
 
 // 优先明确注音，再用原生假名和对齐的读音轨。无计时短语须完整匹配假名，不猜偏移。
-export function sourceFurigana(line: Line, allowHan: boolean) {
+export function sourceFurigana(line: Line, allowHan: boolean, includeTimes = false) {
   let spans = line.furigana?.map((a) => ({ ...a, reading: hiragana(a.reading) }))
   const { text, romanWords, words } = line
+  // 仅在拼读和底文范围均可核对时继承时间。片假名转平假名后仍保留原音节边界。
+  function bind(start: number, end: number, syllables: Line['kanaWords']) {
+    if (!includeTimes || !syllables?.length) return
+    const note = spans?.find(n => n.start === start && n.end === end)
+    if (!note || note.words?.length) return
+    const timed = syllables.map(w => ({ ...w, text: hiragana(w.text.trim()) }))
+    if (timed.map(w => w.text).join('') === note.reading) note.words = timed
+  }
+  for (const note of spans ?? []) {
+    if (note.words && includeTimes)
+      note.words = note.words.map(w => ({ ...w, text: hiragana(w.text) }))
+  }
   if (line.kind || !kanji.test(text) || text.length > 256) return spans
+  // 字头给出注音分组时，音节不必正好从主词边界开始。同音字也按顺序各消费一次。
+  if (includeTimes && spans?.length && line.kanaWords?.length) {
+    const parts = line.kanaWords
+    if (spans.map(s => s.reading).join('') === hiragana(parts.map(w => w.text).join(''))) {
+      let i = 0
+      for (const span of spans) {
+        const start = i
+        let count = 0
+        while (i < parts.length && count < span.reading.length) count += hiragana(parts[i++].text).length
+        if (count !== span.reading.length) break
+        bind(span.start, span.end, parts.slice(start, i))
+      }
+    }
+  }
   function match(spelling: string, pronunciation: string, start = 0) {
     const reading = kanaReading(pronunciation)
     if (!reading) return
     spans = mergeReadings(spans, annotate({ surface_form: spelling, reading }, start, true))
   }
-  if (line.kana) match(text, line.kana)
-  if (!line.roman || !japaneseLine(text, allowHan || /[ぁ-ゖァ-ヺ]/u.test(line.roman))) return spans
-  if (words.length && romanWords?.length && words.map((w) => w.text).join('') === text) {
+  function timed(readingWords: Line['kanaWords']) {
+    if (!words.length || !readingWords?.length || words.map(w => w.text).join('') !== text) return
     let cursor = 0,
       i = 0
     for (const word of words) {
       const start = cursor
       cursor += word.text.length
       if (!kanji.test(word.text)) continue
-      while (i < romanWords.length && romanWords[i].startTime < word.startTime - 0.035) i++
+      while (i < readingWords.length && readingWords[i].startTime < word.startTime - 0.035) i++
       let j = i
-      while (j < romanWords.length && romanWords[j].startTime < word.endTime - 0.015) j++
+      while (j < readingWords.length && readingWords[j].startTime < word.endTime - 0.015) j++
       if (
         j > i &&
-        Math.abs(romanWords[i].startTime - word.startTime) < 0.04 &&
-        Math.abs(romanWords[j - 1].endTime - word.endTime) < 0.05
-      )
+        Math.abs(readingWords[i].startTime - word.startTime) < 0.04 &&
+        Math.abs(readingWords[j - 1].endTime - word.endTime) < 0.05
+      ) {
         match(
           word.text,
-          romanWords
+          readingWords
             .slice(i, j)
             .map((w) => w.text)
             .join(''),
           start
         )
+        if (readingWords === line.kanaWords) bind(start, cursor, readingWords.slice(i, j))
+      }
     }
   }
+  // 同一串相邻汉字可能有不同读音边界。先用假名的真实时间，再按整句读音补未注音处。
+  timed(line.kanaWords)
+  if (line.kana) match(text, line.kana)
+  bind(0, text.length, line.kanaWords)
+  if (!line.roman || !japaneseLine(text, allowHan || /[ぁ-ゖァ-ヺ]/u.test(line.roman))) return spans
+  timed(romanWords)
   if (!spans?.length) match(text, line.roman)
   return spans
 }

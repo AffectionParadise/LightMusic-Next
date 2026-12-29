@@ -4,6 +4,7 @@ import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CompanionCaptions } from './CompanionCaptions'
 import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
 import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
 import { setGlowBlurQuantized } from '@/utils/glowBlurQuantize'
@@ -201,6 +202,7 @@ function Stage({ port }) {
       rawPower = 0,
       analysis,
       beatClock = false,
+      captions = null,
       lines = []
     const beatCursor = { index: -1 }
     const appliedSampling = samplingState()
@@ -233,6 +235,10 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     const receive = (data) => {
+      if (Number.isFinite(data.captionInset)) {
+        document.documentElement.style.setProperty('--caption-inset', Math.max(0, data.captionInset) + 'px')
+        return
+      }
       if (data.sampleProbe) {
         const { ssaa = 'off', msaa = 'off' } = document.documentElement.dataset
         const visible = [...document.querySelectorAll('canvas')].filter(c => c.clientWidth && c.clientHeight)
@@ -252,6 +258,7 @@ function Stage({ port }) {
       if (data.config) {
         const {
           language,
+          captions: replacement,
           fontKey,
           wallpaper,
           relayActivity,
@@ -340,6 +347,9 @@ function Stage({ port }) {
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
         // 配置和时钟共用有序端口。保留本次挂载的时间轴，直到播放器明确替换，包括传入空数组。
+        if (props.lines !== undefined) captions = replacement ?? null
+        props.captions = captions
+        if (captions) props.hideTranslationSubtitle = true
         props.lines ??= lines
         lines = props.lines
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
@@ -387,7 +397,7 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, selection, mixSession, samplingKey, ...visualProps } = settings
+  const { quality, requested, selection, mixSession, samplingKey, captions, ...visualProps } = settings
   const streamProps={}
   if(streamImages){
     const {background,portrait,avatars,emojis}=streamImages
@@ -424,11 +434,12 @@ function Stage({ port }) {
             isPlayerChromeHidden
             showHarmonySubtitle={settings.showHarmonySubtitle ?? true}
             harmonySubtitleBackground={settings.harmonySubtitleBackground ?? true}
-            showSubtitleTranslation
+            showSubtitleTranslation={!settings.hideTranslationSubtitle}
             subtitleOverlayBackground={settings.subtitleOverlayBackground ?? true}
             subtitleUpcomingLyricsBlur={settings.subtitleUpcomingLyricsBlur ?? true}
             staticLineIndex={settings.staticMode ? index : undefined}
           />
+          {captions && <CompanionCaptions settings={settings} index={index} clock={currentTime} />}
         </Suspense>
       </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>

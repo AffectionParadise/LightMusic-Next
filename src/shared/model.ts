@@ -119,6 +119,7 @@ export type Local = Track & {
   remote?: Record<string, unknown>
   lyric?: string
   translation?: string
+  embeddedTracks?: { translation?: string; roman?: string; kana?: string }
 }
 // 保留旧分组供 Java 备份往返，各歌单能力一致。
 export type List = {

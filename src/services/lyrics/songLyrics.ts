@@ -1,8 +1,8 @@
 import { lyricProviders, playerChoices, type LookupReport } from '../../shared/playerChoices'
 import type { Local } from '../../shared/model'
 import { rankSources, sameRecording } from '../../core/match'
-import { decodeLyrics, sidecar, lyricQuality } from './localLyrics'
-import { textFormat } from './sourceLyrics'
+import { sidecar, lyricQuality } from './localLyrics'
+import { embeddedDocument } from './sourceLyrics'
 import type { LyricsData } from './lyricFormats'
 import { remoteTrack } from '../media/remote'
 
@@ -14,9 +14,9 @@ type Providers = {
 
 async function embedded(t: Local) {
   if (!t.lyric) return
-  const data = await decodeLyrics(Buffer.from(t.lyric), textFormat(t.lyric)).catch(() => undefined)
+  const data = await embeddedDocument(t).catch(() => undefined)
   if (data && lyricQuality(data))
-    return { ...data, translation: data.translation || t.translation, sourceText: t.lyric }
+    return { ...data, sourceText: t.lyric }
 }
 
 // 手选仅解析一个来源，匹配失败时调用方可保留原选择，已存来源不可用时可用本地数据。

@@ -94,21 +94,23 @@ export async function kugouLyrics(content: string): Promise<LyricsData> {
   if (language) {
     try {
       const tracks = JSON.parse(Buffer.from(language[1], 'base64').toString('utf8'))
+      const rows = data.lyric.split('\n').map(line => line.match(/^(\[\d+:\d+(?:[.:]\d+)?\])(.+)$/)).filter(Boolean)
       for (const track of rowsOf(field(tracks, 'content'))) {
         if (!Array.isArray(track.lyricContent)) continue
-        const lines = track.lyricContent.map((line) =>
-          Array.isArray(line)
-            ? line
-                .filter((w) => typeof w === 'string')
-                .join('')
-                .trim()
-            : ''
-        )
-        // 空单元也要标记时间，避免末尾缺译导致其他行错位。
-        const times = data.lyric.match(/^\[\d+:\d+(?:[.:]\d+)?\](?=.)/gm) || []
-        data[Number(track.type) === 1 ? 'translation' : 'roman'] = lines
-          .map((line, i) => (times[i] || '') + line)
-          .join('\n')
+        const translation = Number(track.type) === 1
+        // KRC 没有独立读音时间。只有每个主词正好对应一个非空读音时才复用该词的时间。
+        const lines = track.lyricContent.slice(0, rows.length).map((line, i) => {
+          const [, tag, main] = rows[i]!
+          if (!Array.isArray(line)) return tag
+          const values = line.filter((w): w is string => typeof w === 'string')
+          if (!translation && values.length && values.every(w => w.trim())) {
+            const marks = main.match(/<-?\d+,-?\d+>/g)
+            if (marks?.length === values.length && values.length === line.length)
+              return tag + values.map((value, j) => marks[j] + value).join('').trimEnd()
+          }
+          return tag + values.join('').trim()
+        })
+        data[translation ? 'translation' : 'roman'] = lines.join('\n')
       }
     } catch {
       /* 语言标签损坏时保留原轨。 */

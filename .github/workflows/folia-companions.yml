@@ -1,0 +1,70 @@
+name: Folia lyric companions
+on:
+  push:
+    branches: ['test/lyric-stage-*']
+permissions:
+  contents: read
+jobs:
+  playback:
+    name: Folia lyrics on ${{ matrix.desktop }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, desktop: mac }
+          - { os: ubuntu-22.04, desktop: x11 }
+          - { os: ubuntu-22.04, desktop: wayland }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Install Linux desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 openbox weston libgtk-3-0 libnss3 libasound2 libgbm1 libgl1-mesa-dri fonts-noto-cjk
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Electron
+        run: node scripts/runtime.mjs
+      - name: Build full player
+        run: npm run build
+      - name: Verify synchronized lyrics in the player
+        id: player
+        run: bash tests/helpers/folia-companion-desktop.sh ${{ matrix.desktop }}
+      - name: Report rendering backend and individual styles
+        if: always() && steps.player.outcome != 'skipped'
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const report = JSON.parse(readFileSync('.scratch/runs/folia-companions.json', 'utf8'))
+          const rows = report.rows ?? report.results
+          function notice(title, value) {
+            const text = JSON.stringify(value).replaceAll('%', '%25')
+            console.log('::notice title=Folia ${{ matrix.desktop }} ' + title + '::' + text)
+          }
+          notice('backend', { backend: report.backend, count: rows.length })
+          // 分批保留每项结果，避免超出单步注释条数。失败时只公开简短原因。
+          for (let i = 0; i < rows.length; i += 10) {
+            notice('styles ' + (i + 1), rows.slice(i, i + 10).map(({ id, rendered, status, error }) => ({
+              id, rendered, status, ...(error && { error: String(error).split('\n')[0].slice(0, 180) })
+            })))
+          }
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.player.outcome != 'skipped'
+        with:
+          name: folia-companions-${{ matrix.desktop }}
+          path: .scratch/runs/folia-companions.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

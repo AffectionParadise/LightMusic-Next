@@ -4,6 +4,7 @@ type StageConfig = {
   mode: string
   seed?: string
   lines?: unknown[]
+  captions?: unknown[] | null
   animateStyleSwitch?: boolean
 }
 
@@ -33,7 +34,7 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
       if (changed) changedAt = now
       // 宿主对同一时间轴只发送一次歌词。禁止继承上一首的内容，歌词消失时保留显式空数组。
       if (next.lines === undefined && pending?.lines && next.seed === pending.seed)
-        next = { ...next, lines: pending.lines }
+        next = { ...next, lines: pending.lines, ...(pending.captions !== undefined && { captions: pending.captions }) }
       if (!next.animateStyleSwitch || song !== next.seed || shown === undefined || next.mode === shown ||
           (!pending && !burst)) {
         commit(next)

@@ -12,7 +12,7 @@ import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCinemaRoom } from '../../audio/cinemaRoom'
 import { useSoftwareMix } from '../../lib/useSoftwareMix'
-import { timeline } from '../../../../core/lyrics'
+import { captionContent, stageDecoration, stageTimeline } from '../../../../core/foliaCaptions'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
 import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
@@ -178,16 +178,41 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const stageDuration = placeholder?.duration ?? duration
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const display = p.foliaDisplay
-  const { roman, explicit, translated, splitTracks } = stageTracks(p, s.lines)
+  const { roman } = stageTracks(p, s.lines)
   const segmented = useMemo(
     () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,
     [s.lines, p.lyricSegments, song?.id]
   )
-  const lines = useMemo(
-    () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks,
-      explicit ? 'both' : undefined).lines,
-    [placeholder, segmented, duration, translated, splitTracks, explicit]
-  )
+  const preference = captionContent(display, p.style, params)
+  const decoration = stageDecoration(p.style, stageProfile)
+  const { lines, captions } = useMemo(() => placeholder
+    ? { lines: placeholder.lines, captions: null }
+    : stageTimeline(segmented, duration, { ...display, content: preference }, {
+        translation: p.translation, romanization: p.romaji, kana: p.furigana, timed: p.wordByWord, decoration
+      }), [placeholder, segmented, duration, display.rows, preference, decoration, display.subtitles, display.harmony,
+        display.upcoming, p.translation, p.romaji, p.furigana, p.wordByWord])
+  // 宿主播放栏可以拖动，紧凑布局已缩短舞台。只预留与实际舞台相交的部分。
+  useEffect(() => {
+    const frame = stageFrame.current
+    if (!frame || !port || studio || wallpaper || !captions) return
+    const host = frame.closest('main')
+    if (!host) return
+    let last = -1
+    const update = () => {
+      const bottom = frame.getBoundingClientRect().bottom
+      const bar = host.querySelector('.playback-bar')?.getBoundingClientRect()
+      const inset = bar?.height ? Math.max(0, Math.ceil(bottom - bar.top)) : 0
+      if (inset !== last) port.postMessage({ captionInset: last = inset })
+    }
+    const size = new ResizeObserver(update)
+    size.observe(frame)
+    const bar = host.querySelector('.playback-bar')
+    if (bar) size.observe(bar)
+    const observer = new MutationObserver(update)
+    observer.observe(host, { attributes: true, attributeFilter: ['style', 'class'] })
+    update()
+    return () => { size.disconnect(); observer.disconnect() }
+  }, [port, studio, wallpaper, !!captions])
   // Folium 将歌词数组用作挂载键，每次调整都克隆数组会重建预览并打断输入。
   const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
   useEffect(() => () => port?.close(), [port])
@@ -242,7 +267,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         songAlbum: song?.album,
         coverUrl: largeCover(song?.cover) || cover,
         seed: song?.id,
-        lines: sent.current?.port === port && sent.current.lines === lines ? undefined : lines,
+        ...(sent.current?.port === port && sent.current.lines === lines ? {} : { lines, captions }),
         paused,
         duration: stageDuration,
         language: p.language === 'en' ? 'en' : 'zh-CN',
@@ -305,6 +330,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     theme,
     song,
     lines,
+    captions,
     placeholder,
     paused,
     stageDuration,

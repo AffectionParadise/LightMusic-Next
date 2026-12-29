@@ -1,7 +1,7 @@
 import { load } from 'cheerio'
 import { JSON_SCHEMA, load as yaml } from 'js-yaml'
 
-export type Cue = { start: number; end: number; text: string; translation?: string; roman?: string }
+export type Cue = { start: number; end: number; text: string; translation?: string; roman?: string; kana?: string }
 type ObjectRow = Record<string, unknown>
 export function objects(value: unknown): ObjectRow[] {
   return Array.isArray(value)

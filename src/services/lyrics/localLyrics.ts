@@ -6,7 +6,6 @@ import {
   legacyLyric,
   lyricExtensions,
   manualLyrics,
-  sidecarExtensions,
   songExtensions
 } from '../../shared/lyricFiles'
 import { captionFile } from './captionFile'
@@ -17,6 +16,7 @@ import { karaokeImport } from './karaokeImports'
 import { jamendo, sibling } from './karaokeTracks'
 import { decodeSongText as decode } from './lyricEncoding'
 import type { LyricsData } from './lyricFormats'
+import { companionFiles, joinTracks } from './lyricCompanions'
 import { bookText } from './songBooks'
 
 export { decodeLyrics, lyricQuality, lyricExtensions }
@@ -30,7 +30,7 @@ type ImportTiming = {
   holdSeconds?: number
   anchorEnd?: boolean
 }
-export async function readLyrics(
+async function readDocument(
   file: string,
   signal?: AbortSignal,
   options: ImportTiming = {},
@@ -108,7 +108,7 @@ export async function readLyrics(
         )
           continue
         const path = join(dirname(file), name)
-        if ((await lstat(path).catch(() => undefined))?.isFile()) return readLyrics(path, signal, options)
+        if ((await lstat(path).catch(() => undefined))?.isFile()) return readDocument(path, signal, options)
       }
     }
     throw Error('No local karaoke track')
@@ -215,31 +215,27 @@ export async function readLyrics(
   return data
 }
 
-export async function sidecar(
-  path: string,
-  signal?: AbortSignal,
-  embedded?: () => Promise<LyricsData | undefined>,
-  preference = ''
-) {
-  const stem = path.slice(0, path.length - extname(path).length)
-  // 一次枚举即可，目录内可能有同一歌词的多种编码。
-  const dir = dirname(path),
-    prefix = basename(stem) + '.'
+async function nearby(stem: string, signal?: AbortSignal, preference = '', options?: ImportTiming) {
+  const dir = dirname(stem), base = basename(stem).toLowerCase()
   const names = new Map<string, string>()
-  const files = await readdir(dir).catch(() => undefined)
-  for (const file of files || []) {
-    if (file.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase())
-      names.set(file.slice(prefix.length).toLowerCase(), file)
+  const files = await readdir(dir, { withFileTypes: true }).catch(() => undefined)
+  for (const file of files ?? []) {
+    if (!file.isFile()) continue
+    const name = file.name.toLowerCase()
+    if (!name.startsWith(base)) continue
+    const tail = name.slice(base.length)
+    if (tail.startsWith('.') && !tail.startsWith('._qm')) names.set(tail.slice(1), file.name)
+    else if (/^_qm(?:roma|ts)?\.qrc$/.test(tail)) names.set(tail, file.name)
   }
   async function first(suffixes: string[], preferTimed = false) {
-    let best: Awaited<ReturnType<typeof readLyrics>> | undefined
+    let best: LyricsData | undefined
     let quality = 0
     for (const suffix of suffixes) {
       signal?.throwIfAborted()
       const filename = names.get(suffix)
       if (files && !filename) continue
       try {
-        const candidate = await readLyrics(filename ? join(dir, filename) : stem + '.' + suffix, signal)
+        const candidate = await readDocument(filename ? join(dir, filename) : stem + '.' + suffix, signal, options)
         const score = lyricQuality(candidate)
         if (score === 3 || (preferTimed && score === 2)) return candidate
         if (score > quality) {
@@ -247,6 +243,7 @@ export async function sidecar(
           quality = score
         }
       } catch {
+        signal?.throwIfAborted()
         continue
       }
     }
@@ -262,7 +259,45 @@ export async function sidecar(
     if (preference) suffixes.sort((a,b) => rank(a)-rank(b))
     return first(suffixes, !!preference)
   }
+  async function complete(data: LyricsData, qq = false) {
+    if (data.graphic) return data
+    const tracks = companionFiles(names.keys(), qq)
+    const [translation, roman, kana] = await Promise.all([
+      ordered(tracks.translation), ordered(tracks.roman), ordered(tracks.kana)
+    ])
+    signal?.throwIfAborted()
+    return joinTracks(data, { translation: translation?.lyric, roman: roman?.lyric, kana: kana?.lyric })
+  }
+  return { first, ordered, complete }
+}
+
+// 明确选中的文件始终为主轨。自动搜索和手动选择共享配套命名，配套文件本身不递归查找。
+export async function readLyrics(file: string, signal?: AbortSignal, options: ImportTiming = {}, title = '') {
+  const data = await readDocument(file, signal, options, title)
+  if (data.graphic) return data
+  const qq = /_qm\.qrc$/i.test(file)
+  const stem = file.replace(/(?:_qm\.qrc|\.(?:amll\.(?:ttml|json)|lyricsfile\.ya?ml|[^./\\]+))$/i, '')
+  if (!stem || stem === file || !basename(stem)) return data
+  return (await nearby(stem, signal, '', options)).complete(data, qq)
+}
+
+export async function sidecar(
+  path: string,
+  signal?: AbortSignal,
+  embedded?: () => Promise<LyricsData | undefined>,
+  preference = ''
+) {
+  const stem = path.slice(0, path.length - extname(path).length)
+  const { ordered, first, complete } = await nearby(stem, signal, preference)
   let data: LyricsData | undefined = await ordered(['amll.ttml', 'amll.json', ...songExtensions])
+  let paired = false
+  if (!data || lyricQuality(data) < 2) {
+    const qq = await first(['_qm.qrc'])
+    if (qq && (!data || lyricQuality(qq) > lyricQuality(data))) {
+      data = qq
+      paired = true
+    }
+  }
   if (!data || lyricQuality(data) < 2) {
     const legacy = await first([legacyLyric])
     if (legacy && (!data || lyricQuality(legacy) > lyricQuality(data))) data = legacy
@@ -273,33 +308,5 @@ export async function sidecar(
     const tag = await embedded()
     if (tag && (!data || lyricQuality(tag) > lyricQuality(data))) data = tag
   }
-  if (!data || data.graphic) return data
-  const [trans, roman, kana] = await Promise.all([
-    data.translation
-      ? undefined
-      : ordered([
-          ...sidecarExtensions.map((ext) => 'trans.' + ext),
-          'translation.lrc',
-          't.lrc',
-          't.vtt',
-          'tlyric.lrc',
-          'zh-hans.lrc',
-          'zh-hant.lrc',
-          'zh.lrc',
-          'en.lrc',
-          ...Array.from(names.keys())
-            .filter((k) => /^[a-z]{2}(?:-[a-z]{2,4})?\.lrc$/.test(k))
-            .sort()
-        ]),
-    data.roman
-      ? undefined
-      : ordered([...sidecarExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc', 'romalrc.lrc']),
-    data.kana ? undefined : ordered([...sidecarExtensions.map((ext) => 'kana.' + ext), 'furigana.lrc'])
-  ])
-  return {
-    ...data,
-    translation: data.translation || trans?.lyric,
-    kana: data.kana || kana?.lyric,
-    roman: data.roman || roman?.lyric
-  }
+  return data ? complete(data, paired && data.format === 'qrc') : undefined
 }

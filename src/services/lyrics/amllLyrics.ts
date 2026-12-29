@@ -32,7 +32,7 @@ export function musicNotation(raw: string) {
 const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[\r\n\u2028\u2029]+/g, ' ') : '')
 const valid = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 2 ** 32 - 1
-type Syllable = LyricLine['words'][number] & { romanWord?: string; ruby?: { word: string }[] }
+type Syllable = LyricLine['words'][number] & { romanWord?: string; ruby?: { word: string; startTime: number; endTime: number }[] }
 
 // AMLL 使用绝对毫秒，仅重建播放器理解的字段，禁止通过 IPC 透传来源对象。
 function voice(row: LyricLine, lineOnly: boolean) {
@@ -51,7 +51,12 @@ function voice(row: LyricLine, lineOnly: boolean) {
         .map((r) => clean(r?.word))
         .join('')
         .trim()
-      if (reading) furigana.push({ start, end: text.length, reading })
+      if (reading) {
+        const pieces = part.ruby.flatMap(r => valid(r?.startTime) && valid(r.endTime) && r.endTime >= r.startTime
+          ? [{ text: clean(r.word), startTime: r.startTime / 1000, endTime: r.endTime / 1000 }] : [])
+        const timed = pieces.length && pieces.map(p => p.text).join('') === reading
+        furigana.push({ start, end: text.length, reading, ...(timed && { words: pieces }) })
+      }
     }
     if (!valid(part.startTime) || !valid(part.endTime) || part.endTime < part.startTime) continue
     const timing = { startTime: part.startTime / 1000, endTime: part.endTime / 1000 }

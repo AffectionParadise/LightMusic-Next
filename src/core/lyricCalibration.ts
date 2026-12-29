@@ -50,6 +50,9 @@ function moveTimes(from: number, to: number, start: number, end: number) {
     return {
       ...v, time: move(v.time), words: v.words.map(word),
       ...(v.endTime !== undefined && { endTime: move(v.endTime) }),
+      ...(v.furigana && { furigana: v.furigana.map(note =>
+        note.words ? { ...note, words: note.words.map(shift) } : note) }),
+      ...(v.kanaWords && { kanaWords: v.kanaWords.map(syllable) }),
       ...(v.subWords && { subWords: v.subWords.map(syllable) }),
       ...(v.romanWords && { romanWords: v.romanWords.map(syllable) }),
       ...(v.providedRomanWords && { providedRomanWords: v.providedRomanWords.map(syllable) }),
@@ -92,11 +95,28 @@ export function calibrate(state: CalibrationState, draft: CalibrationDraft, dura
     const item = words[word]
     if (!item || start < (words[word - 1]?.startTime ?? row.time) ||
         start > (words[word + 1]?.startTime ?? finish) || end > finish) throw Error('Outside line')
-    words[word] = retimed ? moveTimes(item.startTime, item.endTime, start, end).word(item) : { ...item }
+    const position = words.slice(0, word).reduce((count, w) => count + w.text.length, 0)
+    const transform = moveTimes(item.startTime, item.endTime, start, end)
+    words[word] = retimed ? transform.word(item) : { ...item }
+    // 单词校时只联动有明确文字或时间归属的注音。独立翻译及读音轨的时间保持原样。
+    if (retimed && item.text === draft.text && row.text.startsWith(item.text, position)) {
+      if (row.furigana) next.furigana = row.furigana.map(note =>
+        note.words && note.start >= position && note.end <= position + item.text.length
+          ? { ...note, words: note.words.map(transform.word) } : note)
+      const retimeKana = (parts: Word[]) => {
+        const from = parts.findIndex(w => w.startTime === item.startTime)
+        const until = parts.findIndex((w, i) => i >= from && w.endTime === item.endTime)
+        if (from < 0 || until < from) return parts
+        return parts.map((w, i) => i >= from && i <= until ? transform.word(w) : w)
+      }
+      if (row.kanaWords) next.kanaWords = retimeKana(row.kanaWords)
+      if (row.alternateTexts) next.alternateTexts = row.alternateTexts.map(t =>
+        (t.role === 'kana' || t.role === 'furigana') && t.syllables
+          ? { ...t, syllables: retimeKana(t.syllables) } : t)
+    }
     words[word].startTime = start
     words[word].endTime = end
     if (item.text !== draft.text) {
-      const position = words.slice(0, word).reduce((count, w) => count + w.text.length, 0)
       if (row.text.slice(position, position + item.text.length) !== item.text) throw Error('Ambiguous word')
       next.text = row.text.slice(0, position) + draft.text + row.text.slice(position + item.text.length)
       words[word].text = draft.text

@@ -1,0 +1,47 @@
+/* 字幕独立于画布缩放和转场，主唱、和声、译文及读音共用可见区域。 */
+.lm-captions {
+  position: fixed;
+  z-index: 2147483600;
+  inset: auto max(4vw, 12px) calc(var(--caption-inset, 0px) + clamp(14px, 3vh, 36px));
+  height: min(38vh, calc(92vh - var(--caption-inset, 0px)));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  color: #fff;
+  font-size: clamp(12px, calc(clamp(16px, min(2.45vw, 3.45vh), 38px) * var(--caption-scale)), 64px);
+  line-height: 1.36;
+  text-shadow: 0 1px 4px #0009, 0 0 14px #0006;
+}
+.lm-captions > div {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.33em 0.86em;
+  border-radius: 0.72em;
+  transform-origin: center bottom;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+.lm-captions[data-shade] > div {
+  background: rgb(12 15 23 / 63%);
+  box-shadow: inset 0 1px 0 #ffffff12;
+}
+.lm-captions [data-companion="kana"] { font-size: 0.79em; letter-spacing: 0.055em }
+.lm-captions [data-companion="romanization"] { font-size: 0.87em }
+.lm-captions [data-harmony] { font-size: 0.76em; opacity: 0.84 }
+.lm-captions [data-upcoming] { opacity: 0.7; filter: blur(0.035em) }
+.lm-captions [data-syllable] {
+  background: linear-gradient(to right, #fff var(--progress), #ffffff91 var(--progress));
+  background-clip: text;
+  color: transparent;
+}
+.lm-captions [dir="auto"]:dir(rtl) [data-syllable] {
+  background-image: linear-gradient(to left, #fff var(--progress), #ffffff91 var(--progress));
+}
+@media (forced-colors: active) {
+  .lm-captions [data-syllable] { color: CanvasText }
+}

@@ -41,7 +41,7 @@ export const interchange = ('890 aqt asc atpj ats aya bcc c cac cap caption chk 
   'srv1 srv2 srv3 json3 jsonl smil mpl mpl2 mpsub dks eaf textgrid exb cha chat tei stm rttm mid midi kar cho chordpro chopro abc musicxml mei').split(' ')
 export const bitmapFormats = ['sup', 'idx']
 export const containers = ['mkv','mka','webm','mp4','m4v','mov','3gp']
-export const readableLyrics = [...new Set(['fia', 'awlrc', ...lyricExtensions,...interchange])]
+export const readableLyrics = [...new Set(['fia', 'awlrc', ...lyricExtensions, ...interchange, 'lab'])]
 export const subtitleExtensions = [...readableLyrics,...bitmapFormats]
 export const sidecarExtensions = readableLyrics.filter(e => !['ini','dat','c','htm','html','dv','xmp','mid','midi','kar','abc'].includes(e))
 // 本地导入的曲谱和歌词扩展名不能自动成为远程下载后缀。

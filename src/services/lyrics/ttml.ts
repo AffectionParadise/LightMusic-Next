@@ -1,7 +1,8 @@
 import { load } from 'cheerio'
 import type { Cue } from './structuredLyrics'
 import { ms, cues } from './subtitleTiming'
-import { type Line, timedPart } from '../../core/lyrics'
+import { type Line, type Word, timedPart } from '../../core/lyrics'
+import { addVocalTrack, kanaLanguage } from './vocalTrack'
 
 // 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
 export function ttml(raw: string) {
@@ -47,7 +48,7 @@ export function ttml(raw: string) {
         onset &&
         /^[\d.]+(?:ms|s|f|t)$/.test(onset) &&
         clock(onset) < origin &&
-        !children.is('[ttm\\:role],[role]') &&
+        !children.filter('[begin]').first().is('[ttm\\:role],[role]') &&
         !node.attr('itunes:key')
       )
     let cursor = origin,
@@ -75,16 +76,65 @@ export function ttml(raw: string) {
     return last
   }
   resolveTimes(root, 0, 0, false)
-  const chinese = (node: typeof paragraphs) =>
-    /^zh(?:-|$)/i.test(node.attr('xml:lang') || node.parents('[xml\\:lang]').first().attr('xml:lang') || '')
-  const extra = new Map<string, Partial<Record<'sub' | 'roman', typeof paragraphs>>>()
-  $('[for]').each((_, el) => {
-    const key = $(el).attr('for')!
-    const pair = extra.get(key) ?? {}
-    const type = $(el).parents().is('transliterations,transliteration,romanizations') ? 'roman' : 'sub'
-    if (!pair[type] || chinese($(el))) pair[type] = $(el)
-    extra.set(key, pair)
+  type Track = 'sub' | 'roman' | 'kana'
+  type Note = { type: Track; language: string; node: typeof paragraphs }
+  const lang = (node: typeof paragraphs) =>
+    node.attr('xml:lang') || node.parents('[xml\\:lang]').not('tt').first().attr('xml:lang') || ''
+  function annotation(node: typeof paragraphs, role: string): Note | undefined {
+    const language = lang(node)
+    if (/kana|furigana/i.test(role)) return { type: 'kana', language, node }
+    if (/roman|translit/i.test(role)) return { type: kanaLanguage(language) ? 'kana' : 'roman', language, node }
+    if (/translat/i.test(role)) return { type: 'sub', language, node }
+  }
+  const extra = new Map<string, Note[]>()
+  $('head [for]').each((_, el) => {
+    const node = $(el)
+    const key = node.attr('for')!.replace(/^#/, '')
+    const role = node.parents().is('transliterations,transliteration,romanizations,romanization')
+      ? 'roman' : 'translation'
+    const note = annotation(node, role)!
+    const list = extra.get(key) ?? []
+    if (list.length < 64) list.push(note)
+    extra.set(key, list)
   })
+  // 按文档顺序累计未加注音的正文长度。同字反复出现时不能从句首查找第一个同字。
+  function extractRuby(node: typeof paragraphs) {
+    const annotations: { base: string; before: number; reading: string; words?: Word[] }[] = []
+    const selector = 'ruby,[tts\\:ruby="container"],[ruby="container"]'
+    if (!node.find(selector).length && !node.is(selector)) return annotations
+    let count = 0
+    function walk(parent: typeof node, depth: number) {
+      if (depth > 64) throw Error('Nested ruby')
+      if (parent.is(selector)) {
+        const words: Word[] = []
+        let reading = ''
+        for (const el of parent.find('rt,[tts\\:ruby="text"],[ruby="text"]').toArray()) {
+          const part = $(el)
+          const text = part.text().trim()
+          reading += text
+          const start = clock(part.attr('begin'))
+          const end = clock(part.attr('end'))
+          if (text && start >= 0 && end >= start)
+            words.push({ text, startTime: start / 1000, endTime: end / 1000 })
+          part.remove()
+        }
+        parent.find('rp,[tts\\:ruby="delimiter"],[ruby="delimiter"],[tts\\:ruby="textContainer"],[ruby="textContainer"]').remove()
+        const base = parent.text().replace(/\s+/g, ' ').trim()
+        if (base && /^[\p{L}\p{M} '’.-]{1,1024}$/u.test(reading)) {
+          annotations.push({ base, before: count, reading,
+            words: words.length && words.map(w => w.text).join('') === reading ? words : undefined })
+          count = 0
+        } else count += base.replace(/\s/g, '').length
+        return
+      }
+      for (const item of parent.contents().toArray()) {
+        if (item.type === 'text') count += item.data.replace(/\s/g, '').length
+        else if (item.type === 'tag') walk($(item), depth + 1)
+      }
+    }
+    walk(node, 0)
+    return annotations
+  }
   // 分别读取主唱、伴唱、翻译或注音时间轴。
   function timedText(node: typeof paragraphs, from: number, until: number, separate: boolean) {
     node.find('br,tt\\:br').replaceWith(' ')
@@ -141,49 +191,38 @@ export function ttml(raw: string) {
     const until = Number.isFinite(to) ? to : from + clock(p.attr('dur'))
     // 读取父节点文本前先提取各声部子树，p 的时间范围可能覆盖两人，包括伴唱的提前进入或拖尾。
     function part(node: typeof p, key: string, separate: boolean) {
-      const pair = { ...extra.get(key) }
-      const ruby: { base: string; reading: string }[] = []
-      node.find('ruby,[tts\\:ruby="container"],[ruby="container"]').each((_, el) => {
-        const element = $(el)
-        const reading = element.find('rt,[tts\\:ruby="text"],[ruby="text"]').remove().text().trim()
-        element.find('rp,[tts\\:ruby="delimiter"]').remove()
-        const base = element.text().trim()
-        if (base && /^[\p{L}\p{M} '’.-]+$/u.test(reading)) ruby.push({ base, reading })
+      const notes = [...(extra.get(key) ?? [])]
+      // 内嵌读音也可能有自己的 ruby 和计时。先摘出独立子树，再计算正文的字符位置。
+      node.find('[ttm\\:role],[role]').each((_, child) => {
+        const part = $(child)
+        const note = annotation(part, roleOf(part))
+        if (!note) return
+        notes.push(note)
+        part.remove()
       })
-      let kana: string | undefined
-      node.find('*').each((_, child) => {
-        const annotation = $(child)
-        const role = roleOf(annotation)
-        if (/kana|furigana/i.test(role)) kana = annotation.remove().text().trim()
-        else if (/roman|translit/i.test(role)) pair.roman = annotation.remove()
-        else if (/translat/i.test(role)) {
-          if (!pair.sub || chinese(annotation)) pair.sub = annotation
-          annotation.remove()
-        }
-      })
+      const rubies = extractRuby(node)
       const parsed = timedText(node, from, until, separate)
       if (!parsed) return
       const { voice, start, end, text } = parsed
-      if (kana) voice.kana = kana
       let cursor = 0
-      for (const { base, reading } of ruby) {
-        const start = voice.text.indexOf(base, cursor)
-        if (start < 0) continue
-        cursor = start + base.length
-        const spans = (voice.furigana ??= [])
-        spans.push({ start, end: cursor, reading })
+      for (const { base, before, reading, words } of rubies) {
+        let count = before
+        while (cursor < voice.text.length && count > 0) {
+          if (!/\s/.test(voice.text[cursor])) count--
+          cursor++
+        }
+        const at = voice.text.indexOf(base, cursor)
+        if (at < 0) continue
+        cursor = at + base.length
+        ;(voice.furigana ??= []).push({ start: at, end: cursor, reading, ...(words && { words }) })
       }
       voice.id = key
       voice.agent = agentOf(node) ?? owner
-      for (const type of ['sub', 'roman'] as const) {
-        const annotation = pair[type]
-        if (!annotation) continue
-        const track = timedText(annotation.clone(), start, end, true)?.voice
-        if (!track) continue
-        voice[type] = track.text
-        if (track.words.length) voice[type === 'sub' ? 'subWords' : 'romanWords'] = track.words
+      for (const note of notes) {
+        const track = timedText(note.node.clone(), start, end, true)?.voice
+        if (track) addVocalTrack(voice, note.type, track, note.language)
       }
-      return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman } }
+      return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman, kana: voice.kana } }
     }
     const backing: Line[] = []
     const layers = p

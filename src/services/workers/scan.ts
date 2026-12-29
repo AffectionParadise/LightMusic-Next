@@ -1,5 +1,5 @@
 import { repairTags } from '../media/tagText'
-import { fileLyrics } from '../lyrics/embeddedLyrics'
+import { fileLyricTracks } from '../lyrics/embeddedLyrics'
 import { localHlsInfo } from '../media/localHlsInfo'
 import { fileInfo, localTrackId } from '../../core/fileInfo'
 import { compileRules, excluded, readIgnore } from '../library/folderRules'
@@ -145,7 +145,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       t.duration = Number.isFinite(format.duration) ? format.duration! : 0
       if (t.duration < 1) t.containerChecked = true
       if (t.duration < cutoff) return
-      t.lyric = await fileLyrics(path,metadata)
+      Object.assign(t, await fileLyricTracks(path, metadata))
       pictures = common.picture
     } catch {
       failed++
@@ -157,7 +157,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       if(t.cover)t.coverSource='embedded'
       const folder=dirname(path),stem=basename(path,extname(path)).toLowerCase()
       const files=await sideFiles(folder)
-      const side=[...lyrics].some(ext=>files.has(stem+'.'+ext))
+      const side=files.has(stem+'_qm.qrc') || [...lyrics].some(ext=>files.has(stem+'.'+ext))
       if(t.qualityChecked)t.lyricKind=side?(t.lyric?'both':'sidecar'):t.lyric?'embedded':'none'
       if(!t.cover){
         for(const name of [stem,'cover','folder','front']){

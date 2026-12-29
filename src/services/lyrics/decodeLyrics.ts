@@ -49,6 +49,9 @@ import { awlrcTracks } from './awlrc'
 import { lrc2 } from './lrc2'
 import { lyricsNext, jsonImport } from './richImports'
 import { ttml } from './ttml'
+import { lddcAss, lddcJson } from './lddc'
+import { advancedLrc } from './advancedLrc'
+import { labLyrics } from './labLyrics'
 import { amllJson, musicNotation, musicLyrics } from './amllLyrics'
 
 const limit = 4000000
@@ -259,6 +262,11 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       /<\d+:\d\d/.test(raw))
   )
     return lrc2(raw)
+  if (ext === 'lab') return labLyrics(raw)
+  if (['alrc', 'lrc', 'txt'].includes(ext)) {
+    const advanced = advancedLrc(raw)
+    if (advanced) return advanced
+  }
   if (ext === 'edn') return karaokeEdn(raw)
   if (ext === 'toml') return cdgProject(raw)
   if (ext === 'krn' || ext === 'hum') return humdrum(raw)
@@ -273,6 +281,16 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     return doc
   }
   if (ext === 'csv' && /^word_start,word_end,line_end/.test(raw)) throw Error('Missing word list')
+  // 一行转录稿可连续写入多个“时分秒 + 空格 + 正文”。在日文卡拉 OK 百分秒识别前处理。
+  if (ext === 'txt' && /^\[\d\d:[0-5]\d:[0-5]\d\][ \t]/.test(raw) && !raw.includes('\n')) {
+    const marks = [...raw.matchAll(/(?:^|[ \t])\[(\d\d:[0-5]\d:[0-5]\d)\][ \t]+/g)]
+    if (marks.length > 1 && marks.length <= 50000) {
+      const parts = marks.map((m, i) => ({
+        start: ms(m[1]), end: NaN, text: raw.slice(m.index + m[0].length, marks[i + 1]?.index).trim()
+      }))
+      if (parts.every((part, i) => part.text && part.start > (parts[i - 1]?.start ?? -1))) return cues(parts)
+    }
+  }
   const imported = karaokeImport(raw, ext)
   if (imported) return imported
   if (ext === 'txt' && /^\[\d+:\d\d:\d\d\.\d\d\].+\[\d+:\d\d:\d\d\.\d\d\]$/m.test(raw)) {
@@ -311,7 +329,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     const data = JSON.parse(raw)
     if (ext === 'json') {
       if (Array.isArray(data?.TrackList) && Array.isArray(data?.SongTempoList)) return openSvip(data)
-      const imported = jsonImport(data, ext)
+      const imported = lddcJson(data) ?? jsonImport(data, ext)
       if (imported) return imported
     }
     if (typeof data?.lyricsfile === 'string') {
@@ -397,7 +415,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       return subtitle(raw, false)
     case 'ssa':
     case 'ass':
-      return subtitle(raw, true)
+      return lddcAss(raw) ?? subtitle(raw, true)
     case 'json':
       return jsonLyrics(raw)
     case 'lrcx': {

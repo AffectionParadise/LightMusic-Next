@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Linux 必须映射窗口表面才能采到合成帧，Wayland 客户端不得借用合成器的 X11 连接。
+set -euo pipefail
+case "$1" in
+  mac)
+    [[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]]
+    [[ "$(sysctl -in sysctl.proc_translated)" != 1 ]]
+    export FOLIA_ARCH=arm64
+    devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
+    export METAL_DEVICES="$devices"
+    ;;
+  x11|wayland)
+    if [[ "${2:-}" != session ]]; then
+      exec xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$0" "$1" session
+    fi
+    export XDG_SESSION_TYPE="$1"
+    if [[ "$1" == x11 ]]; then
+      unset WAYLAND_DISPLAY
+      openbox > "$RUNNER_TEMP/openbox.log" 2>&1 &
+      sleep 1
+    else
+      XDG_RUNTIME_DIR="$(mktemp -d)"
+      export XDG_RUNTIME_DIR WAYLAND_DISPLAY=wayland-lightmusic
+      weston --no-config --backend=x11-backend.so --use-pixman --socket="$WAYLAND_DISPLAY" \
+        --width=1536 --height=936 --idle-time=0 --log="$RUNNER_TEMP/weston.log" &
+      compositor=$!
+      trap 'kill "$compositor" 2>/dev/null || true' EXIT
+      for i in {1..80}; do
+        if [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then break; fi
+        sleep .15
+      done
+      if [[ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
+        tail -n 15 "$RUNNER_TEMP/weston.log"
+        exit 1
+      fi
+      unset DISPLAY
+      export GDK_BACKEND=wayland
+    fi
+    ;;
+  *) exit 2 ;;
+esac
+export LIGHTMUSIC_UI_DESKTOP="$1" LIGHTMUSIC_TEST_WINDOWS=visible
+node tests/e2e/folia-companions.mjs

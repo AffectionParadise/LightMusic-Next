@@ -14,7 +14,7 @@ export type LyricDocumentMeta = {
     ttml?: { timingMode?: 'Word' | 'Line'; agents?: Record<string, { id: string; name?: string; type?: string }> }
   }
 }
-export type Furigana = { start: number; end: number; reading: string }
+export type Furigana = { start: number; end: number; reading: string; words?: TimedText[] }
 export type Line = {
   wordSegments?: string[]
   furigana?: Furigana[]
@@ -25,6 +25,7 @@ export type Line = {
   sub?: string
   subWords?: Word[]
   kana?: string
+  kanaWords?: Word[]
   roman?: string
   providedRoman?: string
   providedRomanWords?: Word[]

@@ -1,4 +1,5 @@
 import type { Line } from '../../core/lyrics'
+import { addVocalTrack, kanaLanguage } from './vocalTrack'
 import { cleanText as text, objects } from './structuredLyrics'
 import {
   clock,
@@ -215,14 +216,12 @@ export function lyricsNext(raw: string) {
         last = target
         bg = 0
       }
-      if (target[track] && !/^zh\b/i.test(language)) continue
       const attached = syllables(
         body,
         Math.round(target.time * 1000),
         target.endTime == null ? undefined : Math.round(target.endTime * 1000)
       )
-      target[track] = attached.text
-      if (attached.words.length) target[track === 'sub' ? 'subWords' : 'romanWords'] = attached.words
+      addVocalTrack(target, track === 'roman' && kanaLanguage(language) ? 'kana' : track, attached, language)
       continue
     }
     const bgLine = from === 'x-bg' || (lys && /^[78]$/.test(from))
