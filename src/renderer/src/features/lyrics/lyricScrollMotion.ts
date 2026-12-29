@@ -1,3 +1,4 @@
+import type { Passage } from './lyricRun'
 import type { Band } from '../../../../core/lyricReading'
 import { rowSpring, handoffSpring, rowDelay, wideRowCurve, wideRowDelay, duetRowCurve } from '../../../../core/motion'
 import type { RegularAppearance } from '../../../../shared/regularAppearance'
@@ -8,28 +9,52 @@ const scrollEase = {
   handoff: displacement(handoffSpring), regular: displacement(rowSpring)
 }
 
-type Move = { distance: number; slope?: number }
+type Move = { distance: number; slope?: number; tail?: number }
 type Options = {
-  list: HTMLDivElement; target: number; previous: number; visible: Band
+  list: HTMLDivElement; target: number; previous: number; visible: Band & { passage?: Passage }
   look: RegularAppearance; duet: boolean; handoff: boolean; answerDelay: number
   live: boolean; age: number; interval: number
 }
 
-// 横坐标控制点取 1/3 和 2/3，曲线参数即时间。限制初始斜率，确保向目标单调收敛。
-export function glide(distance: number, speed: number, duration: number) {
+// 横坐标控制点取 1/3 和 2/3，曲线参数即时间。两端斜率之和不超过 3，确保控制点有序。
+export function glide(distance: number, speed: number, duration: number, exit = 0) {
   const slope = distance ? Math.max(0, Math.min(3, speed * duration / distance)) : 0
-  return { slope, easing: `cubic-bezier(0.33333333, ${slope / 3}, 0.66666667, 1)` }
+  const tail = distance ? Math.max(0, Math.min(3 - slope, exit * duration / distance)) : 0
+  return { slope, tail, easing: `cubic-bezier(0.33333333, ${slope / 3}, 0.66666667, ${1 - tail / 3})` }
 }
 
-export function glideSpeed(distance: number, slope: number, duration: number, elapsed: number) {
+export function glideSpeed(distance: number, slope: number, duration: number, elapsed: number, tail = 0) {
   if (elapsed >= duration || elapsed < 0) return 0
   const t = elapsed / duration
-  return distance * (1 - t) * (slope + (6 - 3 * slope) * t) / duration
+  const v = slope * (1 - t) ** 2 + 2 * (3 - slope - tail) * (1 - t) * t + tail * t ** 2
+  return distance * v / duration
 }
 
 export function lyricScrollMotion() {
   const running = new Map<Animation, Move>()
+  let exit: { row: number; at: number; speed: number; pausedAt?: number } | undefined
+  function flowing(row: number) {
+    return exit?.row === row + 1
+  }
+  // 暂停回执可能刚好越过下一句。只接续即将到达的相邻行，定位和切歌会清空记录。
+  function arriving(row: number) {
+    return exit?.row === row && (exit.pausedAt === undefined || Number(document.timeline.currentTime) - exit.pausedAt < 80)
+  }
+  function pause(paused: boolean) {
+    if (!exit || paused === (exit.pausedAt !== undefined)) return
+    const now = Number(document.timeline.currentTime)
+    if (paused) exit.pausedAt = now
+    else {
+      exit.at += now - (exit.pausedAt ?? now)
+      exit.pausedAt = undefined
+    }
+    for (const animation of running.keys()) {
+      if (paused) animation.pause()
+      else animation.play()
+    }
+  }
   function stop() {
+    exit = undefined
     for (const animation of running.keys()) animation.cancel()
     running.clear()
   }
@@ -39,27 +64,43 @@ export function lyricScrollMotion() {
     const delta = scroll - previous
     const rest = new Map<Element, { distance: number; speed: number }>()
     // 相邻行的起步延迟不同。必须分别接续，套用主唱行的进度会让已移开的上行瞬间倒退。
-    for (const [animation, { distance, slope }] of running) {
+    for (const [animation, { distance, slope, tail }] of running) {
       const effect = animation.effect as KeyframeEffect
       if (!effect.target) continue
       const timing = effect.getComputedTiming()
       if (timing.progress == null) continue
       rest.set(effect.target, {
         distance: distance * (1 - timing.progress),
-        speed: slope === undefined ? 0 : glideSpeed(distance, slope, Number(timing.duration), Number(animation.currentTime))
+        speed: slope === undefined ? 0 :
+          glideSpeed(distance, slope, Number(timing.duration), Number(animation.currentTime), tail)
       })
     }
+    // 极矮阅读区不够保留移动余量时，允许最后一帧的速度短暂跨过动画结束点。
+    const now = Number(document.timeline.currentTime)
+    const late = exit?.row === target && now >= exit.at && now - exit.at < 40 ? exit.speed : 0
     stop()
 
     // 下一句会在本次换行结束前进入时，整列同速推进。末句继承上一段速度再减速停靠。
     const normal = !duet && !handoff
     const short = normal && interval > 0 && interval < look.duration
-    const dense = short || (normal && !!rest.get(list.children[target])?.speed)
-    const duration = duet ? look.duetDuration : short ? Math.min(look.duration, interval * 1.6) : look.duration
+    const carry = rest.get(list.children[target])
+    const incoming = carry?.speed ?? late
+    const dense = short || (normal && !!incoming)
+    const passage = short ? visible.passage : undefined
+    let duration = duet ? look.duetDuration : look.duration
+    if (passage) {
+      duration = Math.min(duration, passage.duration)
+      exit = { row: target + 1, at: now + duration, speed: passage.speed }
+    } else if (short) duration = Math.min(duration, interval * 1.6)
+    else if (normal && incoming) {
+      // 以当前速度匀减速停靠，避免短句结束后拖着很小的余量缓慢爬行。
+      const brake = 2 * (delta + (carry?.distance ?? 0)) / incoming
+      if (brake > 0) duration = Math.min(duration, brake)
+    }
     const easing = duet ? scrollEase.duet : look.smooth ? scrollEase.wide :
       handoff ? scrollEase.handoff : scrollEase.regular
     if (dense || rest.size) age = 0
-    const start = live ? (age ? performance.now() - age : document.timeline.currentTime) : null
+    const start = live || dense ? (age ? performance.now() - age : document.timeline.currentTime) : null
     // 只约束当前发声区域，避免窄窗口中的高亮字在入场时被裁掉。
     const lower = Math.min(0, scroll - visible.top + 2)
     const upper = Math.max(0, scroll + list.clientHeight - visible.bottom - 2)
@@ -82,7 +123,7 @@ export function lyricScrollMotion() {
       const delay = duet ? answerDelay : handoff || dense ? 0 :
         (look.smooth ? wideRowDelay(rank) / 15 : rowDelay(rank) / 48) * look.stagger
       if (age >= duration + delay) continue
-      const curve = dense ? glide(distance, inherited?.speed ?? 0, duration) : undefined
+      const curve = dense ? glide(distance, inherited?.speed ?? late, duration, passage?.speed) : undefined
       const key = distance + '/' + (curve?.slope ?? '')
       let template = templates.get(key)
       if (!template) {
@@ -96,9 +137,9 @@ export function lyricScrollMotion() {
       const animation = new Animation(effect, document.timeline)
       if (start == null) animation.play()
       else animation.startTime = start
-      running.set(animation, { distance, slope: curve?.slope })
+      running.set(animation, { distance, slope: curve?.slope, tail: curve?.tail })
       animation.onfinish = () => running.delete(animation)
     }
   }
-  return { move, stop }
+  return { move, stop, flowing, arriving, pause }
 }

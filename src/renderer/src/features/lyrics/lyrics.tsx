@@ -23,6 +23,7 @@ import { CornerDownLeft } from 'lucide-react'
 import { active, timestamp } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
 import { media } from '../../audio/audio'
+import { lyricRun } from './lyricRun'
 import { lyricScrollMotion } from './lyricScrollMotion'
 import { Choice, PopupMenu } from '../../ui/Popups'
 import { useMotion } from './useVocalFrame'
@@ -92,6 +93,12 @@ export function Lyrics({
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
   const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio)
+  // 整段的间距提示与滚动共用同一份判定，逐字推进时不重新测算。
+  const runs = useMemo(
+    () => regular && !reduce && look.duration
+      ? s.lines.map((_, i) => lyricRun(s.lines, i, look.duration, s.prefs.speed)) : [],
+    [regular, reduce, look.duration, s.lines, s.prefs.speed]
+  )
   // 逐词扫光仅更新活动声部，跨越声部边界才刷新列表、菜单和滚动效果。
   const timeline = useMemo(() => vocalTimeline(s.lines), [s.lines])
   const position = useSyncExternalStore(clock.subscribe, () => timeline.position(clock.read()))
@@ -230,20 +237,27 @@ export function Lyrics({
     const last = (el.children[Math.max(target, tailIndex)] as HTMLElement | undefined) ?? row
     // 和声的起止不一定与主唱重合，位置和尺寸监听都要覆盖仍在发声的乐句。
     const rows = [...new Set([row, ...Array.from(frame.groups, i => el.children[i] as HTMLElement), last])]
-    const center = () => positionLyrics(el, row, last, rows, look)
     const duet = row.hasAttribute('data-singer')
     const duration = duet ? look.duetDuration : look.duration
-    const jump = changed || index < previousLead || (!s.playing && index !== previousLead) || (preview && !studio)
+    const settling = !s.playing && index === previousLead + 1 && springs.arriving(index) && prior?.offset === s.prefs.offset
+    const jump = changed || index < previousLead || (!s.playing && index !== previousLead && !settling) ||
+      (preview && !studio)
     // 媒体跳转可能早于 React 收到新快照结束。该次提交也禁用过渡，新挂载列表没有可过渡的旧状态。
     const mark = !fresh && jump && !el.hasAttribute('data-seeking') && !el.hasAttribute('data-scrubbing')
     if (mark) el.dataset.seeking = 'true'
     const previous = el.scrollTop
     const wasStacked = el.hasAttribute('data-vocal-stack')
+    const seeking = !!el.dataset.seeking || (!preview && media.seeking)
+    const waiting = s.lines[index]?.kind === 'instrumental'
+    const follow = !jump && !seeking && !reflowing && (playing || springs.flowing(target))
+    const run = (waiting || follow) && !duet && !handoff && target === index && rows.length === 1
+      ? runs[target] : undefined
+    const center = () => positionLyrics(el, row, last, rows, look, run)
     const visible = center()
     const scroll = el.scrollTop
     const delta = scroll - previous
     // 上方读取滚动位置已解析新样式，仅终止本次跳转触发的过渡，避免为了关闭动画再次计算所有屏外行。
-    if (mark || el.dataset.seeking || (!preview && media.seeking)) {
+    if (mark || seeking) {
       settleFocus(el)
       pendingFocus.current = false
     }
@@ -253,13 +267,15 @@ export function Lyrics({
       reflowing ||
       reduce ||
       !duration ||
-      (studio && !s.playing) || (!preview && media.seeking) ||
-      el.dataset.seeking ||
+      (studio && !s.playing && !run && !settling) ||
+      seeking ||
       el.hasAttribute('data-covered') ||
       wasStacked || el.hasAttribute('data-vocal-stack') ||
       Math.abs(delta) > el.clientHeight
     ) {
       stop()
+    } else if (run && Math.abs(delta) < 1) {
+      springs.pause(!playing)
     } else if (Math.abs(delta) >= 1 && visible) {
       const live = regular && s.playing && !preview && !media.paused
       const age = live && !handoff && prior?.offset === s.prefs.offset && prior.anchor + 1 === index
@@ -268,7 +284,7 @@ export function Lyrics({
       springs.move({
         list: el, target, previous, visible, look, duet, handoff, live, age,
         answerDelay: previousLead === index - 1 ? answerDelay : 0,
-        interval: (nextTime - s.lines[target].time) * 1000 / s.prefs.speed
+        interval: settling ? Infinity : Math.round((nextTime - s.lines[target].time) * 1000) / s.prefs.speed
       })
     }
     const reflow = () => {
@@ -298,6 +314,8 @@ export function Lyrics({
     lastLead,
     tailIndex,
     s.playing,
+    playing,
+    runs,
     reduce,
     preview,
     typeface,
@@ -470,7 +488,8 @@ export function Lyrics({
         <LyricClock.Provider value={clock}>
           <Appearance.Provider value={look}>
             <ReaderMetrics.Provider value={metrics}>
-              <LyricRows s={s} frame={frame} total={total} en={en} studio={studio} setReading={setReading} reduce={reduce} />
+              <LyricRows s={s} frame={frame} runs={runs} total={total} en={en} studio={studio}
+                setReading={setReading} reduce={reduce} />
             </ReaderMetrics.Provider>
           </Appearance.Provider>
         </LyricClock.Provider>

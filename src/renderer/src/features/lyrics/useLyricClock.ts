@@ -55,10 +55,16 @@ function bindPlayer(source?: PlayingClock) {
 export function usePlaybackClock(time: number, playing: boolean, session: number, offset: number, studio: boolean) {
   const clock = useMemo(readerClock, [session, playing])
   const snapshot = useRef(time)
+  const pausedSession = useRef<number | undefined>(undefined)
   useLayoutEffect(() => {
+    // 恢复后重新建立输出延迟，第一批采样不能把已停住的行推回上一句。主动定位会另设下界。
+    if (playing && !studio) {
+      if (pausedSession.current === session && !media.seeking) clock.reset(time)
+      clock.commit(time)
+    }
+    pausedSession.current = playing ? undefined : session
     snapshot.current = time
-    if (playing && !studio) clock.commit(time)
-  }, [clock, time, playing, studio])
+  }, [clock, time, playing, studio, session])
   const source = useSyncExternalStore(watchPlayer, () =>
     studio && playing && primary?.session === session ? primary : undefined)
   useLayoutEffect(() => {

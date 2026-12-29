@@ -3,6 +3,10 @@
 
 /* 矮阅读区里让密集的片头署名至少能同时显示两行，保留演唱乐句的字号。 */
 @container (max-height: 240px) {
+  /* 两行放不下时先让出两行之间的空白，不改变演唱字号和行高。整段同时应用，避免逐行切换撑开布局。 */
+  .words[data-regular-reader] .lyric-scroll .line[data-rapid]:not([data-credit], [data-wait]) {
+    padding-block: min(calc(.38em * var(--lr-spacing, 1)), max(.08em, 50cqh - 1lh - .2em));
+  }
   .words[data-regular-reader] .lyric-scroll .line[data-credit] {
     font-size: min(calc(var(--size) * 1.2), max(16px, 12.5cqh));
     padding-block: min(calc(.38em * var(--lr-spacing, 1)), 2.4cqh);

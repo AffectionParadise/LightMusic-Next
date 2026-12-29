@@ -13,6 +13,7 @@ import { timestamp, type State } from '../../../../shared/model'
 import { api } from '../../audio/audio'
 import { rubyText } from './RubyText'
 import { type VocalFrame } from '../../../../core/vocals'
+import type { LyricRun } from './lyricRun'
 import { useLyricFont } from './useLyricFont'
 import { TextLine, WaitingDots } from './TextLine'
 
@@ -37,6 +38,7 @@ export function voiceAt(row: HTMLElement, line: Line, target: EventTarget | null
 export const LyricRows = memo(function LyricRows({
   s,
   frame,
+  runs,
   total,
   en,
   studio,
@@ -45,6 +47,7 @@ export const LyricRows = memo(function LyricRows({
 }: {
   s: State
   frame: VocalFrame
+  runs: (LyricRun | undefined)[]
   studio: boolean
   total: number
   en: boolean
@@ -64,6 +67,7 @@ export const LyricRows = memo(function LyricRows({
       i={i}
       lines={s.lines}
       credit={i < credits}
+      rapid={!!(runs[i] || runs[i - 1])}
       prefs={s.prefs}
       session={s.session}
       total={total}
@@ -81,10 +85,12 @@ export const LyricRows = memo(function LyricRows({
 })
 
 const LyricRow = memo(function LyricRow({
-  i, lines, credit, prefs: p, session, total, typeface, en, studio, reduce, setReading, voices, current, answering, distance
+  i, lines, credit, rapid, prefs: p, session, total, typeface, en, studio, reduce, setReading,
+  voices, current, answering, distance
 }: Pick<State, 'lines' | 'prefs' | 'session'> & {
   i: number
   credit: boolean
+  rapid: boolean
   total: number
   typeface: string
   en: boolean
@@ -193,6 +199,7 @@ const LyricRow = memo(function LyricRow({
     <div
       data-index={i}
       data-credit={credit || undefined}
+      data-rapid={rapid || undefined}
       data-singer={l.singer}
       data-answering={l.singer && answering || undefined}
       data-wait={l.kind === 'instrumental' || undefined}

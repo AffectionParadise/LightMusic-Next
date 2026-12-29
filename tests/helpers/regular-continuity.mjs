@@ -5,6 +5,7 @@ function followFrames(checkDirection = false) {
   const positions = new Map()
   // 仅看当前行会漏掉前后行的反弹。逐帧比较同一节点在视口中的位置，排除换行时的节点更替。
   function motion(list, current) {
+    const now = Number(document.timeline.currentTime)
     const view = list.getBoundingClientRect()
     const index = Number(current.dataset.index)
     for (let i = Math.max(0, index - 3); i <= Math.min(list.children.length - 1, index + 3); i++) {
@@ -14,18 +15,31 @@ function followFrames(checkDirection = false) {
       const prior = positions.get(row)
       if (prior !== undefined && rect.bottom > view.top && rect.top < view.bottom) {
         result.compared++
-        result.backward = Math.max(result.backward, top - prior)
+        result.backward = Math.max(result.backward, top - prior.top)
+        // 样本每 160 毫秒前进一行。扣除两帧间可正常移动的距离，识别防裁切造成的瞬移。
+        if (i === index && index === prior.index + 1) {
+          result.changes++
+          const excess = (prior.top - top) / rect.height - 2 * (now - prior.now) / 160
+          result.jump = Math.max(result.jump, excess)
+        }
       }
-      positions.set(row, top)
+      positions.set(row, { top, now, index })
     }
   }
   const rows = new Set()
-  const result = { checked: 0, mismatched: 0, words: 0, drift: 0, clipped: 0, animations: 0, backward: 0, compared: 0 }
+  let lastAnchor = -1
+  const result = { checked: 0, mismatched: 0, words: 0, drift: 0, clipped: 0, animations: 0,
+    backward: 0, compared: 0, jump: 0, changes: 0, reversals: 0 }
   let id
   function sample() {
     const [page, preview] = ['.playpage', '.fx-screen'].map(name => document.querySelector(name + ' .lyric-scroll'))
     const a = page?.querySelector('.line[aria-current]')
     const b = preview?.querySelector('.line[aria-current]')
+    if (a && checkDirection) {
+      const anchor = Number(a.dataset.index)
+      if (anchor < lastAnchor) result.reversals++
+      lastAnchor = anchor
+    }
     if (a && b) {
       if (checkDirection) {
         motion(page, a)
@@ -163,6 +177,19 @@ export async function verifyContinuity({ w, app, ids, play, send, seek, open, cl
   assert.ok(dense.rows >= 4 && dense.words > 0 && !dense.mismatched && !dense.drift &&
     !dense.clipped && dense.animations === 1, JSON.stringify(dense))
   assert.ok(dense.compared > 0 && dense.backward <= 2, JSON.stringify(dense))
+  assert.ok(dense.changes >= 4 && dense.jump < 0.25, JSON.stringify(dense))
+  // 暂停可恰逢换行。首个恢复采样重新计算输出延迟，不能短暂退回前一句。
+  await send({ type: 'toggle' })
+  await waitForLyrics(s => !s.playing)
+  const current = w.locator('.playpage .lyric-scroll [aria-current]')
+  const paused = Number(await current.getAttribute('data-index'))
+  await w.evaluate(followFrames, true)
+  await send({ type: 'toggle' })
+  await waitForLyrics(s => s.playing)
+  await w.waitForFunction(i =>
+    Number(document.querySelector('.playpage .lyric-scroll [aria-current]')?.dataset.index) >= i + 2, paused)
+  const resumed = await w.evaluate(() => window.finishRegularCheck())
+  assert.equal(resumed.reversals, 0, JSON.stringify(resumed))
   console.log('PASS scrub, cancellation, switch, pause, rejoin, anchor and dense captions',
-    JSON.stringify({ seeks, edits, dense }))
+    JSON.stringify({ seeks, edits, dense, resumed }))
 }

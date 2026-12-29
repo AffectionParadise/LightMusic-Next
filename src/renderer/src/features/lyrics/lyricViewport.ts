@@ -1,3 +1,4 @@
+import { runWaypoint, type LyricRun } from './lyricRun'
 import { regularDefaults } from '../../../../shared/regularAppearance'
 import { fitVocalBands, lyricPosition, vocalWindows, type Band } from '../../../../core/lyricReading'
 
@@ -83,7 +84,7 @@ function arrangeVoices(list: HTMLElement, voices: HTMLElement[], bands: ReturnTy
 }
 
 export function positionLyrics(
-  list: HTMLElement, row: HTMLElement, last: HTMLElement, rows: HTMLElement[], look = regularDefaults
+  list: HTMLElement, row: HTMLElement, last: HTMLElement, rows: HTMLElement[], look = regularDefaults, run?: LyricRun
 ) {
   const height = list.clientHeight
   if (!height) return
@@ -107,16 +108,27 @@ export function positionLyrics(
   const room = Math.max(0, height - (region.bottom - region.top))
   const upper = Math.min(room * 0.9, clearance)
   const visible = { top: region.top - upper, bottom: region.bottom }
-  const { scroll, fade } = lyricPosition(height, preferred, visible, visible, margin)
+  const next = run && region.complete ? row.nextElementSibling : null
+  const lead = next?.querySelector<HTMLElement>(':scope > [data-voice="lead"]')
+  const waypoint = run && next instanceof HTMLElement && lead && !next.hasAttribute('data-singer')
+    ? runWaypoint(run, next.offsetTop + next.offsetHeight / 2 - middle, height, preferred, visible, band(lead, list))
+    : undefined
+  const { scroll, fade } = waypoint
+    ? {
+        scroll: waypoint.goal,
+        fade: Math.max(0, Math.min(visible.top - waypoint.goal, height + waypoint.goal - waypoint.nextBottom) - 8)
+      }
+    : lyricPosition(height, preferred, visible, visible, margin)
   const tight = region.bottom - region.top > height * 0.5 ||
-    visible.top - scroll < height * look.fadeTop / 100 || visible.bottom - scroll > height * (1 - look.fadeBottom / 100)
+    visible.top - scroll < height * look.fadeTop / 100 ||
+    (waypoint?.nextBottom ?? visible.bottom) - scroll > height * (1 - look.fadeBottom / 100)
   list.toggleAttribute('data-tight', tight)
   if (tight) list.style.setProperty('--lyric-fade', fade + 'px')
   else list.style.removeProperty('--lyric-fade')
   list.scrollTop = scroll
   if (voices.length > 1 || bands[0].wrapped || list.hasAttribute('data-vocal-stack'))
     arrangeVoices(list, voices, bands, clearance)
-  return visible
+  return { ...visible, passage: waypoint?.passage }
 }
 
 // 方向键仅在阅读器内导航，跳过隐藏占位和重复时间戳按钮。
