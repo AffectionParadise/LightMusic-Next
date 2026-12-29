@@ -63,7 +63,7 @@
 }
 /* 章节筛选框按条数出现，不能让已显示的开关和操作随之横移。 */
 .playback-tools .tool-body > :is(.tool-section, .caption-edit) {
-  padding-inline-end: var(--return-inline, 28px);
+  padding-inline-end: min(var(--return-inline, 28px), 28px);
 }
 .playback-tools h3,
 .playback-tools summary {

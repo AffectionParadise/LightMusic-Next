@@ -339,7 +339,7 @@ export function EffectStudio(props: Props) {
               aria-label={cn('回到参数顶部', 'Back to top of controls')}
               data-tip={cn('回到参数顶部', 'Back to top of controls')}
               onClick={() => channel.current?.postMessage({ returnToTop: true })}>
-              <Icon name="backToTop" size={17} />
+              <Icon name="backToTop" size={20} />
             </button>
           </div>
           <iframe

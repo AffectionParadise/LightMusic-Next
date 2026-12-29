@@ -28,8 +28,11 @@
 :is(.settings .pref-page, .background > .dialog .body) {
   --return-layout: form;
 }
+.settings .pref-page + .list-return {
+  --return-inset: 2px !important;
+}
 :is(.settings .pref-page > section, .background > .dialog .body) > .pref-card:not(:has(.about-music)) {
-  padding-inline-end: var(--return-inline, 28px);
+  padding-inline-end: min(var(--return-inline, 28px), 28px);
 }
 .pref-card:has(.about-music) {
   background: transparent;

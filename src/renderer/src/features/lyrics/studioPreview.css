@@ -81,8 +81,9 @@
   color: var(--muted);
 }
 .fx-finder > .fx-return {
-  min-width: 32px;
-  width: 32px;
+  min-width: 40px;
+  width: 40px;
+  height: 40px;
   padding: 0;
 }
 .fx-finder > .fx-return:disabled {
