@@ -4,15 +4,10 @@ import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
 import {
-  ArrowRight,
   BookMarked,
-  CheckCheck,
   CircleCheck,
-  CloudOff,
-  FileInput,
   Folder,
   User,
-  GitMerge,
   House,
   LockKeyhole,
   MonitorSpeaker,
@@ -22,28 +17,20 @@ import {
   Search,
   SearchX,
   Server,
-  ShieldCheck,
   Unplug
 } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
-import { Icon, type IconName } from '../../ui/Controls'
+import { Icon } from '../../ui/Controls'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { FormInput } from '../../ui/Inputs'
-import { homeNames, homeProtocols, needsUsername, supportsRemote, remoteKeys, previewPageSize, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
-import { timestamp } from '../../../../shared/model'
+import { homeNames, homeProtocols, needsUsername, supportsRemote, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
+import { HomeProgress } from './HomeProgress'
+import { HomeDevices } from './HomeDevices'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
-
-const stamp = (seconds?: number) => (seconds == null ? '—' : timestamp(seconds))
-const remoteActions = {
-  PreviousTrack: ['previous', '上一首', 'Previous'],
-  PlayPause: ['playPause', '播放或暂停', 'Play / pause'],
-  NextTrack: ['next', '下一首', 'Next'],
-  Stop: ['stopPlayback', '停止', 'Stop']
-} satisfies Record<(typeof remoteKeys)[number], [IconName, string, string]>
 
 // 仅说明和地址字段改变高度，凭据、记住开关及提交按钮始终处于常规布局流。
 function ConnectionSection({ children }: { children: ReactNode }) {
@@ -93,10 +80,6 @@ export function HomePanel({ s, en, open, send }: Shared) {
   useBrowsePosition(tracks, tab === 0 && h?.items.length ? 'home.' + host + '.' + viewId(h.query) : '')
   const task = useMediaTask(en, h?.busy)
   if (!h) return null
-  const page = h.previewPage ?? 0
-  const total = h.previewTotal ?? h.preview?.length ?? 0
-  const mergeLabel = h.importReport?.folia
-    ? cn('合并笔记', 'Merge notes') : cn('采用进度并合并书签', 'Apply and merge')
   const act = (
     action: HomeCommand['action'],
     opts: Omit<HomeCommand, 'type' | 'action'> = {},
@@ -449,219 +432,19 @@ export function HomePanel({ s, en, open, send }: Shared) {
           </ListViewport>
         </div>
       )}
-      {tab === 1 && (!h.host || !remote) && (
-        <MediaEmpty icon={CloudOff} title={h.host ? cn('当前媒体库不支持遥控', 'Remote control unavailable') : cn('尚未连接服务器', 'Server disconnected')}>
-          <p>
-            {cn(
-              '连接 Jellyfin 或 Emby 后，即可遥控当前账户下的设备。',
-              'Connect to Jellyfin or Emby to control your devices.'
-            )}
-          </p>
-          <button className="hub-action strong" onClick={() => choose(0)}>
-            <Plug />
-            {h.host ? cn('返回曲库', 'Back to library') : cn('前往连接', 'Go to connection')}
-          </button>
-        </MediaEmpty>
+      {tab === 1 && (
+        <HomeDevices
+          en={en}
+          h={h}
+          enabled={remote}
+          busy={task.busy}
+          error={task.error}
+          back={() => choose(0)}
+          refresh={refresh}
+          control={(value, key) => void act('remote', { value, key })}
+        />
       )}
-      {tab === 1 && h.host && remote && (
-        <ListViewport en={en} className="hub-page scroll">
-          <div className="hub-bar">
-            <div className="hub-copy">
-              <h3>{cn('我的设备', 'My devices')}</h3>
-              <p>
-                {cn(
-                  '仅显示本人可遥控的设备。操作会直接改变对应设备的播放。',
-                  'Controls affect playback on the selected device on your account.'
-                )}
-              </p>
-            </div>
-            <button className="hub-action" disabled={task.busy} onClick={() => void refresh()}>
-              <Icon name="refreshDevices" />
-              {cn('刷新设备', 'Refresh devices')}
-            </button>
-          </div>
-          {!h.sessions.length && !task.busy && !task.error && (
-            <MediaEmpty icon={MonitorSpeaker} title={cn('暂无可遥控的设备', 'No controllable devices')}>
-              <p>
-                {cn(
-                  '在其他设备上打开对应客户端，然后刷新设备。',
-                  'Open the matching client on another device, then refresh.'
-                )}
-              </p>
-            </MediaEmpty>
-          )}
-          {h.sessions.map((device) => (
-            <div className="hub-device" key={device.id} role="group" aria-label={device.device}
-              {...menu.bind('device:' + device.id)}>
-              {menu.render('device:' + device.id, device.device, () => remoteKeys.map((key) => {
-                const [icon, zh, english] = remoteActions[key]
-                return <Choice key={key} icon={icon} disabled={task.busy}
-                  click={() => void act('remote', { value: device.id, key })}>{cn(zh, english)}</Choice>
-              }))}
-              <div className="hub-bar">
-                <span className="hub-badge">
-                  <MonitorSpeaker />
-                </span>
-                <div className="hub-copy">
-                  <b>{device.device}</b>
-                  <p>{device.title || cn('当前没有播放内容', 'Nothing playing')}</p>
-                </div>
-              </div>
-              <div className="hub-buttons">
-                {remoteKeys.map((key) => {
-                  const [icon, zh, english] = remoteActions[key]
-                  return (
-                    <button
-                      disabled={task.busy}
-                      key={key}
-                      className={'hub-action' + (key === 'PlayPause' ? ' strong' : '')}
-                      onClick={() => void act('remote', { value: device.id, key })}
-                    >
-                      <Icon name={icon} size={16} />
-                      {cn(zh, english)}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </ListViewport>
-      )}
-      {tab === 2 && (
-        <ListViewport en={en} className="hub-page scroll">
-          <h3>{cn('跨设备传递进度', 'Transfer listening progress')}</h3>
-          <p>
-            {cn(
-              '在原设备导出文件，带到另一台设备预览，再逐首合并。无需连接服务器。',
-              'Export a file on one device, then preview and merge each track on another. No server connection needed.'
-            )}
-          </p>
-          <div className="hub-transfer">
-            <button
-              aria-label={cn('导出进度', 'Export progress')}
-              disabled={task.busy}
-              onClick={() => void act('export')}
-            >
-              <Icon name="syncExport" />
-              <b>{cn('导出进度', 'Export progress')}</b>
-              <span>
-                {cn(
-                  '将播放进度和书签文字保存为文件，请妥善保管。',
-                  'Save progress and bookmark text to a file. Keep it private.'
-                )}
-              </span>
-            </button>
-            <button
-              aria-label={cn('预览导入', 'Preview import')}
-              disabled={task.busy}
-              onClick={() => void act('preview')}
-            >
-              <FileInput />
-              <b>{cn('预览导入', 'Preview import')}</b>
-              <span>
-                {cn(
-                  '轻音进度、Folia 时刻或音乐笔记 v1/v2。JSON 最多 4 MiB、20,000 首。仅合并能在曲库中唯一匹配的歌曲。',
-                  'LightMusic progress, Folia moments or music-notes v1/v2. JSON up to 4 MiB and 20,000 songs. Only unique library matches can be merged.'
-                )}
-              </span>
-            </button>
-          </div>
-          <div className="hub-bar">
-            <p className="hub-copy">{cn(
-              'Folia 文件含曲名、来源编号或文件夹名、文件名及书签，不含播放进度。无法匹配的歌曲会跳过。',
-              'Folia files include titles, provider IDs or folder and file names, and bookmarks. Progress and unsupported songs are omitted.'
-            )}</p>
-            <button className="hub-action" disabled={task.busy} onClick={() => void act('exportFolia')}>
-              {cn('导出 Folia 时刻', 'Export Folia moments')}
-            </button>
-          </div>
-          {h.exportedNotes && <p className="hub-help" role="status">
-            {cn('已导出歌曲', 'Songs exported')} · {h.exportedNotes.count}
-            {' · '}{cn('跳过', 'Skipped')} · {h.exportedNotes.skipped}
-          </p>}
-          {h.preview && (
-            <>
-              <div className="hub-bar">
-                <b className="hub-copy">
-                  {cn('待合并', 'Pending')} · {total}
-                </b>
-                {h.importReport?.folia && total > 1 && (
-                  <button className="hub-action" disabled={task.busy} onClick={() => void act('mergeNotes')}>
-                    {cn('合并全部笔记', 'Merge all notes')} · {total}
-                  </button>
-                )}
-                <button
-                  className="hub-action quiet"
-                  disabled={task.busy}
-                  onClick={() => void act('dismiss')}
-                >
-                  <Icon name="close" />
-                  {cn('关闭预览', 'Dismiss')}
-                </button>
-              </div>
-              {h.importReport?.folia && <p className="hub-help">
-                {cn('保留标签、普通评论和精确秒数，不改变进度。每首最多 32 个标签和 1,000 条评论。', 'Tags, untimed comments and exact seconds are kept. Progress stays unchanged. Up to 32 tags and 1,000 comments per song.')}
-              </p>}
-              {!!h.importReport?.unmatched && <div className="hub-copy">
-                <b>{cn('未匹配或有歧义', 'Unmatched or ambiguous')} · {h.importReport.unmatched}</b>
-                <p>{h.importReport.names.join(' · ')}{h.importReport.unmatched > h.importReport.names.length && ' …'}</p>
-              </div>}
-              {!!h.importReport?.skipped && <p className="hub-help">
-                {cn('无效、超出时长或超过书签上限，已跳过', 'Skipped invalid, out-of-range or excess bookmarks')} · {h.importReport.skipped}
-              </p>}
-              {!h.preview.length && (
-                <MediaEmpty icon={CheckCheck} title={cn('没有待合并的差异', 'No pending changes')} />
-              )}
-              {total > previewPageSize && (
-                <div className="hub-bar">
-                  <button className="hub-action quiet" disabled={task.busy || !page}
-                    onClick={() => void act('previewPage', { page: page - 1 })}>{cn('上一页', 'Previous page')}</button>
-                  <span role="status">{page + 1} / {Math.ceil(total / previewPageSize)}</span>
-                  <button className="hub-action quiet" disabled={task.busy || (page + 1) * previewPageSize >= total}
-                    onClick={() => void act('previewPage', { page: page + 1 })}>{cn('下一页', 'Next page')}</button>
-                </div>
-              )}
-              {h.preview.map((item) => (
-                <div className="hub-entry" key={item.key} {...menu.bind('progress:' + item.key)}>
-                  {menu.render('progress:' + item.key, item.title, () => (
-                    <button role="menuitem" disabled={task.busy} onClick={() => void act('merge', { value: item.key })}>
-                      <GitMerge />
-                      {mergeLabel}
-                    </button>
-                  ))}
-                  <div className="hub-copy">
-                    <b>{item.title}</b>
-                    <p>
-                      {h.importReport?.folia ? <>
-                        {cn('标签', 'Tags')} +{item.tags} · {cn('评论', 'Comments')} +{item.comments}
-                      </> : <>
-                        {cn('进度', 'Progress')} {stamp(item.current)} <ArrowRight size={14} />{' '}
-                        {stamp(item.position)}
-                        {' · '}
-                        {cn('书签', 'Bookmarks')} {item.localMarks} <ArrowRight size={14} /> {item.marks}
-                      </>}
-                    </p>
-                  </div>
-                  <button
-                    className="hub-action"
-                    disabled={task.busy}
-                    onClick={() => void act('merge', { value: item.key })}
-                  >
-                    <GitMerge />
-                    {mergeLabel}
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {!h.preview && (
-            <p className="hub-help">
-              <ShieldCheck size={16} />
-              {cn('确认合并前，本地进度和书签不会改变。', 'Nothing changes until you confirm a merge.')}
-            </p>
-          )}
-        </ListViewport>
-      )}
+      {tab === 2 && <HomeProgress en={en} h={h} busy={task.busy} act={act} />}
     </MediaDialog>
   )
 }

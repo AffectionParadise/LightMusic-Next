@@ -1,7 +1,6 @@
 import { useMemberCooldown } from './useMemberCooldown'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { entityKey, type Track } from '../../../../shared/model'
-import { sourceName } from '../../../../shared/catalogue'
 import { accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
@@ -12,22 +11,17 @@ import type {
   PersonalItem,
   SyncPreview
 } from '../../../../shared/sourceAccounts'
-import { askUser } from '../../ui/DecisionDialog'
+import { useAccountCloud } from './useAccountCloud'
 import { appendPage, replaceKeys, type Loaded } from './pages'
-import { accountError, requestAccount, currentSession } from './session'
+import { accountError } from './session'
+import { useAccountRequests } from './useAccountRequests'
+import { useAccountPaging, type Page } from './useAccountPaging'
 import { sectionOf, type Section } from './sections'
 import { useAccountSelection } from './useAccountSelection'
 import { useAccountScroll, type AccountScroll } from './useAccountScroll'
-import { useAccountFocus, type AccountLocation } from './useAccountFocus'
+import type { AccountLocation } from './useAccountFocus'
+import { useAccountNavigation, useAccountKeys } from './useAccountNavigation'
 
-type Page = {
-  feed: PersonalFeed
-  page: number
-  list?: string
-  variant?: string
-  variants?: Loaded['variants']
-}
-type Pending = 'foreground' | 'append' | false
 type Snapshot = {
   route: Page
   data: Loaded
@@ -46,12 +40,12 @@ export type AccountBrowserOptions = AccountLocation & {
   notice: (message: string, failed: boolean) => void
 }
 
-// 外层按音源、登录版本和本次访问挂载。分页与主动操作共用请求序号，离开时撤销迟到结果。
+// 外层按音源、登录版本和本次访问挂载。前台操作拥有访问版本，分页另有任务身份。
 export function useAccountBrowser(options: AccountBrowserOptions) {
   const { account: a, en, initial, changeSection, back, notice, covers, covered } = options
   const cn = (a: string, b: string) => (en ? b : a)
-  const [pending, wait] = useState<Pending>(false),
-    [message, show] = useState('')
+  const { requests, pending, writing, begin, reset } = useAccountRequests(a)
+  const [message, show] = useState('')
   const busy = pending === 'foreground'
   const [data, set] = useState<Loaded>(),
     [route, move] = useState<Page>(),
@@ -63,9 +57,6 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   const [parent, remember] = useState<Snapshot>()
   const selection = useAccountSelection(data?.items)
   const { songs, picked, select } = selection
-  const [cloud, markCloud] = useState(new Map<string, boolean>())
-  const [checking, checkRow] = useState<string>()
-  const [writing, lock] = useState(false)
   const [paused, pause] = useState(false)
   const { restricted, restrict, clearRestriction } = useMemberCooldown()
   const [blocked, block] = useState(false)
@@ -75,23 +66,14 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   const [discussion, discuss] = useState<Track>()
   const recordOrigin = useRef<{ top: number; focus: string } | undefined>(undefined)
   const [recheck, requireCheck] = useState(false)
-  const anchor = useRef<{ top: number; focus?: string }>(undefined)
   const previewTop = useRef(0)
-  const sentinel = useRef<HTMLDivElement>(null)
-  const running = useRef<Pending>(false)
-  const continuation = useRef<string>(undefined)
   const choices = (id: Section) => a.feeds.filter((f) => f !== 'playlist' && sectionOf(f) === id)
   const visible = choices(section)
   const {
-    short,
-    view,
-    bindView,
-    heading,
-    returnTo,
-    backButton,
-    categoryAnchor,
-    goTo: visit
-  } = useAccountFocus(options, section, route)
+    short, view, bindView, heading, returnTo, categoryAnchor, goTo: visit, anchor, toolbarFocus, saveFocus
+  } = useAccountNavigation({
+    ...options, section, route, data, busy, message, plan, detail, recording, revision: a.revision
+  })
   function goTo(...args: Parameters<typeof visit>) {
     visit(...args)
   }
@@ -101,45 +83,21 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     !!data || !visible.length, !!(initial.preview || plan || detail || recording || parent || adding)
   )
   const [editable, editList] = useState<{ key: string; title: string }>()
-  const request = useRef(0)
-  // 加载状态会替换工具栏，按动作查找新按钮。
-  const toolbarFocus = useRef<'variant' | 'sync' | 'cancel-preview' | 'refresh' | 'retry' | undefined>(
-    undefined
-  )
   const pendingDirectoryPlay = useRef<string | undefined>(undefined)
   const { source, revision } = a,
     base = { source, revision }
-  useLayoutEffect(() => {
-    if (busy || (!returnTo.current && !toolbarFocus.current)) return
-    const previous = returnTo.current
-    returnTo.current = null
-    const action = toolbarFocus.current
-    toolbarFocus.current = undefined
-    if (document.activeElement !== document.body || covered) return
-    if (action) {
-      const name = action === 'cancel-preview' && !plan ? 'sync' : action
-      const selector = name === 'retry' ? '.account-recovery button:last-child' : '.account-' + name
-      const root = view.current
-      const target =
-        root?.querySelector<HTMLButtonElement>(selector + ':enabled') ??
-        root?.querySelector<HTMLButtonElement>('.account-recovery button:enabled') ??
-        root?.querySelector<HTMLButtonElement>('.account-refresh:enabled')
-      target?.focus()
-      return
-    }
-    const target = previous?.isConnected ? previous : backButton()
-    if (target instanceof HTMLElement) target.focus({ preventScroll: true })
-  }, [busy, revision, message, plan, covered])
+  const nickname = a.name || cn('已登录', 'Signed in')
+  const { confirm, cloudAction, cloud, markCloud, checking, checkRow, applyCloudChange } = useAccountCloud({
+    account: a, requests, begin, returnTo, nickname, route, plan, en, cn, restrict, show, run, data, set
+  })
   function save(focus: string) {
     if (data && route)
       remember({ route, data, top: view.current?.scrollTop ?? 0, focus, parent, detail, selected: picked })
   }
   function restore(saved: Snapshot) {
     pendingDirectoryPlay.current = undefined
-    ++request.current
-    running.current = false
-    wait(false)
-    lock(false)
+    reset()
+    checkRow(undefined)
     pause(false)
     show('')
     requireCheck(false)
@@ -157,30 +115,11 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     )
     anchor.current = saved
   }
-  useLayoutEffect(() => {
-    const mark = anchor.current,
-      el = view.current
-    if (!mark || !el || plan) return
-    anchor.current = undefined
-    el.scrollTop = mark.top
-    if (mark.focus) {
-      const row = Array.from(el.querySelectorAll<HTMLElement>('[data-item]')).find(
-        (row) => row.dataset.item === mark.focus
-      )
-      const target =
-        row?.querySelector<HTMLButtonElement>('.account-video-title:enabled') ??
-        (row?.matches('.tile') ? row.querySelector('button') : row)
-      target?.focus({ preventScroll: true })
-    }
-  }, [data, plan, recording])
-  useLayoutEffect(() => {
-    covers.arrive(view.current)
-  }, [covers, detail, recording])
   useEffect(() => {
-    if (!plan?.expires) return
+    if (!plan?.expires || pending) return
     const id = setTimeout(
       () => {
-        if (!running.current) {
+        if (!requests.running) {
           preview(undefined)
           anchor.current = { top: previewTop.current }
           show(cn('预览已过期，请重新预览', 'Preview expired. Preview again.'))
@@ -189,35 +128,13 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       Math.max(0, plan.expires - Date.now())
     )
     return () => clearTimeout(id)
-  }, [plan, en])
+  }, [plan, en, pending])
   async function run(q: AccountRequest, child = false, profileAction?: (key: string) => void) {
     const append = q.op === 'feed' && q.page > 1
-    if (running.current && (append || (running.current === 'foreground' && (writing || q.op !== 'feed'))))
-      return
-    // 翻页不淡化已有行、不替换菜单、不抢焦点。主动命令优先并使未完成的续页失效。
-    if (!append) continuation.current = undefined
-    running.current = append ? 'append' : 'foreground'
-    lock(q.op !== 'feed')
+    const task = begin(append ? 'append' : q.op === 'feed' ? 'replace' : 'command')
+    if (!task) return
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
-    const id = append ? request.current : ++request.current
-    const focused = document.activeElement
-    if (!append) {
-      toolbarFocus.current = undefined
-      if (q.op === 'feed' && 'variant' in q) toolbarFocus.current = 'variant'
-      else if (q.op === 'preview' && focused?.matches('.account-sync'))
-        toolbarFocus.current = plan ? 'sync' : 'cancel-preview'
-      else if (q.op === 'feed' && focused?.matches('.account-recovery button'))
-        toolbarFocus.current = 'retry'
-      else if (q.op === 'feed' && focused?.matches('.account-refresh')) toolbarFocus.current = 'refresh'
-    }
-    if (
-      !append &&
-      focused instanceof HTMLElement &&
-      (focused.matches('.account-item.video-card button') ||
-        heading.current?.parentElement?.contains(focused))
-    )
-      returnTo.current = focused
-    wait(running.current)
+    saveFocus(q, append)
     block(false)
     if (!append || paused) show('')
     if (q.op === 'feed' && !append) {
@@ -247,8 +164,8 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       if (!short || !categoryAnchor.current) view.current?.scrollTo(0, 0)
     }
     try {
-      const result = await requestAccount(q, () => request.current === id && currentSession(a))
-      if (request.current !== id && q.op !== 'logout' && result.error !== 'expired') return
+      const result = await task.send(q)
+      if (!task.owns() && q.op !== 'logout' && result.error !== 'expired') return
       const fresh = result.accounts.find((item) => item.source === source)
       if (q.op === 'disconnect' && fresh?.phase === 'guest') return
       if (q.op === 'logout' && fresh?.phase === 'guest') {
@@ -311,11 +228,11 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
           const key = parentKey ?? ('key' in q ? q.key : undefined)
           const item = key && old?.items.find((i) => i.key === key)
           if (old && previous && item) {
-            const fresh = await requestAccount(
-              { ...base, op: 'feed', feed: previous.feed, list: previous.list, page: item.page },
-              () => request.current === id && currentSession(a)
-            )
-            if (request.current !== id || !currentSession(a)) return
+            const fresh = await task.send({
+              ...base, op: 'feed', feed: previous.feed, list: previous.list, page: item.page,
+              ...(item.page === 1 && previous.variant && { variant: previous.variant })
+            })
+            if (!task.current()) return
             const updated = fresh.page && replaceKeys(old, item.page, fresh.page)
             if (parentKey && parent)
               restore({ ...parent, data: updated ?? old, focus: undefined, selected: undefined })
@@ -350,7 +267,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         if (result.discussion) discuss(result.discussion)
       }
       if (q.op === 'tracks' && result.feedback) show(result.feedback)
-      if (q.op === 'play' || append) continuation.current = result.continuation
+      if (q.op === 'play' || append) requests.continuation = result.continuation
       if (q.op === 'check') show(cn('已验证本人身份', 'Identity verified'))
       if (q.op === 'feed') {
         if (!result.page) {
@@ -359,10 +276,10 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
           return
         }
         if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) clearRestriction()
-        move({ feed: q.feed, list: q.list, page: q.page, variant: q.variant })
+        move({ feed: q.feed, list: q.list, page: q.page, variant: append ? route?.variant : q.variant })
         pause(false)
         const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
-        if (!next.more) continuation.current = undefined
+        if (!next.more) requests.continuation = undefined
         if (q.continuation && next.more && !result.continuation && next.items.length >= accountItemLimit)
           show(cn('已达到账号列表的自动续载上限。', 'Reached the account queue loading limit.'))
         set(next)
@@ -382,11 +299,8 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         preview(undefined)
         show(cn('已确认同步 ', 'Confirmed changes · ') + result.completed)
         if (route?.feed === 'likes' && (q.direction === 'push' || !data)) {
-          const updated = await requestAccount(
-            { ...base, op: 'feed', feed: 'likes', page: 1 },
-            () => request.current === id && currentSession(a)
-          )
-          if (request.current !== id || !currentSession(a)) return
+          const updated = await task.send({ ...base, op: 'feed', feed: 'likes', page: 1 })
+          if (!task.current()) return
           if (updated.page) {
             move({ feed: 'likes', page: 1 })
             set(appendPage(undefined, updated.page, 1, 'likes'))
@@ -400,44 +314,10 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       if (q.op === 'member') {
         choose(undefined)
         if (q.value && parent) restore(parent)
-        show(cn('已回读歌单曲目', 'Playlist membership verified'))
-        if (!q.value) set((old) => old && { ...old, items: old.items.filter((i) => i.key !== q.key) })
       }
-      if (q.op === 'subscribe') {
-        show(cn('已回读云端收藏状态', 'Subscription verified'))
-        set(
-          (old) =>
-            old && {
-              ...old,
-              items: old.items.map((item) =>
-                item.key === q.key ? { ...item, subscription: q.value } : item
-              )
-            }
-        )
-      }
-      if (q.op === 'dislike') {
-        show(cn('已提交不感兴趣反馈', 'Feedback submitted'))
-        const replacement = result.page?.items[0]
-        set((old) => {
-          if (!old || !old.items.some((item) => item.key === q.key)) return old
-          const insert = replacement && !old.items.some((item) => item.identity === replacement.identity)
-          return {
-            ...old,
-            items: old.items.flatMap((item) =>
-              item.key !== q.key ? [item] : insert ? [{ ...replacement, page: item.page }] : []
-            )
-          }
-        })
-      }
-      if (q.op === 'like') {
-        show(cn('已更新云端喜欢', 'Cloud likes updated'))
-        const changed = data?.items.find((item) => item.key === q.key)
-        if (changed) markCloud((old) => new Map(old).set(changed.identity ?? changed.key, q.value))
-        if (!q.value && route?.feed === 'likes')
-          set((old) => old && { ...old, items: old.items.filter((i) => i.key !== q.key) })
-      }
+      applyCloudChange(q, result.page?.items[0])
     } catch {
-      if (request.current === id) {
+      if (task.current()) {
         if (append) pause(true)
         const write = ['member', 'subscribe', 'like', 'dislike', 'sync', 'logout'].includes(q.op)
         if (q.op === 'sync' || q.op === 'preview') {
@@ -448,11 +328,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         show(accountError(write ? 'uncertain' : 'network', en))
       }
     } finally {
-      if (request.current === id) {
-        running.current = false
-        wait(false)
-        lock(false)
-      }
+      task.finish()
     }
   }
   const load = (feed: PersonalFeed, page = 1, list?: string) =>
@@ -462,61 +338,19 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       feed,
       page,
       list,
-      continuation: page > 1 ? continuation.current : undefined,
+      continuation: page > 1 ? requests.continuation : undefined,
       variant: page === 1 && route?.feed === feed ? route.variant : undefined
     })
-  useEffect(() => {
-    // 有限列表即使未滚到底也在后台续载。
-    const seeking =
-      pendingDirectoryPlay.current &&
-      route?.feed === 'playlist' &&
-      route.list === pendingDirectoryPlay.current &&
-      !data?.items.some((item) => item.kind === 'song' && !item.unavailable)
-    if (
-      (continuation.current || seeking) &&
-      route &&
-      data?.more &&
-      !pending &&
-      !paused &&
-      !plan &&
-      !recheck
-    ) {
-      const timer = setTimeout(() => load(route.feed, route.page + 1, route.list), 200)
-      return () => clearTimeout(timer)
-    }
-    const root = view.current,
-      end = sentinel.current
-    if (
-      !root ||
-      !end ||
-      !route ||
-      pending ||
-      plan ||
-      paused ||
-      !data?.more ||
-      recheck ||
-      recording ||
-      covered ||
-      discussion
-    )
-      return
-    const generation = request.current
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          generation === request.current &&
-          entries.some((e) => e.isIntersecting) &&
-          !running.current &&
-          root.getClientRects().length &&
-          !root.closest('[inert]')
-        )
-          load(route.feed, route.page + 1, route.list)
-      },
-      { root, rootMargin: '0px 0px ' + Math.round(root.clientHeight * 1.7) + 'px 0px' }
-    )
-    observer.observe(end)
-    return () => observer.disconnect()
-  }, [pending, plan, paused, route, data, recheck, recording, covered, discussion, short])
+  const seeking =
+    pendingDirectoryPlay.current &&
+    route?.feed === 'playlist' &&
+    route.list === pendingDirectoryPlay.current &&
+    !data?.items.some((item) => item.kind === 'song' && !item.unavailable)
+  const sentinel = useAccountPaging({
+    requests, route, data, load, view, short, seeking: !!seeking,
+    blocked: !!(pending || plan || paused || recheck),
+    obscured: !!(recording || covered || discussion)
+  })
   function act(action: PersonalAction, items: PersonalItem[]) {
     if (!items.length || items.length > 500 || busy) return
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
@@ -526,14 +360,14 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   }
   function inspectItem(item: PersonalItem) {
     if (busy) return
+    const current = requests.inspect()
     if (a.source === 'BI' && item.video && item.videoId) {
       show('')
-      const generation = request.current
       void window.light
         .openBiliDetails(item.videoId, item.title.slice(0, 240))
         .catch(() => false)
         .then((opened) => {
-          if (!opened && generation === request.current) inspect(item)
+          if (!opened && current()) inspect(item)
         })
       return
     }
@@ -543,90 +377,13 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     show('')
     view.current?.scrollTo(0, 0)
   }
-  useLayoutEffect(() => {
-    if (recording) {
-      const target = backButton() ?? view.current?.querySelector<HTMLElement>('.account-recording button')
-      target?.focus({ preventScroll: true })
-      if (target?.closest('.account-viewport')) target.scrollIntoView({ block: 'nearest' })
-    }
-  }, [recording])
-  async function confirm(action: AccountRequest, label: string, description: string) {
-    const trigger = document.activeElement
-    if (running.current === 'foreground') return
-    const id = request.current
-    const answer = await askUser({
-      kind: action.op === 'sync' || ('value' in action && action.value) ? 'playlist' : 'remove',
-      title: label,
-      description: sourceName(source) + ' · ' + description,
-      confirm: label
-    })
-    if (
-      answer === 'confirm' &&
-      id === request.current &&
-      currentSession(a) &&
-      (action.op !== 'sync' ||
-        (plan?.key === action.preview && (!plan.expires || Date.now() < plan.expires)))
-    ) {
-      if (trigger instanceof HTMLElement) returnTo.current = trigger
-      await run(action)
-    }
-  }
-  // 按需查询云端收藏，不能从本地爱心推断，也不逐行预取。
-  async function cloudAction(item: PersonalItem) {
-    if (running.current === 'foreground' || !currentSession(a)) return
-    let liked = route?.feed === 'likes'
-    if (!liked) {
-      const generation = ++request.current
-      running.current = 'foreground'
-      checkRow(item.key)
-      wait('foreground')
-      try {
-        const result = await requestAccount(
-          { ...base, op: 'likeStatus', key: item.key },
-          () => generation === request.current && currentSession(a)
-        )
-        if (generation !== request.current || !currentSession(a)) return
-        if (result.error || typeof result.liked !== 'boolean') {
-          if (result.error === 'listRestricted')
-            restrict(result.memberRestriction?.retryAt)
-          show(accountError(result.error ?? 'unavailable', en, result.memberRestriction))
-          return
-        }
-        liked = result.liked
-        markCloud((old) => new Map(old).set(item.identity ?? item.key, liked))
-      } catch {
-        if (generation === request.current) show(accountError('network', en))
-        return
-      } finally {
-        if (generation === request.current) {
-          checkRow(undefined)
-          running.current = false
-          wait(false)
-        }
-      }
-    }
-    await confirm(
-      { ...base, op: 'like', key: item.key, value: !liked },
-      liked ? cn('取消云端喜欢', 'Unlike') : cn('添加到云端喜欢', 'Like'),
-      nickname +
-        ' · ' +
-        item.title +
-        (source === 'QQ'
-          ? cn(
-              '。请在官网操作后关闭窗口，轻音将回读确认。',
-              ' · Make the change on QQ Music, then close its window to verify.'
-            )
-          : '')
-    )
-  }
   function openSection(id: Section, feed = choices(id)[0]) {
     if (feed) return load(feed)
     showSession(id === 3)
     inspect(undefined)
     select(undefined)
-    ++request.current
-    running.current = false
-    wait(false)
+    reset()
+    checkRow(undefined)
     view.current?.scrollTo(0, 0)
     pause(false)
     setDetail(undefined)
@@ -674,48 +431,12 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     }
     back()
   }
-  const start = useEffectEvent(() => {
+  useAccountKeys(heading, () => {
     if (initial.preview && a.sync) {
       move({ feed: 'likes', page: 1 })
       void run({ ...base, op: 'preview' })
     } else openSection(initial.section, initial.feed)
-  })
-  const goBack = useEffectEvent(previous)
-  useEffect(() => {
-    let alive = true
-    queueMicrotask(() => {
-      if (alive) start()
-    })
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.repeat ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey
-      )
-        return
-      if (!(event.altKey ? event.key === 'ArrowLeft' : event.key === 'Escape')) return
-      if (
-        !heading.current?.getClientRects().length ||
-        heading.current.closest('[inert]') ||
-        document.querySelector('dialog:modal,.popup-menu,.popup-layer:not([inert]) > .backdrop')
-      )
-        return
-      event.preventDefault()
-      event.stopPropagation()
-      goBack()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      alive = false
-      ++request.current
-      running.current = false
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [])
-  const nickname = a.name || cn('已登录', 'Signed in')
+  }, previous)
   function playFrom(item: PersonalItem) {
     const keys = songs.filter((song) => !!song.video === !!item.video).map((song) => song.key)
     if (!keys.includes(item.key) || keys.length > accountItemLimit) {

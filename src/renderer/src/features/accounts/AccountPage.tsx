@@ -1,7 +1,7 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { sourceName } from '../../../../shared/catalogue'
-import { Reveal } from '../../ui/Disclosure'
-import { Choice, Layer, MenuButton } from '../../ui/Popups'
+import { AccountHeader } from './AccountHeader'
+import { AccountCategories, AccountVariant } from './AccountCategories'
+import { Layer } from '../../ui/Popups'
 import { Comments } from '../comments/Comments'
 import {
   CollectionHeader,
@@ -13,41 +13,16 @@ import {
 import type { PersonalFeed } from '../../../../shared/sourceAccounts'
 import { Icon } from '../../ui/Controls'
 import './accountDetails.css'
-import { PageTabs } from '../../ui/PageTabs'
-import { UserAvatar } from '../../ui/UserAvatar'
 import { BusyIcon } from '../../ui/BusyIcon'
-import { AccountLoading, AccountMessage, SessionPanel, SyncPanel } from './AccountPanels'
-import { accountFeedIcons } from './accountFeedIcons'
-import { SourceBadge } from '../tracks/TrackBadges'
-import {
-  ShieldCheck,
-  ChevronDown,
-  Sparkles,
-  Heart,
-  History,
-  UserRound,
-  RefreshCw,
-  Info
-} from 'lucide-react'
+import { AccountLoading, AccountMessage, SyncPanel } from './AccountPanels'
+import { RefreshCw, Info } from 'lucide-react'
 import { ResultBack } from '../catalogue/LookupSummary'
-import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { QQPreferences } from './QQPreferences'
 import { CloudPlaylist } from './CloudPlaylist'
 import { emptyFeedMessage, feedName as nameOf, sectionsOf } from './sections'
 import { useAccountBrowser, type AccountBrowserOptions } from './useAccountBrowser'
 import { AccountItems, type AccountItemOptions } from './AccountItems'
 
-const mixLabels: Record<string, string> = {
-  '3006': 'VIP picks',
-  '3001': 'Made for you',
-  '3004': 'Hidden gems',
-  '3014': 'Similar listeners',
-  '3101': 'Concept picks',
-  '3005': 'Trending now'
-}
-function variantName(item: { id: string; name: string } | undefined, source: string, en: boolean) {
-  return item && source === 'KG' && en ? (mixLabels[item.id] ?? item.name) : item?.name
-}
 type Props = AccountBrowserOptions & AccountItemOptions & { pageSize: number }
 
 export function AccountPage(props: Props) {
@@ -57,11 +32,11 @@ export function AccountPage(props: Props) {
     base,
     cn,
     nickname,
-    navigation: { section, visible, parent, detail, recording, previous, openSection },
-    header: { sessionOpen, showSession, sessionTrigger, fallbackNotice, explain },
-    feed: { route, data, plan, variants, selectedVariant, adding },
+    navigation: { section, parent, detail, recording, previous, openSection },
+    header: { fallbackNotice },
+    feed: { route, data, plan, adding },
     status: { pending, message, busy, writing, paused, blocked, restricted, recheck },
-    viewport: { short, bindView, heading, categoryAnchor, sentinel },
+    viewport: { short, bindView, sentinel },
     commands: { confirm, run, load, goTo, act, link, playFrom },
     overlays: { discussion, discuss }
   } = browser
@@ -79,13 +54,6 @@ export function AccountPage(props: Props) {
       {text}
     </button>
   )
-  const identity = [
-    sourceName(source),
-    cn('本次登录', 'This session'),
-    a.checked && cn('已验证 ', 'Verified ') + new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
-  ]
-    .filter(Boolean)
-    .join(' · ')
   const headingText = plan
     ? cn('预览收藏同步', 'Preview sync')
     : route
@@ -108,144 +76,6 @@ export function AccountPage(props: Props) {
       ? cn('此音源没有对应栏目，已显示可用内容。', 'Category unavailable. Showing a supported category.')
       : '')
   const fail = !!message && !data && !!route && !plan
-  const sessionLabel = cn('登录状态', 'Sign-in status')
-  const top = (
-    <div className="account-top">
-      <div className="account-heading" ref={heading}>
-        <div className="account-portrait">
-          <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
-          <SourceBadge source={source} en={en} />
-        </div>
-        <div className="account-identity">
-          <h1 data-tip={nickname}>{nickname}</h1>
-          <small data-tip={identity}>
-            <i aria-hidden />
-            {sourceName(source)}
-            <span className="account-sign-in"> · {cn('本次登录', 'This session')}</span>
-            <span>
-              {a.checked
-                ? ' · ' +
-                  cn('已验证 ', 'Verified ') +
-                  new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
-                : ''}
-            </span>
-          </small>
-        </div>
-        {showStatus && !fail && !short && (
-          <div className="account-message" role="status" data-tip={showStatus}>
-            <Info size={16} aria-hidden />
-            <small>{showStatus}</small>
-          </div>
-        )}
-        <button
-          type="button"
-          ref={sessionTrigger}
-          className="pill account-session-toggle"
-          aria-label={sessionLabel}
-          aria-expanded={sessionOpen}
-          aria-controls="account-session-panel"
-          data-tip={sessionLabel}
-          onClick={() => showSession(!sessionOpen)}
-        >
-          <ShieldCheck size={17} aria-hidden />
-          <span>{sessionLabel}</span>
-          <ChevronDown size={14} aria-hidden />
-        </button>
-      </div>
-      <div id="account-session-panel">
-        <Reveal mode="details" keepTriggerVisible={false}>
-          {sessionOpen && (
-            <ListViewport en={en} sideDock={!short} className="account-session-scroll scroll">
-              <SessionPanel en={en} account={a}>
-                {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
-                {(a.canRenew || a.sessionControls) &&
-                  button(cn('续期登录', 'Renew session'), () => void run({ ...base, op: 'renew' }))}
-                {button(
-                  cn('退出本机账号', 'Sign out locally'),
-                  () =>
-                    void confirm(
-                      { ...base, op: 'disconnect' },
-                      cn('退出本机账号', 'Sign out locally'),
-                      nickname +
-                        cn(
-                          '。清除本机保存的登录信息，保留已导入的本地收藏。',
-                          '. Remove the saved sign-in from this device and keep imported favorites.'
-                        )
-                    )
-                )}
-                {a.sessionControls && (
-                  <button
-                    className="pill session-exit"
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void confirm(
-                        { ...base, op: 'logout' },
-                        cn('结束平台会话', 'End platform session'),
-                        cn(
-                          '向网易云请求退出当前会话并清除轻音中的登录信息。',
-                          'Ask NetEase to end this session and clear your local sign-in.'
-                        )
-                      )
-                    }
-                  >
-                    {cn('结束平台会话', 'End platform session')}
-                  </button>
-                )}
-              </SessionPanel>
-            </ListViewport>
-          )}
-        </Reveal>
-      </div>
-    </div>
-  )
-  const controls = (
-    <>
-      {sections.length > 1 && (
-        <PageTabs
-          className="account-tabs"
-          label={cn('账号栏目', 'Account sections')}
-          en={en}
-          disabled={writing}
-          current={String(section)}
-          items={sections.map((id) => ({
-            id: String(id),
-            label: (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[
-              id
-            ],
-            icon: [Sparkles, Heart, History, UserRound][id]
-          }))}
-          onChange={(id) => {
-            const next = sections.find((s) => String(s) === id)
-            if (!writing && next !== undefined && (next !== section || plan || parent || recording)) {
-              categoryAnchor.current = 'account-tabs'
-              explain(false)
-              openSection(next)
-            }
-          }}
-        />
-      )}
-      {visible.length > 1 && (
-        <RecommendationChoices
-          key={section}
-          icons={accountFeedIcons(source)}
-          label={cn('账号分类', 'Personal categories')}
-          items={visible.map((feed) => [feed, feedName(feed)] as const)}
-          value={detail ? (parent?.route.feed ?? visible[0]) : (route?.feed ?? visible[0])}
-          en={en}
-          disabled={writing}
-          onChange={(key) => {
-            const next = visible.find((f) => f === key)
-            if (next && (next !== route?.feed || adding || plan || recording || (!busy && !data))) {
-              categoryAnchor.current = 'recommendation-choices'
-              explain(false)
-              load(next)
-            }
-          }}
-        />
-      )}
-    </>
-  )
   const retry = () =>
     route &&
     void run(
@@ -261,8 +91,8 @@ export function AccountPage(props: Props) {
     )
   const page = (
     <>
-      {top}
-      {controls}
+      <AccountHeader account={a} en={en} browser={browser} button={button} showStatus={fail ? '' : showStatus} />
+      <AccountCategories account={a} en={en} browser={browser} />
       <ListViewport
         en={en}
         className={short ? 'account-results' : 'scroll account-results'}
@@ -376,59 +206,7 @@ export function AccountPage(props: Props) {
                           disabled={busy || writing}
                         />
                       )}
-                    {!plan && route && variants?.length ? (
-                      <MenuButton
-                        cls="pill account-variant"
-                        title={
-                          route.feed === 'recommended'
-                            ? cn('推荐类型', 'Mix category')
-                            : route.feed === 'fm'
-                              ? cn('听歌模式', 'Radio mode')
-                              : cn('选择日期', 'Choose date')
-                        }
-                        disabled={busy || writing}
-                        content={[
-                          {
-                            id: '',
-                            name:
-                              route.feed === 'recommended'
-                                ? cn('风格推荐', 'Style mix')
-                                : route.feed === 'fm'
-                                  ? cn('默认', 'Default')
-                                  : cn('全部日期', 'All dates')
-                          },
-                          ...variants
-                        ].map((v) => (
-                          <Choice
-                            key={v.id}
-                            icon={accountFeedIcons(source)[route.feed]}
-                            active={(selectedVariant ?? '') === v.id}
-                            click={() =>
-                              void run({
-                                ...base,
-                                op: 'feed',
-                                feed: route.feed,
-                                page: 1,
-                                variant: v.id || undefined
-                              })
-                            }
-                          >
-                            {variantName(v, source, en)}
-                          </Choice>
-                        ))}
-                      >
-                        {variantName(
-                          variants.find((v) => v.id === selectedVariant),
-                          source,
-                          en
-                        ) ??
-                          (route.feed === 'recommended'
-                            ? cn('风格推荐', 'Style mix')
-                            : route.feed === 'fm'
-                              ? cn('听歌模式', 'Radio mode')
-                              : cn('选择日期', 'Choose date'))}
-                      </MenuButton>
-                    ) : null}
+                    <AccountVariant account={a} en={en} browser={browser} />
                     {!plan && !adding && !!data && (
                       <LoadedActions
                         songs={selectedSongs.length ? selectedSongs : songs}

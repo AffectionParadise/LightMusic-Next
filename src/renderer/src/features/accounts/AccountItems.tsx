@@ -4,12 +4,9 @@ import { sourceName } from '../../../../shared/catalogue'
 import { directoryKind } from '../../../../shared/directoryDownload'
 import type { SourceAccount } from '../../../../shared/sourceAccounts'
 import { Choice } from '../../ui/Popups'
-import { selectedTextIn } from '../../ui/textSelection'
 import { Icon } from '../../ui/Controls'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
-import { listPrimary, rowDestination } from '../../ui/listKeys'
-import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { VideoPoster } from '../catalogue/VideoPoster'
 import { TrackHeading } from '../tracks/TrackRow'
@@ -25,8 +22,10 @@ import {
   accountCountFeed,
   type cardLayout
 } from './AccountDetails'
-import { feeds, countLabels } from './sections'
-import { Cloud, CloudCheck, Disc3, MicVocal, BookmarkPlus, BookmarkMinus, ThumbsDown } from 'lucide-react'
+import { AccountRow } from './AccountRow'
+import { AccountFeedback } from './AccountFeedback'
+import { countLabels } from './sections'
+import { Cloud, CloudCheck, Disc3, MicVocal, BookmarkPlus, BookmarkMinus } from 'lucide-react'
 import type { Send } from '../../lib/appContract'
 import type { ArtworkMotion } from '../../lib/entityMotion'
 import type { AccountBrowser } from './useAccountBrowser'
@@ -70,7 +69,6 @@ export function AccountItems({
   } = browser
   const {
     view,
-    editable,
     checking,
     cloud,
     inspectItem,
@@ -79,7 +77,7 @@ export function AccountItems({
     openAccountList,
     playDirectory
   } = browser.rows
-  const { songs, selectedSongs, picked, selectAll, chooseSong, select } = browser.selection
+  const { songs, selectedSongs, picked, select } = browser.selection
   const { source } = a
   const menu = useItemMenu()
   if (!data || !route) return null
@@ -127,15 +125,6 @@ export function AccountItems({
         const selected = picked.has(item.key)
         const inspectName = item.video ? cn('视频详情', 'Video details') : cn('歌曲详情', 'Track details')
         const detailName = cn('查看详情', 'Open details')
-        const previousItem = rows[index - 1]
-        const day = (time?: number) =>
-          time ? new Date(time).toLocaleDateString(en ? 'en' : 'zh-CN') : undefined
-        const group =
-          item.group && item.group !== previousItem?.group
-            ? item.group
-            : item.playedAt && day(item.playedAt) !== day(previousItem?.playedAt)
-              ? day(item.playedAt)
-              : undefined
         const open = () => {
           if (busy) return
           if (adding) {
@@ -322,47 +311,7 @@ export function AccountItems({
                     </Choice>
                   </>
                 )}
-                {track && !recheck && editable && route.list === editable.key && (
-                  <>
-                    <hr />
-                    <Choice
-                      icon="listRemove"
-                      danger
-                      click={() =>
-                        void confirm(
-                          {
-                            ...base,
-                            op: 'member',
-                            list: editable.key,
-                            key: item.key,
-                            value: false
-                          },
-                          cn('从云端歌单移出', 'Remove from online playlist'),
-                          [a.name, item.title, editable.title].join(' · ')
-                        )
-                      }
-                    >
-                      {cn('移出歌单', 'Remove from playlist')}
-                    </Choice>
-                  </>
-                )}
-                {item.feedback && !recheck && (
-                  <>
-                    <hr />
-                    <Choice
-                      icon={ThumbsDown}
-                      click={() =>
-                        void confirm(
-                          { ...base, op: 'dislike', key: item.key },
-                          cn('减少此类推荐', 'Recommend less like this'),
-                          [a.name, feeds[item.feedback!][Number(en)], item.title].join(' · ')
-                        )
-                      }
-                    >
-                      {cn('不感兴趣', 'Not interested')}
-                    </Choice>
-                  </>
-                )}
+                <AccountFeedback browser={browser} accountName={a.name} item={item} en={en} track={track} />
               </>
             )
           )
@@ -408,94 +357,20 @@ export function AccountItems({
             </div>
           )
         return (
-          <div
+          <AccountRow
             key={item.key}
-            className={
-              song
-                ? 'account-item resource-song ' +
-                  (video ? 'video-card' : 'track item track-line') +
-                  (selected ? ' selected' : '')
-                : 'account-item account-entry'
-            }
-            data-plays={(song && metrics) || undefined}
-            data-extra={song || undefined}
-            data-kind={item.kind}
-            data-group={video ? undefined : group}
-            data-item={item.key}
-            data-picked={selected || undefined}
-            onMouseDown={(e) => {
-              // Chromium 在第二次按下时选词，双击时可能误判为拖选。保留首次按下的文字拖选和链接操作。
-              if (
-                song &&
-                (e.shiftKey || e.detail === 2) &&
-                e.button === 0 &&
-                isRowContent(e) &&
-                !selectedTextIn(e)
-              )
-                e.preventDefault()
-            }}
-            tabIndex={actionable ? 0 : undefined}
-            role={actionable ? 'group' : undefined}
-            aria-label={actionable ? rowTitle : undefined}
-            onContextMenu={
-              actionable && !busy
-                ? (e) => {
-                    events.onContextMenu(e)
-                    if (!picked.has(item.key)) select(item.key)
-                  }
-                : undefined
-            }
-            onClick={(e) => {
-              const modifiedPoster =
-                video &&
-                (e.ctrlKey || e.metaKey || e.shiftKey) &&
-                (e.target as Element).closest('.video-poster')
-              if (actionable && (modifiedPoster || isRowContent(e)) && !selectedTextIn(e)) {
-                if (song) chooseSong(rows, index, e.shiftKey, e.ctrlKey || e.metaKey)
-                else select(item.key)
-                e.currentTarget.focus({ preventScroll: true })
-                if (!video && (list || item.entity || countFeed)) open()
-              }
-            }}
-            onClickCapture={(e) => captureRowClick(e, item.key)}
-            onDoubleClick={(e) => {
-              if (song && !video && isRowDoubleClick(e, item.key) && !selectedTextIn(e)) open()
-            }}
-            onKeyDown={(e) => {
-              if (busy || !actionable || e.nativeEvent.isComposing || e.repeat) return
-              events.onKeyDown(e)
-              if (e.currentTarget !== e.target || e.defaultPrevented) return
-              if (song && listPrimary(e.nativeEvent) && e.key.toLowerCase() === 'a') {
-                e.preventDefault()
-                e.stopPropagation()
-                selectAll()
-                return
-              }
-              const to =
-                song && !e.ctrlKey && !e.metaKey && !e.altKey
-                  ? rowDestination(e.key, index, directory ? songs.length : rows.length)
-                  : undefined
-              if (to !== undefined && rows[to]?.kind === 'song') {
-                e.preventDefault()
-                e.stopPropagation()
-                chooseSong(rows, to, e.shiftKey, false)
-                const node = view.current?.querySelectorAll<HTMLElement>('.account-item')[to]
-                node?.focus({ preventScroll: true })
-                node?.scrollIntoView({ block: 'nearest' })
-                return
-              }
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                e.stopPropagation()
-                if (song && e.key === ' ') chooseSong(rows, index, e.shiftKey, !e.shiftKey)
-                else if (song && selectedSongs.length > 1 && picked.has(item.key))
-                  act('play', selectedSongs)
-                else {
-                  select(item.key)
-                  if (e.key === 'Enter') open()
-                }
-              }
-            }}
+            browser={browser}
+            rows={rows}
+            index={index}
+            rowTitle={rowTitle}
+            en={en}
+            video={video}
+            metrics={metrics}
+            directory={directory}
+            actionable={actionable}
+            events={events}
+            open={open}
+            openOnClick={!!(list || item.entity || countFeed)}
           >
             {video ? (
               <>
@@ -579,7 +454,7 @@ export function AccountItems({
               </>
             )}
             {actions}
-          </div>
+          </AccountRow>
         )
       })}
     </div>

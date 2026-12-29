@@ -5,11 +5,10 @@ import type { Shared } from '../../lib/appContract'
 import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
 import { useResultSelection } from '../../lib/Interactions'
 import { api } from '../../audio/audio'
-import { useItemMenu } from '../../ui/useItemMenu'
+import { SearchHistoryList } from './SearchHistoryList'
 import { History, ArrowUpLeft, ChevronDown, Search, ArrowRight, Link2 } from 'lucide-react'
-import { Icon } from '../../ui/Controls'
 import { ListViewport } from '../../ui/ListViewport'
-import { Choice, Layer } from '../../ui/Popups'
+import { Layer } from '../../ui/Popups'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { SourcePicker, searchSources, idTypeLabels, CategoryIcon, SearchTypes } from './SearchTypes'
@@ -109,10 +108,6 @@ export function SearchPanel({
   const resolvedId = byId && inputTerm && (link || inputTerm.length <= 200) ? validTarget(kind, inputTerm, source) : undefined
   const direct = kind === 'programSearch' && /^id:/i.test(inputTerm)
   const history = music ? s.searches : s.catalogSearches[kind] || []
-  const clearTitle = music
-    ? cn('清除搜索历史', 'Clear search history')
-    : cn('清除此分类的搜索历史', 'Clear section history')
-  const clearHistory = () => send(music ? { type: 'clearSearch' } : { type: 'clearSection', id: kind })
   const { showHistory, showRecent, historyButton } = useRecentSearches(hasResults && !!history.length)
   useEffect(() => {
     showRecent(false)
@@ -166,67 +161,20 @@ export function SearchPanel({
       open(deep.kind, deep.source, deep.id)
     }
   }
-  const recentMenu = useItemMenu()
-  function removeHistory(row: HTMLElement, term: string) {
-    const adjacent = row.nextElementSibling || row.previousElementSibling
-    const next = adjacent?.querySelector<HTMLButtonElement>('.lookup-remove')
-    if (next) next.focus({ preventScroll: true })
-    else {
-      showRecent(false)
-      input.current?.focus()
-    }
-    send({ type: 'forgetSearch', kind, term })
-  }
   const historyList = !!history.length && (
-    <section
-      id={showHistory ? 'lookup-history-panel' : undefined}
-      className={showHistory ? 'lookup-recent' : undefined}
-      aria-label={cn('最近搜索', 'Recent searches')}
-    >
-      <div className="search-caption">
-        <History aria-hidden="true" />
-        {cn('最近搜索', 'Recent searches')}
-        <small>
-          {kinds[kind]} · {history.length}
-        </small>
-        <button
-          type="button"
-          className="btn"
-          aria-label={clearTitle + ' · ' + kinds[kind]}
-          data-tip={clearTitle}
-          onClick={clearHistory}
-        >
-          <Icon name="clearSearches" size={18} />
-        </button>
-      </div>
-      <ListViewport en={en} className="history-chips">
-        {history.map((term) => (
-          <span key={term} className="lookup-chip" {...recentMenu.bind(kind + ':' + term)}>
-            {recentMenu.render(kind + ':' + term, term, (row) => (
-              <>
-                <Choice icon="search" click={() => pick(term)}>{cn('搜索', 'Search')}</Choice>
-                <Choice icon="removeSearch" danger click={() => removeHistory(row, term)}>
-                  {cn('删除这条记录', 'Remove from history')}
-                </Choice>
-              </>
-            ), 'lookup-chip-menu')}
-            <button type="button" className="lookup-keyword" data-tip={term} onClick={() => pick(term)}>
-              {showHistory && <ArrowUpLeft aria-hidden="true" />}
-              <span dir="auto">{term}</span>
-            </button>
-            <button
-              type="button"
-              className="lookup-remove"
-              data-tip={cn('删除这条记录', 'Remove from history')}
-              aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
-              onClick={(e) => removeHistory(e.currentTarget.parentElement!, term)}
-            >
-              <Icon name="removeSearch" />
-            </button>
-          </span>
-        ))}
-      </ListViewport>
-    </section>
+    <SearchHistoryList
+      en={en}
+      send={send}
+      kind={kind}
+      label={kinds[kind]}
+      history={history}
+      showHistory={showHistory}
+      pick={pick}
+      returnToInput={() => {
+        showRecent(false)
+        input.current?.focus()
+      }}
+    />
   )
   const textHint = source==='BI' && kind==='mv'
     ? cn('搜索视频，或输入 BV、av、au 编号和链接','Search videos or enter a BV, av or au ID or link')

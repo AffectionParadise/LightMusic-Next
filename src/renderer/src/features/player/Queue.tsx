@@ -1,50 +1,30 @@
 import { QueueSurface } from './QueueSurface'
 import { ListViewport } from '../../ui/ListViewport'
-import type { ListControls } from '../../ui/listControls'
-import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
-import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
-import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
-import { useLayoutEffect, useImperativeHandle, useRef, useState, type Ref, type MouseEvent, type KeyboardEvent } from 'react'
-import { useQueueWindow } from './queueWindow'
+import { useState } from 'react'
 import { ChevronDown, Filter } from 'lucide-react'
 import type { VisitCredit } from '../../../../shared/trackCredits'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { active, type Track } from '../../../../shared/model'
-import type { QueueCommand } from '../../../../core/queueEdits'
-import { selectRows } from '../../../../core/queueView'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { useMotion, usePaneMotion } from '../../lib/useMotion'
-import { type MenuAnchor } from '../../ui/Popups'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
 import { QueueNow } from './QueueNow'
 import './queue.css'
-import { useQueueResults, type Tab, type QueueReview } from './useQueueResults'
-import { QueueMenu, type MenuState, queueModeLabels } from './QueueMenu'
+import type { Tab } from './useQueueResults'
+import { queueHasOther } from './queueSelection'
+import { useQueueNavigation, type QueueNavigationOptions, type Expansion } from './useQueueNavigation'
+import { QueueMenu, queueModeLabels } from './QueueMenu'
 import { modes as modeIcon } from '../commands/playerCommands'
 import { QueueSearch } from './QueueSearch'
 
-type Action = QueueCommand['action']
+export type { QueueContext } from './useQueueNavigation'
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { details: VisitCredit }
-export type QueueContext = {
-  tab: Tab
-  review?: QueueReview
-  query: string
-  filter: boolean
-  selected: string[]
-  cursor: string
-  anchor: string
-  top: string
-  offset: number
-}
-type Expansion = (view: QueueContext) => void
-
 export function Queue(props: Props & { expand: Expansion }) {
   return (
     <QueueSurface en={props.en} video={!!active(props.s)?.video} close={() => props.open('')}>
@@ -53,15 +33,9 @@ export function Queue(props: Props & { expand: Expansion }) {
   )
 }
 
-type BoardProps = Props & {
-  expand?: Expansion
-  initial?: QueueContext
-  locate?: boolean
-  api?: Ref<ListControls>
-  onJot?: (ids: string[]) => void
+type BoardProps = Props & QueueNavigationOptions & {
   comments?: (t: Track) => void
 }
-const groupHeight = 24
 
 function highlight(text: string, value: string) {
   const part = value
@@ -79,19 +53,8 @@ function highlight(text: string, value: string) {
   )
 }
 
-export function QueueBoard({
-  s,
-  en,
-  send,
-  open,
-  expand,
-  initial,
-  locate,
-  api,
-  onJot,
-  comments,
-  details
-}: BoardProps) {
+export function QueueBoard(props: BoardProps) {
+  const { s, en, send, open, expand, comments, details } = props
   const full = !expand
   const cn = (a: string, b: string) => (en ? b : a)
   const { current, prefs, queueView: view } = s
@@ -101,290 +64,18 @@ export function QueueBoard({
   const now = active(s),
     modeGlyph = modeIcon[mode - 100] ?? 'endAfterTrack'
   const size = trackHeight(prefs.compact)
-  const list = useRef<HTMLDivElement>(null),
-    search = useRef<HTMLInputElement>(null),
-    root = useRef<HTMLDivElement>(null)
-  const [review, inspect] = useState<QueueContext['review']>(initial?.review)
-  const memoryKey = full ? 'queue.full' : 'queue.drawer'
-  const [tab, changeTab] = useState<Tab>(() => initial?.tab ??
-    choice<Tab>('tab', memoryKey, ['all', 'plan', 'played'], full ? 'all' : 'plan'))
-  useRecord('tab', memoryKey, tab, !review)
-  usePaneMotion(list, tab, useMotion(prefs).lists)
-  const setTab = (id: Tab, kind?: QueueContext['review']) => {
-    inspect(kind)
-    changeTab(id)
-  }
-  const [query, find] = useState(() => initial?.query ?? recall('text', memoryKey) ?? ''),
-    [filter, only] = useState(initial?.filter ?? (!!query && recall('filter', memoryKey) === '1'))
-  useRecord('text', memoryKey, query)
-  useRecord('filter', memoryKey, filter ? '1' : '')
-  const [cursor, setCursor] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
-    [chosen, select] = useState<string[]>(initial?.selected ?? [])
-  const [menu, popup] = useState<MenuState>()
-  const [naming, namePanel] = useState(false),
-    [name, text] = useState('')
-  const [drop, over] = useState<{ key: string; after: boolean }>(),
-    drag = useRef<string[]>([])
-  // 放下操作使用本次渲染的队列版本。排序改变后先结束旧拖动，避免复用行误提交。
-  useLayoutEffect(() => {
-    if (!drag.current.length) return
-    drag.current = []
-    over(undefined)
-  }, [view?.version, tab, review, filter, query])
-  const anchor = useRef(initial?.anchor ?? ''),
-    capture = useRef(false)
-  const results = useQueueResults({ s, en, tab, review, query, filter, chosen, cursor })
+  const [name, text] = useState('')
   const {
-    all, byKey, hasPlays, pins, tails, bad, liked, upcoming, base, needle,
-    matches, hits, keys, groupAt, picked, allPicked, selected, selectedIds,
-    index, hit, isSearching, randomOpen, stop, loop, heard, strategy, next, nextKey, time, other
+    root, list, search, tab, setTab, review, query, input, filter, only, cursor,
+    menu, popup, show, rowMenu, naming, namePanel, closeNaming, results, v, groupHeight,
+    edit, run, pick, invert, clear, locateCurrent, go, focusSearch, handoff, keyDown, reorder
+  } = useQueueNavigation(props, size, video)
+  const {
+    all, byKey, hasPlays, pins, tails, bad, liked, base, matches, hits, keys, groupAt, picked,
+    allPicked, selected, index, hit, isSearching, randomOpen, stop, loop, heard, strategy,
+    next, nextKey, time, other
   } = results
-  const v = useQueueWindow(list, keys.length, size, groupAt, groupHeight)
-  const exists = byKey
-  const indexBefore = useRef(0)
-  const edit = (action: Action, keys?: string[], extra?: Partial<QueueCommand>) => {
-    send({ type: 'queueEdit', action, version: view?.version, keys, ...extra })
-  }
-  const pendingMatch = useRef<number | undefined>(undefined)
-  // 迟到的匹配结果包括撤销排序后的结果，不能覆盖更新的键盘或指针导航并滚回旧位置。
-  const point = (key: string) => {
-    window.clearTimeout(pendingMatch.current)
-    setCursor(key)
-  }
-  const pick = (key: string, shift = false, toggle = false) => {
-    if (!key) return
-    point(key)
-    const next = selectRows(keys, key, anchor.current, selected, shift, toggle)
-    if ((shift || toggle) && picked.size > selected.length) {
-      const visible = new Set(keys)
-      select(chosen.filter((k) => exists.has(k) && !visible.has(k)).concat(next))
-    } else select(next)
-    if (!shift) anchor.current = key
-  }
-  const reveal = (key: string, center = true) => {
-    const i = keys.indexOf(key)
-    if (i < 0) return
-    point(key)
-    if (full) list.current?.scrollIntoView({ block: 'nearest' })
-    v.scrollToIndex(i, { align: center ? 'center' : 'auto' })
-  }
-  const go = (step: number) => {
-    window.clearTimeout(pendingMatch.current)
-    if (!matches.length) return
-    reveal(matches[hit < 0 ? 0 : (hit + matches.length + step) % matches.length])
-  }
-  const invert = () => select(allPicked ? [] : keys.filter((k) => !picked.has(k)))
-  const clear = () => {
-    select([])
-    anchor.current = ''
-    list.current?.focus({ preventScroll: true })
-  }
-  const run = (action: Action, group = selected) => {
-    if (!group.length) return
-    edit(action, group)
-    if (action === 'remove') {
-      if (group === selected && group.length === chosen.length) select([])
-      else {
-        const removed = new Set(group)
-        select(chosen.filter((k) => !removed.has(k)))
-      }
-    }
-  }
-  const move = (group: string[], key: string, after: boolean) => {
-    if (review || !key || group.includes(key) || (!!needle && filter)) return
-    if (tab === 'plan') {
-      const chosen = new Set(group)
-      const ordered = upcoming.filter((k) => !chosen.has(k))
-      const pos = ordered.indexOf(key) + Number(after)
-      if (pos === upcoming.indexOf(group[0]) && group.every((k, i) => upcoming[pos + i] === k)) return
-      const priority = ordered.slice(0, pos).concat(group)
-      edit('next', priority.concat(ordered.slice(pos).filter((k) => pins.has(k))))
-    } else edit(after ? 'after' : 'before', group, { anchor: key })
-    point(group[0])
-    select(group)
-  }
-  const beforeSearch = useRef<{ tab: Tab; top: number; version?: number } | undefined>(undefined)
-  const locateCurrent = () => {
-    beforeSearch.current = undefined
-    find('')
-    only(false)
-    setTab('all')
-    point(current)
-    if (tab === 'all' && !review && !needle) reveal(current)
-    else capture.current = true
-    list.current?.focus({ preventScroll: true })
-  }
-  const input = (val: string) => {
-    if (!needle && val.trim() && !review && list.current)
-      beforeSearch.current = { tab, top: list.current.scrollTop, version: view?.version }
-    find(val)
-    if (!val) only(false)
-  }
-  const focusSearch = () => {
-    search.current?.focus()
-    search.current?.select()
-    if (full) search.current?.closest('.filter')?.scrollIntoView({ block: 'nearest' })
-  }
-  useLayoutEffect(() => {
-    list.current?.focus({ preventScroll: true })
-    const first = initial?.top ? keys.indexOf(initial.top) : -1
-    if (first >= 0) {
-      const before = [...groupAt.keys()].filter((i) => i < first).length
-      v.scrollToOffset(first * size + before * groupHeight + (initial?.offset ?? 0))
-    } else if (index >= 0) v.scrollToIndex(index, { align: 'center' })
-    if (locate) locateCurrent()
-  }, [])
-  useLayoutEffect(() => {
-    if (capture.current && tab === 'all' && !needle && current) {
-      reveal(current)
-      capture.current = false
-    }
-    if (index >= 0) indexBefore.current = index
-    else if (keys.length) point(keys[Math.min(keys.length - 1, indexBefore.current)])
-    else if (cursor) point('')
-  }, [keys, cursor, tab, current, index, needle])
-  useBrowsePosition(list, !review && !needle && !locate && keys.length ? memoryKey + '.' + tab : '',
-    listRows(keys.length, (i) => keys[i], size))
-  useLayoutEffect(() => {
-    // 滚动偏移为零时同样恢复。不同队列和标签各有书签，不能继承旧偏移。
-    const saved = beforeSearch.current
-    if (!saved) return
-    if (review || saved.tab !== tab || saved.version !== view?.version) beforeSearch.current = undefined
-    else if (!needle && list.current) {
-      list.current.scrollTop = saved.top
-      beforeSearch.current = undefined
-    }
-  }, [needle, tab, review, view?.version])
-  const firstQuery = useRef(true)
-  useLayoutEffect(() => {
-    if (firstQuery.current) {
-      firstQuery.current = false
-      if (initial) return
-    }
-    if (!needle || !matches.length) return
-    // 合并连续输入，不延迟明确的上一项或下一项操作，不移动焦点。
-    const first = matches[0]
-    pendingMatch.current = window.setTimeout(() => reveal(first, false), 85)
-    return () => window.clearTimeout(pendingMatch.current)
-  }, [needle, tab, filter, matches[0]])
-  useLayoutEffect(() => {
-    if (locate) locateCurrent()
-  }, [locate])
-  useLayoutEffect(() => {
-    if (menu?.key && !exists.has(menu.key)) popup(undefined)
-  }, [exists, menu?.key])
-  const controls = useRef<ListControls | null>(null)
-  useImperativeHandle(api, () => {
-    const commands: ListControls = {
-      count: keys.length,
-      selected: selected.length,
-      filter: input,
-      selectAll: () => select(keys),
-      invert,
-      clear,
-      play: () => {
-        if (selected[0]) send({ type: 'select', id: selected[0] })
-      },
-      append: () => run('tail'),
-      insert: () => run('next'),
-      like: () => send({ type: 'like', ids: selectedIds() }),
-      remove: () => run('remove'),
-      jot: () => onJot?.(selectedIds()),
-      saveSort: () => {},
-      filtered: !!needle || !!review,
-      visible: (action) => {
-        if (action === 'play' && keys[0]) send({ type: 'select', id: keys[0] })
-        else run(action === 'insert' ? 'next' : 'tail', keys)
-      }
-    }
-    return Object.assign((controls.current ??= commands), commands)
-  })
-  function handoff() {
-    const y = list.current?.scrollTop ?? 0
-    const top = v.getVirtualItems().find((row) => row.end > y)
-    expand?.({
-      tab,
-      query,
-      filter,
-      review,
-      selected: chosen,
-      cursor,
-      anchor: anchor.current,
-      top: keys[top?.index ?? 0],
-      offset: y - (top?.start ?? 0)
-    })
-  }
-  function show(e: MouseEvent, type: NonNullable<typeof menu>['type']) {
-    if (e.currentTarget instanceof HTMLElement)
-      popup(menu?.anchor === e.currentTarget ? undefined : { type, anchor: e.currentTarget })
-  }
-  function rowMenu(k: string, at: MenuAnchor, batch = false) {
-    if (!picked.has(k)) pick(k)
-    else if (!batch) point(k)
-    popup({ type: 'row', key: k, anchor: at, batch })
-  }
-  function closeNaming() {
-    namePanel(false)
-    root.current?.querySelector<HTMLButtonElement>('.qb-manage')?.focus({ preventScroll: true })
-  }
-  function keyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229 || menu ||
-        !e.currentTarget.contains(e.target as Node)) return
-    const mod = listPrimary(e.nativeEvent),
-      k = e.key.toLowerCase()
-    if (k === 'escape') {
-      if (naming) closeNaming()
-      // 抽屉可恢复旧查询，Esc 只处理用户当前操作的区域，忽略其他控件的残留筛选。
-      else if (picked.size && list.current?.contains(e.target as Node)) clear()
-      else if (query) input('')
-      else if (picked.size) clear()
-      else if (review) setTab('all')
-      else if (!full) open('')
-      else return
-    } else if (mod && k === 'f') focusSearch()
-    else if (e.target instanceof HTMLInputElement) return
-    else if ((mod && (k === 'z' || k === 'y')) ||
-        (k === 'z' && e.shiftKey && !e.altKey && e.ctrlKey !== e.metaKey))
-      edit(k === 'y' || e.shiftKey ? 'redo' : 'undo')
-    else if (e.target !== list.current) return
-    else if (mod && k === 'a') select(keys)
-    else if (mod && k === 'i' && !e.repeat) invert()
-    else if (e.ctrlKey || e.metaKey || (e.altKey && k !== 'arrowup' && k !== 'arrowdown')) return
-    else if (k === 'enter' && index >= 0 && !e.repeat) send({ type: 'select', id: cursor })
-    else if (k === ' ' && index >= 0) {
-      if (!e.repeat) pick(cursor, e.shiftKey, !e.shiftKey)
-    } else if (listDelete(e.nativeEvent)) run('remove')
-    else if ((k === 'contextmenu' || (k === 'f10' && e.shiftKey)) && index >= 0) {
-      const rect =
-        list.current?.querySelector('[data-index="' + index + '"]')?.getBoundingClientRect() ??
-        list.current!.getBoundingClientRect()
-      rowMenu(cursor, { x: rect.left + 40, y: rect.top + 22, origin: list.current! })
-    } else if (['arrowdown', 'arrowup', 'home', 'end'].includes(k)) {
-      const d = k === 'arrowup' ? -1 : 1
-      if (e.altKey && selected.length && tab !== 'played') {
-        const edge = keys.indexOf(d < 0 ? selected[0] : selected[selected.length - 1])
-        if (keys[edge + d]) {
-          move(selected, keys[edge + d], d > 0)
-          v.scrollToIndex(edge + d, { align: 'auto' })
-        }
-      } else {
-        const i = rowDestination(e.key, index, keys.length)
-        if (i !== undefined && keys[i]) {
-          if (e.shiftKey) {
-            if (!anchor.current) anchor.current = cursor
-            pick(keys[i], true)
-          }
-          else {
-            anchor.current = keys[i]
-            point(keys[i])
-          }
-          reveal(keys[i], false)
-        }
-      }
-    } else return
-    e.preventDefault()
-    e.stopPropagation()
-  }
+  const canEditSelected = queueHasOther(selected, current)
   const tabIcons = { plan: 'queuePlan', all: 'queueEntries', played: 'queuePlayed' } as const
   const tabs: [Tab, string][] = [
     ['plan', cn('接下来', 'Up next')],
@@ -615,7 +306,6 @@ export function QueueBoard({
                           : heard.has(key)
                             ? cn('已播', 'Played') + (heard.get(key)! > 1 ? ' ×' + heard.get(key) : '')
                             : ''
-              const movable = !review && tab !== 'played' && !(filter && needle)
               return (
                 <div
                   key={v.reuse ? 'scroll-' + slot : key}
@@ -632,7 +322,6 @@ export function QueueBoard({
                   aria-current={on}
                   data-focus={key === cursor || undefined}
                   data-hit={(key === cursor && hits.has(key)) || undefined}
-                  data-placement={drop?.key === key ? (drop.after ? 'after' : 'before') : undefined}
                   className={'queue-entry' + (p ? ' selected' : '') + (on ? ' current' : '')}
                   style={{
                     transform: 'translateY(' + (start + (heading ? groupHeight : 0)) + 'px)',
@@ -651,34 +340,7 @@ export function QueueBoard({
                     e.preventDefault()
                     rowMenu(key, { x: e.clientX, y: e.clientY, origin: e.currentTarget })
                   }}
-                  draggable={movable}
-                  onDragStart={(e) => {
-                    drag.current = p ? selected : [key]
-                    e.dataTransfer.effectAllowed = 'move'
-                    e.dataTransfer.setData('text/plain', track.title)
-                  }}
-                  onDragOver={(e) => {
-                    if (!movable || !drag.current.length) return
-                    e.preventDefault()
-                    const r = e.currentTarget.getBoundingClientRect(),
-                      after = e.clientY >= r.top + r.height / 2
-                    if (drop?.key !== key || drop.after !== after) over({ key, after })
-                    const box = list.current!.getBoundingClientRect()
-                    if (e.clientY < box.top + 28 || e.clientY > box.bottom - 28)
-                      list.current!.scrollBy(0, e.clientY < box.top + 28 ? -14 : 14)
-                  }}
-                  onDragEnd={() => {
-                    drag.current = []
-                    over(undefined)
-                  }}
-                  onDrop={(e) => {
-                    if (!movable || !drag.current.length) return
-                    e.preventDefault()
-                    e.stopPropagation()
-                    move(drag.current, key, drop?.after ?? false)
-                    drag.current = []
-                    over(undefined)
-                  }}
+                  {...reorder.row(key, track.title, p)}
                 >
                   {heading && (
                     <span
@@ -762,13 +424,13 @@ export function QueueBoard({
               <Icon name="clearSelection" />
               {cn('取消选择', 'Deselect')}
             </button>
-            <button className="pill" disabled={!selected.length} onClick={() => run('next')}>
+            <button className="pill" disabled={!canEditSelected} onClick={() => run('next')}>
               <Icon name="queueMoveNext" />
               {cn('下一首', 'Next')}
             </button>
             <button
               className="pill"
-              disabled={!selected.some((k) => k !== current)}
+              disabled={!canEditSelected}
               onClick={() => run('remove')}
             >
               <Icon name={selected.includes(current) ? 'queueKeepOnly' : 'queueRemove'} />
@@ -780,9 +442,9 @@ export function QueueBoard({
         ) : (
           <>
             <span className="grow" role="status">
-              {drop
+              {reorder.count
                 ? cn('移动 ', 'Move ') +
-                  drag.current.length +
+                  reorder.count +
                   (tab === 'plan' ? cn(' 项至优先播放', ' to priority') : cn(' 项', ' entries'))
                 : randomOpen && tab === 'plan'
                   ? cn('其余随机播放', 'Remaining tracks random')

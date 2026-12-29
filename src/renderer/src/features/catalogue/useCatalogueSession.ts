@@ -5,25 +5,24 @@ import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
 import { viewId } from '../../../../core/browseMemory'
 import { detailOffset, detailRank } from './DetailNavigation'
 import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../shared/sourceSections'
-import { favoritePlaylistTag, favoriteVideoTag, localVideoFeed, isRecommendation } from '../../../../shared/recommendations'
+import { isRecommendation } from '../../../../shared/recommendations'
 import { batchWindow } from '../../../../core/batches'
-import { appendPage, missedPages, restoredPage } from '../../../../core/appendPage'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PlaylistInfo } from '../../../../shared/playlist'
-import type { Entity } from '../../../../shared/model'
+import { missedPages } from '../../../../core/appendPage'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentEntity, profileTabs } from '../../../../shared/profiles'
 import { supports, sourceName, pageable } from '../../../../shared/catalogue'
-import { entityKey } from '../../../../shared/model'
+import { entityKey, type Bridge } from '../../../../shared/model'
 import type { CommentAuthor } from '../../../../shared/comments'
 import { api } from '../../audio/audio'
 import type { CatalogueRequest } from './SearchPanel'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
-import { entityPageTitle } from './PlaylistHeader'
+import { useCatalogueHeader } from './useCatalogueHeader'
 import { isLookup } from '../../../../shared/lookup'
 import { artistSection, filterChoices, profileIdentity, type Result, type StationProps } from './catalogueResult'
 import { useCatalogueTracks } from './useCatalogueTracks'
-import { appendCatalogue } from './appendCatalogue'
+import { CataloguePaging } from './cataloguePaging'
+import { catalogueError, emptyCatalogue, emptyNotice, finishPreview, kugouFilters, lookupNotice } from './catalogueResponse'
 
 export type CatalogueSession = ReturnType<typeof useCatalogueSession>
 
@@ -39,17 +38,6 @@ export function useCatalogueSession(props: StationProps) {
   const [filter, filterBy] = useState('')
   const filterInput = useRef<HTMLInputElement>(null)
   const tabs = useRef(new Map<string, { current: Result; trail: Result[] }>())
-  // 返回和切换标签时直接恢复已序列化卡片。保留快照中的详情数量，直到新结果替换。
-  const detailCounts = useRef(new Map<string, number>())
-  const rememberCount = useCallback((info: PlaylistInfo) => {
-    const count = info.plays ?? info.item.plays
-    if (info.partial || count == null) return
-    const key = entityKey(info.item)
-    const counts = detailCounts.current
-    counts.delete(key)
-    if (counts.size >= 96) counts.delete(counts.keys().next().value!)
-    counts.set(key, count)
-  }, [])
   const scope = 'online.' + (memoryScope ?? 'other') + '.' + source
   const [startSection] = useState(() => {
     const preferred = initialSection ?? (memoryScope && recall('tab', scope))
@@ -106,7 +94,7 @@ export function useCatalogueSession(props: StationProps) {
       void load(id, rootTerm(id))
       return
     }
-    token.current++
+    pages.begin()
     status('')
     wait(false)
     error('')
@@ -117,8 +105,8 @@ export function useCatalogueSession(props: StationProps) {
   const [result, show] = useState<Result>(),
     [msg, error] = useState(''),
     [fetching, wait] = useState(false)
+  const [pages] = useState(() => new CataloguePaging(api))
   const history = useRef<Result[]>([]),
-    token = useRef(0),
     view = useRef<HTMLDivElement>(null)
   const loading = fetching || result?.loadingKey != null
   const rootView = !!memoryScope && !history.current.length && result?.kind === tab.current && !result?.pendingView
@@ -189,41 +177,8 @@ export function useCatalogueSession(props: StationProps) {
     limit: batched ? portions.limit : undefined
   })
   const { selected, anchor, ids, canPlay } = tracks
-  const { profile: profileKind, id: profileTerm } = profileIdentity(section, result?.term ?? '')
-  const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
-  const rankId = result && detailRank(result.source, result.kind, result.term)
-  const artistView = !!views.length && profileKind.startsWith('artist')
-  const detail = !!(history.current.length || request)
-  const entityPage = !!(
-    (history.current.length && result?.kind !== 'byTag') ||
-    request?.name ||
-    request?.kind.endsWith('Id')
-  )
-  // 只接管按编号打开的首屏。详情内切换标签、补页或跳转其他对象仍保留原来的返回栈。
-  const openingId = request?.byId && !history.current.length &&
-    (!result || (result.pendingView && !result.detailCard && result.kind === request.kind &&
-      result.term === request.term && result.source === request.source)) ? request : undefined
-  const matchesDetail = (item: Entity) =>
-    currentEntity(result, item.source || 'NC', item.kind, item.id)
-  const cardPreview = result?.kind.endsWith('Id')
-    ? history.current.at(-1)?.items.find(matchesDetail) ?? s.favorites.find(matchesDetail)
-    : undefined
-  const previewCount = cardPreview && detailCounts.current.get(entityKey(cardPreview))
-  const preview = result?.detailCard?.preview ??
-    (cardPreview && previewCount != null ? { ...cardPreview, plays: previewCount } : cardPreview)
-  const galleryDetail = result?.source === 'DB' && /^(artist|radio).*Id$/.test(result.kind)
-  const photoCount = result?.photos?.length
-  const loaded = photoCount ?? result?.songs.length
-  const count =
-    result && (result.total != null || loaded)
-      ? { value: result.total ?? loaded ?? 0, loaded: result.total == null, photos: photoCount != null }
-      : undefined
-  const cardCount = result?.detailCard ? result.detailCard.count : count
-  const detailId = rankId || profileTerm
-  const pageTitle =
-    result?.kind.endsWith('Id') && (!result.name || result.name === detailId)
-      ? entityPageTitle(rankId ? 'rankId' : profileKind, result.source, detailId, en)
-      : ''
+  const { count, header } = useCatalogueHeader(props, section, result, history.current)
+  const { views, profileTerm, rankId, preview, rememberCount, detailCounts, detail } = header
   async function moreResults(current: Result) {
     if (batched && portions.pending) {
       const next = { ...current, batches: portions.next, y: view.current?.scrollTop || 0 }
@@ -231,89 +186,42 @@ export function useCatalogueSession(props: StationProps) {
       show(next)
       return
     }
-    const key = ++token.current
-    const { kind, term, source } = current
-    const page = current.page + 1
-    const data = current.ended
-      ? await api.lookup({
-          kind,
-          term,
-          page,
-          source,
-          ended: current.ended,
-          category: current.programCategory,
-          originalOrder: current.originalOrder
-        })
-      : undefined
-    const r = data
-      ? { ...data, photos: undefined, ncGap: undefined, kg: undefined, xm: undefined }
-      : await api.discover(kind, term, page, source, false, {
-          category: current.programCategory,
-          fromPlayer: request?.fromPlayer
-        })
-    if (key !== token.current) return
-    const merged = appendCatalogue(current, r, data, batched ? portions.next : current.batches, view.current?.scrollTop || 0)
-    if (!merged) {
-      await load(kind, term, 1, current.name, false, source, true)
+    const page = await pages.append(
+      current, batched ? portions.next : current.batches, () => view.current?.scrollTop || 0, request?.fromPlayer
+    )
+    if (!page || !pages.current(page.key)) return
+    if (!page.next) {
+      await load(current.kind, current.term, 1, current.name, false, current.source, true, current.programCategory)
       return
     }
-    appended.current = merged
-    show(merged)
+    appended.current = page.next
+    show(page.next)
   }
   const [attempt, setAttempt] = useState<() => void>()
   const [inspectEmpty, setInspectEmpty] = useState<() => void>()
   async function retrySite(site: string) {
     if (!result || loading || !result.failed?.includes(site)) return
-    const key = ++token.current
+    const key = pages.begin()
     wait(true)
     status('')
     try {
-      const page = result.pending?.[site]?.[0] ?? result.page
-      const data = result.ended ? await api.lookup({kind:result.kind,term:result.term,page,source:site,retry:true,category:result.programCategory}) : await api.discover(result.kind, result.term, page, site, true, {
-        fromPlayer: request?.fromPlayer,
-        category: result.programCategory
-      })
-      if (token.current !== key) return
-      if (data.failed?.includes(site)) throw Error('unavailable')
-      const pending = restoredPage(result.pending, site, page)
-      const updated={
-        ...result,
-        ended: page===result.page&&data.more?result.ended?.filter(key=>key!==site):result.ended,
-        responded: (result.responded??0)+(page===1?1:0),
-        categories: data.categories?.length ? data.categories : result.categories,
-        items: appendPage(result.items, data.items, entityKey),
-        songs: appendPage(result.songs, data.songs, (t) => t.id),
-        notes: Array.from(new Set([...(result.notes || []), ...(data.notes || [])])),
-        failed: Object.keys(pending),
-        pending,
-        more:
-          result.more ||
-          (page === result.page &&
-            pageable(site, result.kind) &&
-            data.more !== false &&
-            !!(data.songs.length || data.items.length)),
-        y: view.current?.scrollTop || 0
-      }
-      appended.current=updated
-      show(updated)
-      if (!data.items.length && !data.songs.length && !data.notes?.length)
+      const page = await pages.retry(key, result, site, () => view.current?.scrollTop || 0, request?.fromPlayer)
+      if (!page || !pages.current(key)) return
+      appended.current = page.next
+      show(page.next)
+      if (page.empty)
         status(sourceName(site) + cn(' 没有匹配结果', ' returned no matches'))
     } catch {
-      if (token.current === key)
+      if (pages.current(key))
         status(sourceName(site) + cn(' 仍不可用，可再次重试', ' remains unavailable. Try again.'))
     } finally {
-      if (token.current === key) wait(false)
+      if (pages.current(key)) wait(false)
     }
   }
-  // 详情停留超过预览请求时保留保存位置，提前返回时保留实时滚动位置。
   function settlePreview(key: number, data?: import('../../../../shared/lookup').SearchPage) {
-    const complete = (entry: Result): Result => ({
-      ...entry, ...data, loadingKey: undefined, settledKey: key, incomplete: !data,
-      pending: data ? missedPages(undefined, entry.page, data.failed) : entry.pending
-    })
-    history.current = history.current.map((entry) => entry.loadingKey === key ? complete(entry) : entry)
+    history.current = history.current.map((entry) => finishPreview(entry, key, data))
     const y = view.current?.scrollTop || 0
-    show((entry) => entry?.loadingKey === key ? { ...complete(entry), y } : entry)
+    show((entry) => entry && finishPreview(entry, key, data, y))
   }
   async function load(
     kind: string,
@@ -357,7 +265,7 @@ export function useCatalogueSession(props: StationProps) {
     const choices = push === 'replace' || (force && result?.kind === kind && result.term === term)
       ? filterChoices(result, kind, term)
       : {}
-    const key = ++token.current
+    const key = pages.begin()
     if (force && isRecommendation(kind)) reloadTags((n) => n + 1)
     status('')
     wait(true)
@@ -384,66 +292,41 @@ export function useCatalogueSession(props: StationProps) {
       return
     }
     setInspectEmpty(undefined)
-    setAttempt(() => () => void load(kind, term, page, name, detailCard ? 'replace' : false, target, true, programCategory, author))
+    setAttempt(() => () => void load(kind, term, page, name, detailCard ? 'replace' : false, target, true, programCategory, author, originalOrder))
     error('')
     let previewed = false
     try {
-      const interactive=!push&&!request?.fromPlayer&&!request?.name&&request?.kind===kind&&isLookup(kind)
-      const data=interactive?await api.lookup({kind,term,page,source:target,category:programCategory,retry:force,originalOrder},partial=>{
-        if (key !== token.current) return
-        previewed=true
+      const interactive = !push && !request?.fromPlayer && !request?.name && request?.kind === kind && isLookup(kind)
+      const data = interactive ? await api.lookup({
+        kind, term, page, source: target, category: programCategory, retry: force, originalOrder
+      }, partial => {
+        if (!pages.current(key)) return
+        previewed = true
         filterBy('')
-        show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,fromCover,y:0,more:false})
-      }):undefined
-      if (data && previewed && key !== token.current) return settlePreview(key, data)
-      const response =
+        show({ ...partial, loadingKey: key, kind, term, page, name, source: target,
+          programCategory, originalOrder, fromCover, y: 0, more: false })
+      }) : undefined
+      if (data && previewed && !pages.current(key)) return settlePreview(key, data)
+      const response: Awaited<ReturnType<Bridge['discover']>> =
         kind === 'saved'
-          ? {
-              items: s.favorites,
-              bili:undefined,
-              ncGap: undefined,
-              album: undefined,
-              songs: [],
-              notes: undefined,
-              failed: undefined,
-              photos: undefined,
-              kg: undefined,
-              xm: undefined,
-              categories: undefined,
-              more: undefined,
-              total: undefined
-            }
-          : data?{...data,photos:undefined,album:undefined,ncGap:undefined,bili:undefined,kg:undefined,xm:undefined}:await api.discover(kind, term, page, target, force, {
+          ? { items: s.favorites, songs: [] }
+          : data ?? await api.discover(kind, term, page, target, force, {
               category: programCategory,
               fromPlayer: request?.fromPlayer
             }, (rows) => {
-              if (key !== token.current) return
+              if (!pages.current(key)) return
               previewed = true
               filterBy('')
               show({ items: [], songs: rows, kind, term, page, name, source: target, author, detailCard, y: detailCard ? view.current?.scrollTop || 0 : 0, more: false })
             })
-      if (key !== token.current) return
+      if (!pages.current(key)) return
       const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, bili, kg, xm } = response
-      const firstId = request?.byId && !history.current.length && request.kind === kind &&
+      const firstId = !!request?.byId && !history.current.length && request.kind === kind &&
         request.term === term && request.source === target && page === 1 && !push && !previewed && !data
       // 详情和分页用正式 MID，首次请求的重试闭包仍须持有输入的数字编号。
-      const artistMid = kind === 'artistId' && target === 'QQ' && 'artistMid' in response ? response.artistMid : undefined
+      const artistMid = kind === 'artistId' && target === 'QQ' ? response.artistMid : undefined
       const identity = { term: artistMid ?? term, name: artistMid && name === term ? artistMid : name }
-      if (
-        !data?.failed.length &&
-        !songs.length &&
-        !items.length &&
-        !notes?.length &&
-        !photos?.length &&
-        !bili &&
-        !kg && !xm &&
-        !album && !ncGap &&
-        kind !== 'saved' &&
-        !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop') ||
-          (target === 'YY' && localVideoFeed(term)))) &&
-        !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
-        !detailCard && (firstId || !profileTabs(target, kind, term).length)
-      ) {
+      if (!detailCard && emptyCatalogue(response, kind, term, target, firstId, data)) {
         if (firstId) {
           if (failed?.length) error(cn('音源未能返回数据', 'The source did not respond'))
           else if (profileTabs(target, kind, term).length > 1) {
@@ -452,15 +335,7 @@ export function useCatalogueSession(props: StationProps) {
           }
           return
         }
-        if (!data) error(
-          failed?.length
-            ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
-            : term === favoritePlaylistTag && target === 'YY'
-              ? cn('暂无更多作品。可先在精选悦单中收藏音悦台悦单。', 'No more videos. Save a YinYueTai playlist first.')
-            : term === favoriteVideoTag && target === 'YY'
-              ? cn('暂无更多作品。可先收藏带艺人信息的音悦台 MV。', 'No more videos. Save a YinYueTai MV with artist credits first.')
-              : cn('没有可用内容', 'No results')
-        )
+        if (!data) error(emptyNotice(cn, target, term, failed))
         if (page === 1 && (data || isRecommendation(kind) || categories?.length))
           show({
             ended: data?.ended,
@@ -500,14 +375,7 @@ export function useCatalogueSession(props: StationProps) {
         songs,
         ncGap,
         album,
-        kg: choices.kg ? {
-          ...kg,
-          tags: kg?.tags?.length ? kg.tags : choices.kg.tags,
-          bookRanks: choices.kg.bookRanks?.length ? choices.kg.bookRanks : kg?.bookRanks,
-          periods: kg?.periods?.length ? kg.periods : choices.kg.periods,
-          chartIssues: kg?.chartIssues?.length ? kg.chartIssues : choices.kg.chartIssues,
-          chartIssue: kg?.chartIssue ?? choices.kg.chartIssue
-        } : kg,
+        kg: kugouFilters(kg, choices),
         xm,
         bili,
         notes,
@@ -527,18 +395,12 @@ export function useCatalogueSession(props: StationProps) {
         y: previewed || detailCard ? view.current?.scrollTop || 0 : 0
       }
       if (previewed) next.settledKey = key
-      if(data&&!items.length&&!songs.length&&data.failed.length){
-        const issue=Object.values(data.issues)[0]
-        status(data.responded?cn('已有来源返回，暂无匹配','No matches from responding sources'):
-          issue==='hfMaintenance'?cn('HiFiTi 正在维护，请稍后重试。','HiFiTi is under maintenance. Try again later.'):
-          issue==='yyDns'?cn('音悦台搜索域名解析失败，可粘贴公开 MV 链接。','Search DNS lookup failed. Paste a public YinYueTai MV link.'):
-          issue==='yyProtocol'?cn('音悦台要求官网请求信息（1102）','YinYueTai requires website request information (1102)'):
-          issue==='timeout'?cn('请求超时','Request timed out'):issue==='restricted'?cn('来源限制访问','Access restricted'):cn('暂时无法访问音源','Sources unavailable'))
-      }
+      if (data && !items.length && !songs.length && data.failed.length)
+        status(lookupNotice(cn, data))
       show(next)
     } catch (e) {
       if (previewed) settlePreview(key)
-      if (key === token.current) {
+      if (pages.current(key)) {
         if (page === 1 && isRecommendation(kind))
           show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false })
         const reason = /catalog-(\w+)/.exec(String(e))?.[1]
@@ -553,32 +415,10 @@ export function useCatalogueSession(props: StationProps) {
             return
           }
         }
-        error(
-          (
-            {
-              hfMaintenance: cn('HiFiTi 正在维护，请稍后重试。', 'HiFiTi is under maintenance. Try again later.'),
-              yyWebsite: cn('官网频道加载失败，可切回默认分类查看精选悦单。', 'Website channel unavailable. Choose Default for selected playlists.'),
-              yyProtocol: cn('音悦台要求官网请求信息（1102），请在官网查看。', 'YinYueTai requires website request information (1102). Open the website.'),
-              yyDns: cn('无法解析音悦台服务域名，可尝试公开 MV 或悦单链接。', 'YinYueTai service name could not be resolved. Try a public MV or playlist link.'),
-              certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
-              restricted: target === 'HK' && kind === 'mv'
-                ? cn('好看视频搜索受限，可粘贴公开视频链接或输入 vid: 加视频编号。', 'Haokan search is restricted. Paste a public video link or enter vid: followed by the video ID.')
-                : target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
-                ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
-                : cn('来源限制访问', 'Access restricted'),
-              qqRadioEmpty: cn('QQ 音乐暂未返回该电台的节目，请稍后重试。', 'QQ Music returned no tracks for this station. Try again later.'),
-              missing: cn('未找到这项资源。请核对音源和编号，资源也可能已下架。', 'Item not found. Check the source and ID. The item may have been removed.'),
-              network: cn('未能获取音源数据，请检查网络或稍后重试。', 'Could not retrieve data. Check your connection or try again later.'),
-              limited: cn('请求过于频繁', 'Rate limited'),
-              timeout: cn('请求超时', 'Request timed out'),
-              offline: cn('来源地址失效', 'Endpoint unavailable'),
-              format: cn('无法解析来源数据', 'Unexpected response')
-            } as Record<string, string>
-          )[reason || ''] || cn('暂时无法加载，请重试', 'Unavailable. Try again.')
-        )
+        error(catalogueError(cn, reason, { target, kind, term }))
       }
     } finally {
-      if (key === token.current) wait(false)
+      if (pages.current(key)) wait(false)
     }
   }
   function openKugou(kind: string, id: string, label: string) {
@@ -596,7 +436,7 @@ export function useCatalogueSession(props: StationProps) {
     void load(kind, id, 1, name, child ? true : 'replace', 'KG')
   }
   function pop() {
-    token.current++
+    pages.begin()
     status('')
     wait(false)
     error('')
@@ -627,7 +467,7 @@ export function useCatalogueSession(props: StationProps) {
       void load(startSection, rootTerm(startSection))
     }
     return () => {
-      token.current++
+      pages.begin()
       if (request && isLookup(request.kind) && !request.fromPlayer && !request.name)
         api.cancelLookup(request.kind)
     }
@@ -650,9 +490,6 @@ export function useCatalogueSession(props: StationProps) {
     view, episodePicker, captureCover, load, pop, retrySite, moreResults, visit, openKugou, tracks,
     nav: { section, station, active, kinds, sourceRoot, sheetSection, inDiscover, available, choose, tagRefresh, reloadTags },
     search: { filter, filterBy, filterOpen, toggleFilter, filterInput, openFilter },
-    header: {
-      detail, entityPage, openingId, inspectEmpty, artistView, profileKind, profileTerm, views, rankId, pageTitle,
-      galleryDetail, preview, cardCount, rememberCount, detailCounts
-    }
+    header: { ...header, inspectEmpty }
   }
 }

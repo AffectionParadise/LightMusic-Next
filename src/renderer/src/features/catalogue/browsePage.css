@@ -1,0 +1,150 @@
+.browse-nav {
+  margin-bottom: 12px;
+}
+.page-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 25px;
+  transition:
+    background-color var(--field-out) ease-out,
+    border-radius var(--disclosure-time) var(--ease-out),
+    box-shadow var(--field-in) ease-out;
+}
+.page-filter:hover {
+  background: var(--hover);
+}
+.page-filter button[aria-expanded] {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.page-filter .field-clear {
+  position: absolute;
+  right: 3px;
+}
+.page-filter .pattern {
+  flex: none;
+  width: 0;
+  padding: 0;
+  height: 32px;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0;
+  transition:
+    width var(--disclosure-time) var(--ease-out),
+    padding-right var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade);
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+.page-filter.open .pattern {
+  width: clamp(112px, 19cqw, 220px);
+  padding-right: 35px;
+  opacity: 1;
+  transition-delay: 0s, 0s, calc(var(--disclosure-time) * 0.25);
+}
+.reduce .page-filter,
+.reduce .page-filter .pattern {
+  transition: none;
+}
+/* 返回时保留搜索表单和收藏状态。展示资源时移出原控件的布局与键盘导航。 */
+.content:has(> .entity-detail)
+  > :is(.explore-heading, .search-field, .search-start, .heading, .favorite-tabs) {
+  display: none;
+}
+.content > .entity-detail {
+  order: -1;
+  flex: none;
+}
+.entity-detail strong {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discoveryTitle {
+  --reveal-gap: 8px;
+  height: 38px;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.discoveryTitle .failed-sources {
+  field-sizing: content;
+  flex: none;
+  padding-inline: 10px 7px;
+  gap: 6px;
+}
+.discoveryTitle.minimal {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.discoveryTitle strong {
+  font-size: 16px;
+  min-width: 0;
+}
+/* 列表为空或失败时仍显示筛选，提示和重试紧邻，不为播放操作留空。 */
+.discoveryTitle[data-feedback] {
+  flex-wrap: wrap;
+  gap: 10px;
+  height: auto;
+  min-height: 38px;
+}
+.discoveryTitle[data-feedback] > strong {
+  flex: 0 0 auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.discoveryTitle[data-feedback] > .recommendation-filter-slot {
+  order: -1;
+  flex-basis: 100%;
+}
+.discoveryTitle[data-feedback] > .catalogue-actions:empty {
+  display: none;
+}
+.discoveryTitle > svg,
+.catalogue-busy > svg {
+  animation: spin-loader 1s linear infinite;
+}
+@keyframes spin-loader {
+  to {
+    rotate: 360deg;
+  }
+}
+.page-tabs.profile-tabs {
+  margin-bottom: 10px;
+}
+.catalogue-scroll {
+  /* 加载下一段时暂时移除轨道下的行。 */
+  scrollbar-gutter: stable;
+  margin-inline: -6px;
+  padding-top: 4px;
+}
+.lyric-excerpt {
+  grid-column: 2 / -1;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--fg) 83%, transparent);
+}
+.lyric-excerpt.muted {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lyric-excerpt mark {
+  color: color-mix(in srgb, var(--accent) 58%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 650;
+  padding: 1px 2px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+}

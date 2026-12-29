@@ -1,0 +1,123 @@
+.album-skeletons,
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(130px, 17cqw, 188px)), 1fr));
+  gap: 22px 18px;
+  padding: 0 6px;
+}
+.album-skeletons i {
+  border-radius: 14px;
+  aspect-ratio: 1;
+  background: var(--hover);
+  animation: skeleton-fade 1.4s ease-in-out infinite alternate;
+}
+@keyframes skeleton-fade {
+  to {
+    opacity: 0.4;
+  }
+}
+.tile {
+  position: relative;
+  min-width: 0;
+}
+.tile > button:first-child {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+  gap: 5px;
+  justify-content: flex-start;
+}
+.tile > button:first-child > :is(strong, small) {
+  max-width: calc(100% - var(--text-clip-margin));
+}
+.tile-art {
+  position: relative;
+  margin-bottom: 5px;
+  border-radius: 14px;
+}
+.tile-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: inherit;
+  box-shadow: 0 5px 12px #0002;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
+}
+/* 计数位于头像下弧内，避开播放按钮。 */
+.tile-art:is([data-entity-kind='artist'], [data-entity-kind='user']) > .cover-stats {
+  border-radius: 0;
+  justify-content: center;
+  padding: 32px 14% max(22px, 10%);
+
+  .tile:has(> .tile-play) & {
+    padding-inline-end: max(14%, 44px);
+  }
+}
+/* 弹窗关闭会恢复触发焦点，仅当前输入方式可抬升卡片或显示临时操作。 */
+:where(html:not([data-list-keys])) .tile:hover,
+:where(html[data-list-keys]) .tile:has(:focus-visible) {
+  .tile-art {
+    box-shadow: 0 9px 17px #0003;
+  }
+  .btn {
+    opacity: 1;
+  }
+  @container (min-width: 655px) {
+    &.chart-feature img {
+      transform: translateY(-8px) scale(1.045);
+    }
+  }
+}
+.tile strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tile small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tile .btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  color: white;
+  background: #1117;
+  backdrop-filter: blur(9px);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.tile .btn :is(svg, .control-icon) {
+  width: 16px;
+  height: 16px;
+}
+.tile .btn[aria-pressed='true'] {
+  opacity: 1;
+}
+:where(html:not([data-list-keys])) .tile .btn:hover:not(:disabled) {
+  background: #141725be;
+}
+.tile .btn.resource-more {
+  left: 6px;
+  right: auto;
+}
+.tile .btn[aria-expanded='true'],
+.video-actions .btn[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.other-charts {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  margin: 5px 0 -6px;
+}
+.other-charts svg {
+  color: var(--accent);
+}

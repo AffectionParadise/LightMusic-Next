@@ -1,0 +1,65 @@
+.video .subtitle {
+  position: absolute;
+  z-index: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 90%;
+  line-height: 1.5;
+  color: white;
+  text-align: center;
+  text-shadow:
+    0 2px 4px #000,
+    0 0 6px #000a;
+  pointer-events: none;
+  transition: bottom 0.19s, max-height 0.19s;
+}
+/* 普通字幕与定位字幕共用可读区域。短窗下避免用户底距把最后一行推入标题。 */
+.video {
+  --cue-top: var(--caption-top, 0px);
+  --cue-bottom: var(--caption-bottom, clamp(99px, 15vh, 138px));
+}
+.cinema .video .subtitle {
+  --offset: max(var(--cue-bottom), min(var(--caption-offset, 0%), 100% - var(--cue-top) - 1lh));
+  --available: calc(100% - var(--cue-top) - var(--offset));
+  bottom: var(--offset);
+  max-height: var(--available);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+/* 单一行高的长字幕按整行展示，译文和图片使用各自的自然高度。 */
+.cinema .video .subtitle:not(:has(.secondary-caption, img)) {
+  max-height: min(var(--available), max(1lh, round(down, var(--available), 1lh)));
+}
+.video .cue-region {
+  position: absolute;
+  inset: var(--cue-top) 0 var(--cue-bottom);
+  pointer-events: none;
+  transition: inset-block 0.19s;
+}
+.reduce .video .cue-region {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .video .cue-region {
+    transition: none;
+  }
+}
+.video .cue-region .cue-plane {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* 字幕靠近上下边界时，避免渐变再次压暗首尾两行。 */
+.cinema .video:has(.subtitle, .cue-region) .video-chrome::before {
+  inset-block: 0;
+}
+.video :is(.subtitle, .cue-plane)[tabindex] {
+  pointer-events: auto;
+  outline-offset: -2px;
+}
+.video .subtitle > span,
+.video .subtitle > div > span {
+  background: #05070c82;
+  padding: 0.1em 0.43em;
+  border-radius: 0.22em;
+  -webkit-box-decoration-break: clone;
+}

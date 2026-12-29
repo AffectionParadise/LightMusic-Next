@@ -1,4 +1,4 @@
-import type { PersonalFeed, PersonalPage, PersonalItem } from '../../../../shared/sourceAccounts'
+import type { AccountRequest, PersonalFeed, PersonalPage, PersonalItem } from '../../../../shared/sourceAccounts'
 
 export type Loaded = Omit<PersonalPage, 'items'> & {
   items: (PersonalItem & { page: number })[]
@@ -26,8 +26,10 @@ export function appendPage(
   const knownGap = ((feed === 'playlist' || feed === 'cloud') && (page.missing ?? 0) > 0) ||
     (feed === 'dailyHistory' && !page.items.length)
   const stopped = duplicate || (!incoming.length && !knownGap && page.more) || (n >= 1700 && page.more)
+  // 续页允许只返回条目。保留首屏的分类，显式返回空选项时仍按平台结果清空。
+  const selector = page.variants === undefined ? previous : page
   return {
-    ...(page.variants && { variants: page.variants, selectedVariant: page.selectedVariant }),
+    ...(selector?.variants && { variants: selector.variants, selectedVariant: selector.selectedVariant }),
     items: [...(previous?.items ?? []), ...incoming.map((item) => ({ ...item, page: n }))],
     missing: (previous?.missing ?? 0) + (duplicate ? 0 : (page.missing ?? 0)),
     more: page.more && !stopped,
@@ -45,5 +47,26 @@ export function replaceKeys(data: Loaded, n: number, page: PersonalPage): Loaded
   return {
     ...data,
     items: data.items.map((item) => (item.page === n ? { ...page.items[i++], page: n } : item))
+  }
+}
+
+// 行键代表本次出现的位置。一次移出不能连带删除同曲的其他出现位置。
+export function updateAccountRow(
+  data: Loaded | undefined,
+  feed: PersonalFeed | undefined,
+  q: Extract<AccountRequest, { op: 'member' | 'subscribe' | 'like' | 'dislike' }>,
+  replacement?: PersonalItem
+) {
+  if (!data || !data.items.some((item) => item.key === q.key)) return data
+  if (q.op === 'subscribe')
+    return { ...data, items: data.items.map((item) => item.key === q.key ? { ...item, subscription: q.value } : item) }
+  if (q.op !== 'dislike' && (q.value || (q.op === 'like' && feed !== 'likes'))) return data
+  const insert = q.op === 'dislike' && replacement &&
+    !data.items.some((item) => item.identity === replacement.identity)
+  return {
+    ...data,
+    items: data.items.flatMap((item) =>
+      item.key !== q.key ? [item] : insert ? [{ ...replacement, page: item.page }] : []
+    )
   }
 }

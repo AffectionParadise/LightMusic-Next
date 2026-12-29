@@ -12,6 +12,7 @@ import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
 import { compositionKey, editingShortcut } from '../../../shared/keys'
 import { listPrimary } from './listKeys'
+import { menuOffset, menuScrollAction } from './menuScroll'
 import { watchSize } from './DialogLayer'
 import { type MenuAnchor, type MenuAlign, place, fadeMenu } from './menuPlacement'
 export { type MenuAnchor } from './menuPlacement'
@@ -122,17 +123,28 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       }
     }
     // 仅跟踪原始滚动链。焦点引起的滚动可能早于事件结束，菜单自身也能滚动。
-    const offsets = new Map<Element, [number, number]>()
+    const offsets = new Map<Element, ReturnType<typeof menuOffset>>()
     if (!nested) {
       for (let node: HTMLElement | null = origin ?? trigger; node; node = node.parentElement) {
-        offsets.set(node, [node.scrollLeft, node.scrollTop])
+        offsets.set(node, menuOffset(node))
       }
     }
     function scrolled(e: Event) {
       const node = e.target === document ? document.scrollingElement : e.target
       if (!(node instanceof Element)) return
       const start = offsets.get(node)
-      if (start && (node.scrollLeft !== start[0] || node.scrollTop !== start[1])) exit()
+      if (!start) return
+      const action = menuScrollAction(node, start)
+      if (action === 'close') return exit()
+      if (action === 'resize') {
+        if (!origin?.isConnected) return exit()
+        if (!(anchor instanceof HTMLElement)) {
+          const rect = origin.getBoundingClientRect()
+          if (anchor.y < rect.top || anchor.y > rect.bottom) return exit()
+        }
+        offsets.set(node, menuOffset(node))
+        position()
+      }
     }
     const unwatch = watchSize(el, position)
     position()
