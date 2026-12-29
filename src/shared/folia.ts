@@ -1,4 +1,3 @@
-import type { timeline } from '../core/lyrics'
 import type { Line } from './lyricLine'
 import { stageModes as effects } from './foliaPresentation'
 
@@ -43,7 +42,7 @@ function caption(value?: string) {
 export function foliaPlaceholder(title?: string, artist?: string, album?: string) {
   const labels = new Set([caption(title) || 'LightMusic', caption(artist), caption(album)])
   labels.delete('')
-  const lines: ReturnType<typeof timeline>['lines'] = Array.from(labels, (fullText, index) => {
+  const lines = Array.from(labels, (fullText, index) => {
     const startTime = index * 8
     return {
       id: String(index), fullText, startTime, endTime: startTime + 8,

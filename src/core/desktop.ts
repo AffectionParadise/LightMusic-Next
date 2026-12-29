@@ -1,10 +1,6 @@
+export type { DeskAction } from '../shared/windowOptions'
 import type { Prefs } from '../shared/model'
 import type { Rect } from './layout'
-
-export type DeskAction =
-  | { type: 'ink'; x: number; width: number }
-  | { type: 'idle' | 'tools' | 'options' | 'end' }
-  | { type: 'move' | 'left' | 'right' | 'drag'; x: number; y: number; horizontal?: boolean }
 
 type JavaAnchor = { x: number; y: number; automatic: boolean; owner: boolean }
 export type DeskPlacement = Rect & { area?: Rect; display?: number; javaAnchor?: JavaAnchor }

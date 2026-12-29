@@ -1,3 +1,5 @@
+import type { MixBlock } from '../shared/foliaAnalysis'
+export type { MixBlock } from '../shared/foliaAnalysis'
 import type { Local, State } from '../shared/model'
 import { privateMode } from '../shared/playHistory'
 import { contextSamples, windowSamples } from './foliaAnalysis'
@@ -10,7 +12,6 @@ export const mixes = {
   backing: [1, 1, 1, 0],
   voice: [0, 0, 0, 1]
 }
-export type MixBlock = { offset: number; channels: Float32Array[][] }
 
 export function stemEligibility(s: State, t?: Partial<Local>) {
   if (!t || t.source || t.video || t.noDownload || t.restricted || t.missing ||

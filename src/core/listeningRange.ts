@@ -1,15 +1,12 @@
+import type { Query, Span, Step } from '../shared/listeningReport'
+import { kinds } from '../shared/listeningReport'
+export { kinds } from '../shared/listeningReport'
+export type { Kind, Query, Span, Step } from '../shared/listeningReport'
 // 日编号表示本地日期，不代表时刻或 UTC 偏移。
 export const dayMs = 86400000
 export const localDay = (d = new Date()) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / dayMs
 export const dayDate = (day: number) => new Date(day * dayMs)
 export const isoDay = (day: number) => dayDate(day).toISOString().slice(0, 10)
-export const kinds = ['day', 'week', 'month', 'quarter', 'year', 'all', 'custom'] as const
-export type Kind = (typeof kinds)[number]
-export type Query =
-  | { kind: Exclude<Kind, 'custom' | 'all'>; day: number }
-  | { kind: 'custom'; day: number; end: number }
-  | { kind: 'all' }
-export type Span = { start: number; end: number }
 export const lastDay = Date.UTC(2244, 0, 1) / dayMs - 1
 export const validYear = (y: number) => Number.isInteger(y) && y >= 1970 && y <= 2243
 export const yearQuery = (year: number): Query => ({ kind: 'year', day: Date.UTC(year, 0, 1) / dayMs })
@@ -78,7 +75,6 @@ export function adjacent(q: Query, direction: -1 | 1): Query | undefined {
   return validQuery(next) ? next : undefined
 }
 
-export type Step = 'period' | 'day' | 'week' | 'month' | 'year'
 export function groupDays({ start, end }: Span) {
   const length = end - start + 1
   const step: Step =

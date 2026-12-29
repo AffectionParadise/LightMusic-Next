@@ -1,6 +1,7 @@
+import type { Theme } from '../shared/theme'
+export type { Theme } from '../shared/theme'
 import { Unzip, UnzipInflate, zipSync, strToU8, strFromU8 } from 'fflate'
 import { readablePair, songPair } from '../shared/foliaColors'
-import type { FoliaPair } from '../shared/foliaAi'
 import { z } from 'zod'
 const color = z.string().regex(/^#[a-f0-9]{6}([a-f0-9]{2})?$/i)
 const manifest = z.object({
@@ -16,22 +17,6 @@ const manifest = z.object({
   colors: z.record(z.string(), color),
   opacity: z.number().min(0).max(1).optional()
 })
-export type Theme = {
-  folia?: FoliaPair
-  id: string
-  zh: string
-  en: string
-  mode: string
-  background: string
-  image: string
-  colors: { textPrimary: string; accent: string; lyricHighlight?: string; spectrum?: string }
-  opacity?: number
-  category?: string
-  recommendedFor?: readonly string[]
-  contrastLevel?: string
-  dynamicBackground?: boolean
-  imagePosition?: string
-}
 const maxImage = 32 * 1024 * 1024
 export function readTheme(data: Uint8Array, id: string) {
   if (data.length > maxImage + 131072) throw Error('size')

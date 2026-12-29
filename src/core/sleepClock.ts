@@ -1,32 +1,5 @@
-export type SleepMode = 'duration' | 'finish' | 'at' | 'at-end' | 'tracks' | 'current'
-export type SleepOptions = {
-  sleepSource?: 'panel' | 'command'
-  latest?: number
-  fadeSeconds?: 0 | 15 | 30
-  quitAfter?: boolean
-}
-export type SleepPlan = SleepOptions & {
-  sleepId?: number
-  sleepMode?: SleepMode
-  timer?: number
-  finishTrack?: boolean
-  remainingTracks?: number
-  waitingKey?: string
-}
-export type SleepReason =
-  | 'time'
-  | 'track'
-  | 'limit'
-  | 'unavailable'
-  | 'wake'
-  | 'chapter'
-  | 'skipped'
-  | 'changed'
-  | 'failed'
-  | 'empty'
-  | 'live'
-  | 'now'
-export type SleepResult = { reason: SleepReason; at: number; quit?: boolean }
+import type { SleepOptions, SleepPlan, SleepReason, SleepResult, SleepTarget } from '../shared/sleepClock'
+export type { SleepMode, SleepOptions, SleepPlan, SleepReason, SleepResult } from '../shared/sleepClock'
 export const fiveMinutes = 300000
 export const sleepDay = 86400000
 
@@ -131,7 +104,6 @@ export function sleepFade(plan: SleepPlan, left: number | undefined, now = Date.
   return Math.max(0, Math.min(1, seconds / plan.fadeSeconds))
 }
 
-type SleepTarget = { key: string; reliable: boolean }
 // 主进程维护单个计时器，延长时保留标识，替换时更换。各回调还要捕获自身计划。
 export class SleepClock {
   plan: SleepPlan = {}

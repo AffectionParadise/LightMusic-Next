@@ -1,9 +1,7 @@
+import type { ImportOutcome } from '../shared/bridge'
+export type { ImportOutcome } from '../shared/bridge'
 import type { State, Track } from '../shared/model'
 import { canAttemptPlayback } from '../shared/sources'
-
-export type ImportOutcome =
-  | { kind: 'cancelled' | 'empty' | 'failed' | 'listMissing' }
-  | { kind: 'imported'; added: number; updated: number; candidateId?: string }
 
 export function candidate(t?: Track) {
   return t && !t.missing && !t.restricted && canAttemptPlayback(t) ? t : undefined

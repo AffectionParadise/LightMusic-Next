@@ -1,42 +1,6 @@
-import type { Track } from '../shared/model'
+import type { DayTrack, Footprint, FootprintGroup, WeekCell, MonthTrack, ListeningPatterns } from '../shared/listeningReport'
+export type { DayTrack, Footprint, FootprintGroup, WeekCell, MonthTrack, ArtistSummary, ListeningPatterns, ListeningInsightsData } from '../shared/listeningReport'
 import { dayDate, type Query, type Span } from './listeningRange'
-
-export type DayTrack = Pick<Track, 'id' | 'title' | 'artist'> & { ms: number; days: number }
-export type Footprint = DayTrack & { firstDay: number; priorDay?: number }
-export type FootprintGroup = {
-  kind: 'first' | 'recent' | 'gap'
-  count: number
-  ms: number
-  examples: Footprint[]
-}
-export type WeekCell = { ms: number; days: number; lead?: DayTrack }
-export type MonthTrack = DayTrack & { months: number }
-type TimedSpan = Span & { ms: number }
-export type ArtistSummary = {
-  name: string
-  ms: number
-  count: number
-  lead: DayTrack
-  tied: number
-}
-export type ListeningPatterns = {
-  medianMs?: number
-  progress?: { current: TimedSpan; previous: TimedSpan }
-  overlap?: { common: number; union: number }
-  followUp?: { eligible: number; repeated: number }
-  topFiveMs?: number
-  months?: { leaders: MonthTrack[]; tied: number }
-  artists: ArtistSummary[]
-}
-export type ListeningInsightsData = {
-  patterns?: ListeningPatterns
-  hasEarlier: boolean
-  timeLeaders: { id: string; days: number }[]
-  dayLeaders: DayTrack[]
-  dayRange: { min: number; max: number; tied: number }
-  groups: FootprintGroup[]
-  cells: WeekCell[]
-}
 
 const byTime = (a: DayTrack, b: DayTrack) => b.ms - a.ms || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 const byDays = (a: DayTrack, b: DayTrack) => b.days - a.days || byTime(a, b)

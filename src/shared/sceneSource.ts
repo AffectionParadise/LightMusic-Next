@@ -1,4 +1,4 @@
-import type { Theme } from '../core/theme'
+import type { Theme } from './theme'
 import { scenePicture, type Scene } from './appearance'
 import type { State } from './model'
 

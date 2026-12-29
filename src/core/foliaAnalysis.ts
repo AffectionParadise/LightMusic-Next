@@ -1,24 +1,6 @@
+import type { DrumHit, FoliaFeatures, StemInput, StemSummary } from '../shared/foliaAnalysis'
+export type { DrumHit, FoliaFeatures, FoliaScan, StemInput, StemSummary } from '../shared/foliaAnalysis'
 import type { MixFeatures } from './mixAnalysis'
-
-export type DrumHit = { time: number; kind: 'kick' | 'snare' | 'hat'; strength: number }
-export type FoliaFeatures = {
-  beatTimes: number[]
-  downbeats?: number[]
-  provider?: string
-  drums?: DrumHit[]
-  vocals?: { start: number; levels: number[] }
-  coverage?: [number, number][]
-}
-export type FoliaScan = {
-  session: number
-  status: 'waiting' | 'checking' | 'uncached' | 'analyzing' | 'ready' | 'missing' | 'unsupported' | 'failed' | 'partial'
-  cached?: boolean
-  data?: FoliaFeatures
-  job?: string
-  device?: 'webgpu' | 'mnn' | 'fallback'
-}
-export type StemInput = { weights?: Uint8Array; pcm: Int16Array; samples: number }
-export type StemSummary = { drums: DrumHit[]; voice: number[] }
 
 export function mixSnapshot(f: MixFeatures, whole = false): FoliaFeatures | undefined {
   const clean = (values: number[] = []) => values.filter(t => Number.isFinite(t) && t >= 0 && t < f.duration)

@@ -39,8 +39,8 @@ export type Bridge = {
   answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void
   tray: (action: import('./tray').TrayAction, value?: number, session?: number) => void
   onTray: (cb: (view: import('./tray').TrayView | null) => void) => () => void
-  desk: (event: import('../core/desktop').DeskAction) => void
-  onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
+  desk: (event: import('./windowOptions').DeskAction) => void
+  onMiniLayout: (cb: (layout: import('./windowOptions').MiniLayout) => void) => () => void
   onMiniFailure: (cb: (message: string) => void) => () => void
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
@@ -58,26 +58,26 @@ export type Bridge = {
   initial: () => Promise<State>
   requestState: () => void
   onDownloadProgress?: (cb: (batch: DownloadBatch) => void) => () => void
-  onQueueUpdate: (cb: (state: import('../core/queueTransfer').QueueUpdate) => void) => () => void
+  onQueueUpdate: (cb: (state: import('./queueTransfer').QueueUpdate) => void) => () => void
   exportV4a: (options: import('./v4aExport').V4aExport) => Promise<boolean>
   deviceEffects: (request: import('./deviceEffects').DeviceEffectsRequest) => Promise<boolean>
   ddcLibrary: (request: DdcRequest) => Promise<DdcReply>
   historyPage: (offset: number) => Promise<import('./playHistory').HistoryPage>
   historyPageText: (offset: number) => Promise<string>
   listeningReport: (
-    query: number | import('../core/listeningRange').Query,
+    query: number | import('./listeningReport').Query,
     scope?: import('./playHistory').HistoryScope,
     details?: boolean,
     library?: boolean
-  ) => Promise<import('../core/listening').ListeningReport>
-  saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
+  ) => Promise<import('./listeningReport').ListeningReport>
+  saveListeningPoster: (range: import('./listeningReport').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   strokeModels: () => Promise<Uint8Array[] | undefined>
   stemWindow: (session: number, index: number, native?: boolean, shift?: number) => Promise<
-    { weights?: Uint8Array; count: number } | import('../core/foliaAnalysis').StemInput |
-    import('../core/stemMixer').MixBlock | undefined>
-  foliaWindow: (job: string, index: number, summary?: import('../core/foliaAnalysis').StemSummary | null) => Promise<import('../core/foliaAnalysis').StemInput | undefined>
-  mixWindow: (session: number, key: string, stamp: string) => Promise<import('../core/autoMix').NeuralWindow | undefined>
+    { weights?: Uint8Array; count: number } | import('./foliaAnalysis').StemInput |
+    import('./foliaAnalysis').MixBlock | undefined>
+  foliaWindow: (job: string, index: number, summary?: import('./foliaAnalysis').StemSummary | null) => Promise<import('./foliaAnalysis').StemInput | undefined>
+  mixWindow: (session: number, key: string, stamp: string) => Promise<import('./autoMix').NeuralWindow | undefined>
   stageProbe: (token: string, start: boolean) => Promise<boolean | StageProbeResult | undefined>
   chooseVideoBackdrop: (remove: boolean) => Promise<'ok' | 'cancel' | 'error'>
   lyricMovie: (request: import('./lyricMovie').MovieRequest) => Promise<import('./lyricMovie').MovieStatus>
@@ -152,6 +152,10 @@ export type Bridge = {
     } & import('./comments').CommentPage
   >
   search: (q: string, source: string, page: number, retry?: boolean) => Promise<Track[]>
-  guideImport: (source: 'files' | 'folder' | File[]) => Promise<import('../core/quickStart').ImportOutcome>
+  guideImport: (source: 'files' | 'folder' | File[]) => Promise<ImportOutcome>
   drop: (files: File[], list?: string) => Promise<string>
 }
+
+export type ImportOutcome =
+  | { kind: 'cancelled' | 'empty' | 'failed' | 'listMissing' }
+  | { kind: 'imported'; added: number; updated: number; candidateId?: string }

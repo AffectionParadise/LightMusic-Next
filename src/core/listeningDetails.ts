@@ -1,28 +1,8 @@
+import type { PlayGroup, PlayBehavior, ListeningDetails } from '../shared/listeningReport'
+export type { PlayGroup, PlayDimension, PlaySample, PlayBehavior, ListeningDetails } from '../shared/listeningReport'
 import { separateSessions, type HistoryEvent } from '../shared/playHistory'
 import type { ListeningLog, ListeningReport } from './listening'
 import { median } from './listeningInsights'
-
-export type PlayGroup = { name: string; ms: number; other?: boolean }
-export type PlayDimension = 'source' | 'origin' | 'list'
-export type PlaySample = { eligible: number; matched: number }
-export type PlayBehavior = {
-  whole: number
-  coverage: PlaySample
-  brief?: PlaySample & { seconds: number }
-  restarted: PlaySample
-}
-export type ListeningDetails =
-  | { state: 'inconsistent' | 'totals' }
-  | {
-      state: 'covered'
-      ms: number
-      count: number
-      sessions: { count: number; longestMs: number; medianMs: number }
-      podcastMs: number
-      groups: Record<PlayDimension, PlayGroup[]>
-      albumNames: PlayGroup[]
-      behavior: PlayBehavior
-    }
 
 export function topGroups(map: Map<string, number>, total: number) {
   const rows: PlayGroup[] = []

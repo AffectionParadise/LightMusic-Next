@@ -180,10 +180,10 @@ export type State = {
   lyricLookup?: LookupReport
   lyricProvider?: string
   nextKey?: string
-  mixDevices?: import('../core/autoMix').MixDevice[]
+  mixDevices?: import('./autoMix').MixDevice[]
   mixFolder?: string
   styleTempo?: import('./foliaDirector').TempoState
-  foliaScan?: import('../core/foliaAnalysis').FoliaScan
+  foliaScan?: import('./foliaAnalysis').FoliaScan
   mixFiles?: number[]
   mixInstall?: {
     speed?: number
@@ -192,7 +192,7 @@ export type State = {
     received: number
     total: number
   }
-  autoMix?: import('../core/autoMix').MixView
+  autoMix?: import('./autoMix').MixView
   repeatFade?: { session: number; key: string; duration: number; offset: number }
   // 队列自然前进，含无法复用预加载解码器的情况。
   autoAdvanceFrom?: number
@@ -286,7 +286,7 @@ export type State = {
   themeStars: string[]
   themeRecent: string[]
   themeArchive: string[]
-  themes: import('../core/theme').Theme[]
+  themes: import('./theme').Theme[]
   tracks: Record<string, Track>
   lists: List[]
   history: string[]

@@ -1,4 +1,4 @@
-import type { SleepOptions, SleepPlan, SleepResult } from '../core/sleepClock'
+import type { SleepOptions, SleepPlan, SleepResult } from './sleepClock'
 // Folia 评论可无时间、时间为零或有时间无文字。即使标签缩写，每条仍保留一个可定位书签。
 export type Moment = {
   kind: 'tag' | 'untimed' | 'comment' | 'pin'

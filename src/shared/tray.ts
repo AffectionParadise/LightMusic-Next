@@ -2,7 +2,7 @@ import type { SceneSource } from './sceneSource'
 import type { Track } from './model'
 
 export type TrayView = {
-  sleep?: import('../core/sleepClock').SleepPlan
+  sleep?: import('./sleepClock').SleepPlan
   dialog?: SceneSource
   origin?: { x: number; y: number }
   downloadActive?: number

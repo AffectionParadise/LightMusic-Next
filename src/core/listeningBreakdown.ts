@@ -1,19 +1,8 @@
-import type { Track } from '../shared/model'
+import type { Song, ListeningSegment, Breakdown } from '../shared/listeningReport'
+export type { Song, Ranked, Bucket, ListeningSegment, Breakdown } from '../shared/listeningReport'
 import { dayDate, type Span, type Query } from './listeningRange'
 
-export type Song = Pick<Track, 'id' | 'title' | 'artist'>
 export type Recordings = Song & { slots: Record<number, number> }
-export type Ranked = Song & { ms: number }
-export type Bucket = Span & { ms: number; lead?: Ranked }
-export type ListeningSegment = { label: number; ms: number; count: number; fresh: number; days: number }
-export type Breakdown = {
-  by: 'hour' | 'weekend' | 'third' | 'month' | 'quarter' | 'year' | 'half'
-  segments: ListeningSegment[]
-  firstTracks: number
-  returningTracks: number
-  repeatedTracks: number
-  repeatedMs: number
-}
 function segmentKind(q: Query, { start, end }: Span): Breakdown['by'] {
   if (start === end) return 'hour'
   switch (q.kind) {

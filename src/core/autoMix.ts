@@ -1,58 +1,20 @@
+import type { MixKind, MixDecision, MixDevice, MixRejection, MixTrace } from '../shared/autoMix'
+export type { MixKind, MixDecision, MixDevice, MixRejection, MixTrace, NeuralWindow, MixView } from '../shared/autoMix'
 import type { Line } from './lyrics'
 import type { Prefs, Track } from '../shared/model'
 import type { SongSection } from '../shared/songSections'
 import { clamp, loudness, type MixFeatures } from './mixAnalysis'
 
-export type MixKind = 'gapless' | 'beat' | 'bars' | 'beats' | 'playOut' | 'reverb' | 'crossfade'
-export type MixDecision = {
-  kind: MixKind
-  exit: number
-  entry: number
-  seconds: number
-  rate: number
-  glide: boolean
-  pivot: number
-  gain: number
-  recoverDb?: number
-  release: number
-  score: number
-  clash: number
-  stems?: [string, string]
-  lead?: number
-  beat: number
-}
-export type MixDevice = { id: string; index: number; name: string; mib: number }
 export function selectedMixDevice(devices: MixDevice[], key: string) {
   return key
     ? devices.find((d) => d.id === key)
     : devices.slice().sort((a, b) => b.mib - a.mib || a.index - b.index)[0]
 }
-export type MixRejection = 'signal' | 'window' | 'silence' | 'grid' | 'protection' | 'voices' | 'collision'
-export type MixTrace = {
-  tried: number
-  rejected: Partial<Record<MixRejection, number>>
-  top: Pick<MixDecision, 'kind' | 'score' | 'seconds' | 'clash' | 'exit' | 'entry' | 'rate'>[]
-  sync?: 'tempo' | 'deviation' | 'grid'
-}
 export function mixTrace(): MixTrace {
   return { tried: 0, rejected: {}, top: [] }
 }
-export type NeuralWindow = { pcm: [Int16Array, Int16Array]; weights: Uint8Array }
 export function windowStamp(plan: MixDecision) {
   return [plan.kind, plan.exit, plan.entry, plan.seconds, plan.rate, plan.pivot, plan.lead ?? 0].join('/')
-}
-export type MixView = {
-  neural?: boolean
-  trace?: MixTrace
-  providers?: string[]
-  session: number
-  key: string
-  status: 'analyzing' | 'preloadFailed' | 'unavailable' | 'ready' | 'unsupported' | 'late'
-  plan?: MixDecision
-  fallbackFade?: { duration: number; offset: number }
-  bpm?: number[]
-  models?: string[]
-  analysis?: import('./foliaAnalysis').FoliaFeatures
 }
 export function validMixMirror(value: unknown): value is string {
   return (

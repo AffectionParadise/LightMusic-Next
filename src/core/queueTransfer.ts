@@ -1,6 +1,8 @@
+import type { Base, Delta, CatalogBase, QueueUpdate } from '../shared/queueTransfer'
+export type { QueueUpdate } from '../shared/queueTransfer'
 import type { State, Track } from '../shared/model'
 import { catalogBuilder, updateCatalog } from './catalogSnapshot'
-import { isQueueSuffix, queuePositions, queueSuffix, type Entry, type QueueView } from './queue'
+import { isQueueSuffix, queuePositions, queueSuffix, type Entry } from './queue'
 
 // 曲库维护可变字典，日志仅记录标识，排除历史曲目对象。批量导入期间休眠的窗口接收新基线。
 type Journal = { first: number; ids: string[] }
@@ -28,32 +30,9 @@ export function publishTrack(s: Pick<State, 'tracks'>, track: Track) {
   trackChanged(s, track.id)
 }
 
-type Base = Pick<State, 'queue' | 'queueView' | 'tracks' | 'lists' | 'lines'>
-type Delta = Omit<State, keyof Base> & {
-  sequence: number
-  lines?: State['lines']
-  queueBase: number
-  catalogBase: number
-  cursor: number
-  lists?: State['lists']
-  changes?: [string, Track | null][]
-  queueView?: Omit<QueueView, 'upcoming'>
-  // 数字表示已核实连续后缀的起始索引，0 表示整队，queue.length 表示空后缀。
-  upcoming?: Uint32Array | number
-  indices?: Uint32Array
-  inserted?: Entry[]
-  restorePrevious?: boolean
-}
 // 避免大型对象图被 Electron 和 contextBridge 各复制一次。限制临时 JSON 字符串大小，
 // 解码后复用目录的标识字符串。
 const pageSize = 1024
-type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
-  catalogPages: Uint8Array[]
-  queuePages: Uint8Array[]
-  listPages: (Omit<State['lists'][number], 'ids'> & { pages: Uint8Array[] })[]
-  suffixStart?: number
-}
-export type QueueUpdate = State | CatalogBase | Delta
 
 // 仅压缩标量字段相同的页面，混合布局、嵌套元数据及非标准键保留原传输格式。
 type Scalar = string | boolean | number | null

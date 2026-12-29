@@ -1,58 +1,12 @@
+import type { ListeningReport } from '../shared/listeningReport'
+export type { ListeningReport } from '../shared/listeningReport'
 import type { Track } from '../shared/model'
 import type { HistoryEvent } from '../shared/playHistory'
-import {
-  equalProgress,
-  listeningInsights,
-  median,
-  monthNumber,
-  type ArtistSummary,
-  type ListeningInsightsData
-} from './listeningInsights'
-import type { ListeningDetails } from './listeningDetails'
-import type { libraryStatistics, ListeningLibrary } from './listeningLibrary'
-import {
-  adjacent,
-  bounds,
-  dayDate,
-  dayMs,
-  localDay,
-  groupDays,
-  validQuery,
-  yearQuery,
-  type Span,
-  type Query,
-  type Step
-} from './listeningRange'
-import { type Breakdown, type Bucket, type Ranked, type Recordings, type Song, breakdown, type ListeningSegment } from './listeningBreakdown'
+import { equalProgress, listeningInsights, median, monthNumber, type ArtistSummary } from './listeningInsights'
+import type { libraryStatistics } from './listeningLibrary'
+import { adjacent, bounds, dayDate, dayMs, localDay, groupDays, validQuery, yearQuery, type Query } from './listeningRange'
+import { type Bucket, type Recordings, type Song, breakdown, type ListeningSegment } from './listeningBreakdown'
 export { type ListeningSegment, type Breakdown, labelForDay } from './listeningBreakdown'
-
-export type ListeningReport = {
-  insights?: ListeningInsightsData
-  plays?: ListeningDetails
-  library?: ListeningLibrary
-  scoped?: boolean
-  scopedPlays?: number
-  breakdown: Breakdown
-  year: number
-  years: number[]
-  ms: number
-  days: number
-  streak: number
-  streakStart: number
-  daily: number[]
-  weekdays: number[]
-  artistCount: number
-  count: number
-  query: Query
-  range: Span
-  step: Step
-  buckets: Bucket[]
-  previous?: Span & { ms: number }
-  hasData: boolean
-  periods: number[]
-  tracks: Ranked[]
-  artists: { name: string; ms: number; count: number }[]
-}
 
 // 本地日期编码为连续整数，兼容夏令时切换。每天四个六小时时段，不记录单次播放或跳转时间戳。
 function slot(at: number) {

@@ -16,6 +16,19 @@ test('检查跨层静态导入、再导出、归一化路径、类型和延迟�
   assert.ok(errors.every(s => s.includes('不允许的跨层依赖')))
 })
 
+test('共享模型与桥接契约不再豁免算法层的纯类型引用', () => {
+  const files = ['model', 'bridge', 'folia', 'playbackTools', 'sceneSource', 'tray']
+  for (const statement of [
+    "import { type Track } from '../core/a'",
+    "export type { Track } from '../core/a'",
+    "type T = import('../core/a').Track"
+  ]) {
+    const errors = inspect(Object.fromEntries(files.map(name => [`shared/${name}.ts`, statement])))
+    assert.equal(errors.length, files.length)
+    assert.ok(errors.every(error => error.includes('不允许的跨层依赖')))
+  }
+})
+
 test('新的共享命令和选项不反向导入核心实现类型', () => {
   const errors = inspect({
     'shared/command.ts': "type A = import('../core/queueEdits').QueueCommand",
@@ -27,7 +40,7 @@ test('新的共享命令和选项不反向导入核心实现类型', () => {
 
 test('区分共享契约中的纯类型和运行时依赖，忽略注释及示例文本', () => {
   assert.deepEqual(inspect({
-    'shared/model.ts': "import { type A } from '../core/a'\nexport type B = import('../core/a').B",
+    'shared/model.ts': "import { type A } from './a'\nexport type B = import('./a').B",
     'core/a.ts': "import '../shared/model'\nconst demo = \"require('../main/fixture')\"",
     'main/index.ts': "import { app } from 'electron'\nimport '../services/api'",
     'services/api.ts': "import { task } from './workers/task'\n// import '../main/index'"

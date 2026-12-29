@@ -1,3 +1,4 @@
+export type { MiniLayout } from '../shared/windowOptions'
 import { type MiniPanel } from '../shared/windowOptions'
 import type { Rect } from './layout'
 import { stepVolume } from './volume'
@@ -132,7 +133,6 @@ export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
     rect.x >= area.x - 2 && rect.y >= area.y - 2 &&
     rect.x + rect.width <= area.x + area.width + 2 && rect.y + rect.height <= area.y + area.height + 2)
 }
-export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number; nativeCorners: boolean }
 // 原生尺寸变化涉及合成器，避免在 60 Hz 屏以双倍刷新率调整尺寸，高刷屏也要限制系统调用。
 export function miniFrameInterval(hz: number) {
   return hz > 0 ? Math.max(8, Math.min(16, Math.floor(1000 / hz))) : 16

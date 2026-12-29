@@ -1,10 +1,8 @@
+import type { LibraryGroup, ListeningLibrary } from '../shared/listeningReport'
+export type { LibraryDimension, ListeningLibrary } from '../shared/listeningReport'
 import type { State } from '../shared/model'
 import { channels } from '../shared/sources'
-import { topGroups, type PlayGroup } from './listeningDetails'
-
-export type LibraryDimension = 'album' | 'genre' | 'decade' | 'tempo' | 'liked'
-type LibraryGroup = PlayGroup & { source?: string; releaseId?: string }
-export type ListeningLibrary = Record<LibraryDimension, { knownMs: number; groups: LibraryGroup[] }>
+import { topGroups } from './listeningDetails'
 
 function tag(raw: unknown) {
   if (typeof raw !== 'string') return ''
