@@ -29,6 +29,7 @@ export function ProfileAvatar({
     <>
       <img
         className="playlist-cover"
+        data-entity-kind="user"
         data-entity-key={artKey}
         src={image || fallback}
         alt=""

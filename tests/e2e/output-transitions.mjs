@@ -822,6 +822,12 @@ try {
     await send({ type: 'seek', session: album.session, time: duration - 0.9 })
     const third = await wait((s) => s.current === s.queue[2].key && s.time > 0.15)
     assert.equal(third.transitionFrom, album.session)
+    if (beams) {
+      await w.locator('.playback-mix-card').waitFor()
+      assert.equal(await outlines.count(), 2)
+      await w.keyboard.press('Shift')
+    }
+    assert.equal(await outlines.count(), 0)
     if (switchPreload) assert.equal(third.actualSource, undefined)
     await send({ type: 'settings', patch: { mixAlbum: false } })
     const last = await wait((s) => s.autoMix?.plan?.seconds > 0)
@@ -831,14 +837,26 @@ try {
     await w.waitForTimeout(700)
     const recovered = await state()
     assert.equal(recovered.session, last.session)
+    assert.equal(await outlines.count(), 0)
     assert.equal(await w.evaluate(() => window.stemStats.guard.at(-1)), false, 'guard left on after seek')
     assert.ok(recovered.time > 1 && recovered.time < 3)
-    await send({ type: 'settings', patch: { speed: 1.1, crossfadeSeconds: 2 } })
+    const crossfadeSeconds = beams && onlinePair ? 3 : 2
+    await send({ type: 'settings', patch: { speed: 1.1, crossfadeSeconds } })
     await wait((s) => s.autoMix?.status === 'unsupported')
-    await send({ type: 'seek', session: last.session, time: duration - 3 })
+    await send({ type: 'seek', session: last.session, time: duration - crossfadeSeconds - 1 })
     const final = await wait((s) => s.current === s.queue[3].key && s.time > 0.2)
     assert.equal(final.transitionFrom, last.session)
+    if (beams) await w.locator('.playback-mix-ring').waitFor()
+    assert.equal(await outlines.count(), beams ? 2 : 0)
+    if (beams && onlinePair) {
+      const lengths = await outlines.evaluateAll(nodes =>
+        nodes.map(el => el.getAnimations()[0].effect.getComputedTiming().duration))
+      assert.equal(lengths[0], lengths[1])
+      assert.ok(lengths[0] > 2500 && lengths[0] <= 3000, JSON.stringify(lengths))
+      console.log('AutoMix shortened fallback cue duration', lengths)
+    }
     await send({ type: 'stop' })
+    await outlines.first().waitFor({ state: 'detached' })
     console.log('PASS AutoMix, album and seek cancellation', output)
   }
   else if (routing) await verifyRouting({ w, app, send, state, id: ids[0], output })

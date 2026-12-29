@@ -4,11 +4,9 @@ import type { Shared } from '../../lib/appContract'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { FoliaExchange, FoliaExchangeRow } from './FoliaExchange'
 import { recoverSegmentRows } from '../../../../core/foliaProject'
-import { foliaPrompt } from '../../../../core/foliaAiInput'
-import { Reveal } from '../../ui/Disclosure'
-import { privateMode } from '../../../../shared/playHistory'
-import { FoliaTimeline } from './FoliaTimeline'
+import { foliaPrompt, wordStyles } from '../../../../core/foliaAiInput'
 import { active } from '../../../../shared/model'
+import { privateMode } from '../../../../shared/playHistory'
 import {
   lyricSegmentEntries,
   segmentationRows,
@@ -21,14 +19,18 @@ import {
 } from '../../../../core/lyricSegmentation'
 import { Icon } from '../../ui/Controls'
 import { ClearTextArea } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
+import { iconHint } from '../../ui/Tooltip'
 import { FoliaAiConnection } from './FoliaAiConnection'
+import { FoliaTimeline } from './FoliaTimeline'
 import type { FoliaAiReply } from '../../../../shared/foliaAi'
+import './foliaPanel.css'
 import './foliaSegmentation.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'send'> & { close: () => void }
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { close: () => void }
 
-export function FoliaSegmentation({ s, en, close }: Props) {
+export function FoliaSegmentation({ s, en, open, close }: Props) {
   const track = active(s)
   const entries = useMemo(() => lyricSegmentEntries(s.lines), [s.lines])
   const existing = useMemo(
@@ -164,24 +166,51 @@ export function FoliaSegmentation({ s, en, close }: Props) {
     setMessage('')
   }
   return (
-    <div className="backdrop folia-segmentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <section className="dialog" ref={dialog} role="dialog" aria-modal="true" tabIndex={-1}
-        aria-label={cn('Folia 歌词分词', 'Folia lyric segmentation')}>
-        <div className="row">
-          <div>
-            <h2>{cn('Folia 歌词分词', 'Folia lyric segmentation')}</h2>
+    <div
+      className="backdrop folia-segmentation"
+      onMouseDown={(event) => event.target === event.currentTarget && close()}
+    >
+      <section
+        className="dialog folia-dialog folia-segmentation-dialog"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label={cn('Folia 歌词分词', 'Folia lyric segmentation')}
+      >
+        <header className="row folia-dialog-header">
+          <div className="folia-dialog-title">
+            <span className="folia-dialog-kicker">Folia · {cn('歌词工作台', 'LYRIC WORKSPACE')}</span>
+            <h2>{cn('调整分词', 'Adjust segmentation')}</h2>
             <p className="folia-segmentation-intro">
-              {cn('本地建议不会上传歌词。分词只改变词组边界，原有逐字时间保持不变。', 'Local suggestions never upload lyrics. Segmentation changes group boundaries while keeping word timing.')}
+              {cn(
+                '本地建议不会上传歌词。分词只改变词组边界，原有逐字时间保持不变。',
+                'Local suggestions never upload lyrics. Segmentation changes group boundaries while keeping word timing.'
+              )}
             </p>
+          </div>
+          <div className="folia-dialog-meta" aria-label={cn('当前歌曲状态', 'Current song status')}>
+            <span>
+              {entries.length}
+              {cn(' 行同步歌词', ' timed lines')}
+            </span>
+            <small>{cn('仅影响当前歌曲', 'Current track only')}</small>
           </div>
           <div className="grow" />
           <button className="pill" type="button" onClick={() => void save(true)} disabled={saving || !track || !existing.length}>
-            <Icon name="resetPage" size={16} />{cn('恢复默认', 'Reset')}
+            <Icon name="resetPage" size={16} />
+            {cn('恢复默认', 'Reset')}
           </button>
-          <button className="pill" type="button" onClick={close}>
-            <Icon name="close" size={16} />{cn('关闭', 'Close')}
+          <button
+            className="btn folia-dialog-close"
+            type="button"
+            {...iconHint(cn('关闭', 'Close'))}
+            onClick={close}
+          >
+            <Icon name="close" size={16} />
           </button>
-        </div>
+        </header>
+        <div className="body folia-segmentation-body">
           <FoliaTimeline en={en} current={track && !track.video && !s.privateTrack && !privateMode(s) ? {
             id: track.id, session: s.session, duration: track.duration || 0,
             song: { title: track.title, artist: track.artist, album: track.album },
@@ -194,35 +223,104 @@ export function FoliaSegmentation({ s, en, close }: Props) {
           </div>
         ) : (
           <>
-            <FoliaAiConnection en={en} session={s.session} task="segmentation" track={track.id} onGenerated={acceptRemote} />
-            <div className="folia-segmentation-grid">
-              <ListViewport en={en} className="folia-segmentation-list" role="listbox" aria-label={cn('歌词行', 'Lyric lines')}>
-                {entries.map((entry, index) => (
-                  <button key={entry.key} type="button" role="option" aria-selected={index === selected}
-                    className={index === selected ? 'selected' : ''} onClick={() => choose(index)}>
-                    <small>{index + 1}</small><span>{entry.line.text}</span>
-                  </button>
-                ))}
-              </ListViewport>
-              <div className="folia-segmentation-editor">
-                <label>
-                  <span>{cn('当前原文', 'Original line')}</span>
-                  <strong>{current?.line.text}</strong>
-                </label>
-                <div className="folia-segmentation-field">
-                  <label htmlFor={fieldId + '-parts'}>{cn('分词结果，用 / 分隔', 'Segments, separated with /')}</label>
-                  <ClearTextArea
-                    id={fieldId + '-parts'}
-                    aria-label={cn('分词结果，用 / 分隔', 'Segmentation result, separated with /')}
-                    clearLabel={cn('清空本行分词', 'Clear current line segments')}
-                    rows={2}
-                    value={currentParts.join('/')}
-                    change={(value) => updateCurrent(value.replace(/[\r\n]/g, ''))}
-                  />
-                </div>
-                <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
-                  {currentParts.map((part, index) => <span key={index}>{part || '·'}</span>)}
-                </div>
+              <FoliaAiConnection
+                en={en}
+                mode="generate"
+                task="segmentation"
+                key={signature}
+                session={s.session}
+                lines={s.lines}
+                draft={draft}
+                track={track.id}
+                onGenerated={acceptRemote}
+                openSettings={() => open('settings:connections:foliaAi')}
+              />
+              <div className="folia-segmentation-grid">
+                <aside className="folia-segmentation-list-panel">
+                  <div className="folia-segmentation-list-heading">
+                    <strong>{cn('同步歌词', 'Timed lyrics')}</strong>
+                    <span>
+                      {selected + 1} / {entries.length}
+                    </span>
+                  </div>
+                  <ListViewport
+                    en={en}
+                    className="folia-segmentation-list"
+                    role="listbox"
+                    aria-label={cn('歌词行', 'Lyric lines')}
+                  >
+                    {entries.map((entry, index) => (
+                      <button
+                        key={entry.key}
+                        type="button"
+                        role="option"
+                        aria-selected={index === selected}
+                        className={index === selected ? 'selected' : ''}
+                        onClick={() => choose(index)}
+                      >
+                        <small>{index + 1}</small>
+                        <span>{entry.line.text}</span>
+                      </button>
+                    ))}
+                  </ListViewport>
+                </aside>
+                <div className="folia-segmentation-editor">
+                  <div className="folia-segmentation-editor-toolbar">
+                    <div>
+                      <span className="folia-section-label">{cn('当前歌词行', 'CURRENT LINE')}</span>
+                      <strong>
+                        {String(selected + 1).padStart(2, '0')}{' '}
+                        <small>/ {String(entries.length).padStart(2, '0')}</small>
+                      </strong>
+                    </div>
+                    <div
+                      className="folia-segmentation-stepper"
+                      role="group"
+                      aria-label={cn('切换歌词行', 'Change lyric line')}
+                    >
+                      <button
+                        className="icon-btn"
+                        type="button"
+                        aria-label={cn('上一行', 'Previous line')}
+                        disabled={selected === 0}
+                        onClick={() => choose(selected - 1)}
+                      >
+                        <Icon name="pagePrevious" size={16} />
+                      </button>
+                      <button
+                        className="icon-btn"
+                        type="button"
+                        aria-label={cn('下一行', 'Next line')}
+                        disabled={selected >= entries.length - 1}
+                        onClick={() => choose(selected + 1)}
+                      >
+                        <Icon name="pageNext" size={16} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="folia-segmentation-original">
+                    <span className="folia-section-label">{cn('当前原文', 'ORIGINAL LINE')}</span>
+                    <strong>{current?.line.text}</strong>
+                  </div>
+                  <div className="folia-segmentation-field">
+                    <label htmlFor={fieldId + '-parts'}>
+                      {cn('分词结果', 'Segmentation result')}{' '}
+                      <small>{cn('用 / 分隔词组', 'Separate groups with /')}</small>
+                    </label>
+                    <ClearTextArea
+                      id={fieldId + '-parts'}
+                      aria-label={cn('分词结果，用 / 分隔', 'Segmentation result, separated with /')}
+                      clearLabel={cn('清空本行分词', 'Clear current line segments')}
+                      rows={2}
+                      value={currentParts.join('/')}
+                      change={(value) => updateCurrent(value.replace(/[\r\n]/g, ''))}
+                    />
+                  </div>
+                  <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
+                    {currentParts.map((part, index) => (
+                      <span key={index}>{part || '·'}</span>
+                    ))}
+                  </div>
                   <div className="folia-boundaries" role="group" aria-label={cn('逐字校对，按方向键定位，空格切换词界', 'Use arrows to move, Space to toggle a break')}>
                     {letters.slice(0, -1).map((letter, i) => (
                       <button key={i} type="button" className="pill" aria-pressed={!!cuts?.includes(i + 1)}
@@ -240,27 +338,34 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                     ))}
                     <span>{letters.at(-1)}</span>
                   </div>
-                <p className="folia-segmentation-hint">
-                  {cn('保存后仅影响当前歌曲的歌词舞台和逐字视图。', 'Saving affects the current song’s lyric stage and word view only.')}
-                </p>
+                  <p className="folia-segmentation-hint" role="note">
+                    {wordStyles.has(s.prefs.style)
+                      ? cn('词界只影响排版，保留原逐字时间。', 'Word breaks affect layout only. Timing stays intact.')
+                      : cn('此样式不按词排版。切换到商籁或凝彩可查看效果。', 'Switch to Sonnet or Tempera to see word breaks.')}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="folia-segmentation-import">
-              <div className="folia-segmentation-field">
-                <label htmlFor={fieldId + '-import'}>{cn('批量导入 JSON', 'Import JSON')}</label>
+              <div className="folia-segmentation-import">
+                <div className="folia-segmentation-import-copy">
+                  <strong>{cn('批量导入 JSON', 'Import JSON')}</strong>
+                  <small>
+                    {cn('可一次替换全部行的分词草稿', 'Replace the draft for all lines at once')}
+                  </small>
+                </div>
                 <ClearTextArea
-                  id={fieldId + '-import'}
                   aria-label={cn('批量导入 JSON', 'Import JSON')}
                   clearLabel={cn('清空分词 JSON', 'Clear segmentation JSON')}
+                  rows={2}
+                  maxLength={262144}
                   value={json}
                   change={setJson}
                   placeholder='{"lines":[["夜色","刚好"]]}'
                 />
+                <button className="pill" type="button" onClick={importJson} disabled={!json.trim()}>
+                  <Icon name="importTheme" size={16} />
+                  {cn('导入草稿', 'Import draft')}
+                </button>
               </div>
-              <button className="pill" type="button" onClick={importJson} disabled={!json.trim()}>
-                <Icon name="importTheme" size={16} />{cn('导入草稿', 'Import draft')}
-              </button>
-            </div>
               <Reveal>{!!partial && partial < entries.length && (
                 <button type="button" className="pill" onClick={importPartial}>
                   {cn(`仅导入匹配的 ${partial} 行，其余保留`, `Import ${partial} matching lines only`)}
@@ -282,15 +387,28 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                   </button>
                 </FoliaExchangeRow>
               </FoliaExchange>
-            {message && <p className="folia-segmentation-message" role="status">{message}</p>}
-            <div className="row folia-segmentation-actions">
-              <span className="folia-segmentation-count">{entries.length}{cn(' 行同步歌词', ' timed lines')}</span>
+              <Reveal className="folia-message-reveal">
+                {message && (
+                  <p className="folia-segmentation-message" role="status">
+                    {message}
+                  </p>
+                )}
+              </Reveal>
+          </>
+        )}
+        </div>
+        {track && !!entries.length && (
+            <div className="end folia-segmentation-actions">
+              <span className="folia-segmentation-count">
+                <i aria-hidden="true" />
+                {cn('草稿仅保存在本机', 'Draft stays on this device')}
+              </span>
               <div className="grow" />
               <button className="pill primary" type="button" onClick={() => void save()} disabled={saving}>
-                <Icon name="applyTheme" size={16} />{cn('保存分词', 'Save segmentation')}
+                <Icon name="applyTheme" size={16} />
+                {cn('保存分词', 'Save segmentation')}
               </button>
             </div>
-          </>
         )}
       </section>
     </div>

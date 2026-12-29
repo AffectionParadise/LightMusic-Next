@@ -35,8 +35,7 @@ export function searchSettings(pages: Record<SettingsTab, SettingSection[]>, hea
     const name = heading(tab)
     pages[tab].forEach(({ title, entries, body, keywords }, index) => {
       const location = { tab, index, title }
-      if ((!index && normalize(name) === query) || normalize(title) === query)
-        destinations.push(location)
+      if ((!index && normalize(name) === query) || normalize(title) === query) destinations.push(location)
       const words: string[] = []
       const items: SearchItem[] = []
       labels(body, words, items)

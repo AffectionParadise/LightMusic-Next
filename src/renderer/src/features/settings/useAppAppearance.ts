@@ -30,14 +30,17 @@ export function useAppAppearance(
     root.style.setProperty('--lyric-type', cssFont(lyricFamily(p) || 'Segoe UI Variable Display'))
     root.lang = en ? 'en' : 'zh-CN'
   }, [p.uiFont, p.lyricFont, en])
-  const bindable = !!t && !t.video && !privateMode(s) && !s.privateTrack && !Object.hasOwn(Object.prototype,t.id)
-  const fixedTheme=p.songThemeMode==='custom'
-  const binding = bindable && !fixedTheme && p.songThemeMode!=='off' ? p.songThemes[t.id] : ''
-
+  const bindable =
+    !!t && !t.video && !privateMode(s) && !s.privateTrack && !Object.hasOwn(Object.prototype, t.id)
+  const fixedTheme = p.songThemeMode === 'custom'
+  const binding = bindable && !fixedTheme && p.songThemeMode !== 'off' ? p.songThemes[t.id] : ''
   const generated = binding?.startsWith('#') ? binding : ''
-  const assigned = binding && !generated && binding!=='-' && [...catalog.themes,...s.themes].find(theme=>theme.id===binding)
-  const generate = bindable && p.songThemeMode==='auto' && !binding && !!t.cover
-
+  const assigned =
+    binding &&
+    !generated &&
+    binding !== '-' &&
+    [...catalog.themes, ...s.themes].find((theme) => theme.id === binding)
+  const generate = bindable && p.songThemeMode === 'auto' && !binding && !!t.cover
   const sampleForObs = role==='main' && bindable && !!s.obsCoverRequested
   const sampled = useCover(
     t,
@@ -47,16 +50,17 @@ export function useAppAppearance(
     if (sampleForObs && sampled) api.obsSample(s.session,sampled)
   },[sampleForObs,sampled,s.session])
   const tint = assigned || fixedTheme ? '' : generated || (p.coverAccent || generate ? sampled : '')
-  useEffect(()=>{
-    if(role!=='main'||!generate||!sampled||!t)return
-    const songThemes=bindSongTheme(p.songThemes,t.id,sampled)
-    if(songThemes) void api.send({type:'settings',patch:{songThemes}})
-  },[generate,t?.id,sampled])
+  useEffect(() => {
+    if (role !== 'main' || !generate || !sampled || !t) return
+    const songThemes = bindSongTheme(p.songThemes, t.id, sampled)
+    if (songThemes) void api.send({ type: 'settings', patch: { songThemes } })
+  }, [generate, t?.id, sampled])
   const selectedTheme: Theme =
     typeof preview === 'object'
       ? preview
-      : [...catalog.themes, ...s.themes].find((x) => x.id === (preview || (assigned && assigned.id) || p.theme)) || catalog.themes[0]
-
+      : [...catalog.themes, ...s.themes].find(
+          (x) => x.id === (preview || (assigned && assigned.id) || p.theme)
+        ) || catalog.themes[0]
   const auto =
     !p.followOS &&
     (p.appearanceMode === 'auto' || (p.appearanceMode === 'theme' && selectedTheme.mode === 'AUTO'))
@@ -67,10 +71,20 @@ export function useAppAppearance(
       : ''
   )
   const theme = useMemo(
-    () => (preview ? selectedTheme : resolvePalette(selectedTheme,
-      assigned || fixedTheme ? {...p,coverAccent:false} : generated || generate ? {...p,coverAccent:true,blendCover:false} : p,
-      s.dark, tint, automatic)),
-
+    () =>
+      preview
+        ? selectedTheme
+        : resolvePalette(
+            selectedTheme,
+            assigned || fixedTheme
+              ? { ...p, coverAccent: false }
+              : generated || generate
+                ? { ...p, coverAccent: true, blendCover: false }
+                : p,
+            s.dark,
+            tint,
+            automatic
+          ),
     [
       preview,
       selectedTheme,
@@ -79,13 +93,16 @@ export function useAppAppearance(
       p.blendCover,
       p.coverAccent,
       s.dark,
-      tint, assigned, generated, generate, fixedTheme,
-
+      tint,
+      assigned,
+      generated,
+      generate,
+      fixedTheme,
       automatic
     ]
   )
   const dialogScene = useMemo(
-    () => s.materialActive || suspended ? undefined : sceneSource(s, theme, 'dialog', t?.cover),
+    () => (s.materialActive || suspended ? undefined : sceneSource(s, theme, 'dialog', t?.cover)),
     [s, theme, suspended, t?.cover]
   )
   useDialogSurface(dialogScene)

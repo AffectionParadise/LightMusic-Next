@@ -57,7 +57,7 @@ main > header .title-drag {
   align-self: stretch;
   min-width: 32px;
 }
-main > header :is(button, input, select, a, [role="button"]) {
+main > header :is(button, input, select, a, [role='button']) {
   -webkit-app-region: no-drag;
 }
 header .brand {
@@ -121,7 +121,9 @@ header .brand {
 .collapse .control-icon {
   width: 21px;
   height: 21px;
-  transition: translate 140ms var(--ease-out), scale 140ms var(--ease-out);
+  transition:
+    translate 140ms var(--ease-out),
+    scale 140ms var(--ease-out);
 }
 .collapse[data-moving] {
   color: inherit;

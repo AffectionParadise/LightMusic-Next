@@ -26,7 +26,7 @@
 }
 .hub-device,
 .hub-transfer button {
-  background: var(--card-fill);
+  background: var(--card-surface);
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);

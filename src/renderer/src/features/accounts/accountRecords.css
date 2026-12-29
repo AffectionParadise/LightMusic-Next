@@ -28,6 +28,13 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.account-state {
+  flex: 1 1 auto;
+  min-height: clamp(280px, 42vh, 480px);
+}
+.account-state .empty-state-card {
+  width: min(100%, 560px);
+}
 .account-show-record {
   background: none;
   border: 0;
@@ -75,11 +82,9 @@
   gap: clamp(14px, 2.4cqi, 26px);
   padding: clamp(14px, 2.4cqi, 24px);
   border: 1px solid var(--account-outline);
-  background: linear-gradient(
-    118deg,
-    color-mix(in srgb, var(--accent) 19%, transparent),
-    var(--account-fill) 68%
-  );
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   border-radius: 18px;
   margin-bottom: var(--account-gap);
 }
@@ -214,7 +219,7 @@
 .account-items[data-layout='status'] .account-item {
   padding: 18px;
   border: 1px solid var(--account-outline);
-  background: var(--account-fill);
+  background: var(--card-surface);
 }
 .account-items[data-layout='status'] .account-name b {
   font-size: 20px;

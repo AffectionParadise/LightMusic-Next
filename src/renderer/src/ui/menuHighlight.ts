@@ -49,7 +49,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
   }
 
   function pointer(target: Element | null, instant: boolean) {
-    const button = target?.closest('button')
+    const button = target?.closest('[data-menu-control]') ? null : target?.closest('button')
     const item = button && menu.contains(button) && !button.disabled ? button : null
     if (!instant && current === item && menu.hasAttribute('data-pointing')) return
     menu.setAttribute('data-pointing', '')
@@ -76,10 +76,10 @@ export function bindMenuHighlight(menu: HTMLElement) {
     if (point) show(null)
     point = undefined
   }
-  function keyboard(item: HTMLButtonElement, instant = false) {
+  function keyboard(item: HTMLElement, instant = false) {
     point = undefined
     menu.removeAttribute('data-pointing')
-    show(item, instant)
+    show(item instanceof HTMLButtonElement && !item.closest('[data-menu-control]') ? item : null, instant)
   }
   function focus(e: FocusEvent) {
     // 即使因悬停超时关闭子菜单也恢复焦点。

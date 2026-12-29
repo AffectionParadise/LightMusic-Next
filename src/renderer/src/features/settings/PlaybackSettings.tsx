@@ -138,10 +138,14 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
                 <Reveal>
                   {(p.mixCard || p.mixRing) && (
                     <p>
-                      {cn(
-                        '实际重叠满 5 秒时显示，按任意键隐藏。减少控件动效时不显示。',
-                        'Shown for overlaps of at least 5 s unless feedback motion is reduced. Press any key to dismiss.'
+                      {p.transition === 'automix' ? cn(
+                        '自动切歌时，动画跟随混音进度。衔接不足 2 秒或无缝切换时，下一首开始播放后显示 2 秒。',
+                        'The animation follows AutoMix. For overlaps under 2 s or a gapless change, it appears for 2 s when the next track starts. '
+                      ) : cn(
+                        '自动衔接时，若两曲已准备好重叠播放至少 5 秒，就会显示动画。',
+                        'Shown when both tracks are ready for an automatic overlap of at least 5 s. '
                       )}
+                      {cn('手动切歌或减少控件动效时不显示。按任意键隐藏。', 'Manual skips and reduced feedback motion disable the effect. Press any key to dismiss.')}
                     </p>
                   )}
                 </Reveal>

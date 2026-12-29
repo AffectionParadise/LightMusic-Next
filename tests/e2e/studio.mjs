@@ -9,7 +9,7 @@ import { needsWebGL2 } from '../../src/folia/graphics.ts'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { monitor } from '../helpers/folia-gpu.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
-import { scenePicture } from '../../src/shared/appearance.ts'
+import { cardMaterials, scenePicture } from '../../src/shared/appearance.ts'
 // 这些舞台直接布局歌词字形，仅有背景、元数据面板或隐藏读屏副本不能通过预览检查。
 const domLyrics = new Map([
   ['mod:lizi-305-cobalt-grid:stage', '#lnCur .ch'],
@@ -70,7 +70,15 @@ try {
   assert.match(await w.locator('.folia-panel-guide').innerText(), /单独设置/)
   await w.locator('.folia-panel-guide').scrollIntoViewIfNeeded()
   await snap('folia-settings')
-  await checkHoverContrast(w.locator('.style-tune-current'))
+  const checkFinishes = async () => {
+    for (const cardMaterial of cardMaterials) {
+      await w.evaluate(cardMaterial => window.light.send({ type: 'settings', patch: { cardMaterial } }), cardMaterial)
+      await w.locator('main[data-card-material="' + cardMaterial + '"]').waitFor()
+      await checkHoverContrast(w.locator('.style-tune-current'))
+    }
+    await w.evaluate(() => window.light.send({ type: 'settings', patch: { cardMaterial: 'classic' } }))
+  }
+  await checkFinishes()
   const surface = '.settings .dialog > .ambient[data-art]'
   const before = await w.locator(surface).getAttribute('data-art')
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'day' } }))
@@ -81,7 +89,7 @@ try {
     return art && art !== before
   }, { surface, before })
   await w.waitForTimeout(scenePicture(await state(), 'dialog').fade)
-  await checkHoverContrast(w.locator('.style-tune-current'))
+  await checkFinishes()
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'default' } }))
   await w.locator('main.dark').waitFor()
   await w.keyboard.press('Escape')
@@ -95,6 +103,7 @@ try {
   await regular.click()
   const regularPanel = w.frameLocator('.fx-parameters iframe[data-ready]')
   await regularPanel.locator('[data-regular="fontSize"]').waitFor()
+  await regularPanel.locator('.lm-inspector[data-card-material="classic"]').waitFor()
   assert.equal(await regularPanel.locator('.lm-common [data-regular]').count(), 5)
   assert.equal(await regularPanel.locator('[data-settings-fold]').count(), 6)
   await w.locator('.fx-screen .words .line').first().waitFor()

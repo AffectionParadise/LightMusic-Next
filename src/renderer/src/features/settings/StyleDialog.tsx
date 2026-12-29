@@ -12,11 +12,13 @@ import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { SettingExplanation } from './SettingExplanation'
 import { Check } from 'lucide-react'
 import { defaults } from '../../../../shared/model'
-import { FoliaPool } from './FoliaDisplayControls'
 import catalog from '../../../../shared/catalog.json'
+import { FoliaPool } from './FoliaDisplayControls'
 import { Icon, Segments } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import type { Shared } from '../../lib/appContract'
+import { EmptyState } from '../../ui/EmptyState'
+import { SearchX } from 'lucide-react'
 import type { RefObject } from 'react'
 
 import { OptionDialog } from './OptionDialog'
@@ -250,7 +252,16 @@ export function StyleDialog({
                 </div>
               )}
             </div>
-            <Reveal>{!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}</Reveal>
+            <Reveal>
+              {!styleRows.length && (
+                <EmptyState
+                  compact
+                  icon={SearchX}
+                  title={cn('暂无符合条件的样式', 'No matching styles')}
+                  description={cn('清除筛选后查看全部样式。', 'Clear the filter to view all styles.')}
+                />
+              )}
+            </Reveal>
           </>
         )}
       </ListViewport>

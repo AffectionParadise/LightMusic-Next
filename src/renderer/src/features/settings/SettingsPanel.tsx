@@ -16,7 +16,18 @@ export { settingsPages, type SettingsTab, type SettingSection, type SectionReque
 
 export { FontPicker } from './FontPicker'
 
-export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
+export function SettingsPanel({
+  pages,
+  tab,
+  lesson,
+  pageAction,
+  changeTab,
+  en,
+  reduce,
+  reduceOverlays,
+  sectionRequest,
+  initialQuery = ''
+}: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
   const [query, search] = useState(initialQuery)
   const { selection, cursor, select: highlight, pointerProps, clearPreview } = useResultSelection()
@@ -98,10 +109,11 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     if (target) {
       const details = target.closest('details')
       if (details) details.open = true
-      const control = 'input:enabled,select:enabled,textarea:enabled,button:enabled:not(.setting-info,[tabindex="-1"]),summary'
+      const control =
+        'input:enabled,select:enabled,textarea:enabled,button:enabled:not(.setting-info,[tabindex="-1"]),summary'
       const focus = target.matches(control)
         ? target
-        : target.querySelector<HTMLElement>(control) ?? target.querySelector<HTMLElement>('.setting-info')
+        : (target.querySelector<HTMLElement>(control) ?? target.querySelector<HTMLElement>('.setting-info'))
       focus?.focus({ preventScroll: true })
     }
     const row = target || section
@@ -109,7 +121,7 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
     const offset = () => {
       const inset =
         preview &&
-        (preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING &&
         getComputedStyle(preview).position === 'sticky'
           ? preview.offsetHeight
           : 0
@@ -182,7 +194,8 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
       const index = Array.from(scroller.children).findIndex((section) => section.contains(row))
       jump(Math.max(0, index), target.align === 'row' && row ? row : undefined, false)
       if (target.focus)
-        row?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
+        row
+          ?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
           ?.focus({ preventScroll: true })
     } else if (target && 'target' in target) {
       const row=scroller.querySelector<HTMLElement>('[data-settings-target="movie"]')
@@ -226,7 +239,8 @@ export function SettingsPanel({ pages, tab, lesson, pageAction, changeTab, en, r
   }, [current, cursor, searching, tab, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || field.current?.closest('[inert]')) return
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || field.current?.closest('[inert]'))
+        return
       if (listPrimary(e) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         field.current?.focus()

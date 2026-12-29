@@ -1,10 +1,9 @@
 // 手动运行，只接受本地曲库文件。先等候空闲，显式指定 --load 才会启动固定计算负载。
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { cpus, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
-import { Worker } from 'node:worker_threads'
+import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import { parseFile } from 'music-metadata'
 import { _electron as electron } from 'playwright'
 
@@ -13,31 +12,6 @@ const files = args.filter(x => !x.startsWith('--'))
 const load = args.includes('--load')
 assert.ok(files.length, '需要本地歌曲文件')
 const selectors = { main: 'main > canvas.ambient', preview: '.picture-preview canvas.ambient' }
-
-function usage() {
-  let idle = 0, total = 0
-  for (const { times } of cpus()) {
-    idle += times.idle
-    total += Object.values(times).reduce((a, b) => a + b, 0)
-  }
-  return { idle, total }
-}
-function percent(a, b) {
-  return Math.round(100 * (1 - (b.idle - a.idle) / (b.total - a.total)))
-}
-async function waitIdle() {
-  let before = usage(), last = 100
-  for (let n = 1; n <= 200; n++) {
-    await delay(3000)
-    const now = usage()
-    const busy = percent(before, now)
-    if (last <= 30 && busy <= 30) return console.log('IDLE', last, busy)
-    if (n % 10 === 0) console.log('WAIT', n * 3, busy)
-    last = busy
-    before = now
-  }
-  throw Error('未等到连续两段 3 秒 CPU 不超过 30% 的空闲时段')
-}
 
 // 只记录频谱读数时刻、画布提交时刻及幅度。统计不包含声卡、桌面合成及显示器延迟。
 async function observe(w, duration, target, { block = 0, startLink } = {}) {
@@ -223,18 +197,9 @@ async function exercise(file, index) {
       await send({ type: 'toggle' })
       await waitIdle()
       await send({ type: 'toggle' })
-      for (let i = 0; i < Math.min(15, Math.max(1, cpus().length - 2)); i++) {
-        workers.push(new Worker(`
-          const deadline = Date.now() + 30000
-          let x = 1
-          while (Date.now() < deadline)
-            for (let i = 0; i < 100000; i++) x = Math.sin(x) + 1
-        `, { eval: true }))
-      }
-      console.log('LOAD', workers.length)
+      startLoad(workers)
       await run('busy', 'player')
-      await Promise.all(workers.map(worker => worker.terminate()))
-      workers.length = 0
+      await stopLoad(workers)
       await report('unloaded', 4200)
       const slow = await report('blocked', 5500, { block: 71 })
       const normal = await report('recovered', 5200)
@@ -246,7 +211,7 @@ async function exercise(file, index) {
     assert.equal((await read()).playing, true)
     assert.deepEqual(errors, [])
   } finally {
-    await Promise.all(workers.map(worker => worker.terminate()))
+    await stopLoad(workers)
     await app.close()
   }
 }

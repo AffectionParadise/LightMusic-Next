@@ -5,13 +5,7 @@
 .mini-docking {
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
-  background:
-    radial-gradient(
-      ellipse at 15% 15%,
-      color-mix(in srgb, var(--accent) 12%, transparent),
-      transparent 72%
-    ),
-    color-mix(in srgb, var(--base) 41%, transparent);
+  background: var(--card-surface);
 }
 .mini-preview {
   padding: 12px 16px 16px;

@@ -26,4 +26,3 @@ export function accountSessionIsCurrent(
 export function accountContinuation(request: AccountRequest, page: number, continuation?: string) {
   return request.op === 'feed' && page > 1 ? continuation : undefined
 }
-

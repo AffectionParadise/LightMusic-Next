@@ -331,7 +331,9 @@
 
 .bili-window-details .bili-info {
   margin: 0 0 24px;
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
 }
 
 .bili-window-comments {
@@ -340,7 +342,7 @@
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius, 17px);
-  background: var(--card-fill);
+  background: var(--card-surface);
   box-shadow: var(--card-shadow);
 }
 

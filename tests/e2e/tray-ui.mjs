@@ -247,7 +247,13 @@ export async function testTray({ app, w, send, read, snap }) {
   const sample = {
     en: true, reduce: false, wallpaperMode: true, desktop: true, locked: true,
     mini: true, island: true, volume: 1, mute: false, playing: false, liked: true, available: true,
-    track: { id: 'long', title: 'Evening light in the mountains '.repeat(4), artist: 'Long artist name '.repeat(7) },
+    cardMaterial: 'aurora',
+    cardTint: 2,
+    track: {
+      id: 'long', session: 1, title: 'Evening light in the mountains '.repeat(4),
+      artist: 'Long artist name '.repeat(7),
+      by: [{ name: 'Long artist name '.repeat(7), person: 'artist', direct: false }]
+    },
     background: '#1a2530', foreground: '#f0f5ff', accent: '#85b6ff'
   }
   const display = async (patch, width = 368, height = 436) => {
@@ -270,6 +276,8 @@ export async function testTray({ app, w, send, read, snap }) {
   await display({ corners: 'small', track: { id: 'plain', title: 'No links', artist: 'Plain credit' } })
   await menu.locator('main.corners-small .tray-byline', { hasText: 'Plain credit' }).waitFor()
   await display({})
+  assert.equal(await menu.locator('main').getAttribute('data-card-material'), 'aurora')
+  assert.equal(await menu.locator('main').getAttribute('data-card-tint'), '2')
   await menu.waitForTimeout(300)
   const initial = await layout()
   await display({ downloadActive: 12, downloadPaused: 3 })

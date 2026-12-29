@@ -12,8 +12,7 @@
   flex-wrap: wrap;
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
-  background:
-    linear-gradient(110deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent), var(--hover);
+  background: var(--card-surface);
   padding: 12px 14px;
   margin: 6px 0;
 }

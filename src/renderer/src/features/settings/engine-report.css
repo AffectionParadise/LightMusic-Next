@@ -17,7 +17,7 @@
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
   padding: 14px 16px 12px;
-  background: radial-gradient(ellipse at 18% 0%, var(--tint), transparent 80%), var(--card-fill);
+  background: var(--card-surface);
 }
 .engine-head,
 .engine-head strong,

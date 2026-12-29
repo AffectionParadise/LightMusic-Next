@@ -1,3 +1,10 @@
+/* 每个独立动作背后保留外层填色和轮廓，包括多操作行的首尾按钮。 */
+:where(.folia-current, .style-item, .lx-entry, .lookup-chip, .smart-saved-row) {
+  --button-inset: 4px;
+  --inner-radius: max(2px, var(--group-radius, var(--field-radius, 11px)) - var(--button-inset));
+  padding: var(--button-inset);
+}
+
 /* 文本操作沿用歌曲信息样式，尺寸和位置由紧凑工具栏、多行说明或弹窗页脚等所属布局决定。 */
 :is(
   button.pill:where(

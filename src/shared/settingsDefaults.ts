@@ -50,7 +50,7 @@ export const pageGroups = {
     group('静音视频背景', 'Muted video background', 'videoBackdrop', 'backdropFit', 'backdropOpacity'),
     group('主题与配色', 'Theme and colors', 'theme', 'followOS', 'appearanceMode', 'coverAccent', 'blendCover',
       'readable', 'spectrumColor', 'foliaColor'),
-    group('窗口材质与播放栏', 'Material and player bar', 'material', 'playerMaterial', 'glassTint', 'barStyle', 'barGlass'),
+    group('窗口、卡片与播放栏', 'Window, cards and player bar', 'material', 'playerMaterial', 'glassTint', 'cardMaterial', 'cardTint', 'barStyle', 'barGlass'),
     group('背景模糊与明暗', 'Background blur and shade', 'blur', 'shade')
   ],
   mini: [group('迷你窗口与播放条', 'Mini window and controls', ...keys(miniDefaults))],

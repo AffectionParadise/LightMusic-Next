@@ -16,6 +16,8 @@ import type { LocalMatch } from '../../../../shared/localLibrary'
 import { type MusicFilter, matchesMusic, musicBytes } from '../../../../core/localMusic'
 import { relatedVersions } from '../../../../core/musicCare'
 import './musicCare.css'
+import { EmptyState } from '../../ui/EmptyState'
+import { SearchX } from 'lucide-react'
 import { Grouping } from './MusicGrouping'
 import { Chapters } from './MusicChapters'
 
@@ -276,20 +278,14 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
               <div className="music-ops">
                 <button
                   className="pill"
-                  onClick={() => {
-                    close()
-                    open('settings:playback')
-                  }}
+                  onClick={() => open('settings:playback')}
                 >
                   <Icon name="playbackSettings" size={15} />
                   {tr('衔接与响度', 'Transitions and gain')}
                 </button>
                 <button
                   className="pill"
-                  onClick={() => {
-                    close()
-                    open('settings:engine')
-                  }}
+                  onClick={() => open('settings:engine')}
                 >
                   <Icon name="signalPath" size={15} />
                   {tr('音频信号链路', 'Audio signal path')}
@@ -297,10 +293,7 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
                 <button
                   className="pill"
                   disabled={!tracks.some((v) => !v.source && !v.video)}
-                  onClick={() => {
-                    close()
-                    edit(tracks.filter((v) => !v.source && !v.video))
-                  }}
+                  onClick={() => edit(tracks.filter((v) => !v.source && !v.video))}
                 >
                   <Icon name="editTags" size={15} />
                   {tr('编辑文件标签', 'Edit file tags')}
@@ -435,7 +428,13 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
                   </div>
                 ))}
                 {excluded && excluded.length > 30 && pager(Math.ceil(excluded.length / 30))}
-                {excluded?.length === 0 && <p>{tr('没有忽略文件', 'No exclusions')}</p>}
+                {excluded?.length === 0 && (
+                  <EmptyState
+                    compact
+                    title={tr('没有忽略文件', 'No exclusions')}
+                    description={tr('被忽略的文件会显示在这里。', 'Ignored files will appear here.')}
+                  />
+                )}
               </>
             ) : (
               <>
@@ -468,7 +467,12 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
                     {group.map((id) => s.tracks[id] && file(s.tracks[id], true))}
                   </>
                 ) : (
-                  <p>{tr('未发现可比较的分组', 'No matching groups')}</p>
+                  <EmptyState
+                    compact
+                    icon={SearchX}
+                    title={tr('未发现可比较的分组', 'No matching groups')}
+                    description={tr('当前资料库没有可比较的重复分组。', 'There are no duplicate groups to compare in this library.')}
+                  />
                 )}
               </>
             )}
@@ -480,10 +484,7 @@ function Care({ s, music: m, en, send, open, reset, search, ids, edit }: Props) 
           <>
             <button
               className="pill"
-              onClick={() => {
-                close()
-                open('settings:local')
-              }}
+              onClick={() => open('settings:local')}
             >
               <Icon name="librarySettings" size={16} />
               {tr('目录与扫描', 'Folders and scans')}

@@ -90,6 +90,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const lyricBackground = p.islandLyricBackground !== false
   const lyricSize = p.islandLyricSize || 13
   const move = useIslandMove(layout, compact, cn)
+  const menuLabel = layout.windows ? cn('窗口位置与歌词', 'Window position and lyrics') : cn('窗口位置', 'Window position')
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
   const still = motion.reduce || p.powerSave
@@ -403,8 +404,8 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
                   data-action="position"
                   aria-haspopup="menu"
                   aria-expanded={!!layout.positionOpen}
-                  aria-label={cn('窗口位置', 'Window position')}
-                  data-tip={cn('窗口位置', 'Window position')}
+                  aria-label={menuLabel}
+                  data-tip={menuLabel}
                   {...move.trigger}
                 >
                   <Icon name="more" />

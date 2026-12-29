@@ -65,25 +65,25 @@ export function useCommandFeedback({
   const p = s.prefs
   const t = active(s)
   const cn = (a: string, b: string) => (en ? b : a)
-  const requestedView=useRef<{id:string;session:number;view:string}|undefined>(undefined)
-  useEffect(()=>{
-    const pending=requestedView.current
-    if(!pending || pending.session===s.session)return
-    requestedView.current=undefined
-    if(t?.id===pending.id && !t.video && !s.mini && !suspended && p.clickView===pending.view){
+  const requestedView = useRef<{ id: string; session: number; view: string } | undefined>(undefined)
+  useEffect(() => {
+    const pending = requestedView.current
+    if (!pending || pending.session === s.session) return
+    requestedView.current = undefined
+    if (t?.id === pending.id && !t.video && !s.mini && !suspended && p.clickView === pending.view) {
       expand(true)
-      setBrowse(p.clickView==='covers')
+      setBrowse(p.clickView === 'covers')
     }
-  },[s.session])
+  }, [s.session])
   const send: Send = (c) => {
     // 即使两次点击发生在重新渲染前，也发送预期状态。
-    if(c.type==='like'&&c.value===undefined){
-      const saved=new Set(s.lists.find(l=>l.id==='liked')?.ids)
-      c={...c,value:!c.ids.every(id=>saved.has(id))}
+    if (c.type === 'like' && c.value === undefined) {
+      const saved = new Set(s.lists.find((l) => l.id === 'liked')?.ids)
+      c = { ...c, value: !c.ids.every((id) => saved.has(id)) }
     }
-    if(c.type==='favorite'&&c.value===undefined){
-      const key=c.key
-      c={...c,value:!s.favorites.some(e=>entityKey(e)===key)}
+    if (c.type === 'favorite' && c.value === undefined) {
+      const key = c.key
+      c = { ...c, value: !s.favorites.some((e) => entityKey(e) === key) }
     }
     if (c.type === 'closeVideo') expand(false)
     const target =
@@ -92,20 +92,27 @@ export function useCommandFeedback({
         : c.type === 'select'
           ? s.tracks[s.queue.find((e) => e.key === c.id)?.id || '']
           : undefined
-    const viewRequest = role==='main' && target && !guide.active && !target.video &&
-      p.clickView!=='stay' && !s.mini && !suspended
-      ? {id:target.id,session:s.session,view:p.clickView} : undefined
-    if (c.type==='play'||c.type==='select'||c.type==='playDirectory') requestedView.current=viewRequest
-
+    const viewRequest =
+      role === 'main' &&
+      target &&
+      !guide.active &&
+      !target.video &&
+      p.clickView !== 'stay' &&
+      !s.mini &&
+      !suspended
+        ? { id: target.id, session: s.session, view: p.clickView }
+        : undefined
+    if (c.type === 'play' || c.type === 'select' || c.type === 'playDirectory')
+      requestedView.current = viewRequest
     const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
       c.type === 'playDirectory'
         ? { message: en ? 'Loading songs…' : '正在读取目录歌曲…', kind: 'loading' }
         : c.type === 'downloadDirectory'
-        ? { message: en ? 'Preparing downloads…' : '正在整理下载清单…', kind: 'loading' }
-        : c.type === 'playMv' || (c.type === 'play' && target?.video)
-        ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }
-        : undefined
+          ? { message: en ? 'Preparing downloads…' : '正在整理下载清单…', kind: 'loading' }
+          : c.type === 'playMv' || (c.type === 'play' && target?.video)
+            ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }
+            : undefined
     if (loading) note(loading)
     else if (c.type === 'play') note((current) => (current?.kind === 'loading' ? undefined : current))
     void api
@@ -125,17 +132,20 @@ export function useCommandFeedback({
           note({ message: m, kind: 'error', sourceId: target.id })
         else if (m) note(commandToast(c.type, m))
         else if (loading) note((current) => (current === loading ? undefined : current))
-        else if (c.type==='queueEdit' || c.type==='insert' || c.type==='append') {
-          const action=c.type==='queueEdit'?c.action:c.type
-          const message:Record<string,string>={
-            next:cn('已设为下一首','Playing next'), insert:cn('已设为下一首','Playing next'),
-            pinLast:cn('已加到点播末尾','Added to requests'), addLast:cn('已加到点播末尾','Added to requests'),
-            append:cn('已追加到队尾','Appended'), tail:cn('已移至队尾','Moved to end'),
-            keep:cn('已清空待播','Cleared upcoming'), undo:cn('已撤销队列修改','Queue edit undone'),
-            redo:cn('已重做队列修改','Queue edit redone')
-
+        else if (c.type === 'queueEdit' || c.type === 'insert' || c.type === 'append') {
+          const action = c.type === 'queueEdit' ? c.action : c.type
+          const message: Record<string, string> = {
+            next: cn('已设为下一首', 'Playing next'),
+            insert: cn('已设为下一首', 'Playing next'),
+            pinLast: cn('已加到点播末尾', 'Added to requests'),
+            addLast: cn('已加到点播末尾', 'Added to requests'),
+            append: cn('已追加到队尾', 'Appended'),
+            tail: cn('已移至队尾', 'Moved to end'),
+            keep: cn('已清空待播', 'Cleared upcoming'),
+            undo: cn('已撤销队列修改', 'Queue edit undone'),
+            redo: cn('已重做队列修改', 'Queue edit redone')
           }
-          if(message[action])note(commandToast(c.type,message[action]))
+          if (message[action]) note(commandToast(c.type, message[action]))
         }
       })
       .catch(() => {
@@ -164,10 +174,10 @@ export function useCommandFeedback({
     }
     note({ message: s.updateMessage, kind: feedback.kind, update: true })
   }, [s.updateFeedback?.id])
-  useEffect(()=>{
-    if(s.favoriteNotice)note(current=>current&&'update' in current&&current.update?current:undefined)
-  },[s.favoriteNotice?.id])
-
+  useEffect(() => {
+    if (s.favoriteNotice)
+      note((current) => (current && 'update' in current && current.update ? current : undefined))
+  }, [s.favoriteNotice?.id])
   useEffect(() => {
     if (!toast) return
     if (toast.kind === 'loading' && toast.update) return

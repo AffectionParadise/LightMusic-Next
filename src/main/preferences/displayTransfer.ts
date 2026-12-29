@@ -2,13 +2,15 @@ import { open, lstat } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { type Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
-import { update } from './preferences'
+import { migrateCardMaterial, update } from './preferences'
 
 // 字段逐项准入。设置文件不得更改输出设备、本地路径、凭据、网络行为或可能删除数据的保留上限。
 const groups = {
   appearance: [
     'theme',
     'appearanceMode',
+    'cardMaterial',
+    'cardTint',
     'barStyle',
     'barGlass',
     'followOS',
@@ -118,6 +120,7 @@ export function displayChanges(json: string, current: Prefs) {
     Array.isArray(settings)
   )
     throw Error('Invalid display file')
+  migrateCardMaterial(settings)
   const patch: Partial<Prefs> = {}
   const counts = { appearance: 0, lyrics: 0, spectrum: 0 }
   const candidate = { ...current }

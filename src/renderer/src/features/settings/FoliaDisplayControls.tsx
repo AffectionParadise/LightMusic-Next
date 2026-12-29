@@ -234,7 +234,7 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
           <Reveal>{d.rows === 'auto' && <>
             <SegmentSetting title={t('副轨偏好', 'Subtitle preference')} value={d.content}
               options={[auto, ...extra]} change={content => patch({ content })} />
-            <p>{t('自动时沿用歌词页的翻译与罗马音设置。', 'Auto follows the translation and romanization settings on the lyrics page.')}</p>
+            <p>{t('自动时沿用歌词页的假名、罗马音和翻译设置。', 'Auto follows the kana, romanization and translation settings on the lyrics page.')}</p>
           </>}</Reveal>
           <Reveal>{d.rows !== 'auto' && <>
             <p>{t('按顺序添加至多三行。连续选择「下一句」可依次显示后两句。',

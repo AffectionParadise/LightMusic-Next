@@ -89,7 +89,9 @@
   min-height: 0;
   border-radius: var(--panel-radius);
   padding: 0;
-  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   transition: block-size var(--disclosure-time) var(--ease-out), inline-size var(--disclosure-time) var(--ease-out),
     opacity var(--disclosure-fade) ease-out;
 }
@@ -202,7 +204,7 @@
 }
 [data-card="true"] .wall-tile {
   color: var(--fg);
-  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  background: var(--card-surface);
 }
 .wall-poster {
   position: absolute;

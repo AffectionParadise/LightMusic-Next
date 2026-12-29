@@ -164,7 +164,7 @@
   border-color: var(--accent);
 }
 .lx-entry > .pill {
-  margin-right: 8px;
+  margin-inline-end: 4px;
   padding: 8px;
 }
 .lx-panel [role='alert'] {
@@ -208,6 +208,7 @@
   overflow: auto;
 }
 .lx-entry {
+  --group-radius: var(--field-radius);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -221,8 +222,8 @@
   align-items: center;
   gap: 3px 12px;
   text-align: left;
-  border-radius: var(--field-radius);
-  padding: 10px 12px;
+  border-radius: var(--inner-radius);
+  padding: 6px 8px;
 }
 :where(html:not([data-list-keys])) .lx-choose:hover {
   background: var(--hover);

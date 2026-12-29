@@ -9,6 +9,7 @@ import { api } from '../../audio/audio'
 import type { Track } from '../../../../shared/model'
 import type { MatchSelection, MatchStatus, NetEaseInfo } from '../../../../shared/netease'
 import { sourceManifest } from '../../../../shared/sources'
+import { EmptyState } from '../../ui/EmptyState'
 
 type Props = Pick<Shared, 'en' | 'send'> & { track: Track }
 const keep: MatchSelection = { metadata: 'keep', cover: 'keep', lyrics: 'keep' }
@@ -193,7 +194,11 @@ export function NetEasePanel({ track, en, send }: Props) {
             </button>
           )}
           {!status && !visible.length && !info?.levels?.length && !version && (
-            <p>{cn('暂时没有更多资料', 'No additional details')}</p>
+            <EmptyState
+              compact
+              title={cn('暂时没有更多资料', 'No additional details')}
+              description={cn('当前曲目暂时没有可补充的网易云资料。', 'There are no additional NetEase details for this track.')}
+            />
           )}
           {(status === 'failed' || (info?.partial && status !== 'loading')) && (
             <button type="button" onClick={() => retry((n) => n + 1)}>

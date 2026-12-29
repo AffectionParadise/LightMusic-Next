@@ -1,6 +1,7 @@
 import { readEnergy, silence } from '../../../core/spectrumEnergy'
 
-let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
+type MediaTime = () => number | undefined
+let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean; mediaTime?: MediaTime } | undefined
 export function previewContext() {
   const ctx = spectrumBus?.source.context
   return ctx && ctx instanceof AudioContext ? ctx : undefined
@@ -21,6 +22,7 @@ export function connectSpectrum(token: number) {
   return {
     rate,
     fftSize: node.fftSize,
+    mediaTime: bus.mediaTime,
     current: () => !closed && spectrumBus === bus,
     read() {
       if (closed || spectrumBus !== bus || !ready(token)) return
@@ -93,6 +95,7 @@ export function shareSpectrum(token: number) {
   return {
     rate: owner.input.rate,
     fftSize: owner.input.fftSize,
+    ...(owner.input.mediaTime && { mediaTime: owner.input.mediaTime }),
     current: () => !closed && owner.input.current(),
     read: (now: number) => (closed ? undefined : owner.read(now)),
     energy: (now: number) => (closed ? undefined : owner.energy(now)),
@@ -108,8 +111,8 @@ export function shareSpectrum(token: number) {
 }
 
 // 旧挂载的清理不能移除新音频图。旧频谱连接在换图或关闭后也不能返回过期帧。
-export function attachSpectrum(source: AnalyserNode, ready: (token: number) => boolean) {
-  const bus = { source, ready }
+export function attachSpectrum(source: AnalyserNode, ready: (token: number) => boolean, mediaTime?: MediaTime) {
+  const bus = { source, ready, mediaTime }
   spectrumBus = bus
   return () => {
     if (spectrumBus === bus) spectrumBus = undefined

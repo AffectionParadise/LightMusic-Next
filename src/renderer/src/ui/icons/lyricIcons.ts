@@ -7,6 +7,8 @@ export { default as embeddedCaptions } from '../../../../../resources/icon/actio
 export { default as exportLyrics } from '../../../../../resources/icon/action/exportLyrics.svg?inline'
 export { default as furigana } from '../../../../../resources/icon/lyrics/furigana.svg?inline'
 export { default as highContrastCaptions } from '../../../../../resources/icon/action/highContrastCaptions.svg?inline'
+export { default as islandLyricBackground } from '../../../../../resources/icon/action/islandLyricBackground.svg?inline'
+export { default as islandLyrics } from '../../../../../resources/icon/action/islandLyrics.svg?inline'
 export { default as loadCaption } from '../../../../../resources/icon/action/loadCaption.svg?inline'
 export { default as localLyrics } from '../../../../../resources/icon/action/localLyrics.svg?inline'
 export { default as lyricDownload } from '../../../../../resources/icon/action/lyricDownload.svg?inline'

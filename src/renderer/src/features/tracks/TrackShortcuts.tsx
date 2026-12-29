@@ -3,6 +3,7 @@ import { canComment } from '../../../../shared/comments'
 import {inQueue, needsFile} from '../../../../shared/downloadCenter'
 import { acceptsJob, canRequestDownload } from '../../../../shared/download'
 import type { Job, Track } from '../../../../shared/model'
+import type { PersonalItem } from '../../../../shared/sourceAccounts'
 import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
 import { lyricSources } from '../../../../shared/sources'
@@ -16,6 +17,7 @@ type Props = Pick<Shared, 'send' | 'open' | 'en'> & {
   track?: Track
   jobs: Job[]
   onComments?: (track: Track) => void
+  account?: Pick<PersonalItem, 'download' | 'comments'>
 }
 
 export function LinkedMv({ track, en, send }: Pick<Shared, 'send' | 'en'> & { track: Track }) {
@@ -79,11 +81,11 @@ export function MvActions({ track, en, send }: Pick<Props, 'track' | 'en' | 'sen
   )
 }
 
-function hasLyrics(t?: Track) {
+export function hasLyrics(t?: Pick<Track, 'source' | 'video'>) {
   return !!t && !t.video && lyricSources.includes(t.source || '')
 }
 
-function LyricsDownload({ ids, send, en }: Pick<Shared, 'send' | 'en'> & { ids: string[] }) {
+export function LyricsDownload({ ids, send, en }: Pick<Shared, 'send' | 'en'> & { ids: string[] }) {
   if (!ids.length) return null
   return (
     <button role="menuitem" onClick={() => send({ type: 'queueDownloads', ids, lyrics: true })}>
@@ -116,7 +118,7 @@ export function SelectionDownloads({ s, ids, en, send, name }: Pick<Shared, 's' 
   )
 }
 
-export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Props) {
+export function TrackShortcuts({ track, jobs, en, send, open, onComments, account }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   // 同曲的纯歌词任务有独立任务编号。
   const job = useJob(useMemo(() => jobs.find(item=>item.kind!=='lyrics'&&(item.trackId||item.id)===track?.id), [jobs, track?.id]))
@@ -132,12 +134,12 @@ export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Prop
     ? select
     : !track.source
       ? cn('已是本地文件', 'Already on this device')
-      : !canRequestDownload(track)
+      : account?.download === false || !canRequestDownload(track)
         ? cn('当前来源不支持下载', 'Download unavailable for this source')
         : undefined
   const noComments = !track
     ? select
-    : !canComment(track)
+    : account?.comments === false || !canComment(track)
       ? cn('当前曲目暂无评论来源', 'Comments unavailable for this track')
       : undefined
 
@@ -155,7 +157,7 @@ export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Prop
       <button
         role="menuitem"
         className={'track-download' + (done ? ' on' : '')}
-        data-keep={!done || undefined}
+        data-keep={!done && (!account || paused || retry) || undefined}
         aria-label={label}
         aria-description={reason}
         data-tip={reason || label}
@@ -174,7 +176,7 @@ export function TrackShortcuts({ track, jobs, en, send, open, onComments }: Prop
         <Icon name={paused ? 'taskResume' :done ? 'locateFile' : retry ? 'downloadAgain' : track?.video ? 'downloadVideo' : 'download'} />
         <span>{label}</span>
       </button>
-      <CloudLike track={track} en={en} />
+      {!account && <CloudLike track={track} en={en} />}
       <CommentMenuItem
         target={track}
         label={comments}

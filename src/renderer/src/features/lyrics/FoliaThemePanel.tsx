@@ -7,22 +7,22 @@ import { fromTheme, withSongColors } from '../../../../core/foliaPair'
 import { foliaPrompt, themeExcerpt } from '../../../../core/foliaAiInput'
 import { lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import { generateFoliaTheme } from '../../../../core/foliaTheme'
-import { Reveal } from '../../ui/Disclosure'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { active } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { ClearTextArea } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
 import { useDialogFocus } from '../../ui/Popups'
+import { iconHint } from '../../ui/Tooltip'
 import { ThemeEditor } from '../settings/ThemeEditor'
 import { FoliaAiConnection } from './FoliaAiConnection'
 import type { FoliaAiReply } from '../../../../shared/foliaAi'
+import './foliaPanel.css'
 import './foliaThemePanel.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'send'> & {
-  theme: Theme; time: number; total: number; playing: boolean; close: () => void
-}
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { theme: Theme; time: number; total: number; playing: boolean; close: () => void }
 
-export function FoliaThemePanel({ s, en, theme, time, total, playing, close }: Props) {
+export function FoliaThemePanel({ s, en, open, theme, time, total, playing, close }: Props) {
   const track = active(s)
   const bound = s.themes.find(item => item.id === (track && s.prefs.songThemes[track.id]))?.folia
   const [side, select] = useState<'light' | 'dark'>(bound ? s.dark ? 'dark' : 'light' : theme.mode === 'LIGHT' ? 'light' : 'dark')
@@ -94,20 +94,65 @@ export function FoliaThemePanel({ s, en, theme, time, total, playing, close }: P
     }
   }
   return (
-    <div className="backdrop folia-theme-panel" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <section className="dialog" ref={dialog} role="dialog" aria-modal="true" tabIndex={-1}
-        aria-label={cn('Folia 歌曲主题', 'Folia song theme')}>
-        <div className="row">
-          <div>
-            <h2>{cn('Folia 歌曲主题', 'Folia song theme')}</h2>
+    <div
+      className="backdrop theme folia-theme-panel"
+      onMouseDown={(event) => event.target === event.currentTarget && close()}
+    >
+      <section
+        className="dialog editing-theme folia-dialog folia-theme-dialog"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        aria-label={cn('Folia 歌曲主题', 'Folia song theme')}
+      >
+        <header className="row folia-dialog-header">
+          <div className="folia-dialog-title">
+            <span className="folia-dialog-kicker">Folia · {cn('歌曲主题', 'SONG THEME')}</span>
+            <h2>{cn('生成歌曲主题', 'Generate song theme')}</h2>
             <p className="folia-theme-intro">
-              {cn('本地生成歌曲配色草稿。保存后只绑定当前歌曲，不会自动改变全局主题。', 'Generate a local color draft. Saving binds it to this track without changing the global theme.')}
+              {cn(
+                '本地生成歌曲配色草稿。保存后只绑定当前歌曲，不会自动改变全局主题。',
+                'Generate a local color draft. Saving binds it to this track without changing the global theme.'
+              )}
             </p>
           </div>
+          <div className="folia-dialog-meta" aria-label={cn('主题范围', 'Theme scope')}>
+            <span>{cn('当前歌曲', 'Current song')}</span>
+            <small>{cn('保存前可编辑', 'Editable draft')}</small>
+          </div>
           <div className="grow" />
-          <button className="pill" type="button" onClick={close}><Icon name="close" size={16} />{cn('关闭', 'Close')}</button>
-        </div>
-        <FoliaAiConnection en={en} session={s.session} task="theme" track={track?.id} onGenerated={acceptRemote} />
+          <button
+            className="btn folia-dialog-close"
+            type="button"
+            {...iconHint(cn('关闭', 'Close'))}
+            onClick={close}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </header>
+        <div className="body folia-theme-body">
+          <div className="folia-theme-song" aria-label={cn('歌曲信息', 'Song information')}>
+            <div className="folia-theme-song-mark" aria-hidden="true">
+              <Icon name="palette" size={19} />
+            </div>
+            <div>
+              <strong>{track?.title || cn('当前歌曲', 'Current song')}</strong>
+              <span>{track?.artist || cn('未识别艺术家', 'Unknown artist')}</span>
+            </div>
+            <span className="folia-theme-song-badge">{cn('仅当前歌曲', 'Track only')}</span>
+          </div>
+          <FoliaAiConnection
+            en={en}
+            mode="generate"
+            task="theme"
+            session={s.session}
+            lines={s.lines}
+            draft={pair}
+            track={track?.id}
+            onGenerated={acceptRemote}
+            openSettings={() => open('settings:connections:foliaAi')}
+          />
           <div className="folia-theme-editor-shell">
             <small>{cn('深浅配色分别编辑，一起保存。外观跟随系统时自动切换。', 'Edit each appearance separately. Both are saved together and follow system mode when enabled.')}</small>
             <ThemeEditor draft={draft} image="" preview={{ title: track?.title || '', time, total, playing }} edit={next => {
@@ -137,15 +182,27 @@ export function FoliaThemePanel({ s, en, theme, time, total, playing, close }: P
               <button className="pill" type="button" disabled={!json.trim()} onClick={importTheme}>{cn('载入配色', 'Load colors')}</button>
             </div>
           </div>
-        {saved && <p className="folia-theme-saved" role="status">{saved}</p>}
-        <div className="row folia-theme-actions">
-          <span className="folia-theme-note">{cn('AI 草稿会先经过颜色和对比度校验。', 'AI drafts are checked for colors and contrast before saving.')}</span>
+          <Reveal className="folia-message-reveal">
+            {saved && (
+              <p className="folia-theme-saved" role="status">
+                {saved}
+              </p>
+            )}
+          </Reveal>
+        </div>
+        <div className="end folia-theme-actions">
+          <span className="folia-theme-note">
+            <i aria-hidden="true" />
+            {cn('保存前会检查颜色与文字对比度。', 'Colors and text contrast are checked before saving.')}
+          </span>
           <div className="grow" />
           <button className="pill" type="button" onClick={() => save(false)} disabled={!track || saving}>
-            <Icon name="applyThemeEdit" size={16} />{cn('保存并绑定', 'Save and bind')}
+            <Icon name="applyThemeEdit" size={16} />
+            {cn('保存并绑定', 'Save and bind')}
           </button>
           <button className="pill primary" type="button" onClick={() => save(true)} disabled={!track || saving}>
-            <Icon name="applyTheme" size={16} />{cn('绑定并设为全局', 'Bind and apply globally')}
+            <Icon name="applyTheme" size={16} />
+            {cn('绑定并设为全局', 'Bind and apply globally')}
           </button>
         </div>
       </section>

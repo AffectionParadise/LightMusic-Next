@@ -71,7 +71,11 @@ try {
   }
   const closed = async () => {
     await dialog.waitFor({ state: 'detached' })
-    assert.ok(await trigger.evaluate((el) => el === document.activeElement), 'return focus to the queue')
+    assert.ok(await panel.evaluate((el) => !el.closest('[inert]')), '另存结束后应回到队列')
+    assert.ok(await panel.locator('.qb-manage').evaluate((el) => el === document.activeElement), '返回队列整理按钮')
+    await w.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement), '队列关闭后返回播放栏')
   }
   await edit('next', ['k3'])
   const initial = await read()

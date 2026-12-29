@@ -22,6 +22,7 @@ import { helpTip } from '../settings/settingHelp'
 import { loadPhonetics, matchCommands } from './commandQuery'
 import { playerCommands, type Action } from './playerCommands'
 import './shortcuts.css'
+import { EmptyState } from '../../ui/EmptyState'
 
 export const groupIcons = {
   panel: 'commandPanel',
@@ -190,7 +191,13 @@ export const Shortcuts = memo(
             change={(i) => switchScope(scopes[i])}
           />
         </div>
-        {!byGroup.length && <p role="status">{tr('没有符合条件的命令', 'No matching commands')}</p>}
+        {!byGroup.length && (
+          <EmptyState
+            compact
+            title={tr('没有符合条件的命令', 'No matching commands')}
+            description={tr('换一个关键词或清除筛选。', 'Try another keyword or clear the filter.')}
+          />
+        )}
         {byGroup.map(({ group, items }) => (
           <section key={group}>
             <h4>

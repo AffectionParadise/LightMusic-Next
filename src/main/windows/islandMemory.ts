@@ -1,11 +1,22 @@
 import { z } from 'zod'
+import { miniLimits } from '../../core/mini'
 import { defaults, readPlacement, type IslandPlacementV1, type Placement } from '../../core/islandPlacement'
 import type { IslandPreferences, IslandSetting, IslandMove } from '../../shared/island'
 
 const id = z.number().int().positive().safe()
 const delta = z.number().finite().min(-100000).max(100000)
 const local = z.number().int().min(0).max(4096)
+const [minSize, maxSize] = miniLimits.islandLyricSize
 export const moveSchema: z.ZodType<IslandMove> = z.union([
+  z.object({
+    kind: z.literal('lyrics'),
+    patch: z.union([
+      z.object({ islandLyricOnly: z.boolean() }).strict(),
+      z.object({ islandLyricAlign: z.enum(['left', 'center', 'right']) }).strict(),
+      z.object({ islandLyricBackground: z.boolean() }).strict(),
+      z.object({ islandLyricSize: z.number().int().min(minSize).max(maxSize) }).strict()
+    ])
+  }).strict(),
   z
     .object({
       kind: z.literal('menu'),

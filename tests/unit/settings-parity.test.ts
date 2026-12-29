@@ -38,6 +38,8 @@ const alternate: Partial<Prefs> = {
   backdropFit: 'contain',
   backdropOpacity: 48,
   barStyle: 'liquid',
+  cardMaterial: 'aurora',
+  cardTint: 2,
   ddcId: 'stock:12345',
   viperBands: [1, -2, 3, -4, 5, -6, 7, -8, 9, -10],
   viperBassMode: 'harmonic',

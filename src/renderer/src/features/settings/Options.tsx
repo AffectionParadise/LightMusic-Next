@@ -80,7 +80,7 @@ export function Options({
   const dialog = useDialogFocus<HTMLElement>(
     kind,
     fromQueue
-      ? '.qb-content:not([hidden]) .qb-manage, .queue-trigger'
+      ? '.queue-panel .qb-manage, .qb-content:not([hidden]) .qb-manage, .queue-trigger'
       : fromScratch
         ? '.scratch-handle, .library-wrap:not(:has(.scratch-handle)) .nav[aria-current]'
         : kind === 'guide'
@@ -122,7 +122,7 @@ export function Options({
       {kind === 'settings' ? (
         <SettingsDialog
           {...sharedParts}
-          {...{ open, theme, bins, time, panel, close }}
+          {...{ open, theme, bins, time, panel, dialog, close }}
           spectrumTitle={title.spectrum}
         />
       ) : kind === 'theme' ? (

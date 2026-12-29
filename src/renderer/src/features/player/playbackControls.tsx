@@ -113,8 +113,11 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
         if (e.deltaY) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
       }}
     >
-      <Btn pressed={p.mute} title={p.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')} click={() => set({ mute: !p.mute })}>
-
+      <Btn
+        pressed={p.mute}
+        title={p.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')}
+        click={() => set({ mute: !p.mute })}
+      >
         <Icon name={p.mute || !p[volumeKey] ? 'mute' : 'volume'} />
       </Btn>
       <input
@@ -187,8 +190,11 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
   const speeds = (
     <MenuButton title={cn('播放速度', 'Playback speed')} cls="rate-button" content={speedItems}>
       {animated || speed === 1 ? <Icon name="speed" /> : <small>{speed}×</small>}
-      {animated && <span>{cn('速度', 'Speed')} · {speed}×</span>}
-
+      {animated && (
+        <span>
+          {cn('速度', 'Speed')} · {speed}×
+        </span>
+      )}
     </MenuButton>
   )
   const lyricOptions = (
@@ -294,8 +300,15 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
   const pos = drag && drag.session === s.session ? drag.time : time
   const liveFm = isXmLive(t)
   const progress = (
-    <Progress {...shared} liveFm={liveFm} time={time} total={total} video={!!t?.video} drag={drag} dragTo={dragTo} />
-
+    <Progress
+      {...shared}
+      liveFm={liveFm}
+      time={time}
+      total={total}
+      video={!!t?.video}
+      drag={drag}
+      dragTo={dragTo}
+    />
   )
   const effects = (
     <Btn title={cn('音效', 'Effects')} cls="effects-trigger" click={() => open('effects')}>
@@ -304,8 +317,17 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
     </Btn>
   )
   const queue = (
-    <Btn title={cn('播放队列', 'Play queue')} hint={s.queueView?.next ? cn('下一首 · ','Next · ')+(s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title??'') : String(s.queue.length)} cls="queue-trigger" click={() => open('queue')}>
-
+    <Btn
+      title={cn('播放队列', 'Play queue')}
+      hint={
+        s.queueView?.next
+          ? cn('下一首 · ', 'Next · ') +
+            (s.tracks[s.queue.find((e) => e.key === s.queueView?.next)?.id ?? '']?.title ?? '')
+          : String(s.queue.length)
+      }
+      cls="queue-trigger"
+      click={() => open('queue')}
+    >
       <Icon name="queue" />
       {animated && <span>{cn('播放队列', 'Play queue')}</span>}
     </Btn>

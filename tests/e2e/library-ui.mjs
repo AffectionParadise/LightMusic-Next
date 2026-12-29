@@ -61,6 +61,23 @@ try {
     },
     { paths, folder }
   )
+  const checkGroup = async (name) => {
+    const group = w.locator('.toolbar:not([inert]) .music-' + name + '-group')
+    const boxes = await group.evaluate((el) => Array.from(el.children, (control) => {
+      const { top, bottom, left, right } = control.getBoundingClientRect()
+      return { top, bottom, left, right }
+    }).filter((b) => b.right > b.left))
+    assert.ok(boxes.length >= 3, name + ' 操作不完整')
+    for (const [i, prev] of boxes.slice(0, -1).entries()) {
+      const next = boxes[i + 1]
+      if (next.top >= prev.bottom) {
+        assert.ok(next.top - prev.bottom >= 4, name + ' 换行后没有间距')
+      } else {
+        assert.ok(next.left - prev.right >= 4, name + ' 操作之间没有间距')
+        assert.ok(Math.abs(next.top + next.bottom - prev.top - prev.bottom) <= 2, name + ' 操作未居中')
+      }
+    }
+  }
   assert.deepEqual((await read()).lists.slice(2), oldLists)
   for (const old of oldLists) {
     await click(old.title)
@@ -72,6 +89,7 @@ try {
     const ids = (await read()).lists.find((l) => l.id === old.id).ids
     assert.deepEqual(ids.slice(0, old.ids.length), old.ids)
     assert.equal(ids.length, old.ids.length + 4)
+    await checkGroup('library')
     await click('检查本地文件')
     if (old.ids.includes('missing')) await answerPrompt(w, 'warning', 'cancel')
     await w.waitForFunction(async () => {
@@ -131,6 +149,8 @@ try {
   assert.equal(list.ids.length, 3)
   assert(s.tracks[list.ids[0]].bytes > 100000)
   assert(!s.tracks[list.ids[0]].path)
+  await checkGroup('library')
+  await checkGroup('sort')
   const sort = w.getByLabel('歌曲排序')
   assert.equal(await sort.locator('option').count(), 11)
   const hint = w.locator('.control-hint')
@@ -200,6 +220,7 @@ try {
   await orderButton('反选当前列表').locator('[data-icon="invertSelection"]').waitFor()
   await orderButton('追加到队尾').locator('[data-icon="append"]').waitFor()
   await orderButton('移除').locator('[data-icon="listRemove"]').waitFor()
+  await checkGroup('selection')
   await send({ type: 'settings', patch: { queuePlacement: 'insert' } })
   await orderButton('下一首播放').locator('[data-icon="playNext"]').waitFor()
   await orderButton('反选当前列表').click()

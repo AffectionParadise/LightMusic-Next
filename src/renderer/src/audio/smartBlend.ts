@@ -3,6 +3,7 @@ import processorURL from './stemProcessor.js?url&no-inline'
 import { deckClock, mixAutomation, phaseCorrection, releaseGain } from './mixAutomation'
 import { mixEvents, type MixPlayback } from './mixEvents'
 import { mixFrame, type MixDecision } from '../../../core/autoMix'
+import { handoffConfirmationSeconds } from '../../../core/transition'
 import { clamp } from '../../../core/mixAnalysis'
 import type { Prefs } from '../../../shared/model'
 
@@ -215,7 +216,7 @@ export function smartBlend(
       requestTime = ctx.currentTime
       advance()
     }
-    if (requested && !promoted && ctx.currentTime - requestTime > 0.8) return finish('unconfirmed')
+    if (requested && !promoted && ctx.currentTime - requestTime > handoffConfirmationSeconds) return finish('unconfirmed')
     if (t >= 1 && promoted) {
       if (restoring < 0) {
         restoring = ctx.currentTime

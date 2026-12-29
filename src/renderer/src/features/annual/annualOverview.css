@@ -6,13 +6,20 @@
 .annual {
   flex: 1;
   min-height: 0;
+  --muted: var(--card-muted);
   --paper: color-mix(in srgb, var(--base) 78%, transparent);
-  --ink: color-mix(in srgb, var(--accent) 60%, var(--fg));
+  --plot-ink: color-mix(in srgb, var(--accent) 60%, var(--fg));
+  --ink: var(--plot-ink);
   overflow: auto;
   scrollbar-gutter: stable;
   padding: 22px clamp(15px, 2.6cqw, 38px) calc(var(--bar-space) + 18px);
   scroll-padding-bottom: var(--bar-space);
   font-variant-numeric: tabular-nums;
+}
+/* 浅色主题下半透明卡片透出更多图片，只提高小标签对比度，保留图表配色。 */
+.light[data-card-material='classic'] .annual {
+  --ink: color-mix(in srgb, var(--accent) 32%, var(--fg));
+  --muted: color-mix(in srgb, var(--fg) 88%, transparent);
 }
 .annual > * {
   max-width: 1310px;
@@ -39,13 +46,13 @@
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
-.annual-head > .btn {
+.annual-head > .btn:not(.account-link) {
   width: 32px;
   height: 32px;
   color: var(--muted);
 }
-:where(html:not([data-list-keys])) .annual-head > .btn:hover,
-.annual-head > .btn:is(:where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
+:where(html:not([data-list-keys])) .annual-head > .btn:not(.account-link):hover,
+.annual-head > .btn:not(.account-link):is(:where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
   color: var(--control-focus);
   background: var(--hover);
 }
@@ -114,16 +121,9 @@
   right: 1px;
   transform: rotate(9deg);
   background:
-    radial-gradient(circle at 54% 46%, #ffda9f 0 13%, #f69967 27%, transparent 30%),
-    linear-gradient(151deg, #152136, #693655);
-}
-.poster-mark i::before {
-  content: '';
-  position: absolute;
-  inset: 33% 0 39%;
-  border: 1px solid #ffd5a9;
-  transform: rotate(-29deg);
-  border-radius: 100%;
+    linear-gradient(25deg, #132f39 26%, transparent 27%),
+    linear-gradient(transparent 58%, #327c80 59%),
+    radial-gradient(circle at 62% 43%, #ee5937 25%, transparent 26%), #f4e8c9;
 }
 @media (prefers-reduced-motion: no-preference) {
   main:not(.reduce) .poster-mark i,
@@ -143,7 +143,9 @@
 .annual-info {
   font-size: 13px;
   padding: 12px 16px;
-  background: var(--paper);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   line-height: 1.8;
   margin-bottom: 14px;
   border: 1px solid var(--line);
@@ -163,25 +165,23 @@
   background: var(--hover);
 }
 .annual-hero {
+  --annual-sleeve-width: 49%;
   overflow: hidden;
   position: relative;
   border-radius: 17px;
-  color: #fcf8e8;
+  color: #fff4da;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 63% 100%, #18504a 0%, transparent 56%),
-    linear-gradient(115deg, #091b26, #113a3c 66%, #0b252b);
+    url('../../ui/paperGrain.svg') 0 0 / 128px 128px,
+    linear-gradient(106deg, #14252e 35%, #244249 80%, #315052);
+  box-shadow: inset 0 0 0 1px #fff2ce16;
 }
 .annual-artwork {
   position: absolute;
-  z-index: -1;
-  height: 200%;
-  width: auto;
-  right: clamp(-35px, calc(48cqw - 400px), 0px);
-  top: 50%;
-  translate: 0 -50%;
-  mask-image: linear-gradient(90deg, transparent 5%, black 42%);
-  aspect-ratio: 700 / 616;
+  width: var(--annual-sleeve-width);
+  height: 96%;
+  right: 2%;
+  top: 2%;
   display: grid;
   grid-template: 100% / 100%;
   place-items: center;
@@ -193,24 +193,28 @@
   max-width: 100%;
   max-height: 100%;
 }
+/* 变换后的唱片独立分层，解除变换的瞬间也要让印刷面位于上方。 */
 .annual-artwork .annual-jacket {
   z-index: 1;
-}
-.annual-artwork .annual-vinyl {
-  z-index: 2;
 }
 .annual[data-returning] .annual-artwork:not([data-enter]) {
   opacity: 0;
 }
 .annual-copy {
-  padding: clamp(22px, 3.3cqw, 40px) clamp(24px, 4.1cqw, 59px);
+  width: calc(98% - var(--annual-sleeve-width));
+  padding: clamp(22px, 3.2cqw, 40px) 0 clamp(22px, 3.2cqw, 40px) clamp(24px, 4.1cqw, 59px);
   position: relative;
+  overflow-wrap: anywhere;
+}
+.annual-hero :is(.annual-imprint, .annual-total, .annual-facts) {
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 .annual-imprint {
   font:
     600 11px 'Segoe UI',
     sans-serif;
-  color: #b4ecd9;
+  color: #efdfbc;
   letter-spacing: 0.18em;
   gap: 10px;
 }
@@ -225,13 +229,12 @@
   opacity: 0.6;
 }
 .annual-begin {
-  color: #123032;
-  background: #b8efdc;
+  color: #132f39;
+  background: #f4e8c9;
   border-radius: 28px;
   margin-top: 23px;
   font-weight: 650;
   padding: 10px 19px;
-  box-shadow: 0 4px 16px #001c2366;
 }
 .annual-begin svg {
   width: 16px;
@@ -239,7 +242,7 @@
 }
 :where(html:not([data-list-keys])) .annual-begin:hover:not(:disabled) {
   color: #152e2b;
-  background: #fff3cf;
+  background: #fff5de;
 }
 .annual-calendar {
   border-top: 1px solid var(--line);
@@ -278,21 +281,22 @@
 }
 .annual-hero strong {
   display: block;
-  font:
-    italic 500 clamp(52px, 8.3cqw, 106px)/1.03 Georgia,
-    'Times New Roman',
-    serif;
-  letter-spacing: -0.052em;
+  font: 650 clamp(42px, 7.4cqw, 98px)/1.07 'Segoe UI', sans-serif;
+  letter-spacing: -0.055em;
   margin: 10px 0 5px;
 }
 .annual-total span {
   font-size: clamp(14px, 2cqw, 20px);
-  color: #fcd0aa;
+  color: #ffad84;
 }
 .annual-sub {
-  color: #c2ddda;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 1em;
+  color: #d0dcd9;
   font-size: 14px;
-  letter-spacing: 0.06em;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 .annual-facts {
   margin-top: clamp(17px, 2.8cqw, 38px);
@@ -321,7 +325,7 @@
 }
 .annual-blank p {
   color: #c2ddda;
-  max-width: min(41%, 395px);
+  max-width: 395px;
   margin: 11px 0 23px;
   line-height: 1.72;
 }
@@ -331,16 +335,9 @@
   font-weight: 600;
   height: 38px;
   border-radius: 22px;
-  background: #beefde;
+  background: #f4e8c9;
   color: #08292e;
 }
 :where(html:not([data-list-keys])) .annual-blank button:hover:not(:disabled) {
   color: #08292e;
-}
-.annual-blank .annual-artwork {
-  height: auto;
-  width: 75%;
-  top: 50%;
-  translate: 0 -50%;
-  right: -4%;
 }

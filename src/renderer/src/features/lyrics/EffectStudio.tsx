@@ -182,6 +182,8 @@ export function EffectStudio(props: Props) {
       stillFeedback: motion.feedback,
       stillOverlays: motion.overlays,
       corners: p.corners,
+      cardMaterial: p.cardMaterial,
+      cardTint: p.cardTint,
       language: en ? 'en' : 'zh-CN',
       isDaylight: theme.mode === 'LIGHT',
       theme: {

@@ -1,31 +1,42 @@
 import './foliaExchange.css'
 import { foliaSites } from '../../../../shared/foliaProviders'
-import { aiFeedback } from './foliaAiFeedback'
-import { useEffect, useId, useState } from 'react'
+import { segmentBatches } from '../../../../core/foliaAiInput'
+import type { Line } from '../../../../core/lyrics'
+import { lyricSegmentEntries } from '../../../../core/lyricSegmentation'
+import { validFoliaAiEndpoint, validFoliaAiModel } from '../../../../shared/foliaAi'
+import { aiFeedback, decode } from './foliaAiFeedback'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
 import { Icon, Segments } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { ClearField, Spinner } from '../../ui/Inputs'
 import { helpTip } from '../settings/settingHelp'
 import './foliaAiConnection.css'
+import { foliaAiConnectionSnapshot, foliaAiGenerateSummary } from './foliaAiConnectionModel'
 
 type Props = {
   en: boolean
-  task: FoliaAiTask
+  mode?: 'settings' | 'generate'
+  task?: FoliaAiTask
   track?: string
-  session: number
-  onGenerated: (reply: FoliaAiReply) => void
+  session?: number
+  lines?: Line[]
+  draft?: object
+  onGenerated?: (reply: FoliaAiReply) => void
+  openSettings?: () => void
 }
 
-function decode<T>(raw: string) {
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return undefined
-  }
-}
-
-export function FoliaAiConnection({ en, task, track, session, onGenerated }: Props) {
+export function FoliaAiConnection({
+  en,
+  mode = 'settings',
+  task,
+  track,
+  session,
+  lines,
+  draft,
+  onGenerated,
+  openSettings
+}: Props) {
   const fieldId = useId()
   const [endpoint, setEndpoint] = useState('')
   const [model, setModel] = useState('')
@@ -38,6 +49,12 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
   const [hasKey, setHasKey] = useState(false)
   const [busy, setBusy] = useState(false)
   const [jobId, setJobId] = useState('')
+  const [saved, setSaved] = useState<FoliaAiStatus>()
+  const pending = useRef('')
+  const latestDraft = useRef(draft)
+  latestDraft.current = draft
+  const entries = useMemo(() => lyricSegmentEntries(lines ?? []), [lines])
+  const batches = useMemo(() => task === 'segmentation' ? segmentBatches(entries).length : 1, [entries, task])
   const [models, setModels] = useState<FoliaAiModel[]>([])
   const [usage, setUsage] = useState<FoliaAiStatus['usage']>({
     day: '',
@@ -55,10 +72,14 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
       )}
     </Reveal>
   )
-  const [saved, setSaved] = useState<FoliaAiStatus>()
   const [help, setHelp] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const connection = foliaAiConnectionSnapshot(saved, {
+    endpoint, model, provider, apiKey, enabled, autoTheme, autoSegmentation, dailyLimit, hasKey
+  })
+  const { same, state: connectionState } = connection
+  const aiBodyId = 'folia-ai-body-' + (mode === 'settings' ? 'settings' : task)
 
   useEffect(() => {
     let live = true
@@ -79,176 +100,189 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
     })
     return () => {
       live = false
+      if (pending.current) void window.light.send({ type: 'foliaAiCancel', jobId: pending.current }).catch(() => undefined)
+      pending.current = ''
     }
   }, [])
 
-  async function configure() {
-    const raw = await window.light.send({
-      type: 'foliaAiConfigure',
-      endpoint: endpoint.trim(),
-      model: model.trim(),
-      enabled,
-      provider,
-      autoSegmentation,
-      autoTheme,
-      dailyLimit,
-      apiKey: apiKey || undefined
-    })
-    const value = decode<FoliaAiStatus & { ok?: false; message?: string }>(raw)
-    if (!value || value.ok === false) {
-      setMessage(
-        value?.message ||
-          cn(
-            '配置无效。仅支持 HTTPS 或本机回环 HTTP 地址。',
-            'Invalid configuration. Use HTTPS or a loopback HTTP address.'
-          )
-      )
-      return false
-    }
-    setApiKey('')
-    setHasKey(value.hasKey)
-    if (value.usage) setUsage(value.usage)
-    setMessage(
-      cn(
-        '配置已保存。API Key 仅保留在本次运行内。',
-        'Configuration saved. The API key stays in this run only.'
-      )
-    )
-    return true
-  }
-
-  async function test() {
-    const id = crypto.randomUUID()
-    setJobId(id)
-    setBusy(true)
-    try {
-      if (!(await configure())) return
-      const value = decode<FoliaAiReply & { elapsedMs?: number }>(
-        await window.light.send({ type: 'foliaAiTest', jobId: id })
-      )
-      if (!value || value.ok === false)
-        setMessage(value?.message || cn('连接测试失败。', 'Connection test failed.'))
-      else setMessage(cn(`连接成功 · ${value.elapsedMs ?? 0} ms`, `Connected · ${value.elapsedMs ?? 0} ms`))
-    } finally {
-      setJobId('')
-      setBusy(false)
-    }
-  }
-
-  async function generate() {
-    if (!track) return
-    const id = crypto.randomUUID()
-    setJobId(id)
-    setBusy(true)
-    try {
-      if (!(await configure())) return
-      const value = decode<FoliaAiReply>(
-        await window.light.send({ type: 'foliaAiGenerate', task, track, session, jobId: id })
-      )
-      if (!value || value.ok === false) {
-        setMessage(value?.message || cn('生成失败。', 'Generation failed.'))
+  async function run(action: 'save' | 'clear' | 'models' | 'test' | 'generate') {
+    if (busy || pending.current) return
+    const probe = { endpoint: endpoint.trim(), model: model.trim(), provider, apiKey: apiKey.trim() || undefined }
+    if (action !== 'clear' && action !== 'generate') {
+      if (!validFoliaAiEndpoint(probe.endpoint) || (action !== 'models' && !validFoliaAiModel(probe.model))) {
+        setMessage(aiFeedback(en, 'invalidConfig'))
         return
       }
-      setMessage(
-        cn(
-          `已返回草稿 · ${value.elapsedMs} ms，请先检查后保存。`,
-          `Draft returned · ${value.elapsedMs} ms. Review before saving.`
-        )
-      )
-      onGenerated(value)
-    } finally {
-      setJobId('')
-      setBusy(false)
-    }
-  }
-
-  async function discoverModels() {
-    setBusy(true)
-    try {
-      if (!(await configure())) return
-      const value = decode<{ ok?: boolean; models?: FoliaAiModel[]; message?: string }>(
-        await window.light.send({ type: 'foliaAiModels' })
-      )
-      if (!value || value.ok === false) {
-        setMessage(value?.message || cn('获取模型列表失败。', 'Could not load models.'))
+      if (action === 'save' && enabled && (autoSegmentation || autoTheme) && !dailyLimit) {
+        setMessage(cn('启用自动任务前，请设置大于 0 的每日上限。', 'Set a positive daily limit before enabling automatic tasks.'))
         return
       }
-      setModels(value.models || [])
-      setMessage(
-        value.models?.length
-          ? cn(`已发现 ${value.models.length} 个模型。`, `Found ${value.models.length} models.`)
-          : cn(
-              '服务未返回可选模型，请手动填写。',
-              'The service returned no selectable models. Enter one manually.'
-            )
+    }
+    const id = crypto.randomUUID()
+    pending.current = id
+    setBusy(true)
+    const network = action !== 'save' && action !== 'clear'
+    if (network) setJobId(id)
+    setMessage(network ? cn('正在请求服务…', 'Contacting service…') : '')
+    try {
+      if (action === 'generate' && (!track || !task || session === undefined)) return
+      const raw = await window.light.send(
+        action === 'save' ? { type: 'foliaAiConfigure', ...probe, enabled, autoSegmentation, autoTheme, dailyLimit }
+        : action === 'clear' ? { type: 'foliaAiClearKey' }
+        : action === 'generate' ? { type: 'foliaAiGenerate', task: task!, track: track!, session: session!, jobId: id }
+        : { type: action === 'models' ? 'foliaAiModels' : 'foliaAiTest', jobId: id, probe }
       )
+      if (pending.current !== id) return
+      const value = decode<{ ok?: boolean; code?: string; models?: FoliaAiModel[]; elapsedMs?: number }>(raw)
+      if (!value || value.ok === false) {
+        setMessage(aiFeedback(en, value?.code))
+        return
+      }
+      if (action === 'clear') {
+        setApiKey('')
+        setHasKey(false)
+        setSaved(old => old && ({ ...old, hasKey: false, failures: [] }))
+        setModels([])
+        setMessage(cn('本次运行的密钥已清除。', 'Session key cleared.'))
+      } else if (action === 'save') {
+        const status = decode<FoliaAiStatus>(raw)!
+        setSaved(status)
+        setEndpoint(status.endpoint)
+        setModel(status.model)
+        setHasKey(status.hasKey)
+        setApiKey('')
+        setMessage(status.enabled && !status.hasKey ? cn('配置已保存，请重新输入密钥。', 'Settings saved. Enter the key again.')
+          : cn('配置已保存。密钥只保留至应用退出。', 'Settings saved. The key expires when the app exits.'))
+      } else if (action === 'models') {
+        setModels(value.models ?? [])
+        setMessage(value.models?.length
+          ? cn(`可选模型 ${value.models.length} 个，选择后请保存。`, `${value.models.length} models. Save after choosing one.`)
+          : cn('未发现可用模型，请手动填写。', 'No available models. Enter a model ID manually.'))
+      } else if (action === 'test') {
+        setMessage(cn(`连接成功 · ${value.elapsedMs} ms`, `Connected · ${value.elapsedMs} ms`))
+      } else if (draft !== latestDraft.current) {
+        setMessage(cn('请求期间草稿已修改，已保留你的编辑。', 'Draft edited during generation. Your edits were kept.'))
+      } else {
+        const reply = decode<FoliaAiReply>(raw)
+        if (!reply?.ok || reply.task !== task) return setMessage(aiFeedback(en, 'invalidShape'))
+        onGenerated?.(reply)
+        if (reply.partial) return setMessage(cn('部分行可导入，未改动草稿。', 'Some lines can be imported. Draft unchanged.'))
+        setMessage(cn(`已返回草稿 · ${reply.elapsedMs} ms，请检查后保存。`, `Draft returned · ${reply.elapsedMs} ms. Review before saving.`))
+      }
+    } catch {
+      if (pending.current === id) setMessage(aiFeedback(en))
     } finally {
-      setBusy(false)
+      if (pending.current === id) {
+        const status = await window.light.send({ type: 'foliaAiStatus' }).then(raw => decode<FoliaAiStatus>(raw)).catch(() => undefined)
+        if (pending.current === id) {
+          if (status) setUsage(status.usage)
+          pending.current = ''
+          setJobId('')
+          setBusy(false)
+        }
+      }
     }
   }
 
   function cancel() {
     if (!jobId) return
+    pending.current = ''
     void window.light.send({ type: 'foliaAiCancel', jobId })
-    setMessage(cn('正在取消远程请求。', 'Cancelling the remote request.'))
+      .then(() => window.light.send({ type: 'foliaAiStatus' }))
+      .then(raw => {
+        const status = decode<FoliaAiStatus>(raw)
+        if (status && !pending.current) setUsage(status.usage)
+      }).catch(() => undefined)
+    setJobId('')
+    setBusy(false)
+    setMessage(aiFeedback(en, 'cancelled'))
   }
 
-  async function clearKey() {
-    setBusy(true)
-    try {
-      const raw = await window.light.send({
-        type: 'foliaAiConfigure',
-        endpoint,
-        model,
-        enabled,
-        provider,
-        autoSegmentation,
-        autoTheme,
-        dailyLimit,
-        apiKey: ''
-      })
-      const value = decode<FoliaAiStatus & { ok?: false; message?: string }>(raw)
-      if (value?.ok === false) setMessage(value.message || cn('清除失败。', 'Could not clear the key.'))
-      else {
-        setHasKey(false)
-        setSaved(old => old && ({ ...old, hasKey: false, failures: [] }))
-        setMessage(cn('API Key 已从本次运行中清除。', 'The API key was cleared from this run.'))
-      }
-    } finally {
-      setBusy(false)
-    }
+  const cancelButton = (
+    <Reveal mode="inline">
+      {jobId && <button className="pill danger" type="button" onClick={cancel}>{cn('取消请求', 'Cancel request')}</button>}
+    </Reveal>
+  )
+
+  if (mode === 'generate') {
+    const { ready, enough, scope } = foliaAiGenerateSummary({
+      en, task, track, enabled, hasKey, dailyLimit, requests: usage.requests, batches, entries
+    })
+    return (
+      <section className="folia-ai-generate" aria-label={cn('远程 AI 草稿', 'Remote AI draft')}>
+        <div className="folia-ai-generate-status">
+          <span className={ready ? 'folia-ai-dot ready' : 'folia-ai-dot'} aria-hidden="true" />
+          <div>
+            <strong>{cn('远程 AI 草稿', 'Remote AI draft')}</strong>
+            <small>
+              {!ready ? cn('请先在设置中完成服务配置。', 'Configure the service in Settings first.')
+                : !batches ? aiFeedback(en, 'tooLarge') : !enough ? aiFeedback(en, 'quota')
+                : `${new URL(endpoint).host} · ${model} · ${scope} · ${cn('可能计费', 'May incur charges')}`}
+            </small>
+          </div>
+        </div>
+        <div className="folia-ai-generate-actions">
+          <button
+            className="pill primary"
+            type="button"
+            onClick={() => void run('generate')}
+            disabled={busy || !ready || !batches || !enough}
+          >
+            <Icon name="applyTheme" size={16} />
+            {task === 'segmentation'
+              ? cn('请求远程分词', 'Request segmentation')
+              : cn('请求远程主题', 'Request theme')}
+          </button>
+          <button className="pill" type="button" onClick={openSettings}>
+            <Icon name="settings" size={16} />
+            {cn('打开设置', 'Open settings')}
+          </button>
+          {cancelButton}
+        </div>
+        {feedback}
+      </section>
+    )
   }
 
   return (
-    <section className="pref-card folia-ai-connection" aria-label={cn('远程 AI 服务', 'Remote AI service')}>
+    <section
+      className="pref-card folia-ai-connection"
+      data-pref="foliaAi"
+      aria-label={cn('远程 AI 服务', 'Remote AI service')}
+    >
       <button
         className="folia-ai-heading"
+        aria-label={cn('远程 AI 服务', 'Remote AI service')}
         type="button"
         aria-expanded={expanded}
-        aria-controls={expanded ? 'folia-ai-body-' + task : undefined}
+        aria-controls={expanded ? aiBodyId : undefined}
         onClick={() => setExpanded((value) => !value)}
       >
-        <div>
+        <div className="folia-ai-heading-copy">
           <h3>{cn('远程 AI 服务', 'Remote AI service')}</h3>
           <p>
             {cn(
-              '按需发送当前歌曲的歌词原文或曲名。API Key 不写入偏好。',
-              'Send the current lyrics or title only when requested. The API key is not stored in preferences.'
+              '远程服务可能计费。发现模型、测试连接均不保存配置。密钥只保留至应用退出。',
+              'Requests may incur charges. Discover and Test do not save settings. The key expires on exit.'
             )}
           </p>
         </div>
-        <span
-          className={enabled && hasKey ? 'folia-ai-dot ready' : 'folia-ai-dot'}
-          aria-label={enabled && hasKey ? cn('已就绪', 'Ready') : cn('未就绪', 'Not ready')}
-        />
+        <span className={'folia-ai-status ' + connectionState}>
+          <span className="folia-ai-dot" aria-hidden="true" />
+          {connectionState === 'changed' ? cn('未保存', 'Unsaved') : connectionState === 'ready'
+            ? cn('已配置', 'Configured')
+            : connectionState === 'pending'
+              ? cn('待配置', 'Needs setup')
+              : cn('未配置', 'Not configured')}
+        </span>
         <span className="folia-ai-chevron" aria-hidden="true">
           {expanded ? '−' : '+'}
         </span>
       </button>
       <Reveal className="folia-ai-reveal">
         {expanded && (
-          <div id={'folia-ai-body-' + task} className="folia-ai-body">
-            <div className="folia-ai-fields">
+          <div id={aiBodyId} className="folia-ai-body" aria-busy={busy} onChangeCapture={() => setMessage('')}>
+            <div className="folia-ai-fields" inert={busy}>
               <label className="folia-ai-field folia-ai-preset">
                 <span>{cn('服务商预设', 'Provider preset')}</span>
                 <select aria-label={cn('服务商预设', 'Provider preset')}
@@ -266,7 +300,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   {foliaSites.map(site => <option key={site.endpoint} value={site.endpoint}>{site.label}</option>)}
                 </select>
               </label>
-              <label className="folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
+              <label className="folia-ai-field folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
                 <span>{cn('协议', 'Protocol')}</span>
                 <Segments
                   className="folia-ai-provider-segments"
@@ -284,7 +318,7 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   }}
                 />
               </label>
-              <div className="folia-ai-field">
+              <div className="folia-ai-field folia-ai-endpoint">
                 <label htmlFor={fieldId + '-endpoint'}>{cn('兼容服务地址', 'Compatible endpoint')}</label>
                 <ClearField
                   id={fieldId + '-endpoint'}
@@ -293,12 +327,12 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   {...helpTip('foliaAiEndpoint', en)}
                   maxLength={512}
                   value={endpoint}
-                  change={setEndpoint}
+                  change={(value) => { setEndpoint(value); setModels([]); setApiKey('') }}
                   placeholder="https://api.example.com"
                   autoComplete="off"
                 />
               </div>
-              <div className="folia-ai-model-field">
+              <div className="folia-ai-field folia-ai-model-field">
                 <label htmlFor={fieldId + '-model'}>{cn('模型', 'Model')}</label>
                 <ClearField
                   id={fieldId + '-model'}
@@ -308,31 +342,21 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   maxLength={160}
                   value={model}
                   change={setModel}
-                  placeholder="model-id"
+                  placeholder={cn('手动填写或发现模型', 'Enter or discover a model')}
                   autoComplete="off"
                 />
-                {models.length > 0 && (
-                  <div
-                    className="folia-ai-model-options"
-                    role="listbox"
-                    aria-label={cn('可用模型', 'Available models')}
-                  >
-                    {models.slice(0, 12).map((item) => (
-                      <button
-                        key={item.provider + ':' + item.id}
-                        type="button"
-                        role="option"
-                        aria-selected={model === item.id}
-                        onClick={() => setModel(item.id)}
-                      >
-                        <strong>{item.id}</strong>
-                        {item.name && item.name !== item.id && <small>{item.name}</small>}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
-              <div className="folia-ai-field">
+              <Reveal className="folia-ai-model-picker">
+                {models.length > 0 && (
+                  <select className="folia-ai-model-options" aria-label={cn('可用模型', 'Available models')}
+                    value={models.some(item => item.id === model) ? model : ''}
+                    onChange={(event) => setModel(event.target.value)}>
+                    <option value="" disabled>{cn('选择已发现的模型', 'Choose a discovered model')}</option>
+                    {models.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
+                  </select>
+                )}
+              </Reveal>
+              <div className="folia-ai-field folia-ai-key">
                 <label htmlFor={fieldId + '-key'}>{cn('API Key', 'API key')}</label>
                 <ClearField
                   id={fieldId + '-key'}
@@ -341,9 +365,9 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   maxLength={512}
                   type="password"
                   value={apiKey}
-                  change={setApiKey}
+                  change={(value) => { setApiKey(value); setModels([]) }}
                   placeholder={
-                    hasKey ? cn('已配置，留空以继续使用', 'Configured, leave blank to keep') : ''
+                    hasKey && same ? cn('已配置，留空以继续使用', 'Configured, leave blank to keep') : ''
                   }
                   autoComplete="off"
                 />
@@ -356,85 +380,97 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
               </small>)}
             </div>}</Reveal>
             <div className="folia-ai-actions">
+              <div className="folia-ai-preferences" inert={busy}>
+                <div className="folia-ai-automation">
+                  <div className="folia-ai-group-heading">
+                    <strong>{cn('请求控制', 'Request controls')}</strong>
+                    <small>{cn('自动任务会发送曲名或同步歌词并保存结果。分词仅用于按词排版的中日文歌词。', 'Automatic tasks send title or timed lyrics and save results. Auto-segmentation requires Chinese or Japanese in a word-based style.')}</small>
+                  </div>
+                  <div className="folia-ai-toggle-list">
+                    <label className="folia-ai-enable">
+                      <input
+                        type="checkbox"
+                        checked={enabled}
+                        {...helpTip('foliaAiEnabled', en)}
+                        onChange={(event) => setEnabled(event.target.checked)}
+                      />
+                      {cn('启用远程请求', 'Enable remote requests')}
+                    </label>
+                        <label className="folia-ai-enable">
+                          <input
+                            type="checkbox"
+                            checked={autoSegmentation}
+                            {...helpTip('foliaAiAutoSegmentation', en)}
+                            onChange={(event) => setAutoSegmentation(event.target.checked)}
+                          />
+                          {cn('播放时自动分词', 'Auto-segment while playing')}
+                        </label>
+                        <label className="folia-ai-enable">
+                          <input
+                            type="checkbox"
+                            checked={autoTheme}
+                            {...helpTip('foliaAiAutoTheme', en)}
+                            onChange={(event) => setAutoTheme(event.target.checked)}
+                          />
+                          {cn('播放时自动主题', 'Auto-theme while playing')}
+                        </label>
+
+                  </div>
+                </div>
+                <div className="folia-ai-limit-block">
+                  <label className="folia-ai-limit" {...helpTip('foliaAiDailyLimit', en)}>
+                    <span className="folia-ai-limit-copy">
+                      <strong>{cn('每日请求上限', 'Daily limit')}</strong>
+                      <small>{cn('按 UTC 日计，含试连。0 仅允许手动且不限次。', 'UTC day, including tests. Zero allows unlimited manual use only.')}</small>
+                    </span>
+                    <Spinner
+                      label={cn('每日请求上限', 'Daily limit')}
+                      min={0}
+                      max={1000}
+                      step={1}
+                      value={dailyLimit}
+                      change={setDailyLimit}
+                    />
+                  </label>
+                  <div className="folia-ai-usage" role="status">
+                    <span>{cn('今日请求', 'Requests today')}</span>
+                    <strong>{usage.requests}{dailyLimit > 0 ? ` / ${dailyLimit}` : ''}</strong>
+                    <span>{cn('输入 / 输出', 'In / out')} tokens</span>
+                    <strong>{usage.promptTokens.toLocaleString()} / {usage.completionTokens.toLocaleString()}</strong>
+                  </div>
+                </div>
+              </div>
+              <div className="folia-ai-action-buttons">
                 <button className="pill folia-help-trigger" type="button" aria-expanded={help} onClick={() => setHelp(!help)}>
                   {cn('预览求助提示词', 'Preview help prompt')}
                 </button>
-              <label className="folia-ai-enable">
-                <input
-                  type="checkbox"
-                  checked={enabled}
-                  {...helpTip('foliaAiEnabled', en)}
-                  onChange={(event) => setEnabled(event.target.checked)}
-                />
-                {cn('启用远程请求', 'Enable remote requests')}
-              </label>
-              <label className="folia-ai-enable">
-                <input
-                  type="checkbox"
-                  checked={task === 'segmentation' ? autoSegmentation : autoTheme}
-                  {...helpTip(task === 'segmentation' ? 'foliaAiAutoSegmentation' : 'foliaAiAutoTheme', en)}
-                  onChange={(event) =>
-                    task === 'segmentation'
-                      ? setAutoSegmentation(event.target.checked)
-                      : setAutoTheme(event.target.checked)
-                  }
-                />
-                {task === 'segmentation'
-                  ? cn('播放时自动分词', 'Auto-segment while playing')
-                  : cn('播放时自动主题', 'Auto-theme while playing')}
-              </label>
-              <label className="folia-ai-limit" {...helpTip('foliaAiDailyLimit', en)}>
-                <span>{cn('每日请求上限', 'Daily limit')}</span>
-                <Spinner
-                  label={cn('每日请求上限', 'Daily limit')}
-                  min={0}
-                  max={1000}
-                  step={1}
-                  value={dailyLimit}
-                  change={setDailyLimit}
-                />
-              </label>
-              <span className="folia-ai-usage" role="status">
-                {cn('今日请求', 'Today')} {usage.requests}
-                {dailyLimit > 0 ? ` / ${dailyLimit}` : ''}
-              </span>
-              <div className="grow" />
-              <button className="pill" type="button" onClick={() => void configure()} disabled={busy}>
-                {cn('保存配置', 'Save')}
-              </button>
-              <button className="pill" type="button" onClick={() => void test()} disabled={busy}>
-                <Icon name="connectionsSettings" size={16} />
-                {cn('测试连接', 'Test')}
-              </button>
-              <button className="pill" type="button" onClick={() => void discoverModels()} disabled={busy}>
-                {cn('发现模型', 'Discover models')}
-              </button>
-              <button
-                className="pill primary"
-                type="button"
-                onClick={() => void generate()}
-                disabled={busy || !track}
-              >
-                <Icon name="applyTheme" size={16} />
-                {task === 'segmentation'
-                  ? cn('请求远程分词', 'Request segmentation')
-                  : cn('请求远程主题', 'Request theme')}
-              </button>
-              {busy && jobId && (
-                <button className="pill danger" type="button" onClick={cancel}>
-                  {cn('取消请求', 'Cancel request')}
+                <button className="pill" type="button" onClick={() => void run('save')} disabled={busy}>
+                  {cn('保存配置', 'Save')}
                 </button>
-              )}
-              {hasKey && (
+                <button className="pill" type="button" onClick={() => void run('test')} disabled={busy}>
+                  <Icon name="connectionsSettings" size={16} />
+                  {cn('测试连接', 'Test')}
+                </button>
                 <button
-                  className="pill danger"
+                  className="pill"
                   type="button"
-                  onClick={() => void clearKey()}
+                  onClick={() => void run('models')}
                   disabled={busy}
                 >
-                  {cn('清除 Key', 'Clear key')}
+                  {cn('发现模型', 'Discover models')}
                 </button>
-              )}
+                {cancelButton}
+                <Reveal mode="inline">{hasKey && (
+                  <button
+                    className="pill danger"
+                    type="button"
+                    onClick={() => void run('clear')}
+                    disabled={busy}
+                  >
+                    {cn('清除 Key', 'Clear key')}
+                  </button>
+                )}</Reveal>
+              </div>
             </div>
             <div className="folia-exchange">
               <Reveal>{help && <HelpPrompt en={en} notify={setMessage} />}</Reveal>

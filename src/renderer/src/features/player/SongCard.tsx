@@ -49,6 +49,7 @@ export function SongCard({
     <div className={preview ? 'song-card-placement' : 'song-card-bounds'}>
       <div
         className="song-card"
+        id={preview || expired ? undefined : 'floating-mix-track'}
         role="group"
         tabIndex={expired ? -1 : 0}
         data-expired={expired || undefined}

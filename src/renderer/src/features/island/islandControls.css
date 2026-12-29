@@ -32,6 +32,8 @@ main.island-menu-host {
 .island-menu-host .island-position-menu {
   width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
+  /* 两侧对称预留原生滚动条宽度，使歌词控件引起菜单滚动时卡片留白仍相等。 */
+  scrollbar-gutter: stable both-edges;
   scroll-padding-block: 8px;
   transform-origin: center top;
   animation: none;
@@ -74,7 +76,8 @@ main.island-menu-host .island-position-menu > button[role='menuitemcheckbox'],
 }
 .island-position-menu .island-map {
   margin-block: 8px;
-  background-image: var(--tool-tint);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   border-radius: var(--card-radius);
 }
 .island-position-menu .menu-heading {
@@ -138,6 +141,82 @@ main.island-menu-host .island-position-menu button[aria-checked='true'] {
   transition-property: color, scale, box-shadow, background-color;
   transition-duration: 125ms, 165ms, 180ms, 180ms;
 }
+.island-lyric-controls {
+  margin-bottom: 8px;
+  padding: 0 8px 6px;
+  background: var(--card-surface);
+  box-shadow: var(--tool-edge);
+  border-radius: var(--card-radius);
+}
+.island-lyric-controls .menu-heading {
+  padding: 0 5px;
+}
+.island-lyric-controls .segments {
+  width: 100%;
+}
+.island-menu-host .island-lyric-controls .segments button {
+  border-radius: var(--segment-radius);
+  height: 29px;
+  min-width: 0;
+  padding-inline: 4px;
+  text-align: center;
+}
+.island-menu-host .island-lyric-controls .segments button[aria-pressed='true'] {
+  color: var(--on-accent);
+}
+.island-menu-host .island-lyric-controls > button {
+  padding: 0 5px;
+  height: 34px;
+  gap: 6px;
+  margin-block: 6px;
+}
+.island-lyric-size {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 5px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 550;
+}
+.island-lyric-size output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.island-lyric-size .lm-slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+/* 矮屏限制原生弹窗高度时仍为滑块预留空间。 */
+@media (max-height: 450px) {
+  main .island-position-menu.tool-panel {
+    padding-block: 8px;
+  }
+  .island-menu-host .island-moves button {
+    height: 34px;
+  }
+  .island-position-menu .island-map {
+    margin-block: 4px;
+  }
+  .island-position-menu .menu-heading {
+    height: 28px;
+    padding-block: 0;
+  }
+  .island-menu-host .island-lyric-controls > button {
+    margin-block: 3px;
+  }
+  .island-lyric-size {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-top: 4px;
+  }
+  .island-lyric-size .lm-slider {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 .island-menu-host .island-position-menu hr {
   margin: 8px 0 6px;
 }
@@ -156,11 +235,11 @@ main.island-menu-host .island-position-menu button[aria-checked='true'] {
   font-weight: 450;
 }
 .island-position-menu button:disabled {
-  opacity: .56;
+  opacity: 0.56;
   cursor: not-allowed;
 }
 .island-menu-host .island-position-menu button[aria-checked='true']:disabled {
-  opacity: .8;
+  opacity: 0.8;
 }
 .music-island button[data-action='position'][aria-expanded='true'] {
   color: var(--accent);

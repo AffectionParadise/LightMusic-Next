@@ -145,8 +145,10 @@ export function Tags({
             !e.defaultPrevented &&
             !e.nativeEvent.isComposing &&
             !e.currentTarget.querySelector('select:open')
-          )
+          ) {
+            e.stopPropagation()
             close()
+          }
         }}
       >
         <div className="row">

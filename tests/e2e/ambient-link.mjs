@@ -169,7 +169,7 @@ export async function testAmbientLink({ app, w, send, read, snap, click, hash })
   await linked(true)
   await w.waitForFunction(() => {
     const bars = [...document.querySelectorAll('.picture-bands i')]
-    return bars.length === 3 && bars.every((el) => parseFloat(el.style.transform.slice(7)) > 0)
+    return bars.length === 3 && bars.every(el => el.getBoundingClientRect().width > 0)
   })
   await show(group)
   assert.ok(
@@ -209,7 +209,7 @@ export async function testAmbientLink({ app, w, send, read, snap, click, hash })
   assert.ok(
     await preview
       .locator('.picture-bands i')
-      .evaluateAll((els) => els.every((el) => el.style.transform === 'scaleX(0)'))
+      .evaluateAll(els => els.length === 3 && els.every(el => el.getBoundingClientRect().width === 0))
   )
   await w.keyboard.press('End')
   await linked(true)

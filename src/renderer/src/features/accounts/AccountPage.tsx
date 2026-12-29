@@ -5,12 +5,13 @@ import { Layer } from '../../ui/Popups'
 import { Comments } from '../comments/Comments'
 import {
   CollectionHeader,
+  AccountVideoDetails,
   DirectoryInfo,
   LoadedActions,
   RecordingPanel,
   cardLayout
 } from './AccountDetails'
-import type { PersonalFeed } from '../../../../shared/sourceAccounts'
+import type { PersonalFeed, PersonalItem } from '../../../../shared/sourceAccounts'
 import { Icon } from '../../ui/Controls'
 import './accountDetails.css'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -22,11 +23,13 @@ import { CloudPlaylist } from './CloudPlaylist'
 import { emptyFeedMessage, feedName as nameOf, sectionsOf } from './sections'
 import { useAccountBrowser, type AccountBrowserOptions } from './useAccountBrowser'
 import { AccountItems, type AccountItemOptions } from './AccountItems'
+import { LocalTrackActions } from '../catalogue/ResourceActions'
+import { hasLyrics, LyricsDownload } from '../tracks/TrackShortcuts'
 
 type Props = AccountBrowserOptions & AccountItemOptions & { pageSize: number }
 
 export function AccountPage(props: Props) {
-  const { account: a, en, showPlays, pageSize } = props
+  const { account: a, en, covered, showPlays, pageSize, lists, send, isResourceFavorite } = props
   const browser = useAccountBrowser(props)
   const {
     base,
@@ -38,9 +41,9 @@ export function AccountPage(props: Props) {
     status: { pending, message, busy, writing, paused, blocked, restricted, recheck },
     viewport: { short, bindView, sentinel },
     commands: { confirm, run, load, goTo, act, link, playFrom },
-    overlays: { discussion, discuss }
+    overlays: { discussion, discuss, commentOrigin, videoDetail, closeVideo }
   } = browser
-  const { songs, selectedSongs, select, picked } = browser.selection
+  const { songs, selectedSongs, select, picked, invertSongs } = browser.selection
   const { source, revision } = a
   const sections = sectionsOf(a)
   const feedName = (feed: PersonalFeed) => nameOf(a, feed, en)
@@ -61,17 +64,45 @@ export function AccountPage(props: Props) {
       : cn('我的账号', 'My account')
   const hero = section === 0 && route && !detail && !plan && !adding
   const nested = !!(detail || recording || plan || adding || parent)
+  const { prepare } = browser.rows
+  function localActions(items: PersonalItem[], batch = true) {
+    if (!items.length || items.length > 500) return null
+    // 队列保留重复项，收藏、加入歌单和下载按录音去重。
+    const media = [
+      ...new Map(items.filter((item) => item.media).map((item) => [item.media!.id, item])).values()
+    ]
+    if (!media.length) return null
+    const ids = media.map((item) => item.media!.id)
+    const lyrics = batch ? media.filter((item) => hasLyrics({ source, video: item.video })) : []
+    return (
+      <>
+        <LocalTrackActions
+          lists={lists}
+          ids={ids}
+          en={en}
+          liked={ids.every(isResourceFavorite)}
+          localLabel
+          send={(cmd) => prepare(media, () => send(cmd))}
+        />
+        <LyricsDownload
+          ids={lyrics.map((item) => item.media!.id)}
+          en={en}
+          send={(cmd) => prepare(lyrics, () => send(cmd))}
+        />
+      </>
+    )
+  }
   const shelves = route?.feed === 'home' || (route?.feed === 'recommended' && source !== 'KG')
   const layout = route ? cardLayout(route.feed) : 'rows'
   const videoGrid =
-    (layout === 'videos' && songs.some((item) => item.video)) ||
+    layout === 'videos' ||
     (source === 'BI' &&
       route?.feed === 'playlist' &&
       songs.length > 0 &&
       songs.length === data?.items.length &&
       songs.every((item) => item.video))
   const showStatus =
-    message ||
+    (!videoDetail && message) ||
     (fallbackNotice
       ? cn('此音源没有对应栏目，已显示可用内容。', 'Category unavailable. Showing a supported category.')
       : '')
@@ -210,6 +241,8 @@ export function AccountPage(props: Props) {
                     {!plan && !adding && !!data && (
                       <LoadedActions
                         songs={selectedSongs.length ? selectedSongs : songs}
+                        localActions={localActions}
+                        invert={invertSongs}
                         selected={!!selectedSongs.length}
                         clear={() => select(undefined)}
                         run={act}
@@ -353,6 +386,7 @@ export function AccountPage(props: Props) {
               layout={layout}
               videoGrid={videoGrid}
               button={button}
+              localActions={localActions}
             />
             {data.stopped && (
               <div className="account-footer" role="status">
@@ -396,6 +430,22 @@ export function AccountPage(props: Props) {
       >
         {page}
       </ListViewport>
+      <Layer portal cssTransition>
+        {videoDetail && !covered && (
+          <AccountVideoDetails
+            key={videoDetail.key}
+            item={videoDetail}
+            source={source}
+            en={en}
+            busy={busy}
+            message={message}
+            close={closeVideo}
+            run={act}
+            link={(target, index) => link(videoDetail, target, index)}
+            play={() => playFrom(videoDetail)}
+          />
+        )}
+      </Layer>
       <Layer portal>
         {discussion && (
           <Comments
@@ -414,7 +464,7 @@ export function AccountPage(props: Props) {
                   source: author.source,
                   coverOrigin
                 },
-                picked.values().next().value
+                commentOrigin.current ?? videoDetail?.key ?? picked.values().next().value
               )
             }}
           />

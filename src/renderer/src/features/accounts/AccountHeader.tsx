@@ -104,8 +104,8 @@ export function AccountHeader({ account: a, en, browser, button, showStatus }: P
                         { ...base, op: 'logout' },
                         cn('结束平台会话', 'End platform session'),
                         cn(
-                          '向网易云请求退出当前会话并清除轻音中的登录信息。',
-                          'Ask NetEase to end this session and clear your local sign-in.'
+                          `向${sourceName(source)}请求退出当前会话并清除轻音中的登录信息。`,
+                          `Ask ${sourceName(source)} to end this session and clear your local sign-in.`
                         )
                       )
                     }

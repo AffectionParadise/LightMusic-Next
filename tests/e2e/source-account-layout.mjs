@@ -5,7 +5,32 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkDirectoryPlay } from '../helpers/directory-play.mjs'
-import { matrix, labels, overrides } from './account-fixtures.mjs'
+import { matrix as base, labels, overrides as names } from './account-fixtures.mjs'
+
+const matrix = {
+  ...base,
+  BI: ['suggestedVideos followingDynamic recentFollowing liveFollowing',
+    'playlists collectedPlaylists audioCollections watchLater', 'recentVideos', 'following followers accountStats'],
+  XM: ['suggestedRadios', 'radios purchasedAlbums', '', ''],
+  ME: ['fm recommended suggestedRadios', 'likes playlists collection radios', '', 'myRadio following followers'],
+  FS: ['', 'likes collection', '', 'following followers'],
+  LZ: ['', 'likes playlists', '', ''],
+  QI: ['', 'likes playlists collection albums artists', '', ''],
+  DB: ['', 'albums wishAlbums listeningAlbums', '', ''],
+  DT: ['suggestedCreators', 'albums', '', 'following followers']
+}
+const overrides = {
+  ...names,
+  BI: { ...names.BI, followingDynamic: '关注动态', recentFollowing: '最近更新', liveFollowing: '关注直播',
+    collectedPlaylists: '收藏的收藏夹', audioCollections: '音频收藏夹', accountStats: '账号统计' },
+  XM: { suggestedRadios: '推荐专辑', radios: '订阅专辑' },
+  ME: { fm: '猜你喜欢', recommended: '专属推荐音单', suggestedRadios: '专属推荐剧集',
+    likes: '喜欢的声音', playlists: '创建的音单', collection: '收藏的音单', radios: '订阅的剧集', myRadio: '我的剧集' },
+  FS: { likes: '歌曲收藏', collection: '歌单收藏' },
+  QI: { artists: '收藏歌手', collection: '收藏歌单' },
+  DB: { albums: '听过', wishAlbums: '想听', listeningAlbums: '在听' },
+  DT: { suggestedCreators: '推荐创作者', albums: '我的专辑' }
+}
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-personal-layout-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -31,7 +56,7 @@ try {
     const accounts = Object.entries(matrix).map(([source, groups], i) => ({
       source,
       revision: 2,
-      name: ['林间', '海岸线', '春风', '北岛', '山谷', '月光'][i],
+      name: ['林间', '海岸线', '春风', '北岛', '山谷', '月光', '云端', '远山', '晴空', '湖面', '雨后', '清晨', '暮色'][i],
       checked: Date.now(),
       phase: 'active',
       feeds: groups.flatMap((group) => (group ? group.split(' ') : [])),
@@ -104,7 +129,7 @@ try {
       }
       const { feed, source } = q
       const cards =
-        ['playlists', 'recentPlaylists', 'collection', 'home'].includes(feed) ||
+        ['playlists', 'recentPlaylists', 'collection', 'home', 'collectedPlaylists', 'audioCollections'].includes(feed) ||
         (feed === 'recommended' && source !== 'KG')
       const isSong =
         [
@@ -125,13 +150,15 @@ try {
           'recommended'
         ].includes(feed) && !cards
       const entity =
-        feed === 'following' && (source === 'NC' || source === 'BI')
+        source === 'DB' ? undefined : source === 'XM' ? 'radioId' :
+        ['following', 'followers', 'followingDynamic', 'recentFollowing', 'liveFollowing', 'suggestedCreators'].includes(feed) &&
+          ['NC', 'BI', 'ME', 'FS', 'DT'].includes(source)
           ? 'userId'
           : ['albums', 'recentAlbums', 'purchasedAlbums'].includes(feed)
             ? 'albumId'
             : feed === 'artists'
               ? 'artistId'
-              : ['myRadio', 'radios', 'recentRadios'].includes(feed)
+              : ['myRadio', 'radios', 'recentRadios', 'suggestedRadios'].includes(feed)
                 ? 'radioId'
                 : undefined
       const items = Array.from(
@@ -150,6 +177,7 @@ try {
               title,
               subtitle: singer,
               video: true,
+              media: { id: source + '-MV-' + String(i + 1).padStart(64, '0'), resourceId: String(i + 1) },
               plays: i * 5500,
               duration: 122
             }
@@ -160,6 +188,7 @@ try {
               title,
               subtitle: singer,
               album,
+              ...(feed === 'likes' && { media: { id: source + '-' + String(i + 1).padStart(64, '0'), resourceId: String(i + 1) } }),
               duration: 261 - i * 8,
               artistLink: i === 3 || i === 4 ? undefined : singer,
               artists: i === 3
@@ -182,7 +211,7 @@ try {
               key,
               kind: 'playlist',
               // 为嵌套曲目视图保留一个账号专属歌单，公开资源可转入共享目录。
-              ...(feed === 'playlists' && i === 1 ? {} : {
+              ...(feed === 'audioCollections' || source === 'LZ' || (feed === 'playlists' && i === 1) ? {} : {
                 resourceKey: 'playlist-' + key,
                 resource: { kind: 'playlist', id: key }
               }),
@@ -218,7 +247,7 @@ try {
             subtitle: singer,
             entity,
             resource: entity && entity !== 'userId' ? { kind: entity.replace(/Id$/, ''), id: key } : undefined,
-            cover: entity
+            cover: entity || source === 'DB'
               ? 'light://art/avatar-account-' + key
               : undefined,
             followers: feed === 'following' ? i * 12000 : undefined,
@@ -315,6 +344,19 @@ try {
     await card.locator('.resource-more').click()
     const resourceMenu = w.locator('.popup-menu')
     await resourceMenu.getByRole('menuitem', { name: '查看封面', exact: true }).waitFor()
+    if (key.startsWith('DB-')) {
+      await resourceMenu.getByRole('menuitem', { name: '查看详情', exact: true }).waitFor()
+      assert.equal(await resourceMenu.getByRole('menuitem', { name: /播放全部|下载全部|收藏资源/ }).count(), 0)
+      await w.keyboard.press('Escape')
+      return
+    }
+    if (key === 'BI-audioCollections-0' || key === 'LZ-playlists-0') {
+      await resourceMenu.getByRole('menuitem', { name: '查看歌曲', exact: true }).waitFor()
+      await resourceMenu.getByRole('menuitem', { name: '播放全部歌曲', exact: true }).waitFor()
+      assert.equal(await resourceMenu.getByRole('menuitem', { name: /下载全部|收藏资源/ }).count(), 0)
+      await w.keyboard.press('Escape')
+      return
+    }
     await resourceMenu.getByRole('menuitem', { name: '查看详情', exact: true }).waitFor()
     await resourceMenu.getByRole('menuitem', { name: '收藏资源', exact: true }).waitFor()
     await w.keyboard.press('Escape')
@@ -360,7 +402,8 @@ try {
       await panel.locator('.account-heading .account-avatar').waitFor()
       for (const [i, group] of groups.entries()) {
         if (!group) continue
-        await select(['推荐', '收藏', '记录', '我的'][i], true)
+        if (groups.filter(Boolean).length > 1) await select(['推荐', '收藏', '记录', '我的'][i], true)
+        else assert.equal(await panel.locator('.account-tabs').count(), 0)
         for (const feed of group.split(' ')) {
           if (process.env.LM_ACCOUNT_DEBUG) console.log('check', zoom, source, feed)
           if (group.includes(' ')) await select(overrides[source]?.[feed] ?? labels[feed])
@@ -445,7 +488,7 @@ try {
               assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
               assert.ok(await toggle.evaluate((el) => el === document.activeElement))
               await panel.locator('.account-session').waitFor({ state: 'detached' })
-            } else if (source !== 'BI') {
+            } else if (!['BI', 'ME', 'FS', 'DT'].includes(source)) {
               await tap(tile(key))
               await panel.locator('.account-recording .account-description').waitFor()
               await w.keyboard.press('Escape')
@@ -457,7 +500,7 @@ try {
           }
           if (
             (source === 'NC' && ['albums', 'artists', 'radios', 'following'].includes(feed)) ||
-            (source === 'BI' && feed === 'following')
+            (['BI', 'ME', 'FS', 'DT'].includes(source) && feed === 'following')
           ) {
             await tap(tile(key))
             const dest = w.locator('.player-credit-page')
@@ -542,7 +585,7 @@ try {
       }
     }
     console.log('Layout', width, height, zoom, n, JSON.stringify(bad.slice(-4)))
-    assert.equal(n, 88)
+    assert.equal(n, 125)
     layouts += n
   }
   await size(1180, 800, 1)

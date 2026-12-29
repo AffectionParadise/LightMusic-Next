@@ -259,6 +259,27 @@ try {
   }
   await open('NC user')
   const header = await card.elementHandle()
+  const finish = async (cardMaterial) => {
+    await w.evaluate(cardMaterial => window.light.send({ type: 'settings', patch: { cardMaterial } }), cardMaterial)
+    await w.locator('main[data-card-material="' + cardMaterial + '"]').waitFor()
+    return card.locator('.playlist-data').evaluate(el => {
+      const { backgroundImage, backdropFilter, boxShadow } = getComputedStyle(el)
+      return { backgroundImage, backdropFilter, boxShadow }
+    })
+  }
+  const classic = await finish('classic')
+  assert.equal(classic.backgroundImage, 'none')
+  assert.equal(classic.backdropFilter, 'none')
+  const solid = await finish('solid')
+  assert.notEqual(classic.boxShadow, solid.boxShadow)
+  assert.equal(solid.backgroundImage, 'none')
+  assert.equal(solid.backdropFilter, 'none')
+  assert.match((await finish('aurora')).backgroundImage, /radial-gradient.*radial-gradient/)
+  const liquid = await finish('liquid')
+  const frosted = await finish('frosted')
+  assert.match(frosted.backdropFilter, /blur/)
+  assert.match(liquid.backdropFilter, /blur/)
+  assert.notEqual(liquid.boxShadow, frosted.boxShadow)
   const initial = await geometry()
   assert.ok(initial.gap >= 9 && initial.below >= 9 && initial.y < 2, JSON.stringify(initial))
   const spacing = await bar.evaluate((el) => {
@@ -274,7 +295,7 @@ try {
   )
   await shot('initial')
   await card.locator('.playlist-description button').click()
-  await card.locator('[aria-expanded=true]').waitFor()
+  await card.locator('.playlist-description button[aria-expanded=true]').waitFor()
   await card.evaluate(
     async (el) => await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))
   )

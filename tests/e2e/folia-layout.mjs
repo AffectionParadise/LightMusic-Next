@@ -47,6 +47,26 @@ const resize=async ([width,height,zoom],en)=>{
   await patch({language:en?'en':'zh',languageSystem:false,reduce:en,appearanceMode:en?'light':'dark'})
   await page.waitForTimeout(330)
 }
+const checkInsets = async groups => {
+  const insets = await groups.evaluateAll(rows => rows.map(row => {
+    const box = row.getBoundingClientRect()
+    const buttons = [...row.querySelectorAll(':scope > button')].map(b => b.getBoundingClientRect())
+    const gaps = buttons.flatMap(b => [b.top - box.top, box.bottom - b.bottom, b.left - box.left, box.right - b.right])
+    if (row.matches('.folia-current')) gaps.push(buttons[1].left - buttons[0].right)
+    return { name: row.className, inset: gaps.length ? Math.min(...gaps) : 0 }
+  }))
+  assert.ok(insets.length)
+  assert.deepEqual(insets.filter(row => row.inset < 2), [])
+}
+const checkMixer = async (handle, en, expanded) => {
+  assert.equal(await handle.innerText(), en ? 'Stem mixer' : '分轨调音台')
+  assert.equal(await handle.getAttribute('aria-expanded'), String(expanded))
+  const arrow = await handle.evaluate(el => {
+    const style = getComputedStyle(el, '::after')
+    return [style.content !== 'none' && style.maskImage !== 'none', style.rotate]
+  })
+  assert.deepEqual(arrow, [true, expanded ? '180deg' : 'none'])
+}
 const audit=async (region,name)=>{
   const check=await region.evaluate(root=>{
     const problems=[]
@@ -73,6 +93,9 @@ try {
   await send({type:'play',ids:[id]})
   await button('歌词选项').click()
   await page.getByRole('menuitem',{name:'歌词样式'}).click()
+  const items=page.locator('.styles .style-item')
+  await items.first().locator('button').first().hover()
+  await checkInsets(items)
   const panel=page.locator('.folia-director')
   const head=panel.locator('button[aria-expanded]').first()
   await head.click()
@@ -127,12 +150,16 @@ try {
   await page.locator('.folia-launch').click()
   const dialog=page.locator('.folia-tools .dialog')
   const handle=dialog.locator('.stem-mixer > button')
+  await dialog.locator('.folia-current button:last-child').hover()
+  await checkMixer(handle,false,false)
   await handle.click()
   const deck=dialog.locator('.stem-deck')
   await deck.waitFor()
   await snap('mixer',dialog)
   for(const en of [false,true])for(const size of sizes){
     await resize(size,en)
+    await checkMixer(handle,en,true)
+    await checkInsets(dialog.locator('.folia-current'))
     const labels=en?['Drums','Bass','Other','Vocals']:['鼓组','贝斯','其他伴奏','人声']
     assert.deepEqual(await deck.locator('.slider-row > span:first-child').allTextContents(),labels)
     for(const label of labels)assert.equal(await deck.getByText(label,{exact:true}).count(),1)
@@ -145,6 +172,8 @@ try {
   await audit(deck,'forced colors')
   await handle.press('Space')
   await deck.waitFor({state:'detached'})
+  await checkMixer(handle,true,false)
+  assert.ok(await handle.evaluate(el=>el===document.activeElement))
   await page.keyboard.press('Escape')
   await page.locator('.folia-launch:focus').waitFor()
   console.log('PASS disjoint panels, exit/reverse, no duplicate labels, disabled presets, focus and geometry')

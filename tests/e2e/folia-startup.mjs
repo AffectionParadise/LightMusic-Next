@@ -30,7 +30,7 @@ try {
   const issues = []
   page.on('pageerror', e => issues.push(e.message))
   page.on('console', m => {
-    if (/shader error|could not initialize shader|too many active webgl|花笺启动失败|stage renderer failed/i.test(m.text()))
+    if (/shader error|could not initialize shader|too many active webgl|花笺启动失败|stage renderer failed|stage recreated/i.test(m.text()))
       issues.push(m.text())
   })
   await page.locator('main > header').waitFor()
@@ -242,6 +242,85 @@ try {
     ), index)
     assert.ok(await host.locator('.folr-line').count() < 15)
   }
+
+  // 使用实际播放时钟跨过换行点。跟踪每块画布，避免把天空与光层的两次合成误报为重绘。
+  await host.evaluate(() => {
+    const stats = window.moonDraws = { frames: 0, duplicate: 0, watching: true }
+    const seen = new WeakMap()
+    const context = CanvasRenderingContext2D.prototype
+    const draw = context.drawImage
+    context.drawImage = function (source, ...args) {
+      const canvas = this.canvas
+      if (source instanceof HTMLCanvasElement && source.width === canvas.width &&
+          source.height === canvas.height && canvas.closest('.is-moonfall')) {
+        const time = document.timeline.currentTime
+        const prev = seen.get(source)
+        if (stats.watching && prev && time !== null && time === prev.time &&
+            prev.width === canvas.width && prev.height === canvas.height) stats.duplicate++
+        seen.set(source, { time, width: canvas.width, height: canvas.height })
+        stats.frames++
+      }
+      return Reflect.apply(draw, this, [source, ...args])
+    }
+  })
+  await send({ type: 'toggle' })
+  await page.waitForFunction(async () => (await window.light.initial()).playing)
+  await select('mod:moonfall:moonfall')
+  await host.locator('.is-moonfall.is-painted').waitFor()
+  const begin = await page.evaluate(async () => (await window.light.initial()).time)
+  const deadline = Date.now() + 15000
+  while ((await page.evaluate(async () => (await window.light.initial()).time)) < begin + 4.3) {
+    assert.ok(Date.now() < deadline, '换行测试未能推进播放时钟')
+    await page.waitForTimeout(180)
+  }
+  const draws = await host.evaluate(() => {
+    window.moonDraws.watching = false
+    return window.moonDraws
+  })
+  assert.ok(draws.frames > 12)
+  assert.equal(draws.duplicate, 0, '同一帧重复合成月落星阶')
+  await send({ type: 'toggle' })
+  await page.waitForFunction(async () => !(await window.light.initial()).playing)
+  const before = await host.evaluate(() => window.moonDraws.frames)
+  await send({ type: 'seek', time: 28, session })
+  await host.waitForFunction(n => window.moonDraws.frames > n, before)
+  await select('partita')
+  await host.locator('.is-moonfall').waitFor({ state: 'detached' })
+  console.log('月落星阶合成次数', draws.frames, '同帧重复', draws.duplicate)
+
+  // 新纸面加入布局的那一轮就应有底色。等到舞台 ready 再取样会错过中间的空帧。
+  await select('nebbia')
+  await host.locator('[data-visualizer-style="nebbia"] canvas').first().waitFor({ state: 'attached' })
+  await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+  await host.evaluate(() => {
+    const stage = document.getElementById('stage')
+    const outgoing = stage.querySelector('[data-visualizer-style="nebbia"]')
+    const canvas = outgoing.querySelector('canvas')
+    window.paperTransition = { replaced: false, ended: false }
+    const exit = new MutationObserver(() => {
+      if (!outgoing.isConnected) {
+        window.paperTransition.ended = true
+        exit.disconnect()
+      } else if (!outgoing.contains(canvas)) {
+        window.paperTransition.replaced = true
+      }
+    })
+    exit.observe(stage, { childList: true, subtree: true })
+    const observer = new MutationObserver(() => {
+      const paper = stage.querySelector('[data-visualizer-style="miro"] canvas.pointer-events-none')
+      if (!paper || !paper.clientWidth) return
+      observer.disconnect()
+      const cx = Math.floor(paper.width / 2)
+      const cy = Math.floor(paper.height / 2)
+      window.firstPaperAlpha = paper.getContext('2d').getImageData(cx, cy, 1, 1).data[3]
+    })
+    observer.observe(stage, { childList: true, subtree: true })
+  })
+  await select('miro')
+  await host.waitForFunction(() => window.firstPaperAlpha !== undefined && window.paperTransition.ended)
+  assert.equal(await host.evaluate(() => window.paperTransition.replaced), false, '雾笺退场时画布被替换')
+  assert.ok(await host.evaluate(() => window.firstPaperAlpha > 0), '首帧缺少米偌纸面')
+  await select('partita')
   console.log('Passed interrupted startup, resource teardown and seeking in both directions')
   assert.deepEqual(issues, [])
 } finally {

@@ -165,6 +165,9 @@ try {
       (await b.webContents.capturePage()).toPNG().toString('base64')
     )
     writeFileSync(join(output, file + '.png'), Buffer.from(png, 'base64'))
+    if (['continuity', 'coverage', 'library', 'measures'].includes(file)) {
+      await target.screenshot({ path: join(output, file + '-panel.png') })
+    }
   }
   const range = async (from = '01-01', to = '03-31') => {
     await el('[data-range=custom]').click()

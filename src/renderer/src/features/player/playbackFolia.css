@@ -158,15 +158,16 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
 .folia-current {
   display: flex;
   align-items: stretch;
+  gap: var(--button-inset);
   border-radius: var(--field-radius);
-  background: color-mix(in srgb, var(--accent) 10%, var(--card-fill));
+  background: var(--card-surface);
   margin-bottom: 6px;
 }
 .folia-tools .folia-current .btn {
   width: auto;
   height: auto;
-  border-radius: inherit;
-  padding: 7px 10px;
+  border-radius: var(--inner-radius);
+  padding: 3px 6px;
   gap: 9px;
   color: var(--fg);
   font-size: 13px;
@@ -197,7 +198,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   overflow-wrap: anywhere;
   font-weight: 600;
 }
-.folia-current .btn:is(:hover, :focus-visible) {
+.folia-current .btn:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) {
   background: var(--hover);
 }
 .folia-tools .folia-tools-heading h4 { margin-block: 0; }
@@ -260,7 +261,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
     min-height: 32px;
   }
   .folia-tools h4 { margin-block: 4px; }
-  .folia-tools .folia-current .btn { padding-block: 4px; }
+  .folia-tools .folia-current .btn { padding-block: 2px; }
   .folia-tools .folia-actions .btn {
     min-height: 34px;
     padding: 4px 6px;

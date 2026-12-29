@@ -59,6 +59,8 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
     }
     const bad = await dock.evaluate((bar) => {
       const r = bar.getBoundingClientRect()
+      const grip = bar.querySelector(':scope > .playback-grip')
+      if (!!grip !== (bar.dataset.mode !== 'sidebar')) return ['unexpected drag handle state']
       return [...bar.querySelectorAll('button, input')]
         .filter((el) => {
           const b = el.getBoundingClientRect()
@@ -74,6 +76,17 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
               b.top >= r.top || b.bottom <= r.top || Math.abs(b.left + b.width / 2 - x) > 1 ||
               [r.top - 2, r.top + 2].some(y => document.elementFromPoint(x, y) !== el)
             ) return true
+          }
+          // 拖柄跨越上边缘。单独检查其预留条带与实际命中区，避免和栏内控件混淆。
+          if (el === grip) {
+            const top = r.top - (bar.closest('main.full') ? 9 : 4)
+            const x = r.left + r.width / 2
+            return (
+              b.left < r.left || b.right > r.right || b.top < 0 || b.bottom > r.bottom ||
+              Math.abs(b.top - top) > 1 || b.bottom <= r.top ||
+              Math.abs(b.left + b.width / 2 - x) > 1 ||
+              document.elementFromPoint(x, b.top + b.height / 2) !== el
+            )
           }
           return (
             b.width && (b.x < r.x - 1 || b.right > r.right + 1 || b.y < topEdge - 1 || b.bottom > r.bottom + 1)
@@ -106,9 +119,72 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await finish('frosted')
   await click('设置')
   const search = w.getByRole('textbox', { name: '搜索设置' })
+  await search.fill('卡片背景材质')
+  await search.press('Enter')
+  const cards = w.getByRole('radiogroup', { name: '卡片背景材质' })
+  const samples = cards.locator('.card-swatch')
+  await cards.scrollIntoViewIfNeeded()
+  const classic = cards.getByRole('radio', { name: '经典', exact: true })
+  assert.ok(await classic.isChecked())
+  assert.equal(await cards.getByRole('radio').count(), 5)
+  assert.equal(await samples.evaluateAll(nodes => new Set(nodes.map(el => {
+    const css = getComputedStyle(el)
+    return css.backgroundImage + ' ' + css.backgroundColor
+  })).size), 5)
+  // 独立于新主题变量，对照原始渲染。
+  const checkClassic = async () => {
+    const [actual, original] = await cards.evaluate(el => {
+      const panel = el.closest('.pref-card')
+      const probe = document.createElement('i')
+      probe.hidden = true
+      probe.style.background = 'color-mix(in srgb, var(--hover) 63%, transparent)'
+      probe.style.boxShadow = 'inset 0 1px 0 #ffffff08, 0 5px 14px #07101c05'
+      panel.append(probe)
+      const paint = [panel, probe].map(node => {
+        const { backgroundColor, backgroundImage, boxShadow, backdropFilter } = getComputedStyle(node)
+        return { backgroundColor, backgroundImage, boxShadow, backdropFilter }
+      })
+      probe.remove()
+      return paint
+    })
+    assert.deepEqual(actual, original)
+  }
+  await checkClassic()
+  const cardLiquid = cards.getByRole('radio', { name: '液态玻璃' })
+  await cardLiquid.click()
+  await $('main[data-card-material="liquid"]').waitFor()
+  assert.ok(await cardLiquid.isChecked())
+  await cardLiquid.press('ArrowRight')
+  await $('main[data-card-material="aurora"]').waitFor()
+  assert.equal((await read()).prefs.cardMaterial, 'aurora')
+  assert.ok(await cards.getByRole('radio', { name: '极光渐变' }).isChecked())
+  const tint = $('[data-pref="cardTint"]')
+  await tint.getByRole('button', { name: '浓郁', exact: true }).click()
+  await $('main[data-card-tint="2"]').waitFor()
+  await cards.getByRole('radio', { name: '纯色' }).click()
+  await tint.waitFor({ state: 'hidden' })
+  assert.equal((await read()).prefs.barGlass, 1)
+  await finish('frosted')
+  await cards.getByRole('radio', { name: '磨砂玻璃' }).click()
+  await $('main[data-card-material="frosted"]').waitFor()
+  await tint.getByRole('button', { name: '浓郁', pressed: true }).waitFor()
+  await tint.getByRole('button', { name: '均衡', exact: true }).click()
+  await $('main[data-card-tint="1"]').waitFor()
+  await classic.click()
+  await $('main[data-card-material="classic"]').waitFor()
+  await checkClassic()
+  await w.mouse.move(12, 20)
+  await tint.evaluate(async el => {
+    await Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished))
+    el.closest('.pref-card').querySelector('[data-pref="cardMaterial"]')
+      .scrollIntoView({ block: 'start', behavior: 'instant' })
+  })
+  await snap('card-materials')
   await search.fill('液态玻璃')
   await search.press('Enter')
   const choices = w.getByRole('radiogroup', { name: '播放底栏背景' })
+  assert.equal(await choices.getByRole('radio').count(), 4)
+  assert.equal(await choices.getByRole('radio', { name: '经典' }).count(), 0)
   const liquid = choices.getByRole('radio', { name: '液态玻璃' })
   // 此受控输入由主进程状态更新确认。待相应表面样式绘出后再查单选框。
   const chooseFinish = async (radio, value) => {
@@ -154,6 +230,14 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   assert.equal(await group.getByRole('radio', { name: 'Liquid glass' }).isChecked(), true)
   assert.ok(await group.evaluate((el) => el.clientWidth >= el.scrollWidth))
   await snap('bar-small')
+  const finishes = w.getByRole('radiogroup', { name: 'Card material' })
+  await finishes.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  assert.ok(await finishes.getByRole('radio', { name: 'Classic' }).isChecked())
+  assert.ok(await finishes.locator('label').evaluateAll(nodes =>
+    nodes.every(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)))
+  assert.ok(await finishes.evaluate(el => el.scrollWidth <= el.clientWidth))
+  assert.equal((await read()).prefs.cardTint, 1)
+  await snap('card-materials-small')
   await w.keyboard.press('Escape')
   await group.waitFor({ state: 'hidden' })
   await settings({ language, appearanceMode })
@@ -659,12 +743,15 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
       await chips.locator('.lookup-chip').evaluateAll((rows) =>
         rows.every((row) => {
           const [label, close] = row.querySelectorAll('button')
+          const bounds = row.getBoundingClientRect()
+          const text = label.getBoundingClientRect()
           const rect = close.getBoundingClientRect()
           return (
-            label.getBoundingClientRect().right <= rect.left &&
+            text.right <= rect.left &&
             rect.width >= 32 &&
             rect.height >= 32 &&
-            rect.right <= row.getBoundingClientRect().right
+            text.left > bounds.left && rect.right < bounds.right &&
+            [text, rect].every(box => box.top > bounds.top && box.bottom < bounds.bottom)
           )
         })
       )

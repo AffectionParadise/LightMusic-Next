@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { stemControls } from '../../audio/liveMixer'
 import { mixes } from '../../../../core/stemMixer'
-import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
+import { Reveal } from '../../ui/Disclosure'
 import { Segments } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import './stemMixer.css'
@@ -27,9 +27,8 @@ export function StemMixer({ en }: { en: boolean }) {
   }[status][Number(en)]
   return <div className="stem-mixer">
     <button type="button" className="pill stem-toggle" aria-expanded={open} onClick={() => toggle(!open)}>
-      {en ? 'Stem mixer' : '分轨调音台'}
-      <DisclosureLabel expanded={open} more={active ? en ? 'On' : '已启用' : en ? 'Expand' : '展开'}
-        less={en ? 'Collapse' : '收起'} />
+      <span>{en ? 'Stem mixer' : '分轨调音台'}</span>
+      <Reveal mode="inline" className="pill-value">{active && !open && (en ? 'On' : '已启用')}</Reveal>
     </button>
     <Reveal>{open && <div className="stem-deck">
       <small role="status" data-mixer={status} data-backend={backend}>

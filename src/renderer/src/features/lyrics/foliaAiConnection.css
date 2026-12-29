@@ -1,63 +1,169 @@
 .folia-ai-connection {
-  margin: 14px 0;
+  margin: 0;
   border: 1px solid var(--line);
   border-radius: var(--card-radius, 17px);
-  padding: 12px 18px 9px;
-  background: var(--card-fill);
+  padding: 16px 18px 14px;
+  background: var(--card-surface);
   box-shadow: var(--card-shadow);
 }
-.folia-ai-heading,
-.folia-ai-actions {
+
+.folia-ai-generate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
+}
+
+.folia-ai-generate-status {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-width: 0;
 }
+
+.folia-ai-generate-status > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.folia-ai-generate-status strong,
+.folia-ai-generate-status small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folia-ai-generate-status strong {
+  font-size: 13px;
+}
+
+.folia-ai-generate-status small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.folia-ai-generate .folia-ai-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+}
+
+.folia-ai-generate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.folia-ai-generate-actions .pill {
+  white-space: nowrap;
+}
+
+.folia-ai-generate .folia-ai-message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .folia-ai-heading {
+  display: flex;
+  align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: 38px;
-  padding: 5px 0;
+  min-height: 42px;
+  gap: 12px;
+  padding: 0 0 13px;
   border: 0;
-  border-radius: var(--row-radius);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
   color: inherit;
   text-align: left;
-  justify-content: flex-start;
 }
+
 .folia-ai-heading:enabled:hover {
-  background: var(--hover);
   color: inherit;
 }
-.folia-ai-heading > div {
+
+.folia-ai-heading-copy {
   min-width: 0;
   flex: 1;
   text-align: left;
 }
-.folia-ai-heading h3 {
+
+.folia-ai-heading-copy h3 {
   margin: 0;
-  font-size: 16px;
+  color: var(--accent);
+  font-size: 18px;
+  line-height: 1.25;
   text-align: left;
 }
-.folia-ai-heading p {
-  margin: 3px 0 0;
+
+.folia-ai-heading-copy p {
+  margin: 4px 0 0;
   color: var(--text-secondary);
   font-size: 13px;
+  line-height: 1.45;
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.folia-ai-status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.folia-ai-status.ready {
+  color: #46c486;
+}
+
+.folia-ai-status.pending {
+  color: #e5b665;
+}
+
+.folia-ai-status.idle {
+  color: var(--muted);
+}
+
+.folia-ai-status .folia-ai-dot {
+  background: currentColor;
+  box-shadow: none;
+}
+
 .folia-ai-dot {
   width: 9px;
   height: 9px;
-  margin-left: auto;
+  flex: none;
   border-radius: 50%;
   background: var(--text-secondary);
 }
+
 .folia-ai-dot.ready {
   background: #46c486;
   box-shadow: 0 0 0 4px color-mix(in srgb, #46c486 18%, transparent);
 }
+
 .folia-ai-chevron {
   flex: none;
   width: 22px;
@@ -66,12 +172,22 @@
   line-height: 1;
   text-align: center;
 }
+
+.folia-ai-body {
+  min-width: 0;
+}
+
 .folia-ai-fields {
   display: grid;
-  grid-template-columns: 0.9fr 1.25fr 0.9fr 1fr;
-  gap: 12px;
-  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
 }
+
+.folia-ai-field {
+  grid-column: span 2;
+}
+
 .dialog .folia-ai-fields > :is(label, div:has(> .clear-field)) {
   display: grid;
   gap: 5px;
@@ -82,6 +198,7 @@
   padding: 0;
   border: 0;
 }
+
 .folia-ai-fields div > label {
   min-height: 0;
   border: none;
@@ -93,95 +210,213 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
-.folia-ai-model-options {
-  display: grid;
-  gap: 3px;
-  max-height: 132px;
-  overflow: auto;
-  padding: 4px;
-  border-radius: var(--field-radius, 11px);
-  background: var(--field-bed);
-  box-shadow: var(--field-stroke);
-  scrollbar-gutter: stable;
-}
-.folia-ai-model-options button {
-  display: grid;
-  justify-content: stretch;
-  gap: 1px;
-  min-width: 0;
-  padding: 5px 7px;
-  border-radius: var(--compact-radius);
-  text-align: left;
-}
-.folia-ai-model-options button:hover,
-.folia-ai-model-options button[aria-selected='true'] {
-  background: var(--hover);
-}
-.folia-ai-model-options strong,
-.folia-ai-model-options small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.folia-ai-model-options strong {
-  font-size: 12px;
-}
-.folia-ai-model-options small {
-  color: var(--muted);
-  font-size: 11px;
-}
+
 .folia-ai-fields input {
-  min-height: 36px;
-  padding-block: 7px;
+  min-height: 38px;
+  padding-block: 8px;
 }
+
 .folia-ai-provider .segments {
   width: 100%;
 }
+
 .folia-ai-provider .segments button {
   min-width: 0;
-  padding-inline: 6px;
+  padding-inline: 3px;
+  font-size: 12px;
 }
+
+.folia-ai-model-picker {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  min-width: 0;
+}
+
+.folia-ai-model-picker select {
+  width: 100%;
+  min-width: 0;
+}
+
+.folia-ai-generate > .folia-message-reveal {
+  grid-column: 1 / -1;
+}
+
 .folia-ai-actions {
-  margin-top: 12px;
-  flex-wrap: wrap;
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
 }
+
+.folia-ai-preferences {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(205px, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.folia-ai-automation,
+.folia-ai-limit-block {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  background: var(--card-surface);
+}
+
+.folia-ai-group-heading {
+  display: grid;
+  gap: 2px;
+}
+
+.folia-ai-group-heading strong {
+  font-size: 13px;
+}
+
+.folia-ai-group-heading small,
+.folia-ai-limit-copy small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.folia-ai-toggle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+}
+
 .folia-ai-enable {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+.folia-ai-limit-block {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: hidden;
+}
+
 .folia-ai-limit {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-width: 0;
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+.folia-ai-limit-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.folia-ai-limit-copy strong {
+  font-size: 13px;
+}
+
+.folia-ai-limit-copy strong,
+.folia-ai-limit-copy small {
+  overflow-wrap: anywhere;
+}
+
 .folia-ai-limit .lm-spinner {
-  width: 72px;
+  width: 88px;
+  height: 38px;
   flex: none;
 }
+
 .folia-ai-usage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 5px 10px;
+  overflow-wrap: anywhere;
+  width: 100%;
+  box-sizing: border-box;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
-  white-space: nowrap;
 }
+
+.folia-ai-usage strong {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.folia-ai-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.folia-ai-action-buttons > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.folia-ai-action-buttons > .pill {
+  white-space: normal;
+  text-align: center;
+}
+
 .folia-ai-message {
   margin: 10px 0 0;
   color: var(--accent);
   font-size: 13px;
 }
-@media (max-width: 680px) {
+
+@media (max-width: 720px) {
   .folia-ai-fields {
     grid-template-columns: 1fr;
   }
-  .folia-ai-actions {
-    align-items: stretch;
-    flex-direction: column;
+
+  .folia-ai-field {
+    grid-column: auto;
   }
-  .folia-ai-actions .grow {
-    display: none;
+
+  .folia-ai-preferences {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .folia-ai-generate {
+    grid-template-columns: 1fr;
+  }
+
+  .folia-ai-generate-actions {
+    justify-content: flex-start;
+  }
+
+  .folia-ai-status {
+    padding-inline: 7px;
+  }
+
+  .folia-ai-limit {
+    grid-template-columns: minmax(0, 1fr) 82px;
+    gap: 7px;
+  }
+
+  .folia-ai-limit .lm-spinner {
+    width: 82px;
+  }
+
+  .folia-ai-action-buttons {
+    justify-content: flex-start;
   }
 }

@@ -1,5 +1,7 @@
 export const barStyles = ['frosted', 'liquid', 'aurora', 'solid'] as const
 export type BarStyle = (typeof barStyles)[number]
+export const cardMaterials = ['classic', ...barStyles] as const
+export type CardMaterial = (typeof cardMaterials)[number]
 
 export const scenes = ['home', 'player', 'visual', 'dialog', 'mini'] as const
 export type Scene = (typeof scenes)[number]

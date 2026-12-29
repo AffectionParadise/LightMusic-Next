@@ -36,8 +36,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--paper);
-  backdrop-filter: blur(18px);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
 }
 .hist-detail .hist-art {
   height: 94px;

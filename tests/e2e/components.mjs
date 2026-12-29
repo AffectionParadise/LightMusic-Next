@@ -168,6 +168,10 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   assert.equal(await first.inputValue(), '125')
   const up = $('.param-grid .lm-spinner button').first()
   await up.hover()
+  assert.ok(await up.evaluate(button => {
+    const style = getComputedStyle(button)
+    return style.backgroundClip === 'content-box' && parseFloat(style.paddingTop) > 0 && parseFloat(style.paddingRight) > 0
+  }), 'Stepper highlight must stay inside the field border')
   await w.mouse.down()
   await w.waitForTimeout(610)
   await w.mouse.up()

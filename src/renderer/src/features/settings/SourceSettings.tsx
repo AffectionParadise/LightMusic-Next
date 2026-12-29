@@ -32,8 +32,8 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
     {
       title: cn('音源配置', 'Source configuration'),
       keywords:
-        '脚本 订阅 导入与使用 导出 管理 启用 备份 自定义 链接 直链 切换 校验 内置解析 音源库 JS JSON ZIP URL HTTPS import and use export script backup resolver LX 洛雪 MusicFree 澜音 CeruMusic Baka MyGo',
-      entries: [lx.files, lx.link, lx.activate, ...(s.lxSources?.length ? [lx.backup] : [])],
+        '脚本 订阅 导入与使用 导出 管理 批量管理 多选 反选 移除 bulk manage batch 启用 备份 自定义 链接 直链 切换 校验 内置解析 音源库 JS JSON ZIP URL HTTPS import and use export script backup resolver LX 洛雪 MusicFree 澜音 CeruMusic Baka MyGo',
+      entries: [lx.files, lx.link, lx.activate, ...(s.lxSources?.length ? [lx.backup, lx.batch] : [])],
       body: <SourceConfigEntry s={s} en={en} />
     },
     {

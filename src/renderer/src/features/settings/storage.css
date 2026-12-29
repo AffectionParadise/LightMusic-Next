@@ -4,7 +4,7 @@
 }
 .cache-summary,
 .storage-path {
-  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 9%, transparent), var(--hover));
+  background: var(--card-surface);
   border-radius: var(--panel-radius);
   padding: 4px 15px 12px;
   margin-block: 6px;

@@ -1,0 +1,100 @@
+/* 播放栏与信息卡共用光学效果，各自设定色调。动画位移图和指针透镜仅由播放栏使用。 */
+:root {
+  --classic-fill: 63%;
+  --classic-shadow: inset 0 1px 0 #ffffff08, 0 5px 14px #07101c05;
+}
+.bar-surface {
+  --aurora-start: 44%;
+  --aurora-end: 33%;
+}
+.bar-surface,
+[data-card-material] {
+  --frost-film: linear-gradient(168deg, #ffffff13, transparent 55%);
+  --liquid-film: linear-gradient(177deg, #ffffff13, transparent 44%, #ffffff04 80%, #ffffff0b);
+  --liquid-range: saturate(148%) contrast(80%) brightness(82%);
+  --aurora-hue: oklch(from var(--accent) l c calc(h + 78));
+  --aurora-film:
+    radial-gradient(80% 190% at 2% -20%, color-mix(in srgb, var(--accent) var(--aurora-start, 44%), transparent), transparent 74%),
+    radial-gradient(65% 200% at 96% 140%, color-mix(in srgb, var(--aurora-hue) var(--aurora-end, 33%), transparent), transparent 80%);
+}
+.light .bar-surface,
+.light [data-card-material],
+[data-card-material]:is(.light, [data-card-light]) {
+  --frost-film: linear-gradient(160deg, #ffffff60, #ffffff0c);
+  --liquid-range: saturate(155%) contrast(70%) brightness(119%);
+}
+
+/* 图表和次级标签底色比播放栏更实。内容上方不另加图层，避免高光拦截点击。 */
+[data-card-material] {
+  --card-step: 0%;
+  --card-ink: color-mix(in srgb, var(--base) 96%, var(--fg));
+  --card-muted: color-mix(in srgb, var(--fg) 80%, transparent);
+  --card-tint: color-mix(in srgb, var(--card-ink) calc(var(--card-density, 100%) + var(--card-step)), transparent);
+  --card-depth: inset 0 1px #ffffff0c, 0 3px 12px #080e1910;
+  --card-filter: none;
+  --material-surface: var(--card-ink);
+}
+.light [data-card-material],
+[data-card-material]:is(.light, [data-card-light]) {
+  --card-ink: color-mix(in srgb, var(--base) 76%, white);
+}
+[data-card-tint='0'] { --card-step: -12%; }
+[data-card-tint='2'] { --card-step: 12%; }
+
+/* 均衡模式复现原设置卡片，不加模糊或亮膜。 */
+[data-card-material='classic'] {
+  --material-surface: color-mix(in srgb, var(--hover) calc(var(--classic-fill) + 2 * var(--card-step)), transparent);
+  --card-depth: var(--classic-shadow);
+}
+[data-card-material='frosted'] {
+  --card-density: 72%;
+  --material-surface: var(--frost-film), var(--card-tint);
+  --card-filter: blur(24px) saturate(155%);
+  --card-depth: inset 0 1px #ffffff21, 0 5px 16px #0917330c;
+}
+[data-card-material='liquid'] {
+  --card-density: 49%;
+  --material-surface:
+    radial-gradient(ellipse 36% 36px at 8% 0, #ffffff24, transparent),
+    radial-gradient(ellipse 34% 28px at 94% 100%, #ffffff18, transparent),
+    var(--liquid-film), var(--card-tint);
+  --card-filter: blur(7px) var(--liquid-range);
+  --card-depth:
+    inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff53,
+    inset 1px 0 1px #ffffff32, inset -1px 0 1px #ffffff29,
+    inset 0 5px 8px -4px #ffffff36, inset 0 -8px 12px -8px #0715293b,
+    0 5px 14px -5px #07102933;
+}
+.light [data-card-material='liquid'],
+[data-card-material='liquid']:is(.light, [data-card-light]) {
+  --card-density: 57%;
+  --card-depth:
+    inset 0 1px 1px #fff, inset 0 -1px 1px #ffffffbb,
+    inset 1px 0 1px #ffffff91, inset -1px 0 1px #ffffff80,
+    inset 0 6px 9px -5px #ffffff99, inset 0 -8px 14px -9px #25386226,
+    0 5px 16px -5px #15214629;
+}
+[data-card-material='aurora'] {
+  --card-density: 78%;
+  --aurora-start: 28%;
+  --aurora-end: 22%;
+  --material-surface: var(--aurora-film), var(--card-tint);
+  --card-filter: blur(18px);
+  --card-depth: inset 0 1px #ffffff28, 0 5px 18px #060a2510;
+}
+
+/* 只有大型独立面板采样场景。行、嵌套卡片和虚拟列表共用绘制方式，避免逐项分配模糊层。 */
+[data-card-material][data-card-economy] {
+  --card-filter: none;
+  --card-density: 83%;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-card-material] {
+    --material-surface: var(--card-ink);
+    --card-filter: none;
+    --card-depth: 0 0 transparent;
+  }
+}
+@media (forced-colors: active) {
+  [data-card-material] { --material-surface: Canvas; }
+}

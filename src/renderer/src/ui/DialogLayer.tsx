@@ -124,7 +124,25 @@ export function Layer({
   if (!visible && !mounted) return null
   const layer = (
     <Closing.Provider value={!visible}>
-      <div ref={shell} className="popup-layer" inert={!visible} aria-hidden={!visible || undefined}>
+      <div
+        ref={shell}
+        className="popup-layer"
+        inert={!visible}
+        aria-hidden={!visible || undefined}
+        onKeyDownCapture={(e) => {
+          // 长按一次 Esc 只关闭当前层，不让重复按键落到刚恢复的父窗口。
+          if (e.key === 'Escape' && e.repeat) {
+            e.stopPropagation()
+            e.preventDefault()
+          }
+        }}
+        onMouseDownCapture={event => {
+          // 遮罩在按下时关窗，阻止浏览器随后把已归还的焦点移到文档。
+          const target = event.target
+          if (target instanceof HTMLElement && target.parentElement === event.currentTarget &&
+              target.classList.contains('backdrop')) event.preventDefault()
+        }}
+      >
         {visible ? children : last.current}
       </div>
     </Closing.Provider>
@@ -175,7 +193,7 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     if (Math.abs(old.width - width) + Math.abs(old.height - height) < 3) return
     // 段落展开已用布局动画，逐帧缩放整个弹窗会反复重启尺寸动画。
     if (
-      !place &&
+      (!place || el.querySelector('.reveal-block')) &&
       width === old.width &&
       el.getAnimations({ subtree: true }).some((animation) => {
         if (!(animation instanceof CSSTransition)) return false
@@ -215,6 +233,9 @@ export function watchSize(el: HTMLElement, place?: () => void) {
 }
 
 // 模态弹窗和临时队列共用焦点边界。
+// 弹出菜单会卸载，子窗口也可能自动聚焦输入框。按对话框记住最近的实际操作控件。
+const dialogTriggers = new WeakMap<HTMLElement, HTMLElement>()
+
 export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: string) {
   const ref = useRef<T>(null)
   const closing = useLayerClosing()
@@ -229,10 +250,15 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     if (!el.contains(last)) el.focus({ preventScroll: true })
     const behind = [
       ...document.querySelectorAll<HTMLElement>(
-        'main > :is(header,footer,.library-wrap,.playpage,.folia,.folia-launch):not([inert]), main > .popup-layer:not([inert]) > .backdrop:not([inert])'
+        'main > :is(header,footer,.library-wrap,.playpage,.folia,.folia-launch):not([inert]), :is(main,:fullscreen) > .popup-layer:not([inert]) > .backdrop:not([inert])'
       )
     ].filter((node) => !node.contains(el))
+    const parent = behind.find(node => node.matches('.backdrop'))?.querySelector<HTMLElement>('[role="dialog"]')
     for (const item of behind) item.inert = true
+    const remember = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target !== el) dialogTriggers.set(el, event.target)
+    }
+    el.addEventListener('focusin', remember)
     function trap(e: KeyboardEvent) {
       if (e.key !== 'Tab' || el?.closest('[inert]') || document.querySelector('.popup-menu,dialog:modal')) return
       const items = [...el!.querySelectorAll<HTMLElement>(focusable)].filter(
@@ -247,9 +273,21 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     document.addEventListener('keydown', trap)
     return () => {
       document.removeEventListener('keydown', trap)
+      el.removeEventListener('focusin', remember)
       for (const item of behind) item.inert = false
-      if (last?.isConnected && !el.contains(last)) last.focus({ preventScroll: true })
-      else if (fallback) document.querySelector<HTMLElement>(fallback)?.focus({ preventScroll: true })
+      function restore(node?: HTMLElement | null) {
+        if (!node?.isConnected || node === document.body || el?.contains(node) ||
+            node.closest('[inert],[hidden]') || (parent && !parent.contains(node))) return false
+        node.focus({ preventScroll: true })
+        return document.activeElement === node
+      }
+      if (restore(last) || (parent && restore(dialogTriggers.get(parent)))) return
+      if (fallback) {
+        for (const node of (parent ?? document).querySelectorAll<HTMLElement>(fallback)) {
+          if (restore(node)) return
+        }
+      }
+      restore(parent)
     }
   }, [key, closing, fallback])
   return ref

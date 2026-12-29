@@ -131,7 +131,7 @@ dialog.decision[data-kind='backup'] {
   max-height: min(26vh, 204px);
   padding: 0 14px;
   margin: 0;
-  background: var(--card-fill);
+  background: var(--card-surface);
   border-radius: var(--field-radius);
   overflow: auto;
   user-select: text;

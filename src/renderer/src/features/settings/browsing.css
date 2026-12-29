@@ -6,7 +6,7 @@
   padding: 12px 15px;
   border-radius: var(--field-radius);
   margin: 8px 0 4px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: var(--card-surface);
   border: 1px solid color-mix(in srgb, var(--accent) 23%, transparent);
 }
 .startup-preview span, .browse-management [role="status"] {

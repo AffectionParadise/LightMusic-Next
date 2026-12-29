@@ -7,10 +7,12 @@
   height: auto;
   min-height: 36px;
   padding-block: 7px;
-  justify-content: space-between;
+  text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
-  --disclosure-label-wrap: normal;
+}
+.stem-toggle > :first-child {
+  margin-inline-end: auto;
 }
 .stem-deck {
   display: grid;

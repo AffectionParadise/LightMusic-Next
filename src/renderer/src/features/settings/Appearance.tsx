@@ -2,15 +2,15 @@ import { type Track, defaults } from '../../../../shared/model'
 import { useState, useEffect, useRef } from 'react'
 import { sample } from '../../lib/artwork'
 import { brightness } from '../../../../core/palette'
+import { type CardMaterial, cardMaterials, barStyles } from '../../../../shared/appearance'
 import type { Part } from './Background'
-import { type BarStyle, barStyles } from '../../../../shared/appearance'
-import { ChoiceSetting, SettingExplanation, SettingRow } from './SettingExplanation'
-import { SegmentSetting, Icon as ActionIcon } from '../../ui/Controls'
+import { SettingExplanation, ChoiceSetting, SettingRow } from './SettingExplanation'
+import { Icon as ActionIcon, SegmentSetting } from '../../ui/Controls'
+import { Check, BookOpen, Code2, MessageCircle, GitBranch, Scale, Heart, ArrowUpRight } from 'lucide-react'
+import { Reveal } from '../../ui/Disclosure'
 import { materialChoices } from './materialChoices'
 import { Slider } from '../../ui/Inputs'
 import { materialTransparency, materialTint } from '../../../../shared/windowOptions'
-import { Reveal } from '../../ui/Disclosure'
-import { Check, BookOpen, Code2, MessageCircle, GitBranch, Scale, Heart, ArrowUpRight } from 'lucide-react'
 import { useMotion } from '../../lib/useMotion'
 import appLogo from '../../../../../resources/logo.png'
 import { version, devDependencies } from '../../../../../package.json'
@@ -82,12 +82,87 @@ export function paletteFields(en: boolean) {
     coverAccent: cn('配色来源', 'Color source'),
     material: cn('系统背景材质', 'Window material'),
     glassTint: cn('材质通透度', 'Material transparency'),
+    cardMaterial: cn('卡片背景材质', 'Card material'),
+    cardTint: cn('卡片遮罩', 'Card tint'),
     barStyle: cn('播放底栏背景', 'Player bar background'),
     barGlass: cn('播放底栏遮罩', 'Player bar tint'),
     readable: cn('背景可读性保护', 'Background contrast protection'),
     spectrumColor: cn('频谱配色', 'Spectrum colors'),
     foliaColor: cn('Folia 歌词配色', 'Folia lyric colors')
   }
+}
+
+const materialNames: Record<CardMaterial, [string, string]> = {
+  classic: ['经典', 'Classic'],
+  frosted: ['磨砂玻璃', 'Frosted'],
+  liquid: ['液态玻璃', 'Liquid glass'],
+  aurora: ['极光渐变', 'Aurora'],
+  solid: ['纯色', 'Solid']
+}
+
+const finishes = { cardMaterial: cardMaterials, barStyle: barStyles }
+
+export function materialAliases(pref: keyof typeof finishes) {
+  return finishes[pref].flatMap(finish => materialNames[finish]).join(' ')
+}
+
+function FinishSettings({ kind, s, set, en }: Pick<Part, 's' | 'set' | 'en'> & { kind: 'bar' | 'card' }) {
+  const fields = paletteFields(en)
+  const pref = kind === 'card' ? 'cardMaterial' : 'barStyle'
+  const tint = kind === 'card' ? 'cardTint' : 'barGlass'
+  return (
+    <>
+      <SettingExplanation
+        pref={pref}
+        title={fields[pref]}
+        en={en}
+        action={
+          <div className={'finish-choices ' + kind + '-choices'} role="radiogroup" aria-label={fields[pref]}>
+            {finishes[pref].map((finish) => (
+              <label key={finish}>
+                <input
+                  type="radio"
+                  name={kind + '-style'}
+                  value={finish}
+                  checked={s.prefs[pref] === finish}
+                  onChange={() => set({ [pref]: finish })}
+                />
+                <span className={kind + '-thumbnail'} aria-hidden>
+                  {kind === 'card' ? (
+                    <span className="card-swatch" data-card-material={finish} data-card-tint={s.prefs.cardTint}>
+                      <i />
+                    </span>
+                  ) : (
+                    <span className="bar-surface" data-finish={finish}>
+                      <ActionIcon name="playSolid" size={12} />
+                    </span>
+                  )}
+                  <Check className="bar-selected" size={15} />
+                </span>
+                {materialNames[finish][en ? 1 : 0]}
+              </label>
+            ))}
+          </div>
+        }
+      />
+      <Reveal>
+        {s.prefs[pref] !== 'solid' && (
+          <ChoiceSetting
+            pref={tint}
+            title={fields[tint]}
+            en={en}
+            value={s.prefs[tint]}
+            change={(level) => set({ [tint]: level })}
+            options={[
+              [0, en ? 'Light' : '轻透'],
+              [1, en ? 'Balanced' : '均衡'],
+              [2, en ? 'Dense' : '浓郁']
+            ]}
+          />
+        )}
+      </Reveal>
+    </>
+  )
 }
 
 export function PaletteSettings({ s, set, en }: Part) {
@@ -99,12 +174,6 @@ export function PaletteSettings({ s, set, en }: Part) {
     : s.prefs.playerMaterial === 'acrylic'
       ? cn('当前仅用于播放页的原生模糊。', 'Applies to native player blur only.')
       : cn('可预先调节，开启系统材质或播放页原生模糊后生效。', 'Saved for when you enable a window material or native player blur.')
-  const finishes: Record<BarStyle, string> = {
-    frosted: cn('磨砂玻璃', 'Frosted'),
-    liquid: cn('液态玻璃', 'Liquid glass'),
-    aurora: cn('极光渐变', 'Aurora'),
-    solid: cn('纯色', 'Solid')
-  }
   return (
     <>
       <ChoiceSetting
@@ -209,49 +278,8 @@ export function PaletteSettings({ s, set, en }: Part) {
         {s.windowing?.platform === 'win32' && s.prefs.playerMaterial === 'transparent' && s.prefs.material !== 'none' &&
           <p>{cn('Windows 透明窗口与系统材质互斥。启用后，曲库使用应用背景。', 'Transparent windows on Windows use the app background in the library.')}</p>}
       </Reveal>
-      <SettingExplanation
-        pref="barStyle"
-        title={fields.barStyle}
-        en={en}
-        action={
-          <div className="bar-choices" role="radiogroup" aria-label={fields.barStyle}>
-            {barStyles.map((finish) => (
-              <label key={finish}>
-                <input
-                  type="radio"
-                  name="bar-style"
-                  value={finish}
-                  checked={s.prefs.barStyle === finish}
-                  onChange={() => set({ barStyle: finish })}
-                />
-                <span className="bar-thumbnail" aria-hidden>
-                  <span className="bar-surface" data-finish={finish}>
-                    <ActionIcon name="playSolid" size={12} />
-                  </span>
-                  <Check className="bar-selected" size={15} />
-                </span>
-                {finishes[finish]}
-              </label>
-            ))}
-          </div>
-        }
-      />
-      <Reveal>
-        {s.prefs.barStyle !== 'solid' && (
-          <SettingExplanation pref="barGlass" title={fields.barGlass} en={en}>
-            <SegmentSetting
-              title={fields.barGlass}
-              value={String(s.prefs.barGlass)}
-              change={(v) => set({ barGlass: Number(v) })}
-              options={[
-                ['0', cn('轻透', 'Light')],
-                ['1', cn('均衡', 'Balanced')],
-                ['2', cn('浓郁', 'Dense')]
-              ]}
-            />
-          </SettingExplanation>
-        )}
-      </Reveal>
+      <FinishSettings kind="card" s={s} set={set} en={en} />
+      <FinishSettings kind="bar" s={s} set={set} en={en} />
       <SettingRow pref="readable" title={fields.readable} en={en}>
         <input
           type="checkbox"
@@ -352,7 +380,7 @@ export function About({ s, send, set, en }: Part) {
       </div>
       <Contributors en={en} reduce={motion.reduce || motion.feedback} />
       <div className="about-credits">
-        <strong>LightMusic contributors · AGPL-3.0-only</strong>
+        <strong>AffectionParadise · AGPL-3.0-only</strong>
         <p>
           {tr(
             '本应用使用 HarmonyOS Sans 和 MiSans，均按原厂许可随应用提供。思源黑体和缝合像素采用 SIL OFL 1.1。完整许可位于安装目录 resources/assets/fonts。',

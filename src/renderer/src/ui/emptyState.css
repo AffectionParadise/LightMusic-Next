@@ -1,0 +1,82 @@
+.empty-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: clamp(260px, 42vh, 480px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(28px, 6vh, 68px) min(8%, clamp(16px, 4vw, 48px));
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: empty-state-in 220ms var(--ease-out, ease-out) both;
+}
+.empty-state-card {
+  width: min(100%, 500px);
+  min-width: 0;
+  padding: clamp(28px, 5vw, 48px) min(10%, clamp(22px, 5vw, 48px));
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  border-radius: 26px;
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
+}
+.empty-state-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 21px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.empty-state h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.35;
+  letter-spacing: -.015em;
+}
+.empty-state p {
+  max-width: 42em;
+  margin: 9px auto 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+}
+.empty-state.compact {
+  min-height: 180px;
+  padding: 18px;
+}
+.empty-state.compact .empty-state-card {
+  padding: 22px;
+  border-radius: 18px;
+}
+.empty-state.compact .empty-state-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  border-radius: 15px;
+}
+.empty-state.compact .empty-state-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.empty-state.compact h2 {
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty-state { animation: none; }
+}
+@keyframes empty-state-in {
+  from { opacity: 0; translate: 0 8px; scale: .985; }
+  to { opacity: 1; translate: 0; scale: 1; }
+}

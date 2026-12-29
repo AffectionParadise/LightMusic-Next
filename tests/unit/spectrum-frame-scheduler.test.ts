@@ -84,6 +84,32 @@ it('在同一窗口向两个消费者广播同一份 SpectrumFrame，并只读�
   expect(host.cancelFrame).toHaveBeenCalled()
 })
 
+it('背景按需取样，频谱条关闭后不保留推送循环，已关闭的句柄不能再读取', () => {
+  const { host, flush } = fakeHost()
+  const input = source()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const state = () => ({ session: 4, playing: true, fps: 30 })
+  const page = scheduler.subscribe(state)
+  const preview = scheduler.subscribe(state)
+  expect(host.requestFrame).not.toHaveBeenCalled()
+  expect(page.sample(100)).toBe(preview.sample(100))
+  expect(page.sample(128)?.timestamp).toBe(128)
+  expect(input.read).toHaveBeenCalledTimes(2)
+  const bars = scheduler.subscribe(() => ({ ...state(), fps: 0 }), () => {})
+  const frame = page.sample(145)
+  flush(145)
+  expect(preview.sample(145)).toBe(frame)
+  expect(input.read).toHaveBeenCalledTimes(3)
+  bars.close()
+  flush(180)
+  expect(input.read).toHaveBeenCalledTimes(3)
+  expect(input.close).not.toHaveBeenCalled()
+  scheduler.close()
+  expect(page.sample(200)).toBeUndefined()
+  expect(preview.sample(200)).toBeUndefined()
+  expect(input.close).toHaveBeenCalledOnce()
+})
+
 it('不同 rAF 时间戳落在同一预算帧内时复用最近快照', () => {
   const { host } = fakeHost()
   const input = source()
@@ -154,6 +180,47 @@ it('分析器不可用时发布降级帧，暂停后发布静音帧而不保留�
   expect(frames.map((frame) => frame.source)).toEqual(['fallback', 'silent'])
   expect(open).toHaveBeenCalledTimes(1)
   subscription.close()
+})
+
+it('两个界面只读一次媒体时钟，节拍不能覆盖原始功率和频段', () => {
+  const { host, flush } = fakeHost()
+  const input = { ...source(), mediaTime: vi.fn(() => 1.11) }
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const state = { session: 7, playing: true, paused: false, fps: 30 }
+  const preview = scheduler.subscribe(() => state, () => {})
+  const analysis = { beatTimes: [1, 3] }
+  const page = scheduler.subscribe(() => ({ ...state, analysis }), () => {})
+  const frame = preview.sample(100)!
+  flush(100)
+  expect(page.sample(100)).toBe(frame)
+  expect(frame.onset).toBeCloseTo(0.5)
+  expect(frame.mediaTime).toBe(1.11)
+  expect(frame.power).toBe(1)
+  expect(frame.bands.bass).toBe(1)
+  expect(frame.energy.bass).toBe(0.8)
+  expect(input.mediaTime).toHaveBeenCalledOnce()
+  expect(input.read).toHaveBeenCalledOnce()
+  state.paused = true
+  expect(page.sample(101)).toMatchObject({ source: 'silent', paused: true })
+  expect(preview.sample(101)?.onset).toBeUndefined()
+  page.close()
+  preview.close()
+})
+
+it('媒体时钟失败或过期订阅不能使另一个会话的基础频谱停止', () => {
+  const { host } = fakeHost()
+  const input = { ...source(), mediaTime: vi.fn(() => { throw Error('clock disconnected') }) }
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const state = { session: 4, playing: true }
+  const first = scheduler.subscribe(() => state, () => {})
+  const second = scheduler.subscribe(() => ({ session: 5, playing: true, analysis: { beatTimes: [1] } }), () => {})
+  expect(first.sample(100)?.onset).toBeUndefined()
+  expect(input.mediaTime).not.toHaveBeenCalled()
+  first.close()
+  expect(second.sample(200)).toMatchObject({ session: 5, source: 'live', energy: { bass: 0.8 } })
+  expect(input.mediaTime).toHaveBeenCalledOnce()
+  expect(second.sample(200)?.onset).toBeUndefined()
+  second.close()
 })
 
 it('五频段边界按实际采样率计算，输出保持归一化', () => {

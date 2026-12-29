@@ -10,7 +10,10 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 
 const minutes = Number(process.argv.find((arg) => arg.startsWith('--minutes='))?.split('=')[1] ?? 30)
 assert.ok(Number.isFinite(minutes) && minutes >= 1 && minutes <= 120)
-const duration = Math.ceil(minutes * 60) + 150
+const trio = process.argv.includes('--trio')
+const releaseProfile = process.argv.includes('--release-profile')
+assert.ok(!releaseProfile || trio, '--release-profile requires --trio')
+const duration = Math.ceil(minutes * 60) + (releaseProfile ? 600 : 240)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
@@ -111,6 +114,7 @@ try {
         /too many active webgl|shader error|stage renderer failed|initialization failed|CONTEXT_LOST_WEBGL/i
       )
     if (problem) report.issues.push(problem[0])
+    if (/Folia stage recreated/.test(msg.text())) console.log('::warning title=Stage::' + msg.text().slice(0, 110))
   })
   const send = (command) => page.evaluate((value) => window.light.send(value), command)
   const state = () =>
@@ -120,41 +124,64 @@ try {
     })
   await send({ type: 'play', ids: [id] })
   await page.getByRole('button', { name: '打开播放页' }).click()
-  const root = await page.locator('main > iframe.folia').elementHandle()
-  const host = await root.contentFrame()
   const session = (await state()).session
-  await host.locator('#stage[data-mode=partita]').waitFor()
-  // 部分 macOS 构建将舞台与播放器放在同一渲染进程。即使共用 CDP 目标也要选择实际舞台文档。
-  let dev
-  try {
-    dev = await page.context().newCDPSession(host)
-    report.target = 'stage'
-  } catch (error) {
-    if (!error.message.includes('does not have a separate CDP session')) throw error
-    dev = await page.context().newCDPSession(page)
-    report.target = 'shared'
-  }
-  const contexts = []
-  dev.on('Runtime.executionContextCreated', ({ context }) => {
-    if (context.auxData?.isDefault) contexts.push(context.id)
-  })
-  await dev.send('Runtime.enable')
-  let stageContext
-  for (const contextId of contexts) {
-    const { result } = await dev.send('Runtime.evaluate', {
-      contextId,
-      expression: 'document.getElementById("stage") && location.href'
+  let host, dev, stageContext
+  report.recoveries = []
+  const attach = async (mode) => {
+    const root = await page.locator('main > iframe.folia').elementHandle()
+    host = await root.contentFrame()
+    await host.waitForFunction((name) => document.getElementById('stage')?.dataset.mode === name, mode)
+    // 部分 macOS 构建在播放器渲染进程内运行舞台。即使两帧共用 CDP 目标，也须选中真实舞台文档。
+    try {
+      dev = await page.context().newCDPSession(host)
+      report.target = 'stage'
+    } catch (error) {
+      if (!error.message.includes('does not have a separate CDP session')) throw error
+      dev = await page.context().newCDPSession(page)
+      report.target = 'shared'
+    }
+    const contexts = []
+    dev.on('Runtime.executionContextCreated', ({ context }) => {
+      if (context.auxData?.isDefault) contexts.push(context.id)
     })
-    if (result.value === host.url()) stageContext = contextId
+    await dev.send('Runtime.enable')
+    stageContext = undefined
+    for (const contextId of contexts) {
+      const { result } = await dev.send('Runtime.evaluate', {
+        contextId,
+        expression: 'document.getElementById("stage") && location.href'
+      })
+      if (result.value === host.url()) stageContext = contextId
+    }
+    assert.ok(stageContext, 'unable to identify the active Folia document')
+    console.log('Stage target', report.target)
   }
-  assert.ok(stageContext, 'unable to identify the active Folia document')
-  console.log('::notice title=Stage target::' + report.target)
+  await attach('partita')
+  let previousStyle = 'partita'
   const ready = async (style, visualizerFps = 30) => {
     const start = performance.now()
-    await send({ type: 'settings', patch: { style, visualizerFps } })
-    await host.waitForFunction((mode) => document.getElementById('stage')?.dataset.mode === mode, style)
-    await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
-    return Math.round(performance.now() - start)
+    try {
+      await send({ type: 'settings', patch: { style, visualizerFps } })
+      await host.waitForFunction((mode) => document.getElementById('stage')?.dataset.mode === mode, style)
+      await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+      previousStyle = style
+      return Math.round(performance.now() - start)
+    } catch (error) {
+      // 渲染进程卡死可能无法应答。诊断快照采集失败时仍保留原始错误。
+      const failure = {
+        from: previousStyle, to: style, rounds: report.checkpoints.length,
+        phases: report.phases.length, ms: Math.round(performance.now() - start),
+        detached: host.isDetached(), issues: report.issues.slice(-3)
+      }
+      const snapshot = Promise.all([
+        host.evaluate(() => document.getElementById('stage')?.dataset.mode).catch(() => null),
+        page.evaluate(() => document.querySelector('main > iframe.folia')?.dataset.stageState).catch(() => null)
+      ])
+      const [mode, state] = await Promise.race([snapshot, new Promise(resolve => setTimeout(() => resolve([]), 700))])
+      report.lastFailure = { ...failure, mode, state }
+      console.log('::notice title=Switch failure::' + JSON.stringify(report.lastFailure))
+      throw error
+    }
   }
 
   // 真实 WebGL2 绘制帧与动画回调分别计数。
@@ -164,7 +191,7 @@ try {
   // 在实际画布文档安装计数器。
   const canvas = host.frameLocator('iframe').first().locator('canvas').first()
   await canvas.waitFor({ state: 'attached' })
-  console.log('::notice title=Playback::embedded canvas mounted')
+  console.log('Embedded canvas mounted')
   const installCounter = () => canvas.evaluate(() => {
     if (window.__drawCounter) return
     let dirty = false
@@ -207,13 +234,18 @@ try {
     const [finish, last] = await frameSample()
     const fps = Math.round(((last - first) * 1000) / (finish - begin))
     const phase = { name, fps, gpuPercent: mean(usage) }
-    console.log('::notice title=Phase::' + JSON.stringify(phase))
+    console.log('Phase', JSON.stringify(phase))
     report.phases.push(phase)
     if (name !== 'pause') assert.ok(fps > 0, 'no WebGL draws: ' + name)
     assert.ok(fps <= { open: Infinity, cap: 26, pause: 17, resume: 32 }[name], 'excess drawing: ' + name)
   }
 
-  const modes = [
+  // 遍历全部有序对，再复测原 12 种效果中卡住的两条入口，最后回到相同的 DOM 渲染器。
+  const flower = 'mod:huajian:stage'
+  const modes = trio ? [
+    'diorama', flower, 'partita', flower, 'diorama', 'partita',
+    'machi', 'diorama', 'metaphor', flower, 'partita'
+  ] : [
     'machi',
     'diorama',
     road,
@@ -231,22 +263,80 @@ try {
   const start = performance.now()
   const end = start + minutes * 60000
   report.modes = modes
+  report.trio = trio
   report.forceGC = process.argv.includes('--gc')
   sampling = true
   void sampleLoad()
   const startTime = (await state()).time
   let previous = startTime
   // 独立于应用统计长帧。即使首次挂载缓慢，原生音频位置也应继续前进。
-  await host.evaluate(() => {
+  const observeStage = () => host.evaluate((measure) => {
     window.frameGaps = []
+    window.glFrames = 0
+    let drawn = false
+    if (measure) {
+      // 退场画布的迟到绘制可能计入 glFrames。为目标样式已连接的 Three 画布单独计时，
+      // 不额外等待或改变采样窗。
+      const born = new WeakMap()
+      window.beginVisit = (mode) => {
+        window.visit = { mode, start: performance.now(), contexts: 0, probes: 0 }
+      }
+      const gl = WebGL2RenderingContext.prototype
+      for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+        const draw = gl[method]
+        gl[method] = function (...args) {
+          drawn = true
+          const value = draw.apply(this, args)
+          const v = window.visit
+          if (v && v.first == null && this.canvas.dataset?.foliaScene === v.mode && this.canvas.isConnected) {
+            const created = born.get(this)
+            if (created && created.at >= v.start && !this.isContextLost()) {
+              v.open = Math.round(created.at - v.start)
+              v.create = created.ms
+              v.first = Math.round(performance.now() - v.start)
+            }
+          }
+          return value
+        }
+      }
+      // 仅记录弱引用，强引用会让退场渲染器在整轮测试中无法释放。
+      const original = HTMLCanvasElement.prototype.getContext
+      const seen = new WeakSet()
+      let contexts = []
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        const webgl = kind.startsWith('webgl')
+        const at = webgl ? performance.now() : 0
+        const gl = original.call(this, kind, ...args)
+        if (webgl && gl && !seen.has(gl)) {
+          born.set(gl, { at, ms: Math.round(performance.now() - at) })
+          if (window.visit) {
+            window.visit.contexts++
+            if (this.width === 1 && this.height === 1) window.visit.probes++
+          }
+          seen.add(gl)
+          contexts.push(new WeakRef(gl))
+        }
+        return gl
+      }
+      window.liveContexts = () => {
+        contexts = contexts.filter((ref) => {
+          const gl = ref.deref()
+          return gl && !gl.isContextLost()
+        })
+        return contexts.length
+      }
+    }
     let last = 0
     function frame(t) {
+      if (drawn) window.glFrames++
+      drawn = false
       if (last) window.frameGaps.push(t - last)
       last = t
       requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
-  })
+  }, trio)
+  await observeStage()
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -263,32 +353,71 @@ try {
   do {
     const from = gpuReadings.length
     const switches = []
+    const intervals = []
+    const gaps = []
     for (const mode of modes) {
-      const ms = await ready(mode)
+      if (trio) await host.evaluate((mode) => window.beginVisit(mode), mode)
+      const started = performance.now()
+      let ms
+      try {
+        ms = await ready(mode)
+      } catch (error) {
+        if (!host.isDetached() || page.isClosed()) throw error
+        // 仅观察播放器自行恢复，禁止刷新页面、重启播放、重试设置或重置计时。
+        report.recoveries.push({ round: round + 1, mode, at: Math.round(previous) })
+        console.log('::warning title=Stage recreated::' + JSON.stringify(report.recoveries.at(-1)))
+        save()
+        await dev.detach().catch(() => {})
+        await attach(mode)
+        await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+        await observeStage()
+        ms = Math.round(performance.now() - started)
+      }
       switches.push(ms)
       // 交替测试快速连续切换和部分效果的持续播放。
-      await page.waitForTimeout(mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470)
+      const hold = mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470
+      await page.waitForTimeout(trio ? (round % 6 === 0 && switches.length === 1 ? 3800 : 850) : hold)
       if (mode === 'machi')
         await host.evaluate(() =>
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }))
         )
       if (mode === 'diorama')
         await host.evaluate(() => document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' })))
+      if (trio) {
+        const interval = await host.evaluate(() => {
+          const frames = window.glFrames
+          window.glFrames = 0
+          const { first, open, create, contexts, probes } = window.visit ?? {}
+          window.visit = null
+          return { frames, gaps: window.frameGaps.splice(0), first, open, create, contexts, probes }
+        })
+        gaps.push(...interval.gaps)
+        intervals.push({
+          frames: interval.frames,
+          first: interval.first, open: interval.open, create: interval.create,
+          contexts: interval.contexts, probes: interval.probes,
+          gap: Math.round(Math.max(0, ...interval.gaps)),
+          over100: interval.gaps.filter((time) => time > 100).length
+        })
+      }
       const current = await state()
       assert.equal(current.session, session, 'unexpected session switch')
       assert.ok(current.playing && current.time >= previous, 'playback interrupted')
       previous = current.time
     }
     await page.waitForTimeout(500)
-    const gaps = await host.evaluate(() => window.frameGaps.splice(0))
+    gaps.push(...await host.evaluate(() => window.frameGaps.splice(0)))
     const keys = await countKeys()
     const memory = await app.evaluate(({ app }) =>
       app.getAppMetrics().map((row) => [row.type, row.memory.workingSetSize])
     )
     const rss = (type) =>
       Math.round(memory.reduce((n, [kind, kb]) => n + (kind === type ? kb : 0), 0) / 1024)
-    // 仅在同等静止检查点强制回收内存，回收过程不计入播放卡顿。
-    if (report.forceGC) await dev.send('HeapProfiler.collectGarbage')
+    // 只在相同静止检查点触发回收，不把强制回收计入播放卡顿。长测在稀疏的可比检查点之间自然回收，
+    // 保留回收前读数以区分两者。
+    const collect = report.forceGC || (trio && (round === 2 || (round + 1) % 20 === 0 || performance.now() >= end))
+    const pre = collect ? (await dev.send('Runtime.getHeapUsage')).usedSize : undefined
+    if (collect) await dev.send('HeapProfiler.collectGarbage')
     const heap = await dev.send('Runtime.getHeapUsage')
     const { documents, nodes, jsEventListeners } = await dev.send('Memory.getDOMCounters')
     const point = {
@@ -299,6 +428,9 @@ try {
       nodes,
       jsEventListeners,
       heapMB: Math.round(heap.usedSize / 1048576),
+      beforeGC: collect ? Math.round(pre / 1048576) : undefined,
+      liveGL: trio ? await host.evaluate(() => window.liveContexts()) : undefined,
+      intervals: trio ? intervals : undefined,
       rendererMB: rss('Tab'),
       gpuProcessMB: rss('GPU'),
       gpuPercent: mean(gpuReadings.slice(from)),
@@ -309,8 +441,10 @@ try {
       switches
     }
     report.checkpoints.push(point)
-    if (round === 1) console.log('::notice title=First cycle::' + JSON.stringify(point))
     console.log('Round', JSON.stringify(point))
+    if (trio && (round % 100 === 0 || round === 3)) {
+      console.log('Checkpoint', round, point.time, point.heapMB, point.liveGL, point.gpuProcessMB)
+    }
     save()
     await host.evaluate(() => window.frameGaps.splice(0))
   } while (performance.now() < end)
@@ -320,12 +454,83 @@ try {
   const warm = samples[Math.min(2, samples.length - 1)]
   const crashes = await app.evaluate(() => globalThis.gpuFailures)
   const elapsed = Math.round(previous - startTime)
+  if (trio) {
+    const reclaimed = samples.filter((s) => s.beforeGC != null)
+    const ranges = (field) => {
+      const values = samples.map((s) => s[field])
+      return [Math.min(...values), Math.max(...values), values.at(-1)]
+    }
+    const memory = {
+      gc: reclaimed.map((s) => [s.round, s.beforeGC, s.heapMB]),
+      liveGL: ranges('liveGL'), documents: ranges('documents'), nodes: ranges('nodes'),
+      listeners: ranges('jsEventListeners'), renderer: ranges('rendererMB'), gpu: ranges('gpuProcessMB')
+    }
+    report.memory = memory
+    // 进度写入日志，避免繁忙运行在展示最终测量结果前耗尽 Actions 通知额度。
+    console.log('::notice title=Memory::' + JSON.stringify(memory))
+    // 保留原顺序，无需查看单个任务日志即可区分源场景与目标场景的延迟。
+    const directions = modes.map((_, index) => {
+      const waits = samples.map((s) => s.switches[index])
+      const gaps = samples.map((s) => s.intervals[index].gap)
+      return [index + 1, ...[waits, gaps].flatMap((values) => [
+        percentile(values, 0.95), Math.max(...values), values.filter((v) => v > 1000).length
+      ]), samples.filter((s) => s.intervals[index].frames > 0).length]
+    })
+    report.directions = directions
+    // 沿用原绘制判据并标明具体轮次，防止冷启动漏绘被整小时汇总掩盖。
+    const missing = {}
+    for (const mode of [flower, 'diorama', 'machi']) {
+      const visits = samples.flatMap((s) => modes.flatMap((name, i) =>
+        name === mode && !s.intervals[i].frames ? [[s.round, i + 1, s.switches[i], s.intervals[i].gap]] : []
+      ))
+      missing[mode] = visits
+    }
+    report.missing = missing
+    console.log('::notice title=Missing::' + JSON.stringify(Object.fromEntries(
+      Object.entries(missing).map(([mode, rows]) => [mode, { count: rows.length, first: rows.slice(0, 10) }])
+    )))
+    console.log('::notice title=Directions::' + JSON.stringify(directions))
+    const arrivals = {}
+    for (const [index, mode] of modes.entries()) {
+      if (mode !== 'machi' && mode !== 'diorama') continue
+      const visits = samples.map((s) => s.intervals[index])
+      const times = (name) => {
+        const v = visits.map((entry) => entry[name]).filter(Number.isFinite)
+        return v.length ? [percentile(v, 0.95), Math.max(...v)] : []
+      }
+      arrivals[index + 1] = {
+        open: times('open'), create: times('create'), first: times('first'),
+        draws: visits.filter((v) => v.first != null).length,
+        missed: visits.flatMap((v, i) => v.first == null ? [samples[i].round] : []).slice(0, 10)
+      }
+    }
+    const growth = samples.filter((s) => s.beforeGC != null).map((s) => [s.round, s.gpuProcessMB])
+    const count = (key) => samples.flatMap((s) => s.intervals).reduce((n, v) => n + (v[key] ?? 0), 0)
+    report.graphics = { arrivals, growth, contexts: count('contexts'), probes: count('probes') }
+    console.log('::notice title=Graphics::' + JSON.stringify(report.graphics))
+    report.timing = {}
+    for (const mode of [flower, 'diorama', 'partita']) {
+      const all = samples.flatMap((s) => modes.flatMap((name, i) => name === mode
+        ? [{ ms: s.switches[i], ...s.intervals[i] }] : []))
+      const times = all.map((item) => item.ms)
+      const info = {
+        count: all.length, p95: percentile(times, 0.95), max: Math.max(...times),
+        over1000: times.filter((ms) => ms > 1000).length,
+        longestGap: Math.max(...all.map((item) => item.gap)),
+        over100: all.reduce((n, item) => n + item.over100, 0),
+        withDraws: all.filter((item) => item.frames > 0).length
+      }
+      report.timing[mode] = info
+      console.log('::notice title=Timing::' + mode + ' ' + JSON.stringify(info))
+    }
+  }
   const summary = {
     seconds,
     elapsed,
     switches: round * modes.length,
     crashes,
     issues: report.issues.length,
+    recoveries: report.recoveries.length,
     keys: [samples[0].keys, last.keys],
     heapMB: [warm.heapMB, last.heapMB],
     gpuProcessMB: [warm.gpuProcessMB, last.gpuProcessMB],
@@ -340,11 +545,107 @@ try {
   }
   report.summary = summary
   console.log('::notice title=Endurance::' + JSON.stringify(summary))
+  if (trio) {
+    assert.ok(elapsed >= (minutes - 0.1) * 60, 'media clock short of requested duration')
+    assert.equal(last.liveGL, 0, 'WebGL contexts still alive at the last Partita checkpoint')
+    assert.ok(last.heapMB <= warm.heapMB + 32, 'check post-GC heap growth')
+  }
+  assert.equal(report.recoveries.length, 0, 'visualizer restarted during switching')
   assert.equal(crashes, 0)
   assert.deepEqual(report.issues, [])
   assert.ok(elapsed >= seconds * 0.95, 'media clock lagged')
   assert.ok(last.keys <= samples[0].keys, 'retained keyboard listeners')
   assert.ok(last.documents <= warm.documents + 2, 'retained stage documents')
+  if (trio && !releaseProfile) {
+    // 上方计时终点与断言独立成立。另查末场景空闲 15 秒后内存是否仍驻留。
+    sampling = false
+    clearTimeout(poll)
+    await page.waitForTimeout(15000)
+    const current = await state()
+    assert.equal(current.session, session)
+    assert.ok(current.playing && current.time > previous, 'playback stopped during idle sample')
+    const gpu = await app.evaluate(({ app }) => app.getAppMetrics()
+      .filter((row) => row.type === 'GPU')
+      .reduce((total, row) => total + row.memory.workingSetSize, 0))
+    const live = await host.evaluate(() => window.liveContexts())
+    report.settled = { gpu: Math.round(gpu / 1024), live }
+    console.log('::notice title=Settled::' + JSON.stringify(report.settled))
+    assert.equal(live, 0)
+    assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
+    assert.deepEqual(report.issues, [])
+  }
+  if (releaseProfile) {
+    // 这些测量不计时。待最后挂载的场景有时间释放探针，仅在 Partita 上采样。
+    const checkpoint = async () => {
+      await dev.send('HeapProfiler.collectGarbage')
+      const heap = await dev.send('Runtime.getHeapUsage')
+      const gpu = await app.evaluate(({ app }) => app.getAppMetrics()
+        .filter((row) => row.type === 'GPU')
+        .reduce((total, row) => total + row.memory.workingSetSize, 0))
+      const { live, frames } = await host.evaluate(() => {
+        const frames = window.glFrames
+        window.frameGaps.length = 0
+        window.glFrames = 0
+        return { live: window.liveContexts(), frames }
+      })
+      const current = await state()
+      assert.equal(current.session, session)
+      assert.ok(current.playing && current.time > previous, 'playback interrupted during release profile')
+      previous = current.time
+      return { gpu: Math.round(gpu / 1024), heap: Math.round(heap.usedSize / 1048576), live, frames }
+    }
+    const group = [flower, 'diorama', 'machi', 'metaphor']
+    const points = []
+    report.releaseProfile = points
+    for (const mode of ['idle', ...group, ...group.toReversed(), 'idle']) {
+      if (mode === 'idle') {
+        await page.waitForTimeout(15000)
+      } else {
+        for (let visit = 0; visit < 12; visit++) {
+          await ready(mode)
+          await page.waitForTimeout(850)
+          await ready('partita')
+          await page.waitForTimeout(650)
+        }
+      }
+      const point = await checkpoint()
+      points.push({ mode, ...point })
+      if (mode !== 'idle') assert.ok(point.frames > 0, mode + ' did not draw during release profile')
+      save()
+    }
+    console.log('::notice title=Release profile::' + JSON.stringify(points))
+    assert.equal(points.at(-1).live, 0, 'WebGL contexts still live after idle')
+    // 另行停留以验证启动期过后仍持续绘制。
+    await ready('machi')
+    const sample = () => host.evaluate(() => {
+      const canvas = Array.from(document.querySelectorAll('canvas')).sort((a, b) => b.width - a.width)[0]
+      return [window.glFrames, canvas?.width, canvas?.height]
+    })
+    await host.waitForFunction(() => window.glFrames > 0)
+    const early = await sample()
+    await page.waitForTimeout(5000)
+    const sustained = await sample()
+    report.machi = { early, sustained }
+    console.log('::notice title=Machi::' + JSON.stringify(report.machi))
+    assert.ok(sustained[0] > early[0], 'Machi stopped rendering after startup')
+    assert.ok(early[1] && sustained[1] >= early[1], 'Machi lost resolution after startup')
+    await ready('partita')
+    await page.waitForTimeout(1500)
+    assert.equal((await checkpoint()).live, 0, 'Machi did not retire after sustained playback')
+    assert.equal(await app.evaluate(() => globalThis.gpuFailures), 0)
+    assert.deepEqual(report.issues, [])
+  }
+  // 即使过渡错过绘制窗口也保留诊断样本。
+  if (trio) {
+    for (const name of [flower, 'diorama']) {
+      const timing = report.timing[name]
+      assert.ok(timing.withDraws >= timing.count * 0.95, name + ' missing GL frames')
+    }
+    for (const [index, entry] of Object.entries(report.graphics.arrivals)) {
+      if (modes[Number(index) - 1] === 'diorama')
+        assert.ok(entry.draws >= round * 0.95, 'missing Diorama draws at step ' + index)
+    }
+  }
 } catch (error) {
   const line = error.stack?.match(/folia-endurance\.mjs:(\d+)/)?.[1]
   console.log('::error title=Endurance::' + error.name + ' at line ' + line + ' ' + error.message.split('\n')[0].slice(0, 150))

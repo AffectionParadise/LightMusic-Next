@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { LxBatchManager } from './LxBatchManager'
+import type { LxFilter } from './lxLibrary'
 import type { State } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { ListViewport } from '../../ui/ListViewport'
@@ -7,6 +9,7 @@ import { iconHint } from '../../ui/Tooltip'
 import { LxSourceSettings } from './LxSourceSettings'
 import './sources.css'
 import './sourceConfig.css'
+import './lxBatch.css'
 
 type Props = { s: State; en: boolean }
 
@@ -33,7 +36,17 @@ export function SourceConfigEntry({ s, en }: Props) {
 }
 
 export function SourceConfigDialog({ s, en, close }: Props & { close: () => void }) {
+  const [batch, manage] = useState<LxFilter>()
+  const previous = useRef(false)
   const dialog = useDialogFocus<HTMLElement>('sourceConfig', '.source-config-entry, header .main-menu-trigger')
+  useLayoutEffect(() => {
+    if (previous.current === !!batch) return
+    previous.current = !!batch
+    const target = dialog.current?.querySelector<HTMLElement>(batch ? '.lx-batch-body' : '.lx-batch-entry:not(:disabled)')
+      ?? dialog.current?.querySelector<HTMLElement>('.source-login-title .btn')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [batch, dialog])
   return (
     <div className="backdrop" onClick={event => {
       event.stopPropagation()
@@ -43,19 +56,27 @@ export function SourceConfigDialog({ s, en, close }: Props & { close: () => void
           document.querySelector('.popup-menu,dialog:modal')) return
       event.stopPropagation()
       event.preventDefault()
-      close()
+      if (batch) manage(undefined)
+      else close()
     }}>
-      <section className="dialog source-config-dialog" ref={dialog} tabIndex={-1}
+      <section className="dialog source-config-dialog" data-batch={!!batch} ref={dialog} tabIndex={-1}
         role="dialog" aria-modal="true" aria-labelledby="source-config-title">
         <div className="source-login-title">
-          <h2 id="source-config-title">{en ? 'Source configuration' : '音源配置'}</h2>
+          {batch && <button type="button" className="btn lx-batch-back"
+            {...iconHint(en ? 'Back to source configuration' : '返回音源配置')} onClick={() => manage(undefined)}>
+            <Icon name="back" />
+          </button>}
+          <h2 id="source-config-title">{batch
+            ? en ? 'Manage sources' : '批量管理音源'
+            : en ? 'Source configuration' : '音源配置'}</h2>
           <button type="button" className="btn" {...iconHint(en ? 'Close' : '关闭')} onClick={close}>
             <Icon name="close" />
           </button>
         </div>
-        <ListViewport en={en} className="body">
-          <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
+        <ListViewport en={en} className="body" hidden={!!batch} enabled={!batch}>
+          <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} manage={manage} />
         </ListViewport>
+        {batch && <LxBatchManager sources={s.lxSources ?? []} en={en} initial={batch} />}
       </section>
     </div>
   )

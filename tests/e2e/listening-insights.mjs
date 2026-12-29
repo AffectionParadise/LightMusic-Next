@@ -122,6 +122,15 @@ try {
       (await b.webContents.capturePage()).toPNG().toString('base64')
     )
     writeFileSync(join(output, file + '.png'), Buffer.from(png, 'base64'))
+    // 用完整窗口检查布局，并按易读比例截取指南所需面板。
+    if (file === 'footprints' || file === 'matrix') {
+      const panel = file === 'footprints' ? el('.report-insights') : target
+      const { x, y, width, height } = await panel.boundingBox()
+      await w.screenshot({
+        path: join(output, file + '-panel.png'),
+        clip: { x: x - 12, y: y - 12, width: width + 24, height: height + 24 }
+      })
+    }
   }
   const range = async (end = '14') => {
     await el('[data-range=custom]').click()

@@ -6,8 +6,8 @@ import { FineTiming, LookupStatus, LyricRules, OrderEditor } from './PlayerChoic
 import { sourceName } from '../../../../shared/catalogue'
 import { lyricProviders } from '../../../../shared/playerChoices'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
-import { FoliaDisplayControls, foliaDisplayEntries } from './FoliaDisplayControls'
 import catalog from '../../../../shared/catalog.json'
+import { FoliaDisplayControls, foliaDisplayEntries } from './FoliaDisplayControls'
 import { ReadingEditor } from './SettingsParts'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
@@ -145,7 +145,9 @@ export function lyricSections(
           <Reveal>
             {p.foliaAnalysis && (
               <p className="folia-panel-guide" role="status">
-                {s.foliaScan?.status === 'missing'
+                {s.foliaScan?.timedOut
+                  ? cn('分析超时，已恢复基础动效。', 'Analysis timed out. Base effects restored.')
+                  : s.foliaScan?.status === 'missing'
                   ? cn(
                       '请先在智能混音中安装拍点、人声或分轨模型。',
                       'Install beat, vocal or stem models in AutoMix.'
@@ -257,7 +259,11 @@ export function lyricSections(
       title: cn('时间轴', 'Timing'),
       keywords: '偏移 时间轴 Timing',
       entries: [
-        { label: cn('歌词偏移', 'Lyric offset'), pref: 'offset', aliases: '毫秒 延时 精调 ms timing delay' }
+        {
+          label: cn('歌词偏移', 'Lyric offset'),
+          pref: 'offset',
+          aliases: '毫秒 延时 精调 ms timing delay'
+        }
       ],
       body: (
         <>

@@ -40,6 +40,7 @@ export { default as ignoreTrack } from '../../../../../resources/icon/action/ign
 export { default as importPause } from '../../../../../resources/icon/action/importPause.svg?inline'
 export { default as locatePlaying } from '../../../../../resources/icon/action/locatePlaying.svg?inline'
 export { default as logsPause } from '../../../../../resources/icon/action/logsPause.svg?inline'
+export { default as manageCloudPlaylist } from '../../../../../resources/icon/action/manageCloudPlaylist.svg?inline'
 export { default as managePlaylist } from '../../../../../resources/icon/action/managePlaylist.svg?inline'
 export { default as manageQueue } from '../../../../../resources/icon/action/manageQueue.svg?inline'
 export { default as matchRecording } from '../../../../../resources/icon/action/matchRecording.svg?inline'

@@ -1,14 +1,70 @@
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
-import type { IslandLayout, IslandState } from '../../../../shared/island'
+import type { IslandLayout, IslandLyricPatch, IslandState } from '../../../../shared/island'
+import { miniLimits } from '../../../../core/mini'
 import { brightness } from '../../../../core/palette'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { fontFamily } from '../../../../shared/fonts'
+import { compositionKey } from '../../../../shared/keys'
 import { Choice, PopupMenu } from '../../ui/Popups'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
+import { useRangeField } from '../../ui/RangeField'
 import { Hints } from '../../ui/Tooltip'
 import { useDialogSurface } from '../../ui/useDialogSurface'
-import { type T, send } from './useIslandMove'
+import { send, type T } from './useIslandMove'
 export { islandInputOwnsKey, useIslandMove } from './useIslandMove'
+
+const setLyrics = (patch: IslandLyricPatch) => send({ kind: 'lyrics', patch })
+const alignments = ['left', 'center', 'right'] as const
+
+function LyricControls({ p, cn, docked }: { p: IslandState['prefs']; cn: T; docked: boolean }) {
+  const alignment = cn('歌词文字对齐', 'Lyric text alignment')
+  const size = cn('歌词文字字号', 'Lyric text size')
+  const [min, max] = miniLimits.islandLyricSize
+  const { field, displayed } = useRangeField({
+    label: size,
+    min,
+    max,
+    value: p.islandLyricSize,
+    unit: ' px',
+    change: (islandLyricSize) => setLyrics({ islandLyricSize })
+  })
+  return (
+    <div
+      className="island-lyric-controls"
+      onKeyDownCapture={(event) => {
+        if (compositionKey(event.nativeEvent)) event.stopPropagation()
+      }}
+    >
+      <div data-menu-control="">
+        <div className="menu-heading">
+          <strong>{alignment}</strong>
+          {!docked && <small>{cn('贴靠后生效', 'When docked')}</small>}
+        </div>
+        <Segments
+          label={alignment}
+          items={[cn('左对齐', 'Left'), cn('居中', 'Center'), cn('右对齐', 'Right')]}
+          keys={[...alignments]}
+          value={alignments.findIndex((a) => a === p.islandLyricAlign)}
+          change={(index) => setLyrics({ islandLyricAlign: alignments[index] })}
+        />
+      </div>
+      <Choice
+        icon="islandLyricBackground"
+        toggle
+        active={p.islandLyricBackground}
+        click={() => setLyrics({ islandLyricBackground: !p.islandLyricBackground })}
+      >
+        {cn('显示歌词背景', 'Show lyric background')}
+      </Choice>
+      <label className="island-lyric-size" data-menu-control="">
+        <span>{size}</span>
+        <output>{displayed} px</output>
+        {field}
+      </label>
+    </div>
+  )
+}
 
 const below = { x: 0, y: 0 }
 const above = { x: 0, y: window.innerHeight + 6 }
@@ -50,6 +106,8 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
   const light = brightness(colors.base) > brightness(colors.fg)
   return (
     <main
+      data-card-material={p.cardMaterial}
+      data-card-tint={p.cardTint}
       data-above={l.menuAbove || undefined}
       className={
         'island-menu-host corners-' + p.corners + (light ? ' light' : ' dark') + (reduce ? ' reduce still-overlays' : '')
@@ -67,7 +125,7 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
       {mounted && (
         <PopupMenu
           anchor={l.menuAbove ? above : below}
-          label={cn('窗口位置', 'Window position')}
+          label={l.windows ? cn('窗口位置与歌词', 'Window position and lyrics') : cn('窗口位置', 'Window position')}
           close={() => send({ kind: 'dismiss' })}
           cls="island-position-menu tool-panel"
           initialFocus={l.menuPointer ? 'pointer' : 'first'}
@@ -138,6 +196,21 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
               ))}
             </div>
           </div>
+          {l.windows && (
+            <>
+              <Choice
+                icon="islandLyrics"
+                toggle
+                active={p.islandLyricOnly}
+                click={() => setLyrics({ islandLyricOnly: !p.islandLyricOnly })}
+              >
+                {cn('任务栏仅显示歌词', 'Lyrics only in taskbar')}
+              </Choice>
+              <Reveal className="island-lyric-reveal">
+                {p.islandLyricOnly && <LyricControls p={p} cn={cn} docked={l.docked} />}
+              </Reveal>
+            </>
+          )}
           {l.multi &&
             l.displays.map((d, index) => (
               <Choice

@@ -12,8 +12,10 @@ import { channels, firstParty } from '../../../../shared/sources'
 import { ScoreLibrary } from './ScoreLibrary'
 import { Comments, type OpenAuthor } from '../comments/Comments'
 import { Choice, useDialogFocus } from '../../ui/Popups'
+import { EmptyState } from '../../ui/EmptyState'
 import { useItemMenu } from '../../ui/useItemMenu'
 import '../player/tools.css'
+import { SearchX } from 'lucide-react'
 
 type Props = {
   scoreInstrument?: number
@@ -191,7 +193,12 @@ function Browser({ track, en, tool, close, send }: Props) {
               </button>
             ))
           ) : (
-            <p>{cn('没有匹配的视频', 'No videos found')}</p>
+            <EmptyState
+              compact
+              icon={SearchX}
+              title={cn('没有匹配的视频', 'No videos found')}
+              description={cn('可以换一个关键词或切换音源后重试。', 'Try another search phrase or source.')}
+            />
           )}
           {!loading && !failed && (hasMore && number < 500 ? (
             <LazyTail key={number} en={en} load={moreVideos} />

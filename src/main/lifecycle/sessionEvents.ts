@@ -41,6 +41,8 @@ export function createSessionEvents() {
       s.nativeOutput = process.platform === 'win32'
       s.softwareGraphics =
         app.commandLine.hasSwitch('disable-gpu') ||
+        // ANGLE 的软件后端也可能报告合成已启用，不能按独显的画布开销调度。
+        ['use-angle', 'use-gl'].some(key => app.commandLine.getSwitchValue(key).startsWith('swiftshader')) ||
         !app.isHardwareAccelerationEnabled() ||
         /disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
       if (!s.nativeOutput) s.prefs.output = 'browser'

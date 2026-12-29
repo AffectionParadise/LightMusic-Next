@@ -21,6 +21,12 @@ export function observeAmbient() {
     read.call(this, bins)
     if (this.fftSize === 1024 || !capture) return
     lastRead = performance.now()
+    const tick = document.timeline.currentTime
+    if (tick !== null && capture.lastTick === tick && capture.lastNode === this) capture.duplicates++
+    capture.lastNode = this
+    capture.lastTick = tick
+    capture.sampleRate = this.context.sampleRate
+    capture.fftSize = this.fftSize
     // 过滤静音区和首尾的空数据，不把静止帧计为漏绘。
     lastSignal = bins.some(v => v > 30)
     capture.reads++
@@ -53,7 +59,8 @@ export function observeAmbient() {
     if (!capture || this.canvas.dataset.scene !== 'player') return
     const series = this.canvas.parentElement?.matches('main') ? capture.page : capture.preview
     const f = { at: performance.now(), zoom: (x - 1) * 100, light: 0,
-      read: lastRead, signal: lastSignal, fps: Number(this.canvas.dataset.linkFps) }
+      read: lastRead, signal: lastSignal, fps: Number(this.canvas.dataset.linkFps),
+      enhanced: this.canvas.hasAttribute('data-link-beat') }
     rows.set(this, f)
     series.push(f)
   }
@@ -70,11 +77,11 @@ export function observeAmbient() {
       delay = ms
       lastRead = lastSignal = undefined
       capture = { start: performance.now(), initial: player()?.currentTime, page: [], preview: [],
-        events: [], nodes: new Set(), reads: 0, inFlight: 0 }
+        events: [], nodes: new Set(), reads: 0, duplicates: 0, inFlight: 0 }
     },
     finish() {
       delay = 0
-      const result = { ...capture, end: performance.now(), nodes: capture.nodes.size }
+      const result = { ...capture, end: performance.now(), nodes: capture.nodes.size, lastNode: undefined }
       capture = undefined
       return result
     }
@@ -104,7 +111,10 @@ export function summarize(trace) {
     })
     return {
       count: rows.length, fps: round(rows.length * 1000 / (trace.end - trace.start)),
-      lag95: quantile(lag, 0.95), gap95: quantile(gaps, 0.95), maxGap: quantile(gaps, 1),
+      enhanced: rows.filter(f => f.enhanced).length,
+      firstEnhanced: round(rows.find(f => f.enhanced)?.at - trace.start),
+      firstSignalLag: round(rows.find(f => f.signal)?.at - trace.firstSignal),
+      lag95: quantile(lag, 0.95), gap50: quantile(gaps, 0.5), gap95: quantile(gaps, 0.95), maxGap: quantile(gaps, 1),
       long50: gaps.filter(n => n > 50).length, long100: gaps.filter(n => n > 100).length,
       zoomStep: quantile(steps, 1), lightStep: quantile(changes, 1), blanks, tiers, response
     }
@@ -123,6 +133,7 @@ export function summarize(trace) {
   }
   return {
     elapsed: round(trace.end - trace.start), reads: trace.reads, nodes: trace.nodes,
+    sampleRate: trace.sampleRate, fftSize: trace.fftSize, duplicates: trace.duplicates,
     workers: trace.events.filter(e => e.kind === 'worker').length, inFlight: trace.inFlight,
     sync95: quantile(sync, 0.95), zoomDiff95: quantile(diff, 0.95), page, preview,
     events: trace.events.filter(e => e.kind !== 'worker').map(e => [e.kind, round(e.at - trace.start), round(e.value)])

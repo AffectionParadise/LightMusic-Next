@@ -1,42 +1,35 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { recall, remember as saveView } from '../../ui/browseMemory'
-import { largeCover, tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
-import { TileButton } from './TileButton'
 import { listPrimary } from '../../ui/listKeys'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ResourceActions } from './ResourceActions'
+import { Layer } from '../../ui/Popups'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BiliPanel } from './BiliPanel'
 import { useChartPreview } from './ChartLeaders'
-import { localizedCount } from '../../../../shared/playCount'
 import { QqPanel } from './QqPanel'
 import { QiPanel } from './QiPanel'
 import { Gallery } from './Gallery'
 import { XmPanel } from './XmPanel'
 import { sourceSectionOwner } from '../../../../shared/sourceSections'
 import { localVideoFeed, isRecommendation } from '../../../../shared/recommendations'
-import { Icon } from '../../ui/Controls'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, SearchX, UserRoundX } from 'lucide-react'
+import { SearchX, UserRoundX } from 'lucide-react'
 import type { Entity, Track } from '../../../../shared/model'
 import { currentEntity } from '../../../../shared/profiles'
 import { installedSources, sourceManifest } from '../../../../shared/sources'
-import { directoryKind } from '../../../../shared/directoryDownload'
 import { supports, sourceName, sourcesFor } from '../../../../shared/catalogue'
 import { active as activeTrack, entityKey } from '../../../../shared/model'
 import { KugouPanel } from './KugouPanel'
 import type { CommentTarget } from '../../../../shared/comments'
 import { Comments } from '../comments/Comments'
-import { DownloadAll } from '../tracks/DownloadAll'
-import { Choice, Layer } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
-import { Btn } from '../../ui/Btn'
 import { EmptyState } from '../../ui/EmptyState'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { FavoriteMark, FavoritePinChoice } from '../library/Favorites'
 import { resourceKey, trackKey } from '../../../../core/favorites'
 import { artistSection, externalTile, type DiscoverProps, type StationProps } from './catalogueResult'
+import { DiscoverTiles } from './DiscoverTiles'
 import { CatalogueHeader } from './CatalogueHeader'
 import { CatalogueSongs } from './CatalogueSongs'
 import { useCatalogueToolbar } from './useCatalogueToolbar'
@@ -375,154 +368,29 @@ function Station(props: StationProps) {
             ))}
           </div>
         )}
-        <div className={'tiles' + (collectionGrid ? ' collection-grid' : '') + (feature ? ' featured-grid' : '')}>
-          {result?.kind !== 'qqCreditsId' && result?.kind !== 'qqMomentsId' && result?.notes?.filter(matches).map((tag) => (
-            <button
-              className="pill"
-              key={tag}
-              onClick={() => void load('byTag', tag, 1, tag, result.kind === 'byTag' ? 'replace' : true, result.source)}
-            >
-              {tag}
-            </button>
-          ))}
-          {cards.map((t, index) => {
-            const key = entityKey(t)
-            const hero = feature && index < 3
-            // 聚合榜单同一行可含不同音源。
-            const top = hero && t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
-            const previewLabel = cn('查看榜单前三名', 'View top 3')
-            const art = t.image || result?.kind === 'saved' ? 'light://art/tile-' + key : undefined
-            const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
-            const number = (n: number) => localizedCount(n, en)
-            const external = externalTile(t)
-            const playAll = !external && directoryKind(t) ? () => send({ type: 'playDirectory', key }) : undefined
-            const medium = t.kind === 'radio' && t.source === 'DB'
-              ? t.id.startsWith('book_') ? cn('图书', 'Book')
-                : t.id.startsWith('game_') ? cn('游戏', 'Game') : cn('电影', 'Movie')
-              : ''
-            const subtitle = [
-              medium,
-              (saved || source === 'ALL' || t.source !== source || !t.by || t.kind === 'user' || t.kind === 'artist') && sourceName(t.source),
-              t.catalogueMatch && cn('目录匹配', 'Catalogue match'),
-              t.suggestion && cn('搜索建议', 'Suggestion'),
-              t.trackCount != null && (t.kind === 'radio' || result?.kind === 'qqShowSearch'
-                ? cn(number(t.trackCount) + ' 集', number(t.trackCount) + ' episodes')
-                : cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks')),
-              t.albumCount != null && cn(number(t.albumCount) + ' 张专辑', number(t.albumCount) + ' albums'),
-              t.mvCount != null && cn(number(t.mvCount) + ' 支 MV', number(t.mvCount) + ' videos'),
-              t.published,
-              t.userStats?.fans != null &&
-                cn(number(t.userStats.fans) + ' 粉丝', number(t.userStats.fans) + ' followers'),
-              t.userStats?.works != null &&
-                (t.source === 'QQ'
-                  ? cn(number(t.userStats.works) + ' 个歌单', number(t.userStats.works) + ' playlists')
-                  : cn(number(t.userStats.works) + ' 作品', number(t.userStats.works) + ' works')),
-              t.by
-            ]
-              .filter(Boolean)
-              .join(' · ')
-            return (
-              <Fragment key={entityKey(t)}>
-                {feature && index === 3 && (
-                  <h2 className="other-charts">
-                    <Icon name="moreCharts" size={17} />
-                    {featureRank ? cn('更多榜单', 'More charts') : cn('更多推荐', 'More recommendations')}
-                  </h2>
-                )}
-                <div
-                  {...tileMenu.bind(key)}
-                  className={'tile' + (hero ? ' chart-feature' : '')}
-                  data-result-id={key}
-                  data-favorite-key={savedKey(t)}
-                  data-favorite-kind={result?.kind === 'saved' ? t.kind : undefined}
-                >
-                  <TileButton
-                    en={en}
-                    imageKey={key}
-                    entityKind={t.kind}
-                    cover={url}
-                    open={(origin) => openTile(t, origin)}
-                    play={playAll}
-                    title={<>{favoriteMark(t)}{t.name}</>}
-                    subtitle={subtitle}
-                    plays={!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false
-                      ? detailCounts.current.get(key) ?? t.plays : undefined}
-                    hint={
-                      t.userStats || t.trackCount != null || t.description || t.published
-                        ? [
-                            t.name,
-                            subtitle,
-                            t.description,
-                            t.userStats?.following != null &&
-                              cn('关注 ' + t.userStats.following, 'Following ' + t.userStats.following),
-                            t.userStats?.gender === 'male'
-                              ? cn('男', 'Male')
-                              : t.userStats?.gender === 'female'
-                                ? cn('女', 'Female')
-                                : undefined
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        : [t.name, subtitle].filter(Boolean).join(' · ')
-                    }
-                    before={hero && (
-                      <span
-                        className="chart-wash"
-                        aria-hidden
-                        style={{ backgroundImage: 'url(' + JSON.stringify(url) + ')' }}
-                      />
-                    )}
-                    overlay={result?.ended && external && (
-                      <span className="lookup-external" data-tip={cn('在来源网站打开', 'Open source website')}>
-                        <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
-                      </span>
-                    )}
-                    after={hero && !top && <ArrowUpRight size={18} aria-hidden />}
-                  />
-                  {top && (
-                    <button className="pill chart-preview-link" type="button" aria-haspopup="dialog"
-                      aria-label={previewLabel + ' · ' + t.name} data-tip={previewLabel}
-                      onClick={() => leaders.show(t)}>
-                      <Icon name="chartLeaders" size={16} />
-                      {cn('前三名', 'Top 3')}
-                    </button>
-                  )}
-                  {tileMenu.render(key, t.name, (row) => (
-                    <>
-                      {top && <Choice icon="chartLeaders" click={() => leaders.show(t)}>{previewLabel}</Choice>}
-                      {playAll && (
-                        <Choice icon="play" click={playAll}>
-                          {cn('播放全部歌曲', 'Play all songs')}
-                        </Choice>
-                      )}
-                      {resourceActions(t)}
-                      <DownloadAll item={t} en={en} send={send} />
-                      <Choice icon={external ? 'external' : 'open'} click={() => openTile(t, row)}>
-                        {external ? cn('打开来源网页', 'Open source page') : cn('查看详情', 'View details')}
-                      </Choice>
-                      <hr />
-                      <Choice icon={favorite(t) ? 'selectionUnlike' : 'favorite'}
-                        click={() => send({ type: 'favorite', key })}>
-                        {favorite(t) ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
-                      </Choice>
-                    </>
-                  ))}
-                  <button className="btn resource-more" {...tileMenu.trigger(key)}
-                    aria-label={cn('更多操作', 'More actions')} data-tip={cn('更多操作', 'More actions')}>
-                    <Icon name="entityActions" />
-                  </button>
-                  <Btn
-                    pressed={favorite(t)}
-                    title={favorite(t)?cn('取消收藏','Remove favorite'):cn('收藏资源', 'Favorite')}
-                    click={() => send({ type: 'favorite', key: entityKey(t) })}
-                  >
-                    <Icon name={favorite(t) ? 'favorited' : 'favorite'} />
-                  </Btn>
-                </div>
-              </Fragment>
-            )
-          })}
-        </div>
+        {result && (
+          <DiscoverTiles
+            s={s}
+            send={send}
+            en={en}
+            source={source}
+            result={result}
+            cards={cards}
+            feature={feature}
+            featureRank={featureRank}
+            collectionGrid={collectionGrid}
+            menu={tileMenu}
+            detailCounts={detailCounts}
+            matches={matches}
+            loadTag={(tag) => void load('byTag', tag, 1, tag, result.kind === 'byTag' ? 'replace' : true, result.source)}
+            favorite={favorite}
+            savedKey={(item) => savedKey(item)}
+            favoriteMark={(item) => favoriteMark(item)}
+            resourceActions={(item) => resourceActions(item)}
+            openTile={openTile}
+            showLeaders={leaders.show}
+          />
+        )}
         {!!result && !openingId &&
           !loading &&
           !msg && !result.failed?.length &&

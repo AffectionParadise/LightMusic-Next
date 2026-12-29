@@ -5,7 +5,11 @@ import type { Loaded } from './pages'
 import type { Page } from './useAccountPaging'
 import { useAccountFocus, type AccountLocation } from './useAccountFocus'
 
-export type AccountAnchor = { top: number; focus?: string }
+export type AccountAnchor = {
+  top: number
+  focus?: string
+  more?: boolean
+}
 
 type Options = AccountLocation & {
   section: Section
@@ -17,10 +21,11 @@ type Options = AccountLocation & {
   detail?: PersonalItem
   recording?: PersonalItem
   revision: number
+  resolvedDiscussion?: object
 }
 
 export function useAccountNavigation(options: Options) {
-  const { busy, message, covered, section, route, data, covers, plan, detail, recording, revision } = options
+  const { busy, message, covered, section, route, data, covers, plan, detail, recording, revision, resolvedDiscussion } = options
   const focus = useAccountFocus(options, section, route)
   const { view, returnTo, heading, backButton } = focus
   const anchor = useRef<AccountAnchor>(undefined)
@@ -48,7 +53,7 @@ export function useAccountNavigation(options: Options) {
     }
     const target = previous?.isConnected ? previous : backButton()
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
-  }, [busy, revision, message, plan, covered])
+  }, [busy, revision, message, resolvedDiscussion, plan, covered])
   useLayoutEffect(() => {
     const mark = anchor.current,
       el = view.current
@@ -59,7 +64,9 @@ export function useAccountNavigation(options: Options) {
       const row = Array.from(el.querySelectorAll<HTMLElement>('[data-item]')).find(
         (row) => row.dataset.item === mark.focus
       )
+      const trigger = mark.more ? row?.querySelector<HTMLButtonElement>('.resource-more:enabled') : null
       const target =
+        trigger ??
         row?.querySelector<HTMLButtonElement>('.account-video-title:enabled') ??
         (row?.matches('.tile') ? row.querySelector('button') : row)
       target?.focus({ preventScroll: true })
@@ -77,6 +84,7 @@ export function useAccountNavigation(options: Options) {
   }, [recording])
   function saveFocus(q: AccountRequest, append: boolean) {
     const focused = document.activeElement
+    const openingComments = q.op === 'link' && q.target === 'comments'
     if (!append) {
       toolbarFocus.current = undefined
       if (q.op === 'feed' && 'variant' in q) toolbarFocus.current = 'variant'
@@ -89,7 +97,8 @@ export function useAccountNavigation(options: Options) {
     if (
       !append &&
       focused instanceof HTMLElement &&
-      (focused.matches('.account-item.video-card button') ||
+      (openingComments ||
+        focused.matches('.account-item.video-card button') ||
         heading.current?.parentElement?.contains(focused))
     )
       returnTo.current = focused

@@ -9,10 +9,9 @@
   padding: 15px;
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
-  background: color-mix(in srgb, var(--panel) 34%, transparent);
+  background: var(--card-surface);
 }
 .transfer-share {
-  background: linear-gradient(118deg, color-mix(in srgb, var(--accent) 11%, transparent), var(--hover));
   margin-bottom: 10px;
 }
 .transfer-head,

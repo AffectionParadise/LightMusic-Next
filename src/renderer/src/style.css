@@ -26,16 +26,16 @@ header .window-controls {
   align-items: center;
   gap: inherit;
 }
-header[data-controls="left"] .window-controls {
+header[data-controls='left'] .window-controls {
   margin-inline-end: 12px;
 }
-header[data-controls="native"] {
+header[data-controls='native'] {
   padding-left: 94px;
 }
-main[data-immersive] header[data-controls="left"] .collapse {
+main[data-immersive] header[data-controls='left'] .collapse {
   --collapse-inset: 141px;
 }
-main[data-immersive] header[data-controls="native"] .collapse {
+main[data-immersive] header[data-controls='native'] .collapse {
   --collapse-inset: 88px;
 }
 @media (max-width: 740px) {

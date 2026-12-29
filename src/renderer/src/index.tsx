@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import './style.css'
 import './ui/widgets.css'
 import './ui/dialogSurface.css'
+import './ui/cardMaterial.css'
 import './ui/components.css'
 import './ui/disclosure.css'
 import './ui/forms.css'
@@ -18,6 +19,8 @@ import './features/settings/settings.css'
 import './ui/buttonMotion.css'
 import './ui/compactLayout.css'
 import './ui/surfaceMotion.css'
+import './ui/emptyState.css'
+import './ui/entityCover.css'
 async function surface(role: string): Promise<() => ReactNode> {
   switch (role) {
     case '#wallpaper':

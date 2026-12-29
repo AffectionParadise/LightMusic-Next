@@ -33,7 +33,9 @@
   margin: 0 6px 12px;
   padding: 9px 12px;
   border-radius: 14px;
-  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 11%, transparent), var(--hover));
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   font-variant-numeric: tabular-nums;
 }
 .dl-meter {

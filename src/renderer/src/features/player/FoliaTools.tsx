@@ -21,7 +21,7 @@ type Props = {
   change: (enabled: boolean) => void
 }
 
-// 弹窗允许音量编辑器和现有菜单保留键盘行为，其他面板在同一层替换本面板。
+// 子窗口关闭后返回原播放选项，音量编辑器和菜单保留自己的键盘行为。
 export function FoliaTools({ mode, title, en, open, song, audio, playback, lyrics, segmentation, theme, autoHide, change }: Props) {
   const current = catalog.styles.find(style => style.id === mode)
   const name = (en ? current?.en : current?.zh) || mode

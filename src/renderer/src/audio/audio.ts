@@ -79,9 +79,6 @@ export function attachAudio(notify: (c: Clock) => void) {
     isVideo = false,
     desired = 0
   let waitingOutput = false
-  const releaseSpectrum = attachSpectrum(analysis, (token) =>
-    token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
-  )
   const output = outputRoute(api, ctx, fade, dsp.ready, () => playing ? pcmSession : undefined)
   const report = (event: 'failed' | 'started' | 'ended', msg?: string) => {
     engine.record(event)
@@ -117,6 +114,12 @@ export function attachAudio(notify: (c: Clock) => void) {
   let nativeOutput = false
   const graphDelay = () => firLag + engine.lookahead
   const detachTiming = attachOutputTiming(ctx, graphDelay, () => nativeOutput, mixer.output)
+  const mediaTime = () => Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : graphDelay() * media.playbackRate))
+  const releaseSpectrum = attachSpectrum(
+    analysis,
+    token => token === session && playing && !media.paused && !media.seeking && media.readyState >= 2,
+    () => queuedSeek || engine.waiting || waitingOutput || media.readyState < 3 ? undefined : mediaTime()
+  )
   function tick() {
     if (!id || excerpt || media.readyState < 1 || queuedSeek) return
     if(wrapLoop())return
@@ -127,7 +130,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const { bins, peak } = graph.sample((media.paused && performance.now() - last > 330) || media.seeking)
     const c = {
       session,
-      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : graphDelay() * media.playbackRate)),
+      time: mediaTime(),
       duration: !live && Number.isFinite(media.duration) ? media.duration : 0,
       live: live || liveStream(media),
       buffering: engine.waiting || media.readyState < 2,

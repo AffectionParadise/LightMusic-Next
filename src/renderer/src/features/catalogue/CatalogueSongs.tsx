@@ -2,6 +2,7 @@ import { selectedTextIn } from '../../ui/textSelection'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, pickRows, rowDestination } from '../../ui/listKeys'
 import { blockedShortcut } from '../../../../shared/keys'
+import { LocalTrackActions } from './ResourceActions'
 import { chartRanks, leaderRank } from '../../../../shared/chartLeaders'
 import { VideoPoster } from './VideoPoster'
 import { supportsSheets } from '../../../../shared/sheets'
@@ -13,7 +14,7 @@ import { mediaTitle } from '../tracks/mediaTitle'
 import { supports, sourceName } from '../../../../shared/catalogue'
 import { SelectionDownloads } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
-import { Choice, PopupMenu, Submenu } from '../../ui/Popups'
+import { Choice, PopupMenu } from '../../ui/Popups'
 import { menuTrigger } from '../../ui/useItemMenu'
 import { Btn } from '../../ui/Btn'
 import type { StationProps } from './catalogueResult'
@@ -85,23 +86,7 @@ export function CatalogueSongs({ s, send, en, open, session, favoriteMark, resou
               </Choice>
             </>
           )}
-          <Choice icon={batch.length > 1 ? allLiked ? 'selectionUnlike' : 'selectionLike' : allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
-            {cn('切换收藏', 'Toggle favorite')}
-          </Choice>
-          {s.lists.length > 2 && (
-            <Submenu icon="addToPlaylist" label={cn('添加到歌单', 'Add to playlist')}>
-              {s.lists.slice(2).map((list) => (
-                <button
-                  role="menuitem"
-                  key={list.id}
-                  onClick={() => send({ type: 'addTo', ids: batch, list: list.id })}
-                >
-                  <Icon name="playlistAdd" />
-                  <span>{list.title}</span>
-                </button>
-              ))}
-            </Submenu>
-          )}
+          <LocalTrackActions lists={s.lists} ids={batch} liked={allLiked} send={send} en={en} />
           <hr />
           {batch.length === 1 ? (
             <><button role="menuitem" onClick={invert}>

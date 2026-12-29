@@ -22,6 +22,14 @@ dialog.year-story {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
+.year-story[data-page='0'],
+.year-story[data-page='5'] {
+  --tone: #f4e8c9;
+  --hot: #ffad84;
+}
+.year-story[data-page='0'] .story-wash::before {
+  opacity: 0;
+}
 .year-story[data-page='1'] {
   --tone: #ffd3c3;
   --hot: #ffb969;
@@ -43,7 +51,9 @@ dialog.year-story {
   inset: 0;
   z-index: -2;
   overflow: hidden;
-  background: linear-gradient(148deg, #0d1924cf, #0c1c2cc4 54%, #071423dc);
+  background:
+    url('../../ui/paperGrain.svg') 0 0 / 128px 128px,
+    linear-gradient(112deg, #14252e 30%, #29484c);
 }
 .story-wash::before,
 .story-wash::after {

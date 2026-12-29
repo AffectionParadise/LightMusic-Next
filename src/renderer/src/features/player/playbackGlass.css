@@ -9,7 +9,7 @@
   border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
   border-radius: inherit;
   background:
-    linear-gradient(168deg, #ffffff13, transparent 55%),
+    var(--frost-film),
     color-mix(in srgb, var(--base) var(--bar-tint), transparent);
   backdrop-filter: blur(30px) saturate(165%);
   box-shadow:
@@ -19,7 +19,7 @@
 }
 .light .bar-surface {
   background:
-    linear-gradient(160deg, #ffffff60, #ffffff0c),
+    var(--frost-film),
     color-mix(in srgb, var(--base) calc(61% + var(--bar-strength, 0%)), transparent);
   box-shadow:
     0 8px 30px #1326541c,
@@ -50,13 +50,13 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 }
 .bar-surface[data-finish='liquid'] {
   --bar-tint: calc(31% + var(--bar-strength, 0%));
-  --glass-range: saturate(148%) contrast(80%) brightness(82%);
+  --glass-range: var(--liquid-range);
   --glass-shade: #01041736;
   --glass-reflex: #ffffff21;
   --glass-depth: #02091c18;
   border: none;
   background:
-    linear-gradient(177deg, #ffffff13, transparent 44%, #ffffff04 80%, #ffffff0b),
+    var(--liquid-film),
     color-mix(in srgb, var(--base) var(--bar-tint), transparent);
   backdrop-filter: blur(12px) var(--glass-range);
   box-shadow:
@@ -69,7 +69,6 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
 }
 .light .bar-surface[data-finish='liquid'] {
   --bar-tint: calc(46% + var(--bar-strength, 0%));
-  --glass-range: saturate(155%) contrast(70%) brightness(119%);
   --glass-shade: #15214623;
   --glass-reflex: #ffffff63;
   --glass-depth: #1b2a4411;
@@ -324,10 +323,8 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
   }
 }
 .bar-surface[data-finish='aurora'] {
-  --haze: oklch(from var(--accent) l c calc(h + 78));
   background:
-    radial-gradient(80% 190% at 2% -20%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 74%),
-    radial-gradient(65% 200% at 96% 140%, color-mix(in srgb, var(--haze) 33%, transparent), transparent 80%),
+    var(--aurora-film),
     color-mix(in srgb, var(--base) calc(76% + var(--bar-strength, 0%)), transparent);
   border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   backdrop-filter: blur(22px);

@@ -3,7 +3,7 @@ import { recall, useRecord } from '../../ui/browseMemory'
 import { Check as ActionCheck } from 'lucide-react'
 import { useLocalSettings } from './LocalLibrarySettings'
 import type { Theme } from '../../../../core/theme'
-import { useState, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { connectionSections } from './Connections'
 import { desktopSections } from './DesktopSettings'
 import { graphicsSections } from './GraphicsSettings'
@@ -24,6 +24,7 @@ import { About } from './Appearance'
 import { SettingsPanel, settingsPages, type SettingsTab, type SectionRequest } from './SettingsPanel'
 import { SegmentSetting } from '../../ui/Controls'
 import type { Shared } from '../../lib/appContract'
+import type { RefObject } from 'react'
 
 import { useConnections } from './useConnections'
 import { settingControls } from './SettingControls'
@@ -46,6 +47,7 @@ export function SettingsDialog({
   bins,
   time,
   panel,
+  dialog,
   spectrumTitle,
   close
 }: Shared & {
@@ -53,7 +55,7 @@ export function SettingsDialog({
   bins: number[]
   time: number
   panel: string
-
+  dialog: RefObject<HTMLElement | null>
   spectrumTitle: string
   close: () => void
 }) {
@@ -80,6 +82,14 @@ export function SettingsDialog({
     const prior = recall('settings', 'settings.tab')
     return !id && prior && Object.hasOwn(settingsPages, prior) ? (prior as SettingsTab) : 'appearance'
   })
+  useEffect(() => {
+    if (linkedTab !== 'connections' || pref !== 'foliaAi') return
+    const frame = requestAnimationFrame(() => {
+      const target = dialog.current?.querySelector<HTMLElement>('[data-pref="foliaAi"] .folia-ai-heading')
+      if (target && !target.closest('[inert]')) target.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [linkedTab, pref, dialog])
   function linkTo(page: SettingsTab, target: SectionRequest = { index: 0 }) {
     sectionRequest.current = target
     changeTab(page)

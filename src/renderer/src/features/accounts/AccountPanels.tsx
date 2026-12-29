@@ -238,11 +238,15 @@ export function AccountMessage({
         ? 'Unable to load this section'
         : '暂时无法加载'
   return (
-    <section className="account-state" role="status">
-      <Glyph size={28} aria-hidden />
-      <strong>{title}</strong>
-      <small>{message}</small>
-      {children}
+    <section className="empty-state account-state" role="status">
+      <div className="empty-state-card">
+        <div className="empty-state-icon" aria-hidden="true">
+          <Glyph size={30} strokeWidth={1.55} />
+        </div>
+        <h2>{title}</h2>
+        {message && <p>{message}</p>}
+        {children && <div className="empty-state-actions">{children}</div>}
+      </div>
     </section>
   )
 }

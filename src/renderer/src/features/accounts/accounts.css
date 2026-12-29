@@ -8,7 +8,8 @@
   border-radius: var(--card-radius);
   padding: 18px 20px;
   box-shadow: var(--card-shadow);
-  background: var(--account-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -140,7 +141,7 @@
 }
 :where(.account-items[data-feed='counts']) .account-entry {
   padding: 14px 16px;
-  background: var(--account-fill);
+  background: var(--card-surface);
   border: 1px solid var(--account-outline);
 }
 .account-items[data-feed='counts'] .account-entry::before {

@@ -88,6 +88,8 @@ export function createPlayerTray({
       desktop: s.desktop,
       corners: p.corners,
       uiFont: p.uiFont,
+      cardMaterial: p.cardMaterial,
+      cardTint: p.cardTint,
       locked: p.lock,
       miniLocked: s.mini && !!tray && !tray.isDestroyed() && p.miniClickThrough,
       mainClickThrough: s.mainClickThrough,

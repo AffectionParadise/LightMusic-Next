@@ -1,9 +1,10 @@
 import { Icon } from '../../ui/Controls'
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { ResourceButton } from '../../ui/ResourceTools'
+import { EmptyState } from '../../ui/EmptyState'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Scan, RotateCw, RotateCcw, ChevronLeft, ChevronRight, ZoomOut, ZoomIn } from 'lucide-react'
+import { Scan, RotateCw, RotateCcw, ChevronLeft, ChevronRight, ZoomOut, ZoomIn, SearchX } from 'lucide-react'
 import type { GalleryPhoto } from '../../../../shared/model'
 import './gallery.css'
 
@@ -22,7 +23,15 @@ export function Gallery({
   const visible = photos.filter((t) =>
     (name + ' ' + t.title).toLowerCase().includes(filter.trim().toLowerCase())
   )
-  if (!visible.length) return <p>{en ? 'No matching pictures' : '没有匹配的图片'}</p>
+  if (!visible.length)
+    return (
+      <EmptyState
+        compact
+        icon={SearchX}
+        title={en ? 'No matching pictures' : '没有匹配的图片'}
+        description={en ? 'Clear the filter to view all available pictures.' : '清除筛选后即可查看全部可用图片。'}
+      />
+    )
   return (
     <>
       <div className="photo-grid">

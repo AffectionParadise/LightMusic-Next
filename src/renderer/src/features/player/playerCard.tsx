@@ -65,10 +65,10 @@ export function playerCard({
           : visitCredit}
       />
     ) : null
-  const info = () => {
+  const info = (interactive = false) => {
     const byline = t ? credits : cn('选择一首歌曲', 'Select a track')
     return (
-      <div className="song">
+      <div className="song" id={interactive && sidebar ? 'mix-track' : undefined}>
         <strong ref={songHint}>{t?.title || 'LightMusic'}</strong>
         {role === 'mini' ? <MiniByline s={s}>{byline}</MiniByline> : <span>{byline}</span>}
       </div>
@@ -148,7 +148,7 @@ export function playerCard({
   )
   const dockCard = (
     <div className="dock-card">
-      <div className="openSong">
+      <div className="openSong" id={animated ? 'folia-mix-track' : sidebar ? undefined : 'mix-track'}>
         <button
           className="open-cover"
           {...iconHint(full ? cn('收起播放页', 'Collapse player') : cn('打开播放页', 'Now playing'))}
@@ -160,13 +160,25 @@ export function playerCard({
         >
           {cover}
         </button>
-        {info()}
-        {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
-
+        {info(animated)}
+        {privateMode(s) && (
+          <button
+            className="history-private-badge"
+            aria-pressed="true"
+            aria-label={cn('退出隐私播放', 'Exit private playback')}
+            data-tip={cn('隐私播放中，点击退出', 'Private playback · click to exit')}
+            onClick={() => {
+              if (s.prefs.historyPrivate) set({ historyPrivate: false })
+              if (s.privateSession) send({ type: 'history', action: 'privacy', enabled: false })
+            }}
+          >
+            <Icon name="privateOn" />
+          </button>
+        )}
       </div>
-      {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
-        <TimerBadge plan={s.tools} en={en} open={() => open('sleepTimer')} />}
-
+      {s.tools && (s.tools.sleepId || s.tools.sleepResult) && (
+        <TimerBadge plan={s.tools} en={en} open={() => open('sleepTimer')} />
+      )}
       {!sidebar && !picking && trackActions}
     </div>
   )

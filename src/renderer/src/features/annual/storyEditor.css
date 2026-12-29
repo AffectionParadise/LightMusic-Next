@@ -49,7 +49,10 @@
   min-width: 54px;
 }
 .story-styles [data-print='vinyl'] i {
-  background: radial-gradient(circle, #fda767 0 12%, #10212b 13% 38%, #307576 39%, #123839);
+  background:
+    linear-gradient(24deg, #132f39 29%, transparent 30%),
+    linear-gradient(transparent 58%, #327c80 59%),
+    radial-gradient(circle at 58% 50%, #ee5937 28%, transparent 29%), #f4e8c9;
 }
 .story-styles [data-print='paper'] i {
   background:

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { checkTextarea } from '../helpers/browser-ui.mjs'
 import { createServer } from 'node:http'
-import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, existsSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 function sampleWav(file) {
   const rate = 44100
-  const pcm = Buffer.alloc(rate * 2 * 12)
+  const pcm = Buffer.alloc(rate * 2 * 90)
   for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 30) * 2400), i * 2)
   const header = Buffer.alloc(44)
   header.write('RIFF')
@@ -30,15 +30,23 @@ function sampleWav(file) {
 const tempRoot = existsSync(tmpdir()) ? tmpdir() : resolve('.scratch')
 process.env.TEMP = tempRoot
 process.env.TMP = tempRoot
-const dir = mkdtempSync(join(tempRoot, 'lm-folia-ai-'))
+const fixture = mkdtempDisposableSync(join(tempRoot, 'lm-folia-ai-'))
+const dir = fixture.path
 const wav = join(dir, '夜色刚好.wav')
 sampleWav(wav)
 let calls = 0
+let cancelled = false
+let held = false
 const server = createServer(async (request, response) => {
   calls++
   if (request.method === 'GET' && request.url === '/v1/models') {
+    if (!held) {
+      held = true
+      response.once('close', () => { cancelled = true })
+      return
+    }
     response.writeHead(200, { 'content-type': 'application/json' })
-    response.end(JSON.stringify({ data: [{ id: 'mock-folia' }] }))
+    response.end(JSON.stringify({ data: [...Array.from({ length: 15 }, (_, i) => ({ id: 'item-' + i })), { id: 'mock-folia' }] }))
     return
   }
   assert.equal(request.method, 'POST')
@@ -109,7 +117,8 @@ try {
   await editor.getByRole('button',{name:'关闭工程'}).click()
   await strip.waitFor({state:'detached'})
   console.log('PASS three-line reference waveform, seek, cursor zoom round trip, failed decode and close')
-  const ai = segmentation.locator('.folia-ai-connection')
+  await segmentation.getByRole('button', { name: '打开设置' }).click()
+  const ai = w.locator('.settings .folia-ai-connection')
   await ai.locator('.folia-ai-heading').click()
   const preset = ai.getByLabel('服务商预设')
   await preset.selectOption({ label: 'Gemini' })
@@ -118,19 +127,35 @@ try {
   assert.equal(await ai.getByLabel('API Key').inputValue(), '')
   assert.equal(await ai.getByLabel('兼容服务地址').inputValue(), 'https://api.deepseek.com/v1')
   await ai.getByLabel('兼容服务地址').fill(endpoint)
-  await ai.getByLabel('模型').fill('mock-folia')
   await ai.getByLabel('API Key').fill('e2e-secret')
   await ai.getByLabel('启用远程请求').check()
   await ai.locator('input[aria-label="每日请求上限"]').fill('5')
   await ai.getByLabel('播放时自动分词').check()
   await ai.getByLabel('播放时自动分词').uncheck()
   await ai.getByRole('button', { name: '发现模型', exact: true }).click()
-  await w.waitForTimeout(500)
-  await ai.locator('.folia-ai-model-options [role="option"]').filter({ hasText: 'mock-folia' }).waitFor()
+  await ai.getByRole('button', { name: '取消请求' }).waitFor()
+  await new Promise((resolve, reject) => {
+    if (held) return resolve()
+    const timeout = setTimeout(() => reject(Error('No discovery request')), 3000)
+    server.once('request', () => { clearTimeout(timeout); resolve() })
+  })
+  await ai.getByRole('button', { name: '取消请求' }).click()
+  await ai.getByRole('status').filter({ hasText: '请求已取消' }).waitFor()
+  await ai.getByRole('button', { name: '发现模型', exact: true }).click()
+  await ai.getByLabel('可用模型').selectOption('mock-folia')
+  assert.equal(cancelled, true)
+  assert.equal(await ai.getByLabel('模型', { exact: true }).inputValue(), 'mock-folia')
   await ai.getByRole('button', { name: '测试连接', exact: true }).click()
   await ai.getByRole('status').filter({ hasText: '连接成功' }).waitFor()
-  await ai.getByRole('button', { name: '请求远程分词', exact: true }).click()
-  await ai.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
+  assert.equal((await w.evaluate(() => window.light.initial())).prefs.foliaAiEnabled, false, 'testing never enables remote tasks')
+  await ai.getByRole('button', { name: '保存配置', exact: true }).click()
+  await ai.getByRole('status').filter({ hasText: '配置已保存' }).waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.settings .dialog').waitFor({ state: 'hidden' })
+  await w.locator('.folia-launch').click()
+  await tools.getByRole('button', { name: '调整分词', exact: true }).click()
+  await segmentation.getByRole('button', { name: '请求远程分词', exact: true }).click()
+  await segmentation.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
   const segments = segmentation.getByLabel('分词结果，用 / 分隔')
   await w.waitForFunction(() => document.querySelector('[aria-label="分词结果，用 / 分隔"]')?.value === '夜色/刚好')
   await checkTextarea(w, segments)
@@ -161,12 +186,28 @@ try {
   await segmentation.getByText('载入 .fia', { exact: true }).click()
   await segmentation.getByText(/已载入词界/).waitFor()
   assert.equal(await segments.inputValue(), '夜色/刚好')
+  await segmentation.getByLabel('批量导入 JSON').fill(JSON.stringify({ lines: [['夜色刚好'], ['错行'], ['晚风', '入梦']] }))
+  await segmentation.getByText('仅导入匹配的 2 行，其余保留', { exact: true }).click()
+  assert.equal(await segments.inputValue(), '夜色刚好')
+  await segmentation.getByRole('button', { name: '下一行', exact: true }).click()
+  assert.equal(await segments.inputValue(), '微光/相随')
+  await segmentation.getByRole('button', { name: '上一行', exact: true }).click()
+  await segments.fill('夜色/刚')
+  await segmentation.getByRole('button', { name: '保存分词', exact: true }).click()
+  await segmentation.getByText(/与原文不符/).waitFor()
+  assert.equal(await segments.inputValue(), '夜色/刚')
+  await segments.fill('夜/色刚好')
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { foliaAutoHide: false } }))
+  await segmentation.getByRole('button', { name: '下一行', exact: true }).click()
+  await segmentation.getByRole('button', { name: '上一行', exact: true }).click()
+  assert.equal(await segments.inputValue(), '夜/色刚好')
   await segmentation.getByRole('button', { name: '保存分词', exact: true }).click()
   await w.waitForFunction(async () => Object.values((await window.light.initial()).prefs.lyricSegments || {}).some((rows) => rows.length >= 3), undefined, { polling: 100 })
   await w.locator('.folia-launch').click()
   await w.getByRole('dialog', { name: '播放选项' }).getByRole('button', { name: '生成歌曲主题', exact: true }).click()
   const theme = w.getByRole('dialog', { name: 'Folia 歌曲主题' })
-  const themeAi = theme.locator('.folia-ai-connection')
+  const themeAi = theme.locator('.folia-ai-generate')
+  const globalTheme = (await w.evaluate(() => window.light.initial())).prefs.theme
   await themeAi.getByRole('button', { name: '请求远程主题', exact: true }).click()
   await themeAi.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
   assert.equal(await theme.getByRole('textbox', { name: '主题名称' }).inputValue(), '夜色远程主题')
@@ -186,14 +227,53 @@ try {
   const state = await w.evaluate(() => window.light.initial())
   assert.ok(Object.keys(state.prefs.songThemes).length > 0)
   assert.equal(Object.prototype.hasOwnProperty.call(state.prefs, 'foliaAiApiKey'), false)
+  assert.equal(state.prefs.theme, globalTheme)
   const pair = state.themes.find(item => item.id === Object.values(state.prefs.songThemes)[0]).folia
   assert.equal(pair.light.name, '亮色')
   assert.deepEqual(pair.dark.lyricsIcons, ['Moon'])
   assert.equal(pair.dark.wordColors[0].word, '夜色')
-  assert.ok(calls >= 4, 'model discovery, connection, segmentation and theme requests reached the mock service')
+  assert.deepEqual(Object.values(state.prefs.lyricSegments)[0][0].cuts, [1])
+  assert.equal(JSON.parse(await w.evaluate(() => window.light.send({ type: 'foliaAiStatus' }))).usage.requests, 3)
+  assert.equal(calls, 5, 'only explicit requests should reach the service')
+  await w.keyboard.press('Escape')
+  await theme.waitFor({ state: 'hidden' })
+  const resetState = await w.evaluate(async endpoint => {
+    await window.light.send({ type: 'settings', patch: { style: 'sonnet', lyricSegments: {}, songThemes: {} } })
+    await window.light.send({ type: 'foliaAiConfigure', endpoint, model: 'mock-folia', enabled: true,
+      dailyLimit: 5, autoSegmentation: true, autoTheme: true })
+    if (!(await window.light.initial()).playing) await window.light.send({ type: 'toggle' })
+    return await window.light.initial()
+  }, endpoint)
+  assert.deepEqual(resetState.prefs.lyricSegments, {})
+  assert.deepEqual(resetState.prefs.songThemes, {})
+  assert.equal(resetState.prefs.foliaAiAutoTheme, true)
+  assert.equal(resetState.playing, true)
+  const start = Date.now()
+  let automatic
+  do {
+    automatic = (await w.evaluate(() => window.light.initial())).prefs
+    if (Object.values(automatic.lyricSegments)[0]?.[0]?.source === 'accepted-ai' && Object.keys(automatic.songThemes).length === 1) break
+    await w.waitForTimeout(100)
+  } while (Date.now() - start < 10000)
+  assert.equal(Object.values(automatic.lyricSegments)[0]?.[0]?.source, 'accepted-ai')
+  assert.equal(Object.keys(automatic.songThemes).length, 1)
+  assert.equal(calls, 7, 'exactly one automatic request for each task')
+  const blocked = await w.evaluate(async () => JSON.parse(await window.light.send({ type: 'foliaAiTest' })))
+  assert.equal(blocked.code, 'quota')
+  assert.equal(calls, 7)
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { languageSystem: false, language: 'en' } }))
+  await w.locator('.folia-launch').click()
+  await w.locator('.folia-theme-launch').click()
+  const english = w.getByRole('dialog', { name: 'Folia song theme' })
+  await english.getByText(/Not enough requests left/).waitFor()
+  assert.equal(await english.getByRole('button', { name: 'Request theme' }).isDisabled(), true)
+  await w.keyboard.press('Escape')
+  await english.waitFor({ state: 'hidden' })
+  await w.evaluate(() => window.light.send({ type: 'foliaAiClearKey' }))
+  assert.equal(JSON.parse(await w.evaluate(() => window.light.send({ type: 'foliaAiStatus' }))).hasKey, false)
   console.log('PASS Folia remote AI connection, lyric segmentation and song theme dialogs')
 } finally {
   await app.close()
   await new Promise((resolveClose) => server.close(resolveClose))
-  rmSync(dir,{recursive:true,force:true,maxRetries:4})
+  fixture.remove()
 }

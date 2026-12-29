@@ -1,0 +1,95 @@
+/* Folia 专项编辑面板共用的表面样式。 */
+.dialog.folia-dialog {
+  width: min(960px, 95vw);
+  height: min(760px, 93vh);
+  max-height: 94vh;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 20px 24px 16px;
+}
+.backdrop.folia-segmentation {
+  background: var(--dialog-scrim);
+}
+.folia-dialog-header.row {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  background: transparent;
+  align-items: flex-start;
+  gap: 10px;
+  padding-inline: 0;
+  padding-top: 5px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.folia-dialog-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.folia-dialog-kicker,
+.folia-section-label {
+  display: block;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.folia-dialog-title h2 {
+  margin: 3px 0 0;
+}
+.folia-dialog-title p {
+  max-width: 620px;
+}
+.folia-dialog-meta {
+  display: grid;
+  gap: 3px;
+  flex: none;
+  margin: 5px 8px 0 auto;
+  text-align: right;
+}
+.folia-dialog-meta span {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 650;
+}
+.folia-dialog-meta small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--compact-radius);
+  background: var(--hover);
+  color: var(--fg);
+}
+:where(html:not([data-list-keys])) .icon-btn:enabled:hover {
+  background: var(--selected);
+  color: var(--accent);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+.folia-dialog-close {
+  margin-left: 2px;
+}
+.folia-message-reveal {
+  overflow: hidden;
+}
+@media (max-width: 680px) {
+  .folia-dialog-header {
+    flex-wrap: wrap;
+  }
+  .folia-dialog-meta {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    text-align: left;
+  }
+}

@@ -51,19 +51,26 @@ export function useAppCommands({
   const videoControls = useRef<VideoControls>(null)
   const qualityTrigger = useRef<HTMLButtonElement>(null)
   const position = useRef(time)
-  useEffect(() => { position.current = time }, [time])
-
+  useEffect(() => {
+    position.current = time
+  }, [time])
   const commandContext: PaletteContext = {
     position: () => position.current,
-    s, en, send, set, open, time, total, liked: guide.liked,
-
+    s,
+    en,
+    send,
+    set,
+    open,
+    time,
+    total,
+    liked: guide.liked,
     openQuality: () => {
       if (animated) open('foliaTools')
       requestAnimationFrame(() => qualityTrigger.current?.click())
     },
-    videoControls: () => full ? videoControls.current : null,
+    videoControls: () => (full ? videoControls.current : null),
     restorePip: videoPip.host ? videoPip.restore : undefined,
-    selection: () => full ? undefined : listControls.current,
+    selection: () => (full ? undefined : listControls.current),
     visit(page, query, kind, source) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
       setBrowse(false)
@@ -79,8 +86,9 @@ export function useAppCommands({
   function runShortcut(id: string) {
     if (!p.shortcutsOn || panel || closeTray !== undefined || shortcutOverlayOpen()) return
     if (id === 'palette') return launchPalette()
-    const row = playerCommands(commandContext, { id: undefined, text: '' }, launchPalette).find(a => a.id === id)
-
+    const row = playerCommands(commandContext, { id: undefined, text: '' }, launchPalette).find(
+      (a) => a.id === id
+    )
     if (!row) return
     if (row.disabled) note({ kind: 'info', message: row.disabled })
     else row.run()
@@ -91,31 +99,42 @@ export function useAppCommands({
     }
   })
   useEffect(() => {
-    if (role === 'main') return api.onCommandShortcut(id => shortcut.current(id))
+    if (role === 'main') return api.onCommandShortcut((id) => shortcut.current(id))
   }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || closeTray !== undefined || panel === 'commands') return
-
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        closeTray !== undefined ||
+        panel === 'commands'
+      )
+        return
       if (document.querySelector('.popup-layer:not([inert]) > .bili-details-backdrop')) return
-      if (e.key === 'Escape' && document.querySelector('dialog:modal')) return
+      if (e.key === 'Escape' && (e.repeat || document.querySelector('dialog:modal'))) return
       const value = chord(e)
       const zoom =
-        role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
-        !e.altKey && ['+', '=', '-', '0'].includes(e.key) &&
-
+        role === 'main' &&
+        (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
+        !e.altKey &&
+        ['+', '=', '-', '0'].includes(e.key) &&
         !(value && p.shortcutsOn && bindings.some((k) => p[k] === value))
       // 桌面设置页自行处理所示缩放快捷键，打开内层选择器时也须屏蔽其他快捷键。
       const zoomSettings = zoom && (panel === 'settings' || panel.startsWith('settings:'))
-      if (e.key !== 'Escape' && ((panel && !zoomSettings) || blockedShortcut(e, zoomSettings ? 'zoom' : undefined)))
-
+      if (
+        e.key !== 'Escape' &&
+        ((panel && !zoomSettings) || blockedShortcut(e, zoomSettings ? 'zoom' : undefined))
+      )
         return
       const editing = editingShortcut(e)
       const id = role === 'main' && p.shortcutsOn && !panel && commandForKey(p, value, mac)
       // 搜索栏允许默认命令面板快捷键。自定义按键不能覆盖文本编辑、焦点导航或输入法。
-      const fromSearch = id === 'palette' && value === defaultPaletteKey(mac) &&
-        e.target instanceof HTMLInputElement && e.target.closest('.lookup-field')
-
+      const fromSearch =
+        id === 'palette' &&
+        value === defaultPaletteKey(mac) &&
+        e.target instanceof HTMLInputElement &&
+        e.target.closest('.lookup-field')
       if (id && !legacyBinding(id) && (!editing || fromSearch)) {
         e.preventDefault()
         if (!e.repeat) runShortcut(id)
@@ -138,8 +157,8 @@ export function useAppCommands({
         else if (
           ((guide.active && guide.onPage) || document.querySelector('.qs-inline')) &&
           !document.querySelector('.popup-menu, dialog[open]')
-        ) guide.close()
-
+        )
+          guide.close()
         // 页面可能仍需用 Esc 退出选择或临时工具栏，播放时钟和页面更新会改变监听器顺序。
         else return
       } else {
@@ -167,8 +186,9 @@ export function useAppCommands({
           send({
             type: 'seek',
             session: s.session,
-            time: (role === 'mini' ? miniPosition(s) : time) + (action === 'keyForward' ? 1 : -1) * (t?.video ? p.videoSeek : p.seekStep)
-
+            time:
+              (role === 'mini' ? miniPosition(s) : time) +
+              (action === 'keyForward' ? 1 : -1) * (t?.video ? p.videoSeek : p.seekStep)
           })
         else if (action === 'keyUp' || action === 'keyDown')
           send({ type: 'volumeStep', direction: action === 'keyUp' ? 1 : -1 })
@@ -178,8 +198,8 @@ export function useAppCommands({
         else if (action === 'keyHome') send({ type: 'main' })
         else if (
           action === 'keyToggle' ||
-          (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !(e.target as HTMLElement).closest('button, [role="button"], [role="checkbox"], a[href]'))
-
+          (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+            !(e.target as HTMLElement).closest('button, [role="button"], [role="checkbox"], a[href]'))
         ) {
           if (!e.repeat) send({ type: 'toggle' })
         } else return

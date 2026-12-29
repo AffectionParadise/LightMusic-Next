@@ -196,6 +196,7 @@ export function CollectionHeader({
           <img
             {...imageAction(item?.image && !missing ? 'light://art/tile-'+key : undefined, item?.name || name, en)}
             data-entity-key={key}
+            data-entity-kind={kind}
             className="playlist-cover"
             alt=""
             src={item?.image && !missing ? tileCover('light://art/tile-' + key) : fallback}

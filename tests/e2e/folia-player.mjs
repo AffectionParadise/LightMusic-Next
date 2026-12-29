@@ -41,7 +41,13 @@ const snap = async (name) => {
 }
 const tools = w.locator('.folia-tools .dialog')
 const scene = w.locator('[data-pref=scene]')
-const close = async () => {
+const close = async (fromTools = false) => {
+  if (fromTools) {
+    assert.ok(await tools.evaluate(el => !!el.closest('[inert]')))
+    await w.keyboard.press('Escape')
+    await w.locator('.backdrop:not(.folia-tools)').waitFor({ state: 'detached' })
+    assert.ok(await tools.evaluate(el => !el.closest('[inert]') && el.contains(document.activeElement)))
+  }
   await w.keyboard.press('Escape')
   await w.locator('.backdrop').waitFor({ state: 'hidden' })
 }
@@ -86,7 +92,7 @@ try {
   await report.getByRole('button',{name:'诊断当前舞台'}).click()
   await report.locator('[role=status]').filter({hasText:'DPR'}).waitFor()
   await set({foliaDisplay:display})
-  await close()
+  await close(true)
   console.log('PASS live preview gating, three rows, paused clock, player settings shortcut and sampling report')
   for (const showSeekButtons of [false, true]) {
     await set({ showSeekButtons })
@@ -117,7 +123,7 @@ try {
   await w.locator('[data-pref=foliaRandom] input').click()
   await w.waitForFunction(() => document.querySelector('[data-pref=foliaRandom] input')?.checked)
   await snap('shuffle')
-  await close()
+  await close(true)
   const before = await state()
   assert.ok(before.prefs.foliaRandom && before.prefs.foliaAutoHide)
   await send({ type: 'seek', time: 3, session: before.session })
@@ -202,7 +208,7 @@ try {
   await w.locator('[data-pref=source] [data-value=gradient]').click()
   await snap('background')
   assert.equal((await state()).scenes.visual.source, 'gradient')
-  await close()
+  await close(true)
   await click('设置')
   const tabs = w.locator('.pref-grid nav button')
   await tabs.nth(1).click()
@@ -215,7 +221,7 @@ try {
   await click('播放选项')
   await tools.getByText('背景', { exact: true }).click()
   assert.equal(await w.locator('[data-pref=source] [aria-pressed=true]').getAttribute('data-value'), 'cover')
-  await close()
+  await close(true)
   console.log('Background and settings synchronized in both directions')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
     .find((win) => win.webContents.getURL().endsWith('#main')).setContentSize(690, 490))

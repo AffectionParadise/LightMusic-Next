@@ -13,7 +13,7 @@ import {
 import { PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
-import { setExporting } from './useSampling'
+import { setExporting } from '../../lib/playbackAnalysis'
 import { exportFrames, framePainter, type CaptionPosition } from './movieFrames'
 import { movieSession, type MovieTask } from './movieSession'
 import './movie.css'

@@ -217,12 +217,12 @@ export const lyricsHelp = {
     'When idle during playback, hide the bar, upper-left lyric status and lower-right playback options. You can keep the transport buttons visible separately. Move the pointer, press a key or pause to restore the controls.'
   ],
   foliaAnalysis: [
-    '实时分析会在本机处理 12 秒至 8 分钟的本地歌曲或允许分析的完整播放缓存，不额外下载或上传音频。智能混音优先。只读缓存会停止整曲分析，仅复用最近 4 首本地歌曲的分析结果，不启动模型。关闭此项、进入隐私模式或退出时清空。在线歌曲仅用于本次播放。',
-    'Analyze eligible local files or complete playback buffers from 12 seconds to 8 minutes. No extra downloads or uploads. AutoMix takes priority. Cached only stops full-track processing and reuses up to four local results without starting models. Off, private mode and exit clear them. Online results last only for the current playback.'
+    '实时分析会在本机处理 12 秒至 8 分钟的本地歌曲或允许分析的完整播放缓存，不额外下载或上传音频。拍点会轻微增强已开启频谱联动的背景。智能混音优先。只读缓存仅复用最近 4 首本地歌曲的分析结果，不启动模型。关闭此项、进入隐私模式或退出时清空。在线歌曲仅用于本次播放。',
+    'Analyze eligible local files or complete playback buffers from 12 seconds to 8 minutes. No extra downloads or uploads. Beats add subtle accents to spectrum-linked backgrounds. AutoMix takes priority. Cached only reuses up to four local results without starting models. Off, private mode and exit clear them. Online results last only for the current playback.'
   ],
   foliaBeatPulse: [
-    '复用当前歌曲的智能混音拍点增强 Folia 动效，不额外分析音频。有独立的 Folia 分析结果时优先使用该结果。无拍点或减少动效时保留原效果。',
-    'Reuse AutoMix beats for the current track without running extra analysis. Folia’s own analysis takes priority when available. Reduced motion and tracks without beats keep the original effect.'
+    '复用当前歌曲的智能混音拍点，轻微增强 Folia 动效和已开启频谱联动的背景。优先使用整曲分析结果，不额外分析音频。背景预览、导出、节能或缺少拍点时保留基础效果。',
+    'Reuse AutoMix beats for subtle accents in Folia and spectrum-linked backgrounds. Full-track analysis takes priority. No extra analysis runs. Background previews, exports, power saving and tracks without beats keep the base effect.'
   ],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',

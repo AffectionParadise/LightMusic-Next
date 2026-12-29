@@ -222,9 +222,9 @@ export function AccountLink({
   const mark = recommendation ? (
     <Sparkles className="account-link-mark" size={15} aria-hidden="true" />
   ) : (
-    section === 1 && <Icon name="cloudFavorites" />
+    <Icon name={section === 1 ? 'cloudFavorites' : 'cloudHistory'} />
   )
-  const cls = 'pill account-link ' + ['recommendation-link', 'cloud-link cloud-favorites', ''][section]
+  const cls = 'pill account-link ' + ['recommendation-link', 'cloud-link cloud-favorites', 'cloud-link'][section]
   const caption = matching.length && feed ? feeds[feed][Number(en)] : label
   const recent = en ? 'Last used' : '上次访问'
   if (choices.length > 1)
@@ -265,7 +265,7 @@ export function AccountLink({
                   <span className="account-identity">
                     <strong>{name}</strong>
                     {last && <small className="account-recent">{last}</small>}
-                    <small dir="auto">
+                    <small className="account-nickname" dir="auto">
                       {user}
                     </small>
                   </span>
@@ -276,7 +276,7 @@ export function AccountLink({
         }
       >
         {mark}
-        <span>{label}{section !== 1 && active ? ' · ' + sourceName(active.source) : ''}</span>
+        <span>{label}</span>
         <ChevronDown className="account-chevron" aria-hidden="true" size={16} />
       </MenuButton>
     )

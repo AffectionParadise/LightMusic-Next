@@ -262,7 +262,7 @@
   padding: 12px 14px;
   border-radius: var(--panel-radius);
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  background: var(--card-surface);
   transition:
     background-color 180ms,
     border-color 180ms;

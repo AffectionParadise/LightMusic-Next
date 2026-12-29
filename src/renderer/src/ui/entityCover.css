@@ -1,0 +1,22 @@
+:is(.tile-art, .playlist-cover)[data-entity-kind='artist'],
+:is(.tile-art, .playlist-cover)[data-entity-kind='user'] {
+  border-radius: 50%;
+}
+
+/* 保留媒体层级辨识度，人物使用头像轮廓，合集、榜单及电台沿用圆角方形封面。 */
+.tile-art[data-entity-kind='artist'],
+.tile-art[data-entity-kind='user'] {
+  overflow: hidden;
+}
+
+.tile-art[data-entity-kind='artist'] > img,
+.tile-art[data-entity-kind='user'] > img {
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.tile-art, .playlist-cover)[data-entity-kind='artist'],
+  :is(.tile-art, .playlist-cover)[data-entity-kind='user'] {
+    transition: none;
+  }
+}

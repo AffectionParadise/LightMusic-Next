@@ -22,6 +22,7 @@ export { default as checkHistoryItem } from '../../../../../resources/icon/actio
 export { default as chooseMvFolder } from '../../../../../resources/icon/action/chooseMvFolder.svg?inline'
 export { default as clearSearches } from '../../../../../resources/icon/action/clearSearches.svg?inline'
 export { default as cloudFavorites } from '../../../../../resources/icon/action/cloudFavorites.svg?inline'
+export { default as cloudHistory } from '../../../../../resources/icon/action/cloudHistory.svg?inline'
 export { default as commandLibrary } from '../../../../../resources/icon/action/commandLibrary.svg?inline'
 export { default as comment } from '../../../../../resources/icon/action/comment.svg?inline'
 export { default as commentDelete } from '../../../../../resources/icon/action/commentDelete.svg?inline'

@@ -51,8 +51,14 @@ export type IslandPreferences = {
 }
 // 所有触发坐标以发送窗口为原点，单位为 DIP。
 export type IslandMenuAnchor = { x: number; y: number; height: number }
+export type IslandLyricPatch =
+  | { islandLyricOnly: boolean }
+  | { islandLyricAlign: 'left' | 'center' | 'right' }
+  | { islandLyricBackground: boolean }
+  | { islandLyricSize: number }
 export type IslandMove =
   | { kind: 'menu'; anchor?: IslandMenuAnchor; pointer?: boolean }
+  | { kind: 'lyrics'; patch: IslandLyricPatch }
   | {
       kind:
         | 'dismiss'
@@ -155,6 +161,8 @@ export function islandSnapshot(s: State) {
     volume: track?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
     mute: p.mute,
     prefs: {
+      cardMaterial: p.cardMaterial,
+      cardTint: p.cardTint,
       offset,
       translation,
       romaji,

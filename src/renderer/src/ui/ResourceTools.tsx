@@ -86,7 +86,7 @@ export function imageAction(src: string | undefined, title: string, en: boolean)
   }
 }
 
-export function ResourceMenu({ item, en }: { item: Entity | Track; en: boolean }) {
+export function ResourceMenu({ item, en }: { item: Entity | Pick<Track, 'title' | 'cover'>; en: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
   const tile = 'kind' in item
   const src = tile

@@ -1,6 +1,166 @@
-.folia-theme-panel .dialog { width: min(920px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); overflow: auto; }
-.folia-theme-intro { margin: 4px 0 0; color: var(--text-secondary); }
-.folia-theme-saved { color: var(--accent); }
-.folia-theme-note { color: var(--text-secondary); font-size: 13px; }
-.folia-theme-actions { margin-top: 16px; gap: 8px; }
-@media (max-width: 680px) { .folia-theme-actions { align-items: stretch; flex-direction: column; } .folia-theme-actions .grow { display: none; } }
+.theme .dialog.editing-theme.folia-theme-dialog {
+  width: min(960px, 95vw);
+  height: min(760px, 93vh);
+  min-height: 0;
+  max-height: 94vh;
+}
+.folia-theme-intro {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+.folia-theme-song {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  border-radius: var(--panel-radius);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.folia-theme-dialog > .folia-theme-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 14px -10px 0 0;
+  padding: 0 10px 2px 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.folia-theme-song-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--row-radius);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.folia-theme-song > div:nth-child(2) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.folia-theme-song strong,
+.folia-theme-song span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folia-theme-song strong {
+  font-size: 14px;
+}
+.folia-theme-song > div:nth-child(2) span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-theme-song-badge {
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: var(--compact-radius);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+.folia-theme-editor-shell {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+}
+.folia-theme-editor-shell .theme-editor {
+  gap: 18px;
+  padding: 0;
+}
+.folia-theme-editor-shell .theme-sample {
+  min-height: 218px;
+  padding: 20px 16px 16px;
+  border-radius: var(--panel-radius);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent),
+    0 10px 24px #0002;
+}
+.folia-theme-editor-shell .theme-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-height: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.folia-theme-editor-shell .theme-name .name {
+  height: 39px;
+  margin: 0;
+  padding-block: 8px;
+  padding-inline-start: 10px;
+}
+.folia-theme-editor-shell .theme-colors {
+  padding: 0 4px;
+}
+.folia-theme-editor-shell .theme-colors > strong {
+  margin-top: 0;
+  font-size: 14px;
+}
+.folia-theme-editor-shell .theme-colors .setting-line {
+  min-height: 50px;
+}
+.folia-theme-saved {
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+.folia-theme-actions {
+  flex: 0 0 auto;
+  gap: 9px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.folia-theme-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-theme-note i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+@media (max-height: 650px) {
+  .folia-theme-song {
+    margin-top: 9px;
+  }
+  .folia-theme-editor-shell {
+    margin-top: 9px;
+    padding: 10px;
+  }
+  .folia-theme-editor-shell .theme-sample {
+    min-height: 170px;
+    padding-block: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .folia-theme-song-badge {
+    display: none;
+  }
+  .folia-theme-editor-shell .theme-editor {
+    grid-template-columns: 1fr;
+  }
+  .folia-theme-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .folia-theme-actions .grow {
+    display: none;
+  }
+}

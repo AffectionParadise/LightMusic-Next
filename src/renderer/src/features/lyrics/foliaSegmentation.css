@@ -1,33 +1,13 @@
-.folia-segmentation .dialog { width: min(920px, calc(100vw - 32px)); max-height: min(760px, calc(100vh - 32px)); }
-.folia-segmentation-intro { margin: 4px 0 0; color: var(--text-secondary); }
-.folia-segmentation-grid { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.3fr); gap: 16px; min-height: 320px; }
-.folia-segmentation-list { overflow: auto; border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 6px; }
-.folia-segmentation-list button { display: flex; gap: 10px; width: 100%; border: 0; border-radius: var(--row-radius); background: transparent; color: inherit; text-align: left; padding: 9px 10px; }
-.folia-segmentation-list button.selected { background: color-mix(in srgb, var(--accent) 20%, transparent); }
-.folia-segmentation-list small { min-width: 24px; color: var(--text-secondary); }
-.folia-segmentation-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.folia-segmentation-editor { display: grid; align-content: start; gap: 14px; }
-.folia-segmentation-field, .folia-segmentation-editor label, .folia-segmentation-import label { display: grid; gap: 6px; }
-.folia-segmentation-editor label > span, .folia-segmentation-import label > span { color: var(--text-secondary); font-size: 13px; }
-.folia-segmentation-editor strong { font-size: 24px; line-height: 1.4; overflow-wrap: anywhere; }
-.folia-segmentation-import { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
-.folia-segmentation-import .folia-segmentation-field { flex: 1; }
-.folia-segmentation-field > label { min-height: 0; border: 0; color: var(--text-secondary); font-size: 13px; }
-.folia-segmentation-import textarea { font: 13px/1.6 ui-monospace, Consolas, monospace; }
-.folia-segmentation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.folia-segmentation-chips span { border-radius: var(--compact-radius); padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.folia-segmentation-hint, .folia-segmentation-count { color: var(--text-secondary); font-size: 13px; }
-.folia-segmentation-empty { padding: 72px 16px; text-align: center; color: var(--text-secondary); }
-.folia-segmentation-message { color: var(--accent); }
-.folia-segmentation-actions { margin-top: 14px; }
-@media (max-width: 680px) { .folia-segmentation-grid { grid-template-columns: 1fr; } .folia-segmentation-list { max-height: 220px; } .folia-segmentation-import { align-items: stretch; flex-direction: column; } }
+.folia-segmentation .folia-segmentation-dialog {
+  min-height: 0;
+}
 .fia-work {
   container-type: inline-size;
   margin-bottom: 14px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius, 17px);
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .fia-tools, .fia-fields {
   display: flex;
@@ -126,7 +106,7 @@
   text-overflow: ellipsis;
   border: 1px solid var(--line);
   border-radius: var(--compact-radius);
-  background: var(--card-fill);
+  background: var(--card-surface);
   color: var(--fg);
   font-size: 13px;
   text-align: left;
@@ -152,4 +132,285 @@
   width: 2px;
   background: var(--accent);
   pointer-events: none;
+}
+.folia-segmentation-dialog > .folia-segmentation-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 14px -10px 0 0;
+  padding: 0 10px 2px 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.folia-segmentation-intro {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+}
+.folia-segmentation-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.62fr) minmax(0, 1.38fr);
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 0;
+}
+.folia-segmentation-list-panel {
+  display: flex;
+  align-self: start;
+  min-height: 0;
+  max-height: min(390px, 40vh);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
+}
+.folia-segmentation-list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.folia-segmentation-list-heading strong {
+  font-size: 14px;
+}
+.folia-segmentation-list-heading span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.folia-segmentation-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+  scrollbar-gutter: stable;
+}
+.folia-segmentation-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  border: 0;
+  border-radius: var(--row-radius);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 8px 10px;
+  transition:
+    background-color 130ms ease,
+    color 130ms ease,
+    translate 130ms var(--ease-out);
+}
+.folia-segmentation-list button:hover {
+  background: var(--hover);
+}
+.folia-segmentation-list button:active {
+  translate: 0 1px;
+}
+.folia-segmentation-list button.selected {
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.folia-segmentation-list small {
+  min-width: 24px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.folia-segmentation-list button.selected small {
+  color: inherit;
+}
+.folia-segmentation-list span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folia-segmentation-editor {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 2px 4px 0;
+}
+.folia-segmentation-editor-toolbar,
+.folia-segmentation-editor-toolbar > div:first-child {
+  display: flex;
+  align-items: center;
+}
+.folia-segmentation-editor-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+}
+.folia-segmentation-editor-toolbar > div:first-child {
+  gap: 9px;
+}
+.folia-segmentation-editor-toolbar strong {
+  color: var(--fg);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.folia-segmentation-editor-toolbar strong small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.folia-segmentation-stepper {
+  display: flex;
+  gap: 6px;
+}
+.folia-segmentation-original,
+.folia-segmentation-field {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
+}
+.folia-segmentation-original strong {
+  font-size: clamp(20px, 2.2vw, 28px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.dialog .folia-segmentation-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: initial;
+}
+.folia-segmentation-field > label {
+  min-height: 0;
+  border: 0;
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 650;
+}
+.folia-segmentation-field > label small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 450;
+}
+.folia-segmentation-field textarea {
+  grid-column: 1;
+  font-size: 16px;
+}
+.folia-segmentation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+  max-height: 112px;
+  overflow: auto;
+  padding: 2px 0;
+  scrollbar-gutter: stable;
+}
+.folia-segmentation-chips span {
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: var(--compact-radius);
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--fg);
+}
+.folia-segmentation-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-segmentation-import {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.28fr) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow, none);
+}
+.folia-segmentation-import-copy {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+}
+.folia-segmentation-import-copy strong {
+  color: var(--fg);
+  font-size: 13px;
+}
+.folia-segmentation-import-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.folia-segmentation-import textarea {
+  align-self: center;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+}
+.folia-segmentation-message {
+  margin: 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+.folia-segmentation-actions {
+  flex: 0 0 auto;
+  gap: 10px;
+  margin-top: 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.folia-segmentation-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.folia-segmentation-count i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.folia-segmentation-empty {
+  padding: 84px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+@media (max-height: 650px) {
+  .folia-segmentation-grid {
+    min-height: 260px;
+    padding-block: 10px;
+  }
+  .folia-segmentation-original,
+  .folia-segmentation-field {
+    padding: 10px 12px;
+  }
+  .folia-segmentation-import {
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 680px) {
+  .folia-segmentation-grid {
+    grid-template-columns: 1fr;
+  }
+  .folia-segmentation-list-panel {
+    max-height: 220px;
+  }
+  .folia-segmentation-import {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
 }

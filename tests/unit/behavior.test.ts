@@ -7,11 +7,32 @@ import { javaChord, startPreferences } from '../../src/core/behavior'
 import { empty } from '../../src/shared/model'
 import { chooseQueue, entries, Order } from '../../src/core/queue'
 import { Failures } from '../../src/core/failures'
-import { update } from '../../src/main/preferences/preferences'
+import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { discover, type Kind } from '../../src/services/catalogue/discover'
 import { commandSchema } from '../../src/main/commands'
 import { profileTabs } from '../../src/shared/profiles'
 afterEach(() => vi.unstubAllGlobals())
+it('reads old card finishes without affecting the player bar or accepting them in new patches', () => {
+  const p = empty().prefs
+  restorePreferences(p, {})
+  expect(p).toMatchObject({ cardMaterial: 'classic', cardTint: 1, barStyle: 'frosted' })
+  update(p, { cardMaterial: 'liquid', barStyle: 'aurora' })
+  update(p, { cardMaterial: 'classic', barStyle: 'classic' })
+  expect(p).toMatchObject({ cardMaterial: 'classic', barStyle: 'aurora' })
+  for (const [cardMaterial, expected] of Object.entries({
+    classic: 'classic', frosted: 'frosted', liquid: 'liquid', aurora: 'aurora', solid: 'solid',
+    mist: 'frosted', paper: 'frosted', linen: 'frosted', grid: 'frosted', groove: 'frosted',
+    glass: 'liquid', dawn: 'aurora', plain: 'solid'
+  })) {
+    const stored = Object.freeze({ cardMaterial, barStyle: 'liquid' })
+    restorePreferences(p, stored)
+    expect(p).toMatchObject({ cardMaterial: expected, barStyle: 'liquid' })
+    update(p, { cardMaterial: 'solid' })
+    update(p, { cardMaterial: 'linen' })
+    expect(p.cardMaterial).toBe('solid')
+  }
+})
+
 it('constrains output options to a render endpoint and supported quality values', () => {
   const p = empty().prefs
   update(p, { nativeDevice: 'bad ! fakesink', resampleQuality: 1.5 })
@@ -111,6 +132,8 @@ it('maps Java config, nested preferences and search histories independently', ()
     glassTint: 335,
     material: 'acrylic',
     barStyle: 'frosted',
+    cardMaterial: 'classic',
+    cardTint: 1,
     barGlass: 2,
     readable: false,
     followOS: true
@@ -128,6 +151,10 @@ it('maps Java config, nested preferences and search histories independently', ()
   update(p, { barStyle: 'liquid' })
   update(p, { barStyle: 'javascript:bad' })
   expect(p.barStyle).toBe('liquid')
+  update(p, { cardMaterial: 'aurora', cardTint: 0 })
+  for (const cardTint of [-1, 3, 0.5, '1', null])
+    update(p, { cardMaterial: 'url(untrusted)', cardTint })
+  expect(p).toMatchObject({ cardMaterial: 'aurora', cardTint: 0, barStyle: 'liquid', barGlass: 2 })
   expect(data.bounds.desktop).toMatchObject({ width: 684 })
   expect(data.catalogSearches).toEqual({ user: ['user'], album: ['album'], mv: ['mv'] })
   expect(data.sourceMemory).toEqual({ music: 'KG', artist: 'QQ' })

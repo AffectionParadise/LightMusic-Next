@@ -21,7 +21,10 @@ import { SourceBadge } from '../tracks/TrackBadges'
 import { SettingExplanation } from './SettingExplanation'
 import { ClearField } from '../../ui/Inputs'
 import { PluginSearch } from './PluginSearch'
+import { lxLibrary, usable, type LxFilter } from './lxLibrary'
 import { Disclosure, Reveal } from '../../ui/Disclosure'
+import { EmptyState } from '../../ui/EmptyState'
+import { SearchX } from 'lucide-react'
 
 const platforms: Record<string, string> = { wy: 'NC', tx: 'QQ', kg: 'KG', kw: 'KW', mg: 'MG', qs: 'QS' }
 const archive = 'https://hebijunge.github.io/musicfree-plugins/'
@@ -39,6 +42,7 @@ export function lxFields(en: boolean) {
     files: en ? 'Import files' : '导入文件',
     link: en ? 'Import from URL' : '链接导入',
     activate: en ? 'Enable the last compatible source' : '导入后启用最后一个兼容音源',
+    batch: en ? 'Bulk manage' : '批量管理',
     backup: en ? 'Export all' : '导出全部'
   }
 }
@@ -46,8 +50,10 @@ export function lxFields(en: boolean) {
 export function LxSourceSettings({
   source,
   sources = [],
-  en
+  en,
+  manage
 }: {
+  manage: (filter: LxFilter) => void
   source: State['lxSource']
   sources?: State['lxSources']
   en: boolean
@@ -65,33 +71,12 @@ export function LxSourceSettings({
   const [details, inspect] = useState('')
   const menu = useItemMenu()
   const selected = sources.find(x => x.selected)
-  const usable = (x: (typeof sources)[number]) => !!x.providers.length || !!(x.extension?.search && x.extension.resolver)
   const current = selected && usable(selected) ? source : undefined
   const format = selected?.extension?.format || 'LX'
   const importing = busy === 'lxImportUrl' || busy === 'lxImport'
 
-  const names: Record<string, string> = {
-    wy: cn('网易云', 'NetEase'),
-    tx: cn('QQ 音乐', 'QQ Music'),
-    kg: cn('酷狗', 'Kugou'),
-    kw: cn('酷我', 'Kuwo'),
-    mg: cn('咪咕', 'Migu'),
-    qs: cn('汽水音乐', 'Soda Music')
-  }
-  const providers = (keys: string[]) => keys.map((k) => names[k] || k).join(' · ')
   const fields = lxFields(en)
-  const compatible = sources.filter(x => x.providers.length).length
-  const catalogs = sources.filter(x => !x.providers.length && usable(x)).length
-  const scoped = !scope || compatible === sources.length
-    ? sources
-    : sources.filter(x => scope === 1 ? x.providers.length : scope === 2
-      ? !x.providers.length && usable(x) : !usable(x))
-  const items = scoped.filter((x) =>
-    [x.name, x.author, x.version, x.id, x.extension?.format || 'LX', x.extension?.identity, providers(x.providers), ...x.providers]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase())
-  )
+  const { names, providers, scopes, items } = lxLibrary(sources, { search, scope }, en)
   const link = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -368,24 +353,35 @@ export function LxSourceSettings({
               <Icon name="lxBackup" size={16} />
               {fields.backup}
             </button>
+            <button type="button" className="pill lx-batch-entry" disabled={!!busy}
+              onClick={() => {
+                report('')
+                setError('')
+                manage({ search, scope })
+              }}>
+              <Icon name="selectGroup" size={16} />
+              {fields.batch}
+            </button>
           </div>
           <Reveal>
-            {compatible < sources.length && (
+            {!!scopes.length && (
               <Segments
                 label={cn('按兼容性筛选', 'Filter by compatibility')}
-                items={[
-                  cn('全部', 'All'),
-                  cn('平台解析', 'Resolvers') + ' ' + compatible,
-                  cn('独立曲库', 'Catalogs') + ' ' + catalogs,
-                  cn('仅管理', 'Manage only') + ' ' + (sources.length - compatible - catalogs)
-                ]}
+                items={scopes}
                 value={scope}
                 change={value => { show(value); inspect('') }}
               />
             )}
           </Reveal>
           <div className="lx-list" aria-label={cn('已添加的音源', 'Saved sources')}>
-            {!items.length && <p>{cn('没有匹配的音源', 'No matching sources')}</p>}
+            {!items.length && (
+              <EmptyState
+                compact
+                icon={SearchX}
+                title={cn('没有匹配的音源', 'No matching sources')}
+                description={cn('换一个关键词，或清除筛选。', 'Try another keyword or clear the filter.')}
+              />
+            )}
             {items.map((x) => (
               <div className="lx-record" key={x.id} data-selected={x.selected} {...menu.bind(x.id)}>
                 {menu.render(x.id, x.name, () => (

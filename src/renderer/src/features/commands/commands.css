@@ -99,7 +99,9 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   padding: 4px;
   margin: 4px 12px 3px;
   border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   border-radius: var(--panel-radius);
 }
 .command-rail .page-tabs {

@@ -3,7 +3,7 @@ import type { Theme } from '../../../../core/theme'
 import { bindSongTheme } from '../../../../shared/playerChoices'
 import { SettingExplanation } from './SettingExplanation'
 import { ChevronRight } from 'lucide-react'
-import { Background, PaletteSettings, backgroundFields, paletteFields } from './Appearance'
+import { Background, PaletteSettings, backgroundFields, materialAliases, paletteFields } from './Appearance'
 import type { SettingSection } from './SettingsPanel'
 
 import type { SettingControls } from './SettingControls'
@@ -20,12 +20,8 @@ export function themeSections(
       entries: [
         libraryTitle,
         ...Object.entries(paletteFields(en)).map(([pref, label]) =>
-          pref === 'barStyle'
-            ? {
-                pref,
-                label,
-                aliases: '液态玻璃 磨砂 极光 渐变 纯色 liquid glass frosted aurora solid'
-              }
+          pref === 'barStyle' || pref === 'cardMaterial'
+            ? { pref, label, aliases: materialAliases(pref) }
             : pref === 'glassTint'
               ? { pref, label, aliases: '材质底色浓度 通透程度 透明度 透明程度 material tint opacity' }
               : label
@@ -55,7 +51,7 @@ export function themeSections(
             ['auto', cn('自动生成', 'Generate')]
           ])}
           <Reveal>
-            {!['off', 'custom'].includes(p.songThemeMode) && (
+            {p.songThemeMode !== 'off' && p.songThemeMode !== 'custom' && (
               <SettingExplanation pref="songThemes" en={en} title={cn('主题关联', 'Theme bindings')}>
                 <div className="choice-studio">
                   <small>

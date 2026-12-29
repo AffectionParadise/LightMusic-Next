@@ -20,6 +20,7 @@ import {
   ncCommentTarget,
   qqCommentTarget,
   kgCommentTarget,
+  biliCommentTarget,
   type CommentEntry,
   type CommentPage,
   type CommentTarget
@@ -68,12 +69,14 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
           ? qqCommentTarget(term)
           : source === 'KG'
             ? kgCommentTarget(term)
+          : source === 'BI'
+            ? biliCommentTarget(term)
             : undefined,
     en,
     () => refresh(n => n + 1),
     changed,
     term,
-    source === 'QQ' || source === 'KG' ? source : 'NC'
+    source === 'QQ' || source === 'KG' || source === 'BI' ? source : 'NC'
   )
   const [batches, reveal] = useState(1)
   const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)
@@ -263,7 +266,10 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
               {data?.commentUnavailable === 'missingPlaylistId'
                 ? cn('酷狗未提供可核验的歌单评论编号，暂时无法读取评论和数量。',
                     'Kugou did not provide a verified playlist comment ID. Comments and their count are unavailable.')
-                : cn('评论暂时无法加载', 'Comments unavailable')}
+                : data?.commentUnavailable === 'missingPage'
+                  ? cn('来源未提供此条目的评论页，暂时无法读取评论和数量。',
+                      'The provider has no comment page for this item. Comments and their count are unavailable.')
+                  : cn('评论暂时无法加载', 'Comments unavailable')}
               <button className="pill" onClick={() => refresh((i) => i + 1)}>
                 <Icon name="refresh" size={15} />
                 {cn('重试', 'Retry')}

@@ -102,11 +102,14 @@
   max-height: calc(round(down, clamp(var(--step), var(--history-height) + var(--keyword-gap), 3 * var(--step)), var(--step)) - var(--keyword-gap));
 }
 .lookup-chip {
+  --group-radius: 11px;
+  /* 36 像素高的历史标签内两个操作均至少高 32 像素。 */
+  --button-inset: 2px;
   display: flex;
   min-width: 0;
   max-width: min(clamp(220px, 51cqw, 320px), 100%);
   height: var(--keyword-height);
-  border-radius: 11px;
+  border-radius: var(--group-radius);
   background: color-mix(in srgb, var(--base) 54%, var(--hover));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent);
   scroll-snap-align: start;
@@ -114,8 +117,8 @@
 .lookup-keyword {
   flex: 1 1 auto;
   justify-content: flex-start;
-  padding-inline: 14px 11px;
-  border-radius: 11px 6px 6px 11px;
+  padding-inline: 12px 9px;
+  border-radius: var(--inner-radius) 6px 6px var(--inner-radius);
   font-size: 14px;
   font-weight: 500;
 }
@@ -155,7 +158,7 @@
   position: relative;
   flex: 0 0 34px;
   color: var(--muted);
-  border-radius: 6px 11px 11px 6px;
+  border-radius: 6px var(--inner-radius) var(--inner-radius) 6px;
 }
 .lookup-remove::before {
   content: '';
@@ -205,7 +208,7 @@
   box-shadow: none;
 }
 .lookup-recent .lookup-keyword {
-  padding-inline-start: 10px;
+  padding-inline-start: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
   .lookup-chip,

@@ -63,17 +63,16 @@ function Artwork({ year }: { year: string }) {
     const c = jacket.current!.getContext('2d')!
     const disc = vinyl.current!.getContext('2d')!
     disc.reset()
-    c.setTransform(2, 0, 0, 2, 0, 0)
-    c.clearRect(0, 0, 700, 616)
-    c.translate(0, 154)
+    c.setTransform(3, 0, 0, 3, 0, 0)
+    c.clearRect(0, 0, 500, 330)
     sleeve(c, year, disc)
     const { e, f } = disc.getTransform()
     disc.canvas.style.transformOrigin = `${100 * e / disc.canvas.width}% ${100 * f / disc.canvas.height}%`
   }, [year])
   return (
     <div className="annual-artwork" aria-hidden="true">
-      <canvas ref={vinyl} className="annual-vinyl" width={1400} height={1232} />
-      <canvas ref={jacket} className="annual-jacket" width={1400} height={1232} />
+      <canvas ref={vinyl} className="annual-vinyl" width={1500} height={990} />
+      <canvas ref={jacket} className="annual-jacket" width={1500} height={990} />
     </div>
   )
 }
@@ -370,10 +369,10 @@ function Edition({
                 <span>{unit}</span>
               </div>
               <div className="annual-sub">
-                {spanLabel(r.range)}
+                <span>{spanLabel(r.range)}</span>
                 {!isDay && (
                   <>
-                    　·　{t('听歌日均', 'Active day avg.')} {h?.avg}
+                    <span>{t('听歌日均', 'Active day avg.')} {h?.avg}</span>
                     {patterns?.medianMs !== undefined && (
                       <span className="annual-median" data-tip={t('只统计有记录的日期，取时长的中位数','Median time on days with listening activity')}>
                         {t('中位数 ', 'Median ')}{timeLabel(patterns.medianMs, en)}

@@ -199,7 +199,7 @@
   outline-offset: -2px;
 }
 .music-option-group {
-  background: var(--card-fill);
+  background: var(--card-surface);
   box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
@@ -307,6 +307,12 @@
 :where(html:not([data-list-keys])) .music-progress button:hover {
   background: var(--selected);
   color: var(--fg);
+}
+@media (max-width: 380px) {
+  .toolbar .music-library-group > .pill {
+    padding-inline: 5px;
+    gap: 4px;
+  }
 }
 @media (max-width: 870px) {
   .music-summary span:not(:last-child) {

@@ -4,7 +4,9 @@
   margin-top: 18px;
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: linear-gradient(105deg, color-mix(in srgb, var(--selected) 22%, var(--paper)), var(--paper));
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   padding: 18px clamp(16px, 2cqw, 26px);
   gap: 24px;
 }
@@ -66,12 +68,12 @@
   display: block;
 }
 .insight-bars button b {
-  background: color-mix(in srgb, var(--ink) 60%, transparent);
+  background: color-mix(in srgb, var(--plot-ink) 60%, transparent);
   transform-origin: left;
 }
 .insight-bars button[aria-pressed='true'] b,
 .insight-bars button:hover b {
-  background: var(--ink);
+  background: var(--plot-ink);
 }
 .insight-bars button[aria-pressed='true'] span::after {
   content: ' •';

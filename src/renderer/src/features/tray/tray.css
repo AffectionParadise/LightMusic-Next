@@ -41,7 +41,8 @@ main.tray-window {
 .tray-player,
 .tray-modes .tray-tool,
 .tray-lyrics {
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: var(--tool-edge);
 }
 .tray-player {
@@ -53,7 +54,6 @@ main.tray-window {
   min-height: 168px;
   padding: 10px 12px 8px;
   border-radius: var(--card-radius);
-  background-image: var(--tool-tint);
 }
 .tray-menu .tray-record {
   position: relative;
@@ -365,7 +365,7 @@ main.tray-window {
   padding-inline: 8px;
   gap: 5px;
   color: var(--accent);
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .tray-bottom {
   justify-content: space-between;

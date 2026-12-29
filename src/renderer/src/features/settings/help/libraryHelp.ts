@@ -94,8 +94,8 @@ export const libraryHelp = {
     'Each category keeps its own recent keywords. Lowering this limit removes older entries. Zero clears and disables search history.'
   ],
   downloadQuality: [
-    '下载时优先请求所选音质。部分来源在高档位不可用时会核对较低档位。实际格式和估算码率可在下载管理中查看。',
-    'Request this audio quality first. Some providers also offer lower tiers. Check Downloads for the saved format and estimated bitrate.'
+    '优先下载所选音质。高解析、全景声或母带不可用时，选择候选中可下载的最高音质。实际格式和估算码率可在下载管理中查看。',
+    'Request your selected quality first. If Hi-Res, Atmosphere or Master is unavailable, use the highest downloadable quality found. Check Downloads for the saved format and estimated bitrate.'
   ],
   mvDownloadQuality: [
     '仅影响下载画质。B 站允许下载的 DASH 视频会在本地合并音视频轨道，请预留临时文件空间。',

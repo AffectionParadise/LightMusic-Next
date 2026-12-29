@@ -29,6 +29,10 @@ type TextLineProps = { line: ReadingLine; reduce: boolean; typeface?: string } &
   | { end: number; desktopTime?: never; fontSize: number; voiceStyle: string }
 )
 
+export function TimedReading({ line }: { line: ReadingLine }) {
+  return <>{rubyText(line, line.text, 0, useWordTime())}</>
+}
+
 export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, voiceStyle }: TextLineProps) {
   const now = useWordTime()
   const look = useContext(Appearance)
@@ -129,6 +133,12 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
       return start
     })
   }, [line, words])
+  const intervals = useMemo(() => offsets?.map((start, i) => {
+    if (start < 0) return
+    const times = line.furigana?.filter(n => n.end > start && n.start < start + words[i].text.length)
+      .flatMap(n => n.words ?? [])
+    if (times?.length) return { from: times[0].startTime, to: times[times.length - 1].endTime }
+  }), [line, offsets, words])
   let frontIndex = -1
   let completed = -1
   const entrance = Math.min(1, Math.max(0, (clock - line.time) / 0.07))
@@ -165,7 +175,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
     if (desktop || !span?.closest('[data-overflow-cue]')) return
     span.dispatchEvent(new Event('lyricfront', { bubbles: true }))
   }, [desktop, frontIndex])
-  if (!words.length) return <>{rubyText(line)}</>
+  if (!words.length) return <>{rubyText(line, line.text, 0, clock)}</>
   for (let i = words.length - 1; i >= 0; i--) {
     const w = words[i]
     if (w.startTime === w.endTime)
@@ -197,6 +207,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
             rests[i] ? undefined : motion[i - 1],
             rests[i + 1] ? undefined : motion[i + 1]
           )
+    const interval = intervals?.[i]
     const gentle = look.soft && timed && !desktop
     const shift = (gentle ? 'scale' in effect ? effect.offset : Math.max(-wideLift, Math.min(offset, lift))
       : Math.min(offset, lift)) * look.lift / 100
@@ -206,6 +217,7 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
         w={w}
         line={line}
         start={offsets?.[i] ?? -1}
+        rubyTime={interval ? Math.max(interval.from, Math.min(interval.to, clock)) : undefined}
         letters={letters}
         fragment={w.fragment ? i : undefined}
         current={i === frontIndex}
@@ -241,12 +253,13 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface, v
 
 // 同一解码块内时钟可更新多次，仅在词的扫光、邻接或释放状态变化时更新。
 const WordPaint = memo(function WordPaint({
-  w, line, start, letters, fragment, current, progress, front, tail, desktop,
+  w, line, start, rubyTime, letters, fragment, current, progress, front, tail, desktop,
   reduce, gentle, envelope, glow, shift, blur, fontSize, magnification
 }: {
   w: PaintedWord
   line: ReadingLine
   start: number
+  rubyTime?: number
   letters?: { text: string; from: number; share: number }[]
   fragment?: number
   current: boolean
@@ -269,7 +282,7 @@ const WordPaint = memo(function WordPaint({
     if (index < 0) return value
     const start = index
     index += value.length
-    return rubyText(line, value, start)
+    return rubyText(line, value, start, rubyTime)
   }
   return (
     <span

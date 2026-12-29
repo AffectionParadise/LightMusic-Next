@@ -4,7 +4,8 @@
   gap: 14px;
   margin: 12px 0 22px;
   padding: 18px 20px;
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: inset 0 0 0 1px var(--line), var(--card-shadow);
   border-radius: var(--card-radius);
   line-height: 1.6;
@@ -96,7 +97,7 @@
   padding: 5px 5px 8px;
   border: 1px solid var(--line);
   border-radius: calc(var(--poster-radius, 13px) + 5px);
-  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  background: var(--card-surface);
   transition:
     border-color var(--disclosure-fade) var(--ease-out),
     background var(--disclosure-fade) var(--ease-out),

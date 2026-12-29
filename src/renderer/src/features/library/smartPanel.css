@@ -82,6 +82,8 @@
   flex: 1;
 }
 .smart-saved-row {
+  --button-inset: 3px;
+  --group-radius: 9px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -89,7 +91,11 @@
 }
 .smart-saved-row[data-editing] {
   background: var(--selected);
-  border-radius: 9px;
+  border-radius: var(--group-radius);
+}
+.smart-saved-row > button {
+  border-radius: var(--inner-radius);
+  padding: 4px 6px;
 }
 .smart-saved-row[data-editing] .smart-name {
   font-weight: 650;

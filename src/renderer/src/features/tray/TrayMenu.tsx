@@ -325,6 +325,8 @@ export function TrayMenu() {
   return (
     <main
       lang={view.en ? 'en' : 'zh-CN'}
+      data-card-material={view.cardMaterial}
+      data-card-tint={view.cardTint}
       className={['tray-window', 'corners-' + view.corners, light ? 'light' : 'dark', view.reduce && 'reduce', closing && 'closing']
         .filter(Boolean)
         .join(' ')}

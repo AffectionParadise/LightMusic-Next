@@ -29,6 +29,7 @@ import { FieldClear } from '../../ui/Inputs'
 import { active, timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 import { MediaLandscape } from './MediaLandscape'
+import { EmptyState } from '../../ui/EmptyState'
 
 function revealFeed(element: HTMLDivElement | null) {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -252,7 +253,14 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
           <div className="podcast-shelf">
             <MediaSearch en={en} label={cn('搜索订阅', 'Find shows')} value={filter} edit={setFilter} />
             <ListViewport en={en} className="podcast-feeds scroll">
-              {!feeds.length && <p>{cn('未找到订阅', 'No matching shows')}</p>}
+              {!feeds.length && (
+                <EmptyState
+                  compact
+                  icon={SearchX}
+                  title={cn('未找到订阅', 'No matching shows')}
+                  description={cn('换一个关键词试试。', 'Try another search phrase.')}
+                />
+              )}
               {feeds.map((feed) => (
                 <div
                   key={feed.id}

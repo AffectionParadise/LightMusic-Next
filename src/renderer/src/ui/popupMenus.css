@@ -256,7 +256,8 @@ main:has(> .popup-layer > .backdrop) {
   color: var(--accent);
   transition: background-color 130ms var(--ease-out), color 100ms ease-out;
 }
-:is(.popup-menu, .menu-exit) button span {
+/* 仅标签可伸展，音源和音质标记也用行内元素渲染。 */
+:is(.popup-menu, .menu-exit) button > span:not(:where([role='img'], .unknown-mark)) {
   flex: 1;
   white-space: nowrap;
   min-width: 0;

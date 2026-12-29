@@ -8,11 +8,10 @@
   border-radius: var(--panel-radius);
   margin: 10px 0;
   padding: 10px 14px;
-  background: color-mix(in srgb, var(--hover) 84%, transparent);
+  background: var(--card-surface);
   border: 1px solid var(--line);
 }
 .library-overview {
-  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 12%, transparent), var(--hover));
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;

@@ -1,5 +1,6 @@
 import { useLinkLimit, useMotion } from '../lib/useMotion'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
+import { playbackAnalysis, useExporting } from '../lib/playbackAnalysis'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { ambientFrameDue } from '../../../core/ambientMotion'
 import { createBackgroundLifecycle } from '../../../core/backgroundLifecycle'
@@ -67,16 +68,18 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
   // 调整响应与强度时沿用当前包络、纹理和工作线程。
   const { linkResponse, linkAmount, linkStyle, ...picture } = p
   const key = JSON.stringify(picture)
-  const current = useRef({ playing, audio: s.playing, tuning: p, meter })
+  const exporting = useExporting()
+  const analysis = playbackAnalysis(s, linked && !preview && !save && !exporting && !suspended)
+  const current = useRef({ playing, audio: s.playing, tuning: p, meter, analysis })
   const fallbackFrame = useRef<ReturnType<typeof clockEnergy> | undefined>(undefined)
   fallbackFrame.current ??= clockEnergy()
   useLayoutEffect(() => () => link?.reset(), [link])
   useLayoutEffect(() => {
     link?.setSession(token)
     asleep.current = suspended
-    current.current = { playing, audio: s.playing, tuning: p, meter }
+    current.current = { playing, audio: s.playing, tuning: p, meter, analysis }
     wake.current()
-  }, [link, token, playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter])
+  }, [link, token, playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter, analysis])
   useLayoutEffect(() => {
     if (linked) {
       fallbackFrame.current!.update(
@@ -171,6 +174,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         window.clearTimeout(transitionTimer)
         transitionTimer = 0
         link?.reset()
+        delete el.dataset.linkBeat
         if (link) dirty = true
         current.current.meter?.()
       }
@@ -312,7 +316,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       const delta = last ? now - last : 0
       const dt = Math.min(0.12, delta / 1000)
       last = now
-      const { playing, audio, tuning, meter } = current.current
+      const { playing, audio, tuning, meter, analysis } = current.current
       const smoothing = 1 - Math.exp(-dt * 4)
       const targetSpeed = playing ? 1 : idle ? 0.45 : 0
       speed += (targetSpeed - speed) * smoothing
@@ -328,7 +332,12 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         }
         interval = budget
         // 首次采到信号时没有上一帧时间。只推进一小步，避免误入静音探测再等 50 毫秒。
-        bass = link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
+        const degraded = budget > 1000 / Math.min(30, settings.fps)
+        bass = link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!, degraded ? undefined : analysis)
+        if (link.enhanced !== !!el.dataset.linkBeat) {
+          if (link.enhanced) el.dataset.linkBeat = 'true'
+          else delete el.dataset.linkBeat
+        }
         // 静音期间只停止提交新纹理任务，保留同一 worker，避免切歌恢复有声时反复重建。
         // 迟到结果仍由当前 effect 的 disposed 和世代校验拦截，不会写回旧画面。
         quiet = motion === 'audio' && !link.envelope.active
@@ -459,6 +468,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       disposed = true
       window.clearTimeout(transitionTimer)
       delete el.dataset.linkFps
+      delete el.dataset.linkBeat
       current.current.meter?.()
       preparing?.abort()
       frames?.close()

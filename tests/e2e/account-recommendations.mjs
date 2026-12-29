@@ -137,8 +137,9 @@ try {
   const menu = w.locator('.popup-menu')
   await menu.getByRole('menuitem', { name: '去官网喜欢' }).waitFor()
   const entries = menu.locator('[role=menuitem]')
-  assert.equal(await entries.count(), 9)
-  assert.equal(await entries.locator(':scope > :is(svg,.control-icon)').count(), 9)
+  await menu.getByRole('menuitem', { name: '反选当前列表', exact: true }).waitFor()
+  assert.equal(await entries.count(), 10)
+  assert.equal(await entries.locator(':scope > :is(svg,.control-icon)').count(), 10)
   await shot('radar-menu')
   const stable = await row.evaluateHandle((node) => ({
     node,
@@ -222,8 +223,14 @@ try {
   await menu.getByRole('menuitem', { name: '播放全部歌曲', exact: true }).waitFor()
   await w.keyboard.press('Escape')
   await (await checkDirectoryPlay(first)).click()
+  // 样本没有在线会话目录，播放遭拒后应保留卡片和队列。
+  await w.getByText('请重新打开此目录后重试', { exact: true }).first().waitFor()
+  assert.equal(await panel.locator('.account-collection-head').count(), 0)
+  assert.deepEqual(await playKeys(), ['radar-0', 'radar-0', 'radar-0'])
+  await open.press('Enter')
   await panel.locator('.account-collection-head').waitFor()
   await panel.locator('[data-item="playlist-9"]').waitFor()
+  await panel.locator('[data-item="playlist-6"]').press('Enter')
   await panel.locator('.account-results[aria-busy=false]').waitFor()
   assert.deepEqual(await playKeys(), ['radar-0', 'radar-0', 'radar-0', 'playlist-6'])
   await panel.locator('.account-toolbar .result-back').click()

@@ -9,7 +9,8 @@ import {
   Type as ActionType,
   FilePlus2,
   PanelsTopLeft as ActionPanelsTopLeft,
-  Captions as ActionCaptions
+  Captions as ActionCaptions,
+  SearchX
 } from 'lucide-react'
 import { Reveal, Disclosure } from '../../ui/Disclosure'
 import { Segments, Icon as ControlIcon } from '../../ui/Controls'
@@ -17,6 +18,7 @@ import { ClearField } from '../../ui/Inputs'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ListViewport } from '../../ui/ListViewport'
 import { askUser } from '../../ui/DecisionDialog'
+import { EmptyState } from '../../ui/EmptyState'
 
 function FontPreview({ font }: { font: string }) {
   useLayoutEffect(() => {
@@ -208,7 +210,14 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             </div>
           ) : null}
         </Reveal>
-        <Reveal>{busy && <p role="status"><BusyIcon />{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}</Reveal>
+        <Reveal>
+          {busy && (
+            <p role="status">
+              <BusyIcon />
+              {cn('正在读取和校验字体…', 'Reading and validating fonts…')}
+            </p>
+          )}
+        </Reveal>
         <Reveal>{message && <p role="status">{message}</p>}</Reveal>
         <Reveal>
           {!!rows.length && (
@@ -228,14 +237,16 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                     disabled={busy}
                     aria-pressed={p.uiFont === f.key}
                     onClick={() => set({ uiFont: f.key })}
-                  ><ActionPanelsTopLeft size={15} aria-hidden="true" className="action-symbol" />
+                  >
+                    <ActionPanelsTopLeft size={15} aria-hidden="true" className="action-symbol" />
                     {cn('界面', 'UI')}
                   </button>
                   <button
                     disabled={busy}
                     aria-pressed={p.lyricFont === f.key}
                     onClick={() => set({ lyricFont: f.key })}
-                  ><ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
+                  >
+                    <ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
                     {cn('歌词', 'Lyrics')}
                   </button>
                   {!system && (
@@ -246,7 +257,10 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                         const answer = await askUser({
                           kind: 'remove',
                           title: cn('移除字体？', 'Remove font?'),
-                          description: cn('仅移除应用内的副本，系统字体和原文件会保留。', 'Only the app copy will be removed. System fonts and the original file are kept.'),
+                          description: cn(
+                            '仅移除应用内的副本，系统字体和原文件会保留。',
+                            'Only the app copy will be removed. System fonts and the original file are kept.'
+                          ),
                           items: [{ title: f.name }],
                           danger: true,
                           confirm: cn('确认移除', 'Remove font')
@@ -263,7 +277,16 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             </ListViewport>
           )}
         </Reveal>
-        <Reveal>{!busy && !rows.length && !!options.length && <p>{cn('没有匹配的字体', 'No matching fonts')}</p>}</Reveal>
+        <Reveal>
+          {!busy && !rows.length && !!options.length && (
+            <EmptyState
+              compact
+              icon={SearchX}
+              title={cn('没有匹配的字体', 'No matching fonts')}
+              description={cn('换一个关键词，或清除筛选。', 'Try another keyword or clear the filter.')}
+            />
+          )}
+        </Reveal>
         <p>
           {cn(
             '点击名称预览，分别应用到界面或歌词。支持多选 TTF、OTF、TTC、OTC、WOFF、WOFF2、EOT 和 SVG 字体，部分旧格式需 FontForge。字体副本仅存于本应用。',

@@ -12,9 +12,10 @@ main,
 .theme .dialog.editing-theme,
 main:has(.editing-theme) .color-picker,
 [data-dialog-blend] {
-  --card-fill: color-mix(in srgb, var(--hover) 63%, transparent);
+  --card-fill: color-mix(in srgb, var(--hover) var(--classic-fill), transparent);
+  --card-surface: var(--material-surface, var(--card-fill));
   --card-well: color-mix(in srgb, var(--base) 36%, transparent);
-  --card-shadow: inset 0 1px 0 #ffffff08, 0 5px 14px #07101c05;
+  --card-shadow: var(--card-depth, var(--classic-shadow));
   --action-ink: color-mix(in srgb, var(--accent) 65%, var(--fg));
   --dialog-strength: 60%;
   --dialog-veil: color-mix(in srgb, transparent var(--dialog-strength), var(--panel));
@@ -53,7 +54,6 @@ main:has(.editing-theme) .color-picker,
 /* 托盘与音乐岛位置控件属于独立工具窗口，切换主题时保持卡片、开关尺寸和面板边缘一致。 */
 main .tool-panel {
   --tool-edge: inset 0 0 0 1px color-mix(in srgb, var(--line) 68%, transparent), var(--card-shadow);
-  --tool-tint: linear-gradient(115deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 68%);
   --tool-selected: color-mix(in srgb, var(--accent) 12%, var(--card-fill));
   --tool-selected-edge: inset 0 0 0 1px color-mix(in srgb, var(--accent) 33%, transparent);
   --switch-width: 34px;

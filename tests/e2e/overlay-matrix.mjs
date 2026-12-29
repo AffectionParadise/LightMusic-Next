@@ -12,9 +12,10 @@ export async function sampleOverlay(root) {
     if (host.matches('.dialog, .queue-panel, dialog')) {
       const probe = document.createElement('i')
       probe.hidden = true
-      probe.style.background = 'var(--card-fill)'
+      probe.style.background = 'var(--card-surface)'
       host.append(probe)
       const fill = getComputedStyle(probe).backgroundColor
+      const film = getComputedStyle(probe).backgroundImage
       probe.remove()
       const cards = host.querySelectorAll(
         [
@@ -34,7 +35,9 @@ export async function sampleOverlay(root) {
         ].join(',')
       )
       for (const card of cards) {
-        if (card.getClientRects().length && getComputedStyle(card).backgroundColor !== fill)
+        const style = getComputedStyle(card)
+        if (card.getClientRects().length &&
+            (style.backgroundColor !== fill || style.backgroundImage !== film))
           throw Error('Card differs from settings: ' + card.className)
       }
     }
@@ -257,10 +260,12 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
           assert.equal(await input.evaluate((el) => getComputedStyle(el).textAlign), 'left')
           await input.fill('')
         }
-        if (panel === 'info') await $('.nc-details button').scrollIntoViewIfNeeded()
+        if (panel === 'info') await $('.nc-match-fields').scrollIntoViewIfNeeded()
         await shot(panel.split(':')[0], selector)
         if (panel === 'info') {
-          const match = $('.nc-details button')
+          await $('.nc-match-fields').getByRole('button', { name: /^资料 ·/ }).click()
+          await w.getByRole('menuitemradio', { name: '网易云补缺', exact: true }).click()
+          const match = $('.nc-details').getByRole('button', { name: '用网易云匹配这首歌…' })
           await match.hover()
           await shot('match-hover', '.nc-details')
           await match.focus()
@@ -278,7 +283,8 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
           await shot('match-confirm', 'dialog.decision[open][data-kind="settings"]')
           assert.equal(await match.getAttribute('aria-busy'), 'true')
           await w.keyboard.press('Escape')
-          await $('.nc-details button:enabled').waitFor()
+          await $('.nc-details').getByRole('status').filter({ hasText: '已取消' }).waitFor()
+          assert.ok(await match.isEnabled())
           await shot('match-result', '.nc-details')
           await $('.info-output summary').click()
           await shot('info-output', selector)

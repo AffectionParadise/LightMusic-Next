@@ -149,6 +149,42 @@ it.each([[60, 24], [144, 30], [120, 15], [90, 12]])('在 %i Hz 下同屏画布�
   expect(ambientFrameDue(1001, 999, 1000 / fps)).toBe(false)
 })
 
+it('双画布共用分析器，只有播放页消费节拍，失去时钟和负载降级后延续基础光效', () => {
+  const page = ambientLink(12, 30, false)
+  const preview = ambientLink(12, 30, false)
+  const fallback = clockEnergy()
+  const { graph, source, measure } = audioGraph()
+  measure.mockImplementation(bins => bins.fill(140))
+  const clock = vi.fn<() => number | undefined>(() => 1)
+  const detach = attachSpectrum(graph, t => t === 12, clock)
+  const data = { beatTimes: [1] }
+  try {
+    for (let n = 1; n <= 40; n++) {
+      page.sample(n * 34, 1 / 30, true, full, fallback, data)
+      preview.sample(n * 34, 1 / 30, true, full, fallback)
+    }
+    expect(measure).toHaveBeenCalledTimes(40)
+    expect(page.enhanced).toBe(true)
+    expect(preview.enhanced).toBe(false)
+    expect(page.envelope.bands.bass).toBeGreaterThan(preview.envelope.bands.bass)
+    expect(page.envelope.bands.body).toBe(preview.envelope.bands.body)
+    clock.mockReturnValue(undefined)
+    page.sample(1400, 1 / 30, true, full, fallback, data)
+    expect(page.enhanced).toBe(false)
+    clock.mockReturnValue(1)
+    page.sample(1467, 1 / 15, true, full, fallback)
+    expect(page.enhanced).toBe(false)
+    expect(page.envelope.active).toBe(true)
+    page.sample(1501, 1 / 30, true, full, fallback, data)
+    expect(page.enhanced).toBe(true)
+    expect(source.connect).toHaveBeenCalledOnce()
+  } finally {
+    page.reset()
+    preview.reset()
+    detach()
+  }
+})
+
 it('等待音频图时不拖延新图接入，换歌释放旧订阅并延续光效', () => {
   const link = ambientLink(1, 30, false)
   const fallback = clockEnergy()

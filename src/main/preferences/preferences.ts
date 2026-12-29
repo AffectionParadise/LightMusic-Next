@@ -1,7 +1,7 @@
 import { validRegularAppearance } from '../../shared/regularAppearance'
 import { validFoliaDisplay } from '../../shared/foliaPresentation'
 import { validMixMirror } from '../../core/autoMix'
-import { barStyles } from '../../shared/appearance'
+import { barStyles, cardMaterials, type CardMaterial } from '../../shared/appearance'
 import { validDesktop } from '../../shared/desktop'
 import {validGraphics} from '../../shared/graphics'
 import { validRecording } from '../../shared/developer'
@@ -28,10 +28,25 @@ import { validFillOrder } from '../../shared/fillOrder'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
+
+// 仅转换保存副本中的已停用材质，实时命令仍按严格列表校验。
+const previousCards: Record<string, CardMaterial> = {
+  mist: 'frosted', paper: 'frosted', linen: 'frosted', grid: 'frosted', groove: 'frosted',
+  glass: 'liquid', dawn: 'aurora', plain: 'solid'
+}
+export function migrateCardMaterial(settings: Record<string, unknown>) {
+  const value = settings.cardMaterial
+  if (typeof value === 'string' && Object.hasOwn(previousCards, value))
+    settings.cardMaterial = previousCards[value]
+}
+
 // 仅迁移完整的已保存曲库。常规实时设置补丁（如只切换总开关）不得改变调音。
 export function restorePreferences(prefs: Prefs, data: unknown) {
-  update(prefs, data && typeof data === 'object' ? migrateShortcutPrefs(data) : data)
-  if (!data || typeof data !== 'object' || 'viperReference' in data || !('viperEnabled' in data)) return
+  if (!data || typeof data !== 'object') return
+  const saved = migrateShortcutPrefs(data)
+  migrateCardMaterial(saved)
+  update(prefs, saved)
+  if ('viperReference' in data || !('viperEnabled' in data)) return
   // 避免现有活动效果链出现 6 dB 干声突变或音色平衡变化。
   if (prefs.viperEnabled || prefs.viperVerb) prefs.viperReference = false
   else if (prefs.viperReference && 'viperDry' in data && typeof data.viperDry === 'number' && Number.isFinite(data.viperDry))
@@ -47,6 +62,7 @@ export function update(prefs: Prefs, data: unknown) {
     ...miniLimits,
     scratchPosition: [0, 100],
     glassTint: [0, maxGlassTint],
+    cardTint: [0, 2],
     barGlass: [0, 2],
     mvQuality: [240, 2160],
     mvDownloadQuality: [240, 2160],
@@ -153,6 +169,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'mixAdapter' && (typeof value !== 'string' || (value !== '' && !/^[a-f0-9]{24}$/.test(value)))) continue
     if (k === 'mixStyle' && !['natural', 'balanced', 'dj'].includes(value)) continue
     if (k === 'transition' && !['normal', 'gapless', 'crossfade', 'automix'].includes(value)) continue
+    if (k === 'cardMaterial' && !cardMaterials.includes(value)) continue
     if (k === 'barStyle' && !barStyles.includes(value)) continue
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
     if (k === 'updateChannel' && value !== 'stable' && value !== 'preview') continue
@@ -254,7 +271,7 @@ export function update(prefs: Prefs, data: unknown) {
       continue
     if (k === 'miniEdge' && !miniEdges.some((edge) => edge === value)) continue
     if (
-      (Object.hasOwn(miniLimits, k) || ['concurrency', 'glassTint', 'barGlass'].includes(k)) &&
+      (Object.hasOwn(miniLimits, k) || ['concurrency', 'glassTint', 'cardTint', 'barGlass'].includes(k)) &&
       !Number.isInteger(value)
     )
       continue

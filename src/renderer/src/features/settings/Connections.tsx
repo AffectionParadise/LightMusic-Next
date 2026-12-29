@@ -6,6 +6,7 @@ import { Card, Button } from './ConnectionCards'
 import { MessagesSquare, Plug, Cable, HardDrive } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
 import type { SettingSection } from './SettingsPanel'
+import { FoliaAiConnection } from '../lyrics/FoliaAiConnection'
 import { AccountCard, FoliaLibrary } from './ConnectionAccounts'
 import './connections.css'
 
@@ -152,6 +153,13 @@ export function connectionSections(
       title: tr('歌词接口', 'Lyric API'),
       keywords: '接口 API 32109 只读 JSON 翻译 逐字 罗马音 lyric',
       body: <LyricsApi m={m} />
+    },
+    {
+      title: tr('Folia AI', 'Folia AI'),
+      keywords:
+        'Folia AI 远程 AI 远程服务 API Key OpenAI Gemini Anthropic 模型 分词 歌曲主题 自动分词 自动主题 daily limit remote service',
+      entries: [tr('远程 AI 服务', 'Remote AI service'), 'OpenAI', 'Gemini', 'Anthropic'],
+      body: <FoliaAiConnection en={en} />
     },
     {
       title: tr('舞台输入', 'Stage input'),

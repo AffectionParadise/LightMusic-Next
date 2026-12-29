@@ -1090,6 +1090,8 @@ async function pulse({ app, set, send, read, w, id, other, el, path }) {
     mixStems: false,
     foliaAnalysis: false,
     foliaBeatPulse: false,
+    reduce: false,
+    followSystemMotion: false,
     style: 'sonnet',
     foliaRandom: false,
     mode: 103
@@ -1108,6 +1110,13 @@ async function pulse({ app, set, send, read, w, id, other, el, path }) {
   try {
     await set({ foliaBeatPulse: true })
     await w.waitForFunction(() => !!window.probe.analysis)
+    assert.deepEqual(await w.evaluate(() => window.probe.analysis), beats)
+    assert.equal(await w.evaluate(() => window.probe.session), (await read()).session)
+    // 仅减少动效时临时撤下节拍，恢复后沿用本曲分析，无需重新开关智能混音。
+    await set({ reduce: true })
+    await w.waitForFunction(() => window.probe.staticMode && !window.probe.analysis)
+    await set({ reduce: false })
+    await w.waitForFunction(() => !window.probe.staticMode && !!window.probe.analysis)
     assert.deepEqual(await w.evaluate(() => window.probe.analysis), beats)
     await set({ foliaBeatPulse: false })
     await w.waitForFunction(() => !window.probe.analysis)

@@ -111,15 +111,17 @@
 .lm-spinner button {
   height: 100%;
   min-height: 0;
-  padding: 0;
+  /* 仅内缩填色，保留小步进器的完整点击区。 */
+  padding: 2px;
+  background-clip: content-box;
   border-radius: var(--compact-radius);
   color: var(--muted);
 }
 :where(html:not([data-list-keys])) .lm-spinner button:enabled:hover {
-  background: var(--hover);
+  background-color: var(--hover);
 }
 .lm-spinner button:enabled:active {
-  background: var(--selected);
+  background-color: var(--selected);
   color: var(--accent);
 }
 .lm-spinner .control-icon {

@@ -34,11 +34,27 @@ try {
   await wall.getByRole('button',{name:'找人',exact:true}).click()
   const target=await wall.getByRole('status').locator('strong').innerText()
   const cards=wall.locator('[data-credit]')
+  const checkAlignment=async()=>{
+    const problems=await cards.evaluateAll(list=>list.flatMap(card=>{
+      const [badge,caption]=Array.from(card.children,node=>node.getBoundingClientRect())
+      const edge=card.getBoundingClientRect().left
+      const css=getComputedStyle(card)
+      const start=edge+parseFloat(css.borderLeftWidth)+parseFloat(css.paddingLeft)
+      const centers=(badge.top+badge.bottom-caption.top-caption.bottom)/2
+      if (Math.abs(badge.left-start)>1 || Math.abs(centers)>1 ||
+        Math.abs(caption.left-badge.right-parseFloat(css.columnGap))>1)
+        return [card.dataset.credit]
+      return []
+    }))
+    assert.deepEqual(problems,[],'贡献者头像和署名应从相同的内边距开始，垂直居中')
+  }
   const names=await cards.evaluateAll(list=>list.map(item=>item.getAttribute('aria-label')))
+  await checkAlignment()
   await cards.nth(names.findIndex(n=>n!==target)).click()
   await wall.getByRole('status').filter({hasText:'请再试一次'}).waitFor()
   await cards.nth(names.indexOf(target)).click()
   assert.equal(await wall.locator('[data-credit][aria-disabled=true] svg').count(),1)
+  await checkAlignment()
   await wall.getByRole('button',{name:'重玩'}).click()
   assert.equal(await wall.locator('[data-credit][aria-disabled=true]').count(),0)
   for(let i=0;i<names.length;i++){
@@ -55,6 +71,7 @@ try {
       .map(n=>[n.className,n.textContent.slice(0,18),n.scrollWidth,n.clientWidth]))
     if(overflow.length)console.log('overflow',zoom,overflow.slice(0,4))
     assert.deepEqual(overflow,[],String(zoom))
+    await checkAlignment()
   }
   await wall.getByRole('button',{name:'End',exact:true}).click()
   await trigger.press('Enter')

@@ -36,6 +36,7 @@ import type { Shared } from '../../lib/appContract'
 import { LyricClock, useWordTime, usePlaybackClock } from './useLyricClock'
 import { Appearance, ReaderMetrics, type VoiceMetrics } from './TextLine'
 import { type Target, voiceAt, copyLine, LyricRows, seek } from './LyricRows'
+import { lyricPlaybackRate, lyricReaderClassName } from './lyricsModel'
 
 export { TextLine } from './TextLine'
 
@@ -100,11 +101,15 @@ export function Lyrics({
   const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio, referenceId)
   // 单曲练习速度优先。独立示例仍按自己的时钟，视频和音频共用同一套换行调度。
   const rate = useMemo(() => {
-    if (preview) return prefs.speed
-    if (tools?.notes.speed) return tools.notes.speed
-    if (prefs.speed === prefs.videoSpeed) return prefs.speed
-    const id = queue.find(entry => entry.key === current)?.id
-    return id && tracks[id]?.video ? prefs.videoSpeed : prefs.speed
+    return lyricPlaybackRate({
+      preview,
+      speed: prefs.speed,
+      videoSpeed: prefs.videoSpeed,
+      notesSpeed: tools?.notes.speed,
+      queue,
+      current,
+      tracks
+    })
   }, [preview, prefs.speed, prefs.videoSpeed, tools?.notes.speed, queue, current, tracks])
   // 整段的间距提示与滚动共用同一份判定，逐字推进时不重新测算。
   const runs = useMemo(
@@ -414,13 +419,7 @@ export function Lyrics({
         tabIndex={0}
         ref={ref}
         data-scrubbing={preview && !studio || undefined}
-        className={
-          'lyric-scroll' +
-          (reduce ? ' low-motion' : '') +
-          (reading ? ' reading' : '') +
-          (synced ? '' : ' untimed') +
-          (playing ? ' playing' : '')
-        }
+        className={lyricReaderClassName({ reduced: reduce, reading, synced, playing })}
         style={{ textAlign: s.prefs.lyricAlign, '--align': s.prefs.lyricAlign,
           '--duet-hold': answerDelay + 'ms' } as CSSProperties}
         onWheel={(e) => {

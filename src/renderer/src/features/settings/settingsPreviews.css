@@ -1,21 +1,32 @@
-.explained-setting[data-pref='barStyle'] {
+.explained-setting:is([data-pref='barStyle'], [data-pref='cardMaterial']) {
   container: bar-setting / inline-size;
 }
-.explained-setting[data-pref='barStyle'] .setting-line {
+.explained-setting:is([data-pref='barStyle'], [data-pref='cardMaterial']) .setting-line {
   flex-wrap: wrap;
   row-gap: 7px;
   padding-block: 11px;
 }
-.bar-choices {
+.finish-choices {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
 }
-@container bar-setting (width < 420px) {
-  .bar-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card-choices {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.dialog .bar-choices label {
+@container bar-setting (width < 420px) {
+  .finish-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container bar-setting (310px <= width < 420px) {
+  .card-choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .card-choices label { grid-column: span 2; }
+  .card-choices label:nth-last-child(-n+2) { grid-column: span 3; }
+}
+@container bar-setting (width < 310px) {
+  .card-choices label:first-child { grid-column: 1 / -1; }
+}
+.dialog .finish-choices label {
   position: relative;
   display: grid;
   justify-content: stretch;
@@ -29,7 +40,7 @@
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
 }
-.bar-choices input[type='radio'] {
+.finish-choices input[type='radio'] {
   position: absolute;
   z-index: 1;
   margin: 0;
@@ -39,15 +50,16 @@
   opacity: 0;
   cursor: pointer;
 }
-:where(html:not([data-list-keys])) .bar-choices label:hover,
-.bar-choices label:has(:checked) {
+:where(html:not([data-list-keys])) .finish-choices label:hover,
+.finish-choices label:has(:checked) {
   background: color-mix(in srgb, var(--accent) 11%, transparent);
   border-color: var(--accent);
 }
-.bar-choices label:has(:focus-visible) {
+.finish-choices label:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.card-thumbnail,
 .bar-thumbnail {
   position: relative;
   display: block;
@@ -60,6 +72,44 @@
     radial-gradient(ellipse 68% 95% at 12% 94%, #486197 58%, transparent 59%),
     radial-gradient(circle at 57% 42%, #ffeac6 6%, transparent 7%),
     linear-gradient(164deg, #444d8a, #ae8ebe 43%, #ffc194 70%);
+}
+.card-thumbnail .card-swatch {
+  position: absolute;
+  inset: 8px 14% 8px 9%;
+  border: 1px solid var(--line);
+  border-radius: var(--compact-radius);
+  background: var(--material-surface);
+  backdrop-filter: var(--card-filter);
+  box-shadow: var(--card-depth);
+  display: flex;
+  align-items: center;
+  padding: 0 10%;
+  gap: 9%;
+}
+/* 与缩略卡片的场景比例一致。 */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  .card-swatch[data-card-material='frosted'] { --card-filter: blur(6px) saturate(155%); }
+  .card-swatch[data-card-material='liquid'] { --card-filter: blur(1px) var(--liquid-range); }
+  .card-swatch[data-card-material='aurora'] {
+    --aurora-start: 46%;
+    --aurora-end: 40%;
+    --card-filter: blur(4px);
+  }
+}
+.card-swatch::before {
+  content: '';
+  width: 22%;
+  aspect-ratio: 1;
+  background: currentColor;
+  opacity: .8;
+  border-radius: 4px;
+}
+.card-swatch i {
+  flex: 1;
+  height: 10px;
+  background:
+    linear-gradient(currentColor 0 0) left top / 75% 3px no-repeat,
+    linear-gradient(var(--muted) 0 0) left bottom / 100% 3px no-repeat;
 }
 .bar-thumbnail .bar-surface {
   position: absolute;
@@ -83,7 +133,7 @@
   border-radius: 4px;
   background: linear-gradient(to right, currentColor 37%, var(--line) 37%);
 }
-.bar-thumbnail .bar-selected {
+.finish-choices .bar-selected {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -93,4 +143,4 @@
   background: var(--accent);
   color: var(--base);
 }
-.bar-choices :checked + .bar-thumbnail .bar-selected { display: block; }
+.finish-choices :checked + span .bar-selected { display: block; }

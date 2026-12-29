@@ -63,13 +63,11 @@ export function transitionCue(
     }
     layers.length = 0
   }
-  function outline(host: Element | null, shape: 'ring' | 'card') {
-    if (!host) return
+  function outline(shape: 'ring' | 'card') {
     const layer = document.createElement('div')
     layer.className = 'playback-mix-cue playback-mix-' + shape
     layer.setAttribute('aria-hidden', 'true')
     layer.append(rim())
-    host.append(layer)
     const animation = layer.animate(
       [
         { opacity: 0, '--mix-progress': '0%', easing: 'ease-out' },
@@ -82,10 +80,10 @@ export function transitionCue(
     )
     animation.pause()
     layers.push({ layer, animation })
+    return layer
   }
-  if (prefs.mixRing) outline(document.querySelector('main'), 'ring')
-  if (prefs.mixCard) outline(document.querySelector('.dock-card .openSong'), 'card')
-  if (!layers.length) return
+  const ring = prefs.mixRing ? outline('ring') : undefined
+  const card = prefs.mixCard ? outline('card') : undefined
   // 两条轮廓共用一次混合信号采样，不改动时钟、频谱分析器、播放增益或输出设备。
   const analyser = source.context.createAnalyser()
   const rate = source.context.sampleRate
@@ -101,6 +99,17 @@ export function transitionCue(
     if (position >= seconds) return finish()
     frame = requestAnimationFrame(paint)
     if (time - last < interval - 1) return
+    // 交接时卡片可能被替换，将同一暂停动画迁至当前表面，保留时钟和颜色。
+    if (ring && !ring.isConnected) document.querySelector('main')?.append(ring)
+    if (card) {
+      const host = document.getElementById('mix-track') ?? document.getElementById('folia-mix-track')
+        ?? document.getElementById('floating-mix-track')
+      if (host !== card.parentElement) {
+        if (host) host.append(card)
+        else card.remove()
+      }
+    }
+    if (!ring?.isConnected && !card?.isConnected) return
     analyser.getByteFrequencyData(bins)
     const light = step(bins, (time - last) / 1000, position / seconds)
     last = time

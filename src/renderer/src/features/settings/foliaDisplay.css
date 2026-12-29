@@ -22,7 +22,7 @@
   container: folia-switching / inline-size;
   margin-block: .65rem;
   padding: .75rem;
-  background: var(--card-fill);
+  background: var(--card-surface);
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
 }
@@ -223,7 +223,7 @@
   margin-block: .5rem;
   padding: .35rem var(--stage-inset);
   border-radius: var(--card-radius);
-  background: var(--card-fill);
+  background: var(--card-surface);
   border: 1px solid var(--line);
 }
 .folia-group .folia-presentation-fields > p:first-child {

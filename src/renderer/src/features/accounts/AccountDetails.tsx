@@ -4,6 +4,7 @@ import type {
   PersonalFeed,
   PersonalLink
 } from '../../../../shared/sourceAccounts'
+import { type ReactNode, Fragment } from 'react'
 import { Choice, MenuButton } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 import { cardSummary, MediaMark } from './AccountCards'
@@ -11,16 +12,27 @@ import { detailDescription } from '../catalogue/detailDescription'
 import { localizedCount } from '../../../../shared/playCount'
 import { duration } from '../../../../shared/model'
 import { ChevronRight } from 'lucide-react'
+import { VideoDetailsDialog } from '../catalogue/VideoDetailsDialog'
 import { AccountCover } from './AccountPanels'
 import { mediaTitle } from '../tracks/mediaTitle'
 
 export { AccountTile, PersonalTrack, cardLayout, MediaMark, accountCountFeed } from './AccountCards'
 
 type Action = (action: PersonalAction, items: PersonalItem[]) => void
-type BatchProps = { songs: PersonalItem[]; selected: boolean; run: Action; en: boolean; clear: () => void }
-export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps) {
+type BatchProps = {
+  songs: PersonalItem[]
+  selected: boolean
+  run: Action
+  en: boolean
+  clear: () => void
+  localActions?: (songs: PersonalItem[]) => ReactNode
+  invert?: () => void
+}
+export function TrackBatchItems({ songs, selected, run, en, clear, localActions, invert }: BatchProps) {
   const cn = (a: string, b: string) => (en ? b : a)
-  const count = ' · ' + songs.length
+  const playable = songs.filter(item => !item.unavailable)
+  const downloads = songs.filter(item => item.download)
+  const count = ' · ' + playable.length
   const video = songs.every((item) => item.video)
   return (
     <>
@@ -32,35 +44,39 @@ export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps)
         </button>
       ) : (
         <>
-          <Choice icon={selected ? 'playResults' : 'playAll'} click={() => run('play', songs)}>
+          {!!playable.length && <Choice icon={selected ? 'playResults' : 'playAll'} click={() => run('play', playable)}>
             {(selected
               ? cn('播放所选', 'Play selected')
               : video
                 ? cn('播放已加载视频', 'Play loaded videos')
                 : cn('播放已加载歌曲', 'Play loaded tracks')) + count}
-          </Choice>
-          {selected && (
-            <Choice icon="playNext" click={() => run('insert', songs)}>
+          </Choice>}
+          {selected && !!playable.length && (
+            <Choice icon="playNext" click={() => run('insert', playable)}>
               {cn('下一首播放', 'Play next') + count}
             </Choice>
           )}
-          <Choice icon={selected ? 'append' : 'appendVisible'} click={() => run('append', songs)}>
+          {!!playable.length && <Choice icon={selected ? 'append' : 'appendVisible'} click={() => run('append', playable)}>
             {(selected
               ? cn('所选歌曲加入队列', 'Queue selected tracks')
               : video
                 ? cn('已加载视频加入队列', 'Queue loaded videos')
                 : cn('已加载歌曲加入队列', 'Queue loaded tracks')) + count}
-          </Choice>
-          {songs.every((item) => item.download) && (
-            <Choice icon="download" click={() => run('download', songs)}>
+          </Choice>}
+          {localActions?.(songs)}
+          {!!downloads.length && (
+            <Choice icon="downloadSelection" click={() => run('download', downloads)}>
               {(selected
                 ? cn('下载所选', 'Download selected')
                 : video
                   ? cn('下载已加载视频', 'Download loaded videos')
-                  : cn('下载已加载歌曲', 'Download loaded tracks')) + count}
+                  : cn('下载已加载歌曲', 'Download loaded tracks')) + ' · ' + downloads.length}
             </Choice>
           )}
         </>
+      )}
+      {invert && (
+        <Choice icon="invertSelection" click={invert}>{cn('反选当前列表', 'Invert selection')}</Choice>
       )}
       {selected && (
         <Choice icon="clearSelection" click={clear}>
@@ -73,6 +89,7 @@ export function TrackBatchItems({ songs, selected, run, en, clear }: BatchProps)
 export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }) {
   const { en, songs, selected, run, clear } = props
   if (!songs.length) return null
+  const playable = songs.filter(item => !item.unavailable)
   const video = songs.every((item) => item.video)
   const cn = (a: string, b: string) => (en ? b : a)
   const play = selected
@@ -101,9 +118,9 @@ export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }
           type="button"
           className="btn account-play-loaded"
           aria-label={play}
-          data-tip={play + ' · ' + songs.length}
-          disabled={busy}
-          onClick={() => run('play', songs)}
+          data-tip={playable.length ? play + ' · ' + playable.length : cn('平台未提供此内容', 'Content unavailable')}
+          disabled={busy || !playable.length}
+          onClick={() => run('play', playable)}
         >
           <Icon name={selected ? 'playResults' : 'playAll'} size={18} />
         </button>
@@ -236,21 +253,62 @@ export function DetailArrow({ label, click, busy }: { label: string; click: () =
     </button>
   )
 }
-export function RecordingPanel({
-  item,
-  en,
-  busy,
-  run,
-  link,
-  play
-}: {
+type RecordingProps = {
   item: PersonalItem
   en: boolean
   busy: boolean
   run: Action
   link: (target: PersonalLink, artistIndex?: number) => void
   play: () => void
-}) {
+}
+
+export function AccountVideoDetails({
+  item, en, busy, run, link, play, source, message, close
+}: RecordingProps & { source: string; message: string; close: () => void }) {
+  const credit = (name: string, target: PersonalLink, index?: number) => (
+    <button type="button" disabled={busy} onClick={() => link(target, index)}>
+      {name}<ChevronRight size={15} aria-hidden />
+    </button>
+  )
+  const artist = item.artists?.length
+    ? item.artists.map(({ name, linked }, index) => (
+        <Fragment key={index}>
+          {index > 0 && <span aria-hidden> / </span>}
+          {linked ? credit(name, 'artist', index) : name}
+        </Fragment>
+      ))
+    : item.artistLink ? credit(item.artistLink, 'artist')
+      : item.entity === 'userId' && item.subtitle ? credit(item.subtitle, 'entity') : item.subtitle
+  return (
+    <VideoDetailsDialog
+      source={source}
+      title={item.title}
+      en={en}
+      busy={busy}
+      close={close}
+      message={message}
+      video={{
+        cover: item.cover,
+        artist,
+        album: item.album && item.albumLink ? credit(item.album, 'album') : item.album !== 'MV' ? item.album : undefined,
+        duration: item.duration,
+        plays: item.plays,
+        playedAt: item.playedAt,
+        published: item.published ? new Date(item.published).toLocaleDateString(en ? 'en' : 'zh-CN') : undefined,
+        description: item.description,
+        ...(item.kind === 'song' && !item.unavailable && {
+          play,
+          next: () => run('insert', [item]),
+          append: () => run('append', [item]),
+          download: item.download ? () => run('download', [item]) : undefined
+        }),
+        comments: item.comments ? () => link('comments') : undefined
+      }}
+    />
+  )
+}
+
+export function RecordingPanel({ item, en, busy, run, link, play }: RecordingProps) {
   const cn = (a: string, b: string) => (en ? b : a)
   const artist = item.artistLink
   return (
@@ -258,7 +316,7 @@ export function RecordingPanel({
       <div className="account-recording-overview">
         <AccountCover cover={item.cover} index={0} />
         <div>
-          <small>{item.video ? cn('视频详情', 'Video details') : cn('歌曲详情', 'Track details')}</small>
+          <small>{cn('歌曲详情', 'Track details')}</small>
           <h2>{mediaTitle(item.title, en, item.video)}</h2>
           {item.subtitle && <p>{item.subtitle}</p>}
           <div className="account-recording-actions">
@@ -339,7 +397,7 @@ export function RecordingPanel({
         )}
         {item.download && (
           <button type="button" disabled={busy} className="pill" onClick={() => run('download', [item])}>
-            <Icon name={item.video ? 'downloadVideo' : 'download'} />
+            <Icon name="download" />
             {cn('下载', 'Download')}
           </button>
         )}

@@ -24,7 +24,8 @@
   margin: 0 6px 16px;
   color: var(--fg);
   --entity-line: color-mix(in srgb, var(--fg) 11%, transparent);
-  --entity-subtle: color-mix(in srgb, var(--fg) 76%, transparent);
+  --muted: var(--card-muted);
+  --entity-subtle: var(--card-muted);
 }
 .playlist-data {
   --art-size: clamp(132px, 19cqi, 172px);
@@ -37,13 +38,9 @@
   padding: clamp(15px, 2.4cqi, 24px);
   border-radius: 19px;
   border: 1px solid var(--entity-line);
-  background:
-    radial-gradient(
-      ellipse 76% 140% at 0 0,
-      color-mix(in srgb, var(--accent) 13%, transparent),
-      transparent
-    ),
-    color-mix(in srgb, var(--panel) 55%, transparent);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
 }
 .playlist-cover {
   grid-area: 1 / 1 / -1 / 2;

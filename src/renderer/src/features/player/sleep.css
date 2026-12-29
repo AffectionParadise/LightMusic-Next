@@ -1,6 +1,7 @@
 .sleep-card {
   border: 1px solid var(--line);
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: var(--card-shadow);
   border-radius: var(--card-radius);
   padding: 14px 18px;

@@ -7,7 +7,7 @@ import { mixPreroll } from './mixAutomation'
 import { makeDeck, smartBlend, prepareStems } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
 import { transitionCue, type MixCovers } from './transitionCue'
-import { transitionDuration, transitionGains } from '../../../core/transition'
+import { useOverlapCue, transitionDuration, transitionGains } from '../../../core/transition'
 import { attachStream, endStream, liveStream, streamInfo } from './videoStream'
 import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
@@ -72,6 +72,7 @@ export function audioHandoff(
         session: number
         id: string
         requested: boolean
+        readyOverlap?: number
         autoSwitch?: boolean
         duration: number
         failed?: boolean
@@ -237,7 +238,7 @@ export function audioHandoff(
       if (ready) {
         const token = prepared
         next.onerror = null
-        if (intent.seconds >= 5) {
+        if (useOverlapCue(mode, intent.seconds)) {
           const elapsed = () => (now.ended ? intent.seconds : now.currentTime - intent.exit)
           endCue = transitionCue(output, elapsed, intent.seconds, p, covers)
         }
@@ -303,6 +304,7 @@ export function audioHandoff(
     )
       return
     prepared.requested = true
+    prepared.readyOverlap = Math.min(left, overlap)
     api.report(prepared.session, 'advance', prepared.key)
   }
   // 自然结束时复用进行中的请求，仍按缓冲回退处理，不计为淡化成功。
@@ -361,6 +363,7 @@ export function audioHandoff(
     const left = Math.max(0, (old.duration - old.currentTime) / old.playbackRate)
     const preroll = !overlap && streamInfo(spare.el) ? Math.max(0, left - 0.014) : 0
     const duration = Math.min(overlap || 0.014, left - preroll)
+    const showCue = useOverlapCue(mode, overlap, duration, prepared.readyOverlap)
     const at = ctx.currentTime + preroll
     const out = live.volume.gain,
       into = spare.volume.gain
@@ -384,8 +387,7 @@ export function audioHandoff(
     spare.el.onerror = null
     prepared = undefined
     swapDecks()
-    // 即使切换前已过一次调度，也要包含五秒方案。
-    if (overlap >= 5 && duration >= 4.9)
+    if (showCue)
       endCue = transitionCue(output, () => ctx.currentTime - at, duration, prefs, covers)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
@@ -420,6 +422,8 @@ export function audioHandoff(
       neural.prepare(view, settings)
     },
     blending: () => !!blend,
+    // 用户关闭轮廓后，本次交接不再展示。
+    hasMixCue: () => !!endCue,
     outcome: () => outcome,
     commit,
     prepare,

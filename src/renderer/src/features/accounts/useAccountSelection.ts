@@ -12,6 +12,10 @@ export function useAccountSelection(items: PersonalItem[] = []) {
   }
   const songs = items.filter((item) => item.kind === 'song')
   const selectedSongs = songs.filter((item) => picked.has(item.key))
+  function invertSongs() {
+    pivot.current = undefined
+    pick(new Set(songs.filter((item) => !picked.has(item.key)).map((item) => item.key)))
+  }
   function restore(keys: Set<string> | undefined, focus?: string) {
     pivot.current = focus
     pick(keys ?? new Set())
@@ -31,5 +35,5 @@ export function useAccountSelection(items: PersonalItem[] = []) {
     pivot.current = rows[mark.current]?.key
     pick(new Set(indices.filter((i) => rows[i]?.kind === 'song').map((i) => rows[i].key)))
   }
-  return { songs, selectedSongs, picked, select, restore, selectAll, chooseSong }
+  return { songs, selectedSongs, picked, select, restore, selectAll, chooseSong, invertSongs }
 }

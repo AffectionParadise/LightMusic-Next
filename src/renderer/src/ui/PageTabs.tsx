@@ -117,23 +117,26 @@ export function PageTabs<K extends string>({
     return () => observer.disconnect()
   }, [signature, selected, folded, en])
 
-  const choices = (except?: K) => items.map(({ id, label: name, icon: Glyph, count }) =>
-    id !== except && (
-      <button
-        key={id}
-        role="menuitem"
-        disabled={disabled}
-        aria-label={count == null ? name : name + ' · ' + count}
-        aria-current={id === current ? 'page' : undefined}
-        onClick={() => onChange(id)}
-      >
-        {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
-        <span>{name}</span>
-        {id === current && <Check size={15} aria-hidden />}
-        {count != null && <small>{count}</small>}
-      </button>
-    )
-  )
+  const choices = (except?: K, hiddenOnly = false) =>
+    items.map(({ id, label: name, icon: Glyph, count }, index) => {
+      const hidden = index >= limit && id !== current
+      if (id === except || (hiddenOnly && !hidden)) return null
+      return (
+        <button
+          key={id}
+          role="menuitem"
+          disabled={disabled}
+          aria-label={count == null ? name : name + ' · ' + count}
+          aria-current={id === current ? 'page' : undefined}
+          onClick={() => onChange(id)}
+        >
+          {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
+          <span>{name}</span>
+          {id === current && <Check size={15} aria-hidden />}
+          {count != null && <small>{count}</small>}
+        </button>
+      )
+    })
   return (
     <nav
       ref={nav}
@@ -181,7 +184,7 @@ export function PageTabs<K extends string>({
           cls={'page-tab-more ' + moreClassName}
           menuClass="library-actions page-tab-menu"
           title={en ? 'More categories' : '更多分类'}
-          content={choices()}
+          content={choices(undefined, true)}
         >
           <span className="page-tab-content">
             {en ? 'More' : '更多'}

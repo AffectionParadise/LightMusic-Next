@@ -7,7 +7,7 @@ import { shortcuts } from './keys'
 import { sound } from './effects'
 import { ddcDefaults } from './ddc'
 import { acousticDefaults } from './listening'
-import type { BarStyle } from './appearance'
+import type { BarStyle, CardMaterial } from './appearance'
 import { regularDefaults } from './regularAppearance'
 import { playerChoices } from './playerChoices'
 import { foliaDisplayDefaults } from './foliaPresentation'
@@ -146,6 +146,8 @@ export const defaults = {
   material: 'none',
   playerMaterial: 'follow',
   glassTint: 125,
+  cardMaterial: 'classic' as CardMaterial,
+  cardTint: 1,
   barStyle: 'frosted' as BarStyle,
   barGlass: 1,
   readable: true,

@@ -74,10 +74,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.account-chooser .account-identity small[dir] {
+.account-chooser .account-nickname {
   grid-column: 1 / -1;
   white-space: normal;
-  overflow-wrap: anywhere;
+  word-break: break-all;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

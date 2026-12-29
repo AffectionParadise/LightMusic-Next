@@ -9,7 +9,7 @@
   grid-template-columns: minmax(155px, 1fr) auto auto;
   padding: 7px 15px 9px;
   gap: 3px 14px;
-  background: linear-gradient(115deg, color-mix(in srgb, var(--signal) 9%, var(--surface)), var(--surface));
+  background: var(--card-surface);
   border: 1px solid var(--edge);
   border-radius: var(--panel-radius);
 }

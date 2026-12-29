@@ -5,17 +5,25 @@ export const islandSize = { width: 348, height: 40 }
 type Display = { bounds: Rect; workArea: Rect }
 
 // 采用共享弹窗的 8 DIP 留白。即使在负坐标屏幕，菜单可见边缘也与触发控件相隔 6 DIP。
-export function islandMenuBounds(area: Rect, source: Rect, rows: number, anchor?: IslandMenuAnchor) {
+export function islandMenuBounds(
+  area: Rect,
+  source: Rect,
+  rows: number,
+  anchor?: IslandMenuAnchor,
+  lyricsOpen = false
+) {
   const width = Math.min(308, area.width)
   // 依次计入外边距、面板内边距和边框、移动控件、含间距的位置卡片及底部分隔线。
-  const ideal = 16 + 24 + 40 + (8 + 34 + 102 + 8) + 15 + rows * 40
+  const standard = 16 + 24 + 40 + (8 + 34 + 102 + 8) + 15 + rows * 40
+  // 仅创建原生窗口时为展开控件留位，编辑时固定触发控件和所在窗口。
+  const ideal = Math.min(standard, 560) + (lyricsOpen ? 180 : 0)
   const x = source.x + Math.min(source.width, anchor?.x ?? 28)
   const top = source.y + Math.min(source.height, anchor?.y ?? 0)
   const bottom = Math.min(source.y + source.height, top + (anchor?.height ?? 40))
   const before = top - area.y + 2
   const after = area.y + area.height - bottom + 2
-  const above = after < Math.min(ideal, 560) && before > after
-  const height = Math.min(ideal, 560, area.height, Math.max(240, above ? before : after))
+  const above = after < ideal && before > after
+  const height = Math.min(ideal, area.height, Math.max(240, above ? before : after))
   const left = x - (x - area.x >= width - 32 ? width - 32 : 32)
   const y = above ? top - height + 2 : bottom - 2
   return { bounds: fitWindow({ x: left, y, width, height }, area, [area], 1, 1)!, above }

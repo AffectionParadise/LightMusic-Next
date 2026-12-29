@@ -91,8 +91,8 @@ export function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send'
       </SettingRow>
       <p className="pref-note">
         {cn(
-          '仅在音乐岛贴靠任务栏时生效。开启后可设置歌词对齐、字号和背景显示，保留歌词点击展开和拖动操作，展开后的音乐卡片不受影响。',
-          'Applies only when Music Island is docked to the taskbar. You can set lyric alignment, size and background visibility. The lyric strip can still expand and be dragged, and the expanded card is unchanged.'
+          '仅在音乐岛贴靠任务栏时生效。也可以右键歌词或点音乐卡片的三点按钮，直接调整对齐、背景和字号。点击展开和拖动操作保持不变。',
+          'Applies when docked to the taskbar. Right-click the lyrics or open the card’s three-dot menu to adjust alignment, background and text size. Click to expand or drag as usual.'
         )}
       </p>
       <Reveal className="island-lyric-options">

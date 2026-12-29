@@ -1,4 +1,5 @@
 import { useSampling } from './useSampling'
+import { playbackAnalysis } from '../../lib/playbackAnalysis'
 import { strokePort } from './handwriting'
 import { bindOverlap, overlapTarget } from './foliaOverlap'
 import { handwritingModes, stagePresentation, stageTracks } from '../../../../shared/foliaPresentation'
@@ -11,8 +12,7 @@ import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { setCinemaRoom } from '../../audio/cinemaRoom'
-import { useSoftwareMix } from '../../lib/useSoftwareMix'
-import { timeline } from '../../../../core/lyrics'
+import { captionContent, stageDecoration, stageTimeline } from '../../../../core/foliaCaptions'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
 import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import type { Theme } from '../../../../core/theme'
@@ -53,12 +53,17 @@ type Props = {
   send?: (command: Command) => void
 }
 
+// 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
+function loadTimeout(mode: string, software?: boolean) {
+  return mode === 'machi' ? 20000 : software ? 15000 : 10000
+}
+
 // 沙箱管理 WebGL 上下文。仅通过私有端口接收所选歌曲、歌词时间轴和音频采样，不开放播放器接口。
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const exporting = useSampling(port,!studio && !wallpaper)
   const [frameRevision, setFrameRevision] = useState(0)
-  const [stageState, setStageState] = useState<'loading' | 'ready' | 'recovering' | 'error'>('loading')
+  const [stageState, setStageState] = useState<'loading' | 'recovering' | 'error' | { mode: string }>('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
   const activePort = useRef<MessagePort | undefined>(undefined)
   const watchdog = useRef<number | undefined>(undefined)
@@ -128,8 +133,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     }
   }, [port, relayActivity, wallpaper])
   const { lyrics: still, fps, feedback, reduce } = useMotion(p)
+  const analysis = playbackAnalysis(s, !preview && !studio && !exporting && !still)
   // Chromium 软件合成与 MNN 共用 CPU。仅混音器活动时限制舞台，不改变音频时钟或已存画质配置。
-  const limitStage = useSoftwareMix(s) && !wallpaper && !studio && !preview
+  // 软光栅化时双画布转场会堵塞音频时钟消息。字幕仍按窗口分辨率绘制。
+  const limitStage = s.softwareGraphics && !wallpaper && !studio && !preview
   const song = active(s)
   const autoTheme=p.foliaAiAutoTheme && p.songThemeMode!=='custom'
   const automatic = !!send && !preview && !studio && !wallpaper && !s.privateTrack && !s.privateSession &&
@@ -158,7 +165,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, autoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
-  const animateStyleSwitch = !preview && !studio && !reduce && !feedback && !still && !p.powerSave
+  const stageTimeout = loadTimeout(p.style, limitStage)
+  const animateStyleSwitch = !limitStage && !preview && !studio && !reduce && !feedback && !still && !p.powerSave
   const overlap = useMemo(() => overlapTarget(s, animateStyleSwitch && !wallpaper), [s, animateStyleSwitch, wallpaper])
   const previewDuration = studio ? duration : undefined
   const profile = p.foliaProfiles?.[p.style]
@@ -178,16 +186,41 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const stageDuration = placeholder?.duration ?? duration
   const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const display = p.foliaDisplay
-  const { roman, explicit, translated, splitTracks } = stageTracks(p, s.lines)
+  const { roman } = stageTracks(p, s.lines)
   const segmented = useMemo(
     () => song?.id ? applyLyricSegments(s.lines, p.lyricSegments?.[song.id] ?? []) : s.lines,
     [s.lines, p.lyricSegments, song?.id]
   )
-  const lines = useMemo(
-    () => placeholder?.lines ?? timeline(segmented, duration, translated, splitTracks,
-      explicit ? 'both' : undefined).lines,
-    [placeholder, segmented, duration, translated, splitTracks, explicit]
-  )
+  const preference = captionContent(display, p.style, params)
+  const decoration = stageDecoration(p.style, stageProfile)
+  const { lines, captions } = useMemo(() => placeholder
+    ? { lines: placeholder.lines, captions: null }
+    : stageTimeline(segmented, duration, { ...display, content: preference }, {
+        translation: p.translation, romanization: p.romaji, kana: p.furigana, timed: p.wordByWord, decoration
+      }), [placeholder, segmented, duration, display.rows, preference, decoration, display.subtitles, display.harmony,
+        display.upcoming, p.translation, p.romaji, p.furigana, p.wordByWord])
+  // 宿主播放栏可以拖动，紧凑布局已缩短舞台。只预留与实际舞台相交的部分。
+  useEffect(() => {
+    const frame = stageFrame.current
+    if (!frame || !port || studio || wallpaper || !captions) return
+    const host = frame.closest('main')
+    if (!host) return
+    let last = -1
+    const update = () => {
+      const bottom = frame.getBoundingClientRect().bottom
+      const bar = host.querySelector('.playback-bar')?.getBoundingClientRect()
+      const inset = bar?.height ? Math.max(0, Math.ceil(bottom - bar.top)) : 0
+      if (inset !== last) port.postMessage({ captionInset: last = inset })
+    }
+    const size = new ResizeObserver(update)
+    size.observe(frame)
+    const bar = host.querySelector('.playback-bar')
+    if (bar) size.observe(bar)
+    const observer = new MutationObserver(update)
+    observer.observe(host, { attributes: true, attributeFilter: ['style', 'class'] })
+    update()
+    return () => { size.disconnect(); observer.disconnect() }
+  }, [port, studio, wallpaper, !!captions])
   // Folium 将歌词数组用作挂载键，每次调整都克隆数组会重建预览并打断输入。
   const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
   useEffect(() => () => port?.close(), [port])
@@ -223,6 +256,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         cinema: !wallpaper && !studio ? display.cinema : undefined,
         calmScene: reduce || feedback,
         lowScene: limitStage || p.powerSave,
+        stageTimeout,
         wallpaper,
         relayActivity,
         staticMode: still,
@@ -242,7 +276,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         songAlbum: song?.album,
         coverUrl: largeCover(song?.cover) || cover,
         seed: song?.id,
-        lines: sent.current?.port === port && sent.current.lines === lines ? undefined : lines,
+        ...(sent.current?.port === port && sent.current.lines === lines ? {} : { lines, captions }),
         paused,
         duration: stageDuration,
         language: p.language === 'en' ? 'en' : 'zh-CN',
@@ -268,9 +302,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         ...presentation,
         animateStyleSwitch,
         mixSession: overlap?.session,
-        analysis: preview || studio ? undefined :
-          p.foliaAnalysis && s.foliaScan?.session === s.session && s.foliaScan?.data ? s.foliaScan.data :
-          p.foliaBeatPulse && s.autoMix?.session === s.session ? s.autoMix.analysis : undefined,
+        session: s.session,
+        analysis,
       }
     })
     sent.current = { port, lines }
@@ -284,6 +317,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     still,
     fps,
     limitStage,
+    stageTimeout,
     exporting,
     p.lyricRenderScale,
     p.lyricAntialias,
@@ -305,18 +339,15 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     theme,
     song,
     lines,
+    captions,
     placeholder,
     paused,
     stageDuration,
     roman,
     preview,
     studio,
-    p.foliaBeatPulse,
-    p.foliaAnalysis,
-    s.foliaScan,
+    analysis,
     s.session,
-    s.autoMix?.session,
-    s.autoMix?.analysis
   ])
   useEffect(() => {
     if (port && overlap) return bindOverlap(port, overlap)
@@ -343,12 +374,15 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       [bins.buffer]
     )
   }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, previewDuration])
+  // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
+  const readyMode = typeof stageState === 'object' && stageState.mode === p.style ? stageState.mode : undefined
   return (
     <iframe
       ref={stageFrame}
       className="folia"
       data-content={studio ? undefined : kind}
-      data-stage-state={stageState}
+      data-stage-state={typeof stageState === 'string' ? stageState : readyMode ? 'ready' : 'loading'}
+      data-stage-mode={readyMode}
       style={{ opacity: profile?.opacity ?? 1 }}
       key={frameRevision}
       src={`light://folia/index.html?frame=${frameRevision}`}
@@ -370,9 +404,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             stageReady.current = false
             setStageState('loading')
             window.clearTimeout(watchdog.current)
+            // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, 5000)
+            }, loadTimeout(data.mode, limitStage))
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)
@@ -380,7 +415,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             requestedMode.current = data.mode
             recoveryAttempts.current = 0
             window.clearTimeout(watchdog.current)
-            setStageState('ready')
+            setStageState({ mode: data.mode })
           } else if (data?.stageStatus === 'error') {
             retryStage(port1, data.reason || 'unknown')
           }
@@ -390,7 +425,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         setPort(port1)
         watchdog.current = window.setTimeout(() => {
           if (!stageReady.current) retryStage(port1, 'timeout')
-        }, 5000)
+        }, stageTimeout)
       }}
     />
   )

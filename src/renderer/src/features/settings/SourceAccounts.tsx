@@ -21,6 +21,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { UserAvatar } from '../../ui/UserAvatar'
 import { SourceBadge } from '../tracks/TrackBadges'
 import './sourceAccounts.css'
+import { EmptyState } from '../../ui/EmptyState'
 
 export function SourceLoginDialog({ en, close }: { en: boolean; close: () => void }) {
   const ref = useDialogFocus<HTMLElement>('sourceLogin', '.account-login-trigger')
@@ -91,7 +92,13 @@ function AccountList({
     )
   if (!accounts) return <BusyIcon />
   if (!accounts.length)
-    return <p role="status">{cn('暂无可用的音源账号。', 'No music sources available.')}</p>
+    return (
+      <EmptyState
+        compact
+        title={cn('暂无可用的音源账号。', 'No music sources available.')}
+        description={cn('当前没有可登录或已连接的音源。', 'There are no music sources available to sign in or connect.')}
+      />
+    )
   const matches = new Set(accounts.filter(account => accountMatches(account, query)))
   const row = (account: AccountView) => (
     <LoginRow key={account.source} account={account} en={en} settings={!dialog} visible={matches.has(account)} />
@@ -125,11 +132,11 @@ function AccountList({
       </div>
       <Reveal mode="details">
         {!matches.size && (
-          <p role="status">
-            {cn('没有匹配的音源或账号', 'No matching sources or accounts')}
-            <br />
-            <small>{cn('试试音源简称、名称或已登录的账号昵称。', 'Try a source code, name or signed-in nickname.')}</small>
-          </p>
+          <EmptyState
+            compact
+            title={cn('没有匹配的音源或账号', 'No matching sources or accounts')}
+            description={cn('试试音源简称、名称或已登录的账号昵称。', 'Try a source code, name or signed-in nickname.')}
+          />
         )}
       </Reveal>
       {native.map(row)}

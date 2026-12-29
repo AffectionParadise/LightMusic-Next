@@ -13,7 +13,7 @@
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius, 17px);
-  background: var(--card-fill);
+  background: var(--card-surface);
   box-shadow: var(--card-shadow);
 }
 .folia-exchange-row {

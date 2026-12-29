@@ -197,7 +197,7 @@
   overflow: auto;
   border-radius: var(--field-radius, 11px);
   padding: 16px;
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .score-library .score-view {
   scrollbar-gutter: stable both-edges;

@@ -1,3 +1,4 @@
+import { cardMaterials } from '../../src/shared/appearance.ts'
 import { listeningLibrary } from '../helpers/listening-library.mjs'
 import { _electron as electron } from 'playwright'
 import {
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { answerPrompt } from '../helpers/decision.mjs'
+import { sampleOverlay } from './overlay-matrix.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'lm-annual-'))
 const output = resolve('.scratch/runs/annual')
@@ -241,6 +243,13 @@ try {
         nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className)
       )
     assert.deepEqual(overflow, [])
+    const overlap = await w.locator('.annual-hero').evaluate(hero => {
+      const art = hero.querySelector('canvas').getBoundingClientRect()
+      return [...hero.querySelectorAll('.annual-imprint,.annual-total,.annual-blank strong')]
+        .filter(el => el.getBoundingClientRect().right > art.left + 0.5)
+        .map(el => el.className || el.tagName)
+    })
+    assert.deepEqual(overlap, [], name + ' · keep the report heading clear of the sleeve')
   }
   await size(1280, 900)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
@@ -261,6 +270,70 @@ try {
   assert.equal(original.count, 10)
   assert.equal(original.streak, 27)
   await screenshot('annual')
+  const panels = w.locator('.report-insights,.annual-trends,.annual-top,.report-panel')
+  const chart = w.locator('.annual-chart i').first()
+  const panel = w.locator('.report-insights')
+  const reportPrefs = (await w.evaluate(() => window.light.initial())).prefs
+  await w.mouse.move(12, 20)
+  for (const appearanceMode of ['dark', 'light']) {
+    await send({ type: 'settings', patch: { appearanceMode, followOS: false, reduce: true } })
+    await w.locator('main.' + appearanceMode).waitFor()
+    await panel.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const chartColor = await chart.evaluate(el => getComputedStyle(el).backgroundColor)
+    const fills = new Set()
+    for (const cardMaterial of cardMaterials) {
+      const solid = cardMaterial === 'solid'
+      const fillsAtTint = new Set()
+      for (const cardTint of [0, 1, 2]) {
+        await send({ type: 'settings', patch: { cardMaterial, cardTint } })
+        await w.locator('main[data-card-material="' + cardMaterial + '"][data-card-tint="' + cardTint + '"]').waitFor()
+        const surfaces = await panels.evaluateAll(nodes => nodes.map(el => {
+          const { backgroundImage, backgroundColor, backdropFilter, boxShadow } = getComputedStyle(el)
+          return { backgroundImage, backgroundColor, backdropFilter, boxShadow }
+        }))
+        assert.ok(surfaces.length >= 5)
+        const [first] = surfaces
+        for (const surface of surfaces) assert.deepEqual(surface, first)
+        if (solid || cardMaterial === 'classic') {
+          assert.equal(first.backgroundImage, 'none')
+          assert.equal(first.backdropFilter, 'none')
+        } else {
+          assert.match(first.backdropFilter, /blur\(/)
+          assert.match(first.backgroundImage, /gradient\(/)
+          assert.doesNotMatch(first.backgroundImage, /url\(|repeating-/)
+        }
+        fillsAtTint.add(first.backgroundColor)
+        if (cardTint === 1) fills.add(first.backgroundImage + ' ' + first.backgroundColor)
+        assert.equal(await chart.evaluate(el => getComputedStyle(el).backgroundColor), chartColor)
+        if (cardTint === 1) {
+          await panel.screenshot({ path: join(output, 'material-' + cardMaterial + '-' + appearanceMode + '.png') })
+        }
+        if (!solid || cardTint === 1) {
+          const labels = (await sampleOverlay(panel)).filter(m => m.kind === 'text')
+          assert.ok(labels.length > 10)
+          for (const m of labels)
+            assert.ok(m.ratio >= 4.5, [appearanceMode, cardMaterial, cardTint, m.label, m.ratio].join(' '))
+        }
+      }
+      assert.equal(fillsAtTint.size, solid ? 1 : 3)
+    }
+    assert.equal(fills.size, cardMaterials.length)
+  }
+  const { appearanceMode, followOS, reduce, cardMaterial, cardTint } = reportPrefs
+  await send({ type: 'settings', patch: { appearanceMode, followOS, reduce, cardMaterial, cardTint } })
+  await w.locator('.annual').evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }))
+  await w.locator('main[data-card-material="classic"][data-card-tint="1"]').waitFor()
+  await send({ type: 'settings', patch: { cardMaterial: 'frosted' } })
+  await w.waitForFunction(() => getComputedStyle(document.querySelector('.report-insights')).backdropFilter.includes('blur'))
+  await w.emulateMedia({ forcedColors: 'active' })
+  await w.waitForFunction(() => {
+    const style = getComputedStyle(document.querySelector('.report-insights'))
+    return style.backdropFilter === 'none' && style.backgroundImage === 'none'
+  })
+  await w.emulateMedia({ forcedColors: 'none' })
+  await w.waitForFunction(() => getComputedStyle(document.querySelector('.report-insights')).backdropFilter.includes('blur'))
+  await send({ type: 'settings', patch: { cardMaterial } })
+  await w.locator('main[data-card-material="classic"]').waitFor()
   const makePoster = w.locator('.annual-save')
   const posterCard = makePoster.locator('.poster-mark i')
   await makePoster.hover()
@@ -422,6 +495,8 @@ try {
   }, poster)
   await w.locator('.annual-save').click()
   await chapter(5)
+  assert.equal(await story.locator('[data-print]').first().getAttribute('data-print'), 'vinyl')
+  assert.equal(await story.locator('[data-print="vinyl"]').getAttribute('aria-pressed'), 'true')
   await captureStory('studio')
   await story.locator('.story-save').click()
   await story.locator('.story-save[aria-busy="false"]').waitFor()
@@ -446,16 +521,18 @@ try {
   assert.equal(readFileSync(poster).readUInt32BE(20), 1600)
   copyFileSync(poster, join(output, 'poster.png'))
   const preview = () => story.locator('canvas').evaluate((el) => el.toDataURL().split(',')[1])
-  const orbit = await preview()
-  assert.ok(readFileSync(poster).equals(Buffer.from(orbit, 'base64')))
-  for (const style of ['aurora', 'sea', 'vinyl', 'paper']) {
+  const vinyl = await preview()
+  assert.ok(readFileSync(poster).equals(Buffer.from(vinyl, 'base64')))
+  const designs = new Set([vinyl])
+  for (const style of ['orbit', 'aurora', 'sea', 'paper']) {
     await story.locator('[data-print="' + style + '"]').click()
     const art = await preview()
-    assert.ok(art !== orbit)
+    assert.ok(!designs.has(art))
+    designs.add(art)
     writeFileSync(join(output, style + '.png'), Buffer.from(art, 'base64'))
   }
-  await story.locator('[data-print="orbit"]').click()
-  assert.ok((await preview()) === orbit)
+  await story.locator('[data-print="vinyl"]').click()
+  assert.ok((await preview()) === vinyl)
   await story.locator('canvas').evaluate((canvas) => {
     const ctx = canvas.getContext('2d')
     const draw = ctx.fillText.bind(ctx)
@@ -481,7 +558,7 @@ try {
   assert.match(labels, /每个听歌日/)
   assert.ok(!labels.includes(original.tracks[0].title) && !labels.includes(original.tracks[0].artist))
   const hidden = await preview()
-  assert.ok(hidden !== orbit)
+  assert.ok(hidden !== vinyl)
   await story.locator('.story-save').click()
   await w.getByText('海报已保存').waitFor()
   assert.ok(readFileSync(poster).equals(Buffer.from(hidden, 'base64')))
@@ -611,6 +688,12 @@ try {
     el.scrollTop = el.scrollHeight
   })
   await screenshot('month-insights')
+  const calendar = w.locator('.annual-calendar')
+  const { x, y, width, height } = await calendar.boundingBox()
+  await w.screenshot({
+    path: join(output, 'calendar-panel.png'),
+    clip: { x: x - 14, y, width: width + 28, height: height + 14 }
+  })
   assert.equal(await w.locator('.annual-calendar rect').count(), 31)
   await w.locator('.annual').evaluate((el) => {
     el.scrollTop = 0
@@ -768,12 +851,14 @@ try {
   )
   assert.ok(monthly.playing)
   await send({ type: 'toggle' })
-  await send({ type: 'settings', patch: { language: 'zh' } })
+  await send({ type: 'settings', patch: { language: 'zh', cardMaterial: 'liquid', cardTint: 2 } })
   const beforeQuit = await data()
   await app.close()
   app = await launch()
   w = await mainWindow()
   await w.locator('.annual-total').waitFor()
+  assert.equal(await w.locator('main').getAttribute('data-card-material'), 'liquid')
+  assert.equal(await w.locator('main').getAttribute('data-card-tint'), '2')
   assert.deepEqual(await data(), beforeQuit)
   await size(830, 680)
   await w.getByRole('button', { name: '统计说明' }).click()

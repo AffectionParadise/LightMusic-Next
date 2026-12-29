@@ -28,10 +28,10 @@ function Studio({
   const [message, note] = useState('')
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const styles: [PrintStyle, string][] = [
+    ['vinyl', t('海岸黑胶', 'Vinyl')],
     ['orbit', t('落日星环', 'Orbit')],
     ['aurora', t('极光之夜', 'Aurora')],
     ['sea', t('暮色海岸', 'Dusk')],
-    ['vinyl', t('深海黑胶', 'Vinyl')],
     ['paper', t('日光纸笺', 'Sunlight')]
   ]
   useLayoutEffect(() => {
@@ -65,7 +65,7 @@ function Studio({
             : style === 'aurora'
               ? t('极光的起伏，来自这段时间的收听曲线。', 'Your listening time shapes the northern lights.')
               : style === 'vinyl'
-                ? t('唱片留住记忆，音柱记录收听时长。', 'A vinyl print with your listening timeline.')
+                ? t('唱片中央印着年份，下方的柱形图记录收听时长。', 'The label shows the year. The bars below show listening time.')
                 : t('听歌时长，勾勒出山峦的轮廓。', 'Your listening time shapes the mountain ridge.')}
         </p>
         <div className="story-styles" role="group" aria-label={t('海报样式', 'Poster style')}>
@@ -108,7 +108,7 @@ function Studio({
 
 export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const ref = useRef<HTMLDialogElement>(null)
-  const [options, update] = useState<Print>({ style: 'orbit', hide: false })
+  const [options, update] = useState<Print>({ style: 'vinyl', hide: false })
   const [page, setPage] = useState(studio ? last : 0)
   const [destination, request] = useState({ index: page, replay: false })
   const viewport = useRef<HTMLDivElement>(null)

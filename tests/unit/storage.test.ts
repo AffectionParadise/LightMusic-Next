@@ -37,6 +37,8 @@ it('previews portable display changes and excludes device, path, destructive and
   const json = exportDisplay({
     ...defaults,
     theme: 'custom',
+    cardMaterial: 'aurora',
+    cardTint: 0,
     barStyle: 'liquid',
     barGlass: 2,
     proxy: 'http://localhost:3210',
@@ -61,10 +63,18 @@ it('previews portable display changes and excludes device, path, destructive and
     expect(packet.settings).not.toHaveProperty(field)
   Object.assign(packet.settings, { historyLimit: 0, diskCache: true, volume: 1 })
   expect(displayChanges(JSON.stringify(packet), defaults)).toEqual({
-    counts: { appearance: 2, lyrics: 1, spectrum: 1 },
-    patch: { barStyle: 'liquid', barGlass: 2, fontSize: 36, spectrum: false }
+    counts: { appearance: 4, lyrics: 1, spectrum: 1 },
+    patch: { cardMaterial: 'aurora', cardTint: 0, barStyle: 'liquid', barGlass: 2, fontSize: 36, spectrum: false }
   })
   expect(displayChanges(exportDisplay(defaults), defaults).patch).toEqual({})
+  const glass = { ...defaults, cardMaterial: 'frosted' as const }
+  expect(displayChanges(exportDisplay(defaults), glass).patch).toEqual({ cardMaterial: 'classic' })
+  expect(displayChanges(exportDisplay(glass), defaults).patch).toEqual({ cardMaterial: 'frosted' })
+  const legacy = (cardMaterial: unknown) =>
+    displayChanges(JSON.stringify({ ...packet, settings: { cardMaterial } }), defaults)
+  expect(legacy('glass').patch).toEqual({ cardMaterial: 'liquid' })
+  expect(() => legacy('constructor')).toThrow()
+  expect(() => legacy(['plain'])).toThrow()
   packet.settings.fontSize = 9001
   expect(() => displayChanges(JSON.stringify(packet), defaults)).toThrow()
   expect(() => displayChanges('{"version":1,"settings":{}}', defaults)).toThrow()

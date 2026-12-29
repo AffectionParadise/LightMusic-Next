@@ -4,11 +4,10 @@
 .style .style-item {
   align-items: center;
   min-height: 44px;
-  padding-inline-end: 4px;
   gap: 2px;
   overflow: visible;
   border-radius: var(--field-radius);
-  background: var(--card-fill);
+  background: var(--card-surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .style .style-item.selected {
@@ -19,9 +18,9 @@
 .style .style-item button:first-child {
   align-self: stretch;
   justify-content: flex-start;
-  padding: 8px 6px 8px 13px;
+  padding: 4px 6px 4px 9px;
   text-align: start;
-  border-radius: inherit;
+  border-radius: var(--inner-radius);
   gap: 6px;
   line-height: 1.4;
   white-space: normal;
@@ -41,7 +40,7 @@
   padding: 6px;
   width: 34px;
   height: 34px;
-  border-radius: calc(var(--field-radius) * .8);
+  border-radius: var(--inner-radius);
   display: grid;
   place-items: center;
   flex: none;

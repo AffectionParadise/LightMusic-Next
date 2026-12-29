@@ -144,6 +144,21 @@ it('I11 I12 preserves session only on forget and only reports an actual failed w
   expect(m.value.locked).toBe(false)
   expect(m.value.strip).toBeUndefined()
 })
+it('accepts exactly one taskbar lyric setting per menu action', () => {
+  const accepts = (patch: unknown) => moveSchema.safeParse({ kind: 'lyrics', patch }).success
+  for (const patch of [
+    { islandLyricOnly: true },
+    { islandLyricBackground: false },
+    { islandLyricAlign: 'center' },
+    { islandLyricSize: 11 },
+    { islandLyricSize: 22 }
+  ]) expect(accepts(patch)).toBe(true)
+  for (const patch of [
+    {}, { islandLyricOnly: 1 }, { islandLyricAlign: 'start' }, { islandLyricBackground: 'false' },
+    { islandLyricOnly: true, islandLyricSize: 14 }, { islandLyricSize: 12, mute: true },
+    ...[10, 23, 11.5, '15', Infinity, NaN].map((islandLyricSize) => ({ islandLyricSize }))
+  ]) expect(accepts(patch)).toBe(false)
+})
 it('I16 rejects excess fields, arbitrary bounds, non-finite coordinates and command crossover', () => {
   for (const c of [
     { kind: 'start', id: 0, x: 1, y: 0, touch: false },

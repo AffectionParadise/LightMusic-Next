@@ -3,6 +3,8 @@ import type { MemoryDetail } from '../../../../shared/storage'
 import { sourceName } from '../../../../shared/catalogue'
 import { Reveal } from '../../ui/Disclosure'
 import { ClearField } from '../../ui/Inputs'
+import { EmptyState } from '../../ui/EmptyState'
+import { SearchX } from 'lucide-react'
 
 export function MemoryDetails({
   en,
@@ -139,7 +141,14 @@ export function MemoryDetails({
                 tr('共享记录 ', 'Shared records ') +
                 detail.shared}
             </p>
-            {!shown.length && <p>{tr('未找到匹配的音源', 'No matching source')}</p>}
+            {!shown.length && (
+              <EmptyState
+                compact
+                icon={SearchX}
+                title={tr('未找到匹配的音源', 'No matching source')}
+                description={tr('清除筛选后查看全部音源记录。', 'Clear the filter to view all source records.')}
+              />
+            )}
             {shown.map((v) =>
               line(
                 sourceName(v.source),

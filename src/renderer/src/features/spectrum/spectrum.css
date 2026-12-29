@@ -20,7 +20,7 @@
 .spectrum-monitor {
   padding: 14px 18px 12px;
   border-radius: 15px;
-  background: color-mix(in srgb, var(--base) 82%, transparent);
+  background: var(--card-surface);
   border: 1px solid var(--line);
 }
 .spectrum-caption {

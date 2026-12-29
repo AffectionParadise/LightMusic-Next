@@ -15,7 +15,7 @@ import { rubyText } from './RubyText'
 import { type VocalFrame } from '../../../../core/vocals'
 import type { LyricRun } from './lyricRun'
 import { useLyricFont } from './useLyricFont'
-import { TextLine, WaitingDots } from './TextLine'
+import { TextLine, TimedReading, WaitingDots } from './TextLine'
 
 export function seek(s: Pick<State, 'session' | 'prefs'>, line: Line) {
   if (line.time >= 0)
@@ -127,6 +127,8 @@ const LyricRow = memo(function LyricRow({
         return <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
       const words = trackWords(l, track)
       const original = track === 'text'
+      if (on && p.wordByWord && original && !words?.length && !p.simulateLyrics && l.furigana?.some(n => n.words?.length))
+        return <TimedReading line={l} />
       if (!on || !p.wordByWord || (!words?.length && !(original && p.simulateLyrics)))
         return original ? rubyText(l) : l[track]
       const part = original ? l : { text: l[track]!, words: words!, time: words![0].startTime }

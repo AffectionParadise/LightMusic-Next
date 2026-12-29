@@ -557,6 +557,8 @@ async function background() {
   const { sample } = await import('../helpers/hls-sample.mjs')
   sample(profile.path)
   await settings('themes')
+  await change('cardMaterial', () => el('.card-choices input:not(:checked)').first().click())
+  await choose('cardTint')
   await change('barStyle', () => el('.bar-choices input:not(:checked)').first().click())
   await choose('material')
   await change('coverAccent', () => click('封面', row('coverAccent')), true)

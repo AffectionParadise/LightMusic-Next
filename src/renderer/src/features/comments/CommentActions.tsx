@@ -10,6 +10,7 @@ import { askUser } from '../../ui/DecisionDialog'
 import { accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
 import { AccountQr } from '../accounts/AccountQr'
 import { accountAppName } from '../accounts/loginView'
+import { sourceName } from '../../../../shared/catalogue'
 
 export function useCommentActions(
   targetResource: { kind: NcCommentKind; id: string } | undefined,
@@ -17,7 +18,7 @@ export function useCommentActions(
   reload: () => void,
   changed: (action: CommentOperation, item?: CommentEntry) => void,
   term: string,
-  platform: 'NC' | 'QQ' | 'KG'
+  platform: 'NC' | 'QQ' | 'KG' | 'BI'
 ) {
   const song = targetResource?.id,
     kind = targetResource?.kind
@@ -26,14 +27,12 @@ export function useCommentActions(
   const refresh = useEffectEvent(reload)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const loginMessage = viewer?.officialLogin === 'pending'
-    ? viewer.source === 'QQ'
-      ? cn('请在 QQ 音乐窗口完成登录。', 'Finish signing in on the QQ Music website.')
-      : cn('请在网易云窗口完成登录。', 'Finish signing in on the NetEase website.')
+    ? cn(`请在${sourceName(viewer.source)}窗口完成登录。`, `Finish signing in on the ${sourceName(viewer.source)} website.`)
     : viewer?.login?.expired
       ? cn('二维码已失效。', 'QR code expired.')
-      : accountError(viewer?.login?.error, en) || (viewer?.confirmedQr
-        ? cn('手机已确认，等待读取账号。', 'Confirmed on your phone. Waiting for account details.')
-        : '')
+    : accountError(viewer?.login?.error, en) || (viewer?.confirmedQr
+      ? cn('手机已确认，等待读取账号。', 'Confirmed on your phone. Waiting for account details.')
+      : '')
   const [message, show] = useState(''),
     [busy, wait] = useState(false)
   const writing = useRef(false)
@@ -112,7 +111,7 @@ export function useCommentActions(
               ? cn('在官网登录', 'Sign in on website')
               : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
                 ? cn('刷新二维码', 'Refresh QR code')
-                  : cn('登录' + accountAppName(source, false) + '后评论', 'Sign in to comment')}
+                : cn('登录' + accountAppName(source, false) + '后评论', 'Sign in to comment')}
         </button>
       ),
       editor:
@@ -203,11 +202,7 @@ export function useCommentActions(
       kind: 'remove',
       title: label,
       description:
-        (source === 'KG'
-          ? cn('酷狗音乐 · ', 'Kugou · ')
-          : source === 'QQ'
-            ? cn('QQ 音乐 · ', 'QQ Music · ')
-            : cn('网易云音乐 · ', 'NetEase Music · ')) +
+        sourceName(source) + ' · ' +
         viewer?.name +
         (source === 'QQ'
           ? cn(
@@ -267,12 +262,12 @@ export function useCommentActions(
     const id = item.id
     if (!id || !(source === 'QQ' ? qqCommentId : /^[1-9]\d{0,22}$/).test(id)) return
     const pressed = item.likedByMe === true
-    const readOnly = source === 'KG' || (source === 'QQ' && item.likedByMe === undefined)
+    const readOnly = source === 'KG' || ((source === 'QQ' || source === 'BI') && item.likedByMe === undefined)
     const vote = pressed ? cn('取消点赞', 'Unlike') : cn('点赞', 'Like')
     const count = item.likes.toLocaleString(en ? 'en' : 'zh-CN')
     const hint = source === 'KG'
       ? cn('酷狗音乐仅支持查看点赞状态', 'Likes are read-only on Kugou')
-      : readOnly ? cn('QQ 音乐未返回点赞状态', 'Like status unavailable on QQ Music') : vote
+      : readOnly ? cn(`${sourceName(source)}未返回点赞状态`, `Like status unavailable on ${sourceName(source)}`) : vote
     const open = target?.id === id
     const author = item.author || cn('匿名用户', 'Anonymous')
     return {

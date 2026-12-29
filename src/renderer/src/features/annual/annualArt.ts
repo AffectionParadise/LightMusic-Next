@@ -20,89 +20,113 @@ export function amount(ms: number, en: boolean) {
 
 export const timeLabel = (ms: number, en: boolean) => (ms ? amount(ms, en).join(' ') : '—')
 
-// 自适应封套和离线印刷共用刻纹唱片，绘制和保存均无需封面网址、字体或网络请求。
+// 用五种纯色绘制剪纸海岸。按目标分辨率复用路径，保证屏幕和导出图的封套清晰。
+const coast = [
+  // 天空、太阳与远处岬角
+  ['#f4e8c9', 'M0 0H268V268H0Z'],
+  ['#ee5937', 'M98 111a67 67 0 1 0 134 0a67 67 0 1 0-134 0'],
+  ['#f4e8c9', 'M80 88l53-2 7 1-5 1 26 1-69 1zM191 113l25-2 9 1 35-3 1 6z'],
+  ['#8db6a5', 'M0 94l38 14 28 15 20-5 12 6 4-1 24 14 13 3 10 9H0zM155 149l21-5 12-6 8 2 15-6 42-31 15 1v50z'],
+  ['#327c80', 'M0 110l68 20 9-2 19 11 6-1 22 10 5 8H0zM182 151l28-7 16-10 8-1 27-15 7-2v41z'],
+  // 水面横切纹和日光倒影
+  ['#8db6a5', 'M0 151H268V268H0z'],
+  ['#f4e8c9', 'M0 149H268V151H0zM101 155l66-2 51 1-51 2zM93 161l47-2 18 2 44-1-9 2-57 1zM125 171l56-2 6 2 19 1-94 1zM136 182l23-3 48 1-40 3z'],
+  ['#ee5937', 'M139 152h47l-22 2zM126 157h70l-13 2-40-1zM132 164l50-1 8 3-56 1zM157 168l29 1-15 1-28-1zM142 175h50l-22 4-24-1zM152 185l32-2 9 2-39 2zM144 193l24-3 14 3zM155 201l26-3 6 2z'],
+  ['#327c80', 'M0 174l132-4-21 6 42 1-38 8 19 4-41 9 70 5 43-8-10-12 36-3-48-5 39-11 45-5v109H0z'],
+  ['#8db6a5', 'M75 201l51-2 65 8-25 5 61-6-15 6-99 6 36-10zM128 230l57-6-13 5 77-8-14 10z'],
+  // 灯塔、屋顶、栏杆、峭壁及前景
+  ['#132f39', 'M52 146l5-43h12l6 44zM53 104v-3h3v-9h-2l8-6 1-7 1 7 9 6h-3v9h3v3z'],
+  ['#f4e8c9', 'M54 145l4-40h8l3 42zM58 94h9v7h-9zM36 144v-12h19v12z'],
+  ['#ee5937', 'M57 115h10l1 8H56zM32 132l6-6h16v6z'],
+  ['#132f39', 'M60 137h3v6h-3zM40 135h3v4h-3zM0 120l19 9 4 7 11 2 7 5 24 1 18 8 3 5 14 4 9 8 14 3-34 5 2 4-54 3L0 200zM268 128l-17 9-9 10-12 5-6 6-17 5 41 2-9 5 29 1zM0 178l21-1 24 12 6 7 26 8 8 11 31 8-13 4 52 15 20 1 27 11 35-5 12-5 19-3v27H0z'],
+  ['#327c80', 'M0 142l24 6 38 6-29 1 41 9-67-10 29 8L0 158zM33 203l37 12-23-3 41 16-46-11zM60 238l41 6 19 9z'],
+  // 两只海鸥
+  ['#132f39', 'M73 67q8-3 15 3 4-8 15-9-11 5-14 14-6-7-16-8M49 54q6-3 11 1 2-6 10-7-7 4-9 11-6-5-12-5']
+] as const
+
 // 海报直接绘制唱片，屏幕上唱片独立滑动，轴心和角度与印刷构图一致。
 export function sleeve(c: Ink, year: string, disc: Ink = c) {
   c.save()
-  c.translate(448, 154)
-  const glow = c.createRadialGradient(0, 0, 100, 0, 0, 285)
-  glow.addColorStop(0, '#59f2db66')
-  glow.addColorStop(1, '#1ea89c00')
-  circle(c, 285, glow)
-  c.lineWidth = 0.65
-  for (const r of [151, 165, 218, 261]) {
-    c.strokeStyle = '#b3fced30'
-    c.beginPath()
-    c.arc(0, 0, r, 0, tau)
-    c.stroke()
-  }
-  for (let i = 0; i < 180; i++) {
-    c.rotate(tau / 180)
-    c.fillStyle = i % 5 === 0 ? '#d5f9d4b0' : '#affedd65'
-    c.fillRect(151, -0.4, i % 5 === 0 ? 7 : 3, 0.8)
-  }
-  const wave = c.createLinearGradient(-448, 0, 251, 0)
-  wave.addColorStop(0, '#60ddcd00')
-  wave.addColorStop(0.38, '#71efd6b0')
-  wave.addColorStop(0.7, '#b4f3c7')
-  wave.addColorStop(1, '#ffe9a6aa')
-  c.strokeStyle = wave
-  for (let i = 0; i < 60; i++) {
-    const t = i / 59
-    c.beginPath()
-    c.moveTo(-448, 118 - 68 * t)
-    c.bezierCurveTo(-340, 126 - 161 * t, -320, -122 + 245 * t, -207, -52 + 117 * t)
-    c.bezierCurveTo(-138 + t * 24, -18 - 90 * t, -93, -4 + 38 * t, -13, -6)
-    c.bezierCurveTo(131, -57 + 210 * t, 160, 85 - 251 * t, 258, -102 + 64 * t)
-    c.stroke()
-  }
+  c.translate(250, 165)
+  c.rotate(-0.095)
+  c.translate(-250, -165)
+  c.save()
+  c.translate(349, 165)
   if (disc !== c) disc.setTransform(c.getTransform())
   record(disc, year)
   c.restore()
+
+  c.translate(23, 31)
+  c.fillStyle = '#071621'
+  c.shadowColor = '#050f17b0'
+  c.shadowOffsetY = 10
+  c.shadowBlur = 23
+  c.fillRect(2, 2, 268, 268)
+  c.shadowColor = 'transparent'
+  for (const [ink, path] of coast) {
+    c.fillStyle = ink
+    c.fill(new Path2D(path))
+  }
+  c.fillStyle = '#132f39'
+  c.font = 'bold 10px "Segoe UI", sans-serif'
+  c.fillText('L I G H T M U S I C', 15, 23)
+  c.textAlign = 'right'
+  c.font = '600 8px "Segoe UI", sans-serif'
+  c.fillText('STEREO', 251, 22)
+  c.strokeStyle = '#132f39'
+  c.lineWidth = 1
+  for (const x of [209, 213]) {
+    c.beginPath()
+    c.arc(x, 19, 4, 0, tau)
+    c.stroke()
+  }
+  // 固定随机种子，切换模板不改变印刷颗粒。
+  grain(c, 268, 268, 8200, 0.85, 17)
+  c.fillStyle = '#12303a26'
+  c.fillRect(0, 0, 3, 268)
+  c.restore()
+}
+
+function grain(c: Ink, w: number, h: number, count: number, size: number, seed: number) {
+  function random() {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+  for (let i = 0; i < count; i++) {
+    c.fillStyle = i % 2 ? '#ffffff16' : '#080e1a17'
+    c.fillRect(random() * w, random() * h, size, size)
+  }
 }
 
 export function record(c: Ink, year: string) {
   c.save()
-  c.shadowColor = '#011616cf'
-  c.shadowBlur = 25
-  c.shadowOffsetY = 11
-  circle(c, 136, '#112e30')
-  c.shadowColor = 'transparent'
-  const surface = c.createConicGradient(-0.5, 0, 0)
-  const shades = [
-    '#07151e',
-    '#13282d',
-    '#356460',
-    '#122c33',
-    '#05131b',
-    '#0e222a',
-    '#365856',
-    '#152e37',
-    '#07151e'
-  ]
-  shades.forEach((v, i) => surface.addColorStop(i / 8, v))
-  circle(c, 135, surface)
-  for (let i = 0; i < 75; i++) {
-    const r = 134 - i * 1.06
-    c.strokeStyle =
-      i % 14 < 2 ? '#031620db' : i === 0 ? '#dfecd7cc' : i % 3 === 0 ? '#adefdd5c' : '#79dac537'
+  circle(c, 136, '#080f16')
+  const wax = c.createConicGradient(-0.35, 0, 0)
+  const shades = ['#111820', '#38444a', '#151d24', '#0a121a']
+  for (let i = 0; i <= 8; i++) wax.addColorStop(i / 8, shades[i % 4])
+  circle(c, 134, wax)
+  c.lineWidth = 0.8
+  for (let i = 0; i < 33; i++) {
+    c.strokeStyle = i === 0 ? '#f2e8ce6b' : i % 8 === 0 ? '#050c12' : '#cdd7c72b'
     c.beginPath()
-    c.arc(0, 0, r, 0, tau)
+    c.arc(0, 0, 133 - i * 2.28, 0, tau)
     c.stroke()
   }
-  const label = c.createLinearGradient(-35, -40, 32, 49)
-  label.addColorStop(0, '#ffe4a6')
-  label.addColorStop(0.44, '#ffab73')
-  label.addColorStop(1, '#fc6747')
-  circle(c, 53, label)
-  c.fillStyle = '#542623'
+  circle(c, 56, '#050e15')
+  circle(c, 52, '#f4e8c9')
+  circle(c, 49, '#ee5937')
+  c.beginPath()
+  c.arc(0, 0, 50, 0, Math.PI)
+  c.fillStyle = '#f4e8c9'
+  c.fill()
   c.textAlign = 'center'
   c.font = 'bold 8px "Segoe UI", sans-serif'
-  c.fillText('L I G H T M U S I C', 0, -25)
-  c.font = year.length > 4 ? 'italic bold 12px Georgia, serif' : 'italic bold 21px Georgia, serif'
-  c.fillText(year, 0, 30)
-  circle(c, 8, '#f48659')
-  circle(c, 5, '#14232b')
+  c.fillText('STEREO', 0, -21)
+  c.fillStyle = '#132f39'
+  c.font = 'bold ' + (year.length > 4 ? 12 : 21) + 'px "Segoe UI", sans-serif'
+  c.fillText(year, 0, 29, 76)
+  circle(c, 6, '#f4e8c9')
+  circle(c, 4, '#0b151e')
   c.restore()
 }
 
@@ -163,29 +187,21 @@ export function drawPoster(
   const paper = style === 'paper',
     vinyl = style === 'vinyl'
   const fg = paper ? '#282625' : '#fff9e9',
-    soft = paper ? '#574f40' : vinyl ? '#bee7db' : '#dbd6e4'
-  const accent = orbit ? '#ffd594' : aurora ? '#95f0e4' : paper ? '#97381e' : vinyl ? '#94ecd3' : '#ffb58c'
-  c.fillStyle = orbit ? '#180f24' : aurora ? '#0a122a' : vinyl ? '#092328' : paper ? '#f6ead6' : '#10172b'
+    soft = paper ? '#574f40' : vinyl ? '#cdd9d7' : '#dbd6e4'
+  const accent = orbit ? '#ffd594' : aurora ? '#95f0e4' : paper ? '#97381e' : vinyl ? '#ffac81' : '#ffb58c'
+  c.fillStyle = orbit ? '#180f24' : aurora ? '#0a122a' : vinyl ? '#172832' : paper ? '#f6ead6' : '#10172b'
   c.fillRect(0, 0, 1200, 1600)
   if (orbit) orbits(c, report)
   else if (aurora) auroraArt(c, report)
   else if (vinyl) {
     c.save()
-    c.translate(26, 207)
-    c.scale(1.86, 1.86)
+    c.translate(123, 173)
+    c.scale(1.91, 1.91)
     sleeve(c, recordStamp(report))
     c.restore()
   } else horizon(c, report, paper)
   // 印刷颗粒仅覆盖插图，避开文字。
-  let seed = report.year
-  function random() {
-    seed = (seed * 16807) % 2147483647
-    return seed / 2147483647
-  }
-  for (let i = 0; i < 37500; i++) {
-    c.fillStyle = i % 2 ? '#ffffff13' : '#080e1a12'
-    c.fillRect(random() * 1200, random() * 932, 1.5, 1.5)
-  }
+  grain(c, 1200, 932, 37500, 1.5, report.year)
   const text = (
     value: string,
     x: number,
@@ -225,8 +241,14 @@ export function drawPoster(
   c.textAlign = 'left'
   rule(119)
   const stamp = recordStamp(report)
-  text(stamp, 64, 304, stamp.length === 4 ? 184 : 96, fg, 580, 'italic')
-  text(h.span, 80, 375, 31, fg, 513, '500')
+  if (vinyl) {
+    c.textAlign = 'center'
+    text(h.span, 600, 181, 32, soft, 1050, '500')
+    c.textAlign = 'left'
+  } else {
+    text(stamp, 64, 304, stamp.length === 4 ? 184 : 96, fg, 580, 'italic')
+    text(h.span, 80, 375, 31, fg, 513, '500')
+  }
   const [value, unit] = amount(report.ms, en)
   const width = text(value, 68, 939, 122)
   text(unit, 86 + width, 938, 39, accent)
@@ -266,7 +288,7 @@ export function drawPoster(
   report.buckets.forEach(({ ms }, i) => {
     const height = ms ? Math.max(8, (ms / max) * 76) : 2
     c.fillStyle =
-      ms === max ? accent : aurora ? '#65669c' : paper ? '#b69972' : vinyl ? '#43867f' : '#766485'
+      ms === max ? accent : aurora ? '#65669c' : paper ? '#b69972' : vinyl ? '#669d9c' : '#766485'
     const bar = Math.min(pitch * 0.72, 64)
     c.beginPath()
     c.roundRect(

@@ -73,6 +73,24 @@
   width: 32vmin;
   height: 32vmin;
 }
+.album-meta .song {
+  position: relative;
+}
+.album-meta .song > .playback-mix-card {
+  inset-inline-end: -3px;
+}
+.song-card > .playback-mix-card {
+  inset: -2px;
+  --beam-radius: calc(var(--card-radius) + 2px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playback-mix-card > svg {
+    animation: mix-card-arrive var(--disclosure-fade) var(--ease-out);
+  }
+}
+@keyframes mix-card-arrive {
+  from { opacity: 0; }
+}
 @media (max-width: 980px) {
   .playback-mix-card {
     inset: -4px -3px -4px -6px;

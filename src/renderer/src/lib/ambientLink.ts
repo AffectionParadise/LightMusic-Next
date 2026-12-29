@@ -1,4 +1,5 @@
 import { ambientBudget, ambientEnvelope } from '../../../core/ambientMotion'
+import type { FoliaFeatures } from '../../../shared/foliaAnalysis'
 import { readEnergy, silence, type SpectrumEnergy } from '../../../core/spectrumEnergy'
 import { previewContext } from '../audio/spectrumBus'
 import { spectrumFrameScheduler } from '../audio/spectrumFrameScheduler'
@@ -34,22 +35,26 @@ export function ambientLink(session: number, fps: number, save: boolean) {
   const budget = ambientBudget(fps, save)
   let subscription: ReturnType<typeof spectrumFrameScheduler.subscribe> | undefined
   let live = false
+  let analysis: FoliaFeatures | undefined
+  let enhanced = false
   function release() {
     subscription?.close()
     subscription = undefined
     live = false
+    analysis = undefined
+    enhanced = false
   }
   function ensureSubscription() {
     subscription ??= spectrumFrameScheduler.subscribe(
-      // 背景预算最高为 30 帧，避免只因设置允许 60 帧就把 FFT 读取翻倍。
-      () => ({ session, playing: live, paused: !live, fps: Math.min(30, fps) }),
-      () => {}
+      // 背景只在要绘制的时隙取样，不为无接收者的推送再开一条动画循环。
+      () => ({ session, playing: live, paused: !live, fps: Math.min(30, fps), analysis })
     )
     return subscription
   }
   return {
     envelope,
     budget,
+    get enhanced() { return enhanced },
     setSession(next: number) {
       if (session === next) return
       // 旧会话不再提供数据，保留当前光照和缩放，让包络平滑趋向新信号。
@@ -65,17 +70,24 @@ export function ambientLink(session: number, fps: number, save: boolean) {
       dt: number,
       playing: boolean,
       tuning: Settings,
-      fallback: ReturnType<typeof clockEnergy>
+      fallback: ReturnType<typeof clockEnergy>,
+      features?: FoliaFeatures
     ) {
       let input: Readonly<SpectrumEnergy> | undefined
+      let onset: number | undefined
       if (playing && tuning.linkAmount > 0) {
         live = true
+        analysis = save ? undefined : features
         // 调度器只在窗口内保留一份分析器和一份频谱快照，当前调用负责首帧即时取样。
         const frame = ensureSubscription().sample(now)
-        if (frame?.source === 'live' && frame.session === session) input = frame.energy
-        else input = fallback.sample(now)
+        if (frame?.source === 'live' && frame.session === session) {
+          input = frame.energy
+          // 预览可能和播放页收到同一帧，必须按本消费者的资格决定是否应用起音。
+          if (analysis && !frame.degraded) onset = frame.onset
+        } else input = fallback.sample(now)
       } else if (subscription) release()
-      envelope.advance(input, dt, tuning)
+      enhanced = onset !== undefined
+      envelope.advance(input, dt, tuning, onset)
       // 包络的余量只用于缩放和边光的退场，静音、定位和暂停时不能继续推进纹理。
       return (input?.bass ?? 0) > 0
     }

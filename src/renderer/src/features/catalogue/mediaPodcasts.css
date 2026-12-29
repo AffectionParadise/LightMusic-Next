@@ -159,7 +159,7 @@
 .podcast-shelf {
   padding: var(--hub-pad) 14px 0;
   border-right: 1px solid var(--hub-rule);
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .podcast-shelf > .hub-input {
   flex: none;
@@ -177,6 +177,7 @@
 .podcast-feed {
   display: flex;
   align-items: center;
+  gap: 4px;
   border-radius: var(--row-radius);
   margin-bottom: 4px;
   padding-right: 4px;

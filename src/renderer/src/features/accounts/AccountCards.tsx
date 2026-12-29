@@ -1,5 +1,6 @@
 import type { PersonalItem, PersonalLink, PersonalFeed } from '../../../../shared/sourceAccounts'
 import { localizedCount } from '../../../../shared/playCount'
+import { type Entity, duration } from '../../../../shared/model'
 import { TileButton } from '../catalogue/TileButton'
 import { UserAvatar } from '../../ui/UserAvatar'
 import { type ReactNode, useState } from 'react'
@@ -23,7 +24,6 @@ import {
   AudioLines
 } from 'lucide-react'
 import { PlayCount } from '../tracks/PlayCount'
-import { duration } from '../../../../shared/model'
 
 export function cardSummary(item: PersonalItem, en: boolean) {
   const metric = (value: number | undefined, zh: string, english: string) =>
@@ -65,6 +65,13 @@ export function AccountTile({
   play?: () => void
 }) {
   const summary = cardSummary(item, en)
+  const entityKind: Entity['kind'] | undefined =
+    item.resource ? item.resource.kind
+      : item.entity === 'albumId' ? 'album'
+      : item.entity === 'artistId' ? 'artist'
+        : item.entity === 'radioId' ? 'radio'
+          : item.entity === 'userId' ? 'user'
+            : undefined
   const date = item.playedAt && new Date(item.playedAt).toLocaleDateString(en ? 'en' : 'zh-CN')
   const subtitle = [date, summary || item.description || source].filter(Boolean).join(' · ')
   const action = choosing
@@ -79,9 +86,12 @@ export function AccountTile({
   return (
     <TileButton
       imageKey={item.key}
+      entityKind={entityKind}
       artwork={
         portrait && item.title ? (
-          <UserAvatar className="directory-avatar" name={item.title} src={item.cover} en={en} />
+          <span className="directory-avatar-frame" data-entity-key={item.key}>
+            <UserAvatar className="directory-avatar" name={item.title} src={item.cover} en={en} />
+          </span>
         ) : undefined
       }
       en={en}
@@ -158,8 +168,8 @@ export function PersonalTrack({
         leader={leader}
         selected={selected}
         label={(en ? 'Play ' : '播放 ') + title}
-        tip={en ? 'Play' : '播放'}
-        disabled={busy}
+        tip={item.unavailable ? (en ? 'Content unavailable' : '平台未提供此内容') : (en ? 'Play' : '播放')}
+        disabled={busy || item.unavailable}
         play={play}
       />
       <TrackTitle
@@ -230,10 +240,24 @@ export function PersonalTrack({
 }
 
 export function cardLayout(feed: PersonalFeed) {
-  if (['artists', 'suggestedCreators', 'followers', 'following', 'friends', 'dislikedArtists'].includes(feed)) return 'people'
+  if (
+    [
+      'artists',
+      'suggestedCreators',
+      'followers',
+      'following',
+      'friends',
+      'dislikedArtists',
+      'recentFollowing',
+      'liveFollowing'
+    ].includes(feed)
+  )
+    return 'people'
   if (
     [
       'playlists',
+      'collectedPlaylists',
+      'audioCollections',
       'collection',
       'recommended',
       'home',
@@ -253,7 +277,17 @@ export function cardLayout(feed: PersonalFeed) {
     ].includes(feed)
   )
     return 'library'
-  if (['videos', 'likedVideos', 'recentVideos', 'newVideos', 'suggestedVideos', 'watchLater'].includes(feed))
+  if (
+    [
+      'videos',
+      'likedVideos',
+      'recentVideos',
+      'newVideos',
+      'suggestedVideos',
+      'watchLater',
+      'followingDynamic'
+    ].includes(feed)
+  )
     return 'videos'
   if (['level', 'membership'].includes(feed)) return 'status'
   return 'rows'

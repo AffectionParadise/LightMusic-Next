@@ -217,6 +217,10 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     '汽水音乐未接受本次扫码（2156），请稍后重新登录。',
     'Soda Music declined the QR sign-in (2156). Try again later.'
   ],
+  folderRestricted: [
+    '当前账号无权查看这个收藏夹，其他收藏夹仍可访问。',
+    'This account cannot open this folder. You can still open other folders.'
+  ],
   maintenance: ['官网正在维护，暂时无法核验账号。请在维护结束后重试。', 'Site under maintenance. Try signing in again later.'],
   privateListUnavailable: [
     '官网未提供可核验的个人列表，请到官网查看。',
@@ -230,6 +234,34 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   renewDenied: [
     '平台未允许续期。已核对当前登录仍有效，失效后请重新登录。',
     'Renewal was declined. Your current session is still valid. Sign in again when it expires.'
+  ],
+  renewMissingToken: [
+    '当前会话没有可续期凭据。请重新扫码登录以启用会话续期。',
+    'This session has no refresh credential. Scan the QR code again to enable renewal.'
+  ],
+  renewInfoRejected: [
+    '平台拒绝读取续期状态，当前登录仍有效。请重新扫码登录后重试。',
+    'The platform rejected the renewal status check. Sign in again with a QR code and retry.'
+  ],
+  renewTimestampInvalid: [
+    '平台返回的续期时间无效。请重新扫码登录后重试。',
+    'The platform returned an invalid renewal timestamp. Scan the QR code again and retry.'
+  ],
+  renewChallengeRejected: [
+    '平台未返回续期挑战令牌。请重新扫码登录后重试。',
+    'The platform did not return a renewal challenge token. Scan the QR code again and retry.'
+  ],
+  renewRefreshRejected: [
+    '平台拒绝刷新登录凭据。请重新扫码登录后重试。',
+    'The platform rejected the credential refresh. Scan the QR code again and retry.'
+  ],
+  renewTokenMissingAfterRefresh: [
+    '平台刷新成功但未返回新的续期凭据。请重新扫码登录后重试。',
+    'The refresh response did not include a replacement credential. Scan the QR code again and retry.'
+  ],
+  renewConfirmRejected: [
+    '平台拒绝确认新的登录凭据。请重新扫码登录后重试。',
+    'The platform rejected confirmation of the new credential. Scan the QR code again and retry.'
   ],
   unchanged: ['已回读 QQ 音乐，喜欢状态未改变。', 'QQ Music confirmed no change to your likes.'],
   changed: ['账号或列表已变化，请重新获取', 'Account or list changed. Refresh to continue.'],

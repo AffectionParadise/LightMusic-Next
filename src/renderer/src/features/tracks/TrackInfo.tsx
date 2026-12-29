@@ -13,6 +13,7 @@ import { active, duration, timestamp, trackByline } from '../../../../shared/mod
 import type { Shared } from '../../lib/appContract'
 import { engine } from '../../audio/dsp'
 import { Slider } from '../../ui/Inputs'
+import { EmptyState } from '../../ui/EmptyState'
 import { SourceBadge, QualityBadge } from './TrackBadges'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './trackInfo.css'
@@ -23,7 +24,15 @@ type Props = Pick<Shared, 's' | 'en' | 'set' | 'send' | 'open'> & { time: number
 export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const t = active(s)
   const cn = (zh: string, english: string) => (en ? english : zh)
-  if (!t) return <p>{cn('当前没有播放的曲目', 'No track selected')}</p>
+  if (!t)
+    return (
+      <EmptyState
+        compact
+        icon={Headphones}
+        title={cn('当前没有播放的曲目', 'No track selected')}
+        description={cn('播放一首歌曲后，这里会显示音频与来源信息。', 'Play a track to see its audio and source details here.')}
+      />
+    )
   const total = s.duration || t.duration
   const stream = streamFormat(s, s.actualRecording || t, en)
   const title = mediaTitle(t.title, en, t.video)

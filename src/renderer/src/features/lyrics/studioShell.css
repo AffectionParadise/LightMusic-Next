@@ -27,7 +27,7 @@
 .fx-workspace {
   --gutter: 22px;
   flex-direction: column;
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 .fx-toolbar,
 .fx-actions,

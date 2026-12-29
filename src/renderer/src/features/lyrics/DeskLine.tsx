@@ -102,10 +102,10 @@ export function DeskLine({
           title
         ) : !line.words.length && simulate && line.time >= 0 && end > line.time ? (
           <span className={line.furigana ? 'word' : 'word sweep'} data-text={line.text}>
-            {rubyText(line)}
+            {rubyText(line, line.text, 0, time)}
           </span>
         ) : !line.words.length ? (
-          rubyText(line)
+          rubyText(line, line.text, 0, time)
         ) : (
           <TextLine line={line} desktopTime={time} reduce={reduce} />
         )}

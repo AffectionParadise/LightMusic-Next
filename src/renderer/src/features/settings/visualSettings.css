@@ -232,7 +232,6 @@
     padding-inline: 6px;
   }
 }
-
 main.system-material,
 .material-sample::after {
   background-color: color-mix(in srgb, var(--base) var(--material-tint), transparent);

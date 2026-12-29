@@ -48,15 +48,15 @@ function inMenuBranch(menu: Element, target: Element) {
 }
 
 // 与共享高亮共用菜单相对坐标，从双按钮行进入三列网格时不跳至对边。
-function gridNeighbor(items: HTMLButtonElement[], item: HTMLButtonElement, key: string) {
+function gridNeighbor(items: HTMLElement[], item: HTMLElement, key: string) {
   const i = items.indexOf(item)
   if (key === 'ArrowLeft' || key === 'ArrowRight') {
     const next = items[i + (key === 'ArrowLeft' ? -1 : 1)]
     return next?.offsetTop === item.offsetTop ? next : item
   }
   const step = key === 'ArrowUp' ? -1 : 1
-  const center = (b: HTMLButtonElement) => b.offsetLeft + b.offsetWidth / 2
-  const distance = (b: HTMLButtonElement) => Math.abs(center(b) - center(item))
+  const center = (b: HTMLElement) => b.offsetLeft + b.offsetWidth / 2
+  const distance = (b: HTMLElement) => Math.abs(center(b) - center(item))
   for (let n = 1; n < items.length; n++) {
     const next = items[(i + n * step + items.length) % items.length]
     if (next.offsetTop === item.offsetTop) continue
@@ -67,6 +67,11 @@ function gridNeighbor(items: HTMLButtonElement[], item: HTMLButtonElement, key: 
   return item
 }
 
+function closesMenu(target: EventTarget) {
+  return target instanceof Element && !target.closest('[data-menu-control]') &&
+    target.closest('button:enabled:not([data-keep])')
+}
+
 type Props = {
   anchor: MenuAnchor
   label: string
@@ -75,8 +80,9 @@ type Props = {
   cls?: string
   align?: MenuAlign
   initialFocus?: 'first' | 'checked' | 'pointer'
+  closeParentOnSelect?: boolean
 }
-export function PopupMenu({ anchor, label, close, children, cls = '', align, initialFocus = 'checked' }: Props) {
+export function PopupMenu({ anchor, label, close, children, cls = '', align, initialFocus = 'checked', closeParentOnSelect }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [child, setChild] = useState<HTMLButtonElement | null>(null)
   const pending = useRef<{ item: HTMLButtonElement | null; timer: number } | null>(null)
@@ -103,8 +109,13 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
   useLayoutEffect(() => {
     const el = ref.current!
     document.querySelectorAll('.menu-exit').forEach((copy) => copy.remove())
+    // 行内控件只占一个焦点停靠点，左右键操作控件，上下键仍在行间移动。
     const items = () =>
-      Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
+      Array.from(
+        el.querySelectorAll<HTMLElement>('button:enabled, [data-menu-control] input[type=range]:enabled')
+      ).filter(
+        (x) => x.offsetHeight && !x.closest('[inert]') && (!x.closest('[data-menu-control]') || x.tabIndex === 0)
+      )
     const trigger = anchor instanceof HTMLElement ? anchor : anchor.origin ?? (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
     const parent = nested && trigger?.closest('.popup-menu')
@@ -154,7 +165,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       items()[0]?.focus({ preventScroll: true })
     }
     const highlight = bindMenuHighlight(el)
-    const focus = (item?: HTMLButtonElement, initial = false) => {
+    const focus = (item?: HTMLElement, initial = false) => {
       if (!item) return
       const top = el.scrollTop
       item.focus({ preventScroll: true })
@@ -177,6 +188,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       if (compositionKey(e)) return
       const owner = e.target instanceof Element && e.target.closest('.popup-menu')
       if (owner ? owner !== el : Array.from(document.querySelectorAll('.popup-menu')).at(-1) !== el) return
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('[data-menu-control]') &&
+        (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key) ||
+          (e.key === 'Escape' && e.target.hasAttribute('data-dragging')))
+      ) return
       // 原生全选会在菜单后方留下覆盖整个文档的文字选区。
       if (listPrimary(e) && e.key.toLowerCase() === 'a' && !editingShortcut(e)) {
         e.preventDefault()
@@ -211,7 +228,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       choose(null)
       const list = items(),
         n = list.length
-      const i = list.indexOf(document.activeElement as HTMLButtonElement)
+      const i = list.indexOf(document.activeElement as HTMLElement)
       if (e.key.startsWith('Page')) {
         const step = Math.max(1, Math.floor(el.clientHeight / (list[i]?.offsetHeight || 36)) - 1)
         focus(list[Math.max(0, Math.min(n - 1, i + (e.key === 'PageUp' ? -step : step)))])
@@ -265,13 +282,14 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       onWheel={(e) => e.stopPropagation()}
       onClickCapture={(e) => {
         // 导航会同步记录焦点，执行命令前先恢复目标项。
-        if (origin?.isConnected && !origin.closest('.popup-menu') &&
-            (e.target as Element).closest('button:enabled:not([data-keep])'))
+        if (origin?.isConnected && !origin.closest('.popup-menu') && closesMenu(e.target))
           origin.focus({ preventScroll: true })
       }}
       onClick={(e) => {
-        e.stopPropagation()
-        if ((e.target as Element).closest('button:enabled:not([data-keep])')) close()
+        const commit = closesMenu(e.target)
+        // 最终选择也可能关闭父菜单，Esc 和左方向键仍只关闭当前层。
+        if (!commit || !closeParentOnSelect) e.stopPropagation()
+        if (commit) close()
       }}
     >
       <i className="menu-highlight" aria-hidden="true" />
@@ -285,10 +303,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
 export function Submenu({
   label,
   icon = 'add',
+  closeParentOnSelect,
   children
 }: {
   label: string
   icon?: IconName
+  closeParentOnSelect?: boolean
   children: ReactNode
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
@@ -321,7 +341,8 @@ export function Submenu({
         <Icon name="submenuMore" />
       </button>
       {visible && trigger.current && (
-        <PopupMenu cls="child-menu" label={label} anchor={trigger.current} close={() => choose(null)}>
+        <PopupMenu cls="child-menu" label={label} anchor={trigger.current} close={() => choose(null)}
+          closeParentOnSelect={closeParentOnSelect}>
           {children}
         </PopupMenu>
       )}

@@ -1,13 +1,14 @@
 // 无参数时只测合成信号。两个本地文件按原速完整播放，--load 开启独立的固定负载对照。
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { copyFileSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { parseFile } from 'music-metadata'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import { observeAmbient, summarize } from '../helpers/ambient-observer.mjs'
+import { checkBeatGuards } from '../helpers/ambient-beat-guards.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import { spectrumTrack } from './spectrum-ui.mjs'
 
@@ -16,8 +17,17 @@ const files = args.filter(x => !x.startsWith('--'))
 const local = files.length === 2
 const full = local || args.includes('--natural')
 const load = args.includes('--load')
+const beats = args.includes('--beats')
 assert.ok(local || (!files.length && !load))
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-ambient-full-'))
+if (beats) {
+  // 只复制本人已安装的节拍模型。隔离目录内不安装分轨模型，不联网获取任何文件。
+  const dir = process.env.LIGHTMUSIC_TEST_MIX_DIR
+  assert.ok(dir && local, '请设置 LIGHTMUSIC_TEST_MIX_DIR 并指定两首本地歌曲')
+  const models = join(profile.path, 'AutoMix')
+  mkdirSync(models)
+  for (const file of ['beat_this.onnx', 'mel-filterbank.bin']) copyFileSync(join(dir, file), join(models, file))
+}
 const data = {}
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 for (const [i, id] of ids.entries()) {
@@ -64,6 +74,8 @@ try {
   const click = name => w.getByRole('button', { name, exact: true }).first().click()
   const send = c => w.evaluate(c => window.light.send(c), c)
   const toggle = () => send({ type: 'toggle' })
+  const analyze = foliaAnalysis => send({ type: 'settings', patch: { foliaAnalysis } })
+  const enhanced = 'main > canvas.ambient[data-scene=player][data-link-beat]'
   const seek = time => w.evaluate(async time => {
     const { session } = await window.light.initial()
     await window.light.send({ type: 'seek', session, time })
@@ -88,7 +100,10 @@ try {
     const result = summarize(trace)
     console.log(label, JSON.stringify({ cpu: percent(start, usage()), ...result }))
     assert.ok(result.inFlight <= 1 && !result.events.some(e => e[0] === 'error'), label)
+    assert.equal(result.duplicates, 0, label)
     assert.ok(result.page.count > 2, label)
+    assert.equal(result.preview.enhanced, 0, label)
+    if (!beats) assert.equal(result.page.enhanced, 0, label)
     if (label !== 'drag') assert.ok(result.preview.count > 2, label)
     return result
   }
@@ -98,6 +113,20 @@ try {
   } })
   await click('打开播放页')
   await open()
+  if (beats) {
+    const state = await w.evaluate(() => window.light.initial())
+    assert.ok(state.mixFiles?.[0] && state.mixFiles?.[3], '节拍模型未就绪')
+    assert.equal(state.foliaScan, undefined)
+    await w.evaluate(() => {
+      const stop = window.light.onState(({ session, foliaScan: scan, playing }) => {
+        if (!playing || !scan?.data || scan.session !== session) return
+        window.beatReport = { status: scan.status, provider: scan.data.provider,
+          count: scan.data.beatTimes.length, cached: scan.cached, timedOut: scan.timedOut }
+        stop()
+      })
+    })
+    await analyze(true)
+  }
   if (load) {
     startLoad(workers, Math.ceil(duration * 1000) + 90000)
     await Promise.all(workers.map(worker => once(worker, 'online')))
@@ -117,6 +146,13 @@ try {
     assert.ok(Math.abs(ended[0][2] - duration) < 0.2)
     assert.ok(stats.elapsed > (duration - 0.3) * 1000)
     assert.ok(stats.nodes === 1 && !stats.page.blanks && !stats.preview.blanks)
+    if (beats) {
+      const report = await w.evaluate(() => window.beatReport)
+      console.log('analysis', JSON.stringify(report))
+      assert.ok(stats.page.enhanced > 30 && stats.zoomDiff95 > 0, '播放页没有消费本曲节拍')
+      assert.ok(report && !report.timedOut && !report.cached && report.count > 10)
+      await analyze('cached')
+    }
     await w.waitForFunction(async () => !(await window.light.initial()).playing, null, { polling: 200 })
     await toggle()
     await running()
@@ -126,6 +162,12 @@ try {
   await begin()
   await w.waitForTimeout(2200)
   const steady = await finish('dual')
+  if (beats) {
+    await w.locator(enhanced).waitFor()
+    const cached = await w.evaluate(async () => (await window.light.initial()).foliaScan)
+    assert.equal(cached?.cached, true)
+    assert.ok(steady.page.enhanced > 0)
+  }
   assert.equal(steady.nodes, 1)
   assert.ok(steady.reads <= Math.max(steady.page.count, steady.preview.count) + 2)
   await begin()
@@ -140,6 +182,7 @@ try {
   await begin()
   await toggle()
   await w.waitForTimeout(3400)
+  if (beats) assert.equal(await w.locator(enhanced).count(), 0)
   await w.evaluate(() => window.ambientTrace.mark('resume'))
   await toggle()
   await running()
@@ -155,6 +198,12 @@ try {
     }, ids[Number(type === 'next')], { polling: 100 })
     await running()
     await w.waitForTimeout(1200)
+    if (beats) {
+      const state = await w.evaluate(() => window.light.initial())
+      assert.equal(state.foliaScan?.session, state.session)
+      assert.equal(state.foliaScan?.status, type === 'next' ? 'uncached' : 'partial')
+      assert.equal(await w.locator(enhanced).count(), type === 'next' ? 0 : 1)
+    }
   }
   const change = await finish('switch')
   await w.keyboard.press('Escape')
@@ -200,11 +249,27 @@ try {
     await begin()
     await w.waitForTimeout(5200)
     const recovered = await finish('recovered')
+    if (beats) {
+      assert.ok(blocked.page.enhanced < blocked.page.count / 2)
+      assert.ok(recovered.page.enhanced > 0)
+    }
     for (const side of ['page', 'preview']) {
       assert.equal(blocked[side].tiers.at(-1)?.[0], 15)
       assert.ok(blocked[side].tiers.length <= 2)
       assert.equal(recovered[side].tiers.at(-1)?.[0], 30)
     }
+  }
+  if (beats) {
+    if (!load) await open()
+    await w.locator(enhanced).waitFor()
+    await begin()
+    await analyze(false)
+    await w.locator(enhanced).waitFor({ state: 'detached' })
+    await w.waitForTimeout(2100)
+    const off = await finish('disabled')
+    assert.equal(off.workers, 0)
+    assert.ok(off.page.enhanced < 5 && !off.page.blanks && off.page.count > 20)
+    assert.equal(await w.evaluate(async () => (await window.light.initial()).foliaScan), undefined)
   }
   if (!local) {
     await open()
@@ -212,6 +277,7 @@ try {
     await w.waitForTimeout(1800)
     const slow = await finish('delayed')
     assert.ok(slow.page.count > 20 && slow.preview.count > 20)
+    await checkBeatGuards(app, w, send)
   }
   assert.equal(change.workers, 0)
   assert.deepEqual(errors, [])

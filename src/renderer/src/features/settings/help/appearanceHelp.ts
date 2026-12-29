@@ -339,6 +339,14 @@ export const appearanceHelp = {
     '0% 显示纯主题底色，100% 最大程度透出系统材质。主窗和播放页的原生模糊共用此设置，文字、按钮和透明播放页不受影响。',
     '0% shows a solid theme color. 100% reveals as much of the system material as possible. This also applies to native player blur. Text, controls and the transparent player are unaffected.'
   ],
+  cardMaterial: [
+    '默认的经典材质沿用原设置页的半透明底色和轻阴影。磨砂玻璃柔化背景，液态玻璃更通透，边缘带有高光。极光渐变跟随强调色，纯色完全遮住背景。卡片和播放底栏分别设置，封面、图表和海报不受影响。',
+    'Classic, the default, uses the original settings cards’ translucent fill and subtle shadow. Frosted softens the background. Liquid glass lets more color through and highlights the edges. Aurora follows the accent. Solid blocks the background. The player bar, covers, charts and exported posters are independent.'
+  ],
+  cardTint: [
+    '调整卡片透出背景的程度。背景复杂时可选浓郁。纯色会保留这项选择，切回其他材质时恢复。',
+    'Control how much of the background shows through cards. Choose Dense for busy artwork. Solid keeps this choice for when you switch back.'
+  ],
   barStyle: [
     '选择常规底栏和 Folia 紧凑底栏的背景。液态玻璃的折射、高光与阴影随背景变化。滑过相邻按钮时玻璃会短暂融合，按下时伸展，松开后回弹。弹窗沿用常规样式。进度和音量滑块会放大下方轨道。减少动效会关闭指针跟随和回弹，省电时仅保留柔化和静态高光。极光渐变跟随强调色，纯色完全遮住背景。封面下的侧栏控件保持透明。',
     'Style the full and compact Folia bars. Liquid glass adapts refraction, highlights and shadows to the backdrop. Glass joins briefly as you move between neighboring buttons, stretches on press and springs back on release. Popups keep their standard appearance. Seek and volume thumbs magnify the track. Reduced motion turns off pointer tracking and bounce. Power saver uses blur and static highlights. Aurora follows the accent. Solid blocks the background. Controls under the cover stay transparent.'

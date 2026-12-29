@@ -63,7 +63,7 @@ export function setupSound(
   let signal: AudioWorkletNode | undefined,
     config: Record<string, unknown> = {}
   let padding = 0
-  let gainRevision=0, gainTrack:string|undefined
+  let gainRevision = 0, gainTrack: string | undefined
   function refreshLatency() {
     engine.lookahead = (128 + padding) / ctx.sampleRate
     engine.latency = ctx.baseLatency + engine.lookahead
@@ -106,10 +106,10 @@ export function setupSound(
         processorOptions: { lookahead: true }
       })
       signal = next
-      next.port.onmessage=({data})=>{
-        if(signal===next && data?.type==='liveGain' && data.revision===gainRevision &&
-          Number.isFinite(data.db) && data.db<=0 && data.db>=-24 && Number.isFinite(data.seconds))
-          gainMeter.publish({db:data.db,seconds:data.seconds})
+      next.port.onmessage = ({ data }) => {
+        if (signal === next && data?.type === 'liveGain' && data.revision === gainRevision &&
+          Number.isFinite(data.db) && data.db <= 0 && data.db >= -24 && Number.isFinite(data.seconds))
+          gainMeter.publish({ db: data.db, seconds: data.seconds })
       }
       onProcessorFailure(next, () => {
         if (signal === next) bypass('failed')
@@ -137,10 +137,10 @@ export function setupSound(
     room.configure(p.effectsOn && !p.mono && running && !!cinema?.enabled && cinema.spatial, reset || !running)
     ddc.configure(p)
     const fx = p.effectsOn ? p : sound
-    const {db,source}=playbackGain(p,t,notes)
-    const liveTarget=t && source==='missing' && p.smartGain ? p.smartTarget : undefined
-    if(reset || t?.id!==gainTrack || config.liveTarget!==liveTarget){
-      gainTrack=t?.id
+    const { db, source } = playbackGain(p, t, notes)
+    const liveTarget = t && source === 'missing' && p.smartGain ? p.smartTarget : undefined
+    if (reset || t?.id !== gainTrack || config.liveTarget !== liveTarget) {
+      gainTrack = t?.id
       ++gainRevision
       gainMeter.publish()
     }
@@ -151,7 +151,7 @@ export function setupSound(
     padding = viper?.padding ?? 0
     if (signal && engine.state === 'active') refreshLatency()
     config = {
-      gainRevision,liveTarget,
+      gainRevision, liveTarget,
       pitch: fx.tape ? 0 : pitch,
       stereo,
       karaoke,
@@ -202,7 +202,7 @@ export function setupSound(
       space.close()
     },
     flush: () => {
-      config.gainRevision=++gainRevision
+      config.gainRevision = ++gainRevision
       gainMeter.publish()
       room.flush()
       space.flush()

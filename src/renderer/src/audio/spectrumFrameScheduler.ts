@@ -1,4 +1,6 @@
 import { readSpectrumBands, type SpectrumEnergy } from '../../../core/spectrumEnergy'
+import { beatOnset } from '../../../core/spectrumBeat'
+import type { FoliaFeatures } from '../../../shared/foliaAnalysis'
 import {
   clampSpectrumValue,
   emptySpectrumBands,
@@ -15,6 +17,7 @@ export type SpectrumFrameConsumerState = {
   paused?: boolean
   enabled?: boolean
   fps?: number
+  analysis?: FoliaFeatures
 }
 
 type SpectrumSource = Exclude<ReturnType<typeof shareSpectrum>, undefined>
@@ -27,7 +30,7 @@ export type SpectrumFrameSchedulerHost = {
 
 type Subscriber = {
   state: () => SpectrumFrameConsumerState
-  receive: (frame: SpectrumFrame) => void
+  receive?: (frame: SpectrumFrame) => void
   closed: boolean
   latest?: SpectrumFrame
 }
@@ -133,6 +136,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   let source: SpectrumSource | undefined
   let sourceSession: number | undefined
   let raf = 0
+  let listeners = 0
   let due = 0
   let lastSample = -Infinity
   let lastSession: number | undefined
@@ -147,7 +151,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   }
 
   function schedule() {
-    if (!subscribers.size || raf) return
+    if (!listeners || raf) return
     raf = host.requestFrame(tick)
   }
 
@@ -205,13 +209,13 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       let frame: SpectrumFrame
       if (!state.playing) {
         frame = silentFrame(state.session, now, base.frameId, state.paused ?? true)
-      } else if (state.session === activeSession) {
+      } else if (state.session === activeSession && !state.paused) {
         frame = base
       } else {
         frame = silentFrame(state.session, now, base.frameId, state.paused ?? false)
       }
       subscriber.latest = frame
-      subscriber.receive(frame)
+      subscriber.receive?.(frame)
     }
   }
 
@@ -220,17 +224,17 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       if (subscriber.closed || state.enabled === false) continue
       const frame = silentFrame(state.session, now, frameId, state.paused ?? true)
       subscriber.latest = frame
-      subscriber.receive(frame)
+      subscriber.receive?.(frame)
     }
   }
 
   function sampleAt(now: number, force = false) {
     const states = activeStates()
     if (!states.length) return
-    const live = states.find(({ state }) => state.enabled !== false && state.playing && state.session >= 0)
+    const live = states.find(({ state }) => state.enabled !== false && state.playing && !state.paused && state.session >= 0)
     const interval = intervalOf(states)
     if (!live) {
-      if (!force && lastSample !== -Infinity && now - lastSample < interval * 0.9) return
+      if (!force && lastSession === undefined && lastSample !== -Infinity && now - lastSample < interval * 0.9) return
       closeSource()
       lastSession = undefined
       publishSilent(states, now)
@@ -238,8 +242,9 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       return
     }
     const session = live.state.session
-    const cacheWindow = interval ? interval * 0.9 : 2
-    if (!force && lastSession === session && lastSample !== -Infinity && now - lastSample < cacheWindow) {
+    // 背景已按绘制预算选好时隙。没有主动推送时只合并同帧读取，避免拿到上一时隙的拍点。
+    const cacheWindow = listeners && interval ? interval * 0.9 : 2
+    if (lastSession === session && (now === lastSample || (!force && now - lastSample < cacheWindow))) {
       return live.subscriber.latest
     }
     const active = ensureSource(session)
@@ -256,8 +261,23 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       true,
       false
     )
+    // 一次 FFT 只查一次媒体时钟。可选时钟失效或分析缺失都不能中断基础频谱发布。
+    if (frame.source === 'live' && active?.mediaTime && !host.hidden?.()) {
+      const analysis = states.find(({ state }) => state.enabled !== false && state.playing &&
+        !state.paused && state.session === session && state.analysis?.beatTimes.length)?.state.analysis
+      if (analysis) {
+        try {
+          const time = active.mediaTime()
+          if (time !== undefined && Number.isFinite(time) && time >= 0) {
+            frame.mediaTime = time
+            frame.onset = beatOnset(analysis.beatTimes, time, analysis.coverage)
+          }
+        } catch { /* 音频设备交接时媒体时钟可能已释放，本帧仍使用原始频段。 */ }
+      }
+    }
     lastSample = now
     lastSession = session
+    due = now + interval
     publish(frame, states, session, now)
     return frame
   }
@@ -265,21 +285,20 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   function tick(now: number) {
     raf = 0
     if (!subscribers.size) return
-    const states = activeStates()
-    const interval = intervalOf(states)
     if (!due || now >= due - 0.25) {
-      sampleAt(now, true)
-      due = now + interval
+      if (!sampleAt(now, true)) due = now + 250
     }
     schedule()
   }
 
-  function subscribe(state: () => SpectrumFrameConsumerState, receive: (frame: SpectrumFrame) => void) {
+  function subscribe(state: () => SpectrumFrameConsumerState, receive?: (frame: SpectrumFrame) => void) {
     const subscriber: Subscriber = { state, receive, closed: false }
     subscribers.add(subscriber)
+    if (receive) listeners++
     wake()
     return {
       sample(now: number) {
+        if (subscriber.closed) return
         sampleAt(now)
         return subscriber.latest
       },
@@ -287,7 +306,12 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       close() {
         if (subscriber.closed) return
         subscriber.closed = true
+        subscriber.latest = undefined
         subscribers.delete(subscriber)
+        if (receive && --listeners === 0 && raf) {
+          host.cancelFrame(raf)
+          raf = 0
+        }
         if (!subscribers.size) {
           if (raf) host.cancelFrame(raf)
           raf = 0
@@ -316,7 +340,13 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
     },
     close() {
       if (raf) host.cancelFrame(raf)
-      raf = 0
+      raf = listeners = due = 0
+      lastSample = -Infinity
+      lastSession = undefined
+      for (const subscriber of subscribers) {
+        subscriber.closed = true
+        subscriber.latest = undefined
+      }
       subscribers.clear()
       closeSource()
     }

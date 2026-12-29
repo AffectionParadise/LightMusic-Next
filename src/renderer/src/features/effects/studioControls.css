@@ -139,7 +139,8 @@
 .fx-module {
   padding: 12px 16px;
   min-width: 0;
-  background: var(--surface);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   border-radius: var(--card-radius);
   border: 1px solid var(--line);
   box-shadow: var(--card-shadow);

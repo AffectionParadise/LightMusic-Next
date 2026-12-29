@@ -142,8 +142,8 @@ export const playbackSettingsHelp = {
     'Adjusting the level unmutes playback. With separate video volume enabled, this controls music only. Startup volume in General determines the level on restart.'
   ],
   playQuality: [
-    '主动选择低于无损的播放音质时，会同时关闭「播放时优先无损」。实际音质取决于曲目、音源和可用权限，不影响下载音质。',
-    'Choosing a lower playback tier turns off Prefer lossless. Availability depends on the track, provider and access rights. Download quality is unchanged.'
+    '优先播放所选音质。高解析、全景声或母带不可用时，选择候选中可播放的最高音质。选择低于无损的档位会关闭「播放时优先无损」。下载音质单独设置。',
+    'Try your preferred quality first. If Hi-Res, Atmosphere or Master is unavailable, use the highest playable quality found. Choosing a lower tier than lossless turns off Prefer lossless. Download quality is set separately.'
   ],
   preferLossless: [
     '当播放偏好低于无损时，优先请求无损。已经选择更高档位时保留原偏好。',

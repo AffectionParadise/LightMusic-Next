@@ -3,11 +3,13 @@ import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PlayCount } from '../tracks/PlayCount'
 import { DirectoryPlay } from '../../ui/DirectoryPlay'
+import type { Entity } from '../../../../shared/model'
 
 type Props = {
   en: boolean
   cover?: string
   imageKey?: string
+  entityKind?: Entity['kind']
   title: ReactNode
   subtitle: string
   hint: string
@@ -25,6 +27,7 @@ export function TileButton({
   en,
   cover,
   imageKey,
+  entityKind,
   title,
   subtitle,
   hint,
@@ -49,7 +52,7 @@ export function TileButton({
         data-tip={hint}
       >
         {before}
-        <span className="tile-art">
+        <span className="tile-art" data-entity-kind={entityKind}>
           {artwork ?? (
             <img
               loading="lazy"

@@ -32,7 +32,8 @@
   padding: 13px;
   gap: 14px;
   border-radius: var(--card-radius);
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: inset 0 0 0 1px var(--line), var(--card-shadow);
 }
 .source-now > img {
@@ -198,7 +199,7 @@
   border-radius: var(--field-radius);
   cursor: pointer;
   border: 1px solid transparent;
-  background: var(--card-fill);
+  background: var(--card-surface);
 }
 :where(html:not([data-list-keys])) .recording-picker .source-version:hover {
   background-color: var(--hover);

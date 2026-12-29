@@ -13,9 +13,9 @@
   padding: 10px 16px 10px 10px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  background: color-mix(in srgb, var(--panel) 89%, transparent);
-  backdrop-filter: blur(22px);
-  box-shadow: 0 6px 24px #0002;
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   width: min(260px, 100%);
   cursor: grab;
   touch-action: none;
@@ -52,7 +52,7 @@
   cursor: grabbing;
 }
 .song-card[data-expired]:not(:focus-visible),
-body:has(.playback-mix-card) .song-card-bounds .song-card {
+body:has(.playback-mix-card) .song-card-bounds .song-card:not(:has(> .playback-mix-card)) {
   opacity: 0;
   pointer-events: none;
 }

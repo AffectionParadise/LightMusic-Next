@@ -24,6 +24,7 @@ import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowse
 import { useItemMenu } from '../../ui/useItemMenu'
 import { JobMenu, type JobAnchor } from './DownloadActions'
 import { jobAction } from './downloadJob'
+import { invertDownloads, selectDownloadGroup, toggleAllDownloads } from './downloadListInteractionModel'
 import {
   downloadBatches, downloadOrder, downloadResults, groups, selectDownloadRange,
   selectionLimit as limit, type Group, type Order, type SelectionMode
@@ -136,9 +137,10 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     reset()
   }
   const chooseAll = () => {
-    if (jobs.length > limit) return
+    const next = toggleAllDownloads(jobs, selection)
+    if (!next) return
     anchor.current = ''
-    select(new Set(all ? [] : jobs.slice(0, limit).map((j) => j.id)))
+    select(next)
   }
   const pick = (index: number, shift: boolean, mode: SelectionMode) => {
     const next = selectDownloadRange(view, index, shift ? anchor.current : '', selected, mode)
@@ -214,7 +216,8 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           } else if (key === 'a') {
             if (!all) chooseAll()
           } else if (!e.repeat && jobs.length - selected.length <= limit) {
-            select(new Set(jobs.filter((job) => !selection.has(job.id)).map((job) => job.id)))
+            const next = invertDownloads(jobs, selection)
+            if (next) select(next)
           }
           return
         }
@@ -450,9 +453,10 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                 fold(next)
               }
               function selectGroup(header: HTMLElement) {
-                if (members.length > limit) return
+                const next = selectDownloadGroup(members)
+                if (!next) return
                 anchor.current = isFolded ? '' : j.id
-                select(new Set(members.map((x) => x.id)))
+                select(next)
                 // 折叠分组的键盘目标保留在标题。
                 header.closest('.dl-slot')?.querySelector<HTMLElement>('.job')?.focus({ preventScroll: true })
               }

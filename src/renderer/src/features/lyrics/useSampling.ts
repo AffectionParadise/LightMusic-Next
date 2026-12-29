@@ -1,18 +1,9 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
+import { useExporting } from '../../lib/playbackAnalysis'
 import type { FoliaSampling } from '../../../../shared/foliaPresentation'
 
-let exporting = false
-const event = 'folia-export-status'
 const probe = 'folia-probe-sampling'
 const result = 'folia-sampling-result'
-const subscribe = (change: () => void) => {
-  window.addEventListener(event,change)
-  return () => window.removeEventListener(event,change)
-}
-export function setExporting(active: boolean) {
-  exporting = active
-  window.dispatchEvent(new Event(event))
-}
 
 export function useSampling(port: MessagePort | undefined, enabled: boolean) {
   useEffect(() => {
@@ -28,7 +19,7 @@ export function useSampling(port: MessagePort | undefined, enabled: boolean) {
       window.removeEventListener(probe,request)
     }
   },[port,enabled])
-  return useSyncExternalStore(subscribe,() => exporting)
+  return useExporting()
 }
 
 export function diagnoseSampling(en: boolean, value: FoliaSampling, show: (text: string) => void) {

@@ -37,7 +37,12 @@ export function MainMenu({ s, en, send, open, launchPalette, paletteShortcut }: 
           </Choice>
           <hr />
           <div className="menu-heading">{cn('播放与显示', 'Playback and display')}</div>
-          <Choice icon="musicIsland" active={!!s.island} toggle click={() => send({ type: 'island' })}>
+          <Choice
+            icon="musicIsland"
+            active={!!s.island}
+            toggle
+            click={() => send({ type: 'island' })}
+          >
             {cn('音乐岛', 'Music Island')}
           </Choice>
           <Choice icon="findIsland" click={() => send({ type: 'islandPosition', action: 'find' })}>

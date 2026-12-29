@@ -45,7 +45,8 @@
   display: grid;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--card-fill);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
@@ -94,11 +95,16 @@
   align-items: center;
   gap: 8px;
 }
-.local-music .music-toolbar-group {
+.music-toolbar-group {
   display: flex;
   align-items: center;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
+}
+.local-music .music-toolbar-group {
+  flex-wrap: nowrap;
+  gap: 2px;
   min-height: 40px;
   padding: 3px;
   border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);

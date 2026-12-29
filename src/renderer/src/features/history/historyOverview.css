@@ -150,30 +150,16 @@
 }
 .hist-summary,
 .hist-notice {
+  --muted: var(--card-muted);
   margin: 17px 0 11px;
   min-height: 92px;
   padding: 12px 17px;
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--accent) 12%, var(--paper)),
-    color-mix(in srgb, var(--accent) 4%, transparent)
-  );
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line));
   border-radius: 17px;
   gap: 14px;
-}
-.hist-summary {
-  background:
-    radial-gradient(
-      ellipse at 95% 160%,
-      color-mix(in srgb, var(--accent) 18%, transparent),
-      transparent 58%
-    ),
-    linear-gradient(
-      112deg,
-      color-mix(in srgb, var(--accent) 11%, var(--paper)),
-      color-mix(in srgb, var(--accent) 3%, transparent)
-    );
 }
 .hist-notice {
   min-height: 54px;
