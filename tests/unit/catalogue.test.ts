@@ -188,7 +188,7 @@ it.each(cases)('preserves the source on %s tiles', async (source, kind, data) =>
   const page = await discover(kind, kind === 'album' ? '示例' : '', 1, signal(), source)
   expect(page.items[0]).toMatchObject({ source, name: '示例', id: source === 'FS' ? '34_abc31' : '123' })
 })
-const songs: [string, Kind, unknown][] = [
+const songs: [string, Kind, unknown, string?][] = [
   ['HF', 'new', '<a href="music/123">原唱 - 示例</a>'],
   ['GG', 'new', '<li class="thread"><a href="thread-123.htm">原唱《示例》[FLAC]</a></li>'],
   ['FA', 'hotSongs', '<audio src="https://www.chatcyf.com/music/example.mp3" title="示例"></audio>'],
@@ -200,17 +200,20 @@ const songs: [string, Kind, unknown][] = [
   [
     'QQ',
     'artistId',
-    { code: 0, req: { code: 0, data: { songList: [{ songInfo: { mid: 'mid', title: '示例' } }] } } }
+    { code: 0, req: { code: 0, data: {
+      singerId: 123, singerMid: 'singer_test', songList: [{ songInfo: { mid: 'mid', title: '示例' } }]
+    } } },
+    'singer_test'
   ],
   ['ME', 'radioId', { info: { episodes: { episode: [{ sound_id: '123', name: '示例' }] } } }],
   ['MG', 'playlistId', { code: '000000', list: [{ copyrightId: '123', songName: '示例' }] }],
   ['QS', 'rankId', { chart: { track_ranks: [{ track: item }] } }]
 ]
-it.each(songs)('maps %s recordings to source numbers', async (source, kind, data) => {
+it.each(songs)('maps %s recordings to source numbers', async (source, kind, data, term) => {
   vi.stubGlobal('fetch', async () => (typeof data === 'string' ? new Response(data) : Response.json(data)))
   const { songs } = await discover(
     kind,
-    kind.endsWith('Id') || kind === 'mv' ? '123' : '',
+    term ?? (kind.endsWith('Id') || kind === 'mv' ? '123' : ''),
     1,
     signal(),
     source
@@ -219,6 +222,15 @@ it.each(songs)('maps %s recordings to source numbers', async (source, kind, data
   if (source === 'KW') expect(songs[0].duration).toBe(180)
   if (source === 'KG') expect(songs[0].remote?.hash).toBe('a'.repeat(32))
 })
+it('QQ 歌手详情拒绝其他歌手的曲目，即使曲目列表格式正确', async () => {
+  const songList = [{ songInfo: { mid: 'song_test', title: '示例' } }]
+  vi.stubGlobal('fetch', async () => Response.json({
+    code: 0, req: { code: 0, data: { singerId: 456, singerMid: 'other_singer', songList } }
+  }))
+  for (const id of ['123', 'singer_test'])
+    await expect(discover('artistId', id, 1, signal(), 'QQ')).rejects.toThrow('schema id')
+})
+
 it('keeps same-id cross-source favorites distinct through Java export and removal', () => {
   const raw = {
     playlistCollection: [

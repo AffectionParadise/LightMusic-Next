@@ -1,3 +1,4 @@
+import { useDownloadGrip } from './useDownloadGrip'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDown, ArrowDownToLine, ArrowUp, Ban, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck,
@@ -62,33 +63,10 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   const opened = details?.id
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
-  // 手柄排序限于列表内部，避免原生拖动被窗口管理器取消或虚拟化时丢失原行。
-  const pointer = useRef<{ id: number; job: string; index: number; over?: HTMLElement } | null>(null)
-  function clearGrip() {
-    const current = pointer.current
-    pointer.current = null
-    if (!current) return
-    if (current.over) delete current.over.dataset.over
-    const list = scroll.current
-    if (list?.hasPointerCapture(current.id)) list.releasePointerCapture(current.id)
-    if (list) delete list.dataset.moving
-  }
-  function gripOver(e: React.PointerEvent<HTMLDivElement>) {
-    const current = pointer.current
-    if (!current || e.pointerId !== current.id) return
-    const hit = document
-      .elementFromPoint(e.clientX, e.clientY)
-      ?.closest<HTMLElement>('.dl-slot[data-movable]')
-    const next =
-      hit && e.currentTarget.contains(hit) && hit.dataset.movable !== current.job ? hit : undefined
-    if (current.over && current.over !== next) delete current.over.dataset.over
-    current.over = next
-    if (next) next.dataset.over = Number(next.dataset.index) > current.index ? 'after' : 'true'
-    return next?.dataset.movable
-  }
   const compact = s.prefs.downloadCompact
   const anchor = useRef('')
   const { scroll, bind: bindJobs, top, bottom } = useListViewport()
+  const grip = useDownloadGrip(scroll, send)
   usePaneMotion(scroll, scope, useMotion(s.prefs).lists)
   const terms = en
     ? ['All', 'Queue', 'Attention', 'Complete', 'Other']
@@ -214,10 +192,9 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
       onKeyDown={(e) => {
         const target = e.target as HTMLElement
         if (!e.currentTarget.contains(target) || blockedShortcut(e.nativeEvent)) return
-        if (e.key === 'Escape' && pointer.current) {
+        if (e.key === 'Escape' && grip.cancelDrag()) {
           e.preventDefault()
           e.stopPropagation()
-          clearGrip()
           return
         }
         if (e.key === 'Escape' && (selected.length || multi)) {
@@ -393,33 +370,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
         className="jobs"
         ref={bindJobs}
         tabIndex={-1}
-        onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0 || pointer.current) return
-          const element = e.target as Element
-          if (element.closest('button,input,label,a,[role="button"]')) return
-          const row = element.closest('.job')?.closest<HTMLElement>('.dl-slot[data-movable]')
-          const job = row?.dataset.movable
-          if (!row || !job) return
-          e.preventDefault()
-          e.currentTarget.focus({ preventScroll: true })
-          e.currentTarget.setPointerCapture(e.pointerId)
-          e.currentTarget.dataset.moving = 'true'
-          pointer.current = { id: e.pointerId, job, index: Number(row.dataset.index) }
-        }}
-        onPointerMove={gripOver}
-        onPointerUp={(e) => {
-          const current = pointer.current
-          if (!current || e.pointerId !== current.id) return
-          const target = gripOver(e)
-          clearGrip()
-          if (target) send({ type: 'downloadCenter', operation: 'move', jobIds: [current.job], target })
-        }}
-        onPointerCancel={(e) => {
-          if (pointer.current?.id === e.pointerId) clearGrip()
-        }}
-        onLostPointerCapture={(e) => {
-          if (pointer.current?.id === e.pointerId) clearGrip()
-        }}
+        {...grip.handlers}
         onScroll={(e) => {
           // 右击前该行可能刚滚入视口。
           if (menu && menu.scrollTop !== e.currentTarget.scrollTop) showMenu(null)

@@ -1,7 +1,9 @@
+import { librarySnapshot } from './librarySnapshot'
+import { mergeTrack, type TagEdit } from './mergeTrack'
 import { ListeningLog } from '../../core/listening'
 import { DeviceEffects } from '../preferences/deviceEffects'
 import type { FolderOptions, ScanStats } from '../../shared/localLibrary'
-import { empty, type Local, entityKey, type TagPatch } from '../../shared/model'
+import { empty, type Local, entityKey } from '../../shared/model'
 import { PlayHistory } from '../../core/playHistory'
 import { type SongReadings, parseReadings } from '../../core/japanese'
 import { basename, join, isAbsolute } from 'node:path'
@@ -10,7 +12,7 @@ import fs from 'node:fs'
 import { costs } from '../diagnostics/performance'
 import { setCatalogs } from './catalogs'
 import { folderOptions } from '../../services/library/folderRules'
-import { cleanSongSections, retainBiliMetadata } from './trackMetadata'
+import { cleanSongSections } from './trackMetadata'
 import { readDisplayFields } from '../../shared/tags'
 import { repairTags } from '../../services/media/tagText'
 import { playlistOrigin } from '../../shared/playlist'
@@ -21,11 +23,7 @@ import { sourceManifest } from '../../shared/sources'
 import { resourceFavorites, backup } from '../../core/legacy'
 import { readMeta, favoriteKeys, readViews } from '../../core/favorites'
 import { publicInfo } from './publicTrack'
-import { providerPlays } from '../../shared/playCount'
-import { boundMv } from '../../services/media/mvBinding'
-import { catalogueQuality } from '../../services/catalogue/catalogueQuality'
 import { trackChanged } from '../../core/queueTransfer'
-import { privateMode } from '../../shared/playHistory'
 import { dialog } from 'electron'
 import { writeFile, readFile, copyFile } from 'node:fs/promises'
 import { ask } from '../decision'
@@ -223,180 +221,20 @@ export class Library {
         s.catalogSearches[key] = s.catalogSearches[key].slice(0, s.prefs.searchLimit)
   }
   tracksRevision = 0
-  add(tracks: Local[], edit?: { originals: ReadonlyMap<string, Local>; patch: TagPatch }) {
+  add(tracks: Local[], edit?: TagEdit) {
     this.tracksRevision++
     for (const t of tracks) {
-      cleanSongSections(t)
-      const old = this.data[t.id]
-      // 核验后的标签编辑会替换文件，大小和采样指纹也会改变，仅沿用本条曲库记录的选择。
-      const edited = edit && t.path && old?.path === t.path && edit.originals.get(t.id) === old &&
-        !t.missing && !old.missing && !old.video && !t.video && t.format === old.format &&
-        old.duration > 0 && Math.abs(old.duration - t.duration) < 0.1
-      if (t.path) {
-        if(old?.path===t.path){
-          // 用户分组独立于文件元数据，同路径文件被无关录音替换后不可沿用。
-          if (edited || (old.fingerprint?.sample && t.fingerprint?.sample
-            ? old.fingerprint.sample === t.fingerprint.sample
-            : old.bytes === t.bytes && old.modified === t.modified)) {
-            if (old.libraryGroup) t.libraryGroup ??= old.libraryGroup
-            if (old.displayFields) t.displayFields=old.displayFields
-            if (old.displayRevision) t.displayRevision=old.displayRevision
-            if (old.localLyricChoice && !t.localLyricChoice) {
-              t.localLyricChoice = old.localLyricChoice
-              if (old.localLyricChoice === 'online') t.localLyricMatchId = old.localLyricMatchId
-            }
-          }
-          t.addedAt=old.addedAt
-          if(old.folderId===t.folderId && old.folder && !t.folder?.includes('/')){
-            t.folder=old.folder
-            t.folderRoot=old.folderRoot
-          }
-        } else if (!('addedAt' in t)) t.addedAt=Date.now()
-      }
-      if (t.source === 'BI') retainBiliMetadata(t, old)
-      t.playbackNotes ??= old?.playbackNotes
-      if (edited && old.localMatch) {
-        const retained = { ...old.localMatch }
-        for (const key of ['title', 'artist', 'album', 'cover'] as const) {
-          if (Object.hasOwn(edit.patch, key) || (key === 'title' ? t.tagTitle : t[key])) delete retained[key]
-        }
-        if (Object.keys(retained).length) t.localMatch = retained
-      } else if (t.path && old?.localMatch && old.path === t.path && t.modified === old.modified &&
-          t.bytes === old.bytes && t.title === old.title && t.artist === old.artist && t.album === old.album)
-        t.localMatch ??= old.localMatch
-      t.chapters ??= old?.chapters
-      // 歌单曲目列表可能缺少搜索结果提供的计数。
-      if (
-        t.remote?.id != null &&
-        t.source &&
-        t.source === old?.source &&
-        t.remote.id === old.remote?.id &&
-        !!t.video === !!old.video &&
-        providerPlays(t.remote, t.video) == null
-      ) {
-        const previous = providerPlays(old.remote, old.video)
-        if (previous != null) t.remote.playCount = previous
-      }
-      if (old && t.remote && t.source && !t.video) {
-        // 精简歌单响应不得清除同一录音、同一发行版已知的专辑信息。
-        if (
-          old.remote?.id != null &&
-          old.source === t.source &&
-          old.remote.id === t.remote.id &&
-          !old.video &&
-          (!t.remote.releaseId ||
-            !old.remote.releaseId ||
-            String(t.remote.releaseId) === String(old.remote.releaseId))
-        ) {
-          if (t.source === 'NC' && String(t.remote.programId || '') === String(old.remote.programId || '')) {
-            t.artist ||= old.artist
-            t.duration ||= old.duration
-            t.remote.artist ||= t.artist
-            t.remote.duration ||= t.duration
-            if (!Array.isArray(t.remote.credits) || !t.remote.credits.length) t.remote.credits = old.remote.credits
-            t.remote.listenerCount ??= old.remote.listenerCount
-          }
-          t.album ||= old.album
-          t.remote.albumName ||= t.album
-          t.remote.releaseId ||= old.remote.releaseId
-          if (!t.remote.albumThumbUrl && old.remote.albumThumbUrl) {
-            t.remote.albumThumbUrl = old.remote.albumThumbUrl
-            t.cover ||= old.cover
-          }
-          if (
-            old.remote.songSections &&
-            t.remote.hash === old.remote.hash &&
-            (!t.duration || !old.duration || Math.abs(t.duration - old.duration) <= 1)
-          )
-            t.remote.songSections ??= old.remote.songSections
-        }
-        t.lastQuality ??= old.lastQuality
-        if (t.source === old.source && old.remote?.id === t.remote.id && !boundMv(t)) {
-          const mvId = boundMv(old)
-          if (mvId) t.remote.mvId = mvId
-        }
-        if (catalogueQuality(t.source, t.remote) === undefined && old.remote) {
-          const known = catalogueQuality(t.source, old.remote)
-          if (known !== undefined) t.remote.qualityType = known
-        }
-      }
+      mergeTrack(t, this.data[t.id], edit)
       this.data[t.id] = t
       this.s.tracks[t.id] = publicInfo(t)
       trackChanged(this.s, t.id)
     }
   }
-  private snapshot() {
-    const { lists, history, current, queue, prefs, time, jobs, searches } = this.s
-    const historyIds = this.historyBook.trackIds()
-    const slots = Object.values(this.queueSave?.slots ?? {})
-    function* retained() {
-      yield* history
-      yield* historyIds
-      for (const job of jobs) yield job.trackId || job.id
-      for (const list of lists) yield* list.ids
-      for (const e of queue) yield e.id
-      for (const slot of slots) for (const e of slot.queue) yield e.id
-    }
-    const fields = {
-      version: 1,
-      catalogs: [...this.catalogs.values()],
-      folderSettings: this.folderSettings,
-      excludedMusic: [...this.excludedMusic],
-      navigation:this.s.prefs.rememberLibraryPage?this.s.navigation:undefined,
-      readings: Object.fromEntries(this.readings),
-      readingDictionary: this.s.readingDictionary,
-      bounds: this.bounds,
-      published: Object.fromEntries(
-        jobs.filter((j) => j.fileName).map((j) => [j.id, this.published[j.id]])
-      ),
-      favorites: this.s.favorites,
-      favoriteMeta: readMeta(this.s.favoriteMeta, favoriteKeys(this.s)),
-      favoriteViews: this.s.favoriteViews,
-      multiSourceFavorites: true,
-      wallpaperEnabled: this.s.wallpaperEnabled,
-      desktop: this.s.desktop,
-      mini: this.s.mini,
-      scenes: this.s.scenes,
-      designs: this.s.designs,
-      wallpaper: this.s.wallpaper,
-      presets: this.s.presets,
-      deviceEffects: this.deviceEffects.save(),
-      themes: this.s.themes,
-      themeStars: this.s.themeStars,
-      catalogSearches: this.s.catalogSearches,
-      sourceMemory: this.s.sourceMemory,
-      styleStars: this.s.styleStars,
-      styleRecent: this.s.styleRecent,
-      themeRecent: this.s.themeRecent,
-      themeArchive: this.s.themeArchive,
-      lists,
-      history,
-      historyLog: this.historyBook.snapshot(),
-      historyRecent: this.historyBook.recentSnapshot,
-      historyLegacy: this.historyBook.legacy,
-      historyProgress: this.historyBook.legacyPositions,
-      listening: this.listening.snapshot(),
-      current,
-      queue,
-      queueSave: this.queueSave && {
-        plan:this.queueSave.plan,
-        slots:Object.fromEntries(Object.entries(this.queueSave.slots).map(([name,v])=>[name,{...v,time:prefs.savePosition?v.time:0}]))
-      },
-      prefs,
-      time: prefs.savePosition && !this.s.privateTrack && !privateMode(this.s) ? time : 0,
-      jobs: jobs.map(job => job.state === '下载中' ? { ...job } : job),
-      searches,
-      folder: this.folder,
-      videoFolder: this.videoFolder,
-      extra: this.extra
-    }
-    return { fields, retained: retained() }
-  }
   save = () => {
     this.invalidate()
     costs?.count('save.sync')
     const file = this.file
-    const { fields, retained } = this.snapshot()
+    const { fields, retained } = librarySnapshot(this)
     const data = Object.create(null)
     for (const id of retained) if (Object.hasOwn(this.data, id)) data[id] = this.data[id]
     const raw = JSON.stringify({ ...fields, data })
@@ -421,7 +259,7 @@ export class Library {
     try {
       const committed = await this.writer.save(this.file, () => {
         const end = costs?.start('save.snapshot')
-        const { fields, retained } = this.snapshot()
+        const { fields, retained } = librarySnapshot(this)
         end?.()
         return libraryChunks(fields, this.data, retained)
       })

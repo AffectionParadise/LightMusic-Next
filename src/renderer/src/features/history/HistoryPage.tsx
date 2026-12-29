@@ -1,11 +1,9 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { useEffect, useState, useRef, useMemo, useCallback, useLayoutEffect } from 'react'
+import { useEffect, useEffectEvent, useState, useRef, useMemo, useLayoutEffect } from 'react'
 import { Search, History, CalendarClock, CirclePlay } from 'lucide-react'
 import {
   defaultHistory,
-  historyResults,
   scopeOf,
-  type HistoryFilter,
   type ReportSelection
 } from '../../../../core/historyView'
 import { HistoryOverview } from './HistoryOverview'
@@ -16,7 +14,6 @@ import {
   privateMode,
   type HistoryEvent as Row
 } from '../../../../shared/playHistory'
-import { canAttemptPlayback } from '../../../../shared/sources'
 import { active } from '../../../../shared/model'
 import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
@@ -29,13 +26,13 @@ import { listDelete, listPrimary } from '../../ui/listKeys'
 import { Layer } from '../../ui/Popups'
 import { useMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
-import { useHistory } from './useHistory'
-import { useHistorySearch } from './useHistorySearch'
+import { useHistoryResults } from './useHistoryResults'
 import { HistorySelection } from '../../../../core/historySelection'
 import { HistoryFilters, labels, type FilterChange } from './HistoryFilters'
 import { HistoryDetail } from './HistoryDetail'
 import type { VisitCredit } from '../../../../shared/trackCredits'
-import { HistoryList, rowKey } from './HistoryList'
+import { HistoryList } from './HistoryList'
+import { rowKey, useHistoryActions, type Menu } from './useHistoryActions'
 import { HistoryMenu, PlaylistDialog } from './HistoryMenu'
 import { AccountLink } from '../accounts/AccountNavigation'
 import './history.css'
@@ -45,14 +42,7 @@ export { type HistoryMemory } from './useHistoryMemory'
 
 const viewIcons = { recent: History, timeline: CalendarClock, resume: CirclePlay }
 
-export type Menu = {
-  anchor: HTMLElement | { x: number; y: number; origin?: HTMLElement }
-  row?: Row
-  group?: Row[]
-  manage?: boolean
-  fromCount?: boolean
-  selection?: boolean
-}
+export type { Menu }
 
 type Props = Shared & {
   memory: HistoryMemory
@@ -68,8 +58,6 @@ export function HistoryPage(props: Props) {
   const { s, en, send, set, memory, report, library, lookup, playingPage } = props
   const t = (zh: string, eng: string) => (en ? eng : zh),
     l = labels(en)
-  const { data: snapshot, week, today, loading, error, retry, undo, progress, pageRevision, tailRevision } =
-    useHistory(s, !!(memory.focus || memory.top || memory.picked))
   const { f, filter, reset, bump, picked, pick, detail, setDetail, expanded, expand, gather, group } =
     useHistoryMemory(memory)
   const inspect = (e?: Row) => {
@@ -88,65 +76,17 @@ export function HistoryPage(props: Props) {
   const privacy = hidden
     ? t('退出隐私播放', 'Exit private playback')
     : t('本次启动隐私播放', 'Play privately for this session')
-  const available = useCallback(
-    (e: Row) => {
-      const r = s.tracks[e.id]
-      return !!r && !r.missing && !r.restricted && !r.unavailable && canAttemptPlayback(r)
-    },
-    [s.tracks]
-  )
-  const liked = useMemo(() => new Set(s.lists.find((x) => x.id === 'liked')?.ids), [s.lists])
-  const { hits, pending, fallback: searchFallback } = useHistorySearch(
-    snapshot,
-    s.tracks,
-    f.search,
-    !loading && !progress && !error
-  )
-  const refreshing =
-    !error &&
-    !loading &&
-    !progress &&
-    s.historyRevision !== undefined &&
-    s.historyRevision > (pageRevision ?? 0)
-  const busy = loading || !!progress || pending || error || refreshing
-  // 前曲结束与下曲启动可能各发布一次修订，索引和搜索都就绪前保留完整视图。删除、清空和切换筛选后禁止复用旧搜索结果。
-  const painted = useRef<
-    { rows: Row[]; data: typeof snapshot; filter: HistoryFilter; tailRevision?: number; fallback: boolean } | undefined
-  >(undefined)
-  const last = painted.current
-  const retained =
-    (refreshing || pending) && last?.filter === f && last.tailRevision === tailRevision ? last : undefined
-  const data = retained?.data ?? snapshot
-  const fallback = retained?.fallback ?? searchFallback
-  const filtering = pending && !retained
-  const waiting = filtering || !!(progress && f.search.trim())
-  const rows = useMemo(() => {
-    if (waiting) return []
-    if (retained) return retained.rows
-    return historyResults(data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits)
-  }, [data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits, waiting, retained])
-  useLayoutEffect(() => {
-    if (!busy) painted.current = { rows, filter: f, data, tailRevision, fallback }
-    if (error) painted.current = undefined
-  }, [rows, f, busy, error, data, tailRevision, fallback])
-  const visibleRows =
-    filtering && last?.data.ordinal === data.ordinal && last.filter.view === f.view ? last.rows : rows
+  const {
+    data, week, today, loading, error, retry, undo, progress, pending, refreshing, busy,
+    retained, fallback, filtering, waiting, rows, visibleRows, available
+  } = useHistoryResults(s, f, !!(memory.focus || memory.top || memory.picked))
   const playingId = active(s)?.id
   const playingRow = useMemo(
     () => (playingId ? rows.find((e) => e.id === playingId) : undefined),
     [rows, playingId]
   )
-  const selected = useMemo(
-    () => (picked.size ? rows.filter((e) => picked.has(rowKey(e, f.view))) : []),
-    [rows, picked, f.view]
-  )
-  const chosen = selected.length ? selected : rows
-  const playable = useMemo(() => chosen.some(available), [chosen, available])
-  const overLimit = chosen.length > historyBatchLimit
-  function playChosen() {
-    const ready = chosen.filter(available)
-    replay(ready, f.view === 'resume' ? ready[0]?.position : 0)
-  }
+  const { selected, chosen, playable, overLimit, playChosen, checkAll, invert, replay, play, remove } =
+    useHistoryActions({ s, en, send, f, rows, busy, picked, pick, available, lookup, playingPage })
   function show(value?: Menu) {
     if (!value) return displayMenu(undefined)
     if (busy) return
@@ -199,94 +139,55 @@ export function HistoryPage(props: Props) {
     inspect(undefined)
   }
   const clear = () => change({ view: f.view }, true)
-  const checkAll = () => {
-    if (!busy)
-      pick(
-        selected.length === rows.length
-          ? HistorySelection.of()
-          : HistorySelection.of(rows.map((e) => rowKey(e, f.view)))
-      )
-  }
-  const invert = () =>
-    pick(HistorySelection.of(rows.map((e) => rowKey(e, f.view)).filter((key) => !picked.has(key))))
-  function replay(items: Row[], position = 0, index = 0) {
-    if (busy || !items.length || items.length > historyBatchLimit) return
-    const item = items[index]
+  const keys = useEffectEvent((e: KeyboardEvent) => {
     if (
-      item.end === 'active' &&
-      position > 0 &&
-      s.tools &&
-      s.queue.find((x) => x.key === s.current)?.id === item.id
-    ) {
-      if (!s.playing) send({ type: 'toggle' })
-    } else
-      send({ type: 'play', ids: items.map((e) => e.id), index, position, origin: t('播放历史', 'History') })
-    if (item.video) playingPage()
-  }
-  function play(row: Row) {
-    if (!available(row)) return lookup(row.title + ' ' + row.artist)
-    if (rows.length > historyBatchLimit) return replay([row], f.view === 'resume' ? row.position : 0)
-    const items = rows.filter(available)
-    replay(items, f.view === 'resume' ? row.position : 0, items.indexOf(row))
-  }
-  function remove() {
-    if (busy || overLimit) return
-    if (f.view === 'timeline') send({ type: 'history', action: 'delete', keys: selected.map((e) => e.key) })
-    else
-      send({
-        type: 'history',
-        action: f.view === 'resume' ? 'dismiss' : 'hide',
-        keys: selected.map((e) => e.id)
-      })
-  }
-  useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (
-        // 原生模态框会让页面不可交互，但不会设置对应文档属性。
-        blockedShortcut(e) ||
-        !search.current?.getClientRects().length ||
-        search.current.closest('[inert]') ||
-        (e.repeat && (e.key === 'Escape' || e.key === 'Delete'))
-      )
-        return
-      const primary = listPrimary(e)
-      if (primary && e.key.toLowerCase() === 'f') {
-        search.current.focus()
-        search.current.select()
-      } else if (e.key === 'Escape') {
-        if (detail) toggleDetail()
-        else if (selected.length) {
-          if (document.activeElement?.closest('.hist-count, .hist-batch')) {
-            body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-check')?.focus({ preventScroll: true })
-          }
-          pick(HistorySelection.of())
+      // 原生模态框会让页面不可交互，但不会设置对应文档属性。
+      blockedShortcut(e) ||
+      !search.current?.getClientRects().length ||
+      search.current.closest('[inert]') ||
+      (e.repeat && (e.key === 'Escape' || e.key === 'Delete'))
+    )
+      return
+    const primary = listPrimary(e)
+    if (primary && e.key.toLowerCase() === 'f') {
+      search.current.focus()
+      search.current.select()
+    } else if (e.key === 'Escape') {
+      if (detail) toggleDetail()
+      else if (selected.length) {
+        if (document.activeElement?.closest('.hist-count, .hist-batch')) {
+          body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-check')?.focus({ preventScroll: true })
         }
-        else if (expanded) {
-          const toggle = body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-filter-button')
-          toggle?.focus({ preventScroll: true })
-          expand(false)
-        }
-        else if (f.search) change({ search: '' })
-        else return
-      } else if (
-        (e.target as HTMLElement)?.closest('input:not([type=checkbox]),textarea,select,[contenteditable]')
-      )
-        return
-      else if (primary && e.key.toLowerCase() === 'a') {
-        if (!busy && selected.length !== rows.length) checkAll()
-      } else if (primary && e.key.toLowerCase() === 'i') {
-        if (!busy && !e.repeat) invert()
-      } else if (primary && e.key.toLowerCase() === 'z' && undo) send({ type: 'history', action: 'undo' })
-      // 播放刷新可能卸载焦点行并保留选中状态。
-      else if (listDelete(e) && selected.length &&
-        (e.target === document.body || (e.target as Element)?.closest('.hist-page'))) remove()
+        pick(HistorySelection.of())
+      }
+      else if (expanded) {
+        const toggle = body.current?.parentElement?.querySelector<HTMLButtonElement>('.hist-filter-button')
+        toggle?.focus({ preventScroll: true })
+        expand(false)
+      }
+      else if (f.search) change({ search: '' })
       else return
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    document.addEventListener('keydown', keys, true)
-    return () => document.removeEventListener('keydown', keys, true)
+    } else if (
+      (e.target as HTMLElement)?.closest('input:not([type=checkbox]),textarea,select,[contenteditable]')
+    )
+      return
+    else if (primary && e.key.toLowerCase() === 'a') {
+      if (!busy && selected.length !== rows.length) checkAll()
+    } else if (primary && e.key.toLowerCase() === 'i') {
+      if (!busy && !e.repeat) invert()
+    } else if (primary && e.key.toLowerCase() === 'z' && undo) send({ type: 'history', action: 'undo' })
+    // 播放刷新可能卸载焦点行并保留选中状态。
+    else if (listDelete(e) && selected.length &&
+      (e.target === document.body || (e.target as Element)?.closest('.hist-page'))) remove()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
   })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => keys(event)
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [])
   const title = t('播放历史', 'History')
   const restricted = !!(
     f.search ||
@@ -434,7 +335,7 @@ export function HistoryPage(props: Props) {
   }
   return (
     <div className="hist-page" lang={en ? 'en' : 'zh'} data-reduce={motion.lists || motion.overlays} data-view={f.view}>
-      <div className="hist-header" data-expanded={expanded} data-refreshing={!!retained}>
+      <div className="hist-header" data-expanded={expanded} data-refreshing={retained}>
         <div className="hist-head">
           {memory.returnTo && (
             <button

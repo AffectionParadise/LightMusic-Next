@@ -1,7 +1,8 @@
+import { useRecentSearches } from './useRecentSearches'
 import { programInput } from '../../../../shared/radio'
 import { supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../lib/appContract'
-import { type RefObject, useState, useLayoutEffect, useRef, useEffect } from 'react'
+import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
 import { useResultSelection } from '../../lib/Interactions'
 import { api } from '../../audio/audio'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -71,13 +72,11 @@ export function SearchPanel({
     radioId: cn('电台 ID', 'Radio ID'),
     userId: cn('用户 ID', 'User ID')
   }
-  const [recent, showRecent] = useState(false)
   const [problem, setProblem] = useState('')
   // 保留原生有效性状态供辅助技术读取，改用行内提示说明错误，避免原生气泡。
   useLayoutEffect(() => {
     input.current?.setCustomValidity(problem)
   }, [input, problem])
-  const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
   const { selection: active, select: setActive, pointerProps, clearPreview } = useResultSelection(-1)
   const [editing, setEditing] = useState(false)
@@ -99,44 +98,11 @@ export function SearchPanel({
     ? cn('清除搜索历史', 'Clear search history')
     : cn('清除此分类的搜索历史', 'Clear section history')
   const clearHistory = () => send(music ? { type: 'clearSearch' } : { type: 'clearSection', id: kind })
-  const showHistory = recent && hasResults && !!history.length
+  const { showHistory, showRecent, historyButton } = useRecentSearches(hasResults && !!history.length)
   useEffect(() => {
     showRecent(false)
     setProblem('')
   }, [kind, source, hasResults])
-  useEffect(() => {
-    if (!showHistory) return
-    function dismiss(e: Event) {
-      if (!(e.target as Element).closest('.lookup-recent, .lookup-history, .lookup-chip-menu')) showRecent(false)
-    }
-    function escape(e: KeyboardEvent) {
-      if (!(e.target instanceof Element) || !e.target.closest('.lookup-history, .lookup-recent')) return
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        const items = Array.from(
-          document.querySelectorAll<HTMLButtonElement>('.lookup-recent .lookup-keyword')
-        )
-        const row = e.target.closest('.lookup-chip')
-        const index = items.findIndex((item) => item.parentElement === row)
-        const next = e.key === 'ArrowDown' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
-        items[next % items.length]?.focus()
-        return
-      }
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      e.preventDefault()
-      showRecent(false)
-      historyButton.current?.focus()
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('focusin', dismiss)
-    document.addEventListener('keydown', escape, true)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('focusin', dismiss)
-      document.removeEventListener('keydown', escape, true)
-    }
-  }, [showHistory])
   const canHint = !byId && !direct && !link && !composing && !showHistory
   const offer = canHint && !!inputTerm && editing && s.prefs.suggest
   const trends = canHint && !inputTerm && !hasResults && s.prefs.hotSearch && supports(source, 'trends')

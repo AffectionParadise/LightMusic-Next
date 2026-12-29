@@ -1,3 +1,6 @@
+import { useGuideTarget } from './useGuideTarget'
+import { useFavoriteFocus } from './useFavoriteFocus'
+import { useLibraryCommands } from './useLibraryCommands'
 import { PlaylistActions, usePlaylistSources } from './PlaylistActions'
 import type { LibraryControls, ListControls } from '../../ui/listControls'
 import { useListViewport } from '../../ui/useBrowsePosition'
@@ -11,17 +14,16 @@ import { MusicCarePanel } from './MusicCarePanel'
 import { MusicNavigation, MusicGrid } from './MusicBrowse'
 import { LocalMatches, type Origin } from './LocalMatches'
 import { MusicChips, MusicPanels, MusicSummary } from './MusicTools'
-import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
+import { compositionKey } from '../../../../shared/keys'
 import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { ResultBack } from '../catalogue/LookupSummary'
-import { listPrimary } from '../../ui/listKeys'
 import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
 import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { useReportExit } from '../annual/annualMotion'
 import { ChevronRight, Search, Disc3 } from 'lucide-react'
-import { useRef, useState, useEffect, useLayoutEffect, useMemo, useImperativeHandle, type Ref } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useMemo, type Ref } from 'react'
 import { DownloadList, DownloadActions } from './DownloadList'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
@@ -34,7 +36,6 @@ import { AccountNavigation, useAccountNavigation } from '../accounts/AccountNavi
 import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { SearchPanel, type CatalogueRequest } from '../catalogue/SearchPanel'
-import { canAttemptPlayback as canPlay } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
 import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
@@ -43,7 +44,6 @@ import type { Shared } from '../../lib/appContract'
 import { QueueBoard, type QueueContext } from '../player/Queue'
 import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
-import { candidate } from '../../../../core/quickStart'
 import { FavoriteTabs, FavoriteTools, FavoriteResults, FavoriteEmpty, useFavorites } from './Favorites'
 import { trackKey } from '../../../../core/favorites'
 import { useLibrarySearch } from './useLibrarySearch'
@@ -101,7 +101,7 @@ export function Library({
   })
   const {
     catalogue, setCatalogue, kind, source, returnTo, search, query, changeKind,
-    message, report, condensed, condense, retrying, backToSearch
+    report, condensed, condense, retrying, backToSearch
   } = lookup
   const personal = useAccountNavigation(() => {
     showCredit(undefined)
@@ -306,7 +306,8 @@ export function Library({
   usePaneMotion(content, creditPage?.id ?? account?.source ?? selectedPage, skipPageFade)
   const task = guide.task
   const [guideRow, setGuideRow] = useState<HTMLDivElement | null>(null)
-  const guidePage = covered || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history' ? '' : page
+  const isolated = covered || discovering || page === 'annual' || page === 'history'
+  const guidePage = isolated || catalogue || catalogSearch || saved || download ? '' : page
   useLayoutEffect(() => guide.setLibraryPage(guidePage), [guidePage, guide.setLibraryPage])
   const guiding = guidedStart && guide.visibleTask && task.page === guidePage
   const rows = useLibraryRows({
@@ -314,176 +315,20 @@ export function Library({
     lookup, viewport, playingPage, visitCredit
   })
   const {
-    tracks, scoped, canEditList, v, anchor, choose, chosen, menu, context, ids,
-    available, play, clearSelection, locate, editList, action, selectAll, invert
+    tracks, scoped, canEditList, v, anchor, choose, context, ids, play, locate
   } = rows
   const { a, b, density, width } = music.layout
-  // 排序或移除详情项后也返回稳定条目。
-  const favoriteFocus=useRef<{key:string;index:number}|undefined>(undefined)
-  const wasDetail=useRef(false)
-  useLayoutEffect(()=>{
-    if(!fav.on){favoriteFocus.current=undefined;return}
-    if(creditPage){wasDetail.current=true;return}
-    const last=favoriteFocus.current
-    const lost=last&&!fav.rows.some(r=>r.key===last.key)
-    const returning=wasDetail.current
-    wasDetail.current=false
-    if(!fav.target&&!returning&&(!lost||document.activeElement!==document.body))return
-    const key=fav.target||last?.key
-    let pos=fav.rows.findIndex(r=>r.key===key)
-    if(pos<0)pos=Math.min(last?.index??0,fav.rows.length-1)
-    if(!saved&&pos>=0)v.scrollToIndex(pos,{align:'auto'})
-    if(saved&&pos>=fav.visible.length&&!fav.mixed){fav.more();return}
-    let frame=0
-    const focus=(tries:number)=>{
-      const dest=fav.rows[pos]?.key
-      const node=dest?document.querySelector<HTMLElement>('.favorites-page [data-favorite-key="'+CSS.escape(dest)+'"]'):null
-      if(!node&&tries&&dest){frame=requestAnimationFrame(()=>focus(tries-1));return}
-      const target=node?.matches('[data-row]')?node:node?.querySelector<HTMLElement>('button')
-      const focusable=target||document.querySelector<HTMLElement>('.favorite-tabs [aria-current]')||input.current
-      focusable?.focus({preventScroll:true})
-      focusable?.scrollIntoView({block:'nearest',behavior:'instant'})
-      if (returning && fav.mixed) covers.arrive(node)
-      if(!node)favoriteFocus.current=undefined
-      fav.point('')
-    }
-    if (returning && fav.mixed) focus(4)
-    else frame=requestAnimationFrame(()=>focus(4))
-    return ()=>cancelAnimationFrame(frame)
-  },[fav.on,fav.rows,fav.target,fav.visible.length,creditPage,saved,v,covers,fav.mixed])
-  const invite = guidedStart && !guide.dismissed && page === 'local' && !filter && !list?.ids.length &&
-    (task.phase === 'idle' || task.phase === 'choose')
-  const showHint = guiding && !invite && task.phase !== 'idle' && task.phase !== 'explore' && task.phase !== 'done'
-  const highlighted = useMemo(() => {
-    if (!showHint) return -1
-    if (task.target) return tracks.findIndex(({ t }) => t.id === task.target && candidate(t))
-    return task.phase === 'search' ? tracks.findIndex(({ t }) => candidate(t)) : -1
-  }, [showHint, task.target, task.phase, tracks])
-  const guidedTrack = tracks[highlighted]?.t
-  const targetHidden = useMemo(() => !!filter && !!task.target && !guidedTrack && !!list?.ids.includes(task.target),
-    [filter, task.target, guidedTrack, list])
-  const queueWarning = useMemo(() => {
-    if (!guidedTrack || active(s)?.id === guidedTrack.id || queue || !s.queue.length) return false
-    const items = tracks.filter(({ t }) => canPlay(t))
-    return items.length !== s.queue.length || items.some(({ t }, i) => t.id !== s.queue[i].id)
-  }, [guidedTrack, queue, tracks, s.queue, s.current])
-  const lastFocus = useRef<Guide['task'] | undefined>(undefined)
-  useLayoutEffect(() => {
-    if (!guidedTrack || task.failed || task.phase !== 'pick' || lastFocus.current === task || !scroll.current) return
-    const focused = document.activeElement
-    if (focused !== document.body && !focused?.closest('.qs-start, .qs-hint, .library .nav, .guide, header')) return
-    v.scrollToIndex(highlighted, { align: 'center' })
-    const frame = requestAnimationFrame(() => {
-      const row = scroll.current?.querySelector<HTMLElement>('[data-guide-track]')
-      if (row && (document.activeElement === focused || document.activeElement === document.body)) {
-        lastFocus.current = task
-        row.focus({ preventScroll: true })
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [guidedTrack?.id, highlighted, task, v])
+  const rememberFavorite = useFavoriteFocus(fav, saved, !!creditPage, v, covers, input)
+  const { invite, showHint, highlighted, guidedTrack, targetHidden, queueWarning } = useGuideTarget({
+    s, page, filter, list, guide, guiding, rows, scroll
+  })
   useEffect(() => {
     // 已隐藏的导航项仍可从播放历史打开。
     if (!title && page !== 'annual') change('local')
   }, [title, page])
-  useEffect(() => {
-    function handler(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return
-      const primary = listPrimary(e)
-      const focusSearch = primary && e.key.toLowerCase() === 'f'
-      // 滚动收起标题时，其查询框可能仍有焦点。
-      const inQuery = focusSearch && e.target === input.current
-      const back = inResult && !menu && !chosen.length && !e.defaultPrevented && !e.isComposing &&
-        (e.altKey && e.key === 'ArrowLeft' || e.key === 'Escape' && !filter)
-      if (!back && e.key !== 'Escape' && (blockedShortcut(e) || (!inQuery && editingShortcut(e)))) return
-      if (
-        queue ||
-        covered ||
-        page === 'annual' || page === 'history' ||
-        discovering ||
-        document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu,dialog:modal') ||
-        document.querySelector('.library-wrap[hidden]')
-      )
-        return
-      if (back && !showingDetail) {
-        e.preventDefault()
-        returnToMatches()
-        return
-      }
-      if (focusSearch && !showingDetail && input.current) {
-        e.preventDefault()
-        if (online) condense(false)
-        input.current.focus()
-        input.current.select()
-        // 再次聚焦活动输入框不会自动将它从结果区滚回。
-        const field = online ? input.current.form : input.current.closest('.filter')
-        field?.scrollIntoView({ block: 'nearest' })
-        return
-      }
-      if (download || catalogSearch || music.browsing) return
-      if(fav.on&&e.key==='Escape'&&!menu&&!chosen.length&&!document.querySelector('.favorites-page .entity-detail')){
-        if(fav.term||fav.mode!=='normal'){e.preventDefault();fav.search('');input.current?.focus()}
-        return
-      }
-      if (saved || showingDetail) return
-      if (online && !catalogSearch && (report || message) && e.altKey && e.key === 'ArrowLeft' &&
-        !e.defaultPrevented && !e.isComposing) {
-        e.preventDefault()
-        backToSearch()
-        return
-      }
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented || e.isComposing) return
-        if (menu) context(null)
-        else if (chosen.length) clearSelection()
-        else find('')
-      }
-      if (e.target instanceof HTMLInputElement) return
-      if (primary && e.key.toLowerCase() === 'i') {
-        e.preventDefault()
-        if (!e.repeat) invert()
-      }
-      if (primary && e.key.toLowerCase() === 'a') {
-        e.preventDefault()
-        selectAll()
-      }
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, covered, online, catalogSearch, report, message,fav.mode,fav.term,music.browsing,inResult,origin,filter])
-  useImperativeHandle(controls, (): LibraryControls | undefined => {
-    if (account) return
-    if(queue&&!creditPage)return queueApi.current??undefined
-    if (music.browsing || creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history') return
-    return {
-      count: tracks.length,
-      selected: ids.length,
-      filter(text) {
-        if(fav.on)return fav.search(text)
-        choose([])
-        find(text)
-        scroll.current?.scrollTo(0, 0)
-      },
-      selectAll,
-      invert,
-      clear: clearSelection,
-      play: () => {
-        const playable = rows.playable()
-        if (playable.length) send({ type: 'play', ids: playable })
-      },
-      append: () => action('append'),
-      insert: () => action('insert'),
-      like: () => action('like'),
-      jot: () => send({ type: 'jot', ids, origin: title?.slice(0, 180) }),
-      playlist: list?.title,
-      filtered: scoped,
-      saveSort: () => fav.on ? (!scoped && send({type:'favoriteOrder',items:tracks.map(r=>r.t.id),snapshot:list!.ids})) : editList('sort'),
-      remove: () => action('remove'),
-      visible: (type) => {
-        const playable = tracks.filter(({ t }) => available(t)).map(({ t }) => t.id)
-        if (playable.length) send({ type, ids: playable })
-      }
-    }
+  const canClearFavorites = useLibraryCommands({
+    controls, queueApi, input, scroll, rows, lookup, fav, send, list, title, page,
+    isolated, guidePage, browsing: music.browsing, inResult: !!inResult, returnToMatches, filter, find
   })
   const songList = !!list && !saved
   const favProps={s,en,send,view:fav}
@@ -561,10 +406,7 @@ export function Library({
         style={local?{'--title-fr':width+'fr','--field-fr':(100-width)/(a==='hidden'||b==='hidden'?1:2)+'fr'} as React.CSSProperties:undefined}
         data-condensed={online && condensed || undefined}
         onFocusCapture={(e) => {
-          if(fav.on){
-            const key=(e.target as HTMLElement).closest<HTMLElement>('[data-favorite-key]')?.dataset.favoriteKey
-            if(key||!(e.target as Element).closest('.entity-detail'))favoriteFocus.current=key?{key,index:fav.rows.findIndex(r=>r.key===key)}:undefined
-          }
+          rememberFavorite(e.target)
           if (online && (e.target === input.current || (e.target as Element).closest('.lookup-chrome')))
             condense(false)
         }}
@@ -709,7 +551,7 @@ export function Library({
                         if(local)scroll.current?.scrollTo(0,0)
                       }}
                       onKeyDown={(e) => {
-                        if (fav.on && e.key === 'Escape' && !menu && !chosen.length && (fav.term || fav.mode !== 'normal')) {
+                        if (canClearFavorites && e.key === 'Escape' && !compositionKey(e.nativeEvent)) {
                           e.preventDefault()
                           e.stopPropagation()
                           fav.search('')
