@@ -120,7 +120,7 @@ export function positionLyrics(
     const nextBand = band(lead, list)
     const nextVisible = { top: nextBand.top - clearance, bottom: nextBand.bottom }
     const landing = lyricPosition(height, nextMiddle - height * anchor, nextVisible, nextVisible, margin)
-    waypoint = runWaypoint(advance, nextMiddle - middle, height, preferred, visible, nextBand, landing.scroll)
+    waypoint = runWaypoint(advance, nextMiddle - middle, height, preferred, visible, nextBand, landing.scroll, look.duration)
   }
   const { scroll, fade } = waypoint
     ? {

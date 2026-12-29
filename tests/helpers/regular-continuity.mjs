@@ -201,7 +201,10 @@ export async function verifyContinuity({ w, app, ids, play, send, seek, open, cl
   }
   await load('bridge', cue(0, 320, '标题') + cue(0, 320, '作词：甲') + cue(0, 320, '作曲：乙') +
     cue(320, 420, '编曲：丙') + cue(420, 480, '混音：丁') + cue(480, 790, '监制：戊') +
-    cue(790, 1100, '（附注）') + cue(1100, 8000, '长') + cue(8000, 8250, '作词：甲') +
+    cue(790, 1100, '（附注）') +
+    '<p begin="1100ms" end="8000ms"><span begin="1100ms" end="6000ms">长</span>' +
+    '<span begin="6000ms" end="6400ms">甲</span><span begin="6698ms" end="8000ms">乙</span></p>' +
+    cue(8000, 8250, '作词：甲') +
     cue(8250, 8470, '作曲：乙') + cue(8470, 12500, '制作：丙'))
   await open()
   await seek(0)
@@ -215,6 +218,18 @@ export async function verifyContinuity({ w, app, ids, play, send, seek, open, cl
   const changed = await w.evaluate(() => window.finishRegularCheck())
   assert.ok(changed.words > 5 && !changed.reversals && changed.retreat <= 0.05 &&
     !changed.mismatched && !changed.drift, JSON.stringify(changed))
+  // 相邻字中间的休止不能被均分或拉长。分别核对播放页与预览的绝对进度，覆盖向前和向后定位。
+  await send({ type: 'toggle' })
+  await waitForLyrics(s => !s.playing)
+  for (const [at, second, third] of [[6.2, 50, 0], [6.55, 100, 0], [7.349, 100, 50], [6.45, 100, 0]]) {
+    await seek(at)
+    await w.waitForFunction(([second, third]) =>
+      ['.playpage', '.fx-screen'].every(scope => {
+        const words = document.querySelectorAll(scope + ' .lyric-scroll [aria-current] [data-voice=lead] .word')
+        const near = (i, value) => Math.abs(parseFloat(words[i].style.getPropertyValue('--progress')) - value) < 1
+        return words.length === 3 && near(1, second) && near(2, third)
+      }), [second, third])
+  }
   console.log('PASS scrub, cancellation, switch, pause, rejoin, anchor and dense captions',
     JSON.stringify({ seeks, edits, dense, resumed, changed }))
 }

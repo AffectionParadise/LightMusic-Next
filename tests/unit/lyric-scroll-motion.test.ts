@@ -172,3 +172,40 @@ it('spreads a multi-row arrival across beats only when the following line still 
   expect(passageDuration(part, 210, 90)).toBe(90)
   expect(passageDuration({ ...part, reserve: 0 }, 210, 820)).toBe(65)
 })
+
+it('allocates the approach and the wrapped beat by available movement time, excluding the hold', () => {
+  const ticks = [1640, 1945, 2150, 2714, 3020, 3273]
+  const lines = ticks.map((time, i) => ({
+    text: String(i), time: time / 1000, endTime: (ticks[i + 1] ?? 3426) / 1000, words: []
+  }))
+  const pitch = 109
+  const a = { top: 300, bottom: 348 }
+  const b = { top: 387, bottom: 478 }
+  const point = (index: number, duration: number) => {
+    const run = lyricRun(lines, index, duration, 1)!
+    return runWaypoint(run, pitch, 450, 200, a, b, 309, duration)!
+  }
+  for (const limit of [364, 365, 366, 564, 820]) {
+    const movement = Math.min(564, limit)
+    const incoming = point(1, limit)
+    const wrapped = point(2, limit)
+    expect(incoming.passage!.speed).toBeCloseTo(2 * pitch / (205 + movement))
+    expect(incoming.goal).toBeCloseTo(200 + pitch * (205 / (205 + movement) + 0.1))
+    expect(wrapped.goal).toBeCloseTo(200 + pitch * (movement / (movement + 306) + 0.1))
+    expect(passageDuration(wrapped.passage!, pitch, limit)).toBeLessThanOrEqual(limit)
+  }
+  expect(lines[2].endTime).toBe(2.714)
+})
+
+it('carries only the final short beat into a rest and stops before a long instrumental', () => {
+  const last = sequence(['甲', '乙', '丙'], 0.2)
+  const rest = { time: 0.6, endTime: 8, words: [], text: '···', kind: 'instrumental' as const }
+  const run = [...last, rest]
+  expect(lyricRun(run, 1, 365, 1)).toEqual({ gap: 200, following: 200 })
+  expect(lyricRun(run, 2, 365, 1)).toEqual({ gap: 200, following: 0 })
+  expect(lyricRun(run, 3, 365, 1)).toBeUndefined()
+  expect(lyricRun(run.slice(1), 1, 365, 1)).toBeUndefined()
+  expect(lyricRun([...last, { ...rest, time: 1 }], 2, 365, 1)).toBeUndefined()
+  expect(lyricRun(run, 2, 365, 0.5)).toBeUndefined()
+  expect(lyricRun([...last.slice(0, 2), { ...last[2], endTime: 0.8 }, rest], 2, 365, 1)).toBeUndefined()
+})

@@ -19,9 +19,9 @@ export function passageDuration(passage: Passage, distance: number, limit: numbe
 // 遇到用户指定的更短动效、重叠声部、换边或间奏即断开。
 export function lyricRun(lines: Line[], index: number, duration: number, rate: number): LyricRun | undefined {
   const limit = Math.min(duration, 600)
-  function gapAt(i: number, ceiling = limit) {
+  function gapAt(i: number, ceiling = limit, intoWait = false) {
     const a = lines[i], b = lines[i + 1]
-    if (!a || !b || a.kind || b.kind || a.backing?.length || b.backing?.length ||
+    if (!a || !b || a.kind || (b.kind && !intoWait) || a.backing?.length || b.backing?.length ||
         a.side || b.side || a.singer || b.singer || a.agent !== b.agent) return 0
     const end = a.endTime ?? a.words.at(-1)?.endTime ?? a.time
     if (end - b.time > 0.001) return 0
@@ -31,6 +31,9 @@ export function lyricRun(lines: Line[], index: number, duration: number, rate: n
   }
   // 只跨过两侧紧邻短句的单个长拍。前后句都用同一个判定，避免只接上中间一拍。
   function step(i: number) {
+    // 末句之后紧接间奏提示时，借最后一拍减速到提示位置。提示本身不参与匀速滚动。
+    if (lines[i + 1]?.kind === 'instrumental' && gapAt(i - 1) && gapAt(i - 2))
+      return gapAt(i, limit, true)
     return gapAt(i) || (gapAt(i - 1) && gapAt(i + 1) && gapAt(i, Math.min(rowDuration, duration * 1.6)))
   }
   const following = step(index + 1)
@@ -57,7 +60,7 @@ export function lyricRun(lines: Line[], index: number, duration: number, rate: n
 // 以相邻行中心距离计算步长，长的一拍多走一段。两行放不下时仍由原来的声部定位保护高亮字。
 export function runWaypoint(
   run: LyricRun, pitch: number, height: number, preferred: number, here: Band, next: Band,
-  landing = preferred + pitch
+  landing = preferred + pitch, limit = Infinity
 ) {
   const remaining = height - (next.bottom - here.top)
   if (pitch <= 0 || next.bottom <= here.bottom || remaining <= 0) return
@@ -70,7 +73,11 @@ export function runWaypoint(
     const lead = run === 'approach' ? pitch * 0.35 : 0
     return { goal: Math.min(upper, Math.max(preferred + lead, lower)), nextBottom: next.bottom }
   }
-  const { gap, following, before = 0, after = 0 } = run
+  // 夹在两句之间的较长一拍可能超过动画上限。停留时间不能分到位移和速度里，
+  // 否则前一拍会先慢下来，随后一拍却要在更短的时间内走完长距离。
+  const gap = Math.min(run.gap, limit)
+  const following = Math.min(run.following, limit)
+  const { before = 0, after = 0 } = run
   // 前后各看两拍。若连续两拍短于 240 毫秒，提前分担位移，越过密集点后对称收回。
   const advance = after ? Math.max(0, 1 - (following + after) / 240) : 0
   const release = before ? Math.max(0, 1 - (before + gap) / 240) : 0
