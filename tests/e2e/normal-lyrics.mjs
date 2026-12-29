@@ -35,13 +35,33 @@ const frame = () => w.frameLocator('.fx-parameters iframe[data-ready]')
 const row = key => frame().locator('.st-row:has([data-regular="' + key + '"])')
 const slider = key => row(key).locator('input[type=range]')
 const toggle = key => row(key).getByRole('switch')
+const waitEditorMotion = () => w.waitForFunction(() => {
+  const frame = document.querySelector('.fx-parameters iframe[data-ready]')
+  // 等待参数 iframe 入场动画结束，避免焦点恢复流程收回刚打开的精确输入框。
+  return !!frame && frame.getAnimations().filter(animation => animation.id === 'pane-change')
+    .every(animation => animation.playState === 'finished')
+})
 const edit = async (key, value) => {
-  await row(key).locator('.exact-readout').click()
-  const input = row(key).locator('.exact-editor input')
-  await input.fill(String(value))
-  await input.press('Enter')
-  await input.waitFor({ state: 'detached' })
-  assert.equal(await slider(key).inputValue(), String(value))
+  await waitEditorMotion()
+  const current = row(key)
+  const readout = current.locator('.exact-readout')
+  const input = current.locator('.exact-editor input')
+  let last
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await readout.click()
+    try {
+      await input.waitFor({ state: 'visible', timeout: 2500 })
+      await input.fill(String(value))
+      await input.press('Enter')
+      await input.waitFor({ state: 'detached' })
+      assert.equal(await slider(key).inputValue(), String(value))
+      return
+    } catch (error) {
+      last = error
+      if (attempt < 2) await w.waitForTimeout(60)
+    }
+  }
+  throw last
 }
 async function directControls() {
   const entry = w.getByRole('menuitem', { name: '普通歌词参数', exact: true })
