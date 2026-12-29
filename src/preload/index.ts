@@ -102,7 +102,7 @@ listen<QueueUpdate>('state',update=>{
 })
 // 仅透明主窗口 HWND 需要柔和边缘。原生区域负责命中检测，Chromium 绘制亚像素覆盖。
 listen<number>('main-corner-radius', (radius) => {
-  document.documentElement.style.clipPath = radius > 0 ? `inset(0 round ${radius}px)` : ''
+  document.documentElement.style.clipPath = radius > 0 ? `inset(0 round ${radius + 0.5}px)` : ''
 })
 let mainVisible = true
 let releaseImages: ReturnType<typeof setTimeout> | undefined

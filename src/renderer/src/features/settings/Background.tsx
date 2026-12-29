@@ -90,8 +90,8 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
     for (let i = 0; i < 3; i++) {
       const value = bands ? i === 0 ? bands.bass : i === 1 ? bands.body : bands.air : 0
       const fill = bars.children[i]?.lastElementChild as HTMLElement | null
-      const transform = 'scaleX(' + Math.round(value * 100) / 100 + ')'
-      if (fill && fill.style.transform !== transform) fill.style.transform = transform
+      const width = Math.round(value * 100) + '%'
+      if (fill && fill.style.width !== width) fill.style.width = width
     }
   }, [])
   const textureLabel = (i: number) =>

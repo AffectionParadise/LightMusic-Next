@@ -119,9 +119,9 @@
   background: color-mix(in srgb, var(--fg) 16%, transparent);
 }
 .picture-bands i {
+  display: block;
+  width: 0;
   background: var(--accent);
-  transform-origin: left center;
-  transform: scaleX(0);
 }
 .picture-link {
   margin-block: 6px;
