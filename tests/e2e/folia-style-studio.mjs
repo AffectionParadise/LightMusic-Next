@@ -74,6 +74,27 @@ async function edit(page) {
 
   await open('tune')
   const words = controls.getByLabel('着色词语', { exact: true })
+  const clear = controls.locator('.lm-word-input .field-clear')
+  await words.fill('待清空，第二个词')
+  // 自动点击遇到遮挡会重试滚动。先核对清空键与文字、回顶停靠区是否重叠。
+  await clear.scrollIntoViewIfNeeded()
+  assert.ok(await clear.evaluate(el => {
+    const list = el.closest('.lm-inspector')
+    const input = el.parentElement.querySelector('input')
+    const right = input.getBoundingClientRect().right - parseFloat(getComputedStyle(input).paddingRight)
+    const reserve = list.hasAttribute('data-return-space') ? parseFloat(getComputedStyle(list).getPropertyValue('--return-space')) : 0
+    const box = el.getBoundingClientRect()
+    return box.left >= right - 1 && box.right <= list.getBoundingClientRect().right - reserve + 1 &&
+      el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  }))
+  await clear.click()
+  assert.ok(await words.evaluate(el => !el.value && el === document.activeElement))
+  await words.fill('再次输入')
+  await words.press('Tab')
+  assert.ok(await clear.evaluate(el => el === document.activeElement))
+  await clear.press('Space')
+  assert.ok(await words.evaluate(el => !el.value && el === document.activeElement))
+  assert.ok(await clear.isDisabled())
   // 丢弃临时预览通知。保存仍须像处理未提交数字一样从检查器读取当前文本。
   await words.evaluate(() => {
     const post = MessagePort.prototype.postMessage

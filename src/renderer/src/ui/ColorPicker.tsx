@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronRight, Pipette } from 'lucide-react'
 import { hsvToRgb, parseHex, rgbHex, rgbToHsv, type Channels } from '../../../core/color'
 import { brightness } from '../../../core/palette'
+import { compositionKey } from '../../../shared/keys'
 import { FieldClear, SpinnerField } from './Inputs'
 import './colorPicker.css'
 
@@ -147,7 +148,7 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.nativeEvent.isComposing) return
+        if (compositionKey(e.nativeEvent)) return
         if (e.key === 'Escape') {
           e.preventDefault()
           close()

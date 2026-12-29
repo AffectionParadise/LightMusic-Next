@@ -60,6 +60,9 @@
   background: var(--card-fill);
   box-shadow: var(--card-shadow);
 }
+.playback-tools .tool-body[data-return-space] .tool-section:has(.clear-field) {
+  padding-inline-end: var(--return-space);
+}
 .playback-tools h3,
 .playback-tools summary {
   color: var(--fg);

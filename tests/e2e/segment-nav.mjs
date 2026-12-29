@@ -190,6 +190,24 @@ try {
   assert.ok(await clear.isDisabled())
   const rows = page.locator('.resource-song')
   const total = await rows.count()
+  // 首次组字和已有筛选时都要清掉预编辑。下一次输入不能接在旧草稿之后。
+  const ime = await w.context().newCDPSession(w)
+  try {
+    for (const prefix of ['', '不存在的曲目']) {
+      await filter.fill(prefix)
+      await ime.send('Input.imeSetComposition', { text: 'pin', selectionStart: 3, selectionEnd: 3 })
+      assert.equal(await filter.inputValue(), prefix + 'pin')
+      assert.equal(await rows.count(), prefix ? 0 : total)
+      await clear.click()
+      assert.ok(await filter.evaluate((el) => !el.value && el === document.activeElement))
+      assert.equal(await rows.count(), total)
+      await ime.send('Input.insertText', { text: '新' })
+      assert.equal(await filter.inputValue(), '新')
+      await clear.click()
+    }
+  } finally {
+    await ime.detach()
+  }
   await filter.fill('不存在的曲目')
   assert.equal(await rows.count(), 0)
   await clear.click()

@@ -45,6 +45,17 @@ try{
     await w.locator('aside .nav[aria-label="'+(en?'Local music':'本地音乐')+'"]').click()
     await open(en)
     await field('title').fill('Display')
+    // 组字结束那一帧有些输入法只返回 229，不能将取消候选误当成关闭编辑器。
+    await field('title').evaluate(el => {
+      el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',keyCode:229,bubbles:true,cancelable:true}))
+    })
+    assert.ok(await field('title').evaluate(el=>el.value==='Display' && el===document.activeElement))
+    await field('title').press('Tab')
+    const clear=field('title').locator('..').locator('.field-clear')
+    assert.ok(await clear.evaluate(el=>el===document.activeElement))
+    await clear.press('Enter')
+    assert.ok(await field('title').evaluate(el=>!el.value && el===document.activeElement))
+    await field('title').fill('Display')
     await field('artist').fill('Test artist')
     await field('album').fill('Album')
     const save=panel.getByRole('button',{name:en?'Save display':'保存显示'})

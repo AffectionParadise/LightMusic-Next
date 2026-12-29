@@ -8,6 +8,7 @@ import {
   type InputHTMLAttributes
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
+import { compositionKey } from '../../../shared/keys'
 import { ExactValue } from './ExactValue'
 import { numberDraftForm } from './ValidatedForm'
 import { Icon, type IconName } from './Controls'
@@ -302,15 +303,19 @@ type FilterInputProps = Omit<ComponentPropsWithRef<'input'>,
   'value' | 'onChange' | 'onCompositionStart' | 'onCompositionEnd'> & {
   value: string
   onValue: (value: string) => void
+  clearLabel?: string
+  onClear?: () => void
 }
 
 // 输入法预编辑仅留在本地，避免取消组词后列表仍丢失选择、滚动位置或焦点行。
-export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInputProps) {
+export function FilterInput({ value, onValue, onKeyDown, clearLabel, onClear, ...props }: FilterInputProps) {
   const [draft, compose] = useState<string>()
+  // 队列等页面有独立的清空键。外部筛选变化时，旧组字不能盖住新值。
+  useLayoutEffect(() => compose(undefined), [value])
   const commit = (text: string) => {
     if (text !== value) onValue(text)
   }
-  return (
+  const field = (
     <input
       {...props}
       value={draft ?? value}
@@ -324,10 +329,26 @@ export function FilterInput({ value, onValue, onKeyDown, ...props }: FilterInput
         else commit(e.currentTarget.value)
       }}
       onKeyDown={(e) => {
-        if (draft !== undefined || e.nativeEvent.isComposing || e.keyCode === 229) e.stopPropagation()
+        if (draft !== undefined || compositionKey(e.nativeEvent)) e.stopPropagation()
         else onKeyDown?.(e)
       }}
     />
+  )
+  if (!clearLabel) return field
+  return (
+    <>
+      {field}
+      <FieldClear
+        visible={!!(draft ?? value) && !props.disabled && !props.readOnly}
+        label={clearLabel}
+        onClear={() => {
+          // 首次组字时外部值仍为空，单独重置筛选条件不会取消预编辑。
+          compose(undefined)
+          onClear?.()
+          commit('')
+        }}
+      />
+    </>
   )
 }
 
@@ -381,6 +402,10 @@ export function FormInput({
         type="text"
         {...props}
         ref={field}
+        onKeyDown={(e) => {
+          if (compositionKey(e.nativeEvent)) e.stopPropagation()
+          else props.onKeyDown?.(e)
+        }}
         onInput={(e) => {
           setFilled(!!e.currentTarget.value)
           onChange?.()
@@ -412,7 +437,15 @@ export function ClearTextArea({
 }) {
   return (
     <div className="clear-textarea">
-      <textarea {...props} value={value} onChange={(e) => change(e.currentTarget.value)} />
+      <textarea
+        {...props}
+        value={value}
+        onChange={(e) => change(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (compositionKey(e.nativeEvent)) e.stopPropagation()
+          else props.onKeyDown?.(e)
+        }}
+      />
       <FieldClear
         visible={!!value && !props.disabled && !props.readOnly}
         label={clearLabel}
@@ -444,7 +477,8 @@ export function ClearField({
         value={value}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && value && !props.readOnly && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+          if (compositionKey(e.nativeEvent)) e.stopPropagation()
+          else if (e.key === 'Escape' && value && !props.readOnly) {
             e.stopPropagation()
             e.preventDefault()
             change('')

@@ -23,6 +23,7 @@ import {
   shiftMonth,
   type Query
 } from '../../../../core/listeningRange'
+import { compositionKey } from '../../../../shared/keys'
 import { spanLabel } from './reportLabels'
 import './datePicker.css'
 import {
@@ -352,7 +353,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
       }}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+        if (e.key === 'Escape' && !compositionKey(e.nativeEvent)) {
           e.preventDefault()
           close()
         }

@@ -120,6 +120,14 @@
 .smart-edit.music-body {
   padding: 18px 24px;
 }
+/* 窄窗由外层滚动，内层即使不滚动也会测量自己的停靠尺寸。只继承需要回顶的那一层。 */
+:is(.music-smart, .smart-edit)[data-return-space] {
+  --smart-return-space: var(--return-space);
+}
+.music-smart[data-return-space] .smart-edit,
+.music-smart .smart-edit[data-return-space] {
+  padding-inline-end: var(--smart-return-space);
+}
 .smart-heading h3 {
   font-size: 16px;
 }

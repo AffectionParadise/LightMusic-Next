@@ -1,7 +1,7 @@
 import { AccountLink } from '../accounts/AccountNavigation'
 import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from './LookupSummary'
-import { FieldClear, FilterInput } from '../../ui/Inputs'
+import { FilterInput } from '../../ui/Inputs'
 import { RecommendationChoices } from './RecommendationChoices'
 import { favoritePlaylistTag, favoriteVideoTag, isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { Icon } from '../../ui/Controls'
@@ -170,6 +170,8 @@ export function useCatalogueToolbar(
         value={filter}
         placeholder={cn('页内筛选', 'Filter page')}
         onValue={filterBy}
+        clearLabel={cn('清空页内筛选', 'Clear page filter')}
+        onClear={() => toggleFilter(true)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault()
@@ -180,14 +182,6 @@ export function useCatalogueToolbar(
         }}
         onBlur={() => {
           if (!filter) toggleFilter(false)
-        }}
-      />
-      <FieldClear
-        visible={!!filter}
-        label={cn('清空页内筛选', 'Clear page filter')}
-        onClear={() => {
-          toggleFilter(true)
-          filterBy('')
         }}
       />
     </div>

@@ -80,6 +80,8 @@ export function AutoMixPanel({
     setFileError((await window.light.send({ type: 'mixFile', action, model })) === 'error')
   }
   const [address, setAddress] = useState('')
+  // 只规范化准备应用的地址，逐字输入协议或路径时需保留末尾的斜杠。
+  const mirror = address.trim().replace(/\/+$/, '')
   const download = (action: 'download' | 'import' | 'cancel') =>
     void window.light.send({ type: 'mixModels', action })
   const adapters = s.mixDevices ?? [],
@@ -424,13 +426,13 @@ export function AutoMixPanel({
               placeholder="https://hf-mirror.com"
               maxLength={255}
               value={address}
-              change={(value) => setAddress(value.trim().replace(/\/+$/, ''))}
+              change={setAddress}
             />
             <button
               className="pill"
-              disabled={!validMixMirror(address)}
+              disabled={!validMixMirror(mirror)}
               onClick={() => {
-                set({ mixMirror: address })
+                set({ mixMirror: mirror })
                 setAddress('')
               }}
             >

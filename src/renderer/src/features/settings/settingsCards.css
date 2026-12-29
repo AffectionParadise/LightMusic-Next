@@ -19,6 +19,10 @@
   container: preference / inline-size;
   overflow-wrap: anywhere;
 }
+/* 根据整个滚动区是否需要回顶预留空间，输入、清空或滚动时不改变字段宽度。 */
+.pref-page[data-return-space] .pref-card:has(.clear-field, .clear-textarea) {
+  padding-inline-end: var(--return-space);
+}
 .pref-card:has(.about-music) {
   background: transparent;
   padding: 0;
