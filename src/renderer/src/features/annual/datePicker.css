@@ -253,7 +253,8 @@
   gap: 10px;
   color: var(--muted);
 }
-.date-inputs label {
+.date-inputs .date-field {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: grid;
@@ -264,18 +265,18 @@
   background: var(--card-well);
   cursor: text;
 }
-.date-inputs label[data-active='true'] {
+.date-inputs .date-field[data-active='true'] {
   box-shadow: inset 0 0 0 1px var(--ink);
   background: var(--date-fill);
   color: var(--ink);
 }
-.date-inputs label,
+.date-inputs .date-field,
 .date-jump {
   transition:
     box-shadow var(--field-out) ease-out,
     background-color var(--field-out) ease-out;
 }
-.date-inputs label:focus-within,
+.date-inputs .date-field:focus-within,
 .date-jump:focus-within {
   box-shadow: inset 0 0 0 1.5px var(--accent);
   transition-duration: var(--field-in);
@@ -285,7 +286,7 @@
     outline-offset: -2px;
   }
 }
-.date-inputs label:has(input[aria-invalid='true']),
+.date-inputs .date-field:has(input[aria-invalid='true']),
 .date-jump:has(input[aria-invalid='true']) {
   box-shadow: inset 0 0 0 1.5px var(--danger);
 }
@@ -301,7 +302,13 @@
   background: none;
   outline: none;
 }
-.date-inputs label span {
+.date-field .field-clear {
+  position: absolute;
+  right: 2px;
+  top: 0;
+}
+.date-field label {
+  padding-inline-end: 20px;
   font-size: 11px;
   font-weight: 600;
 }
@@ -367,7 +374,7 @@
   padding: 0;
   outline: none;
 }
-.date-jump button {
+.date-jump button[type='submit'] {
   min-height: 28px;
   padding-inline: 7px;
 }

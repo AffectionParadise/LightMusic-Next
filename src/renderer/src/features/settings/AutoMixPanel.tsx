@@ -2,6 +2,7 @@ import { type State, type Prefs } from '../../../../shared/model'
 import type { SettingsTab, SectionRequest } from './SettingsPanel'
 import { type ReactNode, useSyncExternalStore, useRef, useLayoutEffect, useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
+import { ClearField } from '../../ui/Inputs'
 import { mixEvents } from '../../audio/mixEvents'
 import { selectedMixDevice, validMixMirror } from '../../../../core/autoMix'
 import { Icon } from '../../ui/Controls'
@@ -416,13 +417,14 @@ export function AutoMixPanel({
         {selected > 0 && (
           <details className="mix-custom">
             <summary>{cn('自定义镜像', 'Custom mirror')}</summary>
-            <input
+            <ClearField
               type="url"
               aria-label={cn('镜像地址', 'Mirror URL')}
+              clearLabel={cn('清空镜像地址', 'Clear mirror address')}
               placeholder="https://hf-mirror.com"
               maxLength={255}
               value={address}
-              onChange={(e) => setAddress(e.currentTarget.value.trim().replace(/\/+$/, ''))}
+              change={(value) => setAddress(value.trim().replace(/\/+$/, ''))}
             />
             <button
               className="pill"

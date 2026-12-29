@@ -1,11 +1,11 @@
 import './foliaExchange.css'
 import { foliaSites } from '../../../../shared/foliaProviders'
 import { aiFeedback } from './foliaAiFeedback'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
 import { Icon, Segments } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
-import { Spinner } from '../../ui/Inputs'
+import { ClearField, Spinner } from '../../ui/Inputs'
 import { helpTip } from '../settings/settingHelp'
 import './foliaAiConnection.css'
 
@@ -26,6 +26,7 @@ function decode<T>(raw: string) {
 }
 
 export function FoliaAiConnection({ en, task, track, session, onGenerated }: Props) {
+  const fieldId = useId()
   const [endpoint, setEndpoint] = useState('')
   const [model, setModel] = useState('')
   const [provider, setProvider] = useState<'openai' | 'gemini' | 'anthropic'>('openai')
@@ -283,26 +284,30 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                   }}
                 />
               </label>
-              <label>
-                <span>{cn('兼容服务地址', 'Compatible endpoint')}</span>
-                <input
+              <div className="folia-ai-field">
+                <label htmlFor={fieldId + '-endpoint'}>{cn('兼容服务地址', 'Compatible endpoint')}</label>
+                <ClearField
+                  id={fieldId + '-endpoint'}
                   aria-label={cn('兼容服务地址', 'Compatible endpoint')}
+                  clearLabel={cn('清空服务地址', 'Clear endpoint')}
                   {...helpTip('foliaAiEndpoint', en)}
                   maxLength={512}
                   value={endpoint}
-                  onChange={(event) => setEndpoint(event.target.value)}
+                  change={setEndpoint}
                   placeholder="https://api.example.com"
                   autoComplete="off"
                 />
-              </label>
-              <label className="folia-ai-model-field">
-                <span>{cn('模型', 'Model')}</span>
-                <input
+              </div>
+              <div className="folia-ai-model-field">
+                <label htmlFor={fieldId + '-model'}>{cn('模型', 'Model')}</label>
+                <ClearField
+                  id={fieldId + '-model'}
                   aria-label={cn('模型', 'Model')}
+                  clearLabel={cn('清空模型名称', 'Clear model name')}
                   {...helpTip('foliaAiModel', en)}
                   maxLength={160}
                   value={model}
-                  onChange={(event) => setModel(event.target.value)}
+                  change={setModel}
                   placeholder="model-id"
                   autoComplete="off"
                 />
@@ -326,21 +331,23 @@ export function FoliaAiConnection({ en, task, track, session, onGenerated }: Pro
                     ))}
                   </div>
                 )}
-              </label>
-              <label>
-                <span>{cn('API Key', 'API key')}</span>
-                <input
+              </div>
+              <div className="folia-ai-field">
+                <label htmlFor={fieldId + '-key'}>{cn('API Key', 'API key')}</label>
+                <ClearField
+                  id={fieldId + '-key'}
                   aria-label={cn('API Key', 'API key')}
+                  clearLabel={cn('清空输入的密钥', 'Clear entered API key')}
                   maxLength={512}
                   type="password"
                   value={apiKey}
-                  onChange={(event) => setApiKey(event.target.value)}
+                  change={setApiKey}
                   placeholder={
                     hasKey ? cn('已配置，留空以继续使用', 'Configured, leave blank to keep') : ''
                   }
                   autoComplete="off"
                 />
-              </label>
+              </div>
             </div>
             <Reveal>{!!saved?.failures?.length && <div className="folia-ai-group-heading">
               <strong>{cn('本次运行的自动任务失败记录 · 清除密钥时清空', 'Automatic failures · cleared with the key')}</strong>

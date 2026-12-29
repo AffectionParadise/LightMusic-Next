@@ -1,5 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { Shared } from '../../lib/appContract'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { FoliaExchange, FoliaExchangeRow } from './FoliaExchange'
@@ -20,6 +20,7 @@ import {
   segmentCuts
 } from '../../../../core/lyricSegmentation'
 import { Icon } from '../../ui/Controls'
+import { ClearTextArea } from '../../ui/Inputs'
 import { useDialogFocus } from '../../ui/Popups'
 import { FoliaAiConnection } from './FoliaAiConnection'
 import type { FoliaAiReply } from '../../../../shared/foliaAi'
@@ -36,6 +37,7 @@ export function FoliaSegmentation({ s, en, close }: Props) {
   )
   const signature = entries.map(entry => entry.key).join('|')
   const existingRows = useMemo(() => new Map(existing.map(row => [segmentRowKey(row), row])), [existing])
+  const fieldId = useId()
   const [draft, setDraft] = useState<Record<string, string[]>>({})
   const [selected, setSelected] = useState(0)
   const [json, setJson] = useState('')
@@ -207,15 +209,17 @@ export function FoliaSegmentation({ s, en, close }: Props) {
                   <span>{cn('当前原文', 'Original line')}</span>
                   <strong>{current?.line.text}</strong>
                 </label>
-                <label>
-                  <span>{cn('分词结果，用 / 分隔', 'Segments, separated with /')}</span>
-                  <textarea
+                <div className="folia-segmentation-field">
+                  <label htmlFor={fieldId + '-parts'}>{cn('分词结果，用 / 分隔', 'Segments, separated with /')}</label>
+                  <ClearTextArea
+                    id={fieldId + '-parts'}
                     aria-label={cn('分词结果，用 / 分隔', 'Segmentation result, separated with /')}
+                    clearLabel={cn('清空本行分词', 'Clear current line segments')}
                     rows={2}
                     value={currentParts.join('/')}
-                    onChange={(event) => updateCurrent(event.target.value.replace(/[\r\n]/g, ''))}
+                    change={(value) => updateCurrent(value.replace(/[\r\n]/g, ''))}
                   />
-                </label>
+                </div>
                 <div className="folia-segmentation-chips" aria-label={cn('词组预览', 'Segment preview')}>
                   {currentParts.map((part, index) => <span key={index}>{part || '·'}</span>)}
                 </div>
@@ -242,10 +246,17 @@ export function FoliaSegmentation({ s, en, close }: Props) {
               </div>
             </div>
             <div className="folia-segmentation-import">
-              <label>
-                <span>{cn('批量导入 JSON', 'Import JSON')}</span>
-                <textarea value={json} onChange={(event) => setJson(event.target.value)} placeholder='{"lines":[["夜色","刚好"]]}' />
-              </label>
+              <div className="folia-segmentation-field">
+                <label htmlFor={fieldId + '-import'}>{cn('批量导入 JSON', 'Import JSON')}</label>
+                <ClearTextArea
+                  id={fieldId + '-import'}
+                  aria-label={cn('批量导入 JSON', 'Import JSON')}
+                  clearLabel={cn('清空分词 JSON', 'Clear segmentation JSON')}
+                  value={json}
+                  change={setJson}
+                  placeholder='{"lines":[["夜色","刚好"]]}'
+                />
+              </div>
               <button className="pill" type="button" onClick={importJson} disabled={!json.trim()}>
                 <Icon name="importTheme" size={16} />{cn('导入草稿', 'Import draft')}
               </button>

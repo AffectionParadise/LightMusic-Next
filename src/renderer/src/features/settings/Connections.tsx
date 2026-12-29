@@ -1,6 +1,7 @@
 import type { Model, useConnections, Tr } from './useConnections'
 import { tool, Address, Output, Input } from './ExternalPlayer'
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ClearField } from '../../ui/Inputs'
 import { Card, Button } from './ConnectionCards'
 import { MessagesSquare, Plug, Cable, HardDrive } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
@@ -10,6 +11,7 @@ import './connections.css'
 
 function Discord({ m }: { m: Model }) {
   const { tr, c, toggle, change } = tool(m, 'discord')
+  const field = useId()
   const [editing, edit] = useState(false),
     [id, update] = useState('')
   const valid = /^\d{16,24}$/.test(id.trim())
@@ -36,19 +38,21 @@ function Discord({ m }: { m: Model }) {
           if (valid && (await change({ appId: id.trim(), discord: true }))) edit(false)
         }}
       >
-        <label>
-          <span>{tr('应用 ID（16 至 24 位数字）', 'Application ID (16–24 digits)')}</span>
-          <input
+        <div className="cx-field">
+          <label htmlFor={field}>{tr('应用 ID（16 至 24 位数字）', 'Application ID (16–24 digits)')}</label>
+          <ClearField
+            id={field}
             inputMode="numeric"
             aria-label={tr('Discord 应用 ID', 'Discord Application ID')}
+            clearLabel={tr('清空应用 ID', 'Clear application ID')}
             maxLength={24}
             value={editing ? id : c.appId}
-            onChange={(e) => {
+            change={(value) => {
               edit(true)
-              update(e.target.value)
+              update(value)
             }}
           />
-        </label>
+        </div>
         <small>
           {tr(
             '使用你在 Discord 开发者门户创建的应用 ID。无需提供密钥或用户令牌。',

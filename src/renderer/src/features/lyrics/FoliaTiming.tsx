@@ -3,6 +3,7 @@ import { canPlaceLyric, readLyricClock, type LyricGap, type lyricGaps } from '..
 import { stamp } from '../../../../core/neteaseLyrics'
 import { Lyrics } from './lyrics'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
 
 export type Props = ComponentProps<typeof Lyrics> & {
   title: string
@@ -76,16 +77,17 @@ export function Timing({
         {cn('补充时间标签', 'Set line timing')}
       </div>
       <div className="sync-actions">
-        <input
+        <ClearField
           className="pattern"
           aria-label={cn('歌词时间标签', 'Lyric timestamp')}
+          clearLabel={cn('清空时间标签', 'Clear timestamp')}
           spellCheck={false}
           autoComplete="off"
           placeholder="00:00.000"
           maxLength={14}
           value={value}
           disabled={busy}
-          onChange={(e) => edit(e.target.value)}
+          change={edit}
           aria-invalid={!!value && !valid}
           aria-describedby="sync-feedback"
         />

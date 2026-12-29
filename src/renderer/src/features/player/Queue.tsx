@@ -17,6 +17,7 @@ import { selectRows } from '../../../../core/queueView'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
 import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
@@ -483,13 +484,14 @@ export function QueueBoard({
               }
             }}
           >
-            <input
+            <ClearField
               autoFocus
               value={name}
-              onChange={(e) => text(e.target.value)}
+              change={text}
               maxLength={48}
               placeholder={cn('本地队列快照名称', 'Snapshot name')}
               aria-label={cn('快照名称', 'Snapshot name')}
+              clearLabel={cn('清空快照名称', 'Clear snapshot name')}
             />
             <button className="pill" type="submit" disabled={!name.trim()}>
               <Icon name="saveSnapshot" size={15} />

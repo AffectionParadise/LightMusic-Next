@@ -1,6 +1,7 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
 import { useId, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -318,7 +319,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                     </span>
                   </span>
                 </label>
-                <input
+                <ClearField
                   ref={name}
                   id={nameId}
                   type="text"
@@ -330,30 +331,35 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                   aria-describedby={nameError ? nameId + '-error' : undefined}
                   placeholder={tr('例如，周末的无损收藏', 'Weekend favorites')}
                   value={draft.name}
-                  onChange={(e) => patch({ name: e.target.value })}
+                  change={(value) => patch({ name: value })}
+                  clearLabel={tr('清空歌单名称', 'Clear playlist name')}
                 />
                 <FieldMessage id={nameId + '-error'} text={nameError} />
               </div>
-              <label>
-                {tr('包含全部关键词', 'Include all terms')}
-                <input
+              <div className="music-field">
+                <label htmlFor={nameId + '-query'}>{tr('包含全部关键词', 'Include all terms')}</label>
+                <ClearField
+                  id={nameId + '-query'}
                   type="text"
                   placeholder={tr('用空格分隔', 'Separate with spaces')}
                   maxLength={256}
                   value={draft.query}
-                  onChange={(e) => patch({ query: e.target.value })}
+                  change={(query) => patch({ query })}
+                  clearLabel={tr('清空包含关键词', 'Clear included terms')}
                 />
-              </label>
-              <label>
-                {tr('排除任一关键词', 'Exclude any term')}
-                <input
+              </div>
+              <div className="music-field">
+                <label htmlFor={nameId + '-exclude'}>{tr('排除任一关键词', 'Exclude any term')}</label>
+                <ClearField
+                  id={nameId + '-exclude'}
                   type="text"
                   placeholder={tr('例如，现场 伴奏', 'Live Instrumental')}
                   maxLength={256}
                   value={draft.exclude}
-                  onChange={(e) => patch({ exclude: e.target.value })}
+                  change={(exclude) => patch({ exclude })}
+                  clearLabel={tr('清空排除关键词', 'Clear excluded terms')}
                 />
-              </label>
+              </div>
               <MusicNumber
                 en={en}
                 name="days"

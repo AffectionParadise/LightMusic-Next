@@ -152,10 +152,10 @@
   max-height: min(92vh, 100vh - 22px);
 }
 .hist-create > .row,
-.hist-create > input.name {
+.hist-create > .clear-field {
   flex: none;
 }
-.hist-create > input.name {
+.hist-create > .clear-field {
   margin: 12px 0 0;
 }
 .hist-create-body {
@@ -195,8 +195,10 @@
     width: min(550px, 100vw - 28px);
     max-height: calc(100vh - 22px);
   }
-  .hist-create > input.name {
+  .hist-create > .clear-field {
     margin-top: 6px;
+  }
+  .hist-create input.name {
     padding-block: 9px;
   }
   .hist-create footer {

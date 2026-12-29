@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ruleLimit, type IgnoreEdit, type IgnoreReply } from '../../../../shared/localLibrary'
 import { Reveal } from '../../ui/Disclosure'
+import { ClearTextArea } from '../../ui/Inputs'
 import { askUser } from '../../ui/DecisionDialog'
 
 export function IgnoreFiles({
@@ -115,15 +116,16 @@ export function IgnoreFiles({
               {draft.version === 'new' ? tr('将新建', 'New file') : tr('正在编辑', 'Editing')} ·{' '}
               {draft.file}
             </p>
-            <textarea
+            <ClearTextArea
               aria-label={tr('磁盘忽略规则', 'Rules on disk')}
+              clearLabel={tr('清空忽略规则草稿', 'Clear ignore rules draft')}
               spellCheck={false}
               disabled={pending}
               maxLength={ruleLimit}
               value={draft.text}
               placeholder={'Recordings/\\n*.wav'}
-              onChange={(e) => {
-                setDraft({ ...draft, text: e.target.value })
+              change={(text) => {
+                setDraft({ ...draft, text })
                 preview(undefined)
                 tell('')
               }}

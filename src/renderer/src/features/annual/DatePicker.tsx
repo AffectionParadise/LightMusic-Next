@@ -1,7 +1,8 @@
 import { usePreviewExit } from '../../lib/Interactions'
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { Icon } from '../../ui/Controls'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { FieldClear } from '../../ui/Inputs'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import {
   ArrowRight,
   CalendarClock,
@@ -91,6 +92,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   const [cursor, setCursor] = useState(q.day)
   const [leftMonth, setLeftMonth] = useState(() => monthStart(q.day))
   const [wide, setWide] = useState(innerWidth >= 880)
+  const dateId = useId()
   const [from, setFrom] = useState(isoDay(range.start))
   const [to, setTo] = useState(isoDay(range.end))
   const [edge, setEdge] = useState<'start' | 'end'>('start')
@@ -211,9 +213,10 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
     const value = first ? from : to
     const name = first ? t('开始日期', 'Start date') : t('结束日期', 'End date')
     return (
-      <label data-active={edge === which}>
-        <span>{name}</span>
+      <div className="date-field" data-active={edge === which}>
+        <label htmlFor={dateId + which}>{name}</label>
         <input
+          id={dateId + which}
           type="text"
           aria-label={name}
           autoComplete="off"
@@ -234,7 +237,12 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
             if (d !== undefined) go(d, 'day', false)
           }}
         />
-      </label>
+        <FieldClear
+          visible={!!value}
+          label={first ? t('清空起始日', 'Clear start') : t('清空截止日', 'Clear end')}
+          onClear={() => (first ? setFrom('') : setTo(''))}
+        />
+      </div>
     )
   }
   function days(month: number) {
@@ -477,6 +485,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
                     value={typed}
                     onChange={(e) => edit(e.currentTarget.value)}
                   />
+                  <FieldClear visible={!!typed} label={t('清空日期输入', 'Clear date')} onClear={() => edit('')} />
                   <button
                     type="submit"
                     disabled={typedDay === undefined}

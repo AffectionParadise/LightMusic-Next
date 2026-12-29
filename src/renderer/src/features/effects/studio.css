@@ -125,6 +125,8 @@
   font:
     13px/1.6 Consolas,
     monospace;
+}
+.studio .clear-textarea:has(.fx-taps) {
   margin-block: 8px;
 }
 .studio-presets form,

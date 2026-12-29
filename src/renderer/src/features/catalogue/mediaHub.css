@@ -245,7 +245,7 @@
   min-height: 43px;
   font-size: 15px;
 }
-.media-hub label.hub-field,
+.media-hub .hub-field > label,
 .media-hub label.hub-remember {
   min-height: 0;
   font-size: 13px;
@@ -253,9 +253,13 @@
   border: none;
   cursor: pointer;
 }
-.media-hub label.hub-field {
+.media-hub .hub-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.media-hub .hub-field > label {
   font-weight: 600;
   cursor: text;
 }

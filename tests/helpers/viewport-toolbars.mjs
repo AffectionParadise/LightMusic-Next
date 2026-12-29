@@ -98,7 +98,7 @@ export async function checkToolbars({ app, w, nav, frame, label }) {
   }
   await visit(7)
   const heading = page.locator('.explore-heading')
-  const toggle = heading.locator('.page-filter button')
+  const toggle = heading.locator('.page-filter button[aria-expanded]')
   await toggle.click()
   await fits(heading)
   await checkInput(heading.locator('.page-filter input'))

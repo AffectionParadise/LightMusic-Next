@@ -1,5 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { ClearField } from '../../ui/Inputs'
+import { ClearField, ClearTextArea } from '../../ui/Inputs'
 import type { DisplayFields } from '../../../../shared/tags'
 import { tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
@@ -337,8 +337,8 @@ export function Tags({
                           : max
                             ? (key === 'rating' ? '0' : '1') + ' – ' + max
                             : '',
-                      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-                        change(key, e.target.value)
+                      clearLabel: cn('清空' + zh, 'Clear ' + eng),
+                      change: (text: string) => change(key, text)
                     }
                     return (
                       <div key={key} className="tag-field">
@@ -362,9 +362,9 @@ export function Tags({
                           )}
                         </div>
                         {tab === 2 ? (
-                          <textarea rows={key === 'lyrics' ? 7 : 3} {...props} />
+                          <ClearTextArea rows={key === 'lyrics' ? 7 : 3} {...props} />
                         ) : (
-                          <input {...props} inputMode={max ? 'numeric' : 'text'} />
+                          <ClearField {...props} inputMode={max ? 'numeric' : 'text'} />
                         )}
                         {max && !validNumber(key, value) && (
                           <small ref={revealRangeIssue} role="alert" id={'tag-range-' + key}>

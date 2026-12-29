@@ -1,6 +1,7 @@
 import type { Model } from './useConnections'
 import type { Account, ConnectionAction } from '../../../../shared/connections'
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ClearField } from '../../ui/Inputs'
 import { Card, Button, Entry } from './ConnectionCards'
 import { Cloud, LibraryBig, Check, Unplug, Plug, XCircle } from 'lucide-react'
 import { ServerLibrary } from './ServerLibrary'
@@ -12,6 +13,7 @@ export function AccountCard({ m, id }: { m: Model; id: Account }) {
   const { view, send, tr } = m,
     a = view?.accounts[id],
     sync = id === 'sync'
+  const fields = useId()
   const [expanded, expand] = useState(false),
     [pending, busy] = useState(false)
   const [address, host] = useState(''),
@@ -113,34 +115,47 @@ export function AccountCard({ m, id }: { m: Model; id: Account }) {
               if (!working) void connect()
             }}
           >
-            <label>
-              <span>{tr('服务地址', 'Server URL')}</span>
-              <input
+            <div className="cx-field">
+              <label htmlFor={fields + '-server'}>{tr('服务地址', 'Server URL')}</label>
+              <ClearField
+                id={fields + '-server'}
                 required
                 type="url"
+                clearLabel={tr('清空服务地址', 'Clear server address')}
                 placeholder="https://…"
                 value={address}
                 maxLength={1024}
-                onChange={(e) => host(e.target.value)}
+                change={host}
               />
-            </label>
+            </div>
             {!sync && (
-              <label>
-                <span>{tr('用户名', 'Username')}</span>
-                <input required maxLength={140} value={username} onChange={(e) => user(e.target.value)} />
-              </label>
+              <div className="cx-field">
+                <label htmlFor={fields + '-user'}>{tr('用户名', 'Username')}</label>
+                <ClearField
+                  id={fields + '-user'}
+                  required
+                  maxLength={140}
+                  value={username}
+                  change={user}
+                  clearLabel={tr('清空用户名', 'Clear username')}
+                />
+              </div>
             )}
-            <label>
-              <span>{sync ? tr('访问令牌', 'Access token') : tr('密码', 'Password')}</span>
-              <input
+            <div className="cx-field">
+              <label htmlFor={fields + '-secret'}>
+                {sync ? tr('访问令牌', 'Access token') : tr('密码', 'Password')}
+              </label>
+              <ClearField
+                id={fields + '-secret'}
                 required
                 type="password"
                 autoComplete="new-password"
                 maxLength={2048}
                 value={secret}
-                onChange={(e) => password(e.target.value)}
+                change={password}
+                clearLabel={sync ? tr('清空访问令牌', 'Clear access token') : tr('清空密码', 'Clear password')}
               />
-            </label>
+            </div>
             <label>
               <span>{tr('用系统密钥库记住此连接', 'Remember in system key store')}</span>
               <input type="checkbox" checked={remember} onChange={(e) => save(e.target.checked)} />

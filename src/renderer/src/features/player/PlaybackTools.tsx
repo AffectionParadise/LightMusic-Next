@@ -21,7 +21,7 @@ import { Captions, FilePenLine } from 'lucide-react'
 import { Icon, Segments } from '../../ui/Controls'
 import { active } from '../../../../shared/model'
 import { markSelector, markText, type ToolCommand } from '../../../../shared/playbackTools'
-import { SpinnerField } from '../../ui/Inputs'
+import { ClearField, SpinnerField } from '../../ui/Inputs'
 import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
 import { helpTip } from '../settings/settingHelp'
 import { CaptionSettings } from './CaptionSettings'
@@ -318,12 +318,13 @@ export function PlaybackToolsPanel({
                     rename('')
                   }}
                 >
-                  <input
+                  <ClearField
                     value={name}
                     maxLength={150}
                     aria-label={cn('书签名称', 'Bookmark name')}
+                    clearLabel={cn('清空书签名称', 'Clear bookmark name')}
                     placeholder={cn('书签名称', 'Bookmark name')}
-                    onChange={(e) => rename(e.target.value)}
+                    change={rename}
                   />
                   <button type="submit">
                     <Icon name="bookmarkAdd" />
@@ -363,11 +364,12 @@ export function PlaybackToolsPanel({
             )}
             <Reveal>
               {(marks.length > 8 || filter) && (
-                <input
+                <ClearField
                   aria-label={cn('筛选', 'Filter')}
+                  clearLabel={cn('清除筛选', 'Clear filter')}
                   placeholder={cn('筛选', 'Filter')}
                   value={filter}
-                  onChange={(e) => search(e.target.value)}
+                  change={search}
                 />
               )}
             </Reveal>

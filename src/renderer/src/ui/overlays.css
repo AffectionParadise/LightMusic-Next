@@ -112,6 +112,9 @@
   padding: 12px;
   margin: 16px 0;
 }
+.dialog .clear-field > .name {
+  margin: 0;
+}
 /* 歌词副行与播放页共用颜色和行高，不套用对话框说明文字样式。 */
 .dialog p:where(:not(.lyric-scroll p)) {
   color: var(--muted);

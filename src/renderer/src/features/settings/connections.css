@@ -148,7 +148,8 @@
   color: var(--muted);
 }
 .cx .cx-entry,
-.cx form label {
+.cx form > label,
+.cx .cx-field {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -158,10 +159,18 @@
   min-height: 42px;
   margin: 0;
 }
+.cx .cx-field {
+  border-bottom: 1px solid var(--hover);
+}
+.cx .cx-field > label {
+  min-height: 0;
+  border: 0;
+}
 .cx-entry > div:first-child {
   flex: 1 1 175px;
 }
 .cx-entry b,
+.cx .cx-field > label,
 .cx form label span,
 .cx-songs b {
   font-weight: 530;
@@ -203,9 +212,10 @@
   height: 35px;
   cursor: text;
   color: var(--fg);
-  padding: 0 12px;
+  padding-block: 0;
+  padding-inline-start: 12px;
 }
-.cx form label input:not([type='checkbox']) {
+.cx .cx-field > .clear-field {
   width: min(70%, 345px);
 }
 .cx-number .lm-spinner {
@@ -290,7 +300,7 @@
   .cx .cx-choices {
     width: 100%;
   }
-  .cx form label input:not([type='checkbox']) {
+  .cx .cx-field > .clear-field {
     width: 100%;
   }
   .cx-url code {

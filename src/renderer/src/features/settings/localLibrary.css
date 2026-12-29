@@ -111,13 +111,15 @@
   margin-top: 10px;
   border-top: 1px solid var(--line);
 }
+.library-editor .clear-textarea {
+  margin-top: 8px;
+}
 .library-editor textarea {
   --textarea-limit: max(240px, 44vh);
   min-height: 94px;
   font:
     13px/1.55 Consolas,
     monospace;
-  margin-top: 8px;
 }
 .disk-rules {
   padding: 12px;

@@ -255,7 +255,7 @@ try {
   }
   async function filterPage(kind) {
     await toTop()
-    const opener = root.locator('.explore-heading .page-filter button')
+    const opener = root.locator('.explore-heading .page-filter button[aria-expanded]')
     await opener.click()
     const input = root.locator('.explore-heading .page-filter input')
     await input.fill('LM_NO_MATCH_78445')

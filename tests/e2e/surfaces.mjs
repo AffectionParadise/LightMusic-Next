@@ -465,7 +465,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await snap('program-results-small')
   await $('.station').selectOption('ALL')
   await $('.discoveryTitle select.partial').waitFor()
-  await $('.discoveryTitle .page-filter button').click()
+  await $('.discoveryTitle .page-filter button[aria-expanded]').click()
   await wait(300)
   await snap('program-filter-small')
   assert.ok(

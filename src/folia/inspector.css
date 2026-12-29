@@ -296,9 +296,25 @@
   gap: 8px;
   color: var(--st-t1);
 }
+.lm-word-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.lm-word-input .field-clear {
+  position: absolute;
+  right: 4px;
+  background: transparent;
+}
+.lm-inspector .field-clear .control-icon {
+  background-color: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
 .lm-tune-words input {
   width: 100%;
-  padding: 10px 13px;
+  padding: 10px 36px 10px 13px;
   font: inherit;
   color: inherit;
 }

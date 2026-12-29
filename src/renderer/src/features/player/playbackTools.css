@@ -83,7 +83,7 @@
 .playback-tools p[role='alert'] {
   color: var(--danger);
 }
-.playback-tools :is(.tool-section, .tool-section > .reveal-block, .tool-processing) > :is(.media-actions, .tool-points, p, .media-mark, .tool-wave, input) {
+.playback-tools :is(.tool-section, .tool-section > .reveal-block, .tool-processing) > :is(.media-actions, .tool-points, p, .media-mark, .tool-wave, .clear-field) {
   margin-top: 9px;
 }
 .playback-tools :is(.tool-section, .tool-section > .reveal-block, .tool-processing) > .explained-setting:not(:first-child) {
@@ -135,11 +135,8 @@
   flex-shrink: 1;
   word-break: break-all;
 }
-.playback-tools :is(.tool-section, .caption-edit) input:not([type]) {
-  font: inherit;
-  padding: 8px 12px;
-  min-width: 0;
-  width: 100%;
+.playback-tools .tool-section .clear-field input {
+  padding-block: 8px;
 }
 .playback-tools .media-actions,
 .playback-tools .media-mark {
@@ -148,7 +145,7 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.playback-tools .media-actions > :is(input, .lm-spinner) {
+.playback-tools .media-actions > :is(.clear-field, .lm-spinner) {
   flex: 1 1 142px;
 }
 .playback-tools :is(.setting-line, .media-actions, .media-mark, .tool-points) > button:not(.setting-info) {

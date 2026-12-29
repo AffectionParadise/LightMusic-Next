@@ -1,4 +1,4 @@
-// 内嵌参数页只需回顶箭头，按文档传入所需图标，避免把主窗口的整套图标打进歌词舞台。
+// 内嵌参数页只需回顶和清空等少量图标，按文档传入所需图标，避免把主窗口的整套图标打进歌词舞台。
 export function createIcon<Name extends string>(art: Record<Name, string>) {
   return function Icon({
     name,

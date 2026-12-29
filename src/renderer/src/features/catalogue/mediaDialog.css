@@ -142,7 +142,7 @@
     gap: 8px;
     margin-top: 12px;
   }
-  .hub-connect label.hub-field {
+  .hub-connect .hub-field {
     gap: 5px;
   }
   .media-hub .hub-connect form > .hub-action {
@@ -152,7 +152,7 @@
 }
 @media (max-height: 530px) {
   @container (min-width: 450px) {
-    .hub-connect label.hub-field {
+    .hub-connect .hub-field {
       grid-template-columns: 28% minmax(0, 1fr);
       overflow-wrap: anywhere;
     }
@@ -182,7 +182,7 @@
     gap: 10px;
     margin-top: 12px;
   }
-  .media-hub label.hub-field {
+  .media-hub .hub-field {
     gap: 5px;
   }
   .media-hub .hub-field input {

@@ -5,6 +5,7 @@ import type { Shared } from '../../lib/appContract'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { TrackShortcuts, SelectionDownloads } from '../tracks/TrackShortcuts'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
 import { Choice, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { canResume, type HistoryEvent as Row, type HistoryAction } from '../../../../shared/playHistory'
 import type { HistoryIndex, HistoryFilter } from '../../../../core/historyView'
@@ -115,14 +116,15 @@ export function PlaylistDialog({
             <Icon name="close" />
           </button>
         </div>
-        <input
+        <ClearField
           ref={field}
           className="name"
           aria-label={t('歌单名称', 'Playlist name')}
           placeholder={t('输入歌单名称', 'Enter a playlist name')}
           value={title}
           maxLength={100}
-          onChange={(e) => name(e.target.value)}
+          change={name}
+          clearLabel={t('清空歌单名称', 'Clear playlist name')}
         />
         <div className="hist-create-body">
           <PlaylistChoices

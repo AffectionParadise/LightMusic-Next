@@ -12,6 +12,7 @@ import { DownloadAll } from '../tracks/DownloadAll'
 import { useDialogFocus, Layer, MenuButton, Choice } from '../../ui/Popups'
 import { useState, useMemo } from 'react'
 import { Icon } from '../../ui/Controls'
+import { ClearField } from '../../ui/Inputs'
 import { type State, timestamp, active } from '../../../../shared/model'
 import { iconHint } from '../../ui/Tooltip'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
@@ -133,12 +134,13 @@ function CopyFavorites({
                 ))}
             </select>
             {!target && (
-              <input
+              <ClearField
                 aria-label={en ? 'Playlist name' : '歌单名称'}
                 maxLength={100}
                 placeholder={en ? 'Playlist name' : '输入歌单名称'}
                 value={name}
-                onChange={(e) => edit(e.target.value)}
+                change={edit}
+                clearLabel={en ? 'Clear playlist name' : '清空歌单名称'}
               />
             )}
             <p>

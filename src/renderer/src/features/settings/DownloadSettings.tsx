@@ -1,10 +1,54 @@
+import { useId, useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
+import { ClearField } from '../../ui/Inputs'
 import { SettingExplanation } from './SettingExplanation'
 import { Link2 } from 'lucide-react'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import type { SettingSection } from './SettingsPanel'
 
 import type { SettingControls } from './SettingControls'
+
+const presets = ['{title} - {artist}', '{artist} - {title}']
+
+function FilenamePattern({ pattern, cn, set }: Pick<SettingControls, 'cn' | 'set'> & { pattern: string }) {
+  const id = useId()
+  const [draft, write] = useState(pattern)
+  return (
+    <>
+      <label htmlFor={id}>
+        <span>{cn('文件名模板', 'Filename')}</span>
+      </label>
+      <div
+        className="download-template"
+        onBlur={(e) => {
+          // Tab 移到清空键仍属编辑，离开整个控件才保存或还原模板。
+          if (e.currentTarget.contains(e.relatedTarget)) return
+          const value = draft.trim()
+          if (!value.includes('{title}') || /[\\/]/.test(value)) {
+            write(pattern)
+            return
+          }
+          write(value)
+          if (value !== pattern) {
+            set({ downloadPattern: value, ...(!presets.includes(value) && { customTemplate: value }) })
+          }
+        }}
+      >
+        <ClearField
+          id={id}
+          className="pattern"
+          maxLength={100}
+          clearLabel={cn('清空文件名模板', 'Clear filename template')}
+          value={draft}
+          change={write}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur()
+          }}
+        />
+      </div>
+    </>
+  )
+}
 
 export function downloadSections({
   s,
@@ -19,7 +63,6 @@ export function downloadSections({
   quality,
   segmented
 }: SettingControls): SettingSection[] {
-  const presets = ['{title} - {artist}', '{artist} - {title}']
   const customName = !presets.includes(p.downloadPattern)
 
   return [
@@ -116,27 +159,7 @@ export function downloadSections({
           {explain(
             'downloadPattern',
             cn('文件名模板', 'Filename'),
-            <label>
-              <span>{cn('文件名模板', 'Filename')}</span>
-              <input
-                className="pattern"
-                maxLength={100}
-                key={p.downloadPattern}
-                defaultValue={p.downloadPattern}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur()
-                }}
-                onBlur={(e) => {
-                  const value = e.target.value.trim()
-                  if (value.includes('{title}') && !/[\\/]/.test(value)) {
-                    set({
-                      downloadPattern: value,
-                      ...(!presets.includes(value) && { customTemplate: value })
-                    })
-                  } else e.target.value = p.downloadPattern
-                }}
-              />
-            </label>
+            <FilenamePattern key={p.downloadPattern} pattern={p.downloadPattern} cn={cn} set={set} />
           )}
         </>
       )

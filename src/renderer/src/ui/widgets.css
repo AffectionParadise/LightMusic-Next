@@ -40,6 +40,8 @@ main:has(.popup-layer .backdrop) .toast:not([data-above-dialog]) {
   flex: 1;
   min-width: 0;
   margin-right: 6px;
+}
+.queue-bar .filter:not(.clear-field) {
   padding-right: 6px;
 }
 .queue-bar .filter input {

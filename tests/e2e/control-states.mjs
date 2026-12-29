@@ -179,7 +179,7 @@ export async function testControlPointer({ w, modes, open, audit }) {
 
     await open('settings:network')
     const text = $('.proxy-address')
-    const apply = $('.row:has(> .proxy-address) > .pill')
+    const apply = $('.row:has(.proxy-address) > .pill')
     await text.waitFor()
     assert.ok(await apply.isDisabled())
     await pointer(apply, 'disabled', true)

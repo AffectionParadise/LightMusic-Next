@@ -32,6 +32,7 @@ import { useItemMenu } from '../../ui/useItemMenu'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
+import { FormInput } from '../../ui/Inputs'
 import { homeNames, homeProtocols, needsUsername, supportsRemote, remoteKeys, previewPageSize, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
 import { timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
@@ -69,6 +70,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
   const menu = useItemMenu()
   const [tab, choose] = useState(() => Number(choice('tab', 'home.tab', ['0','1','2'], '0')))
   const [selected, select] = useState<HomeProtocol>('jellyfin')
+  const [credentialRevision, resetCredential] = useState(0)
   const protocol = h?.protocol || selected
   const name = homeNames[protocol]
   const remote = supportsRemote(protocol)
@@ -222,19 +224,22 @@ export function HomePanel({ s, en, open, send }: Shared) {
               )
               const token = e.currentTarget.elements.namedItem('token')
               if (token instanceof HTMLInputElement) token.value = ''
+              resetCredential((revision) => revision + 1)
               search('')
             }}
           >
             <ConnectionSection>
-              <label className="hub-field">
-                {cn('服务器地址', 'Server address')}
+              <div className="hub-field">
+                <label htmlFor="home-server">{cn('服务器地址', 'Server address')}</label>
                 <span className="hub-input">
                   <Server aria-hidden="true" />
-                  <input
+                  <FormInput
                     required
                     key={protocol}
+                    id="home-server"
                     type="url"
                     name="url"
+                    clearLabel={cn('清空地址', 'Clear address')}
                     maxLength={2048}
                     disabled={task.busy}
                     onChange={task.clear}
@@ -242,27 +247,40 @@ export function HomePanel({ s, en, open, send }: Shared) {
                     aria-label={cn('服务器地址', 'Server address')}
                   />
                 </span>
-              </label>
+              </div>
               {(needsUsername(protocol) || protocol === 'emby') && (
-                <label className="hub-field">
-                  {accountLabel}
+                <div className="hub-field">
+                  <label htmlFor="home-account">{accountLabel}</label>
                   <span className="hub-input">
                     <User aria-hidden="true" />
-                    <input key={protocol} required={needsUsername(protocol)} name="username" maxLength={128} disabled={task.busy}
-                      onChange={task.clear} aria-label={accountLabel} />
+                    <FormInput
+                      key={protocol}
+                      id="home-account"
+                      required={needsUsername(protocol)}
+                      name="username"
+                      maxLength={128}
+                      disabled={task.busy}
+                      clearLabel={protocol === 'emby' ? cn('清空用户 ID', 'Clear user ID') : cn('清空用户名', 'Clear username')}
+                      onChange={task.clear}
+                      aria-label={accountLabel}
+                    />
                   </span>
-                </label>
+                </div>
               )}
             </ConnectionSection>
-            <label className="hub-field">
-              {credential}
+            <div className="hub-field">
+              <label htmlFor="home-credential">{credential}</label>
               <span className="hub-input">
                 <LockKeyhole aria-hidden="true" />
-                <input
+                <FormInput
                   required
-                  key={protocol}
+                  key={protocol + credentialRevision}
+                  id="home-credential"
                   type="password"
                   name="token"
+                  clearLabel={password ? cn('清空密码', 'Clear password') : protocol === 'openSubsonic'
+                    ? cn('清空 API Key', 'Clear API key')
+                    : cn('清空令牌', 'Clear token')}
                   autoComplete="off"
                   maxLength={512}
                   disabled={task.busy}
@@ -271,7 +289,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   aria-label={credential}
                 />
               </span>
-            </label>
+            </div>
             <label className="hub-remember">
               <input key={protocol} type="checkbox" name="save" disabled={task.busy} />
               {h.saved

@@ -4,6 +4,7 @@ import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Controls'
+import { FieldClear } from '../../ui/Inputs'
 import { ListEnd } from '../../ui/LazyTail'
 import { useResultSelection } from '../../lib/Interactions'
 import {
@@ -332,6 +333,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
             value={input}
             onChange={(e) => edit(e.target.value)}
           />
+          <FieldClear visible={!!input} label={tr('清空命令输入', 'Clear command input')} onClear={() => edit('')} />
           <button type="button" aria-label={tr('关闭', 'Close')} onClick={close}>
             <Icon name="close" size={17} />
           </button>

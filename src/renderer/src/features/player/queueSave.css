@@ -2,7 +2,7 @@
   padding: 2px;
   margin: 0 -2px -2px;
 }
-.saveQueue .dialog .name {
+.saveQueue .dialog .clear-field:has(> .name) {
   margin: 12px 0 0;
 }
 @media (max-height: 460px), (max-width: 550px) {
@@ -11,7 +11,7 @@
     max-height: calc(100vh - 22px);
     padding: 12px 16px 16px;
   }
-  .saveQueue .dialog .name {
+  .saveQueue .dialog .clear-field:has(> .name) {
     margin-top: 8px;
   }
 }

@@ -107,7 +107,8 @@
 }
 .music-dialog .music-fields input[type='text'] {
   --field-error: var(--music-danger);
-  padding: 0 12px;
+  padding-block: 0;
+  padding-inline-start: 12px;
   user-select: text;
 }
 .music-dialog .music-fields label > select {

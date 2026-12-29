@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Line, LyricDocumentMeta } from '../../../../core/lyrics'
 import { serializeFia } from '../../../../core/foliaProject'
 import {
   calibrate, calibrationDraft, calibrationEnd, calibrationWords, revise,
   type CalibrationDraft, type CalibrationHistory, type CalibrationTarget
 } from '../../../../core/lyricCalibration'
-import { SpinnerField } from '../../ui/Inputs'
+import { ClearField, SpinnerField } from '../../ui/Inputs'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { Reveal } from '../../ui/Disclosure'
 import { decode } from './foliaAiFeedback'
@@ -309,17 +309,27 @@ function Editor({ en, project: { history, duration, title }, update, notify }: E
 function TimingFields({ en, draft, submit }: { en: boolean; draft: CalibrationDraft; submit: (v: CalibrationDraft) => void }) {
   const [start, setStart] = useState(String(draft.start))
   const [end, setEnd] = useState(String(draft.end))
+  const fieldId = useId()
   const [text, setText] = useState(draft.text)
   const [sub, setSub] = useState(draft.translation)
+  const textLabel = sub === undefined ? en ? 'Word' : '词' : en ? 'Line' : '原文'
   return (
     <ValidatedForm en={en} className="fia-fields" onSubmit={e => {
       e.preventDefault()
       submit({ start: Number(start), end: Number(end), text, translation: sub })
     }}>
-      <label>{sub === undefined ? en ? 'Word' : '词' : en ? 'Line' : '原文'}
-        <input required value={text} onChange={event => setText(event.target.value)} /></label>
-      <Reveal>{sub !== undefined && <label>{en ? 'Translation' : '译文'}
-        <input value={sub} onChange={event => setSub(event.target.value)} /></label>}</Reveal>
+      <div className="fia-text-field">
+        <label htmlFor={fieldId}>{textLabel}</label>
+        <ClearField id={fieldId} required value={text} change={setText}
+          clearLabel={en ? 'Clear text' : '清空正文'} />
+      </div>
+      <Reveal>{sub !== undefined && (
+        <div className="fia-text-field">
+          <label htmlFor={fieldId + '-translation'}>{en ? 'Translation' : '译文'}</label>
+          <ClearField id={fieldId + '-translation'} value={sub} change={setSub}
+            clearLabel={en ? 'Clear translation' : '清空译文'} />
+        </div>
+      )}</Reveal>
       <label>{en ? 'Start (ms)' : '开始（毫秒）'}
         <SpinnerField label={en ? 'Start' : '开始'} min={0} max={604800000} step={1} required value={start} change={setStart} /></label>
       <label>{en ? 'End (ms)' : '结束（毫秒）'}

@@ -12,6 +12,9 @@ import { ExactValue } from './ExactValue'
 import { numberDraftForm } from './ValidatedForm'
 import { Icon, type IconName } from './Controls'
 import { useRangeField } from './RangeField'
+import { FieldClear } from './FieldClear'
+
+export { FieldClear }
 export { rangePosition } from './RangeField'
 export { rangeStyle } from './rangeStyle'
 
@@ -360,36 +363,40 @@ export function useSearchHint(
   }
 }
 
-// 保留占位，避免首次输入时宽度和光标跳动，键盘激活后也将焦点还给相邻输入框。
-export function FieldClear({
-  visible,
-  label,
-  onClear,
-  size = 15,
-  icon = 'clearInput'
-}: {
-  visible: boolean
-  label: string
-  onClear: () => void
-  size?: number
-  icon?: 'clearInput' | 'clearFilters'
+// 表单提交时从 DOM 读取凭据。按钮只跟踪是否有内容，不复制密码或令牌。
+export function FormInput({
+  clearLabel,
+  onChange,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'type'> & {
+  type?: 'text' | 'url' | 'password'
+  clearLabel: string
+  onChange?: () => void
 }) {
+  const field = useRef<HTMLInputElement>(null)
+  const [filled, setFilled] = useState(false)
   return (
-    <button
-      type="button"
-      className="field-clear"
-      aria-label={label}
-      data-tip={label}
-      disabled={!visible}
-      aria-hidden={!visible}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        e.currentTarget.parentElement?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
-        onClear()
-      }}
-    >
-      <Icon name={icon} size={size} />
-    </button>
+    <>
+      <input
+        type="text"
+        {...props}
+        ref={field}
+        onInput={(e) => {
+          setFilled(!!e.currentTarget.value)
+          onChange?.()
+          props.onInput?.(e)
+        }}
+      />
+      <FieldClear
+        visible={filled && !props.disabled && !props.readOnly}
+        label={clearLabel}
+        onClear={() => {
+          if (!field.current) return
+          field.current.value = ''
+          field.current.dispatchEvent(new Event('input', { bubbles: true }))
+        }}
+      />
+    </>
   )
 }
 
@@ -421,7 +428,8 @@ export function ClearField({
   clearLabel,
   searchIcon,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'type'> & {
+}: Omit<ComponentPropsWithRef<'input'>, 'onChange' | 'value' | 'type'> & {
+  type?: 'text' | 'search' | 'password' | 'url' | 'email'
   value: string
   change: (v: string) => void
   clearLabel: string
@@ -431,12 +439,12 @@ export function ClearField({
     <span className={searchIcon ? 'clear-field filter' : 'clear-field'}>
       {searchIcon && <Icon name={searchIcon} />}
       <input
-        {...props}
         type={searchIcon ? 'search' : 'text'}
+        {...props}
         value={value}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && value && !props.readOnly && !e.nativeEvent.isComposing) {
+          if (e.key === 'Escape' && value && !props.readOnly && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.stopPropagation()
             e.preventDefault()
             change('')

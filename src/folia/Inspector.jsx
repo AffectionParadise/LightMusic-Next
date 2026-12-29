@@ -14,6 +14,7 @@ import i18n from '@/i18n/config'
 import { ListViewport } from '../renderer/src/ui/ListViewport'
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../renderer/src/ui/Disclosure'
+import { FieldClear } from '../renderer/src/ui/FieldClear'
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
@@ -61,6 +62,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const en = language === 'en'
   const [words, editWords] = useState(keywords ?? '')
   const wordDraft = useRef(words)
+  const wordsId = React.useId()
+  function updateWords(text) {
+    wordDraft.current = text
+    editWords(text)
+    port.postMessage({ keywords: text })
+  }
   const target = scaleTarget(mode)
   const scaleLabel = target === 'stage' ? (en ? 'Stage zoom' : '舞台缩放')
     : target === 'subtitles' ? (en ? 'Subtitle scale' : '字幕缩放')
@@ -116,7 +123,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         : [...root.querySelectorAll('.st-row, [data-folium-kind] > .grid > label, .lm-tune-words')]
         .filter(row => {
           if (!row.clientHeight || row.closest('[inert]')) return false
-          const title = row.querySelector('span[id$="_label"], .truncate, span')
+          const title = row.querySelector('span[id$="_label"], .truncate, span, .lm-tune-words > label')
           return (title?.textContent || row.innerText.split('\n')[0]).toLowerCase().includes(needle)
         })
       const from = rows.indexOf(previous)
@@ -349,25 +356,18 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         </ColorChannel.Provider>
         <Reveal>
           {mode === 'tune' && value.tuning?.keywordColors && (
-            <label className="lm-tune-words">
-              <span>{en ? 'Highlighted words' : '着色词语'}</span>
-              <input
-                type="text"
-                value={words}
-                maxLength={192}
-                aria-label={en ? 'Highlighted words' : '着色词语'}
-                onChange={(e) => {
-                  wordDraft.current = e.target.value
-                  editWords(wordDraft.current)
-                  port.postMessage({ keywords: e.target.value })
-                }}
-              />
+            <div className="lm-tune-words">
+              <label htmlFor={wordsId}>{en ? 'Highlighted words' : '着色词语'}</label>
+              <div className="lm-word-input">
+                <input id={wordsId} type="text" value={words} maxLength={192} onChange={(e) => updateWords(e.target.value)} />
+                <FieldClear visible={!!words} label={en ? 'Clear highlighted words' : '清空着色词语'} onClear={() => updateWords('')} />
+              </div>
               <small>
                 {en
                   ? 'Separate up to 16 words with commas. Each word can have up to 24 characters.'
                   : '用逗号或顿号分隔，最多 16 个不同词语，每个词不超过 24 个字符。'}
               </small>
-            </label>
+            </div>
           )}
         </Reveal>
         {store && <Group bare def={{ id: 'lm-mod-storage', titleKey: 'options.lyricRenderSection' }}>

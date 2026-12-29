@@ -191,7 +191,7 @@ try {
   assert.equal((await state()).prefs.mixMirror, 'https://huggingface.co')
   await page.getByText('Custom mirror', { exact: true }).click()
   await page.getByLabel('Mirror URL').fill('http://localhost')
-  const apply = page.locator('.mix-custom button')
+  const apply = page.locator('.mix-custom > button.pill')
   assert.equal(await apply.isDisabled(), true)
   await page.getByLabel('Mirror URL').fill('https://example.org/models/')
   await apply.click()

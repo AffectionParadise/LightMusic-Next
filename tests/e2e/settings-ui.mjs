@@ -247,7 +247,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await w.waitForTimeout(330)
   await snap('audio-upgrade')
   await w.locator('.pref-grid nav [data-page="downloads"]').click()
-  await page.locator('[data-pref="downloadPattern"] button').click()
+  await page.locator('[data-pref="downloadPattern"] .setting-info').click()
   await w.waitForTimeout(300)
   await snap('download-settings')
   assert.equal(await page.locator('[data-pref="lyricLrcCopy"] input').isChecked(), false)

@@ -7,11 +7,12 @@
 .folia-segmentation-list small { min-width: 24px; color: var(--text-secondary); }
 .folia-segmentation-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folia-segmentation-editor { display: grid; align-content: start; gap: 14px; }
-.folia-segmentation-editor label, .folia-segmentation-import label { display: grid; gap: 6px; }
+.folia-segmentation-field, .folia-segmentation-editor label, .folia-segmentation-import label { display: grid; gap: 6px; }
 .folia-segmentation-editor label > span, .folia-segmentation-import label > span { color: var(--text-secondary); font-size: 13px; }
 .folia-segmentation-editor strong { font-size: 24px; line-height: 1.4; overflow-wrap: anywhere; }
 .folia-segmentation-import { display: flex; align-items: end; gap: 12px; margin-top: 16px; }
-.folia-segmentation-import label { flex: 1; }
+.folia-segmentation-import .folia-segmentation-field { flex: 1; }
+.folia-segmentation-field > label { min-height: 0; border: 0; color: var(--text-secondary); font-size: 13px; }
 .folia-segmentation-import textarea { font: 13px/1.6 ui-monospace, Consolas, monospace; }
 .folia-segmentation-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .folia-segmentation-chips span { border-radius: var(--compact-radius); padding: 7px 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -74,10 +75,15 @@
   min-width: 0;
   flex: 1 1 140px;
 }
+.fia-fields .fia-text-field,
 .fia-fields label {
   display: grid;
   min-width: 0;
   gap: 6px;
+}
+.fia-text-field > label {
+  min-height: 0;
+  border: 0;
 }
 .fia-fields input {
   min-width: 0;

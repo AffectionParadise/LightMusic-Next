@@ -102,16 +102,23 @@
   border-radius: 3px;
   background: currentColor;
 }
-.editing-theme label.theme-name {
+.theme-editor .theme-name > label {
+  min-height: 0;
+  border: 0;
+}
+.editing-theme .theme-name {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   margin: 16px 0 0;
   padding-bottom: 8px;
+  border-bottom: 1px solid var(--hover);
 }
 .editing-theme .theme-name .name {
   margin: 0;
   height: 37px;
-  padding: 8px 10px;
+  padding-block: 8px;
+  padding-inline-start: 10px;
 }
 .theme-editor .segment-setting .segments {
   min-width: 0;
@@ -171,7 +178,7 @@
   .theme-editor .setting-line {
     min-height: 42px;
   }
-  .editing-theme label.theme-name {
+  .editing-theme .theme-name {
     margin-top: 9px;
   }
   .theme-colors .setting-line {

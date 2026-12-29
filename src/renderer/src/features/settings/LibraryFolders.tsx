@@ -8,6 +8,7 @@ import {
 import type { Command, Prefs, State } from '../../../../shared/model'
 import { type ReactNode, useState, useEffect } from 'react'
 import { Reveal } from '../../ui/Disclosure'
+import { ClearTextArea } from '../../ui/Inputs'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { ListFilter, FolderSync, FolderMinus, Folder, ChevronDown, FolderX, Library } from 'lucide-react'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -230,13 +231,14 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                   'One pattern per line, saved in LightMusic. The example skips recordings and all WAV files.'
                 )}
               </p>
-              <textarea
+              <ClearTextArea
                 aria-label={rules + ' · ' + name}
+                clearLabel={tr('清空忽略规则', 'Clear ignore rules') + ' · ' + name}
                 spellCheck={false}
                 placeholder={'Recordings/\n*.wav'}
                 maxLength={ruleLimit}
                 value={text}
-                onChange={(e) => setText(e.currentTarget.value)}
+                change={setText}
               />
               <div className="library-buttons">
                 <small>

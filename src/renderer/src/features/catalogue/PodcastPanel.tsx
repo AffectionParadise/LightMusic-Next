@@ -25,6 +25,7 @@ import {
 import type { Shared } from '../../lib/appContract'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
+import { FieldClear } from '../../ui/Inputs'
 import { active, timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 import { MediaLandscape } from './MediaLandscape'
@@ -61,6 +62,10 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
   }, [feedKey])
   useRecord('detail', 'podcasts.selected', view?.selected ? viewId(view.selected) : '', !!view?.selected)
   const task = useMediaTask(en, view?.busy)
+  function editAddress(value: string) {
+    edit(value)
+    task.clear()
+  }
   const menu = useItemMenu()
   const episodesMenu = useItemMenu()
   function openFeed(id: string, el: HTMLElement) {
@@ -182,11 +187,12 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               void load(address.trim(), true)
             }}
           >
-            <label className="hub-field">
-              {cn('RSS / Atom 订阅地址', 'RSS / Atom feed URL')}
+            <div className="hub-field">
+              <label htmlFor="podcast-address">{cn('RSS / Atom 订阅地址', 'RSS / Atom feed URL')}</label>
               <span className="hub-input">
                 <Rss aria-hidden="true" />
                 <input
+                  id="podcast-address"
                   value={address}
                   type="url"
                   maxLength={2000}
@@ -195,13 +201,15 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   autoComplete="off"
                   aria-label="RSS / Atom"
                   disabled={task.busy}
-                  onChange={(e) => {
-                    edit(e.target.value)
-                    task.clear()
-                  }}
+                  onChange={(e) => editAddress(e.target.value)}
+                />
+                <FieldClear
+                  visible={!!address && !task.busy}
+                  label={cn('清空订阅地址', 'Clear feed URL')}
+                  onClear={() => editAddress('')}
                 />
               </span>
-            </label>
+            </div>
             <p className="hub-help">
               {cn(
                 '仅支持公开 HTTPS 地址，不能包含账号、密码、查询参数或片段。',

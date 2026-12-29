@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from 'react'
 import type { SubtitleRow } from '../../../../shared/playbackTools'
 import type { Shared } from '../../lib/appContract'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
-import { SpinnerField } from '../../ui/Inputs'
+import { ClearField, ClearTextArea, SpinnerField } from '../../ui/Inputs'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { ToolHeading } from '../player/ToolHeading'
 import { helpTip } from '../settings/settingHelp'
@@ -30,6 +30,21 @@ function CueTime({
       max={604800}
       step={0.1}
       required
+      value={value}
+      change={update}
+    />
+  )
+}
+
+function CueText({ text, en }: { text: string; en: boolean }) {
+  const [value, update] = useState(text)
+  return (
+    <ClearTextArea
+      name="text"
+      required
+      maxLength={2048}
+      aria-label={en ? 'Text' : '正文'}
+      clearLabel={en ? 'Clear cue text' : '清空字幕正文'}
       value={value}
       change={update}
     />
@@ -77,12 +92,13 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
               setLimit(10)
             }}
           />
-          <input
+          <ClearField
             aria-label={cn('查找字幕', 'Find cues')}
+            clearLabel={cn('清除搜索', 'Clear search')}
             placeholder={cn('查找字幕', 'Find cues')}
             value={query}
-            onChange={(e) => {
-              search(e.target.value)
+            change={(value) => {
+              search(value)
               setLimit(10)
             }}
           />
@@ -143,13 +159,7 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
                 ))}
               </details>
             )}
-            <textarea
-              name="text"
-              required
-              maxLength={2048}
-              aria-label={cn('正文', 'Text')}
-              defaultValue={cue.text}
-            />
+            <CueText text={cue.text} en={en} />
             <div className="media-actions">
               <span>{cn('开始（秒）', 'Start (s)')}</span>
               <CueTime label={cn('开始秒数', 'Start')} name="start" time={cue.start} en={en} />

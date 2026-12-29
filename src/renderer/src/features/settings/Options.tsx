@@ -1,5 +1,6 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { ClearField } from '../../ui/Inputs'
 import { Check as ActionCheck } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import type { Theme } from '../../../../core/theme'
@@ -168,14 +169,15 @@ export function Options({
                   }
                 }}
               >
-                <input
+                <ClearField
                   className="name"
                   aria-label={cn('歌单名称', 'Playlist name')}
+                  clearLabel={cn('清空歌单名', 'Clear playlist name')}
                   placeholder={
                     fromQueue ? cn('输入歌单名称', 'Enter a playlist name') : cn('歌单名称', 'Name')
                   }
                   value={name}
-                  onChange={(e) => text(e.target.value)}
+                  change={text}
                   maxLength={100}
                   autoFocus
                 />

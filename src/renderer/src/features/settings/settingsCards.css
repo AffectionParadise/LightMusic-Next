@@ -93,7 +93,7 @@
   margin-inline-start: auto;
   white-space: nowrap;
 }
-.reading-field textarea[aria-invalid='true'] + .reading-meta > :first-child {
+.reading-field:has(textarea[aria-invalid='true']) .reading-meta > :first-child {
   color: var(--danger);
 }
 .reading-save {

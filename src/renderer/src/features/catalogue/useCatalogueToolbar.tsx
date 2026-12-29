@@ -1,7 +1,7 @@
 import { AccountLink } from '../accounts/AccountNavigation'
 import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from './LookupSummary'
-import { FilterInput } from '../../ui/Inputs'
+import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { RecommendationChoices } from './RecommendationChoices'
 import { favoritePlaylistTag, favoriteVideoTag, isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { Icon } from '../../ui/Controls'
@@ -174,12 +174,20 @@ export function useCatalogueToolbar(
           if (e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()
-            e.currentTarget.parentElement?.querySelector('button')?.focus()
+            e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus()
             closeFilter()
           }
         }}
         onBlur={() => {
           if (!filter) toggleFilter(false)
+        }}
+      />
+      <FieldClear
+        visible={!!filter}
+        label={cn('清空页内筛选', 'Clear page filter')}
+        onClear={() => {
+          toggleFilter(true)
+          filterBy('')
         }}
       />
     </div>

@@ -11,6 +11,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { active } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
+import { ClearTextArea } from '../../ui/Inputs'
 import { useDialogFocus } from '../../ui/Popups'
 import { ThemeEditor } from '../settings/ThemeEditor'
 import { FoliaAiConnection } from './FoliaAiConnection'
@@ -128,9 +129,10 @@ export function FoliaThemePanel({ s, en, theme, time, total, playing, close }: P
               </div>
             )}</Reveal>
             <FoliaExchange en={en} prompt={prompt} draft={JSON.stringify(pair, null, 2)} notify={setSaved} />
-            <textarea aria-label={cn('导入主题 JSON', 'Import theme JSON')} rows={2} maxLength={32768}
+            <ClearTextArea aria-label={cn('导入主题 JSON', 'Import theme JSON')} rows={2} maxLength={32768}
+              clearLabel={cn('清空主题 JSON', 'Clear theme JSON')}
               placeholder={cn('粘贴单套或明暗双主题 JSON', 'Paste a single palette or a light/dark pair')}
-              value={json} onChange={event => setJson(event.target.value)} />
+              value={json} change={setJson} />
             <div className="folia-exchange-actions">
               <button className="pill" type="button" disabled={!json.trim()} onClick={importTheme}>{cn('载入配色', 'Load colors')}</button>
             </div>

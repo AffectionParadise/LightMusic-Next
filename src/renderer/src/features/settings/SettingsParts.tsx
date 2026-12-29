@@ -1,4 +1,5 @@
 import { Reveal } from '../../ui/Disclosure'
+import { ClearField, ClearTextArea } from '../../ui/Inputs'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import { parseReadings, type ReadingMode } from '../../../../core/japanese'
 import { SettingExplanation } from './SettingExplanation'
@@ -11,6 +12,7 @@ const readingLimit = 4096
 
 function ReadingField({
   title,
+  clearLabel,
   hint,
   example,
   value,
@@ -21,6 +23,7 @@ function ReadingField({
   children
 }: {
   title: string
+  clearLabel: string
   hint: string
   example: string
   value: string
@@ -37,16 +40,17 @@ function ReadingField({
         <label htmlFor={id}>{title}</label>
         {children}
       </div>
-      <textarea
+      <ClearTextArea
         id={id}
         aria-describedby={id + '-hint'}
         aria-invalid={!valid}
+        clearLabel={clearLabel}
         spellCheck={false}
         rows={rows}
         maxLength={readingLimit}
         placeholder={example}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        change={onChange}
       />
       <div className="reading-meta">
         <span id={id + '-hint'}>
@@ -124,6 +128,7 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
             {track && (
               <ReadingField
                 title={single}
+                clearLabel={cn('清空本曲读音草稿', 'Clear track readings draft')}
                 hint={cn('仅匹配本曲的完整原文。', 'Matches full lines in this track only.')}
                 example="明日 = asu"
                 value={corrections}
@@ -137,6 +142,7 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
             )}
             <ReadingField
               title={dict}
+              clearLabel={cn('清空词典草稿', 'Clear dictionary draft')}
               rows={3}
               hint={cn(
                 '匹配所有歌曲的日语词或整行，支持 UTF-8 文本。',
@@ -206,13 +212,14 @@ export function Network({ s, set, en }: Part) {
     <>
       <SettingExplanation pref="proxy" title={en ? 'Online proxy' : '在线代理'} en={en} />
       <div className="row">
-        <input
-          className="proxy-address grow"
+        <ClearField
+          className="proxy-address"
           aria-label={en ? 'Online proxy' : '在线代理'}
+          clearLabel={en ? 'Clear proxy address' : '清空代理地址'}
           value={url}
           maxLength={200}
           placeholder="http://127.0.0.1:7890"
-          onChange={(e) => write(e.target.value)}
+          change={write}
         />
         <button
           className="pill"

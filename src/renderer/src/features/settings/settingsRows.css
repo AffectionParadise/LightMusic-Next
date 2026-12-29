@@ -79,9 +79,20 @@
 .pref-card .setting-line select {
   max-width: 50%;
 }
+.setting-line > .download-template {
+  order: 1;
+  width: 55%;
+  min-width: 0;
+}
+.pref-card .download-template :is(.clear-field, .pattern) {
+  width: 100%;
+}
+.pref-card .clear-field:has(> .proxy-address) {
+  flex: 1 1 210px;
+}
 .pref-card .proxy-address {
-  width: 210px;
-  padding: 8px 12px;
+  padding-block: 8px;
+  padding-inline-start: 12px;
 }
 .pref-card .hotkey {
   min-width: 0;
@@ -142,10 +153,10 @@
     order: 1;
     flex-basis: 100%;
   }
-  .pref-card .proxy-address {
+  .pref-card .clear-field:has(> .proxy-address) {
     flex-basis: 100%;
   }
-  .pref-card .proxy-address + button {
+  .pref-card .clear-field:has(> .proxy-address) + button {
     margin-inline-start: auto;
   }
   .pref-card .folia-ai-heading {

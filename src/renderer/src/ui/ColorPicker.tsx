@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronRight, Pipette } from 'lucide-react'
 import { hsvToRgb, parseHex, rgbHex, rgbToHsv, type Channels } from '../../../core/color'
 import { brightness } from '../../../core/palette'
-import { SpinnerField } from './Inputs'
+import { FieldClear, SpinnerField } from './Inputs'
 import './colorPicker.css'
 
 type Dropper = new () => { open: () => Promise<{ sRGBHex: string }> }
@@ -82,6 +82,13 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
       : ['红', '绿', '蓝']
   const channels = useHSV ? hsv : rgb
   const invalid = input?.invalid
+  const hexText = input?.index === -1 ? input.raw : hex.toUpperCase()
+  function editHex(raw: string) {
+    setPickFailed(false)
+    const parsed = parseHex(raw)
+    setInput({ index: -1, raw, invalid: !parsed })
+    if (parsed) setHsv(rgbToHsv(parsed, h))
+  }
   useLayoutEffect(() => {
     const element = dialog.current!
     openModal(element)
@@ -245,23 +252,19 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
                 </span>
               ))}
             </div>
-            <label className="color-hex">
-              HEX
+            <div className="color-hex">
+              <label htmlFor={heading + '-hex'}>HEX</label>
               <input
+                id={heading + '-hex'}
                 aria-label="HEX"
                 spellCheck={false}
-                value={input?.index === -1 ? input.raw : hex.toUpperCase()}
+                value={hexText}
                 aria-invalid={invalid && input.index === -1}
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => {
-                  setPickFailed(false)
-                  const raw = e.target.value
-                  const parsed = parseHex(raw)
-                  setInput({ index: -1, raw, invalid: !parsed })
-                  if (parsed) setHsv(rgbToHsv(parsed, h))
-                }}
+                onChange={(e) => editHex(e.target.value)}
               />
-            </label>
+              <FieldClear visible={!!hexText} label={cn('清空色值', 'Clear color value')} onClear={() => editHex('')} />
+            </div>
             <Segments
               className="color-model"
               label={cn('颜色模型', 'Color model')}

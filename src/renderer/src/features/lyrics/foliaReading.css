@@ -81,7 +81,7 @@
   min-width: 0;
   flex: 1;
   gap: 7px;
-  padding-inline: 9px;
+  padding-inline-start: 9px;
 }
 .sync-tools [aria-pressed='true'] {
   color: var(--accent);
@@ -261,10 +261,10 @@
 .sync-timing .sync-actions {
   flex-wrap: wrap;
 }
+.sync-actions .clear-field {
+  flex: 1 1 136px;
+}
 .sync-actions .pattern {
-  width: 100px;
-  flex: 1 1 104px;
-  height: 35px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -387,7 +387,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
   }
-  .sync-actions .pattern {
+  .sync-actions .clear-field {
     width: 100%;
     grid-column: 1 / -1;
     scroll-margin-bottom: 55px;

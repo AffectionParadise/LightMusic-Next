@@ -181,10 +181,12 @@
     max-width: none;
   }
 }
+.qb-name .clear-field {
+  flex: 1;
+}
 .qb-name input {
   height: 34px;
-  flex: 1;
-  padding: 0 12px;
+  padding-block: 0;
 }
 .queue-board > .reveal-block:has(.qb-note) {
   text-align: center;

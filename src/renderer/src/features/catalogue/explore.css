@@ -4,6 +4,7 @@
   margin-bottom: 12px;
 }
 .page-filter {
+  position: relative;
   display: flex;
   align-items: center;
   flex: none;
@@ -17,10 +18,14 @@
 .page-filter:hover {
   background: var(--hover);
 }
-.page-filter button {
+.page-filter button[aria-expanded] {
   width: 34px;
   height: 34px;
   flex: none;
+}
+.page-filter .field-clear {
+  position: absolute;
+  right: 3px;
 }
 .page-filter .pattern {
   flex: none;
@@ -41,7 +46,7 @@
 }
 .page-filter.open .pattern {
   width: clamp(112px, 19cqw, 220px);
-  padding-right: 12px;
+  padding-right: 35px;
   opacity: 1;
   transition-delay: 0s, 0s, calc(var(--disclosure-time) * 0.25);
 }

@@ -15,7 +15,7 @@ input:where(:not([type='checkbox'])) {
 :is(
   .filter, .hist-search, .pref-search, .wall-search, .search-field, .page-filter.open, .command-search,
   .hub-input, .ddc-search, .dev-query > div:not(.segments),
-  .hist-create > input, .qb-name input, .fav-copy input
+  .hist-create input.name, .qb-name input, .fav-copy input
 ) {
   border: 0;
   border-radius: var(--field-radius, 11px);
@@ -64,7 +64,7 @@ input:where(:not([type='checkbox'])) {
   }
 }
 /* 点击区保持原位，仅末端控件移动，文字不动。 */
-main button.field-clear {
+:is(main, dialog, .lm-inspector) button.field-clear {
   display: grid;
   flex: none;
   place-items: center;

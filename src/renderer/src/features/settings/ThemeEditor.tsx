@@ -1,4 +1,6 @@
+import { useId } from 'react'
 import type { Theme } from '../../../../core/theme'
+import { ClearField } from '../../ui/Inputs'
 import { brightness } from '../../../../core/palette'
 import { Icon, PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
 import { timestamp, duration } from '../../../../shared/model'
@@ -77,6 +79,7 @@ export function ThemeEditor({
   en: boolean
 }) {
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const nameId = useId()
   const text = brightness(draft.colors.textPrimary)
   const bg = brightness(draft.background)
   const accent = brightness(draft.colors.accent)
@@ -93,16 +96,17 @@ export function ThemeEditor({
     <div className="theme-editor">
       <div>
         <ThemeSample draft={draft} en={en} preview={preview} />
-        <label className="theme-name">
-          {cn('主题名称', 'Theme name')}
-          <input
+        <div className="theme-name">
+          <label htmlFor={nameId}>{cn('主题名称', 'Theme name')}</label>
+          <ClearField
+            id={nameId}
             className="name"
-            aria-label={cn('主题名称', 'Theme name')}
+            clearLabel={cn('清空主题名', 'Clear name')}
             maxLength={80}
             value={draft.zh}
-            onChange={(e) => edit({ ...draft, zh: e.target.value })}
+            change={(zh) => edit({ ...draft, zh })}
           />
-        </label>
+        </div>
         <SettingExplanation pref="themeMode" title={cn('外观', 'Mode')} en={en}>
           <SegmentSetting
             title={cn('外观', 'Mode')}

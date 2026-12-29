@@ -22,7 +22,7 @@ import { presetSettings } from './presetSettings'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../lib/appContract'
 import { Icon, type IconName } from '../../ui/Controls'
-import { Slider, ClearField } from '../../ui/Inputs'
+import { Slider, ClearField, ClearTextArea } from '../../ui/Inputs'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 import { PresetCurve } from './Equalizer'
 import type { StudioPage } from './SoundStudio'
@@ -249,14 +249,15 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
                     {p.taps.length>1 && range('firLatency',tr('FIR 延迟补偿','FIR latency compensation'),0,p.taps.length-1,1,tr(' 采样',' samples'),0)}
                   </Reveal>
                   <SettingExplanation pref="taps" title={tr('FIR 系数', 'FIR coefficients')} en={en} />
-                  <textarea
+                  <ClearTextArea
                     className="fx-taps"
                     aria-label={tr('FIR 系数', 'FIR coefficients')}
+                    clearLabel={tr('清空 FIR 系数', 'Clear FIR coefficients')}
                     aria-invalid={!valid}
                     rows={3}
                     maxLength={5000}
                     value={taps}
-                    onChange={(e) => write(e.target.value)}
+                    change={write}
                   />
                   <Reveal>
                     {!valid && (

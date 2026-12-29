@@ -72,7 +72,7 @@
   gap: 12px;
   margin-top: 12px;
 }
-.dialog .folia-ai-fields > label {
+.dialog .folia-ai-fields > :is(label, div:has(> .clear-field)) {
   display: grid;
   gap: 5px;
   align-items: stretch;
@@ -82,7 +82,13 @@
   padding: 0;
   border: 0;
 }
-.folia-ai-fields label > span {
+.folia-ai-fields div > label {
+  min-height: 0;
+  border: none;
+}
+
+.folia-ai-fields label > span:first-child,
+.folia-ai-fields div > label {
   display: block;
   color: var(--text-secondary);
   font-size: 12px;
@@ -125,16 +131,8 @@
   font-size: 11px;
 }
 .folia-ai-fields input {
-  width: 100%;
-  box-sizing: border-box;
-}
-.folia-ai-fields input {
   min-height: 36px;
-  border: 0;
-  border-radius: var(--field-radius, 11px);
-  background: var(--field-bed);
-  box-shadow: var(--field-stroke);
-  padding: 7px 11px;
+  padding-block: 7px;
 }
 .folia-ai-provider .segments {
   width: 100%;
