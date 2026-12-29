@@ -1,7 +1,7 @@
 import { Icon } from '../../ui/Controls'
 import { memo, useMemo } from 'react'
 import {
-  denseCreditEnd,
+  denseCreditCount,
   lyricDepths,
   lyricTracks,
   trackWords,
@@ -59,14 +59,16 @@ export const LyricRows = memo(function LyricRows({
   const timed = s.lines[0]?.time >= 0
   const focus = frame.groups.size ? frame.groups : new Set(timed ? [Math.max(0, frame.anchor)] : [])
   const depths = lyricDepths(s.lines, focus)
-  const credits = useMemo(() => denseCreditEnd(s.lines), [s.lines])
+  const credits = useMemo(() => ({
+    head: denseCreditCount(s.lines, 'start'), tail: s.lines.length - denseCreditCount(s.lines, 'end')
+  }), [s.lines])
   // 交接时大多数行距离不变且无活动声部，避免每次主唱变化都重建所有声部和时间戳。
   return s.lines.map((_, i) => (
     <LyricRow
       key={i}
       i={i}
       lines={s.lines}
-      credit={i < credits}
+      credit={i < credits.head || i >= credits.tail}
       rapid={!!(runs[i] || runs[i - 1])}
       prefs={s.prefs}
       session={s.session}

@@ -27,9 +27,9 @@ function followFrames(checkDirection = false) {
     }
   }
   const rows = new Set()
-  let lastAnchor = -1
+  let lastAnchor = -1, lastWord, lastProgress = 0
   const result = { checked: 0, mismatched: 0, words: 0, drift: 0, clipped: 0, animations: 0,
-    backward: 0, compared: 0, jump: 0, changes: 0, reversals: 0 }
+    backward: 0, compared: 0, jump: 0, changes: 0, reversals: 0, retreat: 0 }
   let id
   function sample() {
     const [page, preview] = ['.playpage', '.fx-screen'].map(name => document.querySelector(name + ' .lyric-scroll'))
@@ -53,6 +53,9 @@ function followFrames(checkDirection = false) {
       if (x && y) {
         result.words++
         const progress = node => parseFloat(node.style.getPropertyValue('--progress'))
+        if (checkDirection && x === lastWord) result.retreat = Math.max(result.retreat, lastProgress - progress(x))
+        lastWord = x
+        lastProgress = progress(x)
         if (x.textContent !== y.textContent || Math.abs(progress(x) - progress(y)) > 0.5) result.drift++
         for (const [node, list] of [[x, page], [y, preview]]) {
           const box = node.getBoundingClientRect()
@@ -190,6 +193,28 @@ export async function verifyContinuity({ w, app, ids, play, send, seek, open, cl
     Number(document.querySelector('.playpage .lyric-scroll [aria-current]')?.dataset.index) >= i + 2, paused)
   const resumed = await w.evaluate(() => window.finishRegularCheck())
   assert.equal(resumed.reversals, 0, JSON.stringify(resumed))
+  await close()
+  // 用同刻片头、密集短句和长音组合检查署名边界。中途反复换速，检查同一个字的进度。
+  const cue = (from, to, text) => {
+    const time = 'begin="' + from + 'ms" end="' + to + 'ms"'
+    return '<p ' + time + '><span ' + time + '>' + text + '</span></p>'
+  }
+  await load('bridge', cue(0, 320, '标题') + cue(0, 320, '作词：甲') + cue(0, 320, '作曲：乙') +
+    cue(320, 420, '编曲：丙') + cue(420, 480, '混音：丁') + cue(480, 790, '监制：戊') +
+    cue(790, 1100, '（附注）') + cue(1100, 8000, '长') + cue(8000, 8250, '作词：甲') +
+    cue(8250, 8470, '作曲：乙') + cue(8470, 12500, '制作：丙'))
+  await open()
+  await seek(0)
+  await w.waitForFunction(() => document.querySelectorAll('.playpage .line[data-credit]').length === 10)
+  await w.waitForFunction(() => document.querySelector('.playpage .line[aria-current]')?.dataset.index === '7')
+  await w.evaluate(followFrames, true)
+  for (const speed of [2, 0.75, 1.25, 1, 2, 0.75, 1]) {
+    await send({ type: 'settings', patch: { speed } })
+    await w.waitForTimeout(185)
+  }
+  const changed = await w.evaluate(() => window.finishRegularCheck())
+  assert.ok(changed.words > 5 && !changed.reversals && changed.retreat <= 0.05 &&
+    !changed.mismatched && !changed.drift, JSON.stringify(changed))
   console.log('PASS scrub, cancellation, switch, pause, rejoin, anchor and dense captions',
-    JSON.stringify({ seeks, edits, dense, resumed }))
+    JSON.stringify({ seeks, edits, dense, resumed, changed }))
 }

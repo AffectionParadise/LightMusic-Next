@@ -1,4 +1,4 @@
-import type { Passage } from './lyricRun'
+import { passageDuration, type Passage } from './lyricRun'
 import type { Band } from '../../../../core/lyricReading'
 import { rowSpring, handoffSpring, rowDelay, wideRowCurve, wideRowDelay, duetRowCurve } from '../../../../core/motion'
 import type { RegularAppearance } from '../../../../shared/regularAppearance'
@@ -33,24 +33,22 @@ export function glideSpeed(distance: number, slope: number, duration: number, el
 export function lyricScrollMotion() {
   const running = new Map<Animation, Move>()
   let exit: { row: number; at: number; speed: number; pausedAt?: number } | undefined
-  function flowing(row: number) {
-    return exit?.row === row + 1
-  }
   // 暂停回执可能刚好越过下一句。只接续即将到达的相邻行，定位和切歌会清空记录。
   function arriving(row: number) {
     return exit?.row === row && (exit.pausedAt === undefined || Number(document.timeline.currentTime) - exit.pausedAt < 80)
   }
   function pause(paused: boolean) {
-    if (!exit || paused === (exit.pausedAt !== undefined)) return
-    const now = Number(document.timeline.currentTime)
-    if (paused) exit.pausedAt = now
-    else {
-      exit.at += now - (exit.pausedAt ?? now)
-      exit.pausedAt = undefined
+    if (exit) {
+      const now = Number(document.timeline.currentTime)
+      if (paused) exit.pausedAt ??= now
+      else if (exit.pausedAt !== undefined) {
+        exit.at += now - exit.pausedAt
+        exit.pausedAt = undefined
+      }
     }
     for (const animation of running.keys()) {
-      if (paused) animation.pause()
-      else animation.play()
+      if (paused && animation.playState === 'running') animation.pause()
+      if (!paused && animation.playState === 'paused') animation.play()
     }
   }
   function stop() {
@@ -89,7 +87,7 @@ export function lyricScrollMotion() {
     const passage = short ? visible.passage : undefined
     let duration = duet ? look.duetDuration : look.duration
     if (passage) {
-      duration = Math.min(duration, passage.duration)
+      duration = passageDuration(passage, delta + (carry?.distance ?? 0), duration)
       exit = { row: target + 1, at: now + duration, speed: passage.speed }
     } else if (short) duration = Math.min(duration, interval * 1.6)
     else if (normal && incoming) {
@@ -141,5 +139,5 @@ export function lyricScrollMotion() {
       animation.onfinish = () => running.delete(animation)
     }
   }
-  return { move, stop, flowing, arriving, pause }
+  return { move, stop, arriving, pause }
 }

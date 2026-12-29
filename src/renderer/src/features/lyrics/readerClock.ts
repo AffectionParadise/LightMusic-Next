@@ -37,9 +37,15 @@ export function readerClock() {
     },
     sample(snapshot: number, position: number, rate: number, latency = 0) {
       const next = lyricFrame(snapshot, position, frame, rate)
-      if (frame === next && speed === rate) return
-      if (next < seekFloor - 0.5 || next >= seekFloor + latency * rate) seekFloor = 0
-      compensation = latency * rate
+      const delay = latency * rate
+      if (frame === next && speed === rate && delay === compensation) return
+      // 换速会同时改变采样上限和延迟补偿。只在同一连续片段中保住已经画出的字，
+      // 等真实输出追上就解除下界。不把首帧未经补偿的快照或主动定位前的位置带进来。
+      // 两次逐帧采样间，播放快照可能已先越过换行点。新延迟不可把它推回前一句。
+      if (frame && (next < frame || delay > compensation))
+        seekFloor = Math.max(seekFloor, Math.max(frame, committed) - compensation)
+      if (next < seekFloor - 0.5 || next >= seekFloor + delay) seekFloor = 0
+      compensation = delay
       frame = next
       speed = rate
       notify()

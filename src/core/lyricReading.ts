@@ -99,25 +99,49 @@ export function timingMode(
   return 'line'
 }
 
-// 片头有时把十几行署名压在数秒内。必须有连续的短时间标记和多个制作角色，
-// 只标识到最后一项署名，避免把紧跟其后的快唱、对唱或间奏当作制作信息。
-export function denseCreditEnd(lines: Line[]) {
-  let roles = 0, labels = 0, end = 0
-  for (const [i, line] of lines.entries()) {
+// 片头和片尾都可能把十几行署名压在数秒内。要求连续的短时间标记和多个制作角色，
+// 允许标题和署名同时起始，排除演唱声部、长句、间奏和无时间轴的说明。
+export function denseCreditCount(lines: Line[], edge: 'start' | 'end') {
+  let roles = 0, labels = 0, count = 0, notes = 0
+  for (let n = 0; n < lines.length; n++) {
+    const i = edge === 'start' ? n : lines.length - n - 1
+    const line = lines[i]
     if (line.time < 0 || line.kind || line.agent || line.backing?.length || singerTag.test(line.text)) break
     const until = line.endTime ?? line.words.at(-1)?.endTime ?? lines[i + 1]?.time
-    if (!until || until <= line.time || until - line.time > 0.75) break
-    if (i && (line.time <= lines[i - 1].time || line.time - lines[i - 1].time > 0.75)) break
-    const label = /^([^:：]{1,18})[:：]\s*\S/u.exec(line.text)
+    const adjacent = edge === 'start' ? lines[i - 1] : lines[i + 1]
+    const gap = adjacent ? Math.abs(line.time - adjacent.time) : 0
+    if (i && line.time < lines[i - 1].time) break
+    // 尾部署名常以“歌手 - 歌名”开头，末条角色的结束时间可能一直写到文件末尾。
+    if (edge === 'end' && roles >= 2 && labels >= 3 && gap <= 1 && /^.{1,60} [-—] .{1,60}$/u.test(line.text)) {
+      count++
+      notes++
+      break
+    }
+    if (gap > 0.75) break
+    const sharedStart = edge === 'start' && line.time === 0 && lines[i + 1]?.time === 0
+    const lastCredit = edge === 'end' && n === 0
+    if (!sharedStart && !lastCredit && (until == null || until <= line.time || until - line.time > 0.75)) break
+    const label = /^([^:：]{1,18})[:：]\s*\S/u.exec(line.text.trim())
     if (!label) {
-      if (i > end) break
-      continue
+      if (edge === 'start' && !n) continue
+      // 已确认署名后的短括注也要保持同样的排版，避免窄窗里突然多折一行。
+      if (edge === 'start' && notes < 2 && roles >= 2 && labels >= 3 && gap <= 0.4 &&
+          (until ?? Infinity) - line.time <= 0.4 && /^[（(『].+[）)』]$/u.test(line.text.trim())) {
+        notes++
+        count = n + 1
+        continue
+      }
+      break
     }
     if (/^(?:作词|作詞|词|作曲|曲|编曲|編曲|混音|录音|和声|制作|监制|发行|出品|lyrics|composer|producer)/iu.test(label[1])) roles++
     labels++
-    end = i + 1
+    count = n + 1
   }
-  return labels >= 3 && roles >= 2 && labels * 3 >= end * 2 ? end : 0
+  return labels >= 3 && roles >= 2 && labels * 3 >= (count - notes) * 2 ? count : 0
+}
+
+export function denseCreditEnd(lines: Line[]) {
+  return denseCreditCount(lines, 'start')
 }
 
 // 短歌手标签可能单独计时并紧邻演唱前。一次滚到乐句，保留各行时钟和跳转目标。

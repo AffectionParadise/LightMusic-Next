@@ -2,8 +2,18 @@ import { rowDuration } from '../../../../core/motion'
 import type { Line } from '../../../../core/lyrics'
 import type { Band } from '../../../../core/lyricReading'
 
-export type LyricRun = { gap: number; following: number } | 'intro'
-export type Passage = { duration: number; speed: number }
+export type LyricRun = { gap: number; following: number; before?: number; after?: number } | 'intro' | 'approach'
+export type Passage = { duration: number; speed: number; pitch: number; reserve: number }
+
+// 同刻多行交接时，跨过两三行所需的行程可能远大于一拍。仅用下沿的剩余空间延长交接，
+// 只多借不到一拍，下一拍从未完成的位置和速度继续，不改变歌词的起止时间。
+export function passageDuration(passage: Passage, distance: number, limit: number) {
+  const { duration, pitch, reserve } = passage
+  // 上一拍的余量和下一拍的预读可让单步接近两行。提前减速会让下一拍突然追赶。
+  const excess = Math.max(0, distance / pitch - 2)
+  const extra = Math.min(0.8, excess, reserve / pitch * 0.5)
+  return Math.min(limit, duration * (1 + extra))
+}
 
 // 至少三句连续进入才预读。原生样本的主体位移约 400 毫秒，额外留出半段行程的时间，
 // 遇到用户指定的更短动效、重叠声部、换边或间奏即断开。
@@ -19,18 +29,35 @@ export function lyricRun(lines: Line[], index: number, duration: number, rate: n
     const gap = Math.round((b.time - a.time) * 1000) / rate
     return gap > 0 && gap < ceiling ? gap : 0
   }
-  if (lines[index]?.kind === 'instrumental' && gapAt(index + 1) && gapAt(index + 2)) return 'intro'
-  const before = gapAt(index - 1)
-  const following = gapAt(index + 1)
-  if (!before && !following) return
-  // 两个短间隔之间允许夹一拍稍长的歌词。只预留下一行的位置，动画依然受设置的时长限制。
-  const gap = before && following ? gapAt(index, Math.min(rowDuration, duration * 1.6)) : gapAt(index)
-  if (gap) return { gap, following }
+  // 只跨过两侧紧邻短句的单个长拍。前后句都用同一个判定，避免只接上中间一拍。
+  function step(i: number) {
+    return gapAt(i) || (gapAt(i - 1) && gapAt(i + 1) && gapAt(i, Math.min(rowDuration, duration * 1.6)))
+  }
+  const following = step(index + 1)
+  const gap = step(index)
+  if (gap && (following || step(index - 1))) {
+    // 仅在短拍挤在一起时读相邻节奏，避免一次急促的换行把整列推到峰值速度。
+    if (following && Math.min(gap, following) < 120) {
+      const before = step(index - 1)
+      const after = step(index + 2)
+      return { gap, following, before, after }
+    }
+    return { gap, following }
+  }
+  // 退出短句后只为下一行保留必要空间，避免低锚点在恢复常规定位的瞬间裁掉下一句。
+  if (!gap && step(index - 1) && step(index - 2) && gapAt(index, Infinity)) return 'intro'
+  // 下一拍刚超出密集阈值但仍短于换行动画时，只保留必要的可见空间。
+  if (gap && gapAt(index + 1, duration)) return 'intro'
+  if (following && step(index + 2)) {
+    if (lines[index]?.kind === 'instrumental') return 'intro'
+    if (gapAt(index, Infinity)) return 'approach'
+  }
 }
 
 // 以相邻行中心距离计算步长，长的一拍多走一段。两行放不下时仍由原来的声部定位保护高亮字。
 export function runWaypoint(
-  run: LyricRun, pitch: number, height: number, preferred: number, here: Band, next: Band
+  run: LyricRun, pitch: number, height: number, preferred: number, here: Band, next: Band,
+  landing = preferred + pitch
 ) {
   const remaining = height - (next.bottom - here.top)
   if (pitch <= 0 || next.bottom <= here.bottom || remaining <= 0) return
@@ -38,14 +65,26 @@ export function runWaypoint(
   const lower = next.bottom - height + guard
   const upper = here.top - Math.min(guard, 2)
   // 等待演唱时只给即将进入的首句留位置，不让间奏提示自行匀速滑动。
-  if (run === 'intro') return { goal: Math.min(upper, Math.max(preferred, lower)), nextBottom: next.bottom }
-  const { gap, following } = run
+  if (typeof run === 'string') {
+    // 普通句提前分担第一拍的部分行程，保留当前句的阅读空间。
+    const lead = run === 'approach' ? pitch * 0.35 : 0
+    return { goal: Math.min(upper, Math.max(preferred + lead, lower)), nextBottom: next.bottom }
+  }
+  const { gap, following, before = 0, after = 0 } = run
+  // 前后各看两拍。若连续两拍短于 240 毫秒，提前分担位移，越过密集点后对称收回。
+  const advance = after ? Math.max(0, 1 - (following + after) / 240) : 0
+  const release = before ? Math.max(0, 1 - (before + gap) / 240) : 0
   const weight = following ? gap / (gap + following) : 0.4
-  const offset = pitch * Math.max(0.2, Math.min(0.82, weight + 0.1))
-  const goal = Math.min(upper, Math.max(preferred + offset, lower))
+  const bias = 0.65 * (advance - release)
+  const offset = pitch * Math.min(1.1, Math.max(0.15, Math.min(0.82, weight + 0.1) + bias))
+  // 下一句恢复常规锚点时，长行的上沿留白会把停靠位置推高。留出平滑减速的距离，不能越过终点。
+  const stop = following ? upper : Math.min(upper, landing - pitch * 0.33)
+  const goal = Math.min(upper, Math.max(Math.min(stop, preferred + offset), Math.min(lower, landing)))
   // 跨越一次时钟采样以便承接速度。若剩余空间很小，应先把下一句带进视口。
   const reserve = Math.max(0, goal + height - next.bottom - 3)
   const duration = gap + Math.min(gap * 0.16, 36, gap * reserve / pitch * 0.65)
-  const speed = following ? 2 * pitch / (gap + following) : 0.7 * pitch / gap
-  return { goal, nextBottom: next.bottom, passage: { duration, speed } }
+  const interval = Math.max((gap + following) / 2, Math.min(120, (gap + following + Math.max(before, after)) / 3))
+  const exit = Math.max(0, Math.min(0.7 * pitch, 2 * (landing - goal)))
+  const speed = following ? pitch / interval : exit / gap
+  return { goal, nextBottom: next.bottom, passage: { duration, speed, pitch, reserve } }
 }

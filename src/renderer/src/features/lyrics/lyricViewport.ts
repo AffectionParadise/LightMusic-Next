@@ -100,19 +100,28 @@ export function positionLyrics(
     el.toggleAttribute('data-overflow-cue', bands.some(b => b.wrapped) && !region.complete)
   const anchor = (duet ? look.duetAnchor : look.anchor) / 100
   // 正常乐句保持整行锚点。超高组合按正在唱的内容定位，避免被下方数屏未唱译文推离视口。
-  const middle = region.complete && row.offsetHeight <= height
-    ? row.offsetTop + row.offsetHeight / 2 : (region.top + region.bottom) / 2
+  // 多行署名同刻点亮时让整组可见，并靠近组尾。否则下一拍会一次跨过整组。
+  const group = row !== last && region.complete && rows.every(el => el.hasAttribute('data-credit'))
+  const reference = group ? last : row
+  const middle = region.complete && reference.offsetHeight <= height
+    ? reference.offsetTop + reference.offsetHeight / 2 : (region.top + region.bottom) / 2
   const preferred = middle - height * anchor
   const margin = Math.min(0.23, anchor, 1 - anchor, look.spacious ? 0.19 : 1)
   // 字形上浮与焦点变换不会改变布局盒。只在空间允许时为它们留出上沿，不能让下沿被挤出视口。
   const room = Math.max(0, height - (region.bottom - region.top))
   const upper = Math.min(room * 0.9, clearance)
   const visible = { top: region.top - upper, bottom: region.bottom }
-  const next = run && region.complete ? row.nextElementSibling : null
+  const advance = group ? 'approach' : run
+  const next = advance && region.complete ? reference.nextElementSibling : null
   const lead = next?.querySelector<HTMLElement>(':scope > [data-voice="lead"]')
-  const waypoint = run && next instanceof HTMLElement && lead && !next.hasAttribute('data-singer')
-    ? runWaypoint(run, next.offsetTop + next.offsetHeight / 2 - middle, height, preferred, visible, band(lead, list))
-    : undefined
+  let waypoint: ReturnType<typeof runWaypoint>
+  if (advance && next instanceof HTMLElement && lead && !next.hasAttribute('data-singer')) {
+    const nextMiddle = next.offsetTop + next.offsetHeight / 2
+    const nextBand = band(lead, list)
+    const nextVisible = { top: nextBand.top - clearance, bottom: nextBand.bottom }
+    const landing = lyricPosition(height, nextMiddle - height * anchor, nextVisible, nextVisible, margin)
+    waypoint = runWaypoint(advance, nextMiddle - middle, height, preferred, visible, nextBand, landing.scroll)
+  }
   const { scroll, fade } = waypoint
     ? {
         scroll: waypoint.goal,

@@ -93,11 +93,20 @@ export function Lyrics({
   usePaneMotion(ref, [translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal].join(), reduce)
   const playing = s.playing && (!preview || studio) && !reduce
   const clock = usePlaybackClock(time, playing && !preview, s.session, s.prefs.offset, studio)
+  // 单曲练习速度优先。独立示例仍按自己的时钟，视频和音频共用同一套换行调度。
+  const { queue, current, tracks, prefs, tools } = s
+  const rate = useMemo(() => {
+    if (preview) return prefs.speed
+    if (tools?.notes.speed) return tools.notes.speed
+    if (prefs.speed === prefs.videoSpeed) return prefs.speed
+    const id = queue.find(entry => entry.key === current)?.id
+    return id && tracks[id]?.video ? prefs.videoSpeed : prefs.speed
+  }, [preview, prefs.speed, prefs.videoSpeed, tools?.notes.speed, queue, current, tracks])
   // 整段的间距提示与滚动共用同一份判定，逐字推进时不重新测算。
   const runs = useMemo(
     () => regular && !reduce && look.duration
-      ? s.lines.map((_, i) => lyricRun(s.lines, i, look.duration, s.prefs.speed)) : [],
-    [regular, reduce, look.duration, s.lines, s.prefs.speed]
+      ? s.lines.map((_, i) => lyricRun(s.lines, i, look.duration, rate)) : [],
+    [regular, reduce, look.duration, s.lines, rate]
   )
   // 逐词扫光仅更新活动声部，跨越声部边界才刷新列表、菜单和滚动效果。
   const timeline = useMemo(() => vocalTimeline(s.lines), [s.lines])
@@ -203,7 +212,7 @@ export function Lyrics({
     lyricReadingFirst, lyricHideOriginal
   ])
   const previousList = useRef<{
-    element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout
+    prepared?: number; element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout
   }>(undefined)
   const previousLeads = useRef<number[]>([])
   const entranceAge = useEffectEvent(() => frame.leads[0] === index
@@ -249,9 +258,12 @@ export function Lyrics({
     const wasStacked = el.hasAttribute('data-vocal-stack')
     const seeking = !!el.dataset.seeking || (!preview && media.seeking)
     const waiting = s.lines[index]?.kind === 'instrumental'
-    const follow = !jump && !seeking && !reflowing && (playing || springs.flowing(target))
+    // 稍长一拍的动画可能先于下一句结束。暂停时保留实际使用过的预读位置。
+    const prepared = prior?.prepared === target && prior.offset === s.prefs.offset
+    const follow = !jump && !seeking && !reflowing && (playing || prepared)
     const run = (waiting || follow) && !duet && !handoff && target === index && rows.length === 1
       ? runs[target] : undefined
+    if (run && previousList.current) previousList.current.prepared = target
     const center = () => positionLyrics(el, row, last, rows, look, run)
     const visible = center()
     const scroll = el.scrollTop
@@ -284,7 +296,7 @@ export function Lyrics({
       springs.move({
         list: el, target, previous, visible, look, duet, handoff, live, age,
         answerDelay: previousLead === index - 1 ? answerDelay : 0,
-        interval: settling ? Infinity : Math.round((nextTime - s.lines[target].time) * 1000) / s.prefs.speed
+        interval: settling ? Infinity : Math.round((nextTime - s.lines[target].time) * 1000) / rate
       })
     }
     const reflow = () => {
@@ -333,7 +345,7 @@ export function Lyrics({
     s.prefs.lyricReadingFirst,
     s.prefs.lyricHideOriginal,
     s.prefs.offset,
-    s.prefs.speed,
+    rate,
     springs,
     regular,
     s.lines,

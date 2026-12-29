@@ -123,8 +123,10 @@
 :where(.words[data-spacious]) .line-body.singing {
   transition-duration: 200ms, 110ms, calc(var(--lr-focus) * 0.90625);
 }
-.words[data-compact] .line[data-wait]:not(.now) {
+/* 等待点淡出时保留同一占位。自定义行高不应让下一句先跳动再滚动。 */
+.words[data-compact] .line[data-wait] {
   overflow: clip;
+  line-height: 1.32;
   block-size: 1.52em;
 }
 .words[data-compact] .lyric-scroll.reading .line[data-wait]:not(.now) {

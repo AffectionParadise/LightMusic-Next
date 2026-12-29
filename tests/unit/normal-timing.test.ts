@@ -110,3 +110,52 @@ it('isolates corrections by track and source timing but keeps a correction when 
   expect(Object.keys(limited)).toHaveLength(256)
   expect(valid(limited)).toBe(true)
 })
+
+it('holds a painted syllable across output delay and rate changes, then rejoins without drift', () => {
+  for (const [first, rate, latency, next, newRate, newLatency] of [
+    [10.04, 1, 0.07, 10.05, 2, 0.07],
+    [10.04, 1, 0.012, 10.05, 1, 0.072],
+    [10.1, 2, 0.012, 10.11, 0.75, 0.012]
+  ]) {
+    const clock = readerClock()
+    clock.commit(10)
+    clock.sample(10, first, rate, latency)
+    const painted = clock.read()
+    clock.commit(10.01)
+    clock.sample(10.01, next, newRate, newLatency)
+    expect(clock.read()).toBeCloseTo(painted)
+    clock.commit(10.25)
+    clock.sample(10.25, 10.26, newRate, newLatency)
+    expect(clock.read()).toBeCloseTo(10.26 - newRate * newLatency)
+    clock.reset(3)
+    clock.commit(3)
+    clock.sample(3, 3.01, newRate, newLatency)
+    expect(clock.read()).toBeCloseTo(Math.max(3, 3.01 - newRate * newLatency))
+  }
+})
+
+it('accepts a new device delay even while the same decoded block is held', () => {
+  const clock = readerClock()
+  clock.sample(8, 8.04, 1, 0.06)
+  clock.sample(8, 8.04, 1, 0.03)
+  expect(clock.read(8)).toBeCloseTo(8.01)
+  clock.sample(8, 8.04, 1, 0.09)
+  expect(clock.read(8)).toBeCloseTo(8.01)
+  clock.reset(2)
+  expect(clock.read(2)).toBe(2)
+})
+
+it('does not undo a line already painted by an intervening playback snapshot at 1.5x', () => {
+  const clock = readerClock()
+  clock.commit(2.130807)
+  clock.sample(2.130807, 2.246, 1.5, 0.075432)
+  clock.commit(2.253372)
+  const painted = clock.read()
+  expect(painted).toBeGreaterThan(2.14)
+  // 迟到的解码块超出 55 毫秒采信上限，此时只更新输出补偿。
+  clock.sample(2.253372, 2.35, 1.5, 0.07569)
+  expect(clock.read()).toBe(painted)
+  clock.commit(2.413279)
+  clock.sample(2.413279, 2.43, 1.5, 0.07517)
+  expect(clock.read()).toBeCloseTo(2.43 - 1.5 * 0.07517)
+})

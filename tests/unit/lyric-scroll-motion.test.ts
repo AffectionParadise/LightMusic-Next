@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { denseCreditEnd } from '../../src/core/lyricReading'
-import { lyricRun, runWaypoint } from '../../src/renderer/src/features/lyrics/lyricRun'
+import { denseCreditCount, denseCreditEnd } from '../../src/core/lyricReading'
+import { lyricRun, passageDuration, runWaypoint } from '../../src/renderer/src/features/lyrics/lyricRun'
 import { glide, glideSpeed } from '../../src/renderer/src/features/lyrics/lyricScrollMotion'
 
 function sequence(texts: string[], step = 0.16) {
@@ -102,4 +102,73 @@ it('crosses equal steps at constant velocity and bounds both slopes when retarge
       for (let t = 0; t < 160; t += 4) expect(glideSpeed(d, slope, 160, t, tail) * d).toBeGreaterThanOrEqual(0)
     }
   }
+})
+
+it('keeps both ends of a bridged beat and eases into a run from a normal solo line', () => {
+  const lines = sequence(['甲', '乙', '丙', '丁', '戊'])
+  for (const [i, line] of lines.entries()) {
+    const delta = (i ? 1.84 : 0) + (i >= 3 ? 0.4 : 0)
+    line.time += delta
+    line.endTime += delta
+  }
+  const runs = lines.map((_, i) => lyricRun(lines, i, 365, 1))
+  expect(runs).toEqual(['approach', { gap: 160, following: 560 }, { gap: 560, following: 160 },
+    { gap: 160, following: 0 }, undefined])
+  const here = { top: 300, bottom: 348 }
+  const next = { top: 370, bottom: 418 }
+  const before = runWaypoint('approach', 70, 520, 100, here, next)!
+  expect(before.goal).toBeGreaterThan(100)
+  expect(before.goal).toBeLessThan(135)
+  expect(before.passage).toBeUndefined()
+  expect(lyricRun([{ ...lines[0], endTime: 2.2 }, ...lines.slice(1)], 0, 365, 1)).toBeUndefined()
+})
+
+it('leaves room to brake before a tall final cue returns to the normal top anchor', () => {
+  const last = { gap: 160, following: 0 }
+  const here = { top: 467, bottom: 525 }
+  const next = { top: 550, bottom: 650 }
+  const landing = 422
+  const step = runWaypoint(last, 100, 600, 380, here, next, landing)!
+  expect(step.goal).toBeGreaterThan(380)
+  expect(step.goal).toBeLessThan(landing)
+  expect(step.passage!.speed * last.gap / 2).toBeLessThanOrEqual(landing - step.goal)
+  const tight = runWaypoint(last, 100, 190, 430, here, next, 461)!
+  expect(tight.goal).toBeLessThanOrEqual(461)
+  expect(tight.goal + 190).toBeGreaterThanOrEqual(next.bottom)
+})
+
+it('shares two very fast beats with adjacent rows without changing their word times', () => {
+  const here = { top: 300, bottom: 348 }
+  const next = { top: 370, bottom: 418 }
+  const goal = (run: { gap: number; following: number; before?: number; after?: number }) =>
+    runWaypoint(run, 70, 520, 100, here, next)!
+  const first = { gap: 133, following: 60 }
+  expect(goal({ ...first, after: 40 }).goal).toBeGreaterThan(goal(first).goal)
+  const pair = { gap: 60, following: 40 }
+  expect(goal({ ...pair, before: 133, after: 200 }).passage!.speed).toBeLessThan(goal(pair).passage!.speed)
+  const tail = { gap: 40, following: 200 }
+  expect(goal({ ...tail, before: 60 }).goal).toBeLessThan(goal(tail).goal)
+})
+
+it('recognizes simultaneous opening roles and trailing credits without swallowing the first sung line', () => {
+  const lines = sequence(['标题', '作词：甲', '作曲：乙', '录音：丙', '（制作备注）', '短句'])
+  lines[1].time = lines[2].time = 0
+  expect(denseCreditEnd(lines)).toBe(5)
+  const tail = sequence(['短句', '作词：甲', '作曲：乙', '监制：丙'])
+  expect(denseCreditCount(tail, 'end')).toBe(3)
+  tail[3].endTime = 90
+  expect(denseCreditCount(tail, 'end')).toBe(3)
+  expect(denseCreditCount([{ ...tail[0], text: '歌手 - 歌名' }, ...tail.slice(1)], 'end')).toBe(4)
+  expect(denseCreditCount([...tail, { ...tail[3], time: 2, text: '普通尾句' }], 'end')).toBe(0)
+  expect(denseCreditCount(tail.map(line => ({ ...line, agent: 'lead' })), 'end')).toBe(0)
+})
+
+it('spreads a multi-row arrival across beats only when the following line still fits', () => {
+  const part = { duration: 65, speed: 1, pitch: 80, reserve: 260 }
+  expect(passageDuration(part, 80, 820)).toBe(65)
+  expect(passageDuration(part, 144, 820)).toBe(65)
+  expect(passageDuration(part, 160, 820)).toBe(65)
+  expect(passageDuration(part, 210, 820)).toBeGreaterThan(100)
+  expect(passageDuration(part, 210, 90)).toBe(90)
+  expect(passageDuration({ ...part, reserve: 0 }, 210, 820)).toBe(65)
 })
