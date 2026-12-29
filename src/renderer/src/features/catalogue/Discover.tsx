@@ -5,7 +5,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { TileButton } from './TileButton'
 import { listPrimary } from '../../ui/listKeys'
 import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
-import { ResourceMenu } from '../../ui/ResourceTools'
+import { ResourceActions } from './ResourceActions'
 import { BiliPanel } from './BiliPanel'
 import { useChartPreview } from './ChartLeaders'
 import { localizedCount } from '../../../../shared/playCount'
@@ -15,11 +15,10 @@ import { Gallery } from './Gallery'
 import { XmPanel } from './XmPanel'
 import { sourceSectionOwner } from '../../../../shared/sourceSections'
 import { localVideoFeed, isRecommendation } from '../../../../shared/recommendations'
-import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, SearchX, UserRoundX } from 'lucide-react'
 import type { Entity, Track } from '../../../../shared/model'
 import { currentEntity } from '../../../../shared/profiles'
 import { installedSources, sourceManifest } from '../../../../shared/sources'
@@ -27,15 +26,13 @@ import { directoryKind } from '../../../../shared/directoryDownload'
 import { supports, sourceName, sourcesFor } from '../../../../shared/catalogue'
 import { active as activeTrack, entityKey } from '../../../../shared/model'
 import { KugouPanel } from './KugouPanel'
-import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
-import { canComment, type CommentTarget } from '../../../../shared/comments'
+import type { CommentTarget } from '../../../../shared/comments'
 import { Comments } from '../comments/Comments'
-import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { DownloadAll } from '../tracks/DownloadAll'
-import { TrackShortcuts } from '../tracks/TrackShortcuts'
 import { Choice, Layer } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { Btn } from '../../ui/Btn'
+import { EmptyState } from '../../ui/EmptyState'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { FavoriteMark, FavoritePinChoice } from '../library/Favorites'
 import { resourceKey, trackKey } from '../../../../core/favorites'
@@ -45,6 +42,7 @@ import { CatalogueSongs } from './CatalogueSongs'
 import { useCatalogueToolbar } from './useCatalogueToolbar'
 import { useCatalogueSession } from './useCatalogueSession'
 import { IdFeedback } from './IdFeedback'
+import { discoverAtEnd, discoverLayout, discoverMoreAvailable } from './discoverModel'
 
 export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
@@ -150,96 +148,14 @@ function Station(props: StationProps) {
     return key && s.favoriteMeta?.[key]?.pinned ? <FavoriteMark en={en} /> : null
   }
   function resourceActions(t: Entity | Track) {
-    const term = relatedTerm(t)
-    const title = cn('相关推荐', 'Related')
-    const tile = 'kind' in t
-    const videoSong = !tile && songVideoTerm(t)
     const key = savedKey(t)
-    if (!key && tile && !t.image && !term && !canComment(t)) return null
-
     return (
       <>
         {key && <FavoritePinChoice favoriteKey={key} s={s} send={send} en={en} />}
-        {tile ? (
-          canComment(t) && (
-            <CommentMenuItem target={t} label={cn('查看评论', 'Comments')} onClick={() => setComments(t)} />
-          )
-        ) : (
-          <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
-        )}
-        {!tile && t.source === 'BI' && t.resourceId && result?.kind !== 'biliInfoId' && (
-          <button role="menuitem" onClick={() => void window.light.openBiliDetails(t.resourceId!, t.title.slice(0, 240))}>
-            <Icon name={t.video ? 'videoInfo' : 'songInfo'} />
-            <span>{cn('哔哩哔哩详情', 'Bilibili details')}</span>
-          </button>
-        )}
-        {!tile && videoSong && (
-          <button
-            role="menuitem"
-            onClick={() =>
-              void load(
-                'songVideosId',
-                videoSong,
-                1,
-                cn('相关视频', 'Related videos') + ' · ' + t.title,
-                true,
-                t.source
-              )
-            }
-          >
-            <Icon name="relatedVideos" />
-            <span>{cn('相关视频', 'Related videos')}</span>
-          </button>
-        )}
-        {!tile && videoParent(t) && (
-          <button
-            role="menuitem"
-            onClick={() =>
-              void load(
-                'partsId',
-                videoParent(t),
-                1,
-                cn('视频分集', 'Video parts') + ' · ' + t.title,
-                true,
-                'BI'
-              )
-            }
-          >
-            <Icon name="videoParts" />
-            <span>{cn('视频分集', 'Video parts')}</span>
-          </button>
-        )}
-        {term && (
-          <button
-            role="menuitem"
-            onClick={() =>
-              void load(
-                'related',
-                term,
-                1,
-                title + ' · ' + (tile ? t.name : t.title),
-                true,
-                t.source || 'NC'
-              )
-            }
-          >
-            <Icon name="relatedItems" />
-            <span>{title}</span>
-          </button>
-        )}
-        <ResourceMenu item={t} en={en}/>
-        {!tile && supportsSheets(t) && (
-          <button role="menuitem" onClick={() => open('sheets:' + t.id)}>
-            <Icon name="sheetMusic" />
-            <span>{cn('查看曲谱', 'Sheet music')}</span>
-          </button>
-        )}
-        {!tile && playable(t.id) && t.source && (
-          <Choice icon="external" click={() => send({ type: 'sourcePage', id: t.id })}>
-            {cn('打开来源网页', 'Open source page')}
-          </Choice>
-        )}
-
+        <ResourceActions item={t} jobs={s.jobs} en={en} send={send} open={open}
+          comments={setComments} external={!('kind' in t) && playable(t.id)}
+          biliDetails={result?.kind === 'biliInfoId'}
+          visit={session.visit} />
       </>
     )
   }
@@ -256,23 +172,39 @@ function Station(props: StationProps) {
         matches(t.name + ' ' + t.by + ' ' + (t.source || 'NC') + ' ' + sourceName(t.source))
     ) || []
   const suggestionsOnly = !!result?.items.length && result.items.every((t) => t.suggestion)
-  const moreAvailable =
-    (batched && portions.pending) ||
-    (result && canPage && result.more !== false && result.page < 500 && !suggestionsOnly)
-  const atEnd =
-    result && result.kind !== 'saved' && !moreAvailable && !result.more && !suggestionsOnly &&
-    !result.failed?.length && !result.incomplete && !result.ncGap && !result.pendingView && !retryStatus &&
-    !result.xm?.missingUpdates && !result.kg?.unavailable &&
-    (canPage || (result.batches ?? 1) > 1) &&
-    (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
-  const featureRank = result?.kind === 'rank' ||
-    (result?.source === 'KG' && result.kind === 'kgChartsId' && result.term === 'recommended')
-  const collectionKinds = ['playlist', 'album', 'radio']
-  const collectionFeed = isRecommendation(result?.kind ?? '') && cards.length > 0 &&
-    cards.slice(0, 6).every((item) => collectionKinds.includes(item.kind))
-  const feature = !filter && cards.length >= (featureRank ? 3 : 6) && (featureRank || collectionFeed)
-  // 筛选移除前三个推荐项后普通行仍对齐。
-  const collectionGrid = feature || collectionFeed || (result?.ended && collectionKinds.includes(result.kind))
+  const moreAvailable = discoverMoreAvailable({
+    batched,
+    pending: portions.pending,
+    canPage,
+    more: result?.more,
+    page: result?.page ?? 0,
+    suggestionsOnly
+  })
+  const atEnd = discoverAtEnd({
+    kind: result?.kind,
+    moreAvailable,
+    more: result?.more,
+    suggestionsOnly,
+    failed: result?.failed,
+    incomplete: result?.incomplete,
+    ncGap: !!result?.ncGap,
+    pendingView: result?.pendingView,
+    xmMissingUpdates: !!result?.xm?.missingUpdates,
+    kgUnavailable: !!result?.kg?.unavailable,
+    retryStatus: !!retryStatus,
+    canPage,
+    batches: result?.batches,
+    visible: !!(ids.length || cards.length || result?.photos?.length || result?.xm?.subjects?.length || result?.notes?.some(matches))
+  })
+  const { featureRank, feature, collectionGrid } = discoverLayout({
+    kind: result?.kind,
+    source: result?.source,
+    term: result?.term,
+    filter,
+    cards,
+    // 空数组也代表结果已结束，保持原有合集页判定。
+    ended: result?.ended !== undefined
+  })
   const kugouPanel = result?.source === 'KG' && (
     <KugouPanel
       key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
@@ -507,7 +439,7 @@ function Station(props: StationProps) {
                   <TileButton
                     en={en}
                     imageKey={key}
-
+                    entityKind={t.kind}
                     cover={url}
                     open={(origin) => openTile(t, origin)}
                     play={playAll}
@@ -605,14 +537,22 @@ function Station(props: StationProps) {
           !result.photos?.length && !partialGallery &&
           (result.kind === 'saved' && saved ? saved.empty : (
             result.ended && !filter ? (
-              <p className="lookup-notice" role="status">
-                {cn('没有找到「' + result.term + '」，试试缩短关键词或切换音源。',
-                  'No matches for “' + result.term + '”. Shorten your query or change sources.')}
-              </p>
-            ) : <p>{result.kind === 'userId' && !filter
-                ? cn('该用户暂无公开作品', 'No public works to display')
-                : cn('没有匹配的内容', 'No matching items')}</p>
-
+              <EmptyState
+                icon={SearchX}
+                title={cn('没有找到「' + result.term + '」', 'No matches for “' + result.term + '”')}
+                description={cn('试试缩短关键词或切换其他音源。', 'Shorten the query or try another source.')}
+              />
+            ) : (
+              <EmptyState
+                icon={result.kind === 'userId' && !filter ? UserRoundX : SearchX}
+                title={result.kind === 'userId' && !filter
+                  ? cn('该用户暂无公开作品', 'No public works to display')
+                  : cn('没有匹配的内容', 'No matching items')}
+                description={result.kind === 'userId' && !filter
+                  ? cn('可以切换其他分类，或稍后重新打开该用户页面。', 'Try another category or check this profile again later.')
+                  : cn('试试缩短关键词、清除筛选，或切换其他音源。', 'Shorten the query, clear the filter, or try another source.')}
+              />
+            )
           ))}
         <CatalogueSongs s={s} send={send} en={en} open={open} session={session}
           favoriteMark={favoriteMark} resourceActions={resourceActions} />

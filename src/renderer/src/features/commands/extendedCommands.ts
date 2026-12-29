@@ -1,5 +1,4 @@
 import { toggleCommands } from './toggleCommands'
-import { sorts } from '../../../../core/lists'
 import { togglePool } from '../../../../shared/foliaDirector'
 import { reapplySampling } from '../../../../shared/foliaPresentation'
 import { collectionCommands } from './collectionCommands'
@@ -12,7 +11,6 @@ import { supportsSheets } from '../../../../shared/sheets'
 import { lyricSources } from '../../../../shared/sources'
 import { settingsDestinations } from '../../../../shared/commandKeys'
 import type { ToolCommand } from '../../../../shared/playbackTools'
-import { askUser } from '../../ui/DecisionDialog'
 import { settingsPages } from '../settings/settingsSections'
 import type { IconName } from '../../ui/Controls'
 import type { Action, PaletteContext } from './playerCommands'
@@ -20,6 +18,8 @@ import { searchArgument, searchModes } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
 import { searchIcons, searchSources } from '../catalogue/searchOptions'
 import { parameterName, type parseQuery } from './commandQuery'
+import { addQueueCommands } from './queueCommands'
+import { addListCommands } from './listCommands'
 
 export function extendedCommands(
   ctx: PaletteContext,
@@ -114,7 +114,6 @@ export function extendedCommands(
   }
   const selection = ctx.selection?.()
   const needList = selection ? undefined : tr('先打开曲目列表', 'Open a track list first')
-  const needSelection = selection?.selected ? undefined : tr('先选择曲目', 'Select tracks first')
   if (parsed.id === 'filter') {
     add(
       'filter',
@@ -265,69 +264,7 @@ export function extendedCommands(
     () => open('saveQueue'),
     needQueue
   )
-  const two = s.queue.length < 2 ? tr('队列至少需要两项', 'Needs two tracks') : undefined
-  add(
-    'shuffleQueue',
-    'queueShuffle',
-    '打乱队列顺序',
-    'Shuffle queue order',
-    () => {
-      const ids = s.queue.map((e) => e.key)
-      for (let i = ids.length - 1; i > 0; --i) {
-        const j = Math.floor(Math.random() * (i + 1)),
-          tmp = ids[i]
-        ids[i] = ids[j]
-        ids[j] = tmp
-      }
-      send({ type: 'reorder', ids })
-    },
-    two
-  )
-  add('reverse', 'reverse', '倒序排列队列', 'Reverse queue', () => send({ type: 'reverse' }), two)
-  add('dedupe', 'deduplicate', '队列去重', 'Remove queue duplicates', () => send({type:'queueEdit',action:'dedupe',version:s.queueView?.version}), new Set(s.queue.map(e=>e.id)).size===s.queue.length?unavailable:undefined)
-  add(
-    'undo',
-    'undoOrder',
-    '撤销队列更改',
-    'Undo queue edit',
-    () => send({ type: 'undo' }),
-    s.canUndo ? undefined : unavailable
-  )
-  add('redoQueue','redoOrder','重做队列修改','Redo queue edit',()=>send({type:'queueEdit',action:'redo',version:s.queueView?.version}),s.queueView?.canRedo?undefined:unavailable)
-  add('clearUpcoming','keepCurrent','清空待播，保留当前','Clear upcoming',()=>send({type:'queueEdit',action:'keep',version:s.queueView?.version}),needQueue)
-  add(
-    'clearQueue',
-    'queueClear',
-    '清空播放队列',
-    'Clear queue',
-    async () => {
-      const ok = await askUser({
-        kind: 'remove',
-        title: tr('清空播放队列？', 'Clear the queue?'),
-        description: tr('将停止播放并移出 '+s.queue.length+' 项，保留本地文件。撤销后暂停。','Stop and remove '+s.queue.length+' entries. Files are kept. Undo restores paused playback.'),
-        confirm: tr('清空', 'Clear')
-      })
-      if (ok === 'confirm') send({ type:'queueEdit',action:'clear',version:s.queueView?.version })
-    },
-    needQueue
-  )
-  for (const [id, icon, zh, english, flag] of [
-    ['queueNext', 'queueMoveNext', '队列批量优先播放', 'Play matches next', 'next'],
-    ['queueEnd', 'queueMoveEnd', '队列批量移至末尾', 'Move matches to the end', 'end'],
-    ['queueRemove', 'queueRemove', '从队列批量移除', 'Remove queue matches', 'remove']
-  ] as const)
-    add(
-      id,
-      icon,
-      zh,
-      english,
-      () => edit(prefix('queue') + '--' + flag + ' '),
-      needQueue,
-      '--' + flag,
-      undefined,
-      true
-    )
-
+  addQueueCommands({ ctx, add, tr, edit, prefix, needQueue })
   add(
     'addToPlaylist',
     'addToPlaylist',
@@ -413,182 +350,7 @@ export function extendedCommands(
     () => send({ type: 'saveImage', src: t.cover! }),
     canSaveArtwork(t?.cover) ? undefined : tr('当前封面无法导出', 'Cover unavailable for export')
   )
-  add(
-    'localSearch',
-    'searchLibrary',
-    '搜索本地音乐',
-    'Search local music',
-    () => edit(prefix('localSearch')),
-    undefined,
-    tr('本地 歌名', 'local title'),
-    '本地搜索',
-    true
-  )
-  add(
-    'filter',
-    'listFilter',
-    '页内筛选',
-    'Filter this page',
-    () => edit(prefix('filter')),
-    needList,
-    undefined,
-    '过滤',
-    true
-  )
-  const needPlaylist = !selection?.playlist
-    ? tr('先打开本地音乐或歌单', 'Open local music or a playlist first')
-    : undefined
-  const clearFilter =
-    needPlaylist || (selection?.filtered ? tr('请先清除筛选', 'Clear the filter first') : undefined)
-  const sorted = clearFilter || (!p.sort ? tr('先选择排序字段', 'Select a sort field first') : undefined)
-  const needsRows = needList || (!selection?.count ? tr('没有曲目', 'No tracks') : undefined)
-  const visible = String(selection?.count ?? 0)
-  add(
-    'playVisible',
-    'playAll',
-    '播放当前列表中的曲目',
-    'Play visible tracks',
-    () => selection?.visible('play'),
-    needsRows,
-    visible
-  )
-  add(
-    'enqueueVisible',
-    'appendVisible',
-    '追加当前列表到队尾',
-    'Enqueue visible tracks',
-    () => selection?.visible('append'),
-    needsRows,
-    visible
-  )
-  add(
-    'insertVisible',
-    'insertVisible',
-    '下一首播放当前列表',
-    'Play visible tracks next',
-    () => selection?.visible('insert'),
-    needsRows,
-    visible
-  )
-  add(
-    'sort-default',
-    'resetSort',
-    '恢复默认顺序',
-    'Restore default order',
-    () => set({ sort: '' }),
-    clearFilter
-  )
-  for (const [id, , zh, english] of sorts) {
-    add(
-      'sort-' + id,
-      'sortField',
-      '按' + zh + '排序',
-      'Sort by ' + english,
-      () => set({ sort: id }),
-      clearFilter,
-      p.sort === id ? tr('当前', 'Current') : undefined
-    )
-  }
-  add(
-    'sortDirection',
-    'switchSort',
-    '切换排序方向',
-    'Reverse sort direction',
-    () => set({ desc: !p.desc }),
-    sorted
-  )
-  add('sortAscending', 'sortAscending', '升序排列', 'Sort ascending', () => set({ desc: false }), sorted)
-  add('sortDescending', 'sort', '降序排列', 'Sort descending', () => set({ desc: true }), sorted)
-  add(
-    'saveSort',
-    'saveOrder',
-    '保存当前歌单排序',
-    'Save playlist order',
-    async () => {
-      if (
-        (await askUser({
-          kind: 'playlist',
-          title: tr('保存当前顺序？', 'Save this order?'),
-          description: tr(
-            '将用当前排序更新「' + selection?.playlist + '」的原始顺序。',
-            'Replace the original order in “' + selection?.playlist + '” with the current sort.'
-          ),
-          confirm: tr('保存', 'Save')
-        })) === 'confirm'
-      )
-        selection?.saveSort()
-    },
-    sorted
-  )
-  add(
-    'removeSelected',
-    'listRemove',
-    '从歌单移除所选曲目',
-    'Remove selection from playlist',
-    async () => {
-      if (
-        (await askUser({
-          kind: 'remove',
-          title: tr(
-            '从「' + selection?.playlist + '」移除 ' + selection?.selected + ' 首曲目？',
-            'Remove ' + selection?.selected + ' tracks from “' + selection?.playlist + '”?'
-          ),
-          description: tr('本地文件和其他歌单会保留。', 'Files and other playlists are kept.'),
-          confirm: tr('移除', 'Remove')
-        })) === 'confirm'
-      )
-        selection?.remove()
-    },
-    needPlaylist || needSelection
-  )
-  const selected = String(selection?.selected ?? 0)
-  add(
-    'listAll',
-    'selectAll',
-    '全选曲目',
-    'Select all tracks',
-    () => selection?.selectAll(),
-    needsRows,
-    String(selection?.count ?? 0)
-  )
-  add('listInvert', 'invertSelection', '反选曲目', 'Invert selection', () => selection?.invert(), needsRows)
-  add('listClear', 'clearSelection', '取消选择', 'Clear selection', () => selection?.clear(), needSelection)
-  add(
-    'playSelected',
-    'playSelection',
-    '播放所选',
-    'Play selection',
-    () => selection?.play(),
-    needSelection,
-    selected
-  )
-  add(
-    'appendSelected',
-    'append',
-    '所选曲目追加到队尾',
-    'Enqueue selection',
-    () => selection?.append(),
-    needSelection,
-    selected
-  )
-  add(
-    'insertSelected',
-    'playNext',
-    '所选曲目下一首播放',
-    'Play selection next',
-    () => selection?.insert(),
-    needSelection,
-    selected
-  )
-  add(
-    'likeSelected',
-    'selectionLike',
-    '切换所选曲目的收藏状态',
-    'Toggle favorites for selection',
-    () => selection?.like(),
-    needSelection,
-    selected
-  )
+  addListCommands({ ctx, add, tr, edit, prefix, selection })
   for (const [id, page, zh, english, enabled] of [
     ['charts', 'discover:rank', '榜单', 'Charts', p.rankTabEnabled],
     ['playlists', 'discover:hot', '热门歌单', 'Playlists', p.playlistTabEnabled],

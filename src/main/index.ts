@@ -59,6 +59,8 @@ import { createDirectoryReader } from './downloads/directoryReader'
 import { artwork } from '../services/catalogue/discover'
 import { createSessionEvents } from './lifecycle/sessionEvents'
 import { beforeQuit } from './lifecycle/shutdown'
+import { registerAppLifecycle } from './lifecycle/appLifecycle'
+import { createServiceShutdown } from './lifecycle/serviceShutdown'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { backgroundVideo } from './playback/backgroundVideo'
 import { SectionTimeline } from './playback/sectionTimeline'
@@ -280,7 +282,7 @@ function finishCommand() {
 function connect() {
   const windowFor: MainWindowFor = (event) => (trusted(event, true) ? mainWindow() : undefined)
   const { select } = playback
-  const { catalogueView, putSongs, restoreCovers, registeredCover } = tracks
+  const { catalogueView, putSongs, restoreCovers, registeredCover, trackArtwork } = tracks
   const { reportUpdate, runUpdate, scheduleUpdateReminder } = updates
   const applyTheme = (id: string) => chooseTheme(s, id)
   const settings = createSettingsHandler({
@@ -422,8 +424,11 @@ function connect() {
     connections,
     player,
     windowFor,
+    router,
+    sendState,
     syncSender,
-    debugSnapshot
+    debugSnapshot,
+    trackArtwork
   })
   return ipc.sourceAccounts
 }
@@ -438,60 +443,63 @@ function restoreImportedPreferences(packed: boolean) {
   queries.clearQueries()
 }
 
-function stopServices() {
+const stopServices = createServiceShutdown(() => {
   exiting = true
-  sessionEvents.dispose()
-  nativeMedia?.close()
-  directories?.cancel()
-  lib?.historyBook.finish('interrupted')
-  backgroundKeys.release()
-  fmRecorder.stop()
-  recorder.close()
-  musicCare.close()
-  musicImport.stop()
-  localLibrary?.close()
-  environment.close()
-  playback?.close()
-  player?.close()
-  connections.stop()
-  home.cancel()
-  podcasts.cancel()
-  tools.close()
-  sink.stop()
-  downloadProgress.reset()
-  updates?.close()
-  tracks?.close()
-  ipc?.dispose()
-  if (lib) {
-    sectionTimeline.stop()
-    foliaScan.stop()
-    autoMix.stop()
-    stemSource.stop()
-    mixInstaller.cancel()
-    audioCache.clear()
-    const { cachePolicy, cacheLimit } = s.prefs
-    if (cachePolicy !== 'manual')
-      trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
-    downloads?.shutdown()
-  }
-}
+}, [
+  [
+    () => sessionEvents.dispose(),
+    () => nativeMedia?.close(),
+    () => directories?.cancel(),
+    () => lib?.historyBook.finish('interrupted'),
+    () => backgroundKeys.release(),
+    () => fmRecorder.stop(),
+    () => recorder.close(),
+    () => musicCare.close(),
+    () => musicImport.stop(),
+    () => localLibrary?.close(),
+    () => environment.close(),
+    () => playback?.close(),
+    () => player?.close(),
+    () => connections.stop(),
+    () => home.cancel(),
+    () => podcasts.cancel(),
+    () => tools.close(),
+    () => sink.stop(),
+    () => downloadProgress.reset(),
+    () => updates?.close(),
+    () => tracks?.close(),
+    () => ipc?.dispose()
+  ],
+  [
+    () => {
+      if (!lib) return
+      sectionTimeline.stop()
+      foliaScan.stop()
+      autoMix.stop()
+      stemSource.stop()
+      mixInstaller.cancel()
+      audioCache.clear()
+      const { cachePolicy, cacheLimit } = s.prefs
+      if (cachePolicy !== 'manual')
+        trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
+      downloads?.shutdown()
+    }
+  ]
+])
 
-if (!app.requestSingleInstanceLock()) app.quit()
-else {
-  // 最终退出事件后调试器仍可能保持附加，此时所有窗口已关闭，曲库也已写完。
-  app.once('quit', () => app.releaseSingleInstanceLock())
-  app.on('second-instance', () => {
+registerAppLifecycle(app, {
+  bring: () => {
     if (windows.size) player.bring()
-  })
-  backgroundKeys.listen()
-  app.on('before-quit', beforeQuit({
+  },
+  listen: () => backgroundKeys.listen(),
+  beforeQuit: beforeQuit({
     isExiting,
     stop: stopServices,
     save: () => lib?.finish(),
     saved: () => player?.closeAfterSave(),
     quit: () => app.quit()
-  }))
-  app
+  }),
+  start: () => app
     .whenReady()
     .then(async () => {
       if (exiting) return
@@ -660,4 +668,4 @@ else {
       console.error(e)
       app.exit(1)
     })
-}
+})

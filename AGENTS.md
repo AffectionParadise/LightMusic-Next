@@ -90,6 +90,14 @@
 - **按实际格式选择解码路径。** [歌词视频音频](src/main/playback/movieAudio.ts)只直读头部、长度、通道和采样率全部吻合的标准 PCM。带附加块的输入走原解码器。对照解码后的字节与起点，核对截断、取消和旧文件保留。用 [队列完成通知](tests/helpers/download-idle.ts)观察下载槽位回收，保留阶段时限及最终内容断言。
 - **并发回归按实际产物验收。** 编码器启动前和发布前分别核对会话，进度监视覆盖每路输出。用 [VP9 并发回归](tests/integration/vp9-startup.mjs) 在 Windows 上执行 `node tests/integration/vp9-startup.mjs 8`，依据机器容量复测原失败负载。记录并发数、超时、失败数及耗时范围，核对解码后的音视频长度、透明度和取消时旧文件不变。用 `node tests/e2e/lyric-movie.mjs` 检查实际导出。
 
+### 第九轮大文件拆分边界
+
+- **扩展命令。** [extendedCommands](src/renderer/src/features/commands/extendedCommands.ts) 只负责解析态命令和公开入口。队列状态集中在 [queueCommands](src/renderer/src/features/commands/queueCommands.ts)，列表选区和排序集中在 [listCommands](src/renderer/src/features/commands/listCommands.ts)，两者通过 [commandGroups](src/renderer/src/features/commands/commandGroups.ts) 接收显式上下文。命令面板、快捷键和菜单必须复用同一份可见行资格，禁止在页面组件中重新判断待播数量、筛选状态或选区范围。
+- **主进程装配。** [index.ts](src/main/index.ts) 仅连接服务和注册领域入口。[appLifecycle](src/main/lifecycle/appLifecycle.ts) 负责单实例、唤醒和启动顺序，[serviceShutdown](src/main/lifecycle/serviceShutdown.ts) 负责退出释放。新增退出资源时先确定资源所有者，释放函数必须可重复调用，迟到的窗口和任务回调不能重新启动已停止的服务。
+- **账号卡片。** [AccountItems](src/renderer/src/features/accounts/AccountItems.tsx) 负责行和卡片渲染，[accountItemModel](src/renderer/src/features/accounts/accountItemModel.ts) 负责曲目映射、资源键和动作资格。视频行、受限行、添加模式和云端喜欢状态必须通过同一能力模型计算，按钮、菜单和快捷操作不得各自维护条件。
+- **目录发现。** [Discover](src/renderer/src/features/catalogue/Discover.tsx) 只组织视图和滚动锚点，[discoverModel](src/renderer/src/features/catalogue/discoverModel.ts) 负责摘要、末页和补页状态。目录请求必须沿用 [useCatalogueSession](src/renderer/src/features/catalogue/useCatalogueSession.ts) 的访问序号，后发先到、切换来源和返回详情时均不得写回旧结果。
+- **拆分后的验证。** 每个新模型至少覆盖有效、空数据、受限或失败和迟到回包。先运行对应的单测，再运行 `npm run typecheck`、`npm run check:comments`、`npm run check:architecture -- --sizes`、`npm run lint`、`npm run build`。并发任务要在独立副本中复测，报告同时记录代码版本、测试总数、超时阶段和实际落盘结果。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

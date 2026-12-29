@@ -1,0 +1,52 @@
+{
+  "round": 9,
+  "date": "2026-12-29",
+  "workingTree": "E:/编程之路/Electron/我的项目/LightMusic-Next",
+  "copies": [
+    {
+      "label": "全量1",
+      "root": ".",
+      "files": 404,
+      "tests": 5501,
+      "exitCode": 0,
+      "durationMs": 92352,
+      "vp9Ms": 710,
+      "pcm480SecondsMs": 76,
+      "switchDownloadSamples": 14
+    },
+    {
+      "label": "全量2",
+      "root": ".scratch/round9/peer",
+      "files": 404,
+      "tests": 5501,
+      "exitCode": 0,
+      "durationMs": 92690,
+      "vp9Ms": 667,
+      "pcm480SecondsMs": 74,
+      "switchDownloadSamples": 14
+    }
+  ],
+  "desktop": {
+    "scenarios": [
+      "appearance --components",
+      "desktop-toolbar",
+      "appearance --desktop",
+      "desktop-settings",
+      "window-hover",
+      "appearance --forms"
+    ],
+    "passed": 6
+  },
+  "system": {
+    "samples": 27,
+    "saturatedSamples": 0,
+    "peakCpuPercent": 94.8,
+    "minimumFreeMiB": 36610
+  },
+  "excludedTests": [
+    "tests/unit/caption-corpus.test.ts",
+    "tests/unit/media-tools.test.ts",
+    "tests/unit/embedded-ass.test.ts"
+  ],
+  "exclusionReason": "本机没有可用的 .NET 10 SDK 与字幕引擎 NuGet 依赖。其余 Vitest 全量测试仍通过，未使用模拟结果。"
+}

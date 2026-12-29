@@ -68,6 +68,17 @@
 | 窗口管理 | [playerWindows](../src/main/windows/playerWindows.ts)协调，[playerDocument](../src/main/windows/playerDocument.ts)、[playerWindowFrames](../src/main/windows/playerWindowFrames.ts)和[playerSwitch](../src/main/windows/playerSwitch.ts)分担生命周期 | 实例替换、迟到首帧、关闭和重建都要核对角色与连接实例 |
 | 音源切换 | [renditions](../src/main/playback/renditions.ts)保留公开入口，[renditionPicker](../src/main/playback/renditionPicker.ts)、[preparedRendition](../src/main/playback/preparedRendition.ts)和[renditionWarmup](../src/main/playback/renditionWarmup.ts)分别处理候选、接管与预热 | 切歌、重开、换质量和高并发下迟到回调必须释放旧任务 |
 
+### 第九轮拆分入口
+
+| 功能 | 入口与边界 | 复查重点 |
+| --- | --- | --- |
+| 扩展命令 | [extendedCommands](../src/renderer/src/features/commands/extendedCommands.ts)保留解析态入口，[commandGroups](../src/renderer/src/features/commands/commandGroups.ts)提供注册器，[queueCommands](../src/renderer/src/features/commands/queueCommands.ts)和[listCommands](../src/renderer/src/features/commands/listCommands.ts)分别管理队列与曲目列表 | 命令面板、快捷键和菜单共用可见行资格，队列视图版本和列表选区由调用方显式提供 |
+| 主进程装配 | [index.ts](../src/main/index.ts)只装配服务，[appLifecycle](../src/main/lifecycle/appLifecycle.ts)管理单实例和启动，[serviceShutdown](../src/main/lifecycle/serviceShutdown.ts)管理幂等退出 | 保持原初始化顺序，退出先停止新请求，再释放通用服务和曲库缓存，迟到回调不能重新写入 |
+| 账号卡片 | [AccountItems](../src/renderer/src/features/accounts/AccountItems.tsx)渲染行与卡片，[accountItemModel](../src/renderer/src/features/accounts/accountItemModel.ts)计算媒体映射、稳定资源键和动作资格 | 视频、受限、添加模式和云端喜欢状态使用同一模型，菜单和按钮不能重复判断 |
+| 目录发现 | [Discover](../src/renderer/src/features/catalogue/Discover.tsx)组织视图，[discoverModel](../src/renderer/src/features/catalogue/discoverModel.ts)计算摘要、补页和末页状态 | 请求序号仍由[useCatalogueSession](../src/renderer/src/features/catalogue/useCatalogueSession.ts)持有，切换详情和后发先到不能改写当前列表 |
+
+本轮完成后再次执行 `npm run check:architecture -- --sizes`。行数用于定位复查对象，不能通过压行或空壳文件改变职责判断。需要保留在原文件的协议表和装配顺序，应在报告中写明资源所有者与未拆分理由。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
