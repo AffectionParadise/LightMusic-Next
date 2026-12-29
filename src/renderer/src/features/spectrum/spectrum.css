@@ -11,8 +11,11 @@
 .spectrum-layout {
   display: grid;
   align-items: start;
-  grid-template-columns: 1.1fr 1fr;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: clamp(18px, 3vw, 32px);
+}
+.spectrum-layout > * {
+  min-width: 0;
 }
 .spectrum-monitor {
   padding: 14px 18px 12px;
@@ -134,7 +137,9 @@
   border-bottom: 0;
 }
 .spectrum-tuning label > select {
-  min-width: min(156px, 54%);
+  width: min(220px, 100%);
+  max-width: min(220px, 100%);
+  min-width: 0;
 }
 .spectrum-tuning label > output {
   width: 61px;
@@ -149,5 +154,61 @@
 @media (max-width: 700px) {
   .spectrum-layout {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .spectrum-layout {
+    gap: 12px;
+  }
+  .spectrum-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spectrum-tuning .setting-line {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .spectrum-tuning .setting-line > label {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .spectrum-tuning .setting-line > label > select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .spectrum-tuning .slider-row {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .spectrum-tuning .slider-row > span:first-child {
+    flex: 1 1 100%;
+  }
+  .spectrum-tuning .slider-row input.lm-slider {
+    flex: 1 1 0;
+    max-width: none;
+  }
+}
+@media (max-height: 360px) {
+  .spectrum .dialog {
+    height: calc(100vh - 10px);
+    max-height: none;
+    padding: 8px 12px 10px;
+  }
+  .spectrum .body {
+    padding-top: 6px;
+    padding-right: 4px;
+  }
+  .spectrum .dialog .end {
+    margin-top: 6px;
+  }
+  .spectrum-monitor {
+    padding: 8px 10px;
+  }
+  .spectrum-preview {
+    height: clamp(52px, 14vh, 96px);
+    margin-block: 4px;
+  }
+  .spectrum-modes {
+    margin-top: 8px;
   }
 }

@@ -70,6 +70,9 @@
 .pref-card > .row > .link {
   flex: 1;
   min-width: 0;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pref-card .setting-line > label > span,
 .pref-card label {
@@ -114,8 +117,8 @@
   .pref-card .setting-line > label > input[type='checkbox'] {
     flex: none;
   }
-  .settings .pref-card .setting-line > span:first-child,
-  .settings .pref-card .setting-line > :is(.segment-setting, label) > span:first-child {
+  :is(.settings, .background) .pref-card .setting-line > span:first-child,
+  :is(.settings, .background) .pref-card .setting-line > :is(.segment-setting, label) > span:first-child {
     max-width: calc(100% - 34px);
     text-wrap: balance;
   }
@@ -127,7 +130,7 @@
     content: '';
     flex-basis: 100%;
   }
-  .settings .pref-card .setting-line > .slider-row > input.lm-slider {
+  :is(.settings, .background) .pref-card .setting-line > .slider-row > input.lm-slider {
     flex: 1 1 0;
     max-width: none;
     margin-inline: 0;
@@ -143,7 +146,7 @@
     width: 100%;
     max-width: 100%;
   }
-  .settings .pref-card .source-default :is(.source-picker, select.station) {
+  :is(.settings, .background) .pref-card .source-default :is(.source-picker, select.station) {
     width: 100%;
   }
   .pref-card .setting-line > .choice-rule {

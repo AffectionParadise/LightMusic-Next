@@ -127,6 +127,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     let previous: HTMLCanvasElement | undefined
     let preparing: AbortController | undefined
     let frames: ReturnType<typeof artworkFrames>
+    let frameJob: Parameters<typeof artworkFrames>[0] | undefined
+    let framesPaused = false
     let ready: ImageData | undefined
     let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
@@ -198,6 +200,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
         colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
       }
+      frameJob = surfaceJob
       frames = animateTexture && (lyricPlayer || link) ? artworkFrames(surfaceJob) : undefined
       if (!animateTexture && !preview) {
         const controller = new AbortController()
@@ -273,6 +276,15 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         interval = budget
         // 首次采到信号时没有上一帧时间。只推进一小步，避免误入静音探测再等 50 毫秒。
         bass = link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
+        // 静音时取消在途纹理任务，避免旧回包在观察窗口内继续计算。下一次有声采样重新建立任务。
+        if (motion === 'audio' && !bass && frames?.busy) {
+          frames.close()
+          frames = undefined
+          framesPaused = true
+        } else if (motion === 'audio' && bass && framesPaused && frameJob) {
+          frames = artworkFrames(frameJob)
+          framesPaused = false
+        }
         quiet = motion === 'audio' && !link.envelope.active
         if (active || link.envelope.active) meter?.(link.envelope.active ? link.envelope.bands : undefined)
         if (!tuning.linkAmount && !link.envelope.active) interval = baseInterval

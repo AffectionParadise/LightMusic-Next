@@ -16,7 +16,7 @@
   box-shadow: var(--card-shadow);
   margin: 2px 0 14px;
 }
-.settings .pref-card {
+:is(.settings, .background) .pref-card {
   container: preference / inline-size;
   overflow-wrap: anywhere;
 }

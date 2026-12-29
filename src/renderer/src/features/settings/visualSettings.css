@@ -178,6 +178,9 @@
 .picture-recipes button {
   min-height: 36px;
   font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .picture-recipes button::before {
   content: '';
@@ -214,6 +217,22 @@
 .picture-settings summary {
   font-weight: 600;
 }
+/* 背景独立弹窗与设置页共用同一张卡片，容器查询保证预设和长名称能收缩。 */
+@container preference (width < 420px) {
+  .picture-recipes {
+    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  }
+}
+@container preference (width < 280px) {
+  .picture-recipes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .picture-recipes button {
+    padding-inline: 6px;
+  }
+}
+
 main.system-material,
 .material-sample::after {
   background-color: color-mix(in srgb, var(--base) var(--material-tint), transparent);
