@@ -17,7 +17,7 @@ import { z } from 'zod'
 import { directCommands } from '../shared/command'
 import { isReleaseLink, readReminder } from '../shared/update'
 import { queueActions } from '../shared/queue'
-import { motions, scenes, textures } from '../shared/appearance'
+import { linkResponses, linkStyles, motions, scenes, textures } from '../shared/appearance'
 import { tempoOutcomes } from '../shared/foliaDirector'
 import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
 export const guideImportSchema = z.union([
@@ -307,6 +307,10 @@ export const commandSchema = z.union([
         zoom: z.number().min(100).max(150).optional(),
         speed: z.number().min(10).max(200).optional(),
         strength: z.number().min(0).max(100).optional(),
+        spectrumLink: z.boolean().optional(),
+        linkStyle: z.enum(linkStyles).optional(),
+        linkResponse: z.enum(linkResponses).optional(),
+        linkAmount: z.number().min(0).max(100).optional(),
         fade: z.number().min(0).max(2000).optional(),
         fps: z.number().min(10).max(60).optional(),
         brightness: z.number().min(0).max(200),

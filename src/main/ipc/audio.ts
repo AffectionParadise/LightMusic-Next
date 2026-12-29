@@ -179,6 +179,8 @@ export function connectAudio({
       c.session !== s.session ||
       !Number.isFinite(c.time) ||
       !Number.isFinite(c.duration) ||
+      (c.sampleRate !== undefined &&
+        (!Number.isFinite(c.sampleRate) || c.sampleRate < 8000 || c.sampleRate > 768000)) ||
       !Array.isArray(c.bins) ||
       c.bins.length > 512
     )

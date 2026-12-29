@@ -1,11 +1,11 @@
-import { useMotion } from '../lib/useMotion'
+import { useLinkLimit, useMotion } from '../lib/useMotion'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
 import { useEffect, useRef } from 'react'
-import type { Scene } from '../../../shared/appearance'
+import { linkedPicture, type Scene } from '../../../shared/appearance'
 import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
-import { engine } from '../audio/dsp'
+import { ambientLights, ambientLink, clockEnergy, type Meter } from '../lib/ambientLink'
 import { artworkFrames, prepareStill } from '../lib/stillArtwork'
 import {
   loadArtwork,
@@ -20,35 +20,23 @@ import {
 } from '../lib/artwork'
 
 const amplitude = { home: 0.55, player: 1, visual: 0.22, dialog: 0, mini: 0 }
-const still = { bass: 0, low: 0, mid: 0, high: 0, level: 0 }
-function levels(bins: number[]) {
-  const sample = { ...still },
-    hz = (engine.sampleRate || 44100) / (2 * bins.length)
-  for (let i = 0; i < bins.length; i++) {
-    const f = (i + 0.5) * hz,
-      energy = bins[i] / 255
-    const band = f < 160 ? 'bass' : f < 600 ? 'low' : f < 4000 ? 'mid' : 'high'
-    sample[band] = Math.max(energy, sample[band])
-    sample.level += energy * energy
-  }
-  sample.level = Math.sqrt(sample.level / Math.max(1, bins.length))
-  return sample
-}
 
 type Props = {
   s: State
   theme: Theme
   scene: Scene
   bins?: number[]
+  binRate?: number
+  meter?: Meter
   suspended?: boolean
   preview?: boolean
 }
-export function Ambient({ s, theme, scene, bins, suspended = false, preview = false }: Props) {
+export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = false, preview = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const current = useRef({ playing: false, at: 0, levels: still })
   const asleep = useRef(suspended)
   const wake = useRef<() => void>(() => {})
   const phase = useRef({ time: 0, texture: 0 })
+  const previousLink = useRef(false)
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
   const track = active(s)
   const {
@@ -61,40 +49,55 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     imagePosition
   } = sceneSource(s, theme, scene, track?.cover)
   const softwareMix = useSoftwareMix(s)
-  const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
-    save = s.prefs.powerSave || (softwareMix && !preview)
+  const limited = useLinkLimit()
+  const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome) ||
+      (limited && linkedPicture(p)),
+    save = s.prefs.powerSave || (!!softwareMix && !preview)
   // 空曲库可缓慢流动，暂停曲目保持静止。
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
-  const playing = s.playing || preview
+  const linked = !reduce && amplitude[scene] > 0 && p.strength > 0 && linkedPicture(p)
+  const token = linked ? s.session : -1
+  const playing = s.playing || (preview && !linkedPicture(p))
   const lyricPlayer = scene === 'player' && s.prefs.style === 'normal' && !preview && !track?.video
-  const key = JSON.stringify(p)
+  // 调整响应与强度时沿用当前包络、纹理和工作线程。
+  const { linkResponse, linkAmount, linkStyle, ...picture } = p
+  const key = JSON.stringify(picture)
+  const current = useRef({ playing, audio: s.playing, tuning: p, meter })
+  const fallbackFrame = useRef<ReturnType<typeof clockEnergy> | undefined>(undefined)
+  fallbackFrame.current ??= clockEnergy()
   useEffect(() => {
     asleep.current = suspended
-    current.current.playing = playing
+    current.current = { playing, audio: s.playing, tuning: p, meter }
     wake.current()
-  }, [playing, suspended])
+  }, [playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter])
   useEffect(() => {
-    if (!reduce && p.motion === 'audio' && bins) {
-      current.current.levels = levels(bins)
-      current.current.at = performance.now()
+    if (linked) {
+      fallbackFrame.current!.update(
+        s.playing && !suspended ? bins : undefined,
+        binRate,
+        performance.now()
+      )
     }
-  }, [bins, p.motion, reduce])
+  }, [linked, token, bins, binRate, s.playing, suspended])
   useEffect(() => {
     const el = canvas.current!
     const g = el.getContext('2d')!
-    const settings: Settings = JSON.parse(key)
+    const settings: Settings = { ...current.current.tuning, ...JSON.parse(key) }
     const { texture, motion } = settings
     const baseRGB = rgb(base),
       textRGB = rgb(fg)
     const intensity = reduce ? 0 : (amplitude[scene] * settings.strength) / 100
-    const dynamic = intensity > 0 && motion !== 'still'
+    const dynamic = intensity > 0 && motion !== 'still' && (motion !== 'audio' || linked)
+    const link = linked ? ambientLink(token, settings.fps, save) : undefined
+    let lights: ReturnType<typeof ambientLights> | undefined
     const responsive = dynamic && motion === 'parallax'
     const animateTexture =
       dynamic &&
       flowing.includes(texture) &&
       (motion === 'flow' || motion === 'audio' || (texture === 'fluid' && motion === 'tide'))
-    const interval = 1000 / Math.min(save || idle ? 12 : 60, settings.fps)
+    const baseInterval = 1000 / Math.min(save || idle ? 12 : 60, settings.fps)
+    let interval = link ? link.budget(0, 0) : baseInterval
     const source =
       settings.source === 'solid' ? settings.color : settings.source === 'gradient' ? accent + base : url
     const { time, texture: tex } = phase.current
@@ -104,12 +107,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       x = 0,
       y = 0,
       tx = 0,
-      ty = 0,
-      pulse = 0
-    const music = { ...still }
+      ty = 0
     let disposed = false,
       id = 0,
       last = 0,
+      quiet = false,
       started = 0,
       dirty = true,
       visible = false
@@ -123,7 +125,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     let ready: ImageData | undefined
     let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
-    const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
+    // 关闭联动时从最后一帧淡回基础背景，快速反向操作沿用当前画布。
+    const settling = previousLink.current && !linked && !limited
+    const fade = reduce ? 0 : el.dataset.art === identity
+      ? settling ? Math.min(200, settings.fade) : 0
+      : preview ? 0 : settings.fade
     function queue() {
       if (!disposed && !preparing && !frames?.busy && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
@@ -131,6 +137,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     function visibility() {
       cancelAnimationFrame(id)
       id = last = 0
+      if (!visible || document.hidden || asleep.current) {
+        link?.reset()
+        if (link) dirty = true
+        current.current.meter?.()
+      }
       if (ready) {
         ready = undefined
         dirty = true
@@ -166,6 +177,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       raw = surface(width, height)
       out = surface(width, height)
+      lights = link ? ambientLights(g, accent, width, height) : undefined
       mask =
         scene === 'dialog'
           ? dialogMask()
@@ -180,7 +192,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
         width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
         colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
       }
-      frames = animateTexture && lyricPlayer ? artworkFrames(surfaceJob) : undefined
+      frames = animateTexture && (lyricPlayer || link) ? artworkFrames(surfaceJob) : undefined
       if (!animateTexture && !preview) {
         const controller = new AbortController()
         const job = prepareStill(surfaceJob, controller.signal)
@@ -225,30 +237,40 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
         queue()
         return
       }
-      const dt = last ? Math.min(0.12, (now - last) / 1000) : 0
+      const delta = last ? now - last : 0
+      const dt = Math.min(0.12, delta / 1000)
       last = now
-      const { playing, at, levels } = current.current
+      const { playing, audio, tuning, meter } = current.current
       const smoothing = 1 - Math.exp(-dt * 4)
       const targetSpeed = playing ? 1 : idle ? 0.45 : 0
       speed += (targetSpeed - speed) * smoothing
       x += (tx - x) * smoothing
       y += (ty - y) * smoothing
-      if (motion === 'audio') {
-        const next = playing && now - at < 350 ? levels : still
-        pulse = Math.max(pulse * Math.exp(-dt * 5), next.bass - music.bass)
-        for (const band of Object.keys(music) as (keyof typeof music)[]) {
-          const d = next[band] - music[band]
-          music[band] += d * (1 - Math.exp(-dt * (d > 0 ? 11 : 3.8)))
+      if (link) {
+        const active = link.envelope.active
+        interval = link.budget(now, quiet ? 0 : delta)
+        link.sample(now, dt, audio, tuning, fallbackFrame.current!)
+        quiet = motion === 'audio' && !link.envelope.active
+        if (active || link.envelope.active) meter?.(link.envelope.active ? link.envelope.bands : undefined)
+        if (!tuning.linkAmount && !link.envelope.active) interval = baseInterval
+        // 纯律动没有声音时只低频探测。最后一帧仍要擦去已经衰减完的光晕。
+        if (quiet && !active && !dirty && !previous && !completed) {
+          interval = Math.max(interval, 1000 / 20)
+          if (audio && tuning.linkAmount > 0) queue()
+          else last = 0
+          return
         }
       }
+      const follow = link?.envelope.motion ?? 0
       const step =
         ((dt * speed * settings.speed) / 100) *
         amplitude[scene] *
-        (motion === 'audio' ? 0.55 + music.low : 1)
+        (motion === 'audio' ? follow : 1 + (motion === 'flow' ? 0.55 * follow : 0))
       if (dynamic) {
         elapsed += step
         textureTime += (step * settings.strength) / 100
-        phase.current = { time: elapsed, texture: textureTime }
+        phase.current.time = elapsed
+        phase.current.texture = textureTime
       }
       const refresh = dirty || (animateTexture && step > 0)
       if (refresh && !prepared) {
@@ -272,6 +294,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     function present(now: number, refresh: boolean) {
       const { width: w, height: h } = out.canvas
       if (refresh) {
+        previousLink.current = linked
         // 修改尺寸会清空可见画布，多次尺寸通知后仍在同一帧提交尺寸和像素。
         if (el.width !== w) el.width = w
         if (el.height !== h) el.height = h
@@ -290,7 +313,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
           dx = 0.03 * intensity * (responsive ? x : Math.sin(elapsed * 0.21))
           dy = 0.03 * intensity * (responsive ? y : Math.cos(elapsed * 0.16))
         }
-        if (motion === 'audio') zoom *= 1 + 0.055 * music.bass * intensity * (0.5 + 0.5 * music.level)
+        if (link) zoom *= 1 + 0.019 * link.envelope.motion * intensity
       }
       zoom *= Math.abs(Math.cos(angle)) + Math.max(w / h, h / w) * Math.abs(Math.sin(angle))
       if (previous) {
@@ -306,21 +329,13 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       g.scale(zoom, zoom)
       g.drawImage(out.canvas, -w / 2, -h / 2)
       g.restore()
+      if (link && lights) lights(g.globalAlpha * intensity * link.envelope.light, link.envelope.bands)
       g.globalAlpha = 1
-      if (motion === 'audio' && dynamic) {
-        const amount = intensity * (0.5 + 0.5 * music.level)
-        g.fillStyle = 'rgba(255,255,255,' + 0.09 * music.mid * amount + ')'
-        g.fillRect(0, 0, w, h)
-        const glow = g.createRadialGradient(0.4 * w, 0.45 * h, 0, 0.4 * w, 0.45 * h, 0.6 * Math.max(w, h))
-        glow.addColorStop(0, 'rgba(255,255,255,' + (0.24 * pulse + 0.1 * music.high) * amount + ')')
-        glow.addColorStop(1, 'rgba(255,255,255,0)')
-        g.fillStyle = glow
-        g.fillRect(0, 0, w, h)
-      }
+      const reacting = link && ((current.current.audio && current.current.tuning.linkAmount > 0) || link.envelope.active)
       const moving = responsive
         ? Math.abs(tx - x) + Math.abs(ty - y) > 0.0001
-        : current.current.playing || idle || speed > 0.002
-      return !!previous || (dynamic && moving)
+        : motion !== 'audio' && (current.current.playing || idle || speed > 0.002)
+      return !!previous || !!reacting || (dynamic && moving)
     }
     async function prepare() {
       const artKey = JSON.stringify([source, fallback, base, fg, accent, imagePosition])
@@ -332,7 +347,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       cached.current = { key: artKey, art }
       resize()
     }
-    wake.current = queue
+    wake.current = () => asleep.current ? visibility() : queue()
     const observer = new ResizeObserver(resize)
     observer.observe(el)
     const view = new IntersectionObserver(([entry]) => {
@@ -348,6 +363,8 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
     void prepare()
     return () => {
       disposed = true
+      link?.reset()
+      current.current.meter?.()
       preparing?.abort()
       frames?.close()
       cancelAnimationFrame(id)
@@ -357,13 +374,14 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, save, idle, scene, preview, lyricPlayer])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, token, linked])
   return (
     <canvas
       className="ambient"
       ref={canvas}
       data-scene={scene}
       data-texture={p.texture}
+      data-linked={linked && p.linkAmount > 0 ? true : undefined}
       aria-hidden="true"
     />
   )

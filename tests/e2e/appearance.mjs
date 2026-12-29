@@ -51,7 +51,8 @@ for (let i = 0; i < pcm.length / 2; i++) {
 const earlyTest = process.argv.includes('--early-chorus')
 const detectTest = earlyTest || process.argv.includes('--detect-chorus')
 if (detectTest) repeatedAudio(pcm, rate)
-if (process.argv.includes('--spectrum')) spectrumTrack(pcm, rate)
+const ambientTest = process.argv.includes('--ambient-link')
+if (ambientTest || process.argv.includes('--spectrum')) spectrumTrack(pcm, rate)
 const header = Buffer.alloc(44)
 header.write('RIFF')
 header.write('WAVEfmt ', 8)
@@ -173,6 +174,7 @@ const scale =
   process.argv.includes('--desktop') ||
   process.argv.includes('--forms') ||
   process.argv.includes('--tray-ui') ||
+  ambientTest ||
   process.argv.includes('--spectrum')
     ? Number(process.env.LIGHTMUSIC_TEST_SCALE || 1)
     : 1
@@ -182,7 +184,7 @@ const app = await electron.launch({
     ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
     '--mute-audio',
     // 测试机没有输出设备时也让 Web Audio 时钟继续运行。
-    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || process.argv.includes('--silent-clock')
+    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || ambientTest || process.argv.includes('--silent-clock')
       ? ['--disable-audio-output']
       : []),
     '--force-device-scale-factor=' + scale
@@ -256,7 +258,7 @@ try {
     document.querySelector('main > .ambient').dataset.art.includes('light://cover')
   )
   await w.waitForTimeout(1100)
-  if (sectionTest || detectTest || lyricTest || immersive || process.argv.includes('--surfaces') || process.argv.includes('--spectrum')) {
+  if (sectionTest || detectTest || lyricTest || immersive || ambientTest || process.argv.includes('--surfaces') || process.argv.includes('--spectrum')) {
     const hint = w.locator('.qs-player')
     if (await hint.isVisible()) {
       await hint.getByRole('button', { name: '完成', exact: true }).click()
@@ -822,6 +824,9 @@ try {
     await testDialogSurfaces({ w, click, send, read, snap })
   } else if (process.argv.includes('--forms')) {
     await testForms({ app, w, send, read, snap, click, scale })
+  } else if (ambientTest) {
+    const { testAmbientLink } = await import('./ambient-link.mjs')
+    await testAmbientLink({ app, w, send, read, snap, click, hash })
   } else if (process.argv.includes('--spectrum')) {
     await testSpectrum({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--desktop')) {

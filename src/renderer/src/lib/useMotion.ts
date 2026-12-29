@@ -3,6 +3,14 @@ import { motionPlan } from '../../../shared/graphics'
 import type { Prefs } from '../../../shared/model'
 
 const system = matchMedia('(prefers-reduced-motion: reduce)')
+const noLink = matchMedia('(forced-colors: active), (prefers-reduced-motion: reduce)')
+function watchLink(onChange: () => void) {
+  noLink.addEventListener('change', onChange)
+  return () => noLink.removeEventListener('change', onChange)
+}
+export function useLinkLimit() {
+  return useSyncExternalStore(watchLink, () => noLink.matches)
+}
 function subscribe(onChange: () => void) {
   system.addEventListener('change', onChange)
   return () => system.removeEventListener('change', onChange)

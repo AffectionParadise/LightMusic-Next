@@ -64,7 +64,8 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
         s={s}
         theme={theme}
         scene={visual ? 'visual' : 'player'}
-        bins={synced ? clock.bins : undefined}
+        bins={synced && !clock.buffering ? clock.bins : undefined}
+        binRate={clock.sampleRate}
       />
       <div className="desktop-stage-content" data-dim={dim}>
         {visual ? (

@@ -420,8 +420,24 @@ export const appearanceHelp = {
     'Choose how the source is rendered. Original preserves detail, while sampled colors and gradients emphasize the palette.'
   ],
   motion: [
-    '选择动态背景的运动方式。静态场景和减少动画模式会限制运动。',
-    'Choose how the background moves. Static scenes and reduced motion limit animation.'
+    '选择基础运动。音乐律动仅跟随音频，其他动态效果可叠加频谱联动。选择静止会关闭联动。',
+    'Audio follows the music alone. Other motion styles can also react to sound. Still turns the link off.'
+  ],
+  spectrumLink: [
+    '按场景使用当前播放的频谱，隐藏频谱条也能生效。静止时开启会切到音乐律动，关闭后恢复静止。暂停、静音片段或缺少数据时平滑回落。',
+    'Uses playback audio even when the spectrum is hidden. Enabling it on Still selects Audio. Turning it off restores Still. The effect settles during pauses, silence or missing data.'
+  ],
+  linkStyle: [
+    '柔光只改变边缘色光。律动只用低频带动轻微缩放和纹理流速。融合同时使用两者。需要稳定画面时选择柔光。',
+    'Glow changes only edge light. Pulse uses bass for a subtle zoom and texture speed. Blend combines both. Choose Glow to avoid extra movement.'
+  ],
+  linkAmount: [
+    '只调整声音带来的变化，不改变音量和频谱样式。设为零停止联动，保留原有基础运动。',
+    'Adjust how strongly sound affects the background. Zero stops the response without changing base motion, volume or spectrum style.'
+  ],
+  linkResponse: [
+    '舒缓适合阅读歌词，灵敏更快跟随鼓点。所有档位都限制变化速度，避免单次尖峰引发闪烁。',
+    'Gentle suits reading lyrics. Quick follows beats sooner. All modes limit sudden changes to soften isolated peaks.'
   ],
   adaptive: [
     '根据画面亮度调整文字与背景的对比度，需要同时启用全局可读性选项。',

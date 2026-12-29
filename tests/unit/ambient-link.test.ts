@@ -1,0 +1,237 @@
+import { expect, it, vi } from 'vitest'
+import { ambientBudget, ambientEnvelope } from '../../src/core/ambientMotion'
+import { readEnergy, silence } from '../../src/core/spectrumEnergy'
+import { attachSpectrum, shareSpectrum } from '../../src/renderer/src/audio/spectrumBus'
+import { ambientLink, clockEnergy } from '../../src/renderer/src/lib/ambientLink'
+import { commandSchema } from '../../src/main/commands'
+import {
+  light,
+  linkedPicture,
+  picture,
+  recipe,
+  scenePicture,
+  togglePictureLink
+} from '../../src/shared/appearance'
+
+const loud = { bass: 1, body: 1, air: 1 }
+const full = { ...light, linkAmount: 100 }
+
+it.each([44100, 48000, 96000, 192000])(
+  'maps physical bands independently of the display at %i Hz',
+  (rate) => {
+    const n = rate > 96000 ? 4096 : rate > 48000 ? 2048 : 1024
+    const bins = new Uint8Array(n)
+    const out = silence()
+    for (const [hz, name] of [
+      [100, 'bass'],
+      [880, 'body'],
+      [6000, 'air']
+    ] as const) {
+      bins.fill(0)
+      bins[Math.round((hz * 2 * n) / rate)] = 255
+      expect(readEnergy(out, bins, rate)).toBe(out)
+      expect(out[name]).toBeGreaterThan(0.1)
+      expect(out).toEqual({ ...silence(), [name]: out[name] })
+    }
+    expect(readEnergy(out, bins.fill(255), rate)).toEqual(loud)
+    bins.fill(12)
+    bins[0] = bins[n - 1] = 255
+    expect(readEnergy(out, bins, rate)).toEqual(silence())
+  }
+)
+
+it('clears a previous frame on invalid or missing measurements', () => {
+  const out = { ...loud }
+  for (const bins of [[], [1], [NaN, -1, 256, Infinity], new Uint8Array(17000).fill(255)]) {
+    expect(readEnergy(out, bins, 48000)).toEqual(silence())
+  }
+  expect(readEnergy(out, new Uint8Array(512).fill(255), NaN)).toEqual(silence())
+})
+
+it('limits short impulses and ignores time accumulated in the background', () => {
+  const slow = ambientEnvelope()
+  const quick = ambientEnvelope()
+  slow.advance(loud, 1 / 30, { ...full, linkResponse: 'smooth' })
+  quick.advance(loud, 1 / 30, { ...full, linkResponse: 'fast' })
+  expect(quick.bands.bass).toBeGreaterThan(slow.bands.bass)
+  expect(quick.bands.air).toBeLessThan(quick.bands.bass)
+  expect(quick.bands.bass).toBeLessThan(0.14)
+  quick.advance(loud, 30, full)
+  expect(quick.bands.bass).toBeLessThan(0.4)
+  quick.reset()
+  expect(quick.active).toBe(false)
+  expect(quick.bands).toEqual(silence())
+})
+
+it('keeps envelopes stable across refresh rates and releases to exact silence', () => {
+  function level(fps: number) {
+    const curve = ambientEnvelope()
+    for (let i = 0; i < fps; i++) curve.advance(loud, 1 / fps, full)
+    expect(curve.active).toBe(true)
+    const motion = curve.motion
+    for (let i = 0; i < fps * 4; i++) curve.advance(undefined, 1 / fps, full)
+    expect(curve.active).toBe(false)
+    expect(curve.motion).toBe(0)
+    return motion
+  }
+  expect(level(30)).toBeCloseTo(level(60), 2)
+  expect(level(12)).toBeCloseTo(level(60), 2)
+})
+
+it('separates gain and styles without jumping or moving on high notes', () => {
+  const curve = ambientEnvelope()
+  for (let i = 0; i < 45; i++) curve.advance(loud, 1 / 30, { ...full, linkStyle: 'glow' })
+  expect(curve.light).toBe(1)
+  expect(curve.motion).toBe(0)
+  const pulse = { ...full, linkStyle: 'pulse' } as const
+  curve.advance(loud, 1 / 30, pulse)
+  expect(curve.light).toBeGreaterThan(0.8)
+  for (let i = 0; i < 60; i++) curve.advance(loud, 1 / 30, pulse)
+  expect(curve.light).toBe(0)
+  expect(curve.motion).toBe(1)
+  for (let i = 0; i < 120; i++) curve.advance({ ...loud, bass: 0 }, 1 / 30, full)
+  expect(curve.motion).toBe(0)
+  for (let i = 0; i < 60; i++) curve.advance(loud, 1 / 30, { ...full, linkAmount: 0 })
+  expect(curve.light).toBe(0)
+  expect(curve.active).toBe(false)
+})
+
+it('backs off under sustained load, recovers with hysteresis and respects lower limits', () => {
+  const budget = ambientBudget(60, false)
+  expect(budget(0, 0)).toBe(1000 / 30)
+  expect(budget(70, 70)).toBe(1000 / 30)
+  expect(budget(140, 70)).toBe(1000 / 30)
+  expect(budget(210, 70)).toBe(1000 / 15)
+  expect(budget(2650, 67)).toBe(1000 / 15)
+  expect(budget(2720, 67)).toBe(1000 / 30)
+  expect(ambientBudget(60, true)(1000, 1000)).toBe(1000 / 12)
+  expect(ambientBudget(10, true)(0, 0)).toBe(100)
+})
+
+function audioGraph() {
+  const measure = vi.fn((bins: Uint8Array) => bins.fill(255))
+  const context = {
+    state: 'running',
+    sampleRate: 48000,
+    createAnalyser: vi.fn(() => ({ frequencyBinCount: 1024, getByteFrequencyData: measure }))
+  }
+  const source = { context, connect: vi.fn(), disconnect: vi.fn() }
+  return { source, context, measure, graph: source as unknown as AnalyserNode }
+}
+
+it('shares one read per frame with the bars and releases only the last consumer', () => {
+  const { graph, measure, source, context } = audioGraph()
+  const remove = attachSpectrum(graph, (t) => t === 1)
+  const bars = shareSpectrum(1)!
+  const preview = shareSpectrum(1)!
+  try {
+    expect(source.connect).toHaveBeenCalledTimes(1)
+    expect(bars.read(1)?.[4]).toBe(255)
+    expect(preview.energy(1)).toEqual(loud)
+    expect(measure).toHaveBeenCalledTimes(1)
+    bars.close()
+    bars.close()
+    expect(bars.read(2)).toBeUndefined()
+    expect(source.disconnect).not.toHaveBeenCalled()
+    expect(preview.energy(2)).toEqual(loud)
+    expect(measure).toHaveBeenCalledTimes(2)
+    context.state = 'suspended'
+    expect(preview.energy(3)).toBeUndefined()
+  } finally {
+    bars.close()
+    preview.close()
+    remove()
+  }
+  expect(source.disconnect).toHaveBeenCalledTimes(1)
+})
+
+it('discards stale graphs and sessions even within the same animation frame', () => {
+  const { graph } = audioGraph()
+  const remove = attachSpectrum(graph, (t) => t === 1)
+  const old = shareSpectrum(1)!
+  expect(old.energy(10)).toEqual(loud)
+  const detach = attachSpectrum(graph, (t) => t === 2)
+  const late = shareSpectrum(1)!
+  const fresh = shareSpectrum(2)!
+  try {
+    remove()
+    expect(old.energy(10)).toBeUndefined()
+    expect(late.energy(10)).toBeUndefined()
+    old.close()
+    expect(fresh.energy(10)).toEqual(loud)
+  } finally {
+    detach()
+    old.close()
+    late.close()
+    fresh.close()
+  }
+  expect(shareSpectrum(2)).toBeUndefined()
+})
+
+it('uses fresh clock bins during device failure, with no retry storm or stale hold', () => {
+  const { context, graph } = audioGraph()
+  context.createAnalyser.mockImplementation(() => {
+    throw new Error('closed')
+  })
+  const remove = attachSpectrum(graph, () => true)
+  const link = ambientLink(1, 60, false)
+  const clock = clockEnergy()
+  try {
+    clock.update(Array(512).fill(255), 48000, 10)
+    link.sample(20, 0.03, true, full, clock)
+    expect(link.envelope.active).toBe(true)
+    expect(shareSpectrum(1)).toBeUndefined()
+    expect(context.createAnalyser).toHaveBeenCalledTimes(1)
+    expect(clock.sample(359)).toEqual(loud)
+    expect(clock.sample(360)).toBeUndefined()
+    clock.update(undefined, 48000, 361)
+    expect(clock.sample(361)).toBeUndefined()
+    for (let i = 0; i < 60; i++) link.sample(400 + i * 70, 0.07, false, full, clock)
+    expect(link.envelope.active).toBe(false)
+  } finally {
+    link.reset()
+    remove()
+  }
+})
+
+it('keeps legacy rhythm, independent scenes, resets and static mode consistent', () => {
+  const old = { ...picture, motion: 'audio' } as const
+  const state = { prefs: picture, scenes: { home: old, player: light } }
+  expect(scenePicture(state, 'visual')).toMatchObject({
+    linkStyle: 'blend',
+    linkResponse: 'balanced',
+    linkAmount: 55
+  })
+  expect(linkedPicture(scenePicture(state, 'visual'))).toBe(true)
+  expect(linkedPicture(scenePicture(state, 'player'))).toBe(false)
+  const enabled = { ...light, ...togglePictureLink(light, true) }
+  expect(linkedPicture(enabled)).toBe(true)
+  expect({ ...enabled, ...togglePictureLink(enabled, false) }).toEqual(light)
+  expect(linkedPicture({ ...picture, spectrumLink: true })).toBe(false)
+  expect(togglePictureLink(picture, true).motion).toBe('audio')
+  expect(togglePictureLink(old, false).motion).toBe('still')
+  expect(linkedPicture(recipe(enabled, 2))).toBe(false)
+  expect(linkedPicture(recipe(enabled, 5))).toBe(true)
+})
+
+it('validates scene tuning on IPC and still accepts old pictures', () => {
+  const saved = { ...light, linkStyle: undefined, linkAmount: NaN, linkResponse: undefined }
+  expect(scenePicture({ prefs: picture, scenes: { home: saved } }, 'player')).toMatchObject({
+    linkStyle: 'blend',
+    linkAmount: 55,
+    linkResponse: 'balanced'
+  })
+  const valid = (value: unknown) =>
+    commandSchema.safeParse({ type: 'picture', key: 'player', value }).success
+  expect(valid(picture)).toBe(true)
+  expect(valid({ ...full, spectrumLink: true, linkStyle: 'glow', linkResponse: 'fast' })).toBe(true)
+  for (const bad of [
+    { spectrumLink: 1 },
+    { linkStyle: 'unknown' },
+    { linkResponse: false },
+    { linkAmount: -1 },
+    { linkAmount: 101 },
+    { linkAmount: NaN }
+  ])
+    expect(valid({ ...full, ...bad })).toBe(false)
+})

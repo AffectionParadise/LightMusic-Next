@@ -32,6 +32,8 @@ export const textureNames = [
   '黑胶'
 ]
 export const motionNames = ['静止', '缓慢旋转', '呼吸缩放', '平缓漂移', '流动', '音乐律动', '鼠标视差']
+export const linkStyles = ['glow', 'pulse', 'blend'] as const
+export const linkResponses = ['smooth', 'balanced', 'fast'] as const
 export const advanced = {
   texture: 'original' as (typeof textures)[number],
   color: '#304766',
@@ -43,6 +45,10 @@ export const advanced = {
   zoom: 100,
   speed: 100,
   strength: 65,
+  spectrumLink: false,
+  linkStyle: 'blend' as (typeof linkStyles)[number],
+  linkResponse: 'balanced' as (typeof linkResponses)[number],
+  linkAmount: 55,
   fade: 800,
   fps: 24
 }
@@ -56,6 +62,17 @@ export type Picture = {
   saturation: number
   brightness: number
 } & Partial<typeof advanced>
+
+// 旧版音乐律动自带联动。其他运动可叠加，明确选择静止时不采样。
+export function linkedPicture(p: Picture) {
+  return p.motion === 'audio' || (p.motion !== 'still' && p.spectrumLink === true)
+}
+
+export function togglePictureLink(p: Picture, enabled: boolean): Partial<Picture> {
+  if (enabled && p.motion === 'still') return { motion: 'audio', spectrumLink: false }
+  if (!enabled && p.motion === 'audio') return { motion: 'still', spectrumLink: false }
+  return { spectrumLink: enabled }
+}
 export const picture: Picture = {
   source: 'theme',
   blur: 14,
@@ -126,5 +143,13 @@ export function scenePicture(
   key: Scene
 ) {
   const saved = state.scenes[key] ?? state.scenes.home
-  return saved ? { ...advanced, ...saved } : { ...light, blur: state.prefs.blur, shade: state.prefs.shade }
+  if (!saved) return { ...light, blur: state.prefs.blur, shade: state.prefs.shade }
+  // 导入的个人预设可能早于联动字段，或包含其他版本已经移除的档位。
+  const style = { ...advanced, ...saved }
+  style.spectrumLink = style.spectrumLink === true
+  if (!linkStyles.includes(style.linkStyle)) style.linkStyle = advanced.linkStyle
+  if (!linkResponses.includes(style.linkResponse)) style.linkResponse = advanced.linkResponse
+  if (!Number.isFinite(style.linkAmount) || style.linkAmount < 0 || style.linkAmount > 100)
+    style.linkAmount = advanced.linkAmount
+  return style
 }

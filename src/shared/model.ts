@@ -370,7 +370,7 @@ export const empty = (): State => ({
   sourceMemory: {},
   searches: []
 })
-export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number; live?: boolean; buffering?: boolean }
+export type Clock = { session: number; time: number; duration: number; bins: number[]; sampleRate?: number; peak: number; live?: boolean; buffering?: boolean }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxCommand =
   | { type: 'lxSelect' | 'lxDelete' | 'lxVerify'; id: string }

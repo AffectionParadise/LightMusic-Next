@@ -132,6 +132,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       live: live || liveStream(media),
       buffering: engine.waiting || media.readyState < 2,
       bins,
+      sampleRate: ctx.sampleRate,
       peak
     }
     notify(c)

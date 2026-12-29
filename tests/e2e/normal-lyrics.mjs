@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { spectrumTrack } from './spectrum-ui.mjs'
 
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-regular-'))
 const data = join(profile.path, 'profile')
@@ -218,6 +219,9 @@ async function player() {
   const wav = join(profile.path, '普通歌词测试.wav')
   const rate = 16000
   const pcm = Buffer.alloc(rate * 2 * 36)
+  // 开头保留静音区，后段提供低频脉冲。音乐律动应当只在有信号时推进纹理。
+  spectrumTrack(pcm, rate)
+  pcm.fill(0, 0, rate * 2 * 6)
   const header = Buffer.alloc(44)
   header.write('RIFF')
   header.writeUInt32LE(pcm.length + 36, 4)
@@ -308,6 +312,10 @@ async function player() {
 }
 
 async function checkPlayerBackground() {
+  const seek = time => w.evaluate(async time => {
+    const { session } = await window.light.initial()
+    await window.light.send({ type: 'seek', session, time })
+  }, time)
   const change = (texture, color, motion = 'flow') => w.evaluate(value => window.light.send({
     type: 'picture', key: 'player', value
   }), { texture, color, motion, source: 'solid', blur: 14, shade: 18, hue: 0, brightness: 100,
@@ -362,9 +370,21 @@ async function checkPlayerBackground() {
     for (const [texture, color, motion] of [
       ['fluid', '#305070', 'tide'], ['fbm', '#704030', 'flow'], ['cloud', '#407030', 'audio']
     ]) {
+      if (motion === 'audio') {
+        await seek(0.5)
+        await w.waitForFunction(async () => {
+          const { time } = await window.light.initial()
+          return time > 0.8 && time < 4
+        })
+      }
       await change(texture, color, motion)
       await shown(color)
       const n = await w.evaluate(() => window.framesProbe.replies)
+      if (motion === 'audio') {
+        await w.waitForTimeout(350)
+        assert.equal(await w.evaluate(() => window.framesProbe.replies), n, '静音区不应重复计算纹理')
+        await seek(9)
+      }
       await w.waitForFunction(before => window.framesProbe.replies >= before + 3, n)
       assert.equal(await w.evaluate(() => window.framesProbe.live), 1)
     }

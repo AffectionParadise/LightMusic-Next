@@ -2,7 +2,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef } from 'react'
 import { envelope, filters, levels, nextFrame, spectrumId } from '../../../../core/spectrum'
 import type { Prefs } from '../../../../shared/model'
-import { connectSpectrum } from '../../audio/spectrumBus'
+import { shareSpectrum } from '../../audio/spectrumBus'
 import { spectrumPainter } from './spectrumPaint'
 
 type Props = {
@@ -48,7 +48,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
   useEffect(() => {
     const el = ref.current!
     if (!el || suspended) return
-    let source: ReturnType<typeof connectSpectrum>
+    let source: ReturnType<typeof shareSpectrum>
     let paint: ReturnType<typeof spectrumPainter>
     let bands: ReturnType<typeof filters>
     let motion: ReturnType<typeof envelope>
@@ -94,9 +94,10 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       due = nextFrame(now, due, fps)
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       last = now
-      if (playing && !source) {
-        source = connectSpectrum(session)
-        dirty = true
+      if (playing && !source?.current()) {
+        release()
+        source = shareSpectrum(session)
+        if (source) dirty = true
       } else if (!playing && source) release()
 
       if (dirty || ratio !== devicePixelRatio) {
@@ -122,7 +123,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
         dirty = false
       }
       const demo = preview && !playing
-      const bins = source?.read()
+      const bins = source?.read(now)
       if (bins) {
         levels(bands, bins, count, target, scratch)
         // 保留低频峰值，略微平滑孤立频点并抬升微弱高频。

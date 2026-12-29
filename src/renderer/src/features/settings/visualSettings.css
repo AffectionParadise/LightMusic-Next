@@ -69,6 +69,10 @@
   isolation: isolate;
   overflow: hidden;
 }
+/* 回顶按钮会经过联动开关和数值输入。按当前滚动区的实测尺寸为背景面板整列留位。 */
+:is(.pref-page, .background .body)[data-return-space] .pref-card:has(> .picture-preview) {
+  padding-inline-end: var(--return-space);
+}
 .picture-preview {
   isolation: isolate;
   position: sticky;
@@ -80,8 +84,87 @@
   padding: 16px 18px;
   margin: 12px 0;
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) min(44%, 180px);
+  align-items: center;
+  gap: 12px;
   box-shadow: inset 0 0 0 1px var(--line);
+}
+.picture-caption {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.picture-bands {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--base) 66%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  font-size: 12px;
+}
+.picture-bands div {
+  display: grid;
+  grid-template-columns: 2.7em minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+}
+.picture-bands b {
+  font-weight: 500;
+}
+.picture-bands div::after,
+.picture-bands i {
+  grid-area: 1 / 2;
+  block-size: 4px;
+  border-radius: var(--panel-radius);
+}
+.picture-bands div::after {
+  content: '';
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+}
+.picture-bands i {
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.picture-link {
+  margin-block: 6px;
+  padding: 4px 12px;
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--base) 25%, transparent);
+}
+.picture-link-controls {
+  padding-block: 4px;
+  border-block-start: 1px solid var(--line);
+}
+.picture-link-controls > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 2px 0 8px;
+}
+@media (min-height: 611px) and (min-width: 561px) {
+  .picture-link :is(.picture-link-controls, [data-pref], button, input) {
+    scroll-margin-block-start: 9rem;
+  }
+}
+@media (max-width: 560px) {
+  .picture-preview {
+    gap: 6px;
+    padding: 12px;
+  }
+  .picture-bands {
+    padding: 8px;
+  }
+  .picture-link {
+    padding-inline: 8px;
+  }
+}
+@media (forced-colors: active) {
+  .picture-bands div::after {
+    border: 1px solid CanvasText;
+  }
 }
 .picture-preview span {
   font-size: 12px;
