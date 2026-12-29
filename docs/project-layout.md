@@ -57,6 +57,17 @@
 | [设置](../src/renderer/src/features/settings/Options.tsx)和[账号](../src/renderer/src/features/accounts/AccountPage.tsx) | 按同一组偏好的读取、保存、恢复和回显组织页面。涉及多个窗口或账号时保留单一状态来源。设置说明表与控件编排分开复核 | 对照[设置测试](../tests/e2e/settings-defaults.mjs)，使用操作名称与作用范围共同定位同名按钮 |
 | [界面控件](../src/renderer/src/ui/Controls.tsx)、[全局样式](../src/renderer/src/style.css)与[音频处理](../src/renderer/src/audio/signal.js) | [图标分组](../src/renderer/src/ui/icons/)静态导出资源，主题按样式入口的顺序生效。[音频线程](../src/renderer/src/audio/worklet/)由构建工具合为独立资源 | 复查图标映射、界面尺寸、音频工作线程加载和实际输出，避免在逐帧路径增加分配 |
 
+### 本轮大文件拆分入口
+
+| 功能 | 入口与边界 | 复查重点 |
+| --- | --- | --- |
+| 应用外壳 | [App.tsx](../src/renderer/src/App.tsx)负责装配，[AppHeader](../src/renderer/src/features/shell/AppHeader.tsx)负责标题栏 | 标题栏只接收共享契约和回调，页面状态不反向进入主进程 |
+| 播放历史 | [HistoryPage](../src/renderer/src/features/history/HistoryPage.tsx)组合，[historyView](../src/core/historyView.ts)计算范围，[useHistoryActions](../src/renderer/src/features/history/useHistoryActions.ts)执行动作 | 日期范围、选区、报告和渲染分别验证，乱序回包不能改写当前视图 |
+| 命令面板 | [extendedCommands](../src/renderer/src/features/commands/extendedCommands.ts)注册命令，[PaletteTools](../src/renderer/src/features/commands/PaletteTools.tsx)与[SearchTypes](../src/renderer/src/features/catalogue/SearchTypes.tsx)提供参数和分类 | 空列表、无待播条目和筛选编辑共用可见行资格 |
+| 曲库与账号 | [Library](../src/renderer/src/features/library/Library.tsx)编排，[libraryRoute](../src/renderer/src/features/library/libraryRoute.ts)与[useLibraryCommands](../src/renderer/src/features/library/useLibraryCommands.ts)管理入口 | 本地筛选、选区、账号任务和下一首播放通过显式参数同步 |
+| 窗口管理 | [playerWindows](../src/main/windows/playerWindows.ts)协调，[playerDocument](../src/main/windows/playerDocument.ts)、[playerWindowFrames](../src/main/windows/playerWindowFrames.ts)和[playerSwitch](../src/main/windows/playerSwitch.ts)分担生命周期 | 实例替换、迟到首帧、关闭和重建都要核对角色与连接实例 |
+| 音源切换 | [renditions](../src/main/playback/renditions.ts)保留公开入口，[renditionPicker](../src/main/playback/renditionPicker.ts)、[preparedRendition](../src/main/playback/preparedRendition.ts)和[renditionWarmup](../src/main/playback/renditionWarmup.ts)分别处理候选、接管与预热 | 切歌、重开、换质量和高并发下迟到回调必须释放旧任务 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

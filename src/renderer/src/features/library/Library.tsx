@@ -1,5 +1,6 @@
 import { useGuideTarget } from './useGuideTarget'
 import { useFavoriteFocus } from './useFavoriteFocus'
+import { libraryRoute } from './libraryRoute'
 import { useLibraryCommands } from './useLibraryCommands'
 import { PlaylistActions, usePlaylistSources } from './PlaylistActions'
 import type { LibraryControls, ListControls } from '../../ui/listControls'
@@ -7,54 +8,49 @@ import { useListViewport } from '../../ui/useBrowsePosition'
 import { favoritePages } from '../../../../core/libraryPage'
 import { launchPage, listMemoryKey } from '../../../../core/browseMemory'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
-import { BusyIcon } from '../../ui/BusyIcon'
 import { useMusic } from './useMusic'
 import { SmartPanel } from './SmartPanel'
 import { MusicCarePanel } from './MusicCarePanel'
 import { MusicNavigation, MusicGrid } from './MusicBrowse'
-import { LocalMatches, type Origin } from './LocalMatches'
-import { MusicChips, MusicPanels, MusicSummary } from './MusicTools'
-import { compositionKey } from '../../../../shared/keys'
-import { FieldClear, FilterInput } from '../../ui/Inputs'
-import { ResultBack } from '../catalogue/LookupSummary'
+import { LocalMatches, useMatchNavigation } from './LocalMatches'
+import { MusicChips, MusicPanels } from './MusicTools'
 import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
 import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { useReportExit } from '../annual/annualMotion'
-import { ChevronRight, Search, Disc3 } from 'lucide-react'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, type Ref } from 'react'
-import { DownloadList, DownloadActions } from './DownloadList'
+import { DownloadList } from './DownloadList'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
 import { Layer } from '../../ui/Popups'
-import { useItemMenu } from '../../ui/useItemMenu'
-import type { VisitCredit } from '../../../../shared/trackCredits'
-import { active, entityKey, type Track } from '../../../../shared/model'
+import { entityKey, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
-import { AccountNavigation, useAccountNavigation } from '../accounts/AccountNavigation'
+import { AccountNavigation } from '../accounts/AccountNavigation'
 import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { SearchPanel, type CatalogueRequest } from '../catalogue/SearchPanel'
 import { Comments } from '../comments/Comments'
 import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
-import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../lib/appContract'
-import { QueueBoard, type QueueContext } from '../player/Queue'
-import { StartCard, TrackHint } from './QuickStart'
+import { QueueBoard } from '../player/Queue'
+import { TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { FavoriteTabs, FavoriteTools, FavoriteResults, FavoriteEmpty, useFavorites } from './Favorites'
-import { trackKey } from '../../../../core/favorites'
 import { useLibrarySearch } from './useLibrarySearch'
 import { useLibraryRows } from './useLibraryRows'
 import { LibrarySidebar, libraryNavigation } from './LibrarySidebar'
 import { LibraryTrackList } from './LibraryTrackList'
 import { LibraryTrackMenu } from './LibraryTrackMenu'
+import { LibraryHeading } from './LibraryHeading'
+import { LibraryEmpty } from './LibraryEmpty'
 import { LibraryToolbar } from './LibraryToolbar'
 import { usePlaylistOrder } from './usePlaylistOrder'
+import { useLibraryOverlay } from './useLibraryOverlay'
+import { useLibraryDestinations, type LibraryRequest } from './useLibraryDestinations'
 
-export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
+export type { LibraryRequest }
 
 export function Library({
   s,
@@ -78,12 +74,10 @@ export function Library({
   pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
-  const headingMenu = useItemMenu()
   const [start] = useState(() => launchPage(s))
   const [section,rememberSection]=useState(start?.section)
   const fixedStart = useRef(!s.prefs.rememberLibraryPage && !!s.prefs.fixedPage)
   const [editing, edit] = useState<Track[]>([])
-  const [creditView, showCredit] = useState<CatalogueRequest & { accountVisit?: number }>()
   const [comments, setComments] = useState<Track>()
   const memory = useRef<HistoryMemory>({ filter: defaultHistory(), top: 0 })
   const reportPage = useRef<ReportBookmark>({})
@@ -96,32 +90,25 @@ export function Library({
   const { scroll, bind: bindList } = viewport
   const lookup = useLibrarySearch({
     s, send, en, page, start, input, scroll, filter, find,
-    resetSelection: () => { choose([]); context(null) },
+    resetSelection,
     beginSearch: () => { if (guiding && guide.active) guide.beginSearch() }
   })
   const {
-    catalogue, setCatalogue, kind, source, returnTo, search, query, changeKind,
+    catalogue, setCatalogue, kind, returnTo,
     report, condensed, condense, retrying, backToSearch
   } = lookup
-  const personal = useAccountNavigation(() => {
-    showCredit(undefined)
-    context(null)
-  })
-  const account = personal.current
-  const creditPage = creditView?.accountVisit && (!account || creditView.accountVisit !== personal.route?.visitId)
-    ? undefined : creditView
-  useLayoutEffect(() => {
-    if (creditView?.accountVisit && !creditPage) showCredit(undefined)
-  }, [creditPage, creditView])
-  const covered = !!creditPage || !!account
+  const { personal, account, covered, creditPage, visitCredit, closeCredit, visitAccountCredit } =
+    useLibraryOverlay(creditRequest, () => context(null))
   const [initialFavorite] = useState(() => start.page === 'liked' || s.navigation
     ? start.page === 'liked' ? start.favorite : choice('tab', 'favorites.tab', favoritePages, s.navigation!.favorite)
     : favoritePages.find((id) => id === recall('tab', 'favorites.tab')))
-  const fav=useFavorites(s,page==='liked',initialFavorite,filter,find,()=>{choose([]);context(null)})
+  const fav=useFavorites(s,page==='liked',initialFavorite,filter,find,resetSelection)
   const favoriteTab=fav.tab
   useRecord('tab', 'favorites.tab', favoriteTab, page === 'liked' && !filter)
   useRecord('text', listMemoryKey(page), filter, page === 'liked' || s.lists.some((l) => l.id === page))
-  const discovering = page === 'discover' || page.startsWith('discover:')
+  const saved = fav.on && (fav.mixed || favoriteTab !== 'song')
+  const route = libraryRoute(page, kind, { hasCatalogue: !!catalogue, covered, saved })
+  const { local, queue, online, download, discovering, showingDetail, catalogSearch, guidePage } = route
   const selectedPage = page === 'search' && kind === 'user' && s.prefs.userTabEnabled ? 'find-user' : page
   useEffect(() => {
     if (s.prefs.rememberLibraryPage)
@@ -137,161 +124,64 @@ export function Library({
   const sidebar = useRef<HTMLElement>(null)
   const cn = (a: string, b: string) => (en ? b : a)
   const nav = libraryNavigation(s, en)
-  const tabs = s.prefs
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
   const sourceFilter = usePlaylistSources(list, s, en)
   const { laterSource, sourceName } = sourceFilter
   const listHeading = laterSource ? title + ' · ' + sourceName(laterSource) : title
   const queueApi=useRef<ListControls>(null)
-  const queue = page === 'queue',
-    online = page === 'search',
-    catalogSearch = online && kind !== 'music',
-    showingDetail = online && !!catalogue,
-    download = page === 'downloads',
-    p = s.prefs
+  const p = s.prefs
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
 
-  const saved = fav.on && (fav.mixed || favoriteTab !== 'song')
   const navigate = (id: string) => leaveReport(id, () => openLibraryPage(id))
-  function openLibraryPage(id: string) {
-    if (id === 'find-user') {
-      change('search')
-      changeKind('user')
-      requestAnimationFrame(() => input.current?.focus())
-    } else {
-      // 跨页保留用户搜索分类，离开再返回时仍区分侧栏的两个入口。
-      if (id === 'search' && kind === 'user' && s.prefs.userTabEnabled) changeKind('music')
-      change(id)
-    }
-  }
+  const { openLibraryPage, visitFavorite, cancelFocus } = useLibraryDestinations({
+    page, pageRequest, change, covered, personal, accountNotice, s, en, lookup, fav, guide,
+    find, scroll, input, sidebar
+  })
   function playlistActions(nested = false) {
     return (
       <PlaylistActions s={s} en={en} send={send} list={list} title={title} rows={rows}
         filter={sourceFilter} nested={nested} onSource={key => {
           sourceFilter.setLaterView(key)
-          choose([])
-          context(null)
+          resetSelection()
           anchor.current = 0
           scroll.current?.scrollTo(0, 0)
         }} />
     )
   }
-  const [origin,setOrigin] = useState<Origin>()
-  const [returned,setReturned] = useState<Origin>()
   function change(id: string, linked = false) {
-    setOrigin(undefined)
-    setReturned(undefined)
+    cancelFocus()
+    clearMatch()
     // 再次选择当前曲库不清空筛选或选区。
     personal.close()
-    if (id === 'local' && page === id && !linked && !catalogue && !creditPage) return
+    if (id === 'local' && page === id && !linked && !creditPage) return
     if (id !== page) {
       setReportFromHistory(page === 'history' && id === 'annual' && (!linked || !!beforeReport.current))
       if (id === 'annual' && !linked) {
         reportPage.current = {}
         beforeReport.current = page === 'history' ? memory.current : undefined
       }
-    }
-    showCredit(undefined)
-    if (id==='liked')fav.entry()
-    if (page !== id && kind === 'music') {
-      returnTo.current = null
-      setCatalogue(undefined)
-    }
-    if(id!==page) {
+      if (kind === 'music') {
+        returnTo.current = null
+        setCatalogue(undefined)
+      }
       fixedStart.current = false
       rememberSection(undefined)
     }
+    closeCredit()
+    if (id === 'liked') fav.entry()
     go(id)
-    choose([])
+    resetSelection()
     find(id === page ? '' : recall('text', listMemoryKey(id)) ?? '')
-    context(null)
     if (id === page) scroll.current?.scrollTo(0, 0)
   }
-  // 列表筛选与在线搜索共用引用，旧输入框可能尚未卸载。先提交目标再聚焦。
-  const lastRequest = useRef(pageRequest)
-  useLayoutEffect(() => {
-    if (!pageRequest || lastRequest.current === pageRequest) return
-    if (pageRequest.page === 'account') {
-      lastRequest.current = pageRequest
-      const target = personal.navigation.accounts.find(a => a.source === pageRequest.source && String(a.revision) === pageRequest.query)
-      if (target) {
-        const preview = pageRequest.kind === 'sync' && target.sync
-        personal.navigation.visit(target, preview ? 1 : 0, preview ? 'likes' : undefined, preview)
-      } else accountNotice(cn('账号已变化，请重新选择', 'Account changed. Select it again.'), true)
-      return
-    }
-    personal.close()
-    lastRequest.current = pageRequest
-    const destination = pageRequest.page
-    if (!pageRequest.guide || destination !== page) change(destination)
-    if (destination==='liked'&&(pageRequest.guide||pageRequest.favoriteKey)) {
-      find('')
-      const id=pageRequest.guide&&(guide.task.target||active(s)?.id)
-      fav.entry(pageRequest.favoriteKey||(id?trackKey(id):undefined),pageRequest.guide)
-      return
-    }
-    if (destination === 'local' && pageRequest.query) find(pageRequest.query)
-    if (destination === 'queue' || (pageRequest.guide && guide.task.target && destination !== 'search')) return
-    if (destination === 'search') lookup.startQuery(pageRequest.kind || 'music', pageRequest.source, pageRequest.query)
-    const frame = requestAnimationFrame(() => {
-      const target = destination === 'search' ? input.current : scroll.current?.querySelector<HTMLElement>('[data-row]')
-      const nav = sidebar.current?.querySelector<HTMLElement>('[aria-current="page"]')
-      const focus = target ?? nav
-      focus?.focus()
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [pageRequest])
-  // 播放器链接有独立导航栈，查看演职信息时保留底层列表、查询、筛选及滚动位置。
-  const creditSequence = useRef(0)
-  const visitCredit: VisitCredit = target => showCredit({ ...target, id: ++creditSequence.current })
-  useLayoutEffect(() => {
-    if (creditRequest) showCredit({ ...creditRequest, id: ++creditSequence.current, fromPlayer: true })
-  }, [creditRequest])
   const defaultOrder = usePlaylistOrder(list && page !== 'liked' ? listMemoryKey(page) : '', p, set)
-  const local = page==='local'
   const music = useMusic(s,local,filter,liked)
   const content = useRef<HTMLElement>(null)
   const leaveReport = useReportExit(content, page === 'annual' && !covered)
-  const inResult = origin && (origin.kind === 'playlist' ? page === origin.key
-    : local && music.view === 'albums' && music.current?.key === origin.key)
-  function openMatch(hit: Origin) {
-    if (hit.kind === 'playlist') change(hit.key)
-    else {
-      music.switchView('albums')
-      music.pick(hit.key)
-    }
-    setReturned(undefined)
-    setOrigin(hit)
-    find('')
-    choose([])
-    context(null)
-    scroll.current?.scrollTo(0,0)
-  }
-  function returnToMatches() {
-    if (!inResult || !origin) return
-    if (!local) change('local')
-    music.switchView('songs')
-    music.pick(undefined)
-    setOrigin(undefined)
-    setReturned(origin)
-    find(origin.query)
-    choose([])
-    context(null)
-  }
-  useLayoutEffect(()=>{
-    if (!inResult) {
-      if(origin)setOrigin(undefined)
-      return
-    }
-    content.current?.querySelector<HTMLButtonElement>('.music-release .btn,.heading > .result-back')?.focus()
-  },[origin,inResult])
-  useLayoutEffect(()=>{
-    if (!returned) return
-    const target = content.current?.querySelector<HTMLButtonElement>('[data-local-match="'+returned.kind+'"]')
-    ;(target ?? input.current)?.focus()
-    setReturned(undefined)
-  },[returned])
+  const { inResult, openMatch, returnToMatches, returned, clearMatch } = useMatchNavigation({
+    page, music, change, find, input, content, resetSelection, resetList
+  })
   // 不同路由共用外层分区，仅内层列表恢复已保存的行。
   useLayoutEffect(() => {
     content.current?.scrollTo(0, 0)
@@ -306,8 +196,6 @@ export function Library({
   usePaneMotion(content, creditPage?.id ?? account?.source ?? selectedPage, skipPageFade)
   const task = guide.task
   const [guideRow, setGuideRow] = useState<HTMLDivElement | null>(null)
-  const isolated = covered || discovering || page === 'annual' || page === 'history'
-  const guidePage = isolated || catalogue || catalogSearch || saved || download ? '' : page
   useLayoutEffect(() => guide.setLibraryPage(guidePage), [guidePage, guide.setLibraryPage])
   const guiding = guidedStart && guide.visibleTask && task.page === guidePage
   const rows = useLibraryRows({
@@ -326,22 +214,26 @@ export function Library({
     // 已隐藏的导航项仍可从播放历史打开。
     if (!title && page !== 'annual') change('local')
   }, [title, page])
+  function resetSelection() {
+    choose([])
+    context(null)
+  }
+  function resetList() {
+    resetSelection()
+    scroll.current?.scrollTo(0, 0)
+  }
+  function applyFilter(text: string) {
+    if (fav.on) return fav.search(text)
+    find(text)
+    resetList()
+  }
   const canClearFavorites = useLibraryCommands({
-    controls, queueApi, input, scroll, rows, lookup, fav, send, list, title, page,
-    isolated, guidePage, browsing: music.browsing, inResult: !!inResult, returnToMatches, filter, find
+    controls, queueApi, input, rows, lookup, fav, send, list, title, route,
+    browsing: music.browsing, inResult: !!inResult, returnToMatches, filter, applyFilter
   })
   const songList = !!list && !saved
   const favProps={s,en,send,view:fav}
-  const visitFavorite=(destination:string,mode?:string,term?:string)=>{
-    if(destination==='search'&&mode==='rank'&&!term){change('discover:rank');return}
-    change(destination)
-    if(destination!=='search')return
-    const key=mode||'music'
-    changeKind(key)
-    if(term){query(term);void search(term,1,source,key)}
-    requestAnimationFrame(()=>input.current?.focus())
-  }
-  const musicProps = {s,en,open,set,send,music,search:find,query:filter,reset:()=>{choose([]);context(null);scroll.current?.scrollTo(0,0)}}
+  const musicProps = {s,en,open,set,send,music,search:find,query:filter,reset:resetList}
   const add = (
     <>
       <button className="pill primary" onClick={() => send({ type: 'files', list: page })}>
@@ -376,7 +268,7 @@ export function Library({
             playingPage={playingPage}
             request={creditPage}
             entryMotion={account || (fav.on && fav.mixed) ? covers : undefined}
-            back={() => showCredit(undefined)}
+            back={closeCredit}
           />
         </section>
       )}
@@ -385,8 +277,12 @@ export function Library({
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
 
             covered={!!creditPage} covers={covers} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
-            discover={target => showCredit({...target,id:++creditSequence.current,accountVisit:personal.route?.visitId})}
+            discover={visitAccountCredit}
             send={send}
+            jobs={s.jobs}
+            lists={s.lists}
+            open={open}
+            queueNext={s.prefs.queuePlacement === 'insert'}
             isResourceFavorite={key => s.favorites.some(item => entityKey(item) === key)}
             toggleResourceFavorite={key => send({ type: 'favorite', key })}
             initial={personal.route} changeSection={personal.changeSection} back={personal.back} notice={accountNotice} />
@@ -432,7 +328,7 @@ export function Library({
             library={() => navigate('local')}
             bookmark={reportPage.current}
             back={
-              reportFromHistory || !tabs.annualTabEnabled
+              reportFromHistory || !p.annualTabEnabled
                 ? () => leaveReport('history', () => {
                     if (beforeReport.current) memory.current = beforeReport.current
                     change('history')
@@ -508,69 +404,10 @@ export function Library({
         ) : (
           <>
             {!online && (
-              <div className="row heading" {...(canEditList && headingMenu.bind(page))}>
-                {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), () => playlistActions(), 'library-actions')}
-                {inResult && !local && <ResultBack en={en} back={returnToMatches}/>}
-                {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? listHeading : undefined}>{listHeading}</h1>}
-                {!local && <span className="count">
-                  {page === 'liked'
-                    ? fav.all.length + cn(' 项',' items')
-                    : download
-                      ? s.jobs.length
-                      : tracks.length}
-                </span>}
-                <div className="grow" />
-                {list && page !== 'local' && page !== 'liked' && (
-                  <Btn title={cn('管理歌单', 'Edit playlist')} click={() => open('rename:' + page)}>
-                    <Icon name="managePlaylist" />
-                  </Btn>
-                )}
-                {local && !music.source.rows.length && <Btn title={cn('选择扫描条件','Import options')} click={()=>music.show('import')}><Icon name="scanOptions" /></Btn>}
-                {local && <Btn title={cn('曲库维护','Library care')} click={()=>music.show('care')}><Icon name="libraryCare" /></Btn>}
-                {local && (
-                  <Btn title={cn('本地曲库设置', 'Local library settings')} click={() => open('settings:local')}>
-                    <Icon name="librarySettings" />
-                  </Btn>
-                )}
-                {download ? (
-                  <DownloadActions s={s} en={en} send={send} />
-                ) : (
-                  <div className="filter">
-                    <Icon name="search" />
-                    <FilterInput
-                      ref={input}
-                      placeholder={
-                        fav.on?cn('搜索全部收藏','Search all favorites'):cn('搜索列表','Filter tracks')
-                      }
-                      value={filter}
-                      aria-label={fav.on?cn('搜索全部收藏','Search all favorites'):local?cn('搜索本地音乐','Search local music'):undefined}
-                      onValue={(text) => {
-                        if(fav.on)return fav.search(text)
-                        choose([])
-                        find(text)
-                        if(local)scroll.current?.scrollTo(0,0)
-                      }}
-                      onKeyDown={(e) => {
-                        if (canClearFavorites && e.key === 'Escape' && !compositionKey(e.nativeEvent)) {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          fav.search('')
-                          return
-                        }
-                      }}
-                    />
-                    <FieldClear
-                      visible={!!filter}
-                      label={cn('清除输入', 'Clear input')}
-                      onClear={() => {
-                        if (fav.on) fav.search('')
-                        else find('')
-                        choose([])
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
+              <LibraryHeading musicProps={musicProps} fav={fav} page={page} input={input} list={!!list}
+                title={listHeading} count={tracks.length} canClearFavorites={canClearFavorites}
+                playlistActions={canEditList ? () => playlistActions() : undefined} applyFilter={applyFilter}
+                back={inResult && !local ? returnToMatches : undefined} />
             )}
             {fav.on&&<>
               <FavoriteTabs {...favProps} />
@@ -580,7 +417,7 @@ export function Library({
               (fav.rows.length?<FavoriteResults {...favProps} open={open} playingPage={playingPage}
                 detail={(kind,term,source,name,cover)=>{
                   covers.capture(cover)
-                  showCredit({kind,term,source,name,id:++creditSequence.current})
+                  visitCredit({kind,term,source,name})
                 }}/>:<FavoriteEmpty {...favProps} visit={visitFavorite}/>)
             :saved && favoriteTab!=='song' ? (
               <Discover
@@ -622,52 +459,8 @@ export function Library({
                   replaceQueue={queueWarning} searching={retrying}
                 />}
                 {music.browsing&&music.groups.length?<MusicGrid {...musicProps} covers={covers}/>:!tracks.length ? (
-                  online ? null : local && scoped ? (
-                    <div className="empty">{music.searching ? <BusyIcon size={28} inline={false} /> : <Search aria-hidden="true" />}<h2>{music.searching?cn('正在匹配拼音和简繁体…','Checking spelling and transliterations…'):cn('没有匹配的音乐','No matching tracks')}</h2>
-                    <button className="pill" onClick={()=>{music.activate(undefined);music.setConditions({});music.pick(undefined);music.switchView('songs');find('');musicProps.reset()}}><Icon name="clearFilters" size={15} />{cn('清除筛选','Clear filters')}</button></div>
-                  ) : invite ? (
-                    <div className="empty qs-empty">
-                      <StartCard s={s} en={en} send={send} guide={guide} open={() => open('guide')} />
-                    </div>
-                  ) : (
-                    <div className="empty">
-                      <div className="discArt">
-                        <div>
-                          <Disc3 />
-                        </div>
-                      </div>
-                      <h2>
-                        {songList && !filter
-                          ? cn('把喜欢的音乐带进来', 'Bring your music in')
-                          : cn('这里还没有歌曲', 'No tracks here')}
-                      </h2>
-                      <p>
-                        {songList && !filter
-                          ? cn(
-                              '将歌曲或文件夹拖到这里，也可以从电脑中选择',
-                              'Drop files or folders here, or select them below'
-                            )
-                          : filter
-                            ? cn('尝试其他关键词', 'Try another keyword')
-                            : cn('从本地音乐或推荐页添加歌曲', 'Add songs from your library or Discover')}
-                      </p>
-                      {songList && !filter && (
-                        <>
-                          <div className="row">{add}</div>
-                          <button
-                            className="guide-launch"
-                            onClick={() => open('guide')}
-                            aria-label={cn('首次使用指南', 'Quick start')}
-                          >
-                            <Icon name="settingsGuide" />
-                            <strong>{cn('首次使用指南', 'Quick start')}</strong>
-                            <small>{cn('3 步学会播放和看歌词', 'Play music and find lyrics in 3 steps')}</small>
-                            <ChevronRight aria-hidden="true" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )
+                  !online && <LibraryEmpty musicProps={musicProps} filtered={local && scoped}
+                    guide={guide} invite={!!invite} songList={songList} add={add} />
                 ) : (
                   <LibraryTrackList
                     s={s} send={send} en={en} rows={rows} lookup={lookup}
@@ -688,7 +481,7 @@ export function Library({
             track={comments}
             onAuthor={(a,coverOrigin)=>{
               setComments(undefined)
-              showCredit({id:++creditSequence.current,kind:'userId',term:a.id,name:a.name,source:a.source,author:a,coverOrigin})
+              visitCredit({kind:'userId',term:a.id,name:a.name,source:a.source,author:a,coverOrigin})
             }}
             close={() => setComments(undefined)}
             en={en}

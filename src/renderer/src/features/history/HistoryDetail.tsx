@@ -1,11 +1,11 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { useLayoutEffect, useRef } from 'react'
-import type { HistoryMemory } from './HistoryPage'
+import type { HistoryMemory } from './useHistoryMemory'
 import { Icon } from '../../ui/Controls'
 import { Disc3, ChevronRight } from 'lucide-react'
 import type { Track } from '../../../../shared/model'
 import { isoDay } from '../../../../core/listeningRange'
-import { dayOf, type HistoryRow } from '../../../../core/historyView'
+import { canReportRow, dayOf, type HistoryRow } from '../../../../core/historyView'
 import { completion, statusOf, canResume, type HistoryEvent as Row } from '../../../../shared/playHistory'
 import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
@@ -240,7 +240,7 @@ export function HistoryDetail({
           )}
         </p>
       )}
-      {events.some((e) => Object.keys(e.slots).length > 0) && (
+      {events.some(canReportRow) && (
         <button className="hist-track-report" onClick={report}>
           <Icon name="songReport" size={16} />
           {t('查看单曲报告', 'Track report')}

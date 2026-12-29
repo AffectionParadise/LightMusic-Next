@@ -49,7 +49,7 @@ export function presentVideoFrames(session: number) {
 
 // 仅在频谱可见时读取效果后信号，避免逐帧读取时钟分析器改变平滑和峰值。
 export function attachAudio(notify: (c: Clock) => void) {
-  if (role !== 'main') return api.onClock(notify)
+  if (role !== 'main') return { dispose: api.onClock(notify), apply: undefined }
   let disposed = false
   const ctx = createAudioContext()
   // 各播放台独立管理，每份 PCM 缓存只允许一个写入者。
@@ -116,7 +116,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   let firLag = 0
   let nativeOutput = false
   const graphDelay = () => firLag + engine.lookahead
-  const detachTiming = attachOutputTiming(ctx, graphDelay, () => nativeOutput)
+  const detachTiming = attachOutputTiming(ctx, graphDelay, () => nativeOutput, mixer.output)
   function tick() {
     if (!id || excerpt || media.readyState < 1 || queuedSeek) return
     if(wrapLoop())return
@@ -399,14 +399,10 @@ export function attachAudio(notify: (c: Clock) => void) {
       .catch(() => false)
       .then((ok) => { if (!disposed) api.probed(id, ok) })
   })
-  const off = api.onState(apply)
   const offClock = api.onClock((c) => {
     if (c.session !== session) return
     system.clock(c)
     notify(c)
-  })
-  void api.initial().then((x) => {
-    if (!disposed && session < 0) apply(x)
   })
   const stop = api.onSeek((c) => {
     if (c.session === session) {
@@ -432,7 +428,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       }
     }
   })
-  return () => {
+  function dispose() {
     if (disposed) return
     disposed = true
     playing = false
@@ -441,7 +437,6 @@ export function attachAudio(notify: (c: Clock) => void) {
     recovery.close()
     seekBuffer.bind(-1)
     endStream(media)
-    off()
     offClock()
     output.dispose()
     probeOff()
@@ -460,4 +455,5 @@ export function attachAudio(notify: (c: Clock) => void) {
     releaseSpectrum()
     void ctx.close()
   }
+  return { apply, dispose }
 }

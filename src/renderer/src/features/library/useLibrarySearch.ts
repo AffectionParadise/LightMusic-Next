@@ -91,11 +91,15 @@ export function useLibrarySearch({
     if (nextKind === kind && initialSource === (typed ? catalogSource : source)) return
     if (typed) pickCatalog(initialSource)
     setKind(nextKind)
-    clearResults()
+    // 默认音源可能在其他页面更改，后台结果失效时不能重置当前列表的筛选和选区。
+    clearResults(page === 'search')
   }, [p.defaultSource, p.rememberSources])
-  function clearResults() {
+  function clearResults(resetList = true) {
     scrollMark.current = 0
-    find('')
+    if (resetList) {
+      find('')
+      resetSelection()
+    }
     condense(false)
     returnTo.current = null
     setRetrying(false)
@@ -105,7 +109,6 @@ export function useLibrarySearch({
     ended.current=[]
     summary(undefined)
     rows([])
-    resetSelection()
     setCatalogue(undefined)
     setPage(1)
     setMore(false)
@@ -141,7 +144,7 @@ export function useLibrarySearch({
     else pickCatalog(next)
     clearResults()
     setKind(key)
-    input.current?.focus()
+    if (page === 'search') input.current?.focus()
     if (quick && options.includes(prior) && !kind.endsWith('Id') && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
     // 只有切换分类导致原音源不可用时才提示，不干扰主动选源或恢复分类偏好。
     if (!options.includes(prior)) return next

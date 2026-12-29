@@ -4,6 +4,8 @@
 
 [中文首页](../README.md) · [English](#english)
 
+[界面图集](screenshots/README.md) · [卡片材质预览](guides/appearance.md#卡片背景材质) · [听歌报告与海报](guides/annual.md#制作和保存海报)
+
 **第一次使用**　从[发行页](https://github.com/AffectionParadise/LightMusic-Next/releases/latest)下载对应系统的安装包，启动后把一首歌拖入窗口。双击曲目播放，点击底栏封面看歌词。随时可从 **主菜单 → 首次使用指南** 继续。
 
 | 你要做什么 | 选这里 |
@@ -59,7 +61,7 @@
 | [下载整个目录](guides/playback.md#下载整个目录) | 核对保存位置、曲目和跳过原因 |
 | [找回已有下载](guides/playback.md#找回已有下载) | 重新关联磁盘上已有的文件 |
 | [比较音质与版本](guides/lyrics-and-sources.md#无损偏好与手动换源) | 手动选择其他来源的同一录音 |
-| [音源配置](guides/lyrics-and-sources.md#lx-自定义音源) | 导入脚本、订阅和离线包，筛选、启用和备份音源 |
+| [音源配置](guides/lyrics-and-sources.md#lx-自定义音源) | 导入脚本、订阅和离线包，筛选、启用或[批量校验、导出与移除](architecture/lx-batch.md) |
 | [musicdl 备用接口](guides/musicdl.md) | 核对备用请求的适用范围 |
 
 </details>
@@ -120,6 +122,7 @@
 | 找到功能所属模块 | [目录与依赖](project-layout.md) · [分层检查](project-layout.md#分层与大文件检查) | [调用路径](architecture/architecture.md) |
 | 编写注释和整理目录 | [中文注释](../AGENTS.md#中文注释) | [文件归属与依赖方向](../AGENTS.md#文件归属与依赖方向) |
 | 查阅大文件拆分和冷启动数据 | [职责复查与实测](reports/architecture-large-files.md) | [并发回归](../tests/integration/gstreamer-startup.mjs) |
+| 查阅第八轮入口拆分与并发验收 | [第八轮报告](reports/architecture-round8.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |
 | 新增音源或修复接口 | [音源接入](architecture/source-modules.md) | [历次实现](architecture/sources.md) |
@@ -197,6 +200,7 @@
 | 对象 | 核查内容 | 相关记录 |
 | --- | --- | --- |
 | 酷狗曲库 | [资料修复](reports/kugou-api-verification.md) | [登录与同步](reports/source-account-verification.md#酷狗媒体与汽水扫码复测) |
+| 酷狗评论 | [评论实体排查与接入](reports/kugou-comment-api-audit.md) | [登录后发表评论](guides/library.md#登录后发表评论) |
 | 酷狗曲谱 | [曲谱与特殊榜](reports/kugou-scores.md) | [简谱与尤克里里](reports/kugou-reader.md) |
 | 网易云 | [歌单缺曲与分页](reports/netease-api-audit.md#歌单缺曲与分页) | [节目与时间文本](reports/netease-api-audit.md#节目详情与时间文本) |
 | QQ 音乐 | [批量补全与身份](reports/qq-api-audit.md#批量补全与身份校验) | [搜索与节目](reports/qq-api-audit.md#搜索与节目) |
@@ -248,7 +252,7 @@
 
 | 排查方向 | 阅读入口 |
 | --- | --- |
-| 播放地址与实际音质 | [Java 取流对照](reports/resolver-parity.md)和[音质核验](reports/quality-verification.md) |
+| 播放地址与实际音质 | [Java 取流对照](reports/resolver-parity.md)、[音质核验](reports/quality-verification.md)和[逐音源及 LX 回退实测](reports/quality-fallback-live.md) |
 | 副歌与关联视频 | [副歌识别](reports/chorus.md)和[关联 MV](reports/mv-association-check.md) |
 | 原音源与本地回放 | [直连下载](reports/direct-audio.md)和[双无损偏好](reports/download-parity.md) |
 | 换源与失败恢复 | [下载重试](reports/download-recovery.md)和[元数据保留](reports/download-retention.md) |
@@ -313,7 +317,7 @@
 | [各版验收记录](reports/verification.md) | 按版本定位当时的结论和环境 |
 | [抽样数据](reports/data/) | 查看报告引用的原始结果 |
 | [历史数据](reports/history/) | 复核旧版样本，避免将早期结果当作当前能力 |
-| [界面截图](screenshots/) | 对照界面。截图来自不同版本和主题 |
+| [界面截图](screenshots/README.md) | 按使用场景查看播放、曲库、报告和外观，另附完整截图目录 |
 
 ## English
 
@@ -322,6 +326,7 @@ Start with the [English manual](../README.en.md) for installation, playback, sho
 | Topic | What the English section covers |
 | --- | --- |
 | [Report an issue](guides/issues.md#report-an-issue) | Choose a form, describe a problem and protect private data |
+| [Interface gallery](screenshots/README.md) | See playback, discovery, reporting and [card materials](screenshots/card-materials.png) |
 | [Playback history](guides/history.md#playback-history) | Search the timeline and resume a session |
 | [Listening report](guides/annual.md#listening-report) | Explore listening patterns and protect poster privacy |
 | [Lyrics and sources](guides/lyrics-and-sources.md#english) | Choose lyric formats, quality and custom sources |

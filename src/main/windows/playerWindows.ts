@@ -1,28 +1,23 @@
-import { applyPlayerSurface } from './playerSurface'
+import { bindMainPlayer } from './playerMainWindow'
+import { createPlayerIsland } from './playerIsland'
 import { createPlayerTray } from './playerTray'
-import { ask, disconnectDecisions } from '../decision'
+import { disconnectDecisions } from '../decision'
 import { app, BrowserWindow, screen, type IpcMainEvent } from 'electron'
 import { join } from 'node:path'
 import { acknowledge, type UpdateProgress } from '../updater'
 import type { DeveloperRecorder } from '../diagnostics/recordings'
 import type { PlaybackTools } from '../playback/playbackTools'
 import { active, type Command } from '../../shared/model'
-import { mainBounds } from '../../core/layout'
-import { playerDisplay, playerWindowFrames, type Role } from './playerWindowFrames'
+import { playerWindowFrames, type Role } from './playerWindowFrames'
 import { miniInteraction, syncMiniWindow, type WindowEffects } from './preferenceEffects'
 import { desktopWindow } from './desktop'
 import { dock } from './miniDock'
 import { miniBorder } from './miniBorder'
 import { mainClickThrough } from './mainClickThrough'
 import { DesktopSettings } from './desktopSettings'
-import { resizeBacking } from './resizeBacking'
-import { IslandMemory } from './islandMemory'
-import { musicIsland } from './island'
 import { backgroundTest, present } from './testWindow'
-import { videoPip } from './videoPip'
 import { attachHintRegions } from './hintRegions'
 import { playerSwitch } from './playerSwitch'
-import { watchMainWindow } from './mainRecovery'
 import { followPlayerDesktop, playerDesktop, recallPlayer } from './virtualDesktop'
 import { bindPlayerDocument, loadMiniDocument, loadPlayerDocument } from './playerDocument'
 import { setFloatingPin } from './floatingLayers'
@@ -31,8 +26,6 @@ import { taskbarPlayback } from './taskbarPlayback'
 import { miniActions } from '../../shared/miniActions'
 import { creditAt, type VisitCredit } from '../../shared/trackCredits'
 import type { Library } from '../library/library'
-import { mediaLyrics } from '../../services/lyrics/songLyrics'
-import { lyrics, search } from '../../services/online'
 
 export type { Role }
 export type PlayerWindows = ReturnType<typeof createPlayerWindows>
@@ -77,12 +70,10 @@ export function createPlayerWindows({
 }) {
   const s = lib.s
   let switching: ReturnType<typeof playerSwitch> | undefined
-  let mainRecovery: ReturnType<typeof watchMainWindow> | undefined
+  let mainBinding: ReturnType<typeof bindMainPlayer> | undefined
   let desktopDock: ReturnType<typeof desktopWindow> | undefined
   let miniDock: ReturnType<typeof dock> | undefined
-  let floatingVideo: ReturnType<typeof videoPip> | undefined
   const taskbarSync = new Set<() => void>()
-  let island: ReturnType<typeof musicIsland> | undefined
   const shortcutCapture = new WeakSet<IpcMainEvent['sender']>()
   const trayControl = createPlayerTray({
     root,
@@ -148,12 +139,7 @@ export function createPlayerWindows({
     const state = miniInteraction(s.prefs, hasTray(), process.platform === 'darwin')
     syncMiniWindow(mini, state, () => miniDock?.panel(null))
   }
-  let playerPageVisible = false
-  let alphaMainWindow = false
-  function material() {
-    const w = windows.get('main')
-    if (w && !w.isDestroyed()) applyPlayerSurface(w, s, playerPageVisible, alphaMainWindow)
-  }
+  const material = () => mainBinding?.material()
   function show(role: Role, passiveRetry = false) {
     const old = windows.get(role)
     if (old && !old.isDestroyed()) {
@@ -169,18 +155,8 @@ export function createPlayerWindows({
     const main = role === 'main'
     const { w, transparent } = frames.create(role)
     windows.set(role, w)
-    if (main && process.platform === 'win32') {
-      const page = w.webContents
-      const release = () => {
-        shortcutCapture.delete(page)
-      }
-      w.on('blur', release)
-      page.on('did-start-loading', release)
-      page.on('render-process-gone', release)
-      w.on('system-context-menu', (event) => {
-        if (shortcutCapture.has(page)) event.preventDefault()
-      })
-    }
+    const current = () => windows.get(role) === w
+    const activeWindow = () => current() && !isExiting() && !w.isDestroyed()
     if (!desk) followPlayerDesktop(w)
     let retryOpaque = false
     attachHintRegions(w, desk ? () => !!desktopDock?.dragging() : undefined)
@@ -190,45 +166,22 @@ export function createPlayerWindows({
         root,
         () => s,
         () => isExiting() || (hasTray() && (main ? s.prefs.hideTaskbarIcon : s.prefs.miniSkipTaskbar)),
-        (type) => void command({ type })
+        (type) => { if (activeWindow()) void command({ type }) }
       )
       taskbarSync.add(sync)
       w.once('closed', () => taskbarSync.delete(sync))
     }
-    const current = () => windows.get(role) === w
-    const activeWindow = () => current() && !isExiting()
     bindPlayerDocument(w, {
       current,
       resetSender,
       main: main ? { disconnect: disconnectDecisions, stopPlayback } : undefined
     })
-    if (role === 'main') recorder.attach(w.webContents)
     if (main) {
-      alphaMainWindow = transparent
-      playerPageVisible = false
-      w.webContents.ipc.on('player-page', (event, visible: unknown, ...rest: unknown[]) => {
-        if (
-          rest.length ||
-          typeof visible !== 'boolean' ||
-          visible === playerPageVisible ||
-          event.sender !== windows.get('main')?.webContents ||
-          event.senderFrame !== w.webContents.mainFrame
-        )
-          return
-        playerPageVisible = visible
-        if (s.prefs.playerMaterial === 'follow') return
-        material()
-        broadcast('state', s)
+      recorder.attach(w.webContents)
+      mainBinding = bindMainPlayer(w, transparent, {
+        lib, current, activeWindow, desktopSettings, shortcutCapture, broadcast, sendState, syncThrottling,
+        interrupt: () => switching?.interrupt(s.mini)
       })
-      desktopSettings.attach(w, transparent)
-      if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
-      // 禁用后台节流时音频持续运行，仅凭 document.hidden 无法判断频谱何时停绘。
-      const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())
-      w.on('hide', visibility)
-      w.on('show', visibility)
-      w.on('minimize', visibility)
-      w.on('restore', visibility)
-      w.webContents.on('did-finish-load', visibility)
     }
     if (role === 'mini') miniBorder(w)
     if (role === 'mini')
@@ -236,6 +189,7 @@ export function createPlayerWindows({
         w,
         () => s.prefs,
         (b, a) => {
+          if (!activeWindow()) return
           lib.bounds.mini = b
           Object.assign(s.prefs, a)
           refresh()
@@ -243,9 +197,9 @@ export function createPlayerWindows({
         {
           transparent,
           fallback: frames.miniWorkArea,
-          active: () => !isExiting() && s.mini && !!switching,
+          active: () => activeWindow() && s.mini && !!switching,
           failed: () => {
-            if (isExiting() || !s.mini || windows.get('mini') !== w || w.isDestroyed()) return
+            if (!activeWindow() || !s.mini) return
             if (transparent) {
               frames.disableTransparentMini()
               retryOpaque = true
@@ -260,27 +214,6 @@ export function createPlayerWindows({
         player: windows.get(s.mini ? 'mini' : 'main') ?? windows.get('main'),
         skip: hasTray() && (s.mini ? s.prefs.miniSkipTaskbar : s.prefs.hideTaskbarIcon)
       }))
-      mainRecovery = watchMainWindow(w, {
-        normal: () =>
-          !isExiting() &&
-          !w.isDestroyed() &&
-          !w.isMinimized() &&
-          !desktopSettings.isFullscreen(w) &&
-          !desktopSettings.isMaximized(w),
-        active: () => !isExiting() && !s.mini,
-        interrupt: () => switching?.interrupt(s.mini),
-        save: (bounds) => {
-          lib.bounds.main = bounds
-          lib.later('bounds')
-        }
-      })
-      const displayMaximized = (maximized: boolean) => {
-        if (windows.get('main') !== w) return
-        s.maximized = maximized
-        if (!isExiting()) sendState(w)
-      }
-      w.on('maximize', () => displayMaximized(true))
-      w.on('unmaximize', () => displayMaximized(false))
     }
     if (desk) {
       desktopDock = desktopWindow(
@@ -289,22 +222,13 @@ export function createPlayerWindows({
         () => s.prefs,
         () => lib.bounds.desktop,
         (b) => {
+          if (!activeWindow()) return
           lib.bounds.desktop = b
           lib.later()
         },
-        desktopAllowed
+        () => activeWindow() && desktopAllowed()
       )
     }
-    if (main)
-      floatingVideo = videoPip(w, () => (active(s)?.video ? s.session : undefined), syncThrottling, {
-        prefs: () => s.prefs,
-        read: () => lib.bounds.pip,
-        write: (placement) => {
-          if (placement) lib.bounds.pip = placement
-          else delete lib.bounds.pip
-          lib.later()
-        }
-      })
     w.on('close', (e) => {
       if (!activeWindow()) return
       e.preventDefault()
@@ -315,8 +239,7 @@ export function createPlayerWindows({
       if (!current()) return
       windows.delete(role)
       if (main) {
-        mainRecovery = undefined
-        floatingVideo = undefined
+        mainBinding = undefined
         stopPlayback()
       }
       if (role === 'mini') {
@@ -418,7 +341,7 @@ export function createPlayerWindows({
     else if (action === 'mini') {
       if (!s.mini) toggleWindow('mini')
     } else {
-      mainRecovery?.hide()
+      mainBinding?.recovery.hide()
       windows.get('main')?.hide()
     }
   }
@@ -431,22 +354,10 @@ export function createPlayerWindows({
     if (!main.isVisible() || main.isMinimized()) bring()
     main.webContents.send('close-request', hasTray())
   }
-  const islandMemory = new IslandMemory(
-    lib.bounds.island,
-    (data) => {
-      lib.bounds.island = data
-      lib.later()
-    },
-    (status) => {
-      s.islandPosition = status
-      if (!isExiting()) {
-        broadcast('state', s)
-        island?.layout()
-      }
-    }
-  )
-  s.islandPosition = islandMemory.status
-  lib.onSaveResult = (ok) => islandMemory.saved(ok)
+  const island = createPlayerIsland({
+    lib, base, dir, command, refresh, broadcast, isExiting, visitCredit,
+    mainWindow: () => windows.get('main')
+  })
   function sync() {
     const desk = windows.get('desktop')
     if (desk && s.desktop && !desktopPaused() && !desk.isDestroyed()) {
@@ -474,20 +385,9 @@ export function createPlayerWindows({
   }
   function applySettings(changed: WindowEffects) {
     if (changed.miniInteraction) applyMiniInteraction()
-    if (changed.pip) floatingVideo?.settings()
+    if (changed.pip) mainBinding?.floatingVideo.settings()
     if (changed.desktop) desktopSettings.sync()
-    if (changed.resize) {
-      const main = windows.get('main')
-      if (main && !main.isDestroyed() && !desktopSettings.isFullscreen(main)) {
-        if (desktopSettings.isMaximized(main)) desktopSettings.unmaximize(main)
-        const current = main.getNormalBounds()
-        const area = screen.getDisplayMatching(current).workArea
-        mainRecovery?.manual()
-        main.setBounds(mainBounds(s.prefs.windowSize, area, current))
-        mainRecovery?.remember()
-        lib.bounds.main = main.getNormalBounds()
-      }
-    }
+    if (changed.resize) mainBinding?.resize()
     if (changed.dock) miniDock?.reset()
     if (changed.miniCorners) miniDock?.refreshCorners()
     if (changed.shadow)
@@ -502,8 +402,8 @@ export function createPlayerWindows({
     if (c.type === 'videoPip') {
       const ok =
         c.action === 'prepare'
-          ? floatingVideo?.prepare(c.id, c.session, c.aspect)
-          : floatingVideo?.control(c)
+          ? mainBinding?.floatingVideo.prepare(c.id, c.session, c.aspect)
+          : mainBinding?.floatingVideo.control(c)
       return ok ? '' : 'Video window unavailable'
     }
     switch (c.type) {
@@ -541,38 +441,9 @@ export function createPlayerWindows({
         return ''
       }
       case 'islandPosition':
+        return island.handle(c)
       case 'island':
-        if (c.type === 'islandPosition' && (island || c.action !== 'find')) {
-          if (island) island.setting(c.action)
-          else {
-            islandMemory.setting(c.action)
-            if (!islandMemory.remember) islandMemory.close()
-          }
-          return ''
-        }
-        if (island) {
-          island.close()
-          return ''
-        }
-        island = musicIsland({
-          visit: visitCredit,
-          memory: islandMemory,
-          home: () => playerDisplay(main),
-          url: base,
-          preload: join(dir, '../preload/island.cjs'),
-          lookup: (song, online, preferred, signal, onLocalCover) =>
-            mediaLyrics(song, lib.data, online, preferred, signal, { search, lyrics }, onLocalCover),
-          state: () => s,
-          send: command,
-          closed: () => {
-            island = undefined
-            s.island = false
-            if (!isExiting()) refresh()
-          }
-        })
-        if (c.type === 'islandPosition') island.setting('find')
-        s.island = true
-        break
+        return island.handle({ type: 'island' })
       case 'mini':
       case 'desktop':
         toggleWindow(c.type)
@@ -607,25 +478,10 @@ export function createPlayerWindows({
       case 'fullscreen':
         desktopSettings.fullscreen(main)
         return ''
-      case 'wallpaperMode': {
-        if (s.windowing?.wallpaper === 'unsupported') return ''
-        if (!s.wallpaperEnabled) {
-          const en = s.prefs.language === 'en'
-          const result = await ask({
-            kind: 'settings',
-            title: en ? 'Enable live wallpaper?' : '开启动态壁纸？',
-            description: en
-              ? 'The current track and lyrics will appear behind desktop icons, including after restart. This may use more power. Turn it off from the tray or Desktop settings.'
-              : '当前歌曲和歌词会显示在桌面图标下方，重启后自动恢复。动态效果会增加耗电，可随时从托盘或桌面设置关闭。',
-            confirm: en ? 'Enable' : '开启壁纸'
-          })
-          if (result !== 'confirm' || isExiting()) return ''
-          s.wallpaperEnabled = true
-        } else s.wallpaperEnabled = false
-        desktopSettings.sync()
+      case 'wallpaperMode':
+        if (main !== windows.get('main') || !await mainBinding?.toggleWallpaper()) return ''
         trayActions()
         break
-      }
       case 'min':
         desktopSettings.minimize(main)
         return ''
@@ -673,17 +529,17 @@ export function createPlayerWindows({
     },
     start: () => desktopSettings.start(),
     refreshTray: () => trayControl.refresh(),
-    needsMotion: () => !!floatingVideo?.active() || (!!island && s.playing),
+    needsMotion: () => !!mainBinding?.floatingVideo.active() || (island.active() && s.playing),
     broadcast(channel: string, value: unknown) {
       desktopSettings.broadcast(channel, value)
-      island?.broadcast(channel, value)
+      island.broadcast(channel, value)
     },
     close() {
-      floatingVideo?.flush()
+      mainBinding?.floatingVideo.flush()
       disconnectDecisions()
       desktopSettings.dispose()
       pointerLock.stop()
-      island?.close()
+      island.close()
       switching?.finish(s.mini)
       trayControl.dispose()
     }

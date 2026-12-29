@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState, type RefObject } from 'react'
 import { localAlbums, localMatches, type LocalMatch } from '../../../../core/localEntities'
 import { Btn } from '../../ui/Btn'
 import { Icon } from '../../ui/Controls'
@@ -51,4 +51,64 @@ export function LocalMatches({s,music,query,en,enter,returned}: Props) {
       <Match {...props} rows={hits.playlists} />
     </div>}
   </Reveal>
+}
+
+type MatchNavigation = {
+  page: string
+  music: MusicProps['music']
+  change: (id: string) => void
+  find: (text: string) => void
+  input: RefObject<HTMLInputElement | null>
+  content: RefObject<HTMLElement | null>
+  resetSelection: () => void
+  resetList: () => void
+}
+
+export function useMatchNavigation({
+  page, music, change, find, input, content, resetSelection, resetList
+}: MatchNavigation) {
+  const local = page === 'local'
+  const [origin,setOrigin] = useState<Origin>()
+  const [returned,setReturned] = useState<Origin>()
+  const inResult = origin && (origin.kind === 'playlist' ? page === origin.key
+    : local && music.view === 'albums' && music.current?.key === origin.key)
+  function openMatch(hit: Origin) {
+    if (hit.kind === 'playlist') change(hit.key)
+    else {
+      music.switchView('albums')
+      music.pick(hit.key)
+    }
+    setReturned(undefined)
+    setOrigin(hit)
+    find('')
+    resetList()
+  }
+  function returnToMatches() {
+    if (!inResult || !origin) return
+    if (!local) change('local')
+    music.switchView('songs')
+    music.pick(undefined)
+    setOrigin(undefined)
+    setReturned(origin)
+    find(origin.query)
+    resetSelection()
+  }
+  useLayoutEffect(()=>{
+    if (!inResult) {
+      if(origin)setOrigin(undefined)
+      return
+    }
+    content.current?.querySelector<HTMLButtonElement>('.music-release .btn,.heading > .result-back')?.focus()
+  },[origin,inResult])
+  useLayoutEffect(()=>{
+    if (!returned) return
+    const target = content.current?.querySelector<HTMLButtonElement>('[data-local-match="'+returned.kind+'"]')
+    ;(target ?? input.current)?.focus()
+    setReturned(undefined)
+  },[returned])
+  function clearMatch() {
+    setOrigin(undefined)
+    setReturned(undefined)
+  }
+  return { inResult, openMatch, returnToMatches, returned, clearMatch }
 }

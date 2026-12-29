@@ -5,54 +5,48 @@ import { useEffect, useEffectEvent, useImperativeHandle, type Ref } from 'react'
 import type { Shared } from '../../lib/appContract'
 import type { useFavorites } from './Favorites'
 import type { LibraryRows } from './useLibraryRows'
+import type { libraryRoute } from './libraryRoute'
 import type { LibrarySearch } from './useLibrarySearch'
 
 type Options = Pick<Shared, 'send'> & {
   controls?: Ref<LibraryControls | undefined>
   queueApi: React.RefObject<ListControls | null>
   input: React.RefObject<HTMLInputElement | null>
-  scroll: React.RefObject<HTMLDivElement | null>
   rows: LibraryRows
   lookup: LibrarySearch
   fav: ReturnType<typeof useFavorites>
   list?: Shared['s']['lists'][number]
   title?: string
-  page: string
-  isolated: boolean
-  guidePage: string
+  route: ReturnType<typeof libraryRoute>
   browsing: boolean
   inResult: boolean
   returnToMatches: () => void
   filter: string
-  find: (text: string) => void
+  applyFilter: (text: string) => void
 }
 
 export function useLibraryCommands({
   controls,
   queueApi,
   input,
-  scroll,
   rows,
   lookup,
   fav,
   send,
   list,
   title,
-  page,
-  isolated,
-  guidePage,
+  route,
   browsing,
   inResult,
   returnToMatches,
   filter,
-  find
+  applyFilter
 }: Options) {
   const {
     tracks,
     chosen,
     menu,
     context,
-    choose,
     ids,
     scoped,
     selectAll,
@@ -62,11 +56,9 @@ export function useLibraryCommands({
     editList,
     available
   } = rows
-  const { catalogue, kind, report, message, condense, backToSearch } = lookup
-  const online = page === 'search'
-  const showingDetail = online && !!catalogue
-  const queue = page === 'queue'
-  const canClearFavorites = fav.on && !menu && !chosen.length && (fav.term || fav.mode !== 'normal')
+  const { report, message, condense, backToSearch } = lookup
+  const { online, queue, showingDetail, download, catalogSearch, isolated, guidePage } = route
+  const canClearFavorites = fav.on && !menu && !chosen.length && (!!fav.term || fav.mode !== 'normal')
 
   // 键盘和命令面板使用本次渲染的可见行。不要在筛选或选中变化时反复订阅全局按键。
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
@@ -103,7 +95,7 @@ export function useLibraryCommands({
       field?.scrollIntoView({ block: 'nearest' })
       return
     }
-    if (page === 'downloads' || (online && kind !== 'music') || browsing) return
+    if (download || catalogSearch || browsing) return
     if (
       fav.on &&
       e.key === 'Escape' &&
@@ -113,12 +105,12 @@ export function useLibraryCommands({
     ) {
       if (canClearFavorites) {
         e.preventDefault()
-        fav.search('')
+        applyFilter('')
         input.current?.focus()
       }
       return
     }
-    if (!guidePage || showingDetail) return
+    if (!guidePage) return
     if (online && (report || message) && e.altKey && e.key === 'ArrowLeft') {
       e.preventDefault()
       backToSearch()
@@ -127,7 +119,7 @@ export function useLibraryCommands({
     if (e.key === 'Escape') {
       if (menu) context(null)
       else if (chosen.length) clearSelection()
-      else find('')
+      else if (filter) applyFilter('')
     }
     if (e.target instanceof HTMLInputElement) return
     if (primary && e.key.toLowerCase() === 'i') {
@@ -152,12 +144,7 @@ export function useLibraryCommands({
     return {
       count: tracks.length,
       selected: ids.length,
-      filter(text) {
-        if (fav.on) return fav.search(text)
-        choose([])
-        find(text)
-        scroll.current?.scrollTo(0, 0)
-      },
+      filter: applyFilter,
       selectAll,
       invert,
       clear: clearSelection,

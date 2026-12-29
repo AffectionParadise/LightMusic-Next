@@ -8,7 +8,7 @@ import { useFoliaScan } from '../audio/htdemucs/useFoliaScan'
 import { api, attachAudio, role } from '../audio/audio'
 import { useEffectEvent } from 'react'
 
-export const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
+import { silent, watchWindowState } from './windowState'
 
 type Options = {
   open: (panel: string) => void
@@ -83,16 +83,15 @@ export function useAppWindow({ open, miniTick, onMiniFailure, visitCredit }: Opt
       if (shown && latest) tick(latest)
     }) : undefined
 
-    const off = api.onState(accept)
-    const stop = attachAudio(role === 'mini' ? miniTick : (clock) => {
+    const audio = attachAudio(role === 'mini' ? miniTick : (clock) => {
       latest = clock
       if (visible || video || role !== 'main') tick(clock)
     })
 
-    void api.initial().then((data) => {
-      if (data) accept(data)
-      setReady(true)
-    })
+    const off = watchWindowState(api, state => {
+      accept(state)
+      audio.apply?.(state)
+    }, () => setReady(true))
     return () => {
       stopClose()
       tools()
@@ -101,7 +100,7 @@ export function useAppWindow({ open, miniTick, onMiniFailure, visitCredit }: Opt
       movement?.()
       visibility?.()
       off()
-      stop()
+      audio.dispose()
       window.removeEventListener('resize', resize)
     }
   }, [])

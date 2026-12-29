@@ -1,0 +1,142 @@
+import { inspectSourceQuality } from '../../core/sourceQuality'
+import { active, type Local, type Prefs, type State } from '../../shared/model'
+import type { AudioLevel, SourceProbe } from '../../shared/quality'
+import { alternatives, deliveredSource, qualityLabel } from '../../services/online'
+import { publicInfo } from '../library/library'
+import { playbackStream } from './media'
+
+export function createRenditionPicker({
+  s, lookup, getReplacement, playbackPrefs, beforeOpen
+}: {
+  s: State
+  lookup: (id: string) => Local | undefined
+  getReplacement: () => Local | undefined
+  playbackPrefs: (level?: AudioLevel) => Prefs
+  beforeOpen: () => void
+}) {
+  type SourceMenu = {
+    token: string
+    session: number
+    key: string
+    pending: Map<string, AbortController>
+    control: AbortController
+    choices: Local[]
+    probes: Map<string, SourceProbe>
+  }
+  let sourceMenu: SourceMenu | undefined
+
+  function owns(menu: SourceMenu) {
+    return sourceMenu === menu && menu.key === s.current && menu.session === s.session && !menu.control.signal.aborted
+  }
+
+  async function inspectSource(menu: SourceMenu, track: Local) {
+    menu.probes.delete(track.id)
+    // 同一菜单允许重检，旧任务即使忽略取消也不能覆盖后发结果。
+    const check = new AbortController()
+    const previous = menu.pending.get(track.id)
+    menu.pending.set(track.id, check)
+    previous?.abort()
+    const providers = new Map<AudioLevel, string>()
+    const signal = AbortSignal.any([menu.control.signal, check.signal, AbortSignal.timeout(15000)])
+    const result = await inspectSourceQuality(track.source, signal, async (level, attempt) => {
+      const response = await playbackStream(track, 'bytes=0-16383', attempt, playbackPrefs(level))
+      try {
+        const label = qualityLabel(track, response)
+        const provider = deliveredSource(track, response)
+        if (provider && provider !== track.source) providers.set(level, provider)
+        const origin = active(s)
+        if (
+          origin &&
+          track.id !== origin.id &&
+          (track.source === 'HF' || track.source === 'GG') &&
+          origin.duration > 0 &&
+          track.duration > 0 &&
+          Math.abs(origin.duration - track.duration) > Math.max(3, origin.duration * 0.02)
+        )
+          throw Error('different recording')
+        return label
+      } finally {
+        await response.body?.cancel().catch(() => {})
+      }
+    })
+    if (menu.pending.get(track.id) !== check) return
+    menu.pending.delete(track.id)
+    if (!owns(menu) || menuTrack(menu, track.id) !== track || signal.aborted) return
+    if (result) {
+      const via = providers.get(result.level)
+      if (via) result.via = via
+      if (track.duration > 0) result.duration = track.duration
+      menu.probes.set(track.id, result)
+    }
+    return result
+  }
+  function menuTrack(menu: SourceMenu, id: string) {
+    if (active(s)?.id === id) return lookup(id)
+    const replacement = getReplacement()
+    if (replacement?.id === id) return replacement
+    return menu.choices.find((t) => t.id === id)
+  }
+
+  function cancelSourceMenu() {
+    const menu = sourceMenu
+    sourceMenu = undefined
+    menu?.control.abort()
+  }
+  function matchingReference(t: Local) {
+    // 论坛条目可能无时长，不借用替代录音的时钟。
+    const duration = t.duration || lookup(t.id)?.duration || (!getReplacement() ? s.duration : 0)
+    return duration > 0 && !t.duration ? { ...t, duration } : t
+  }
+  async function findSources(session: number, token: string, currentOnly: boolean) {
+    const t = active(s)
+    if (!t?.source || t.video || session !== s.session) return []
+    beforeOpen()
+    cancelSourceMenu()
+    const menu: SourceMenu = {
+      token,
+      session,
+      key: s.current,
+      pending: new Map(),
+      control: new AbortController(),
+      choices: [],
+      probes: new Map()
+    }
+    sourceMenu = menu
+    if (currentOnly) return []
+    const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(11500)])
+    const matches = await alternatives(matchingReference(t), signal, true)
+    if (!owns(menu) || signal.aborted) return []
+    menu.choices = matches.filter((item) => item.id !== getReplacement()?.id)
+    return menu.choices.map(publicInfo)
+  }
+  async function probeRecording(item: Local, signal: AbortSignal, level: AudioLevel) {
+    const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
+    return probeStream(item, AbortSignal.any([signal, AbortSignal.timeout(probeMs)]), level)
+  }
+  async function probeStream(item: Local, signal: AbortSignal, level: AudioLevel) {
+    const r = await playbackStream(item, 'bytes=0-1023', signal, playbackPrefs(level))
+    try {
+      return qualityLabel(item, r)
+    } finally {
+      await r.body?.cancel().catch(() => {})
+    }
+  }
+
+  return {
+    get current() {
+      return sourceMenu && owns(sourceMenu) ? sourceMenu : undefined
+    },
+    findSources,
+    menuTrack,
+    matchingReference,
+    probeRecording,
+    probeStream,
+    cancelSourceMenu,
+    inspect(session: unknown, token: unknown, id: string) {
+      const menu = sourceMenu
+      if (!menu || !owns(menu) || menu.token !== token || session !== menu.session) return
+      const track = menuTrack(menu, id)
+      if (track) return inspectSource(menu, track)
+    }
+  }
+}

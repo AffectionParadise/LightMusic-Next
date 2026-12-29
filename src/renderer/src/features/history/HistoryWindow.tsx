@@ -3,7 +3,7 @@ import { memo, type ReactElement, type RefObject, useLayoutEffect, useState } fr
 import { flushSync } from 'react-dom'
 import { historyLayout } from '../../../../core/historyLayout'
 import { type HistoryFilter } from '../../../../core/historyView'
-import type { HistoryMemory } from './HistoryPage'
+import type { HistoryMemory } from './useHistoryMemory'
 
 export type Layout = ReturnType<typeof historyLayout>
 type WindowItem = { index: number; size: number; start: number; sticky: boolean }

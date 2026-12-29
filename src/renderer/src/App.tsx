@@ -1,6 +1,7 @@
+import { AppHeader } from './features/shell/AppHeader'
+import { FoliaReading } from './features/lyrics/FoliaReading'
 import { WindowControls } from './WindowControls'
 import { Btn } from './ui/Btn'
-import { recordingLive } from '../../shared/ximalaya'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import { MiniProgress, miniTick } from './features/mini/MiniTimeline'
 import { DeveloperOverlay } from './features/settings/Recordings'
@@ -37,7 +38,6 @@ import { usePlaybackPage } from './ui/Cover'
 import { active } from '../../shared/model'
 import { foliaContent, supportsFolia } from '../../shared/folia'
 import { UnlockStrip } from './features/player/UnlockStrip'
-import { FoliaReading, FoliaStatus } from './features/lyrics/FoliaReading'
 import { FoliaSegmentation } from './features/lyrics/FoliaSegmentation'
 import { togglePin } from '../../shared/foliaDirector'
 import { FoliaThemePanel } from './features/lyrics/FoliaThemePanel'
@@ -65,23 +65,13 @@ import { DonationDialog } from './features/settings/DonationDialog'
 import { Options } from './features/settings/Options'
 import { CommandPalette } from './features/commands/CommandPalette'
 import { ArtworkViewer } from './features/catalogue/Gallery'
-import fallback from '../../../resources/icon/brand/cover.svg'
-import { useAppWindow, silent } from './lib/useAppWindow'
+import { useAppWindow } from './lib/useAppWindow'
+import { silent } from './lib/windowState'
 import { useAppAppearance } from './features/settings/useAppAppearance'
 import { useCommandFeedback, commandToast, ToastIcon, type Toast } from './features/commands/useCommandFeedback'
 import { useAppCommands } from './features/commands/useAppCommands'
 import { playbackControls } from './features/player/playbackControls'
 import { playerCard } from './features/player/playerCard'
-import { MainMenu } from './features/commands/MainMenu'
-
-// 切换封面时经过静止指针不触发悬停。
-function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
-  // React 仅在过渡结束事件复制 propertyName，启动和取消时不复制。
-  const { propertyName, type } = event.nativeEvent
-  if (propertyName === 'left') {
-    event.currentTarget.toggleAttribute('data-moving', type === 'transitionrun')
-  }
-}
 
 type BiliDetailsRequest = { term: string; title: string }
 
@@ -313,68 +303,23 @@ export function App() {
             note({ kind: 'error', message: cn('背景视频无法播放，已恢复原背景。可在背景设置中重新开启。', 'The video could not play. Turn it back on in Background settings to retry.') })
           }} />
       )}
-      <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}
-        data-player-blur={full && p.foliaDisplay.headerBlur || undefined}>
-        {controlsLeft && controls}
-        {t && content && content !== 'timed' && <FoliaStatus {...shared} content={content} />}
-        {switchable && (
-          <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}
-            {...iconHint(showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics'))}>
-            <Icon name={showLyrics ? 'coverView' : 'lyricsView'} />
-            <span>{showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}</span>
-          </button>
-
-        )}
-        {!full && (
-          <div className="brand">
-            <img src={fallback} draggable={false} />
-            <b>LightMusic</b>
-          </div>
-
-        )}
-        {/* Electron 按 DOM 顺序叠加拖动区域，绝对定位的返回键放在占位元素之后，确保禁拖区域优先。 */}
-        <div className="grow title-drag" />
-        {full && (
-          <button
-            className="collapse"
-            data-auto-hide={p.persistentBack ? undefined : ''}
-            onClick={() => expand(false)}
-            {...iconHint(cn(onGuideTrack ? '返回曲库' : '返回', 'Back'))}
-            onTransitionRun={trackReturnMotion}
-            onTransitionCancel={trackReturnMotion}
-            onTransitionEnd={trackReturnMotion}
-
-          >
-            <Icon name="hideDetails" />
-          </button>
-        )}
-        {recordingLive(s.fmRecording) && (
-          <Btn title={cn('停止录制', 'Stop recording') + ' · ' + s.fmRecording?.title} click={() => send({type:'fmRecord',id:''})}>
-            <Icon name="fmRecordStop" />
-
-          </Btn>
-
-        )}
-        <Btn title={cn('主题与配色', 'Themes')} click={() => open('theme')}>
-          <Icon name="palette" />
-        </Btn>
-        <Btn title={cn('设置', 'Settings')} click={() => open('settings')}>
-          <Icon name="settings" />
-        </Btn>
-        <MainMenu {...shared} launchPalette={launchPalette} paletteShortcut={paletteShortcut} />
-        <div className="divider" />
-        <Btn title={cn('迷你模式', 'Mini player')} click={() => send({ type: 'mini' })}>
-          <Icon name="mini" />
-        </Btn>
-        {(!p.hideFullscreenButton || s.windowing?.fullscreen) && (
-          <Btn title={s.windowing?.fullscreen ? cn('退出全屏', 'Exit fullscreen') : cn('全屏', 'Fullscreen')}
-            click={() => send({ type: 'fullscreen' })}>
-            {s.windowing?.fullscreen ? <Icon name="toggleFullscreen" /> : <Icon name="fullscreen" />}
-          </Btn>
-
-        )}
-        {!controlsLeft && controls}
-      </header>
+      <AppHeader
+        shared={shared}
+        p={p}
+        en={en}
+        full={full}
+        content={content}
+        switchable={switchable}
+        showLyrics={showLyrics}
+        setShowLyrics={setShowLyrics}
+        onGuideTrack={!!onGuideTrack}
+        expand={expand}
+        nativeButtons={nativeButtons}
+        controlsLeft={controlsLeft}
+        controls={controls}
+        launchPalette={launchPalette}
+        paletteShortcut={paletteShortcut}
+      />
       <div hidden={full} className="library-wrap">
         <Library
           key={s.libraryRevision || 0}
@@ -578,7 +523,7 @@ export function App() {
         ) : panel === 'foliaReading' ? (
           <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
         ) : panel === 'foliaSegmentation' ? (
-          <FoliaSegmentation s={s} en={en} send={send} close={() => open('')} />
+          <FoliaSegmentation s={s} en={en} send={send} open={open} close={() => open('')} />
         ) : panel === 'foliaTheme' && t ? (
           <FoliaThemePanel
             key={s.session}
@@ -589,6 +534,7 @@ export function App() {
             en={en}
             theme={generateFoliaTheme(theme, t.title, sampled || coverColor)}
             send={send}
+            open={open}
             close={() => open('')}
           />
         ) : panel === 'sourceConfig' ? (

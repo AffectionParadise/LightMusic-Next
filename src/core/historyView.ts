@@ -88,6 +88,19 @@ export function historySummary(rows: HistoryRow[], range: Query) {
   return { ms, credited, periods, tracks: tracks.size }
 }
 
+function creditedSlot(row: HistoryRow, slot: number) {
+  return !!row.slots[slot] && (!row.includedSlots || row.includedSlots.includes(slot))
+}
+
+// 报告下钻可能只保留部分时段，按钮与实际提交的报告范围使用相同资格。
+export function canReportRow(row: HistoryRow) {
+  if (!row.started) return false
+  for (const key in row.slots) {
+    if (creditedSlot(row, +key)) return true
+  }
+  return false
+}
+
 export function scopeOf(rows: HistoryRow[], period?: number, range?: Query): HistoryScope | undefined {
   const keys = new Set<string>(),
     slots = new Set<number>()
@@ -98,7 +111,7 @@ export function scopeOf(rows: HistoryRow[], period?: number, range?: Query): His
     if (e.includedSlots) clipped = true
     for (const k in e.slots) {
       const slot = +k
-      if (!e.slots[slot] || (e.includedSlots && !e.includedSlots.includes(slot))) continue
+      if (!creditedSlot(e, slot)) continue
       if (
         period !== undefined &&
         (slot % 4 !== period || (span && (slot < span.start * 4 || slot >= (span.end + 1) * 4)))
@@ -314,7 +327,7 @@ export function historyLines(
     }
     heading.rows.push(row)
     heading.ms = (heading.ms || 0) + displayMs(row)
-    if (!heading.credited && Object.keys(row.slots).length) heading.credited = true
+    if (!heading.credited && canReportRow(row)) heading.credited = true
     if (folded.has(heading.key)) continue
     if (
       gather &&

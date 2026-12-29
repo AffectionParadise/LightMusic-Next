@@ -215,7 +215,8 @@ it('rejects DST gaps, labels both occurrences of a fold and keeps the next local
   const before = process.env.TZ
   try {
     process.env.TZ = 'America/New_York'
-    expect(wallTime('02:30', new Date(2026, 2, 8, 1))).toBeUndefined()
+    const gapNow = new Date(2026, 2, 8, 1)
+    expect(wallTime('02:30', gapNow)).toBeUndefined()
     const first = wallTime('01:30', new Date(2026, 10, 1, 0))!
     const second = wallTime('01:30', new Date(first + 1))!
     expect(second - first).toBe(3600000)

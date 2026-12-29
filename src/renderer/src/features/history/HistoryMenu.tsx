@@ -8,8 +8,8 @@ import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import { Choice, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { canResume, type HistoryEvent as Row, type HistoryAction } from '../../../../shared/playHistory'
-import type { HistoryIndex, HistoryFilter } from '../../../../core/historyView'
-import type { Menu } from './HistoryPage'
+import { canReportRow, type HistoryIndex, type HistoryFilter } from '../../../../core/historyView'
+import type { Menu } from './useHistoryActions'
 import { labels, type FilterChange } from './HistoryFilters'
 import { clock } from './HistoryDetail'
 import { savedCredits, type VisitCredit } from '../../../../shared/trackCredits'
@@ -228,7 +228,7 @@ export function HistoryMenu({
   }
   const exportItems = (
     <>
-      {rows.some((row) => Object.keys(row.slots).length > 0) && (
+      {rows.some(canReportRow) && (
         <Choice
           icon="selectionReport"
           click={() => {

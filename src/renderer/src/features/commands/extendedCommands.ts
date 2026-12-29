@@ -13,12 +13,12 @@ import { lyricSources } from '../../../../shared/sources'
 import { settingsDestinations } from '../../../../shared/commandKeys'
 import type { ToolCommand } from '../../../../shared/playbackTools'
 import { askUser } from '../../ui/DecisionDialog'
-import { settingsPages } from '../settings/SettingsPanel'
+import { settingsPages } from '../settings/settingsSections'
 import type { IconName } from '../../ui/Controls'
 import type { Action, PaletteContext } from './playerCommands'
 import { searchArgument, searchModes } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
-import { searchIcons, searchSources } from '../catalogue/SearchPanel'
+import { searchIcons, searchSources } from '../catalogue/searchOptions'
 import { parameterName, type parseQuery } from './commandQuery'
 
 export function extendedCommands(
@@ -32,7 +32,9 @@ export function extendedCommands(
   const tr = (zh: string, english: string) => (en ? english : zh)
   const unavailable = tr('当前不可用', 'Unavailable')
   const needTrack = !t ? tr('请先播放歌曲', 'Play a track first') : undefined
-  const needQueue = !s.queue.length ? tr('队列为空', 'Queue is empty') : undefined
+  const currentIndex = s.queue.findIndex(row => row.key === s.current)
+  const upcoming = s.queueView ? s.queueView.upcoming : currentIndex >= 0 ? s.queue.slice(currentIndex + 1) : s.queue
+  const needQueue = !upcoming.length ? tr('没有待播条目', 'No upcoming tracks') : undefined
   const needTools = needTrack || (!s.tools ? unavailable : undefined)
   const needTime = needTools || (!total ? unavailable : undefined)
   const needOnline = !t?.source ? tr('仅在线曲目', 'Online tracks only') : undefined
@@ -546,10 +548,10 @@ export function extendedCommands(
     '全选曲目',
     'Select all tracks',
     () => selection?.selectAll(),
-    needList,
+    needsRows,
     String(selection?.count ?? 0)
   )
-  add('listInvert', 'invertSelection', '反选曲目', 'Invert selection', () => selection?.invert(), needList)
+  add('listInvert', 'invertSelection', '反选曲目', 'Invert selection', () => selection?.invert(), needsRows)
   add('listClear', 'clearSelection', '取消选择', 'Clear selection', () => selection?.clear(), needSelection)
   add(
     'playSelected',

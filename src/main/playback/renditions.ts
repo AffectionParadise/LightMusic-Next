@@ -6,15 +6,15 @@ import {
   preferredAudio,
   streamTier,
   deliveredLevel,
-  type AudioLevel,
-  type SourceProbe
+  type AudioLevel
 } from '../../shared/quality'
-import { inspectSourceQuality } from '../../core/sourceQuality'
+import { createRenditionPicker } from './renditionPicker'
+import { createRenditionWarmup, type WarmTrack } from './renditionWarmup'
 import { belowPreference, chooseRendition } from '../../core/playbackChoice'
 import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
 import { active } from '../../shared/model'
-import type { Local, LxPlayback } from '../../shared/model'
+import type { Local } from '../../shared/model'
 import { displayLyrics } from '../work'
 import type { Output } from '../../services/media/wasapi'
 import { isSingleRepeat } from '../../core/queue'
@@ -22,12 +22,9 @@ import { trackChanged } from '../../core/queueTransfer'
 import { type Library, publicInfo } from '../library/library'
 import { NotAvailable } from '../../services/media/mediaPolicy'
 import { createPreparedRendition } from './preparedRendition'
-import { type setupProtocol, playbackStream } from './media'
+import type { setupProtocol } from './media'
 import {
   alternativeBatches,
-  alternatives,
-  deliveredSource,
-  qualityLabel,
   lyrics,
   mediaIssue
 } from '../../services/online'
@@ -71,14 +68,6 @@ export function createRenditions({
   let replacement: Local | undefined, lookup: AbortController | undefined
   // 字节范围探测成功后，解码器下次请求仍可能失败。队列项改变前避免自动重试失败版本。
   const failedVersions = new Set<string>()
-  type SourceMenu = {
-    token: string
-    session: number
-    control: AbortController
-    choices: Local[]
-    probes: Map<string, SourceProbe>
-  }
-  let sourceMenu: SourceMenu | undefined
 
   // 音质检查为可选操作，不得中断可用流、覆盖手选项或在恢复原流后循环重试。
   let checkedSession = -1,
@@ -91,101 +80,18 @@ export function createRenditions({
   function playbackPrefs(level?: AudioLevel) {
     return level === undefined ? s.prefs : { ...s.prefs, playQuality: level, preferLossless: false }
   }
-  // 独立媒体元素在当前播放位置解码目标录音前保持原流。仅自动升级须达到首选档位，手选可主动降档。
-  type WarmTrack = {
-    level?: AudioLevel
-    upgrade: boolean
-    id: string
-    track: Local
-    label?: string
-    via?: string
-    lx?: LxPlayback
-    done: (ok: boolean) => void
-  }
-  let warming: WarmTrack | undefined
-  let warmSequence = 0
-  function warmTrack(
-    track: Local,
-    signal: AbortSignal,
-    upgrade: boolean,
-    level?: AudioLevel,
-    expected?: AudioLevel
-  ) {
-    signal.throwIfAborted()
-    const win = mainWindow()
-    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
-    const main = win.webContents
-    const id = 'handoff-' + ++warmSequence
-    const session = s.session
-    return new Promise<WarmTrack | undefined>((resolve) => {
-      const cancel = () => done(false)
-      function done(ok: boolean) {
-        const item = warming
-        if (item?.id !== id) return
-        clearTimeout(timer)
-        signal.removeEventListener('abort', cancel)
-        warming = undefined
-        if (
-          ok &&
-          s.playing &&
-          s.session === session &&
-          (expected === undefined || deliveredLevel(item.label) === expected) &&
-          (!upgrade ||
-            (s.prefs.autoUpgrade &&
-              belowPreference(s.actualQuality, preferredAudio(s.prefs)) &&
-              streamTier(item.label) &&
-              !belowPreference(item.label, preferredAudio(s.prefs))))
-        ) {
-          resolve(item)
-        } else {
-          if (!main.isDestroyed()) main.send('warm-audio', { id, session, cancel: true })
-          resolve(undefined)
-        }
-      }
-      const timer = setTimeout(cancel, 8500)
-      warming = { id, track, done, upgrade, level }
-      signal.addEventListener('abort', cancel, { once: true })
-      main.send('warm-audio', { id, session, duration: track.duration })
-    })
-  }
-
-  async function inspectSource(menu: SourceMenu, track: Local) {
-    menu.probes.delete(track.id)
-    let via: string | undefined
-    const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(15000)])
-    const result = await inspectSourceQuality(track.source, signal, async (level, attempt) => {
-      const response = await playbackStream(track, 'bytes=0-16383', attempt, playbackPrefs(level))
-      try {
-        const label = qualityLabel(track, response)
-        const provider = deliveredSource(track, response)
-        if (provider !== track.source) via = provider
-        const origin = active(s)
-        if (
-          origin &&
-          track.id !== origin.id &&
-          (track.source === 'HF' || track.source === 'GG') &&
-          origin.duration > 0 &&
-          track.duration > 0 &&
-          Math.abs(origin.duration - track.duration) > Math.max(3, origin.duration * 0.02)
-        )
-          throw Error('different recording')
-        return label
-      } finally {
-        await response.body?.cancel().catch(() => {})
-      }
-    })
-    if (result && sourceMenu === menu) {
-      if (via) result.via = via
-      if (track.duration > 0) result.duration = track.duration
-      menu.probes.set(track.id, result)
+  const warmup = createRenditionWarmup(s, mainWindow)
+  const menuOwner = createRenditionPicker({
+    s,
+    lookup: (id) => lib.data[id],
+    getReplacement: () => replacement,
+    playbackPrefs,
+    beforeOpen() {
+      if (upgradeTask) checkedSession = -1
+      upgradeTask?.abort()
     }
-    return result
-  }
-  function menuTrack(menu: SourceMenu, id: string) {
-    if (active(s)?.id === id) return lib.data[id]
-    if (replacement?.id === id) return replacement
-    return menu.choices.find((t) => t.id === id)
-  }
+  })
+  const { menuTrack, matchingReference, probeRecording, probeStream, cancelSourceMenu } = menuOwner
 
   function checkPlaybackQuality() {
     const t = active(s)
@@ -197,7 +103,7 @@ export function createRenditions({
       checkedSession === s.session ||
       replacement ||
       manualSource ||
-      sourceMenu ||
+      menuOwner.current ||
       !t?.source ||
       sourceManifest(t.source)?.group === 'program' ||
       !!t.programId ||
@@ -219,46 +125,6 @@ export function createRenditions({
     refresh()
     return true
   }
-  function cancelSourceMenu() {
-    sourceMenu?.control.abort()
-    sourceMenu = undefined
-  }
-  function matchingReference(t: Local) {
-    // 论坛条目可能无时长，不借用替代录音的时钟。
-    const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
-    return duration > 0 && !t.duration ? { ...t, duration } : t
-  }
-  async function findSources(session: number, token: string, currentOnly: boolean) {
-    const t = active(s)
-    if (!t?.source || t.video || session !== s.session) return []
-    if (upgradeTask) checkedSession = -1
-    upgradeTask?.abort()
-    cancelSourceMenu()
-    const menu: SourceMenu = {
-      token,
-      session,
-      control: new AbortController(),
-      choices: [],
-      probes: new Map()
-    }
-    sourceMenu = menu
-    if (currentOnly) return []
-    const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(11500)])
-    const matches = await alternatives(matchingReference(t), signal, true)
-    if (sourceMenu !== menu || s.session !== session) return []
-    menu.choices = matches.filter((item) => item.id !== replacement?.id)
-    return menu.choices.map(publicInfo)
-  }
-  async function probeRecording(item: Local, signal: AbortSignal, level: AudioLevel) {
-    const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
-    return probeStream(item, AbortSignal.any([signal, AbortSignal.timeout(probeMs)]), level)
-  }
-  async function probeStream(item: Local, signal: AbortSignal, level: AudioLevel) {
-    const r = await playbackStream(item, 'bytes=0-1023', signal, playbackPrefs(level))
-    const label = qualityLabel(item, r)
-    await r.body?.cancel().catch(() => {})
-    return label
-  }
   async function switchSource(
     request:
       | 'failure'
@@ -269,11 +135,12 @@ export function createRenditions({
     const automatic = !choice
     const upgrade = request === 'upgrade'
     const t = active(s),
-      session = s.session
+      session = s.session,
+      entry = s.current
     const en = s.prefs.language === 'en'
     const expired = en ? 'Track changed. Reopen the source picker.' : '曲目已变更，请重新打开换源窗口'
     if (!t?.source || t.video) return automatic ? '' : expired
-    const menu = choice ? sourceMenu : undefined
+    const menu = choice ? menuOwner.current : undefined
     let chosen: Local | undefined
     if (choice) {
       if (!menu || menu.session !== session || choice.session !== session || menu.token !== choice.token)
@@ -285,7 +152,7 @@ export function createRenditions({
     const task = (lookup = new AbortController())
     if (upgrade) upgradeTask = task
     if (request === 'failure') failureTask = task
-    const cancelled = () => task.signal.aborted || menu?.control.signal.aborted || session !== s.session
+    const cancelled = () => lookup !== task || task.signal.aborted || menu?.control.signal.aborted || session !== s.session || entry !== s.current
     try {
       const signals = [task.signal, AbortSignal.timeout(automatic ? 11000 : s.prefs.mediaTimeout * 1000)]
       if (menu) signals.push(menu.control.signal)
@@ -329,7 +196,8 @@ export function createRenditions({
         if (chosen) {
           selection = { track: chosen, request: choice?.quality }
           if (manualHandoff) {
-            stage = await warmTrack(chosen, signal, false, choice?.quality, expected)
+            stage = await warmup.warmTrack(chosen, signal, false, choice?.quality, expected)
+            if (stage && !stage.take()) stage = undefined
           } else {
             const label = await probe(chosen, signal, choice?.quality ?? preferred)
             if (expected !== undefined && deliveredLevel(label) !== expected)
@@ -346,7 +214,8 @@ export function createRenditions({
             if (!selection || !upgrade) break
             if (!s.prefs.autoUpgrade || !belowPreference(s.actualQuality, preferredAudio(s.prefs)))
               return ''
-            stage = await warmTrack(selection.track, task.signal, true, selection.request)
+            stage = await warmup.warmTrack(selection.track, signal, true, selection.request)
+            if (stage && !stage.take()) stage = undefined
             if (cancelled() || !s.playing) return ''
             if (stage) break
             // 范围探测成功仍可能在当前播放位置降级或失败。保持原轨，逐个尝试其余精确匹配一次。
@@ -360,7 +229,7 @@ export function createRenditions({
         }
         const candidate = selection.track
         if (manualHandoff && (!stage || cancelled())) {
-          if (menu !== sourceMenu || session !== s.session) return expired
+          if (menu !== menuOwner.current || session !== s.session) return expired
           if (task.signal.aborted)
             return en ? 'Switch cancelled. Playback unchanged.' : '换源已取消，当前播放未变'
           if (expected !== undefined)
@@ -412,6 +281,9 @@ export function createRenditions({
             .then((l) => {
               if (
                 l?.lyric &&
+                lookup === task &&
+                !task.signal.aborted &&
+                entry === s.current &&
                 key === s.session &&
                 (replacement || lib.data[t.id]) === candidate &&
                 !s.lines.length &&
@@ -475,6 +347,7 @@ export function createRenditions({
   }
   type Protocol = Parameters<typeof setupProtocol>
   const get: Protocol[2] = (id) => {
+    const warming = warmup.current
     if (warming?.id === id) return warming.track
     // 恢复原录音后仍通过预备标识提供服务，包括接管后的解码器发起的范围请求。
     if (s.handoff === id) id = active(s)?.id || ''
@@ -495,12 +368,15 @@ export function createRenditions({
   })
   const { prepareNext, takeNext, syncNext } = prepared
   const prefs: Protocol[4] = (id) => {
+    const warming = warmup.current
     if (id && warming?.id === id) return playbackPrefs(warming.level)
     return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
   }
   const quality: Protocol[5] = (id, track, label, via, lx, session, delivery) => {
     if (prepared.owns(id, session)) return prepared.quality(id, track, label, via, lx)
+    const warming = warmup.current
     if (warming?.id === id && warming.track === track) {
+      if (!matchesPlaybackRequest(s, session)) return
       if (!warming.label || streamTier(label)) Object.assign(warming, { label, via, lx })
       if (warming.upgrade && belowPreference(label, preferredAudio(s.prefs))) warming.done(false)
       return
@@ -543,11 +419,14 @@ export function createRenditions({
     if (prepared.owns(id, requestSession)) return prepared.watch(id, track)
     if (id === s.handoff) id = active(s)?.id || ''
     const session = s.session
+    const handoff = s.handoff
+    const entry = s.current
     const report = video.reportFor(id, track, preview)
     return (e, timeout) => {
       report(e, timeout)
       // 预览、旧会话和未接管的预备轨不能改变当前录音的失败原因。
       if (preview != null || !matchesPlaybackRequest(s, requestSession)) return
+      if (s.handoff !== handoff || s.current !== entry) return
       if (s.session !== session || active(s)?.id !== id || (replacement || lib.data[id]) !== track) return
       lastMediaError = e
         ? {
@@ -598,18 +477,14 @@ export function createRenditions({
     }
   }
   const picker = {
-    findSources,
+    findSources: menuOwner.findSources,
+    inspect: menuOwner.inspect,
     warmed(id: unknown, ok: unknown) {
+      const warming = warmup.current
       if (warming && warming.id === id) warming.done(ok === true)
     },
-    inspect(session: unknown, token: unknown, id: string) {
-      const menu = sourceMenu
-      if (!menu || menu.token !== token || session !== s.session || session !== menu.session) return
-      const track = menuTrack(menu, id)
-      if (track) return inspectSource(menu, track)
-    },
     cancel(token: unknown) {
-      if (!sourceMenu || sourceMenu.token !== token) return
+      if (!menuOwner.current || menuOwner.current.token !== token) return
       cancelSourceMenu()
       checkPlaybackQuality()
     }
@@ -638,7 +513,7 @@ export function createRenditions({
     },
     currentPrefs: () => playbackPrefs(playbackLevel),
     beforeSeek() {
-      if (sourceMenu) lookup?.abort()
+      if (menuOwner.current) lookup?.abort()
       else upgradeTask?.abort()
     },
     interrupt() {
@@ -651,7 +526,7 @@ export function createRenditions({
     close() {
       cancel()
       prepared.cancel()
-      warming?.done(false)
+      warmup.current?.cancel()
     }
   }
 }

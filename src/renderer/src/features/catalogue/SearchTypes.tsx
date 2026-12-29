@@ -1,11 +1,10 @@
-import { type IconName, Icon } from '../../ui/Controls'
+import { Icon } from '../../ui/Controls'
 import {
   programOnly,
-  musicSearchChannels,
   channels,
   otherChannels
 } from '../../../../shared/sources'
-import { sourcesFor } from '../../../../shared/catalogue'
+import { searchIcons, searchSources } from './searchOptions'
 import { useAccounts } from '../accounts/session'
 import { useContext as useAccountContext, useState, useRef, useLayoutEffect } from 'react'
 import { AccountActions } from '../accounts/CloudLike'
@@ -15,18 +14,7 @@ import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { ArrowLeft, Hash } from 'lucide-react'
 
-export const searchIcons = {
-  music: 'songSearch',
-  programSearch: 'episodeSearch',
-  lyricSearch: 'lyricSearch',
-  artist: 'artistSearch',
-  album: 'albumSearch',
-  playlist: 'playlistSearch',
-  radio: 'radioSearch',
-  user: 'userSearch',
-  mv: 'videoSearch',
-  rank: 'searchCharts'
-} as const satisfies Record<string, IconName>
+export { searchIcons, searchSources } from './searchOptions'
 
 export function CategoryIcon({ kind, source }: { kind: string; source: string }) {
   const category = kind.replace(/Id$/, '')
@@ -54,11 +42,6 @@ export function sourceMode(key: string): string {
   if (['DB', 'DT'].includes(key)) return 'album'
   return 'music'
 }
-export function searchSources(kind: string) {
-  const keys = kind === 'music' ? musicSearchChannels : sourcesFor(kind)
-  return kind.endsWith('Id') ? keys : ['ALL', ...keys]
-}
-
 export function idTypeLabels(en: boolean): Record<string, string> {
   return {
     playlistId: en ? 'Playlist ID' : '歌单 ID',

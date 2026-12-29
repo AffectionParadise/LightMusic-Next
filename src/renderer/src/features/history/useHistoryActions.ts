@@ -38,6 +38,7 @@ export function useHistoryActions({
   const playable = useMemo(() => chosen.some(available), [chosen, available])
   const overLimit = chosen.length > historyBatchLimit
   function playChosen() {
+    if (busy || overLimit) return
     const ready = chosen.filter(available)
     replay(ready, f.view === 'resume' ? ready[0]?.position : 0)
   }
@@ -49,8 +50,10 @@ export function useHistoryActions({
           : HistorySelection.of(rows.map((e) => rowKey(e, f.view)))
       )
   }
-  const invert = () =>
+  const invert = () => {
+    if (busy) return
     pick(HistorySelection.of(rows.map((e) => rowKey(e, f.view)).filter((key) => !picked.has(key))))
+  }
   function replay(items: Row[], position = 0, index = 0) {
     if (busy || !items.length || items.length > historyBatchLimit) return
     const item = items[index]
@@ -67,6 +70,8 @@ export function useHistoryActions({
     if (item.video) playingPage()
   }
   function play(row: Row) {
+    // 查找和超量时的单曲播放不会经过筛选列表的索引校验。
+    if (busy || !rows.includes(row)) return
     if (!available(row)) return lookup(row.title + ' ' + row.artist)
     if (rows.length > historyBatchLimit) return replay([row], f.view === 'resume' ? row.position : 0)
     const items = rows.filter(available)
