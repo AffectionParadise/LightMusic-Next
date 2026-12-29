@@ -1,5 +1,7 @@
 const numeric = ['NC', 'KG', 'KW', 'MG', 'ME', 'QS', 'DB']
 export function validArtistId(source: string, id: string) {
+  // 新版人物页与旧版影人页使用两套编号，不能直接替换 URL 中的数字。
+  if (source === 'DB' && /^personage_[1-9]\d{0,23}$/.test(id)) return true
   if (source === 'ME' && /^org_[1-9]\d{0,23}$/.test(id)) return true
   if (numeric.includes(source)) return /^[1-9]\d{0,23}$/.test(id)
   return (source === 'QQ' || source === 'QI') && /^[a-zA-Z0-9_-]{1,80}$/.test(id)
@@ -22,6 +24,7 @@ export function artistLink(source: string, id: string) {
     case 'ME':
       return id.startsWith('org_') ? undefined : 'https://www.missevan.com/seiy/' + id
     case 'DB':
+      if (id.startsWith('personage_')) return 'https://www.douban.com/personage/' + id.slice(10) + '/'
       return 'https://movie.douban.com/celebrity/' + id + '/'
   }
 }
@@ -73,6 +76,15 @@ export function artistInput(input: string, source: string) {
       site = 'ME'
       id = path.match(/^\/seiy\/(\d+)$/)?.[1]
       break
+    case 'douban.com':
+    case 'm.douban.com': {
+      const person = path.match(/^\/personage\/(\d+)(?:\/creations)?$/)?.[1]
+      if (person) {
+        site = 'DB'
+        id = 'personage_' + person
+      }
+      break
+    }
     case 'movie.douban.com':
       site = 'DB'
       id = path.match(/^\/celebrity\/(\d+)$/)?.[1]

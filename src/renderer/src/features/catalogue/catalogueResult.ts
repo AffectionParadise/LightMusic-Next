@@ -79,8 +79,7 @@ export type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
 export type StationProps = DiscoverProps & { source: string; changeSource: (id: string) => void }
 
 export function externalTile(item: Entity) {
-  return (item.source === 'DB' && /^(?:book|game)_/.test(item.id)) ||
-    !supports(item.source || 'NC', item.kind + 'Id')
+  return !supports(item.source || 'NC', item.kind + 'Id')
 }
 
 // 音源筛选属于同一歌手页，仅请求使用带后缀的编号，页头操作使用歌手编号。

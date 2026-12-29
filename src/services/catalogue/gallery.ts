@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { bookPictures, dbDocument, dbImage, gamePictures, moviePreview } from '../sources/db/subjects'
 import { get, asRows, type Results } from './catalogue'
 import { obj, clean, body } from '../media/remote'
 import { picture } from '../../shared/picture'
@@ -61,22 +61,26 @@ export async function filmPictures(
   poster: boolean | 'artist',
   signal: AbortSignal
 ): Promise<Results> {
+  if (poster === false && id.startsWith('book_')) return bookPictures(id, page, signal)
+  if (poster === false && id.startsWith('game_')) return gamePictures(id, page, signal)
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   const start = (page - 1) * 30
-  const html = await body(
+  const url =
     poster === 'artist'
       ? 'https://movie.douban.com/celebrity/' + id + '/photos/?start=' + start
-      : 'https://movie.douban.com/subject/' +
-          id +
-          '/photos?type=' +
-          (poster ? 'R' : 'S') +
-          '&start=' +
-          start +
-          '&sortby=like&size=a&subtype=a',
-    signal
-  )
-  if (/captcha|access denied|安全验证/i.test(html)) throw Error('restricted')
-  const $ = load(html)
+      : 'https://movie.douban.com/subject/' + id + '/photos?type=' +
+        (poster ? 'R' : 'S') + '&start=' + start + '&sortby=like&size=a&subtype=a'
+  let $
+  try {
+    $ = dbDocument(await body(url, signal))
+  } catch (error) {
+    signal.throwIfAborted()
+    // 限制只影响图集时，首页仍能展示经编号验证的公开条目，不将封面冒充剧照。
+    if (poster !== 'artist' && page === 1 && error instanceof Error &&
+        /^(restricted|HTTP (403|404|410))$/.test(error.message))
+      return moviePreview(id, poster, signal)
+    throw error
+  }
   const count = Number(
     $('span.count')
       .text()
@@ -84,9 +88,8 @@ export async function filmPictures(
   )
   const photos: GalleryPhoto[] = []
   for (const node of $('ul.poster-col3 .cover img').toArray().slice(0, 60)) {
-    const src = picture($(node).attr('src')?.replace('/m/', '/l/'))
-    if (src && /(^|\.)doubanio\.com$/i.test(new URL(src).hostname))
-      photos.push({ src, title: clean($(node).attr('alt')) })
+    const src = dbImage($(node).attr('src')?.replace('/m/', '/l/'))
+    if (src) photos.push({ src, title: clean($(node).attr('alt')) })
   }
   if (!photos.length && !$('.poster-col3,span.count').length) throw Error('schema')
   const total = Number.isSafeInteger(count) ? count : undefined

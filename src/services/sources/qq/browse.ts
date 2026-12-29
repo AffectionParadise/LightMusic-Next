@@ -26,6 +26,53 @@ import {
   type Context,
   type Results
 } from '../../catalogue/catalogue'
+
+async function radioList(signal: AbortSignal) {
+  const data = await qqRequest('pf.radiosvr', 'GetRadiolist', { ct: '24' }, signal)
+  return tiles(
+    'QQ',
+    'radio',
+    asRows(data.radio_list).flatMap((g) =>
+      rowsOf(g.list)
+        .sort((a, b) => Number(String(a.id) === '99') - Number(String(b.id) === '99'))
+        .map((t) => ({ ...t, group: g.title }))
+    ),
+    (t) => [t.id, t.title, t.group, t.pic_url]
+  )
+}
+
+async function radioMix(term: string, signal: AbortSignal) {
+  const id = qqNumber(term)
+  if (!id) throw Error('id')
+  let batch: Row
+  try {
+    batch = await qqRequest('mb_track_radio_svr', 'get_radio_track', { id, firstplay: 1, num: 15 }, signal)
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!(error instanceof Error) || error.message !== 'schema 700000') throw error
+    // 公开电台偶尔返回 700000 且 tracks 为空。私人电台 99 不能用公共推荐代替。
+    if (id === 99) throw Error('QQ radio empty')
+    const stations = await radioList(signal)
+    signal.throwIfAborted()
+    if (!stations.items.some((item) => item.id === term)) throw Error('catalogue missing')
+    // 旧目录通常不回传编号，只接受目录中存在的编号和明确标为非默认的批次。
+    const legacy = await get(
+      'https://c.y.qq.com/v8/fcg-bin/fcg_v8_radiosonglist.fcg?format=json&labelid=' + id,
+      signal
+    )
+    signal.throwIfAborted()
+    if (legacy.code !== 0 || legacy.subcode !== 0 || legacy.default !== 0 || legacy.data == null)
+      throw Error('QQ radio empty')
+    if ([legacy.labelid, legacy.id].some((key) => key != null && qqNumber(key) !== id))
+      throw Error('schema id')
+    const result = tracks(legacy.data, qqSong)
+    if (!result.songs.length) throw Error('QQ radio empty')
+    return result
+  }
+  if (batch.id != null && qqNumber(batch.id) !== id) throw Error('schema id')
+  return tracks(batch.tracks, qqSong)
+}
+
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   if (kind.startsWith('qq') && kind !== 'qqShowSearch')
     return extraPage({ source: 'QQ', kind, term, page, signal })
@@ -44,28 +91,11 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     })
     return tiles('QQ', 'playlist', data.v_playlist, qqPlaylistTile)
   }
-  if (kind === 'newRadio') {
-    const groups = asRows((await req('pf.radiosvr', 'GetRadiolist', { ct: '24' })).radio_list)
-    return tiles(
-      'QQ',
-      'radio',
-      groups.flatMap((g) =>
-        rowsOf(g.list)
-          .sort((a, b) => Number(String(a.id) === '99') - Number(String(b.id) === '99'))
-          .map((t) => ({ ...t, group: g.title }))
-      ),
-      (t) => [t.id, t.title, t.group, t.pic_url]
-    )
-  }
+  if (kind === 'newRadio') return radioList(signal)
   if (kind === 'radioId') {
     // QqRadioInfoReq 每次取得一份动态混合推荐，再次请求会生成新列表。
     if (page !== 1) return { items: [], songs: [], more: false }
-    const batch = await req('mb_track_radio_svr', 'get_radio_track', {
-      id: Number(term),
-      firstplay: 1,
-      num: 15
-    })
-    const result = tracks(batch.tracks, qqSong)
+    const result = await radioMix(term, signal)
     return { ...result, total: result.songs.length, more: false }
   }
   if (kind === 'rank')

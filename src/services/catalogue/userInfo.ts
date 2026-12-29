@@ -3,8 +3,10 @@ import { userLink, validUserId } from '../../shared/user'
 import type { PlaylistInfo } from '../../shared/playlist'
 import type { Entity } from '../../shared/model'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
+import { checkForumMaintenance } from './forum'
 import { get, resultCount } from './catalogue'
-import { body, clean, field, obj, json } from '../media/remote'
+import { body, clean, field, obj } from '../media/remote'
+import { hkAuthor } from '../sources/hk/author'
 import { ncWeapi } from '../integrations/neteaseApi'
 
 type Details = CollectionFields & {
@@ -36,7 +38,7 @@ export async function userInfo(
     return r
   }
   if (source === 'QQ') {
-    // QqUserInfoReq 直接使用加密 UIN 和公开搜索卡片。
+    // 自建歌单会附带经编号核验的公开资料。单独刷新只复用同一用户的卡片。
     if (previous?.kind !== 'user' || previous.source !== source || previous.id !== id)
       throw Error('restricted')
     return { item: previous, tags: [], description: previous.by }
@@ -94,17 +96,10 @@ export async function userInfo(
       radios: t.albumsCount
     })
   }
-  const url =
-    source === 'HF' && !id.startsWith('singer_')
-      ? 'https://www.hifiti.net/user-' + id + '.htm'
-      : userLink(source, id)!
-  const raw = await body(url, signal)
   if (source === 'HK') {
-    const m = raw.match(/"author_info"\s*:\s*(\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*\})/)
-    if (!m) throw Error('restricted')
-    const t = obj(json(m[1]))
+    const { author: t } = await hkAuthor(id, signal)
     return profile({
-      id: clean(t.id),
+      id,
       name: t.name,
       image: t.avatar,
       text: t.wishes,
@@ -112,6 +107,11 @@ export async function userInfo(
       works: t.videoCnt
     })
   }
+  const url =
+    source === 'HF' && !id.startsWith('singer_')
+      ? 'https://www.hifiti.net/user-' + id + '.htm'
+      : userLink(source, id)!
+  const raw = await body(url, signal)
   const $ = load(raw)
   const text = (s: string) => $(s).first().text().trim()
   const img = (s: string) => $(s).first().attr('src')
@@ -152,7 +152,10 @@ export async function userInfo(
     })
   }
   if (source === 'HF' && id.startsWith('singer_')) {
-    if (!$('.singer-list-title,.singer-brief-container').length) throw Error('schema')
+    if (!$('.singer-list-title,.singer-brief-container').length) {
+      checkForumMaintenance(source, $)
+      throw Error('schema')
+    }
     return profile({
       name: text('h1').replace(/\s*歌曲合集.*$/, ''),
       text: text('.singer-brief-container'),
@@ -160,7 +163,10 @@ export async function userInfo(
     })
   }
   const card = $('.col-md-2.text-center,.user-info').first()
-  if (!card.length) throw Error('restricted')
+  if (!card.length) {
+    checkForumMaintenance(source, $)
+    throw Error('restricted')
+  }
   const image = card.find('img').first().attr('src')
   return profile({
     name: card.find('b,.username').first().text(),

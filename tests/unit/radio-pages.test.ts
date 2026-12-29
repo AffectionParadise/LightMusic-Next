@@ -177,6 +177,27 @@ it('does not use XM metadata to fabricate a verified episode list', async () => 
     noDownload: false
   })
 })
+it('咪咕电台优先匹配分类目录，缺项或暂时失败时才读取时序页', async () => {
+  const station = { resId: '22063663', txt: '示例电台' }
+  const request = vi.fn(async (url: string) => {
+    if (url.includes('/category/list/'))
+      return Response.json({ code: '000000', data: { category: [station] } })
+    return Response.json({
+      code: '000000', data: { contents: [{ title: '时序电台', contents: [{ ...station, resId: '123' }] }] }
+    })
+  })
+  vi.stubGlobal('fetch', request)
+  expect((await radioInfo('MG', '22063663', sig())).item.name).toBe('示例电台')
+  expect(request).toHaveBeenCalledTimes(1)
+  expect((await radioInfo('MG', '123', sig())).item.id).toBe('123')
+  expect(request).toHaveBeenCalledTimes(3)
+  request.mockRejectedValueOnce(new TypeError('fetch failed'))
+  expect((await radioInfo('MG', '123', sig())).item.id).toBe('123')
+  request.mockResolvedValueOnce(new Response(null, { status: 429 }))
+  await expect(radioInfo('MG', '123', sig())).rejects.toThrow('HTTP 429')
+  expect(request).toHaveBeenCalledTimes(6)
+})
+
 it('respects short MG batches and QQ single mixes', async () => {
   const f = vi.fn(async (input: string) => {
     const u = new URL(input)

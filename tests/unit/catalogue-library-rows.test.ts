@@ -63,7 +63,8 @@ it('喜马拉雅父项变更时剪除子级，酷狗只复用当前榜单内已�
 
 it('卡片和菜单依据相同的详情能力决定是否外跳', () => {
   const item = { id: 'book_1', source: 'DB', kind: 'radio' as const, name: '', by: '' }
-  expect(externalTile(item)).toBe(true)
-  expect(externalTile({ ...item, id: 'game_1' })).toBe(true)
+  expect(externalTile(item)).toBe(false)
+  expect(externalTile({ ...item, id: 'game_1' })).toBe(false)
+  expect(externalTile({ ...item, id: '1', kind: 'album' })).toBe(true)
   expect(externalTile({ ...item, id: '1', kind: 'playlist', source: 'NC' })).toBe(false)
 })

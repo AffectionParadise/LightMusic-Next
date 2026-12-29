@@ -1,10 +1,29 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { parseForum } from '../../src/services/catalogue/forum'
-import { forumListings } from '../../src/services/catalogue/forumCatalogue'
+import { forumAuthor, forumListings } from '../../src/services/catalogue/forumCatalogue'
+import { userInfo } from '../../src/services/catalogue/userInfo'
 import { catalogueIssue, mediaIssue, search } from '../../src/services/online'
 
 const notice = '<div class="card-body text-center"><h4 class="card-title mb-2">大版本维护升级中</h4></div>'
 afterEach(() => vi.unstubAllGlobals())
+
+it.each(['1', 'singer_19'])('keeps HiFiTi maintenance feedback consistent for profile and works %s', async (id) => {
+  vi.stubGlobal('fetch', async () => new Response(notice))
+  const signal = new AbortController().signal
+  await expect(userInfo('HF', id, signal)).rejects.toThrow('HF maintenance')
+  await expect(forumAuthor('HF', id, 1, signal)).rejects.toThrow('HF maintenance')
+})
+
+it('keeps profile access limits and working cards distinct from maintenance', async () => {
+  const signal = new AbortController().signal
+  vi.stubGlobal('fetch', async () => new Response('<main>无权查看他人资料</main>'))
+  await expect(userInfo('GG', '1', signal)).rejects.toThrow('restricted')
+  await expect(forumAuthor('GG', '1', 1, signal)).rejects.toThrow('restricted')
+  await expect(userInfo('HF', '1', signal)).rejects.toThrow('restricted')
+  await expect(userInfo('HF', 'singer_19', signal)).rejects.toThrow('schema')
+  vi.stubGlobal('fetch', async () => new Response(notice + '<div class="user-info"><b>海风</b></div>'))
+  await expect(userInfo('HF', '1', signal)).resolves.toMatchObject({ item: { name: '海风' } })
+})
 
 it('reports a HiFiTi maintenance page consistently without treating it as an empty catalogue', async () => {
   vi.stubGlobal('fetch', async () => new Response(notice))

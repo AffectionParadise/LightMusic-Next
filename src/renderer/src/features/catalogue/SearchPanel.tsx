@@ -236,6 +236,8 @@ export function SearchPanel({
     ? cn('输入 am 歌单、ml 收藏夹编号或链接','Enter an am playlist or ml folder ID or link')
     : source === 'FS' && kind === 'playlistId'
     ? cn('输入用户编号_歌单编号，或粘贴 5sing 歌单链接', 'Enter userID_playlistID or a 5sing playlist link')
+    : source === 'DB' && kind === 'artistId'
+    ? cn('影人编号、personage_人物编号或主页链接', 'Celebrity ID, personage_ID or profile URL')
     : source === 'DB' && kind === 'radioId'
     ? cn('电影编号、book_图书编号、game_游戏编号或链接', 'Film ID, book_ID, game_ID or link')
     : source === 'XM' && kind === 'radioId'

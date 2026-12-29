@@ -22,6 +22,7 @@ export function catalogueIssue(source: string, error: unknown, timedOut = false)
   if (!timedOut && error instanceof Error) {
     if (error.message === 'catalogue missing') return 'missing'
     if (error.message === 'catalogue limited') return 'limited'
+    if (source === 'QQ' && error.message === 'QQ radio empty') return 'qqRadioEmpty'
   }
   if (source === 'YY' && !timedOut && error instanceof Error) {
     if (error.message === 'YY website') return 'yyWebsite'

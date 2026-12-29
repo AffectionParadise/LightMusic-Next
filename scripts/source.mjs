@@ -236,6 +236,7 @@ const entries = [
   'docs/planning/search-relevance.md',
   'docs/planning/search-ui.md',
   'docs/planning/search-layout.svg',
+  'docs/reports/search-id-live.md',
   'docs/reports/search-recovery.md',
   'docs/reports/search-refactor.md',
   'docs/reports/netease-api-audit.md',

@@ -83,6 +83,7 @@ function Station(props: StationProps) {
     tracks: { selected, selectRows, ids, songsVisible, hasVideo, playable, invert, selectAll }
   } = session
   const cn = (a: string, b: string) => (en ? b : a)
+  const partialGallery = result?.source === 'DB' && result.album?.partial
   const [comments, setComments] = useState<CommentTarget>()
   const tileMenu = useItemMenu()
   const leaders = useChartPreview({ s, en, send }, (kind, id, site, title, cover) => {
@@ -337,6 +338,23 @@ function Station(props: StationProps) {
           </CatalogueHeader>
         )}
         <Reveal>
+          {partialGallery && !msg && (
+            <p className="lookup-notice" role="status">
+              {result.kind === 'artistId'
+                ? result.items.length
+                  ? cn('仅列出合作记录中可核对的作品，完整片目暂不可用。', 'Only verified collaborations are shown. The full filmography is unavailable.')
+                  : cn('已加载影人资料，完整片目暂不可用。', 'Profile loaded. The filmography is unavailable.')
+                : result.photos?.length
+                  ? result.kind === 'radioPostersId'
+                    ? cn('仅显示影片主海报，完整海报集暂不可用。', 'Only the main poster is available.')
+                    : cn('仅显示影片页公开的剧照，完整图集暂不可用。', 'Showing the stills preview. The full gallery is unavailable.')
+                  : cn('已加载条目资料，豆瓣图集暂不可用。', 'Details loaded. The Douban gallery is unavailable.')}
+              <button type="button" className="pill" disabled={loading}
+                onClick={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}>
+                {cn('重新加载', 'Reload')}
+              </button>
+            </p>
+          )}
           {result?.ncGap && (
             <p className="lookup-notice" role="status">
               {cn('网易云未列出 ' + result.ncGap.unlisted + ' 首，已加载页中有 ' + result.ncGap.positions.length + ' 首缺少详情。', 'NetEase omitted ' + result.ncGap.unlisted + ' IDs. Missing details on loaded pages: ' + result.ncGap.positions.length + '. ')}
@@ -409,7 +427,7 @@ function Station(props: StationProps) {
             )}
           </div>
         )}
-        {result?.photos && (
+        {!!result?.photos?.length && (
           <Gallery
             key={result.source + result.kind + result.term}
             photos={result.photos}
@@ -584,7 +602,7 @@ function Station(props: StationProps) {
           !result.kg?.excerpt?.length &&
           !result.kg?.collections?.length &&
           !result.notes?.some(matches) &&
-          !result.photos?.length &&
+          !result.photos?.length && !partialGallery &&
           (result.kind === 'saved' && saved ? saved.empty : (
             result.ended && !filter ? (
               <p className="lookup-notice" role="status">

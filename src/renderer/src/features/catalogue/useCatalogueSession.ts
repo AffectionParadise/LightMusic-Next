@@ -566,6 +566,7 @@ export function useCatalogueSession(props: StationProps) {
                 : target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
                 ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
                 : cn('来源限制访问', 'Access restricted'),
+              qqRadioEmpty: cn('QQ 音乐暂未返回该电台的节目，请稍后重试。', 'QQ Music returned no tracks for this station. Try again later.'),
               missing: cn('未找到这项资源。请核对音源和编号，资源也可能已下架。', 'Item not found. Check the source and ID. The item may have been removed.'),
               network: cn('未能获取音源数据，请检查网络或稍后重试。', 'Could not retrieve data. Check your connection or try again later.'),
               limited: cn('请求过于频繁', 'Rate limited'),

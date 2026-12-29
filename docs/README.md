@@ -237,6 +237,7 @@
 | --- | --- | --- |
 | 多音源搜索 | [相关度排序](planning/search-relevance.md) | [逐源验证](reports/search-refactor.md) |
 | 搜索入口 | [早期抽样](reports/search-check.md) | [九个入口复测](reports/search-recovery.md) |
+| 按 ID 打开 | [桌面联网脚本](../tests/live/search-id.mjs) | [55 种组合和追加样本](reports/search-id-live.md) |
 | 推荐筛选 | [动态标签](reports/recommendation-check.md) | [栏目联网复测](reports/recommendation-tabs.md) |
 | 评论 | [Java 功能对照](parity/comments-parity.md) | [登录与评论](guides/library.md#登录后发表评论) |
 

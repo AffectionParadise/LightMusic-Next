@@ -165,6 +165,28 @@ it('keeps both QQ libraries, removes placeholders, and isolates unavailable sect
   expect(await qqUser('abc', 'userId', 2, sig())).toMatchObject({ more: false, items: [{ id: '31' }] })
   await expect(qqUser('abc', 'userSavedId', 1, sig())).rejects.toThrow('restricted')
 })
+it('按 QQ 公开身份读取自建歌单，过滤隐藏占位且不将私密分类判成整页失败', async () => {
+  const fetcher = mock((url) => url.searchParams.has('hostuin') ? {
+    code: 0, data: {
+      encrypt_uin: 'abc**', hostname: '公开作者', disslist: [
+        { tid: 0, diss_name: '占位' }, { tid: 3, dir_show: 0, diss_name: '隐藏' },
+        ...Array.from({ length: 30 }, (_, i) => ({ tid: i + 4, dir_show: 1, diss_name: '公开歌单' }))
+      ]
+    }
+  } : { code: 4000 })
+  const result = await discover('userId', 'abc**', 1, sig(), 'QQ')
+  expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('hostuin=abc**'), expect.objectContaining({
+    redirect: 'manual', headers: { Referer: 'https://y.qq.com/' }
+  }))
+  expect(result.album?.item).toMatchObject({ kind: 'user', id: 'abc**', name: '公开作者' })
+  expect(result.items).toHaveLength(30)
+  expect(result.items[0]).toMatchObject({ id: '4', creatorId: 'abc**' })
+  expect(result.more).toBe(false)
+  await expect(qqUser('other', 'userCreatedId', 1, sig())).rejects.toThrow('schema id')
+  mock(() => ({ code: 4000 }))
+  await expect(qqUser('abc**', 'userId', 1, sig())).rejects.toThrow('restricted')
+})
+
 it('requests XM user pages with page and orderType and checks the owner', async () => {
   mock((u) => {
     expect(u.searchParams.get('page')).toBe('2')

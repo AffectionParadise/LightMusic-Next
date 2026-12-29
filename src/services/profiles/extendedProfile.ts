@@ -1,4 +1,4 @@
-import { validUserId } from '../../shared/user'
+import { hkVideos } from '../sources/hk/author'
 import { dtProfile } from './dtProfile'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { qiDirectory, qiId } from '../catalogue/qiDirectory'
@@ -11,16 +11,14 @@ import {
   get,
   asRows,
   tiles,
-  tracks,
-  metadata,
-  seconds,
   resultCount,
   type Results,
   type Row
 } from '../catalogue/catalogue'
-import { obj, field, clean, body, remoteTrack } from '../media/remote'
+import { obj, field, clean, body } from '../media/remote'
 import { fiveSingDirectory } from '../integrations/fiveSing'
 import { filmPictures } from '../catalogue/gallery'
+import { filmography } from '../sources/db/filmography'
 
 function paged(data: Results, total: unknown, page: number, size = 30): Results {
   const count = Number(total)
@@ -42,7 +40,8 @@ export function extendedProfile(
     return connections(source, id, kind === 'userFansId', page, signal)
   if (source === 'FS' && (kind === 'userId' || kind === 'userCoversId' || kind === 'userBackingId'))
     return fiveSingDirectory({ source, kind, term: id, page, signal })
-  if (source === 'DB' && ['artistId', 'artistFansId', 'artistPartnersId', 'radioArtistsId'].includes(kind))
+  if (source === 'DB' && kind === 'artistId') return filmography(id, page, signal)
+  if (source === 'DB' && ['artistFansId', 'artistPartnersId', 'radioArtistsId'].includes(kind))
     return filmPeople(kind, id, page, signal)
   if (kind === 'artistPhotosId' && source === 'DB') return filmPictures(id, page, 'artist', signal)
   if ((source === 'HF' || source === 'GG') && kind === 'userId')
@@ -258,76 +257,28 @@ async function connections(
   throw Error('source')
 }
 
-const videoCursors = new Map<string, { next: string; until: number }>()
-async function hkVideos(id:string, page:number, signal: AbortSignal):Promise<Results> {
-  if (!validUserId('HK',id)) throw Error('id')
-  const key = (n: number) => id + '/' + n
-  const prev = videoCursors.get(key(page))
-  if (page > 1 && (!prev || prev.until < Date.now())) throw Error('cursor')
-  const cursor = page === 1 ? '' : prev!.next
-  const r = await get(
-    'https://haokan.baidu.com/web/author/listall?app_id=' + id + '&rn=20&ctime=' + cursor,
-    signal
-  )
-  // 作者目录会在 HTTP 成功时用 101007 表示暂时的请求错误，响应本身仍是有效 JSON。
-  if (Number(r.errno) === 101007) throw Error('network')
-  if (Number(r.errno)) throw Error('schema ' + r.errno)
-  const data = obj(r.data)
-  if (data.anti) throw Error('restricted')
-  const next = clean(data.ctime)
-  const result = tracks(data.results, (row) => {
-    const t = obj(row.content || row)
-    return metadata(
-      remoteTrack('HK', t.vid, t.title, t.author || t.authorName, 'MV', seconds(t.duration), true),
-      t.poster,
-      { credits: [{ id, name: t.author || t.authorName }] }
-    )
-  })
-  signal.throwIfAborted()
-  const more =
-    result.songs.length > 0 &&
-    /^\d{1,22}$/.test(next) &&
-    next !== cursor &&
-    next !== '0' &&
-    Number(data.has_more) !== 0
-  if (more) {
-    if (videoCursors.size >= 256) videoCursors.delete(videoCursors.keys().next().value!)
-    videoCursors.set(key(page + 1), { next, until: Date.now() + 600000 })
-  } else videoCursors.delete(key(page + 1))
-  return { ...result, more }
-}
-
 async function filmPeople(kind: string, id: string, page: number, signal: AbortSignal): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   const cast = kind === 'radioArtistsId',
-    fans = kind === 'artistFansId',
-    films = kind === 'artistId'
+    fans = kind === 'artistFansId'
   const path = cast
     ? 'subject/' + id + '/celebrities/'
-    : 'celebrity/' +
-      id +
-      '/' +
-      (fans ? 'fans' : films ? 'movies' : 'partners') +
-      '?start=' +
-      (page - 1) * (fans ? 20 : 10) +
-      (films ? '&format=pic&sortby=time' : '')
+    : 'celebrity/' + id + '/' + (fans ? 'fans' : 'partners') + '?start=' + (page - 1) * (fans ? 20 : 10)
   const html = await body('https://movie.douban.com/' + path, signal)
   if (/captcha|access denied|安全验证/i.test(html)) throw Error('restricted')
   const $ = load(html)
   const rows: Row[] = []
   for (const el of $(
-    cast ? 'li.celebrity' : fans ? 'dl.obu' : films ? '.grid_view > ul > li > dl' : '.partners.item'
+    cast ? 'li.celebrity' : fans ? 'dl.obu' : '.partners.item'
   ).toArray()) {
     const box = $(el),
-      a = box.find(cast ? 'span.name a' : fans ? 'dd a' : films ? 'h6 a' : '.info a').first()
+      a = box.find(cast ? 'span.name a' : fans ? 'dd a' : '.info a').first()
     const href = a.attr('href') || ''
-    const id = href.match(
-      fans ? /\/people\/([\w-]+)/ : films ? /\/subject\/(\d+)/ : /\/celebrity\/(\d+)/
-    )?.[1]
+    const id = href.match(fans ? /\/people\/([\w-]+)/ : /\/celebrity\/(\d+)/)?.[1]
     rows.push({
       id,
       name: clean(a.text()),
-      by: clean(box.find('.role,h6 span').first().text()),
+      by: clean(box.find('.role').first().text()),
       pic:
         box.find('img').first().attr('src') ||
         box
@@ -338,7 +289,7 @@ async function filmPeople(kind: string, id: string, page: number, signal: AbortS
   }
   if (!rows.length && !$('#content').length) throw Error('schema')
   return {
-    ...tiles('DB', fans ? 'user' : films ? 'radio' : 'artist', rows, (t) => [t.id, t.name, t.by, t.pic]),
+    ...tiles('DB', fans ? 'user' : 'artist', rows, (t) => [t.id, t.name, t.by, t.pic]),
     more: !cast && !!$('.paginator .next a').length
   }
 }

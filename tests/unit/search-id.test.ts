@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { sourcesFor } from '../../src/shared/catalogue'
 import { albumLink } from '../../src/shared/album'
+import { profileTabs } from '../../src/shared/profiles'
+import { entityPage } from '../../src/services/catalogue/otherCatalogue'
 import { artistLink } from '../../src/shared/artist'
 import { playlistLink } from '../../src/shared/playlist'
 import { radioLink } from '../../src/shared/radio'
@@ -10,6 +12,30 @@ import { catalogueIssue } from '../../src/services/media/streamErrors'
 import { discover } from '../../src/services/catalogue/discover'
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('区分豆瓣新旧影人编号并避免将图书、游戏送进电影分类', () => {
+  for (const url of ['https://www.douban.com/personage/27253787/creations', 'https://m.douban.com/personage/27253787/']) {
+    const item = { source: 'DB', id: 'personage_27253787' }
+    expect(identifyLink(url)).toEqual({ ...item, kind: 'artistId' })
+    expect(entityPage({ ...item, kind: 'artist', name: '', by: '' })).toBe('https://www.douban.com/personage/27253787/')
+    expect(profileTabs('DB', 'artistId', item.id)).toEqual([])
+  }
+  expect(identifyLink('https://movie.douban.com/celebrity/1048026/')).toMatchObject({ source: 'DB', id: '1048026' })
+  expect(identifyLink('https://www.douban.com/personage/0/')).toBeUndefined()
+  expect(identifyLink('https://www.douban.com.example/personage/17/')).toBeUndefined()
+  expect(profileTabs('DB', 'radioId', '1292052')).toContain('radioPostersId')
+  for (const id of ['book_1084336', 'game_35184766']) {
+    expect(profileTabs('DB', 'radioId', id)).toEqual([])
+    expect(identifyLink(radioLink('DB', id)!)).toEqual({ kind: 'radioId', source: 'DB', id })
+  }
+})
+
+it('区分 QQ 音乐电台暂不可用、网络超时和其他来源错误', () => {
+  const unavailable = Error('QQ radio empty')
+  expect(catalogueIssue('QQ', unavailable)).toBe('qqRadioEmpty')
+  expect(catalogueIssue('QQ', unavailable, true)).toBe('timeout')
+  expect(catalogueIssue('NC', unavailable)).not.toBe('qqRadioEmpty')
+})
 
 const links: Record<string, typeof albumLink | undefined> = {
   albumId: albumLink, artistId: artistLink, playlistId: playlistLink, radioId: radioLink, userId: userLink, rankId: undefined

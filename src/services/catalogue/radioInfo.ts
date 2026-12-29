@@ -6,6 +6,7 @@ import { get, type Row } from './catalogue'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
 import { obj, rowsOf } from '../media/remote'
 import { dramaEpisodes } from './stations'
+import { serviceError } from '../media/streamErrors'
 import { ncWeapi } from '../integrations/neteaseApi'
 
 export async function radioInfo(source: string, id: string, signal: AbortSignal): Promise<PlaylistInfo> {
@@ -87,7 +88,17 @@ export async function radioInfo(source: string, id: string, signal: AbortSignal)
     const page = await requireSource(source).browse({ source, kind, term: '', page: 1, signal })
     return page.items.find((t) => t.id === id && t.kind === 'radio')
   }
-  const t = (await entry('newRadio')) || (source === 'MG' ? await entry('hotRadio') : undefined)
+  // 咪咕时序页只列出当期的一小部分电台。优先按分类目录精确匹配，避免让时序页故障阻断常驻电台。
+  let t
+  if (source === 'MG') {
+    t = await entry('hotRadio').catch((error) => {
+      signal.throwIfAborted()
+      if (!['format', 'network', 'offline'].includes(serviceError(error))) throw error
+      return undefined
+    })
+    signal.throwIfAborted()
+  }
+  t ??= await entry('newRadio')
   if (!t) throw Error('schema id')
   return make({ id: t.id, name: t.name, plays: t.plays, tags: t.by ? [t.by] : [], image: t.image })
 }

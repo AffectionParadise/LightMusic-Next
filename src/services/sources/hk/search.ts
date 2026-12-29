@@ -7,7 +7,7 @@ import { get, metadata, seconds, tracks, type Results, type Row } from '../../ca
 import { type Local } from '../../../shared/model'
 import { body, field, json, obj, remoteTrack, rowsOf } from '../../media/remote'
 
-function videoRows(id: unknown, meta: Row) {
+export function videoRows(id: unknown, meta: Row) {
   const rows = remoteTrack(
     'HK',
     id,

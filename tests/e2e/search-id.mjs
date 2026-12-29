@@ -2,7 +2,7 @@
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempDisposableSync, mkdirSync } from 'node:fs'
+import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const shots = process.env.LIGHTMUSIC_SHOTS
@@ -217,9 +217,16 @@ try {
     assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     assert.ok(await card.locator('.primary').evaluate(el => {
       const b = el.getBoundingClientRect()
-      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+      return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight &&
+        el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
     }))
-    if (shots && value === '444') await w.screenshot({ path: join(shots, 'id-missing-en.png'), scale: 'css' })
+    if (shots && value === '444') {
+      // Electron 的页面已应用缩放，按 CSS 尺寸二次截取会裁掉重试按钮。
+      const image = await app.evaluate(async ({ BrowserWindow }) =>
+        (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64')
+      )
+      writeFileSync(join(shots, 'id-missing-en.png'), Buffer.from(image, 'base64'))
+    }
     await leave(value)
   }
   assert.deepEqual(errors, [])
