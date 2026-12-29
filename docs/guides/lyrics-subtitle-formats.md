@@ -6,11 +6,14 @@
 
 ## 轻音现在能打开什么
 
+原文、译文、罗马音或假名分开保存时，参阅[配套文件命名与同步实测](../reports/lyric-companion-sync.md)。其中列出 LDDC JSON v1、LDDC ASS、Advanced LRC 和单层 LAB 的识别方法与限制。
+
 遇到歌词能打开却缺译文、逐字时间不对或同名文件未被选中的情况，可以查看[按入口排查的格式缺口和临时处理方法](../reports/lyric-format-audit.md)与[逐例回读表](../reports/data/lyric-formats.md)。
 
 | 场景 | 可选文件 |
 | --- | --- |
 | 歌曲旁的歌词、手动加载歌词 | `.ttml .amll .lqe .yrc .qrc .krc .lrcx .mrc .lys .alrc .eslrc .spl .lyl .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt`<br>**处理范围**　优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
+| 歌词制作与标注 | `.lab` 三列单层标签，支持 HTK 刻度或秒。LDDC 可用 `.json` 或 `.ass`，Advanced LRC 可用 `.alrc` 或 `.lrc` |
 | 卡拉 OK 与乐谱歌词 | `.mid .midi .kar .txt .jsonl .cho .chordpro .chopro .musicxml .mxl .mei .ly .abc .cdg .zip`<br>**处理范围**　读取常见歌词事件、音节或谱面文字。CD+G 与单份 CDG 压缩包按音频时钟绘制图形 |
 | 遗留歌词文件 | `.lml`<br>**处理范围**　兼容旧文件的只读后备入口 |
 | 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言<br>**处理范围**　双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |

@@ -130,6 +130,8 @@
 
 ### 弹层实测
 
+从设置、队列、曲目信息或播放选项打开子窗口后，保留原窗口的滚动位置与编辑状态。仅顶层响应键盘与指针。关闭子窗口应回到原入口，长按 Esc 只退一层。切到完整队列或歌手页等主界面时结束这组弹窗。构建后运行[嵌套弹窗回归](../../tests/e2e/panel-stack.mjs) `node tests/e2e/panel-stack.mjs`，再用 `node tests/e2e/queue-save.mjs` 和 `node tests/e2e/folia-panels.mjs` 检查菜单入口和多层返回。
+
 参见[四种背景的实测记录](../reports/overlay-surfaces.md)。构建后依次运行 `node tests/e2e/appearance.mjs`，每次带一个下列参数。测试使用隔离曲库，截图和采样结果写到 `LIGHTMUSIC_SHOTS` 指定的目录，默认使用 `.scratch/runs/appearance/`。
 
 | 参数 | 检查范围 |

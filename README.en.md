@@ -53,33 +53,15 @@ Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without
 
 ![Bad Apple!! with album art, spectrum and playback controls on the left, and synchronized Japanese lyrics, romanization and Chinese translation on the right](docs/screenshots/bad-apple.png)
 
-<details>
-<summary>Library and listening report screenshots</summary>
-
-**Your collection**　Import music, edit tags and put your favorites in a playlist.
-
-![Local library and playlists](docs/screenshots/library.png)
-
-**Listening report**　Browse your listening calendar, replay top tracks and design a poster.
-
-![Listening report with sample data](docs/screenshots/annual.png)
-
-</details>
-
-<details>
-<summary>More screenshots of discovery, desktop controls and downloads</summary>
-
-| View | What to look for |
+| Local library | Discover |
 | --- | --- |
-| [Search](docs/screenshots/search-sources.png) | Choose a category and provider |
-| [Discover](docs/screenshots/recommend-sources.png) | Filter recommendations by tag |
-| [Desktop lyrics](docs/screenshots/desktop-follow.png) | Follow the current line over another app |
-| [Mini player](docs/screenshots/mini-tools.png) | Control playback in a small window |
-| [Files](docs/screenshots/download-center.png) | Review download tasks and local files |
+| ![Light theme showing tracks, cover art, artists and albums](docs/screenshots/library.png) | ![Charts, curated playlists and category filters](docs/screenshots/discover.png) |
+| **Listening report** | **Themes and colors** |
+| ![Listening time and days beside an illustrated record sleeve, with quarterly trends below](docs/screenshots/annual.png) | ![Theme library with the active theme, filters and previews](docs/screenshots/theme-library.png) |
 
-</details>
+[More screenshots](docs/screenshots/README.md) · [Immersive artwork](docs/screenshots/immersive-warm-wide.png) · [Card materials](docs/screenshots/card-materials.png) · [Poster preview](docs/screenshots/annual-studio.png)
 
-Images show several builds and themes. The listening report uses simulated data. Providers determine content and quality availability.
+The first screenshot shows multilingual lyrics for *Bad Apple!!*. The library, recommendations and listening report use demo data.
 
 ## Features
 
@@ -222,6 +204,8 @@ Open **Library → Listening report** and choose a day, week, month, quarter, ye
 Group the [playback timeline](docs/guides/history.md#playback-history) by date or session to report on individual tracks or a selection. Hiding the report under **Settings → Appearance → Sidebar & shortcuts**, pausing recording or setting the recent limit to zero preserves existing [statistics](docs/guides/annual.md#listening-report).
 
 ### Themes and colors
+
+Go to **Settings → Themes → Themes & material → [Card material](docs/screenshots/card-materials.png)** to choose Classic, Frosted, Liquid glass, Aurora or Solid. Cards default to Classic and the player bar to Frosted. Each saves its own finish and tint level.
 
 Open the palette and click a theme to apply and save it. Double-click to also close the window. Choose **Edit a copy** to preview HEX, RGB or HSV adjustments, then select **Save and apply** to use the copy. Use Themes to adjust color mode, cover accents, contrast and the playback bar. You can exchange `.lmt` themes and import Java custom theme folders. Under Appearance, refresh system fonts, preview a family and set different fonts for the interface and lyrics. Importing a font creates an application copy.
 

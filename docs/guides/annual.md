@@ -8,7 +8,7 @@
 
 入口默认显示，可在 **设置 → 外观 → 侧栏与快捷入口** 中关闭「听歌报告」。隐藏入口会保留统计和历史记录。
 
-![听歌报告的示例数据，唱片下方是季度对比和曲目足迹](../screenshots/annual.png)
+![演示报告中，听歌总时长旁是海岸黑胶封套，下方是季度对比和曲目足迹](../screenshots/annual.png)
 
 *界面和海报使用[自动化用例](../../tests/e2e/annual.mjs)生成的虚构曲目与模拟统计。应用内只显示当前资料目录中的记录。*
 
@@ -45,7 +45,7 @@
 
 趋势图下方的 **上期** 按上一完整自然周期比较。自定义范围与紧邻的前一段等长日期比较。当前周期仍在进行时，本期只累计已播放的时长。上期没有记录时不显示差值，全部记录不做上期比较。
 
-![八月的演示记录，左侧为上期对比、时段与日历，右侧为星期分布和周末占比](../screenshots/listening-insights.png)
+![八月模拟记录中的听歌日历，日期色块深浅表示当日收听时长](../screenshots/listening-insights.png)
 
 ## 找回常听的歌
 
@@ -55,13 +55,13 @@
 
 没有更早记录的曲目列为「首次记录」。完整报告选「全部」时没有更早的区间，因此不显示分组。所选报告只区分选择内有没有更早的记录，避免把漏选的日期当成收听间隔。
 
-![模拟记录中的三组曲目与天数榜，北岸来信相隔三十天后在本期听了四天](../screenshots/listening-footprints.png)
+![模拟记录中按上次播放时间分组，北岸来信相隔三十天后在本期听了四天](../screenshots/listening-footprints-panel.png)
 
 **星期分布 → 按时段**　日期范围至少 14 天且有两天或以上听过歌时可用。每格是该星期几与六小时时段交集内的累计时长。下划线标出最高值，边框标出当前选择。选中格子查看合计、实际有记录的天数和代表曲。点 **查看明细** 查看该格所有保留的播放，或点代表曲旁的明细按钮只看这首。旧汇总仍能计时，明细可能已经到期。
 
 按 Tab 进入图表，方向键跳过空格，Enter 或空格确认，Esc 从其他格回到已选格。窄窗口中星期改为纵排。进入明细后点返回，报告会恢复原来的排序、分组、所选格和焦点。
 
-![星期时段图选中周三夜晚，两天合计十八分钟，代表曲为纸月亮](../screenshots/listening-weekdays.png)
+![星期时段图选中周三夜晚，两天合计十八分钟，代表曲为纸月亮](../screenshots/listening-weekdays-panel.png)
 
 *这两张截图来自[桌面测试](../../tests/e2e/listening-insights.mjs)的五首虚构曲目。两周合计 100 分钟，其中夜晚 46 分钟，有明细可查的夜晚播放共 34 分钟。*
 
@@ -146,9 +146,11 @@
 
 ## 制作和保存海报
 
-在报告右上角点 **制作海报**，或跳到回顾的 **海报** 章节。默认的 **落日星环** 从左到右依次标出趋势图里的各段时间，光点越大，收听越久，白点标出峰值。**极光之夜** 将趋势画成光带，**暮色海岸** 和 **日光纸笺** 用同一组数据描绘山脊，**深海黑胶** 把年份刻在唱片中央。五款海报都显示日期范围、趋势图和分段对比中的收听高峰。
+在报告右上角点 **制作海报**，或跳到回顾的 **海报** 章节。默认的 **海岸黑胶** 沿用报告里的灯塔与落日封套，唱片中央印着年份，跨年时同时印出起止年份。更改[卡片背景材质](appearance.md#卡片背景材质)不会改变海报。
 
-![海报编辑页左侧有五款封面与隐藏曲名开关，右侧为落日星环预览](../screenshots/annual-studio.png)
+**落日星环** 从左到右依次标出趋势图里的各段时间，光点越大，收听越久，白点标出峰值。**极光之夜** 将趋势画成光带，**暮色海岸** 和 **日光纸笺** 用同一组数据描绘山脊。五款海报都显示日期范围、趋势图和分段对比中的收听高峰。
+
+![海报编辑页左侧有五款封面与隐藏曲名开关，右侧为海岸黑胶预览](../screenshots/annual-studio.png)
 
 打开 **隐藏曲名和歌手**，海报下方会换成常听时段、时长占比和听歌日均。日期范围、总时长、听歌天数、曲目数、最长连续天数和收听趋势仍然可见。请在分享前核对右侧预览。本次回顾中切换章节会保留选项。关闭回顾后再次打开时默认显示曲名与歌手。
 
@@ -197,7 +199,9 @@ Choose **Play my story**. The first five chapters advance every nine seconds and
 
 The record and calendar show daily totals, four time slots for one day or grouped totals for ranges longer than 366 days. Hover over a tile for details. The daily average uses days with listening activity. A streak can cross New Year within the selected range. Weekday totals and weekend share use that same range.
 
-**Create poster** opens a local preview. The default **Orbit** design draws one dot for each bar in the trend chart. Larger dots represent longer listening times. You can also choose **Aurora**, **Dusk**, **Vinyl** or **Sunlight**. **Hide track and artist** replaces the song credit with your favorite time of day, its share and your daily average. Dates, totals, streak and activity chart remain visible. Check the preview each time you open the editor. **Save poster** writes a 1200 × 1600 PNG to the location you choose. Canceling writes nothing.
+**Create poster** opens a local preview. The default **Vinyl** design uses the illustrated sleeve from your report, with the year or year range on the record label. The poster keeps its own finish. **Orbit** shows one dot per bar in the trend chart. Larger dots represent longer listening times. You can also choose **Aurora**, **Dusk** or **Sunlight**.
+
+**Hide track and artist** replaces the song credit with your favorite time of day, its share and your daily average. Dates, totals, streak and activity chart remain visible. Check the preview each time you open the editor. **Save poster** writes a 1200 × 1600 PNG to the location you choose. Canceling writes nothing.
 
 Audio and spoken programmes count while their playback clock advances, including when muted. Video, pauses, stalls and skipped sections are excluded. Dates follow local time. The report starts with new playback because older history contains no listening dates or durations.
 

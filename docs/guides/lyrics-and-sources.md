@@ -180,6 +180,13 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 2. 按名称、协议或平台筛选。「平台解析」用于匹配的内置平台，勾选「导入后启用最后一个兼容音源」只会自动启用此类脚本。要使用「独立曲库」，点「启用并搜索」，在弹窗顶部输入关键词，选择搜索结果即可播放。它使用插件自己的编号，播放失败时不会换成其他平台的同号歌曲。能否搜到或播放取决于原服务、脚本和账号授权。仅有搜索或解析能力的独立插件保留在「仅管理」，可查看详情、重新校验、导出或移除。
 
    同时只能启用一项。移除或停用后会恢复内置解析。独立曲目需要重新选中原脚本才能播放。进入队列的曲目只保存显示信息与标识摘要，不保存原始搜索结果或播放链接。再次播放时如需重新查询，会核对插件与曲目标识。此类曲目不提供下载。「导出全部」仅保存脚本和显示名称。恢复时重新校验并按脚本内容去重。
+
+   在音源库点[「批量管理」](../architecture/lx-batch.md)。勾选不会切换播放音源。按住 Shift 点复选框可连续选择。全选和反选只影响当前结果，更改搜索词或分类会保留已有选择。点底部「已选」核对全部目标，包括筛选外的项目。按 Esc 返回音源配置，搜索框中有文字时先清空搜索。
+
+   - 「校验」依次初始化所选脚本，检查插件能力。失败项保留原配置，可点「重试失败项」。执行期间取消校验会放弃这批校验结果。通过校验仍需平台授权和服务可用才能播放。
+   - 「导出」将所选脚本和名称保存为一个 JSON 备份，可用「导入文件」恢复。备份可能含密钥，请妥善保管。
+   - 「移除」会列出待移除的音源，确认后从音源库移除，保留原始文件。包含使用中的音源时，播放解析会恢复为内置方式。
+
 3. 支持 [LX 桌面端脚本协议](https://lxmusic.toside.cn/desktop/custom-source) 的 `inited`、`request`、`musicUrl`、`lx.utils.crypto.md5` 及部分缓冲区工具。已映射网易云 wy、QQ 音乐 tx、酷狗 kg、酷我 kw、咪咕 mg 和汽水音乐 qs。按声明的音质匹配 128k、320k、flac、flac24bit。脚本无法解析时回退内置音源。下载、本地文件和视频继续走原有路径。
 4. 脚本在隔离 Worker 中运行。匹配的在线歌曲名称、歌手、专辑、平台编号等会提供给脚本。脚本下载和初始化仅允许使用公网域名的 HTTPS 服务。播放解析和音频流支持公网域名或公网 IPv4，使用 HTTP 80 或 HTTPS 443。HTTP 流量未加密，请留意歌曲信息泄露和内容被篡改的风险。脚本可使用 GET、HEAD、POST 和有限请求头。若解析失败，播放器会尝试内置音源。在「音频信息 → 播放与输出 → LX 解析」可查看本次实际使用的脚本或回退状态。依赖私网、Node.js、其他加密辅助函数、更新接口或 `local` 扩展的脚本可能不兼容。仓库不附带第三方音源。
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
@@ -245,6 +252,8 @@ Each recording defaults to its highest verified tier. Choose another tier before
 Filter the library by platform or name. **Resolvers** handle matching built-in platforms and support automatic activation at import. For **Catalogs**, choose **Use catalog**, search at the top of the dialog and select a track. Each catalog uses its own IDs. These tracks require the original plugin and do not support downloads. The library stores display metadata and identifiers derived from the plugin and track. Raw results and playback URLs stay in memory. Service access and authorization still apply.
 
 **Manage only** entries can be inspected, verified, exported and removed. Removing or disabling a resolver restores built-in resolution. **Export all** saves scripts and names in a private JSON backup. Import validates them again and merges duplicates.
+
+Choose [**Bulk manage**](../screenshots/lx-batch.png) to work with several scripts. Shift-click a checkbox to select a range. **Select results** and **Invert** apply to the visible results. Selections survive filter changes. Use the selection count to review the full set. **Check** initializes scripts in sequence. Failed scripts keep their previous settings and can be retried. Cancelling a check discards the batch. **Export** saves the selection as one private JSON backup. **Remove** lists the affected scripts before confirmation and keeps the original files. Removing the active source restores built-in resolution.
 
 The [LX desktop interface](https://lxmusic.toside.cn/desktop/custom-source) subset covers `inited`, `request`, `musicUrl`, `lx.utils.crypto.md5` and basic buffer helpers for wy, tx, kg, kw, mg and qs. The player chooses among the declared 128k, 320k, flac and flac24bit tiers. Failed resolution falls back to built-in playback. Local tracks, videos and downloads keep their existing paths.
 

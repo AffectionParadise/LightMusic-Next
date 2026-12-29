@@ -55,33 +55,15 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ![《Bad Apple!!》播放页，左侧显示专辑封面、频谱与播放控制，右侧同步显示日文歌词、罗马音和中文翻译](docs/screenshots/bad-apple.png)
 
-<details>
-<summary>整理曲库与查看听歌报告</summary>
-
-**整理曲库**　导入文件、编辑标签，给喜欢的歌曲建一张歌单。
-
-![本地音乐与歌单](docs/screenshots/library.png)
-
-**听歌报告**　翻阅听歌日历，重播常听单曲，制作专属海报。
-
-![听歌报告的演示统计与榜单](docs/screenshots/annual.png)
-
-</details>
-
-<details>
-<summary>更多截图 · 搜索、推荐、桌面控件和下载</summary>
-
-| 界面 | 预览内容 |
+| 整理曲库 | 发现音乐 |
 | --- | --- |
-| [搜索](docs/screenshots/search-sources.png) | 选择搜索类别与音源 |
-| [推荐筛选](docs/screenshots/recommend-sources.png) | 浏览栏目与分类标签 |
-| [桌面歌词](docs/screenshots/desktop-follow.png) | 在其他窗口上方跟唱 |
-| [迷你播放器](docs/screenshots/mini-tools.png) | 使用小窗控制播放 |
-| [下载管理](docs/screenshots/download-center.png) | 查看任务与本地文件 |
+| ![浅色主题下按歌曲查看本地曲库，列出封面、歌手和专辑](docs/screenshots/library.png) | ![推荐页的榜单、歌单和分类入口](docs/screenshots/discover.png) |
+| **听歌报告** | **主题与配色** |
+| ![海岸黑胶封套旁显示总时长与听歌天数，下方比较季度数据](docs/screenshots/annual.png) | ![主题库里的当前主题、分类筛选和配色预览](docs/screenshots/theme-library.png) |
 
-</details>
+[查看更多界面](docs/screenshots/README.md)　·　[沉浸封面](docs/screenshots/immersive-warm-wide.png)　·　[卡片材质](docs/guides/appearance.md#卡片背景材质)　·　[海报预览](docs/screenshots/annual-studio.png)
 
-截图来自不同版本与主题，听歌报告使用模拟数据。在线内容和可用音质由提供方决定。
+首图展示《Bad Apple!!》的多语歌词。曲库、推荐和听歌报告使用演示数据。
 
 ## 软件特性
 
@@ -221,11 +203,13 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 哪首歌陪伴最久 | 按听歌天数和星期时段找歌，在曲目足迹查看首次记录和跨日收听 |
 | 习惯有什么变化 | 比较两期的相同进度，查看曲风、年代和收藏占比 |
 | 某天听了什么 | 点选趋势图重播常听曲目，或用「播放榜单」建立新队列。明细可查看收听片段、短听和重复开播 |
-| 如何保存回顾 | 在「沉浸回顾」回看[高峰时段](docs/screenshots/listening-patterns.png)，用「制作海报」从五款封面中选一款。默认「落日星环」用光点标出高峰，保存 [1200 × 1600 的 PNG](docs/screenshots/annual-poster.png) 前可隐藏曲名与歌手 |
+| 如何保存回顾 | 在「沉浸回顾」回看[高峰时段](docs/screenshots/listening-patterns.png)，用「制作海报」从五款封面中选一款。默认「海岸黑胶」沿用报告封套，保存 [1200 × 1600 的 PNG](docs/screenshots/annual-poster.png) 前可隐藏曲名与歌手 |
 
 在[播放历史](docs/guides/history.md)里按日期或连续收听片段查看时间轴，也能为选中的记录生成报告。**设置 → 外观 → 侧栏与快捷入口** 可隐藏报告入口。隐藏入口、暂停记录或把最近播放上限设为 0 都会保留已有统计。详见[统计说明与海报示例](docs/guides/annual.md)。
 
 ### 主题与配色
+
+在 **设置 → 主题与配色 → 主题与材质 → [卡片背景材质](docs/guides/appearance.md#卡片背景材质)** 中可选经典、磨砂玻璃、液态玻璃、极光渐变或纯色。卡片默认使用经典，播放底栏默认使用磨砂玻璃。两处的材质和遮罩分别保存。
 
 点击标题栏调色板，单击主题立即切换并保存，双击还会关闭窗口。选择「复制并编辑」可预览副本并用 HEX、RGB 或 HSV 调色，点击「保存并应用」后启用副本。设置里可选明暗模式、封面取色、底栏遮罩和可读性保护。可导入或导出 `.lmt`，迁移 Java 自定义主题时保留原始主题目录与图片。界面和歌词字体可分别选择，系统字体库支持刷新和搜索。[字体与配色](docs/guides/appearance.md)
 
