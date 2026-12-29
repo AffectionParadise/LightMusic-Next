@@ -282,12 +282,37 @@ function community(code, path) {
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
   if (path.endsWith('/nebbia/nebbiaShaders.ts')) return nebbiaShader(source.replaceAll('\r\n', '\n'))
+  // 延迟模式切换期间复用已经提交的旧样式元素，避免 shownMode 尚未切换时先重建旧 WebGL 运行时。
+  if (path.endsWith('/visualizer/VisualizerRenderer.tsx')) {
+    return once(source, `    // A style still leaving after a switch is drawn with the props tuned for it.
+    const renderStyle = (styleMode: VisualizerMode) => getVisualizerRegistryEntry(styleMode).render(
+        styleMode === shownMode ? styleProps : applyVisualizerTuning(styleMode, sharedProps, props.visualizerTunings),
+    );`, `    // 切换请求尚未被 shownMode 接管时，旧样式继续使用最后一次已提交的元素。
+    // 这样旧层只接收稳定的时钟对象，不会因新样式的配置传播而重建 WebGL 画布。
+    const held = React.useRef<{ mode: VisualizerMode; element: React.ReactNode } | null>(null);
+    const shown = mode !== shownMode && held.current?.mode === shownMode
+        ? held.current.element : entry.render(styleProps);
+    useLayoutEffect(() => {
+        if (mode === shownMode) held.current = { mode: shownMode, element: shown };
+    }, [mode, shownMode, shown]);
+    const renderStyle = (styleMode: VisualizerMode) => styleMode === shownMode ? shown
+        : getVisualizerRegistryEntry(styleMode).render(applyVisualizerTuning(styleMode, sharedProps, props.visualizerTunings));`)
+  }
   // Folium 模组无法调用 React 的 useFirstFrameDrawn，
   // 需将首次绘制接入 Folia 淡入淡出。异步着色器准备沿用 StageReady 的期限，不影响其他样式。
   if (path.endsWith('/styleTransition/VisualizerStyleTransition.tsx')) {
     const next = once(source, 'onStart(waitingKey), FIRST_FRAME_LIMIT_MS);',
       "onStart(waitingKey), mode === 'mod:signal-channel:signal-channel' || mode === 'mod:huajian:stage' ? 4200 : FIRST_FRAME_LIMIT_MS);")
-    return once(next, 'if (!claimed.current && startsRef.current) onStart(key);',
+    // 旧层淡出时继续使用它最后一次显示的输入。新模式的配置不包含旧模式的参数，
+    // 将它传回旧层可能在离场前销毁并重建 WebGL 画布。时钟和音频仍由原订阅推进。
+    const held = once(next, 'const StyleLayer: React.FC<StyleLayerProps>', `const PresentedStyle = React.memo(
+        ({ children }: Pick<StyleLayerProps, 'children'> & { leaving: boolean }) => <>{children}</>,
+        (_, next) => next.leaving
+    );
+    const StyleLayer: React.FC<StyleLayerProps>`)
+    const retained = once(held, '<VisualizerBackdropContext.Provider value={frame}>\n                <FirstFrameContext.Provider value={firstFrame}>{children}</FirstFrameContext.Provider>\n            </VisualizerBackdropContext.Provider>',
+      '<PresentedStyle leaving={leaving}>\n                <VisualizerBackdropContext.Provider value={frame}>\n                    <FirstFrameContext.Provider value={firstFrame}>{children}</FirstFrameContext.Provider>\n                </VisualizerBackdropContext.Provider>\n            </PresentedStyle>')
+    return once(retained, 'if (!claimed.current && startsRef.current) onStart(key);',
       `if (claimed.current || !startsRef.current) return;
         const layer = ref.current;
         if (!layer || (style.value !== 'mod:huajian:stage' && style.value !== 'mod:signal-channel:signal-channel')) {

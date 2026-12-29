@@ -2,6 +2,7 @@ import { useLinkLimit, useMotion } from '../lib/useMotion'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { ambientFrameDue } from '../../../core/ambientMotion'
+import { createBackgroundLifecycle } from '../../../core/backgroundLifecycle'
 import { linkedPicture, type Scene } from '../../../shared/appearance'
 import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
@@ -39,6 +40,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
   const phase = useRef({ time: 0, texture: 0 })
   const previousLink = useRef(false)
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
+  const lifecycle = useRef(createBackgroundLifecycle({ firstFrameTimeout: 1000 }))
   const track = active(s)
   const {
     settings: p,
@@ -127,8 +129,6 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     let previous: HTMLCanvasElement | undefined
     let preparing: AbortController | undefined
     let frames: ReturnType<typeof artworkFrames>
-    let frameJob: Parameters<typeof artworkFrames>[0] | undefined
-    let framesPaused = false
     let ready: ImageData | undefined
     let prepared = false
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
@@ -137,15 +137,39 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     const fade = reduce ? 0 : el.dataset.art === identity
       ? settling ? Math.min(200, settings.fade) : 0
       : preview ? 0 : settings.fade
+    lifecycle.current.setFadeDuration(fade)
+    const transition = lifecycle.current.begin(identity, performance.now())
+    const generation = transition.generation
+    let transitionTimer = 0
+    let deadline = 0
+    let timedOut = false
+    let fallbackMode = false
+    function publishLifecycle(now = performance.now()) {
+      const state = lifecycle.current.snapshot(now)
+      if (el.dataset.backgroundPhase !== state.phase) el.dataset.backgroundPhase = state.phase
+      const shown = String(state.generation || generation)
+      if (el.dataset.backgroundGeneration !== shown) el.dataset.backgroundGeneration = shown
+      if (state.pendingGeneration) el.dataset.backgroundPending = String(state.pendingGeneration)
+      else if (el.dataset.backgroundPending) delete el.dataset.backgroundPending
+    }
+    publishLifecycle()
     function queue() {
+      if (!transitionTimer && !disposed && !asleep.current && visible && !document.hidden &&
+          lifecycle.current.isPending(generation)) {
+        const now = performance.now()
+        deadline = lifecycle.current.resume(generation, now)!
+        transitionTimer = window.setTimeout(expireTransition, Math.ceil(deadline - now))
+      }
       if (frames?.busy && (!link || dirty)) return
-      if (!disposed && !preparing && !asleep.current && visible && !document.hidden && art && !id)
+      if (!disposed && !timedOut && !preparing && !asleep.current && visible && !document.hidden && art && !id)
         id = requestAnimationFrame(draw)
     }
     function visibility() {
       cancelAnimationFrame(id)
       id = last = lastTick = 0
       if (!visible || document.hidden || asleep.current) {
+        window.clearTimeout(transitionTimer)
+        transitionTimer = 0
         link?.reset()
         if (link) dirty = true
         current.current.meter?.()
@@ -157,7 +181,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       queue()
     }
     function resize() {
-      if (!art || !el.clientWidth || !el.clientHeight) return
+      if (disposed || timedOut || !art || !el.clientWidth || !el.clientHeight) return
       const w = el.clientWidth,
         h = el.clientHeight
       const limit =
@@ -200,15 +224,15 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         width, height, maskWidth: mask.canvas.width, maskHeight: mask.canvas.height,
         colors: art.colors, pair: art.pair, settings, base: baseRGB, fg: textRGB, dialog: scene === 'dialog'
       }
-      frameJob = surfaceJob
-      frames = animateTexture && (lyricPlayer || link) ? artworkFrames(surfaceJob) : undefined
-      if (!animateTexture && !preview) {
+      frames = !fallbackMode && animateTexture && (lyricPlayer || link) ? artworkFrames(surfaceJob) : undefined
+      if (!animateTexture && !preview && !fallbackMode) {
         const controller = new AbortController()
         const job = prepareStill(surfaceJob, controller.signal)
         if (job) {
           preparing = controller
           void job.then(image => {
-            if (controller.signal.aborted || disposed) return
+            if (controller.signal.aborted || disposed || timedOut || (!lifecycle.current.isCurrent(generation) &&
+                !lifecycle.current.isPending(generation))) return
             preparing = undefined
             if (image) {
               out.putImageData(image, 0, 0)
@@ -218,6 +242,35 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
           })
         }
       }
+      queue()
+    }
+    function expireTransition() {
+      if (disposed || !lifecycle.current.isPending(generation)) return
+      const now = performance.now()
+      // 浏览器可能把毫秒延迟取整，不能提前销毁仍有机会交付的任务。
+      if (now < deadline) {
+        transitionTimer = window.setTimeout(expireTransition, Math.ceil(deadline - now))
+        return
+      }
+      preparing?.abort()
+      preparing = undefined
+      frames?.close()
+      frames = undefined
+      ready = undefined
+      timedOut = true
+      const retained = transition.retainingPrevious && !!el.dataset.art
+      if (retained) {
+        lifecycle.current.expire(now)
+        publishLifecycle(now)
+        return
+      }
+      // 没有可保留的旧画面时用主题色生成一帧基础背景，确保超时不会黑屏。
+      fallbackMode = true
+      timedOut = false
+      art = { colors: [baseRGB, rgb(accent), textRGB] }
+      lifecycle.current.expire(now)
+      resize()
+      publishLifecycle(now)
       queue()
     }
     function point(e?: PointerEvent) {
@@ -231,7 +284,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     }
     function draw(now: number) {
       id = 0
-      if (!art || !raw || preparing || asleep.current || !visible || document.hidden) return
+      if (!art || !raw || timedOut || preparing || asleep.current || !visible || document.hidden) return
       const frameGap = lastTick ? now - lastTick : 0
       lastTick = now
       // 与歌词扫光同帧提交，工作线程消息不直接提交。浏览器停止出帧时至多暂存一个结果，绘制前不启动新任务。
@@ -276,15 +329,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         interval = budget
         // 首次采到信号时没有上一帧时间。只推进一小步，避免误入静音探测再等 50 毫秒。
         bass = link.sample(now, dt || 1 / 30, audio, tuning, fallbackFrame.current!)
-        // 静音时取消在途纹理任务，避免旧回包在观察窗口内继续计算。下一次有声采样重新建立任务。
-        if (motion === 'audio' && !bass && frames?.busy) {
-          frames.close()
-          frames = undefined
-          framesPaused = true
-        } else if (motion === 'audio' && bass && framesPaused && frameJob) {
-          frames = artworkFrames(frameJob)
-          framesPaused = false
-        }
+        // 静音期间只停止提交新纹理任务，保留同一 worker，避免切歌恢复有声时反复重建。
+        // 迟到结果仍由当前 effect 的 disposed 和世代校验拦截，不会写回旧画面。
         quiet = motion === 'audio' && !link.envelope.active
         if (active || link.envelope.active) meter?.(link.envelope.active ? link.envelope.bands : undefined)
         if (!tuning.linkAmount && !link.envelope.active) interval = baseInterval
@@ -314,6 +360,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
           // 首张完整纹理就绪后，光效可独立合成。工作线程只接受一份在途任务，
           // 后续结果在下次联动提交时消费，不跟着工作线程的消息节奏抖动。
           frames.paint(t, image => {
+            if (disposed || timedOut || (!lifecycle.current.isCurrent(generation) &&
+                !lifecycle.current.isPending(generation))) return
             if (!image) frames = undefined
             if (!image || asleep.current || !visible || document.hidden) dirty = true
             else ready = image
@@ -333,6 +381,10 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     function present(now: number, refresh: boolean) {
       const { width: w, height: h } = out.canvas
       if (refresh) {
+        if (transition.changed && lifecycle.current.markFirstFrame(generation, now)) {
+          window.clearTimeout(transitionTimer)
+          transitionTimer = 0
+        }
         previousLink.current = linked
         // 修改尺寸会清空可见画布，多次尺寸通知后仍在同一帧提交尺寸和像素。
         if (el.width !== w) el.width = w
@@ -340,6 +392,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         dirty = false
         if (el.dataset.art !== identity) el.dataset.art = identity
       }
+      publishLifecycle(now)
       let zoom = settings.zoom / 100,
         dx = 0,
         dy = 0,
@@ -378,11 +431,13 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     }
     async function prepare() {
       const artKey = JSON.stringify([source, fallback, base, fg, accent, imagePosition])
-      art =
+      const loaded =
         cached.current?.key === artKey
           ? cached.current.art
           : await loadArtwork({ settings, url, fallback, base, fg, accent, imagePosition })
-      if (disposed) return
+      if (disposed || timedOut || fallbackMode) return
+      if (!lifecycle.current.isCurrent(generation) && !lifecycle.current.isPending(generation)) return
+      art = loaded
       cached.current = { key: artKey, art }
       resize()
     }
@@ -402,6 +457,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     void prepare()
     return () => {
       disposed = true
+      window.clearTimeout(transitionTimer)
       delete el.dataset.linkFps
       current.current.meter?.()
       preparing?.abort()
@@ -412,6 +468,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
+      if (transition.changed) lifecycle.current.cancel(generation)
     }
   }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, link, linked])
   return (

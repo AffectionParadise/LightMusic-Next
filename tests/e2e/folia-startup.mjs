@@ -34,6 +34,15 @@ try {
       issues.push(m.text())
   })
   await page.locator('main > header').waitFor()
+  // 设置保存和舞台接收是两个异步步骤。按消息到达时刻划分粒子帧，仍然核对应用新配置的第一帧。
+  await page.addInitScript(() => {
+    window.addEventListener('message', event => {
+      if (event.source !== parent || event.data !== 'lightmusic-stage') return
+      event.ports[0].addEventListener('message', ({ data }) => {
+        if (data.config?.mode === 'mod:huajian:stage') window.particleParams = data.config.profile?.params
+      }, true)
+    }, true)
+  })
   const send = command => page.evaluate(cmd => window.light.send(cmd), command)
   await send({ type: 'play', ids: [id] })
   await page.getByRole('button', { name: '打开播放页' }).click()
@@ -165,7 +174,7 @@ try {
       particles.update = (...args) => {
         particles.setAmbient({ dust: 1 })
         const count = update(...args)
-        window.particleFrames.push({ amount, count })
+        window.particleFrames.push({ amount, count, ...window.particleParams })
         return count
       }
     } })
@@ -176,8 +185,10 @@ try {
     const saved = await page.evaluate(async id => (await window.light.initial()).prefs.foliaProfiles[id]?.params, mode)
     assert.deepEqual(saved, { particles, quality })
     if (before === 0) await select(mode)
-    await host.waitForFunction(index => window.particleFrames.length > index, before)
-    const frame = await host.evaluate(index => window.particleFrames[index], before)
+    const first = await host.waitForFunction(({ before, particles, quality }) =>
+      window.particleFrames.find((f, i) => i >= before && f.particles === particles && f.quality === quality),
+    { before, particles, quality })
+    const frame = await first.jsonValue()
     console.log('paused particles', quality, frame)
     assert.equal(frame.amount, expected)
     assert.equal(frame.count > 0, particles > 0)
