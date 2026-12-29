@@ -224,7 +224,7 @@ async function sizes() {
       })
     }), 'save buttons obscured ' + JSON.stringify(dims))
     await slider('follow').focus()
-    await slider('follow').scrollIntoViewIfNeeded()
+    // focus 已将控件滚入可操作区域，避免高缩放下再次触发未结束的平滑滚动。
     await slider('follow').press('ArrowRight')
     assert.equal(await slider('follow').inputValue(), '2')
     await slider('follow').press('ArrowLeft')
