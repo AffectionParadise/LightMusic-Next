@@ -22,7 +22,7 @@
   font-size: 13px;
   font-weight: 550;
 }
-.island-current[data-timed='false'] .desk-text {
+.island-current[data-timed='false']:not([data-reading]) .desk-text {
   max-width: 100%;
   text-overflow: ellipsis;
   min-width: 0;
@@ -206,13 +206,7 @@ main.music-island[data-mode='focus'] {
 }
 @media (max-width: 540px) {
   main.music-island[data-mode='wide'] {
-    grid-template-columns: 30% minmax(0, 1fr);
-    column-gap: 10px;
     padding-right: 10px;
-  }
-  [data-mode='wide'] .island-source {
-    font-size: 0;
-    gap: 0;
   }
   [data-mode='wide'] .island-transport {
     gap: 3px;
@@ -223,6 +217,90 @@ main.music-island[data-mode='focus'] {
   }
   [data-mode='wide'] .island-current {
     font-size: 18px;
+  }
+}
+/* 来源按钮在狭窄空间保留选择图标、原有焦点提示和可访问名称，避免只露出半个字符。 */
+@media (max-width: 319px) {
+  .music-island .island-tools button.island-source {
+    min-width: 30px;
+    justify-content: center;
+  }
+  .music-island .island-tools button.island-source > span {
+    display: none;
+  }
+}
+/* 竖卡的封面若不足以容纳上下两行元数据，就把封面与标题并排放置。 */
+@media (280px < height <= 360px) {
+  main.music-island[data-mode='portrait'] {
+    grid-template-rows: 36px 58px minmax(0, 1fr) 26px 42px;
+  }
+  [data-mode='portrait'] .island-cover {
+    margin-block: 4px;
+  }
+  [data-mode='portrait'] .island-open {
+    justify-content: flex-start;
+  }
+  [data-mode='portrait'] .island-cover img {
+    width: 50px;
+  }
+  [data-mode='portrait'] .island-cover > span {
+    inset: 0 0 0 50px;
+    padding: 0 8px;
+    background: var(--hover);
+  }
+  [data-mode='portrait'] .island-cover small {
+    margin-top: 2px;
+  }
+}
+/* 工作区只够摆下最小卡片时，上下句共用一行，给当前句、译文和进度条各留独立空间。 */
+@media (max-height: 236px) {
+  main.music-island:is([data-mode='wide'], [data-mode='portrait']) {
+    padding-block: 0 3px;
+    grid-template-rows: 32px minmax(0, 1fr) 24px 41px;
+  }
+  main.music-island[data-mode='portrait'] {
+    grid-template-areas: 'tools' 'lines' 'progress' 'controls';
+  }
+  [data-mode='portrait'] .island-cover {
+    display: none;
+  }
+  [data-mode='wide'] .island-cover {
+    margin-block: 0 -3px;
+  }
+}
+@media (max-height: 203px) {
+  .music-island:is([data-mode='wide'], [data-mode='portrait']) {
+    & .island-lines {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+      grid-auto-rows: minmax(21px, auto);
+      gap: 1px 8px;
+      align-content: center;
+    }
+    & .island-lead {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    & .desktop-line {
+      line-height: 1.3;
+    }
+    & .island-translation {
+      margin-top: 1px;
+      line-height: 1.3;
+    }
+    & .island-lead:has(.island-browse) {
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: center;
+      align-items: center;
+      column-gap: 6px;
+      text-align: center;
+    }
+    & .island-lead:has(.island-browse) .island-current {
+      grid-column: 1 / -1;
+    }
+    & .island-lines:not(:has(.island-neighbor)) > span {
+      display: none;
+    }
   }
 }
 @keyframes island-enter {

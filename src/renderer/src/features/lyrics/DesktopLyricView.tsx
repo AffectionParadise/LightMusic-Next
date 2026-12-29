@@ -6,6 +6,7 @@ import { useLyricFont } from './useLyricFont'
 import { DeskLine } from './DeskLine'
 import { api } from '../../audio/audio'
 import { PlaybackToggleIcon, Segments } from '../../ui/Controls'
+import { useOverflowHint } from '../../ui/Tooltip'
 
 type Frame = {
   page?: ReturnType<typeof useReadingLine>['page']
@@ -104,8 +105,11 @@ function Subtitle({ frame, p }: { frame: Frame; p: Prefs }) {
     </div>
   )
 }
-function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
+function Lines({ frame, p, live = false }: { frame: Frame; p: Prefs; live?: boolean }) {
   const { line, time, end, title } = frame
+  // 锁定、设置预览和退场副本不参与键盘导航。
+  const titleHint = useOverflowHint(live ? title : '')
+  const artistHint = useOverflowHint(live ? frame.artist ?? '' : '')
   return (
     <div className="desk-lines">
       {p.deskTitle && line && (
@@ -116,8 +120,8 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
             <i />
             <i />
           </span>
-          <span>{title}</span>
-          {frame.artist && <span>{frame.artist}</span>}
+          <span ref={titleHint}>{title}</span>
+          {frame.artist && <span ref={artistHint}>{frame.artist}</span>}
         </small>
       )}
       {frame.countdown ? (
@@ -153,7 +157,7 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
           />
         </div>
       ) : !line && !frame.countdown && frame.artist ? (
-        <div className="desk-sub idle-artist">{frame.artist}</div>
+        <div className="desk-sub idle-artist" ref={artistHint}>{frame.artist}</div>
       ) : (
         p.deskMode !== 'single' && (line || p.deskMode === 'next') && <Subtitle frame={frame} p={p} />
       )}
@@ -321,7 +325,7 @@ export function DesktopLyricView({
         } as CSSProperties
       }
     >
-      <Lines frame={frame} p={prefs} />
+      <Lines frame={frame} p={prefs} live={session !== -1 && !p.lock} />
       {outgoing && (
         <div className="desk-outgoing" aria-hidden="true">
           <Lines frame={outgoing} p={prefs} />

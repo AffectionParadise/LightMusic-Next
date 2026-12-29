@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { useState, useSyncExternalStore } from 'react'
 import { AppWindow } from 'lucide-react'
 import { useReadingLine } from '../lyrics/useReadingLine'
@@ -63,17 +64,23 @@ export function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { s
               : '暂无同步歌词')
   const title = track?.title || (media ? media.player?.name || 'Windows' : 'LightMusic')
   const center = layout.portrait || layout.focus
+  const translationHint = useOverflowHint(!line
+    ? [track?.artist, status].filter(Boolean).join(' · ')
+    : (media?.status === 'rejected' ? connection : subtitle) || '')
   // 手动导航时保留聚焦的阅读器，仅定时歌词为入场动画更换节点。
   const live = (
     <div
       className="island-current"
       key={session + '-' + (reader.reading ? 'reader' : index)}
       data-timed={!!line && !reader.reading}
+      data-reading={reader.reading || undefined}
+      tabIndex={!compact && !line ? 0 : undefined}
       data-highlight={p.wordByWord}
       data-tip={compact ? undefined : line?.text || title}
       {...reader.props}
     >
       <DeskLine
+        page={reader.reading ? reader.page : undefined}
         line={line}
         title={title}
         time={at}
@@ -141,17 +148,17 @@ export function Timeline({ s, layout, still, lyricOnly, lyricAlign }: View & { s
         <div className="island-lead">
           {live}
           {media?.status === 'rejected' && line && (
-            <div className="island-translation" role="status">
+            <div className="island-translation" ref={translationHint} role="status">
               {connection}
             </div>
           )}
           {subtitle && media?.status !== 'rejected' && (
-            <div className="island-translation" dir="auto">
+            <div className="island-translation" ref={translationHint} dir="auto">
               {subtitle}
             </div>
           )}
           {!line && (
-            <div className="island-translation">
+            <div className="island-translation" ref={translationHint}>
               {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && (
                 <BusyIcon size={12} />
               )}

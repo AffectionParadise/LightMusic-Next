@@ -345,14 +345,21 @@ main.tray-window {
 }
 .tray-downloads {
   margin-top: 6px;
-  height: 38px;
-  padding: 0 5px 0 14px;
-  gap: 9px;
+  min-height: 38px;
+  flex-wrap: wrap;
+  padding: 2px 5px;
+  gap: 4px 7px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .tray-downloads > span {
   margin-right: auto;
+}
+/* 定时和下载可以分行，数字与操作名称作为整体参与排版。 */
+.tray-downloads > span,
+.tray-downloads .tray-tool {
+  flex: none;
+  white-space: nowrap;
 }
 .tray-downloads .tray-tool {
   padding-inline: 8px;
@@ -403,14 +410,93 @@ main.tray-window {
     padding-inline: 6px;
   }
 }
-@media (max-width: 300px) {
-  .tray-lyrics > button:not(.exact-readout) {
-    font-size: 12px;
-    gap: 4px;
+@media (max-width: 320px) {
+  .tray-downloads > span {
+    flex: 1 0 calc(100% - 26px);
+    white-space: normal;
+  }
+  .tray-downloads .tray-tool {
+    flex: auto;
+  }
+  /* 先让开关占满一行，工具组用原有 Reveal 的尺寸过渡在下方展开。 */
+  .tray-lyrics {
+    height: auto;
+    flex-direction: column;
+  }
+  .tray-menu .tray-lyrics > button {
+    flex: none;
+    width: 100%;
+    min-height: 38px;
+    height: auto;
+    white-space: normal;
+    gap: 5px;
     padding-inline: 4px;
   }
+  .tray-lyrics .tray-lyric-tools {
+    position: static;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: auto;
+    margin: 0;
+  }
+  .tray-lyrics .tray-lyric-tools[inert] {
+    block-size: 0;
+  }
+  @starting-style {
+    .tray-lyrics .tray-lyric-tools:not([inert]) {
+      block-size: 0;
+    }
+  }
   .tray-lyrics .tray-tool {
-    width: 31px;
+    width: 44px;
+  }
+  .tray-bottom button {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+}
+@media (max-width: 272px) {
+  /* 极窄的工作区仍让播放组单行排列，优先保留播放键的点击面积。 */
+  .tray-player {
+    padding-inline: 4px;
+  }
+  .tray-menu .tray-record {
+    gap: 6px;
+    padding-inline: 3px;
+  }
+  .tray-art {
+    width: 40px;
+    height: 40px;
+  }
+  .tray-controls button:not(.exact-readout) {
+    width: min(17.5%, 38px);
+  }
+  .tray-controls button.tray-play:not(.exact-readout) {
+    width: min(28%, 46px);
+    height: clamp(34px, 20vw, 46px);
+  }
+  .tray-modes {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+  .tray-modes button.tray-tool {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .tray-modes .tray-check {
+    position: static;
+    margin-left: auto;
+  }
+  .tray-bottom {
+    display: grid;
+    grid-template-columns: 1fr 34px 34px;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .tray-bottom .tray-quit {
+    grid-column: 1 / -1;
   }
 }
 @media (forced-colors: active) {

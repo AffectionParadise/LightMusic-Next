@@ -3,11 +3,16 @@ import { type BrowserWindow, screen } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { attachHintRegions } from '../../src/main/windows/hintRegions'
 
+const display = vi.hoisted(() => ({
+  bounds: { x: 0, y: 0, width: 800, height: 600 },
+  workArea: { x: 0, y: 0, width: 800, height: 560 }
+}))
+
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
     screen: Object.assign(new EventEmitter(), {
-      getAllDisplays: () => [{ bounds: { x: 0, y: 0, width: 800, height: 600 } }],
+      getAllDisplays: () => [display],
       getCursorScreenPoint: () => ({ x: 10, y: 10 })
     })
   }
@@ -38,6 +43,26 @@ function attach() {
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
+
+it('高缩放下屏幕边界小于工作区时仍允许显示提示，保留局部裁剪并随显示器变化恢复', () => {
+  const original = display.workArea
+  display.workArea = { x: 0, y: 0, width: 1280, height: 770 }
+  const { web, move, close } = attach()
+  try {
+    move(840)
+    vi.advanceTimersByTime(16)
+    expect(web.send).toHaveBeenLastCalledWith('hint-regions', '')
+    move(1080)
+    vi.advanceTimersByTime(16)
+    expect(web.send).toHaveBeenLastCalledWith('hint-regions', '[[0,0,0.5,1]]')
+    display.workArea = original
+    screen.emit('display-metrics-changed')
+    expect(web.send).toHaveBeenLastCalledWith('hint-regions', '[]')
+  } finally {
+    display.workArea = original
+    close()
+  }
+})
 
 it('首次进入确认当前窗口位置，同时保留屏幕裁剪同步和后续离开检测', () => {
   const { web, move, close } = attach()

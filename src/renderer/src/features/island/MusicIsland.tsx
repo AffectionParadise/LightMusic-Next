@@ -361,7 +361,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
             <div className="island-cover">
               <button
                 className="island-open"
-                data-tip={cn('打开主窗口', 'Open main window')}
+                data-tip={[cn('打开主窗口', 'Open main window'), title, byline].filter(Boolean).join(' · ')}
                 aria-label={cn('打开主窗口', 'Open main window')}
                 onClick={() => act('main')}
               >

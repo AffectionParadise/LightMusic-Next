@@ -192,6 +192,10 @@
 .desk-title span:nth-child(3) {
   opacity: 0.74;
 }
+.desktop:not(.locked) .desk-view > .desk-lines :is(.desk-title span, .idle-artist)[data-tip] {
+  pointer-events: auto;
+  outline-offset: -2px;
+}
 .desk-title span:nth-child(3)::before {
   content: '·';
   margin-right: 0.5em;

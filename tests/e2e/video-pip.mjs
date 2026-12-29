@@ -10,11 +10,11 @@ using temp = mkdtempDisposableSync(join(tmpdir(), 'lm-pip-'))
 const shots = resolve('.scratch/runs/video-pip')
 mkdirSync(shots, { recursive: true })
 sample(temp.path)
-const title = '流动的光 · 画中画播放测试'
+const title = '流动的光 · 画中画播放测试'.repeat(3)
 const film = join(temp.path, title + '.mp4')
 renameSync(join(temp.path, 'sample.mp4'), film)
 const captions = join(temp.path, 'sample.srt')
-writeFileSync(captions, '1\n00:00:00,000 --> 00:00:06,000\n光在移动，音乐仍在继续\n')
+writeFileSync(captions, '1\n00:00:00,000 --> 00:00:06,000\n光在移动，音乐仍在继续。帆船越过河流，灯光照进夜晚。\nThe boat glides across the river as the lights come on along the shore.\n')
 const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_PROFILE: temp.path }
 delete env.ELECTRON_RUN_AS_NODE
 const scaleArg = process.argv.find(value => /^--force-device-scale-factor=(1|1\.25|1\.5|2)$/.test(value))
@@ -203,12 +203,48 @@ try {
   console.log('PASS same decoder, session, time, subtitle, mute, fit, seek and transport')
   await button(pip, '切换为自由缩放').click()
   await button(pip, '按视频比例缩放').waitFor()
+  // 宽矮窗口中字幕字号随宽度增长，须在标题与进度条之间容纳多行内容。
+  await resize([640, 180])
+  await pip.waitForFunction(() => Math.abs(innerWidth - 640) <= 2 && innerHeight <= 182)
+  await titleSettled()
+  const cue = pip.locator('.subtitle[tabindex="0"]')
+  await cue.waitFor()
+  assert(await cue.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return r.top >= document.querySelector('.pip-head button').getBoundingClientRect().bottom &&
+      r.bottom < document.querySelector('.pip-foot .progress').getBoundingClientRect().top
+  }))
+  const previousLevel = (await state()).prefs.videoVolume
+  await cue.press('ArrowDown')
+  await pip.waitForFunction(() => document.querySelector('.subtitle').scrollTop > 0)
+  await cue.press('End')
+  await pip.waitForFunction(() => {
+    const el = document.querySelector('.subtitle')
+    return el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+  })
+  assert.equal((await state()).prefs.videoVolume, previousLevel)
+  await pip.screenshot({path: join(shots, 'caption-end.png')})
+  // 阅读期间触发自动隐藏计时，末行和播放控件仍保持原位。
+  await send({ type: 'settings', patch: { videoHideMs: 650 } })
+  await cue.hover()
+  await cue.press('Space')
+  await w.waitForFunction(() => !window.original.paused)
+  await pip.locator('.pip-player.is-idle').waitFor()
+  assert(await cue.evaluate(el => el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
+    getComputedStyle(document.querySelector('.pip-foot')).pointerEvents !== 'none'))
+  await cue.press('Space')
+  await w.waitForFunction(() => window.original.paused)
+  await send({ type: 'settings', patch: { videoHideMs: 0 } })
   await resize([320, 180])
   await pip.waitForFunction(() => innerWidth < 330)
   await titleSettled()
   await pip.screenshot({ path: join(shots, 'compact.png') })
   await checkLayout()
   assert(await pip.locator('.pip-controls').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  const heading = pip.locator('.pip-heading strong')
+  await heading.hover()
+  await pip.getByRole('tooltip').filter({ hasText: title }).waitFor()
+  assert.equal(await heading.evaluate(el => el.tabIndex), 0)
   await button(pip, '播放').click()
   await w.waitForFunction(() => !window.original.paused)
   await button(w, '收起播放页').click()

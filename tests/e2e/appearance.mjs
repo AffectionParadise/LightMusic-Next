@@ -132,7 +132,7 @@ const lyricTest = process.argv.includes('--lyrics') || compactPlayer
 if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
 if (island) {
   writeFileSync(track + '.trans.lrc', '[00:04]Cloud shadows fall across the water\n[00:18]Here we meet')
-  writeFileSync(second + '.lrc', '没有同步时间的歌词\n手动阅读下一句')
+  writeFileSync(second + '.lrc', '没有同步时间的歌词\n手动阅读下一句\n' + '长行滚动阅读'.repeat(12) + '\n最后一句')
   if (smtc) {
     const next = join(dir, '云上车站')
     withCover(next, 'autumn')

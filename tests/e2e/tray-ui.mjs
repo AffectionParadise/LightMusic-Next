@@ -292,6 +292,34 @@ export async function testTray({ app, w, send, read, snap }) {
     return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
   }))
   await snap('tray-compact', menu)
+  // 限制工作区后定时器与下载可以同时出现。只检查命中区域，不执行账号和下载命令。
+  for (const [width, height] of [[280, 290], [240, 220], [184, 218]]) {
+    await display({
+      reduce: true, miniLocked: true, mainTop: true,
+      sleep: { sleepId: 1, waitingKey: 'end', quitAfter: true },
+      downloadActive: 12456, downloadPaused: 3412
+    }, width, height)
+    await button('Cancel timer').waitFor()
+    const clipped = await menu.locator('.tray-menu').evaluate(panel => {
+      const errors = []
+      for (const el of panel.querySelectorAll('.tray-controls button, .tray-tool, .tray-lyrics > button, .tray-bottom button')) {
+        el.focus()
+        const box = el.closest('.tray-body, .tray-menu').getBoundingClientRect()
+        const r = el.getBoundingClientRect()
+        if (document.activeElement !== el || r.left < box.left - 1 || r.right > box.right + 1 ||
+            r.top < box.top - 1 || r.bottom > box.bottom + 1 ||
+            el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 ||
+            !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+          errors.push(el.getAttribute('aria-label') || el.textContent)
+      }
+      for (const row of panel.querySelectorAll('.tray-bottom, .tray-downloads, .tray-modes'))
+        if (row.scrollHeight > row.clientHeight + 1 || row.scrollWidth > row.clientWidth + 1)
+          errors.push(row.className)
+      return errors
+    })
+    assert.deepEqual(clipped, [], 'tray controls at ' + width + ' DIP')
+    await button('Resume all downloads').focus()
+  }
   await display({ track: undefined, desktop: false, available: false, liked: false, wallpaperMode: undefined })
   await menu.getByText('Nothing playing').waitFor()
   assert.equal(await button('Play').isDisabled(), true)

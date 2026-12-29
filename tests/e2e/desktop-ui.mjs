@@ -2,6 +2,7 @@ import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { testDesktopLyrics } from './desktop-lyrics.mjs'
+import { answerPrompt } from '../helpers/decision.mjs'
 
 export async function testDesktop({ app, w, send, read, snap, click }) {
   const set = (patch) => send({ type: 'settings', patch })
@@ -188,6 +189,31 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   assert.notDeepEqual(await progress(), p)
   await send({ type: 'toggle' })
   await testDesktopLyrics({ app, desk, read, send })
+  // 上一项已把真实窗口缩到最小宽度。只对这次导入的测试歌曲写入长文本。
+  const title = '海风吹过透明的窗格与春天的灯光'.repeat(3)
+  const artist = 'LightMusic Workshop · Quiet City at Midnight'
+  const track = Object.values((await read()).tracks).find(t => t.title === '晚风来信')
+  const writing = send({ type: 'tags', ids: [track.id], patch: { title, artist } })
+  await answerPrompt(w, 'edit')
+  await writing
+  await set({ deskTitle: true, deskSize: 70, deskBackground: 'soft', language: 'en', reduce: true })
+  const labels = $('.desk-view > .desk-lines .desk-title span:not(.desk-meter)')
+  const hint = $('.control-hint:popover-open')
+  await labels.nth(1).waitFor()
+  await desk.waitForFunction(() => document.querySelectorAll('.desk-title span[data-tip][tabindex="0"]').length === 2)
+  await labels.first().hover()
+  await hint.filter({ hasText: title }).waitFor()
+  await labels.first().press('Tab')
+  assert(await labels.nth(1).evaluate(el => document.activeElement === el))
+  await hint.filter({ hasText: artist }).waitFor()
+  assert(await hint.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return box.left >= 0 && box.top >= 0 && box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1
+  }))
+  await snap('desktop-long-artist', desk)
+  await set({ lock: true })
+  await $('.desktop.locked').waitFor()
+  await $('.desk-title [tabindex]').first().waitFor({ state: 'detached' })
   await send({ type: 'desktop' })
   assert.deepEqual(errors, [])
   console.log(

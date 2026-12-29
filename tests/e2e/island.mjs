@@ -183,6 +183,47 @@ async function openWindow(app, trigger, mode) {
   return page
 }
 
+// 主进程允许在受限工作区放置最小 282 × 176 DIP 的卡片。仅调整测试窗口，
+// 不改变系统工作区或应用缩放，保留原来的移动、焦点和全屏时序检查。
+async function checkShortCard(app, card, sizes) {
+  const panel = await app.browserWindow(card)
+  const saved = await panel.evaluate(w => w.getContentSize())
+  const resize = async size => {
+    await panel.evaluate((w, size) => w.setContentSize(...size), size)
+    await card.waitForFunction(([w, h]) => Math.abs(innerWidth - w) <= 2 && Math.abs(innerHeight - h) <= 2, size)
+  }
+  try {
+    for (const size of sizes) {
+      await resize(size)
+      const failures = await card.evaluate(() => {
+        const errors = []
+        const box = el => el.getBoundingClientRect()
+        const q = s => document.querySelector(s)
+        const controls = document.querySelectorAll('.island-action, .island-browse, .island-neighbor, .progress input')
+        for (const el of controls) {
+          if (!el.checkVisibility({ visibilityProperty: true })) continue
+          const r = box(el)
+          if (!el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))
+            errors.push(el.dataset.action || el.className || el.tagName)
+          if (el.matches('.island-neighbor') && el.scrollHeight > el.clientHeight + 1)
+            errors.push('clipped lyric')
+        }
+        if (box(q('.seek-rail')).width < 90) errors.push('short seek rail')
+        if (q('[data-mode="portrait"]') && innerHeight > 280) {
+          const text = box(q('.island-cover strong'))
+          const art = box(q('.island-cover img'))
+          if (!text.height || text.top < art.top - 1 || text.left < art.right - 1)
+            errors.push('portrait title')
+        }
+        return errors
+      })
+      assert.deepEqual(failures, [], 'Music Island ' + size.join('×'))
+    }
+  } finally {
+    await resize(saved)
+  }
+}
+
 export async function testEmptyIsland({ app, w, click, read }) {
   await click('主菜单')
   const entry = w.getByRole('menuitemcheckbox', { name: '音乐岛' })
@@ -193,6 +234,7 @@ export async function testEmptyIsland({ app, w, click, read }) {
   assert.deepEqual(await strip.evaluate(() => Object.keys(window.light).sort()), ['act', 'watch'])
   const card = await openWindow(app, () => action(strip, 'expand').click(), 'wide')
   await card.getByRole('button', { name: '去主窗口选歌' }).waitFor()
+  await checkShortCard(app, card, [[282, 176]])
   if (process.platform === 'win32') {
     const source = action(card, 'source')
     await card.emulateMedia({ reducedMotion: 'no-preference' })
@@ -265,6 +307,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   await strip.mouse.move(0, 0)
   await snap('island-strip', strip)
   await snap('island-card', card)
+  await checkShortCard(app, card, [[562, 212], [540, 212], [282, 176]])
   if (smtc) await testWindowsPlayer(card, strip, read, snap, smtc)
   await strip.mouse.move(100, 24)
   await strip.mouse.wheel(0, 100)
@@ -473,6 +516,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
     return window.resizeModes
   })
   assert.deepEqual(modes, ['portrait', 'focus', 'portrait'])
+  await checkShortCard(app, card, [[332, 300], [282, 176]])
   await set({ language: 'en', reduce: false, theme: 'day' })
   if (process.platform === 'win32') {
     await card.getByRole('button', { name: 'Choose player · LightMusic' }).click()
@@ -526,6 +570,15 @@ export async function testIsland({ app, w, click, send, read, snap, errors, smtc
   await card.keyboard.press('ArrowDown')
   assert.equal(await reader.innerText(), '手动阅读下一句')
   assert.ok(await reader.evaluate((el) => el.matches(':focus-visible')))
+  await card.keyboard.press('ArrowDown')
+  const text = reader.locator('.desk-text')
+  const beforePage = await text.boundingBox()
+  await card.keyboard.press('ArrowDown')
+  assert.equal(await reader.innerText(), '长行滚动阅读'.repeat(12))
+  assert.ok((await text.boundingBox()).x < beforePage.x - 1)
+  await card.keyboard.press('ArrowUp')
+  await card.keyboard.press('ArrowUp')
+  assert.equal(await reader.innerText(), '手动阅读下一句')
   await card.keyboard.press('ArrowUp')
   assert.equal(await reader.innerText(), '没有同步时间的歌词')
   await card.evaluate((token) => window.light.act('seek', token, 45), session)

@@ -38,15 +38,26 @@ main.pip-player {
   height: 100%;
 }
 .pip-player .pip-captions {
+  --caption-top: 58px;
+  --caption-bottom: clamp(82px, 18vh, 96px);
   pointer-events: none;
   display: grid;
   place-items: center;
 }
 .pip-captions.video .subtitle {
-  bottom: clamp(82px, 18vh, 96px);
+  /* 使用小窗的可用空间约束用户设置的字幕底距，避免宽矮视频的多行字幕进入标题栏。 */
+  --offset: max(var(--caption-bottom), var(--caption-offset));
+  bottom: var(--offset) !important;
+  max-height: calc(100% - var(--caption-top) - var(--offset));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   line-height: 1.35;
   font-size: clamp(13px, 3.6vw, 24px) !important;
-  transition: bottom 260ms var(--ease-out);
+  transition: bottom 260ms var(--ease-out), max-height 260ms var(--ease-out);
+}
+.pip-captions .subtitle[tabindex] {
+  pointer-events: auto;
+  outline-offset: -2px;
 }
 .pip-player .pip-chrome {
   --accent: var(--pip-accent);
@@ -76,6 +87,7 @@ main.pip-player {
 .pip-heading {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   align-self: stretch;
   flex: 1;
@@ -94,12 +106,22 @@ main.pip-player {
 .pip-heading strong {
   font-weight: 630;
 }
+/* 带提示的文字使用普通命中区，右端始终留出可拖动的标题栏。 */
+.pip-heading > :not(.pip-metrics) {
+  justify-self: start;
+  max-width: calc(100% - 28px);
+}
+.pip-heading > [data-tip] {
+  -webkit-app-region: no-drag;
+  outline-offset: -2px;
+}
 .pip-heading span {
   color: var(--muted);
   font-size: 0.81em;
 }
 .pip-heading .pip-metrics {
   position: absolute;
+  pointer-events: none;
   align-self: center;
   max-width: 100%;
   padding: 3px 9px;
@@ -202,12 +224,17 @@ main.pip-player {
   max-width: 84%;
   max-height: 32vh;
   overflow: auto;
+  overflow-wrap: anywhere;
   padding: 8px 12px;
   border-radius: var(--row-radius);
   background: #060a11c9;
   font-size: 13px;
 }
-.pip-player.is-idle:not(:has(.pip-chrome :is(:where([data-list-keys]) :focus-visible, :active), .pip-controls:hover, .progress:hover)) {
+/* 阅读长字幕期间固定可用高度，避免自动收起控制栏时丢失滚动位置。 */
+.pip-player.is-idle:not(:has(
+  .pip-chrome :is(:where([data-list-keys]) :focus-visible, :active),
+  .pip-controls:hover, .progress:hover, .subtitle[tabindex]:is(:hover, :focus-visible)
+)) {
   cursor: none;
   .pip-chrome {
     pointer-events: none;
@@ -215,7 +242,10 @@ main.pip-player {
     translate: 0 var(--pip-shift);
     transition: opacity 200ms ease-in, translate 230ms ease-in;
   }
-  .subtitle { bottom: 7%; }
+  .pip-captions {
+    --caption-top: 7%;
+    --caption-bottom: 7%;
+  }
 }
 .pip-player.is-closing .pip-chrome {
   opacity: 0;
@@ -228,7 +258,10 @@ main.pip-player {
   .pip-foot .progress { font-size: 11px; }
 }
 @media (max-height: 215px) {
-  .pip-captions.video .subtitle { bottom: 70px; }
+  .pip-player .pip-captions {
+    --caption-top: 42px;
+    --caption-bottom: 70px;
+  }
   .pip-player .pip-head { padding-block: 6px 18px; }
   .pip-heading span:not(.pip-metrics) { display: none; }
   .pip-player .pip-foot { padding-block: 22px 6px; }

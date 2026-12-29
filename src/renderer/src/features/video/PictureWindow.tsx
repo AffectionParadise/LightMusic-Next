@@ -10,7 +10,7 @@ import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { rangeStyle } from '../../ui/Inputs'
 import { useInputModality } from '../../lib/Interactions'
-import { Hints } from '../../ui/Tooltip'
+import { Hints, useOverflowHint } from '../../ui/Tooltip'
 import { CaptionOverlay } from '../player/PlaybackTools'
 import './pictureWindow.css'
 
@@ -241,6 +241,33 @@ function useEmbeddedCaptions(session: number) {
   return cue
 }
 
+// 普通字幕继续让点击穿透到视频。长字幕独占滚动和方向键，切换字幕后从首行读起。
+function watchCaptions(layer: HTMLDivElement | null) {
+  if (!layer) return
+  const measure = () => {
+    const cue = layer.querySelector<HTMLElement>('.subtitle')
+    if (!cue) return
+    if (cue.scrollHeight > cue.clientHeight + 1) cue.tabIndex = 0
+    else cue.removeAttribute('tabindex')
+  }
+  const size = new ResizeObserver(measure)
+  const update = () => {
+    size.disconnect()
+    const cue = layer.querySelector<HTMLElement>('.subtitle')
+    if (!cue) return
+    cue.scrollTop = 0
+    size.observe(cue)
+    for (const row of cue.children) size.observe(row)
+  }
+  const changes = new MutationObserver(update)
+  changes.observe(layer, { childList: true, characterData: true, subtree: true })
+  update()
+  return () => {
+    changes.disconnect()
+    size.disconnect()
+  }
+}
+
 function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce }: Props & { win: Window }) {
   const p = s.prefs
   const track = active(s)!
@@ -337,7 +364,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     if (target.closest?.('input:not([type=range]),textarea,[contenteditable=true]')) return
     if (e.key === 'Escape') pip.restore()
     else if (!p.shortcutsOn) return
-    else if (target.closest?.('input[type=range]') && e.key.startsWith('Arrow')) return
+    else if (target.closest?.('input[type=range],.subtitle,.pip-message') && e.key.startsWith('Arrow')) return
     else if (e.key === ' ' && !target.closest?.('button')) { if (!e.repeat) toggle() }
     else if (e.key.toLowerCase() === 'm') { if (!e.repeat) mute() }
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') seek(e.key === 'ArrowRight' ? 1 : -1)
@@ -352,6 +379,8 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
   useEffect(() => () => win.clearTimeout(click.current), [win, s.session, pip.closing])
 
   const by = trackByline(track)
+  const titleHint = useOverflowHint(track.title)
+  const bylineHint = useOverflowHint(by)
   const muted = p.mute || !p[volume]
   return (
     <main className={'pip-player dark corners-' + p.corners + (asleep ? ' is-idle' : '') + (reduce ? ' reduce' : '') +
@@ -372,15 +401,16 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
       {waiting && <LoaderCircle className="video-wait" role="status" aria-label={tr('缓冲中', 'Buffering')} />}
       {s.error && <div className="pip-message" role="status">{s.error}</div>}
       {captions && (
-        <div className="pip-captions video">
+        <div className="pip-captions video" ref={watchCaptions}
+          style={{ '--caption-offset': (s.tools?.notes.safeArea || 0) + '%' } as CSSProperties}>
           {external ? <CaptionOverlay s={s} time={drag?.time ?? time} />
             : embedded && <div className="subtitle"><span dir="auto">{embedded}</span></div>}
         </div>
       )}
       <header className="pip-head pip-chrome">
         <div className="pip-heading">
-          <strong dir="auto">{track.title}</strong>
-          {by && !p.videoOnly && <span dir="auto">{by}</span>}
+          <strong dir="auto" ref={titleHint}>{track.title}</strong>
+          {by && !p.videoOnly && <span dir="auto" ref={bylineHint}>{by}</span>}
           <span ref={metrics} className="pip-metrics" aria-hidden="true" />
         </div>
         <Btn title={p.pipLock ? tr('切换为自由缩放', 'Resize freely') : tr('按视频比例缩放', 'Match video aspect ratio')}

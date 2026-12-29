@@ -7,6 +7,15 @@ const refreshAll = () => {
   for (const update of observers) update()
 }
 
+// 分数缩放或强制设备缩放时，Electron 可能报告比工作区更小的屏幕边界。
+// 仅补入越界的工作区，保留任务栏所在的原屏幕区域，不把错位屏幕之间的空隙算成可见区域。
+function hintDisplays() {
+  return screen.getAllDisplays().flatMap(({ bounds, workArea }) => {
+    if (workArea && visibleRegions(workArea, [bounds]) !== null) return [bounds, workArea]
+    return [bounds]
+  })
+}
+
 // 仅靠渲染端裁剪无法区分屏幕接缝与错位屏幕间的空隙。主进程维护拓扑，预加载维护相对边缘。
 export function attachHintRegions(win: BrowserWindow, dragging?: () => boolean) {
   // 被遮挡的 WebView 可能漏掉最后一次 mouseleave。直接通知 Chromium，使悬停样式和脚本预览均退出，
@@ -20,7 +29,7 @@ export function attachHintRegions(win: BrowserWindow, dragging?: () => boolean) 
     if (!args.length && event.sender === web && event.senderFrame === web.mainFrame) leave()
   })
   let bounds = win.getContentBounds()
-  let displays = screen.getAllDisplays().map((d) => d.bounds)
+  let displays = hintDisplays()
   let previous: string | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const sync = () => {
@@ -56,7 +65,7 @@ export function attachHintRegions(win: BrowserWindow, dragging?: () => boolean) 
   }
   const refresh = () => {
     previous = undefined
-    displays = screen.getAllDisplays().map((d) => d.bounds)
+    displays = hintDisplays()
     sync()
   }
   win.webContents.on('did-finish-load', () => {
