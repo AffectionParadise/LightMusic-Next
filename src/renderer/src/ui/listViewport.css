@@ -1,3 +1,7 @@
+/* 内层列表按自身布局决定按钮尺寸，不沿用外层表单的紧凑模式。 */
+[data-list-viewport] {
+  --return-layout: normal;
+}
 /* 日志等列表在顶部插入新行时，浏览器的滚动锚定会抵消回顶动画。 */
 [data-list-viewport][data-returning] {
   overflow-anchor: none;

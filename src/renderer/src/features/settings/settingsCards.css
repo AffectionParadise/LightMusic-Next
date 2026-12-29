@@ -3,6 +3,7 @@
   max-height: 90vh;
 }
 .background > .dialog .body {
+  scrollbar-gutter: stable;
   margin: 12px -8px 0 0;
   padding: 0 8px 0 0;
 }
@@ -19,9 +20,16 @@
   container: preference / inline-size;
   overflow-wrap: anywhere;
 }
-/* 根据整个滚动区是否需要回顶预留空间，输入、清空或滚动时不改变字段宽度。 */
-.pref-page[data-return-space] .pref-card:has(.clear-field, .clear-textarea) {
-  padding-inline-end: var(--return-space);
+/* 末项下方保留与键盘滚动相同的底部间距，防止回顶按钮碰到最后一张卡片。 */
+.settings .pref-page {
+  padding-block-end: 6px;
+}
+/* 开关展开镜像等可清空字段时，整列控件与回顶按钮始终各占自己的位置。 */
+:is(.settings .pref-page, .background > .dialog .body) {
+  --return-layout: form;
+}
+:is(.settings .pref-page > section, .background > .dialog .body) > .pref-card:not(:has(.about-music)) {
+  padding-inline-end: var(--return-inline, 28px);
 }
 .pref-card:has(.about-music) {
   background: transparent;

@@ -69,10 +69,6 @@
   isolation: isolate;
   overflow: hidden;
 }
-/* 回顶按钮会经过联动开关和数值输入。按当前滚动区的实测尺寸为背景面板整列留位。 */
-:is(.pref-page, .background .body)[data-return-space] .pref-card:has(> .picture-preview) {
-  padding-inline-end: var(--return-space);
-}
 .picture-preview {
   isolation: isolate;
   position: sticky;

@@ -70,13 +70,14 @@ export function ListViewport<T extends Tag = 'div'>({
       if (shown.current) host.style.setProperty('--read', Math.min(1, y / end).toFixed(3) + 'turn')
     }
     function measure() {
-      const { height, dock, size, space, overflow, gap } = listInsets(list)
+      const { height, dock, size, space, overflow, gap, paddingEnd } = listInsets(list)
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       // 矮封面墙从侧边留位，保持虚拟列表末行的滚动终点不变。
       const reserve = sideDock ? Math.max(size + 12, space) : space
       // 矮视口中按钮与文本编辑器可能必须并排。按底部留白和滚动条宽度收拢右侧间距。
-      const edgeGap = list.offsetWidth - list.clientWidth + (reserve - size) / 2
+      const gutter = list.offsetWidth - list.clientWidth
+      const edgeGap = gutter + (reserve - size) / 2
       let inset = sideDock ? -(reserve + size) / 2 : Math.min(16, edgeGap, Math.max(0, (list.offsetWidth - size) / 2))
       if (parent) {
         const bounds = listInsets(parent)
@@ -91,6 +92,9 @@ export function ListViewport<T extends Tag = 'div'>({
       // 一小段滚动后即可返回，大窗口不必先滚满一屏。
       distance = height > space ? Math.min(144, Math.max(48, height / 3)) : 0
       list.style.setProperty('--return-space', reserve + 'px')
+      // 表单控件靠右对齐。扣除滚动条和已有内边距，只为按钮与焦点环补足剩余宽度。
+      const inline = Math.max(0, inset + size + 4 - gutter - paddingEnd)
+      list.style.setProperty('--return-inline', inline + 'px')
       host.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-inset', inset + 'px')
       host.style.setProperty('--clearance', dock + (reserve - size) / 2 + 'px')

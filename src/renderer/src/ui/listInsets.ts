@@ -5,6 +5,11 @@ export function listInsets(el: HTMLElement) {
   const dock = parseFloat(style.scrollPaddingBottom) || 0
   const height = el.clientHeight - top - dock
   // 仅显示图标的侧栏和矮窗口下仍须为末行及焦点留出空间。
-  const [size, space] = el.clientWidth < 68 ? [24, 36] : height >= 140 ? [40, 60] : height >= 108 ? [32, 40] : [24, 26]
-  return { top, height, dock, size, space, bottom: dock + space, overflow: style.overflowY, gap: parseFloat(style.rowGap) || 0 }
+  const form = style.getPropertyValue('--return-layout').trim() === 'form'
+  const [size, space] = el.clientWidth < 68 ? [24, 36]
+    : height < 108 ? [24, 26]
+    : form ? [28, 36]
+    : height >= 140 ? [40, 60] : [32, 40]
+  const paddingEnd = parseFloat(style.paddingInlineEnd) || 0
+  return { top, height, dock, size, space, paddingEnd, bottom: dock + space, overflow: style.overflowY, gap: parseFloat(style.rowGap) || 0 }
 }

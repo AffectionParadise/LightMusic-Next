@@ -120,13 +120,14 @@
 .smart-edit.music-body {
   padding: 18px 24px;
 }
-/* 窄窗由外层滚动，内层即使不滚动也会测量自己的停靠尺寸。只继承需要回顶的那一层。 */
-:is(.music-smart, .smart-edit)[data-return-space] {
-  --smart-return-space: var(--return-space);
+/* 展开筛选前后保留同一列宽度。窄窗只有外层滚动，右侧间距跟随实际停靠的那一层。 */
+.music-smart[data-list-viewport],
+.music-smart .smart-edit {
+  --return-layout: form;
 }
-.music-smart[data-return-space] .smart-edit,
-.music-smart .smart-edit[data-return-space] {
-  padding-inline-end: var(--smart-return-space);
+.music-smart .smart-edit.music-body {
+  scrollbar-gutter: stable;
+  padding-inline-end: max(30px, var(--smart-return-space, var(--return-space, 36px)));
 }
 .smart-heading h3 {
   font-size: 16px;
@@ -167,10 +168,15 @@
 }
 @media (max-width: 720px) {
   .music-smart {
+    --smart-return-space: var(--return-space, 36px);
+    scrollbar-gutter: stable;
     grid-template-columns: minmax(0, 1fr);
     display: block;
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  .music-smart .smart-edit.music-body {
+    scrollbar-gutter: auto;
   }
   .music-smart .music-body {
     overflow: visible;
