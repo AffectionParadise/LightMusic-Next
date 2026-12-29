@@ -5,7 +5,7 @@ import type { ImportState, LocalCommand } from '../../shared/localLibrary'
 import { emptyFolder } from '../../shared/localLibrary'
 import { catalogs, managingFolders, scanOptions, setCatalogs } from './catalogs'
 import type { Library } from './library'
-import { scan } from '../playback/media'
+import { scan } from '../playback/localConversion'
 
 const initial = (): ImportState => ({ state: 'idle', scanned: 0, added: 0, skipped: 0, failed: 0 })
 // 工作线程完成前暂存整批导入，取消时不得提交部分列表。

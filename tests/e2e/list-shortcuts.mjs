@@ -219,8 +219,21 @@ try {
     await count(total, 'range to first')
     await key('Escape')
     await click(1)
+    // 队列用容器代理键盘焦点，其他入口由行本身接收快捷键。先区分点选失焦与菜单未呈现。
+    const owner = id === 'queue' ? w.locator('.queue-full .queue-list') : rows.nth(1)
+    const focused = await owner.evaluate((el) => el === document.activeElement)
+    assert.ok(focused, name + ' Shift+F10 前焦点未落在列表键盘入口')
     await key('Shift+F10')
-    await w.locator('.popup-menu').first().waitFor()
+    try {
+      await w.locator('.popup-menu').first().waitFor()
+    } catch (error) {
+      console.error(name, 'Shift+F10 后', await w.evaluate(() => ({
+        focus: document.activeElement?.className,
+        menus: document.querySelectorAll('.popup-menu').length,
+        active: document.hasFocus()
+      })))
+      throw error
+    }
     await key('Control+a')
     await key('Delete')
     await key('Escape')

@@ -23,23 +23,41 @@ export function scan(roots: string[], prefs: Prefs, dir: string, options: ScanOp
       workerData: { roots, recursive: prefs.recursive, minimum: prefs.minimum, dir, folders, known, detailed: true,
         pause: options.pause, audioOnly: options.audioOnly, progress: !!options.progress }
     })
-    const abort = () => {
+    let settled = false
+    function finish() {
+      if (settled) return false
+      settled = true
+      signal?.removeEventListener('abort', abort)
+      return true
+    }
+    function abort() {
+      if (!finish()) return
       void w.terminate()
       reject(signal?.reason)
     }
     signal?.addEventListener('abort', abort, { once: true })
-    w.on('message', ({ result, reports, progress }) => {
-      if (progress) {
-        if (!signal?.aborted) options.progress?.(progress)
-        return
+    w.on('message', (message) => {
+      if (settled) return
+      try {
+        if (message?.progress) {
+          options.progress?.(message.progress)
+          return
+        }
+        if (!Array.isArray(message?.result)) throw Error('扫描结果无效')
+        finish()
+        report?.(message.reports)
+        resolve(message.result)
+      } catch (error) {
+        if (finish()) void w.terminate()
+        reject(error)
       }
-      if (!signal?.aborted) report?.(reports)
-      resolve(result)
     })
-    w.once('error', reject)
-    w.once('exit', (code) => {
-      signal?.removeEventListener('abort', abort)
-      if (code) reject(Error('导入失败'))
+    w.once('error', (error) => {
+      if (finish()) reject(error)
+    })
+    w.once('exit', () => {
+      // 退出码为零也可能没有发送结果。只能由完整回包确认成功。
+      if (finish()) reject(Error('导入失败'))
     })
   })
 }

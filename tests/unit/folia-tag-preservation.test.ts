@@ -10,7 +10,7 @@ const { write, scan, ask } = vi.hoisted(() => ({ write: vi.fn(), scan: vi.fn(), 
 vi.mock('electron', () => ({ dialog: {}, shell: {}, app: {}, nativeImage: {} }))
 vi.mock('../../src/main/decision', () => ({ ask }))
 vi.mock('../../src/main/worker', () => ({ metadataTask: write, task: vi.fn() }))
-vi.mock('../../src/main/playback/media', () => ({ scan }))
+vi.mock('../../src/main/playback/localConversion', () => ({ scan }))
 
 let dir: string, lib: Library, old: Local, current: Local
 beforeEach(() => {

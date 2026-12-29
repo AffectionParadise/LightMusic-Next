@@ -17,27 +17,21 @@ import { createCommandRouter } from './actions/router'
 import { connectAudio } from './ipc/audio'
 import { connectApplication } from './ipc/application'
 import { Connections } from './integrations/connections'
-import type { MainWindowFor } from './ipc/mainWindow'
+import { createSenderCheck, type MainWindowFor } from './ipc/mainWindow'
 import { privateMode } from '../shared/playHistory'
 import { LocalLibrary } from './library/localLibrary'
 import { MusicCare } from './library/musicCare'
 import { MusicImport } from './library/musicImport'
 import { setDesktopSearchTransport } from '../services/search/searchApi'
-import { appendUnique } from '../core/lists'
+import { createHomeImport } from './library/homeImport'
 import {
   app,
-  nativeTheme,
-  powerMonitor,
   powerSaveBlocker,
   net,
-  type BrowserWindow,
-  Menu,
-  shell,
-  type IpcMainEvent,
-  type IpcMainInvokeEvent
+  type BrowserWindow
 } from 'electron'
-import { Notification } from 'electron'
-import { join, dirname } from 'node:path'
+import { createDownloadQueue } from './downloads/createDownloadQueue'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DeveloperRecorder } from './diagnostics/recordings'
 import { incident } from './diagnostics/localReports'
@@ -46,38 +40,36 @@ import { restoreFoliaConnection } from './integrations/foliaCommands'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type State } from '../shared/model'
 import type { Local } from '../shared/model'
-import { registerSystemMedia } from './integrations/systemMediaControls'
+import { applyStartupPreferences, restoreMedia, startSystemControls } from './lifecycle/startupMedia'
 import { Output } from '../services/media/wasapi'
 import { streamLimit } from '../shared/storage'
 import { proxy, trimCache } from './system'
 import { createBackgroundShortcuts } from './windows/backgroundShortcuts'
 import { FmRecorder } from './playback/fmRecorder'
 import { sheetImage } from '../services/catalogue/sheets'
-import { startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { createStateChannel } from './ipc/stateChannel'
 import { QueueEdits } from '../core/queueEdits'
 import { Library } from './library/library'
 import { Favorites } from './library/favorites'
-import { restoreLx } from './integrations/lx'
 import { AudioCache } from './playback/mediaBuffer'
-import { scan, setupProtocol } from './playback/media'
+import { setupProtocol } from './playback/media'
 import { search } from '../services/online'
 import { createDirectoryReader } from './downloads/directoryReader'
 import { artwork } from '../services/catalogue/discover'
-import { installedSources } from '../shared/sources'
-import { listener, onListenerChange } from '../services/integrations/sourceAccount'
+import { createSessionEvents } from './lifecycle/sessionEvents'
+import { beforeQuit } from './lifecycle/shutdown'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { backgroundVideo } from './playback/backgroundVideo'
 import { SectionTimeline } from './playback/sectionTimeline'
-import { Downloads } from './downloads/downloads'
+import type { Downloads } from './downloads/downloads'
 import { costs } from './diagnostics/performance'
 import { HomeLibrary } from './library/homeLibrary'
-import { expireEpisodes } from '../services/library/episodeRetention'
 import { Podcasts } from '../services/catalogue/podcast'
 import { createCatalogueQueries } from './library/catalogueQueries'
 import { createFileImports } from './library/fileImports'
 
+const sessionEvents = createSessionEvents()
 const queries = createCatalogueQueries(() => lib)
 const { browse, memoryRecords } = queries
 app.once('will-quit', queries.dispose)
@@ -95,7 +87,7 @@ const {
   cache,
   base
 } = configureStartup(dir)
-let nativeMedia: ReturnType<typeof registerSystemMedia> | undefined
+let nativeMedia: ReturnType<typeof startSystemControls>
 const podcasts = new Podcasts(profile, () => s.prefs)
 const home = new HomeLibrary(profile, () => lib.save())
 const audioCache = new AudioCache(cache)
@@ -122,27 +114,7 @@ let exiting = false,
   localLibrary: LocalLibrary,
   s: State = empty(),
   downloads: Downloads
-async function addHomeRecording(
-  path: string,
-  entry: { title: string; artist: string; album: string },
-  serverSong?: import('../shared/connections').ImportedSong
-) {
-  const [item] = await scan([path], { ...s.prefs, minimum: 0, recursive: false }, cache)
-  const list = s.lists.find((l) => l.id === 'local')
-  if (!item || !list || !(item.duration > 0)) throw Error('badData')
-  item.title = entry.title || item.title
-  item.artist = entry.artist || item.artist
-  item.album = entry.album || item.album
-  if (serverSong) {
-    const previous = lib.data[item.id]
-    item.lyric ||= previous?.lyric || serverSong.lyric
-    item.translation ||=
-      previous?.translation || (item.lyric === serverSong.lyric ? serverSong.translation : undefined)
-    item.remote = { ...item.remote, navidrome: true }
-  }
-  lib.add([item])
-  list.ids = appendUnique(list.ids, [item.id])
-}
+const addHomeRecording = createHomeImport(() => lib, cache, () => exiting)
 const connections = new Connections(
   profile,
   () => s,
@@ -288,15 +260,8 @@ const musicCare = new MusicCare()
 const musicImport = new MusicImport()
 let fileImports: ReturnType<typeof createFileImports>
 let directories: ReturnType<typeof createDirectoryReader>
-function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
-  if (exiting || event.sender.isDestroyed()) return false
-  const frame = event.senderFrame
-  if (!frame || frame !== event.sender.mainFrame || frame.url.split('#')[0] !== base.split('#')[0])
-    return false
-  return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
-}
-
 const isExiting = () => exiting
+const trusted = createSenderCheck(windows, base, isExiting)
 const mainWindow = () => windows.get('main')
 let playback: ReturnType<typeof createPlaybackSession>
 let player: ReturnType<typeof createPlayerWindows>
@@ -473,6 +438,44 @@ function restoreImportedPreferences(packed: boolean) {
   queries.clearQueries()
 }
 
+function stopServices() {
+  exiting = true
+  sessionEvents.dispose()
+  nativeMedia?.close()
+  directories?.cancel()
+  lib?.historyBook.finish('interrupted')
+  backgroundKeys.release()
+  fmRecorder.stop()
+  recorder.close()
+  musicCare.close()
+  musicImport.stop()
+  localLibrary?.close()
+  environment.close()
+  playback?.close()
+  player?.close()
+  connections.stop()
+  home.cancel()
+  podcasts.cancel()
+  tools.close()
+  sink.stop()
+  downloadProgress.reset()
+  updates?.close()
+  tracks?.close()
+  ipc?.dispose()
+  if (lib) {
+    sectionTimeline.stop()
+    foliaScan.stop()
+    autoMix.stop()
+    stemSource.stop()
+    mixInstaller.cancel()
+    audioCache.clear()
+    const { cachePolicy, cacheLimit } = s.prefs
+    if (cachePolicy !== 'manual')
+      trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
+    downloads?.shutdown()
+  }
+}
+
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   // 最终退出事件后调试器仍可能保持附加，此时所有窗口已关闭，曲库也已写完。
@@ -481,64 +484,17 @@ else {
     if (windows.size) player.bring()
   })
   backgroundKeys.listen()
-  let savingOnExit = false
-  app.on('before-quit', (event) => {
-    if (savingOnExit) return event.preventDefault()
-    if (exiting) return
-    exiting = true
-    nativeMedia?.close()
-    directories?.cancel()
-    lib?.historyBook.finish('interrupted')
-    backgroundKeys.release()
-    fmRecorder.stop()
-    recorder.close()
-    musicCare.close()
-    musicImport.stop()
-    localLibrary?.close()
-    environment.close()
-    playback?.close()
-    player?.close()
-    connections.stop()
-    home.cancel()
-    podcasts.cancel()
-    tools.close()
-    sink.stop()
-    downloadProgress.reset()
-    updates?.close()
-    tracks?.close()
-    ipc?.dispose()
-    if (lib) {
-      sectionTimeline.stop()
-      foliaScan.stop()
-      autoMix.stop()
-      stemSource.stop()
-      mixInstaller.cancel()
-      audioCache.clear()
-      const { cachePolicy, cacheLimit } = s.prefs
-      if (cachePolicy !== 'manual')
-        trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
-      downloads?.shutdown()
-      event.preventDefault()
-      savingOnExit = true
-      void lib
-        .finish()
-        .then(
-          () => {
-            player?.closeAfterSave()
-          },
-          () => {
-            console.error('无法保存曲库，请检查磁盘空间与写入权限')
-          }
-        )
-        .finally(() => {
-          savingOnExit = false
-          app.quit()
-        })
-    }
-  })
+  app.on('before-quit', beforeQuit({
+    isExiting,
+    stop: stopServices,
+    save: () => lib?.finish(),
+    saved: () => player?.closeAfterSave(),
+    quit: () => app.quit()
+  }))
   app
     .whenReady()
     .then(async () => {
+      if (exiting) return
       setDesktopSearchTransport((url, init) => net.fetch(url, { ...init, credentials: 'omit' }))
       const cleanStreams = audioCache.cleanPreviousSession()
       let startupSongs: Local[] = []
@@ -596,30 +552,14 @@ else {
         sharedOutput
       })
       const { select } = playback
-      const historyAccounts = () =>
-        lib.historyBook.setAccounts(installedSources, (source) => listener(source)?.user.id)
-      historyAccounts()
-      const stopHistoryAccounts = onListenerChange(() => {
-        if (!exiting && historyAccounts()) {
-          broadcast('state', s)
-          lib.later()
-        }
-      })
-      app.once('will-quit', stopHistoryAccounts)
+      sessionEvents.observeAccounts(lib, () => broadcast('state', s))
       loadFoliaUsage(profile)
       restoreFoliaConnection(s.prefs)
-      s.videoBackdropFile = await backgroundVideo.restore(profile)
+      const backdrop = await backgroundVideo.restore(profile)
       if (exiting) return
+      s.videoBackdropFile = backdrop
       systemLanguage(s)
-      app.on('browser-window-focus', () => {
-        if (exiting || !s.prefs.languageSystem) return
-        const previous = s.prefs.language
-        systemLanguage(s)
-        if (s.prefs.language !== previous) {
-          trayActions()
-          refresh()
-        }
-      })
+      sessionEvents.observeLanguage(s, trayActions, refresh)
       s.mixFolder = mixInstaller.name
       const inventory = refreshMixFiles(true).catch(() => undefined)
       queueEdits.reset(s, lib.queueSave)
@@ -641,66 +581,18 @@ else {
       s.home = home.view
       await Promise.all([podcasts.init(), inventory, cleanStreams])
       if (exiting) return
-      s.podcasts = podcasts.view()
-      if (podcasts.cleanup) {
-        await expireEpisodes(
-          profile,
-          s,
-          lib.data,
-          (file) => shell.trashItem(file),
-          () => podcasts.cleanup
-        )
-        lib.later()
-      }
-      powerMonitor.on('suspend', () => tools.sleep.clock.suspend())
-      powerMonitor.on('resume', () => tools.sleep.clock.resume())
-      s.nativeOutput = process.platform === 'win32'
-      s.softwareGraphics =
-        app.commandLine.hasSwitch('disable-gpu') ||
-        !app.isHardwareAccelerationEnabled() ||
-        /disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
-      if (!s.nativeOutput) s.prefs.output = 'browser'
-      if (process.platform === 'darwin') {
-        app.dock?.setIcon(icon)
-        Menu.setApplicationMenu(
-          Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
-        )
-        app.on('activate', () => {
+      await restoreMedia({
+        lib, podcasts, profile, isExiting,
+        prepareDesktop: () => sessionEvents.prepareDesktop(s, tools.sleep.clock, icon, () => {
           if (windows.size) bring()
-        })
-      }
-      await restoreLx(profile, s)
-      await repairStartupTracks(startupSongs)
+        }),
+        repairTracks: () => repairStartupTracks(startupSongs)
+      })
       if (exiting) return
-      startPreferences(s.prefs)
-      audioCache.setLimit(streamLimit(s.prefs))
-      if (s.prefs.startup !== 'restore') s.mini = s.prefs.startup === 'mini'
-      lib.setDownloadFolders(lib.folder || join(app.getPath('downloads'), 'LightMusic'), lib.videoFolder)
-      proxy(s.prefs.proxy)
-      if (s.prefs.cachePolicy === 'trim') trimCache(cache, s.prefs.cacheLimit)
-      downloads = new Downloads(
-        lib,
-        refresh,
-        (track) =>
-          active(s)?.id === track.id
-            ? {
-                duration: track.duration || (!playback.replacement ? s.duration : 0),
-                replacement: playback.replacement,
-                quality: s.actualQuality
-              }
-            : undefined,
-        () => windows.get('main')?.webContents,
-        () => {
-          if (exiting) return
-          if (s.prefs.downloadAfter === 'folder') void shell.openPath(lib.folder)
-          if (s.prefs.downloadAfter === 'notify' && Notification.isSupported())
-            new Notification({
-              title: 'LightMusic',
-              body: s.prefs.language === 'en' ? 'Download queue finished' : '下载队列已结束'
-            }).show()
-        },
-        process.env.LIGHTMUSIC_LEGACY_PROGRESS === '1' ? undefined : (job) => downloadProgress.update(job)
-      )
+      applyStartupPreferences(lib, audioCache, cache)
+      downloads = createDownloadQueue({
+        lib, refresh, playback, mainWindow, isExiting, downloadProgress
+      })
       directories = createDirectoryReader(lib, catalogueView, browse, downloads, putSongs, refresh)
       restoreCovers(startupSongs)
       startupSongs = []
@@ -744,33 +636,16 @@ else {
       const sourceAccounts = connect()
       connections.start()
       if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time, { startup: true })
-      s.dark = nativeTheme.shouldUseDarkColors
-      nativeTheme.on('updated', () => {
-        s.dark = nativeTheme.shouldUseDarkColors
-        refresh()
-      })
+      sessionEvents.observeTheme(s, refresh)
       // 首个渲染进程须避开托盘初始化断点，建窗后暂停启动可使 Chromium 停在 about:blank。
       if (debugSnapshot) {
         createTray()
         trayActions()
       }
       show('main')
-      if (s.mediaBackend === 'starting') {
-        nativeMedia = registerSystemMedia(
-          () => s,
-          (action) => void command(action),
-          (status) => {
-            if (exiting) return
-            s.mediaBackend = status
-            if (status === 'failed') {
-              s.prefs.nativeSmtc = false
-              s.smtcSaveFailed = !mediaStartup.sync(false)
-              lib.later()
-            }
-            broadcast('state', s)
-          }
-        )
-      } else s.smtcSaveFailed = !mediaStartup.sync(s.prefs.nativeSmtc)
+      nativeMedia = startSystemControls({
+        lib, command, isExiting, mediaStartup, notify: () => broadcast('state', s)
+      })
       sourceAccounts.restore()
       material()
       if (!debugSnapshot) createTray()
@@ -781,6 +656,7 @@ else {
       updates.start()
     })
     .catch((e) => {
+      if (exiting) return
       console.error(e)
       app.exit(1)
     })

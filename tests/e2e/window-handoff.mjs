@@ -391,10 +391,12 @@ try {
     'handoff replayed after wake',
     tail
   )
-  expect(
-    await miniPage.evaluate(() => getComputedStyle(document.documentElement).opacity === '1'),
-    'residual mini opacity'
-  )
+  const opacity = await miniPage.evaluate(() => {
+    const root = document.documentElement
+    return { inline: root.style.opacity, computed: getComputedStyle(root).opacity,
+      visibility: document.visibilityState, transitions: root.getAnimations().map(x=>[x.playState,x.currentTime]) }
+  })
+  expect(opacity.computed === '1', 'residual mini opacity', opacity)
   // 条带也直接使用 SetWindowPos。模拟显示器无法改变 HWND 的物理 DPI。此处保持真实进程缩放，另启
   // Electron 分别验证五档原生缩放。
   const islandDisplays = (displays) => displays.map((d) => ({ ...d, scaleFactor: actual[0].scaleFactor }))

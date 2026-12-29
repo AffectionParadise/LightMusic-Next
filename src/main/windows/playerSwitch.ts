@@ -5,11 +5,16 @@ import { screen, type BrowserWindow } from 'electron'
 // 0 表示完整播放器，1 表示迷你模式。两窗共用时钟，反向时从当前位移继续，避免重播入场。
 export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (dy?: number) => void, transparent: boolean) {
   let timer: NodeJS.Timeout | undefined
+  // 移动、显示或隐藏原生窗口可能同步触发中断或反向交接。首帧尚未安装计时器，也要核对归属。
+  let revision = 0
+  let active = false
   let phase = 0,
     direction = 1
-  const stop = () => {
+  const begin = (switching: boolean) => {
     clearInterval(timer)
     timer = undefined
+    active = switching
+    return ++revision
   }
   const fade = (w: BrowserWindow, alpha: number) => {
     if (w.isDestroyed()) return
@@ -19,53 +24,61 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     } else if (!backgroundTest && process.platform !== 'linux') w.setOpacity(alpha)
   }
   function finish(toMini: boolean) {
-    stop()
+    const id = begin(false)
+    phase = Number(toMini)
     const hidden = toMini ? main : mini
     if (!hidden.isDestroyed()) hidden.hide()
+    if (id !== revision) return
     shift()
+    if (id !== revision) return
     if (!main.isDestroyed()) main.webContents.send('player-offset', 0)
     fade(main, 1)
-    fade(mini, 1)
-    phase = Number(toMini)
+    if (id === revision) fade(mini, 1)
   }
-  function paint() {
+  function paint(id: number) {
     // 主界面在原窗口内部移动，最大化时也一样。
     main.webContents.send('player-offset', -direction * 26 * phase)
     shift(direction * Math.round(44 * (1 - phase)))
+    if (id !== revision) return
     fade(main, 1 - phase)
-    fade(mini, phase)
+    if (id === revision) fade(mini, phase)
   }
   function switchTo(toMini: boolean, reduce: boolean, activate = true) {
     const next = toMini ? mini : main,
       prev = toMini ? main : mini
     const animate = !reduce && prev.isVisible() && !prev.isMinimized()
+    const reversing = active
+    const id = begin(true)
     if (activate && next.isMinimized()) next.restore()
+    if (id !== revision) return
     if (!animate) {
       present(next, activate ? 'focus' : 'inactive')
-      finish(toMini)
+      if (id === revision) finish(toMini)
       return
     }
     const b = mini.getBounds()
     const { workArea, displayFrequency } = screen.getDisplayMatching(b)
-    if (!timer) {
+    if (!reversing) {
       direction = b.y + b.height / 2 < workArea.y + workArea.height / 2 ? 1 : -1
       phase = Number(!toMini)
     }
-    stop()
-    paint()
+    paint(id)
+    if (id !== revision) return
     present(next, activate ? 'focus' : 'inactive')
+    if (id !== revision) return
     const start = performance.now(),
       from = phase,
       target = Number(toMini)
     const duration = Math.max(70, 230 * Math.abs(target - from))
     timer = setInterval(() => {
+      if (id !== revision) return
       const t = Math.min(1, (performance.now() - start) / duration)
       if (t === 1 || main.isDestroyed() || mini.isDestroyed()) return finish(toMini)
       phase = from + (target - from) * t * t * (3 - 2 * t)
-      paint()
+      paint(id)
     }, miniFrameInterval(displayFrequency))
   }
   return { switchTo, finish, interrupt: (toMini: boolean) => {
-    if (timer) finish(toMini)
+    if (active) finish(toMini)
   } }
 }

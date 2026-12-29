@@ -32,7 +32,6 @@ import type { Local, Prefs, LxPlayback } from '../../shared/model'
 import { biliDelivery, deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
 import { listener } from '../../services/integrations/sourceAccount'
 import catalog from '../../shared/catalog.json'
-export { scan, convert } from './localConversion'
 
 export async function playbackStream(
   track: Local,

@@ -6,6 +6,14 @@ import { catalogueQuality } from '../../services/catalogue/catalogueQuality'
 
 export type TagEdit = { originals: ReadonlyMap<string, Local>; patch: TagPatch }
 
+// 同一路径可能被其他录音替换。双方都有采样指纹时优先采用指纹。
+export function sameLocalFile(t: Local, old: Local | undefined) {
+  return !!t.path && old?.path === t.path &&
+    (old.fingerprint?.sample && t.fingerprint?.sample
+      ? old.fingerprint.sample === t.fingerprint.sample
+      : old.bytes === t.bytes && old.modified === t.modified)
+}
+
 export function mergeTrack(t: Local, old: Local | undefined, edit?: TagEdit) {
   cleanSongSections(t)
   // 核验后的标签编辑会替换文件，大小和采样指纹也会改变，仅沿用本条曲库记录的选择。
@@ -21,13 +29,7 @@ export function mergeTrack(t: Local, old: Local | undefined, edit?: TagEdit) {
     t.format === old.format &&
     old.duration > 0 &&
     Math.abs(old.duration - t.duration) < 0.1
-  const sameFile =
-    t.path &&
-    old?.path === t.path &&
-    (edited ||
-      (old.fingerprint?.sample && t.fingerprint?.sample
-        ? old.fingerprint.sample === t.fingerprint.sample
-        : old.bytes === t.bytes && old.modified === t.modified))
+  const sameFile = edited || sameLocalFile(t, old)
   if (t.path) {
     if (old?.path === t.path) {
       // 用户分组独立于文件元数据，同路径文件被无关录音替换后不可沿用。

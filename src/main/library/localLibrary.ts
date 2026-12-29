@@ -11,7 +11,7 @@ import {
   type WatchState
 } from '../../shared/localLibrary'
 import { ask } from '../decision'
-import { scan } from '../playback/media'
+import { scan } from '../playback/localConversion'
 import { catalogs, managingFolders, scanOptions } from './catalogs'
 import { editIgnore } from './editIgnore'
 import { MetadataFill } from './metadataFill'

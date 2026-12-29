@@ -8,7 +8,7 @@ import { trackChanged, publishTrack } from '../../core/queueTransfer'
 import type { QueueEdits } from '../../core/queueEdits'
 import { type Library, publicInfo } from './library'
 import { trackKey } from '../../core/favorites'
-import { scan } from '../playback/media'
+import { scan } from '../playback/localConversion'
 
 export async function checkFiles(
   lib: Library,

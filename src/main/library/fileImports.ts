@@ -7,7 +7,7 @@ import { importOutcome, type ImportOutcome } from '../../core/quickStart'
 import type { Library } from './library'
 import type { Favorites } from './favorites'
 import { importCopies } from './importCopies'
-import { scan } from '../playback/media'
+import { scan } from '../playback/localConversion'
 
 export async function pickMusic(main: BrowserWindow, kind: 'files' | 'folder') {
   const r = await dialog.showOpenDialog(main, {

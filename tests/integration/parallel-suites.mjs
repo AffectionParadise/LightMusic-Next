@@ -60,7 +60,7 @@ function run(label, cwd, args, onLine, env = {}) {
       const safe = clean.replaceAll(cwd, '.').replace(/https?:\/\/\S+/g, '…').slice(0, 360)
       // 单列阶段错误，避免大量用例名称占满输出后看不到失败位置。
       if (/^(× |FAIL )/.test(clean)) failures.push(safe)
-      if (/^(Error: |AssertionError|TimeoutError|.*\.waitFor: Timeout)/.test(clean)) errors.push(safe)
+      if (/^(Error: |AssertionError|TimeoutError|.*\.(?:click|hover|waitFor): Timeout|.*- waiting for locator\()/.test(clean)) errors.push(safe)
       if (!onLine && clean) {
         tail.push(safe)
         if (tail.length > 18) tail.shift()
@@ -75,7 +75,7 @@ function run(label, cwd, args, onLine, env = {}) {
       console.log(label, { start, end, code })
       if (code !== 0) {
         process.exitCode = 1
-        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] : tail)
+        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] : [...new Set([...errors.slice(0, 4), ...tail])])
       }
       resolve({ start, end })
     })
@@ -84,17 +84,18 @@ function run(label, cwd, args, onLine, env = {}) {
 
 async function suite(args, i) {
   const label = '全量' + (i + 1)
-  const pcm = [], downloads = []
+  const pcm = [], downloads = [], vp9 = []
   const interval = await run(label, roots[i], args, line => {
     if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
     const time = line.match(/ (\d+)ms$/)?.[1]
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
+    if (line.includes('verifies VP9, the output extension, exact audio length and cancellation ')) vp9.push(sample)
     if (line.includes('checks real PCM boundaries and the last seek at 480 s ')) pcm.push(sample)
     if (line.includes('recovers a missing ') && line.includes(' download only when enabled '))
       downloads.push(sample)
   })
-  return { label, ...interval, pcm, downloads }
+  return { label, ...interval, pcm, downloads, vp9 }
 }
 
 async function desktop() {
@@ -116,10 +117,11 @@ const [a, b] = await Promise.all([...suites.map(suite), desktop()])
 clearInterval(monitor)
 sample()
 console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
-for (const { label, pcm, downloads } of [a, b]) {
+for (const { label, pcm, downloads, vp9 } of [a, b]) {
   // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
   const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
     && windows.some(w => w.start <= at && at <= w.end)
+  console.log(label, 'VP9', vp9, '三路同时运行时观测到的用例数', vp9.filter(observed).length)
   console.log(label, '480 秒读盘', pcm, '切源耗时', downloads.map(x => x.ms),
     '三路同时运行时观测到的用例数', pcm.filter(observed).length, downloads.filter(observed).length)
   if (!pcm.some(observed) || !downloads.some(observed)) {

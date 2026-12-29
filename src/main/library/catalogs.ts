@@ -4,7 +4,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { dialog, type BrowserWindow } from 'electron'
 import type { Library } from './library'
 import { ask } from '../decision'
-import { scan } from '../playback/media'
+import { scan } from '../playback/localConversion'
 import { appendUnique } from '../../core/lists'
 
 export function catalogs(input: unknown) {

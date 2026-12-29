@@ -143,3 +143,17 @@ test('音源不得绕回调度入口，下载、集成与音频底层不依赖�
     'renderer/src/audio/mix.ts': "import '../lib/artwork'"
   }), [])
 })
+
+test('曲库直接使用本地转换，启动生命周期不能反向注册消息', () => {
+  const errors = inspect({
+    'main/library/input.ts': "import { scan } from '../playback/media'",
+    'main/library/tags.ts': "export * from '../playback/media.js'",
+    'main/lifecycle/events.ts': "import '../ipc/application'"
+  })
+  assert.equal(errors.length, 3)
+  assert.match(errors.join('\n'), /曲库扫描和转换/)
+  assert.deepEqual(inspect({
+    'main/library/input.ts': "import { scan } from '../playback/localConversion'",
+    'main/index.ts': "import { setupProtocol } from './playback/media'"
+  }), [])
+})

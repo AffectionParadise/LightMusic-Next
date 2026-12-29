@@ -125,7 +125,9 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await desk.mouse.up()
   await wait()
   assert.ok((await bounds()).width < after.width, 'resize via right handle')
-  await desk.locator('[data-tip="锁定"]').click()
+  // 松开边缘拖柄时指针可能已在新窗口之外。重新从阅读区进入后，再操作锁定按钮。
+  await $('.desk-reading').hover()
+  await desk.locator('.desktop.editing [data-tip="锁定"]').click()
   await $('.desktop.locked').waitFor()
   assert.equal(await $('.desk-tools').count(), 0)
   await $('.desk-lock-hint').waitFor()
