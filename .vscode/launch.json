@@ -14,6 +14,14 @@
         "LIGHTMUSIC_DEBUG_RENDERER": "1",
         "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-snapshot-profile"
       },
+      "windows": {
+        "env": {
+          "PATH": "${env:PATH};${userHome}\\.nvmd\\bin;${env:ProgramFiles}\\nodejs",
+          "ELECTRON_RUN_AS_NODE": null,
+          "LIGHTMUSIC_DEBUG_RENDERER": "1",
+          "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-snapshot-profile"
+        }
+      },
       "autoAttachChildProcesses": true,
       "outputCapture": "std",
       "sourceMaps": true,
@@ -53,8 +61,21 @@
         "ELECTRON_RUN_AS_NODE": null,
         "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-profile"
       },
+      "windows": {
+        "env": {
+          "PATH": "${env:PATH};${userHome}\\.nvmd\\bin;${env:ProgramFiles}\\nodejs",
+          "ELECTRON_RUN_AS_NODE": null,
+          "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-profile"
+        }
+      },
       "autoAttachChildProcesses": true,
       "outputCapture": "std",
+      "serverReadyAction": {
+        "pattern": "\\bstarting electron app\\.\\.\\.",
+        "action": "startDebugging",
+        "name": "LightMusic 渲染进程",
+        "killOnServerStop": true
+      },
       "outFiles": ["${workspaceFolder}/out/main/**/*.js"],
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     },
@@ -67,6 +88,7 @@
       "port": 9322,
       "webRoot": "${workspaceFolder}/src/renderer",
       "urlFilter": "*#main",
+      "cascadeTerminateToConfigurations": ["LightMusic 主进程"],
       "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
       "timeout": 60000
     }
@@ -81,7 +103,7 @@
     {
       "name": "LightMusic（热更新）",
       "presentation": { "order": 2 },
-      "configurations": ["LightMusic 主进程", "LightMusic 渲染进程"],
+      "configurations": ["LightMusic 主进程"],
       "stopAll": true
     }
   ]

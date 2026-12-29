@@ -30,14 +30,29 @@ process.env.LIGHTMUSIC_PROFILE = dir.path
 process.env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
 const launch = JSON.parse(readFileSync('.vscode/launch.json', 'utf8'))
 const main = launch.configurations.find((item) => item.name === '快照主进程')
+// Windows 调试器用平台配置整体替换 env。补查 Node.js 时仍须保留独立资料和渲染就绪信号。
+const hot = launch.configurations.find((item) => item.name === 'LightMusic 主进程')
+for (const [config, name] of [[main, 'LightMusic（快照）'], [hot, 'LightMusic（热更新）']]) {
+  const { PATH, ...env } = config.windows.env
+  const paths = PATH.split(';').map((path) => path.replaceAll('\\', '/'))
+  assert.equal(paths[0], '${env:PATH}')
+  assert.ok(paths.includes('${userHome}/.nvmd/bin'))
+  assert.ok(paths.includes('${env:ProgramFiles}/nodejs'))
+  assert.deepEqual(env, config.env)
+  const compound = launch.compounds.find((item) => item.name === name)
+  const ready = config.serverReadyAction
+  const renderer = launch.configurations.find((item) => item.name === ready.name)
+  assert.deepEqual(compound.configurations, [config.name])
+  assert.equal(ready.action, 'startDebugging')
+  assert.equal(ready.killOnServerStop, true)
+  assert.ok(renderer.cascadeTerminateToConfigurations.includes(config.name))
+  if (config === hot) {
+    assert.equal(config.runtimeExecutable, 'npm')
+    assert.ok(config.runtimeArgs.includes('--remoteDebuggingPort=' + renderer.port))
+    assert.match('starting electron app...', new RegExp(ready.pattern))
+  } else assert.ok(config.args.includes('--remote-debugging-port=' + renderer.port))
+}
 const ready = main.serverReadyAction
-const renderer = launch.configurations.find((item) => item.name === ready.name)
-const compound = launch.compounds.find((item) => item.name === 'LightMusic（快照）')
-assert.deepEqual(compound.configurations, [main.name])
-assert.equal(ready.action, 'startDebugging')
-assert.equal(ready.killOnServerStop, true)
-assert.ok(renderer.cascadeTerminateToConfigurations.includes(main.name))
-assert.ok(main.args.includes('--remote-debugging-port=' + renderer.port))
 const start = Date.now()
 await withSnapshot(
   async (snapshot, env) => {
