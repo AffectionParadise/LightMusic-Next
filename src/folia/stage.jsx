@@ -171,6 +171,7 @@ function Stage({ port }) {
     }
   }, [scene, settings?.sceneHost, port])
   const [index, setIndex] = useState(-1)
+  const [drawnSelection, setDrawnSelection] = useState(-1)
   const [incoming, showIncoming] = useState(null)
   useEffect(() => {
     const overlap = songHandoff(motionValue, showIncoming)
@@ -413,7 +414,8 @@ function Stage({ port }) {
   const marker = (mode) => mode === settings.mode ? (
     <>
       <ActiveMode mode={mode} scale={settings.lyricsFontScale} />
-      <StageReady key={selection} port={port} mode={requested} rendered={mode} timeout={stageTimeout} />
+      <StageReady key={selection} port={port} mode={requested} rendered={mode} timeout={stageTimeout}
+        selection={selection} onDraw={setDrawnSelection} />
     </>
   ) : <ActiveMode mode={mode} />
   return (
@@ -439,7 +441,8 @@ function Stage({ port }) {
             subtitleUpcomingLyricsBlur={settings.subtitleUpcomingLyricsBlur ?? true}
             staticLineIndex={settings.staticMode ? index : undefined}
           />
-          {captions && <CompanionCaptions settings={settings} index={index} clock={currentTime} />}
+          {captions && drawnSelection === selection &&
+            <CompanionCaptions settings={settings} index={index} clock={currentTime} />}
         </Suspense>
       </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>

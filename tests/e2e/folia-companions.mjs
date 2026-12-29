@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 import { graphics } from '../helpers/folia-gpu.mjs'
+import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
 // 静音数据只提供音频时钟。各副轨刻意错开分界点，避免主词的进度碰巧通过检查。
 function silence() {
@@ -55,7 +56,7 @@ const ttml =
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
-function inspectStage({ id, time, moving, baseline }) {
+function inspectStage({ id, requested, time, moving, baseline, plain }) {
   const stage = document.querySelector('#stage')
   const rendered = stage?.dataset.mode ?? ''
   const cap = document.querySelector('.lm-captions')
@@ -74,6 +75,13 @@ function inspectStage({ id, time, moving, baseline }) {
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
+  if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
+    (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === (time >= 6 ? '山' : '空') &&
+      n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height > 0
+  )) return fail('纯文字回退未显示当前原词')
+  if (!plain && id === 'machi' && !Array.from(stage.querySelectorAll('canvas')).some(
+    (canvas) => !canvas.closest('[inert]') && visible(canvas) && canvas.clientWidth && canvas.clientHeight
+  )) return fail('町景画布首帧不可见')
   // 代码编辑器等模组将原词封装在 Shadow DOM，宿主自身的 textContent 为空。
   const content = Array.from(stage.querySelectorAll('canvas,svg,iframe,img,span,div'))
   for (const host of content) {
@@ -101,6 +109,7 @@ function inspectStage({ id, time, moving, baseline }) {
   if (
     !visible(cap) ||
     cap.dataset.mode !== id ||
+    cap.dataset.requested !== requested ||
     cap.dataset.line !== (second ? '1' : '0') ||
     cap.dataset.original !== (second ? '山' : '空')
   )
@@ -271,7 +280,10 @@ const desktop =
 const args = [root, '--mute-audio']
 if (process.platform === 'linux') args.push('--ozone-platform=' + desktop)
 const software = process.platform === 'linux' || env.FOLIA_SOFTWARE === '1'
-if (software) args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader')
+if (software) args.push('--use-gl=angle',
+  desktop === 'mac-intel' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader')
+if (env.FOLIA_TEST_NO_GL === '1') args.push('--disable-gpu', '--disable-software-rasterizer')
 const output = resolve('.scratch/runs')
 mkdirSync(output, { recursive: true })
 const report = { backend: { desktop }, rows: [] }
@@ -384,17 +396,23 @@ try {
         stage: document.querySelector('main > iframe.folia')?.dataset.stageState
       }
     })
-  for (const id of ids) {
-    const row = { id, rendered: '', status: 'fail', samples: [] }
+  // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
+  const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
+  for (const requested of ids) {
+    const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
+    const plain = allowFallback && ['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'].includes(id)
+    const row = { id: requested, rendered: '', status: 'fail', samples: [] }
     let phase = '载入'
     try {
       await pause()
-      await send({ type: 'settings', patch: { style: id } })
+      await send({ type: 'settings', patch: { style: requested } })
+      await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
       const started = Date.now()
+      const readyTimeout = id === 'machi' ? 21500 : 16500
       // 目标模式会先撤销旧舞台的 ready。每次读取当前文档，以免一直等待已卸载的 iframe。
       for (;;) {
-        const handle = await frame.elementHandle({ timeout: 16500 })
+        const handle = await frame.elementHandle({ timeout: readyTimeout })
         try {
           const host = await handle.contentFrame()
           if (host) {
@@ -412,7 +430,7 @@ try {
         } finally {
           await handle.dispose()
         }
-        if (Date.now() - started >= 16500) throw Error('目标舞台未就绪，当前实际模式 ' + row.rendered)
+        if (Date.now() - started >= readyTimeout) throw Error('目标舞台未就绪，当前实际模式 ' + row.rendered)
         await w.waitForTimeout(70)
       }
       row.readyMs = Date.now() - started
@@ -428,6 +446,8 @@ try {
           const before = await media()
           last = await host.evaluate(inspectStage, {
             id,
+            requested,
+            plain,
             time,
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
@@ -519,8 +539,10 @@ try {
       } finally {
         await handle.dispose()
       }
-      if (errors.length) throw Error(errors.join(' / '))
-      row.status = 'pass'
+      const unexpected = errors.filter(message => !plain ||
+        !/initialization failed.*(requires WebGL|Error creating WebGL context)/i.test(message))
+      if (unexpected.length) throw Error(unexpected.join(' / '))
+      row.status = id !== requested ? 'fallback' : plain ? 'text' : 'pass'
     } catch (error) {
       row.media = await media().catch(() => null)
       if (!row.rendered)
@@ -535,10 +557,12 @@ try {
     errors.length = 0
     report.rows.push(row)
     save()
-    console.log(report.rows.length, id, row.rendered, row.status, row.error ?? '')
+    console.log(report.rows.length, requested, row.rendered, row.status, row.error ?? '')
     if (w.isClosed()) throw Error('播放器意外关闭')
   }
-  const failed = report.rows.filter((row) => row.status !== 'pass')
+  const failed = report.rows.filter((row) => row.status === 'fail')
+  report.original = report.rows.filter((row) => row.status === 'pass').length
+  if (report.original !== ids.length) console.log('原动效通过', report.original, '回退结果逐项另列')
   assert.equal(failed.length, 0, '未通过 ' + failed.map((row) => row.id).join(', '))
 } catch (error) {
   report.error = error.message.split('\n')[0].slice(0, 400)

@@ -21,7 +21,7 @@ export function ActiveMode({ mode, scale }) {
 }
 
 // 样式表或渲染器加载失败会使内嵌帧保持连接却无内容。向宿主报告具体状态以便重建沙箱。
-export function StageReady({ port, mode, rendered, timeout = 5000 }) {
+export function StageReady({ port, mode, rendered, timeout = 5000, selection, onDraw }) {
   useEffect(() => {
     let cancelled = false
     let frame = 0
@@ -43,11 +43,19 @@ export function StageReady({ port, mode, rendered, timeout = 5000 }) {
         return
       }
       const preparing = root?.querySelector('[data-folia-initializing]:not([inert] *)')
-      if (preparing || !root?.childElementCount) {
+      // 町景先插入隐藏画布，编译和第一次 renderFrame 完成后才由运行时解除隐藏。
+      // 只看外壳的子节点会让副轨先于原词出现，旧场景的画布也不能充当首帧。
+      // 上游在无法创建 WebGL 上下文时会显示居中的纯文字原词，仍应同步它的副轨。
+      const plain = rendered === 'machi' && root?.querySelector('.pointer-events-none.flex.items-center.text-center:not([inert] *)')
+      const waitingForCanvas = rendered === 'machi' && !plain?.textContent?.trim() && !Array.from(root?.querySelectorAll('canvas') ?? [])
+        .some(canvas => !canvas.closest('[inert]') && canvas.clientWidth && canvas.clientHeight &&
+          canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      if (waitingForCanvas || preparing || !root?.childElementCount) {
         if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
-        else port.postMessage({ stageStatus: 'error', reason: preparing ? 'first-draw' : 'empty-stage', mode })
+        else port.postMessage({ stageStatus: 'error', reason: waitingForCanvas ? 'machi-draw' : preparing ? 'first-draw' : 'empty-stage', mode })
         return
       }
+      onDraw(selection)
       port.postMessage({ stageStatus: 'ready', mode, rendered })
     }
     frame = requestAnimationFrame(check)
@@ -55,7 +63,7 @@ export function StageReady({ port, mode, rendered, timeout = 5000 }) {
       cancelled = true
       cancelAnimationFrame(frame)
     }
-  }, [port, mode, rendered, timeout])
+  }, [port, mode, rendered, timeout, selection, onDraw])
   return null
 }
 

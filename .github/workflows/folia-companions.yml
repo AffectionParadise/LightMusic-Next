@@ -70,6 +70,7 @@ jobs:
           notice('backend', { backend: report.backend, count: rows.length,
             samples: rows.reduce((count, row) => count + row.samples.length, 0),
             wrapped: rows.filter(row => row.long?.lines && Object.values(row.long.lines).every(n => n > 1)).length,
+            machiMs: rows.find(row => row.id === 'machi')?.readyMs,
             firstDrawMs: rows.find(row => row.id === 'mod:huajian:stage')?.readyMs
           })
           // 分批保留每项结果，避免超出单步注释条数。失败时只公开简短原因。

@@ -52,6 +52,11 @@ type Props = {
   send?: (command: Command) => void
 }
 
+// 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
+function loadTimeout(mode: string, software?: boolean) {
+  return mode === 'machi' ? 20000 : software ? 15000 : 10000
+}
+
 // 沙箱管理 WebGL 上下文。仅通过私有端口接收所选歌曲、歌词时间轴和音频采样，不开放播放器接口。
 export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, onPreviewFallback, wallpaper, content, send }: Props) {
   const [port, setPort] = useState<MessagePort>()
@@ -158,7 +163,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, autoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
-  const stageTimeout = limitStage ? 15000 : 10000
+  const stageTimeout = loadTimeout(p.style, limitStage)
   const animateStyleSwitch = !limitStage && !preview && !studio && !reduce && !feedback && !still && !p.powerSave
   const overlap = useMemo(() => overlapTarget(s, animateStyleSwitch && !wallpaper), [s, animateStyleSwitch, wallpaper])
   const previewDuration = studio ? duration : undefined
@@ -402,7 +407,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, stageTimeout)
+            }, loadTimeout(data.mode, limitStage))
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)

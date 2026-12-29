@@ -48,7 +48,8 @@ function Cue({ mode, line, index, rows, clock, settings }) {
   }, [])
   const face = settings.subtitleTheme ?? settings.theme
   return createPortal(
-    <div ref={ref} className="lm-captions" data-line={index} data-original={line?.fullText} data-mode={mode}
+    <div ref={ref} className="lm-captions" data-line={index} data-original={line?.fullText}
+      data-mode={mode} data-requested={settings.requested}
       data-shade={settings.subtitleOverlayBackground !== false || undefined}
       style={{
         '--caption-scale': settings.subtitleFontScale ?? 1,
