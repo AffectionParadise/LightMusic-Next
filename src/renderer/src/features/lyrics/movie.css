@@ -142,6 +142,12 @@ main:not(.reduce, .still-feedback) .movie-preview canvas {
     scale: 0.987;
   }
 }
+/* 导出区比设置卡片多一层容器。每列可用 62 像素时，短标签仍能同排，ProRes 4444 可在空格处换行。 */
+@container (min-width: 192px) {
+  .lyric-movie .segment-setting[data-compact] > .segments:has(> button:nth-child(3):last-child) {
+    --segment-columns: 3;
+  }
+}
 @container (max-width:450px) {
   .movie-composition {
     grid-template-columns: minmax(0, 1fr) minmax(125px, 0.9fr);
