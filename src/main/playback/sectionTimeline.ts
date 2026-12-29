@@ -1,3 +1,4 @@
+import { withAccountReads } from '../../services/integrations/accountReads'
 import { ChorusAudio, type ChorusScan, estimatedChorus, lyricRepeats } from '../../core/chorus'
 import { sourceManifest } from '../../shared/sources'
 import type { Local, State } from '../../shared/model'
@@ -212,7 +213,7 @@ export class SectionTimeline {
     this.timer = setTimeout(async () => {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)])
       try {
-        const response = await read(track, signal)
+        const response = await withAccountReads(source, () => read(track, signal))
         if (signal.aborted || !response.length) return
         const result = songSections([...response, ...parts], duration)
         if (!result.length) return

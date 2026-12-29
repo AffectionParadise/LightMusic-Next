@@ -69,15 +69,20 @@ export function arrangeVoices(lines: Line[]) {
   return timed.length ? timed.sort((a, b) => a.time - b.time) : plain
 }
 
-function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = false) {
+export function lyricOffsetSeconds(raw: string, offset = 0) {
+  // 最后一个偏移量作用于全文件，也包括它之前的行。
+  for (const off of raw.matchAll(/\[offset:\s*([-+]?\d+)\s*\]/gi))
+    if (Number.isSafeInteger(Number(off[1]))) offset = Number(off[1]) / 1000
+  return offset
+}
+
+function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = false, expected = 0) {
   raw = normalizeLyricTags(raw)
   const timed: Line[] = [],
     plain: Line[] = []
   const rows = raw.replace(/^\uFEFF/, '').split(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/)
-  while (rows.length && !rows.at(-1)) rows.pop()
-  // 最后一个偏移量作用于全文件，也包括它之前的行。
-  for (const off of raw.matchAll(/\[offset:\s*([-+]?\d+)\s*\]/gi))
-    if (Number.isSafeInteger(Number(off[1]))) offset = Number(off[1]) / 1000
+  while (rows.length > expected && !rows.at(-1)) rows.pop()
+  offset = lyricOffsetSeconds(raw, offset)
   let expanded = 0
   for (const source of rows) {
     const row = source.replace(/\t/g, '').trim()
@@ -118,22 +123,17 @@ export function parseLyric(raw: string, translation = '', roman = '', voices?: L
   const rows = voices?.length
     ? arrangeVoices(voices.map((l) => ({ ...l, ...(l.after && { after: [...l.after] }) })))
     : undefined
-  const original = rows ? { timed: rows[0]?.time >= 0, offset: 0, lines: rows } : parseTrack(raw)
+  const original = rows ? { timed: rows[0]?.time >= 0, offset: lyricOffsetSeconds(raw), lines: rows } : parseTrack(raw)
   const { lines } = original
   function attach(raw: string, key: 'sub' | 'roman' | 'kana') {
     if (!raw) return
-    const secondary = parseTrack(raw, true, original.offset, original.timed)
-    if (original.timed && secondary.timed) align(lines, secondary.lines, key)
-    else if (secondary.lines.length === lines.length)
-      lines.forEach((l, i) => {
-        l[key] = secondary.lines[i].text
-      })
+    const secondary = parseTrack(raw, true, original.offset, original.timed, lines.length)
+    align(lines, secondary.lines, key, original.timed && secondary.timed)
   }
-  // 带键的 TTML 注释已在排序前关联，仅对另行提供且原本缺失的轨道按时间匹配。
-  if (!voices?.some((l) => l.sub)) attach(translation, 'sub')
-  if (!voices?.some((l) => l.roman)) attach(roman, 'roman')
-  if (kana) attach(kana, 'kana')
-  if (!voices && original.timed) attachQrcKana(raw, lines)
+  attach(translation, 'sub')
+  attach(roman, 'roman')
+  attach(kana, 'kana')
+  if (!voices && original.timed) attachQrcKana(raw, lines, Math.round(original.offset * 1000))
   if (original.timed) for (const l of lines) if (l.time < 0) l.time = 0
   if (lines[0]?.time >= 3) {
     let first = lines[0].time
@@ -255,15 +255,20 @@ export function vocalTracks(line: Line, translate: boolean, roman: boolean, docu
     role === 'translation' ? translate : role === 'romanization' ? roman : document
   )
   function add(role: string, text?: string, syllables?: Word[]) {
-    if (!text || !syllables?.length || alternates.some(a => a.role === role && a.text === text)) return
-    alternates.push({ role, text, syllables })
+    if (!text || (!syllables?.length && role !== 'kana')) return
+    const i = alternates.findIndex(a => a.role === role && a.text === text)
+    if (i === -1) alternates.push({ role, text, syllables })
+    else if (syllables?.length && !alternates[i].syllables?.length)
+      alternates[i] = { ...alternates[i], syllables }
   }
+  if (document) add('kana', line.kana, line.kanaWords)
   if (translate) add('translation', line.sub, line.subWords)
   if (roman) add('romanization', reading, line.romanWords ?? line.providedRomanWords)
   return {
     translation: translate ? line.sub : undefined,
     romanization: roman ? reading : undefined,
     ...(line.agent && { agentId: line.agent }),
+    ...(document && line.furigana?.length && { furigana: line.furigana }),
     ...(alternates.length && { alternateTexts: clocks ? alternates : alternates.map(({ role, language, text }) => ({ role, language, text })) })
   }
 }

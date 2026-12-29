@@ -154,6 +154,8 @@ export class FoliaScanController {
         this.recent.set(identity, { stamp: before, models, data, device: scan.device })
         if (this.recent.size > 4) this.recent.delete(this.recent.keys().next().value!)
       }
+      // 保留截止前已验证的部分结果供诊断，实时动效不能继续使用超时任务。
+      if (signal.aborted) scan.timedOut = true
       publish(data)
     }
     const timer = setTimeout(() => {

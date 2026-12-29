@@ -1,3 +1,6 @@
+import { beatOnset } from '../core/spectrumBeat'
+import type { FoliaFeatures } from '../shared/foliaAnalysis'
+
 type Sample = {
   session: number
   time: number
@@ -25,19 +28,28 @@ export function canPredict(previous: Sample | undefined, sample: Sample) {
   return elapsed >= 0 && step > 0 && step <= Math.min(predictionLimit, elapsed + 0.04)
 }
 
-// 跳转可能跨越整首歌，普通帧仍须保持常数时间开销。
-export function beatLevel(beats: number[], time: number, cursor: { index: number }) {
-  let i = cursor.index
-  if (i < 0 || i >= beats.length || beats[i] > time || beats[i + 1] <= time) {
-    let low = 0
-    let high = beats.length
-    while (low < high) {
-      const mid = (low + high) >>> 1
-      if (beats[mid] <= time) low = mid + 1
-      else high = mid
+// 保留旧舞台工具的 0 至 180 量程，背景和舞台共用同一拍点查询。
+export function beatLevel(beats: number[], time: number, cursor: { index: number }, coverage?: FoliaFeatures['coverage']) {
+  return 180 * (beatOnset(beats, time, coverage, cursor) ?? 0)
+}
+
+// 舞台同时接收媒体消息和动画帧，按实际间隔平滑，不能因消息密集而加速。卡顿后不补播。
+export function stagePulse() {
+  let last = -1, value = 0, session = -1
+  const cursor = { index: -1 }
+  return (now: number, token: number, time: number, features?: FoliaFeatures) => {
+    const gap = now - last
+    if (session !== token || gap > 120 || gap < 0) {
+      session = token
+      value = 0
+      cursor.index = -1
+      last = now
+      return 0
     }
-    cursor.index = i = low - 1
+    last = now
+    const target = features ? beatLevel(features.beatTimes, time, cursor, features.coverage) / 180 : 0
+    value += (target - value) * (1 - Math.exp(-gap / (target > value ? 55 : 140)))
+    if (value < 0.001) value = 0
+    return value
   }
-  const age = time - beats[i]
-  return age >= 0 && age < 0.22 ? 180 * (1 - age / 0.22) : 0
 }

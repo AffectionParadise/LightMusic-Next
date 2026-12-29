@@ -23,6 +23,7 @@ const alternate = z.object({ role: z.string().max(128), language: label, text, s
 const vocal = span.extend({
   words: z.array(word),
   agentId: label,
+  furigana: z.array(z.object({ start: z.int().nonnegative(), end: z.int().positive(), reading: label, words: z.array(timed).optional().catch(undefined) })).optional().catch(undefined),
   translation: text.optional().catch(undefined),
   romanization: text.optional().catch(undefined),
   alternateTexts: z.array(alternate.optional().catch(undefined)).optional().catch(undefined)
@@ -61,6 +62,35 @@ const document = z.object({
   })
 })
 
+// 原生工程把注音放在词内的音节上。按词依次定位，遇到文本不相容时不跨词查找同字。
+function readRuby(line: Line) {
+  let cursor = 0, index = 0
+  const declared = line.furigana ?? []
+  const extra = []
+  for (const word of line.words) {
+    const offset = line.text.indexOf(word.text, cursor)
+    if (offset < 0) break
+    cursor = offset + word.text.length
+    let position = 0
+    for (const part of word.syllables ?? []) {
+      const local = word.text.indexOf(part.text, position)
+      if (local < 0) break
+      position = local + part.text.length
+      const start = offset + local, end = offset + position
+      const words = part.ruby
+      if (start >= end || !words?.length) continue
+      const reading = words.map(w => w.text).join('')
+      if (!reading.trim() || reading.length > 1024 || words.some(w => w.endTime < w.startTime)) continue
+      while (index < declared.length && declared[index].end <= start) index++
+      const note = declared[index]
+      if (note && note.start < end) {
+        if (start === note.start && end === note.end && reading === note.reading) note.words ??= words
+      } else extra.push({ start, end, reading, words })
+    }
+  }
+  if (extra.length) line.furigana = [...declared, ...extra].sort((a, b) => a.start - b.start)
+}
+
 export function foliaDocument(raw: string): LyricsData {
   const result = document.safeParse(JSON.parse(raw))
   if (!result.success) throw Error('Invalid FIA document')
@@ -75,6 +105,17 @@ export function foliaDocument(raw: string): LyricsData {
     }
     const tracks = row.alternateTexts?.filter(t => t !== undefined)
     if (tracks?.length) line.alternateTexts = tracks
+    const kana = tracks?.find(t => t.role === 'kana' || t.role === 'furigana')
+    if (kana?.text) {
+      line.kana = kana.text
+      if (kana.syllables?.length) line.kanaWords = kana.syllables
+    }
+    for (const { start, end, reading, words } of row.furigana ?? []) {
+      if (reading && start < end && end <= text.length && start >= (line.furigana?.at(-1)?.end ?? 0))
+        (line.furigana ??= []).push({ start, end, reading,
+          ...(words?.length && words.map(w => w.text).join('') === reading && { words }) })
+    }
+    readRuby(line)
     for (const role of ['translation', 'romanization'] as const) {
       const track = tracks?.find(t => t.role === role && (!row[role] || t.text === row[role]))
       const value = row[role] || track?.text

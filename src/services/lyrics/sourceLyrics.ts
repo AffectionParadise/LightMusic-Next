@@ -1,3 +1,6 @@
+import type { Local } from '../../shared/model'
+import { joinTracks } from './lyricCompanions'
+import { companionRoles } from './vocalTrack'
 import type { LyricFormat } from '../../shared/lyricFiles'
 import type { LyricsData } from './lyricFormats'
 import { musicNotation } from './amllLyrics'
@@ -14,6 +17,7 @@ export type SourceLyrics = LyricsData & {
 export function textFormat(text: string): LyricFormat {
   const head = text.trimStart()
   if (/^\{(?:title|t|artist|subtitle|start_of_chorus):/im.test(head)) return 'txt'
+  if (/^\{@singer:/i.test(head)) return 'alrc'
   if (head.startsWith('{') && !/^\{.*"c"\s*:\s*\[.*"tx"\s*:/.test(head)) return 'json'
   if (/^\[\s*["{]/.test(head) && head.trimEnd().endsWith(']')) return 'json'
   if (/^karaoke\.add\s*\(/im.test(head)) return 'ksc'
@@ -58,6 +62,21 @@ async function unpack(raw: string | Buffer, type?: LyricFormat) {
   return { parsed, file: { format, bytes } }
 }
 
+// 扫描只保存原始标签。播放和离线导出使用相同解析入口，损坏的副轨不影响原文。
+export async function embeddedDocument(track: Local) {
+  if (!track.lyric) return
+  const data = await decodeLyrics(Buffer.from(track.lyric), textFormat(track.lyric))
+  const extra: NonNullable<Local['embeddedTracks']> = {}
+  for (const key of companionRoles) {
+    const value = track.embeddedTracks?.[key]
+    if (typeof value !== 'string' || !value.trim()) continue
+    const result = await unpack(value).catch(() => undefined)
+    if (result) extra[key] = result.parsed.lyric
+  }
+  extra.translation ||= track.translation
+  return joinTracks(data, extra)
+}
+
 // 主进程将来源数据和播放时钟分开，实时播放与重新导入共用同一文件解码器。
 export async function sourceLyrics(
   raw: string | Buffer,
@@ -68,15 +87,16 @@ export async function sourceLyrics(
   const { parsed, file } = await unpack(raw, format)
   const result: SourceLyrics = { ...parsed, native: file, format: file.format, tracks: {} }
   if (typeof raw === 'string') result.sourceText ??= raw
+  const extra: Pick<LyricsData, 'translation' | 'roman'> = {}
   for (const [key, suffix, data] of [
     ['translation', 'trans', translation],
     ['roman', 'roma', roman]
   ] as const) {
-    if (!data?.trim() || result[key]) continue
+    if (!data?.trim() || data === result[key]) continue
     const aux = await unpack(data).catch(() => undefined)
     if (!aux) continue
-    result[key] = aux.parsed.lyric
+    extra[key] = aux.parsed.lyric
     result.tracks[suffix] = aux.file
   }
-  return result
+  return { ...result, ...joinTracks(parsed, extra) }
 }

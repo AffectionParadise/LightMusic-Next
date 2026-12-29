@@ -54,7 +54,7 @@ export function addLyrics(f: MixFeatures, lines: Line[], title = '') {
       next,
       explicit ?? Infinity,
       line.time +
-        (line.words.length && !truncated ? 30 : !Number.isFinite(next) && f.tail - line.time <= 7 ? 7 : 5)
+      (line.words.length && !truncated ? 30 : !Number.isFinite(next) && f.tail - line.time <= 7 ? 7 : 5)
     )
     // 现场录音末字之后可能还有和声或观众回应，仅将连续的尾声标为不确定。
     if (!Number.isFinite(next) && !f.models.includes('MDX-Net') && end < f.tail && f.tail - end < 3.5) {
@@ -219,11 +219,11 @@ export function planAutoMix(
   const fullBeat = A.bpm > 0 ? 60 / A.bpm : 0
   const protection = p.mixProtect
     ? Math.max(
-        0,
-        ...sections
-          .filter((s) => s.kind !== 'vocal' && s.start < a.tail)
-          .map((s) => Math.min(a.tail, s.end ?? s.start + 12))
-      )
+      0,
+      ...sections
+        .filter((s) => s.kind !== 'vocal' && s.start < a.tail)
+        .map((s) => Math.min(a.tail, s.end ?? s.start + 12))
+    )
     : 0
   const start = p.mixSkipIntro ? b.head : 0
   const clashWeight = p.mixVocals ? 1 : 0

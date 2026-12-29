@@ -29,6 +29,9 @@ export type SpectrumFrame = {
   power: number
   bands: SpectrumBands
   energy: SpectrumLegacyEnergy
+  /** 当前会话的媒体位置（秒）与可选起音权重（0 至 1），不改变原始频段和总能量。 */
+  mediaTime?: number
+  onset?: number
   bins?: Readonly<Uint8Array>
   source: SpectrumFrameSource
   playing: boolean

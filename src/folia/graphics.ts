@@ -34,13 +34,88 @@ export const needsWebGL2 = new Set([
   'mod:candy-flight:candy-flight'
 ])
 
-// 每次选择只在舞台自己的文档中检查一次能力，立即释放探针以免与正式渲染器争用资源。
+// 仅复用当前舞台近期成功的检测结果。失败立即重试，画布丢失后缓存失效。
+let validUntil = 0
+let listening = false
+// 场景编号取自 Machi 内置目录，仅记住最后绘制的场景，避免再次进入时逐组轮询。
+let drawnMachi: string | undefined
+export function coldMachi(scene: string) {
+  return drawnMachi !== scene
+}
+export function markMachiDrawn(scene: string) {
+  drawnMachi = scene
+}
+
+function verified() {
+  if (!listening) {
+    document.addEventListener('webglcontextlost', () => {
+      validUntil = 0
+      drawnMachi = undefined
+    }, true)
+    listening = true
+  }
+  validUntil = performance.now() + 10000
+}
+
+// 运行中的 Three 渲染器即可证明 WebGL2 可用。只记时间戳，不持有画布和 GPU 资源。
+type StageRenderer = {
+  getContext(): WebGL2RenderingContext
+  extensions: { has(name: string): boolean }
+  capabilities: { getMaxAnisotropy(): number }
+}
+
+export function prepareScene(renderer: StageRenderer, mode: 'machi' | 'diorama') {
+  const gl = renderer.getContext()
+  if ('dataset' in gl.canvas) gl.canvas.dataset.foliaScene = mode
+  if (gl.isContextLost()) {
+    drawnMachi = undefined
+    validUntil = 0
+    return
+  }
+  verified()
+  // Three 按渲染器缓存这两项查询。在编译和上传纹理前同步读取，避免排在首帧后等待，
+  // 尤其是虚拟 Metal 环境。
+  renderer.extensions.has('KHR_parallel_shader_compile')
+  renderer.capabilities.getMaxAnisotropy()
+}
+
+type LinkedProgram = { program: WebGLProgram; getUniforms(): unknown }
+const prepared = new WeakSet<LinkedProgram>()
+
+// Three 首次使用常同步读取三份驱动日志。多个材质共享的程序只查一次，失败和后续绘制保留完整诊断。
+export function prepareUniforms(
+  renderer: Pick<StageRenderer, 'getContext'> & { debug: { checkShaderErrors: boolean } },
+  program: LinkedProgram
+) {
+  if (prepared.has(program)) return
+  const gl = renderer.getContext()
+  if (gl.isContextLost()) return
+  const debug = renderer.debug
+  const enabled = debug.checkShaderErrors
+  try {
+    if (enabled && gl.getProgramParameter(program.program, gl.LINK_STATUS)) debug.checkShaderErrors = false
+    program.getUniforms()
+    prepared.add(program)
+  } finally {
+    debug.checkShaderErrors = enabled
+  }
+}
+
+let changedAt = -Infinity
+let browsingUntil = -Infinity
+export const browsingScenes = () => performance.now() < browsingUntil
+
 export function stageMode(mode: string) {
+  const now = performance.now()
+  browsingUntil = now - changedAt < 2000 ? now + 2000 : -Infinity
+  changedAt = now
   if (!needsWebGL2.has(mode)) return mode
+  if (performance.now() < validUntil) return mode
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const gl = canvas.getContext('webgl2')
   if (!gl || gl.isContextLost()) return 'partita'
   gl.getExtension('WEBGL_lose_context')?.loseContext()
+  verified()
   return mode
 }

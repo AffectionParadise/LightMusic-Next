@@ -117,6 +117,7 @@ export function createPlaybackSession({
       explicit?: boolean
       requested?: boolean
       startup?: boolean
+      auto?: boolean
     } = {}
   ) {
     const { afterFailure, prepared, explicit, requested } = options
@@ -163,6 +164,7 @@ export function createPlaybackSession({
       lib.deviceEffects.afterTrackReset(s.prefs)
     }
     s.songReadings = t ? lib.readings.get(t.id) : undefined
+    s.autoAdvanceFrom = options.auto && key !== s.current ? s.session : undefined
     s.transitionFrom = undefined
     const adjusted = tools.start(t, key, time)
     time = explicit ? Math.min(time, t?.duration || time) : adjusted
@@ -259,7 +261,7 @@ export function createPlaybackSession({
       }
     }
     const takeNext = prepared ? source.takeNext(key, target?.id) : undefined
-    select(key, true, position, { prepared, explicit: position > 0 })
+    select(key, true, position, { prepared, auto, explicit: position > 0 })
     takeNext?.()
     refresh()
   }

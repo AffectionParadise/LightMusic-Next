@@ -3,13 +3,16 @@
 type StageConfig = {
   mode: string
   seed?: string
+  session?: number
   lines?: unknown[]
+  captions?: unknown[] | null
   animateStyleSwitch?: boolean
 }
 
 export function stageSelections<T extends StageConfig>(apply: (config: T) => void) {
   let shown: string | undefined
   let song: string | undefined
+  let session: number | undefined
   let changedAt = -Infinity
   let pending: T | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -23,6 +26,7 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
     cancel()
     shown = config.mode
     song = config.seed
+    session = config.session
     apply(config)
   }
   return {
@@ -33,8 +37,8 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
       if (changed) changedAt = now
       // 宿主对同一时间轴只发送一次歌词。禁止继承上一首的内容，歌词消失时保留显式空数组。
       if (next.lines === undefined && pending?.lines && next.seed === pending.seed)
-        next = { ...next, lines: pending.lines }
-      if (!next.animateStyleSwitch || song !== next.seed || shown === undefined || next.mode === shown ||
+        next = { ...next, lines: pending.lines, ...(pending.captions !== undefined && { captions: pending.captions }) }
+      if (!next.animateStyleSwitch || song !== next.seed || session !== next.session || shown === undefined || next.mode === shown ||
           (!pending && !burst)) {
         commit(next)
         return

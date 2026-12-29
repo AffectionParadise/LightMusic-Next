@@ -51,23 +51,74 @@ function delayed(lines: Line[], subs: Line[]) {
   if (match || repeats(start) >= repeats(start + 1) + 2)
     for (let i = 1; i < subs.length; i++) subs[i].time = lines[start + i - 1].time
 }
-export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman' | 'kana') {
-  // 副轨保留真实逐字时间，只对无时间的文本纠偏。
-  if (!subtitles.some((l) => l.words.length)) delayed(lines, subtitles)
-  function attach(line: Line, track: Line) {
-    line[key] = track.text
-    if (key !== 'kana' && track.words.length) line[key === 'sub' ? 'subWords' : 'romanWords'] = track.words
+type Key = 'sub' | 'roman' | 'kana'
+
+// 内文已有按标识关联的副轨时只补空位。相同文本可补上独立字钟，不能套到另一句上。
+function attach(line: Line, track: Line, key: Key) {
+  if (!track.text || (line[key] && line[key] !== track.text)) return
+  line[key] = track.text
+  const words = key === 'sub' ? 'subWords' : key === 'roman' ? 'romanWords' : 'kanaWords'
+  if (track.words.length && !line[words]?.length) line[words] = track.words
+}
+
+export function align(lines: Line[], subtitles: Line[], key: Key, timed = true) {
+  if (!lines.length || !subtitles.length) return
+  if (!timed) {
+    // 纯文本仅在行数一致时配对。不把另一条音轨的时间赋给无时钟的原文。
+    if (lines.length === subtitles.length)
+      lines.forEach((line, i) => {
+        if (!line[key] && subtitles[i].text) line[key] = subtitles[i].text
+      })
+    return
   }
-  const rows = subtitles.filter((l) => l.text)
-  const n = lines.length,
-    m = rows.length
-  if (!n || !m) return
-  // 限制表格规模，防止恶意文件让主进程内存开销呈平方增长。
+  if (!subtitles.some(l => l.words.length)) delayed(lines, subtitles)
+  const rows = subtitles.filter(l => l.text)
+  const tick = (l: Line) => Math.round(l.time * 1000)
+  let left = 0, right = 0
+  function gap(i: number, j: number) {
+    if (i > left && j > right) matchGap(lines.slice(left, i), rows.slice(right, j), key)
+  }
+  // 精确到毫秒的时间先固定，再在相邻锚点之间配对。这样长文档中漏行不会带偏后续整轨。
+  for (let i = 0, j = 0; i < lines.length && j < rows.length;) {
+    const t = tick(lines[i])
+    if (t < tick(rows[j])) { i++; continue }
+    if (t > tick(rows[j])) { j++; continue }
+    gap(i, j)
+    let end = i + 1, stop = j + 1
+    while (end < lines.length && tick(lines[end]) === t) end++
+    while (stop < rows.length && tick(rows[stop]) === t) stop++
+    // 同刻多声部按文件顺序。稀疏的已绑定注解可能仅属于第二声部，不能复制到主唱。
+    if (end - i > stop - j) {
+      const bound = new Map<string, number>()
+      for (let k = i; k < end; k++) {
+        const value = lines[k][key]
+        if (value) bound.set(value, (bound.get(value) || 0) + 1)
+      }
+      for (; j < stop; j++) {
+        const count = bound.get(rows[j].text)
+        if (count) { bound.set(rows[j].text, count - 1); continue }
+        while (i < end && lines[i][key]) i++
+        if (i < end) attach(lines[i++], rows[j], key)
+      }
+    } else {
+      for (; i < end; i++, j++) attach(lines[i], rows[j], key)
+    }
+    i = left = end
+    j = right = stop
+  }
+  gap(lines.length, rows.length)
+}
+
+function matchGap(lines: Line[], rows: Line[], key: Key) {
+  const n = lines.length, m = rows.length
+  // 无精确锚点的大区间改用单调双指针。优先更近的相邻行，并保持每个词只消费一次。
   if (n * m > 4000000) {
-    let j = 0
-    for (const l of lines) {
-      while (j < m && rows[j].time < l.time - 2.5) j++
-      if (j < m && Math.abs(rows[j].time - l.time) <= 2.5) attach(l, rows[j++])
+    let i = 0, j = 0
+    while (i < n && j < m) {
+      const a = lines[i].time, b = rows[j].time, d = Math.abs(a - b)
+      if (a < b && (d > 2.5 || (i + 1 < n && Math.abs(lines[i + 1].time - b) < d))) i++
+      else if (d > 2.5 || (b < a && j + 1 < m && Math.abs(rows[j + 1].time - a) < d)) j++
+      else attach(lines[i++], rows[j++], key)
     }
     return
   }
@@ -98,7 +149,7 @@ export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman' | '
     j = m
   while (i && j) {
     const decision = decisions[(i - 1) * m + j - 1]
-    if (decision === 2) attach(lines[--i], rows[--j])
+    if (decision === 2) attach(lines[--i], rows[--j], key)
     else if (decision === 1) j--
     else i--
   }

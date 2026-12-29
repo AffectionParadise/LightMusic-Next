@@ -1,3 +1,4 @@
+import { adaptNebbia } from './nebbiaAdapter.mjs'
 import { PRESETS } from '../../third-party/folia/mods/community/cocteau-dreams/lib/settings.mjs'
 import { adaptSignalScreens, emitSignalAssets } from './signalAssets.mjs'
 import { fileURLToPath } from 'node:url'
@@ -43,15 +44,10 @@ function nebbiaShader(code) {
   vec3 col = fog;`)
 }
 
-function pixi(source) {
-  // 正片叠底探测需立即回读结果，输入和目标均使用独立的 CPU 画布。
-  const probe = 'createCanvas(6,1)'
-  if (source.split(probe).length !== 3) throw Error('PIXI blend probe changed')
-  let code = once(source, probe + ',e=t.getContext("2d")', probe + ',e=t.getContext("2d",{willReadFrequently:true})')
-  code = once(code, probe + '.getContext("2d")', probe + '.getContext("2d",{willReadFrequently:true})')
-
-  // PIXI 只需要首次查询得到的精度。花笺直接指定纹理数量，通常不会走上游释放探测画布的路径。
-  code = once(code, 'const r=ya();r&&r.getShaderPrecisionFormat&&(Ci=r.getShaderPrecisionFormat(r.FRAGMENT_SHADER,r.HIGH_FLOAT).precision?"highp":"mediump")',
+// 三份独立打包的 PIXI 和主舞台的 PIXI 各自持有精度探针。仅保留查询结果，
+// 后续若要探测纹理数量，上游 getTestContext 会按需重新分配。
+function minifiedPrecision(code) {
+  return once(code, 'const r=ya();r&&r.getShaderPrecisionFormat&&(Ci=r.getShaderPrecisionFormat(r.FRAGMENT_SHADER,r.HIGH_FLOAT).precision?"highp":"mediump")',
     `const r=ya();
     try {
       if (r?.getShaderPrecisionFormat?.(r.FRAGMENT_SHADER, r.HIGH_FLOAT)?.precision) Ci="highp";
@@ -59,6 +55,37 @@ function pixi(source) {
       _s = null;
       r?.getExtension("WEBGL_lose_context")?.loseContext();
     }`)
+}
+
+function embeddedPrecision(code) {
+  const check = 't && t.getShaderPrecisionFormat && (oc = t.getShaderPrecisionFormat(t.FRAGMENT_SHADER, t.HIGH_FLOAT).precision ? "highp" : "mediump");'
+  return once(code, check, `try {
+        if (t?.getShaderPrecisionFormat?.(t.FRAGMENT_SHADER, t.HIGH_FLOAT)?.precision) oc = "highp";
+    } finally {
+        sc = null;
+        t?.getExtension("WEBGL_lose_context")?.loseContext();
+    }`)
+}
+
+function sharedPrecision(code) {
+  const start = 'const gl = getTestContext();'
+  const end = 'return maxFragmentPrecision;'
+  const next = once(code, start, start + ' try {')
+  return once(next, '  }\n  ' + end, `    } finally {
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  }
+  ` + end)
+}
+
+function pixi(source) {
+  // 正片叠底探测需立即回读结果，输入和目标均使用独立的 CPU 画布。
+  const probe = 'createCanvas(6,1)'
+  if (source.split(probe).length !== 3) throw Error('PIXI blend probe changed')
+  let code = once(source, probe + ',e=t.getContext("2d")', probe + ',e=t.getContext("2d",{willReadFrequently:true})')
+  code = once(code, probe + '.getContext("2d")', probe + '.getContext("2d",{willReadFrequently:true})')
+
+  code = minifiedPrecision(code)
 
   // 将链接提交与变量反射分离，沿用 PIXI 的着色器工厂、变换反馈选项和程序键。
   code = once(code, 'function Zy(r,t){const e=Ph(', 'function linkEarly(r,t){const e=Ph(')
@@ -144,6 +171,121 @@ function client(source) {
 
 // 这六个组件已监听字体加载完成事件。额外监听 fonts.ready 会在每次挂载时重建整个场景，
 // 即便字体已提前加载。
+// 保留单份确定性的月面像素，重复进入时避免重新计算 360 × 360 次噪声和三角函数。
+// 不缓存画布、引擎或封面。命中时也恢复生成结束时的随机序列位置。
+function moonfallLayers(code) {
+  const create = 'function createMoonfallStage(draft) {'
+  let stage = once(code, create, 'let lastMoon;\n' + create)
+  const moon = 'const m = canvas(360, 360);'
+  stage = once(stage, moon, moon + `
+      if (lastMoon?.color === targetTheme.moon) {
+          m.putImageData(lastMoon.image, 0, 0);
+          seed = lastMoon.seed;
+          return m.canvas;
+      }`)
+  const upload = 'm.putImageData(img, 0, 0);'
+  stage = once(stage, upload, upload + ' lastMoon = { color: targetTheme.moon, image: img, seed };')
+
+  // 过渡可被下一次取色打断。新旧配色共用月面时只能释放旧天空。
+  stage = once(stage, 'let fade;', `let fade;
+    function releaseFade() {
+        if (!fade) return;
+        if (fade.sky !== sky.canvas) fade.sky.width = 0;
+        if (fade.moon !== moon) fade.moon.width = 0;
+        fade = void 0;
+    }
+    function releaseHalos() {
+        for (const sprite of halos.values()) sprite.width = 0;
+        halos.clear();
+    }`)
+  const blend = 'sky.drawImage(fade.sky, 0, 0, W, H);'
+  stage = once(stage, blend, blend + ' releaseFade();')
+  stage = once(stage, '} else fade = void 0;', '} else releaseFade();')
+  stage = once(stage, 'if (mix >= 1) fade = void 0;', 'if (mix >= 1) releaseFade();')
+  stage = once(stage, 'if (tintMoon) moon = makeMoon();', `if (tintMoon) {
+        if (fade?.moon !== moon) moon.width = 0;
+        moon = makeMoon();
+    }`)
+  stage = once(stage, 'if (halos.size >= 24) halos.clear();', 'if (halos.size >= 24) releaseHalos();')
+  return once(stage, 'fade = void 0;\n\t\t\troot.remove();', `releaseFade();
+        releaseHalos();
+        for (const image of [moon, planet, grain.canvas, colorProbe?.canvas]) {
+            if (image) image.width = 0;
+        }
+        root.remove();`)
+}
+
+function moonfall(code) {
+  // 只回读单个字形的小蒙版，显示、泛光和天空图层按所选画质保留 GPU 加速。
+  const next = once(moonfallLayers(code), 'function canvas(w, h) {', 'function canvas(w, h, read = false) {')
+  const mask = once(once(next, 'return s.getContext("2d");',
+    'return s.getContext("2d", read ? {willReadFrequently:true} : undefined);'),
+    'const stencil = canvas(144, 144);', 'const stencil = canvas(144, 144, true);')
+  // 宿主帧、挂载测量和歌词行变更可能在同一显示帧内依次触发 update。
+  // 只合并已经绘制的播放帧。暂停、静态预览和重新分配画布都需要立即更新。
+  const update = 'function update(position, playing, lines, first, title, cover = null, pulse, interpolateHostTime = false) {'
+  let stage = once(mask, update, `let paintedAt = null, queuedUpdate = 0, pendingPaint = 0, latestUpdate;
+    function cancelMoonfallUpdate() {
+        if (queuedUpdate) cancelAnimationFrame(queuedUpdate);
+        if (pendingPaint) clearTimeout(pendingPaint);
+        pendingPaint = queuedUpdate = 0;
+        latestUpdate = undefined;
+    }
+    function deferMoonfallUpdate(args) {
+        latestUpdate = args;
+        if (queuedUpdate || pendingPaint) return;
+        queuedUpdate = requestAnimationFrame(() => {
+            queuedUpdate = 0;
+            // 让宿主这一帧的最新进度优先。若宿主仍未绘制，再补上封面或歌词更新。
+            pendingPaint = setTimeout(() => {
+                const latest = latestUpdate;
+                pendingPaint = 0;
+                latestUpdate = undefined;
+                if (latest) update(...latest, true);
+            }, 0);
+        });
+    }
+    function update(position, playing, lines, first, title, cover = null, pulse, interpolateHostTime = false, forcePaint = false) {`)
+  const size = 'const resized = W !== root.clientWidth || H !== root.clientHeight || settings.quality !== renderQuality;'
+  stage = once(stage, size, size + `
+      const paintTime = playing ? document.timeline?.currentTime : null;
+      if (!forcePaint && !resized && paintTime != null && paintedAt === paintTime) {
+          deferMoonfallUpdate([position, playing, lines, first, title, cover, pulse, interpolateHostTime]);
+          return;
+      }
+      cancelMoonfallUpdate();`)
+  const frame = 'frame(clock / 1e3, now);'
+  stage = once(stage, frame, frame + ' paintedAt = paintTime;')
+  stage = once(stage, 'deactivate() {\n\t\t\tactive = false;', 'deactivate() {\n\t\t\tcancelMoonfallUpdate();\n\t\t\tactive = false;')
+  stage = once(stage, 'dispose() {\n\t\t\tactive = false;', 'dispose() {\n\t\t\tcancelMoonfallUpdate();\n\t\t\tactive = false;')
+  // 光层的线段使用投影后的屏幕坐标。纯色方端线用旋转矩形绘制，随后还原像素缩放。
+  // 渐变仍沿原坐标描边。中等线宽按端帽面积差内缩，超过 4 像素时只处理长宽比至少 8 的线。
+  const draw = 'stroke(a[0], a[1], b[0], b[1], w, col);'
+  return once(stage, draw, `if (c === light && unit * dpr >= 480 && w > 0 && w * dpr <= 6) {
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const d2 = dx * dx + dy * dy;
+          const thin = w * dpr <= 2;
+          if (thin ? d2 > 0 : d2 >= (w * dpr <= 4 ? 16 : 64) * w * w) {
+              const len = Math.sqrt(d2);
+              const inset = thin ? 0 : (1 - Math.PI / 4) * w / (2 * len);
+              if (typeof col === "string") {
+                  const ux = dx / len, uy = dy / len;
+                  const cap = w * .5 - len * inset;
+                  c.fillStyle = col;
+                  c.setTransform(dpr * ux, dpr * uy, -dpr * uy, dpr * ux, dpr * a[0], dpr * a[1]);
+                  c.fillRect(-cap, -w * .5, len + 2 * cap, w);
+                  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+                  return;
+              }
+              c.lineCap = "square";
+              stroke(a[0] + dx * inset, a[1] + dy * inset, b[0] - dx * inset, b[1] - dy * inset, w, col);
+              c.lineCap = "round";
+              return;
+          }
+      }
+      ${draw}`)
+}
+
 function community(code, path) {
   if (/\/(?:candy-flight|huayu|moonfall|pixel-journey|signal-channel|zhaixing)\/client\.mjs$/.test(path)) {
     if (!code.includes("document.fonts.addEventListener('loadingdone', onFonts)") ||
@@ -210,29 +352,7 @@ function community(code, path) {
       'if (line) line.layout = null;')
     return next
   }
-  // 只回读单个字形的小蒙版，显示、泛光和天空图层按所选画质保留 GPU 加速。
-  if (path.endsWith('/moonfall/vendor/moonfall-engine.mjs')) {
-    const next = once(code, 'function canvas(w, h) {', 'function canvas(w, h, read = false) {')
-    const mask = once(once(next, 'return s.getContext("2d");',
-      'return s.getContext("2d", read ? {willReadFrequently:true} : undefined);'),
-      'const stencil = canvas(144, 144);', 'const stencil = canvas(144, 144, true);')
-    // 阶梯同一帧可绘制数千条直线。中等线宽只对长线使用方端点，
-    // 两端按圆帽与方帽的面积差内缩。短线、圆点、宽线和小尺寸预览保留原样。
-    const draw = 'stroke(a[0], a[1], b[0], b[1], w, col);'
-    return once(mask, draw, `if (c === light && unit * dpr >= 480 && w > 0 && w * dpr <= 4) {
-            const dx = b[0] - a[0], dy = b[1] - a[1];
-            const d2 = dx * dx + dy * dy;
-            const thin = w * dpr <= 2;
-            if (thin ? d2 > 0 : d2 >= 16 * w * w) {
-                const inset = thin ? 0 : (1 - Math.PI / 4) * w / (2 * Math.sqrt(d2));
-                c.lineCap = "square";
-                stroke(a[0] + dx * inset, a[1] + dy * inset, b[0] - dx * inset, b[1] - dy * inset, w, col);
-                c.lineCap = "round";
-                return;
-            }
-        }
-        ${draw}`)
-  }
+  if (path.endsWith('/moonfall/vendor/moonfall-engine.mjs')) return moonfall(code)
   if (path.endsWith('/signal-channel/vendor/signal-engine.mjs')) {
     // 此处调用 scene.compile() 会在灯光、透明度和后处理生效前多编译一套变体。
     // 改用首帧真实渲染列表及对应目标和灯光。
@@ -282,6 +402,27 @@ function community(code, path) {
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
   if (path.endsWith('/nebbia/nebbiaShaders.ts')) return nebbiaShader(source.replaceAll('\r\n', '\n'))
+  if (path.includes('/nebbia/')) return adaptNebbia(source.replaceAll('\r\n', '\n'), path, once)
+  if (path.endsWith('/pixi.js/lib/rendering/renderers/gl/shader/program/getMaxFragmentPrecision.mjs'))
+    return sharedPrecision(source.replaceAll('\r\n', '\n'))
+  if (path.endsWith('/mods/visualizer52hz/vendor/pixi.min.mjs')) return minifiedPrecision(source)
+  if (path.endsWith('/community/wenflash/vendor/wenflash-engine.mjs')) return embeddedPrecision(source)
+  // 米偌在普通副作用中绘制纸面时，旧舞台可能已退场。先完成布局与首绘，
+  // 再跨过一次呈现机会通知转场，避免长任务让离场动画先于新画布开始。
+  if (path.endsWith('/miro/VisualizerMiro.tsx')) {
+    let next = once(source, 'import React, { useEffect, useMemo, useRef }',
+      "import { useFirstFrameDrawn } from '../styleTransition/firstFrame';\nimport React, { useLayoutEffect, useMemo, useRef }")
+    next = once(next, 'useEffect(() => {', `const reportPaper = useFirstFrameDrawn();
+    useLayoutEffect(() => {
+        let next = requestAnimationFrame(() => { next = requestAnimationFrame(reportPaper); });
+        return () => cancelAnimationFrame(next);
+    }, [reportPaper]);
+    useLayoutEffect(() => {`)
+    return once(next, 'canvas.width = Math.round(width * ratio);\n            canvas.height = Math.round(height * ratio);',
+      `const w = Math.round(width * ratio), h = Math.round(height * ratio);
+            if (canvas.width !== w) canvas.width = w;
+            if (canvas.height !== h) canvas.height = h;`)
+  }
   // 延迟模式切换期间复用已经提交的旧样式元素，避免 shownMode 尚未切换时先重建旧 WebGL 运行时。
   if (path.endsWith('/visualizer/VisualizerRenderer.tsx')) {
     return once(source, `    // A style still leaving after a switch is drawn with the props tuned for it.

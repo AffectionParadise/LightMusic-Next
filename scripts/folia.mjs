@@ -114,6 +114,171 @@ async function compile(work, outDir) {
             if (code.split(anchor).length !== 2) throw Error('Folia style boundary changed')
             return code.replace(anchor, anchor + '{props.stageMarker?.(shownMode)}')
           }
+          if (id.endsWith('/community/huajian/vendor/pixi.min.mjs')) {
+            // Pixi 的 getTestContext() 会在旧上下文丢失后新建上下文，销毁时只检查现有探针。
+            const probe = /let (\w+);function (\w+)\(\)\{return\(!\1\|\|\1!=null&&\1\.isContextLost\(\)\)/.exec(code)
+            if (!probe || !code.includes(probe[2] + ' as getTestContext')) throw Error('Pixi precision probe changed')
+            // Pixi 每次挂载都会给 SHADER_NAME 加计数，标签随源码进入常驻的程序编号表。固定名称和着色阶段，不同 GLSL 源码仍有不同键。
+            const serial = 'const s=e?yw:Tw;return s[t]?(s[t]++,t+=`-${s[t]}`):s[t]=1,'
+            if (!code.includes(serial + 'r.indexOf("#define SHADER_NAME")')) throw Error('Pixi shader label changed')
+            return code.replace(serial, 'return ') + '\nexport const currentProbe = () => ' + probe[1] + ';'
+          }
+          if (id.endsWith('/community/huajian/client.mjs')) {
+            code = code.replaceAll('\r\n', '\n')
+            // 初始化期间即使宿主退出也要保留探针。之后无论启动失败还是正常卸载，都分别释放导演、应用和探针。
+            const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
+            const edits = [
+              ['const segment = (line) => {', 'const segment = cachedSegments((line) => {'],
+              ['return fallbackSegment(line);\n            };', 'return fallbackSegment(line);\n            });'],
+              ['const start = async () => {', 'const resources = huajianResources(PIXI.currentProbe); const start = async () => {'],
+              ['if (disposed) {\n                destroyApp(app);',
+                'resources.defer(() => destroyApp(app)); cleanup = () => resources.dispose(); if (disposed) { cleanup();'],
+              ['const seed = hashString(ctx.seed', 'resources.defer(() => handle.detach()); const seed = hashString(ctx.seed'],
+              ['                handle.detach();\n', ''],
+              ['cleanup = () => {\n                offUpdate();', 'resources.defer(() => {\n                offUpdate();'],
+              ['                destroyApp(app);\n            };', '            });'],
+              ['start().catch((error) => {', 'start().catch((error) => { disposed = true; resources.dispose();'],
+              ['cleanup();\n            host.remove();',
+                'try { cleanup(); } finally { host.remove(); }']
+            ]
+            for (const [from, to] of edits) {
+              if (code.split(from).length !== 2) throw Error('Huajian application lifetime changed: ' + from)
+              code = code.replace(from, () => to)
+            }
+            return 'import { huajianResources, cachedSegments } from ' + module + ';\n' + code
+          }
+          if (id.endsWith('/machi/engine/fx/post.ts')) {
+            // 时段变化后可能按画质开启辉光，已禁用的泛光和光条着色器无需排队。
+            const passes = '(pass !== this.fxaa && pass !== this.smaa) || pass.enabled'
+            if (code.split(passes).length !== 2) throw Error('Machi post passes changed')
+            return code.replace(passes, `
+            (pass !== this.bloom || this.bloomAllowed) &&
+            (pass !== this.streaks || this.streaksAllowed) &&
+            (${passes})`)
+          }
+          if (id.endsWith('/machi/engine/programWarmup.ts')) {
+            const walk = 'root.traverse(object => { if (only(object)) visit(object); })'
+            const signature = 'renderer: THREE.WebGLRenderer, signal?: AbortSignal): Promise<void>'
+            const linked = 'if (programsOf(renderer).every(program => program.isReady())) {'
+            if (![walk, signature, linked].every(token => code.split(token).length === 2))
+              throw Error('Machi scene traversal or linker changed')
+            // 沿用上游取消、轮询频率和截止时间。同步回退时将尚未访问的材质各提交一次。
+            return code.replace(walk, walk.replace('root.traverse(', 'root.traverseVisible('))
+              .replace(signature, 'renderer: THREE.WebGLRenderer, signal?: AbortSignal, next?: (flush: boolean) => boolean): Promise<void>')
+              .replace(linked, `const ready = programsOf(renderer).every(program => program.isReady());
+        const expired = performance.now() - startedAt > GIVE_UP_MS;
+        if (next && (ready || expired)) {
+            try {
+                if (next(expired) && !expired) {
+                    setTimeout(check, POLL_MS);
+                    return;
+                }
+            } catch (error) { reject(error); return; }
+        }
+        if (ready) {`)
+          }
+          if (id.endsWith('/diorama/dioramaTextRaster.ts')) {
+            // 字形、光晕和邻行各有画布。Texture.dispose 只释放 GL 资源，位图停用时立即释放底层存储，避免等下一次垃圾回收。
+            const create = 'const texture = new THREE.CanvasTexture(canvas);'
+            if (code.split(create).length !== 2) throw Error('Diorama texture ownership changed')
+            return code.replace(create, create + `
+    texture.addEventListener('dispose', () => { canvas.width = 0; });`)
+          }
+          if (/\/(machi\/createMachiRuntime|metaphor\/createMetaphorRuntime|diorama\/VisualizerDiorama)\.tsx?$/.test(id)) {
+            const module = JSON.stringify(join(entry, 'retireContext.ts').replaceAll('\\', '/'))
+            code = code.replaceAll('\r\n', '\n')
+            const graphics = JSON.stringify(join(entry, 'graphics.ts').replaceAll('\\', '/'))
+            const prepare = 'import { prepareScene, prepareUniforms, browsingScenes, coldMachi, markMachiDrawn } from ' + graphics + ';\n'
+            const patched = id.endsWith('/VisualizerDiorama.tsx')
+              ? code.replace('<Canvas\n', `<Canvas
+                    onCreated={({ gl }) => {
+                        prepareScene(gl, 'diorama');
+                        gl.forceContextLoss = () => retireContext(gl.getContext());
+                    }}
+`)
+              : code.replace('this.renderer.forceContextLoss();', 'retireContext(this.renderer.getContext());')
+            if (patched === code) throw Error('Folia Three disposal changed: ' + id)
+            if (id.endsWith('/VisualizerDiorama.tsx')) {
+              const read = 'currentProgram?.getUniforms();'
+              if (patched.split(read).length !== 2) throw Error('Diorama program warmup changed')
+              const prime = 'if (currentProgram) prepareUniforms(gl, currentProgram);'
+              return prepare + 'import { retireContext } from ' + module + ';\n' + patched.replace(read, prime)
+            }
+            if (id.endsWith('/createMachiRuntime.ts')) {
+              const render = 'this.renderFrame(now);'
+              const abort = 'this.lifetime.abort();'
+              const pause = 'setPaused(paused: boolean) {'
+              const seek = 'renderOnce() {'
+              const start = "this.renderer.domElement.style.visibility = '';"
+              const cleanup = 'this.stage?.dispose();'
+              const retire = 'retireContext(this.renderer.getContext());'
+              const initial = 'this.renderQuality = this.resolveQuality();\n        this.pixelRatio = this.renderQuality.pixelRatio;'
+              const ratio = 'this.renderer.setPixelRatio(this.pixelRatio);'
+              const warm = 'this.compilePrograms();\n        await waitForPrograms(this.renderer, signal);'
+              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, warm, 'private readonly frame =']
+              if (!anchors.every(token => patched.split(token).length === 2))
+                throw Error('Machi frame loop changed')
+              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling, shaderBatches } from ' + module + ';\n' + patched
+                .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
+                .replace(warm, `if (this.holding && this.degrade === 7 && coldMachi(this.stageId)) {
+            const camera = this.camera.camera;
+            const visible: THREE.Object3D[] = [];
+            this.scene.traverseVisible(object => {
+                if (object.layers.test(camera.layers) && 'material' in object) visible.push(object);
+            });
+            const next = shaderBatches(visible,
+                () => this.renderer.info.programs?.length ?? 0,
+                traverse => {
+                    const batch = { traverse, traverseVisible() {} } as unknown as THREE.Object3D;
+                    compileInto(this.renderer, this.post.sceneTarget, batch, camera, this.scene);
+                },
+                () => {
+                    if (this.renderQuality.reflectionScale > 0) this.reflection.compile(this.renderer, this.scene);
+                    this.post.compile();
+                });
+            await waitForPrograms(this.renderer, signal, next);
+        } else {
+            ${warm}
+        }`)
+                .replace(initial, '')
+                .replace(ratio, `
+        prepareScene(this.renderer, 'machi');
+        if (virtualMachiStart(this.renderer.getContext(), options)) this.degrade = 7;
+        ${initial}
+        if (!this.degrade && deferMultisampling(options, this.renderQuality.samples, browsingScenes())) {
+            this.degrade = 1;
+            this.renderQuality = { ...this.renderQuality, samples: 0 };
+        } else {
+            this.renderQuality = initialMachiQuality(this.renderQuality, this.degrade);
+        }
+        ${ratio}`)
+                .replace(start, `
+        this.pacer.submitted(this.renderer.getContext(), performance.now());
+        if (this.degrade === 7 && !this.renderer.getContext().isContextLost()) markMachiDrawn(this.stageId);
+        this.pacer.startWarmup(this.degrade);
+        ${start}`)
+                .replace(cleanup, `retireContext(this.renderer.getContext(), {
+            programs: this.renderer.info.programs ?? [],
+            dispose: () => { ${cleanup}`)
+                .replace(retire, '} });')
+                .replace(pause, pause + ' if (this.paused !== paused) this.pacer.clear(this.renderer.getContext());')
+                .replace(seek, seek + ' this.pacer.clear(this.renderer.getContext());')
+                .replace(render, `
+        const gl = this.renderer.getContext();
+        if (!this.pacer.ready(gl, now)) {
+            if (!gl.isContextLost()) this.raf = requestAnimationFrame(this.frame);
+            return;
+        }
+        if (this.pacer.finishWarmup(now, this.degrade)) {
+            this.degrade = 0;
+            this.applyQuality();
+        }
+        ${render}
+        this.pacer.submitted(gl, performance.now());`)
+                .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
+            }
+            return 'import { retireContext } from ' + module + ';\n' + patched
+          }
           if (id.endsWith('/services/db.ts')) {
             // 沙箱只需图片缓存，避免引入上游曲库、元数据解析线程和账号会话。
             const start = code.indexOf('export const saveToCache =')
@@ -338,6 +503,7 @@ export function foliaCachePath() {
   for (const path of [
     entry,
     join(root, 'src/core/componentMotion.ts'),
+    join(root, 'src/core/spectrumBeat.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
     join(root, 'src/renderer/src/ui/Btn.tsx'),
     join(root, 'src/renderer/src/ui/createIcon.tsx'),

@@ -10,7 +10,7 @@ import type { Local } from '../../shared/model'
 import { decodeLyrics } from './decodeLyrics'
 import type { LyricsData } from './lyricFormats'
 import { sidecar } from './localLyrics'
-import { textFormat } from './sourceLyrics'
+import { embeddedDocument } from './sourceLyrics'
 
 type Item = { file: string; title: string; artist: string; album: string; ids: string[]; changed: number }
 const fold = (text: string) => text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -155,23 +155,17 @@ function component(value: string) {
   return /^(?:con|nul|prn|aux|com\d|lpt\d)(?:\.|$)/i.test(result) ? '_' + result : result || '_'
 }
 
-function enhanced(lines: Line[], kind: 'text' | 'sub' | 'roman') {
+function enhanced(lines: Line[], kind: 'text' | 'sub' | 'roman' | 'kana') {
   const clock = (time: number) => stamp(Math.round(time * 1000)).replace('[','<').replace(']','>')
   return lines.flatMap(line => {
     const body = line[kind]
     if (!body) return []
-    const words = kind === 'text' ? line.words : kind === 'sub' ? line.subWords : line.romanWords
+    const words = kind === 'text' ? line.words : kind === 'sub' ? line.subWords : kind === 'kana' ? line.kanaWords : line.romanWords
     const timed = words?.length && words.map(word => word.text).join('') === body &&
       !(kind === 'text' && line.estimatedWordTiming)
     const value = timed ? words.map(w => clock(w.startTime) + w.text).join('') + clock(words.at(-1)!.endTime) : body
     return [stamp(Math.round(line.time * 1000)) + value.replace(/[\r\n]/g,' ')]
   }).join('\n')
-}
-
-async function embedded(track: Local) {
-  if (!track.lyric) return
-  const data = await decodeLyrics(Buffer.from(track.lyric), textFormat(track.lyric))
-  return { ...data, translation: data.translation || track.translation }
 }
 
 // 此处严格离线，缓存未命中时禁止请求来源。
@@ -208,7 +202,7 @@ export async function lyricArchive(
     }
     try {
       const data = track.path
-        ? await sidecar(track.path, signal, () => embedded(track))
+        ? await sidecar(track.path, signal, () => embeddedDocument(track))
         : cached(track)
       if (!data) { note(track.path ? 'missing' : 'not-cached'); continue }
       const lines = parseLyric(data.lyric, data.translation, data.roman, data.voices, data.kana)
@@ -218,7 +212,7 @@ export async function lyricArchive(
       const fia = serializeFia(lines, track.duration, { song, source: track.path ? 'local' : 'online' })
       const entries = [
         ['.fia', fia], ['.lrc', enhanced(lines, 'text')], ['.trans.lrc', enhanced(lines, 'sub')],
-        ['.roma.lrc', enhanced(lines, 'roman')]
+        ['.roma.lrc', enhanced(lines, 'roman')], ['.kana.lrc', enhanced(lines, 'kana')]
       ].filter(([, text]) => text).map(([suffix, text]) => [name + suffix, Buffer.from(text)] as const)
       const size = entries.reduce((sum, [, buf]) => sum + buf.length, 0)
       if (bytes + size > 32 * 1024 * 1024) { note('size-limit'); continue }

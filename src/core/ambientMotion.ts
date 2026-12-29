@@ -1,5 +1,6 @@
 import type { advanced } from '../shared/appearance'
 import { silence, type SpectrumEnergy } from './spectrumEnergy'
+import { weightedBass } from './spectrumBeat'
 
 type Tuning = Pick<typeof advanced, 'linkStyle' | 'linkAmount' | 'linkResponse'>
 // 单位为秒。高频只参与边缘柔光，单次峰值不直接控制亮度。
@@ -35,7 +36,7 @@ export function ambientEnvelope() {
     reset() {
       bands.bass = bands.body = bands.air = gain = lighting = movement = 0
     },
-    advance(input: Readonly<SpectrumEnergy> | undefined, delta: number, tuning: Tuning) {
+    advance(input: Readonly<SpectrumEnergy> | undefined, delta: number, tuning: Tuning, onset?: number) {
       // 后台恢复和长帧不补播。按真实时间平滑，既不依赖刷新率，也不给尖峰机会跨越整个量程。
       const dt = Math.min(0.09, Math.max(0, delta))
       const { attack, release, rise } = timing[tuning.linkResponse] ?? timing.balanced
@@ -43,7 +44,7 @@ export function ambientEnvelope() {
       gain = follow(gain, amount, dt, 0.14, 3)
       lighting = follow(lighting, tuning.linkStyle === 'pulse' ? 0 : 1, dt, 0.15, 4)
       movement = follow(movement, tuning.linkStyle === 'glow' ? 0 : 1, dt, 0.15, 4)
-      const bass = input?.bass ?? 0
+      const bass = weightedBass(input?.bass ?? 0, onset)
       const body = input?.body ?? 0
       const air = input?.air ?? 0
       bands.bass = follow(bands.bass, bass, dt, bass > bands.bass ? attack : release, rise)

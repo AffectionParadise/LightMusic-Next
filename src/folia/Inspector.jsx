@@ -45,7 +45,7 @@ export class Inspector extends React.Component {
 }
 
 function Controls({ mode, profile, port, theme, isDaylight, section, store, language, keywords, reduce, corners,
-  stillFeedback, stillOverlays, hydrate, tracks }) {
+  cardMaterial, cardTint, stillFeedback, stillOverlays, hydrate, tracks }) {
   useInputModality()
   const viewport = useRef(null)
   const canReturn = useRef(false)
@@ -286,6 +286,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       <main tabIndex={-1}
         onScroll={reportScroll}
         ref={viewport}
+        data-card-material={cardMaterial}
+        data-card-tint={cardTint}
+        data-card-light={isDaylight || undefined}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
         onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
         onFocusCapture={() => { leavingEditor.current = false }}

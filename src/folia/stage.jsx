@@ -4,6 +4,7 @@ import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CompanionCaptions } from './CompanionCaptions'
 import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
 import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
 import { setGlowBlurQuantized } from '@/utils/glowBlurQuantize'
@@ -31,7 +32,8 @@ import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore'
 import { stageBeatEffects } from './beatEffects'
 import { songHandoff } from './songHandoff'
-import { beatLevel, canPredict, predictionLimit } from './playbackClock'
+import { canPredict, predictionLimit, stagePulse } from './playbackClock'
+import { weightedBass } from '../core/spectrumBeat'
 import modules from 'virtual:folia-mods'
 import { tuningsRegistry } from '@/mods/folium/registries/tunings'
 import activateK3 from '../../third-party/folia/mods/extensions/k3panel/client.mjs'
@@ -141,6 +143,9 @@ const audioBands = {
   spectrum: motionValue(new Uint8Array(0))
 }
 const modAudio = { audioPower, audioBands }
+// 保持模组读取的五频段与原始总能量不变，内置舞台单独消费限幅后的视觉权重。
+const visualBands = { ...audioBands, bass: motionValue(0) }
+const visualPower = motionValue(0)
 const silentAudio = {}
 
 function Stage({ port }) {
@@ -170,6 +175,7 @@ function Stage({ port }) {
     }
   }, [scene, settings?.sceneHost, port])
   const [index, setIndex] = useState(-1)
+  const [drawnSelection, setDrawnSelection] = useState(-1)
   const [incoming, showIncoming] = useState(null)
   useEffect(() => {
     const overlap = songHandoff(motionValue, showIncoming)
@@ -197,12 +203,12 @@ function Stage({ port }) {
       currentMode,
       selection = 0,
       renderedMode,
-      rawBass = 0,
-      rawPower = 0,
+      analysisSession,
       analysis,
       beatClock = false,
+      captions = null,
       lines = []
-    const beatCursor = { index: -1 }
+    const pulse = stagePulse()
     const appliedSampling = samplingState()
     let applied
     // 设置预览自行循环播放，帧间到达的频谱包不能将预览拉回上次采样位置。
@@ -216,12 +222,13 @@ function Stage({ port }) {
           : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
-      if (beatClock) tickBeatFx(advancing && !still && !clock.previewDuration ? { currentTime: heard } : null)
-      const level = analysis?.beatTimes?.length && advancing && !still && !clock.previewDuration
-        ? beatLevel(analysis.beatTimes, heard, beatCursor)
-        : 0
-      audioPower.set(Math.max(rawPower, level * 0.9))
-      audioBands.bass.set(Math.max(rawBass, level))
+      const synced = analysisSession === clock.session && advancing && !still && !clock.previewDuration &&
+        elapsed < predictionLimit && !document.hidden
+      if (beatClock) tickBeatFx(synced ? { currentTime: heard } : null)
+      const weight = pulse(performance.now(), clock.session, heard, synced ? analysis : undefined)
+      const bass = weightedBass(audioBands.bass.get() / 255, weight) * 255
+      visualBands.bass.set(bass)
+      visualPower.set((bass + audioBands.lowMid.get()) / 2)
       // 歌词时钟监听器同步使用本帧能量绘制。
       currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
@@ -233,6 +240,10 @@ function Stage({ port }) {
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     const receive = (data) => {
+      if (Number.isFinite(data.captionInset)) {
+        document.documentElement.style.setProperty('--caption-inset', Math.max(0, data.captionInset) + 'px')
+        return
+      }
       if (data.sampleProbe) {
         const { ssaa = 'off', msaa = 'off' } = document.documentElement.dataset
         const visible = [...document.querySelectorAll('canvas')].filter(c => c.clientWidth && c.clientHeight)
@@ -252,6 +263,7 @@ function Stage({ port }) {
       if (data.config) {
         const {
           language,
+          captions: replacement,
           fontKey,
           wallpaper,
           relayActivity,
@@ -260,7 +272,7 @@ function Stage({ port }) {
           quantize,
           renderScale,
           antialias,
-          sampling, exporting,
+          sampling, exporting, session,
           ...props
         } = data.config
         relay = !!relayActivity
@@ -302,7 +314,8 @@ function Stage({ port }) {
           }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
-        analysis = still ? undefined : props.analysis
+        analysisSession = session
+        analysis = still || exporting ? undefined : props.analysis
         delete props.analysis
         const { key, events } = setSnapshot(analysis)
         activeMod = modules.has(mode) ? mode : undefined
@@ -336,10 +349,12 @@ function Stage({ port }) {
           // 没有节拍的曲目也需要可听播放时钟来同步分轨。
           setBeatFxEvents(key, clockStrength > 0 ? events : [], 'beat_this')
         } else stopBeatFx()
-        beatCursor.index = -1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
         // 配置和时钟共用有序端口。保留本次挂载的时间轴，直到播放器明确替换，包括传入空数组。
+        if (props.lines !== undefined) captions = replacement ?? null
+        props.captions = captions
+        if (captions) props.hideTranslationSubtitle = true
         props.lines ??= lines
         lines = props.lines
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
@@ -348,9 +363,8 @@ function Stage({ port }) {
       } else {
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
-          for (const key in data.bands) if (key !== 'bass') audioBands[key].set(data.bands[key])
-          rawBass = data.bands.bass
-          rawPower = (rawBass + data.bands.lowMid) / 2
+          for (const key in data.bands) audioBands[key].set(data.bands[key])
+          audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
         }
         if (data.previewDuration) {
           const samePreview = clock?.previewDuration === data.previewDuration &&
@@ -387,7 +401,7 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, selection, mixSession, samplingKey, ...visualProps } = settings
+  const { quality, requested, selection, mixSession, samplingKey, captions, stageTimeout, ...visualProps } = settings
   const streamProps={}
   if(streamImages){
     const {background,portrait,avatars,emojis}=streamImages
@@ -403,7 +417,8 @@ function Stage({ port }) {
   const marker = (mode) => mode === settings.mode ? (
     <>
       <ActiveMode mode={mode} scale={settings.lyricsFontScale} />
-      <StageReady key={selection} port={port} mode={requested} rendered={mode} />
+      <StageReady key={selection} port={port} mode={requested} rendered={mode} timeout={stageTimeout}
+        selection={selection} onDraw={setDrawnSelection} />
     </>
   ) : <ActiveMode mode={mode} />
   return (
@@ -418,17 +433,19 @@ function Stage({ port }) {
             songHandoff={incoming && incoming.session === mixSession ? incoming.song : null}
             currentTime={currentTime}
             currentLineIndex={index}
-            audioPower={audioPower}
-            audioBands={audioBands}
+            audioPower={visualPower}
+            audioBands={visualBands}
             showText
             isPlayerChromeHidden
             showHarmonySubtitle={settings.showHarmonySubtitle ?? true}
             harmonySubtitleBackground={settings.harmonySubtitleBackground ?? true}
-            showSubtitleTranslation
+            showSubtitleTranslation={!settings.hideTranslationSubtitle}
             subtitleOverlayBackground={settings.subtitleOverlayBackground ?? true}
             subtitleUpcomingLyricsBlur={settings.subtitleUpcomingLyricsBlur ?? true}
             staticLineIndex={settings.staticMode ? index : undefined}
           />
+          {captions && drawnSelection === selection &&
+            <CompanionCaptions settings={settings} index={index} clock={currentTime} />}
         </Suspense>
       </StageErrorBoundary>
     </LyricRenderQualityGlobalContext.Provider>

@@ -1,4 +1,5 @@
 import type { ILyricsTag, IAudioMetadata } from 'music-metadata'
+import { roleTag, companionRoles, type CompanionRole } from './vocalTrack'
 import { legacyTags } from './legacyTags'
 import { textQuality } from '../../core/lyricText'
 import { stamp } from '../../core/neteaseLyrics'
@@ -108,9 +109,14 @@ function synchronisedWindows(value: Uint8Array): ILyricsTag | undefined {
   }
 }
 
-export async function fileLyrics(file: string, metadata: IAudioMetadata) {
+// ID3 描述符由写入工具命名。只有明确的轨道角色可拆分，语言码本身也可能就是原文。
+export async function fileLyricTracks(file: string, metadata: IAudioMetadata) {
   const { common, format, native } = metadata
-  const raw: string[] = []
+  const tracks = { lyric: [] as string[], translation: [] as string[], roman: [] as string[], kana: [] as string[] }
+  function role(label: unknown) {
+    if (typeof label !== 'string' || !label || label.length > 80) return
+    return roleTag(label.trim().toLowerCase().replace(/^lyrics?[: _-]+/i, ''))?.[0]
+  }
   const windows: ILyricsTag[] = []
   for (const tags of Object.values(native))
     for (const { id, value } of tags) {
@@ -131,10 +137,25 @@ export async function fileLyrics(file: string, metadata: IAudioMetadata) {
           : value && typeof value === 'object' && 'text' in value
             ? value.text
             : undefined
-      if (typeof text === 'string') raw.push(text)
+      if (typeof text !== 'string') continue
+      const descriptor = value && typeof value === 'object' && 'descriptor' in value ? value.descriptor : ''
+      const suffix = /(?:lyrics|uslt|ult|©lyr)[-_:]([\w-]+)$/i.exec(id)?.[1]
+      tracks[role(descriptor) ?? role(suffix) ?? 'lyric'].push(text)
     }
   const extra = /\.mp[23]$/i.test(file) ? await legacyTags(file).catch(() => undefined) : undefined
-  if (extra?.text) raw.push(extra.text)
+  if (extra?.text) tracks.lyric.push(extra.text)
   const tags = [...(common.lyrics ?? []), ...(extra?.sync ?? []), ...windows]
-  return embeddedLyrics(tags, format.sampleRate, format.codec, raw)
+  const select = (key: CompanionRole | 'lyric') =>
+    embeddedLyrics(tags.filter(t => (role(t.descriptor) ?? 'lyric') === key), format.sampleRate, format.codec, tracks[key])
+  const lyric = select('lyric')
+  const embeddedTracks: Partial<Record<CompanionRole, string>> = {}
+  for (const k of companionRoles) {
+    const track = select(k)
+    if (track) embeddedTracks[k] = track
+  }
+  return { lyric, ...(lyric && Object.keys(embeddedTracks).length && { embeddedTracks }) }
+}
+
+export async function fileLyrics(file: string, metadata: IAudioMetadata) {
+  return (await fileLyricTracks(file, metadata)).lyric
 }

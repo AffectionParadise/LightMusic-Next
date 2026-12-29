@@ -209,7 +209,6 @@ export function createPreferenceTools({
         if (s.prefs.lyricFont === 'file:' + c.id) s.prefs.lyricFont = 'inherit'
         break
       }
-
       case 'updateAction':
         if (c.action === 'history') return updateHistory()
         if (c.action === 'closeHistory') closeUpdateHistory()

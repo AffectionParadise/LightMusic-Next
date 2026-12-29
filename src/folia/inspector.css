@@ -1,4 +1,5 @@
 @import '../renderer/src/ui/forms.css';
+@import '../renderer/src/ui/cardMaterial.css';
 @import '../renderer/src/ui/colorPicker.css';
 @import '../renderer/src/ui/segments.css';
 @import '../renderer/src/ui/disclosure.css';
@@ -102,7 +103,8 @@
 .lm-inspector > [data-folium-kind],
 .lm-tune-words {
   border: 1px solid var(--line);
-  background: var(--st-card);
+  background: var(--material-surface, var(--st-card));
+  box-shadow: var(--card-depth, none);
   border-radius: 17px;
 }
 .lm-inspector .st-row {

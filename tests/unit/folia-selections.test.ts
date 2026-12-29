@@ -7,6 +7,17 @@ describe('Folia stage selection bursts', () => {
 
   const frame = (mode: string, seed = 'song') => ({ mode, seed, animateStyleSwitch: true })
 
+  it('同一歌曲重开时立即替换会话并撤销旧的节拍配置', () => {
+    const receive = vi.fn()
+    const queue = stageSelections(receive)
+    queue.select({ ...frame('a'), session: 1 })
+    queue.select({ ...frame('b'), session: 1, analysis: { beatTimes: [1] } })
+    queue.select({ ...frame('c'), session: 2 })
+    expect(receive).toHaveBeenLastCalledWith({ ...frame('c'), session: 2 })
+    vi.runAllTimers()
+    expect(receive).toHaveBeenCalledTimes(2)
+  })
+
   it('coalesces only intermediate styles and retains the last timeline, including explicit clears', () => {
     const receive = vi.fn()
     const queue = stageSelections(receive)

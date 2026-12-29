@@ -44,6 +44,7 @@ it.each(['deadline', 'change'])('keeps verified beats only for the current sessi
     expect(notify).toHaveBeenCalledOnce()
   } else {
     expect(state.foliaScan?.status).toBe('partial')
+    expect(state.foliaScan?.timedOut).toBe(true)
     expect(state.foliaScan?.data).toEqual(beats)
     expect(state.foliaScan?.job).toBeUndefined()
     expect(notify).toHaveBeenCalledTimes(2)

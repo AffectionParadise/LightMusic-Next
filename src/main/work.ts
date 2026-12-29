@@ -129,8 +129,7 @@ export function displayLyrics(
     return {
       ...l,
       ...(l.backing && { backing: l.backing.map(prepare) }),
-      furigana: furigana ? sourceFurigana(l, allowHan) : undefined,
-      kana: undefined,
+      furigana: furigana ? sourceFurigana(l, allowHan, true) : undefined,
       romanWords: romaji ? l.romanWords : undefined,
       providedRoman: !romaji ? l.roman : undefined,
       providedRomanWords: !romaji ? l.romanWords : undefined,
