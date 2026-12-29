@@ -5,14 +5,25 @@ import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, exists
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { waitForRenderer, withSnapshot } from '../../scripts/debug-snapshot.mjs'
+import { guideWave } from '../helpers/guide-wave.mjs'
+
 using dir = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-f5-'))
+const id = 'a'.repeat(64)
+const path = join(dir.path, id + '.wav')
+writeFileSync(path, guideWave())
+writeFileSync(join(dir.path, id + '.lrc'), '[00:00.00]快照测试\n[00:18.00]舞台加载完成')
 writeFileSync(
   join(dir.path, 'library.json'),
   JSON.stringify({
     version: 1,
-    data: {},
-    lists: [],
-    prefs: { language: 'zh', autoCheckUpdates: false, hotSearch: false, suggest: false }
+    data: { [id]: { id, path, title: '快照测试', format: 'WAV', duration: 24, qualityChecked: true } },
+    lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids: [id] }],
+    queue: [{ id, key: id }],
+    current: id,
+    prefs: {
+      language: 'zh', autoCheckUpdates: false, hotSearch: false, suggest: false,
+      autoResume: false, onlineLyrics: false, output: 'browser', style: 'sonnet'
+    }
   })
 )
 process.env.LIGHTMUSIC_PROFILE = dir.path
@@ -68,6 +79,15 @@ await withSnapshot(
       console.log('PASS VS Code renderer target, stale snapshot cancellation and linked stop')
       const stage = join(snapshot, 'out/folia')
       console.log('main', Date.now() - start, 'ms', 'pending', existsSync(join(stage, '.building')))
+      // 冷启动先打开播放页，再等待入口。暂停样本，避免编译耗时改变待核对的歌词。
+      const send = (command) => w.evaluate((c) => window.light.send(c), command)
+      const display = await w.evaluate(async () => (await window.light.initial()).prefs.foliaDisplay)
+      await send({ type: 'settings', patch: { foliaDisplay: { ...display, upcoming: true } } })
+      await send({ type: 'play', ids: [id] })
+      await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 0)
+      await send({ type: 'toggle' })
+      await w.getByRole('button', { name: '打开播放页', exact: true }).click()
+      const frame = w.frameLocator('main > iframe.folia[data-stage-state=ready]')
       const page = await app.evaluate(async ({ net }) => {
         const r = await net.fetch('light://folia/index.html')
         if (!r.ok) throw Error('stage ' + r.status)
@@ -76,6 +96,10 @@ await withSnapshot(
       assert.ok(page.includes('<script'))
       assert.equal(page, readFileSync(join(stage, 'index.html'), 'utf8'))
       assert.ok(!existsSync(join(stage, '.building')))
+      const sonnet = frame.locator('#stage[data-mode=sonnet]')
+      await sonnet.locator('canvas').first().waitFor()
+      await sonnet.getByText('舞台加载完成', { exact: true }).first().waitFor()
+      console.log('PASS Folia canvas and local lyrics on first open')
       console.log('stage', Date.now() - start, 'ms')
     } finally {
       await app.close()

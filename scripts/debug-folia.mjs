@@ -4,7 +4,7 @@ import { join, basename, dirname } from 'node:path'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { once } from 'node:events'
-import { buildFolia, foliaCachePath } from './folia.mjs'
+import { buildFolia, foliaBuildScripts, foliaCachePath } from './folia.mjs'
 
 if (!isMainThread && workerData?.stageRoot) {
   const root = workerData.stageRoot
@@ -36,7 +36,7 @@ if (!isMainThread && workerData?.assets) {
     const ready = foliaCachePath()
     if (!existsSync(ready)) {
       const root = new URL('../', import.meta.url)
-      for (const item of ['src', 'third-party/folia', 'scripts/folia.mjs', 'LICENSE', 'package-lock.json'])
+      for (const item of ['src', 'third-party/folia', ...foliaBuildScripts, 'LICENSE', 'package-lock.json'])
         cpSync(new URL(item, root), join(dir, item), { recursive: true })
       parentPort.postMessage(ready)
     }

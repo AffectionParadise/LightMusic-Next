@@ -24,6 +24,9 @@ const entry = join(root, 'src/folia')
 const archive = join(vendor, 'folia-v0.8.6.tar.gz')
 const upstream = 'folia-major-770fe5c925249bd1ae43b91cf067cfd819c777ed'
 
+// 快照在独立目录加载构建脚本。复制和缓存校验共用清单，辅助模块变化也要触发重编译。
+export const foliaBuildScripts = ['scripts/folia.mjs', 'scripts/styleDependencies.mjs']
+
 // 复用播放器安装的 React 和 Vite，仅编译可视化组件，排除上游 Electron 入口、服务器、PWA 及在线服务。
 async function compile(work, outDir) {
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
@@ -370,7 +373,7 @@ export function foliaCachePath() {
     join(root, 'LICENSE'),
     join(vendor, 'visualizers.mjs'),
     join(root, 'package-lock.json'),
-    fileURLToPath(import.meta.url)
+    ...foliaBuildScripts.map((file) => join(root, file))
   ])
     include(path)
   const cache = join(root, '.scratch/cache/folia')
