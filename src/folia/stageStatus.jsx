@@ -21,13 +21,12 @@ export function ActiveMode({ mode, scale }) {
 }
 
 // 样式表或渲染器加载失败会使内嵌帧保持连接却无内容。向宿主报告具体状态以便重建沙箱。
-export function StageReady({ port, mode, rendered }) {
+export function StageReady({ port, mode, rendered, timeout = 5000 }) {
   useEffect(() => {
     let cancelled = false
     let frame = 0
-    let attempts = 0
-    // 着色器编译由驱动调度，若按帧计时，240 Hz 屏幕仅有 750 毫秒。需在父级五秒超时前留出恢复时间。
-    const drawDeadline = performance.now() + 4200
+    // 首帧准备与宿主共用加载时限。软光栅化下花笺可能仍在编译，不能先按固定帧数重建舞台。
+    const drawDeadline = performance.now() + timeout - 800
     const check = () => {
       if (cancelled) return
       const root = document.getElementById('stage')
@@ -39,19 +38,14 @@ export function StageReady({ port, mode, rendered }) {
         stylesReady = false
       }
       if (!stylesReady) {
-        if (attempts++ < 180) frame = requestAnimationFrame(check)
+        if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
         else port.postMessage({ stageStatus: 'error', reason: 'stylesheet', mode })
         return
       }
       const preparing = root?.querySelector('[data-folia-initializing]:not([inert] *)')
-      if (preparing) {
+      if (preparing || !root?.childElementCount) {
         if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
-        else port.postMessage({ stageStatus: 'error', reason: 'renderer', mode })
-        return
-      }
-      if (!root?.childElementCount) {
-        if (attempts++ < 180) frame = requestAnimationFrame(check)
-        else port.postMessage({ stageStatus: 'error', reason: 'renderer', mode })
+        else port.postMessage({ stageStatus: 'error', reason: preparing ? 'first-draw' : 'empty-stage', mode })
         return
       }
       port.postMessage({ stageStatus: 'ready', mode, rendered })
@@ -61,7 +55,7 @@ export function StageReady({ port, mode, rendered }) {
       cancelled = true
       cancelAnimationFrame(frame)
     }
-  }, [port, mode, rendered])
+  }, [port, mode, rendered, timeout])
   return null
 }
 

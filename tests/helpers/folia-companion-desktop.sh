@@ -2,12 +2,18 @@
 # Linux 必须映射窗口表面才能采到合成帧，Wayland 客户端不得借用合成器的 X11 连接。
 set -euo pipefail
 case "$1" in
-  mac)
-    [[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]]
-    [[ "$(sysctl -in sysctl.proc_translated)" != 1 ]]
-    export FOLIA_ARCH=arm64
+  mac|mac-intel)
+    [[ "$(uname -s)" == Darwin && "$(sysctl -in sysctl.proc_translated)" != 1 ]]
+    if [[ "$1" == mac-intel ]]; then
+      [[ "$(uname -m)" == x86_64 ]]
+      export FOLIA_ARCH=x64
+    else
+      [[ "$(uname -m)" == arm64 ]]
+      export FOLIA_ARCH=arm64
+    fi
     devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
     export METAL_DEVICES="$devices"
+    if [[ -z "$devices" ]]; then export FOLIA_SOFTWARE=1; fi
     ;;
   x11|wayland)
     if [[ "${2:-}" != session ]]; then

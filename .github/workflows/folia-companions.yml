@@ -13,7 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, desktop: mac }
+          - { os: macos-26, desktop: mac }
+          - { os: macos-26-intel, desktop: mac-intel }
           - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-22.04, desktop: wayland }
     defaults:
@@ -66,7 +67,11 @@ jobs:
             const text = JSON.stringify(value).replaceAll('%', '%25')
             console.log('::notice title=Folia ${{ matrix.desktop }} ' + title + '::' + text)
           }
-          notice('backend', { backend: report.backend, count: rows.length })
+          notice('backend', { backend: report.backend, count: rows.length,
+            samples: rows.reduce((count, row) => count + row.samples.length, 0),
+            wrapped: rows.filter(row => row.long?.lines && Object.values(row.long.lines).every(n => n > 1)).length,
+            firstDrawMs: rows.find(row => row.id === 'mod:huajian:stage')?.readyMs
+          })
           // 分批保留每项结果，避免超出单步注释条数。失败时只公开简短原因。
           for (let i = 0; i < rows.length; i += 10) {
             notice('styles ' + (i + 1), rows.slice(i, i + 10).map(({ id, rendered, status, error }) => ({

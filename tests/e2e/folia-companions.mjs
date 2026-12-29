@@ -269,13 +269,9 @@ const desktop =
   env.LIGHTMUSIC_UI_DESKTOP ??
   (process.platform === 'linux' ? (env.WAYLAND_DISPLAY ? 'wayland' : 'x11') : process.platform)
 const args = [root, '--mute-audio']
-if (process.platform === 'linux')
-  args.push(
-    '--ozone-platform=' + desktop,
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader'
-  )
+if (process.platform === 'linux') args.push('--ozone-platform=' + desktop)
+const software = process.platform === 'linux' || env.FOLIA_SOFTWARE === '1'
+if (software) args.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader')
 const output = resolve('.scratch/runs')
 mkdirSync(output, { recursive: true })
 const report = { backend: { desktop }, rows: [] }
@@ -369,9 +365,9 @@ try {
   console.log('backend', report.backend)
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
+  if (software) assert.equal((await read()).softwareGraphics, true, 'SwiftShader 应使用软件渲染预算')
   if (process.platform === 'linux') {
     assert.equal(platform.ozone, desktop)
-    assert.equal((await read()).softwareGraphics, true, 'SwiftShader 应使用软件渲染预算')
     if (desktop === 'wayland') assert.ok(!platform.display && platform.wayland)
   }
   const frame = w.locator('main > iframe.folia[data-stage-state=ready]')

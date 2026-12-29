@@ -397,7 +397,7 @@ function Stage({ port }) {
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
-  const { quality, requested, selection, mixSession, samplingKey, captions, ...visualProps } = settings
+  const { quality, requested, selection, mixSession, samplingKey, captions, stageTimeout, ...visualProps } = settings
   const streamProps={}
   if(streamImages){
     const {background,portrait,avatars,emojis}=streamImages
@@ -413,7 +413,7 @@ function Stage({ port }) {
   const marker = (mode) => mode === settings.mode ? (
     <>
       <ActiveMode mode={mode} scale={settings.lyricsFontScale} />
-      <StageReady key={selection} port={port} mode={requested} rendered={mode} />
+      <StageReady key={selection} port={port} mode={requested} rendered={mode} timeout={stageTimeout} />
     </>
   ) : <ActiveMode mode={mode} />
   return (

@@ -158,6 +158,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [automatic, song?.id, lyricKey, titleOnly, s.session, p.style, p.foliaAiAutoSegmentation, autoTheme,
     p.foliaAiEndpoint, p.foliaAiProvider, p.foliaAiModel, p.foliaAiDailyLimit])
   const paused = !s.playing || preview
+  const stageTimeout = limitStage ? 15000 : 10000
   const animateStyleSwitch = !limitStage && !preview && !studio && !reduce && !feedback && !still && !p.powerSave
   const overlap = useMemo(() => overlapTarget(s, animateStyleSwitch && !wallpaper), [s, animateStyleSwitch, wallpaper])
   const previewDuration = studio ? duration : undefined
@@ -248,6 +249,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         cinema: !wallpaper && !studio ? display.cinema : undefined,
         calmScene: reduce || feedback,
         lowScene: limitStage || p.powerSave,
+        stageTimeout,
         wallpaper,
         relayActivity,
         staticMode: still,
@@ -309,6 +311,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     still,
     fps,
     limitStage,
+    stageTimeout,
     exporting,
     p.lyricRenderScale,
     p.lyricAntialias,
@@ -399,7 +402,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, limitStage ? 15000 : 10000)
+            }, stageTimeout)
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)
@@ -417,7 +420,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         setPort(port1)
         watchdog.current = window.setTimeout(() => {
           if (!stageReady.current) retryStage(port1, 'timeout')
-        }, limitStage ? 15000 : 10000)
+        }, stageTimeout)
       }}
     />
   )
