@@ -145,7 +145,7 @@ export const detailTitle = (id: string, source: string, en: boolean, term?: stri
     playlistSubscribersId: ['收藏者', 'Subscribers'],
     radioDescId: ['降序', 'Descending'],
     radioId:
-      source === 'XM' ? ['升序', 'Ascending'] : source === 'DB' ? ['剧照', 'Stills'] : ['节目', 'Episodes'],
+      source === 'XM' ? ['升序', 'Ascending'] : source === 'DB' ? ['图片', 'Photos'] : ['节目', 'Episodes'],
     radioArtistsId: source === 'DB' ? ['演职人员', 'Cast'] : ['配音演员', 'Cast'],
     radioSubscribersId: ['订阅者', 'Subscribers'],
     artistFansId: source === 'ME' ? ['社团职员', 'Staff'] : ['粉丝', 'Fans'],

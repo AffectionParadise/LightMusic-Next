@@ -1,4 +1,4 @@
-import { bookPictures, dbDocument, dbImage, gamePictures, moviePreview } from '../sources/db/subjects'
+import { bookPictures, dbDocument, dbImage, gamePictures, mobileMoviePictures } from '../sources/db/subjects'
 import { get, asRows, type Results } from './catalogue'
 import { obj, clean, body } from '../media/remote'
 import { picture } from '../../shared/picture'
@@ -75,10 +75,10 @@ export async function filmPictures(
     $ = dbDocument(await body(url, signal))
   } catch (error) {
     signal.throwIfAborted()
-    // 限制只影响图集时，首页仍能展示经编号验证的公开条目，不将封面冒充剧照。
-    if (poster !== 'artist' && page === 1 && error instanceof Error &&
+    // 移动版公开图集可分页。独立海报只有第一页预览，影人照片不属于影片图集。
+    if (poster !== 'artist' && (!poster || page === 1) && error instanceof Error &&
         /^(restricted|HTTP (403|404|410))$/.test(error.message))
-      return moviePreview(id, poster, signal)
+      return mobileMoviePictures(id, page, poster, signal)
     throw error
   }
   const count = Number(

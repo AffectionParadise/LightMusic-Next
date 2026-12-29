@@ -3,7 +3,8 @@ import { picture } from '../../../shared/picture'
 import { radioLink } from '../../../shared/radio'
 import type { Entity, GalleryPhoto } from '../../../shared/model'
 import { get, type Results } from '../../catalogue/catalogue'
-import { body, clean, json, obj, responseBytes, rowsOf } from '../../media/remote'
+import { body, clean, field, json, obj, responseBytes, rowsOf } from '../../media/remote'
+import { mobilePage, mobileTotal } from './mobile'
 
 export function dbImage(value: unknown) {
   const src = picture(value)
@@ -127,7 +128,43 @@ async function publicStills(id: string, signal: AbortSignal) {
   return photos
 }
 
-export async function moviePreview(id: string, poster: boolean, signal: AbortSignal): Promise<Results> {
+async function moviePhotos(id: string, page: number, signal: AbortSignal) {
+  const size = 30
+  const start = (page - 1) * size
+  const data = await mobilePage(
+    'movie/' + id + '/photos?start=' + start + '&count=' + size,
+    'movie/subject/' + id + '/',
+    signal
+  )
+  const rows = rowsOf(data.photos)
+  const total = mobileTotal(data, rows.length, start, size)
+  if (!rows.length) throw Error('schema')
+  const seen = new Set<string>()
+  const photos = rows.map(row => {
+    const key = String(row.id)
+    if (
+      row.type !== 'photo' || !/^[1-9]\d{0,21}$/.test(key) || seen.has(key) ||
+      row.owner_uri !== 'douban://douban.com/movie/' + id ||
+      row.url !== 'https://movie.douban.com/photos/photo/' + key + '/'
+    ) throw Error('schema')
+    seen.add(key)
+    // 签名大图不能去掉查询串再保存。只采用同一图片的公开规格，沿用剧照预览的尺寸映射。
+    for (const size of ['large', 'normal', 'small']) {
+      const address = field(row, 'image', size, 'url')
+      if (typeof address !== 'string' || /[?#]/.test(address)) continue
+      const src = dbImage(address)
+      if (!src || !new URL(src).pathname.endsWith('/public/p' + key + '.jpg')) continue
+      return { src: src.replace(/\/view\/photo\/[sm]\//, '/view/photo/l/'), title: clean(row.description) }
+    }
+    throw Error('schema')
+  })
+  return { photos, total, more: start + photos.length < total }
+}
+
+export async function mobileMoviePictures(
+  id: string, page: number, poster: boolean, signal: AbortSignal
+): Promise<Results> {
+  if (page > 1) return { items: [], songs: [], ...await moviePhotos(id, page, signal) }
   const data = await get('https://movie.douban.com/j/subject_abstract?subject_id=' + id, signal)
   if (data.r === 'error') throw Error('catalogue missing')
   const row = obj(data.subject)
@@ -136,9 +173,15 @@ export async function moviePreview(id: string, poster: boolean, signal: AbortSig
     throw Error('schema')
   if (row.blacklisted && row.blacklisted !== 'available') throw Error('restricted')
   signal.throwIfAborted()
+  // 移动图集不区分海报和剧照。只用于默认图片页，不将混合图集返回给独立海报页。
+  const gallery = poster ? undefined : await moviePhotos(id, page, signal).catch(error => {
+    signal.throwIfAborted()
+    if (error instanceof Error && /^HTTP (401|403|429)$/.test(error.message)) throw error
+    return undefined
+  })
   const [image, stills] = await Promise.all([
     posterFor(id, name, signal).catch(() => undefined),
-    poster ? [] : publicStills(id, signal).catch(() => [])
+    poster || gallery ? [] : publicStills(id, signal).catch(() => [])
   ])
   signal.throwIfAborted()
   const labels = (value: unknown): string[] =>
@@ -154,8 +197,7 @@ export async function moviePreview(id: string, poster: boolean, signal: AbortSig
   return {
     items: [],
     songs: [],
-    photos: poster && image ? [{ src: image, title: name }] : stills,
-    more: false,
-    album: { item: { id, source: 'DB', kind: 'radio', name, image, by }, tags, partial: true }
+    ...(gallery ?? { photos: poster && image ? [{ src: image, title: name }] : stills, more: false }),
+    album: { item: { id, source: 'DB', kind: 'radio', name, image, by }, tags, partial: !gallery }
   }
 }
