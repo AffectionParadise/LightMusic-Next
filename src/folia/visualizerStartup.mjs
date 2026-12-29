@@ -10,6 +10,39 @@ function once(code, from, to) {
   return code.replace(from, () => to)
 }
 
+// 街景函数很大，ANGLE 在 D3D11 上分别展开擦痕和水珠两处调用，冷编译会阻塞预览。
+// 依当前像素实际需要的层数循环，共用一份街景代码。保留原坐标、模糊半径及凝露预渲染。
+function nebbiaShader(code) {
+  const start = code.indexOf('  vec4 comp = vec4(rd.rgb')
+  const end = code.indexOf('    vec3 normal = normalize(vec3(nn', start)
+  const block = code.slice(start, end)
+  if (start < 0 || end <= start || !block.includes('lens = scene(vec2(ruv.x * aspect, ruv.y), 0.006);'))
+    throw Error('Folia Nebbia refraction changed')
+  code = once(code, block, '  if (dmask > 0.001) {\n')
+  code = once(code, 'scene(q, 0.0012)', 'outside')
+  return once(code, '  vec3 col = fog;', `  vec4 comp = vec4(rd.rgb + fd.rgb - 2.0 * rd.rgb * fd.rgb, max(rd.a, fd.a));
+  float dmask = smoothstep(0.96, 0.99, comp.a);
+  vec2 nn = comp.rg - 0.5;
+  vec2 ruv = sv + vec2(-nn.x, nn.y) * (comp.b * 0.6 + 0.4) * uRefract;
+  vec3 outside = vec3(0.0), lens = vec3(0.0);
+  bool refractDrop = dmask > 0.001;
+#if defined(NEBBIA_DEW) && NEBBIA_FOG_TEX
+  if (refractDrop && !uSeeThrough && fd.a > rd.a) {
+    lens = texture(uFogSharp, vec2(ruv.x - uSceneShift.x, 1.0 - ruv.y + uSceneShift.y)).rgb;
+    refractDrop = false;
+  }
+#endif
+  int first = (clear > 0.001 && !uSeeThrough) ? 0 : 1;
+  int end = refractDrop ? 2 : 1;
+  for (int layer = first; layer < end; ++layer) {
+    bool wipe = layer == 0;
+    vec3 color = scene(wipe ? q : vec2(ruv.x * aspect, ruv.y), wipe ? 0.0012 : 0.006);
+    if (wipe) outside = color;
+    else lens = color;
+  }
+  vec3 col = fog;`)
+}
+
 function pixi(source) {
   // 正片叠底探测需立即回读结果，输入和目标均使用独立的 CPU 画布。
   const probe = 'createCanvas(6,1)'
@@ -248,6 +281,7 @@ function community(code, path) {
 
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
+  if (path.endsWith('/nebbia/nebbiaShaders.ts')) return nebbiaShader(source.replaceAll('\r\n', '\n'))
   // Folium 模组无法调用 React 的 useFirstFrameDrawn，
   // 需将首次绘制接入 Folia 淡入淡出。异步着色器准备沿用 StageReady 的期限，不影响其他样式。
   if (path.endsWith('/styleTransition/VisualizerStyleTransition.tsx')) {

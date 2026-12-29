@@ -84,9 +84,16 @@ async function checkFold(trigger, label, still = false) {
         sample()
       } while (performance.now() - t < 55)
     }
-    await Promise.allSettled(view.getAnimations({ subtree: true }).filter((a) =>
-      a instanceof CSSTransition).map((a) => a.finished))
+    // 连续反向时前两段可能只赶上一帧。最后一次点击后继续逐帧检查，不能漏掉展开中途的跳位。
+    let settled = false
+    void Promise.allSettled(view.getAnimations({ subtree: true }).filter((a) =>
+      a instanceof CSSTransition).map((a) => a.finished)).then(() => { settled = true })
+    while (!settled) {
+      await tick()
+      sample()
+    }
     await tick()
+    sample()
     await tick()
     sample()
     return { drift, stale, active, heights: heights.size, focused: control === document.activeElement }
