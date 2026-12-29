@@ -6,7 +6,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { Eraser as ActionEraser } from 'lucide-react'
 import { ImagePlus, ImageMinus, Disc3, MicVocal, Hash } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CompositionEvent } from 'react'
 import { duration, type TagPatch, type Track } from '../../../../shared/model'
 import { tagFields, maxArt, numericTags, tagLength, validNumber, type TagDetails } from '../../../../shared/tags'
 import { api } from '../../audio/audio'
@@ -17,7 +17,13 @@ import './tags.css'
 
 function revealRangeIssue(message: HTMLElement | null) {
   const field = message?.closest('.tag-field')
-  if (field?.contains(document.activeElement)) field.scrollIntoView({ block: 'nearest' })
+  if (!field?.contains(document.activeElement)) return
+  // 清空键按下时输入法可能先提交拼音。此时滚动错误提示会把按钮移出鼠标松开的位置。
+  if (field.querySelector('.field-clear:is(:hover, :active)')) {
+    requestAnimationFrame(() => {
+      if (message?.isConnected && field.querySelector('input:focus')) field.scrollIntoView({ block: 'nearest' })
+    })
+  } else field.scrollIntoView({ block: 'nearest' })
 }
 
 export function Tags({
@@ -32,6 +38,8 @@ export function Tags({
   en: boolean
 }) {
   const [patch, setPatch] = useState<TagPatch>({})
+  // 多种值显示为空白，但写入空串意味着批量删除。组字草稿不能提前进入待保存的修改。
+  const [draft, setDraft] = useState<{ key: keyof TagPatch; text: string }>()
   const [tab, setTab] = useState(0)
   const [info, loaded] = useState<TagDetails>()
   const [error, report] = useState('')
@@ -329,7 +337,7 @@ export function Tags({
                       id: 'tag-input-' + key,
                       'aria-invalid': !validNumber(key, value),
                       'aria-describedby': max && !validNumber(key, value) ? 'tag-range-' + key : undefined,
-                      value,
+                      value: draft?.key === key ? draft.text : value,
                       maxLength: tagLength(key),
                       placeholder:
                         mixed && patch[key] === undefined
@@ -338,7 +346,15 @@ export function Tags({
                             ? (key === 'rating' ? '0' : '1') + ' – ' + max
                             : '',
                       clearLabel: cn('清空' + zh, 'Clear ' + eng),
-                      change: (text: string) => change(key, text)
+                      onCompositionStart: () => setDraft({ key, text: value }),
+                      onCompositionEnd: (e: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                        setDraft(undefined)
+                        if (e.data && e.currentTarget.value !== value) change(key, e.currentTarget.value)
+                      },
+                      change: (text: string) => {
+                        if (draft?.key === key) setDraft({ key, text })
+                        else change(key, text)
+                      }
                     }
                     return (
                       <div key={key} className="tag-field">

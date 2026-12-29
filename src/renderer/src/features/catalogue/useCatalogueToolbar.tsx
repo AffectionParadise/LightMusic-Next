@@ -150,7 +150,13 @@ export function useCatalogueToolbar(
     toggleFilter(false)
   }
   const quickFilter = (
-    <div className={'page-filter' + (expanded ? ' open' : '')}>
+    <div
+      className={'page-filter' + (expanded ? ' open' : '')}
+      onBlur={(e) => {
+        // 第一次组字时筛选值还是空的，焦点移到清空键仍属于本次编辑。
+        if (!filter && !e.currentTarget.contains(e.relatedTarget)) toggleFilter(false)
+      }}
+    >
       <button
         aria-label={cn('页内筛选', 'Filter page')}
         aria-expanded={expanded}
@@ -179,9 +185,6 @@ export function useCatalogueToolbar(
             e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus()
             closeFilter()
           }
-        }}
-        onBlur={() => {
-          if (!filter) toggleFilter(false)
         }}
       />
     </div>

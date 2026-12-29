@@ -202,7 +202,14 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         event.preventDefault()
         port.postMessage({ focusFinder: true })
       }
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing &&
+      // 输入框接收 Esc 时先交给输入法或控件取消组字，避免宿主把编辑器一起关闭。
+      const target = event.target
+      const active = document.activeElement
+      const editing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLElement && target.isContentEditable ||
+        active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ||
+        active instanceof HTMLElement && active.isContentEditable
+      if (event.key === 'Escape' && !event.defaultPrevented && !editing && !event.isComposing &&
           !document.querySelector('select:open, dialog:modal, [role="listbox"]')) port.postMessage({ close: true })
     }
     window.addEventListener('keydown', escape)

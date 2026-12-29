@@ -3,7 +3,8 @@ import { clearFilters, clearInput } from './icons/interfaceIcons'
 
 const Icon = createIcon({ clearInput, clearFilters })
 
-// 保留占位，避免首次输入时宽度和光标跳动，键盘激活后也将焦点还给相邻输入框。
+// 保留占位，避免首次输入时宽度和光标跳动。按下时允许按钮接管焦点，
+// 让不派发组字事件的 Windows 输入法收起候选，点击完成时再把焦点还给输入框。
 export function FieldClear({
   visible,
   label,
@@ -25,7 +26,6 @@ export function FieldClear({
       data-tip={label}
       disabled={!visible}
       aria-hidden={!visible}
-      onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
         e.currentTarget.parentElement?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true })
         onClear()

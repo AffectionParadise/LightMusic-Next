@@ -31,6 +31,30 @@ const capture=async name=>{
 const open=async en=>{
   await w.locator('.local-music [data-track]').first().click({button:'right'})
   await w.getByRole('menuitem',{name:en?'Edit file tags':'编辑文件标签'}).click()
+  if(!en){
+    const bpm=panel.locator('#tag-input-bpm')
+    await bpm.focus()
+    await bpm.evaluate(el=>el.scrollIntoView({block:'end'}))
+    const ime=await w.context().newCDPSession(w)
+    const compose=text=>ime.send('Input.imeSetComposition',{text,selectionStart:text.length,selectionEnd:text.length})
+    try {
+      // 预编辑不可变成待保存的标签或数值错误，取消后仍保留原值。
+      const original=await bpm.inputValue()
+      await compose('n')
+      assert.ok((await bpm.inputValue()).includes('n'))
+      assert.equal(await panel.locator('#tag-range-bpm').count(),0)
+      assert.ok(await panel.getByRole('button',{name:'保存标签'}).isDisabled())
+      await compose('')
+      assert.equal(await bpm.inputValue(),original)
+      await compose('n')
+      const clear=bpm.locator('..').locator('.field-clear')
+      await clear.click()
+      assert.ok(await bpm.evaluate(el=>!el.value && el===document.activeElement))
+      assert.equal(await panel.locator('#tag-range-bpm').count(),0)
+    } finally {
+      await ime.detach()
+    }
+  }
   await panel.getByRole('tab').first().press('End')
   await field('title').waitFor()
 }
@@ -54,6 +78,16 @@ try{
     const clear=field('title').locator('..').locator('.field-clear')
     assert.ok(await clear.evaluate(el=>el===document.activeElement))
     await clear.press('Enter')
+    assert.ok(await field('title').evaluate(el=>!el.value && el===document.activeElement))
+    // 外置候选窗可能完全不发组字事件。按下清空键时需让编辑焦点离开一次，松开后再归还。
+    await field('title').fill('候选')
+    await clear.hover()
+    await w.mouse.down()
+    try {
+      assert.ok(await clear.evaluate(el=>el===document.activeElement))
+    } finally {
+      await w.mouse.up()
+    }
     assert.ok(await field('title').evaluate(el=>!el.value && el===document.activeElement))
     await field('title').fill('Display')
     await field('artist').fill('Test artist')

@@ -224,6 +224,9 @@ try {
       const initial = (await state()).prefs.tuneKeywords
       assert.equal(await words.inputValue(), initial)
       await words.fill('夜空，海，光')
+      await words.press('Escape')
+      await frame.locator('.lm-inspector').waitFor()
+      assert.ok(await w.locator('.fx-workspace').isVisible())
       const radius = await w.locator('main').evaluate((el) => getComputedStyle(el).getPropertyValue('--field-radius'))
       const textStyle = await words.evaluate(async (el) => {
         await Promise.allSettled(el.getAnimations().map((a) => a.finished))
