@@ -414,13 +414,23 @@ try {
   await slider.press('ArrowDown')
   await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
   assert.ok(await canvas.evaluate((el) => el.isConnected))
-  const subtitles = stage.locator('#stage')
-  const paused = await subtitles.innerText()
-  assert.ok(paused.trim())
+  // Sonnet 把歌词绘制到 Pixi/WebGL 画布，舞台容器本身没有可读文本。
+  // 用测试注入的绘制计数确认暂停后画面稳定，避免把空的 innerText 误判为渲染失败。
+  const drawCount = () => stage.locator('body').evaluate(() => {
+    const draws = window.__foliaDraws
+    return draws ? draws.gl1 + draws.gl2 : null
+  })
+  const pausedDraws = await drawCount()
+  assert.equal(typeof pausedDraws, 'number')
+  await w.waitForTimeout(260)
+  assert.equal(await drawCount(), pausedDraws, 'paused Sonnet preview must stop drawing')
   await click('Play preview')
   assert.equal(await w.locator('.fx-sample small').innerText(), 'Live preview')
   const previewFrame = await canvas.ownerFrame()
-  await previewFrame.waitForFunction((text) => document.querySelector('#stage')?.innerText !== text, paused)
+  await previewFrame.waitForFunction((count) => {
+    const draws = window.__foliaDraws
+    return !!draws && draws.gl1 + draws.gl2 > count
+  }, pausedDraws)
   await w.keyboard.press('Escape')
   await w.waitForFunction(() => document.activeElement?.getAttribute('data-edit') === 'sonnet')
   await w.locator('[data-edit=sonnet]').click()
