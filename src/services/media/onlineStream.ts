@@ -156,7 +156,7 @@ export async function preferLosslessStream<T extends { response: Response }>(
 // 下载可针对同一曲目和档位的已验证音频链接另开请求，禁止共享响应体、范围和读取器。
 const recent = new WeakMap<
   Local,
-  Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean }>
+  Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean; request?: MediaQuality }>
 >()
 // 短暂停后延续已授权下载的 HTTP 传输，地址禁止与播放、其他任务或档位共用。
 const activeFiles = new WeakMap<
@@ -260,7 +260,12 @@ export async function stream(
       return await open(cached.link)
     } catch (e) {
       signal.throwIfAborted()
-      if (recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
+      if (recent.get(t)?.get(quality) === cached) {
+        // 短暂故障只作废地址。解码器重试当前范围时仍须知道首段由哪条线路、哪个档位交付。
+        if (remember && !t.video && cached.request !== undefined && e instanceof PlaybackHttpError && e.retryable)
+          cached.until = 0
+        else recent.get(t)?.delete(quality)
+      }
       // 过期链接需重新解析，临时失败共用解码器的一次重试机会，缓存链接也一样。
       if (purpose === 'play' && (e instanceof NotAvailable || e instanceof PlaybackHttpError)) throw e
     }
@@ -317,15 +322,22 @@ export async function stream(
     if (via) link.via = via
     const response = await open(link, probe)
     if (!via && !direct) rememberFile(link, response)
-    return { link, response }
+    return { link, response, request: quality }
   }
-  function accept({ link, response }: { link: Link; response: Response }) {
+  function accept({ link, response, request }: { link: Link; response: Response; request?: MediaQuality }) {
     if (remember) {
       const links = recent.get(t) ?? new Map()
-      links.set(quality, { link, javaResolvers, until: Date.now() + 60000 })
+      links.set(quality, { link, javaResolvers, request, until: Date.now() + 60000 })
       recent.set(t, links)
     }
     return response
+  }
+  const fromStart = !range || /^bytes=0-/.test(range)
+  // 不同档位的探测会交错完成。即使短期地址已过期，也要按该档首段胜出的原站请求续播，
+  // 避免第三方较低码率文件的同一字节偏移被接到当前解码器。重新从头播放时重新比较。
+  if (!fromStart && remember && !t.video && track === t && cached?.javaResolvers === javaResolvers &&
+      cached.request !== undefined && javaResolvers) {
+    return (await native(signal)).response
   }
   if (javaResolvers && !direct) {
     const javaBudget = sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined

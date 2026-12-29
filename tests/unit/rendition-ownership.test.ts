@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { empty, type Local } from '../../src/shared/model'
+import { songChannels } from '../../src/shared/sources'
 import type { SourceProbe } from '../../src/shared/quality'
 import { createRenditions } from '../../src/main/playback/renditions'
 
@@ -11,7 +12,7 @@ vi.mock('../../src/main/library/library', () => ({ publicInfo: (track: Local) =>
 vi.mock('../../src/main/playback/media', () => ({ playbackStream: probe }))
 vi.mock('../../src/core/sourceQuality', () => ({ inspectSourceQuality: inspect }))
 vi.mock('../../src/services/online', () => ({
-  lyrics: loadLyrics, alternatives: alternative, mediaIssue: () => '旧失败',
+  lyrics: loadLyrics, alternatives: alternative, alternativeBatches: alternative, mediaIssue: () => '旧失败',
   qualityLabel: () => '320 kbps', deliveredSource: () => 'NC'
 }))
 
@@ -41,12 +42,13 @@ function fixture() {
   s.prefs.autoSwitch = false
   const send = vi.fn()
   const failure = vi.fn()
+  const select = vi.fn()
   const main = { isDestroyed: () => false, webContents: { send, isDestroyed: () => false } }
   const window = vi.fn(() => main)
   const source = createRenditions({
     lib: { s, data: s.tracks, later: vi.fn() },
     songLyrics: { manual: () => false },
-    refresh: vi.fn(), broadcast: vi.fn(), mainWindow: window,
+    refresh: vi.fn(), broadcast: vi.fn(), mainWindow: window, select,
     video: { reportFor: () => vi.fn() }, cancelSkip: vi.fn(), playbackFailure: failure
   } as unknown as Parameters<typeof createRenditions>[0])
   const choice = { session: 4, token: 'choice', id: track.id, quality: 320000 as const }
@@ -61,8 +63,140 @@ function fixture() {
     expect(id).toMatch(/^handoff-/)
     return { id, result }
   }
-  return { s, track, source, find, check, choice, start, send, failure, window, main }
+  return { s, track, source, find, check, choice, start, send, failure, window, main, select }
 }
+
+const low = 'MP3 · ≈128 kbps'
+const high = 'MP3 · ≈320 kbps'
+
+function upgradeFixture(origin = 'KG', labels = [high]) {
+  const context = fixture()
+  const { s, track, source, send } = context
+  track.source = origin
+  const target = { ...track, id: 'two', source: origin === 'NC' ? 'KG' : 'NC' }
+  s.prefs.autoUpgrade = true
+  s.prefs.playQuality = 999000
+  alternative.mockReturnValue([[target]])
+  send.mockImplementation((_, { id, cancel }) => {
+    if (cancel) return
+    for (const label of labels) source.quality(id, target, label, undefined, undefined, '4')
+    source.picker.warmed(id, true)
+  })
+  source.quality(track.id, track, low, undefined, undefined, '4')
+  return { ...context, target }
+}
+
+it.each(songChannels)('%s 低于 SQ 时接管已验证的 HQ，拖动和暂停恢复后仍沿用同一录音', async origin => {
+  const { s, source, target, track, select } = upgradeFixture(origin, ['MP3', high, 'MP3'])
+  await vi.waitFor(() => expect(s.handoff).toBeDefined(), { interval: 5 })
+  const id = s.handoff!
+  expect(s.actualQuality).toBe(high)
+  expect(s.actualSource).toBe(target.source)
+  expect(source.get(id)).toBe(target)
+  const request = source.prefs(id).playQuality
+  source.beforeSeek()
+  s.time = 76
+  source.quality(id, target, 'MP3 · ≈319 kbps')
+  source.interrupt()
+  s.playing = false
+  source.pause()
+  s.playing = true
+  source.checkPlaybackQuality()
+  source.quality(id, target, 'MP3')
+  source.quality(id, target, low, undefined, undefined, '3')
+  source.quality(track.id, track, low)
+  expect(s.actualQuality).toBe('MP3 · ≈319 kbps')
+  expect(source.prefs(id).playQuality).toBe(request)
+  expect(source.get(id)).toBe(target)
+  expect(track.lastQuality).toBe(low)
+  expect(alternative).toHaveBeenCalledTimes(1)
+  expect(select).not.toHaveBeenCalled()
+  source.close()
+})
+
+it('升级预热时连续拖动，只按最后的进度重试一次，旧预热不能接管', async () => {
+  vi.useFakeTimers()
+  const { s, source, target, send } = upgradeFixture()
+  send.mockImplementationOnce(() => {})
+  await vi.advanceTimersByTimeAsync(0)
+  const old = send.mock.lastCall?.[1].id
+  expect(old).toBeTruthy()
+  for (const time of [60, 30, 93]) {
+    source.beforeSeek()
+    s.time = time
+    await vi.advanceTimersByTimeAsync(180)
+  }
+  source.quality(old, target, high)
+  source.picker.warmed(old, true)
+  expect(s.handoff).toBeUndefined()
+  expect(alternative).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(200)
+  expect(s.handoff).toBeDefined()
+  expect(s.handoff).not.toBe(old)
+  expect(s.time).toBe(93)
+  expect(s.actualQuality).toBe(high)
+  expect(alternative).toHaveBeenCalledTimes(2)
+  source.close()
+})
+
+it.each(['关闭', '切歌', '关闭升级'])('拖动后%s阻止迟到预热', async mode => {
+  vi.useFakeTimers()
+  const { s, source, send } = upgradeFixture()
+  send.mockImplementationOnce(() => {})
+  await vi.advanceTimersByTimeAsync(0)
+  source.beforeSeek()
+  if (mode === '关闭') source.close()
+  if (mode === '切歌') s.current = 'second'
+  if (mode === '关闭升级') {
+    s.prefs.autoUpgrade = false
+    source.settings(false, true, false, false)
+  }
+  await vi.advanceTimersByTimeAsync(500)
+  expect(alternative).toHaveBeenCalledTimes(1)
+  expect(s.handoff).toBeUndefined()
+  expect(vi.getTimerCount()).toBe(0)
+  source.close()
+})
+
+it.each(['降回原档', '解码失败'])('升级后若%s，按当前位置恢复原录音', async reason => {
+  const { s, source, target, select, failure } = upgradeFixture()
+  await vi.waitFor(() => expect(s.handoff).toBeDefined(), { interval: 5 })
+  s.time = 43.5
+  if (reason === '解码失败') source.recoverAudio('故障')
+  else source.quality(s.handoff!, target, low)
+  expect(select).toHaveBeenCalledExactlyOnceWith(s.current, true, 43.5)
+  expect(failure).not.toHaveBeenCalled()
+  source.close()
+})
+
+it.each([low, high])('暂停时不打断播放，恢复后依据最后收到的 %s 复核音质', async label => {
+  const { s, source, target, select } = upgradeFixture()
+  await vi.waitFor(() => expect(s.handoff).toBeDefined(), { interval: 5 })
+  source.interrupt()
+  s.playing = false
+  source.pause()
+  s.time = 36.75
+  source.quality(s.handoff!, target, low)
+  source.quality(s.handoff!, target, label)
+  expect(select).not.toHaveBeenCalled()
+  s.playing = true
+  source.checkPlaybackQuality()
+  if (label === low) expect(select).toHaveBeenCalledExactlyOnceWith(s.current, true, 36.75)
+  else {
+    expect(select).not.toHaveBeenCalled()
+    expect(source.get(s.handoff!)).toBe(target)
+  }
+  source.close()
+})
+
+it.each([low, 'MP3'])('探测为 HQ 但预热只收到 %s 时保留原录音', async label => {
+  const { s, send, source, select } = upgradeFixture('KG', [label])
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2), { interval: 5 })
+  expect(s.handoff).toBeUndefined()
+  expect(s.actualQuality).toBe(low)
+  expect(select).not.toHaveBeenCalled()
+  source.close()
+})
 
 it('同一菜单重复检测相同录音，只发布最后一次检测结果', async () => {
   const { source, find, choice, check, s } = fixture()

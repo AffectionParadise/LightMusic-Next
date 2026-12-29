@@ -1,9 +1,8 @@
 import type { BrowserWindow } from 'electron'
 import type { Local, LxPlayback, State } from '../../shared/model'
-import { preferredAudio, deliveredLevel, streamTier, type AudioLevel } from '../../shared/quality'
-import { belowPreference } from '../../core/playbackChoice'
+import { preferredAudio, deliveredLevel, type AudioLevel } from '../../shared/quality'
+import { improvesPlayback } from '../../core/playbackChoice'
 
-// 独立媒体元素在当前播放位置解码目标录音前保持原流。仅自动升级须达到首选档位，手选可主动降档。
 export type WarmTrack = {
   level?: AudioLevel
   upgrade: boolean
@@ -20,6 +19,7 @@ export type WarmTrack = {
 export function createRenditionWarmup(s: State, mainWindow: () => BrowserWindow | undefined) {
   let warming: WarmTrack | undefined
   let warmSequence = 0
+  // 独立媒体元素在当前播放位置解码目标录音前保持原流。自动升级接受高于当前且可验证的档位，手选可主动降档。
   function warmTrack(
     track: Local,
     signal: AbortSignal,
@@ -66,9 +66,7 @@ export function createRenditionWarmup(s: State, mainWindow: () => BrowserWindow 
           (expected === undefined || deliveredLevel(item.label) === expected) &&
           (!upgrade ||
             (s.prefs.autoUpgrade &&
-              belowPreference(s.actualQuality, preferredAudio(s.prefs)) &&
-              streamTier(item.label) &&
-              !belowPreference(item.label, preferredAudio(s.prefs))))
+              improvesPlayback(s.actualQuality, item.label, preferredAudio(s.prefs))))
         )
       }
       function done(ok: boolean) {

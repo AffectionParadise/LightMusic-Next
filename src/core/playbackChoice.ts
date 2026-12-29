@@ -1,6 +1,7 @@
 import type { Local } from '../shared/model'
 import {
   audioLevels,
+  deliveredLevel,
   qualityMark,
   qualityMarks,
   qualityType,
@@ -13,6 +14,16 @@ import {
 export function belowPreference(label: string | undefined, level: AudioLevel) {
   const actual = streamTier(label)
   return !!actual && qualityMarks.indexOf(actual) < audioLevels.indexOf(level)
+}
+
+// 音质升级只接管确实高于当前播放的版本。首选档位缺失时，允许使用更高的中间档位。
+export function improvesPlayback(
+  current: string | undefined,
+  next: string | undefined,
+  preferred: AudioLevel
+) {
+  const tier = deliveredLevel(next)
+  return tier !== undefined && belowPreference(current, preferred) && belowPreference(current, tier)
 }
 
 // 目录只给出音质上限，实际取流可能不同。依次尝试满足要求、上限未知、确定较低的来源。
@@ -80,37 +91,64 @@ export async function chooseRendition(
   preferred: AudioLevel,
   signal: AbortSignal,
   probe: (track: Local, signal: AbortSignal, request: AudioLevel) => Promise<string>,
-  upgrade: boolean
+  upgrade: boolean,
+  current?: string
 ) {
   const target = audioLevels.indexOf(preferred)
   const lossless = target >= audioLevels.indexOf(999000)
-  const downgraded = new Set<Local>()
-  const first = await choosePlayback(
-    group,
-    preferred,
-    signal,
-    async (item, attempt) => {
-      const label = await probe(item, attempt, preferred)
-      if (!streamTier(label) || belowPreference(label, preferred)) downgraded.add(item)
-      return label
-    },
-    upgrade,
-    lossless ? 6500 : 2500
-  )
-  const fallback = first && { track: first, request: preferred }
-  if (!lossless || (first && !downgraded.has(first))) return fallback
-  for (const level of audioLevels.slice(target + 1)) {
-    if (signal.aborted) break
-    const eligible = group.filter((t) => downgraded.has(t) && sourceLevels(t.source).includes(level))
-    if (!eligible.length) continue
-    const better = await choosePlayback(
-      eligible,
+  const upgrading = upgrade && !!current
+  const eligible = new Set(group)
+  // 已有可播原轨时先核对中间档，避免增强档探测超时或失败导致漏掉可用的 HQ。
+  // 部分来源请求更高档才返回无损，仍需比较同一录音的这些版本。
+  const intermediate = [320000, 192000] as const
+  const higher = audioLevels.slice(target + 1)
+  const requests = upgrading
+    ? [preferred, ...intermediate.filter(level => typeof preferred === 'string' || level < preferred), ...(lossless ? higher : [])]
+    : lossless ? [preferred, ...higher] : [preferred]
+  let best: { track: Local; request: AudioLevel } | undefined
+  let selected: string | undefined
+  let budget = signal
+  for (const request of requests) {
+    if (budget.aborted || deliveredLevel(selected) === preferred) break
+    const initial = request === preferred
+    if (!initial && upgrading && !belowPreference(selected ?? current, request))
+      continue
+    const batch = initial
+      ? group
+      : group.filter(
+          (t) => eligible.has(t) && sourceLevels(t.source).includes(request)
+        )
+    if (!batch.length) continue
+    const labels = new Map<Local, string>()
+    const track = await choosePlayback(
+      batch,
       preferred,
-      signal,
-      (t, attempt) => probe(t, attempt, level),
-      true
+      budget,
+      async (item, attempt) => {
+        try {
+          const label = await probe(item, attempt, request)
+          labels.set(item, label)
+          return label
+        } catch (error) {
+          // 明确拒绝或探测出错不能视为缺档。
+          eligible.delete(item)
+          throw error
+        }
+      },
+      !upgrading && (upgrade || !initial),
+      initial && lossless && !upgrading ? 6500 : 2500
     )
-    if (better) return { track: better, request: level }
+    if (!track) continue
+    const label = labels.get(track)
+    const tier = deliveredLevel(label)
+    if (upgrading && !improvesPlayback(current, label, preferred)) continue
+    // 升级与目录搜索、解码预热共用截止时间，已命中更好版本时给接管留出时间。
+    if (upgrading && !best) budget = AbortSignal.any([signal, AbortSignal.timeout(1500)])
+    if (!best || (tier !== undefined && (!upgrading || belowPreference(selected, tier)))) {
+      best = { track, request }
+      selected = label
+    }
+    if (tier !== undefined && !belowPreference(label, preferred)) break
   }
-  return fallback
+  return best
 }

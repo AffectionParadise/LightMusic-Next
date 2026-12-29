@@ -38,8 +38,8 @@ export const libraryHelp = {
     'If a song or episode has no full stream, including previews, sign-in requirements and protected audio, look for a playable copy by title, artist or host, version, album and duration. Ties favour your preferred quality. If the next song fails to preload, try the same recording from another source and keep the original queue entry. If no match works, supported episodes fall back to the provider’s player.'
   ],
   autoUpgrade: [
-    '默认开启。实际音质低于偏好时，核对歌名、歌手、专辑和时长。确认是同一录音且新音源达到偏好后，从当前进度切换。手动选择的音源和电台节目保持不变。',
-    'On by default. When quality falls short, check the title, artists, album and duration. Switch at the current position once the same recording meets your preference. Manual selections and radio episodes stay on their current source.'
+    '默认开启。实际音质低于偏好时，核对歌名、歌手、专辑和时长，优先切换到同一录音的目标音质。缺档时也可从当前进度切换到实测更高的档位，例如偏好 SQ 时从 LQ 升到 HQ。手选音源和电台节目保持不变。',
+    'On by default. If quality falls short, look for the same recording at your preferred quality. When that tier is unavailable, switch at the current position to a verified improvement, such as LQ to HQ with SQ selected. Manual selections and radio episodes stay on their current source.'
   ],
   downloadSwitch: [
     '单曲和批量下载无需先播放。原音源只有试听、要求登录、音轨受保护或无法下载时，查找其他来源允许下载的同版录音。原文件可用时，仅在音质低于偏好且找到更高音质时替换。取消或磁盘错误时停止。',

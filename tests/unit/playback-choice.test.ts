@@ -376,6 +376,51 @@ it.each([false, true])(
     expect(seen).toEqual([999000, 'hires'])
   }
 )
+it('keeps a verified HQ fallback when SQ is unavailable during upgrade', async () => {
+  const track = song('NC')
+  const result = await chooseRendition(
+    [track],
+    999000,
+    signal(),
+    async (_, __, request) => {
+      if (request === 999000) return labels[2]
+      throw Error('missing tier')
+    },
+    true,
+    labels[0]
+  )
+  expect(result).toEqual({ track, request: 999000 })
+})
+it.each(songChannels)('%s 的 SQ 降为 LQ 时，直接检查 HQ 并保留成功的请求档位', async source => {
+  const track = song(source)
+  const seen: unknown[] = []
+  const result = await chooseRendition([track], 999000, signal(), async (_, __, level) => {
+    seen.push(level)
+    if (level === 999000) return labels[0]
+    if (level === 320000) return labels[2]
+    throw Error('缺档')
+  }, true, labels[0])
+  expect(seen.slice(0, 2)).toEqual([999000, 320000])
+  expect(result).toEqual({ track, request: 320000 })
+})
+it('升级优先接管实测 SQ，同档和未知码率不能触发换源', async () => {
+  const hq = song('NC'), sq = song('KW')
+  const choice = (peer: string, current: string) =>
+    chooseRendition([hq, sq], 999000, signal(), async item => item === hq ? labels[2] : peer, true, current)
+  expect(await choice(labels[3], labels[0])).toEqual({ track: sq, request: 999000 })
+  expect(await choice('MP3', labels[2])).toBeUndefined()
+  expect(await choice(labels[3], 'MP3')).toBeUndefined()
+})
+it('已有 HQ 时无需等待慢源耗尽预热时间', async () => {
+  vi.useFakeTimers()
+  const ready = song('QI'), slow = song('QQ')
+  const selected = chooseRendition([ready, slow], 999000, signal(), async (track, abort) => {
+    if (track === ready) return labels[2]
+    return new Promise<string>((_, reject) => abort.addEventListener('abort', () => reject(abort.reason)))
+  }, true, labels[0])
+  await vi.advanceTimersByTimeAsync(2600)
+  expect(await selected).toEqual({ track: ready, request: 999000 })
+})
 it('never picks a downgrade over a confirmed higher tier', async () => {
   const a = song('QQ'),
     b = song('KW')

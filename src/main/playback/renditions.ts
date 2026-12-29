@@ -10,7 +10,7 @@ import {
 } from '../../shared/quality'
 import { createRenditionPicker } from './renditionPicker'
 import { createRenditionWarmup, type WarmTrack } from './renditionWarmup'
-import { belowPreference, chooseRendition } from '../../core/playbackChoice'
+import { belowPreference, chooseRendition, improvesPlayback } from '../../core/playbackChoice'
 import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
 import { active } from '../../shared/model'
@@ -70,9 +70,14 @@ export function createRenditions({
   const failedVersions = new Set<string>()
 
   // 音质检查为可选操作，不得中断可用流、覆盖手选项或在恢复原流后循环重试。
-  let checkedSession = -1,
-    upgradedSession = -1
+  let checkedSession = -1
+  let upgradeOrigin: { session: number; label: string | undefined } | undefined
   let upgradeTask: AbortController | undefined
+  let seekRetry: ReturnType<typeof setTimeout> | undefined
+  function cancelSeekRetry() {
+    clearTimeout(seekRetry)
+    seekRetry = undefined
+  }
   let failureTask: AbortController | undefined
   let providerFallback = false
   let manualSource = false
@@ -87,6 +92,7 @@ export function createRenditions({
     getReplacement: () => replacement,
     playbackPrefs,
     beforeOpen() {
+      cancelSeekRetry()
       if (upgradeTask) checkedSession = -1
       upgradeTask?.abort()
     }
@@ -94,11 +100,15 @@ export function createRenditions({
   const { menuTrack, matchingReference, probeRecording, probeStream, cancelSourceMenu } = menuOwner
 
   function checkPlaybackQuality() {
+    if (!s.playing || s.stopping) return
+    // 暂停时只记录最新回报，恢复播放时再决定是否要退回原轨。
+    if (upgradeOrigin?.session === s.session && deliveredLevel(s.actualQuality) !== undefined)
+      return restoreAfterUpgrade(s.actualQuality)
     const t = active(s)
     if (
       !s.prefs.autoUpgrade ||
+      seekRetry ||
       failureTask ||
-      !s.playing ||
       s.session !== s.startedSession ||
       checkedSession === s.session ||
       replacement ||
@@ -118,8 +128,10 @@ export function createRenditions({
     checkedSession = s.session
     void switchSource('upgrade')
   }
-  function restoreAfterUpgrade() {
-    if (s.session !== upgradedSession || !replacement || !s.playing) return false
+  function restoreAfterUpgrade(label?: string) {
+    if (s.session !== upgradeOrigin?.session || !replacement || !s.playing) return false
+    // 续播只和接管前的实测档位比较。解码失败时即使之前测得高码率也要恢复原录音。
+    if (label && improvesPlayback(upgradeOrigin.label, label, preferredAudio(s.prefs))) return false
     select(s.current, true, s.time)
     checkedSession = s.session
     refresh()
@@ -179,6 +191,7 @@ export function createRenditions({
         cancelSourceMenu()
         failedVersions.clear()
         manualSource = true
+        upgradeOrigin = undefined
         playbackLevel = choice.quality
         return ''
       }
@@ -209,7 +222,14 @@ export function createRenditions({
         } else {
           const eligible = candidates.filter((c) => !failedVersions.has(c.id))
           while (eligible.length && !signal.aborted) {
-            selection = await chooseRendition(eligible, preferred, signal, probe, upgrade)
+            selection = await chooseRendition(
+              eligible,
+              preferred,
+              signal,
+              probe,
+              upgrade,
+              upgrade ? s.actualQuality : undefined
+            )
             if (cancelled() || !s.playing) return ''
             if (!selection || !upgrade) break
             if (!s.prefs.autoUpgrade || !belowPreference(s.actualQuality, preferredAudio(s.prefs)))
@@ -261,6 +281,7 @@ export function createRenditions({
         s.handoff = stage?.id
         s.embeddedSource = stage?.via
         s.lxPlayback = stage?.lx
+        upgradeOrigin = upgrade ? { session, label: s.actualQuality } : undefined
         s.actualQuality = stage?.label
         // 预备切换保留播放时钟、歌词滚动和 WASAPI 设备，通过唯一交接标识选中已播放的轨道。
         if (!stage) {
@@ -273,7 +294,6 @@ export function createRenditions({
         s.playing = automatic || s.playing || !!s.error
         s.error = ''
         const key = s.session
-        upgradedSession = upgrade ? key : -1
         s.deferred = false
         refresh()
         if (!s.lines.length)
@@ -321,6 +341,7 @@ export function createRenditions({
   }
   function recoverAudio(reason: string) {
     if (!s.playing || (failureTask && !failureTask.signal.aborted)) return
+    cancelSeekRetry()
     if (restoreAfterUpgrade()) return
     upgradeTask?.abort()
     const track = active(s)
@@ -331,9 +352,11 @@ export function createRenditions({
     else finishAudioFailure(currentMediaError() || reason)
   }
   function clearPlaybackSource() {
+    cancelSeekRetry()
     replacement = undefined
     lastMediaError = undefined
     providerFallback = false
+    upgradeOrigin = undefined
     s.handoff = undefined
     manualSource = false
     playbackLevel = undefined
@@ -377,11 +400,17 @@ export function createRenditions({
     const warming = warmup.current
     if (warming?.id === id && warming.track === track) {
       if (!matchesPlaybackRequest(s, session)) return
-      if (!warming.label || streamTier(label)) Object.assign(warming, { label, via, lx })
-      if (warming.upgrade && belowPreference(label, preferredAudio(s.prefs))) warming.done(false)
+      const measured = streamTier(label)
+      if (!warming.label || measured) Object.assign(warming, { label, via, lx })
+      if (warming.upgrade && measured && !improvesPlayback(s.actualQuality, label, preferredAudio(s.prefs)))
+        warming.done(false)
       return
     }
-    if (id === s.handoff) id = active(s)?.id || ''
+    if (id === s.handoff) {
+      id = active(s)?.id || ''
+      // 跳转后的范围响应可能只有容器名，不能抹掉同一解码器已验证的码率。
+      if (s.actualQuality && !streamTier(label) && streamTier(s.actualQuality)) label = s.actualQuality
+    }
     if (
       !matchesPlaybackRequest(s, session) ||
       (!label && !via && !lx && !s.lxPlayback && !delivery) ||
@@ -399,8 +428,7 @@ export function createRenditions({
     s.embeddedSource = via
     s.actualQuality = label
     s.biliDelivery = delivery
-    if (belowPreference(label, preferredAudio(s.prefs)) && restoreAfterUpgrade()) return
-    checkPlaybackQuality()
+    if (checkPlaybackQuality()) return
     if (
       label &&
       !replacement &&
@@ -415,6 +443,7 @@ export function createRenditions({
     }
     broadcast('state', s)
   }
+
   const watch: NonNullable<Protocol[6]> = (id, track, requestSession, preview) => {
     if (prepared.owns(id, requestSession)) return prepared.watch(id, track)
     if (id === s.handoff) id = active(s)?.id || ''
@@ -447,6 +476,7 @@ export function createRenditions({
     external: boolean
   ) {
     if (!external && qualityChanged && active(s)?.source && !active(s)?.video) {
+      cancelSeekRetry()
       // 重新打开同一录音，包括手选替代版本。
       cancelSourceMenu()
       cancelSkip()
@@ -454,6 +484,7 @@ export function createRenditions({
       sink.stop()
       s.outputInfo = ''
       s.handoff = undefined
+      upgradeOrigin = undefined
       playbackLevel = undefined
       s.actualQuality = undefined
       s.embeddedSource = undefined
@@ -471,6 +502,7 @@ export function createRenditions({
         )
     }
     if (autoUpgrade !== s.prefs.autoUpgrade) {
+      cancelSeekRetry()
       upgradeTask?.abort()
       checkedSession = -1
       checkPlaybackQuality()
@@ -490,6 +522,7 @@ export function createRenditions({
     }
   }
   function cancel() {
+    cancelSeekRetry()
     lookup?.abort()
     cancelSourceMenu()
   }
@@ -514,9 +547,20 @@ export function createRenditions({
     currentPrefs: () => playbackPrefs(playbackLevel),
     beforeSeek() {
       if (menuOwner.current) lookup?.abort()
-      else upgradeTask?.abort()
+      // 目录和探测与进度无关。只有预热已绑定旧位置时才撤销，连续拖动结束后只复核一次。
+      else if (warmup.current?.upgrade || seekRetry) {
+        upgradeTask?.abort()
+        checkedSession = -1
+        cancelSeekRetry()
+        const session = s.session, key = s.current
+        seekRetry = setTimeout(() => {
+          seekRetry = undefined
+          if (s.session === session && s.current === key) checkPlaybackQuality()
+        }, 350)
+      }
     },
     interrupt() {
+      cancelSeekRetry()
       lookup?.abort()
       upgradeTask?.abort()
     },
