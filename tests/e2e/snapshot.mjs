@@ -16,6 +16,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright'
 import { build } from 'electron-vite'
+import { stop as stopEsbuild } from 'esbuild'
+import { playerBuildInputs, playerFingerprint } from '../../scripts/debug-player.mjs'
 import { snapshotProfile, withSnapshot } from '../../scripts/debug-snapshot.mjs'
 
 function checkMap(file, source) {
@@ -52,11 +54,20 @@ mkdirSync(scratch, { recursive: true })
 assert.equal(realpathSync(scratch), scratch)
 const workspace = mkdtempSync(join(scratch, '快照验收-'))
 try {
-  for (const item of [
-    'package.json', 'src', 'resources', 'third-party/folia/inference', 'electron.vite.config.ts', 'tsconfig.json'
-  ])
-    cpSync(item, join(workspace, item), { recursive: true })
+  const inputs = playerBuildInputs()
+  for (const item of inputs) cpSync(item, join(workspace, item), { recursive: true })
   process.chdir(workspace)
+  const manifest = inputs.find(item => item.endsWith('mod.json'))
+  assert.ok(manifest, 'Missing community credits in snapshot')
+  const original = playerFingerprint(process.env)
+  for (const file of ['third-party/folia/mods/extensions/bpm-style-director/estimator.mjs', manifest]) {
+    const content = readFileSync(file)
+    appendFileSync(file, '\n')
+    assert.notEqual(playerFingerprint(process.env), original, file)
+    writeFileSync(file, content)
+  }
+  assert.equal(playerFingerprint(process.env), original)
+  console.log('PASS tempo estimator and community credits invalidate the player cache')
   process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1/unreachable'
   delete process.env.LIGHTMUSIC_PROFILE
   const profile = resolve('.scratch/vscode-snapshot-profile')
@@ -169,6 +180,8 @@ try {
   console.log('PASS changed sources invalidate cached builds')
 } finally {
   process.chdir(root)
+  // 加载构建配置启动的 esbuild 服务仍占用临时工作目录，Windows 上须先释放再删除。
+  await stopEsbuild()
   if (dirname(realpathSync(workspace)) === scratch)
     rmSync(workspace, { recursive: true, force: true, maxRetries: 3 })
 }

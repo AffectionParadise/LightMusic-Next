@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -118,8 +119,22 @@ async function buildSnapshot(outDir) {
   if (code !== 0) throw new Error('调试快照构建失败 ' + code)
 }
 
+// 播放器直接导入节拍估算器和社区署名，快照缓存和隔离验收都要跟踪这些舞台目录下的文件。
+export function playerBuildInputs() {
+  return [
+    'src',
+    'resources',
+    'third-party/folia/inference',
+    'third-party/folia/mods/extensions/bpm-style-director/estimator.mjs',
+    ...globSync('third-party/folia/mods/community/*/mod.json').sort(),
+    'electron.vite.config.ts',
+    'tsconfig.json',
+    'package.json'
+  ]
+}
+
 // 命中缓存也使用私有文件。源码映射依赖同深度输出目录，避免引用共享 out/ 或上一会话。
-function fingerprint(env) {
+export function playerFingerprint(env) {
   const hash = createHash('sha256')
   const feed = (data) => hash.update(String(data.length) + ':').update(data)
   function add(path, entry) {
@@ -135,12 +150,7 @@ function fingerprint(env) {
   }
   feed(JSON.stringify([realpathSync('.'), process.versions.node, process.platform, process.arch]))
   for (const path of [
-    'src',
-    'resources',
-    'third-party/folia/inference',
-    'electron.vite.config.ts',
-    'tsconfig.json',
-    'package.json',
+    ...playerBuildInputs(),
     'package-lock.json',
     'node_modules/.package-lock.json',
     fileURLToPath(import.meta.url),
@@ -161,7 +171,7 @@ function fingerprint(env) {
 export async function buildPlayer(outDir) {
   const cache = join(realpathSync('.'), '.scratch/cache/debug-player')
   const env = { ...process.env }
-  const key = fingerprint(env)
+  const key = playerFingerprint(env)
   const ready = join(cache, key)
   if (existsSync(ready)) {
     try {
@@ -176,7 +186,7 @@ export async function buildPlayer(outDir) {
   console.log('正在构建轻音主进程、预加载脚本和界面…')
   await buildSnapshot(outDir)
   // 构建期间的编辑不能影响下次 F5 使用的缓存。
-  if (key !== fingerprint(env)) return
+  if (key !== playerFingerprint(env)) return
   mkdirSync(cache, { recursive: true })
   const staging = mkdtempSync(join(cache, 'writing-'))
   try {
