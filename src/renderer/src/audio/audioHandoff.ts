@@ -1,3 +1,4 @@
+import { warmAudio } from './warmAudio'
 import { neuralPrep } from './htdemucs/prepare'
 import type { MixDecision } from '../../../core/autoMix'
 import { mixEvents } from './mixEvents'
@@ -33,9 +34,7 @@ export function audioHandoff(
   let live = deck(initial, 1),
     spare = deck(other, 0)
   let preloadId = 0
-  let pending = '',
-    poll = 0,
-    retire = 0
+  let retire = 0
   let endCue: (() => void) | undefined
   let picture: ReturnType<typeof visualOverlap.start> | undefined
   function release() {
@@ -57,10 +56,15 @@ export function audioHandoff(
       el.load()
     }
   }
-  function cancel() {
-    clearInterval(poll)
-    if (pending) release()
-    pending = ''
+  function silenceSpare() {
+    const gain = spare.volume.gain
+    gain.cancelScheduledValues(ctx.currentTime)
+    gain.setValueAtTime(0, ctx.currentTime)
+  }
+  function swapDecks() {
+    const prior = live
+    live = spare
+    spare = prior
   }
   let prepared:
     | {
@@ -95,14 +99,13 @@ export function audioHandoff(
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
     if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
-    if (!key || !id || pending || prepared || retire || blend) return
+    if (!key || !id || warm.busy() || prepared || retire || blend) return
     prepared = {
       key, id, session: session(), requested: false, duration: remote ? duration : 0,
       autoSwitch: remote ? settings.autoSwitch : undefined
     }
-    const { el, volume } = spare
-    volume.gain.cancelScheduledValues(ctx.currentTime)
-    volume.gain.setValueAtTime(0, ctx.currentTime)
+    const { el } = spare
+    silenceSpare()
     const token = 'next-' + session()
     if (hls) {
       const plan = prepared
@@ -147,7 +150,7 @@ export function audioHandoff(
       prepared.session !== session() ||
       prepared.failed ||
       prepared.requested ||
-      pending ||
+      warm.busy() ||
       retire ||
       decoder.busy() ||
       el.error ||
@@ -163,9 +166,7 @@ export function audioHandoff(
     decoder.reset()
     el.onerror = null
     prepared = undefined
-    const prior = live
-    live = spare
-    spare = prior
+    swapDecks()
     for (const [deck, level] of [
       [live, 1],
       [spare, 0]
@@ -186,7 +187,7 @@ export function audioHandoff(
       prepared.failed ||
       liveStream(now) ||
       liveStream(next) ||
-      pending ||
+      warm.busy() ||
       now.paused ||
       now.seeking ||
       now.ended ||
@@ -320,7 +321,7 @@ export function audioHandoff(
       isPlaybackExcerpt(prepared.duration, spare.el.duration) ||
       liveStream(live.el) ||
       liveStream(spare.el) ||
-      pending
+      warm.busy()
     )
       return
     prepared.requested = true
@@ -332,6 +333,8 @@ export function audioHandoff(
       !prepared?.requested ||
       prepared.key !== key ||
       prepared.session !== from ||
+      prepared.failed ||
+      isPlaybackExcerpt(prepared.duration, spare.el.duration) ||
       (spare.el.readyState < 3 && !live.el.ended) ||
       spare.el.error
     )
@@ -342,9 +345,7 @@ export function audioHandoff(
       picture = undefined
       decoder.reset()
       prepared = undefined
-      const prior = live
-      live = spare
-      spare = prior
+      swapDecks()
       outcome = 'automix'
       return live.el
     }
@@ -382,87 +383,22 @@ export function audioHandoff(
     decoder.reset()
     spare.el.onerror = null
     prepared = undefined
-    const prior = live
-    live = spare
-    spare = prior
+    swapDecks()
     // 即使切换前已过一次调度，也要包含五秒方案。
     if (overlap >= 5 && duration >= 4.9)
       endCue = transitionCue(output, () => ctx.currentTime - at, duration, prefs, covers)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
   }
-  const off = api.onWarmAudio(({ id, session: token, duration = 0, cancel: stop }) => {
-    if (stop) {
-      if (id === pending) cancel()
-      return
-    }
-    if (token !== session()) return api.audioWarmed(id, false)
-    cancel()
+  const warm = warmAudio(api, session, () => {
     clearPrepared()
     stopOverlap()
     release()
-    const original = live.el,
-      next = spare.el
-    pending = id
-    const volume = spare.volume.gain
-    volume.cancelScheduledValues(ctx.currentTime)
-    volume.setValueAtTime(0, ctx.currentTime)
-    next.src = 'light://media/' + id
-    next.preservesPitch = original.preservesPitch
-    next.playbackRate = original.playbackRate
-    let positioned = false,
-      starting = false
-    function reject() {
-      if (pending !== id) return
-      cancel()
-      api.audioWarmed(id, false)
-    }
-    poll = window.setInterval(() => {
-      if (token !== session() || original.ended || original.paused || next.error) return reject()
-      if (original.seeking || next.seeking || next.readyState < 1 || starting) return
-      const now = original.currentTime
-      if (!Number.isFinite(next.duration) || next.duration - now < 0.65 || isPlaybackExcerpt(duration, next.duration))
-        return reject()
-      const speed = original.playbackRate
-      if (positioned && next.readyState < 3) return
-      if (!positioned || Math.abs(next.currentTime - now) > 0.22) {
-        positioned = true
-        next.currentTime = now + 0.065 * speed
-        return
-      }
-      if (next.paused) {
-        starting = true
-        void next.play().then(() => {
-          starting = false
-        }, reject)
-        return
-      }
-      const drift = next.currentTime - now
-      if (Math.abs(drift) > 0.014) {
-        const adjusted = speed * Math.max(0.8, Math.min(1.2, 1 - drift * 3))
-        if (Math.abs(next.playbackRate - adjusted) > 0.01) next.playbackRate = adjusted
-        return
-      }
-      next.playbackRate = speed
-      for (let i = 0; i < next.buffered.length; i++) {
-        if (
-          next.buffered.start(i) <= next.currentTime &&
-          next.buffered.end(i) > next.currentTime + 0.45 * speed
-        ) {
-          clearInterval(poll)
-          api.audioWarmed(id, true)
-          break
-        }
-      }
-    }, 24)
-  })
+    silenceSpare()
+    return { original: live.el, next: spare.el }
+  }, release)
   function commit(id?: string) {
-    if (!pending || pending !== id || spare.el.paused || spare.el.error) {
-      cancel()
-      return
-    }
-    pending = ''
-    clearInterval(poll)
+    if (!warm.take(id)) return
     const at = ctx.currentTime
     // 短互补增益渐变可避免断音或重复起音。
     for (const [gain, start] of [
@@ -473,9 +409,7 @@ export function audioHandoff(
       gain.setValueAtTime(start, at)
       gain.linearRampToValueAtTime(1 - start, at + 0.085)
     }
-    const old = live
-    live = spare
-    spare = old
+    swapDecks()
     retire = window.setTimeout(release, 125)
     return live.el
   }
@@ -506,9 +440,8 @@ export function audioHandoff(
     clearPrepared,
     close() {
       neural.clear()
-      off()
+      warm.close()
       clearPrepared()
-      cancel()
       release()
     }
   }

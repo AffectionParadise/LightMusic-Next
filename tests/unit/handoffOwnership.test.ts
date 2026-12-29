@@ -1,0 +1,101 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { audioHandoff } from '../../src/renderer/src/audio/audioHandoff'
+import { pcmStartup } from '../../src/renderer/src/audio/pcmStartup'
+import { empty, type Bridge } from '../../src/shared/model'
+
+vi.mock('../../src/renderer/src/audio/htdemucs/prepare', () => ({
+  neuralPrep: () => ({ clear: vi.fn() })
+}))
+vi.mock('../../src/renderer/src/audio/transitionCue', () => ({ transitionCue: vi.fn() }))
+vi.mock('../../src/renderer/src/audio/videoStream', () => ({
+  liveStream: () => false, endStream: vi.fn(), streamInfo: () => undefined
+}))
+
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+// 合成两台的播放时钟与已缓冲区间，实际运行交接状态机，不启动设备或读取音频。
+function fixture() {
+  vi.useFakeTimers()
+  const node = () => ({
+    gain: { value: 0, setValueAtTime() {}, cancelScheduledValues() {}, linearRampToValueAtTime() {} },
+    connect: (next: unknown) => next
+  })
+  const ctx = { currentTime: 0, createGain: node, createMediaElementSource: node }
+  const element = () => ({
+    currentTime: 10, duration: 180, playbackRate: 1, readyState: 4, paused: false, ended: false,
+    buffered: { length: 1, start: () => 0, end: () => 180 },
+    play: vi.fn(async function(this: { paused: boolean }) { this.paused = false }),
+    pause() { this.paused = true }, load() {}, hasAttribute: () => false
+  })
+  const current = element(), next = element()
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('document', { createElement: () => next })
+  let start!: Parameters<Bridge['onWarmAudio']>[0]
+  const reply = vi.fn()
+  const api = {
+    onWarmAudio(cb: typeof start) { start = cb; return () => {} },
+    audioWarmed: reply,
+    report: vi.fn()
+  }
+  const handoff = audioHandoff(
+    ctx as unknown as AudioContext, current as unknown as HTMLVideoElement,
+    api as unknown as Bridge, () => 1, () => true, pcmStartup(async () => false), vi.fn()
+  )
+  const request = { session: 1, id: 'handoff-1', duration: 180 }
+  async function warm() {
+    start(request)
+    await vi.advanceTimersByTimeAsync(24)
+    next.currentTime = current.currentTime
+    await vi.advanceTimersByTimeAsync(48)
+    expect(reply).toHaveBeenCalledWith(request.id, true)
+  }
+  return { current, next, handoff, start, request, warm, reply }
+}
+
+it('备用台报告就绪后才收到试听时长，切换前仍须拒绝', async () => {
+  const { next, handoff, warm, request } = fixture()
+  await warm()
+  next.duration = 30
+  expect(handoff.commit(request.id)).toBeUndefined()
+  expect(next.paused).toBe(true)
+  handoff.close()
+})
+
+it('自然结束申请已发出后才收到试听时长，禁止接管', () => {
+  const { current, next, handoff } = fixture()
+  const prefs = empty().prefs
+  current.ended = true
+  handoff.prepare('second', 'b', false, prefs, true, 180)
+  expect(handoff.finish()).toBe('second')
+  next.duration = 30
+  expect(handoff.promote(1, 'second', prefs, 0)).toBeUndefined()
+  handoff.close()
+})
+
+it('预热成功只接管一次，旧台延迟释放', async () => {
+  const { next, current, handoff, warm, request } = fixture()
+  await warm()
+  expect(handoff.commit(request.id)).toBe(next)
+  expect(current.paused).toBe(false)
+  await vi.advanceTimersByTimeAsync(125)
+  expect(current.paused).toBe(true)
+  expect(handoff.commit(request.id)).toBeUndefined()
+  handoff.close()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('旧播放请求迟到的失败不能取消同标识的新预热', async () => {
+  const { next, handoff, start, warm, reply, request } = fixture()
+  let reject!: (error: Error) => void
+  next.play.mockReturnValueOnce(new Promise<void>((_, fail) => { reject = fail }))
+  start(request)
+  await vi.advanceTimersByTimeAsync(48)
+  expect(next.play).toHaveBeenCalledOnce()
+  start({ ...request, cancel: true })
+  await warm()
+  reject(Error('过期请求'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(reply).toHaveBeenCalledOnce()
+  expect(handoff.commit(request.id)).toBe(next)
+  handoff.close()
+})

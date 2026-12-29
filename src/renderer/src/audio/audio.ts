@@ -1,33 +1,29 @@
+import { streamRecovery } from './streamRecovery'
 import { attachSpectrum } from './spectrumBus'
 import { liveMixer } from './liveMixer'
 import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
-import { blocksTransition, secondsToEnd, sleepFade } from '../../../core/sleepClock'
 import { playbackBridge } from './playbackBridge'
 import { bufferedAhead, seekBuffer } from './seekBuffer'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
-import { sampleRates } from '../../../shared/output'
+import { audioGraph, createAudioContext } from './audioGraph'
 import { outputRoute } from './outputRoute'
 import { attachOutputTiming } from './outputTiming'
-import { isSingleRepeat } from '../../../core/queue'
-import { repeatFadeOffset } from '../../../core/repeatFade'
-import { mixPlan } from '../../../core/playbackControl'
+import { nextTrackPreload } from './nextTrackPreload'
 import { audioHandoff } from './audioHandoff'
-import { setupSound, engine } from './dsp'
-import { glide, stereoInput } from './mixing'
+import { engine } from './dsp'
 import { sound } from '../../../shared/effects'
 import {
   available,
   cancelProbe,
-  attachStream,
   endStream,
   liveStream,
   streamInfo,
   switchDash
 } from './videoStream'
-import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
+import { active, type State, type Bridge, type Clock } from '../../../shared/model'
 
 declare global {
   interface Window {
@@ -44,89 +40,33 @@ media.preload = 'auto'
 media.playsInline = true
 
 // 即使 Chromium 判定源元素隐藏，传送门也可能在出帧，仅绑定当前解码会话。
-let pictureSession: number | undefined
+let pictureSession: { session: number } | undefined
 export function presentVideoFrames(session: number) {
-  pictureSession = session
-  return () => { if (pictureSession === session) pictureSession = undefined }
+  const owner = { session }
+  pictureSession = owner
+  return () => { if (pictureSession === owner) pictureSession = undefined }
 }
 
 // 仅在频谱可见时读取效果后信号，避免逐帧读取时钟分析器改变平滑和峰值。
 export function attachAudio(notify: (c: Clock) => void) {
   if (role !== 'main') return api.onClock(notify)
-  const initial = Number(localStorage.getItem('rate'))
-  let ctx: AudioContext
-  try {
-    ctx = new AudioContext({
-      // 静音 Web Audio 输出驱动 WASAPI 工作线程，
-      // Windows 合并唤醒时默认 10 毫秒回调可能滞后。
-      latencyHint: navigator.userAgent.includes('Windows') ? 'playback' : 'interactive',
-      ...(sampleRates.includes(initial) ? { sampleRate: initial } : {})
-    })
-  } catch {
-    ctx = new AudioContext()
-  }
+  let disposed = false
+  const ctx = createAudioContext()
   // 各播放台独立管理，每份 PCM 缓存只允许一个写入者。
   const jobs = new Map<string, Promise<boolean>>()
   const convert = async (id: string) => !(await api.send({ type: 'convert', id }))
   const handoff = audioHandoff(
-      ctx,
-      media,
-      api,
-      () => session,
-      () => playing && !waitingOutput,
-      pcmStartup(convert, jobs),
-      (active) => dsp.protectMix(active)
-    ),
-    eq = frequencies.map((freq) => {
-      const b = ctx.createBiquadFilter()
-      b.type = 'peaking'
-      b.frequency.value = freq
-      b.Q.value = 1.4
-      return b
-    })
-  const low = ctx.createBiquadFilter(),
-    high = ctx.createBiquadFilter()
-  high.type = 'highpass'
-  low.type = 'lowpass'
-  const pan = ctx.createStereoPanner(),
-    analysis = ctx.createAnalyser(),
-    amp = ctx.createGain(),
-    comp = ctx.createDynamicsCompressor()
-  low.Q.value = high.Q.value = -3.0103
-  analysis.fftSize = 1024
-  analysis.smoothingTimeConstant = 0.65
-  const dsp = setupSound(ctx, pan, comp, analysis)
-  const fade = ctx.createGain()
+    ctx,
+    media,
+    api,
+    () => session,
+    () => playing && !waitingOutput,
+    pcmStartup(convert, jobs),
+    (active) => dsp.protectMix(active)
+  )
   const mixer = liveMixer(ctx, handoff.output, api, () => media)
-  let prev: AudioNode = mixer.output
-  for (const node of [...eq, ...dsp.filters, low, high]) {
-    prev.connect(node)
-    prev = node
-  }
-  const balance = stereoInput(ctx, high, pan)
-  pan.connect(comp)
-  analysis.connect(amp)
-  const pauseGain = ctx.createGain()
-  const sleepGain = ctx.createGain()
-  amp.connect(sleepGain).connect(pauseGain)
-  let timerGain = 1
-  function updateTimerGain() {
-    const gain = playing && practice?.fadeSeconds && !isVideo && !(practice.finishTrack && practice.b != null)
-      ? sleepFade(practice, secondsToEnd(media.duration, media.currentTime, media.playbackRate))
-      : 1
-    if (gain === timerGain) return
-    sleepGain.gain.setTargetAtTime(gain, ctx.currentTime, gain > timerGain ? 0.08 : 0.025)
-    timerGain = gain
-  }
-  pauseGain.connect(fade)
-  let pauseTimer = 0
-  function finishPause() {
-    clearTimeout(pauseTimer)
-    pauseTimer = 0
-    media.pause()
-  }
-  fade.connect(ctx.destination)
-  const samples = new Uint8Array(512)
+  const graph = audioGraph(ctx, mixer.output, () => media)
+  const { dsp, fade, analysis } = graph
   let queuedSeek = false
   let seekDeadline = 0
   let session = -1,
@@ -147,70 +87,19 @@ export function attachAudio(notify: (c: Clock) => void) {
     engine.record(event)
     return api.report(session, event, msg)
   }
-  let retry = 0,
-    expectedDuration = 0,
-    excerpt = false,
-    cap = 2,
-    fadeDuration = 0,
-    live = false,
-    network = false
-  let reconnect = 0,
-    stall = 0,
-    startupUntil = 0,
-    timeout = 15000
-  // 断网后直播列表可能滑出服务端窗口，HLS 销毁媒体源后须从直播边缘重取清单。
-  let openLive: (() => void) | undefined
-  let retryManifest: (() => void) | undefined
-  function resumeLive() {
-    if (!live || !playing || !reconnect || !openLive) return
-    clearTimeout(reconnect)
-    reconnect = 0
-    openLive()
-  }
-  window.addEventListener('online', resumeLive)
-  function retryStream() {
-    if (live && playing && openLive && cap > 0) {
-      if (reconnect) return true
-      clearTimeout(stall)
-      engine.waiting = true
-      engine.record('retry')
-      engine.attempt = ++retry
-      reconnect = window.setTimeout(resumeLive, Math.min(8000, 800 * 2 ** Math.min(4, retry - 1)))
-      return true
-    }
-    if (!network || !playing || retry >= cap || reconnect) return false
-    const token = session
-    engine.record('retry')
-    engine.attempt = ++retry
-    if (!queuedSeek) desired = live ? 0 : media.currentTime || desired
-    clearTimeout(stall)
-    reconnect = window.setTimeout(() => {
-      reconnect = 0
-      if (token !== session || !playing) return
-      const loader = streamInfo(media)
-      // load() 会分离媒体源并使对象网址失效。
-      if (loader) {
-        loader.stopLoad()
-        loader.startLoad(live ? -1 : desired)
-      } else {
-        media.load()
-        seekBuffer.bind(session, media)
-      }
-      monitor(true)
-      void play()
-    }, retry * 600)
-    return true
-  }
-  function monitor(startup = false) {
-    // 大块 ID3 数据可能超过一个空闲周期。限制延期，防止服务端持续发送无法解码的零星数据。
-    if (startup) startupUntil = performance.now() + Math.min(timeout * 4, 120000)
-    clearTimeout(stall)
-    if (network && playing && !reconnect)
-      stall = window.setTimeout(() => {
-        if (playing && media.readyState < 3 && !media.ended && !retryStream())
-          report('failed', '媒体缓冲超时')
-      }, started ? timeout : Math.min(timeout, Math.max(0, startupUntil - performance.now())))
-  }
+  let expectedDuration = 0, excerpt = false, live = false, network = false
+  const recovery = streamRecovery({
+    current: () => media,
+    started: () => started,
+    waitingOutput: () => waitingOutput,
+    rememberPosition() {
+      if (!queuedSeek) desired = live ? 0 : media.currentTime || desired
+    },
+    position: () => desired,
+    play: () => void play(),
+    fail: message => report('failed', message)
+  }, engine)
+  const { monitor, retryStream } = recovery
   const system = systemMedia(api,()=>media)
   let practice:State['tools']
   let clockFloor = 0
@@ -223,96 +112,19 @@ export function attachAudio(notify: (c: Clock) => void) {
     if(media.paused)void play()
     return true
   }
-  let advance:
-    | {
-        key: string
-        id: string
-        mode: string
-        seconds: number
-        covers: [string | undefined, string | undefined]
-        smart?: import('../../../core/autoMix').MixDecision
-        fadeOffset: number
-        analysisPreload: boolean
-        remote: boolean
-        duration: number
-        hls: boolean
-        settings: State['prefs']
-      }
-    | undefined
-  function planNext() {
-    const plan = advance
-    if (!plan || !playing || waitingOutput || media.paused || !Number.isFinite(media.duration)) return
-    const left = (media.duration - media.currentTime) / media.playbackRate
-    if (practice?.sleepId && blocksTransition(practice, left)) {
-      handoff.stopOverlap()
-      handoff.clearPrepared()
-      return
-    }
-    const lead =
-      plan.mode === 'automix'
-        ? Math.max(plan.seconds + plan.fadeOffset, plan.smart ? media.duration - plan.smart.exit : 0)
-        : plan.mode === 'crossfade'
-          ? plan.seconds + plan.fadeOffset
-          : 0
-    if (
-      plan.remote &&
-      (media.readyState < 3 ||
-        left >
-          Math.max(
-            plan.settings.preloadSeconds,
-            plan.analysisPreload ? Math.max(80, lead + 8) : lead + 5
-          ))
-    )
-      return
-    if (liveStream(media) || media.seeking) return
-    // 远程跳转后先为当前解码器留出短缓冲，再分配带宽，确保下一台仍有时间准备。
-    if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
-    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote, plan.duration)
-    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers, plan.fadeOffset)
-  }
+  const preload = nextTrackPreload(handoff, () => media, () => engine.buffered)
   let firLag = 0
   let nativeOutput = false
   const graphDelay = () => firLag + engine.lookahead
   const detachTiming = attachOutputTiming(ctx, graphDelay, () => nativeOutput)
-  let advanceTimer = 0
-  function scheduleBoundary() {
-    clearTimeout(advanceTimer)
-    const remaining = (media.duration - media.currentTime) / media.playbackRate
-    if (!advance || !playing || media.paused || !Number.isFinite(remaining)) return
-    planNext()
-    const boundary = advance.smart
-      ? media.duration - advance.smart.exit
-      : ['automix', 'crossfade'].includes(advance.mode)
-        ? advance.seconds + advance.fadeOffset
-        : 0
-    if ((remaining < 0.15 || (remaining > boundary && remaining - boundary < 0.15)) && remaining > 0)
-      advanceTimer = window.setTimeout(scheduleBoundary, 6)
-  }
   function tick() {
     if (!id || excerpt || media.readyState < 1 || queuedSeek) return
     if(wrapLoop())return
     system.clock()
-    updateTimerGain()
+    graph.tick(media, playing, practice, isVideo)
     engine.buffered = seekBuffer.sample(media)
-    if (advance) scheduleBoundary()
-    if (fadeDuration > 0 && Number.isFinite(media.duration))
-      fade.gain.setTargetAtTime(
-        Math.min(
-          1,
-          media.currentTime / fadeDuration,
-          Math.max(0, media.duration - media.currentTime) / fadeDuration
-        ),
-        ctx.currentTime,
-        0.015
-      )
-    if ((media.paused && performance.now() - last > 330) || media.seeking) samples.fill(0)
-    else analysis.getByteFrequencyData(samples)
-    const bins = new Array<number>(samples.length)
-    let peak = 0
-    for (let i = 0; i < samples.length; i++) {
-      bins[i] = samples[i]
-      if (samples[i] > samples[peak]) peak = i
-    }
+    if (preload.current) preload.scheduleBoundary()
+    const { bins, peak } = graph.sample((media.paused && performance.now() - last > 330) || media.seeking)
     const c = {
       session,
       time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : graphDelay() * media.playbackRate)),
@@ -320,7 +132,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       live: live || liveStream(media),
       buffering: engine.waiting || media.readyState < 2,
       bins,
-      peak: Math.round((peak * ctx.sampleRate) / 1024)
+      peak
     }
     notify(c)
     api.clock(c)
@@ -342,7 +154,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (!isPlaybackExcerpt(expectedDuration, media.duration)) return false
     if (playing && !excerpt) {
       excerpt = true
-      clearTimeout(stall)
+      recovery.stopMonitor()
       media.pause()
       report('failed', '来源未提供完整音频')
     }
@@ -367,15 +179,27 @@ export function attachAudio(notify: (c: Clock) => void) {
   let pictureCheck = 0
   function resumeDetached() {
     if (!playing || waitingOutput || !media.paused || media.readyState < 3 || media.error || media.ended || !id) return
-    if (isVideo && pictureSession === session) {
-      if (pictureRetry === outputEpoch || media.seeking || stopping) return
+    if (isVideo && pictureSession?.session === session) {
+      if (pictureRetry === outputEpoch || media.seeking || graph.stopping) return
       pictureRetry = outputEpoch
     } else if (media.isConnected || started && !isVideo) return
     void play()
   }
+  function unbindPlayback() {
+    media.onprogress =
+      media.onwaiting =
+      media.onplaying =
+      media.oncanplay =
+      media.onpause =
+      media.onended =
+      media.onseeked =
+      media.onloadedmetadata =
+      media.onerror =
+        null
+  }
   function bindPlayback() {
     media.onprogress = () => {
-      if (network && playing && !started && !reconnect && !media.error && media.readyState < 3)
+      if (network && playing && !started && !recovery.reconnecting && !media.error && media.readyState < 3)
         monitor()
     }
     media.onwaiting = () => {
@@ -385,12 +209,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     media.onplaying = () => {
       if (rejectExcerpt()) return
-      if (live && playing) {
-        clearTimeout(reconnect)
-        reconnect = retry = engine.attempt = 0
-      }
-      engine.waiting = false
-      clearTimeout(stall)
+      recovery.onPlaying()
       if (playing && !started) {
         started = true
         report('started')
@@ -407,8 +226,8 @@ export function attachAudio(notify: (c: Clock) => void) {
         if (live && retryStream()) return
         if(wrapLoop())return
         if(practice?.stopAt!=null){tick();return}
-        if (advance) engine.lastTransition = handoff.reason()
-        report('ended', advance ? handoff.finish() : undefined)
+        if (preload.current) engine.lastTransition = handoff.reason()
+        report('ended', preload.current ? handoff.finish() : undefined)
       }
     }
     media.onseeked = () => {
@@ -428,7 +247,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   async function handleMediaError() {
     if (!playing || !id || !media.error || pcm.busy()) return
     if (live && retryStream()) return
-    if (network && !pcm.reading() && media.error.code === 2 && (reconnect || retryStream())) return
+    if (network && !pcm.reading() && media.error.code === 2 && (recovery.reconnecting || retryStream())) return
     if (allowConversion && /^[a-f0-9]{64}$/.test(id)) {
       const token = session
       const element = media
@@ -447,13 +266,12 @@ export function attachAudio(notify: (c: Clock) => void) {
     report('failed', '无法播放，请检查文件或音源可用性')
   }
   bindPlayback()
-  let committed: string | undefined,
-    stopping = false
+  let committed: string | undefined
   let outputEpoch = 0
   const stopRenderWatch = watchRenderClock(
     ctx,
     () =>
-      playing && id && !waitingOutput && !stopping && !media.ended && !media.error
+      playing && id && !waitingOutput && !graph.stopping && !media.ended && !media.error
         ? { session, route: output.version, media, started, epoch: outputEpoch }
         : null,
     () => void play(),
@@ -471,14 +289,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     allowConversion = p.transcodeFallback
     const changed = token !== session || committed !== s.handoff
     const track = active(s)
-    const local =
-      changed && token === session + 1 && s.playing && !s.deferred && !s.error &&
-      !s.handoff && !s.actualSource && s.transitionFrom == null && s.time === 0 &&
-      p.output === 'browser' && p.transition === 'normal' && p.preload &&
-      advance?.mode === 'normal' && !advance.remote && !advance.hls &&
-      track && !track.source && !track.video && !track.missing
-        ? handoff.takeLocal(s.current, track.id)
-        : undefined
+    const advance = preload.current
+    const local = preload.takeLocal(s, track, session, changed)
     const promoted =
       changed && s.playing && s.transitionFrom === session
         ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds, advance?.covers)
@@ -516,84 +328,19 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (isVideo && playing) {
         const epoch = outputEpoch
         pictureCheck = window.setTimeout(() => {
-          if (pictureSession === token && outputEpoch === epoch) resumeDetached()
+          if (pictureSession?.session === token && outputEpoch === epoch) resumeDetached()
         }, 400)
       }
     }
     network = !!track?.source
-    cap = p.connectionRetries
-    timeout = p.mediaTimeout * 1000
     live = isXmLive(track)
     expectedDuration = network && !isVideo && !live ? s.actualRecording?.duration || track.duration : 0
     if (changed || start) excerpt = false
-    const mixing = !live && p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
-    const queued = s.next && s.tracks[s.next]
-    const repeat = isSingleRepeat(s) && s.next === track?.id
-    // 媒体请求使用队列编号。时序和传输检查使用实际播放版本，包括恢复或升级后的来源。
-    const upcoming = (repeat && s.actualRecording) || queued
-    // 手动切歌可复用本地预载，在线资源仍须等待尾段且仅在结束事件时切换。
-    const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
-      s.next !== track?.id && !!track && !track.video &&
-      practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
-    advance =
-      !live && !isXmLive(upcoming || undefined) && (mixing || warm) &&
-      !s.stopping &&
-      s.playing &&
-      s.nextKey &&
-      queued &&
-      upcoming &&
-      !upcoming.video &&
-      !upcoming.missing &&
-      !s.error &&
-      (repeat || !(s.next === track.id && (s.actualSource || s.handoff)))
-        ? {
-            key: s.nextKey,
-            id: queued.id,
-            covers: [track.cover, upcoming.cover],
-            mode: p.transition,
-            smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
-            fadeOffset: repeat ? repeatFadeOffset(s) : 0,
-            // 分阶段切换时新录音尚未接管混音观察器。跳转后可能仅有备用台的完整响应可供分析，
-            // 须保留正常的 AutoMix 提前量。
-            analysisPreload: p.transition === 'automix' ||
-              (repeat && p.transition === 'crossfade' && !!s.handoff && !s.repeatFade &&
-                p.speed === 1 && !upcoming.restricted && !upcoming.noDownload && !s.lxPlayback?.used),
-            seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
-            remote: !!upcoming.source,
-            duration: (repeat && s.duration) || upcoming.duration,
-            hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
-            settings: p
-          }
-        : undefined
-    handoff.neural(advance?.smart && s.time < advance.smart.exit ? s.autoMix : undefined, p)
-    // 队列编辑可能在远程预载前替换候选，即使正在跳转也立即释放过期解码器。
-    if (handoff.blending() && (p.transition !== 'automix' || p.speed !== 1 || fx.tape || !mixing || s.stopping))
-      handoff.stopOverlap()
-    if (s.tools?.sleepId && !s.nextKey) handoff.stopOverlap()
-    // 暂停时丢弃未载完的在线播放台，可能导致 Chromium 分段续传，使 AutoMix 缺少完整输入。
-    if (advance) handoff.retain(advance.key, advance.id, p.autoSwitch)
-    else if (
-      !changed && !playing && mixing && p.transition === 'automix' && !s.stopping &&
-      s.autoMix?.session === token && s.autoMix.key === s.nextKey &&
-      s.autoMix.status !== 'unsupported' && queued && upcoming && upcoming.source && !handoff.blending()
-    ) handoff.retain(s.autoMix.key, queued.id, p.autoSwitch)
-    else handoff.clearPrepared()
-    if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
-    fadeDuration = track?.video || mixing ? 0 : p.fade / 1000
-    if (!fadeDuration) fade.gain.cancelScheduledValues(ctx.currentTime)
-    if ((changed && (!next || local)) || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
-    if (changed || !playing) {
-      clearTimeout(stall)
-      clearTimeout(reconnect)
-      reconnect = 0
-      engine.waiting = false
-    }
-    if (changed) {
-      retryManifest = undefined
-      openLive = undefined
-      engine.attempt = retry = 0
-    }
-    dsp.configure(p, track, changed && (!next || !!local),practice?.notes, !!playing && !s.stopping)
+    const mixing = preload.update(s, track, { live, changed, next: !!next, tape: fx.tape, waitingOutput })
+    const resetEffects = changed && (!next || !!local)
+    graph.setFade(isVideo || mixing ? 0 : p.fade / 1000, resetEffects, s.time)
+    recovery.update(s, changed, network, live)
+    dsp.configure(p, track, resetEffects, practice?.notes, playing && !s.stopping)
     localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
     if (changed) {
       if (!next) endStream(media)
@@ -601,22 +348,13 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (next) {
         // 交接先公布未补偿延迟的媒体时间。效果链追赶期间不能上报更早的时间。
         clockFloor = promoted ? s.time : Math.max(media.currentTime, s.time)
-        media.onprogress =
-          media.onwaiting =
-          media.onplaying =
-          media.oncanplay =
-          media.onpause =
-          media.onended =
-          media.onseeked =
-          media.onloadedmetadata =
-          media.onerror =
-            null
+        unbindPlayback()
         media = next
         bindPlayback()
       } else media.pause()
       session = token
       queuedSeek = false
-      id = s.deferred ? '' : active(s)?.id || ''
+      id = s.deferred ? '' : track?.id || ''
       started = false
       pcm.reset()
       desired = live ? 0 : s.time
@@ -627,32 +365,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         engine.waiting = false
         tick()
       } else if (id && hls) {
-        media.removeAttribute('src')
-        media.load()
-        const attach = () => {
-          if (token !== session) return
-          if (live) monitor(true)
-          void attachStream(
-            media,
-            id,
-            () => session === token && playing && !waitingOutput,
-            () => {
-              if (session !== token) return
-              // 暂停时清单失败会分离媒体源，等明确播放时再连接，空闲时不重试或跳歌。
-              if (!playing) {
-                if (!live) retryManifest = attach
-                return
-              }
-              if (!live || !retryStream()) report('failed', 'HLS 播放失败')
-            },
-            p,
-            String(token)
-          ).then(() => {
-            if (session === token && playing && !reconnect) void play()
-          })
-        }
-        if (live) openLive = attach
-        attach()
+        recovery.open(id, p)
       } else if (id) {
         media.src = 'light://media/' + id + '?session=' + session
         media.load()
@@ -662,91 +375,19 @@ export function attachAudio(notify: (c: Clock) => void) {
       }
       seekBuffer.bind(session, id ? media : undefined)
     }
-    const reopen = !changed && start && retryManifest
-    if (reopen) {
-      retryManifest = undefined
-      reopen()
-    }
-    if (live && !changed) {
-      const loader = streamInfo(media)
-      if (!playing) loader?.stopLoad()
-      else if (start && (!loader || media.error || media.ended)) openLive?.()
-      else if (start && loader) {
-        loader.startLoad(-1)
-        const edge = loader.liveSyncPosition
-        if (edge != null && Number.isFinite(edge)) media.currentTime = edge
-      }
-    }
+    const reopen = !changed && recovery.resume(start)
     const target = native ? 'native' : s.deviceMissing || s.outputFallback ? '' : p.device
     output.select(target, (changed && !next) || start || !playing)
-    // 暂停渐变独立于曲目淡化和无缝换源。
-    const smooth =
-      p.smoothPause &&
-      !s.tools?.sleepResult &&
-      !s.deviceMissing &&
-      !s.outputFallback &&
-      !track?.video &&
-      target !== 'native' &&
-      !changed &&
-      !s.error
-    if (changed || start || (!smooth && !s.stopping)) {
-      clearTimeout(pauseTimer)
-      pauseTimer = 0
-      pauseGain.gain.cancelScheduledValues(ctx.currentTime)
-      if (smooth && start) {
-        pauseGain.gain.setValueAtTime(media.paused ? 0 : pauseGain.gain.value, ctx.currentTime)
-        pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + p.resumeFadeMs / 1000)
-      } else pauseGain.gain.setValueAtTime(1, ctx.currentTime)
-    }
-    if (s.stopping && !stopping) {
-      pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
-      pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + p.stopFadeMs / 1000)
-    } else if (!s.stopping && stopping) {
-      pauseGain.gain.cancelScheduledValues(ctx.currentTime)
-      pauseGain.gain.setValueAtTime(1, ctx.currentTime)
-    }
-    stopping = !!s.stopping
-    if (!playing) {
-      if (wasPlaying && smooth && !media.paused && !media.ended) {
-        pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
-        pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + p.pauseFadeMs / 1000)
-        pauseTimer = window.setTimeout(finishPause, p.pauseFadeMs + 10)
-      } else if (!pauseTimer) media.pause()
-    } else if (!next && (start || changed)) {
-      if (!changed && !reopen && media.error && network && !live) {
-        // Chromium 可能复用暂停时失败的响应。重试保留会话与进度，换用新的资源地址。
-        if (media.src.startsWith('light://media/')) {
-          const address = new URL(media.src)
-          address.searchParams.set('resume', String(outputEpoch))
-          media.src = address.href
-        }
-        media.load()
-        seekBuffer.bind(session, media)
-      }
-      monitor(true)
-    }
+    graph.updatePause(s, { changed, start, wasPlaying, native, video: isVideo })
+    if (playing && !next && (start || changed)) recovery.prepareStart(!changed && !reopen, outputEpoch)
     media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
     if (!handoff.blending()) media.playbackRate = media.defaultPlaybackRate
-    updateTimerGain()
+    graph.updateTimerGain(media, playing, practice, isVideo)
     firLag = fx.fir ? fx.firLatency / ctx.sampleRate : 0
     if (!handoff.blending()) media.preservesPitch = !fx.tape
-    amp.gain.setTargetAtTime(
-      p.mute ? 0 : active(s)?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
-      ctx.currentTime,
-      0.018
-    )
-    eq.forEach((b, i) => b.gain.setTargetAtTime(fx.parametric ? 0 : fx.eq[i], ctx.currentTime, 0.015))
-    // 即使采样率为 96 或 192 kHz，两个端点也完全旁路。
-    glide(ctx, high.frequency, fx.high <= 20 ? 0 : fx.high)
-    glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
-    balance(fx)
+    graph.updateFilters(p, fx, isVideo)
     if (playing && !reopen && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
-    // 立即读取下一份本地文件，无需等待开始播放事件或 40 毫秒时钟，网络与设备交接各按原时序执行。
-    if (
-      changed && advance?.mode === 'normal' && p.output === 'browser' &&
-      !network && !hls && !advance.remote && !advance.hls && !waitingOutput &&
-      !s.handoff && !s.actualSource
-    ) handoff.prepare(advance.key, advance.id, false, p, false)
+    preload.primeLocal(s, changed, hls)
   }
   const probeOff = api.onProbe(({ id, track }) => {
     if (!track) {
@@ -754,8 +395,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       return
     }
     void available(track, id)
-      .then((ok) => api.probed(id, ok))
-      .catch(() => api.probed(id, false))
+      .catch(() => false)
+      .then((ok) => { if (!disposed) api.probed(id, ok) })
   })
   const off = api.onState(apply)
   const offClock = api.onClock((c) => {
@@ -764,13 +405,13 @@ export function attachAudio(notify: (c: Clock) => void) {
     notify(c)
   })
   void api.initial().then((x) => {
-    if (session < 0) apply(x)
+    if (!disposed && session < 0) apply(x)
   })
   const stop = api.onSeek((c) => {
     if (c.session === session) {
       outputEpoch++
       handoff.stopOverlap()
-      if (pauseTimer) finishPause()
+      graph.finishPendingPause()
       dsp.flush()
       clockFloor = 0
       mixer.reset()
@@ -791,28 +432,30 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
   })
   return () => {
-    window.removeEventListener('online', resumeLive)
+    if (disposed) return
+    disposed = true
+    playing = false
+    session = -1
+    unbindPlayback()
+    recovery.close()
     seekBuffer.bind(-1)
     endStream(media)
     off()
     offClock()
     output.dispose()
-    clearTimeout(stall)
-    clearTimeout(reconnect)
     probeOff()
     mixer.close()
     handoff.close()
     cancelProbe()
     system.dispose()
     stop()
-    clearTimeout(pauseTimer)
-    clearTimeout(advanceTimer)
+    preload.close()
     clearTimeout(pictureCheck)
     clearInterval(timer)
     detachTiming()
     pcm.reset()
     stopRenderWatch()
-    dsp.close()
+    graph.close()
     releaseSpectrum()
     void ctx.close()
   }

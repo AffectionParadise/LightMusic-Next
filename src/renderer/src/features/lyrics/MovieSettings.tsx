@@ -1,3 +1,4 @@
+import { useMovieCodecs } from './useMovieCodecs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lineEnd } from '../../../../core/lyrics'
 import { active, type State } from '../../../../shared/model'
@@ -14,6 +15,7 @@ import { Slider } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { setExporting } from './useSampling'
 import { exportFrames, framePainter, type CaptionPosition } from './movieFrames'
+import { movieSession, type MovieTask } from './movieSession'
 import './movie.css'
 
 const timecode = (seconds: number) => {
@@ -31,48 +33,34 @@ const timecode = (seconds: number) => {
       : '')
   )
 }
-async function detectEncoder() {
-  const ctx = document.createElement('canvas').getContext('2d', { alpha: true, willReadFrequently: true })
-  if (!ctx) return false
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'
-  ctx.fillRect(1, 0, 1, 1)
-  const rgba = ctx.getImageData(0, 0, 2, 1).data
-  if (rgba[3] !== 0 || rgba[7] < 126 || rgba[7] > 129) return false
-  return (await window.light.lyricMovie({ type: 'probe', token: crypto.randomUUID() })) === 'ok'
-}
 function accent(el: HTMLCanvasElement) {
   return getComputedStyle(el).getPropertyValue('--accent').trim()
 }
 
 type Choice = 'whole' | 'remaining' | 'clip'
-type Task = { done: number; stage: 'start' | 'render' | 'finish' | 'cancel' }
 export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: number }) {
   const tr = (zh: string, english: string) => (en ? english : zh)
-  const [supported, setSupported] = useState<boolean>()
+  const { supported, proRes, vp9, region, checkAgain } = useMovieCodecs()
   const [available, setAvailable] = useState<MovieStatus>()
   const [mode, select] = useState<Choice>('whole')
   const [audio, sound] = useState<MovieAudio>('none')
   const [codec, encode] = useState<MovieCodec>('qtrle')
-  const [proRes, setProRes] = useState<boolean>()
-  const [vp9, setVp9] = useState<boolean>()
-  const [check, retry] = useState(0)
-  const region = useRef<HTMLDivElement>(null)
   const [fps, rate] = useState(24)
   const [size, resize] = useState(720)
   const [portrait, rotate] = useState(false)
   const [placement, place] = useState<CaptionPosition>('lower')
   const [startValue, choose] = useState(0)
   const [length, change] = useState(10)
-  const [task, update] = useState<Task>()
-  const exporting = !!task
+  const [task, update] = useState<MovieTask>()
+  const busy = !!task
   useEffect(() => {
-    setExporting(exporting)
+    setExporting(busy)
     return () => setExporting(false)
-  },[exporting])
+  }, [busy])
   const [status, report] = useState<MovieStatus>()
   const [preview, play] = useState(false)
   const ref = useRef<HTMLCanvasElement>(null)
-  const pending = useRef<string | undefined>(undefined)
+  const controller = useRef<ReturnType<typeof movieSession> | undefined>(undefined)
   const track = active(s)
   const offset = s.prefs.offset
   const first = useMemo(
@@ -92,8 +80,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   const end = start + span
   const width = portrait ? size : (size * 16) / 9,
     height = portrait ? (size * 16) / 9 : size
-  const busy = !!task
-  const progress = task ? task.done / frames : 0
+  const progress = task && frames ? task.done / frames : 0
   const anchor = useMemo(() => {
     if (!timed || !frames) return
     const index = s.lines.findIndex(
@@ -110,34 +97,11 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
   }, [timed, s.lines, offset, start, end, duration, frames])
   useEffect(() => {
     let mounted = true
-    const observer = new IntersectionObserver(entries => {
-      if (!mounted || !entries.some(item => item.isIntersecting)) return
-      observer.disconnect()
-      void window.light.lyricMovie({ type: 'probeProRes', token: crypto.randomUUID() })
-        .then(result => { if (mounted) setProRes(result === 'ok') })
-        .catch(() => { if (mounted) setProRes(false) })
-        .then(async () => {
-          if (!mounted) return
-          const result = await window.light.lyricMovie({ type: 'probeVp9', token: crypto.randomUUID() })
-          if (mounted) setVp9(result === 'ok')
-        })
-        .catch(() => { if (mounted) setVp9(false) })
-    })
-    if (region.current) observer.observe(region.current)
-    return () => {
-      mounted = false
-      observer.disconnect()
-    }
-  }, [check])
-  useEffect(() => {
-    let mounted = true
-    void detectEncoder()
-      .then((ok) => {
-        if (mounted) setSupported(ok)
-      })
-      .catch(() => {
-        if (mounted) setSupported(false)
-      })
+    const session = movieSession(s.session, window.light.lyricMovie, update, report)
+    controller.current = session
+    setAvailable(undefined)
+    update(undefined)
+    sound('none')
     void window.light
       .lyricMovie({ type: 'audio', session: s.session, token: crypto.randomUUID() })
       .then((v) => {
@@ -148,15 +112,14 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
       })
     return () => {
       mounted = false
-      const token = pending.current
-      pending.current = undefined
-      if (token) void window.light.lyricMovie({ type: 'cancel', token }).catch(() => undefined)
+      controller.current = undefined
+      session.close()
     }
   }, [s.session])
   useEffect(() => {
     report(undefined)
     play(false)
-  }, [mode, start, length, fps, width, audio, placement])
+  }, [s.session, mode, start, length, fps, width, audio, placement])
   const latest = useRef(s)
   latest.current = s
   useEffect(() => {
@@ -199,69 +162,15 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
     s.prefs.simulateLyrics,
     s.session
   ])
-  function cancel() {
-    const token = pending.current
-    if (!token) return
-    update((old) => old && { ...old, stage: 'cancel' })
-    void window.light
-      .lyricMovie({ type: 'cancel', token })
-      .catch(() => undefined)
-      .finally(() => {
-        if (token === pending.current) {
-          pending.current = undefined
-          update(undefined)
-          report('cancel')
-        }
-      })
-  }
-  async function save() {
-    if (pending.current || !ref.current || anchor === undefined || !frames || span > movieSeconds) return
-    const token = (pending.current = crypto.randomUUID())
+  function save() {
+    if (!ref.current || anchor === undefined || !frames || span > movieSeconds) return
     const color = accent(ref.current)
     const format = { width, height, fps, frames }
-    report(undefined)
     play(false)
-    update({ stage: 'start', done: 0 })
-    const call = window.light.lyricMovie
-    try {
-      const ready = await call({ token, type: 'start', session: s.session, format, audio, start, codec })
-      if (pending.current !== token) return
-      if (ready !== 'ok') {
-        report(ready)
-        return
-      }
-      const render = exportFrames(format, s, color, placement, start, duration)
-      let last = -Infinity
-      for (let index = 0; index < frames;) {
-        if (pending.current !== token) return
-        const sample = render(index)
-        const result = await call({ token, type: 'append', index, ...sample })
-        if (pending.current !== token) return
-        if (result !== 'ok') {
-          await call({ token, type: 'cancel' }).catch(() => undefined)
-          if (pending.current === token) report(result)
-          return
-        }
-        index += sample.repeat
-        if (performance.now() - last > 90) {
-          update({ stage: 'render', done: index })
-          last = performance.now()
-        }
-      }
-      update({ stage: 'finish', done: frames })
-      const finished = await call({ token, type: 'finish' })
-      if (pending.current === token) report(finished)
-    } catch {
-      if (pending.current === token) {
-        await call({ token, type: 'cancel' }).catch(() => undefined)
-        if (pending.current === token) report('error')
-      }
-    } finally {
-      if (pending.current === token) {
-        pending.current = undefined
-        update(undefined)
-      }
-    }
+    return controller.current?.save(
+      { format, audio, start, codec },
+      () => exportFrames(format, s, color, placement, start, duration)
+    )
   }
   const feedback: Partial<Record<MovieStatus, string>> = {
     ok: tr('已保存', 'Saved'),
@@ -383,11 +292,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
                   : [!proRes && 'ProRes', !vp9 && 'VP9'].filter(Boolean).join(' / ') +
                     tr(' 未通过透明度检测。', ' failed the alpha check.')}
               </p>
-              <Reveal>{proRes !== undefined && vp9 !== undefined && <button type="button" className="pill" onClick={() => {
-                if (!proRes) setProRes(undefined)
-                if (!vp9) setVp9(undefined)
-                retry(i => i + 1)
-              }}>{tr('重新检测', 'Check again')}</button>}</Reveal>
+              <Reveal>{proRes !== undefined && vp9 !== undefined && <button type="button" className="pill" onClick={checkAgain}>{tr('重新检测', 'Check again')}</button>}</Reveal>
             </div>}</Reveal>
             <SegmentSetting
               title={tr('导出范围', 'Range')}
@@ -525,7 +430,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
               <button
                 className="pill"
                 disabled={(task.stage === 'finish' && codec === 'qtrle') || task.stage === 'cancel'}
-                onClick={cancel}
+                onClick={() => void controller.current?.cancel()}
               >
                 {tr('取消导出', 'Cancel export')}
               </button>

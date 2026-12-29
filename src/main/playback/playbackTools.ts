@@ -1,3 +1,5 @@
+import { PlaybackOffline } from './playbackOffline'
+import { PlaybackCaptions } from './playbackCaptions'
 import { trackChanged } from '../../core/queueTransfer'
 import { privateMode } from '../../shared/playHistory'
 import { PlaybackSleep } from './playbackSleep'
@@ -5,13 +7,8 @@ import { isXmLive } from '../../shared/ximalaya'
 import { ask } from '../decision'
 import { albumMembers } from '../../shared/albumAnalysis'
 import { randomUUID } from 'node:crypto'
-import { renderScript } from '../../services/lyrics/ass'
-import { SpeechModels } from '../../services/lyrics/speechModels'
-import { capabilities, recognize, speechJob, offline } from '../../services/library/offlineTools'
-import { asLyrics } from '../../services/lyrics/extraText'
-import { writeFile } from 'node:fs/promises'
-import { timedExport } from '../../core/timedExport'
-import { dialog, shell, type BrowserWindow } from 'electron'
+import type { asLyrics } from '../../services/lyrics/extraText'
+import { dialog, type BrowserWindow } from 'electron'
 import { active, type State, type Local } from '../../shared/model'
 import {
   chapterBoundary,
@@ -19,49 +16,33 @@ import {
   markSelector,
   resumePosition,
   type ToolCommand,
-  type CaptionCorrection,
-  type SubtitleRow
+  type CaptionCorrection
 } from '../../shared/playbackTools'
-import { matchingCaptions, captionFile, charsets } from '../../services/lyrics/captionFile'
-import { available, type CaptionTrack } from '../../services/lyrics/captionEngine'
-import { bitmapFormats, containers, subtitleExtensions } from '../../shared/lyricFiles'
+import { charsets } from '../../services/lyrics/captionFile'
 import { readChapterFile } from '../../services/media/chapters'
-import { extname, basename } from 'node:path'
 
 export class PlaybackTools {
-  private models: SpeechModels
+  private readonly offline: PlaybackOffline
   private current?: Local
-  private request?: AbortController
-  private job?: AbortController
-  private serial = 0
-  private changes: { track: CaptionTrack; before: SubtitleRow; after: SubtitleRow }[] = []
-  private tracks: CaptionTrack[] = []
+  private readonly captions: PlaybackCaptions
   private savedAt = 0
   readonly sleep: PlaybackSleep
   constructor(
     private state: () => State,
     private refresh: () => void,
     private persist: () => void,
-    private display: (data: ReturnType<typeof asLyrics>) => void,
+    display: (data: ReturnType<typeof asLyrics>) => void,
     private library: () => Record<string, Local>,
     profile: string,
     quit: () => void
   ) {
+    this.captions = new PlaybackCaptions(state, refresh)
     this.sleep = new PlaybackSleep(state, refresh, quit)
-    this.models = new SpeechModels(profile)
-  }
-  private offlineState(name?: string) {
-    const models = this.models.list()
-    const speech = !!(
-      offline.speech &&
-      offline.ffmpeg &&
-      (name ? models.some((m) => m.name === name && m.installed) : offline.model)
-    )
-    return { ...capabilities(), speech, models, mode: offline.speakers }
+    this.offline = new PlaybackOffline(profile, state, refresh, display, this.captions)
   }
   close() {
-    this.job?.abort()
-    this.request?.abort()
+    this.offline.cancel()
+    this.captions.cancel()
     this.sleep.clock.cancel()
     this.remember()
   }
@@ -97,13 +78,10 @@ export class PlaybackTools {
     if (s.tools && s.tools.key === key && t && t.id === this.current?.id) return time
     this.remember()
     s.privateTrack = privateMode(s)
-    this.job?.abort()
+    this.offline.cancel()
     this.current = t
-    this.request?.abort()
-    this.tracks = []
-    this.changes = []
+    const revision = this.captions.reset()
     this.savedAt = 0
-    const revision = ++this.serial
     if (!t) {
       this.sleep.clock.cancel()
       s.tools = undefined
@@ -112,137 +90,23 @@ export class PlaybackTools {
     const notes = t.playbackNotes && Array.isArray(t.playbackNotes.marks) ? t.playbackNotes : { marks: [] }
     t.playbackNotes = notes
     const tools = (s.tools = freshTools(key, notes, t.chapters))
-    tools.offline = this.offlineState(t.playbackNotes?.speechModel)
+    tools.offline = this.offline.status(t.playbackNotes?.speechModel)
     tools.live = isXmLive(t)
     this.sleep.attach()
     tools.revision = revision
-    if (t.video && t.path) {
-      const task = (this.request = new AbortController())
-      void matchingCaptions(t.path, task.signal)
-        .then((tracks) => {
-          if (task.signal.aborted || tools !== s.tools || !tracks.length) return
-          this.install(tracks, false)
-          this.refresh()
-        })
-        .catch(() => {})
-    }
+    this.captions.start(t, tools)
     return !privateMode(s) && !time && s.prefs.rememberLongMedia && t.duration >= 600
       ? resumePosition(notes.position, t.duration)
       : time
   }
-  private install(tracks: CaptionTrack[], secondary: boolean) {
-    const tools = this.state().tools!
-    if (!tracks.length) return
-    const old = secondary ? this.tracks : []
-    if (!secondary) this.changes = []
-    if (old.length >= 16) {
-      const remove = tools.primary === 15 ? 14 : 15
-      old.splice(remove, 1)
-      if (tools.primary > remove) tools.primary--
-    }
-    this.changes = this.changes.filter((c) => old.includes(c.track))
-    tools.undoCount = this.changes.length
-    const index = old.length
-    this.tracks = [...old, ...tracks].slice(0, 16)
-    tools.captionLabels = this.tracks.map((t) => t.label)
-    tools.scriptFormats = this.tracks.map((t) =>
-      t.ass ? (t.ass.source.some((line) => /^\[V4 Styles\]/i.test(line)) ? 'ssa' : 'ass') : ''
-    )
-    if (secondary && tools.primary >= 0) tools.secondary = index
-    else {
-      tools.primary = 0
-      tools.secondary = -1
-    }
-    tools.issue = ''
-    tools.revision = ++this.serial
-  }
   get(revision: number) {
-    const tools = this.state().tools
-    if (!tools || tools.revision !== revision) return []
-    return [tools.primary, tools.secondary].map((i) => {
-      const track = this.tracks[i]
-      if (!track?.ass || !track.cues.length) return track?.cues || []
-      const rows: SubtitleRow[] = track.cues.slice()
-      rows[0] = { ...rows[0], assScript: renderScript(track.ass, rows) }
-      return rows
-    })
+    return this.captions.get(revision)
   }
-  async load(win: BrowserWindow, id: string, mode?: string) {
-    const s = this.state(),
-      tools = s.tools,
-      t = this.current
-    if (!tools || !t?.video || t.id !== id || active(s)?.id !== id) return ''
-    const embedded = mode === 'embedded'
-    const file = embedded
-      ? t.path
-      : (
-          await dialog.showOpenDialog(win, {
-            properties: ['openFile'],
-            filters: [
-              { name: '字幕与歌词 / Timed text', extensions: subtitleExtensions },
-              { name: '媒体内嵌轨 / Embedded', extensions: containers }
-            ]
-          })
-        ).filePaths[0]
-    if (!file || !file.trim() || tools !== s.tools) return ''
-    this.request?.abort()
-    const task = (this.request = new AbortController())
-    tools.busy = true
-    tools.issue = ''
-    this.refresh()
-    try {
-      const rows = await captionFile(
-        file,
-        tools.notes.fps || 25,
-        tools.notes.encoding || 'auto',
-        task.signal,
-        tools.notes.pjsFrames,
-        tools.notes
-      )
-      if (!rows.length) throw Error()
-      if (!task.signal.aborted && tools === s.tools)
-        this.install(rows, mode === 'secondary' || (embedded && tools.primary !== -1))
-    } catch {
-      if (task.signal.aborted || tools !== s.tools) return ''
-      const en = s.prefs.language === 'en'
-      const advanced = [...bitmapFormats, ...containers].includes(extname(file).slice(1).toLowerCase())
-      tools.issue =
-        advanced && !available()
-          ? en
-            ? 'Caption engine not installed'
-            : '尚未构建扩展字幕引擎'
-          : en
-            ? 'No readable captions. Check the format, encoding and file size.'
-            : '未读到有效字幕，请检查格式、编码、配套文件及大小'
-      return tools.issue
-    } finally {
-      if (!task.signal.aborted && tools === s.tools) {
-        tools.busy = false
-        this.refresh()
-      }
-    }
-    return ''
+  load(win: BrowserWindow, id: string, mode?: string) {
+    return this.captions.load(win, this.current, id, mode)
   }
   correct(c: CaptionCorrection) {
-    const s = this.state(),
-      tools = s.tools
-    if (!tools || tools.revision !== c.revision) return ''
-    const track = this.tracks[c.secondary ? tools.secondary : tools.primary]
-    const before = track?.cues[c.index]
-    if (!before || before.image || !c.text.trim() || c.end <= c.start)
-      return s.prefs.language === 'en' ? 'Invalid cue' : '请检查正文及起止时间'
-    const after = { ...before, start: c.start, end: c.end, text: c.text.trim() }
-    if (after.text !== before.text) delete after.tokens
-    if (after.text !== before.text || after.start !== before.start || after.end !== before.end)
-      delete after.runs
-    this.changes.push({ track, before, after })
-    if (this.changes.length > 100) this.changes.shift()
-    tools.undoCount = this.changes.length
-    track.cues[c.index] = after
-    track.cues.sort((a, b) => a.start - b.start)
-    tools.revision = ++this.serial
-    this.refresh()
-    return ''
+    return this.captions.correct(c)
   }
   albumMeasurement({
     session,
@@ -300,72 +164,6 @@ export class PlaybackTools {
     this.refresh()
     return ''
   }
-  private async process(action: 'ocr' | 'stems' | 'speech', win: BrowserWindow) {
-    const s = this.state(),
-      tools = s.tools,
-      t = this.current
-    if (!t || !tools?.offline?.[action] || tools.processing) return ''
-    const cn = (a: string, b: string) => (s.prefs.language === 'en' ? b : a)
-    if (action !== 'ocr' && (!t.path || t.source)) return ''
-    const image = action === 'ocr' ? this.tracks[tools.primary] : undefined
-    if (action === 'ocr' && !image?.cues.some((c) => c.image))
-      return cn('请先选择位图主字幕', 'Select a bitmap as primary')
-    const output =
-      action === 'stems'
-        ? (await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }))
-            .filePaths[0]
-        : undefined
-    if ((action === 'stems' && !output) || s.tools !== tools || tools.processing) return ''
-    const job = (this.job = new AbortController())
-    const { signal } = job
-    tools.processing = action
-    tools.result = ''
-    this.refresh()
-    try {
-      const result = image
-        ? {
-            cues: await recognize(image.cues, signal, (i, n) => {
-              if (signal.aborted) return
-              tools.processing = 'OCR ' + i + '/' + n
-              this.refresh()
-            }),
-            target: undefined
-          }
-        : await speechJob(t.path!, s.duration, signal, output, {
-            ...offline,
-            model:
-              !output && tools.notes.speechModel
-                ? await this.models.verify(tools.notes.speechModel, signal)
-                : offline.model,
-            speakers: tools.notes.voiceMode ?? offline.speakers
-          })
-      if (s.tools !== tools || signal.aborted) return ''
-      if (result.target) {
-        tools.result = cn('已生成分轨目录 ', 'Created folder ') + basename(result.target)
-      } else if (result.cues?.length) {
-        if (t.video) {
-          if (image && this.tracks[tools.primary] !== image) return ''
-          this.request?.abort()
-          tools.busy = false
-          this.install([{ label: image ? 'OCR' : 'Whisper', cues: result.cues }], tools.primary !== -1)
-        } else this.display(asLyrics(result.cues))
-        tools.result = cn('已加载识别结果，请校对后另存', 'Loaded. Review and export to keep the result.')
-      }
-    } catch {
-      if (!signal.aborted)
-        tools.result = cn(
-          '处理失败，请检查本地工具、模型、文件时长与剩余空间',
-          'Check tools, models, length and free space'
-        )
-    } finally {
-      if (this.job === job) {
-        this.job = undefined
-        tools.processing = ''
-        this.refresh()
-      }
-    }
-    return ''
-  }
   async command(c: ToolCommand, win: BrowserWindow) {
     const s = this.state(),
       tools = s.tools,
@@ -393,43 +191,7 @@ export class PlaybackTools {
         n[c.action] = c.label
         break
       case 'saveTranscript': {
-        const format = c.label
-        const second = c.value === 1
-        const index = second ? tools.secondary : tools.primary
-        const script =
-          t.video && format && format === tools.scriptFormats?.[index] ? this.tracks[index]?.ass : undefined
-        if (!format || (!script && !['srt', 'vtt', 'lrc'].includes(format))) return ''
-        const rows = t.video
-          ? this.tracks[second ? tools.secondary : tools.primary]?.cues || []
-          : s.lines
-              .map((line, i) => ({
-                start: line.time,
-                end:
-                  line.endTime ?? (s.lines[i + 1]?.time > line.time ? s.lines[i + 1].time : line.time + 4),
-                text: [line.text, line.sub, line.roman].filter(Boolean).join('\n')
-              }))
-              .filter((l) => l.start >= 0)
-        const offset = t.video
-          ? s.prefs.subtitleOffset + (n.offset || 0) + (second ? n.secondaryOffset || 0 : 0)
-          : s.prefs.offset
-        const text = script
-          ? renderScript(script, rows)
-          : timedExport(rows, format, offset, t.video ? n.scale : 1)
-        if (!text)
-          return cn('没有可导出的定时文本，位图需先识别文字', 'No timed text. Bitmap tracks require OCR')
-        const { filePath } = await dialog.showSaveDialog(win, {
-          defaultPath: 'captions.' + format,
-          filters: [{ name: format.toUpperCase(), extensions: [format] }]
-        })
-        if (!filePath || s.tools !== tools) return ''
-        if (extname(filePath).toLowerCase() !== '.' + format)
-          return cn('请保留文件扩展名', 'Keep the file extension')
-        try {
-          await writeFile(filePath, text, { flag: 'wx' })
-        } catch {
-          return cn('无法写入，请选择未使用的文件名', 'Could not save. Choose a new file name')
-        }
-        return ''
+        return this.captions.save(c, win, t, tools)
       }
       case 'note':
       case 'mark':
@@ -544,19 +306,16 @@ export class PlaybackTools {
       }
       case 'primary':
       case 'secondary':
-        if (!Number.isInteger(v) || v < -1 || v >= this.tracks.length) return ''
-        tools[c.action] = v
-        if (tools.primary === tools.secondary) tools[c.action === 'primary' ? 'secondary' : 'primary'] = -1
-        tools.revision = ++this.serial
+        if (!this.captions.select(tools, c.action, v)) return ''
         break
       case 'speechModel':
         if (
           tools.processing ||
-          (c.label && !this.models.list().some((m) => m.installed && m.name === c.label))
+          (c.label && !this.offline.installed(c.label))
         )
           return ''
         n.speechModel = c.label || undefined
-        tools.offline = this.offlineState(n.speechModel)
+        tools.offline = this.offline.status(n.speechModel)
         break
       case 'voiceMode':
         if (!tools.processing && ['', 'stereo', 'turns'].includes(c.label || ''))
@@ -564,67 +323,15 @@ export class PlaybackTools {
         break
       case 'installModel':
       case 'removeModel': {
-        if (tools.processing || !c.label) return ''
-        const name = c.label,
-          remove = c.action === 'removeModel'
-        if (!this.models.list().some((m) => m.name === name && m.installed === remove)) return ''
-        if (remove) {
-          const answer = await ask({
-            kind: 'trash',
-            danger: true,
-            title: cn('移除 Whisper 模型？', 'Remove Whisper model?'),
-            description: cn(
-              '将本地模型文件移到回收站。再次使用时需要重新下载。',
-              'The model file will move to the trash. Download it again to use it.'
-            ),
-            items: [{ title: name }],
-            confirm: cn('移到回收站', 'Move to trash')
-          })
-          if (answer !== 'confirm' || s.tools !== tools || tools.processing) return ''
-        }
-        const job = (this.job = new AbortController())
-        tools.processing = 'Whisper · ' + name
-        tools.result = ''
-        this.refresh()
-        try {
-          if (remove) {
-            const path = await this.models.verify(name, job.signal)
-            job.signal.throwIfAborted()
-            await shell.trashItem(path)
-          } else
-            await this.models.install(name, job.signal, (mb) => {
-              if (s.tools === tools && !job.signal.aborted) {
-                tools.processing = 'Whisper · ' + name + ' · ' + mb + ' MB'
-                this.refresh()
-              }
-            })
-          if (this.job === job && !job.signal.aborted) {
-            if (!remove) n.speechModel = name
-            else if (n.speechModel === name) delete n.speechModel
-          }
-        } catch {
-          if (!job.signal.aborted)
-            tools.result = cn(
-              '模型操作失败，请检查网络、容量和文件校验',
-              'Model operation failed. Check network, space and checksum.'
-            )
-        } finally {
-          if (this.job === job) {
-            this.job = undefined
-            tools.processing = ''
-            tools.offline = this.offlineState(n.speechModel)
-            this.refresh()
-          }
-        }
-        return ''
+        return this.offline.changeModel(c, tools)
       }
       case 'cancelProcessing':
-        this.job?.abort()
+        this.offline.cancel()
         return ''
       case 'ocr':
       case 'speech':
       case 'stems':
-        return this.process(c.action, win)
+        return this.offline.process(t, c.action, win)
       case 'announce':
         n.announce = !n.announce
         break
@@ -644,27 +351,11 @@ export class PlaybackTools {
         n.safeArea = v ? clamp(5, 50) : undefined
         break
       case 'undoCaption': {
-        const change = this.changes.pop()
-        if (!change) return ''
-        const index = change.track.cues.indexOf(change.after)
-        if (index < 0) return ''
-        change.track.cues[index] = change.before
-        change.track.cues.sort((a, b) => a.start - b.start)
-        tools.undoCount = this.changes.length
-        tools.revision = ++this.serial
+        if (!this.captions.undo(tools)) return ''
         break
       }
       case 'clearCaptions':
-        this.changes = []
-        tools.undoCount = 0
-        this.request?.abort()
-        this.tracks = []
-        tools.primary = tools.secondary = -1
-        tools.captionLabels = []
-        tools.scriptFormats = []
-        tools.revision = ++this.serial
-        tools.busy = false
-        tools.issue = ''
+        this.captions.clear(tools)
         break
       case 'encoding':
         if (c.label && charsets.includes(c.label)) n.encoding = c.label

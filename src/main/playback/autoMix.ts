@@ -23,11 +23,10 @@ import { mixDevices } from './mixDevices'
 import { listener } from '../../services/integrations/sourceAccount'
 import { files, verified } from '../../services/analysis/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
-import { fullLength, mixInputLimit, type AudioCache, type Writer } from './mediaBuffer'
+import type { AudioCache } from './mediaBuffer'
+import { MixInputs } from './mixInputs'
 
-type Input = { path: string; size?: number } | { bytes: Buffer }
 type Pair = { a: MixFeatures; b: MixFeatures }
-type Observation = { session: string; repeat: boolean; pending: boolean; resolve: (value: Input | undefined) => void }
 export class AutoMix {
   private job?: AbortController
   private token = ''
@@ -104,8 +103,7 @@ export class AutoMix {
     return count
   }
   private scans = new Map<string, MixFeatures>()
-  private listeners = new Map<Local, Observation>()
-  private nextRecording?: Local
+  private readonly inputs: MixInputs
   private fadeInput?: { track: Local; key: string }
   get preparingFade() {
     return !!this.fadeInput
@@ -117,7 +115,9 @@ export class AutoMix {
     private audioCache: AudioCache,
     private publish: () => void,
     private previewLyrics?: (track: Local, signal: AbortSignal) => Promise<string | undefined>
-  ) {}
+  ) {
+    this.inputs = new MixInputs(audioCache)
+  }
   invalidate() {
     this.stop()
     this.streamed.clear()
@@ -133,76 +133,14 @@ export class AutoMix {
     this.lines = undefined
     this.sections = undefined
     this.token = ''
-    this.listeners.clear()
-    this.nextRecording = undefined
+    this.inputs.clear()
     this.fadeInput = undefined
   }
 
-  // 观察正在播放的同一响应，不另发请求或建磁盘缓存。排除分片、直播及权限受限的内容。
-  observe(t: Local, r: Response, session: string | null, s: State, delivered = t): Writer | undefined {
-    const observer = this.listeners.get(t)
-    const size = fullLength(r),
-      range = r.headers.get('content-range')
-    if (
-      !observer ||
-      (session !== observer.session && !(observer.repeat && session === 'next-' + observer.session)) ||
-      (observer.repeat && delivered !== t) ||
-      observer.pending ||
-      t.noDownload ||
-      t.restricted ||
-      delivered.restricted ||
-      delivered.noDownload ||
-      !size ||
-      size > mixInputLimit(observer.repeat) ||
-      (session !== String(s.session) && session !== 'next-' + s.session) ||
-      !r.ok ||
-      (r.status !== 200 && r.status !== 206) ||
-      ((range || r.status === 206) && range !== 'bytes 0-' + (size - 1) + '/' + size)
-    )
-      return
-    observer.pending = true
-    // 暂停解码器可能提前停止拉取。预读与分析共用限容存储，取消分析不得使仍在供应播放的字节失效。
-    const memory = Buffer.alloc(size)
-    let offset = 0
-    return {
-      memory,
-      write: async (chunk) => {
-        if (offset + chunk.length <= size) memory.set(chunk, offset)
-        offset += chunk.length
-      },
-      finish: async (ok) => {
-        if (observer !== this.listeners.get(t)) return
-        observer.pending = false
-        if (ok && offset === size) {
-          if (session === 'next-' + s.session) this.nextRecording = delivered
-          observer.resolve({ bytes: memory })
-        }
-      }
-    }
+  observe(t: Local, r: Response, session: string | null, s: State, delivered = t) {
+    return this.inputs.observe(t, r, session, s, delivered)
   }
 
-  private async input(t: Local, key: string, session: string, signal: AbortSignal, repeat: boolean): Promise<Input | undefined> {
-    if (t.path) return { path: t.path }
-    if (!t.source || t.restricted || t.noDownload || t.format === 'M3U8') return
-    let entry: Observation
-    const cancel = () => entry.resolve(undefined)
-    const observer = new Promise<Input | undefined>((resolve) => {
-      entry = { session, repeat, resolve, pending: false }
-      this.listeners.set(t, entry)
-      signal.addEventListener('abort', cancel, { once: true })
-    })
-    const cacheRead = key ? new AbortController() : undefined
-    try {
-      if (!cacheRead) return await observer
-      const readSignal = AbortSignal.any([signal, cacheRead.signal])
-      return await Promise.race([this.audioCache.mixInput(key, readSignal, repeat), observer])
-    } finally {
-      // 替代内容无法缓存时响应仍可能结束，仅释放待处理查询，不干扰活动解码器。
-      cacheRead?.abort()
-      signal.removeEventListener('abort', cancel)
-      if (this.listeners.get(t) === entry!) this.listeners.delete(t)
-    }
-  }
   private async analyze(
     t: Local,
     key: string,
@@ -215,7 +153,7 @@ export class AutoMix {
     repeat: boolean,
     progress: (value: MixFeatures) => void
   ) {
-    const input = await this.input(t, key, session, signal, repeat)
+    const input = await this.inputs.read(t, key, session, signal, repeat)
     if (!input || signal.aborted) return
     const device = this.device
     const dir = this.modelDir()
@@ -293,7 +231,7 @@ export class AutoMix {
     }
     s.repeatFade = undefined
     const signal = AbortSignal.any([job.signal, AbortSignal.timeout(920000)])
-    void this.input(track, key, String(session), signal, true).then(async input => {
+    void this.inputs.read(track, key, String(session), signal, true).then(async input => {
       if (!input || signal.aborted || this.job !== job) return
       const rate = 12000
       const pcm = await decodeChorus(this.root, this.cache, input, s.duration || duration,
@@ -458,7 +396,7 @@ export class AutoMix {
       if (this.job !== job || s.autoMix !== view || !value || signal.aborted || view.status === 'preloadFailed') return
       if (view.plan && s.time >= view.plan.exit - 0.5) return
       if (side === 'a' && !a.path && s.duration && Math.abs(value.duration - s.duration) > 2) return
-      const t = side === 'a' ? a : this.nextRecording ?? b
+      const t = side === 'a' ? a : this.inputs.nextRecording ?? b
       if (!t.path && t.source && (!s.handoff || sameRepeat)) {
         if (this.streamed.size >= 4) this.streamed.delete(this.streamed.keys().next().value!)
         this.streamed.set(t, {

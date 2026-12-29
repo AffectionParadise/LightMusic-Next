@@ -21,7 +21,7 @@ import { isSingleRepeat } from '../../core/queue'
 import { trackChanged } from '../../core/queueTransfer'
 import { type Library, publicInfo } from '../library/library'
 import { NotAvailable } from '../../services/media/mediaPolicy'
-import { NextSource } from './nextSource'
+import { createPreparedRendition } from './preparedRendition'
 import { type setupProtocol, playbackStream } from './media'
 import {
   alternativeBatches,
@@ -378,9 +378,7 @@ export function createRenditions({
         if (isSingleRepeat(s)) {
           foliaScan.stop()
           autoMix.stop()
-          nextSource?.cancel()
-          nextSource = undefined
-          nextQuality = undefined
+          prepared.cancel()
         }
         if (!automatic) failedVersions.clear()
         manualSource = !automatic
@@ -475,9 +473,6 @@ export function createRenditions({
     s.actualQuality = undefined
     s.biliDelivery = undefined
   }
-  let nextSource: NextSource | undefined
-  let nextQuality:
-    { id: string; key?: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
   type Protocol = Parameters<typeof setupProtocol>
   const get: Protocol[2] = (id) => {
     if (warming?.id === id) return warming.track
@@ -485,17 +480,26 @@ export function createRenditions({
     if (s.handoff === id) id = active(s)?.id || ''
     return replacement && active(s)?.id === id ? replacement : lib.data[id]
   }
+  const prepared = createPreparedRendition({
+    s,
+    lookup: (id) => lib.data[id],
+    recording: get,
+    probeRecording,
+    broadcast,
+    adopt(substitute) {
+      replacement = substitute.track
+      playbackLevel = substitute.request
+      s.actualSource = replacement.source
+      s.actualRecording = publicInfo(replacement)
+    }
+  })
+  const { prepareNext, takeNext, syncNext } = prepared
   const prefs: Protocol[4] = (id) => {
     if (id && warming?.id === id) return playbackPrefs(warming.level)
     return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
   }
   const quality: Protocol[5] = (id, track, label, via, lx, session, delivery) => {
-    if (session === 'next-' + s.session && id === s.next) {
-      if (isSingleRepeat(s) && track !== (nextSource?.selected?.track ?? replacement ?? lib.data[id]))
-        return
-      nextQuality = { id, key: s.nextKey, session: s.session, label, via, lx }
-      return
-    }
+    if (prepared.owns(id, session)) return prepared.quality(id, track, label, via, lx)
     if (warming?.id === id && warming.track === track) {
       if (!warming.label || streamTier(label)) Object.assign(warming, { label, via, lx })
       if (warming.upgrade && belowPreference(label, preferredAudio(s.prefs))) warming.done(false)
@@ -536,27 +540,7 @@ export function createRenditions({
     broadcast('state', s)
   }
   const watch: NonNullable<Protocol[6]> = (id, track, requestSession, preview) => {
-    if (requestSession === 'next-' + s.session && id === s.next) {
-      const view = s.autoMix
-      return (error) => {
-        // 同曲过渡可能早于备用轨打开就绪，备用解码器加载失败时不得标记方案可用。
-        const repeat = isSingleRepeat(s)
-        if (
-          error &&
-          view &&
-          s.autoMix === view &&
-          (view.status === 'analyzing' || (repeat && view.status === 'ready')) &&
-          s.session === view.session &&
-          s.nextKey === view.key &&
-          id === s.next &&
-          (repeat && replacement ? replacement : lib.data[id]) === track
-        ) {
-          view.status = 'preloadFailed'
-          view.plan = undefined
-          broadcast('state', s)
-        }
-      }
-    }
+    if (prepared.owns(id, requestSession)) return prepared.watch(id, track)
     if (id === s.handoff) id = active(s)?.id || ''
     const session = s.session
     const report = video.reportFor(id, track, preview)
@@ -575,48 +559,6 @@ export function createRenditions({
                 (track.source === 'XM' && e.detail === 'xm-player'))
           }
         : undefined
-    }
-  }
-  const prepareNext: NonNullable<Protocol[10]> = (track, session) => {
-    if (
-      !s.nextKey ||
-      session !== 'next-' + s.session ||
-      track !== lib.data[s.next ?? ''] ||
-      !s.prefs.autoSwitch ||
-      (!s.playing && !nextSource) ||
-      s.deferred ||
-      s.stopping ||
-      s.error
-    )
-      return
-    return (nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording))
-  }
-  function syncNext(next: string | undefined) {
-    if (nextSource && !nextSource.matches(s, lib.data[s.next ?? ''])) {
-      nextSource.cancel()
-      nextSource = undefined
-    }
-    if (nextQuality && (nextQuality.session !== s.session || nextQuality.key !== next))
-      nextQuality = undefined
-  }
-  function takeNext(key: string, id: string | undefined) {
-    const previousSession = s.session
-    const substitute =
-      nextSource?.matches(s, lib.data[id ?? '']) && nextSource.key === key ? nextSource.selected : undefined
-    const quality = nextQuality
-    return () => {
-      s.transitionFrom = previousSession
-      if (substitute) {
-        replacement = substitute.track
-        playbackLevel = substitute.request
-        s.actualSource = replacement.source
-        s.actualRecording = publicInfo(replacement)
-      }
-      if (quality && quality.key === key && quality.id === id && quality.session === previousSession) {
-        s.actualQuality = quality.label
-        s.embeddedSource = quality.via
-        s.lxPlayback = quality.lx
-      }
     }
   }
   function settings(
@@ -708,7 +650,7 @@ export function createRenditions({
     },
     close() {
       cancel()
-      nextSource?.cancel()
+      prepared.cancel()
       warming?.done(false)
     }
   }

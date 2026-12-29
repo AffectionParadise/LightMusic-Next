@@ -1,5 +1,6 @@
 import type { Prefs } from '../../shared/model'
 import type { SongLyrics } from './songLyrics'
+import { createVideoPlayback } from './videoPlayback'
 import { createVideoProbe } from './videoProbe'
 import { createRenditions } from './renditions'
 import { dashTier } from '../../shared/bili'
@@ -10,16 +11,15 @@ import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
 import type { PlaybackTools } from './playbackTools'
 import { active, type Command } from '../../shared/model'
-import { Failures } from '../../core/failures'
+import { createPlaybackOutcomes } from './playbackOutcomes'
 import { lyricText, lyricGraphic, placeCurrentLyric } from '../work'
 import type { Output } from '../../services/media/wasapi'
 import { releaseStreams } from '../../services/media/hls'
-import { MePlayer } from './mePlayer'
+import { createProviderPlayback } from './providerPlayback'
 import { entries, isSingleRepeat } from '../../core/queue'
-import { repeatFadeOffset } from '../../core/repeatFade'
-import type { QueueEdits, QueueSnapshot } from '../../core/queueEdits'
+import { preparedPosition } from './preparedTransition'
+import type { QueueEdits } from '../../core/queueEdits'
 import type { Library } from '../library/library'
-import { sourceManifest } from '../../shared/sources'
 import type { AutoMix } from './autoMix'
 import { resetTrackEffects } from '../../shared/effects'
 import type { StyleDirector } from './styleDirector'
@@ -61,25 +61,29 @@ export function createPlaybackSession({
 }) {
   const s = lib.s
   const order = queueEdits.order
-  const failures = new Failures()
-  let mePlayer: MePlayer | undefined
-  function closeMePlayer() {
-    mePlayer?.close()
-    mePlayer = undefined
-    s.mePlayback = undefined
-  }
-  function fail(msg: string, playbackErrorId?: string) {
-    s.playbackErrorId = playbackErrorId
-    s.error = msg
-    refresh()
-  }
-  let failureTimer: ReturnType<typeof setTimeout> | undefined
-  function cancelSkip() {
-    clearTimeout(failureTimer)
-    failureTimer = undefined
-  }
   const video = createVideoProbe(s, mainWindow)
-  const { abortProbe, prepareVideo, unavailableVideo } = video
+  const { failures, fail, cancelSkip, playbackFailure, playbackStarted, completedEpisode } =
+    createPlaybackOutcomes({
+      lib, queueEdits, sleep: tools.sleep, video, refresh, select,
+      advanceVideo: (key, auto) => void videos.advanceVideo(key, auto),
+      checkPlaybackQuality: () => source.checkPlaybackQuality()
+    })
+  let closed = false
+  const provider = createProviderPlayback({
+    s, dir, isExiting, refresh, broadcast, playbackStarted, playbackFailure, recordListening,
+    completedEpisode,
+    open() {
+      clearPlaybackSource()
+      const session = reopen()
+      sink.stop()
+      return session
+    },
+    tick: () => tools.tick(),
+    advance: () => void move(1, true)
+  })
+  const { abortProbe } = video
+  const videos = createVideoPlayback({ s, queueEdits, video, sleep: tools.sleep, failures, select, refresh, fail })
+  const { advanceVideo, finishVideo, rememberMusic, discardVideo } = videos
   const source = createRenditions({
     lib,
     refresh,
@@ -92,7 +96,7 @@ export function createPlaybackSession({
     songLyrics,
     select,
     cancelSkip,
-    startMePlayback,
+    startMePlayback: () => provider.start(lib.data[active(s)?.id ?? '']),
     playbackFailure,
     reopen
   })
@@ -102,131 +106,6 @@ export function createPlaybackSession({
     styleDirector.reopen(++s.session)
     songLyrics.reopen(lib.data[active(s)?.id ?? ''])
     return s.session
-  }
-  function rememberMusic(playing = s.playing) {
-    if (active(s) && !active(s).video) interrupted = { ...queueEdits.snapshot(s), playing }
-  }
-  function playbackFailure(reason: string) {
-    if (failureTimer) return
-    queueEdits.failure(s.current, true)
-    lib.historyBook.finish('failed')
-    const session = s.session
-    s.playing = false
-    const t = active(s)
-    const skip =
-      !tools.sleep.plan.waitingKey &&
-      s.prefs.skipFailed &&
-      s.queue.length >= 2 &&
-      ![100, 101].includes(s.prefs.mode)
-    if (!skip) tools.sleep.end('failed')
-    fail(reason, t?.source && sourceManifest(t.source)?.group === 'program' ? t.id : undefined)
-    if (!skip) return
-    failureTimer = setTimeout(() => {
-      failureTimer = undefined
-      if (s.session !== session || !s.error || s.playing || !s.prefs.skipFailed || video.pending) return
-      const next = failures.next(s.queue, s.current, s.prefs.mode, order, s.prefs.skipLimit)
-      if (
-        !next ||
-        (tools.sleep.plan.remainingTracks &&
-          isXmLive(lib.data[s.queue.find((e) => e.key === next)?.id ?? '']))
-      ) {
-        if (tools.sleep.end(next ? 'live' : 'failed')) refresh()
-        return
-      }
-      const item = s.queue.find((e) => e.key === next)
-      if (item && s.tracks[item.id]?.video) {
-        void advanceVideo(next, true)
-        return
-      }
-      select(next, true, 0, { afterFailure: true })
-      refresh()
-    }, 2000)
-  }
-  function playbackStarted() {
-    if (s.startedSession !== s.session) order.started(s.current)
-    queueEdits.failure(s.current, false)
-    s.startedSession = s.session
-    checkPlaybackQuality()
-    failures.reset()
-    const t = active(s)
-    if (!t) return
-    lib.historyBook.begin(t, !!lib.data[t.id]?.episodeReceipt)
-    s.error = ''
-    refresh()
-  }
-  function startMePlayback() {
-    const track = lib.data[active(s)?.id ?? '']
-    const id = String(track?.remote?.id ?? '')
-    if (
-      (track?.source !== 'ME' && track?.source !== 'XM') ||
-      track.path ||
-      track.video ||
-      !/^[1-9]\d{0,19}$/.test(id)
-    )
-      return false
-    const provider = track.source
-    clearPlaybackSource()
-    // 停用失败的媒体解码器，其延迟错误与时钟不得推进队列或覆盖来源进度。
-    const token = reopen()
-    s.mePlayback = 'loading'
-    s.outputInfo = ''
-    s.pcmSession = undefined
-    sink.stop()
-    function finish(failed: boolean) {
-      if (token !== s.session || isExiting()) return
-      closeMePlayer()
-      if (failed) {
-        playbackFailure(
-          provider === 'XM'
-            ? s.prefs.language === 'en'
-              ? 'Unable to start the Ximalaya player. Try the source page.'
-              : '喜马拉雅官网播放未能启动，请在原站检查该声音或重试'
-            : s.prefs.language === 'en'
-              ? 'Missevan playback unavailable. Check access on the source page.'
-              : '猫耳授权播放不可用，请到原站核对收听权限或重试'
-        )
-        return
-      }
-      completedEpisode()
-      s.deferred = true
-      s.time = 0
-      // 播完即停会保留队列条目和会话，需防止渲染端末次时钟覆盖状态重置的位置。
-      broadcast('clock', { session: token, time: 0, duration: s.duration, bins: [], peak: 0 })
-      move(1, true)
-    }
-    try {
-      mePlayer = new MePlayer(
-        token,
-        id,
-        dir,
-        {
-          finish,
-          clock(time, duration, running) {
-            if (token !== s.session || !mePlayer || isExiting()) return
-            s.duration = duration
-            const { a, b } = s.tools || {}
-            if (s.playing && a != null && b != null && time >= b) {
-              time = a
-              s.time = a
-              mePlayer.sync(s)
-            }
-            s.time = time
-            if (running && s.playing && s.mePlayback === 'loading') {
-              s.mePlayback = 'ready'
-              playbackStarted()
-            }
-            recordListening(time, running)
-            if (!tools.tick()) broadcast('clock', { session: token, time, duration, bins: [], peak: 0 })
-          }
-        },
-        provider,
-        provider === 'XM' ? track.duration : 0
-      )
-      refresh()
-    } catch {
-      finish(true)
-    }
-    return true
   }
   function select(
     key: string,
@@ -244,7 +123,7 @@ export function createPlaybackSession({
     play = tools.sleep.select(key, play, !!requested)
     if (key !== s.current) lib.historyBook.finish('changed')
     order.loading(key)
-    if (mePlayer) closeMePlayer()
+    if (provider.active) provider.close()
     s.stopping = false
     // 已接管的解码器正在向同一混音器供流，重叠结束前保持原生进程、工作线程令牌及两份 HLS 清单有效。
     if (prepared) {
@@ -307,53 +186,6 @@ export function createPlaybackSession({
     }
     songLyrics.loadSongLyrics(t)
   }
-  let interrupted: (QueueSnapshot & { playing: boolean }) | undefined
-  function finishVideo() {
-    if (!active(s)?.video) return
-    const before = interrupted
-    interrupted = undefined
-    if (before) {
-      s.queue = before.queue
-      order.restore(before.plan, before.queue, before.current)
-      queueEdits.invalidate()
-      select(before.current, before.playing && s.prefs.resumeVideo, before.time)
-    } else {
-      select('')
-    }
-    refresh()
-  }
-  async function advanceVideo(key: string, auto: boolean, requested = false) {
-    const session = s.session
-    const start = s.queue.findIndex((e) => e.key === key)
-    if (start < 0) return
-    const list = s.queue.slice(start).filter((e) => s.tracks[e.id]?.video)
-    const max = auto && s.prefs.videoMode === 'next' && s.prefs.skipFailed ? 1 + s.prefs.skipLimit : 1
-    for (const item of list.slice(0, max)) {
-      const ok = await prepareVideo(item.id)
-      if (ok === undefined || session !== s.session || !s.queue.some((e) => e.key === item.key)) return
-      if (!ok) continue
-      // 失败的音频项请求视频回退时可能已暂停，仅在探测期间播放停止才丢弃。
-      if (auto && !s.playing && (!s.error || s.tools?.sleepResult)) return
-      rememberMusic(!auto && s.playing)
-      select(item.key, true, 0, { requested })
-      order.reset(item.key)
-      refresh()
-      return
-    }
-    if (!auto) return unavailableVideo()
-    tools.sleep.end('failed')
-    s.playing = false
-    fail(s.prefs.language === 'en' ? 'No playable video found' : '没有可继续播放的视频')
-  }
-  function completedEpisode() {
-    if (s.privateTrack || privateMode(s)) return
-    const id = active(s)?.id
-    const receipt = id && lib.data[id]?.episodeReceipt
-    if (receipt && s.duration > 0 && s.time >= s.duration - Math.min(8, s.duration * 0.1)) {
-      receipt.finished = Date.now()
-      lib.later()
-    }
-  }
   async function allowLive(id: string) {
     const plan = tools.sleep.plan
     if (!plan.remainingTracks || plan.waitingKey || !isXmLive(lib.data[id])) return true
@@ -390,26 +222,7 @@ export function createPlaybackSession({
       refresh()
       return
     }
-    if (active(s)?.video && auto) {
-      if (s.prefs.videoMode === 'repeat') {
-        select(s.current)
-        refresh()
-        return
-      }
-      if (s.prefs.videoMode === 'next') {
-        const next = s.queue
-          .slice(s.queue.findIndex((e) => e.key === s.current) + 1)
-          .find((e) => s.tracks[e.id]?.video)
-        if (next) {
-          void advanceVideo(next.key, true)
-          return
-        }
-      }
-      tools.sleep.end('empty')
-      s.playing = false
-      refresh()
-      return
-    }
+    if (active(s)?.video && auto) return videos.ended()
     const key = order.peek(s.queue, s.current, s.prefs.mode, step, auto)
     if (!key) {
       if (auto || tools.sleep.plan.waitingKey) tools.sleep.end(auto ? 'empty' : 'skipped')
@@ -433,7 +246,7 @@ export function createPlaybackSession({
     if (target && s.tracks[target.id]?.video && key !== s.current) {
       return advanceVideo(key, auto)
     }
-    if (target && !s.tracks[target.id]?.video) interrupted = undefined
+    if (target && !s.tracks[target.id]?.video) discardVideo()
     const retiring = order.plan.retire === s.current && step > 0
     if (!(auto && s.prefs.mode === 101 && !order.plan.once && !retiring))
       order.accept(key, step, s.queue.length)
@@ -482,7 +295,7 @@ export function createPlaybackSession({
     }
     lib.listening.resetClock()
     s.time = Math.min(s.duration, Math.max(0, time))
-    if (!mePlayer) main.webContents.send('seek', { time: s.time, session })
+    if (!provider.active) main.webContents.send('seek', { time: s.time, session })
     if (tools.sleep.plan.timer) refresh()
     return true
   }
@@ -491,8 +304,7 @@ export function createPlaybackSession({
     else if (lib.historyBook.tick(position)) lib.later()
   }
   function sync() {
-    if (mePlayer && mePlayer.token !== s.session) closeMePlayer()
-    mePlayer?.sync(s)
+    provider.sync()
     if (!s.playing || sharedOutput()) {
       sink.stop()
       s.outputInfo = ''
@@ -505,7 +317,7 @@ export function createPlaybackSession({
     disableSwitch: boolean
   ) {
     if (!s.prefs.skipFailed) cancelSkip()
-    source.settings(qualityChanged, autoUpgrade, disableSwitch, !!mePlayer)
+    source.settings(qualityChanged, autoUpgrade, disableSwitch, provider.active)
     const inStream =
       active(s)?.source === 'BI' &&
       s.biliDelivery?.transport === 'DASH' &&
@@ -561,7 +373,7 @@ export function createPlaybackSession({
           if (s.tracks[item.id]?.video) {
             return (await advanceVideo(c.id, false, true)) || ''
           }
-          interrupted = undefined
+          discardVideo()
           order.choose(c.id)
           select(c.id, true, 0, { requested: true })
         }
@@ -595,7 +407,7 @@ export function createPlaybackSession({
           !s.deferred &&
           !s.error &&
           !s.handoff &&
-          !mePlayer &&
+          !provider.active &&
           !active(s)?.video &&
           !tools.sleep.plan.timer &&
           s.prefs.output === 'browser' &&
@@ -612,85 +424,18 @@ export function createPlaybackSession({
     return ''
   }
   function report(key: unknown, event: unknown, msg: unknown, position: unknown) {
-    if (key !== s.session || s.stopping || mePlayer) return
-    if (event === 'advance') {
-      if (tools.sleep.blocked) return
-      // 跳转、手选或重排后不得继续使用过期的随机条目。
-      const current = active(s)
-      const smart =
-        s.prefs.transition === 'automix' && s.autoMix?.key === msg && s.autoMix?.session === key
-          ? s.autoMix?.plan
-          : undefined
-      const overlap = ['automix', 'crossfade'].includes(s.prefs.transition)
-        ? s.prefs.crossfadeSeconds * s.prefs.speed
-        : 0
-      if (
-        s.playing &&
-        !s.deferred &&
-        current &&
-        !current.video &&
-        (sharedOutput() || !!s.outputInfo) &&
-        s.prefs.transition !== 'normal' &&
-        typeof msg === 'string' &&
-        s.nextKey === msg &&
-        order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg &&
-        s.duration > 0 &&
-        s.duration - s.time <=
-          Math.max(
-            overlap + repeatFadeOffset(s),
-            smart ? s.duration - smart.exit - smart.seconds * 0.5 : 0
-          ) +
-            0.6
-      ) {
-        const incoming =
-          smart &&
-          typeof position === 'number' &&
-          Number.isFinite(position) &&
-          position >= smart.entry &&
-          position <= smart.entry + smart.seconds * smart.rate + 0.4
-            ? position
-            : 0
-        completedEpisode()
-        move(1, true, true, incoming)
-      }
-    } else if (event === 'ended') {
-      if (!s.playing || s.deferred) return
+    if (closed || isExiting() || key !== s.session || s.stopping || provider.active) return
+    if (event === 'advance' || event === 'ended') {
+      if (!s.playing || s.deferred || (event === 'advance' && tools.sleep.blocked)) return
+      const incoming = preparedPosition(s, order, sharedOutput, event, msg, position)
+      // 提前过渡必须有有效预备轨。自然结束时预备失败仍要正常推进队列。
+      if (event === 'advance' && incoming === undefined) return
       completedEpisode()
-      const prepared =
-        typeof msg === 'string' &&
-        s.playing &&
-        !active(s)?.video &&
-        (s.prefs.transition !== 'normal' || (s.prefs.preload && !!s.next)) &&
-        s.nextKey === msg &&
-        order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg
-      move(1, true, prepared)
+      void move(1, true, incoming !== undefined, incoming)
     } else if (event === 'failed') {
-      if (tools.sleep.plan.waitingKey && active(s)?.video) {
-        tools.sleep.end('failed')
-        fail(s.prefs.language === 'en' ? 'Track unavailable' : '当前曲目播放失败')
-        return
-      }
-      if (active(s)?.video) {
-        if (s.playing && s.prefs.skipFailed && s.prefs.videoMode === 'next') {
-          const next = failures.next(
-            s.queue.filter((e) => s.tracks[e.id]?.video),
-            s.current,
-            102,
-            order,
-            s.prefs.skipLimit
-          )
-          if (next) {
-            void advanceVideo(next, true)
-            return
-          }
-        }
-        tools.sleep.end('failed')
-        s.playing = false
-        fail('视频当前无法播放，请检查格式或可用画质')
-        return
-      }
+      if (active(s)?.video) return videos.failed()
       recoverAudio(String(msg).slice(0, 140))
-    } else if (event === 'started') {
+    } else if (event === 'started' && s.playing && !s.deferred) {
       playbackStarted()
     }
   }
@@ -709,15 +454,13 @@ export function createPlaybackSession({
     allowLive,
     cancelSkip,
     rememberMusic,
-    discardVideo() {
-      interrupted = undefined
-    },
+    discardVideo,
     interrupt() {
       cancelSkip()
       source.interrupt()
     },
     get external() {
-      return !!mePlayer
+      return provider.active
     },
     get replacement() {
       return source.replacement
@@ -737,7 +480,8 @@ export function createPlaybackSession({
       source.cancel()
     },
     close() {
-      closeMePlayer()
+      closed = true
+      provider.close()
       cancelSkip()
       abortProbe()
       source.close()
