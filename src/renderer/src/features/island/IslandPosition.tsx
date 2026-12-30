@@ -12,7 +12,6 @@ import { useRangeField } from '../../ui/RangeField'
 import { Hints } from '../../ui/Tooltip'
 import { useDialogSurface } from '../../ui/useDialogSurface'
 import { send, type T } from './useIslandMove'
-export { islandInputOwnsKey, useIslandMove } from './useIslandMove'
 
 const setLyrics = (patch: IslandLyricPatch) => send({ kind: 'lyrics', patch })
 const alignments = ['left', 'center', 'right'] as const

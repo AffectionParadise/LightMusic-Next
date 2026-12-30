@@ -102,6 +102,21 @@ try {
   )
   await launch()
   const strip = await open(() => send({ type: 'island' }), '.island-expand')
+  // 静音期间音量配置仍能变化，相同的静音提示必须按原定时限退场。
+  const original = await main.evaluate(async () => (await window.light.initial()).prefs.volume)
+  const volume = original < 0.5 ? 0.75 : 0.25
+  await send({ type: 'settings', patch: { mute: true } })
+  const status = strip.locator('.island-volume')
+  await status.filter({ hasText: '静音' }).waitFor()
+  await send({ type: 'settings', patch: { volume } })
+  const changed = await main.evaluate(async () => (await window.light.initial()).prefs)
+  assert.equal(changed.volume, volume)
+  assert.equal(changed.mute, true)
+  await status.waitFor({ state: 'detached' })
+  await send({ type: 'settings', patch: { mute: false, volume: original } })
+  await status.waitFor()
+  await status.waitFor({ state: 'detached' })
+  console.log('PASS muted volume changes release the strip for lyrics')
   const checkLine = async (align, pixels, background) => {
     // 按当前菜单发布的偏好重放合成短句。
     const view = await strip.evaluate(

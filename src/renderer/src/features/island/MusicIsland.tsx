@@ -1,19 +1,22 @@
 import { useDialogSurface } from '../../ui/useDialogSurface'
-import { openModal, closeModal } from '../../ui/modalMotion'
+import { openModal } from '../../ui/modalMotion'
 import { Hints } from '../../ui/Tooltip'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
-import { Check, ChevronDown, RectangleHorizontal, RectangleVertical } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { IslandSourcePicker } from './IslandSourcePicker'
+import { IslandFeedback } from './IslandFeedback'
+import { useIslandSurface } from './useIslandSurface'
+import { ChevronDown, RectangleHorizontal, RectangleVertical } from 'lucide-react'
 import { defaults } from '../../../../shared/model'
 import type { IslandAction, IslandLayout, IslandState } from '../../../../shared/island'
 import { fontFamily, lyricFamily } from '../../../../shared/fonts'
-import { bindFont, cssFont } from '../../../../shared/registerFont'
+import { cssFont } from '../../../../shared/registerFont'
 import { sample } from '../../lib/artwork'
 import { useMotion } from '../../lib/useMotion'
 import { useInputModality } from '../../lib/Interactions'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
-import { islandInputOwnsKey, PositionMenu, useIslandMove } from './IslandPosition'
+import { PositionMenu } from './IslandPosition'
+import { useIslandMove } from './useIslandMove'
 import './island.css'
 import { bridge, type View, compact, publishClock } from './islandClock'
 import { Timeline, IslandArtists } from './IslandTimeline'
@@ -64,27 +67,11 @@ function useTint(cover?: string) {
 }
 
 function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) => void }) {
-  const { track, prefs: p, playing, session } = s
+  const { track, prefs: p, playing } = s
   const en = p.language === 'en'
   const cn = (zh: string, english: string) => (en ? english : zh)
-  // Windows 可能比布局消息提前一帧送达新边界。仅在新尺寸应用请求模式，最终布局及停靠状态由主进程决定。
-  const requested = useRef<'focus' | 'portrait' | null>(null)
-  useLayoutEffect(() => {
-    requested.current = null
-    if (compact) return
-    const onResize = () => {
-      const key = requested.current
-      if (key) flushSync(() => resize({ ...layout, [key]: !layout[key] }))
-    }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [layout, resize])
-  const act = (action: IslandAction) => {
-    if (action === 'focus' || action === 'portrait') requested.current = action
-    bridge.act(action, session)
-  }
+  const { root, picker, act, adjusting, focus } = useIslandSurface({ s, layout, resize })
   const { portrait, expanded, canDock, docked, multi } = layout
-  const focus = !compact && layout.focus
   const lyricOnly = compact && docked && p.islandLyricOnly
   const lyricAlign = lyricOnly ? p.islandLyricAlign : undefined
   const lyricBackground = p.islandLyricBackground !== false
@@ -94,78 +81,14 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
   const motion = useMotion({ ...defaults, ...p })
   const still = motion.reduce || p.powerSave
-  const root = useRef<HTMLElement>(null)
-  const wasExpanded = useRef(false)
-  const picker = useRef<HTMLDialogElement>(null)
   const { media } = s
   const source = media?.player?.name || (media ? 'Windows' : 'LightMusic')
-  const selectSource = (id: number) => {
-    closeModal(picker.current)
-    bridge.act('source', session, id)
-  }
   const pickLabel = cn('选择播放器', 'Choose player')
-  const volume = useRef(s.mute ? -1 : s.volume)
-  const [adjusting, showVolume] = useState(false)
   useDialogSurface(compact ? undefined : s.dialog)
   const tint = useTint(track?.cover)
   const title = track?.title || source
   const byline =
     track?.artist || track?.album || (track || media ? source : cn('选择一首歌曲', 'Select a track'))
-  useLayoutEffect(() => {
-    bindFont('island-ui', p.uiFont)
-    bindFont('island-lyrics', p.lyricFont)
-    document.documentElement.lang = en ? 'en' : 'zh-CN'
-  }, [p.uiFont, p.lyricFont, en])
-  useEffect(() => {
-    const value = s.mute ? -1 : s.volume
-    if (!compact || volume.current === value) return
-    volume.current = value
-    showVolume(true)
-    const timer = window.setTimeout(() => showVolume(false), 1100)
-    return () => window.clearTimeout(timer)
-  }, [s.volume, s.mute])
-  useLayoutEffect(() => {
-    const el = root.current!
-    if (compact && wasExpanded.current && !expanded)
-      el.querySelector<HTMLButtonElement>('[data-action="expand"]')?.focus({ preventScroll: true })
-    wasExpanded.current = expanded
-    if (!focus) return
-    let timer: number
-    const wake = () => {
-      delete el.dataset.idle
-      clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        el.dataset.idle = 'true'
-      }, 2400)
-    }
-    wake()
-    window.addEventListener('pointermove', wake)
-    window.addEventListener('keydown', wake)
-    return () => {
-      clearTimeout(timer)
-      delete el.dataset.idle
-      window.removeEventListener('pointermove', wake)
-      window.removeEventListener('keydown', wake)
-      el.querySelector<HTMLButtonElement>('[data-action="focus"]')?.focus()
-    }
-  }, [focus, expanded])
-  useEffect(() => {
-    const escape = (e: KeyboardEvent) => {
-      if (
-        islandInputOwnsKey(e) ||
-        e.key !== 'Escape' ||
-        e.defaultPrevented ||
-        e.repeat ||
-        picker.current?.open
-      )
-        return
-      if (focus) act('focus')
-      else bridge.act(expanded ? 'collapse' : 'close', session)
-    }
-    window.addEventListener('keydown', escape)
-    return () => window.removeEventListener('keydown', escape)
-  }, [session, focus, expanded])
-
   const art = (
     <img
       key={track?.cover}
@@ -219,53 +142,6 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
     </div>
   )
   const level = Math.round(s.volume * 100) + '%'
-  const quick = (
-    kind: 'keep' | 'revert' | 'return' | 'follow' | 'retry' | 'main' | 'undo',
-    label: string
-  ) => <button onClick={() => bridge.act('position', { kind })}>{label}</button>
-  const feedbackKey = layout.failed
-    ? 'retry'
-    : layout.found
-      ? 'found'
-      : layout.back
-        ? 'back'
-        : layout.notice
-  const [dismissed, dismiss] = useState(false)
-  const banner = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    dismiss(false)
-    if (!feedbackKey || feedbackKey === 'retry' || feedbackKey === 'small') return
-    const timer = setTimeout(() => {
-      if (!banner.current?.matches(':focus-within,:hover')) dismiss(true)
-    }, 5500)
-    return () => clearTimeout(timer)
-  }, [feedbackKey])
-  const feedback = layout.failed ? (
-    <>
-      {cn('保存失败', 'Save failed')}
-      {quick('retry', cn('重试', 'Retry'))}
-    </>
-  ) : layout.found ? (
-    <>
-      {cn('已移到这里', 'Moved here')}
-      {quick('keep', cn('保留此位置', 'Keep'))}
-      {quick('revert', cn('还原', 'Restore'))}
-    </>
-  ) : layout.back ? (
-    quick('return', cn('返回原屏', 'Return to display'))
-  ) : layout.notice === 'undo' && layout.undo ? (
-    <>
-      {cn('位置已调整', 'Moved')}
-      {quick('undo', cn('撤销', 'Undo'))}
-    </>
-  ) : layout.notice === 'small' ? (
-    quick('main', cn('在主窗口查看', 'Open main window'))
-  ) : layout.notice === 'independent' && !layout.locked ? (
-    <>
-      {cn('卡片已独立放置', 'Card placed')}
-      {quick('follow', cn('重新跟随', 'Follow'))}
-    </>
-  ) : null
   const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} lyricOnly={lyricOnly} lyricAlign={lyricAlign} />
   return (
     <main
@@ -349,11 +225,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
               caption
             )}
           </button>
-          {!lyricOnly && feedback && !dismissed && !layout.moving && !move.message && (
-            <div ref={banner} className="island-feedback" role="status">
-              {feedback}
-            </div>
-          )}
+          {!lyricOnly && !layout.moving && !move.message && <IslandFeedback layout={layout} en={en} />}
           {transport}
         </>
       ) : (
@@ -445,72 +317,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
             {!focus && button('close', cn('关闭音乐岛', 'Close Music Island'), <Icon name="close" />)}
           </div>
           {layout.windows && (
-            <dialog
-              ref={picker}
-              className="island-picker"
-              onCancel={(e) => {
-                e.preventDefault()
-                closeModal(e.currentTarget)
-              }}
-              aria-label={pickLabel}
-              onClick={(e) => {
-                if (e.target === picker.current) closeModal(picker.current)
-              }}
-            >
-              <div>
-                <header>
-                  {pickLabel}
-                  <button aria-label={cn('关闭', 'Close')} onClick={() => closeModal(picker.current)}>
-                    <Icon name="close" />
-                  </button>
-                </header>
-                {[
-                  { id: -1, name: 'LightMusic' },
-                  {
-                    id: 0,
-                    name:
-                      media?.status === 'unavailable'
-                        ? cn('重新连接 Windows', 'Reconnect Windows')
-                        : cn('Windows · 自动跟随', 'Windows · Auto')
-                  },
-                  ...(media?.players || [])
-                ].map(({ id, name }) => {
-                  const selected = id === (media?.pin ?? -1)
-                  return (
-                    <button
-                      key={id}
-                      data-player={id}
-                      aria-pressed={selected}
-                      onClick={() => selectSource(id)}
-                    >
-                      <span>{name}</span>
-                      {selected && <Check />}
-                    </button>
-                  )
-                })}
-                {media && (
-                  <button
-                    className="island-lookup"
-                    aria-pressed={media.online}
-                    data-action="online"
-                    onClick={() => act('online')}
-                  >
-                    <span>
-                      {cn('联网匹配歌词', 'Find lyrics online')}
-                      <small>
-                        {cn(
-                          '本地未匹配时，向音源发送歌名和歌手。',
-                          'Send title and artist to providers if local lyrics are missing.'
-                        )}
-                      </small>
-                    </span>
-                    <span className="island-switch" aria-hidden>
-                      {media.online && <Check />}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </dialog>
+            <IslandSourcePicker picker={picker} s={s} pickLabel={pickLabel} />
           )}
           {caption}
           <div className="island-bottom">
