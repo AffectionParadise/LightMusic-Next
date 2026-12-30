@@ -10,7 +10,7 @@ import { isXmLive } from '../../shared/ximalaya'
 import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
 import type { PlaybackTools } from './playbackTools'
-import { active, type Command } from '../../shared/model'
+import { active, type Command, type Local } from '../../shared/model'
 import { createPlaybackOutcomes } from './playbackOutcomes'
 import { lyricText, lyricGraphic, placeCurrentLyric } from '../work'
 import type { Output } from '../../services/media/wasapi'
@@ -26,6 +26,11 @@ import type { StyleDirector } from './styleDirector'
 import { readingCommand } from '../preferences/readingCommands'
 
 export type PlaybackSession = ReturnType<typeof createPlaybackSession>
+
+function localAudio(track?: Local) {
+  return !!track?.path && !track.remote && !track.source && !track.video
+}
+
 export function createPlaybackSession({
   lib,
   refresh,
@@ -118,10 +123,15 @@ export function createPlaybackSession({
       requested?: boolean
       startup?: boolean
       auto?: boolean
+      localStep?: boolean
     } = {}
   ) {
     const { afterFailure, prepared, explicit, requested } = options
     play = tools.sleep.select(key, play, !!requested)
+    const hold = options.localStep && !prepared && key !== s.current && play && s.playing &&
+      !s.stopping && !s.error && !s.mePlayback && !s.deviceMissing && !s.outputFallback &&
+      s.prefs.output === 'exclusive' && s.outputInfo && s.startedSession === s.session &&
+      s.pcmSession === undefined && localAudio(lib.data[active(s)?.id ?? ''])
     if (key !== s.current) lib.historyBook.finish('changed')
     order.loading(key)
     if (provider.active) provider.close()
@@ -132,7 +142,7 @@ export function createPlaybackSession({
       releaseStreams(new Set([active(s)?.id ?? '', s.next ?? '']))
     } else {
       s.pcmSession = undefined
-      sink.stop()
+      if (!hold || !sink.holdExclusive(s.session, s.session + 1)) sink.stop()
       s.outputInfo = ''
       releaseStreams()
     }
@@ -261,7 +271,8 @@ export function createPlaybackSession({
       }
     }
     const takeNext = prepared ? source.takeNext(key, target?.id) : undefined
-    select(key, true, position, { prepared, auto, explicit: position > 0 })
+    const localStep = !auto && !!target && localAudio(lib.data[target.id])
+    select(key, true, position, { prepared, auto, localStep, explicit: position > 0 })
     takeNext?.()
     refresh()
   }

@@ -80,17 +80,31 @@ export class Output {
   private lastSession?: number
   private stoppedBy: OutputReopen['reason'] = 'playback'
   private proc?: ReturnType<typeof sinkProcess>
-  private ready = false
+  private ready = ''
+  private pendingSession?: number
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
   // 只有来源解析器能移交未开始录音的输出。PCM 通信仍须新令牌，推送时重新核验所有格式字段。
   continueOpening(previous: number, next: number) {
-    if (this.proc && this.lastSession === previous) this.lastSession = next
+    if (this.proc && this.pendingSession === undefined && this.lastSession === previous) this.lastSession = next
+  }
+  // 手动切换本地歌曲时只短暂保留端点。新媒体仍需等待新令牌的首块 PCM 核实实际路由。
+  holdExclusive(previous: number, next: number) {
+    const proc = this.proc
+    if (!proc || !this.ready || this.lastSession !== previous || this.pendingSession !== undefined ||
+        next !== previous + 1 || !proc.stdin.writable || proc.stdin.writableLength > 0) return false
+    this.pendingSession = next
+    // 正常时每 512 个采样帧就有一块。切歌中止或音频图销毁后不可一直占用设备。
+    this.watchdog = setTimeout(() => {
+      if (this.proc === proc && this.pendingSession === next) this.stop()
+    }, 250)
+    return true
   }
   stop(reason: OutputReopen['reason'] = 'playback') {
     clearTimeout(this.watchdog)
     const proc = this.proc
-    this.ready = false
+    this.ready = ''
+    this.pendingSession = undefined
     this.proc = undefined
     this.identity = ''
     if (proc) {
@@ -116,8 +130,23 @@ export class Output {
     quality: number,
     lowLatency: boolean
   ) {
-    if (bytes.byteLength !== 4096 || !sampleRates.includes(input)) return
+    if (bytes.byteLength !== 4096 || !sampleRates.includes(input) ||
+        (this.proc && this.lastSession !== undefined && session < this.lastSession)) return
     const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
+    if (this.pendingSession !== undefined) {
+      if (session < this.pendingSession) return
+      if (session === this.pendingSession && exclusive && this.identity === identity && this.ready &&
+          this.proc?.stdin.writable && !this.proc.stdin.writableLength) {
+        clearTimeout(this.watchdog)
+        this.pendingSession = undefined
+        this.lastSession = session
+        // 等待输出确认期间播放器仍暂停。首块可能含前一首的尾部，只补静音，不能当新曲送出。
+        this.proc.stdin.write(Buffer.alloc(4096))
+        this.report(this.ready)
+        return
+      }
+      this.stop('format')
+    }
     if (this.lastSession !== session || this.identity !== identity) {
       this.stop('format')
       // 新歌通常使用独立 PCM 会话，仅统计同会话内重开，排除格式协商和重复停止。
@@ -130,8 +159,10 @@ export class Output {
       this.openings++
       const choices = candidates(rate, depth)
       const fail = (reason: OutputReopen['reason'] = 'failure') => {
+        // 交接期间旧管道已退出，下一块新令牌数据可正常重建，旧错误不能让新歌回退。
+        const pending = this.pendingSession !== undefined
         this.stop(reason)
-        this.fallback()
+        if (!pending) this.fallback()
       }
       // 整个协商共用一个时限。管道关闭常先于能力诊断到达，等 close 后再读取完整标准错误。
       this.watchdog = setTimeout(() => fail('timeout'), 12000)
@@ -180,9 +211,9 @@ export class Output {
           const fmt = line?.match(/format=\(string\)([A-Za-z0-9_]+)/)?.[1]
           const actual = line?.match(/rate=\(int\)(\d+)/)?.[1]
           if (fmt && actual) {
-            this.ready = true
+            this.ready = 'WASAPI · ' + actual + ' Hz · ' + fmt
             clearTimeout(this.watchdog)
-            this.report('WASAPI · ' + actual + ' Hz · ' + fmt)
+            this.report(this.ready)
           }
         })
       }

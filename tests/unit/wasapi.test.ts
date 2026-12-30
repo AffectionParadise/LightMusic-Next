@@ -42,6 +42,79 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('同格式独占交接等待新会话，隔离首块和迟到采样，不重启管道', () => {
+  const { output, children, push, report, fallback, device } = setup()
+  push()
+  const child = children[0]
+  child.stdin.read()
+  expect(output.holdExclusive(7, 8)).toBe(false)
+  child.stdout.write(caps + '96000\n')
+  expect(output.holdExclusive(5, 6)).toBe(false)
+  expect(output.holdExclusive(7, 9)).toBe(false)
+  child.stdin.cork()
+  push()
+  expect(output.holdExclusive(7, 8)).toBe(false)
+  child.stdin.uncork()
+  child.stdin.read()
+  expect(output.holdExclusive(7, 8)).toBe(true)
+  expect(output.holdExclusive(7, 8)).toBe(false)
+  push()
+  expect(child.stdin.read()).toBeNull()
+  const next = () => output.push(8, 48000, 96000, 'S24LE', true, Buffer.alloc(4096, 2), device, 8, true)
+  next()
+  expect(child.stdin.read()).toEqual(Buffer.alloc(4096))
+  expect(report).toHaveBeenCalledTimes(2)
+  expect(report).toHaveBeenLastCalledWith('WASAPI · 96000 Hz · S24_32LE')
+  push()
+  next()
+  expect(child.stdin.read()).toEqual(Buffer.alloc(4096, 2))
+  vi.advanceTimersByTime(12000)
+  expect(children).toHaveLength(1)
+  expect(child.kill).not.toHaveBeenCalled()
+  expect(fallback).not.toHaveBeenCalled()
+  output.stop()
+})
+
+it.each(['rate', 'device', 'mode', 'depth', 'input', 'quality', 'latency', 'session'])(
+  '交接时 %s 改变必须重新协商，旧管道不能发送就绪或失败', field => {
+    const { output, children, push, report, fallback, device, reject } = setup()
+    push()
+    children[0].stdout.write(caps + '96000\n')
+    expect(output.holdExclusive(7, 8)).toBe(true)
+    output.push(field === 'session' ? 9 : 8, field === 'input' ? 44100 : 48000,
+      field === 'rate' ? 0 : 96000, field === 'depth' ? 'auto' : 'S24LE', field !== 'mode',
+      Buffer.alloc(4096, 2), field === 'device' ? '' : device, field === 'quality' ? 4 : 8, field !== 'latency')
+    expect(children[0].kill).toHaveBeenCalledOnce()
+    expect(children).toHaveLength(2)
+    reject(children[0])
+    children[0].stdout.write(caps + '48000\n')
+    vi.advanceTimersByTime(300)
+    expect(report).toHaveBeenCalledOnce()
+    expect(fallback).not.toHaveBeenCalled()
+    expect(children[1].kill).not.toHaveBeenCalled()
+    output.stop()
+  }
+)
+
+it.each(['timeout', 'failure', 'default'])('交接中途 %s 时释放端点，下一次有效推送可重建', event => {
+  const { output, children, push, report, fallback, device, reject } = setup()
+  push()
+  children[0].stdout.write(caps + '96000\n')
+  expect(output.holdExclusive(7, 8)).toBe(true)
+  if (event === 'timeout') vi.advanceTimersByTime(250)
+  if (event === 'failure') reject(children[0])
+  if (event === 'default') output.stop('default')
+  expect(children[0].kill).toHaveBeenCalledOnce()
+  expect(fallback).not.toHaveBeenCalled()
+  output.push(8, 48000, 96000, 'S24LE', true, Buffer.alloc(4096), device, 8, true)
+  children[1].stdout.write(caps + '96000\n')
+  vi.advanceTimersByTime(12000)
+  expect(report).toHaveBeenCalledTimes(2)
+  expect(children[1].kill).not.toHaveBeenCalled()
+  expect(fallback).not.toHaveBeenCalled()
+  output.stop()
+})
+
 it('reuses only the pending session output on pre-playback source fallback', () => {
   const { output, device, children } = setup()
   const push = (session: number, input = 48000) =>

@@ -53,6 +53,7 @@ function setup() {
   s.prefs.autoSwitch = true
   s.prefs.transition = 'normal'
   const begin = vi.fn()
+  const sink = { stop: vi.fn(), holdExclusive: vi.fn(() => true) }
   const win = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send: vi.fn() } }
   const playback = createPlaybackSession({
     lib: { s, data, historyBook: { begin, finish: vi.fn() }, readings: { get: vi.fn() } },
@@ -67,7 +68,7 @@ function setup() {
     },
     styleDirector: { begin: vi.fn(), cancel: vi.fn() },
     songLyrics: { loadSongLyrics: vi.fn(), cancel: vi.fn() },
-    sink: { stop: vi.fn() },
+    sink,
     queueEdits: new QueueEdits(),
     sharedOutput: () => true,
     mainWindow: () => win,
@@ -75,8 +76,35 @@ function setup() {
     refresh: vi.fn(),
     broadcast: vi.fn()
   } as unknown as Parameters<typeof createPlaybackSession>[0])
-  return { s, data, playback, begin, win: win as unknown as BrowserWindow }
+  return { s, data, playback, begin, sink, win: win as unknown as BrowserWindow }
 }
+
+it.each(['local', 'remote', 'paused', 'missing', 'opening', 'fallback', 'overlap', 'shared', 'busy'])(
+  '手动切歌只为已就绪的本地独占输出保留端点，场景 %s', async scenario => {
+    const { s, playback, data, win, sink } = setup()
+    data.a.path = 'a.mp3'
+    data.b.path = 'b.mp3'
+    s.prefs.output = 'exclusive'
+    s.startedSession = s.session
+    s.outputInfo = 'WASAPI · 48000 Hz · S16LE'
+    if (scenario === 'remote') data.b.remote = {}
+    if (scenario === 'paused') s.playing = false
+    if (scenario === 'missing') s.deviceMissing = true
+    if (scenario === 'opening') s.outputInfo = ''
+    if (scenario === 'fallback') s.outputFallback = true
+    if (scenario === 'overlap') s.pcmSession = 4
+    if (scenario === 'shared') s.prefs.output = 'browser'
+    if (scenario === 'busy') sink.holdExclusive.mockReturnValue(false)
+    await playback.handle({ type: 'next' }, win)
+    expect(s.current).toBe('last')
+    expect(s.session).toBe(6)
+    expect(s.pcmSession).toBeUndefined()
+    expect(s.outputInfo).toBe('')
+    if (scenario === 'local' || scenario === 'busy') expect(sink.holdExclusive).toHaveBeenCalledWith(5, 6)
+    else expect(sink.holdExclusive).not.toHaveBeenCalled()
+    expect(sink.stop).toHaveBeenCalledTimes(scenario === 'local' ? 0 : 1)
+  }
+)
 
 it('同编号替换预备录音时，旧请求不能将音质带入下一会话', () => {
   const { s, data, playback } = setup()
