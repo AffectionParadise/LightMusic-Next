@@ -456,6 +456,42 @@ it('keeps a partial collection visible, without requesting a private season or i
   await expect(request('playlistId', 'season77_12')).rejects.toThrow('restricted')
   expect(calls.length).toBe(before + 1)
 })
+it.each([
+  [true, 1, 20, 1, undefined, true],
+  [true, 2, 3, 2, undefined, false],
+  [true, 1, 0, 1, undefined, false],
+  [false, 1, 20, 20, 20, false],
+  [false, 1, 20, 23, 23, true],
+  [false, 2, 3, 23, 23, false]
+] as const)(
+  'paginates collection directories by response type (home=%s, page=%i, rows=%i, reported=%i)',
+  async (home, page, count, reported, total, more) => {
+    const groups = Array.from({ length: count }, (_, i) => ({
+      meta: { mid: 77, season_id: (page - 1) * 20 + i + 1, name: 'collection ' + i }
+    }))
+    fixture((url) => {
+      if (home && url.pathname.endsWith('seasons_series_list')) return Response.json({ code: -352 })
+      return {
+        items_lists: {
+          page: { page_num: page, page_size: 20, total: reported },
+          seasons_list: groups,
+          series_list: []
+        }
+      }
+    })
+    const result = await request('userCollectionsId', '77', page)
+    expect(result.items).toHaveLength(count)
+    expect(result.more).toBe(more)
+    expect(result.total).toBe(total)
+  }
+)
+it('rejects restricted collection directories and mismatched page numbers', async () => {
+  const calls = fixture(() => Response.json({ code: -403 }))
+  await expect(request('userCollectionsId', '77')).rejects.toThrow('restricted')
+  expect(calls).toHaveLength(1)
+  fixture(() => ({ items_lists: { page: { page_num: 1, total: 1 }, series_list: [] } }))
+  await expect(request('userCollectionsId', '77', 2)).rejects.toThrow('schema page')
+})
 it('uses the first trusted public episode cover when the collection art cannot be loaded', async () => {
   const group = {
     meta: { mid: 77, season_id: 12, name: 'test', total: 1, cover: 'https://untrusted.example/image.jpg' },
