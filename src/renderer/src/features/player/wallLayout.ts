@@ -1,11 +1,20 @@
+import { isQueueSuffix } from '../../../../core/queue'
+
 export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
 
-// 同一首歌可以多次入队。当前项失效或不在可浏览的歌曲中时，没有可用于截断的边界。
-export function wallThroughCurrent(entries: WallEntry[], current?: string) {
+// 随机、插播和回退会让待播项分散在队列各处。按位置键排除已排程项，保留原始队列顺序。
+export function wallRadioEntries(entries: WallEntry[], current?: string, upcoming?: string[]) {
   if (!current) return entries
   const index = entries.findIndex(item => item.key === current)
-  return index < 0 || index === entries.length - 1 ? entries : entries.slice(0, index + 1)
+  if (index < 0) return entries
+  // 旧快照缺少计划时才按当前项截断。已确定没有待播时保留整轮。
+  if (!upcoming) return index === entries.length - 1 ? entries : entries.slice(0, index + 1)
+  if (!upcoming.length) return entries
+  const end = entries.length - upcoming.length
+  if (index < end && isQueueSuffix(entries, upcoming)) return entries.slice(0, end)
+  const pending = new Set(upcoming)
+  return entries.filter(item => item.key === current || !pending.has(item.key))
 }
 
 // 行包含末尾间距，拖放到间距表示插在该行之后。
@@ -51,22 +60,28 @@ export function wallNearestRow(row: number, center: number, period: number) {
 }
 
 // 行高变化时精确映射滚动范围两端，列数变化时跟随首个可见项。
-export function wallScrollAfterResize(old: WallView, next: WallView, top: number, playing?: number, first?: number) {
+export function wallScrollAfterResize(
+  old: WallView, next: WallView, top: number, playing?: number, edit?: { first: number; previousPlaying: number }
+) {
   const row = top / old.stride
   const logical = old.offset && old.period ? Math.floor(row) % old.period : Math.floor(row)
   const slot = logical * old.columns
-  const index = first ?? old.layout?.before(slot) ?? slot
+  const index = edit?.first ?? old.layout?.before(slot) ?? slot
   const nextRow = next.layout?.row(index) ?? Math.floor(index / next.columns)
   const sameGrid = old.columns === next.columns && old.layout === next.layout
+  const resized = !sameGrid || old.stride !== next.stride || old.height !== next.height
   let target = (nextRow + (next.offset ?? 0) + row % 1) * next.stride
-  if (!old.offset && !next.offset && old.end > 0 && first === undefined) {
+  if (!old.offset && !next.offset && old.end > 0 && !edit && resized) {
     if (old.end - top < 1) target = next.end
     else if (sameGrid) target = top * next.end / old.end
   }
-  // 避免较短的封面墙停在两个不完整行之间。
-  if (next.height < 2 * next.stride) target = Math.round(target / next.stride) * next.stride
-  if (playing !== undefined && playing >= 0) {
-    const active = old.layout?.row(playing) ?? Math.floor(playing / old.columns)
+  // 仅在尺寸变化时对齐整行。编辑队尾、往返筛选都应保留手动滚动的行内偏移。
+  if (resized && next.height < 2 * next.stride) target = Math.round(target / next.stride) * next.stride
+  const previous = edit?.previousPlaying ?? playing
+  if (playing !== undefined && playing >= 0 && previous !== undefined && previous >= 0 &&
+      (resized || previous !== playing || Math.abs(target - top) > 1)) {
+    // 拖动后同一队列项的序号可能改变。只跟随原来可见的当前项，避免把正在浏览的用户拉回去。
+    const active = old.layout?.row(previous) ?? Math.floor(previous / old.columns)
     const center = (wallNearestRow(active, row + old.height / (2 * old.stride) - .5,
       old.offset ? old.period ?? 0 : 0) + .5) * old.stride
     if (center >= top && center <= top + old.height) {

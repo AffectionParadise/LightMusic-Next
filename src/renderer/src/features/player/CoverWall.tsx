@@ -12,7 +12,7 @@ import {
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { Disc3, ListMusic } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
-import { wallLayout, wallNearestRow, wallThroughCurrent } from './wallLayout'
+import { wallLayout, wallNearestRow, wallRadioEntries } from './wallLayout'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCoverFollow } from './useCoverFlight'
 import { useMotion } from '../../lib/useMotion'
@@ -50,14 +50,15 @@ export function useWallTracks(s: Shared['s'], collection: string, query: string)
   const p = s.prefs
   const hideNext = p.wallSuite === 'radio' && p.wallRadioHide && !collection
   const cutoff = hideNext ? s.current : undefined
+  const upcoming = hideNext ? s.queueView?.upcoming : undefined
   const all = useMemo(() => {
     const list = s.lists.find((x) => x.id === collection)
     const entries = list ? list.ids.map((id, i) => ({ id, key: String(i) })) : s.queue
     return entries.filter(({ id }) => s.tracks[id] && !s.tracks[id].video && !s.tracks[id].missing)
   }, [s.lists, s.queue, s.tracks, collection])
+  // 按播放计划过滤后再搜索，输入关键词不应重建待播集合。
+  const visible = useMemo(() => wallRadioEntries(all, cutoff, upcoming), [all, cutoff, upcoming])
   const items = useMemo(() => {
-    // 先确定电台范围再搜索，关键词即使不匹配当前歌曲也不能改变边界。
-    const visible = wallThroughCurrent(all, cutoff)
     if (!query) return visible
     const terms = query.split(/\s+/)
     return visible.filter(({ id }) => {
@@ -65,7 +66,7 @@ export function useWallTracks(s: Shared['s'], collection: string, query: string)
       const text = normalize([track.title, track.artist, track.album, track.filename].join(' '))
       return terms.every((term) => text.includes(term))
     })
-  }, [all, cutoff, query, s.tracks])
+  }, [visible, query, s.tracks])
   return { all, items, limited: hideNext }
 }
 

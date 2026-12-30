@@ -7,6 +7,7 @@ type WallView = {
   columns: number; stride: number; width: number; height: number; offset: number; period: number
   layout: ReturnType<typeof wallLayout>
 }
+type WallOrigin = { view: WallView & { end: number }; top: number }
 type FollowOptions = WallView & {
   gap: number; now: number; current: string
   collection: string; query: string; limited: boolean
@@ -31,11 +32,11 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   useWallMorph(viewport,collection,reduce)
   const [cursor, focus] = useState(Math.max(now, 0))
   const previous = useRef<{
-    view: WallView & {end: number}; current: string; items: FollowOptions['items']
+    view: WallView & {end: number}; current: string; now: number; items: FollowOptions['items']
     query: string; limited: boolean; locate: number
   } | null>(null)
-  const origin = useRef<{ view: WallView & { end: number }; top: number } | null>(null)
-  const resume = useRef(new Map<boolean, WallPosition & { origin: typeof origin.current }>())
+  const origin = useRef<WallOrigin | null>(null)
+  const resume = useRef(new Map<boolean, WallPosition & { origin?: WallOrigin & { current: string; now: number } }>())
   const last = useRef(0)
   const frame = useRef(0)
   const selection = useRef(cursor)
@@ -84,29 +85,32 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     if (!el || !width || el.clientWidth !== width) return
     const old = previous.current
     const view = { columns, stride, width, height, offset, period, layout, end: Math.max(0, el.scrollHeight - el.clientHeight) }
-    previous.current = { view, current, items, query, limited, locate }
+    previous.current = { view, current, now, items, query, limited, locate }
     const changed = old && old.current !== current
     const locating = old && old.locate !== locate
-    const scope = old && (old.query !== query || old.limited !== limited)
+    const queryChanged = old && old.query !== query
+    const scope = old && (queryChanged || old.limited !== limited)
     const resizing = old && (old.view.layout !== layout || old.view.height !== height ||
       old.view.stride !== stride || old.view.offset !== offset)
-    const moving = old && old.items !== items && !scope &&
+    const moving = old && old.items !== items && !queryChanged &&
       (old.items.length !== items.length || old.items.some((item, i) =>
         item.key !== items[i].key || item.id !== items[i].id))
     const traveling = el.dataset.following !== undefined
     if (old && !resizing && !scope && !changed && !locating && !moving && !(traveling && (reduce || !follow))) return
     interrupt()
-    // 筛选或电台截断可能先把占位高度缩到零，应使用上次观察到的偏移，避免读取已截断的位置。
+    // 切换范围可能先把占位高度缩到零。记录原偏移以及当前项在这个范围里的序号。
     if (scope && !old.query) {
-      const base = origin.current
-      const saved = bookmark(old.items, selection.current, base?.view ?? old.view, base?.top ?? last.current)
-      if (saved) resume.current.set(old.limited, { ...saved, origin: base })
+      const base = origin.current ?? { view: old.view, top: last.current }
+      const saved = bookmark(old.items, selection.current, base.view, base.top)
+      if (saved) resume.current.set(old.limited, { ...saved, origin: { ...base, current: old.current, now: old.now } })
     }
     if (locating || (changed && follow)) resume.current.clear()
+    // 关闭跟随时保留完整队列的手动位置，但上一首对应的隐藏范围已经失效。
+    else if (changed && !limited) resume.current.delete(true)
     const key = wallKey(collection)
     const playing = follow && !collection ? current : undefined
     const remembered = !old && readPosition(key, playing)
-    if (remembered && query) resume.current.set(limited, { ...remembered, origin: null })
+    if (remembered && query) resume.current.set(limited, remembered)
     const local = !query && scope && resume.current.get(limited)
     const saved = local || (query ? !old && readPosition(key + '.result', playing) : remembered)
     // 选择器关闭时队列也可能变更。原位置被移除后不能凭歌曲编号匹配其他重复项。
@@ -131,9 +135,14 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
       if (local && local.origin && first >= 0) {
         const base = local.origin
         const row = Math.floor(base.top / base.view.stride) % base.view.period
-        if (base.view.layout.before(row * base.view.columns) === first && base.view.period === base.view.layout.row(items.length - 1) + 1) {
-          origin.current = base
-          place(wallScrollAfterResize(base.view, view, base.top, follow ? now : undefined), true)
+        const same = base.view.layout.before(row * base.view.columns) === first &&
+          base.view.period === base.view.layout.row(items.length - 1) + 1
+        // 隐藏期间也可以在索引拖动当前项。即使首行和总行数不变，旧位置也可能不再包含它。
+        if (same || !collection) {
+          const edit = !collection && (!same || base.now !== now) ? { first, previousPlaying: base.now } : undefined
+          if (!edit) origin.current = base
+          const playing = follow && base.current === current ? now : undefined
+          place(wallScrollAfterResize(base.view, view, base.top, playing, edit), !edit)
           return
         }
       }
@@ -141,14 +150,18 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
         (offset + (first < 0 ? layout.row(restored) : layout.row(first) + saved.fraction)) * stride)
       return
     }
-    if (old && !scope && !seek && !(traveling && follow)) {
+    if (old && !queryChanged && !seek && !(traveling && follow)) {
       if (!moving && !resizing) return
+      if (moving) {
+        const row = Math.floor(last.current / old.view.stride) % Math.max(1, old.view.period)
+        const top = old.view.layout.before(row * old.view.columns)
+        const first = wallCursorAfterEdit(old.items, items, top, collection)
+        place(wallScrollAfterResize(old.view, view, last.current, follow && !changed && !collection ? now : undefined,
+          first < 0 ? undefined : { first, previousPlaying: old.now }))
+        return
+      }
       const base = origin.current ?? { view: old.view, top: last.current }
-      const entry = moving && bookmark(old.items, selection.current, old.view, last.current)
-      const first = entry ? wallIndexOf(items, entry.top, collection) : -1
-      const y = moving ? wallScrollAfterResize(old.view, view, last.current, undefined, first < 0 ? undefined : first)
-        : wallScrollAfterResize(base.view, view, base.top, follow ? now : undefined)
-      place(y, !moving)
+      place(wallScrollAfterResize(base.view, view, base.top, follow ? now : undefined), true)
       return
     }
     const row = offset + layout.row(Math.max(0, now))

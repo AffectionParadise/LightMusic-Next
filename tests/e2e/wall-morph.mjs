@@ -66,7 +66,7 @@ try {
   assert.equal(await w.evaluate(()=>window.gridFrames.length),0)
   console.log('PASS interrupted multi-cover return, cleanup and reduced motion')
 
-  // 第一项和最后一项是同一首歌。电台只在用户开启隐藏后才按当前队列键截断。
+  // 第一项和最后一项是同一首歌。电台只在开启隐藏后才按队列键过滤待播项。
   await w.locator('.wall-choice').getByRole('button',{name:'电台',exact:true}).click()
   await w.locator('.cover-browser[data-suite=radio]').waitFor()
   await picker.selectOption('')
@@ -84,8 +84,74 @@ try {
   await upcoming.click()
   await w.locator('.wall-tile[data-entry=t0][aria-setsize="9"]').waitFor()
   assert.equal(await first.getAttribute('aria-setsize'),'9')
+  // 将当前项移到同一录音的另一次入队之后。改为随机播放时，列表中排在前面的八项仍属待播。
+  await w.evaluate(async()=>{
+    const state=await window.light.initial()
+    await window.light.send({type:'queueEdit',action:'after',keys:['t0'],anchor:'t8',version:state.queueView.version})
+    await window.light.send({type:'settings',patch:{mode:104,shuffleRoundNoRepeat:true}})
+  })
+  await w.locator('.wall-tile[data-entry=t0][aria-posinset="9"]').waitFor()
+  await upcoming.click()
+  await w.locator('.wall-collection').getByText('1/9',{exact:true}).waitFor()
+  assert.equal(await first.getAttribute('aria-setsize'),'1')
+  await w.evaluate(()=>window.light.send({type:'settings',patch:{mode:103}}))
+  await w.locator('.wall-tile[data-entry=t0][aria-setsize="9"]').waitFor()
+  assert.equal(await first.getAttribute('aria-posinset'),'9')
+  assert.equal(await upcoming.getAttribute('aria-pressed'),'true')
+  console.log('PASS radio hides the scheduled entries after reordering and switching shuffle mode')
+
+  // 在隐藏视图把当前项移到队尾，再显示完整队列，不能恢复拖动前的旧位置。
+  await w.evaluate(async ids=>{
+    await window.light.send({type:'settings',patch:{wallFollow:true}})
+    await window.light.send({type:'append',ids})
+    const s=await window.light.initial()
+    await window.light.send({type:'queueEdit',action:'release',keys:s.queueView.tail,version:s.queueView.version})
+  },Array.from({length:64},(_,i)=>ids[i%ids.length]))
+  await w.locator('.wall-collection').getByText('9/73',{exact:true}).waitFor()
+  await upcoming.click()
+  await w.locator('.wall-locate').click()
+  const showsCurrent=()=>w.waitForFunction(()=>{
+    const wall=document.querySelector('.cover-wall')
+    const rect=wall.querySelector('[data-entry=t0][aria-selected=true]')?.getBoundingClientRect()
+    const box=wall.getBoundingClientRect()
+    return !wall.dataset.following && rect && rect.top>=box.top-1 && rect.bottom<=box.bottom+1
+  })
+  await showsCurrent()
+  await upcoming.click()
+  await w.locator('.wall-collection').getByText('9/73',{exact:true}).waitFor()
+  await w.evaluate(async()=>{
+    const s=await window.light.initial()
+    await window.light.send({type:'queueEdit',action:'after',keys:['t0'],anchor:s.queue.at(-1).key,version:s.queueView.version})
+  })
+  await w.locator('.wall-tile[data-entry=t0][aria-posinset="73"]').waitFor()
+  await showsCurrent()
+  await upcoming.click()
+  await w.locator('.wall-upcoming[aria-pressed=false]').waitFor()
+  await showsCurrent()
+  console.log('PASS radio keeps the moved occurrence visible when restoring all covers')
+
+  // 关闭跟随并手动浏览后，切歌再打开隐藏范围，不能跳回前一首留下的队尾位置。
+  const wall=w.locator('.cover-wall')
+  await w.evaluate(()=>window.light.send({type:'settings',patch:{wallFollow:false}}))
+  const manual=await wall.evaluate(async el=>{
+    el.scrollTop=213
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    return el.scrollTop
+  })
+  assert(Math.abs(manual-213)<=1)
+  await w.evaluate(async()=>{
+    const s=await window.light.initial()
+    await window.light.send({type:'select',id:s.queue[56].key})
+    await window.light.send({type:'toggle'})
+  })
+  await upcoming.click()
+  await w.locator('.wall-collection').getByText('57/73',{exact:true}).waitFor()
+  assert(Math.abs(await wall.evaluate(el=>el.scrollTop)-manual)<=1)
+  await upcoming.click()
+  await w.locator('.wall-upcoming[aria-pressed=false]').waitFor()
+  assert(Math.abs(await wall.evaluate(el=>el.scrollTop)-manual)<=1)
   assert.deepEqual(errors,[])
-  console.log('PASS radio starts with all nine entries, limits the queue only and restores all entries')
+  console.log('PASS manual scrolling survives track changes and toggling upcoming entries')
 }catch(e){
   console.log(errors,await w.evaluate(()=>[document.querySelector('.wall-collection select')?.value,
     document.querySelectorAll('.wall-tile').length,window.gridFrames?.length,window.gridFrames?.[0]?.slice(0,3)]))

@@ -1,18 +1,42 @@
 import { expect, it } from 'vitest'
 import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize,
-  wallCursorAfterEdit, wallDragTarget, wallEdgeSpeed, wallThroughCurrent } from '../../src/renderer/src/features/player/wallLayout'
+  wallCursorAfterEdit, wallDragTarget, wallEdgeSpeed, wallRadioEntries } from '../../src/renderer/src/features/player/wallLayout'
 import { playerChoices, validPlayerChoice } from '../../src/shared/playerChoices'
 
 it('shows the complete radio queue by default and limits only at a valid occurrence', () => {
   const queue = ['a', 'b', 'a', 'c'].map((id, i) => ({ id, key: 't' + i }))
   expect(playerChoices.wallRadioHide).toBe(false)
-  expect(wallThroughCurrent(queue)).toBe(queue)
-  expect(wallThroughCurrent(queue, 't0')).toEqual([queue[0]])
-  expect(wallThroughCurrent(queue, 't2')).toEqual(queue.slice(0, 3))
-  expect(wallThroughCurrent(queue, 't3')).toBe(queue)
-  expect(wallThroughCurrent(queue, 'a')).toBe(queue)
-  expect(wallThroughCurrent(queue, '')).toBe(queue)
-  expect(wallThroughCurrent([], 't0')).toEqual([])
+  expect(wallRadioEntries(queue)).toBe(queue)
+  expect(wallRadioEntries(queue, 't0')).toEqual([queue[0]])
+  expect(wallRadioEntries(queue, 't2')).toEqual(queue.slice(0, 3))
+  expect(wallRadioEntries(queue, 't3')).toBe(queue)
+  expect(wallRadioEntries(queue, 'a')).toBe(queue)
+  expect(wallRadioEntries(queue, '')).toBe(queue)
+  expect(wallRadioEntries([], 't0')).toEqual([])
+})
+
+it('hides scheduled occurrences in shuffle, priority and backward playback without reordering covers', () => {
+  const q = ['a', 'b', 'a', 'c', 'd'].map((id, i) => ({ id, key: 'k' + i }))
+  expect(wallRadioEntries(q, 'k2', ['k3', 'k4'])).toEqual(q.slice(0, 3))
+  expect(wallRadioEntries(q, 'k2', ['k0', 'k4', 'k1'])).toEqual([q[2], q[3]])
+  expect(wallRadioEntries(q, 'k2', ['k0'])).toEqual(q.slice(1))
+  expect(wallRadioEntries(q, 'k2', [])).toBe(q)
+  expect(wallRadioEntries(q, 'k2', ['k2', 'removed', 'k1'])).toEqual([q[0], ...q.slice(2)])
+  expect(wallRadioEntries(q, 'removed', ['k0'])).toBe(q)
+  expect(wallRadioEntries(q, undefined, ['k1'])).toBe(q)
+})
+
+it('retains partial rows on queue edits and follows only a previously visible playing occurrence', () => {
+  const view = { columns: 7, stride: 185, height: 348, end: 2330 }
+  const longer = { ...view, end: 2515 }
+  const same = { first: 21, previousPlaying: 40 }
+  expect(wallScrollAfterResize(view, longer, 612, 40, same)).toBeCloseTo(612)
+  expect(wallScrollAfterResize(view, view, 612)).toBeCloseTo(612)
+  expect(wallScrollAfterResize(view, view, 612, 90, same)).toBeCloseTo(612)
+  const reorder = { first: 28, previousPlaying: 40 }
+  expect(wallScrollAfterResize(view, view, 850, 90, reorder)).toBe(2220)
+  expect(wallScrollAfterResize(view, view, 850, undefined, reorder)).toBeCloseTo(850)
+  expect(wallScrollAfterResize(view, view, 2220, 3, { first: 85, previousPlaying: 90 })).toBe(0)
 })
 
 it('keeps the same occurrence across edits and picks its surviving neighbour after removal', () => {
