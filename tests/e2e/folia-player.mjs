@@ -51,7 +51,8 @@ const close = async (fromTools = false) => {
   await w.keyboard.press('Escape')
   await w.locator('.backdrop').waitFor({ state: 'hidden' })
 }
-const stage = w.frameLocator('main > .folia').locator('#stage')
+const frame = w.frameLocator('main > .folia')
+const stage = frame.locator('#stage')
 try {
   await w.locator('header').waitFor()
   await send({ type: 'play', ids, index: 0 })
@@ -63,14 +64,16 @@ try {
   await send({ type: 'toggle' })
   // 直接测试渲染器。译文缺失时也应像手动布局一样遵守预览开关，不播放或跳转音频。
   const display = (await state()).prefs.foliaDisplay
-  const preview = stage.getByText('秋日回声',{exact:true})
+  const captions = frame.locator('.lm-captions[data-mode="sonnet"]')
+  const preview = captions.locator('[data-companion="next"]').filter({ hasText: /^秋日回声$/ })
   await set({foliaDisplay:{...display,upcoming:true}})
   await preview.first().waitFor()
   await set({foliaDisplay:{...display,upcoming:false}})
   await preview.first().waitFor({state:'hidden'})
   await set({foliaDisplay:{...display,rows:'current+next+next'}})
   await preview.first().waitFor()
-  await stage.getByText('花开',{exact:true}).first().waitFor()
+  await captions.locator('[data-companion="next"]').filter({ hasText: /^花开$/ }).waitFor()
+  assert.deepEqual(await captions.locator('[data-companion]').allTextContents(), ['晚风吹过山岗', '秋日回声', '花开'])
   await set({foliaDisplay:display})
   await preview.first().waitFor({state:'hidden'})
   assert.equal((await state()).playing,false)

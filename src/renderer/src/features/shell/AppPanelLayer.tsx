@@ -4,6 +4,7 @@ import type { Theme } from '../../../../core/theme'
 import { privateMode } from '../../../../shared/playHistory'
 import { silent } from '../../lib/windowState'
 import type { Shared } from '../../lib/appContract'
+import type { usePanelStack } from '../../lib/usePanelStack'
 import type { OpenAuthor } from '../comments/Comments'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
 import type { LibraryRequest } from '../library/Library'
@@ -29,7 +30,8 @@ import { isTrackTool, optionsPanelKey, parseAppPanel } from './appPanelModel'
 type Guide = ReturnType<typeof useQuickStart>
 
 export type AppPanelLayerProps = {
-  panel: string
+  frames: ReturnType<typeof usePanelStack>['frames']
+  closePanels: () => void
   shared: Shared
   s: State
   original: State
@@ -65,9 +67,22 @@ export type AppPanelLayerProps = {
   previewTheme: (value: string | Theme) => void
 }
 
-// 面板层只负责根据应用面板标识选择页面，窗口订阅和命令副作用仍由应用入口提供。
-export function AppPanelLayer({
+// 深度相同的图层沿用原实例。末尾留一层空位，让刚关闭的对话框在原位置完成退场并归还焦点。
+export function AppPanelLayer({ frames, ...props }: AppPanelLayerProps) {
+  return [...frames, null].map((entry, depth) => (
+    <PanelFrame
+      key={depth}
+      {...props}
+      panel={entry?.panel ?? ''}
+      shared={entry ? { ...props.shared, open: entry.open } : props.shared}
+    />
+  ))
+}
+
+// 每一层只操作自己的窗口。明确导航到曲库或播放页时才关闭所有父窗口。
+function PanelFrame({
   panel,
+  closePanels,
   shared,
   s,
   original,
@@ -101,7 +116,7 @@ export function AppPanelLayer({
   visitCredit,
   visitAuthor,
   previewTheme
-}: AppPanelLayerProps) {
+}: Omit<AppPanelLayerProps, 'frames'> & { panel: string }) {
   const { send, set, open } = shared
   const { tool, toolId, scoreInstrument } = parseAppPanel(panel)
   const toolTrack = toolId ? s.tracks[toolId] : t
@@ -202,7 +217,7 @@ export function AppPanelLayer({
           details={visitCredit}
           {...shared}
           expand={(queueContext) => {
-            open('')
+            closePanels()
             expand(false)
             requestPage({ page: 'queue', queueContext })
           }}
@@ -217,7 +232,7 @@ export function AppPanelLayer({
             {...shared}
             s={original}
             visit={(page) => {
-              open('')
+              closePanels()
               setBrowse(false)
               expand(page === 'lyrics')
               if (page === 'lyrics') {

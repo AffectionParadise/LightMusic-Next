@@ -2,11 +2,12 @@
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import assert from 'node:assert/strict'
 
-const root = mkdtempSync(join(tmpdir(), 'lm-folia-seek-'))
+using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-seek-'))
+const root = profile.path
 const id = 'a'.repeat(64)
 const path = join(root, id + '.wav')
 writeFileSync(path, guideWave(90))
@@ -72,7 +73,10 @@ try {
   // 本例读取即将显示的字幕，该功能可选且默认关闭。
   const display = await w.evaluate(async () => (await window.light.initial()).prefs.foliaDisplay)
   await send({ type: 'settings', patch: { style: 'sonnet', foliaDisplay: { ...display, upcoming: true } } })
-  const stage = w.frameLocator('iframe.folia').locator('#stage')
+  const frame = w.frameLocator('iframe.folia')
+  const stage = frame.locator('#stage')
+  const captions = frame.locator('.lm-captions[data-mode="sonnet"]')
+  const next = captions.locator('[data-companion="next"]')
   await stage.locator('canvas').first().waitFor()
   const { session } = await w.evaluate(() => window.light.initial())
   await w.evaluate(async () => {
@@ -89,16 +93,18 @@ try {
       const time = +document.querySelector('#audio-system').dataset.clock
       return time > 9.94 && time < 10
     })
-    await stage.getByText('Boundary', { exact: true }).first().waitFor()
-    const changes = await stage.evaluate(
+    await next.filter({ hasText: /^Boundary$/ }).waitFor()
+    // 字幕挂在舞台文档的 body 下。时钟冻结期间同时检查整层被替换和行内文字变化。
+    const changes = await captions.evaluate(
       (el) =>
         new Promise((resolve) => {
           const initial = el.innerText
           let changed = false
           const watch = new MutationObserver(() => {
-            if (el.innerText !== initial) changed = true
+            if (!el.isConnected || el.innerText !== initial || el.dataset.original !== 'Current') changed = true
           })
-          watch.observe(el, { childList: true, characterData: true, subtree: true })
+          watch.observe(document.body, { childList: true, characterData: true, subtree: true,
+            attributes: true, attributeFilter: ['data-original'] })
           setTimeout(() => {
             watch.disconnect()
             resolve(changed)
@@ -158,10 +164,10 @@ try {
     await ctx.resume()
   })
   await w.waitForFunction(() => +document.querySelector('#audio-system').dataset.clock > 10.25)
-  await stage.getByText('Far', { exact: true }).first().waitFor()
+  await next.filter({ hasText: /^Far$/ }).waitFor()
   await send({ type: 'toggle' })
   await seek(9.98)
-  await stage.getByText('Boundary', { exact: true }).first().waitFor()
+  await next.filter({ hasText: /^Boundary$/ }).waitFor()
   const state = await w.evaluate(() => window.light.initial())
   assert.equal(state.playing, false)
   assert.equal(state.session, session)

@@ -52,6 +52,7 @@ import { DonationDialog } from './features/settings/DonationDialog'
 import { CommandPalette } from './features/commands/CommandPalette'
 import { ArtworkViewer } from './features/catalogue/Gallery'
 import { useAppWindow } from './lib/useAppWindow'
+import { usePanelStack } from './lib/usePanelStack'
 import { useAppAppearance } from './features/settings/useAppAppearance'
 import { useCommandFeedback, commandToast, ToastIcon, type Toast } from './features/commands/useCommandFeedback'
 import { useAppCommands } from './features/commands/useAppCommands'
@@ -62,8 +63,8 @@ import { AppPanelLayer } from './features/shell/AppPanelLayer'
 type BiliDetailsRequest = { term: string; title: string }
 
 export function App() {
-  const [panel, open] = useState(''),
-    [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
+  const { panel, open, frames, reset: closePanels } = usePanelStack()
+  const [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
     [pageRequest, requestPage] = useState<LibraryRequest>(),
     [biliDetails, setBiliDetails] = useState<BiliDetailsRequest>(),
     [toast, note] = useState<Toast>(),
@@ -105,7 +106,7 @@ export function App() {
   },[ready])
   const [showLyrics, setShowLyrics] = useState(false)
   const guide = useQuickStart(s, t, clock, role === 'main' && mainVisible && !s.mini, panel, full, !!drag, open, (page) => {
-    open('')
+    closePanels()
     setBrowse(false)
     expand(false)
     requestPage({ page, guide: true })
@@ -174,7 +175,7 @@ export function App() {
     requestCredit(target)
     setBrowse(false)
     expand(false)
-    open('')
+    closePanels()
   }
   const visitAuthor: OpenAuthor = (a, coverOrigin) =>
     visitCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
@@ -485,7 +486,8 @@ export function App() {
         )}
       </Layer>
       <AppPanelLayer
-        panel={panel}
+        frames={frames}
+        closePanels={closePanels}
         shared={shared}
         s={s}
         original={original}
@@ -531,7 +533,7 @@ export function App() {
             en={en}
             send={send}
             visit={(favoriteKey) => {
-              open('')
+              closePanels()
               setBrowse(false)
               expand(false)
               requestPage({ page: 'liked', favoriteKey })

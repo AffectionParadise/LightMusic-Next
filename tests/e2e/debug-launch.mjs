@@ -113,7 +113,9 @@ await withSnapshot(
       assert.ok(!existsSync(join(stage, '.building')))
       const sonnet = frame.locator('#stage[data-mode=sonnet]')
       await sonnet.locator('canvas').first().waitFor()
-      await sonnet.getByText('舞台加载完成', { exact: true }).first().waitFor()
+      // 主舞台由画布渲染，下一句由同一文档中的独立字幕层显示。核验这一句和下一句，避免命中其他提示文字。
+      const captions = frame.locator('.lm-captions[data-mode="sonnet"][data-original="快照测试"]')
+      await captions.locator('[data-companion="next"]').filter({ hasText: /^舞台加载完成$/ }).waitFor()
       console.log('PASS Folia canvas and local lyrics on first open')
       console.log('stage', Date.now() - start, 'ms')
     } finally {
