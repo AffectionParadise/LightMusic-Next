@@ -11,3 +11,23 @@ export function matchesPlaybackRequest(
     (s.transitionFrom != null && request === 'next-' + s.transitionFrom)
   )
 }
+
+export type PlaybackIntent = { session: number; stale: () => boolean }
+
+// 会话号只在实际切歌后变化。目录、关联 MV 和本地扫描从开始等待时就应互相取代。
+export function createPlaybackIntents(s: Pick<State, 'session'>, isExiting: () => boolean) {
+  let revision = 0
+  function invalidate() {
+    revision++
+  }
+  function capture(): PlaybackIntent {
+    const session = s.session
+    const request = revision
+    return { session, stale: () => isExiting() || session !== s.session || request !== revision }
+  }
+  function begin() {
+    invalidate()
+    return capture()
+  }
+  return { begin, invalidate, capture }
+}

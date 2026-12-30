@@ -1,33 +1,24 @@
 import {
-  isAppearanceAction, isFoliaAction, isPluginConfiguration,
+  changesPlayback, isDownloadAction, isAppearanceAction, isFoliaAction, isPluginConfiguration,
   isFavoriteAction, isHistoryAction, isCatalogAction, isMixAction, isStorageAction
 } from '../commandGroups'
+import { createPlaybackIntents } from '../playback/requestIdentity'
+import { createMediaRequests } from './mediaRequests'
+import { createDownloadActions } from '../downloads/downloadActions'
 import { cancelLxSearch, searchLx, takeLxTrack } from '../integrations/lx'
 import type { PlaybackSession } from '../playback/session'
 import type { PlayerWindows } from '../windows/playerWindows'
-import { canManage } from '../../shared/downloadCenter'
 import { ask } from '../decision'
 import { isXmLive } from '../../shared/ximalaya'
 import { appendUnique, jotTracks, replaceListIds, scratchpadLimit } from '../../core/lists'
-import { type BrowserWindow, dialog, shell } from 'electron'
-import { acceptsJob } from '../../shared/download'
-import { isLyricFormat } from '../../shared/lyricFiles'
-import { extname } from 'node:path'
-import fs from 'node:fs'
+import type { BrowserWindow } from 'electron'
 import type { PlaybackTools } from '../playback/playbackTools'
-import { active, type Command } from '../../shared/model'
-import type { Local } from '../../shared/model'
+import type { Command, Local } from '../../shared/model'
 import { entries, chooseQueue } from '../../core/queue'
 import type { QueueEdits } from '../../core/queueEdits'
 import type { Library } from '../library/library'
 import type { Favorites } from '../library/favorites'
-import { scan } from '../playback/localConversion'
-import { serviceError, mediaIssue } from '../../services/online'
 import type { createDirectoryReader } from '../downloads/directoryReader'
-import { canQueueDirectorySong } from '../playback/directoryPlay'
-import { KugouMemberError, memberRestrictionMessage } from '../../shared/sourceAccounts'
-import { linkedVideo } from '../../services/media/mvDetails'
-import type { SourceAccounts } from '../integrations/sourceAccounts'
 import type { Downloads } from '../downloads/downloads'
 
 type CommandHandler = (c: Command, main: BrowserWindow) => Promise<string>
@@ -75,69 +66,19 @@ export function createCommandRouter({
 }) {
   const s = lib.s
   const order = queueEdits.order
-  let downloadRequest = 0
   const { select, toggle, cancelSkip, allowLive, rememberMusic } = playback
   const { abortProbe, prepareVideo, unavailableVideo } = playback.video
-  async function playDirectory(key: string, account?: SourceAccounts) {
-    const task = playback.video.begin()
-    const session = s.session,
-      queue = s.queue,
-      request = ++downloadRequest
-    const en = s.prefs.language === 'en'
-    const stale = () =>
-      task.signal.aborted ||
-      isExiting() ||
-      session !== s.session ||
-      request !== downloadRequest ||
-      queue !== s.queue
-    try {
-      const result = account
-        ? await account.readDirectory(key, AbortSignal.any([task.signal, AbortSignal.timeout(180000)]))
-        : await directories.directoryTracks(key, task, 'play')
-      if (stale()) return ''
-      if (!result) return en ? 'Reopen this directory and try again' : '请重新打开此目录后重试'
-      const songs = result.songs.filter((t) => canQueueDirectorySong(t, result.source))
-      if (!songs.length) return en ? 'No playable songs in this directory' : '这个目录没有可播放的歌曲'
-      putSongs(songs)
-      const skipped = result.missing + result.songs.length - songs.length
-      return command({
-        type: 'play',
-        ids: songs.map((t) => t.id),
-        session,
-        origin: result.name.slice(0, 180)
-      }).then((message) => {
-        if (message || !skipped || s.session === session || active(s)?.id !== songs[0].id) return message
-        return en
-          ? `Skipped ${skipped} unavailable track${skipped === 1 ? '' : 's'}`
-          : `已跳过 ${skipped} 首不可用歌曲`
-      })
-    } catch (error) {
-      if (stale()) return ''
-      if (error instanceof KugouMemberError) return memberRestrictionMessage(en, error.restriction)
-      if (account && error instanceof Error) {
-        if (error.message === 'folderRestricted')
-          return en ? 'This account cannot open this folder.' : '当前账号无权查看这个收藏夹'
-        if (error.message === 'listRestricted')
-          return en
-            ? 'Kugou requires verification. Check Kugou and retry later.'
-            : '酷狗限制了歌单请求，请在酷狗查看验证提示后重试'
-        if (error.message === 'expired')
-          return en ? 'Session expired. Sign in again.' : '登录已过期，请重新登录'
-        if (error.message === 'changed')
-          return en ? 'Account or list changed. Refresh to continue.' : '账号或列表已变化，请刷新后重试'
-      }
-      if (error instanceof Error && error.message === 'Directory preview')
-        return en
-          ? 'Only part of this directory is available. Open it to choose tracks.'
-          : '来源仅提供部分内容，请进入详情选择播放'
-      if (error instanceof Error && error.message === 'Directory limit')
-        return en ? 'Directory too large. Select tracks to play.' : '目录过大，请进入详情分批选择播放'
-      return en ? 'Could not load the full directory. Try again.' : '未能完整读取目录，请稍后重试'
-    } finally {
-      playback.video.finish(task)
-    }
-  }
+  const intents = createPlaybackIntents(s, isExiting)
+  const media = createMediaRequests({
+    begin: intents.begin,
+    state: s, video: playback.video, directories, putSongs, command, isExiting,
+    lookup: id => Object.hasOwn(lib.data, id) ? lib.data[id] : undefined
+  })
+  const download = createDownloadActions({
+    lib, cache, downloads, command, beginPlayback: intents.begin, refresh, finishCommand, isExiting, mainWindow
+  })
   async function dispatch(c: Command, fromDownload = false): Promise<string> {
+    if (isExiting()) return ''
     const main = mainWindow()
     if (
       c.type === 'settings' ||
@@ -152,7 +93,7 @@ export function createCommandRouter({
       if (c.version !== undefined && c.version !== s.queueView?.version)
         return s.prefs.language === 'en' ? 'Queue changed. Try again.' : '队列已更新，请重新选择'
       if (c.action === 'clear' || c.action === 'restore') {
-        downloadRequest++
+        intents.invalidate()
         abortProbe()
         playback.discardVideo()
       }
@@ -171,143 +112,11 @@ export function createCommandRouter({
       refresh()
       return result
     }
-    if (
-      [
-        'select',
-        'next',
-        'previous',
-        'play',
-        'closeVideo',
-        'toggle',
-        'cancelProbe',
-        'clear',
-        'legacy',
-        'legacyFolder',
-        'playDownload'
-      ].includes(c.type)
-    )
-      downloadRequest++
-    if (c.type === 'playMv' || c.type === 'downloadMv') {
-      const song = Object.hasOwn(lib.data, c.id) ? lib.data[c.id] : undefined
-      if (!song) return unavailableVideo()
-      const play = c.type === 'playMv'
-      const controller = play ? playback.video.begin() : new AbortController()
-      if (play) downloadRequest++
-      const session = s.session,
-        token = downloadRequest
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(9000)])
-      try {
-        const video = await linkedVideo(song, play ? 'play' : 'download', signal)
-        if (play && (controller.signal.aborted || s.session !== session || token !== downloadRequest))
-          return ''
-        putSongs([video])
-        return command(
-          play ? { type: 'play', ids: [video.id], session } : { type: 'download', id: video.id }
-        )
-      } catch (error) {
-        if (controller.signal.aborted || (play && (token !== downloadRequest || session !== s.session)))
-          return ''
-        const en = s.prefs.language === 'en'
-        const reason = mediaIssue(error, en, signal.aborted)
-        if (reason) return reason
-        if (serviceError(error) === 'format')
-          return en ? 'Invalid music video details from the source' : '原站返回的 MV 详情格式或编号不匹配'
-        return en ? 'Unable to load music video details' : '无法获取歌曲 MV 详情'
-      } finally {
-        playback.video.finish(controller)
-      }
-    }
-    if (c.type === 'playDirectory') return playDirectory(c.key)
+    if (changesPlayback(c)) intents.invalidate()
+    if (c.type === 'playMv' || c.type === 'downloadMv') return media.requestVideo(c.id, c.type === 'playMv')
+    if (c.type === 'playDirectory') return media.playDirectory(c.key)
     if (c.type === 'downloadDirectory') return directories.downloadDirectory(c)
-    if (c.type === 'queueDownloads') {
-      try {
-        return await downloads.enqueue(c)
-      } finally {
-        refresh()
-      }
-    }
-    if (c.type === 'downloadCenter') {
-      try {
-        const op = c.operation
-        if (op === 'offline' || op === 'append' || op === 'addTo') {
-          const session = s.session
-          const request = op === 'offline' ? ++downloadRequest : downloadRequest
-          const keys = c.jobIds ? new Set(c.jobIds) : null
-          const chosen = s.jobs.filter((j) => (!keys || keys.has(j.id)) && canManage(j, op))
-          const paths = new Map<string, string>()
-          for (const j of chosen) {
-            const path = await downloads.completed(j.id)
-            if (path) paths.set(path, j.id)
-          }
-          if (!paths.size) return s.prefs.language === 'en' ? 'No linked media' : '没有可播放的关联文件'
-          const rows = await scan([...paths.keys()], { ...s.prefs, recursive: false, minimum: 0 }, cache)
-          const valid = rows.filter(
-            (t) => t.path && paths.has(t.path) && lib.published[paths.get(t.path)!] === t.path
-          )
-          if (!valid.length || (op === 'offline' && (session !== s.session || request !== downloadRequest)))
-            return ''
-          const audio = valid.filter((t) => !t.video)
-          const media = op === 'offline' && audio.length ? audio : valid
-          lib.add(media)
-          const ids = media.map((t) => t.id)
-          if (op === 'addTo') {
-            if (!s.lists.some((l) => l.id !== 'local' && l.id === c.target)) return ''
-            return command({ type: 'addTo', ids, list: c.target }, true)
-          }
-          if (op === 'append') return command({ type: 'append', ids }, true)
-          return command({ type: 'play', ids, session })
-        }
-        return await downloads.operations(c)
-      } catch (error) {
-        return (error as NodeJS.ErrnoException)?.code === 'EEXIST'
-          ? s.prefs.language === 'en'
-            ? 'Choose a new file name'
-            : '文件已存在，请选择新文件名'
-          : s.prefs.language === 'en'
-            ? 'Check file format and permissions'
-            : '操作失败，请检查文件格式和读写权限'
-      } finally {
-        refresh()
-      }
-    }
-    if (c.type === 'manageJobs' || c.type === 'clearJobs' || c.type === 'retryJobs') {
-      const action = c.type === 'manageJobs' ? c.action : c.type === 'clearJobs' ? 'remove' : 'retry'
-      const ids = c.type === 'manageJobs' && c.jobIds ? new Set(c.jobIds) : undefined
-      const selected = s.jobs.filter((j) => (!ids || ids.has(j.id)) && acceptsJob(j, action))
-      if (!selected.length) return ''
-      if (action === 'remove') {
-        const message = await downloads.remove(selected)
-        refresh()
-        return message
-      }
-      if (!ids || selected.length > 1) {
-        const en = s.prefs.language === 'en'
-        const cancel = action === 'cancel'
-        const label = cancel ? (en ? 'Cancel downloads' : '取消下载') : en ? 'Retry' : '重试'
-        const answer = await ask({
-          kind: action,
-          title: en
-            ? (cancel ? 'Cancel ' : 'Retry ') + selected.length + ' downloads?'
-            : (cancel ? '取消 ' : '重试 ') + selected.length + ' 个下载任务？',
-          description: cancel
-            ? en
-              ? 'You can download these items again later.'
-              : '停止所选任务，之后可以重新下载。'
-            : en
-              ? 'Restart interrupted and failed downloads.'
-              : '重新下载已中断或失败的任务。',
-          items: selected.map((j) => ({ title: j.title })),
-          danger: cancel,
-          cancel: cancel ? (en ? 'Keep downloading' : '继续下载') : undefined,
-          confirm: label
-        })
-        if (answer !== 'confirm') return ''
-      }
-      if (action === 'cancel') downloads.hold(selected, true)
-      else downloads.batch(action, selected)
-      refresh()
-      return ''
-    }
+    if (isDownloadAction(c)) return download(c, main)
     if (isFavoriteAction(c) || isHistoryAction(c) || isCatalogAction(c)) return library(c, main)
     if (isPluginConfiguration(c) || isAppearanceAction(c) || isMixAction(c) || isStorageAction(c))
       return preferences(c, main)
@@ -439,6 +248,7 @@ export function createCommandRouter({
       const list = s.lists.find((l) => l.id === c.list)
       if (c.type === 'play' && ids.length) {
         if (c.session !== undefined && c.session !== s.session) return ''
+        const intent = intents.capture()
         cancelSkip()
         abortProbe()
         const pos = c.index || 0,
@@ -446,8 +256,10 @@ export function createCommandRouter({
           video = lib.data[target]?.video
         if (tools.sleep.plan.remainingTracks && isXmLive(lib.data[target]) && !(await allowLive(target)))
           return ''
+        if (intent.stale()) return ''
         if (video) {
           const ready = await prepareVideo(target)
+          if (intent.stale()) return ''
           if (!ready) return ready === false ? unavailableVideo() : ''
           rememberMusic()
         } else playback.discardVideo()
@@ -480,6 +292,7 @@ export function createCommandRouter({
             confirm: en ? 'Replace and play' : '替换并播放'
           })
           if (answer !== 'confirm') return ''
+          if (intent.stale() && session === s.session) return ''
           if (version !== s.queueView?.version || session !== s.session)
             return en ? 'Queue changed. Try again.' : '队列已更新，请重新选择'
         }
@@ -557,74 +370,10 @@ export function createCommandRouter({
           if (result) return result
           break
         }
-        case 'downloadLyric':
-          await downloads.enqueue({ type: 'queueDownloads', ids: [c.id], lyrics: true })
-          break
-        case 'playDownload': {
-          const request = downloadRequest,
-            session = s.session
-          const path = await downloads.completed(c.id)
-          const unavailable =
-            s.prefs.language === 'en' ? 'Download moved or unavailable' : '下载文件已移走或不可用'
-          if (!path || isLyricFormat(extname(path).slice(1).toLowerCase())) return unavailable
-          const [local] = await scan([path], { ...s.prefs, recursive: false, minimum: 0 }, cache)
-          if (request !== downloadRequest || session !== s.session) return ''
-          if (
-            !local ||
-            lib.published[c.id] !== path ||
-            !local.path ||
-            local.path.toLowerCase() !== path.toLowerCase()
-          )
-            return unavailable
-          lib.add([local])
-          return command({ type: 'play', ids: [local.id], session, doubleClick: true }, true)
-        }
-        case 'relinkFolder':
-          return downloads.relink()
-        case 'relinkDownload':
-          return downloads.relink(c.id)
-        case 'showDownload':
-          return downloads.reveal(c.id)
-        case 'downloadAlternative':
-          downloads.add(c.id, 'music', true)
-          break
-        case 'download':
-          await downloads.enqueue({ type: 'queueDownloads', ids: [c.id] })
-          break
-        case 'retry':
-          downloads.retry(c.id)
-          break
-        case 'cancel':
-          downloads.hold(
-            s.jobs.filter((j) => j.id === c.id),
-            true
-          )
-          break
-        case 'defaultVideoFolder':
-          lib.setDownloadFolders(lib.folder, '')
-          break
-        case 'chooseVideoFolder':
-        case 'chooseFolder': {
-          const result = await dialog.showOpenDialog(main, {
-            properties: ['openDirectory', 'createDirectory']
-          })
-          if (!result.canceled && result.filePaths[0]) {
-            const path = result.filePaths[0]
-            if (c.type === 'chooseFolder') lib.setDownloadFolders(path, lib.videoFolder)
-            else lib.setDownloadFolders(lib.folder, path)
-          }
-          break
-        }
-        case 'videoFolder':
-        case 'downloadFolder': {
-          const folder = (c.type === 'videoFolder' && lib.videoFolder) || lib.folder
-          await fs.promises.mkdir(folder, { recursive: true })
-          return shell.openPath(folder)
-        }
         default:
           return '操作不可用'
       }
     return finishCommand()
   }
-  return { dispatch, playDirectory }
+  return { dispatch, playDirectory: media.playDirectory }
 }

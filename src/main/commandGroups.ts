@@ -78,3 +78,17 @@ export const isMixAction = commandGroup(
 export const isStorageAction = commandGroup(
   'openCacheFolder', 'clearMemoryRecords', 'storageReport', 'clearStorage', 'cacheUsage', 'clearCache'
 )
+
+const downloadActions = [
+  'queueDownloads', 'downloadCenter', 'manageJobs', 'clearJobs', 'retryJobs',
+  'downloadLyric', 'playDownload', 'relinkFolder', 'relinkDownload', 'showDownload',
+  'downloadAlternative', 'download', 'retry', 'cancel', 'defaultVideoFolder',
+  'chooseVideoFolder', 'chooseFolder', 'videoFolder', 'downloadFolder'
+] as const satisfies readonly Command['type'][]
+export type DownloadAction = Command & { type: (typeof downloadActions)[number] }
+export const isDownloadAction = commandGroup(...downloadActions)
+
+// 播放目标一旦改变，未完成的目录读取、关联 MV 和本地扫描就不能接管新队列。
+export const changesPlayback = commandGroup(
+  'select', 'next', 'previous', 'play', 'stop', 'closeVideo', 'toggle', 'cancelProbe', 'clear', 'legacy', 'legacyFolder'
+)

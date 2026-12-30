@@ -1,3 +1,4 @@
+import { deferred } from '../helpers/deferred'
 import { expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import { empty, type Local } from '../../src/shared/model'
@@ -18,14 +19,6 @@ vi.mock('../../src/main/decision', () => ({}))
 vi.mock('electron', () => ({ dialog: { showOpenDialog: open, showSaveDialog: save } }))
 vi.mock('node:fs/promises', () => ({ writeFile: write }))
 vi.mock('../../src/services/lyrics/captionFile', () => ({ captionFile: load }))
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}
 
 function setup() {
   vi.clearAllMocks()
