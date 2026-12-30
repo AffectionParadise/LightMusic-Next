@@ -158,6 +158,13 @@
 - **曲库整理。** [整理面板](src/renderer/src/features/library/MusicCarePanel.tsx)使用[当前可见组](src/renderer/src/features/library/musicCareModel.ts)处理鼠标、全选、反选和键盘扩选。切换分栏时让[读请求](src/renderer/src/features/library/useMusicCareResults.ts)失效。批量上限与资料字段由[本地曲库契约](src/shared/localLibrary.ts)定义，界面入口与主进程校验同步验证。
 - **原生窗口。** 路由与窗口控制器共用[窗口命令分组](src/main/commandGroups.ts)。[主窗口动作](src/main/windows/playerWindowActions.ts)在唤起、异步确认和原生调用后复核实例及相关会话。[首帧](src/main/windows/playerDocument.ts)完成前台查询后重查角色。[退出兜底](src/main/windows/playerExit.ts)只在保存成功后启动一次，重复通知不得延长截止时间或接管外部窗口。
 
+### 命令、启动适配与通知时序
+
+- **先验命令，再取得资源。** [校验入口](src/main/commands.ts)按原顺序组合[曲库](src/main/commandSchemas/library.ts)和[Folia](src/main/commandSchemas/folia.ts)的协议，领域校验只读[公共字段](src/main/commandSchemas/fields.ts)与共享契约，不能加载处理器或窗口。合并校验前分别核对空串、未知字段、批次上限、可选值和错误输入。队列稀疏数组快检与发送者检查独立保留。
+- **启动适配按资源拆分。** [舞台入口](src/folia/visualizerStartup.mjs)按上游路径分派。[PIXI](src/folia/pixiStartup.mjs)保留精度探测与链接释放顺序，[月面](src/folia/moonfallStartup.mjs)只复用确定性像素。改写前验证[唯一锚点](src/folia/visualizerPatch.mjs)，用实际上游文件核对输出、绝对导入和缓存输入，另测锚点缺失与重复。
+- **日期、帮助和托盘。** [日期网格](src/renderer/src/features/annual/calendarGrid.ts)统一键盘和按钮跨度，区分点选倒序与手填倒序。[弹窗布局](src/renderer/src/features/annual/useDatePickerLayout.ts)管理定位、断点和焦点归还。重排[设置说明](src/renderer/src/features/settings/settingHelp.ts)时按键比对两种语言与顺序，重排[托盘样式](src/renderer/src/features/tray/tray.css)时比对展开后的规则。用 `node tests/e2e/appearance.mjs --tray-ui` 运行托盘验收。
+- **动画和异步交接。** [歌词通知](src/renderer/src/features/lyrics/FoliaNotice.tsx)的计时器只关闭创建它的那次通知。[通知回归](tests/e2e/folia-notice.mjs)先按真实时间核对滑入、暂停、恢复与完整退场，再用真实过渡的中间帧复查反向连续性。旧节点移除后验证新实例和倒计时，不能假设 IPC 在某一帧内返回，也不能以放宽时限替代时序测试。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

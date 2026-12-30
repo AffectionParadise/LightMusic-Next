@@ -1,0 +1,591 @@
+{
+  "round": 17,
+  "platform": "Windows x64",
+  "node": "26.15.1",
+  "timeZone": "America/New_York",
+  "maxWorkersPerSuite": 4,
+  "hashInput": "两份代码各 2897 个文件，按相对路径排序。src、tests、scripts 中的 JS、TS、JSX、TSX、MJS、CJS、MTS、CTS、CSS 以及 package.json、package-lock.json、vitest.config.ts、electron.vite.config.ts、tsconfig.json。每个文件按相对路径、空字节、换行归一为 LF 的 UTF-8 内容、空字节依次计算。",
+  "observation": "起止和收到事件的时间相对本轮并发启动，单位为毫秒。重叠按输出抵达时两套全量及一个桌面进程均存活统计。系统负载每 5 秒采样并在退出前补采。",
+  "revisionNote": "在 0663f953 的两个独立目录应用本轮差异，均不带共享工作区中其他会话的修改。用北京时间记录系统时刻，测试使用所列时区。",
+  "standalone": {
+    "command": "npm test",
+    "startedAt": "2026-12-30T22:23:14.290+08:00",
+    "finishedAt": "2026-12-30T22:26:13.376+08:00",
+    "durationSeconds": 177.33,
+    "files": 450,
+    "passedFiles": 450,
+    "tests": 6059,
+    "passedTests": 6059,
+    "exitCode": 0,
+    "baseCommit": "0663f953fc5042fe378ae0588b3f58a12c63e683",
+    "sha256": "48140ada6ac40ec21839d3e31e830e158e6925847272fc9e807ebcfe56a7a6c6"
+  },
+  "targetedDesktop": [
+    {
+      "command": "node tests/e2e/folia-notice.mjs",
+      "startedAt": "2026-12-30T22:22:05.8010537+08:00",
+      "durationMs": 24626,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/appearance.mjs --tray-ui",
+      "startedAt": "2026-12-30T22:22:30.4786779+08:00",
+      "durationMs": 26838,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/setting-help-ui.mjs",
+      "startedAt": "2026-12-30T22:22:57.3371239+08:00",
+      "durationMs": 21377,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/annual.mjs",
+      "startedAt": "2026-12-30T22:23:18.7188804+08:00",
+      "durationMs": 125854,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/tray-quit.mjs",
+      "startedAt": "2026-12-30T22:25:24.5782719+08:00",
+      "durationMs": 23037,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/main-corners.mjs",
+      "startedAt": "2026-12-30T22:25:47.6203264+08:00",
+      "durationMs": 31407,
+      "exitCode": 0
+    }
+  ],
+  "differential": {
+    "commands": {
+      "groups": 129,
+      "types": 206,
+      "probes": 808
+    },
+    "help": {
+      "appearance": 197,
+      "effects": 139
+    },
+    "css": {
+      "expandedLines": 508
+    },
+    "startup": {
+      "inputs": 375,
+      "patched": 16
+    }
+  },
+  "notice": {
+    "units": "从点击关闭起计时，单位毫秒。lag 为阈值到下一条命令的人为等待，mid 和 opacity 为到达阈值的时点与透明度。sent 与 reply 为命令往返，removed 为旧卡片卸载，back 为旧卡片恢复交互，same 为是否复用原节点，sample 为读取结果时刻。",
+    "before": [
+      {
+        "lag": 0,
+        "mid": 133,
+        "opacity": 0.530212,
+        "sent": 133,
+        "reply": 136,
+        "back": 138,
+        "same": true,
+        "sample": 138
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.530236,
+        "sent": 130,
+        "reply": 133,
+        "back": 138,
+        "same": true,
+        "sample": 138
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.530125,
+        "sent": 130,
+        "reply": 134,
+        "back": 137,
+        "same": true,
+        "sample": 137
+      },
+      {
+        "lag": 100,
+        "mid": 132,
+        "opacity": 0.530224,
+        "removed": 219,
+        "sent": 233,
+        "reply": 236,
+        "same": false,
+        "sample": 236
+      },
+      {
+        "lag": 0,
+        "mid": 142,
+        "opacity": 0.509072,
+        "sent": 142,
+        "reply": 145,
+        "back": 147,
+        "same": true,
+        "sample": 148
+      },
+      {
+        "lag": 0,
+        "mid": 131,
+        "opacity": 0.530503,
+        "sent": 131,
+        "reply": 134,
+        "back": 136,
+        "same": true,
+        "sample": 136
+      },
+      {
+        "lag": 100,
+        "mid": 130,
+        "opacity": 0.53015,
+        "removed": 211,
+        "sent": 237,
+        "reply": 240,
+        "same": false,
+        "sample": 240
+      },
+      {
+        "lag": 0,
+        "mid": 136,
+        "opacity": 0.509531,
+        "sent": 137,
+        "reply": 139,
+        "back": 141,
+        "same": true,
+        "sample": 142
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.53075,
+        "sent": 130,
+        "reply": 133,
+        "back": 135,
+        "same": true,
+        "sample": 137
+      },
+      {
+        "lag": 0,
+        "mid": 129,
+        "opacity": 0.530181,
+        "sent": 129,
+        "reply": 132,
+        "back": 134,
+        "same": true,
+        "sample": 134
+      }
+    ],
+    "after": [
+      {
+        "lag": 0,
+        "mid": 140,
+        "opacity": 0.530472,
+        "sent": 140,
+        "reply": 143,
+        "back": 145,
+        "same": true,
+        "sample": 145
+      },
+      {
+        "lag": 0,
+        "mid": 133,
+        "opacity": 0.509795,
+        "sent": 133,
+        "reply": 137,
+        "back": 140,
+        "same": true,
+        "sample": 141
+      },
+      {
+        "lag": 0,
+        "mid": 131,
+        "opacity": 0.530218,
+        "sent": 131,
+        "reply": 134,
+        "back": 138,
+        "same": true,
+        "sample": 138
+      },
+      {
+        "lag": 100,
+        "mid": 140,
+        "opacity": 0.509267,
+        "removed": 228,
+        "sent": 241,
+        "reply": 243,
+        "same": false,
+        "sample": 243
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.530416,
+        "sent": 130,
+        "reply": 134,
+        "back": 137,
+        "same": true,
+        "sample": 137
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.53023,
+        "sent": 130,
+        "reply": 133,
+        "back": 136,
+        "same": true,
+        "sample": 145
+      },
+      {
+        "lag": 100,
+        "mid": 139,
+        "opacity": 0.530682,
+        "removed": 217,
+        "sent": 239,
+        "reply": 242,
+        "same": false,
+        "sample": 242
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.529915,
+        "sent": 130,
+        "reply": 134,
+        "back": 137,
+        "same": true,
+        "sample": 137
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.529735,
+        "sent": 130,
+        "reply": 133,
+        "back": 136,
+        "same": true,
+        "sample": 136
+      },
+      {
+        "lag": 0,
+        "mid": 130,
+        "opacity": 0.529976,
+        "sent": 130,
+        "reply": 132,
+        "back": 134,
+        "same": true,
+        "sample": 134
+      }
+    ],
+    "staleCallback": "在真实窗口持有旧倒计时完成函数，换款后调用。旧版卡片开始离场，修复后当前卡片仍可交互。切回同款后另行核验。",
+    "reversal": {
+      "progress": 0.6666666666666666,
+      "midOpacity": 0.488349,
+      "returnOpacity": 0.488349,
+      "midLeft": 868.33642578125,
+      "returnLeft": 868.33642578125
+    },
+    "originalTimedExitMs": 200,
+    "deadlineMs": 1000
+  },
+  "diagnostics": [
+    {
+      "name": "主题控件项目配置加载",
+      "command": "npm test -- calendar-grid listeningRange themed-controls",
+      "initialMs": 14049,
+      "initialPassedTests": 14,
+      "tests": 15,
+      "limitMs": 5000,
+      "recheckMs": 791,
+      "recheckPassedTests": 15,
+      "originalCopyRecheckMs": 983,
+      "originalCopyRecheckPassed": 15
+    },
+    {
+      "name": "首轮补丁路由负例缺少完整目录前缀",
+      "initialPassedTests": 603,
+      "tests": 604,
+      "recheckPassedTests": 604
+    }
+  ],
+  "runs": [
+    {
+      "startedAt": "2026-12-30T22:26:45.262+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 1,
+          "endMs": 138525,
+          "exitCode": 0,
+          "baseCommit": "0663f953fc5042fe378ae0588b3f58a12c63e683",
+          "sha256": "48140ada6ac40ec21839d3e31e830e158e6925847272fc9e807ebcfe56a7a6c6",
+          "files": 450,
+          "passedFiles": 450,
+          "tests": 6059,
+          "passedTests": 6059,
+          "controls": [
+            {
+              "atMs": 100809,
+              "durationMs": 812
+            },
+            {
+              "atMs": 100898,
+              "durationMs": 61
+            },
+            {
+              "atMs": 100898,
+              "durationMs": 16
+            },
+            {
+              "atMs": 100898,
+              "durationMs": 9
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 59756,
+              "durationMs": 688
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 73104,
+              "durationMs": 71
+            }
+          ],
+          "switchDownloadMs": [
+            175,
+            52,
+            36,
+            26,
+            33,
+            34,
+            31,
+            28,
+            32,
+            31,
+            36,
+            39,
+            31,
+            78
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 137.65
+        },
+        {
+          "label": "全量2",
+          "startMs": 29,
+          "endMs": 120334,
+          "exitCode": 0,
+          "baseCommit": "0663f953fc5042fe378ae0588b3f58a12c63e683",
+          "sha256": "48140ada6ac40ec21839d3e31e830e158e6925847272fc9e807ebcfe56a7a6c6",
+          "files": 450,
+          "passedFiles": 450,
+          "tests": 6059,
+          "passedTests": 6059,
+          "controls": [
+            {
+              "atMs": 36377,
+              "durationMs": 591
+            },
+            {
+              "atMs": 36456,
+              "durationMs": 51
+            },
+            {
+              "atMs": 36456,
+              "durationMs": 16
+            },
+            {
+              "atMs": 36456,
+              "durationMs": 11
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 28053,
+              "durationMs": 948
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 44759,
+              "durationMs": 101
+            }
+          ],
+          "switchDownloadMs": [
+            182,
+            57,
+            81,
+            22,
+            31,
+            29,
+            26,
+            25,
+            33,
+            28,
+            31,
+            32,
+            27,
+            25
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 119.41
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 41,
+          "endMs": 21853,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 21853,
+          "endMs": 41659,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 41659,
+          "endMs": 63065,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 63066,
+          "endMs": 85965,
+          "exitCode": 0
+        },
+        {
+          "label": "window-hover",
+          "startMs": 85965,
+          "endMs": 113735,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 113735,
+          "endMs": 143873,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 29,
+        "cpuAtLeast95": 4,
+        "peakCpuPercent": 95.9,
+        "minFreeMiB": 31665
+      },
+      "finishedAt": "2026-12-30T22:29:09.286+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../peer",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ]
+    }
+  ],
+  "shared": {
+    "targetedFiles": 14,
+    "passedTests": 654,
+    "sourceModules": 1598,
+    "styles": 228,
+    "issues": 0,
+    "over500": 0,
+    "typeCheckExitCode": 0
+  },
+  "followUp": {
+    "purpose": "复查并行会话新增的内置参数说明与月面优化。该副本单独验证，未混入前两份并发基线。",
+    "baseCommit": "12aa93d4",
+    "overlaidFiles": 67,
+    "hashInputCount": 2923,
+    "sha256": "da40f4a314df6c03c0a2039228728b9fc666c0f75ce414a11bc4275150da33e4",
+    "entry": "src/folia/parameterHelp.js",
+    "table": "src/folia/builtinHelp.js",
+    "lines": 621,
+    "entries": 206,
+    "lookupKeys": 460,
+    "caseFoldedKeys": 455,
+    "checks": 920,
+    "wrongBefore": 4,
+    "wrongAfter": 0,
+    "additionalAliases": 613,
+    "additionalChangedMessages": 0,
+    "buildExitCode": 0,
+    "sourceModules": 1598,
+    "styles": 229,
+    "architectureIssues": 0,
+    "flaggedComments": 0,
+    "desktop": {
+      "note": "在 folia-help.mjs 基础上逐行核对说明展开、收起、参数值不变，并核对四个确切标题和对应说明。",
+      "testedLanguages": [
+        "zh",
+        "en"
+      ],
+      "rowsPerLanguage": 93,
+      "errors": 0,
+      "labels": [
+        {
+          "mode": "tempera",
+          "title": "凝彩",
+          "zh": "色块场景",
+          "en": "Color Blocks",
+          "rows": 29
+        },
+        {
+          "mode": "sonnet",
+          "title": "商籁",
+          "zh": "轨迹线",
+          "en": "Guide lines",
+          "rows": 30
+        },
+        {
+          "mode": "hanabi",
+          "title": "花火",
+          "zh": "字底色块",
+          "en": "Color blocks",
+          "rows": 25
+        },
+        {
+          "mode": "partita",
+          "title": "云阶",
+          "zh": "引导线",
+          "en": "Guide Lines",
+          "rows": 9
+        }
+      ]
+    },
+    "standalone": {
+      "command": "npm test",
+      "startedAt": "2026-12-30T22:41:42.986+08:00",
+      "finishedAt": "2026-12-30T22:44:17.032+08:00",
+      "durationSeconds": 151.26,
+      "files": 454,
+      "passedFiles": 454,
+      "tests": 6097,
+      "passedTests": 6097,
+      "exitCode": 0
+    },
+    "notification": {
+      "command": "node tests/e2e/folia-notice.mjs",
+      "startedAt": "2026-12-30T22:44:00.589+08:00",
+      "durationMs": 25047,
+      "exitCode": 0
+    }
+  }
+}

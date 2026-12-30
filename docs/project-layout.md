@@ -152,6 +152,17 @@
 | 比较重复文件、恢复忽略和补全资料 | [曲库整理](../src/renderer/src/features/library/MusicCarePanel.tsx) · [文件行](../src/renderer/src/features/library/MusicCareFile.tsx) | [当前访问](../src/renderer/src/features/library/useMusicCareResults.ts)管理比较和忽略列表，[选区与解析](../src/renderer/src/features/library/musicCareModel.ts)限定当前可操作文件 |
 | 切换迷你窗口、唤起工具与退出 | [窗口控制器](../src/main/windows/playerWindows.ts) · [主窗口动作](../src/main/windows/playerWindowActions.ts) | 控制器持有窗口和绑定，[文档交接](../src/main/windows/playerDocument.ts)复核首帧，[保存后退出](../src/main/windows/playerExit.ts)处理自有窗口的卸载阻塞 |
 
+### 第十七轮拆分入口
+
+| 维护对象 | 从哪里开始 | 如何核对 |
+| --- | --- | --- |
+| 命令输入 | [主进程校验](../src/main/commands.ts) · [领域协议](../src/main/commandSchemas/) | [命令测试](../tests/unit/command-schemas.test.ts)核对目录摘要、标签封面、主题、模型探测和分词 |
+| 可视化启动 | [路径分派](../src/folia/visualizerStartup.mjs) · [PIXI](../src/folia/pixiStartup.mjs) · [月面引擎](../src/folia/moonfallStartup.mjs) | [补丁匹配](../src/folia/visualizerPatch.mjs)拒绝缺失和重复锚点，运行时程序仍由[花间着色器](../src/folia/huajianPrograms.ts)管理 |
+| 样式切换通知 | [倒计时与关闭](../src/renderer/src/features/lyrics/FoliaNotice.tsx) · [过渡层](../src/renderer/src/ui/DialogLayer.tsx) | [动画回归](../tests/e2e/folia-notice.mjs)分别核对退场反转、完整卸载和旧计时回调 |
+| 听歌报告选日期 | [选择器](../src/renderer/src/features/annual/DatePicker.tsx) · [网格与草稿](../src/renderer/src/features/annual/calendarGrid.ts) · [弹窗布局](../src/renderer/src/features/annual/useDatePickerLayout.ts) | 表单校验后才提交，格子与翻页使用同一跨度 |
+| 设置帮助 | [总表](../src/renderer/src/features/settings/settingHelp.ts) · [窗口](../src/renderer/src/features/settings/help/windowHelp.ts) · [场景](../src/renderer/src/features/settings/help/sceneHelp.ts) · [混音](../src/renderer/src/features/settings/help/mixHelp.ts) · [音效](../src/renderer/src/features/settings/help/viperHelp.ts) | 对外保留外观和音效分组，键由偏好与操作契约约束 |
+| 托盘菜单 | [样式入口](../src/renderer/src/features/tray/tray.css) · [播放卡片](../src/renderer/src/features/tray/trayPlayer.css) · [控制区](../src/renderer/src/features/tray/trayControls.css) · [操作区](../src/renderer/src/features/tray/trayActions.css) · [响应式规则](../src/renderer/src/features/tray/trayResponsive.css) | 断点和强制配色最后覆盖，真实窗口由 [appearance](../tests/e2e/appearance.mjs) 启动 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
