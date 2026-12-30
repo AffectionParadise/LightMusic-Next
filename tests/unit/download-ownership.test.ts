@@ -1,3 +1,4 @@
+import { deferred } from '../helpers/deferred'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { dialog } from 'electron'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,11 +14,6 @@ vi.mock('electron', () => ({ dialog: { showOpenDialog: vi.fn() }, shell: {} }))
 let lib: Library, queue: Downloads, dir: string, job: Job
 const refresh = vi.fn()
 const answer = (name: string) => ({ canceled: false, filePaths: [join(dir, name)] })
-function pending<T>() {
-  let release!: (value: T) => void
-  const result = new Promise<T>((resolve) => { release = resolve })
-  return { result, release }
-}
 
 beforeEach(() => {
   dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'lm-record-')))
@@ -36,11 +32,11 @@ afterEach(() => {
 })
 
 it('只让后打开的重新关联窗口发布结果', async () => {
-  const first = pending<ReturnType<typeof answer>>()
-  vi.mocked(dialog.showOpenDialog).mockReturnValueOnce(first.result).mockResolvedValueOnce(answer('second.mp3'))
+  const first = deferred<ReturnType<typeof answer>>()
+  vi.mocked(dialog.showOpenDialog).mockReturnValueOnce(first.promise).mockResolvedValueOnce(answer('second.mp3'))
   const request = queue.relink(job.id)
   await queue.relink(job.id)
-  first.release(answer('first.mp3'))
+  first.resolve(answer('first.mp3'))
   await request
   expect(lib.published.x).toBe(join(dir, 'second.mp3'))
   expect(refresh).toHaveBeenCalledTimes(1)
@@ -56,18 +52,18 @@ it('退出后文件选择器迟到不能恢复文件关联', async () => {
 })
 
 it('摘要完成前文件关联被替换时不泄露上一份文件的测量值', async () => {
-  const digest = pending<string>()
-  const started = pending<void>()
+  const digest = deferred<string>()
+  const started = deferred<void>()
   vi.spyOn(policy, 'checksum').mockImplementationOnce(() => {
-    started.release()
-    return digest.result
+    started.resolve()
+    return digest.promise
   })
   lib.published.x = join(dir, 'first.mp3')
   const check = verifyFile(lib, job)
-  await started.result
+  await started.promise
   lib.published.x = join(dir, 'second.mp3')
   job.fileName = 'second.mp3'
-  digest.release('a'.repeat(64))
+  digest.resolve('a'.repeat(64))
   expect(await check).toBe(false)
   expect(job.digest).toBeUndefined()
 })
@@ -77,4 +73,38 @@ it('关闭后拒绝新的队列请求', async () => {
   queue.shutdown()
   expect(queue.add('a')).toBeUndefined()
   expect(lib.s.jobs).toEqual([job])
+})
+
+it('旧选区不能中止或更改同编号的后发下载', () => {
+  const previous: Job = { ...job, fileName: undefined, state: '下载中' }
+  const current = { ...previous }
+  const control = new AbortController()
+  lib.s.jobs = [current]
+  queue.running.set(current.id, control)
+  queue.hold([previous], true)
+  expect(control.signal.aborted).toBe(false)
+  expect(previous.busy).toBeUndefined()
+  expect(current.state).toBe('下载中')
+})
+
+it('关闭后的清理或暂停命令不再修改保留的任务', () => {
+  queue.shutdown()
+  queue.clearFinished()
+  expect(lib.s.jobs).toEqual([job])
+  job.fileName = undefined
+  job.state = '等待中'
+  queue.hold([job])
+  expect(job.state).toBe('等待中')
+})
+
+it('从等待队列改为定时下载时，不能在写入计划前先启动', async () => {
+  const at = Date.now() + 60000
+  job.state = '等待中'
+  delete job.fileName
+  const calls = vi.spyOn(queue, 'pump')
+  await queue.operations({ type: 'downloadCenter', operation: 'schedule', at, jobIds: [job.id] })
+  expect(calls).toHaveBeenCalledOnce()
+  expect(queue.running.size).toBe(0)
+  expect(job).toMatchObject({ state: '等待中', startAt: at })
+  expect(job.attempts).toBeUndefined()
 })

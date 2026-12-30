@@ -5,14 +5,12 @@ import { acceptsJob, canMatchDownload, type JobAction } from '../../shared/downl
 import {
   canManage,
   inQueue,
-  moveJobs,
   nextJob,
   type CenterRequest,
   type QueueRequest,
   type DownloadInfo
 } from '../../shared/downloadCenter'
 import type { Job, Local } from '../../shared/model'
-import { deliveredLevel } from '../../shared/quality'
 import type { Library } from '../library/library'
 import { folderPath } from './directoryDownload'
 import { DownloadFile } from './downloadFiles'
@@ -20,12 +18,11 @@ import { downloadProblem } from './downloadIssue'
 import { queueDownloads } from './downloadPlan'
 import type { DirectoryBatch } from './downloadPreview'
 import type { PlaybackContext } from './downloadRecording'
-import { recordsFile, verifyFile } from './downloadRecords'
 import { LivePauses } from './livePauses'
 import { removeDownloads } from './removal'
 import { TransferCheckpoint } from './transferCheckpoint'
 import { Bandwidth, freeSpace } from './transferPolicy'
-import { inspectUpgradeQuality, maintainDownloads } from './downloadMaintenance'
+import { runDownloadCenter } from './downloadCenterActions'
 
 export { embeddedText, lyricFile } from './downloadLyrics'
 
@@ -63,6 +60,7 @@ export class Downloads {
     this.links = new DownloadLinks(lib, refresh, this.removing, () => this.ended)
   }
   batch(action: JobAction, selected = this.lib.s.jobs.slice()) {
+    if (this.ended) return
     const wanted = new Set(selected)
     const jobs = this.lib.s.jobs.filter((j) => wanted.has(j) && acceptsJob(j, action))
     if (action === 'remove') {
@@ -80,7 +78,7 @@ export class Downloads {
   }
   private removing = new Set<Job>()
   async remove(selected: Job[]) {
-    if (selected.some((job) => this.removing.has(job))) return ''
+    if (this.ended || selected.some((job) => this.removing.has(job))) return ''
     for (const job of selected) this.removing.add(job)
     try {
       return await removeDownloads(this.lib, selected, (done, recordsOnly) => {
@@ -244,16 +242,13 @@ export class Downloads {
       this.pump()
     }
   }
-  private tr(a: string, b: string) {
-    return this.lib.s.prefs.language === 'en' ? b : a
-  }
   shutdown() {
     this.ended = true
     clearTimeout(this.wake)
     for (const control of this.running.values()) control.abort()
   }
   restore() {
-    if (!this.undo) return
+    if (this.ended || !this.undo) return
     const jobs = this.lib.s.jobs
     const seen = new Set(jobs.map((j) => j.id))
     for (const { job, path, index } of this.undo) {
@@ -265,8 +260,12 @@ export class Downloads {
     delete this.lib.s.downloadsUndo
   }
   hold(jobs: Job[], cancel = false, schedule = false) {
+    if (this.ended || !jobs.length) return
+    const current = new Set(this.lib.s.jobs)
+    let changed = false
     for (const j of jobs) {
-      if (!canManage(j, cancel ? 'cancel' : 'pause')) continue
+      if (!current.has(j) || this.removing.has(j) || !canManage(j, cancel ? 'cancel' : 'pause')) continue
+      changed = true
       delete j.startAt
       const state = cancel ? '已取消' : '已暂停'
       const control = this.running.get(j.id)
@@ -285,7 +284,8 @@ export class Downloads {
         }
       }
     }
-    this.pump()
+    // 设置计划时要先写入全部开始时间，再统一唤醒队列，避免等待中的任务抢跑。
+    if (changed && !schedule) this.pump()
   }
   enqueue(c: QueueRequest, directory?: DirectoryBatch) {
     return queueDownloads(this.lib, c, directory, () => this.ended, ({ ids, paused, options }) => {
@@ -300,94 +300,35 @@ export class Downloads {
     const changed = await this.lib.updateDownloadSpace(freeSpace, () => !this.ended)
     if (changed && notify && !this.ended) this.refresh()
   }
-  async operations(c: CenterRequest) {
-    if (this.ended) return ''
-    const op = c.operation,
-      ids = c.jobIds ? new Set(c.jobIds) : null
-    const all = this.lib.s.jobs
-    const jobs = all.filter((j) => (!ids || ids.has(j.id)) && !this.removing.has(j) && canManage(j, op))
-    if (op === 'storage') {
-      await this.refreshSpace()
-      for (let i = 0; i < jobs.length && !this.ended; i += 12) {
-        await Promise.all(
-          jobs
-            .slice(i, i + 12)
-            .filter((j) => j.state === '已完成' && j.fileName && this.lib.published[j.id] && !j.busy)
-            .map((j) => verifyFile(this.lib, j, false).catch(() => false))
-        )
-      }
-      return ''
-    }
-    if (op === 'undo') {
-      this.restore()
-      return ''
-    }
-    if (['import', 'export', 'report'].includes(op))
-      return recordsFile(this.lib, op as 'import' | 'export' | 'report', jobs)
-    if (!jobs.length) return this.tr('没有适用的任务', 'No eligible downloads')
-    if (op === 'pause') {
-      this.hold(jobs)
-      return ''
-    }
-    if (op === 'resume' || op === 'schedule' || op === 'unschedule') {
-      if (op === 'schedule' && (!c.at || c.at <= Date.now()))
-        return this.tr('请选择未来时间', 'Choose a future time')
-      if (op === 'schedule')
-        this.hold(
-          jobs.filter((j) => j.state === '下载中'),
-          false,
-          true
-        )
-      for (const j of jobs) {
-        if (!this.running.has(j.id) || this.live.waiting(j)) j.state = '等待中'
-        j.startAt = op === 'schedule' ? c.at : undefined
-      }
-      this.pump()
-      return ''
-    }
-    if (op === 'first' || op === 'up' || op === 'down' || op === 'move') {
-      moveJobs(all, jobs, op, c.target)
-      return ''
-    }
-    if (op === 'upgrade' || op === 'redownload') {
-      if (op === 'upgrade')
-        await inspectUpgradeQuality(this.lib, jobs, (j) => this.ended || this.removing.has(j) || !this.lib.s.jobs.includes(j))
-      if (this.ended) return ''
-      let n = 0
-      const current = new Set(this.lib.s.jobs)
-      this.collect(() => {
-        for (const j of jobs) {
-          const key = j.trackId || j.id
-          if (!this.lib.data[key]?.remote || j.busy || this.removing.has(j) || !current.has(j)) continue
-          if (op === 'upgrade' && !deliveredLevel(j.actualQuality)) continue
-          if (
-            this.add(
-              key,
-              j.kind,
-              false,
-              undefined,
-              op === 'upgrade'
-                ? { subfolder: j.subfolder, upgradeOf: j.id, previousQuality: j.actualQuality, requested: 'master' }
-                : { subfolder: j.subfolder }
-            )
-          )
-            n++
-        }
-      })
-      if (!n && op === 'upgrade' && jobs.every((j) => !deliveredLevel(j.actualQuality)))
-        return this.tr(
-          '无法确认原文件的音质，请先检查文件',
-          'Original quality unknown. Check the file first.'
-        )
-      return this.tr('已加入队列 ', 'Queued ') + n + ' / ' + jobs.length
-    }
-    return maintainDownloads(this.lib, op, jobs, {
-      skip: (job) => this.ended || this.removing.has(job),
+  operations(c: CenterRequest) {
+    return runDownloadCenter(this.lib, c, {
+      closed: () => this.ended,
+      removing: this.removing,
+      refreshSpace: () => this.refreshSpace(),
+      restore: () => this.restore(),
+      hold: jobs => this.hold(jobs),
+      resume: (jobs, at) => this.resume(jobs, at),
+      collect: add => this.collect(add),
+      add: (key, kind, options) => this.add(key, kind, false, undefined, options),
       refresh: this.refresh,
       coverWindow: this.coverWindow
     })
   }
+  private resume(jobs: Job[], at?: number) {
+    if (at !== undefined)
+      this.hold(
+        jobs.filter((j) => j.state === '下载中'),
+        false,
+        true
+      )
+    for (const j of jobs) {
+      if (!this.running.has(j.id) || this.live.waiting(j)) j.state = '等待中'
+      j.startAt = at
+    }
+    this.pump()
+  }
   stop(id: string) {
+    if (this.ended) return
     const j = this.lib.s.jobs.find((j) => j.id === id)
     if (j?.state === '等待中') j.state = '中断'
     this.running.get(id)?.abort()
