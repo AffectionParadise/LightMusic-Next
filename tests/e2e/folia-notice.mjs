@@ -109,23 +109,62 @@ try {
   await set({ style: 'lumiere' })
   await text('已切换到绘光')
   const reversal = await card.evaluate(async (el) => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
-    const opacity = () => Number(getComputedStyle(el).opacity)
     await Promise.all(el.getAnimations().map((a) => a.finished))
-    const deadline = performance.now() + 1000
-    el.querySelector('button').click()
-    while (el.isConnected && opacity() > 0.55 && performance.now() < deadline) await frame()
-    await window.light.send({ type: 'settings', patch: { style: 'tempera' } })
-    while (el.isConnected && el.closest('[inert]') && performance.now() < deadline) await frame()
-    return { attached: el.isConnected && !el.closest('[inert]'), opacity: opacity(), left: el.getBoundingClientRect().left }
+    // 仅在反向测试中固定真实退场的中间帧。跨进程往返可能超过余下的退场时间。
+    const shell = el.closest('.popup-layer')
+    const sample = () => ({ opacity: Number(getComputedStyle(el).opacity), left: el.getBoundingClientRect().left })
+    let observer, timeout
+    try {
+      return await Promise.race([
+        new Promise((_, reject) => { timeout = setTimeout(() => reject(Error('No reversal within 1s')), 1000) }),
+        new Promise((resolve, reject) => {
+          let mid
+          observer = new MutationObserver(() => {
+            if (!shell.inert) {
+              resolve({ attached: el.isConnected, mid, ...sample() })
+              return
+            }
+            const exit = el.getAnimations().filter((a) => a instanceof CSSTransition)
+            for (const animation of exit) {
+              animation.pause()
+              animation.currentTime = animation.effect.getTiming().duration * 2 / 3
+            }
+            mid = sample()
+            window.light.send({ type: 'settings', patch: { style: 'tempera' } }).catch(reject)
+          })
+          observer.observe(shell, { attributes: true, attributeFilter: ['inert'] })
+          el.querySelector('button').click()
+        })
+      ])
+    } finally {
+      clearTimeout(timeout)
+      observer.disconnect()
+    }
   })
+  assert.ok(fading(reversal.mid) && reversal.mid.opacity <= 0.55 && reversal.mid.left > resting.left)
   assert.ok(reversal.attached && fading(reversal) && reversal.left > resting.left, JSON.stringify(reversal))
+  assert.ok(Math.abs(reversal.mid.opacity - reversal.opacity) < 0.01 && Math.abs(reversal.mid.left - reversal.left) < 0.5)
   await text('已切换到凝彩')
   await card.evaluate(async (el) => { await Promise.all(el.getAnimations().map((a) => a.finished)) })
   assert.equal((await card.boundingBox()).x, resting.left)
+  assert.equal(await card.evaluate((el) => Number(getComputedStyle(el).opacity)), 1)
+  console.log('PASS interrupting dismissal reverses both position and opacity', reversal)
+
+  // 留出完整退场的另一分支。迟到的切换必须重新挂载且启动新的倒计时。
+  const oldCard = await card.elementHandle()
+  await button.press('Escape')
+  await gone()
+  await set({ style: 'lumiere' })
+  await text('已切换到绘光')
+  assert.equal(await card.evaluate((el, old) => old !== el && !old.isConnected && !el.closest('[inert]'), oldCard), true)
+  await oldCard.dispose()
+  await card.hover()
+  await w.mouse.move(25, 200)
+  await w.waitForFunction(() => document.querySelector('.folia-notice-ring path')
+    ?.getAnimations().some((a) => a.id === 'folia-countdown' && a.playState === 'running'))
   await button.click()
   await gone()
-  console.log('PASS interrupting dismissal reverses both position and opacity')
+  console.log('PASS replacement after completed dismissal starts a new countdown')
 
   await w.getByRole('button', { name: '播放选项' }).click()
   await w.locator('.folia-tools').getByText('歌词样式', { exact: true }).click()
@@ -138,9 +177,15 @@ try {
   await w.locator('.folia-tools').waitFor({ state: 'detached' })
   await card.hover()
   const anchored = await card.boundingBox()
+  // 保存旧计时器的完成回调，模拟它已进入队列且新通知已接管的顺序。
+  const previousFinish = await line.evaluateHandle((el) => el.getAnimations().find((a) => a.id === 'folia-countdown').onfinish)
   await set({ style: 'lumiere' })
   await set({ style: 'tempera' })
   await text('已切换到凝彩')
+  await previousFinish.evaluate((finish) => finish())
+  await previousFinish.dispose()
+  assert.equal(await card.evaluate((el) => new Promise((resolve) => requestAnimationFrame(() =>
+    resolve(el.isConnected && !el.closest('[inert]'))))), true, 'an old countdown cannot close the current notice')
   assert.equal(await card.count(), 1)
   assert.deepEqual(await card.boundingBox(), anchored, 'replacing the style keeps the card in place')
   await w.waitForTimeout(250)

@@ -1,5 +1,5 @@
 import { bindToastPause } from '../../lib/Interactions'
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import catalog from '../../../../shared/catalog.json'
 import { Icon } from '../../ui/Controls'
@@ -9,17 +9,19 @@ import './foliaNotice.css'
 
 // 含随机切换在内的入口都提交具体样式。按保存样式挂载或从迷你模式返回不算新选择。
 export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: string; en: boolean }) {
-  const previous = useRef(mode)
-  const [effect, show] = useState<(typeof catalog.styles)[number]>()
+  const [notice, setNotice] = useState<{ mode: string; effect?: (typeof catalog.styles)[number] }>({ mode })
+  const { effect } = notice
+  const close = useCallback(() => {
+    setNotice(current => current === notice ? { mode: notice.mode } : current)
+  }, [notice])
   const card = useRef<HTMLDivElement>(null)
   const line = useRef<SVGPathElement>(null)
   const origin = useRef<HTMLElement | null>(null)
 
-  useLayoutEffect(() => {
-    if (previous.current === mode) return
-    previous.current = mode
-    show(mode === 'normal' ? undefined : catalog.styles.find((item) => item.id === mode))
-  }, [mode])
+  // 同一帧交接样式与通知，避免先提交上一次选择的卡片。切回相同样式也有独立的归属。
+  if (notice.mode !== mode) {
+    setNotice({ mode, effect: mode === 'normal' ? undefined : catalog.styles.find((item) => item.id === mode) })
+  }
 
   useLayoutEffect(() => {
     const path = line.current
@@ -30,7 +32,7 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
       [{ strokeDashoffset: '0' }, { strokeDashoffset: '100' }],
       { duration: 3500, fill: 'forwards', id: 'folia-countdown' }
     )
-    timer.onfinish = () => show(undefined)
+    timer.onfinish = close
     const unbind = bindToastPause(node, (paused) => {
       if (paused) timer.pause()
       else if (timer.playState === 'paused') timer.play()
@@ -42,11 +44,11 @@ export const FoliaNotice = memo(function FoliaNotice({ mode, en }: { mode: strin
       if (path.isConnected) timer.commitStyles()
       timer.cancel()
     }
-  }, [effect])
+  }, [effect, close])
 
   function dismiss() {
     if (card.current?.contains(document.activeElement)) origin.current?.focus({ preventScroll: true })
-    show(undefined)
+    close()
   }
 
   return (
