@@ -150,6 +150,22 @@ it('NC partitions subscriber lists and maps artist fan user profiles', async () 
   expect(r).toMatchObject({ items: [{ id: '130' }], more: false, total: 31 })
   expect((await discover('artistFansId', '88', 1, sig(), 'NC')).items[0].name).toBe('歌迷')
 })
+it.each(['artistFansId', 'radioSubscribersId'] as const)('NC %s distinguishes access limits, empty lists and malformed replies', async (kind) => {
+  const list = kind === 'artistFansId' ? 'data' : 'subscribers'
+  let response: Record<string, unknown> = { code: 405 }
+  const fetch = fixture(() => response)
+  const read = () => discover(kind, '88', 1, sig(), 'NC')
+  await expect(read()).rejects.toThrow('restricted')
+  response = { code: 429 }
+  await expect(read()).rejects.toThrow('HTTP 429')
+  response = { code: 604, [list]: null }
+  await expect(read()).rejects.toThrow('schema 604')
+  response = { code: 200, [list]: null }
+  await expect(read()).rejects.toThrow('schema')
+  response = { code: 200, [list]: [] }
+  await expect(read()).resolves.toMatchObject({ items: [], more: false })
+  expect(fetch).toHaveBeenCalledTimes(5)
+})
 it('exposes ME cast, QI albums and Douban collaborators as typed detail links', async () => {
   fixture((u) =>
     u.hostname.includes('missevan')

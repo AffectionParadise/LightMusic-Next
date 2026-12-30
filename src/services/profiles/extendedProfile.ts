@@ -1,6 +1,7 @@
 import { hkVideos } from '../sources/hk/author'
 import { dtProfile } from './dtProfile'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
+import { ncRead } from '../integrations/neteaseRead'
 import { qiDirectory, qiId } from '../catalogue/qiDirectory'
 import { qiCards, qiPage } from '../catalogue/qiCards'
 import { forumAuthor } from '../catalogue/forumCatalogue'
@@ -148,8 +149,7 @@ async function credits(source: string, kind: string, id: string, page: number, s
   const path = radio
     ? 'djradio/subscriber?id=' + id + '&time=-1&limit=1000&total=true'
     : 'artist/fans/get?id=' + id + '&limit=30&offset=' + start
-  const r = await get('https://music.163.com/api/' + path, signal)
-  if (r.code !== 200) throw Error('schema ' + r.code)
+  const r = await ncRead(path, signal)
   const list = asRows(radio ? r.subscribers : r.data)
   const entries = tiles(source, 'user', radio ? list.slice(start, start + 30) : list, (row) => {
     const t = radio ? row : obj(row.userProfile)
