@@ -75,6 +75,54 @@ it('同格式独占交接等待新会话，隔离首块和迟到采样，不重�
   output.stop()
 })
 
+it.each([1, 3])('交接时等待已提交的 %i 个采样块排空，再静音确认新令牌', blocks => {
+  const { output, children, push, device, report, fallback } = setup()
+  push()
+  const proc = children[0]
+  proc.stdin.read()
+  proc.stdout.write(caps + '96000\n')
+  let queued = blocks * 4096
+  Object.defineProperty(proc.stdin, 'writableLength', { get: () => queued })
+  expect(output.holdExclusive(7, 8)).toBe(true)
+  const next = () => output.push(8, 48000, 96000, 'S24LE', true, Buffer.alloc(4096, 2), device, 8, true)
+  push()
+  next()
+  expect(report).toHaveBeenCalledTimes(1)
+  expect(proc.stdin.read()).toBeNull()
+  vi.advanceTimersByTime(32)
+  queued = 0
+  next()
+  expect(report).toHaveBeenCalledTimes(2)
+  expect(proc.stdin.read()).toEqual(Buffer.alloc(4096))
+  expect(output.handoff).toEqual({ status: 'ready', queued: blocks * 4096 })
+  push()
+  next()
+  expect(proc.stdin.read()).toEqual(Buffer.alloc(4096, 2))
+  vi.advanceTimersByTime(250)
+  expect(children).toHaveLength(1)
+  expect(fallback).not.toHaveBeenCalled()
+  output.stop()
+})
+
+it('大量积压拒绝交接，少量写入不排空也不能靠新令牌续期', () => {
+  const { output, children, push, device, report } = setup()
+  push()
+  const proc = children[0]
+  proc.stdout.write(caps + '96000\n')
+  let queued = 16384
+  Object.defineProperty(proc.stdin, 'writableLength', { get: () => queued })
+  expect(output.holdExclusive(7, 8)).toBe(false)
+  expect(output.handoff?.status).toBe('busy')
+  queued = 4096
+  expect(output.holdExclusive(7, 8)).toBe(true)
+  vi.advanceTimersByTime(249)
+  output.push(8, 48000, 96000, 'S24LE', true, Buffer.alloc(4096, 2), device, 8, true)
+  vi.advanceTimersByTime(1)
+  expect(proc.kill).toHaveBeenCalledOnce()
+  expect(output.handoff?.status).toBe('timeout')
+  expect(report).toHaveBeenCalledOnce()
+})
+
 it.each(['rate', 'device', 'mode', 'depth', 'input', 'quality', 'latency', 'session'])(
   '交接时 %s 改变必须重新协商，旧管道不能发送就绪或失败', field => {
     const { output, children, push, report, fallback, device, reject } = setup()

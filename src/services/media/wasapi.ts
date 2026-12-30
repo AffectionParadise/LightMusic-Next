@@ -77,6 +77,8 @@ function candidates(rate: number, depth: string) {
 export class Output {
   openings = 0
   readonly reopens: OutputReopen[] = []
+  // 只记最近一次交接的队列大小和结果，避免把设备标识带入诊断。
+  handoff?: { queued: number; status: 'waiting' | 'ready' | 'busy' | OutputReopen['reason'] }
   private lastSession?: number
   private stoppedBy: OutputReopen['reason'] = 'playback'
   private proc?: ReturnType<typeof sinkProcess>
@@ -92,17 +94,25 @@ export class Output {
   holdExclusive(previous: number, next: number) {
     const proc = this.proc
     if (!proc || !this.ready || this.lastSession !== previous || this.pendingSession !== undefined ||
-        next !== previous + 1 || !proc.stdin.writable || proc.stdin.writableLength > 0) return false
+        next !== previous + 1 || !proc.stdin.writable) return false
+    const queued = proc.stdin.writableLength
+    // 允许已经提交的少量异步写入自然完成。主动挂起、背压或超过三个采样块都沿用原来的重开路径。
+    if (proc.stdin.writableCorked || proc.stdin.writableNeedDrain || queued > 3 * 4096) {
+      this.handoff = { queued, status: 'busy' }
+      return false
+    }
+    this.handoff = { queued, status: 'waiting' }
     this.pendingSession = next
     // 正常时每 512 个采样帧就有一块。切歌中止或音频图销毁后不可一直占用设备。
     this.watchdog = setTimeout(() => {
-      if (this.proc === proc && this.pendingSession === next) this.stop()
+      if (this.proc === proc && this.pendingSession === next) this.stop('timeout')
     }, 250)
     return true
   }
   stop(reason: OutputReopen['reason'] = 'playback') {
     clearTimeout(this.watchdog)
     const proc = this.proc
+    if (this.handoff?.status === 'waiting') this.handoff.status = reason
     this.ready = ''
     this.pendingSession = undefined
     this.proc = undefined
@@ -136,10 +146,13 @@ export class Output {
     if (this.pendingSession !== undefined) {
       if (session < this.pendingSession) return
       if (session === this.pendingSession && exclusive && this.identity === identity && this.ready &&
-          this.proc?.stdin.writable && !this.proc.stdin.writableLength) {
+          this.proc?.stdin.writable) {
+        // 旧块写完前不确认新会话，也不追加任何数据。超时仍按最初的 250 毫秒释放端点。
+        if (this.proc.stdin.writableLength) return
         clearTimeout(this.watchdog)
         this.pendingSession = undefined
         this.lastSession = session
+        if (this.handoff) this.handoff.status = 'ready'
         // 等待输出确认期间播放器仍暂停。首块可能含前一首的尾部，只补静音，不能当新曲送出。
         this.proc.stdin.write(Buffer.alloc(4096))
         this.report(this.ready)

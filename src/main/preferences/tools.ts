@@ -160,7 +160,8 @@ export function createPreferenceTools({
         return JSON.stringify({
           ...audioCache.metrics(),
           outputOpenings: sink.openings,
-          outputReopens: sink.reopens
+          outputReopens: sink.reopens,
+          outputHandoff: sink.handoff
         })
       case 'chooseCacheFolder':
       case 'defaultCacheFolder':
