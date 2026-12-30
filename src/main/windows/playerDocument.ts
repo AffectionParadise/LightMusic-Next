@@ -14,7 +14,7 @@ export function bindPlayerDocument(w: BrowserWindow, { current, resetSender, mai
   page.on('did-start-navigation', (event) => {
     if (!event.isMainFrame || event.isSameDocument || !current()) return
     resetSender(w)
-    main?.disconnect()
+    if (current()) main?.disconnect()
   })
   page.on('will-navigate', (e) => e.preventDefault())
   page.on('will-attach-webview', (e) => e.preventDefault())
@@ -60,7 +60,9 @@ export function loadMiniDocument(
     ) return
     received = true
     clearTimeout(deadline)
-    if (!handoff(opener === undefined || opener === currentForeground())) return failed()
+    const canActivate = opener === undefined || opener === currentForeground()
+    if (!active() || w.isDestroyed()) return
+    if (!handoff(canActivate)) return failed()
     if (active() && !w.isDestroyed()) page.setBackgroundThrottling(true)
   })
   void w.loadURL(url).catch(failed)
@@ -81,7 +83,8 @@ export function loadPlayerDocument(
     if (!active() || w.isDestroyed()) return
     if (!main && process.platform === 'darwin')
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    ready(opener !== undefined && opener !== currentForeground())
+    const switchedAway = opener !== undefined && opener !== currentForeground()
+    if (active() && !w.isDestroyed()) ready(switchedAway)
   }
   w.once('ready-to-show', presentLoadedWindow)
   // Wayland 合成器可能等表面映射后才回调帧，无论哪一事件先到，托盘与迷你模式均执行相同启动检查。

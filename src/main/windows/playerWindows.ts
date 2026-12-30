@@ -2,7 +2,7 @@ import { bindMainPlayer } from './playerMainWindow'
 import { createPlayerIsland } from './playerIsland'
 import { createPlayerTray } from './playerTray'
 import { disconnectDecisions } from '../decision'
-import { app, BrowserWindow, screen, type IpcMainEvent } from 'electron'
+import { app, type BrowserWindow, screen, type IpcMainEvent } from 'electron'
 import { join } from 'node:path'
 import { acknowledge, type UpdateProgress } from '../updater'
 import type { DeveloperRecorder } from '../diagnostics/recordings'
@@ -23,8 +23,9 @@ import { bindPlayerDocument, loadMiniDocument, loadPlayerDocument } from './play
 import { setFloatingPin } from './floatingLayers'
 import { desktopPaused } from './windowRecovery'
 import { taskbarPlayback } from './taskbarPlayback'
-import { miniActions } from '../../shared/miniActions'
-import { creditAt, type VisitCredit } from '../../shared/trackCredits'
+import { isPlayerWindowAction } from '../commandGroups'
+import { createPlayerWindowActions } from './playerWindowActions'
+import { playerExit } from './playerExit'
 import type { Library } from '../library/library'
 import { canPublishWindow, ownsWindow } from './windowOwnership'
 
@@ -253,6 +254,8 @@ export function createPlayerWindows({
           if (player && !player.isDestroyed()) {
             // 恢复渲染进程不意味着要激活播放器。
             present(player, 'inactive')
+            if (windows.has('mini') || !canPublishWindow(windows.get('main'), player, isExiting()) ||
+              player.webContents.isDestroyed()) return
             if (retryOpaque) {
               s.mini = true
               show('mini', true)
@@ -328,10 +331,12 @@ export function createPlayerWindows({
       if (w.isMinimized()) w.restore()
     }
   }
-  const visitCredit: VisitCredit = (target) => {
-    bring()
-    windows.get('main')?.webContents.send('track-credit', target)
-  }
+  const { visitCredit, handle: handleMainAction } = createPlayerWindowActions({
+    s, bring, isExiting, desktopSettings, pointerLock, refresh, trayActions, command,
+    mainWindow: () => windows.get('main'),
+    binding: () => mainBinding,
+    panel: (value, count) => miniDock?.panel(value, count)
+  })
   function finishClose(action: 'hide' | 'mini' | 'exit', remember = false) {
     if (action === 'hide' && !hasTray()) return
     if (remember) {
@@ -353,7 +358,8 @@ export function createPlayerWindows({
     const main = windows.get('main')
     if (!main || main.isDestroyed() || main.webContents.isCrashed()) return app.quit()
     if (!main.isVisible() || main.isMinimized()) bring()
-    main.webContents.send('close-request', hasTray())
+    if (canPublishWindow(windows.get('main'), main, isExiting()) && !main.webContents.isDestroyed())
+      main.webContents.send('close-request', hasTray())
   }
   const island = createPlayerIsland({
     lib, base, dir, command, refresh, broadcast, isExiting, visitCredit,
@@ -400,47 +406,11 @@ export function createPlayerWindows({
     if (changed.miniTop) setFloatingPin(windows.get('mini'), s.prefs.miniTop)
   }
   async function handle(c: Command, main: BrowserWindow): Promise<string> {
-    if (c.type === 'videoPip') {
-      const ok =
-        c.action === 'prepare'
-          ? mainBinding?.floatingVideo.prepare(c.id, c.session, c.aspect)
-          : mainBinding?.floatingVideo.control(c)
-      return ok ? '' : 'Video window unavailable'
-    }
+    if (!isPlayerWindowAction(c)) return '操作不可用'
     switch (c.type) {
       case 'recenter':
         if (s.desktop) desktopDock?.restore(true)
         break
-      case 'miniMenu':
-        if (s.mini) miniDock?.panel(c.panel, s.queue.length)
-        return ''
-      case 'trackCredit': {
-        if (c.session !== s.session) return '不可用'
-        const track = c.entry
-          ? s.mini && s.queue.some((row) => row.key === c.entry && row.id === c.id) && s.tracks[c.id]
-          : active(s)
-        if (!track || track.id !== c.id) return '不可用'
-        const target = creditAt(track, c.slot)
-        if (!target) return '不可用'
-        visitCredit(target)
-        return ''
-      }
-      case 'miniAction': {
-        if (!s.mini) return '不可用'
-        if (c.action === 'quit') return command({ type: 'quit' })
-        if (c.action === 'movie') {
-          miniDock?.panel(null)
-          bring()
-          windows.get('main')?.webContents.send('track-tool', 'settings:lyrics:movie')
-          return ''
-        }
-        const t = active(s)
-        if (c.action === 'sleepTimer' ? !s.tools : !miniActions(t, s.prefs.style)[c.action]) return '不可用'
-        if (c.action === 'download') return command({ type: 'download', id: t.id })
-        bring()
-        windows.get('main')?.webContents.send('track-tool', c.action)
-        return ''
-      }
       case 'islandPosition':
         return island.handle(c)
       case 'island':
@@ -453,10 +423,6 @@ export function createPlayerWindows({
         s.prefs.lock = false
         desktopDock?.sync()
         break
-      case 'musicAccounts':
-        bring()
-        windows.get('main')?.webContents.send('track-tool', 'settings:sources')
-        return ''
       case 'main':
         bring()
         return ''
@@ -469,48 +435,14 @@ export function createPlayerWindows({
       case 'quit':
         app.quit()
         return ''
-      case 'mainClickThrough':
-        if (!c.enabled) pointerLock.stop()
-        else if (!pointerLock.start(main))
-          return s.prefs.language === 'en'
-            ? 'Click-through requires a visible window and a working tray.'
-            : '点击穿透需要主窗口可见且托盘可用。'
-        return ''
-      case 'fullscreen':
-        desktopSettings.fullscreen(main)
-        return ''
-      case 'wallpaperMode':
-        if (main !== windows.get('main') || !await mainBinding?.toggleWallpaper()) return ''
-        trayActions()
-        break
-      case 'min':
-        desktopSettings.minimize(main)
-        return ''
-      case 'max':
-        desktopSettings.toggleMaximize(main)
-        return ''
       default:
-        return '操作不可用'
+        return handleMainAction(c, main)
     }
     refresh()
     return ''
   }
-  function closeAfterSave() {
-    // 托盘退出后隐藏或暂停的渲染端仍可否决 beforeunload。仅在曲库最后写入后关闭自有播放器窗口，
-    // 保留浏览器登录和外部工具的关闭保护。
-    const players = [...windows.values()].filter((w) => !w.isDestroyed())
-    for (const win of players)
-      if (!win.webContents.isDestroyed())
-        win.webContents.once('will-prevent-unload', (e) => e.preventDefault())
-    const deadline = setTimeout(() => {
-      for (const win of players) if (!win.isDestroyed()) win.destroy()
-      if (!BrowserWindow.getAllWindows().length) app.quit()
-    }, 3500)
-    deadline.unref()
-    app.once('will-quit', () => clearTimeout(deadline))
-  }
   return {
-    closeAfterSave,
+    closeAfterSave: playerExit(windows),
     bring,
     show,
     material,

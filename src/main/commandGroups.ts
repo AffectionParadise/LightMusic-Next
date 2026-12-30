@@ -63,6 +63,11 @@ function commandGroup<T extends Command['type']>(...types: T[]) {
   return (c: Command): c is Command & { type: T } => group.has(c.type)
 }
 
+export const isPlayerWindowAction = commandGroup(
+  'videoPip', 'recenter', 'miniMenu', 'trackCredit', 'miniAction', 'islandPosition',
+  'island', 'mini', 'desktop', 'unlock', 'musicAccounts', 'main', 'closeChoice',
+  'close', 'quit', 'mainClickThrough', 'fullscreen', 'wallpaperMode', 'min', 'max'
+)
 export const isFavoriteAction = commandGroup(
   'favoriteCopy', 'favoritePin', 'favoriteReplay', 'favoriteUndo', 'favoriteSort', 'favoriteRemove', 'favoriteOrder'
 )

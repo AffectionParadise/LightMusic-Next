@@ -1,6 +1,6 @@
 import {
   changesPlayback, isDownloadAction, isAppearanceAction, isFoliaAction, isPluginConfiguration,
-  isFavoriteAction, isHistoryAction, isCatalogAction, isMixAction, isStorageAction
+  isFavoriteAction, isHistoryAction, isCatalogAction, isMixAction, isStorageAction, isPlayerWindowAction
 } from '../commandGroups'
 import { createPlaybackIntents } from '../playback/requestIdentity'
 import { createMediaRequests } from './mediaRequests'
@@ -116,6 +116,7 @@ export function createCommandRouter({
     if (c.type === 'playMv' || c.type === 'downloadMv') return media.requestVideo(c.id, c.type === 'playMv')
     if (c.type === 'playDirectory') return media.playDirectory(c.key)
     if (c.type === 'downloadDirectory') return directories.downloadDirectory(c)
+    if (isPlayerWindowAction(c)) return player.handle(c, main)
     if (isDownloadAction(c)) return download(c, main)
     if (isFavoriteAction(c) || isHistoryAction(c) || isCatalogAction(c)) return library(c, main)
     if (isPluginConfiguration(c) || isAppearanceAction(c) || isMixAction(c) || isStorageAction(c))
@@ -220,27 +221,6 @@ export function createCommandRouter({
       case 'placeLyric':
       case 'seek':
         return playback.handle(c, main)
-      case 'videoPip':
-      case 'recenter':
-      case 'miniMenu':
-      case 'trackCredit':
-      case 'miniAction':
-      case 'islandPosition':
-      case 'island':
-      case 'mini':
-      case 'desktop':
-      case 'unlock':
-      case 'musicAccounts':
-      case 'main':
-      case 'closeChoice':
-      case 'close':
-      case 'quit':
-      case 'mainClickThrough':
-      case 'fullscreen':
-      case 'wallpaperMode':
-      case 'min':
-      case 'max':
-        return player.handle(c, main)
     }
     if ('ids' in c) {
       if (!Array.isArray(c.ids) || !c.ids.every((id) => typeof id === 'string')) throw Error()

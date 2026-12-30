@@ -100,3 +100,29 @@ it('主窗口首帧与页面加载只交接一次，迟到的旧窗口不显示'
   next.page.emit('did-finish-load')
   expect(ready).toHaveBeenCalledOnce()
 })
+
+it('重置发送端时替换了窗口，旧导航不再断开新确认框', () => {
+  const { window, active, page } = fixture()
+  const main = { disconnect: vi.fn(), stopPlayback: vi.fn() }
+  bindPlayerDocument(window, { current: active, resetSender: () => active.mockReturnValue(false), main })
+  page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+  expect(main.disconnect).not.toHaveBeenCalled()
+})
+
+it.each(['main', 'mini'])('前台查询期间失去 %s 角色，不交接旧首帧', (role) => {
+  vi.useFakeTimers()
+  const { window, active, page, frame, win } = fixture()
+  const ready = vi.fn(() => true)
+  if (role === 'main') loadPlayerDocument(window, 'app://light/#main', true, active, ready)
+  else loadMiniDocument(window, 'app://light/#mini', active, ready)
+  vi.mocked(currentForeground).mockImplementationOnce(() => {
+    active.mockReturnValue(false)
+    return 42
+  })
+  if (role === 'main') win.emit('ready-to-show')
+  else page.ipc.emit('mini-ready', frame)
+  expect(ready).not.toHaveBeenCalled()
+  expect(page.setBackgroundThrottling).not.toHaveBeenCalled()
+  expect(win.destroy).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})
