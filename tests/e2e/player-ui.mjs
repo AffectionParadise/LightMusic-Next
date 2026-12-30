@@ -6,9 +6,19 @@ import { mkdirSync } from 'node:fs'
 
 export async function testGuide({ app, w, click, snap, read, send, dir }) {
   const guide = w.getByRole('dialog', { name: '首次使用指南' })
-  const close = async () => {
+  const closeSettings = async (parentTrigger) => {
     await w.keyboard.press('Escape')
     await w.locator('.settings.backdrop').waitFor({ state: 'detached' })
+    // 迁移入口已导航到本地曲库。快捷键与扫描设置是指南的子窗口，退出时先回到原按钮。
+    if (parentTrigger) {
+      const trigger = guide.getByRole('button', { name: parentTrigger, exact: true })
+      await trigger.waitFor()
+      assert.ok(await trigger.evaluate(el => document.activeElement === el && !el.closest('[inert]')))
+      await w.keyboard.press('Escape')
+    }
+    // 退场中的图层会先离开无障碍树，必须等到真实节点卸载后再测试新一轮展开。
+    await w.locator('.guide.backdrop').waitFor({ state: 'detached' })
+    assert.ok(await w.locator('.library-wrap').evaluate(el => !el.inert))
   }
   await w.locator('.qs-inline').waitFor()
   await snap('guide-start')
@@ -34,12 +44,12 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
     const rect = button.getBoundingClientRect()
     return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
   })
-  await close()
+  await closeSettings()
   await click('首次使用指南')
   await guide.locator('summary').click()
   await click('快捷键设置')
   await w.getByText('恢复默认快捷键', { exact: true }).waitFor()
-  await close()
+  await closeSettings('快捷键设置')
   await send({ type: 'settings', patch: { language: 'en', reduce: true, shortcutsOn: false } })
   await click('Quick start')
   const en = w.getByRole('dialog', { name: 'Quick start' })
@@ -81,7 +91,7 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
   assert.equal((await read()).lists[0].ids.length, 0)
   await guide.getByRole('button', { name: '检查子文件夹和最短时长设置' }).click()
   await w.locator('[data-pref="recursive"]').waitFor()
-  await close()
+  await closeSettings('检查子文件夹和最短时长设置')
   await click('首次使用指南')
   await guide.getByRole('button', { name: '选择文件' }).click()
   await guide.waitFor({ state: 'detached' })

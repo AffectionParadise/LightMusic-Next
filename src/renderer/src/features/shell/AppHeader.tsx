@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { recordingLive } from '../../../../shared/ximalaya'
-import { active, type State } from '../../../../shared/model'
+import { active } from '../../../../shared/model'
 import type { foliaContent } from '../../../../shared/folia'
 import { Btn } from '../../ui/Btn'
 import { Icon } from '../../ui/Controls'
@@ -12,8 +12,6 @@ import fallback from '../../../../../resources/icon/brand/cover.svg'
 
 type Props = {
   shared: Shared
-  p: State['prefs']
-  en: boolean
   full: boolean
   content: ReturnType<typeof foliaContent> | undefined
   switchable: boolean
@@ -37,10 +35,11 @@ function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
 
 // 标题栏只负责窗口级操作和页面切换，播放控制与业务面板由应用入口继续装配。
 export function AppHeader({
-  shared, p, en, full, content, switchable, showLyrics, setShowLyrics, onGuideTrack, expand,
+  shared, full, content, switchable, showLyrics, setShowLyrics, onGuideTrack, expand,
   nativeButtons, controlsLeft, controls, launchPalette, paletteShortcut
 }: Props) {
-  const { s, send, open } = shared
+  const { s, en, send, open } = shared
+  const p = s.prefs
   const cn = (a: string, b: string) => (en ? b : a)
   return (
     <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}

@@ -7,7 +7,8 @@ import { canComment } from '../../../../shared/comments'
 import { tileCover } from '../../../../shared/picture'
 import { canRequestDownload } from '../../../../shared/download'
 import { VideoDetailsDialog } from './VideoDetailsDialog'
-import { useLayerClosing } from '../../ui/Popups'
+import { isBiliDetailTerm } from '../../../../shared/bili'
+import { Layer, useLayerClosing } from '../../ui/Popups'
 import { BiliPanel } from './BiliPanel'
 import { Comments, type OpenAuthor } from '../comments/Comments'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
@@ -22,6 +23,42 @@ type BiliDetailsProps = {
   close: () => void
   onAuthor: OpenAuthor
   openDetails: (term: string, title?: string) => void
+}
+
+type BiliDetailsRequest = { term: string; title: string }
+
+// 启动期间也可能收到详情请求，订阅应早于主页面完成挂载。
+export function useBiliDetails(main: boolean) {
+  const [biliDetails, setBiliDetails] = useState<BiliDetailsRequest>()
+  useEffect(() => {
+    if (!main) return
+    return api.onBiliDetails((detail) => {
+      if (detail === null) setBiliDetails(undefined)
+      else if (isBiliDetailTerm(detail?.term) && typeof detail.title === 'string' && detail.title.length <= 240)
+        setBiliDetails(detail)
+    })
+  }, [main])
+  return biliDetails
+}
+
+export function BiliDetailsLayer({ request: biliDetails, en, pageSize, onAuthor }:
+  Pick<BiliDetailsProps, 'en' | 'pageSize' | 'onAuthor'> & { request?: BiliDetailsRequest }) {
+  return (
+    <Layer portal cssTransition>
+      {biliDetails && (
+        <BiliDetailsDialog
+          key={biliDetails.term}
+          en={en}
+          pageSize={pageSize}
+          term={biliDetails.term}
+          initialTitle={biliDetails.title}
+          onAuthor={onAuthor}
+          close={() => void api.closeBiliDetails()}
+          openDetails={(term, title) => void api.openBiliDetails(term, title?.slice(0, 240))}
+        />
+      )}
+    </Layer>
+  )
 }
 
 export function BiliDetailsDialog({

@@ -1,25 +1,22 @@
 import { AppHeader } from './features/shell/AppHeader'
 import { WindowControls } from './WindowControls'
 import { Btn } from './ui/Btn'
-import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import { MiniProgress, miniTick } from './features/mini/MiniTimeline'
 import { DeveloperOverlay } from './features/settings/Recordings'
 import { DecisionHost } from './ui/DecisionDialog'
 import { ClosePrompt } from './ui/ClosePrompt'
-import { isBiliDetailTerm } from '../../shared/bili'
 import type { OpenAuthor } from './features/comments/Comments'
-import { BiliDetailsDialog } from './features/catalogue/BiliDetailsWindow'
+import { BiliDetailsLayer, useBiliDetails } from './features/catalogue/BiliDetailsWindow'
 import type { CatalogueRequest } from './features/catalogue/SearchPanel'
 import { AccountActions } from './features/accounts/CloudLike'
 import { Headphones } from 'lucide-react'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from './ui/Controls'
 import { iconHint, useOverflowHint } from './ui/Tooltip'
 import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
-import { Hints, Layer, useToastAnchor } from './ui/Popups'
-import { UpdateAction, UpdateMeter } from './ui/UpdateStatus'
+import { Hints, Layer } from './ui/Popups'
 import { MiniPlayer } from './features/mini/MiniPlayer'
 import { PlaybackBar } from './features/player/PlaybackBar'
 import { Folia } from './features/lyrics/Folia'
@@ -28,10 +25,10 @@ import { CoverBrowser } from './features/player/CoverBrowser'
 import { QuickQuality } from './features/tracks/QuickQuality'
 import { SongCard } from './features/player/SongCard'
 import { Fragment } from 'react'
-import { barSlots, barSuggestion, toggleBarSlot } from '../../shared/playerChoices'
-import { usePlaybackPage } from './ui/Cover'
+import { barSuggestion } from '../../shared/playerChoices'
+import { usePlayerPage } from './features/shell/usePlayerPage'
+import { AppNotifications } from './features/shell/AppNotifications'
 import { active } from '../../shared/model'
-import { foliaContent, supportsFolia } from '../../shared/folia'
 import { UnlockStrip } from './features/player/UnlockStrip'
 import { togglePin } from '../../shared/foliaDirector'
 import { api, media, role } from './audio/audio'
@@ -43,7 +40,6 @@ import { Video } from './features/video/Video'
 import { PictureWindow, useVideoPip } from './features/video/PictureWindow'
 import { Ambient } from './ui/Ambient'
 import { VideoBackdrop } from './features/player/VideoBackdrop'
-import { FavoriteToast } from './features/library/Favorites'
 import { Library, type LibraryRequest } from './features/library/Library'
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
 import { PlayerHint } from './features/library/QuickStart'
@@ -54,19 +50,16 @@ import { ArtworkViewer } from './features/catalogue/Gallery'
 import { useAppWindow } from './lib/useAppWindow'
 import { usePanelStack } from './lib/usePanelStack'
 import { useAppAppearance } from './features/settings/useAppAppearance'
-import { useCommandFeedback, commandToast, ToastIcon, type Toast } from './features/commands/useCommandFeedback'
+import { useCommandFeedback, commandToast, type Toast } from './features/commands/useCommandFeedback'
 import { useAppCommands } from './features/commands/useAppCommands'
 import { playbackControls } from './features/player/playbackControls'
 import { playerCard } from './features/player/playerCard'
 import { AppPanelLayer } from './features/shell/AppPanelLayer'
 
-type BiliDetailsRequest = { term: string; title: string }
-
 export function App() {
   const { panel, open, frames, reset: closePanels } = usePanelStack()
   const [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
     [pageRequest, requestPage] = useState<LibraryRequest>(),
-    [biliDetails, setBiliDetails] = useState<BiliDetailsRequest>(),
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>('')
   const {
@@ -75,36 +68,26 @@ export function App() {
     open, miniTick, visitCredit,
     onMiniFailure: message => note({ message, kind: 'error' })
   })
-  const toastRef = useToastAnchor(toast)
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
-  useEffect(() => {
-    if (role !== 'main') return
-    return api.onBiliDetails((detail) => {
-      if (detail === null) setBiliDetails(undefined)
-      else if (isBiliDetailTerm(detail?.term) && typeof detail.title === 'string' && detail.title.length <= 240)
-        setBiliDetails(detail)
-    })
-  }, [])
+  const biliDetails = useBiliDetails(role === 'main')
   const p = s.prefs,
     en = p.language === 'en',
     t = active(s)
   const time = clock.session === s.session ? clock.time : s.time,
     total = (clock.session === s.session ? clock.duration : 0) || s.duration || t?.duration || 0
   const motion = useMotion(p)
-  const [full, expand] = usePlaybackPage(t?.id, motion.overlays || p.powerSave)
+  const {
+    full, expand, content, setBrowse, showLyrics, setShowLyrics, watching, picking,
+    playerPage, animated, musicPage, switchable, immersive, sidebar
+  } = usePlayerPage({
+    s, ready, main: role === 'main', narrow, shortPlayer, reduce: motion.overlays || p.powerSave,
+    panel, open, report: api.playerPage
+  })
   const songHint = useOverflowHint(t?.title ?? '')
   const videoPip = useVideoPip(role === 'main' && t?.video ? s.session : undefined, () => {
     expand(true)
     send({ type: 'main' })
   })
-  const [browse, setBrowse] = useState(false)
-  const initialView = useRef(false)
-  useEffect(()=>{
-    if(!ready || initialView.current || role!=='main')return
-    initialView.current=true
-    if(p.startupPlayer && t && !s.mini && p.startup!=='tray' && p.startup!=='mini') expand(true)
-  },[ready])
-  const [showLyrics, setShowLyrics] = useState(false)
   const guide = useQuickStart(s, t, clock, role === 'main' && mainVisible && !s.mini, panel, full, !!drag, open, (page) => {
     closePanels()
     setBrowse(false)
@@ -125,32 +108,9 @@ export function App() {
   const playerHint = guidePlayer && (
     <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
   )
-  const picking = full && browse && !t?.video
   const rememberWall = p.wallRemember && !privateMode(s) && !s.privateTrack
-  const animated = full && !picking && !s.lyricGraphic && !t?.video && supportsFolia(p.style)
-  const content = useMemo(() => animated ? foliaContent(s.lines) : undefined, [animated, s.lines])
-  useEffect(() => {
-    if ((panel === 'foliaTools' && !animated) ||
-      (panel === 'foliaReading' && content !== 'reading' && content !== 'mixed')) open('')
-
-  }, [panel, animated, content])
-  const musicPage = full && !animated && !t?.video && !picking
-  const playerPage = full && !picking && !t?.video
-  useEffect(() => {
-    if (role === 'main') api.playerPage(playerPage)
-  }, [playerPage])
-  const immersiveLayout = musicPage && p.immersiveCover
-  const switchable = immersiveLayout && narrow
-  const immersive = immersiveLayout && !(narrow && showLyrics)
-  // 方形封面、信息和控件共用一列。沉浸式封面位于控件下层，无需额外高度。
-  const sidebar = musicPage && ((!narrow && !shortPlayer) || immersive)
   const cn = (a: string, b: string) => (en ? b : a)
-  useEffect(() => {
-    if (!full || t?.video) setBrowse(false)
-  }, [full, t?.video])
-  useEffect(() => {
-    if (!full || !narrow || !p.immersiveCover) setShowLyrics(false)
-  }, [full, narrow, p.immersiveCover])
+  const accountNotice = (message: string, failed: boolean) => note({ message, kind: failed ? 'error' : 'success' })
   const { theme, style, coverColor, sampled, bindable } = useAppAppearance({ s, en }, preview, immersive, suspended)
   useEffect(() => {
     if (t?.video && s.playing && !videoPip.host) expand(true)
@@ -179,7 +139,6 @@ export function App() {
   }
   const visitAuthor: OpenAuthor = (a, coverOrigin) =>
     visitCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
-  const watching = full && !!t?.video
   const { skip, like, volume, modesBtn, speeds, lyricOptions, pos, liveFm, progress, effects, queue } =
     playbackControls({ shared, time, total, full, animated, liked: guide.liked, note, drag, dragTo })
   const { credits, cover, info, trackActions, dockCard, browseCovers } = playerCard({
@@ -215,7 +174,7 @@ export function App() {
   const controlsLeft = !nativeButtons && p.titlebarSide === 'left'
   const controls = !nativeButtons && <WindowControls s={s} en={en} send={send} />
   return (
-    <AccountActions.Provider value={{ settings: () => open('settings:sources'), note: (message, failed) => note({ message, kind: failed ? 'error' : 'success' }) }}>
+    <AccountActions.Provider value={{ settings: () => open('settings:sources'), note: accountNotice }}>
     <main
       style={style}
       data-immersive={immersive || undefined}
@@ -276,7 +235,7 @@ export function App() {
           bins={clock.session === s.session ? clock.bins : undefined}
         />
       )}
-      {full && t && !t.video && !liveFm && !picking && !suspended && !s.mini &&
+      {playerPage && t && !liveFm && !suspended && !s.mini &&
         p.videoBackdrop && p.backdropOpacity > 0 && !motion.backdrop && s.videoBackdropFile?.id && (
         <VideoBackdrop key={s.videoBackdropFile.id + s.session} id={s.videoBackdropFile.id} p={p}
           time={pos} playing={s.playing && !drag && !clock.buffering} speed={s.tools?.notes.speed || p.speed}
@@ -287,8 +246,6 @@ export function App() {
       )}
       <AppHeader
         shared={shared}
-        p={p}
-        en={en}
         full={full}
         content={content}
         switchable={switchable}
@@ -309,7 +266,7 @@ export function App() {
           guide={guide}
           playerHint={narrow && playerHint}
           controls={listControls}
-          accountNotice={(message, failed) => note({ message, kind: failed ? 'error' : 'success' })}
+          accountNotice={accountNotice}
           pageRequest={pageRequest}
           creditRequest={creditRequest}
           playingPage={() => {
@@ -318,7 +275,7 @@ export function App() {
         />
         {!full && !panel && p.scratchHandle !== 'off' && <ScratchHandle ctx={commandContext} />}
       </div>
-      {full && animated && !parked && (
+      {animated && !parked && (
         <Folia
           s={s}
           send={panel ? undefined : send}
@@ -332,7 +289,7 @@ export function App() {
         />
       )}
       {picking && <CoverBrowser {...shared} remember={rememberWall} credits={credits} time={pos} actions={trackActions} />}
-      {full && !animated && !picking && (
+      {(musicPage || watching) && (
         <section
           className={
             'playpage ' +
@@ -470,33 +427,16 @@ export function App() {
           }} />
       )}
       {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
-      <Layer portal cssTransition>
-        {biliDetails && (
-          <BiliDetailsDialog
-            key={biliDetails.term}
-            en={en}
-            pageSize={s.prefs.commentPageSize}
-            term={biliDetails.term}
-            initialTitle={biliDetails.title}
-            onAuthor={visitAuthor}
-            close={() => void api.closeBiliDetails()}
-            openDetails={(term, title) => void api.openBiliDetails(term, title?.slice(0, 240))}
-          />
-
-        )}
-      </Layer>
+      <BiliDetailsLayer request={biliDetails} en={en} pageSize={p.commentPageSize} onAuthor={visitAuthor} />
       <AppPanelLayer
         frames={frames}
         closePanels={closePanels}
         shared={shared}
-        s={s}
         original={original}
         clock={clock}
         time={time}
         total={total}
         pos={pos}
-        p={p}
-        en={en}
         theme={theme}
         sampled={sampled}
         coverColor={coverColor}
@@ -504,7 +444,6 @@ export function App() {
         suspended={suspended}
         drag={drag}
         guide={guide}
-        t={t}
         dockCard={dockCard}
         volume={volume}
         quality={quality}
@@ -526,78 +465,15 @@ export function App() {
         <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
       )}
       {role === 'main' && !suspended && !s.mini && <FoliaNotice mode={p.style} en={en} />}
-      {role === 'main' && !toast && (
-        <Layer fullscreen>
-          <FavoriteToast
-            s={s}
-            en={en}
-            send={send}
-            visit={(favoriteKey) => {
-              closePanels()
-              setBrowse(false)
-              expand(false)
-              requestPage({ page: 'liked', favoriteKey })
-            }}
-          />
-        </Layer>
-      )}
-      {/* Layer 依赖单个条件子项判断退场，新的收藏提示直接接替原位置，避免堆叠。 */}
-      {(toast || !s.favoriteNotice) && (
-        <Layer fullscreen>
-          {toast && (
-            <div
-              ref={toastRef}
-              className="toast"
-              data-kind={toast.kind}
-              data-update={'update' in toast ? toast.update : undefined}
-              role="status"
-              aria-atomic="true"
-            >
-              <span className="toast-icon" aria-hidden="true">
-                <ToastIcon toast={toast} />
-              </span>
-              <span className={toast.kind === 'loading' && toast.update ? 'update-details' : undefined}>
-                <span className="toast-message">{toast.message}</span>
-                {toast.kind === 'loading' && toast.update && (
-                  <UpdateMeter label={toast.message} feedback={s.updateFeedback} en={en} />
-
-                )}
-              </span>
-              {'update' in toast && toast.update && (
-                <UpdateAction feedback={s.updateFeedback} en={en} send={send} toast />
-              )}
-              {toast.kind === 'error' && toast.update && (
-                <button type="button" className="toast-source" onClick={() => send({ type: 'updates' })}>
-                  {cn('重试', 'Retry')}
-                </button>
-              )}
-              {'shortcut' in toast && toast.shortcut && <>
-                <button className="toast-source" onClick={()=>{
-                  if (toast.shortcut && !barSlots(p.barLayout).includes(toast.shortcut))
-                    set({barLayout:toggleBarSlot(p.barLayout,toast.shortcut)})
-                  note(undefined)
-                }}>{cn('加入底栏','Add to bar')}</button>
-                <button className="toast-source" onClick={()=>note(undefined)}>{cn('忽略','Dismiss')}</button>
-              </>}
-              {'sourceId' in toast && toast.sourceId && (
-                <button
-                  type="button"
-                  className="toast-source"
-                  onClick={() => {
-                    if (toast.sourceId) send({ type: 'sourcePage', id: toast.sourceId })
-                    note(undefined)
-                  }}
-                >
-                  <ActionExternalLink size={15} aria-hidden="true" className="action-symbol" />
-                  {toast.kind === 'playback'
-                    ? cn('到原站收听', 'Listen on site')
-                    : cn('打开官网', 'Open website')}
-                </button>
-              )}
-            </div>
-          )}
-        </Layer>
-      )}
+      <AppNotifications
+        shared={shared} main={role === 'main'} toast={toast} dismiss={() => note(undefined)}
+        visit={(favoriteKey) => {
+          closePanels()
+          setBrowse(false)
+          expand(false)
+          requestPage({ page: 'liked', favoriteKey })
+        }}
+      />
       <UnlockStrip {...shared} />
       <DeveloperOverlay {...shared} />
       <span

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Clock, State, Track } from '../../../../shared/model'
+import { active, type Clock, type State } from '../../../../shared/model'
 import type { Theme } from '../../../../core/theme'
 import { privateMode } from '../../../../shared/playHistory'
 import { silent } from '../../lib/windowState'
@@ -33,14 +33,11 @@ export type AppPanelLayerProps = {
   frames: ReturnType<typeof usePanelStack>['frames']
   closePanels: () => void
   shared: Shared
-  s: State
   original: State
   clock: Clock
   time: number
   total: number
   pos: number
-  p: State['prefs']
-  en: boolean
   theme: Theme
   sampled: string
   coverColor: string
@@ -48,7 +45,6 @@ export type AppPanelLayerProps = {
   suspended: boolean
   drag: { session: number; time: number } | null
   guide: Guide
-  t: Track | undefined
   dockCard: ReactNode
   volume: ReactNode
   quality: ReactNode
@@ -84,14 +80,11 @@ function PanelFrame({
   panel,
   closePanels,
   shared,
-  s,
   original,
   clock,
   time,
   total,
   pos,
-  p,
-  en,
   theme,
   sampled,
   coverColor,
@@ -99,7 +92,6 @@ function PanelFrame({
   suspended,
   drag,
   guide,
-  t,
   dockCard,
   volume,
   quality,
@@ -117,7 +109,9 @@ function PanelFrame({
   visitAuthor,
   previewTheme
 }: Omit<AppPanelLayerProps, 'frames'> & { panel: string }) {
-  const { send, set, open } = shared
+  const { s, en, send, set, open } = shared
+  const p = s.prefs
+  const t = active(s)
   const { tool, toolId, scoreInstrument } = parseAppPanel(panel)
   const toolTrack = toolId ? s.tracks[toolId] : t
   const toolsTitle = en ? 'Playback options' : '播放选项'
