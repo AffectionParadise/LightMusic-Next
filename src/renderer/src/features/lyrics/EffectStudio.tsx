@@ -18,7 +18,7 @@ import { useOverflowHint } from '../../ui/Tooltip'
 import { watchReaderCover } from './readerCover'
 import { SongTiming, useTimingDraft } from './SongTiming'
 import './studio.css'
-import { type Props, Preview } from './EffectPreview'
+import { type Props, Preview, sample } from './EffectPreview'
 
 export function EffectStudio(props: Props) {
   const { s, en, theme, mode, back, close } = props
@@ -97,9 +97,13 @@ export function EffectStudio(props: Props) {
   const track = mode === 'mod:visualizer-kinetic:kinetic' ? active(s)?.id : undefined
   useEffect(() => {
     if (ready && mode === 'mod:visualizer-kinetic:kinetic') {
-      channel.current?.postMessage({ kineticTrack: track ?? null })
+      const lines = track && s.duration && s.lines.some(line => line.time >= 0) ? s.lines : sample
+      channel.current?.postMessage({
+        kineticTrack: track ?? null,
+        kineticLines: lines.map(line => line.text.slice(0, 64))
+      })
     }
-  }, [ready, mode, track])
+  }, [ready, mode, track, s.lines, s.duration])
   const backRef = useRef(back)
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
@@ -260,6 +264,8 @@ export function EffectStudio(props: Props) {
     : saving ? cn('正在保存参数…', 'Saving settings…')
     : saveState === 'failed' ? cn('保存失败，参数已保留。请重试。', 'Could not save. Your changes are kept. Try again.')
     : mode === 'normal' ? cn('预览不影响播放，保存后生效。', 'Preview only. Save to apply changes.')
+    : mode === 'mod:visualizer-prompt:prompt' ? cn('字体立即生效，画面参数保存后生效。', 'Font changes apply immediately. Save to apply presentation settings.')
+    : mode === 'mod:visualizer-kinetic:kinetic' ? cn('编排自动保存，画面参数需手动保存。', 'Arrangements save automatically. Save to apply presentation settings.')
     : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')
   const statusHint = useOverflowHint(status)
   return (

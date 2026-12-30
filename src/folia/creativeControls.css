@@ -1,0 +1,40 @@
+.lm-creative :is([role='status'], [role='alert']) {
+  overflow-wrap: anywhere;
+}
+.lm-creative .lm-creative-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lm-creative .lm-creative-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 12px;
+  color: var(--st-t1);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--st-fill);
+}
+.lm-creative .lm-creative-toggle[aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--st-accent);
+}
+.lm-creative .lm-creative-toggle:hover {
+  background: var(--st-fill2);
+}
+.lm-creative .lm-creative-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+.lm-creative .st-row select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.lm-creative .st-row > div:has(> select) {
+  margin-block: 0;
+}
+.lm-creative .st-row:has(.lm-creative-toggle, .color-trigger) > div:has(.setting-info) {
+  flex-basis: 116px;
+}

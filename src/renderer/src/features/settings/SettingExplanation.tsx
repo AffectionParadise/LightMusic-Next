@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Info } from 'lucide-react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useSettingInfo } from '../../ui/SettingInfo'
 import { settingHelp, type SettingKey } from './settingHelp'
 import { SegmentSetting } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
@@ -71,8 +71,7 @@ export function SettingExplanation({
   action,
   detail
 }: HelpProps & { action?: ReactNode; detail?: ReactNode }) {
-  const [expanded, toggle] = useState(false)
-  const id = useId()
+  const { button, id, expanded } = useSettingInfo(title, en)
   const description = useRef<HTMLDivElement>(null)
   // 滚动卡片底部的说明可能展开到视口外。减少动效时动画列表为空。
   useEffect(() => {
@@ -88,24 +87,11 @@ export function SettingExplanation({
       active = false
     }
   }, [expanded])
-  const label = en
-    ? (expanded ? 'Hide help for ' : 'Show help for ') + title
-    : (expanded ? '收起' : '展开') + '「' + title + '」说明'
   return (
     <div className="explained-setting" data-pref={pref} data-setting-label={title}>
       <div className="setting-line">
         {children ?? <span>{title}</span>}
-        <button
-          type="button"
-          className="setting-info"
-          aria-label={label}
-          aria-expanded={expanded}
-          aria-controls={id}
-          aria-describedby={id}
-          onClick={() => toggle(!expanded)}
-        >
-          <Info aria-hidden />
-        </button>
+        {button}
         {action}
       </div>
       <div ref={description} id={id} className="setting-description" aria-hidden={!expanded}>

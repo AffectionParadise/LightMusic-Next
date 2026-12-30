@@ -21,6 +21,9 @@ import { ParameterGroup } from './InspectorGroups'
 import { BeatControls } from './BeatControls'
 import { StrokeControl } from './StrokeControl'
 import { StorageControl } from './StorageControl'
+import { KineticControls, PromptControls, kineticMode, promptMode } from './CreativeControls'
+import { useInspectorHelp } from './InspectorHelp'
+import { notifyAsset } from './creativeAssets'
 import { scaleTarget } from './scaleTarget'
 import { handwritingModes } from '../shared/foliaPresentation'
 import { RegularControls, regularMatches } from './RegularControls'
@@ -63,6 +66,11 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const [words, editWords] = useState(keywords ?? '')
   const wordDraft = useRef(words)
   const wordsId = React.useId()
+  const wordsLabel = en ? 'Highlighted words' : '着色词语'
+  const wordsHelp = useInspectorHelp(mode === 'tune' ? wordsLabel : null)
+  const [storageRevision, updateSize] = useState(0)
+  const [cleared, reload] = useState(0)
+  const revealConsole = useRef(null)
   function updateWords(text) {
     wordDraft.current = text
     editWords(text)
@@ -113,7 +121,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         section: state.byScope['section:' + mode] || {}
       })
     })
+    let searchVersion = 0
     const search = (text, step) => {
+      const version = ++searchVersion
       // 匹配开关刚展开的条件控件，保留面板和正在输入的数值。
       const root = viewport.current
       const previous = root.querySelector('[data-found]')
@@ -123,9 +133,13 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         : [...root.querySelectorAll('.st-row, .lm-tune-words')]
         .filter(row => {
           if (!row.clientHeight || row.closest('[inert]')) return false
-          const title = row.querySelector('span[id$="_label"], .truncate, span, .lm-tune-words > label')
+          const title = row.querySelector('span[id$="_label"], .truncate, span, .lm-words-label > label')
           return (title?.textContent || row.innerText.split('\n')[0]).toLowerCase().includes(needle)
         })
+      if (needle && !rows.length && revealConsole.current) {
+        revealConsole.current(() => { if (version === searchVersion) search(text, step) })
+        return
+      }
       const from = rows.indexOf(previous)
       const index = !rows.length ? -1 : !step || from < 0 ? 0 : (from + step + rows.length) % rows.length
       if (index >= 0) {
@@ -161,7 +175,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         const focus = () => {
           row?.scrollIntoView({ block: 'center' })
           const target = row?.querySelector('input:enabled, [aria-checked=true]:enabled, [aria-pressed=true]:enabled')
-            ?? row?.querySelector('button:enabled')
+            ?? row?.querySelector('button:enabled:not(.setting-info)')
           if (!target && row) row.tabIndex = -1
           ;(target ?? row)?.focus({ preventScroll: true })
         }
@@ -277,7 +291,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const percent = (v) => v + '%'
   const name = en ? 'Other options' : '其他选项'
   // 由外层边界接管 Tune 和 Metaphor 的空占位，避免就绪后下方各行移动。
-  const panel = mode === 'normal' ? null : entry.renderSettingsPanel?.(props)
+  const custom = mode === promptMode || mode === kineticMode
+  const panel = mode === 'normal' || custom ? null : entry.renderSettingsPanel?.(props)
   return (
     <EditorFocus.Provider value={{ recover: restoreEditor, draft: numericDraft }}>
       <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
@@ -360,6 +375,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           </p>
         )}
         <ColorChannel.Provider value={port}>
+          {mode === promptMode && <PromptControls en={en} />}
+          {mode === kineticMode && store && <KineticControls en={en} port={port} store={store.data}
+            cleared={cleared} changed={() => updateSize(n => n + 1)} reveal={revealConsole} />}
           {mode !== 'nebbia' && handwritingModes.includes(mode) && (
             <Group def={{ id: 'lm-writing', titleKey: 'options.nebbiaWriting' }}>
               <StrokeControl en={en} port={port} />
@@ -369,7 +387,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           {mode === 'sonnet' && <FoliumTuningCards {...props} mode={mode} description="" />}
           <BeatControls effects={entry.beatEffects} value={value.beatEffects}
             change={beatEffects => change({ beatEffects })} t={props.t} en={en} />
-          {!!section?.schema.length && (
+          {!custom && !!section?.schema.length && (
             <FoliumSettingsCard
               {...props}
               access={section}
@@ -384,7 +402,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         <Reveal>
           {mode === 'tune' && value.tuning?.keywordColors && (
             <div className="lm-tune-words">
-              <label htmlFor={wordsId}>{en ? 'Highlighted words' : '着色词语'}</label>
+              <div className="lm-words-label"><label htmlFor={wordsId}>{wordsLabel}</label>{wordsHelp.button}</div>
               <div className="lm-word-input">
                 <input id={wordsId} type="text" value={words} maxLength={192} onChange={(e) => updateWords(e.target.value)} />
                 <FieldClear visible={!!words} label={en ? 'Clear highlighted words' : '清空着色词语'} onClear={() => updateWords('')} />
@@ -394,14 +412,18 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
                   ? 'Separate up to 16 words with commas. Each word can have up to 24 characters.'
                   : '用逗号或顿号分隔，最多 16 个不同词语，每个词不超过 24 个字符。'}
               </small>
+              {wordsHelp.details}
             </div>
           )}
         </Reveal>
-        {store && <Group bare def={{ id: 'lm-mod-storage', titleKey: 'options.lyricRenderSection' }}>
-          <StorageControl en={en} store={store.data} />
-          <StorageControl en={en} store={store.cache} cache />
-          <p className="lm-ink-help">{en ? 'Clearing is immediate. Style preferences are kept.' : '确认后立即清除，仅影响此模组。保留样式偏好。'}</p>
-        </Group>}
+        {store && <>
+          <ParameterGroup title={en ? 'Local storage' : '本地存储'}>
+            <StorageControl en={en} store={store.data} revisionKey={storageRevision} kinetic={mode === kineticMode} font={mode === promptMode}
+              onCleared={() => { if (mode === kineticMode) { notifyAsset('kinetic'); reload(n => n + 1) } }} />
+            <StorageControl en={en} store={store.cache} cache />
+          </ParameterGroup>
+          <p>{en ? 'Clearing is immediate. Style preferences are kept.' : '确认后立即清除，仅影响此模组。保留样式偏好。'}</p>
+        </>}
         {!entry.renderSettingsPanel && !section?.schema.length && !store && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}

@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { styleDependencies } from './styleDependencies.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { adaptVisualizerStartup } from '../src/folia/visualizerStartup.mjs'
-import { adaptParameterGroups, adaptParameterPanel } from '../src/folia/inspectorAdapter.mjs'
+import { adaptCreativeStage, adaptParameterGroups, adaptParameterPanel, adaptSettingHelp, adaptStellarFields } from '../src/folia/inspectorAdapter.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const vendor = join(root, 'third-party/folia')
@@ -383,7 +383,7 @@ ${marker}
           if (id.endsWith('/params/FoliumSecretField.tsx'))
             return code.replace('title={description ?', 'data-tip={description ?')
           if (/\/visualizer-(kinetic|prompt)\/client\.mjs$/.test(id)) {
-            code = code
+            code = adaptCreativeStage(code, id.endsWith('/visualizer-prompt/client.mjs'))
               .replace(/frame\.title = ('[^']+');/g, "frame.setAttribute('aria-label', $1);")
               .replace(/\b(chip|exportBtn)\.title =/g, '$1.dataset.tip =')
           }
@@ -395,6 +395,8 @@ ${marker}
             return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
           // 仅在离线检查器复用轻音控件，保留上游刻度、条件字段和值联动。
           const controls = JSON.stringify(join(entry, 'InspectorControls.jsx').replaceAll('\\', '/'))
+          if (id.endsWith('/settings/kit/Row.tsx')) return adaptSettingHelp(code)
+          if (id.endsWith('/stellar-stub/src/settings.mjs')) return adaptStellarFields(code)
           if (id.endsWith('/miro/entry.tsx')) {
             const heading = "id: 'vis-miro-paper', titleKey: 'ui.visualizerMiro'"
             if (!code.includes(heading)) throw Error('Folia Miro group changed')
@@ -417,6 +419,16 @@ ${marker}
           }
           // 这两个面板有时会在控件库 Reveal 外直接返回行，将原有绑定完整放入共享过渡。
           const disclosure = JSON.stringify(join(root, 'src/renderer/src/ui/Disclosure.tsx').replaceAll('\\', '/'))
+          // 图片网格原本只有组名，给选择器补上可见标题，让说明也能通过键盘展开。
+          if (/\/(tune\/Tune|machi\/Machi)SettingsPanel\.tsx$/.test(id)) {
+            const tune = id.includes('/tune/')
+            const label = tune ? "language.language === 'en' ? 'Character set' : '角色组合'"
+              : "language.language === 'en' ? 'Scene choice' : '场景选择'"
+            const panel = code.replace(/<Row(?=\s+(?:note=\{t\('options\.machiSceneHint'\)\}\s+)?below=\{\(\s*<PictureGrid)/, '<Row label={' + label + '}')
+            if (panel === code) throw Error('Missing picture grid in ' + id)
+            code = "import language from '@/i18n/config'\n" + panel
+            if (tune) return code
+          }
           if (id.endsWith('/machi/MachiSettingsPanel.tsx')) {
             const panel = code
               .replace(/\{custom && tuning\.scene === 'auto' && \(([\s\S]*?)\)\}\s*\{custom && MACHI_VIEW_SLIDERS/,
@@ -451,15 +463,11 @@ ${marker}
                     '<InspectorRange aria={aria} inputRef={inputRef} className={stacked ? "lm-slider w-full" : "lm-slider w-[200px]"} value={shown} min={min} max={max} step={step} disabled={disabled} format={format} change={onChange} snapDrag={stops ? (n,width)=>landOnMark(n,stops.map(m=>m.value),(max-min)*MARK_REACH/width) : undefined}/>')
               : adaptParameterGroups(code)
                   .replace(slot, field)
-                  .replace(
-                    "const Row = param.type === 'select'",
-                    "const Row = param.type === 'number' || param.type === 'select'"
-                  )
                   .replace(/<input\s+type="range"[\s\S]*?\/>/,
                     '<InspectorRange label={label} className="lm-param-track" value={Number.isFinite(numericValue) ? numericValue : (param.min??0)} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} disabled={disabled} change={n=>onChange(param,n)}/>')
                   .replace(
                     /<button\s+type="button"\s+disabled=\{disabled\}\s+onClick=\{\(\) => onChange\(param, !value\)\}[\s\S]*?<\/button>/,
-                    '<Toggle label={label} checked={!!value} disabled={disabled} onChange={next => onChange(param, next)} />'
+                    '<Toggle label={label} fieldId={labelId} checked={!!value} disabled={disabled} onChange={next => onChange(param, next)} />'
                   )
             if (!panel.includes(field) || !panel.includes('<InspectorRange ') ||
                 (!kit && !panel.includes('<Toggle label={label}'))) throw Error('Missing Folia field ' + id)
@@ -523,6 +531,7 @@ export function foliaCachePath() {
     join(root, 'src/renderer/src/ui/Disclosure.tsx'),
     join(root, 'resources/icon/action/backToTop.svg'),
     join(root, 'src/renderer/src/ui/Segments.tsx'),
+    join(root, 'src/renderer/src/ui/SettingInfo.tsx'),
     join(root, 'src/renderer/src/ui/rangeStyle.ts'),
     join(root, 'src/renderer/src/ui/RangeField.tsx'),
     join(root, 'src/renderer/src/ui/pickerHighlight.ts'),

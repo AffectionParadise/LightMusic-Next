@@ -1,3 +1,5 @@
+@import './settingInfo.css';
+
 /* 说明按钮位于标签外，避免查看说明时误切开关。 */
 .explained-setting {
   border-bottom: 1px solid var(--hover);
@@ -25,25 +27,6 @@
 .setting-line > label > select,
 .setting-line > label > output {
   flex-shrink: 0;
-}
-.setting-info {
-  flex: none;
-  margin-right: auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: var(--muted);
-}
-.setting-info svg {
-  width: 17px;
-  height: 17px;
-}
-.setting-info:is(:hover, :where([data-list-keys]) :focus-visible, [aria-expanded='true']) {
-  color: var(--accent);
-  background: var(--hover);
-}
-.setting-info[aria-expanded='true'] {
-  background: var(--selected);
 }
 .setting-description p {
   padding: 1px 8px 11px 0;

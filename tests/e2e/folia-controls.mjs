@@ -40,8 +40,15 @@ async function checkSwitch(page, item) {
   await page.mouse.down()
   try {
     await page.waitForTimeout(160)
-    assert.ok(await item.evaluate(el =>
-      el.matches(':active') && Number(getComputedStyle(el, '::after').scale) < 1))
+    const pressed = await input.evaluate(el => ({
+      active: el.matches(':active'),
+      hovered: el.matches(':hover'),
+      focus: document.activeElement === el,
+      connected: el.isConnected,
+      scale: getComputedStyle(el, '::after').scale,
+      transitions: el.getAnimations().map(a => [a.transitionProperty, a.currentTime])
+    }))
+    assert.ok(pressed.active && Number(pressed.scale) < 1, JSON.stringify(pressed))
   } finally {
     await page.mouse.up()
   }
@@ -167,6 +174,17 @@ async function checkPixelGroups(page, host) {
   await page.keyboard.press('Escape')
   await stage.locator('select:open').waitFor({ state: 'hidden' })
   await page.keyboard.press('Tab')
+  // 与设置页一致，每行先到说明按钮，再到实际控件。展开和收起不能改变下拉选项。
+  const next = stage.locator('select').nth(1)
+  const before = await next.inputValue()
+  const info = next.locator('..').locator('.setting-info')
+  assert.ok(await info.evaluate(el => document.activeElement === el))
+  await page.keyboard.press('Space')
+  assert.equal(await info.getAttribute('aria-expanded'), 'true')
+  await page.keyboard.press('Enter')
+  assert.equal(await info.getAttribute('aria-expanded'), 'false')
+  assert.equal(await next.inputValue(), before)
+  await page.keyboard.press('Tab')
   assert.ok(await stage.locator('select').nth(1).evaluate(el => document.activeElement === el))
   await panel.getByRole('button', { name: '重置效果参数' }).click()
   assert.deepEqual([await toggle.isChecked(), await select.inputValue()], original)
@@ -234,8 +252,8 @@ try {
       await check('.color-trigger')
       const toggle = host.getByRole('switch', { name: '透明背景', exact: true })
       assert.equal(await toggle.isChecked(), true)
-      const label = toggle.locator('..')
-      await label.click({ position: { x: 15, y: 14 } })
+      const label = toggle.locator('..').locator('label')
+      await label.click()
       assert.equal(await toggle.isChecked(), false)
       await page.getByRole('button', { name: '仅保存', exact: true }).click()
       await edit.click()

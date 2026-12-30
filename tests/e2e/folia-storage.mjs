@@ -55,7 +55,7 @@ try {
   app = null
   const {frame, prefs} = await open()
   const row = frame.locator('.st-row').filter({has:frame.locator('[data-storage=data]')})
-  const clear = row.getByRole('button')
+  const clear = row.locator('button:not(.setting-info)')
   await frame.waitForFunction(()=> parseInt(document.querySelector('[data-storage=data]').textContent)>0)
   await clear.click()
   await clear.press('Escape')

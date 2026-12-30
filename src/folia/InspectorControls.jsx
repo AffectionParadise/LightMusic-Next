@@ -14,7 +14,7 @@ export function InspectorRange({ aria, ...props }) {
 
 // 完整选色框超出内嵌区域，只通过面板专用端口传递字段说明和校验后的颜色。
 export const ColorChannel = createContext(null)
-export function ColorField({ value, label, swatches, onChange }) {
+export function ColorField({ value, label, swatches, onChange, fieldId }) {
   const port = useContext(ColorChannel)
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -30,7 +30,7 @@ export function ColorField({ value, label, swatches, onChange }) {
   }, [id, open, onChange, port])
   const hex = value.slice(0, 7).toUpperCase()
   return (
-    <button type="button" className="color-trigger" aria-label={label + ' ' + hex}
+    <button type="button" id={fieldId} className="color-trigger" aria-label={label + ' ' + hex}
       aria-haspopup="dialog" aria-expanded={open} onClick={() => {
         setOpen(true)
         port.postMessage({ pickColor: { id, value: hex, label, swatches } })
@@ -40,10 +40,10 @@ export function ColorField({ value, label, swatches, onChange }) {
   )
 }
 
-export function Toggle({ checked, onChange, disabled, labelledBy, label }) {
+export function Toggle({ checked, onChange, disabled, labelledBy, label, fieldId }) {
   const aria = useRowAria()
   return (
-    <input type="checkbox" role="switch" checked={checked} disabled={disabled}
+    <input type="checkbox" id={fieldId} role="switch" checked={checked} disabled={disabled}
       aria-label={label} aria-labelledby={labelledBy ?? aria['aria-labelledby']}
       aria-describedby={aria['aria-describedby']} onChange={(e) => onChange(e.target.checked)} />
   )

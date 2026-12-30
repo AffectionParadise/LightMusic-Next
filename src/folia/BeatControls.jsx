@@ -25,6 +25,9 @@ export function BeatControls({ effects, value = {}, change, t, en }) {
           <SliderRow
             key={part?.key ?? effect.id}
             label={label + ' · ' + t(part?.nameKey ?? 'options.beatEffectStrength')}
+            note={en
+              ? 'Scale the beat response of ' + (part ? t(part.nameKey) : label) + '. 1× is the original amount, 0 removes the response.'
+              : '调整「' + (part ? t(part.nameKey) : label) + '」随节奏变化的幅度。1 倍为原始强度，设为 0 则不随拍变化。'}
             min={0} max={BEAT_EFFECT_STRENGTH_MAX} step={0.05} format={times} marks={[{ value: 1 }]} sub
             value={part ? resolveBeatEffectPartStrength(setting, part.key) : setting.strength}
             onChange={strength => update(part
