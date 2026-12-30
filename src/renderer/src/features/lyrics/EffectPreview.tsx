@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Ambient } from '../../ui/Ambient'
 import { useMotion } from '../../lib/useMotion'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlaybackToggleIcon } from '../../ui/Controls'
@@ -182,6 +183,9 @@ export function Preview({
         style={!regular && s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
         inert={!regular}
       >
+        {!regular && s.prefs.foliaDisplay.background === 'host' && (
+          <Ambient s={s} theme={theme} scene="visual" preview suspended={!running || s.mini} />
+        )}
         {regular ? (
           <RegularPreview key={real || pending ? s.session : 'example'} s={state} example={!real && !pending}
             start={real || pending ? time : samplePeriod + 8} liveTime={followPlayer || pending ? time : undefined}

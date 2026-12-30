@@ -50,6 +50,8 @@ try {
     await host.waitForFunction(m=>document.querySelector('#stage')?.dataset.mode===m,mode)
     const toggle = name=>frame.getByRole('switch',{name,exact:true})
     if (mode==='miro') {
+      await page.locator('.fx-screen canvas.ambient[data-scene=visual]').waitFor()
+      assert.equal(await preview.evaluate(el => getComputedStyle(el).mixBlendMode), 'normal')
       await host.waitForFunction(()=>window.inkEvents.paper>=2 && window.inkEvents.original>0)
       const swap = toggle('主歌词与译文互换')
       await swap.check()

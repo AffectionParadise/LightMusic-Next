@@ -39,9 +39,11 @@ import { tuningsRegistry } from '@/mods/folium/registries/tunings'
 import activateK3 from '../../third-party/folia/mods/extensions/k3panel/client.mjs'
 import '@/index.css'
 import { ActiveMode, StageReady, StageErrorBoundary } from './stageStatus'
+import { ownsStageBackground } from './stageBackground'
 
 // 已注册效果可使用各自声明的存储。此文档不提供主进程桥、音源接口或文件系统。
 const sections = new Map()
+const blendStages = new Set()
 const stores = new Map()
 async function register(mode, id, load, allowed, canChangeScene) {
   const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
@@ -66,7 +68,11 @@ async function register(mode, id, load, allowed, canChangeScene) {
     storage: store.data.api,
     cache: store.cache.api,
     registries: {
-      visualizers: { register: (def) => visualizersRegistry.register(id, def) },
+      visualizers: { register: (def) => {
+        const result = visualizersRegistry.register(id, def)
+        if (id.startsWith('lizi-') && def.hostLayers?.background) blendStages.add(mode)
+        return result
+      } },
       commands: { register: () => noop },
       settingsSections: {
         register: ({ settings }) => {
@@ -266,6 +272,7 @@ function Stage({ port }) {
           captions: replacement,
           fontKey,
           wallpaper,
+          hostBackground,
           relayActivity,
           profile = {},
           frameLimit,
@@ -327,6 +334,8 @@ function Stage({ port }) {
         props.frameLimit = Number(frameLimit) || 0
         modHost.update(activeMod ? props : undefined, analysis, { key, events })
         const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
+        if (hostBackground && ownsStageBackground(entry, props.visualizerTunings))
+          props.background = { ...props.background, transparent: false }
         if (!entry?.followsSongHandoff || !props.animateStyleSwitch || still || props.paused || wallpaper)
           props.mixSession = undefined
         overlap.configure(props.mixSession)
@@ -427,7 +436,7 @@ function Stage({ port }) {
     <>
       <ActiveMode mode={mode} scale={settings.lyricsFontScale} />
       <StageReady key={selection} port={port} mode={requested} rendered={mode} timeout={stageTimeout}
-        selection={selection} onDraw={setDrawnSelection} />
+        selection={selection} onDraw={setDrawnSelection} followBlend={blendStages.has(mode)} />
     </>
   ) : <ActiveMode mode={mode} />
   return (

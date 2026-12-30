@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from 'react'
 import catalog from '../../../../shared/catalog.json'
 import { directorDefaults, type TempoState } from '../../../../shared/foliaDirector'
 import type { Shared } from '../../lib/appContract'
-import { changeStageRow, cinemaDefaults, stageModes, type CinemaOptions, type FoliaDisplay } from '../../../../shared/foliaPresentation'
+import { changeStageRow, cinemaDefaults, stageBackgrounds, stageModes, type CinemaOptions, type FoliaDisplay } from '../../../../shared/foliaPresentation'
 import { FoliaDirectorControls, strategyNames } from './FoliaDirectorControls'
 import type { Prefs, Track } from '../../../../shared/model'
 import { SegmentSetting } from '../../ui/Controls'
@@ -90,6 +90,11 @@ const sections = {
 
 type GroupKey = keyof typeof sections
 
+export function stageBackgroundOptions(en: boolean) {
+  const names = en ? ['LightMusic', 'Common', 'Latent', 'Monet', 'Nomand', 'Sora'] : ['轻音', '通用', '隐现', '莫奈', '漫游', '星空']
+  return stageBackgrounds.map((key, index) => [key, names[index]])
+}
+
 export function foliaDisplayEntries(en: boolean) {
   return Object.values(sections).map(([zh, english, aliases]) => ({
     label: en ? english : zh, pref: 'foliaDisplay', aliases: [zh, english, aliases].join(' ')
@@ -125,8 +130,7 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
   const updateCinema = (change: Partial<CinemaOptions>) => patch({ cinema: { ...cinema, ...change } })
   const t = (zh: string, english: string) => en ? english : zh
   const off = t('关闭', 'Off')
-  const backgrounds = [['host', t('轻音', 'LightMusic')], ['common', t('通用', 'Common')],
-    ['latent', t('隐现', 'Latent')], ['monet', t('莫奈', 'Monet')], ['nomand', t('漫游', 'Nomand')], ['sora', t('星空', 'Sora')]]
+  const backgrounds = stageBackgroundOptions(en)
   const seats = [['front', t('前排', 'Front')], ['middle', t('中排', 'Middle')], ['back', t('后排', 'Back')]]
   const qualities = [['low', t('标准', 'Standard')], ['medium', t('清晰', 'Clear')], ['high', t('精细', 'Fine')]]
   const nameOf = (items: string[][], key: string) => items.find(([id]) => id === key)?.[1] ?? key
@@ -166,8 +170,8 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
         <FoliaPool {...{ prefs, en, set, song, tempo, send, session }} expanded embedded />
       </StageGroup>
       <StageGroup name="backdrop" en={en} summary={nameOf(backgrounds, d.background)}>
-        <p>{t('轻音沿用播放页背景。部分歌词样式会绘制自己的背景。',
-          'LightMusic uses the player background. Some styles draw their own instead.')}</p>
+        <p>{t('选择「轻音」后，共用背景的样式使用「背景 → Folia」的设置。独立场景保留自己的画面。',
+          'Choose LightMusic to use Background → Folia for shared backgrounds. Self-contained scenes keep their artwork.')}</p>
         <SegmentSetting title={t('背景样式', 'Background style')} value={d.background}
           options={backgrounds} change={background => patch({ background })} />
         <Reveal>{d.background === 'common' && <>

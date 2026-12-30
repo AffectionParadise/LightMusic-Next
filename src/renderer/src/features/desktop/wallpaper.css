@@ -12,6 +12,13 @@
 .desktop-stage-content[data-dim='true'] {
   opacity: 0.55;
 }
+/* 调暗时容器本身形成层叠上下文，混合必须和背景画布发生在同一层。 */
+.desktop-stage-content:has(> .folia[data-blend='screen']) {
+  mix-blend-mode: screen;
+}
+.desktop-stage-content:has(> .folia[data-blend='multiply']) {
+  mix-blend-mode: multiply;
+}
 .desktop-stage:after {
   content: '';
   position: absolute;

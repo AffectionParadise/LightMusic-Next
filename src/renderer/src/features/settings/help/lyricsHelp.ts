@@ -205,8 +205,8 @@ export const lyricsHelp = {
     'Request smoother WebGL geometry where supported. Combining this with supersampling uses more graphics memory. Only the lyric stage reloads.'
   ],
   foliaDisplay: [
-    '背景按当前样式的支持范围显示。自定义副轨最多三行。切歌随机仅从选中的动效中抽取，恢复默认后使用全部动效。',
-    'Backgrounds depend on the style. Choose up to three subtitle rows. Shuffle uses the selected effects. Reset to include all effects.'
+    '选择「轻音」时，共用背景的样式使用「背景 → Folia」的设置。独立场景保留原画。自定义副轨最多三行。切歌随机仅从选中的动效中抽取，恢复默认后使用全部动效。',
+    'LightMusic uses Background → Folia for shared backgrounds. Other scenes keep their artwork. Choose up to three subtitle rows. Shuffle uses the selected effects. Reset to include all effects.'
   ],
   foliaRandom: [
     '使用 Folia 时，切歌按「智能歌词样式切换」中的策略选取效果。单曲固定优先，普通歌词暂停切换。',

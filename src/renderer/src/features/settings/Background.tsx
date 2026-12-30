@@ -25,7 +25,8 @@ import { Slider, ClearField } from '../../ui/Inputs'
 import { Ambient } from '../../ui/Ambient'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
-import { Icon as ActionIcon } from '../../ui/Controls'
+import { Icon as ActionIcon, SegmentSetting } from '../../ui/Controls'
+import { stageBackgroundOptions } from './FoliaDisplayControls'
 import { Layers } from 'lucide-react'
 import { VideoBackdropSettings } from './VideoBackdropSettings'
 
@@ -156,7 +157,8 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
       />
     </SettingExplanation>
   )
-  return (
+  const display = s.prefs.foliaDisplay
+  const sceneSelector = (
     <>
       <ChoiceSetting
         pref="scene"
@@ -174,6 +176,33 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
         )}
         change={choose}
       />
+      {key === 'visual' && <>
+        <SegmentSetting
+          title={cn('舞台背景', 'Stage background')}
+          value={display.background}
+          options={stageBackgroundOptions(en)}
+          change={background => set({ foliaDisplay: { ...display, background } })}
+        />
+        <p>{cn(
+          '町景等独立场景保留自己的画面。米偌开启「背景透明」、雾笺将窗外设为「共用背景」后才使用这里的设置。',
+          'Machi and other self-contained scenes keep their artwork. For this background, enable transparency in Miro or choose the shared backdrop in Nebbia.'
+        )}</p>
+      </>}
+    </>
+  )
+  if (key === 'visual' && display.background !== 'host') {
+    return <>
+      {sceneSelector}
+      <p role="status">{cn(
+        '当前使用 Folia 内置背景。选择「轻音」即可使用和编辑已保存的背景。',
+        'A built-in Folia background is active. Choose LightMusic to use and edit your saved background.'
+      )}</p>
+      <VideoBackdropSettings s={s} en={en} set={set} still={backdropPaused} />
+    </>
+  }
+  return (
+    <>
+      {sceneSelector}
       <div className="picture-preview">
         <Ambient
           s={s}

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { scaleTarget } from './scaleTarget'
+import { watchStageBlend } from './stageBackground'
 
 // 轻音内置 Folia 舞台的提交、就绪与渲染失败回报（AGPL-3.0，见 resources/folia/LICENSE）。
 // 只公开已提交的渲染器，等待 Suspense 加载的模式尚未生效。
@@ -21,12 +22,13 @@ export function ActiveMode({ mode, scale }) {
 }
 
 // 样式表或渲染器加载失败会使内嵌帧保持连接却无内容。向宿主报告具体状态以便重建沙箱。
-export function StageReady({ port, mode, rendered, timeout = 5000, selection, onDraw }) {
+export function StageReady({ port, mode, rendered, timeout = 5000, selection, onDraw, followBlend }) {
   useEffect(() => {
     let cancelled = false
     let frame = 0
     // 首帧准备与宿主共用加载时限。软光栅化下花笺可能仍在编译，不能先按固定帧数重建舞台。
     const drawDeadline = performance.now() + timeout - 800
+    let stopBlend
     const check = () => {
       if (cancelled) return
       const root = document.getElementById('stage')
@@ -57,13 +59,17 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
       }
       onDraw(selection)
       port.postMessage({ stageStatus: 'ready', mode, rendered })
+      if (followBlend) stopBlend = watchStageBlend(rendered, blend => {
+        port.postMessage({ stageStatus: 'blend', mode, blend })
+      })
     }
     frame = requestAnimationFrame(check)
     return () => {
       cancelled = true
+      stopBlend?.()
       cancelAnimationFrame(frame)
     }
-  }, [port, mode, rendered, timeout, selection, onDraw])
+  }, [port, mode, rendered, timeout, selection, onDraw, followBlend])
   return null
 }
 

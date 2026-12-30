@@ -65,7 +65,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const [port, setPort] = useState<MessagePort>()
   const exporting = useSampling(port,!studio && !wallpaper)
   const [frameRevision, setFrameRevision] = useState(0)
-  const [stageState, setStageState] = useState<'loading' | 'recovering' | 'error' | { mode: string }>('loading')
+  const [stageState, setStageState] = useState<
+    'loading' | 'recovering' | 'error' | { mode: string; blend?: 'screen' | 'multiply' }
+  >('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
   const activePort = useRef<MessagePort | undefined>(undefined)
   const watchdog = useRef<number | undefined>(undefined)
@@ -247,15 +249,13 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const track = !placeholder && roman ? 'romanization' : 'translation'
     const fonts = fontThemes(display.fonts)
     const presentation = stagePresentation(display, track)
-    // Folia 把透明背景理解为透明桌面，宿主还用它避免重复背景。Miro 中这会意外同时关闭纸张和雪街。
-    if (p.style === 'miro' && !wallpaper && display.background === 'host' &&
-        !stageProfile?.tuning?.transparent) presentation.background.transparent = false
     port.postMessage({
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
         // 播放页拖动或挂起时也会传入 preview，此时仍属于真实会话。
         isPreviewMode: !!studio,
+        hostBackground: display.background === 'host',
         sceneHost: !wallpaper && !studio,
         cinema: !wallpaper && !studio ? display.cinema : undefined,
         calmScene: reduce || feedback,
@@ -395,15 +395,17 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     )
   }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, exporting, previewDuration])
   // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
-  const readyMode = typeof stageState === 'object' && stageState.mode === p.style ? stageState.mode : undefined
+  const ready = typeof stageState === 'object' && stageState.mode === p.style ? stageState : undefined
+  const blend = display.background === 'host' && !exporting ? ready?.blend : undefined
   return (
     <iframe
       ref={stageFrame}
       className="folia"
       data-content={studio ? undefined : kind}
-      data-stage-state={typeof stageState === 'string' ? stageState : readyMode ? 'ready' : 'loading'}
-      data-stage-mode={readyMode}
-      style={{ opacity: profile?.opacity ?? 1 }}
+      data-stage-state={typeof stageState === 'string' ? stageState : ready ? 'ready' : 'loading'}
+      data-stage-mode={ready?.mode}
+      data-blend={blend}
+      style={{ opacity: profile?.opacity ?? 1, mixBlendMode: wallpaper ? undefined : blend }}
       key={frameRevision}
       src={`light://folia/index.html?frame=${frameRevision}`}
       aria-label="Folia"
@@ -436,6 +438,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             recoveryAttempts.current = 0
             window.clearTimeout(watchdog.current)
             setStageState({ mode: data.mode })
+          } else if (data?.stageStatus === 'blend' && requestedMode.current === data.mode) {
+            const blend = data.blend === 'screen' || data.blend === 'multiply' ? data.blend : undefined
+            setStageState(previous => typeof previous === 'object' && previous.mode === data.mode
+              ? { mode: previous.mode, blend } : previous)
           } else if (data?.stageStatus === 'error') {
             retryStage(port1, data.reason || 'unknown')
           }

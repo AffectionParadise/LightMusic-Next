@@ -251,7 +251,17 @@ try {
     await send({ type: 'toggle' })
     await until(async () => !(await read()).playing)
     assert.equal((await read()).windowing.wallpaper, 'active')
+    // 暂停调暗会创建新的层叠上下文，画面必须在该层与桌面背景合成。
+    await patch({ wallpaperIdle: 'dim', style: 'mod:lizi-001-particles:stage' })
+    const layer = stage.locator('.desktop-stage-content')
+    await layer.locator('iframe[data-blend="screen"]').waitFor({ state: 'attached', timeout: 7000 })
+    assert.equal(await layer.getAttribute('data-dim'), 'true')
+    assert.equal(await layer.evaluate(el => getComputedStyle(el).mixBlendMode), 'screen')
+    assert.equal(await frame.evaluate(el => getComputedStyle(el).mixBlendMode), 'normal')
+    await patch({ wallpaperIdle: 'keep', style: 'tune' })
+    await stage.locator('iframe[data-stage-mode="tune"]').waitFor({ state: 'attached', timeout: 7000 })
     await switchStyle('sonnet', 0.73)
+    assert.equal(await layer.evaluate(el => getComputedStyle(el).mixBlendMode), 'normal')
     await switchStyle('mod:visualizer52hz:rings', 1)
     if (allStyles) {
       const { styles } = (await import('../../src/shared/catalog.json', { with: { type: 'json' } })).default
