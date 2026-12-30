@@ -1,13 +1,10 @@
-import { windowTheme } from './windowTheme'
-import { sceneSource } from '../../shared/sceneSource'
+import { createIslandPlayback } from './islandPlayback'
 import { type BrowserWindow, screen, type Display, type Rectangle } from 'electron'
 import { desktopPaused, usableDisplay } from './windowRecovery'
 import { watchIslandRecovery } from './islandRecovery'
-import { islandMedia, type LyricsLookup } from './islandMedia'
+import type { LyricsLookup } from './islandMedia'
 import {
   autoHideHeight,
-  correctStripSize,
-  crossIslandSeam,
   currentForeground,
   trackPopup
 } from './islandTaskbar'
@@ -16,11 +13,10 @@ import { IslandLayoutManager } from './islandLayout'
 import { moveSchema, type IslandMemory } from './islandMemory'
 import type { Surface } from '../../core/islandPlacement'
 import type { IslandMove, IslandSetting } from '../../shared/island'
-import { miniWheelVolume } from '../../core/mini'
-import { islandSnapshot, type IslandAction, type IslandLayout } from '../../shared/island'
-import { active, type Clock, type Command, type State } from '../../shared/model'
-import { creditAt, type VisitCredit } from '../../shared/trackCredits'
-import { createIslandWindow, sameBounds, type IslandRole } from './islandWindow'
+import type { IslandAction, IslandLayout } from '../../shared/island'
+import type { Command, State } from '../../shared/model'
+import type { VisitCredit } from '../../shared/trackCredits'
+import { createIslandBounds, createIslandWindow, sameBounds, type IslandRole } from './islandWindow'
 import { backgroundTest, present } from './testWindow'
 import { attachHintRegions } from './hintRegions'
 import { acceptsIslandAction } from './islandProtocol'
@@ -46,25 +42,30 @@ export function musicIsland(source: Source) {
   let menuAbove = false
   let menuPointer = false
   let origin: BrowserWindow | undefined
-  let stripPlacement: { requested: Rectangle; actual: Rectangle } | undefined
   let moving: BrowserWindow | undefined
   let noticeTimer: NodeJS.Timeout | undefined
   const lastIds = new WeakMap<BrowserWindow, number>()
   let beforeFocus: Rectangle | undefined
-  let placement: { requested: Rectangle; actual: Rectangle } | undefined
   let focusDisplay: number | undefined
   const windows = process.platform === 'win32'
   const inactive = () => disposed || desktopPaused()
   let bar: { display: number; height: number; expires: number } | undefined
-  let external: ReturnType<typeof islandMedia> | undefined
-  let externalPrefs = ''
   let disposed = false
   const ready = new Set<BrowserWindow>()
+  const playback = createIslandPlayback(source, (event, value) => {
+    for (const w of ready) {
+      if (!disposed && !w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send(event, value)
+    }
+  })
   let initialized = false
   const initial = manager.solve(false)?.strip || islandBounds(source.home(), false)
   const strip = create('island', initial)
   initialized = true
-  stripPlacement = { requested: initial, actual: strip.getBounds() }
+  const bounds = createIslandBounds(strip, initial, currentSurface, w => {
+    const move = manager.move
+    return move?.active && w === moving && !move.keyboard && !move.dock ? move.display : undefined
+  })
+  const { box } = bounds
   function reserved(d: Display) {
     if (!initialized || !windows || backgroundTest || strip.isDestroyed()) return 0
     if (!bar || d.id !== bar.display || performance.now() >= bar.expires) {
@@ -72,25 +73,6 @@ export function musicIsland(source: Source) {
       bar = { display: d.id, height, expires: performance.now() + 3000 }
     }
     return bar.height
-  }
-  function islandSurface(s: State) {
-    const theme = windowTheme(s)
-    if (s.materialActive)
-      return {
-        menuColors: { base: theme.background, fg: theme.colors.textPrimary, accent: theme.colors.accent }
-      }
-    // 外部会话不得暴露主播放器封面。
-    return { dialog: sceneSource(s, theme, 'dialog', external ? undefined : active(s)?.cover) }
-  }
-  function snapshot() {
-    const s = source.state()
-    const base = islandSnapshot(s)
-    return { ...(external?.snapshot(base) || base), ...islandSurface(s) }
-  }
-  function update() {
-    const view = snapshot()
-    externalPrefs = external ? JSON.stringify([view.prefs, view.dialog ?? view.menuColors]) : ''
-    for (const w of ready) w.webContents.send('island-state', view)
   }
   const recovery = watchIslandRecovery(strip, {
     ready,
@@ -134,7 +116,7 @@ export function musicIsland(source: Source) {
         ...(w === popup ? { menu: role, menuAbove, menuPointer } : {})
       }
       const key = JSON.stringify(data)
-      if (published.get(w) !== key && !w.isDestroyed()) {
+      if (published.get(w) !== key && !w.isDestroyed() && !w.webContents.isDestroyed()) {
         published.set(w, key)
         w.webContents.send('island-layout', data)
       }
@@ -143,35 +125,6 @@ export function musicIsland(source: Source) {
   // 原生定位返回前可能处理消息并关闭窗口。立即终止本轮，避免读取失效 HWND 或发布过期位置。
   function currentSurface(w: BrowserWindow) {
     return !inactive() && !w.isDestroyed() && (w === strip || w === card)
-  }
-  function applyBounds(w: BrowserWindow, requested: Rectangle, previous?: typeof placement) {
-    if (!currentSurface(w)) return
-    const b = w.getBounds()
-    const move = manager.move
-    if (windows && move?.active && w === moving && !move.keyboard && !move.dock) {
-      const d = move.display,
-        a = d.bounds
-      if (
-        (requested.x < a.x ||
-          requested.y < a.y ||
-          requested.x + requested.width > a.x + a.width ||
-          requested.y + requested.height > a.y + a.height) &&
-        crossIslandSeam(w, requested, d)
-      )
-        return currentSurface(w) ? { requested, actual: w.getBounds() } : undefined
-      if (!currentSurface(w)) return
-    }
-    if (previous && sameBounds(requested, previous.requested) && sameBounds(b, previous.actual))
-      return previous
-    if (!sameBounds(b, requested) || (previous && !sameBounds(previous.requested, requested))) {
-      w.setBounds(requested)
-      if (!currentSurface(w)) return
-    }
-    if (w === strip && windows) {
-      correctStripSize(w, requested, screen.getDisplayMatching(requested).scaleFactor)
-      if (!currentSurface(w)) return
-    }
-    return { requested, actual: w.getBounds() }
   }
   function restore() {
     if (!card || !beforeFocus) return
@@ -183,9 +136,7 @@ export function musicIsland(source: Source) {
     if (inactive() || strip.isDestroyed()) return
     const result = manager.solve(!!card)
     if (!result) return
-    const nextStrip = applyBounds(strip, result.strip, stripPlacement)
-    if (!nextStrip) return
-    stripPlacement = nextStrip
+    if (!bounds.apply(strip, result.strip)) return
     if (docked && !result.docked) recovery.stopSwitching()
     docked = result.docked
     if (beforeFocus && card) {
@@ -194,9 +145,7 @@ export function musicIsland(source: Source) {
         screen.getDisplayMatching(bounds)).bounds
       if (!sameBounds(bounds, screenBounds)) card.setBounds(screenBounds)
     } else if (card && result.card) {
-      const nextCard = applyBounds(card, result.card, placement)
-      if (!nextCard) return
-      placement = nextCard
+      if (!bounds.apply(card, result.card)) return
     } else if (card && !manager.move) {
       manager.notice = 'small'
       collapse()
@@ -228,13 +177,6 @@ export function musicIsland(source: Source) {
     reposition()
     recoverSoon()
   }
-  function box(w: BrowserWindow) {
-    const saved = w === strip ? stripPlacement : placement
-    const b = w.getBounds()
-    if (!saved) return b
-    const { actual, requested } = saved
-    return { ...requested, x: requested.x + b.x - actual.x, y: requested.y + b.y - actual.y }
-  }
   function position(w: BrowserWindow, c: IslandMove) {
     if (inactive() || !ready.has(w)) return
     const menu = w === popup
@@ -249,7 +191,7 @@ export function musicIsland(source: Source) {
       // 仅当前菜单能修改这些偏好。保留菜单焦点，按常规设置广播更新条带、卡片及主窗口。
       if (menu && windows)
         void source.send({ type: 'settings', patch: c.patch }).catch(() => {
-          if (popup === w && !w.isDestroyed()) w.webContents.send('island-state', snapshot())
+          if (popup === w && !w.isDestroyed()) w.webContents.send('island-state', playback.snapshot())
         })
       return
     }
@@ -351,7 +293,6 @@ export function musicIsland(source: Source) {
     cancelMove()
     const previous = card
     card = undefined
-    placement = undefined
     beforeFocus = undefined
     if (previous) {
       ready.delete(previous)
@@ -369,34 +310,13 @@ export function musicIsland(source: Source) {
     disposed = true
     clearTimeout(noticeTimer)
     source.memory.close()
-    external?.close()
+    playback.close()
     recovery.close()
     collapse()
     if (!strip.isDestroyed()) strip.destroy()
     source.closed()
   }
   function act(action: IslandAction, time?: number) {
-    const s = source.state(),
-      p = s.prefs
-    if (action === 'source' && time !== undefined) {
-      if (time === -1) {
-        external?.close()
-        external = undefined
-      } else if (time || (external && !external.unavailable)) {
-        return external?.select(time)
-      } else {
-        external?.close()
-        external = islandMedia(source.lookup, update, (clock) => {
-          for (const w of ready) w.webContents.send('island-clock', clock)
-        })
-      }
-      return update()
-    }
-    if (
-      external &&
-      ['toggle', 'next', 'previous', 'seek', 'mute', 'louder', 'quieter', 'like', 'online'].includes(action)
-    )
-      return external.act(action, time)
     switch (action) {
       case 'expand': {
         if (card) return collapse(true)
@@ -407,7 +327,7 @@ export function musicIsland(source: Source) {
           return
         }
         card = create('island-card', requested)
-        placement = { requested, actual: card.getBounds() }
+        if (!bounds.remember(card, requested)) return
         return reposition()
       }
       case 'collapse':
@@ -419,7 +339,7 @@ export function musicIsland(source: Source) {
         manager.orient()
         return reposition()
       case 'focus': {
-        if (!card || !placement) return
+        if (!card || !currentSurface(card)) return
         if (beforeFocus) return restore()
         // 分数 DPI 会将原生边缘向外舍入，反复应用 getBounds() 会让卡片逐次增大。
         // 保留请求尺寸及用户拖动增量。
@@ -448,52 +368,19 @@ export function musicIsland(source: Source) {
         return recoverSoon()
       }
       case 'credit': {
-        if (!card || time == null || manager.move) return
-        if (external) {
-          const origin = card
-          return external.visitArtist(time, target => {
-            if (disposed || card !== origin || origin.isDestroyed() || manager.move) return
-            collapse()
-            source.visit(target)
-          })
-        }
-        const track = active(s)
-        const target = track && creditAt(track, time)
-        if (!target) return
-        collapse()
-        source.visit(target)
-        return
+        const origin = card
+        if (!origin || time == null || manager.move) return
+        return playback.visitArtist(time, target => {
+          if (disposed || card !== origin || origin.isDestroyed() || manager.move) return
+          collapse()
+          if (!disposed) source.visit(target)
+        })
       }
       case 'main':
         if (card) collapse()
         return source.send({ type: 'main' })
-      case 'like': {
-        const track = active(s)
-        if (track) return source.send({ type: 'like', ids: [track.id] })
-        return
-      }
-      case 'seek':
-        if (time !== undefined && Number.isFinite(time) && time >= 0 && time <= s.duration)
-          return source.send({ type: 'seek', session: s.session, time })
-        return
-      case 'mute':
-        return source.send({ type: 'settings', patch: { mute: !p.mute } })
-      case 'louder':
-      case 'quieter': {
-        const key = active(s)?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
-        const value = miniWheelVolume(p[key], action === 'louder' ? -1 : 1, p.miniVolumeStep)
-        if (value !== undefined)
-          return source.send({ type: 'settings', patch: { [key]: value, mute: false } })
-        return
-      }
-      case 'remaining': {
-        const key = !external && active(s)?.video ? 'videoRemaining' : 'remaining'
-        return source.send({ type: 'settings', patch: { [key]: !p[key] } })
-      }
-      case 'toggle':
-      case 'previous':
-      case 'next':
-        return source.send({ type: action })
+      default:
+        return playback.act(action, time)
     }
   }
   function create(role: IslandRole, bounds: Rectangle) {
@@ -508,6 +395,8 @@ export function musicIsland(source: Source) {
     })
     attachHintRegions(w, () => moving === w && !manager.move?.keyboard)
     const web = w.webContents
+    const current = () => !disposed && !w.isDestroyed() && !web.isDestroyed() &&
+      (role === 'island-menu' ? popup === w : role === 'island-card' ? card === w : strip === w)
     w.on('blur', () => {
       if (w === popup) dismiss(false)
       else if (w === moving && manager.move?.keyboard) {
@@ -519,13 +408,11 @@ export function musicIsland(source: Source) {
       'island-action',
       (e, action: IslandAction | 'position', session?: unknown, time?: number) => {
         if (
-          disposed ||
+          !current() ||
           e.sender !== web ||
           !e.senderFrame ||
           e.senderFrame !== web.mainFrame ||
-          e.senderFrame.url !== url ||
-          (role === 'island-menu' && popup !== w) ||
-          (role === 'island-card' && card !== w)
+          e.senderFrame.url !== url
         )
           return
         if (action === 'position') {
@@ -545,7 +432,8 @@ export function musicIsland(source: Source) {
             recovery.start()
           }
           layout()
-          web.send('island-state', snapshot())
+          if (!current() || !ready.has(w)) return
+          web.send('island-state', playback.snapshot())
           if (!first || inactive()) return
           // 渲染加载期间用户可能已切换应用，首次显示前就要检查全屏状态。
           const stale = opener !== undefined && opener !== currentForeground()
@@ -554,11 +442,11 @@ export function musicIsland(source: Source) {
           if (windows && !backgroundTest && (role === 'island' || stale || (fromStrip && !strip.isFocused())))
             recovery.recover()
           else present(w, role === 'island' ? 'inactive' : 'focus')
-        } else if (ready.has(w) && (external ? external.accepts(action, session) : session === source.state().session)) {
+        } else if (ready.has(w) && playback.accepts(action, session)) {
           if (manager.move && ['expand', 'portrait', 'focus', 'dock', 'quieter', 'louder'].includes(action))
             return
           void act(action, time)?.catch(() => {
-            if (ready.has(w)) web.send('island-state', snapshot())
+            if (current() && ready.has(w)) web.send('island-state', playback.snapshot())
           })
         }
       }
@@ -582,9 +470,7 @@ export function musicIsland(source: Source) {
     // 隐藏条带即使已正确调整尺寸，showInactive 仍可能重新套用主屏最小跟踪高度。显示时同步修正，
     // 不移动、激活或保存窗口。
     strip.on('show', () => {
-      if (inactive() || manager.move || !stripPlacement || strip.isDestroyed()) return
-      const { requested } = stripPlacement
-      correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
+      if (!manager.move) bounds.correct()
     })
   }
 
@@ -593,25 +479,7 @@ export function musicIsland(source: Source) {
     setting,
     layout,
     broadcast(channel: string, value: unknown) {
-      if (!ready.size) return
-      const s = source.state()
-      if (channel === 'state') {
-        // 主播放器状态变化不得重复发送 Windows 缩略图和歌词文档，也不能打断外部会话中的拖动。
-        if (external) {
-          const surface = islandSurface(s)
-          if (
-            externalPrefs ===
-            JSON.stringify([islandSnapshot(s).prefs, surface.dialog ?? surface.menuColors])
-          )
-            return
-        }
-        update()
-      } else if (!external && channel === 'clock' && s.playing) {
-        const { session, time, duration, bins } = value as Clock
-        if (session !== s.session) return
-        const levels = [2, 4, 8, 16, 32].map((i) => (bins[i] || 0) / 255)
-        for (const w of ready) w.webContents.send('island-clock', { session, time, duration, levels })
-      }
+      if (ready.size) playback.broadcast(channel, value)
     }
   }
 }

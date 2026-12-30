@@ -1,7 +1,7 @@
-import { BrowserWindow, screen, type Rectangle } from 'electron'
+import { BrowserWindow, screen, type Display, type Rectangle } from 'electron'
 import { islandWindowPolicy } from '../../core/islandPolicy'
 import { displayPartition, playerUI } from './displaySession'
-import { correctStripSize } from './islandTaskbar'
+import { correctStripSize, crossIslandSeam } from './islandTaskbar'
 import { backgroundTest, testWindowOptions } from './testWindow'
 import { followPlayerDesktop } from './virtualDesktop'
 
@@ -81,4 +81,60 @@ export function createIslandWindow(
   web.on('will-navigate', (e) => e.preventDefault())
   web.on('will-attach-webview', (e) => e.preventDefault())
   return w
+}
+
+// Windows 分数缩放时，系统回报的实际边界可能比请求多一像素。保留原请求，只累加用户位移。
+export function createIslandBounds(
+  strip: BrowserWindow,
+  initial: Rectangle,
+  current: (w: BrowserWindow) => boolean,
+  draggingOn: (w: BrowserWindow) => Display | undefined
+) {
+  const windows = process.platform === 'win32'
+  const saved = new WeakMap<BrowserWindow, { requested: Rectangle; actual: Rectangle }>()
+  function remember(w: BrowserWindow, requested: Rectangle) {
+    if (!current(w)) return false
+    saved.set(w, { requested, actual: w.getBounds() })
+    return true
+  }
+  remember(strip, initial)
+
+  function box(w: BrowserWindow) {
+    const previous = saved.get(w)
+    const b = w.getBounds()
+    if (!previous) return b
+    const { actual, requested } = previous
+    return { ...requested, x: requested.x + b.x - actual.x, y: requested.y + b.y - actual.y }
+  }
+
+  function correct(requested = saved.get(strip)?.requested) {
+    if (windows && requested && current(strip))
+      correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
+  }
+
+  // 原生移动与尺寸校正都可能重入窗口关闭回调，不能把旧结果交给同角色的新窗口。
+  function apply(w: BrowserWindow, requested: Rectangle) {
+    if (!current(w)) return false
+    const b = w.getBounds()
+    const display = windows && draggingOn(w)
+    if (display) {
+      const a = display.bounds
+      if (
+        (requested.x < a.x || requested.y < a.y ||
+          requested.x + requested.width > a.x + a.width ||
+          requested.y + requested.height > a.y + a.height) &&
+        crossIslandSeam(w, requested, display)
+      ) return remember(w, requested)
+      if (!current(w)) return false
+    }
+    const previous = saved.get(w)
+    if (previous && sameBounds(requested, previous.requested) && sameBounds(b, previous.actual)) return true
+    if (!sameBounds(b, requested) || (previous && !sameBounds(previous.requested, requested))) {
+      w.setBounds(requested)
+      if (!current(w)) return false
+    }
+    if (w === strip) correct(requested)
+    return remember(w, requested)
+  }
+  return { remember, box, correct, apply }
 }
