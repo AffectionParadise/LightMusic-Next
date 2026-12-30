@@ -70,6 +70,7 @@ export function AppPanelLayer({ frames, ...props }: AppPanelLayerProps) {
       key={depth}
       {...props}
       panel={entry?.panel ?? ''}
+      foreground={depth === frames.length - 1}
       shared={entry ? { ...props.shared, open: entry.open } : props.shared}
     />
   ))
@@ -78,6 +79,7 @@ export function AppPanelLayer({ frames, ...props }: AppPanelLayerProps) {
 // 每一层只操作自己的窗口。明确导航到曲库或播放页时才关闭所有父窗口。
 function PanelFrame({
   panel,
+  foreground,
   closePanels,
   shared,
   original,
@@ -108,7 +110,7 @@ function PanelFrame({
   visitCredit,
   visitAuthor,
   previewTheme
-}: Omit<AppPanelLayerProps, 'frames'> & { panel: string }) {
+}: Omit<AppPanelLayerProps, 'frames'> & { panel: string; foreground: boolean }) {
   const { s, en, send, set, open } = shared
   const p = s.prefs
   const t = active(s)
@@ -170,9 +172,10 @@ function PanelFrame({
       ) : panel === 'foliaReading' ? (
         <FoliaReading {...shared} time={pos} total={total} preview={suspended || !!drag} />
       ) : panel === 'foliaSegmentation' ? (
-        <FoliaSegmentation s={s} en={en} send={send} open={open} close={() => open('')} />
+        <FoliaSegmentation foreground={foreground} s={s} en={en} send={send} open={open} close={() => open('')} />
       ) : panel === 'foliaTheme' && t ? (
         <FoliaThemePanel
+          foreground={foreground}
           key={s.session}
           time={pos}
           total={total}

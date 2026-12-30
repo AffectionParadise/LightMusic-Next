@@ -28,9 +28,9 @@ import type { FoliaAiReply } from '../../../../shared/foliaAi'
 import './foliaPanel.css'
 import './foliaSegmentation.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { close: () => void }
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { foreground: boolean; close: () => void }
 
-export function FoliaSegmentation({ s, en, open, close }: Props) {
+export function FoliaSegmentation({ s, en, foreground, open, close }: Props) {
   const track = active(s)
   const entries = useMemo(() => lyricSegmentEntries(s.lines), [s.lines])
   const existing = useMemo(
@@ -226,6 +226,7 @@ export function FoliaSegmentation({ s, en, open, close }: Props) {
               <FoliaAiConnection
                 en={en}
                 mode="generate"
+                foreground={foreground}
                 task="segmentation"
                 key={signature}
                 session={s.session}

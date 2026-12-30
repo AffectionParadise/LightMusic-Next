@@ -117,6 +117,9 @@ try {
   await editor.getByRole('button',{name:'关闭工程'}).click()
   await strip.waitFor({state:'detached'})
   console.log('PASS three-line reference waveform, seek, cursor zoom round trip, failed decode and close')
+  const segments = segmentation.getByLabel('分词结果，用 / 分隔')
+  await segments.fill('夜/色刚好')
+  assert.ok(await segmentation.getByRole('button', { name: '请求远程分词', exact: true }).isDisabled())
   await segmentation.getByRole('button', { name: '打开设置' }).click()
   const ai = w.locator('.settings .folia-ai-connection')
   await ai.locator('.folia-ai-heading').click()
@@ -152,11 +155,13 @@ try {
   await ai.getByRole('status').filter({ hasText: '配置已保存' }).waitFor()
   await w.keyboard.press('Escape')
   await w.locator('.settings .dialog').waitFor({ state: 'hidden' })
-  await w.locator('.folia-launch').click()
-  await tools.getByRole('button', { name: '调整分词', exact: true }).click()
+  // 设置是分词器的子窗口。返回时保留原草稿和焦点，当前面板必须能读取新保存的配置。
+  const settingsButton = segmentation.getByRole('button', { name: '打开设置' })
+  await settingsButton.waitFor()
+  assert.ok(await settingsButton.evaluate(el => el === document.activeElement))
+  assert.equal(await segments.inputValue(), '夜/色刚好')
   await segmentation.getByRole('button', { name: '请求远程分词', exact: true }).click()
   await segmentation.getByRole('status').filter({ hasText: '已返回草稿' }).waitFor()
-  const segments = segmentation.getByLabel('分词结果，用 / 分隔')
   await w.waitForFunction(() => document.querySelector('[aria-label="分词结果，用 / 分隔"]')?.value === '夜色/刚好')
   await checkTextarea(w, segments)
   await checkTextarea(w, segmentation.getByLabel('批量导入 JSON'))
@@ -203,8 +208,8 @@ try {
   assert.equal(await segments.inputValue(), '夜/色刚好')
   await segmentation.getByRole('button', { name: '保存分词', exact: true }).click()
   await w.waitForFunction(async () => Object.values((await window.light.initial()).prefs.lyricSegments || {}).some((rows) => rows.length >= 3), undefined, { polling: 100 })
-  await w.locator('.folia-launch').click()
-  await w.getByRole('dialog', { name: '播放选项' }).getByRole('button', { name: '生成歌曲主题', exact: true }).click()
+  await segmentation.waitFor({ state: 'hidden' })
+  await tools.getByRole('button', { name: '生成歌曲主题', exact: true }).click()
   const theme = w.getByRole('dialog', { name: 'Folia 歌曲主题' })
   const themeAi = theme.locator('.folia-ai-generate')
   const globalTheme = (await w.evaluate(() => window.light.initial())).prefs.theme
@@ -237,6 +242,10 @@ try {
   assert.equal(calls, 5, 'only explicit requests should reach the service')
   await w.keyboard.press('Escape')
   await theme.waitFor({ state: 'hidden' })
+  // 有面板打开时舞台暂停自动请求。逐层退出，确认已返回播放页后再测自动任务。
+  await tools.waitFor()
+  await w.keyboard.press('Escape')
+  await tools.waitFor({ state: 'hidden' })
   const resetState = await w.evaluate(async endpoint => {
     await window.light.send({ type: 'settings', patch: { style: 'sonnet', lyricSegments: {}, songThemes: {} } })
     await window.light.send({ type: 'foliaAiConfigure', endpoint, model: 'mock-folia', enabled: true,

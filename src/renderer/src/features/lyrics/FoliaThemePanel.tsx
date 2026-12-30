@@ -20,9 +20,9 @@ import type { FoliaAiReply } from '../../../../shared/foliaAi'
 import './foliaPanel.css'
 import './foliaThemePanel.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { theme: Theme; time: number; total: number; playing: boolean; close: () => void }
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { foreground: boolean; theme: Theme; time: number; total: number; playing: boolean; close: () => void }
 
-export function FoliaThemePanel({ s, en, open, theme, time, total, playing, close }: Props) {
+export function FoliaThemePanel({ s, en, foreground, open, theme, time, total, playing, close }: Props) {
   const track = active(s)
   const bound = s.themes.find(item => item.id === (track && s.prefs.songThemes[track.id]))?.folia
   const [side, select] = useState<'light' | 'dark'>(bound ? s.dark ? 'dark' : 'light' : theme.mode === 'LIGHT' ? 'light' : 'dark')
@@ -145,6 +145,7 @@ export function FoliaThemePanel({ s, en, open, theme, time, total, playing, clos
           <FoliaAiConnection
             en={en}
             mode="generate"
+            foreground={foreground}
             task="theme"
             session={s.session}
             lines={s.lines}

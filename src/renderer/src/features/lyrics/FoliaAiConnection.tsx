@@ -4,6 +4,7 @@ import { segmentBatches } from '../../../../core/foliaAiInput'
 import type { Line } from '../../../../core/lyrics'
 import { lyricSegmentEntries } from '../../../../core/lyricSegmentation'
 import { validFoliaAiEndpoint, validFoliaAiModel } from '../../../../shared/foliaAi'
+import { foliaAiRequests, readFoliaAiStatus } from './foliaAiRequests'
 import { aiFeedback, decode } from './foliaAiFeedback'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { FoliaAiModel, FoliaAiReply, FoliaAiStatus, FoliaAiTask } from '../../../../shared/foliaAi'
@@ -17,6 +18,7 @@ import { foliaAiConnectionSnapshot, foliaAiGenerateSummary } from './foliaAiConn
 type Props = {
   en: boolean
   mode?: 'settings' | 'generate'
+  foreground?: boolean
   task?: FoliaAiTask
   track?: string
   session?: number
@@ -29,6 +31,7 @@ type Props = {
 export function FoliaAiConnection({
   en,
   mode = 'settings',
+  foreground = true,
   task,
   track,
   session,
@@ -50,7 +53,6 @@ export function FoliaAiConnection({
   const [busy, setBusy] = useState(false)
   const [jobId, setJobId] = useState('')
   const [saved, setSaved] = useState<FoliaAiStatus>()
-  const pending = useRef('')
   const latestDraft = useRef(draft)
   latestDraft.current = draft
   const entries = useMemo(() => lyricSegmentEntries(lines ?? []), [lines])
@@ -62,6 +64,7 @@ export function FoliaAiConnection({
     promptTokens: 0,
     completionTokens: 0
   })
+  const [requests] = useState(() => foliaAiRequests(c => window.light.send(c), setUsage))
   const [message, setMessage] = useState('')
   const feedback = (
     <Reveal className="folia-message-reveal">
@@ -82,10 +85,15 @@ export function FoliaAiConnection({
   const aiBodyId = 'folia-ai-body-' + (mode === 'settings' ? 'settings' : task)
 
   useEffect(() => {
-    let live = true
-    void window.light.send({ type: 'foliaAiStatus' }).then((raw) => {
-      const value = decode<FoliaAiStatus>(raw)
-      if (!live || !value) return
+    // 设置覆盖分词或主题面板时保留草稿。返回后从主进程重新读取服务配置和本次运行的密钥状态。
+    if (!foreground) {
+      setHasKey(false)
+      setBusy(false)
+      setJobId('')
+      setMessage('')
+      return
+    }
+    return requests.open(value => {
       setSaved(value)
       setEndpoint(value.endpoint)
       setModel(value.model)
@@ -98,15 +106,10 @@ export function FoliaAiConnection({
       setHasKey(value.hasKey)
       if (value.enabled || value.hasKey) setExpanded(true)
     })
-    return () => {
-      live = false
-      if (pending.current) void window.light.send({ type: 'foliaAiCancel', jobId: pending.current }).catch(() => undefined)
-      pending.current = ''
-    }
-  }, [])
+  }, [requests, foreground])
 
   async function run(action: 'save' | 'clear' | 'models' | 'test' | 'generate') {
-    if (busy || pending.current) return
+    if (busy) return
     const probe = { endpoint: endpoint.trim(), model: model.trim(), provider, apiKey: apiKey.trim() || undefined }
     if (action !== 'clear' && action !== 'generate') {
       if (!validFoliaAiEndpoint(probe.endpoint) || (action !== 'models' && !validFoliaAiModel(probe.model))) {
@@ -119,9 +122,9 @@ export function FoliaAiConnection({
       }
     }
     const id = crypto.randomUUID()
-    pending.current = id
-    setBusy(true)
     const network = action !== 'save' && action !== 'clear'
+    if (!requests.begin(id, network)) return
+    setBusy(true)
     if (network) setJobId(id)
     setMessage(network ? cn('正在请求服务…', 'Contacting service…') : '')
     try {
@@ -132,7 +135,7 @@ export function FoliaAiConnection({
         : action === 'generate' ? { type: 'foliaAiGenerate', task: task!, track: track!, session: session!, jobId: id }
         : { type: action === 'models' ? 'foliaAiModels' : 'foliaAiTest', jobId: id, probe }
       )
-      if (pending.current !== id) return
+      if (!requests.current(id)) return
       const value = decode<{ ok?: boolean; code?: string; models?: FoliaAiModel[]; elapsedMs?: number }>(raw)
       if (!value || value.ok === false) {
         setMessage(aiFeedback(en, value?.code))
@@ -145,7 +148,8 @@ export function FoliaAiConnection({
         setModels([])
         setMessage(cn('本次运行的密钥已清除。', 'Session key cleared.'))
       } else if (action === 'save') {
-        const status = decode<FoliaAiStatus>(raw)!
+        const status = readFoliaAiStatus(raw)
+        if (!status) return setMessage(aiFeedback(en, 'invalidShape'))
         setSaved(status)
         setEndpoint(status.endpoint)
         setModel(status.model)
@@ -170,29 +174,17 @@ export function FoliaAiConnection({
         setMessage(cn(`已返回草稿 · ${reply.elapsedMs} ms，请检查后保存。`, `Draft returned · ${reply.elapsedMs} ms. Review before saving.`))
       }
     } catch {
-      if (pending.current === id) setMessage(aiFeedback(en))
+      if (requests.current(id)) setMessage(aiFeedback(en))
     } finally {
-      if (pending.current === id) {
-        const status = await window.light.send({ type: 'foliaAiStatus' }).then(raw => decode<FoliaAiStatus>(raw)).catch(() => undefined)
-        if (pending.current === id) {
-          if (status) setUsage(status.usage)
-          pending.current = ''
-          setJobId('')
-          setBusy(false)
-        }
-      }
+      await requests.finish(id, () => {
+        setJobId('')
+        setBusy(false)
+      })
     }
   }
 
   function cancel() {
-    if (!jobId) return
-    pending.current = ''
-    void window.light.send({ type: 'foliaAiCancel', jobId })
-      .then(() => window.light.send({ type: 'foliaAiStatus' }))
-      .then(raw => {
-        const status = decode<FoliaAiStatus>(raw)
-        if (status && !pending.current) setUsage(status.usage)
-      }).catch(() => undefined)
+    if (!requests.cancel(jobId)) return
     setJobId('')
     setBusy(false)
     setMessage(aiFeedback(en, 'cancelled'))
