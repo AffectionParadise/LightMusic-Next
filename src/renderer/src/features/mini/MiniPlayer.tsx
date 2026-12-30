@@ -1,4 +1,5 @@
 import type { Shared } from '../../lib/appContract'
+import { verticalWheel } from '../../lib/wheel'
 import { type CSSProperties, type ReactNode, useState, useRef, useEffect } from 'react'
 import type { Theme } from '../../../../core/theme'
 import {
@@ -340,7 +341,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
       <div
         className={'mini-strip' + (!panel && !volume ? miniLayout(s) : '')}
         onWheel={(e) => {
-          if (e.deltaY && p.miniVolumeStep)
+          if (verticalWheel(e) && p.miniVolumeStep && !e.currentTarget.querySelector('.exact-editor input:focus'))
             send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1, miniWheel: true })
         }}
       >

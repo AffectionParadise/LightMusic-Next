@@ -15,6 +15,7 @@ import {
 import { GraphicLyrics } from './GraphicLyrics'
 import { Reveal } from '../../ui/Disclosure'
 import { usePaneMotion } from '../../lib/useMotion'
+import { verticalWheel } from '../../lib/wheel'
 import { duetDelay } from '../../../../core/lyricReading'
 import { emptyLyricsMessage, TimingLabel, useReadingLines } from './LyricStatus'
 import { moveReadingFocus } from './lyricViewport'
@@ -193,7 +194,11 @@ export function Lyrics({
         style={{ textAlign: s.prefs.lyricAlign, '--align': s.prefs.lyricAlign,
           '--duet-hold': answerDelay + 'ms' } as CSSProperties}
         onWheel={(e) => {
-          if (!e.currentTarget.contains(document.activeElement))
+          if (!verticalWheel(e)) return
+          // 阅读预览时保留查找框和数字编辑器的焦点，避免触发失焦保存。
+          const active = document.activeElement
+          if (!e.currentTarget.contains(active) &&
+            !active?.matches('input, textarea, select, iframe, [contenteditable=true], [role=slider]'))
             e.currentTarget.focus({ preventScroll: true })
           read()
         }}

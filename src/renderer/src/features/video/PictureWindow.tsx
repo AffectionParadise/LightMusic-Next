@@ -10,6 +10,7 @@ import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { rangeStyle } from '../../ui/Inputs'
 import { useInputModality } from '../../lib/Interactions'
+import { verticalWheel } from '../../lib/wheel'
 import { Hints, useOverflowHint } from '../../ui/Tooltip'
 import { CaptionOverlay } from '../player/CaptionOverlay'
 import { watchCaption } from '../player/captionViewport'
@@ -409,7 +410,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
           </Btn>
           <div className="grow" />
           <div className="pip-volume" onWheel={e => {
-            if (e.deltaY) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
+            if (verticalWheel(e)) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
           }}>
             <Btn title={p.mute ? tr('取消静音', 'Unmute') : tr('静音', 'Mute')} click={mute}>
               <Icon name={muted ? 'mute' : 'volume'} />

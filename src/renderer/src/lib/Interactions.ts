@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useState, type SetStateAction } from 'react'
-import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
+import { useScrollMotion } from './wheel'
 import { createPickerHighlight } from '../ui/pickerHighlight'
 import { watchTextareaResize } from '../ui/textareaMotion'
 
@@ -7,7 +7,8 @@ const previewExit = 'lightmusic-preview-exit'
 
 // 键盘滚动时 Chromium 会保留静止指针处的悬停。仅输入方式切换时更新临时填色，实际选择、
 // 焦点轮廓和播放曲目独立维护。
-export function useInputModality(host: Window = window) {
+export function useInputModality(host: Window = window, scroll?: { step: number; reduced: boolean }) {
+  useScrollMotion(host, scroll?.step, scroll?.reduced)
   useEffect(() => {
     // 画中画渲染于独立文档，指针离开和键盘事件不会冒泡至主窗口。
     const root = host.document.documentElement
@@ -201,102 +202,4 @@ export function useResultSelection(initial = 0) {
     }
   }
   return { selection: preview ?? cursor.index, cursor, select, pointerProps, hovered, clearPreview }
-}
-
-// 直接使用高精度增量。滚轮每格按配置推进，仅同向时累加上次目标。
-export function useScrollMotion(step: number, reduced: boolean) {
-  useEffect(() => {
-    let target: HTMLElement | undefined,
-      state: ScrollState | undefined,
-      frame = 0,
-      stamp = 0,
-      last = 0
-    function stop() {
-      cancelAnimationFrame(frame)
-      frame = 0
-      state = undefined
-      target = undefined
-    }
-    function tick(now: number) {
-      if (
-        !target?.isConnected ||
-        !state ||
-        target.dataset.following ||
-        Math.abs(target.scrollTop - last) > 1
-      )
-        return stop()
-      state = advanceScroll(
-        state,
-        Math.max(0, (now - stamp) / 1000),
-        target.scrollHeight - target.clientHeight
-      )
-      stamp = now
-      target.scrollTop = state.position
-      last = target.scrollTop
-      if (state.position === state.destination) stop()
-      else frame = requestAnimationFrame(tick)
-    }
-    function wheel(e: WheelEvent) {
-      // 长文本编辑器自行处理滚动边界，内容已完整显示的输入框仍应允许外层页面滚动。
-      if (
-        e.target instanceof HTMLTextAreaElement &&
-        e.target === document.activeElement &&
-        !e.ctrlKey && !e.shiftKey && !e.metaKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)
-      ) {
-        const field = e.target
-        const end = field.scrollHeight - field.clientHeight
-        if (end > 0 && (e.deltaY < 0 ? field.scrollTop <= 0 : field.scrollTop >= end - 1))
-          e.preventDefault()
-        return stop()
-      }
-      if (
-        e.defaultPrevented ||
-        e.ctrlKey ||
-        e.shiftKey ||
-        e.deltaX ||
-        !e.deltaY ||
-        (!e.deltaMode && Math.abs(e.deltaY) < 40) ||
-        !(e.target instanceof Element) ||
-        e.target.closest('select,textarea,input[type="number"],.popup-menu')
-      )
-        return stop()
-      // 遇到内层原生列表就把滚动链交给浏览器，不能越过字体、日志等列表直接滚动外层表单。
-      const smooth = '.lyric-scroll,.scroll,.pref-page,.body,.jobs,aside,.pref-grid nav'
-      const el = e.target.closest<HTMLElement>(smooth + ',[data-list-viewport]')
-      if (!el?.matches(smooth) || el.hasAttribute('data-list-nested') || el.scrollHeight <= el.clientHeight)
-        return stop()
-      e.preventDefault()
-      if (target !== el || Math.abs(el.scrollTop - last) > 1) stop()
-      const preview = el.matches('.pref-page') && el.querySelector<HTMLElement>('.desk-preview')
-      const distance = preview
-        ? Math.min(step, Math.max(40, el.clientHeight - preview.offsetHeight - 44))
-        : step
-      const next = scrollByStep(
-        state,
-        el.scrollTop,
-        Math.sign(e.deltaY) * distance,
-        el.scrollHeight - el.clientHeight
-      )
-      if (reduced) {
-        el.scrollTop = next.destination
-        return
-      }
-      target = el
-      last = el.scrollTop
-      state = next
-      if (!frame) {
-        stamp = performance.now()
-        frame = requestAnimationFrame(tick)
-      }
-    }
-    window.addEventListener('wheel', wheel, { passive: false })
-    window.addEventListener('pointerdown', stop, true)
-    window.addEventListener('keydown', stop, true)
-    return () => {
-      stop()
-      window.removeEventListener('wheel', wheel)
-      window.removeEventListener('pointerdown', stop, true)
-      window.removeEventListener('keydown', stop, true)
-    }
-  }, [step, reduced])
 }

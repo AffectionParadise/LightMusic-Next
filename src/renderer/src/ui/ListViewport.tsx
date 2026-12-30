@@ -1,5 +1,6 @@
 import { createElement, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref } from 'react'
 import { advanceScroll } from '../../../core/componentMotion'
+import { canScrollVertically, verticalWheel, wheelPixels } from '../lib/wheel'
 import { Btn } from './Btn'
 import { createIcon } from './createIcon'
 import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
@@ -142,12 +143,11 @@ export function ListViewport<T extends Tag = 'div'>({
     }
     // 浮动按钮位于滚动元素外，将其上的滚轮输入转给当前列表，保留触控板高精度增量。
     function wheel(event: WheelEvent) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return
+      if (!verticalWheel(event)) return
       // 按钮与列表是兄弟节点，边界也要沿用列表本身的滚动方向。
-      if (list.hasAttribute('data-list-nested') && (event.deltaY < 0 ? list.scrollTop <= 0 :
-        list.scrollTop >= list.scrollHeight - list.clientHeight - 1)) return
+      if (list.hasAttribute('data-list-nested') && !canScrollVertically(list, event.deltaY)) return
       event.preventDefault()
-      list.scrollTop += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1)
+      list.scrollTop += wheelPixels(event, list.clientHeight)
     }
     // 筛选和分页可能只替换虚拟占位而不改变视口尺寸。只观察其边界，不监听内部行。
     const resize = new ResizeObserver(measure)

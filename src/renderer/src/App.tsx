@@ -15,7 +15,7 @@ import { Icon } from './ui/Controls'
 import { iconHint, useOverflowHint } from './ui/Tooltip'
 import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
-import { useInputModality, useScrollMotion } from './lib/Interactions'
+import { useInputModality } from './lib/Interactions'
 import { Hints, Layer } from './ui/Popups'
 import { MiniPlayer } from './features/mini/MiniPlayer'
 import { PlaybackBar } from './features/player/PlaybackBar'
@@ -127,8 +127,7 @@ export function App() {
     ...shared, guide, time, total, full, picking, animated, panel, closeTray,
     videoPip, setBrowse, setShowLyrics, expand, requestPage, note
   })
-  useScrollMotion(p.wheelStep, motion.reduce)
-  useInputModality()
+  useInputModality(window, { step: p.wheelStep, reduced: motion.reduce })
   if (!ready) return null
   function visitCredit(target: Omit<CatalogueRequest, 'id'>) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})

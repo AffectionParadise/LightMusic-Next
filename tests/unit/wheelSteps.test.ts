@@ -38,7 +38,7 @@ it('分段导航在首尾立即放行纵向滚动，反向不继承上次不足�
 
 it('横向手势、缩放和按住 Shift 的滚轮不触发纵向翻页', () => {
   const { roll, steps, detach } = wheelRail()
-  for (const options of [{ deltaX: 40 }, { shiftKey: true }, { metaKey: true }, { ctrlKey: true }])
+  for (const options of [{ deltaX: 40 }, { shiftKey: true }, { metaKey: true }, { ctrlKey: true }, { altKey: true }])
     expect(roll(40, options)).toBe(false)
   expect(steps).toEqual([])
   detach()

@@ -13,6 +13,7 @@ import { cssFont } from '../../../../shared/registerFont'
 import { sample } from '../../lib/artwork'
 import { useMotion } from '../../lib/useMotion'
 import { useInputModality } from '../../lib/Interactions'
+import { verticalWheel } from '../../lib/wheel'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PositionMenu } from './IslandPosition'
@@ -182,7 +183,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
           !move.pointer.current &&
           !layout.moving &&
           !media &&
-          e.deltaY &&
+          verticalWheel(e) &&
           !focus &&
           !(e.target as Element).closest('input, dialog')
         )

@@ -1,3 +1,4 @@
+import { verticalWheel } from '../lib/wheel'
 import { highlightBounds } from './highlightBounds'
 
 // 每个传送门仅有一个高亮。即使子菜单事件沿 React 树冒泡，原生监听也只处理当前实体菜单。
@@ -92,7 +93,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
     if (point) pointer(document.elementFromPoint(point.x, point.y), true)
   }
   function wheel(e: WheelEvent) {
-    if (e.ctrlKey || e.deltaX || !e.deltaY || menu.scrollHeight <= menu.clientHeight) return
+    if (!verticalWheel(e) || menu.scrollHeight <= menu.clientHeight) return
     e.preventDefault()
     point = { x: e.clientX, y: e.clientY }
     menu.scrollTop += e.deltaMode || Math.abs(e.deltaY) >= 40 ? Math.sign(e.deltaY) * 64 : e.deltaY

@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 import { compositionKey } from '../../../../shared/keys'
+import { verticalWheel } from '../../lib/wheel'
 import type { Line } from '../../../../core/lyrics'
 
 // 阅读位置归当前窗口，不移动播放时钟。
@@ -26,7 +27,7 @@ export function useReadingLine(lines: Line[], session: number, en: boolean, lock
           'data-tip': hint,
           'aria-label': hint,
           onWheel(e: WheelEvent) {
-            if (!e.deltaY || e.ctrlKey) return
+            if (!verticalWheel(e)) return
             e.stopPropagation()
             advance(Math.sign(e.deltaY))
           },

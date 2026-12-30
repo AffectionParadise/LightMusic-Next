@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, useId } from 'react'
 import { useResultSelection } from '../../lib/Interactions'
 import { usePaneMotion } from '../../lib/useMotion'
 import { advanceScroll } from '../../../../core/componentMotion'
@@ -39,6 +39,7 @@ export function SettingsPanel({
   const realign = useRef<(() => void) | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
   const anchors = useRef<HTMLDivElement>(null)
+  const pageId = useId()
   const list = useRef<HTMLDivElement>(null)
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const searching = terms.length > 0
@@ -374,10 +375,8 @@ export function SettingsPanel({
                 ref={anchors}
                 role="group"
                 aria-label={cn('页内导航', 'Jump to section')}
-                onWheel={(e) => {
-                  if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth)
-                    e.currentTarget.scrollLeft += e.deltaY
-                }}
+                data-wheel-page={pageId}
+                onWheelCapture={interruptJump}
               >
                 {pages[tab].map(({ title }, i) => (
                   <button
@@ -393,6 +392,7 @@ export function SettingsPanel({
             )}
             <ListViewport
               en={en} onReturn={interruptJump}
+              id={pageId}
               className="pref-page"
               data-page={tab}
               key={tab}

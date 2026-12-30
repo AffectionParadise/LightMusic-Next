@@ -1,4 +1,5 @@
 import { Btn } from '../../ui/Btn'
+import { verticalWheel } from '../../lib/wheel'
 import { isXmLive } from '../../../../shared/ximalaya'
 import { VolumeValue } from '../../ui/ExactValue'
 import { settingHelp } from '../settings/settingHelp'
@@ -109,8 +110,9 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
       className="volume"
       style={rangeStyle(p[volumeKey])}
       onWheel={(e) => {
+        if (!verticalWheel(e) || e.currentTarget.querySelector('.exact-editor input:focus')) return
         e.stopPropagation()
-        if (e.deltaY) send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
+        send({ type: 'volumeStep', direction: e.deltaY < 0 ? 1 : -1 })
       }}
     >
       <Btn

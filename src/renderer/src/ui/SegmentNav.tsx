@@ -29,6 +29,7 @@ export function SegmentNav<K extends string>({
   onReselect
 }: Props<K>) {
   const viewport = useRef<HTMLDivElement>(null)
+  const destination = useRef<number | undefined>(undefined)
   const [edges, setEdges] = useState({ overflow: false, first: true, last: true })
   const selected = options.findIndex(([key]) => key === value)
   const signature = options.map(([key]) => key).join('|')
@@ -38,6 +39,8 @@ export function SegmentNav<K extends string>({
   function updateEdges() {
     const row = viewport.current
     if (!row) return
+    if (destination.current !== undefined && Math.abs(destination.current - row.scrollLeft) <= 1)
+      destination.current = undefined
     // 轨道内容能放入整行后箭头须释放占位。
     const overflow = row.scrollWidth > row.parentElement!.clientWidth + 1
     const first = row.scrollLeft <= 1
@@ -52,13 +55,22 @@ export function SegmentNav<K extends string>({
   function page(direction: -1 | 1) {
     const row = viewport.current
     if (!row) return
-    row.scrollBy({ left: direction * Math.max(80, row.clientWidth * 0.78) })
+    // 平滑滚动首帧的实际位置可能还在边界。同向累加目标，反向从眼前的位置立即折返。
+    const current = row.scrollLeft
+    const pending = destination.current ?? current
+    const from = (pending - current) * direction > 0 ? pending : current
+    const end = row.scrollWidth - row.clientWidth
+    const left = Math.min(end, Math.max(0, from + direction * Math.max(80, row.clientWidth * 0.78)))
+    const settled = Math.abs(left - current) <= 1
+    destination.current = settled ? undefined : left
+    row.scrollTo({ left, behavior: settled ? 'instant' : 'auto' })
   }
 
   useLayoutEffect(() => {
     const row = viewport.current!
     const track = row.firstElementChild!
     const reveal = () => {
+      destination.current = undefined
       const active = track.querySelector<HTMLElement>('button[aria-pressed="true"]')
       updateEdges()
       if (!active || row.scrollWidth <= row.clientWidth) return
@@ -77,9 +89,19 @@ export function SegmentNav<K extends string>({
   useEffect(() => {
     const row = viewport.current
     if (!row) return
-    // 到达首尾后归还纵向滚动，按当前帧的位置判断，避免反向时沿用上一帧的边界。
-    return wheelSteps(row, direction => edges.overflow && (direction < 0
-      ? row.scrollLeft > 1 : row.scrollLeft + row.clientWidth < row.scrollWidth - 1), page)
+    const reset = () => { destination.current = undefined }
+    const detach = wheelSteps(row, direction => {
+      if (!edges.overflow) return false
+      const pending = destination.current ?? row.scrollLeft
+      return direction < 0
+        ? Math.max(row.scrollLeft, pending) > 1
+        : Math.min(row.scrollLeft, pending) < row.scrollWidth - row.clientWidth - 1
+    }, page)
+    row.addEventListener('scrollend', reset)
+    return () => {
+      row.removeEventListener('scrollend', reset)
+      detach()
+    }
   }, [edges.overflow])
 
   return (

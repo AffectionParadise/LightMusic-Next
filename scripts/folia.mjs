@@ -536,6 +536,8 @@ export function foliaCachePath() {
     join(root, 'src/renderer/src/ui/RangeField.tsx'),
     join(root, 'src/renderer/src/ui/pickerHighlight.ts'),
     join(root, 'src/renderer/src/lib/Interactions.ts'),
+    join(root, 'src/renderer/src/lib/wheel.ts'),
+    join(root, 'src/renderer/src/ui/textareaMotion.ts'),
     join(root, 'resources/icon/form/down.svg'),
     join(root, 'src/shared/hintRegions.ts'),
     join(root, 'src/shared/foliaPresentation.ts'),

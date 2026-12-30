@@ -60,6 +60,7 @@ export function watchTextareaResize() {
   let pointer = -1
   let lastHeight = 0
   let frame = 0
+  let correction = 0
   let visible = false
   let parked: HTMLTextAreaElement | undefined
   let anchor: { pane: HTMLElement; fraction: number; scroll: number } | undefined
@@ -197,15 +198,22 @@ export function watchTextareaResize() {
     else if (visible && document.activeElement instanceof HTMLTextAreaElement) parked = document.activeElement
   }
 
+  function cancelCorrection() {
+    if (correction) cancelAnimationFrame(correction)
+    correction = 0
+  }
+
   function pause() {
     park()
     finish()
+    cancelCorrection()
     cancelAnimationFrame(frame)
     frame = 0
   }
 
   function resize() {
     if (frame) return
+    cancelCorrection()
     const active = drag ?? parked ?? (visible ? document.activeElement : null)
     frame = requestAnimationFrame(() => {
       frame = 0
@@ -220,6 +228,16 @@ export function watchTextareaResize() {
         (active === drag || active === document.activeElement)
       ) {
         align(active)
+        // 页头与回顶占位可能在本帧的尺寸观察回调中再次换行。只纠正重排，不拉回手动滚动。
+        if (!drag && anchor) {
+          const saved = anchor
+          const top = active.getBoundingClientRect().top
+          correction = requestAnimationFrame(() => {
+            correction = 0
+            if (active === document.activeElement && anchor === saved && saved.pane.scrollTop === saved.scroll &&
+              Math.abs(active.getBoundingClientRect().top - top) > 1) align(active)
+          })
+        }
       }
       if (drag) {
         lastHeight = drag.getBoundingClientRect().height
@@ -244,6 +262,8 @@ export function watchTextareaResize() {
   }
   density()
   focus(document.activeElement)
+  for (const event of ['wheel', 'pointerdown', 'keydown'])
+    window.addEventListener(event, cancelCorrection, options)
   window.addEventListener('focusin', (e) => focus(e.target), options)
   window.addEventListener('focusout', (e) => {
     if (e.target instanceof HTMLTextAreaElement && e.target !== document.activeElement) {
@@ -285,6 +305,7 @@ export function watchTextareaResize() {
   const stopVisibility = window.light?.onMainVisible?.((shown) => (shown ? recover() : pause()))
   return () => {
     stopVisibility?.()
+    cancelCorrection()
     listeners.abort()
     visibility.disconnect()
     cancelAnimationFrame(frame)
