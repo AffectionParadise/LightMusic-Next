@@ -33,6 +33,8 @@ export async function measureWave(list, section) {
     }
     const start = position(0)
     const end = position(1100)
+    // 在完成回调运行之前取样，防止结束填充失效让行位置退回起点。
+    if (start === end) throw Error('Lyric wave returned to its origin before cleanup: ' + start)
     const body = active.querySelector('.line-body')
     const data = times.map(({ ms, reference }) => {
       const displacement = (position(ms) - end) / (start - end)

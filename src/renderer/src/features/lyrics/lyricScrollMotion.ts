@@ -54,7 +54,10 @@ export function lyricScrollMotion() {
   }
   function stop() {
     exit = undefined
-    for (const animation of running.keys()) animation.cancel()
+    for (const animation of running.keys()) {
+      animation.onfinish = null
+      animation.cancel()
+    }
     running.clear()
     for (const [row, translate] of compensated) {
       if (row.style.translate === translate) row.style.removeProperty('translate')
@@ -138,17 +141,15 @@ export function lyricScrollMotion() {
       if (age >= duration + delay) continue
       const element = row as HTMLElement
       const startTranslate = !element.style.translate
-      if (startTranslate) {
-        // positionLyrics 先计算目标、再由调用方写入 scrollTop。预先抵消这次
-        // 位移，确保提交后的第一帧仍停在上一句，动画再从这里滑到目标。
-        element.style.translate = '0 ' + (inherited ? travel : distance) + 'px'
-        compensated.set(element, element.style.translate)
-      }
       // 已有动画的行可能在同一帧收到第二次目标。保留它的完整剩余位移，
       // 不能再次套用可见区上限，否则 scrollTop 已前进而行体只补了一半，
       // 重排会呈现为“直接跳行”。新进入的行仍按上下沿限幅，避免预读撑出视口。
       const travelDistance = inherited ? travel : distance
-      if (startTranslate) element.style.translate = '0 ' + travelDistance + 'px'
+      if (startTranslate) {
+        // 在写入 scrollTop 前抵消行位移。动画末帧也须抵消该行内样式，直至完成回调清理。
+        element.style.translate = '0 ' + travelDistance + 'px'
+        compensated.set(element, element.style.translate)
+      }
       const curve = dense ? glide(travelDistance, inherited?.speed ?? late, duration, passage?.speed) : undefined
       const key = travelDistance + '/' + (curve?.slope ?? '') + '/' + (startTranslate ? 'pre' : 'raw')
       let template = templates.get(key)
@@ -156,7 +157,7 @@ export function lyricScrollMotion() {
         template = new KeyframeEffect(null, {
           translate: startTranslate ? ['0 0px', '0 ' + -travelDistance + 'px'] : ['0 ' + travelDistance + 'px', '0 0px']
         },
-          { duration, easing: curve?.easing ?? easing, composite: 'add', fill: 'backwards' })
+          { duration, easing: curve?.easing ?? easing, composite: 'add', fill: startTranslate ? 'both' : 'backwards' })
         templates.set(key, template)
       }
       const effect = new KeyframeEffect(template)
@@ -177,11 +178,12 @@ export function lyricScrollMotion() {
       }
       running.set(animation, { distance: travelDistance, slope: curve?.slope, tail: curve?.tail })
       animation.onfinish = () => {
-        running.delete(animation)
-        if (compensated.get(element) === element.style.translate) {
-          element.style.removeProperty('translate')
-          compensated.delete(element)
-        }
+        // 拖动和重排可能已替换同一行的动画，旧回调不能清除新的补偿。
+        if (animation.playState !== 'finished' || !running.delete(animation)) return
+        animation.onfinish = null
+        if (compensated.get(element) === element.style.translate) element.style.removeProperty('translate')
+        compensated.delete(element)
+        animation.cancel()
       }
     }
   }

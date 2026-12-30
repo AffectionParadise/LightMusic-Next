@@ -1,6 +1,11 @@
 import type { Track } from '../../../../shared/model'
 import type { Entry } from '../../../../shared/queue'
 
+// 行时间和合并后的偏移均以秒计。标签、无障碍提示和实际跳转使用同一位置。
+export function lyricSeekTime(time: number, offset: number) {
+  return Math.max(0, time - offset)
+}
+
 /** 统一歌词阅读速度的优先级，预览、练习、视频和普通音频共享同一规则。 */
 export function lyricPlaybackRate(input: {
   preview: boolean

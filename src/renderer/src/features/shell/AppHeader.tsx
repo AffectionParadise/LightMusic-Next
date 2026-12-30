@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { recordingLive } from '../../../../shared/ximalaya'
-import type { State } from '../../../../shared/model'
+import { active, type State } from '../../../../shared/model'
 import type { foliaContent } from '../../../../shared/folia'
 import { Btn } from '../../ui/Btn'
 import { Icon } from '../../ui/Controls'
@@ -46,7 +46,7 @@ export function AppHeader({
     <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}
       data-player-blur={full && p.foliaDisplay.headerBlur || undefined}>
       {controlsLeft && controls}
-      {activeTrack(s) && content && content !== 'timed' && <FoliaStatus {...shared} content={content} />}
+      {content && content !== 'timed' && active(s) && <FoliaStatus {...shared} content={content} />}
       {switchable && (
         <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}
           {...iconHint(showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics'))}>
@@ -100,8 +100,4 @@ export function AppHeader({
       {!controlsLeft && controls}
     </header>
   )
-}
-
-function activeTrack(state: State) {
-  return Boolean(state.current && state.tracks[state.current])
 }

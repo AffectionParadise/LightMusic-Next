@@ -771,6 +771,11 @@ try {
     await send({ type: 'openLyrics' })
     const reading = w.getByRole('button', { name: '阅读歌词', exact: true })
     await w.locator('main > iframe.folia[data-content=mixed]').waitFor()
+    const mixed = await read()
+    const item = mixed.queue.find(entry => entry.key === mixed.current)
+    assert.ok(item && item.key !== item.id && mixed.tracks[item.id], '队列键与曲目 ID 应独立')
+    // 长时间测量后紧凑控制栏会自动隐藏，先用真实指针唤醒同一层的歌词入口。
+    await w.mouse.move(20, 24)
     await w.getByRole('button', { name: '定位未同步歌词', exact: true }).click()
     await w.locator('.folia-sync').getByRole('button', { name: '全文阅读' }).click()
     const note = w.locator('.folia-sync .lyric-scroll').getByText('独白', { exact: true })

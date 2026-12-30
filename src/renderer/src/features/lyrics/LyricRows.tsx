@@ -14,12 +14,13 @@ import { api } from '../../audio/audio'
 import { rubyText } from './RubyText'
 import { type VocalFrame } from '../../../../core/vocals'
 import type { LyricRun } from './lyricRun'
+import { lyricSeekTime } from './lyricsModel'
 import { useLyricFont } from './useLyricFont'
 import { TextLine, TimedReading, WaitingDots } from './TextLine'
 
 export function seek(s: Pick<State, 'session' | 'prefs'>, line: Line) {
   if (line.time >= 0)
-    void api.send({ type: 'seek', time: Math.max(0, line.time - s.prefs.offset), session: s.session })
+    void api.send({ type: 'seek', time: lyricSeekTime(line.time, s.prefs.offset), session: s.session })
 }
 
 export function copyLine(line: Line, translation: boolean) {
@@ -220,13 +221,13 @@ const LyricRow = memo(function LyricRow({
           className="stamp"
           tabIndex={-1}
           type="button"
-          aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(Math.max(0, l.time - p.offset))}
+          aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(lyricSeekTime(l.time, p.offset))}
           onClick={(e) => {
             if (e.detail < 2) locate(l)
           }}
         >
           <Icon name="seekLine" size={11} />
-          {timestamp(Math.max(0, l.time - p.offset))}
+          {timestamp(lyricSeekTime(l.time, p.offset))}
         </button>
       )}
       {unplaced(l.before)}
