@@ -151,12 +151,16 @@ try {
   assert.ok(aiStatus.dot >= 7, 'AI status dot should remain visible')
   assert.equal(aiStatus.dotColor, aiStatus.textColor, 'AI status dot should use a solid state color')
   await w.waitForTimeout(350)
-  const aiFields = await w.locator('.settings .folia-ai-fields').evaluate((el) => ({
-    labels: el.querySelectorAll(':scope > label').length,
+  // 可清空输入框使用独立标签。检查控件的实际可访问名称，避免依赖外层标签结构。
+  const fields = w.locator('.settings .folia-ai-fields')
+  for (const label of ['服务商预设', '远程 AI 协议', '兼容服务地址', '模型', 'API Key'])
+    await fields.getByLabel(label, { exact: true }).waitFor()
+  const aiFields = await fields.evaluate((el) => ({
+    fields: el.querySelectorAll('.folia-ai-field').length,
     width: el.clientWidth,
     scrollWidth: el.scrollWidth
   }))
-  assert.equal(aiFields.labels, 5, 'Expected preset, protocol, address, model and key')
+  assert.equal(aiFields.fields, 5, 'Expected preset, protocol, address, model and key')
   assert.equal(await w.getByLabel('服务商预设').locator('option').count(), 16, 'All regional sites and custom endpoint')
   await w.getByText('预览求助提示词', { exact: true }).click()
   const helpText = await w.getByLabel('求助提示词', { exact: true }).inputValue()
