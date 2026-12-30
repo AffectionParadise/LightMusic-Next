@@ -3,6 +3,7 @@ import { MenuButton } from '../../ui/Popups'
 import { ClearField } from '../../ui/Inputs'
 import { Segments } from '../../ui/Controls'
 import { type MusicProps } from './MusicTools'
+import { musicCareItemLimit } from '../../../../shared/localLibrary'
 import { type Track } from '../../../../shared/model'
 
 export function Grouping({ tracks, music, send, en }: Pick<MusicProps, 'music' | 'send' | 'en'> & { tracks: Track[] }) {
@@ -20,7 +21,7 @@ export function Grouping({ tracks, music, send, en }: Pick<MusicProps, 'music' |
     }
     return [...known].sort((a, b) => a[1].name.localeCompare(b[1].name))
   }, [music.source.rows, by])
-  if (!tracks.length || tracks.length > 20000 || tracks.some(t => t.source || t.video)) return null
+  if (!tracks.length || tracks.length > musicCareItemLimit || tracks.some(t => t.source || t.video)) return null
   const first = tracks[0].libraryGroup?.[by]
   const current = first && tracks.every(t => t.libraryGroup?.[by]?.id === first.id) ? first : undefined
   function apply(target?: string, name?: string) {

@@ -9,7 +9,7 @@ import { mediaActions } from '../shared/playbackTools'
 import { portableIds,shareLimit } from '../shared/portable'
 import { cacheScopes } from '../shared/storage'
 import { preferencePages } from '../shared/settingsDefaults'
-import { ruleLimit } from '../shared/localLibrary'
+import { musicCareFields, musicCareItemLimit, ruleLimit } from '../shared/localLibrary'
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../shared/windowOptions'
@@ -86,11 +86,11 @@ export const commandSchema = z.union([
   z.object({type:z.literal('musicCare'), action:z.enum(['compare','cancel','ignored'])}).strict(),
   z.object({
     type: z.literal('musicCare'), action: z.literal('group'), by: z.enum(['artist', 'album']),
-    items: z.array(id.min(1)).min(1).max(20000), target: z.string().uuid().optional(),
+    items: z.array(id.min(1)).min(1).max(musicCareItemLimit), target: z.string().uuid().optional(),
     name: z.string().trim().min(1).max(100).regex(/^[^\p{Cc}]+$/u).optional()
   }).strict(),
-  z.object({type:z.literal('musicCare'), action:z.enum(['ignore','unignore']),items:z.array(id).min(1).max(20000)}).strict(),
-  z.object({type:z.literal('musicCare'),action:z.enum(['fill','restore']),items:z.array(id).min(1).max(20000),fields:z.array(z.enum(['title','artist','album','cover'])).min(1).max(4)}).strict(),
+  z.object({type:z.literal('musicCare'), action:z.enum(['ignore','unignore']),items:z.array(id).min(1).max(musicCareItemLimit)}).strict(),
+  z.object({type:z.literal('musicCare'),action:z.enum(['fill','restore']),items:z.array(id).min(1).max(musicCareItemLimit),fields:z.array(z.enum(musicCareFields)).min(1).max(musicCareFields.length)}).strict(),
   z.object({type:z.literal('musicImport'),action:z.literal('start'),options:z.object({
     recursive:z.boolean(),minimum:z.number().int().min(0).max(3600),audioOnly:z.boolean(),register:z.boolean(),watch:z.boolean()
   }).strict().refine(v=>!v.watch||v.register)}).strict(),

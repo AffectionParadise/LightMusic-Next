@@ -1,5 +1,7 @@
 export const matchFields = ['fillTitle', 'fillArtist', 'fillAlbum', 'fillCover'] as const
-export type LocalMatch = Partial<Record<'title' | 'artist' | 'album' | 'cover', string>>
+export const musicCareFields = ['title', 'artist', 'album', 'cover'] as const
+export const musicCareItemLimit = 20000
+export type LocalMatch = Partial<Record<typeof musicCareFields[number], string>>
 export type LibraryGrouping = Partial<Record<'artist' | 'album', { id: string; name: string }>>
 export type FolderOptions = { scan?:Pick<ImportOptions,'recursive'|'minimum'|'audioOnly'>; watch: boolean; rules: string; ignored: string[] }
 export const emptyFolder = (): FolderOptions => ({ watch: false, rules: '', ignored: [] })

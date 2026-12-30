@@ -419,6 +419,10 @@ try {
   const comparison = w.locator('.music-file input[data-multi]')
   await comparison.first().press('Control+a')
   assert.equal(await w.locator('.music-file input:checked').count(), 2)
+  // 全选不会自动建立鼠标锚点，首次扩选应从键盘焦点起算。
+  await comparison.first().press('Shift+End')
+  assert.equal(await w.locator('.music-file input:checked').count(), 2)
+  assert.ok(await comparison.last().evaluate(el => el === document.activeElement))
   await comparison.first().press('Control+i')
   assert.equal(await w.locator('.music-file input:checked').count(), 0)
   await comparison.first().press('Shift+End')
