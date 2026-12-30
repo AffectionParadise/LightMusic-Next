@@ -5,8 +5,9 @@ import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Info, RotateCcw, Save, Check } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
 import { effectProfile, type EffectProfile } from '../../../../shared/effectProfiles'
-import { defaults } from '../../../../shared/model'
+import { active, defaults } from '../../../../shared/model'
 import catalog from '../../../../shared/catalog.json'
 import { readRegularDraft, regularSettings } from '../../../../shared/regularLyrics'
 import { handwriting } from './handwriting'
@@ -50,13 +51,22 @@ export function EffectStudio(props: Props) {
   const [query, find] = useState('')
   const [canReturn, allowReturn] = useState(false)
   const [hit, locate] = useState({ index: 0, count: 0 })
+  const pendingFind = useRef(false)
+  useLayoutEffect(() => {
+    if (timing.expanded || !pendingFind.current) return
+    pendingFind.current = false
+    if (!closing) workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')?.select()
+  }, [timing.expanded, closing])
   const finder = () => {
     const field = workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
-    // 缩放或回看预览后查找框可能仍有焦点，再次按快捷键不会触发焦点进入事件。
-    field?.closest('.fx-parameters')?.scrollIntoView({ block: 'nearest' })
-    if (field && !field.offsetWidth) {
+    // 从校时切回查找仅对齐工具栏。从预览或参数帧发起查找时才让出整个可编辑区。
+    const target = document.activeElement?.closest('.fx-track-adjust, .fx-track-clock')
+      ? '.fx-finder' : '.fx-parameters'
+    workspace.current?.querySelector(target)?.scrollIntoView({ block: 'nearest' })
+    if (!field || field.closest('[inert]')) {
+      pendingFind.current = true
       timing.show(false)
-      requestAnimationFrame(() => field.select())
+      return
     }
     return field
   }
@@ -84,6 +94,12 @@ export function EffectStudio(props: Props) {
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
+  const track = mode === 'mod:visualizer-kinetic:kinetic' ? active(s)?.id : undefined
+  useEffect(() => {
+    if (ready && mode === 'mod:visualizer-kinetic:kinetic') {
+      channel.current?.postMessage({ kineticTrack: track ?? null })
+    }
+  }, [ready, mode, track])
   const backRef = useRef(back)
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
@@ -314,29 +330,31 @@ export function EffectStudio(props: Props) {
         <Preview {...props} s={timing.preview} profile={profile} keywords={keywords} stageReady={stageReady}
           key={mode} />
         <div className="fx-parameters" onFocusCapture={event => {
-          // 矮窗口一次放不下预览和参数。聚焦查找或面板时让出整个可编辑区。
+          // 按下工具栏按钮就会聚焦，若此时滚动整块参数区，松开时指针会落到另一个控件上。
+          if (event.target.closest('.fx-finder')) return
           event.currentTarget.scrollIntoView({ block: 'nearest' })
         }}>
           <div className="fx-finder">
-            <ClearField searchIcon="search" disabled={!ready || error}
-              aria-label={cn('查找参数', 'Find a control')} placeholder={cn('查找参数', 'Find a control')}
-              clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
-              change={text => {
-                find(text)
-                channel.current?.postMessage({ findParameter: text })
-              }}
-              onKeyDown={event => {
-                if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
-                event.preventDefault()
-                channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
-              }} />
-            <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
-              aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
-              data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
-              onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
-              {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
-            </button>
-            <SongTiming draft={timing} en={en} disabled={!ready || error || saving} />
+            <SongTiming draft={timing} en={en} disabled={!ready || error || saving}>
+              <ClearField searchIcon="search" disabled={!ready || error}
+                aria-label={cn('查找参数', 'Find a control')} placeholder={cn('查找参数', 'Find a control')}
+                clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
+                change={text => {
+                  find(text)
+                  channel.current?.postMessage({ findParameter: text })
+                }}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
+                  event.preventDefault()
+                  channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
+                }} />
+              <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
+                aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
+                data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
+                onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
+                {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
+              </button>
+            </SongTiming>
             <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
               aria-label={cn('回到参数顶部', 'Back to top of controls')}
               data-tip={cn('回到参数顶部', 'Back to top of controls')}
@@ -353,7 +371,9 @@ export function EffectStudio(props: Props) {
             sandbox="allow-scripts allow-same-origin"
             onLoad={(e) => connect(e.currentTarget)}
           />
-          {!ready && !error && <small><BusyIcon />{cn('正在载入参数…', 'Loading controls…')}</small>}
+          <Reveal mode="overlay" className="fx-loading">
+            {!ready && !error && <small><BusyIcon />{cn('正在载入参数…', 'Loading controls…')}</small>}
+          </Reveal>
         </div>
       </div>
       <div className="fx-actions" aria-busy={saving} data-save={saveState}>
