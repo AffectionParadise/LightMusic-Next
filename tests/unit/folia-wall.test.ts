@@ -32,6 +32,8 @@ it('retains partial rows on queue edits and follows only a previously visible pl
   const same = { first: 21, previousPlaying: 40 }
   expect(wallScrollAfterResize(view, longer, 612, 40, same)).toBeCloseTo(612)
   expect(wallScrollAfterResize(view, view, 612)).toBeCloseTo(612)
+  const restored = () => ({ ...view, layout: wallLayout(0, view.columns) })
+  expect(wallScrollAfterResize(restored(), restored(), 613, 40)).toBeCloseTo(613)
   expect(wallScrollAfterResize(view, view, 612, 90, same)).toBeCloseTo(612)
   const reorder = { first: 28, previousPlaying: 40 }
   expect(wallScrollAfterResize(view, view, 850, 90, reorder)).toBe(2220)

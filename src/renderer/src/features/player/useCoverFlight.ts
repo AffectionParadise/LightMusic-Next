@@ -1,7 +1,7 @@
 import { useWallMorph } from './useWallMorph'
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { wallCursorAfterEdit, wallIndexOf, wallNearestRow, wallScrollAfterResize, type WallEntry, type WallPosition, type wallLayout } from './wallLayout'
-import { readPosition, savePosition, useWallSnapshot, wallKey } from './wallMemory'
+import { forgetWallPositions, readPosition, savePosition, useWallSnapshot, wallPositionKey } from './wallMemory'
 
 type WallView = {
   columns: number; stride: number; width: number; height: number; offset: number; period: number
@@ -36,7 +36,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     query: string; limited: boolean; locate: number
   } | null>(null)
   const origin = useRef<WallOrigin | null>(null)
-  const resume = useRef(new Map<boolean, WallPosition & { origin?: WallOrigin & { current: string; now: number } }>())
+  const resume = useRef(new Map<string, WallPosition & { origin: WallOrigin & { current: string; now: number } }>())
   const last = useRef(0)
   const frame = useRef(0)
   const selection = useRef(cursor)
@@ -44,16 +44,12 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
   useWallSnapshot(() => {
     const state = previous.current
     if (!state) return
-    const key = wallKey(collection)
+    const key = wallPositionKey(collection, state.limited, !!state.query)
     // 清理取消跟随动画前读取目标，手动滚动会清除目标，优先保留用户位置。
     const target = viewport.current?.dataset.following
     const displayed = bookmark(state.items, target ? now : selection.current, state.view,
       target ? Number(target) : last.current)
-    if (state.query) {
-      savePosition(key + '.result', displayed, state.current)
-      const unfiltered = resume.current.get(state.limited)
-      if (unfiltered) savePosition(key, unfiltered, state.current)
-    } else savePosition(key, displayed, state.current)
+    savePosition(key, displayed, state.current)
   })
   function interrupt() {
     cancelAnimationFrame(frame.current)
@@ -99,20 +95,33 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     if (old && !resizing && !scope && !changed && !locating && !moving && !(traveling && (reduce || !follow))) return
     interrupt()
     // 切换范围可能先把占位高度缩到零。记录原偏移以及当前项在这个范围里的序号。
-    if (scope && !old.query) {
+    const reset = locating || (changed && follow)
+    if (scope && !reset && (!old.query || !queryChanged)) {
       const base = origin.current ?? { view: old.view, top: last.current }
       const saved = bookmark(old.items, selection.current, base.view, base.top)
-      if (saved) resume.current.set(old.limited, { ...saved, origin: { ...base, current: old.current, now: old.now } })
+      const key = wallPositionKey(collection, old.limited, !!old.query)
+      // 切歌单会卸载整面封面墙，此时另一种范围的锚点也要能恢复。
+      savePosition(key, saved, old.current)
+      if (saved) resume.current.set(key, { ...saved, origin: { ...base, current: old.current, now: old.now } })
+      else resume.current.delete(key)
     }
-    if (locating || (changed && follow)) resume.current.clear()
-    // 关闭跟随时保留完整队列的手动位置，但上一首对应的隐藏范围已经失效。
-    else if (changed && !limited) resume.current.delete(true)
-    const key = wallKey(collection)
-    const playing = follow && !collection ? current : undefined
-    const remembered = !old && readPosition(key, playing)
-    if (remembered && query) resume.current.set(limited, remembered)
-    const local = !query && scope && resume.current.get(limited)
-    const saved = local || (query ? !old && readPosition(key + '.result', playing) : remembered)
+    if (queryChanged) {
+      for (const key of resume.current.keys()) if (key.endsWith('.result')) resume.current.delete(key)
+    }
+    if (reset) {
+      resume.current.clear()
+      forgetWallPositions(collection)
+    } else if (changed && !collection) {
+      resume.current.delete(wallPositionKey('', true))
+      resume.current.delete(wallPositionKey('', true, true))
+      forgetWallPositions('', true)
+    }
+    const key = wallPositionKey(collection, limited, !!query)
+    // 关闭跟随时完整队列仍可沿用手动位置，隐藏范围则必须属于同一次播放项。
+    const playing = !collection && (follow || limited) ? current : undefined
+    const restore = (!old || scope) && !reset && !(queryChanged && query)
+    const local = restore && resume.current.get(key)
+    const saved = local || (restore && readPosition(key, playing))
     // 选择器关闭时队列也可能变更。原位置被移除后不能凭歌曲编号匹配其他重复项。
     let restored = saved ? wallIndexOf(items, saved.cursor, collection) : -1
     if (saved && !collection && restored < 0) {
@@ -132,7 +141,7 @@ export function useCoverFollow(viewport: RefObject<HTMLDivElement | null>, {
     if (saved && restored >= 0) {
       let first = wallIndexOf(items, saved.top, collection)
       if (first < 0 && !collection && saved.below) first = wallIndexOf(items, saved.below, collection)
-      if (local && local.origin && first >= 0) {
+      if (local && first >= 0) {
         const base = local.origin
         const row = Math.floor(base.top / base.view.stride) % base.view.period
         const same = base.view.layout.before(row * base.view.columns) === first &&

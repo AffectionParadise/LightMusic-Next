@@ -4,6 +4,21 @@ import { recall, remember } from '../../ui/browseMemory'
 import type { WallEntry, WallPosition } from './wallLayout'
 
 export const wallKey = (id: string) => 'wall.' + (id ? viewId(id) : 'queue')
+const radioKey = 'wall.queue.radio'
+
+// 搜索文字在同一队列的布局间共用，位置按实际展示范围分开。结果键沿用浏览记忆的隐私规则。
+export function wallPositionKey(collection: string, limited: boolean, filtered = false) {
+  return (limited ? radioKey : wallKey(collection)) + (filtered ? '.result' : '')
+}
+
+// 主动定位优先于两个范围的旧位置，避免换布局后又从浏览记忆读回旧锚点。
+export function forgetWallPositions(collection: string, onlyRadio = false) {
+  for (const key of collection ? [wallKey(collection)] : onlyRadio ? [radioKey] : [wallKey(''), radioKey]) {
+    for (const name of [key, key + '.result']) {
+      if (recall('scroll', name)) remember('scroll', name, '')
+    }
+  }
+}
 
 // 浏览记忆写出前保存末帧。Electron 关闭时 React 不一定卸载，滚动时禁止序列化列表。
 export function useWallSnapshot(save: () => void) {
@@ -27,6 +42,7 @@ export function rememberQuery(key: string, text: string) {
   remember('text', key, text)
   // 搜索结果单独保存锚点，存储键和滚动记录可能比筛选偏好保留更久，不可包含查询内容。
   remember('scroll', key + '.result', '')
+  if (key === wallKey('')) remember('scroll', radioKey + '.result', '')
 }
 
 export function readScroll(key: string) {
@@ -50,7 +66,7 @@ export function savePosition(key: string, pos: WallPosition | undefined, current
     top: entry(pos.top), cursor: entry(pos.cursor), fraction: pos.fraction, bottom: !!pos.bottom,
     playing: viewId(current)
   }
-  const queue = key === 'wall.queue' || key === 'wall.queue.result'
+  const queue = key === wallKey('') || key.startsWith('wall.queue.')
   const raw = JSON.stringify(queue ? {
     ...base, next: entry(pos.next), previous: entry(pos.previous), below: entry(pos.below)
   } : base)

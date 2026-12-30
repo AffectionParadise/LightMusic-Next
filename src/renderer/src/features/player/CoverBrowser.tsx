@@ -8,7 +8,7 @@ import { type ReactNode, useState, useRef, useLayoutEffect, useCallback, type CS
 import { useCoverFlight } from './useCoverFlight'
 import { useMotion } from '../../lib/useMotion'
 import { recall, remember as record } from '../../ui/browseMemory'
-import { wallKey, rememberQuery } from './wallMemory'
+import { wallKey, forgetWallPositions, rememberQuery } from './wallMemory'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
 import { currentLine } from '../../../../core/lyrics'
 import { ListMusic, ChevronDown, Search } from 'lucide-react'
@@ -364,7 +364,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
                   if (!controls.current?.hasCurrent) {
                     search('')
                     if (list && !list.ids.includes(t.id)) {
-                      record('scroll', wallKey(''), '')
+                      forgetWallPositions('')
                       rememberQuery(wallKey(''), '')
                       browse('')
                     }

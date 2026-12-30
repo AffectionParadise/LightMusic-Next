@@ -68,7 +68,8 @@ export function wallScrollAfterResize(
   const slot = logical * old.columns
   const index = edit?.first ?? old.layout?.before(slot) ?? slot
   const nextRow = next.layout?.row(index) ?? Math.floor(index / next.columns)
-  const sameGrid = old.columns === next.columns && old.layout === next.layout
+  // 往返其他布局会重新生成排版函数。几何相同就不吸附整行，保留离开时的行内偏移。
+  const sameGrid = old.columns === next.columns && old.layout?.windows === next.layout?.windows
   const resized = !sameGrid || old.stride !== next.stride || old.height !== next.height
   let target = (nextRow + (next.offset ?? 0) + row % 1) * next.stride
   if (!old.offset && !next.offset && old.end > 0 && !edit && resized) {
@@ -137,5 +138,5 @@ export function wallLayout(windows: number, columns: number) {
     const preferred = slot(i) + change * columns
     return Math.max(before(target), Math.min(before(preferred), before(target + columns) - 1))
   }
-  return { slot, before, row, vertical }
+  return { slot, before, row, vertical, windows }
 }

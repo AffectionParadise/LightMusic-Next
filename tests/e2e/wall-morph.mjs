@@ -22,7 +22,8 @@ const lists=[
 ]
 writeFileSync(join(profile.path,'library.json'),JSON.stringify({version:1,data,lists,queue,current:'t0',
   prefs:{hotSearch:false,autoCheckUpdates:false,wallFollow:false,wallRemember:true,wallFinite:true,
-    reduce:false,reduceCollections:false,reduceListMotion:false,wallSuite:'grid',barLayout:'covers,queue'}}))
+    rememberScroll:true,rememberFilterText:true,reduce:false,reduceCollections:false,reduceListMotion:false,
+    wallSuite:'grid',barLayout:'covers,queue'}}))
 const env={...process.env,LIGHTMUSIC_PROFILE:profile.path,LIGHTMUSIC_TEST_WINDOWS:'hidden'}
 delete env.ELECTRON_RUN_AS_NODE
 const app=await electron.launch({args:[resolve('.'),'--mute-audio'],env})
@@ -150,8 +151,49 @@ try {
   await upcoming.click()
   await w.locator('.wall-upcoming[aria-pressed=false]').waitFor()
   assert(Math.abs(await wall.evaluate(el=>el.scrollTop)-manual)<=1)
-  assert.deepEqual(errors,[])
   console.log('PASS manual scrolling survives track changes and toggling upcoming entries')
+
+  const moveTo=async y=>wall.evaluate(async(el,y)=>{
+    el.scrollTop=y
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    return el.scrollTop
+  },y)
+  const checkTop=async(y,count)=>{
+    await wall.locator('[aria-setsize="'+count+'"]').first().waitFor()
+    await w.waitForFunction(y=>Math.abs(document.querySelector('.cover-wall').scrollTop-y)<=1,y)
+  }
+  const layout=name=>w.locator('.wall-choice').getByRole('button',{name,exact:true}).click()
+  await upcoming.click()
+  await checkTop(manual,57)
+  const hidden=await moveTo(337)
+  await layout('网格')
+  await wall.locator('[aria-setsize="73"]').first().waitFor()
+  const grid=await moveTo(153)
+  await layout('电台')
+  await checkTop(hidden,57)
+  const filter=w.locator('.wall-search input')
+  await filter.fill('Guest')
+  const result=await moveTo(459)
+  assert(result>hidden && hidden>manual)
+  await layout('网格')
+  await moveTo(98)
+  await layout('电台')
+  await checkTop(result,57)
+  await picker.selectOption('mix')
+  await picker.selectOption('')
+  await checkTop(result,57)
+  assert.equal(await filter.inputValue(),'Guest')
+  await filter.fill('')
+  await checkTop(hidden,57)
+  await layout('网格')
+  await checkTop(grid,73)
+  await layout('电台')
+  await checkTop(hidden,57)
+  await w.locator('.wall-locate').click()
+  await upcoming.click()
+  await wall.locator('[aria-posinset="57"][aria-selected=true]').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('PASS separate full, hidden and filtered positions after layout and playlist changes')
 }catch(e){
   console.log(errors,await w.evaluate(()=>[document.querySelector('.wall-collection select')?.value,
     document.querySelectorAll('.wall-tile').length,window.gridFrames?.length,window.gridFrames?.[0]?.slice(0,3)]))
