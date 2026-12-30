@@ -44,13 +44,6 @@ select {
   background: none;
   min-width: 0;
 }
-button,
-select,
-input[type='range'],
-input[type='checkbox'] {
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
 button {
   padding: 0;
   /* 临时填色只跟随实际命中目标，避免快速扫过时多个按钮因淡化同时高亮。 */

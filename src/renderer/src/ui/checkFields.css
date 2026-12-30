@@ -104,7 +104,7 @@ main :is([aria-pressed='true'], [aria-checked='true']) > .switch-indicator::afte
   background: var(--base);
   transform: translateX(calc(var(--switch-width, 44px) - var(--switch-height, 26px)));
 }
-main input[type='checkbox']:not([data-multi]):enabled:hover {
+:where(html:not([data-list-keys])) main input[type='checkbox']:not([data-multi]):enabled:hover:not(:focus-visible) {
   outline: 2px solid var(--control-edge);
   outline-offset: 1px;
 }

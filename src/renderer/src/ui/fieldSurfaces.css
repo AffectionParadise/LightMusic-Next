@@ -7,6 +7,19 @@ main,
   --control-focus: color-mix(in srgb, var(--accent) 55%, var(--fg));
 }
 
+/* 独立参数页只加载表单样式。让控件本身和标签的点击区域使用相同的光标。 */
+button,
+select,
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'] {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+
+  &:is(:disabled, [aria-disabled='true']) {
+    cursor: default;
+  }
+}
 button,
 input:where(:not([type='checkbox'])) {
   appearance: none;
