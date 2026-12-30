@@ -12,7 +12,10 @@ export type StageCaption = {
   to: number
 }
 type Choices = Pick<FoliaDisplay, 'content' | 'rows' | 'subtitles' | 'harmony' | 'upcoming'>
-type Options = { translation: boolean; romanization: boolean; kana: boolean; timed: boolean; decoration?: 'translation' | 'romanization' }
+type Options = {
+  translation: boolean; romanization: boolean; kana: boolean; timed: boolean
+  decoration?: 'translation' | 'romanization' | 'miroSwap'
+}
 
 function matching(text: string, words?: Piece[]) {
   if (!words?.length || words.map(w => w.text).join('') !== text ||
@@ -56,7 +59,11 @@ export function captionContent(display: Choices, mode: string, params?: Record<s
 }
 
 // 场景文字（町景灯牌、环形文字和模组单独启用的绘制）仅取指定原始轨，禁止传入多行合并值。
-export function stageDecoration(mode: string, profile?: { tuning?: Record<string, unknown>; params?: Record<string, unknown> }) {
+export function stageDecoration(
+  mode: string,
+  profile?: { tuning?: Record<string, unknown>; params?: Record<string, unknown> }
+): Options['decoration'] {
+  if (mode === 'miro' && profile?.tuning?.swapTranslation === true) return 'miroSwap'
   const params = profile?.params
   if (mode === 'machi' || (mode === 'claddagh' && profile?.tuning?.showTranslation === true) ||
       (mode === 'mod:letterpress:letterpress' && params?.showTranslation === true)) return 'translation'
@@ -66,16 +73,29 @@ export function stageDecoration(mode: string, profile?: { tuning?: Record<string
   }
 }
 
-// 副轨按同一主唱索引独立传输，避免自绘字幕从 alternateTexts 恢复出第二份。
+// 米偌由上游 swapMiroLine 交换主词。共用字幕按同一条译文反向显示原词，
+// 没有可读译文的行仍显示原文。不能把原词的逐字时间套在译文上。
+function miroCaption(line: Line) {
+  const alternate = line.alternateTexts?.find(track => track.role === 'translation' && track.text.trim())
+  const text = line.sub?.trim() || alternate?.text.trim()
+  if (!text || text === line.text.trim() || !/[\p{L}\p{N}]/u.test(text)) return line
+  const words = line.subWords ?? line.alternateTexts?.find(track =>
+    track.role === 'translation' && track.text.trim() === text && track.syllables?.length)?.syllables
+  return { ...line, text, words: words ?? [], sub: line.text, subWords: line.words }
+}
+
+// 副轨按同一主唱索引独立传输，只有米偌互换时需把原始译文和字轴交给主画布。
 export function stageTimeline(source: Line[], duration: number, display: Choices, options: Options) {
-  const { lines } = timeline(source, duration, false, false, 'none')
+  const swap = options.decoration === 'miroSwap'
+  const { lines } = timeline(source, duration, false, false, swap ? 'translation' : 'none')
   if (!display.subtitles || display.content === 'off') return { lines, captions: null }
   const manual = display.rows !== 'auto'
   const order: Track[] = manual ? display.rows.split('+') as Track[] :
     display.content !== 'auto' ? [display.content as Track] :
       [...(options.kana ? ['kana' as const] : []), ...(options.romanization ? ['romanization' as const] : []),
         ...(options.translation ? ['translation' as const] : [])]
-  const timed = source.filter(l => l.time >= 0)
+  const mainLines = source.filter(l => l.time >= 0)
+  const timed = swap ? mainLines.map(miroCaption) : mainLines
   let any = false
   const captions = timed.map((line, i) => {
     const rows: StageCaption[] = []
@@ -111,7 +131,7 @@ export function stageTimeline(source: Line[], duration: number, display: Choices
     }
     add(line, main.startTime, main.endTime, false)
     const decoration = options.decoration
-    if (decoration) main[decoration] = rows.find(row => row.track === decoration)?.text
+    if (decoration && decoration !== 'miroSwap') main[decoration] = rows.find(row => row.track === decoration)?.text
     if (display.harmony) line.backing?.forEach((v, n) => {
       const backing = main.backgroundVocals?.[n]
       if (backing) add(v, backing.startTime, backing.endTime, true)

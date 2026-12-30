@@ -103,6 +103,25 @@ describe('Folia 逐行副轨', () => {
     expect(lines[0].romanization).toBeUndefined()
     expect(lines[0].alternateTexts).toBeUndefined()
   })
+  it('米偌在纸面和透明模式都能交换原词与译文，保留主副字轴和缺译行', () => {
+    const source = [lyric, { time: 5, text: '未翻译', words: [] }, { time: 6, text: '原文', sub: '…', words: [] }]
+    for (const transparent of [true, false]) {
+      const decoration = stageDecoration('miro', { tuning: { transparent, swapTranslation: true } })
+      const options = { ...all, decoration }
+      const { lines, captions } = stageTimeline(source, 8, { ...display, rows: 'current+translation' }, options)
+      expect(lines[0]).toMatchObject({ fullText: lyric.text, translation: lyric.sub,
+        alternateTexts: [{ role: 'translation', text: lyric.sub, syllables: lyric.subWords }] })
+      expect(captions?.[0].map(row => [row.text, row.pieces])).toEqual([
+        [lyric.sub, lyric.subWords], [lyric.text, lyric.words]
+      ])
+      expect(captions?.[1][0].text).toBe('未翻译')
+      expect(captions?.[2][0].text).toBe('原文')
+      const hidden = stageTimeline(source, 8, { ...display, subtitles: false }, options)
+      expect(hidden.lines[0].translation).toBe(lyric.sub)
+      expect(hidden.captions).toBeNull()
+    }
+    expect(stageDecoration('miro', { tuning: { swapTranslation: false } })).toBeUndefined()
+  })
   it('快速切换同时合并主轨与副轨，显式清空和切歌都不会带回旧内容', () => {
     vi.useFakeTimers()
     try {

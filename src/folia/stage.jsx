@@ -358,7 +358,9 @@ function Stage({ port }) {
         // 配置和时钟共用有序端口。保留本次挂载的时间轴，直到播放器明确替换，包括传入空数组。
         if (props.lines !== undefined) captions = replacement ?? null
         props.captions = captions
-        if (captions) props.hideTranslationSubtitle = true
+        // 米偌互换需要原始译文，即使底部字幕已关闭也不能由上游再绘制一份。
+        if (captions || (mode === 'miro' && props.visualizerTunings?.miro?.swapTranslation))
+          props.hideTranslationSubtitle = true
         props.lines ??= lines
         lines = props.lines
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
