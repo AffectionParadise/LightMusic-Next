@@ -1,10 +1,13 @@
 import { inspectSourceQuality } from '../../core/sourceQuality'
 import { active, type Local, type Prefs, type State } from '../../shared/model'
-import type { AudioLevel, SourceProbe } from '../../shared/quality'
+import type { Command } from '../../shared/command'
+import { deliveredLevel, type AudioLevel, type SourceProbe } from '../../shared/quality'
 import { alternatives, deliveredSource, qualityLabel } from '../../services/online'
 import { publicInfo } from '../library/library'
 import { playbackStream } from './media'
 import { missingAudioLevel } from '../../services/media/mediaPolicy'
+
+export type RenditionChoice = Omit<Extract<Command, { type: 'switchSource' }>, 'type'>
 
 export function createRenditionPicker({
   s, lookup, getReplacement, playbackPrefs, beforeOpen
@@ -78,6 +81,34 @@ export function createRenditionPicker({
     return menu.choices.find((t) => t.id === id)
   }
 
+  function selection(session: unknown, token: unknown, id: string) {
+    const menu = sourceMenu
+    if (!menu || !owns(menu) || menu.token !== token || session !== menu.session) return
+    const track = menuTrack(menu, id)
+    if (track) return { menu, track }
+  }
+
+  function resolveChoice(choice: RenditionChoice) {
+    const selected = selection(choice.session, choice.token, choice.id)
+    const original = active(s)
+    if (!selected || !original) return
+    const probe = selected.menu.probes.get(choice.id)
+    const verified = probe?.verified.find((item) => item.level === choice.quality)
+    // 只有当前解码器与本次探测的录音、来源和实测档位都一致时才可直接沿用。
+    const current =
+      !!verified &&
+      selected.track === (getReplacement() || lookup(original.id)) &&
+      s.playing &&
+      s.startedSession === choice.session &&
+      !s.deferred &&
+      !s.error &&
+      !s.lxPlayback?.used &&
+      s.embeddedSource === probe?.via &&
+      s.actualQuality === verified.label &&
+      deliveredLevel(s.actualQuality) === verified.tier
+    return { ...selected, expected: verified?.tier, current }
+  }
+
   function cancelSourceMenu() {
     const menu = sourceMenu
     sourceMenu = undefined
@@ -136,16 +167,14 @@ export function createRenditionPicker({
       return sourceMenu && owns(sourceMenu) ? sourceMenu : undefined
     },
     findSources,
-    menuTrack,
+    resolveChoice,
     matchingReference,
     probeRecording,
     probeStream,
     cancelSourceMenu,
     inspect(session: unknown, token: unknown, id: string) {
-      const menu = sourceMenu
-      if (!menu || !owns(menu) || menu.token !== token || session !== menu.session) return
-      const track = menuTrack(menu, id)
-      if (track) return inspectSource(menu, track)
+      const selected = selection(session, token, id)
+      if (selected) return inspectSource(selected.menu, selected.track)
     }
   }
 }

@@ -12,7 +12,7 @@ vi.mock('../../src/main/library/library', () => ({ publicInfo: (track: Local) =>
 vi.mock('../../src/main/playback/media', () => ({ playbackStream: probe }))
 vi.mock('../../src/core/sourceQuality', () => ({ inspectSourceQuality: inspect }))
 vi.mock('../../src/services/online', () => ({
-  lyrics: loadLyrics, alternatives: alternative, alternativeBatches: alternative, mediaIssue: () => '旧失败',
+  lyrics: loadLyrics, alternatives: alternative, alternativeBatches: alternative,
   qualityLabel: () => '320 kbps', deliveredSource: () => 'NC'
 }))
 
@@ -43,12 +43,14 @@ function fixture() {
   const send = vi.fn()
   const failure = vi.fn()
   const select = vi.fn()
+  const later = vi.fn()
+  const broadcast = vi.fn()
   const main = { isDestroyed: () => false, webContents: { send, isDestroyed: () => false } }
   const window = vi.fn(() => main)
   const source = createRenditions({
-    lib: { s, data: s.tracks, later: vi.fn() },
+    lib: { s, data: s.tracks, later },
     songLyrics: { manual: () => false },
-    refresh: vi.fn(), broadcast: vi.fn(), mainWindow: window, select,
+    refresh: vi.fn(), broadcast, mainWindow: window, select,
     video: { reportFor: () => vi.fn() }, cancelSkip: vi.fn(), playbackFailure: failure
   } as unknown as Parameters<typeof createRenditions>[0])
   const choice = { session: 4, token: 'choice', id: track.id, quality: 320000 as const }
@@ -63,11 +65,73 @@ function fixture() {
     expect(id).toMatch(/^handoff-/)
     return { id, result }
   }
-  return { s, track, source, find, check, choice, start, send, failure, window, main, select }
+  return { s, track, source, find, check, choice, start, send, failure, window, main, select, later, broadcast }
 }
 
 const low = 'MP3 · ≈128 kbps'
 const high = 'MP3 · ≈320 kbps'
+
+it('关闭播放会话后，迟到的音质不能启动新升级、改写曲库或广播', async () => {
+  const { s, track, source, later, broadcast } = fixture()
+  s.prefs.autoUpgrade = true
+  s.prefs.playQuality = 999000
+  source.close()
+  source.quality(track.id, track, low, undefined, undefined, '4')
+  await Promise.resolve()
+  expect(s.actualQuality).toBeUndefined()
+  expect(track.lastQuality).toBeUndefined()
+  expect(later).not.toHaveBeenCalled()
+  expect(broadcast).not.toHaveBeenCalled()
+  expect(alternative).not.toHaveBeenCalled()
+})
+
+it('关闭后不接受迟到的预备轨失败，也不再启动新菜单和预加载', async () => {
+  const { s, track, source, broadcast } = fixture()
+  s.next = track.id
+  s.nextKey = 'second'
+  s.autoMix = { session: 4, key: 'second', status: 'analyzing' }
+  s.prefs.autoSwitch = true
+  const failed = source.watch(track.id, track, 'next-4')
+  source.close()
+  source.close()
+  failed(Error('late'))
+  expect(s.autoMix.status).toBe('analyzing')
+  expect(broadcast).not.toHaveBeenCalled()
+  expect(source.prepareNext(track, 'next-4')).toBeUndefined()
+  expect(await source.picker.findSources(4, 'late', false)).toEqual([])
+  expect(alternative).not.toHaveBeenCalled()
+})
+
+it('失效菜单和不存在的候选不启动解码器，当前菜单仍能检测', async () => {
+  const { source, find, choice, send, check } = fixture()
+  await find()
+  for (const invalid of [{ session: 3 }, { token: 'obsolete' }, { id: 'missing' }]) {
+    expect(await source.switchSource({ ...choice, ...invalid })).toBeTruthy()
+  }
+  expect(send).not.toHaveBeenCalled()
+  await check()
+  expect(inspect).toHaveBeenCalledOnce()
+  source.close()
+})
+
+it('同一录音原地交接后，只接收新解码器的音质和错误', async () => {
+  const { s, track, source, start, later, failure } = fixture()
+  const { id, result } = await start()
+  source.quality(id, track, high, undefined, undefined, '4')
+  source.picker.warmed(id, true)
+  expect(await result).toBe('')
+  expect(s.handoff).toBe(id)
+  source.quality(track.id, track, low, undefined, undefined, '4')
+  source.watch(track.id, track, '4')(Error('old'))
+  expect(s.actualQuality).toBe(high)
+  expect(later).not.toHaveBeenCalled()
+  source.quality(id, track, low, undefined, undefined, '4')
+  expect(s.actualQuality).toBe(low)
+  expect(later).toHaveBeenCalledTimes(1)
+  source.recoverAudio('当前解码器故障')
+  expect(failure).toHaveBeenCalledWith('当前解码器故障')
+  source.close()
+})
 
 function upgradeFixture(origin = 'KG', labels = [high]) {
   const context = fixture()

@@ -9,7 +9,8 @@ import { responseBytes } from '../../services/media/remote'
 import { artworkCandidates, avatarCandidates, rasterMime } from '../../shared/picture'
 import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
-import type { NextRendition, NextSource } from './nextSource'
+import type { NextRendition } from './nextSource'
+import type { MediaCallbacks } from './mediaCallbacks'
 import { openStream } from './openStream'
 import { hasMediaPrefix, mp3PlaybackBody } from '../../services/media/mediaInspection'
 import { lxStream } from '../integrations/lx'
@@ -78,23 +79,15 @@ export async function playbackStream(
 export function setupProtocol(
   root: string,
   cache: string,
-  get: (id: string) => Local | undefined,
+  get: MediaCallbacks['get'],
   art: (id: string) => string | { src: string; original?: string } | ArtworkRepair | undefined,
-  prefs: (mediaId?: string) => Prefs,
-  quality: (
-    id: string,
-    track: Local,
-    label: string,
-    via?: string,
-    lx?: LxPlayback,
-    session?: string | null,
-    delivery?: import('../../shared/bili').BiliDelivery
-  ) => void,
-  watch?: (id: string, track: Local, session?: string | null, preview?: string | null) => (e?: unknown, timeout?: boolean) => void,
+  prefs: MediaCallbacks['prefs'],
+  quality: MediaCallbacks['quality'],
+  watch?: MediaCallbacks['watch'],
   audioCache?: AudioCache,
   profile?: string,
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
-  prepareNext?: (t: Local, session: string | null) => NextSource | undefined,
+  prepareNext?: MediaCallbacks['prepareNext'],
   startupCheck?: (source: string) => Promise<void> | undefined,
   recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined,
   serverAudio?: (id: string, req: Request) => Promise<Response>,
@@ -254,6 +247,9 @@ export function setupProtocol(
       if (u.host === 'cover' && /^[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(id))
         file = join(cache, id)
       const t = get(id)
+      // 视频预览仍须回报探测结果，但缓存、直连和分段响应都不能发布为正在播放的音质。
+      const preview = u.searchParams.get('preview')
+      const reportQuality = preview === null ? quality : undefined
       if (t?.source && t.source !== 'LX' && !t.path && !sourceManifest(t.source)) return new Response(null, { status: 404 })
       if (u.host === 'hls' && t && (isXmLive(t) || (t.source === 'XM' && replayId.test(String(t.remote?.id)))) && req.method === 'GET') {
         const live = requireSource('XM').live
@@ -266,7 +262,7 @@ export function setupProtocol(
         const signal=AbortSignal.any([req.signal,AbortSignal.timeout(settings.mediaTimeout*1000)])
         const sessionId=u.searchParams.get('session')||''
         return await biliStream(t,u.pathname.split('/')[2],sessionId,settings.mvQuality,signal,
-          delivery=>quality(id,t,'DASH',undefined,undefined,sessionId,delivery))
+          delivery=>reportQuality?.(id,t,'DASH',undefined,undefined,sessionId,delivery))
       }
       if (u.host === 'hls' && t?.source === 'ME' && !t.path && !t.video && req.method === 'GET') {
         const token = u.pathname.split('/')[2]
@@ -274,7 +270,8 @@ export function setupProtocol(
         const timeout = AbortSignal.timeout(settings.mediaTimeout * 1000)
         const signal = AbortSignal.any([req.signal, timeout])
         const level = preferredAudio(settings)
-        const report = watch?.(id, t)
+        const session = u.searchParams.get('session')
+        const report = watch?.(id, t, session, preview)
         try {
           const result = await meHls(
             t,
@@ -287,7 +284,7 @@ export function setupProtocol(
           if (result.ok && token === 'index.m3u8') {
             report?.()
             const transport = result.headers.get('X-LightMusic-Transport') === 'DASH' ? 'DASH' : 'HLS'
-            quality(id, t, transport, undefined, undefined, u.searchParams.get('session'))
+            reportQuality?.(id, t, transport, undefined, undefined, session)
           }
           return result
         } catch (e) {
@@ -358,7 +355,7 @@ export function setupProtocol(
             req.signal.throwIfAborted()
           }
           const session = u.searchParams.get('session')
-          const next = prepareNext?.(t, session)
+          const next = preview === null ? prepareNext?.(t, session) : undefined
           const settings = prefs(id)
           const key = t.source === 'LX' || next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
           // 循环时即使 t 是替代录音也保留队列标识，缓存键已标识实际来源和请求档位。
@@ -368,10 +365,10 @@ export function setupProtocol(
           if (cached) {
             const saved = fallback.get(t)
             const lx = saved && saved.session === session && saved.key === key ? saved.lx : undefined
-            quality(id, t, cached.label, cached.via, lx, session)
+            reportQuality?.(id, t, cached.label, cached.via, lx, session)
             return cached.response
           }
-          const report = watch?.(id, t, session, u.searchParams.get('preview'))
+          const report = watch?.(id, t, session, preview)
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
           // 首个响应后停止计时，正常流可能持续数小时。
@@ -395,7 +392,7 @@ export function setupProtocol(
           const r = await pending
             .catch((e) => {
               if (!req.signal.aborted && lx)
-                quality(id, t, '', undefined, lx, session)
+                reportQuality?.(id, t, '', undefined, lx, session)
               if (!req.signal.aborted) report?.(e, deadline.signal.aborted)
               throw e
             })
@@ -408,7 +405,7 @@ export function setupProtocol(
           const label = qualityLabel(delivered, r)
           // 签名范围重试获取的新链接可能无 ID3 或 STREAMINFO 依据，保留解码器最初实测的音质。
           if (delivered.video || lx?.used || hasMediaPrefix(r))
-            quality(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
+            reportQuality?.(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
           const h = new Headers({
             'Access-Control-Allow-Origin': '*',
             'Content-Type': r.headers.get('content-type') || (t.video ? 'video/mp4' : 'audio/mpeg')

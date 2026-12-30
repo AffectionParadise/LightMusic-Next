@@ -1,3 +1,4 @@
+import type { MediaCallbacks } from './mediaCallbacks'
 import type { VideoProbe } from './videoProbe'
 import type { SongLyrics } from './songLyrics'
 import { isXmLive } from '../../shared/ximalaya'
@@ -6,7 +7,7 @@ import {
   deliveredLevel,
   type AudioLevel
 } from '../../shared/quality'
-import { createRenditionPicker } from './renditionPicker'
+import { createRenditionPicker, type RenditionChoice } from './renditionPicker'
 import { createRenditionWarmup, type WarmTrack } from './renditionWarmup'
 import { confirmRendition } from './confirmRendition'
 import { belowPreference, chooseRendition, improvesPlayback } from '../../core/playbackChoice'
@@ -22,7 +23,7 @@ import { createPreparedRendition } from './preparedRendition'
 import { alternativeBatches, lyrics } from '../../services/online'
 import { sourceManifest } from '../../shared/sources'
 import type { AutoMix } from './autoMix'
-import { createRenditionLookup, createRenditionProtocol } from './renditionProtocol'
+import { createRenditionLookup, createRenditionProtocol, type RenditionError } from './renditionProtocol'
 
 export function createRenditions({
   lib,
@@ -56,7 +57,8 @@ export function createRenditions({
   reopen: () => number
 }) {
   const s = lib.s
-  let lastMediaError: { session: number; reason: string; providerPlayer: boolean } | undefined
+  let closed = false
+  let lastMediaError: RenditionError | undefined
   const currentMediaError = () => (lastMediaError?.session === s.session ? lastMediaError.reason : '')
   let replacement: Local | undefined, lookup: AbortController | undefined
   // 字节范围探测成功后，解码器下次请求仍可能失败。队列项改变前避免自动重试失败版本。
@@ -79,10 +81,12 @@ export function createRenditions({
     return level === undefined ? s.prefs : { ...s.prefs, playQuality: level, preferLossless: false }
   }
   const warmup = createRenditionWarmup(s, mainWindow)
+  const lookupTrack = (id: string) => lib.data[id]
+  const getReplacement = () => replacement
   const menuOwner = createRenditionPicker({
     s,
-    lookup: (id) => lib.data[id],
-    getReplacement: () => replacement,
+    lookup: lookupTrack,
+    getReplacement,
     playbackPrefs,
     beforeOpen() {
       cancelSeekRetry()
@@ -90,10 +94,10 @@ export function createRenditions({
       upgradeTask?.abort()
     }
   })
-  const { menuTrack, matchingReference, probeRecording, probeStream, cancelSourceMenu } = menuOwner
+  const { matchingReference, probeRecording, probeStream, cancelSourceMenu } = menuOwner
 
   function checkPlaybackQuality() {
-    if (!s.playing || s.stopping) return
+    if (closed || !s.playing || s.stopping) return
     // 暂停时只记录最新回报，恢复播放时再决定是否要退回原轨。
     if (upgradeOrigin?.session === s.session && deliveredLevel(s.actualQuality) !== undefined)
       return restoreAfterUpgrade(s.actualQuality)
@@ -130,12 +134,7 @@ export function createRenditions({
     refresh()
     return true
   }
-  async function switchSource(
-    request:
-      | 'failure'
-      | 'upgrade'
-      | { token: string; session: number; id: string; quality?: AudioLevel } = 'failure'
-  ) {
+  async function switchSource(request: 'failure' | 'upgrade' | RenditionChoice = 'failure') {
     const choice = typeof request === 'string' ? undefined : request
     const automatic = !choice
     const upgrade = request === 'upgrade'
@@ -144,15 +143,11 @@ export function createRenditions({
       entry = s.current
     const en = s.prefs.language === 'en'
     const expired = en ? 'Track changed. Reopen the source picker.' : '曲目已变更，请重新打开换源窗口'
-    if (!t?.source || t.video) return automatic ? '' : expired
-    const menu = choice ? menuOwner.current : undefined
-    let chosen: Local | undefined
-    if (choice) {
-      if (!menu || menu.session !== session || choice.session !== session || menu.token !== choice.token)
-        return expired
-      chosen = menuTrack(menu, choice.id)
-      if (!chosen) return expired
-    }
+    if (closed || !t?.source || t.video) return automatic ? '' : expired
+    const picked = choice ? menuOwner.resolveChoice(choice) : undefined
+    if (choice && !picked) return expired
+    const menu = picked?.menu
+    const chosen = picked?.track
     lookup?.abort()
     const task = (lookup = new AbortController())
     if (upgrade) upgradeTask = task
@@ -164,23 +159,8 @@ export function createRenditions({
       const signal = AbortSignal.any(signals)
       if (automatic && replacement) failedVersions.add(replacement.id)
       const preferred = preferredAudio(s.prefs)
-      const probeResult = choice && menu?.probes.get(choice.id)
-      const verified = probeResult?.verified.find((o) => o.level === choice?.quality)
-      const expected = verified?.tier
-      // 确认当前播放的同一版本时避免二次网络请求，以免慢网下中断播放。
-      if (
-        choice &&
-        verified &&
-        chosen === (replacement || lib.data[t.id]) &&
-        s.playing &&
-        s.startedSession === session &&
-        !s.deferred &&
-        !s.error &&
-        !s.lxPlayback?.used &&
-        s.embeddedSource === probeResult?.via &&
-        s.actualQuality === verified.label &&
-        deliveredLevel(s.actualQuality) === expected
-      ) {
+      const expected = picked?.expected
+      if (choice && picked?.current) {
         cancelSourceMenu()
         failedVersions.clear()
         manualSource = true
@@ -330,7 +310,7 @@ export function createRenditions({
     playbackFailure(reason)
   }
   function recoverAudio(reason: string) {
-    if (!s.playing || (failureTask && !failureTask.signal.aborted)) return
+    if (closed || !s.playing || (failureTask && !failureTask.signal.aborted)) return
     cancelSeekRetry()
     if (restoreAfterUpgrade()) return
     upgradeTask?.abort()
@@ -362,11 +342,11 @@ export function createRenditions({
     s,
     lib,
     warmup,
-    getReplacement: () => replacement
+    getReplacement
   })
   const prepared = createPreparedRendition({
     s,
-    lookup: (id) => lib.data[id],
+    lookup: lookupTrack,
     recording: get,
     probeRecording,
     broadcast,
@@ -377,14 +357,18 @@ export function createRenditions({
       s.actualRecording = publicInfo(replacement)
     }
   })
-  const { prepareNext, takeNext, syncNext } = prepared
+  const { takeNext, syncNext } = prepared
+  const prepareNext: MediaCallbacks['prepareNext'] = (track, session) => {
+    if (!closed) return prepared.prepareNext(track, session)
+  }
   const { prefs, quality, watch } = createRenditionProtocol({
     s,
     lib,
     video,
+    isClosed: () => closed,
     prepared,
     warmup,
-    getReplacement: () => replacement,
+    getReplacement,
     playbackPrefs,
     playbackLevel: () => playbackLevel,
     checkPlaybackQuality,
@@ -433,7 +417,9 @@ export function createRenditions({
     }
   }
   const picker = {
-    findSources: menuOwner.findSources,
+    findSources(session: number, token: string, currentOnly: boolean) {
+      return closed ? Promise.resolve([]) : menuOwner.findSources(session, token, currentOnly)
+    },
     inspect: menuOwner.inspect,
     warmed(id: unknown, ok: unknown) {
       const warming = warmup.current
@@ -492,6 +478,8 @@ export function createRenditions({
       if (upgradeTask) checkedSession = -1
     },
     close() {
+      if (closed) return
+      closed = true
       cancel()
       prepared.cancel()
       warmup.current?.cancel()

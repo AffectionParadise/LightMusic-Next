@@ -1,9 +1,7 @@
 import { isSingleRepeat } from '../../core/queue'
 import type { Local, LxPlayback, State } from '../../shared/model'
 import { NextSource, type NextRendition } from './nextSource'
-import type { setupProtocol } from './media'
-
-type Protocol = Parameters<typeof setupProtocol>
+import type { MediaCallbacks } from './mediaCallbacks'
 
 // 预备轨的查询、音质和失败回调都归同一队列项。接管前留存快照，切歌后再发布。
 export function createPreparedRendition({
@@ -71,7 +69,7 @@ export function createPreparedRendition({
       }
     }
   }
-  const prepareNext: NonNullable<Protocol[10]> = (track, session) => {
+  const prepareNext: MediaCallbacks['prepareNext'] = (track, session) => {
     if (
       !s.nextKey ||
       session !== 'next-' + s.session ||
