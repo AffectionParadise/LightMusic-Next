@@ -35,7 +35,7 @@ import { CatalogueSongs } from './CatalogueSongs'
 import { useCatalogueToolbar } from './useCatalogueToolbar'
 import { useCatalogueSession } from './useCatalogueSession'
 import { IdFeedback } from './IdFeedback'
-import { discoverAtEnd, discoverLayout, discoverMoreAvailable } from './discoverModel'
+import { discoverAtEnd, discoverLayout, discoverMoreAvailable, discoverNotes } from './discoverModel'
 
 export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
@@ -85,7 +85,9 @@ function Station(props: StationProps) {
     }
     void load(kind, id, 1, title, 'cover', site)
   })
-  const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
+  const normalizedFilter = filter.toLowerCase()
+  const matches = (text: string) => text.toLowerCase().includes(normalizedFilter)
+  const notes = discoverNotes(result?.kind, result?.notes, matches)
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -120,10 +122,7 @@ function Station(props: StationProps) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const entityKeys=useMemo(()=>new Set(s.favorites.map(entityKey)),[s.favorites])
-  function favorite(t: Entity) {
-    return entityKeys.has(entityKey(t))
-  }
+  const entityKeys = useMemo(() => new Set(s.favorites.map(entityKey)), [s.favorites])
   function openTile(t: Entity, card: HTMLElement) {
     const station = t.source || 'NC',
       kind = t.kind + 'Id'
@@ -187,7 +186,7 @@ function Station(props: StationProps) {
     retryStatus: !!retryStatus,
     canPage,
     batches: result?.batches,
-    visible: !!(ids.length || cards.length || result?.photos?.length || result?.xm?.subjects?.length || result?.notes?.some(matches))
+    visible: !!(ids.length || cards.length || result?.photos?.length || result?.xm?.subjects?.length || notes.visible)
   })
   const { featureRank, feature, collectionGrid } = discoverLayout({
     kind: result?.kind,
@@ -217,8 +216,7 @@ function Station(props: StationProps) {
       en={en}
       more={result.more}
       categories={result.categories}
-      notes={result.notes}
-      matches={matches}
+      facts={notes.facts}
       open={(kind, id, label) => {
         const artist = artistSection(kind).startsWith('artist')
         const replace = artist || kind === 'qqLists'
@@ -370,7 +368,7 @@ function Station(props: StationProps) {
         )}
         {result && (
           <DiscoverTiles
-            s={s}
+            showPlays={!result.ended || s.prefs.showSongPlays !== false}
             send={send}
             en={en}
             source={source}
@@ -381,12 +379,12 @@ function Station(props: StationProps) {
             collectionGrid={collectionGrid}
             menu={tileMenu}
             detailCounts={detailCounts}
-            matches={matches}
+            tags={notes.tags}
             loadTag={(tag) => void load('byTag', tag, 1, tag, result.kind === 'byTag' ? 'replace' : true, result.source)}
-            favorite={favorite}
-            savedKey={(item) => savedKey(item)}
-            favoriteMark={(item) => favoriteMark(item)}
-            resourceActions={(item) => resourceActions(item)}
+            favoriteKeys={entityKeys}
+            savedKey={savedKey}
+            favoriteMark={favoriteMark}
+            resourceActions={resourceActions}
             openTile={openTile}
             showLeaders={leaders.show}
           />
@@ -401,7 +399,7 @@ function Station(props: StationProps) {
           !result.xm?.subjects?.length && !(result.kind === 'xmHome' && result.term === 'words') &&
           !result.kg?.excerpt?.length &&
           !result.kg?.collections?.length &&
-          !result.notes?.some(matches) &&
+          !notes.visible &&
           !result.photos?.length && !partialGallery &&
           (result.kind === 'saved' && saved ? saved.empty : (
             result.ended && !filter ? (

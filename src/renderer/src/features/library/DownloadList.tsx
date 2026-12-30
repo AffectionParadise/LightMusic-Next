@@ -4,10 +4,9 @@ import {
   ArrowDown, ArrowDownToLine, ArrowUp, Ban, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck,
   ListChecks, ListFilter as ActionListFilter, ListFilterPlus, Search, SkipForward
 } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useMemo, useState, type RefObject } from 'react'
 import { viewId } from '../../../../core/browseMemory'
 import { canManage, jobGroup } from '../../../../shared/downloadCenter'
-import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import type { VisitCredit } from '../../../../shared/trackCredits'
 import type { Shared } from '../../lib/appContract'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
@@ -16,7 +15,6 @@ import { Icon } from '../../ui/Controls'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { FieldClear, FilterInput } from '../../ui/Inputs'
 import { ListCheckbox } from '../../ui/ListCheckbox'
-import { listDelete, listPrimary, rowDestination } from '../../ui/listKeys'
 import { ListViewport } from '../../ui/ListViewport'
 import { PageTabs } from '../../ui/PageTabs'
 import { Choice, MenuButton } from '../../ui/Popups'
@@ -24,10 +22,10 @@ import { useBrowsePosition, listRows, useListViewport } from '../../ui/useBrowse
 import { useItemMenu } from '../../ui/useItemMenu'
 import { JobMenu, type JobAnchor } from './DownloadActions'
 import { jobAction } from './downloadJob'
-import { invertDownloads, selectDownloadGroup, toggleAllDownloads } from './downloadListInteractionModel'
+import { useDownloadSelection } from './useDownloadSelection'
 import {
-  downloadBatches, downloadOrder, downloadResults, groups, selectDownloadRange,
-  selectionLimit as limit, type Group, type Order, type SelectionMode
+  downloadBatches, downloadOrder, downloadResults, groups,
+  selectionLimit as limit, type Group, type Order
 } from './downloadListModel'
 import { useJobs } from './downloadProgress'
 import { DownloadRow } from './DownloadRow'
@@ -56,16 +54,13 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   const [scope, filter] = useState<Group>(() => choice('tab', 'downloads.group', groups, 'all'))
   useRecord('tab', 'downloads.group', scope)
   const [query, search] = useText('downloads.query')
-  const [selection, select] = useState(new Set<string>())
   const [order, sort] = useState(() => readOrder(scope))
   useRecord('sort', 'downloads.' + scope, order ? order.key + (order.desc ? '/desc' : '/asc') : '')
-  const [multi, setMulti] = useState(false)
   const [details, expand] = useState<{ id: string; keyboard: boolean }>()
   const opened = details?.id
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
   const compact = s.prefs.downloadCompact
-  const anchor = useRef('')
   const { scroll, bind: bindJobs, top, bottom } = useListViewport()
   const grip = useDownloadGrip(scroll, send)
   usePaneMotion(scroll, scope, useMotion(s.prefs).lists)
@@ -94,39 +89,17 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   // 可见范围只偏移一次，详情卡片变高时各行仍在常规布局流内。
   useBrowsePosition(scroll, visible.length ? 'downloads.' + scope + '.' + viewId(query) : '',
     listRows(visible.length, (i) => visible[i].id, compact ? 56 : 76))
-  const pending = useRef<{ index: number; id: string; source: HTMLElement } | null>(null)
-  function focusRow() {
-    const target = pending.current
-    if (!target) return
-    const lost = !target.source.isConnected && document.activeElement === document.body
-    if (visible[target.index]?.id !== target.id || (!lost && document.activeElement !== target.source)) {
-      pending.current = null
-      return
-    }
-    const row = scroll.current?.querySelector<HTMLElement>('.dl-slot[data-index="' + target.index + '"] .job')
-    if (row) {
-      pending.current = null
-      row.focus({ preventScroll: true })
-      row.scrollIntoView({ block: 'nearest' })
-    }
-  }
-  useLayoutEffect(focusRow)
+  const {
+    selection, selected, removeSelected, multi, all, toggleMulti, clearSelection, clearPicked,
+    chooseAll, chooseGroup, pick, onKeyDown
+  } = useDownloadSelection({
+    jobs, view, send, scroll, searchInput, closeMenu: () => showMenu(null),
+    cancelDrag: grip.cancelDrag, scrollTo: (index) => rows.scrollToIndex(index, { align: 'auto' })
+  })
   const virtualItems = rows.getVirtualItems()
   const lastItem = virtualItems.at(-1)
-  const selected = useMemo(() => jobs.filter((j) => selection.has(j.id)), [jobs, selection])
-  const removeSelected = useMemo(() => jobAction(selected, 'remove', send), [selected, send])
   const target = menu ? visible.find((j) => j.id === menu.id && !collapsed(j)) : undefined
   const inSelection = !!target && selection.has(target.id)
-  const all = jobs.length > 0 && selected.length === jobs.length
-  const clearSelection = () => {
-    if (document.activeElement?.closest('.dl-batch')) {
-      scroll.current?.querySelector<HTMLInputElement>('.dl-labels input')?.focus({ preventScroll: true })
-    }
-    showMenu(null)
-    select(new Set())
-    setMulti(false)
-    anchor.current = ''
-  }
   const reset = () => {
     clearSelection()
     if (scroll.current) scroll.current.scrollTop = 0
@@ -135,18 +108,6 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
     sort(readOrder(next))
     filter(next)
     reset()
-  }
-  const chooseAll = () => {
-    const next = toggleAllDownloads(jobs, selection)
-    if (!next) return
-    anchor.current = ''
-    select(next)
-  }
-  const pick = (index: number, shift: boolean, mode: SelectionMode) => {
-    const next = selectDownloadRange(view, index, shift ? anchor.current : '', selected, mode)
-    if (!next) return
-    anchor.current = next.anchor
-    select(next.ids)
   }
   const actions = [
     ['pause', cn('暂停所选', 'Pause selected'), <Icon name="pauseSelection" />],
@@ -189,77 +150,16 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
   return (
     <section
       className="download-center"
-      data-multi={multi || !!selected.length}
+      data-multi={multi}
       data-compact={compact}
-      onKeyDown={(e) => {
-        const target = e.target as HTMLElement
-        if (!e.currentTarget.contains(target) || blockedShortcut(e.nativeEvent)) return
-        if (e.key === 'Escape' && grip.cancelDrag()) {
-          e.preventDefault()
-          e.stopPropagation()
-          return
-        }
-        if (e.key === 'Escape' && (selected.length || multi)) {
-          e.preventDefault()
-          e.stopPropagation()
-          clearSelection()
-          return
-        }
-        if (editingShortcut(e.nativeEvent) && !target.matches('input[data-multi]')) return
-        const key = e.key.toLowerCase()
-        if (listPrimary(e.nativeEvent) && ['a', 'i', 'f'].includes(key)) {
-          e.preventDefault()
-          e.stopPropagation()
-          if (key === 'f') {
-            searchInput.current?.focus()
-            searchInput.current?.select()
-          } else if (key === 'a') {
-            if (!all) chooseAll()
-          } else if (!e.repeat && jobs.length - selected.length <= limit) {
-            const next = invertDownloads(jobs, selection)
-            if (next) select(next)
-          }
-          return
-        }
-        if (listDelete(e.nativeEvent)) {
-          if (removeSelected.count && target.matches('.job, input[data-multi], .dl-group button, .dl-batch button')) {
-            e.preventDefault()
-            e.stopPropagation()
-            removeSelected.run()
-          }
-          return
-        }
-        if (!target.matches('.job,.job input[data-multi]') || e.ctrlKey || e.altKey || e.metaKey) return
-        const index = pending.current?.source === target
-          ? pending.current.index
-          : Number(target.closest<HTMLElement>('.dl-slot')?.dataset.index)
-        let to = rowDestination(e.key, index, visible.length)
-        if (to === undefined) return
-        e.preventDefault()
-        e.stopPropagation()
-        const direction = e.key === 'ArrowUp' || e.key === 'End' ? -1 : 1
-        while (visible[to] && collapsed(visible[to])) to += direction
-        if (!visible[to]) return
-        if (e.shiftKey) {
-          if (!anchor.current || !selected.length) anchor.current = visible[index].id
-          pick(to, true, 'replace')
-        } else anchor.current = visible[to].id
-        pending.current = { index: to, id: visible[to].id, source: target }
-        rows.scrollToIndex(to, { align: 'auto' })
-        focusRow()
-      }}
+      onKeyDown={onKeyDown}
     >
       <DownloadSummary
         s={s}
         en={en}
         send={send}
-        multi={multi || !!selected.length}
-        toggle={() => {
-          if (multi || selected.length) {
-            clearSelection()
-            setMulti(false)
-          } else setMulti(true)
-        }}
+        multi={multi}
+        toggle={toggleMulti}
       />
       <Reveal>
         {scheduled.length > 0 && (
@@ -359,10 +259,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
           checked={inSelection}
           toggle={
             inSelection
-              ? () => {
-                  select(new Set())
-                  anchor.current = ''
-                }
+              ? clearPicked
               : selected.length < limit
                 ? () => pick(visible.indexOf(target), false, 'check')
                 : undefined
@@ -453,10 +350,7 @@ export function DownloadList({ open, s, en, send, searchInput, navigate }: Props
                 fold(next)
               }
               function selectGroup(header: HTMLElement) {
-                const next = selectDownloadGroup(members)
-                if (!next) return
-                anchor.current = isFolded ? '' : j.id
-                select(next)
+                if (!chooseGroup(members, isFolded ? '' : j.id)) return
                 // 折叠分组的键盘目标保留在标题。
                 header.closest('.dl-slot')?.querySelector<HTMLElement>('.job')?.focus({ preventScroll: true })
               }

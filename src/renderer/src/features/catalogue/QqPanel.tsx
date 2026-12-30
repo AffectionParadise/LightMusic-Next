@@ -9,12 +9,11 @@ type Props = {
   items: Entity[]
   more?: boolean
   categories?: string[]
-  notes?: string[]
-  matches: (value: string) => boolean
+  facts?: readonly string[]
   open: (kind: string, term: string, label: string) => void
 }
 
-export function QqPanel({ kind, term, en, items, categories, notes, open, matches, more }: Props) {
+export function QqPanel({ kind, term, en, items, categories, facts, open, more }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const action = (kind: string, key: string, label: string) => (
     <button type="button" className="pill" key={kind + key} onClick={() => open(kind, key, label)}>
@@ -44,11 +43,10 @@ export function QqPanel({ kind, term, en, items, categories, notes, open, matche
     tags: cn('歌曲标签', 'Tags'),
     annotations: cn('有助唱标注', 'Singing annotations available')
   }
-  if (kind === 'qqMomentsId' || kind === 'qqCreditsId') {
-    const lines = notes?.filter(matches)
-    return lines?.length ? (
+  if (facts) {
+    return facts.length ? (
       <dl className="qq-facts">
-        {lines.map((line, i) => {
+        {facts.map((line, i) => {
           const offset = line.indexOf('\t')
           const name = line.slice(0, offset)
           return (

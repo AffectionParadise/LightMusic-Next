@@ -375,7 +375,10 @@ try {
   const searchTab = w.locator('aside .nav').filter({ hasText: '搜索' })
   await searchTab.click()
   await w.locator('.resource-song').nth(5).waitFor()
-  await w.getByLabel('搜索类型', { exact: true }).selectOption('music')
+  // 专辑详情隐藏搜索表单。先退出详情，再从编号页返回关键词搜索。
+  await w.locator('.search-page .result-back:visible').first().click()
+  await w.locator('.lookup-tabs .lookup-return').click()
+  await w.locator('.lookup-tabs button[data-kind="music"][aria-pressed=true]').waitFor()
   const picker = w.locator('.search-page .source-picker select')
   const nextSource = (await picker.inputValue()) === 'KG' ? 'NC' : 'KG'
   await go('本地音乐')

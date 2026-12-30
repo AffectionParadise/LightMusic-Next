@@ -17,20 +17,20 @@ import { DownloadAll } from '../tracks/DownloadAll'
 import { externalTile, type Result } from './catalogueResult'
 
 type DiscoverTilesProps = {
-  s: Shared['s']
+  showPlays: boolean
   send: Shared['send']
   en: boolean
   source: string
-  result: Result
+  result: Pick<Result, 'kind' | 'ended'>
   cards: readonly Entity[]
   feature: boolean
   featureRank: boolean
   collectionGrid: boolean
   menu: ReturnType<typeof useItemMenu>
   detailCounts: { current: Map<string, number> }
-  matches: (text: string) => boolean
+  tags: readonly string[]
   loadTag: (tag: string) => void
-  favorite: (item: Entity) => boolean
+  favoriteKeys: ReadonlySet<string>
   savedKey: (item: Entity) => string | undefined
   favoriteMark: (item: Entity) => ReactNode
   resourceActions: (item: Entity) => ReactNode
@@ -40,7 +40,7 @@ type DiscoverTilesProps = {
 
 /** 渲染目录卡片和卡片操作，页面入口只负责请求状态和面板编排。 */
 export function DiscoverTiles({
-  s,
+  showPlays,
   send,
   en,
   source,
@@ -51,9 +51,9 @@ export function DiscoverTiles({
   collectionGrid,
   menu,
   detailCounts,
-  matches,
+  tags,
   loadTag,
-  favorite,
+  favoriteKeys,
   savedKey,
   favoriteMark,
   resourceActions,
@@ -63,11 +63,14 @@ export function DiscoverTiles({
   const cn = (a: string, b: string) => (en ? b : a)
   return (
     <div className={'tiles' + (collectionGrid ? ' collection-grid' : '') + (feature ? ' featured-grid' : '')}>
-      {result.kind !== 'qqCreditsId' && result.kind !== 'qqMomentsId' && result.notes?.filter(matches).map((tag) => (
+      {tags.map((tag) => (
         <button className="pill" key={tag} onClick={() => loadTag(tag)}>{tag}</button>
       ))}
       {cards.map((t, index) => {
         const key = entityKey(t)
+        const favorite = favoriteKeys.has(key)
+        const favoriteTitle = favorite ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')
+        const toggleFavorite = () => send({ type: 'favorite', key })
         const hero = feature && index < 3
         // 聚合榜单同一行可含不同音源。
         const top = hero && t.kind === 'rank' && supports(t.source || 'NC', 'rankId')
@@ -124,8 +127,7 @@ export function DiscoverTiles({
                 play={playAll}
                 title={<>{favoriteMark(t)}{t.name}</>}
                 subtitle={subtitle}
-                plays={!result.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false
-                  ? detailCounts.current.get(key) ?? t.plays : undefined}
+                plays={showPlays ? detailCounts.current.get(key) ?? t.plays : undefined}
                 hint={
                   t.userStats || t.trackCount != null || t.description || t.published
                     ? [
@@ -178,9 +180,9 @@ export function DiscoverTiles({
                     {external ? cn('打开来源网页', 'Open source page') : cn('查看详情', 'View details')}
                   </Choice>
                   <hr />
-                  <Choice icon={favorite(t) ? 'selectionUnlike' : 'favorite'}
-                    click={() => send({ type: 'favorite', key })}>
-                    {favorite(t) ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
+                  <Choice icon={favorite ? 'selectionUnlike' : 'favorite'}
+                    click={toggleFavorite}>
+                    {favoriteTitle}
                   </Choice>
                 </>
               ))}
@@ -189,11 +191,11 @@ export function DiscoverTiles({
                 <Icon name="entityActions" />
               </button>
               <Btn
-                pressed={favorite(t)}
-                title={favorite(t) ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
-                click={() => send({ type: 'favorite', key })}
+                pressed={favorite}
+                title={favoriteTitle}
+                click={toggleFavorite}
               >
-                <Icon name={favorite(t) ? 'favorited' : 'favorite'} />
+                <Icon name={favorite ? 'favorited' : 'favorite'} />
               </Btn>
             </div>
           </Fragment>

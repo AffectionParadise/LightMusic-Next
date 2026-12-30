@@ -1,5 +1,6 @@
 import type { Job } from '../../../../shared/model'
-import { selectionLimit } from './downloadListModel'
+import { rowDestination } from '../../ui/listKeys'
+import { selectionLimit, type downloadBatches } from './downloadListModel'
 
 /** 全选和取消全选共用当前可见任务，避免组件入口各自解释选中状态。 */
 export function toggleAllDownloads(
@@ -27,4 +28,29 @@ export function invertDownloads(
 export function selectDownloadGroup(members: readonly Job[], limit = selectionLimit) {
   if (members.length > limit) return
   return new Set(members.map((job) => job.id))
+}
+
+type DownloadView = Pick<ReturnType<typeof downloadBatches>, 'visible' | 'collapsed'>
+type Destination = { index: number; id: string }
+
+// 滚动前后的同一索引可能已属于另一条任务，折叠标题也不能接收任务焦点。
+export function validDownloadFocus(view: DownloadView, target: Destination) {
+  const job = view.visible[target.index]
+  return job?.id === target.id && !view.collapsed(job)
+}
+
+export function downloadDestination(
+  view: DownloadView,
+  key: string,
+  index: number,
+  pending?: Destination
+) {
+  const { visible, collapsed } = view
+  const from = pending && validDownloadFocus(view, pending) ? pending.index : index
+  if (!visible[from] || collapsed(visible[from])) return
+  let to = rowDestination(key, from, visible.length)
+  if (to === undefined) return
+  const direction = key === 'ArrowUp' || key === 'End' ? -1 : 1
+  while (visible[to] && collapsed(visible[to])) to += direction
+  if (visible[to]) return { from, to }
 }

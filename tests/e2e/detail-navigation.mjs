@@ -472,11 +472,25 @@ try {
     const { x, y, width, height } = el.getBoundingClientRect()
     return [x, y, width, height]
   })
+  // 在触发导航前监听实际飞入节点，避免跨进程等待卡片期间动画已经自然结束。
+  // 只暂停当前资源的真实动画，滚动取消、错误目标和未启动仍由下方断言报告。
+  const observeFlight = key => w.evaluate(key => {
+    const observer = new MutationObserver(() => {
+      const animation = document.getAnimations().find(a =>
+        a.id === 'entity-cover' && a.effect.target.dataset.coverFlight === key
+      )
+      if (!animation) return
+      observer.disconnect()
+      animation.pause()
+    })
+    observer.observe(document.body, { childList: true })
+  }, key)
   const flight = async (key, from, selector) => {
     const result = await w.evaluate(async ({ key, from, selector }) => {
       const animation = document.getAnimations().find(a => a.id === 'entity-cover')
       const dest = document.querySelector(selector)
-      if (!animation || !dest) return 'missing flight or destination'
+      if (!dest) return 'missing destination'
+      if (!animation) return 'missing flight'
       const visual = animation.effect.target
       const rect = el => {
         const { x, y, width, height } = el.getBoundingClientRect()
@@ -508,11 +522,13 @@ try {
     await img.evaluate(el => el.decode())
     const key = await img.getAttribute('data-entity-key')
     const start = await box(img)
+    await observeFlight(key)
     await row.locator('button').first().press('Enter')
     await card.waitFor()
     await flight(key, start, '.playlist-cover')
     await ready()
     const end = await box(card.locator('.playlist-cover'))
+    await observeFlight(key)
     await back()
     await flight(key, end, '.tile img[data-entity-key="' + key + '"]')
   }

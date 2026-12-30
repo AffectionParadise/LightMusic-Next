@@ -1,7 +1,14 @@
 import { isRecommendation } from '../../../../shared/recommendations'
 import type { Entity } from '../../../../shared/model'
 
-const collectionKinds = ['playlist', 'album', 'radio'] as const
+const collectionKinds = new Set<string>(['playlist', 'album', 'radio'])
+
+// QQ 制作名单与时刻评论是资料行。筛选后即使没有匹配也不能回退成普通标签。
+export function discoverNotes(kind: string | undefined, notes: readonly string[] | undefined, matches: (text: string) => boolean) {
+  const lines = notes?.filter(matches) ?? []
+  const facts = kind === 'qqMomentsId' || kind === 'qqCreditsId'
+  return { tags: facts ? [] : lines, facts: facts ? lines : undefined, visible: lines.length > 0 }
+}
 
 export type DiscoverLayoutInput = {
   kind?: string
@@ -17,10 +24,10 @@ export function discoverLayout(input: DiscoverLayoutInput) {
   const featureRank = input.kind === 'rank' ||
     (input.source === 'KG' && input.kind === 'kgChartsId' && input.term === 'recommended')
   const collectionFeed = isRecommendation(input.kind ?? '') && input.cards.length > 0 &&
-    input.cards.slice(0, 6).every((item) => collectionKinds.includes(item.kind as typeof collectionKinds[number]))
+    input.cards.slice(0, 6).every((item) => collectionKinds.has(item.kind))
   const feature = !input.filter && input.cards.length >= (featureRank ? 3 : 6) && (featureRank || collectionFeed)
   // 筛选移除前三个推荐项后普通行仍对齐。
-  const collectionGrid = feature || collectionFeed || (!!input.ended && collectionKinds.includes(input.kind as typeof collectionKinds[number]))
+  const collectionGrid = feature || collectionFeed || (!!input.ended && collectionKinds.has(input.kind ?? ''))
   return { featureRank, collectionFeed, feature, collectionGrid }
 }
 
