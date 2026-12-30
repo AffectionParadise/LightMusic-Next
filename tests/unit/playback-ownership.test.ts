@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest'
+import { ask } from '../../src/main/decision'
+import { deferred } from '../helpers/deferred'
 import type { BrowserWindow } from 'electron'
 import { empty, type Local } from '../../src/shared/model'
 import { QueueEdits } from '../../src/core/queueEdits'
@@ -9,7 +11,7 @@ vi.mock('../../src/main/playback/playbackStream', () => ({}))
 vi.mock('../../src/main/library/library', () => ({ publicInfo: (t: Local) => t }))
 vi.mock('../../src/main/work', () => ({}))
 vi.mock('../../src/main/preferences/readingCommands', () => ({}))
-vi.mock('../../src/main/decision', () => ({}))
+vi.mock('../../src/main/decision', () => ({ ask: vi.fn() }))
 type PlayerCallbacks = {
   finish: (failed: boolean) => void
   clock: (position: number, duration: number, running: boolean) => void
@@ -32,7 +34,7 @@ vi.mock('../../src/main/playback/mePlayer', () => ({
 vi.mock('../../src/services/online', () => ({}))
 vi.mock('../../src/services/media/hls', () => ({ releaseStreams: vi.fn() }))
 
-function setup() {
+function setup(plan = {}, command = vi.fn()) {
   const s = empty()
   const a = { id: 'a', title: '甲', duration: 40 } as Local
   const b = { ...a, id: 'b', title: '乙' }
@@ -59,7 +61,7 @@ function setup() {
     lib: { s, data, historyBook: { begin, finish: vi.fn() }, readings: { get: vi.fn() } },
     tools: {
       sleep: {
-        plan: {},
+        plan, command,
         end: vi.fn(),
         select: (_key: string, play: boolean) => play,
         boundary: () => false
@@ -72,6 +74,7 @@ function setup() {
     queueEdits: new QueueEdits(),
     sharedOutput: () => true,
     mainWindow: () => win,
+    bring: vi.fn(),
     isExiting: () => false,
     refresh: vi.fn(),
     broadcast: vi.fn()
@@ -242,4 +245,81 @@ it('站点播放器只接受当前实例时钟，关闭后不能写回历史或�
   expect(advance).toHaveBeenCalledOnce()
   expect(fail).not.toHaveBeenCalled()
   expect(provider.active).toBe(false)
+})
+
+it.each(['close', 'replace', 'queue', 'denied', 'accepted'])('直播确认返回前复核选择与定时计划 %s', async action => {
+  const command = vi.fn().mockReturnValue(action === 'denied' ? '定时已变更' : '')
+  const { s, data, playback, win } = setup({ remainingTracks: 2, sleepId: 3 }, command)
+  data.b.source = 'XM'
+  data.b.resourceId = 'fm_42'
+  const answer = deferred<'confirm'>()
+  vi.mocked(ask).mockReturnValueOnce(answer.promise)
+  const pending = playback.handle({ type: 'select', id: 'last' }, win)
+  if (action === 'close') playback.close()
+  if (action === 'replace') data.b = { ...data.b }
+  if (action === 'queue') s.queue = [s.queue[0]]
+  answer.resolve('confirm')
+  await pending
+  if (action === 'accepted') {
+    expect(command).toHaveBeenCalledWith(expect.objectContaining({ action: 'sleep', value: 30 }))
+    expect(s.current).toBe('last')
+  } else {
+    expect(command).toHaveBeenCalledTimes(action === 'denied' ? 1 : 0)
+    expect(s.current).toBe('first')
+    expect(s.session).toBe(5)
+  }
+})
+
+it('在停止淡出途中手动切歌时释放旧端点，原计时器也不能停止新曲目', async () => {
+  vi.useFakeTimers()
+  try {
+    const { s, data, playback, sink, win } = setup()
+    data.a.path = 'a.mp3'
+    data.b.path = 'b.mp3'
+    s.prefs.output = 'exclusive'
+    s.prefs.fadeStop = true
+    s.prefs.stopFadeMs = 300
+    s.outputInfo = 'WASAPI · 48000 Hz · S16LE'
+    s.startedSession = s.session
+    const pending = playback.handle({ type: 'stop' }, win)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(s.stopping).toBe(true)
+    await playback.handle({ type: 'next' }, win)
+    await vi.advanceTimersByTimeAsync(300)
+    await pending
+    expect(s.current).toBe('last')
+    expect(s.stopping).toBe(false)
+    expect(sink.holdExclusive).not.toHaveBeenCalled()
+    expect(sink.stop).toHaveBeenCalledOnce()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each(['close', 'restart'])('已取消的停止淡出不会清空当前播放队列项 %s', async action => {
+  vi.useFakeTimers()
+  try {
+    const { s, playback, win } = setup()
+    s.prefs.fadeStop = true
+    s.prefs.stopFadeMs = 300
+    const pending = playback.handle({ type: 'stop' }, win)
+    await vi.advanceTimersByTimeAsync(200)
+    if (action === 'close') playback.close()
+    else {
+      s.stopping = false
+      playback.interrupt()
+    }
+    const next = action === 'restart' ? playback.handle({ type: 'stop' }, win) : undefined
+    await vi.advanceTimersByTimeAsync(120)
+    await pending
+    expect(s.current).toBe('first')
+    if (next) {
+      expect(s.stopping).toBe(true)
+      await vi.advanceTimersByTimeAsync(200)
+      await next
+      expect(s.current).toBe('')
+    }
+  } finally {
+    vi.useRealTimers()
+  }
 })

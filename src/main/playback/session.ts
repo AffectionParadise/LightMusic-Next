@@ -5,7 +5,7 @@ import { createVideoProbe } from './videoProbe'
 import { createRenditions } from './renditions'
 import { dashTier } from '../../shared/bili'
 import { privateMode } from '../../shared/playHistory'
-import { ask } from '../decision'
+import { createSessionTransport } from './sessionTransport'
 import { isXmLive } from '../../shared/ximalaya'
 import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
@@ -106,7 +106,17 @@ export function createPlaybackSession({
     reopen
   })
   const { checkPlaybackQuality, clearPlaybackSource, switchSource, recoverAudio } = source
+  const transport = createSessionTransport({
+    lib, sleep: tools.sleep, refresh, bring,
+    unavailable: () => closed || isExiting(),
+    external: () => provider.active,
+    beforeSeek: () => source.beforeSeek(),
+    interrupt: () => source.interrupt(),
+    clearTrack: () => select('')
+  })
+  const { allowLive, seekInSession } = transport
   function reopen() {
+    transport.cancel()
     s.transitionFrom = undefined
     styleDirector.reopen(++s.session)
     songLyrics.reopen(lib.data[active(s)?.id ?? ''])
@@ -132,6 +142,8 @@ export function createPlaybackSession({
       !s.stopping && !s.error && !s.mePlayback && !s.deviceMissing && !s.outputFallback &&
       s.prefs.output === 'exclusive' && s.outputInfo && s.startedSession === s.session &&
       s.pcmSession === undefined && localAudio(lib.data[active(s)?.id ?? ''])
+    // 先按切换前的淡出状态判断能否复用独占端点，取消等待时会清除停止标记。
+    transport.cancel()
     if (key !== s.current) lib.historyBook.finish('changed')
     order.loading(key)
     if (provider.active) provider.close()
@@ -198,33 +210,6 @@ export function createPlaybackSession({
     }
     songLyrics.loadSongLyrics(t)
   }
-  async function allowLive(id: string) {
-    const plan = tools.sleep.plan
-    if (!plan.remainingTracks || plan.waitingKey || !isXmLive(lib.data[id])) return true
-    const { session } = s
-    const en = s.prefs.language === 'en'
-    bring()
-    const answer = await ask({
-      kind: 'warning',
-      title: en ? 'Live streams do not count as tracks' : '直播不计曲数',
-      description: en
-        ? 'Use a 30-minute timer or cancel the timer to play this stream.'
-        : '可改为 30 分钟倒计时，或取消定时再播放直播。',
-      confirm: en ? 'Use 30 minutes' : '改用 30 分钟',
-      alternate: en ? 'Cancel timer and play' : '取消定时并播放'
-    })
-    if (session !== s.session || plan !== tools.sleep.plan || !['confirm', 'alternate'].includes(answer))
-      return false
-    tools.sleep.command({
-      type: 'playbackTools',
-      session,
-      action: 'sleep',
-      value: answer === 'confirm' ? 30 : 0,
-      sleep: { id: plan.sleepId, quitAfter: plan.quitAfter, fadeSeconds: plan.fadeSeconds }
-    })
-    refresh()
-    return true
-  }
   async function move(step = 1, auto = false, prepared = false, position = 0) {
     if (auto) lib.historyBook.finish('ended')
     cancelSkip()
@@ -253,7 +238,7 @@ export function createPlaybackSession({
         refresh()
         return
       }
-      if (!(await allowLive(target.id)) || !s.queue.includes(target)) return
+      if (!(await allowLive(target.id, () => s.queue.includes(target))) || !s.queue.includes(target)) return
     }
     if (target && s.tracks[target.id]?.video && key !== s.current) {
       return advanceVideo(key, auto)
@@ -277,6 +262,7 @@ export function createPlaybackSession({
     refresh()
   }
   function toggle() {
+    transport.cancel()
     tools.sleep.dismiss()
     s.stopping = false
     abortProbe()
@@ -298,19 +284,6 @@ export function createPlaybackSession({
     if (!s.playing) source.pause()
     if (s.playing) checkPlaybackQuality()
     refresh()
-  }
-  function seekInSession(main: BrowserWindow, session: number, time: number) {
-    if (session !== s.session || !Number.isFinite(time) || !(s.duration > 0)) return
-    source.beforeSeek()
-    if (s.stopping) {
-      s.stopping = false
-      refresh()
-    }
-    lib.listening.resetClock()
-    s.time = Math.min(s.duration, Math.max(0, time))
-    if (!provider.active) main.webContents.send('seek', { time: s.time, session })
-    if (tools.sleep.plan.timer) refresh()
-    return true
   }
   function recordListening(position: number, running = true) {
     if (!running || !s.playing || s.stopping || s.error || !s.prefs.historyLimit) lib.listening.resetClock()
@@ -356,20 +329,8 @@ export function createPlaybackSession({
         return (await move()) || ''
       case 'switchSource':
         return switchSource(c)
-      case 'stop': {
-        if (!active(s) || active(s)?.video || s.stopping) return ''
-        const token = s.session
-        if (s.prefs.fadeStop && s.playing) {
-          s.stopping = true
-          source.interrupt()
-          refresh()
-          await new Promise((resolve) => setTimeout(resolve, s.prefs.stopFadeMs + 20))
-          if (token !== s.session || !s.stopping || isExiting()) return ''
-        }
-        lib.historyBook.finish('stopped')
-        select('')
-        break
-      }
+      case 'stop':
+        return transport.stop()
       case 'toggle':
         toggle()
         return ''
@@ -380,7 +341,7 @@ export function createPlaybackSession({
           if (
             tools.sleep.plan.remainingTracks &&
             isXmLive(lib.data[item.id]) &&
-            (!(await allowLive(item.id)) || !s.queue.includes(item))
+            (!(await allowLive(item.id, () => s.queue.includes(item))) || !s.queue.includes(item))
           )
             return ''
           if (s.tracks[item.id]?.video) {
@@ -410,26 +371,8 @@ export function createPlaybackSession({
         songLyrics.pin()
         refresh()
         return 'ok'
-      case 'seek': {
-        // 正常播放时解码器 seeked 事件会立即更新所有读取方。额外发送完整状态会重建两棵歌词树，
-        // 并可能早于解码器确认新位置。暂停窗口及外部播放器仍需状态快照。
-        const clockOnly =
-          s.playing &&
-          s.startedSession === s.session &&
-          !s.stopping &&
-          !s.deferred &&
-          !s.error &&
-          !s.handoff &&
-          !provider.active &&
-          !active(s)?.video &&
-          !tools.sleep.plan.timer &&
-          s.prefs.output === 'browser' &&
-          s.prefs.transition === 'normal'
-        if (!seekInSession(main, c.session, c.time)) return ''
-        if (!clockOnly) break
-        lib.later('refresh')
-        return ''
-      }
+      case 'seek':
+        return transport.seek(main, c.session, c.time)
       default:
         return '操作不可用'
     }
@@ -469,6 +412,7 @@ export function createPlaybackSession({
     rememberMusic,
     discardVideo,
     interrupt() {
+      transport.cancel()
       cancelSkip()
       source.interrupt()
     },
@@ -494,6 +438,7 @@ export function createPlaybackSession({
     },
     close() {
       closed = true
+      transport.cancel()
       provider.close()
       cancelSkip()
       abortProbe()

@@ -254,7 +254,7 @@ export function createCommandRouter({
         const pos = c.index || 0,
           target = ids[pos] || ids[0],
           video = lib.data[target]?.video
-        if (tools.sleep.plan.remainingTracks && isXmLive(lib.data[target]) && !(await allowLive(target)))
+        if (tools.sleep.plan.remainingTracks && isXmLive(lib.data[target]) && !(await allowLive(target, () => !intent.stale())))
           return ''
         if (intent.stale()) return ''
         if (video) {
