@@ -1,9 +1,15 @@
 import { combineTagged } from '../../catalogue/tagResults'
 import { dbPage } from './search'
 import { tiles, type Context, type Results } from '../../catalogue/catalogue'
-import { body } from '../../providers'
+import { body } from '../../media/remote'
+import { filmPictures } from './pictures'
+import { filmography } from './filmography'
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
+  if (kind === 'artistId') return filmography(term, page, signal)
+  if (kind === 'artistPhotosId') return filmPictures(term, page, 'artist', signal)
+  if (kind === 'radioId' || kind === 'radioPostersId')
+    return filmPictures(term, page, kind === 'radioPostersId', signal)
   const q = encodeURIComponent(term)
   const { load } = await import('cheerio')
   if (kind === 'hotRadio') {

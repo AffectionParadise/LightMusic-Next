@@ -55,6 +55,7 @@ export interface SourceAdapter {
   artistVideo?(row: Record<string, unknown>, artist: string): Local[]
   linkedVideo?(video: Local, purpose: Purpose, signal: AbortSignal): Promise<Local>
   hints?(kind: 'trends' | 'suggest', term: string, signal: AbortSignal): Promise<string[]>
+  userProfile?(id: string, signal: AbortSignal): Promise<import('../../shared/playlist').PlaylistInfo>
   playlistInfo?(id: string, signal: AbortSignal): Promise<import('../../shared/playlist').PlaylistInfo> | undefined
   albumFields?(
     term: string,

@@ -6,6 +6,7 @@ import { userLink, validUserId } from '../../../shared/user'
 import { asRows, get, picture, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { readKey } from '../../integrations/accountReads'
 import { body, json, obj } from '../../media/remote'
+import { userProfile } from '../../catalogue/userProfile'
 import { videoRows } from './search'
 
 function checkedData(reply: Row) {
@@ -80,6 +81,18 @@ export async function hkAuthor(id: string, signal: AbortSignal, forList = false)
       pending.delete(key)
       current.abort.abort()
     }
+  })
+}
+
+export async function hkProfile(id: string, signal: AbortSignal) {
+  const { author: t } = await hkAuthor(id, signal)
+  return userProfile('HK', id, {
+    id,
+    name: t.name,
+    image: t.avatar,
+    text: t.wishes,
+    fans: t.fansCnt,
+    works: t.videoCnt
   })
 }
 

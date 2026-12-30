@@ -1,6 +1,7 @@
 import { recommendationParam } from '../../../shared/recommendations'
 import { type Context, type Results } from '../../catalogue/catalogue'
-import { body, forumSongs } from '../../providers'
+import { body } from '../../media/remote'
+import { forumListings } from '../../catalogue/forumCatalogue'
 
 export async function browse({ source, kind, term, page, signal }: Context): Promise<Results> {
   const param = recommendationParam(source, kind, term)
@@ -8,6 +9,6 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
   if (period && page > 1) return { items: [], songs: [], more: false }
   const url = 'https://www.hifiti.net/' + (kind === 'new' ? 'music' : 'top/week/download') + '?page=' + page
 
-  const songs = await forumSongs(source, await body(url, signal))
+  const songs = forumListings(source, await body(url, signal))
   return { items: [], songs, more: !period && songs.length > 0 }
 }

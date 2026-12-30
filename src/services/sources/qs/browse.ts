@@ -7,7 +7,7 @@ import { sodaSearchUrl } from '../../search/searchApi'
 import { sodaCover } from '../../catalogue/sodaCover'
 import { sodaArtist } from '../../catalogue/sodaArtist'
 import { asRows, get, tiles, tracks, metadata, resultCount, type Context, type Results, type Row } from '../../catalogue/catalogue'
-import { body, obj, remoteTrack, rowsOf } from '../../providers'
+import { body, obj, remoteTrack, rowsOf } from '../../media/remote'
 import { credits, json } from '../../media/remote'
 import type { Entity } from '../../../shared/model'
 

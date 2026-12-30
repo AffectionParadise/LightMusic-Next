@@ -14,7 +14,7 @@ import { presetTags, recommendationParam } from '../../../shared/recommendations
 import { ncFeed } from './feeds'
 import { type SubPage } from '../../../shared/profiles'
 import { z } from 'zod'
-import { field, rowsOf, obj, clean } from '../../providers'
+import { field, rowsOf, obj, clean } from '../../media/remote'
 import { decode, enrich, playlistTracks } from './search'
 import type { Entity } from '../../../shared/model'
 import { type BrowseKind as Kind, cataloguePageSize } from '../../../shared/catalogue'

@@ -3,10 +3,11 @@ import { recommendationParam } from '../../../shared/recommendations'
 import { get, tiles, type Context, type Results } from '../../catalogue/catalogue'
 import { publicFeed, publicTop, videoPage } from './search'
 import { userInput } from '../../../shared/user'
-import { userInfo } from '../../catalogue/userInfo'
+import { hkProfile, hkVideos } from './author'
 import { obj } from '../../media/remote'
 
 export async function browse({ source, kind, term, page, signal }: Context): Promise<Results> {
+  if (kind === 'userId') return hkVideos(term, page, signal)
   const q = encodeURIComponent(term)
   const param = recommendationParam(source, kind, term)
   if (kind === 'mvTop') {
@@ -19,7 +20,7 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
       : undefined
     if (direct?.source === 'HK') {
       if (page !== 1) return { items: [], songs: [], more: false }
-      const { item } = await userInfo('HK', direct.id, signal)
+      const { item } = await hkProfile(direct.id, signal)
       return { items: [item], songs: [], more: false }
     }
     const data = obj(

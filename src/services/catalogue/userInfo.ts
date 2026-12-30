@@ -2,21 +2,12 @@ import { load } from 'cheerio'
 import { userLink, validUserId } from '../../shared/user'
 import type { PlaylistInfo } from '../../shared/playlist'
 import type { Entity } from '../../shared/model'
-import { collectionInfo, type CollectionFields } from './collectionInfo'
+import { userProfile, type UserFields } from './userProfile'
 import { forumAuthorCard } from './forum'
-import { get, resultCount } from './catalogue'
+import { get } from './catalogue'
 import { body, clean, field, obj } from '../media/remote'
-import { hkAuthor } from '../sources/hk/author'
+import { requireSource } from '../sources/registry'
 import { ncWeapi } from '../integrations/neteaseApi'
-
-type Details = CollectionFields & {
-  level?: unknown
-  fans?: unknown
-  following?: unknown
-  works?: unknown
-  playlists?: unknown
-  radios?: unknown
-}
 
 export async function userInfo(
   source: string,
@@ -25,18 +16,9 @@ export async function userInfo(
   previous?: Entity
 ): Promise<PlaylistInfo> {
   if (!validUserId(source, id)) throw Error('id')
-  function profile(d: Details) {
-    const r = collectionInfo(source, id, d, 'user')
-    r.item.userStats = {
-      following: resultCount(d.following),
-      works: resultCount(d.works),
-      fans: resultCount(d.fans)
-    }
-    r.level = resultCount(d.level)
-    r.playlists = resultCount(d.playlists)
-    r.radios = resultCount(d.radios)
-    return r
-  }
+  const resolve = requireSource(source).userProfile
+  if (resolve) return resolve(id, signal)
+  const profile = (details: UserFields) => userProfile(source, id, details)
   if (source === 'QQ') {
     // 自建歌单会附带经编号核验的公开资料。单独刷新只复用同一用户的卡片。
     if (previous?.kind !== 'user' || previous.source !== source || previous.id !== id)
@@ -94,17 +76,6 @@ export async function userInfo(
       fans: t.fansCount,
       works: t.tracksCount,
       radios: t.albumsCount
-    })
-  }
-  if (source === 'HK') {
-    const { author: t } = await hkAuthor(id, signal)
-    return profile({
-      id,
-      name: t.name,
-      image: t.avatar,
-      text: t.wishes,
-      fans: t.fansCnt,
-      works: t.videoCnt
     })
   }
   const url =

@@ -9,7 +9,7 @@ import {
   type Context,
   type Results
 } from '../../catalogue/catalogue'
-import { clean, obj, remoteTrack } from '../../providers'
+import { clean, obj, remoteTrack } from '../../media/remote'
 
 export async function browse({ kind, page, term, signal }: Context): Promise<Results> {
   if (kind === 'mvTop') {

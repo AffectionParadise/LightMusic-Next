@@ -1,4 +1,3 @@
-import { hkVideos } from '../sources/hk/author'
 import { dtProfile } from './dtProfile'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { ncRead } from '../integrations/neteaseRead'
@@ -18,8 +17,6 @@ import {
 } from '../catalogue/catalogue'
 import { obj, field, clean, body } from '../media/remote'
 import { fiveSingDirectory } from '../integrations/fiveSing'
-import { filmPictures } from '../catalogue/gallery'
-import { filmography } from '../sources/db/filmography'
 
 function paged(data: Results, total: unknown, page: number, size = 30): Results {
   const count = Number(total)
@@ -41,15 +38,12 @@ export function extendedProfile(
     return connections(source, id, kind === 'userFansId', page, signal)
   if (source === 'FS' && (kind === 'userId' || kind === 'userCoversId' || kind === 'userBackingId'))
     return fiveSingDirectory({ source, kind, term: id, page, signal })
-  if (source === 'DB' && kind === 'artistId') return filmography(id, page, signal)
   if (source === 'DB' && ['artistFansId', 'artistPartnersId', 'radioArtistsId'].includes(kind))
     return filmPeople(kind, id, page, signal)
-  if (kind === 'artistPhotosId' && source === 'DB') return filmPictures(id, page, 'artist', signal)
   if ((source === 'HF' || source === 'GG') && kind === 'userId')
     return forumAuthor(source, id, page, signal)
   if (source === 'BI' && ['userId', 'userHotId', 'userAudioSavedId'].includes(kind))
     return biliAuthor(id, page, signal, kind === 'userHotId' ? 2 : kind === 'userAudioSavedId' ? 3 : 1)
-  if (kind === 'userId' && source === 'HK') return hkVideos(id, page, signal)
   if (
     source === 'ME' &&
     (kind === 'artistPartnersId' ||

@@ -6,7 +6,7 @@ import { programInput, validRadioId } from '../../shared/radio'
 import { validUserId } from '../../shared/user'
 import { programCategories } from '../search/searchApi'
 import { withAlbum } from './collectionInfo'
-import { albumPictures, filmPictures } from './gallery'
+import { albumPictures } from './gallery'
 import { taggedPage } from './taggedPage'
 import { loadTagTable } from './recommendationTags'
 import { combineTagged } from './tagResults'
@@ -149,8 +149,6 @@ async function readPage(
   if (kind.endsWith('Id') && !kind.startsWith('user') && !/^[a-zA-Z0-9_-]{1,120}$/.test(term)) throw Error('id')
   if (!supports(source, kind)) throw Error('source')
   if (source === 'DT' && kind === 'albumId') return albumPictures(term, page, signal)
-  if (source === 'DB' && (kind === 'radioId' || kind === 'radioPostersId'))
-    return filmPictures(term, page, kind === 'radioPostersId', signal)
   if (kind.startsWith('user') && kind.endsWith('Id') && !validUserId(source, term)) throw Error('id')
 
   if (source !== 'ALL') {

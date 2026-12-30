@@ -6,6 +6,8 @@ import { createServer } from 'vite'
 const scratch = resolve('.scratch')
 mkdirSync(scratch, { recursive: true })
 for (const missing of [
+  ['DB'],
+  ['HK'],
   ['GG'],
   ['HF'],
   ['NC', 'KG', 'XM', 'FA', 'BI', 'DB', 'QS'],
@@ -37,6 +39,13 @@ for (const missing of [
     const { querySource, pageFor, sourcePage } = await load('services/providers')
     const { lyrics, stream } = await load('services/online')
     const { discover } = await load('services/catalogue/discover')
+    const { userInfo } = await load('services/catalogue/userInfo')
+    if (missing.includes('HK'))
+      await assert.rejects(userInfo('HK', '12345', AbortSignal.timeout(2000)), { message: 'source' })
+    else assert.equal(typeof sourceAdapter('HK').userProfile, 'function')
+    if (!missing.includes('DB'))
+      for (const kind of ['artistId', 'artistPhotosId', 'radioId', 'radioPostersId'])
+        assert.ok(sourceAdapter('DB').directBrowse.includes(kind))
     const signal = AbortSignal.timeout(2000)
     assert.deepEqual(
       installedSources,

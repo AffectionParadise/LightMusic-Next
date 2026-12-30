@@ -1,7 +1,7 @@
 import { combineTagged } from '../../catalogue/tagResults'
 import { recommendationParam } from '../../../shared/recommendations'
 import { get, tiles, type Context, type Results } from '../../catalogue/catalogue'
-import { field, obj, rowsOf } from '../../providers'
+import { field, obj, rowsOf } from '../../media/remote'
 
 export async function browse({ source, kind, term, page, signal }: Context): Promise<Results> {
   const param = recommendationParam(source, kind, term)

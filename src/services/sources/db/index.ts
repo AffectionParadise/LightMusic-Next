@@ -8,6 +8,7 @@ export default {
   account,
   recommendation,
   search,
+  directBrowse: ['artistId', 'artistPhotosId', 'radioId', 'radioPostersId'],
   browse,
   page(_t, id) {
     return 'https://music.douban.com/subject/' + id + '/'
