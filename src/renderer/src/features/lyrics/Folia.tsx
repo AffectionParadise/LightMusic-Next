@@ -225,7 +225,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     return () => { size.disconnect(); observer.disconnect() }
   }, [port, studio, wallpaper, !!captions])
   // Folium 将歌词数组用作挂载键，每次调整都克隆数组会重建预览并打断输入。
-  const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
+  // 同一录音重开也会产生新会话，不能假定旧端口上的待处理歌词已经挂载。
+  const sent = useRef<{
+    port: MessagePort; session: number; seed?: string; lines: typeof lines; captions: typeof captions
+  } | null>(null)
   useEffect(() => () => port?.close(), [port])
   useEffect(()=>{
     if(!port || wallpaper || studio || !display.cinema?.spatial || !display.cinema.enabled)return
@@ -279,7 +282,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         songAlbum: song?.album,
         coverUrl: largeCover(song?.cover) || cover,
         seed: song?.id,
-        ...(sent.current?.port === port && sent.current.lines === lines ? {} : { lines, captions }),
+        ...(sent.current?.port === port && sent.current.session === s.session && sent.current.seed === song?.id &&
+          sent.current.lines === lines && sent.current.captions === captions ? {} : { lines, captions }),
         paused,
         duration: stageDuration,
         language: p.language === 'en' ? 'en' : 'zh-CN',
@@ -309,7 +313,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         analysis,
       }
     })
-    sent.current = { port, lines }
+    sent.current = { port, session: s.session, seed: song?.id, lines, captions }
   }, [
     port,
     p.style,

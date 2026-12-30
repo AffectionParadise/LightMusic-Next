@@ -2,15 +2,13 @@
 import { Hints } from '../renderer/src/ui/Tooltip'
 import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
-import React, { lazy, Suspense, useEffect, useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CompanionCaptions } from './CompanionCaptions'
 import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
 import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
 import { setGlowBlurQuantized } from '@/utils/glowBlurQuantize'
 import { motionValue } from 'framer-motion'
-import { hydrateFoliumParamsForExport, createFoliumParamAccess } from '@/mods/params/paramStore'
-import { sanitizeFoliumParams } from '@/mods/params/params'
 import { getBackgroundTunings, getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
 import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
@@ -25,105 +23,21 @@ import { setSnapshot } from './analysisSnapshot'
 import { modPlayback } from './modPlayback'
 import { readObsCss } from '../shared/obsAssets'
 import { sceneHost } from './sceneHost'
-import { modStorage } from './modStorage'
 import { foliumHost } from './foliumHost'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore'
 import { stageBeatEffects } from './beatEffects'
 import { songHandoff } from './songHandoff'
-import { canPredict, predictionLimit, stagePulse } from './playbackClock'
+import { stagePulse } from './playbackClock'
+import { stageClock } from './stageClock'
+import { stageModules } from './stageModules'
 import { weightedBass } from '../core/spectrumBeat'
 import modules from 'virtual:folia-mods'
-import { tuningsRegistry } from '@/mods/folium/registries/tunings'
-import activateK3 from '../../third-party/folia/mods/extensions/k3panel/client.mjs'
 import '@/index.css'
 import { ActiveMode, StageReady, StageErrorBoundary } from './stageStatus'
 import { ownsStageBackground } from './stageBackground'
 
-// 已注册效果可使用各自声明的存储。此文档不提供主进程桥、音源接口或文件系统。
-const sections = new Map()
-const blendStages = new Set()
-const stores = new Map()
-async function register(mode, id, load, allowed, canChangeScene) {
-  const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
-    load(),
-    import('@/mods/folium/registries/visualizers'),
-    import('@/mods/folium/sharedHelpers')
-  ])
-  const store = modStorage(id, allowed)
-  if (allowed) stores.set(mode, store)
-  const noop = () => {}
-  const playback = modHost.service(mode)
-  const scene = scenes.service(mode, id, canChangeScene)
-  await activate({
-    env: { context: 'export' },
-    ...playback,
-    visualizer: scene.visualizer,
-    events: Object.freeze({
-      on: (name, handler) => name === 'visualizer.sceneChanged' ? scene.on(handler) : playback.events.on(name, handler)
-    }),
-    audio: foliumHost.audio(() => activeMod === mode),
-    log: console,
-    storage: store.data.api,
-    cache: store.cache.api,
-    registries: {
-      visualizers: { register: (def) => {
-        const result = visualizersRegistry.register(id, def)
-        if (id.startsWith('lizi-') && def.hostLayers?.background) blendStages.add(mode)
-        return result
-      } },
-      commands: { register: () => noop },
-      settingsSections: {
-        register: ({ settings }) => {
-          // 离线舞台不开放远程服务、密钥和后台预取。
-          const fields =
-            id === 'huajian'
-              ? settings.filter((item) => ['motion', 'particles'].includes(item.key))
-              : settings.filter((item) => item.type !== 'secret')
-          const access = createFoliumParamAccess('section:' + mode, sanitizeFoliumParams(fields, id))
-          sections.set(mode, access)
-          return {
-            settings: {
-              ...access,
-              get: () => ({ ...access.get(), ...(id === 'huajian' ? { ai: false, prefetch: false } : {}) })
-            }
-          }
-        }
-      }
-    },
-    theme: helpers.FOLIUM_THEME_HELPERS,
-    lyrics: helpers.FOLIUM_LYRICS_HELPERS
-  })
-  return { default: Renderer }
-}
-const stages = new Map([...modules].map(([mode, args]) => [mode, lazy(() => register(mode, ...args))]))
-// K3Panel 1.0.1 使用 params，Folia 0.8.6 使用 settings。
-// 隔离舞台仅向该插件开放数值调节注册表。
-let sonnetScope
-function registerK3() {
-  activateK3({ registries: { tunings: { register(def) {
-    const { id } = tuningsRegistry.register('k3panel', { ...def, settings: def.params })
-    sonnetScope = 'tuning:' + id
-  } } } })
-}
-// 旧版轻音配置用绝对百分比表示垂直原点。
-function motionOptions(mode, values = {}) {
-  if (!mode.startsWith('mod:lyrics-motion-') || !Number.isFinite(values.offset) || values.vertical != null) return values
-  const { offset, ...current } = values
-  return { ...current, vertical: Math.min(20, Math.max(-20, offset - 45)) }
-}
-function hydrate(mode, profile) {
-  if (mode === 'sonnet') {
-    if (!sonnetScope) registerK3()
-    hydrateFoliumParamsForExport({ [sonnetScope]: profile.section || {} })
-    return
-  }
-  hydrateFoliumParamsForExport({
-    ['visualizer:' + mode.slice(4)]: motionOptions(mode, profile.params),
-    ['section:' + mode]: profile.section || {}
-  })
-}
 const currentTime = motionValue(0)
 const modHost = modPlayback(() => currentTime.get())
 const scenes = sceneHost()
@@ -139,6 +53,8 @@ if(streamImages?.background){
   stage.style.setProperty('background','center / cover no-repeat url("'+streamImages.background.url+'")','important')
 }
 let activeMod
+const { sections, blendStages, stores, register, stages, hydrate } =
+  stageModules(modules, modHost, scenes, mode => activeMod === mode)
 const audioPower = motionValue(0)
 const audioBands = {
   bass: motionValue(0),
@@ -197,13 +113,8 @@ function Stage({ port }) {
     }
     const events = ['pointermove', 'pointerdown', 'keydown']
     for (const event of events) window.addEventListener(event, wake, true)
-    let clock,
-      frame,
-      staticTimer,
-      anchor = 0,
-      position = 0,
-      advancing = false,
-      still = false,
+    let still = false,
+      song,
       lastIndex = -1,
       currentMode,
       selection = 0,
@@ -216,21 +127,10 @@ function Stage({ port }) {
     const pulse = stagePulse()
     const appliedSampling = samplingState()
     let applied
-    // 设置预览自行循环播放，帧间到达的频谱包不能将预览拉回上次采样位置。
-    const previewTime = () =>
-      (position + (clock.paused ? 0 : (performance.now() - anchor) / 1000)) % clock.previewDuration
-    function tick() {
-      if (!clock) return
-      const elapsed =
-        clock.previewDuration || still || !advancing
-          ? 0
-          : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
-      const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
-      const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
-      const synced = analysisSession === clock.session && advancing && !still && !clock.previewDuration &&
-        elapsed < predictionLimit && !document.hidden
+    const clock = stageClock((session, time, heard, playing) => {
+      const synced = playing && !document.hidden
       if (beatClock) tickBeatFx(synced ? { currentTime: heard } : null)
-      const weight = pulse(performance.now(), clock.session, heard, synced ? analysis : undefined)
+      const weight = pulse(performance.now(), session, heard, synced ? analysis : undefined)
       const bass = weightedBass(audioBands.bass.get() / 255, weight) * 255
       visualBands.bass.set(bass)
       visualPower.set((bass + audioBands.lowMid.get()) / 2)
@@ -241,9 +141,7 @@ function Stage({ port }) {
         lastIndex = next
         setIndex(next)
       }
-      if (!still && elapsed < predictionLimit && advancing) frame = requestAnimationFrame(tick)
-      if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
-    }
+    })
     const receive = (data) => {
       if (Number.isFinite(data.captionInset)) {
         document.documentElement.style.setProperty('--caption-inset', Math.max(0, data.captionInset) + 'px')
@@ -325,6 +223,13 @@ function Stage({ port }) {
           }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
+        if (analysisSession !== session || song !== props.seed) {
+          lines = []
+          captions = null
+          lastIndex = -1
+          setIndex(-1)
+          song = props.seed
+        }
         analysisSession = session
         analysis = still || exporting ? undefined : props.analysis
         delete props.analysis
@@ -378,7 +283,9 @@ function Stage({ port }) {
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
+        clock.configure(session, still)
       } else {
+        if (!clock.accepts(data)) return
         // 旧端口只发送字节频段，不为它启动分析器。新端口在写入任一舞台信号前核对帧归属。
         if (data.spectrum && (data.session !== data.spectrum.session || !foliumHost.accept(data.spectrum))) return
         if (data.bins) {
@@ -386,19 +293,8 @@ function Stage({ port }) {
           for (const key in data.bands) audioBands[key].set(data.bands[key])
           audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
         }
-        if (data.previewDuration) {
-          const samePreview = clock?.previewDuration === data.previewDuration &&
-            clock.session === data.session && clock.time === data.time
-          if (samePreview && clock.paused === data.paused) return
-          position = samePreview ? previewTime() : data.time
-          anchor = performance.now()
-          advancing = !data.paused
-        } else advancing = canPredict(clock, data)
-        clock = data
+        clock.receive(data)
       }
-      cancelAnimationFrame(frame)
-      clearTimeout(staticTimer)
-      tick()
     }
     const selections = stageSelections(config => receive({ config }))
     port.onmessage = ({ data }) => {
@@ -408,8 +304,8 @@ function Stage({ port }) {
     return () => {
       selections.cancel()
       for (const event of events) window.removeEventListener(event, wake, true)
-      cancelAnimationFrame(frame)
-      clearTimeout(staticTimer)
+      port.onmessage = null
+      clock.close()
       setGlobalVisualizerFrameRate('off')
       setSnapshot()
       foliumHost.close()

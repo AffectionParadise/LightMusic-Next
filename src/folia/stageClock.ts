@@ -1,0 +1,89 @@
+import { canPredict, predictionLimit } from './playbackClock'
+
+type Sample = Parameters<typeof canPredict>[1] & { mediaTime?: number; previewDuration?: number }
+type Tick = (session: number, time: number, heard: number, synced: boolean) => void
+
+// 每条舞台连接独占一个时钟。预览用单调时间走时，实播只在设备连续前进时短暂外推。
+export function stageClock(draw: Tick) {
+  let session: number | undefined
+  let sample: Sample | undefined
+  let frame: number | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let anchor = 0
+  let position = 0
+  let still = false
+  let advancing = false
+  let closed = false
+  let generation = 0
+
+  function cancel() {
+    generation++
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    clearTimeout(timer)
+    frame = timer = undefined
+  }
+
+  function previewTime(clock: Sample) {
+    if (!clock.previewDuration) return clock.time
+    return (position + (clock.paused ? 0 : (performance.now() - anchor) / 1000)) % clock.previewDuration
+  }
+
+  function tick(version: number) {
+    if (closed || version !== generation || !sample) return
+    const clock = sample
+    const elapsed = clock.previewDuration || still || !advancing
+      ? 0
+      : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
+    const time = clock.previewDuration ? previewTime(clock) : clock.time + elapsed * clock.speed
+    const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
+    const synced = session === clock.session && advancing && !still && !clock.previewDuration && elapsed < predictionLimit
+    draw(clock.session, time, heard, synced)
+    // 绘制会同步通知监听器，期间可能关闭或切换会话。
+    if (closed || version !== generation) return
+    if (!still && elapsed < predictionLimit && advancing) frame = requestAnimationFrame(() => tick(version))
+    if (clock.previewDuration && still && !clock.paused) timer = setTimeout(() => tick(version), 125)
+  }
+
+  function refresh() {
+    cancel()
+    tick(generation)
+  }
+
+  function accepts(next: Sample) {
+    return !closed && (session === undefined || next.session === session)
+  }
+
+  return {
+    accepts,
+    configure(next: number | undefined, staticMode: boolean) {
+      if (closed) return
+      still = staticMode
+      if (session !== next) {
+        cancel()
+        if (sample?.session !== next) sample = undefined
+        advancing = false
+        session = next
+      }
+      refresh()
+    },
+    receive(next: Sample) {
+      if (!accepts(next)) return
+      if (next.previewDuration) {
+        const previous = sample
+        const same = previous?.previewDuration === next.previewDuration &&
+          previous.session === next.session && previous.time === next.time
+        if (same && previous.paused === next.paused) return
+        position = same ? previewTime(previous) : next.time
+        anchor = performance.now()
+        advancing = !next.paused
+      } else advancing = canPredict(sample, next)
+      sample = next
+      refresh()
+    },
+    close() {
+      closed = true
+      cancel()
+      sample = undefined
+    }
+  }
+}

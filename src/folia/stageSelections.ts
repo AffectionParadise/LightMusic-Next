@@ -36,7 +36,7 @@ export function stageSelections<T extends StageConfig>(apply: (config: T) => voi
       const burst = now - changedAt < 150
       if (changed) changedAt = now
       // 宿主对同一时间轴只发送一次歌词。禁止继承上一首的内容，歌词消失时保留显式空数组。
-      if (next.lines === undefined && pending?.lines && next.seed === pending.seed)
+      if (next.lines === undefined && pending?.lines && next.seed === pending.seed && next.session === pending.session)
         next = { ...next, lines: pending.lines, ...(pending.captions !== undefined && { captions: pending.captions }) }
       if (!next.animateStyleSwitch || song !== next.seed || session !== next.session || shown === undefined || next.mode === shown ||
           (!pending && !burst)) {

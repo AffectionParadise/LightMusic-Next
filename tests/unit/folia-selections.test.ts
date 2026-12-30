@@ -18,6 +18,17 @@ describe('Folia stage selection bursts', () => {
     expect(receive).toHaveBeenCalledTimes(2)
   })
 
+  it('同一首歌重开也不能继承前一会话尚未挂载的时间轴与字幕', () => {
+    const receive = vi.fn()
+    const queue = stageSelections(receive)
+    queue.select({ ...frame('a'), session: 4 })
+    queue.select({ ...frame('b'), session: 4, lines: ['旧行'], captions: ['旧字幕'] })
+    queue.select({ ...frame('c'), session: 5 })
+    vi.runAllTimers()
+    expect(receive).toHaveBeenCalledTimes(2)
+    expect(receive).toHaveBeenLastCalledWith({ ...frame('c'), session: 5 })
+  })
+
   it('coalesces only intermediate styles and retains the last timeline, including explicit clears', () => {
     const receive = vi.fn()
     const queue = stageSelections(receive)
