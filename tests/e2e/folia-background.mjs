@@ -162,13 +162,24 @@ try {
   assert.ok(await measure('home') > 150, '米偌未继承主界面背景')
   await configure('miro', { tuning: { transparent: false } })
   await paper(true)
-  await select('nebbia')
+  const fog = await select('nebbia')
   await configure('nebbia', { tuning: { behind: 'backdrop' } })
-  await page.waitForTimeout(800)
+  // 切换设置时米偌还可能在淡出。保留立即修改的时机，等到首绘和旧层退场后再比较两帧。
+  const fogCanvas = fog.locator('[data-visualizer-style="nebbia"]:not([inert]) canvas').first()
+  await fogCanvas.waitFor()
+  await fog.locator('[data-visualizer-style="miro"]').waitFor({ state: 'detached' })
+  await fog.locator('[data-visualizer-style="nebbia"] [data-picture-arriving]').waitFor({ state: 'detached' })
   assert.ok(await measure() > 100, '雾笺共用背景未生效')
   for (const behind of ['snowNight', 'aquarium', 'night']) {
-    await configure('nebbia', { tuning: { behind } })
-    await page.waitForTimeout(800)
+    // 窗外场景变化会重建 WebGL 画布，不能对上一张画布取样。
+    const old = await fogCanvas.elementHandle()
+    try {
+      await configure('nebbia', { tuning: { behind } })
+      await fog.waitForFunction(el => !el.isConnected, old)
+      await fogCanvas.waitFor()
+    } finally {
+      await old.dispose()
+    }
     assert.ok(Math.abs(await measure()) < 30, '雾笺场景被底图染色 ' + behind)
   }
   assert.equal((await read()).scenes.player.color, '#445566')

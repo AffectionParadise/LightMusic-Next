@@ -1,4 +1,5 @@
 import { Icon } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useRef, useState } from 'react'
 import { Check, FileInput } from 'lucide-react'
 import { viperDefaults, type ViperSettings } from '../../../../shared/viper'
@@ -99,7 +100,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
           {tr('重置本页', 'Reset stage')}
         </button>
       </div>
-      {(preview || before) && (
+      <Reveal className="viper-preview">{(preview || before) && (
         <div
           className="viper-import"
           onKeyDown={(e) => {
@@ -171,7 +172,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
             {result ? tr('取消', 'Cancel') : tr('关闭提示', 'Dismiss')}
           </button>
         </div>
-      )}
+      )}</Reveal>
     </>
   )
 }

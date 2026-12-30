@@ -47,7 +47,7 @@ export function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send'
           onChange={(e) => (e.target.checked ? change('remember') : ask(true))}
         />
       </SettingRow>
-      {confirm && (
+      <Reveal>{confirm && (
         <div
           className="row wrap"
           role="group"
@@ -73,7 +73,7 @@ export function IslandSettings({ s, send, set, en }: Pick<Controls, 's' | 'send'
             {cn('取消', 'Cancel')}
           </button>
         </div>
-      )}
+      )}</Reveal>
       <SettingRow title={cn('锁定位置', 'Lock position')} pref="islandLock" en={en}>
         <input
           type="checkbox"

@@ -170,15 +170,15 @@ export function appearanceSections(
         <>
           {check('wallFollow', cn('切歌时跟随封面', 'Follow the playing cover'))}
           {check('wallRemember', cn('记住浏览位置', 'Remember browsing position'))}
-          <Reveal>
-            {p.wallSuite === 'grid' && check('wallCard', cn('显示歌名卡片', 'Show title cards'))}
-          </Reveal>
           {selectOne('wallSuite', cn('封面墙布局', 'Cover layout'), [
             ['grid', cn('网格', 'Grid')],
             ['bravais', cn('布拉维', 'Bravais')],
             ['poster', cn('海报', 'Poster')],
             ['radio', cn('电台', 'Radio')]
           ])}
+          <Reveal>
+            {p.wallSuite === 'grid' && check('wallCard', cn('显示歌名卡片', 'Show title cards'))}
+          </Reveal>
           <Reveal>
             {p.wallSuite === 'radio' && check('wallRadioHide', cn('隐藏待播曲目', 'Hide upcoming tracks'))}
           </Reveal>

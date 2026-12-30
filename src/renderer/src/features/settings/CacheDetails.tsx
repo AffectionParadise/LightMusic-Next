@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/storage'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation } from './SettingExplanation'
 import { MemoryDetails } from './MemoryDetails'
 
@@ -213,7 +214,7 @@ export function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
               />
             ))}
         </div>
-        {report && (
+        <Reveal>{report && (
           <p>
             {cn('统计于 ', 'Checked ')}
             {new Date(report.checked).toLocaleTimeString(en ? 'en-US' : 'zh-CN', {
@@ -226,18 +227,18 @@ export function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
               'Media folder only. Web resources and library data are listed separately.'
             )}
           </p>
-        )}
-        {!loading && !media && (
+        )}</Reveal>
+        <Reveal>{!loading && !media && (
           <p role="alert">
             {cn(
               '无法读取媒体缓存，请检查目录权限并刷新。',
               'Cannot read media cache. Check permissions and refresh.'
             )}
           </p>
-        )}
-        {!!media?.skipped && (
+        )}</Reveal>
+        <Reveal>{!!media?.skipped && (
           <p>{cn('已跳过链接或无法读取的文件。', 'Links or inaccessible files were skipped.')}</p>
-        )}
+        )}</Reveal>
       </div>
       <div className="storage-list">
         {mediaKinds.map((key) => {

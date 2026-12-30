@@ -49,7 +49,7 @@
 .storage-online-limit .setting-line {
   justify-content: space-between;
 }
-.cache-summary > p,
+.pref-page[data-page='storage'] .cache-summary > .reveal-block > p:not(:empty),
 .storage-notice p {
   margin: 8px 0 0;
   overflow-wrap: anywhere;

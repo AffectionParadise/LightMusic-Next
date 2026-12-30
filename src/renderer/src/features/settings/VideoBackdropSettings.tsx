@@ -44,23 +44,23 @@ export function VideoBackdropSettings({
         <button className="pill" disabled={busy} onClick={() => void pick(false)}>
           {file?.id ? tr('更换', 'Replace') : tr('选择视频', 'Choose video')}
         </button>
-        {file && (
+        <Reveal mode="inline">{file && (
           <button className="pill" disabled={busy} onClick={() => void pick(true)}>
             {tr('移除', 'Remove')}
           </button>
-        )}
+        )}</Reveal>
       </div>
-      {(error || (file && !file.id)) && (
+      <Reveal>{(error || (file && !file.id)) && (
         <p role="alert">{tr('视频不可用，请重新选择。', 'Video unavailable. Please select it again.')}</p>
-      )}
+      )}</Reveal>
       <Reveal>
         {p.videoBackdrop && !!file?.id && (
           <>
-            {still && (
+            <Reveal>{still && (
               <p>
                 {tr('已停止动态背景，视频暂不播放。', 'Background motion is off. The video is paused.')}
               </p>
-            )}
+            )}</Reveal>
             <ChoiceSetting
               pref="backdropFit"
               title={tr('视频画幅', 'Video fit')}

@@ -107,7 +107,7 @@ try {
       ['volumeMode', 'fixedVolume', 1, 0],
       ['rememberLibraryPage', 'fixedPage', 1, 0]
     ],
-    themes: [['source', 'color', 1, 0]],
+    themes: [['scene', '.picture-stage', 2, 0], ['source', 'color', 1, 0]],
     desktop: [['close', '.desk-close-hint', 1, 0]],
     storage: [
       ['diskCache', 'streamCacheLimit'],

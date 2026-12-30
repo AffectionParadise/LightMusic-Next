@@ -340,7 +340,7 @@ export function Folders({ store, en, check, range }: Parts & Pick<Controls, 'che
           {tr('登记目录', 'Add folder')}
         </button>
       </div>
-      {failure && (
+      <Reveal>{failure && (
         <div className="library-buttons" role="alert">
           {tr('无法读取目录状态', 'Could not read folder status')}
           <button type="button" className="pill" onClick={refresh}>
@@ -348,7 +348,7 @@ export function Folders({ store, en, check, range }: Parts & Pick<Controls, 'che
             {tr('重试', 'Retry')}
           </button>
         </div>
-      )}
+      )}</Reveal>
       {feedback('roots')}
       {check('recursive', tr('扫描子文件夹', 'Scan subfolders'))}
       {range('minimum', tr('最短时长（秒）', 'Minimum seconds'), 0, 600)}

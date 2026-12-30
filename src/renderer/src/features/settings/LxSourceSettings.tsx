@@ -22,7 +22,7 @@ import { SettingExplanation } from './SettingExplanation'
 import { ClearField } from '../../ui/Inputs'
 import { PluginSearch } from './PluginSearch'
 import { lxLibrary, usable, type LxFilter } from './lxLibrary'
-import { Disclosure, Reveal } from '../../ui/Disclosure'
+import { ActionSwitch, Disclosure, Reveal } from '../../ui/Disclosure'
 import { EmptyState } from '../../ui/EmptyState'
 import { SearchX } from 'lucide-react'
 
@@ -182,21 +182,23 @@ export function LxSourceSettings({
               </>
             ) : cn('内置解析', 'Built-in resolver')}
           </strong>
-          {current?.enabled ? (
-            <div className="lx-providers">
-              {!current.providers.length && <span>{cn('独立曲库 · 仅用于下方搜索', 'Plugin catalog · search below')}</span>}
-              {current.providers.map((key) => (
-                <span key={key}>
-                  {platforms[key] && <SourceBadge source={platforms[key]} en={en} />}
-                  {names[key] || key}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p>{current
-              ? cn('已停用 · ', 'Disabled · ') + current.name
-              : cn('选择兼容的音源用于播放。解析失败时自动回退。', 'Choose a compatible source for playback. Built-in resolution stays available.')}</p>
-          )}
+          <ActionSwitch selected={!!current?.enabled} className="lx-provider-summary">
+            {current?.enabled ? (
+              <div className="lx-providers">
+                {!current.providers.length && <span>{cn('独立曲库 · 仅用于下方搜索', 'Plugin catalog · search below')}</span>}
+                {current.providers.map((key) => (
+                  <span key={key}>
+                    {platforms[key] && <SourceBadge source={platforms[key]} en={en} />}
+                    {names[key] || key}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p>{current
+                ? cn('已停用 · ', 'Disabled · ') + current.name
+                : cn('选择兼容的音源用于播放。解析失败时自动回退。', 'Choose a compatible source for playback. Built-in resolution stays available.')}</p>
+            )}
+          </ActionSwitch>
         </div>
         {current && (
           <button className="pill" aria-pressed={current.enabled} disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>

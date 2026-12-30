@@ -251,6 +251,7 @@
     min-width: 0;
   }
   .settings .pref-card > .pill,
+  .settings .picture-editor > .pill,
   .settings .pref-page[data-page='mini'] .row.wrap .pill {
     max-width: 100%;
     height: auto;

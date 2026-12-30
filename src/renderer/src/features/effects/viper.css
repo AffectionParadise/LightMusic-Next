@@ -95,8 +95,10 @@
 .viper-actions .viper-reset {
   padding-inline: 6px;
 }
-.viper-import {
+.viper-preview {
   grid-column: 1 / -1;
+}
+.viper-import {
   background: var(--well);
   padding: 9px 12px;
   margin-block: 3px;

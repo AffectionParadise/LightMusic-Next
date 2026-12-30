@@ -176,33 +176,25 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
         )}
         change={choose}
       />
-      {key === 'visual' && <>
-        <SegmentSetting
-          title={cn('舞台背景', 'Stage background')}
-          value={display.background}
-          options={stageBackgroundOptions(en)}
-          change={background => set({ foliaDisplay: { ...display, background } })}
-        />
-        <p>{cn(
-          '町景等独立场景保留自己的画面。米偌开启「背景透明」、雾笺将窗外设为「共用背景」后才使用这里的设置。',
-          'Machi and other self-contained scenes keep their artwork. For this background, enable transparency in Miro or choose the shared backdrop in Nebbia.'
-        )}</p>
-      </>}
+      <Reveal className="picture-stage">
+        {key === 'visual' && <>
+          <SegmentSetting
+            title={cn('舞台背景', 'Stage background')}
+            value={display.background}
+            options={stageBackgroundOptions(en)}
+            change={background => set({ foliaDisplay: { ...display, background } })}
+          />
+          <p>{cn(
+            '町景等独立场景保留自己的画面。米偌开启「背景透明」、雾笺将窗外设为「共用背景」后才使用这里的设置。',
+            'Machi and other self-contained scenes keep their artwork. For this background, enable transparency in Miro or choose the shared backdrop in Nebbia.'
+          )}</p>
+        </>}
+      </Reveal>
     </>
   )
-  if (key === 'visual' && display.background !== 'host') {
-    return <>
-      {sceneSelector}
-      <p role="status">{cn(
-        '当前使用 Folia 内置背景。选择「轻音」即可使用和编辑已保存的背景。',
-        'A built-in Folia background is active. Choose LightMusic to use and edit your saved background.'
-      )}</p>
-      <VideoBackdropSettings s={s} en={en} set={set} still={backdropPaused} />
-    </>
-  }
-  return (
+  const builtIn = key === 'visual' && display.background !== 'host'
+  const editor = !builtIn && (
     <>
-      {sceneSelector}
       <div className="picture-preview">
         <Ambient
           s={s}
@@ -470,6 +462,18 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
         {key === 'home' ? <ActionIcon name="wallpaperReset" size={16} /> : <Layers size={16} />}
         {key === 'home' ? cn('恢复默认', 'Reset') : cn('继承主界面', 'Use home settings')}
       </button>
+    </>
+  )
+  return (
+    <>
+      {sceneSelector}
+      <Reveal>
+        {builtIn && <p role="status">{cn(
+          '当前使用 Folia 内置背景。选择「轻音」即可使用和编辑已保存的背景。',
+          'A built-in Folia background is active. Choose LightMusic to use and edit your saved background.'
+        )}</p>}
+      </Reveal>
+      <Reveal className="picture-editor">{editor}</Reveal>
       <VideoBackdropSettings s={s} en={en} set={set} still={backdropPaused} />
     </>
   )

@@ -63,7 +63,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
             </button>
           }
         />
-        {report && !running && (
+        <Reveal>{report && !running && (
           <p>
             {!matchFields.some((k) => prefs[k])
               ? tr('请选择至少一个字段。', 'Select at least one field.')
@@ -72,7 +72,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
                   report.eligible + ' tracks have missing fields and enough information to match.'
                 )}
           </p>
-        )}
+        )}</Reveal>
         <Reveal>
           {job && job.state !== 'idle' && (
             <div className="library-progress" role="status">

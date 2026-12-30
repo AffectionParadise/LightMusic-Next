@@ -63,11 +63,13 @@
 }
 .pref-card > .row,
 .pref-card > .reveal-block > .row,
+.pref-card > .picture-editor > .pill,
 .pref-card > .pill,
 .pref-card > .download-folders {
   margin-block: 9px;
 }
-.pref-card > .row > .link {
+.pref-card > .row > .link,
+.pref-card > .picture-editor > .row > .link {
   flex: 1;
   min-width: 0;
   text-align: start;

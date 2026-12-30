@@ -1,5 +1,6 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon, Segments } from '../../ui/Controls'
+import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
@@ -190,15 +191,15 @@ export function StageCheck({
           />
         </>
       )}
-      {failed && (
+      <Reveal>{failed && (
         <p role="alert" className="graphics-caption">
           {cn(
             '舞台未能完成采样。请保持窗口可见后重试。',
             'Sampling did not finish. Keep this window visible and retry.'
           )}
         </p>
-      )}
-      {report && selected && (
+      )}</Reveal>
+      <Reveal>{report && selected && (
         <div className="graphics-results" aria-live="polite">
           {report.probe && <p className="graphics-caption">
             {cn('完成分析 ', 'Completed passes ')}{report.probe.passes}
@@ -256,7 +257,7 @@ export function StageCheck({
             </button>
           </div>
         </div>
-      )}
+      )}</Reveal>
     </div>
   )
 }

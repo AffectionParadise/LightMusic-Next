@@ -2,7 +2,8 @@ import { ListViewport } from '../../ui/ListViewport'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { Reveal } from '../../ui/Disclosure'
 import {
   CalendarDays,
   History,
@@ -45,6 +46,10 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
   const [error, fail] = useState('')
   const [remove, confirm] = useState(-1)
   const pendingName = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    // 快速反向时复用尚未卸载的确认栏，仍将焦点交给取消按钮。
+    pendingName.current?.parentElement?.querySelector<HTMLButtonElement>('.smart-remove button')?.focus()
+  }, [remove])
   function cancelRemoval() {
     confirm(-1)
     pendingName.current?.focus()
@@ -211,7 +216,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                   >
                     {r.name}
                   </button>
-                  {remove === i ? (
+                  <Reveal className="smart-confirm">{remove === i && (
                     <div
                       className="smart-remove"
                       onKeyDown={(e) => {
@@ -221,7 +226,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                         }
                       }}
                     >
-                      <button autoFocus type="button" onClick={cancelRemoval}>
+                      <button type="button" onClick={cancelRemoval}>
                         <Icon name="cancelEdit" size={15} />
                         {tr('取消', 'Cancel')}
                       </button>
@@ -243,7 +248,8 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                         {tr('确认删除', 'Confirm delete')}
                       </button>
                     </div>
-                  ) : (
+                  )}</Reveal>
+                  {remove !== i && (
                     <>
                       <button
                         type="button"

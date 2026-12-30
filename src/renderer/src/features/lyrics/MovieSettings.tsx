@@ -406,14 +406,14 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
               ]}
             />
           </fieldset>
-          {busy && (
+          <Reveal>{busy && (
             <p className="movie-note">
               {tr(
                 '请留在本页，切歌或离开歌词设置会取消导出。',
                 'Stay on this page. Changing tracks or leaving lyric settings cancels the export.'
               )}
             </p>
-          )}
+          )}</Reveal>
           <div className="movie-actions">
             <span role="status">
               {live ??
@@ -455,7 +455,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
               </>
             )}
           </div>
-          {busy && (
+          <Reveal>{busy && (
             <div
               className="movie-progress"
               role="progressbar"
@@ -466,7 +466,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             >
               <span style={{ width: progress * 100 + '%' }} />
             </div>
-          )}
+          )}</Reveal>
         </>
       )}
     </div>

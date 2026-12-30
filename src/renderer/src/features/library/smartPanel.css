@@ -108,13 +108,17 @@
   justify-content: center;
   padding: 5px 7px;
 }
+.smart-confirm {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
 .smart-remove {
   display: flex;
-  grid-column: 1/-1;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 3px 0;
 }
-.smart-saved-row:has(.smart-remove) .smart-name {
+.smart-saved-row:has(.smart-confirm:not([inert])) .smart-name {
   grid-column: 1/-1;
 }
 .smart-heading button {
