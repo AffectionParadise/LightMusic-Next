@@ -132,6 +132,16 @@
 | 换源与自动升级 | [换源](../src/main/playback/renditions.ts) · [录音身份](../src/main/playback/requestIdentity.ts) | [升级控制](../src/main/playback/renditionUpgrade.ts)负责探测、拖动后重新预热及失败恢复 |
 | 定时下载、文件检查和重下 | [下载中心动作](../src/main/downloads/downloadCenterActions.ts) | [任务调度](../src/main/downloads/downloads.ts)持有队列、定时器和取消控制器 |
 
+### 第十五轮拆分入口
+
+| 用户操作 | 从哪里开始 | 状态和副作用 |
+| --- | --- | --- |
+| 查看网易云私有栏目和翻页 | [账号入口](../src/services/sources/nc/account.ts) · [栏目路由](../src/services/sources/nc/accountFeed.ts) | [时间分页](../src/services/sources/nc/accountTimeline.ts)管理评论和关注作品游标，账号入口保留身份校验和写入 |
+| 续页、核对失效行与从选中曲目播放 | [账号浏览](../src/renderer/src/features/accounts/useAccountBrowser.ts) · [曲目动作](../src/renderer/src/features/accounts/accountTrackCommands.ts) | [分页模型](../src/renderer/src/features/accounts/pages.ts)定义页面，[回包处理](../src/renderer/src/features/accounts/accountReplies.ts)复核访问和页序，[消息](../src/renderer/src/features/accounts/accountMessages.ts)提供双语反馈 |
+| 书签、章节、转录与播放偏好 | [播放工具](../src/renderer/src/features/player/PlaybackTools.tsx) · [工具规则](../src/renderer/src/features/player/playbackToolsModel.ts) | [标记列表](../src/renderer/src/features/player/PlaybackMarks.tsx)按当前分栏筛选，[偏好页](../src/renderer/src/features/player/PlaybackPreferences.tsx)呈现分析、流状态与离线工具 |
+| 音乐岛调音量、切换来源和还原位置 | [音乐岛](../src/renderer/src/features/island/MusicIsland.tsx) · [窗口交互](../src/renderer/src/features/island/useIslandSurface.ts) | [来源选择](../src/renderer/src/features/island/IslandSourcePicker.tsx)拥有选择弹层，[位置反馈](../src/renderer/src/features/island/IslandFeedback.tsx)拥有消息退场计时 |
+| 直播确认、拖动进度与淡出停止 | [播放会话](../src/main/playback/session.ts) · [播放控制](../src/main/playback/sessionTransport.ts) | 会话处理选曲、输出切换与关闭，控制模块复核定时计划、取消等待并区分进度时钟与整份状态刷新 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

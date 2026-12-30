@@ -1,0 +1,310 @@
+{
+  "round": 15,
+  "platform": "Windows x64",
+  "node": "26.15.1",
+  "timeZone": "America/New_York",
+  "maxWorkersPerSuite": 4,
+  "hashInput": "每轮两份代码按相对路径排序，共 2857 个文件。src、tests、scripts 中的 JS、TS、JSX、TSX、MJS、CJS、MTS、CTS、CSS 以及 package.json、package-lock.json、vitest.config.ts、electron.vite.config.ts、tsconfig.json。每个文件按相对路径、空字节、换行归一为 LF 的 UTF-8 内容、空字节依次计算。",
+  "observation": "起止和收到事件的时间相对本轮并发启动，单位为毫秒。重叠按输出抵达时两套全量及一个桌面进程均存活统计。系统负载每 5 秒采样并在退出前补采。",
+  "runs": [
+    {
+      "startedAt": "2026-12-30T20:57:22.3418257+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 1,
+          "endMs": 119586,
+          "exitCode": 0,
+          "baseCommit": "cc3f04628298b220196ece620ba0e5e31473d1a4",
+          "sha256": "e4958b3f5c00414a25fa5943d69d8520ba61ecc93822d37dc0ac7ea6cbd27278",
+          "files": 441,
+          "passedFiles": 441,
+          "tests": 5995,
+          "passedTests": 5995,
+          "controls": [
+            {
+              "atMs": 82047,
+              "durationMs": 624
+            },
+            {
+              "atMs": 82119,
+              "durationMs": 45
+            },
+            {
+              "atMs": 82119,
+              "durationMs": 15
+            },
+            {
+              "atMs": 82119,
+              "durationMs": 9
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 40312,
+              "durationMs": 708
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 55809,
+              "durationMs": 100
+            }
+          ],
+          "switchDownloadMs": [
+            228,
+            67,
+            41,
+            38,
+            82,
+            69,
+            47,
+            44,
+            152,
+            60,
+            58,
+            40,
+            31,
+            27
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 118.8
+        },
+        {
+          "label": "全量2",
+          "startMs": 17,
+          "endMs": 111260,
+          "exitCode": 0,
+          "baseCommit": "cc3f04628298b220196ece620ba0e5e31473d1a4",
+          "sha256": "e4958b3f5c00414a25fa5943d69d8520ba61ecc93822d37dc0ac7ea6cbd27278",
+          "files": 441,
+          "passedFiles": 441,
+          "tests": 5995,
+          "passedTests": 5995,
+          "controls": [
+            {
+              "atMs": 35697,
+              "durationMs": 765
+            },
+            {
+              "atMs": 35787,
+              "durationMs": 60
+            },
+            {
+              "atMs": 35787,
+              "durationMs": 13
+            },
+            {
+              "atMs": 35787,
+              "durationMs": 15
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 25072,
+              "durationMs": 912
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 42150,
+              "durationMs": 103
+            }
+          ],
+          "switchDownloadMs": [
+            124,
+            37,
+            33,
+            36,
+            32,
+            37,
+            38,
+            29,
+            42,
+            54,
+            41,
+            30,
+            24,
+            25
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 110.49
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 28,
+          "endMs": 21806,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 21807,
+          "endMs": 41215,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 41216,
+          "endMs": 59910,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 59910,
+          "endMs": 84753,
+          "exitCode": 0
+        },
+        {
+          "label": "window-hover",
+          "startMs": 84754,
+          "endMs": 111512,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 111512,
+          "endMs": 142101,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 29,
+        "cpuAtLeast95": 11,
+        "peakCpuPercent": 98.9,
+        "minFreeMiB": 29981
+      },
+      "finishedAt": "2026-12-30T20:59:44.6249696+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../peer",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ]
+    }
+  ],
+  "targetedDesktop": [
+    {
+      "id": "media-tools",
+      "command": "node tests/e2e/appearance.mjs --media-tools",
+      "startedAt": "2026-12-30T20:49:59.9437283+08:00",
+      "durationMs": 18893,
+      "exitCode": 0
+    },
+    {
+      "id": "track-tools",
+      "command": "node tests/e2e/track-tools.mjs",
+      "startedAt": "2026-12-30T20:50:18.8513764+08:00",
+      "durationMs": 7879,
+      "exitCode": 0
+    },
+    {
+      "id": "sleep-timer",
+      "command": "node tests/e2e/appearance.mjs --sleep-timer",
+      "startedAt": "2026-12-30T20:50:26.7348917+08:00",
+      "durationMs": 29681,
+      "exitCode": 0
+    },
+    {
+      "id": "playback-controls",
+      "command": "node tests/e2e/playback-controls.mjs",
+      "startedAt": "2026-12-30T20:50:56.4180558+08:00",
+      "durationMs": 21277,
+      "exitCode": 0
+    },
+    {
+      "id": "transition-ui",
+      "command": "node tests/e2e/transition-ui.mjs",
+      "startedAt": "2026-12-30T20:51:17.7030304+08:00",
+      "durationMs": 18239,
+      "exitCode": 0
+    },
+    {
+      "id": "command-palette",
+      "command": "node tests/e2e/command-palette.mjs",
+      "startedAt": "2026-12-30T20:51:35.9441684+08:00",
+      "durationMs": 42647,
+      "exitCode": 0
+    },
+    {
+      "id": "video-pip",
+      "command": "node tests/e2e/video-pip.mjs",
+      "startedAt": "2026-12-30T20:52:18.5951078+08:00",
+      "durationMs": 24605,
+      "exitCode": 0
+    },
+    {
+      "id": "source-accounts",
+      "command": "node tests/e2e/source-accounts.mjs",
+      "startedAt": "2026-12-30T20:52:43.2031828+08:00",
+      "durationMs": 46689,
+      "exitCode": 0
+    },
+    {
+      "id": "source-account-tracks",
+      "command": "node tests/e2e/source-account-tracks.mjs",
+      "startedAt": "2026-12-30T20:53:29.8953298+08:00",
+      "durationMs": 4322,
+      "exitCode": 0
+    },
+    {
+      "id": "account-entity-actions",
+      "command": "node tests/e2e/account-entity-actions.mjs",
+      "startedAt": "2026-12-30T20:53:34.2272628+08:00",
+      "durationMs": 5457,
+      "exitCode": 0
+    },
+    {
+      "id": "account-video-details",
+      "command": "node tests/e2e/account-video-details.mjs",
+      "startedAt": "2026-12-30T20:53:39.6862404+08:00",
+      "durationMs": 9322,
+      "exitCode": 0
+    },
+    {
+      "id": "account-recommendations",
+      "command": "node tests/e2e/account-recommendations.mjs",
+      "startedAt": "2026-12-30T20:53:49.0106725+08:00",
+      "durationMs": 8816,
+      "exitCode": 0
+    },
+    {
+      "id": "island",
+      "command": "node tests/e2e/appearance.mjs --island",
+      "startedAt": "2026-12-30T20:53:57.8290174+08:00",
+      "durationMs": 16786,
+      "exitCode": 0
+    },
+    {
+      "id": "island-lyrics",
+      "command": "node tests/e2e/island-lyrics.mjs",
+      "startedAt": "2026-12-30T20:54:14.6176216+08:00",
+      "durationMs": 11925,
+      "exitCode": 0
+    },
+    {
+      "id": "main-corners",
+      "command": "node tests/e2e/main-corners.mjs",
+      "startedAt": "2026-12-30T20:54:26.5594393+08:00",
+      "durationMs": 28471,
+      "exitCode": 0
+    },
+    {
+      "id": "source-account-layout",
+      "command": "node tests/e2e/source-account-layout.mjs",
+      "startedAt": "2026-12-30T20:54:55.0336838+08:00",
+      "durationMs": 131844,
+      "exitCode": 0
+    }
+  ]
+}

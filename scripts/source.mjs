@@ -46,6 +46,8 @@ const entries = [
   'docs/reports/data/architecture-round13-parallel.json',
   'docs/reports/architecture-round14.md',
   'docs/reports/data/architecture-round14-parallel.json',
+  'docs/reports/architecture-round15.md',
+  'docs/reports/data/architecture-round15-parallel.json',
   'docs/reports/control-states.md',
   'docs/reports/directory-download-live.md',
   'docs/reports/directory-play-live.md',
