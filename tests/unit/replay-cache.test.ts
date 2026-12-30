@@ -258,3 +258,25 @@ it.each(['truncate', 'rewrite'])('rejects a disk cache %s and resumes analysis o
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it.each([false, true])('重放范围按本地文件的字节和响应头交付，磁盘模式为 %s', async (diskCache) => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-ranges-'))
+  try {
+    const cache = new AudioCache(dir)
+    const key = cache.key(song, { ...prefs, diskCache }, true)
+    const writer = await cache.begin(key, body(), 'HQ')
+    await writer!.write(content)
+    await writer!.finish(true)
+    for (const range of ['bytes=-', 'bytes=-0', 'bytes=97-', 'bytes=4-2', 'bytes=0-1,7-8'])
+      expect(await cache.hit(key, range)).toBeUndefined()
+    for (const range of ['bytes=90-', 'bytes=-7', 'bytes=90-99']) {
+      const hit = await cache.hit(key, range)
+      expect(hit?.response.status).toBe(206)
+      expect(hit?.response.headers.get('content-length')).toBe('7')
+      expect(hit?.response.headers.get('content-range')).toBe('bytes 90-96/97')
+      expect(new Uint8Array(await hit!.response.arrayBuffer())).toEqual(content.slice(90))
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

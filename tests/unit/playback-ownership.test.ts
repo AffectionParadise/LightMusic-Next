@@ -5,7 +5,7 @@ import { QueueEdits } from '../../src/core/queueEdits'
 import { createProviderPlayback } from '../../src/main/playback/providerPlayback'
 import { createPlaybackSession } from '../../src/main/playback/session'
 
-vi.mock('../../src/main/playback/media', () => ({}))
+vi.mock('../../src/main/playback/playbackStream', () => ({}))
 vi.mock('../../src/main/library/library', () => ({ publicInfo: (t: Local) => t }))
 vi.mock('../../src/main/work', () => ({}))
 vi.mock('../../src/main/preferences/readingCommands', () => ({}))

@@ -127,6 +127,8 @@ export function inspectArchitecture(files) {
         issue('音频模块不能依赖界面控件')
       if (file.startsWith('main/library/') && /^main\/playback\/media(?:\.[cm]?[jt]s)?$/.test(path))
         issue('曲库扫描和转换不得依赖播放协议入口')
+      if (file.startsWith('main/playback/') && /^main\/playback\/media(?:\.[cm]?[jt]s)?$/.test(path))
+        issue('播放领域应直接使用读流模块，不得反向加载媒体协议入口')
       if (file.startsWith('services/sources/') && /^services\/(?:online|providers|media\/onlineStream)(?:\.[cm]?[jt]s)?$/.test(path))
         issue('音源实现不能依赖聚合搜索与媒体调度入口')
       // 音源目录按安装清单裁剪。公共层和其他音源即使只取类型也不能假设该目录存在。

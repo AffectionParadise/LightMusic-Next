@@ -1,4 +1,4 @@
-import type { State } from '../../shared/model'
+import { active, type Local, type State } from '../../shared/model'
 
 // 解码器接管后，最初标为预备轨的后续范围请求仍属于当前会话。
 export function matchesPlaybackRequest(
@@ -30,4 +30,13 @@ export function createPlaybackIntents(s: Pick<State, 'session'>, isExiting: () =
     return capture()
   }
   return { begin, invalidate, capture }
+}
+
+// 队列项和会话未变时，曲库仍可能用同编号的新录音替换原对象。界面轨道只是公开视图。
+export function captureRecording(s: State, lookup: (id: string) => Local | undefined) {
+  const { session, current } = s
+  const id = active(s)?.id
+  const original = id && lookup(id)
+  if (!original) return
+  return () => s.session === session && s.current === current && active(s)?.id === id && lookup(id) === original
 }

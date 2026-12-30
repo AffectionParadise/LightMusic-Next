@@ -1,3 +1,4 @@
+import { deferred } from '../helpers/deferred'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { empty, type Local } from '../../src/shared/model'
 import { songChannels } from '../../src/shared/sources'
@@ -10,7 +11,7 @@ const { inspect, loadLyrics, display, probe, alternative } = vi.hoisted(() => ({
 }))
 vi.mock('../../src/main/work', () => ({ displayLyrics: display }))
 vi.mock('../../src/main/library/library', () => ({ publicInfo: (track: Local) => track }))
-vi.mock('../../src/main/playback/media', () => ({ playbackStream: probe }))
+vi.mock('../../src/main/playback/playbackStream', () => ({ playbackStream: probe }))
 vi.mock('../../src/core/sourceQuality', () => ({ inspectSourceQuality: inspect }))
 vi.mock('../../src/services/online', () => ({
   lyrics: loadLyrics, alternatives: alternative, alternativeBatches: alternative,
@@ -24,12 +25,6 @@ beforeEach(() => {
   probe.mockResolvedValue(new Response())
 })
 afterEach(() => { vi.useRealTimers() })
-
-function deferred<T>() {
-  let done!: (value: T) => void
-  const result = new Promise<T>(resolve => { done = resolve })
-  return { result, done }
-}
 
 function fixture() {
   const s = empty()
@@ -187,6 +182,8 @@ it('升级预热时连续拖动，只按最后的进度重试一次，旧预热�
   const old = send.mock.lastCall?.[1].id
   expect(old).toBeTruthy()
   const probes = probe.mock.calls.length
+  // 同一录音在无损和三个增强档均只返回 HQ。拖动后不能再提交这些已完成的档位。
+  expect(probe.mock.calls.map(([, , , prefs]) => prefs.playQuality)).toEqual([999000, 'hires', 'atmosphere', 'master'])
   for (const time of [60, 30, 93]) {
     source.beforeSeek()
     s.time = time
@@ -308,12 +305,12 @@ it('同一菜单重复检测相同录音，只发布最后一次检测结果', a
   const { source, find, choice, check, s } = fixture()
   await find()
   const old = deferred<SourceProbe>()
-  inspect.mockReturnValueOnce(old.result).mockResolvedValueOnce({
+  inspect.mockReturnValueOnce(old.promise).mockResolvedValueOnce({
     level: 320000, label: '320 kbps', verified: [{ level: 320000, tier: 320000, label: '320 kbps' }]
   })
   const previous = check()
   expect((await check())?.label).toBe('320 kbps')
-  old.done({ level: 320000, label: '128 kbps', verified: [{ level: 320000, tier: 128000, label: '128 kbps' }] })
+  old.resolve({ level: 320000, label: '128 kbps', verified: [{ level: 320000, tier: 128000, label: '128 kbps' }] })
   expect(await previous).toBeUndefined()
   s.actualQuality = '320 kbps'
   expect(await source.switchSource(choice)).toBe('')
@@ -324,11 +321,11 @@ it('取消后复用相同菜单标识和会话时，迟到检测无返回值', a
   const { source, find, check, choice } = fixture()
   await find()
   const old = deferred<SourceProbe>()
-  inspect.mockReturnValueOnce(old.result)
+  inspect.mockReturnValueOnce(old.promise)
   const previous = check()
   source.picker.cancel(choice.token)
   await find()
-  old.done({ level: 320000, label: '320 kbps', verified: [] })
+  old.resolve({ level: 320000, label: '320 kbps', verified: [] })
   expect(await previous).toBeUndefined()
 })
 
@@ -347,7 +344,7 @@ it.each(['queue', 'window', 'close'])('预热完成与实际接管之间归属�
 it('同会话切回同一录音也不能接受旧解码器迟到的报错和歌词', async () => {
   const { source, start, track, s, failure } = fixture()
   const old = deferred<{ lyric: string }>()
-  loadLyrics.mockReturnValueOnce(old.result)
+  loadLyrics.mockReturnValueOnce(old.promise)
   const first = await start()
   source.picker.warmed(first.id, true)
   expect(await first.result).toBe('')
@@ -356,8 +353,8 @@ it('同会话切回同一录音也不能接受旧解码器迟到的报错和歌�
   source.picker.warmed(second.id, true)
   expect(await second.result).toBe('')
   expect(s.handoff).toBe(second.id)
-  old.done({ lyric: '旧歌词' })
-  await old.result
+  old.resolve({ lyric: '旧歌词' })
+  await old.promise
   report(Error('late'))
   source.recoverAudio('新失败')
   expect(failure).toHaveBeenCalledWith('新失败')
@@ -371,4 +368,26 @@ it('预热通知发送失败后立即释放计时器', async () => {
   send.mockImplementationOnce(() => { throw Error('window closed') })
   await source.switchSource(choice)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('预热就绪后同编号录音被替换，不允许旧解码器接管', async () => {
+  const { source, start, s, send, track } = fixture()
+  const { id, result } = await start()
+  source.picker.warmed(id, true)
+  s.tracks[track.id] = { ...track, title: '重扫后的录音' }
+  await result
+  expect(s.handoff).toBeUndefined()
+  expect(send).toHaveBeenLastCalledWith('warm-audio', { id, session: 4, cancel: true })
+  source.close()
+})
+
+it('打开菜单后同编号录音已替换，旧菜单不得探测或换源', async () => {
+  const { source, find, check, choice, s, track, send } = fixture()
+  await find()
+  s.tracks[track.id] = { ...track, title: '新录音' }
+  await check()
+  expect(inspect).not.toHaveBeenCalled()
+  expect(await source.switchSource(choice)).toBeTruthy()
+  expect(send).not.toHaveBeenCalled()
+  source.close()
 })

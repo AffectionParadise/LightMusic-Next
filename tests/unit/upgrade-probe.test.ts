@@ -6,7 +6,7 @@ import { remoteTrack } from '../../src/services/media/remote'
 import { empty, type Prefs } from '../../src/shared/model'
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }))
-vi.mock('../../src/main/playback/media', () => ({ playbackStream: read }))
+vi.mock('../../src/main/playback/playbackStream', () => ({ playbackStream: read }))
 vi.mock('../../src/main/library/library', () => ({ publicInfo: vi.fn() }))
 
 const track = remoteTrack('NC', '32', '测试录音', '歌手', '发行版', 4)[0]

@@ -176,6 +176,20 @@ try {
     }
   }, { low: clips[128].url, high: clips[320].url, hash, nc, origin, qqDownload, resume, expireLink, competing, retry, peers, weak })
   const w = await app.firstWindow()
+  if (duringWarmup) {
+    // 在主进程发送预热通知前记录探测边界，不延迟渲染端收到通知后的连续拖动。
+    const main = await app.browserWindow(w)
+    await main.evaluate(win => {
+      const web = win.webContents
+      const send = web.send.bind(web)
+      const starts = globalThis.warmProbeStarts = []
+      web.send = (channel, ...args) => {
+        if (channel === 'warm-audio' && !args[0].cancel)
+          starts.push({ id: args[0].id, offset: globalThis.qualityReads.length })
+        return send(channel, ...args)
+      }
+    })
+  }
   if (queue === 'pcm') await w.evaluate(localId => {
     // 部分 Chromium 可直接解码 AIFF，只让本地媒体直读失败，验证真实转换后的 PCM 路径。
     const proto = HTMLMediaElement.prototype
@@ -304,7 +318,17 @@ try {
     assert.equal(warms.at(-1), upgraded.handoff)
     if (duringWarmup) {
       assert.ok(current(upgraded).time >= 8.9 && current(upgraded).time < 15)
-      assert.equal((await requests()).filter(([rate, range]) => rate === 320 && range === 'bytes=0-1023').length, 1)
+      const starts = await app.evaluate(() => globalThis.warmProbeStarts)
+      assert.deepEqual(starts.map(row => row.id), warms)
+      const reads = await requests()
+      const probes = reads.slice(0, starts[0].offset).filter(([rate, range]) => rate === 320 && range === 'bytes=0-1023')
+      assert.ok(probes.length > 0)
+      // 同一个 HQ 样本对各档位返回相同内容。目标 HQ 时首档即命中，目标无损时还要核验三个增强档。
+      if (!competing && playQuality === 320000) assert.equal(probes.length, 1)
+      if (!competing && playQuality === 999000) assert.equal(probes.length, 4)
+      const repeated = reads.slice(starts[0].offset).filter(([, range]) => range === 'bytes=0-1023')
+      assert.deepEqual(repeated, [], '拖动后重复探测已核验的录音')
+      console.log('预热前 HQ 探测与拖动后新增探测', probes.length, repeated.length, starts)
     }
     const offset = (await requests()).length
     if (competing) assert.ok((await requests()).some(([rate, range]) => rate === 128 && range === 'bytes=0-1023'))

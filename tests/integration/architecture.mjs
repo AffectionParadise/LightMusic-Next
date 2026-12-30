@@ -193,3 +193,17 @@ test('曲库直接使用本地转换，启动生命周期不能反向注册消�
     'main/index.ts': "import { setupProtocol } from './playback/media'"
   }), [])
 })
+
+test('换源、探测和缓存不能反向加载媒体协议入口', () => {
+  const errors = inspect({
+    'main/playback/menu.ts': "import type { Reader } from './media.js'",
+    'main/playback/probe.ts': "export { open } from './media'",
+    'main/playback/cache.ts': "const load = () => import('./media')"
+  })
+  assert.equal(errors.length, 3)
+  assert.match(errors.join('\n'), /读流模块/)
+  assert.deepEqual(inspect({
+    'main/assembly/media.ts': "import { setupProtocol } from '../playback/media'",
+    'main/playback/menu.ts': "import { playbackStream } from './playbackStream'"
+  }), [])
+})

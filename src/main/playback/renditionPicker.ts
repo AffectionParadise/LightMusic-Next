@@ -1,10 +1,11 @@
+import { captureRecording } from './requestIdentity'
 import { inspectSourceQuality } from '../../core/sourceQuality'
 import { active, type Local, type Prefs, type State } from '../../shared/model'
 import type { Command } from '../../shared/command'
 import { deliveredLevel, type AudioLevel, type SourceProbe } from '../../shared/quality'
 import { alternatives, deliveredSource, qualityLabel } from '../../services/online'
 import { publicInfo } from '../library/library'
-import { playbackStream } from './media'
+import { playbackStream } from './playbackStream'
 import { missingAudioLevel } from '../../services/media/mediaPolicy'
 
 export type RenditionChoice = Omit<Extract<Command, { type: 'switchSource' }>, 'type'>
@@ -21,7 +22,7 @@ export function createRenditionPicker({
   type SourceMenu = {
     token: string
     session: number
-    key: string
+    ownsRecording: () => boolean
     pending: Map<string, AbortController>
     control: AbortController
     choices: Local[]
@@ -30,7 +31,7 @@ export function createRenditionPicker({
   let sourceMenu: SourceMenu | undefined
 
   function owns(menu: SourceMenu) {
-    return sourceMenu === menu && menu.key === s.current && menu.session === s.session && !menu.control.signal.aborted
+    return sourceMenu === menu && menu.ownsRecording() && !menu.control.signal.aborted
   }
 
   async function inspectSource(menu: SourceMenu, track: Local) {
@@ -43,6 +44,8 @@ export function createRenditionPicker({
     const providers = new Map<AudioLevel, string>()
     const signal = AbortSignal.any([menu.control.signal, check.signal, AbortSignal.timeout(15000)])
     const result = await inspectSourceQuality(track.source, signal, async (level, attempt) => {
+      if (!owns(menu)) check.abort()
+      check.signal.throwIfAborted()
       const response = await playbackStream(track, 'bytes=0-16383', attempt, playbackPrefs(level))
       try {
         const label = qualityLabel(track, response)
@@ -122,12 +125,14 @@ export function createRenditionPicker({
   async function findSources(session: number, token: string, currentOnly: boolean) {
     const t = active(s)
     if (!t?.source || t.video || session !== s.session) return []
+    const ownsRecording = captureRecording(s, lookup)
+    if (!ownsRecording) return []
     beforeOpen()
     cancelSourceMenu()
     const menu: SourceMenu = {
       token,
       session,
-      key: s.current,
+      ownsRecording,
       pending: new Map(),
       control: new AbortController(),
       choices: [],

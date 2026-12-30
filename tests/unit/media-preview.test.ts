@@ -57,3 +57,32 @@ it('猫耳清单失败按发起请求的会话回报', async () => {
   expect(report).toHaveBeenCalledOnce()
   expect(quality).not.toHaveBeenCalled()
 })
+
+it('读取本地文件时空的字节区间不能回退为整段音频', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises')
+  const { join } = await import('node:path')
+  const { tmpdir } = await import('node:os')
+  const dir = await mkdtemp(join(tmpdir(), 'light-range-'))
+  try {
+    const path = join(dir, 'recording.bin')
+    await writeFile(path, 'abcdefgh')
+    const { track } = protocol(false)
+    Object.assign(track, { path, format: 'FLAC' })
+    const handle = api.register.mock.calls[0][1] as (request: Request) => Promise<Response>
+    const read = (range?: string) => handle(new Request('light://media/sample', { headers: range ? { range } : {} }))
+    for (const [range, expected] of [[undefined, 'abcdefgh'], ['bytes=2-4', 'cde'], ['bytes=-3', 'fgh'], ['bytes=6-', 'gh'], ['bytes=7-99', 'h']]) {
+      const response = await read(range)
+      expect(response.status).toBe(range ? 206 : 200)
+      expect(response.headers.get('content-type')).toBe('audio/flac')
+      expect(await response.text()).toBe(expected)
+    }
+    for (const range of ['bytes=-0', 'bytes=8-', 'bytes=4-2', 'bytes=-']) {
+      const response = await read(range)
+      await response.body?.cancel()
+      expect(response.status).toBe(416)
+      expect(response.headers.get('content-range')).toBe('bytes */8')
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

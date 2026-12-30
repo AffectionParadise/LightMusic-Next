@@ -78,3 +78,16 @@ it.each(['changed track','disabled retries','denied access'])('returns a protoco
   expect((await read()).status).toBe(502)
   expect(api.stream).toHaveBeenCalledTimes(1)
 })
+
+it.each(['cached', undefined] as const)('响应抵达时节拍访问降为 %s，释放迟到的响应体', async permission => {
+  const { read, grant, quality } = probe()
+  const cancel = vi.fn()
+  api.stream.mockImplementationOnce(() => {
+    grant.mockReturnValue(permission)
+    return new Response(new ReadableStream({ cancel }))
+  })
+  const response = await read()
+  expect(response.status).toBe(403)
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(quality).not.toHaveBeenCalled()
+})

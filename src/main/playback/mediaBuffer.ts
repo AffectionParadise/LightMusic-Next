@@ -1,3 +1,4 @@
+import { mediaRange } from './mediaRange'
 import { createReadStream, lstatSync, readdirSync, unlinkSync } from 'node:fs'
 import { open, lstat, unlink, readdir, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -299,19 +300,10 @@ export class AudioCache {
       this.drop(key, e)
       return
     }
-    const m = range?.match(/^bytes=(\d*)-(\d*)$/)
-    if (range && (!m || (!m[1] && !m[2]))) return
-    const start = m ? (m[1] ? +m[1] : Math.max(0, e.size - Number(m[2]))) : 0
-    const end = m?.[1] && m[2] ? Math.min(+m[2], e.size - 1) : e.size - 1
-    if (start > end || start < 0) return
-    if (!e.memory && !(await this.validFile(key, e))) return
-    const headers = new Headers({
-      'Accept-Ranges': 'bytes',
-      'Access-Control-Allow-Origin': '*',
-      'Content-Type': e.mime,
-      'Content-Length': String(end - start + 1)
-    })
-    if (m) headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + e.size)
+    const part = mediaRange(e.size, range, e.mime)
+    if (!part || (!e.memory && !(await this.validFile(key, e)))) return
+    if (this.entries.get(key) !== e) return
+    const { start, end, headers, status } = part
     this.entries.delete(key)
     this.entries.set(key, e)
     this.hits++
@@ -326,7 +318,7 @@ export class AudioCache {
           if (offset > end) controller.close()
         }
       })
-      return { response: new Response(body, { status: m ? 206 : 200, headers }), label: e.label, via: e.via }
+      return { response: new Response(body, { status, headers }), label: e.label, via: e.via }
     }
     const reader = createReadStream(e.path, { start, end })
     this.readers.add(reader)
@@ -335,7 +327,7 @@ export class AudioCache {
       this.reserve(0)
     })
     const body = Readable.toWeb(reader) as ReadableStream<Uint8Array>
-    return { response: new Response(body, { status: m ? 206 : 200, headers }), label: e.label, via: e.via }
+    return { response: new Response(body, { status, headers }), label: e.label, via: e.via }
   }
   async begin(
     key: string,

@@ -1,19 +1,16 @@
+import { artworkResponse, type ArtworkRecovery, type ArtworkSource } from './artworkResponse'
 import { waitForStage } from './debugStage'
-import { fitsCover } from '../coverSize'
-import type { ArtworkRepair } from '../library/entityArtwork'
 import { backgroundVideo } from './backgroundVideo'
 import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
-import { responseBytes } from '../../services/media/remote'
-import { artworkCandidates, avatarCandidates, rasterMime } from '../../shared/picture'
-import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import type { NextRendition } from './nextSource'
 import type { MediaCallbacks } from './mediaCallbacks'
 import { openStream } from './openStream'
 import { hasMediaPrefix, mp3PlaybackBody } from '../../services/media/mediaInspection'
-import { lxStream } from '../integrations/lx'
+import { playbackStream } from './playbackStream'
+import { mediaRange } from './mediaRange'
 import { fontPath } from '../preferences/fontLibrary'
 import { fonts } from '../../shared/fonts'
 import { preferredAudio, streamTier } from '../../shared/quality'
@@ -29,58 +26,18 @@ import { stat } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { net, protocol, session } from 'electron'
 import { displayPartition } from '../windows/displaySession'
-import type { Local, Prefs, LxPlayback } from '../../shared/model'
-import { biliDelivery, deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
+import type { Local, LxPlayback } from '../../shared/model'
+import { biliDelivery, deliveredSource, qualityLabel } from '../../services/online'
 import { listener } from '../../services/integrations/sourceAccount'
 import catalog from '../../shared/catalog.json'
 
-export async function playbackStream(
-  track: Local,
-  range: string | null,
-  signal: AbortSignal,
-  prefs: Prefs,
-  report?: (lx: LxPlayback) => void,
-  probeOnly = false
-) {
-  if (track.source === 'LX') {
-    // 插件自己的目录编号无法交给内置平台。切换或移除后也不得复用其他音源的同号曲目。
-    const media = await lxStream(track, range, signal, preferredAudio(prefs), prefs.mediaTimeout * 1000, report, probeOnly)
-    if (!media) throw Error('Plugin track unavailable')
-    return media
-  }
-  if (track.source && !sourceManifest(track.source)) throw Error('source')
-  const level = preferredAudio(prefs)
-  const native = async (probe: AbortSignal) => ({
-    response: await stream(
-      track,
-      range,
-      probe,
-      track.video ? prefs.mvQuality : level,
-      'play',
-      probeOnly ? 'probe' : true,
-      prefs.javaResolvers
-    )
-  })
-  if (listener(track.source)) return (await native(signal)).response
-  let lx: LxPlayback | undefined
-  const first = await lxStream(track, range, signal, level, prefs.mediaTimeout * 1000, (result) => {
-    lx = result
-  }, probeOnly)
-  const { response } = first
-    ? await preferLosslessStream({ response: first }, level, signal, native, track)
-    : await native(signal).catch((error) => {
-        if (lx) report?.(lx)
-        throw error
-      })
-  if (lx) report?.({ ...lx, used: response === first })
-  return response
-}
+export { playbackStream }
 
 export function setupProtocol(
   root: string,
   cache: string,
   get: MediaCallbacks['get'],
-  art: (id: string) => string | { src: string; original?: string } | ArtworkRepair | undefined,
+  art: ArtworkSource,
   prefs: MediaCallbacks['prefs'],
   quality: MediaCallbacks['quality'],
   watch?: MediaCallbacks['watch'],
@@ -89,7 +46,7 @@ export function setupProtocol(
   observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
   prepareNext?: MediaCallbacks['prepareNext'],
   startupCheck?: (source: string) => Promise<void> | undefined,
-  recoverArtwork?: (id: string, signal: AbortSignal) => Promise<ArtworkRepair | undefined> | undefined,
+  recoverArtwork?: ArtworkRecovery,
   serverAudio?: (id: string, req: Request) => Promise<Response>,
   tempoAccess?: (id: string, session: number, job: number) => 'online' | 'cached' | undefined
 ) {
@@ -169,78 +126,7 @@ export function setupProtocol(
         )
         return new Response(response.body, { headers: policy })
       }
-      if (u.host === 'art') {
-        const resource = art(id)
-        const imageHeaders = new Headers({ 'Access-Control-Allow-Origin': '*' })
-        if (id.startsWith('avatar-account-')) imageHeaders.set('Cache-Control', 'private, no-store')
-        const avatar = id.startsWith('avatar-') || /^tile-(?:[A-Z]{2}-)?user-/.test(id)
-        const large = u.searchParams.has('large')
-        const serve = async (url: string, original?: string, repair?: ArtworkRepair) => {
-          const candidates = avatar
-            ? avatarCandidates(url, original, large)
-            : artworkCandidates(url, large || (u.searchParams.has('tile') ? 'tile' : false))
-          for (const candidate of candidates) {
-            req.signal.throwIfAborted()
-            const signal = AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
-            const r = await fetchArtwork(candidate, signal).catch(() => undefined)
-            if (!r) continue
-            let mime = (r.headers.get('content-type') || '')
-              .split(';')[0]
-              .toLowerCase()
-              .replace('image/jpg', 'image/jpeg')
-            const upgraded = candidate !== url && !avatar
-            if (
-              r.ok &&
-              (((repair || upgraded) && /^image\/(jpeg|png|webp)$/.test(mime)) ||
-                mime === 'application/force-download' ||
-                mime === 'application/octet-stream' ||
-                mime === 'binary/octet-stream')
-            ) {
-              const bytes = await responseBytes(r).catch(() => undefined)
-              // 少数 CDN 会以 200 状态返回微小占位内容或无效正文。
-              if (!bytes || ((upgraded || repair) && !fitsCover(bytes, upgraded ? 64 : 16))) continue
-              mime = rasterMime(bytes) || ''
-              if (!mime) continue
-              req.signal.throwIfAborted()
-              repair?.accept()
-              imageHeaders.set('Content-Type', mime)
-              imageHeaders.set('X-Content-Type-Options', 'nosniff')
-              return new Response(new Uint8Array(bytes), { headers: imageHeaders })
-            }
-            if (
-              !r.ok ||
-              (!/^image\/(jpeg|png|webp|avif)$/.test(mime) &&
-                !(avatar && mime === 'image/gif')) ||
-              Number(r.headers.get('content-length')) > 8388608
-            ) {
-              await r.body?.cancel()
-              continue
-            }
-            imageHeaders.set('Content-Type', mime)
-            return new Response(r.body, { headers: imageHeaders })
-          }
-        }
-        if (resource) {
-          const response = typeof resource === 'string'
-            ? await serve(resource)
-            : 'accept' in resource
-              ? await serve(resource.src, undefined, resource)
-              : await serve(resource.src, resource.original)
-          if (response) return response
-          if (typeof resource !== 'string' && 'accept' in resource && resource.fallback && resource.fallback !== resource.src) {
-            const previous = await serve(resource.fallback)
-            if (previous) return previous
-          }
-        }
-        if (req.method === 'GET' && id.startsWith('tile-')) {
-          const repair = await recoverArtwork?.(id, req.signal)
-          if (repair) {
-            const response = await serve(repair.src, undefined, repair)
-            if (response) return response
-          }
-        }
-        throw Error()
-      }
+      if (u.host === 'art') return await artworkResponse(req, u, id, art, recoverArtwork)
       if (u.host === 'theme' && catalog.themes.some((t) => t.image === id))
         file = join(root, 'theme/images', id)
       if (u.host === 'theme' && /^[a-f0-9-]{36}\.png$/.test(id)) file = join(cache, '../themes', id)
@@ -318,20 +204,25 @@ export function setupProtocol(
             // 与主解码器共用启动账号检查。跳转保留任务，切换会话或账号则失效。
             const checking = startupCheck?.(source)
             if (checking) await checking
-            const access = () => !req.signal.aborted && !listener(source) && check()
+            const access = () => !req.signal.aborted && get(id) === t && !listener(source) && check()
             if (!access()) return new Response(null, { status: 403 })
             const settings = prefs(id)
             const key = audioCache?.key(t, settings, true)
             const hit = key && await audioCache?.hit(key,null,true)
             if (hit) {
               if (access()) return hit.response
-              await hit.response.body?.cancel()
+              await hit.response.body?.cancel().catch(() => {})
             } else if (access() === 'online') {
               // 在协议错误处理范围内等待。仅收到响应头前且授权仍有效时重试传输错误。
               // 咪咕可能限制普通 GET，按播放器方式从零字节请求录音，严禁解码残缺范围。
               const range = source === 'MG' ? 'bytes=0-' : null
               const audio = await openStream(req.signal, settings.connectionRetries > 0,
                 () => playbackStream(t,range,req.signal,settings), () => access() === 'online')
+              // 响应头到达前可能切歌、换账号，或已收回在线分析许可。
+              if (access() !== 'online') {
+                await audio.body?.cancel().catch(() => {})
+                return new Response(null, { status: 403 })
+              }
               if (audio.status === 206) {
                 const size = fullLength(audio)
                 if (!size || audio.headers.get('content-range')?.toLowerCase() !== 'bytes 0-' + (size - 1) + '/' + size) {
@@ -451,11 +342,6 @@ export function setupProtocol(
       if (file) {
         if (u.host === 'media' || u.host === 'pcm' || u.host === 'hls' || u.host === 'backdrop') {
           const { size } = await stat(file)
-          const m = headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/)
-          const start = m ? (m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]))) : 0
-          const end = m?.[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1
-          if (start > end || end >= size)
-            return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
           const mime: Record<string, string> = {
             wav: 'audio/wav',
             aiff: 'audio/aiff',
@@ -477,17 +363,11 @@ export function setupProtocol(
           }
           const scanned = u.host === 'media' && t?.path === file && !t.video ? t.format?.toLowerCase() : ''
           const type = scanned && Object.hasOwn(mime, scanned) ? scanned : extname(file).slice(1).toLowerCase()
-          const h = new Headers({
-            'Accept-Ranges': 'bytes',
-            'Content-Length': String(end - start + 1),
-            'Content-Type': mime[type] || 'application/octet-stream',
-            'Access-Control-Allow-Origin': '*'
-          })
-          if (m) h.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size)
-          return new Response(Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream, {
-            headers: h,
-            status: m ? 206 : 200
-          })
+          const part = mediaRange(size, headers.get('range'), mime[type] || 'application/octet-stream')
+          if (!part) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
+          const { start, end, headers: responseHeaders, status } = part
+          const stream = createReadStream(file, { start, end, signal: req.signal })
+          return new Response(Readable.toWeb(stream) as ReadableStream, { headers: responseHeaders, status })
         }
         const r = await net.fetch(pathToFileURL(file).href, { headers })
         const h = new Headers(r.headers)
