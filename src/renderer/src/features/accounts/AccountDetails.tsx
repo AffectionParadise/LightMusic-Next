@@ -1,3 +1,5 @@
+import { accountBatchLimit } from '../../../../shared/sourceAccounts'
+import { accountBatch } from './accountItemModel'
 import type {
   PersonalAction,
   PersonalItem,
@@ -30,26 +32,20 @@ type BatchProps = {
 }
 export function TrackBatchItems({ songs, selected, run, en, clear, localActions, invert }: BatchProps) {
   const cn = (a: string, b: string) => (en ? b : a)
-  const playable = songs.filter(item => !item.unavailable)
-  const downloads = songs.filter(item => item.download)
+  const { playable, downloads, video, play, overLimit } = accountBatch(songs, selected, en)
   const count = ' · ' + playable.length
-  const video = songs.every((item) => item.video)
   return (
     <>
-      {songs.length > 500 ? (
+      {overLimit ? (
         <button disabled role="menuitem">
           {video
-            ? cn('一次最多操作 500 个视频，请缩小选择范围', 'Select up to 500 videos')
-            : cn('一次最多操作 500 首，请缩小选择范围', 'Select up to 500 tracks')}
+            ? cn('一次最多操作 ' + accountBatchLimit + ' 个视频，请缩小选择范围', 'Select up to ' + accountBatchLimit + ' videos')
+            : cn('一次最多操作 ' + accountBatchLimit + ' 首，请缩小选择范围', 'Select up to ' + accountBatchLimit + ' tracks')}
         </button>
       ) : (
         <>
           {!!playable.length && <Choice icon={selected ? 'playResults' : 'playAll'} click={() => run('play', playable)}>
-            {(selected
-              ? cn('播放所选', 'Play selected')
-              : video
-                ? cn('播放已加载视频', 'Play loaded videos')
-                : cn('播放已加载歌曲', 'Play loaded tracks')) + count}
+            {play + count}
           </Choice>}
           {selected && !!playable.length && (
             <Choice icon="playNext" click={() => run('insert', playable)}>
@@ -89,14 +85,8 @@ export function TrackBatchItems({ songs, selected, run, en, clear, localActions,
 export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }) {
   const { en, songs, selected, run, clear } = props
   if (!songs.length) return null
-  const playable = songs.filter(item => !item.unavailable)
-  const video = songs.every((item) => item.video)
+  const { playable, video, play, overLimit } = accountBatch(songs, selected, en)
   const cn = (a: string, b: string) => (en ? b : a)
-  const play = selected
-    ? cn('播放所选', 'Play selected')
-    : video
-      ? cn('播放已加载视频', 'Play loaded videos')
-      : cn('播放已加载歌曲', 'Play loaded tracks')
   const cancel = cn('取消选择', 'Clear selection')
   return (
     <>
@@ -113,7 +103,7 @@ export function LoadedActions({ busy, ...props }: BatchProps & { busy: boolean }
           <span>{songs.length}</span>
         </button>
       )}
-      {songs.length <= 500 && (
+      {!overLimit && (
         <button
           type="button"
           className="btn account-play-loaded"

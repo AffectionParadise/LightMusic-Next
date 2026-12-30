@@ -10,6 +10,7 @@ import {
   accountSources,
   personalFeeds,
   accountItemLimit,
+  accountBatchLimit,
   type AccountResult
 } from '../../shared/sourceAccounts'
 
@@ -59,7 +60,7 @@ export const accountSchema = z
       keys: z
         .array(z.uuid())
         .min(1)
-        .max(500)
+        .max(accountBatchLimit)
         .refine((keys) => new Set(keys).size === keys.length)
     }),
     z.strictObject({

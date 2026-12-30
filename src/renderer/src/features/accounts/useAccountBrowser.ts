@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey } from '../../../../shared/model'
 import type { CommentTarget } from '../../../../shared/comments'
 import { sourceName } from '../../../../shared/catalogue'
-import { accountItemLimit } from '../../../../shared/sourceAccounts'
+import { accountPlaybackItems } from './accountItemModel'
+import { accountBatchLimit, accountItemLimit } from '../../../../shared/sourceAccounts'
 import type {
   AccountRequest,
   PersonalLink,
@@ -395,9 +396,9 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     obscured: !!(recording || videoDetail || covered || discussion)
   })
   function act(action: PersonalAction, items: PersonalItem[]) {
-    if (!items.length || items.length > 500 || busy) return
+    if (!items.length || items.length > accountBatchLimit || busy) return
     if (action === 'play' || action === 'insert' || action === 'append') {
-      items = items.filter((item) => !item.unavailable)
+      items = accountPlaybackItems(items)
       if (!items.length) return show(accountError('unavailable', en))
     }
     void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
@@ -510,7 +511,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     load('playlist', 1, item.key)
   }
   function prepare(items: PersonalItem[], prepared: () => void) {
-    if (!items.length || items.length > 500 || items.some((item) => !item.media)) return
+    if (!items.length || items.length > accountBatchLimit || items.some((item) => !item.media)) return
     void run({ ...base, op: 'tracks', action: 'prepare', keys: items.map((item) => item.key) }, false, {
       prepared
     })

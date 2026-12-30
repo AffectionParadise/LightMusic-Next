@@ -3,40 +3,33 @@ import { entityKey, type Entity } from '../../../../shared/model'
 import { supports, sourceName } from '../../../../shared/catalogue'
 import { directoryKind } from '../../../../shared/directoryDownload'
 import type { PersonalItem, SourceAccount } from '../../../../shared/sourceAccounts'
-import { Choice } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
-import { ResourceMenu } from '../../ui/ResourceTools'
 import { VideoPoster } from '../catalogue/VideoPoster'
 import { TrackHeading } from '../tracks/TrackRow'
 import { mediaTitle } from '../tracks/mediaTitle'
-import { DownloadAll } from '../tracks/DownloadAll'
 import { AccountVideoCaption } from './AccountVideoCaption'
 import {
   PersonalTrack,
   AccountTile,
   DetailArrow,
-  TrackBatchItems,
   MediaMark,
   accountCountFeed,
   type cardLayout
 } from './AccountDetails'
 import { AccountRow } from './AccountRow'
-import { AccountFeedback } from './AccountFeedback'
+import { AccountItemMenu } from './AccountItemMenu'
 import { countLabels } from './sections'
-import { Cloud, CloudCheck, Disc3, MicVocal, BookmarkPlus, BookmarkMinus } from 'lucide-react'
+import { Cloud, CloudCheck, BookmarkPlus, BookmarkMinus } from 'lucide-react'
 import type { Send, Shared } from '../../lib/appContract'
 import type { ArtworkMotion } from '../../lib/entityMotion'
 import type { AccountBrowser } from './useAccountBrowser'
-import { ResourceActions } from '../catalogue/ResourceActions'
 import { Btn } from '../../ui/Btn'
-import { accountError } from './session'
 import {
   accountItemCapabilities,
   accountItemMetrics,
   accountItemRows,
-  accountItemTrack,
   isAccountDirectory
 } from './accountItemModel'
 
@@ -94,10 +87,9 @@ export function AccountItems({
     cloudAction,
     openChild,
     openAccountList,
-    prepare,
-    openComments
+    prepare
   } = browser.rows
-  const { songs, selectedSongs, picked, select, invertSongs } = browser.selection
+  const { songs, picked } = browser.selection
   const { source } = a
   const menu = useItemMenu()
   if (!data || !route) return null
@@ -130,31 +122,6 @@ export function AccountItems({
         route?.feed !== 'followingDynamic')
     )
   }
-  const see = (item: PersonalItem) => inspectItem(item, !!isVideoDetail(item))
-  function trackActions(item: PersonalItem) {
-    const track = accountItemTrack(item, source)
-    if (!track) return null
-    const action: Send = (cmd) => {
-      if (cmd.type === 'download') act('download', [item])
-      else if (cmd.type === 'downloadCenter' || cmd.type === 'retry' || cmd.type === 'showDownload')
-        send(cmd)
-      else prepare([item], () => send(cmd))
-    }
-    return (
-      <ResourceActions
-        item={track}
-        account={item}
-        jobs={jobs}
-        en={en}
-        send={action}
-        external={!item.unavailable}
-        open={(name) => prepare([item], () => openPanel(name))}
-        comments={() => link(item, 'comments')}
-        visit={(page) => goTo(page, item.key)}
-        biliDetails={item.video && !!item.videoId}
-      />
-    )
-  }
   // 混合集合的曲号、键盘选区和队列顺序须一致。
   const rows = accountItemRows(data.items, songs, layout)
   const { listeningTime, metrics } = accountItemMetrics(songs, showPlays)
@@ -180,19 +147,43 @@ export function AccountItems({
         />
       )}
       {rows.map((item, index) => {
-        const song = item.kind === 'song',
-          list = item.kind === 'playlist'
+        const tile = (directory || videoGrid) && item.kind !== 'song'
+        const countFeed = route.feed === 'counts' ? accountCountFeed(item.title, a.feeds) : undefined
+        const capabilities = accountItemCapabilities({
+          item,
+          source,
+          tile,
+          editPlaylists: a.editPlaylists,
+          adding: !!adding,
+          recheck: !!recheck,
+          restricted: !!restricted,
+          accountLikes: !!a.likes,
+          accountSync: !!a.sync,
+          routeIsLikes: route.feed === 'likes',
+          cloudLiked: !!cloud.get(item.identity ?? item.key),
+          countFeed: !!countFeed
+        })
+        const {
+          song, list, canQueue, canChooseList,
+          canLike,
+          unlike,
+          canSubscribe,
+          profile,
+          favoriteKey,
+          canFavoriteResource,
+          actionable
+        } = capabilities
         const video = videoGrid && song && item.video
         const rowTitle = song ? mediaTitle(item.title, en, item.video) : item.title
-        const tile = (directory || videoGrid) && !song
-        const track = song && !item.video && item.track !== false
-        const countFeed = route.feed === 'counts' ? accountCountFeed(item.title, a.feeds) : undefined
+        const videoDetail = !!isVideoDetail(item)
+        const inspect = () => inspectItem(item, videoDetail)
+        const openOnClick = !!(list || item.entity || item.resource || countFeed)
         const selected = picked.has(item.key)
-        const inspectName = isVideoDetail(item)
+        const inspectName = videoDetail
           ? cn('视频详情', 'Video details')
           : cn('歌曲详情', 'Track details')
         const external = item.resource && !supports(source, item.resource.kind + 'Id')
-        const detailName = isVideoDetail(item)
+        const detailName = videoDetail
           ? inspectName
           : external
             ? cn('打开来源网页', 'Open source page')
@@ -200,7 +191,7 @@ export function AccountItems({
         const open = () => {
           if (busy) return
           if (adding) {
-            if (list && item.editable && !recheck)
+            if (canChooseList)
               void confirm(
                 { ...base, op: 'member', list: item.key, key: adding.key, value: true },
                 cn('添加到云端歌单', 'Add to online playlist'),
@@ -211,7 +202,7 @@ export function AccountItems({
           // 视频仅作者署名可打开上传者主页。
           if (song && item.video) return playFrom(item)
           if (!song && item.resource && openResource(item)) return
-          if (tile && !item.entity && !isVideoDetail(item))
+          if (tile && !item.entity && !videoDetail)
             covers.capture(
               view.current?.querySelector<HTMLElement>('[data-entity-key="' + CSS.escape(item.key) + '"]')
             )
@@ -220,7 +211,7 @@ export function AccountItems({
             openChild(item, countFeed)
           } else if (song) playFrom(item)
           else if (list) openAccountList(item)
-          else if (tile) see(item)
+          else if (tile) inspect()
         }
         const more = cn('更多操作', 'More actions')
         const read = list && !item.resource ? cn('查看歌曲', 'Tracks') : song ? play : detailName
@@ -234,31 +225,6 @@ export function AccountItems({
             subscription,
             a.name + ' · ' + item.title
           )
-        const capabilities = accountItemCapabilities({
-          item,
-          source,
-          song,
-          track: !!track,
-          tile,
-          list,
-          adding: !!adding,
-          recheck: !!recheck,
-          restricted: !!restricted,
-          accountLikes: !!a.likes,
-          accountSync: !!a.sync,
-          routeIsLikes: route.feed === 'likes',
-          cloudLiked: !!cloud.get(item.identity ?? item.key),
-          countFeed: !!countFeed
-        })
-        const {
-          canLike,
-          unlike,
-          canSubscribe,
-          profile,
-          favoriteKey,
-          canFavoriteResource,
-          actionable
-        } = capabilities
         const likeLabel =
           source === 'QQ'
             ? unlike
@@ -326,134 +292,16 @@ export function AccountItems({
         const actions =
           !busy &&
           actionable &&
-          menu.render(item.key, rowTitle, () =>
-            song && selected && selectedSongs.length > 1 ? (
-              <TrackBatchItems
-                songs={selectedSongs}
-                localActions={localActions}
-                invert={invertSongs}
-                selected
-                run={act}
-                en={en}
-                clear={() => select(undefined)}
-              />
-            ) : (
-              <>
-                {song ? (
-                  <>
-                    <Choice
-                      icon="play"
-                      disabled={item.unavailable}
-                      click={open}
-                      hint={item.unavailable ? accountError('unavailable', en) : undefined}
-                    >
-                      {read}
-                    </Choice>
-                    {!item.unavailable && (
-                      <Choice icon="playNext" click={() => act('insert', [item])}>
-                        {cn('下一首播放', 'Play next')}
-                      </Choice>
-                    )}
-                    {!item.unavailable && (
-                      <Choice icon="append" click={() => act('append', [item])}>
-                        {cn('加入播放队列', 'Add to queue')}
-                      </Choice>
-                    )}
-                    {localActions([item], false)}
-                    <Choice icon="invertSelection" click={invertSongs}>
-                      {cn('反选当前列表', 'Invert selection')}
-                    </Choice>
-                    {canLike && (
-                      <Choice icon={unlike ? CloudCheck : Cloud} click={like}>
-                        {likeLabel}
-                      </Choice>
-                    )}
-                    {track && a.editPlaylists && !recheck && (
-                      <Choice icon="addToPlaylist" click={() => openChild(item, 'playlists', true)}>
-                        {cn('添加到云端歌单', 'Add to online playlist')}
-                      </Choice>
-                    )}
-                    <hr />
-                    <Choice icon={item.video ? 'videoInfo' : 'songInfo'} click={() => see(item)}>
-                      {inspectName}
-                    </Choice>
-                    {trackActions(item)}
-                    {!item.media && item.comments && (
-                      <Choice icon="comment" click={() => link(item, 'comments')}>
-                        {item.video ? cn('视频评论', 'Video comments') : cn('歌曲评论', 'Track comments')}
-                      </Choice>
-                    )}
-                    {!item.media && item.download && (
-                      <Choice
-                        icon={item.video ? 'downloadVideo' : 'download'}
-                        click={() => act('download', [item])}
-                      >
-                        {item.video ? cn('下载视频', 'Download video') : cn('下载歌曲', 'Download track')}
-                      </Choice>
-                    )}
-                    {item.albumLink && (
-                      <Choice icon={Disc3} click={() => link(item, 'album')}>
-                        {cn('查看专辑', 'View album')}
-                      </Choice>
-                    )}
-                    {item.artistLink && (
-                      <Choice icon={MicVocal} click={() => link(item, 'artist')}>
-                        {cn('查看歌手', 'View artist')}
-                      </Choice>
-                    )}
-                  </>
-                ) : (
-                  (tile || list || item.entity || item.resource || countFeed) && (
-                    <>
-                      {playAll && (
-                        <Choice icon="play" click={playAll}>
-                          {cn('播放全部歌曲', 'Play all songs')}
-                        </Choice>
-                      )}
-                      {resourceEntity ? (
-                        <ResourceActions
-                          item={resourceEntity}
-                          jobs={jobs}
-                          en={en}
-                          send={sendDirectory}
-                          open={openPanel}
-                          comments={(target) => openComments(item, target)}
-                          visit={(page) => goTo(page, item.key)}
-                        />
-                      ) : (
-                        item.cover && (
-                          <ResourceMenu item={{ title: item.title, cover: item.cover }} en={en} />
-                        )
-                      )}
-                      {resourceEntity && <DownloadAll item={resourceEntity} en={en} send={sendDirectory} />}
-                      <Choice icon={external ? 'external' : 'open'} click={open}>
-                        {read}
-                      </Choice>
-                    </>
-                  )
-                )}
-                {list && item.resource && item.editable && !recheck && (
-                  <Choice icon="manageCloudPlaylist" click={() => openAccountList(item)}>
-                    {cn('管理云端歌单', 'Manage online playlist')}
-                  </Choice>
-                )}
-                {canSubscribe && (
-                  <Choice icon={item.subscription ? BookmarkMinus : BookmarkPlus} click={subscribe}>
-                    {subscription}
-                  </Choice>
-                )}
-                {canFavoriteResource && !item.media && (
-                  <>
-                    {resourceEntity && <hr />}
-                    <Choice icon={resourceFavorite ? 'selectionUnlike' : 'favorite'} click={toggleFavorite}>
-                      {favoriteLabel}
-                    </Choice>
-                  </>
-                )}
-                <AccountFeedback browser={browser} accountName={a.name} item={item} en={en} track={track} />
-              </>
-            )
-          )
+          menu.render(item.key, rowTitle, () => (
+            <AccountItemMenu
+              item={item} account={a} en={en} browser={browser} capabilities={capabilities}
+              jobs={jobs} send={send} sendDirectory={sendDirectory} openPanel={openPanel} localActions={localActions}
+              resourceEntity={resourceEntity} resourceFavorite={resourceFavorite} external={!!external}
+              hasDirectoryActions={tile || openOnClick}
+              labels={{ read, likeLabel, favoriteLabel, subscription, inspectName }}
+              actions={{ open, inspect, like, toggleFavorite, subscribe, playAll }}
+            />
+          ))
         if (tile)
           return (
             <div
@@ -469,7 +317,7 @@ export function AccountItems({
                 en={en}
                 source={sourceName(source)}
                 choosing={!!adding}
-                busy={busy || (!!adding && (recheck || !list || !item.editable))}
+                busy={busy || (!!adding && !canChooseList)}
                 showPlays={showPlays}
                 open={open}
                 play={playAll}
@@ -510,7 +358,7 @@ export function AccountItems({
             actionable={actionable}
             events={events}
             open={open}
-            openOnClick={!!(list || item.entity || item.resource || countFeed)}
+            openOnClick={openOnClick}
           >
             {video ? (
               <>
@@ -529,12 +377,12 @@ export function AccountItems({
                   fallback={sourceName(source)}
                   en={en}
                   busy={busy}
-                  inspect={() => see(item)}
+                  inspect={inspect}
                   link={(target, artistIndex) => link(item, target, artistIndex)}
                 />
                 <div className="video-actions">
                   {moreButton}
-                  {item.media && !item.unavailable && (
+                  {item.media && canQueue && (
                     <Btn
                       title={queueNext ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
                       disabled={busy}
@@ -556,7 +404,7 @@ export function AccountItems({
                 en={en}
                 busy={busy}
                 play={open}
-                inspect={() => see(item)}
+                inspect={inspect}
                 link={(target, artistIndex) => link(item, target, artistIndex)}
               >
                 {canLike && !adding && (

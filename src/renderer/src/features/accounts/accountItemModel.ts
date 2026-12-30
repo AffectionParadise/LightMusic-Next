@@ -1,6 +1,6 @@
 import type { Track } from '../../../../shared/model'
 import { entityKey } from '../../../../shared/model'
-import type { AccountSource, PersonalItem } from '../../../../shared/sourceAccounts'
+import { accountBatchLimit, type AccountSource, type PersonalItem } from '../../../../shared/sourceAccounts'
 
 /** 把账号行的媒体字段映射成播放操作需要的曲目契约。 */
 export function accountItemTrack(item: PersonalItem, source: AccountSource): Track | undefined {
@@ -60,10 +60,8 @@ export function accountItemFavoriteKey(
 export type AccountItemCapabilityInput = {
   item: PersonalItem
   source: AccountSource
-  song: boolean
-  track: boolean
   tile: boolean
-  list: boolean
+  editPlaylists: boolean
   adding: boolean
   recheck: boolean
   restricted: boolean
@@ -77,18 +75,50 @@ export type AccountItemCapabilityInput = {
 /** 集中判断账号行的可用动作，避免菜单、卡片和快捷键各自维护条件。 */
 export function accountItemCapabilities(input: AccountItemCapabilityInput) {
   const { item } = input
+  const song = item.kind === 'song'
+  const list = item.kind === 'playlist'
+  const track = song && !item.video && item.track !== false
   const unlike = input.routeIsLikes || input.cloudLiked
   const canLike = !!(
-    input.track && input.accountLikes && input.accountSync &&
+    track && input.accountLikes && input.accountSync &&
     !input.restricted && !input.recheck
   )
   const canSubscribe = item.subscription !== undefined && !input.recheck
-  const profile = !input.song && item.entity === 'userId'
-  const favoriteKey = accountItemFavoriteKey(item, input.source, input.song)
+  const canQueue = song && !item.unavailable && !input.adding
+  const canAddToPlaylist = track && input.editPlaylists && !input.recheck && !input.adding
+  const canManageList = list && !!item.resource && !!item.editable && !input.recheck && !input.adding
+  const canChooseList = list && !!item.editable && !input.recheck
+  const profile = !song && item.entity === 'userId'
+  const favoriteKey = accountItemFavoriteKey(item, input.source, song)
   const canFavoriteResource = (!!favoriteKey || profile) && !input.adding
   const actionable = !input.adding && (
-    input.tile || input.list || input.song || canSubscribe || canFavoriteResource ||
+    input.tile || list || song || canSubscribe || canFavoriteResource ||
     !!item.entity || !!item.resource || input.countFeed
   )
-  return { unlike, canLike, canSubscribe, profile, favoriteKey, canFavoriteResource, actionable }
+  return {
+    song, track, list, unlike, canLike, canSubscribe, profile, favoriteKey, canFavoriteResource, actionable,
+    canQueue, canAddToPlaylist, canManageList, canChooseList
+  }
+}
+
+// 播放按出现位置保留重复录音，下载资格由来源单独提供。
+export function accountPlaybackItems(items: PersonalItem[]) {
+  return items.filter(item => !item.unavailable)
+}
+
+export function accountBatch(songs: PersonalItem[], selected: boolean, en: boolean) {
+  const video = songs.length > 0 && songs.every(item => item.video)
+  const cn = (zh: string, english: string) => en ? english : zh
+  const play = selected
+    ? cn('播放所选', 'Play selected')
+    : video
+      ? cn('播放已加载视频', 'Play loaded videos')
+      : cn('播放已加载歌曲', 'Play loaded tracks')
+  return {
+    playable: accountPlaybackItems(songs),
+    downloads: songs.filter(item => item.download),
+    overLimit: songs.length > accountBatchLimit,
+    video,
+    play
+  }
 }

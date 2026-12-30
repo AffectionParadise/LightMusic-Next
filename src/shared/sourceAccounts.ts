@@ -4,6 +4,8 @@ export const officialAccountSources = ['MG', 'ME', 'FS', 'LZ', 'DT', 'DB', 'QI',
 export const websiteOnlySources = ['YY'] as const
 export const accountSources = ['NC', 'KG', 'QQ', 'QS', 'BI', 'XM', ...officialAccountSources, ...websiteOnlySources] as const
 export const accountItemLimit = 1500
+// 从当前行连续播放可遍历已加载目录。批量操作单独限制一次提交的行数。
+export const accountBatchLimit = 500
 export const kugouMemberCooldownMs = 60000
 export type MemberRestriction = { code: 20028 | 34139; retryAt: number }
 export class KugouMemberError extends Error {

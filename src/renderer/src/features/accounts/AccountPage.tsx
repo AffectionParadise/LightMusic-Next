@@ -11,7 +11,7 @@ import {
   RecordingPanel,
   cardLayout
 } from './AccountDetails'
-import type { PersonalFeed, PersonalItem } from '../../../../shared/sourceAccounts'
+import { accountBatchLimit, type PersonalFeed, type PersonalItem } from '../../../../shared/sourceAccounts'
 import { Icon } from '../../ui/Controls'
 import './accountDetails.css'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -66,7 +66,7 @@ export function AccountPage(props: Props) {
   const nested = !!(detail || recording || plan || adding || parent)
   const { prepare } = browser.rows
   function localActions(items: PersonalItem[], batch = true) {
-    if (!items.length || items.length > 500) return null
+    if (!items.length || items.length > accountBatchLimit) return null
     // 队列保留重复项，收藏、加入歌单和下载按录音去重。
     const media = [
       ...new Map(items.filter((item) => item.media).map((item) => [item.media!.id, item])).values()

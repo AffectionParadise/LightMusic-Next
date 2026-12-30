@@ -50,10 +50,8 @@ describe('账号卡片数据模型', () => {
     const base = {
       item,
       source: 'NC' as const,
-      song: true,
-      track: true,
       tile: false,
-      list: false,
+      editPlaylists: true,
       adding: false,
       recheck: false,
       restricted: false,
@@ -68,4 +66,20 @@ describe('账号卡片数据模型', () => {
     expect(accountItemCapabilities({ ...base, adding: true })).toMatchObject({ canLike: true, canSubscribe: true, canFavoriteResource: false, actionable: false })
     expect(accountItemCapabilities({ ...base, routeIsLikes: true }).unlike).toBe(true)
   })
+})
+
+it('视频、失效歌曲和添加模式共用同一组队列及云端操作资格', () => {
+  const input = {
+    item: song('one'), source: 'NC' as const, tile: false, editPlaylists: true, adding: false, recheck: false,
+    restricted: false, accountLikes: true, accountSync: true, routeIsLikes: false, cloudLiked: true, countFeed: false
+  }
+  expect(accountItemCapabilities(input)).toMatchObject({ canQueue: true, canAddToPlaylist: true, unlike: true })
+  expect(accountItemCapabilities({ ...input, item: song('video', { video: true }) }))
+    .toMatchObject({ track: false, canLike: false, canAddToPlaylist: false, canQueue: true })
+  expect(accountItemCapabilities({ ...input, item: song('missing', { unavailable: true }) }).canQueue).toBe(false)
+  const item: PersonalItem = { key: 'p', kind: 'playlist', title: '歌单', editable: true, resource: { kind: 'playlist', id: '42' } }
+  expect(accountItemCapabilities({ ...input, item, adding: true }))
+    .toMatchObject({ canChooseList: true, canManageList: false, canQueue: false, actionable: false })
+  expect(accountItemCapabilities({ ...input, item, recheck: true }))
+    .toMatchObject({ canChooseList: false, canManageList: false })
 })
