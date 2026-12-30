@@ -258,6 +258,7 @@ MIT 许可证随 `app.asar` 打包到 `out/folia/licenses/iron-time.txt`。
 各 LIZI 目录保留原始 `mod.json`、`client.mjs` 和 `stage.mjs`，共用上游桥接代码的 AGPL-3.0
 许可文件。运行入口和场景都从这些源码构建，模组预览图仅用于上游展示。
 Folia 构建会将各模组作为独立模块打入 `app.asar`，选中时才加载。体素街机与落日公路保留自己的场景背景。允许使用共用背景的粒子模组按自身透明开关和[混合方式](../../src/folia/stageBackground.ts)显示，关闭透明后恢复原画。
+「背景 → Folia」使用轻音底图时，Folium 按各模组的 `hostLayers` 判断共用背景是否可用。透明开关沿用随包默认值和用户保存的选择。具体归属、操作及实测见[背景复核](../../docs/reports/folia-086-background.md)。
 构建时会等内嵌页面加载后再发送歌词，在画布有可用尺寸后再采样字形。粒子歌词在跳转播放位置时会按目标时间重建粒子和镜头。
 源码保留 furry-maimai-fork 的桥接代码版权与 woshi32s 的 LIZI 场景来源。桥接代码的 AGPL-3.0 许可与场景中 three.js r160 的
 MIT 许可分别随包保存在

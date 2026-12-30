@@ -1,5 +1,7 @@
 # Folia 0.8.6 移植与回归记录
 
+2026-12-30 补测见[歌词背景与参数面板复核](folia-086-background.md)。补充 30 个效果的原版图层和窗口换色对照、另外 9 个模组的背景状态，以及 120 个参数页的控件检查。涉及这些项目的结果以本次复核为准。
+
 [原始评估](folia-086-audit.md) · [上游与本机定位](folia-086-details.md) · [原始设置登记表](folia-086-settings.md) · [第四轮操作与实测](folia-086-round4.md) · [逐项结果](#功能与设计明细) · [分享码](#分享码)
 
 2026-12-27，Windows、Node.js 26、Electron 45。对照 [Folia 0.8.6 固定提交](https://github.com/chthollyphile/folia-major/tree/770fe5c925249bd1ae43b91cf067cfd819c777ed)，使用独立源码副本、临时用户资料与合成测试数据。前次验证含 20 个内置样式与 39 个附加样式。第二轮整合副本的样式池为 73 项，第三轮为 119 项，前次逐样式 GPU 结果仍只对应当时的 59 项。[随包出处与构建方法](../../third-party/folia/README.md)保留上游授权信息。
