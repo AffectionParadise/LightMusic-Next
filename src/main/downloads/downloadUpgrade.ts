@@ -1,18 +1,22 @@
 import { sameRecording } from '../../core/match'
 import { belowPreference } from '../../core/playbackChoice'
+import { missingAudioLevel } from '../../services/media/mediaPolicy'
 import {
   alternativeBatches,
   expectedDuration,
-  preferLosslessStream,
   qualityLabel,
   stream
 } from '../../services/online'
 import type { Local, Prefs } from '../../shared/model'
-import { deliveredLevel, type AudioLevel } from '../../shared/quality'
+import { belowHqTarget, compareAudio, deliveredLevel, qualityTiming, type AudioLevel } from '../../shared/quality'
+import { sourceRefused } from './downloadIssue'
 
 export type DownloadUpgrade = {
   reference: Local
   playing?: Local
+  playbackQuality?: string
+  usedLevel?: AudioLevel
+  usedTransfer?: object
   // 恢复任务和明确指定的替代请求已有独立下载候选。
   candidate?: Local
   peers?: Local[]
@@ -35,79 +39,117 @@ export async function improveDownload(
   refresh: () => void
 ) {
   const { playing } = plan
-  // 部分目录仅在返回经验证的下载链接时提供时长。
+  delete plan.used
+  delete plan.usedLevel
+  delete plan.usedTransfer
   const seconds = plan.reference.duration || expectedDuration(response)
-  if (!seconds || seconds <= 0 || !Number.isFinite(seconds) || !plan.reference.album) return response
+  if (!seconds || seconds <= 0 || !Number.isFinite(seconds)) return response
   const reference = plan.reference.duration ? plan.reference : { ...plan.reference, duration: seconds }
+  const original = plan.candidate ?? reference
   const quality = prefs.downloadQuality
-  let best = { response, track: reference }
-  // 播放记录只提示查找方向，队列歌曲可能从未播放。
-  const needsUpgrade = () => {
-    const label = qualityLabel(reference, best.response)
-    if (typeof quality === 'string') return deliveredLevel(label) !== quality
-    return (
-      belowPreference(label, quality) ||
-      (quality >= 999000 && /^(?:MP3|AAC)$/.test(label))
-    )
-  }
-  const check = async (track: Local) => {
-    refresh()
-    best = await preferLosslessStream(
-      best,
-      quality,
-      signal,
-      async (probe) => ({
-        track,
-        response: await stream(track, null, probe, quality, 'download', false, prefs.javaResolvers)
-      }),
-      reference
-    )
-  }
+  let best = { response, track: original, level: quality, label: qualityLabel(reference, response), owner: {} }
+  const needsUpgrade = () => typeof quality === 'string'
+    ? deliveredLevel(best.label) !== quality
+    : belowPreference(best.label, quality) || (quality >= 999000 && /^(?:MP3|AAC)$/.test(best.label))
   if (!needsUpgrade()) return response
-  if (playing) await check(playing)
+  const discard = (r: Response) => void r.body?.cancel().catch(() => {})
+  const checked = new Set([reference.id, original.id])
+  const refused = new Set<Local['source']>()
+  const active = new Set<AbortController>()
+  const deadline = Date.now() + Math.min(8500, prefs.mediaTimeout * 1000)
+  const available = () => !signal.aborted && Date.now() < deadline && needsUpgrade()
 
-  // 可播放的 FLAC 未必可下载。保持原流打开，仅核查该发行版中独立允许下载的副本。
-  // 手选替代任务可能已有同级候选。
-  if (needsUpgrade()) {
+  // 查询与传输分开计时。已选响应保留任务取消信号，不能随比较时限或其他候选一起失效。
+  async function check(track: Local, level: AudioLevel) {
+    if (!available() || refused.has(track.source)) return
     refresh()
-    // 组合搜索为空时须给纯标题查找留时间。与档位探测共用预算，避免逐来源多等完整一轮。
-    const search = AbortSignal.any([signal, AbortSignal.timeout(8500)])
-    // 按毫秒报告时长的来源可能排在多个整秒并列项之后。限制查找时间，不按排名丢弃精确录音。
-    const deadline = Date.now() + 8500
+    const control = new AbortController()
+    active.add(control)
+    const wait = Math.min(deadline - Date.now(), belowHqTarget(best.label, quality) ? qualityTiming.lookup : 3200)
+    const timer = setTimeout(() => control.abort(), wait)
+    const probe = AbortSignal.any([signal, control.signal])
     try {
-      // 首个可播备选未必是最佳升级，明确升级时仍可用纯标题搜索结果。
-      async function* batches() {
-        if (plan.peers) {
-          yield plan.peers
-          if (!plan.continueSearch) return
+      // 各候选单独绑定续传状态，不能让迟到的低档覆盖胜出文件的实际请求和校验标识。
+      const owner = {}
+      const next = await stream(track, null, probe, level, 'download', false, prefs.javaResolvers, undefined, owner)
+      const label = qualityLabel(reference, next)
+      if (probe.aborted || compareAudio(label, best.label, quality) <= 0) discard(next)
+      else {
+        discard(best.response)
+        best = { response: next, track, level, label, owner }
+        if (!needsUpgrade()) {
+          for (const other of active) if (other !== control) other.abort()
         }
-        yield* alternativeBatches(reference, search, 'download')
       }
-      const checked = new Set<string>()
-      for await (const batch of batches()) {
-        const candidates = batch.filter(
-          (candidate) =>
-            !plan.tried?.has(candidate.id) &&
-            candidate.source !== plan.candidate?.source &&
-            candidate.source !== playing?.source &&
-            candidate.source !== reference.source &&
-            sameRecording(reference, candidate)
-        )
-        for (const candidate of candidates) {
-          if (Date.now() >= deadline) break
-          signal.throwIfAborted()
-          if (checked.has(candidate.id)) continue
-          checked.add(candidate.id)
-          await check(candidate)
-          if (!needsUpgrade()) break
-        }
-        if (!needsUpgrade() || Date.now() >= deadline) break
-      }
-    } catch {
-      // 目录不可用时仍保留最佳有效响应。
+    } catch (error) {
       signal.throwIfAborted()
+      if (!missingAudioLevel(error) && sourceRefused(error)) refused.add(track.source)
+    } finally {
+      clearTimeout(timer)
+      active.delete(control)
     }
   }
-  if (best.response !== response) plan.used = best.track
+
+  // 播放只提示具体档位。按下载偏好重新申请该档，不复用播放权限或播放器的响应。
+  async function checkPlaying() {
+    if (playing && playing.id !== original.id) {
+      if (!sameRecording(reference, playing)) return
+      checked.add(playing.id)
+      await check(playing, quality)
+    }
+    const tier = deliveredLevel(plan.playbackQuality)
+    if (tier !== undefined && tier !== quality && missedPlayback(best.label, quality, plan.playbackQuality) &&
+        (typeof quality === 'string' || (typeof tier === 'number' && tier < quality)))
+      await check(playing ?? original, tier)
+  }
+
+  async function* batches() {
+    if (plan.peers) {
+      yield plan.peers
+      if (!plan.continueSearch) return
+    }
+    const search = AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, deadline - Date.now()))])
+    yield* alternativeBatches(reference, search, 'download')
+  }
+
+  try {
+    await checkPlaying()
+    if (reference.album && available()) {
+      refresh()
+      for await (const batch of batches()) {
+        // 同平台可能有多个独立发行编号。每个编号只核对一次，明确拒绝后停止该平台。
+        let cursor = 0
+        async function worker() {
+          while (available() && cursor < batch.length) {
+            const track = batch[cursor++]
+            if (checked.has(track.id) || plan.tried?.has(track.id) || !sameRecording(reference, track)) continue
+            checked.add(track.id)
+            await check(track, quality)
+          }
+        }
+        // 快速命中时不额外打开文件。慢源占用第一条线路时，允许下一条精确匹配先完成。
+        const first = worker()
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          await Promise.race([first, new Promise<void>(resolve => { timer = setTimeout(resolve, 250) })])
+          await Promise.all([first, worker()])
+        } finally {
+          clearTimeout(timer)
+        }
+        if (!available()) break
+      }
+    }
+  } catch {
+    // 目录错误不影响已验证的下载流。
+  }
+  if (signal.aborted) {
+    discard(best.response)
+    signal.throwIfAborted()
+  }
+  if (best.response !== response) {
+    plan.used = best.track
+    plan.usedLevel = best.level
+    plan.usedTransfer = best.owner
+  }
   return best.response
 }

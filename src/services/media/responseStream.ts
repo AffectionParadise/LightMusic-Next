@@ -32,8 +32,9 @@ export async function openMedia(
 ) {
   if (link.playlist) return audioFile(link.playlist, range, signal, download)
   const provider = link.via || t.source || ''
-  // 音悦台可能返回多个清晰度。只有从头打开时才允许换文件，定位与断点禁止拼接不同视频。
-  const pinned = provider === 'YY' && (ifRange || (range && !/^bytes=0-/.test(range)))
+  // 多种清晰度或编码可能共用一组备用地址。定位和断点只能读取首段选中的文件。
+  const pinned = (provider === 'YY' || provider === 'FS' || link.alternateEncoding) &&
+    (ifRange || (range && !/^bytes=0-/.test(range)))
   const urls = pinned ? [link.url] : [link.url, ...(link.backups || [])]
   const fetchUrl = (url: string, requestSignal: AbortSignal) =>
     fetchMedia(provider, t, range, requestSignal, { ...link, url }, download, ifRange)

@@ -103,7 +103,12 @@ export async function link({
   }
   if (purpose === 'play' && String(data.songId ?? data.id) === key)
     confirmRecording?.(t.duration, reply, data)
-  const link = { url, backups, format: '' }
+  const link: Link = { url, backups, format: '' }
+  if (quality >= 320000 && (data.squrl || data.squrl_backup)) {
+    const hq = [data.hqurl, data.hqurl_backup].map(raw => URL.parse(String(raw).replace(/^http:/, 'https:'))?.href)
+    const alternatives = backups.filter(candidate => hq.includes(candidate))
+    if (alternatives.length) link.alternateEncoding = alternatives
+  }
   if (
     purpose === 'download' &&
     String(data.songId ?? data.songid) === key &&

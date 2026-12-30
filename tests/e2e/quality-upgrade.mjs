@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { parseFile } from 'music-metadata'
+import { completedDownload } from './completed-download.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 import { repeatFixture } from '../helpers/repeat-fixture.mjs'
 
@@ -10,7 +12,8 @@ import { repeatFixture } from '../helpers/repeat-fixture.mjs'
 const records = process.argv.slice(2).find(arg => !arg.startsWith('--'))
 const duringWarmup = process.argv.includes('--seek-warm')
 const expireLink = process.argv.includes('--expired')
-const peers = process.argv.includes('--peers')
+const weak = process.argv.includes('--weak')
+const peers = weak || process.argv.includes('--peers')
 const competing = peers || process.argv.includes('--competing')
 const retry = process.argv.includes('--retry')
 const origin = process.argv.find(arg => arg.startsWith('--from='))?.slice(7) ?? 'KG'
@@ -23,6 +26,8 @@ const [originalSong, nc] = records
     ]
 const temp = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-quality-'))
 const dir = temp.path
+const folder = join(dir, '验证下载')
+mkdirSync(folder)
 const id = origin + '-' + 'a'.repeat(64)
 const hash = 'a'.repeat(32)
 const track = {
@@ -43,7 +48,7 @@ try {
     clips[rate] = await repeatFixture(sub, path, 44100, { mp3: rate })
   }
   writeFileSync(join(dir, 'library.json'), JSON.stringify({
-    version: 1, data: { [id]: track }, queue: [{ id, key: 'song-0' }],
+    version: 1, folder, data: { [id]: track }, queue: [{ id, key: 'song-0' }],
     lists: [
       { id: 'local', kind: 'local', title: '本地音乐', ids: [id] },
       { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
@@ -51,22 +56,28 @@ try {
     prefs: {
       output: 'browser', autoResume: false, transition: 'normal', smoothPause: false,
       playQuality: 999000, preferLossless: false, autoUpgrade: true, autoSwitch: false,
+      downloadQuality: 999000, downloadSwitch: true, downloadLyrics: false,
       javaResolvers: competing, connectionRetries: 1, skipFailed: false, memoryReplay: false, diskCache: false, bufferSeconds: 1,
       preload: false, hotSearch: false, suggest: false, onlineLyrics: false, reduce: true
     }
   }))
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-  await app.evaluate((_, { low, high, hash, nc, origin, expireLink, competing, retry, peers }) => {
+  await app.evaluate((_, { low, high, hash, nc, origin, expireLink, competing, retry, peers, weak }) => {
     const request = globalThis.fetch.bind(globalThis)
     const reads = globalThis.qualityReads = []
     globalThis.fetch = async (input, options) => {
       const u = new URL(input.url || input)
-      if (competing && u.pathname === '/Song_V1')
+      if (competing && u.pathname === '/Song_V1') {
+        if (weak && u.hostname === 'ncm.kangqiovo.com') {
+          await new Promise(resolve => setTimeout(resolve, 2400))
+          options?.signal?.throwIfAborted()
+        }
         return Response.json({ status: 200, data: {
-          id: Number(nc.id), duration: nc.duration,
+          id: Number(nc.id), duration: nc.duration, canDownload: 1,
           url: peers && u.hostname === 'ncm.kangqiovo.com'
             ? 'https://cdn.music.126.net/high.mp3' : 'https://cdn.music.126.net/low.mp3'
         } })
+      }
       if (origin === 'KW' && u.hostname === 'mobi.kuwo.cn')
         return Response.json({ code: 200, data: {
           rid: u.searchParams.get('rid'), duration: 152, url: 'https://cdn.kuwo.cn/low.mp3'
@@ -75,7 +86,8 @@ try {
         return Response.json({ code: 0, req: { code: 0, data: {
           sip: ['https://isure.stream.qqmusic.qq.com/'], midurlinfo: [{ songmid: 'sample720', result: 0, purl: 'low.mp3' }]
         } } })
-      if (origin === 'KG' && u.hostname === 'trackercdn.kugou.com')
+      if (origin === 'KG' && (u.hostname === 'trackercdn.kugou.com' ||
+          (u.hostname === 'gateway.kugou.com' && u.pathname === '/v5/url')))
         return Response.json({
           status: 1, priv_status: 1, time_length: 152, hash, url: ['https://cdn.kugou.com/low.mp3']
         })
@@ -100,7 +112,7 @@ try {
       }
       const r = await request(hq ? high : low, { headers: range ? { range } : {}, signal: options?.signal })
       // 让向后半段跳转实际触发非零范围请求，避免整首已缓冲导致假通过。
-      if (!hq || Number(r.headers.get('content-length')) < 200000) return r
+      if (!hq || !range || Number(r.headers.get('content-length')) < 200000) return r
       const reader = r.body.getReader()
       const stream = new ReadableStream({
         async pull(controller) {
@@ -113,7 +125,7 @@ try {
       })
       return new Response(stream, { status: r.status, headers: r.headers })
     }
-  }, { low: clips[128].url, high: clips[320].url, hash, nc, origin, expireLink, competing, retry, peers })
+  }, { low: clips[128].url, high: clips[320].url, hash, nc, origin, expireLink, competing, retry, peers, weak })
   const w = await app.firstWindow()
   const send = c => w.evaluate(c => window.light.send(c), c)
   await w.evaluate(duringWarmup => {
@@ -163,7 +175,10 @@ try {
     const warms = await w.evaluate(() => window.warmIds)
     assert.equal(warms.length, duringWarmup ? 2 : 1)
     assert.equal(warms.at(-1), upgraded.handoff)
-    if (duringWarmup) assert.ok(current(upgraded).time >= 8.9 && current(upgraded).time < 15)
+    if (duringWarmup) {
+      assert.ok(current(upgraded).time >= 8.9 && current(upgraded).time < 15)
+      assert.equal((await requests()).filter(([rate, range]) => rate === 320 && range === 'bytes=0-1023').length, 1)
+    }
     const offset = (await requests()).length
     if (competing) assert.ok((await requests()).some(([rate, range]) => rate === 128 && range === 'bytes=0-1023'))
     const verify = async (paused, from, to) => {
@@ -205,7 +220,22 @@ try {
     if (retry) {
       const failed = await app.evaluate(() => globalThis.failedRange)
       assert.ok(failed)
-      assert.equal(ranges.filter(([, range]) => range === failed).length, 2)
+      // 预热阶段连续拖动也会触发首个非零范围。故障和重试必须是同一个 HQ 偏移，接管后另查所有范围。
+      const retried = (await requests()).filter(([, range]) => range === failed)
+      assert.deepEqual(retried, [[320, failed], [320, failed]])
+    }
+    if (weak) {
+      assert.equal(await w.evaluate(async () => (await window.light.initial()).downloadDestination), '验证下载')
+      await send({ type: 'download', id })
+      const job = await completedDownload(w, 20000)
+      assert.equal(job.actualSource, 'NC')
+      assert.match(job.actualQuality, /320 kbps/)
+      const saved = readdirSync(folder, { recursive: true }).filter(file => /\.mp3$/i.test(file))
+      assert.equal(saved.length, 1)
+      const { format } = await parseFile(join(folder, saved[0]), { duration: true })
+      assert.ok(Math.abs(format.duration - nc.duration) < 0.3)
+      assert.ok(Math.abs(format.bitrate - 320000) < 2000)
+      console.log('独立下载核验', job.actualSource, job.actualQuality, format.duration, format.bitrate)
     }
     await send({ type: 'stop' })
   } finally {

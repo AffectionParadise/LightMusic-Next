@@ -45,6 +45,19 @@ it.each([new NotAvailable('preview'), new NotAvailable('login'), new NotAvailabl
     expect(calls).toEqual([999000])
   }
 )
+it('单档超时仍可取得 HQ，用户取消则不得再换档', async () => {
+  const error = new DOMException('单档超时', 'TimeoutError')
+  const { probeRecording } = scenario(error)
+  expect(await chooseRendition([track], 999000, AbortSignal.timeout(5000), probeRecording, true, low))
+    .toEqual({ track, request: 320000 })
+  const control = new AbortController()
+  read.mockImplementationOnce(async () => {
+    control.abort()
+    throw error
+  })
+  await expect(probeRecording(track, control.signal, 999000)).rejects.toMatchObject({ name: 'AbortError' })
+})
+
 it('手选版本的空地址仍直接报告错误', async () => {
   const error = new EmptyMediaLink()
   await expect(scenario(error).probeStream(track, AbortSignal.timeout(5000), 999000)).rejects.toBe(error)

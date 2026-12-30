@@ -11,7 +11,10 @@ import { responseBytes } from './remote'
 import { deniesDownload, hasPlaybackBlock } from '../../shared/access'
 import {
   type MediaQuality,
+  belowHqTarget,
   compareAudio,
+  qualityTiming,
+  qualityWaitMs,
   deliveredLevel,
   audioLevels,
   type AudioLevel
@@ -137,7 +140,7 @@ export async function preferLosslessStream<T extends { response: Response }>(
       (typeof quality === 'number' && first !== undefined && audioLevels.indexOf(first) >= wanted) ||
       (wanted < 3 && first === undefined)) return initial
   const deadline = new AbortController()
-  const timer = setTimeout(() => deadline.abort(), 3200)
+  const timer = setTimeout(() => deadline.abort(), qualityWaitMs(original, target, 3200))
   try {
     const other = await alternative(AbortSignal.any([signal, deadline.signal]))
     if (signal.aborted || deadline.signal.aborted) {
@@ -308,6 +311,7 @@ export async function stream(
     if (listener(t.source) !== viewer || (via && listener(via))) throw new NotAvailable()
   }
   const opened = new Set<string>()
+  let postFile: ReturnType<typeof ggRecording> | undefined
   const openLevel = async (level: MediaQuality, probe: AbortSignal, attempted?: Set<AudioLevel>) => {
     ensureSession()
     const link: Link = direct
@@ -328,14 +332,24 @@ export async function stream(
     ensureSession()
     if (purpose === 'download' && embedded && via === 'KW' && !link.recording)
       await checkEmbeddedRecording(track, probe)
-    if (t.source === 'GG' && via === 'KW' && link.recording) {
-      const preferred = await ggRecording(t, link.recording.id, probe)
-      if (preferred && preferred !== link.url) {
+    const fromPost = !previous || (previous.link.alternateEncoding &&
+      !previous.link.alternateEncoding.includes(previous.link.url))
+    if (t.source === 'GG' && via === 'KW' && link.recording && fromPost) {
+      const preferred = await (postFile ??= ggRecording(t, link.recording.id, probe))
+      if (preferred && preferred !== link.url && !opened.has(preferred)) {
+        // 帖子可能始终返回同一低码率文件。保留该次实际获准的酷我版本，并只核验一次帖子地址。
+        link.alternateEncoding = [link.url]
         link.backups = [link.url, ...(link.backups || [])]
         link.url = preferred
       }
     }
     if (via) link.via = via
+    // 续播时只允许重新申请首段已选中的编码。备选列表中还可能有不同长度的普通档。
+    if (track.source === 'FS' && previous?.link.alternateEncoding?.includes(previous.link.url)) {
+      const [url, ...backups] = link.alternateEncoding ?? []
+      if (!url) throw Error('incomplete')
+      Object.assign(link, { url, backups })
+    }
     // 多个档位可能指向同一实际文件。只在本轮比较中去重，不能影响跳转、断点或下一次授权。
     if (attempted && opened.has(link.url)) throw new EmptyMediaLink()
     const response = await open(link, probe).catch(async (error) => {
@@ -363,13 +377,25 @@ export async function stream(
       return open(link, probe)
     })
     if (attempted) opened.add(link.url)
-    if (!via && !direct) rememberFile(link, response)
+    let selected = { link, response }
+    if (fromStart && link.alternateEncoding && !link.alternateEncoding.includes(link.url) &&
+        reuse !== 'probe' && (via === 'KW' || belowHqTarget(qualityLabel(track, response), 320000))) {
+      const [url, ...backups] = link.alternateEncoding
+      const alternate = { ...link, url, backups }
+      selected = await preferLosslessStream(selected, level, probe,
+        async attempt => {
+          opened.add(url)
+          return { link: alternate, response: await open(alternate, attempt) }
+        }, track, purpose === 'download')
+    }
+    if (!via && !direct) rememberFile(selected.link, selected.response)
     const request = attempted?.size ? [...attempted].at(-1) ?? level : level
-    return { link, response, request }
+    return { ...selected, request }
   }
   // 不同档位的探测会交错完成。即使短期地址已过期，也要按该档首段胜出的原站请求续播，
   // 避免第三方较低码率文件的同一字节偏移被接到当前解码器。重新从头播放时重新比较。
-  if (track === t && previous?.request !== undefined && (javaResolvers || previous.request !== quality)) {
+  if ((track === t || (via && previous?.link.via === via)) &&
+      previous?.request !== undefined && (javaResolvers || previous.request !== quality || via)) {
     return sameLength((await openLevel(previous.request, signal)).response)
   }
   const pinned = owner && !fromStart ? chosenAudio.get(owner) : undefined
@@ -415,7 +441,9 @@ export async function stream(
     return accept(renewed)
   }
   if (javaResolvers && !direct) {
-    const javaBudget = sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined
+    const javaBudget = typeof quality === 'string' || quality >= 320000
+      ? qualityTiming.lookup
+      : sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined
     const initial = await resolverStream(
       t, quality, signal, fromStart, pinnedResolver,
       query => javaLinks(track, quality, purpose, query, report, javaBudget),

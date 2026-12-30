@@ -68,9 +68,11 @@ export function createRenditions({
   let checkedSession = -1
   let upgradeOrigin: { session: number; label: string | undefined } | undefined
   let upgradeTask: AbortController | undefined
-  let seekRetry: ReturnType<typeof setTimeout> | undefined
+  let seekRetry: { timer: NodeJS.Timeout; ready: Promise<boolean>; finish: (ok: boolean) => void } | undefined
   function cancelSeekRetry() {
-    clearTimeout(seekRetry)
+    if (!seekRetry) return
+    clearTimeout(seekRetry.timer)
+    seekRetry.finish(false)
     seekRetry = undefined
   }
   let failureTask: AbortController | undefined
@@ -197,9 +199,14 @@ export function createRenditions({
           if (upgrade) {
             const confirmed = await confirmRendition(
               eligible, preferred, signal, probe, s.actualQuality, async item => {
-                if (cancelled() || !s.playing || !s.prefs.autoUpgrade ||
-                    !belowPreference(s.actualQuality, preferredAudio(s.prefs))) return
-                return warmup.warmTrack(item.track, signal, true, item.request)
+                // 拖动只使旧位置的解码失效，保留本轮已经核验的录音和档位。新解码器仍须回报实际音质。
+                while (!cancelled() && s.playing && s.prefs.autoUpgrade &&
+                       belowPreference(s.actualQuality, preferredAudio(s.prefs))) {
+                  const ready = await warmup.warmTrack(item.track, signal, true, item.request)
+                  if (!seekRetry) return ready
+                  ready?.cancel()
+                  if (!(await seekRetry.ready)) return
+                }
               }
             )
             if (cancelled() || !s.playing) {
@@ -458,15 +465,16 @@ export function createRenditions({
     beforeSeek() {
       if (menuOwner.current) lookup?.abort()
       // 目录和探测与进度无关。只有预热已绑定旧位置时才撤销，连续拖动结束后只复核一次。
-      else if (warmup.current?.upgrade || seekRetry) {
-        upgradeTask?.abort()
-        checkedSession = -1
-        cancelSeekRetry()
-        const session = s.session, key = s.current
-        seekRetry = setTimeout(() => {
+      else if (seekRetry) seekRetry.timer.refresh()
+      else if (warmup.current?.upgrade) {
+        let finish!: (ok: boolean) => void
+        const ready = new Promise<boolean>(resolve => { finish = resolve })
+        const timer = setTimeout(() => {
           seekRetry = undefined
-          if (s.session === session && s.current === key) checkPlaybackQuality()
+          finish(true)
         }, 350)
+        seekRetry = { timer, ready, finish }
+        warmup.current.cancel()
       }
     },
     interrupt() {

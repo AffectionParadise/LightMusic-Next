@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { rememberDelivery } from '../../src/services/media/mediaInspection'
 import { defaults, type Local } from '../../src/shared/model'
+import { songChannels } from '../../src/shared/sources'
 import {
   improveDownload,
   missedPlayback,
@@ -238,4 +239,86 @@ it('only trades an MP3 without a reported length for a verified lossless file', 
   const result = await improveDownload(first, plan, prefs, new AbortController().signal, () => {})
   expect(result).toBe(lossless)
   expect(plan.used?.source).toBe('NC')
+})
+
+it('播放来源只在单独请求 HQ 时交付 HQ，下载应重新核验该档下载许可', async () => {
+  const playing = track('NC')
+  const plan: DownloadUpgrade = {
+    reference: track('KG'), playing, playbackQuality: 'MP3 · ≈320 kbps', peers: []
+  }
+  const hq = audio(false, 160000)
+  vi.mocked(stream).mockImplementation(async (_, __, ___, level) => level === 320000 ? hq : audio())
+  const selected = await improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})
+  expect(selected).toBe(hq)
+  expect(plan.used).toBe(playing)
+  expect(vi.mocked(stream).mock.calls.map(([, , , tier, purpose]) => [tier, purpose]))
+    .toEqual([[999000, 'download'], [320000, 'download']])
+})
+
+it.each(songChannels)('%s 的同版 HQ 仅在下载单独获准时胜出，拒绝后停止该来源', async source => {
+  const playing = track(source)
+  const reference = track(source === 'NC' ? 'KG' : 'NC')
+  const plan: DownloadUpgrade = {
+    reference, playing, playbackQuality: 'MP3 · ≈320 kbps',
+    peers: [{ ...playing, id: playing.id + '-other', remote: { id: '2' } }]
+  }
+  const original = audio()
+  vi.mocked(stream).mockRejectedValueOnce(Error('HTTP 403'))
+  expect(await improveDownload(original, plan, prefs, new AbortController().signal, () => {})).toBe(original)
+  expect(stream).toHaveBeenCalledTimes(1)
+  expect(plan.used).toBeUndefined()
+  const high = audio(false, 160000)
+  vi.mocked(stream).mockResolvedValueOnce(high).mockResolvedValueOnce(audio())
+  expect(await improveDownload(original, plan, prefs, new AbortController().signal, () => {})).toBe(high)
+  expect(plan.used).toBe(playing)
+  expect(vi.mocked(stream).mock.calls.every(call => call[4] === 'download')).toBe(true)
+  await high.body?.cancel()
+})
+
+it('同平台有多条精确录音时只去掉已核验的编号', async () => {
+  const playing = track('NC')
+  const peer = { ...playing, id: 'NC-2', remote: { id: '2' } }
+  const plan: DownloadUpgrade = { reference: track('KG'), playing, peers: [playing, peer] }
+  const hq = audio(false, 160000)
+  vi.mocked(stream).mockImplementation(async t => t.id === peer.id ? hq : audio())
+  expect(await improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})).toBe(hq)
+  expect(plan.used).toBe(peer)
+  expect(stream).toHaveBeenCalledTimes(2)
+})
+
+it('同版下载不会让前几个慢源用完所有候选的时间', async () => {
+  vi.useFakeTimers()
+  try {
+    const peer = track('NC')
+    const plan: DownloadUpgrade = {
+      reference: track('KG'), peers: [track('KW'), track('MG'), track('QQ'), peer]
+    }
+    const hq = audio(false, 160000)
+    let active = 0, peak = 0
+    let winner: AbortSignal | undefined
+    vi.mocked(stream).mockImplementation(async (t, _, attempt) => {
+      if (t === peer) {
+        winner = attempt
+        return hq
+      }
+      active++
+      peak = Math.max(peak, active)
+      try {
+        return await new Promise<Response>((_, reject) => {
+          attempt.addEventListener('abort', () => reject(attempt.reason), { once: true })
+        })
+      } finally {
+        active--
+      }
+    })
+    const result = improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})
+    await vi.advanceTimersByTimeAsync(16000)
+    expect(await result).toBe(hq)
+    expect(peak).toBe(2)
+    expect(active).toBe(0)
+    expect(winner?.aborted).toBe(false)
+    expect((await hq.bytes()).length).toBe(160000)
+  } finally {
+    vi.useRealTimers()
+  }
 })

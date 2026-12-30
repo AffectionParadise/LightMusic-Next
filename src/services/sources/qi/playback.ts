@@ -12,7 +12,7 @@ import {
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
 import { qiDirectory } from '../../catalogue/qiDirectory'
-import { videoCatalogueHint, offFlag, onFlag } from '../../../shared/access'
+import { explicitDownload, videoCatalogueHint, offFlag, onFlag } from '../../../shared/access'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
 
@@ -50,12 +50,12 @@ async function thousandMedia(
     checkLength(song, data.duration)
     const trial = obj(data.trail_audio_info).path
     if (String(returned) === id && !trial) {
-      checkAudioAddress(purpose, data.path)
       // 仅在成功响应确认同一首完整歌曲时把空地址作为缺档。试听和异常响应仍停止。
-      if (purpose === 'play' && Number(r.errno) === 22000 && !data.trail_audio_info &&
+      if ((purpose === 'play' || explicitDownload(r, data)) && Number(r.errno) === 22000 && !data.trail_audio_info &&
           Number(data.duration) > 0 && (!song.duration || Math.abs(Number(data.duration) - song.duration) <= 3) &&
           (data.path == null || data.path === ''))
         throw new EmptyMediaLink()
+      checkAudioAddress(purpose, data.path)
     }
     allowed(data.path && data.path !== trial)
     if (purpose === 'play' && String(returned) === id) confirmRecording?.(Number(data.duration), data)

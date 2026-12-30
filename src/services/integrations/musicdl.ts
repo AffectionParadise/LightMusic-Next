@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import type { Local } from '../../shared/model'
 import { playbackRestricted, explicitDownload } from '../../shared/access'
 import { blockedAudio, blockedQQ, matchesDuration, matchesQQ, vkeysLevel } from './guestAudio'
-import { netEaseLevel, type MediaQuality } from '../../shared/quality'
+import { netEaseLevel, qualityTiming, type MediaQuality } from '../../shared/quality'
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { body, json, obj, responseBytes } from '../media/remote'
 
@@ -277,7 +277,9 @@ export async function* musicdlLinks(
       return
     }
   }
-  const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
+  const high = typeof quality === 'string' || quality >= 320000
+  const lookup = r.source === 'QQ' ? 8000 : high ? qualityTiming.lookup : 3200
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(lookup)])
   const options = requests(r, quality, purpose)
   const cursor = next[purpose]
   const start = (cursor.get(track) || 0) % options.length
@@ -302,13 +304,9 @@ export async function* musicdlLinks(
     cursor.set(track, (index + 1) % options.length)
     let reply: Info
     try {
-      reply = await read(
-        request,
-        AbortSignal.any([
-          budget,
-          AbortSignal.timeout(v2 ? 2200 : r.source === 'QQ' ? 8000 : request.mode === 'text' ? 3000 : 2200)
-        ])
-      )
+      const ordinary = request.mode === 'text' ? 3000 : 2200
+      const limit = !v2 && r.source === 'QQ' ? 8000 : high ? qualityTiming.request : ordinary
+      reply = await read(request, AbortSignal.any([budget, AbortSignal.timeout(limit)]))
     } catch (error) {
       signal.throwIfAborted()
       const route = v2 ? vkeysV2 : host

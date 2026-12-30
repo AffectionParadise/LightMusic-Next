@@ -916,6 +916,44 @@ it.each([
     expect(drained).toHaveBeenCalledTimes(1)
   }
 )
+it.each([false, true])('播放提示的 HQ 单独获准后断线重试仍下载该档，换源开关 %s', async switched => {
+  const track = lib.data.a
+  const replacement = switched ? { ...track, source: 'KW', id: 'KW_44', remote: { id: '44' } } : undefined
+  d = new Downloads(lib, idle.refresh, () => ({ duration: 4, replacement, quality: 'MP3 · ≈320 kbps' }))
+  Object.assign(lib.s.prefs, { downloadQuality: 999000, downloadSwitch: switched, connectionRetries: 1 })
+  const hq = Buffer.alloc(160000)
+  hq.write('ID3')
+  let disconnected = false
+  const catalog = vi.spyOn(online, 'alternativeBatches').mockImplementation(async function* () { yield [] })
+  const open = vi.spyOn(online, 'stream').mockImplementation(async (_, __, ___, level) => {
+    const high = level === 320000
+    const headers = { 'content-type': 'audio/mpeg', 'content-length': high ? '160000' : '64000' }
+    if (high && !disconnected) {
+      disconnected = true
+      return new Response(new ReadableStream({
+        start(controller) { controller.error(Object.assign(Error('断线'), { code: 'ECONNRESET' })) }
+      }), { headers })
+    }
+    return new Response(high ? hq : hq.subarray(0, 64000), { headers })
+  })
+  try {
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+    const target = switched ? 'KW' : 'NC'
+    expect(open.mock.calls.map(([t, , , level, purpose]) => [t.source, level, purpose])).toEqual([
+      ['NC', 999000, 'download'],
+      ...(switched ? [['KW', 999000, 'download']] : []),
+      [target, 320000, 'download'], [target, 320000, 'download']
+    ])
+    if (!switched) expect(catalog).not.toHaveBeenCalled()
+    expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: target, actualQuality: 'MP3 · ≈320 kbps' })
+    expect(readFileSync(lib.published.a)).toEqual(hq)
+  } finally {
+    open.mockRestore()
+    catalog.mockRestore()
+  }
+})
+
 it('resumes a higher tier selected automatically without sending its validator to the original source', async () => {
   const track = lib.data.a
   const replacement = { ...track, source: 'KW', id: 'KW_44', remote: { id: '44' } }

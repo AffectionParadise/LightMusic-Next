@@ -26,6 +26,18 @@ import { reserveSpace, type Bandwidth } from './transferPolicy'
 
 export class ChangedRendition extends Error {}
 
+// 仅保留本任务胜出录音的请求档位和传输标识。续传仍须重新授权并核对原文件标识。
+const selectedFiles = new WeakMap<Job, {
+  id: string
+  target: Prefs['downloadQuality']
+  level: Prefs['downloadQuality']
+  owner: object
+}>()
+
+export function forgetSelection(job: Job) {
+  selectedFiles.delete(job)
+}
+
 export function transferIdentity(
   recording: Local,
   quality: Prefs['downloadQuality'] | number,
@@ -125,18 +137,22 @@ export async function transfer(
   const signal = AbortSignal.any([control, stalled.signal])
   try {
     const quality = recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality
+    const savedFile = selectedFiles.get(job)
+    const selected = !recording.video && savedFile?.id === recording.id && savedFile.target === quality
+      ? savedFile
+      : undefined
     const identity = (source?: string) => transferIdentity(recording, quality, source)
     const request = (range: string | null) =>
       stream(
         recording,
         range,
         signal,
-        quality,
+        selected?.level ?? quality,
         'download',
         false,
         prefs.javaResolvers,
         range ? checkpoint?.ifRange : undefined,
-        job,
+        selected?.owner ?? job,
         original
       )
     // 禁止发送其他歌曲或来源的校验标识。
@@ -165,8 +181,14 @@ export async function transfer(
     }
     // 核实实际下载响应。禁止复用解码地址、混拼字节范围或仅凭目录标记切换可播原曲。
     if (!prefixBytes && upgrade) {
-      r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
+      // 比较使用独立的时间上限，超时应保留已收到的文件，不能让传输空闲计时同时中断它。
+      pauseTimer()
+      r = await improveDownload(r, upgrade, prefs, signal, refresh)
       if (upgrade.used) recording = upgrade.used
+      if (upgrade.usedLevel && upgrade.usedTransfer)
+        selectedFiles.set(job, {
+          id: recording.id, target: prefs.downloadQuality, level: upgrade.usedLevel, owner: upgrade.usedTransfer
+        })
     }
     job.actualSource = deliveredSource(recording, r)
     if (job.actualSource && job.actualSource !== job.originalSource)

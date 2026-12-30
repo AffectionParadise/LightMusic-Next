@@ -8,7 +8,7 @@ import type { Job, Local } from '../../shared/model'
 import { deliveredLevel, type AudioLevel } from '../../shared/quality'
 import { sourceManifest } from '../../shared/sources'
 import { ExhaustedDownload, reconnectDownload, retryDownload, sourceRefused } from './downloadIssue'
-import { ChangedRendition, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
+import { ChangedRendition, forgetSelection, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
 import { missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { TransferCheckpoint } from './transferCheckpoint'
 import { readFormat } from './transferPolicy'
@@ -73,18 +73,19 @@ export async function downloadRecording(
 
   const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
     let restarted = false
+    let retrying: Local | undefined
     // 连接中断时重试同一录音，下次尝试由 transfer() 先校验已存前缀。
     for (let n = 0; ; n++) {
       try {
         if (n > 0) job.attempts = (job.attempts || 0) + 1
-        await write(track, upgrade)
+        await write(retrying ?? track, retrying ? undefined : upgrade)
         return
       } catch (e) {
-        const selected = upgrade?.used || track
+        const selected = retrying ?? upgrade?.used ?? track
         if (
           signal.aborted &&
           job.bytes > 0 &&
-          selected.source !== t.source &&
+          selected.id !== t.id &&
           selected.source === job.actualSource &&
           selected.remote
         ) {
@@ -97,14 +98,21 @@ export async function downloadRecording(
           restarted = true
           continue
         }
-        // 更好的响应头也可能伴随传输中断。换源前先将可用候选从头重试。
+        // 高档传输暂时断线时继续该录音，不能重新从最初的低档起步。
+        const truncated = upgrade?.used && e instanceof Error && e.message === 'incomplete'
+        if (n < prefs.connectionRetries && (reconnectDownload(e) || truncated)) {
+          retrying = upgrade?.used
+          await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal })
+          continue
+        }
         if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {
           tried.add(upgrade.used.id)
+          forgetSelection(job)
+          retrying = undefined
           upgrade = undefined
           continue
         }
-        if (n >= prefs.connectionRetries || !reconnectDownload(e)) throw e
-        await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal })
+        throw e
       }
     }
   }
@@ -115,7 +123,10 @@ export async function downloadRecording(
     signal.throwIfAborted()
     try {
       const upgrade = sameRecording(reference, candidate)
-        ? { reference, candidate, peers, tried, continueSearch: !!job.upgradeOf }
+        ? {
+            reference, candidate, peers, tried, continueSearch: !!job.upgradeOf,
+            playbackQuality: candidate.id === eligible?.id ? context?.quality : undefined
+          }
         : undefined
       await attempt(candidate, upgrade)
       return true
@@ -141,7 +152,7 @@ export async function downloadRecording(
     const provider = job.actualSource
     const paused = pausedMatches.get(job)
     pausedMatches.delete(job)
-    if (!provider || provider === t.source || !(job.matchOnly || automatic)) return false
+    if (!provider || !(job.matchOnly || automatic)) return false
     // 缺少可靠校验标识（如只有弱 ETag）时仍可使用已选录音，从头重新打开。
     if (!job.checkpointBytes || !resumeDir) {
       if (
@@ -173,12 +184,12 @@ export async function downloadRecording(
   if (job.matchOnly) {
     if (!resumedMatch && !(await match())) throw Error('no matching download')
   } else if (!resumedMatch) {
-    const upgrade: DownloadUpgrade | undefined =
-      prefs.downloadSwitch && canMatchDownload(reference)
-        ? {
-            reference,
-            playing: eligible && sameRecording(reference, eligible) ? eligible : undefined
-          }
+    const playing = eligible && sameRecording(reference, eligible) ? eligible : undefined
+    const playbackQuality = !preferred || playing ? context?.quality : undefined
+    const upgrade: DownloadUpgrade | undefined = prefs.downloadSwitch && canMatchDownload(reference)
+      ? { reference, playing, playbackQuality }
+      : !preferred && playbackQuality && !t.video && !t.path
+        ? { reference, playbackQuality, peers: [] }
         : undefined
     try {
       await attempt(t, upgrade)

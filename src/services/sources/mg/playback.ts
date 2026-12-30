@@ -122,10 +122,11 @@ async function migu(
   if (Number.isFinite(duration) && duration > 0) {
     const sameLength = !song.duration || Math.abs(song.duration - duration) <= 3
     if (purpose === 'download') allowed(sameLength)
-    checkAudioAddress(purpose, data.url)
     // 有些空档仍返回完整歌曲信息，不能因此终止同一版权编号的其余版本核验。
-    if (purpose === 'play' && sameId && sameLength && clear(t.vipType) && (data.url == null || data.url === ''))
+    if ((purpose === 'play' || explicitDownload(r, data, info)) && sameId && sameLength &&
+        clear(t.vipType) && (data.url == null || data.url === ''))
       throw new EmptyMediaLink()
+    checkAudioAddress(purpose, data.url)
     if (sameId && sameLength) confirmRecording?.(duration, r, data, info)
   }
   return validatedUrl(data.url)

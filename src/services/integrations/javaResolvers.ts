@@ -1,8 +1,7 @@
 import { resolverReady, resolverFailed } from './resolverBackoff'
 import { createDecipheriv, createHmac } from 'node:crypto'
-import { clearTimeout, setTimeout } from 'node:timers'
 import type { Local } from '../../shared/model'
-import { netEaseLevel, type MediaQuality } from '../../shared/quality'
+import { netEaseLevel, qualityTiming, type MediaQuality } from '../../shared/quality'
 import { explicitDownload, playbackRestricted } from '../../shared/access'
 import { checkAccess, mediaHost, validatedUrl, type Purpose } from '../media/mediaSources'
 import { json, obj, responseBytes, mediaItem, mediaRows } from '../media/remote'
@@ -134,15 +133,17 @@ async function vkeys(
 type ResolverInfo = Record<string, unknown> | undefined
 type Reader = { host: string; route?: string; run: (signal: AbortSignal) => Promise<ResolverInfo> }
 
-// 普通查询依次执行。切换探测比单个解析超时更短，在同一时限内错开启动请求，防止首个慢响应阻塞后续请求或被提前丢弃。
+// 普通查询依次执行。短时切换和高档比较错开启动请求，最多同时等待两条线路。
 async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: number) {
   const stop = new AbortController()
-  const budget = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(timeout)])
+  const budget = AbortSignal.any([signal, stop.signal])
+  const compare = timeout >= qualityTiming.lookup
+  let remaining = timeout
   const pending = new Map<number, Promise<{ index: number; info: ResolverInfo }>>()
   let next = 0
   function start() {
     const index = next++
-    const attempt = AbortSignal.any([budget, AbortSignal.timeout(2000)])
+    const attempt = AbortSignal.any([budget, AbortSignal.timeout(compare ? qualityTiming.request : 2000)])
     const { host, route, run } = jobs[index]
     pending.set(
       index,
@@ -158,16 +159,21 @@ async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: nu
   try {
     while (pending.size || next < jobs.length) {
       signal.throwIfAborted()
-      if (budget.aborted) return
+      if (budget.aborted || remaining <= 0) return
+      // 交给调用方打开文件、核验原站的时间不消耗解析额度。外层取消信号始终有效。
+      const started = Date.now()
+      const expiry = setTimeout(() => stop.abort(), remaining)
       if (!pending.size) start()
       const replies = Promise.race(pending.values())
       let timer: ReturnType<typeof setTimeout> | undefined
-      const result = timeout < 2000 && next < jobs.length
+      const result = (timeout < 2000 || compare) && pending.size < 2 && next < jobs.length
         ? await Promise.race([replies, new Promise<undefined>((resolve) => {
-            timer = setTimeout(() => resolve(undefined), timeout / jobs.length)
+            timer = setTimeout(() => resolve(undefined), Math.min(400, timeout / jobs.length))
           })])
         : await replies
       clearTimeout(timer)
+      clearTimeout(expiry)
+      remaining -= Date.now() - started
       signal.throwIfAborted()
       if (budget.aborted) return
       if (!result) {
@@ -175,7 +181,16 @@ async function* resolverResults(jobs: Reader[], signal: AbortSignal, timeout: nu
         continue
       }
       pending.delete(result.index)
-      yield result.info
+      // 首条线路很快返回低档后，调用方可能长时间等待原站。让下一条线路在这段时间内并行解析。
+      // 快速命中时生成器会立即关闭，取消尚未发出的请求。
+      const nextLine = compare && result.info?.url && !pending.size && next < jobs.length
+        ? setTimeout(() => { if (!budget.aborted) start() }, 400)
+        : undefined
+      try {
+        yield result.info
+      } finally {
+        clearTimeout(nextLine)
+      }
     }
   } finally {
     stop.abort()

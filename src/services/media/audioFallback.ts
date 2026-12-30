@@ -4,6 +4,7 @@ import {
   canImproveAudio,
   compareAudio,
   deliveredLevel,
+  qualityWaitMs,
   type AudioLevel
 } from '../../shared/quality'
 import { qualityLabel } from './mediaInspection'
@@ -58,7 +59,7 @@ export async function selectAudioStream<T extends { response: Response }>(
       const actual = deliveredLevel(selected)
       // 无法测量的响应不能证明降档，保留已经核验可用的文件。
       if (actual === preferred || actual === undefined) break
-      deadline ||= Date.now() + 3200
+      deadline = Math.min(deadline || Infinity, Date.now() + qualityWaitMs(selected, preferred, 3200))
     }
     if (!best) throw new EmptyMediaLink()
     return best

@@ -142,12 +142,17 @@ export function createRenditionPicker({
     return menu.choices.map(publicInfo)
   }
   async function probeRecording(item: Local, signal: AbortSignal, level: AudioLevel) {
-    const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
+    const high = item.source === 'QQ' && s.prefs.javaResolvers ? 8000 : 6800
+    const probeMs = Math.min(s.prefs.mediaTimeout * 1000, level === 128000 ? 3500 : high)
     const attempt = AbortSignal.any([signal, AbortSignal.timeout(probeMs)])
     try {
       return await probeStream(item, attempt, level)
     } catch (error) {
-      attempt.throwIfAborted()
+      signal.throwIfAborted()
+      // 仅当前档位超时，允许在总时限内核验独立的下一档。切歌和用户取消仍立即结束。
+      if (attempt.reason?.name === 'TimeoutError' ||
+          (error instanceof Error && (error.name === 'TimeoutError' || /^HTTP (408|504)$/.test(error.message))))
+        return undefined
       if (!missingAudioLevel(error)) throw error
       // 自动选择允许继续探测同一录音。手选版本仍由 probeStream 原样报告失败。
       return undefined

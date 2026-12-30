@@ -1,5 +1,5 @@
 import type { Local } from '../../shared/model'
-import { audioLevels, compareAudio, deliveredLevel, type AudioLevel, type MediaQuality } from '../../shared/quality'
+import { audioLevels, compareAudio, deliveredLevel, qualityWaitMs, type AudioLevel, type MediaQuality } from '../../shared/quality'
 import type { Link } from '../sources/contract'
 import { mediaSize, qualityLabel } from './mediaInspection'
 import { NotAvailable } from './mediaPolicy'
@@ -73,7 +73,7 @@ export async function resolverStream(
       timer ??= setTimeout(() => {
         stop.abort()
         pending?.abort()
-      }, 1200)
+      }, qualityWaitMs(selected, target, 1200))
     }
     signal.throwIfAborted()
     if (previous && !best) throw Error('incomplete')

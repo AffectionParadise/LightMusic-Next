@@ -19,6 +19,18 @@ export function deliveredLevel(label?: string) {
   const tier = streamTier(label)
   return tier ? audioLevels[qualityMarks.indexOf(tier)] : undefined
 }
+
+// 高档查询单条线路的上限短于比较窗口，给读取文件头和取消慢请求保留时间。
+export const qualityTiming = { request: 4000, comparison: 4800, lookup: 5200 } as const
+
+// 已交付低档时给较慢的高档一次完整比较机会。达到 HQ 或用户上限后仍用原来的短等待。
+export function belowHqTarget(label: string | undefined, preferred: AudioLevel) {
+  const tier = deliveredLevel(label)
+  return typeof tier === 'number' && tier < 320000 && (typeof preferred === 'string' || tier < preferred)
+}
+export function qualityWaitMs(label: string | undefined, preferred: AudioLevel, normalMs: number) {
+  return belowHqTarget(label, preferred) ? Math.max(normalMs, qualityTiming.comparison) : normalMs
+}
 export type MediaQuality = number | AudioLevel
 export const audioNames = [
   ['普通', 'Standard'],

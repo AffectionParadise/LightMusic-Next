@@ -185,6 +185,7 @@ it('升级预热时连续拖动，只按最后的进度重试一次，旧预热�
   await vi.advanceTimersByTimeAsync(0)
   const old = send.mock.lastCall?.[1].id
   expect(old).toBeTruthy()
+  const probes = probe.mock.calls.length
   for (const time of [60, 30, 93]) {
     source.beforeSeek()
     s.time = time
@@ -199,7 +200,9 @@ it('升级预热时连续拖动，只按最后的进度重试一次，旧预热�
   expect(s.handoff).not.toBe(old)
   expect(s.time).toBe(93)
   expect(s.actualQuality).toBe(high)
-  expect(alternative).toHaveBeenCalledTimes(2)
+  expect(alternative).toHaveBeenCalledTimes(1)
+  expect(probe).toHaveBeenCalledTimes(probes)
+  expect(send.mock.calls.filter(([, message]) => !message.cancel)).toHaveLength(2)
   source.close()
 })
 

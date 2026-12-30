@@ -12,6 +12,8 @@ export type Link = {
   format: string
   via?: string
   backups?: string[]
+  // 同一次授权中可独立比较的编码，不能当作同文件镜像跨档续传。
+  alternateEncoding?: string[]
   musicdl?: boolean
   fileChecksum?: string
   netEaseFileId?: string

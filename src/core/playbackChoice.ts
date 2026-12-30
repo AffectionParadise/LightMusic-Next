@@ -7,6 +7,7 @@ import {
   deliveredLevel,
   qualityMark,
   qualityMarks,
+  qualityWaitMs,
   qualityType,
   sourceLevels,
   streamTier,
@@ -76,7 +77,7 @@ export async function choosePlayback(
       if (!best || difference > 0 || (difference === 0 && index < best.index))
         best = { track, label, index }
       if (actual === level) done.abort()
-      else grace ??= setTimeout(() => done.abort(), graceMs)
+      else grace ??= setTimeout(() => done.abort(), qualityWaitMs(best.label, level, graceMs))
     }
   }
   try {
@@ -151,7 +152,10 @@ export async function chooseRendition(
     const label = labels.get(track)
     const tier = deliveredLevel(label)
     // 升级与目录搜索、解码预热共用截止时间，已命中更好版本时给接管留出时间。
-    if (!best) budget = AbortSignal.any([signal, AbortSignal.timeout(upgrading ? 1500 : 3200)])
+    if (!best) {
+      const wait = qualityWaitMs(label, preferred, upgrading ? 1500 : 3200)
+      budget = AbortSignal.any([signal, AbortSignal.timeout(wait)])
+    }
     if (!best || compareAudio(label, selected, preferred) > 0) {
       best = { track, request: initial ? first(track) : request }
       selected = label

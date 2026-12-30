@@ -83,16 +83,20 @@ const sample = () => new Response('样本', {
   headers: { 'content-length': '64000', 'content-type': 'audio/mpeg' }
 })
 
-it('额外比较超时只中止慢请求，不重取同一文件或中断已就绪的流', async () => {
+it.each([[160000, 1300], [64000, 4900]])('已就绪 %i 字节时只取消超时的比较请求', async (size, limit) => {
   vi.useFakeTimers()
   const attempts: AbortSignal[] = []
   const pick = resolverStream(track, 999000, new AbortController().signal, true, undefined,
     addresses, describeLink, async (link, signal) => {
       attempts.push(signal)
-      if (link.url.endsWith('/a.mp3')) return sample()
+      if (link.url.endsWith('/a.mp3')) {
+        const ready = sample()
+        ready.headers.set('content-length', String(size))
+        return ready
+      }
       return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
     })
-  await vi.advanceTimersByTimeAsync(1300)
+  await vi.advanceTimersByTimeAsync(limit)
   const best = await pick
   expect(attempts.map(signal => signal.aborted)).toEqual([false, true])
   expect(await best?.response.text()).toBe('样本')
