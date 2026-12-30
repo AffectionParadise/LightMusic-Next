@@ -10,7 +10,7 @@ import { acceptsJob, canRequestDownload } from '../../../../shared/download'
 import { supportsSheets } from '../../../../shared/sheets'
 import { lyricSources } from '../../../../shared/sources'
 import { settingsDestinations } from '../../../../shared/commandKeys'
-import type { ToolCommand } from '../../../../shared/playbackTools'
+import { playbackActions } from '../player/playbackToolsModel'
 import { settingsPages } from '../settings/settingsSections'
 import type { IconName } from '../../ui/Controls'
 import type { Action, PaletteContext } from './playerCommands'
@@ -55,8 +55,7 @@ export function extendedCommands(
   }
   const prefix = (id: Parameters<typeof parameterName>[0]) => parameterName(id, en) + ' '
   const text = parsed.text
-  const tool = (action: ToolCommand['action'], value?: number, label?: string) =>
-    send({ type: 'playbackTools', session: s.session, action, value, label })
+  const tool = playbackActions(send, s.session)
   if (
     parsed.id &&
     [

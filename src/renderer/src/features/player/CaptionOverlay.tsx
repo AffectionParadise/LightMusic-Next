@@ -4,16 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type State } from '../../../../shared/model'
 import { indexCaptions, type SubtitleRow } from '../../../../shared/playbackTools'
 
-export const fmt = (t?: number) => {
-  if (t == null) return '—'
-  return (
-    [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60]
-      .map((n) => String(n).padStart(2, '0'))
-      .join(':') +
-    '.' +
-    (Math.floor(t * 10) % 10)
-  )
-}
 export function CaptionOverlay({ s, time }: { s: State; time: number }) {
   const revision = s.tools?.revision
   const [snapshot, store] = useState<{ revision: number; data: SubtitleRow[][] }>()

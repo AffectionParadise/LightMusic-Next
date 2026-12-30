@@ -12,6 +12,7 @@ import { dialog, type BrowserWindow } from 'electron'
 import { active, type State, type Local } from '../../shared/model'
 import {
   chapterBoundary,
+  chapterLoopEnd,
   freshTools,
   markSelector,
   resumePosition,
@@ -267,8 +268,8 @@ export class PlaybackTools {
       case 'chapterLoop': {
         const chapter = tools.chapters.find((m) => m.time === v)
         if (!chapter) return ''
-        const end = chapterBoundary(tools.chapters, v, s.duration)
-        if (end - v < 0.3) return cn('章节过短或未知长度', 'Chapter too short or unknown')
+        const end = chapterLoopEnd(tools.chapters, chapter, s.duration)
+        if (end == null) return cn('章节过短或未知长度', 'Chapter too short or unknown')
         tools.a = v
         tools.b = end
         tools.stopAt = undefined

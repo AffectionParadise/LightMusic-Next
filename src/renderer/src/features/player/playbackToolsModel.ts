@@ -1,3 +1,33 @@
+import { chapterLoopEnd, type Mark, type PlaybackTools, type ToolCommand } from '../../../../shared/playbackTools'
+import type { Send } from '../../lib/appContract'
+
+export type PlaybackToolAction = (action: ToolCommand['action'], value?: number, label?: string) => void
+
+// 在创建动作时绑定当前会话，避免迟到的控件回调对下一首曲目生效。
+export function playbackActions(send: Send, session: number): PlaybackToolAction {
+  return (action, value, label) => send({ type: 'playbackTools', session, action, value, label })
+}
+
+export function chapterLoopActive(
+  tools: Pick<PlaybackTools, 'a' | 'b' | 'chapters'>,
+  chapter: Mark,
+  duration: number
+) {
+  return tools.a === chapter.time && tools.b != null &&
+    tools.b === chapterLoopEnd(tools.chapters, chapter, duration)
+}
+
+export const fmt = (t?: number) => {
+  if (t == null) return '—'
+  return (
+    [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':') +
+    '.' +
+    (Math.floor(t * 10) % 10)
+  )
+}
+
 export type CaptionAnchor = { media: number; caption: number }
 
 export type CaptionAlignment = {
@@ -15,8 +45,13 @@ export function captionAlignment(
   subtitleOffset: number
 ): CaptionAlignment {
   const caption = Number(target)
-  const validCue = target !== '' && Number.isFinite(caption) && caption >= 0 && caption <= 604800
-  const scale = anchor && time > anchor.media + 0.5 ? (caption - anchor.caption) / (time - anchor.media) : 0
-  const offset = anchor ? anchor.caption - scale * anchor.media - subtitleOffset : 0
-  return { validCue, scale, offset, canAlign: validCue && scale >= 0.5 && scale <= 2 && Math.abs(offset) <= 600 }
+  const validCue = target.trim() !== '' && Number.isFinite(caption) && caption >= 0 && caption <= 604800 &&
+    Number.isFinite(time) && time >= 0
+  if (!validCue || !anchor || !Number.isFinite(anchor.media) || anchor.media < 0 ||
+      !Number.isFinite(anchor.caption) || anchor.caption < 0 || anchor.caption > 604800) {
+    return { validCue, scale: 0, offset: 0, canAlign: false }
+  }
+  const scale = time > anchor.media + 0.5 ? (caption - anchor.caption) / (time - anchor.media) : 0
+  const offset = anchor.caption - scale * anchor.media - subtitleOffset
+  return { validCue, scale, offset, canAlign: scale >= 0.5 && scale <= 2 && Math.abs(offset) <= 600 }
 }

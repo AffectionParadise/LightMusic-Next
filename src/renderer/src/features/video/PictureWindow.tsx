@@ -11,7 +11,7 @@ import { Progress } from '../../ui/Progress'
 import { rangeStyle } from '../../ui/Inputs'
 import { useInputModality } from '../../lib/Interactions'
 import { Hints, useOverflowHint } from '../../ui/Tooltip'
-import { CaptionOverlay } from '../player/PlaybackTools'
+import { CaptionOverlay } from '../player/CaptionOverlay'
 import { watchCaption } from '../player/captionViewport'
 import './pictureWindow.css'
 

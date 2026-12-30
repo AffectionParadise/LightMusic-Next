@@ -5,7 +5,8 @@ import { audioLevels, audioNames, choosePlaybackQuality, preferredAudio } from '
 import { eqPresets } from '../../../../shared/eqPresets'
 import { sceneIcons } from '../effects/sceneIcons'
 import { scenes } from '../../../../shared/listening'
-import type { ToolCommand } from '../../../../shared/playbackTools'
+import { playbackActions } from '../player/playbackToolsModel'
+import { chapterLoopEnd } from '../../../../shared/playbackTools'
 import { parameterName, type parseQuery } from './commandQuery'
 import type { Action, PaletteContext } from './playerCommands'
 import { presetSettings } from '../effects/presetSettings'
@@ -36,8 +37,7 @@ export function mediaCommands(
     editing = false
   ) => list.push({ id, icon, zh, en: english, run, disabled, detail, editing })
   const seek = (value: number) => send({ type: 'seek', session: s.session, time: value })
-  const tool = (action: ToolCommand['action'], value?: number, label?: string) =>
-    send({ type: 'playbackTools', session: s.session, action, value, label })
+  const tool = playbackActions(send, s.session)
   const current = tr('当前', 'Current')
   const marks = tools?.notes.marks ?? [],
     chapters = tools?.chapters ?? []
@@ -160,7 +160,7 @@ export function mediaCommands(
     '循环当前章节',
     'Loop current chapter',
     () => tool('chapterLoop', chapter?.time),
-    timed || (!chapter ? unavailable : undefined),
+    timed || (!chapter || chapterLoopEnd(chapters, chapter, s.duration) == null ? unavailable : undefined),
     chapter?.label
   )
   add(

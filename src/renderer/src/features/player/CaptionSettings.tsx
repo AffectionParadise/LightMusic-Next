@@ -3,7 +3,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { active } from '../../../../shared/model'
 import { captionEncodings } from '../../../../shared/lyricFiles'
-import type { ToolCommand } from '../../../../shared/playbackTools'
+import { playbackActions } from './playbackToolsModel'
 import type { Shared } from '../../lib/appContract'
 import { Spinner } from '../../ui/Inputs'
 import { ChoiceSetting, SettingExplanation, SettingRow } from '../settings/SettingExplanation'
@@ -23,8 +23,7 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
   const tools = s.tools!
   const n = tools.notes
   const cn = (a: string, b: string) => (en ? b : a)
-  const cmd = (action: ToolCommand['action'], value?: number, label?: string) =>
-    send({ type: 'playbackTools', session: s.session, action, value, label })
+  const cmd = playbackActions(send, s.session)
   const tracks = (secondary: boolean) => {
     const key = secondary ? 'secondary' : 'primary'
     return (

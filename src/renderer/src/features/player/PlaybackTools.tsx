@@ -1,53 +1,26 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { ActionSwitch, Reveal, useDisclosureViewport } from '../../ui/Disclosure'
-import {
-  MapPin as ActionMapPin,
-  Crosshair as ActionCrosshair,
-  StepBack as ActionStepBack,
-  Cpu as ActionCpu,
-  AudioLines as ActionAudioLines,
-  Split as ActionSplit,
-  ScanText as ActionScanText
-} from 'lucide-react'
+import { Reveal, useDisclosureViewport } from '../../ui/Disclosure'
+import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, Captions, FilePenLine } from 'lucide-react'
+import { PlaybackMarks } from './PlaybackMarks'
+import { PlaybackPreferences } from './PlaybackPreferences'
 import { SleepTimer } from './SleepTimer'
-import { streamStatus } from '../../audio/videoStream'
-import { media } from '../../audio/audio'
 import { CaptionEditor } from '../lyrics/CaptionEditor'
 import { discovery } from '../../../../core/discovery'
 import { PracticeCountIn } from './PracticeCountIn'
-import { AudioAnalysis } from '../effects/AudioAnalysis'
 import { useRef, useState } from 'react'
-import { Captions, FilePenLine } from 'lucide-react'
 import { Icon, Segments } from '../../ui/Controls'
 import { active } from '../../../../shared/model'
-import { markSelector, markText, type ToolCommand } from '../../../../shared/playbackTools'
-import { ClearField, SpinnerField } from '../../ui/Inputs'
-import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
+import { SpinnerField } from '../../ui/Inputs'
 import { helpTip } from '../settings/settingHelp'
 import { CaptionSettings } from './CaptionSettings'
 import { ToolHeading } from './ToolHeading'
 import { Btn } from '../../ui/Btn'
 import type { Shared } from '../../lib/appContract'
 import { useDialogFocus } from '../../ui/Popups'
-import { EmptyState } from '../../ui/EmptyState'
-import { SearchX } from 'lucide-react'
 import './playbackTools.css'
-import { fmt } from './CaptionOverlay'
 import { useOverflowHint } from '../../ui/Tooltip'
-import { captionAlignment } from './playbackToolsModel'
-export { CaptionOverlay } from './CaptionOverlay'
+import { captionAlignment, fmt, playbackActions } from './playbackToolsModel'
 
-function StreamStatus({ en }: { en: boolean }) {
-  const stats = streamStatus(media)
-  if (!stats) return null
-  return (
-    <p>
-      HLS · {stats.kbps} kb/s · {en ? 'Segment' : '分片'} {stats.ms} ms · {en ? 'Buffer' : '缓冲'}{' '}
-      {stats.buffered.toFixed(1)} / {stats.target} s
-      {stats.slow && (en ? ' · Slow connection, try a lower quality' : ' · 连续分片加载较慢，建议降低画质')}
-    </p>
-  )
-}
 function ToolsDialog({ title, close, timer, panel, children }: {
   title: string
   close: () => void
@@ -82,13 +55,24 @@ export function PlaybackToolsPanel({
     tools = s.tools
   const [suggestions, show] = useState<ReturnType<typeof discovery>>([])
   const [name, rename] = useState('')
-  const [tab, switchTab] = useState(t?.video ? 'cc' : 'study')
-  const [filter, search] = useState('')
+  const [choice, switchTab] = useState(t?.video ? 'cc' : 'study')
   const [anchor, setAnchor] = useState<{ media: number; caption: number }>()
   const [target, adjust] = useState('')
   const close = () => open('')
-  const cmd = (action: ToolCommand['action'], value?: number, label?: string) =>
-    send({ type: 'playbackTools', session: s.session, action, value, label })
+  const cmd = playbackActions(send, s.session)
+  const tabs = [
+    ...(t?.video ? [{ id: 'cc', text: cn('字幕', 'Subtitles'), icon: <Captions /> }] : []),
+    ...(t?.video && tools?.captionLabels.length
+      ? [{ id: 'edit', text: cn('校对', 'Edit'), icon: <FilePenLine /> }]
+      : []),
+    { id: 'study', text: cn('循环与书签', 'Practice'), icon: <Icon name="practiceLoop" /> },
+    { id: 'chapters', text: cn('章节', 'Chapters'), icon: <Icon name="chapters" /> },
+    ...(!t?.video
+      ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
+      : []),
+    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <Icon name="sectionTools" /> }
+  ]
+  const tab = tabs.some(item => item.id === choice) ? choice : tabs[0].id
   const body = useRef<HTMLDivElement>(null)
   useDisclosureViewport(timer ? ref : body, t && tools ? (timer ? 'sleep' : tab) : undefined)
   if (!t || !tools) return null
@@ -108,7 +92,6 @@ export function PlaybackToolsPanel({
       </ToolsDialog>
     )
   const seek = (time: number) => send({ type: 'seek', time, session: s.session })
-  const n = tools.notes
   const title = cn('播放工具', 'Playback tools')
   const exportRow = (second = false) => {
     const script = tools.scriptFormats?.[second ? tools.secondary : tools.primary]
@@ -136,21 +119,6 @@ export function PlaybackToolsPanel({
       </section>
     )
   }
-  const tabs = [
-    ...(t.video ? [{ id: 'cc', text: cn('字幕', 'Subtitles'), icon: <Captions /> }] : []),
-    ...(t.video && tools.captionLabels.length
-      ? [{ id: 'edit', text: cn('校对', 'Edit'), icon: <FilePenLine /> }]
-      : []),
-    { id: 'study', text: cn('循环与书签', 'Practice'), icon: <Icon name="practiceLoop" /> },
-    { id: 'chapters', text: cn('章节', 'Chapters'), icon: <Icon name="chapters" /> },
-    ...(!t.video
-      ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
-      : []),
-    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <Icon name="sectionTools" /> }
-  ]
-  const marks = tab === 'study' ? n.marks : tools.chapters
-  const query = filter.trim().toLowerCase()
-  const filtered = query ? marks.filter((x) => markText(x).toLowerCase().includes(query)) : marks
   const cueTitle = cn('字幕秒数', 'Cue seconds')
   const { validCue, scale, offset, canAlign } = captionAlignment(anchor, target, time, s.prefs.subtitleOffset)
   return (
@@ -177,7 +145,6 @@ export function PlaybackToolsPanel({
           change={(i) => {
             const { id } = tabs[i]
             switchTab(id)
-            search('')
             if (id === 'discovery') show(discovery(t, Object.values(s.tracks), s.history, en))
           }}
         />
@@ -311,280 +278,13 @@ export function PlaybackToolsPanel({
           </>
         )}
         {(tab === 'study' || tab === 'chapters') && (
-          <section className="tool-section">
-            {tab === 'study' ? (
-              <>
-                <ToolHeading pref="playbackMarks" title={cn('书签', 'Bookmarks')} en={en} />
-                <form
-                  className="media-actions"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    cmd('mark', time, name)
-                    rename('')
-                  }}
-                >
-                  <ClearField
-                    value={name}
-                    maxLength={150}
-                    aria-label={cn('书签名称', 'Bookmark name')}
-                    clearLabel={cn('清空书签名称', 'Clear bookmark name')}
-                    placeholder={cn('书签名称', 'Bookmark name')}
-                    change={rename}
-                  />
-                  <button type="submit">
-                    <Icon name="bookmarkAdd" />
-                    {cn('添加书签', 'Bookmark')} · {fmt(time)}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <>
-                <ToolHeading pref="playbackChapters" title={cn('章节列表', 'Chapter list')} en={en}>
-                  <button onClick={() => cmd('importChapters')}><Icon name="importChapters" size={15} cls="action-symbol" />
-                    {cn('导入章节', 'Import chapters')}
-                  </button>
-                </ToolHeading>
-                <SettingRow
-                  pref="chapterStop"
-                  title={
-                    tools.stopAt
-                      ? cn('停止于 ', 'Stop at ') + fmt(tools.stopAt)
-                      : cn('本章结束时暂停', 'Pause after chapter')
-                  }
-                  en={en}
-                >
-                  <input type="checkbox" checked={!!tools.stopAt} onChange={() => cmd('chapterEnd')} />
-                </SettingRow>
-                <Reveal>
-                  {!marks.length && (
-                    <p>
-                      {cn(
-                        '暂无章节。开启暂停后，播放会在本曲结尾停止。',
-                        'No chapters yet. Enable the switch to pause at the end of this track.'
-                      )}
-                    </p>
-                  )}
-                </Reveal>
-              </>
-            )}
-            <Reveal>
-              {(marks.length > 8 || filter) && (
-                <ClearField
-                  aria-label={cn('筛选', 'Filter')}
-                  clearLabel={cn('清除筛选', 'Clear filter')}
-                  placeholder={cn('筛选', 'Filter')}
-                  value={filter}
-                  change={search}
-                />
-              )}
-            </Reveal>
-            <Reveal>
-              {filter && !filtered.length && (
-                <EmptyState
-                  compact
-                  icon={SearchX}
-                  title={cn('没有匹配项', 'No matches')}
-                  description={cn('清除筛选后查看全部标记。', 'Clear the filter to view all markers.')}
-                />
-              )}
-            </Reveal>
-            {filtered.map((x) => (
-              <div className="media-mark" key={x.time + ':' + markSelector(x)}>
-                <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time) + ' · ' + markText(x)}>
-                  <Icon name="cueSeek" />
-                  {x.moment?.kind === 'tag' ? cn('标签', 'Tag') :
-                    x.moment?.kind === 'untimed' ? cn('评论', 'Comment') : fmt(x.time)} <b>{markText(x)}</b>
-                </button>
-                {tab === 'chapters' && x.pregap != null && (
-                  <button onClick={() => seek(x.pregap!)}><ActionStepBack size={15} aria-hidden="true" className="action-symbol" />{cn('前间隙', 'Pregap')}</button>
-                )}
-                {tab === 'chapters' && (
-                  <button
-                    {...helpTip('chapterRepeat', en)}
-                    aria-pressed={tools.a === x.time && tools.b != null}
-                    onClick={() =>
-                      tools.a === x.time && tools.b != null
-                        ? cmd('clearLoop')
-                        : cmd('chapterLoop', x.time)
-                    }
-                  ><Icon name="chapterLoop" size={15} cls="action-symbol" />
-                    {cn('循环本章', 'Loop chapter')}
-                  </button>
-                )}
-                {tab === 'study' && (
-                  <button
-                    aria-label={cn('删除书签', 'Remove bookmark')}
-                    onClick={() => cmd('unmark', x.time, markSelector(x))}
-                  >
-                    <Icon name="bookmarkDelete" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </section>
+          <PlaybackMarks
+            tools={tools} tab={tab} en={en} time={time} duration={s.duration}
+            cmd={cmd} seek={seek} name={name} rename={rename}
+          />
         )}
         {tab === 'study' && !t.video && s.lines.some((line) => line.time >= 0) && exportRow()}
-        {tab === 'timer' && (
-          <>
-            <SleepTimer plan={tools} en={en} s={s} time={time} send={send} />
-            <StreamStatus en={en} />
-            <section className="tool-section">
-              <h3>{cn('播放速度', 'Playback speed')}</h3>
-              <SettingRow pref="trackSpeed" title={cn('本曲速度', 'Track speed')} en={en}>
-                <select value={n.speed || 0} onChange={(e) => cmd('speed', +e.target.value)}>
-                  {[0, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => (
-                    <option key={v} value={v}>
-                      {v ? v + '×' : cn('跟随全局', 'Default')}
-                    </option>
-                  ))}
-                </select>
-              </SettingRow>
-            </section>
-            <section className="tool-section">
-              <h3>{cn('全局设置', 'Global settings')}</h3>
-              <div className="tool-grid">
-                <SettingRow
-                  pref="rememberLongMedia"
-                  title={cn('记住长节目进度', 'Remember long media')}
-                  en={en}
-                >
-                  <input
-                    type="checkbox"
-                    checked={s.prefs.rememberLongMedia}
-                    onChange={() => cmd('remember')}
-                  />
-                </SettingRow>
-                <SettingRow
-                  pref="privateControls"
-                  title={cn('隐藏系统媒体信息', 'Hide system metadata')}
-                  en={en}
-                >
-                  <input
-                    type="checkbox"
-                    checked={s.prefs.privateControls}
-                    onChange={() => cmd('private')}
-                  />
-                </SettingRow>
-              </div>
-            </section>
-            {!t.source && !t.video && <AudioAnalysis s={s} en={en} send={send} />}
-            {(!t.source || t.video) && (
-              <details className="tool-section">
-                <summary>{cn('本地转录与分轨', 'Offline tools')}</summary>
-                <Reveal>
-                  {!t.source && !tools.processing && (
-                    <>
-                      <ToolHeading
-                        pref="speechModel"
-                        title={cn('转录模型', 'Transcription model')}
-                        en={en}
-                      />
-                      <div className="media-actions">
-                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><Icon name="modelDefaults" size={15} cls="action-symbol" />
-                          {cn('环境变量模型', 'Configured model')}
-                        </button>
-                        {tools.offline?.models?.map((m) =>
-                          m.installed ? (
-                            <div className="media-actions" key={m.name}>
-                              <button
-                                aria-pressed={n.speechModel === m.name}
-                                onClick={() => cmd('speechModel', 0, m.name)}
-                              >
-                                <ActionCpu size={15} aria-hidden="true" />
-                                {m.name}
-                              </button>
-                              <button onClick={() => cmd('removeModel', 0, m.name)}><Icon name="modelRemove" size={15} cls="action-symbol" />
-                                {cn('移除', 'Remove')} {m.name}
-                              </button>
-                            </div>
-                          ) : (
-                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><Icon name="modelInstall" size={15} cls="action-symbol" />
-                              {cn('下载', 'Download')} {m.name} · {m.mb} MB
-                            </button>
-                          )
-                        )}
-                      </div>
-                      <ToolHeading pref="voiceMode" title={cn('说话人识别', 'Speaker detection')} en={en} />
-                      <div className="media-actions">
-                        {['', 'stereo', 'turns'].map((m, i) => (
-                          <button
-                            key={m}
-                            aria-pressed={(n.voiceMode ?? tools.offline?.mode ?? '') === m}
-                            onClick={() => cmd('voiceMode', 0, m)}
-                          >
-                            {i === 0 ? <ActionAudioLines size={15} aria-hidden="true" /> :
-                              i === 1 ? <ActionSplit size={15} aria-hidden="true" /> :
-                              <Icon name="voiceTurns" size={15} />}
-                            {en
-                              ? ['Mono', 'Stereo speakers', 'Turns (TDRZ model)'][i]
-                              : ['普通转录', '双声道说话人', '轮次（需 TDRZ 模型）'][i]}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </Reveal>
-                <ActionSwitch selected={!!tools.processing} className="tool-processing">
-                  {tools.processing ? (
-                    <div className="media-actions">
-                      <span role="status">{tools.processing}</span>
-                      <button onClick={() => cmd('cancelProcessing')}><Icon name="processingStop" size={15} cls="action-symbol" />{cn('取消处理', 'Cancel')}</button>
-                    </div>
-                  ) : (
-                    <>
-                      {!t.source && (
-                        <>
-                          <SettingExplanation
-                            pref="speechTranscribe"
-                            title="Whisper"
-                            en={en}
-                            action={
-                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><Icon name="transcribe" size={15} />
-                                {cn('语音转录', 'Transcribe')}
-                              </button>
-                            }
-                          />
-                          <SettingExplanation
-                            pref="speechStems"
-                            title="Demucs"
-                            en={en}
-                            action={
-                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><Icon name="splitStems" size={15} />
-                                {cn('导出人声和伴奏', 'Export stems')}
-                              </button>
-                            }
-                          />
-                        </>
-                      )}
-                      {t.video && (
-                        <SettingExplanation
-                          pref="speechOcr"
-                          title="Tesseract"
-                          en={en}
-                          action={
-                            <button
-                              disabled={!tools.offline?.ocr || tools.primary < 0}
-                              onClick={() => cmd('ocr')}
-                            ><ActionScanText size={15} aria-hidden="true" className="action-symbol" />
-                              {cn('位图转文字', 'Bitmap OCR')}
-                            </button>
-                          }
-                        />
-                      )}
-                    </>
-                  )}
-                </ActionSwitch>
-                <p role="status">
-                  {tools.result ||
-                    cn(
-                      '未配置的工具不可用。安装说明见项目的媒体功能文档。',
-                      'Unavailable tools need setup. See the media guide.'
-                    )}
-                </p>
-              </details>
-            )}
-          </>
-        )}
+        {tab === 'timer' && <PlaybackPreferences s={s} en={en} send={send} time={time} cmd={cmd} />}
       </ListViewport>
     </ToolsDialog>
   )

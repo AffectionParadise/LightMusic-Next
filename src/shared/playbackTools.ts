@@ -164,6 +164,12 @@ export function chapterBoundary(chapters: Mark[], now: number, duration: number)
   return chapters.find((c) => c.time > now + 0.15)?.time || duration
 }
 
+// 末章使用当前媒体时长，界面和执行端都在操作时按同一份章节表重新求值。
+export function chapterLoopEnd(chapters: Mark[], chapter: Mark, duration: number) {
+  const end = chapterBoundary(chapters, chapter.time, duration)
+  return Number.isFinite(end) && end - chapter.time >= 0.3 ? end : undefined
+}
+
 // 按起点排序并记录终点前缀最大值，向后跳转或在相邻行间定位时仍可保留同时发声的声部及长提示。
 export function indexCaptions(rows: SubtitleRow[]) {
   const maxima: number[] = []
