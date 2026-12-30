@@ -243,6 +243,12 @@ export async function testDisplays(app, w) {
     el.removeAttribute('aria-keyshortcuts')
   })
   await check(target, 'A_very_long_filename')
+  // 覆盖系统指针位于还原后窗口外的情况，不依赖测试机实际光标位置。
+  const leave = () => w.evaluate(() => {
+    document.documentElement.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+  })
+  await leave()
+  await closed()
   await w.mouse.move(40, 130)
   await w.locator('#before-key').focus()
   await w.keyboard.press('Tab')
@@ -282,6 +288,8 @@ export async function testDisplays(app, w) {
   await check(target, 'A_very_long_filename')
   await win.evaluate((b) => b.unmaximize())
   await idle()
+  await leave()
+  assert.ok(await target.evaluate(el => document.activeElement === el))
   await check(target, 'A_very_long_filename')
   const sample = await w.evaluate(() => window.stopSampling())
   assert.deepEqual(sample.toggles, [], 'focus hint was hidden and reopened')
