@@ -362,9 +362,16 @@ try {
               item.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
           })
           const y = items.map(item=>item.getBoundingClientRect().y)
-          return { hit, rows: new Set(y).size, selected:el.getAttribute('aria-pressed') }
+          // 允许 ProRes 4444 在空格处折行，不能把任一编码名从单词中间截开。
+          const broken = items.filter(item => {
+            const label = item.querySelector('.segment-label')
+            const range = document.createRange()
+            range.selectNodeContents(label)
+            return range.getClientRects().length > label.textContent.trim().split(/\s+/).length
+          }).map(item => item.textContent)
+          return { hit, rows: new Set(y).size, selected:el.getAttribute('aria-pressed'), broken }
         })
-        assert.deepEqual(visible,{hit:true,rows:1,selected:'true'},(en?'en':'zh')+' '+zoom+' '+codec)
+        assert.deepEqual(visible,{hit:true,rows:1,selected:'true',broken:[]},(en?'en':'zh')+' '+zoom+' '+codec)
         if (codec==='VP9' && zoom===2 && process.env.LIGHTMUSIC_SHOTS) {
           const png = await win.evaluate(async win => (await win.capturePage()).toPNG().toString('base64'))
           writeFileSync(join(process.env.LIGHTMUSIC_SHOTS,en ? 'movie-vp9-en.png' : 'movie-vp9-zh.png'), Buffer.from(png,'base64'))

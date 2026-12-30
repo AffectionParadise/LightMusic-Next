@@ -142,10 +142,15 @@ main:not(.reduce, .still-feedback) .movie-preview canvas {
     scale: 0.987;
   }
 }
-/* 导出区比设置卡片多一层容器。每列可用 62 像素时，短标签仍能同排，ProRes 4444 可在空格处换行。 */
-@container (min-width: 192px) {
+/* 窄侧栏和矮卡片保留完整回顶按钮后，按导出区的实际宽度分列。扣掉轨道边距后每列至少 50 像素。 */
+@container (min-width: 156px) {
   .lyric-movie .segment-setting[data-compact] > .segments:has(> button:nth-child(3):last-child) {
     --segment-columns: 3;
+  }
+}
+@container (156px <= width < 204px) {
+  .lyric-movie .segment-setting[data-compact] > .segments:has(> button:nth-child(3):last-child) > button {
+    padding-inline: 2px;
   }
 }
 @container (max-width:450px) {
