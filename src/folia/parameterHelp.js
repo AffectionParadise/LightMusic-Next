@@ -2,17 +2,11 @@ import { builtinHelp } from './builtinHelp'
 import { motionHelp } from './motionHelp'
 import { styleHelp } from './styleHelp'
 import { layerHelp } from './layerHelp'
+import { indexTitles } from './help/titleIndex.js'
 
-function index(rows) {
-  const map = new Map()
-  for (const [keys, zh, en] of rows) {
-    for (const key of keys) map.set(key, { zh, en })
-  }
-  return map
-}
-
-const native = index(builtinHelp)
-const fields = index([...motionHelp, ...styleHelp, ...layerHelp])
+// 内置控件使用界面当前语言，模组字段优先用声明的中文标题。两种来源的同名参数可以有不同含义。
+const native = indexTitles(builtinHelp)
+const fields = indexTitles(motionHelp, styleHelp, layerHelp)
 
 // 只有糖果飞行的五个文字参数是编号池。其余文本输入（包括自定义颜色）沿用模组本身的说明。
 const pools = new Map([
@@ -48,8 +42,8 @@ function fieldHelp(name, param, en) {
       ? 'Set the progress coordinate near the ' + phase + ' of the curve. Raise it to advance farther at the same time.'
       : '控制动画' + phase + '阶段的进度。相同时间下，调高会让动作推进得更多。'
   }
-  const row = fields.get(title)
-  if (row) return en ? row.en : row.zh
+  const tip = fields(title, en)
+  if (tip) return tip
   // 外部模组更新可能先于本地文案，仍应给出声明的选项、边界或作用域。
   if (param.type === 'select') {
     const labels = param.options.map(option => option.label?.[en ? 'en' : 'zh-CN'] ?? option.label?.en ?? option.value)
@@ -96,8 +90,7 @@ export function explainParameter(name, note, param, en) {
     }
     return note
   }
-  const row = native.get(name)
-  const message = param ? fieldHelp(name, param, en) : row && (en ? row.en : row.zh)
+  const message = param ? fieldHelp(name, param, en) : native(name, en)
   return message || (en
     ? 'Preview changes to ' + name + ' here. Saving applies them to this style only.'
     : '可在这里预览「' + name + '」的变化，保存后只应用于当前样式。')

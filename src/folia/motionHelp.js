@@ -150,7 +150,7 @@ export const motionHelp = [
   [['Extrusion depth', '3D 字块厚度', '笔画立体感'],
     '调整字形正面到背面的厚度，斜视时变化最明显。',
     'Set the thickness of the lettering from front to back, most visible at an angle.'],
-  [['Film grain', 'Halftone', '胶片噪点', '矩阵底噪'],
+  [['Halftone', '胶片噪点', '矩阵底噪'],
     '控制表面的细小颗粒或网点。减弱后色块更加平滑。',
     'Set the amount of fine grain or dots on the surface. Reduce for smoother colors.'],
   [['Metaballs (layer clash)'],
