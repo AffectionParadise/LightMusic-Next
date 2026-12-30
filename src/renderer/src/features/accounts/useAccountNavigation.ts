@@ -1,8 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import type { AccountRequest, PersonalItem, SyncPreview } from '../../../../shared/sourceAccounts'
 import type { Section } from './sections'
-import type { Loaded } from './pages'
-import type { Page } from './useAccountPaging'
+import type { Loaded, Page } from './pages'
 import { useAccountFocus, type AccountLocation } from './useAccountFocus'
 
 export type AccountAnchor = {

@@ -4,8 +4,7 @@ import type { AccountRequest, PersonalItem, SourceAccount, SyncPreview } from '.
 import { askUser } from '../../ui/DecisionDialog'
 import { currentSession, accountError } from './session'
 import type { useAccountRequests } from './useAccountRequests'
-import { updateAccountRow, type Loaded } from './pages'
-import type { Page } from './useAccountPaging'
+import { updateAccountRow, type Loaded, type Page } from './pages'
 
 type Options = Pick<ReturnType<typeof useAccountRequests>, 'requests' | 'begin'> & {
   account: SourceAccount

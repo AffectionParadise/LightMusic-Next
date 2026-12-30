@@ -1,15 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { PersonalFeed } from '../../../../shared/sourceAccounts'
-import type { Loaded } from './pages'
+import type { Loaded, Page } from './pages'
 import type { AccountVisit } from './accountVisit'
-
-export type Page = {
-  feed: PersonalFeed
-  page: number
-  list?: string
-  variant?: string
-  variants?: Loaded['variants']
-}
 
 type Paging = {
   requests: AccountVisit

@@ -23,16 +23,16 @@ const account = (extra: Partial<SourceAccount> = {}): SourceAccount => ({
 describe('账号请求模型', () => {
   it('区分首屏替换、续页追加和命令任务', () => {
     const feed: AccountRequest = { ...base, op: 'feed', feed: 'likes', page: 1 }
-    expect(accountTaskKind(feed, false)).toBe('replace')
-    expect(accountTaskKind({ ...feed, page: 2 }, true)).toBe('append')
-    expect(accountTaskKind({ ...base, op: 'check' }, false)).toBe('command')
+    expect(accountTaskKind(feed)).toBe('replace')
+    expect(accountTaskKind({ ...feed, page: 2 })).toBe('append')
+    expect(accountTaskKind({ ...base, op: 'check' })).toBe('command')
   })
 
   it('只为续页携带一次性凭据', () => {
     const feed: AccountRequest = { ...base, op: 'feed', feed: 'likes', page: 1 }
-    expect(accountContinuation(feed, 1, 'c1')).toBeUndefined()
-    expect(accountContinuation({ ...feed, page: 2 }, 2, 'c1')).toBe('c1')
-    expect(accountContinuation({ ...base, op: 'check' }, 2, 'c1')).toBeUndefined()
+    expect(accountContinuation(feed, 'c1')).toBeUndefined()
+    expect(accountContinuation({ ...feed, page: 2 }, 'c1')).toBe('c1')
+    expect(accountContinuation({ ...base, op: 'check' }, 'c1')).toBeUndefined()
   })
 
   it('按修订号和活动阶段拒绝旧账号回包', () => {

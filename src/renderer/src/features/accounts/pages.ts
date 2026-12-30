@@ -5,6 +5,15 @@ export type Loaded = Omit<PersonalPage, 'items'> & {
   signatures: string[]
   stopped: boolean
 }
+
+export type Page = {
+  feed: PersonalFeed
+  page: number
+  list?: string
+  variant?: string
+  variants?: Loaded['variants']
+}
+
 function signature(items: PersonalItem[]) {
   return JSON.stringify(items.map((row) => row.group ? [row.group, row.identity ?? row.key] : row.identity ?? row.key))
 }

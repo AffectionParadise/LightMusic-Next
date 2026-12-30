@@ -4,9 +4,9 @@ export type AccountTaskKind = 'append' | 'replace' | 'command'
 export type AccountRevision = Pick<SourceAccount, 'source' | 'revision'>
 
 /** 账号请求按是否续页分配任务类型，所有入口共用同一排队语义。 */
-export function accountTaskKind(request: AccountRequest, append: boolean): AccountTaskKind {
-  if (append) return 'append'
-  return request.op === 'feed' ? 'replace' : 'command'
+export function accountTaskKind(request: AccountRequest): AccountTaskKind {
+  if (request.op !== 'feed') return 'command'
+  return request.page > 1 ? 'append' : 'replace'
 }
 
 /** 这些操作会修改远端或本地会话，网络异常时需要提示用户复核。 */
@@ -23,6 +23,6 @@ export function accountSessionIsCurrent(
 }
 
 /** 续页只携带当前任务产生的一次性凭据，首屏和其他命令不能复用它。 */
-export function accountContinuation(request: AccountRequest, page: number, continuation?: string) {
-  return request.op === 'feed' && page > 1 ? continuation : undefined
+export function accountContinuation(request: AccountRequest, continuation?: string) {
+  return accountTaskKind(request) === 'append' ? continuation : undefined
 }

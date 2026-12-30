@@ -2,23 +2,20 @@ import { useMemberCooldown } from './useMemberCooldown'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { entityKey } from '../../../../shared/model'
 import type { CommentTarget } from '../../../../shared/comments'
-import { sourceName } from '../../../../shared/catalogue'
-import { accountPlaybackItems } from './accountItemModel'
-import { accountBatchLimit, accountItemLimit } from '../../../../shared/sourceAccounts'
+import { accountTrackCommands } from './accountTrackCommands'
 import type {
   AccountRequest,
-  PersonalLink,
-  PersonalAction,
   PersonalFeed,
   SourceAccount,
   PersonalItem,
   SyncPreview
 } from '../../../../shared/sourceAccounts'
 import { useAccountCloud } from './useAccountCloud'
-import { appendPage, replaceKeys, type Loaded } from './pages'
-import { accountError } from './session'
+import { appendPage, type Loaded, type Page } from './pages'
+import { accountError, accountFailure, logoutMessage } from './accountMessages'
+import { accountPageResult, accountReply, readAccountPage, recoverAccountPage } from './accountReplies'
 import { useAccountRequests } from './useAccountRequests'
-import { useAccountPaging, type Page } from './useAccountPaging'
+import { useAccountPaging } from './useAccountPaging'
 import { sectionOf, type Section } from './sections'
 import { useAccountSelection } from './useAccountSelection'
 import { useAccountScroll, type AccountScroll } from './useAccountScroll'
@@ -164,8 +161,9 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
     child = false,
     after?: { profile?: (key: string) => void; prepared?: () => void }
   ) {
-    const append = q.op === 'feed' && q.page > 1
-    const task = begin(accountTaskKind(q, append))
+    const kind = accountTaskKind(q)
+    const append = kind === 'append'
+    const task = begin(kind)
     if (!task) return
     if (q.op === 'preview' && !plan) previewTop.current = view.current?.scrollTop ?? 0
     saveFocus(q, append)
@@ -201,26 +199,19 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       if (!task.owns() && q.op !== 'logout' && result.error !== 'expired') return
       // 按 Esc 后忽略迟到的歌手或评论查询结果。
       if (q.op === 'link' && videoDetail && dismissedRequest.current === task.version) return
-      const fresh = result.accounts.find((item) => item.source === source)
+      const fresh = accountReply(result, base)
       if (q.op === 'disconnect' && fresh?.phase === 'guest') return
       if (q.op === 'logout' && fresh?.phase === 'guest') {
-        notice(
-          result.error
-            ? cn(
-                `本地已退出，未能确认${sourceName(source)}会话已结束。请在${sourceName(source)}设备管理中核对。`,
-                `Signed out locally. Check ${sourceName(source)} device management to confirm the remote sign-out.`
-              )
-            : cn('平台会话已结束，本地已退出', 'Platform session ended. Signed out locally.'),
-          !!result.error
-        )
+        notice(logoutMessage(source, !!result.error, en), !!result.error)
         return
       }
       if (!accountSessionIsCurrent(fresh, { source, revision })) {
         notice(accountError(result.error || 'changed', en), true)
         return
       }
+      if (!task.current()) return
       if (result.error) {
-        if (q.op === 'preview' && plan) {
+        if (q.op === 'sync' || (q.op === 'preview' && plan)) {
           anchor.current = { top: previewTop.current }
           preview(undefined)
         }
@@ -230,21 +221,8 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
           block(true)
         }
         if (result.error === 'uncertain' || result.error === 'unchanged') requireCheck(true)
-        if (q.op === 'sync') {
-          anchor.current = { top: previewTop.current }
-          preview(undefined)
-          show(
-            [
-              result.completed ? cn('已确认 ', 'Verified · ') + result.completed : '',
-              accountError(result.error, en, result.memberRestriction),
-              cn('请重新预览剩余差异', 'Preview remaining changes again.')
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          )
-          return
-        }
-        show(accountError(result.error, en, result.memberRestriction))
+        show(accountFailure(result, q.op === 'sync', en))
+        if (q.op === 'sync') return
         if (result.error === 'changed' && (q.op === 'tracks' || q.op === 'play')) {
           select(undefined)
           inspect(undefined)
@@ -258,31 +236,18 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
           return
         }
         if (result.error === 'changed') {
-          const parentKey = q.op === 'feed' ? q.list : q.op === 'member' && q.value ? q.key : undefined
-          const old = parentKey ? parent?.data : data
-          const previous = parentKey ? parent?.route : route
-          const key = parentKey ?? ('key' in q ? q.key : undefined)
-          const item = key && old?.items.find((i) => i.key === key)
-          if (old && previous && item) {
-            const fresh = await task.send({
-              ...base, op: 'feed', feed: previous.feed, list: previous.list, page: item.page,
-              ...(item.page === 1 && previous.variant && { variant: previous.variant })
-            })
-            if (!task.current()) return
-            const updated = fresh.page && replaceKeys(old, item.page, fresh.page)
-            if (parentKey && parent)
-              restore({ ...parent, data: updated ?? old, focus: undefined, selected: undefined })
-            else if (updated) {
-              set(updated)
-              select(undefined)
-            }
-            requireCheck(!updated)
-            show(
-              updated
-                ? cn('列表已核对，请重新选择', 'List verified. Select the item again.')
-                : cn('列表已变化，请刷新后重新选择', 'List changed. Refresh and select again.')
-            )
+          const recovery = await recoverAccountPage(task, base, q, { data, route }, parent)
+          if (!recovery || !task.current()) return
+          if (recovery.parent && parent)
+            restore({ ...parent, data: recovery.data ?? parent.data, focus: undefined, selected: undefined })
+          else if (recovery.data) {
+            set(recovery.data)
+            select(undefined)
           }
+          requireCheck(!recovery.data)
+          show(recovery.data
+            ? cn('列表已核对，请重新选择', 'List verified. Select the item again.')
+            : cn('列表已变化，请刷新后重新选择', 'List changed. Refresh and select again.'))
         }
         return
       }
@@ -316,22 +281,21 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
               : cn('已设为下一首播放', 'Playing next')
           )
       }
-      if (q.op === 'play' || append) requests.continuation = result.continuation
+      if (q.op === 'play') requests.continuation = result.continuation
       if (q.op === 'check') show(cn('已验证本人身份', 'Identity verified'))
       if (q.op === 'feed') {
-        if (!result.page) {
+        const next = accountPageResult(q, result, { data, route })
+        if (!next) {
           pause(true)
-          show(accountError('network', en))
+          show(accountError(result.page ? 'changed' : 'network', en))
           return
         }
-        if (q.feed === 'likes' || (q.feed === 'playlist' && result.page.items.length)) clearRestriction()
-        move({ feed: q.feed, list: q.list, page: q.page, variant: append ? route?.variant : q.variant })
+        if (next.clearRestriction) clearRestriction()
+        move(next.route)
         pause(false)
-        const next = appendPage(append ? data : undefined, result.page, q.page, q.feed)
-        if (!next.more) requests.continuation = undefined
-        if (q.continuation && next.more && !result.continuation && next.items.length >= accountItemLimit)
-          show(cn('已达到账号列表的自动续载上限。', 'Reached the account queue loading limit.'))
-        set(next)
+        requests.continuation = next.continuation
+        if (next.limited) show(cn('已达到账号列表的自动续载上限。', 'Reached the account queue loading limit.'))
+        set(next.data)
       }
       if (q.op === 'preview') {
         clearRestriction()
@@ -348,11 +312,11 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
         preview(undefined)
         show(cn('已确认同步 ', 'Confirmed changes · ') + result.completed)
         if (route?.feed === 'likes' && (q.direction === 'push' || !data)) {
-          const updated = await task.send({ ...base, op: 'feed', feed: 'likes', page: 1 })
+          const updated = await readAccountPage(task, { ...base, op: 'feed', feed: 'likes', page: 1 })
           if (!task.current()) return
-          if (updated.page) {
+          if (updated) {
             move({ feed: 'likes', page: 1 })
-            set(appendPage(undefined, updated.page, 1, 'likes'))
+            set(appendPage(undefined, updated, 1, 'likes'))
             view.current?.scrollTo(0, 0)
           } else {
             requireCheck(true)
@@ -380,32 +344,17 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       task.finish()
     }
   }
-  const load = (feed: PersonalFeed, page = 1, list?: string) =>
-    void run({
-      ...base,
-      op: 'feed',
-      feed,
-      page,
-      list,
-      continuation: accountContinuation({ ...base, op: 'feed', feed, page, list }, page, requests.continuation),
-      variant: page === 1 && route?.feed === feed ? route.variant : undefined
-    })
+  function load(feed: PersonalFeed, page = 1, list?: string) {
+    const request: AccountRequest = { ...base, op: 'feed', feed, page, list,
+      variant: page === 1 && route?.feed === feed ? route.variant : undefined }
+    void run({ ...request, continuation: accountContinuation(request, requests.continuation) })
+  }
   const sentinel = useAccountPaging({
     requests, route, data, load, view, short,
     blocked: !!(pending || plan || paused || recheck),
     obscured: !!(recording || videoDetail || covered || discussion)
   })
-  function act(action: PersonalAction, items: PersonalItem[]) {
-    if (!items.length || items.length > accountBatchLimit || busy) return
-    if (action === 'play' || action === 'insert' || action === 'append') {
-      items = accountPlaybackItems(items)
-      if (!items.length) return show(accountError('unavailable', en))
-    }
-    void run({ ...base, op: 'tracks', action, keys: items.map((x) => x.key) })
-  }
-  function link(item: PersonalItem, target: PersonalLink, artistIndex?: number) {
-    if (!busy) void run({ ...base, op: 'link', target, key: item.key, artistIndex })
-  }
+  const { act, link, playFrom, prepare } = accountTrackCommands({ base, busy, songs, en, run, show })
   function inspectItem(item: PersonalItem, video: boolean) {
     if (busy) return
     const current = requests.inspect()
@@ -489,32 +438,12 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
       void run({ ...base, op: 'preview' })
     } else openSection(initial.section, initial.feed)
   }, previous)
-  function playFrom(item: PersonalItem) {
-    if (item.unavailable) return show(accountError('unavailable', en))
-    const keys = songs.filter((song) => !!song.video === !!item.video).map((song) => song.key)
-    if (!keys.includes(item.key) || keys.length > accountItemLimit) {
-      show(
-        cn(
-          '列表过长或已变化，请刷新或选择部分歌曲播放。',
-          'List too long or changed. Refresh or play a selection.'
-        )
-      )
-      return
-    }
-    void run({ ...base, op: 'play', key: item.key, keys })
-  }
   function openAccountList(item: PersonalItem) {
     if (busy || item.kind !== 'playlist') return
     save(item.key)
     setDetail(item)
     editList(item.editable ? item : undefined)
     load('playlist', 1, item.key)
-  }
-  function prepare(items: PersonalItem[], prepared: () => void) {
-    if (!items.length || items.length > accountBatchLimit || items.some((item) => !item.media)) return
-    void run({ ...base, op: 'tracks', action: 'prepare', keys: items.map((item) => item.key) }, false, {
-      prepared
-    })
   }
   function openChild(item: PersonalItem, feed: PersonalFeed, add = false) {
     save(item.key)
