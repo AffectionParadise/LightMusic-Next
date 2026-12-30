@@ -17,6 +17,8 @@ try {
   const { songChannels, installedSources } = await mod('shared/sources')
   const { searchKinds, repeatedSites } = await mod('shared/lookup')
   const { hitKey } = await mod('core/searchOrder')
+  const { publicInfo } = await mod('main/library/publicTrack')
+  const { creditLinks } = await mod('shared/trackCredits')
   const time = () => AbortSignal.timeout(12500)
   const kinds = [...searchKinds, 'suggest', 'trends']
   const sources = (kind) =>
@@ -31,15 +33,7 @@ try {
   mkdirSync(dir, { recursive: true })
   const publish = {
     item: (t) => ({ ...t }),
-    songs: (rows) =>
-      rows.map(({ remote, ...t }) => ({
-        ...t,
-        credits: remote?.credits,
-        resourceId: remote?.id,
-        releaseId: remote?.releaseId,
-        suggestion: remote?.suggestion,
-        catalogueMatch: remote?.catalogueMatch
-      }))
+    songs: (rows) => rows.map(publicInfo)
   }
   const { userInfo } = await mod('services/catalogue/userInfo')
   const content = (r) => [...(r.items || []), ...(r.songs || []), ...(r.notes || []), ...(r.photos || [])]
@@ -99,31 +93,17 @@ try {
       })
     if (item) task.detail = await twice(() => destination(item.source, item.kind + 'Id', item.id))
     if (song && !song.suggestion && !song.catalogueMatch) {
-      const show = kind === 'programSearch'
-      const release = source === 'LZ' && song.album === '专辑'
-      const credit = song.credits?.[0]
-      for (const [key, id, label] of [
-        [
-          show || ['FS', 'BI', 'HK'].includes(source) ? 'user' : 'artist',
-          credit?.id,
-          credit?.name || song.artist
-        ],
-        [
-          show ? 'radio' : 'album',
-          release ? song.resourceId : song.releaseId,
-          song.video ? '' : release ? song.title : song.album
-        ]
-      ]) {
-        if (!label || label === '—') continue
-        const direct = id && String(id) !== '0' && supports(source, key + 'Id')
-        if (direct && key === 'user')
+      // 节目搜索也会返回按歌手、专辑导航的曲目，不能把所有专辑编号都当成电台编号。
+      const { artists, album } = creditLinks(song)
+      for (const link of [artists[0], album]) {
+        if (!link?.name || ['—', '-'].includes(link.name)) continue
+        const { source: site, kind: target, term: value } = link.target
+        if (target === 'userId')
           task.profile = await twice(async () => {
-            const info = await userInfo(source, String(id), time())
-            return info.item.id === String(id) && info.item.name ? 'ok' : 'empty'
+            const info = await userInfo(site, value, time())
+            return info.item.id === value && info.item.name ? 'ok' : 'empty'
           })
-        const target = direct ? key + 'Id' : key
-        const site = direct || supports(source, key) ? source : 'ALL'
-        task[target + 'Link'] = await twice(() => destination(site, target, direct ? String(id) : label))
+        task[target + 'Link'] = await twice(() => destination(site, target, value))
       }
     }
     task.page2 = !data.more
