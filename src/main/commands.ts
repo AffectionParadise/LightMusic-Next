@@ -9,8 +9,6 @@ import { mediaActions } from '../shared/playbackTools'
 import { portableIds,shareLimit } from '../shared/portable'
 import { cacheScopes } from '../shared/storage'
 import { preferencePages } from '../shared/settingsDefaults'
-import { musicCareFields, musicCareItemLimit, ruleLimit } from '../shared/localLibrary'
-import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../shared/windowOptions'
 import { z } from 'zod'
@@ -19,15 +17,17 @@ import { isReleaseLink, readReminder } from '../shared/update'
 import { queueActions } from '../shared/queue'
 import { linkResponses, linkStyles, motions, scenes, textures } from '../shared/appearance'
 import { tempoOutcomes } from '../shared/foliaDirector'
-import { validFoliaAiDailyLimit, validFoliaAiEndpoint, validFoliaAiKey, validFoliaAiModel } from '../shared/foliaAi'
+import { color, digestId, id, idLimit } from './commandSchemas/fields'
+import { catalogRootsSchema, librarySchemas, tagSchemas } from './commandSchemas/library'
+import { foliaSchemas, segmentRows } from './commandSchemas/folia'
+import { categories, favoriteSorts } from '../shared/libraryCommands'
+import { centerOps } from '../shared/downloadCenter'
+
 export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
 ])
-import { categories, favoriteSorts } from '../shared/libraryCommands'
-import { centerOps } from '../shared/downloadCenter'
-const idLimit = 512
-const id = z.string().max(idLimit)
+
 // Electron 已复制命令。逐项校验列表（含空槽），避免再创建含 20 万个元素的数组或逐键分配错误对象。
 const queueKeys = z.custom<string[]>((keys) => {
   if (!Array.isArray(keys) || keys.length > 200000) return false
@@ -37,33 +37,8 @@ const queueKeys = z.custom<string[]>((keys) => {
   return true
 })
 const favoriteKey=z.string().min(3).max(514).regex(/^[te]:/)
-const aiProbe = z.strictObject({
-  endpoint: z.string().max(512).refine(validFoliaAiEndpoint),
-  model: z.union([z.literal(''), z.string().max(160).refine(validFoliaAiModel)]),
-  provider: z.enum(['openai', 'gemini', 'anthropic']).optional(),
-  apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
-})
-const segmentRows = z.array(z.strictObject({
-  startMs: z.number().int().min(0).max(604800000),
-  textDigest: z.string().regex(/^[0-9a-f]{8}$/i),
-  occurrence: z.number().int().min(0).max(10000),
-  voice: z.enum(['lead', 'backing']),
-  cuts: z.array(z.number().int().min(1).max(4096)).max(2048).refine((cuts) => cuts.every((c, i) => !i || c > cuts[i - 1])),
-  source: z.enum(['manual', 'accepted-ai'])
-})).max(512)
-const color = z.string().regex(/^#[a-f0-9]{6}$/i)
-const songPalette = z.strictObject({
-  name: z.string().trim().min(1).max(80), background: color, textPrimary: color, accent: color,
-  lyricHighlight: color, spectrum: color, mode: z.enum(['LIGHT', 'DARK']),
-  fontStyle: z.enum(['sans', 'serif', 'mono']).optional(),
-  animationIntensity: z.enum(['calm', 'normal', 'chaotic']).optional(),
-  wordColors: z.array(z.strictObject({ word: z.string().min(1).max(24), color })).max(12).optional(),
-  lyricsIcons: z.array(z.string().max(24)).max(6).optional()
-})
 const unit = z.enum([...directCommands, 'fontList', 'fontImport', 'fontSystem', 'lxRemove', 'lxToggle'])
-const lxId = z.string().regex(/^[a-f0-9]{64}$/)
-const lxBatchIds = z.array(lxId).min(1).max(256).refine(ids => new Set(ids).size === ids.length)
-const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
+const lxBatchIds = z.array(digestId).min(1).max(256).refine(ids => new Set(ids).size === ids.length)
 // 队列条目键与历史、收藏键不同。直接分派这些批次，避免无关联合分支逐键校验并产生大量错误。
 export const queueEditSchema = z.object({
   type: z.literal('queueEdit'),
@@ -81,28 +56,7 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('playlistFile'), action: z.literal('import') }).strict(),
   z.object({ type: z.literal('playlistFile'), action: z.literal('export'), list: id.min(1) }).strict(),
   z.object({type:z.literal('islandPosition'),action:z.enum(islandSettings)}).strict(),
-  z.object({type:z.literal('musicSnapshot'),action:z.enum(['playlist','export']),name:z.string().trim().min(1).max(100),items:z.array(id.min(1)).min(1).max(200000)}).strict(),
-  z.object({type:z.literal('musicChapters'),id}).strict(),
-  z.object({type:z.literal('musicCare'), action:z.enum(['compare','cancel','ignored'])}).strict(),
-  z.object({
-    type: z.literal('musicCare'), action: z.literal('group'), by: z.enum(['artist', 'album']),
-    items: z.array(id.min(1)).min(1).max(musicCareItemLimit), target: z.string().uuid().optional(),
-    name: z.string().trim().min(1).max(100).regex(/^[^\p{Cc}]+$/u).optional()
-  }).strict(),
-  z.object({type:z.literal('musicCare'), action:z.enum(['ignore','unignore']),items:z.array(id).min(1).max(musicCareItemLimit)}).strict(),
-  z.object({type:z.literal('musicCare'),action:z.enum(['fill','restore']),items:z.array(id).min(1).max(musicCareItemLimit),fields:z.array(z.enum(musicCareFields)).min(1).max(musicCareFields.length)}).strict(),
-  z.object({type:z.literal('musicImport'),action:z.literal('start'),options:z.object({
-    recursive:z.boolean(),minimum:z.number().int().min(0).max(3600),audioOnly:z.boolean(),register:z.boolean(),watch:z.boolean()
-  }).strict().refine(v=>!v.watch||v.register)}).strict(),
-  z.object({type:z.literal('musicImport'),action:z.enum(['pause','resume','cancel','status','dismiss'])}).strict(),
-  z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry','review'])}).strict(),
-  z.object({type:z.literal('catalogFile'),id:catalogId,action:z.literal('choose')}).strict(),
-  z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.literal('read')}).strict(),
-  z.object({type:z.literal('catalogFile'),id:catalogId,file:z.string().min(1).max(2048),action:z.enum(['preview','save','remove']),text:z.string().max(ruleLimit),version:z.string().regex(/^(?:new|[0-9a-f]{64})$/)}).strict(),
-  z.object({type:z.literal('catalogDefaults'),id:catalogId}).strict(),
-  z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
-  z.object({type:z.literal('catalogRules'),id:catalogId,rules:z.string().max(ruleLimit)}).strict(),
-  z.object({type:z.literal('catalogIgnore'),id:catalogId,restore:z.string().min(1).max(2048).optional()}).strict(),
+  ...librarySchemas,
   z.object({
     type: z.literal('settingsSession'),
     action: z.enum(['open', 'revert', 'close']),
@@ -134,7 +88,7 @@ export const commandSchema = z.union([
   z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
   z.object({type:z.literal('motto')}),
   z.object({ type: z.literal('saveImage'), src: z.string().refine(canSaveArtwork) }).strict(),
-  z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:catalogId.optional()}).strict(),
+  catalogRootsSchema,
   z.object({type:z.literal('home'),action:z.enum(homeActions),protocol:z.enum(homeProtocols).optional(),username:z.string().max(128).optional(),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
   z.object({ type: z.literal('fmRecord'), id: z.string().regex(/^(?:fm_[1-9]\d{0,12})?$/) }),
   z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
@@ -173,15 +127,15 @@ export const commandSchema = z.union([
   z
     .object({
       type: z.enum(['lxSelect', 'lxDelete', 'lxVerify', 'fontDelete']),
-      id: lxId
+      id: digestId
     })
     .strict(),
   z.object({ type: z.literal('lxCancel'), token: z.string().uuid().optional() }).strict(),
   z.object({ type: z.literal('lxBatchVerify'), ids: lxBatchIds, token: z.string().uuid() }).strict(),
   z.object({ type: z.literal('lxBatchExport'), ids: lxBatchIds }).strict(),
-  z.object({ type: z.literal('lxBatchDelete'), ids: lxBatchIds, active: lxId.nullable() }).strict(),
+  z.object({ type: z.literal('lxBatchDelete'), ids: lxBatchIds, active: digestId.nullable() }).strict(),
   z.object({
-    type: z.literal('lxSearch'), id: z.string().regex(/^[a-f0-9]{64}$/),
+    type: z.literal('lxSearch'), id: digestId,
     query: z.string().trim().min(1).max(120), token: z.string().uuid()
   }).strict(),
   z.object({ type: z.literal('lxSearchCancel'), token: z.string().uuid() }).strict(),
@@ -205,10 +159,7 @@ export const commandSchema = z.union([
     .object({
       type: z.literal('lxExport'),
       feedback: z.boolean().optional(),
-      id: z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .optional()
+      id: digestId.optional()
     })
     .strict(),
   z
@@ -323,104 +274,8 @@ export const commandSchema = z.union([
       })
       .optional()
   }),
-  z.object({
-    type:z.literal('localDisplay'), id, modified:z.number(), revision:z.string().uuid().optional(),
-    fields:z.object({
-      title:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
-      artist:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
-      album:z.string().max(512).refine(v=>!v.includes('\0')).optional(),
-      cover:z.string().max(Math.ceil(maxArt/3)*4+24)
-        .refine(v=>!v || /^data:image\/(jpeg|png);base64,[a-z0-9+/]+=*$/i.test(v)).optional()
-    }).strict()
-  }).strict(),
-  z.object({
-    type: z.literal('tags'),
-    ids: z.array(id).min(1).max(5000),
-    patch: z
-      .object({
-        ...Object.fromEntries(
-          tagFields.map(([key]) => [
-            key,
-            z
-              .string()
-              .max(tagLength(key))
-              .refine((v) => !v.includes('\0') && validNumber(key, v))
-              .optional()
-          ])
-        ),
-        cover: z
-          .string()
-          .max(Math.ceil(maxArt / 3) * 4 + 24)
-          .refine((v) => !v || /^data:image\/(jpeg|png);base64,[a-z0-9+/]+=*$/i.test(v))
-          .optional()
-      })
-      .strict()
-  }),
-  // 旧主题标识是外形类似 UUID 的哈希，没有 UUID 版本位。
-  z.object({
-    type: z.literal('deleteTheme'),
-    id: z.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/)
-  }).strict(),
-  z.object({
-    type: z.literal('copyTheme'),
-    id,
-    name: z.string().trim().min(1).max(80),
-    accent: color,
-    background: color,
-    textPrimary: color,
-    lyricHighlight: color,
-    spectrum: color,
-    image: z.boolean(),
-    mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
-  }),
-  z.object({
-    type: z.literal('saveSongTheme'),
-    pair: z.strictObject({ light: songPalette, dark: songPalette }).optional(),
-    session: z.number().int().nonnegative().optional(),
-    track: id,
-    apply: z.boolean().optional(),
-    theme: z.object({
-      name: z.string().trim().min(1).max(80),
-      background: color,
-      textPrimary: color,
-      accent: color,
-      lyricHighlight: color,
-      spectrum: color,
-      mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
-    }).strict()
-  }).strict(),
-  z.object({
-    type: z.literal('foliaAiConfigure'),
-    endpoint: z.string().max(512).refine(validFoliaAiEndpoint),
-    model: z.string().max(160).refine(validFoliaAiModel),
-    enabled: z.boolean(),
-    provider: z.enum(['openai', 'gemini', 'anthropic']).optional(),
-    autoSegmentation: z.boolean().optional(),
-    autoTheme: z.boolean().optional(),
-    dailyLimit: z.number().int().min(0).max(1000).refine(validFoliaAiDailyLimit).optional(),
-    apiKey: z.string().max(512).refine(validFoliaAiKey).optional()
-  }).strict(),
-  z.object({ type: z.literal('foliaAiStatus') }).strict(),
-  z.strictObject({ type: z.enum(['foliaAiTest', 'foliaAiModels']), jobId: z.string().min(1).max(96).optional(), probe: aiProbe.optional() }),
-  z.strictObject({ type: z.literal('foliaAiClearKey') }),
-  z.strictObject({ type: z.literal('foliaProject'), track: id, session: z.number().int().nonnegative(), draft: z.string().max(524288).optional() }),
-  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('read') }),
-  z.strictObject({ type: z.literal('offlineLyrics'), action: z.enum(['scan', 'find', 'online']), keyword: z.string().max(256) }),
-  z.strictObject({ type: z.literal('offlineLyrics'), action: z.enum(['cancel', 'clear']) }),
-  z.strictObject({ type: z.literal('offlineLyrics'), action: z.enum(['select','onlineSelect']), key: z.uuid() }),
-  z.strictObject({ type: z.literal('offlineLyrics'), action: z.literal('archive'), scope: z.enum(['local', 'queue']) }),
-  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('write'), document: z.string().min(1).max(2097152) }),
-  z.strictObject({ type: z.literal('foliaEdit'), action: z.literal('preview'), document: z.string().min(1).max(2097152), track: id, session: z.number().int().nonnegative() }),
-  z.strictObject({ type: z.literal('saveLyricSegments'), track: id, session: z.number().int().nonnegative(), rows: segmentRows }),
-  z.object({ type: z.literal('foliaAiCancel'), jobId: z.string().min(1).max(96) }).strict(),
-  z.object({
-    type: z.literal('foliaAiGenerate'),
-    session: z.number().int().nonnegative(),
-    auto: z.boolean().optional(),
-    task: z.enum(['segmentation', 'theme']),
-    track: id,
-    jobId: z.string().min(1).max(96).optional()
-  }).strict(),
+  ...tagSchemas,
+  ...foliaSchemas,
   z.object({
     type: z.literal('settings'),
     patch: z.object({
