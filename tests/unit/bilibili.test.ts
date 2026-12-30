@@ -189,6 +189,28 @@ it('uses the actual page size and count returned by the series API', async () =>
   expect(await request('playlistId', 'series77_123')).toMatchObject({ total: 2, more: true })
   expect(await request('playlistId', 'series77_123', 2)).toMatchObject({ total: 2, more: false })
 })
+it('recognizes an empty series only when the page confirms zero videos', async () => {
+  fixture(() => ({ page: { num: 1, count: 0, size: 30 }, archives: null }))
+  await expect(request('playlistId', 'series77_123')).resolves.toMatchObject({
+    items: [], songs: [], total: 0, more: false
+  })
+  fixture(() => ({ page: { page_num: 1, total: '0' }, archives: null }))
+  await expect(request('playlistId', 'series77_123')).resolves.toMatchObject({ total: 0, more: false })
+})
+it('keeps invalid or restricted Bilibili collections distinct from empty series', async () => {
+  for (const count of [1, false, undefined, ' ']) {
+    fixture(() => ({ page: { num: 1, count }, archives: null }))
+    await expect(request('playlistId', 'series77_123')).rejects.toThrow('schema')
+  }
+  fixture(() => ({ page: { count: 0 } }))
+  await expect(request('playlistId', 'series77_123')).rejects.toThrow('schema')
+  fixture(() => ({ page: { num: 2, count: 0 }, archives: null }))
+  await expect(request('playlistId', 'series77_123')).rejects.toThrow('schema page')
+  fixture(() => ({ page: { total: 0 }, archives: null }))
+  await expect(request('playlistId', 'season77_123')).rejects.toThrow('schema')
+  fixture(() => Response.json({ code: -403, data: { page: { count: 0 }, archives: null } }))
+  await expect(request('playlistId', 'series77_123')).rejects.toThrow('restricted')
+})
 it('uses provider pagination before filtering invalid or duplicate videos', async () => {
   const calls = fixture((u) =>
     u.pathname.endsWith('/popular')

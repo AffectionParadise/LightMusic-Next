@@ -235,11 +235,14 @@ function groupSummary(id: string, mid: string, kind: string, num: string, data: 
 export async function collection(term: string, page: number, signal: AbortSignal): Promise<Results> {
   if (term.startsWith('ml')) return folder(term.slice(2), page, signal)
   const data = await groupData(term, page, signal)
-  const list = asRows(data.archives)
   const paging = obj(data.page)
-  const total = resultCount(paging.total ?? paging.count)
-  const size = resultCount(paging.page_size ?? paging.size) || 30
+  const count = paging.total ?? paging.count
   const [, kind, mid, id] = groupId.exec(term)!
+  // 空系列会返回 null，只有分页明确为零时才视作空列表，缺失或异常的字段仍报错。
+  const empty = kind === 'series' && data.archives === null && (count === 0 || count === '0')
+  const list = empty ? [] : asRows(data.archives)
+  const total = resultCount(count)
+  const size = resultCount(paging.page_size ?? paging.size) || 30
   const available = resultCount(data.available) ?? total
   const result = tracks(list, (t) => (Number(t.state) < 0 ? [] : video(t)))
   const meta = obj(data.meta)
