@@ -111,6 +111,10 @@
   border: 1px solid var(--line);
   background: var(--material-surface, var(--st-card));
   box-shadow: var(--card-depth, none);
+}
+/* 卡片会裁切首尾行。命中框与卡片共用圆角，折叠组和条件行也不依赖子项顺序。 */
+.lm-inspector :is(.st-card, [data-found]),
+.lm-tune-words {
   border-radius: 17px;
 }
 .lm-inspector .st-row {
@@ -123,7 +127,6 @@
   outline: 2px solid var(--st-accent);
   outline-offset: -2px;
   background: color-mix(in srgb, var(--st-accent) 11%, transparent);
-  border-radius: 10px;
 }
 .lm-inspector .st-row[data-sub] {
   padding-left: 40px;
