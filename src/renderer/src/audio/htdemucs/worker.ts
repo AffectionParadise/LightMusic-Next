@@ -1,3 +1,4 @@
+import { parseHtdemucsWeights } from './runtimeContract'
 import { HTDEMUCS_SEGMENT as size, HtdemucsWgsl } from './runtime'
 import { compileStems, type NeuralRequest } from './filters'
 
@@ -44,16 +45,8 @@ export async function predict(req: NeuralRequest, progress?: (stage: string) => 
   const device = await adapter.requestDevice()
   let net: HtdemucsWgsl | undefined
   try {
-    const bytes = req.weights
-    const end = bytes.length - 16
-    const offset = Number(new DataView(bytes.buffer, bytes.byteOffset).getBigUint64(end + 8, true))
-    if (!Number.isSafeInteger(offset) || offset <= 0 || offset >= end) throw Error('Invalid export')
-    const manifest = JSON.parse(new TextDecoder().decode(bytes.subarray(offset, end)))
-    if (manifest.bytes !== offset || manifest.segment !== size) throw Error('Incompatible model')
-    device.pushErrorScope('validation')
-    net = await HtdemucsWgsl.create(device, bytes.subarray(0, offset), manifest, { sources: [0, 1, 2, 3] })
-    const error = await device.popErrorScope()
-    if (error) throw Error(error.message)
+    const { weights, manifest } = parseHtdemucsWeights(req.weights)
+    net = await HtdemucsWgsl.create(device, weights, manifest, { sources: [0, 1, 2, 3] })
     progress?.('loaded')
     const a = await separate(net, req.pcm[0])
     progress?.('outgoing')
