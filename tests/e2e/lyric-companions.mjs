@@ -273,7 +273,7 @@ try {
       '译乙',
       'yi'
     ],
-    ['alrc', 'ALRC', '{@singer:A}\n[00:01]<00:01.00>ALRC<00:05.00>{#vocal:BG}\n[00:05]#INSTRUMENTAL'],
+    ['alrc', 'ALRC', '{@singer:A}\n[00:01][00:06]<00:01.00>ALRC<00:05.00>{#vocal:<00:01.50>BG}\n[00:05]#INSTRUMENTAL\n[00:10]#INSTRUMENTAL'],
     ['lab', 'LAB', '0 10000000 sil\n10000000 50000000 LAB\n50000000 60000000 pau']
   ]
   for (const [ext, text, contents, sub, roman] of inputs) {
@@ -289,8 +289,16 @@ try {
       assert.deepEqual(first.sub, [25])
       assert.deepEqual(first.roman, [25])
     }
-    if (ext === 'alrc')
-      assert.equal((await read()).lines.find((l) => l.text === text)?.backing?.[0].text, 'BG')
+    if (ext === 'alrc') {
+      const leads = (await read()).lines.filter(l => l.text === text)
+      assert.equal(leads[0]?.backing?.[0].text, 'BG')
+      assert.equal(leads[1]?.backing?.[0].words[0].startTime, 6.5)
+      await seek(7)
+      assert.deepEqual((await sample()).main, [25])
+      await seek(9)
+      assert.deepEqual((await sample()).main, [75])
+      console.log('通过复唱和伴唱逐字时钟检查')
+    }
     await seek(4)
     assert.deepEqual((await sample()).main, [75])
     await send({ type: 'toggle' })

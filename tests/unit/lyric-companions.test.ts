@@ -165,6 +165,25 @@ it('读取 Advanced LRC 标记、连续时间和多条伴唱，保留原 LRC A2 
   }
 })
 
+it('Advanced LRC 重复行沿用首个时间标签的相对字时，同刻双人声部共用下一时间边界', async () => {
+  const raw =
+    '[offset:200]\n{@singer:A}\n[00:01][00:04]<00:01.10>甲<00:01.40>乙{#vocal:<00:01.20>和}\n' +
+    '{@singer:B}\n[00:01]<00:01.20>丙\n[00:02]#INSTRUMENTAL\n[00:05]#INSTRUMENTAL'
+  const rows = await decode(raw, 'lrc')
+  expect(rows).toHaveLength(3)
+  expect(rows[0]).toMatchObject({ time: 0.8, endTime: 1.8, words: [word('甲', 0.9, 1.2), word('乙', 1.2, 1.8)] })
+  expect(rows[1]).toMatchObject({ time: 0.8, words: [word('丙', 1, 1.8)] })
+  expect(rows[2]).toMatchObject({
+    time: 3.8, words: [word('甲', 3.9, 4.2), word('乙', 4.2, 4.8)],
+    backing: [{ words: [word('和', 4, 4.8)] }]
+  })
+})
+
+it('Advanced LRC 在识别命名标记前兼容缩进和全角时标', async () => {
+  const rows = await decode('[ti:测试]\n  {@singer:甲}\n  ［00：01.50］甲\n  {@singer:乙}\n  ［00：02.50］乙', 'alrc')
+  expect(rows).toMatchObject([{ time: 1.5, agent: '甲', text: '甲' }, { time: 2.5, agent: '乙', text: '乙' }])
+})
+
 it('LAB 区分 100 纳秒与秒，跳过静音，拒绝混合时基和倒序区间', async () => {
   expect(songFileExtensions).toContain('lab')
   const sec = '0.000 1.000 sil\n1.000 1.500 ka\n1.500 1.900 ze\n1.900 2.500 pau\n2.500 3.000 ho'
