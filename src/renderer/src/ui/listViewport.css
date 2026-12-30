@@ -10,10 +10,10 @@
 [data-return-space][data-return-side='true'] {
   margin-inline-end: var(--return-space);
 }
-[data-list-viewport][data-return-space][data-return-side='inside'] {
+[data-list-viewport][data-return-space]:is([data-return-side='inside'], [data-return-short]) {
   padding-inline-end: var(--return-inline);
 }
-[data-return-space]:not([data-return-side])::after {
+[data-return-space]:not([data-return-side], [data-return-short])::after {
   content: '';
   display: block;
   height: var(--return-space);
@@ -21,12 +21,12 @@
   grid-column: 1 / -1;
   pointer-events: none;
 }
-[data-return-space]:not([data-return-side]) :focus-visible {
+[data-return-space]:not([data-return-side], [data-return-short]) :focus-visible {
   scroll-margin-bottom: var(--return-space);
 }
 .list-return {
   position: absolute;
-  right: calc(anchor(right) + var(--return-inset, 16px));
+  right: calc(anchor(right) + var(--return-inset, 8px));
   bottom: calc(anchor(bottom) + var(--clearance, 0px));
   z-index: 3;
   pointer-events: none;
@@ -42,7 +42,8 @@
   cursor: pointer;
   width: var(--return-size);
   height: var(--return-size);
-  min-width: 0;
+  min-width: var(--return-size);
+  min-height: var(--return-size);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 50%;

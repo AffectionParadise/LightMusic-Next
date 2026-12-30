@@ -340,7 +340,7 @@ export function EffectStudio(props: Props) {
             <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
               aria-label={cn('回到参数顶部', 'Back to top of controls')}
               data-tip={cn('回到参数顶部', 'Back to top of controls')}
-              onClick={() => channel.current?.postMessage({ returnToTop: true })}>
+              onClick={event => channel.current?.postMessage({ returnToTop: true, pointer: event.detail > 0 })}>
               <Icon name="backToTop" size={20} />
             </button>
           </div>

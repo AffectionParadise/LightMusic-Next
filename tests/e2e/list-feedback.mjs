@@ -1,7 +1,7 @@
 // 用 Chromium 真实命中测试覆盖离线曲库、队列、历史、下载和查询样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { listChecks } from '../helpers/list-return.mjs'
+import { checkReturnGeometry, listChecks } from '../helpers/list-return.mjs'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -195,6 +195,8 @@ try {
     else await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await w.getByRole('button', { name: '回到顶部', exact: true }).waitFor()
     await frame()
+    await control.evaluate(el => Promise.allSettled(el.parentElement.getAnimations().map(a => a.finished)))
+    await checkReturnGeometry(list, selector)
     assert.ok(await control.evaluate((button, selector) => {
       const box = button.getBoundingClientRect()
       const bar = document.querySelector('.playback-bar').getBoundingClientRect()
@@ -524,6 +526,7 @@ try {
   const back = mini.locator('.mini-list + .list-return .back-to-top')
   await back.waitFor()
   await checkReturnOpacity(back, mini)
+  await checkReturnGeometry(miniList, '.mini-list')
   await back.click()
   await back.waitFor({ state: 'detached' })
   assert.equal(await miniList.evaluate((el) => el.scrollTop), 0)

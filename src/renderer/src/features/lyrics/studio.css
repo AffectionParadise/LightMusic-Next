@@ -188,9 +188,6 @@
   .fx-columns {
     gap: 6px;
   }
-  .fx-finder {
-    margin-bottom: 4px;
-  }
 }
 @media (max-width: 670px) and (max-height: 360px) {
   /* 错误说明换行时，中间滚动区仍需容纳查找栏和一个完整长选项。 */

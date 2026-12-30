@@ -65,6 +65,12 @@ try {
     })
     assert.deepEqual(issues, [])
     assert(await list.evaluate(el => el.clientHeight >= 60 && el.scrollWidth <= el.clientWidth + 1))
+    const inset = await list.evaluate(el => el.clientLeft + el.clientWidth)
+    const [button, pane] = await Promise.all([top.boundingBox(), list.boundingBox()])
+    assert.ok(button && pane)
+    const edges = [pane.x + inset - button.x - button.width, pane.y - button.y - button.height]
+    assert.ok(Math.abs(button.width - 40) < 1 && Math.abs(button.height - 40) < 1 &&
+      edges.every(value => Math.abs(value - 8) <= 1), JSON.stringify({ button, pane, edges }))
   }
   async function findControls() {
     await w.keyboard.press('Control+f')
@@ -83,7 +89,8 @@ try {
     await toolbar()
     await top.click()
     await studio.locator('.fx-return:disabled').waitFor()
-    assert(await list.evaluate(el => el.scrollTop <= 1))
+    assert(await list.evaluate(el => el.scrollTop <= 1 && document.activeElement === el &&
+      (matchMedia('(forced-colors: active)').matches || getComputedStyle(el).outlineStyle === 'none')))
   }
 
   await w.locator('main').waitFor()

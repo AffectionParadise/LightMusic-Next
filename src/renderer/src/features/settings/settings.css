@@ -117,7 +117,7 @@
   }
 }
 .library > aside.icons-only {
-  flex: 0 0 61px;
+  flex: 0 0 66px;
   padding-top: 6px;
   padding-inline: 0 7px;
 }
@@ -195,7 +195,7 @@
     anchor-name: --settings-search;
   }
   .settings .pref-grid {
-    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-columns: 66px minmax(0, 1fr);
   }
   .settings .pref-search {
     position: absolute;

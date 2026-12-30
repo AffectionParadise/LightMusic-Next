@@ -143,6 +143,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     }
     const reset = async ({ data, ports }) => {
       if (data?.returnToTop) {
+        // 回到顶部后工具栏按钮会禁用，先把焦点交回参数列表，保留外层的滚动位置。
+        viewport.current.focus({ preventScroll: true, focusVisible: !data.pointer })
+        // 跨文档聚焦在部分 Chromium 版本会继承上次按键状态。与主窗口共用指针焦点样式。
+        viewport.current.toggleAttribute('data-pointer-focus', !!data.pointer)
         viewport.current.scrollTo({ top: 0, behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
         return
       }
@@ -290,7 +294,11 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         data-card-tint={cardTint}
         data-card-light={isDaylight || undefined}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
-        onKeyDownCapture={(event) => { leavingEditor.current = event.key === 'Tab' }}
+        onBlur={event => event.currentTarget.removeAttribute('data-pointer-focus')}
+        onKeyDownCapture={(event) => {
+          event.currentTarget.removeAttribute('data-pointer-focus')
+          leavingEditor.current = event.key === 'Tab'
+        }}
         onFocusCapture={() => { leavingEditor.current = false }}
         lang={en ? 'en' : 'zh-CN'}
         className={

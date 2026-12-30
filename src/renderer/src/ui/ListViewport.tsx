@@ -4,7 +4,7 @@ import { Btn } from './Btn'
 import { createIcon } from './createIcon'
 import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
 import { Reveal } from './Disclosure'
-import { listInsets, returnPlacement } from './listInsets'
+import { listInsets, returnOverlap, returnPlacement } from './listInsets'
 import './listViewport.css'
 
 const Icon = createIcon({ backToTop })
@@ -73,12 +73,15 @@ export function ListViewport<T extends Tag = 'div'>({
     function measure() {
       const bounds = listInsets(list)
       const { height, size, space, overflow, gap } = bounds
-      const placement = returnPlacement(list, parent, bounds)
+      const covered = bounds.dock > 0 ? returnOverlap(list) : 0
+      const placement = returnPlacement(list, parent, bounds, covered)
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
-      clearance = sideDock ? 0 : space + gap
+      clearance = space ? space + gap : 0
       // 一小段滚动后即可返回，大窗口不必先滚满一屏。
-      distance = height > space ? Math.min(144, Math.max(48, height / 3)) : 0
+      distance = list.clientHeight - covered >= size + 8 && list.clientWidth >= size
+        ? Math.min(144, Math.max(48, height / 3)) : 0
+      list.toggleAttribute('data-return-short', bounds.short)
       if (placement.limit === null) list.style.removeProperty('--list-limit')
       else list.style.setProperty('--list-limit', placement.limit + 'px')
       list.style.setProperty('--return-space', placement.reserve + 'px')
@@ -148,15 +151,18 @@ export function ListViewport<T extends Tag = 'div'>({
     }
     // 显隐或滚动方式切换时，稳定滚动条可能使内容尺寸保持不变。忽略自身写入的布局变量。
     let overflowY = list.style.overflowY
+    const main = list.closest('.library-wrap')?.closest('main')
     const children = new MutationObserver(records => {
-      if (records.some(record => record.type === 'childList')) observe()
-      if (overflowY !== list.style.overflowY || records.some(record => record.attributeName !== 'style')) {
+      if (records.some(record => record.type === 'childList' && record.target === list)) observe()
+      if (overflowY !== list.style.overflowY || records.some(record => record.target === main || record.attributeName !== 'style')) {
         overflowY = list.style.overflowY
         measure()
       }
     })
     children.observe(list, { childList: true, attributes: true, attributeFilter: ['class', 'style'] })
     if (parent) children.observe(parent, { attributeFilter: ['data-return-space', 'data-return-side', 'class'] })
+    // 播放栏抬升、引导条收起时滚动容器的外框尺寸可能不变。
+    if (main) children.observe(main, { attributeFilter: ['style'], childList: true })
     observe()
     list.addEventListener('scroll', update, { passive: true })
     host.addEventListener('wheel', wheel, { passive: false })

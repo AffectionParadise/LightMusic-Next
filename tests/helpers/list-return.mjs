@@ -21,7 +21,7 @@ export async function listWindow(app) {
 // 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
 export function listChecks(w, win, shots) {
   const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size } = {}) {
+  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size = 40 } = {}) {
     const list = scope.locator(selector)
     const button = scope.locator(selector + ' + .list-return .back-to-top')
     await list.waitFor()
@@ -71,41 +71,12 @@ export function listChecks(w, win, shots) {
       assert.ok(await list.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight <= 1), selector + ' end')
     }
     assert.equal(await button.getAttribute('aria-label'), en ? 'Back to top' : '回到顶部')
-    const metrics = await list.evaluate((el, last) => {
-      const target = el.nextElementSibling.querySelector('.back-to-top')
-      const b = target.getBoundingClientRect()
-      const bounds = el.getBoundingClientRect()
-      // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
-      const side = el.dataset.returnSide === 'true'
-      const left = side ? bounds.right : bounds.left
-      const right = side
-        ? Math.min(innerWidth, bounds.right + parseFloat(getComputedStyle(el).marginInlineEnd))
-        : bounds.right
-      const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
-      return {
-        rect: [b.x, b.y, b.width, b.height],
-        edges: [bounds.left + el.clientLeft + el.clientWidth - b.right, bounds.top + el.clientTop + el.clientHeight - b.bottom],
-        bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
-        cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
-        hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
-          target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
-        inside: b.left >= left - 1 && b.right <= right + 1 &&
-          b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
-        clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1) &&
-          (el.dataset.returnSide !== 'inside' || Array.from(el.children).every(row => row.getBoundingClientRect().right <= b.left + 1)),
-        bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop
-      }
-    }, last)
+    const metrics = await checkReturnGeometry(list, selector, last, size)
     if (shot && shots) {
       const png = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
       writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))
     }
-    assert.ok(metrics.hit && metrics.inside && metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
-    if (size) {
-      // 锚点坐标保留分数，滚动区的 clientWidth 则是整数。
-      assert.ok(metrics.rect.slice(2).every(n => Math.abs(n - size) < 1) && metrics.edges.every(n => Math.abs(n - 8) <= 1),
-        selector + ' ' + JSON.stringify(metrics))
-    }
+    assert.ok(metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
     if (keyboard) await button.press('Enter')
     else await button.click()
     await button.waitFor({ state: 'detached' })
@@ -114,8 +85,52 @@ export function listChecks(w, win, shots) {
     assert.equal(await list.evaluate(el => el.scrollTop), 0, selector + ' scroll')
     assert.ok(await scope.locator(focus || selector).evaluate(el => document.activeElement === el), selector + ' focus')
     assert.deepEqual(await ancestors(), origin, selector + ' parent scroll')
-    console.log('PASS', selector, shot ?? '', threshold, metrics.y, ...(size ? metrics.edges : []))
+    console.log('PASS', selector, shot ?? '', threshold, metrics.y, ...metrics.edges)
     return true
   }
   return { check, frame }
+}
+
+// 在同一帧检查按钮、滚动边界和实际命中。长列表反馈和多层弹窗共用这一几何检查。
+export async function checkReturnGeometry(list, selector, last, size = 40) {
+  const metrics = await list.evaluate((el, last) => {
+    const target = el.nextElementSibling.querySelector('.back-to-top')
+    const b = target.getBoundingClientRect()
+    const bounds = el.getBoundingClientRect()
+    // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
+    const side = el.dataset.returnSide === 'true'
+    const left = side ? bounds.right : bounds.left
+    const right = side
+      ? Math.min(innerWidth, bounds.right + parseFloat(getComputedStyle(el).marginInlineEnd))
+      : bounds.right
+    const final = (last ? el.querySelector(last) : el.lastElementChild)?.getBoundingClientRect()
+    // 测量用户实际看见的边界，不用组件的布局变量推导期望值。
+    let floor = bounds.top + el.clientTop + el.clientHeight
+    if (el.closest('.library-wrap')) {
+      for (const layer of document.querySelectorAll('main > .playback-bar, main > .qs-player')) {
+        const box = layer.getBoundingClientRect()
+        if (box.width && box.height && box.left < b.right && box.right > b.left && box.bottom > bounds.top)
+          floor = Math.min(floor, box.top)
+      }
+    }
+    const edge = side ? right : bounds.left + el.clientLeft + el.clientWidth
+    return {
+      rect: [b.x, b.y, b.width, b.height],
+      edges: [edge - b.right, floor - b.bottom],
+      bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
+      cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
+      hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
+        target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
+      inside: b.left >= left - 1 && b.right <= right + 1 &&
+        b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
+      clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1) &&
+        (el.dataset.returnSide !== 'inside' || Array.from(el.children).every(row => row.getBoundingClientRect().right <= b.left + 1)),
+      bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop
+    }
+  }, last)
+  // 锚点坐标保留分数，滚动区的 clientWidth 则是整数。
+  assert.ok(metrics.rect.slice(2).every(n => Math.abs(n - size) < 1) && metrics.edges.every(n => Math.abs(n - 8) <= 1),
+    selector + ' ' + JSON.stringify(metrics))
+  assert.ok(metrics.hit && metrics.inside, selector + ' ' + JSON.stringify(metrics))
+  return metrics
 }

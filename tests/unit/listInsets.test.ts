@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { listInsets, returnPlacement } from '../../src/renderer/src/ui/listInsets'
+import { listInsets, returnOverlap, returnPlacement } from '../../src/renderer/src/ui/listInsets'
 
 // 模拟左右各一像素的边框。分数位置、命中和焦点另外通过 Electron 验证。
 function viewport(width: number, height: number, side?: string) {
@@ -25,7 +25,8 @@ it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界�
   Object.assign(el, { clientWidth: 307, clientHeight: 233 })
   expect(place(el)).toMatchObject({ inset: 9, clearance: 16, inline: 31 })
   el.style.scrollPaddingBottom = '120px'
-  expect(place(el).clearance).toBe(136)
+  expect(place(el).clearance).toBe(16)
+  expect(returnPlacement(el, null, listInsets(el), 120).clearance).toBe(136)
 })
 
 it('父级仅允许滚动或停靠区不相交时无需错开，真正相交时不随滚动回跳', () => {
@@ -51,8 +52,30 @@ it('换行标签内置留位不重复扣减，外置停靠和极矮视口仍有�
   expect(inline).toBe(52)
   expect(place(chips).inline).toBe(inline)
   expect(listInsets(chips).size).toBe(40)
-  expect(place(viewport(260, 80, 'true')).inset).toBe(-30)
+  expect(place(viewport(260, 80, 'true'))).toMatchObject({ inset: -48, reserve: 56 })
   const short = viewport(260, 56)
-  expect(listInsets(short)).toMatchObject({ size: 24, space: 32 })
+  expect(listInsets(short)).toMatchObject({ size: 40, short: true, space: 0 })
   expect(place(short).clearance).toBe(9)
+  expect(place(short).inline).toBe(52)
+  short.style.paddingInlineEnd = '52px'
+  expect(place(short).inline).toBe(52)
+  expect(place(viewport(56, 143))).toMatchObject({ inset: 16, clearance: 9 })
+})
+
+it('仅按按钮下方真正覆盖列表的栏位计算底部间距', () => {
+  const el = viewport(300, 240)
+  const overlays = [
+    { left: 0, right: 320, top: 145, bottom: 236, width: 320, height: 91 },
+    { left: 0, right: 200, top: 70, bottom: 132, width: 200, height: 62 }
+  ]
+  const main = { querySelectorAll: () => overlays.map(box => ({ getBoundingClientRect: () => box })) }
+  Object.assign(el, {
+    getBoundingClientRect: () => ({ top: 0, left: 0 }),
+    closest: () => ({ closest: () => main })
+  })
+  expect(returnOverlap(el)).toBe(96)
+  overlays[1].right = 290
+  expect(returnOverlap(el)).toBe(171)
+  overlays.length = 0
+  expect(returnOverlap(el)).toBe(0)
 })

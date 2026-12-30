@@ -135,6 +135,8 @@ try {
     await w.locator('.fx-return:disabled').waitFor()
     await frame()
     assert.equal(await parameters.evaluate(el => el.scrollTop), 0)
+    assert.ok(await parameters.evaluate(el => document.activeElement === el &&
+      getComputedStyle(el).outlineStyle !== 'none'), '键盘回顶焦点应回到参数列表并保持可见')
     assert.equal(await outer.evaluate(el => el.scrollTop), start)
     console.log('PASS parameter toolbar return, keyboard and outer position')
   } else {
@@ -183,14 +185,14 @@ try {
   assert.ok(y > 0)
   await check('.type-list', { last: '.type-item:last-child', shot: 'fonts', size: 40 })
   assert.equal(await outerY(), y, 'inner return preserves settings scroll')
-  for (const [width, height, zoom, size] of [[900, 660, 1.5, 40], [690, 490, 2, 24], [1024, 692, 1, 40]]) {
+  for (const [width, height, zoom] of [[900, 660, 1.5], [690, 490, 2], [1024, 692, 1]]) {
     await resize(width, height, zoom)
     await frame()
-    await check('.pref-side nav', { size, keyboard: true })
-    await check('.pref-page', { size })
+    await check('.pref-side nav', { size: 40, keyboard: true })
+    await check('.pref-page', { size: 40 })
     await inner.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await frame()
-    await check('.type-list', { size, keyboard: true, last: '.type-item:last-child' })
+    await check('.type-list', { size: 40, keyboard: true, last: '.type-item:last-child' })
   }
   await w.locator('.pref-search input').fill('歌')
   await check('.pref-results', { shot: 'matches', size: 40 })

@@ -29,7 +29,7 @@
 :is(.settings .pref-page, .background > .dialog .body) {
   padding-inline-end: 21px;
 }
-:is(.settings .pref-page > section, .background > .dialog .body) > .pref-card:not(:has(.about-music)) {
+:is(.settings .pref-page:not([data-return-short]) > section, .background > .dialog .body:not([data-return-short])) > .pref-card:not(:has(.about-music)) {
   padding-inline-end: var(--return-inline, 31px);
 }
 .pref-card:has(.about-music) {

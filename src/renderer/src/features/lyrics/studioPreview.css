@@ -59,9 +59,15 @@
 }
 .fx-finder {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  margin: 0 14px 12px 2px;
+  /* 与参数帧保留同宽的细滚动条槽。按钮距可读区右沿和下方列表各 8 像素。 */
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: 4px 8px 4px 4px;
+  margin: -4px 0 4px -2px;
 }
 .fx-finder .clear-field {
   min-width: 0;
