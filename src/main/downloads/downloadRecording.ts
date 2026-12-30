@@ -8,6 +8,7 @@ import type { Job, Local } from '../../shared/model'
 import { deliveredLevel, type AudioLevel } from '../../shared/quality'
 import { sourceManifest } from '../../shared/sources'
 import { ExhaustedDownload, reconnectDownload, retryDownload, sourceRefused } from './downloadIssue'
+import { PrematureDownloadEnd } from './downloadBody'
 import { ChangedRendition, forgetSelection, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
 import { missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { TransferCheckpoint } from './transferCheckpoint'
@@ -99,7 +100,7 @@ export async function downloadRecording(
           continue
         }
         // 高档传输暂时断线时继续该录音，不能重新从最初的低档起步。
-        const truncated = upgrade?.used && e instanceof Error && e.message === 'incomplete'
+        const truncated = (upgrade?.used || job.checkpointBytes) && e instanceof PrematureDownloadEnd
         if (n < prefs.connectionRetries && (reconnectDownload(e) || truncated)) {
           retrying = upgrade?.used
           await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal })

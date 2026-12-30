@@ -1,4 +1,5 @@
 import type { Local } from '../../shared/model'
+import { createHash } from 'node:crypto'
 import { audioLevels, compareAudio, deliveredLevel, qualityWaitMs, type AudioLevel, type MediaQuality } from '../../shared/quality'
 import type { Link } from '../sources/contract'
 import { mediaSize, qualityLabel } from './mediaInspection'
@@ -6,7 +7,13 @@ import { NotAvailable } from './mediaPolicy'
 import { serviceError } from './streamErrors'
 
 type Opened = { link: Link; response: Response; request?: MediaQuality }
-type Previous = { link: Link; bytes: number }
+// 仅用路径摘要筛选重新获准的候选。断点不保存地址、签名或可重放的访问凭据。
+export type ResolverFile = { pathHash: string; musicdl: boolean; bytes: number }
+export const downloadResolvers = new WeakMap<Response, ResolverFile>()
+const pathHash = (url: string) => createHash('sha256').update(new URL(url).pathname).digest('hex')
+export function resolverFile(link: Link, bytes: number): ResolverFile {
+  return { pathHash: pathHash(link.url), musicdl: !!link.musicdl, bytes }
+}
 const discard = (item?: Opened) => void item?.response.body?.cancel().catch(() => {})
 
 // 解析服务可为同一录音返回不同文件。只在首段比较实测音质，后续范围不得接入其他文件。
@@ -15,7 +22,7 @@ export async function resolverStream(
   quality: MediaQuality,
   signal: AbortSignal,
   fromStart: boolean,
-  previous: Previous | undefined,
+  previous: ResolverFile | undefined,
   urls: (query: AbortSignal) => AsyncIterable<string>,
   describe: (url: string) => Link,
   open: (link: Link, probe: AbortSignal) => Promise<Response>,
@@ -37,7 +44,7 @@ export async function resolverStream(
       if (seen.has(url)) continue
       seen.add(url)
       // 续签允许更换主机和签名参数。路径或完整长度改变时不能拿旧偏移读取新文件。
-      if (previous && new URL(url).pathname !== new URL(previous.link.url).pathname) continue
+      if (previous && pathHash(url) !== previous.pathHash) continue
       const link = describe(url)
       pending = new AbortController()
       let response: Response

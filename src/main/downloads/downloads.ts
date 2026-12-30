@@ -201,6 +201,14 @@ export class Downloads {
       state: paused ? '已暂停' : '等待中'
     }
     if (matchOnly) job.matchOnly = true
+    // 手动重试会创建新任务对象。只带回原任务的断点线索，地址、权限与文件版本仍由传输层复核。
+    if (retryId && existing?.checkpointBytes && kind === 'music' && existing.requested === job.requested) {
+      job.checkpointBytes = existing.checkpointBytes
+      job.bytes = existing.checkpointBytes
+      job.total = existing.total
+      job.actualSource = existing.actualSource
+      job.actualQuality = existing.actualQuality
+    }
     const current = kind === 'music' && (this.current?.(t) ?? retryContext)
     if (current) this.playback.set(job, current)
     if (this.collecting) {

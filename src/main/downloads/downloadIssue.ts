@@ -1,9 +1,11 @@
 import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaPolicy'
+import { PlaybackHttpError } from '../../services/media/mediaResponse'
 import { mediaIssue } from '../../services/online'
 import type { Job } from '../../shared/model'
 
 // 单独标记已完成的换源搜索，避免用户把最初的拒绝误认为未发起匹配。
 export class ExhaustedDownload extends NotAvailable {}
+export class LowerDownloadQuality extends Error {}
 
 // 来源拒绝后停止向其请求。即便此前返回试听或登录页，其他来源也须独立允许完整下载。
 export function sourceRefused(error: unknown) {
@@ -16,7 +18,7 @@ export function sourceRefused(error: unknown) {
 
 export function retryDownload(error: unknown) {
   if (error instanceof EmptyMediaLink) return true
-  if (!(error instanceof Error) || sourceRefused(error)) return false
+  if (!(error instanceof Error) || sourceRefused(error) || error instanceof LowerDownloadQuality) return false
   // 切换来源无法修复磁盘、文件名或权限错误。
   const code = (error as NodeJS.ErrnoException).code
   return (
@@ -31,6 +33,7 @@ export function retryDownload(error: unknown) {
 // 暂时性连接错误可重试同一连接，其他可恢复错误仍由录音选择逻辑决定是否换源。
 export function reconnectDownload(error: unknown) {
   if (!(error instanceof Error) || !retryDownload(error)) return false
+  if (error instanceof PlaybackHttpError) return error.retryable
   const code = (error as NodeJS.ErrnoException).code || (error.cause as NodeJS.ErrnoException)?.code
   return (
     error.name === 'TimeoutError' ||
@@ -66,6 +69,7 @@ export function downloadProblem(job: Job, error: unknown, en: boolean) {
   const incomplete = e?.message === 'incomplete'
   const unavailable = e instanceof NotAvailable
   function issue(): Job['issue'] {
+    if (error instanceof LowerDownloadQuality) return 'source'
     if (space) return 'space'
     if (permission) return 'permission'
     if (unavailable || noMatch) return 'source'
@@ -73,6 +77,8 @@ export function downloadProblem(job: Job, error: unknown, en: boolean) {
     return job.kind === 'lyrics' ? 'lyrics' : 'network'
   }
   function reason() {
+    if (error instanceof LowerDownloadQuality)
+      return say('恢复时音质降低，已保留原下载进度，请稍后重试', 'Quality dropped. Progress saved. Retry later.')
     if (error instanceof ExhaustedDownload)
       return problem + say('，自动换源未找到可下载的同版录音', '. No matching download on other sources')
     if (noMatch) return say('未找到可下载的同版录音', 'No matching download available')

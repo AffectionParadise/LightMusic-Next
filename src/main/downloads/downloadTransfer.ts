@@ -14,12 +14,13 @@ import {
   stream
 } from '../../services/online'
 import type { Job, Local, Prefs } from '../../shared/model'
+import { deliveredLevel } from '../../shared/quality'
 import { saveBiliMovie } from './biliMovie'
 import { saveQiMovie } from './qiMovie'
 import { downloadBody } from './downloadBody'
 import type { DownloadFile } from './downloadFiles'
-import { retryDownload } from './downloadIssue'
-import { improveDownload, type DownloadUpgrade } from './downloadUpgrade'
+import { LowerDownloadQuality, retryDownload } from './downloadIssue'
+import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import type { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { reserveSpace, type Bandwidth } from './transferPolicy'
@@ -31,6 +32,7 @@ const selectedFiles = new WeakMap<Job, {
   id: string
   target: Prefs['downloadQuality']
   level: Prefs['downloadQuality']
+  label: string
   owner: object
 }>()
 
@@ -118,9 +120,12 @@ export async function transfer(
     await checkpoint?.clear()
     return { ext: '.mp4', format: undefined }
   }
-  job.bytes = job.total = 0
-  job.actualSource = recording.source
-  delete job.actualQuality
+  // 取回并核实新响应前保留断点所属来源与音质，断网重试仍需用到这两项。
+  if (!pending) {
+    job.bytes = job.total = 0
+    job.actualSource = recording.source
+    delete job.actualQuality
+  }
   // 只为请求和等待下一段响应计时。读盘、限速、写入背压和最终核验仍响应用户取消。
   const saved = await checkpoint?.range()
   control.throwIfAborted()
@@ -153,7 +158,8 @@ export async function transfer(
         prefs.javaResolvers,
         range ? checkpoint?.ifRange : undefined,
         selected?.owner ?? job,
-        original
+        original,
+        range ? checkpoint?.resolver : undefined
       )
     // 禁止发送其他歌曲或来源的校验标识。
     const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
@@ -180,20 +186,37 @@ export async function transfer(
       }
     }
     // 核实实际下载响应。禁止复用解码地址、混拼字节范围或仅凭目录标记切换可播原曲。
-    if (!prefixBytes && upgrade) {
+    const previous = selected?.label ?? (pending && saved && !recording.video ? job.actualQuality : undefined)
+    const prior = deliveredLevel(previous)
+    const target = prefs.downloadQuality
+    const recovery = !prefixBytes && prior && missedPlayback(qualityLabel(recording, r), target, previous)
+      ? { track: recording, level: typeof target === 'number' && (typeof prior === 'string' || prior > target)
+        ? target : prior }
+      : undefined
+    const plan: DownloadUpgrade | undefined = upgrade ??
+      (recovery ? { reference: recording, peers: [] } : undefined)
+    if (!prefixBytes && plan) {
       // 比较使用独立的时间上限，超时应保留已收到的文件，不能让传输空闲计时同时中断它。
       pauseTimer()
-      r = await improveDownload(r, upgrade, prefs, signal, refresh)
-      if (upgrade.used) recording = upgrade.used
-      if (upgrade.usedLevel && upgrade.usedTransfer)
-        selectedFiles.set(job, {
-          id: recording.id, target: prefs.downloadQuality, level: upgrade.usedLevel, owner: upgrade.usedTransfer
-        })
+      r = await improveDownload(r, plan, prefs, signal, refresh, recovery)
+      if (plan.used) recording = plan.used
+      if (pending && saved && recovery && missedPlayback(qualityLabel(recording, r), target, previous)) {
+        void r.body?.cancel().catch(() => {})
+        throw new LowerDownloadQuality()
+      }
     }
     job.actualSource = deliveredSource(recording, r)
     if (job.actualSource && job.actualSource !== job.originalSource)
       job.switched = [...new Set([...(job.switched || []), job.actualSource])]
-    job.actualQuality = qualityLabel(recording, r)
+    job.actualQuality = prefixBytes && prior ? previous : qualityLabel(recording, r)
+    if (!recording.video && job.actualQuality) {
+      const choice = prefixBytes ? undefined : plan
+      selectedFiles.set(job, {
+        id: recording.id, target, label: job.actualQuality,
+        level: choice?.usedLevel ?? selected?.level ?? target,
+        owner: choice?.usedTransfer ?? selected?.owner ?? job
+      })
+    }
     restartTimer()
     const body = await downloadBody(
       r,

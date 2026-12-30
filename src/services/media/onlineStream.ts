@@ -1,5 +1,5 @@
 import { mediaSize, qualityLabel, prefixDuration } from './mediaInspection'
-import { resolverStream } from './resolverStream'
+import { downloadResolvers, resolverFile, resolverStream, type ResolverFile } from './resolverStream'
 import { selectAudioStream } from './audioFallback'
 import type { Local } from '../../shared/model'
 import { sourceAdapter } from '../sources/registry'
@@ -188,7 +188,8 @@ export async function stream(
   javaResolvers = false,
   ifRange?: string,
   transfer?: object,
-  upgradeFrom?: object
+  upgradeFrom?: object,
+  resumeFile?: ResolverFile
 ) {
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
@@ -259,6 +260,7 @@ export async function stream(
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = viewer ? undefined : recent.get(t)?.get(quality)
   const fromStart = !range || /^bytes=0-/.test(range)
+  const continuing = !fromStart && !viewer && purpose === 'download' && !t.video ? resumeFile : undefined
   const previous = !fromStart && remember && !t.video && cached?.javaResolvers === javaResolvers ? cached : undefined
   const sameLength = (response: Response) => {
     if (previous?.bytes && mediaSize(response) !== previous.bytes) {
@@ -277,6 +279,7 @@ export async function stream(
 
   if (
     cached &&
+    !continuing &&
     cached.javaResolvers === javaResolvers &&
     cached.until > Date.now() &&
     // 播放时曾降档的地址只供本次播放跳转，不能让独立下载跳过更好的候选。
@@ -285,7 +288,10 @@ export async function stream(
     (remember || sameFile || (fileId && cached.link.netEaseFileId === fileId && !cached.link.via))
   ) {
     try {
-      return sameLength(await open(cached.link))
+      const response = sameLength(await open(cached.link))
+      if (purpose === 'download' && !t.video && cached.request === undefined)
+        downloadResolvers.set(response, resolverFile(cached.link, mediaSize(response)))
+      return response
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) {
@@ -399,7 +405,7 @@ export async function stream(
     return sameLength((await openLevel(previous.request, signal)).response)
   }
   const pinned = owner && !fromStart ? chosenAudio.get(owner) : undefined
-  if (pinned && pinned.id === track.id && pinned.quality === quality &&
+  if (!continuing && pinned && pinned.id === track.id && pinned.quality === quality &&
       pinned.account === viewer?.client.signal && pinned.javaResolvers === javaResolvers) {
     return (await openLevel(pinned.request, signal)).response
   }
@@ -413,10 +419,12 @@ export async function stream(
       : openLevel(quality, probe)
   function accept({ link, response, request }: { link: Link; response: Response; request?: MediaQuality }) {
     if (owner && fromStart) {
-      if (request !== undefined && request !== quality)
+      if (request !== undefined && (request !== quality || (purpose === 'download' && javaResolvers && !t.video)))
         chosenAudio.set(owner, { id: track.id, quality, request, account: viewer?.client.signal, javaResolvers })
       else chosenAudio.delete(owner)
     }
+    if (purpose === 'download' && !t.video && request === undefined)
+      downloadResolvers.set(response, resolverFile(link, mediaSize(response)))
     if (remember) {
       const links = recent.get(t) ?? new Map()
       const actual = t.video ? undefined : deliveredLevel(qualityLabel(t, response))
@@ -425,7 +433,9 @@ export async function stream(
     }
     return response
   }
-  const pinnedResolver = previous?.request === undefined ? previous : undefined
+  const pinnedResolver = previous && previous.request === undefined
+    ? resolverFile(previous.link, previous.bytes)
+    : !direct && (javaResolvers || continuing?.musicdl) ? continuing : undefined
   const fallbackStream = () => {
     const file: Pick<Link, 'fileChecksum'> = {}
     return resolverStream(
@@ -435,7 +445,7 @@ export async function stream(
       open
     )
   }
-  if (pinnedResolver?.link.musicdl) {
+  if (pinnedResolver?.musicdl) {
     const renewed = await fallbackStream()
     if (!renewed) throw Error('incomplete')
     return accept(renewed)

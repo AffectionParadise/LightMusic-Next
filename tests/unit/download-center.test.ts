@@ -15,7 +15,7 @@ import { Library } from '../../src/main/library/library'
 import { metadataTask } from '../../src/main/worker'
 import { Downloads, embeddedText } from '../../src/main/downloads/downloads'
 import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
-import { renditionChecksums } from '../../src/services/media/mediaResponse'
+import { PlaybackHttpError, renditionChecksums } from '../../src/services/media/mediaResponse'
 import * as transferPolicy from '../../src/main/downloads/transferPolicy'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
@@ -953,6 +953,112 @@ it.each([false, true])('播放提示的 HQ 单独获准后断线重试仍下载�
     catalog.mockRestore()
   }
 })
+
+it.each([false, true])('正文提前结束时沿用同一 HQ 的有效断点，替代来源 %s', async switched => {
+  const replacement = switched ? { ...lib.data.a, source: 'KW', id: 'KW_44', remote: { id: '44' } } : undefined
+  d = new Downloads(lib, idle.refresh, () => ({ duration: 4, replacement }))
+  Object.assign(lib.s.prefs, { downloadQuality: 320000, downloadSwitch: switched, connectionRetries: 1 })
+  const high = Buffer.alloc(160000, 13)
+  high.write('ID3')
+  const source = switched ? 'KW' : 'NC'
+  const open = vi.spyOn(online, 'stream').mockImplementation(async (item, range) => {
+    const headers = { 'content-type': 'audio/mpeg', etag: '"hq"' }
+    if (item.source !== source)
+      return new Response(high.subarray(0, 64000), { headers: { ...headers, 'content-length': '64000' } })
+    if (!range) return new Response(high.subarray(0, 4096), { headers: { ...headers, 'content-length': '160000' } })
+    return new Response(high.subarray(4096), {
+      status: 206,
+      headers: { ...headers, 'content-length': '155904', 'content-range': 'bytes 4096-159999/160000' }
+    })
+  })
+  try {
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+    expect(open.mock.calls.map(([item, range, , level, , , , tag]) => [item.source, range, level, tag])).toEqual([
+      ...(switched ? [['NC', null, 320000, undefined]] : []),
+      [source, null, 320000, undefined], [source, 'bytes=4096-', 320000, '"hq"']
+    ])
+    expect(lib.s.jobs[0]).toMatchObject({
+      state: '已完成', actualSource: source, actualQuality: 'MP3 · ≈320 kbps', resumedBytes: 4096
+    })
+    expect(readFileSync(lib.published.a)).toEqual(high)
+  } finally {
+    open.mockRestore()
+  }
+})
+
+it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临时故障'])(
+  '下载恢复时重新核实原 HQ，%s', async mode => {
+    const high = Buffer.alloc(160000, 7)
+    high.write('ID3')
+    const low = Buffer.alloc(64000, 2)
+    low.write('ID3')
+    Object.assign(lib.s.prefs, { downloadQuality: 999000, playQuality: 128000, connectionRetries: 1 })
+    const headers = { 'content-type': 'audio/mpeg', etag: '"hq"', 'content-length': String(high.length) }
+    let first = true, failed = false, restored = false
+    const open = vi.spyOn(online, 'stream').mockImplementation(async (_, range, __, level) => {
+      if (first) {
+        first = false
+        return new Response(new ReadableStream({ start(c) { c.enqueue(high.subarray(0, 4096)) } }), { headers })
+      }
+      if (range && mode === '临时故障' && !failed) {
+        failed = true
+        throw new PlaybackHttpError(new Response(null, { status: 503 }))
+      }
+      if (range && (mode === '版本变化' || mode === '临时故障' || restored)) {
+        const same = mode === '临时故障' || restored
+        const data = same ? high : low
+        return new Response(data.subarray(4096), { status: 206, headers: {
+          ...headers, etag: same ? '"hq"' : '"lq"', 'content-length': String(data.length - 4096),
+          'content-range': 'bytes 4096-' + (data.length - 1) + '/' + data.length
+        } })
+      }
+      if (level === 320000 && mode !== '仍然降档') return new Response(high, { headers })
+      return new Response(low, { headers: { ...headers, etag: '"lq"', 'content-length': String(low.length) } })
+    })
+    try {
+      d.add('a')
+      await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(4096), { timeout: 3200 })
+      await op('pause', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      expect(lib.s.jobs[0]).toMatchObject({ actualQuality: 'MP3 · ≈320 kbps', checkpointBytes: 4096 })
+      lib.s.prefs.downloadQuality = 128000
+      if (mode === '重启后恢复') {
+        d.shutdown()
+        lib.save()
+        lib = new Library(dir)
+        lib.folder = dir
+        d = new Downloads(lib, idle.refresh)
+      }
+      await op('resume', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+      const job = lib.s.jobs[0]
+      expect(open.mock.calls[1][1]).toBe('bytes=4096-')
+      expect(open.mock.calls[1][7]).toBe('"hq"')
+      expect(open.mock.calls.every(([, range, , level, purpose, , , tag]) =>
+        purpose === 'download' && level !== 128000 && (range ? tag === '"hq"' : !tag))).toBe(true)
+      if (mode === '仍然降档') {
+        expect(job).toMatchObject({ state: '失败', checkpointBytes: 4096, actualQuality: 'MP3 · ≈320 kbps' })
+        expect(job.reason).toContain('音质')
+        expect(await new TransferCheckpoint(lib.resumeDir!, job.id).range()).toBe('bytes=4096-')
+        expect(lib.published.a).toBeUndefined()
+        restored = true
+        d.retry(job.id)
+        await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+        expect(lib.s.jobs[0]).toMatchObject({
+          state: '已完成', resumedBytes: 4096, actualQuality: 'MP3 · ≈320 kbps', requested: 999000
+        })
+        expect(readFileSync(lib.published.a)).toEqual(high)
+      } else {
+        expect(job).toMatchObject({ state: '已完成', actualQuality: 'MP3 · ≈320 kbps', requested: 999000,
+          resumedBytes: mode === '临时故障' ? 4096 : 0 })
+        expect(readFileSync(lib.published.a)).toEqual(high)
+      }
+    } finally {
+      open.mockRestore()
+    }
+  }
+)
 
 it('resumes a higher tier selected automatically without sending its validator to the original source', async () => {
   const track = lib.data.a

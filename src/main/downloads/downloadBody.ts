@@ -24,6 +24,9 @@ export async function optionalAsset<T>(
 
 type Span = { end: number; total: number }
 
+// 仅已通过响应头校验但中途结束的正文可以按断线处理，错误范围或校验标识不能由重试放行。
+export class PrematureDownloadEnd extends Error {}
+
 function spanOf(r: Response, offset: number): Span | undefined {
   if (!r.body || !Number.isSafeInteger(offset) || offset < 0) return
   const range = r.headers.get('content-range')
@@ -109,7 +112,7 @@ export async function downloadBody(
         reader = undefined
       }
       signal.throwIfAborted()
-      if (span.end && received !== span.end) throw Error('incomplete')
+      if (span.end && received !== span.end) throw new PrematureDownloadEnd('incomplete')
       if (!total || received === total) return
       // CDN 限长响应可能需多次连续范围请求，禁止混合实体、接受未知总长或对微小分片无限循环。
       if (part >= 511) throw Error('incomplete')

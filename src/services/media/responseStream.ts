@@ -241,7 +241,7 @@ async function fetchMedia(
     }
     if (range && res.status === 416) throw Error('HTTP 416')
     if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) {
-      if (!download && !t.video && ![404, 410].includes(res.status)) throw new PlaybackHttpError(res)
+      if (!t.video && ![404, 410].includes(res.status)) throw new PlaybackHttpError(res)
       throw Error('HTTP ' + res.status)
     }
     if ([401, 402, 403, 451].includes(res.status)) {

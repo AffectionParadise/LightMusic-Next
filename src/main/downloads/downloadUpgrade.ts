@@ -36,7 +36,8 @@ export async function improveDownload(
   plan: DownloadUpgrade,
   prefs: Prefs,
   signal: AbortSignal,
-  refresh: () => void
+  refresh: () => void,
+  resume?: { track: Local; level: AudioLevel }
 ) {
   const { playing } = plan
   delete plan.used
@@ -98,6 +99,7 @@ export async function improveDownload(
       await check(playing, quality)
     }
     const tier = deliveredLevel(plan.playbackQuality)
+    if (tier === resume?.level && (playing ?? original).id === resume?.track.id) return
     if (tier !== undefined && tier !== quality && missedPlayback(best.label, quality, plan.playbackQuality) &&
         (typeof quality === 'string' || (typeof tier === 'number' && tier < quality)))
       await check(playing ?? original, tier)
@@ -113,6 +115,8 @@ export async function improveDownload(
   }
 
   try {
+    // 服务端可能把范围请求改成低档整文件。按上次实测的档位重新申请，不能带上旧文件的校验头。
+    if (resume) await check(resume.track, resume.level)
     await checkPlaying()
     if (reference.album && available()) {
       refresh()

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { rememberDelivery } from '../../src/services/media/mediaInspection'
 import { defaults, type Local } from '../../src/shared/model'
 import { songChannels } from '../../src/shared/sources'
+import { audioLevels } from '../../src/shared/quality'
 import {
   improveDownload,
   missedPlayback,
@@ -33,6 +34,28 @@ const audio = (flac = false, bytes = 64000) =>
     headers: { 'content-type': flac ? 'audio/flac' : 'audio/mpeg', 'content-length': String(bytes) }
   })
 afterEach(() => vi.resetAllMocks())
+
+it.each(audioLevels.flatMap(play => audioLevels.map(download => [play, download] as const)))(
+  '播放偏好 %s 与下载偏好 %s 分开申请，只按实际下载结果选档', async (playQuality, downloadQuality) => {
+    const playing = playQuality === 128000 ? undefined : track('NC')
+    const reference = track('KG')
+    const plan: DownloadUpgrade = {
+      reference, playing, playbackQuality: playing ? 'MP3 · ≈320 kbps' : 'MP3 · ≈128 kbps',
+      peers: [track('NC')]
+    }
+    const original = audio()
+    const high = audio(false, 160000)
+    vi.mocked(stream).mockResolvedValueOnce(high)
+    const selected = await improveDownload(original, plan, { ...prefs, playQuality, downloadQuality },
+      new AbortController().signal, () => {})
+    const upgrade = downloadQuality !== 128000
+    expect(selected).toBe(upgrade ? high : original)
+    expect(vi.mocked(stream).mock.calls.map(([, range, , tier, purpose, reuse]) =>
+      [range, tier, purpose, reuse])).toEqual(upgrade ? [[null, downloadQuality, 'download', false]] : [])
+    expect(plan.usedLevel).toBe(upgrade ? downloadQuality : undefined)
+    await selected.body?.cancel()
+  }
+)
 
 it('checks permitted exact matches if the playing alternative only offers a playback stream', async () => {
   const plan: DownloadUpgrade = {

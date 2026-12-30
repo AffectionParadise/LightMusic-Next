@@ -5,8 +5,12 @@ import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { renditionChecksums, strongTag, validMediaRange } from '../../services/media/mediaResponse'
+import { downloadResolvers, type ResolverFile } from '../../services/media/resolverStream'
 
-type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number; segments?: number }
+type Stamp = {
+  tag: string; size: number; digest: string; source: string; bytes: number; segments?: number
+  resolver?: ResolverFile
+}
 export { strongTag }
 // 依 RFC 9110 第 8.8.2.2 和 13.1.5 节，仅服务端未发实体标签时才回退到 Last-Modified。
 // 两次响应均须有规范 HTTP 日期并留足时钟余量，弱 ETag 不得改作强日期校验。
@@ -68,6 +72,11 @@ export class TransferCheckpoint {
   get ifRange() {
     const tag = this.checked?.tag
     return tag && !fileTag(tag) ? tag : undefined
+  }
+  get resolver() {
+    const hint = this.checked?.resolver
+    if (hint && typeof hint.musicdl === 'boolean' && hint.bytes === this.checked?.size &&
+        typeof hint.pathHash === 'string' && /^[0-9a-f]{64}$/.test(hint.pathHash)) return hint
   }
   async verifyRendition(path: string, signal: AbortSignal) {
     const tag = this.checked?.tag
@@ -181,7 +190,7 @@ export class TransferCheckpoint {
     if (!tag || checkpointProblem(r, size)) return
     const bytes = written ?? (await lstat(temp)).size
     if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes >= size) return
-    return this.persist(temp, { tag, source, size, bytes })
+    return this.persist(temp, { tag, source, size, bytes, resolver: downloadResolvers.get(r) })
   }
   async saveSegments(temp: string, source: string, size: number, segments: number, bytes: number) {
     if (

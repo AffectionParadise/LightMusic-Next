@@ -6,7 +6,7 @@ import * as netease from '../../src/services/integrations/neteaseApi'
 import * as resolvers from '../../src/services/integrations/javaResolvers'
 import * as fallback from '../../src/services/integrations/musicdl'
 import { EmptyMediaLink, NotAvailable } from '../../src/services/media/mediaPolicy'
-import { resolverStream } from '../../src/services/media/resolverStream'
+import { downloadResolvers, resolverFile, resolverStream } from '../../src/services/media/resolverStream'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -116,9 +116,50 @@ it('比较中收到明确拒绝时释放已打开的流', async () => {
 it('同路径续签却换成不同大小的文件时拒绝拼接', async () => {
   const changed = sample()
   const open = vi.fn(async () => changed)
-  const previous = { link: describeLink('https://cdn.music.126.net/a.mp3?old=1'), bytes: 160000 }
+  const previous = resolverFile(describeLink('https://cdn.music.126.net/a.mp3?old=1'), 160000)
   await expect(resolverStream(track, 999000, new AbortController().signal, false, previous,
     addresses, describeLink, open)).rejects.toThrow('incomplete')
   expect(open).toHaveBeenCalledOnce()
   expect(changed.bodyUsed).toBe(true)
+})
+
+it.each(['java', 'musicdl'])('下载恢复重新申请 %s 高档线路，不向先返回的低档传递断点', async mode => {
+  const item = remoteTrack('NC', '345', '同一录音', '歌手', '专辑', 4)[0]
+  const control = new AbortController()
+  let generation = 0
+  const links = async function* () {
+    generation++
+    yield 'https://cdn.music.126.net/low.mp3'
+    yield 'https://cdn.music.126.net/high.mp3?signature=' + generation
+  }
+  vi.spyOn(netease, 'ncEapi').mockRejectedValue(new EmptyMediaLink())
+  vi.spyOn(resolvers, 'javaLinks').mockImplementation(mode === 'java' ? links : async function* () { return })
+  if (mode === 'musicdl') vi.spyOn(fallback, 'musicdlLinks').mockImplementation(links)
+  const resumed: string[] = []
+  vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+    const url = String(input)
+    const range = new Headers(init.headers).get('range')
+    const high = url.includes('high')
+    const bytes = new Uint8Array(high ? 160000 : 64000)
+    bytes.set(Buffer.from('ID3'))
+    if (range) resumed.push(url)
+    return new Response(bytes.slice(range ? 4096 : 0), {
+      status: range ? 206 : 200,
+      headers: { 'content-type': 'audio/mpeg', etag: high ? '"high"' : '"low"',
+        'content-length': String(bytes.length - (range ? 4096 : 0)),
+        ...(range ? { 'content-range': 'bytes 4096-' + (bytes.length - 1) + '/' + bytes.length } : {}) }
+    })
+  })
+  const first = await stream(item, null, control.signal, 999000, 'download', false, true, undefined, {})
+  expect(qualityLabel(item, first)).toContain('320 kbps')
+  const hint = downloadResolvers.get(first)!
+  expect(hint).toMatchObject({ musicdl: mode === 'musicdl', bytes: 160000 })
+  expect(JSON.stringify(hint)).not.toMatch(/high|signature|http/)
+  await first.body?.cancel()
+  const tail = await stream({ ...item }, 'bytes=4096-', control.signal, 999000, 'download', false,
+    true, '"high"', {}, undefined, structuredClone(hint))
+  expect(resumed).toEqual(['https://cdn.music.126.net/high.mp3?signature=2'])
+  expect(tail.status).toBe(206)
+  expect(downloadResolvers.get(tail)).toEqual(hint)
+  await tail.body?.cancel()
 })
