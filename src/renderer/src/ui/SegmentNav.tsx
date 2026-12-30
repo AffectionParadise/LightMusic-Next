@@ -77,7 +77,9 @@ export function SegmentNav<K extends string>({
   useEffect(() => {
     const row = viewport.current
     if (!row) return
-    return wheelSteps(row, () => edges.overflow, page)
+    // 到达首尾后归还纵向滚动，按当前帧的位置判断，避免反向时沿用上一帧的边界。
+    return wheelSteps(row, direction => edges.overflow && (direction < 0
+      ? row.scrollLeft > 1 : row.scrollLeft + row.clientWidth < row.scrollWidth - 1), page)
   }, [edges.overflow])
 
   return (

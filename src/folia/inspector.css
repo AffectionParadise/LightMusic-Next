@@ -43,6 +43,10 @@
   overscroll-behavior: contain;
   scroll-padding-block: 8px;
 }
+/* 预览网格优先滚动自己的长列表。单行或到达边缘时交还参数面板，浮层菜单仍自行拦截。 */
+.lm-inspector .st-scroll.grid {
+  overscroll-behavior-y: auto;
+}
 .lm-inspector > h3,
 .lm-inspector section h3 {
   font-size: 14px;

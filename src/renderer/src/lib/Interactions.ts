@@ -260,10 +260,11 @@ export function useScrollMotion(step: number, reduced: boolean) {
         e.target.closest('select,textarea,input[type="number"],.popup-menu')
       )
         return stop()
-      const el = e.target.closest<HTMLElement>(
-        '.lyric-scroll,.scroll,.pref-page,.body,.jobs,aside,.pref-grid nav'
-      )
-      if (!el || el.scrollHeight <= el.clientHeight) return stop()
+      // 遇到内层原生列表就把滚动链交给浏览器，不能越过字体、日志等列表直接滚动外层表单。
+      const smooth = '.lyric-scroll,.scroll,.pref-page,.body,.jobs,aside,.pref-grid nav'
+      const el = e.target.closest<HTMLElement>(smooth + ',[data-list-viewport]')
+      if (!el?.matches(smooth) || el.hasAttribute('data-list-nested') || el.scrollHeight <= el.clientHeight)
+        return stop()
       e.preventDefault()
       if (target !== el || Math.abs(el.scrollTop - last) > 1) stop()
       const preview = el.matches('.pref-page') && el.querySelector<HTMLElement>('.desk-preview')

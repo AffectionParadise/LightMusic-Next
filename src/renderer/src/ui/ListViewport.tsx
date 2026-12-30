@@ -77,6 +77,8 @@ export function ListViewport<T extends Tag = 'div'>({
       const { height, size, space, overflow, gap } = bounds
       const covered = bounds.dock > 0 ? returnOverlap(list) : 0
       const placement = returnPlacement(list, parent, bounds, covered)
+      // 窗口变窄后滚动权可能换层，不能把仅负责裁切的对话框当作接力滚动区。
+      list.toggleAttribute('data-list-nested', !!parent && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       clearance = space ? space + gap : 0
@@ -141,6 +143,9 @@ export function ListViewport<T extends Tag = 'div'>({
     // 浮动按钮位于滚动元素外，将其上的滚轮输入转给当前列表，保留触控板高精度增量。
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return
+      // 按钮与列表是兄弟节点，边界也要沿用列表本身的滚动方向。
+      if (list.hasAttribute('data-list-nested') && (event.deltaY < 0 ? list.scrollTop <= 0 :
+        list.scrollTop >= list.scrollHeight - list.clientHeight - 1)) return
       event.preventDefault()
       list.scrollTop += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1)
     }
@@ -181,6 +186,7 @@ export function ListViewport<T extends Tag = 'div'>({
       resize.disconnect()
       page?.removeEventListener('scroll', measure)
       list.removeEventListener('scroll', update)
+      list.removeAttribute('data-list-nested')
       host.removeEventListener('wheel', wheel)
       window.removeEventListener('resize', measure)
     }

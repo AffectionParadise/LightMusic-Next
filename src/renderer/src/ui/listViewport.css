@@ -2,6 +2,10 @@
 [data-list-viewport] {
   --return-layout: normal;
 }
+/* 仅同一面板中的内嵌列表可向上接力。弹窗、菜单和独立抽屉仍保留自己的滚动边界。 */
+[data-list-viewport][data-list-nested] {
+  overscroll-behavior-y: auto;
+}
 /* 日志等列表在顶部插入新行时，浏览器的滚动锚定会抵消回顶动画。 */
 [data-list-viewport][data-returning] {
   overflow-anchor: none;
