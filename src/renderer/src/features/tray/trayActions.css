@@ -1,0 +1,124 @@
+.tray-modes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  flex: 1 1 72px;
+  min-height: 60px;
+  gap: 8px;
+  margin-block: 12px 8px;
+}
+.tray-modes button.tray-tool {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--panel-radius);
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 4px;
+}
+.tray-modes .tray-tool > :is(.control-icon, svg:not(.tray-check)) {
+  width: 21px;
+  height: 21px;
+  transition: translate 160ms var(--ease-out);
+}
+.tray-modes .tray-tool:is(:where(html:not([data-list-keys])) :hover, :where([data-list-keys]) :focus-visible) > :is(.control-icon, svg:not(.tray-check)) {
+  translate: 0 -2px;
+}
+.tray-modes .tray-tool[aria-pressed='true'],
+.tray-lyrics:has(> [aria-pressed='true']) {
+  background-color: var(--tool-selected);
+  box-shadow: var(--tool-selected-edge);
+}
+.tray-menu .tray-check {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  scale: 0.6;
+  stroke-width: 2.35;
+  color: var(--accent);
+  transition:
+    opacity 140ms ease,
+    scale 200ms var(--ease-out);
+}
+.tray-modes .tray-check {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+}
+.tray-menu button[aria-pressed='true'] > .tray-check {
+  opacity: 1;
+  scale: 1;
+}
+.tray-lyrics {
+  position: relative;
+  padding: 4px;
+  height: 46px;
+  border-radius: var(--panel-radius);
+  transition:
+    background-color 180ms,
+    box-shadow 180ms;
+}
+.tray-menu .tray-lyrics > button {
+  border-radius: max(2px, var(--panel-radius) - 4px);
+  flex: 1;
+  height: 100%;
+  justify-content: flex-start;
+  padding-inline: 10px;
+  gap: 10px;
+  white-space: nowrap;
+}
+.tray-lyrics .switch-indicator {
+  margin-left: auto;
+}
+.tray-lyrics .tray-lyric-tools {
+  --reveal-gap: 3px;
+  position: absolute;
+  right: 56px;
+}
+.tray-lyrics .tray-tool {
+  width: 36px;
+  height: 36px;
+}
+.tray-downloads {
+  margin-top: 6px;
+  min-height: 38px;
+  flex-wrap: wrap;
+  padding: 2px 5px;
+  gap: 4px 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tray-downloads > span {
+  margin-right: auto;
+}
+/* 定时和下载可以分行，数字与操作名称作为整体参与排版。 */
+.tray-downloads > span,
+.tray-downloads .tray-tool {
+  flex: none;
+  white-space: nowrap;
+}
+.tray-downloads .tray-tool {
+  padding-inline: 8px;
+  gap: 5px;
+  color: var(--accent);
+  background: var(--card-surface);
+}
+.tray-bottom {
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.tray-bottom button {
+  color: var(--muted);
+  padding-inline: 11px;
+  gap: 8px;
+}
+.tray-bottom svg {
+  width: 17px;
+  height: 17px;
+}
+:where(html:not([data-list-keys])) .tray-bottom .tray-quit:enabled:hover {
+  background-color: color-mix(in srgb, #ec4758 13%, transparent);
+  color: color-mix(in srgb, #ec4758 38%, var(--fg));
+}

@@ -1,0 +1,119 @@
+@media (max-width: 336px) {
+  .tray-window .tray-menu {
+    padding-inline: 8px;
+  }
+  .tray-lyrics .tray-lyric-tools {
+    right: 49px;
+  }
+  .tray-modes {
+    gap: 5px;
+    min-height: 68px;
+  }
+  .tray-modes button.tray-tool {
+    gap: 4px;
+  }
+  .tray-player {
+    padding-inline: 7px;
+  }
+  .tray-lyrics > button,
+  .tray-bottom button {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 320px) {
+  .tray-downloads > span {
+    flex: 1 0 calc(100% - 26px);
+    white-space: normal;
+  }
+  .tray-downloads .tray-tool {
+    flex: auto;
+  }
+  /* 先让开关占满一行，工具组用原有 Reveal 的尺寸过渡在下方展开。 */
+  .tray-lyrics {
+    height: auto;
+    flex-direction: column;
+  }
+  .tray-menu .tray-lyrics > button {
+    flex: none;
+    width: 100%;
+    min-height: 38px;
+    height: auto;
+    white-space: normal;
+    gap: 5px;
+    padding-inline: 4px;
+  }
+  .tray-lyrics .tray-lyric-tools {
+    position: static;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: auto;
+    margin: 0;
+  }
+  .tray-lyrics .tray-lyric-tools[inert] {
+    block-size: 0;
+  }
+  @starting-style {
+    .tray-lyrics .tray-lyric-tools:not([inert]) {
+      block-size: 0;
+    }
+  }
+  .tray-lyrics .tray-tool {
+    width: 44px;
+  }
+  .tray-bottom button {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+}
+@media (max-width: 272px) {
+  /* 极窄的工作区仍让播放组单行排列，优先保留播放键的点击面积。 */
+  .tray-player {
+    padding-inline: 4px;
+  }
+  .tray-menu .tray-record {
+    gap: 6px;
+    padding-inline: 3px;
+  }
+  .tray-art {
+    width: 40px;
+    height: 40px;
+  }
+  .tray-controls button:not(.exact-readout) {
+    width: min(17.5%, 38px);
+  }
+  .tray-controls button.tray-play:not(.exact-readout) {
+    width: min(28%, 46px);
+    height: clamp(34px, 20vw, 46px);
+  }
+  .tray-modes {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+  .tray-modes button.tray-tool {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .tray-modes .tray-check {
+    position: static;
+    margin-left: auto;
+  }
+  .tray-bottom {
+    display: grid;
+    grid-template-columns: 1fr 34px 34px;
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+  .tray-bottom .tray-quit {
+    grid-column: 1 / -1;
+  }
+}
+@media (forced-colors: active) {
+  .tray-menu,
+  .tray-menu button[aria-pressed='true'],
+  .tray-menu .tray-play {
+    border: 1px solid ButtonText;
+  }
+}

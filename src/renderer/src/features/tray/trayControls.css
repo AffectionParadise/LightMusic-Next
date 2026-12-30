@@ -1,0 +1,69 @@
+.tray-controls,
+.tray-volume,
+.tray-lyrics,
+.tray-downloads,
+.tray-bottom {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.tray-controls {
+  justify-content: space-between;
+  padding-inline: 1px;
+}
+.tray-controls button:not(.exact-readout),
+.tray-volume > button:not(.exact-readout) {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+}
+.tray-controls button.tray-play:not(.exact-readout) {
+  width: 46px;
+  height: 46px;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow:
+    inset 0 1px #ffffff30,
+    0 3px 12px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:where(html:not([data-list-keys])) .tray-controls button.tray-play:enabled:hover {
+  scale: 1.06;
+}
+.tray-controls button.tray-play:enabled:active {
+  scale: 0.94;
+}
+.tray-controls .tray-play:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}
+.tray-controls [data-icon='favorited'] {
+  animation: tray-heart 260ms var(--ease-out);
+}
+@keyframes tray-heart {
+  0% {
+    scale: 0.82;
+  }
+  50% {
+    scale: 1.13;
+  }
+}
+.tray-volume {
+  gap: 7px;
+  padding-right: 2px;
+}
+.tray-volume > button:not(.exact-readout) {
+  height: 34px;
+  width: 34px;
+}
+.tray-volume input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.tray-volume output {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
