@@ -18,7 +18,7 @@ import type { Local } from '../../../shared/model'
 import { selectDash } from '../../media/biliDash'
 import type { Link } from '../contract'
 import { obj, rowsOf, mediaRows } from '../../media/remote'
-import { biliSigned } from '../../search/searchApi'
+import { biliSigned } from '../../integrations/biliQuery'
 import { listener } from '../../integrations/sourceAccount'
 import { biliRequests } from '../../integrations/biliRead'
 

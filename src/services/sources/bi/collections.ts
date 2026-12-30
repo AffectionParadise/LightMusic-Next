@@ -1,6 +1,6 @@
 import { asRows, get, resultCount, tiles, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { collectionInfo } from '../../catalogue/collectionInfo'
-import { biliSigned } from '../../search/searchApi'
+import { biliSigned } from '../../integrations/biliQuery'
 import { clean, obj, rowsOf, responseBytes, json } from '../../media/remote'
 import { audioSong } from '../../media/biliAudio'
 import { picture } from '../../../shared/picture'

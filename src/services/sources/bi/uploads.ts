@@ -1,6 +1,6 @@
 import { asRows, get, resultCount, tracks, type Results, type Row } from '../../catalogue/catalogue'
 import { clean, obj, rowsOf } from '../../media/remote'
-import { biliSigned } from '../../search/searchApi'
+import { biliSigned } from '../../integrations/biliQuery'
 import { api, bv, checked, numberId, optional, read, video } from './common'
 import { view } from './details'
 import { onFlag } from '../../../shared/access'

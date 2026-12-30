@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { obj, rowsOf } from '../media/remote'
 import { biliRequests } from '../integrations/biliRead'
 import { resultCount, type Row } from './catalogue'
-import { biliSigned } from '../search/searchApi'
+import { biliSigned } from '../integrations/biliQuery'
 import { videoPart } from '../../shared/related'
 import type { AccountClient } from '../integrations/sourceAccount'
 

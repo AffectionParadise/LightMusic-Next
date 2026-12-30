@@ -9,7 +9,7 @@ import {
   type Results
 } from '../../catalogue/catalogue'
 import { biliAudio } from '../../media/biliAudio'
-import { biliSearch, biliSigned } from '../../search/searchApi'
+import { biliSearch, biliSigned } from '../../integrations/biliQuery'
 import { recommendationParam } from '../../../shared/recommendations'
 import { obj, clean, rowsOf } from '../../media/remote'
 import { audio, bv, checked, numberId, optional, read, video } from './common'

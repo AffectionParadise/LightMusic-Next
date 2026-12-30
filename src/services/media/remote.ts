@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto'
 import { sourceIndex } from '../../shared/sources'
 import { displayText } from '../../shared/displayText'
 import type { Local } from '../../shared/model'
+// 仅用于已有来源协议的 UTF-8 文本摘要，保持小写十六进制格式。
+export const md5 = (s: string) => createHash('md5').update(s).digest('hex')
+
 type Data = Record<string, unknown>
 export function obj(d: unknown): Data {
   return d && typeof d === 'object' && !Array.isArray(d) ? (d as Data) : {}

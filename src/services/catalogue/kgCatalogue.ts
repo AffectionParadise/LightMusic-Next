@@ -1,9 +1,8 @@
 import { readAccount, readFetch } from '../integrations/accountReads'
 import { listener } from '../integrations/sourceAccount'
 import { kugouSession } from '../integrations/kgSession'
-import { createHash, randomUUID } from 'node:crypto'
-import { responseBytes, json, obj } from '../media/remote'
-const md5 = (s: string) => createHash('md5').update(s).digest('hex')
+import { randomUUID } from 'node:crypto'
+import { responseBytes, json, md5, obj } from '../media/remote'
 // 旧公开目录仅支持 HTTP。限定 Java 固定地址和数字分类 ID，禁用 Cookie、用户输入和重定向，限制 JSON 大小。
 export async function kgSpecial(signal: AbortSignal, sort?: number, category = '', page = 1) {
   if (!/^\d*$/.test(category)) throw Error('schema')
