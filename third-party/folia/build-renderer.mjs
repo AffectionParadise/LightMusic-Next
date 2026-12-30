@@ -1,6 +1,6 @@
 // 2026-12-08 为轻音修改，参见 README.md 和保留的 Folia 许可证。
 import {clients, notices, adaptVisualizer, liziPath} from './visualizers.mjs';
-import {adaptLiziBridge, adaptLiziStage} from './lizi-adapter.mjs';
+import {adaptLiziBridge, adaptLiziPlayback, adaptLiziStage} from './lizi-adapter.mjs';
 // 上游实现变化时让构建报错，以免丢失与播放器的适配
 function replaceRendererSource(code, target, replacement) {
     if (!code.includes(target)) throw new Error(`Folia renderer changed around ${target}`);
@@ -132,6 +132,7 @@ export default function visualizerPlugin() {
         root.appendChild(frame);
     });
     mountStage.observe(root);`);
+                client = adaptLiziPlayback(client, replaceRendererSource);
                 // 重建纹理期间让旧画面随视口伸缩，避免上一帧的像素尺寸留下空白。
                 if (/\/lizi-(510|542|628)-[^/]+\/client\.mjs$/.test(path)) {
                     client = replaceRendererSource(client, 'html,body{background:transparent!important}',

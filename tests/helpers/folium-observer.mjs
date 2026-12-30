@@ -1,6 +1,47 @@
 import assert from 'node:assert/strict'
 import { changed, readFrame } from './folia-gpu.mjs'
 
+// 仅在独立合成回归中延迟绘制回调，保留端口和计时器，复现有播放时钟但没有新主帧的情况。
+export function installPaintDelay() {
+  const request = window.requestAnimationFrame.bind(window)
+  const cancel = window.cancelAnimationFrame.bind(window)
+  const queued = new Map()
+  let until = 0
+  window.pausePaint = ms => { until = performance.now() + ms }
+  window.requestAnimationFrame = callback => {
+    const id = request(tick)
+    function tick(time) {
+      if (performance.now() < until) {
+        queued.set(id, request(tick))
+        return
+      }
+      queued.delete(id)
+      callback(time)
+    }
+    return id
+  }
+  window.cancelAnimationFrame = id => {
+    cancel(queued.get(id) ?? id)
+    queued.delete(id)
+  }
+}
+
+export async function verifyPaintDelay(page, scenes, report) {
+  const hosts = scenes.map(scene => scene.parentFrame())
+  const before = await Promise.all(['main', 'studio'].map(report))
+  await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.reset())))
+  await page.waitForTimeout(200)
+  await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(() => window.pausePaint(520))))
+  await page.waitForTimeout(850)
+  const after = await Promise.all(['main', 'studio'].map(report))
+  for (const [index, scene] of scenes.entries()) {
+    const { max, maxPacketGap, packets, audible, lost } = await scene.evaluate(() => window.starTrace.finish())
+    const relayed = after[index].relayed - before[index].relayed
+    console.log('delay', index, JSON.stringify({ max, maxPacketGap, packets, audible, relayed }))
+    assert.ok(max >= 480 && maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
+  }
+}
+
 // 在隔离测试页按端口记录标量，不保留音频、原始频谱和歌词。
 export function observeFolium() {
   const ports = new Map()
@@ -10,11 +51,13 @@ export function observeFolium() {
   const source = AudioContext.prototype.createMediaElementSource
   const read = AnalyserNode.prototype.getByteFrequencyData
   const trace = window.foliumTrace = {
-    frames: [], created: 0, duplicates: 0, ended: [], reads: 0,
+    frames: [], created: 0, duplicates: 0, ended: [], reads: 0, stalls: [], tasks: [],
     reset() {
       trace.frames = []
       trace.duplicates = trace.reads = 0
       trace.ended = []
+      trace.stalls = []
+      trace.tasks = []
       seen.clear()
       trace.start = performance.now()
     },
@@ -41,21 +84,50 @@ export function observeFolium() {
       const clocks = new Set(clockIds)
       for (const side of ['main', 'studio']) {
         const frames = trace.frames.filter(item => item.side === side)
+        const gaps = []
         const counts = {}
         let back = 0, maxPower = 0, minPower = 1
         for (const [i, f] of frames.entries()) {
           counts[f.source] = (counts[f.source] ?? 0) + 1
           if (f.id < frames[i - 1]?.id && f.session === frames[i - 1].session) back++
+          const gap = f.sent - frames[i - 1]?.sent
+          if (gap > 100 && gaps.length < 12) gaps.push({ at: f.sent - gap, gap })
           maxPower = Math.max(maxPower, f.power)
           if (f.source !== 'silent') minPower = Math.min(minPower, f.power)
         }
         const formats = [...new Set(frames.filter(f => f.size).map(f => f.rate + '/' + f.size))]
         const linked = frames.filter(f => clocks.has(f.session + '/' + f.id)).length
-        summary[side] = { counts, back, minPower, maxPower, formats, linked, shared: frames.filter(f => f.size > 1024).length }
+        // 只比较主舞台连续播放区间内已发出的时钟，排除起播前和自然结束后的静音时钟。
+        const live = new Set(frames.filter(f => f.source === 'live').map(f => f.session + '/' + f.id))
+        const from = clockIds.findIndex(key => live.has(key))
+        const to = clockIds.findLastIndex(key => live.has(key))
+        const matching = from < 0 ? [] : clockIds.slice(from, to + 1)
+        const missing = matching.filter(key => !live.has(key)).length
+        summary[side] = { counts, back, gaps, minPower, maxPower, formats, linked, clocks: matching.length, missing,
+          shared: frames.filter(f => f.size > 1024).length }
       }
-      return { ...summary, ended: trace.ended, elapsed: performance.now() - trace.start,
+      return { ...summary, ended: trace.ended, stalls: trace.stalls, tasks: trace.tasks, elapsed: performance.now() - trace.start,
         reads: trace.reads, nodes: seen.size, duplicates: trace.duplicates, created: trace.created }
     }
+  }
+  if (window === window.top && PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+    new PerformanceObserver(list => {
+      for (const task of list.getEntries()) {
+        if (!(task.startTime >= trace.start) || task.duration < 80 || trace.tasks.length >= 12) continue
+        trace.tasks.push({ at: Math.round(performance.timeOrigin + task.startTime), duration: task.duration, scope: task.name })
+      }
+    }).observe({ type: 'longtask' })
+  }
+  // 只在主窗口观察长动画帧。保留时段和脚本开销，避免把同步停顿一概归因于着色器。
+  if (window === window.top && PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+    new PerformanceObserver(list => {
+      for (const frame of list.getEntries()) {
+        if (!(frame.startTime >= trace.start) || frame.duration < 80 || trace.stalls.length >= 12) continue
+        trace.stalls.push({ at: Math.round(performance.timeOrigin + frame.startTime),
+          duration: Math.round(frame.duration), scripts: Math.round(frame.scripts.reduce((sum, s) => sum + s.duration, 0)),
+          render: frame.renderStart ? Math.round(frame.startTime + frame.duration - frame.renderStart) : 0 })
+      }
+    }).observe({ type: 'long-animation-frame' })
   }
   MessagePort.prototype.postMessage = function (data, ...rest) {
     if (data?.config?.mode) ports.set(data.config.isPreviewMode ? 'studio' : 'main', this)
@@ -65,7 +137,7 @@ export function observeFolium() {
       if (side === 'main') trace.lastTime = data.mediaTime
       if (s.session !== data.session || side === 'closed' || s.bins !== data.bins ||
           !Number.isFinite(s.power) || s.power < 0 || s.power > 1) throw Error('舞台帧归属或量程不符')
-      trace.frames.push({ side, id: s.frameId, session: s.session, source: s.source,
+      trace.frames.push({ side, id: s.frameId, session: s.session, source: s.source, sent: data.sent,
         rate: s.sampleRate, size: s.fftSize, power: s.power })
       if (side === 'main' && s.source === 'live') trace.live?.(s.session)
     }
@@ -153,6 +225,99 @@ export async function checkFoliumPair(page, win, mode, session, gl2, preset) {
     await page.locator('.style-tune-current:focus').waitFor()
     await page.keyboard.press('Escape')
     await page.locator('.style-tools').waitFor({ state: 'detached' })
+  }
+}
+
+// 编号舞台每帧可发出数百次绘制指令。按文档时钟归并，单独记录实际收到的歌词时钟和频谱。
+export function observeEmbeddedDraws() {
+  if (location.href !== 'about:srcdoc') return
+  let tick, start, last, first, calls, ticks, packets, audible, time, playing, lastPacket, maxPacketGap, lost = 0
+  let song, firstSongDraw, keywords, spectra, inits
+  const stalls = []
+  const changes = []
+  const gaps = []
+  const reset = () => {
+    start = performance.now()
+    last = tick = first = lastPacket = undefined
+    stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
+    keywords = spectra = inits = 0
+  }
+  reset()
+  window.addEventListener('webglcontextlost', () => lost++, true)
+  window.addEventListener('message', ({ source, data }) => {
+    if (source !== window.parent || data?.__c100 !== 1) return
+    if (data.type === 'kw') keywords++
+    if (data.type === 'init') {
+      inits++
+      const name = data.payload.song?.name
+      // 区分换曲、占位行和歌词回填，避免把同一首歌的重复初始化当成多次切歌。
+      if (changes.length < 8) changes.push({
+        ms: Math.round(performance.now() - start), changed: name !== song,
+        lines: data.payload.lines?.length, duration: Math.round(data.payload.duration),
+        position: Number.isFinite(time) ? Math.round(time * 1000) : null
+      })
+      if (name !== song) {
+        // 只认测试用标题，不向日志写入媒体元数据。首绘计时从新歌曲初始化后开始。
+        song = name
+        firstSongDraw = undefined
+        audible = 0
+      }
+    }
+    if (data.type === 'tick') {
+      ticks++
+      time = data.payload.time
+      playing = data.payload.playing
+    }
+    if (data.type === 'live') {
+      const now = performance.now()
+      if (lastPacket !== undefined) maxPacketGap = Math.max(maxPacketGap, now - lastPacket)
+      lastPacket = now
+      packets++
+      if (data.payload.spectrum?.length) spectra++
+      if (data.payload.level > 0) audible++
+    }
+  })
+  const proto = WebGL2RenderingContext.prototype
+  for (const op of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    const draw = proto[op]
+    proto[op] = function (...args) {
+      const current = document.timeline.currentTime
+      if (tick !== current) {
+        const now = performance.now()
+        first ??= performance.timeOrigin + now
+        if (song) firstSongDraw ??= performance.timeOrigin + now
+        if (last !== undefined) gaps.push(now - last)
+        if (now - last > 100 && stalls.length < 12) stalls.push({
+          at: Math.round(performance.timeOrigin + last), gap: Math.round(now - last),
+          timeline: Math.round(current - tick), time: Math.round(time * 1000)
+        })
+        tick = current
+        last = now
+      }
+      calls++
+      return draw.apply(this, args)
+    }
+  }
+  window.starTrace = {
+    reset,
+    get ready() { return gaps.length > 1 },
+    get time() { return time },
+    resumed(index) {
+      return song === '舞台测试 ' + index && firstSongDraw && playing && time < 2 && audible > 0 && gaps.length > 0
+    },
+    finish() {
+      const sorted = [...gaps].sort((a, b) => a - b)
+      const round = n => Math.round(n * 10) / 10
+      const p = value => round(sorted[Math.ceil(gaps.length * value) - 1])
+      return {
+        draws: calls ? gaps.length + 1 : 0, calls, ticks, packets, audible, time, playing, lost, first,
+        keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
+        width: innerWidth, height: innerHeight, maxPacketGap: round(maxPacketGap),
+        fps: round(1000 * gaps.length / (performance.now() - start)),
+        p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1),
+        over50: gaps.filter(n => n > 50).length, over100: gaps.filter(n => n > 100).length
+      }
+    }
   }
 }
 

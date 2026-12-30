@@ -156,6 +156,20 @@ function community(code, path) {
 
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
+  if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
+    const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
+    // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。
+    let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
+    code = once(code, '    return (\n        <FoliumMountHost', `    const session = useMemo(
+        () => createLiziSession(modId, ctx),
+        [modId, props.currentTime, props.staticMode, props.isPreviewMode,
+            modId === 'lizi-674-neon-alley' ? props.coverUrl : null],
+    );
+    React.useLayoutEffect(() => session?.commit(ctx), [session, ctx]);
+    return (
+        <FoliumMountHost`)
+    return 'import { createLiziSession } from ' + session + '\n' + code
+  }
   // 保留上游共享的帧循环、异常隔离与挂载清理，只在交给模组之前收窄音频和帧能力。
   if (path.endsWith('/mods/folium/helpers.ts')) {
     const host = JSON.stringify(fileURLToPath(new URL('./foliumHost.ts', import.meta.url)).replaceAll('\\', '/'))

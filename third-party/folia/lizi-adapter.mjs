@@ -4,8 +4,70 @@ import {readFileSync} from 'node:fs';
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
 const specimenCredits = readFileSync(new URL('664-credits.json', assets));
 
+// 只有三个可交接的内置舞台有此订阅。复用桥内的频段取值与发送上限，停绘时也不追加时钟或原始频谱。
+function relayBands(code, replace, ready, lastLive) {
+    const anchor = 'ctx.onFrame((timestamp) => {';
+    return replace(code, anchor, `ctx.onLiziSignal?.((timestamp) => {
+        if (!(${ready}) || ctx.readLiziSong() !== content || ctx.getDisplay().showText === false ||
+            timestamp - ${lastLive} <= 33) return false;
+        const bands = ctx.audio.getBands();
+        const level = clamp((bands.bass + bands.lowMid + bands.mid + bands.vocal + bands.treble) / 5, 0, 1);
+        ${lastLive} = timestamp;
+        send('live', {
+            bpm: 120, playing: true, level,
+            bass: clamp(bands.bass, 0, 1), mid: clamp(bands.mid, 0, 1), treble: clamp(bands.treble, 0, 1)
+        });
+        return true;
+    });
+    ${anchor}`);
+}
+
+// 旧桥每次绘制都重算颜色区间并跨文档发送整句。歌词与主题在宿主中按不可变快照更新。
+export function adaptLiziPlayback(code, replace) {
+    code = relayBands(code, replace, 'keywordReady', 'lastLive');
+    code = replace(code, 'let lastLive = 0;', `let lastLive = 0;
+    let content = ctx.readLiziSong?.() ?? ctx;
+    let keywordLine, keywordColors, keywordReady = false;`);
+    code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
+    // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
+    code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
+    // 非欧传送门在 init 内就会按当前进度生成字形，复用时必须先校准时钟。
+    code = replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
+        "if (!replacing) send('tick', { time: seconds, playing: !ctx.isPaused() });");
+    code = replace(code, 'const seconds = ctx.lyricTime.get();', `const seconds = ctx.lyricTime.get();
+        const next = ctx.readLiziSong?.() ?? ctx;
+        const replacing = next !== content && keywordReady;
+        if (next !== content) {
+            content = next;
+            lastLive = lastBeatAt = -Infinity;
+            beatIndex = 0;
+            bassAverage = 0.2;
+            keywordLine = undefined;
+            if (replacing) {
+                const playing = !ctx.isPaused();
+                send('tick', { time: seconds, playing });
+                send('init', { ...initPayload(), playing });
+            }
+        }`);
+    code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
+        `frame.addEventListener('load', () => {
+            send('init', initPayload());
+            keywordReady = true;
+        }, { once: true });`);
+    return replace(code, "send('kw', currentLine ? keywordPayloadOf(currentLine) : null);",
+        `if (keywordReady) {
+                const colors = ctx.getTheme().wordColors;
+                if (keywordLine !== currentLine || keywordColors !== colors) {
+                    send('kw', currentLine ? keywordPayloadOf(currentLine) : null);
+                    keywordLine = currentLine;
+                    keywordColors = colors;
+                }
+            }`);
+}
+
 export function adaptLiziBridge(code, replace) {
     code = code.replaceAll('\r\n', '\n');
+    code = relayBands(code, replace, 'state.started && !disposed', 'state.lastLive');
     code = replace(code, "frame.setAttribute('title',", "frame.setAttribute('aria-label',");
     // 关闭透明效果后恢复原纸张底色。
     code = replace(code, 'const applyVars = () => {',
@@ -25,7 +87,11 @@ export function adaptLiziBridge(code, replace) {
         // 701 另有独立壁纸，此宿主仅提供歌词舞台。
         "const isBackground = config.kind === 'background';\n" +
         "    if (isBackground) return;\n" +
+        // 已审查的内嵌舞台直接读取该字段。保守保留所有提及频谱的页面，其余只传频段与节拍。
+        "    const needsSpectrum = config.html.includes('spectrum');\n" +
         "    if (/\\.cover\\b/.test(config.html)) config.coverData = true;");
+    code = replace(code, "const raw = typeof ctx.audio.getSpectrum === 'function'",
+        "const raw = needsSpectrum && typeof ctx.audio.getSpectrum === 'function'");
     code = replace(code, "const response = await fetch(source, { credentials: 'omit' });",
         "if (source.startsWith('light:')) return await coverImageToDataUrl(source, true);\n" +
         "            const response = await fetch(source, { credentials: 'omit' });");
@@ -92,13 +158,60 @@ export function adaptLiziBridge(code, replace) {
             const hostTheme = () => {`);
     code = replace(code, 'mountStage.disconnect();\n                window.removeEventListener',
         'drag.abort();\n                mountStage.disconnect();\n                window.removeEventListener');
-    return replace(code, 'if (disposed) return;\n                paintHost();',
-        'if (disposed || !state.started) return;\n                paintHost();');
+    code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
+    code = replace(code, 'let disposed = false;', `let disposed = false;
+            let content = ctx.readLiziSong?.() ?? ctx;`);
+    code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed) return;
+                if (!state.started) {
+                    content = ctx.readLiziSong?.() ?? ctx;
+                    return;
+                }
+                paintHost();`);
+    return replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
+        `send('tick', { time: seconds, playing: !ctx.isPaused() });
+                const next = ctx.readLiziSong?.() ?? ctx;
+                if (next !== content) {
+                    content = next;
+                    state.lastLive = state.lastBeatAt = -Infinity;
+                    state.beatIndex = 0;
+                    state.bassAverage = 0.2;
+                    currentKwKey = '';
+                    send('init', { ...initPayload(), playing: !ctx.isPaused() });
+                }`);
+}
+
+// 歌词、时长回填也会触发 init。保留本画布已经生成的纹理，换图后旧请求不能覆盖新图。
+function reuseNeonTextures(source, replace) {
+    let html = source.replaceAll('\r\n', '\n');
+    html = replace(html, 'function setHudText(name, artists){', `var lastHudMesh, lastHudName, lastHudArtists;
+function setHudText(name, artists){
+  if (hudMesh === lastHudMesh && name === lastHudName && artists === lastHudArtists) return;
+  lastHudMesh = hudMesh;
+  lastHudName = name;
+  lastHudArtists = artists;`);
+    html = replace(html, 'function updateCoverShowcase(url){', `var coverRevision = 0, fallbackKey;
+function updateCoverShowcase(url){`);
+    html = replace(html, `  drawCoverFallback();
+  if (!url || typeof url !== "string") return;
+  if (url === coverLoadedUrl) return;
+  coverLoadedUrl = url;`, `  if (typeof url !== "string") url = "";
+  var key = JSON.stringify([SONG.name, ACCENT]);
+  if (url === coverLoadedUrl && (url || key === fallbackKey)) return;
+  var request = ++coverRevision;
+  coverLoadedUrl = url;
+  fallbackKey = key;
+  drawCoverFallback();
+  if (!url) return;`);
+    html = replace(html, 'img.onload = function(){', 'img.onload = function(){\n    if (request !== coverRevision) return;');
+    return replace(html, 'img.onerror = function(){', `img.onerror = function(){
+    if (request !== coverRevision) return;
+    coverLoadedUrl = "";`);
 }
 
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
+    if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);
     // 这些可选接口属于独立 LIZI 服务器，离线播放器沿用舞台内置分词和壁纸回退。
     html = html.replace('loadSegDict();', '')
         .replace("fetch('/segdict.bin')", 'Promise.resolve(null)')

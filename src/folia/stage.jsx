@@ -184,7 +184,7 @@ function Stage({ port }) {
         // 仅限当前沙箱的帧率，不影响宿主界面和音频时钟。
         still = !!props.staticMode
         setGlobalVisualizerFrameRate(frameLimit || 'off')
-        setEmbeddedRate(frameLimit, still || props.paused)
+        setEmbeddedRate(frameLimit, still || props.paused, !!props.isPreviewMode)
         setGlowBlurQuantized(!!quantize)
         applied = appliedSampling(sampling, props.mode, exporting)
         props.samplingKey = stageSampling(applied, renderScale)
@@ -287,7 +287,10 @@ function Stage({ port }) {
       } else {
         if (!clock.accepts(data)) return
         // 旧端口只发送字节频段，不为它启动分析器。新端口在写入任一舞台信号前核对帧归属。
-        if (data.spectrum && (data.session !== data.spectrum.session || !foliumHost.accept(data.spectrum))) return
+        if (data.spectrum) {
+          const transitMs = data.sent === undefined ? 0 : Date.now() - data.sent
+          if (data.session !== data.spectrum.session || !foliumHost.accept(data.spectrum, transitMs)) return
+        }
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
           for (const key in data.bands) audioBands[key].set(data.bands[key])

@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 import { foliumBudget } from '../../src/folia/foliumAudio'
 import { createFoliumHost } from '../../src/folia/foliumHost'
+import { createFoliumPacer, foliumRate } from '../../src/folia/foliumPacing'
 import { stageSpectrum } from '../../src/renderer/src/audio/stageSpectrum'
 
 type Frame = (time: number) => void
@@ -144,6 +145,70 @@ it('丢弃乱序和跨会话包，时钟过期、暂停与静态导出只读静�
   expect(ctx.audio.getSpectrum()).toBeNull()
 })
 
+it.each(['live', 'preview'] as const)('%s 端口停顿计入有效期，过期包不重新点亮峰值或阻塞恢复', source => {
+  const { host, mount, spend } = fixture()
+  host.configure({ ...config, preview: source === 'preview' })
+  const { ctx } = mount()
+  const frame = (id: number) => packet(id, 7, source)
+  host.accept(frame(1), 300)
+  spend(50)
+  expect(ctx.audio.getPower()).toBeGreaterThan(0)
+  spend(1)
+  expect(ctx.audio.getSpectrum()).toBeNull()
+  host.accept(frame(2), 500)
+  expect(host.report()).toMatchObject({ source: 'silent', frameId: 2 })
+  expect(ctx.audio.getBands().bass).toBe(0)
+  expect(host.accept(frame(1), 0)).toBe(false)
+  host.accept(frame(3), NaN)
+  expect(ctx.audio.getSpectrum()).toBeNull()
+  host.accept(frame(4), -100)
+  expect(host.report().source).toBe(source)
+  spend(351)
+  expect(ctx.audio.getPower()).toBe(0)
+  host.accept(frame(5))
+  expect(ctx.audio.getPower()).toBeGreaterThan(0)
+})
+
+it('主帧停顿时内置桥只中继最新频段，陈旧、乱序、切歌和关闭都不能漏发旧信号', () => {
+  const { host, element, doc, tick, spend, mount } = fixture()
+  expect(mount().ctx).not.toHaveProperty('onLiziSignal')
+  const view = { readLiziSong: () => ({}), audio: host.audio(() => false), isPaused: () => false }
+  const client = host.mount('one', 'visualizer one:demo', element as unknown as Element, view, {
+    onFrame: vi.fn(), onResize: vi.fn()
+  })
+  const ctx = client.bind({ ...view })
+  const relay = vi.fn(() => ctx.audio.getPower() > 0)
+  expect(ctx).toHaveProperty('onLiziSignal')
+  Reflect.get(ctx, 'onLiziSignal')(relay)
+  tick(10)
+  spend(99)
+  host.accept(packet(1))
+  expect(relay).not.toHaveBeenCalled()
+  spend(1)
+  host.accept(packet(2))
+  spend(80)
+  host.accept(packet(2))
+  host.accept(packet(1))
+  host.accept(packet(3), 400)
+  expect(relay).toHaveBeenCalledTimes(1)
+  host.accept(packet(4))
+  expect(relay.mock.results.map(r => r.value)).toEqual([true, true])
+  expect(host.report()).toMatchObject({ relayed: 2, presented: 0, consumed: 2 })
+  tick(200)
+  host.accept(packet(5))
+  spend(200)
+  doc.hidden = true
+  host.accept(packet(6))
+  doc.hidden = false
+  host.configure({ ...config, session: 8 })
+  host.accept(packet(7, 8))
+  client.close()
+  tick(500)
+  spend(300)
+  host.accept(packet(8, 8))
+  expect(relay).toHaveBeenCalledTimes(2)
+})
+
 it('失效缓冲、非法数值和模组离场不能向下一效果保留音频', () => {
   const { host, mount, doc } = fixture()
   let active = true
@@ -230,6 +295,50 @@ it('同一窗口帧的两次动画库刷新只发布一次，预览限帧不改�
     tick(i * 1000 / 120)
   }
   expect(paint).toHaveBeenCalledTimes(91)
+})
+
+it.each([[60, 24], [75, 60], [120, 24], [144, 30], [144, 60]])(
+  '%i Hz 刷新下维持 %i 帧的节拍，不累计刷新取整误差',
+  (refresh, fps) => {
+    const admit = createFoliumPacer()
+    const actual: number[] = []
+    for (let i = 0; i < refresh * 10; i++) {
+      const time = Math.round(i * 10000 / refresh) / 10
+      if (admit(time, fps)) actual.push(i)
+    }
+    expect(actual).toHaveLength(fps * 10)
+    const gaps = actual.slice(1).map((n, i) => n - actual[i])
+    expect(Math.min(...gaps)).toBe(Math.floor(refresh / fps))
+    expect(Math.max(...gaps)).toBe(Math.ceil(refresh / fps))
+  }
+)
+
+it('首帧可从零开始，失效时钟和重复帧不消耗配额，长卡顿后不追帧', () => {
+  const admit = createFoliumPacer()
+  expect([0, 0, 16, NaN, 33.3, 397, 400, 410, 430, 420].filter(time => admit(time, 30)))
+    .toEqual([0, 33.3, 397, 430])
+  expect(admit(431, 30, true)).toBe(true)
+  expect(admit(431, 30, true)).toBe(false)
+  expect(admit(432, 0)).toBe(true)
+})
+
+it('预览、暂停和低帧率偏好取最小值，恢复和切歌无需等待上一次暂停的限帧', () => {
+  expect([0, 12, 24, 60, 120, NaN, -1, 999].map(n => foliumRate(n, true, false)))
+    .toEqual([30, 12, 24, 30, 30, 30, 30, 30])
+  expect(foliumRate(12, true, true)).toBe(12)
+  expect(foliumRate(undefined, false, false)).toBe(0)
+  const { host, mount, tick } = fixture()
+  const drawn: number[] = []
+  mount().ctx.onFrame(t => { drawn.push(t) })
+  tick(10)
+  host.configure({ ...config, paused: true })
+  for (let n = 0; n < 60; n++) tick(12 + n * 1000 / 60)
+  expect(drawn).toHaveLength(16)
+  host.configure({ ...config, session: 8, paused: true })
+  tick(1000)
+  host.configure({ ...config, session: 8 })
+  tick(1001)
+  expect(drawn.slice(-2)).toEqual([1000, 1001])
 })
 
 it('尺寸按实际变化上报，取消、隐藏、宿主替换和旧容器迟到后隔离', () => {

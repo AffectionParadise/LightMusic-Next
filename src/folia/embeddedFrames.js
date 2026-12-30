@@ -2,10 +2,10 @@
 let rate = 0
 
 import { embeddedSampling } from './sampling'
+import { createFoliumPacer, foliumRate } from './foliumPacing'
 
-function install(initialRate) {
+function install(initialRate, admit) {
   let fps = initialRate
-  let last = 0
   let next = 0
   let scheduled = null
   const callbacks = new Map()
@@ -16,12 +16,11 @@ function install(initialRate) {
   }
   function flush(now) {
     scheduled = null
-    if (!fps || !last || now - last >= 1000 / fps - 0.75) {
-      last = now
-      // 本帧回调可取消同帧其他回调，新增回调即便立即注销也归入下一帧。
-      for (const id of [...callbacks.keys()]) {
-        const callback = callbacks.get(id)
-        if (!callback) continue
+    if (admit(now, fps)) {
+      // 只遍历本帧开始时已有的回调。取消立即生效，新回调从下一帧开始。
+      const through = next
+      for (const [id, callback] of callbacks) {
+        if (id > through) break
         callbacks.delete(id)
         try {
           callback.call(window, now)
@@ -56,9 +55,8 @@ function notify(frame) {
   frame.contentWindow?.postMessage({ foliaRate: rate }, '*')
 }
 
-export function setEmbeddedRate(limit, idle) {
-  const value = Number(limit) || 0
-  const next = idle ? Math.min(value || 15, 15) : value
+export function setEmbeddedRate(limit, idle, preview = false) {
+  const next = foliumRate(Number(limit), preview, idle)
   if (next === rate) return
   rate = next
   document.querySelectorAll('#stage iframe[data-folia-clock]').forEach(notify)
@@ -68,6 +66,7 @@ export function mountEmbedded(frame, html) {
   frame.dataset.foliaClock = ''
   frame.addEventListener('load', () => notify(frame), { once: true })
   // 保留前置的文档类型和字符集，在引擎缓存 requestAnimationFrame 之前安装时钟。
-  const script = '<script>' + embeddedSampling() + '(' + install.toString() + ')(' + rate + ')</script>'
+  const script = '<script>' + embeddedSampling() + '(' + install.toString() + ')(' +
+    rate + ',(' + createFoliumPacer.toString() + ')())</script>'
   frame.srcdoc = html.replace(/<script\b/i, token => script + token)
 }

@@ -10,7 +10,9 @@ import { _electron as electron } from 'playwright'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
-import { observeFolium, observeStardrift } from '../helpers/folium-observer.mjs'
+import {
+  foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift, verifyPaintDelay
+} from '../helpers/folium-observer.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 
 const args = process.argv.slice(2)
@@ -25,7 +27,12 @@ assert.ok(full || files.length === 0 && !load)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-'))
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
-const mode = 'mod:stardrift:stardrift'
+const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
+const stall = args.includes('--stall')
+if (stall) assert.ok(!full && /^lizi-(582|614|674)-/.test(mod), '停绘注入仅允许三个内置舞台的合成回归')
+if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
+const mode = mod ? 'mod:' + mod + ':stage' : 'mod:stardrift:stardrift'
+console.log('stage', mode)
 for (const [i, id] of ids.entries()) {
   const path = join(profile.path, id + (full ? extname(files[i]) : '.wav'))
   if (full) copyFileSync(files[i], path)
@@ -33,7 +40,7 @@ for (const [i, id] of ids.entries()) {
   const { format } = await parseFile(path, { duration: true, skipCovers: true })
   assert.ok(format.duration > 45)
   console.log('input', i, format.sampleRate, format.duration)
-  data[id] = { id, path, duration: format.duration, title: '星潮测试 ' + i, qualityChecked: true }
+  data[id] = { id, path, duration: format.duration, title: '舞台测试 ' + i, qualityChecked: true }
   // 用固定行号覆盖换行，避免把本地歌词内容写入日志。
   writeFileSync(join(profile.path, id + '.lrc'), Array.from({ length: Math.ceil(format.duration / 4) }, (_, n) =>
     '[' + String(Math.floor(n / 15)).padStart(2, '0') + ':' + String(n * 4 % 60).padStart(2, '0') + '.00]Test ' + n
@@ -66,6 +73,8 @@ try {
   const errors = []
   w.on('pageerror', error => errors.push(error.message))
   await w.addInitScript(observeFolium)
+  if (stall) await w.addInitScript(installPaintDelay)
+  if (mod) await w.addInitScript(observeEmbeddedDraws)
   await w.reload()
   await w.locator('main').waitFor()
   if (exclusive) {
@@ -73,8 +82,12 @@ try {
     await app.evaluate(({ ipcMain }) => {
       globalThis.foliumPcm = {}
       ipcMain.on('pcm', (_, token, rate, bytes) => {
-        const entry = globalThis.foliumPcm[token] ??= { rate, blocks: 0, nonzero: 0, invalid: 0 }
+        const entry = globalThis.foliumPcm[token] ??= { rate, blocks: 0, nonzero: 0, invalid: 0, gaps: [] }
         if (rate !== entry.rate || bytes.byteLength !== 4096) return entry.invalid++
+        // 对照主进程实际收包间隔和两块画布的时段，区分音频交付与渲染停顿。
+        const now = Date.now()
+        if (now - entry.last > 100 && entry.gaps.length < 12) entry.gaps.push({ at: entry.last, gap: now - entry.last })
+        entry.last = now
         entry.blocks++
         const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
         if (samples.some(x => Number.isFinite(x) && Math.abs(x) > 1e-7)) entry.nonzero++
@@ -119,10 +132,11 @@ try {
     const previous = (await counters())?.nonzero ?? 0
     const pcm = await until(counters, p => p?.nonzero >= previous + 3)
     assert.equal(pcm.invalid, 0)
-    const { outputOpenings, outputReopens } = JSON.parse(await send({ type: 'streamMetrics' }))
+    const { outputOpenings, outputReopens, outputHandoff } = JSON.parse(await send({ type: 'streamMetrics' }))
     assert.ok(outputOpenings > 0 && outputReopens.every(({ reason }) =>
       !['timeout', 'failure', 'backpressure', 'missing'].includes(reason)))
-    console.log('route', label, JSON.stringify({ ...s, pcm, outputOpenings, outputReopens }))
+    console.log('route', label, JSON.stringify({ ...s, pcm, outputOpenings, outputHandoff, outputReopens }))
+    if (label === 'previous' || label === 'next') assert.equal(outputHandoff?.status, 'ready')
     return { token: s.token, nonzero: pcm.nonzero, outputOpenings }
   }
   const running = async () => {
@@ -133,6 +147,12 @@ try {
     const stage = w.locator(selector + '[data-stage-state=ready]')
     await stage.waitFor()
     const frame = await (await stage.elementHandle()).contentFrame()
+    if (mod) {
+      await frame.locator('#stage[data-mode="' + mode + '"]').waitFor({ state: 'attached' })
+      const scene = await foliumScene(frame, mode)
+      await scene.waitForFunction(() => window.starTrace?.ready)
+      return scene
+    }
     await frame.locator('[data-folium-kind=visualizer] canvas').first().waitFor()
     await frame.evaluate(observeStardrift)
     return frame
@@ -149,7 +169,7 @@ try {
   await verifyRoute('start')
   const single = await report('main')
   console.log('single', JSON.stringify(single))
-  assert.ok(single.presented && single.resized)
+  assert.ok(single.presented && (mod || single.resized))
   const created = await w.evaluate(() => window.foliumTrace.created)
   await w.locator('.folia-launch').click()
   await w.locator('.folia-current button:last-child').click()
@@ -161,11 +181,13 @@ try {
   assert.equal((await report('main')).source, 'live')
   assert.equal(await w.evaluate(() => window.foliumTrace.created), created)
   const win = await app.browserWindow(w)
+  const width = await main.evaluate(() => innerWidth)
   await win.evaluate(window => {
     const [width, height] = window.getContentSize()
     window.setContentSize(width + 60, height + 45)
   })
-  await mainReport(r => r.resized > single.resized)
+  if (mod) await main.waitForFunction(w => innerWidth !== w, width)
+  else await mainReport(r => r.resized > single.resized)
   if (full) {
     // 重开本曲以完整测量解码起点，保留两块已挂载的画布。
     await toggle()
@@ -220,16 +242,19 @@ try {
   assert.ok(stats.main.linked > 10 && stats.studio.linked === 0)
   assert.ok(!stats.main.counts.preview && !stats.studio.counts.live)
   for (const draw of draws) assert.ok(draw.draws > 10)
-  // 连续换行时也只能由当前文档帧绘制一次。
-  assert.ok(draws.every(draw => draw.duplicates === 0))
-  assert.ok(draws[1].fps < 33)
+  if (mod) {
+    assert.ok(draws.every(draw => draw.ticks > 10 && draw.audible > 0 && !draw.lost))
+  } else {
+    // 星潮连续换行时也只能由当前文档帧绘制一次。
+    assert.ok(draws.every(draw => draw.duplicates === 0))
+  }
   if (full && !actionsOnly) {
     assert.equal(stats.ended.length, 1)
     assert.ok(Math.abs(stats.ended[0] - duration) < 0.2 && stats.elapsed > (duration - 0.3) * 1000)
     await until(state, s => !s.playing)
     await toggle()
     await running()
-  } else if (!full) {
+  } else if (!full && !mod) {
     // 只向主舞台的星潮注入错误和持续超支，工作室继续消费自己的频谱。
     await main.evaluate(() => window.starTrace.inject())
     const slow = await mainReport(r => r.reduced === 1)
@@ -249,7 +274,21 @@ try {
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
+  if (stall) await verifyPaintDelay(w, [main, studio], report)
   const beforeSeek = await session()
+  let pair = [main, studio]
+  const observe = async label => {
+    if (!mod) return
+    const result = await Promise.all(pair.map(frame => frame.evaluate(() => {
+      const stats = window.starTrace.finish()
+      window.starTrace.reset()
+      return stats
+    })))
+    console.log('draws', label, JSON.stringify(result))
+    assert.ok(result.every(r => !r.lost))
+    return result
+  }
+  if (mod) await Promise.all(pair.map(frame => frame.evaluate(() => window.starTrace.reset())))
   const targets = [12, 37, 15, 31, 20, 35]
   await w.evaluate(() => {
     window.seekAcks = []
@@ -273,6 +312,10 @@ try {
   assert.deepEqual(acks, targets.map(time => [beforeSeek, time]))
   assert.equal(sought.session, beforeSeek)
   await verifyRoute('seek')
+  if (mod) {
+    await main.waitForFunction(() => Math.abs(window.starTrace.time - 35) < 1.5)
+    await observe('seek')
+  }
   started = performance.now()
   await toggle()
   assert.equal((await mainReport(r => r.paused)).source, 'silent')
@@ -285,18 +328,24 @@ try {
   console.log('paused preview', paused.source, continued.source, continued.consumed - paused.consumed)
   assert.ok(continued.source === 'preview' && continued.consumed > paused.consumed + 2)
   assert.equal((await report('main')).source, 'silent')
+  if (mod) {
+    const [stage, editor] = await observe('pause')
+    assert.equal(stage.playing, false)
+    assert.ok(editor.playing && editor.draws > 10 && editor.audible > 0)
+  }
   started = performance.now()
   await toggle()
   await running()
   actionMs.resume = Math.round(performance.now() - started)
   const resumed = await verifyRoute('resume')
+  await observe('resume')
   for (const type of ['next', 'previous']) {
     const before = await session()
     started = performance.now()
     // 在渲染窗口内单独记录状态到达和首包时间，避免把跨进程轮询延迟算进切歌。
     await w.evaluate(({ type, before }) => {
       const start = performance.now()
-      const mark = {}
+      const mark = { origin: performance.timeOrigin + start }
       const off = window.light.onQueueUpdate(s => {
         if (s.session === before) return
         const elapsed = Math.round(performance.now() - start)
@@ -321,6 +370,24 @@ try {
     const route = await verifyRoute(type)
     const handoff = await w.evaluate(() => window.finishHandoff())
     console.log('handoff', type, JSON.stringify(handoff))
+    if (mod) {
+      // 不同舞台可原地更新或重新挂载。以新歌曲的初始化、绘制和非零频段为准。
+      const old = pair
+      pair = await Promise.all([attach('main > iframe.folia'), attach('.fx-screen iframe.folia')])
+      await Promise.all(pair.map(frame => frame.waitForFunction(index => window.starTrace.resumed(index), type === 'next' ? 1 : 0)))
+      const active = await observe(type)
+      console.log('scene', type, JSON.stringify(active.map((r, i) => ({
+        reused: pair[i] === old[i], firstMs: Math.round(r.firstSongDraw - handoff.origin)
+      }))))
+      if (/^lizi-(582|614|674)-/.test(mod)) {
+        assert.ok(pair.every((frame, i) => frame === old[i]))
+        for (const draw of active) {
+          const init = draw.changes.find(change => change.changed)
+          assert.ok(init && init.position !== null && init.position < 2000,
+            '新歌第一次初始化仍在使用旧时间轴 ' + JSON.stringify(init))
+        }
+      }
+    }
     assert.ok(Number.isFinite(handoff.started) && Number.isFinite(handoff.spectrum))
     if (exclusive) {
       assert.ok(Number.isFinite(handoff.device))
@@ -394,6 +461,14 @@ try {
     console.log('PASS Folium silent during export, same session resumed after cancellation')
   }
   assert.deepEqual(errors, [])
+  if (mod) {
+    assert.ok(stats.main.clocks > 10 && stats.main.missing === 0, '主舞台遗漏已编号的播放时钟')
+    assert.ok(draws.every(r => r.maxPacketGap < 350), '频谱更新间隔超过有效期')
+    if (/^lizi-(582|614)-/.test(mod)) assert.ok(draws.every(r => r.keywords < r.ticks / 4))
+    if (mod === 'lizi-674-neon-alley') assert.ok(draws.every(r => !r.spectra))
+    if (mod === 'lizi-581-spatial-glass') assert.ok(draws.every(r => r.spectra > 0))
+  }
+  assert.ok(draws[1].fps < 33, '预览画布超出 30 帧预算 ' + draws[1].fps)
   console.log('PASS Folium compatibility, independent preview, resize, playback, seek, pause, switch, teardown')
 } finally {
   await stopLoad(workers)

@@ -35,7 +35,7 @@ it('abandons lost contexts and bounds the number of polls for an unresponsive dr
 it('limits only mounted frames, follows pause and resume, and respects rAF cancellation', async () => {
   const { mountEmbedded, setEmbeddedRate } = await vi.importActual<{
     mountEmbedded(frame: HTMLIFrameElement, html: string): void
-    setEmbeddedRate(limit: number, idle: boolean): void
+    setEmbeddedRate(limit: number, idle: boolean, preview?: boolean): void
   }>('../../src/folia/embeddedFrames.js')
   const parent = {}
   let receive: (event: { source: object; data: unknown }) => void
@@ -90,6 +90,18 @@ it('limits only mounted frames, follows pause and resume, and respects rAF cance
   setEmbeddedRate(0, false)
   tick(120)
   expect(times).toEqual([10, 52, 119, 120])
+  // 直接执行写入 srcdoc 的脚本，确保预览上限既能传给已挂载的文档，也能覆盖不限帧。
+  for (const [limit, paused, preview, expected] of [
+    [60, false, true, 30], [0, false, true, 30], [60, true, true, 15],
+    [24, false, true, 24], [60, false, false, 60]
+  ] as const) {
+    setEmbeddedRate(limit, paused, preview)
+    const before = times.length
+    const start = times.at(-1)! + 500
+    for (let i = 0; i < 60; i++) tick(start + i * 1000 / 60)
+    expect(times.length - before).toBe(expected)
+  }
+  setEmbeddedRate(0, false)
   window.cancelAnimationFrame(loop!)
   expect(queue.size).toBe(0)
 })

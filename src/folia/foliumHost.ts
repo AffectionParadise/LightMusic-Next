@@ -1,5 +1,6 @@
 import type { SpectrumFrame } from '../shared/spectrumFrame'
 import { foliumAudio, foliumBudget } from './foliumAudio'
+import { createFoliumPacer, foliumRate } from './foliumPacing'
 
 type Size = Readonly<{ width: number; height: number }>
 type Dispose = () => void
@@ -32,10 +33,11 @@ export function createFoliumHost(
   let frameRevision = -1
   let timestamp = -Infinity
   let lastWindowFrame = -Infinity
-  let due = -Infinity
+  const admit = createFoliumPacer()
+  let rate = 0
   let coalesced = 0
   let lastId = -1
-  let received = -Infinity
+  let sampled = -Infinity
   let consumed = 0
   let lastRead = -1
   let closed = false
@@ -44,15 +46,18 @@ export function createFoliumHost(
   let resized = 0
   let discarded = 0
   const mounts = new Set<Dispose>()
+  const signals = new Map<Dispose, Frame>()
+  let lastFrameAt = -Infinity
+  let lastSignalAt = -Infinity
+  let relayed = 0
   const budgets = new Map<string, { users: number; cost: ReturnType<typeof foliumBudget> }>()
   const visible = () => !closed && !!state && !owner().hidden && !owner().defaultView?.closed
   const still = () => !!state?.staticMode || !!state?.exporting
   const paused = () => !visible() || still() || !!state?.paused
   const read = () => {
     if (paused() || !snapshot || snapshot.session !== state?.session) return
-    // 预览只读独立合成帧。真实播放丢失时钟时停止使用旧的峰值。
-    if (state.preview ? snapshot.source !== 'preview' :
-      snapshot.source !== 'live' || now() - received > 350) return
+    // 合成预览和实播都不能在窗口长时间停顿后沿用旧峰值。
+    if (snapshot.source !== (state.preview ? 'preview' : 'live') || now() - sampled > 350) return
     return snapshot
   }
   // 只统计模组实际读取的有效帧。诊断探针、同帧多次读取和静音均不增加计数。
@@ -74,24 +79,34 @@ export function createFoliumHost(
     if (state?.session !== next.session || state.mode !== next.mode || state.paused !== next.paused ||
         state.staticMode !== next.staticMode || state.exporting !== next.exporting || state.preview !== next.preview)
       revision++
-    if (state?.frameLimit !== next.frameLimit || state?.preview !== next.preview || state?.mode !== next.mode)
-      due = -Infinity
+    rate = foliumRate(next.frameLimit, next.preview, next.paused && !next.staticMode && !next.exporting)
     state = next
     if (still() || next.paused) snapshot = undefined
   }
-  function accept(frame: SpectrumFrame) {
+  function accept(frame: SpectrumFrame, transitMs = 0) {
     if (closed || !state || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
         frame.frameId < 0 || frame.frameId < lastId) {
       discarded++
       return false
     }
+    const distinct = lastId !== frame.frameId
     lastId = frame.frameId
     snapshot = undefined
     if (!paused() && !frame.paused && frame.playing && frame.source === (state.preview ? 'preview' : 'live') &&
         frame.bins instanceof Uint8Array && frame.bins.length > 0 && frame.bins.length <= 16384 &&
         frame.fftSize === frame.bins.length * 2 && frame.bands) {
       snapshot = frame
-      received = now()
+      // 两个文档的单调时钟起点不同。入队耗时只扣一次，之后用本地单调时钟判定有效期。
+      const at = now()
+      sampled = Number.isFinite(transitMs) ? at - Math.max(0, transitMs) : -Infinity
+      // 合成线程未安排绘制时，端口仍可能收到新频谱。只传递最新电平，不构造动画帧或补发节拍。
+      if (signals.size && distinct && frameRevision === revision && at - lastFrameAt >= 100 &&
+          at - lastSignalAt >= 80 && at - sampled <= 350) {
+        lastSignalAt = at
+        for (const relay of signals.values()) {
+          try { relay(at) } catch { skipped++ }
+        }
+      }
     }
     return true
   }
@@ -104,14 +119,10 @@ export function createFoliumHost(
       return false
     }
     lastWindowFrame = current
-    const fps = state?.preview ? Math.min(30, state.frameLimit || 30) : state?.frameLimit || 0
-    if (fps > 0) {
-      if (current < due - 0.5 && frameRevision === revision) return false
-      const step = 1000 / fps
-      due = (current >= due && current - due < step ? due : current) + step
-    }
+    if (!admit(current, rate, frameRevision !== revision)) return false
     // 中途切歌或换场景时，同一批剩余回调不能读到新会话。下一次宿主帧重新核验。
     timestamp = time
+    lastFrameAt = now()
     frameRevision = revision
     return true
   }
@@ -181,6 +192,7 @@ export function createFoliumHost(
       if (ended) return
       ended = true
       mounts.delete(close)
+      signals.delete(close)
       frames.forEach(off => off())
       sizes.forEach(off => off())
       if (!--budget.users) budgets.delete(id)
@@ -190,6 +202,16 @@ export function createFoliumHost(
     return {
       bind<T extends object>(context: T) {
         if (view.audio) Object.assign(context, { audio })
+        // 只给已核对过消息协议的内置桥接器使用。以挂载实例拥有订阅，避免旧页面收到新歌。
+        if ('readLiziSong' in view) Object.assign(context, {
+          onLiziSignal(callback: (at: number) => boolean) {
+            if (ended || closed) return
+            signals.set(close, at => {
+              if (isPaused() || frameRevision !== revision) return
+              if (callback(at)) relayed++
+            })
+          }
+        })
         if (view.isPaused) Object.assign(context, { isPaused })
         if ('staticMode' in view)
           Object.defineProperty(context, 'staticMode', { enumerable: true, get: () => !active() || still() || !!view.staticMode })
@@ -205,7 +227,7 @@ export function createFoliumHost(
       const live = read()
       return {
         session: state?.session, frameId: lastId, source: live?.source ?? 'silent', consumed,
-        power: live?.power ?? 0, paused: paused(), staticMode: still(), presented, skipped, resized, discarded, coalesced,
+        power: live?.power ?? 0, paused: paused(), staticMode: still(), presented, skipped, resized, discarded, coalesced, relayed,
         reduced: [...budgets.values()].filter(b => b.cost.reduced).length
       }
     },

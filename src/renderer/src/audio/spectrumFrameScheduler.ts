@@ -280,19 +280,23 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
     return frame
   }
 
+  // 播放时钟只在合成预览已错过两个周期时唤醒它。绝不把实播的频段、位置或帧号交给预览。
+  function deliverPreviews(now: number, delayed = false) {
+    if (previews.size && !host.hidden?.()) {
+      for (const preview of previews.values()) {
+        if (now < preview.due + (delayed ? 80 : -0.25)) continue
+        preview.due = (now - preview.due < 40 ? preview.due : now) + 40
+        try { preview.emit(now) } catch { deliveryErrors++ }
+      }
+    }
+  }
+
   function tick(now: number) {
     raf = 0
     if (listeners && (!due || now >= due - 0.25)) {
       if (!sampleAt(now, true)) due = now + 250
     }
-    // 沿用播放时钟的 40 毫秒间隔。只驱动合成包，不唤醒按需取样的背景或真实播放分析器。
-    if (previews.size && !host.hidden?.()) {
-      for (const preview of previews.values()) {
-        if (now < preview.due - 0.25) continue
-        preview.due = (now - preview.due < 40 ? preview.due : now) + 40
-        try { preview.emit(now) } catch { deliveryErrors++ }
-      }
-    }
+    deliverPreviews(now)
     schedule()
   }
 
@@ -348,6 +352,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
       if (listener.session !== packet.session) continue
       try { listener.emit(now, packet) } catch { deliveryErrors++ }
     }
+    deliverPreviews(now, true)
   }
 
   // 实际舞台沿用播放时钟，工作室独立订阅合成帧。两者都不持有音频图。

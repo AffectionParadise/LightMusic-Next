@@ -200,6 +200,32 @@ it('独立工作室没有播放时钟仍按 25 Hz 推进，隐藏、关闭和过
   scheduler.close()
 })
 
+it('窗口停绘时用现有播放时钟唤醒逾期的预览，不混入实播内容或补画积压帧', () => {
+  const { host, flush } = fakeHost()
+  const open = vi.fn()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const studio = scheduler.attachStage()
+  const emit = vi.fn()
+  studio.followPreview(0, emit)
+  const publish = (now: number) => scheduler.publishClock({
+    session: 7, time: 32, duration: 60, peak: 1, sampleRate: 48000, bins: [255, 255, 255, 255]
+  }, now)
+  for (let t = 40; t <= 520; t += 40) publish(t)
+  expect(emit.mock.calls).toEqual([[120], [240], [360], [480]])
+  expect(open).not.toHaveBeenCalled()
+  expect(host.requestFrame).toHaveBeenCalledOnce()
+  flush(520)
+  flush(521)
+  expect(emit.mock.calls.slice(4)).toEqual([[520]])
+  host.hidden = () => true
+  publish(800)
+  host.hidden = () => false
+  studio.close()
+  publish(1000)
+  expect(emit).toHaveBeenCalledTimes(5)
+  scheduler.close()
+})
+
 it('中频与人声都覆盖 1,100 Hz，过 1,200 Hz 只保留人声', () => {
   const bins = new Uint8Array(1024)
   const bands = { bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }
