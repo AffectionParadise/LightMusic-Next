@@ -1,12 +1,25 @@
 import { ESLint } from 'eslint'
 import { expect, it } from 'vitest'
 
+// 同一套探针共用项目配置。单独验证冷加载和目录匹配，保留每项原有的超时与规则断言。
+const eslint = new ESLint()
+const controlProbe = 'src/renderer/src/features/ControlProbe.tsx'
+const foliaProbe = 'src/folia/Probe.jsx'
+const mainProbe = 'src/main/probe.ts'
+
+it('按实际源码目录加载主题控件与原生对话框规则', async () => {
+  const [renderer, folia, main] = await Promise.all(
+    [controlProbe, foliaProbe, mainProbe].map(path => eslint.calculateConfigForFile(path))
+  )
+  expect(renderer.rules['lightmusic/themed-controls']).toEqual([2])
+  expect(folia.rules['lightmusic/themed-controls']).toEqual([2])
+  expect(main.rules['lightmusic/themed-controls']).toBeUndefined()
+  expect(main.rules['no-restricted-syntax'][0]).toBe(2)
+})
+
 it('keeps browser-only widgets out of renderer features while allowing themed controls', async () => {
-  const eslint = new ESLint()
   const lint = async (children: string) => {
-    const [result] = await eslint.lintText('<>' + children + '</>', {
-      filePath: 'src/renderer/src/features/ControlProbe.tsx'
-    })
+    const [result] = await eslint.lintText('<>' + children + '</>', { filePath: controlProbe })
     return result.messages.map((message) => message.ruleId)
   }
   expect(
@@ -53,7 +66,6 @@ it('keeps browser-only widgets out of renderer features while allowing themed co
 })
 
 it('distinguishes browser dialogs and DOM titles from application data and OS file pickers', async () => {
-  const eslint = new ESLint()
   const [ui] = await eslint.lintText(`
     const help = { title: 'native' }
     export const item = <button {...help} />
@@ -62,17 +74,16 @@ it('distinguishes browser dialogs and DOM titles from application data and OS fi
     win.document.title = track.title
     const button = document.createElement("button")
     button.title = "native"
-  `, { filePath: 'src/renderer/src/features/ControlProbe.tsx' })
+  `, { filePath: controlProbe })
   expect(ui.messages.map(m => m.line)).toEqual([3, 8])
   const [main] = await eslint.lintText('dialog.showOpenDialog({})\ndialog.showMessageBox({})', {
-    filePath: 'src/main/probe.ts'
+    filePath: mainProbe
   })
   expect(main.messages.map(m => m.line)).toEqual([2])
 })
 
 it('checks the local binding of a reused slider fill in renderer and Folia controls', async () => {
-  const eslint = new ESLint()
-  for (const filePath of ['src/renderer/src/ui/Probe.tsx', 'src/folia/Probe.jsx']) {
+  for (const filePath of ['src/renderer/src/ui/Probe.tsx', foliaProbe]) {
     const [result] = await eslint.lintText(
       `
       const style = rangeStyle(0.5)

@@ -84,18 +84,22 @@ function run(label, cwd, args, onLine, env = {}) {
 
 async function suite(args, i) {
   const label = '全量' + (i + 1)
-  const pcm = [], downloads = [], vp9 = []
+  const pcm = [], downloads = [], vp9 = [], controls = []
   const interval = await run(label, roots[i], args, line => {
     if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
     const time = line.match(/ (\d+)ms$/)?.[1]
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
+    if (line.replaceAll('\\', '/').includes('tests/unit/themed-controls.test.ts > ')) {
+      const phase = line.includes('按实际源码目录加载') ? '项目配置' : '控件规则'
+      controls.push({ phase, ...sample })
+    }
     if (line.includes('verifies VP9, the output extension, exact audio length and cancellation ')) vp9.push(sample)
     if (line.includes('checks real PCM boundaries and the last seek at 480 s ')) pcm.push(sample)
     if (line.includes('recovers a missing ') && line.includes(' download only when enabled '))
       downloads.push(sample)
   })
-  return { label, ...interval, pcm, downloads, vp9 }
+  return { label, ...interval, pcm, downloads, vp9, controls }
 }
 
 async function desktop() {
@@ -117,7 +121,8 @@ const [a, b] = await Promise.all([...suites.map(suite), desktop()])
 clearInterval(monitor)
 sample()
 console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
-for (const { label, pcm, downloads, vp9 } of [a, b]) {
+for (const { label, pcm, downloads, vp9, controls } of [a, b]) {
+  console.log(label, '主题控件', controls)
   // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
   const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
     && windows.some(w => w.start <= at && at <= w.end)

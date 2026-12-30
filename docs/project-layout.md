@@ -101,6 +101,15 @@
 
 第十一轮报告记录了 26 个初始大文件的逐项结论和受控双副本回归。拆分后 `Library.tsx` 低于 500 行，仍保留原页面入口和公开数据格式。
 
+### 第十二轮拆分入口
+
+| 用户操作 | 从哪里开始 | 状态和副作用 |
+| --- | --- | --- |
+| 歌词跳转与手动阅读 | [歌词页面](../src/renderer/src/features/lyrics/lyrics.tsx) · [时间与速度](../src/renderer/src/features/lyrics/lyricsModel.ts) | [滚动与重排](../src/renderer/src/features/lyrics/useLyricScroll.ts)管理跳转监听、滚动补偿和尺寸测量 |
+| 筛选目录与收藏资源 | [发现页面](../src/renderer/src/features/catalogue/Discover.tsx) · [发现模型](../src/renderer/src/features/catalogue/discoverModel.ts) | [卡片](../src/renderer/src/features/catalogue/DiscoverTiles.tsx)和 [QQ 资料](../src/renderer/src/features/catalogue/QqPanel.tsx)分别消费标签和资料行 |
+| 下载任务多选和键盘定位 | [下载页面](../src/renderer/src/features/library/DownloadList.tsx) · [可见行与分组](../src/renderer/src/features/library/downloadListModel.ts) | [选择与焦点](../src/renderer/src/features/library/useDownloadSelection.ts)依据[交互规则](../src/renderer/src/features/library/downloadListInteractionModel.ts)复核虚拟行 |
+| 检测音源与切换版本 | [选择器](../src/main/playback/renditionPicker.ts) · [切换编排](../src/main/playback/renditions.ts) | [媒体回调契约](../src/main/playback/mediaCallbacks.ts)连接媒体请求与[回写判断](../src/main/playback/renditionProtocol.ts)，[预备轨](../src/main/playback/preparedRendition.ts)单独保存待接管结果 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

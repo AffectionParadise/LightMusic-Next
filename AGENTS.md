@@ -115,6 +115,15 @@
 - **曲库入口。** [libraryViewModel](src/renderer/src/features/library/libraryViewModel.ts)维护内容类名、列布局和记忆导航的归一化，[Library](src/renderer/src/features/library/Library.tsx)只编排目录、历史、下载和账号面板。切换入口时使用同一导航键，不能在 JSX 分支重复读写持久状态。
 - **受控并发验收。** 双副本全量回归可以为每套 Vitest 设置 `--maxWorkers=2` 以避免宿主机长期饱和，但必须保留两套全量和桌面回归的实际重叠、原有截止时间和阶段计时。先记录默认并发的失败与负载，再用受控并发复测，不得通过延长超时、跳过断言或模拟结果消除问题。报告要分别列出两份代码版本、文件数、测试数、桌面场景、重叠用例和系统采样。
 
+### 第十二轮大文件拆分边界
+
+- **歌词滚动。** [阅读器](src/renderer/src/features/lyrics/lyrics.tsx)持有阅读和菜单状态。[滚动与重排](src/renderer/src/features/lyrics/useLyricScroll.ts)按实际挂载节点、会话和解码器清理动画、跳转监听与测量。手动阅读、换源、同句跳转和字体迟到都要回归。行内补偿在动画结束与清理回调之间仍须保持末帧。菜单、行时间和实际跳转共用[同一秒偏移](src/renderer/src/features/lyrics/lyricsModel.ts)。
+- **当前录音。** `current` 是队列项的键，通过[共享模型](src/shared/model.ts)的 `active` 取得曲目。标题栏和歌词面板都要复测队列键与曲目 ID 不同的情况。用 `node tests/e2e/appearance.mjs --lyrics` 检查混合时间轴、全文阅读和焦点归还。
+- **目录发现。** [发现模型](src/renderer/src/features/catalogue/discoverModel.ts)一次筛选标签或资料行，空状态、末页与资料面板共用结果。[卡片](src/renderer/src/features/catalogue/DiscoverTiles.tsx)按资源键读取收藏状态，菜单和按钮共用操作。分页和补页继续由目录会话维护。
+- **下载选择。** [下载选区](src/renderer/src/features/library/useDownloadSelection.ts)持有锚点、待聚焦任务与键盘操作。滚动前和虚拟行挂载后用[可见行判断](src/renderer/src/features/library/downloadListInteractionModel.ts)复核索引、任务标识和折叠状态。除显式整组或全选外，区间不能把折叠标题当作任务。
+- **换源与预览。** [选择器](src/main/playback/renditionPicker.ts)统一检测和确认的菜单身份。媒体注册和换源共用[回调契约](src/main/playback/mediaCallbacks.ts)，禁止用注册函数参数序号推导业务类型。预览只回报探测结果。[回写](src/main/playback/renditionProtocol.ts)须验证会话、当前解码器及录音，即使原地换源后曲目和会话号均未改变。复测旧解码器迟到、关闭中回包和预备轨接管。
+- **并行修改的验证。** 同一文件包含多份任务时，核对依赖变更和每个差异片段。独立副本记录基线提交和实际源码摘要，另列工作区盘点。原有回归通过不能替代对合并版本的复查。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。
