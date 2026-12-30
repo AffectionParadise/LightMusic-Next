@@ -1,11 +1,8 @@
-import { withAccountReads } from '../../services/integrations/accountReads'
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
 import {
   accountSources,
   websiteOnlySources,
   upgradedWebsiteSources,
-  accountItemLimit,
   KugouMemberError,
   type AccountSource,
   type SourceAccount,
@@ -14,19 +11,12 @@ import {
 } from '../../shared/sourceAccounts'
 import type { LoginChallenge, ProviderAccount, Self } from '../../services/integrations/sourceAccount'
 import { AccountCheckDenied, publishListener } from '../../services/integrations/sourceAccount'
-import { accountSong, nativeId } from './accountRows'
-import { accountTargets } from './accountTargets'
+import { readAccountDirectory } from './accountDirectory'
+import { accountTrackAction, type AccountTrackOptions } from './accountTrackActions'
+import { accountMutation } from './accountMutations'
 import { accountSchema, accountFailure, renewalError } from './accountRequest'
 import { accountLikes, type AccountLikesState } from './accountLikes'
-import {
-  readAccountFeed, publicRecording, favoriteVideoKey,
-  type AccountFeedState, type AccountFeedOptions
-} from './accountFeed'
-import { continueQueue, queueRows, type QueueWriter } from './accountQueue'
-import { canQueueDirectorySong } from '../playback/directoryPlay'
-import { canComment } from '../../shared/comments'
-import { canRequestDownload } from '../../shared/download'
-import type { PersonalAction } from '../../shared/sourceAccounts'
+import { readAccountFeed, type AccountFeedState, type AccountFeedOptions } from './accountFeed'
 import type { Local } from '../../shared/model'
 import { avatarPicture, picture } from '../../shared/picture'
 import type { LoginMode, PlatformWindow } from './platformWindow'
@@ -51,18 +41,16 @@ type Entry = AccountFeedState & AccountLikesState & {
   poll?: LoginChallenge['check']
   refresh?: LoginChallenge['refresh']
 }
-type Options = AccountFeedOptions & {
-  dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
-  register?: (songs: Local[]) => void
+type Options = AccountFeedOptions & AccountTrackOptions & {
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: (reason?: 'verify') => void, mode?: LoginMode) => PlatformWindow
   vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
   local: (source: AccountSource) => Local[]
-  accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
 }
 
 export class SourceAccounts {
+  private disposed = false
   private qrRetry = new Map<AccountSource, number>()
   private sessions = new Map<AccountSource, Entry>()
   private sites = new Map<AccountSource, PlatformWindow>()
@@ -71,7 +59,7 @@ export class SourceAccounts {
   constructor(private readonly options: Options) {}
   restore() {
     const { vault, installed, provider, open } = this.options
-    if (!vault) return
+    if (this.disposed || !vault) return
     for (const source of accountSources) {
       if (!installed(source) || !provider(source) || this.sessions.has(source) || !vault.has(source)) continue
       let window: PlatformWindow
@@ -182,57 +170,15 @@ export class SourceAccounts {
     }
   }
   dispose() {
+    if (this.disposed) return
+    this.disposed = true
     for (const source of this.sessions.keys()) this.close(source, 'shutdown')
-    for (const win of this.sites.values()) win.dispose()
+    const sites = [...this.sites.values()]
     this.sites.clear()
+    for (const win of sites) win.dispose()
   }
-  // 私有列表不进公共实体缓存。读取限量快照，不分发行句柄、不移动账号页面或替换当前选择。
-  async readDirectory(key: string, signal: AbortSignal) {
-    if (!z.uuid().safeParse(key).success) return
-    for (const [source, entry] of this.sessions) {
-      const item = entry.items.get(key)
-      if (!item || !('playlist' in item) || !item.playlist || !item.origin) continue
-      const api = this.options.provider(source)
-      const user = entry.user
-      if (!api || !user || !this.options.installed(source)) return
-      const session = entry.window.client
-      const lifetime = AbortSignal.any([session.signal, signal])
-      const client: typeof session = {
-        // 酷狗等来源用 client.signal 标识已验证会话。仅取消本次读取的请求，不改变会话身份。
-        ...session,
-        fetch: (url, init) => session.fetch(url, {
-          ...init, signal: init.signal ? AbortSignal.any([lifetime, init.signal]) : lifetime
-        })
-      }
-      const validate = () => {
-        signal.throwIfAborted()
-        if (session.signal.aborted || this.sessions.get(source) !== entry || entry.user?.id !== user.id ||
-            entry.items.get(key) !== item || !this.options.installed(source)) throw Error('changed')
-      }
-      validate()
-      const owner = await api.self(client)
-      validate()
-      if (owner?.id !== user.id) throw Error('expired')
-      const parent = { feed: item.origin.feed, directory: item.directory }
-      const songs: Local[] = []
-      const pages = new Set<string>()
-      let missing = 0
-      for (let page = 1; page <= 500; page++) {
-        const result = await withAccountReads(source, () => api.feed(client, user, 'playlist', page, item.playlist, parent), client)
-        validate()
-        if (result.items.length > 500) throw Error('Directory limit')
-        const part = result.items.flatMap(row => 'song' in row && row.song.source === source ? [row.song] : [])
-        const signature = JSON.stringify(part.map(track => track.id))
-        if (part.length && pages.has(signature) && result.more) throw Error('Repeated directory page')
-        pages.add(signature)
-        songs.push(...part)
-        missing += (result.missing ?? 0) + result.items.length - part.length
-        if (songs.length > accountItemLimit) throw Error('Directory limit')
-        if (!result.more) return { songs, missing, source, name: item.title }
-        if (!part.length && !result.missing) throw Error('Empty directory page')
-      }
-      throw Error('Directory limit')
-    }
+  readDirectory(key: string, signal: AbortSignal) {
+    return readAccountDirectory(key, signal, this.sessions, this.options)
   }
   private checkClosedWindow(source: AccountSource, entry: Entry) {
     if (entry.user || this.sessions.get(source) !== entry) return
@@ -247,6 +193,7 @@ export class SourceAccounts {
   private async run(
     q: Exclude<AccountRequest, { op: 'status' }>
   ): Promise<Omit<AccountResult, 'accounts'>> {
+    if (this.disposed) throw Error('changed')
     const { source } = q
     const api = this.options.provider(source)
     if (!this.options.installed(source)) throw Error('unsupported')
@@ -259,6 +206,8 @@ export class SourceAccounts {
         return {}
       }
       const win = this.options.open(source, () => {
+        // 同一来源重新打开后，旧窗口的关闭通知不能释放新分区。
+        if (this.sites.get(source) !== win) return
         this.sites.delete(source)
         win.dispose()
       }, 'website')
@@ -324,7 +273,7 @@ export class SourceAccounts {
     if (entry.working || (entry.restoring && q.op !== 'check')) throw Error('busy')
     const { client } = entry.window
     const validate = () => {
-      if (this.sessions.get(source) !== entry || client.signal.aborted) throw Error('changed')
+      if (this.disposed || this.sessions.get(source) !== entry || client.signal.aborted) throw Error('changed')
     }
     entry.working = true
     const progress = { submitted: false, completed: 0 }
@@ -408,156 +357,13 @@ export class SourceAccounts {
         this.close(source)
         return ended ? {} : { error: 'uncertain' }
       }
-      if (q.op === 'musicPreferences') {
-        if (source !== 'QQ' || !api.musicPreferences) throw Error('unsupported')
-        const preferences = await api.musicPreferences(client, q.changes, () => {
-          validate()
-          progress.submitted = true
-        })
-        validate()
-        return { preferences }
-      }
-      if (q.op === 'createPlaylist') {
-        if (source !== 'QQ' || !api.createPlaylist || !api.canEditPlaylists?.(user)) throw Error('unsupported')
-        await api.createPlaylist(client, user, q.name, () => {
-          validate()
-          progress.submitted = true
-        })
-        validate()
-        return {}
-      }
-      let replacement: Local | undefined
-      if (q.op === 'dislike' && api.fmFeedback) {
-        const item = accountSong(entry, source, q.key)
-        if (item.feedback !== 'fm' || item.origin?.feed !== 'fm' || !api.fmFeedback.accepts(item.song))
-          throw Error('changed')
-        entry.items.delete(q.key)
-        progress.submitted = true
-        replacement = await api.fmFeedback.submit(client, user, item.song)
-        validate()
-        if (!replacement) return {}
-        if (replacement.source !== source || replacement.path || replacement.video || !replacement.remote)
-          throw Error('invalid')
-      }
-      if (q.op === 'feed' || replacement) {
-        const page = q.op === 'feed' ? q : { source, revision: q.revision, op: 'feed', feed: 'fm', page: 1 } as const
-        return await readAccountFeed(page, { api, client, user, entry, options: this.options, validate, replacement })
-      }
-      if (q.op === 'link') {
-        const item = entry.items.get(q.key)
-        if (!item || ('song' in item && item.song.source !== source)) throw Error('changed')
-        if (q.target === 'comments') {
-          const t = 'song' in item && this.options.describe?.(item.song)
-          if (!t || !canComment(t)) throw Error('unsupported')
-          const { id, title, artist, album, duration, format, resourceId, commentId, programId, video } = t
-          return {
-            discussion: {
-              id,
-              source,
-              title,
-              artist,
-              album,
-              duration,
-              format,
-              resourceId,
-              commentId,
-              programId,
-              video
-            }
-          }
-        }
-        const links = accountTargets(source, item)
-        const destination = q.artistIndex === undefined ? links[q.target] : links.artists?.[q.artistIndex]?.destination
-        if (!destination) throw Error('unsupported')
-        return { destination }
-      }
-      if (q.op === 'tracks') {
-        // 分派前解析整个批次，不得因键过期而静默截断。
-        const songs = q.keys.map((key) => {
-          const item = accountSong(entry, source, key)
-          if (q.action === 'prepare' && !publicRecording(item.song, source)) throw Error('unsupported')
-          if ((q.action === 'play' || q.action === 'insert' || q.action === 'append') &&
-              item.origin?.feed === 'playlist' && !canQueueDirectorySong(item.song, source)) throw Error('unavailable')
-          if (q.action === 'favoriteVideo' && !favoriteVideoKey(item.song)) throw Error('unsupported')
-          if (q.action === 'download' && !canRequestDownload(this.options.describe?.(item.song)))
-            throw Error('unsupported')
-          return item.song
-        })
-        if (q.action === 'prepare') {
-          if (!this.options.register) throw Error('unsupported')
-          this.options.register(songs)
-          return {}
-        }
-        if (!this.options.dispatch) throw Error('unsupported')
-        const feedback = await this.options.dispatch(songs, q.action)
-        validate()
-        return { feedback }
-      }
-      if (q.op === 'dislike') {
-        const item = accountSong(entry, source, q.key)
-        if (!api.dislike || !item.feedback)
-          throw Error('changed')
-        entry.items.delete(q.key)
-        progress.submitted = true
-        await api.dislike(client, item.feedback, nativeId(item.song))
-        validate()
-        return {}
-      }
-      if (q.op === 'member') {
-        const list = entry.items.get(q.list)
-        const track = accountSong(entry, source, q.key)
-        if (
-          !api.member ||
-          (api.canEditPlaylists && !api.canEditPlaylists(user)) ||
-          !list ||
-          !('playlist' in list) ||
-          !list.editable ||
-          !list.playlist ||
-          track.song.video ||
-          track.song.remote?.programId
-        )
-          throw Error('changed')
-        progress.submitted = true
-        await api.member(client, user, list.playlist, nativeId(track.song), q.value)
-        validate()
-        return {}
-      }
-      if (q.op === 'subscribe') {
-        const item = entry.items.get(q.key)
-        if (!api.subscribe || !item || item.subscription !== !q.value) throw Error('changed')
-        if ('song' in item && (!item.song.video || item.song.source !== source ||
-          item.target?.kind !== 'videos' || item.target.id !== nativeId(item.song))) throw Error('changed')
-        const target = 'song' in item ? item.target : item.playlist ?? item.target
-        if (!target) throw Error('changed')
-        progress.submitted = true
-        await api.subscribe(client, user, target, q.value)
-        validate()
-        item.subscription = q.value
-        return {}
-      }
-      if (q.op === 'comment') {
-        if (!api.comment) throw Error('unsupported')
-        progress.submitted = true
-        await api.comment(client, user, q)
-        validate()
-        return {}
-      }
-      if (q.op === 'play') {
-        const { items, index } = queueRows(entry.items, source, q.key, q.keys)
-        entry.queue = undefined
-        const playlist = items[index].origin.feed === 'playlist'
-        const playable = playlist ? items.filter(row => canQueueDirectorySong(row.song, source)) : items
-        const selected = playable.indexOf(items[index])
-        if (selected < 0) throw Error('unavailable')
-        const write = await this.options.accept(playable.map(row => row.song), true, selected)
-        validate()
-        // 即使整页受限也保留原分页和签名，仅合格条目进入队列写入器。
-        if (write && q.keys) entry.queue = continueQueue(items, more => {
-          const next = playlist ? more.filter(t => canQueueDirectorySong(t, source)) : more
-          return !next.length || write(next)
-        })
-        return { continuation: entry.queue?.ticket }
-      }
+      if (q.op === 'feed')
+        return await readAccountFeed(q, { api, client, user, entry, options: this.options, validate })
+      if (q.op === 'link' || q.op === 'tracks' || q.op === 'play')
+        return await accountTrackAction(q, entry, this.options, validate)
+      if (q.op === 'musicPreferences' || q.op === 'createPlaylist' || q.op === 'dislike' ||
+          q.op === 'member' || q.op === 'subscribe' || q.op === 'comment')
+        return await accountMutation(q, { api, client, user, entry, options: this.options, validate, progress })
       // 等待已验证的私有操作完成，避免 finally 提前释放本次会话的写入锁。
       const request = q.op === 'like' || q.op === 'likeStatus' || q.op === 'trackLike' || q.op === 'sync'
         ? q : { source, revision: q.revision, op: q.op } as const
