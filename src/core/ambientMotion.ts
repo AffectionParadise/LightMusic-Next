@@ -19,22 +19,38 @@ function follow(value: number, target: number, dt: number, tau: number, rate: nu
 
 export function ambientEnvelope() {
   const bands = silence()
+  // 频谱为对数刻度，持续有声时强弱差别很小。只给视觉层增加局部对比，
+  // 电平表、共享频谱和节拍分析保留各自的物理含义。
+  const reference = silence()
+  const response = silence()
   let gain = 0
   let lighting = 0
   let movement = 0
+  function accent(band: keyof SpectrumEnergy, value: number, dt: number, attack: number, release: number, rate: number) {
+    const average = reference[band]
+    // 从当前电平起步，避免刚接入一段平稳的音乐时误判强拍。
+    const contrast = average > 0 ? (value - average) * (band === 'bass' ? 3 : 5) : 0
+    reference[band] = average && value ? average + (value - average) * (1 - Math.exp(-dt / 0.75)) : value
+    const target = Math.max(0, Math.min(1, value + contrast))
+    const previous = response[band]
+    response[band] = follow(previous, target, dt, target > previous ? attack : release * 0.5, rate)
+  }
   return {
     bands,
+    response,
     get light() {
       return gain * lighting
     },
     get motion() {
-      return gain * movement * bands.bass
+      return gain * movement * response.bass
     },
     get active() {
       return bands.bass + bands.body + bands.air > 0 && gain > 0
     },
     reset() {
       bands.bass = bands.body = bands.air = gain = lighting = movement = 0
+      reference.bass = reference.body = reference.air = 0
+      response.bass = response.body = response.air = 0
     },
     advance(input: Readonly<SpectrumEnergy> | undefined, delta: number, tuning: Tuning, onset?: number) {
       // 后台恢复和长帧不补播。按真实时间平滑，既不依赖刷新率，也不给尖峰机会跨越整个量程。
@@ -50,6 +66,9 @@ export function ambientEnvelope() {
       bands.bass = follow(bands.bass, bass, dt, bass > bands.bass ? attack : release, rise)
       bands.body = follow(bands.body, body, dt, body > bands.body ? attack * 1.4 : release, rise * 0.8)
       bands.air = follow(bands.air, air, dt, air > bands.air ? attack * 2 : release, rise * 0.55)
+      accent('bass', bass, dt, attack, release, rise)
+      accent('body', body, dt, attack * 1.2, release, rise * 0.8)
+      accent('air', air, dt, attack * 1.5, release, rise * 0.55)
     }
   }
 }

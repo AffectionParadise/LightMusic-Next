@@ -328,7 +328,9 @@ export function Background({ s, en, send, set, theme, bins, initialScene = 'home
                         : style.linkStyle === 'glow'
                           ? cn('声音只改变边缘光晕，不额外移动画面。', 'Sound changes the edge light without adding movement.')
                           : style.linkStyle === 'pulse'
-                            ? cn('低频带动轻微缩放，不改变画面亮度。', 'Bass adds a subtle zoom without changing the light.')
+                            ? style.texture === 'solid' || (style.source === 'solid' && ['original', 'soft'].includes(style.texture))
+                              ? cn('纯色画面看不出缩放，选择「融合」或「柔光」可看到边缘随音乐变化。', 'Zoom is invisible on solid colors. Choose Blend or Glow for reactive edges.')
+                              : cn('低频带动轻微缩放，不改变画面亮度。', 'Bass adds a subtle zoom without changing the light.')
                             : cn('低频带动轻微缩放，中高频点亮边缘。', 'Bass adds gentle movement. Mids and highs light the edges.')}
                   </p>
                   <SettingExplanation pref="linkAmount" title={fields.linkAmount} en={en}>

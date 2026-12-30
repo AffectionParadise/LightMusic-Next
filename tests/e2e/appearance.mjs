@@ -51,7 +51,8 @@ for (let i = 0; i < pcm.length / 2; i++) {
 const earlyTest = process.argv.includes('--early-chorus')
 const detectTest = earlyTest || process.argv.includes('--detect-chorus')
 if (detectTest) repeatedAudio(pcm, rate)
-const ambientTest = process.argv.includes('--ambient-link')
+const contrastTest = process.argv.includes('--ambient-contrast')
+const ambientTest = contrastTest || process.argv.includes('--ambient-link')
 if (ambientTest || process.argv.includes('--spectrum')) spectrumTrack(pcm, rate)
 const header = Buffer.alloc(44)
 header.write('RIFF')
@@ -824,6 +825,9 @@ try {
     await testDialogSurfaces({ w, click, send, read, snap })
   } else if (process.argv.includes('--forms')) {
     await testForms({ app, w, send, read, snap, click, scale })
+  } else if (contrastTest) {
+    const { testAmbientContrast } = await import('./ambient-contrast.mjs')
+    await testAmbientContrast({ w, send })
   } else if (ambientTest) {
     const { testAmbientLink } = await import('./ambient-link.mjs')
     await testAmbientLink({ app, w, send, read, snap, click, hash })

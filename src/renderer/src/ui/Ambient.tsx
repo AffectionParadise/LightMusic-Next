@@ -23,6 +23,8 @@ import {
 } from '../lib/artwork'
 
 const amplitude = { home: 0.55, player: 1, visual: 0.22, dialog: 0, mini: 0 }
+// 纹理的长期漂移和短暂的音频响应分开限幅，首页不再连带压低边光。
+const responseStrength = { home: 0.85, player: 1, visual: 0.42, dialog: 0, mini: 0 }
 
 type Props = {
   s: State
@@ -97,6 +99,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     const baseRGB = rgb(base),
       textRGB = rgb(fg)
     const intensity = reduce ? 0 : (amplitude[scene] * settings.strength) / 100
+    const reaction = link ? (responseStrength[scene] * settings.strength) / 100 : 0
     const dynamic = intensity > 0 && motion !== 'still' && (motion !== 'audio' || linked)
     let lights: ReturnType<typeof ambientLights> | undefined
     const responsive = dynamic && motion === 'parallax'
@@ -414,7 +417,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
           dx = 0.03 * intensity * (responsive ? x : Math.sin(elapsed * 0.21))
           dy = 0.03 * intensity * (responsive ? y : Math.cos(elapsed * 0.16))
         }
-        if (link) zoom *= 1 + 0.019 * link.envelope.motion * intensity
+        if (link) zoom *= 1 + 0.036 * link.envelope.motion * reaction
       }
       zoom *= Math.abs(Math.cos(angle)) + Math.max(w / h, h / w) * Math.abs(Math.sin(angle))
       if (previous) {
@@ -430,7 +433,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       g.scale(zoom, zoom)
       g.drawImage(out.canvas, -w / 2, -h / 2)
       g.restore()
-      if (link && lights) lights(g.globalAlpha * intensity * link.envelope.light, link.envelope.bands)
+      if (link && lights) lights(g.globalAlpha * reaction * link.envelope.light, link.envelope.response)
       g.globalAlpha = 1
       const reacting = link && ((current.current.audio && current.current.tuning.linkAmount > 0) || link.envelope.active)
       const moving = responsive

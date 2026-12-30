@@ -78,6 +78,33 @@ it('keeps envelopes stable across refresh rates and releases to exact silence', 
   expect(level(12)).toBeCloseTo(level(60), 2)
 })
 
+it.each([12, 24, 30, 60])('对数电平的窄幅强弱变化可见，持续音和静音不会自行脉动（每秒 %i 帧）', fps => {
+  const curve = ambientEnvelope()
+  const signal = { bass: 0.64, body: 0.5, air: 0.26 }
+  const tick = () => curve.advance(signal, 1 / fps, full)
+  for (let i = 0; i < fps * 2; i++) tick()
+  expect(curve.response).toEqual(signal)
+  const peak = { bass: 0.74, body: 0.54, air: 0.31 }
+  for (let i = 0; i < fps / 3; i++) {
+    const last = curve.motion
+    curve.advance(peak, 1 / fps, full)
+    expect(curve.motion - last).toBeLessThanOrEqual(2.8 / fps + 1e-6)
+  }
+  expect(curve.motion).toBeGreaterThan(0.87)
+  expect(curve.response.body).toBeGreaterThan(0.63)
+  expect(curve.response.air).toBeGreaterThan(0.4)
+  expect(curve.bands.bass).toBeLessThanOrEqual(peak.bass)
+  for (let i = 0; i < 6 * fps; i++) tick()
+  expect(curve.motion).toBeCloseTo(signal.bass, 2)
+  for (let i = 0; i < 4 * fps; i++) curve.advance(undefined, 1 / fps, full)
+  expect(curve.response).toEqual(silence())
+  expect(curve.active).toBe(false)
+  curve.advance(loud, 1 / fps, full)
+  curve.reset()
+  tick()
+  expect(curve.response.bass).toBeCloseTo(curve.bands.bass)
+})
+
 it('separates gain and styles without jumping or moving on high notes', () => {
   const curve = ambientEnvelope()
   for (let i = 0; i < 45; i++) curve.advance(loud, 1 / 30, { ...full, linkStyle: 'glow' })

@@ -96,18 +96,19 @@ export function ambientLink(session: number, fps: number, save: boolean) {
 
 // 两片渐变只在画布尺寸或调色板变化时建立。色光收在边缘，不给歌词区叠加整屏白光。
 export function ambientLights(g: CanvasRenderingContext2D, accent: string, width: number, height: number) {
-  const radius = Math.max(width, height) * 0.66
+  const radius = Math.max(width, height) * 0.46
   function edge(x: number, y: number) {
     const glow = g.createRadialGradient(width * x, height * y, 0, width * x, height * y, radius)
     glow.addColorStop(0, accent)
-    glow.addColorStop(1, 'transparent')
+    glow.addColorStop(0.18, accent)
+    glow.addColorStop(1, accent + '00')
     return glow
   }
-  const low = edge(0.08, 0.94)
-  const high = edge(0.95, 0.05)
+  const low = edge(0.11, 0.85)
+  const high = edge(0.89, 0.15)
   return (gain: number, { bass, body, air }: SpectrumEnergy) => {
-    const left = gain * (0.19 * bass + 0.07 * body)
-    const right = gain * (0.12 * body + 0.1 * air)
+    const left = gain * (0.42 * bass + 0.1 * body)
+    const right = gain * (0.2 * body + 0.24 * air)
     if (left > 0.001) {
       g.globalAlpha = left
       g.fillStyle = low
