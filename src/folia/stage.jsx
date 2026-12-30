@@ -503,14 +503,10 @@ function connect(event) {
       const { mode, profile, language } = data
       try {
         await i18n.changeLanguage(language)
-        i18n.addResource(
-          language,
-          'translation',
-          'options.modVisualizerSettingsReset',
-          language === 'en' ? 'Reset this group' : '重置本组参数'
-        )
-        // 固定页脚已统一说明各组的预览与保存操作。
-        i18n.addResource(language, 'translation', 'options.modVisualizerSettingsDesc', '')
+        // 分组与窗口标题、通用画面卡区分开，保留样式列表中的原名。
+        i18n.addResource(language, 'translation', 'options.miroSection',
+          language === 'en' ? 'Background and lyrics' : '背景与歌词')
+        if (language !== 'en') i18n.addResource(language, 'translation', 'options.hanabiStageSection', '舞台')
         hydrate(mode, profile)
         if (modules.has(mode)) await register(mode, ...modules.get(mode))
         const { Inspector } = await import('./Inspector.jsx')

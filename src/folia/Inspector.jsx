@@ -17,6 +17,7 @@ import { FieldClear } from '../renderer/src/ui/FieldClear'
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
 import { ColorChannel } from './InspectorControls'
+import { ParameterGroup } from './InspectorGroups'
 import { BeatControls } from './BeatControls'
 import { StrokeControl } from './StrokeControl'
 import { StorageControl } from './StorageControl'
@@ -119,7 +120,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       previous?.removeAttribute('data-found')
       const needle = text.trim().toLowerCase()
       const rows = !needle ? [] : mode === 'normal' ? regularMatches(root, needle)
-        : [...root.querySelectorAll('.st-row, [data-folium-kind] > .grid > label, .lm-tune-words')]
+        : [...root.querySelectorAll('.st-row, .lm-tune-words')]
         .filter(row => {
           if (!row.clientHeight || row.closest('[inert]')) return false
           const title = row.querySelector('span[id$="_label"], .truncate, span, .lm-tune-words > label')
@@ -262,6 +263,17 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     })
     return pendingBlur.current
   }
+  async function handleBlur(event) {
+    event.currentTarget.removeAttribute('data-pointer-focus')
+    // 预览子帧启动时，Chromium 偶尔会让已展开的下拉菜单失焦，方向键随即落到外层页面。
+    // 只恢复仍打开的同一个选项。切换选项、按 Tab、主动点击或关闭菜单均不得抢回焦点。
+    const option = event.target
+    if (event.relatedTarget || !(option instanceof HTMLOptionElement)) return
+    const field = option.closest('select:open')
+    if (!field || document.activeElement !== document.body || !await restoreEditor()) return
+    if (option.isConnected && option.closest('select:open') === field && !leavingEditor.current &&
+        document.activeElement === document.body) option.focus({ preventScroll: true })
+  }
   const percent = (v) => v + '%'
   const name = en ? 'Other options' : '其他选项'
   // 由外层边界接管 Tune 和 Metaphor 的空占位，避免就绪后下方各行移动。
@@ -294,7 +306,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         data-card-tint={cardTint}
         data-card-light={isDaylight || undefined}
         onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
-        onBlur={event => event.currentTarget.removeAttribute('data-pointer-focus')}
+        onBlur={handleBlur}
         onKeyDownCapture={(event) => {
           event.currentTarget.removeAttribute('data-pointer-focus')
           leavingEditor.current = event.key === 'Tab'
@@ -311,38 +323,35 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         {mode === 'normal' ? (
           <RegularControls en={en} tracks={tracks} value={value.tuning} set={editRegular} />
         ) : <>
-        <h3>{en ? 'Presentation' : '画面'}</h3>
-        <div className="lm-common">
-          <Group bare def={{ id: 'lm-screen', titleKey: 'options.lyricRenderSection' }}>
-            <Row label={en ? 'Opacity' : '画面不透明度'}>
-              <Slider
-                stacked
-                min={10}
-                max={100}
-                step={1}
-                value={Math.round((value.opacity ?? 1) * 100)}
-                format={percent}
-                onChange={(v) => change({ opacity: v / 100 })}
-              />
-            </Row>
-            <Row label={scaleLabel}
-              note={target === 'stage'
-                ? (en ? 'This style scales as a whole. Zooming in can crop the edges.' : '此样式按整幅画面缩放，放大时边缘可能超出画面。')
-                : target === 'subtitles'
-                  ? (en ? 'Affects the lower subtitles when enabled.' : '仅影响已开启的底部字幕。')
-                  : undefined}>
-              <Slider
-                stacked
-                min={50}
-                max={200}
-                step={1}
-                value={Math.round((value.scale ?? 1) * 100)}
-                format={percent}
-                onChange={(v) => change({ scale: v / 100 })}
-              />
-            </Row>
-          </Group>
-        </div>
+        <ParameterGroup className="lm-common" title={en ? 'Presentation' : '画面'}>
+          <Row label={en ? 'Opacity' : '画面不透明度'}>
+            <Slider
+              stacked
+              min={10}
+              max={100}
+              step={1}
+              value={Math.round((value.opacity ?? 1) * 100)}
+              format={percent}
+              onChange={(v) => change({ opacity: v / 100 })}
+            />
+          </Row>
+          <Row label={scaleLabel}
+            note={target === 'stage'
+              ? (en ? 'This style scales as a whole. Zooming in can crop the edges.' : '此样式按整幅画面缩放，放大时边缘可能超出画面。')
+              : target === 'subtitles'
+                ? (en ? 'Affects the lower subtitles when enabled.' : '仅影响已开启的底部字幕。')
+                : undefined}>
+            <Slider
+              stacked
+              min={50}
+              max={200}
+              step={1}
+              value={Math.round((value.scale ?? 1) * 100)}
+              format={percent}
+              onChange={(v) => change({ scale: v / 100 })}
+            />
+          </Row>
+        </ParameterGroup>
         {(mode === 'cappella' || mode === 'monet') && (
           <p>
             {en
@@ -360,7 +369,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           {mode === 'sonnet' && <FoliumTuningCards {...props} mode={mode} description="" />}
           <BeatControls effects={entry.beatEffects} value={value.beatEffects}
             change={beatEffects => change({ beatEffects })} t={props.t} en={en} />
-          {section && (
+          {!!section?.schema.length && (
             <FoliumSettingsCard
               {...props}
               access={section}
@@ -393,7 +402,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           <StorageControl en={en} store={store.cache} cache />
           <p className="lm-ink-help">{en ? 'Clearing is immediate. Style preferences are kept.' : '确认后立即清除，仅影响此模组。保留样式偏好。'}</p>
         </Group>}
-        {!entry.renderSettingsPanel && !section && !store && (
+        {!entry.renderSettingsPanel && !section?.schema.length && !store && (
           <p>{en ? 'This effect has no additional controls.' : '该效果没有额外参数。'}</p>
         )}
         </>}

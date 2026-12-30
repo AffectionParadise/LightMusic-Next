@@ -79,6 +79,100 @@ function checkControls(elements) {
   return { counts, failures }
 }
 
+// 对照同一帧里的“画面”，分组之间不能共用卡片，组内的第一行也不应紧贴标题画分隔线。
+function checkGroups(root, style) {
+  const titles = [...root.querySelectorAll('h3')].map(el => el.innerText.trim())
+  if (titles.includes(style.zh) || titles.length !== new Set(titles).size) throw Error(style.id + ' 标题重复 ' + titles)
+  if (root.scrollWidth > root.clientWidth + 1) throw Error(style.id + ' 参数横向溢出')
+  const reference = root.querySelector('.lm-common h3')
+  const measure = (heading, card) => {
+    const text = getComputedStyle(heading)
+    const surface = getComputedStyle(card)
+    const box = card.getBoundingClientRect()
+    const label = heading.getBoundingClientRect()
+    return {
+      style: [text.fontSize, text.fontWeight, text.lineHeight, text.color, text.marginBottom,
+        surface.backgroundColor, surface.border, surface.borderRadius].join('|'),
+      bounds: [label.left, box.top - label.bottom, box.left, box.width]
+    }
+  }
+  const groups = []
+  for (const panel of root.querySelectorAll(':scope > [data-folium-kind]')) {
+    const common = measure(reference, reference.nextElementSibling)
+    const sections = panel.querySelectorAll(':scope > section')
+    if (!sections.length || panel.querySelector(':scope > div') ||
+        panel.querySelectorAll(':scope > button').length !== 1) throw Error(style.id + ' 空卡或重复的模组外框')
+    for (const section of sections) {
+      const heading = section.querySelector(':scope > h3')
+      const card = section.querySelector(':scope > .st-card')
+      if (!heading?.innerText.trim() || heading.nextElementSibling !== card || !card?.childElementCount ||
+          card.querySelector('h3, .st-card') || section.getAttribute('aria-labelledby') !== heading.id ||
+          Number(getComputedStyle(heading).fontWeight) < 600)
+        throw Error(style.id + ' 分组标题或卡片缺失 ' + heading?.innerText)
+      const group = measure(heading, card)
+      // 分数缩放下，长列表底部两个坐标相减会有浮点尾差。保留同帧的小数坐标和完整的样式比较。
+      if (group.style !== common.style || group.bounds.some((value, i) => Math.abs(value - common.bounds[i]) > 0.01))
+        throw Error(style.id + ' 分组标题或卡片与画面不一致 ' + heading?.innerText)
+      const rows = card.querySelectorAll(':scope > .st-row')
+      if (rows.length && (rows.length !== card.childElementCount || getComputedStyle(rows[0], '::before').display !== 'none'))
+        throw Error(style.id + ' 卡片中混入标题或多余的分隔线')
+      groups.push([heading.innerText, rows.length])
+    }
+  }
+  return groups
+}
+
+async function checkPixelGroups(page, host) {
+  const search = page.locator('.fx-finder input')
+  const panel = host.locator('.lm-param-panel')
+  const background = panel.getByRole('region', { name: '背景与外观' })
+  const stage = panel.getByRole('region', { name: '舞台参数' })
+  assert.deepEqual(await background.locator('.st-row .truncate').allTextContents(),
+    ['透明背景', '不透明度', '跟随宿主主题', '强调色'])
+  const opacity = host.locator('.lm-common input[type=range]').first()
+  await opacity.press('ArrowLeft')
+  const common = await opacity.inputValue()
+  assert.equal(common, '99')
+  // 查找要能定位用 div 承载的下拉框和数值行，也不能把同名行重复计入。
+  await search.fill('不透明度')
+  await page.locator('.fx-finder').getByText('1 / 2', { exact: true }).waitFor()
+  await search.press('Enter')
+  await background.locator('[data-found] input[type=range]').waitFor()
+  await search.press('Shift+Enter')
+  await host.locator('.lm-common [data-found]').waitFor()
+  await search.fill('运镜模式')
+  await stage.locator('[data-found] select').waitFor()
+  await search.fill('环绕速度')
+  await stage.locator('[data-found] input[type=range]').waitFor()
+  await search.press('Escape')
+  await host.locator('[data-found]').waitFor({ state: 'detached' })
+  const toggle = background.getByRole('switch', { name: '透明背景', exact: true })
+  const select = stage.locator('select').first()
+  const original = [await toggle.isChecked(), await select.inputValue()]
+  await toggle.click()
+  await select.click()
+  const active = stage.locator('select:open option:focus')
+  await active.waitFor()
+  // 模拟预览加载时焦点退回宿主主体。按键直接交给当前焦点，不能用定位器替菜单重新聚焦。
+  await page.locator('.fx-parameters iframe').evaluate(el => el.blur())
+  await active.waitFor({ timeout: 2000 })
+  await page.keyboard.press('End')
+  await stage.locator('select:open option:last-child:focus').waitFor()
+  await page.keyboard.press('Enter')
+  await stage.locator('select:open').waitFor({ state: 'hidden' })
+  assert.notEqual(await toggle.isChecked(), original[0])
+  assert.notEqual(await select.inputValue(), original[1])
+  await select.click()
+  await active.waitFor()
+  await page.keyboard.press('Escape')
+  await stage.locator('select:open').waitFor({ state: 'hidden' })
+  await page.keyboard.press('Tab')
+  assert.ok(await stage.locator('select').nth(1).evaluate(el => document.activeElement === el))
+  await panel.getByRole('button', { name: '重置效果参数' }).click()
+  assert.deepEqual([await toggle.isChecked(), await select.inputValue()], original)
+  assert.equal(await opacity.inputValue(), common)
+}
+
 try {
   const page = await app.firstWindow()
   await page.locator('main').waitFor()
@@ -100,7 +194,15 @@ try {
     const editor = page.locator('.fx-parameters iframe[data-ready]')
     await editor.waitFor()
     const host = await (await editor.elementHandle()).contentFrame()
-    await host.locator('.lm-inspector').waitFor()
+    const inspector = host.locator('.lm-inspector')
+    await inspector.waitFor()
+    const groups = await inspector.evaluate(checkGroups, catalog.styles.find(s => s.id === mode))
+    if (mode === 'mod:lizi-702-pixel-odyssey:stage') {
+      assert.deepEqual(groups, [['背景与外观', 4], ['舞台参数', 14]])
+      await checkPixelGroups(page, host)
+    }
+    if (mode === 'mod:huajian:stage') assert.deepEqual(groups, [['效果参数', 8]])
+    if (mode === 'mod:go-code-lyrics:editor') assert.deepEqual(groups.at(-1), ['其他选项', 1])
     const controls = host.locator('button,select,input,textarea,summary,[role=button],[role=switch],[role=radio],label')
     const result = await controls.evaluateAll(checkControls)
     if (result.failures.length || !Object.keys(result.counts).length) failures.push({ mode, ...result })

@@ -17,6 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { styleDependencies } from './styleDependencies.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { adaptVisualizerStartup } from '../src/folia/visualizerStartup.mjs'
+import { adaptParameterGroups, adaptParameterPanel } from '../src/folia/inspectorAdapter.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const vendor = join(root, 'third-party/folia')
@@ -392,8 +393,14 @@ ${marker}
           }
           if (id.endsWith('/lizi-542-thunderhead/stage.mjs'))
             return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
-          // 仅在离线检查器复用轻音控件，保留上游结构、刻度、条件字段和值联动。
+          // 仅在离线检查器复用轻音控件，保留上游刻度、条件字段和值联动。
           const controls = JSON.stringify(join(entry, 'InspectorControls.jsx').replaceAll('\\', '/'))
+          if (id.endsWith('/miro/entry.tsx')) {
+            const heading = "id: 'vis-miro-paper', titleKey: 'ui.visualizerMiro'"
+            if (!code.includes(heading)) throw Error('Folia Miro group changed')
+            return code.replace(heading, "id: 'vis-miro-paper', titleKey: 'options.miroSection'")
+          }
+          if (id.endsWith('/params/FoliumSettingsCard.tsx')) return adaptParameterPanel(code.replaceAll('\r\n', '\n'))
           if (id.endsWith('/settings/kit/Reveal.tsx')) {
             const adapter = join(entry, 'InspectorDisclosure.jsx').replaceAll('\\', '/')
             return 'export { default, Reveal, Unfold } from ' + JSON.stringify(adapter)
@@ -442,14 +449,12 @@ ${marker}
               ? code.replace(/(>\s*)\{text\}(\s*<\/output>)/g, '$1' + field + '$2')
                   .replace(/<input\s+ref=\{inputRef\}\s+type="range"[\s\S]*?\/>/,
                     '<InspectorRange aria={aria} inputRef={inputRef} className={stacked ? "lm-slider w-full" : "lm-slider w-[200px]"} value={shown} min={min} max={max} step={step} disabled={disabled} format={format} change={onChange} snapDrag={stops ? (n,width)=>landOnMark(n,stops.map(m=>m.value),(max-min)*MARK_REACH/width) : undefined}/>')
-              : code
+              : adaptParameterGroups(code)
                   .replace(slot, field)
                   .replace(
                     "const Row = param.type === 'select'",
                     "const Row = param.type === 'number' || param.type === 'select'"
                   )
-                  // 社区面板中的 Row 最终渲染为原生 label 或 div。
-                  .replace('title={title}', 'data-tip={title}')
                   .replace(/<input\s+type="range"[\s\S]*?\/>/,
                     '<InspectorRange label={label} className="lm-param-track" value={Number.isFinite(numericValue) ? numericValue : (param.min??0)} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} disabled={disabled} change={n=>onChange(param,n)}/>')
                   .replace(

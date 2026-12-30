@@ -50,8 +50,10 @@
   line-height: 22px;
   color: var(--st-t1);
 }
-.lm-inspector > h3 {
+.lm-inspector > h3,
+.lm-inspector section > h3 {
   margin: 0 0 9px 2px;
+  overflow-wrap: anywhere;
 }
 .lm-inspector section {
   margin-top: 20px;
@@ -86,6 +88,7 @@
 .lm-advanced ~ section {
   margin-top: 9px;
 }
+.lm-inspector section.lm-common,
 .lm-inspector .lm-common > section {
   margin-top: 0;
 }
@@ -100,7 +103,6 @@
   margin: 10px 2px;
 }
 .lm-inspector .st-card,
-.lm-inspector > [data-folium-kind],
 .lm-tune-words {
   border: 1px solid var(--line);
   background: var(--material-surface, var(--st-card));
@@ -214,7 +216,7 @@
 .lm-inspector .st-row:has([data-regular-preset]) .segments > button:disabled {
   opacity: .5;
 }
-.lm-inspector :is(.st-row, [data-folium-kind]) select {
+.lm-inspector .st-row select {
   width: 100%;
 }
 /* 内嵌页的宽度独立于播放器，长选项按可用宽度换行，给下拉箭头留出原有间距。 */
@@ -242,25 +244,15 @@
     padding-block: 4px;
   }
 }
-.lm-inspector [data-folium-kind] > .grid {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-.lm-inspector [data-folium-kind] > .grid > :is(div,label) {
-  grid-column: 1;
-  padding-block: 10px;
-  border-bottom: 1px solid var(--st-line);
-  gap: 6px;
-}
 .lm-inspector .color-trigger {
   display: inline-flex;
   align-items: center;
 }
-.lm-inspector :is(.color-trigger, [data-folium-kind] > button) {
+.lm-inspector :is(.color-trigger, .lm-param-panel > button) {
   transition: background-color var(--field-out) ease-out, color var(--field-out) ease-out,
     box-shadow var(--field-out) ease-out;
 }
-.lm-inspector [data-folium-kind] > .grid > label:has(> [role='switch'], > .color-trigger) {
+.lm-inspector .lm-param-panel label.st-row:has(> [role='switch'], > .color-trigger) {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -293,39 +285,37 @@
   white-space: nowrap;
 }
 
-/* Folium 依据字段定义生成分组，替代内置工具包的行。 */
-.lm-inspector > [data-folium-kind],
-.lm-tune-words {
-  margin-top: 20px;
+/* 模组字段与画面控件共用卡片和行。自绘面板的内容留白由宿主提供。 */
+.lm-custom-panel > .st-card {
   padding: 14px 15px;
 }
-.lm-inspector > [data-folium-kind] .text-xs {
+.lm-param-panel .text-xs {
   font-size: 13px;
   opacity: 1;
 }
-.lm-inspector > [data-folium-kind] .truncate {
+.lm-param-panel .truncate {
   overflow-wrap: anywhere;
   white-space: normal;
   color: var(--st-t1);
 }
-.lm-inspector > [data-folium-kind] .space-y-1 .text-xs {
+.lm-param-panel > p {
   font-size: 12px;
-  opacity: 0.72;
-}
-.lm-inspector > [data-folium-kind] > .grid > .text-xs {
   color: var(--st-t2);
-  padding-top: 0;
 }
-.lm-inspector > [data-folium-kind] > button {
+.lm-inspector .lm-param-panel > button {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--st-t2);
   background: var(--st-fill);
-  text-decoration: none;
   padding: 7px 10px;
   border-radius: 8px;
 }
-.lm-inspector > [data-folium-kind] button:enabled:not([aria-disabled='true']):hover {
+.lm-inspector .lm-param-panel button:enabled:not([aria-disabled='true']):hover {
   box-shadow: inset 0 0 0 1px var(--st-accent);
 }
 .lm-tune-words {
+  margin-top: 20px;
+  padding: 14px 15px;
   display: grid;
   gap: 8px;
   color: var(--st-t1);
