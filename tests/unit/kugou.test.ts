@@ -103,6 +103,23 @@ it('repairs hash-only rows without turning an audio ID into a mix, including com
   expect(relatedTerm(row)).toBe('')
   expect(relatedTerm(publicInfo(song()))).toBe('song.42')
 })
+it('相似歌手直达入口只请求有效编号，排除当前歌手且不继续翻页', async () => {
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    expect(new URL(url).pathname).toBe('/v1/author/similar')
+    expect(JSON.parse(String(init.body)).data).toEqual([{ author_id: '42' }])
+    return Response.json({ status: 1, data: { list: [[
+      { author_id: 42, author_name: '当前歌手' },
+      { author_id: 43, author_name: '相似歌手' }
+    ]] } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  await expect(discover('related', 'artist.42x', 1, sig(), 'KG')).rejects.toThrow('id')
+  expect(fetch).not.toHaveBeenCalled()
+  const result = await discover('related', 'artist.42', 1, sig(), 'KG')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(result.more).toBe(false)
+  expect(result.items.map((item) => item.id)).toEqual(['43'])
+})
 it('keeps shielded positions in pagination and never emits empty tracks', async () => {
   const entry = {
     mixsongid: 42,

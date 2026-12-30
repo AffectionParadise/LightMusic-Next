@@ -1,5 +1,6 @@
 import { parseItems } from '../../search/sourceSearch'
 import { fiveSingSearch } from '../../integrations/fiveSingApi'
+import { fiveSingMatches } from '../../integrations/fiveSing'
 import { metadata } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { clean, field, remoteTrack } from '../../media/remote'
@@ -29,7 +30,6 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     return decode(await fiveSingSearch(q, 'music', page, signal))
   } catch (error) {
     signal.throwIfAborted()
-    const { fiveSingMatches } = await import('../../integrations/fiveSing')
     return (await fiveSingMatches('song', q, page, signal, error)).songs
   }
 }

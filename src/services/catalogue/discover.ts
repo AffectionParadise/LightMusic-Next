@@ -9,6 +9,7 @@ import { withAlbum } from './collectionInfo'
 import { albumPictures } from './gallery'
 import { taggedPage } from './taggedPage'
 import { loadTagTable } from './recommendationTags'
+import { radioGroups } from './radioGroups'
 import { combineTagged } from './tagResults'
 import { isMusicHall, isRecommendation, presetTags } from '../../shared/recommendations'
 import { extendedProfile } from '../profiles/extendedProfile'
@@ -116,10 +117,7 @@ export async function discover(
       const result = await taggedPage({ kind, term, page, signal: task, source: site }, params, () =>
         plainPage(kind, term, page, task, site)
       )
-      if (site === 'XM') {
-        const tags = await import('./radioGroups')
-        result.categories = [...(await tags.radioGroups(task)).keys()]
-      }
+      if (site === 'XM') result.categories = [...(await radioGroups(task)).keys()]
       return result
     }
     if (source !== 'ALL') return one(source, signal)

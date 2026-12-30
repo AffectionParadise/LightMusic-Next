@@ -1,4 +1,5 @@
 import { kgCatalogue } from '../../catalogue/kgCatalogue'
+import { similarKugouArtists } from '../../catalogue/kgArtists'
 import { asRows, get, tiles, type Results, playlistPage, tracks, metadata } from '../../catalogue/catalogue'
 import { temporary, numeric, recording, fileHash, videoCover, videoDetails, audioDetails } from './records'
 import { obj, rowsOf, clean, remoteTrack, kugouAuthors } from '../../media/remote'
@@ -319,8 +320,7 @@ export async function extraPage(
   }
   if (kind !== 'related') throw Error('id')
   if (term.startsWith('artist.')) {
-    const { related } = await import('../../catalogue/related')
-    return { ...(await related('KG', term, signal)), more: false }
+    return { ...(await similarKugouArtists(term.slice(7), signal)), more: false }
   }
   if (term.startsWith('playlist.')) return similar(term.slice(9), signal)
   const id = term.startsWith('song.') ? numeric(term.slice(5)) : ''

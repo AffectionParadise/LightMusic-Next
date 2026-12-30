@@ -1,13 +1,12 @@
 import { sourceAdapter } from '../sources/registry'
 import { publicMenu } from '../media/biliAudio'
-import { miguPlaylistOwner } from './miguAuthor'
 import { verifyDiss } from './qqTracks'
 import { playlistInfo as kugouPlaylist } from './kgCollections'
 import { entityPlays } from '../../shared/playCount'
 import { qiDirectory } from './qiDirectory'
 import { load } from 'cheerio'
 import { get, qqRequest } from './catalogue'
-import { body, field, obj, rowsOf } from '../media/remote'
+import { body, field, obj } from '../media/remote'
 import { sodaCover } from './sodaCover'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
 import { ncCounts } from './neteaseCounts'
@@ -80,27 +79,6 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
         text: t.desc,
         tags: t.vec_tagname
       })
-    }
-    case 'MG': {
-      const r = await read(
-        'https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/resourceinfo.do?needSimple=00&resourceType=2021&resourceId=' +
-          id
-      )
-      const t = rowsOf(r.resource)[0]
-      if (!t) throw Error('schema')
-      const info = make({
-        id: t.musicListId,
-        name: t.title,
-        by: t.ownerName,
-        owner: t.ownerId,
-        tracks: t.musicNum,
-        plays: entityPlays(source, 'playlist', t),
-        image: obj(t.imgItem).img,
-        tags: t.tags,
-        text: t.summary
-      })
-      miguPlaylistOwner(info, t)
-      return info
     }
     case 'ME': {
       const t = obj(

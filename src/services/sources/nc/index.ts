@@ -1,4 +1,5 @@
 import { sectionFields } from '../../catalogue/songSections'
+import { ncWeapi } from '../../integrations/neteaseApi'
 import { obj, rowsOf } from '../../media/remote'
 import { request } from '../../search/sourceSearch'
 import { programLink } from '../../../shared/radio'
@@ -32,7 +33,6 @@ export default {
       const key =
         t.remote?.mlogId || (Number(t.remote?.videoType ?? t.remote?.type) === 2 ? t.remote?.id : undefined)
       if (key) {
-        const { ncWeapi } = await import('../../integrations/neteaseApi')
         if (!/^[\w-]{1,120}$/.test(String(key))) return
         const result = await ncWeapi('mlog/video/convert/id', { mlogId: String(key) }, signal)
         const id = String(result.data || '')

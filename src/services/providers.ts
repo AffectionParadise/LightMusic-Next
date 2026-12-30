@@ -1,4 +1,5 @@
 import { requireSource, sourceAdapter } from './sources/registry'
+import { forumListings } from './catalogue/forumCatalogue'
 import { type Local } from '../shared/model'
 
 export { body, clean, field, json, names, obj, remoteTrack, rowsOf } from './media/remote'
@@ -18,7 +19,6 @@ export async function querySource(
   return requireSource(key).search(q, page, signal, categoryId)
 }
 export async function forumSongs(key: string, text: string) {
-  const { forumListings } = await import('./catalogue/forumCatalogue')
   return forumListings(key, text)
 }
 export const auxiliary = querySource

@@ -2,7 +2,7 @@ import { readFetch } from '../integrations/accountReads'
 import { ncRelatedClips, qqSongDetail } from '../media/songVideos'
 import { ncRead, budget, canRetry } from '../integrations/neteaseRead'
 import { ncWeapi } from '../integrations/neteaseApi'
-import { kgCatalogue, kgClient } from './kgCatalogue'
+import { similarKugouArtists } from './kgArtists'
 import { relatedKinds } from '../../shared/related'
 import { body, clean, json, obj, field, remoteTrack, responseBytes } from '../media/remote'
 import { forumRelated } from './forumCatalogue'
@@ -138,31 +138,7 @@ export async function related(source: string, term: string, signal: AbortSignal)
   }
   if (source === 'NC' && kind === 'video' && !/^\d+$/.test(id)) return ncRelatedClips(id, signal)
   if (!/^\d+$/.test(id)) throw Error('id')
-  if (source === 'KG' && kind === 'artist') {
-    const { appid, clientver, clienttime, mid, key } = kgClient()
-    const data = await kgCatalogue(
-      '/v1/author/similar',
-      signal,
-      {},
-      {
-        appid: String(appid),
-        clientver: String(clientver),
-        clienttime: String(clienttime),
-        mid,
-        key,
-        data: [{ author_id: id }]
-      },
-      'kmr.service.kugou.com'
-    )
-    const rows = Array.isArray(data.list) ? data.list[0] : undefined
-    if (!Array.isArray(rows)) throw Error('schema')
-    return tiles(
-      'KG',
-      'artist',
-      rows.filter((t) => String(obj(t).author_id) !== id),
-      (t) => [t.author_id, t.author_name, t.intro, t.sizable_avatar || t.avatar]
-    )
-  }
+  if (source === 'KG' && kind === 'artist') return similarKugouArtists(id, signal)
   if (source === 'HK') {
     // HkMvMenuReq 发送视频标题与规范来源页。导航键不含标题，按来源重新查找匹配标题。
     const page = 'https://haokan.baidu.com/v?vid=' + id

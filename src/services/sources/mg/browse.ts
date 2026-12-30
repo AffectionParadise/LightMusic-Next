@@ -1,5 +1,6 @@
 import { readAccount } from '../../integrations/accountReads'
 import { miguVideos } from './video'
+import { playlistInfo } from './playlist'
 import { artistInfo } from '../../catalogue/artistInfo'
 import { supplement } from '../../catalogue/songFields'
 import { miguCover, miguInfo, miguPortrait } from '../../catalogue/miguInfo'
@@ -323,9 +324,8 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
           : { published: clean(t.publishDate) || undefined, description: clean(t.desc) || undefined }
     ])
     if (kind === 'playlist' && results.items.some((t) => !t.image)) {
-      const { playlistInfo } = await import('../../catalogue/playlistInfo')
       await supplement(results.items.filter((t) => !t.image).slice(0, 4), signal, async (item, budget) => {
-        const detail = await playlistInfo('MG', item.id, budget)
+        const detail = await playlistInfo(item.id, budget)
         if (!budget.aborted && detail.item.id === item.id) item.image = detail.item.image
       })
     }

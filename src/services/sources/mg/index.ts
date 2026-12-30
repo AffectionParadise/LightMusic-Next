@@ -10,9 +10,11 @@ import { media } from './playback'
 import { migu as browse } from './browse'
 import type { SourceAdapter } from '../contract'
 import { recommendation } from './recommendation'
+import { playlistInfo } from './playlist'
 
 export default {
   recommendation,
+  playlistInfo,
   account,
   completeTrack: completeMiguTrack,
   async enrich(tracks, signal, full) {
