@@ -26,7 +26,7 @@ import { modPlayback } from './modPlayback'
 import { readObsCss } from '../shared/obsAssets'
 import { sceneHost } from './sceneHost'
 import { modStorage } from './modStorage'
-import { createFoliumAudio } from '@/mods/folium/audio'
+import { foliumHost } from './foliumHost'
 import { beginBeatFxTrack, setBeatFxEvents, setBeatFxLiveEffects, setBeatFxIntensities, stopBeatFx, tickBeatFx } from '@/services/beatFx/beatFxLive'
 import { getVisualizerRegistryEntry } from '@/components/visualizer/registry'
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore'
@@ -61,7 +61,7 @@ async function register(mode, id, load, allowed, canChangeScene) {
     events: Object.freeze({
       on: (name, handler) => name === 'visualizer.sceneChanged' ? scene.on(handler) : playback.events.on(name, handler)
     }),
-    audio: createFoliumAudio(() => activeMod === mode ? modAudio : silentAudio),
+    audio: foliumHost.audio(() => activeMod === mode),
     log: console,
     storage: store.data.api,
     cache: store.cache.api,
@@ -146,7 +146,6 @@ const modAudio = { audioPower, audioBands }
 // 保持模组读取的五频段与原始总能量不变，内置舞台单独消费限幅后的视觉权重。
 const visualBands = { ...audioBands, bass: motionValue(0) }
 const visualPower = motionValue(0)
-const silentAudio = {}
 
 function Stage({ port }) {
   const [settings, configure] = useState(null)
@@ -249,6 +248,7 @@ function Stage({ port }) {
         const visible = [...document.querySelectorAll('canvas')].filter(c => c.clientWidth && c.clientHeight)
         const largest = visible.sort((a,b) => b.width * b.height - a.width * a.height)[0]
         port.postMessage({ samplingReport: {
+          folium: foliumHost.report(),
           ssaa, msaa, ratio: window.devicePixelRatio, smooth: applied?.smooth !== false,
           width: largest?.width || 0, height: largest?.height || 0
         } })
@@ -296,6 +296,10 @@ function Stage({ port }) {
         // 快速切换 A → B → A 可能在 B 挂载前打断加载。原画布仍有效，新选择也须单独确认。
         props.selection = selection
         const mode = props.mode = renderedMode
+        foliumHost.configure({
+          session, mode, paused: !!props.paused, staticMode: still,
+          preview: !!props.isPreviewMode, exporting: !!exporting, frameLimit: Number(frameLimit) || 0
+        })
         if (props.subtitleTheme) {
           const { fontStyle, fontWeight, fontFamily, fontFamilyStack } = props.subtitleTheme
           props.subtitleTheme = { ...props.theme, fontStyle, fontWeight, fontFamily, fontFamilyStack }
@@ -361,6 +365,8 @@ function Stage({ port }) {
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
       } else {
+        // 旧端口只发送字节频段，不为它启动分析器。新端口在写入任一舞台信号前核对帧归属。
+        if (data.spectrum && (data.session !== data.spectrum.session || !foliumHost.accept(data.spectrum))) return
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
           for (const key in data.bands) audioBands[key].set(data.bands[key])
@@ -392,6 +398,7 @@ function Stage({ port }) {
       clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
       setSnapshot()
+      foliumHost.close()
       activeMod = undefined
       modHost.update()
       setBeatFxLiveEffects({})

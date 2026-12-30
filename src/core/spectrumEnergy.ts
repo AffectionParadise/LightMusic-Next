@@ -1,4 +1,4 @@
-import type { SpectrumBands } from '../shared/spectrumFrame'
+import { clampSpectrumValue, type SpectrumBands } from '../shared/spectrumFrame'
 
 export type { SpectrumBands } from '../shared/spectrumFrame'
 
@@ -59,8 +59,19 @@ export function readSpectrumBands(out: SpectrumBands, bins: ArrayLike<number>, r
   const treble = edge(3500, scale, n)
   out.bass = band(bins, bass, lowMid)
   out.lowMid = band(bins, lowMid, mid)
-  out.mid = band(bins, mid, vocal)
+  // Folium 的中频与人声在 1,000 至 1,200 Hz 重叠，不能用人声下界截断中频。
+  out.mid = band(bins, mid, edge(1200, scale, n))
   out.vocal = band(bins, vocal, treble)
   out.treble = band(bins, treble, n)
   return out
+}
+
+export function spectrumPower(bands: SpectrumBands) {
+  return clampSpectrumValue(
+    0.32 * bands.bass +
+    0.24 * bands.lowMid +
+    0.18 * bands.mid +
+    0.2 * bands.vocal +
+    0.06 * bands.treble
+  )
 }

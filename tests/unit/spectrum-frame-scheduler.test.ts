@@ -40,6 +40,76 @@ function source(rate = 48000) {
   }
 }
 
+it('舞台借用背景帧序号，转移副本后不影响同帧读取，跳转和过期改用现有时钟', () => {
+  const { host } = fakeHost()
+  const input = { ...source(), mediaTime: vi.fn(() => 23.5) }
+  const open = vi.fn(() => input)
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const stage = scheduler.attachStage()
+  const clock = { session: 7, timestamp: 11, mediaTime: 23.51, mode: 'live' as const,
+    bins: Array(512).fill(121), sampleRate: 44100 }
+  const consumer = scheduler.subscribe(() => ({ session: 7, playing: true }))
+  const page = consumer.sample(10)!
+  const copy = stage.read(clock)!
+  expect(copy.frameId).toBe(page.frameId)
+  expect(copy.bins).not.toBe(page.bins)
+  expect(copy.power).toBe(page.power)
+  expect(copy.bands).toEqual(page.bands)
+  expect(copy.bands).not.toBe(page.bands)
+  structuredClone(copy, { transfer: [copy.bins.buffer] })
+  expect(page.bins!.length).toBe(1024)
+  expect(stage.read({ ...clock, mediaTime: 1 })!.bins[0]).toBe(121)
+  expect(stage.read(clock)!.frameId).toBeGreaterThan(page.frameId)
+  const next = scheduler.attachStage()
+  expect(next.read({ ...clock, timestamp: 80 })!.bins[0]).toBe(121)
+  expect(consumer.sample(10)).toBe(page)
+  expect(open).toHaveBeenCalledOnce()
+  expect(input.read).toHaveBeenCalledOnce()
+  expect(input.mediaTime).toHaveBeenCalledOnce()
+  consumer.close()
+  expect(input.close).toHaveBeenCalledOnce()
+  stage.close()
+  expect(stage.read(clock)).toBeUndefined()
+  scheduler.close()
+  expect(next.read(clock)).toBeUndefined()
+})
+
+it('预览、导出、时钟回退均不创建分析器，隐藏与无效采样率返回空频谱', () => {
+  const { host } = fakeHost()
+  const open = vi.fn(() => source())
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const stage = scheduler.attachStage()
+  const input = { session: 8, timestamp: 45, mediaTime: 8, mode: 'preview' as const,
+    bins: Array(512).fill(255), sampleRate: 44100 }
+  const preview = stage.read(input)!
+  expect(preview.source).toBe('preview')
+  expect(preview.bins).toEqual(stage.read({ ...input, bins: [] })?.bins)
+  expect(preview.power).toBeGreaterThan(0)
+  expect(preview.power).toBeLessThan(1)
+  expect(stage.read({ ...input, mode: 'silent' })).toMatchObject({ source: 'silent', power: 0, paused: true })
+  expect(stage.read({ ...input, mode: 'live' })).toMatchObject({ sampleRate: 44100, power: 1 })
+  expect(stage.read({ ...input, mode: 'live', sampleRate: NaN })!.bins.length).toBe(0)
+  host.hidden = () => true
+  expect(stage.read(input)!.bins.length).toBe(0)
+  expect(open).not.toHaveBeenCalled()
+  expect(host.requestFrame).not.toHaveBeenCalled()
+  stage.close()
+})
+
+it('中频与人声都覆盖 1,100 Hz，过 1,200 Hz 只保留人声', () => {
+  const bins = new Uint8Array(1024)
+  const bands = { bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }
+  bins[55] = 255
+  readSpectrumBands(bands, bins, 40960)
+  expect(bands.mid).toBeGreaterThan(0)
+  expect(bands.vocal).toBeGreaterThan(0)
+  bins.fill(0)
+  bins[60] = 255
+  readSpectrumBands(bands, bins, 40960)
+  expect(bands.mid).toBe(0)
+  expect(bands.vocal).toBeGreaterThan(0)
+})
+
 it('在同一窗口向两个消费者广播同一份 SpectrumFrame，并只读取一次 FFT', () => {
   const { host, flush } = fakeHost()
   const input = source()

@@ -18,10 +18,12 @@ import { applyLyricSegments, lyricSegmentEntries } from '../../../../core/lyricS
 import type { Theme } from '../../../../core/theme'
 import { active, type Clock, type Command, type State } from '../../../../shared/model'
 import { engine } from '../../audio/dsp'
+import { spectrumFrameScheduler } from '../../audio/spectrumFrameScheduler'
 import cover from '../../../../../resources/icon/brand/cover.svg?inline'
 
-function levels(bins: Uint8Array) {
-  const hz = (engine.sampleRate || 44100) / (2 * bins.length)
+// 旧内置特效沿用字节量程和原有取平均方式，Folium 只使用归一化快照。
+function levels(bins: Uint8Array, rate: number) {
+  const hz = (rate || 44100) / (2 * bins.length)
   function band(from: number, to: number) {
     const start = Math.floor(from / hz)
     const end = Math.min(bins.length, Math.floor(to / hz) + 1)
@@ -252,6 +254,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
+        // 播放页拖动或挂起时也会传入 preview，此时仍属于真实会话。
+        isPreviewMode: !!studio,
         sceneHost: !wallpaper && !studio,
         cinema: !wallpaper && !studio ? display.cinema : undefined,
         calmScene: reduce || feedback,
@@ -352,28 +356,44 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   useEffect(() => {
     if (port && overlap) return bindOverlap(port, overlap)
   }, [port, overlap])
-  // 切换样式后立即发送时钟锚点，即使当前已暂停。
+  const reader = useRef<ReturnType<typeof spectrumFrameScheduler.attachStage> | undefined>(undefined)
   useEffect(() => {
     if (!port) return
-    // 暂停或跳转后可能仍保留上次解码采样。只有工作室能主动冻结独立的预览频谱。
-    const bins = !still && (!paused || studio) && clock.session === s.session
-      ? Uint8Array.from(clock.bins) : new Uint8Array(0)
+    const stage = reader.current = spectrumFrameScheduler.attachStage()
+    return () => {
+      stage.close()
+      if (reader.current === stage) reader.current = undefined
+    }
+  }, [port])
+  // 切换样式后立即发送时钟锚点，即使当前已暂停。复用原端口，不为模组增设逐帧通信。
+  useEffect(() => {
+    if (!port || activePort.current !== port) return
+    const buffering = clock.session !== s.session || !!clock.buffering
+    const timestamp = performance.now()
+    const spectrum = reader.current?.read({
+      session: s.session, timestamp, mediaTime: studio ? timestamp / 1000 : time,
+      sampleRate: clock.sampleRate ?? (engine.sampleRate || 44100), bins: clock.bins,
+      mode: still || paused || buffering || exporting ? 'silent' : studio ? 'preview' : 'live'
+    })
+    if (!spectrum) return
+    const { bins } = spectrum
     port.postMessage(
       {
         session: s.session,
-        buffering: clock.session !== s.session || !!clock.buffering,
+        buffering,
         time: stageTime,
         mediaTime: time,
         speed: p.speed,
         paused,
         sent: Date.now(),
+        spectrum,
         bins,
-        bands: levels(bins),
+        bands: levels(bins, spectrum.sampleRate),
         ...(previewDuration ? { previewDuration } : {})
       },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, previewDuration])
+  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, exporting, previewDuration])
   // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
   const readyMode = typeof stageState === 'object' && stageState.mode === p.style ? stageState.mode : undefined
   return (

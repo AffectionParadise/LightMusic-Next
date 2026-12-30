@@ -1,0 +1,221 @@
+import type { SpectrumFrame } from '../shared/spectrumFrame'
+import { foliumAudio, foliumBudget } from './foliumAudio'
+
+type Size = Readonly<{ width: number; height: number }>
+type Dispose = () => void
+type Frame = (timestamp: number) => void
+type Resize = (size: Size) => void
+type Scope = {
+  onFrame: (listener: Frame) => Dispose
+  onResize: (container: Element, listener: Resize) => Dispose
+}
+type StageState = {
+  session: number
+  mode: string
+  paused: boolean
+  staticMode: boolean
+  preview: boolean
+  exporting: boolean
+  frameLimit?: number
+}
+type Mount = { audio?: unknown; isPaused?: () => boolean; staticMode?: boolean }
+const noop = () => {}
+
+// 一个隔离舞台文档一份。只接管挂载视图，定时器、异常上报和帧循环继续由上游作用域负责。
+export function createFoliumHost(
+  owner: () => Document = () => document,
+  now: () => number = () => performance.now()
+) {
+  let state: StageState | undefined
+  let snapshot: SpectrumFrame | undefined
+  let revision = 0
+  let frameRevision = -1
+  let timestamp = -Infinity
+  let lastWindowFrame = -Infinity
+  let due = -Infinity
+  let coalesced = 0
+  let lastId = -1
+  let received = -Infinity
+  let consumed = 0
+  let lastRead = -1
+  let closed = false
+  let presented = 0
+  let skipped = 0
+  let resized = 0
+  let discarded = 0
+  const mounts = new Set<Dispose>()
+  const budgets = new Map<string, { users: number; cost: ReturnType<typeof foliumBudget> }>()
+  const visible = () => !closed && !!state && !owner().hidden && !owner().defaultView?.closed
+  const still = () => !!state?.staticMode || !!state?.exporting
+  const paused = () => !visible() || still() || !!state?.paused
+  const read = () => {
+    if (paused() || !snapshot || snapshot.session !== state?.session) return
+    // 预览只读独立合成帧。真实播放丢失时钟时停止使用旧的峰值。
+    if (state.preview ? snapshot.source !== 'preview' :
+      snapshot.source !== 'live' || now() - received > 350) return
+    return snapshot
+  }
+  // 只统计模组实际读取的有效帧。诊断探针、同帧多次读取和静音均不增加计数。
+  function consume() {
+    const frame = read()
+    if (frame && lastRead !== frame.frameId) {
+      consumed++
+      lastRead = frame.frameId
+    }
+    return frame
+  }
+  function configure(next: StageState) {
+    if (closed) return
+    if (state?.session !== next.session || state.preview !== next.preview) {
+      snapshot = undefined
+      lastId = -1
+      lastRead = -1
+    }
+    if (state?.session !== next.session || state.mode !== next.mode || state.paused !== next.paused ||
+        state.staticMode !== next.staticMode || state.exporting !== next.exporting || state.preview !== next.preview)
+      revision++
+    if (state?.frameLimit !== next.frameLimit || state?.preview !== next.preview || state?.mode !== next.mode)
+      due = -Infinity
+    state = next
+    if (still() || next.paused) snapshot = undefined
+  }
+  function accept(frame: SpectrumFrame) {
+    if (closed || !state || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
+        frame.frameId < 0 || frame.frameId < lastId) {
+      discarded++
+      return false
+    }
+    lastId = frame.frameId
+    snapshot = undefined
+    if (!paused() && !frame.paused && frame.playing && frame.source === (state.preview ? 'preview' : 'live') &&
+        frame.bins instanceof Uint8Array && frame.bins.length > 0 && frame.bins.length <= 16384 &&
+        frame.fftSize === frame.bins.length * 2 && frame.bands) {
+      snapshot = frame
+      received = now()
+    }
+    return true
+  }
+  function beginFrame(time: number) {
+    // 动画库可在同一文档帧内多次刷新，库时间戳不同也只能分发一次。
+    const timeline = owner().timeline?.currentTime
+    const current = typeof timeline === 'number' ? timeline : time
+    if (!visible() || !Number.isFinite(time) || time <= timestamp || current <= lastWindowFrame) {
+      coalesced++
+      return false
+    }
+    lastWindowFrame = current
+    const fps = state?.preview ? Math.min(30, state.frameLimit || 30) : state?.frameLimit || 0
+    if (fps > 0) {
+      if (current < due - 0.5 && frameRevision === revision) return false
+      const step = 1000 / fps
+      due = (current >= due && current - due < step ? due : current) + step
+    }
+    // 中途切歌或换场景时，同一批剩余回调不能读到新会话。下一次宿主帧重新核验。
+    timestamp = time
+    frameRevision = revision
+    return true
+  }
+  function mount(id: string, where: string, element: Element, view: Mount, scope: Scope) {
+    const doc = element.ownerDocument
+    const mode = where.startsWith('visualizer ') ? 'mod:' + where.slice('visualizer '.length) : undefined
+    const budget = budgets.get(id) ?? { users: 0, cost: foliumBudget() }
+    budget.users++
+    budgets.set(id, budget)
+    let ended = false
+    let dirty = 0
+    const active = () => !ended && visible() && owner() === doc && element.ownerDocument === doc &&
+      element.isConnected && (!mode || state?.mode === mode)
+    const isPaused = () => !active() || paused() || !!view.isPaused?.()
+    const audio = foliumAudio(() => isPaused() ? undefined : consume())
+    const frames = new Map<Frame, Dispose>()
+    const sizes = new Set<Dispose>()
+    function onFrame(callback: Frame) {
+      if (typeof callback !== 'function') throw new TypeError('onFrame 需要回调函数')
+      if (ended || closed) return noop
+      const existing = frames.get(callback)
+      if (existing) return existing
+      // 帧内重新订阅时，同一时间戳仍属于旧批次，新监听器只能从下一帧开始。
+      let last = timestamp, lastDirty = -1, lastRevision = -1
+      const off = scope.onFrame(time => {
+        if (!active() || frames.get(callback) !== cancel || frameRevision !== revision ||
+            time !== timestamp || time <= last) return
+        last = time
+        if (still() && dirty === lastDirty && revision === lastRevision) return
+        if (!still() && !budget.cost.admit(time)) {
+          skipped++
+          return
+        }
+        lastDirty = dirty
+        lastRevision = revision
+        presented++
+        const start = now()
+        // 异常和异步拒绝交回上游按模组隔离，失败的帧仍须计入该模组的预算。
+        try { return callback(time) } finally { budget.cost.charge(now() - start) }
+      })
+      const cancel = () => {
+        if (frames.get(callback) !== cancel) return
+        frames.delete(callback)
+        off()
+      }
+      frames.set(callback, cancel)
+      return cancel
+    }
+    function onResize(callback: Resize) {
+      if (typeof callback !== 'function') throw new TypeError('onResize 需要回调函数')
+      if (ended || closed) return noop
+      let width = -1, height = -1
+      const off = scope.onResize(element, size => {
+        if (!active() || !sizes.has(cancel) || !Number.isFinite(size.width) || !Number.isFinite(size.height) ||
+            size.width < 0 || size.height < 0 || (size.width === width && size.height === height)) return
+        width = size.width
+        height = size.height
+        dirty++
+        resized++
+        return callback(Object.freeze({ width, height }))
+      })
+      const cancel = () => { if (sizes.delete(cancel)) off() }
+      sizes.add(cancel)
+      return cancel
+    }
+    function close() {
+      if (ended) return
+      ended = true
+      mounts.delete(close)
+      frames.forEach(off => off())
+      sizes.forEach(off => off())
+      if (!--budget.users) budgets.delete(id)
+    }
+    if (closed) close()
+    else mounts.add(close)
+    return {
+      bind<T extends object>(context: T) {
+        if (view.audio) Object.assign(context, { audio })
+        if (view.isPaused) Object.assign(context, { isPaused })
+        if ('staticMode' in view)
+          Object.defineProperty(context, 'staticMode', { enumerable: true, get: () => !active() || still() || !!view.staticMode })
+        return Object.freeze(Object.assign(context, { onFrame, onResize }))
+      },
+      close
+    }
+  }
+  return {
+    configure, accept, beginFrame, mount,
+    audio: (current: () => boolean) => foliumAudio(() => current() ? consume() : undefined),
+    report() {
+      const live = read()
+      return {
+        session: state?.session, frameId: lastId, source: live?.source ?? 'silent', consumed,
+        power: live?.power ?? 0, paused: paused(), staticMode: still(), presented, skipped, resized, discarded, coalesced,
+        reduced: [...budgets.values()].filter(b => b.cost.reduced).length
+      }
+    },
+    close() {
+      closed = true
+      state = snapshot = undefined
+      mounts.forEach(stop => stop())
+      budgets.clear()
+    }
+  }
+}
+
+export const foliumHost = createFoliumHost()

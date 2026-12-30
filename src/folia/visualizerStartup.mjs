@@ -401,6 +401,17 @@ function community(code, path) {
 
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
+  // 保留上游共享的帧循环、异常隔离与挂载清理，只在交给模组之前收窄音频和帧能力。
+  if (path.endsWith('/mods/folium/helpers.ts')) {
+    const host = JSON.stringify(fileURLToPath(new URL('./foliumHost.ts', import.meta.url)).replaceAll('\\', '/'))
+    let code = once(source, 'const list = frameList ??= Array.from(frameListeners);',
+      'if (!foliumHost.beginFrame(data.timestamp)) return; const list = frameList ??= Array.from(frameListeners);')
+    code = once(code, 'const scope = createFoliumScope(modId, where, piece);',
+      'const scope = createFoliumScope(modId, where, piece); const client = foliumHost.mount(modId, where, container, owned.view, scope);')
+    code = once(code, 'scope.end();', 'client.close(); scope.end();')
+    code = once(code, 'Object.freeze({ ...owned.view, ...helpers })', 'client.bind({ ...owned.view, ...helpers })')
+    return 'import { foliumHost } from ' + host + '\n' + code
+  }
   if (path.endsWith('/nebbia/nebbiaShaders.ts')) return nebbiaShader(source.replaceAll('\r\n', '\n'))
   if (path.includes('/nebbia/')) return adaptNebbia(source.replaceAll('\r\n', '\n'), path, once)
   if (path.endsWith('/pixi.js/lib/rendering/renderers/gl/shader/program/getMaxFragmentPrecision.mjs'))
@@ -485,6 +496,9 @@ export function adaptVisualizerStartup(source, filename) {
       'const scenePresets = ' + JSON.stringify(PRESETS) + ';\n' + visible
   }
   if (!path.includes('/mods/community/')) return
+  // 星潮换行时同步刷新参数，动画交给同一帧回调绘制。静态模式没有持续帧，仍立即更新。
+  if (path.endsWith('/community/stardrift/client.mjs'))
+    return once(source, '        draw();', '        if (ctx.staticMode) draw();')
   if (path.endsWith('/signal-channel/vendor/signal-engine.mjs') && this?.emitFile)
     source = emitSignalAssets(source, asset => this.emitFile(asset))
   if (path.endsWith('/community/huajian/vendor/pixi.min.mjs')) return pixi(source)

@@ -1,15 +1,14 @@
-import { readSpectrumBands, type SpectrumEnergy } from '../../../core/spectrumEnergy'
+import { readSpectrumBands, spectrumPower, type SpectrumEnergy } from '../../../core/spectrumEnergy'
 import { beatOnset } from '../../../core/spectrumBeat'
 import type { FoliaFeatures } from '../../../shared/foliaAnalysis'
 import {
-  clampSpectrumValue,
   emptySpectrumBands,
   emptySpectrumEnergy,
-  type SpectrumBands,
   type SpectrumFrame,
   type SpectrumFrameSource
 } from '../../../shared/spectrumFrame'
 import { shareSpectrum } from './spectrumBus'
+import { stageSpectrum, type StageSpectrumInput } from './stageSpectrum'
 
 export type SpectrumFrameConsumerState = {
   session: number
@@ -71,16 +70,6 @@ function copyEnergy(value: SpectrumEnergy | undefined) {
     : emptySpectrumEnergy()
 }
 
-function powerOf(bands: SpectrumBands) {
-  return clampSpectrumValue(
-    0.32 * bands.bass +
-    0.24 * bands.lowMid +
-    0.18 * bands.mid +
-    0.2 * bands.vocal +
-    0.06 * bands.treble
-  )
-}
-
 function sourceFrame(
   session: number,
   frameId: number,
@@ -101,7 +90,7 @@ function sourceFrame(
     timestamp,
     sampleRate: source?.rate ?? 0,
     fftSize: source?.fftSize ?? 0,
-    power: powerOf(bands),
+    power: spectrumPower(bands),
     bands,
     energy: copyEnergy(energy),
     bins,
@@ -143,8 +132,11 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   let frameId = 0
   let reads = 0
   let publishes = 0
+  let sharedFrame: SpectrumFrame | undefined
+  const stages = new Set<object>()
 
   function closeSource() {
+    sharedFrame = undefined
     source?.close()
     source = undefined
     sourceSession = undefined
@@ -265,18 +257,19 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
     if (frame.source === 'live' && active?.mediaTime && !host.hidden?.()) {
       const analysis = states.find(({ state }) => state.enabled !== false && state.playing &&
         !state.paused && state.session === session && state.analysis?.beatTimes.length)?.state.analysis
-      if (analysis) {
+      if (analysis || stages.size) {
         try {
           const time = active.mediaTime()
           if (time !== undefined && Number.isFinite(time) && time >= 0) {
             frame.mediaTime = time
-            frame.onset = beatOnset(analysis.beatTimes, time, analysis.coverage)
+            if (analysis) frame.onset = beatOnset(analysis.beatTimes, time, analysis.coverage)
           }
         } catch { /* 音频设备交接时媒体时钟可能已释放，本帧仍使用原始频段。 */ }
       }
     }
     lastSample = now
     lastSession = session
+    sharedFrame = frame
     due = now + interval
     publish(frame, states, session, now)
     return frame
@@ -326,8 +319,26 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
     }
   }
 
+  // 舞台只在原有媒体时钟消息到达时取快照。它不启动采样、创建分析器或持有音频图。
+  function attachStage() {
+    const token = {}
+    stages.add(token)
+    let lastId = -1
+    return {
+      read(input: StageSpectrumInput) {
+        if (!stages.has(token)) return
+        const shared = sharedFrame && sharedFrame.frameId >= lastId && source?.current() ? sharedFrame : undefined
+        const frame = stageSpectrum(host.hidden?.() ? { ...input, mode: 'silent' } : input, shared, () => ++frameId)
+        lastId = frame.frameId
+        return frame
+      },
+      close() { stages.delete(token) }
+    }
+  }
+
   return {
     subscribe,
+    attachStage,
     wake,
     getStats(): SpectrumFrameSchedulerStats {
       return {
@@ -348,6 +359,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
         subscriber.latest = undefined
       }
       subscribers.clear()
+      stages.clear()
       closeSource()
     }
   }

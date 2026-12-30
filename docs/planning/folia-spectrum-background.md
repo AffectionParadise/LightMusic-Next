@@ -300,6 +300,8 @@ type SpectrumFrame = {
 
 ### P4 对外 Folium 兼容层
 
+已接入固定版本的音频和挂载接口。参见[接口差异](../../third-party/folia/README.md#folium-音频与挂载回调)与[双画布实测](../reports/folium-compatibility.md)。
+
 目标是让舞台和未来模组使用稳定的只读能力。
 
 - 实现 `getPower`、`getBands`、`getSpectrum` 的轻音适配层，内部仍使用 `SpectrumFrame`。

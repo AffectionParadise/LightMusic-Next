@@ -504,6 +504,7 @@ export function foliaCachePath() {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/core/spectrumBeat.ts'),
+    join(root, 'src/shared/spectrumFrame.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
     join(root, 'src/renderer/src/ui/Btn.tsx'),
     join(root, 'src/renderer/src/ui/createIcon.tsx'),
