@@ -49,7 +49,10 @@ for (const [config, name] of [[main, 'LightMusic（快照）'], [hot, 'LightMusi
   if (config === hot) {
     assert.equal(config.runtimeExecutable, 'npm')
     assert.ok(config.runtimeArgs.includes('--remoteDebuggingPort=' + renderer.port))
-    assert.match('starting electron app...', new RegExp(ready.pattern))
+    const pattern = new RegExp(ready.pattern)
+    assert.match('DevTools listening on ws://127.0.0.1:' + renderer.port + '/devtools/browser/id', pattern)
+    assert.doesNotMatch('starting electron app...', pattern)
+    assert.doesNotMatch('DevTools listening on ws://127.0.0.1:9323/devtools/browser/id', pattern)
   } else assert.ok(config.args.includes('--remote-debugging-port=' + renderer.port))
 }
 const ready = main.serverReadyAction
@@ -70,6 +73,12 @@ await withSnapshot(
       assert.match('LightMusic snapshot renderer ready ' + port, new RegExp(ready.pattern))
       const deadline = AbortSignal.timeout(3000)
       assert.ok(await waitForRenderer(snapshot, port, deadline))
+      // 调试器在页面就绪后才附加，读取页面创建以来的消息，避免遗漏首次加载错误。
+      assert.deepEqual(await w.pageErrors(), [])
+      const diagnostics = (await w.consoleMessages())
+        .filter((message) => ['warning', 'error'].includes(message.type()))
+        .map((message) => message.text())
+      assert.deepEqual(diagnostics, [])
       // 发现目标期间保持短命的真实封面工作线程存活，复现调试器附加线程的竞态。
       const asset = readdirSync(join(snapshot, 'out/renderer/assets'))
         .find((file) => /^stillArtwork\.worker-.*\.js$/.test(file))

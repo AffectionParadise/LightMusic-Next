@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright'
 import { build } from 'electron-vite'
+import { createLogger } from 'vite'
 import { stop as stopEsbuild } from 'esbuild'
 import { playerBuildInputs, playerFingerprint } from '../../scripts/debug-player.mjs'
 import { snapshotProfile, withSnapshot } from '../../scripts/debug-snapshot.mjs'
@@ -142,7 +143,10 @@ try {
       const change = '\nthrow new Error("Not part of the running snapshot")\n'
       for (const entry of ['src/main/index.ts', 'src/preload/index.ts', 'src/renderer/src/index.tsx'])
         appendFileSync(entry, change)
-      await build({ logLevel: 'error' })
+      // 保留真实构建诊断，检查混合导入和第三方注释等只在重新打包时出现的警告。
+      const logger = createLogger('warn')
+      await build({ logLevel: 'warn', customLogger: logger })
+      assert.equal(logger.hasWarned, false, '快照重建出现警告，详见上方构建输出')
       assert.ok(readFileSync('out/main/index.js', 'utf8').includes('Not part of the running snapshot'))
       const after = await read()
       assert.equal(app.process().pid, pid)

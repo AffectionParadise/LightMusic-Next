@@ -128,6 +128,7 @@ export function playerBuildInputs() {
     'third-party/folia/mods/extensions/bpm-style-director/estimator.mjs',
     ...globSync('third-party/folia/mods/community/*/mod.json').sort(),
     'electron.vite.config.ts',
+    'scripts/debug-port.ts',
     'tsconfig.json',
     'package.json'
   ]

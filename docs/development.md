@@ -40,7 +40,11 @@ npm run dev
 ### 热更新与快照调试
 
 - **保持当前试听版本**　运行 `npm run dev:snapshot`，或在 VS Code 选择「LightMusic（快照）」。渲染端口为 `9323`，资料目录是 `.scratch/vscode-snapshot-profile`。修改工作区后重新启动快照才加载新代码。
-- **边改边看**　运行 `npm run dev`，或选择「LightMusic（热更新）」。资料目录是 `.scratch/vscode-profile`。首次启动会先编译 Folia，等调试控制台出现 `starting electron app...` 后，VS Code 再连接渲染端口 `9322`。代码变化可能刷新页面或重启主进程。
+- **边改边看**　运行 `npm run dev`，或选择「LightMusic（热更新）」。资料目录是 `.scratch/vscode-profile`。首次启动会先编译 Folia。Electron 输出 `DevTools listening` 并确认端口为 `9322` 后，VS Code 才附加渲染调试器。代码变化可能刷新页面或重启主进程。
+
+F5 启动前会检查本机渲染调试端口。如果控制台提示端口已被占用或不可用，本次只调试主进程，避免误连其他窗口。先确认是否已有同模式的调试实例，保存进度并退出该实例后重新按 F5。热更新首次加载时，界面模块载入前断点可能暂时为空心。等主界面出现后再检查断点是否绑定。
+
+控制台中的 `Debugger attached.` 和 `Waiting for the debugger to disconnect...` 分别说明调试器已连接和子进程正在等待断开。两条消息可能随构建进程的启停重复出现。如果随后能看到主界面，且停止调试后相关进程正常退出，无需处理。
 
 Windows 下，如果 F5 提示找不到 `node` 或 `npm`，先在新终端用 `where.exe node`、`where.exe npm` 和 `node -v` 确认 Node.js 26 已启用。快照与热更新都优先使用 VS Code 继承的 PATH，再查当前用户的 `~/.nvmd/bin` 和 `%ProgramFiles%\nodejs`。使用其他安装目录时，将包含 `node.exe` 和 npm 的目录加入用户 PATH，完全退出 VS Code 后重新打开项目。这两项调试配置不会修改系统 PATH。
 

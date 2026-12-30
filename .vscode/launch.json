@@ -87,7 +87,7 @@
       "autoAttachChildProcesses": true,
       "outputCapture": "std",
       "serverReadyAction": {
-        "pattern": "\\bstarting electron app\\.\\.\\.",
+        "pattern": "DevTools listening on ws://(?:127\\.0\\.0\\.1|localhost):9322/devtools/browser/",
         "action": "startDebugging",
         "name": "LightMusic 渲染进程",
         "killOnServerStop": true

@@ -17,6 +17,7 @@ import {
 import { join, resolve } from 'node:path'
 import electron from 'electron'
 import { buildPlayer } from './debug-player.mjs'
+import { rendererPortAvailable } from './debug-port.ts'
 import { prepareAssets, prepareStage } from './debug-folia.mjs'
 import { buildFolia } from './folia.mjs'
 
@@ -139,7 +140,12 @@ export async function waitForRenderer(dir, port, signal) {
 if (import.meta.main) {
   await withSnapshot(async (dir, env) => {
     console.log('LightMusic 调试快照', dir)
-    const child = spawn(electron, [dir, ...process.argv.slice(2)], { env, stdio: 'inherit' })
+    const args = process.argv.slice(2)
+    const port = Number(args.find((arg) => arg.startsWith('--remote-debugging-port='))?.split('=')[1])
+    const attach = env.LIGHTMUSIC_DEBUG_RENDERER === '1' && Number.isInteger(port) && port > 0 && port < 65536
+    const busy = attach && !(await rendererPortAvailable(port))
+    const flags = busy ? args.filter((arg) => !arg.startsWith('--remote-debugging-port=')) : args
+    const child = spawn(electron, [dir, ...flags], { env, stdio: 'inherit' })
     if (child.pid) {
       try {
         writeFileSync(join(dir, '.lightmusic-next.pid'), String(child.pid))
@@ -148,8 +154,7 @@ if (import.meta.main) {
       }
     }
     const renderer = new AbortController()
-    const port = Number(process.argv.find((arg) => arg.startsWith('--remote-debugging-port='))?.split('=')[1])
-    if (env.LIGHTMUSIC_DEBUG_RENDERER === '1' && Number.isInteger(port) && port > 0 && port < 65536)
+    if (attach && !busy)
       void waitForRenderer(dir, port, renderer.signal).then((ready) => {
         if (ready && !renderer.signal.aborted) console.log('LightMusic snapshot renderer ready', port)
       })

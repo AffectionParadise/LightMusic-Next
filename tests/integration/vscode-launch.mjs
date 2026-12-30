@@ -3,11 +3,30 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { rendererPortAvailable } from '../../scripts/debug-port.ts'
 
 const { configurations } = JSON.parse(readFileSync('.vscode/launch.json', 'utf8'))
 const snapshot = configurations.find((item) => item.name === '快照主进程')
 const hot = configurations.find((item) => item.name === 'LightMusic 主进程')
 const script = '${workspaceFolder}/scripts/vscode-node.sh'
+
+test('调试端口被占用时不连接已有实例，释放后可以重新附加', async () => {
+  let contacts = 0
+  const other = createServer((socket) => { contacts++; socket.destroy() })
+  other.listen(0, '127.0.0.1')
+  await once(other, 'listening')
+  const { port } = other.address()
+  try {
+    assert.equal(await rendererPortAvailable(port), false)
+    assert.equal(contacts, 0)
+  } finally {
+    await new Promise(resolve => other.close(resolve))
+  }
+  assert.equal(await rendererPortAvailable(port), true)
+  assert.equal(await rendererPortAvailable(port), true)
+})
 
 for (const platform of ['osx', 'linux']) {
   test(platform + ' 两种调试入口保留参数和独立资料环境', () => {

@@ -2,9 +2,21 @@ import { defineConfig } from 'electron-vite'
 import { buildSync } from 'esbuild'
 import react from '@vitejs/plugin-react'
 import { randomBytes } from 'node:crypto'
+import { rendererPortAvailable } from './scripts/debug-port'
 const nonce = randomBytes(20).toString('base64')
 export default defineConfig({
   main: {
+    plugins: [{
+      name: 'lightmusic-zod-comment-examples',
+      enforce: 'pre',
+      transform(code, id) {
+        // Zod 4 的两段说明用反引号举例，Rollup 也会把示例当作优化指令。
+        // 仅改写独立注释行内的示例，保留实际调用标记、行号和其他构建诊断。
+        if (!/\/node_modules\/zod\/v4\/core\/(?:util|regexes)\.js$/.test(id)) return
+        const text = code.replace(/^([ \t]*(?:\/\/|\*)[^\r\n]*?)`@__PURE__`/gm, '$1`__PURE__`')
+        if (text !== code) return { code: text, map: null }
+      }
+    }],
     define: {
       // 未分发 ws 的两个可选原生扩展。构建时排除探测，避免热更新将缺失模块提升为启动异常。
       'process.env.WS_NO_BUFFER_UTIL': 'true',
@@ -48,6 +60,16 @@ export default defineConfig({
     worker: {format:'es'},
     plugins: [
       react(),
+      {
+        name: 'lightmusic-hot-debug-port',
+        apply: 'serve',
+        async configureServer() {
+          // electron-vite 在开发服务器就绪后才读取此变量并启动 Electron。
+          const port = Number(process.env.REMOTE_DEBUGGING_PORT)
+          if (process.env.LIGHTMUSIC_PROFILE && Number.isInteger(port) && port > 0 && port < 65536 &&
+              !(await rendererPortAvailable(port))) delete process.env.REMOTE_DEBUGGING_PORT
+        }
+      },
       {
         name: 'lightmusic-dev-csp',
         apply: 'serve',
