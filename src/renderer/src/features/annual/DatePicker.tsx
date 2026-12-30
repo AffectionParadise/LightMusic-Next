@@ -1,8 +1,7 @@
-import { usePreviewExit } from '../../lib/Interactions'
-import { openModal, closeModal } from '../../ui/modalMotion'
+import { useDatePickerLayout } from './useDatePickerLayout'
 import { Icon } from '../../ui/Controls'
 import { FieldClear } from '../../ui/Inputs'
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import {
   ArrowRight,
   CalendarClock,
@@ -36,7 +35,12 @@ import {
   isInside,
   monthName,
   monthCaption,
-  gridStart
+  gridStart,
+  calendarTarget,
+  pageMonths,
+  tileMonths,
+  rangeDraft,
+  pickDate
 } from './calendarGrid'
 export { periodCaption } from './calendarGrid'
 type Props = {
@@ -48,41 +52,6 @@ type Props = {
   close: () => void
 }
 
-// 模态框隔离播放快捷键并锚定工具栏，高缩放时为日历和页脚留足空间。
-function usePlacement(trigger: Props['trigger']) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const node = ref.current!
-    const anchor = trigger.current!
-    const place = () => {
-      const bar = anchor.parentElement!.getBoundingClientRect()
-      const rightAligned = bar.right - node.offsetWidth
-      const x = Math.min(
-        innerWidth - node.offsetWidth - 12,
-        anchor.dataset.range ? Math.max(bar.left, rightAligned) : rightAligned
-      )
-      const y = Math.min(innerHeight - node.offsetHeight - 12, bar.bottom + 6)
-      node.style.left = Math.max(12, x) + 'px'
-      node.style.top = Math.max(12, y) + 'px'
-    }
-    // 直接聚焦选中日期，避免先选中起始输入框的文字。
-    node.querySelector<HTMLButtonElement>('[data-cell][tabindex="0"]')?.setAttribute('autofocus', '')
-    openModal(node)
-    place()
-    const observer = new ResizeObserver(place)
-    observer.observe(node)
-    observer.observe(anchor.parentElement!)
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('resize', place)
-      observer.disconnect()
-      closeModal(node)
-      anchor.focus({ preventScroll: true })
-    }
-  }, [trigger])
-  return ref
-}
-
 export function DatePicker({ query: q, years, en, trigger, apply, close }: Props) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const custom = q.kind === 'custom'
@@ -92,18 +61,13 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   const [view, setView] = useState(initial)
   const [cursor, setCursor] = useState(q.day)
   const [leftMonth, setLeftMonth] = useState(() => monthStart(q.day))
-  const [wide, setWide] = useState(innerWidth >= 880)
+  const { ref, focusGrid, wide, hover, point } = useDatePickerLayout(trigger)
   const dateId = useId()
-  const [from, setFrom] = useState(isoDay(range.start))
-  const [to, setTo] = useState(isoDay(range.end))
-  const [edge, setEdge] = useState<'start' | 'end'>('start')
-  const [hover, point] = useState<number>()
-  usePreviewExit(hover !== undefined, () => point(undefined))
+  const [draft, setDraft] = useState(() => rangeDraft(range.start, range.end))
+  const { start: from, end: to, edge } = draft
   const [typed, edit] = useState<string>()
   const typedDay = typed === undefined ? undefined : parseDay(q.kind === 'month' ? typed + '-01' : typed)
   const canType = q.kind === 'day' || q.kind === 'week' || q.kind === 'month'
-  const ref = usePlacement(trigger)
-  const focusGrid = useRef(true)
   const two = custom && wide && view === 'day'
   const start = parseDay(from)
   const end = parseDay(to)
@@ -118,8 +82,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
         : custom && edge === 'end' && start !== undefined
           ? { start: Math.min(start, hover), end: Math.max(start, hover) }
           : undefined
-  const columns = view === 'day' ? 7 : view === 'quarter' ? 2 : 3
-  const stride = view === 'year' ? 144 : view === 'day' ? 1 : 12
+  const stride = pageMonths(view)
   const current = t('回到当前', 'Current period')
   const maxPage = two ? shiftMonth(monthStart(lastDay), -1) : monthStart(lastDay)
   // 第二个月收起后在剩余网格保留焦点日期。
@@ -127,22 +90,6 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   const painted = two ? [origin, shiftMonth(origin, 1)] : [origin]
   const recent = years.filter((y) => y !== yearOf(today))
 
-  useLayoutEffect(() => {
-    const breakpoint = matchMedia('(min-width: 880px)')
-    const resize = () => {
-      point(undefined)
-      setWide(breakpoint.matches)
-    }
-    breakpoint.addEventListener('change', resize)
-    return () => breakpoint.removeEventListener('change', resize)
-  }, [])
-  useLayoutEffect(() => {
-    const node = ref.current!
-    if (focusGrid.current) {
-      node.querySelector<HTMLButtonElement>('[data-cell][tabindex="0"]')?.focus({ preventScroll: true })
-      focusGrid.current = false
-    }
-  })
   function go(day: number, next: View = view, focus = true) {
     const d = limit(day)
     point(undefined)
@@ -166,52 +113,29 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
     if (view !== initial) {
       go(day, view === 'year' && initial !== 'quarter' ? 'month' : initial)
     } else if (custom) {
-      if (edge === 'start' || start === undefined) {
-        setFrom(isoDay(day))
-        setTo('')
-        setEdge('end')
-      } else {
-        setFrom(isoDay(Math.min(start, day)))
-        setTo(isoDay(Math.max(start, day)))
-        setEdge('start')
-      }
+      setDraft(pickDate(draft, day))
       go(day)
     } else apply({ kind: q.kind, day })
   }
   function shortcut(n: number) {
     const first = Math.max(0, today - n + 1)
-    setFrom(isoDay(first))
-    setTo(isoDay(today))
-    setEdge('start')
+    setDraft(rangeDraft(first, today))
     go(today, 'day', false)
     if (wide) setLeftMonth(Math.max(0, shiftMonth(monthStart(today), -1)))
   }
   function move(e: KeyboardEvent<HTMLButtonElement>, day: number, index: number) {
-    const steps: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -columns,
-      ArrowDown: columns,
-      Home: -(index % columns),
-      End: columns - 1 - (index % columns)
-    }
-    const delta = steps[e.key]
-    let target
-    if (e.key === 'PageUp' || e.key === 'PageDown') {
-      const n = e.shiftKey && view === 'day' ? 12 : stride
-      target = shiftMonth(day, e.key === 'PageUp' ? -n : n)
-    } else if (delta !== undefined) {
-      const n = view === 'quarter' ? 3 : view === 'year' ? 12 : 1
-      target = view === 'day' ? day + delta : shiftMonth(day, delta * n)
-    } else return
+    if (compositionKey(e.nativeEvent)) return
+    const target = calendarTarget(view, day, index, e.key, e.shiftKey)
+    if (target === undefined) return
     e.preventDefault()
     go(target)
-    if (view === 'day') point(limit(target))
+    if (view === 'day') point(target)
   }
 
   function field(which: 'start' | 'end') {
     const first = which === 'start'
-    const value = first ? from : to
+    const value = draft[which]
+    const update = (text: string) => setDraft(current => ({ ...current, [which]: text }))
     const name = first ? t('开始日期', 'Start date') : t('结束日期', 'End date')
     return (
       <div className="date-field" data-active={edge === which}>
@@ -227,13 +151,12 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
           aria-invalid={first ? start === undefined : !waiting && !valid}
           onFocus={(e) => {
             e.currentTarget.select()
-            setEdge(which)
+            setDraft(current => ({ ...current, edge: which }))
             go(parseDay(value) ?? cursor, 'day', false)
           }}
           onChange={(e) => {
             const text = e.currentTarget.value
-            if (first) setFrom(text)
-            else setTo(text)
+            update(text)
             const d = parseDay(text)
             if (d !== undefined) go(d, 'day', false)
           }}
@@ -241,7 +164,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
         <FieldClear
           visible={!!value}
           label={first ? t('清空起始日', 'Clear start') : t('清空截止日', 'Clear end')}
-          onClear={() => (first ? setFrom('') : setTo(''))}
+          onClear={() => update('')}
         />
       </div>
     )
@@ -301,7 +224,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
   }
   function tiles(kind: Exclude<View, 'day'>) {
     const n = kind === 'quarter' ? 4 : 12
-    const step = kind === 'year' ? 12 : kind === 'quarter' ? 3 : 1
+    const step = tileMonths(kind)
     return (
       <div className="date-tiles" role="group" aria-label={caption}>
         {Array.from({ length: n }, (_, i) => {

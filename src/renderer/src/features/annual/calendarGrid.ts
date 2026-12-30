@@ -1,4 +1,4 @@
-import { bounds, dayDate, dayMs, isoDay, lastDay, type Query, type Span } from '../../../../core/listeningRange'
+import { bounds, dayDate, dayMs, isoDay, lastDay, parseDay, shiftMonth, type Query, type Span } from '../../../../core/listeningRange'
 import { spanLabel } from './reportLabels'
 
 export type Period = Exclude<Query, { kind: 'all' }>
@@ -47,4 +47,40 @@ export function periodCaption(q: Period, en: boolean) {
     case 'custom':
       return spanLabel(bounds(q))
   }
+}
+
+// 按钮翻页与键盘翻页均以月为单位。日期格横向移动一天，其余视图按单元覆盖的月份移动。
+export const pageMonths = (view: View) => view === 'year' ? 144 : view === 'day' ? 1 : 12
+export const tileMonths = (view: Exclude<View, 'day'>) => view === 'year' ? 12 : view === 'quarter' ? 3 : 1
+
+export function calendarTarget(view: View, day: number, index: number, key: string, shift: boolean) {
+  if (key === 'PageUp' || key === 'PageDown') {
+    const months = shift && view === 'day' ? 12 : pageMonths(view)
+    return limit(shiftMonth(day, key === 'PageUp' ? -months : months))
+  }
+  const columns = view === 'day' ? 7 : view === 'quarter' ? 2 : 3
+  const steps: Record<string, number> = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: -columns,
+    ArrowDown: columns,
+    Home: -(index % columns),
+    End: columns - 1 - (index % columns)
+  }
+  if (!Object.hasOwn(steps, key)) return
+  const delta = steps[key]
+  return limit(view === 'day' ? day + delta : shiftMonth(day, delta * tileMonths(view)))
+}
+
+export type RangeDraft = { start: string; end: string; edge: 'start' | 'end' }
+
+export function rangeDraft(start: number, end: number): RangeDraft {
+  return { start: isoDay(start), end: isoDay(end), edge: 'start' }
+}
+
+// 手填的倒序日期交给表单报错，点选第二天时才按时间先后归一化。
+export function pickDate(draft: RangeDraft, day: number): RangeDraft {
+  const start = parseDay(draft.start)
+  if (draft.edge === 'start' || start === undefined) return { start: isoDay(day), end: '', edge: 'end' }
+  return rangeDraft(Math.min(start, day), Math.max(start, day))
 }
