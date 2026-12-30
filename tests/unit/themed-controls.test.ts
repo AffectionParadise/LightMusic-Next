@@ -1,8 +1,8 @@
 import { ESLint } from 'eslint'
 import { expect, it } from 'vitest'
 
-// 同一套探针共用项目配置。单独验证冷加载和目录匹配，保留每项原有的超时与规则断言。
-const eslint = new ESLint()
+// 真实目录和规则与项目共用。此处的样本只含标准 JSX，完整 TS 配置与解析器另做集成验证。
+const eslint = new ESLint({ overrideConfigFile: 'scripts/lint/ui.config.mjs' })
 const controlProbe = 'src/renderer/src/features/ControlProbe.tsx'
 const foliaProbe = 'src/folia/Probe.jsx'
 const mainProbe = 'src/main/probe.ts'

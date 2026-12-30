@@ -91,7 +91,7 @@ async function suite(args, i) {
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
     if (line.replaceAll('\\', '/').includes('tests/unit/themed-controls.test.ts > ')) {
-      const phase = line.includes('按实际源码目录加载') ? '项目配置' : '控件规则'
+      const phase = line.includes('按实际源码目录加载') ? '界面规则配置' : '控件规则'
       controls.push({ phase, ...sample })
     }
     if (line.includes('verifies VP9, the output extension, exact audio length and cancellation ')) vp9.push(sample)
