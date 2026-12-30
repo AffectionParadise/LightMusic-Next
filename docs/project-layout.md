@@ -163,6 +163,11 @@
 | 设置帮助 | [总表](../src/renderer/src/features/settings/settingHelp.ts) · [窗口](../src/renderer/src/features/settings/help/windowHelp.ts) · [场景](../src/renderer/src/features/settings/help/sceneHelp.ts) · [混音](../src/renderer/src/features/settings/help/mixHelp.ts) · [音效](../src/renderer/src/features/settings/help/viperHelp.ts) | 对外保留外观和音效分组，键由偏好与操作契约约束 |
 | 托盘菜单 | [样式入口](../src/renderer/src/features/tray/tray.css) · [播放卡片](../src/renderer/src/features/tray/trayPlayer.css) · [控制区](../src/renderer/src/features/tray/trayControls.css) · [操作区](../src/renderer/src/features/tray/trayActions.css) · [响应式规则](../src/renderer/src/features/tray/trayResponsive.css) | 断点和强制配色最后覆盖，真实窗口由 [appearance](../tests/e2e/appearance.mjs) 启动 |
 
+### Folia 双语帮助与界面规则
+
+- 内置标题先查[组合顺序](../src/folia/builtinHelp.js)，按控件用途维护[镜头和场景](../src/folia/help/scene.js)、[歌词排版与书写](../src/folia/help/lyrics.js)、[粒子与后期](../src/folia/help/effects.js)、[肖像与轮盘](../src/folia/help/portrait.js)。[标题索引](../src/folia/help/titleIndex.js)只做匹配，[帮助入口](../src/folia/parameterHelp.js)决定模组专有说明、编号池、曲线及缺省提示。
+- 新增主题表单或原生对话框限制时改[界面规则](../scripts/lint/ui.config.mjs)，用[控件样本](../tests/unit/themed-controls.test.ts)检查目录和语法行为，运行 `npm run lint` 验证[完整配置](../eslint.config.js)与 [TypeScript 集成](../tests/integration/eslint-config.mjs)。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

@@ -1,0 +1,1310 @@
+{
+  "round": 18,
+  "platform": "Windows x64",
+  "node": "26.15.1",
+  "timeZone": "America/New_York",
+  "maxWorkersPerSuite": 4,
+  "hashInput": "两份代码各 2925 个文件，按相对路径排序。src、tests、scripts 中的 JS、TS、JSX、TSX、MJS、CJS、MTS、CTS、CSS 以及 eslint.config.js、package.json、package-lock.json、vitest.config.ts、electron.vite.config.ts、tsconfig.json。每个文件按相对路径、空字节、换行归一为 LF 的 UTF-8 内容、空字节依次计算。",
+  "observation": "起止和收到事件的时间相对本轮并发启动，单位为毫秒。重叠按输出抵达时两套全量及一个桌面进程均存活统计。系统负载每 5 秒采样并在退出前补采。",
+  "revisionNote": "在 cb54912a 的两个独立目录应用本轮差异，均不带共享工作区中其他会话的修改。用北京时间记录系统时刻，测试使用所列时区。",
+  "standalone": {
+    "command": "npm test",
+    "startedAt": "2026-12-30T23:02:59.4769083+08:00",
+    "finishedAt": "2026-12-30T23:04:52.3038419+08:00",
+    "durationSeconds": 109.52,
+    "files": 454,
+    "passedFiles": 454,
+    "tests": 6070,
+    "passedTests": 6070,
+    "exitCode": 0,
+    "baseCommit": "cb54912acd3fe6c620cae886f4d0d50cbf650eba",
+    "sha256": "dc51013868e9a84545a0500c411c52d44ab507f8581bf76096b4c8f67c368f64"
+  },
+  "targetedDesktop": [
+    {
+      "command": "node tests/e2e/folia-help.mjs",
+      "startedAt": "2026-12-30T23:00:45.6863297+08:00",
+      "durationMs": 73770,
+      "exitCode": 0,
+      "styles": 120,
+      "rows": 2071,
+      "mod": 1460
+    },
+    {
+      "command": "node tests/e2e/folia-help.mjs --english",
+      "startedAt": "2026-12-30T23:01:59.4691170+08:00",
+      "durationMs": 72725,
+      "exitCode": 0,
+      "styles": 120,
+      "rows": 2071,
+      "mod": 1460
+    },
+    {
+      "command": "node tests/e2e/folia-notice.mjs",
+      "startedAt": "2026-12-30T23:03:12.1964848+08:00",
+      "durationMs": 19829,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/main-corners.mjs",
+      "startedAt": "2026-12-30T23:03:32.0276405+08:00",
+      "durationMs": 23489,
+      "exitCode": 0
+    },
+    {
+      "command": "node tests/e2e/folia-controls.mjs",
+      "startedAt": "2026-12-30T23:04:27.7955387+08:00",
+      "durationMs": 61505,
+      "exitCode": 0,
+      "styles": 120,
+      "items": {
+        "button": 2300,
+        "disabled": 18,
+        "number": 1057,
+        "range": 1057,
+        "switch": 481,
+        "radio": 23,
+        "text": 13,
+        "select": 299,
+        "label": 460
+      }
+    }
+  ],
+  "differential": {
+    "baseline": {
+      "sources": 1595,
+      "styles": 229,
+      "atLeast500": [
+        "src/folia/builtinHelp.js"
+      ],
+      "lines": 621
+    },
+    "after": {
+      "sources": 1600,
+      "styles": 229,
+      "atLeast500": [],
+      "max": 499
+    },
+    "builtin": {
+      "orderedRows": 206,
+      "exactTitles": 464,
+      "bilingualChecks": 928,
+      "arraySha256": "5f71e8f18a8993736786c5e308b3f98defc1b55dd34973b4c694aaddf3010fea",
+      "digestInput": "JSON.stringify(builtinHelp)，UTF-8，无缩进和尾部换行。",
+      "ambiguousLowercaseTitles": [
+        "guide lines",
+        "color blocks"
+      ]
+    },
+    "fields": {
+      "rows": 240,
+      "originalTitleCount": 613,
+      "exactTitles": 612,
+      "bilingualChecks": 1224,
+      "duplicateRemoved": "Film grain"
+    },
+    "mismatches": 0,
+    "foliaCache": {
+      "originalAndRestored": "b45ac48494cf31240229",
+      "effects.js": "442a28193527ce5535ad",
+      "lyrics.js": "7f412f1cd03c967cd54d",
+      "portrait.js": "4d1075cbc0b9184dae7b",
+      "scene.js": "8b536d8348335d3965f1",
+      "titleIndex.js": "54e9f86fe6b6bef195ec"
+    }
+  },
+  "eslint": {
+    "method": "每组各在两个新的本地依赖目录并发启动 8 个 Node 进程，每个目录 4 个。前两组分别使用原项目入口和提取后的界面入口。目录首次使用，未清空操作系统缓存。每进程导入 ESLint，创建实例，同时为渲染器、Folia 和主进程计算配置，再查一次，最后对三条违规样本各检查一次。",
+    "units": "各阶段依次为经过毫秒、进程 CPU 毫秒和新增的 CommonJS 缓存项数。total 为阶段总毫秒，不含启动 Node 进程本身。split 为是否预先在探针中单独加载 TS 依赖。模块数不含 ESM。",
+    "firstIntegration": {
+      "command": "npm run lint",
+      "elapsedMs": 6324.8488,
+      "timeoutMs": 5000,
+      "failedStage": "全新副本的完整项目配置首次加载，1 项取消，1 项通过，CLI 未执行"
+    },
+    "finalIntegration": {
+      "command": "npm run lint",
+      "exitCode": 0,
+      "dependencyScope": "ESLint 与 typescript-eslint 为集成测试的直接依赖，以下两项计时不含依赖导入，node:test 总计含导入。",
+      "directoryMs": 118.1053,
+      "typedSourcesMs": 37.8123,
+      "testProcessMs": 670.7376
+    },
+    "original": [
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3124,
+          250,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4954,
+          718,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          33,
+          32,
+          0
+        ],
+        "total": 8113
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3006,
+          219,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4938,
+          657,
+          504
+        ],
+        "hot": [
+          15,
+          0,
+          0
+        ],
+        "lint": [
+          40,
+          46,
+          0
+        ],
+        "total": 8000
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3014,
+          234,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4926,
+          656,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          53,
+          32,
+          0
+        ],
+        "total": 7995
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3008,
+          219,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4924,
+          906,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          61,
+          94,
+          0
+        ],
+        "total": 7994
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3020,
+          250,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4970,
+          750,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          40,
+          62,
+          0
+        ],
+        "total": 8032
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          2981,
+          156,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4963,
+          734,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          77,
+          32,
+          0
+        ],
+        "total": 8023
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3139,
+          250,
+          236
+        ],
+        "init": [
+          7,
+          0,
+          0
+        ],
+        "config": [
+          4996,
+          813,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          51,
+          31,
+          0
+        ],
+        "total": 8193
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3124,
+          157,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          4993,
+          781,
+          504
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          95,
+          47,
+          0
+        ],
+        "total": 8214
+      }
+    ],
+    "ui": [
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3280,
+          313,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          73,
+          16,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          16,
+          15,
+          0
+        ],
+        "total": 3370
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3312,
+          313,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          54,
+          32,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          39,
+          15,
+          0
+        ],
+        "total": 3406
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3311,
+          360,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          80,
+          32,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          17,
+          0,
+          0
+        ],
+        "total": 3409
+      },
+      {
+        "copy": "base",
+        "split": false,
+        "eslint": [
+          3236,
+          251,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          84,
+          31,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          21,
+          15,
+          0
+        ],
+        "total": 3342
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3303,
+          125,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          42,
+          16,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          41,
+          0,
+          0
+        ],
+        "total": 3386
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3263,
+          234,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          42,
+          0,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          47,
+          16,
+          0
+        ],
+        "total": 3353
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3128,
+          218,
+          236
+        ],
+        "init": [
+          1,
+          0,
+          0
+        ],
+        "config": [
+          44,
+          16,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          47,
+          0,
+          0
+        ],
+        "total": 3220
+      },
+      {
+        "copy": "peer",
+        "split": false,
+        "eslint": [
+          3356,
+          219,
+          236
+        ],
+        "init": [
+          2,
+          0,
+          0
+        ],
+        "config": [
+          44,
+          16,
+          1
+        ],
+        "hot": [
+          0,
+          0,
+          0
+        ],
+        "lint": [
+          46,
+          15,
+          0
+        ],
+        "total": 3448
+      }
+    ],
+    "equivalence": {
+      "paths": 2652,
+      "matched": 2652,
+      "ignored": 0,
+      "checked": [
+        "rules",
+        "languageOptions.parser.meta.name",
+        "languageOptions.parserOptions",
+        "plugins.keys"
+      ]
+    },
+    "freshVerification": {
+      "method": "在另一对新依赖目录同时启动 4 个默认入口探针和 4 个 node --test tests/integration/eslint-config.mjs 进程。每目录各两个。processMs 为外部观测从启动到退出，stagesMs 为测试框架记录的两项检查耗时。探针独立测量加载成本，不设测试时限。",
+      "startedAt": "2026-12-30T23:17:10.4235478+08:00",
+      "rows": [
+        {
+          "copy": "base",
+          "integration": false,
+          "exitCode": 0,
+          "processMs": 11752,
+          "probe": {
+            "copy": "base",
+            "split": false,
+            "eslint": [
+              4555,
+              188,
+              236
+            ],
+            "init": [
+              1,
+              0,
+              0
+            ],
+            "config": [
+              6715,
+              828,
+              504
+            ],
+            "hot": [
+              0,
+              0,
+              0
+            ],
+            "lint": [
+              153,
+              46,
+              0
+            ],
+            "total": 11425
+          }
+        },
+        {
+          "copy": "peer",
+          "integration": false,
+          "exitCode": 0,
+          "processMs": 11675,
+          "probe": {
+            "copy": "peer",
+            "split": false,
+            "eslint": [
+              4448,
+              328,
+              236
+            ],
+            "init": [
+              1,
+              0,
+              0
+            ],
+            "config": [
+              6725,
+              875,
+              504
+            ],
+            "hot": [
+              0,
+              0,
+              0
+            ],
+            "lint": [
+              98,
+              47,
+              0
+            ],
+            "total": 11272
+          }
+        },
+        {
+          "copy": "peer",
+          "integration": true,
+          "exitCode": 0,
+          "processMs": 11714,
+          "stagesMs": [
+            2201.6658,
+            54.2699
+          ]
+        },
+        {
+          "copy": "base",
+          "integration": true,
+          "exitCode": 0,
+          "processMs": 11686,
+          "stagesMs": [
+            2226.8002,
+            68.2412
+          ]
+        },
+        {
+          "copy": "base",
+          "integration": false,
+          "exitCode": 0,
+          "processMs": 11711,
+          "probe": {
+            "copy": "base",
+            "split": false,
+            "eslint": [
+              4339,
+              187,
+              236
+            ],
+            "init": [
+              1,
+              0,
+              0
+            ],
+            "config": [
+              6787,
+              891,
+              504
+            ],
+            "hot": [
+              0,
+              0,
+              0
+            ],
+            "lint": [
+              72,
+              31,
+              0
+            ],
+            "total": 11199
+          }
+        },
+        {
+          "copy": "base",
+          "integration": true,
+          "exitCode": 0,
+          "processMs": 11753,
+          "stagesMs": [
+            2202.2239,
+            97.2543
+          ]
+        },
+        {
+          "copy": "peer",
+          "integration": false,
+          "exitCode": 0,
+          "processMs": 11764,
+          "probe": {
+            "copy": "peer",
+            "split": false,
+            "eslint": [
+              4547,
+              329,
+              236
+            ],
+            "init": [
+              1,
+              0,
+              0
+            ],
+            "config": [
+              6752,
+              812,
+              504
+            ],
+            "hot": [
+              0,
+              0,
+              0
+            ],
+            "lint": [
+              133,
+              47,
+              0
+            ],
+            "total": 11433
+          }
+        },
+        {
+          "copy": "peer",
+          "integration": true,
+          "exitCode": 0,
+          "processMs": 11691,
+          "stagesMs": [
+            2291.813,
+            43.6284
+          ]
+        }
+      ]
+    }
+  },
+  "isolatedRechecks": {
+    "reason": "首轮并发中桌面设置、VP9、断点恢复和下载超时。附加计时只用于隔离资料里的诊断脚本。",
+    "desk": {
+      "command": "node .scratch/desktop-timing.mjs",
+      "source": "tests/e2e/desktop-settings.mjs",
+      "startedAt": "2026-12-30T23:10:15.6640336+08:00",
+      "finishedAt": "2026-12-30T23:10:43.3402940+08:00",
+      "exitCode": 0,
+      "readiness": [
+        {
+          "launchMs": 710,
+          "mainMs": 0,
+          "headerMs": 356
+        },
+        {
+          "launchMs": 1297,
+          "mainMs": 0,
+          "headerMs": 771
+        }
+      ]
+    },
+    "units": {
+      "command": "npm test -- recovery.test.ts download-center.test.ts movie-audio.test.ts themed-controls.test.ts --reporter=verbose",
+      "startedAt": "2026-12-30T23:10:23.8609283+08:00",
+      "finishedAt": "2026-12-30T23:11:05.3583517+08:00",
+      "exitCode": 0,
+      "durationSeconds": 39.91,
+      "files": 10,
+      "passedFiles": 10,
+      "tests": 274,
+      "passedTests": 274,
+      "uiMs": 63,
+      "vp9Ms": 1813,
+      "strongValidatorTrueMs": 675,
+      "manualMs": 58,
+      "interruptedMs": 520
+    }
+  },
+  "shared": {
+    "time": "2026-12-30T23:13:23+08:00",
+    "baseCommit": "3f7af1c8",
+    "typecheck": true,
+    "architecture": {
+      "sources": 1610,
+      "styles": 231,
+      "atLeast500": 0,
+      "dependencyFailures": 0
+    },
+    "targeted": {
+      "files": 5,
+      "passedTests": 15,
+      "elapsedSeconds": 2.03,
+      "uiConfigMs": 40
+    },
+    "note": "包含并行会话在共享工作区的变动。未使用共享构建产物。"
+  },
+  "retryConditions": {
+    "initialCpuPercent": [
+      31,
+      24
+    ],
+    "intervalSeconds": 4,
+    "note": "第一批失败后，用 4 秒间隔采样整机 CPU，等连续两次低于 36% 再按相同命令重跑。未改进程数和时限。"
+  },
+  "runs": [
+    {
+      "startedAt": "2026-12-30T23:05:56.2021669+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 2,
+          "endMs": 242933,
+          "exitCode": 1,
+          "baseCommit": "cb54912acd3fe6c620cae886f4d0d50cbf650eba",
+          "sha256": "dc51013868e9a84545a0500c411c52d44ab507f8581bf76096b4c8f67c368f64",
+          "files": 454,
+          "passedFiles": 451,
+          "tests": 6070,
+          "passedTests": 6067,
+          "controls": [
+            {
+              "atMs": 208463,
+              "durationMs": 26
+            },
+            {
+              "atMs": 208463,
+              "durationMs": 26
+            },
+            {
+              "atMs": 208463,
+              "durationMs": 5
+            },
+            {
+              "atMs": 208463,
+              "durationMs": 5
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 109662,
+              "durationMs": 5858
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 147744,
+              "durationMs": 127
+            }
+          ],
+          "switchDownloadMs": [
+            704,
+            187,
+            878,
+            50,
+            873,
+            36,
+            220,
+            1053,
+            288,
+            393,
+            39,
+            34,
+            31,
+            40
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 241.84
+        },
+        {
+          "label": "全量2",
+          "startMs": 21,
+          "endMs": 223684,
+          "exitCode": 1,
+          "baseCommit": "cb54912acd3fe6c620cae886f4d0d50cbf650eba",
+          "sha256": "dc51013868e9a84545a0500c411c52d44ab507f8581bf76096b4c8f67c368f64",
+          "files": 454,
+          "passedFiles": 452,
+          "tests": 6070,
+          "passedTests": 6067,
+          "controls": [
+            {
+              "atMs": 175539,
+              "durationMs": 66
+            },
+            {
+              "atMs": 175540,
+              "durationMs": 43
+            },
+            {
+              "atMs": 175583,
+              "durationMs": 29
+            },
+            {
+              "atMs": 175583,
+              "durationMs": 14
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 69492,
+              "durationMs": 5054
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 92267,
+              "durationMs": 107
+            }
+          ],
+          "switchDownloadMs": [
+            229,
+            190,
+            620,
+            133,
+            29,
+            107,
+            822,
+            776,
+            216,
+            346,
+            751,
+            50,
+            71,
+            96
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 222.51
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 35,
+          "endMs": 74247,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 74247,
+          "endMs": 100932,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 100932,
+          "endMs": 157705,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 157706,
+          "endMs": 180956,
+          "exitCode": 1
+        },
+        {
+          "label": "window-hover",
+          "startMs": 180956,
+          "endMs": 216307,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 216307,
+          "endMs": 247380,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 50,
+        "cpuAtLeast95": 39,
+        "peakCpuPercent": 100,
+        "minFreeMiB": 31442
+      },
+      "finishedAt": "2026-12-30T23:10:03.8159862+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../peer",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ],
+      "exitCode": 1,
+      "maxWorkersPerSuite": 4,
+      "failures": [
+        {
+          "label": "全量1",
+          "case": "download-center / strong validator true",
+          "durationMs": 2146,
+          "stage": "恢复后 verify",
+          "limitMs": 1000
+        },
+        {
+          "label": "全量1",
+          "case": "recovery / interrupted",
+          "durationMs": 1029,
+          "stage": "tags",
+          "limitMs": 1000
+        },
+        {
+          "label": "全量1",
+          "case": "movie-audio / VP9",
+          "durationMs": 5858,
+          "stage": "整项超时",
+          "limitMs": 5000
+        },
+        {
+          "label": "全量2",
+          "case": "recovery / manual",
+          "durationMs": 1010,
+          "stage": "lyrics",
+          "limitMs": 1000
+        },
+        {
+          "label": "全量2",
+          "case": "recovery / interrupted",
+          "durationMs": 1040,
+          "stage": "transfer",
+          "limitMs": 1000
+        },
+        {
+          "label": "全量2",
+          "case": "movie-audio / VP9",
+          "durationMs": 5054,
+          "stage": "整项超时",
+          "limitMs": 5000
+        },
+        {
+          "label": "desktop-settings",
+          "case": "首次启动",
+          "stage": "已找到主窗口，等待页头可见超时",
+          "limitMs": 7000
+        }
+      ]
+    },
+    {
+      "startedAt": "2026-12-30T23:14:27.3444401+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 1,
+          "endMs": 103926,
+          "exitCode": 0,
+          "baseCommit": "cb54912acd3fe6c620cae886f4d0d50cbf650eba",
+          "sha256": "dc51013868e9a84545a0500c411c52d44ab507f8581bf76096b4c8f67c368f64",
+          "files": 454,
+          "passedFiles": 454,
+          "tests": 6070,
+          "passedTests": 6070,
+          "controls": [
+            {
+              "atMs": 62970,
+              "durationMs": 15
+            },
+            {
+              "atMs": 62970,
+              "durationMs": 18
+            },
+            {
+              "atMs": 62970,
+              "durationMs": 7
+            },
+            {
+              "atMs": 62970,
+              "durationMs": 5
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 3795,
+              "durationMs": 672
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 45312,
+              "durationMs": 96
+            }
+          ],
+          "switchDownloadMs": [
+            138,
+            31,
+            32,
+            55,
+            28,
+            30,
+            30,
+            25,
+            27,
+            30,
+            34,
+            31,
+            26,
+            67
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 103.19
+        },
+        {
+          "label": "全量2",
+          "startMs": 15,
+          "endMs": 104293,
+          "exitCode": 0,
+          "baseCommit": "cb54912acd3fe6c620cae886f4d0d50cbf650eba",
+          "sha256": "dc51013868e9a84545a0500c411c52d44ab507f8581bf76096b4c8f67c368f64",
+          "files": 454,
+          "passedFiles": 454,
+          "tests": 6070,
+          "passedTests": 6070,
+          "controls": [
+            {
+              "atMs": 62300,
+              "durationMs": 15
+            },
+            {
+              "atMs": 62300,
+              "durationMs": 19
+            },
+            {
+              "atMs": 62300,
+              "durationMs": 7
+            },
+            {
+              "atMs": 62300,
+              "durationMs": 6
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 23802,
+              "durationMs": 871
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 40551,
+              "durationMs": 81
+            }
+          ],
+          "switchDownloadMs": [
+            121,
+            53,
+            42,
+            38,
+            30,
+            37,
+            30,
+            35,
+            45,
+            27,
+            30,
+            34,
+            22,
+            27
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 103.64
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 25,
+          "endMs": 22581,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 22581,
+          "endMs": 42199,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 42199,
+          "endMs": 59196,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 59196,
+          "endMs": 81012,
+          "exitCode": 0
+        },
+        {
+          "label": "window-hover",
+          "startMs": 81012,
+          "endMs": 107490,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 107490,
+          "endMs": 135071,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 27,
+        "cpuAtLeast95": 4,
+        "peakCpuPercent": 98.7,
+        "minFreeMiB": 32418
+      },
+      "finishedAt": "2026-12-30T23:16:42.5434523+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../peer",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ],
+      "exitCode": 0,
+      "maxWorkersPerSuite": 4,
+      "failures": []
+    }
+  ]
+}

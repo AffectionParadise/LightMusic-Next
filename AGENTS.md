@@ -165,6 +165,11 @@
 - **日期、帮助和托盘。** [日期网格](src/renderer/src/features/annual/calendarGrid.ts)统一键盘和按钮跨度，区分点选倒序与手填倒序。[弹窗布局](src/renderer/src/features/annual/useDatePickerLayout.ts)管理定位、断点和焦点归还。重排[设置说明](src/renderer/src/features/settings/settingHelp.ts)时按键比对两种语言与顺序，重排[托盘样式](src/renderer/src/features/tray/tray.css)时比对展开后的规则。用 `node tests/e2e/appearance.mjs --tray-ui` 运行托盘验收。
 - **动画和异步交接。** [歌词通知](src/renderer/src/features/lyrics/FoliaNotice.tsx)的计时器只关闭创建它的那次通知。[通知回归](tests/e2e/folia-notice.mjs)先按真实时间核对滑入、暂停、恢复与完整退场，再用真实过渡的中间帧复查反向连续性。旧节点移除后验证新实例和倒计时，不能假设 IPC 在某一帧内返回，也不能以放宽时限替代时序测试。
 
+### Folia 帮助与界面检查
+
+- **区分内置控件和模组。** [内置说明](src/folia/builtinHelp.js)按原顺序组合[各领域数据](src/folia/help/)，每行同时维护标题别名和中英文。模组按声明的标题另建索引。[标题索引](src/folia/help/titleIndex.js)优先匹配原文，大小写折叠后指向不同行时保留歧义。禁止在同一来源重复登记相同标题。保留场景专有说明、动态范围和缺省提示的优先级。变更后运行[别名回归](tests/unit/builtin-help.test.ts)及 `node tests/e2e/folia-help.mjs`，再加 `--english` 复测。
+- **区分规则与项目装配。** [界面规则](scripts/lint/ui.config.mjs)由 ESLint 项目入口和 JSX 样本直接共用。涉及类型语法或项目配置发现时，在[集成验证](tests/integration/eslint-config.mjs)使用默认入口。排查冷启动时分别记录 ESLint 导入、配置发现、首次检查和复用耗时，同时保留原时限、完整项目 lint 和并发回归。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。
@@ -225,7 +230,7 @@
 1. **先找现有用法。** 开发前查找同类功能入口，核对其使用的[共享控件](src/renderer/src/ui/)和[表单样式](src/renderer/src/ui/forms.css)。例如带清除按钮的输入框用 [`ClearField`](src/renderer/src/ui/Inputs.tsx)，分段选择用 [`Segments`](src/renderer/src/ui/Controls.tsx)，弹出菜单和子菜单用 [`PopupMenu`、`Submenu`](src/renderer/src/ui/Popups.tsx)。
 2. **复用完整组件。** 沿用主题变量、尺寸、间距、圆角、图标和动效，保持默认、悬停、按下、聚焦、选中、禁用和加载状态一致。页面负责布局。确需紧凑尺寸等变体时，先扩展共享组件，避免在页面内复制样式或覆盖内部细节。
 3. **核对操作结果。** 下拉框和菜单沿用现有高亮过渡、滚动条与上下箭头、键盘导航及关闭后的焦点归还。行内按钮、链接和输入控件的单击或双击不得误触发行操作，复用 [`isRowContent`](src/renderer/src/ui/rowActions.ts) 判断事件来源。
-4. **缺少组件时先补齐共享实现。** 在 `src/renderer/src/ui/` 中按轻音现有风格设计样式、状态和交互，再接入页面。可以使用已覆盖主题样式的原生语义元素，保留键盘操作、可访问名称和强制色适配。新增表单控件类型时同步补齐 [ESLint 检查](eslint.config.js)和 `npm run test:forms` 用例。
+4. **缺少组件时先补齐共享实现。** 在 `src/renderer/src/ui/` 中按轻音现有风格设计样式、状态和交互，再接入页面。可以使用已覆盖主题样式的原生语义元素，保留键盘操作、可访问名称和强制色适配。新增表单控件类型时同步补齐 [ESLint 界面规则](scripts/lint/ui.config.mjs)和 `npm run test:forms` 用例。
 5. **交付前并排验收。** 将新旧入口放在相同主题、窗口宽度和缩放比例下，对照[交互验收](docs/architecture/interaction.md#选择菜单与弹层)检查外观与实际操作。优先消除页面特例。修改共享组件后复测原入口。运行 `npm run lint`，按改动选用 `npm run test:forms`、`npm run test:components`。
 
 ### 实体列表与详情规范
