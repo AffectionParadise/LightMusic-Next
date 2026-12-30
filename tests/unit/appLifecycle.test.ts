@@ -67,3 +67,19 @@ describe('服务退出编排', () => {
     expect(events).toEqual(['mark-exiting', 'stop-a', 'stop-b', 'stop-c'])
   })
 })
+
+it('单项清理失败时仍释放其余资源，重复退出不重试已执行的清理', () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const late = vi.fn()
+  const final = vi.fn()
+  const stop = createServiceShutdown(vi.fn(), [[() => { throw Error('closed') }, late], [final]])
+  try {
+    stop()
+    stop()
+    expect(late).toHaveBeenCalledOnce()
+    expect(final).toHaveBeenCalledOnce()
+    expect(report).toHaveBeenCalledOnce()
+  } finally {
+    report.mockRestore()
+  }
+})

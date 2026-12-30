@@ -5,20 +5,14 @@ import { configureStartup } from './preferences/startup'
 import { createPlayerWindows, type Role } from './windows/playerWindows'
 import { createPlaybackSession } from './playback/session'
 import { createSongLyrics } from './playback/songLyrics'
-import {
-  createSettingsHandler,
-  systemLanguage,
-  applyTheme as chooseTheme
-} from './preferences/applySettings'
-import { createPreferenceTools } from './preferences/tools'
-import { createPlaybackToolsHandler } from './playback/toolsActions'
-import { createLibraryActions } from './library/actions'
-import { createCommandRouter } from './actions/router'
+import { systemLanguage } from './preferences/applySettings'
+import { assembleCommands } from './assembly/commands'
+import { bindMediaProtocol } from './assembly/media'
+import type { CommandRouter } from './actions/router'
 import { connectAudio } from './ipc/audio'
 import { connectApplication } from './ipc/application'
 import { Connections } from './integrations/connections'
 import { createMainWindowBindings, createSenderCheck } from './ipc/mainWindow'
-import { privateMode } from '../shared/playHistory'
 import { LocalLibrary } from './library/localLibrary'
 import { MusicCare } from './library/musicCare'
 import { MusicImport } from './library/musicImport'
@@ -42,21 +36,18 @@ import { empty, active, type Command, type State } from '../shared/model'
 import type { Local } from '../shared/model'
 import { applyStartupPreferences, restoreMedia, startSystemControls } from './lifecycle/startupMedia'
 import { Output } from '../services/media/wasapi'
-import { streamLimit } from '../shared/storage'
-import { proxy, trimCache } from './system'
+import { trimCache } from './system'
 import { createBackgroundShortcuts } from './windows/backgroundShortcuts'
 import { FmRecorder } from './playback/fmRecorder'
-import { sheetImage } from '../services/catalogue/sheets'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { createStateChannel } from './ipc/stateChannel'
 import { QueueEdits } from '../core/queueEdits'
 import { Library } from './library/library'
 import { Favorites } from './library/favorites'
 import { AudioCache } from './playback/mediaBuffer'
-import { setupProtocol } from './playback/media'
 import { search } from '../services/online'
 import { createDirectoryReader } from './downloads/directoryReader'
-import { artwork } from '../services/catalogue/discover'
+import { createPlayerRefresh } from './lifecycle/playerRefresh'
 import { createSessionEvents } from './lifecycle/sessionEvents'
 import { beforeQuit } from './lifecycle/shutdown'
 import { registerAppLifecycle } from './lifecycle/appLifecycle'
@@ -76,6 +67,7 @@ const queries = createCatalogueQueries(() => lib)
 const { browse, memoryRecords } = queries
 app.once('will-quit', queries.dispose)
 const dir = dirname(fileURLToPath(import.meta.url))
+const startup = configureStartup(dir)
 const {
   root,
   appTitle,
@@ -83,12 +75,10 @@ const {
   debugSnapshot,
   profile,
   renderGpu,
-  graphicsAdapter,
   mediaStartup,
-  location,
   cache,
   base
-} = configureStartup(dir)
+} = startup
 let nativeMedia: ReturnType<typeof startSystemControls>
 const podcasts = new Podcasts(profile, () => s.prefs)
 const home = new HomeLibrary(profile, () => lib.save())
@@ -170,6 +160,7 @@ const { sendState, syncSender, resetSender, publish, downloadProgress } = create
   { queries, audioCache, catalogue: () => tracks.catalogueView }
 )
 function broadcast(channel: string, value: unknown, aux = false) {
+  if (exiting) return
   if (channel === 'state' && value === s && !aux) {
     costs?.count('state.broadcast')
     s.downloadRevision = downloadProgress.reset()
@@ -179,6 +170,7 @@ function broadcast(channel: string, value: unknown, aux = false) {
     s.styleTempo = styleDirector.status?.session === s.session ? styleDirector.status : undefined
     nativeMedia?.sync()
   }
+  if (exiting) return
   player?.broadcast(channel, value)
   publish(channel, value, aux)
 }
@@ -203,11 +195,11 @@ const sink = new Output(root, cache, fallbackOutput, (info) => {
   s.outputInfo = info
   broadcast('state', s)
 })
-const { mixInstaller, stemSource, styleDirector, foliaScan, autoMix, syncAutoMix, refreshMixFiles } =
-  createMixServices({
-    root, cache, profile, audioCache, state: () => s, playback: () => playback,
-    lookup: (id) => lib.data[id], isExiting: () => exiting, notify: () => broadcast('state', s)
-  })
+const mix = createMixServices({
+  root, cache, profile, audioCache, state: () => s, playback: () => playback,
+  lookup: (id) => lib.data[id], isExiting: () => exiting, notify: () => broadcast('state', s)
+})
+const { mixInstaller, stemSource, styleDirector, foliaScan, autoMix, syncAutoMix, refreshMixFiles } = mix
 const sectionTimeline = new SectionTimeline({
   key: (track) => track.path || (s.lxPlayback?.used ? '' : audioCache.key(track, playback.currentPrefs())),
   async read(track, key, duration, signal) {
@@ -222,41 +214,9 @@ const backgroundKeys = createBackgroundShortcuts(
   () => player.bring(),
   () => broadcast('state', s)
 )
-let timerBlocksNext = false
+let playerRefresh: ReturnType<typeof createPlayerRefresh> | undefined
 function refresh() {
-  if (exiting) return
-  costs?.count('refresh')
-  if (process.platform === 'darwin' && app.isReady() && !exiting) player?.refreshDock()
-  backgroundKeys.sync()
-  environment.sync()
-  if (!exiting) {
-    const recording = playback.recording()
-    sectionTimeline.sync(s, recording, () => {
-      syncAutoMix()
-      broadcast('state', s)
-    })
-  }
-  queueEdits.sync(s)
-  lib.queueSave = queueEdits.save
-  if (s.startupGpu !== undefined) {
-    recorder.observe(s)
-    s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
-    s.smtcSaveFailed = !mediaStartup.sync(s.prefs.nativeSmtc)
-    syncThrottling()
-  }
-  if (!s.playing || s.deferred || s.error) lib.listening.resetClock()
-  playback.sync()
-  player.sync()
-  timerBlocksNext = tools.sleep.blocked
-  const next = timerBlocksNext
-    ? undefined
-    : queueEdits.order.peek(s.queue, s.current, s.prefs.mode, 1, true)
-  s.nextKey = next
-  s.next = s.queue.find((x) => x.key === next)?.id
-  playback.syncNext(next)
-  syncAutoMix()
-  broadcast('state', s)
-  lib.later('refresh')
+  playerRefresh?.run()
 }
 const musicCare = new MusicCare()
 const musicImport = new MusicImport()
@@ -267,121 +227,25 @@ const trusted = createSenderCheck(windows, base, isExiting)
 const { mainWindow, windowFor } = createMainWindowBindings(windows, (event, main) => trusted(event, main))
 let playback: ReturnType<typeof createPlaybackSession>
 let player: ReturnType<typeof createPlayerWindows>
-let router: ReturnType<typeof createCommandRouter>
+let router: CommandRouter
 let tracks: ReturnType<typeof createTrackRegistry>
 let updates: ReturnType<typeof createUpdateChecks>
 let ipc: ReturnType<typeof connectApplication> | undefined
 function command(c: Command, fromDownload = false): Promise<string> {
   return router.dispatch(c, fromDownload)
 }
-function finishCommand() {
-  if (s.current && !s.queue.some((e) => e.key === s.current)) playback.select('')
-  refresh()
-  return ''
-}
 function connect() {
-  const { select } = playback
-  const { catalogueView, putSongs, restoreCovers, registeredCover, trackArtwork } = tracks
-  const { reportUpdate, runUpdate, scheduleUpdateReminder } = updates
-  const applyTheme = (id: string) => chooseTheme(s, id)
-  const settings = createSettingsHandler({
-    lib,
-    refresh,
-    styleDirector,
-    audioCache,
-    cache,
-    queries,
-    scheduleUpdateReminder,
-    localLibrary,
-    downloads,
-    sink,
-    player,
-    playback,
-    finishCommand
-  })
-  const library = createLibraryActions({
-    lib,
-    refresh,
-    command,
-    cache,
-    localLibrary,
-    favorites,
-    queueEdits,
-    fileImports,
-    putSongs,
-    playback,
-    queries,
-    catalogueView,
-    finishCommand,
-    root,
-    musicCare,
-    musicImport,
-    hasCover: (id) => !!registeredCover(id),
-    restoreCovers,
-    restorePreferences: restoreImportedPreferences,
-    restart: () => {
+  const { catalogueView, putSongs, trackArtwork } = tracks
+  router = assembleCommands({
+    lib, refresh, isExiting, mainWindow: () => mainWindow()!, broadcast, tracks, updates, queries,
+    directories, downloads, localLibrary, fileImports, favorites, musicCare, musicImport,
+    home, addHomeRecording, podcasts, fmRecorder, playback, player, connections, queueEdits,
+    tools, audioCache, sink, startup, mix,
+    restart() {
       exiting = true
       app.relaunch()
       app.exit(0)
     }
-  })
-  const preferences = createPreferenceTools({
-    lib,
-    command,
-    refresh,
-    cache,
-    profile,
-    audioCache,
-    sink,
-    mixInstaller,
-    autoMix,
-    queries,
-    connections,
-    broadcast,
-    root,
-    reportUpdate,
-    runUpdate,
-    finishCommand,
-    applyTheme,
-    syncAutoMix,
-    graphicsAdapter,
-    location,
-    select
-  })
-  const toolActions = createPlaybackToolsHandler({
-    lib,
-    tools,
-    refresh,
-    styleDirector,
-    applyTheme,
-    playback,
-    cache,
-    queries,
-    home,
-    addHomeRecording,
-    fmRecorder,
-    podcasts
-  })
-  router = createCommandRouter({
-    lib,
-    refresh,
-    isExiting,
-    command,
-    directories,
-    putSongs,
-    cache,
-    downloads,
-    playback,
-    favorites,
-    tools,
-    queueEdits,
-    finishCommand,
-    player,
-    mainWindow: () => mainWindow()!,
-    settings,
-    library,
-    preferences,
-    toolActions
   })
   connectAudio({
     lib,
@@ -400,7 +264,7 @@ function connect() {
     fallbackOutput,
     pauseLostOutput,
     sharedOutput,
-    timerBlocksNext: () => timerBlocksNext
+    timerBlocksNext: () => playerRefresh?.timerBlocksNext() ?? false
   })
   ipc = connectApplication({
     lib,
@@ -431,17 +295,6 @@ function connect() {
   })
   return ipc.sourceAccounts
 }
-function restoreImportedPreferences(packed: boolean) {
-  systemLanguage(s)
-  player.restore(packed)
-  if (!packed) return
-  audioCache.setLimit(streamLimit(s.prefs))
-  if (!s.prefs.diskCache) audioCache.clear()
-  else audioCache.clearMemory()
-  proxy(s.prefs.proxy)
-  queries.clearQueries()
-}
-
 const stopServices = createServiceShutdown(() => {
   exiting = true
 }, [
@@ -470,19 +323,19 @@ const stopServices = createServiceShutdown(() => {
     () => ipc?.dispose()
   ],
   [
+    () => sectionTimeline.stop(),
+    () => foliaScan.stop(),
+    () => autoMix.stop(),
+    () => stemSource.stop(),
+    () => mixInstaller.cancel(),
+    () => audioCache.clear(),
     () => {
       if (!lib) return
-      sectionTimeline.stop()
-      foliaScan.stop()
-      autoMix.stop()
-      stemSource.stop()
-      mixInstaller.cancel()
-      audioCache.clear()
       const { cachePolicy, cacheLimit } = s.prefs
       if (cachePolicy !== 'manual')
         trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
-      downloads?.shutdown()
-    }
+    },
+    () => downloads?.shutdown()
   ]
 ])
 
@@ -512,9 +365,7 @@ registerAppLifecycle(app, {
       tracks = createTrackRegistry({ lib, refresh, isExiting, broadcast, cache, queries })
       updates = createUpdateChecks({ lib, root, profile, isExiting, broadcast, mainWindow })
       const { reportUpdate } = updates
-      const { catalogueView, putSongs, registeredCover, directoryArt, restoreCovers, repairStartupTracks } =
-        tracks
-      const { avatars, galleryArt } = catalogueView
+      const { catalogueView, putSongs, restoreCovers, repairStartupTracks } = tracks
       const songLyrics = createSongLyrics({ s, refresh, memoryRecords })
       player = createPlayerWindows({
         lib,
@@ -557,6 +408,13 @@ registerAppLifecycle(app, {
         mainWindow,
         bring,
         sharedOutput
+      })
+      playerRefresh = createPlayerRefresh({
+        lib, queueEdits, playback, player, sectionTimeline, recorder, startup, isExiting,
+        syncShortcuts: () => backgroundKeys.sync(),
+        syncEnvironment: () => environment.sync(),
+        syncThrottling, syncAutoMix, sleepBlocked: () => tools.sleep.blocked,
+        notify: () => broadcast('state', s)
       })
       const { select } = playback
       sessionEvents.observeAccounts(lib, () => broadcast('state', s))
@@ -603,43 +461,14 @@ registerAppLifecycle(app, {
       directories = createDirectoryReader(lib, catalogueView, browse, downloads, putSongs, refresh)
       restoreCovers(startupSongs)
       startupSongs = []
-      if (s.jobs.some((j) => j.state === '等待中')) setImmediate(() => downloads.pump())
+      if (s.jobs.some(j => j.state === '等待中')) setImmediate(() => {
+        if (!exiting) downloads.pump()
+      })
       localLibrary.sync()
-      setupProtocol(
-        root,
-        cache,
-        playback.protocol.get,
-        (id) =>
-          id.startsWith('local-')
-            ? artwork(lib.data[id.slice(6)]?.localMatch?.cover)
-            : id.startsWith('avatar-account-')
-              ? sourceAccounts.avatar(id)
-              : registeredCover(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
-        playback.protocol.prefs,
-        playback.protocol.quality,
-        playback.protocol.watch,
-        audioCache,
-        profile,
-        (t, response, session, delivered) => autoMix.observe(t, response, session, s, delivered),
-        playback.protocol.prepareNext,
-        (source) => sourceAccounts.startupCheck(source),
-        (id, signal) => directoryArt.recover(id, signal),
-        (id, req) => connections.streamSong(id, req),
-        (id, session, job) => {
-          const pending = styleDirector.status
-          if (
-            playback.external ||
-            pending?.job !== job ||
-            pending?.session !== s.session ||
-            s.session !== session ||
-            active(s)?.id !== id ||
-            privateMode(s) ||
-            s.privateTrack
-          )
-            return
-          return s.prefs.foliaDisplay.director?.detection?.online ? 'online' : 'cached'
-        }
-      )
+      bindMediaProtocol({
+        root, cache, profile, lib, audioCache, playback, tracks, connections, mix, isExiting,
+        accounts: () => ipc?.sourceAccounts
+      })
       const sourceAccounts = connect()
       connections.start()
       if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time, { startup: true })

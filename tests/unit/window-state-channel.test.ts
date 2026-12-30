@@ -87,3 +87,22 @@ it('渲染内容已销毁时拒绝推送和重新同步，退出时不再建立�
   channel.publish('clock', {}, false)
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+it('退出时即使窗口和订阅仍存活也不再广播状态或时钟', () => {
+  const { channel, main, mini, send, miniSend, state, quit } = setup()
+  channel.syncSender(main)
+  channel.syncSender(mini)
+  quit()
+  channel.publish('state', state, false)
+  channel.publish('clock', { time: 2 }, false)
+  expect(send).toHaveBeenCalledOnce()
+  expect(miniSend).toHaveBeenCalledOnce()
+})
+
+it('第一个窗口发送时触发退出，不再继续向其他窗口推送', () => {
+  const { channel, send, miniSend, quit } = setup()
+  send.mockImplementationOnce(quit)
+  channel.publish('clock', { time: 1 }, false)
+  expect(send).toHaveBeenCalledOnce()
+  expect(miniSend).not.toHaveBeenCalled()
+})

@@ -7,8 +7,15 @@ export function createServiceShutdown(markExiting: () => void, phases: readonly 
     if (stopped) return
     stopped = true
     markExiting()
-    for (const phase of phases) {
-      for (const close of phase) close()
+    for (const [stage, phase] of phases.entries()) {
+      for (const [index, close] of phase.entries()) {
+        try {
+          close()
+        } catch {
+          // 不能让一个失效的原生资源阻止其他服务释放或曲库保存。避免异常原文泄露路径和账号。
+          console.error('退出时服务清理失败', { stage, index })
+        }
+      }
     }
   }
 }

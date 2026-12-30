@@ -79,7 +79,9 @@ export function createStateChannel(
   function publish(channel: string, value: unknown, aux: boolean) {
     const s = state()
     // 初始状态由渲染端拉取。此前广播尚无人接收，队列重新同步时还会重复编码整个目录。
-    for (const [role, w] of windows)
+    // 一次发送可能触发退出，后续窗口即使仍保有队列基线也不能继续接收。
+    for (const [role, w] of windows) {
+      if (exiting()) return
       if (
         ready(w) &&
         (channel !== 'state' || value !== s || queueSenders.has(w)) &&
@@ -94,6 +96,7 @@ export function createStateChannel(
               ? { ...(value as Clock), bins: [], peak: 0 }
               : value
         )
+    }
   }
   return { sendState, syncSender, resetSender, publish, downloadProgress }
 }
