@@ -164,7 +164,7 @@ export function nextTrackPreload(
       handoff.stopOverlap()
     if (s.tools?.sleepId && !s.nextKey) handoff.stopOverlap()
     // 暂停时丢弃未载完的在线播放台，可能导致 Chromium 分段续传，使 AutoMix 缺少完整输入。
-    if (advance) handoff.retain(advance.key, advance.id, p.autoSwitch)
+    if (advance) handoff.retain(advance.key, advance.id, p)
     else if (
       !changed &&
       !playing &&
@@ -179,7 +179,7 @@ export function nextTrackPreload(
       upcoming.source &&
       !handoff.blending()
     )
-      handoff.retain(s.autoMix.key, queued.id, p.autoSwitch)
+      handoff.retain(s.autoMix.key, queued.id, p)
     else handoff.clearPrepared()
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
     if (!advance) clearTimeout(advanceTimer)

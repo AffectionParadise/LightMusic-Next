@@ -318,6 +318,7 @@ export class AutoMix {
       ak,
       bk,
       b.source && p.autoSwitch,
+      b.source && p.autoUpgrade,
       // 远程时长可能随首批音频帧到达，此时重启会丢失唯一含开头的响应。
       a.path ? Math.round(duration) : undefined,
       p.crossfadeSeconds,

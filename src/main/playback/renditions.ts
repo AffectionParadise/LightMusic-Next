@@ -66,6 +66,7 @@ export function createRenditions({
 
   // 音质检查为可选操作，不得中断可用流、覆盖手选项或在恢复原流后循环重试。
   let checkedSession = -1
+  let recoveredSession = -1
   let upgradeOrigin: { session: number; label: string | undefined } | undefined
   let upgradeTask: AbortController | undefined
   let seekRetry: { timer: NodeJS.Timeout; ready: Promise<boolean>; finish: (ok: boolean) => void } | undefined
@@ -131,8 +132,12 @@ export function createRenditions({
     if (s.session !== upgradeOrigin?.session || !replacement || !s.playing) return false
     // 续播只和接管前的实测档位比较。解码失败时即使之前测得高码率也要恢复原录音。
     if (label && improvesPlayback(upgradeOrigin.label, label, preferredAudio(s.prefs))) return false
+    // 高档范围请求的重试也失败时先恢复可播原轨。只有连接错误允许恢复后再核验一次，避免来回切换。
+    const retry = !label && s.session !== recoveredSession && s.prefs.connectionRetries > 0 &&
+      s.prefs.autoUpgrade && lastMediaError?.session === s.session && lastMediaError.transient
     select(s.current, true, s.time)
-    checkedSession = s.session
+    if (retry) recoveredSession = s.session
+    else checkedSession = s.session
     refresh()
     return true
   }
@@ -360,6 +365,7 @@ export function createRenditions({
     adopt(substitute) {
       replacement = substitute.track
       playbackLevel = substitute.request
+      if (substitute.upgradeFrom) upgradeOrigin = { session: s.session, label: substitute.upgradeFrom }
       s.actualSource = replacement.source
       s.actualRecording = publicInfo(replacement)
     }

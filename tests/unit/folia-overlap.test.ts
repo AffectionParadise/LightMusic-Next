@@ -184,7 +184,7 @@ it.each(['failed', 'pause', 'seek', 'changed', 'release'])('removes the pending 
       expect(f.shown().seed).toBe('b')
       if (reason === 'pause') f.before.paused = true
       if (reason === 'seek') f.before.seeking = true
-      if (reason === 'changed') f.handoff.retain('third', 'b', false)
+      if (reason === 'changed') f.handoff.retain('third', 'b', empty().prefs)
       if (reason === 'release') f.handoff.stopOverlap()
       await f.sample(3.1)
     }

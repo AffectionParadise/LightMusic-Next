@@ -6,6 +6,7 @@ import type { AudioLevel } from '../../shared/quality'
 import { preferredAudio, streamTier } from '../../shared/quality'
 import { improvesPlayback } from '../../core/playbackChoice'
 import { matchesPlaybackRequest } from './requestIdentity'
+import { transientStreamError } from './openStream'
 import { trackChanged } from '../../core/queueTransfer'
 import type { MediaCallbacks } from './mediaCallbacks'
 import type { createPreparedRendition } from './preparedRendition'
@@ -15,7 +16,7 @@ import { mediaIssue } from '../../services/media/streamErrors'
 
 type PreparedProtocol = Pick<ReturnType<typeof createPreparedRendition>, 'owns' | 'quality' | 'watch'>
 type WarmupProtocol = { readonly current: WarmTrack | undefined }
-export type RenditionError = { session: number; reason: string; providerPlayer: boolean }
+export type RenditionError = { session: number; reason: string; providerPlayer: boolean; transient: boolean }
 export type RenditionProtocol = Pick<MediaCallbacks, 'prefs' | 'quality' | 'watch'>
 
 /** 按当前预备轨、接管标识和替代录音解析媒体请求的归属。 */
@@ -97,7 +98,7 @@ export function createRenditionProtocol({
     }
     const owner = ownerOf(id, track, session)
     if (!owner) return
-    if (id === s.handoff) {
+    if (id === s.handoff || (owner.replacement && s.transitionFrom != null)) {
       // 跳转后的范围响应可能只有容器名，不能抹掉同一解码器已验证的码率。
       if (s.actualQuality && !streamTier(label) && streamTier(s.actualQuality)) label = s.actualQuality
     }
@@ -153,6 +154,7 @@ export function createRenditionProtocol({
           ? {
               session,
               reason: mediaIssue(e, s.prefs.language === 'en', timeout),
+              transient: !!timeout || transientStreamError(e),
               providerPlayer:
                 e instanceof NotAvailable &&
                 ((track.source === 'ME' && e.detail === 'protected') ||

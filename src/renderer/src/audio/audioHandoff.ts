@@ -11,6 +11,7 @@ import { useOverlapCue, transitionDuration, transitionGains } from '../../../cor
 import { attachStream, endStream, liveStream, streamInfo } from './videoStream'
 import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
+import { preferredAudio, type AudioLevel } from '../../../shared/quality'
 
 // 两台共用效果链。备用台解码、缓冲并追上时钟后才发声。
 export function audioHandoff(
@@ -74,6 +75,8 @@ export function audioHandoff(
         requested: boolean
         readyOverlap?: number
         autoSwitch?: boolean
+        autoUpgrade?: boolean
+        level?: AudioLevel
         duration: number
         failed?: boolean
         primed?: boolean
@@ -103,7 +106,9 @@ export function audioHandoff(
     if (!key || !id || warm.busy() || prepared || retire || blend) return
     prepared = {
       key, id, session: session(), requested: false, duration: remote ? duration : 0,
-      autoSwitch: remote ? settings.autoSwitch : undefined
+      autoSwitch: remote ? settings.autoSwitch : undefined,
+      autoUpgrade: remote ? settings.autoUpgrade : undefined,
+      level: remote ? preferredAudio(settings) : undefined
     }
     const { el } = spare
     silenceSpare()
@@ -310,7 +315,7 @@ export function audioHandoff(
   // 自然结束时复用进行中的请求，仍按缓冲回退处理，不计为淡化成功。
   function finish() {
     // 旧曲结束时普通在线请求可能仍在读取文件头，保留解码器。本地转换和自动选源可能改变资源，须先完成。
-    const inFlight = prepared?.autoSwitch === false &&
+    const inFlight = prepared?.autoSwitch === false && !prepared.autoUpgrade &&
       spare.el.src.startsWith('light://media/') && spare.el.networkState === HTMLMediaElement.NETWORK_LOADING
     if (
       !prepared ||
@@ -427,9 +432,11 @@ export function audioHandoff(
     outcome: () => outcome,
     commit,
     prepare,
-    retain(key: string, id: string, autoSwitch: boolean) {
+    retain(key: string, id: string, settings: Prefs) {
       if (prepared && (prepared.key !== key || prepared.id !== id ||
-          (prepared.autoSwitch != null && prepared.autoSwitch !== autoSwitch))) clearPrepared()
+          (prepared.autoSwitch != null && (prepared.autoSwitch !== settings.autoSwitch ||
+            prepared.autoUpgrade !== settings.autoUpgrade || prepared.level !== preferredAudio(settings)))))
+        clearPrepared()
     },
     consider,
     reason() {

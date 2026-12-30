@@ -1,5 +1,6 @@
 import { isSingleRepeat } from '../../core/queue'
 import type { Local, LxPlayback, State } from '../../shared/model'
+import { streamTier } from '../../shared/quality'
 import { NextSource, type NextRendition } from './nextSource'
 import type { MediaCallbacks } from './mediaCallbacks'
 
@@ -46,6 +47,8 @@ export function createPreparedRendition({
   }
   function quality(id: string, track: Local, label: string, via?: string, lx?: LxPlayback) {
     if (track !== delivered(id)) return
+    if (nextQuality?.track === track && nextQuality.key === s.nextKey && nextQuality.session === s.session &&
+        streamTier(nextQuality.label) && !streamTier(label)) return
     nextQuality = { id, track, key: s.nextKey, session: s.session, label, via, lx }
   }
   function watch(id: string, track: Local) {
@@ -74,14 +77,15 @@ export function createPreparedRendition({
       !s.nextKey ||
       session !== 'next-' + s.session ||
       track !== lookup(s.next ?? '') ||
-      !s.prefs.autoSwitch ||
+      (!s.prefs.autoSwitch && !s.prefs.autoUpgrade) ||
       (!s.playing && !nextSource) ||
       s.deferred ||
       s.stopping ||
       s.error
     )
       return
-    return (nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording))
+    if (nextSource && !nextSource.matches(s, track)) cancel()
+    return (nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording, s.prefs))
   }
   function syncNext(next: string | undefined) {
     if (nextSource && !nextSource.matches(s, lookup(s.next ?? ''))) cancel()

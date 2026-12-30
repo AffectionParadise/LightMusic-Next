@@ -1,5 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { NextSource, type NextRendition } from '../../src/main/playback/nextSource'
+import { createPreparedRendition } from '../../src/main/playback/preparedRendition'
+import { audioLevels } from '../../src/shared/quality'
 import { alternativeBatches } from '../../src/services/online'
 import { defaults, type Local, type State } from '../../src/shared/model'
 
@@ -27,7 +29,7 @@ it('pins only the same recording, including the request level, across spare deco
   expect(probe.mock.calls[0][0]).toBe(copy)
   expect(deck.selected).toEqual({ track: copy, request: 320000 })
   await deck.open('bytes=2048-', signal, 128000, read)
-  expect(read).toHaveBeenLastCalledWith({ track: copy, request: 320000 })
+  expect(read).toHaveBeenLastCalledWith({ track: copy, request: 320000 }, signal)
   expect(alternativeBatches).toHaveBeenCalledTimes(1)
   deck.cancel()
   expect(await audio.text()).toBe('audio')
@@ -91,5 +93,80 @@ it('isolates the next occurrence and drops a late response after a queue or pref
   })
   await expect(pending).rejects.toBe(failure)
   expect(cancel).toHaveBeenCalledOnce()
+  expect(deck.selected).toBeUndefined()
+})
+
+function audio(rate: number, cancel = vi.fn()) {
+  return new Response(new ReadableStream({ cancel }), {
+    headers: { 'content-type': 'audio/mpeg', 'content-length': String(rate * 125 * song.duration) }
+  })
+}
+
+it.each(audioLevels.flatMap(play => audioLevels.map(download => [play, download] as const)))(
+  '切歌按播放偏好 %s 独立选档，下载偏好 %s 不影响接管和范围读取',
+  async (playQuality, downloadQuality) => {
+    const prefs = { ...defaults, autoUpgrade: true, autoSwitch: false, preload: true, preferLossless: false,
+      playQuality, downloadQuality }
+    const s = { session: 8, playing: true, next: song.id, nextKey: 'B', prefs } as State
+    const adopt = vi.fn()
+    const prepared = createPreparedRendition({
+      s, lookup: () => song, recording: () => song, broadcast: vi.fn(), adopt,
+      probeRecording: async () => 'MP3 · ≈320 kbps'
+    })
+    const deck = prepared.prepareNext(song, 'next-8')!
+    const cancel = vi.fn()
+    const read = vi.fn(async ({ track }: NextRendition) => track === song ? audio(128, cancel) : audio(320))
+    const upgrade = playQuality !== 128000
+    const winner = upgrade ? copy : song
+    const label = upgrade ? 'MP3 · ≈320 kbps' : 'MP3 · ≈128 kbps'
+    const [head, tail] = await Promise.all([
+      deck.open('bytes=0-', signal, playQuality, read),
+      deck.open('bytes=8192-', signal, playQuality, read)
+    ])
+    expect(read.mock.calls.map(([item]) => item.track.id)).toEqual([song.id, ...(upgrade ? [copy.id] : []), winner.id])
+    expect(alternativeBatches).toHaveBeenCalledTimes(upgrade ? 1 : 0)
+    expect(cancel).toHaveBeenCalledTimes(upgrade ? 1 : 0)
+    prepared.quality(song.id, winner, label)
+    prepared.quality(song.id, winner, 'MP3')
+    const take = prepared.takeNext('B', song.id)
+    prepared.cancel()
+    s.session++
+    take()
+    expect(s.actualQuality).toBe(label)
+    expect(adopt).toHaveBeenCalledTimes(upgrade ? 1 : 0)
+    if (upgrade) expect(adopt.mock.calls[0][0].upgradeFrom).toBe('MP3 · ≈128 kbps')
+    await head.body?.cancel()
+    await tail.body?.cancel()
+  }
+)
+
+it.each(['降档', '断线', '偏好关闭', '已达标'])('预载保留已经可播的原响应，%s', async mode => {
+  const deck = new NextSource(7, 'B', song, async () => 'MP3 · ≈320 kbps',
+    { ...defaults, autoSwitch: true, autoUpgrade: mode !== '偏好关闭' })
+  const original = audio(mode === '已达标' ? 320 : 128)
+  const cancel = vi.fn()
+  const response = await deck.open(null, signal, 320000, async ({ track }) => {
+    if (track === song) return original
+    if (mode === '断线') throw failure
+    return audio(128, cancel)
+  })
+  expect(response).toBe(original)
+  expect(deck.selected).toBeUndefined()
+  expect(alternativeBatches).toHaveBeenCalledTimes(['降档', '断线'].includes(mode) ? 1 : 0)
+  if (mode === '降档') expect(cancel).toHaveBeenCalledOnce()
+  await original.body?.cancel()
+})
+
+it('仅开启升级时不接管失败的原轨，连续换歌丢弃旧候选和旧缓存响应', async () => {
+  const prefs = { ...defaults, autoSwitch: false, autoUpgrade: true }
+  const deck = new NextSource(7, 'B', song, async () => 'MP3 · ≈320 kbps', prefs)
+  await expect(deck.open(null, signal, 320000, denied)).rejects.toBe(failure)
+  expect(alternativeBatches).not.toHaveBeenCalled()
+  const cancel = vi.fn()
+  await expect(deck.open(null, signal, 320000, async ({ track }) => {
+    if (track === copy) deck.cancel()
+    return audio(320, cancel)
+  }, 'MP3 · ≈128 kbps')).rejects.toThrow()
+  expect(cancel).toHaveBeenCalledTimes(2)
   expect(deck.selected).toBeUndefined()
 })

@@ -3,6 +3,7 @@ import { empty, type Local } from '../../src/shared/model'
 import { songChannels } from '../../src/shared/sources'
 import type { SourceProbe } from '../../src/shared/quality'
 import { createRenditions } from '../../src/main/playback/renditions'
+import { PlaybackHttpError } from '../../src/services/media/mediaResponse'
 
 const { inspect, loadLyrics, display, probe, alternative } = vi.hoisted(() => ({
   inspect: vi.fn(), loadLyrics: vi.fn(), display: vi.fn(), probe: vi.fn(), alternative: vi.fn()
@@ -235,6 +236,44 @@ it.each(['降回原档', '解码失败'])('升级后若%s，按当前位置恢�
   expect(failure).not.toHaveBeenCalled()
   source.close()
 })
+
+it.each(['临时中断', '服务端要求等待', '禁止重试', '拒绝访问'])(
+  '高档中断后仍按原位置播放，只有可重试的网络中断允许再升级一次，%s', async mode => {
+    const { s, source, track, target, select, send } = upgradeFixture()
+    await vi.waitFor(() => expect(s.handoff).toBeDefined(), { interval: 5 })
+    s.prefs.connectionRetries = mode === '禁止重试' ? 0 : 1
+    s.time = 46
+    select.mockImplementation(() => {
+      source.clearPlaybackSource()
+      s.startedSession = ++s.session
+    })
+    send.mockImplementation((_, { id, cancel }) => {
+      if (!cancel) {
+        source.quality(id, target, high, undefined, undefined, String(s.session))
+        source.picker.warmed(id, true)
+      }
+    })
+    const interrupt = () => {
+      const report = source.watch(s.handoff!, target, String(s.session), null)
+      report(new PlaybackHttpError(new Response(null, {
+        status: mode === '拒绝访问' ? 403 : 503,
+        headers: mode === '服务端要求等待' ? { 'retry-after': '60' } : {}
+      })), false)
+      source.recoverAudio('媒体中断')
+      expect(select).toHaveBeenLastCalledWith(s.current, true, 46)
+      source.quality(track.id, track, low, undefined, undefined, String(s.session))
+    }
+    interrupt()
+    if (mode === '临时中断') {
+      await vi.waitFor(() => expect(s.actualQuality).toBe(high), { interval: 5 })
+      interrupt()
+    }
+    await Promise.resolve()
+    expect(alternative).toHaveBeenCalledTimes(mode === '临时中断' ? 2 : 1)
+    expect(s.actualQuality).toBe(low)
+    source.close()
+  }
+)
 
 it.each([low, high])('暂停时不打断播放，恢复后依据最后收到的 %s 复核音质', async label => {
   const { s, source, target, select } = upgradeFixture()

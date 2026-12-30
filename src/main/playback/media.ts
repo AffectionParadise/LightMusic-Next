@@ -362,12 +362,13 @@ export function setupProtocol(
           // 预备音质或升级探测另有标识，无会话。
           const reuseFallback = id === t.id || /^next-\d+$/.test(session ?? '')
           const cached = key && (await audioCache?.hit(key, headers.get('range'), reuseFallback))
-          if (cached) {
+          const fromCache = (hit: Exclude<typeof cached, '' | undefined>) => {
             const saved = fallback.get(t)
             const lx = saved && saved.session === session && saved.key === key ? saved.lx : undefined
-            reportQuality?.(id, t, cached.label, cached.via, lx, session)
-            return cached.response
+            reportQuality?.(id, t, hit.label, hit.via, lx, session)
+            return hit.response
           }
+          if (cached && !next) return fromCache(cached)
           const report = watch?.(id, t, session, preview)
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
@@ -375,20 +376,28 @@ export function setupProtocol(
           const signal = AbortSignal.any([req.signal, deadline.signal])
           const range = headers.get('range')
           let lx: LxPlayback | undefined
-          const open = ({ track, request }: NextRendition) => {
+          let originalLx: LxPlayback | undefined
+          const open = ({ track, request }: NextRendition, decision = signal) => {
+            if (cached && track === t) return Promise.resolve(cached.response)
+            // 与首段并发的范围请求可能已读到原轨缓存，排队期间备用轨已选定其他录音。
+            if (cached && next?.selected) void cached.response.body?.cancel().catch(() => {})
+            const attempt = decision === signal ? signal : AbortSignal.any([signal, decision])
             const options = request == null ? settings : { ...settings, playQuality: request, preferLossless: false }
             const owner = listener(track.source)
             lx = undefined
             return openStream(
-              signal,
+              attempt,
               !track.video && settings.connectionRetries > 0,
-              () => playbackStream(track, range, signal, options, (result) => {
+              () => playbackStream(track, range, attempt, options, (result) => {
                 lx = result
+                if (track === t) originalLx = result
               }),
               () => listener(track.source) === owner
             )
           }
-          const pending = next ? next.open(range, signal, preferredAudio(settings), open) : open({ track: t })
+          const pending = next
+            ? next.open(range, signal, preferredAudio(settings), open, cached ? cached.label : undefined)
+            : open({ track: t })
           const r = await pending
             .catch((e) => {
               if (!req.signal.aborted && lx)
@@ -398,7 +407,9 @@ export function setupProtocol(
             })
             .finally(() => clearTimeout(timer))
           report?.()
+          if (cached && r === cached.response) return fromCache(cached)
           const delivered = next?.selected?.track ?? t
+          if (delivered === t) lx = originalLx
           if (session && key && delivered === t && lx && !lx.used && !signal.aborted)
             fallback.set(t, { session, key, lx })
           const source = deliveredSource(delivered, r)
