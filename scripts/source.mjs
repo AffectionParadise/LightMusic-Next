@@ -59,6 +59,7 @@ const entries = [
   'docs/reports/regular-lyrics-playback.md',
   'docs/reports/ui-motion-visual-review.md',
   'docs/reports/ui-viewport-review.md',
+  'docs/reports/review-2026-12-29.md',
   'docs/reports/data/download-center-live.json',
   'docs/reports/data/download-cloud-comparison.json',
   'docs/reports/data/download-resume-matrix.json',

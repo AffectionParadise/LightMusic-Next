@@ -306,6 +306,7 @@
 | 对象 | 阅读入口 |
 | --- | --- |
 | 设置 | [当前版本验收](reports/settings-acceptance.md)与[Java 设置对照](parity/settings-parity.md) |
+| 12 月 29 日改动复核 | [频谱可见性、回顶布局、歌词与检索实测](reports/review-2026-12-29.md) |
 | 键盘 | [全局快捷键](reports/command-shortcuts.md)与[列表快捷键](reports/list-shortcuts.md) |
 | 迁移范围 | [文档逐篇对照](parity/java-docs.md)和[早期记录](parity/parity.md) |
 | 功能差异 | [界面对照](parity/java-next-comparison.md)和[功能复核](parity/java-audit.md) |
