@@ -1,5 +1,6 @@
 import { streamRecovery } from './streamRecovery'
 import { attachSpectrum } from './spectrumBus'
+import { spectrumFrameScheduler } from './spectrumFrameScheduler'
 import { liveMixer } from './liveMixer'
 import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
@@ -128,7 +129,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     engine.buffered = seekBuffer.sample(media)
     if (preload.current) preload.scheduleBoundary()
     const { bins, peak } = graph.sample((media.paused && performance.now() - last > 330) || media.seeking)
-    const c = {
+    const c: Clock = {
       session,
       time: mediaTime(),
       duration: !live && Number.isFinite(media.duration) ? media.duration : 0,
@@ -138,6 +139,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       sampleRate: ctx.sampleRate,
       peak
     }
+    if (playing && !media.paused && !media.seeking && !c.buffering && bins.length)
+      spectrumFrameScheduler.publishClock(c, performance.now())
     notify(c)
     api.clock(c)
   }

@@ -244,6 +244,37 @@ it('等待音频图时不拖延新图接入，换歌释放旧订阅并延续光�
   expect(source.disconnect).toHaveBeenCalledTimes(2)
 })
 
+it('背景预览只借用同会话的近期能量或既有时钟，不打开或延长播放分析器', () => {
+  const { graph, source, context, measure } = audioGraph()
+  const remove = attachSpectrum(graph, () => true, () => 1.1)
+  const page = ambientLink(1, 60, false)
+  const preview = ambientLink(1, 60, false, true)
+  const clock = clockEnergy()
+  const sample = (now: number) => preview.sample(now, 0.03, true, full, clock, { beatTimes: [1] })
+  try {
+    expect(sample(1)).toBe(false)
+    clock.update(Array(512).fill(255), 48000, 10)
+    expect(sample(12)).toBe(true)
+    expect(context.createAnalyser).not.toHaveBeenCalled()
+    clock.update(undefined, 48000, 13)
+    page.sample(16, 0.03, true, full, clock, { beatTimes: [1] })
+    expect(sample(17)).toBe(true)
+    expect(preview.enhanced).toBe(false)
+    preview.setSession(2)
+    expect(sample(18)).toBe(false)
+    preview.setSession(1)
+    expect(sample(500)).toBe(false)
+    page.reset()
+    expect(source.disconnect).toHaveBeenCalledOnce()
+    expect(sample(501)).toBe(false)
+    expect(measure).toHaveBeenCalledOnce()
+  } finally {
+    preview.reset()
+    page.reset()
+    remove()
+  }
+})
+
 it('shares one read per frame with the bars and releases only the last consumer', () => {
   const { graph, measure, source, context } = audioGraph()
   const remove = attachSpectrum(graph, (t) => t === 1)

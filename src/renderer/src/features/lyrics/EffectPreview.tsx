@@ -82,7 +82,6 @@ export type Props = {
   back: () => void
   close: () => void
   time: number
-  bins: number[]
 }
 export function Preview({
   s,
@@ -91,7 +90,6 @@ export function Preview({
   theme,
   time,
   profile,
-  bins,
   stageReady,
   keywords
 }: Props & { profile: EffectProfile; keywords: string; stageReady: boolean }) {
@@ -164,10 +162,10 @@ export function Preview({
     }),
     [s, running, real, mode, profile, keywords, demo, regular]
   )
-  const spectrum = running ? bins : undefined
+  // 工作室使用独立的合成频谱，播放器暂停后不再有新的真实时钟包。
   const clock = useMemo(
-    () => ({ session: s.session, time: start, duration, peak: 0, bins: spectrum ?? [] }),
-    [s.session, start, duration, spectrum]
+    () => ({ session: s.session, time: start, duration, peak: 0, bins: [] }),
+    [s.session, start, duration]
   )
   const action = plain ? (en ? 'Untimed lyrics · scroll to read' : '无时间轴，可滚动阅读')
     : running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'

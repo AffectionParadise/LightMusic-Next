@@ -30,7 +30,7 @@ export function clockEnergy() {
   }
 }
 
-export function ambientLink(session: number, fps: number, save: boolean) {
+export function ambientLink(session: number, fps: number, save: boolean, preview = false) {
   const envelope = ambientEnvelope()
   const budget = ambientBudget(fps, save)
   let subscription: ReturnType<typeof spectrumFrameScheduler.subscribe> | undefined
@@ -75,14 +75,17 @@ export function ambientLink(session: number, fps: number, save: boolean) {
     ) {
       let input: Readonly<SpectrumEnergy> | undefined
       let onset: number | undefined
-      if (playing && tuning.linkAmount > 0) {
+      if (preview && playing && tuning.linkAmount > 0) {
+        // 预览使用主画面的只读快照，单独打开时使用已有的播放时钟。
+        input = spectrumFrameScheduler.preview(session, now)?.energy ?? fallback.sample(now)
+      } else if (playing && tuning.linkAmount > 0) {
         live = true
         analysis = save ? undefined : features
         // 调度器只在窗口内保留一份分析器和一份频谱快照，当前调用负责首帧即时取样。
         const frame = ensureSubscription().sample(now)
         if (frame?.source === 'live' && frame.session === session) {
           input = frame.energy
-          // 预览可能和播放页收到同一帧，必须按本消费者的资格决定是否应用起音。
+          // 同屏场景可以共用频段，是否应用起音仍由本场景决定。
           if (analysis && !frame.degraded) onset = frame.onset
         } else input = fallback.sample(now)
       } else if (subscription) release()

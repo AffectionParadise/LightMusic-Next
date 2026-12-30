@@ -1,5 +1,8 @@
 import { clampSpectrumValue, type SpectrumFrame } from '../shared/spectrumFrame'
 
+// 模组可以重写自己数组上的 set，恢复副本时不能将宿主频谱作为参数传给它。
+const copyBins = Uint8Array.prototype.set
+
 // 每个激活入口和挂载实例独享一个视图。模组拿不到帧、媒体时钟、分析器或宿主缓冲区。
 export function foliumAudio(read: () => SpectrumFrame | undefined) {
   let buffer: Uint8Array | undefined
@@ -18,7 +21,7 @@ export function foliumAudio(read: () => SpectrumFrame | undefined) {
       if (!bins?.length) return null
       // Uint8Array 无法冻结元素。每次读取恢复本模组的副本，也兼容模组转移掉上次的数组。
       if (buffer?.length !== bins.length) buffer = new Uint8Array(bins.length)
-      buffer.set(bins)
+      copyBins.call(buffer, bins)
       return buffer
     }
   })

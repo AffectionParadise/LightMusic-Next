@@ -188,7 +188,6 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     [needsTitle, song?.title, song?.artist, song?.album]
   )
   const stageDuration = placeholder?.duration ?? duration
-  const stageTime = placeholder ? (still ? 2 : Math.max(0, time) % placeholder.duration) : time + p.offset
   const display = p.foliaDisplay
   const { roman } = stageTracks(p, s.lines)
   const segmented = useMemo(
@@ -365,35 +364,35 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       if (reader.current === stage) reader.current = undefined
     }
   }, [port])
-  // 切换样式后立即发送时钟锚点，即使当前已暂停。复用原端口，不为模组增设逐帧通信。
+  // 切换后立即发一次时钟锚点。只有独立运行的工作室需要窗口调度器继续提供合成帧。
   useEffect(() => {
-    if (!port || activePort.current !== port) return
+    const stage = reader.current
+    if (!port || activePort.current !== port || !stage) return
     const buffering = clock.session !== s.session || !!clock.buffering
-    const timestamp = performance.now()
-    const spectrum = reader.current?.read({
-      session: s.session, timestamp, mediaTime: studio ? timestamp / 1000 : time,
-      sampleRate: clock.sampleRate ?? (engine.sampleRate || 44100), bins: clock.bins,
-      mode: still || paused || buffering || exporting ? 'silent' : studio ? 'preview' : 'live'
-    })
-    if (!spectrum) return
-    const { bins } = spectrum
-    port.postMessage(
-      {
-        session: s.session,
-        buffering,
-        time: stageTime,
-        mediaTime: time,
-        speed: p.speed,
-        paused,
-        sent: Date.now(),
-        spectrum,
-        bins,
-        bands: levels(bins, spectrum.sampleRate),
+    const mode = still || paused || buffering || exporting ? 'silent' : studio ? 'preview' : 'live'
+    const publish = (timestamp: number, packet = clock) => {
+      if (activePort.current !== port || reader.current !== stage) return
+      const position = packet === clock ? time : packet.time
+      const stageTime = placeholder ? (still ? 2 : Math.max(0, position) % placeholder.duration) : position + p.offset
+      const spectrum = stage.read({
+        session: s.session, timestamp, mediaTime: studio ? timestamp / 1000 : position,
+        spectrumFrameId: studio ? undefined : packet.spectrumFrameId,
+        sampleRate: packet.sampleRate ?? (engine.sampleRate || 44100), bins: packet.bins,
+        mode
+      })
+      if (!spectrum) return
+      const { bins } = spectrum
+      port.postMessage({
+        session: s.session, buffering, time: stageTime, mediaTime: position, speed: p.speed, paused,
+        sent: Date.now(), spectrum, bins, bands: levels(bins, spectrum.sampleRate),
         ...(previewDuration ? { previewDuration } : {})
-      },
-      [bins.buffer]
-    )
-  }, [port, clock, s.session, time, stageTime, p.style, p.speed, paused, still, studio, exporting, previewDuration])
+      }, [bins.buffer])
+    }
+    const now = performance.now()
+    if (mode === 'live' && !wallpaper) return stage.followClock(clock, now, publish)
+    publish(now)
+    if (mode === 'preview') return stage.followPreview(now, publish)
+  }, [port, clock, s.session, time, placeholder, p.offset, p.style, p.speed, paused, still, studio, wallpaper, exporting, previewDuration])
   // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
   const ready = typeof stageState === 'object' && stageState.mode === p.style ? stageState : undefined
   const blend = display.background === 'host' && !exporting ? ready?.blend : undefined

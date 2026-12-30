@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import type { Clock } from '../../src/shared/model'
 import { readSpectrumBands } from '../../src/core/spectrumEnergy'
 import {
   createSpectrumFrameScheduler,
@@ -94,6 +95,109 @@ it('预览、导出、时钟回退均不创建分析器，隐藏与无效采样�
   expect(open).not.toHaveBeenCalled()
   expect(host.requestFrame).not.toHaveBeenCalled()
   stage.close()
+})
+
+it('播放时钟、背景和舞台共用编号，下一次 FFT、回拖、预览都不能改写已送出的快照', () => {
+  const { host } = fakeHost()
+  const input = { ...source(), mediaTime: () => 15 }
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const stage = scheduler.attachStage()
+  const background = scheduler.subscribe(() => ({ session: 7, playing: true }))
+  const first = background.sample(20)!
+  const spectrumFrameId = scheduler.stampClock(7, 15.01, 22)
+  const clock = { session: 7, timestamp: 44, mediaTime: 15.01, mode: 'live' as const, spectrumFrameId,
+    bins: Array(512).fill(64), sampleRate: 44100 }
+  expect(spectrumFrameId).toBe(first.frameId)
+  expect(scheduler.preview(7, 22)).toMatchObject({ source: 'preview', frameId: spectrumFrameId })
+  input.read.mock.results[0].value.fill(17)
+  background.sample(40)
+  const same = stage.read(clock)!
+  expect(same.frameId).toBe(first.frameId)
+  expect(same.bins[10]).toBe(255)
+  expect(stage.read({ ...clock, mode: 'preview' })?.frameId).not.toBe(first.frameId)
+  const back = scheduler.stampClock(7, 3, 55)
+  expect(back).toBeGreaterThan(first.frameId)
+  const copied = stage.read({ ...clock, timestamp: 56, mediaTime: 3, spectrumFrameId: back })!
+  expect(copied.frameId).toBe(back)
+  expect(copied.bins[10]).toBe(64)
+  // 短时间内跳回旧位置，旧 FFT 的媒体位置又能匹配，但编号不能退回。
+  expect(scheduler.stampClock(7, 15, 57)).toBeGreaterThan(back!)
+  expect(stage.read({ ...clock, session: 8, timestamp: 57 })!.frameId).toBeGreaterThan(back!)
+  expect(input.read).toHaveBeenCalledTimes(2)
+  host.hidden = () => true
+  expect(scheduler.stampClock(7, 3, 60)).toBeUndefined()
+  scheduler.close()
+})
+
+it('组件合并更新和迟到提交期间，当前舞台直接收到全部播放时钟且不会重发', () => {
+  const { host } = fakeHost()
+  const open = vi.fn()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const stage = scheduler.attachStage()
+  const packet = (time: number, session = 7): Clock => ({
+    session, time, duration: 60, peak: 0, sampleRate: 48000, bins: Array(512).fill(77)
+  })
+  const received: number[] = []
+  const publish = (timestamp: number, c: Clock) => {
+    const frame = stage.read({ ...c, mediaTime: c.time, sampleRate: 48000, timestamp, mode: 'live' })
+    received.push(frame!.frameId)
+  }
+  const first = packet(1), second = packet(2), third = packet(3)
+  scheduler.publishClock(first, 10)
+  const outdated = stage.followClock(first, 11, publish)
+  scheduler.publishClock(second, 50)
+  scheduler.publishClock(third, 90)
+  const cancel = stage.followClock(second, 94, publish)
+  outdated()
+  scheduler.publishClock(packet(4), 130)
+  scheduler.publishClock(packet(5, 8), 170)
+  host.hidden = () => true
+  scheduler.publishClock(packet(6), 210)
+  host.hidden = () => false
+  cancel()
+  scheduler.publishClock(packet(7), 250)
+  expect(received).toEqual([1, 2, 3, 4])
+  expect(open).not.toHaveBeenCalled()
+  expect(host.requestFrame).not.toHaveBeenCalled()
+  stage.close()
+  stage.followClock(first, 260, publish)
+  scheduler.publishClock(packet(8), 290)
+  expect(received).toHaveLength(4)
+  scheduler.close()
+})
+
+it('独立工作室没有播放时钟仍按 25 Hz 推进，隐藏、关闭和过期取消不会误触发', () => {
+  const { host, flush } = fakeHost()
+  const open = vi.fn(() => source())
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: open })
+  const studio = scheduler.attachStage()
+  const old = vi.fn(), emit = vi.fn()
+  const cancel = studio.followPreview(0, old)
+  studio.followPreview(0, emit)
+  cancel()
+  expect(host.requestFrame).toHaveBeenCalledOnce()
+  for (let time = 1; time <= 1000; time++) flush(time)
+  expect(old).not.toHaveBeenCalled()
+  expect(emit).toHaveBeenCalledTimes(25)
+  host.hidden = () => true
+  flush(1300)
+  expect(emit).toHaveBeenCalledTimes(25)
+  host.hidden = () => false
+  flush(1320)
+  expect(emit).toHaveBeenCalledTimes(26)
+  expect(open).not.toHaveBeenCalled()
+  const live = scheduler.subscribe(() => ({ session: 3, playing: true }), () => {})
+  flush(1360)
+  live.close()
+  flush(1400)
+  expect(open).toHaveBeenCalledOnce()
+  expect(emit).toHaveBeenCalledTimes(28)
+  studio.close()
+  studio.followPreview(1400, emit)
+  flush(1500)
+  expect(emit).toHaveBeenCalledTimes(28)
+  expect(host.cancelFrame).toHaveBeenCalledOnce()
+  scheduler.close()
 })
 
 it('中频与人声都覆盖 1,100 Hz，过 1,200 Hz 只保留人声', () => {
@@ -291,6 +395,49 @@ it('媒体时钟失败或过期订阅不能使另一个会话的基础频谱停�
   expect(input.mediaTime).toHaveBeenCalledOnce()
   expect(second.sample(200)?.onset).toBeUndefined()
   second.close()
+})
+
+it('同帧新订阅、停用和暂停只改变各自的投递，不再次采样或带回旧帧', () => {
+  const { host, flush } = fakeHost()
+  const input = source()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => input })
+  const receive = vi.fn()
+  const active = scheduler.subscribe(() => ({ session: 3, playing: true }), receive)
+  const frame = active.sample(100)
+  const state = { session: 3, playing: true, paused: false, enabled: true }
+  const second = scheduler.subscribe(() => state)
+  expect(second.sample(100)).toBe(frame)
+  flush(100)
+  state.paused = true
+  expect(second.sample(101)).toMatchObject({ paused: true, source: 'silent', power: 0 })
+  state.paused = false
+  expect(second.sample(102)).toBe(frame)
+  state.enabled = false
+  expect(second.sample(103)).toBeUndefined()
+  expect(input.read).toHaveBeenCalledOnce()
+  expect(receive).toHaveBeenCalledOnce()
+  second.close()
+  active.close()
+})
+
+it('单个回调失败或中途关闭另一个订阅时，其他消费者仍连续收到新帧', () => {
+  const { host, flush } = fakeHost()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: () => source() })
+  const state = () => ({ session: 1, playing: true })
+  const skipped = vi.fn(), alive = vi.fn()
+  scheduler.subscribe(state, () => {
+    closed.close()
+    throw Error('渲染失败')
+  })
+  const closed = scheduler.subscribe(state, skipped)
+  scheduler.subscribe(state, alive)
+  flush(10)
+  flush(30)
+  expect(skipped).not.toHaveBeenCalled()
+  expect(alive).toHaveBeenCalledTimes(2)
+  expect(scheduler.getStats().deliveryErrors).toBe(2)
+  expect(alive.mock.calls[1][0].frameId).toBeGreaterThan(alive.mock.calls[0][0].frameId)
+  scheduler.close()
 })
 
 it('五频段边界按实际采样率计算，输出保持归一化', () => {

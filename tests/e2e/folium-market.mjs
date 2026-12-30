@@ -1,15 +1,17 @@
-// 在 npm run build 后运行。用 --shots 截取两帧，可另传模组 ID 或完整舞台 ID。
+// 在 npm run build 后运行。--all 按实际注册表逐个打开，--dual 同时核对参数预览。也可传模组 ID 或完整舞台 ID。
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { extname, join, resolve } from 'node:path'
+import { parseFile } from 'music-metadata'
 import { _electron as electron } from 'playwright'
 import catalog from '../../src/shared/catalog.json' with { type: 'json' }
-import { notices } from '../../third-party/folia/visualizers.mjs'
+import { clients, notices } from '../../third-party/folia/visualizers.mjs'
 import { PRESETS } from '../../third-party/folia/mods/community/visualizer-motionlab/presets.mjs'
 import { changed, graphics, monitor, readFrame } from '../helpers/folia-gpu.mjs'
 import { expectedGL } from '../helpers/folia-renderers.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
+import { checkFoliumPair, foliumScene, observeFolium } from '../helpers/folium-observer.mjs'
 
 // 将实际渲染产物与当前工作区的声明比对，含上次构建残留。
 const licenses = resolve('out/folia/licenses')
@@ -21,14 +23,19 @@ for (const [name, contents] of notices)
   assert.ok(readFileSync(join(licenses, name)).equals(Buffer.from(contents)), name + ' differs from source')
 
 const args = process.argv.slice(2)
+const localAt = args.indexOf('--song')
+const local = localAt >= 0 ? args.splice(localAt, 2)[1] : undefined
+if (localAt >= 0) assert.ok(local && !local.startsWith('--'), '请在 --song 后提供本地音频路径')
 const shots = args.includes('--shots')
+const dual = args.includes('--dual')
 const variants = args.includes('--presets')
 const updated = [
   ...Object.keys(JSON.parse(String(notices.get('folium/lizi-sources.json')))),
   'zichao', 'cinerama', 'room', 'visualizer-kinetic', 'wenflash', 'letterpress', 'visualizer-jump',
   'lyrics-motion-picker', 'lyrics-motion-custom'
 ]
-const selected = variants ? ['visualizer-motionlab'] : args.includes('--updated') ? updated : args.filter((a) => a !== '--shots')
+const selected = variants ? ['visualizer-motionlab'] : args.includes('--all') ? [...clients.keys()]
+  : args.includes('--updated') ? updated : args.filter((a) => a !== '--shots' && a !== '--dual')
 const ids = selected.length
   ? selected
   : Object.keys(JSON.parse(readFileSync('third-party/folia/mods/market.json', 'utf8')))
@@ -51,8 +58,12 @@ const output = mkdtempSync(join(root, 'run-'))
 console.log('Results', output)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-market-'))
 const id = 'e'.repeat(64)
-const path = join(profile.path, id + '.wav')
-const duration = 96
+const path = join(profile.path, id + (local ? extname(local) : '.wav'))
+if (local) copyFileSync(local, path)
+else writeFileSync(path, guideWave(96))
+const { format } = await parseFile(path, { duration: true, skipCovers: true })
+const duration = format.duration
+assert.ok(duration >= 60, '双向定位需要至少一分钟的本地音频')
 const labels = [
   'LightMusic',
   '蓝色小船',
@@ -67,14 +78,13 @@ const lines = Array.from({ length: duration / 4 }, (_, i) => {
   const stamp = new Date(i * 4000).toISOString().slice(14, 19)
   return '[' + stamp + '.00]' + labels[i % labels.length]
 })
-writeFileSync(path, guideWave(duration))
 writeFileSync(join(profile.path, id + '.lrc'), lines.join('\n'))
 writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({
     version: 1,
     data: {
-      [id]: { id, path, title: 'LightMusic', artist: 'Test', format: 'WAV', duration, qualityChecked: true }
+      [id]: { id, path, title: 'LightMusic', artist: 'Test', format: format.container, duration, qualityChecked: true }
     },
     lists: [{ id: 'local', kind: 'local', title: 'Test', ids: [id] }],
     current: id,
@@ -89,6 +99,7 @@ writeFileSync(
       followSystemMotion: false,
       followOS: false,
       visualizerFps: 30,
+      foliaAutoHide: false,
       mode: 101,
       style: 'normal',
       foliaColor: 'original'
@@ -98,16 +109,18 @@ writeFileSync(
 
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+// 逐项检查使用浏览器解码时钟与画布。关闭扬声器输出，避免系统音频端点切换打断这批模组。
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio', '--disable-audio-output'], env })
 try {
   const page = await app.firstWindow()
   const win = await app.browserWindow(page)
   page.setDefaultTimeout(12000)
   await page.locator('main > header').waitFor()
+  if (dual) await page.evaluate(observeFolium)
   const { pixels, hardware, arch } = await graphics(app, page)
   const results = []
   const errors = new Set()
-  const report = { arch, pixels, hardware, results }
+  const report = { arch, pixels, hardware, input: local ? 'local' : 'guide', duration, sampleRate: format.sampleRate, results }
   const save = () => writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2))
   const issue = (message) =>
     errors.add(
@@ -158,6 +171,7 @@ try {
     const seek = (time) => send({ type: 'seek', session, time })
     try {
       // 每个模组从新文档启动，避免前一画布误使断言通过。
+      if (dual) await page.evaluate(() => window.foliumTrace.reset())
       await seek(1)
       if (preset) await send({ type: 'effectProfile', mode, payload: JSON.stringify({ params: { preset } }) })
       await style(mode)
@@ -190,11 +204,7 @@ try {
         assert.deepEqual(composing, { accepted: true, value: '输入法测试' })
       }
       // 舞台注册可能早于着色器链接或 srcdoc 首绘。
-      const nested = /^mod:lizi-\d+-/.test(mode)
-      const child = nested
-        ? host.childFrames().find(f => f.url() === 'about:srcdoc') ??
-          await page.waitForEvent('framenavigated', f => f.parentFrame() === host && f.url() === 'about:srcdoc')
-        : host
+      const child = await foliumScene(host, mode)
       await child.waitForLoadState('load')
       if (expectedGL.has(mode)) await child.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
       if (mode === 'mod:lizi-701-daw-lens:stage') await child.waitForFunction(() => window.__foliaDraws?.gl1 > 0)
@@ -253,6 +263,7 @@ try {
       }
       result.documents = frames.length
       assert.ok(result.changed >= 20, 'No visible change between lyric lines')
+      if (dual) result.pair = await checkFoliumPair(page, win, mode, session, expectedGL.has(mode), preset)
     } catch (e) {
       issue(e.message)
       result.state = await page.evaluate(() => ({

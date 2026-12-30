@@ -51,6 +51,9 @@ it('音乐岛按本地会话校验时钟与跳转，不转发过期和越界请�
   expect(send).toHaveBeenCalledWith({ type: 'seek', session: s.session, time: 70 })
   playback.broadcast('clock', { session: 7, time: 20, duration: 70, bins: [0, 0, 255] })
   expect(publish).toHaveBeenCalledWith('island-clock', { session: 7, time: 20, duration: 70, levels: [1, 0, 0, 0, 0] })
+  playback.broadcast('clock', { session: 7, time: 21, duration: 70, bins: [0, 0, 255], spectrumFrameId: 18 })
+  expect(publish).toHaveBeenLastCalledWith('island-clock',
+    { session: 7, time: 21, duration: 70, levels: [1, 0, 0, 0, 0], spectrumFrameId: 18 })
 })
 
 it('切回本地再用相同会话号重连时，旧连接的署名、时钟与状态全部失效', () => {

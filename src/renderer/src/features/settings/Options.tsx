@@ -109,7 +109,7 @@ export function Options({
     return (
       <StyleDialog
         {...sharedParts}
-        {...{ open, panel, dialog, theme, bins, time, close }}
+        {...{ open, panel, dialog, theme, time, close }}
         title={title.style}
       />
     )

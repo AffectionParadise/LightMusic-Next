@@ -106,7 +106,7 @@ export type IslandLayout = IslandPreferences & {
   docked: boolean
   windows: boolean
 }
-export type IslandClock = { session: number; time: number; duration: number; levels: number[] }
+export type IslandClock = { session: number; time: number; duration: number; levels: number[]; spectrumFrameId?: number }
 
 // 排除曲库路径、队列、无关偏好及来源凭据。
 export function islandSnapshot(s: State) {

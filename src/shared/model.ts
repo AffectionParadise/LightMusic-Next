@@ -372,7 +372,18 @@ export const empty = (): State => ({
   sourceMemory: {},
   searches: []
 })
-export type Clock = { session: number; time: number; duration: number; bins: number[]; sampleRate?: number; peak: number; live?: boolean; buffering?: boolean }
+export type Clock = {
+  session: number
+  time: number
+  duration: number
+  bins: number[]
+  sampleRate?: number
+  /** 当前会话的窗口频谱序号。旧版和外部时钟可以省略。 */
+  spectrumFrameId?: number
+  peak: number
+  live?: boolean
+  buffering?: boolean
+}
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxBatchResult = { saved: number; failed?: { id: string; error: string }[]; cancelled?: boolean }
 export type LxCommand =

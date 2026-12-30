@@ -33,7 +33,6 @@ export function StyleDialog({
   panel,
   dialog,
   theme,
-  bins,
   time,
   close,
   title
@@ -41,7 +40,6 @@ export function StyleDialog({
   dialog: RefObject<HTMLElement | null>
   panel: string
   theme: Theme
-  bins: number[]
   time: number
   close: () => void
   title: string
@@ -149,7 +147,7 @@ export function StyleDialog({
           <EffectStudio
             key={editMode}
             mode={editMode}
-            {...{ s, en, theme, bins, time, close }}
+            {...{ s, en, theme, time, close }}
             focusSetting={id === 'normal' ? pref : undefined}
             back={backToStyles}
           />

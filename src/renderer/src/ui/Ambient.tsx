@@ -64,7 +64,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const linked = !reduce && amplitude[scene] > 0 && p.strength > 0 && linkedPicture(p)
   const token = linked ? s.session : -1
-  const link = useMemo(() => linked ? ambientLink(-1, p.fps, save) : undefined, [linked, p.fps, save, scene])
+  const link = useMemo(() => linked ? ambientLink(-1, p.fps, save, preview) : undefined, [linked, p.fps, save, scene, preview])
   const playing = s.playing || (preview && !linkedPicture(p))
   const lyricPlayer = scene === 'player' && s.prefs.style === 'normal' && !preview && !track?.video
   // 调整响应与强度时沿用当前包络、纹理和工作线程。

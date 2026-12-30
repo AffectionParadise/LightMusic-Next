@@ -8,6 +8,7 @@ export type StageSpectrumInput = {
   sampleRate: number
   bins: readonly number[]
   mode: 'live' | 'preview' | 'silent'
+  spectrumFrameId?: number
 }
 
 // 预览只用确定性的合成频谱。切换曲目、打开工作室均不用借用播放中的音频。
@@ -21,13 +22,19 @@ function previewBins(seconds: number) {
   return bins
 }
 
+// 时钟打标和舞台取样必须同时通过媒体位置与采样时间检查，定位后不复用旧位置。
+export function matchesSpectrum(frame: SpectrumFrame | undefined, session: number, mediaTime: number, now: number):
+  frame is SpectrumFrame & { bins: Readonly<Uint8Array> } {
+  return frame?.source === 'live' && frame.session === session && !!frame.bins?.length &&
+    frame.mediaTime !== undefined && mediaTime >= 0 && Math.abs(frame.mediaTime - mediaTime) <= 0.08 &&
+    now >= frame.timestamp && now - frame.timestamp <= 65
+}
+
 // 按端口复制可转移的缓冲区。转移宿主复用的 FFT 会使同帧其他消费者读到已分离数组。
 export function stageSpectrum(input: StageSpectrumInput, shared: SpectrumFrame | undefined, nextId: () => number) {
   const { session, timestamp, mediaTime, mode } = input
   const timed = Number.isFinite(mediaTime) && mediaTime >= 0
-  if (mode === 'live' && timed && shared?.source === 'live' && shared.session === session &&
-      shared.bins?.length && shared.mediaTime !== undefined && Math.abs(shared.mediaTime - mediaTime) <= 0.08 &&
-      timestamp >= shared.timestamp && timestamp - shared.timestamp <= 65) {
+  if (mode === 'live' && matchesSpectrum(shared, session, mediaTime, timestamp)) {
     const bins = shared.bins.slice()
     return { ...shared, bands: { ...shared.bands }, energy: { ...shared.energy }, bins }
   }

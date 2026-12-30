@@ -153,10 +153,11 @@ export function createIslandPlayback(
         }
         update()
       } else if (!external && channel === 'clock' && s.playing) {
-        const { session, time, duration, bins } = value as Clock
+        const { session, time, duration, bins, spectrumFrameId } = value as Clock
         if (session !== s.session) return
         const levels = [2, 4, 8, 16, 32].map((i) => (bins[i] || 0) / 255)
-        publish('island-clock', { session, time, duration, levels })
+        publish('island-clock', { session, time, duration, levels,
+          ...(spectrumFrameId === undefined ? {} : { spectrumFrameId }) })
       }
     }
   }

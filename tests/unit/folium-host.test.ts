@@ -99,6 +99,11 @@ it('总入口与挂载读同一归一化快照，不能写坏宿主或另一个�
   expect(b.getSpectrum()![0]).toBe(180)
   expect(a.getSpectrum()).toBe(bytes)
   expect(bytes[0]).toBe(180)
+  const replaced = vi.fn()
+  bytes.set = replaced
+  bytes.fill(1)
+  expect(a.getSpectrum()![0]).toBe(180)
+  expect(replaced).not.toHaveBeenCalled()
   expect(host.report().consumed).toBe(1)
   structuredClone(bytes, { transfer: [bytes.buffer] })
   expect(a.getSpectrum()![0]).toBe(180)
