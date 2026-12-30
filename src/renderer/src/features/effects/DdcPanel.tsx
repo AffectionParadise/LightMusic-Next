@@ -1,4 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
+import { ActionSwitch, DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -291,71 +292,77 @@ export function DdcPanel(props: Props) {
               )
             : tr('本机设备库', 'Local library')}
         </div>
-        {note && (
-          <p className="ddc-note" role="status">
-            {pending && <BusyIcon />}
-            {note}
-          </p>
-        )}
-        {entries.length ? (
-          <>
-            <div className="ddc-search">
-              <Search size={16} aria-hidden />
-              <ClearField
-                value={query}
-                change={search}
-                maxLength={100}
-                aria-label={placeholder}
-                placeholder={placeholder}
-                clearLabel={tr('清空搜索', 'Clear search')}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing) return
-                  if (e.key === 'Enter' && shown[0]) {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    choose(shown[0].id)
-                  }
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault()
-                    e.currentTarget
-                      .closest('.ddc-search')
-                      ?.nextElementSibling?.querySelector('button')
-                      ?.focus()
-                  }
-                }}
-              />
-              {query && <small>{shown.length}</small>}
-            </div>
-            {shown.length ? (
-              <Models items={shown} selected={p.ddcId} choose={choose} en={en} />
-            ) : (
-              <p className="ddc-note">
+        <Reveal>
+          {note && (
+            <p className="ddc-note" role="status">
+              {pending && <BusyIcon />}
+              {note}
+            </p>
+          )}
+        </Reveal>
+        <ActionSwitch selected={!!entries.length} className="ddc-library">
+          {entries.length ? (
+            <>
+              <div className="ddc-search">
+                <Search size={16} aria-hidden />
+                <ClearField
+                  value={query}
+                  change={search}
+                  maxLength={100}
+                  aria-label={placeholder}
+                  placeholder={placeholder}
+                  clearLabel={tr('清空搜索', 'Clear search')}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (e.key === 'Enter' && shown[0]) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      choose(shown[0].id)
+                    }
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault()
+                      e.currentTarget
+                        .closest('.ddc-search')
+                        ?.nextElementSibling?.querySelector<HTMLButtonElement>('.ddc-results:not([inert]) button')
+                        ?.focus()
+                    }
+                  }}
+                />
+                {query && <small>{shown.length}</small>}
+              </div>
+              <ActionSwitch selected={!!shown.length} className="ddc-results">
+                {shown.length ? (
+                  <Models items={shown} selected={p.ddcId} choose={choose} en={en} />
+                ) : (
+                  <p className="ddc-note">
+                    {tr(
+                      '没有匹配的耳机，试试更短的型号。',
+                      'No matching headphones. Try a shorter model name.'
+                    )}
+                  </p>
+                )}
+              </ActionSwitch>
+            </>
+          ) : (
+            <div className="ddc-start">
+              <Headphones size={33} strokeWidth={1.6} />
+              <h3>{tr('为耳机匹配原版校正', 'Match your headphones')}</h3>
+              <p>
                 {tr(
-                  '没有匹配的耳机，试试更短的型号。',
-                  'No matching headphones. Try a shorter model name.'
+                  '获取 ViPER’s Audio 旧版公开仓库中的 ViPERDDC.db，或从本机导入同一版本。',
+                  'Get ViPERDDC.db from the legacy ViPER’s Audio repository or import the same version from disk.'
                 )}
               </p>
-            )}
-          </>
-        ) : (
-          <div className="ddc-start">
-            <Headphones size={33} strokeWidth={1.6} />
-            <h3>{tr('为耳机匹配原版校正', 'Match your headphones')}</h3>
-            <p>
-              {tr(
-                '获取 ViPER’s Audio 旧版公开仓库中的 ViPERDDC.db，或从本机导入同一版本。',
-                'Get ViPERDDC.db from the legacy ViPER’s Audio repository or import the same version from disk.'
-              )}
-            </p>
-            <small>vipersaudio / viper4android_fx · {ddcRevision.slice(0, 7)}</small>
-            <p>
-              {tr(
-                '仅在点击获取后访问 GitHub 或 jsDelivr。校验通过后保存在本机，之后可离线使用。',
-                'Connects to GitHub or jsDelivr only on request. Once verified, the library works offline.'
-              )}
-            </p>
-          </div>
-        )}
+              <small>vipersaudio / viper4android_fx · {ddcRevision.slice(0, 7)}</small>
+              <p>
+                {tr(
+                  '仅在点击获取后访问 GitHub 或 jsDelivr。校验通过后保存在本机，之后可离线使用。',
+                  'Connects to GitHub or jsDelivr only on request. Once verified, the library works offline.'
+                )}
+              </p>
+            </div>
+          )}
+        </ActionSwitch>
       </Module>
       <Module title={tr('设备校正', 'Device correction')} icon={BadgeCheck}>
         <span
@@ -375,40 +382,42 @@ export function DdcPanel(props: Props) {
               : tr('选择准确的耳机型号', 'Choose the exact model')
           }
         />
-        {plan ? (
-          <>
-            <div className="ddc-meta">
-              <span>
-                {plan.source === rate ? tr('原始系数', 'Original') : tr('换算自 ', 'Adapted from ')}{' '}
-                {plan.source / 1000} kHz{plan.source !== rate ? ' → ' + rate / 1000 + ' kHz' : ''}
-              </span>
-              <span>
-                {plan.coefficients.length / 5} {tr('段滤波', 'sections')}
-              </span>
-            </div>
-            <Curve plan={plan} en={en} />
-            <div className="ddc-meta">
-              <span>
-                {tr('最大提升', 'Peak boost')} +{Math.max(0, plan.peak).toFixed(2)} dB
-              </span>
-              <span>
-                {tr('输入增益', 'Input gain')} {plan.trim.toFixed(1)} dB
-              </span>
-            </div>
-          </>
-        ) : (
-          <p className="ddc-note">
-            {selected
-              ? tr(
-                  '当前采样率不可用，已旁路。可切到 44.1 或 48 kHz。',
-                  'Bypassed at this rate. Try 44.1 or 48 kHz.'
-                )
-              : tr(
-                  '选中型号即启用校正。也可导入带有 44.1 和 48 kHz 系数的个人 .vdc 文件。',
-                  'Selecting a model enables DDC. You can also import a .vdc file with both 44.1 and 48 kHz coefficients.'
-                )}
-          </p>
-        )}
+        <ActionSwitch selected={!!plan} className="ddc-response">
+          {plan ? (
+            <>
+              <div className="ddc-meta">
+                <span>
+                  {plan.source === rate ? tr('原始系数', 'Original') : tr('换算自 ', 'Adapted from ')}{' '}
+                  {plan.source / 1000} kHz{plan.source !== rate ? ' → ' + rate / 1000 + ' kHz' : ''}
+                </span>
+                <span>
+                  {plan.coefficients.length / 5} {tr('段滤波', 'sections')}
+                </span>
+              </div>
+              <Curve plan={plan} en={en} />
+              <div className="ddc-meta">
+                <span>
+                  {tr('最大提升', 'Peak boost')} +{Math.max(0, plan.peak).toFixed(2)} dB
+                </span>
+                <span>
+                  {tr('输入增益', 'Input gain')} {plan.trim.toFixed(1)} dB
+                </span>
+              </div>
+            </>
+          ) : (
+            <p className="ddc-note">
+              {selected
+                ? tr(
+                    '当前采样率不可用，已旁路。可切到 44.1 或 48 kHz。',
+                    'Bypassed at this rate. Try 44.1 or 48 kHz.'
+                  )
+                : tr(
+                    '选中型号即启用校正。也可导入带有 44.1 和 48 kHz 系数的个人 .vdc 文件。',
+                    'Selecting a model enables DDC. You can also import a .vdc file with both 44.1 and 48 kHz coefficients.'
+                  )}
+            </p>
+          )}
+        </ActionSwitch>
         {check('ddcHeadroom', tr('自动预留余量', 'Auto headroom'))}
         <p className="ddc-note">
           {p.deviceVoice !== 'flat' || p.earEnabled
@@ -421,17 +430,20 @@ export function DdcPanel(props: Props) {
                 'Kept across songs and presets. Check the model when changing headphones.'
               )}
         </p>
-        {selected?.id.startsWith('vdc:') && (
-          <button
-            className="pill"
-            disabled={!!pending}
-            onBlur={() => ask(false)}
-            onClick={() => void forget()}
-          >
-            <Icon name="removeCorrection" size={15} />
-              {confirm ? tr('确认移除', 'Confirm removal') : tr('移除这个 VDC', 'Remove this VDC')}
-          </button>
-        )}
+        <Reveal>
+          {selected?.id.startsWith('vdc:') && (
+            <button
+              className="pill"
+              disabled={!!pending}
+              onBlur={() => ask(false)}
+              onClick={() => void forget()}
+            >
+              <Icon name="removeCorrection" size={15} />
+              <DisclosureLabel expanded={confirm} more={tr('移除这个 VDC', 'Remove this VDC')}
+                less={tr('确认移除', 'Confirm removal')} />
+            </button>
+          )}
+        </Reveal>
       </Module>
     </>
   )

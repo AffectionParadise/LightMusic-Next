@@ -83,35 +83,47 @@ export function Reveal({
     const el = wrapper.current
     if (!el) return
     if (open) keep(true)
-    if (open && mode !== 'details') return
+    if (open && mode !== 'details' && !keepTriggerVisible) return
+    const trigger = document.activeElement
+    const group = el.parentElement
+    // 有些分组用单独的容器保持 aria-controls 有效，按钮位于容器外。
+    if (open) {
+      if (!group || group.matches('details') || !(trigger instanceof HTMLElement)) return
+      const controls = keepTriggerVisible && group.id && trigger.getAttribute('aria-controls') === group.id
+      if (!group.contains(trigger) && !controls) return
+    }
     let current = true
     let frame = 0
+    // 仅在用户未接管滚动和焦点期间校正位置，避免展开结束又把视口拉回旧目标。
+    const input = open ? new AbortController() : undefined
+    if (input) {
+      const cancel = () => input.abort()
+      for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown', 'focusin'])
+        window.addEventListener(event, cancel, { capture: true, passive: true, signal: input.signal })
+    }
     const settle = () => {
-      if (!current) return
+      if (!current || input?.signal.aborted) return
       if (!open) {
         last.current = null
         keep(false)
-      } else if (
-        el.parentElement?.contains(document.activeElement) &&
-        !el.parentElement.matches('details')
-      ) {
-        const trigger = document.activeElement
+      } else if (document.activeElement === trigger) {
         if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger)) {
           // 末行展开可能改变虚拟占位及最大滚动偏移。首帧仍可能对应折叠列表，布局后仅校正实际裁切。
           let parent: HTMLElement | null = el.parentElement
           while (parent && !/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
             parent = parent.parentElement
           const viewport = parent
-          if (!viewport) return
+          if (!viewport) return input?.abort()
           let remaining = 4
           const check = () => {
-            if (!current || document.activeElement !== trigger || !trigger.isConnected) return
+            if (!current || input?.signal.aborted || document.activeElement !== trigger || !trigger.isConnected)
+              return input?.abort()
             const box = trigger.getBoundingClientRect()
             const bounds = viewport.getBoundingClientRect()
             const style = getComputedStyle(viewport)
             const top = bounds.top + (parseFloat(style.scrollPaddingTop) || 0)
             const bottom = bounds.bottom - (parseFloat(style.scrollPaddingBottom) || 0)
-            if (bottom - top < box.height) return
+            if (bottom - top < box.height) return input?.abort()
             const delta =
               box.top < top
                 ? Math.floor(box.top - top)
@@ -120,10 +132,13 @@ export function Reveal({
                   : 0
             if (delta) viewport.scrollBy({ top: delta, behavior: 'instant' })
             if (--remaining) frame = requestAnimationFrame(check)
+            else input?.abort()
           }
           frame = requestAnimationFrame(check)
+          return
         } else el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       }
+      input?.abort()
     }
     // 不等待子级加载动画，过渡取消或反向也视为本次结束。
     const pending = el.getAnimations().filter((a) => a instanceof CSSTransition)
@@ -134,6 +149,7 @@ export function Reveal({
     else settle()
     return () => {
       current = false
+      input?.abort()
       cancelAnimationFrame(frame)
     }
   }, [open, mode, keepTriggerVisible])

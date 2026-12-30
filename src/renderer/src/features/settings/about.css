@@ -18,10 +18,18 @@
 }
 .about-updates, .update-history {
   display: grid;
-  gap: 10px;
   min-width: 0;
 }
+/* 间距和内容一起收起，退出层移除时不再突然少一个网格间距。 */
+.about-updates .update-tools,
+.about-updates .update-history {
+  margin-block-start: 10px;
+}
+.update-history .update-tools {
+  margin-block-start: 0;
+}
 .update-history {
+  gap: 10px;
   --border: var(--line);
   --tone: color-mix(in srgb, var(--accent) 70%, var(--fg));
   --ink: var(--tone);

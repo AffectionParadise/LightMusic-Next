@@ -1,10 +1,10 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import type { Shared } from '../../lib/appContract'
 import { projectUrl, readReminder, type ReleaseEntry } from '../../../../shared/update'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ReleaseNotes } from '../../ui/DecisionDialog'
-import { Reveal } from '../../ui/Disclosure'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { ChoiceSetting } from './SettingExplanation'
 
 type Props = Pick<Shared, 's' | 'set' | 'send' | 'en'> & { busy: boolean }
@@ -30,6 +30,7 @@ export function UpdateChannelSetting({ s, en, set }: Pick<Shared, 's' | 'en' | '
 export function UpdateOptions({ s, set, send, en, busy }: Props) {
   const tr = (zh: string, english: string) => (en ? english : zh)
   const [open, show] = useState(false)
+  const historyButton = useRef<HTMLButtonElement>(null)
   const [attempt, retry] = useState(0)
   const [entries, store] = useState<ReleaseEntry[] | null>()
   const [index, select] = useState(0)
@@ -61,23 +62,32 @@ export function UpdateOptions({ s, set, send, en, busy }: Props) {
   return (
     <div className="about-updates">
       <UpdateChannelSetting s={s} en={en} set={set} />
-      {reminder && (
-        <div className="update-tools">
-          <span>
-            {reminder.channel === 'preview' ? preview : stable} · {reminder.version} ·{' '}
-            {reminder.until
-              ? tr('提醒时间 ', 'Reminder ') +
-                new Date(reminder.until).toLocaleString(en ? 'en-US' : 'zh-CN')
-              : tr('已跳过', 'Skipped')}
-          </span>
-          <button className="pill" onClick={() => set({ updateReminder: '' })}>
-            {tr('恢复提醒', 'Restore reminders')}
-          </button>
-        </div>
-      )}
+      <Reveal>
+        {reminder && (
+          <div className="update-tools">
+            <span>
+              {reminder.channel === 'preview' ? preview : stable} · {reminder.version} ·{' '}
+              {reminder.until
+                ? tr('提醒时间 ', 'Reminder ') +
+                  new Date(reminder.until).toLocaleString(en ? 'en-US' : 'zh-CN')
+                : tr('已跳过', 'Skipped')}
+            </span>
+            <button className="pill" onClick={() => {
+              historyButton.current?.focus({ preventScroll: true })
+              set({ updateReminder: '' })
+            }}>
+              {tr('恢复提醒', 'Restore reminders')}
+            </button>
+          </div>
+        )}
+      </Reveal>
       <div className="update-tools">
-        <button className="pill" aria-expanded={open} onClick={() => show(!open)}>
-          {open ? tr('收起更新日志', 'Hide release history') : tr('历史版本与更新日志', 'Release history')}
+        <button ref={historyButton} className="pill" aria-expanded={open} onClick={() => show(!open)}>
+          <DisclosureLabel
+            expanded={open}
+            more={tr('历史版本与更新日志', 'Release history')}
+            less={tr('收起更新日志', 'Hide release history')}
+          />
         </button>
         <button
           className="pill"

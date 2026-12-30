@@ -147,6 +147,17 @@ async function exerciseDdc() {
   await vdc('SR_44100:0.05,0,0,0.95,0\nSR_48000:0.05,0,0,0.95,0')
   await w.getByText('校正已生效').waitFor()
   await wait({ ddcEnabled: true, viperEnabled: false })
+  const filter = w.locator('.ddc-search input')
+  for (let i = 0; i < 3; i++) {
+    await filter.fill('no-such-headphone')
+    await w.locator('.ddc-results:not([inert]) .ddc-note').waitFor()
+    await filter.press('ArrowDown')
+    assert.ok(await filter.evaluate(el => document.activeElement === el))
+    await filter.fill('')
+    await filter.press('ArrowDown')
+    await w.locator('.ddc-results:not([inert]) .ddc-models button:focus').waitFor()
+  }
+  await w.locator('.ddc-results[inert]').waitFor({ state: 'detached' })
   await peak(94)
   await row('ddcEnabled').locator('input').click()
   await peak(984)

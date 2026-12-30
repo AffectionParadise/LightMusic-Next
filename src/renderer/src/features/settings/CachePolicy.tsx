@@ -1,5 +1,5 @@
 import type { Shared } from '../../lib/appContract'
-import { useState, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import { HardDrive } from 'lucide-react'
@@ -17,6 +17,7 @@ function CacheFolder({ en }: { en: boolean }) {
     unavailable: boolean
   }>()
   const [busy, wait] = useState(false)
+  const choose = useRef<HTMLButtonElement>(null)
   const [message, notify] = useState('')
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   async function request(
@@ -58,50 +59,58 @@ function CacheFolder({ en }: { en: boolean }) {
             <button
               type="button"
               className="pill"
-              disabled={busy}
-              onClick={() => void request('chooseCacheFolder')}
+              ref={choose}
+              aria-disabled={busy}
+              onClick={() => { if (!busy) void request('chooseCacheFolder') }}
             >
               <Icon name="chooseCache" size={15} />
               {cn('选择目录', 'Choose')}
             </button>
-            {(location?.custom || location?.unavailable) && (
+            <Reveal mode="inline">
+              {(location?.custom || location?.unavailable) && (
+                <button
+                  type="button"
+                  className="pill"
+                  disabled={busy}
+                  onClick={() => {
+                    choose.current?.focus({ preventScroll: true })
+                    void request('defaultCacheFolder')
+                  }}
+                >
+                  <Icon name="resetPath" size={15} />
+                  {cn('恢复默认', 'Reset')}
+                </button>
+              )}
+            </Reveal>
+          </div>
+        }
+      />
+      <Reveal>
+        {location && (
+          <div className="storage-path">
+            <HardDrive aria-hidden size={17} />
+            <div>
+              <strong>{cn('当前目录', 'Active folder')}</strong>
+              <span>{location.active}</span>
+            </div>
+            <div className="storage-buttons">
+              <button type="button" className="pill" disabled={busy} onClick={() => void request('copy')}>
+                <Icon name="copyPath" size={14} />
+                {cn('复制', 'Copy')}
+              </button>
               <button
                 type="button"
                 className="pill"
                 disabled={busy}
-                onClick={() => void request('defaultCacheFolder')}
+                onClick={() => void request('openCacheFolder')}
               >
-                <Icon name="resetPath" size={15} />
-                {cn('恢复默认', 'Reset')}
+                <Icon name="cacheFolder" size={14} />
+                {cn('打开', 'Open')}
               </button>
-            )}
+            </div>
           </div>
-        }
-      />
-      {location && (
-        <div className="storage-path">
-          <HardDrive aria-hidden size={17} />
-          <div>
-            <strong>{cn('当前目录', 'Active folder')}</strong>
-            <span>{location.active}</span>
-          </div>
-          <div className="storage-buttons">
-            <button type="button" className="pill" disabled={busy} onClick={() => void request('copy')}>
-              <Icon name="copyPath" size={14} />
-              {cn('复制', 'Copy')}
-            </button>
-            <button
-              type="button"
-              className="pill"
-              disabled={busy}
-              onClick={() => void request('openCacheFolder')}
-            >
-              <Icon name="cacheFolder" size={14} />
-              {cn('打开', 'Open')}
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </Reveal>
       <div className="storage-notice" aria-live="polite">
         <Reveal>
           {location && location.next !== location.active && (

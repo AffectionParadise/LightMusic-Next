@@ -173,6 +173,13 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.storage-buttons .reveal-inline {
+  --reveal-gap: 8px;
+}
+.storage-buttons .pill[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
 .storage-buttons .pill {
   font-size: 12px;
   padding-inline: 10px;
