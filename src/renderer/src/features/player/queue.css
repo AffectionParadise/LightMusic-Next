@@ -333,6 +333,37 @@
     padding-inline: 3px;
   }
 }
+@container track-list (max-width: 250px) {
+  /* 极窄队列把状态放到序号下方，标题保留首行，底行的时长与操作互不覆盖。 */
+  .queue-board .queue-entry .track-line.track.item {
+    grid-template-columns: 44px minmax(0, 1.25fr) minmax(0, 1fr) 58px;
+    column-gap: 2px;
+    padding-inline: 1px;
+  }
+  .queue-board .queue-entry .track-line.track.item .track-actions button {
+    min-width: 28px;
+    width: 28px;
+  }
+  .queue-board .queue-entry .track-line.track.item > .number {
+    align-self: start;
+    justify-self: center;
+    height: min(32px, var(--row-half));
+  }
+  .queue-board .track-line .trackTitle > div {
+    overflow: visible;
+  }
+  .queue-board .queue-entry .qb-label {
+    position: absolute;
+    top: calc(100% + 1px);
+    right: calc(100% + 2px);
+    width: 44px;
+    padding: 0;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 @container queue-shell (max-width:475px) {
   .queue-board .qb-clock,
   .queue-board .qb-skip span {

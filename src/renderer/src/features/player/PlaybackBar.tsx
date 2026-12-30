@@ -270,10 +270,15 @@ export function PlaybackBar({
       cancelAnimationFrame(frame)
       const active = document.activeElement
       if (mode !== 'full' || !active?.matches(':focus-visible') || !active.closest('.library, .cover-browser')) return
-      frame = requestAnimationFrame(() => {
+      const reveal = () => {
         if (document.activeElement !== active) return
         const target = active.ariaActiveDescendantElement ?? active
         target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      }
+      // 回顶占位改变行宽后，虚拟列表要先提交新行高，下一帧才能用最终偏移定位。
+      frame = requestAnimationFrame(() => {
+        if (active.closest('[data-list-viewport]')) frame = requestAnimationFrame(reveal)
+        else reveal()
       })
     })
     resize.observe(root)

@@ -150,8 +150,11 @@
     gap: 2px;
   }
 }
-/* 高缩放时标题、状态与操作无法并列，保留两个排序按钮，允许实测行高随进度增长。 */
-@container downloads (width < 360px) {
+/* 用扣除回顶停靠区后的可用行宽决定分栏，保留两个排序按钮。 */
+.download-center .jobs {
+  container: job-list / inline-size;
+}
+@container job-list (width < 360px) {
   .download-center .dl-labels {
     grid-template-columns: max-content 1fr 1fr auto;
     column-gap: 3px;
@@ -172,6 +175,21 @@
   .job > .job-status {
     grid-column: 2;
     margin-inline-start: 35px;
+  }
+}
+@container job-list (width < 270px) {
+  /* 标题和封面共用首行，状态与操作在下一行并排。 */
+  .download-center .job.dl-grid {
+    padding-block: 3px;
+  }
+  .job > .dl-track {
+    grid-column: 2 / -1;
+  }
+  .job > .dl-controls {
+    grid-row: 2;
+  }
+  .job > .job-status {
+    margin-inline-start: 0;
   }
 }
 @media (max-height: 640px) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkReturnGeometry } from './list-return.mjs'
 
 // 检查真实渲染目标和所有裁剪祖先。仅看 scrollHeight 会漏掉工具栏挡住末行的情况。
 function obstruction(el) {
@@ -64,7 +65,7 @@ export async function checkDock(w, nav, frame, count, label, resize) {
     const problem = await target.evaluate(obstruction)
     assert.equal(problem, '', label + ' ' + target + ' ' + problem)
   }
-  const resizeWithFocus = async (target) => {
+  const resizeWithFocus = async (target, jobs) => {
     const session = await w.context().newCDPSession(w)
     const deviceScaleFactor = await w.evaluate(() => devicePixelRatio)
     try {
@@ -72,6 +73,10 @@ export async function checkDock(w, nav, frame, count, label, resize) {
         await session.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false })
         await frame()
         await check(target)
+        if (jobs) {
+          assert.deepEqual(await target.evaluate(rowProblems), [], [label, width, height, 'downloads'].join(' '))
+          await checkReturnGeometry(page.locator('.jobs'), [label, width, height, 'downloads'].join(' '))
+        }
         assert.ok(await target.evaluate(el =>
           el === document.activeElement || el === document.activeElement.ariaActiveDescendantElement
         ), [label, width, height, 'lost focus'].join(' '))
@@ -134,7 +139,7 @@ export async function checkDock(w, nav, frame, count, label, resize) {
         await focus.focus()
       }
     }
-    if (resize) await resizeWithFocus(row(count - 1))
+    if (resize) await resizeWithFocus(row(count - 1), jobs)
     if (jobs) {
       const more = row(count - 1).locator('.dl-more')
       await more.click()

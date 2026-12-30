@@ -19,6 +19,21 @@
     padding-inline-start: calc(var(--art-size) + 8px);
   }
 }
+@container track-list (max-width: 310px) {
+  /* 日期仍由标题提示和播放按钮说明提供，给歌名、来源和歌手菜单让位。 */
+  .track-line .track-name .fav-stamp {
+    display: none;
+  }
+  .track-line.track.item .trackTitle > div {
+    gap: 2px;
+  }
+  .track-line.track.item .trackTitle .track-name:has(> small) {
+    max-width: calc(100% - 20px);
+  }
+  .track-line.track.item .track-credits.artists:has(> .more-credits) {
+    --credit-column: minmax(0, max-content);
+  }
+}
 @container track-list (max-width:740px) {
   .track-line.track[data-plays] {
     --timing-width: 74px;

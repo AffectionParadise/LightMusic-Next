@@ -187,6 +187,38 @@
     margin: 0;
   }
 }
+@container tracks (max-width: 300px) {
+  /* 歌手、歌手菜单和专辑之间的文本分隔符只占字宽，让两端的链接平分余宽。 */
+  .hist-row .hist-song > small.credit-line {
+    display: flex;
+    gap: 2px;
+  }
+  .hist-row .hist-song .more-credits {
+    min-width: 24px;
+  }
+  .hist-row .hist-song .credit-line > :is(.credit, .credit-label) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+@container tracks (max-width: 240px) {
+  /* 详情与更多操作纵向排列，仍保留 30 像素的点击区域。 */
+  .hist-row {
+    grid-template-columns: 24px 36px minmax(0, 1fr) 30px;
+  }
+  .hist-row .hist-inspect,
+  .hist-row .hist-inspect + button {
+    grid-area: 1 / 4 / -1;
+    align-self: start;
+  }
+  .hist-row .hist-inspect + button {
+    align-self: end;
+  }
+  .hist-page:not([data-view='resume']) .hist-row .hist-date,
+  .hist-page[data-view='resume'] .hist-row .hist-stat {
+    grid-column-end: 4;
+  }
+}
 @container body (max-width:780px) {
   .hist-body > .hist-drawer {
     --drawer: min(325px, 95cqw);

@@ -42,9 +42,11 @@ export function ListViewport<T extends Tag = 'div'>({
       '.content, .hist-page, .queue-full, [data-list-viewport], .reveal-overlay, [role="dialog"], dialog'
     )
     const parent = outer?.hasAttribute('data-list-viewport') ? outer : null
+    const page = outer?.matches('.content, .hist-page, .queue-full') ? outer : null
     let distance = 0
     let clearance = 0
     let scrollable = false
+    let fits = false
     let animation: AbortController | undefined
     function update() {
       let y = list.scrollTop
@@ -62,7 +64,7 @@ export function ListViewport<T extends Tag = 'div'>({
       // 使用不同阈值，避免小幅反向滚动时控件闪烁。
       const returning = animation && !animation.signal.aborted
       const threshold = returning ? 40 : distance * (shown.current ? 0.55 : 1)
-      const next = needsSpace && y >= threshold
+      const next = needsSpace && fits && y >= threshold
       if (next !== shown.current) {
         if (!next && host.contains(document.activeElement)) list.focus({ preventScroll: true })
         shown.current = next
@@ -79,7 +81,9 @@ export function ListViewport<T extends Tag = 'div'>({
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       clearance = space ? space + gap : 0
       // 一小段滚动后即可返回，大窗口不必先滚满一屏。
-      distance = list.clientHeight - covered >= size + 8 && list.clientWidth >= size
+      // 外层滚动只改变可见高度。保留侧边占位，避免遮挡变化引发虚拟行反复换行。
+      fits = list.clientHeight - covered >= size + 8
+      distance = list.clientHeight >= size + 8 && list.clientWidth >= size
         ? Math.min(144, Math.max(48, height / 3)) : 0
       list.toggleAttribute('data-return-short', bounds.short)
       if (placement.limit === null) list.style.removeProperty('--list-limit')
@@ -95,7 +99,7 @@ export function ListViewport<T extends Tag = 'div'>({
       animation?.abort()
       // 矮窗口下页面也可能将工具栏滚出视口。
       const targets: HTMLElement[] = [list]
-      if (outer?.matches('.content, .hist-page, .queue-full') && outer.scrollTop > 0) targets.push(outer)
+      if (page && page.scrollTop > 0) targets.push(page)
       const motion = matchMedia('(prefers-reduced-motion: reduce)')
       const reduced = () => motion.matches || !!list.closest('.reduce, .still-lists')
       if (reduced()) {
@@ -164,6 +168,8 @@ export function ListViewport<T extends Tag = 'div'>({
     // 播放栏抬升、引导条收起时滚动容器的外框尺寸可能不变。
     if (main) children.observe(main, { attributeFilter: ['style'], childList: true })
     observe()
+    // 缩窗后整个列表可能随外层页面移出播放栏，列表本身的尺寸没有变化。
+    page?.addEventListener('scroll', measure, { passive: true })
     list.addEventListener('scroll', update, { passive: true })
     host.addEventListener('wheel', wheel, { passive: false })
     window.addEventListener('resize', measure)
@@ -173,6 +179,7 @@ export function ListViewport<T extends Tag = 'div'>({
       jump.current = undefined
       children.disconnect()
       resize.disconnect()
+      page?.removeEventListener('scroll', measure)
       list.removeEventListener('scroll', update)
       host.removeEventListener('wheel', wheel)
       window.removeEventListener('resize', measure)
