@@ -59,7 +59,6 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     canReturn.current = next
     port.postMessage({ canReturn: next })
   }
-  useDisclosureViewport(viewport, mode)
   const entry = getVisualizerRegistryEntry(mode)
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
@@ -70,6 +69,8 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const wordsHelp = useInspectorHelp(mode === 'tune' ? wordsLabel : null)
   const [storageRevision, updateSize] = useState(0)
   const [cleared, reload] = useState(0)
+  // 清除编排会卸载整套操作台。新列表不再包含旧焦点，不能继续保留其滚动下限。
+  useDisclosureViewport(viewport, mode + ':' + cleared)
   const revealConsole = useRef(null)
   function updateWords(text) {
     wordDraft.current = text

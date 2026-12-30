@@ -82,10 +82,10 @@ export function KineticControls({ en, port, store, changed, cleared, reveal }) {
     port.addEventListener('message', update)
     return () => port.removeEventListener('message', update)
   }, [port])
-  return target && <Console key={target.key + ':' + cleared} en={en} store={store} target={target} changed={changed} reveal={reveal} />
+  return target && <Console key={target.key} cleared={cleared} en={en} store={store} target={target} changed={changed} reveal={reveal} />
 }
 
-function Console({ en, store, target, changed, reveal }) {
+function Console({ en, store, target, changed, reveal, cleared }) {
   const t = (zh, english) => en ? english : zh
   const [project, show] = useState()
   const draft = useRef()
@@ -98,6 +98,20 @@ function Console({ en, store, target, changed, reveal }) {
   const sequence = useRef(0)
   const id = useId()
   const pending = useRef(null)
+  const previousClear = useRef(cleared)
+  useLayoutEffect(() => {
+    if (previousClear.current === cleared) return
+    previousClear.current = cleared
+    // 清除完成后已知新值为空，保留上方卡片高度，避免先显示加载行再把存储区挤出视口。
+    sequence.current++
+    pending.current = null
+    draft.current = {}
+    show(draft.current)
+    toggle(false)
+    ask(false)
+    choose(0)
+    fail('')
+  }, [cleared])
   // 查找栏需要在操作台挂载后再读行高。切歌或收起后不复用上一次的定位请求。
   useLayoutEffect(() => {
     if (open && project && pending.current) {
@@ -183,7 +197,7 @@ function Console({ en, store, target, changed, reveal }) {
     <p>{target.key === 'pv:demo' ? t('示例编排仅用于预览。', 'The sample arrangement is for preview only.')
       : t('编排会立即保存到本机，仅影响当前歌曲。', 'Changes save immediately on this device for this song only.')}</p>
     {error && <p role="alert">{error} <Button onClick={() => change(project)}>{t('重试', 'Retry')}</Button></p>}
-    <div id={id} className="lm-creative">
+    <div key={cleared} id={id} className="lm-creative">
     <Reveal keepTriggerVisible>
       {open && <div>
         <ParameterGroup title={t('风格与配色', 'Style and color')}>

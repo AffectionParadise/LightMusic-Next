@@ -231,7 +231,9 @@ try {
   await reset.click()
   await w.keyboard.press('Escape')
   assert.equal(await style.inputValue(), 'mint')
+  await reset.filter({ hasText: t('重置', 'Reset') }).filter({ hasNotText: t('确认', 'Confirm') }).waitFor()
   await reset.click()
+  await reset.filter({ hasText: t('确认重置', 'Confirm reset') }).waitFor()
   await reset.click()
   assert.equal(await style.inputValue(), 'noir')
   await play(1)
@@ -242,6 +244,16 @@ try {
   await clear.click()
   await clear.click()
   await controls.locator('.lm-creative-toggle[aria-expanded=false]').waitFor()
+  await controls.locator('[data-storage=data]').filter({ hasText: /^0 B/ }).waitFor()
+  // 不先滚回上方或重新打开面板，直接检查用户停留的视口，避免自动滚动掩盖空白。
+  const geometry = await controls.locator('.lm-inspector').evaluate(root => ({
+    viewport: root.getBoundingClientRect().bottom,
+    last: root.lastElementChild.getBoundingClientRect().bottom,
+    button: root.querySelector('[data-storage=data]').getBoundingClientRect().bottom,
+    scroll: root.scrollTop
+  }))
+  assert.ok(geometry.button > 0 && geometry.button <= geometry.viewport &&
+    (!geometry.scroll || geometry.last >= geometry.viewport - 36), JSON.stringify(geometry))
   await toggle.click()
   assert.equal(await style.inputValue(), 'noir')
   assert.deepEqual(errors, [])
