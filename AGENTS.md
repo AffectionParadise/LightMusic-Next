@@ -124,6 +124,15 @@
 - **换源与预览。** [选择器](src/main/playback/renditionPicker.ts)统一检测和确认的菜单身份。媒体注册和换源共用[回调契约](src/main/playback/mediaCallbacks.ts)，禁止用注册函数参数序号推导业务类型。预览只回报探测结果。[回写](src/main/playback/renditionProtocol.ts)须验证会话、当前解码器及录音，即使原地换源后曲目和会话号均未改变。复测旧解码器迟到、关闭中回包和预备轨接管。
 - **并行修改的验证。** 同一文件包含多份任务时，核对依赖变更和每个差异片段。独立副本记录基线提交和实际源码摘要，另列工作区盘点。原有回归通过不能替代对合并版本的复查。
 
+### 第十三轮大文件拆分边界
+
+- **装配和刷新。** [主进程入口](src/main/index.ts)决定创建与停止顺序。[命令装配](src/main/assembly/commands.ts)连接处理器，[媒体装配](src/main/assembly/media.ts)按当前会话、任务和隐私配置判断访问权限。领域模块不得反向加载装配或命令路由。[播放刷新](src/main/lifecycle/playerRefresh.ts)统一同步队列、定时器和预热。原生回调触发退出后禁止继续发布、预热或安排写盘。
+- **账号和登录窗口。** [账号会话](src/main/integrations/sourceAccounts.ts)保管凭据、修订号、操作锁和窗口实例。整页读取、曲目动作与账号写入只接收已核实的上下文，异步操作完成前保留锁。覆盖旧窗口迟到关闭、同来源重登、换号和退出后重开。
+- **播放和下载命令。** [路由](src/main/actions/router.ts)通过[播放请求](src/main/playback/requestIdentity.ts)区分同一会话内的先后操作。目录、关联视频和已完成文件在写入曲库前复核请求。下载查询不能取消播放。批量确认返回后按原任务对象及资格复核，选择文件夹后复核原窗口。
+- **音乐岛。** [窗口](src/main/windows/island.ts)持有实例与布局，[播放连接](src/main/windows/islandPlayback.ts)持有来源和连接版本。先作废旧连接再关闭，迟到的时钟、状态和作者跳转不得发送。按窗口分别记录请求边界与系统回报，移动和校正后检查实例。用 [连接测试](tests/unit/island-playback.test.ts)和[边界测试](tests/unit/island-bounds.test.ts)覆盖重入和分数缩放。
+- **可裁剪音源。** 公共逻辑通过[音源契约](src/services/sources/contract.ts)和[已安装来源](src/services/sources/registry.ts)分派，不直接引用某个来源目录。适配器直接引用通用读写和目录规则。变更能力后运行 `npm run test:source-modules`，在真实缺目录的副本中核验单源、多源和全部移除，区分未安装、编号非法和空结果。
+- **队列样式。** [队列样式入口](src/renderer/src/features/player/queue.css)先加载控件再加载布局覆盖。改动时核对展开的规则顺序，比较生产样式前统一换行，分开记录字符与字节差异。用 [窗口尺寸回归](tests/e2e/viewport-layout.mjs)和[列表快捷键](tests/e2e/list-shortcuts.mjs)检查抽屉及整页的首行、焦点和按钮。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

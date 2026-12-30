@@ -112,6 +112,25 @@ test('主进程装配、领域和音频线程保持单向依赖', () => {
   }), [])
 })
 
+test('命令和媒体装配只由入口接线，领域不能通过类型或延迟加载反向取用路由', () => {
+  const errors = inspect({
+    'main/downloads/actions.ts': "import type { PlaybackIntent } from '../actions/requests'",
+    'main/actions/router.ts': "export * from '../ipc/application'",
+    'main/windows/surface.ts': "import('../assembly/media.js')",
+    'main/integrations/accounts.ts': "type Commands = typeof import('../assembly/commands')"
+  })
+  assert.equal(errors.length, 4)
+  assert.match(errors.join('\n'), /不能反向引用命令路由层/)
+  assert.match(errors.join('\n'), /不能引用消息装配层/)
+  assert.match(errors.join('\n'), /装配仅由应用入口加载/)
+  assert.deepEqual(inspect({
+    'main/index.ts': "import { assembleCommands } from './assembly/commands'",
+    'main/assembly/commands.ts': "import { createCommandRouter } from '../actions/router'",
+    'main/actions/router.ts': "import { createDownloadActions } from '../downloads/downloadActions'",
+    'main/downloads/downloadActions.ts': "import type { PlaybackIntent } from '../playback/requestIdentity'"
+  }), [])
+})
+
 test('音频服务不依赖页面或第三方音频线程模块，样式也检查循环和缺失引用', () => {
   const errors = inspect({
     'renderer/src/audio/bridge.ts': "import '../features/library/progress'",
@@ -141,6 +160,23 @@ test('音源不得绕回调度入口，下载、集成与音频底层不依赖�
     'services/sources/xx/read.ts': "import type { AudioList } from '../../media/meManifest'",
     'main/ipc/downloads.ts': "import '../downloads/save'",
     'renderer/src/audio/mix.ts': "import '../lib/artwork'"
+  }), [])
+})
+
+test('公共目录和其他音源不能直接加载可裁剪实现，适配器也不能绕回聚合入口', () => {
+  const errors = inspect({
+    'services/catalogue/gallery.ts': "import { pictures } from '../sources/db/pictures'",
+    'services/sources/db/browse.ts': "import type { Author } from '../hk/author'",
+    'services/sources/hk/browse.ts': "import('../../providers')",
+    'services/profiles/view.ts': "export * from '../sources/hk/author.js'",
+    'services/catalogue/detail.ts': "import('../sources/db?raw')"
+  })
+  assert.equal(errors.length, 5)
+  assert.equal(errors.filter(error => error.includes('可裁剪音源')).length, 4)
+  assert.match(errors.join('\n'), /音源实现不能依赖/)
+  assert.deepEqual(inspect({
+    'services/sources/hk/index.ts': "import './author'\nimport type { SourceAdapter } from '../contract'",
+    'services/catalogue/userInfo.ts': "import { requireSource } from '../sources/registry'"
   }), [])
 })
 

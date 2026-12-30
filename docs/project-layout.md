@@ -110,6 +110,17 @@
 | 下载任务多选和键盘定位 | [下载页面](../src/renderer/src/features/library/DownloadList.tsx) · [可见行与分组](../src/renderer/src/features/library/downloadListModel.ts) | [选择与焦点](../src/renderer/src/features/library/useDownloadSelection.ts)依据[交互规则](../src/renderer/src/features/library/downloadListInteractionModel.ts)复核虚拟行 |
 | 检测音源与切换版本 | [选择器](../src/main/playback/renditionPicker.ts) · [切换编排](../src/main/playback/renditions.ts) | [媒体回调契约](../src/main/playback/mediaCallbacks.ts)连接媒体请求与[回写判断](../src/main/playback/renditionProtocol.ts)，[预备轨](../src/main/playback/preparedRendition.ts)单独保存待接管结果 |
 
+### 第十三轮拆分入口
+
+| 用户操作 | 从哪里开始 | 状态和副作用 |
+| --- | --- | --- |
+| 启动、刷新和退出 | [主进程](../src/main/index.ts) · [命令装配](../src/main/assembly/commands.ts) · [媒体装配](../src/main/assembly/media.ts) | [刷新](../src/main/lifecycle/playerRefresh.ts)同步队列和预热，[停止](../src/main/lifecycle/serviceShutdown.ts)逐项释放服务 |
+| 登录后读取和改动账号内容 | [账号会话](../src/main/integrations/sourceAccounts.ts) | [目录读取](../src/main/integrations/accountDirectory.ts)、[曲目动作](../src/main/integrations/accountTrackActions.ts)和[写操作](../src/main/integrations/accountMutations.ts)复用同一会话的身份验证 |
+| 播放目录、MV 或下载文件 | [命令路由](../src/main/actions/router.ts) · [播放请求](../src/main/playback/requestIdentity.ts) | [目录与 MV](../src/main/actions/mediaRequests.ts)和[下载操作](../src/main/downloads/downloadActions.ts)在异步返回后确认请求仍有效 |
+| 切换音乐岛来源、移动窗口 | [音乐岛](../src/main/windows/island.ts) | [媒体连接](../src/main/windows/islandPlayback.ts)筛选回调，[窗口边界](../src/main/windows/islandWindow.ts)记录请求和系统回报 |
+| 打开电影图库或作者资料 | [音源注册表](../src/services/sources/registry.ts) · [用户资料映射](../src/services/catalogue/userProfile.ts) | [豆瓣图库](../src/services/sources/db/pictures.ts)与[好看视频作者](../src/services/sources/hk/author.ts)由各自适配器提供 |
+| 查看队列抽屉和整页队列 | [样式入口](../src/renderer/src/features/player/queue.css) · [控件](../src/renderer/src/features/player/queueBoard.css) | [布局覆盖](../src/renderer/src/features/player/queueLayout.css)处理整页、窄行与矮窗，保留原始层叠顺序 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
