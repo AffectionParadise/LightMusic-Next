@@ -137,6 +137,31 @@ it.each([
   }
   expect(urls.size).toBe(2)
 })
+it.each(['userFollowsId', 'userFansId'] as const)(
+  'NC distinguishes private %s lists from invalid parameters and empty results',
+  async (kind) => {
+    const list = kind === 'userFansId' ? 'followeds' : 'follow'
+    let response: Record<string, unknown> = { code: 400, message: '用户设置了隐私，无权限查看' }
+    const fetch = fixture(() => response)
+    const read = () => discover(kind, '89', 1, sig(), 'NC')
+    await expect(read()).rejects.toThrow('restricted')
+    response = { code: 400, msg: '因隐私设置无法查看该列表' }
+    await expect(read()).rejects.toThrow('restricted')
+    response = { code: 400, message: '隐私参数错误' }
+    await expect(read()).rejects.toThrow('schema 400')
+    response = { code: 400, message: { text: '无权限查看' } }
+    await expect(read()).rejects.toThrow('schema 400')
+    response = { code: 429, message: '无权限查看' }
+    await expect(read()).rejects.toThrow('HTTP 429')
+    response = { code: 200, [list]: [], more: false }
+    await expect(read()).resolves.toMatchObject({ items: [], more: false })
+    expect(fetch).toHaveBeenCalledTimes(6)
+  }
+)
+it('NC keeps privacy text on unrelated endpoints out of connection error handling', async () => {
+  fixture(() => ({ code: 400, message: '用户设置了隐私，无权限查看' }))
+  await expect(discover('playlistSubscribersId', '89', 1, sig(), 'NC')).rejects.toThrow('schema 400')
+})
 it('NC partitions subscriber lists and maps artist fan user profiles', async () => {
   fixture((u) =>
     u.pathname.includes('djradio')

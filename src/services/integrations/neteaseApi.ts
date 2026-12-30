@@ -9,6 +9,15 @@ import {
 } from 'node:crypto'
 import { json, obj, responseBytes } from '../media/remote'
 
+// 关注和粉丝列表把隐私限制也放在业务码 400 中，不能把普通参数错误一并当作受限。
+function privateConnections(path: string, data: Record<string, unknown>) {
+  if (Number(data.code) !== 400 || !/^(?:user\/getfollows|\/api\/user\/getfolloweds)\/\d+$/.test(path))
+    return false
+  return [data.message, data.msg].some(
+    (text) => typeof text === 'string' && /(?:无权|无权限|没有权限)查看|隐私.*(?:无法|不可)查看/.test(text)
+  )
+}
+
 // NcCrypto 的桌面与网页端点使用不同传输格式。
 export async function ncEapi(
   path:
@@ -58,7 +67,8 @@ export async function ncEapi(
   const result = obj(json((await responseBytes(r)).toString('utf8')))
   if (path === '/api/login/token/refresh' && [301, 401].includes(Number(result.code)))
     throw Error('expired')
-  if ([301, 401, 403, 405, 412, -352].includes(Number(result.code))) throw Error('restricted')
+  if ([301, 401, 403, 405, 412, -352].includes(Number(result.code)) || privateConnections(path, result))
+    throw Error('restricted')
   if (result.code === 429) throw Error('HTTP 429')
   return result
 }
@@ -179,6 +189,7 @@ export async function ncWeapi(
   const data = obj(json((await responseBytes(r)).toString('utf8')))
   if (
     [301, 401, 403, 405, 412, -352].includes(Number(data.code)) ||
+    privateConnections(path, data) ||
     (path === 'v1/play/record' && [-1, -2].includes(Number(data.code)))
   )
     throw Error(client && [301, 401].includes(Number(data.code)) ? 'expired' : 'restricted')
