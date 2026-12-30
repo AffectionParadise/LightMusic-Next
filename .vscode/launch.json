@@ -14,6 +14,14 @@
         "LIGHTMUSIC_DEBUG_RENDERER": "1",
         "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-snapshot-profile"
       },
+      "osx": {
+        "runtimeExecutable": "/bin/sh",
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "node"]
+      },
+      "linux": {
+        "runtimeExecutable": "/bin/sh",
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "node"]
+      },
       "windows": {
         "env": {
           "PATH": "${env:PATH};${userHome}\\.nvmd\\bin;${env:ProgramFiles}\\nodejs",
@@ -60,6 +68,14 @@
       "env": {
         "ELECTRON_RUN_AS_NODE": null,
         "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-profile"
+      },
+      "osx": {
+        "runtimeExecutable": "/bin/sh",
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "npm", "run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"]
+      },
+      "linux": {
+        "runtimeExecutable": "/bin/sh",
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "npm", "run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"]
       },
       "windows": {
         "env": {

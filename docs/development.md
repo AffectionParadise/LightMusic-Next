@@ -44,6 +44,8 @@ npm run dev
 
 Windows 下，如果 F5 提示找不到 `node` 或 `npm`，先在新终端用 `where.exe node`、`where.exe npm` 和 `node -v` 确认 Node.js 26 已启用。快照与热更新都优先使用 VS Code 继承的 PATH，再查当前用户的 `~/.nvmd/bin` 和 `%ProgramFiles%\nodejs`。使用其他安装目录时，将包含 `node.exe` 和 npm 的目录加入用户 PATH，完全退出 VS Code 后重新打开项目。这两项调试配置不会修改系统 PATH。
 
+macOS 和 Linux 的两个 F5 入口都通过 `/bin/sh` 运行[本机 Node.js 检测脚本](../scripts/vscode-node.sh)。脚本先检查 VS Code 继承的 PATH，再查 nvm、fnm、Volta 等版本管理器、Homebrew 和系统安装目录。补查时优先选用 Node.js 26，热更新还需要 npm。脚本只调整本次调试的环境。若使用自定义安装位置，在终端用 `node -v` 和 `npm -v` 确认版本，完全退出 VS Code 后从该终端运行 `code .` 重新打开项目。可用 `node --test tests/integration/vscode-launch.mjs` 复查路径选择和启动参数。
+
 按 F5 前检查选中的 [VS Code 配置](../.vscode/launch.json)。上述独立资料目录用于 VS Code 调试，端口仅供本机使用。[快照启动器](../scripts/debug-snapshot.mjs)把构建结果放在独立目录，部分依赖仍从项目解析。运行时保留 `node_modules` 和当前快照目录。
 
 快照模式并行构建界面与主进程，同时复制图标、字典等运行资源。使用 VS Code 调试时，首次编译由单独的进程完成，避免调试器跟踪构建工具的工作线程。界面按需解析引用的图标模块。再次启动时，若源码、资源、依赖锁文件和构建配置未变，会从 `.scratch/cache/debug-player` 复制一份独立产物，保留断点映射。调试控制台会显示准备耗时。首次编译 Folia 时可以先操作主窗口，首次打开展示动效的页面会等待后台编译完成。普通构建与热更新模式不受影响。
