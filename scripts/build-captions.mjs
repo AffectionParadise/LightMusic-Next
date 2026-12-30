@@ -33,7 +33,8 @@ const tracks = JSON.parse(
   execFileSync(exe, [sample, '25'], { encoding: 'utf8', timeout: 30000, windowsHide: true })
 )
 if (tracks[0]?.cues[0]?.end !== 2.4) throw Error('Caption engine smoke test failed')
-const packages = process.env.NUGET_PACKAGES || join(homedir(), '.nuget', 'packages')
+// 隔离构建可单独指定命令行主目录。复制原生库和许可时沿用还原所用的包目录。
+const packages = process.env.NUGET_PACKAGES || join(process.env.DOTNET_CLI_HOME || homedir(), '.nuget', 'packages')
 // 增量发布后也要显式放入原生位图渲染器。
 const suffix = { win: 'win32', osx: 'macos', linux: 'linux.nodependencies' }[os]
 const library = { win: 'libSkiaSharp.dll', osx: 'libSkiaSharp.dylib', linux: 'libSkiaSharp.so' }[os]
