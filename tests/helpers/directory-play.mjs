@@ -17,7 +17,22 @@ export async function checkDirectoryPlay(card, inset = 8) {
     })
     await visit.hover({ position })
   } else if (inset === 2) await art.hover({ position: { x: 7, y: 7 } })
-  else await art.hover()
+  else if (await art.evaluate(el => {
+    const list = el.closest('.catalogue-scroll')
+    return list && el.getBoundingClientRect().height > list.clientHeight
+  })) {
+    // 放大后封面可能高于滚动区。自动居中整张封面会把右下角的播放按钮滚到回顶浮层下面。
+    const point = await target.evaluate(button => {
+      button.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const r = button.getBoundingClientRect()
+      const x = r.left - 8
+      const y = r.top + r.height / 2
+      const cover = button.parentElement.querySelector('.tile-art, .music-art')
+      return { x, y, visible: cover.contains(document.elementFromPoint(x, y)) }
+    })
+    assert.ok(point.visible, '播放按钮旁的封面必须能接收指针')
+    await card.page().mouse.move(point.x, point.y)
+  } else await art.hover()
   await target.evaluate(async (button) => {
     await Promise.allSettled(button.getAnimations().map((anim) => anim.finished))
   })
