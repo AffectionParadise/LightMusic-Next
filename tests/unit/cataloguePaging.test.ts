@@ -149,6 +149,63 @@ it('关闭后补页结果不能读取当前滚动位置，当前尾页失败保�
   expect((await pages.append(list, 2, top))?.next?.more).toBe(false)
 })
 
+const collections: Result = {
+  kind: 'userCollectionsId', source: 'BI', term: '77', name: '合集与系列', songs: [], page: 1, y: 43,
+  items: Array.from({ length: 20 }, (_, i) => ({
+    kind: 'playlist', source: 'BI', id: 'season77_' + (i + 1), name: '合集 ' + i, by: ''
+  })),
+  more: true
+}
+
+it.each([
+  [26, true, true],
+  [26, false, false],
+  [undefined, true, true]
+] as const)('哔哩哔哩合集续页无进展时保留原页，主动重试重新读取同一页，总数 %s，重复 %s', async (total, repeated, more) => {
+  const list = { ...collections, total }
+  const last = list.items.slice(0, 6).map((item, i) => ({ ...item, id: 'series77_' + (i + 1) }))
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce({ items: repeated ? list.items : [], songs: [], more })
+    .mockResolvedValueOnce({ items: last, songs: [], total: 26, more: false })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  await expect(pages.append(list, undefined, () => 98)).rejects.toThrow('unavailable')
+  expect(list).toMatchObject({ page: 1, y: 43, more: true })
+  expect(list.items).toHaveLength(20)
+  expect(discover).toHaveBeenCalledOnce()
+  const next = (await pages.append(list, undefined, () => 101))?.next
+  expect(discover.mock.calls.map(call => call.slice(2, 5))).toEqual([[2, 'BI', false], [2, 'BI', true]])
+  expect(next).toMatchObject({ page: 2, total: 26, more: false, y: 101 })
+  expect(next?.items).toEqual([...list.items, ...last])
+})
+
+it('哔哩哔哩合集整页后允许空末页，也接受平台更新后的总数', async () => {
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce({ items: [], songs: [], more: false })
+    .mockResolvedValueOnce({ items: [], songs: [], total: 20, more: false })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  for (const total of [undefined, 26]) {
+    const next = await pages.append({ ...collections, total }, undefined, () => 10)
+    expect(next?.next).toMatchObject({ page: 2, items: collections.items, more: false })
+  }
+})
+
+it('切回合集后，迟到的重复页不能触发新访问强制刷新，其他列表的重复末页正常结束', async () => {
+  const old = delayed()
+  const repeat = { items: collections.items, songs: [], more: true }
+  const discover = vi.fn<Bridge['discover']>().mockReturnValueOnce(old.promise).mockResolvedValue(repeat)
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  const stale = pages.append(collections, undefined, () => 43)
+  pages.begin()
+  old.resolve({ ...response, ...repeat })
+  expect(await stale).toBeUndefined()
+  await expect(pages.append(collections, undefined, () => 43)).rejects.toThrow('unavailable')
+  pages.begin()
+  await expect(pages.append(collections, undefined, () => 43)).rejects.toThrow('unavailable')
+  const saved = await pages.append({ ...collections, kind: 'userSavedId' }, undefined, () => 43)
+  expect(saved?.next?.more).toBe(false)
+  expect(discover.mock.calls.map(call => call[4])).toEqual([false, false, false, false])
+})
+
 it('区分编号空结果、失败来源和等待补页，保留筛选与双语错误', () => {
   const blank = { songs: [], items: [] }
   expect(emptyCatalogue(blank, 'artistId', '1', 'NC', true)).toBe(true)

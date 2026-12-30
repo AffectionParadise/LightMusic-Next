@@ -49,10 +49,12 @@ export function restoreCataloguePage(
 export class CataloguePaging {
   private serial = 0
   private pending?: Result
+  private retryDirectory?: Result
   constructor(private readonly api: CatalogueApi) {}
 
   begin() {
     this.pending = undefined
+    this.retryDirectory = undefined
     return ++this.serial
   }
 
@@ -82,12 +84,23 @@ export class CataloguePaging {
 
   async append(result: Result, batches: number | undefined, top: () => number, fromPlayer?: boolean) {
     if (this.pending === result) return
+    const retrySite = this.retryDirectory === result ? result.source : undefined
     const key = this.begin()
     this.pending = result
     try {
-      const { response, lookup } = await this.read(result, result.page + 1, fromPlayer)
+      const { response, lookup } = await this.read(result, result.page + 1, fromPlayer, retrySite)
       if (!this.current(key)) return
       const next = appendCatalogue(result, response, lookup, batches, top())
+      if (next && result.source === 'BI' && result.kind === 'userCollectionsId') {
+        // 空间首页续页可能重复已有合集，或在目录总数尚未达到时提前结束。
+        // 保留原页和滚动位置，只有用户点击重试时才跳过这份已缓存的响应。
+        const repeated = response.items.length > 0 && next.items.length === result.items.length
+        const missing = next.total != null && next.items.length < next.total
+        if (!next.more && (missing || (repeated && next.total == null))) {
+          this.retryDirectory = result
+          throw Error('unavailable')
+        }
+      }
       // 来源换榜期或游标类型发生变化，只有仍属于本次访问的任务可请求从首页重载。
       return { key, next }
     } catch (error) {
