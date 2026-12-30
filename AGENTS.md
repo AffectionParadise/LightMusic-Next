@@ -133,6 +133,15 @@
 - **可裁剪音源。** 公共逻辑通过[音源契约](src/services/sources/contract.ts)和[已安装来源](src/services/sources/registry.ts)分派，不直接引用某个来源目录。适配器直接引用通用读写和目录规则。变更能力后运行 `npm run test:source-modules`，在真实缺目录的副本中核验单源、多源和全部移除，区分未安装、编号非法和空结果。
 - **队列样式。** [队列样式入口](src/renderer/src/features/player/queue.css)先加载控件再加载布局覆盖。改动时核对展开的规则顺序，比较生产样式前统一换行，分开记录字符与字节差异。用 [窗口尺寸回归](tests/e2e/viewport-layout.mjs)和[列表快捷键](tests/e2e/list-shortcuts.mjs)检查抽屉及整页的首行、焦点和按钮。
 
+### 第十四轮大文件拆分边界
+
+- **区分提示的触发方式。** [提示框](src/renderer/src/ui/Tooltip.tsx)按悬停、键盘焦点和输入校验决定关闭时机。原生窗口还原时可能补发指针离开事件，只撤销悬停提示。在[跨屏回归](tests/e2e/tooltip-displays.mjs)中对同一控件复测两种触发方式，确认键盘提示仍属原控件、无关闭重开且可用 Esc 退出。
+- **播放页面和通知。** [播放页布局](src/renderer/src/features/shell/playerPageModel.ts)决定视频、封面浏览、动效、侧栏和窄窗歌词的互斥关系。[页面切换](src/renderer/src/features/shell/usePlayerPage.ts)统一上报主窗口状态，面板与标题栏从同一份 `Shared` 读偏好和语言。订阅详情请求不能等到首次渲染完成才建立。[通知](src/renderer/src/features/shell/AppNotifications.tsx)按当前消息决定停靠、退场和收藏提示的优先级。
+- **账号动作。** 行内按钮和[菜单](src/renderer/src/features/accounts/AccountItemMenu.tsx)共用[账号行模型](src/renderer/src/features/accounts/accountItemModel.ts)的资格和标签。区分批量操作上限与从当前行连续播放的目录上限，两者由[账号契约](src/shared/sourceAccounts.ts)分别声明。保留队列重复位置，单独检查播放、下载和云端编辑资格。
+- **音频运行时。** [模型契约](src/renderer/src/audio/htdemucs/runtimeContract.ts)按当前视图解包并校验分轨和张量范围。[建图](src/renderer/src/audio/htdemucs/runtimeGraph.ts)分配资源时立即登记，运行时分别回收驻留缓冲与单次执行的查询和回读缓冲。验证同步抛错、设备拒绝、提交失败、回读失败、重复释放和工作线程关闭。用实际模型记录最终计算后端。
+- **媒体和换源。** 换源与探测只引用[读流](src/main/playback/playbackStream.ts)，禁止反向加载媒体协议入口。节拍分析收到响应后复核在线许可、任务和录音，已失效时释放响应体。缓存和本地文件共用[字节范围](src/main/playback/mediaRange.ts)计算，分别测试无效范围的处理。[换源身份](src/main/playback/requestIdentity.ts)同时检查会话、队列键和原录音对象，预热就绪和正式接管之间也要复查。
+- **下载管理。** [中心动作](src/main/downloads/downloadCenterActions.ts)解释选区和操作，异步确认后复核任务实例和资格。[调度器](src/main/downloads/downloads.ts)拥有下载槽位、暂停和唤醒。定时批次写完所有开始时间后再唤醒一次，验证关闭后操作及同编号重试不会中止后发任务。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

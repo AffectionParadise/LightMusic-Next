@@ -1,0 +1,383 @@
+{
+  "round": 14,
+  "platform": "Windows x64",
+  "node": "26.15.1",
+  "timeZone": "America/New_York",
+  "maxWorkersPerSuite": 4,
+  "hashInput": "每轮两份代码按相对路径排序，共 2841 个文件。src、tests、scripts 中的 JS、TS、JSX、TSX、MJS、CJS、MTS、CTS、CSS 以及 package.json、package-lock.json、vitest.config.ts、electron.vite.config.ts、tsconfig.json。每个文件按相对路径、空字节、换行归一为 LF 的 UTF-8 内容、空字节依次计算。",
+  "observation": "起止和收到事件的时间相对本轮并发启动，单位为毫秒。重叠按输出抵达时两套全量及一个桌面进程均存活统计。系统负载每 5 秒采样并在退出前补采。",
+  "runs": [
+    {
+      "startedAt": "2026-12-30T20:05:03.2130755+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 1,
+          "endMs": 137961,
+          "exitCode": 0,
+          "baseCommit": "b1ca585d0e2b653b7a44f670a8804ff736e35047",
+          "sha256": "d93d5740222499d50fdede29601d8a3a96dba19a445e8ea2e2b88b58c5ec77b1",
+          "files": 439,
+          "passedFiles": 439,
+          "tests": 5948,
+          "passedTests": 5948,
+          "controls": [
+            {
+              "atMs": 50159,
+              "durationMs": 1264
+            },
+            {
+              "atMs": 50295,
+              "durationMs": 136
+            },
+            {
+              "atMs": 50362,
+              "durationMs": 51
+            },
+            {
+              "atMs": 50362,
+              "durationMs": 12
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 40182,
+              "durationMs": 2235
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 56114,
+              "durationMs": 111
+            }
+          ],
+          "switchDownloadMs": [
+            176,
+            67,
+            73,
+            41,
+            52,
+            40,
+            42,
+            44,
+            35,
+            53,
+            46,
+            54,
+            53,
+            54
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 137.16
+        },
+        {
+          "label": "全量2",
+          "startMs": 14,
+          "endMs": 163227,
+          "exitCode": 0,
+          "baseCommit": "b1ca585d0e2b653b7a44f670a8804ff736e35047",
+          "sha256": "d93d5740222499d50fdede29601d8a3a96dba19a445e8ea2e2b88b58c5ec77b1",
+          "files": 439,
+          "passedFiles": 439,
+          "tests": 5948,
+          "passedTests": 5948,
+          "controls": [
+            {
+              "atMs": 125461,
+              "durationMs": 774
+            },
+            {
+              "atMs": 125554,
+              "durationMs": 62
+            },
+            {
+              "atMs": 125554,
+              "durationMs": 16
+            },
+            {
+              "atMs": 125554,
+              "durationMs": 14
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 83836,
+              "durationMs": 993
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 100345,
+              "durationMs": 122
+            }
+          ],
+          "switchDownloadMs": [
+            176,
+            84,
+            113,
+            30,
+            59,
+            54,
+            80,
+            64,
+            33,
+            37,
+            58,
+            29,
+            26,
+            41
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 162.46
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 22,
+          "endMs": 22790,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 22791,
+          "endMs": 44560,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 44560,
+          "endMs": 65429,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 65429,
+          "endMs": 91705,
+          "exitCode": 0
+        },
+        {
+          "label": "window-hover",
+          "startMs": 91705,
+          "endMs": 119919,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 119919,
+          "endMs": 153417,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 33,
+        "cpuAtLeast95": 16,
+        "peakCpuPercent": 100,
+        "minFreeMiB": 32425
+      },
+      "finishedAt": "2026-12-30T20:07:46.5819126+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../peer",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ],
+      "stage": "提示框修复前，主副本为 base"
+    },
+    {
+      "startedAt": "2026-12-30T20:15:04.7778619+08:00",
+      "suites": [
+        {
+          "label": "全量1",
+          "startMs": 1,
+          "endMs": 121925,
+          "exitCode": 0,
+          "baseCommit": "b1ca585d0e2b653b7a44f670a8804ff736e35047",
+          "sha256": "7f8607513141304f003664a57804ad4b1a2e44096451d3c071814c82da9f07b8",
+          "files": 439,
+          "passedFiles": 439,
+          "tests": 5948,
+          "passedTests": 5948,
+          "controls": [
+            {
+              "atMs": 40032,
+              "durationMs": 560
+            },
+            {
+              "atMs": 40102,
+              "durationMs": 48
+            },
+            {
+              "atMs": 40102,
+              "durationMs": 12
+            },
+            {
+              "atMs": 40102,
+              "durationMs": 8
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 25278,
+              "durationMs": 870
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 40645,
+              "durationMs": 81
+            }
+          ],
+          "switchDownloadMs": [
+            90,
+            23,
+            24,
+            19,
+            23,
+            22,
+            23,
+            24,
+            27,
+            28,
+            63,
+            30,
+            29,
+            29
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 121.05
+        },
+        {
+          "label": "全量2",
+          "startMs": 20,
+          "endMs": 120444,
+          "exitCode": 0,
+          "baseCommit": "b1ca585d0e2b653b7a44f670a8804ff736e35047",
+          "sha256": "7f8607513141304f003664a57804ad4b1a2e44096451d3c071814c82da9f07b8",
+          "files": 439,
+          "passedFiles": 439,
+          "tests": 5948,
+          "passedTests": 5948,
+          "controls": [
+            {
+              "atMs": 36622,
+              "durationMs": 404
+            },
+            {
+              "atMs": 36669,
+              "durationMs": 32
+            },
+            {
+              "atMs": 36669,
+              "durationMs": 9
+            },
+            {
+              "atMs": 36669,
+              "durationMs": 5
+            }
+          ],
+          "vp9": [
+            {
+              "atMs": 25145,
+              "durationMs": 1067
+            }
+          ],
+          "pcm480s": [
+            {
+              "atMs": 43629,
+              "durationMs": 80
+            }
+          ],
+          "switchDownloadMs": [
+            104,
+            32,
+            25,
+            19,
+            26,
+            26,
+            26,
+            32,
+            41,
+            32,
+            32,
+            30,
+            25,
+            23
+          ],
+          "overlap": {
+            "vp9": 1,
+            "pcm480s": 1,
+            "switchDownloads": 14
+          },
+          "durationSeconds": 119.44
+        }
+      ],
+      "desktop": [
+        {
+          "label": "appearance --components",
+          "startMs": 33,
+          "endMs": 22206,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-toolbar",
+          "startMs": 22206,
+          "endMs": 41370,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --desktop",
+          "startMs": 41371,
+          "endMs": 59202,
+          "exitCode": 0
+        },
+        {
+          "label": "desktop-settings",
+          "startMs": 59202,
+          "endMs": 84009,
+          "exitCode": 0
+        },
+        {
+          "label": "window-hover",
+          "startMs": 84009,
+          "endMs": 112612,
+          "exitCode": 0
+        },
+        {
+          "label": "appearance --forms",
+          "startMs": 112613,
+          "endMs": 141846,
+          "exitCode": 0
+        }
+      ],
+      "host": {
+        "samples": 29,
+        "cpuAtLeast95": 12,
+        "peakCpuPercent": 100,
+        "minFreeMiB": 30282
+      },
+      "finishedAt": "2026-12-30T20:17:26.7920633+08:00",
+      "command": "node tests/integration/parallel-suites.mjs ../base",
+      "controlOrder": [
+        "检查目录规则匹配",
+        "控件白名单与拒绝项",
+        "对话框与标题",
+        "滑块样式作用域"
+      ],
+      "stage": "提示框修复后，主副本为 peer"
+    }
+  ]
+}

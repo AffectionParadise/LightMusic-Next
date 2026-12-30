@@ -121,6 +121,17 @@
 | 打开电影图库或作者资料 | [音源注册表](../src/services/sources/registry.ts) · [用户资料映射](../src/services/catalogue/userProfile.ts) | [豆瓣图库](../src/services/sources/db/pictures.ts)与[好看视频作者](../src/services/sources/hk/author.ts)由各自适配器提供 |
 | 查看队列抽屉和整页队列 | [样式入口](../src/renderer/src/features/player/queue.css) · [控件](../src/renderer/src/features/player/queueBoard.css) | [布局覆盖](../src/renderer/src/features/player/queueLayout.css)处理整页、窄行与矮窗，保留原始层叠顺序 |
 
+### 第十四轮拆分入口
+
+| 用户操作 | 从哪里开始 | 状态和副作用 |
+| --- | --- | --- |
+| 切换播放器、封面墙和歌词 | [播放页切换](../src/renderer/src/features/shell/usePlayerPage.ts) · [布局规则](../src/renderer/src/features/shell/playerPageModel.ts) | [应用入口](../src/renderer/src/App.tsx)组织页面，[通知](../src/renderer/src/features/shell/AppNotifications.tsx)处理反馈，[哔哩哔哩详情](../src/renderer/src/features/catalogue/BiliDetailsWindow.tsx)负责请求订阅 |
+| 账号卡片、右键和批量操作 | [账号行模型](../src/renderer/src/features/accounts/accountItemModel.ts) · [菜单](../src/renderer/src/features/accounts/AccountItemMenu.tsx) | [账号契约](../src/shared/sourceAccounts.ts)分别定义批量与连续播放上限 |
+| 分轨和歌词动效分析 | [模型契约](../src/renderer/src/audio/htdemucs/runtimeContract.ts) · [建图](../src/renderer/src/audio/htdemucs/runtimeGraph.ts) | [运行时](../src/renderer/src/audio/htdemucs/runtime.ts)管理资源和执行 |
+| 打开媒体、封面和缓存 | [媒体协议](../src/main/playback/media.ts) · [封面响应](../src/main/playback/artworkResponse.ts) | [读流](../src/main/playback/playbackStream.ts)供协议和换源探测共用，[字节范围](../src/main/playback/mediaRange.ts)供本地文件、内存和磁盘重放共用 |
+| 换源与自动升级 | [换源](../src/main/playback/renditions.ts) · [录音身份](../src/main/playback/requestIdentity.ts) | [升级控制](../src/main/playback/renditionUpgrade.ts)负责探测、拖动后重新预热及失败恢复 |
+| 定时下载、文件检查和重下 | [下载中心动作](../src/main/downloads/downloadCenterActions.ts) | [任务调度](../src/main/downloads/downloads.ts)持有队列、定时器和取消控制器 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |
