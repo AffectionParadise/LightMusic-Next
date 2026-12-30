@@ -150,6 +150,14 @@
 - **音乐岛的计时与焦点。** [窗口交互](src/renderer/src/features/island/useIslandSurface.ts)按实际显示的音量管理提示。静音状态下仅改变保存音量，不得取消退场。[位置反馈](src/renderer/src/features/island/IslandFeedback.tsx)分别处理常驻和临时消息，到期时等指针和焦点都离开再收起。[桌面回归](tests/e2e/island-lyrics.mjs)同时检查保存值和提示消失。
 - **播放会话先判定再释放。** [播放会话](src/main/playback/session.ts)在取消淡出前按原状态决定独占端点能否复用。[播放控制](src/main/playback/sessionTransport.ts)持有直播确认和停止等待，关闭、打断、重开都释放旧任务。改变定时计划前检查当前意图、会话、录音和原计划，命令失败不得继续切歌。用[播放归属测试](tests/unit/playback-ownership.test.ts)复查同会话二次停止、淡出途中切歌和迟到确认。
 
+### Folia、哔哩哔哩账号、曲库整理与窗口
+
+- **舞台刷新。** [舞台](src/folia/stage.jsx)持有沙箱端口，按实例装配[模组](src/folia/stageModules.js)与[播放时钟](src/folia/stageClock.ts)。对照会话和曲目标识决定是否复用歌词、字幕，发送端更换端口时重新交付。预览回绕、暂停、降帧切换和绘制中卸载都要复测，不能留下旧帧或重复循环。
+- **连接面板。** [Folia AI 请求](src/renderer/src/features/lyrics/foliaAiRequests.ts)分别核对操作标识和状态查询版本。面板被设置窗口覆盖时保留原草稿，返回前台后重读连接状态。空闲不能证明操作没有被替换。覆盖取消后立即重试、新操作先结束、迟到用量和面板卸载，关闭时只取消联网任务。
+- **私有栏目。** 哔哩哔哩多入口共用的[站内查询](src/services/integrations/biliQuery.ts)直接依赖远端读取，不从跨平台搜索模块取得协议。[动态和历史](src/services/sources/bi/accountActivity.ts)分别按账号、连接和请求保管游标。失败可重试，迟到的旧请求不得恢复旧游标。[音频收藏](src/services/sources/bi/accountAudio.ts)区分浏览和同步，逐夹确认成员是否齐全。用缺失成员、重复末页、目录总数变化和取消验证不完整结果不能替换已有集合。
+- **曲库整理。** [整理面板](src/renderer/src/features/library/MusicCarePanel.tsx)使用[当前可见组](src/renderer/src/features/library/musicCareModel.ts)处理鼠标、全选、反选和键盘扩选。切换分栏时让[读请求](src/renderer/src/features/library/useMusicCareResults.ts)失效。批量上限与资料字段由[本地曲库契约](src/shared/localLibrary.ts)定义，界面入口与主进程校验同步验证。
+- **原生窗口。** 路由与窗口控制器共用[窗口命令分组](src/main/commandGroups.ts)。[主窗口动作](src/main/windows/playerWindowActions.ts)在唤起、异步确认和原生调用后复核实例及相关会话。[首帧](src/main/windows/playerDocument.ts)完成前台查询后重查角色。[退出兜底](src/main/windows/playerExit.ts)只在保存成功后启动一次，重复通知不得延长截止时间或接管外部窗口。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。

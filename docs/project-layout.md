@@ -142,6 +142,16 @@
 | 音乐岛调音量、切换来源和还原位置 | [音乐岛](../src/renderer/src/features/island/MusicIsland.tsx) · [窗口交互](../src/renderer/src/features/island/useIslandSurface.ts) | [来源选择](../src/renderer/src/features/island/IslandSourcePicker.tsx)拥有选择弹层，[位置反馈](../src/renderer/src/features/island/IslandFeedback.tsx)拥有消息退场计时 |
 | 直播确认、拖动进度与淡出停止 | [播放会话](../src/main/playback/session.ts) · [播放控制](../src/main/playback/sessionTransport.ts) | 会话处理选曲、输出切换与关闭，控制模块复核定时计划、取消等待并区分进度时钟与整份状态刷新 |
 
+### 第十六轮拆分入口
+
+| 用户操作 | 从哪里开始 | 状态和副作用 |
+| --- | --- | --- |
+| 播放、预览、切换歌词舞台 | [发送端](../src/renderer/src/features/lyrics/Folia.tsx) · [沙箱舞台](../src/folia/stage.jsx) | [模组注册](../src/folia/stageModules.js)按沙箱装配，[播放时钟](../src/folia/stageClock.ts)拥有动画帧与定时器，[待处理数据](../src/folia/stageSelections.ts)按会话和曲目标识合并 |
+| 设置和测试 Folia AI 服务 | [连接面板](../src/renderer/src/features/lyrics/FoliaAiConnection.tsx) · [请求管理](../src/renderer/src/features/lyrics/foliaAiRequests.ts) | 面板持有草稿与反馈，请求管理按操作标识和状态查询版本处理取消、用量及卸载 |
+| 浏览哔哩哔哩账号与同步收藏 | [账号](../src/services/sources/bi/account.ts) · [栏目](../src/services/sources/bi/accountFeed.ts) · [站内查询](../src/services/integrations/biliQuery.ts) | [动态与历史](../src/services/sources/bi/accountActivity.ts)管理游标，[音频收藏](../src/services/sources/bi/accountAudio.ts)读取目录、核对成员和管理喜欢状态 |
+| 比较重复文件、恢复忽略和补全资料 | [曲库整理](../src/renderer/src/features/library/MusicCarePanel.tsx) · [文件行](../src/renderer/src/features/library/MusicCareFile.tsx) | [当前访问](../src/renderer/src/features/library/useMusicCareResults.ts)管理比较和忽略列表，[选区与解析](../src/renderer/src/features/library/musicCareModel.ts)限定当前可操作文件 |
+| 切换迷你窗口、唤起工具与退出 | [窗口控制器](../src/main/windows/playerWindows.ts) · [主窗口动作](../src/main/windows/playerWindowActions.ts) | 控制器持有窗口和绑定，[文档交接](../src/main/windows/playerDocument.ts)复核首帧，[保存后退出](../src/main/windows/playerExit.ts)处理自有窗口的卸载阻塞 |
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

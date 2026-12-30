@@ -130,6 +130,7 @@
 | 查阅第十三轮主进程、音源账号、命令路由和音乐岛验收 | [第十三轮报告](reports/architecture-round13.md) | [并发记录](reports/data/architecture-round13-parallel.json) |
 | 查阅第十四轮应用、账号、音频、媒体、换源与下载验收 | [第十四轮报告](reports/architecture-round14.md) | [并发记录](reports/data/architecture-round14-parallel.json) |
 | 查阅第十五轮网易云账号、账号访问、播放工具、音乐岛与播放会话验收 | [第十五轮报告](reports/architecture-round15.md) | [并发记录](reports/data/architecture-round15-parallel.json) |
+| 查阅第十六轮 Folia 舞台、哔哩哔哩账号、曲库整理与窗口管理验收 | [第十六轮报告](reports/architecture-round16.md) | [并发记录](reports/data/architecture-round16-parallel.json) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |
 | 新增音源或修复接口 | [音源接入](architecture/source-modules.md) | [历次实现](architecture/sources.md) |
