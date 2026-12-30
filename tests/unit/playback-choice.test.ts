@@ -373,7 +373,7 @@ it.each([false, true])(
       upgrade
     )
     expect(result).toEqual({ track, request: 'hires' })
-    expect(seen).toEqual([999000, 'hires'])
+    expect(seen).toEqual(upgrade ? [999000, 'hires'] : [999000, 320000, 'hires'])
   }
 )
 it('keeps a verified HQ fallback when SQ is unavailable during upgrade', async () => {
@@ -427,4 +427,54 @@ it('never picks a downgrade over a confirmed higher tier', async () => {
   expect(
     await choosePlayback([a, b], 999000, signal(), async (t) => (t === a ? labels[2] : labels[6]))
   ).toBe(b)
+})
+
+it('同档返回过快时仍等待探测时限内的更好版本', async () => {
+  vi.useFakeTimers()
+  const early = song('KG'), better = song('NC')
+  const result = chooseRendition([early, better], 999000, signal(), async (track, attempt, level) => {
+    if (track === early || level !== 999000) return labels[0]
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => resolve(labels[2]), 2800)
+      attempt.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(attempt.reason)
+      })
+    })
+  }, true, labels[0])
+  await vi.advanceTimersByTimeAsync(2900)
+  expect(await result).toEqual({ track: better, request: 999000 })
+})
+
+it.each([false, true])('HQ 降到 LQ 时仍检查汽水明确支持的 MQ，升级开关为 %s', async upgrade => {
+  const track = song('QS')
+  const probe = vi.fn(async (_: Local, __: AbortSignal, level: unknown) => level === 192000 ? labels[1] : labels[0])
+  expect(await chooseRendition([track], 320000, signal(), probe, upgrade, upgrade ? labels[0] : undefined))
+    .toEqual({ track, request: 192000 })
+  expect(probe.mock.calls.map(call => call[2])).toEqual([320000, 192000])
+})
+
+it('音质升级在组合检索无精确结果时按歌名补查，不混入同名版本', async () => {
+  const original = { ...song('KG'), title: '测试录音' }
+  const copy = { ...song('NC'), title: original.title }
+  vi.spyOn(providers, 'querySource').mockImplementation(async (source, text) =>
+    source !== 'NC' ? [] : text === original.title
+      ? [{ ...copy, album: '重录版', id: 'other' }, copy]
+      : [{ ...copy, artist: '其他人' }]
+  )
+  const groups = alternativeBatches(original, signal(), 'upgrade')
+  expect((await groups.next()).value).toEqual([copy])
+  expect((await groups.next()).done).toBe(true)
+  expect(vi.mocked(providers.querySource).mock.calls.filter(([source]) => source === 'NC').map(([, q]) => q))
+    .toEqual(['测试录音 林晓', original.title])
+})
+
+it('预加载时增强档故障不能抢先淘汰仍可交付 HQ 的录音', async () => {
+  const track = song('KW')
+  const chosen = await chooseRendition([track], 999000, signal(), async (_, __, level) => {
+    if (level === 999000) return labels[0]
+    if (level === 320000) return labels[2]
+    throw Error('增强档超时')
+  }, false)
+  expect(chosen).toEqual({ track, request: 320000 })
 })

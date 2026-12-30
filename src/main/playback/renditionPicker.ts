@@ -4,6 +4,7 @@ import type { AudioLevel, SourceProbe } from '../../shared/quality'
 import { alternatives, deliveredSource, qualityLabel } from '../../services/online'
 import { publicInfo } from '../library/library'
 import { playbackStream } from './media'
+import { missingAudioLevel } from '../../services/media/mediaPolicy'
 
 export function createRenditionPicker({
   s, lookup, getReplacement, playbackPrefs, beforeOpen
@@ -111,7 +112,15 @@ export function createRenditionPicker({
   }
   async function probeRecording(item: Local, signal: AbortSignal, level: AudioLevel) {
     const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
-    return probeStream(item, AbortSignal.any([signal, AbortSignal.timeout(probeMs)]), level)
+    const attempt = AbortSignal.any([signal, AbortSignal.timeout(probeMs)])
+    try {
+      return await probeStream(item, attempt, level)
+    } catch (error) {
+      attempt.throwIfAborted()
+      if (!missingAudioLevel(error)) throw error
+      // 自动选择允许继续探测同一录音。手选版本仍由 probeStream 原样报告失败。
+      return undefined
+    }
   }
   async function probeStream(item: Local, signal: AbortSignal, level: AudioLevel) {
     const r = await playbackStream(item, 'bytes=0-1023', signal, playbackPrefs(level))

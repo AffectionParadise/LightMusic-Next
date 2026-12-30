@@ -1,4 +1,5 @@
-import { qualityLabel, prefixDuration } from './mediaInspection'
+import { mediaSize, qualityLabel, prefixDuration } from './mediaInspection'
+import { resolverStream } from './resolverStream'
 import { selectAudioStream } from './audioFallback'
 import type { Local } from '../../shared/model'
 import { sourceAdapter } from '../sources/registry'
@@ -162,7 +163,7 @@ export async function preferLosslessStream<T extends { response: Response }>(
 // 下载可针对同一曲目和档位的已验证音频链接另开请求，禁止共享响应体、范围和读取器。
 const recent = new WeakMap<
   Local,
-  Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean; actual?: AudioLevel; request?: MediaQuality }>
+  Map<MediaQuality, { link: Link; bytes: number; until: number; javaResolvers: boolean; actual?: AudioLevel; request?: MediaQuality }>
 >()
 // 跳转或续传时重放选中的档位。只记录请求参数，登录音源仍按当前会话逐次核验地址。
 const chosenAudio = new WeakMap<
@@ -254,6 +255,15 @@ export async function stream(
   }
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = viewer ? undefined : recent.get(t)?.get(quality)
+  const fromStart = !range || /^bytes=0-/.test(range)
+  const previous = !fromStart && remember && !t.video && cached?.javaResolvers === javaResolvers ? cached : undefined
+  const sameLength = (response: Response) => {
+    if (previous?.bytes && mediaSize(response) !== previous.bytes) {
+      void response.body?.cancel().catch(() => {})
+      throw Error('incomplete')
+    }
+    return response
+  }
   const embedded = t.source === 'HF' || t.source === 'GG'
   // 复用链接前重读帖子，作者可能在播放开始后更换了内嵌歌曲。
   const binding =
@@ -272,12 +282,12 @@ export async function stream(
     (remember || sameFile || (fileId && cached.link.netEaseFileId === fileId && !cached.link.via))
   ) {
     try {
-      return await open(cached.link)
+      return sameLength(await open(cached.link))
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) {
         // 短暂故障只作废地址。解码器重试当前范围时仍须知道首段由哪条线路、哪个档位交付。
-        if (remember && !t.video && cached.request !== undefined && e instanceof PlaybackHttpError && e.retryable)
+        if (previous || (remember && !t.video && e instanceof PlaybackHttpError && e.retryable))
           cached.until = 0
         else recent.get(t)?.delete(quality)
       }
@@ -357,24 +367,22 @@ export async function stream(
     const request = attempted?.size ? [...attempted].at(-1) ?? level : level
     return { link, response, request }
   }
-  const fromStart = !range || /^bytes=0-/.test(range)
   // 不同档位的探测会交错完成。即使短期地址已过期，也要按该档首段胜出的原站请求续播，
   // 避免第三方较低码率文件的同一字节偏移被接到当前解码器。重新从头播放时重新比较。
-  if (!fromStart && remember && !t.video && track === t && cached?.javaResolvers === javaResolvers &&
-      cached.request !== undefined && (javaResolvers || cached.request !== quality)) {
-    return (await openLevel(cached.request, signal)).response
+  if (track === t && previous?.request !== undefined && (javaResolvers || previous.request !== quality)) {
+    return sameLength((await openLevel(previous.request, signal)).response)
   }
   const pinned = owner && !fromStart ? chosenAudio.get(owner) : undefined
   if (pinned && pinned.id === track.id && pinned.quality === quality &&
       pinned.account === viewer?.client.signal && pinned.javaResolvers === javaResolvers) {
     return (await openLevel(pinned.request, signal)).response
   }
-  // 选档菜单分别探测各档，非零范围沿用原文件。一次返回完整版本列表的来源由适配器直接选择。
+  // 选档菜单分别探测各档，非零范围沿用原文件。汽水复用一次响应的清单逐档核验实际交付。
   const native = (probe: AbortSignal) =>
     !direct && !track.video && !track.path && reuse !== 'probe' && fromStart &&
-    ['NC', 'QQ', 'KG', 'KW', 'MG', 'QI'].includes(track.source || '') &&
+    ['NC', 'QQ', 'KG', 'KW', 'MG', 'QI', 'QS'].includes(track.source || '') &&
     (typeof quality === 'string' || quality === 999000 ||
-        (track.source === 'NC' && (quality === 320000 || quality === 192000)))
+        ((track.source === 'NC' || track.source === 'QS') && (quality === 320000 || quality === 192000)))
       ? selectAudioStream(track, quality, probe, openLevel)
       : openLevel(quality, probe)
   function accept({ link, response, request }: { link: Link; response: Response; request?: MediaQuality }) {
@@ -386,35 +394,41 @@ export async function stream(
     if (remember) {
       const links = recent.get(t) ?? new Map()
       const actual = t.video ? undefined : deliveredLevel(qualityLabel(t, response))
-      links.set(quality, { link, javaResolvers, actual, request, until: Date.now() + 60000 })
+      links.set(quality, { link, bytes: mediaSize(response), javaResolvers, actual, request, until: Date.now() + 60000 })
       recent.set(t, links)
     }
     return response
   }
+  const pinnedResolver = previous?.request === undefined ? previous : undefined
+  const fallbackStream = () => {
+    const file: Pick<Link, 'fileChecksum'> = {}
+    return resolverStream(
+      t, quality, signal, fromStart, pinnedResolver,
+      query => musicdlLinks(track, quality, purpose, query, javaResolvers, sourceCandidates.has(t), file),
+      url => ({ url, format: '', via, musicdl: true, fileChecksum: file.fileChecksum }),
+      open
+    )
+  }
+  if (pinnedResolver?.link.musicdl) {
+    const renewed = await fallbackStream()
+    if (!renewed) throw Error('incomplete')
+    return accept(renewed)
+  }
   if (javaResolvers && !direct) {
     const javaBudget = sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined
-    for await (const url of javaLinks(track, quality, purpose, signal, report, javaBudget)) {
-      const link: Link = { url, format: '', via, netEaseFileId: report.netEaseFileId }
-      try {
-        const response = await open(link)
-        const initial = { link, response }
-        return accept(
-          track.video || (range && !/^bytes=0-/.test(range))
-            ? initial
-            : await preferLosslessStream(initial, quality, signal, native, t, purpose === 'download')
-        )
-      } catch (e) {
-        signal.throwIfAborted()
-        if (
-          e instanceof NotAvailable ||
-          (e instanceof Error && /HTTP (401|402|403|429|451)/.test(e.message))
-        )
-          throw e
-      }
-    }
+    const initial = await resolverStream(
+      t, quality, signal, fromStart, pinnedResolver,
+      query => javaLinks(track, quality, purpose, query, report, javaBudget),
+      url => ({ url, format: '', via, netEaseFileId: report.netEaseFileId }),
+      open,
+      first => preferLosslessStream(first, quality, signal, native, t, purpose === 'download')
+    )
+    if (initial) return accept(initial)
   }
   try {
-    return accept(await native(signal))
+    const resolved = await native(signal)
+    sameLength(resolved.response)
+    return accept(resolved)
   } catch (error) {
     signal.throwIfAborted()
     // 仅在地址缺失、CDN 失效或传输失败时恢复，来源拒绝或仅试听时禁止转向其他服务。
@@ -424,27 +438,9 @@ export async function stream(
         error instanceof Error &&
         !/^(?:schema|HTTP) (?:401|402|403|405|412|429|451)$/.test(error.message) &&
         ['offline', 'network', 'timeout', 'format'].includes(serviceError(error)))
-    if (!viewer && retryable && !direct && !t.video && !t.path) {
-      const file: Pick<Link, 'fileChecksum'> = {}
-      for await (const url of musicdlLinks(
-        track,
-        quality,
-        purpose,
-        signal,
-        javaResolvers,
-        sourceCandidates.has(t),
-        file
-      )) {
-        const link: Link = { url, format: '', via, musicdl: true, fileChecksum: file.fileChecksum }
-        try {
-          const response = await open(link)
-          return accept({ link, response })
-        } catch (failure) {
-          signal.throwIfAborted()
-          if (failure instanceof NotAvailable || ['limited', 'restricted'].includes(serviceError(failure)))
-            throw failure
-        }
-      }
+    if (!viewer && !previous && retryable && !direct && !t.video && !t.path) {
+      const fallback = await fallbackStream()
+      if (fallback) return accept(fallback)
     }
     if (purpose === 'play' && report.vkeysCode != null && error instanceof NotAvailable)
       throw new NotAvailable(error.detail, report.vkeysCode)

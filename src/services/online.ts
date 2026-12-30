@@ -132,7 +132,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
   // 部分目录按标题能精确命中，追加艺人反而无结果。首批失败后才补查，艺人与版本检查不变。
-  if (fallback && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
+  if ((fallback || mode === 'upgrade') && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
   for (const query of new Set(keywords)) {
     if (!query.trim()) continue
     signal.throwIfAborted()

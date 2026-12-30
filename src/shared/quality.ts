@@ -87,18 +87,20 @@ export function compareLossyRates(next?: string, current?: string) {
 }
 
 export function compareAudio(next: string | undefined, current: string | undefined, preferred: AudioLevel) {
-  const rank = audioPriority(deliveredLevel(next), preferred) - audioPriority(deliveredLevel(current), preferred)
-  return rank || (typeof preferred === 'string' ? compareLossyRates(next, current) : 0)
+  const tier = deliveredLevel(next)
+  const rank = audioPriority(tier, preferred) - audioPriority(deliveredLevel(current), preferred)
+  const fallback = tier !== undefined && audioLevels.indexOf(tier) < audioLevels.indexOf(preferred)
+  return rank || (fallback ? compareLossyRates(next, current) : 0)
 }
 
-// 高档降到 64 kbps 时仍有必要请求 128 档。普通偏好按原有档位上限停止。
+// 降到 64 kbps 时仍有必要请求 128 档。数字偏好达标即停，估算码率的轻微偏差不额外取流。
 export function canImproveAudio(request: AudioLevel, current: string | undefined, preferred: AudioLevel) {
   const tier = deliveredLevel(current)
   if (tier === undefined) return true
   if (request !== tier) return audioLevels.indexOf(request) > audioLevels.indexOf(tier)
-  if (typeof preferred !== 'string' || typeof request !== 'number' || request >= 999000) return false
+  if (request === preferred || typeof request !== 'number' || request >= 999000) return false
   const measured = lossyRate(current)
-  return !!measured && measured.rate * 1000 < request
+  return !!measured && measured.rate * 1000 < request * (typeof preferred === 'string' ? 1 : 0.9)
 }
 
 export function preferredAudio(prefs: { playQuality: AudioLevel; preferLossless: boolean }): AudioLevel {

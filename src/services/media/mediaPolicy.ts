@@ -40,6 +40,11 @@ export class NotAvailable extends Error {
 }
 // 成功且无限制但缺少链接时可用其他地址服务，须与明确拒绝、录音不符和仅试听区分。
 export class EmptyMediaLink extends NotAvailable {}
+// 缺档只影响当前请求。拒绝、试听、录音不符和传输故障均不能据此尝试其他档位。
+export function missingAudioLevel(error: unknown) {
+  return error instanceof EmptyMediaLink ||
+    (error instanceof Error && /^HTTP (404|410)$/.test(error.message))
+}
 export function allowed(ok: unknown): asserts ok {
   if (!ok) throw new NotAvailable()
 }

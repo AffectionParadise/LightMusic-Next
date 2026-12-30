@@ -10,7 +10,8 @@ import { repeatFixture } from '../helpers/repeat-fixture.mjs'
 const records = process.argv.slice(2).find(arg => !arg.startsWith('--'))
 const duringWarmup = process.argv.includes('--seek-warm')
 const expireLink = process.argv.includes('--expired')
-const competing = process.argv.includes('--competing')
+const peers = process.argv.includes('--peers')
+const competing = peers || process.argv.includes('--competing')
 const retry = process.argv.includes('--retry')
 const origin = process.argv.find(arg => arg.startsWith('--from='))?.slice(7) ?? 'KG'
 assert.ok(['KG', 'KW', 'QQ'].includes(origin))
@@ -55,14 +56,16 @@ try {
     }
   }))
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-  await app.evaluate((_, { low, high, hash, nc, origin, expireLink, competing, retry }) => {
+  await app.evaluate((_, { low, high, hash, nc, origin, expireLink, competing, retry, peers }) => {
     const request = globalThis.fetch.bind(globalThis)
     const reads = globalThis.qualityReads = []
     globalThis.fetch = async (input, options) => {
       const u = new URL(input.url || input)
       if (competing && u.pathname === '/Song_V1')
         return Response.json({ status: 200, data: {
-          id: Number(nc.id), duration: nc.duration, url: 'https://cdn.music.126.net/low.mp3'
+          id: Number(nc.id), duration: nc.duration,
+          url: peers && u.hostname === 'ncm.kangqiovo.com'
+            ? 'https://cdn.music.126.net/high.mp3' : 'https://cdn.music.126.net/low.mp3'
         } })
       if (origin === 'KW' && u.hostname === 'mobi.kuwo.cn')
         return Response.json({ code: 200, data: {
@@ -83,7 +86,8 @@ try {
         }] } })
       if (u.pathname.endsWith('/song/enhance/player/url/v1'))
         return Response.json({ code: 200, data: [{
-          code: 200, id: Number(nc.id), type: 'mp3', level: 'exhigh', url: 'https://cdn.music.126.net/high.mp3'
+          code: 200, id: Number(nc.id), type: 'mp3', level: 'exhigh',
+          url: peers ? 'https://cdn.music.126.net/low.mp3' : 'https://cdn.music.126.net/high.mp3'
         }] })
       if (!['cdn.kugou.com', 'cdn.kuwo.cn', 'isure.stream.qqmusic.qq.com', 'cdn.music.126.net'].includes(u.hostname))
         return new Response(null, { status: 404 })
@@ -109,7 +113,7 @@ try {
       })
       return new Response(stream, { status: r.status, headers: r.headers })
     }
-  }, { low: clips[128].url, high: clips[320].url, hash, nc, origin, expireLink, competing, retry })
+  }, { low: clips[128].url, high: clips[320].url, hash, nc, origin, expireLink, competing, retry, peers })
   const w = await app.firstWindow()
   const send = c => w.evaluate(c => window.light.send(c), c)
   await w.evaluate(duringWarmup => {

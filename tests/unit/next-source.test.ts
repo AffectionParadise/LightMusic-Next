@@ -42,6 +42,30 @@ it('does not splice a new source into a failed range or replace a successful ori
   expect(alternativeBatches).not.toHaveBeenCalled()
 })
 
+it.each(['首选失效', '首选降档', '次选也失效'])('备用轨在首段确认候选后才固定录音，%s', async mode => {
+  const peer = { ...copy, id: 'KW-peer', source: 'KW' }
+  vi.mocked(alternativeBatches).mockImplementation(async function* () { yield [copy, peer] })
+  const probe = vi.fn(async (item: Local) => item === copy ? 'FLAC' : 'MP3 · ≈320 kbps')
+  const deck = new NextSource(7, 'B', song, probe)
+  const used: string[] = []
+  const read = async ({ track }: NextRendition) => {
+    used.push(track.id)
+    if (track === song || (track === copy ? mode === '首选失效' : mode === '次选也失效')) return denied()
+    const rate = track === copy ? 192 : 320
+    return new Response(track.id, { headers: {
+      'content-type': 'audio/mpeg', 'content-length': String(Math.round(rate * 125 * track.duration))
+    } })
+  }
+  const audio = await deck.open(null, signal, 999000, read)
+  const winner = mode === '次选也失效' ? copy : peer
+  expect(await audio.text()).toBe(winner.id)
+  expect(deck.selected?.track).toBe(winner)
+  expect(used).toContain(peer.id)
+  const seek = await deck.open('bytes=9000-', signal, 128000, read)
+  expect(await seek.text()).toBe(winner.id)
+  expect(alternativeBatches).toHaveBeenCalledOnce()
+})
+
 it.each([{ restricted: true }, { video: true }, { duration: 0 }, { album: '' }, { format: 'M3U8' }])(
   'does not search for an ineligible spare deck %j', async patch => {
     const deck = new NextSource(7, 'B', { ...song, ...patch }, vi.fn())

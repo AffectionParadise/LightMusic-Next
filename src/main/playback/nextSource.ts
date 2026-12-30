@@ -1,5 +1,6 @@
 import { sameRecording } from '../../core/match'
-import { chooseRendition } from '../../core/playbackChoice'
+import { confirmRendition } from './confirmRendition'
+import { qualityLabel } from '../../services/media/mediaInspection'
 import { playbackRestricted } from '../../shared/access'
 import type { Local, State } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
@@ -60,17 +61,24 @@ export class NextSource {
     // 沿用自动升级的精确录音搜索，允许较低档位，不接受同一歌曲的其他演唱版本。
     for await (const group of alternativeBatches(t, search, 'upgrade')) {
       const copies = group.filter(item => !item.video && item.format !== 'M3U8' && sameRecording(t, item))
-      const choice = await chooseRendition(copies, level, search, this.probe, false)
-      search.throwIfAborted()
-      if (!choice) continue
-      // 响应正文不能绑定搜索控制器。备用轨接管时查询已结束，解码器可能仍在读取。
-      const response = await read(choice)
-      if (signal.aborted || this.lookup.signal.aborted || this.pinned) {
-        void response.body?.cancel().catch(() => {})
+      const confirmed = await confirmRendition(copies, level, search, this.probe, undefined, async choice => {
+        // 响应正文不能绑定搜索控制器。备用轨接管时查询已结束，解码器可能仍在读取。
+        if (this.pinned) throw error
+        const response = await read(choice).catch(() => undefined)
+        const cancel = () => void response?.body?.cancel().catch(() => {})
+        if (signal.aborted || this.lookup.signal.aborted || this.pinned) {
+          cancel()
+          throw error
+        }
+        if (response) return { response, label: qualityLabel(choice.track, response), cancel }
+      })
+      if (!confirmed) continue
+      if (search.aborted || this.pinned) {
+        confirmed.ready.cancel()
         throw error
       }
-      this.pinned = choice
-      return response
+      this.pinned = confirmed.choice
+      return confirmed.ready.response
     }
     throw error
   }

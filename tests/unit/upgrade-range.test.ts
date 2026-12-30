@@ -4,10 +4,14 @@ import { remoteTrack } from '../../src/services/media/remote'
 import { qualityLabel, stream } from '../../src/services/online'
 import * as netease from '../../src/services/integrations/neteaseApi'
 import * as resolvers from '../../src/services/integrations/javaResolvers'
+import * as fallback from '../../src/services/integrations/musicdl'
+import { EmptyMediaLink, NotAvailable } from '../../src/services/media/mediaPolicy'
+import { resolverStream } from '../../src/services/media/resolverStream'
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 // 两条线路均可播，只有一条实际交付 HQ。过期后不能把另一文件的相同字节位置接到解码器。
@@ -15,14 +19,25 @@ it.each([
   { externalHigh: false, retry: false },
   { externalHigh: true, retry: false },
   { externalHigh: false, retry: true },
-  { externalHigh: true, retry: true }
-])('续播沿用胜出线路，第三方 HQ 为 $externalHigh，临时失败重试为 $retry', async ({ externalHigh, retry }) => {
+  { externalHigh: true, retry: true },
+  { externalHigh: true, retry: true, peers: 'java' },
+  { externalHigh: true, retry: false, peers: 'java' },
+  { externalHigh: true, retry: true, peers: 'musicdl' },
+  { externalHigh: true, retry: false, peers: 'musicdl' }
+])('续播沿用胜出线路，第三方 HQ 为 $externalHigh，临时失败重试为 $retry，多条线路 $peers', async ({ externalHigh, retry, peers }) => {
   const t = remoteTrack('NC', '52', '样本', '歌手', '专辑', 4)[0]
   const url = (high: boolean) => 'https://cdn.music.126.net/' + (high ? '320' : '128') + '.mp3'
-  const alternative = vi.spyOn(resolvers, 'javaLinks').mockImplementation(async function* () {
+  async function* links() {
+    if (peers) yield url(false)
     yield url(externalHigh)
-  })
-  vi.spyOn(netease, 'ncEapi').mockResolvedValue({
+  }
+  const alternative = peers === 'musicdl'
+    ? vi.spyOn(fallback, 'musicdlLinks').mockImplementation(links)
+    : vi.spyOn(resolvers, 'javaLinks').mockImplementation(links)
+  if (peers === 'musicdl') {
+    vi.spyOn(resolvers, 'javaLinks').mockImplementation(async function* () { return })
+    vi.spyOn(netease, 'ncEapi').mockRejectedValue(new EmptyMediaLink())
+  } else vi.spyOn(netease, 'ncEapi').mockResolvedValue({
     code: 200, data: [{ id: 52, code: 200, type: 'mp3', url: url(!externalHigh) }]
   })
   const ranges: number[] = []
@@ -55,4 +70,51 @@ it.each([
   expect(failed).toBe(retry)
   expect(ranges).toEqual([320, 320])
   expect(alternative).toHaveBeenCalledTimes(externalHigh ? 2 : 1)
+})
+
+const track = remoteTrack('NC', '41', '样本', '歌手', '专辑', 4)[0]
+const describeLink = (url: string) => ({ url, format: 'mp3' })
+async function* addresses() {
+  yield 'https://cdn.music.126.net/a.mp3'
+  yield 'https://cdn.music.126.net/a.mp3'
+  yield 'https://cdn.music.126.net/b.mp3'
+}
+const sample = () => new Response('样本', {
+  headers: { 'content-length': '64000', 'content-type': 'audio/mpeg' }
+})
+
+it('额外比较超时只中止慢请求，不重取同一文件或中断已就绪的流', async () => {
+  vi.useFakeTimers()
+  const attempts: AbortSignal[] = []
+  const pick = resolverStream(track, 999000, new AbortController().signal, true, undefined,
+    addresses, describeLink, async (link, signal) => {
+      attempts.push(signal)
+      if (link.url.endsWith('/a.mp3')) return sample()
+      return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    })
+  await vi.advanceTimersByTimeAsync(1300)
+  const best = await pick
+  expect(attempts.map(signal => signal.aborted)).toEqual([false, true])
+  expect(await best?.response.text()).toBe('样本')
+})
+
+it('比较中收到明确拒绝时释放已打开的流', async () => {
+  const first = sample()
+  const probe = resolverStream(track, 999000, new AbortController().signal, true, undefined,
+    addresses, describeLink, async link => {
+      if (link.url.endsWith('/a.mp3')) return first
+      throw new NotAvailable('preview')
+    })
+  await expect(probe).rejects.toMatchObject({ detail: 'preview' })
+  expect(first.bodyUsed).toBe(true)
+})
+
+it('同路径续签却换成不同大小的文件时拒绝拼接', async () => {
+  const changed = sample()
+  const open = vi.fn(async () => changed)
+  const previous = { link: describeLink('https://cdn.music.126.net/a.mp3?old=1'), bytes: 160000 }
+  await expect(resolverStream(track, 999000, new AbortController().signal, false, previous,
+    addresses, describeLink, open)).rejects.toThrow('incomplete')
+  expect(open).toHaveBeenCalledOnce()
+  expect(changed.bodyUsed).toBe(true)
 })

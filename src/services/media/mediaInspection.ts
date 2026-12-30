@@ -39,7 +39,7 @@ const formats: Record<string, string> = {
   'audio/aiff': 'AIFF',
   'audio/ogg': 'OGG'
 }
-function mediaSize(response: Response) {
+export function mediaSize(response: Response) {
   const h = response.headers
   return Number(response.status === 206 ? h.get('content-range')?.split('/')[1] : h.get('content-length'))
 }

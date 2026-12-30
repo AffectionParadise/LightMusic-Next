@@ -7,7 +7,7 @@ import {
   type AudioLevel
 } from '../../shared/quality'
 import { qualityLabel } from './mediaInspection'
-import { EmptyMediaLink } from './mediaPolicy'
+import { EmptyMediaLink, missingAudioLevel } from './mediaPolicy'
 
 // 仅用于能分档请求的同一首录音。拿到可用响应后才限时比较，选中流的信号不能在返回后过期。
 export async function selectAudioStream<T extends { response: Response }>(
@@ -38,12 +38,7 @@ export async function selectAudioStream<T extends { response: Response }>(
         next = await open(level, probe, attempted)
       } catch (error) {
         signal.throwIfAborted()
-        // 只有空地址或已失效的文件才视为缺档，不能忽略明确拒绝、试听或录音不符。
-        if (
-          error instanceof EmptyMediaLink ||
-          (error instanceof Error && /^HTTP (404|410)$/.test(error.message))
-        )
-          continue
+        if (missingAudioLevel(error)) continue
         if (!best) throw error
         break
       } finally {

@@ -102,15 +102,16 @@ export async function chooseRendition(
   const upgrading = upgrade && !!current
   const first = (t: Local) => (enhanced ? (audioRequests(t.source, preferred)[0] ?? preferred) : preferred)
   const eligible = new Set(group)
-  // 已有可播原轨时先核对中间档，避免增强档探测超时或失败导致漏掉可用的 HQ。
-  // 部分来源请求更高档才返回无损，仍需比较同一录音的这些版本。
-  const intermediate = [320000, 192000] as const
-  const higher = audioLevels.slice(target + 1)
+  // 数字档先查可改善的中间档，避免慢速增强档挤掉 HQ。要求严格达标时仍优先核验更高档。
+  const intermediate = audioLevels.slice(1, target).toReversed()
+  const higher = lossless ? audioLevels.slice(target + 1) : []
+  // 故障恢复和预加载没有可保留的原轨，最后还可以尝试独立的普通档。
+  const lowest = !upgrade && preferred !== 128000 ? [128000 as const] : []
   const requests = enhanced
     ? [preferred, ...audioLevels.toReversed().filter((level) => level !== preferred)]
-    : upgrading
-      ? [preferred, ...intermediate.filter((level) => level < preferred), ...(lossless ? higher : [])]
-      : lossless ? [preferred, ...higher, ...intermediate] : [preferred]
+    : upgrade && !upgrading
+      ? [preferred, ...higher, ...intermediate]
+      : [preferred, ...intermediate, ...higher, ...lowest]
   let best: { track: Local; request: AudioLevel } | undefined
   let selected: string | undefined
   let budget = signal
@@ -133,11 +134,13 @@ export async function chooseRendition(
       async (item, attempt) => {
         try {
           const label = await probe(item, attempt, initial ? first(item) : request)
+          // 低于或等于当前播放的结果不能接管，也不能让仍在探测的候选提前进入倒计时。
+          if (upgrading && !improvesPlayback(current, label, preferred)) return
           if (label !== undefined) labels.set(item, label)
           return label
         } catch (error) {
           // 明确拒绝或探测出错不能视为缺档。
-          eligible.delete(item)
+          if (!attempt.aborted) eligible.delete(item)
           throw error
         }
       },
@@ -147,7 +150,6 @@ export async function chooseRendition(
     if (!track) continue
     const label = labels.get(track)
     const tier = deliveredLevel(label)
-    if (upgrading && !improvesPlayback(current, label, preferred)) continue
     // 升级与目录搜索、解码预热共用截止时间，已命中更好版本时给接管留出时间。
     if (!best) budget = AbortSignal.any([signal, AbortSignal.timeout(upgrading ? 1500 : 3200)])
     if (!best || compareAudio(label, selected, preferred) > 0) {

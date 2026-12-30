@@ -6,6 +6,7 @@ import {
   allowed,
   checkAudioAccess,
   checkAudioAddress,
+  EmptyMediaLink,
   checkLength,
   validatedUrl,
   NotAvailable,
@@ -122,6 +123,9 @@ async function migu(
     const sameLength = !song.duration || Math.abs(song.duration - duration) <= 3
     if (purpose === 'download') allowed(sameLength)
     checkAudioAddress(purpose, data.url)
+    // 有些空档仍返回完整歌曲信息，不能因此终止同一版权编号的其余版本核验。
+    if (purpose === 'play' && sameId && sameLength && clear(t.vipType) && (data.url == null || data.url === ''))
+      throw new EmptyMediaLink()
     if (sameId && sameLength) confirmRecording?.(duration, r, data, info)
   }
   return validatedUrl(data.url)

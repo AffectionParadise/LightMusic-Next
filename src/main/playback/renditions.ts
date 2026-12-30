@@ -8,6 +8,7 @@ import {
 } from '../../shared/quality'
 import { createRenditionPicker } from './renditionPicker'
 import { createRenditionWarmup, type WarmTrack } from './renditionWarmup'
+import { confirmRendition } from './confirmRendition'
 import { belowPreference, chooseRendition, improvesPlayback } from '../../core/playbackChoice'
 import type { BrowserWindow } from 'electron'
 import type { FoliaScanController } from './foliaScan'
@@ -213,27 +214,24 @@ export function createRenditions({
           }
         } else {
           const eligible = candidates.filter((c) => !failedVersions.has(c.id))
-          while (eligible.length && !signal.aborted) {
-            selection = await chooseRendition(
-              eligible,
-              preferred,
-              signal,
-              probe,
-              upgrade,
-              upgrade ? s.actualQuality : undefined
+          if (upgrade) {
+            const confirmed = await confirmRendition(
+              eligible, preferred, signal, probe, s.actualQuality, async item => {
+                if (cancelled() || !s.playing || !s.prefs.autoUpgrade ||
+                    !belowPreference(s.actualQuality, preferredAudio(s.prefs))) return
+                return warmup.warmTrack(item.track, signal, true, item.request)
+              }
             )
-            if (cancelled() || !s.playing) return ''
-            if (!selection || !upgrade) break
-            if (!s.prefs.autoUpgrade || !belowPreference(s.actualQuality, preferredAudio(s.prefs)))
+            if (cancelled() || !s.playing) {
+              confirmed?.ready.cancel()
               return ''
-            stage = await warmup.warmTrack(selection.track, signal, true, selection.request)
-            if (stage && !stage.take()) stage = undefined
-            if (cancelled() || !s.playing) return ''
-            if (stage) break
-            // 范围探测成功仍可能在当前播放位置降级或失败。保持原轨，逐个尝试其余精确匹配一次。
-            eligible.splice(eligible.indexOf(selection.track), 1)
-            selection = undefined
-          }
+            }
+            if (confirmed && confirmed.ready.take()) {
+              selection = confirmed.choice
+              stage = confirmed.ready
+            }
+          } else selection = await chooseRendition(eligible, preferred, signal, probe, false)
+          if (cancelled() || !s.playing) return ''
           if (!selection) {
             signal.throwIfAborted()
             continue
