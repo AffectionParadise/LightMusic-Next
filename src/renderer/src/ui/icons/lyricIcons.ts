@@ -36,4 +36,5 @@ export { default as subtitleOriginal } from '../../../../../resources/icon/actio
 export { default as traditional } from '../../../../../resources/icon/lyrics/traditional.svg?inline'
 export { default as translate } from '../../../../../resources/icon/lyrics/translate.svg?inline'
 export { default as wallCaptions } from '../../../../../resources/icon/action/wallCaptions.svg?inline'
+export { default as wallHideUpcoming } from '../../../../../resources/icon/action/wallHideUpcoming.svg?inline'
 export { default as wordHighlight } from '../../../../../resources/icon/action/wordHighlight.svg?inline'

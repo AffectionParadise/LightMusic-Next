@@ -1,6 +1,13 @@
 export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
 
+// 同一首歌可以多次入队。当前项失效或不在可浏览的歌曲中时，没有可用于截断的边界。
+export function wallThroughCurrent(entries: WallEntry[], current?: string) {
+  if (!current) return entries
+  const index = entries.findIndex(item => item.key === current)
+  return index < 0 || index === entries.length - 1 ? entries : entries.slice(0, index + 1)
+}
+
 // 行包含末尾间距，拖放到间距表示插在该行之后。
 export function wallDragTarget(y: number, length: number, height: number) {
   if (y < 0 || y >= length * height) return

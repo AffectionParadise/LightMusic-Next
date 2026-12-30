@@ -12,7 +12,7 @@ import {
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { Disc3, ListMusic } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
-import { wallLayout, wallNearestRow } from './wallLayout'
+import { wallLayout, wallNearestRow, wallThroughCurrent } from './wallLayout'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCoverFollow } from './useCoverFlight'
 import { useMotion } from '../../lib/useMotion'
@@ -52,19 +52,20 @@ export function useWallTracks(s: Shared['s'], collection: string, query: string)
   const cutoff = hideNext ? s.current : undefined
   const all = useMemo(() => {
     const list = s.lists.find((x) => x.id === collection)
-    const entries = list ? list.ids.map((id, i) => ({ id, key: String(i) })) :
-      hideNext ? s.queue.slice(0, s.queue.findIndex(item => item.key === cutoff) + 1) : s.queue
+    const entries = list ? list.ids.map((id, i) => ({ id, key: String(i) })) : s.queue
     return entries.filter(({ id }) => s.tracks[id] && !s.tracks[id].video && !s.tracks[id].missing)
-  }, [s.lists, s.queue, s.tracks, collection, hideNext, cutoff])
+  }, [s.lists, s.queue, s.tracks, collection])
   const items = useMemo(() => {
-    if (!query) return all
+    // 先确定电台范围再搜索，关键词即使不匹配当前歌曲也不能改变边界。
+    const visible = wallThroughCurrent(all, cutoff)
+    if (!query) return visible
     const terms = query.split(/\s+/)
-    return all.filter(({ id }) => {
+    return visible.filter(({ id }) => {
       const track = s.tracks[id]
       const text = normalize([track.title, track.artist, track.album, track.filename].join(' '))
       return terms.every((term) => text.includes(term))
     })
-  }, [all, query, s.tracks])
+  }, [all, cutoff, query, s.tracks])
   return { all, items, limited: hideNext }
 }
 

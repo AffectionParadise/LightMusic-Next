@@ -81,7 +81,7 @@ export const playerChoices = {
   wallFinite: true,
   wallCard: false,
   wallSuite: 'grid',
-  wallRadioHide: true,
+  wallRadioHide: false,
   wallLook: 'solid',
   wallWindows: 3,
   wallStack: false,

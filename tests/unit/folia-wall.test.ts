@@ -1,7 +1,19 @@
 import { expect, it } from 'vitest'
 import { wallIndexOf, wallLayout, wallDirectory, wallNearestRow, wallScrollAfterResize,
-  wallCursorAfterEdit, wallDragTarget, wallEdgeSpeed } from '../../src/renderer/src/features/player/wallLayout'
-import { validPlayerChoice } from '../../src/shared/playerChoices'
+  wallCursorAfterEdit, wallDragTarget, wallEdgeSpeed, wallThroughCurrent } from '../../src/renderer/src/features/player/wallLayout'
+import { playerChoices, validPlayerChoice } from '../../src/shared/playerChoices'
+
+it('shows the complete radio queue by default and limits only at a valid occurrence', () => {
+  const queue = ['a', 'b', 'a', 'c'].map((id, i) => ({ id, key: 't' + i }))
+  expect(playerChoices.wallRadioHide).toBe(false)
+  expect(wallThroughCurrent(queue)).toBe(queue)
+  expect(wallThroughCurrent(queue, 't0')).toEqual([queue[0]])
+  expect(wallThroughCurrent(queue, 't2')).toEqual(queue.slice(0, 3))
+  expect(wallThroughCurrent(queue, 't3')).toBe(queue)
+  expect(wallThroughCurrent(queue, 'a')).toBe(queue)
+  expect(wallThroughCurrent(queue, '')).toBe(queue)
+  expect(wallThroughCurrent([], 't0')).toEqual([])
+})
 
 it('keeps the same occurrence across edits and picks its surviving neighbour after removal', () => {
   const queue = ['a','b','c','d','e'].map(key => ({ key, id: 'same' }))

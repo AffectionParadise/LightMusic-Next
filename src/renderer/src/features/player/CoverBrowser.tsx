@@ -216,7 +216,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   // 封面命令记录位置索引，排序后须使其失效，含重复曲目。
   useLayoutEffect(() => {
     context(undefined)
-  }, [s.current, list?.id, query])
+  }, [s.current, list?.id, query, tracks.limited])
   const order = list?.ids ?? s.queue
   const before = useRef(order)
   useLayoutEffect(() => {
@@ -239,6 +239,9 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   const label = list ? titles[list.id] || list.title : queue
   const indexLabel = en ? 'Index' : '索引'
   const cardLabel = en ? 'Show title cards' : '显示歌名卡片'
+  const upcomingLabel = en ? 'Hide upcoming tracks' : '隐藏待播曲目'
+  const count = tracks.limited && !term && tracks.items.length < tracks.all.length
+    ? `${tracks.items.length}/${tracks.all.length}` : tracks.items.length
   const findKeys = ['Control+F', 'Meta+F', p.wallShortcut && p.wallAction === 'search' && p.wallShortcutKey]
     .filter(Boolean).join(' ')
   return (
@@ -286,7 +289,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
           <label className="wall-collection">
             <ListMusic size={16} />
             <span>{label}</span>
-            <small>{tracks.items.length}</small>
+            <small>{count}</small>
             <ChevronDown size={14} />
             <select
               value={list?.id || ''}
@@ -312,6 +315,13 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
               data-tip={cardLabel} onClick={() => send({ type: 'settings', patch: { wallCard: !p.wallCard } })}>
               <Icon name="wallCaptions" size={17} />
               <span>{en ? 'Titles' : '歌名'}</span>
+            </button>}</Reveal>
+          <Reveal mode="inline">{p.wallSuite === 'radio' && !list &&
+            <button type="button" className="btn wall-upcoming" aria-label={upcomingLabel} aria-pressed={tracks.limited}
+              data-tip={tracks.limited ? (en ? 'Show upcoming tracks' : '显示待播曲目') : upcomingLabel}
+              onClick={() => send({ type: 'settings', patch: { wallRadioHide: !tracks.limited } })}>
+              <Icon name="wallHideUpcoming" size={17} />
+              <span>{en ? 'Hide upcoming' : '隐藏待播'}</span>
             </button>}</Reveal>
         </div>
         <WallChoice illustrated en={en} value={p.wallSuite} change={wallSuite => {

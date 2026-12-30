@@ -189,7 +189,7 @@ export const appearanceHelp = {
   wallRemember:['分开记住各列表的封面和索引。重启恢复遵循浏览记忆设置，保存关键词需开启「恢复页内筛选文字」。关闭此项或进入隐私播放会清除封面选歌记忆。','Remember covers and index views per list. Restart follows browsing settings. Enable Restore text filters for keywords. Turning this off or entering private playback clears cover browsing data.'],
   wallCard:['网格中在封面下方显示歌名，关闭后只显示封面。','Show song titles under grid covers. Turn off for artwork alone.'],
   wallSuite:['切换封面网格、布拉维信息缝、海报或电台。','Switch between grid, Bravais, poster and radio views.'],
-  wallRadioHide:['电台只显示队列中截至当前项的歌曲。','Show the queue through the current occurrence.'],
+  wallRadioHide:['仅在电台的播放队列中隐藏当前曲目之后的歌曲。可在封面选歌工具栏随时切换，不改变播放顺序。','Hide tracks after the current one in the Radio queue. Toggle this in the cover toolbar without changing playback order.'],
   wallLook:['留窗会重新排列封面，保留所有曲目。','Leave gaps in the mosaic without losing any tracks.'],
   wallFinite:['关闭后，布拉维队列可循环浏览。搜索和指定歌单始终只展示一轮，不改变播放顺序。','Turn off to scroll the Bravais queue continuously. Search and playlists remain finite. Playback order stays unchanged.'],
   wallWindows:['每组中留空 1 至 6 格显示底景。','Reserve 1–6 slots per block for the backdrop.'],

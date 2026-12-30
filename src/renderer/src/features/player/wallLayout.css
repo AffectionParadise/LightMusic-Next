@@ -42,7 +42,7 @@
 }
 @media (max-width: 640px), (max-height: 550px) {
   .wall-tools { --tool-height: 32px; padding: 4px 10px; gap: 5px 8px; }
-  .wall-tools .wall-choice .control-icon, .wall-captions > span:not(.control-icon) { display: none; }
+  .wall-tools .wall-choice .control-icon, :is(.wall-captions, .wall-upcoming) > span:not(.control-icon) { display: none; }
   .wall-tools .btn { padding-inline: 7px; }
   .wall-scope, .wall-tools .wall-collection, .browse-tools { gap: 5px; }
   .wall-scope .wall-collection { max-width: 34vw; padding-inline: 6px; }
