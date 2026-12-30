@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { strToU8, zipSync } from 'fflate'
 
 // 只在验收中缩采样最终画布。纯色去除纹理位移的干扰，多频测试信号每两秒重复一次。
 async function contrast(w) {
@@ -34,12 +37,29 @@ async function contrast(w) {
   })
 }
 
-export async function testAmbientContrast({ w, send }) {
+// 导入器允许八位色值。通过真实主题包检查半透明强调色和画布的透明渐变端点。
+async function importAccent(app, w, send, dir) {
+  const file = join(dir, 'alpha.lmt')
+  const manifest = {
+    version: 2, nameKey: '半透明边光', mode: 'DARK', image: '', background: '#183045',
+    colors: { textPrimary: '#ffffff', accent: '#B7DCFF80' }
+  }
+  await writeFile(file, zipSync({ 'theme.json': strToU8(JSON.stringify(manifest)) }))
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, file)
+  await send({ type: 'importTheme' })
+  const state = await w.evaluate(() => window.light.initial())
+  assert.equal(state.themes.find(t => t.id === state.prefs.theme)?.colors.accent, manifest.colors.accent)
+}
+
+export async function testAmbientContrast({ app, w, send, dir }) {
   await send({ type: 'settings', patch: {
     followOS: false, reduce: false, reduceBackground: false, stillHome: false, powerSave: false, spectrum: false
   } })
-  for (const theme of ['default', 'day']) {
-    await send({ type: 'settings', patch: { theme } })
+  for (const theme of ['default', 'day', 'alpha']) {
+    if (theme === 'alpha') await importAccent(app, w, send, dir)
+    else await send({ type: 'settings', patch: { theme } })
     await send({ type: 'picture', key: 'home', value: {
       source: 'solid', texture: 'solid', motion: 'audio', linkStyle: 'blend', strength: 65, linkAmount: 55,
       linkResponse: 'balanced', fps: 24, blur: 0, shade: 48, grain: 0, vignette: 0, zoom: 100,
@@ -49,7 +69,9 @@ export async function testAmbientContrast({ w, send }) {
     await w.waitForTimeout(1800)
     const [bass, treble, center] = await contrast(w)
     console.log(JSON.stringify({ theme, bass, treble, center }))
-    assert.ok(bass.range >= 6 && treble.range >= 1.2, '默认强度下左右边缘都应随输入变化')
+    if (theme === 'alpha')
+      assert.ok(bass.range >= 3 && bass.range < 9 && treble.range >= 0.6, '半透明主题应保留边光和原有透明度')
+    else assert.ok(bass.range >= 6 && treble.range >= 1.2, '默认强度下左右边缘都应随输入变化')
     assert.ok(center.range < 1.5 && center.jump < 1, '中央阅读区不能跟随边光闪烁')
     assert.ok(bass.jump < 6 && treble.jump < 5, '不能用整帧跳变制造对比')
   }

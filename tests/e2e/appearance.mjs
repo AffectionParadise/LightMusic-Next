@@ -832,7 +832,7 @@ try {
     await testForms({ app, w, send, read, snap, click, scale })
   } else if (contrastTest) {
     const { testAmbientContrast } = await import('./ambient-contrast.mjs')
-    await testAmbientContrast({ w, send })
+    await testAmbientContrast({ app, w, send, dir })
   } else if (ambientTest) {
     const { testAmbientLink } = await import('./ambient-link.mjs')
     await testAmbientLink({ app, w, send, read, snap, click, hash })

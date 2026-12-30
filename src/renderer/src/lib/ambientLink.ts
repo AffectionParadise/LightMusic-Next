@@ -101,7 +101,8 @@ export function ambientLights(g: CanvasRenderingContext2D, accent: string, width
     const glow = g.createRadialGradient(width * x, height * y, 0, width * x, height * y, radius)
     glow.addColorStop(0, accent)
     glow.addColorStop(0.18, accent)
-    glow.addColorStop(1, accent + '00')
+    // 导入的主题可能带透明度，仅替换渐变终点的透明度，保留起点和中段原色。
+    glow.addColorStop(1, accent.slice(0, 7) + '00')
     return glow
   }
   const low = edge(0.11, 0.85)
