@@ -33,6 +33,13 @@ try {
   const win = await app.browserWindow(page)
   const send = command => page.evaluate(c => window.light.send(c), command)
   const read = () => page.evaluate(() => window.light.initial())
+  // 每次先取到完整快照再判断，不能把尚未完成的异步读取当作条件已满足。
+  const waitState = async (matches, deadline = Date.now() + 30000) => {
+    while (!matches(await read())) {
+      if (Date.now() >= deadline) throw Error('未等到播放器状态 ' + matches)
+      await page.waitForTimeout(20)
+    }
+  }
   const stage = page.locator(frame)
   const select = async id => {
     await send({ type: 'settings', patch: { style: id } })
@@ -45,37 +52,55 @@ try {
   await page.waitForSelector('main')
   await win.evaluate(b => b.setContentSize(928, 590))
   await send({ type: 'play', ids: ['a'], index: 0 })
-  await page.waitForFunction(async () => {
-    const s = await window.light.initial()
-    return s.playing && s.lines.length >= 3
-  })
+  await waitState(s => s.playing && s.lines.length >= 3)
   await send({ type: 'toggle' })
-  await page.waitForFunction(async () => !(await window.light.initial()).playing)
+  await waitState(s => !s.playing)
   await send({ type: 'seek', time: 4, session: (await read()).session })
   await page.getByRole('button', { name: '打开播放页', exact: true }).first().click()
   await page.waitForSelector('.lyric-scroll', { state: 'attached' })
 
   const green = '#17d546'
   const pink = '#ce1768'
+  // 独立窗口可能晚一帧提交合成结果。在取样区外放置色标，只按色标判断截图时序。
+  await page.evaluate(() => {
+    const marker = document.createElement('div')
+    marker.id = 'scene-frame-marker'
+    marker.style.cssText = 'position:fixed;left:10px;top:10px;width:32px;height:32px;z-index:2147483647;pointer-events:none'
+    document.querySelector('main').append(marker)
+  })
+  let staleFrames = 0
   // 检查窗口合成后的画面，不能只取背景画布或沙箱内的像素。避开标题栏、播放条和四周。
   const sample = async (color, key = 'visual') => {
     await send({ type: 'picture', key, value: solid(color) })
-    await page.waitForFunction(async ({ key, color }) => {
-      const s = await window.light.initial()
-      return s.scenes[key]?.color === color && !!document.querySelector(
+    const deadline = Date.now() + 3000
+    await waitState(s => s.scenes[key]?.color === color, deadline)
+    await page.waitForFunction(color => {
+      // 设置已写回时上一张底图也可能仍是可见态。等画布接收了本次颜色再截窗口。
+      const canvas = document.querySelector(
         'main > canvas.ambient[data-scene=visual][data-background-phase=visible]:not([data-background-pending])')
-    }, { key, color }, { timeout: 3000 })
+      if (JSON.parse(canvas?.dataset.art || '[]')[0] !== color) return false
+      document.getElementById('scene-frame-marker').style.backgroundColor = color
+      return true
+    }, color, { timeout: Math.max(1, deadline - Date.now()) })
     await page.waitForTimeout(260)
-    return win.evaluate(async b => {
-      const image = await b.webContents.capturePage()
-      const data = image.resize({ width: 96, height: 60 }).toBitmap()
-      const values = []
-      for (let y = 11; y < 46; y++) for (let x = 6; x < 90; x++) {
-        const k = (y * 96 + x) * 4
-        values.push(data[k + 1] - (data[k] + data[k + 2]) / 2)
-      }
-      return values
-    })
+    do {
+      const pixels = await win.evaluate(async (b, isGreen) => {
+        const image = await b.webContents.capturePage()
+        const data = image.resize({ width: 96, height: 60 }).toBitmap()
+        const marker = (2 * 96 + 2) * 4
+        if ((data[marker + 1] - data[marker + 2]) * (isGreen ? 1 : -1) < 100) return null
+        const values = []
+        for (let y = 11; y < 46; y++) for (let x = 6; x < 90; x++) {
+          const k = (y * 96 + x) * 4
+          values.push(data[k + 1] - (data[k] + data[k + 2]) / 2)
+        }
+        return values
+      }, color === green)
+      if (pixels) return pixels
+      staleFrames++
+      await page.waitForTimeout(16)
+    } while (Date.now() < deadline)
+    throw Error('未收到本次换色后的合成帧 ' + key + ' ' + color)
   }
   const measure = async (key) => {
     const a = await sample(green, key)
@@ -119,7 +144,7 @@ try {
   })
   await send({ type: 'settings', patch: { languageSystem: false, language: 'zh' } })
   await page.getByRole('button', { name: '继承主界面', exact: true }).click()
-  await page.waitForFunction(async () => !(await window.light.initial()).scenes.visual)
+  await waitState(s => !s.scenes.visual)
   await page.keyboard.press('Escape')
   await selector.waitFor({ state: 'detached' })
   await page.locator('.folia-tools').waitFor()
@@ -141,30 +166,92 @@ try {
   await configure('nebbia', { tuning: { behind: 'backdrop' } })
   await page.waitForTimeout(800)
   assert.ok(await measure() > 100, '雾笺共用背景未生效')
-  await configure('nebbia', { tuning: { behind: 'night' } })
-  await page.waitForTimeout(800)
-  assert.ok(Math.abs(await measure()) < 30, '雾笺街景被底图染色')
+  for (const behind of ['snowNight', 'aquarium', 'night']) {
+    await configure('nebbia', { tuning: { behind } })
+    await page.waitForTimeout(800)
+    assert.ok(Math.abs(await measure()) < 30, '雾笺场景被底图染色 ' + behind)
+  }
   assert.equal((await read()).scenes.player.color, '#445566')
 
   const modes = process.argv.length > 2 ? process.argv.slice(2)
     : catalog.styles.map(s => s.id).filter(id => id !== 'normal')
-  // 独立场景与共用底图不能使用同一条判据。切换对照色的理论差值约为 299。
-  const independent = new Set(['miro', 'nebbia', 'machi', 'mod:lizi-559-highway:stage', 'mod:lizi-563-arcade:stage'])
-  const shared = new Set(['still', 'classic', 'partita', 'fume', 'sonnet', 'tempera', 'lumiere', 'mod:lizi-001-particles:stage'])
+  // 同为带背景的舞台，原版有的取消底图，有的仍会把画纸铺满窗口。两种情况都要核对合成后的画面。
+  const opaque = new Set([
+    'miro', 'nebbia', 'tune', 'machi', 'metaphor', 'mod:lizi-559-highway:stage', 'mod:lizi-563-arcade:stage',
+    'mod:wave-light:wave-light', 'mod:lizi-imessage-504:delivered', 'mod:visualizer-kinetic:kinetic',
+    'mod:letterpress:letterpress', 'mod:sweet-lyrics:sweet-lyrics', 'mod:visualizer-motionlab:console', 'mod:room:room'
+  ])
+  const shared = new Set([
+    'still', 'classic', 'partita', 'fume', 'sonnet', 'tempera', 'lumiere', 'mod:lizi-001-particles:stage',
+    'mod:lizi-582-tunnel:stage', 'mod:lizi-604-noir:stage', 'mod:lizi-564-darkroom:stage'
+  ])
+  // 以同一帧两种底色在原版背景层的差值为参照，滤色和纸张覆盖不应强求整幅透底。
+  const layers = new Map([
+    ['mod:lizi-514-heavy-type:stage', ['multiply', 150]],
+    ['mod:lizi-665-color-gazette:stage', ['screen', 4]],
+    ['mod:lizi-668-polarity-kinetics:stage', ['normal', 150]],
+    ['mod:lizi-672-bobo-pop:stage', ['normal', 150]],
+    ['mod:lizi-680-fl-track-deck:stage', ['normal', 0]],
+    ['mod:lizi-696-washi-poetry:stage', ['normal', 150]],
+    ['mod:lizi-700-zero-gravity:stage', ['screen', 15]],
+    ['mod:lizi-715-handwriting:stage', ['normal', 0]],
+    ['mod:lizi-716-walking-line:stage', ['normal', 65]]
+  ])
+  const optional = new Set([
+    'mod:pixel-journey:pixel-journey', 'mod:signal-channel:signal-channel', 'mod:zhaixing:zhaixing',
+    'mod:moonfall:moonfall', 'mod:candy-flight:candy-flight', 'mod:huayu:huayu',
+    'mod:huanjing:huanjing', 'mod:sandglint:sandglint', 'mod:go-code-lyrics:editor'
+  ])
   const failures = []
   for (const id of modes) {
-    await select(id)
+    const host = await select(id)
     // 等待退场结束和嵌套文档首帧，防止把空白画面误认为已支持透明。
     await page.waitForTimeout(950)
     const mid = await measure()
     const blend = await stage.evaluate(el => getComputedStyle(el).mixBlendMode)
-    const host = await (await stage.elementHandle()).contentFrame()
     const inner = await host.evaluate(id =>
       document.querySelector('[data-visualizer-style="' + CSS.escape(id) + '"] iframe')?.style.mixBlendMode, id)
     console.log(JSON.stringify({ id, mid, blend, inner }))
-    if (blend !== (inner || 'normal') || (independent.has(id) && Math.abs(mid) > 30) ||
-        (shared.has(id) && mid < 60)) failures.push({ id, mid, blend, inner })
+    if (blend !== (inner || 'normal') || (opaque.has(id) && Math.abs(mid) > 30) ||
+        (shared.has(id) && mid < 60) || (id === 'hanabi' && (mid < 10 || mid > 100)) ||
+        (id === 'mod:lizi-629-motionpath:stage' && (blend !== 'screen' || mid < 1)))
+      failures.push({ id, mid, blend, inner })
+
+    const change = async (params, expected, low, high) => {
+      await configure(id, { params })
+      await page.waitForTimeout(650)
+      const value = await measure()
+      const actual = await stage.evaluate(el => getComputedStyle(el).mixBlendMode)
+      const record = { id, params, value, actual }
+      console.log(JSON.stringify(record))
+      if (actual !== expected || value < low || value > high) failures.push(record)
+    }
+    if (id === 'hanabi') {
+      for (const tuning of [{ sky: 0 }, { sky: 1 }, { sky: 1, textOnly: true }]) {
+        await configure(id, { tuning })
+        await page.waitForTimeout(650)
+        const value = await measure()
+        console.log(JSON.stringify({ id, tuning, value }))
+        if (tuning.sky && !tuning.textOnly ? Math.abs(value) > 20 : value < 140)
+          failures.push({ id, tuning, value })
+      }
+    } else if (layers.has(id)) {
+      const [expected, minimum] = layers.get(id)
+      if (blend !== expected || (minimum ? mid < minimum : Math.abs(mid) > 30))
+        failures.push({ id, mid, expected, minimum })
+      await change({ transparentBg: false }, 'normal', -30, 30)
+      await change({ transparentBg: true }, expected, minimum || -30, minimum ? 330 : 30)
+    } else if (optional.has(id)) {
+      if (Math.abs(mid) > 35) failures.push({ id, mid })
+      const key = id === 'mod:go-code-lyrics:editor' ? 'transparentBg' : 'transparentBackground'
+      await change({ [key]: true }, 'normal', 60, 330)
+      await change({ [key]: false }, 'normal', -35, 35)
+    } else if (id === 'mod:wenflash:wenflash') {
+      await change({ backdropMode: 'clear' }, 'normal', 100, 330)
+      await change({ backdropMode: 'semi' }, 'normal', 0, 170)
+    }
   }
+  console.log('因色标不符排除的旧合成帧', staleFrames)
   assert.deepEqual(failures, [])
   // 透明开关只更新当前内层的合成，切走后不得留在另一个舞台上。
   const paperMode = 'mod:lizi-514-heavy-type:stage'

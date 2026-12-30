@@ -332,10 +332,13 @@ function Stage({ port }) {
         activeMod = modules.has(mode) ? mode : undefined
         scenes.update(activeMod, !!props.sceneHost, !!props.cinema?.enabled, language === 'en')
         props.frameLimit = Number(frameLimit) || 0
-        modHost.update(activeMod ? props : undefined, analysis, { key, events })
         const entry = mode.startsWith('mod:') ? undefined : getVisualizerRegistryEntry(mode)
-        if (hostBackground && ownsStageBackground(entry, props.visualizerTunings))
+        // 播放器已在外层绘制底图。内层不重复绘制，但要让模组区分正常播放和透明导出。
+        if (hostBackground && activeMod && !exporting)
+          props.background = { ...props.background, lightMusicHost: true }
+        else if (hostBackground && ownsStageBackground(entry, props.visualizerTunings))
           props.background = { ...props.background, transparent: false }
+        modHost.update(activeMod ? props : undefined, analysis, { key, events })
         if (!entry?.followsSongHandoff || !props.animateStyleSwitch || still || props.paused || wallpaper)
           props.mixSession = undefined
         overlap.configure(props.mixSession)

@@ -96,14 +96,8 @@ export default function visualizerPlugin() {
                 return adaptLiziStage(path.slice(liziPath.length).split('/')[0], code, replaceRendererSource);
             if (path.startsWith(liziPath) && path.endsWith('/client.mjs')) {
                 // 新版 LIZI 各包的桥接文件完全相同，只打包一个副本。
-                if (code.includes('import { registerLiziStage }')) {
-                    // 黑墨和留白布局依赖场景自带的纸张底色，仍允许用户切换透明效果。
-                    if (/\/lizi-(514|668|672|696|716)-/.test(path))
-                        code = replaceRendererSource(code.replaceAll('\r\n', '\n'),
-                            '"key": "transparentBg",\n    "type": "boolean",\n    "defaultValue": true',
-                            '"key": "transparentBg",\n    "type": "boolean",\n    "defaultValue": false');
+                if (code.includes('import { registerLiziStage }'))
                     return replaceRendererSource(code, "from './bridge.mjs'", "from '../shared/bridge.mjs'");
-                }
                 // 等内嵌文档装好消息监听器再送首批歌词，避免加载较慢时丢掉 init。
                 let client = replaceRendererSource(code.replaceAll('\r\n', '\n'), `    frame.srcdoc = html;
     root.appendChild(frame);
@@ -221,6 +215,11 @@ export default function visualizerPlugin() {
             return;
         }
         if (lastPaused) {`);
+            }
+            if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
+                // 只调整传给 getSurface 的透明状态，是否使用底图仍由原版的 hostLayers 决定。
+                return replaceRendererSource(code, 'const transparent = Boolean(props.background?.transparent);',
+                    'const transparent = Boolean(props.background?.transparent && !props.background?.lightMusicHost);');
             }
             if (path.endsWith('/mods/visualizer52hz/beatDetector.mjs')) {
                 // 按实际频谱分辨率采样低频，为 52Hz 提供节拍数据
