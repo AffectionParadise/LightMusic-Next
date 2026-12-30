@@ -302,11 +302,14 @@ try {
   // 用离线响应验证真实建议下拉框。
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('discover')
-    ipcMain.handle('discover', (_, kind) => ({
-      items: [],
-      songs: [],
-      notes: kind === 'suggest' ? Array.from({ length: 7 }, (_, i) => '晨光 ' + i) : []
-    }))
+    ipcMain.handle('discover', async (_, kind, query) => {
+      if (query === '旧词') await new Promise(resolve => setTimeout(resolve, 700))
+      return {
+        items: [],
+        songs: [],
+        notes: kind === 'suggest' ? Array.from({ length: 7 }, (_, i) => query + ' ' + i) : []
+      }
+    })
   })
   await picker.selectOption('NC')
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { suggest: true } }))
@@ -331,6 +334,18 @@ try {
   assert.ok(await input.evaluate((el) => el === document.activeElement))
   await key('Escape')
   await tips.waitFor({ state: 'detached' })
+  await input.fill('旧词')
+  await w.waitForTimeout(380)
+  await input.fill('新词')
+  await tip.first().filter({ hasText: '新词' }).waitFor()
+  await key('ArrowUp')
+  await w.waitForTimeout(460)
+  assert.deepEqual(await painted(), [6])
+  assert.match(await tip.last().innerText(), /新词/)
+  await input.fill('')
+  await tips.waitFor({ state: 'detached' })
+  assert.equal(await input.getAttribute('aria-activedescendant'), null)
+  assert.ok(await input.evaluate(el => document.activeElement === el))
   console.log('PASS suggestion dropdown highlights and input focus', scale)
 
   await w.emulateMedia({ reducedMotion: 'reduce' })

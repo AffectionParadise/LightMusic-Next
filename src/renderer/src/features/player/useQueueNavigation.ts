@@ -98,7 +98,8 @@ export function useQueueNavigation(
   const go = (step: number) => {
     window.clearTimeout(pendingMatch.current)
     if (!matches.length) return
-    reveal(matches[hit < 0 ? 0 : (hit + matches.length + step) % matches.length])
+    const start = hit < 0 ? (step < 0 ? 0 : -1) : hit
+    reveal(matches[(start + matches.length + step) % matches.length])
   }
   const selectVisible = (next: string[]) => select(replaceVisibleSelection(results, chosen, next))
   const selectAll = () => selectVisible(keys)
@@ -194,8 +195,9 @@ export function useQueueNavigation(
       if (initial) return
     }
     if (!needle || !matches.length) return
-    // 合并连续输入，不延迟明确的上一项或下一项操作，不移动焦点。
+    // 立即同步计数和命中键，只合并滚动。否则快速回车会从上一次搜索的游标继续。
     const first = matches[0]
+    setCursor(first)
     pendingMatch.current = window.setTimeout(() => revealMatch.current(first, false), 85)
     return () => window.clearTimeout(pendingMatch.current)
   }, [needle, tab, filter, matches[0]])

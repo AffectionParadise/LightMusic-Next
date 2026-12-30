@@ -170,7 +170,10 @@ export function FoliaSync(props: Props) {
           )}
           {gap && (!compact || inspect) && (
             <div className="sync-detail">
-              <div className="sync-step" ref={stepRef} tabIndex={-1}>
+              <div className="sync-step" ref={stepRef} tabIndex={-1}
+                onMouseDown={event => {
+                  if (document.activeElement === searchRef.current) event.preventDefault()
+                }}>
                 {compact && (
                   <Btn title={cn('返回未同步列表', 'Back to untimed lines')} click={() => setPicked(false)}>
                     <Icon name="back" />

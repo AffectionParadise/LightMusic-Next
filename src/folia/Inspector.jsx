@@ -26,7 +26,8 @@ import { useInspectorHelp } from './InspectorHelp'
 import { notifyAsset } from './creativeAssets'
 import { scaleTarget } from './scaleTarget'
 import { handwritingModes } from '../shared/foliaPresentation'
-import { RegularControls, regularMatches } from './RegularControls'
+import { RegularControls } from './RegularControls'
+import { parameterSearch } from './parameterSearch'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -122,43 +123,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         section: state.byScope['section:' + mode] || {}
       })
     })
-    let searchVersion = 0
-    const search = (text, step) => {
-      const version = ++searchVersion
-      // 匹配开关刚展开的条件控件，保留面板和正在输入的数值。
-      const root = viewport.current
-      const previous = root.querySelector('[data-found]')
-      previous?.removeAttribute('data-found')
-      const needle = text.trim().toLowerCase()
-      const rows = !needle ? [] : mode === 'normal' ? regularMatches(root, needle)
-        : [...root.querySelectorAll('.st-row, .lm-tune-words')]
-        .filter(row => {
-          if (!row.clientHeight || row.closest('[inert]')) return false
-          const title = row.querySelector('span[id$="_label"], .truncate, span, .lm-words-label > label')
-          return (title?.textContent || row.innerText.split('\n')[0]).toLowerCase().includes(needle)
-        })
-      if (needle && !rows.length && revealConsole.current) {
-        revealConsole.current(() => { if (version === searchVersion) search(text, step) })
-        return
-      }
-      const from = rows.indexOf(previous)
-      const index = !rows.length ? -1 : !step || from < 0 ? 0 : (from + step + rows.length) % rows.length
-      if (index >= 0) {
-        const target = rows[index]
-        target.dataset.found = ''
-        const reveal = () => {
-          // 逐字输入时上一次展开可能刚结束，只有当前命中项可以继续定位。
-          if (target.isConnected && target.hasAttribute('data-found'))
-            target.scrollIntoView({ block: 'center', behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
-        }
-        const fold = mode === 'normal' ? target.closest('[data-settings-fold]') : null
-        if (fold?.querySelector(':scope > button[aria-expanded="false"]')) openFoldedGroup(fold, reveal)
-        else reveal()
-      }
-      port.postMessage({ matchIndex: index + 1, matchCount: rows.length })
-    }
+    const search = parameterSearch(viewport.current, mode, port, revealConsole, reduce || stillOverlays)
     const reset = async ({ data, ports }) => {
       if (data?.returnToTop) {
+        search.stop()
         // 回到顶部后工具栏按钮会禁用，先把焦点交回参数列表，保留外层的滚动位置。
         viewport.current.focus({ preventScroll: true, focusVisible: !data.pointer })
         // 跨文档聚焦在部分 Chromium 版本会继承上次按键状态。与主窗口共用指针焦点样式。
@@ -167,7 +135,11 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         return
       }
       if (typeof data?.findParameter === 'string') {
-        search(data.findParameter, data.step)
+        search.find(data)
+        return
+      }
+      if (Number.isSafeInteger(data?.alignSearch)) {
+        search.align(data.alignSearch)
         return
       }
       if (mode === 'normal' && typeof data?.focusSetting === 'string') {
@@ -200,7 +172,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
       numericDraft.current?.(true)
       // 普通参数只更换本地草稿。同步完成，保证紧随其后的保存读到默认值。
       if (mode !== 'normal') await pendingBlur.current
-      viewport.current.querySelector('[data-found]')?.removeAttribute('data-found')
+      search.clear()
       holdDisclosurePosition(viewport.current)
       resetting = true
       try {
@@ -236,6 +208,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     port.addEventListener('message', reset)
     port.postMessage({ ready: true })
     return () => {
+      search.clear()
       off()
       port.removeEventListener('message', reset)
       window.removeEventListener('keydown', escape)

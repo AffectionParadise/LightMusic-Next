@@ -94,6 +94,7 @@ export function useQueueResults({ s, en, query, filter, chosen, tab, review, cur
     })
   }, [all, byKey, base, parsed, needle, matchText])
   const hits = useMemo(() => new Set(matches), [matches])
+  const titleTerms = useMemo(() => /^#\d+$/.test(parsed.query) ? [] : parsed.query.normalize('NFKC').split(/\s+/), [parsed.query])
   const keys = filter && needle ? matches : base
   const groupAt = useMemo(() => {
     const headings = new Map<number, string>()
@@ -180,7 +181,7 @@ export function useQueueResults({ s, en, query, filter, chosen, tab, review, cur
   const other = picked.size - selected.length
   return {
     all, byKey, stats, dup, hasPlays, pins, tails, bad, liked, upcoming,
-    base, needle, matches, hits, keys, groupAt, picked, allPicked, selected,
+    base, needle, matches, hits, titleTerms, keys, groupAt, picked, allPicked, selected,
     selectedIds, index, hit, isSearching, randomOpen, stop, loop, heard,
     strategy, next, nextKey, time, other
   }

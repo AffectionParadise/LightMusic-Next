@@ -1,4 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
+import { highlightMatches } from '../../ui/searchHighlight'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { type LyricGap } from '../../../../core/lyricSync'
 import { Icon } from '../../ui/Controls'
@@ -17,17 +18,7 @@ export function category(gap: LyricGap, en: boolean) {
 }
 
 export function highlight(text: string, query: string) {
-  if (!query) return text
-  const at = text.toLowerCase().indexOf(query)
-  return at < 0 ? (
-    text
-  ) : (
-    <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + query.length)}</mark>
-      {text.slice(at + query.length)}
-    </>
-  )
+  return highlightMatches(text, [query])
 }
 
 const rowHeight = 62

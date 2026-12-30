@@ -1,4 +1,5 @@
 import { QueueSurface } from './QueueSurface'
+import { highlightMatches } from '../../ui/searchHighlight'
 import { ListViewport } from '../../ui/ListViewport'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { iconHint } from '../../ui/Tooltip'
@@ -37,22 +38,6 @@ type BoardProps = Props & QueueNavigationOptions & {
   comments?: (t: Track) => void
 }
 
-function highlight(text: string, value: string) {
-  const part = value
-    .trim()
-    .split(/\s+/)
-    .find((w) => w && !/^[@#]/.test(w) && text.toLocaleLowerCase().includes(w.toLocaleLowerCase()))
-  if (!part) return text
-  const i = text.toLocaleLowerCase().indexOf(part.toLocaleLowerCase())
-  return (
-    <>
-      {text.slice(0, i)}
-      <mark>{text.slice(i, i + part.length)}</mark>
-      {text.slice(i + part.length)}
-    </>
-  )
-}
-
 export function QueueBoard(props: BoardProps) {
   const { s, en, send, open, expand, comments, details } = props
   const full = !expand
@@ -71,7 +56,7 @@ export function QueueBoard(props: BoardProps) {
     edit, run, pick, invert, clear, locateCurrent, go, focusSearch, handoff, keyDown, reorder
   } = useQueueNavigation(props, size, video)
   const {
-    all, byKey, hasPlays, pins, tails, bad, liked, base, matches, hits, keys, groupAt, picked,
+    all, byKey, hasPlays, pins, tails, bad, liked, base, matches, hits, titleTerms, keys, groupAt, picked,
     allPicked, selected, index, hit, isSearching, randomOpen, stop, loop, heard, strategy,
     next, nextKey, time, other
   } = results
@@ -374,7 +359,7 @@ export function QueueBoard(props: BoardProps) {
                       play={() => send({ type: 'select', id: key })}
                       more={(button) => rowMenu(key, button)}
                       closeMore={menu?.key === key && !menu.batch && menu.anchor instanceof HTMLElement ? () => popup(undefined) : undefined}
-                      queueTitle={hits.has(key) ? highlight(track.title, query) : undefined}
+                      queueTitle={hits.has(key) ? highlightMatches(track.title, titleTerms, true) : undefined}
                       queueStatus={
                         status && (
                           <small className={'qb-label' + (bad.has(key) ? ' qb-error' : '')}>{status}</small>

@@ -94,6 +94,31 @@ export function EffectStudio(props: Props) {
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
+  const searchId = useRef(0)
+  const revealParameters = () => workspace.current?.querySelector('.fx-parameters')
+    ?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  function search(text: string, step?: number) {
+    // 窄窗的预览和参数共用外层滚动区。确认输入或点击完成后再对齐，避免按下时移走按钮。
+    if (text.trim()) revealParameters()
+    channel.current?.postMessage({ findParameter: text, step, searchId: ++searchId.current })
+  }
+  useLayoutEffect(() => {
+    const frame = workspace.current?.querySelector('.fx-parameters iframe')
+    if (!ready || !frame) return
+    let previous = frame.getBoundingClientRect()
+    const resize = new ResizeObserver(() => {
+      const size = frame.getBoundingClientRect()
+      const changed = previous.width !== size.width || previous.height !== size.height
+      previous = size
+      // 输入焦点已交给参数控件时，不能因换行或展开而把用户带回上次查找的位置。
+      const field = workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
+      if (!changed || !field?.value.trim() || field !== document.activeElement) return
+      revealParameters()
+      channel.current?.postMessage({ alignSearch: searchId.current })
+    })
+    resize.observe(frame)
+    return () => resize.disconnect()
+  }, [ready])
   const track = mode === 'mod:visualizer-kinetic:kinetic' ? active(s)?.id : undefined
   useEffect(() => {
     if (ready && mode === 'mod:visualizer-kinetic:kinetic') {
@@ -174,7 +199,7 @@ export function EffectStudio(props: Props) {
       if (data?.ready) setReady(true)
       if (data?.focusFinder) finder()?.select()
       if (typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
-      if (Number.isSafeInteger(data?.matchIndex) && Number.isSafeInteger(data?.matchCount))
+      if (data?.searchId === searchId.current && Number.isSafeInteger(data.matchIndex) && Number.isSafeInteger(data.matchCount))
         locate({ index: data.matchIndex, count: data.matchCount })
       if (data?.failed) fail(true)
       if (data?.close) backRef.current()
@@ -302,6 +327,7 @@ export function EffectStudio(props: Props) {
           onClick={() => {
             setSaveState('idle')
             find('')
+            searchId.current++
             locate({ index: 0, count: 0 })
             timing.change(0)
             const resetProfile = mode === 'normal' ? { tuning: regularSettings(defaults) } : mode === 'tune'
@@ -347,17 +373,20 @@ export function EffectStudio(props: Props) {
                 clearLabel={cn('清除参数搜索', 'Clear control search')} value={query}
                 change={text => {
                   find(text)
-                  channel.current?.postMessage({ findParameter: text })
+                  search(text)
                 }}
                 onKeyDown={event => {
                   if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return
                   event.preventDefault()
-                  channel.current?.postMessage({ findParameter: query, step: event.shiftKey ? -1 : 1 })
+                  search(query, event.shiftKey ? -1 : 1)
                 }} />
               <button type="button" disabled={!ready || error || (!!query.trim() && !hit.count)} aria-live="polite"
                 aria-label={query.trim() ? cn('下一处匹配', 'Next match') + ' ' + hit.index + '/' + hit.count : cn('查找参数', 'Find a control')}
                 data-tip={cn('回车定位下一项，Shift + 回车定位上一项', 'Enter for next, Shift + Enter for previous')}
-                onClick={() => query.trim() ? channel.current?.postMessage({ findParameter: query, step: 1 }) : finder()?.focus()}>
+                onMouseDown={event => {
+                  if (document.activeElement === workspace.current?.querySelector('.fx-finder input')) event.preventDefault()
+                }}
+                onClick={() => query.trim() ? search(query, 1) : finder()?.focus()}>
                 {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
               </button>
             </SongTiming>

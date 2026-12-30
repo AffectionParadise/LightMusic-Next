@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest'
+import { matchRanges } from '../../src/renderer/src/ui/searchHighlight'
+
+function marked(text: string, terms: string[], compatibility = false) {
+  return matchRanges(text, terms, compatibility).map(({ start, end }) => text.slice(start, end))
+}
+
+test('同一行重复命中、多词重叠和标点保留原始文本', () => {
+  expect(marked('沙丘 / 沙丘 · live', ['沙', '沙丘', '丘', 'Live'])).toEqual(['沙丘', '沙丘', 'live'])
+  expect(marked('a+b [x] (c)', ['+', '[x]', '(c)'])).toEqual(['+', '[x]', '(c)'])
+  expect(marked('abc', ['abc', 'bc', 'ab', 'abc'])).toEqual(['abc'])
+  expect(marked('无结果', ['', '另外'])).toEqual([])
+  expect(marked('', ['关键词'])).toEqual([])
+})
+
+test('歌词按原句匹配，队列按规范化关键字匹配，不能切断组合字形', () => {
+  expect(marked('ａｂ / AB', ['ab'])).toEqual(['AB'])
+  expect(marked('ａｂ / AB', ['ab'], true)).toEqual(['ａｂ', 'AB'])
+  expect(marked('ﬀ e\u0301 ﬃ 末尾', ['ff', 'é', 'fi', '末尾'], true)).toEqual(['ﬀ', 'e\u0301', 'ﬃ', '末尾'])
+  expect(marked('İ / e\u0301 / 👩‍💻', ['i', 'e', '💻'])).toEqual(['İ', 'e\u0301', '👩‍💻'])
+})

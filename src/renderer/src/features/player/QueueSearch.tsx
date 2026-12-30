@@ -35,7 +35,10 @@ export function QueueSearch({ en, search, query, input, go, searching, count, hi
           }
         }}
       />
-      <div className="qb-find-actions" data-active={searching} inert={!searching}>
+      <div className="qb-find-actions" data-active={searching} inert={!searching}
+        onMouseDown={event => {
+          if (document.activeElement === event.currentTarget.parentElement?.querySelector('input')) event.preventDefault()
+        }}>
         {searching && count === 0 && tab !== 'all' ? (
           <button className="qb-note" {...iconHint(cn('在全部队列中查找', 'Find in all tracks'))}
             onClick={showAll}>

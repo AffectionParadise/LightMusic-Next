@@ -115,7 +115,7 @@
 /* 卡片会裁切首尾行。命中框与卡片共用圆角，折叠组和条件行也不依赖子项顺序。 */
 .lm-inspector :is(.st-card, [data-found]),
 .lm-tune-words {
-  border-radius: 17px;
+  border-radius: var(--card-radius, 17px);
 }
 .lm-inspector .st-row {
   padding: 12px 15px;

@@ -76,7 +76,9 @@ export function SettingsPanel({
     // 无内边距的设置行单独绘制底色，保留原有分隔线、焦点环和控件位置。
     const highlightRow = row.matches('.explained-setting, .shortcut-entry, .shortcut-editor, .folia-presentation')
     row.dataset.settingHit = highlightRow ? 'row' : 'control'
-    const animation = row.animate([{ backgroundColor: 'var(--selected)', offset: 0 }], {
+    // 减少动态效果时保留同样时长的静态提示，让键盘和鼠标定位都有可见落点。
+    const color = { backgroundColor: 'var(--selected)' }
+    const animation = row.animate(reduce ? [color, color] : [{ ...color, offset: 0 }], {
       duration: 950,
       pseudoElement: highlightRow ? '::after' : null
     })
@@ -107,6 +109,10 @@ export function SettingsPanel({
       // 多个可独立搜索的标题可能编辑同一偏好。
       target = target?.closest<HTMLElement>('[data-setting-label], [data-pref]') || target
     }
+    const heading = typeof match === 'string' && !target
+      ? section.querySelector<HTMLElement>('.pref-card > h4') ??
+        scroller.closest('.settings')?.querySelector<HTMLElement>('.pref-page-heading > h3')
+      : undefined
     if (target) {
       const details = target.closest('details')
       if (details) details.open = true
@@ -115,7 +121,10 @@ export function SettingsPanel({
       const focus = target.matches(control)
         ? target
         : (target.querySelector<HTMLElement>(control) ?? target.querySelector<HTMLElement>('.setting-info'))
-      focus?.focus({ preventScroll: true })
+      if (focus) focus.focus({ preventScroll: true })
+      else if (typeof match === 'string') field.current?.focus({ preventScroll: true })
+    } else if (heading) {
+      heading.focus({ preventScroll: true })
     }
     const row = target || section
     const preview = section.querySelector<HTMLElement>('.picture-preview, .desk-preview')
@@ -163,11 +172,12 @@ export function SettingsPanel({
     }
     mark(index)
     clearHit.current?.()
-    if (target && !reduce) showHit(target)
+    if (target) showHit(target)
+    else if (heading) showHit(heading)
   }
   function openHit(item: SearchHit) {
     if (item.activate) item.activate()
-    else go(item.tab, item.index, item.word)
+    else go(item.tab, item.index, item.word ?? '')
   }
   function go(i: SettingsTab, index?: number, word?: string) {
     if (tab === i && !searching) {
@@ -364,7 +374,7 @@ export function SettingsPanel({
         ) : (
           <>
             <div className="pref-page-heading">
-              <h3>{heading(tab)}</h3>
+              <h3 tabIndex={-1}>{heading(tab)}</h3>
               {pageAction}
             </div>
             {pages[tab].length > 1 && (
@@ -417,7 +427,7 @@ export function SettingsPanel({
                   {/* 显示帮助时锚点索引也始终对应分区。 */}
                   {i === 0 && lesson}
                   <div className="pref-card">
-                    {pages[tab].length > 1 && <h4>{title}</h4>}
+                    {pages[tab].length > 1 && <h4 tabIndex={-1}>{title}</h4>}
                     {body}
                   </div>
                 </section>
