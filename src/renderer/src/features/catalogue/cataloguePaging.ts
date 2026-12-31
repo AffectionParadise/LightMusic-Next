@@ -1,4 +1,4 @@
-import { appendPage, restoredPage } from '../../../../core/appendPage'
+import { appendPage, missedPages, restoredPage } from '../../../../core/appendPage'
 import { pageable } from '../../../../shared/catalogue'
 import { entityKey, type Bridge } from '../../../../shared/model'
 import type { SearchPage } from '../../../../shared/lookup'
@@ -7,6 +7,29 @@ import type { Result } from './catalogueResult'
 
 type CatalogueApi = Pick<Bridge, 'lookup' | 'discover'>
 type Page = Awaited<ReturnType<Bridge['discover']>>
+
+function isCollectionDirectory(result: Result) {
+  return result.source === 'BI' && result.kind === 'userCollectionsId'
+}
+
+// 目录排序变化可能让相邻两页部分重叠。保留已返回的卡片，按原页码手动补查。
+function directoryGaps(result: Result, { overlap, retry }: { overlap?: boolean; retry?: number }) {
+  const { source, total, page } = result
+  let pending = result.pending ?? {}
+  if (total != null && result.items.length >= total) {
+    if (!pending[source]) return result
+    pending = { ...pending }
+    delete pending[source]
+  } else if (overlap) {
+    pending = missedPages(pending, page - 1, [source])
+    pending = missedPages(pending, page, [source])
+  } else if (total != null && !result.more) {
+    // 末页仍有缺口时，优先补查重叠页，将补过的页移到队尾。
+    if (retry == null && pending[source]) return result
+    pending = missedPages(pending, retry ?? page, [source])
+  } else return result
+  return { ...result, failed: Object.keys(pending), pending }
+}
 
 // 补页只修复指定来源的指定缺口，旧页的回复不能改变当前页已经确定的末页状态。
 export function restoreCataloguePage(
@@ -29,7 +52,7 @@ export function restoreCataloguePage(
   if (latest && ended) {
     ended = canContinue ? ended.filter((key) => key !== site) : Array.from(new Set([...ended, site]))
   }
-  return {
+  const result: Result = {
     ...current,
     ended,
     issues,
@@ -43,6 +66,11 @@ export function restoreCataloguePage(
     more: current.more || (latest && canContinue),
     y
   }
+  if (site === current.source && isCollectionDirectory(current)) {
+    if (latest) result.total = data.total ?? current.total
+    return directoryGaps(result, { retry: page })
+  }
+  return result
 }
 
 // 首屏、翻页与补页共用访问序号。返回同一资源时也必须使先前的请求失效。
@@ -91,15 +119,15 @@ export class CataloguePaging {
       const { response, lookup } = await this.read(result, result.page + 1, fromPlayer, retrySite)
       if (!this.current(key)) return
       const next = appendCatalogue(result, response, lookup, batches, top())
-      if (next && result.source === 'BI' && result.kind === 'userCollectionsId') {
-        // 空间首页续页可能重复已有合集，或在目录总数尚未达到时提前结束。
-        // 保留原页和滚动位置，只有用户点击重试时才跳过这份已缓存的响应。
-        const repeated = response.items.length > 0 && next.items.length === result.items.length
-        const missing = next.total != null && next.items.length < next.total
-        if (!next.more && (missing || (repeated && next.total == null))) {
+      if (next && isCollectionDirectory(result)) {
+        const added = next.items.length - result.items.length
+        const missing = next.total != null ? next.items.length < next.total : response.items.length > 0
+        // 没有新增卡片时保留原页和滚动位置，仅在手动重试时跳过缓存。
+        if (!next.more && !added && missing) {
           this.retryDirectory = result
           throw Error('unavailable')
         }
+        return { key, next: directoryGaps(next, { overlap: added > 0 && added < response.items.length }) }
       }
       // 来源换榜期或游标类型发生变化，只有仍属于本次访问的任务可请求从首页重载。
       return { key, next }

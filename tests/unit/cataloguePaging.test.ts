@@ -178,6 +178,73 @@ it.each([
   expect(next?.items).toEqual([...list.items, ...last])
 })
 
+it('哔哩哔哩合集末页有新卡片但总数未齐，先展示再手动补同一页', async () => {
+  const cards = Array.from({ length: 106 }, (_, i) => ({
+    ...collections.items[0], id: 'season77_' + (i + 1)
+  }))
+  const list = { ...collections, page: 5, total: 106, items: cards.slice(0, 95) }
+  const last = { items: cards.slice(100), total: 106, songs: [], more: false }
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce(last)
+    .mockResolvedValueOnce(last)
+    .mockResolvedValueOnce({ ...last, items: cards.slice(95) })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  const partial = (await pages.append(list, undefined, () => 101))!.next!
+  expect(partial).toMatchObject({ page: 6, total: 106, more: false, y: 101, failed: ['BI'], pending: { BI: [6] } })
+  expect(partial.items).toEqual([...list.items, ...last.items])
+  expect(list.items).toHaveLength(95)
+  expect(discover).toHaveBeenCalledOnce()
+  const repeat = await pages.retry(pages.begin(), partial, 'BI', () => 125)
+  expect(repeat?.next).toMatchObject({ items: partial.items, failed: ['BI'], pending: { BI: [6] }, y: 125 })
+  const completed = await pages.retry(pages.begin(), repeat!.next, 'BI', () => 142)
+  expect(completed?.next).toMatchObject({ more: false, y: 142, total: 106, failed: [], pending: {} })
+  expect(completed?.next.items).toEqual([...partial.items, ...cards.slice(95, 100)])
+  expect(discover.mock.calls.map(call => call.slice(2, 5))).toEqual([[6, 'BI', false], [6, 'BI', true], [6, 'BI', true]])
+})
+
+it('合集两页部分重叠时记住交界处，末页补查原页也不会重启下一页', async () => {
+  const cards = Array.from({ length: 46 }, (_, i) => ({ ...collections.items[0], id: 'season77_' + i }))
+  const first = { ...collections, items: cards.slice(5, 25) }
+  const middle = { items: cards.slice(20, 40), total: 46, songs: [], more: true }
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce(middle)
+    .mockResolvedValueOnce({ ...middle, items: cards.slice(40), more: false })
+    .mockResolvedValueOnce({ ...middle, items: cards.slice(0, 20) })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  const second = (await pages.append(first, undefined, () => 23))!.next!
+  expect(second.items).toHaveLength(35)
+  const last = (await pages.append(second, undefined, () => 240))!.next!
+  expect(last).toMatchObject({ page: 3, more: false, failed: ['BI'], pending: { BI: [1, 2] } })
+  expect(last.items).toHaveLength(41)
+  const recovered = (await pages.retry(pages.begin(), last, 'BI', () => 315))!.next
+  expect(recovered).toMatchObject({ page: 3, more: false, y: 315, failed: [], pending: {} })
+  expect(recovered.items).toEqual([...last.items, ...cards.slice(0, 5)])
+  expect(discover.mock.calls.map(call => call.slice(2, 5))).toEqual([[2, 'BI', false], [3, 'BI', false], [1, 'BI', true]])
+  expect(last.pending).toEqual({ BI: [1, 2] })
+})
+
+it('合集补读仍缺失时可以轮到交界的另一页，其他来源的缺口不丢失', () => {
+  const list = { ...collections, page: 3, more: false, total: 23, failed: ['BI', 'NC'], pending: { BI: [1, 2], NC: [3] } }
+  const repeat = { items: list.items, songs: [], more: true, total: 23 }
+  const first = restoreCataloguePage(list, 'BI', 1, repeat, 113)
+  expect(first).toMatchObject({ pending: { BI: [2, 1], NC: [3] }, more: false })
+  const extra = list.items.slice(0, 3).map((x, i) => ({ ...x, id: 'series77_' + i }))
+  const full = restoreCataloguePage(first, 'BI', 2, { ...repeat, items: extra }, 121)
+  expect(full).toMatchObject({ pending: { NC: [3] }, failed: ['NC'], more: false })
+  expect(full.items).toHaveLength(23)
+})
+
+it('哔哩哔哩合集补页更新总数并保留翻页资格，其他来源不按合集总数判断缺口', () => {
+  const last = { ...collections, more: false, total: 26, failed: ['BI'], pending: { BI: [1] } }
+  const response = { items: collections.items.slice(-3), songs: [], more: false }
+  expect(restoreCataloguePage(last, 'BI', 1, { ...response, total: 20 }, 0))
+    .toMatchObject({ failed: [], total: 20, more: false })
+  expect(restoreCataloguePage(last, 'BI', 1, { ...response, total: 30, more: true }, 0))
+    .toMatchObject({ failed: [], total: 30, more: true })
+  expect(restoreCataloguePage({ ...last, kind: 'userSavedId' }, 'BI', 1, response, 0))
+    .toMatchObject({ failed: [], pending: {} })
+})
+
 it('哔哩哔哩合集整页后允许空末页，也接受平台更新后的总数', async () => {
   const discover = vi.fn<Bridge['discover']>()
     .mockResolvedValueOnce({ items: [], songs: [], more: false })
