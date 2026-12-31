@@ -135,14 +135,35 @@ async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) 
   assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutInfo button.chip')))
   await frame.locator('[data-tab=tech]').click()
   const groups = frame.locator('#techLists details')
-  const entries = await groups.count()
-  for (let i = 0; i < entries; i++) {
-    const detail = groups.nth(i)
-    if (!await detail.evaluate(node => node.open)) await detail.locator('.tg-name').click()
+  assert.equal(await groups.count(), 10)
+  const shifts = []
+  for (const detail of await groups.all()) {
+    if (await detail.evaluate(node => node.open)) continue
+    // 卡片随原生 toggle 创建，复选框稍后由 React 挂载。两次排版之间不能移动下一组的点击目标。
+    const sample = await detail.evaluateHandle(node => {
+      const grid = node.querySelector('.tech-grid')
+      const result = { group: node.querySelector('.lk').dataset.lk }
+      const observer = new MutationObserver(() => {
+        if (!grid.childElementCount) return
+        result.before = grid.getBoundingClientRect().height
+        observer.disconnect()
+      })
+      observer.observe(grid, { childList: true })
+      return result
+    })
+    await detail.locator('summary .tg-name').click()
+    assert.ok(await detail.evaluate(node => node.open), await detail.locator('.tg-name').textContent())
+    await detail.locator('.tcard:last-child .list-check input').waitFor({ state: 'attached' })
+    const { group, before } = await sample.jsonValue()
+    await sample.dispose()
+    const after = await detail.locator('.tech-grid').evaluate(grid => grid.getBoundingClientRect().height)
+    assert.ok(before > 0 && after > 0, group)
+    if (Math.abs(before - after) > 1) shifts.push({ group, before, after })
   }
   const total = Number((await el('techTotal').textContent()).split('/')[1])
   await frame.waitForFunction(n => document.querySelectorAll('#techLists input').length === n, total)
   assert.ok(total >= 1700)
+  assert.deepEqual(shifts, [], '挂载手法复选框时分组高度变化 ' + JSON.stringify(shifts))
   const labels = await frame.locator('#techLists .pv-card-label').evaluateAll(nodes =>
     nodes.filter(node => node.scrollWidth > node.clientWidth + 1 ||
       !node.closest('.tcard').dataset.tip?.startsWith(node.textContent)).map(node => node.textContent))

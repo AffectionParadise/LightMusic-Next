@@ -1,6 +1,7 @@
 // 文件选择只替换系统对话框的返回值。IPC、解码、编辑器和文件发布都走生产路径。
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { unzipSync } from 'fflate'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
@@ -11,17 +12,26 @@ import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
+import { checkMatrix } from '../helpers/pv-matrix.mjs'
+import { checkPreview } from '../helpers/pv-preview.mjs'
+import { checkClose } from '../helpers/pv-close.mjs'
+import { checkLanguage } from '../helpers/pv-language.mjs'
 import { checkPublish } from '../helpers/pv-publish.mjs'
 import { checkProjectState } from '../helpers/pv-project-state.mjs'
 import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
 
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-pv-'))
+// Windows 上 Chromium 子进程可能稍晚才释放缓存，仅对这次创建的测试目录重试清理。
+await using profile = {
+  path: mkdtempSync(join(tmpdir(), 'lightmusic-pv-')),
+  [Symbol.asyncDispose]() { return rm(this.path, { recursive: true, force: true, maxRetries: 5 }) }
+}
 const dir = profile.path
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const en = process.argv.includes('--english')
 const day = process.argv.includes('--day')
+const reduce = process.argv.includes('--reduce') || (day && !process.argv.includes('--animated'))
 const t = (zh, english) => en ? english : zh
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
@@ -32,12 +42,34 @@ for (const [index, id] of ids.entries()) {
 writeFileSync(join(dir, 'library.json'), JSON.stringify({
   version: 1, data, lists: [{ id: 'local', kind: 'local', title: 'Local', ids }],
   prefs: { language: t('zh', 'en'), output: 'browser', autoResume: false, autoCheckUpdates: false, onlineLyrics: false, hotSearch: false,
-    ...(day && { theme: 'day', appearanceMode: 'light', followOS: false, reduce: true, corners: 'small' }) }
+    reduce, followOS: false, appearanceMode: day ? 'light' : 'dark',
+    ...(day && { theme: 'day', corners: 'small' }) }
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+let finishing = false
+let prematureClose = false
+const child = app.process()
+child.once('exit', (code, signal) => {
+  if (!finishing || prematureClose || code) console.log('主进程退出', { code, signal, finishing })
+})
+child.stderr?.on('data', chunk => {
+  for (const line of chunk.toString().split('\n')) if (line.startsWith('PV-LIFETIME ')) console.log(line.trim())
+})
+await app.evaluate(({ app }) => {
+  app.on('before-quit', () => console.error('PV-LIFETIME before-quit'))
+  app.on('will-quit', () => console.error('PV-LIFETIME will-quit'))
+  app.on('render-process-gone', (_, web, d) => console.error('PV-LIFETIME renderer', web.id, d.reason, d.exitCode))
+  app.on('child-process-gone', (_, d) => console.error('PV-LIFETIME child', d.type, d.reason, d.exitCode))
+})
 const w = await app.firstWindow()
+w.once('crash', () => console.log('编辑器所在页面意外终止'))
+w.once('close', () => {
+  if (finishing) return
+  prematureClose = true
+  console.log('测试结束前主窗口关闭')
+})
 w.setDefaultTimeout(10000)
 const errors = []
 w.on('pageerror', e => { console.log('页面错误', e.message.slice(0, 240)); errors.push(e.message) })
@@ -155,6 +187,14 @@ async function testEditor() {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (process.argv.includes('--language'))
+    return checkLanguage({ frame, w, app, en, day, shot, settle: settleSurface })
+  if (process.argv.includes('--close'))
+    return checkClose({ frame, w, open, field, decision, answer })
+  if (process.argv.includes('--preview'))
+    return checkPreview({ frame, w, field, controls, open, t, reduce })
+  if (process.argv.includes('--matrix'))
+    return checkMatrix({ app, frame, w, shot, en, day, reduce, settle: settleSurface })
   if (process.argv.includes('--publish'))
     return checkPublish({ frame, w, pick, waitFile })
   if (process.argv.includes('--project'))
@@ -163,7 +203,7 @@ async function testEditor() {
     return checkRedesign({ frame, w, app, en, shot, settle: settleSurface })
   if (process.argv.includes('--editing') || process.argv.includes('--navigation'))
     return checkEditing({ frame, w, app, en, shot, pick, waitFile, status })
-  await checkWorkspace({ frame, w, app, day, en, shot })
+  await checkWorkspace({ frame, w, app, day, en, shot, reduce })
   await el('modeEasy').click()
   assert.equal(await el('modeEasy').evaluate(node => getComputedStyle(node).outlineStyle), 'none')
   await w.keyboard.press('Tab')
@@ -335,7 +375,7 @@ async function testEditor() {
   }
   await el('lyrics').fill('测试修改')
   await el('fileProject').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
-  await frame.getByText('无法打开项目', { exact: true }).waitFor()
+  await frame.getByText(t('无法打开项目', 'Unable to open project'), { exact: true }).waitFor()
   assert.equal(await el('lyrics').inputValue(), '测试修改')
   await el('fileProject').setInputFiles(json)
   await frame.waitForFunction(v => window.J.ui.project.lyrics === v, original)
@@ -379,7 +419,6 @@ async function testEditor() {
     if (child === live || child === surface) console.log('预览验证期间卸载', child === live ? '排版帧' : '宿主帧')
   }
   w.on('framedetached', detached)
-  w.once('crash', () => console.log('编辑器所在页面意外终止'))
   await live.evaluate(() => {
     const plan = window.J.plan
     window.J.plan = function (...args) {
@@ -486,10 +525,17 @@ try {
   await testEditor()
   assert.deepEqual(errors, [])
 } catch (error) {
-  console.log('输出', readdirSync(dir).filter(n => /\.(mp4|zip|wav|lrc|json|raw|rgba)$/.test(n)).map(n => n.slice(-28)))
-  if (await status.count()) console.log('状态', await status.textContent())
-  await shot('failure')
+  // 诊断阶段页面也可能已退出，保留第一个失败位置，不能用截图或状态查询的错误取代它。
+  console.log('首次失败', error.stack, { closed: w.isClosed(), exit: child.exitCode, signal: child.signalCode })
+  try {
+    console.log('输出', readdirSync(dir).filter(n => /\.(mp4|zip|wav|lrc|json|raw|rgba)$/.test(n)).map(n => n.slice(-28)))
+    if (!w.isClosed()) {
+      if (await status.count()) console.log('状态', await status.textContent())
+      await shot('failure')
+    }
+  } catch (diagnostic) { console.log('收集界面状态失败', diagnostic.message) }
   throw error
 } finally {
+  finishing = true
   await app.close()
 }

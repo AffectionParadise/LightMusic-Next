@@ -4,21 +4,34 @@ const atFocus = locator => locator.evaluate(el => document.activeElement === el)
 const center = locator => locator.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
 
 // 编辑器内的布局取决于实际内容区和缩放。系统边框、分数缩放都可能让请求值与结果相差几个像素。
-async function viewport({ app, frame, w, settle }) {
+export async function viewport({ app, frame, w, settle }) {
   const win = await app.browserWindow(w)
-  const density = await w.evaluate(() => devicePixelRatio) / await win.evaluate(b => b.webContents.getZoomFactor())
+  const id = await win.evaluate(b => b.id)
   return async (width, height, scale = 1) => {
-    const actual = await win.evaluate((b, [x, y, z]) => {
-      b.setContentSize(x, y)
+    // Windows 原生尺寸和宿主的缩放策略分两步到达。先等窗口处理完尺寸变化，
+    // 再施加测试倍率，不能把前一帧的客户区当作本轮的实测值。
+    await win.evaluate((b, [x, y]) => b.setContentSize(x, y), [width, height])
+    await w.waitForTimeout(160)
+    const [actual, density] = await app.evaluate(({ screen, BrowserWindow }, [id, z]) => {
+      const b = BrowserWindow.fromId(id)
       b.webContents.setZoomFactor(z)
-      return b.getContentSize()
-    }, [width, height, scale])
+      // 缩窗后占比最大的显示器可能改变，不复用启动时的系统倍率。
+      return [b.getContentSize(), screen.getDisplayMatching(b.getBounds()).scaleFactor]
+    }, [id, scale])
     const dpi = scale * density
-    await w.waitForFunction(([x, y, dpi]) => Math.abs(innerWidth - x) < 2 && Math.abs(innerHeight - y) < 2 &&
-      Math.abs(devicePixelRatio - dpi) < .02, [actual[0] / scale, actual[1] / scale, dpi])
+    try {
+      await w.waitForFunction(([x, y, dpi]) => Math.abs(innerWidth - x) < 2 && Math.abs(innerHeight - y) < 2 &&
+        Math.abs(devicePixelRatio - dpi) < .02, [actual[0] / scale, actual[1] / scale, dpi])
+    } catch (error) {
+      console.log('尺寸或缩放未就位', { width, height, scale, actual, dpi },
+        await win.evaluate(b => [b.getContentSize(), b.webContents.getZoomFactor()]),
+        await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
+      throw error
+    }
     await frame.waitForFunction(dpi => Math.abs(devicePixelRatio - dpi) < .02 &&
       Math.abs(visualViewport.width - document.documentElement.clientWidth) < 1, dpi)
     await settle(frame.locator('#app'))
+    assert.ok(Math.abs(await win.evaluate(b => b.webContents.getZoomFactor()) - scale) < .01)
     return actual
   }
 }

@@ -11,7 +11,7 @@ export async function settleSurface(locator) {
   })
 }
 
-async function measurements(frame) {
+export async function measurements(frame) {
   return frame.evaluate(async () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const widths = []
@@ -58,7 +58,7 @@ async function measurements(frame) {
   })
 }
 
-export async function checkWorkspace({ frame, w, app, day, en, shot }) {
+export async function checkWorkspace({ frame, w, app, day, en, shot, reduce }) {
   const el = id => frame.locator('#' + id)
   // 用编辑器实际的字体度量模拟密集全曲视图。首尾、间奏、悬停、拖动都要能读到目标行。
   await frame.evaluate(() => {
@@ -189,7 +189,8 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     document.documentElement.classList.contains('pv-day'),
     getComputedStyle(document.querySelector('.tabs'), '::before').transitionDuration
   ])
-  if (day) assert.deepEqual(theme, ['4px', true, '0s'])
+  if (day) assert.deepEqual(theme.slice(0, 2), ['4px', true])
+  if (reduce) assert.equal(theme[2], '0s')
   await checkEditorModes({ frame, w, shot, settle: settleSurface })
   await el('btnReset').hover()
   const tip = frame.locator('.control-hint:popover-open')

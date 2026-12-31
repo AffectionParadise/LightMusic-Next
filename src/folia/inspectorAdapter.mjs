@@ -102,7 +102,12 @@ export function adaptCreativeStage(code, prompt) {
     if (!stage.includes('++fontVersion') || !stage.includes('stopFont()')) throw Error('Folia prompt font changed')
     return 'import { promptFont, watchAsset } from ' + assets + '\n' + stage
   }
+  // 时钟回调早于 React 提交新行号。静态画面在提交后定位，沿用暂停状态，
+  // 不依赖下一拍，也不为每一行重新载入引擎。首次载入由工程握手提供当前时间。
   const stage = code
+    .replace('ctx.onLyricTime(tick);', 'if (!ctx.staticMode) ctx.onLyricTime(tick);')
+    .replace('const onChange = () => {\n        applyDisplay();',
+      'const onChange = () => {\n        applyDisplay();\n        if (ctx.staticMode) tick(ctx.lyricTime.get());')
     .replace('const playbackProjectOf =', 'let arrangement;\n    const playbackProjectOf =')
     .replace('const quality = readExportPrefs();', 'const quality = { ...readExportPrefs(), ...arrangement };')
     .replace('playbackProjectOf(project)', 'playbackProjectOf(composeProject(project, arrangement))')
@@ -111,7 +116,8 @@ export function adaptCreativeStage(code, prompt) {
         sendProject();
     }));
     const onResize = () => { try { sendProject(true);`)
-  if (!stage.includes('watchProject(folium.storage') || !stage.includes('composeProject(project, arrangement)') ||
+  if (!stage.includes('if (!ctx.staticMode) ctx.onLyricTime(tick);') || !stage.includes('if (ctx.staticMode) tick(ctx.lyricTime.get());') ||
+      !stage.includes('watchProject(folium.storage') || !stage.includes('composeProject(project, arrangement)') ||
       !stage.includes('...arrangement }') || !stage.includes('let arrangement;')) throw Error('Folia kinetic input changed')
   return 'import { composeProject, watchProject } from ' + assets + '\n' + stage
 }

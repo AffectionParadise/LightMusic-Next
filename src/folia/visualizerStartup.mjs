@@ -174,10 +174,19 @@ export function adaptVisualizerStartup(source, filename) {
   }
   if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))
     return once(source, '<div ref={hostRef}', '<div data-lm-hanabi={runtimeFailed ? "fallback" : "webgl"} ref={hostRef}')
+  if (path.endsWith('/mods/folium/registries/stageContext.ts')) {
+    // 文字 PV 可在原排版页内逐行定位。仍按歌曲、歌词、静态模式和时钟重建，
+    // 其他模组继续从挂载快照读取静态行号。
+    const code = once(source, '    staticMode: boolean;', '    staticMode: boolean;\n    liveStaticLine?: boolean;')
+    return once(code, 'const staticLineIndex = staticMode ? currentLineIndex : null;',
+      'const staticLineIndex = staticMode && !inputs.liveStaticLine ? currentLineIndex : null;')
+  }
   if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
     const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
     // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。
     let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
+    code = once(code, 'staticMode: Boolean(props.staticMode),',
+      "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
     code = once(code, '    return (\n        <FoliumMountHost', `    const session = useMemo(
         () => createLiziSession(modId, ctx),
         [modId, props.currentTime, props.staticMode, props.isPreviewMode,

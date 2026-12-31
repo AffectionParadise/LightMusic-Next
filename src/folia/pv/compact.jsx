@@ -68,7 +68,10 @@ function compactActions() {
       if (active) menu.focus({ preventScroll: true })
     } else if (!generate.closest('.bar') || generate.closest('.pv-project-panel')) {
       menu.before(generate)
-      if (active) generate.focus({ preventScroll: true })
+      if (active) {
+        if (app.classList.contains('menu-open')) menu.click()
+        generate.focus({ preventScroll: true })
+      }
     }
   }
   const observer = new MutationObserver(layout)

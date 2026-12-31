@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { Script } from 'node:vm'
 import { adaptProjectActions } from './projectActions.mjs'
 import { adaptTechniquePanel } from './techniquePanel.mjs'
+import { adaptEditorLanguage } from './editorLanguage.mjs'
 
 // 只为编辑器时间轴换色，不改镜头的排版、预览和视频帧里的颜色。
 function timelineStyle(html) {
@@ -313,6 +314,7 @@ export function editorPage(source) {
   }
   adaptProjectActions(adapt)
   adaptTechniquePanel(adapt)
+  adaptEditorLanguage(adapt)
   return timelineStyle(html)
 }
 

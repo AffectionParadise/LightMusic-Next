@@ -65,7 +65,46 @@ const english = {
   '已留出中央：文字与特效放在左右': 'Center clear · Left and right',
   '背景：绿幕（仅白色文字和特效）': 'Green screen · White text and effects only',
   '背景：黑底（仅白色文字和特效）': 'Black background · White text and effects only',
-  '背景：常规（风格配色）': 'Style background', '手机版面最高以 1080p 导出': 'Compact mode exports at up to 1080p'
+  '背景：常规（风格配色）': 'Style background', '绿幕': 'Green screen', '黑底': 'Black',
+  '无法打开项目': 'Unable to open project', '无法载入字体': 'Unable to load font',
+  '正在分析音频…': 'Analyzing audio…', '无法载入：': 'Unable to load audio · ',
+  '（已取消保存）': ' · Save cancelled', '已取消导出': 'Export cancelled', '错误：': 'Error · ',
+  '（第一种方式失败，已改用其他编码器导出）': ' · Exported with a fallback encoder',
+  ' · 部分播放器不支持 Opus，可单独导出 WAV': ' · Some players do not support Opus. Export WAV separately if needed.',
+  ' · 音频无法内嵌，请用 WAV 音轨合成': ' · Audio could not be embedded. Use a separate WAV track.',
+  '。未载入音乐，所以视频没有声音（请通过“载入音乐”重新载入）': ' · Silent video. Use Load audio to restore the soundtrack.',
+  '未保存图像序列': 'Image sequence not saved', '（软件）': ' (software)',
+  '此浏览器不支持视频编码（WebCodecs）。请用最新版 Chrome 或 Edge 打开。': 'Video encoding is unavailable on this device.',
+  '音轨编码不可用，请导出 WAV 或取消包含音乐': 'Audio encoding is unavailable. Export WAV or turn off Include audio.',
+  '无法导出 MP4，请降低分辨率、帧率或画质后再试。': 'MP4 export failed. Try lowering the resolution, frame rate or quality.',
+  '帧数不足': 'Missing frames', '编码器已停止': 'Encoder stopped', '编码器没有响应': 'Encoder did not respond',
+  '编码器没有输出': 'Encoder produced no frames', '音频编码失败：': 'Audio encoding failed · ',
+  '音频编码中途停止，请重新导出': 'Audio encoding stopped early. Export again.',
+  'ZIP 过大（最多 65,535 个文件 · 4GB）。请缩小导出范围或降低分辨率':
+    'The ZIP exceeds 65,535 files or 4 GB. Shorten the export range or lower the resolution.',
+  '正在载入字体…': 'Loading fonts…', 'LRC 文件太大': 'Lyrics file is too large',
+  '无法读取 LRC': 'Unable to read lyrics or subtitles',
+  '可以读取的是歌曲、歌词（LRC / SRT）和项目（.json）': 'Drop an audio file, lyrics, subtitles or a JSON project.',
+  '分享并保存': 'Share and save', '大型视频用（直接保存为文件）': 'Save large video to file',
+  'MP4（大型视频用，直接保存为文件）': 'Save large MP4 to file',
+  '导出在此浏览器内完成（推荐 Chrome / Edge）。': 'Checking video encoding support…',
+  '1 行就是 1 句。空行会留出短暂停顿': 'Use one line per phrase. Blank lines add short pauses.',
+  '我还记得/黎明的颜色': 'First light/last star', '标记镜头的切分点': 'splits a line into shots.',
+  '*透明*': '*word*', '… 强调（更大、更有冲击力的效果）': '… emphasize a word.',
+  '行末的': 'End a line with', '… 加入闪光和震动': 'to add flash and shake.',
+  '歌词|注音或备注': 'Lyrics|Note', '… 注释布局中的小字': '… add a small caption to layouts that support it.',
+  '[01:23.45]歌词': '[01:23.45]Lyrics', '… 直接使用 LRC 时间戳': '… use an LRC timestamp.',
+  '[间奏 8]': '[interlude 8]',
+  '… 8 秒的间奏（不显示歌词，只有背景和装饰）。省略秒数时为 4 秒，也可以用点击同步或标记调整长度':
+    '… show the background and decorations for eight seconds. The default is four seconds. Adjust with taps or markers.',
+  '开头的行 … 注释（忽略）': 'at the start of a line marks a comment. Comments are ignored.',
+  '跟着音乐，在每行开始的瞬间按': 'At the start of each line, press',
+  '键或下方按钮。按错了就按': 'or click TAP. To undo a tap, press',
+  '或“撤销一次”。要从中间某行重来，请点行列表里的 ◎。一行有多个镜头时，在镜头切换的瞬间按':
+    'or click Undo tap. To resume from a line, click ◎ in its tools. For multiple shots, press',
+  '，也能对齐该行各镜头的开始时间。': 'at each cut.',
+  '拖动行分隔标记（上方刻度）可调整位置。按住': 'Drag line markers to adjust timing. Hold',
+  '则不吸附节拍': 'to bypass snapping.'
 }
 
 export function setFeedback(key, enabled) {
@@ -121,7 +160,7 @@ export function labelLine(row, number, manual) {
 
 // 导览目标仍由上游管理，说明与当前模式下可见的按钮及快捷键一致。
 const guide = [
-  ['Enter lyrics', 'Use one line per phrase. Blank lines leave short pauses. Write [间奏 8] for an eight-second instrumental break.'],
+  ['Enter lyrics', 'Use one line per phrase. Blank lines leave short pauses. Write [interlude 8] for an eight-second instrumental break.'],
   ['Load audio', 'Load a file to detect its beat, or tap along to time each line. You can also work without audio.'],
   ['New variation', 'Change the style, palette and layout together. Use Previous in the preview to go back.'],
   ['Preview', 'Play the result and drag the markers on the timeline to adjust timing. Use + and − to zoom.'],
@@ -152,13 +191,18 @@ export function localize() {
   document.getElementById('songTitle').placeholder = 'Title'
   document.getElementById('songArtist').placeholder = 'Artist'
   document.getElementById('techFilter').placeholder = 'Find a technique'
+  document.getElementById('localFont').placeholder = 'Local font name'
   const tips = {
     btnTour: 'Simple mode tour', btnSave: 'Save project as JSON · Ctrl+S', btnTerms: 'Rights and licenses',
     btnReset: 'Reset this project', btnAE: 'Save an After Effects plan', btnOmakase: 'Randomize everything · R',
     modeEasy: 'Quick generation and export', modePro: 'Show all editing controls', modeMobile: 'Compact layout for smaller windows',
     btnUndoEdit: 'Undo lyrics or timing edits · Ctrl+Z', btnShuffle: 'Shuffle layout, keeping locked lines',
     btnTap: 'Tap at the beginning of each line', btnOmakaseTop: 'Generate a new variation',
-    tlFit: 'Fit the whole song', tlIn: 'Zoom in', tlOut: 'Zoom out', btnPrev: 'Previous variation', btnNext: 'Next variation'
+    tlFit: 'Fit the whole song', tlIn: 'Zoom in', tlOut: 'Zoom out', btnPrev: 'Previous variation', btnNext: 'Next variation',
+    btnClearLyrics: 'Clear lyrics, timing, line settings and the export range. Use Undo or Ctrl+Z to restore.',
+    btnMute: 'Mute preview only', eStyle: 'Change only the style', ePalette: 'Randomize accent and offset colors',
+    eMood: 'Change motion, glitch and effects', eCut: 'Change the layout and motion',
+    fxKoma: 'Drawing rate for motion, independent of the export frame rate'
   }
   for (const [id, value] of Object.entries(tips)) {
     const button = document.getElementById(id)
@@ -171,6 +215,25 @@ export function localize() {
     timeline: 'Timeline. Click to seek or drag markers to adjust timing.', tapRate: 'Tap tempo playback speed'
   }
   for (const [id, value] of Object.entries(labels)) document.getElementById(id).ariaLabel = value
+  for (const [selector, label] of [
+    ['.col-left', 'Lyrics and timing'], ['.col-stage', 'Preview'], ['.col-right', 'Style and export'],
+    ['.centerDirSel', 'Portrait split'], ['.rngFrom', 'First line to export'], ['.rngTo', 'Last line to export']
+  ]) for (const node of document.querySelectorAll(selector)) node.ariaLabel = label
+  // 文件标签和开关的提示属于整行。先移除原 title，避免启动后的提示迁移覆盖英文。
+  for (const [selector, hint] of [
+    ['label:has(> #fileProject)', 'Open a saved JSON project'],
+    ['label:has(> #fileLrc)', 'Replace lyrics with an LRC, SRT, VTT or text file. Drag and drop also works. Use Undo to restore.'],
+    ['label:has(> #audioFile)', 'Load an audio file such as MP3, WAV or M4A'],
+    ['label:has(> #fxHideNo)', 'Hide decorative numbers without changing lyrics'],
+    ['label:has(> #fxHideTime)', 'Hide decorative times without changing lyrics'],
+    ['.themeSel', 'Choose a theme for new variations. Required effect sets are enabled automatically.'],
+    ['#btnLRC, #eLRC', 'Export timed lyrics. A selected range starts at the beginning of the exported video.'],
+    ['#btnPNGL, #ePNGL', 'Export transparent PNG layers to back and front folders. Place the foreground over the background.'],
+    ['.mp4file', 'Choose the destination first and write the video directly to disk.']
+  ]) for (const node of document.querySelectorAll(selector)) {
+    node.removeAttribute('title')
+    node.dataset.tip = hint
+  }
   const sets = {
     'extra-toggle': 'Include additional effects, palettes and fonts when generating variations.',
     'wa-toggle': 'Include Japanese styles such as lanterns, fans and cherry blossoms.',

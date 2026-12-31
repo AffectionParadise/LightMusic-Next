@@ -184,7 +184,7 @@ function start(config, port, storage) {
     if (!busy()) status(t('编辑将自动保存', 'Autosave on'))
   }
   function draftStatus() {
-    if (!fileVersion || busy()) return
+    if (!fileVersion || busy() || closing) return
     const current = projectContent()
     if (current === fileVersion.content) status(t('已保存 ', 'Saved ') + fileVersion.name)
     else if (draftVersion === current)
@@ -227,9 +227,10 @@ function start(config, port, storage) {
   let snapshot
   let queue = Promise.resolve(true)
   let initialized = false
+  const draftSnapshot = () => JSON.stringify({ project: { ...state.project, jizura: 1 }, lock: check.checked })
   function persist() {
     if (!initialized) return queue
-    const next = JSON.stringify({ project: { ...state.project, jizura: 1 }, lock: check.checked })
+    const next = draftSnapshot()
     if (snapshot === next) return queue
     const revision = projectRevision
     const content = projectContent()
@@ -248,7 +249,8 @@ function start(config, port, storage) {
     })
     return queue
   }
-  engine.changed = persist
+  // 关闭流程独占最后一次写入，避免防抖定时器在等待放弃确认时擅自重试。
+  engine.changed = () => { if (!closing) return persist() }
   check.onchange = mirror.onchange = event => {
     check.checked = mirror.checked = event.target.checked
     persist()
@@ -261,9 +263,17 @@ function start(config, port, storage) {
     }
   }
   engine.startEditor()
-  snapshot = JSON.stringify({ project: { ...state.project, jizura: 1 }, lock: check.checked })
+  snapshot = draftSnapshot()
   initialized = true
 
+  // 编辑区不可交互时，文档仍能收到快捷键和拖入文件，不能再启动命令。
+  const preventLateInput = event => {
+    if (!closing) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  window.addEventListener('keydown', preventLateInput, true)
+  window.addEventListener('drop', preventLateInput, true)
   async function leave() {
     if (closing || prompting) return
     if (busy()) {
@@ -274,12 +284,25 @@ function start(config, port, storage) {
     closing = true
     cancelRead()
     engine.commitLine()
+    engine.flushPlan()
     api.pause()
-    if (!await persist() && !await engine.confirmAction('discard')) {
-      closing = false
+    const trigger = document.activeElement
+    document.body.inert = true
+    status(t('正在保存草稿…', 'Saving draft…'), true)
+    for (;;) {
+      const pending = persist()
+      const expected = snapshot
+      const saved = await pending
+      // 关闭时可能仍有在途的音轨解析。旧写入完成不能放弃队尾或尚在等待防抖的新内容。
+      if (queue !== pending || expected !== draftSnapshot()) continue
+      if (saved || await engine.confirmAction('discard')) port.postMessage('close')
+      else {
+        closing = false
+        document.body.inert = false
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true })
+      }
       return
     }
-    port.postMessage('close')
   }
   async function quickExport() {
     try {

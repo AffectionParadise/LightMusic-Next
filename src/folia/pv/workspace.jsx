@@ -138,7 +138,7 @@ function setupModes(t) {
   const options = [...tabs.querySelectorAll('button')]
   one('.proj').id = 'pv-project'
   one('.acts').id = 'pv-actions'
-  menu.setAttribute('aria-controls', 'pv-project pv-actions pv-jump')
+  menu.setAttribute('aria-controls', 'pv-project-panel')
   const headers = all('.sec-h h2')
   function sync() {
     const mobile = app.classList.contains('is-mobile')
@@ -260,6 +260,7 @@ export function prepareWorkspace(engine, t) {
   nav.ariaLabel = t('定位到编辑区', 'Go to editor section')
   const bar = one('.bar')
   const sheet = document.createElement('section')
+  sheet.id = 'pv-project-panel'
   sheet.className = 'pv-project-panel'
   sheet.ariaLabel = t('工程与导航', 'Project and navigation')
   const project = one('.proj')
@@ -275,7 +276,9 @@ export function prepareWorkspace(engine, t) {
         sheet.append(project, actions, nav)
         bar.append(sheet)
       }
-      sheet.inert = !app.classList.contains('menu-open')
+      const expanded = app.classList.contains('menu-open')
+      if (expanded && sheet.inert) sheet.scrollTop = 0
+      sheet.inert = !expanded
       sheet.ariaHidden = String(sheet.inert)
     } else if (sheet.isConnected) {
       arrange.prepend(history)

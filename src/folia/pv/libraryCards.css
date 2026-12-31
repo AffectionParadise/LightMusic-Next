@@ -7,6 +7,7 @@
 }
 #app .tgroup .checks.tech-grid {
   --pv-tile-width: 98px;
+  --pv-check-size: 28px;
 }
 #app .tgroup {
   min-width: 0;
@@ -73,9 +74,15 @@
   text-align: center;
   font: 500 12px/1.45 var(--ui);
 }
-/* 复选框沿用共享的命中面积和焦点环，名称取走同一行其余空间。 */
+/* 卡片先于共享复选框插入。首帧预留相同的命中面积，避免重新折行推走下一组标题。 */
+#app .tgroup .pv-check-slot:empty {
+  display: block;
+  flex: none;
+  width: var(--pv-check-size);
+  height: var(--pv-check-size);
+}
 #app .tgroup .tcard .tcard-name .pv-card-label {
-  flex-basis: calc(100% - 28px - 3px);
+  flex-basis: calc(100% - var(--pv-check-size) - 3px);
   padding-inline: 0;
   text-align: start;
 }

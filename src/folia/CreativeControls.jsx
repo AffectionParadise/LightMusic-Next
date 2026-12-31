@@ -149,8 +149,12 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
   async function change(patch, replace = false, lock = preferences.current?.lock) {
     const request = ++sequence.current
     const next = patch ? (replace ? patch : { ...draft.current, ...patch }) : withChoices({}, preferences.current)
-    draft.current = next
-    show(next)
+    // 快速编排需要立即合并连续点击。整页编辑器另有未保存的草稿，
+    // 写入成功后才可作为下次打开的起点，否则放弃修改仍会读到失败的版本。
+    if (!replace) {
+      draft.current = next
+      show(next)
+    }
     ask(false)
     fail('')
     try {
@@ -162,12 +166,16 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
       else await store.api.delete(target.key)
       notifyAsset('kinetic')
       if (request === sequence.current) {
+        if (replace) {
+          draft.current = next
+          show(next)
+        }
         markSaved(!!patch)
         changed()
       }
       return true
     } catch {
-      if (request === sequence.current) fail(t('编排未保存，请检查本地存储空间后重试。', 'Not saved. Check local storage and try again.'))
+      if (!replace && request === sequence.current) fail(t('编排未保存，请检查本地存储空间后重试。', 'Not saved. Check local storage and try again.'))
       return false
     }
   }

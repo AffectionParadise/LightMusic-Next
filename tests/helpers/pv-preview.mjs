@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+
+// 编辑器占用舞台期间，旧预览会按设计卸载。返回参数页后，跨行和仅修改编排都应复用同一个排版文档。
+export async function checkPreview({ frame, w, field, controls, open, t, reduce }) {
+  const surfaceSelector = w.locator('.fx-screen iframe')
+  const generate = controls.getByRole('button', { name: t('一键生成', 'Generate'), exact: true })
+  // 预览时钟早于画布可见。先在新文档建立时订阅，避免慢启动时漏掉首次跨行。
+  await w.addInitScript(() => {
+    if (location.href !== 'about:srcdoc') return
+    const log = window.pvProbe = { plans: [], seeks: [], projects: [] }
+    window.addEventListener('message', ({ data, source }) => {
+      if (source !== window.parent || data?.target !== 'jizura-render') return
+      if (data.type === 'seek') log.seeks.push([data.time, data.playing])
+      if (data.type === 'project') log.projects.push([data.time, data.playing])
+    })
+  })
+  let previous
+  for (let round = 0; round < 2; round++) {
+    const editor = round ? await open() : frame
+    if (previous) assert.ok(previous.isDetached())
+    if (!round) {
+      await editor.locator('#modePro').click()
+      await editor.locator('#songTitle').fill('PV continuity')
+      await editor.locator('#songTitle').press('Tab')
+    }
+    const seed = await editor.evaluate(() => window.J.ui.project.seed)
+    if (round) assert.equal(await editor.locator('#songTitle').inputValue(), 'PV continuity')
+    await w.locator('.pv-top button').first().click()
+    await field.waitFor({ state: 'detached' })
+    const surface = await (await surfaceSelector.elementHandle()).contentFrame()
+    const drawing = child => child.parentFrame() === surface && child.url() === 'about:srcdoc'
+    const live = surface.childFrames().find(drawing) ?? await w.waitForEvent('framenavigated', drawing)
+    previous = live
+    await live.locator('canvas').first().waitFor()
+    const removals = []
+    const detached = f => {
+      if (f === live || f === surface) removals.push(f === live ? '排版页' : '舞台')
+    }
+    w.on('framedetached', detached)
+    try {
+      await live.evaluate(() => {
+        const log = window.pvProbe
+        log.attached = performance.now()
+        const plan = window.J.plan
+        window.J.plan = function (...args) {
+          const result = plan.apply(this, args)
+          log.plans.push([args[0].seed, result.cuts.length])
+          return result
+        }
+      })
+      // 挂住同一文档的查询跨越两个行界，再次操作。旧实现首次切行就会中断查询。
+      await generate.click()
+      await live.waitForFunction(next => window.pvProbe.plans.some(([s, n]) => s === next && n > 0), seed + 1)
+      // 合成样本的第二、三、四行分别在 1、3、6 秒开始。连续两秒可能仍在同一行。
+      await live.waitForFunction(() => {
+        const { seeks } = window.pvProbe
+        const second = seeks.findIndex(([time]) => time >= 1 && time < 3)
+        return second >= 0 && seeks.some(([time], i) => i > second && time >= 3 && time < 6)
+      })
+      await generate.click()
+      await live.waitForFunction(next => window.pvProbe.plans.at(-1)?.[0] === next, seed + 2)
+      const log = await live.evaluate(() => window.pvProbe)
+      assert.ok(log.seeks.every(([time, playing]) => Number.isFinite(time) && playing === !reduce), JSON.stringify(log))
+      assert.deepEqual(removals, [])
+      assert.equal(await surfaceSelector.getAttribute('data-stage-state'), 'ready')
+      assert.deepEqual(surface.childFrames().filter(drawing).map(f => f === live), [true])
+      console.log('返回预览、跨行定位和连续生成', round + 1, JSON.stringify(log))
+    } catch (error) {
+      const timing = await live.evaluate(() => window.pvProbe).catch(() => null)
+      console.log('失败时的排版与定位', round + 1, JSON.stringify(timing))
+      throw error
+    } finally {
+      w.off('framedetached', detached)
+      if (removals.length) console.log('跨行异常卸载', removals, '主窗口已关闭', w.isClosed())
+    }
+  }
+}

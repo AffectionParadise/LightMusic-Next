@@ -64,7 +64,7 @@
 #app.is-mobile .sec-btns > * { flex: 1 0 auto; min-height: 34px; }
 #app.is-mobile .sec.fold .sec-btns { display: none; }
 #app.is-mobile .bar { padding: 7px 10px; flex-wrap: nowrap; }
-#app.is-mobile .bar > .modes { min-width: 0; flex: 1; }
+#app.is-mobile .bar > .modes { min-width: 0; flex: 1; max-width: 390px; margin-inline-end: auto; }
 #app.is-mobile .bar > .modes button { min-width: 0; padding-inline: 4px; }
 #app.is-mobile .bar > #btnMenu { min-width: 36px; min-height: 36px; }
 #app.is-mobile .bar > .omk-top { flex: none; margin: 0; }
@@ -76,6 +76,13 @@
 #app.is-mobile .easy { padding-block: 0; }
 #app.is-mobile .transport .hist-btns { gap: 2px; }
 #app.is-mobile .transport .hist-btns button { width: 36px; min-height: 36px; }
+/* 宽屏手动切到紧凑模式时，限制单栏行长，保持预览、播放条和表单左右对齐。 */
+@media (min-width: 961px) {
+  #app.is-mobile .bar { padding-inline: max(10px, (100% - 936px) / 2); }
+  #app.is-mobile .pv-project-panel { right: max(10px, (100% - 936px) / 2); }
+  #app.is-mobile :is(.col-left, .col-right) { width: min(100%, 960px); margin-inline: auto; padding-inline: 12px; }
+  #app.is-mobile .col-stage > :is(.viewport, .transport) { width: min(100%, 936px); margin-inline: auto; }
+}
 @media (max-width: 460px) {
   #app.is-mobile .sec-h #linesInfo { order: 2; flex: 1 0 100%; min-width: 0; text-align: start; }
   #app.is-mobile .sec-h .sec-btns { flex-wrap: wrap; }
