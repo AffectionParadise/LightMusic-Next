@@ -54,6 +54,33 @@ const match = (options: Partial<MatchSelection>, live = () => true) =>
   fill.matchOne(t, AbortSignal.timeout(3000), live, { ...keep, ...options }, providers.lyrics, show)
 const resolve = (allow = true) => resolveLyrics(t, allow, AbortSignal.timeout(3000), providers, 'online')
 
+it('单曲补全按保留的发行版本核对封面，原始专辑和已补全专辑均受保护', async () => {
+  t.album = 'Original release'
+  expect(await match({ cover: 'online' })).toBe('unmatched')
+  expect(t.localMatch).toBeUndefined()
+  t.album = ''
+  t.localMatch = { album: 'Original release' }
+  expect(await match({ cover: 'online' })).toBe('unmatched')
+  vi.mocked(matchNetEase).mockResolvedValueOnce([{ ...candidate, album: '' }])
+  expect(await match({ cover: 'online' })).toBe('unmatched')
+  expect(t.localMatch).toEqual({ album: 'Original release' })
+  vi.mocked(matchNetEase).mockResolvedValueOnce([{ ...candidate, album: ' ORIGINAL RELEASE ' }])
+  expect(await match({ cover: 'online' })).toBe('updated')
+  expect(t.localMatch).toEqual({ album: 'Original release', cover })
+})
+
+it('同源后续条目只能补同专辑封面，不改变首选录音的歌词资格', async () => {
+  t.album = 'Original release'
+  vi.mocked(matchNetEase).mockResolvedValueOnce([
+    { ...candidate, restricted: true },
+    { ...candidate, album: t.album, duration: 201.5, remote: { id: '13', albumThumbUrl: 'https://p1.music.126.net/second.jpg' } }
+  ])
+  expect(await match({ cover: 'online', lyrics: 'online' })).toBe('partial')
+  expect(t.localMatch).toEqual({ cover: 'https://p1.music.126.net/second.jpg' })
+  expect(t.localLyricMatchId).toBeUndefined()
+  expect(providers.lyrics).not.toHaveBeenCalled()
+})
+
 it('combines original tags, matched cover and embedded lyrics, then changes only the lyric source', async () => {
   t.localMatch = { album: 'Previous lookup' }
   expect(await match({ metadata: 'imported', cover: 'online', lyrics: 'embedded' })).toBe('updated')

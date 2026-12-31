@@ -77,7 +77,10 @@ export function additions(track: Local, hit: Local, p: Fields) {
   if (p.fillAlbum && !track.album && !track.localMatch?.album && cleanText(hit.album))
     m.album = hit.album.trim()
   const cover = picture(hit.remote?.albumThumbUrl)
-  if (p.fillCover && !track.cover && !track.localMatch?.cover && cover && !/[?#]/.test(cover))
+  // 同一录音可能被收录到多张专辑。保留的专辑已知时，不能借用其他发行版或未注明专辑的封面。
+  const album = track.album || track.localMatch?.album
+  if (p.fillCover && !track.cover && !track.localMatch?.cover && cover && !/[?#]/.test(cover) &&
+      (!album || normalized(cleanText(hit.album)) === normalized(album)))
     m.cover = cover
   return m
 }
@@ -95,14 +98,15 @@ export function selectFields(
     (hit.album == null || typeof hit.album === 'string') && Number.isFinite(hit.duration) && hit.duration > 0)
   // 沿用录音匹配的阈值。同源靠前的记录可能缺少专辑或封面，后续结果只能补空位。
   const available = { ...track, localMatch: { ...track.localMatch, ...selected } }
+  let best: Local | undefined
   for (const match of rankSources(ref, songs)) {
     if (match.score < 6) break
+    // 单曲匹配只用首选录音关联歌词。补图命中其他条目时，不能切换歌词或改变访问资格。
+    best ??= match.t
     const added = additions(available, match.t, prefs)
-    const album = track.album || available.localMatch.album
-    if (album && added.cover && match.t.album && normalized(match.t.album) !== normalized(album)) delete added.cover
     Object.assign(available.localMatch, added)
     Object.assign(selected, added)
-    if (!wantsMatch(available, prefs)) return { complete: true }
+    if (!wantsMatch(available, prefs)) return { complete: true, best }
   }
   let near: Candidate | undefined
   if (!Object.keys(selected).length) {
@@ -112,5 +116,5 @@ export function selectFields(
         near = candidate
     }
   }
-  return { complete: false, near }
+  return { complete: false, near, best }
 }

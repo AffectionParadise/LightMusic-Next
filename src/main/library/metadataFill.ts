@@ -7,7 +7,6 @@ import { selectedLocalLyrics } from '../../services/lyrics/songLyrics'
 import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import { trackChanged } from '../../core/queueTransfer'
 import { setTimeout as delay } from 'node:timers/promises'
-import { rankSources } from '../../core/match'
 import { matchFields, type LocalMatch, type MatchProgress } from '../../shared/localLibrary'
 import type { Local, Prefs } from '../../shared/model'
 import { ask } from '../decision'
@@ -204,6 +203,14 @@ export class MetadataFill {
       }, signal)
       if (ok !== 'confirm' || !live()) return 'cancelled'
       let candidate: Local | undefined
+      // 用户可同时还原原始标签并查找封面。只按此次操作后保留的专辑判断封面归属。
+      const next = { ...t.localMatch }
+      if (metadata === 'imported') {
+        delete next.title
+        delete next.artist
+        delete next.album
+      }
+      if (cover === 'embedded') delete next.cover
       const original = await stat(t.path)
       if (!original.isFile()) return 'ineligible'
       if (online && ref) {
@@ -219,18 +226,11 @@ export class MetadataFill {
         }
         if (!live()) return 'cancelled'
         const results = await matchNetEase(ref, hash.digest('hex'), AbortSignal.any([signal, AbortSignal.timeout(8000)]))
-        const hit = rankSources(ref, results.filter(r => r.source === 'NC' && !r.video))[0]
-        if (!hit || hit.score < 6) return 'unmatched'
-        candidate = hit.t
+        if (!live()) return 'cancelled'
+        candidate = selectFields({ ...t, localMatch: next }, ref, results, 'NC', prefs, next).best
+        if (!candidate) return 'unmatched'
       }
       if (!live()) return 'cancelled'
-      const next = { ...t.localMatch, ...(candidate && additions(t, candidate, prefs)) }
-      if (metadata === 'imported') {
-        delete next.title
-        delete next.artist
-        delete next.album
-      }
-      if (cover === 'embedded') delete next.cover
       const match = Object.keys(next).length ? next : undefined
       const changed = JSON.stringify(before.match) !== JSON.stringify(match)
       const source = lyrics === 'automatic' || lyrics === 'keep' ? undefined : lyrics
