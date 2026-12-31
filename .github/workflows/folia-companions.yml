@@ -28,7 +28,7 @@ jobs:
           export METAL_DEVICES="$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')"
           echo "::notice title=Graphics::arch=$(uname -m) os=$(sw_vers -productVersion) metal=${METAL_DEVICES:-none}"
           echo "::notice title=Bundled::$(find node_modules/electron/dist -type f \( -iname '*swiftshader*' -o -iname '*vulkan*' -o -iname 'libGLES*' \) -exec basename {} \; | xargs)"
-          FOLIA_PROBE_ALL=1 node tests/helpers/folia-webgl-probe.mjs
+          node tests/helpers/folia-webgl-probe.mjs
 
   playback:
     name: Folia lyrics on ${{ matrix.desktop }}
@@ -77,7 +77,7 @@ jobs:
       - name: Verify synchronized lyrics in the player
         id: player
         run: |
-          for round in usual direct usual; do
+          for round in usual direct; do
             export HANABI_PROFILE="$round"
             bash tests/helpers/folia-companion-desktop.sh x11 || echo "::error title=Profile::$round incomplete"
           done

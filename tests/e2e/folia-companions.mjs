@@ -139,11 +139,16 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
   const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
     : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })
-  if (cap.querySelectorAll('[data-companion]').length !== Object.keys(roles).length) return fail('副轨行数不符')
+  const tracks = Object.entries(roles).map(([role, words]) => ({ role, words, harmony: false }))
+  if (input?.harmonyFrom && time >= input.harmonyFrom)
+    tracks.push(...tracks.map(track => ({ ...track, harmony: true })))
+  const shown = Array.from(cap.querySelectorAll('[data-companion]'))
+  if (shown.length !== tracks.length)
+    return fail('副轨行数 ' + shown.length + ' / ' + tracks.length + ' ' + shown.map(r => r.textContent).join('|'))
   const positions = []
   const progress = { original: clock }
-  for (const [role, [left, right, split]] of Object.entries(roles)) {
-    const row = cap.querySelector('[data-companion="' + role + '"]')
+  for (const { role, words: [left, right, split], harmony } of tracks) {
+    const row = shown.find(el => el.dataset.companion === role && el.hasAttribute('data-harmony') === harmony)
     if (!visible(row) || row.textContent !== left + right)
       return fail(role + ' 正文异常 ' + row?.textContent)
     const parts = Array.from(row.querySelectorAll('[data-syllable]'))
@@ -197,7 +202,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
       return fail(role + ' 进度 ' + percentages + ' / ' + expected)
     if (moving && percentages[0] + percentages[1] <= baseline[role][0] + baseline[role][1])
       return fail(role + ' 恢复后未推进 ' + percentages + ' / ' + baseline[role])
-    progress[role] = percentages
+    progress[harmony ? 'harmony-' + role : role] = percentages
   }
   if (moving && (clock <= baseline.original || shownTime < time + 0.2 || shownTime >= end))
     return fail('恢复播放后有轨道未推进 ' + JSON.stringify(progress))
@@ -296,8 +301,8 @@ try {
   writeFileSync(file + '.ttml', ttml)
   const inputs = stageFiles(dir)
   report.formats = inputs.map(f => f.name)
-  assert.equal(new Set(report.formats).size, 24)
-  assert.equal(inputs.length, 24)
+  assert.equal(new Set(report.formats).size, 28)
+  assert.equal(inputs.length, 28)
   async function open(path) {
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
@@ -445,11 +450,21 @@ try {
             })
             row.rendered = ready.mode ?? ''
             if (ready.mode === id && !ready.pending && ready.content) {
-              if(id === 'hanabi') row.profile=await host.evaluate(t=>({
-                marks:Object.fromEntries(performance.getEntriesByType('mark').filter(e=>e.name.startsWith('lm-')).map(e=>[e.name.split(':').at(-1),Math.round(performance.timeOrigin+e.startTime-t)])),
-                canvases:Array.from(document.querySelectorAll('canvas')).map(c=>[c.width,c.height]),
-                resources:performance.getEntriesByType('resource').filter(e=>/hanabi/i.test(e.name)).slice(-5).map(e=>[e.name.split('/').at(-1),Math.round(performance.timeOrigin+e.responseEnd-t)])
-              }),requestedAt)
+              if (id === 'hanabi') {
+                row.profile = await host.evaluate(t => ({
+                  marks: Object.fromEntries(performance.getEntriesByType('mark')
+                    .filter(e => e.name.startsWith('lm-hanabi:'))
+                    .map(e => [e.name.slice(10), Math.round(performance.timeOrigin + e.startTime - t)])),
+                  canvases: Array.from(document.querySelectorAll('canvas')).map(c => [c.width, c.height]),
+                  previous: performance.getEntriesByName('lm-lumiere').map(e=>Math.round(performance.timeOrigin+e.startTime-t)).slice(-10),
+                  release: performance.getEntriesByName('lm-lumiere-free').map(e=>Math.round(performance.timeOrigin+e.startTime-t))
+                }), requestedAt)
+                if (!row.profile.marks.drawn) {
+                  if (Date.now() - requestedAt >= readyTimeout) throw Error('花火首绘未提交')
+                  await w.waitForTimeout(40)
+                  continue
+                }
+              }
               break
             }
           }
@@ -460,7 +475,6 @@ try {
         await w.waitForTimeout(70)
       }
       row.readyMs = Date.now() - started
-      row.total=Date.now()-requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
@@ -476,7 +490,10 @@ try {
             id,
             requested,
             plain,
-            input: input && { main: input.main, roles: input.roles, wordSplit: input.wordSplit, overlap: input.overlap },
+            input: input && {
+              main: input.main, roles: input.roles, wordSplit: input.wordSplit,
+              overlap: input.overlap, harmonyFrom: input.harmonyFrom
+            },
             time,
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
@@ -610,7 +627,7 @@ try {
         phase + ' ' + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
     }
     errors.length = 0
-    console.log('::notice title=Timings '+env.HANABI_PROFILE+' '+requested+'::'+JSON.stringify({ready:row.readyMs,total:row.total,...row.profile,error:row.error,worst:Math.max(0,...row.formats.flatMap(f=>f.samples.map(s=>s.elapsed)))}))
+    console.log('::notice title=Timings '+env.HANABI_PROFILE+' '+requested+'::'+JSON.stringify({ready:row.readyMs,...row.profile,error:row.error,worst:Math.max(0,...row.formats.flatMap(f=>f.samples.map(s=>s.elapsed)))}))
     report.rows.push(row)
     save()
     console.log(report.rows.length, requested, row.rendered, row.status, row.error ?? '')

@@ -437,6 +437,78 @@ export function stageFiles(dir) {
     roles: roles(['花', '朵'], ['ha', 'na'], ['は', 'な']),
     overlap: true
   })
+  // 同一 UTF-16 总长度下分别提供完整字符和断开的代理对，第二种只能整行处理。
+  for (const valid of [true, false]) {
+    const words = valid ? '𠮷野' : '𠮷田'
+    add(
+      valid ? 'ColorLyrics-UTF16' : 'ColorLyrics-invalid',
+      'json',
+      {
+        syncType: 'SYLLABLE_SYNCED',
+        lines: [
+          {
+            words,
+            startTimeMs: '1000',
+            endTimeMs: '5000',
+            syllables: [
+              { numChars: valid ? 2 : 1, startTimeMs: '1000' },
+              { numChars: valid ? 1 : 2, startTimeMs: '3000' }
+            ]
+          },
+          { words: '終', startTimeMs: '5000' }
+        ]
+      },
+      words,
+      valid
+        ? roles(['吉', '野'], ['yoshi', 'no'], ['よし', 'の'])
+        : roles(['吉', '田'], ['yoshi', 'da'], ['よし', 'だ']),
+      true,
+      // 断开的代理对丢弃源音节。舞台用完整字符按 2:1 的 UTF-16 长度模拟进度。
+      valid ? 3 : 1 + (4 * 2) / 3
+    )
+  }
+  const voice = {
+    startTime: 1,
+    endTime: 5,
+    words: [],
+    alternateTexts: [
+      { role: 'translation', language: 'en', text: 'Sky' },
+      { role: 'translation', language: 'zho-Hans', text: '天空' },
+      { role: 'romanization', language: 'ja-Hira', text: '  ' },
+      { role: 'romanization', language: 'ja-Hira', text: 'そら' },
+      { role: 'romanization', language: 'ja-Latn', text: 'sora' }
+    ]
+  }
+  add(
+    'FIA-alternates',
+    'fia',
+    {
+      format: 'folia-lyricdata',
+      version: 1,
+      lyrics: {
+        lines: [
+          { ...voice, fullText: '空', backgroundVocals: [{ ...voice, startTime: 3, text: '空' }] },
+          { fullText: '終', startTime: 8, endTime: 10, words: [] }
+        ]
+      }
+    },
+    '空',
+    roles('天空', 'sora', 'そら'),
+    false
+  )
+  cases.at(-1).harmonyFrom = 3
+  add(
+    'TTML-complete',
+    'ttml',
+    '<tt><body><p begin="1s" end="5s"><span begin="1s" end="3s">山' +
+      '<span ttm:role="x-translation" xml:lang="zh-hans">大山</span></span>' +
+      '<span begin="3s" end="5s">川</span>' +
+      '<span ttm:role="x-translation" xml:lang="zh-Hans">大山河川</span></p></body></tt>',
+    '山川',
+    roles('大山河川', ['yama', 'kawa'], ['やま', 'かわ']),
+    true,
+    3
+  )
   return cases
 }
 

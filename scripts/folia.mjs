@@ -116,6 +116,10 @@ async function compile(work, outDir) {
             if (code.split(anchor).length !== 2) throw Error('Folia style boundary changed')
             return code.replace(anchor, anchor + '{props.stageMarker?.(shownMode)}')
           }
+          if (id.endsWith('/lumiere/createLumierePixiRuntime.ts')) {
+            return code.replace("this.destroyed = true;", "performance.mark('lm-lumiere-free');this.destroyed = true;")
+              .replaceAll("this.app.renderer.render(this.app.stage);", "performance.mark('lm-lumiere');this.app.renderer.render(this.app.stage);")
+          }
           if (id.endsWith('/hanabi/createHanabiPixiRuntime.ts')) {
             const phases = [
               ['const pixi = await loadPixi();', 'start'],

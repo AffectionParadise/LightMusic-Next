@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
-import { companionArgs, companionFiles } from '../helpers/lyric-companion-files.mjs'
+import { companionArgs, companionFiles, stageFiles } from '../helpers/lyric-companion-files.mjs'
 
 // 静音数据只提供音频时钟。各副轨刻意错开分界点，避免主词的进度碰巧通过检查。
 function silence() {
@@ -258,6 +258,40 @@ try {
   const body = await w.locator('.lyric-scroll').innerText()
   for (const part of ['海','大海','umi','うみ','風','微风','kaze','かぜ']) assert.ok(body.includes(part), part)
   console.log('通过 OpenLyrics 无时间多轨正文检查')
+  const repeat = join(dir, '反复.xml')
+  writeFileSync(repeat, '<song xml:lang="ja"><properties><verseOrder>a a</verseOrder></properties><lyrics>' +
+    '<verse name="a"><lines>空</lines><lines>山</lines></verse>' +
+    '<verse name="a" lang="zh"><lines/><lines>高山</lines></verse></lyrics></song>')
+  await open(repeat)
+  await w.locator('.lyric-scroll').filter({ hasText: '高山' }).waitFor({ state: 'visible' })
+  assert.deepEqual((await read()).lines.map(l => [l.time, l.text, l.sub ?? '']), [
+    [-1, '空', ''], [-1, '山', '高山'], [-1, '空', ''], [-1, '山', '高山']
+  ])
+  assert.equal((await w.locator('.lyric-scroll').innerText()).match(/高山/g)?.length, 2)
+  console.log('通过 OpenLyrics 空行与反复检查')
+  const boundary = join(dir, '分界')
+  mkdirSync(boundary)
+  const boundaries = stageFiles(boundary).filter(f =>
+    ['ColorLyrics-UTF16', 'ColorLyrics-invalid', 'FIA-alternates', 'TTML-complete'].includes(f.name))
+  assert.equal(boundaries.length, 4)
+  for (const input of boundaries) {
+    await open(input.path)
+    await seek(2.5)
+    const sub = input.roles.translation.slice(0, 2).join('')
+    await row.filter({ hasText: sub }).waitFor({ state: 'attached' })
+    const line = (await read()).lines.find(l => l.text === input.main)
+    assert.equal(line?.sub, sub)
+    assert.equal(line.roman, input.roles.romanization.slice(0, 2).join(''))
+    assert.equal(line.kana, input.roles.kana.slice(0, 2).join(''))
+    if (input.name === 'ColorLyrics-UTF16') assert.deepEqual(line.words.map(w => w.text), ['𠮷', '野'])
+    if (input.name === 'ColorLyrics-invalid') assert.deepEqual(line.words, [])
+    if (input.name === 'TTML-complete') assert.equal(line.subWords?.length ?? 0, 0)
+    if (input.name === 'FIA-alternates') {
+      const backing = line.backing?.[0]
+      assert.deepEqual([backing?.sub, backing?.roman, backing?.kana], ['天空', 'sora', 'そら'])
+    }
+    console.log('通过多轨分界检查', input.name)
+  }
   const amll = join(dir, '整行.amll')
   writeFileSync(amll, JSON.stringify([{
     startTime: 1000, endTime: 5000, romanLyric: 'yamakawa', translatedLyric: '山河',
