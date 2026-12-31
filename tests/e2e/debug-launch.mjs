@@ -47,8 +47,8 @@ for (const [config, name] of [[main, 'LightMusic（快照）'], [hot, 'LightMusi
   assert.equal(ready.killOnServerStop, true)
   assert.ok(renderer.cascadeTerminateToConfigurations.includes(config.name))
   if (config === hot) {
-    assert.equal(config.runtimeExecutable, 'npm')
-    assert.ok(config.runtimeArgs.includes('--remoteDebuggingPort=' + renderer.port))
+    assert.equal(config.program, '${workspaceFolder}/scripts/debug-hot.mjs')
+    assert.ok(config.args.includes('--remoteDebuggingPort=' + renderer.port))
     const pattern = new RegExp(ready.pattern)
     assert.match('DevTools listening on ws://127.0.0.1:' + renderer.port + '/devtools/browser/id', pattern)
     assert.doesNotMatch('starting electron app...', pattern)

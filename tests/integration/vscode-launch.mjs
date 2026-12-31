@@ -43,6 +43,22 @@ for (const platform of ['osx', 'linux']) {
   })
 }
 
+test('快速重启时等待正在退出的调试器释放端口，不与旧会话握手', async () => {
+  let contacts = 0
+  const previous = createServer(socket => { contacts++; socket.destroy() })
+  previous.listen(0, '127.0.0.1')
+  await once(previous, 'listening')
+  const { port } = previous.address()
+  const timer = setTimeout(() => previous.close(), 60)
+  try {
+    assert.equal(await rendererPortAvailable(port), true)
+    assert.equal(contacts, 0)
+  } finally {
+    clearTimeout(timer)
+    if (previous.listening) await new Promise(resolve => previous.close(resolve))
+  }
+})
+
 // Windows 上借用 Git 自带的 POSIX 解释器。实际执行本机 Node.js，避免依赖用户的版本管理器。
 const shell = process.platform === 'win32'
   ? resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../usr/bin/sh.exe')
@@ -91,6 +107,11 @@ test('跳过 PATH 中的失效版本，保留后续含空格的安装路径', ()
 test('空 PATH 下快照可使用 macOS 的 fnm 安装', () => {
   launch(snapshot, 'osx', 'Library/Application Support/fnm/node-versions/v26.0.0/installation/bin')
 })
-test('热更新从 nvm 找到配套的 npm 和 node', () => {
+test('热更新直接使用 nvm 的 Node，启动参数不经命令解释器二次解析', () => {
+  assert.equal(hot.program, '${workspaceFolder}/scripts/debug-hot.mjs')
+  assert.equal(hot.runtimeExecutable, undefined)
+  assert.equal(hot.windows.runtimeExecutable, undefined)
+  assert.equal(hot.runtimeArgs, undefined)
+  assert.equal(hot.args[0], '--remoteDebuggingPort=' + configurations.find(c => c.name === hot.serverReadyAction.name).port)
   launch(hot, 'linux', '.nvm/versions/node/v26.0.0/bin', '~/old')
 })

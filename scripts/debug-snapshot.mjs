@@ -53,7 +53,7 @@ function removeSnapshot(dir) {
   }
 }
 
-// 停止 F5 可能直接终止启动器，跳过 finally。只回收带标记且确认 Electron 已退出的快照。
+// 停止 F5 可能跳过 finally。只回收带标记且确认构建进程或接管快照的 Electron 已退出的目录。
 function reclaimSnapshots(parent) {
   for (const item of readdirSync(parent, { withFileTypes: true })) {
     if (!item.isDirectory() || !/^session-[a-zA-Z0-9]{6}$/.test(item.name)) continue
@@ -80,8 +80,10 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
   if (realpathSync(parent) !== parent) throw new Error('调试快照目录应位于当前项目内')
   reclaimSnapshots(parent)
   const dir = mkdtempSync(join(parent, 'session-'))
+  const marker = join(dir, '.lightmusic-next.pid')
   let stopStage
   try {
+    writeFileSync(marker, String(process.pid), { flag: 'wx' })
     const [assets, player] = await Promise.allSettled([
       prepareAssets(dir, deferFolia),
       buildPlayer(join(dir, 'out'))
@@ -96,6 +98,8 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
     else await buildFolia(join(dir, 'out/folia'))
     env.LIGHTMUSIC_PROFILE = snapshotProfile(env.LIGHTMUSIC_PROFILE)
     console.log('轻音调试快照准备耗时', Math.round(performance.now() - started), 'ms')
+    // 外部调用方可能启动独立的 Electron。交接窗口内宁可保留无标记目录，也不能误删存活子进程的资源。
+    rmSync(marker)
     return await run(dir, env)
   } finally {
     await stopStage?.()

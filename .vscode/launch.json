@@ -63,19 +63,19 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"],
+      "program": "${workspaceFolder}/scripts/debug-hot.mjs",
+      "args": ["--remoteDebuggingPort=9322"],
       "env": {
         "ELECTRON_RUN_AS_NODE": null,
         "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-profile"
       },
       "osx": {
         "runtimeExecutable": "/bin/sh",
-        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "npm", "run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"]
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "node"]
       },
       "linux": {
         "runtimeExecutable": "/bin/sh",
-        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "npm", "run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"]
+        "runtimeArgs": ["${workspaceFolder}/scripts/vscode-node.sh", "node"]
       },
       "windows": {
         "env": {

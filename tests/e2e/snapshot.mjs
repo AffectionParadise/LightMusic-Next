@@ -84,7 +84,8 @@ try {
   const unmarked = mkdtempSync(join(sessions, 'session-'))
   const audio = resolve('快照测试.wav')
   writeFileSync(audio, silentWave())
-  const snapshot = await withSnapshot(async (dir, env) => {
+  const snapshotTask = withSnapshot(async (dir, env) => {
+    assert.ok(!existsSync(join(dir, '.lightmusic-next.pid')), '交给调用方后不再使用构建进程标记')
     assert.ok(existsSync(active) && existsSync(unmarked) && !existsSync(exited))
     assert.equal(env.ELECTRON_RENDERER_URL, undefined)
     assert.equal(env.LIGHTMUSIC_PROFILE, profile)
@@ -166,6 +167,13 @@ try {
       await app.close()
     }
   })
+  // 在首次异步挂起时模拟按下停止。即使还没有 Electron 进程，也能判断哪一个快照由当前启动器构建。
+  const preparing = readdirSync(sessions).map(name => join(sessions, name))
+    .filter(dir => dir !== active && dir !== unmarked)
+  assert.equal(preparing.length, 1)
+  assert.equal(readFileSync(join(preparing[0], '.lightmusic-next.pid'), 'utf8'), String(process.pid))
+  const snapshot = await snapshotTask
+  assert.equal(snapshot, preparing[0])
   assert.ok(!existsSync(snapshot) && existsSync(profile) && existsSync('out/main/index.js'))
   if (process.platform === 'win32') {
     writeFileSync(join(profile, 'lockfile'), 'stale')
