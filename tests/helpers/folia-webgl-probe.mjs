@@ -9,15 +9,15 @@ import { graphics } from './folia-gpu.mjs'
 const angle = ['--use-gl=angle']
 const swift = ['--enable-unsafe-swiftshader']
 export const probes = {
-  system: [],
-  metal: [...angle, '--use-angle=metal'],
-  gl: [...angle, '--use-angle=gl'],
-  glOffscreen: [...angle, '--use-angle=gl', '--disable-gpu-compositing'],
-  swift: [...angle, '--use-angle=swiftshader', ...swift],
-  webgl: [...angle, '--use-angle=swiftshader-webgl', ...swift],
-  swiftOffscreen: [...angle, '--use-angle=swiftshader', ...swift, '--disable-gpu-compositing'],
-  swiftOnly: ['--disable-gpu', ...swift],
-  webglOffscreen: [...angle, '--use-angle=swiftshader-webgl', ...swift, '--disable-gpu-compositing']
+  system: ['--ignore-gpu-blocklist','--enable-webgl','--enable-gpu'],
+  boostedMetal: [...angle,'--use-angle=metal','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu'],
+  boostedGL: [...angle,'--use-angle=gl','--ignore-gpu-blocklist','--enable-webgl','--enable-gpu'],
+  boostedSwift: [...angle,'--use-angle=swiftshader',...swift,'--ignore-gpu-blocklist','--enable-webgl','--enable-gpu'],
+  boostedSwiftW: [...angle,'--use-angle=swiftshader-webgl',...swift,'--ignore-gpu-blocklist','--enable-webgl','--enable-gpu'],
+  softwareGL: [...angle,'--use-angle=gl','--ignore-gpu-blocklist','--enable-webgl','--disable-gpu-compositing'],
+  softwareMetal: [...angle,'--use-angle=metal','--ignore-gpu-blocklist','--enable-webgl','--disable-gpu-compositing'],
+  softwareSwift: [...angle,'--use-angle=swiftshader',...swift,'--ignore-gpu-blocklist','--enable-webgl','--disable-gpu-compositing'],
+  noAccel:['--disable-gpu',...swift,'--ignore-gpu-blocklist','--enable-webgl']
 }
 
 if (import.meta.main) {
@@ -54,9 +54,13 @@ if (import.meta.main) {
       const page = await app.firstWindow({ timeout: 12000 })
       await page.waitForLoadState()
       const g = await graphics(app, page)
+      const detail = await app.evaluate(async ({app})=>{
+        const gpu=await app.getGPUInfo('complete').catch(()=>({}))
+        return {init:gpu.auxAttributes?.initializationTime,gl:gpu.auxAttributes?.glImplementationParts,device:gpu.gpuDevice?.map(d=>d.deviceString)}
+      })
       if (g.arch !== process.arch) throw Error('Electron 架构不匹配')
       summary.push({
-        name,
+        name,detail,
         pixels: g.pixels,
         hardware: g.hardware,
         status: g.webgl,

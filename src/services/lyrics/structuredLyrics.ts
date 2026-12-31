@@ -113,6 +113,8 @@ export function colorLyrics(value: unknown) {
         const body = chars ? chars.slice(left, offset).join('') : text.slice(left, offset)
         return { start: ms(s.startTimeMs), end: ms(s.endTimeMs), text: body }
       })
+      // 总长度正确也可能把一个扩展汉字拆成两半。保留原句和行时钟，避免生成非法的逐字片段。
+      if (words.some(w => /\p{Surrogate}/u.test(w.text))) return { start, end, text }
       return wordLine({ start, end, text }, words)
     })
     if (!rows.length || (synced && !rows.some((r) => Number.isSafeInteger(r.start) && r.text.trim())))

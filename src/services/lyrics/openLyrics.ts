@@ -18,7 +18,8 @@ export function songbook(raw: string) {
   const verses = new Map<string, Map<string, Verse>>()
   let size = 0
   function put(name: string, language: string, translit: string, lines: string[], repeat = 1) {
-    if (!lines.some((l) => l.trim())) return
+    // 空的 lines 也是一个位置。单独丢弃会让同段剩余的翻译与原文行数不等。
+    if (!lines.length) return
     const group = verses.get(name) ?? new Map<string, Verse>()
     const key = language + '/' + translit
     const verse = group.get(key) ?? { language, translit, lines: [] as string[] }
@@ -62,6 +63,11 @@ export function songbook(raw: string) {
     }
     put(section, '', '', lines)
   }
+  // 全空版本不参与主轨选择。只在展开反复段之前扫描一次。
+  for (const [name, group] of verses) {
+    for (const [key, verse] of group) if (!verse.lines.some(Boolean)) group.delete(key)
+    if (!group.size) verses.delete(name)
+  }
   const instruments = new Set(
     lyrics
       .children('instrument')
@@ -71,13 +77,14 @@ export function songbook(raw: string) {
   const sequence = order.filter((name) => !instruments.has(name))
   const keys = sequence.length && sequence.every((name) => verses.has(name)) ? sequence : [...verses.keys()]
   const voices: Line[] = []
-  let expanded = 0
+  let expanded = 0, positions = 0
   for (const name of keys) {
     const variants = [...verses.get(name)!.values()]
     const originals = variants.filter(
       (v) => !v.translit && !kanaLanguage(v.language) && !romanLanguage(v.language)
     )
     const lead = originals.find((v) => v.language === lang) ?? originals[0] ?? variants[0]
+    if ((positions += lead.lines.length) > 50000) throw Error('Oversized verse order')
     // 缺少位置标志时只在当前段落内按等行数匹配，防止一段缺字导致后续反复段错位。
     const companions = variants.filter(
       (v) =>
@@ -93,7 +100,7 @@ export function songbook(raw: string) {
         expanded += value.length
         addLanguageText(line, v.translit || v.language, value, !!v.translit)
       }
-      if (expanded > 4000000 || voices.length >= 50000) throw Error('Oversized verse order')
+      if (expanded > 4000000) throw Error('Oversized verse order')
       voices.push(line)
     }
   }

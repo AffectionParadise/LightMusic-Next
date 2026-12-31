@@ -116,6 +116,27 @@ async function compile(work, outDir) {
             if (code.split(anchor).length !== 2) throw Error('Folia style boundary changed')
             return code.replace(anchor, anchor + '{props.stageMarker?.(shownMode)}')
           }
+          if (id.endsWith('/hanabi/createHanabiPixiRuntime.ts')) {
+            const phases = [
+              ['const pixi = await loadPixi();', 'start'],
+              ['const context = await makePixiContext', 'context'],
+              ['const app = new pixi.Application();', 'app'],
+              ['await app.init({', 'init'],
+              ['if (app.renderer.type !==', 'initialized'],
+              ['const runtime = new HanabiPixiRuntime', 'runtime'],
+              ['await runtime.install();', 'install'],
+              ['this.resizeToHost(true);', 'resize'],
+              ["await linkPixiPrograms(", 'link'],
+              ['this.options.host.appendChild(this.app.canvas);', 'append'],
+              ['this.resizeObserver.observe(this.options.host);', 'render'],
+              ['if (!this.options.paused) this.app.start();', 'drawn']
+            ]
+            for(const [anchor,label] of phases) {
+              if(!code.includes(anchor)) throw Error('Hanabi phase ' + label)
+              code=code.replace(anchor, "performance.mark('lm-hanabi:" + label + "');" + anchor)
+            }
+            return code
+          }
           if (id.endsWith('/community/huajian/vendor/pixi.min.mjs')) {
             // Pixi 的 getTestContext() 会在旧上下文丢失后新建上下文，销毁时只检查现有探针。
             const probe = /let (\w+);function (\w+)\(\)\{return\(!\1\|\|\1!=null&&\1\.isContextLost\(\)\)/.exec(code)

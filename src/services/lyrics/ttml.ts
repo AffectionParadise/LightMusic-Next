@@ -2,7 +2,7 @@ import { load } from 'cheerio'
 import type { Cue } from './structuredLyrics'
 import { ms, cues } from './subtitleTiming'
 import { type Line, type Word, timedPart } from '../../core/lyrics'
-import { addVocalTrack, fitVocalWords, kanaLanguage } from './vocalTrack'
+import { addVocalTrack, fitVocalWords, kanaLanguage, languageKey } from './vocalTrack'
 
 // 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
 export function ttml(raw: string) {
@@ -214,7 +214,7 @@ export function ttml(raw: string) {
         const owner = part.is('[begin]') ? part : part.parentsUntil(node).filter('span[begin]').first()
         const onset = clock(owner.attr('begin'))
         if (Number.isFinite(onset) && !part.find('[begin]').length) {
-          const id = note.type + ':' + note.language.toLowerCase()
+          const id = note.type + ':' + languageKey(note.language)
           const list = fragments.get(id) ?? []
           list.push({ note, onset, stop: clock(owner.attr('end')) })
           fragments.set(id, list)
@@ -268,7 +268,8 @@ export function ttml(raw: string) {
         const last = parts.at(-1)!
         last.text = last.text.trimEnd()
         const role = type === 'sub' ? 'translation' : type === 'roman' ? 'romanization' : 'kana'
-        const complete = voice.alternateTexts?.find(t => t.role === role && (t.language ?? '') === language)
+        const complete = voice.alternateTexts?.find(t =>
+          t.role === role && languageKey(t.language ?? '') === languageKey(language))
         const value = complete?.text ?? parts.map(p => p.text).join('')
         const words = fitVocalWords(value, parts)
         if (words) addVocalTrack(voice, type, { time: parts[0].startTime, endTime: last.endTime, text: value, words }, language)

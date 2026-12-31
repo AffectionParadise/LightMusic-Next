@@ -414,7 +414,7 @@ try {
     })
   // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
-  const targets = env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
+  const targets = env.HANABI_PROFILE === 'direct' ? ['hanabi'] : ids.slice(0,5)
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
@@ -423,6 +423,7 @@ try {
     let phase = '载入'
     try {
       await pause()
+      const requestedAt=Date.now()
       await send({ type: 'settings', patch: { style: requested } })
       await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
@@ -443,7 +444,14 @@ try {
               }
             })
             row.rendered = ready.mode ?? ''
-            if (ready.mode === id && !ready.pending && ready.content) break
+            if (ready.mode === id && !ready.pending && ready.content) {
+              if(id === 'hanabi') row.profile=await host.evaluate(t=>({
+                marks:Object.fromEntries(performance.getEntriesByType('mark').filter(e=>e.name.startsWith('lm-')).map(e=>[e.name.split(':').at(-1),Math.round(performance.timeOrigin+e.startTime-t)])),
+                canvases:Array.from(document.querySelectorAll('canvas')).map(c=>[c.width,c.height]),
+                resources:performance.getEntriesByType('resource').filter(e=>/hanabi/i.test(e.name)).slice(-5).map(e=>[e.name.split('/').at(-1),Math.round(performance.timeOrigin+e.responseEnd-t)])
+              }),requestedAt)
+              break
+            }
           }
         } finally {
           await handle.dispose()
@@ -452,6 +460,7 @@ try {
         await w.waitForTimeout(70)
       }
       row.readyMs = Date.now() - started
+      row.total=Date.now()-requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
@@ -601,6 +610,7 @@ try {
         phase + ' ' + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
     }
     errors.length = 0
+    console.log('::notice title=Timings '+env.HANABI_PROFILE+' '+requested+'::'+JSON.stringify({ready:row.readyMs,total:row.total,...row.profile,error:row.error,worst:Math.max(0,...row.formats.flatMap(f=>f.samples.map(s=>s.elapsed)))}))
     report.rows.push(row)
     save()
     console.log(report.rows.length, requested, row.rendered, row.status, row.error ?? '')

@@ -1,6 +1,8 @@
 import type { Line } from '../../shared/lyricLine'
 
 export const kanaLanguage = (tag: string) => /^(?:ja|jpn)[-_](?:hira|kana|hrkt)(?:[-_]|$)/i.test(tag)
+export const chineseLanguage = (tag: string) => /^(?:zh|zho|cmn)(?:[-_]|$)/i.test(tag)
+export const languageKey = (tag: string) => tag.toLowerCase().replaceAll('_', '-')
 export const romanLanguage = (tag: string) =>
   /^(?:ja|jpn|zh|zho|cmn|yue|ko|kor|ru|ar|th|hi|und)[-_]latn(?:[-_]|$)/i.test(tag)
 
@@ -30,7 +32,7 @@ export const languageTag =
 
 // 先认明确的角色，再区分书写系统。仅凭 ja 或 zh 不能断定是音译；显式 trans.en 也不是读音。
 export function roleTag(tag: string): [CompanionRole, number] | undefined {
-  const normalized = tag.toLowerCase().replaceAll('_', '-')
+  const normalized = languageKey(tag)
   const parts = normalized.split('.')
   if (parts.length > 2) return
   for (const key of companionRoles) {
@@ -87,7 +89,8 @@ export function addVocalTrack(voice: Line, key: 'sub' | 'roman' | 'kana', track:
   if (!text.trim()) return
   const alternatives = (voice.alternateTexts ??= [])
   const lang = language.slice(0, 64) || undefined
-  const existing = alternatives.find((t) => t.role === role && t.text === text && t.language === lang)
+  const existing = alternatives.find((t) =>
+    t.role === role && t.text === text && languageKey(t.language ?? '') === languageKey(lang ?? ''))
   if (existing) {
     if (words.length && !existing.syllables?.length) existing.syllables = words
   } else if (alternatives.length < 64) {
@@ -95,7 +98,7 @@ export function addVocalTrack(voice: Line, key: 'sub' | 'roman' | 'kana', track:
   }
   if (voice[key] === text) {
     if (words.length && !voice[clocks]?.length) voice[clocks] = words
-  } else if (!voice[key] || (key === 'sub' && /^(?:zh|zho|cmn)(?:[-_]|$)/i.test(language))) {
+  } else if (!voice[key] || (key === 'sub' && chineseLanguage(language))) {
     voice[key] = text
     if (words.length) voice[clocks] = words
     else delete voice[clocks]
