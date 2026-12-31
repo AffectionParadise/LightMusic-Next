@@ -26,7 +26,7 @@ async function delayDrawing(page) {
 }
 
 // 编辑器占用舞台期间，旧预览会按设计卸载。返回参数页后，跨行和仅修改编排都应复用同一个排版文档。
-export async function checkPreview({ frame, w, field, controls, open, t, reduce }) {
+export async function checkPreview({ frame, w, field, controls, open, t, reduce, wire }) {
   const surfaceSelector = w.locator('.fx-screen iframe')
   const generate = controls.getByRole('button', { name: t('一键生成', 'Generate'), exact: true })
   // 预览时钟早于画布可见。先在新文档建立时订阅，避免慢启动时漏掉首次跨行。
@@ -41,6 +41,7 @@ export async function checkPreview({ frame, w, field, controls, open, t, reduce 
   })
   let previous
   for (let round = 0; round < 2; round++) {
+    wire.mark('preview-' + (round + 1))
     const editor = round ? await open() : frame
     if (previous) assert.ok(previous.isDetached())
     if (!round) {

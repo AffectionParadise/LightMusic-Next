@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,7 @@ import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkPreview } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow, watchPvWindow } from '../helpers/pv-window.mjs'
+import { pvTransport } from '../helpers/pv-transport.mjs'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
@@ -50,16 +52,19 @@ writeFileSync(join(dir, 'library.json'), JSON.stringify({
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.') + '/.', '--mute-audio'], env })
+const wire = pvTransport(process.argv.includes('--trace-connection'))
+const app = await wire.launch(() => electron.launch({ args: [resolve('.') + '/.', '--mute-audio'], env }))
 await using appSession = ownApplication(app)
+wire.mark('setup')
 let finishing = false
 let prematureClose = false
 const child = app.process()
 child.once('exit', (code, signal) => {
   if (!finishing || prematureClose || code) console.log('主进程退出', { code, signal, finishing })
 })
-child.stderr?.on('data', chunk => {
-  for (const line of chunk.toString().split('\n')) if (line.startsWith('PV-LIFETIME ')) console.log(line.trim())
+// 主进程的单行事件可能跨越两段管道数据。
+if (child.stderr) createInterface({ input: child.stderr }).on('line', line => {
+  if (line.startsWith('PV-LIFETIME ')) console.log(line.trim())
 })
 await app.evaluate(({ app }) => {
   app.on('before-quit', () => console.error('PV-LIFETIME before-quit'))
@@ -179,6 +184,7 @@ async function testEditor() {
     return checkDrop({ w, pick, waitFile, decision, open: () => open('PV 0', false), answer, field, shot, audio: data[ids[1]].path })
   const frame = await open()
   windowProbe = await watchPvWindow(app, w)
+  wire.mark('editor')
   const el = id => frame.locator('#' + id)
   const info = await frame.evaluate(() => {
     const { audio, project, mode, plan } = window.J.ui
@@ -200,15 +206,15 @@ async function testEditor() {
   if (process.argv.includes('--close'))
     return checkClose({ frame, w, open, field, decision, answer })
   if (process.argv.includes('--preview'))
-    return checkPreview({ frame, w, field, controls, open, t, reduce })
+    return checkPreview({ frame, w, field, controls, open, t, reduce, wire })
   if (process.argv.includes('--matrix'))
-    return checkMatrix({ app, frame, w, shot, en, day, reduce, settle: settleSurface })
+    return checkMatrix({ app, frame, w, shot, en, day, reduce, settle: settleSurface, wire })
   if (process.argv.includes('--publish'))
     return checkPublish({ frame, w, pick, waitFile })
   if (process.argv.includes('--project'))
     return checkProjectState({ frame, w, app, en, shot, pick, waitFile, status, decision, answer })
   if (process.argv.includes('--redesign'))
-    return checkRedesign({ frame, w, app, en, shot, settle: settleSurface })
+    return checkRedesign({ frame, w, app, en, shot, settle: settleSurface, wire })
   if (process.argv.includes('--editing') || process.argv.includes('--navigation'))
     return checkEditing({ frame, w, app, en, shot, pick, waitFile, status })
   await checkWorkspace({ frame, w, app, day, en, shot, reduce })
@@ -532,7 +538,9 @@ async function testEditor() {
 try {
   await testEditor()
   assert.deepEqual(errors, [])
+  wire.verify()
 } catch (error) {
+  wire.mark('diagnosis')
   // 诊断阶段页面也可能已退出，保留第一个失败位置，不能用截图或状态查询的错误取代它。
   console.log('首次失败', error.stack, { closed: w.isClosed(), exit: child.exitCode, signal: child.signalCode })
   try {
@@ -542,7 +550,8 @@ try {
       await shot('failure')
     }
   } catch (diagnostic) { console.log('收集界面状态失败', diagnostic.message) }
-  if (!await recoverPvWindow({ error, session: appSession, probe: windowProbe, errors, shots })) throw error
+  if (!await recoverPvWindow({ error, session: appSession, probe: windowProbe, errors, shots, wire })) throw error
 } finally {
   finishing = true
+  wire.mark('cleanup')
 }

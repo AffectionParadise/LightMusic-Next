@@ -303,7 +303,7 @@ async function inspectLines({ frame, shot, settle }) {
   assert.ok(await row.locator('.pv-line-state').first().isVisible())
 }
 
-async function inspectPreferences({ frame, w, en, shot, settle }) {
+async function inspectPreferences({ frame, w, en, shot, settle, wire }) {
   await frame.locator('#modeEasy').click()
   const action = frame.locator('#btnOmakaseBig')
   const shuffle = frame.locator('#btnShuffle')
@@ -326,11 +326,13 @@ async function inspectPreferences({ frame, w, en, shot, settle }) {
   await center(trigger)
   await shot('redesign-preferences')
   for (const id of ['eGlobalFx', 'eExtra', 'pvLockEasy']) {
+    wire.mark('click-' + id)
     const field = panel.locator('#' + id)
     const checked = await field.isChecked()
     await field.click()
     assert.equal(await field.isChecked(), !checked)
     if (id === 'pvLockEasy') assert.equal(await frame.locator('#pvLock').isChecked(), !checked)
+    wire.mark('space-' + id)
     await field.press('Space')
     assert.equal(await field.isChecked(), checked)
     if (en && id === 'eExtra') assert.match(await frame.locator('#toast').textContent(), /^Extra effects · (On|Off)$/)
@@ -413,7 +415,9 @@ export async function checkRedesign(context) {
   await inspectShot(context)
   await inspectStyles(context)
   await inspectLines(context)
+  context.wire.mark('preferences')
   await inspectPreferences(context)
+  context.wire.mark('compact')
   await inspectCompact(context, size)
   await frame.locator('#btnPrev').click()
   if (await frame.evaluate(() => window.J.ui.playing)) await frame.locator('#btnPlay').click()
@@ -427,5 +431,6 @@ export async function checkRedesign(context) {
     assert.match(await frame.locator('#bpm').getAttribute('placeholder'), /^Auto /)
     assert.doesNotMatch(await frame.locator('#cutInfo').innerText(), /\p{Script=Han}/u)
   }
+  context.wire.mark('library')
   await inspectLibrary(context, size)
 }

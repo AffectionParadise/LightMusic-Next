@@ -52,13 +52,14 @@ export function canRepeatPv(args, restarted, errors) {
     args.every(arg => checks.includes(arg) || modifiers.includes(arg))
 }
 
-export async function recoverPvWindow({ error, session, probe, errors, shots }) {
+export async function recoverPvWindow({ error, session, probe, errors, shots, wire }) {
   // 协议请求可能先于上下文的关闭事件报错。让同一轮关闭通知分发完再复核。
   await nextTurn()
-  if (!probe || !await session.disconnected(error) || !await probe()) return false
+  if (!await session.disconnected(error) || !probe || !await probe()) return false
   const args = process.argv.slice(2)
-  if (!canRepeatPv(args, process.env.LIGHTMUSIC_PV_RESTART, errors)) return false
+  if (!wire.canRecover() || !canRepeatPv(args, process.env.LIGHTMUSIC_PV_RESTART, errors)) return false
   console.warn('原编辑器文档仍可响应，渲染控制连接已断。原实例退出后以独立资料完整重跑一次。')
+  wire.mark('cleanup')
   await session.close()
   execFileSync(process.execPath, process.argv.slice(1), {
     windowsHide: true,

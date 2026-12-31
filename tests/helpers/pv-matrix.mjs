@@ -43,9 +43,11 @@ export async function checkMatrix(context) {
   })
   assert.deepEqual(theme, [en ? 'en' : 'zh-Hans', day, reduce])
   for (const [width, height, zoom] of cases) {
+    context.wire.mark(`resize-${width}x${height}-${zoom}`)
     const actual = await size(width, height, zoom)
     const log = { theme, actual, zoom }
     for (const mode of modes) {
+      context.wire.mark(`matrix-${width}x${height}-${zoom}-${mode}`)
       await frame.locator('#mode' + mode).click()
       await settle(app)
       const info = await measurements(frame)
