@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
+import { sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -356,7 +358,8 @@ try {
     })
   )
   app = await electron.launch({ args, cwd: root, env, timeout: 45000 })
-  const w = await app.firstWindow()
+  await using appSession = ownApplication(app)
+  const w = await appSession.firstWindow()
   const errors = []
   // 初始化失败可能重建后恢复，记录收到异常的阶段，不能一律归到最后一份文件。
   let phase = '启动播放器'
@@ -402,17 +405,25 @@ try {
   console.log('backend', report.backend)
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
-  if (software) assert.equal((await read()).softwareGraphics, true, 'SwiftShader 应使用软件渲染预算')
+  report.backend.softwareBudget = (await read()).softwareGraphics
+  if (software || /SwiftShader/i.test(report.backend.renderer))
+    assert.equal(report.backend.softwareBudget, true, 'SwiftShader 应使用软件渲染预算')
   if (process.platform === 'linux') {
     assert.equal(platform.ozone, desktop)
     if (desktop === 'wayland') assert.ok(!platform.display && platform.wayland)
   }
+  // 合成器繁忙时动画回调可能停顿。按固定间隔核对真实音频时钟，不借用舞台时间或延长等待。
+  const waitForClock = (time, moving = false) => w.waitForFunction(
+    ({ time, moving, session }) => {
+      const audio = document.querySelector('#audio-system')?.dataset
+      if (!audio || Number(audio.session) !== session) return false
+      const clock = Number(audio.clock)
+      return moving ? clock > time : Math.abs(clock - time) < 0.02
+    }, { time, moving, session }, { polling: 40, timeout: 10000 }
+  )
   async function seek(time) {
     await send({ type: 'seek', time, session })
-    await w.waitForFunction(
-      (t) => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - t) < 0.02,
-      time
-    )
+    await waitForClock(time)
   }
   const frame = w.locator('main > iframe.folia[data-stage-state=ready]')
   const media = () =>
@@ -440,15 +451,8 @@ try {
     assert.equal(desktop, 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
     const group = Number(batch)
-    // 本对照只在独立分支执行。按原清单次序复查 17 个可见画布及上轮出错的另四组。
-    const additional = ['mod:lizi-542-thunderhead:stage', 'mod:lizi-631-startrack:stage',
-      'mod:wave-light:wave-light', 'mod:wenflash:wenflash']
-    const selected = ids.filter(id => webglModes.includes(id) || additional.includes(id))
-    assert.equal(selected.length, 21)
-    targets = selected.slice(Math.floor(selected.length * (group - 1) / 4), Math.floor(selected.length * group / 4))
+    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
     report.batch = group
-  } else if (env.CI && !intelOnly) {
-    targets = ['lumiere', 'hanabi', 'machi', 'nebbia', 'mod:wave-light:wave-light', 'mod:wenflash:wenflash']
   }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
@@ -492,39 +496,21 @@ try {
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
-        const deadline = Date.now() + (row.samples.length ? 2000 : 6500)
-        let last
-        do {
-          // 只有外层已就绪、内层真实模式和副轨的读数全部匹配才通过。
-          const handle = await frame.elementHandle({ timeout: 4000 })
-          const host = await handle.contentFrame()
-          if (!host) throw Error('舞台文档已失效')
-          const before = await media()
-          const inspect = () => host.evaluate(inspectStage, {
-            id,
-            requested,
-            plain,
-            input: input && {
-              main: input.main, roles: input.roles, wordSplit: input.wordSplit,
-              overlap: input.overlap, harmonyFrom: input.harmonyFrom
-            },
-            time,
-            moving,
-            baseline: moving ? row.samples.at(-1).progress : null
-          })
-          last = await inspect()
-          // 暂停定位时宿主时钟先变化，沙箱随后才收到位置。在原期限内重读同一文档，
-          // 避免两次主进程查询与查找新窗口把剩余时间耗在已经过期的画面上。
-          // 恢复播放仍需逐次配对音频读数，不能用较长的时钟区间掩盖延迟。
-          while (!moving && last.error && Date.now() + 65 < deadline && !host.isDetached()) {
-            if (last.caption === null && !row.missing) row.missing = { phase, ...last, before }
-            await w.waitForTimeout(65)
-            last = await inspect()
-          }
-          const after = await media()
-          last.before = before
-          last.after = after
-          row.rendered = last.rendered
+        const deadline = began + (row.samples.length ? 2000 : 6500)
+        const inspect = host => host.evaluate(inspectStage, {
+          id,
+          requested,
+          plain,
+          input: input && {
+            main: input.main, roles: input.roles, wordSplit: input.wordSplit,
+            overlap: input.overlap, harmonyFrom: input.harmonyFrom
+          },
+          time,
+          moving,
+          baseline: moving ? row.samples.at(-1).progress : null
+        })
+        const verify = async (last, handle) => {
+          const { before, after } = last
           if (
             !last.error &&
             [before, after].some(
@@ -549,17 +535,30 @@ try {
           )
             last.error = '恢复播放时钟偏离 ' + last.shownTime.toFixed(3)
           if (!last.error) last.error = await handle.evaluate(inspectHost, last.bounds)
-          await handle.dispose()
+        }
+        const missing = sample => {
+          if (!row.missing) row.missing = { phase, ...sample }
+        }
+        let last
+        do {
+          last = await sampleCompanion({
+            frame, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
+          })
+          if (last.rendered != null) row.rendered = last.rendered
+          const completed = Date.now()
+          if (!last.error && completed >= deadline) last.error = '超过副轨采样时限'
           if (!last.error) {
-            last.elapsed = Date.now() - began
+            last.elapsed = completed - began
             delete last.error
             if (!input) row.samples.push({ ...last, moving })
             return last
           }
-          if (last.caption === null && !row.missing) row.missing = { phase, ...last }
+          if (last.caption === null) missing(last)
+          if (completed + 65 >= deadline) break
           await w.waitForTimeout(65)
         } while (Date.now() < deadline)
         row.failure = last
+        if (!last.after) throw Error(last.error)
         throw Error(
           last.error +
             ' audio=' +
@@ -583,7 +582,7 @@ try {
       }
       phase = '恢复播放'
       await send({ type: 'toggle' })
-      await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 7.3)
+      await waitForClock(7.3, true)
       await probe(7, true)
       await pause()
       if (!allowFallback && webglModes.includes(requested)) {
@@ -604,8 +603,7 @@ try {
         }
       }
       phase = '长句换行'
-      await send({ type: 'seek', time: 22, session })
-      await w.waitForFunction(() => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - 22) < 0.02)
+      await seek(22)
       const handle = await frame.elementHandle({ timeout: 4000 })
       try {
         const host = await handle.contentFrame()
@@ -685,6 +683,11 @@ try {
   throw error
 } finally {
   save()
-  await app?.close()
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  // 连接异常时仍保留失败的场景与阶段，避免文件占用取代首个错误。
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  } catch (error) {
+    console.error('副轨临时资料清理失败', error)
+    process.exitCode = 1
+  }
 }

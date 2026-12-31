@@ -4,17 +4,18 @@ import {readFileSync} from 'node:fs';
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
 const specimenCredits = readFileSync(new URL('664-credits.json', assets));
 
-// 只有三个可交接的内置舞台有此订阅。仅隧道可随频段取得一次绘制位置，不另发节拍或原始频谱。
-function relayBands(code, replace, ready, lastLive) {
+// 中继不重放节拍。共享桥只为实际消费频谱的舞台附带当前频谱，换曲重建的视图只持有本次挂载的内容。
+function relayBands(code, replace, ready, lastLive, spectrum = false) {
     const anchor = 'ctx.onFrame((timestamp) => {';
     return replace(code, anchor, `ctx.onLiziSignal?.((timestamp, redraw) => {
-        if (!(${ready}) || ctx.readLiziSong() !== content || ctx.getDisplay().showText === false ||
+        if (!(${ready}) || (ctx.readLiziSong?.() ?? ctx) !== content || ctx.getDisplay().showText === false ||
             timestamp - ${lastLive} <= 33) return false;
         const bands = ctx.audio.getBands();
         const level = clamp((bands.bass + bands.lowMid + bands.mid + bands.vocal + bands.treble) / 5, 0, 1);
         ${lastLive} = timestamp;
         send('live', {
-            bpm: 120, playing: true, level, ...(redraw && { lmRedraw: redraw }),
+            bpm: 120, playing: true, level, ...(redraw && { lmRedraw: redraw }),${spectrum ? `
+            ...(needsSpectrum && { spectrum: readSpectrum() }),` : ''}
             bass: clamp(bands.bass, 0, 1), mid: clamp(bands.mid, 0, 1), treble: clamp(bands.treble, 0, 1)
         });
         return true;
@@ -31,31 +32,38 @@ export function adaptLiziPlayback(code, replace) {
     code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
     // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
     code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
-    // 非欧传送门在 init 内就会按当前进度生成字形，复用时必须先校准时钟。
-    code = replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
-        "if (!replacing) send('tick', { time: seconds, playing: !ctx.isPaused() });");
-    code = replace(code, 'const seconds = ctx.lyricTime.get();', `const seconds = ctx.lyricTime.get();
-        const next = ctx.readLiziSong?.() ?? ctx;
-        const replacing = next !== content && keywordReady;
+    code = replace(code, "id: 'folia',", "id: content.songKey ?? 'folia',");
+    code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
+        `frame.addEventListener('load', () => {
+            keywordReady = true;
+            initialize(ctx.lyricTime.get());
+        }, { once: true });`);
+    // 恢复预设可能同时改变透明度与配色。透明度由绘制帧读取，不能提前返回漏掉配色。
+    code = replace(code, 'if (next.opacity !== settings.opacity) {',
+        'if (next.opacity !== settings.opacity && next.accentColor === lastAccent) {');
+    code = replace(code, "send('init', initPayload());", "if (keywordReady) initialize(ctx.lyricTime.get());");
+    // 首帧、配色变化与换曲走同一顺序。传送门在初始化中读取当前时间，另一些舞台会将时间清零。
+    code = replace(code, 'container.appendChild(root);', `const initialize = (seconds, next = ctx.readLiziSong?.() ?? ctx) => {
         if (next !== content) {
             content = next;
             lastLive = lastBeatAt = -Infinity;
             beatIndex = 0;
             bassAverage = 0.2;
             keywordLine = undefined;
-            if (replacing) {
-                const playing = !ctx.isPaused();
-                // 有的场景按当前进度初始化字形，有的则会在初始化中把时钟清零。
-                if (!ctx.liziResetsClock) send('tick', { time: seconds, playing });
-                send('init', { ...initPayload(), playing });
-                if (ctx.liziResetsClock) send('tick', { time: seconds, playing });
-            }
-        }`);
-    code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
-        `frame.addEventListener('load', () => {
-            send('init', initPayload());
-            keywordReady = true;
-        }, { once: true });`);
+        }
+        const playing = !ctx.isPaused();
+        if (ctx.liziResetsClock === false) send('tick', { time: seconds, playing });
+        send('init', { ...initPayload(), playing });
+        if (ctx.liziResetsClock !== false) send('tick', { time: seconds, playing });
+    };
+    container.appendChild(root);`);
+    code = replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
+        "if (!replacing) send('tick', { time: seconds, playing: !ctx.isPaused() });");
+    code = replace(code, 'const seconds = ctx.lyricTime.get();', `if (!keywordReady) return;
+        const seconds = ctx.lyricTime.get();
+        const next = ctx.readLiziSong?.() ?? ctx;
+        const replacing = next !== content;
+        if (replacing) initialize(seconds, next);`);
     return replace(code, "send('kw', currentLine ? keywordPayloadOf(currentLine) : null);",
         `if (keywordReady) {
                 const colors = ctx.getTheme().wordColors;
@@ -69,7 +77,7 @@ export function adaptLiziPlayback(code, replace) {
 
 export function adaptLiziBridge(code, replace) {
     code = code.replaceAll('\r\n', '\n');
-    code = relayBands(code, replace, 'state.started && !disposed', 'state.lastLive');
+    code = relayBands(code, replace, 'state.started && !disposed', 'state.lastLive', true);
     code = replace(code, "frame.setAttribute('title',", "frame.setAttribute('aria-label',");
     // 关闭透明效果后恢复原纸张底色。
     code = replace(code, 'const applyVars = () => {',
@@ -92,8 +100,16 @@ export function adaptLiziBridge(code, replace) {
         // 已审查的内嵌舞台直接读取该字段。保守保留所有提及频谱的页面，其余只传频段与节拍。
         "    const needsSpectrum = config.html.includes('spectrum');\n" +
         "    if (/\\.cover\\b/.test(config.html)) config.coverData = true;");
-    code = replace(code, "const raw = typeof ctx.audio.getSpectrum === 'function'",
-        "const raw = needsSpectrum && typeof ctx.audio.getSpectrum === 'function'");
+    // 常规帧和补绘包沿用上游相同的取样、数值转换和失败回退。
+    const spectrum = code.match(/let spectrum = null;[\s\S]*?(?=\s+send\('live', \{)/)?.[0];
+    if (!spectrum?.includes('ctx.audio.getSpectrum')) throw new Error('LIZI 共享桥的频谱读取位置已变化');
+    code = replace(code, spectrum, 'const spectrum = needsSpectrum ? readSpectrum() : null;');
+    code = replace(code, 'let backgroundTime = 0, lastBackgroundFrame = 0;',
+        `function readSpectrum() {
+                    ${spectrum}
+                    return spectrum;
+                }
+            let backgroundTime = 0, lastBackgroundFrame = 0;`);
     code = replace(code, "const response = await fetch(source, { credentials: 'omit' });",
         "if (source.startsWith('light:')) return await coverImageToDataUrl(source, true);\n" +
         "            const response = await fetch(source, { credentials: 'omit' });");
@@ -113,9 +129,26 @@ export function adaptLiziBridge(code, replace) {
         '            });\n' +
         '            mountStage.observe(host);');
     code = replace(code, 'clearTimeout(fallbackStart);', 'mountStage.disconnect();');
+    code = replace(code, "id: String(song.id ?? 'folia'),", "id: content.songKey ?? String(song.id ?? 'folia'),");
+    // 共享桥可能因文档、字体或主题先于绘制回调就绪。霓虹雨巷在初始化中立即生成歌词，
+    // 因此要先校准时钟并读取新快照。其他共享舞台保持原有的首帧发送顺序。
     code = replace(code, "send('init', initPayload());\n                updateKeyword();",
-        "send('init', initPayload());\n                " +
-        "send('tick', {time: ctx.lyricTime.get(), playing: !ctx.isPaused()});\n                updateKeyword();");
+        "initialize();\n                " +
+        "if (ctx.liziResetsClock !== false) send('tick', {time: ctx.lyricTime.get(), playing: !ctx.isPaused()});\n                updateKeyword();");
+    code = code.replaceAll("send('init', initPayload());", "initialize();");
+    code = replace(code, 'const start = () => {', `const initialize = (next = ctx.readLiziSong?.() ?? ctx, seconds) => {
+                if (next !== content) {
+                    content = next;
+                    state.lastLive = state.lastBeatAt = -Infinity;
+                    state.beatIndex = 0;
+                    state.bassAverage = 0.2;
+                    currentKwKey = '';
+                }
+                const playing = !ctx.isPaused();
+                if (ctx.liziResetsClock === false) send('tick', { time: seconds ?? ctx.lyricTime.get(), playing });
+                send('init', { ...initPayload(), playing });
+            };
+            const start = () => {`);
     code = replace(code, 'return { song, accent: state.accentRgb.slice(),',
         'return { song, manualAccent: state.settings.followTheme === false, accent: state.accentRgb.slice(),');
     code = replace(code, "const accentChanged = next.accentRgb.join(',') !== state.accentRgb.join(',');",
@@ -163,23 +196,12 @@ export function adaptLiziBridge(code, replace) {
     code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
     code = replace(code, 'let disposed = false;', `let disposed = false;
             let content = ctx.readLiziSong?.() ?? ctx;`);
-    code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed) return;
-                if (!state.started) {
-                    content = ctx.readLiziSong?.() ?? ctx;
-                    return;
-                }
+    code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed || !state.started) return;
                 paintHost();`);
     return replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
-        `send('tick', { time: seconds, playing: !ctx.isPaused() });
-                const next = ctx.readLiziSong?.() ?? ctx;
-                if (next !== content) {
-                    content = next;
-                    state.lastLive = state.lastBeatAt = -Infinity;
-                    state.beatIndex = 0;
-                    state.bassAverage = 0.2;
-                    currentKwKey = '';
-                    send('init', { ...initPayload(), playing: !ctx.isPaused() });
-                }`);
+        `const next = ctx.readLiziSong?.() ?? ctx;
+                if (next !== content) initialize(next, seconds);
+                else send('tick', { time: seconds, playing: !ctx.isPaused() });`);
 }
 
 // 歌词、时长回填也会触发 init。保留本画布已经生成的纹理，换图后旧请求不能覆盖新图。
@@ -210,42 +232,138 @@ function updateCoverShowcase(url){`);
     coverLoadedUrl = "";`);
 }
 
-// 消息仍在流动但浏览器未发动画回调时，可用当前的频段和歌词时间直接更新隧道。
-// 只复用一次场景绘制，原动画链仍是唯一的调度者。延迟到达或紧邻正常绘制的包不再消耗显卡预算。
-function adaptTunnel(source, replace) {
+// 只改已核对过主循环和消息格式的舞台。普通回调仍是唯一的调度者，补绘只进入绘制函数一次。
+const redrawStages = new Map([
+    ['lizi-582-tunnel', 'gotInit && THREE_OK'],
+    ['lizi-614-portal', 'gotInit && glReady'],
+    ['lizi-674-neon-alley', 'GL_OK && readySent'],
+    ['lizi-581-spatial-glass', 'initSeen && glReady && renderer && scene && camera'],
+]);
+
+function adaptRedraw(id, source, replace) {
     let html = source.replaceAll('\r\n', '\n');
-    html = replace(html, '  function frame(now) {\n    var js0 = performance.now();', `  var lastDraw = last, signalDraw = -Infinity;
+    const tunnel = id === 'lizi-582-tunnel';
+    const glass = id === 'lizi-581-spatial-glass';
+    const start = html.match(/function frame\(now\) ?\{\n +var js0 = [^;]+;/)?.[0];
+    const end = html.match(/S\.js = [^;]+;\n +requestAnimationFrame\(frame\);/)?.[0];
+    if (!start || !end) throw new Error(id + ' 的绘制边界已变化');
+    html = replace(html, end, end.split('\n')[0]);
+    // 宿主按 80 毫秒限频，跨文档两次送达的耗时不同。只有上次也是补绘、源时间已走满
+    // 一个间隔时，才允许末端有至多 8 毫秒的送达误差。常规帧之后仍要等满 80 毫秒。
+    html = replace(html, start, `var lastDraw = performance.now(), signalDraw = -Infinity, signalSent = -Infinity;
+  function canRedraw(redraw) {
+    var gap = performance.now() - lastDraw;
+    return gap >= 80 || (lastDraw === signalDraw && gap >= 72 && redraw.sent - signalSent >= 80);
+  }
   function frame(now) {
-    if (now - signalDraw >= 8) drawTunnel(now);
+    if (now - signalDraw >= 8) drawStage(now);
     requestAnimationFrame(frame);
   }
 
-  function drawTunnel(now, position) {
-    var js0 = performance.now();
-    lastDraw = js0;`);
-    html = replace(html, 'if (S.playing) S.t += dt;',
-        'if (position !== undefined) S.t = position;\n      else if (S.playing) S.t += dt;');
-    html = replace(html, '    S.js = performance.now() - js0;\n    requestAnimationFrame(frame);',
-        '    S.js = performance.now() - js0;');
-    html = replace(html, '} else if (d.type === "live") {', `} else if (d.type === "live") {
+  function drawStage(now, position) {
+    ${start.split('\n')[1].trim()}
+    lastDraw = position === undefined ? js0 : now;
+    if (position !== undefined) {
+      S.t = position;${glass ? '\n      lastTickAt = now;' : ''}
+    }`);
+    // 隧道平时自行推进时钟。补绘已经对齐当前包，不能再加一次动画步长。
+    if (tunnel) html = replace(html, 'if (S.playing) S.t += dt;', 'if (position === undefined && S.playing) S.t += dt;');
+    // 中继发送至少相隔 80 毫秒。玻璃视窗若仍按 60 毫秒截断，镜头和文字会持续落后。
+    // 仅在频谱有效期内按实际间隔推进，常规帧和长时间挂起后沿用上游的步长保护。
+    if (glass) html = replace(html, 'if (dt > 0.06) dt = 0.06;',
+        'if (dt > 0.06 && (position === undefined || dt > 0.35)) dt = 0.06;');
+    const live = tunnel ? '} else if (d.type === "live") {' : '} else if (d.type === "live"){';
+    const playing = 'if (typeof p.playing === "boolean") S.playing = p.playing;';
+    const at = html.indexOf(live);
+    const until = html.indexOf(playing, at);
+    if (at < 0 || until < 0) throw new Error(id + ' 的实时频段协议已变化');
+    const update = html.slice(at + live.length, until);
+    return replace(html, live + update + playing, `${live}
         var redraw = p.lmRedraw;
         if (redraw) {
           var age = Date.now() - redraw.sent;
-          if (ev.source !== parent || document.hidden || !gotInit || !S.playing || !p.playing ||
+          if (ev.source !== parent || document.hidden || !S.playing || !p.playing ||
               !Number.isFinite(redraw.time) || !(age >= 0 && age < 100)) return;
-        }`);
-    return replace(html, 'if (isFinite(lt)) liveTreble += (clamp(lt, 0, 1) - liveTreble) * 0.4;',
-        `if (isFinite(lt)) liveTreble += (clamp(lt, 0, 1) - liveTreble) * 0.4;
-        if (redraw && THREE_OK && performance.now() - lastDraw >= 80) {
+        }${update}${playing}
+        if (redraw && ${redrawStages.get(id)} && canRedraw(redraw)) {
           signalDraw = performance.now();
-          drawTunnel(signalDraw, redraw.time);
+          signalSent = redraw.sent;
+          drawStage(signalDraw, redraw.time);
         }`);
+}
+
+// 烟雨江南与落日公路各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。
+// 此函数会原样注入舞台的独立文档，不引用构建器的闭包。
+function pausedScene() {
+    let lastTime;
+    const refresh = () => { lastTime = undefined; };
+    window.addEventListener('message', ({source, data}) => {
+        if (source === parent && data?.__c100 === 1 &&
+            (data.type === 'init' || data.type === 'kw' || data.type === 'setting')) refresh();
+    });
+    for (const type of ['resize', 'pointermove', 'pointerup', 'mousemove', 'webglcontextrestored'])
+        window.addEventListener(type, refresh, true);
+    return (state, ready) => {
+        if (state.playing || !ready) {
+            refresh();
+            return true;
+        }
+        if (state.t === lastTime) return false;
+        lastTime = state.t;
+        return true;
+    };
+}
+
+function adaptPausedScene(id, source) {
+    let html = source.replaceAll('\r\n', '\n');
+    function change(anchor, patch) {
+        const at = html.indexOf(anchor);
+        if (at < 0 || at !== html.lastIndexOf(anchor)) throw Error(id + ' 的绘制锚点缺失或重复：' + anchor);
+        html = html.slice(0, at) + patch + html.slice(at + anchor.length);
+    }
+    const rain = id === 'lizi-552-rainpavilion';
+    const software = 'window.__lmSoftwarePlayback === true';
+    const frame = 'function frame(now){\n  var js0 = performance.now();';
+    change(frame, `var lmPausedDraw = ${software} ? (${pausedScene.toString()})() : null;
+${frame}
+  if (lmPausedDraw && !lmPausedDraw(S, ${rain ? 'GL_OK' : 'sceneReady'})) {
+    lastNow = now;
+    requestAnimationFrame(frame);
+    return;
+  }`);
+    if (rain) {
+        // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
+        change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
+        // 暂停时环境时钟速度只有正常的三分之一。直接补全淡入，恢复播放时不重新变暗。
+        const fade = 'var fade = clamp((AT - lyricMeta.born) / 0.45, 0, 1);';
+        change(fade, `if (lmPausedDraw && !S.playing) lyricMeta.born = AT - 1;
+  ${fade}`);
+        change('var age = AT - gh.t0;', 'var age = lmPausedDraw && !S.playing ? 0.5 : AT - gh.t0;');
+        // 共用的光晕纹理由场景持有，不随单个字形一同释放。
+        change('if (m.map) { try { m.map.dispose();', 'if (m.map && m.map !== glowTex) { try { m.map.dispose();');
+    } else {
+        // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
+        change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
+        const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
+        for (const lead of ['powerPreference: "high-performance" });', 'camera.updateProjectionMatrix();']) {
+            change(lead + '\n  ' + ratio, lead + '\n  renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
+        }
+        // 首帧的扫描线尚未进入字形。停在新句时直接呈现完成态，并立即回收离场文字。
+        change('var pOut = clamp(aOut / 0.78, 0, 1);', 'var pOut = lmPausedDraw && !S.playing ? 1 : clamp(aOut / 0.78, 0, 1);');
+        const age = 'var age = (now - e.born) / 1000;';
+        change(age, `if (lmPausedDraw && !S.playing) e.born = Math.min(e.born, now - 1000);
+  ${age}`);
+    }
+    return html;
 }
 
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
-    if (id === 'lizi-582-tunnel') return code.slice(0, start) + JSON.stringify(adaptTunnel(html, replace)) + ';\n';
+    if (id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway')
+        return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
+    if (redrawStages.has(id)) html = adaptRedraw(id, html, replace);
+    if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';
     if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);
     // 这些可选接口属于独立 LIZI 服务器，离线播放器沿用舞台内置分词和壁纸回退。
     html = html.replace('loadSegDict();', '')

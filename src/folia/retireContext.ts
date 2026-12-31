@@ -138,6 +138,11 @@ export function shaderBatches<T>(
   }
 }
 
+// 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
+export function machiPlaybackQuality<T extends { dof: boolean }>(quality: T) {
+  return isSoftwarePlayback() && quality.dof ? { ...quality, dof: false } : quality
+}
+
 // 首帧直接绘制。后续沿用町景自己的帧循环，每次绘制都读取最新的歌词和时间。
 export class ScenePacer {
   private pending: WebGLSync | null = null

@@ -1,0 +1,123 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { Script, runInNewContext } from 'node:vm'
+import { expect, it } from 'vitest'
+
+const rain = 'lizi-552-rainpavilion'
+const highway = 'lizi-559-highway'
+const plugin = '../../third-party/folia/build-renderer.mjs'
+
+async function stage(id: string) {
+  const { default: make } = await import(plugin)
+  const path = resolve('third-party/folia/mods/lizi', id, 'stage.mjs')
+  const raw = readFileSync(path, 'utf8')
+  const transform = (source: string) => make().transform(source, path) as string
+  const code = transform(raw)
+  const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
+  return { html, transform, raw }
+}
+
+// 运行打包钩子产出的舞台帧入口，绘制主体替换为计数器，保留暂停分支及其调度。
+function simulate(html: string, software?: boolean) {
+  const start = html.indexOf('var lmPausedDraw =')
+  const code = html.slice(start, html.indexOf('  try {', start))
+  const events: Record<string, (event?: unknown) => void> = {}
+  const queue: Array<(time: number) => void> = []
+  const calls: number[] = []
+  const S = { playing: false, t: 2.5 }
+  const parent = {}
+  const state = {
+    S, parent, calls, lastNow: 0, GL_OK: true, sceneReady: true,
+    performance: { now: () => 0 },
+    window: {
+      __lmSoftwarePlayback: software,
+      addEventListener(type: string, handler: typeof events[string]) { events[type] = handler }
+    },
+    requestAnimationFrame(fn: typeof queue[number]) { queue.push(fn) }
+  }
+  runInNewContext(code + '  calls.push(S.t); requestAnimationFrame(frame);\n}\nframe(0)', state)
+  function step(count = 1) {
+    for (let i = 0; i < count; i++) {
+      expect(queue).toHaveLength(1)
+      queue.shift()!(state.lastNow + 50)
+    }
+  }
+  function message(type: string, source = parent) {
+    events.message!({ source, data: { __c100: 1, type } })
+  }
+  return { step, state, events, calls, message, S }
+}
+
+it.each([rain, highway])('%s 软件后端暂停只补绘变化，播放和初始化不中断调度', async id => {
+  const { html, raw, transform } = await stage(id)
+  new Script(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')))
+  expect(() => transform(raw.replace('function frame(now){', 'function other(now){'))).toThrow('绘制锚点')
+  const { step, state, events, calls, message, S } = simulate(html, true)
+  message('tick')
+  message('init', {})
+  step(30)
+  expect(calls).toEqual([2.5])
+  expect(state.lastNow).toBe(1500)
+  S.t = 5
+  step(3)
+  expect(calls).toEqual([2.5, 5])
+  for (const event of ['init', 'kw', 'setting', 'resize', 'pointermove', 'webglcontextrestored']) {
+    const before = calls.length
+    for (let i = 0; i < 3; i++) {
+      if (events[event]) events[event]!()
+      else message(event)
+    }
+    step(3)
+    expect(calls.length).toBe(before + 1)
+  }
+  S.playing = true
+  step(3)
+  S.playing = false
+  step(3)
+  expect(calls).toHaveLength(12)
+  const ready = id === rain ? 'GL_OK' : 'sceneReady'
+  state[ready] = false
+  step(2)
+  state[ready] = true
+  step(3)
+  expect(calls).toHaveLength(15)
+  for (const mode of [false, undefined]) {
+    const native = simulate(html, mode)
+    native.step(3)
+    expect(native.calls).toHaveLength(4)
+    expect(native.events).toEqual({})
+  }
+})
+
+it.each([rain, highway])('%s 暂停定位首帧即完整显示歌词，恢复播放后不会重新淡入', async id => {
+  const { html } = await stage(id)
+  const start = html.indexOf('if (lmPausedDraw && !S.playing) ' + (id === rain ? 'lyricMeta.born' : 'e.born'))
+  const body = html.slice(start, html.indexOf(';', html.indexOf(';', start) + 1) + 1)
+  const code = body + (id === rain ? '\nfade' : '\nMath.min(1, age)')
+  const state = {
+    S: { playing: false }, lmPausedDraw: false, AT: 10, now: 10000,
+    lyricMeta: { born: 10 }, e: { born: 10000 },
+    clamp: (x: number) => Math.min(1, Math.max(0, x))
+  }
+  expect(runInNewContext(code, state)).toBe(0)
+  state.lmPausedDraw = true
+  expect(runInNewContext(code, state)).toBe(1)
+  state.S.playing = true
+  expect(runInNewContext(code, state)).toBe(1)
+})
+
+it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公路初次绘制与缩放倍率一致', async software => {
+  const window = { __lmSoftwarePlayback: software, devicePixelRatio: 2 }
+  const { html } = await stage(rain)
+  const line = html.match(/var CHUNK = [^;]+;/)![0]
+  expect(runInNewContext(line + ' PERIOD / CHUNK', { window })).toBe(software ? 4 : 5)
+  const road = (await stage(highway)).html
+  const ratios: number[] = []
+  const renderer = { setPixelRatio(x: number) { ratios.push(x) } }
+  const lmPausedDraw = software ? () => true : null
+  const calls = road.match(/renderer\.setPixelRatio\([^;]+;/g)!
+  runInNewContext(calls.join('\n'), { renderer, window, lmPausedDraw })
+  expect(ratios).toEqual(software ? [0.5, 0.5] : [2, 2])
+  const antialias = road.match(/canvas: cv, antialias: ([^,]+), alpha:/)![1]!
+  expect(runInNewContext(antialias, { lmPausedDraw })).toBe(!software)
+})

@@ -35,7 +35,7 @@ export async function graphics(app, page) {
 export function monitor() {
   const log = { gl1: 0, gl2: 0, lost: 0, failed: 0, renderers: [] }
   window.__foliaDraws = log
-  const painted = new WeakSet()
+  const painted = new WeakMap()
   window.__foliaPainted = painted
   const seen = new WeakSet()
   for (const [api, key] of [[WebGLRenderingContext, 'gl1'], [WebGL2RenderingContext, 'gl2']]) {
@@ -60,7 +60,8 @@ export function monitor() {
         }
         const result = draw.apply(this, args)
         log[key]++
-        if (key === 'gl2') painted.add(this.canvas)
+        // 丢失上下文后的绘制会静默返回。每次首次登记才查询驱动，恢复后必须重新绘制。
+        if (key === 'gl2' && !painted.has(this.canvas) && !this.isContextLost()) painted.set(this.canvas, this)
         return result
       }
     }
@@ -77,7 +78,8 @@ export async function hasStageDraw(host) {
         el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       function visit(node) {
         for (const canvas of node.querySelectorAll('canvas')) {
-          if (visible(canvas) && window.__foliaPainted?.has(canvas)) return true
+          const gl = window.__foliaPainted?.get(canvas)
+          if (gl && !gl.isContextLost() && visible(canvas)) return true
         }
         for (const el of node.querySelectorAll('*')) {
           if (el.shadowRoot && !el.closest('[inert]') && visit(el.shadowRoot)) return true

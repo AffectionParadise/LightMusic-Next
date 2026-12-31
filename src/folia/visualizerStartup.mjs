@@ -174,19 +174,34 @@ export function adaptVisualizerStartup(source, filename) {
   }
   if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))
     return once(source, '<div ref={hostRef}', '<div data-lm-hanabi={runtimeFailed ? "fallback" : "webgl"} ref={hostRef}')
+  if (path.endsWith('/mods/folium/registries/stageContext.ts')) {
+    // 文字 PV 可在原排版页内逐行定位。仍按歌曲、歌词、静态模式和时钟重建，
+    // 其他模组继续从挂载快照读取静态行号。
+    const code = once(source, '    staticMode: boolean;', '    staticMode: boolean;\n    liveStaticLine?: boolean;')
+    return once(code, 'const staticLineIndex = staticMode ? currentLineIndex : null;',
+      'const staticLineIndex = staticMode && !inputs.liveStaticLine ? currentLineIndex : null;')
+  }
   if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
     const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
+    const wenflash = JSON.stringify(fileURLToPath(new URL('./wenflashSession.ts', import.meta.url)).replaceAll('\\', '/'))
+    // 文闪的引擎按歌曲种子、元数据、封面初始化。同曲换词走引擎内的 setSong，换曲再重新挂载。
     // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。
     let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
-    code = once(code, '    return (\n        <FoliumMountHost', `    const session = useMemo(
-        () => createLiziSession(modId, ctx),
-        [modId, props.currentTime, props.staticMode, props.isPreviewMode,
-            modId === 'lizi-674-neon-alley' ? props.coverUrl : null],
+    code = once(code, 'staticMode: Boolean(props.staticMode),',
+      "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
+    code = once(code, '    return (\n        <FoliumMountHost', `    const syncWenflash = modId === 'wenflash' && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
+    const session = useMemo(
+        () => syncWenflash ? createWenflashSession(ctx) : createLiziSession(modId, ctx),
+        [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncWenflash,
+            modId === 'lizi-674-neon-alley' || syncWenflash ? props.coverUrl : null,
+            syncWenflash ? props.seed : null, syncWenflash ? props.songTitle : null,
+            syncWenflash ? props.songArtist : null, syncWenflash ? props.songAlbum : null],
     );
     React.useLayoutEffect(() => session?.commit(ctx), [session, ctx]);
     return (
         <FoliumMountHost`)
-    return 'import { createLiziSession } from ' + session + '\n' + code
+    return 'import { createLiziSession } from ' + session + '\n' +
+      'import { createWenflashSession, isSoftwarePlayback } from ' + wenflash + '\n' + code
   }
   // 保留上游共享的帧循环、异常隔离与挂载清理，只在交给模组之前收窄音频和帧能力。
   if (path.endsWith('/mods/folium/helpers.ts')) {
@@ -204,6 +219,22 @@ export function adaptVisualizerStartup(source, filename) {
   if (path.endsWith('/pixi.js/lib/rendering/renderers/gl/shader/program/getMaxFragmentPrecision.mjs'))
     return sharedPrecision(source.replaceAll('\r\n', '\n'))
   if (path.endsWith('/mods/visualizer52hz/vendor/pixi.min.mjs')) return minifiedPrecision(source)
+  if (path.endsWith('/community/wenflash/client.mjs')) {
+    // 沙箱只提供场景接口，模组无法从全局设置获取软件渲染的半分辨率预算。
+    let code = once(source, 'let resolutionScale = hostScaleOf(folium);',
+      'const currentScale = () => ctx.readWenflashLines ? 0.5 : hostScaleOf(folium); let resolutionScale = currentScale();')
+    code = once(code, 'const next = hostScaleOf(folium);', 'const next = currentScale();')
+    code = once(code, 'const song = toZiluxSong(ctx, staticIndex);', `let lines = ctx.readWenflashLines?.() ?? ctx.lines;
+    const song = toZiluxSong({ ...ctx, lines }, staticIndex);`)
+    // 先交给引擎替换歌词，再按本帧最新毫秒数绘制。即使暂停在原位置也不能被跳帧判断挡住。
+    return once(code, '        const ms = staticIndex >= 0', `        const latest = ctx.readWenflashLines?.();
+        if (latest && latest !== lines) {
+            engine.setSong(toZiluxSong({ ...ctx, lines: latest }, staticIndex));
+            lines = latest;
+            lastMs = -1;
+        }
+        const ms = staticIndex >= 0`)
+  }
   if (path.endsWith('/community/wenflash/vendor/wenflash-engine.mjs')) return embeddedPrecision(source)
   // 米偌在普通副作用中绘制纸面时，旧舞台可能已退场。先完成布局与首绘，
   // 再跨过一次呈现机会通知转场，避免长任务让离场动画先于新画布开始。

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import { scaleTarget } from './scaleTarget'
 import { stageBlendFrame, watchStageBlend } from './stageBackground'
 
@@ -71,7 +72,9 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
         if (!cancelled) port.postMessage({ stageStatus: 'blend', mode, blend })
       })
       stopBlend = watcher?.stop
-      onDraw(selection)
+      // 首次确认时才挂载副轨。必须先提交对应的文字层，再允许宿主将这个舞台当作就绪。
+      flushSync(() => onDraw(selection))
+      if (cancelled) return
       port.postMessage({ stageStatus: 'ready', mode, rendered, blend: watcher?.initial })
     }
     frame = requestAnimationFrame(check)

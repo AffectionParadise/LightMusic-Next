@@ -39,16 +39,23 @@ const replaceable = new Set([
 export function createLiziSession<T extends Snapshot & { staticMode: boolean }>(id: string, initial: T) {
   if (initial.staticMode || !replaceable.has(id)) return
   const { lines, song, seed, ...view } = initial
-  let current: Snapshot = Object.freeze({ lines, song, seed })
+  // 舞台只需识别换曲，不把原始曲库标识传入内嵌文档。同曲换词或补全标签时沿用代号。
+  let songSeed = seed
+  let sequence = 0
+  const snapshot = (lines: Snapshot['lines'], song: Snapshot['song']) =>
+    Object.freeze({ lines, song, songKey: 'folia-' + sequence })
+  let current = snapshot(lines, song)
   return {
     // 只保留不可变的歌曲快照。音频、订阅和播放时钟继续由当前挂载作用域接管。
     context: Object.freeze({ ...view, liziResetsClock: resetOnInit.has(id), readLiziSong: () => current }),
     commit(next: T) {
       // 元数据和时长回填可能重新生成等价的歌词对象。只在提交新快照时检查传给场景的字段。
-      if (current.seed === next.seed && current.song?.title === next.song?.title &&
-          current.song?.artist === next.song?.artist && current.song?.album === next.song?.album &&
-          sameItems(current.lines, next.lines, sameLine)) return
-      current = Object.freeze({ lines: next.lines, song: next.song, seed: next.seed })
+      const sameMetadata = current.song?.title === next.song?.title &&
+        current.song?.artist === next.song?.artist && current.song?.album === next.song?.album
+      if (songSeed === next.seed && sameMetadata && sameItems(current.lines, next.lines, sameLine)) return
+      if (songSeed !== next.seed || (!songSeed && !sameMetadata)) sequence++
+      songSeed = next.seed
+      current = snapshot(next.lines, next.song)
     }
   }
 }

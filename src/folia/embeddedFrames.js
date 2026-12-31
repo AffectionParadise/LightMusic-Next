@@ -2,9 +2,12 @@
 let rate = 0
 
 import { embeddedSampling } from './sampling'
+import { isSoftwarePlayback } from './pixiPausedFrames'
 import { createFoliumPacer, foliumRate } from './foliumPacing'
 
-function install(initialRate, admit) {
+function install(initialRate, admit, software) {
+  // 在内嵌引擎第一次创建 WebGL 上下文前确定预算，不暴露宿主设置或消息端口。
+  Object.defineProperty(window, '__lmSoftwarePlayback', { value: software })
   let fps = initialRate
   let next = 0
   let scheduled = null
@@ -67,6 +70,6 @@ export function mountEmbedded(frame, html) {
   frame.addEventListener('load', () => notify(frame), { once: true })
   // 保留前置的文档类型和字符集，在引擎缓存 requestAnimationFrame 之前安装时钟。
   const script = '<script>' + embeddedSampling() + '(' + install.toString() + ')(' +
-    rate + ',(' + createFoliumPacer.toString() + ')())</script>'
+    rate + ',(' + createFoliumPacer.toString() + ')(),' + isSoftwarePlayback() + ')</script>'
   frame.srcdoc = html.replace(/<script\b/i, token => script + token)
 }

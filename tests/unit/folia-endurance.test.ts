@@ -1,6 +1,8 @@
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { retireStage } from '../../src/folia/retireStage'
+import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
+import { machiPlaybackQuality } from '../../src/folia/retireContext'
 import { stageFrameRate } from '../../src/folia/foliumPacing'
 
 it('同一舞台换词不重复重排待绘帧，变档、解除限帧和新舞台仍独立生效', () => {
@@ -18,8 +20,18 @@ it('同一舞台换词不重复重排待绘帧，变档、解除限帧和新舞�
 })
 
 afterEach(() => {
+  setSoftwarePlayback(false)
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('软件播放禁用町景景深，不改写当前调校，切回硬件恢复', () => {
+  const quality = Object.freeze({ dof: true, samples: 0 })
+  setSoftwarePlayback(true)
+  expect(machiPlaybackQuality(quality)).toEqual({ dof: false, samples: 0 })
+  setSoftwarePlayback(false)
+  expect(machiPlaybackQuality(quality)).toBe(quality)
+  expect(quality.dof).toBe(true)
 })
 
 it('defers GL release until parallel linking finishes and stops after one release', () => {
@@ -81,10 +93,14 @@ it('limits only mounted frames, follows pause and resume, and respects rAF cance
   }
   vi.stubGlobal('document', { querySelectorAll: () => [] })
   setEmbeddedRate(24, false)
+  setSoftwarePlayback(true)
   mountEmbedded(frame as unknown as HTMLIFrameElement, '<!doctype html><script src="main.js"></script>')
   const script = frame.srcdoc.match(/^<!doctype html><script>(.*)<\/script><script src=/s)
   expect(script).toBeTruthy()
   runInNewContext(script![1], { window })
+  expect(Object.getOwnPropertyDescriptor(window, '__lmSoftwarePlayback')).toMatchObject({
+    value: true, writable: false, configurable: false
+  })
   vi.stubGlobal('document', { querySelectorAll: () => [frame] })
   const times: number[] = []
   let loop: number

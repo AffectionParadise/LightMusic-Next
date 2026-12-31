@@ -217,10 +217,14 @@ async function compile(work, outDir) {
               const initial = 'this.renderQuality = this.resolveQuality();\n        this.pixelRatio = this.renderQuality.pixelRatio;'
               const ratio = 'this.renderer.setPixelRatio(this.pixelRatio);'
               const warm = 'this.compilePrograms();\n        await waitForPrograms(this.renderer, signal);'
-              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, warm, 'private readonly frame =']
+              const quality = 'return resolveMachiRenderQuality(this.tuning.quality, {'
+              const qualityEnd = 'global: this.globalQuality,\n        });'
+              const anchors = [render, abort, pause, seek, start, cleanup, retire, initial, ratio, warm, quality, qualityEnd, 'private readonly frame =']
               if (!anchors.every(token => patched.split(token).length === 2))
                 throw Error('Machi frame loop changed')
-              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, deferMultisampling, shaderBatches } from ' + module + ';\n' + patched
+              return prepare + 'import { retireContext, ScenePacer, virtualMachiStart, initialMachiQuality, machiPlaybackQuality, deferMultisampling, shaderBatches } from ' + module + ';\n' + patched
+                .replace(quality, 'return machiPlaybackQuality(resolveMachiRenderQuality(this.tuning.quality, {')
+                .replace(qualityEnd, 'global: this.globalQuality,\n        }));')
                 .replace('private readonly frame =', 'private readonly pacer = new ScenePacer(); private readonly frame =')
                 .replace(warm, `if (this.holding && this.degrade === 7 && coldMachi(this.stageId)) {
             const camera = this.camera.camera;

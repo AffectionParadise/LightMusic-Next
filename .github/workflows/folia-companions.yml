@@ -1,4 +1,4 @@
-name: Folia lyric companions focused verification
+name: Folia lyric companions
 on:
   push:
     branches: ['test/lyric-stage-*']
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   playback:
-    name: Folia lyrics on ${{ matrix.desktop }} ${{ matrix.batch }}
+    name: Folia lyrics on ${{ matrix.os }} ${{ matrix.desktop }} ${{ matrix.batch }}
     env:
       FOLIA_INTEL_BATCH: ${{ matrix.batch }}
     runs-on: ${{ matrix.os }}
@@ -22,6 +22,10 @@ jobs:
           - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '3' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '4' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '1' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '2' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '3' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '4' }
     defaults:
       run:
         shell: bash
@@ -104,6 +108,14 @@ jobs:
             machiMs: rows.find(row => row.id === 'machi')?.readyMs,
             firstDrawMs: rows.find(row => row.id === 'mod:huajian:stage')?.readyMs
           })
+          // 对五个问题场景额外保留首次就绪时间、实际定位数量和所有文件失败的名称。
+          const focus = new Set(['lumiere','machi','mod:lizi-552-rainpavilion:stage','mod:lizi-559-highway:stage','mod:wenflash:wenflash'])
+          notice('focus', rows.filter(row => focus.has(row.id)).map(row => ({
+            id: row.id, readyMs: row.requestMs, samples: row.samples.length,
+            positions: row.formats.reduce((sum, file) => sum + file.samples.length, 0),
+            misses: row.formats.filter(file => file.error).map(file => file.name),
+            gap: row.missing?.phase, draw: row.webglDraw
+          })))
           notice('formats', {
             passed: Object.fromEntries((report.formats ?? []).map(name => [name, rows.filter(row =>
               row.formats?.some(f => f.name === name && !f.error && f.samples.length === 2)).length])),
@@ -120,7 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && steps.player.outcome != 'skipped'
         with:
-          name: folia-companions-${{ matrix.desktop }}${{ matrix.batch }}
+          name: folia-companions-${{ matrix.os }}-${{ matrix.desktop }}${{ matrix.batch }}
           path: .scratch/runs/folia-companions.json
           include-hidden-files: true
           if-no-files-found: error

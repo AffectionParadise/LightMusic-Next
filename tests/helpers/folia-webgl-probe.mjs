@@ -10,6 +10,9 @@ const angle = ['--use-gl=angle']
 const swift = ['--enable-unsafe-swiftshader']
 export const probes = {
   system: [],
+  // 单独验证默认和显式 Metal 路径。仍须按实际渲染器、像素读回和合成状态判定硬件。
+  systemStrict: ['--disable-software-rasterizer'],
+  metalStrict: [...angle, '--use-angle=metal', '--disable-software-rasterizer'],
   metal: [...angle, '--use-angle=metal'],
   gl: [...angle, '--use-angle=gl'],
   glOffscreen: [...angle, '--use-angle=gl', '--disable-gpu-compositing'],
@@ -62,7 +65,7 @@ if (import.meta.main) {
         status: g.webgl,
         compositing: g.compositing,
         renderer: g.renderer ?? g.gl,
-        reason: g.reason?.split('ErrorMessage = ').at(-1)?.slice(0, 65)
+        reason: g.reason?.split('ErrorMessage = ').at(-1)?.slice(0, 140)
       })
     } catch (error) {
       summary.push({ name, error: error.name })
@@ -77,7 +80,7 @@ if (import.meta.main) {
   const selected = summary.find(s => s.hardware) ??
     summary.find(s => s.name === 'system' && s.pixels) ??
     summary.find(s => s.name === 'swiftOffscreen' && s.pixels) ??
-    summary.find(s => s.pixels)
+    summary.find(s => s.pixels && !s.name.endsWith('Strict'))
   console.error(
     '::notice title=WebGL2 ' +
       (mac ? 'Intel' : 'local') +

@@ -14,6 +14,10 @@ case "$1" in
     devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
     export METAL_DEVICES="$devices"
     if [[ "$1" == mac-intel ]]; then
+      # 设备枚举只表示系统发布了接口。用本地着色器验证 Metal 的实际提交与读回。
+      if ! swift tests/helpers/folia-intel-metal.swift; then
+        echo "::warning title=Metal::Native compute probe could not run"
+      fi
       backend=$(node tests/helpers/folia-webgl-probe.mjs)
       export FOLIA_GL_BACKEND="$backend"
     elif [[ -z "$devices" ]]; then

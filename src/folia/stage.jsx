@@ -227,6 +227,17 @@ function Stage({ port }) {
               mode === 'tune' ? props.visualizerTunings.tune : profile.tuning || {}
             )
           }
+        // 绘光的光照和雾层即使在低帧率时也需要多次离屏绘制。只降低软件播放页的临时预算。
+        if (software && mode === 'lumiere' && props.visualizerTunings?.lumiere) {
+          props.visualizerTunings = {
+            ...props.visualizerTunings,
+            lumiere: {
+              ...props.visualizerTunings.lumiere,
+              render: { scale: 'global', antialias: 'global' },
+              renderQuality: 'low', bloom: 0, textBloom: 0
+            }
+          }
+        }
         // 软件光栅化时花火的全屏辉光与暂停定位争用同一绘制队列。保留烟花、原词与字幕，
         // 只在本次舞台下调环境粒子和辉光预算，不能回写用户调校或改变导出画质。
         if (softwareStage && mode === 'hanabi' && !exporting && props.visualizerTunings?.hanabi) {
