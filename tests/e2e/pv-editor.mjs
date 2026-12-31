@@ -14,6 +14,7 @@ import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkPreview } from '../helpers/pv-preview.mjs'
+import { recoverPvWindow, watchPvWindow } from '../helpers/pv-window.mjs'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
@@ -71,10 +72,11 @@ w.once('crash', () => console.log('编辑器所在页面意外终止'))
 w.once('close', () => {
   if (finishing) return
   prematureClose = true
-  console.log('测试结束前主窗口关闭')
+  console.log('测试结束前控制端页面关闭，尚未确认原生窗口状态')
 })
 w.setDefaultTimeout(10000)
 const errors = []
+let windowProbe
 w.on('pageerror', e => { console.log('页面错误', e.message.slice(0, 240)); errors.push(e.message) })
 w.on('console', msg => { if (['warning', 'error'].includes(msg.type())) console.log(msg.text().slice(0, 194)) })
 const controls = w.frameLocator('.fx-parameters iframe[data-ready]')
@@ -176,6 +178,7 @@ async function testEditor() {
   if (process.argv.includes('--drop'))
     return checkDrop({ w, pick, waitFile, decision, open: () => open('PV 0', false), answer, field, shot, audio: data[ids[1]].path })
   const frame = await open()
+  windowProbe = await watchPvWindow(app, w)
   const el = id => frame.locator('#' + id)
   const info = await frame.evaluate(() => {
     const { audio, project, mode, plan } = window.J.ui
@@ -539,7 +542,7 @@ try {
       await shot('failure')
     }
   } catch (diagnostic) { console.log('收集界面状态失败', diagnostic.message) }
-  throw error
+  if (!await recoverPvWindow({ error, session: appSession, probe: windowProbe, errors, shots })) throw error
 } finally {
   finishing = true
 }
