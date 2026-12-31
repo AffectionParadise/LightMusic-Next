@@ -354,6 +354,31 @@ try {
   await w.locator('.hist-count').waitFor()
   await w.waitForTimeout(350)
   await checkActions()
+  // 只约束容器宽度，保留真实选区、滚动条和计数动效。跨过分行断点后两组按钮不能互相挤压。
+  const toolbarErrors = await w.locator('.history-content').evaluate(async container => {
+    const previous = container.style.cssText
+    const errors = []
+    try {
+      for (const width of [656, 551, 520, 519, 470, 320, 300, 470, 520]) {
+        container.style.width = width + 'px'
+        container.style.flex = 'none'
+        await new Promise(requestAnimationFrame)
+        const header = container.querySelector('.hist-header')
+        const filter = header.querySelector('.hist-filter-button').getBoundingClientRect()
+        const count = header.querySelector('.hist-count').getBoundingClientRect()
+        const outer = container.getBoundingClientRect().width
+        if (Math.abs(outer - width) > 1 || header.scrollWidth > header.clientWidth + 1 ||
+            !count.width || !filter.width ||
+            (count.top < filter.bottom && count.bottom > filter.top && count.left < filter.right + 3))
+          errors.push({ width, outer, client: container.clientWidth, header: header.clientWidth,
+            scroll: header.scrollWidth, filter: [filter.right, filter.bottom], count: [count.left, count.top] })
+      }
+    } finally {
+      container.style.cssText = previous
+    }
+    return errors
+  })
+  assert.deepEqual(toolbarErrors, [])
   await w.locator('.hist-check').click()
   await w.locator('.hist-count').waitFor({ state: 'detached' })
   await toolbar()
