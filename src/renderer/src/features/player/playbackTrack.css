@@ -84,7 +84,7 @@
   --beam-radius: calc(var(--card-radius) + 2px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .playback-mix-card > svg {
+  .playback-mix-card[data-late] > svg {
     animation: mix-card-arrive var(--disclosure-fade) var(--ease-out);
   }
 }

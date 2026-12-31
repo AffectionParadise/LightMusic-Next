@@ -15,6 +15,7 @@ import { outputRoute } from './outputRoute'
 import { attachOutputTiming } from './outputTiming'
 import { nextTrackPreload } from './nextTrackPreload'
 import { audioHandoff } from './audioHandoff'
+import { autoMixArrival } from './autoMixArrival'
 import { media, pictureSession, setMedia } from './mediaSession'
 export { media, presentVideoFrames } from './mediaSession'
 import { windowAudio } from './windowAudio'
@@ -107,6 +108,7 @@ function startAudio(notify: (c: Clock) => void) {
     return true
   }
   const preload = nextTrackPreload(handoff, () => media, () => engine.buffered)
+  const arrival = autoMixArrival(handoff.output)
   let firLag = 0
   let nativeOutput = false
   const graphDelay = () => firLag + engine.lookahead
@@ -135,6 +137,7 @@ function startAudio(notify: (c: Clock) => void) {
       sampleRate: ctx.sampleRate,
       peak
     }
+    if (playing && !waitingOutput && !media.paused && !media.seeking && !c.buffering) arrival.ready()
     if (playing && !media.paused && !media.seeking && !c.buffering && bins.length)
       spectrumFrameScheduler.publishClock(c, performance.now())
     notify(c)
@@ -341,6 +344,7 @@ function startAudio(notify: (c: Clock) => void) {
     expectedDuration = network && !isVideo && !live ? s.actualRecording?.duration || track.duration : 0
     if (changed || start) excerpt = false
     const mixing = preload.update(s, track, { live, changed, next: !!next, tape: fx.tape, waitingOutput })
+    arrival.update(s, session, changed, mixing, handoff.hasMixCue(), advance)
     const resetEffects = changed && (!next || !!local)
     graph.setFade(isVideo || mixing ? 0 : p.fade / 1000, resetEffects, s.time)
     recovery.update(s, changed, network, live)
@@ -409,6 +413,7 @@ function startAudio(notify: (c: Clock) => void) {
   })
   const stop = api.onSeek((c) => {
     if (c.session === session) {
+      arrival.clear()
       outputEpoch++
       handoff.stopOverlap()
       graph.finishPendingPause()
@@ -436,6 +441,7 @@ function startAudio(notify: (c: Clock) => void) {
     disposed = true
     playing = false
     session = -1
+    arrival.clear()
     unbindPlayback()
     recovery.close()
     seekBuffer.bind(-1)

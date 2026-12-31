@@ -94,6 +94,7 @@ export function transitionCue(
   const bins = new Uint8Array(analyser.frequencyBinCount)
   const step = beamMotion(rate / analyser.fftSize)
   const interval = 1000 / Math.min(60, motion.fps || 60)
+  let firstPaint = true
   function paint(time: number) {
     const position = Math.max(0, elapsed())
     if (position >= seconds) return finish()
@@ -105,10 +106,14 @@ export function transitionCue(
       const host = document.getElementById('mix-track') ?? document.getElementById('folia-mix-track')
         ?? document.getElementById('floating-mix-track')
       if (host !== card.parentElement) {
-        if (host) host.append(card)
-        else card.remove()
+        if (host) {
+          // 首帧由两层共用的媒体时钟淡入。只有中途出现或换位置的卡片需要单独过渡。
+          card.toggleAttribute('data-late', !firstPaint)
+          host.append(card)
+        } else card.remove()
       }
     }
+    firstPaint = false
     if (!ring?.isConnected && !card?.isConnected) return
     analyser.getByteFrequencyData(bins)
     const light = step(bins, (time - last) / 1000, position / seconds)

@@ -158,7 +158,7 @@ export function App() {
         {...shared}
         style={style}
         theme={theme}
-        info={info()}
+        info={info('mini')}
         cover={cover}
         skip={skip}
         progress={<MiniProgress {...shared} liveFm={liveFm} total={total} video={!!t?.video} />}
@@ -300,7 +300,7 @@ export function App() {
             <div className="album">
               {cover}
               <div className="album-meta">
-                {info()}
+                {info('album')}
                 {trackActions}
 
               </div>

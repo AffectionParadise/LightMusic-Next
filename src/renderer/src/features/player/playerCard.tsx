@@ -65,10 +65,10 @@ export function playerCard({
           : visitCredit}
       />
     ) : null
-  const info = (interactive = false) => {
+  const info = (slot: 'album' | 'dock' | 'mini') => {
     const byline = t ? credits : cn('选择一首歌曲', 'Select a track')
     return (
-      <div className="song" id={interactive && sidebar ? 'mix-track' : undefined}>
+      <div className="song" id={slot === 'album' ? 'mix-track' : undefined}>
         <strong ref={songHint}>{t?.title || 'LightMusic'}</strong>
         {role === 'mini' ? <MiniByline s={s}>{byline}</MiniByline> : <span>{byline}</span>}
       </div>
@@ -160,7 +160,7 @@ export function playerCard({
         >
           {cover}
         </button>
-        {info(animated)}
+        {info('dock')}
         {privateMode(s) && (
           <button
             className="history-private-badge"
