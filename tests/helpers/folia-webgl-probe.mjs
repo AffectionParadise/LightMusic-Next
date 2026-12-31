@@ -73,10 +73,10 @@ if (import.meta.main) {
     if (summary.at(-1).hardware && !process.env.FOLIA_PROBE_ALL) break
   }
   if (summary.every((row) => row.error)) throw Error('所有图形检查进程均未启动')
-  // 自动回退即使能读回像素，也可能禁用合成。保留硬件优先，软件候选优先使用可合成的后端。
+  // Intel 虚拟机上强制软件合成会阻塞窗口时钟。优先硬件，再保留能读回像素的系统路径。
   const selected = summary.find(s => s.hardware) ??
-    summary.find(s => s.pixels && s.status === 'enabled' && s.compositing === 'enabled') ??
-    summary.find(s => s.pixels && s.status === 'enabled') ??
+    summary.find(s => s.name === 'system' && s.pixels) ??
+    summary.find(s => s.name === 'swiftOffscreen' && s.pixels) ??
     summary.find(s => s.pixels)
   console.error(
     '::notice title=WebGL2 ' +

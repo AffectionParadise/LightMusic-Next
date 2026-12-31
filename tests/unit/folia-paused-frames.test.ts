@@ -6,6 +6,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('旧子帧先报脱离时重新核验新画布，不能将脱离或其他异常记作已绘制', async () => {
+  const helper = '../helpers/folia-gpu.mjs'
+  const { hasStageDraw } = await import(helper)
+  const frameElement = vi.fn()
+    .mockRejectedValueOnce(Error('frame.frameElement: Frame has been detached.'))
+    .mockRejectedValueOnce(Error('读取文档失败'))
+    .mockResolvedValue({ evaluate: () => true, dispose: vi.fn() })
+  const child = { isDetached: () => false, frameElement, evaluate: () => true }
+  const host = { evaluate: () => false, childFrames: () => [child] }
+  expect(await hasStageDraw(host)).toBe(false)
+  await expect(hasStageDraw(host)).rejects.toThrow('读取文档失败')
+  expect(await hasStageDraw(host)).toBe(true)
+})
+
 function driver() {
   const callbacks = new Map<number, FrameRequestCallback>()
   let next = 0

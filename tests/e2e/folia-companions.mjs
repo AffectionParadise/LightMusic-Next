@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
+import { sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -356,7 +358,8 @@ try {
     })
   )
   app = await electron.launch({ args, cwd: root, env, timeout: 45000 })
-  const w = await app.firstWindow()
+  await using appSession = ownApplication(app)
+  const w = await appSession.firstWindow()
   const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
   w.on('console', (m) => {
@@ -395,6 +398,7 @@ try {
     wayland: !!process.env.WAYLAND_DISPLAY
   }))
   report.backend = { desktop, ...platform, ...(await graphics(app, w)) }
+  report.backend.viewport = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
   verifyMachine(report.backend)
   console.log('backend', report.backend)
   save()
@@ -482,30 +486,21 @@ try {
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
-        const deadline = Date.now() + (row.samples.length ? 2000 : 6500)
-        let last
-        do {
-          // 只有外层已就绪、内层真实模式和副轨的读数全部匹配才通过。
-          const handle = await frame.elementHandle({ timeout: 4000 })
-          const host = await handle.contentFrame()
-          if (!host) throw Error('舞台文档已失效')
-          const before = await media()
-          last = await host.evaluate(inspectStage, {
-            id,
-            requested,
-            plain,
-            input: input && {
-              main: input.main, roles: input.roles, wordSplit: input.wordSplit,
-              overlap: input.overlap, harmonyFrom: input.harmonyFrom
-            },
-            time,
-            moving,
-            baseline: moving ? row.samples.at(-1).progress : null
-          })
-          const after = await media()
-          last.before = before
-          last.after = after
-          row.rendered = last.rendered
+        const deadline = began + (row.samples.length ? 2000 : 6500)
+        const inspect = host => host.evaluate(inspectStage, {
+          id,
+          requested,
+          plain,
+          input: input && {
+            main: input.main, roles: input.roles, wordSplit: input.wordSplit,
+            overlap: input.overlap, harmonyFrom: input.harmonyFrom
+          },
+          time,
+          moving,
+          baseline: moving ? row.samples.at(-1).progress : null
+        })
+        const verify = async (last, handle) => {
+          const { before, after } = last
           if (
             !last.error &&
             [before, after].some(
@@ -530,17 +525,30 @@ try {
           )
             last.error = '恢复播放时钟偏离 ' + last.shownTime.toFixed(3)
           if (!last.error) last.error = await handle.evaluate(inspectHost, last.bounds)
-          await handle.dispose()
+        }
+        const missing = sample => {
+          if (!row.missing) row.missing = { phase, ...sample }
+        }
+        let last
+        do {
+          last = await sampleCompanion({
+            frame, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
+          })
+          if (last.rendered != null) row.rendered = last.rendered
+          const completed = Date.now()
+          if (!last.error && completed >= deadline) last.error = '超过副轨采样时限'
           if (!last.error) {
-            last.elapsed = Date.now() - began
+            last.elapsed = completed - began
             delete last.error
             if (!input) row.samples.push({ ...last, moving })
             return last
           }
-          if (last.caption === null && !row.missing) row.missing = { phase, ...last }
+          if (last.caption === null) missing(last)
+          if (completed + 65 >= deadline) break
           await w.waitForTimeout(65)
         } while (Date.now() < deadline)
         row.failure = last
+        if (!last.after) throw Error(last.error)
         throw Error(
           last.error +
             ' audio=' +
@@ -662,6 +670,11 @@ try {
   throw error
 } finally {
   save()
-  await app?.close()
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  // 连接异常时仍保留失败的场景与阶段，避免文件占用取代首个错误。
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  } catch (error) {
+    console.error('副轨临时资料清理失败', error)
+    process.exitCode = 1
+  }
 }

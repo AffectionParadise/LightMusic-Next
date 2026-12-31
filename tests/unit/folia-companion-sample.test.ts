@@ -1,0 +1,78 @@
+import { expect, it, vi } from 'vitest'
+
+const path = '../helpers/folia-companion-sample.mjs'
+const { sampleCompanion, currentCompanionFrame } = await import(path)
+
+function fixture() {
+  let time = 0
+  const host = { isDetached: vi.fn(() => false) }
+  const handle = { contentFrame: vi.fn(() => host), evaluate: vi.fn(() => true), dispose: vi.fn() }
+  const options = {
+    frame: { elementHandle: vi.fn(() => handle) }, deadline: 2000, now: () => time, moving: false,
+    media: vi.fn(() => ({ clock: 2.5 })), verify: vi.fn(), missing: vi.fn(),
+    inspect: vi.fn(() => ({ error: '' })), wait: vi.fn((ms: number) => { time += ms })
+  }
+  return { host, handle, options, run: () => sampleCompanion(options) }
+}
+
+it('暂停时只复读同一副轨，播放时每帧重新配对音频', async () => {
+  const { options, handle, run } = fixture()
+  options.inspect.mockReturnValueOnce({ error: '等待字幕' })
+  expect(await run()).toMatchObject({ error: '', before: { clock: 2.5 }, after: { clock: 2.5 } })
+  expect(options.inspect).toHaveBeenCalledTimes(2)
+  expect(options.media).toHaveBeenCalledTimes(2)
+  expect(options.frame.elementHandle).toHaveBeenCalledWith({ timeout: 2000 })
+  options.moving = true
+  options.inspect.mockReturnValueOnce({ error: '等待字幕' })
+  expect(await run()).toMatchObject({ error: '等待字幕' })
+  expect(options.inspect).toHaveBeenCalledTimes(3)
+  expect(options.media).toHaveBeenCalledTimes(4)
+  expect(handle.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('复读间隙卸载时不再访问旧文档，下次重新取样', async () => {
+  const { options, host, handle, run } = fixture()
+  options.inspect.mockReturnValueOnce({ error: '等待字幕' })
+  options.wait.mockImplementationOnce(() => { host.isDetached.mockReturnValue(true) })
+  expect(await run()).toMatchObject({ error: '舞台文档已切换' })
+  expect(options.inspect).toHaveBeenCalledTimes(1)
+  expect(handle.dispose).toHaveBeenCalledTimes(1)
+  host.isDetached.mockReturnValue(false)
+  expect(await run()).toMatchObject({ error: '' })
+  expect(options.frame.elementHandle).toHaveBeenCalledTimes(2)
+})
+
+it('已连接但不再是当前就绪舞台的元素不能通过', async () => {
+  const { handle, run } = fixture()
+  const frame = { isConnected: true }
+  vi.stubGlobal('document', { querySelector: () => frame })
+  try {
+    expect(currentCompanionFrame(frame)).toBe(true)
+    expect(currentCompanionFrame({ ...frame })).toBe(false)
+    frame.isConnected = false
+    expect(currentCompanionFrame(frame)).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  handle.evaluate.mockReturnValueOnce(false)
+  expect(await run()).toMatchObject({ error: '舞台文档已切换' })
+  expect(handle.dispose).toHaveBeenCalledOnce()
+})
+
+it('只重试文档切换异常，真实断言失败仍抛出且释放句柄', async () => {
+  const { options, handle, run } = fixture()
+  options.inspect.mockImplementationOnce(() => { throw Error('Execution context was destroyed') })
+  expect(await run()).toMatchObject({ error: '舞台文档已切换' })
+  options.inspect.mockImplementationOnce(() => { throw Error('布局异常') })
+  await expect(run()).rejects.toThrow('布局异常')
+  expect(handle.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('原期限耗尽后不查找新文档，晚到的有效读数也不能算通过', async () => {
+  const { options, handle, run } = fixture()
+  options.verify.mockImplementationOnce(() => { options.wait(2000) })
+  expect(await run()).toMatchObject({ error: '超过副轨采样时限' })
+  expect(await run()).toMatchObject({ error: '超过副轨采样时限' })
+  expect(options.frame.elementHandle).toHaveBeenCalledOnce()
+  expect(handle.dispose).toHaveBeenCalledOnce()
+})

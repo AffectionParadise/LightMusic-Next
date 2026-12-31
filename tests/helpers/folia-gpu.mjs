@@ -99,8 +99,9 @@ export async function hasStageDraw(host) {
           node.checkVisibility({ visibilityProperty: true, opacityProperty: true }), main) &&
           await painted(child, false) && !child.isDetached()) return true
       } catch (error) {
-        // 模组切换会撤销上一份文档。只跳过已核实脱离的旧子帧。
-        if (!child.isDetached()) throw error
+        // 浏览器可能先报告旧子帧已脱离，稍后才通知本地帧树。此轮不给它记绘制，
+        // 留给调用方在原期限内重新枚举。其他读取异常仍视为测试失败。
+        if (!child.isDetached() && (el || !/^frame\.frameElement: Frame has been detached\.?$/.test(error.message))) throw error
       } finally {
         await el?.dispose()
       }
