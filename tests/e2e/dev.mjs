@@ -1,32 +1,152 @@
+import assert from 'node:assert/strict'
 import { createServer } from 'vite'
-import { resolve } from 'node:path'
-import { mkdtempSync } from 'node:fs'
+import { resolveConfig } from 'electron-vite'
+import { join, resolve } from 'node:path'
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
-import config from '../../electron.vite.config.ts'
+import { writeTone } from '../helpers/library-wave.mjs'
+
+// 按启动器的方式解析配置，兼容其中不带扩展名的 TypeScript 依赖。
+const { config } = await resolveConfig({}, 'serve', 'development')
+const audioModule = '/src/audio/audio.ts'
+let hold
 const server = await createServer({
   ...config.renderer,
+  plugins: [...config.renderer.plugins, {
+    name: 'test-pending-audio-update',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const url = new URL(req.url, 'http://localhost')
+        if (!hold || url.pathname !== audioModule || !url.searchParams.has('t')) return next()
+        hold.received.resolve()
+        void hold.release.promise.then(() => next())
+      })
+    }
+  }],
   configFile: false,
   root: resolve('src/renderer'),
-  server: { host: '127.0.0.1', port: 0, fs: { allow: [resolve('.')] } }
+  server: { ...config.renderer.server, host: '127.0.0.1', port: 0, fs: { allow: [resolve('.')] } }
 })
-await server.listen()
-const profile = mkdtempSync(join(tmpdir(), '轻音 开发 '))
-const url = server.resolvedUrls.local[0]
+using temp = mkdtempDisposableSync(join(tmpdir(), '轻音 开发 '))
+const profile = join(temp.path, 'profile')
+mkdirSync(profile)
+writeFileSync(join(profile, 'library.json'), JSON.stringify({
+  version: 1, data: {}, lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids: [] }], prefs: {
+    language: 'zh', autoCheckUpdates: false, hotSearch: false, suggest: false,
+    onlineLyrics: false, output: 'browser', autoResume: false
+  }
+}))
 let app
 try {
-  app = await electron.launch({
-    args: [resolve('.'), '--mute-audio'],
-    env: { ...process.env, LIGHTMUSIC_PROFILE: profile, ELECTRON_RENDERER_URL: url }
-  })
+  await server.listen()
+  const env = {
+    ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden',
+    ELECTRON_RENDERER_URL: server.resolvedUrls.local[0]
+  }
+  delete env.ELECTRON_RUN_AS_NODE
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
   const w = await app.firstWindow()
-  w.on('pageerror', (e) => console.log(e.message))
-  w.on('console', (m) => {
-    if (m.type() === 'error') console.log(m.text().slice(0, 230))
+  const diagnostics = []
+  w.on('pageerror', e => diagnostics.push(e.message))
+  w.on('console', m => {
+    if (['warning', 'error'].includes(m.type()) || m.text().includes('Could not Fast Refresh'))
+      diagnostics.push(m.text())
   })
   await w.getByText('添加歌曲文件', { exact: true }).waitFor({ timeout: 11000 })
+  assert.deepEqual(await w.pageErrors(), [])
+  const origin = await w.evaluate(() => performance.timeOrigin)
   console.log('PASS: dev server, preload, React')
+  const files = [440, 880].map(freq => {
+    const file = join(temp.path, '调试-' + freq + '.wav')
+    writeTone(file, freq, 60)
+    return file
+  })
+  await app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+  }, files)
+  await w.getByText('添加歌曲文件', { exact: true }).click()
+  await w.locator('[data-track]').nth(1).waitFor().catch(async error => {
+    console.error('导入调试样本未完成', await w.evaluate(() => document.body.innerText.slice(-200)), diagnostics)
+    throw error
+  })
+  await w.locator('[data-track]').first().dblclick()
+  const playing = async (previous = '') => (await w.waitForFunction(last => {
+    const data = document.querySelector('#audio-system')?.dataset
+    return data && data.session !== last && Number(data.clock) > 0.2 && Number(data.peak) > 0
+  }, previous)).dispose()
+  const audio = () => w.locator('#audio-system').evaluate(el => ({ ...el.dataset }))
+  await playing()
+  for (let i = 0; i < 6; ++i) {
+    const previous = await audio()
+    await w.evaluate(() => window.light.send({ type: 'next' }))
+    await playing(previous.session)
+    assert.notEqual((await audio()).peak, previous.peak)
+  }
+  for (const view of ['我的收藏', '播放历史', '播放队列', '下载管理', '本地音乐']) {
+    const button = w.locator('.nav[aria-label="' + view + '"]')
+    await button.click()
+    await w.locator('.nav[aria-current=page][aria-label="' + view + '"]').waitFor()
+  }
+  console.log('PASS: track and page changes')
+
+  // 让 Vite 发送真实更新，不写工作区文件。应用组件应复用现有图，音频依赖更新应只有一张图继续发声。
+  const client = server.environments.client
+  const dev = await w.context().newCDPSession(w)
+  const graphs = new Set()
+  dev.on('WebAudio.contextCreated', ({ context }) => graphs.add(context.contextId))
+  dev.on('WebAudio.contextChanged', ({ context }) => {
+    if (context.contextState === 'closed') graphs.delete(context.contextId)
+  })
+  dev.on('WebAudio.contextWillBeDestroyed', ({ contextId }) => graphs.delete(contextId))
+  await dev.send('WebAudio.enable')
+  assert.equal(graphs.size, 1)
+  await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number((await audio()).session))
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
+  // 让音频模块在网络中等待，确认旧图持续发声，避免只检查更新后的最终进度而漏掉中途停顿。
+  for (const name of ['/src/App.tsx', '/src/App.tsx', audioModule, audioModule]) {
+    const entry = await client.moduleGraph.getModuleByUrl(name)
+    assert.ok(entry)
+    const before = await audio()
+    const [graph] = graphs
+    const updated = w.waitForEvent('console', message =>
+      message.text().includes('hot updated: ' + name))
+    let elapsed = Number(before.clock)
+    if (name === audioModule) hold = { received: Promise.withResolvers(), release: Promise.withResolvers() }
+    try {
+      await client.reloadModule(entry)
+      if (hold) {
+        const timeout = setTimeout(() => hold.received.reject(Error('未收到音频模块更新请求')), 10000)
+        try {
+          await hold.received.promise
+        } finally {
+          clearTimeout(timeout)
+        }
+        const held = Number((await audio()).clock)
+        await w.waitForFunction(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.4,
+          held, { timeout: 5000 })
+        const during = await audio()
+        assert.equal(during.peak, before.peak)
+        assert.equal(during.session, before.session)
+        assert.ok(graphs.has(graph))
+        elapsed = Number(during.clock)
+      }
+    } finally {
+      hold?.release.resolve()
+      hold = undefined
+    }
+    await updated
+    await w.waitForFunction(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.5,
+      elapsed, { timeout: 5000 })
+    const after = await audio()
+    assert.equal(after.session, before.session)
+    assert.equal(after.peak, before.peak)
+    assert.equal(await w.evaluate(() => performance.timeOrigin), origin)
+    assert.equal(graphs.size, 1)
+    assert.equal(graphs.has(graph), name !== audioModule)
+    assert.deepEqual(diagnostics, [])
+  }
+  console.log('PASS: hot updates, playback clock, audio context ownership and console')
 } finally {
   await app?.close()
   await server.close()

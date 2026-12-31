@@ -9,7 +9,7 @@ import type { LyricRun } from './lyricRun'
 import { lyricScrollMotion } from './lyricScrollMotion'
 import { missedEntrance } from './readerClock'
 import { useLyricFont } from './useLyricFont'
-import type { VoiceMetrics } from './TextLine'
+import type { VoiceMetrics } from './readerContext'
 
 // 跳转时只结束歌词焦点样式的过渡，保留其他控件和逐字效果。
 function settleFocus(list: HTMLDivElement) {

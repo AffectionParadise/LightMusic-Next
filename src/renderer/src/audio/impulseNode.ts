@@ -157,13 +157,15 @@ export function impulseNode(ctx: AudioContext, input: AudioNode, output: AudioNo
       report('failed')
     } else if (!active) select(id, false)
   })
-  function cleanup() {
-    if (ctx.state !== 'closed') return
+  function close() {
     sequence++
     stop()
     detach(true)
     ctx.removeEventListener('statechange', cleanup)
   }
+  function cleanup() {
+    if (ctx.state === 'closed') close()
+  }
   ctx.addEventListener('statechange', cleanup)
-  return { configure, flush }
+  return { configure, flush, close }
 }

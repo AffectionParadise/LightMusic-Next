@@ -31,7 +31,7 @@ import { vocalTimeline } from '../../../../core/vocals'
 import { useSongTiming } from './SongTiming'
 import type { Shared } from '../../lib/appContract'
 import { LyricClock, useWordTime, usePlaybackClock } from './useLyricClock'
-import { Appearance, ReaderMetrics } from './TextLine'
+import { Appearance, ReaderMetrics } from './readerContext'
 import { type Target, voiceAt, copyLine, LyricRows, seek } from './LyricRows'
 import { lyricPlaybackRate, lyricReaderClassName, lyricSeekTime } from './lyricsModel'
 

@@ -1,5 +1,5 @@
 import type { Shared } from '../../lib/appContract'
-import type { VideoPip } from './PictureWindow'
+import type { VideoPip } from './useVideoPip'
 import { type CSSProperties, type Ref, type ReactNode, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle } from 'react'
 import { media } from '../../audio/audio'
 import { active, trackByline } from '../../../../shared/model'
@@ -87,16 +87,17 @@ export function Video({
     stalled.current = 0
     showStats(false)
     const start = performance.now()
-    const handle = media.requestVideoFrameCallback((now) => {
+    const source = media
+    const handle = source.requestVideoFrameCallback((now) => {
       firstFrame.current = Math.round(now - start)
     })
     const starved = () => {
-      if (!media.seeking && !media.paused) stalled.current++
+      if (!source.seeking && !source.paused) stalled.current++
     }
-    media.addEventListener('waiting', starved)
+    source.addEventListener('waiting', starved)
     return () => {
-      media.cancelVideoFrameCallback(handle)
-      media.removeEventListener('waiting', starved)
+      source.cancelVideoFrameCallback(handle)
+      source.removeEventListener('waiting', starved)
     }
   }, [s.session])
   const t = active(s)
@@ -120,28 +121,30 @@ export function Video({
     }, p.videoHideMs)
   }
   useEffect(() => {
+    const source = media
     const el = box.current!
-    el.prepend(media)
+    el.prepend(source)
     const refresh = () => {
       wide(document.fullscreenElement === el)
-      mini(document.pictureInPictureElement === media)
-      size([media.videoWidth,media.videoHeight])
+      mini(document.pictureInPictureElement === source)
+      size([source.videoWidth,source.videoHeight])
     }
     refresh()
     document.addEventListener('fullscreenchange', refresh)
     const events = ['resize', 'loadedmetadata', 'emptied', 'enterpictureinpicture', 'leavepictureinpicture']
-    for (const event of events) media.addEventListener(event, refresh)
+    for (const event of events) source.addEventListener(event, refresh)
     return () => {
-      for (const event of events) media.removeEventListener(event, refresh)
+      for (const event of events) source.removeEventListener(event, refresh)
       document.removeEventListener('fullscreenchange', refresh)
-      media.remove()
+      source.remove()
     }
   }, [])
   useEffect(() => {
+    const source = media
     clearTimeout(clickTimer.current)
     const buffering = () => {
       reveal()
-      wait(!media.paused && !media.ended && !media.error)
+      wait(!source.paused && !source.ended && !source.error)
     }
     const ready = () => {
       wait(false)
@@ -149,15 +152,15 @@ export function Video({
     }
     const stops = ['waiting', 'seeking', 'pause', 'emptied', 'error']
     const starts = ['playing', 'canplay', 'seeked']
-    for (const event of stops) media.addEventListener(event, buffering)
-    for (const event of starts) media.addEventListener(event, ready)
-    if (s.playing && media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) buffering()
+    for (const event of stops) source.addEventListener(event, buffering)
+    for (const event of starts) source.addEventListener(event, ready)
+    if (s.playing && source.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) buffering()
     else ready()
     return () => {
       clearTimeout(timer.current)
       clearTimeout(clickTimer.current)
-      for (const event of stops) media.removeEventListener(event, buffering)
-      for (const event of starts) media.removeEventListener(event, ready)
+      for (const event of stops) source.removeEventListener(event, buffering)
+      for (const event of starts) source.removeEventListener(event, ready)
     }
   }, [s.playing, s.session, p.videoHideMs, stats])
   useEffect(() => {

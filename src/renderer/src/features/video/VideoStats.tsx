@@ -25,10 +25,11 @@ export function VideoStats({
   const [, tick] = useState(0)
   const [fps, measure] = useState<number>()
   useEffect(() => {
+    const source = media
     let origin: { time: number; frames: number } | undefined
     let handle = 0
     const frame: VideoFrameRequestCallback = (now, meta) => {
-      if (!media.paused && !media.seeking) {
+      if (!source.paused && !source.seeking) {
         if (!origin) origin = { time: now, frames: meta.presentedFrames }
         if (now - origin.time >= 800) {
           const rate = ((meta.presentedFrames - origin.frames) * 1000) / (now - origin.time)
@@ -36,20 +37,20 @@ export function VideoStats({
           origin = { time: now, frames: meta.presentedFrames }
         }
       }
-      handle = media.requestVideoFrameCallback(frame)
+      handle = source.requestVideoFrameCallback(frame)
     }
     const reset = () => {
       origin = undefined
       measure(undefined)
     }
     const events = ['pause', 'waiting', 'seeking', 'emptied']
-    for (const type of events) media.addEventListener(type, reset)
-    handle = media.requestVideoFrameCallback(frame)
+    for (const type of events) source.addEventListener(type, reset)
+    handle = source.requestVideoFrameCallback(frame)
     const id = setInterval(() => tick((v) => v + 1), 500)
     return () => {
       clearInterval(id)
-      media.cancelVideoFrameCallback(handle)
-      for (const type of events) media.removeEventListener(type, reset)
+      source.cancelVideoFrameCallback(handle)
+      for (const type of events) source.removeEventListener(type, reset)
     }
   }, [s.session])
   const quality = media.getVideoPlaybackQuality()

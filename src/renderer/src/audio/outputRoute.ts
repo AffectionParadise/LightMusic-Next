@@ -15,6 +15,15 @@ export function outputRoute(
   let device = ''
   let tap: AudioWorkletNode | undefined
   const outputs = deviceRoute(api)
+  function disconnectTap() {
+    const current = tap
+    if (!current) return
+    tap = undefined
+    current.port.onmessage = null
+    current.port.close()
+    current.disconnect()
+    fade.disconnect(current)
+  }
   const routeTo = async (target: string) => {
     const key = ++route
     device = target
@@ -43,9 +52,7 @@ export function outputRoute(
           onProcessorFailure(tap, () => {
             if (tap !== node) return
             console.error('PCM processing failed')
-            tap?.disconnect()
-            if (tap) fade.disconnect(tap)
-            tap = undefined
+            disconnectTap()
             if (device === 'native') outputs.failed(true)
           })
         }
@@ -60,8 +67,9 @@ export function outputRoute(
         if (key === route) outputs.connected(target)
       }
     } catch (e) {
+      if (key !== route) return
       console.error('Output failed', e instanceof Error ? e.name : 'invalid')
-      if (key === route && target) outputs.failed(target === 'native')
+      if (target) outputs.failed(target === 'native')
     }
   }
 
@@ -88,12 +96,7 @@ export function outputRoute(
     dispose() {
       route++
       outputs.dispose()
-      if (tap) {
-        tap.port.onmessage = null
-        tap.disconnect()
-        fade.disconnect(tap)
-        tap = undefined
-      }
+      disconnectTap()
     }
   }
 }

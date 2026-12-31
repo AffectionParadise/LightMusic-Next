@@ -68,9 +68,9 @@ export function setupSound(
     engine.lookahead = (128 + padding) / ctx.sampleRate
     engine.latency = ctx.baseLatency + engine.lookahead
   }
-  let linked = false, protectingMix = false
+  let closed = false, linked = false, protectingMix = false
   function bypass(state: 'failed' | 'unavailable') {
-    if (ctx.state === 'closed') return
+    if (closed || ctx.state === 'closed') return
     const failed = signal
     signal = undefined
     gainMeter.publish()
@@ -100,7 +100,7 @@ export function setupSound(
   const ready = ctx.audioWorklet
     .addModule(processURL)
     .then(() => {
-      if (ctx.state === 'closed') return
+      if (closed || ctx.state === 'closed') return
       const next = new AudioWorkletNode(ctx, 'light-signal', {
         outputChannelCount: [2],
         processorOptions: { lookahead: true }
@@ -195,7 +195,18 @@ export function setupSound(
       post({ type: 'mixGuard', active })
     },
     close: () => {
+      if (closed) return
+      closed = true
       ++gainRevision
+      if (signal) {
+        if (linked) limit.disconnect(signal)
+        signal.port.onmessage = null
+        signal.port.close()
+        signal.disconnect()
+        signal = undefined
+      }
+      listening.close()
+      impulse.close()
       gainMeter.publish()
       room.close()
       ddc.close()

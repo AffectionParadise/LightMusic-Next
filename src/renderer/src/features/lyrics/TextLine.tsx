@@ -1,15 +1,12 @@
-import { regularDefaults } from '../../../../shared/regularAppearance'
-import { createContext, memo, useContext, useState, useRef, useLayoutEffect, useMemo, type CSSProperties } from 'react'
+import { memo, useContext, useState, useRef, useLayoutEffect, useMemo, type CSSProperties } from 'react'
 import type { ReadingLine } from '../../../../core/lyricReading'
 import { lyricWords } from '../../../../core/lyrics'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
 import { wordMotion, wordFocus, wideGlyph, wideLift, duetLift, sungLift, sustainedGlyph, sustainedSweep } from '../../../../core/motion'
 import { rubyText } from './RubyText'
 import { useWordTime } from './useLyricClock'
+import { Appearance, ReaderMetrics, type VoiceMetrics } from './readerContext'
 
-export const Appearance = createContext(regularDefaults)
-export type VoiceMetrics = { font: string; tracking: string; width: number }
-export const ReaderMetrics = createContext<Map<string, VoiceMetrics> | null>(null)
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 // 画布文字测量为同步操作。并发声部复用底层缓冲，不保留歌词或旧字体设置。

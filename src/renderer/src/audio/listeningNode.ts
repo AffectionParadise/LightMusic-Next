@@ -77,6 +77,11 @@ export function listeningNode(ctx: AudioContext, input: AudioNode, output: Audio
       protectedOutput = enabled
       send(false)
     },
-    flush: () => send(true)
+    flush: () => send(true),
+    close() {
+      // 模块尚在加载时清空参数，迟到的完成通知不能创建新的处理节点。
+      latest = null
+      if (node) discard(node)
+    }
   }
 }

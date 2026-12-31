@@ -13,6 +13,14 @@ import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
 import { preferredAudio, type AudioLevel } from '../../../shared/quality'
 
+export function playbackElement() {
+  const element = document.createElement('video')
+  element.crossOrigin = 'anonymous'
+  element.playsInline = true
+  element.preload = 'auto'
+  return element
+}
+
 // 两台共用效果链。备用台解码、缓冲并追上时钟后才发声。
 export function audioHandoff(
   ctx: AudioContext,
@@ -28,10 +36,7 @@ export function audioHandoff(
   let blend: ReturnType<typeof smartBlend> | undefined
   let outcome = ''
   const deck = (el: HTMLVideoElement, gain: number) => makeDeck(ctx, el, output, gain)
-  const other = document.createElement('video')
-  other.crossOrigin = 'anonymous'
-  other.playsInline = true
-  other.preload = 'auto'
+  const other = playbackElement()
   let live = deck(initial, 1),
     spare = deck(other, 0)
   let preloadId = 0

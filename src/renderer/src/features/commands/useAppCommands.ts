@@ -7,7 +7,7 @@ import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen 
 import { commandForKey, commandKey, legacyBinding, defaultPaletteKey } from '../../../../shared/commandKeys'
 import { api, role } from '../../audio/audio'
 import type { VideoControls } from '../video/Video'
-import type { useVideoPip } from '../video/PictureWindow'
+import type { VideoPip } from '../video/useVideoPip'
 import type { LibraryRequest } from '../library/Library'
 import { playerCommands, type PaletteContext } from './playerCommands'
 import type { Shared } from '../../lib/appContract'
@@ -23,7 +23,7 @@ type Options = Shared & {
   animated: boolean
   panel: string
   closeTray?: boolean
-  videoPip: ReturnType<typeof useVideoPip>
+  videoPip: VideoPip
   setBrowse: (browse: boolean) => void
   setShowLyrics: (lyrics: boolean) => void
   expand: (full: boolean) => void

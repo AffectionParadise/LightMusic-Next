@@ -8,6 +8,7 @@ const devices = vi.hoisted(() => ({
 vi.mock('../../src/renderer/src/audio/deviceRoute', () => ({ deviceRoute: () => devices }))
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
@@ -15,7 +16,7 @@ afterEach(() => {
 function fixture() {
   const nodes: Tap[] = []
   class Tap extends EventTarget {
-    port = { postMessage: vi.fn(), onmessage: null as null | ((event: { data: { token: number; bytes: Uint8Array } }) => void) }
+    port = { close: vi.fn(), postMessage: vi.fn(), onmessage: null as null | ((event: { data: { token: number; bytes: Uint8Array } }) => void) }
     connect = vi.fn()
     disconnect = vi.fn()
     constructor() {
@@ -33,7 +34,7 @@ function fixture() {
   let token: number | undefined = 3
   const output = outputRoute({ pcm } as unknown as Bridge, ctx as unknown as AudioContext,
     fade as unknown as AudioNode, ready.promise, () => token)
-  return { nodes, output, pcm, ready, playing: (value?: number) => { token = value } }
+  return { ctx, nodes, output, pcm, ready, playing: (value?: number) => { token = value } }
 }
 
 it('原生输出尚未就绪就切回浏览器，不连接过期的采集器', async () => {
@@ -71,7 +72,53 @@ it('切歌、暂停、切换设备和释放后都不会转发旧节点的 PCM', 
   tap.dispatchEvent(new Event('processorerror'))
   expect(pcm).toHaveBeenCalledTimes(1)
   expect(tap.port.onmessage).toBeNull()
+  expect(tap.port.close).toHaveBeenCalledOnce()
   expect(tap.disconnect).toHaveBeenCalledTimes(1)
   expect(devices.failed).not.toHaveBeenCalled()
   expect(devices.dispose).toHaveBeenCalledTimes(1)
+})
+
+it('原生采集失败时关闭消息端口，重新绑定和释放不会重复清理已失效的节点', async () => {
+  const { output, nodes, ready } = fixture()
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  output.select('native', true)
+  ready.resolve()
+  await ready.promise
+  const tap = nodes[0]
+  tap.dispatchEvent(new Event('processorerror'))
+  expect(tap.port.onmessage).toBeNull()
+  expect(tap.port.close).toHaveBeenCalledOnce()
+  expect(errors).toHaveBeenCalledExactlyOnceWith('PCM processing failed')
+  expect(devices.failed).toHaveBeenCalledExactlyOnceWith(true)
+  output.select('speaker', true)
+  output.select('native', true)
+  await ready.promise
+  expect(nodes).toHaveLength(2)
+  output.dispose()
+  expect(tap.disconnect).toHaveBeenCalledOnce()
+  expect(nodes[1].port.close).toHaveBeenCalledOnce()
+})
+
+it('切换或释放输出后忽略旧设备迟到的错误，当前设备的失败仍上报', async () => {
+  const { output, ctx, ready } = fixture()
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const late = ready.promise.then(() => { throw Error('old') })
+  ctx.setSinkId.mockReturnValueOnce(late)
+  output.select('old', true)
+  output.select('speaker', true)
+  ready.resolve()
+  await late.catch(() => {})
+  expect(errors).not.toHaveBeenCalled()
+  expect(devices.failed).not.toHaveBeenCalled()
+  ctx.setSinkId.mockRejectedValueOnce(Error('current'))
+  output.select('missing', true)
+  await Promise.resolve()
+  expect(errors).toHaveBeenCalledExactlyOnceWith('Output failed', 'Error')
+  expect(devices.failed).toHaveBeenCalledExactlyOnceWith(false)
+  ctx.setSinkId.mockRejectedValueOnce(Error('closed'))
+  output.select('last', true)
+  output.dispose()
+  await Promise.resolve()
+  expect(errors).toHaveBeenCalledOnce()
+  expect(devices.failed).toHaveBeenCalledOnce()
 })
