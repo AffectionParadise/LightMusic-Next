@@ -70,8 +70,17 @@ jobs:
           notice('backend', { backend: report.backend, count: rows.length,
             samples: rows.reduce((count, row) => count + row.samples.length, 0),
             wrapped: rows.filter(row => row.long?.lines && Object.values(row.long.lines).every(n => n > 1)).length,
+            hanabiMs: rows.find(row => row.id === 'hanabi')?.readyMs,
+            maxFileProbeMs: Math.max(0, ...rows.flatMap(row => row.formats.flatMap(f => f.samples.map(s => s.elapsed)))),
+            gaps: rows.filter(row => row.missing).map(row => [row.id, row.missing.phase]).slice(0, 5),
             machiMs: rows.find(row => row.id === 'machi')?.readyMs,
             firstDrawMs: rows.find(row => row.id === 'mod:huajian:stage')?.readyMs
+          })
+          notice('formats', {
+            passed: Object.fromEntries((report.formats ?? []).map(name => [name, rows.filter(row =>
+              row.formats?.some(f => f.name === name && !f.error && f.samples.length === 2)).length])),
+            failed: rows.flatMap(row => row.formats?.filter(f => f.error).map(f =>
+              [row.id, f.name, f.error.slice(0, 120)]) ?? []).slice(0, 4)
           })
           // 分批保留每项结果，避免超出单步注释条数。失败时只公开简短原因。
           for (let i = 0; i < rows.length; i += 10) {

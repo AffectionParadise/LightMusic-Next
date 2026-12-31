@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { companionArgs, companionFiles } from '../helpers/lyric-companion-files.mjs'
 
 // 静音数据只提供音频时钟。各副轨刻意错开分界点，避免主词的进度碰巧通过检查。
 function silence() {
@@ -25,7 +26,7 @@ function silence() {
 const root = resolve(process.env.LIGHTMUSIC_TEST_BUILD || '.')
 const dir = mkdtempSync(join(tmpdir(), '轻音副轨-'))
 const profile = join(dir, 'profile')
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: process.platform === 'win32' ? 'hidden' : 'visible' }
 delete env.ELECTRON_RUN_AS_NODE
 delete env.ELECTRON_RENDERER_URL
 let app
@@ -48,6 +49,7 @@ try {
       '<span ttm:role="x-translation"><span begin="1s" end="4s">高</span><span begin="4s" end="5s">山</span></span>' +
       '</p><p begin="8s" end="10s">終</p></body></tt>'
   )
+  const { mixed, ass, fia, vtt, overlap } = companionFiles(dir)
   writeFileSync(
     join(profile, 'library.json'),
     JSON.stringify({
@@ -85,7 +87,7 @@ try {
       }
     })
   )
-  app = await electron.launch({ args: [root, '--mute-audio'], cwd: root, env })
+  app = await electron.launch({ args: companionArgs(root, env).args, cwd: root, env })
   const w = await app.firstWindow()
   const errors = []
   w.on('pageerror', (e) => {
@@ -203,15 +205,18 @@ try {
     }, path)
     await send({ type: 'openLyrics' })
   }
-  for (const manualFile of [false, true]) {
-    if (manualFile) await open(manual)
+  for (const [path, roman, label] of [
+    [undefined, 'sora', 'LRC'], [manual, 'yama', 'TTML'], [mixed + '.json', 'kaze', 'JSON + YAML + SXF'], [ass, 'yuki', 'ASS'],
+    [fia, 'mizu', 'FIA'], [vtt, 'ame', 'WebVTT'], [overlap + '.lrc', 'hana', 'LRC-overlap']
+  ]) {
+    if (path) await open(path)
     await seek(2.5)
-    await row.filter({ hasText: manualFile ? 'yama' : 'sora' }).waitFor({ state: 'attached' })
+    await row.filter({ hasText: roman }).waitFor({ state: 'attached' })
     const first = await sample()
-    console.log(manualFile ? 'TTML' : 'LRC', first)
+    console.log(label, first)
     assert.deepEqual(first.main, [38])
-    assert.deepEqual(first.sub, [50, 0])
-    assert.deepEqual(first.roman, [75, 0])
+    assert.deepEqual(first.sub, [label === 'LRC-overlap' ? 38 : 50, 0])
+    assert.deepEqual(first.roman, [label === 'LRC-overlap' ? 38 : 75, 0])
     assert.deepEqual(first.notes, [100, 55])
     if (!desk) {
       const next = app.waitForEvent('window', { timeout: 10000 })
@@ -239,10 +244,50 @@ try {
     const live = await sample()
     assert.ok(live.roman[1] > 0 && live.notes[1] > first.notes[1] && live.sub[0] > first.sub[0])
   }
-  // 四种新入口均经真实文件选择命令加载，并检查浏览器已绘制的主词。
+  const xml = join(dir, '分段.xml')
+  writeFileSync(xml, '<song xml:lang="ja"><lyrics>' +
+    '<verse name="v1" lang="ja"><lines>海<br/>風</lines></verse>' +
+    '<verse name="v1" lang="ja" translit="en"><lines>umi<br/>kaze</lines></verse>' +
+    '<verse name="v1" lang="ja" translit="ja-Hira"><lines>うみ<br/>かぜ</lines></verse>' +
+    '<verse name="v1" lang="zh"><lines>大海<br/>微风</lines></verse></lyrics></song>')
+  await open(xml)
+  await w.locator('.lyric-scroll').filter({ hasText: '微风' }).waitFor({ state: 'visible' })
+  assert.deepEqual((await read()).lines.map(l => [l.time, l.text, l.sub, l.roman, l.kana]), [
+    [-1, '海', '大海', 'umi', 'うみ'], [-1, '風', '微风', 'kaze', 'かぜ']
+  ])
+  const body = await w.locator('.lyric-scroll').innerText()
+  for (const part of ['海','大海','umi','うみ','風','微风','kaze','かぜ']) assert.ok(body.includes(part), part)
+  console.log('通过 OpenLyrics 无时间多轨正文检查')
+  const amll = join(dir, '整行.amll')
+  writeFileSync(amll, JSON.stringify([{
+    startTime: 1000, endTime: 5000, romanLyric: 'yamakawa', translatedLyric: '山河',
+    words: [{ word: '山', startTime: 1000, endTime: 3000, romanWord: 'yama' },
+      { word: '川', startTime: 3000, endTime: 5000 }]
+  }]))
+  await open(amll)
+  await seek(2)
+  await row.filter({ hasText: 'yamakawa' }).waitFor({ state: 'attached' })
+  assert.ok((await sample()).text.includes('山河'))
+  assert.equal((await read()).lines.find(l => l.text === '山川')?.roman, 'yamakawa')
+  console.log('通过 AMLL 部分读音保留整句检查')
+  const svl = join(dir, '帧标注.svl')
+  writeFileSync(svl, '<sv><data><model id="1" type="sparse" dimensions="3" subtype="region" dataset="2" ' +
+    'sampleRate="48000"/><dataset id="2"><point frame="48000" duration="192000" label="SVL"/>' +
+    '<point frame="384000" duration="96000" label="TAIL"/></dataset></data></sv>')
+  await open(svl)
+  for (const [at, label] of [[2, 'SVL'], [9, 'TAIL'], [3, 'SVL']]) {
+    await seek(at)
+    await row.filter({ hasText: label }).waitFor({ state: 'attached' })
+  }
+  assert.deepEqual((await read()).lines.filter(l => !l.kind).map(l => [l.time,l.endTime]), [[1,5],[8,10]])
+  console.log('通过 SVL 采样帧换算、前跳和回退')
+  // 通过文件选择命令加载，并检查浏览器已绘制的主词。
   const jsonTrack = (text) => [[1000, 5000, [[1000, 5000, text]]]]
   const assTrack = (role, text) => 'Dialogue: 0,0:00:01.00,0:00:05.00,' + role + ',,0,0,0,,{\\k400}' + text
   const inputs = [
+    ['json', 'AENEAS', JSON.stringify({ fragments: [{
+      begin: '1', end: '5', lines: ['AENEAS'], children: [{ begin: '1', end: '5', lines: ['AENEAS'] }]
+    }] })],
     [
       'json',
       'JSON',

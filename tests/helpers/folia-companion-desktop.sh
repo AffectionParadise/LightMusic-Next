@@ -46,4 +46,15 @@ case "$1" in
   *) exit 2 ;;
 esac
 export LIGHTMUSIC_UI_DESKTOP="$1" LIGHTMUSIC_TEST_WINDOWS=visible
-node tests/e2e/folia-companions.mjs
+# 两个窗口测试即使其中一个失败，也要跑完另一套并保留独立的结果。
+normal=0
+stage=0
+node tests/e2e/lyric-companions.mjs > "$RUNNER_TEMP/companion-windows.log" 2>&1 || normal=$?
+if [[ "$normal" == 0 ]]; then
+  echo '::notice title=Player windows::Regular player and desktop lyrics passed'
+else
+  tail -n 24 "$RUNNER_TEMP/companion-windows.log"
+  echo "::error title=Player windows::$(grep -E 'Error|^ *at file:|Timeout|Expected' "$RUNNER_TEMP/companion-windows.log" | head -n 2 | tr '\n' ' ' | cut -c 1-250)"
+fi
+node tests/e2e/folia-companions.mjs || stage=$?
+[[ "$stage" == 0 && "$normal" == 0 ]]
