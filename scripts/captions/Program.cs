@@ -167,6 +167,21 @@ internal static class Captions
         return true;
     }
 
+    // 后缀只能选择候选。文件不匹配、解析器拒读或没有可用行时，继续走原有的格式探测。
+    static bool TryParser(SubtitleFormat parser, List<string> lines, string file)
+    {
+        Subtitle sub;
+        try {
+            parser.BatchMode = true;
+            if (!parser.IsMine(lines, file)) return false;
+            sub = new Subtitle();
+            parser.LoadSubtitle(sub, lines, file);
+        } catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+        // 输出限额和文本处理错误不能当作格式不匹配继续尝试。
+        Rows(sub.Paragraphs, parser.Name);
+        return tracks.Count != 0;
+    }
+
     static void Decode(string file, string ext, double rate)
     {
         switch (ext) {
@@ -194,6 +209,15 @@ internal static class Captions
         if (new FileInfo(file).Length > 16000000) return;
         if (ext == ".cin" && PairedCaptions(file, rate)) return;
         if ((ext == ".ult" || ext == ".uld") && PairedUltech(file, rate)) return;
+        // 这几种读取器自行检查文件，避免逐个用文本格式探测二进制内容。
+        SubtitleFormat binary = ext switch {
+            ".pac" => new Pac(),
+            ".fpc" => new PacUnicode(),
+            ".890" => new Cavena890(),
+            ".aya" => new Ayato(),
+            _ => null
+        };
+        if (binary != null && TryParser(binary, new List<string>(), file)) return;
         var sub = new Subtitle();
         var detected = sub.LoadSubtitle(file, out var encoding, null, true, rate);
         if (detected != null) Rows(sub.Paragraphs, detected.Name);
@@ -205,14 +229,7 @@ internal static class Captions
         foreach (var parser in SubtitleFormat.GetBinaryFormats(true).Concat(SubtitleFormat.GetTextOtherFormats())) {
             if (!string.Equals(parser.Extension, ext, StringComparison.OrdinalIgnoreCase) &&
                 !parser.AlternateExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) continue;
-            try {
-                parser.BatchMode = true;
-                if (!parser.IsMine(lines, file)) continue;
-                var other = new Subtitle();
-                parser.LoadSubtitle(other, lines, file);
-                Rows(other.Paragraphs, parser.Name);
-            } catch (Exception) { cues.Clear(); }
-            if (tracks.Count != 0) return;
+            if (TryParser(parser, lines, file)) return;
         }
     }
 

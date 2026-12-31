@@ -40,10 +40,12 @@ export async function convert(file: string, fps = 25, signal?: AbortSignal): Pro
     }
   }
   if (!container && info.size <= 16000000) {
-    const data = await readFile(file)
+    const data = await readFile(file, { signal })
     if (/<!DOCTYPE|<!ENTITY/i.test(data.toString('latin1').replace(/\0/g, '')))
       throw Error('Unsupported XML declaration')
   }
+  // 预检期间也可能切歌。已取消的读取不要再创建转换进程。
+  signal?.throwIfAborted()
   const { stdout } = await execute(engine, [resolve(file), String(fps)], {
     signal,
     windowsHide: true,

@@ -1,9 +1,11 @@
 import { it, expect } from 'vitest'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { captionFile } from '../../src/services/lyrics/captionFile'
 import { readLyrics } from '../../src/services/lyrics/localLyrics'
-import { available } from '../../src/services/lyrics/captionEngine'
+import { available, convert } from '../../src/services/lyrics/captionEngine'
+import { asLyrics } from '../../src/services/lyrics/extraText'
 import { subtitleExtensions } from '../../src/shared/lyricFiles'
 const root = resolve('.scratch/runs/format-corpus')
 it(
@@ -118,6 +120,7 @@ it.each([
     const { lyric } = await readLyrics(path)
     expect(lyric).toContain('Sky')
     expect(lyric).toContain('Water')
+    if (file.startsWith('binary/')) expect(lyric).toBe(asLyrics(track.cues).lyric)
     for (const [i, c] of track.cues.entries()) {
       expect(Math.abs(c.start - [3, 7.6][i])).toBeLessThanOrEqual(0.055)
       expect(Math.abs(c.end - [6.3, 9.1][i])).toBeLessThanOrEqual(0.055)
@@ -125,3 +128,31 @@ it.each([
   },
   15000
 )
+
+it('PAC 二进制读取采用本次工程的帧率', async () => {
+  const [track] = await captionFile(join(root, 'binary/Pac.pac'), 30)
+  expect(track.label).toContain('PAC')
+  expect(track.cues[1]).toMatchObject({ text: 'Water', start: 7.5, end: 9.1 })
+}, 15000)
+
+it('后缀不符时回退到文本探测，重写同一路径后拒绝截断文件', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'lm-caption-pac-'))
+  const path = join(temp.path, '字幕.PAC')
+  writeFileSync(path, '1\n00:00:02,500 --> 00:00:03,000\ntext\n\n2\n00:00:04,000 --> 00:00:05,000\nend\n')
+  const [track] = await convert(path)
+  expect(track.label).toBe('SubRip')
+  expect(track.cues[0]).toMatchObject({ text: 'text', start: 2.5, end: 3 })
+  writeFileSync(path, readFileSync(join(root, 'binary/Pac.pac')).subarray(0, 27))
+  await expect(convert(path)).rejects.toMatchObject({ code: 3 })
+}, 15000)
+
+it('取消发生在预检期间时停止读取，后续未取消的导入仍校验 XML 声明', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'lm-caption-abort-'))
+  const path = join(temp.path, '字幕.fpc')
+  writeFileSync(path, '<!DOCTYPE captions>', 'utf16le')
+  const controller = new AbortController()
+  const pending = convert(path, 25, controller.signal)
+  controller.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(convert(path)).rejects.toThrow('Unsupported XML declaration')
+})
