@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
 // 每组都有独立的曲库和实际重启。仅预置曲目与不在测量范围内的环境条件，目标字段全部通过界面修改。
@@ -71,7 +72,7 @@ async function run(group) {
   const id = prepare(dir.path, group)
   const env = { ...process.env, LIGHTMUSIC_PROFILE: dir.path, LIGHTMUSIC_TEST_WINDOWS: group === 'pin' ? 'visible' : 'hidden' }
   delete env.ELECTRON_RUN_AS_NODE
-  let app, w, initial, restart = 0
+  let app, session, w, initial, restart = 0
   const errors = []
   const evidence = new Map()
   const read = () => w.evaluate(() => window.light.initial())
@@ -80,6 +81,7 @@ async function run(group) {
   const select = (p, key, field) => field === undefined ? p[key] : p[key][field]
   async function launch() {
     app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+    session = ownApplication(app)
     app.process().once('exit', (code, signal) => console.log('exit', group, code, signal))
     const observe = page => {
       page.on('pageerror', err => errors.push(err.message))
@@ -87,7 +89,7 @@ async function run(group) {
     }
     app.windows().forEach(observe)
     app.on('window', observe)
-    w = await app.firstWindow()
+    w = await session.firstWindow()
     w.setDefaultTimeout(8500)
     await w.locator('main').waitFor()
     await (await app.browserWindow(w)).evaluate(win => win.setContentSize(1100, 800))
@@ -136,7 +138,8 @@ async function run(group) {
       const prior = await prefs()
       for (const [key, item] of evidence)
         assert.deepEqual(select(prior, key, item.field), item.expected, key + ' 退出前')
-      await app.close()
+      await session.close()
+      session = undefined
       app = undefined
       await launch()
       restart++
@@ -161,12 +164,13 @@ async function run(group) {
     assert.deepEqual(errors, [])
     console.log('PASS', group, evidence.size, groups[group].join(' '))
   } catch (error) {
+    await session?.disconnected(error)
     console.error('FAILED', group, 'last', [...evidence.keys()].at(-1), 'restart', restart, errors)
     if (process.env.LIGHTMUSIC_SHOTS && w && !w.isClosed())
       await w.screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, group + '-failure.png') }).catch(() => {})
     throw error
   } finally {
-    await app?.close()
+    await session?.[Symbol.asyncDispose]()
   }
 }
 

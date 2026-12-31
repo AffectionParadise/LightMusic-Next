@@ -2,8 +2,14 @@ import assert from 'node:assert/strict'
 
 async function openLyrics(t) {
   const toggle = t.row('desktop').locator('input')
-  if (!(await toggle.isChecked())) await toggle.click()
-  const desk = t.app.windows().find(win => win.url().endsWith('#desktop')) ?? await t.app.waitForEvent('window')
+  // 窗口创建事件先于导航完成。勾选后再按 URL 查找，可能既错过事件也读到空白文档。
+  const enabled = await toggle.isChecked()
+  const existing = enabled && t.app.windows().find(win => win !== t.w && !win.isClosed() &&
+    (win.url().endsWith('#desktop') || win.url() === 'about:blank'))
+  const [desk] = await Promise.all([
+    existing || t.app.waitForEvent('window'),
+    enabled ? undefined : toggle.click()
+  ])
   await desk.waitForURL(/#desktop$/)
   await desk.locator('.desk-view').waitFor()
   return desk
