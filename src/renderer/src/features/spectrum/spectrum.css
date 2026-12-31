@@ -12,15 +12,17 @@
   display: grid;
   align-items: start;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: clamp(18px, 3vw, 32px);
+  gap: clamp(12px, 2vw, 18px);
 }
-.spectrum-layout > * {
+.spectrum-layout > .pref-card {
   min-width: 0;
+  margin: 2px 0;
+  padding: 12px 14px;
 }
 .spectrum-monitor {
   padding: 14px 18px 12px;
-  border-radius: 15px;
-  background: var(--card-surface);
+  border-radius: var(--field-radius);
+  background: var(--card-well);
   border: 1px solid var(--line);
 }
 .spectrum-caption {
@@ -80,12 +82,12 @@
 .spectrum-modes label {
   cursor: pointer;
   position: relative;
-  border-radius: 11px;
+  border-radius: var(--row-radius);
   height: clamp(60px, 9vh, 76px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: var(--hover);
+  background: var(--card-fill);
   border: 1px solid transparent;
   gap: 6px;
   font-size: 12px;
@@ -127,7 +129,11 @@
   stroke-width: 1.8;
 }
 .spectrum-tuning {
+  container: spectrum-tuning / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: stretch;
+  align-content: start;
   font-size: 13px;
 }
 .spectrum-tuning label {
@@ -137,8 +143,7 @@
   border-bottom: 0;
 }
 .spectrum-tuning label > select {
-  width: min(220px, 100%);
-  max-width: min(220px, 100%);
+  width: min(190px, 58%);
   min-width: 0;
 }
 .spectrum-tuning label > output {
@@ -157,35 +162,31 @@
   }
 }
 @media (max-width: 720px) {
-  .spectrum-layout {
-    gap: 12px;
-  }
   .spectrum-modes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* 双栏临近断点时，参数卡片比单栏更窄。按实际余宽让下拉框和滑杆换行。 */
+@container spectrum-tuning (width < 300px) {
   .spectrum-tuning .setting-line {
     flex-wrap: wrap;
     row-gap: 4px;
   }
-  .spectrum-tuning .setting-line > label {
-    min-width: 0;
-    flex: 1 1 100%;
-  }
   .spectrum-tuning .setting-line > label > select {
     width: 100%;
     max-width: 100%;
-    min-width: 0;
   }
-  .spectrum-tuning .slider-row {
-    flex-wrap: wrap;
-    width: 100%;
+  .spectrum-tuning .setting-line:has(> .slider-row)::after {
+    content: '';
+    flex-basis: 100%;
   }
-  .spectrum-tuning .slider-row > span:first-child {
-    flex: 1 1 100%;
+  .spectrum-tuning .setting-line > .slider-row > span:first-child {
+    max-width: calc(100% - 36px);
   }
-  .spectrum-tuning .slider-row input.lm-slider {
+  .spectrum-tuning .setting-line > .slider-row > input.lm-slider {
     flex: 1 1 0;
     max-width: none;
+    margin-inline: 0;
   }
 }
 @media (max-height: 360px) {
@@ -201,6 +202,7 @@
   .spectrum .dialog .end {
     margin-top: 6px;
   }
+  .spectrum-layout > .pref-card,
   .spectrum-monitor {
     padding: 8px 10px;
   }

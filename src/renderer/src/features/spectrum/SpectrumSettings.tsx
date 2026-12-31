@@ -24,7 +24,7 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
   const hz = (freq: number) => (freq >= 1000 ? freq / 1000 + 'k' : String(freq))
   return (
     <div className="spectrum-layout">
-      <div>
+      <div className="pref-card">
         <div className="spectrum-monitor">
           <div className="spectrum-caption">
             <strong data-live={s.playing || undefined}>
@@ -61,7 +61,7 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
           ))}
         </div>
       </div>
-      <div className="spectrum-tuning">
+      <div className="pref-card spectrum-tuning">
         <SettingRow pref="spectrum" title={cn('显示频谱', 'Show spectrum')} en={en}>
           <input type="checkbox" checked={p.spectrum} onChange={() => set({ spectrum: !p.spectrum })} />
         </SettingRow>

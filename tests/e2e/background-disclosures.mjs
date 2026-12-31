@@ -3,6 +3,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _electron as electron } from 'playwright'
+import { checkBackgroundMaterials } from '../helpers/background-materials.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-scene-motion-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
@@ -181,6 +182,7 @@ try {
   assert(await remember.isChecked())
   assert(await remember.evaluate(el => document.activeElement === el))
   console.log('PASS cancel restores focus without clearing position')
+  await checkBackgroundMaterials({ w, win, set })
   assert.deepEqual(errors, [])
 } finally {
   await app.close()

@@ -76,7 +76,8 @@
   z-index: 2;
   overflow: hidden;
   border-radius: var(--panel-radius);
-  background: var(--base);
+  /* 画布负责显示用户选择的颜色和纹理。首帧到达前只显示设置卡片的内衬。 */
+  background: var(--card-well);
   padding: 16px 18px;
   margin: 12px 0;
   display: grid;
@@ -94,9 +95,10 @@
   display: grid;
   gap: 9px;
   padding: 12px;
-  background: color-mix(in srgb, var(--base) 66%, transparent);
+  /* 频段文字直接位于动态画面上，额外压低透光，避免逐帧模糊。 */
+  background: color-mix(in srgb, var(--card-ink) 50%, var(--card-well));
   border: 1px solid var(--line);
-  border-radius: var(--panel-radius);
+  border-radius: var(--field-radius);
   font-size: 12px;
 }
 .picture-bands div {
@@ -123,12 +125,20 @@
   width: 0;
   background: var(--accent);
 }
+.picture-link,
+.picture-settings {
+  --summary-inset: 12px;
+  border-radius: var(--field-radius);
+  border: 1px solid var(--line);
+  background: var(--card-well);
+}
+.picture-link,
+.picture-settings::details-content {
+  padding-inline: var(--summary-inset);
+}
 .picture-link {
   margin-block: 6px;
-  padding: 4px 12px;
-  border-radius: var(--panel-radius);
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--base) 25%, transparent);
+  padding-block: 4px;
 }
 .picture-link-controls {
   padding-block: 4px;
@@ -153,8 +163,9 @@
   .picture-bands {
     padding: 8px;
   }
-  .picture-link {
-    padding-inline: 8px;
+  .picture-link,
+  .picture-settings {
+    --summary-inset: 8px;
   }
 }
 @media (forced-colors: active) {
@@ -213,6 +224,9 @@
 }
 .picture-settings {
   margin: 12px 0;
+}
+.picture-settings > .explained-setting:last-child {
+  border-bottom-color: transparent;
 }
 .picture-settings summary {
   font-weight: 600;
