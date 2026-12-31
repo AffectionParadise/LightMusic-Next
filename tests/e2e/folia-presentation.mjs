@@ -184,6 +184,15 @@ try {
     lyricsCustomFontFamily:'Face One',lyricsFontFallbackFamilies:['Noto Sans'],
     subtitleFontInheritsLyrics:false,subtitleFontFamily:'Face Two'
   })
+  // 清空输入仅修改草稿，Esc 恢复已应用的主词和副轨字体。
+  for (const input of [mainFace, subtitleFace]) {
+    const saved = await input.inputValue()
+    assert.ok(saved)
+    await input.fill('')
+    await input.press('Escape')
+    assert.equal(await input.inputValue(), saved)
+    assert.ok(await input.evaluate(node => node === document.activeElement))
+  }
   const weight = panel.locator('.folia-weight input[type=range]').first()
   await weight.press('End')
   await w.waitForFunction(async ()=>(await window.light.initial()).prefs.foliaDisplay.fonts.lyricsFontWeight===900)

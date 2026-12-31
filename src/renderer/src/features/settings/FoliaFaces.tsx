@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from 'react'
-import { compositionKey } from '../../../../shared/keys'
 import { validFoliaFonts, type FoliaFonts } from '../../../../shared/foliaFonts'
 import { SegmentSetting } from '../../ui/Controls'
 import { ClearField, Slider } from '../../ui/Inputs'
@@ -28,14 +27,8 @@ function FaceList({ fonts, sub, en, save }: Props & { sub: boolean }) {
       maxLength={736} change={change} aria-invalid={!valid}
       aria-describedby={valid ? undefined : problem}
       placeholder={en ? 'Font, fallback' : '首选字体，备用字体'}
-      onKeyDownCapture={e=>{
-        if (e.key !== 'Escape' || compositionKey(e.nativeEvent) || value === initial) return
-        e.preventDefault()
-        e.stopPropagation()
-        change(initial)
-      }}
+      escapeValue={initial}
       onKeyDown={e=>{
-        if (compositionKey(e.nativeEvent)) return
         if(e.key==='Enter') {
           e.preventDefault()
           if(valid && value !== initial) save(next)

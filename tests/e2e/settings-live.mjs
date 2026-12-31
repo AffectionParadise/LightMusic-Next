@@ -627,6 +627,11 @@ async function downloads() {
   const field = row('downloadPattern').locator('input')
   await row('customTemplate').getByRole('button', { name: '自定义', exact: true, pressed: true }).waitFor()
   const saved = await field.inputValue()
+  assert.ok(saved)
+  await field.fill('')
+  await field.press('Escape')
+  assert.equal(await field.inputValue(), saved)
+  assert.ok(await field.evaluate(node => node === document.activeElement))
   for (const invalid of ['{artist}', '{title}/demo']) {
     await field.fill(invalid)
     await field.press('Enter')

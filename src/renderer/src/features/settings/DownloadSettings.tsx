@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
 import { ClearField, Spinner } from '../../ui/Inputs'
-import { compositionKey } from '../../../../shared/keys'
 import { SettingExplanation } from './SettingExplanation'
 import { Link2 } from 'lucide-react'
 import { Icon, SegmentSetting } from '../../ui/Controls'
@@ -47,14 +46,9 @@ function FilenamePattern({ pattern, cn, set }: Pick<SettingControls, 'cn' | 'set
           aria-describedby={problem ? id + '-problem' : undefined}
           value={draft}
           change={write}
-          onKeyDownCapture={(e) => {
-            if (e.key !== 'Escape' || compositionKey(e.nativeEvent) || draft === pattern) return
-            e.preventDefault()
-            e.stopPropagation()
-            write(pattern)
-          }}
+          escapeValue={pattern}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || compositionKey(e.nativeEvent)) return
+            if (e.key !== 'Enter') return
             e.preventDefault()
             if (!problem) e.currentTarget.blur()
           }}

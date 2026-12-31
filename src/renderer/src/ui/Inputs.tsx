@@ -461,6 +461,7 @@ export function ClearField({
   change,
   clearLabel,
   searchIcon,
+  escapeValue = '',
   ...props
 }: Omit<ComponentPropsWithRef<'input'>, 'onChange' | 'value' | 'type'> & {
   type?: 'text' | 'search' | 'password' | 'url' | 'email'
@@ -469,6 +470,8 @@ export function ClearField({
   clearLabel: string
   clearOnEscape?: boolean
   searchIcon?: IconName
+  /** 搜索框默认清空，设置草稿回到已保存值。值未变时把 Esc 留给上层。 */
+  escapeValue?: string
 }) {
   return (
     <span className={searchIcon ? 'clear-field filter' : 'clear-field'}>
@@ -480,10 +483,10 @@ export function ClearField({
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (compositionKey(e.nativeEvent)) e.stopPropagation()
-          else if (clearOnEscape && e.key === 'Escape' && value && !props.readOnly) {
+          else if (clearOnEscape && e.key === 'Escape' && value !== escapeValue && !props.readOnly) {
             e.stopPropagation()
             e.preventDefault()
-            change('')
+            change(escapeValue)
           } else props.onKeyDown?.(e)
         }}
       />
