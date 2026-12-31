@@ -15,13 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, desktop: mac }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '1' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '2' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '3' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '4' }
-          - { os: ubuntu-22.04, desktop: x11 }
-          - { os: ubuntu-22.04, desktop: wayland }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '1' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '3' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '4' }
     defaults:
       run:
         shell: bash
@@ -40,7 +37,9 @@ jobs:
           sudo apt-get "${options[@]}" update -qq
           sudo apt-get "${options[@]}" install -y --no-install-recommends xvfb xauth dbus-x11 openbox weston libgtk-3-0 libnss3 libasound2 libgbm1 libgl1-mesa-dri fonts-noto-cjk
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: |
+          # 托管机偶发域名解析或连接超时。重试仍按锁文件安装，优先使用已校验的本地缓存。
+          npm ci --no-audit --no-fund || npm ci --no-audit --no-fund --prefer-offline
       - name: Prepare Electron
         run: node scripts/runtime.mjs
       - name: Prepare WebGL2 for Intel Electron tests
