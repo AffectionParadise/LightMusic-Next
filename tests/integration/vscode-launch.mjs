@@ -151,3 +151,13 @@ test('热更新直接使用 nvm 的 Node，启动参数不经命令解释器二�
   assert.equal(hot.args[0], '--remoteDebuggingPort=' + configurations.find(c => c.name === hot.serverReadyAction.name).port)
   launch(hot, 'linux', '.nvm/versions/node/v26.0.0/bin', '~/old')
 })
+
+test('热更新调试连接中断可重新附加，手动结束仍联动停止', () => {
+  const renderer = configurations.find(item => item.name === hot.serverReadyAction.name)
+  assert.equal(renderer.request, 'attach')
+  assert.equal(renderer.address, '127.0.0.1')
+  assert.equal(renderer.restart, true)
+  assert.equal(hot.serverReadyAction.killOnServerStop, true)
+  assert.deepEqual(renderer.cascadeTerminateToConfigurations, [hot.name])
+  assert.equal(compounds.find(c => c.configurations.includes(hot.name)).stopAll, true)
+})

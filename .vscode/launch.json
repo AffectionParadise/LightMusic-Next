@@ -102,6 +102,7 @@
       "request": "attach",
       "address": "127.0.0.1",
       "port": 9322,
+      "restart": true,
       "webRoot": "${workspaceFolder}/src/renderer",
       "urlFilter": "*#main",
       "cascadeTerminateToConfigurations": ["LightMusic 主进程"],
