@@ -46,29 +46,38 @@ async function verifyMask(dir: string) {
   }
 }
 
+// 同一帧的两路写入都结束后才能清理句柄。保留两路结果，创建中途失败时也能关闭另一侧。
+async function both<T>(left: Promise<T>, right: Promise<T>) {
+  const [a, b] = await Promise.allSettled([left, right])
+  if (a.status === 'rejected') throw a.reason
+  if (b.status === 'rejected') throw b.reason
+  return [a.value, b.value] as const
+}
+
 export async function vp9Movie(output: string, runtime: Runtime, format: MovieFormat, audio: boolean,
   current: () => boolean, probe = false) {
   const dir = await mkdtemp(join(dirname(output), '.lightmusic-vp9-'))
-  let picture: AlphaMovie | undefined
+  const opened: AlphaMovie[] = []
+  const plane = async (name: 'source.mov' | 'mask.mov') => {
+    const movie = await AlphaMovie.plane(dir, name, format)
+    opened.push(movie)
+    return movie
+  }
   try {
-    const color = picture = await AlphaMovie.create(join(dir, 'source.mov'), format)
-    const mask = await AlphaMovie.create(join(dir, 'mask.mov'), format)
+    const [color, mask] = await both(plane('source.mov'), plane('mask.mov'))
     return {
       audio: color.audio.bind(color),
       async append(index: number, rgba: Uint8Array, top?: number, repeat?: number) {
-        await color.append(index, rgba, top, repeat)
         // 每个颜色通道写入准确的透明度，上方全范围亮度转换保持 0 全透明、255 完全不透明。
         const gray = new Uint8Array(rgba.length)
         for (let p = 0; p < rgba.length; p += 4) {
           gray[p] = gray[p + 1] = gray[p + 2] = rgba[p + 3]
           gray[p + 3] = 255
         }
-        await mask.append(index, gray, top, repeat)
+        await both(color.append(index, rgba, top, repeat), mask.append(index, gray, top, repeat))
       },
       async finish(signal: AbortSignal) {
-        // 两个文件独立刷新，即使一路失败也要等另一路关闭，不能与取消清理争用句柄。
-        const planes = await Promise.allSettled([color.finish(signal), mask.finish(signal)])
-        for (const plane of planes) if (plane.status === 'rejected') throw plane.reason
+        await both(color.finish(signal), mask.finish(signal))
         // 各分支使用不同的解封装器和文件接收器，共享一次插件装载。封装和发布仍需等待全部分支成功。
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
@@ -91,7 +100,7 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
       }
     }
   } catch (err) {
-    await picture?.cancel()
+    await Promise.all(opened.map(movie => movie.cancel()))
     await clean(dir)
     throw err
   }

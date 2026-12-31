@@ -210,9 +210,18 @@ export class AlphaMovie {
     private path: string,
     readonly format: MovieFormat
   ) {}
-  static async create(path: string, format: MovieFormat) {
+  static create(path: string, format: MovieFormat) {
+    return this.openMovie(path, format, join(dirname(path), '.lightmusic-' + randomUUID() + '.part'))
+  }
+
+  // 编码器临时平面只在私有目录内读取，独占创建并关闭后才能交给下一阶段，最终发布由封装器负责。
+  static plane(directory: string, name: 'source.mov' | 'mask.mov', format: MovieFormat) {
+    const path = join(directory, name)
+    return this.openMovie(path, format, path)
+  }
+
+  private static async openMovie(path: string, format: MovieFormat, temp: string) {
     if (!validFormat(format) || extname(path).toLowerCase() !== '.mov') throw Error('Invalid movie')
-    const temp = join(dirname(path), '.lightmusic-' + randomUUID() + '.part')
     const handle = await open(temp, 'wx', 0o600)
     const movie = new AlphaMovie(handle, temp, path, format)
     try {
@@ -264,10 +273,10 @@ export class AlphaMovie {
     await this.handle.writeFile(movieIndex(this.format, this.sizes, this.audioBytes))
     const result = await this.handle.write(dataHeader(this.total), 0, 16, fileType.length)
     if (result.bytesWritten !== 16) throw Error('Incomplete movie header')
-    await this.handle.sync()
+    if (this.temp !== this.path) await this.handle.sync()
     await this.handle.close()
     signal?.throwIfAborted()
-    await rename(this.temp, this.path)
+    if (this.temp !== this.path) await rename(this.temp, this.path)
   }
   async cancel() {
     await this.handle.close().catch(() => undefined)

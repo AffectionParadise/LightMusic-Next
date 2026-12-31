@@ -1,5 +1,6 @@
 import { open, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
+import { WebmWriter } from './webmWriter'
 import type { MovieFormat } from '../../shared/lyricMovie'
 
 // 仅接收私有导出目录中配套的两路 VP9 配置 0 的 IVF 流及可选的 48 kHz 立体声 Opus 流。参见 https://www.matroska.org/technical/elements.html 中的 AlphaMode、BlockAdditional。
@@ -150,17 +151,10 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
         num(0x56bb, 80000000), element(0xe1, real(0xb5, 48000), num(0x9f, 2))))
     }
     const out = await use('encoded.webm', 'wx')
-    let position = 0
-    async function write(b: Buffer, at = position) {
-      for (let p = 0; p < b.length;) {
-        const { bytesWritten } = await out.write(b, p, b.length - p, at + p)
-        check(bytesWritten > 0)
-        p += bytesWritten
-      }
-      position = Math.max(position, at + b.length)
-    }
+    const writer = new WebmWriter((...args) => out.write(...args), signal)
+    const write = writer.write.bind(writer)
     await write(Buffer.concat([header, uint(0x18538067), size(0, 6)]))
-    const start = position
+    const start = writer.position
     await write(seek(0))
     await write(element(0x1549a966, num(0x2ad7b1, 1000000), str(0x4d80, 'LightMusic'),
       str(0x5741, 'LightMusic'), real(0x4489, frames * 1000 / fps)))
@@ -168,7 +162,7 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
 
     const cues: Buffer[] = []
     let cluster = 0, base = 0, previous = 0, played = 0
-    const endCluster = () => write(size(position - cluster - 10, 6), cluster + 4)
+    const endCluster = () => write(size(writer.position - cluster - 10, 6), cluster + 4)
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted()
       const rgb = await color(i), mask = await alpha(i)
@@ -176,7 +170,7 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
       check(rgb.key === mask.key && (i % (2 * fps) !== 0 || rgb.key))
       if (rgb.key) {
         if (i) await endCluster()
-        cluster = position
+        cluster = writer.position
         base = time
         cues.push(element(0xbb, num(0xb3, base), element(0xb7, num(0xf7, 1), num(0xf1, cluster - start))))
         await write(Buffer.concat([uint(clusterId), size(0, 6), num(0xe7, base)]))
@@ -197,9 +191,11 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
     }
     if (packets) check((await packets.next()).done)
     await endCluster()
-    await write(seek(position - start), start)
+    await write(seek(writer.position - start), start)
     await write(element(cuesId, ...cues))
-    await write(size(position - start, 6), start - 6)
+    await write(size(writer.position - start, 6), start - 6)
+    signal.throwIfAborted()
+    await writer.flush()
     signal.throwIfAborted()
     await out.sync()
   } finally {
