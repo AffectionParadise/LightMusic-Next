@@ -223,6 +223,8 @@ export class Downloads {
   private readonly bandwidth = new Bandwidth(() => this.lib.s.prefs.downloadLimit)
   private undo?: { job: Job; path?: string; index: number }[]
   private ended = false
+  private stopped?: Promise<void>
+  private finishStop?: () => void
   private pendingCompletion = false
   private collecting?: { byId: Map<string, Job>; added: Map<string, Job>; queued: Set<string> }
   private collect(add: () => void) {
@@ -242,10 +244,15 @@ export class Downloads {
       this.pump()
     }
   }
-  shutdown() {
+  shutdown(): Promise<void> | void {
+    if (this.ended) return this.stopped
     this.ended = true
     clearTimeout(this.wake)
+    if (!this.running.size) return
+    // 立即取消请求。持有目录的调用方可等写流、临时文件与断点全部收尾后再释放目录。
+    this.stopped = new Promise<void>(resolve => { this.finishStop = resolve })
     for (const control of this.running.values()) control.abort()
+    return this.stopped
   }
   restore() {
     if (this.ended || !this.undo) return
@@ -387,7 +394,7 @@ export class Downloads {
         file,
         prefs: this.lib.s.prefs,
         signal: control.signal,
-        resumeDir: this.lib.resumeDir,
+        checkpoint: this.lib.resumeDir ? new TransferCheckpoint(this.lib.resumeDir, job.id) : undefined,
         bandwidth: this.bandwidth,
         live: this.live,
         refresh: (progressOnly) => {
@@ -436,6 +443,7 @@ export class Downloads {
         this.running.delete(job.id)
         this.pump()
         if (!this.ended) this.refresh()
+        else if (!this.running.size) this.finishStop?.()
       })
   }
 }

@@ -93,6 +93,12 @@ export class TransferCheckpoint {
     return 'file:' + digest.digest('hex') === tag
   }
   async range() {
+    // 实例只属于一次队列执行。已清空时重试不再探测同一路径；写入前缀会使空标记失效。
+    // 有前缀时每次仍须重新核验元数据、文件内容和来源。
+    if (this.empty) {
+      this.checked = undefined
+      return null
+    }
     const stamp = await this.read(
       (v) =>
         typeof v.tag === 'string' &&
@@ -144,10 +150,20 @@ export class TransferCheckpoint {
     this.checked = undefined
     try {
       this.empty = false
-      const info = await lstat(this.meta)
+      const info = await lstat(this.meta).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error
+      })
+      if (!info) {
+        // 元数据缺失时仅清理可能残留的数据文件。失败时下次尝试仍会重新检查。
+        this.empty = await erase(this.file)
+        return null
+      }
       if (!info.isFile() || info.size > 2048 || Date.now() - info.mtimeMs > 7 * 86400000) throw Error()
-      const value: Stamp = JSON.parse(await readFile(this.meta, 'utf8'))
-      const part = await lstat(this.file)
+      // 两个路径彼此独立。失败时仍等另一侧读完才清理，避免 Windows 上文件句柄尚未释放。
+      const [manifest, prefix] = await Promise.allSettled([readFile(this.meta, 'utf8'), lstat(this.file)])
+      if (manifest.status === 'rejected' || prefix.status === 'rejected') throw Error()
+      const value: Stamp = JSON.parse(manifest.value)
+      const part = prefix.value
       if (
         !part.isFile() ||
         !valid(value) ||

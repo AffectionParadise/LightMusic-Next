@@ -61,7 +61,7 @@ it.each(['prefix', 'measure', 'write', 'network', 'cancel', 'short'])(
     if (stage === 'write') vi.spyOn(bandwidth, 'take').mockImplementationOnce(async () => { delay() })
     const pending = transfer(track, {
       job, file, prefs: { ...empty().prefs, mediaTimeout: 1 }, signal: clock.control.signal,
-      refresh: () => {}, bandwidth, live: new LivePauses(() => {}, () => {}), resumeDir: dir
+      refresh: () => {}, bandwidth, live: new LivePauses(() => {}, () => {}), checkpoint: new TransferCheckpoint(dir, job.id)
     })
     if (stage === 'network') await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
     else if (stage === 'cancel') await expect(pending).rejects.toMatchObject({ name: 'AbortError' })

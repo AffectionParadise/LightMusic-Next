@@ -196,8 +196,16 @@ async function recover(source: string, retag = false, verifyDuration = false) {
     expect(readFileSync(lib.published[original.id]).equals(published)).toBe(true)
     expect(lib.s.jobs[0].digest).toBe(createHash('sha256').update(published).digest('hex'))
     expect(lib.s.jobs[0]).toMatchObject({ sampleRate: 8000, channels: 1, bitDepth: 8 })
-    const { parseFile } = await import('music-metadata')
-    expect(parseFile).toHaveBeenCalledTimes(retag ? 2 : 1)
+    const { parseFile, parseBuffer } = await import('music-metadata')
+    const fromDisk = vi.mocked(parseFile).mock.calls
+    const fromDigest = vi.mocked(parseBuffer).mock.calls
+    // 时长检查仍在写标签前读文件。标签替换后即使长度不变，也只允许使用新文件的完整字节。
+    expect(fromDisk.length + fromDigest.length).toBe(retag ? 2 : 1)
+    // 直连及论坛转交的酷我响应都确认了录音时长。此处酷狗下载只核验文件标识，格式留到发布时解析。
+    const checksDuration = replacement.source !== 'KG'
+    expect(fromDisk).toHaveLength(checksDuration ? 1 : 0)
+    expect(fromDigest).toHaveLength(!checksDuration || retag ? 1 : 0)
+    for (const [data] of fromDigest) expect(Buffer.from(data).equals(published)).toBe(true)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

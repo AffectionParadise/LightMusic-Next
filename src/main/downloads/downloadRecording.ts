@@ -11,7 +11,6 @@ import { ExhaustedDownload, reconnectDownload, retryDownload, sourceRefused } fr
 import { PrematureDownloadEnd } from './downloadBody'
 import { ChangedRendition, forgetSelection, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
 import { missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
-import { TransferCheckpoint } from './transferCheckpoint'
 import { readFormat } from './downloadInspection'
 
 export type PlaybackContext = { duration: number; replacement?: Local; quality?: string }
@@ -24,7 +23,7 @@ export async function downloadRecording(
   context?: PlaybackContext,
   original?: Job
 ) {
-  const { signal, job, file, resumeDir } = request
+  const { signal, job, file, checkpoint } = request
   const prefs = { ...request.prefs }
   if (job.kind === 'music' && job.requested) prefs.downloadQuality = job.requested as AudioLevel
   if (job.kind === 'video' && typeof job.requested === 'number') prefs.mvDownloadQuality = job.requested
@@ -159,7 +158,7 @@ export async function downloadRecording(
     pausedMatches.delete(job)
     if (!provider || !(job.matchOnly || automatic)) return false
     // 缺少可靠校验标识（如只有弱 ETag）时仍可使用已选录音，从头重新打开。
-    if (!job.checkpointBytes || !resumeDir) {
+    if (!job.checkpointBytes || !checkpoint) {
       if (
         paused?.source === provider &&
         (job.matchOnly || sameRecording(reference, paused)) &&
@@ -168,12 +167,11 @@ export async function downloadRecording(
         return tryMatch(paused, [paused])
       return false
     }
-    const saved = new TransferCheckpoint(resumeDir, job.id)
-    if (!(await saved.range()) || saved.matches(transferIdentity(t, prefs.downloadQuality, provider)))
+    if (!(await checkpoint.range()) || checkpoint.matches(transferIdentity(t, prefs.downloadQuality, provider)))
       return false
     const accepts = (candidate: Local) =>
       candidate.source === provider &&
-      saved.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
+      checkpoint.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
       (job.matchOnly || sameRecording(reference, candidate))
     // 暂停期间搜索顺序可能改变。采用旧字节前重新校验录音、授权和文件版本。
     if (paused && accepts(paused) && rankSources(reference, [paused]).length > 0)
@@ -213,9 +211,10 @@ export async function downloadRecording(
       }
     }
   }
-  // 仅使用成功候选的完整文件测量值，换源重试不得复用上一录音的结果。
-  const measured = !recording.video &&
-    (!!confirmed || !deliveredLevel(job.actualQuality) || (!!job.resumedBytes && ext === '.flac')) &&
+  // 时长检查已有结果就直接复用。只有升级和播放档位比较需要提前测量，其余随发布摘要一起读取。
+  const compare = !!job.upgradeOf || !!context?.quality
+  const needsRate = !deliveredLevel(job.actualQuality) || (!!job.resumedBytes && ext === '.flac')
+  const measured = !recording.video && (!!confirmed || (compare && needsRate)) &&
     await readFormat(job, file.path, confirmed)
   if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
     job.higherPlaybackQuality = context?.quality

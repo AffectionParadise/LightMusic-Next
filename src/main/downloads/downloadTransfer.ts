@@ -22,7 +22,7 @@ import type { DownloadFile } from './downloadFiles'
 import { LowerDownloadQuality, retryDownload } from './downloadIssue'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import type { LivePauses } from './livePauses'
-import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
+import { type TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { measureFormat } from './downloadInspection'
 import { reserveSpace, type Bandwidth } from './transferPolicy'
 
@@ -59,7 +59,7 @@ export type TransferContext = {
   refresh: (progressOnly?: boolean) => void
   bandwidth: Bandwidth
   live: LivePauses
-  resumeDir?: string
+  checkpoint?: TransferCheckpoint
 }
 
 // 整次传输只对应一份录音。仅凭 200 响应不可确认切源，每次尝试独立计空闲超时。
@@ -69,10 +69,8 @@ export async function transfer(
   upgrade?: DownloadUpgrade,
   original?: Job
 ) {
-  const { job, prefs, file, signal: control, refresh, bandwidth, live, resumeDir } = context
+  const { job, prefs, file, signal: control, refresh, bandwidth, live, checkpoint } = context
   const { path: temp, claim: owned } = file
-  // 每次尝试独立核对前缀的录音标识、来源、所选音质与实际提供方。
-  const checkpoint = resumeDir ? new TransferCheckpoint(resumeDir, job.id) : undefined
   control.throwIfAborted()
   const pending = job.checkpointBytes
   const previousSource = job.actualSource

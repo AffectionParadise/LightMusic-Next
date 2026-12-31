@@ -15,7 +15,8 @@ export function downloadStem(pattern: string, track: Local) {
   })
 }
 
-async function publish(temp: string, target: string) {
+async function publish(temp: string, target: string, signal: AbortSignal) {
+  signal.throwIfAborted()
   try {
     await link(temp, target)
   } catch (e) {
@@ -23,6 +24,8 @@ async function publish(temp: string, target: string) {
     // 可移动介质和受限文件系统可能不允许硬链接。
     if (!code || !['EPERM', 'ENOSYS', 'EACCES', 'ENOTSUP', 'EXDEV', 'EINVAL', 'UNKNOWN'].includes(code))
       throw e
+    // 链接等待期间可能已取消，不能再发起另一种发布操作。
+    signal.throwIfAborted()
     await copyFile(temp, target, constants.COPYFILE_EXCL)
   }
 }
@@ -104,9 +107,8 @@ export class DownloadFile {
     }
   }
 
-  async publish(target: string, signal: AbortSignal) {
-    signal.throwIfAborted()
-    await publish(this.path, target)
+  publish(target: string, signal: AbortSignal) {
+    return publish(this.path, target, signal)
   }
 
   // 不同音频扩展名可能共用歌词路径。成功后保留主名，直到伴随文件处理完毕。
