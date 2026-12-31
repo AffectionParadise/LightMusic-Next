@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { graphics } from '../helpers/folia-gpu.mjs'
 import { verifyMachine, gpuBusy } from '../helpers/folia-machine.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
+import { activeStage, bindStage } from '../helpers/folia-session.mjs'
 
 const minutes = Number(process.argv.find((arg) => arg.startsWith('--minutes='))?.split('=')[1] ?? 30)
 assert.ok(Number.isFinite(minutes) && minutes >= 1 && minutes <= 120)
@@ -84,7 +85,10 @@ async function sampleLoad() {
   poll = setTimeout(sampleLoad, 2000)
 }
 const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify(report, null, 2))
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+// 静音仍可能占用 Windows 默认音频设备。仅在测试中使用 Chromium 的空输出，继续实时解码。
+const args = [resolve('.'), '--mute-audio']
+if (process.platform === 'win32') args.push('--disable-audio-output')
+const app = await electron.launch({ args, env })
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * p)]
 const mean = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null)
 
@@ -127,33 +131,24 @@ try {
   const session = (await state()).session
   let host, dev, stageContext
   report.recoveries = []
+  let resubscribe
   const attach = async (mode) => {
-    const root = await page.locator('main > iframe.folia').elementHandle()
-    host = await root.contentFrame()
-    await host.waitForFunction((name) => document.getElementById('stage')?.dataset.mode === name, mode)
-    // 部分 macOS 构建在播放器渲染进程内运行舞台。即使两帧共用 CDP 目标，也须选中真实舞台文档。
-    try {
-      dev = await page.context().newCDPSession(host)
-      report.target = 'stage'
-    } catch (error) {
-      if (!error.message.includes('does not have a separate CDP session')) throw error
-      dev = await page.context().newCDPSession(page)
-      report.target = 'shared'
+    const next = await activeStage(page, mode)
+    if (next === host) return
+    if (host) {
+      // 只观察播放器自行恢复。保留失败记录和原计时，不重发设置或重启播放。
+      const recovery = { mode, rounds: report.checkpoints.length, at: Date.now() }
+      report.recoveries.push(recovery)
+      console.log('::warning title=Stage recreated::' + JSON.stringify(recovery))
+      save()
+      await dev.detach().catch(() => {})
     }
-    const contexts = []
-    dev.on('Runtime.executionContextCreated', ({ context }) => {
-      if (context.auxData?.isDefault) contexts.push(context.id)
-    })
-    await dev.send('Runtime.enable')
-    stageContext = undefined
-    for (const contextId of contexts) {
-      const { result } = await dev.send('Runtime.evaluate', {
-        contextId,
-        expression: 'document.getElementById("stage") && location.href'
-      })
-      if (result.value === host.url()) stageContext = contextId
-    }
-    assert.ok(stageContext, 'unable to identify the active Folia document')
+    const binding = await bindStage(page, next)
+    host = next
+    dev = binding.dev
+    report.target = binding.target
+    stageContext = binding.stageContext
+    await resubscribe?.()
     console.log('Stage target', report.target)
   }
   await attach('partita')
@@ -162,8 +157,7 @@ try {
     const start = performance.now()
     try {
       await send({ type: 'settings', patch: { style, visualizerFps } })
-      await host.waitForFunction((mode) => document.getElementById('stage')?.dataset.mode === mode, style)
-      await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
+      await attach(style)
       previousStyle = style
       return Math.round(performance.now() - start)
     } catch (error) {
@@ -337,6 +331,7 @@ try {
     requestAnimationFrame(frame)
   }, trio)
   await observeStage()
+  resubscribe = observeStage
   let round = 0
   const countKeys = async () => {
     const { result } = await dev.send('Runtime.evaluate', {
@@ -356,27 +351,14 @@ try {
     const intervals = []
     const gaps = []
     for (const mode of modes) {
+      if (host.isDetached()) await attach(previousStyle)
       if (trio) await host.evaluate((mode) => window.beginVisit(mode), mode)
-      const started = performance.now()
-      let ms
-      try {
-        ms = await ready(mode)
-      } catch (error) {
-        if (!host.isDetached() || page.isClosed()) throw error
-        // 仅观察播放器自行恢复，禁止刷新页面、重启播放、重试设置或重置计时。
-        report.recoveries.push({ round: round + 1, mode, at: Math.round(previous) })
-        console.log('::warning title=Stage recreated::' + JSON.stringify(report.recoveries.at(-1)))
-        save()
-        await dev.detach().catch(() => {})
-        await attach(mode)
-        await page.locator('main > iframe.folia[data-stage-state=ready]').waitFor()
-        await observeStage()
-        ms = Math.round(performance.now() - started)
-      }
+      const ms = await ready(mode)
       switches.push(ms)
       // 交替测试快速连续切换和部分效果的持续播放。
       const hold = mode === 'machi' ? 1800 : mode === road && round % 3 === 0 ? 5500 : 470
       await page.waitForTimeout(trio ? (round % 6 === 0 && switches.length === 1 ? 3800 : 850) : hold)
+      if (host.isDetached()) await attach(mode)
       if (mode === 'machi')
         await host.evaluate(() =>
           document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }))
