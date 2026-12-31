@@ -61,6 +61,14 @@ export type MusicLayout = {
 }
 export const defaults: MusicLayout = { a: 'artist', b: 'album', width: 44, density: 'auto' }
 export const layoutKey = 'lightmusic.music-layout.v1'
+export function chooseColumn(layout: MusicLayout, key: 'a' | 'b', value: MusicColumn): MusicLayout {
+  const other = key === 'a' ? 'b' : 'a'
+  // 选择另一列已有的字段时交换位置，仍允许两列同时隐藏。
+  return value !== 'hidden' && value === layout[other]
+    ? { ...layout, [key]: value, [other]: layout[key] }
+    : { ...layout, [key]: value }
+}
+
 export function loadLayout(): MusicLayout {
   try {
     const obj = JSON.parse(localStorage.getItem(layoutKey) || '{}')
@@ -72,7 +80,7 @@ export function loadLayout(): MusicLayout {
       Number.isInteger(obj.width) &&
       ['auto', 'roomy', 'tight', 'standard'].includes(obj.density)
     )
-      return obj
+      return obj.a === obj.b && obj.a !== 'hidden' ? { ...obj, b: 'hidden' } : obj
   } catch {
     /* 存储不可用时使用标准视图。 */
   }

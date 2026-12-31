@@ -58,6 +58,10 @@
   min-width: 0;
   font-size: 13px;
 }
+.music-layout-note {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
 .music-layout-preview :is(small, span) {
   white-space: nowrap;
   overflow: hidden;

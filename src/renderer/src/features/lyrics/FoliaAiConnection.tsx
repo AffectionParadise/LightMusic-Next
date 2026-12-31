@@ -28,6 +28,8 @@ type Props = {
   openSettings?: () => void
 }
 
+const protocols = ['openai', 'gemini', 'anthropic'] as const
+
 export function FoliaAiConnection({
   en,
   mode = 'settings',
@@ -236,6 +238,14 @@ export function FoliaAiConnection({
     )
   }
 
+  const presetHelp = cn(
+    '预设会填入服务地址与协议。切换服务商后，请重新选择模型并输入对应的密钥。',
+    'A preset fills in the endpoint and protocol. After switching providers, choose a model and enter its key.'
+  )
+  const keyHelp = cn(
+    '密钥只在本次运行有效。更换地址或协议会清空输入框。要移除当前会话的密钥，请点“清除 Key”。',
+    'The key lasts for this session. Changing the address or protocol clears this field. Use Clear key to remove the session key.'
+  )
   return (
     <section
       className="pref-card folia-ai-connection"
@@ -278,6 +288,7 @@ export function FoliaAiConnection({
               <label className="folia-ai-field folia-ai-preset">
                 <span>{cn('服务商预设', 'Provider preset')}</span>
                 <select aria-label={cn('服务商预设', 'Provider preset')}
+                  data-tip={presetHelp} aria-description={presetHelp}
                   value={foliaSites.find(site => site.endpoint === endpoint && site.provider === provider)?.endpoint ?? ''}
                   onChange={event => {
                     const site = foliaSites.find(item => item.endpoint === event.target.value)
@@ -292,24 +303,26 @@ export function FoliaAiConnection({
                   {foliaSites.map(site => <option key={site.endpoint} value={site.endpoint}>{site.label}</option>)}
                 </select>
               </label>
-              <label className="folia-ai-field folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
+              <div className="folia-ai-field folia-ai-provider" {...helpTip('foliaAiProvider', en)}>
                 <span>{cn('协议', 'Protocol')}</span>
                 <Segments
                   className="folia-ai-provider-segments"
                   label={cn('远程 AI 协议', 'Remote AI protocol')}
                   items={['OpenAI', 'Gemini', 'Anthropic']}
-                  keys={['openai', 'gemini', 'anthropic']}
-                  value={['openai', 'gemini', 'anthropic'].indexOf(provider)}
+                  keys={[...protocols]}
+                  value={protocols.indexOf(provider)}
                   change={(index) => {
+                    // 重选当前协议时保留正在编辑的地址、模型和密钥。
+                    if (provider === protocols[index]) return
                     setEndpoint('')
-                    setProvider(['openai', 'gemini', 'anthropic'][index] as typeof provider)
+                    setProvider(protocols[index])
                     setApiKey('')
                     setModel('')
                     setModels([])
                     setMessage('')
                   }}
                 />
-              </label>
+              </div>
               <div className="folia-ai-field folia-ai-endpoint">
                 <label htmlFor={fieldId + '-endpoint'}>{cn('兼容服务地址', 'Compatible endpoint')}</label>
                 <ClearField
@@ -353,6 +366,8 @@ export function FoliaAiConnection({
                 <ClearField
                   id={fieldId + '-key'}
                   aria-label={cn('API Key', 'API key')}
+                  data-tip={keyHelp}
+                  aria-description={keyHelp}
                   clearLabel={cn('清空输入的密钥', 'Clear entered API key')}
                   maxLength={512}
                   type="password"

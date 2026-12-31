@@ -82,6 +82,7 @@ try {
       box => box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1)), 'visible toolbar')
     const slider = dialog.getByRole('slider').first()
     await slider.waitFor()
+    assert.match(await dialog.locator('.body p').innerText(), en ? /46 to 54.*confirmed save/ : /46–54.*确认保存/)
     await check()
     const head = dialog.locator('.segments').first()
     const save = dialog.getByRole('button', { name: t('保存', 'Save'), exact: true })

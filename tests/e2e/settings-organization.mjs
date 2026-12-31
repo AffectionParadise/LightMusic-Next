@@ -151,6 +151,18 @@ try {
       await find.press('Enter')
       await w.locator('.pref-page[data-page="desktop"]').waitFor()
     }
+    const explanation = language === 'zh' ? '取消拖动' : 'cancels a drag'
+    await find.fill(explanation)
+    const hint = w.locator('.pref-results .pref-match-help').filter({ hasText: explanation })
+    await hint.filter({ hasText: '2048' }).click()
+    const lift = w.locator('.pref-page [data-pref=barLift] input[type=range]')
+    await lift.waitFor()
+    assert.ok(await lift.evaluate(el => el === document.activeElement))
+    await find.fill('barLift')
+    const direct = w.locator('.pref-results button').first()
+    assert.ok((await direct.getAttribute('aria-description')).includes(explanation))
+    assert.equal(await direct.getAttribute('data-tip'), await direct.getAttribute('aria-description'))
+    await find.press('Escape')
     for (const [key, zh, en, regular] of [
       ['close', '关闭主窗口', 'On close'],
       ['reduce', '减少动画', 'Reduce motion'],
@@ -196,8 +208,10 @@ try {
             el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
         }), title + ' must be focused in the regular inspector')
         await w.locator('.fx-close').click()
-        await w.getByRole('button', { name: language === 'zh' ? '设置' : 'Settings', exact: true }).click()
+        // 从搜索直达歌词参数时，关闭编辑器应回到原设置弹层。
+        await w.locator('.fx-parameters').waitFor({ state: 'hidden' })
         await find.waitFor()
+        assert.ok(await find.evaluate(field => !field.closest('[inert]')))
         continue
       }
       const row = w.locator('.pref-page[data-page="' + owners.get(key) + '"] [data-pref="' + key + '"]')
@@ -300,6 +314,19 @@ async function checkCompactSettings(app, w, ids, change) {
         return errors
       })
       assert.deepEqual(issues, [], language + ' ' + id)
+      if (id === 'lyrics') {
+        const slider = panel.locator('[data-pref="offset"] input[type="range"]')
+        const before = await slider.boundingBox()
+        await slider.press('Home')
+        assert.equal(await slider.inputValue(), '-60000')
+        const after = await slider.boundingBox()
+        assert.equal(after.width, before.width, '读数变长不应挤压偏移轨道')
+        assert.equal(after.x, before.x, '偏移轨道起点应保持不变')
+        await panel.locator('.choice-studio:has([data-pref="offset"])').getByRole('button', {
+          name: language === 'zh' ? '取消' : 'Cancel', exact: true
+        }).click()
+        assert.equal(await slider.inputValue(), '0')
+      }
     }
   }
   await visit('shortcuts')

@@ -92,6 +92,15 @@
 .pref-card .download-template :is(.clear-field, .pattern) {
   width: 100%;
 }
+.pref-card .download-template small[role='alert'] {
+  display: block;
+  margin-top: 5px;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.pref-card :is([data-pref='downloadLimit'], [data-pref='downloadReserve']) .setting-line > .lm-spinner {
+  min-width: min(calc(8ch + 46px), 100%);
+}
 .pref-card .clear-field:has(> .proxy-address) {
   flex: 1 1 210px;
 }
@@ -134,6 +143,7 @@
   }
   :is(.settings, .background) .pref-card .setting-line > .slider-row > input.lm-slider {
     flex: 1 1 0;
+    min-width: min(80px, 100%);
     max-width: none;
     margin-inline: 0;
   }
@@ -185,6 +195,13 @@
   }
 }
 @container preference (width < 245px) {
+  /* 歌词偏移的读数会在 0 和负五位毫秒之间变化，独占一行使拖动时轨道长度保持不变。 */
+  .settings .pref-card .choice-studio .setting-line > .slider-row > input.lm-slider {
+    flex-basis: 100%;
+  }
+  .pref-card .choice-studio .slider-row > output {
+    margin-inline-start: auto;
+  }
   .segment-setting .segments:has(> button:nth-child(3):last-child) {
     --segment-columns: 1;
     width: 100%;

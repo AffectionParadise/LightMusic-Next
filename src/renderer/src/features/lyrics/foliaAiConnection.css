@@ -188,7 +188,7 @@
   grid-column: span 2;
 }
 
-.dialog .folia-ai-fields > :is(label, div:has(> .clear-field)) {
+.dialog .folia-ai-fields > .folia-ai-field {
   display: grid;
   gap: 5px;
   align-items: stretch;
@@ -204,7 +204,7 @@
   border: none;
 }
 
-.folia-ai-fields label > span:first-child,
+.folia-ai-fields .folia-ai-field > span:first-child,
 .folia-ai-fields div > label {
   display: block;
   color: var(--text-secondary);

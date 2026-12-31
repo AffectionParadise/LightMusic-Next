@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { canManage, jobProgress, type CenterOp } from '../../../../shared/downloadCenter'
 import { useJobs } from './downloadProgress'
+import { settingHelp } from '../settings/settingHelp'
 import { describeBytes } from '../../../../shared/download'
 import type { Job } from '../../../../shared/model'
 import { Btn } from '../../ui/Btn'
@@ -124,6 +125,7 @@ export function DownloadSummary({
         {action('offline', tr('播放已下载', 'Play downloads'), <Icon name="playDownloads" />)}
         <Btn
           title={compact ? tr('舒适列表', 'Comfortable rows') : tr('紧凑列表', 'Compact rows')}
+          hint={settingHelp('downloadCompact', en)}
           pressed={compact}
           cls={compact ? 'on' : ''}
           click={() => send({ type: 'settings', patch: { downloadCompact: !compact } })}

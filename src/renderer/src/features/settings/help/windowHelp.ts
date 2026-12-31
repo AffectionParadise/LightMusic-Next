@@ -10,7 +10,10 @@ export const windowHelp = {
     '拖动或用方向键排序。曲目快捷操作显示在歌名旁，其他工具按顺序排列在工具行。分隔项后的按钮在悬停或键盘聚焦所在区域时显示。',
     'Drag or use the arrow keys to reorder. Track shortcuts sit beside the title. Other tools stay in the tool row. Hover or focus each group to reveal items after the divider.'
   ],
-  barLift:['也可拖动底栏上沿的手柄，或聚焦后按上、下键。最多上移半个窗口，Esc 取消拖动。','Drag the grip at the top of the bar or focus it and use Up and Down. Limited to half the window. Esc cancels.'],
+  barLift: [
+    '拖动底栏上沿的手柄，或聚焦后按上下键。上移距离不超过窗口高度的一半，最多 2048 像素。窗口过矮时底栏会暂时下移，放大后恢复。按 Esc 取消拖动。',
+    'Drag the top grip or focus it and use Up or Down. The bar can move up by half the window height, up to 2048 px. Short windows temporarily lower the bar. Enlarge the window to restore its position. Esc cancels a drag.'
+  ],
   uiFont: [
     '为菜单、列表和设置选择预设、系统或导入字体。缺少的字形由系统字体补足。',
     'Choose a preset, installed or imported font for menus, lists and settings. System fonts supply missing characters.'

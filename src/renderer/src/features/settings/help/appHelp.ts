@@ -140,8 +140,8 @@ export const appHelp = {
     'Choose what the close button does. Tray and mini modes keep playback available. Quit closes the app.'
   ],
   proxy: [
-    '填写 HTTP 或 HTTPS 代理地址后点击应用代理。播客刷新和单集下载也使用此设置，代理失败时不会自动直连。留空并应用可恢复直连。不支持用户名或密码。',
-    'Apply an HTTP or HTTPS proxy for online services. Podcast refreshes and downloads also use it and will not fall back to a direct connection. Clear and apply to connect directly. Credentials are not supported.'
+    '填写 HTTP 或 HTTPS 代理主机和可选端口，点击「应用代理」。请勿附带账号密码、路径、查询参数或片段。播客刷新和单集下载也使用此设置，代理失败时不会自动直连。清空后再次应用可恢复直连。',
+    'Enter an HTTP or HTTPS host and optional port, then click Apply. Omit credentials, paths, query parameters and fragments. Podcast refreshes and downloads also use the proxy without falling back to a direct connection. Clear and apply to connect directly.'
   ],
   cacheLocation: [
     '重启后在所选文件夹的 LightMusic Media Cache 子目录保存转码、在线音频和图片缓存。旧文件不会移动或删除。目录不可用时回到默认位置。',
@@ -152,8 +152,8 @@ export const appHelp = {
     'Enter 0–4096 MiB and press Enter or leave the field. Converted and online audio each use this limit by default. Zero clears eligible files according to the selected policy. Artwork is excluded.'
   ],
   streamCacheLimit: [
-    '关闭时在线音频沿用默认上限，容量与转码音频分开计算。开启后可输入 0 到 4096 MiB。降低上限会淘汰旧缓存，0 表示不缓存在线音频。',
-    'Online audio has its own budget. Turn this on to override the default limit with 0–4096 MiB. Reducing it evicts older files. Zero disables online caching.'
+    '关闭时沿用默认上限，在线音频和转码音频分别计量。开启后可输入 0 到 4096 MiB。降低上限会淘汰旧缓存。切回内存重播仍受此上限约束，设为 0 会同时停用两种在线缓存。',
+    'Online and converted audio have separate budgets. Override the default with 0–4096 MiB. Lower limits evict older items. The limit still applies after switching to memory replay. Zero disables both types of online audio caching.'
   ],
   cachePolicy: [
     '按上限优先清理较旧的转码文件。超限清空只在退出时超过上限才全部清空。退出清空每次退出都清空。仅手动会停止自动清理转码文件。在线音频缓存始终受容量限制。',

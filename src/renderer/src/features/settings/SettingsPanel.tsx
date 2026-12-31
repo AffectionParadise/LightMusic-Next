@@ -44,7 +44,7 @@ export function SettingsPanel({
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const searching = terms.length > 0
   usePaneMotion(page, searching ? '' : tab, reduceOverlays)
-  const hits = searching ? searchSettings(pages, heading, terms) : []
+  const hits = searching ? searchSettings(pages, heading, terms, en) : []
   const cn = (zh: string, english: string) => (en ? english : zh)
   function followScroll() {
     const el = page.current
@@ -345,6 +345,8 @@ export function SettingsPanel({
                 return (
                   <button
                     key={hit.tab + '-' + hit.index + '-' + hit.word}
+                    aria-description={hit.byHelp ? undefined : hit.help}
+                    data-tip={hit.byHelp ? undefined : hit.help}
                     className={selection === i ? 'picked' : ''}
                     {...pointerProps(i)}
                     onFocus={(e) => {
@@ -359,6 +361,7 @@ export function SettingsPanel({
                         {heading(hit.tab)}
                         {hit.word && ' / ' + hit.title}
                       </small>
+                      {hit.byHelp && <small className="pref-match-help">{hit.help}</small>}
                     </span>
                     <ChevronRight size={16} />
                   </button>

@@ -70,8 +70,8 @@ export const libraryHelp = {
     'Keep the original format and any word timing, or turn off to export line-timed LRC when available. Applies to both separate lyrics and those saved with songs.'
   ],
   downloadPattern: [
-    '用 {title} 表示标题、{artist} 表示歌手、{id} 表示资源编号。模板必须包含 {title}，扩展名会自动添加。',
-    'Use {title} for the title, {artist} for the artist and {id} for the resource ID. Include {title}. The extension is added automatically.'
+    '必须包含 {title}（标题）。还可用 {artist}（歌手）和 {id}（资源编号）。最多 100 个字符，不含路径分隔符，自动添加扩展名。回车或离开输入框保存，按 Esc 撤销编辑。',
+    'Include {title}. You can also use {artist} and {id}. Use up to 100 characters without path separators. The extension is added automatically. Press Enter or leave the field to save. Esc discards edits.'
   ],
   downloadLyricTracks: [
     '音源单独提供翻译或罗马音时，分别保存同名的 .trans 和 .roma 文件。内嵌副轨保留在原文件内，转为逐行 LRC 时另存。',
@@ -127,7 +127,7 @@ export const libraryHelp = {
   historyEnabled: ['关闭后暂停记录新播放和报告时长。已有记录保留，恢复后从下次播放开始。','Pause new records and report time. Saved history stays available. Recording resumes with the next play.'],
   historyReports: ['关闭后仍保留新播放明细，不再累计报告时长。视频不参与报告。','Keep recording plays without adding new listening time to reports. Videos are excluded.'],
   historyPrivate: ['重启后仍生效。暂停历史、报告和长音频进度记录。队列、收藏与主动添加的书签会保留。','Persists after restart. Pauses history, reports and progress saving. Queue, favorites and manual bookmarks are kept.'],
-  historyDays: ['到期自动移除明细，保留听歌报告与无日期的旧记录。按本地日期计算，含今天。','Expire details by local day including today. Reports and undated legacy records are kept.'],
+  historyDays: ['按本地日期计算，含今天。缩短保留时间并确认后，超期明细将被永久移除。听歌报告与无日期的旧记录保留。','Counts local calendar days including today. Confirming a shorter period permanently removes expired details. Reports and undated legacy records are kept.'],
   historySkip: ['主动切换或停止前，实际播放不足此秒数会标为跳过。设为 0 关闭识别。','Manually changed or stopped before this much listening time counts as skipped. Zero disables detection.'],
   historyShowSkips: ['隐藏快速跳过的项目只影响默认列表，仍可用状态筛选查看。','Hide quick skips in the default view. The status filter can still show them.'],
   historyLimit: [
@@ -149,8 +149,8 @@ export const libraryHelp = {
   ],
   downloadCompact:['缩小下载列表的封面与行间距。','Use smaller artwork and shorter rows.'],
   downloadPreview:['添加任务前核对音质、大小估算、保存位置和同名策略。','Review quality, estimated size, destination and conflicts before queueing.'],
-  downloadLimit:['所有下载任务共用限速。设为 0 取消限制，已开始的下载也会生效。','All transfers share this limit. Set it to zero to remove the limit, including for active downloads.'],
-  downloadReserve:['开始传输前检查磁盘剩余空间。','Check free space before each transfer.'],
+  downloadLimit:['所有下载任务共用限速，已开始的任务也会生效。输入 0 到 1048576 KiB/s，按回车确认。1024 KiB/s 约为每秒 1 MiB，0 表示不限速。','All transfers share this limit, including active downloads. Enter 0–1048576 KiB/s and press Enter. 1024 KiB/s equals 1 MiB/s. Zero removes the limit.'],
+  downloadReserve:['在下载目录所在磁盘留出 0 到 102400 MiB。已知文件大小时，会同时检查剩余下载量和预留空间。空间不足时停止任务，设为 0 只取消额外预留。','Keep 0–102400 MiB free on the destination drive. When the file size is known, the check includes the remaining download. Insufficient space stops the job. Zero removes only the extra reserve.'],
   downloadAfter:['整个队列结束时通知一次或打开音频下载目录。若未看到横幅，请检查系统通知权限和勿扰模式。','Notify once or open the music download folder when the whole queue finishes. If no banner appears, check system notification permissions and Do Not Disturb.'],
   concurrency: [
     '限制同时进行的下载任务数。网络拥堵或下载频繁失败时可降低。',

@@ -179,12 +179,12 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
               {t('恢复默认区间', 'Reset intervals')}
             </button>
           </div>
-          <p>{t('修改即时保存。空缺区间保留当前样式。','Changes save immediately. Gaps leave the style unchanged.')}</p>
+          <p>{t('试算只预览命中样式。修改区间会即时保存，相邻区间共用的边界会一起移动。合并时保留前一段样式，未覆盖的 BPM 沿用当前样式。','Test BPM only previews a match. Edits save immediately and move shared boundaries together. Merging keeps the first style. Gaps leave the current style unchanged.')}</p>
           {flag('respectManual','本曲手动切换后暂停自动','Respect manual style changes')}
           {flag('restore','停用时恢复之前的样式','Restore the previous style when disabled')}
           {flag('detect','没有 BPM 时自动检测','Estimate missing tempo')}
           {flag('online','允许额外读取可播放的在线音频','Allow additional reads of playable streams')}
-          <p>{t('优先使用已有分析和缓存。开启在线读取可能产生额外流量。','Analysis and cache are used first. Online detection may consume extra data.')}</p>
+          <p>{t('本曲校正值优先，再次点击「使用校正值」可取消。缺少校正、歌曲标签、分析和检测记忆时才自动检测。隐私播放期间不发起检测，额外在线读取会消耗流量。','A correction takes priority. Press Use correction again to remove it. Automatic detection runs only without a correction, tag, analysis or saved estimate. Private playback skips detection. Additional online reads use data.')}</p>
           <label><span>{t('低置信度或未知 BPM','Low confidence or unknown BPM')}</span>
             <select value={options.fallback} onChange={e => detection({ fallback: e.target.value })}>
               <option value="">{t('保留当前样式','Keep current')}</option>{modes}
@@ -192,6 +192,7 @@ export function FoliaDirectorControls({ prefs, en, set, song, open, expand, tool
           </label>
           <Slider label={t('置信度门槛 (%)','Confidence threshold (%)')} min={0} max={100}
             value={Math.round(options.threshold * 100)} step={1} change={v => detection({ threshold: v / 100 })} />
+          <p>{t('检测结果低于门槛时使用上方备用样式。分析时长限制参与计算的片段，文件上限限制整首音频的读取量。超出上限会跳过检测。','Estimates below this threshold use the fallback above. Duration limits the portion analyzed. The size limit applies to the entire audio file. Larger files are skipped.')}</p>
           <label><span>{t('分析时长（秒）','Analyze seconds')}</span>
             <Spinner label={t('分析时长','Analyze seconds')} min={20} max={120} value={options.seconds} change={seconds => detection({ seconds })} />
           </label>

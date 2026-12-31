@@ -10,6 +10,12 @@ export function librarySections(
   { en, set, cn, p, explain, range, check, selectOne }: SettingControls,
   localStore: ReturnType<typeof useLocalSettings>
 ): SettingSection[] {
+  const retention = [0, 30, 90, 180, 365]
+  // 旧资料可保存非预设天数。保留当前选中值，避免把限期误读成永久保存。
+  if (!retention.includes(p.historyDays)) {
+    retention.push(p.historyDays)
+    retention.sort((a, b) => a - b)
+  }
   return [
     ...localSections({ store: localStore, en, set, check, range }),
     {
@@ -79,9 +85,9 @@ export function librarySections(
             <SegmentSetting
               title={cn('明细保留时间', 'Keep play details')}
               value={String(p.historyDays)}
-              options={[0, 30, 90, 180, 365].map((n) => [
+              options={retention.map((n) => [
                 String(n),
-                n ? n + cn(' 天', ' days') : cn('永久', 'Forever')
+                n ? n + cn(' 天', n === 1 ? ' day' : ' days') : cn('永久', 'Forever')
               ])}
               change={(n) => set({ historyDays: Number(n) })}
             />

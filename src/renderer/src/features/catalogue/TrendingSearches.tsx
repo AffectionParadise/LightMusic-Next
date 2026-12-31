@@ -9,6 +9,7 @@ import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { Segments } from '../../ui/Controls'
 import { DisclosureLabel } from '../../ui/Disclosure'
+import { settingHelp } from '../settings/settingHelp'
 
 const previewRows = 5
 
@@ -64,6 +65,7 @@ export function TrendingSearches({ source, columns, en, send, pick }: Props) {
         <div className="trending-actions">
           <Segments
             label={cn('热搜列数', 'Trending columns')}
+            title={settingHelp('hotSearchColumns', en)}
             items={[cn('2 列', '2 columns'), cn('3 列', '3 columns')]}
             value={columns - 2}
             change={(i) => send({ type: 'settings', patch: { hotSearchColumns: i ? 3 : 2 } })}

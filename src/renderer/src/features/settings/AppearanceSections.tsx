@@ -191,7 +191,9 @@ export function appearanceSections(
                   ['clear', cn('通透', 'Clear')]
                 ])}
                 {check('wallFinite', cn('布拉维首页只排一轮', 'Finite Bravais home'))}
-                {range('wallWindows', cn('每 12 格留窗数', 'Windows per 12 tiles'), 1, 6)}
+                <Reveal>
+                  {p.wallLook === 'partial' && range('wallWindows', cn('每 12 格留窗数', 'Windows per 12 tiles'), 1, 6)}
+                </Reveal>
                 {check('wallStack', cn('堆叠边缘', 'Stack edges'))}
                 {check('wallWide', cn('加宽信息缝', 'Wide strip'))}
                 {check('wallTilt', cn('倾斜集合', 'Tilt collections'))}
@@ -202,18 +204,22 @@ export function appearanceSections(
                   ['vertical', cn('纵向', 'Vertical')]
                 ])}
                 {check('wallClear', cn('透明信息缝', 'Transparent strip'))}
-                {selectOne('wallStyle', cn('信息缝材质', 'Strip material'), [
-                  ['paper', cn('纸张', 'Paper')],
-                  ['white', cn('白纸', 'White')],
-                  ['black', cn('黑纸', 'Black')],
-                  ['frost', cn('磨砂', 'Frost')],
-                  ['dots', cn('点阵', 'Dots')],
-                  ['hatch', cn('斜线', 'Hatch')],
-                  ['contour', cn('等高线', 'Contour')],
-                  ['check', cn('方格', 'Check')]
-                ])}
+                <Reveal>
+                  {!p.wallClear && selectOne('wallStyle', cn('信息缝材质', 'Strip material'), [
+                    ['paper', cn('纸张', 'Paper')],
+                    ['white', cn('白纸', 'White')],
+                    ['black', cn('黑纸', 'Black')],
+                    ['frost', cn('磨砂', 'Frost')],
+                    ['dots', cn('点阵', 'Dots')],
+                    ['hatch', cn('斜线', 'Hatch')],
+                    ['contour', cn('等高线', 'Contour')],
+                    ['check', cn('方格', 'Check')]
+                  ])}
+                </Reveal>
                 {check('wallLyrics', cn('歌词底景', 'Lyric backdrop'))}
-                {check('wallBlur', cn('模糊歌词底景', 'Blur lyric backdrop'))}
+                <Reveal>
+                  {p.wallLyrics && check('wallBlur', cn('模糊歌词底景', 'Blur lyric backdrop'))}
+                </Reveal>
               </>
             )}
           </Reveal>
@@ -239,7 +245,9 @@ export function appearanceSections(
                     />
                   )}
                 </Reveal>
-                {range('wallTintAmount', cn('着色强度 %', 'Tint strength %'), 0, 100)}
+                <Reveal>
+                  {p.wallTint !== 'none' && range('wallTintAmount', cn('着色强度 %', 'Tint strength %'), 0, 100)}
+                </Reveal>
               </>
             )}
           </Reveal>

@@ -1,7 +1,7 @@
 import { Icon } from '../../ui/Controls'
 import { useState } from 'react'
 import { Slider } from '../../ui/Inputs'
-import { cell, defaults, labelOf, layoutOptions, type MusicColumn, type MusicLayout } from './musicLayout'
+import { cell, chooseColumn, defaults, labelOf, layoutOptions, type MusicColumn, type MusicLayout } from './musicLayout'
 import type { MusicProps } from './MusicTools'
 export function LayoutForm({ music: m, en }: MusicProps) {
   const [layout, set] = useState(m.layout)
@@ -42,7 +42,7 @@ export function LayoutForm({ music: m, en }: MusicProps) {
             {en ? 'Column ' + (i + 1) : '信息列 ' + (i + 1)}
             <select
               value={layout[key]}
-              onChange={(e) => set({ ...layout, [key]: e.target.value as MusicColumn })}
+              onChange={(e) => set(chooseColumn(layout, key, e.target.value as MusicColumn))}
             >
               {layoutOptions.map((id) => (
                 <option key={id} value={id}>
@@ -79,6 +79,11 @@ export function LayoutForm({ music: m, en }: MusicProps) {
             <small>{en ? 'Show an extra column to adjust the width.' : '显示信息列后可调整宽度。'}</small>
           </div>
         )}
+        <small className="music-layout-note">
+          {en
+            ? 'Selecting a field already in use swaps the two columns. Follow app uses the app’s list density. Apply saves this layout for local songs on this device.'
+            : '选中另一列已有的字段会交换两列。「跟随应用」沿用全局列表密度。点击「应用」保存，仅影响这台设备上的本地歌曲列表。'}
+        </small>
       </div>
       <div className="music-end">
         <button className="pill" type="button" onClick={() => set(defaults)}>

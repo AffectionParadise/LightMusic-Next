@@ -208,6 +208,8 @@ export { Shortcuts } from '../commands/ShortcutEditor'
 export function Network({ s, set, en }: Part) {
   const p = s.prefs
   const [url, write] = useState(p.proxy)
+  const valid = validProxy(url)
+  const problem = useId()
   return (
     <>
       <SettingExplanation pref="proxy" title={en ? 'Online proxy' : '在线代理'} en={en} />
@@ -215,6 +217,8 @@ export function Network({ s, set, en }: Part) {
         <ClearField
           className="proxy-address"
           aria-label={en ? 'Online proxy' : '在线代理'}
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : problem}
           clearLabel={en ? 'Clear proxy address' : '清空代理地址'}
           value={url}
           maxLength={200}
@@ -223,13 +227,20 @@ export function Network({ s, set, en }: Part) {
         />
         <button
           className="pill"
-          disabled={!validProxy(url) || p.proxy === url}
+          disabled={!valid || p.proxy === url}
           onClick={() => set({ proxy: url })}
         >
           <Icon name="proxyApply" size={16} />
           {en ? 'Apply' : '应用代理'}
         </button>
       </div>
+      <Reveal>{!valid && (
+        <p id={problem} role="alert">
+          {en
+            ? 'Enter an HTTP or HTTPS host with an optional port. Remove credentials, paths, query parameters and fragments.'
+            : '请填写 HTTP 或 HTTPS 地址，可附端口。请移除账号密码、路径、查询参数和片段。'}
+        </p>
+      )}</Reveal>
     </>
   )
 }

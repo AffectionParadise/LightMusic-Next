@@ -166,6 +166,7 @@ export function Policy({ en, s, set }: Part) {
     />
   )
   const limitTitle = cn('在线容量上限（MiB）', 'Online limit (MiB)')
+  const memoryTitle = separate ? limitTitle : convertedTitle
   return (
     <>
       <SettingExplanation pref="cachePolicy" title={title} en={en}>
@@ -235,6 +236,27 @@ export function Policy({ en, s, set }: Part) {
                     '本次运行最多缓存 ' + streamLimit(p) + ' MiB 在线音频，退出时清除。',
                     'Up to ' + streamLimit(p) + ' MiB of online audio is kept until you quit.'
                   )}
+            </p>
+          </>
+        )}
+      </Reveal>
+      {/* 磁盘和内存重播沿用同一在线上限。切回内存时仍需能调整已隐藏的上限。 */}
+      <Reveal>
+        {!p.diskCache && p.memoryReplay && (
+          <>
+            <Reveal>
+              {(separate || !limited) && (
+                <div className="setting-line storage-memory-limit">
+                  <span>{memoryTitle}</span>
+                  {spinner(separate ? 'streamCacheLimit' : 'cacheLimit', memoryTitle)}
+                </div>
+              )}
+            </Reveal>
+            <p role="status" className="storage-memory-status">
+              {streamLimit(p) === 0
+                ? cn('容量为 0，内存重播缓存已停用。调高上方容量即可启用。', 'Memory replay is inactive. Raise the limit above zero to enable it.')
+                : cn('内存重播最多使用 ' + Math.min(64, streamLimit(p)) + ' MiB，退出时释放。',
+                    'Memory replay uses up to ' + Math.min(64, streamLimit(p)) + ' MiB until you quit.')}
             </p>
           </>
         )}

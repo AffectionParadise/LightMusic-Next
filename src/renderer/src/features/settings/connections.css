@@ -297,6 +297,15 @@
   .cx-body {
     padding-inline: 10px;
   }
+  .cx .cx-actions .pill {
+    max-width: 100%;
+    min-height: 36px;
+    height: auto;
+    padding-block: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
   .cx .cx-choices {
     width: 100%;
   }

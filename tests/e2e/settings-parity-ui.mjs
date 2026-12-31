@@ -171,11 +171,12 @@ async function exerciseSettings(w) {
           continue
         const row = page.locator('[data-pref="' + key + '"]').first()
         // 快捷键编辑器同时包含旧字段和命令表绑定。
-        const input = key === 'commandKeys' ? row.locator('[data-binding="palette"] input.hotkey') : row
-          .locator(
-          'input.hotkey,button[data-color],input[type=checkbox]:enabled,input[type=range]:enabled, select:enabled, .segments button[aria-pressed=false]'
-          )
-          .first()
+        const input = key === 'commandKeys'
+          ? row.locator('[data-binding="palette"] input.hotkey')
+          : row.locator(
+              'input.hotkey, button[data-color], input[type=checkbox]:enabled, input[type=range]:enabled, ' +
+              '.lm-spinner input[type=number]:enabled, select:enabled, .segments button[aria-pressed=false]:enabled'
+            ).first()
         if (!(await input.isVisible())) continue
         // 背景编辑器写入首页场景，旧值只作回退。
         const scene = n === 'themes' && (key === 'blur' || key === 'shade')
@@ -183,20 +184,17 @@ async function exerciseSettings(w) {
         const valueOf = (state) => scene ? state.scenes.home?.[key] ?? state.prefs[key] : state.prefs[key]
         const before = valueOf(saved)
         const changed = await input.evaluate((el, chord) => {
-          if (el.type === 'number') {
-            el.focus()
-            el.stepUp()
-            el.blur()
-          } else if (el.matches('input.hotkey')) {
+          if (el.type === 'number') return 'number'
+          if (el.matches('input.hotkey')) {
             el.dispatchEvent(
               new KeyboardEvent('keydown', {
                 bubbles: true, ctrlKey: true, shiftKey: true, altKey: chord === 'palette',
                 key: chord === 'palette' ? 'F12' : chord
               })
             )
-        } else if (el.matches('button[data-color]')) {
-          el.click()
-          return 'color'
+          } else if (el.matches('button[data-color]')) {
+            el.click()
+            return 'color'
           } else if (el instanceof HTMLSelectElement) {
             const to = [...el.options].find((option) => !option.disabled && option.value !== el.value)
             if (!to) return false
@@ -222,11 +220,16 @@ async function exerciseSettings(w) {
           await page.getByRole('button', { name: '应用偏移', exact: true }).click()
           assert.equal(valueOf(await read()), ms / 1000)
         }
-      if (changed === 'color') {
-        const hex = w.getByLabel('HEX', { exact: true })
-        await hex.fill('#11cc77')
-        await hex.press('Enter')
-      }
+        if (changed === 'number') {
+          // 原生 stepUp 不派发输入事件，必须走实际微调键与偏好提交链路。
+          const key = await input.evaluate(el => el.valueAsNumber >= Number(el.max) ? 'ArrowDown' : 'ArrowUp')
+          await input.press(key)
+        }
+        if (changed === 'color') {
+          const hex = w.getByLabel('HEX', { exact: true })
+          await hex.fill('#11cc77')
+          await hex.press('Enter')
+        }
         let value = valueOf(await read())
         if (isDeepStrictEqual(value, before)) {
           await w.waitForTimeout(100)
@@ -407,6 +410,10 @@ try {
     'PASS five brightness modes, three color sources, independent list motion, codec query and private diagnostic report'
   )
   await w.keyboard.press('Escape')
+  await w.locator('.styles').waitFor({ state: 'hidden' })
+  await w.locator('.pref-page[data-page=lyrics]').waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.pref-grid').waitFor({ state: 'hidden' })
   await click('打开播放页')
   await send({ type: 'seek', session: (await state()).session, time: 1.3 })
   const lead = w.locator('.line.now .line-body').first()

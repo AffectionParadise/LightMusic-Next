@@ -119,8 +119,8 @@ export const lyricsHelp = {
     'Clear shows text alone. Soft and Contrast add a backdrop for readability on busy desktops.'
   ],
   deskShade: [
-    '调节文字背后底衬的深浅。透明背景下不显示底衬。',
-    'Set how opaque the backdrop is behind the text. Clear mode has no backdrop.'
+    '调整柔和或高对比底衬的不透明度。旧设置中的 0 表示使用默认值 65%。如需完全透明，请将桌面歌词背景设为「透明」。',
+    'Adjust opacity for Soft or Contrast. A saved value of 0 uses the default 65%. Choose Clear for a fully transparent backdrop.'
   ],
   deskSize: [
     '仅改变桌面歌词的字号。遇到长句时会根据浮窗宽度调整。',

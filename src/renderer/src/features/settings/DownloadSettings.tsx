@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
-import { ClearField } from '../../ui/Inputs'
+import { ClearField, Spinner } from '../../ui/Inputs'
+import { compositionKey } from '../../../../shared/keys'
 import { SettingExplanation } from './SettingExplanation'
 import { Link2 } from 'lucide-react'
 import { Icon, SegmentSetting } from '../../ui/Controls'
@@ -13,6 +14,10 @@ const presets = ['{title} - {artist}', '{artist} - {title}']
 function FilenamePattern({ pattern, cn, set }: Pick<SettingControls, 'cn' | 'set'> & { pattern: string }) {
   const id = useId()
   const [draft, write] = useState(pattern)
+  const value = draft.trim()
+  const problem = /[\\/]/.test(value)
+    ? cn('文件名不能包含路径分隔符。', 'Remove path separators from the filename.')
+    : !value.includes('{title}') ? cn('请保留标题占位符 {title}。', 'Include the {title} placeholder.') : ''
   return (
     <>
       <label htmlFor={id}>
@@ -23,8 +28,7 @@ function FilenamePattern({ pattern, cn, set }: Pick<SettingControls, 'cn' | 'set
         onBlur={(e) => {
           // Tab 移到清空键仍属编辑，离开整个控件才保存或还原模板。
           if (e.currentTarget.contains(e.relatedTarget)) return
-          const value = draft.trim()
-          if (!value.includes('{title}') || /[\\/]/.test(value)) {
+          if (problem) {
             write(pattern)
             return
           }
@@ -39,12 +43,23 @@ function FilenamePattern({ pattern, cn, set }: Pick<SettingControls, 'cn' | 'set
           className="pattern"
           maxLength={100}
           clearLabel={cn('清空文件名模板', 'Clear filename template')}
+          aria-invalid={!!problem}
+          aria-describedby={problem ? id + '-problem' : undefined}
           value={draft}
           change={write}
+          onKeyDownCapture={(e) => {
+            if (e.key !== 'Escape' || compositionKey(e.nativeEvent) || draft === pattern) return
+            e.preventDefault()
+            e.stopPropagation()
+            write(pattern)
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.blur()
+            if (e.key !== 'Enter' || compositionKey(e.nativeEvent)) return
+            e.preventDefault()
+            if (!problem) e.currentTarget.blur()
           }}
         />
+        <Reveal>{problem && <small role="alert" id={id + '-problem'}>{problem}</small>}</Reveal>
       </div>
     </>
   )
@@ -64,6 +79,16 @@ export function downloadSections({
   segmented
 }: SettingControls): SettingSection[] {
   const customName = !presets.includes(p.downloadPattern)
+  // 下载限速与预留空间允许逐单位设置，避免固定步长的滑轨截断已保存的大数值。
+  const amount = (key: 'downloadLimit' | 'downloadReserve', title: string, max: number) => (
+    <SettingExplanation
+      en={en}
+      title={title}
+      pref={key}
+      action={<Spinner label={title} min={0} max={max} rejectInvalid value={p[key]}
+        change={(value) => set({ [key]: value })} />}
+    />
+  )
 
   return [
     {
@@ -112,14 +137,12 @@ export function downloadSections({
       body: (
         <>
           {range('concurrency', cn('最大并发数', 'Concurrent downloads'), 1, 6)}
-          {range(
+          {amount(
             'downloadLimit',
             cn('总限速（KiB/s，0 不限）', 'Total limit (KiB/s, 0 unlimited)'),
-            0,
-            16384,
-            64
+            1048576
           )}
-          {range('downloadReserve', cn('预留空间（MiB）', 'Free space reserve (MiB)'), 0, 5000, 50)}
+          {amount('downloadReserve', cn('预留空间（MiB）', 'Free space reserve (MiB)'), 102400)}
           {check('downloadPreview', cn('下载前预览', 'Review before downloading'))}
           {check('downloadCompact', cn('紧凑下载列表', 'Compact downloads'))}
           {segmented('downloadAfter', cn('队列结束后', 'When finished'), [

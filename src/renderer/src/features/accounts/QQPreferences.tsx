@@ -138,7 +138,10 @@ function Preferences({ en, revision, close }: Props & { close: () => void }) {
           <Btn title={t('关闭', 'Close')} disabled={phase === 'saving'} click={leave}><Icon name="close" /></Btn>
         </div>
         <ListViewport en={en} className="body scroll">
-          <p>{scope}</p>
+          <p>{scope} {t(
+            '滑块越靠右，偏好越强。松开或移出焦点时，46–54 会回到中间值 50。「恢复默认」将所有项目调回中间值，确认保存后才写入 QQ 音乐。',
+            'Move right for a stronger preference. Values from 46 to 54 return to 50 on release or blur. Reset centers all preferences. Only a confirmed save updates QQ Music.'
+          )}</p>
           {profile?.profiles.map(({ key, name, score }) => {
             const label = names[key]?.[Number(en)] ?? name
             const value = draft[key] ?? score

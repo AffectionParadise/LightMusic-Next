@@ -443,6 +443,15 @@ async function reorder(key) {
 }
 initialValues.appearance = { wallShortcut: true, cardMode: 'timed', scratchHandle: 'dot' }
 async function appearance() {
+  const main = await app.browserWindow(w)
+  await main.evaluate(win => win.setContentSize(1160, 741))
+  const grip = el('.playback-grip')
+  const max = await w.evaluate(() => Math.floor(innerHeight / 2))
+  assert.ok(max > 100)
+  await change('barLift', () => grip.press('End'), max)
+  // 越过乐观更新的回退时限，核对显示位置和主进程值。
+  await w.waitForTimeout(700)
+  assert.equal(await grip.evaluate(b => b.closest('footer').parentElement.style.getPropertyValue('--bar-lift')), max + 'px')
   await settings('appearance')
   await reorder('barLayout')
   for (const k of ['cardSeconds', 'cardX', 'cardY', 'scratchPosition']) await slide(k)
@@ -528,13 +537,33 @@ async function desktop() {
   )
   assert.ok(Math.abs(zoom - 1.25) < 0.01, String(zoom))
 }
+initialValues.preferences = { streamCacheLimit: 0, historyDays: 7 }
 async function preferences() {
   await settings('storage')
+  await el('.storage-memory-status').filter({ hasText: '容量为 0' }).waitFor()
+  const stream = el('.storage-memory-limit input')
+  await stream.fill('33')
+  await change('streamCacheLimit', () => stream.press('Enter'), 33)
+  await el('.storage-memory-status').filter({ hasText: '33 MiB' }).waitFor()
+  assert.equal((await prefs()).diskCache, false)
   await toggle('memoryReplay')
+  await stream.waitFor({ state: 'hidden' })
   const field = row('cacheLimit').locator('input[type=number]')
   await change('cacheLimit', () => field.press('ArrowUp'))
+  await section('local')
+  const retention = row('historyDays')
+  await retention.getByRole('button', { name: '7 天', exact: true, pressed: true }).waitFor()
+  await change('historyDays', () => click('30 天', retention), 30)
+  await retention.getByRole('button', { name: '30 天', exact: true, pressed: true }).waitFor()
   await section('network')
-  await el('.proxy-address').fill('http://127.0.0.1:1')
+  const proxy = el('.proxy-address')
+  await proxy.fill('http://127.0.0.1:1/path')
+  assert.equal(await proxy.getAttribute('aria-invalid'), 'true')
+  assert.equal(await proxy.getAttribute('aria-describedby'), await el('.pref-page [role=alert]').getAttribute('id'))
+  assert.ok(await w.getByRole('button', { name: '应用代理', exact: true }).isDisabled())
+  assert.equal((await prefs()).proxy, '')
+  await proxy.fill('http://127.0.0.1:1')
+  await el('.pref-page [role=alert]').waitFor({ state: 'hidden' })
   await change('proxy', () => click('应用代理'), 'http://127.0.0.1:1')
   await section('about')
   await choose('updateChannel')
@@ -582,8 +611,34 @@ async function background() {
 initialValues.downloads = { updateReminder: 'stable:1.2.3:0' }
 async function downloads() {
   await settings('downloads')
+  for (const [key, maximum, exact] of [['downloadLimit', 1048576, 17003], ['downloadReserve', 102400, 5101]]) {
+    const amount = row(key).locator('input[type=number]')
+    await amount.fill(String(maximum))
+    await change(key, () => amount.press('Enter'), maximum)
+    await amount.fill(String(maximum + 1))
+    await amount.press('Enter')
+    assert.equal(await amount.inputValue(), String(maximum))
+    assert.equal((await prefs())[key], maximum)
+    await amount.fill(String(exact))
+    await change(key, () => amount.press('Enter'), exact)
+    assert.equal(await amount.inputValue(), String(exact))
+  }
   await click('自定义', row('customTemplate'))
   const field = row('downloadPattern').locator('input')
+  await row('customTemplate').getByRole('button', { name: '自定义', exact: true, pressed: true }).waitFor()
+  const saved = await field.inputValue()
+  for (const invalid of ['{artist}', '{title}/demo']) {
+    await field.fill(invalid)
+    await field.press('Enter')
+    assert.equal(await field.getAttribute('aria-invalid'), 'true')
+    assert.equal(await field.getAttribute('aria-describedby'),
+      await row('downloadPattern').getByRole('alert').getAttribute('id'))
+    assert.equal((await prefs()).downloadPattern, saved)
+    await field.press('Escape')
+    assert.equal(await field.inputValue(), saved)
+    assert.ok(await field.evaluate(node => node === document.activeElement))
+    await row('downloadPattern').getByRole('alert').waitFor({ state: 'hidden' })
+  }
   const pattern = '{title} · {id}'
   await field.fill(pattern)
   await change('customTemplate', () => field.press('Enter'), pattern)
@@ -678,12 +733,14 @@ async function lyrics() {
   await change('lyricSegments', () => click('保存分词'))
   assert.deepEqual(Object.values((await prefs()).lyricSegments)[0][0].cuts, [2, 4])
   await el('.folia-segmentation-dialog').waitFor({ state: 'hidden' })
-  await click('播放选项')
+  // 关闭子面板后自动回到播放选项，底栏仍由弹层遮挡。
+  await el('.folia-launch[aria-expanded=true]').waitFor({ state: 'attached' })
   await click('生成歌曲主题')
   await change('songThemes', () => click('保存并绑定'))
   assert.ok(Object.hasOwn((await prefs()).songThemes, id))
 }
 
+initialValues.connections = { style: 'sonnet' }
 async function connections() {
   const { createServer } = await import('node:http')
   const { existsSync } = await import('node:fs')
@@ -766,6 +823,15 @@ async function connections() {
       words: '保留逐字时间'
     }))
       await check(k, label)
+    await set('layout', () => click('Folia', card('obs')), 'folia')
+    await set('obsPalette', () => click('独立', card('obs')), 'custom')
+    for (const [key, value] of [['obsAccent', '#cc8833'], ['obsBackground', '#223344']]) {
+      await card('obs').locator('button[data-color="' + key + '"]').click()
+      await hex.fill(value)
+      await set(key, () => hex.press('Enter'), value)
+    }
+    await set('obsPalette', () => click('封面取色', card('obs')), 'cover')
+    await check('stagePlayerRead', '允许读取播放器与队列')
     await set('source', () => click('Now Playing', card('stage')), 'now')
     await number('nowPort', 'stage', 'Now Playing', ports[8])
     await set('source', () => click('PlayerCap', card('stage')), 'cap')

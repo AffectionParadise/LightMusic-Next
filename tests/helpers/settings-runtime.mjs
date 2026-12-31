@@ -19,7 +19,7 @@ export async function collectConditional(w, values) {
   await set(w, patch)
   for (const [id, keys] of Object.entries({
     appearance: ['cardOnHome', 'cardInPlayer'],
-    lyrics: ['keepWordLyrics', 'lyricReadingFirst'],
+    lyrics: ['keepWordLyrics'],
     mini: ['islandLyricBackground'],
     playback: [
       'mixStretch',
@@ -44,7 +44,31 @@ export async function collectConditional(w, values) {
       assert.equal((await read(w)).prefs[key], before, key)
     }
   }
-  await set(w, Object.fromEntries(Object.keys(patch).map((k) => [k, original[k]])))
+  // 罗马音顺序已移至普通歌词参数，保存前的草稿不应影响正在播放的歌词。
+  await page(w, 'lyrics')
+  await w.getByRole('button', { name: '样式与参数', exact: true }).click()
+  const regular = w.locator('[data-edit=normal]')
+  await regular.click()
+  const order = w.frameLocator('.fx-parameters iframe[data-ready]')
+    .locator('.st-row:has([data-regular=lyricReadingFirst]) input:enabled')
+  assert.equal(await order.isChecked(), original.lyricReadingFirst)
+  await order.click()
+  values.lyricReadingFirst = !original.lyricReadingFirst
+  assert.equal(await order.isChecked(), values.lyricReadingFirst)
+  assert.equal((await read(w)).prefs.lyricReadingFirst, original.lyricReadingFirst)
+  await w.getByRole('button', { name: original.style === 'normal' ? '保存' : '仅保存', exact: true }).click()
+  // 保存当前样式直接关闭样式面板，保存非当前样式仅退回样式列表。
+  if (original.style !== 'normal') {
+    await regular.waitFor()
+    await w.keyboard.press('Escape')
+  }
+  await w.locator('.pref-page[data-page=lyrics]').waitFor()
+  const saved = (await read(w)).prefs
+  assert.equal(saved.style, original.style)
+  assert.equal(saved.lyricReadingFirst, values.lyricReadingFirst)
+  await set(w, { ...Object.fromEntries(Object.keys(patch).map((k) => [k, original[k]])),
+    lyricReadingFirst: original.lyricReadingFirst })
+  assert.equal((await read(w)).prefs.lyricReadingFirst, original.lyricReadingFirst)
 }
 
 const actual = (s, key) => (['blur', 'shade'].includes(key) ? s.scenes.home?.[key] : s.prefs[key])
