@@ -1,3 +1,4 @@
+import { renderEndpoints } from './renderEndpoints'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { endpointId, type Endpoint } from '../../shared/output'
@@ -26,6 +27,12 @@ let pending: Promise<Endpoint[]> | undefined
 export function endpoints(): Promise<Endpoint[]> {
   if (process.platform !== 'win32') return Promise.resolve([])
   if (pending) return pending
+  try {
+    const devices = renderEndpoints()
+    if (devices) return Promise.resolve(devices)
+  } catch {
+    // 兼容未提供本机绑定的构建，保持原查询的隐藏窗口、超时和结果校验。
+  }
   const exe = join(
     process.env.SystemRoot || 'C:/Windows',
     'System32',
