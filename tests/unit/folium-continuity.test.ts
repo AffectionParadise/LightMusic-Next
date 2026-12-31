@@ -2,9 +2,9 @@ import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 
 const observer = '../helpers/folium-observer.mjs'
-const { compareFoliumStalls, installPaintDelay, observeEmbeddedDraws } = await import(observer)
+const { installPaintDelay, observeEmbeddedDraws } = await import(observer)
 const trace = '../helpers/folium-trace.mjs'
-const { summarizeTrace } = await import(trace)
+const { compareFoliumStalls, summarizeTrace } = await import(trace)
 
 it('同一子文档重复安装观测时沿用原有动画队列、绘制探针和统计状态', () => {
   class Context { drawArrays() {} }
@@ -56,6 +56,62 @@ it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘�
   bubble.delete(draw)
   send()
   expect(trace.finish()).toMatchObject({ packets: 3, calls: 2, redraws: 2, wrongTime: 0 })
+})
+
+it('两侧就绪有先后，迟到的轮询只能确认新歌前两秒内已有非零频谱的实际绘制', () => {
+  class Context { drawArrays() {} }
+  const parent = {}
+  const timeline = { currentTime: 0 }
+  const listeners = new Set<(event: object) => void>()
+  const page = {
+    parent,
+    addEventListener(name: string, listener: (event: object) => void) {
+      if (name === 'message') listeners.add(listener)
+    }
+  }
+  runInNewContext('(' + observeEmbeddedDraws.toString() + ')()', {
+    location: { href: 'about:srcdoc' }, window: page, WebGL2RenderingContext: Context,
+    document: { timeline }, performance, innerWidth: 800, innerHeight: 450
+  })
+  const trace = Reflect.get(page, 'starTrace')
+  function send(type: string, payload: object) {
+    for (const listener of listeners) listener({ source: parent, data: { __c100: 1, type, payload } })
+  }
+  const init = (index: number) => send('init', { song: { name: '舞台测试 ' + index } })
+  const tick = (time: number, playing = true) => send('tick', { time, playing })
+  const gl = new Context()
+  const draw = () => {
+    timeline.currentTime += 16
+    gl.drawArrays()
+  }
+  init(0)
+  tick(0.1)
+  draw()
+  init(1)
+  send('live', { level: 1 })
+  draw()
+  expect.soft(trace.resumed(1)).toBeFalsy()
+  tick(0.65)
+  expect.soft(trace.resumed(1)).toBeFalsy()
+  draw()
+  tick(2.4)
+  expect(trace.resumed(1)).toBe(true)
+  expect(trace.resumed(0)).toBe(false)
+  expect(trace.finish().resumedPosition).toBe(0.65)
+  tick(2.5, false)
+  expect(trace.resumed(1)).toBe(false)
+  trace.reset()
+  expect(trace.finish().resumedPosition).toBeUndefined()
+  init(0)
+  tick(0.3)
+  draw()
+  draw()
+  expect(trace.resumed(0)).toBe(false)
+  send('live', { level: 1 })
+  tick(2)
+  draw()
+  expect(trace.resumed(0)).toBe(false)
+  expect(trace.resumed(1)).toBe(false)
 })
 
 it('收包间隔只计入实际交叠的部分，区分两侧主帧时钟和画布绘制', () => {
@@ -120,4 +176,15 @@ it('合成线程的任务不能记到窗口主线程，截断点只统计主线�
   const task = { pid: 4, tid: 22, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 85000, dur: 20000 }
   const summary = summarizeTrace([stop, task, { ...task, tid: 23 }, { ...task, pid: 5 }], 50)
   expect(summary.phases.mainTask).toEqual({ count: 1, maxMs: 5 })
+})
+
+it('同进程工作线程的计时器、脚本与垃圾回收不能填补窗口主线程空档，合成线程仍独立计时', () => {
+  const marker = { pid: 4, tid: 22, name: 'lm-folium-stop', ts: 150000 }
+  const main = { ...marker, name: 'TimerFire', ts: 90000, dur: 12000, ph: 'X' }
+  const worker = { ...main, tid: 23, ts: 125000, dur: 22000 }
+  const summary = summarizeTrace([marker, main, worker, { ...worker, name: 'FunctionCall' },
+    { ...worker, name: 'MajorGC' }, { ...worker, name: 'Scheduler::BeginImplFrame' }], 50)
+  expect(summary.phases).toEqual({ timer: { count: 1, maxMs: 2 }, impl: { count: 1, maxMs: 22 } })
+  expect(summary.cadence.timer).toBe(50)
+  expect(summary.cadence.impl).toBe(25)
 })

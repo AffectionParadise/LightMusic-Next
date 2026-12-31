@@ -1,5 +1,36 @@
 import assert from 'node:assert/strict'
 
+// 比较的是主进程交付间隔与画面时段，不能据此判断硬件缓冲是否耗尽。
+// 两端统一使用毫秒纪元，端点相接不算重叠。播放开始和结束附近可能缺少完整的收包覆盖。
+export function compareFoliumStalls(draws, arrivals) {
+  const rows = []
+  for (const [side, draw] of draws.entries()) {
+    for (const key of ['tickStalls', 'stalls']) {
+      for (const { at, gap } of draw[key] ?? []) {
+        rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
+          blocks: 0, max: 0, overlapMs: 0 })
+      }
+    }
+  }
+  let max = 0, over100 = 0
+  for (const [index, time] of arrivals.entries()) {
+    const before = arrivals[index - 1] ?? time
+    const gap = time - before
+    max = Math.max(max, gap)
+    if (gap > 100) over100++
+    for (const row of rows) {
+      const end = row.at + row.gap
+      if (time >= row.at && time < end) row.blocks++
+      const overlap = Math.min(time, end) - Math.max(before, row.at)
+      if (overlap > 0) {
+        row.max = Math.max(row.max, gap)
+        if (gap > 100) row.overlapMs += overlap
+      }
+    }
+  }
+  return { blocks: arrivals.length, max, over100, rows }
+}
+
 // 只导出白名单事件的数量与时间。GPU 和 Viz 进程可能同时服务多个窗口，单列以免误认成当前页面。
 const renderer = new Map([
   ['ExternalBeginFrameSource::OnBeginFrame', 'source'],
@@ -25,6 +56,8 @@ const shared = new Map([
   ['DXGISwapChainImageBacking::Present', 'present'],
   ['SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'buffers']
 ])
+// 同进程的工作线程也会触发脚本、计时器和垃圾回收。窗口是否能处理任务只看停止标记所在的线程。
+const mainOnly = new Set(['script', 'timer', 'gc', 'minorGc', 'animation', 'main', 'commitWait', 'commit', 'paint', 'layout'])
 
 // 主帧事件可能同时包含流标记和完整事件，后者才有可比较的持续时间。只统计与目标区间相交的部分。
 export function summarizeTrace(events, gapMs) {
@@ -42,6 +75,7 @@ export function summarizeTrace(events, gapMs) {
     const local = pid === marker.pid && (task ? 'mainTask' : renderer.get(name))
     const key = local || shared.get(name)
     if (!key) continue
+    if (mainOnly.has(key) && marker.tid !== undefined && tid !== marker.tid) continue
     if (local) first = Math.min(first, ts)
     const overlap = Math.min(end, ts + dur) - Math.max(start, ts)
     if (overlap <= 0) continue
@@ -68,14 +102,16 @@ export function summarizeTrace(events, gapMs) {
 }
 
 // 仅在显式诊断时运行。环形缓冲可覆盖更早的记录，故在首次长间隔恢复时立即结束，读回延后至负载停止。
-export async function captureCompositor(page, duration, focus = false) {
+export async function captureCompositor(page, duration, mode = '--trace') {
   const cdp = await page.context().newCDPSession(page)
-  // 第 112 秒附近曾有短间隔。单独追踪这段的主线程任务，不改变整曲长帧判断和常规追踪的触发条件。
+  // 第 61 至 69 秒曾出现双侧停绘，第 112 秒附近曾有短间隔。分轮追踪，限制诊断对整曲的影响。
+  const focus = mode === '--trace-focus'
+  const early = mode === '--trace-early'
   const seconds = focus ? 4 : 50
-  const start = Math.min(focus ? 110 : 90, Math.max(0, duration - seconds - 5))
+  const start = Math.min(focus ? 110 : early ? 50 : 90, Math.max(0, duration - seconds - 5))
   const length = Math.min(seconds, duration - start - 5) * 1000
   const categories = ['cc', 'viz', 'gpu', 'blink.user_timing', 'devtools.timeline']
-  if (focus) categories.push('toplevel')
+  if (focus || early) categories.push('toplevel')
   try {
     await page.waitForFunction(t => window.foliumTrace.lastTime >= t, start,
       { polling: 200, timeout: (start + 12) * 1000 })

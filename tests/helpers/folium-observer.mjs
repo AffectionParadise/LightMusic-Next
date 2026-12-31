@@ -1,35 +1,38 @@
 import assert from 'node:assert/strict'
 import { changed, readFrame } from './folia-gpu.mjs'
 
-// 比较的是主进程交付间隔与画面时段，不能据此判断硬件缓冲是否耗尽。
-// 两端统一使用毫秒纪元，端点相接不算重叠。播放开始和结束附近可能缺少完整的收包覆盖。
-export function compareFoliumStalls(draws, arrivals) {
-  const rows = []
-  for (const [side, draw] of draws.entries()) {
-    for (const key of ['tickStalls', 'stalls']) {
-      for (const { at, gap } of draw[key] ?? []) {
-        rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
-          blocks: 0, max: 0, overlapMs: 0 })
-      }
-    }
+// 在渲染窗口内单独记录状态到达和首包时间，避免把跨进程轮询延迟算进切歌。
+export function beginFoliumHandoff({ type, before }) {
+  const start = performance.now()
+  const mark = { origin: performance.timeOrigin + start }
+  const off = window.light.onQueueUpdate(s => {
+    if (s.session === before) return
+    const elapsed = Math.round(performance.now() - start)
+    mark.session ??= elapsed
+    if (s.outputInfo) mark.device ??= elapsed
+    if (s.startedSession === s.session) mark.started ??= elapsed
+  })
+  window.foliumTrace.live = session => {
+    if (session !== before) mark.spectrum ??= Math.round(performance.now() - start)
   }
-  let max = 0, over100 = 0
-  for (const [index, time] of arrivals.entries()) {
-    const before = arrivals[index - 1] ?? time
-    const gap = time - before
-    max = Math.max(max, gap)
-    if (gap > 100) over100++
-    for (const row of rows) {
-      const end = row.at + row.gap
-      if (time >= row.at && time < end) row.blocks++
-      const overlap = Math.min(time, end) - Math.max(before, row.at)
-      if (overlap > 0) {
-        row.max = Math.max(row.max, gap)
-        if (gap > 100) row.overlapMs += overlap
-      }
-    }
+  window.finishHandoff = () => {
+    off()
+    delete window.foliumTrace.live
+    return mark
   }
-  return { blocks: arrivals.length, max, over100, rows }
+  return window.light.send({ type })
+}
+
+export async function waitForFoliumSong(pair, index) {
+  try {
+    await Promise.all(pair.map(frame => frame.waitForFunction(i => window.starTrace.resumed(i), index)))
+  } catch (error) {
+    // 不重试、不延长时限。分别保留两侧的测试序号、首绘与最近时间，帮助区分挂载和时钟异常。
+    const states = await Promise.all(pair.map(frame => frame.evaluate(() => window.starTrace.finish())
+      .catch(() => ({ detached: frame.isDetached() }))))
+    console.log('handoff failure', index, JSON.stringify(states))
+    throw error
+  }
 }
 
 // 仅在独立合成回归中延迟绘制回调，保留端口和计时器，复现有播放时钟但没有新主帧的情况。
@@ -302,7 +305,7 @@ export function observeEmbeddedDraws() {
   // 每个内嵌文档只保留一份绘制计数和一对消息监听器。
   if (location.href !== 'about:srcdoc' || window.starTrace) return
   let tick, start, last, first, calls, ticks, packets, audible, time, playing, lastPacket, maxPacketGap, lost = 0
-  let song, firstSongDraw, keywords, spectra, inits
+  let song, firstSongDraw, keywords, spectra, inits, songTick, resumedPosition
   let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime, fullRedraws
   const tickStalls = []
   const stalls = []
@@ -312,6 +315,7 @@ export function observeEmbeddedDraws() {
     start = performance.now()
     last = tick = first = lastPacket = undefined
     lastTick = beforeDraw = undefined
+    songTick = resumedPosition = undefined
     tickStalls.length = maxTickGap = redraws = wrongTime = fullRedraws = 0
     stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
     keywords = spectra = inits = 0
@@ -334,6 +338,7 @@ export function observeEmbeddedDraws() {
         // 只认测试用标题，不向日志写入媒体元数据。首绘计时从新歌曲初始化后开始。
         song = name
         firstSongDraw = undefined
+        songTick = resumedPosition = undefined
         audible = 0
       }
     }
@@ -345,6 +350,7 @@ export function observeEmbeddedDraws() {
       lastTick = now
       ticks++
       time = data.payload.time
+      songTick = time
       playing = data.payload.playing
     }
     if (data.type === 'live') {
@@ -392,6 +398,9 @@ export function observeEmbeddedDraws() {
         first ??= performance.timeOrigin + now
         if (song) firstSongDraw ??= performance.timeOrigin + now
         if (last !== undefined) gaps.push(now - last)
+        // 两侧可能先后就绪。以新歌收到自己的时钟及非零频谱之后真正绘制的帧为准，不能沿用旧歌位置。
+        if (song && playing && audible && gaps.length && Number.isFinite(songTick) && songTick >= 0 && songTick < 2)
+          resumedPosition ??= songTick
         if (now - last > 100 && stalls.length < 12) stalls.push({
           at: Math.round(performance.timeOrigin + last), gap: Math.round(now - last),
           timeline: Math.round(current - tick), time: Math.round(time * 1000)
@@ -413,7 +422,7 @@ export function observeEmbeddedDraws() {
     get ready() { return gaps.length > 1 },
     get time() { return time },
     resumed(index) {
-      return song === '舞台测试 ' + index && firstSongDraw && playing && time < 2 && audible > 0 && gaps.length > 0
+      return song === '舞台测试 ' + index && resumedPosition !== undefined && playing
     },
     finish() {
       const sorted = [...gaps].sort((a, b) => a - b)
@@ -422,6 +431,7 @@ export function observeEmbeddedDraws() {
       return {
         draws: calls ? gaps.length + 1 : 0, calls, ticks, packets, audible, time, playing, lost, first,
         keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
+        resumedPosition, songIndex: ['舞台测试 0', '舞台测试 1'].indexOf(song),
         maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime, fullRedraws,
         width: innerWidth, height: innerHeight, maxPacketGap: round(maxPacketGap),
         fps: round(1000 * gaps.length / (performance.now() - start)),
