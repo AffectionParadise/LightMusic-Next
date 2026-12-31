@@ -21,16 +21,17 @@
   gap: 5px;
 }
 .mini-tabs .segments {
-  flex: 0 1 auto;
+  /* 队列计数更新时保持所有命中区和选中标记的横向位置。 */
+  flex: 1;
   min-width: 0;
 }
 .mini-tabs [role='tab'] {
   min-width: 0;
-  min-height: 27px;
+  min-height: 32px;
   white-space: normal;
-  padding: 1px 6px;
+  padding: 1px 4px;
   font-size: 12px;
-  line-height: 1.05;
+  line-height: 14px;
 }
 .mini-tabs .btn {
   margin-left: auto;
@@ -301,30 +302,42 @@
   translate: 11px;
 }
 .mini-actions {
+  --mini-action-height: 29px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 8px;
   padding: 0 12px 9px;
 }
+/* 曲谱入口会增加第五行，在固定高度里保持退出按钮完整可见。 */
+.mini-actions:has(> .mini-quit:nth-child(odd)) {
+  --mini-action-height: 25px;
+  padding-bottom: 5px;
+  row-gap: 1px;
+}
 .mini-actions button {
-  height: 29px;
+  min-height: var(--mini-action-height);
+  height: auto;
   padding-left: 10px;
   gap: 10px;
 }
-.mini-actions button:nth-last-child(-n + 2) {
-  margin-top: 3px;
-}
+/* 分隔线跟随末行排版，避免按钮换行后压住文字或错开同排按钮。 */
 .mini-actions::before {
   content: '';
-  position: absolute;
-  bottom: 42px;
-  left: 16px;
-  right: 16px;
+  order: 1;
+  grid-column: 1 / -1;
+  margin-inline: 4px;
   height: 1px;
   background: var(--hover);
 }
-.mini-actions {
-  position: relative;
+.mini-actions button:nth-last-child(2):nth-child(odd),
+.mini-actions .mini-quit {
+  order: 2;
+}
+.mini-actions .mini-quit:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  justify-content: center;
+  min-width: calc(50% - 4px);
 }
 :where(html:not([data-list-keys])) .mini-actions .mini-quit:hover {
   color: #ef7878;
@@ -333,6 +346,7 @@
   background: var(--hover);
 }
 .mini.reduce *,
+.mini.reduce *::before,
 .mini.reduce *::after {
   animation: none !important;
   transition: none !important;
