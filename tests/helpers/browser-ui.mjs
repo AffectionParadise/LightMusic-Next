@@ -84,4 +84,35 @@ export async function checkControls(page, context) {
     return Array.from(found)
   })
   assert.deepEqual(issues, [], context + ' ' + issues.join(', '))
+  await checkFieldInsets(page, context)
+}
+
+// 通过定位器进入开放的影子树。仅记录控件类型和尺寸，不读取选项文字或用户内容。
+export async function checkFieldInsets(page, context) {
+  const issues = await page.locator('select, button.link').evaluateAll(fields => {
+    const found = []
+    const forced = matchMedia('(forced-colors: active)').matches
+    for (const el of fields) {
+      const css = getComputedStyle(el)
+      if (!el.getClientRects().length || !Number(css.opacity) || css.visibility !== 'visible') continue
+      const name = el.localName + '.' + [...el.classList].slice(0, 2).join('.')
+      const end = parseFloat(css.paddingInlineEnd)
+      if (el.localName === 'button') {
+        if (Math.min(parseFloat(css.paddingInlineStart), end) < 6 || el.clientHeight < 28)
+          found.push([name, '文字按钮留白', css.padding, el.clientHeight])
+        continue
+      }
+      if (forced) continue
+      const arrow = getComputedStyle(el, '::picker-icon')
+      const width = parseFloat(arrow.width)
+      const centered = arrow.insetInlineEnd === '50%' && arrow.translate === '50% -50%'
+      const gap = centered ? (el.clientWidth - width) / 2 : parseFloat(arrow.insetInlineEnd)
+      if (arrow.position !== 'absolute' || !(gap >= 2 && width > 0 && gap + width <= el.clientWidth && parseFloat(arrow.height) <= el.clientHeight))
+        found.push([name, '箭头越界', gap, width, el.clientWidth, el.clientHeight])
+      if (parseFloat(css.fontSize) && css.color !== 'rgba(0, 0, 0, 0)' && end < gap + width + 3)
+        found.push([name, '文字与箭头重叠', gap, width, end])
+    }
+    return found
+  })
+  assert.deepEqual(issues, [], context + ' ' + JSON.stringify(issues))
 }

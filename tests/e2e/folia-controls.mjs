@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import catalog from '../../src/shared/catalog.json' with { type: 'json' }
+import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-controls-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
@@ -223,6 +224,7 @@ try {
     if (mode === 'mod:go-code-lyrics:editor') assert.deepEqual(groups.at(-1), ['其他选项', 1])
     const controls = host.locator('button,select,input,textarea,summary,[role=button],[role=switch],[role=radio],label')
     const result = await controls.evaluateAll(checkControls)
+    await checkFieldInsets(host, mode)
     if (result.failures.length || !Object.keys(result.counts).length) failures.push({ mode, ...result })
     for (const [key, count] of Object.entries(result.counts)) totals[key] = (totals[key] ?? 0) + count
     console.log(mode, JSON.stringify(result.counts))

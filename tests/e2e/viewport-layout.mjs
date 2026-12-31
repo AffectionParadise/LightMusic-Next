@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 
 // 传入 --interrupt 可用相同样本验证运动中的过渡。
 const interrupt = process.argv.includes('--interrupt')
@@ -159,8 +160,10 @@ async function run(dpi, sizes, dock = false) {
         w.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
       const audit = async (name, selector) => {
         await frame()
-        const problems = await w.locator(selector).first().evaluate(checkLayout)
+        const area = w.locator(selector).first()
+        const problems = await area.evaluate(checkLayout)
         assert.deepEqual(problems, [], label + ' ' + name + ' ' + problems.join(', '))
+        await checkFieldInsets(area, label + ' ' + name)
       }
       assert.equal(await nav.count(), 15)
       assert.ok(

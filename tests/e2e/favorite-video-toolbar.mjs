@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 
 // 用本地样本模拟登录账号，验证实际收藏顺序、队列命令、弹层位置与键盘焦点，不启动播放。
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-mv-tools-'))
@@ -66,6 +67,7 @@ try {
   }
   const layout = async name => {
     await cloud.waitFor()
+    await checkFieldInsets(page, name)
     await page.waitForFunction(() => !document.querySelector('.fav-tools [inert]'))
     const state = await bar.evaluate(el => {
       const box = el.getBoundingClientRect()

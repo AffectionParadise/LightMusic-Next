@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { flacFixture } from '../helpers/flac-fixture.mjs'
+import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 const profile = mkdtempSync(join(tmpdir(), 'lm-switch-'))
 const example = flacFixture(profile, 1800)
 const app = await electron.launch({
@@ -260,6 +261,7 @@ try {
   const quality = kw.locator('.source-level')
   await inspect.waitFor()
   assert.equal(await quality.inputValue(), '999000')
+  await checkFieldInsets(modal, '换源音质')
   // 请求 320 时回退至 128，不能作为独立档位展示。
   assert.deepEqual(await quality.locator('option').evaluateAll((nodes) => nodes.map((n) => n.value)), [
     '999000',

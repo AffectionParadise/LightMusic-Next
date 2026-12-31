@@ -61,35 +61,38 @@
     gap: 12px;
     justify-content: space-between;
   }
-  /* 长文件名和字体名不能将选择器图标挤出字段。 */
+  /* 箭头独立于选中的文字。透明选择器仍由外层按钮负责定位和绘制。 */
   @media (forced-colors: none) {
-    main :is(.dialog, .movie-settings) select:where(:not([multiple], .audio-quality, .source-level, .time-field *)) {
+    :is(main, :where(.mini)) select:where(:not([multiple])) {
+      position: relative;
+      overflow: hidden;
+      padding-inline-end: 32px;
+    }
+    /* 参数面板允许多行说明，时分选择只有两位数字。 */
+    :is(main, :where(.mini)) select:where(:not([multiple], [data-folium-kind] *, .time-field *)) {
       display: -webkit-inline-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 1;
       white-space: normal;
       overflow-wrap: anywhere;
       line-height: 28px;
-      position: relative;
       align-content: center;
-      overflow: hidden;
-      padding-inline-end: 32px;
     }
-    main
-      :is(.dialog, .movie-settings)
-      select:where(:not([multiple], .audio-quality, .source-level, .time-field *))::picker-icon {
+    :is(main, :where(.mini)) select::picker-icon {
       position: absolute;
       inset-inline-end: 10px;
       top: 50%;
       translate: 0 -50%;
     }
-  }
-  main select.audio-quality:not([multiple]) {
-    gap: 8px;
-    justify-content: flex-start;
-  }
-  main select.audio-quality::picker-icon {
-    margin-left: auto;
+    main select.audio-quality {
+      padding-inline-start: 63px;
+    }
+    main select.audio-quality::before {
+      position: absolute;
+      inset-inline-start: 13px;
+      top: 50%;
+      translate: 0 -50%;
+    }
   }
   main select.audio-quality::before,
   main select.audio-quality option.source-option::before {
@@ -112,7 +115,6 @@
     flex: none;
     width: 15px;
     height: 15px;
-    margin-left: 4px;
     mask: url('../../../../resources/icon/form/down.svg') center/contain no-repeat;
     background: currentColor;
     color: color-mix(in srgb, var(--fg) 78%, transparent);
@@ -273,12 +275,12 @@
 main .time-field > select:not([multiple]) {
   width: 64px;
   max-width: none;
-  padding-inline: 10px 7px;
+  padding-inline: 10px 26px;
   gap: 4px;
   font-variant-numeric: tabular-nums;
 }
 main .time-field > select::picker-icon {
-  margin-left: 0;
+  inset-inline-end: 7px;
 }
 main .time-field > select::picker(select) {
   min-width: 82px;

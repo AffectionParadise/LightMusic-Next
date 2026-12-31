@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 export async function testListeningControls({ w, click, read, send, snap }) {
   const check = async (assertion) => {
     const start = Date.now()
@@ -158,6 +159,7 @@ export async function testListeningControls({ w, click, read, send, snap }) {
     await snap('timer-en')
     const fields = w.getByRole('group', { name: 'Stop at' }).getByRole('combobox')
     assert.equal(await fields.count(), 2)
+    await checkFieldInsets(w, '定时关闭')
     assert.ok(
       await fields.evaluateAll((els) =>
         els.every((el) =>

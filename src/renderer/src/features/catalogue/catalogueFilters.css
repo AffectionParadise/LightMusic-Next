@@ -49,26 +49,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 箭头独立于已选标题，兼容无法断行的长名称。 */
-@supports (appearance: base-select) {
-  .catalogue-filters .catalogue-field select:not([multiple]) {
-    position: relative;
-    display: -webkit-inline-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    align-content: center;
-    padding-inline-end: 34px;
-    line-height: 28px;
-  }
-  .catalogue-field select::picker-icon {
-    position: absolute;
-    inset-inline-end: 11px;
-    top: 50%;
-    translate: 0 -50%;
-  }
-}
 
 .episode-tools {
   display: flex;

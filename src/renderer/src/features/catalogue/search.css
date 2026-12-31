@@ -196,7 +196,7 @@
       color: transparent;
     }
     .lookup-chrome .source-picker select.station::picker-icon {
-      order: -1;
+      inset-inline-end: 6px;
       margin: 0;
     }
     .lookup-chrome .source-picker::before {
