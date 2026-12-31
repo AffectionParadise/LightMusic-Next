@@ -30,7 +30,8 @@
   .track-line.track.item .trackTitle .track-name:has(> small) {
     max-width: calc(100% - 20px);
   }
-  .track-line.track.item .track-credits.artists:has(> .more-credits) {
+  /* 目录行已将歌手移到独立一行，保留单字链接的点击宽度。 */
+  .track-line.track.item:not(.resource-song) .track-credits.artists:has(> .more-credits) {
     --credit-column: minmax(0, max-content);
   }
 }

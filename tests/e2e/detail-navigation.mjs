@@ -215,7 +215,7 @@ try {
       try {
         el.style.boxSizing = 'border-box'
         el.style.flex = 'none'
-        for (const width of [169, 176, 229, 249, 250, 349, 350, 575]) {
+        for (const width of [169, 176, 229, 249, 250, 309, 310, 311, 349, 350, 575]) {
           el.style.width = width + padding + gutter + 'px'
           const rows = el.querySelectorAll(selector)
           if (!rows.length || el.scrollWidth > el.clientWidth + 1)
@@ -236,7 +236,7 @@ try {
             for (const cell of cells) {
               const box = cell.getBoundingClientRect()
               if (cell.matches('.artists > button.credit') && box.width < 24)
-                errors.push([width, 'artist hit area', box.width])
+                errors.push([width, 'artist hit area', row.dataset.resultId, box.width])
               if (box.width < 12 || box.left < rect.left - 1 || box.right > rect.right + 1 ||
                   box.top < rect.top - 1 || box.bottom > rect.bottom + 1 ||
                   boxes.some((b) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 &&
