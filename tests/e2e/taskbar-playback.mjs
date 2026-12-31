@@ -98,6 +98,11 @@ async function verifySystemDpi(app, w, win) {
 export async function checkTaskbar({ app, w, win, send, settings, manual, focusOnly, systemDpi }) {
   assert.equal(process.platform, 'win32')
   if (systemDpi) await verifySystemDpi(app, w, win)
+  if (process.argv.includes('--sample-preview')) {
+    assert.ok(systemDpi, '实测预览必须使用 --system-dpi')
+    const { samplePreview } = await import('./taskbar-preview.mjs')
+    return samplePreview({ app, win, settings })
+  }
   const palettes = await verifyPalette(app)
   // 绕开应用原生绑定独立检查系统外壳偏好。Windows 的 AppsUseLightTheme 可能与其相反。
   const preferences = spawnSync(

@@ -1,4 +1,4 @@
-// 仅在测试客户区物理边界内采集桌面合成结果，不保存像素。webContents.capturePage() 不含
+// 仅在已核对的测试窗口或任务栏预览区域采集桌面合成结果，不保存像素。webContents.capturePage() 不含
 // DWM 阴影和单像素边框，分层窗口尤其如此。
 import assert from 'node:assert/strict'
 import koffi from 'koffi'
@@ -90,15 +90,21 @@ export function desktopProbe() {
     original = select(target, current)
     pixels = new Uint8Array(koffi.view(out[0], stride * rows * 4))
   }
+  // 返回的视图只在下次读取或释放设备上下文前有效。
+  function read([x, y, w, h], wait = false) {
+    reserve(w, h)
+    if (wait) assert.equal(flush(), 0)
+    assert(blit(target, 0, 0, w, h, dc, x, y, 0x40cc0020) && ready())
+    return { pixels, stride }
+  }
   return {
+    read,
     flush() {
       assert.equal(flush(), 0)
     },
     sample([x, y, w, h], wait = true) {
       assert(w > 100 && h > 100)
-      reserve(w, h)
-      if (wait) assert.equal(flush(), 0)
-      assert(blit(target, 0, 0, w, h, dc, x, y, 0x40cc0020) && ready())
+      read([x, y, w, h], wait)
       return edgeBands(pixels, stride, w, h)
     },
     // 客户区外紧邻的四个点都应露出绿色背景板，即使 GetWindowRect 包含非客户区拖柄。

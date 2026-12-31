@@ -89,6 +89,8 @@
    - 已有构建时，可运行 `node tests/e2e/button-feedback.mjs --taskbar --compare-background`。按终端提示悬停「轻音 · 任务栏实测」，指针停在任务栏图标上。5 秒后轻音切到浅色，3 秒后恢复深色。三个按钮始终保留 Windows 原生圆角矩形，静止时三键底色应协调，移入某一键时只有该键出现悬停反馈。对照过程不移动指针、不改系统设置，外观需现场观察。
    - 分别在系统深色、浅色和启用任务栏强调色时复测，记录实际系统 DPI。深色或强调色底板应显示统一的亮色图标，浅色底板使用深色图标。连续切歌、播放暂停和窗口恢复后，检查三键底色和图标是否仍与当前系统配色一致。追加 `--125`、`--150`、`--175` 或 `--200` 只改变 Electron 设备缩放，资源管理器仍使用系统 DPI。
    - 实测系统缩放时，在 Windows「系统 → 屏幕 → 缩放」记下原值，选择目标比例后运行 `node tests/e2e/button-feedback.mjs --taskbar --system-dpi`。此模式不强制 Electron 缩放，分别核对主任务栏 DPI 与主屏缩放、窗口所在屏幕与渲染器读数。可追加 `--compare-background` 观察矩形，或追加 `--manual` 记录缩放及电源事件。各档完成后恢复原值。
+   - 在 Windows 11 主屏底部任务栏运行 `node tests/e2e/button-feedback.mjs --taskbar --system-dpi --sample-preview`。悬停「轻音 · 唤醒实测」，点缩略图中间的播放或暂停键一次，保持悬停 2 秒。等常规项打勾，再分别在锁屏解锁、睡眠唤醒后尽快重复。三项俱全自动退出，限时 10 分钟。测试不移动鼠标、不控制电源、不保存桌面截图。缩放变化会清除本档进度，每档单独运行。
+   - 查看 `FIRST` 和 `SAMPLE`，以原生点击为计时起点。每组应有 24 个有效读数，另查未命中预览、图标无法辨识和读取错误。对比三键相对两侧底板的灰度差，结合悬停位置和现场观察判断变色。取样完成只说明数据齐全。回归读帧失败、窗口替换和点击重叠可运行 `node --test tests/integration/taskbar-preview.mjs tests/integration/main-corner-scan.mjs`。
 6. 验证 Explorer 的实际点击时，运行 `node tests/e2e/button-feedback.mjs --taskbar --manual`。保留焦点记录小窗，按 Win+L 后自行解锁，悬停「轻音 · 任务栏实测」图标，依次点播放、下一首、上一首、暂停。核对日志中按键、图标注册、还原与获焦的先后顺序。只测连续播放暂停时追加 `--focus-only`，无需锁屏。修改播放图形后，用 `npm run icons -- --taskbar` 从原有 SVG 生成深浅色图标。
 4. 运行 `node tests/e2e/vertical-navigation.mjs`，再分别加 `--125`、`--150` 复测缩放。主侧栏和设置分类共用 [SlidingMark](../../src/renderer/src/ui/SlidingMark.tsx)。连续反向点击时，背景应从中断位置转向新目标。手动滚动后调整窗口大小，列表应保持阅读位置。增减上方入口后，背景应与原选项对齐。直接跳到最后一个歌单时，选中行应完整露在播放栏上方。
 

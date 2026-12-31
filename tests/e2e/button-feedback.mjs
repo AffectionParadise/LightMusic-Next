@@ -1,8 +1,10 @@
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
 const taskbar = process.argv.includes('--taskbar')
@@ -19,7 +21,28 @@ const env = {
   LIGHTMUSIC_TEST_WINDOWS: taskbar ? 'visible' : 'hidden'
 }
 delete env.ELECTRON_RUN_AS_NODE
-let app, testError
+let app
+const failures = []
+
+// Windows 的启动器、调试连接和 Chromium 资料占用者可能先后退出。
+// 与托盘退出回归一致，信号 0 只检查本轮主进程和子进程是否存在，不结束进程。
+async function waitForProfileRelease(owners) {
+  const start = Date.now()
+  while (owners.size) {
+    for (const pid of owners) {
+      try {
+        process.kill(pid, 0)
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+        owners.delete(pid)
+      }
+    }
+    if (!owners.size) return
+    assert.ok(Date.now() - start < 7800, '播放器或子进程仍在使用本轮测试资料')
+    await delay(40)
+  }
+}
+
 try {
   const ids = ['A', 'B', 'C']
   const duration = manual ? 190 : 40
@@ -228,18 +251,29 @@ try {
     console.log('PASS controls, toolbar, reverse hover, pointer, keyboard and repeated toggle', scale)
   }
 } catch (error) {
-  testError = error
-  throw error
+  failures.push(error)
 } finally {
+  const owners = new Set()
   try {
-    try {
-      await app?.close()
-    } finally {
-      // Windows 唤醒后部分缓存句柄可能晚于应用退出释放，只重试本轮独立资料的清理。
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+    if (app && process.platform === 'win32') {
+      const ids = await app.evaluate(({ app }) => [process.pid, ...app.getAppMetrics().map((m) => m.pid)])
+      for (const pid of ids) if (pid > 0) owners.add(pid)
     }
   } catch (error) {
-    if (testError) throw new AggregateError([testError, error], '按钮验收及退出清理均失败')
-    throw error
+    failures.push(error)
+  }
+  try {
+    await app?.close()
+  } catch (error) {
+    failures.push(error)
+  }
+  try {
+    await waitForProfileRelease(owners)
+    // 唤醒后 Chromium 缓存可能仍被占用。异步逐项重试，避免阻塞退出回调。
+    await rm(profile, { recursive: true, force: true, maxRetries: 5 })
+  } catch (error) {
+    failures.push(error)
   }
 }
+if (failures.length === 1) throw failures[0]
+if (failures.length) throw new AggregateError(failures, '按钮验收与退出期间出现多项错误')
