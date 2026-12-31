@@ -54,6 +54,7 @@ export function audioHandoff(
       el.removeAttribute('src')
       el.load()
     }
+    el.preload = 'auto'
   }
   function silenceSpare() {
     const gain = spare.volume.gain
@@ -63,6 +64,7 @@ export function audioHandoff(
   function swapDecks() {
     const prior = live
     live = spare
+    live.el.preload = 'auto'
     spare = prior
   }
   let prepared:
@@ -101,6 +103,12 @@ export function audioHandoff(
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
     if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
+    // 普通本地预载先保留读取和解码身份。临近结尾时提升预读，不重新加载或更换队列令牌。
+    const now = live.el
+    const left = (now.duration - now.currentTime) / now.playbackRate
+    const light = !remote && !hls && settings.transition === 'normal' && settings.output === 'browser' &&
+      !(left <= Math.max(5, settings.preloadSeconds))
+    if (prepared && !light && spare.el.preload === 'metadata') spare.el.preload = 'auto'
     if (!key || !id || warm.busy() || prepared || retire || blend) return
     prepared = {
       key, id, session: session(), requested: false, duration: remote ? duration : 0,
@@ -109,6 +117,7 @@ export function audioHandoff(
       level: remote ? preferredAudio(settings) : undefined
     }
     const { el } = spare
+    el.preload = light ? 'metadata' : 'auto'
     silenceSpare()
     const token = 'next-' + session()
     if (hls) {

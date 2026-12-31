@@ -1,10 +1,11 @@
+import { Readable } from 'node:stream'
 import { it, expect } from 'vitest'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtemp, rm, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { bufferBudget, MiB, AudioCache, readAhead } from '../../src/main/playback/mediaBuffer'
+import { bufferBudget, MiB, AudioCache, filePlaybackBody, readAhead } from '../../src/main/playback/mediaBuffer'
 import { backup, decode } from '../../src/core/legacy'
 import { deflateSync } from 'node:zlib'
 import { batchWindow } from '../../src/core/batches'
@@ -255,4 +256,22 @@ it('streams a loopback HTTP response, replays accurate ranges, drops partial cac
     server.closeAllConnections()
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+it('本地与磁盘回放按需拉取，停止读取后不继续预取整份音频', async () => {
+  let produced = 0
+  const source = new Readable({
+    highWaterMark: 65536,
+    read() {
+      if (produced === 64) return this.push(null)
+      this.push(Buffer.alloc(65536, ++produced))
+    }
+  })
+  const reader = filePlaybackBody(source).getReader()
+  expect((await reader.read()).value?.[0]).toBe(1)
+  await new Promise<void>(resolve => setImmediate(resolve))
+  expect(produced).toBeLessThanOrEqual(2)
+  expect((await reader.read()).value?.[0]).toBe(2)
+  await reader.cancel()
+  expect(source.destroyed).toBe(true)
 })

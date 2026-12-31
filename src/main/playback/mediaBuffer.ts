@@ -7,6 +7,13 @@ import type { Local, Prefs } from '../../shared/model'
 import { preferredAudio } from '../../shared/quality'
 
 export const MiB = 1024 * 1024
+
+// 文件流本身已保留下一块。网页端按需拉取，暂停或切歌时不再额外排队一份数据。
+export function filePlaybackBody(reader: Readable) {
+  return Readable.toWeb(reader, {
+    strategy: { highWaterMark: 0 }
+  }) as ReadableStream<Uint8Array>
+}
 type Settings = Pick<Prefs, 'bufferMiB' | 'bufferSeconds'>
 export function bufferBudget(settings: Settings, total: number, duration: number, bitrate?: number) {
   const ceiling = settings.bufferMiB * MiB
@@ -326,7 +333,7 @@ export class AudioCache {
       this.readers.delete(reader)
       this.reserve(0)
     })
-    const body = Readable.toWeb(reader) as ReadableStream<Uint8Array>
+    const body = filePlaybackBody(reader)
     return { response: new Response(body, { status, headers }), label: e.label, via: e.via }
   }
   async begin(

@@ -4,7 +4,7 @@ import { backgroundVideo } from './backgroundVideo'
 import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
-import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
+import { bufferBudget, filePlaybackBody, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import type { NextRendition } from './nextSource'
 import type { MediaCallbacks } from './mediaCallbacks'
 import { openStream } from './openStream'
@@ -21,7 +21,6 @@ import { qiVideo } from '../../services/media/qiVideo'
 import {biliStream} from './biliStream'
 import { cancelledSegment, manifest, segment } from '../../services/media/hls'
 import { createReadStream } from 'node:fs'
-import { Readable } from 'node:stream'
 import { stat } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { net, protocol, session } from 'electron'
@@ -381,7 +380,7 @@ export function setupProtocol(
           if (!part) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
           const { start, end, headers: responseHeaders, status } = part
           const stream = createReadStream(file, { start, end, signal: req.signal })
-          return new Response(Readable.toWeb(stream) as ReadableStream, { headers: responseHeaders, status })
+          return new Response(filePlaybackBody(stream), { headers: responseHeaders, status })
         }
         const r = await net.fetch(pathToFileURL(file).href, { headers })
         const h = new Headers(r.headers)

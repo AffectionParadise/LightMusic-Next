@@ -120,3 +120,25 @@ it('已转码的预载只交给匹配的本地曲目和本次队列位置', asyn
   expect(convert).toHaveBeenCalledOnce()
   handoff.close()
 })
+
+it('普通本地备用台先取元数据，临近曲尾不更换文件就提升到完整预读', () => {
+  const { next, current, handoff } = fixture()
+  const prefs = { ...empty().prefs, transition: 'normal' as const, output: 'browser' as const, preloadSeconds: 20 }
+  const el = Object.assign(next, { preload: 'auto', src: '', load: vi.fn() })
+  const prepare = () => handoff.prepare('second', 'song', false, prefs, false)
+  prepare()
+  expect(el.preload).toBe('metadata')
+  current.currentTime = 141
+  current.playbackRate = 2
+  prepare()
+  expect(el.preload).toBe('auto')
+  expect(el.load).toHaveBeenCalledOnce()
+  handoff.clearPrepared()
+  current.currentTime = 1
+  handoff.prepare('remote', 'song', false, prefs, true)
+  expect(el.preload).toBe('auto')
+  handoff.clearPrepared()
+  handoff.prepare('fade', 'song', false, { ...prefs, transition: 'crossfade' }, false)
+  expect(el.preload).toBe('auto')
+  handoff.close()
+})
