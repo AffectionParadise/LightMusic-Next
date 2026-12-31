@@ -3,7 +3,7 @@ import { clickGlyph } from '../helpers/icon-target.mjs'
 import { dragTextarea } from '../helpers/browser-ui.mjs'
 
 // 用独立临时曲库运行 node tests/e2e/appearance.mjs --lyrics。
-export async function testLyrics({ w, send, read, snap, click }) {
+export async function testLyrics({ app, w, send, read, snap, click }) {
   const $ = (selector) => w.locator(selector)
   const press = (key) => w.keyboard.press(key)
   const row = $('.line.now'),
@@ -166,8 +166,31 @@ export async function testLyrics({ w, send, read, snap, click }) {
   }))
   await w.waitForTimeout(250)
   await snap('lyric-menu')
-  await menu.getByText('查看歌词文件').click()
+  // 只延迟真实回包，核对打开文件到收到原文之间不会短暂显示空歌词。
+  const gate = await app.evaluateHandle(({ ipcMain }) => {
+    const original = ipcMain._invokeHandlers.get('command')
+    const pending = Promise.withResolvers()
+    ipcMain.removeHandler('command')
+    ipcMain.handle('command', async (event, command) => {
+      const value = await original(event, command)
+      if (command?.type === 'lyricText') await pending.promise
+      return value
+    })
+    return () => {
+      ipcMain.removeHandler('command')
+      ipcMain.handle('command', original)
+      pending.resolve()
+    }
+  })
   const source = $('.lyricFile textarea')
+  try {
+    await menu.getByText('查看歌词文件').click()
+    await $('.lyricFile [role=status]').filter({ hasText: '正在加载歌词' }).waitFor()
+    assert.equal(await source.count(), 0)
+  } finally {
+    await gate.evaluate(release => release())
+    await gate.dispose()
+  }
   assert.match(await source.inputValue(), /<1150,900>晚风/)
   assert.equal(await $('.lyricFile button').filter({ hasText: '复制' }).count(), 0)
   await source.evaluate(el => Promise.allSettled(el.closest('.dialog').getAnimations().map(a => a.finished)))
@@ -288,8 +311,10 @@ export async function testLyrics({ w, send, read, snap, click }) {
   // 生成的读音沿用 spacedRomaji 的音拍间距。
   assert.equal((await secondary('roman').innerText()).toLowerCase(), 'ha ru no so ra')
   await press('Escape')
+  const startReading = performance.now()
   await settings({ furigana: true })
   await row.locator('.lyric-ruby rt').first().waitFor()
+  console.log('主词注音显示耗时', Math.round(performance.now() - startReading), 'ms')
   await w.waitForTimeout(600)
   assert.equal(await secondary('sub').innerText(), '春日的天空')
   assert(await row.evaluate(el => {

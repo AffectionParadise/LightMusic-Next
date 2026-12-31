@@ -185,7 +185,8 @@ const app = await electron.launch({
     ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
     '--mute-audio',
     // 测试机没有输出设备时也让 Web Audio 时钟继续运行。
-    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || ambientTest || process.argv.includes('--silent-clock')
+    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || ambientTest ||
+      (process.platform === 'win32' && lyricTest) || process.argv.includes('--silent-clock')
       ? ['--disable-audio-output']
       : []),
     '--force-device-scale-factor=' + scale
@@ -721,7 +722,7 @@ try {
   } else if (process.argv.includes('--surfaces')) {
     await testSurfaces({ app, w, send, read, snap, click })
   } else if (lyricTest) {
-    await testLyrics({ w, send, read, snap, click })
+    await testLyrics({ app, w, send, read, snap, click })
     const lyricFile = join(dir, 'scene.ttml')
     writeFileSync(
       lyricFile,

@@ -25,6 +25,25 @@ import { StyleDialog } from './StyleDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { OptionDialog } from './OptionDialog'
 
+// 读取文件的 IPC 和播放器的歌词解析有各自的完成时机。切歌或关闭后丢弃旧请求。
+function LyricFileViewer({ title, s, en }: Pick<Shared, 's' | 'en'> & { title: string }) {
+  const [text, setText] = useState<string | null>()
+  useEffect(() => {
+    let active = true
+    void window.light.send({ type: 'lyricText', session: s.session }).then(
+      value => { if (active) setText(value) },
+      () => { if (active) setText(null) }
+    )
+    return () => { active = false }
+  }, [s.session])
+
+  if (text === undefined || (!text && s.loadingLyrics))
+    return <p role="status"><BusyIcon />{en ? 'Loading lyrics…' : '正在加载歌词…'}</p>
+  if (text === null)
+    return <p role="alert">{en ? 'Unable to read lyrics. Close and reopen to retry.' : '读取歌词失败，请关闭后重新打开。'}</p>
+  return <textarea aria-label={title} readOnly value={text || (en ? 'No lyrics available' : '暂无歌词')} />
+}
+
 export function Options({
   s,
   en,
@@ -88,19 +107,6 @@ export function Options({
           : undefined
   )
 
-  const [lyricSource, showLyricSource] = useState('')
-  useEffect(() => {
-    if (kind !== 'lyricFile') return
-    let cancelled = false
-    showLyricSource('')
-    void window.light.send({ type: 'lyricText', session: s.session }).then((text) => {
-      if (!cancelled) showLyricSource(text)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [kind, s.session, s.lines.length, s.lyricFormat])
-
   const sharedParts = { s, en, send, set }
   const close = () => open('')
   if (kind === 'effects') return <SoundStudio {...sharedParts} dialog={dialog} bins={bins} close={close} />
@@ -130,19 +136,11 @@ export function Options({
       ) : (
         <>
           <ListViewport en={en} className="body">
-            {kind === 'lyricFile' && !lyricSource && s.loadingLyrics ? (
-              <p role="status">
-                <BusyIcon />
-                {cn('正在加载歌词…', 'Loading lyrics…')}
-              </p>
-            ) : (
-              kind === 'lyricFile' && (
-                <textarea
-                  aria-label={title.lyricFile}
-                  readOnly
-                  value={lyricSource || cn('暂无歌词', 'No lyrics available')}
-                />
-              )
+            {kind === 'lyricFile' && (
+              <LyricFileViewer
+                key={JSON.stringify([s.session, s.lines.length, s.lyricFormat, s.loadingLyrics])}
+                title={title.lyricFile} s={s} en={en}
+              />
             )}
             {kind === 'guide' && guidedStart && <StartCard s={s} en={en} send={send} guide={guide} />}
             {kind === 'guide' && !guidedStart && (
