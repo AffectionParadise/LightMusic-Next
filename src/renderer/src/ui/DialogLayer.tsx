@@ -157,14 +157,31 @@ const focusable =
 export function watchSize(el: HTMLElement, place?: () => void) {
   let last: { width: number; height: number; x: number; y: number; vw: number; vh: number } | undefined
   let motion: Animation | undefined
+  let start = { sx: 1, sy: 1, dx: 0, dy: 0 }
   let resizing = 0
-  const observer = new ResizeObserver(() => {
+  // 仅锚点移动时不会触发尺寸观察。视口变化后旧动画的平移也必须立即失效。
+  const resize = () => {
+    motion?.cancel()
+    cancelAnimationFrame(resizing)
+    resizing = requestAnimationFrame(() => {
+      resizing = 0
+      if (!last || (last.vw === innerWidth && last.vh === innerHeight)) return
+      // 位置变化不会通知尺寸观察器，重新记录落点。尺寸同时变化时留给观察器统一处理。
+      const box = el.getBoundingClientRect()
+      if (Math.abs(box.width - last.width) > 0.1 || Math.abs(box.height - last.height) > 0.1) return
+      last = { ...last, x: box.left + box.width / 2, y: box.top + box.height / 2, vw: innerWidth, vh: innerHeight }
+    })
+  }
+  const observer = new ResizeObserver(([entry]) => {
     place?.()
     const old = last
-    const width = el.offsetWidth,
-      height = el.offsetHeight
-    const x = el.offsetLeft + width / 2,
-      y = el.offsetTop + height / 2
+    const { inlineSize: width, blockSize: height } = entry.borderBoxSize[0]
+    // 取上次动画此刻实际显示的边框。进度已包含缓动，不能从上次目标尺寸重新起步。
+    const remaining = 1 - (motion?.effect?.getComputedTiming().progress ?? 1)
+    const dx = start.dx * remaining, dy = start.dy * remaining
+    const box = el.getBoundingClientRect()
+    const x = place ? parseFloat(el.style.left) + width / 2 : box.left + box.width / 2 - dx
+    const y = place ? parseFloat(el.style.top) + height / 2 : box.top + box.height / 2 - dy
     last = { width, height, x, y, vw: innerWidth, vh: innerHeight }
     // 每次拖动都重播弹窗缩放会让手柄偏离指针。
     if (el.querySelector('textarea[data-resizing]')) {
@@ -172,11 +189,7 @@ export function watchSize(el: HTMLElement, place?: () => void) {
       return
     }
     // 视口变化可能在绘制前多次报告尺寸。队列也会在父级变化后重算锚点和最大高度，这些都属于同一次重排，无需内容过渡。
-    if (old && (old.vw !== innerWidth || old.vh !== innerHeight)) {
-      motion?.cancel()
-      cancelAnimationFrame(resizing)
-      resizing = requestAnimationFrame(() => { resizing = 0 })
-    }
+    if (old && (old.vw !== innerWidth || old.vh !== innerHeight)) resize()
     if (
       resizing ||
       reducedMotion.matches ||
@@ -212,12 +225,18 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     // 大幅变化按视图切换处理，展开时限制文字变形。
     const ratio = (n: number) => Math.max(0.84, Math.min(1.16, n))
     const delta = (n: number) => Math.min(30, Math.max(-30, n))
+    start = {
+      sx: ratio(old.width * (1 + (start.sx - 1) * remaining) / width),
+      sy: ratio(old.height * (1 + (start.sy - 1) * remaining) / height),
+      dx: delta(old.x + dx - x),
+      dy: delta(old.y + dy - y)
+    }
     motion?.cancel()
     motion = el.animate(
       [
         {
-          scale: ratio(old.width / width) + ' ' + ratio(old.height / height),
-          translate: delta(old.x - x) + 'px ' + delta(old.y - y) + 'px'
+          scale: start.sx + ' ' + start.sy,
+          translate: start.dx + 'px ' + start.dy + 'px'
         },
         { scale: '1 1', translate: '0 0' }
       ],
@@ -225,7 +244,9 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     )
   })
   observer.observe(el, { box: 'border-box' })
+  window.addEventListener('resize', resize)
   return () => {
+    window.removeEventListener('resize', resize)
     observer.disconnect()
     cancelAnimationFrame(resizing)
     motion?.cancel()

@@ -21,6 +21,45 @@ async function assertBounds(w, label) {
   assert.deepEqual(outside, [], label + ' escaped ' + JSON.stringify(outside))
 }
 
+// 模拟说明换行和异步配置到达。暂停真实外框动画后反向调整，比较每次交接前后的四条边。
+async function checkSurfaceRetarget(menu) {
+  const frames = await menu.evaluate(async el => {
+    const paint = () => new Promise(resolve => requestAnimationFrame(resolve))
+    const size = () => {
+      const r = el.getBoundingClientRect()
+      return [r.left, r.top, r.right, r.bottom]
+    }
+    const motion = () => el.getAnimations().find(a => a.constructor === Animation &&
+      a.effect.getKeyframes()[0].scale)
+    await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    await paint()
+    const trace = []
+    for (const width of ['300.5px', '265.75px', '293.25px', '']) {
+      const from = size()
+      const previous = motion()
+      el.style.width = width
+      let next
+      for (let n = 0; n < 8; n++) {
+        await paint()
+        next = motion()
+        if (next && next !== previous) break
+      }
+      if (!next || next === previous) throw Error('missing resize transition ' + width)
+      next.pause()
+      next.currentTime = 0
+      const first = size()
+      next.currentTime = 37
+      trace.push({ from, first, mid: size() })
+    }
+    return trace
+  })
+  for (const { from, first, mid } of frames) {
+    const delta = Math.max(...first.map((v, i) => Math.abs(v - from[i])))
+    assert.ok(delta < 0.2, 'interrupted surface changed by ' + delta + 'px ' + JSON.stringify(frames))
+    assert.ok(first.some((v, i) => Math.abs(v - mid[i]) > 0.2), 'surface did not move')
+  }
+}
+
 async function reopen(w, open, name) {
   await open(name)
   const dialog = w.locator(panel).first()
@@ -135,7 +174,11 @@ async function changePages(w, selector, resize) {
 export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }) {
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await win.evaluate((b) => b.webContents.setBackgroundThrottling(false))
-  await w.waitForFunction((n) => Math.abs(devicePixelRatio - n) < 0.02, dpi)
+  // 实际桌面的初始比例由系统决定，后续单独核对模拟视口的实际 DPR。
+  const native = await w.evaluate(() => devicePixelRatio)
+  assert.ok(native > 0)
+  if (!process.env.LIGHTMUSIC_UI_DESKTOP) assert.ok(Math.abs(native - dpi) < 0.02)
+  console.log('BACKEND native DPR', native, 'simulated DPR', dpi)
   const next = w.locator(panel).first()
   const sizes = [
     [980, 625],
@@ -152,6 +195,23 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   const menuButton = w.getByRole('button', { name: en ? 'Main menu' : '主菜单', exact: true })
   await open('queue')
   await next.waitFor()
+  // 在尺寸观察器下一次回调前读取同一帧，不能短暂沿用宽窗口的绝对坐标。
+  const queueBounds = await next.evaluate(async el => {
+    const layer = el.parentElement
+    await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    const original = layer.style.cssText
+    try {
+      return [[580, 390], [345, 245], [460, 326]].map(([width, height]) => {
+        layer.style.width = width + 'px'
+        layer.style.height = height + 'px'
+        const box = el.getBoundingClientRect(), area = layer.getBoundingClientRect()
+        return [box.left - area.left, box.top - area.top, area.right - box.right, area.bottom - box.bottom]
+      })
+    } finally {
+      layer.style.cssText = original
+    }
+  })
+  assert.ok(queueBounds.flat().every(edge => edge >= 11), 'queue insets ' + JSON.stringify(queueBounds))
   for (const size of [
     [1040, 680],
     [910, 600],
@@ -163,6 +223,9 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
     [1040, 680]
   ]) {
     await win.evaluate((b, size) => b.setContentSize(...size), size)
+    // 窗口管理器异步确认边界，不能只测旧窗口的下一帧。
+    await w.waitForFunction(([width, height]) =>
+      Math.abs(innerWidth - width) < 6 && Math.abs(innerHeight - height) < 6, size)
     await frame(w)
     await frame(w)
     await assertBounds(w, 'native ' + size)
@@ -184,6 +247,17 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   await resize(1280, 720)
   await menuButton.click()
   await w.locator(menu).waitFor()
+  await checkSurfaceRetarget(w.locator(menu))
+  // 仅移动锚点，不改变菜单尺寸，旧动画也应解除。
+  await resize(1060, 720)
+  await frame(w)
+  assert.equal(await w.locator(menu).evaluate(el => el.getAnimations().some(a =>
+    a.constructor === Animation && a.playState === 'paused')), false)
+  await assertBounds(w, 'reanchored menu')
+  // 重新定位后下一次内容更换仍需从当前边框过渡。
+  await checkSurfaceRetarget(w.locator(menu))
+  await resize(1280, 720)
+  console.log('PASS interrupted surface geometry', dpi)
   await w.evaluate(() => {
     new MutationObserver((_, obs) => {
       const copy = document.querySelector('.menu-exit')
@@ -247,6 +321,7 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
         .press('Enter')
     }
     await frame(w)
+    console.log('Reflow navigation', selector)
     visits.push(await changePages(w, selector, resize))
     if (name) {
       await open('')

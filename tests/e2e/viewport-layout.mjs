@@ -7,6 +7,7 @@ import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 
 // 传入 --interrupt 可用相同样本验证运动中的过渡。
 const interrupt = process.argv.includes('--interrupt')
+const desktop = process.env.LIGHTMUSIC_UI_DESKTOP
 
 // 合成元数据，不写账号或播放。分别调整设备缩放与页面缩放，超过 fitZoom 的取值属于压力测试。
 const panels = [
@@ -98,12 +99,12 @@ async function run(dpi, sizes, dock = false) {
       data: Object.fromEntries(rows.map((t) => [t.id, t]))
     })
   )
-  const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: desktop ? 'visible' : 'hidden' }
   delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({
-    env,
-    args: [resolve('.'), '--mute-audio', '--disable-audio-output', '--force-device-scale-factor=' + dpi]
-  })
+  const args = [resolve('.'), '--mute-audio', '--disable-audio-output']
+  if (desktop === 'wayland' || desktop === 'x11') args.push('--ozone-platform=' + desktop)
+  if (!desktop || !interrupt) args.push('--force-device-scale-factor=' + dpi)
+  const app = await electron.launch({ env, args })
   try {
     const w = await app.firstWindow()
     const win = await app.browserWindow(w)
@@ -112,6 +113,7 @@ async function run(dpi, sizes, dock = false) {
     const open = (name) => win.evaluate((b, n) => b.webContents.send('track-tool', n), name)
     const errors = []
     w.on('pageerror', (e) => errors.push(e.message))
+    w.on('crash', () => console.error('Renderer crashed during viewport audit'))
     w.setDefaultTimeout(5000)
     await app.evaluate(({ ipcMain }) => {
       globalThis.fetch = async (url) => String(url).includes('/releases?')
@@ -374,16 +376,23 @@ function checkLayout(root) {
   return problems
 }
 
-await run(1, [
-  [1366, 768, 1, 'zh'],
-  [690, 490, 1, 'en'],
-  [690, 490, 1.5, 'zh'],
-  [690, 490, 2, 'en']
-])
-await run(1.25, [[1536, 864, 1, 'en']])
-await run(1.5, [[1280, 720, 1.25, 'zh']])
-await run(1.75, [[690, 490, 1, 'en']])
-await run(2, [[1280, 720, 1, 'zh']])
+// 宿主桌面先做真实窗口缩放，再按后端分配分数比例。无桌面参数时保留完整五档回归。
+if (interrupt && desktop) {
+  const dpi = { mac: 1.5, x11: 1.25, wayland: 1.75 }[desktop]
+  assert.ok(dpi, 'unknown desktop ' + desktop)
+  await run(dpi, [[1040, 680, 1, desktop === 'x11' ? 'en' : 'zh']])
+} else {
+  await run(1, [
+    [1366, 768, 1, 'zh'],
+    [690, 490, 1, 'en'],
+    [690, 490, 1.5, 'zh'],
+    [690, 490, 2, 'en']
+  ])
+  await run(1.25, [[1536, 864, 1, 'en']])
+  await run(1.5, [[1280, 720, 1.25, 'zh']])
+  await run(1.75, [[690, 490, 1, 'en']])
+  await run(2, [[1280, 720, 1, 'zh']])
+}
 if (!interrupt) await run(1.25, [
   [690, 490, 1, 'zh', 96],
   [690, 490, 1.25, 'en', 32],

@@ -27,10 +27,9 @@ export function QueueSurface({ en, video, close, children }: {
       const edge = Math.max(12, down ? below : h - above)
       const space = h - edge - 12
       const inset = space < 230 ? 12 : edge
-      box.style.left = Math.max(12, Math.min(w - box.offsetWidth - 12, right - box.offsetWidth)) + 'px'
-      box.style.top = down ? inset + 'px' : 'auto'
-      box.style.bottom = down ? 'auto' : inset + 'px'
-      box.style.maxHeight = Math.max(0, h - inset - 12) + 'px'
+      // 仅传入锚点。外框可能在下一次尺寸通知前继续收窄，实时边界由样式约束。
+      box.style.setProperty('--queue-end', right + 'px')
+      box.style.setProperty('--queue-inset', inset + 'px')
       box.dataset.anchor = down ? 'above' : 'below'
     }
     layout()
