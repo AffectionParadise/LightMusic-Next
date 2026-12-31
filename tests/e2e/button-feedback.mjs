@@ -1,6 +1,6 @@
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { guideWave } from '../helpers/guide-wave.mjs'
@@ -8,21 +8,24 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 const taskbar = process.argv.includes('--taskbar')
 const manual = process.argv.includes('--manual')
 const focusOnly = process.argv.includes('--focus-only')
-const scale = ([200, 175, 150, 125].find((value) => process.argv.includes('--' + value)) ?? 100) / 100
-const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-button-feedback-'))
+const zoom = [200, 175, 150, 125].find((value) => process.argv.includes('--' + value))
+const systemDpi = taskbar && process.argv.includes('--system-dpi')
+assert.ok(!systemDpi || !zoom, '系统缩放实测不能同时指定模拟缩放')
+const scale = (zoom ?? 100) / 100
+const profile = mkdtempSync(join(tmpdir(), 'lm-button-feedback-'))
 const env = {
   ...process.env,
-  LIGHTMUSIC_PROFILE: profile.path,
+  LIGHTMUSIC_PROFILE: profile,
   LIGHTMUSIC_TEST_WINDOWS: taskbar ? 'visible' : 'hidden'
 }
 delete env.ELECTRON_RUN_AS_NODE
-let app
+let app, testError
 try {
   const ids = ['A', 'B', 'C']
   const duration = manual ? 190 : 40
   const wave = guideWave(duration)
   const tracks = ids.map((id) => {
-    const path = join(profile.path, id + '.wav')
+    const path = join(profile, id + '.wav')
     writeFileSync(path, wave)
     return [
       id,
@@ -37,7 +40,7 @@ try {
     ]
   })
   writeFileSync(
-    join(profile.path, 'library.json'),
+    join(profile, 'library.json'),
     JSON.stringify({
       version: 1,
       lists: [
@@ -65,7 +68,12 @@ try {
   )
   app = await electron.launch({
     env,
-    args: [resolve('.'), '--mute-audio', '--disable-audio-output', '--force-device-scale-factor=' + scale]
+    args: [
+      resolve('.'),
+      '--mute-audio',
+      '--disable-audio-output',
+      ...(systemDpi ? [] : ['--force-device-scale-factor=' + scale])
+    ]
   })
   const w = await app.firstWindow()
   const errors = []
@@ -82,7 +90,7 @@ try {
     )
   if (taskbar) {
     const { checkTaskbar } = await import('./taskbar-playback.mjs')
-    await checkTaskbar({ app, w, win, send, settings, manual, focusOnly })
+    await checkTaskbar({ app, w, win, send, settings, manual, focusOnly, systemDpi })
   } else {
     await checkButtons()
   }
@@ -219,10 +227,19 @@ try {
     assert.deepEqual([...problems], [])
     console.log('PASS controls, toolbar, reverse hover, pointer, keyboard and repeated toggle', scale)
   }
+} catch (error) {
+  testError = error
+  throw error
 } finally {
   try {
-    await app?.close()
-  } finally {
-    profile.remove()
+    try {
+      await app?.close()
+    } finally {
+      // Windows 唤醒后部分缓存句柄可能晚于应用退出释放，只重试本轮独立资料的清理。
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+    }
+  } catch (error) {
+    if (testError) throw new AggregateError([testError, error], '按钮验收及退出清理均失败')
+    throw error
   }
 }

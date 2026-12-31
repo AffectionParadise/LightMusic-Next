@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { nativeTheme, systemPreferences, type BrowserWindow, type ThumbarButton } from 'electron'
+import { nativeTheme, powerMonitor, systemPreferences, type BrowserWindow, type ThumbarButton } from 'electron'
 import { afterEach, expect, it, vi } from 'vitest'
 import { empty } from '../../src/shared/model'
 import { taskbarPlayback, taskbarTheme } from '../../src/main/windows/taskbarPlayback'
@@ -117,6 +117,64 @@ it('keeps native backgrounds on all three buttons when playback availability cha
   }
   expect(dispatch.mock.calls).toEqual([['previous'], ['toggle'], ['next']])
   win.emit('closed')
+})
+
+it.each(['resume', 'unlock-screen'] as const)('waits for %s when a player opens during a power transition', (last) => {
+  const first = player()
+  first.sync()
+  const stale = first.register.mock.calls[0][0][2]
+  powerMonitor.emit('lock-screen')
+  powerMonitor.emit('suspend')
+  const second = player()
+  try {
+    second.sync()
+    expect(second.register).not.toHaveBeenCalled()
+    first.win.emit('closed')
+    powerMonitor.emit(last === 'resume' ? 'unlock-screen' : 'resume')
+    second.state.playing = true
+    second.win.emit('restore')
+    nativeTheme.emit('updated')
+    second.sync()
+    expect(second.register).not.toHaveBeenCalled()
+    powerMonitor.emit(last)
+    powerMonitor.emit(last)
+    second.sync()
+    expect(second.register).toHaveBeenCalledTimes(1)
+    const buttons = second.register.mock.calls[0][0]
+    expect(buttons.map((button) => button.flags)).toEqual([[], [], []])
+    expect(buttons[1].tooltip).toBe('Pause')
+    stale.click()
+    expect(first.dispatch).not.toHaveBeenCalled()
+    buttons[2].click()
+    expect(second.dispatch).toHaveBeenCalledWith('next')
+  } finally {
+    first.win.emit('closed')
+    second.win.emit('closed')
+  }
+  expect(powerMonitor.listenerCount('resume')).toBe(0)
+})
+
+it('rejects the old next button during a failed empty queue update and after recovery', () => {
+  const { win, state, register, sync, dispatch } = player()
+  try {
+    sync()
+    const stale = register.mock.calls[0][0][2]
+    state.queue = []
+    register.mockReturnValueOnce(false)
+    sync()
+    stale.click()
+    expect(dispatch).not.toHaveBeenCalled()
+    powerMonitor.emit('suspend')
+    vi.runAllTimers()
+    expect(register).toHaveBeenCalledTimes(2)
+    state.queue = [{ id: 'B', key: 'B' }]
+    powerMonitor.emit('resume')
+    stale.click()
+    register.mock.calls[2][0][2].click()
+    expect(dispatch.mock.calls).toEqual([['next']])
+  } finally {
+    win.emit('closed')
+  }
 })
 
 it('retries a rejected registration but cancels the stale pause glyph on a fast toggle', () => {

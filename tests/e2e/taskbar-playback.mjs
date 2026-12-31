@@ -69,8 +69,35 @@ async function verifyPalette(app) {
   return palettes
 }
 
-export async function checkTaskbar({ app, w, win, send, settings, manual, focusOnly }) {
+async function verifySystemDpi(app, w, win) {
+  const { default: koffi } = await import('koffi')
+  const user = koffi.load('user32.dll')
+  const find = user.func('intptr_t __stdcall FindWindowW(str16, str16)')
+  const dpi = user.func('uint32 __stdcall GetDpiForWindow(intptr_t)')
+  // 显示器的缩放通知可能早于资源管理器完成重排。每轮重找任务栏，避免沿用唤醒前的句柄。
+  const deadline = Date.now() + 2000
+  for (;;) {
+    const [primary, display] = await app.evaluate(({ screen }, win) => [
+      screen.getPrimaryDisplay().scaleFactor,
+      screen.getDisplayMatching(win.getBounds()).scaleFactor
+    ], win)
+    const actual = await w.evaluate(() => devicePixelRatio)
+    const taskbar = dpi(find('Shell_TrayWnd', null))
+    if (taskbar === Math.round(primary * 96) && actual === display) {
+      console.log('PASS Windows primary scale', primary, 'taskbar DPI', taskbar, 'renderer scale', actual)
+      return
+    }
+    if (Date.now() >= deadline) {
+      assert.equal(taskbar, Math.round(primary * 96), '主任务栏 DPI 应与主显示器一致')
+      assert.equal(actual, display, '窗口设备缩放应与所在显示器一致')
+    }
+    await w.waitForTimeout(50)
+  }
+}
+
+export async function checkTaskbar({ app, w, win, send, settings, manual, focusOnly, systemDpi }) {
   assert.equal(process.platform, 'win32')
+  if (systemDpi) await verifySystemDpi(app, w, win)
   const palettes = await verifyPalette(app)
   // 绕开应用原生绑定独立检查系统外壳偏好。Windows 的 AppsUseLightTheme 可能与其相反。
   const preferences = spawnSync(
@@ -229,8 +256,13 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     await w.waitForTimeout(3000)
   }
   if (manual) {
-    await app.evaluate(({ BrowserWindow, powerMonitor }) => {
+    await app.evaluate(({ BrowserWindow, powerMonitor, screen }) => {
       const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
+      const metrics = (_, display, changed) => {
+        if (changed.includes('scaleFactor')) main.record('scale ' + display.scaleFactor)
+      }
+      screen.on('display-metrics-changed', metrics)
+      main.once('closed', () => screen.off('display-metrics-changed', metrics))
       for (const name of ['lock-screen', 'unlock-screen', 'suspend', 'resume']) {
         powerMonitor.on(name, () => main.record(name))
       }
@@ -330,6 +362,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   ]) {
     const count = await win.evaluate((win) => win.toolbarCalls)
     const before = await playback()
+    const stale = await win.evaluateHandle((win) => win.registered[2].click)
     await events(...sequence.slice(0, -1).flatMap((event) => [event, event]))
     await call(win, 2)
     assert.deepEqual(await playback(), before, 'ignored while suspended or locked')
@@ -337,12 +370,28 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     await events(sequence.at(-1), sequence.at(-1))
     assert.equal(await win.evaluate((win) => win.toolbarCalls), count + 1, 'one registration per wake')
     assert.equal(await verify(win, ['上一首', '暂停', '下一首']), pause)
+    await stale.evaluate((click) => click())
+    await stale.dispose()
+    assert.deepEqual(await playback(), before, 'pre-suspend callback survived recovery')
     await call(win, 2)
     await wait('C', true)
     await call(win, 0)
     await wait('B', true)
   }
   console.log('PASS four simulated power event sequences followed by native registration and transport')
+  // 实测中用户可能在连续切歌之间按暂停。此时两次图标变化是必要更新，随后切歌不再重写。
+  const recovered = await playback()
+  const registrations = await win.evaluate((win) => win.toolbarCalls)
+  await call(win, 1)
+  assert.equal(await verify(win, zh), initial)
+  await call(win, 2)
+  assert.deepEqual(await playback(), { current: 'C', playing: true, session: recovered.session + 1 })
+  assert.equal(await verify(win, ['上一首', '暂停', '下一首']), pause)
+  await call(win, 0)
+  await wait('B', true)
+  assert.equal((await playback()).session, recovered.session + 2)
+  assert.equal(await win.evaluate((win) => win.toolbarCalls), registrations + 2)
+  console.log('PASS interleaved pause and skips after recovery')
   await call(win, 1)
   await wait('B', false)
   assert.equal(await verify(win, zh), initial)

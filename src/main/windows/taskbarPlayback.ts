@@ -1,7 +1,6 @@
 import {
   nativeImage,
   nativeTheme,
-  powerMonitor,
   systemPreferences,
   type BrowserWindow,
   type NativeImage,
@@ -10,6 +9,7 @@ import {
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { State } from '../../shared/model'
+import { desktopPaused, watchDesktopPower } from './windowRecovery'
 
 type Action = 'previous' | 'toggle' | 'next'
 type Glyph = 'previous' | 'play' | 'pause' | 'next'
@@ -78,8 +78,8 @@ export function taskbarPlayback(
   shell ??= windowsShell()
   let theme: ReturnType<typeof taskbarTheme> | undefined
   let shown = win.isVisible() || win.isMinimized()
-  let locked = false
-  let suspended = false
+  // 主窗口和迷你播放器共用桌面状态，锁屏后才创建的实例也要等到桌面可用。
+  let paused = desktopPaused()
   let generation = 0
   let applied = ''
   let pending = ''
@@ -87,7 +87,7 @@ export function taskbarPlayback(
   let refresh: ReturnType<typeof setTimeout> | undefined
 
   function available() {
-    return shown && !locked && !suspended && !win.isDestroyed() && !skipped()
+    return shown && !paused && !desktopPaused() && !win.isDestroyed() && !skipped()
   }
   function invalidate() {
     clearTimeout(refresh)
@@ -114,7 +114,8 @@ export function taskbarPlayback(
     clearTimeout(retry)
     applied = ''
     pending = signature
-    const owner = generation
+    // 更新被外壳拒绝时旧按钮可能仍可点击，申请新一组按钮时即作废旧回调。
+    const owner = ++generation
     function button(action: Action, glyph: Glyph, tooltip: string, enabled: boolean): ThumbarButton {
       const name = glyph + '-' + theme
       let icon = icons.get(name)
@@ -170,27 +171,6 @@ export function taskbarPlayback(
     shown = false
     invalidate()
   }
-  function lock() {
-    if (locked) return
-    locked = true
-    invalidate()
-  }
-  function suspend() {
-    if (suspended) return
-    suspended = true
-    invalidate()
-  }
-  function resume() {
-    if (!suspended) return
-    suspended = false
-    reattach()
-  }
-  function unlock() {
-    // 一次会话切换可能通知多个 HWND。
-    if (!locked) return
-    locked = false
-    reattach()
-  }
   // 将处理延后到原生窗口过程外。资源管理器通知新建任务栏条目时，Electron 也会恢复缓存按钮。
   function created() {
     clearTimeout(refresh)
@@ -207,19 +187,24 @@ export function taskbarPlayback(
   win.on('show', show)
   win.on('restore', show)
   win.on('hide', hide)
-  powerMonitor.on('lock-screen', lock)
-  powerMonitor.on('unlock-screen', unlock)
-  powerMonitor.on('suspend', suspend)
-  powerMonitor.on('resume', resume)
+  const stopPower = watchDesktopPower({
+    pause() {
+      paused = true
+      invalidate()
+    },
+    resume() {
+      // 同一次恢复可能收到多个窗口的通知。只在锁屏和睡眠都解除后补一次注册。
+      if (!paused) return
+      paused = false
+      sync()
+    }
+  })
   nativeTheme.on('updated', updateColors)
   if (shell.created) win.hookWindowMessage(shell.created, created)
   win.hookWindowMessage(0x001a, settingChanged) // 系统设置变更消息（WM_SETTINGCHANGE）。
   win.once('closed', () => {
     hide()
-    powerMonitor.off('lock-screen', lock)
-    powerMonitor.off('unlock-screen', unlock)
-    powerMonitor.off('suspend', suspend)
-    powerMonitor.off('resume', resume)
+    stopPower()
     nativeTheme.off('updated', updateColors)
   })
   return sync
