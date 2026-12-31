@@ -229,6 +229,7 @@ export function createFoliumHost(
   }
   return {
     configure, accept, beginFrame, mount,
+    isPreview: (mode: string) => state?.mode === mode && state.preview && !still(),
     audio: (current: () => boolean) => foliumAudio(() => current() ? consume() : undefined),
     report() {
       const live = read()
