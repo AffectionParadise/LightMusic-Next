@@ -197,10 +197,30 @@ try {
   await el('tlIn').click()
   await el('tlOut').click()
   await el('tlFit').click()
+  // 播放图标先于音频时钟更新。核对实际走时、时间文字和进度条，暂停后再观察几帧。
+  const position = () => frame.evaluate(() => ({
+    seconds: window.J.ui.t, duration: window.J.ui.plan.duration,
+    text: document.getElementById('timeNow').textContent,
+    progress: document.getElementById('scrub').valueAsNumber,
+    filled: parseFloat(document.getElementById('scrub').style.getPropertyValue('--filled'))
+  }))
+  const before = await position()
   await el('btnPlay').click()
   await frame.waitForFunction(() => window.J.ui.playing)
+  await frame.waitForFunction(start => window.J.ui.t >= start + 0.2, before.seconds)
+  const moving = await position()
+  assert.notEqual(moving.text, before.text)
+  assert.ok(moving.progress > before.progress && moving.filled > before.filled)
+  assert.equal(moving.progress, Math.round(moving.seconds / moving.duration * 10000))
+  assert.ok(Math.abs(moving.filled - moving.progress / 100) < .001)
   await el('btnPlay').click()
   await frame.waitForFunction(() => !window.J.ui.playing)
+  const paused = await position()
+  await frame.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+  })
+  assert.deepEqual(await position(), paused)
+  console.log('预览时钟与进度条同步，暂停后保持位置', before.text, moving.text, paused.text)
   console.log('简易、详细、特效、手法、撤销、时间轴和播放暂停通过')
   const wave = await pick('song.wav')
   await el('pvWav').click()
