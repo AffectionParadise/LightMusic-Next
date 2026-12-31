@@ -144,12 +144,14 @@ export class DesktopSettings {
         if (this.customFrame === customFrame) this.customFrame = undefined
       })
     }
-    this.syncCorners = mainCorners(
+    const corners = mainCorners(
       w,
       transparent,
       () => this.isFullscreen(w) || this.isMaximized(w),
-      () => this.source.state().prefs.mainCornerCompatibility
+      () => this.source.state().prefs.mainCornerCompatibility,
+      () => this.source.state().materialActive
     )
+    this.syncCorners = corners?.sync
     w.on('move', this.schedule)
     w.on('resize', this.schedule)
     // 恢复到相同边界未必触发尺寸变化事件。
@@ -164,6 +166,7 @@ export class DesktopSettings {
       this.appliedZoom = Math.round(w.webContents.getZoomFactor() * 100)
       this.sync()
     })
+    return corners?.refresh
   }
   private schedule = () => {
     clearTimeout(this.timer)

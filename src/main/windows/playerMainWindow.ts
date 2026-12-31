@@ -26,7 +26,10 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
   const s = lib.s
   let playerPageVisible = false
   function material() {
-    if (activeWindow()) applyPlayerSurface(w, s, playerPageVisible, transparent)
+    if (!activeWindow()) return
+    applyPlayerSurface(w, s, playerPageVisible, transparent)
+    // Electron 切换系统材质时会重设 DWM 边距，需在材质生效后重新同步。
+    refreshFrame?.()
   }
   if (process.platform === 'win32') {
     const page = w.webContents
@@ -54,7 +57,7 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     material()
     broadcast('state', s)
   })
-  desktopSettings.attach(w, transparent)
+  const refreshFrame = desktopSettings.attach(w, transparent)
   if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
   // 禁用后台节流时音频持续运行，仅凭 document.hidden 无法判断频谱何时停绘。
   const visibility = () => {

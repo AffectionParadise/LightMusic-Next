@@ -16,6 +16,8 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
     const dwm = ffi.load('dwmapi.dll')
     const get = dwm.func('int32 __stdcall DwmGetWindowAttribute(uintptr_t, uint32, void *, uint32)')
     const set = dwm.func('int32 __stdcall DwmSetWindowAttribute(uintptr_t, uint32, void *, uint32)')
+    const extend = dwm.func('int32 __stdcall DwmExtendFrameIntoClientArea(uintptr_t, void *)')
+    const margins = Buffer.alloc(16)
     const user = ffi.load('user32.dll')
     const metrics = user.func('int __stdcall GetSystemMetrics(int)')
     const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
@@ -35,7 +37,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
         !metrics(0x1000) && // 远程会话标志（SM_REMOTESESSION）。
         get(hwnd, 33, value, 4) === 0 && // 窗口圆角偏好（DWMWA_WINDOW_CORNER_PREFERENCE）。
         [2, 3].includes(value.readInt32LE()), // 普通圆角和小圆角（DWMWCP_ROUND、DWMWCP_ROUNDSMALL）。
-      refresh(full: boolean) {
+      refresh(full: boolean, materialActive: boolean) {
         // 仅客户区窗口可能缺少 WS_THICKFRAME，此时 Windows 允许拖出屏幕却不给出贴靠预览。
         if ((!modern || (transparent && win.isResizable())) && !full) {
           const bits = style(hwnd, -16)
@@ -56,6 +58,12 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
         // 第二条 DWM 轮廓可能在应用区域周围留下浅色细线。
         value.writeUInt32LE(hide ? 0xfffffffe : 0xffffffff) // 无线条或使用默认值（NONE、DEFAULT）。
         if (set(hwnd, 34, value, 4) === 0) hidden = hide
+        // 无材质时，DWM 会把标题栏底色混入两个上圆角的首行。仅让它合成顶部一个物理像素，
+        // 保留云母和亚克力使用的整窗边距，高对比度下交还系统边框。
+        if (!transparent && !materialActive) {
+          margins.writeInt32LE(hide && !full ? 1 : 0, 8) // MARGINS 的第三个字段是 cyTopHeight。
+          extend(hwnd, margins)
+        }
       }
     }
   } catch {
@@ -67,7 +75,8 @@ export function mainCorners(
   win: BrowserWindow,
   transparent: boolean,
   fillsScreen: () => boolean,
-  compatibility: () => boolean
+  compatibility: () => boolean,
+  materialActive: () => boolean
 ) {
   if (process.platform !== 'win32') return
   const metrics = frameMetrics(win, transparent)
@@ -140,7 +149,7 @@ export function mainCorners(
   win.on('enter-full-screen', queue)
   const refresh = () => {
     if (win.isDestroyed()) return
-    metrics?.refresh(fillsScreen())
+    metrics?.refresh(fillsScreen(), materialActive())
     queue()
   }
   win.on('show', refresh)
@@ -152,5 +161,5 @@ export function mainCorners(
   win.once('closed', () => nativeTheme.removeListener('updated', refresh))
   win.once('closed', () => clearImmediate(pending))
   sync()
-  return sync
+  return { sync, refresh }
 }
