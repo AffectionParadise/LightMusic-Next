@@ -81,7 +81,15 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
 }
 let conversion: AbortController | undefined
 let raw: Line[] = []
-let renderedScript: string | undefined
+let rendered: {
+  source: Line[]
+  lines: Line[]
+  script: string
+  complete?: Line[]
+  mode: string
+  corrections?: string
+  dictionary: State['readingDictionary']
+} | undefined
 let sourceText = ''
 let graphic: Buffer | undefined
 let graphicRevision = 0
@@ -97,7 +105,6 @@ export function placeCurrentLyric(s: State, refresh: () => void, revision: numbe
   if (!updated) return false
   raw = updated
   s.lyricRevision = revision + 1
-  renderedScript = undefined
   displayLyrics(s, refresh)
   return true
 }
@@ -110,7 +117,6 @@ export function displayLyrics(
     s.lyricRevision = (s.lyricRevision ?? 0) + 1
     // 校正期间保留审阅选择，更换来源时清除。
     s.lyricDocument = s.lyricRevision
-    renderedScript = undefined
     s.loadingLyrics = false
     s.lyricFormat = source.format
     graphic = source.graphic
@@ -125,11 +131,11 @@ export function displayLyrics(
   const allowHan = (generate || furigana) && allowHanReadings(raw, mode === 'provided' ? 'auto' : mode)
   const overrides =
     generate && s.songReadings?.corrections ? parseReadings(s.songReadings.corrections) : undefined
-  function prepare(l: Line): Line {
+  function prepare(l: Line, withKana: boolean): Line {
     return {
       ...l,
-      ...(l.backing && { backing: l.backing.map(prepare) }),
-      furigana: furigana ? sourceFurigana(l, allowHan, true) : undefined,
+      ...(l.backing && { backing: l.backing.map(child => prepare(child, withKana)) }),
+      furigana: withKana ? sourceFurigana(l, allowHan, true) : undefined,
       romanWords: romaji ? l.romanWords : undefined,
       providedRoman: !romaji ? l.roman : undefined,
       providedRomanWords: !romaji ? l.romanWords : undefined,
@@ -140,32 +146,61 @@ export function displayLyrics(
         : undefined
     }
   }
-  const prepared = raw.map(prepare)
+  const prepared = raw.map(line => prepare(line, furigana))
   const needsJapanese = prepared.some(
     (l) => (generate && needsReading(l, allowHan)) || (furigana && needsFurigana(l, allowHan))
   )
   const target = traditionalLyric ? 'tw' : script
-  s.preparingReadings = needsJapanese
-  if (!raw.length || (target === 'original' && !needsJapanese)) {
-    s.lines = prepared
-    renderedScript = target
-    return
+  // 换文档和校时均会替换原始数组。只合并同一份原稿、同一字形且仍在显示的行，不能按时间或文本猜测对应关系。
+  const previous = rendered?.source === raw && rendered.script === target && rendered.lines === s.lines
+    ? rendered : undefined
+  const corrections = s.songReadings?.corrections
+  const dictionary = s.readingDictionary
+  const cached = previous && previous.mode === mode && previous.corrections === corrections &&
+    previous.dictionary === dictionary ? previous.complete : undefined
+  s.preparingReadings = needsJapanese && !cached
+  function annotate(lines: Line[], shown: Line[], keepGenerated: boolean): Line[] {
+    return lines.map((line, i) => {
+      const prior = shown[i]
+      return {
+        ...line,
+        text: prior.text,
+        words: prior.words,
+        roman: line.roman ?? (generate && keepGenerated ? prior.roman : undefined),
+        furigana: !furigana || line.text.length !== prior.text.length
+          ? undefined : (keepGenerated && prior.furigana) || line.furigana,
+        ...(line.backing && prior.backing && { backing: annotate(line.backing, prior.backing, keepGenerated) })
+      }
+    })
   }
-  // 仅注释变化时不得在等待工作线程返回期间发布未转换文档。新文档和文字系统变化均不能复用旧结果。
-  if (renderedScript !== target) {
-    s.lines = prepared
-    renderedScript = undefined
+  function publish(lines: Line[], complete?: Line[]) {
+    s.lines = lines
+    rendered = { source: raw, lines, script: target, mode, corrections, dictionary, complete }
   }
+  // 现成读音无需等待其他行加载日语词典。工作线程仍接收原稿，以免用繁简转换后的文字查词。
+  if (previous) publish(annotate(prepared, cached ?? previous.lines, !!cached), cached)
+  else if (target === 'original' || !raw.length) publish(prepared)
+  else {
+    s.lines = prepared
+    rendered = undefined
+  }
+  if (rendered && (!needsJapanese || cached)) return
+  // 生成罗马音已需载入整套词典。同一任务算出对应的假名，未开启的注音只留在本份文档内，
+  // 不发给窗口。换源、校时、字形或读音规则变化时均重新计算。
+  const both = needsJapanese && generate
   // 延后供流可能在同一歌词文档转换时启动。修改文档或语言设置会中止本次任务。
   const ctrl = (conversion = new AbortController())
+  const { lyricDocument, lyricRevision, lines: pending } = s
+  const current = () => conversion === ctrl && !ctrl.signal.aborted && pending === s.lines &&
+    lyricDocument === s.lyricDocument && lyricRevision === s.lyricRevision
   const dict = join(app.getAppPath(), 'node_modules/kuromoji/dict')
   void task<Line[]>(
     new URL('./language.js', import.meta.url),
     {
-      lines: prepared,
+      lines: both && !furigana ? raw.map(line => prepare(line, true)) : prepared,
       script,
       romaji: generate,
-      furigana,
+      furigana: furigana || both,
       traditionalLyric,
       dict,
       allowHan,
@@ -174,19 +209,17 @@ export function displayLyrics(
     ctrl.signal
   )
     .then((lines) => {
-      if (!ctrl.signal.aborted) {
-        renderedScript = target
-        s.lines = lines
+      if (current()) {
+        if (both) publish(annotate(prepared, lines, true), lines)
+        else publish(lines)
         s.preparingReadings = false
         refresh()
       }
     })
     .catch(() => {
-      if (!ctrl.signal.aborted) {
-        s.lines = prepared
-        renderedScript = undefined
+      if (current()) {
         s.preparingReadings = false
-        s.error = '歌词转换失败，已保留原文'
+        s.error = previous ? '歌词注音失败，已保留已有歌词' : '歌词转换失败，已保留原文'
         refresh()
       }
     })

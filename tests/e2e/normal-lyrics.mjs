@@ -184,6 +184,8 @@ async function saved(style) {
   assert.ok(p.translation && p.romaji)
 }
 async function sizes() {
+  const shots = process.env.LIGHTMUSIC_SHOTS
+  if (shots) mkdirSync(shots, { recursive: true })
   for (const [width, height, zoom] of [[1366, 768, 100], [760, 560, 125], [1920, 1080, 150],
     [1366, 768, 175], [760, 560, 200], [2560, 1440, 200]]) {
     await app.evaluate(({ BrowserWindow }, [width, height]) => {
@@ -206,8 +208,8 @@ async function sizes() {
       return b.top >= box.top && b.bottom <= box.bottom && box.height >= 90 &&
         document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.fx-play') === el
     }), 'preview control clipped ' + JSON.stringify(dims))
-    if (process.env.LIGHTMUSIC_SHOTS)
-      writeFileSync(join(process.env.LIGHTMUSIC_SHOTS, width + '-' + zoom + '.png'), Buffer.from(await app.evaluate(
+    if (shots)
+      writeFileSync(join(shots, width + '-' + zoom + '.png'), Buffer.from(await app.evaluate(
         async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()
           .find(win => win.webContents.getURL().endsWith('#main')).webContents.capturePage()).toPNG().toString('base64')
       ), 'base64'))
