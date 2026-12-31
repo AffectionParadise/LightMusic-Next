@@ -1,31 +1,12 @@
 // 用独立本地音频让首次按需加载失败一次。只观察应用的自动恢复，禁止驱动重复发起同一切换。
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { _electron as electron } from 'playwright'
-import { guideWave } from '../helpers/guide-wave.mjs'
-import { activeStage, bindStage } from '../helpers/folia-session.mjs'
+import { join } from 'node:path'
+import { activeStage, bindStage, launchStage } from '../helpers/folia-session.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-stage-recovery-'))
-const id = 'e'.repeat(64)
-const path = join(profile.path, id + '.wav')
-writeFileSync(path, guideWave(60))
-writeFileSync(join(profile.path, id + '.lrc'), '[00:00.00]舞台恢复\n[00:10.00]继续播放')
-writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
-  version: 1, data: { [id]: { id, path, title: 'Test', artist: 'QA', format: 'WAV', duration: 60, qualityChecked: true } },
-  lists: [{ id: 'local', kind: 'local', title: 'QA', ids: [id] }],
-  current: id, queue: [{ id, key: id }],
-  prefs: { autoCheckUpdates: false, onlineLyrics: false, hotSearch: false, output: 'browser',
-    style: 'partita', visualizerFps: 60, powerSave: false, reduceFeedback: false, autoResume: false, followOS: false, followSystemMotion: false }
-}))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
-delete env.ELECTRON_RUN_AS_NODE
-const args = [resolve('.'), '--mute-audio']
-if (process.platform === 'win32') args.push('--disable-audio-output')
-const software = env.FOLIA_SOFTWARE === '1'
-if (software) args.push('--use-gl=angle', '--use-angle=swiftshader')
-const app = await electron.launch({ args, env })
+const { app, id, software } = await launchStage(profile.path)
 const proc = app.process()
 const failures = []
 let win

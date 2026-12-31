@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { scaleTarget } from './scaleTarget'
-import { watchStageBlend } from './stageBackground'
+import { stageBlendFrame, watchStageBlend } from './stageBackground'
 
 // 轻音内置 Folia 舞台的提交、就绪与渲染失败回报（AGPL-3.0，见 resources/folia/LICENSE）。
 // 只公开已提交的渲染器，等待 Suspense 加载的模式尚未生效。
@@ -52,16 +52,20 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
       const waitingForCanvas = rendered === 'machi' && !plain?.textContent?.trim() && !Array.from(root?.querySelectorAll('canvas') ?? [])
         .some(canvas => !canvas.closest('[inert]') && canvas.clientWidth && canvas.clientHeight &&
           canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-      if (waitingForCanvas || preparing || !root?.childElementCount) {
+      // 首帧可能只挂载外层容器。不能把内层尚未挂载误报成已切换到普通混合。
+      const waitingForBlend = followBlend && !stageBlendFrame(rendered, root)
+      if (waitingForCanvas || preparing || waitingForBlend || !root?.childElementCount) {
         if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
-        else port.postMessage({ stageStatus: 'error', reason: waitingForCanvas ? 'machi-draw' : preparing ? 'first-draw' : 'empty-stage', mode })
+        else port.postMessage({ stageStatus: 'error', reason: waitingForCanvas ? 'machi-draw' : preparing || waitingForBlend ? 'first-draw' : 'empty-stage', mode })
         return
       }
-      onDraw(selection)
-      port.postMessage({ stageStatus: 'ready', mode, rendered })
-      if (followBlend) stopBlend = watchStageBlend(rendered, blend => {
-        port.postMessage({ stageStatus: 'blend', mode, blend })
+      // 首帧与背景合成方式一起交付，后续透明参数变化才单独通知宿主。
+      const watcher = followBlend && watchStageBlend(rendered, blend => {
+        if (!cancelled) port.postMessage({ stageStatus: 'blend', mode, blend })
       })
+      stopBlend = watcher?.stop
+      onDraw(selection)
+      port.postMessage({ stageStatus: 'ready', mode, rendered, blend: watcher?.initial })
     }
     frame = requestAnimationFrame(check)
     return () => {

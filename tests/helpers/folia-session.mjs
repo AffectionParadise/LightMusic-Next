@@ -1,4 +1,31 @@
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { guideWave } from './guide-wave.mjs'
+
+// 只使用隔离资料和本地音频。Windows 不占用系统音频设备，播放时钟仍由应用推进。
+export async function launchStage(directory) {
+  const id = 'e'.repeat(64)
+  const path = join(directory, id + '.wav')
+  writeFileSync(path, guideWave(60))
+  writeFileSync(join(directory, id + '.lrc'), '[00:00.00]舞台恢复\n[00:10.00]继续播放')
+  writeFileSync(join(directory, 'library.json'), JSON.stringify({
+    version: 1, data: { [id]: { id, path, title: 'Test', artist: 'QA', format: 'WAV', duration: 60, qualityChecked: true } },
+    lists: [{ id: 'local', kind: 'local', title: 'QA', ids: [id] }],
+    current: id, queue: [{ id, key: id }],
+    prefs: { autoCheckUpdates: false, onlineLyrics: false, hotSearch: false, output: 'browser',
+      style: 'partita', visualizerFps: 60, powerSave: false, reduceFeedback: false, autoResume: false, followOS: false, followSystemMotion: false }
+  }))
+  const env = { ...process.env, LIGHTMUSIC_PROFILE: directory, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
+  delete env.ELECTRON_RUN_AS_NODE
+  const args = [resolve('.'), '--mute-audio']
+  if (process.platform === 'win32') args.push('--disable-audio-output')
+  const software = env.FOLIA_SOFTWARE === '1'
+  if (software) args.push('--use-gl=angle', '--use-angle=swiftshader')
+  const app = await electron.launch({ args, env })
+  return { app, id, software }
+}
 
 // 等待播放器确认目标动效。只依赖旧 iframe 的 mode，会在播放器已经自愈时继续等一个已销毁的文档。
 export async function activeStage(page, mode) {

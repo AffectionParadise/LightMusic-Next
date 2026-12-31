@@ -55,6 +55,10 @@ type Props = {
   send?: (command: Command) => void
 }
 
+function stageBlend(value: unknown) {
+  return value === 'screen' || value === 'multiply' ? value : undefined
+}
+
 // 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
 function loadTimeout(mode: string, software?: boolean) {
   return mode === 'machi' ? 20000 : software ? 15000 : 10000
@@ -66,7 +70,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   const exporting = useSampling(port,!studio && !wallpaper)
   const [frameRevision, setFrameRevision] = useState(0)
   const [stageState, setStageState] = useState<
-    'loading' | 'recovering' | 'error' | { mode: string; blend?: 'screen' | 'multiply' }
+    'loading' | 'recovering' | 'error' | { mode?: string; blend?: 'screen' | 'multiply' }
   >('loading')
   const stageFrame = useRef<HTMLIFrameElement>(null)
   const activePort = useRef<MessagePort | undefined>(undefined)
@@ -398,8 +402,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     if (mode === 'preview') return stage.followPreview(now, publish)
   }, [port, clock, s.session, time, placeholder, p.offset, p.style, p.speed, paused, still, studio, wallpaper, exporting, previewDuration])
   // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
-  const ready = typeof stageState === 'object' && stageState.mode === p.style ? stageState : undefined
-  const blend = display.background === 'host' && !exporting ? ready?.blend : undefined
+  const visible = typeof stageState === 'object' ? stageState : undefined
+  const ready = visible?.mode === p.style ? visible : undefined
+  // 延迟加载时旧画面仍在显示。滤色跟随可见画面，不能由尚未绘制的请求清空。
+  const blend = display.background === 'host' && !exporting ? visible?.blend : undefined
   return (
     <iframe
       ref={stageFrame}
@@ -427,7 +433,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             if (requestedMode.current === data.mode && stageReady.current) return
             requestedMode.current = data.mode
             stageReady.current = false
-            setStageState('loading')
+            setStageState(previous => typeof previous === 'object' && previous.blend
+              ? { blend: previous.blend } : 'loading')
             window.clearTimeout(watchdog.current)
             // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
             watchdog.current = window.setTimeout(() => {
@@ -440,11 +447,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             requestedMode.current = data.mode
             recoveryAttempts.current = 0
             window.clearTimeout(watchdog.current)
-            setStageState({ mode: data.mode })
+            setStageState({ mode: data.mode, blend: stageBlend(data.blend) })
           } else if (data?.stageStatus === 'blend' && requestedMode.current === data.mode) {
-            const blend = data.blend === 'screen' || data.blend === 'multiply' ? data.blend : undefined
             setStageState(previous => typeof previous === 'object' && previous.mode === data.mode
-              ? { mode: previous.mode, blend } : previous)
+              ? { mode: previous.mode, blend: stageBlend(data.blend) } : previous)
           } else if (data?.stageStatus === 'error') {
             retryStage(port1, data.reason || 'unknown')
           }
