@@ -201,7 +201,11 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
     launch.storage.onmessage = event => draft.port1.postMessage(event.data)
     frame.contentWindow.postMessage({
       pv: true, day, en, reduce, corners: s.prefs.corners, song: source, project: launch.project, prefs: launch.prefs,
-      colors: { accent: color('accent'), text: color('fg'), background: color('base'), onAccent: color('on-accent') }
+      cardMaterial: s.prefs.cardMaterial, cardTint: s.prefs.cardTint,
+      colors: {
+        accent: color('accent'), text: color('fg'), background: color('base'), onAccent: color('on-accent'),
+        tone: color('dialog-tone')
+      }
     }, '*', [port2, draft.port2])
   }
 
@@ -233,7 +237,9 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
         <ArrowUpFromLine size={16} aria-hidden />{t('快速导出 MP4', 'Quick MP4')}
       </button>}
     </div>
+    {/* 内外配色方案保持一致，Chromium 才能透出宿主的弹窗背景。 */}
     <iframe aria-label={t('文字 PV 工作区', 'Text PV workspace')} sandbox="allow-scripts"
+      style={{ colorScheme: day ? 'light' : 'dark' }}
       src="light://folia/pv.html" onLoad={e => connect(e.currentTarget)} />
   </dialog>
   {question && <DecisionDialog spec={question.spec} en={en} finish={answer => {

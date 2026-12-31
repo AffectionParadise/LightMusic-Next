@@ -4,7 +4,7 @@
 #app .bar {
   gap: 14px;
   padding: 9px clamp(14px, 1.7vw, 24px);
-  background: var(--panel);
+  background: var(--material-surface);
   border-bottom: 1px solid var(--line);
 }
 #app .proj { flex: 1 1 230px; gap: 8px; }
@@ -58,10 +58,14 @@
   padding: var(--gap); background: transparent; overflow-wrap: anywhere;
   scrollbar-gutter: stable; scroll-padding: var(--gap);
 }
-#app :is(.sec, .easy-hero, .easy-sec, .tabpane:not([data-pane=style]), .pv-group) {
+#app :is(.sec, .easy-hero, .easy-sec, .tabpane:not([data-pane=style]), .pv-group, .pv-preferences) {
   border: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--material-surface);
+  box-shadow: var(--card-depth);
+  backdrop-filter: var(--card-filter);
   border-radius: var(--card-radius);
+}
+#app :is(.sec, .easy-hero, .easy-sec, .tabpane:not([data-pane=style]), .pv-group) {
   padding: 13px;
   min-width: 0;
 }
@@ -142,7 +146,7 @@
 
 #app .col-stage { padding: var(--gap); gap: 8px; }
 #viewport {
-  display: grid; place-items: center; border-radius: var(--panel-radius); background: var(--panel);
+  display: grid; place-items: center; border-radius: var(--panel-radius); background: var(--pv-well);
   border: 1px solid var(--line); overflow: hidden;
 }
 #app .viewport canvas { max-height: none; }
@@ -179,7 +183,7 @@
 #app .cutinfo { gap: 5px; }
 #app .cutinfo .chip {
   font: 500 12px/1.4 var(--ui); padding: 4px 7px; border: 1px solid var(--line);
-  background: var(--panel); color: var(--fg); border-radius: var(--compact-radius);
+  background: var(--pv-well); color: var(--fg); border-radius: var(--compact-radius);
 }
 #app .cutinfo .chip b { color: var(--muted); }
 #app .cutinfo .chip:is(.is-forced, [aria-pressed=true]), #app .cutinfo .chip.mono {
@@ -194,14 +198,18 @@
 #app .cut-pick-h strong { font-size: 13px; }
 
 #app .col-right { padding-top: 0; scroll-padding-top: calc(36px + var(--gap) * 2); }
-#app .pv-tabs { position: sticky; top: 0; z-index: 3; padding-block: var(--gap); background: var(--base); }
+#app .pv-tabs { position: sticky; top: 0; z-index: 3; padding-block: var(--gap); }
+#app .pv-tabs, #app.is-mobile .bar, #app.is-mobile .col-stage {
+  background: var(--pv-sticky);
+  backdrop-filter: var(--pv-sticky-filter);
+}
 #app .tabs { position: relative; width: 100%; }
 #app .tabs button { padding-inline: 2px; }
 #app.is-easy .pv-tabs { display: none; }
 #app .tabpane { padding: 0; }
 #app .style-grid { grid-template-columns: repeat(auto-fill, minmax(min(78px, 100%), 1fr)); gap: 8px; }
 #app .stile {
-  padding: 0; min-width: 0; align-items: stretch; gap: 0; background: var(--panel);
+  padding: 0; min-width: 0; align-items: stretch; gap: 0; background: var(--pv-well);
   border: 1px solid var(--line); border-radius: var(--field-radius);
 }
 #app .stile canvas { width: 100%; height: auto; min-height: 0; }
@@ -294,7 +302,8 @@
   html.fixed-ok { scroll-padding-top: 43px; }
   #app:not(.is-mobile) .pv-jump {
     position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
-    padding: 5px 10px; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 5px 10px; background: var(--pv-sticky); backdrop-filter: var(--pv-sticky-filter);
+    border-bottom: 1px solid var(--line);
   }
   #app:not(.is-mobile) .pv-tabs { top: 42px; }
   html.fixed-ok :is(.tabpane, .tabpane *) { scroll-margin-top: 55px; }
@@ -347,6 +356,6 @@
 }
 @media (height < 541px) {
   html:not(.fixed-ok) { scroll-padding-top: var(--mbar, 50px); }
-  #app.is-mobile .col-stage { position: relative; top: auto; }
+  #app.is-mobile .col-stage { position: relative; top: auto; background: transparent; backdrop-filter: none; }
   #app.is-mobile .bar { position: sticky; top: 0; }
 }

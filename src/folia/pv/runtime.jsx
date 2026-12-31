@@ -44,6 +44,9 @@ function start(config, port, storage) {
     if (value && CSS.supports('color', value)) html.style.setProperty('--pv-' + key, value)
   }
   html.classList.toggle('pv-day', day)
+  html.dataset.cardMaterial = config.cardMaterial ?? 'classic'
+  html.dataset.cardTint = config.cardTint ?? 1
+  html.toggleAttribute('data-card-light', day)
   if (['small', 'large'].includes(config.corners)) html.classList.add('corners-' + config.corners)
   html.classList.toggle('pv-still', config.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches)
   const request = requests(port)

@@ -46,7 +46,7 @@
   gap: 4px 3px;
   padding: 4px 4px 7px;
   border-radius: var(--field-radius);
-  background-color: var(--panel);
+  background-color: var(--pv-well);
   transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), scale .14s var(--ease-out);
 }
 #app :is(.stile, .tcard) canvas {

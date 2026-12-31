@@ -3,6 +3,7 @@
 @import '../../renderer/src/ui/buttonMotion.css';
 @import '../../renderer/src/ui/overlayRows.css';
 @import '../../renderer/src/ui/segments.css';
+@import '../../renderer/src/ui/cardMaterial.css';
 @import './layout.css';
 
 :root {
@@ -13,13 +14,13 @@
   --ink: var(--base);
   --text: var(--fg);
   --panel: color-mix(in srgb, var(--base) 96%, var(--fg));
-  --raised: color-mix(in srgb, var(--base) 92%, var(--fg));
-  --raised2: color-mix(in srgb, var(--base) 86%, var(--fg));
-  --line: color-mix(in srgb, var(--fg) 13%, transparent);
+  --raised: var(--hover);
+  --raised2: color-mix(in srgb, var(--fg) 14%, transparent);
+  --line: color-mix(in srgb, var(--fg) 18%, transparent);
   --line2: color-mix(in srgb, var(--fg) 20%, transparent);
-  --muted: color-mix(in srgb, var(--fg) 74%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 82%, transparent);
   --faint: color-mix(in srgb, var(--fg) 64%, transparent);
-  --selected: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  --selected: color-mix(in srgb, var(--accent) 17%, transparent);
   --highlight: color-mix(in srgb, var(--accent) 78%, var(--fg));
   --pv-range: color-mix(in srgb, var(--accent) 10%, transparent);
   --pv-loop: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -28,6 +29,9 @@
   --ui: 'Segoe UI', 'Microsoft YaHei', sans-serif;
   --r: var(--field-radius);
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
+  --pv-well: color-mix(in srgb, var(--base) 36%, transparent);
+  --pv-sticky: color-mix(in srgb, var(--pv-tone, var(--panel)) 48%, transparent);
+  --pv-sticky-filter: blur(20px);
   --control-background: var(--panel);
   --disclosure-time: 210ms;
   --disclosure-fade: 140ms;
@@ -38,11 +42,14 @@
 :root.pv-day {
   color-scheme: light;
   --panel: color-mix(in srgb, var(--base) 36%, white);
-  --raised: color-mix(in srgb, var(--panel) 95%, var(--fg));
 }
 * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .pv-still *, .pv-still *::before, .pv-still *::after { transition: none !important; animation: none !important; }
-body { font-family: var(--ui); }
+/* 封面场景只由宿主弹窗绘制。工作区透出同一帧，预览与导出画布仍由工程配色。 */
+body { background: transparent; font-family: var(--ui); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root { --pv-sticky: var(--panel); --pv-sticky-filter: none; --pv-well: var(--panel); }
+}
 body :where(input, select, textarea, button, label.file) { font-family: var(--ui); accent-color: var(--accent); }
 body :is(.file, summary, label:has(input[type=checkbox]:enabled)) { cursor: pointer; }
 main :is(input[type=text], input[type=number], textarea):where(:not(.exact-editor input, #techFilter)) {

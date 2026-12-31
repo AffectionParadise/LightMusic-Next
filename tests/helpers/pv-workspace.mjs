@@ -60,6 +60,25 @@ export async function measurements(frame) {
 
 export async function checkWorkspace({ frame, w, app, day, en, shot, reduce }) {
   const el = id => frame.locator('#' + id)
+  // 内嵌页若铺实色或与宿主配色方案不同，标题栏下面会遮住整张弹窗背景。
+  const host = await w.locator('.pv-editor iframe').evaluate(node => {
+    const { cardMaterial, cardTint } = node.closest('main').dataset
+    const css = getComputedStyle(node)
+    return [cardMaterial, cardTint, css.colorScheme, css.getPropertyValue('--card-filter').trim() !== 'none']
+  })
+  const surface = await frame.evaluate(() => {
+    const root = document.documentElement
+    const css = getComputedStyle(root)
+    const card = getComputedStyle(document.querySelector('.sec'))
+    return {
+      theme: [root.dataset.cardMaterial, root.dataset.cardTint, css.colorScheme, card.backdropFilter !== 'none'],
+      layers: [root, document.body, document.querySelector('#app')].map(node => getComputedStyle(node).backgroundColor),
+      shadow: card.boxShadow
+    }
+  })
+  assert.deepEqual(surface.theme, host)
+  assert.deepEqual(surface.layers, Array(3).fill('rgba(0, 0, 0, 0)'))
+  assert.notEqual(surface.shadow, 'none')
   // 用编辑器实际的字体度量模拟密集全曲视图。首尾、间奏、悬停、拖动都要能读到目标行。
   await frame.evaluate(() => {
     const ctx = document.createElement('canvas').getContext('2d')
