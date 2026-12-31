@@ -1,6 +1,6 @@
 // 局部适配 antialias-ssaa-msaa（ACUNGER，MIT），
 // 仅在隔离歌词文档和不透明来源的子场景执行。函数须独立运行以便注入 srcdoc，不调用 Electron 接口。
-export function installSampling(ssaa, msaa, scale, smooth) {
+export function installSampling(ssaa, msaa, scale, smooth, software = false) {
   const root = document.documentElement
   const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
   const canvas = HTMLCanvasElement.prototype
@@ -27,7 +27,13 @@ export function installSampling(ssaa, msaa, scale, smooth) {
   }
   if (smooth && originalDraw) two.drawImage = drawImage
   if (ssaa || msaa) resize()
-  if (ssaa && ratio?.configurable) {
+  // 高密度显示器下，软件后端按逻辑像素绘制场景。宿主和字幕仍按系统分辨率排版。
+  if (software && ratio?.configurable) {
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true, enumerable: ratio.enumerable,
+      get: () => Math.min(1, nativeRatio())
+    })
+  } else if (ssaa && ratio?.configurable) {
     Object.defineProperty(window, 'devicePixelRatio', {
       configurable: true, enumerable: ratio.enumerable,
       get: () => promote ? Math.max(floor, nativeRatio()) : nativeRatio()
@@ -45,7 +51,7 @@ export function installSampling(ssaa, msaa, scale, smooth) {
   if (ssaa || msaa) root.dataset.msaa = msaa ? 'requested' : 'off'
   return () => {
     window.removeEventListener('resize', resize, true)
-    if (ssaa && ratio?.configurable) Object.defineProperty(window, 'devicePixelRatio', ratio)
+    if ((software || ssaa) && ratio?.configurable) Object.defineProperty(window, 'devicePixelRatio', ratio)
     if (two?.drawImage === drawImage) two.drawImage = originalDraw
     if (canvas.getContext === getContext) canvas.getContext = original
     delete root.dataset.ssaa
@@ -67,17 +73,17 @@ export function samplingState() {
     return exporting && current.pauseExport !== false ? { ...current, ssaa: false } : current
   }
 }
-export function stageSampling(options, scale) {
+export function stageSampling(options, scale, software = false) {
   const ssaa = options?.ssaa === true
   const msaa = options?.msaa === true
   const factor = Number.isFinite(scale) && scale > 0 ? scale : 1
   const smooth = options?.smooth !== false
-  const next = JSON.stringify([ssaa, msaa, factor, smooth, options?.revision ?? 0])
+  const next = JSON.stringify([ssaa, msaa, factor, smooth, options?.revision ?? 0, software])
   if (key !== next) {
     release?.()
     key = next
-    release = installSampling(ssaa, msaa, factor, smooth)
-    embedded = '(' + installSampling.toString() + ')(' + [ssaa, msaa, 1, smooth].join(',') + ');'
+    release = installSampling(ssaa, msaa, factor, smooth, software)
+    embedded = '(' + installSampling.toString() + ')(' + [ssaa, msaa, 1, smooth, software].join(',') + ');'
   }
   return key
 }

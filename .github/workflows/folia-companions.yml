@@ -6,7 +6,9 @@ permissions:
   contents: read
 jobs:
   playback:
-    name: Folia lyrics on ${{ matrix.desktop }}
+    name: Folia lyrics on ${{ matrix.desktop }} ${{ matrix.batch }}
+    env:
+      FOLIA_INTEL_BATCH: ${{ matrix.batch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
@@ -14,7 +16,10 @@ jobs:
       matrix:
         include:
           - { os: macos-26, desktop: mac }
-          - { os: macos-26-intel, desktop: mac-intel }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '1' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '2' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '3' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '4' }
           - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-22.04, desktop: wayland }
     defaults:
@@ -113,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && steps.player.outcome != 'skipped'
         with:
-          name: folia-companions-${{ matrix.desktop }}
+          name: folia-companions-${{ matrix.desktop }}${{ matrix.batch }}
           path: .scratch/runs/folia-companions.json
           include-hidden-files: true
           if-no-files-found: error

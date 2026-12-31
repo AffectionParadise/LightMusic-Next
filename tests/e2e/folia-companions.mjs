@@ -428,8 +428,17 @@ try {
   if (intelOnly || env.FOLIA_REQUIRE_WEBGL2 === '1') assert.ok(report.backend.pixels, '必须能实际绘制 WebGL2')
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
   if (report.backend.pixels) await w.context().addInitScript(monitor)
-  const targets = intelOnly ? webglModes
+  // 托管 Intel Mac 的软件绘制较慢，分段时固定清单次序。每段均运行全部歌词样本。
+  const batch = env.FOLIA_INTEL_BATCH
+  let targets = intelOnly ? webglModes
     : env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
+  if (batch) {
+    assert.equal(desktop, 'mac-intel')
+    assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
+    const group = Number(batch)
+    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
+    report.batch = group
+  }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested

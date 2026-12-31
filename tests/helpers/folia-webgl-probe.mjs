@@ -60,6 +60,7 @@ if (import.meta.main) {
         pixels: g.pixels,
         hardware: g.hardware,
         status: g.webgl,
+        compositing: g.compositing,
         renderer: g.renderer ?? g.gl,
         reason: g.reason?.split('ErrorMessage = ').at(-1)?.slice(0, 65)
       })
@@ -72,7 +73,11 @@ if (import.meta.main) {
     if (summary.at(-1).hardware && !process.env.FOLIA_PROBE_ALL) break
   }
   if (summary.every((row) => row.error)) throw Error('所有图形检查进程均未启动')
-  const selected = summary.find((s) => s.hardware) ?? summary.find((s) => s.pixels)
+  // 自动回退即使能读回像素，也可能禁用合成。保留硬件优先，软件候选优先使用可合成的后端。
+  const selected = summary.find(s => s.hardware) ??
+    summary.find(s => s.pixels && s.status === 'enabled' && s.compositing === 'enabled') ??
+    summary.find(s => s.pixels && s.status === 'enabled') ??
+    summary.find(s => s.pixels)
   console.error(
     '::notice title=WebGL2 ' +
       (mac ? 'Intel' : 'local') +

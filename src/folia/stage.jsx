@@ -185,12 +185,13 @@ function Stage({ port }) {
         relay = !!relayActivity
         // 仅限当前沙箱的帧率，不影响宿主界面和音频时钟。
         still = !!props.staticMode
-        setSoftwarePlayback(!!softwareStage && !exporting && !props.isPreviewMode && !wallpaper)
+        const software = !!softwareStage && !exporting && !props.isPreviewMode && !wallpaper
+        setSoftwarePlayback(software)
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setEmbeddedRate(frameLimit, still || props.paused, !!props.isPreviewMode)
         setGlowBlurQuantized(!!quantize)
         applied = appliedSampling(sampling, props.mode, exporting)
-        props.samplingKey = stageSampling(applied, renderScale)
+        props.samplingKey = stageSampling(applied, renderScale, software)
         props.quality = { scale: renderScale ?? 1, antialias: applied.msaa ? 'on' : antialias ?? 'auto' }
         const requested = props.mode
         if (requested !== currentMode) {
