@@ -54,7 +54,8 @@ const confirm = async () => {
   await prompt.locator('[data-answer="confirm"]').click()
   await prompt.waitFor({ state: 'detached' })
   await w.locator('.pref-page-reset[aria-disabled="true"][aria-busy="false"]').waitFor()
-  assert.match(await reset.innerText(), /已恢复默认值|恢复本页默认值|Defaults restored|Reset this page/)
+  const active = reset.locator('[role="status"] > [aria-hidden="false"]')
+  assert.match((await active.innerText()).trim(), /^(已恢复默认值|恢复本页默认值|Defaults restored|Reset this page|已恢复|恢复|Done|Reset)$/)
 }
 try {
   await w.locator('main').waitFor()
@@ -110,6 +111,7 @@ try {
   const expected = structuredClone(original.prefs)
   for (const [page, changed] of Object.entries(samples)) {
     await go(page)
+    let layout
     if (page === 'sources') {
       const audioOnly = w.getByRole('checkbox', { name: '下载换源时仅替换音频链接' })
       assert(await audioOnly.isChecked())
@@ -128,6 +130,32 @@ try {
       await button('Reset this page').waitFor()
       await w.screenshot({ path: join(shots, 'narrow.png') })
       assert(await w.locator('.pref-page-heading').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      const win = await app.browserWindow(w)
+      await win.evaluate(b => {
+        b.setContentSize(920, 720)
+        b.webContents.setZoomFactor(2)
+      })
+      await reset.locator('[aria-hidden="false"] .reset-short').waitFor()
+      // 按压会轻微缩放按钮，使用排版坐标检查确认、取消、计数归零和成功反馈收起时的跳变。
+      layout = await reset.evaluateHandle(el => {
+        const page = el.closest('.pref-content').querySelector('.pref-page')
+        const frames = []
+        let id
+        function measure() {
+          frames.push([el.offsetLeft, el.offsetWidth, page.offsetTop, el.scrollWidth - el.clientWidth])
+          id = requestAnimationFrame(measure)
+        }
+        measure()
+        return () => {
+          cancelAnimationFrame(id)
+          return frames
+        }
+      })
+      await reset.press('Enter')
+      await prompt.waitFor()
+      await w.keyboard.press('Escape')
+      await prompt.waitFor({ state: 'detached' })
+      await w.waitForFunction(() => document.activeElement?.matches('.pref-page-reset[aria-busy="false"]'))
     }
     assert(await reset.isEnabled(), page + ' unexpectedly at default')
     await reset.click()
@@ -141,6 +169,24 @@ try {
       await reset.click()
     }
     await confirm()
+    if (layout) {
+      await reset.locator('[role="status"] > :last-child[aria-hidden="false"]').waitFor()
+      await reset.locator('[role="status"] > :first-child[aria-hidden="false"]').waitFor()
+      await reset.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)))
+      const frames = await layout.evaluate(stop => stop())
+      await layout.dispose()
+      assert.ok(frames.length > 2 && frames.every(row => row[3] <= 1))
+      for (const column of [0, 1, 2]) {
+        const values = frames.map(row => row[column])
+        assert.ok(Math.max(...values) - Math.min(...values) <= 1, 'reset layout: ' + column)
+      }
+      console.log('PASS reset layout at 200%', frames.length, frames[0])
+      const win = await app.browserWindow(w)
+      await win.evaluate(b => {
+        b.webContents.setZoomFactor(1)
+        b.setContentSize(690, 490)
+      })
+    }
     if (page === 'search') assert.deepEqual(await history(), searches.slice(0, 30))
     const { prefs } = await snapshot()
     for (const key of Object.keys(changed)) {

@@ -93,13 +93,13 @@
 }
 
 /* 按轨道坐标定位标记。百分比位移以标记自身为基准，过渡中横向选项变为整行时可能跨越多条轨道。 */
-:where(.pref-card .segment-setting, .dev-query) .segments {
+:where(.pref-card .segment-setting, .dev-query, .segment-grid) .segments {
   --segment-columns: var(--count);
   --segment-rows: round(up, var(--count) / var(--segment-columns), 1);
   grid-template-columns: repeat(var(--segment-columns), minmax(0, 1fr));
   grid-auto-rows: 1fr;
 }
-:where(.pref-card .segment-setting, .dev-query) .segments::before {
+:where(.pref-card .segment-setting, .dev-query, .segment-grid) .segments::before {
   --column: mod(var(--index), var(--segment-columns));
   --row: round(down, var(--index) / var(--segment-columns), 1);
   bottom: auto;
@@ -111,7 +111,7 @@
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  main:not(.reduce, .still-feedback, .still-overlays) :where(.pref-card .segment-setting, .dev-query) .segments::before {
+  main:not(.reduce, .still-feedback, .still-overlays) :where(.pref-card .segment-setting, .dev-query, .segment-grid) .segments::before {
     transition: left var(--segment-motion), top var(--segment-motion),
       width var(--segment-motion), height var(--segment-motion);
   }

@@ -1,4 +1,5 @@
 .studio .viper-panel {
+  container: viper-panel / inline-size;
   display: grid;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr);
@@ -13,14 +14,34 @@
   border: 1px solid var(--edge);
   border-radius: var(--panel-radius);
 }
-.viper-bar > .explained-setting {
+/* 说明独占第二行。首行各组使用同一组轨道，展开时不改变按钮所在的列。 */
+.viper-bar:has(> .viper-profiles) {
+  grid-template-columns: minmax(190px, 1fr) auto auto;
+  column-gap: 8px;
+  align-items: start;
+}
+.viper-bar > .explained-setting[data-pref='viperEnabled'] {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-area: 1 / 1 / 2 / -1;
   border: none;
+}
+.viper-bar > .explained-setting .setting-description {
+  grid-column: 1 / -1;
+}
+.viper-bar > .viper-profiles {
+  grid-area: 1 / 2;
+}
+.viper-bar > .viper-actions {
+  grid-area: 1 / 3;
+}
+.viper-bar > :is(.viper-profiles, .viper-actions) {
+  padding-block: 2px;
 }
 .viper-bar .setting-line {
   max-width: 205px;
   font-weight: 600;
 }
-.viper-bar:has(.setting-info[aria-expanded='true']) > .explained-setting,
 .viper-nav {
   grid-column: 1 / -1;
 }
@@ -53,22 +74,26 @@
   border-radius: var(--row-radius);
 }
 .viper-profiles button {
+  position: relative;
   background: var(--well);
   border: 1px solid var(--edge);
   white-space: nowrap;
+  padding-inline: 14px;
 }
 .viper-profiles button svg {
-  flex: none;
+  position: absolute;
+  inset-inline-start: 4px;
+  transition: opacity var(--disclosure-fade), scale var(--disclosure-time) var(--ease-out);
 }
 .viper-profiles button[aria-pressed='false'] svg {
-  display: none;
+  opacity: 0;
+  scale: 0.75;
 }
-.viper-profiles button[aria-pressed='false'] {
-  padding-inline: 16px;
+.viper-profiles button span {
+  transition: translate var(--disclosure-time) var(--ease-out);
 }
-.viper-profiles button[aria-pressed='true'] {
-  gap: 2px;
-  padding-inline: 6px 10px;
+.viper-profiles button[aria-pressed='true'] span {
+  translate: 6px 0;
 }
 :where(html:not([data-list-keys])) .viper-profiles button:enabled:hover {
   color: var(--signal);
@@ -287,16 +312,33 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 5px;
   }
-  .viper-profiles,
-  .viper-bar:has(.setting-info[aria-expanded='true']) > .viper-actions {
-    grid-column: 1 / -1;
-  }
-  .viper-bar:not(:has(.setting-info[aria-expanded='true'])) > .viper-actions {
-    grid-row: 1;
-    grid-column: 2;
-  }
   .viper-panel .segments {
     width: 100%;
+  }
+}
+@container viper-panel (width < 925px) {
+  .viper-bar:has(> .viper-profiles) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .viper-bar > .viper-profiles {
+    grid-area: auto / 1 / auto / -1;
+  }
+  .viper-bar > .viper-actions {
+    grid-column: 2;
+  }
+}
+@container viper-panel (width < 540px) {
+  .viper-panel .viper-nav .segments {
+    --segment-columns: 4;
+  }
+}
+@container viper-panel (width < 455px) {
+  .viper-bar:has(> .viper-profiles) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .viper-bar > .viper-actions {
+    grid-area: auto / 1;
+    justify-content: start;
   }
 }
 @media (max-width: 720px) {

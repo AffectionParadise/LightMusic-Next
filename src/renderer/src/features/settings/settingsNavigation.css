@@ -120,6 +120,7 @@
   flex-direction: column;
 }
 .pref-page-heading {
+  container: pref-heading / inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -139,19 +140,45 @@
   margin: 0;
 }
 .pref-page-heading .pref-page-reset {
+  --reset-gap: 6px;
+  --reset-count-width: calc(2ch + 10px);
   margin-inline-start: auto;
   padding: 0 10px;
   height: 32px;
-  gap: 6px;
+  gap: var(--reset-gap);
   font-size: 12px;
 }
 .pref-page-reset[aria-busy='true'] {
   cursor: progress;
   color: var(--muted);
 }
+/* 三种反馈共用最宽文案的占位，确认框关闭和计数归零时不改变标题行高。 */
+.pref-page-reset .disclosure-label {
+  transition: translate var(--disclosure-time) var(--ease-out);
+}
+.pref-page-reset .disclosure-label > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--reset-gap);
+}
+.pref-page-reset:has(.pref-reset-count:empty) .disclosure-label {
+  translate: calc((var(--reset-count-width) + var(--reset-gap)) / 2) 0;
+}
+.pref-page-reset .reset-short {
+  display: none;
+}
+@container pref-heading (width < 420px) {
+  .pref-page-reset .disclosure-label > span > span:not(.reset-short) {
+    display: none;
+  }
+  .pref-page-reset .reset-short {
+    display: inline;
+  }
+}
 .pref-reset-count {
   padding-inline: 5px;
-  min-width: calc(2ch + 10px);
+  min-width: var(--reset-count-width);
   transition: opacity var(--disclosure-fade) ease-out;
   line-height: 18px;
   border-radius: 10px;
@@ -185,6 +212,7 @@
     outline-offset: -1px;
   }
   .pref-page-reset[aria-disabled='true'] {
+    border: 1px solid GrayText;
     color: GrayText;
   }
 }

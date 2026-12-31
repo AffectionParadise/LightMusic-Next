@@ -91,8 +91,8 @@
     font-size: 16px;
   }
   .pref-page-heading .pref-page-reset {
+    --reset-gap: 4px;
     padding-inline: 6px;
-    gap: 4px;
   }
   .pref-card {
     padding-inline: 6px;
@@ -223,10 +223,6 @@
     min-height: 28px;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .settings .pref-page-reset[data-idle] span[role='status'],
-  .settings .pref-page-reset .pref-reset-count:empty {
-    display: none;
   }
   .settings .dialog > .end {
     gap: 6px;

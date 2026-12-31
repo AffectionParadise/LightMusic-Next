@@ -429,7 +429,9 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
                 {top && <Icon name="pinned" size={14} label={tr('已置顶', 'Pinned')} />}
                 {recent && <small>{tr('最近', 'Recent')}</small>}
                 {(item.disabled || item.detail) && (
-                  <span className="command-detail">{item.disabled || item.detail}</span>
+                  <span className="command-detail" data-tip={item.disabled ? undefined : item.detail}>
+                    {item.disabled || item.detail}
+                  </span>
                 )}
                 {(!item.disabled || single) && (s.prefs.shortcutsOn || single) && item.shortcut && (
                   <kbd>{displayChord(item.shortcut)}</kbd>

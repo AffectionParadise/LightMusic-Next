@@ -4,7 +4,7 @@ import type { CommentOperation } from '../../../../shared/sourceAccounts'
 import { Cloud, CloudCheck } from 'lucide-react'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
-import { Disclosure } from '../../ui/Disclosure'
+import { Disclosure, Reveal } from '../../ui/Disclosure'
 import { CommentComposer } from './CommentComposer'
 import { askUser } from '../../ui/DecisionDialog'
 import { accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
@@ -255,7 +255,7 @@ export function useCommentActions(
         viewer={viewer}
         submit={(content) => submit('post', undefined, content)}
       />
-      {message && <small role="status">{message}</small>}
+      <Reveal>{message && <small role="status">{message}</small>}</Reveal>
     </div>
   )
   const actions = (item: CommentEntry) => {
@@ -333,7 +333,9 @@ export function useCommentActions(
               />
             )}
           </Disclosure>
-          {notice?.id === id && <small className="comment-notice" role="status">{notice.text}</small>}
+          <Reveal>
+            {notice?.id === id && <small className="comment-notice" role="status">{notice.text}</small>}
+          </Reveal>
         </>
       )
     }

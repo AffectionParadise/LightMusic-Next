@@ -1,15 +1,15 @@
 import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-menus-'))
+const profile = mkdtempSync(join(tmpdir(), 'lm-menus-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/menu-motion')
 mkdirSync(shots, { recursive: true })
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const prefs = {
   reduce: false,
@@ -34,10 +34,10 @@ const lists = [
   }))
 ]
 writeFileSync(
-  join(profile.path, 'library.json'),
+  join(profile, 'library.json'),
   JSON.stringify({ version: 1, prefs, lists, history: [sample.id], data: { [sample.id]: sample } })
 )
-const scale = process.argv.includes('--150') ? 1.5 : process.argv.includes('--125') ? 1.25 : 1
+const scale = ([125, 150, 175, 200].find(dpi => process.argv.includes('--' + dpi)) ?? 100) / 100
 let app
 try {
   app = await electron.launch({
@@ -50,6 +50,7 @@ try {
   w.on('pageerror', (e) => errors.push(e.message))
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await w.waitForSelector('main:not(.reduce)')
+  assert.ok(Math.abs(await w.evaluate(() => devicePixelRatio) - scale) < 0.02, 'device scale ' + scale)
   const win = await app.browserWindow(w)
   await win.evaluate((win) => win.setContentSize(1080, 770))
   const root = w.locator('.popup-menu:not(.child-menu)')
@@ -170,6 +171,27 @@ try {
   })
   assert.ok(taller.from < taller.mid && taller.mid < taller.to, JSON.stringify(taller))
   await aligned(root, 2)
+  // 指针停在变高行的末端。菜单整体缩放时下一行会经过此处，但不应抢走焦点。
+  const spill = await buttons.nth(2).evaluate(async button => {
+    const menu = button.closest('.popup-menu')
+    const wrong = []
+    const changed = event => { if (event.target !== button) wrong.push(event.target.textContent) }
+    menu.addEventListener('focusin', changed)
+    button.style.minHeight = '88px'
+    const box = button.getBoundingClientRect()
+    const clientX = box.left + 20, clientY = box.bottom - 2
+    const target = document.elementFromPoint(clientX, clientY)
+    if (!button.contains(target)) throw Error('expanded row is not reachable')
+    target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX, clientY }))
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    await Promise.allSettled(menu.getAnimations().map(a => a.finished))
+    menu.removeEventListener('focusin', changed)
+    if (!button.contains(document.elementFromPoint(clientX, clientY))) throw Error('row shifted after resize')
+    return wrong
+  })
+  assert.deepEqual(spill, [])
+  await aligned(root, 2)
   await buttons.nth(2).evaluate((b) => b.style.removeProperty('min-height'))
   await key('ArrowUp')
   await aligned(root, 1)
@@ -182,6 +204,61 @@ try {
   await close()
   assert.ok(await main.evaluate((b) => b === document.activeElement))
   console.log('PASS main menu geometry, rapid retarget, reversal, separator and input handoff', scale)
+
+  // 在绘制前固定指定帧。分开测量退场重开和内容伸缩中途关闭，避免调度速度掩盖闪烁。
+  const copy = w.locator('.main-menu.menu-exit')
+  const freezeNext = (selector, time) => w.evaluate(({ selector, time }) => {
+    new MutationObserver((_, observer) => {
+      const node = document.querySelector(selector)
+      if (!node) return
+      observer.disconnect()
+      for (const motion of node.getAnimations()) {
+        motion.pause()
+        motion.currentTime = time
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+  }, { selector, time })
+  const pose = (menu) => menu.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return { x, y, width, height, opacity: Number(getComputedStyle(el).opacity) }
+  })
+  function continuous(from, to) {
+    for (const k of Object.keys(from))
+      assert.ok(Math.abs(from[k] - to[k]) < (k === 'opacity' ? 0.01 : 0.1), JSON.stringify({ from, to }))
+  }
+  await copy.waitFor({ state: 'detached' })
+  await main.press('ArrowDown')
+  await settle(root)
+  await freezeNext('.main-menu.menu-exit', 51)
+  await close()
+  const fading = await pose(copy)
+  assert.ok(fading.opacity > 0.1 && fading.opacity < 0.9)
+  await freezeNext('.main-menu.popup-menu', 0)
+  await main.press('ArrowDown')
+  continuous(fading, await pose(root))
+  assert.equal(await copy.count(), 0)
+  await root.evaluate((el) => {
+    for (const a of el.getAnimations()) a.finish()
+    el.style.width = '282.5px'
+  })
+  await w.waitForFunction(() => {
+    const el = document.querySelector('.main-menu.popup-menu')
+    const move = el.getAnimations().find((a) => !(a instanceof CSSAnimation || a instanceof CSSTransition) &&
+      a.effect.getKeyframes()[0].scale)
+    if (!move) return false
+    move.pause()
+    move.currentTime = 37
+    return true
+  })
+  const resizing = await pose(root)
+  assert.ok(resizing.width < 281)
+  await freezeNext('.main-menu.menu-exit', 0)
+  await close()
+  continuous(resizing, await pose(copy))
+  await copy.evaluate((el) => el.getAnimations().forEach((a) => a.finish()))
+  await copy.waitFor({ state: 'detached' })
+  assert.ok(await main.evaluate((b) => b === document.activeElement))
+  console.log('PASS interrupted menu exit and fractional resize handoff', scale)
 
   await w.locator('.playlist-nav').first().click()
   await button('歌单操作').click()
@@ -367,12 +444,14 @@ try {
   await key('ArrowUp')
   await aligned(root, (await buttons.count()) - 2, true)
   await close()
+  assert.equal(await w.locator('.menu-exit').count(), 0)
   console.log('PASS narrow English menu, light theme and reduced motion', scale)
   assert.deepEqual(errors, [])
 } finally {
   try {
     await app?.close()
   } finally {
-    profile.remove()
+    // Windows 上 GPU 缓存句柄可能晚于窗口释放，只重试本轮新建的临时目录。
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
   }
 }

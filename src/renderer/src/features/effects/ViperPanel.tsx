@@ -175,7 +175,7 @@ export function ViperPanel(props: Props) {
                 return (
                   <button key={english} aria-pressed={picked} onClick={() => set(values)}>
                     <Check size={14} aria-hidden />
-                    {en ? english : zh}
+                    <span>{en ? english : zh}</span>
                   </button>
                 )
               })}
@@ -183,7 +183,7 @@ export function ViperPanel(props: Props) {
             <ViperImport {...props} />
           </>
         )}
-        <div className="viper-nav">
+        <div className="viper-nav segment-grid">
           <Segments
             label={tr('蝰蛇音效分组', 'ViPER groups')}
             items={

@@ -362,6 +362,14 @@ try {
       .locator('.command-label')
       .evaluateAll((labels) => labels.every((el) => el.scrollWidth <= el.clientWidth))
   )
+  await box.fill('volume 101')
+  const reason = option('volume').locator('.command-detail')
+  await reason.waitFor()
+  assert.ok(await reason.evaluate(el => {
+    const row = el.closest('[role=option]')
+    return row.ariaDisabled === 'true' && el.scrollWidth <= el.clientWidth + 1 &&
+      el.scrollHeight <= el.clientHeight + 1 && row.scrollWidth <= row.clientWidth + 1
+  }), 'Disabled reason clipped in the narrow palette')
   await box.fill('volume 62')
   await option('volume').click()
   await until((s) => s.prefs.volume === 0.62, 'click command')

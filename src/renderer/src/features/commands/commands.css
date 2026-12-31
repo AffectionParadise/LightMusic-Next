@@ -300,6 +300,12 @@ main .command-list:has(> .picker-highlight) [data-command][aria-selected] {
 .command-detail {
   max-width: 45%;
 }
+/* 不可执行的原因是继续操作所必需的，保留全文并随选项增高。 */
+.command-list [aria-disabled='true'] .command-detail {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 5px;
+}
 .command-list small,
 .command-list .control-icon,
 .command-palette kbd {

@@ -14,7 +14,7 @@ import { compositionKey, editingShortcut } from '../../../shared/keys'
 import { listPrimary } from './listKeys'
 import { menuOffset, menuScrollAction } from './menuScroll'
 import { watchSize } from './DialogLayer'
-import { type MenuAnchor, type MenuAlign, place, fadeMenu } from './menuPlacement'
+import { type MenuAnchor, type MenuAlign, place, resumeMenu, fadeMenu } from './menuPlacement'
 export { type MenuAnchor } from './menuPlacement'
 export { useLayerClosing, Layer, useDialogFocus } from './DialogLayer'
 // 每条消息仅选择一次停靠边，避免无关弹窗开关让提示横跨窗口移动。
@@ -108,7 +108,6 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
   })
   useLayoutEffect(() => {
     const el = ref.current!
-    document.querySelectorAll('.menu-exit').forEach((copy) => copy.remove())
     // 行内控件只占一个焦点停靠点，左右键操作控件，上下键仍在行间移动。
     const items = () =>
       Array.from(
@@ -159,6 +158,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
     }
     const unwatch = watchSize(el, position)
     position()
+    resumeMenu(el, anchor)
     // 新原生窗口尚无指针输入方式。先获得实际焦点再跟踪高亮，避免出现虚假选中。
     if (initialFocus === 'pointer') {
       el.setAttribute('data-pointing', '')
@@ -256,7 +256,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
     return () => {
       cancel()
       highlight.dispose()
-      fadeMenu(el)
+      fadeMenu(el, anchor)
       el.removeEventListener('scroll', collapse)
       unwatch()
       window.removeEventListener('resize', resize)

@@ -97,6 +97,8 @@ export function PageDefaults(props: Props) {
   const label = tr('恢复本页默认值', 'Reset this page')
   const done = !count && status === 'done'
   const busy = status === 'busy'
+  const failed = status === 'failed'
+  const retry = tr('恢复失败，重试', 'Reset failed · Retry')
   const hint = !items ? tr('正在读取连接设置', 'Reading connection settings')
     : count ? tr(`预览将恢复的 ${count} 项设置`, `Preview ${count} setting${count === 1 ? '' : 's'} before resetting`)
     : tr('本页已是默认设置', 'This page is already at its defaults')
@@ -153,18 +155,29 @@ export function PageDefaults(props: Props) {
     <button
       type="button"
       className="pill pref-page-reset"
-      data-idle={status === 'idle' || undefined}
-      data-tip={hint}
+      data-tip={failed ? retry : hint}
       aria-label={label}
       aria-description={hint}
       aria-busy={busy}
       aria-disabled={!count || busy}
       onClick={event => void reset(event.currentTarget)}
     >
-      {done ? <Check size={16} aria-hidden="true" /> : <Icon name="resetPage" size={16} />}
-      <span role="status">
-        {status === 'failed' ? tr('恢复失败，重试', 'Reset failed · Retry')
-          : done ? tr('已恢复默认值', 'Defaults restored') : label}
+      <span role="status" className="disclosure-label">
+        <span aria-hidden={failed || done}>
+          <Icon name="resetPage" size={16} />
+          <span>{label}</span>
+          <span className="reset-short">{tr('恢复', 'Reset')}</span>
+        </span>
+        <span aria-hidden={!failed}>
+          <Icon name="resetPage" size={16} />
+          <span>{retry}</span>
+          <span className="reset-short">{tr('重试', 'Retry')}</span>
+        </span>
+        <span aria-hidden={!done}>
+          <Check size={16} aria-hidden="true" />
+          <span>{tr('已恢复默认值', 'Defaults restored')}</span>
+          <span className="reset-short">{tr('已恢复', 'Done')}</span>
+        </span>
       </span>
       <span className="pref-reset-count" aria-hidden="true">{count || null}</span>
     </button>

@@ -100,9 +100,22 @@ export function bindMenuHighlight(menu: HTMLElement) {
     scroll()
   }
 
-  // 菜单达到最大高度后，插入、换行、异步可用状态和字体变化仍可能移动活动项却不改变菜单尺寸。
+  // 行高变化时外框会从旧尺寸缩放到新尺寸。中间帧的命中可能落在相邻命令，
+  // 先让标记跟随当前行，再按最后一次指针位置复核。键盘接管或销毁后不再改写焦点。
+  let settling: Animation | undefined
   function align() {
-    if (point) pointer(document.elementFromPoint(point.x, point.y), true)
+    const motion = menu.getAnimations().find(a => !(a instanceof CSSTransition) &&
+      (a.playState === 'running' || a.playState === 'paused'))
+    if (motion && motion !== settling) {
+      settling = motion
+      const finish = () => {
+        if (settling !== motion) return
+        settling = undefined
+        if (point && menu.isConnected) align()
+      }
+      void motion.finished.then(finish, finish)
+    }
+    if (point && !motion) pointer(document.elementFromPoint(point.x, point.y), true)
     else if (current) show(current, true)
   }
   const sizes = new ResizeObserver(align)
@@ -129,6 +142,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
   return {
     keyboard,
     dispose() {
+      settling = undefined
       changes.disconnect()
       sizes.disconnect()
       window.removeEventListener('pointermove', move, true)

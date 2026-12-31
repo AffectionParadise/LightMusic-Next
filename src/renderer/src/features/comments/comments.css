@@ -81,7 +81,10 @@
 .comment-state {
   flex-direction: column;
   justify-content: center;
-  height: 100%;
+  min-height: 100%;
+  padding-block: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
   gap: 12px;
   color: var(--muted);
 }

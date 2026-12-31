@@ -116,23 +116,26 @@ try {
   await w.waitForFunction(
     () => document.querySelectorAll('.pref-anchors button')[2].ariaCurrent !== 'location'
   )
-  // 在到达目标卡片前用指针中断长距离跳转。
-  const beforeJump = await page.evaluate((el) => el.scrollTop)
-  await anchors.getByRole('button').last().click()
-  const stopped = await anchors.evaluate(async (nav, origin) => {
+  // 在同一文档中等到首个移动帧就中断。跨进程等待点击返回后才采样可能已到终点。
+  const probe = await anchors.evaluateHandle(nav => {
     const page = document.querySelector('.pref-page')
-    const buttons = [...nav.querySelectorAll('button')]
-    const deadline = performance.now() + 4000
-    while (page.scrollTop <= origin && performance.now() < deadline) await new Promise(requestAnimationFrame)
-    page.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-    const top = page.scrollTop
-    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
-    return {
-      moved: top > origin,
-      drift: page.scrollTop - top,
-      atLast: buttons.at(-1).hasAttribute('aria-current')
+    const button = nav.querySelector('button:last-of-type')
+    const interrupt = async () => {
+      const origin = page.scrollTop
+      const deadline = performance.now() + 4000
+      while (page.scrollTop <= origin && performance.now() < deadline) await new Promise(requestAnimationFrame)
+      page.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      const top = page.scrollTop
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+      return { moved: top > origin, drift: page.scrollTop - top, atLast: button.hasAttribute('aria-current') }
     }
-  }, beforeJump)
+    let result
+    button.addEventListener('click', () => { result = interrupt() }, { once: true })
+    return () => result
+  })
+  await anchors.getByRole('button').last().click()
+  const stopped = await probe.evaluate(read => read())
+  await probe.dispose()
   assert.ok(stopped.moved && !stopped.atLast && Math.abs(stopped.drift) < 1, JSON.stringify(stopped))
   console.log('PASS retarget while scrolling, then follow the mouse wheel')
 

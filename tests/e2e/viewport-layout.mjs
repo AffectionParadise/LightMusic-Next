@@ -107,6 +107,8 @@ async function run(dpi, sizes, dock = false) {
   try {
     const w = await app.firstWindow()
     const win = await app.browserWindow(w)
+    const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize)
+    console.log('Simulated device scale', dpi, 'work area (DIP)', workArea)
     const open = (name) => win.evaluate((b, n) => b.webContents.send('track-tool', n), name)
     const errors = []
     w.on('pageerror', (e) => errors.push(e.message))
@@ -155,7 +157,9 @@ async function run(dpi, sizes, dock = false) {
       await w.waitForFunction((n) => Math.abs(devicePixelRatio - n) < 0.02, dpi * zoom)
       const [x, y, ratio] = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
       const label = [dpi, zoom, x, y, language].join('-')
-      console.log('Viewport', label, ratio)
+      const actual = await win.evaluate(b => [b.getContentSize(), b.webContents.getZoomFactor()])
+      console.log('Viewport', label, 'DPR', ratio, 'content (DIP), zoom', actual)
+      assert.ok(Math.abs(actual[1] - zoom) < 0.01)
       const frame = () =>
         w.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
       const audit = async (name, selector) => {
@@ -226,6 +230,49 @@ async function run(dpi, sizes, dock = false) {
             const target = (await tab.getAttribute('data-page')) || j
             await tab.click()
             await audit(name + '-' + target, selector)
+            if (name === 'settings:network' && target === 'appearance') {
+              const anchors = root.locator('.pref-anchors button')
+              // 末端标签可在首屏外，但键盘导航后必须完整进入可见区域。
+              for (const [start, key, end] of [
+                [anchors.first(), 'End', anchors.last()],
+                [anchors.last(), 'Home', anchors.first()]
+              ]) {
+                await start.press(key)
+                await frame()
+                assert.ok(await end.evaluate(el => {
+                  const rect = el.getBoundingClientRect()
+                  const rail = el.parentElement.getBoundingClientRect()
+                  return document.activeElement === el && rect.left >= rail.left - 1 && rect.right <= rail.right + 1
+                }), label + ' section focus ' + key)
+              }
+            }
+            if (name === 'effects' && target === 'viper') {
+              const bar = root.locator('.viper-bar')
+              const info = bar.locator('.setting-info').first()
+              const position = () => info.evaluate(b => {
+                const line = b.closest('.setting-line')
+                const rect = b.getBoundingClientRect()
+                const bounds = line.parentElement.closest('.viper-bar').getBoundingClientRect()
+                return [rect.x - bounds.x, rect.y - bounds.y]
+              })
+              const before = await position()
+              await info.click()
+              await frame()
+              const after = await position()
+              assert.ok(before.every((n, k) => Math.abs(n - after[k]) <= 1), label + ' ViPER help moved')
+              await info.click()
+              await frame()
+              const issues = await bar.evaluate(el => {
+                const failures = []
+                for (const b of el.querySelectorAll('.setting-line, .setting-line label span, .segment-label, .viper-actions, .viper-profiles')) {
+                  if (b.scrollWidth > b.clientWidth + 1) failures.push(b.textContent)
+                  if (b.matches('.segment-label') && b.offsetHeight > parseFloat(getComputedStyle(b).lineHeight) + 1)
+                    failures.push('split ' + b.textContent)
+                }
+                return failures
+              })
+              assert.deepEqual(issues, [], label + ' ViPER controls ' + issues)
+            }
           }
         }
         if (name === 'sourceChoice') {
