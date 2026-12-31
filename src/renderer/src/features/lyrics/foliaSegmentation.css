@@ -1,13 +1,21 @@
 .folia-segmentation .folia-segmentation-dialog {
   min-height: 0;
 }
+.fia-work,
+.folia-segmentation-list-panel,
+.folia-segmentation-original,
+.folia-segmentation-field,
+.folia-segmentation-import {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 17px);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
+}
 .fia-work {
   container-type: inline-size;
   margin-bottom: 14px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius, 17px);
-  background: var(--card-surface);
 }
 .fia-tools, .fia-fields {
   display: flex;
@@ -159,10 +167,6 @@
   max-height: min(390px, 40vh);
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius, 17px);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
 }
 .folia-segmentation-list-heading {
   display: flex;
@@ -267,10 +271,6 @@
   display: grid;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius, 17px);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
 }
 .folia-segmentation-original strong {
   font-size: clamp(20px, 2.2vw, 28px);
@@ -333,10 +333,6 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius, 17px);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow, none);
 }
 .folia-segmentation-import-copy {
   display: grid;

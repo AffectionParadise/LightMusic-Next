@@ -112,6 +112,11 @@
   background: var(--material-surface, var(--st-card));
   box-shadow: var(--card-depth, none);
 }
+/* 分组只在外层采样一次。内嵌卡片、图片网格和参数行不再叠加模糊。 */
+.lm-inspector .st-card:not(.st-card .st-card),
+.lm-tune-words:not(.st-card *) {
+  backdrop-filter: var(--card-filter, none);
+}
 /* 卡片会裁切首尾行。命中框与卡片共用圆角，折叠组和条件行也不依赖子项顺序。 */
 .lm-inspector :is(.st-card, [data-found]),
 .lm-tune-words {

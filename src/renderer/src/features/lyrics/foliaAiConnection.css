@@ -17,6 +17,7 @@
   border: 1px solid var(--line);
   border-radius: var(--card-radius, 17px);
   background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
   box-shadow: var(--card-shadow);
 }
 

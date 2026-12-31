@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { checkStudioMaterials } from '../helpers/studio-materials.mjs'
 
 const scale = Number(process.env.LIGHTMUSIC_TEST_SCALE || 1.25)
 const folder = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/studio-layout-' + scale)
@@ -104,6 +105,8 @@ try {
     await entry(id).click()
     await list.waitFor()
     const name = id.startsWith('mod:') ? 'kinetic' : id
+    if (id === 'normal') await checkStudioMaterials({ w, frame, studio, settle, shot })
+    await shot(name + '-workspace')
     for (const zoom of [1, 1.25, 1.5, 1.75, 2]) {
       await resize(zoom)
       const preview = studio.locator('.fx-play')

@@ -33,6 +33,7 @@ writeFileSync(
       onlineLyrics: false,
       autoResume: false,
       style: 'sonnet',
+      cardMaterial: 'liquid',
       followOS: false,
       mode: 101
     }
@@ -76,6 +77,13 @@ const checkSurface = async (selector, name) => {
   }))
   assert.ok(metrics.controls >= 4, name + ' controls missing')
   assert.ok(metrics.scrollWidth <= metrics.width + 1, name + ' horizontal overflow')
+  const cards = surface.locator('.folia-theme-editor-shell, .folia-theme-song, .folia-ai-generate, .fia-work, ' +
+    '.folia-segmentation-list-panel, .folia-segmentation-field, .folia-segmentation-original, .folia-segmentation-import')
+  const materials = await cards.evaluateAll(nodes => nodes.map(node => {
+    const css = getComputedStyle(node)
+    return [node.className, css.backgroundImage !== 'none' && css.backdropFilter !== 'none' && css.boxShadow !== 'none']
+  }))
+  assert.ok(materials.length >= 3 && materials.every(([, applied]) => applied), JSON.stringify(materials))
   await surface.screenshot({ path: join(shots, name + '.png') })
 }
 try {

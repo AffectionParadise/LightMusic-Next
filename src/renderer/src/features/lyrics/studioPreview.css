@@ -3,9 +3,8 @@
   isolation: isolate;
   min-height: 0;
   flex: 1;
-  background:
-    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 75%),
-    radial-gradient(ellipse at 0% 100%, #8972da2e, transparent 70%), var(--base);
+  /* 透明歌词沿用设置页内衬，原版配色和播放器背景由各自的预览层提供。 */
+  background: var(--card-well);
 }
 .fx-screen .words {
   position: absolute;

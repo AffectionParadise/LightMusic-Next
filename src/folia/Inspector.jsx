@@ -49,9 +49,14 @@ export class Inspector extends React.Component {
   }
 }
 
-function Controls({ mode, profile, port, theme, isDaylight, section, store, language, keywords, reduce, corners,
-  cardMaterial, cardTint, stillFeedback, stillOverlays, hydrate, tracks }) {
+function Controls({ mode, profile, port, appearance, section, store, language, keywords, reduce,
+  stillFeedback, stillOverlays, hydrate, tracks }) {
   useInputModality()
+  const [{ theme, isDaylight, corners, cardMaterial, cardTint }, setAppearance] = useState(appearance)
+  React.useLayoutEffect(() => {
+    // 根文档与宿主的深浅方案一致，浏览器才会合成透明的参数区。
+    document.documentElement.style.colorScheme = isDaylight ? 'light' : 'dark'
+  }, [isDaylight])
   const viewport = useRef(null)
   const canReturn = useRef(false)
   function reportScroll() {
@@ -143,6 +148,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
     })
     const search = parameterSearch(viewport.current, mode, port, revealConsole, reduce || stillOverlays)
     const reset = async ({ data, ports }) => {
+      if (data?.appearance) {
+        setAppearance(data.appearance)
+        return
+      }
       if (data?.returnToTop) {
         search.stop()
         // 回到顶部后工具栏按钮会禁用，先把焦点交回参数列表，保留外层的滚动位置。
@@ -308,9 +317,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
           '--text-secondary': theme.secondaryColor,
           '--st-accent': theme.accentColor,
           '--st-card': 'color-mix(in srgb, var(--fg) 6%, transparent)',
+          '--st-pv': 'color-mix(in srgb, var(--base) 36%, transparent)',
           '--st-fill': 'color-mix(in srgb, var(--fg) 8%, transparent)',
           '--st-t1': theme.primaryColor,
-          '--st-t2': 'color-mix(in srgb, var(--text-primary) 74%, transparent)',
+          '--st-t2': 'color-mix(in srgb, var(--text-primary) 82%, transparent)',
           '--st-line': 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
           '--st-track': 'color-mix(in srgb, var(--text-primary) 19%, transparent)',
           colorScheme: isDaylight ? 'light' : 'dark'

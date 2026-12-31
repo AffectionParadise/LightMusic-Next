@@ -24,7 +24,7 @@
   gap: 18px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  background: color-mix(in srgb, var(--hover) 42%, transparent);
+  background: var(--card-fill);
   margin-bottom: 10px;
 }
 .movie-preview {
@@ -35,7 +35,7 @@
   overflow: hidden;
   color: var(--muted);
   border-radius: var(--field-radius);
-  background: color-mix(in srgb, var(--base) 42%, transparent);
+  background: var(--card-well);
   aspect-ratio: 16/9;
 }
 .movie-preview canvas {

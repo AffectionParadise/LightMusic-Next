@@ -2,7 +2,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { handwritingModes } from '../../../../shared/foliaPresentation'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Info, RotateCcw, Save, Check } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
@@ -95,6 +95,27 @@ export function EffectStudio(props: Props) {
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
+  const appearance = useMemo(() => ({
+    corners: p.corners,
+    cardMaterial: p.cardMaterial,
+    cardTint: p.cardTint,
+    isDaylight: theme.mode === 'LIGHT',
+    theme: {
+      primaryColor: theme.colors.textPrimary,
+      secondaryColor: theme.colors.textPrimary,
+      accentColor: theme.colors.accent,
+      backgroundColor: theme.background,
+      fontStyle: 'sans',
+      animationIntensity: 'normal'
+    }
+  }), [p.corners, p.cardMaterial, p.cardTint, theme.mode, theme.colors.textPrimary, theme.colors.accent, theme.background])
+  const sentAppearance = useRef<typeof appearance | undefined>(undefined)
+  // 加载模组时端口尚未监听后续消息。就绪后补发最新外观，不覆盖编辑器内的草稿。
+  useLayoutEffect(() => {
+    if (!ready || !channel.current || sentAppearance.current === appearance) return
+    channel.current.postMessage({ appearance })
+    sentAppearance.current = appearance
+  }, [ready, appearance])
   const searchId = useRef(0)
   const revealParameters = () => workspace.current?.querySelector('.fx-parameters')
     ?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
@@ -235,6 +256,7 @@ export function EffectStudio(props: Props) {
     }
     frame.contentWindow?.postMessage('lightmusic-stage', 'light://folia', [port2])
     stopRegions.current = watchFrameRegions(frame, port1)
+    sentAppearance.current = appearance
     port1.postMessage({
       mode,
       profile,
@@ -243,19 +265,8 @@ export function EffectStudio(props: Props) {
       reduce: motion.reduce || p.powerSave,
       stillFeedback: motion.feedback,
       stillOverlays: motion.overlays,
-      corners: p.corners,
-      cardMaterial: p.cardMaterial,
-      cardTint: p.cardTint,
       language: en ? 'en' : 'zh-CN',
-      isDaylight: theme.mode === 'LIGHT',
-      theme: {
-        primaryColor: theme.colors.textPrimary,
-        secondaryColor: theme.colors.textPrimary,
-        accentColor: theme.colors.accent,
-        backgroundColor: theme.background,
-        fontStyle: 'sans',
-        animationIntensity: 'normal'
-      }
+      appearance
     })
   }
   async function save(use: boolean) {
@@ -418,6 +429,7 @@ export function EffectStudio(props: Props) {
             ref={parameters}
             data-ready={ready || undefined}
             aria-label={cn('效果参数', 'Effect controls')}
+            style={{ colorScheme: appearance.isDaylight ? 'light' : 'dark' }}
             key={revision}
             src="light://folia/index.html#controls"
             sandbox="allow-scripts allow-same-origin"

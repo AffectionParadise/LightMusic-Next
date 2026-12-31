@@ -8,6 +8,12 @@
   margin: 4px 0 0;
   color: var(--text-secondary);
 }
+.folia-theme-song,
+.folia-theme-editor-shell {
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
+}
 .folia-theme-song {
   display: flex;
   align-items: center;
@@ -16,7 +22,6 @@
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
   border-radius: var(--panel-radius);
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
 }
 .folia-theme-dialog > .folia-theme-body {
   flex: 1 1 auto;
@@ -68,7 +73,6 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  background: color-mix(in srgb, var(--panel) 76%, transparent);
 }
 .folia-theme-editor-shell .theme-editor {
   gap: 18px;

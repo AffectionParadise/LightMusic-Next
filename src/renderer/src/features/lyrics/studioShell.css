@@ -27,6 +27,9 @@
 .fx-workspace {
   --gutter: 22px;
   flex-direction: column;
+}
+/* 弹窗负责统一场景，材质只铺在独立控件上，避免实色偏好遮住整个工作区。 */
+.fx-workspace > :is(.fx-toolbar, .fx-actions) {
   background: var(--card-surface);
 }
 .fx-toolbar,
@@ -149,6 +152,8 @@
   flex-direction: column;
   border-radius: var(--card-radius);
   overflow: hidden;
-  background: var(--base);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
 }
