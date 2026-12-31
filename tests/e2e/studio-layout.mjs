@@ -89,7 +89,11 @@ try {
     assert.equal(await frame.locator('.list-return button').count(), 0)
     await toolbar()
     await top.click()
-    await studio.locator('.fx-return:disabled').waitFor()
+    // 工具栏状态由滚动通知更新，焦点在参数帧内交接。一次点击后在同一时限内等两边就绪。
+    await Promise.all([
+      studio.locator('.fx-return:disabled').waitFor(),
+      frame.locator('.lm-inspector[data-pointer-focus]:focus').waitFor()
+    ])
     assert(await list.evaluate(el => el.scrollTop <= 1 && document.activeElement === el &&
       (matchMedia('(forced-colors: active)').matches || getComputedStyle(el).outlineStyle === 'none')))
   }

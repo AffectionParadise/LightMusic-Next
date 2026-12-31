@@ -124,8 +124,9 @@ try {
   await w.getByRole('button', { name: '请求远程分词', exact: true }).waitFor()
   const editor = await w.locator('.folia-segmentation-dialog').elementHandle()
   await w.getByRole('button', { name: '打开设置', exact: true }).click()
-  assert.ok(await editor.evaluate(el => el.isConnected && !!el.closest('[inert]')))
+  // 打开设置要等弹层挂载后才会禁用后方控件。用原节点核对编辑器仍保留且不能交互。
   await w.locator('.settings .dialog').waitFor()
+  assert.ok(await editor.evaluate(el => el.isConnected && !!el.closest('[inert]')))
   await w.locator('.settings .folia-ai-connection[data-pref="foliaAi"]').waitFor()
   await w.waitForTimeout(250)
   const aiAnchor = await w.locator('.settings .folia-ai-connection[data-pref="foliaAi"]').evaluate((el) => {
