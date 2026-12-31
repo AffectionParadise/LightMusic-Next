@@ -44,6 +44,7 @@
 }
 .list-check > input:enabled:active + span {
   scale: 0.92;
+  transition-duration: 0s;
 }
 .list-check > input:focus-visible + span {
   outline: 2px solid var(--control-focus);
@@ -93,7 +94,7 @@ main .switch-indicator::after {
   transition:
     transform 0.21s cubic-bezier(0.22, 0.8, 0.23, 1),
     background-color 0.18s,
-    scale 0.12s;
+    scale var(--switch-return, 0.12s);
 }
 main input[type='checkbox']:not([data-multi]):checked,
 main :is([aria-pressed='true'], [aria-checked='true']) > .switch-indicator {
@@ -108,8 +109,17 @@ main :is([aria-pressed='true'], [aria-checked='true']) > .switch-indicator::afte
   outline: 2px solid var(--control-edge);
   outline-offset: 1px;
 }
-main input[type='checkbox']:not([data-multi]):enabled:active::after {
+/* 预览首帧繁忙时，缩放过渡可能一直停在起点。按下直接画出反馈，仅松开时回弹。 */
+main input[type='checkbox']:not([data-multi]):enabled:is(:active, [data-inspector-held]:hover)::after,
+main button:enabled:active:not([aria-disabled='true']) > .switch-indicator::after {
+  --switch-return: 0s;
   scale: 0.92;
+}
+@media (prefers-reduced-motion: reduce) {
+  main input[type='checkbox']:not([data-multi])::after,
+  main .switch-indicator::after {
+    transition: none;
+  }
 }
 main input[type='checkbox']:not([data-multi]):focus-visible {
   outline: 2px solid var(--control-focus);

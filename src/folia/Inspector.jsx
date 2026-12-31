@@ -91,6 +91,24 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   const numericDraft = useRef(null)
   // 移到空白处或按 Tab 时，relatedTarget 可能为空。
   const leavingEditor = useRef(false)
+  const heldSwitch = useRef(null)
+  function releaseSwitch(event) {
+    const held = heldSwitch.current
+    if (!held || (event?.pointerId != null && event.pointerId !== held.id)) return
+    held.input.removeAttribute('data-inspector-held')
+    heldSwitch.current = null
+  }
+  function beginPointer(event) {
+    if (!event.isPrimary) return
+    releaseSwitch()
+    const input = event.target
+    leavingEditor.current = input !== document.activeElement
+    if (event.button !== 0 || !input.matches('input[type=checkbox]:enabled:not([data-multi])')) return
+    // 预览初始化可让 Chromium 清除内嵌页的 :active。只补足按住的视觉状态，
+    // 不捕获指针，移出开关再松手仍由浏览器取消本次点击。
+    heldSwitch.current = { input, id: event.pointerId }
+    input.setAttribute('data-inspector-held', '')
+  }
   function change(patch) {
     const next = { ...draft.current, ...patch }
     draft.current = next
@@ -253,6 +271,17 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
   }
   async function handleBlur(event) {
     event.currentTarget.removeAttribute('data-pointer-focus')
+    const held = heldSwitch.current
+    if (held && event.target === held.input) {
+      const resume = !event.relatedTarget && await restoreEditor()
+      if (held !== heldSwitch.current) return
+      if (!resume || !held.input.isConnected || !held.input.matches(':enabled:hover')) {
+        releaseSwitch()
+      } else if (document.activeElement === document.body) {
+        held.input.focus({ preventScroll: true })
+      }
+      return
+    }
     // 预览子帧启动时，Chromium 偶尔会让已展开的下拉菜单失焦，方向键随即落到外层页面。
     // 只恢复仍打开的同一个选项。切换选项、按 Tab、主动点击或关闭菜单均不得抢回焦点。
     const option = event.target
@@ -294,9 +323,15 @@ function Controls({ mode, profile, port, theme, isDaylight, section, store, lang
         data-card-material={cardMaterial}
         data-card-tint={cardTint}
         data-card-light={isDaylight || undefined}
-        onPointerDownCapture={(event) => { leavingEditor.current = event.target !== document.activeElement }}
+        onPointerDownCapture={beginPointer}
+        onPointerUpCapture={releaseSwitch}
+        onPointerCancelCapture={releaseSwitch}
+        onPointerOutCapture={event => {
+          if (event.target === heldSwitch.current?.input) releaseSwitch(event)
+        }}
         onBlur={handleBlur}
         onKeyDownCapture={(event) => {
+          releaseSwitch()
           event.currentTarget.removeAttribute('data-pointer-focus')
           leavingEditor.current = event.key === 'Tab'
         }}

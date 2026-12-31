@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import catalog from '../../src/shared/catalog.json' with { type: 'json' }
 import { checkFieldInsets } from '../helpers/browser-ui.mjs'
+import { checkColorPicker } from '../helpers/color-picker.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-controls-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
@@ -12,6 +13,7 @@ writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const sweep = process.argv.includes('--switches')
 
 // 模组可在自己的影子树内放按钮。命中检查须在同一棵树中进行，否则读到的是宿主容器。
 async function checkHover(item, expected = 'pointer') {
@@ -23,6 +25,46 @@ async function checkHover(item, expected = 'pointer') {
     return [el.matches(':hover'), el.contains(target), target && getComputedStyle(target).cursor]
   })
   assert.deepEqual(hit, [true, true, expected], item.toString())
+}
+
+// 不等过渡时钟推进。伪元素的动画只有指定 subtree 才能读到。
+async function checkPressed(input, source) {
+  const pressed = await input.evaluate(el => {
+    const thumb = el.querySelector('.switch-indicator') || el
+    return {
+      active: el.matches(':active, [data-inspector-held]:hover'),
+      scale: getComputedStyle(thumb, '::after').scale,
+      pending: thumb.getAnimations({ subtree: true }).some(a => a.transitionProperty === 'scale')
+    }
+  })
+  assert.deepEqual(pressed, { active: true, scale: '0.92', pending: false }, source + ' ' + JSON.stringify(pressed))
+}
+
+async function checkVisibleSwitches(page, root, source) {
+  const items = root.locator('input[type=checkbox]:not([data-multi]), button:has(> .switch-indicator)')
+  const counts = { pressed: 0, disabled: 0, hidden: 0 }
+  for (const item of await items.elementHandles()) {
+    const state = await item.evaluate(el => ({
+      visible: el.checkVisibility({ visibilityProperty: true }) && !el.closest('[inert]'),
+      disabled: el.matches(':disabled,[aria-disabled=true]'),
+      label: el.ariaLabel || el.closest('label')?.textContent || el.outerHTML.slice(0, 100),
+      value: el.checked ?? el.ariaChecked ?? el.ariaPressed
+    }))
+    if (!state.visible) { counts.hidden++; continue }
+    if (state.disabled) { counts.disabled++; continue }
+    await checkHover(item)
+    await page.mouse.down()
+    try {
+      await checkPressed(item, source + ' ' + state.label)
+    } finally {
+      // 在对话框之外松开，避免批量改写偏好或触发系统操作。
+      await page.mouse.move(2, 2)
+      await page.mouse.up()
+    }
+    assert.equal(await item.evaluate(el => el.checked ?? el.ariaChecked ?? el.ariaPressed), state.value, state.label)
+    counts.pressed++
+  }
+  console.log('开关', source, JSON.stringify(counts))
 }
 
 async function checkSwitch(page, item) {
@@ -40,14 +82,14 @@ async function checkSwitch(page, item) {
   assert.equal(hover[2], 'solid')
   await page.mouse.down()
   try {
-    await page.waitForTimeout(160)
+    await Promise.all([checkPressed(input, item.toString()), page.waitForTimeout(160)])
     const pressed = await input.evaluate(el => ({
       active: el.matches(':active'),
       hovered: el.matches(':hover'),
       focus: document.activeElement === el,
       connected: el.isConnected,
       scale: getComputedStyle(el, '::after').scale,
-      transitions: el.getAnimations().map(a => [a.transitionProperty, a.currentTime])
+      transitions: el.getAnimations({ subtree: true }).map(a => [a.transitionProperty, a.currentTime])
     }))
     assert.ok(pressed.active && Number(pressed.scale) < 1, JSON.stringify(pressed))
   } finally {
@@ -61,6 +103,28 @@ async function checkSwitch(page, item) {
   assert.ok(await item.evaluate((el, edge) => el.matches(':focus-visible') &&
     getComputedStyle(el).outlineStyle === 'solid' && getComputedStyle(el).outlineColor !== edge, hover[3]))
   return hover.slice(0, 3)
+}
+
+async function checkInterruptedPress(page, item) {
+  await checkHover(item)
+  const original = await item.isChecked()
+  await page.mouse.down()
+  try {
+    // 复现预览子帧启动时，宿主焦点暂时退回 body，鼠标仍在原开关上的情况。
+    await page.locator('.fx-parameters iframe').evaluate(el => el.blur())
+    await checkPressed(item, '参数页失焦')
+    const input = await item.elementHandle()
+    const frame = await input.ownerFrame()
+    await frame.waitForFunction(el => el.isConnected && document.activeElement === el, input, { timeout: 350 })
+    await checkPressed(item, '恢复焦点')
+    assert.equal(await item.isChecked(), original)
+  } finally {
+    await page.mouse.up()
+  }
+  assert.equal(await item.isChecked(), !original)
+  assert.ok(await item.evaluate(el => !el.hasAttribute('data-inspector-held') && document.activeElement === el))
+  await page.keyboard.press('Space')
+  assert.equal(await item.isChecked(), original)
 }
 
 // 逐个打开参数页，覆盖当前可见的行、关联标签和原生禁用状态。精确读数点击后进入编辑。
@@ -200,11 +264,21 @@ try {
   const settings = page.locator('.pref-page label').filter({ hasText: '紧凑列表' }).locator('input')
   const reference = await checkSwitch(page, settings)
   await checkHover(page.locator('[data-pref="windowSize"] select'))
+  if (sweep) {
+    for (const tab of await page.locator('.pref-grid nav [data-page]').all()) {
+      const id = await tab.getAttribute('data-page')
+      await tab.click()
+      const panel = page.locator('.pref-page[data-page="' + id + '"]')
+      await panel.waitFor()
+      await checkVisibleSwitches(page, panel, 'settings/' + id)
+    }
+  }
   await page.keyboard.press('Escape')
   await settings.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: '歌词选项', exact: true }).first().click()
   await page.getByRole('menuitem', { name: '歌词样式' }).click()
-  const modes = process.argv.length > 2 ? process.argv.slice(2) : catalog.styles.map(s => s.id)
+  const requested = process.argv.slice(2).filter(id => id !== '--switches')
+  const modes = requested.length ? requested : catalog.styles.map(s => s.id)
   const totals = {}
   const failures = []
   for (const mode of modes) {
@@ -225,6 +299,17 @@ try {
     const controls = host.locator('button,select,input,textarea,summary,[role=button],[role=switch],[role=radio],label')
     const result = await controls.evaluateAll(checkControls)
     await checkFieldInsets(host, mode)
+    if (sweep) await checkVisibleSwitches(page, host, mode)
+    if (sweep && mode === 'normal') {
+      for (const fold of await host.locator('[data-settings-fold]').all()) {
+        const button = fold.locator(':scope > button[aria-expanded=false]')
+        if (!await button.count()) continue
+        await button.click()
+        await fold.locator(':scope > button[aria-expanded=true]').waitFor()
+        await checkVisibleSwitches(page, fold, 'fold/' + (await fold.locator(':scope > button').innerText()).split('\n')[0])
+        await fold.locator(':scope > button').click()
+      }
+    }
     if (result.failures.length || !Object.keys(result.counts).length) failures.push({ mode, ...result })
     for (const [key, count] of Object.entries(result.counts)) totals[key] = (totals[key] ?? 0) + count
     console.log(mode, JSON.stringify(result.counts))
@@ -249,9 +334,29 @@ try {
       await checkHover(host.locator('.exact-readout').first(), 'text')
     }
     if (mode === 'nebbia' || mode === 'mod:moonfall:moonfall') await check('select:enabled')
+    if (sweep && mode === 'nebbia') {
+      // 退场方式至少留一种。正常开启第二项，才能操作默认锁定的第一项。
+      const fade = host.locator('.st-row').filter({ hasText: '慢慢起雾' }).locator('input[type=checkbox]')
+      const wipe = host.getByRole('switch', { name: '手指抹掉', exact: true })
+      assert.ok(await fade.evaluate(el => !!el.closest('[inert]')))
+      await wipe.click()
+      assert.deepEqual(await checkSwitch(page, fade), reference)
+      await wipe.click()
+      assert.ok(await fade.evaluate(el => !!el.closest('[inert]')))
+    }
+    if (mode === 'mod:lizi-697-glitter-stack:stage' || mode === 'mod:moonfall:moonfall')
+      await checkInterruptedPress(page, host.locator('input[role=switch]:enabled').last())
     if (mode === 'mod:visualizer-kinetic:kinetic') await check('button:has-text("文字PV 操作台")')
     if (mode === 'mod:lizi-514-heavy-type:stage') {
       await check('.color-trigger')
+      const palette = host.locator('.color-trigger').first()
+      const before = await palette.textContent()
+      await palette.click()
+      const picker = page.locator('dialog.color-picker[open]')
+      await checkColorPicker(picker)
+      await page.keyboard.press('Escape')
+      await picker.waitFor({ state: 'detached' })
+      assert.equal(await palette.textContent(), before)
       const toggle = host.getByRole('switch', { name: '透明背景', exact: true })
       assert.equal(await toggle.isChecked(), true)
       const label = toggle.locator('..').locator('label')
@@ -264,6 +369,19 @@ try {
     }
     await page.locator('.fx-back').click()
     await edit.waitFor()
+    if (sweep && mode === 'normal') {
+      // 此开关只在显示罗马音时可用，重开面板以读取已回传的偏好。
+      const romaji = value => page.evaluate(romaji => window.light.send({ type: 'settings', patch: { romaji } }), value)
+      await romaji(true)
+      await page.waitForFunction(async () => (await window.light.initial()).prefs.romaji)
+      await edit.click()
+      const panel = page.frameLocator('.fx-parameters iframe[data-ready]')
+      const reading = panel.locator('.st-row:has([data-regular=lyricReadingFirst]) input:enabled')
+      assert.deepEqual(await checkSwitch(page, reading), reference)
+      await page.locator('.fx-back').click()
+      await edit.waitFor()
+      await romaji(false)
+    }
   }
   assert.deepEqual(failures, [])
   console.log('参数面板通过', modes.length, JSON.stringify(totals))
