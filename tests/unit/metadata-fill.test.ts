@@ -58,6 +58,28 @@ it('首选音源失败后按原顺序补齐缺项，同名的另一张专辑不�
   expect(lib.s.tracks.sample).toMatchObject({ album: 'Release', cover: 'light://art/local-sample' })
 })
 
+it('先收到无专辑的图片时，后续音源补齐专辑后只采用对应封面', async () => {
+  const search = vi.fn(async (_query: string, source: string) => {
+    if (source === 'KG') return [result('KG', { album: '', remote: { albumThumbUrl: 'https://www.kgimg.com/unknown.jpg' } })]
+    if (source === 'QQ') return [result('QQ', { remote: undefined })]
+    return [result('NC')]
+  })
+  await complete(new MetadataFill(lib, search, vi.fn()))
+  expect(track.localMatch).toEqual({ album: 'Release', cover })
+  expect(search.mock.calls.map(([, source]) => source)).toEqual(['KG', 'QQ', 'NC'])
+})
+
+it('所有音源都没有专辑时保留首张有效曲图，已有曲图始终不覆盖', async () => {
+  lib.s.prefs.fillOrder = order('KG', 'QQ')
+  const search = vi.fn(async (_query: string, source: string) =>
+    [result(source === 'KG' ? 'KG' : 'QQ', { album: '', remote: { albumThumbUrl: 'https://p1.music.126.net/' + source + '.jpg' } })])
+  await complete(new MetadataFill(lib, search, vi.fn()))
+  const saved = 'https://p1.music.126.net/KG.jpg'
+  expect(track.localMatch).toEqual({ cover: saved })
+  await complete(new MetadataFill(lib, async () => [result('KG')], vi.fn()))
+  expect(track.localMatch).toEqual({ album: 'Release', cover: saved })
+})
+
 it('同源继续查找安全封面，补齐后不再访问后续来源', async () => {
   track.album = 'Release'
   const search = vi.fn(async () => [

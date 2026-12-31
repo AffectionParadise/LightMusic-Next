@@ -69,6 +69,15 @@ it('单曲补全按保留的发行版本核对封面，原始专辑和已补全�
   expect(t.localMatch).toEqual({ album: 'Original release', cover })
 })
 
+it('单曲同时补专辑和封面时，先返回的未标注专辑图片不能抢占本次发行的封面', async () => {
+  vi.mocked(matchNetEase).mockResolvedValueOnce([
+    { ...candidate, album: '', remote: { albumThumbUrl: 'https://p1.music.126.net/unknown.jpg' } },
+    { ...candidate, duration: 200.5 }
+  ])
+  expect(await match({ metadata: 'online', cover: 'online' })).toBe('updated')
+  expect(t.localMatch).toEqual({ album: candidate.album, cover })
+})
+
 it('同源后续条目只能补同专辑封面，不改变首选录音的歌词资格', async () => {
   t.album = 'Original release'
   vi.mocked(matchNetEase).mockResolvedValueOnce([

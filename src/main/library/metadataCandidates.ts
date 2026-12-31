@@ -98,11 +98,18 @@ export function selectFields(
     (hit.album == null || typeof hit.album === 'string') && Number.isFinite(hit.duration) && hit.duration > 0)
   // 沿用录音匹配的阈值。同源靠前的记录可能缺少专辑或封面，后续结果只能补空位。
   const available = { ...track, localMatch: { ...track.localMatch, ...selected } }
+  const retainedCover = track.localMatch?.cover
   let best: Local | undefined
   for (const match of rankSources(ref, songs)) {
     if (match.score < 6) break
     // 单曲匹配只用首选录音关联歌词。补图命中其他条目时，不能切换歌词或改变访问资格。
     best ??= match.t
+    // 本次先查到的无专辑图片仅作候选。后来找到专辑时按发行版重新选图，保留操作前已有的封面。
+    if (prefs.fillAlbum && !available.album && !available.localMatch.album &&
+        !retainedCover && selected.cover && cleanText(match.t.album)) {
+      delete selected.cover
+      delete available.localMatch.cover
+    }
     const added = additions(available, match.t, prefs)
     Object.assign(available.localMatch, added)
     Object.assign(selected, added)
