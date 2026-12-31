@@ -2,8 +2,9 @@
 .lm-captions {
   position: fixed;
   z-index: 2147483600;
-  inset: auto max(4vw, 12px) calc(var(--caption-inset, 0px) + clamp(14px, 3vh, 36px));
-  height: min(38vh, calc(92vh - var(--caption-inset, 0px)));
+  --caption-edge: calc(var(--caption-inset, 0px) + var(--caption-gap, clamp(14px, 3vh, 36px)));
+  inset: auto max(4vw, 12px) var(--caption-edge);
+  height: min(38vh, 92vh - var(--caption-inset, 0px), 100vh - var(--caption-top, 0px) - var(--caption-edge) - 4px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -12,6 +13,13 @@
   color: #fff;
   font-size: clamp(12px, calc(clamp(16px, min(2.45vw, 3.45vh), 38px) * var(--caption-scale)), 64px);
   line-height: 1.36;
+}
+:root[data-caption-tools] .lm-captions { --caption-gap: 4px }
+/* 只有工具架显隐时缓动，拖动播放栏或缩放窗口时逐帧贴合实际空间。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-caption-motion] .lm-captions {
+    transition: bottom 140ms cubic-bezier(.2, .8, .2, 1), height 140ms cubic-bezier(.2, .8, .2, 1);
+  }
 }
 .lm-captions > div {
   flex: 0 1 auto;

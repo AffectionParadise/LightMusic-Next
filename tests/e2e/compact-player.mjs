@@ -47,6 +47,138 @@ async function checkControls(page, label) {
   assert.deepEqual(errors, [], label)
 }
 
+// 将字幕停在实际过渡中间，半途再次展开时第一帧应沿用收起中的位置。
+async function checkCaptionMotion({ w, stage, grip, set, settle, resize }) {
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await set({ reduce: false })
+  const frame = stage.contentFrame()
+  const panel = frame.locator('.lm-captions')
+  await panel.waitFor()
+  await settle()
+  const freeze = async (open, fraction) => {
+    await panel.evaluate((el, fraction) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect()
+        for (const a of el.getAnimations()) {
+          a.pause()
+          a.currentTime = a.effect.getTiming().duration * fraction
+        }
+      })
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-caption-tools'] })
+    }, fraction)
+    await grip.press(open ? 'Enter' : 'Escape')
+    const state = open ? '[data-caption-tools]' : ':not([data-caption-tools])'
+    const box = frame.locator(':root' + state + ' .lm-captions')
+    await box.waitFor()
+    return box.evaluate(el => {
+      const movement = el.getAnimations().find(a => a.transitionProperty === 'bottom')
+      if (movement?.playState !== 'paused') throw Error('missing caption transition')
+      return el.getBoundingClientRect().bottom
+    })
+  }
+  const edge = () => panel.evaluate(el => {
+    for (const a of el.getAnimations()) a.finish()
+    return el.getBoundingClientRect().bottom
+  })
+  const start = await edge()
+  const entering = await freeze(true, 0.4)
+  const end = await edge()
+  const leaving = await freeze(false, 0.4)
+  const reversed = await freeze(true, 0)
+  assert(end < entering && entering < start && end < leaving && leaving < start)
+  assert(Math.abs(reversed - leaving) < 1 && Math.abs(await edge() - end) < 1)
+  await grip.press('Escape')
+  await frame.locator(':root:not([data-caption-tools]) .lm-captions').waitFor()
+  assert(Math.abs(await edge() - start) < 1)
+  assert.equal(await w.locator('.compact-tools').count(), 0)
+  await resize(690, 530, 2)
+  assert(await panel.evaluate(el =>
+    !document.documentElement.hasAttribute('data-caption-motion') && !el.getAnimations().length
+  ), 'resizing the stage must stop the previous caption transition')
+  console.log('PASS caption entrance, exit and interrupted return', { start, entering, end, leaving, reversed })
+}
+
+async function checkStageLayout({ w, set, send, resize }) {
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await set({ reduce: false, foliaAutoHide: true, foliaRandom: true, persistentTransport: true, persistentBack: false })
+  await w.locator('.folia-pin').waitFor()
+  await resize(790, 524, 1)
+  // 只看终点会漏掉固定按钮从播放选项上斜穿的几帧。缩放中途反向，记录每帧的最小边距。
+  const monitor = await w.evaluateHandle(() => {
+    let frame, minimum = Infinity
+    const sample = () => {
+      const boxes = ['footer', '.folia-launch', '.folia-pin'].map(sel => document.querySelector(sel).getBoundingClientRect())
+      for (const [i, a] of boxes.entries()) {
+        minimum = Math.min(minimum, a.top, a.left, innerWidth - a.right, innerHeight - a.bottom)
+        for (const b of boxes.slice(i + 1))
+          minimum = Math.min(minimum, Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom))
+      }
+      frame = requestAnimationFrame(sample)
+    }
+    sample()
+    return () => { cancelAnimationFrame(frame); return minimum }
+  })
+  for (const width of [690, 744, 717, 716, 715, 690]) await resize(width, 524, 1)
+  for (const zoom of [1.25, 1.5, 1.75, 2]) await resize(690, 524, zoom)
+  const gap = await monitor.evaluate(stop => stop())
+  await monitor.dispose()
+  assert(gap >= 5, 'minimum stage control clearance: ' + gap)
+  await set({ hideAudioProgress: true })
+  await w.locator('footer .progress').waitFor({ state: 'detached' })
+  for (const zoom of [2, 1]) {
+    await resize(790, 524, zoom)
+    assert(await w.locator('footer .play').evaluate(play => {
+      const a = play.getBoundingClientRect(), b = play.closest('footer').getBoundingClientRect()
+      return Math.abs(a.left + a.right - b.left - b.right) < 2 && Math.abs(a.top + a.bottom - b.top - b.bottom) < 2
+    }), 'transport centered without timeline at ' + zoom)
+  }
+  await set({ hideAudioProgress: false })
+  await w.locator('footer .progress').waitFor()
+  const fades = await w.evaluateHandle(() => {
+    const targets = ['header .collapse', 'footer .progress'].map(sel => document.querySelector(sel))
+    const counts = [0, 0]
+    const started = e => {
+      if (e.propertyName === 'opacity' && targets.includes(e.target)) counts[targets.indexOf(e.target)]++
+    }
+    document.addEventListener('transitionrun', started)
+    return () => { document.removeEventListener('transitionrun', started); return counts }
+  })
+  await w.mouse.move(15, 150)
+  await send({ type: 'toggle' })
+  await w.locator('footer[data-idle]').waitFor()
+  await w.locator('header .collapse').waitFor({ state: 'hidden' })
+  const transport = w.locator('footer .play')
+  const still = await transport.boundingBox()
+  assert.equal(await w.locator('footer .progress').evaluate(el => getComputedStyle(el).opacity), '0')
+  await w.keyboard.press('Shift')
+  await w.waitForFunction(() => ['header .collapse', 'footer .progress'].every(sel =>
+    getComputedStyle(document.querySelector(sel)).opacity === '1'))
+  assert.deepEqual(await transport.boundingBox(), still)
+  assert.deepEqual(await fades.evaluate(stop => stop()), [2, 2])
+  await fades.dispose()
+  // 空闲播放栏有 12 像素下移。此时改变高度并抬升播放栏，唤醒后不应保留临时偏移。
+  await set({ persistentTransport: false })
+  const idle = w.locator('footer[data-idle]:not([data-persist])')
+  await idle.waitFor()
+  await w.waitForFunction(() => getComputedStyle(document.querySelector('footer')).opacity === '0')
+  await set({ barLift: 32 })
+  await resize(790, 580, 1)
+  await w.keyboard.press('Shift')
+  const footer = w.locator('footer.playback-bar:not([data-idle])')
+  await footer.waitFor()
+  await footer.evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)))
+  const frame = w.locator('main > iframe.folia[data-stage-state="ready"]')
+  const inset = await frame.contentFrame().locator('html').evaluate(el =>
+    parseFloat(el.style.getPropertyValue('--caption-inset')))
+  const dock = await frame.evaluate(el => el.getBoundingClientRect().bottom -
+    document.querySelector('footer.playback-bar').getBoundingClientRect().top)
+  assert(Math.abs(inset - Math.max(0, dock)) < 1.6, JSON.stringify({ inset, dock }))
+  await send({ type: 'toggle' })
+  await set({ reduce: true, foliaRandom: false })
+  await resize(690, 490, 2)
+  console.log('PASS stage control clearance, hidden timeline and idle transitions', { gap })
+}
+
 export async function testCompactPlayer({ app, w, click, shots, send, read, scale }) {
   const win = await app.browserWindow(w)
   const set = (patch) => send({ type: 'settings', patch })
@@ -135,15 +267,29 @@ export async function testCompactPlayer({ app, w, click, shots, send, read, scal
   assert(await stage.evaluate(el => el.getBoundingClientRect().bottom <=
     document.querySelector('.playback-grip').getBoundingClientRect().top + 1
   ), 'timed lyrics must stay above the transport')
+  const caption = stage.contentFrame().locator('.lm-captions > div')
+  const initialCaption = await caption.boundingBox()
+  assert(initialCaption?.height > 0)
   await capture('player-compact-caption')
   await grip.press('Enter')
   await w.locator('.compact-tools .queue-trigger').waitFor()
   await settle()
   await checkControls(w, 'expanded stage controls')
+  const text = await caption.boundingBox()
+  const tools = await w.locator('.compact-tools').boundingBox()
+  const header = await w.locator('header').boundingBox()
+  assert(text?.height > 0 && text.y >= header.y + header.height - 1 &&
+    text.y + text.height <= tools.y + 1, 'captions must fit between the header and expanded tools')
   await capture('player-compact-stage')
   await w.keyboard.press('Escape')
   await w.locator('.compact-tools .queue-trigger').waitFor({ state: 'hidden' })
   assert(await grip.evaluate(el => el === document.activeElement))
+  await settle()
+  const restored = await caption.boundingBox()
+  assert(Math.abs(restored.y - initialCaption.y) < 1 && Math.abs(restored.height - initialCaption.height) < 1,
+    'closing the tools must restore the full caption area')
+  await checkCaptionMotion({ w, stage, grip, set, settle, resize })
+  await checkStageLayout({ w, set, send, resize })
   await set({ style: 'normal', miniWidth: 340, miniLyric: true, miniHide: false,
     miniLyricSize: 18, miniExpandCover: true, miniTextShade: true })
   await send({ type: 'seek', session, time: 4.5 })
@@ -160,6 +306,12 @@ export async function testCompactPlayer({ app, w, click, shots, send, read, scal
       await capture('player-compact-mini', mini)
       assert(await mini.locator('.mini-lyric b').first().evaluate(el => el.scrollWidth <= el.clientWidth + 1))
       const speaker = mini.getByRole('button', { name: 'Volume', exact: true })
+      await mini.mouse.move(-10, 12)
+      await mini.locator('.mini-strip:not(:hover)').waitFor()
+      const line = mini.locator('.mini-lyric b').first()
+      const resting = await line.boundingBox()
+      await speaker.hover()
+      assert.deepEqual(await line.boundingBox(), resting, 'hover does not move or squeeze the lyric')
       await speaker.click()
       await mini.locator('.mini-volume').waitFor()
       assert(await mini.locator('.mini-volume strong').evaluate(el => el.scrollWidth <= el.clientWidth + 1))

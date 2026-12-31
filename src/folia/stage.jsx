@@ -142,9 +142,17 @@ function Stage({ port }) {
         setIndex(next)
       }
     })
+    // 视口高度变动可能不改变宿主上报的占位。不要让上次开合的过渡延迟本帧的字幕适配。
+    const resizeCaptions = () => document.documentElement.removeAttribute('data-caption-motion')
+    window.addEventListener('resize', resizeCaptions)
     const receive = (data) => {
       if (Number.isFinite(data.captionInset)) {
-        document.documentElement.style.setProperty('--caption-inset', Math.max(0, data.captionInset) + 'px')
+        const root = document.documentElement
+        root.style.setProperty('--caption-inset', Math.max(0, data.captionInset) + 'px')
+        const top = Number.isFinite(data.captionTop) ? Math.max(0, data.captionTop) : 0
+        root.style.setProperty('--caption-top', top + 'px')
+        root.toggleAttribute('data-caption-tools', !!data.captionTools)
+        root.toggleAttribute('data-caption-motion', !!data.captionMotion)
         return
       }
       if (data.sampleProbe) {
@@ -320,6 +328,7 @@ function Stage({ port }) {
     }
     return () => {
       selections.cancel()
+      window.removeEventListener('resize', resizeCaptions)
       for (const event of events) window.removeEventListener(event, wake, true)
       port.onmessage = null
       clock.close()

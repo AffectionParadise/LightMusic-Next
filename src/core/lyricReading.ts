@@ -220,8 +220,12 @@ export function vocalWindows(height: number, voices: VocalBands[], rise: number)
 
 // 各声部按优先级排列。先保护同一时刻正在唱的字，再扩展到所在轨和包含译文的完整声部。
 // 不把已放不下的声部重新带入计算，避免两组超长歌词在相邻帧之间争夺视口。
-export function fitVocalBands(height: number, voices: VocalBands[]) {
-  let { top, bottom } = voices[0].focus
+export function fitVocalBands(viewport: number, voices: VocalBands[], clearance = 0) {
+  const { full, focus } = voices[0]
+  // 独唱整句能放下时先让出动效留白。否则在临界高度会丢掉罗马音和翻译，滚动锚点也会退回第一行。
+  if (voices.length === 1 && full.bottom - full.top <= viewport) return { ...full, complete: true }
+  const height = Math.max(focus.bottom - focus.top, viewport - clearance)
+  let { top, bottom } = focus
   const kept = []
   function include(item: Band) {
     const start = Math.min(top, item.top)

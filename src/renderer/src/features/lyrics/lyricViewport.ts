@@ -100,8 +100,7 @@ export function positionLyrics(
   const duet = row.hasAttribute('data-singer')
   const lift = (duet ? 0 : look.shift / 1000) + look.lift / 1000 + look.magnify / 3000
   const clearance = Math.ceil(size * lift)
-  const limit = Math.max(bands[0].focus.bottom - bands[0].focus.top, height - clearance)
-  const region = fitVocalBands(limit, bands)
+  const region = fitVocalBands(height, bands, clearance)
   for (const el of rows)
     el.toggleAttribute('data-overflow-cue', bands.some(b => b.wrapped) && !region.complete)
   const anchor = (duet ? look.duetAnchor : look.anchor) / 100
@@ -116,6 +115,9 @@ export function positionLyrics(
   // 字形上浮与焦点变换不会改变布局盒。只在空间允许时为它们留出上沿，不能让下沿被挤出视口。
   const room = Math.max(0, height - (region.bottom - region.top))
   const upper = Math.min(room * 0.9, clearance)
+  if (voices.length === 1 && region.complete && upper < clearance)
+    list.style.setProperty('--lr-shift-limit', upper + 'px')
+  else list.style.removeProperty('--lr-shift-limit')
   const visible = { top: region.top - upper, bottom: region.bottom }
   const advance = group ? 'approach' : run
   const next = advance && region.complete ? reference.nextElementSibling : null

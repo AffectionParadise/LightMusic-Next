@@ -13,8 +13,16 @@
 .playback-bar[data-mode='compact']:where(:has(.center > :nth-child(5))) {
   --compact-width: 472px;
 }
-main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
-  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2,.7,.2,1);
+@media (prefers-reduced-motion: no-preference) {
+  main.visual-page:not(.reduce, .still-overlays) {
+    --transport-fade: 180ms;
+  }
+  main.visual-page:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
+    transition: opacity var(--transport-fade) ease, translate 220ms cubic-bezier(.2,.7,.2,1);
+  }
+  main.visual-page:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] .progress {
+    transition: opacity var(--transport-fade) ease;
+  }
 }
 .playback-bar[data-mode='compact'][data-idle]:not([data-persist]) {
   opacity: 0;
@@ -64,4 +72,11 @@ main:not(.reduce, .still-overlays) .playback-bar[data-mode='compact'] {
   .playback-bar[data-mode='compact'] .progress .tip {
     bottom: calc(100% + 52px);
   }
+}
+/* 只在设置隐藏时间条时收回它的行列。空闲渐隐保留原位，唤醒时播放键不移动。 */
+.playback-bar[data-mode='compact']:not(:has(.progress)) {
+  --compact-width: 224px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 40px;
+  padding-inline: 12px;
 }

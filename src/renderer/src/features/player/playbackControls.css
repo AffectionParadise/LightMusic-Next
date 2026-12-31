@@ -35,6 +35,7 @@
 }
 main[data-idle-cursor],main[data-idle-cursor] * {cursor:none!important}
 main:has(.playback-bar[data-mode='compact'][data-idle]) header .collapse[data-auto-hide]:not(:focus-visible) {
+  --collapse-hide-delay: var(--transport-fade, 0s);
   opacity: 0;
   pointer-events: none;
   visibility: hidden;

@@ -212,22 +212,49 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     if (!frame || !port || studio || wallpaper || !captions) return
     const host = frame.closest('main')
     if (!host) return
-    let last = -1
+    const bar = host.querySelector<HTMLElement>('.playback-bar')
+    const header = host.querySelector('header')
+    let tools: HTMLElement | null = null
+    let last = -1, lastTop = -1, raised = false
     const update = () => {
-      const bottom = frame.getBoundingClientRect().bottom
-      const bar = host.querySelector('.playback-bar')?.getBoundingClientRect()
-      const inset = bar?.height ? Math.max(0, Math.ceil(bottom - bar.top)) : 0
-      if (inset !== last) port.postMessage({ captionInset: last = inset })
+      const next = bar?.querySelector<HTMLElement>(':scope > .compact-tools') ?? null
+      if (tools !== next) {
+        if (tools) size.unobserve(tools)
+        tools = next
+        if (tools) size.observe(tools)
+      }
+      const rect = frame.getBoundingClientRect()
+      // 工具架和空闲播放栏都有暂时的位移。按布局坐标避让，退场完成后再释放占位。
+      const offset = bar && tools?.offsetParent === bar && tools.offsetHeight
+        ? bar.clientTop + tools.offsetTop : 0
+      const lift = offset < 0
+      const parent = bar?.offsetParent
+      const dockTop = bar && parent
+        ? parent.getBoundingClientRect().top + parent.clientTop - parent.scrollTop + bar.offsetTop
+        : rect.bottom
+      const inset = bar?.offsetHeight ? Math.max(0, Math.ceil(rect.bottom - dockTop - offset)) : 0
+      const top = Math.max(0, Math.ceil((header?.getBoundingClientRect().bottom ?? 0) - rect.top))
+      if (inset === last && top === lastTop && raised === lift) return
+      port.postMessage({
+        captionInset: inset, captionTop: top, captionTools: lift,
+        captionMotion: last >= 0 && raised !== lift && !reduce && !feedback && !still
+      })
+      last = inset
+      lastTop = top
+      raised = lift
     }
     const size = new ResizeObserver(update)
     size.observe(frame)
-    const bar = host.querySelector('.playback-bar')
-    if (bar) size.observe(bar)
+    if (header) size.observe(header)
     const observer = new MutationObserver(update)
     observer.observe(host, { attributes: true, attributeFilter: ['style', 'class'] })
+    if (bar) {
+      size.observe(bar)
+      observer.observe(bar, { childList: true })
+    }
     update()
     return () => { size.disconnect(); observer.disconnect() }
-  }, [port, studio, wallpaper, !!captions])
+  }, [port, studio, wallpaper, !!captions, reduce, feedback, still])
   // Folium 将歌词数组用作挂载键，每次调整都克隆数组会重建预览并打断输入。
   // 同一录音重开也会产生新会话，不能假定旧端口上的待处理歌词已经挂载。
   const sent = useRef<{

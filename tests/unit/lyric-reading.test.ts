@@ -166,6 +166,20 @@ it('keeps a timed secondary track in view before expanding to the full lyric', (
   expect(fitVocalBands(60, [next, voice])).toEqual({ ...next.focus, complete: false })
 })
 
+it('uses the whole viewport before dropping translations for animation clearance', () => {
+  const full = { top: 125, bottom: 217 }
+  const text = { top: 125, bottom: 169 }
+  const voice = { full, text, focus: text }
+  for (const height of [92, 92.5, 94, 98, 110]) {
+    const band = fitVocalBands(height, [voice], 8)
+    expect(band).toEqual({ ...full, complete: true })
+    const { scroll } = lyricPosition(height, 100, band, band)
+    expect(scroll).toBeLessThanOrEqual(full.top)
+    expect(scroll + height).toBeGreaterThanOrEqual(full.bottom)
+  }
+  expect(fitVocalBands(91, [voice], 8)).toEqual({ ...text, complete: false })
+})
+
 it('fits distant active words into distinct windows without changing their relative sizes', () => {
   const band = (top: number, height: number) => ({ top, bottom: top + height })
   const voices = [0, 1200, 2000].map((top, i) => ({

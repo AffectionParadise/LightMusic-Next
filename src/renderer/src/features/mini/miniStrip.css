@@ -85,11 +85,19 @@
 .mini-strip.expand-art:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .mini-art {
   transform: translateX(3px) scale(1.2);
 }
+/* 遮罩显隐只改变颜色，避免悬停或键盘接管时歌词横跳、反复触发省略提示。 */
+.mini-strip.text-shade .mini-lyric {
+  padding-inline: 6px;
+  border-radius: var(--compact-radius);
+}
 .mini-strip.text-shade:not(:hover, :where([data-list-keys]) :focus-within, :has(.exact-editor, :active, [aria-expanded=true])) .mini-lyric {
   color: white;
   background: rgb(0 0 0 / 58%);
-  padding-inline: 6px;
-  border-radius: var(--compact-radius);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mini:not(.reduce, .still-feedback) .mini-strip.text-shade .mini-lyric {
+    transition: color 140ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
 }
 .mini-strip.mini-pairs > :is(button:not(.mini-art), .mini-transport, .heart-button, .timer-badge) {
   transition: opacity 160ms ease-out, transform 210ms cubic-bezier(.2,.8,.2,1);

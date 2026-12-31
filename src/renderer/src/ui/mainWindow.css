@@ -100,7 +100,9 @@ header .brand {
     padding var(--collapse-motion),
     --collapse-disc var(--collapse-paint),
     --collapse-rim var(--collapse-paint),
-    color var(--collapse-paint);
+    color var(--collapse-paint),
+    opacity var(--transport-fade, 0s) ease,
+    visibility 0s linear var(--collapse-hide-delay, 0s);
 }
 /* 圆形背景独立于标准模式较宽的点击区。 */
 .collapse::before {

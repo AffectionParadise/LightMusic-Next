@@ -208,7 +208,7 @@
   color: transparent;
 }
 .lyric-scroll:not(.reading) .line.now .line-body {
-  transform: translateY(calc(-1 * var(--lr-shift, 0.055em)));
+  transform: translateY(calc(-1 * min(var(--lr-shift, 0.055em), var(--lr-shift-limit, 1em))));
 }
 .reduce .lyric-scroll .line.now .line-body {
   transform: none;

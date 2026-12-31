@@ -13,21 +13,11 @@
   -webkit-app-region: no-drag;
 }
 .btn.folia-pin {
-  right: 68px;
-}
-/* 五键播放控制宽 472 像素，两侧各留 110 像素和 12 像素间距后才并排放置两个操作。 */
-@media (max-width: 716px) {
-  .btn.folia-pin {
-    right: 18px;
-    bottom: calc(72px + var(--bar-lift, 0px));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  main.visual-page:not(.reduce, .still-overlays) .btn.folia-pin {
-    transition: opacity 180ms ease, translate 220ms var(--ease-out),
-      right var(--disclosure-time) var(--ease-out), bottom var(--disclosure-time) var(--ease-out),
-      visibility 0s linear 0s;
-  }
+  /* 五键栏宽 472，两侧各留 110 和 12 像素空隙。缩窗时先上移一个按钮间距，再沿栏边向右走。
+     两个方向同时补间会斜穿播放选项，拖动底栏时也必须逐帧跟随实际抬升量。 */
+  --pin-room: calc(100vw - 716px);
+  right: clamp(18px, 68px + var(--pin-room) / 2, 68px);
+  bottom: calc(var(--bar-lift, 0px) + clamp(22px, 72px - var(--pin-room), 72px));
 }
 .btn.folia-pin[aria-pressed='true'] {
   color: var(--action-ink);
@@ -37,8 +27,10 @@
   background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
 /* 右下角入口跟随 Folia 紧凑栏进入空闲状态，开启常驻播放控制时也保持可用。 */
-main.visual-page:not(.reduce, .still-overlays) :is(.folia-launch,.folia-pin) {
-  transition: opacity 180ms ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
+@media (prefers-reduced-motion: no-preference) {
+  main.visual-page:not(.reduce, .still-overlays) :is(.folia-launch,.folia-pin) {
+    transition: opacity var(--transport-fade) ease, translate 220ms cubic-bezier(.2, .7, .2, 1), visibility 0s linear 0s;
+  }
 }
 main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-persist]))
   :is(.folia-launch,.folia-pin) {
@@ -46,7 +38,7 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   pointer-events: none;
   translate: 0 12px;
   visibility: hidden;
-  transition-delay: 0s, 0s, 180ms;
+  transition-delay: 0s, 0s, var(--transport-fade, 0s);
 }
 .backdrop.folia-tools {
   place-items: end;
