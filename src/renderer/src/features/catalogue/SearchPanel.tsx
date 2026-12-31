@@ -2,7 +2,8 @@ import { useRecentSearches } from './useRecentSearches'
 import { programInput } from '../../../../shared/radio'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../lib/appContract'
-import { type RefObject, useState, useLayoutEffect, useEffect, useRef } from 'react'
+import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
+import { useSearchComposition } from './useSearchComposition'
 import { useSearchSuggestions } from './useSearchSuggestions'
 import { SearchHistoryList } from './SearchHistoryList'
 import { History, ArrowUpLeft, ChevronDown, Search, ArrowRight, Link2 } from 'lucide-react'
@@ -92,13 +93,9 @@ export function SearchPanel({
   useLayoutEffect(() => {
     input.current?.setCustomValidity(problem)
   }, [input, problem])
-  const leavingComposition = useRef(false)
-  const [clearing, keepClear] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [preedit, compose] = useState<string>()
-  useLayoutEffect(() => compose(undefined), [q, source, kind])
-  const composing = preedit !== undefined
-  const value = preedit ?? q
+  const ime = useSearchComposition(q, source, kind, edit, cancelPending, setEditing)
+  const { value, composing, clearing, keepClear } = ime
   const music = kind === 'music',
     byId = kind.endsWith('Id')
   const inputTerm = value.trim()
@@ -199,13 +196,7 @@ export function SearchPanel({
     <>
       <div
         className="lookup-chrome"
-        onPointerDownCapture={(e) => {
-          // Chromium 在选择器获得焦点前先把拼音原样结束，不能将它当成已确认的搜索词。
-          const target = e.target as Element
-          leavingComposition.current = composing && !!target.closest('.source-picker, .lookup-tabs, .field-clear')
-          // 空框开始组字时，丢弃拼音会让清空键在 pointerdown 与 click 之间失效。
-          keepClear(composing && !!target.closest('.field-clear'))
-        }}
+        onPointerDownCapture={(e) => ime.pointerDown(e.target as Element)}
         onPointerCancel={() => keepClear(false)}
         onBlurCapture={(e) => {
           if (e.target.matches('.field-clear')) keepClear(false)
@@ -320,34 +311,19 @@ export function SearchPanel({
             aria-activedescendant={visible && active >= 0 ? 'lookup-tip-' + active : undefined}
             onFocus={() => showRecent(false)}
             onBlur={() => setEditing(false)}
-            onCompositionStart={(e) => {
-              leavingComposition.current = false
-              cancelPending()
-              compose(e.currentTarget.value)
-            }}
-            onCompositionEnd={(e) => {
-              compose(undefined)
-              if (leavingComposition.current && e.currentTarget.value === preedit) return
-              edit(e.currentTarget.value)
-              setEditing(document.activeElement === e.currentTarget)
-            }}
+            onCompositionStart={ime.start}
+            onCompositionUpdate={ime.update}
+            onCompositionEnd={ime.end}
+            onKeyUp={ime.keyUp}
             onChange={(e) => {
               // 上次提交可能已将仍有焦点的输入框滚出视口。
               e.currentTarget.form?.scrollIntoView({ block: 'nearest' })
-              setEditing(true)
               setActive(-1)
               setProblem('')
-              // 拼音只留在输入框，不能写入可恢复的草稿或触发跨音源查询。
-              if (composing || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
-              else edit(e.currentTarget.value)
+              ime.change(e.currentTarget.value, (e.nativeEvent as InputEvent).isComposing)
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || e.keyCode === 229 || composing) {
-                e.stopPropagation()
-                if (e.key === 'Tab') leavingComposition.current = true
-                if (e.key === 'Enter') e.preventDefault()
-                return
-              }
+              if (ime.keyDown(e)) return
               if (visible && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
                 e.preventDefault()
                 const i =
@@ -377,8 +353,7 @@ export function SearchPanel({
             label={cn('清除输入', 'Clear input')}
             size={17}
             onClear={() => {
-              keepClear(false)
-              compose(undefined)
+              ime.reset()
               edit('')
               setProblem('')
             }}
