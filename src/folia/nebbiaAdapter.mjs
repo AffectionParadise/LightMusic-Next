@@ -78,7 +78,8 @@ export interface NebbiaLayoutOptions {
   code = once(code, 'private rebuild() {', 'private rebuild(preserveWindow = false) {\n        if (!preserveWindow) this.reusable = false;')
   code = once(code, 'const { lines, seed, title, artist } = this.song;', `const { seed, title, artist } = this.song;
         const { lines, offset, start, end, tail } = nebbiaWindow(this.song.lines, this.input.currentTime.get());
-        this.pendingLayout = preserveWindow;
+        // 字形和涂鸦仍在异步加载时保留上一张已提交的画面，避免用新歌曲或参数绘制旧布局。
+        this.pendingLayout = true;
         this.rangeStart = start;
         this.rangeEnd = end;`)
   code = once(code, 'this.tuning.doodle, doodles), this.tuning.credits ?', 'this.tuning.doodle, doodles, offset), tail && this.tuning.credits ?')
