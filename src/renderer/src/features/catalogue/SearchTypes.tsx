@@ -10,7 +10,7 @@ import { useContext as useAccountContext, useState, useRef, useLayoutEffect } fr
 import { AccountActions } from '../accounts/CloudLike'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { useItemMenu } from '../../ui/useItemMenu'
-import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus, tabLayoutWidth } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { ArrowLeft, Hash } from 'lucide-react'
 
@@ -153,8 +153,8 @@ export function SearchTypes({
       if (!node.clientWidth) return
       const style = getComputedStyle(node)
       const gap = parseFloat(style.columnGap) || 0
-      const backWidth = back ? back.getBoundingClientRect().width + gap : 0
-      const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
+      const backWidth = back ? tabLayoutWidth(back) + gap : 0
+      const widths = Array.from(measure.children, tabLayoutWidth)
       const more = widths.pop()!
       // 先测量整行，只有关键词层级常驻编号入口。
       const total = widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1)

@@ -27,6 +27,11 @@ type Props<K extends string> = {
   actions?: (id: K) => ReactNode
 }
 
+// 标签和测量项均使用 border-box。保留布局宽度的小数，与间距同单位，避免入场缩放影响折叠。
+export function tabLayoutWidth(cell: Element) {
+  return parseFloat(getComputedStyle(cell).width) || 0
+}
+
 // 按全部选项测宽，包括暂时收进更多菜单的项。若只按可见按钮限宽会无法再次展开。
 export function fitTabRow(row: HTMLElement, css: CSSStyleDeclaration, content: number) {
   const padding = parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd)
@@ -34,7 +39,7 @@ export function fitTabRow(row: HTMLElement, css: CSSStyleDeclaration, content: n
   const frame = padding + border
   // 非整数显示缩放时为分数像素留出余量。
   row.style.setProperty('--choices-width', Math.ceil(content + frame + 1) + 'px')
-  return row.getBoundingClientRect().width - frame
+  return tabLayoutWidth(row) - frame
 }
 
 // 仅移动焦点，切换视图可能清空选择或发起网络请求。
@@ -84,8 +89,8 @@ export function PageTabs<K extends string>({
       if (!row.clientWidth || !moreCell) return
       const css = getComputedStyle(row)
       const gap = parseFloat(css.columnGap)
-      const widths = cells.map((el) => el.getBoundingClientRect().width + gap)
-      const more = moreCell.getBoundingClientRect().width + gap
+      const widths = cells.map((el) => tabLayoutWidth(el) + gap)
+      const more = tabLayoutWidth(moreCell) + gap
       const total = widths.reduce((sum, width) => sum + width, 0)
       let space = fitTabRow(row, css, total - gap) + gap - 1
       let count = widths.length
@@ -113,6 +118,7 @@ export function PageTabs<K extends string>({
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(row)
+    if (moreCell) observer.observe(moreCell)
     cells.forEach((cell) => observer.observe(cell))
     return () => observer.disconnect()
   }, [signature, selected, folded, en])

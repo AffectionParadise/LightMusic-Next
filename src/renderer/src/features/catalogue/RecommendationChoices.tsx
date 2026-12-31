@@ -1,6 +1,6 @@
 import { sourceSections } from '../../../../shared/sourceSections'
 import { Icon as ControlIcon, moveSegment, type IconName } from '../../ui/Controls'
-import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus, tabLayoutWidth } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import {
   ChevronDown,
@@ -61,7 +61,7 @@ export function RecommendationChoices({
     const row = root.current!,
       ruler = meter.current!
     function measure() {
-      const cells = Array.from(ruler.children, (node) => node.getBoundingClientRect().width)
+      const cells = Array.from(ruler.children, tabLayoutWidth)
       const extra = cells.pop()!
       const activeWidth = cells.pop()!
       const style = getComputedStyle(row)

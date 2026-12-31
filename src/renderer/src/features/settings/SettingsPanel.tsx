@@ -38,7 +38,6 @@ export function SettingsPanel({
   const clearHit = useRef<(() => void) | undefined>(undefined)
   const realign = useRef<(() => void) | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
-  const anchors = useRef<HTMLDivElement>(null)
   const pageId = useId()
   const list = useRef<HTMLDivElement>(null)
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
@@ -228,26 +227,9 @@ export function SettingsPanel({
     }
   }, [tab, searching])
   useLayoutEffect(() => {
-    if (searching) {
-      list.current?.children[cursor.index]?.scrollIntoView({ block: 'nearest' })
-      return
-    }
-    const bar = anchors.current
-    const active = bar?.children[current]
-    if (!bar || !active) return
-    // 仅在横向栏内显示目标标签。滚动外层可能导致矮屏下焦点编辑器被页脚遮挡。
-    const reveal = () => {
-      const item = active.getBoundingClientRect()
-      const strip = bar.getBoundingClientRect()
-      if (item.left < strip.left) bar.scrollLeft += item.left - strip.left
-      else if (item.right > strip.right) bar.scrollLeft += item.right - strip.right
-    }
-    reveal()
-    const resize = new ResizeObserver(reveal)
-    resize.observe(bar)
-    resize.observe(active)
-    return () => resize.disconnect()
-  }, [current, cursor, searching, tab, query])
+    // 页内锚点由 SlidingMark 保持可见，避免缩窗时抢走键盘正在浏览的标签。
+    if (searching) list.current?.children[cursor.index]?.scrollIntoView({ block: 'nearest' })
+  }, [cursor, searching, tab, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || field.current?.closest('[inert]'))
@@ -385,7 +367,6 @@ export function SettingsPanel({
                 className="pref-anchors page-tabs"
                 key={'anchors-' + tab}
                 onKeyDown={moveTabFocus}
-                ref={anchors}
                 role="group"
                 aria-label={cn('页内导航', 'Jump to section')}
                 data-wheel-page={pageId}
