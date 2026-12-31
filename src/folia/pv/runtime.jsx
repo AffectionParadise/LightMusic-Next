@@ -123,7 +123,10 @@ function start(config, port, storage) {
     prompting = true
     try {
       const confirmed = await request({ type: 'confirm', action })
-      if (action === 'reset' && confirmed) sourceRevision++
+      if (action === 'reset' && confirmed) {
+        sourceRevision++
+        cancelRead()
+      }
       return confirmed === true
     } finally {
       prompting = false
@@ -133,6 +136,15 @@ function start(config, port, storage) {
   engine.ask = message => engine.confirmAction(message.startsWith('未载入') ? 'silent' : 'lyrics')
   engine.previewStarted = () => port.postMessage('preview')
   engine.readProject = readProject
+  let readRevision = 0
+  const cancelRead = () => { readRevision++ }
+  engine.readRevision = () => readRevision
+  engine.beginRead = () => {
+    const revision = ++readRevision
+    return () => revision === readRevision && !closing && !state.exporting
+  }
+  byId('lyrics').addEventListener('input', cancelRead)
+  window.addEventListener('pagehide', cancelRead, { once: true })
   engine.busy = () => saving || closing || prompting
   // 如果解码中途改选了本机音乐，只能使用最后一次选择的音轨，不能拿上一首的缓存开始编码。
   let extraction
@@ -203,6 +215,7 @@ function start(config, port, storage) {
   wave.onclick = async () => {
     if (!await engine.audioReady()) return
     if (!state.audio) return problem(t('请先载入音乐', 'Load audio first'))
+    engine.flushPlan()
     const buffer = state.audio.buffer
     const range = api.exportRange()
     const span = range && engine.exportSpan(state.plan, range)
@@ -259,6 +272,7 @@ function start(config, port, storage) {
       return
     }
     closing = true
+    cancelRead()
     engine.commitLine()
     api.pause()
     if (!await persist() && !await engine.confirmAction('discard')) {

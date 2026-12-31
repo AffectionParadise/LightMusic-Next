@@ -11,6 +11,7 @@ import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
+import { checkPublish } from '../helpers/pv-publish.mjs'
 import { checkProjectState } from '../helpers/pv-project-state.mjs'
 import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
@@ -154,6 +155,8 @@ async function testEditor() {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (process.argv.includes('--publish'))
+    return checkPublish({ frame, w, pick, waitFile })
   if (process.argv.includes('--project'))
     return checkProjectState({ frame, w, app, en, shot, pick, waitFile, status, decision, answer })
   if (process.argv.includes('--redesign'))

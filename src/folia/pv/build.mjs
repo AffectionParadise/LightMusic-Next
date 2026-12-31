@@ -2,6 +2,8 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Script } from 'node:vm'
+import { adaptProjectActions } from './projectActions.mjs'
+import { adaptTechniquePanel } from './techniquePanel.mjs'
 
 // 只为编辑器时间轴换色，不改镜头的排版、预览和视频帧里的颜色。
 function timelineStyle(html) {
@@ -216,7 +218,7 @@ export function editorPage(source) {
   // 歌词输入会延迟重排。先提交尚未执行的重排，再用实际镜头决定是否需要空画面确认。
   adapt('function replan() {', 'function replan() {\n  clearTimeout(replanTimer); replanTimer = 0;')
   adapt(/if \(S\.exporting\) return;\n  \/\/ 大きな動画用[^\n]*/,
-    'if (S.exporting || J.busy()) return;\n  if (replanTimer) replan();\n' +
+    'if (S.exporting || J.busy()) return;\n  J.flushPlan();\n' +
     "  if (!S.plan.lines.length && !await J.confirmAction('empty')) return;")
   adapt("txt.textContent = '错误：' + (e && e.message ? e.message : e);\n    console.error(e);",
     "txt.textContent = ac.signal.aborted ? '已取消导出' : '错误：' + (e && e.message ? e.message : e);")
@@ -309,6 +311,8 @@ export function editorPage(source) {
     for (const prefix of ['已解锁：', '已锁住：'])
       adapt("toast('" + prefix + "' + " + name + ")", "toast(J.uiLabel('" + prefix + "') + J.uiLabel(" + name + "))")
   }
+  adaptProjectActions(adapt)
+  adaptTechniquePanel(adapt)
   return timelineStyle(html)
 }
 

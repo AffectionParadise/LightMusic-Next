@@ -105,10 +105,40 @@ async function inspectStyles({ frame, shot }) {
   console.log('风格卡片与手动选择', data)
 }
 
+async function inspectGroupState(frame, groups) {
+  // 用一开一关的分组核对恢复逻辑，避免全部展开或全部收起也能通过。
+  const opened = () => groups.evaluateAll(items => items.filter(item => item.open)
+    .map(item => item.querySelector('summary .lk').dataset.lk))
+  const layout = groups.filter({ has: frame.locator('[data-lk=layout]') })
+  const text = groups.filter({ has: frame.locator('[data-lk=treat]') })
+  if (await layout.evaluate(el => el.open)) await layout.locator('summary .tg-name').click()
+  if (!await text.evaluate(el => el.open)) await text.locator('summary .tg-name').click()
+  const before = await opened()
+  const filter = frame.locator('#techFilter')
+  await filter.fill('center')
+  assert.ok((await opened()).includes('layout'))
+  const invert = layout.locator('[data-a=flip]')
+  await invert.press('Space')
+  await invert.press('Space')
+  await filter.press('Escape')
+  assert.equal(await filter.inputValue(), '')
+  assert.ok(await atFocus(filter))
+  const cleared = await opened()
+  const manual = frame.locator('.pv-random-count button')
+  await manual.click()
+  assert.ok((await opened()).some(name => !before.includes(name)))
+  await manual.click()
+  const restored = await opened()
+  console.log('手法分组展开状态', { before, cleared, restored })
+  assert.deepEqual(cleared, before)
+  assert.deepEqual(restored, before)
+}
+
 async function inspectLibrary({ frame, w, shot, settle }, size) {
   await frame.locator('[data-tab=tech]').click()
   const groups = frame.locator('#techLists .tgroup')
   assert.equal(await groups.count(), 10)
+  await inspectGroupState(frame, groups)
   for (const group of await groups.all()) {
     if (await group.evaluate(el => el.open)) continue
     const title = group.locator('summary .tg-name')
@@ -161,7 +191,30 @@ async function inspectLibrary({ frame, w, shot, settle }, size) {
   await invert.press('Space')
   await settle(col)
   assert.deepEqual(await selected(), snapshot)
-  console.log('通过手法名称提示、指针和键盘勾选、深滚动反选及连续导航')
+  const lock = group.locator('summary .lk')
+  await center(lock)
+  await lock.focus()
+  await settle(col)
+  const lockTop = await top()
+  const locked = () => lock.evaluate(el => !!window.J.ui.project.locks.tech[el.dataset.lk])
+  const initial = await locked()
+  const tip = await lock.getAttribute('data-tip')
+  await w.keyboard.press('Space')
+  assert.ok(await atFocus(lock), '切换分组锁后焦点丢失')
+  assert.equal(await locked(), !initial)
+  assert.equal(await lock.getAttribute('aria-pressed'), String(!initial))
+  assert.notEqual(await lock.getAttribute('data-tip'), tip)
+  assert.ok(Math.abs(await top() - lockTop) < 2, '锁定后手法分组位置改变')
+  await w.keyboard.press('Tab')
+  assert.ok(await atFocus(group.locator('[data-a=on]')))
+  await w.keyboard.press('Shift+Tab')
+  assert.ok(await atFocus(lock))
+  await w.keyboard.press('Enter')
+  assert.ok(await atFocus(lock))
+  assert.equal(await locked(), initial)
+  assert.equal(await lock.getAttribute('data-tip'), tip)
+  assert.deepEqual(await selected(), snapshot)
+  console.log('通过手法名称提示、指针和键盘勾选、深滚动反选、锁定及连续导航')
 }
 
 async function inspectLines({ frame, shot, settle }) {
