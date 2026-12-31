@@ -65,7 +65,8 @@ export async function saveTarget(request, name, quick = false) {
   const choice = await request({ type: 'begin', token, name: name.slice(0, 180), format, quick })
   if (choice.status === 'cancel') return
   const check = result => {
-    if (result.status !== 'ok') throw Error('无法写入文件，请检查位置和可用空间')
+    if (result.status !== 'ok') throw Error(document.documentElement.lang === 'en'
+      ? 'Unable to write the file. Check the location and available space.' : '无法写入文件，请检查位置和可用空间')
     return result
   }
   check(choice)

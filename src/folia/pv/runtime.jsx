@@ -2,10 +2,13 @@ import { createRoot } from 'react-dom/client'
 import { Hints } from '../../renderer/src/ui/Tooltip'
 import { hintTitles } from '../../renderer/src/ui/hintTitles'
 import { trackFile, readProject, requests, saveFile, saveTarget } from './files'
-import { labelLine, lineCounts, localize, uiLabel, englishBadges, effectSummary } from './labels'
+import { labelLine, lineCounts, localize, uiLabel, englishBadges, effectSummary, setFeedback } from './labels'
 import { prepareWorkspace } from './workspace'
 import './workspace.css'
 import './interaction.css'
+import './compact.css'
+import './lineCards.css'
+import './libraryCards.css'
 
 const byId = id => document.getElementById(id)
 const engine = window.J
@@ -101,6 +104,7 @@ function start(config, port, storage) {
   save.dataset.tip = t('另存工程文件 · Ctrl+S。编辑会自动写入本机草稿。', 'Save a project file · Ctrl+S. Drafts are saved locally.')
   save.removeAttribute('title')
   engine.uiLabel = uiLabel
+  engine.setFeedback = setFeedback
   engine.labelLine = labelLine
   engine.lineCounts = lineCounts
   engine.englishBadges = englishBadges
@@ -255,6 +259,7 @@ function start(config, port, storage) {
       return
     }
     closing = true
+    engine.commitLine()
     api.pause()
     if (!await persist() && !await engine.confirmAction('discard')) {
       closing = false
@@ -262,19 +267,26 @@ function start(config, port, storage) {
     }
     port.postMessage('close')
   }
-  function quickExport() {
-    if (busy() || closing || extracting || prompting) return
-    quick = true
-    void api.runExport('mp4').finally(() => { quick = false })
+  async function quickExport() {
+    try {
+      if (busy() || closing || extracting || prompting) return
+      engine.commitLine()
+      quick = true
+      await api.runExport('mp4')
+    } finally {
+      quick = false
+      port.postMessage('quick-finished')
+    }
   }
   port.addEventListener('message', ({ data }) => {
     if (data === 'leave') void leave()
-    if (data === 'quick') quickExport()
+    if (data === 'quick') void quickExport()
   })
   document.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented || prompting) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
+      engine.commitLine()
       byId('btnSave').click()
     }
     if (e.key === 'Escape' && !state.tap && byId('tour').hidden) {

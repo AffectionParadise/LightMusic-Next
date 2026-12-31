@@ -23,13 +23,6 @@
   content: '仅手动'; font-size: 11px; line-height: 1.4; color: var(--muted); padding: 0 4px 5px; text-align: center;
 }
 html:lang(en) #app :is(.tcard,.stile).set-off::after { content: 'Manual only'; }
-#app .tgroup .checks.tech-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 115px), 1fr)); }
-#app .tcard .tcard-name { display: flex; flex-wrap: wrap; width: 100%; overflow: visible; }
-#app .tcard .tcard-name .pv-card-label {
-  flex: 1 0 calc(100% - 35px); text-align: left; overflow-wrap: anywhere; white-space: normal;
-  text-overflow: clip; overflow: visible; line-height: 1.4; font-size: 12px;
-}
-#app .tcard-name .set-badge { margin: 0 0 2px 4px; }
 #app .pv-random-count { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 4px 0 10px; }
 #app .pv-random-count button { margin-left: 6px; }
 #app .pv-random-count button[aria-pressed=true] { background: var(--selected); color: var(--highlight); }

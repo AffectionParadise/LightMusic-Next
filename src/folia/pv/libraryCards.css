@@ -1,0 +1,125 @@
+/* 沿用设置页主题浏览器的缩略图、名称、说明层次。常规三栏的手法区最窄约 206px，仍可并排对照两项。 */
+#app :is(.style-grid, .cut-pick .tech-grid),
+#app .tgroup .checks.tech-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--pv-tile-width, 112px)), 1fr));
+  gap: 8px;
+}
+#app .tgroup .checks.tech-grid {
+  --pv-tile-width: 98px;
+}
+#app .tgroup {
+  min-width: 0;
+  border-radius: var(--panel-radius);
+}
+#app .tgroup .tg-name {
+  font-size: 13px;
+  font-weight: 650;
+}
+#app .tgroup .tg-cnt {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#app .pv-random-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-block: 8px 12px;
+  font-variant-numeric: tabular-nums;
+}
+#app .pv-random-count button {
+  margin: 0;
+}
+
+#app .style-grid .stile,
+#app :is(.tgroup, .cut-pick) .tcard {
+  min-width: 0;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 4px 3px;
+  padding: 4px 4px 7px;
+  border-radius: var(--field-radius);
+  background-color: var(--panel);
+  transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), scale .14s var(--ease-out);
+}
+#app :is(.stile, .tcard) canvas {
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: var(--compact-radius);
+}
+/* 两种上游卡片的标记层级不同。保留文字和提示的原节点，让徽标在名称下方与手动状态一起换行。 */
+#app .stile .badges,
+#app .tcard .tcard-name {
+  display: contents;
+}
+#app .stile > span:not(.badges),
+#app .tcard .tcard-name > span:not(.pv-check-slot, .set-badge) {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 2px;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  text-align: center;
+  font: 500 12px/1.45 var(--ui);
+}
+/* 复选框沿用共享的命中面积和焦点环，名称取走同一行其余空间。 */
+#app .tgroup .tcard .tcard-name .pv-card-label {
+  flex-basis: calc(100% - 28px - 3px);
+  padding-inline: 0;
+  text-align: start;
+}
+#app .cut-pick .tcard:not(:has(canvas)) {
+  align-content: center;
+}
+#app :is(.stile, .tcard) .set-badge,
+#app :is(.stile, .tcard).set-off::after {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font: 500 11px/1.4 var(--ui);
+  background: var(--hover);
+  color: var(--muted);
+}
+#app :is(.stile, .tcard).set-off::after {
+  border-color: var(--line);
+  background: var(--pv-range);
+  color: var(--highlight);
+}
+
+:where(html:not([data-list-keys])) #app :is(.tcard, .stile):hover {
+  background-color: var(--raised2);
+}
+#app :is(.stile[aria-pressed=true], .cut-pick .tcard.is-on) {
+  background-color: var(--selected);
+  border-color: var(--accent);
+  color: var(--highlight);
+}
+#app :is(.stile, .tcard):active {
+  scale: .98;
+  transition-duration: 0s;
+}
+@media (forced-colors: active) {
+  #app .cut-pick .tcard.is-on {
+    border: 2px solid Highlight;
+  }
+  #app :is(.stile, .tcard).set-off::after {
+    border-color: CanvasText;
+  }
+}

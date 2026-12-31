@@ -118,6 +118,8 @@ export async function checkEditorModes({ frame, w, shot, settle }) {
   await el('modePro').press('ArrowLeft')
   await frame.locator('.is-easy:not(.is-mobile)').waitFor()
   await inspectFields(frame, '简易')
+  await el('pvPreferences').click()
+  await settle(el('pvPreferenceFields'))
   await toggle(frame, el('eGlobalFx'))
   await checkPicker(frame, w, el('eAspect'), () => shot('easy-picker'))
   await checkRights({ frame, w, shot, settle }, 'easy')

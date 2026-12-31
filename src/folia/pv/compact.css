@@ -1,0 +1,92 @@
+@import '../../renderer/src/ui/disclosure.css';
+
+/* 折叠时不在滚动区留下空卡片，跨曲偏好和本次方案分别呈现。 */
+#app .pv-preferences {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+}
+#app #pvPreferences {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 44px; padding: 10px 13px;
+  border: 0; border-radius: inherit; font-size: 13px; font-weight: 600;
+  --disclosure-label-wrap: normal;
+}
+#app #pvPreferences svg { flex: none; color: var(--highlight); }
+#app #pvPreferences svg:last-child { margin-left: auto; transition: rotate var(--disclosure-time) var(--ease-out); }
+#app #pvPreferences[aria-expanded=true] svg:last-child { rotate: 180deg; }
+#app .pv-preferences > div:first-child { border-radius: inherit; }
+#app #pvPreferenceFields { padding-inline: 13px; }
+#app #pvPreferenceFields h3 { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+#app #pvPreferenceFields .pv-tools { padding-top: 10px; margin-bottom: 0; border-bottom: none; gap: 8px; }
+#app #pvPreferenceFields .pick-sets { margin: 0; }
+#app .easy-hero { text-align: left; gap: 9px; }
+#app .easy-hero .theme-row { display: grid; grid-template-columns: auto minmax(0,1fr); font-size: 13px; }
+#app .easy-hero .theme-row select { min-width: 0; width: 100%; }
+#app .easy-hero .hint { font-size: 12px; line-height: 1.55; color: var(--muted); }
+#app #btnOmakaseBig { justify-content: center; gap: 7px; font-size: 14px; }
+#app:not(.is-mobile) #btnOmakaseBig { display: flex; align-items: center; }
+#app .easy-sec > h3 { margin: 0 0 10px; }
+#app .easy-sec .easy-grid { gap: 7px; }
+#app .easy-sec .now-row { gap: 8px; grid-template-columns: minmax(64px, 31%) minmax(0, 1fr); }
+#app .easy-sec .now-row .k { overflow-wrap: anywhere; color: var(--muted); }
+#app .easy-sec .now-row .v { min-width: 0; }
+#app .easy-sec .now-row + .now-row { padding-top: 7px; border-top: 1px solid var(--line); }
+#app .easy-sec .now { gap: 7px; }
+#app .easy-sec .now-row :is(.v, .k) { font-size: 12.5px; line-height: 1.5; }
+
+/* 行数与标题共用展开热区。歌词文件、清空和语法各自保留独立命中位置。 */
+#app.is-mobile .sec:has(> .sec-h) { padding-top: 6px; }
+#app.is-mobile .sec.fold { padding-bottom: 6px; }
+#app.is-mobile .sec > .sec-h {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: center;
+  gap: 5px; margin-inline: -6px;
+}
+#app.is-mobile .sec > .sec-h h2 {
+  grid-area: 1/1; min-height: 38px; padding: 6px; border-radius: var(--row-radius);
+  font-size: 14px; transition: background-color var(--field-out), color var(--field-out);
+}
+#app.is-mobile .sec > .sec-h h2:hover { background: var(--hover); }
+#app.is-mobile .sec > .sec-h h2:active { background: var(--selected); }
+#app.is-mobile .sec > .sec-h h2::before {
+  content: ''; width: 7px; height: 7px; flex: none; order: 1; margin: 0 5px 3px auto;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg; transition: rotate var(--disclosure-time) var(--ease-out);
+}
+#app.is-mobile .sec.fold > .sec-h h2::before { rotate: -45deg; }
+#app.is-mobile .sec-h h2:has(#linesInfo) { flex-wrap: wrap; gap: 4px 7px; }
+#app.is-mobile .sec-h #linesInfo {
+  flex: 1; min-width: fit-content; white-space: normal; text-align: end;
+  font: 400 12px/1.45 var(--ui); font-variant-numeric: tabular-nums;
+}
+#app.is-mobile .sec-btns { margin-inline: 6px; }
+#app.is-mobile .sec-btns > * { flex: 1 0 auto; min-height: 34px; }
+#app.is-mobile .sec.fold .sec-btns { display: none; }
+#app.is-mobile .bar { padding: 7px 10px; flex-wrap: nowrap; }
+#app.is-mobile .bar > .modes { min-width: 0; flex: 1; }
+#app.is-mobile .bar > .modes button { min-width: 0; padding-inline: 4px; }
+#app.is-mobile .bar > #btnMenu { min-width: 36px; min-height: 36px; }
+#app.is-mobile .bar > .omk-top { flex: none; margin: 0; }
+#app.is-mobile .pv-project-panel > #btnOmakaseTop {
+  display: inline-flex; width: 100%; min-height: 36px; margin: 0; order: 0;
+}
+#app.is-mobile .col-left { padding-top: 0; }
+#app.is-mobile .col-stage { gap: 7px; }
+#app.is-mobile .easy { padding-block: 0; }
+#app.is-mobile .transport .hist-btns { gap: 2px; }
+#app.is-mobile .transport .hist-btns button { width: 36px; min-height: 36px; }
+@media (max-width: 460px) {
+  #app.is-mobile .sec-h #linesInfo { order: 2; flex: 1 0 100%; min-width: 0; text-align: start; }
+  #app.is-mobile .sec-h .sec-btns { flex-wrap: wrap; }
+  #app.is-mobile .bar { gap: 5px; padding-inline: 7px; }
+  #app.is-mobile .modes button { font-size: 12px; }
+}
+@media (max-height: 300px) {
+  #app.is-mobile .bar { padding-block: 3px; }
+  #app.is-mobile #lyrics { height: min(116px, 54dvh); }
+  #app.is-mobile .pv-project-panel { padding: 8px; gap: 6px; }
+}
+@media (forced-colors: active) {
+  #app.is-mobile .sec > .sec-h h2::before { border-color: ButtonText; }
+}

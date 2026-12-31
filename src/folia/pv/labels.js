@@ -51,7 +51,29 @@ const english = {
   '键执行。': 'to randomize.',
   '此操作无法撤销。': 'This cannot be undone.', '歌词、歌名、艺人': 'Lyrics, title and artist',
   '时间点、逐行设置、导出范围': 'Timing, line edits and export range',
-  '风格、特效、配色、字体等设置': 'Style, effects, colors and fonts'
+  '风格、特效、配色、字体等设置': 'Style, effects, colors and fonts',
+  '生成新方案': 'New variation', '方案': 'Variation', '已锁住：': 'Locked · ', '已解锁：': 'Unlocked · ',
+  '此位置没有镜头': 'No shot at this position', '间奏': 'Interlude', '〔间奏〕': '[Interlude]',
+  '简体中文': 'Simplified Chinese', '繁體中文': 'Traditional Chinese', '日本語': 'Japanese', '한국어': 'Korean',
+  '已撤销': 'Undone', '已重做': 'Redone', '已初始化': 'Project reset',
+  '已清除歌词（可用“撤销”或 Ctrl+Z 找回）': 'Lyrics cleared. Use Undo or Ctrl+Z to restore them.',
+  '这个位置没有可以重新抽选的镜头': 'No shot at this position', '这一行没有更多镜头': 'No more shots on this line',
+  '这个镜头一键随机': 'New shot variation', '随机编排这个镜头': 'Shot rearranged',
+  '配色：已更换强调色与错位色 A/B': 'Accent and offset colors updated', '编排：已重新随机布局与动态': 'Layout and motion shuffled',
+  '竖屏画面：分成左右': 'Portrait · Left and right', '竖屏画面：分成上下': 'Portrait · Top and bottom',
+  '已取消留出中央': 'Center space released', '已留出中央：文字与特效放在上下': 'Center clear · Top and bottom',
+  '已留出中央：文字与特效放在左右': 'Center clear · Left and right',
+  '背景：绿幕（仅白色文字和特效）': 'Green screen · White text and effects only',
+  '背景：黑底（仅白色文字和特效）': 'Black background · White text and effects only',
+  '背景：常规（风格配色）': 'Style background', '手机版面最高以 1080p 导出': 'Compact mode exports at up to 1080p'
+}
+
+export function setFeedback(key, enabled) {
+  const names = {
+    extra: 'Extra effects', extra2: 'Extra effects 2', wa: 'Japanese effects', typo: 'Typography',
+    kinetic: 'Kinetic lettering', horror: 'Horror effects', unify: 'Consistency', typeset: 'Typesetting'
+  }
+  return (names[key] || key) + (enabled ? ' · On' : ' · Off')
 }
 
 export function uiLabel(text) {
@@ -101,14 +123,18 @@ export function labelLine(row, number, manual) {
 const guide = [
   ['Enter lyrics', 'Use one line per phrase. Blank lines leave short pauses. Write [间奏 8] for an eight-second instrumental break.'],
   ['Load audio', 'Load a file to detect its beat, or tap along to time each line. You can also work without audio.'],
-  ['Generate a variation', 'Generate a style, motion, palette and layout together. Use Previous to return to an earlier variation.'],
+  ['New variation', 'Change the style, palette and layout together. Use Previous in the preview to go back.'],
   ['Preview', 'Play the result and drag the markers on the timeline to adjust timing. Use + and − to zoom.'],
-  ['Refine a line', 'Edit individual lines, set their shot counts, sync from a line or regenerate it.'],
+  ['Refine a line', 'Expand a line to edit its text, shots or timing. Use Expand all to compare lines.'],
   ['Export', 'Choose an aspect ratio and resolution, then export an MP4. Select a line range to export a shorter clip.']
 ]
 
 export function guideStep(el, index, step) {
-  const copy = document.documentElement.lang === 'en' && guide[index]
+  const revised = {
+    2: ['生成新方案', '按主题更换风格、配色和编排。在预览区点「上一个方案」即可返回。'],
+    4: ['逐行调整', '展开一行修改歌词、镜头数或起始时间。点「全部展开」可对照编辑多行。']
+  }
+  const copy = document.documentElement.lang === 'en' ? guide[index] : revised[index]
   el.querySelector('.tour-title').textContent = copy ? copy[0] : step.title.replace(/^\d+\.\s*/, '')
   el.querySelector('.tour-text').textContent = copy ? copy[1] : step.text
 }

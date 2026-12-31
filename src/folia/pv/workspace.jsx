@@ -3,6 +3,8 @@ import { preparePanels } from './panels'
 import { prepareControls, WorkspaceInput } from './controls'
 import { guideStep } from './labels'
 import { setupInteraction } from './interaction'
+import { prepareCompact } from './compact'
+import { setupLineCards } from './lineCards'
 import { moveSegment } from '../../renderer/src/ui/Segments'
 import {
   ArrowUpFromLine, AudioLines, ChevronLeft, ChevronRight, CircleHelp, Clapperboard, FileMusic, FolderOpen, Info,
@@ -125,7 +127,6 @@ function setupTabs(t) {
 function setupModes(t) {
   const app = byId('app')
   const menu = byId('btnMenu')
-  byId('btnOmakaseTop').ariaLabel = t('随机生成一版', 'Generate a variation')
   const tabs = one('.modes')
   byId('modeMobile').textContent = document.documentElement.lang === 'en' ? 'Compact' : '紧凑'
   tabs.classList.add('segments')
@@ -244,6 +245,7 @@ export function prepareWorkspace(engine, t) {
   setupModes(t)
   setupTabs(t)
   setupInteraction(engine, t)
+  setupLineCards(engine, t)
   const arrange = document.createElement('div')
   arrange.className = 'pv-arrange'
   const transport = one('.transport')
@@ -297,7 +299,8 @@ export function prepareWorkspace(engine, t) {
   })
   window.addEventListener('pagehide', () => modes.disconnect(), { once: true })
   const icons = decorate(engine, t)
-  icons.push(<WorkspaceInput key="input" />, preparePanels(engine, t), createPortal(<SectionLinks t={t} />, nav))
+  icons.push(<WorkspaceInput key="input" />, preparePanels(engine, t), ...prepareCompact(t),
+    createPortal(<SectionLinks t={t} />, nav))
   // 下拉框展开时事件可能来自 option。让浏览器处理选择和关闭，禁止把按键传给时间轴和返回操作。
   document.addEventListener('keydown', e => {
     if (e.target.closest('select:open, option')) e.stopPropagation()

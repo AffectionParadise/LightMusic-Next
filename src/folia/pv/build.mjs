@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { Script } from 'node:vm'
 
 // 只为编辑器时间轴换色，不改镜头的排版、预览和视频帧里的颜色。
 function timelineStyle(html) {
@@ -111,7 +112,14 @@ export function editorPage(source) {
   }
   J.linePartName = item => document.documentElement.lang === 'en'
     ? editorNames.get(item) || item?.name : item?.name;`)
-  adapt('(J.LAYOUTS[cut.layout] || {}).name', 'J.linePartName(J.LAYOUTS[cut.layout])')
+  adapt('(J.LAYOUTS[cut.layout] || {}).name', 'J.uiLabel(J.linePartName(J.LAYOUTS[cut.layout]))')
+  adapt("el.innerHTML = '<span class=\"hint\">此位置没有镜头</span>';",
+    "el.innerHTML = '<span class=\"hint\">' + J.uiLabel('此位置没有镜头') + '</span>';")
+  adapt("S.audio ? `自动 ${S.audio.bpm}` : '无'", "S.audio ? J.uiLabel('自动') + ' ' + S.audio.bpm : J.uiLabel('无')")
+  adapt("'→ ' + J.LANG_LABEL[J.resolveLang(S.project)]", "'→ ' + J.uiLabel(J.LANG_LABEL[J.resolveLang(S.project)])")
+  adapt("toast((S.project.lang === 'auto' ? '歌词语言：自动识别 → ' : '歌词语言：') + J.LANG_LABEL[l]);",
+    "toast((S.project.lang === 'auto' ? J.uiLabel('自动识别') : J.uiLabel('歌词语言')) + ' → ' + J.uiLabel(J.LANG_LABEL[l]));")
+  html = html.replaceAll("ln.interlude ? '〔间奏〕' : ln.text", "ln.interlude ? J.uiLabel('〔间奏〕') : ln.text")
   for (const key of ['k', 'v']) {
     const ref = 'J.LAYOUTS[' + key + ']'
     adapt('${' + ref + '.name}</option>', '${escapeHtml(J.linePartName(' + ref + '))}</option>')
@@ -205,7 +213,11 @@ export function editorPage(source) {
     "    if (!S.audio && S.project.includeAudio !== false && !await J.ask('未载入音乐。要明确导出无声 MP4 吗？')) return;\n" +
     "    file = await J.openMovie(baseName() + rangeSuffix() + '.mp4'); if (!file) return;\n" +
     "  }\n  pause();")
-  adapt('if (S.exporting) return;\n  // 大きな動画用', 'if (S.exporting || J.busy()) return;\n  // 大きな動画用')
+  // 歌词输入会延迟重排。先提交尚未执行的重排，再用实际镜头决定是否需要空画面确认。
+  adapt('function replan() {', 'function replan() {\n  clearTimeout(replanTimer); replanTimer = 0;')
+  adapt(/if \(S\.exporting\) return;\n  \/\/ 大きな動画用[^\n]*/,
+    'if (S.exporting || J.busy()) return;\n  if (replanTimer) replan();\n' +
+    "  if (!S.plan.lines.length && !await J.confirmAction('empty')) return;")
   adapt("txt.textContent = '错误：' + (e && e.message ? e.message : e);\n    console.error(e);",
     "txt.textContent = ac.signal.aborted ? '已取消导出' : '错误：' + (e && e.message ? e.message : e);")
   adapt("function play() {", "function play() {\n  J.previewStarted();")
@@ -218,6 +230,10 @@ export function editorPage(source) {
   // 列表由原版引擎同步重建。只在原操作仍属于当前列表时恢复焦点。
   adapt("const ol = $('lineList'); ol.innerHTML", "const restoreLine = J.beforeLines(); const ol = $('lineList'); ol.innerHTML")
   adapt('ol.appendChild(li); S.lineEls.push(li);', 'J.rowToggle(li, i); ol.appendChild(li); S.lineEls.push(li);')
+  adapt("inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing)",
+    "inp.addEventListener('keydown', e => { if (e.isComposing) return; if (e.key === 'Enter')")
+  adapt("const was = li.classList.contains('open');",
+    "if (e.detail > 1 && e.target.closest('.txt') && li.classList.contains('open')) return;\n      const was = li.classList.contains('open');")
   adapt("  $('linesInfo').textContent =", "  restoreLine?.();\n  $('linesInfo').textContent =")
   adapt("function startTap(from = 0) {\n  if (!S.plan.lines.length) return;",
     "function startTap(from = 0) {\n  if (!S.plan.lines.length || !$('lyrics').value.trim()) return J.tapEmpty();")
@@ -275,6 +291,24 @@ export function editorPage(source) {
   adapt("row('特效', `", "row('特效', isEn() ? J.effectSummary(cuts) : `")
   adapt("msg = `风格：${J.STYLES[P.style].name}`;", "msg = J.uiLabel('风格') + ' · ' + J.linePartName(J.STYLES[P.style]);")
   adapt("msg = `氛围：${J.MOODS[r.mood].name}`;", "msg = J.uiLabel('氛围') + ' · ' + J.linePartName(J.MOODS[r.mood]);")
+  // 操作结果与卡片共用同一个展示名。只改界面文案，不处理歌词、文件名和用户输入。
+  adapt('function toast(m, cols) {', 'function toast(m, cols) {\n  if (isEn()) m = J.uiLabel(m);')
+  adapt(/toast\(\(th \? [^\n]+?, r\.colors\.accentOn/,
+    "toast(J.uiLabel('生成新方案') + (th ? ' · ' + themeName(th) : '') + ' · ' + " +
+    "J.linePartName(J.STYLES[r.style]) + ' × ' + J.linePartName(J.MOODS[r.mood]), r.colors.accentOn")
+  adapt('toast(e.target.checked ? msgOn : msgOff);',
+    "toast(isEn() ? J.setFeedback(key, e.target.checked) : e.target.checked ? msgOn : msgOff);")
+  adapt("toast(`从第 ${from + 1} 行开始轻点同步", "toast(isEn() ? 'Tap from line ' + (from + 1) + ' · ' + J.fmtTime(t0) : `从第 ${from + 1} 行开始轻点同步")
+  adapt("toast(`为了不与前后的行交换顺序", "toast(isEn() ? 'Adjusted to ' + w.toFixed(2) + ' s to keep the line order' : `为了不与前后的行交换顺序")
+  adapt("toast(`方案 ${j + 1}", "toast(`${J.uiLabel('方案')} ${j + 1}")
+  adapt("toast(`已修改第 ${ln.index + 1} 行的歌词`);",
+    "toast(isEn() ? 'Edited line ' + (ln.index + 1) : `已修改第 ${ln.index + 1} 行的歌词`);")
+  adapt("toast(R2 ? `导出范围：第", "if (isEn()) return toast(R2 ? 'Export lines ' + (R2.from + 1) + " +
+    "(R2.to > R2.from ? '–' + (R2.to + 1) : '') : 'Export the whole song');\n  toast(R2 ? `导出范围：第")
+  for (const name of ['groupLabel(g)', 'lockName(k)']) {
+    for (const prefix of ['已解锁：', '已锁住：'])
+      adapt("toast('" + prefix + "' + " + name + ")", "toast(J.uiLabel('" + prefix + "') + J.uiLabel(" + name + "))")
+  }
   return timelineStyle(html)
 }
 
@@ -287,6 +321,9 @@ export async function buildPv(root, outDir) {
   const page = html.replace('</head>', () => '<style>' + style + '</style></head>')
     .replace('<script src="./editor-host.js"></script>', () => '<script>' + script + '</script>')
   if (page === html || !page.includes(script)) throw Error('JIZURA editor host missing')
+  // 内嵌的上游脚本不经过打包器。只编译、不执行，避免替换残片直到打开编辑器时才报错。
+  for (const [, source] of page.matchAll(/<script>([\s\S]*?)<\/script>/g))
+    new Script(source, { filename: 'pv.html' })
   writeFileSync(join(outDir, 'pv.html'), page)
 }
 

@@ -79,6 +79,7 @@ export async function checkEditing({ frame, w, app, en, shot, pick, waitFile, st
   const input = el('lyrics')
   await input.fill(Array.from({ length: 48 }, (_, i) => '第 ' + (i + 1) + ' 行 测试文字与镜头位置').join('\n'))
   await frame.waitForFunction(() => window.J.ui.plan.lines.length === 48)
+  await el('pvExpandAll').click()
   const row = frame.locator('#lineList .ln').nth(23)
   for (const action of ['lock', 'rng', 'dice', 'ncut', 'lay', 'cut-lay']) {
     const control = row.locator('.' + action).first()
@@ -190,6 +191,7 @@ async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) 
   await frame.waitForFunction(() => window.J.ui.mode === 'pro' && document.activeElement.id === 'btnTour')
   assert.ok(await frame.locator('[data-pane=tech]').isVisible())
   await el('modeMobile').click()
+  await expand('lineList')
   await size(690, 490, 2)
   await el('btnMenu').click()
   await el('btnTour').click()
@@ -211,11 +213,20 @@ async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) 
       return spot.height > 0 && (spot.bottom <= box.top + 1 || box.bottom <= spot.top + 1)
     })
     // 页面缩放到 200% 时，沿用整窗捕获，避免仅截到左上角的说明文字。
-    if (!i) await shot('zoom-tour-compact')
+    if (i > 0 && i < 4) {
+      const target = [null, '#audioFile', '#btnOmakaseBig', '#btnPlay'][i]
+      assert.ok(await frame.locator(target).evaluate(el => {
+        const r = (el.id === 'audioFile' ? el.closest('label') : el).getBoundingClientRect()
+        const spot = document.querySelector('.tour-spot').getBoundingClientRect()
+        return r.height > 0 && r.top >= spot.top - 1 && r.bottom <= spot.bottom + 1
+      }), '导览目标没有完整露出 ' + target)
+    }
+    await shot(i ? 'zoom-tour-step-' + (i + 1) : 'zoom-tour-compact')
     if (i !== 5) await frame.locator('.tour-next').click()
   }
   await w.keyboard.press('Escape')
   await frame.waitForFunction(() => window.J.ui.mode === 'mobile' && document.activeElement.id === 'btnTour')
+  assert.equal(await frame.locator('.sec:has(#lineList) h2').getAttribute('aria-expanded'), 'true')
   await frame.locator('[data-jump=lyrics]').click()
   assert.ok(await focus(el('lyrics')))
   assert.equal(await hit(el('lyrics')), '')

@@ -29,6 +29,11 @@ function editorDecision(action: unknown, en: boolean): Decision | undefined {
         'Importing replaces the lyrics, timing, shots and export range. Use Undo on the timeline to restore them.'),
       confirm: t('替换歌词', 'Replace lyrics')
     }
+    case 'empty': return {
+      kind: 'warning', title: t('导出没有歌词的画面？', 'Export without lyrics?'),
+      description: t('当前没有可显示的歌词。继续导出的画面将不包含歌词文字。', 'There are no lyric lines to show. The exported frames will contain no lyrics.'),
+      confirm: t('继续导出', 'Continue export'), cancel: t('返回编辑', 'Back to editing')
+    }
     case 'silent': return {
       kind: 'audio', title: t('导出无声视频？', 'Export without audio?'),
       description: t('当前工程没有音轨。要在视频中包含音乐，请先载入本地音乐。', 'No audio is loaded. Load a local track first to include music.'),
@@ -41,8 +46,8 @@ function editorDecision(action: unknown, en: boolean): Decision | undefined {
     }
     case 'discard': return {
       kind: 'warning', danger: true, title: t('自动保存失败', 'Autosave failed'),
-      description: t('返回会丢失尚未保存的修改。你可以留在编辑器，使用「保存」另存工程文件。',
-        'Leaving will discard unsaved changes. Stay in the editor and use Save to keep a project file.'),
+      description: t('返回会丢失尚未保存的修改。你可以留在编辑器，使用「另存为」保存工程文件。',
+        'Leaving will discard unsaved changes. Stay in the editor and use Save as to keep a project file.'),
       confirm: t('放弃并返回', 'Discard and leave'), cancel: t('继续编辑', 'Keep editing')
     }
     case 'about': return {
@@ -85,7 +90,7 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
   const chosen = useRef<string | undefined>(undefined)
   const tokens = useRef(new Set<string>())
   const relay = useRef<MessagePort | undefined>(undefined)
-  const quick = useRef(false)
+  const quick = useRef<'idle' | 'requested' | 'started'>('idle')
   const t = (zh: string, english: string) => en ? english : zh
   function leave() {
     if (!ready) close()
@@ -113,6 +118,7 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
     if (!frame.contentWindow || wire.current) return
     const { port1, port2 } = new MessageChannel()
     wire.current = port1
+    quick.current = 'idle'
     const style = getComputedStyle(frame)
     const color = (key: string) => style.getPropertyValue('--' + key).trim()
     let output = ''
@@ -129,8 +135,8 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
       if (!isPvRequest(input) || input.type === 'audio') return { status: 'error' }
       const { token, type } = input
       if (type === 'begin') {
-        if (output || (input.quick && !quick.current)) return { status: 'error' }
-        quick.current = false
+        if (output || (input.quick && quick.current !== 'requested')) return { status: 'error' }
+        if (input.quick) quick.current = 'started'
         tokens.current.add(token)
         output = token
       }
@@ -154,11 +160,12 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
         if (wire.current === port1 && current.playing && current.session === source.session)
           await window.light.send({ type: 'toggle' })
       } else if (data === 'close') close()
+      // 草稿写入可能在确认框打开期间回报。只有本次导出结束才能撤销尚未使用的快速导出请求。
+      else if (data === 'quick-finished') quick.current = 'idle'
       else if (typeof data?.status === 'string') {
         status(data.status.slice(0, 128))
         exporting(!!data.busy)
         allowStop(!!data.busy && !!data.cancellable)
-        if (!data.busy) quick.current = false
       } else if (Number.isSafeInteger(data?.id)) {
         if (data.request?.type === 'confirm') {
           const spec = editorDecision(data.request.action, en)
@@ -218,8 +225,12 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
       <button className="pill primary" disabled={!ready || busy}
         data-tip={t('使用当前设置导出 MP4。首次选择位置，之后复用本次打开应用时选过的目录，同名自动编号。',
           'Export MP4 using the current settings. Reuse the folder selected this session and number duplicate names.')}
-        onClick={() => { quick.current = true; wire.current?.postMessage('quick') }}>
-        <ArrowUpFromLine size={16} aria-hidden />{t('一键导出', 'Quick export')}
+        onClick={() => {
+          if (!wire.current || quick.current !== 'idle') return
+          quick.current = 'requested'
+          wire.current.postMessage('quick')
+        }}>
+        <ArrowUpFromLine size={16} aria-hidden />{t('快速导出 MP4', 'Quick MP4')}
       </button>}
     </div>
     <iframe aria-label={t('文字 PV 工作区', 'Text PV workspace')} sandbox="allow-scripts"

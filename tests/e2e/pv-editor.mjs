@@ -10,6 +10,8 @@ import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkEditing } from '../helpers/pv-interaction.mjs'
+import { checkRedesign } from '../helpers/pv-redesign.mjs'
+import { checkProjectState } from '../helpers/pv-project-state.mjs'
 import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
 
@@ -152,6 +154,10 @@ async function testEditor() {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (process.argv.includes('--project'))
+    return checkProjectState({ frame, w, app, en, shot, pick, waitFile, status, decision, answer })
+  if (process.argv.includes('--redesign'))
+    return checkRedesign({ frame, w, app, en, shot, settle: settleSurface })
   if (process.argv.includes('--editing') || process.argv.includes('--navigation'))
     return checkEditing({ frame, w, app, en, shot, pick, waitFile, status })
   await checkWorkspace({ frame, w, app, day, en, shot })
@@ -366,6 +372,11 @@ async function testEditor() {
   const stage = child => child.parentFrame() === surface && child.url() === 'about:srcdoc'
   const live = surface.childFrames().find(stage) ?? await w.waitForEvent('framenavigated', stage)
   await live.locator('canvas').first().waitFor()
+  const detached = child => {
+    if (child === live || child === surface) console.log('预览验证期间卸载', child === live ? '排版帧' : '宿主帧')
+  }
+  w.on('framedetached', detached)
+  w.once('crash', () => console.log('编辑器所在页面意外终止'))
   await live.evaluate(() => {
     const plan = window.J.plan
     window.J.plan = function (...args) {
@@ -376,6 +387,7 @@ async function testEditor() {
   })
   await controls.getByRole('button', { name: t('一键生成', 'Generate'), exact: true }).click()
   await live.waitForFunction(seed => window.drawn?.seed === seed, project.seed + 1)
+  w.off('framedetached', detached)
   assert.deepEqual(await live.evaluate(() => {
     const { colors, lyrics } = window.drawn
     return [colors.accent, colors.accentOn, colors.enabled, lyrics]
@@ -420,6 +432,8 @@ async function testEditor() {
   await second.waitForFunction(() => !window.J.ui.tap)
   assert.equal(await second.evaluate(() => document.activeElement.id), 'btnTap')
   await second.locator('#modeEasy').click()
+  await second.locator('#pvPreferences').click()
+  await settleSurface(second.locator('#pvPreferenceFields'))
   await second.locator('#eGlobalFx').uncheck()
   await second.locator('#eExtra').uncheck()
   await second.locator('#pvLockEasy').uncheck()

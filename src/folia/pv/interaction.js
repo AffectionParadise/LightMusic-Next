@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id)
 const one = selector => document.querySelector(selector)
 const lineControls = 'input, button, select'
+const available = el => el && !el.disabled && !el.closest('[inert]') && el.offsetWidth
 
 // 引擎会重建整张行表，记录行号、控件种类和分镜序号。焦点已交给别处时不再恢复。
 function pointAt(el) {
@@ -14,12 +15,20 @@ function pointAt(el) {
     const next = byId('lineList').children[index]
     if (!next) return
     const target = next.querySelector((part ? '[data-shot="' + part + '"] ' : '') + '.' + kind)
-    return target?.offsetWidth ? target : next.querySelector('.ncut, .edit')
+    return available(target) ? target : [...next.querySelectorAll('.pv-row-toggle, .ncut, .edit')].find(available)
   }
 }
 
-function lineEditing(engine, t) {
+function lineEditing(engine) {
   const list = byId('lineList')
+  // 快捷键不会触发鼠标点击时的失焦。先提交歌词或时间，再让引擎生成文件和草稿。
+  engine.commitLine = () => {
+    const input = list.querySelector('input:focus')
+    if (!input) return
+    const current = pointAt(input)
+    input.blur()
+    if (document.activeElement === document.body) current?.()?.focus({ preventScroll: true })
+  }
   engine.beforeLines = () => {
     const current = pointAt(document.activeElement)
     if (!current) return
@@ -36,28 +45,24 @@ function lineEditing(engine, t) {
   // 数字框的 change 会在 Tab 交接过程中销毁原节点。先记住相邻项，提交后只推进一次。
   list.addEventListener('keydown', event => {
     if (event.key !== 'Tab' || event.isComposing || !event.target.matches('input')) return
-    const items = [...list.querySelectorAll(lineControls)].filter(el => el.offsetWidth && !el.disabled)
-    const next = pointAt(items[items.indexOf(event.target) + (event.shiftKey ? -1 : 1)])
+    const step = event.shiftKey ? -1 : 1
+    const sibling = event.shiftKey ? 'previousElementSibling' : 'nextElementSibling'
+    let next
+    for (let row = event.target.closest('.ln'); row && !next; row = row[sibling]) {
+      const items = [...row.querySelectorAll(lineControls)]
+      const at = items.indexOf(event.target)
+      const start = at >= 0 ? at + step : event.shiftKey ? items.length - 1 : 0
+      for (let i = start; i >= 0 && i < items.length; i += step) {
+        if (!available(items[i])) continue
+        next = pointAt(items[i])
+        break
+      }
+    }
     if (!next) return
     event.preventDefault()
     event.target.blur()
     if (document.activeElement === document.body) next()?.focus()
   })
-  engine.rowToggle = (li, index) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'pv-row-toggle ghost'
-    button.ariaLabel = t('第 ' + (index + 1) + ' 行工具', 'Tools for line ' + (index + 1))
-    button.ariaExpanded = String(li.classList.contains('open'))
-    button.onclick = () => li.click()
-    li.querySelector('.meta').before(button)
-    li.addEventListener('click', () => {
-      const previous = list.querySelector('.pv-row-toggle[aria-expanded=true]')
-      if (previous && previous !== button && !previous.closest('.ln').classList.contains('open'))
-        previous.ariaExpanded = 'false'
-      button.ariaExpanded = String(li.classList.contains('open'))
-    })
-  }
 }
 
 function tour(engine) {
@@ -65,14 +70,16 @@ function tour(engine) {
   engine.beginGuide = () => {
     saved = {
       mode: engine.ui.mode, menu: byId('app').classList.contains('menu-open'),
+      sections: [...document.querySelectorAll('.sec')].map(el => [el, el.classList.contains('fold')]),
       y: window.scrollY, columns: [...document.querySelectorAll('.col-left,.col-right')].map(el => [el, el.scrollTop])
     }
   }
   engine.endGuide = setMode => {
     if (!saved) return
-    const { mode, menu, y, columns } = saved
+    const { mode, menu, y, columns, sections } = saved
     saved = null
     if (mode !== engine.ui.mode) setMode(mode)
+    for (const [el, folded] of sections) el.classList.toggle('fold', folded)
     if (menu && !byId('app').classList.contains('menu-open')) byId('btnMenu').click()
     queueMicrotask(() => {
       if (!byId('tour').hidden) return
@@ -87,12 +94,19 @@ function tour(engine) {
     // 切换步骤时浏览器可能仍在过渡，当前画面位置不能代替上游刚计算出的停靠终点。
     const height = bubble.offsetHeight
     const plannedTop = parseFloat(bubble.style.top)
-    const r = target.getBoundingClientRect()
+    let r = target.getBoundingClientRect()
     if (plannedTop + height + 4 <= r.top || plannedTop >= r.bottom + 4) return
     const below = r.top + r.height / 2 <= innerHeight / 2
     const y = below ? innerHeight - 6 - height : 6
-    const top = Math.max(below ? 4 : y + height + 6, r.top - 4)
-    const bottom = Math.min(below ? y - 6 : innerHeight - 4, r.bottom + 4)
+    const start = below ? 4 : y + height + 6
+    const end = below ? y - 6 : innerHeight - 4
+    // 大缩放下上游先把目标滚到视口中央，可能只露出半个按钮。让小目标完整落在说明之外。
+    if (r.height + 8 <= end - start && (r.top < start + 4 || r.bottom > end - 4)) {
+      window.scrollBy({ top: (r.top + r.bottom - start - end) / 2, behavior: 'instant' })
+      r = target.getBoundingClientRect()
+    }
+    const top = Math.max(start, r.top - 4)
+    const bottom = Math.min(end, r.bottom + 4)
     bubble.style.top = y + 'px'
     spot.style.top = top + 'px'
     spot.style.height = Math.max(0, bottom - top) + 'px'
@@ -100,7 +114,7 @@ function tour(engine) {
 }
 
 export function setupInteraction(engine, t) {
-  lineEditing(engine, t)
+  lineEditing(engine)
   tour(engine)
   engine.tapEmpty = () => {
     const input = byId('lyrics')
