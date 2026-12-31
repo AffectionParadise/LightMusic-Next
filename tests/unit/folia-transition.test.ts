@@ -403,6 +403,32 @@ it('町景软件绘制期间连续定位不冲掉栅栏，最新画面只补交�
   expect(gl.deleteSync).toHaveBeenCalledTimes(2)
 })
 
+it('町景软件首帧不在普通栅栏时限内提前就绪，切换、丢失与卸载清理等待标记', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  const canvas = { dataset: {} as DOMStringMap }
+  gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
+  pacer.submitted(context, 0, canvas)
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  pacer.clear(context)
+  setSoftwarePlayback(true)
+  pacer.submitted(context, 1, canvas)
+  pacer.refresh(context)
+  expect(pacer.ready(context, 2200)).toBe(false)
+  expect(canvas.dataset.lmPending).toBe('machi')
+  gl.clientWaitSync.mockReturnValueOnce(1)
+  expect(pacer.ready(context, 2300)).toBe(true)
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  pacer.submitted(context, 2400, canvas)
+  pacer.clear(context)
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  pacer.submitted(context, 2500, canvas)
+  gl.isContextLost.mockReturnValue(true)
+  expect(pacer.ready(context, 2550)).toBe(false)
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+})
+
 it('町景软件后端可从失效的栅栏恢复，切回硬件后立即刷新', () => {
   const { gl, context } = graphics()
   const pacer = new ScenePacer()

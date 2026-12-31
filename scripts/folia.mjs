@@ -259,7 +259,7 @@ async function compile(work, outDir) {
         }
         ${ratio}`)
                 .replace(start, `
-        this.pacer.submitted(this.renderer.getContext(), performance.now());
+        this.pacer.submitted(this.renderer.getContext(), performance.now(), this.renderer.domElement);
         if (this.degrade === 7 && !this.renderer.getContext().isContextLost()) markMachiDrawn(this.stageId);
         this.pacer.startWarmup(this.degrade);
         ${start}`)

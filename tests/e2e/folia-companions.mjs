@@ -7,7 +7,7 @@ import { _electron as electron } from 'playwright'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
-import { sampleCompanion } from '../helpers/folia-companion-sample.mjs'
+import { companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -494,6 +494,7 @@ try {
       row.readyMs = Date.now() - started
       row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
+      await using binding = companionStage()
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
         const deadline = began + (row.samples.length ? 2000 : 6500)
@@ -542,7 +543,7 @@ try {
         let last
         do {
           last = await sampleCompanion({
-            frame, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
+            frame, stage: binding, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
           })
           if (last.rendered != null) row.rendered = last.rendered
           const completed = Date.now()
@@ -557,6 +558,7 @@ try {
           if (completed + 65 >= deadline) break
           await w.waitForTimeout(65)
         } while (Date.now() < deadline)
+        if (last.step) last.error += '（' + last.step + '，' + (Date.now() - began) + ' 毫秒）'
         row.failure = last
         if (!last.after) throw Error(last.error)
         throw Error(

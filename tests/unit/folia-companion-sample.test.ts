@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 const path = '../helpers/folia-companion-sample.mjs'
-const { sampleCompanion, currentCompanionFrame } = await import(path)
+const { companionStage, sampleCompanion, currentCompanionFrame } = await import(path)
 
 function fixture() {
   let time = 0
@@ -28,6 +28,37 @@ it('暂停时只复读同一副轨，播放时每帧重新配对音频', async (
   expect(options.inspect).toHaveBeenCalledTimes(3)
   expect(options.media).toHaveBeenCalledTimes(4)
   expect(handle.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('同一动效仅复用有效连接，每次重新配对；原元素退休后重新查找并在结束时释放', async () => {
+  const { handle, options } = fixture()
+  {
+    await using stage = companionStage()
+    const read = () => sampleCompanion({ ...options, stage })
+    await read()
+    await read()
+    expect(options.frame.elementHandle).toHaveBeenCalledOnce()
+    expect(options.media).toHaveBeenCalledTimes(4)
+    expect(options.inspect).toHaveBeenCalledTimes(2)
+    expect(handle.dispose).not.toHaveBeenCalled()
+    handle.evaluate.mockReturnValueOnce(false)
+    expect(await read()).toMatchObject({ error: '舞台文档已切换' })
+    expect(options.inspect).toHaveBeenCalledTimes(2)
+    expect(handle.dispose).toHaveBeenCalledOnce()
+    await read()
+    expect(options.frame.elementHandle).toHaveBeenCalledTimes(2)
+  }
+  expect(handle.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('缓存连接的校验耗时也计入截止时间，并释放过期连接', async () => {
+  const { handle, options } = fixture()
+  await using stage = companionStage()
+  await sampleCompanion({ ...options, stage })
+  handle.evaluate.mockImplementationOnce(() => { options.wait(2000); return true })
+  expect(await sampleCompanion({ ...options, stage })).toMatchObject({ error: '超过副轨采样时限', step: '获取舞台' })
+  expect(handle.dispose).toHaveBeenCalledOnce()
+  expect(options.inspect).toHaveBeenCalledOnce()
 })
 
 it('复读间隙卸载时不再访问旧文档，下次重新取样', async () => {
