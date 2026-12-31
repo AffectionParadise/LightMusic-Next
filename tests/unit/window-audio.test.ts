@@ -5,7 +5,7 @@ import { empty, type Clock } from '../../src/shared/model'
 
 function setup() {
   const start = vi.fn((notify: (clock: Clock) => void) => ({
-    notify, apply: vi.fn(), dispose: vi.fn(), position: () => ({ session: 2, current: 'song', handoff: 'deck', time: 12 })
+    notify, apply: vi.fn(), dispose: vi.fn(), canReplace: vi.fn(() => false)
   }))
   const player = windowAudio(start)
   const tick = vi.fn()
@@ -37,41 +37,46 @@ it('刷新组件时同一轮交接时钟，不关闭播放中的音频图或重�
   expect(graph.dispose).toHaveBeenCalledOnce()
 })
 
-it('音频模块重建时立刻释放旧图，旧图的清理和迟到时钟都不影响新图', async () => {
-  const { start, player, graph, first } = setup()
-  first.dispose()
-  player.close()
-  expect(graph.dispose).toHaveBeenCalledOnce()
-  const tick = vi.fn()
-  const next = player.attach(tick)
-  await Promise.resolve()
-  const current = start.mock.results[1].value
+it('合并连续引擎更新，在安全边界只启动最新版，旧图的迟到时钟失效', () => {
+  const { start, player, graph, first, tick } = setup()
+  const obsolete = vi.fn((notify: (clock: Clock) => void) => start(notify))
+  const latest = vi.fn((notify: (clock: Clock) => void) => start(notify))
+  player.replace(obsolete)
+  player.replace(latest)
+  first.apply(empty())
   graph.notify(silent)
-  expect(tick).not.toHaveBeenCalled()
-  current.notify(silent)
   expect(tick).toHaveBeenCalledOnce()
-  expect(current.dispose).not.toHaveBeenCalled()
-  next.dispose()
-  await Promise.resolve()
-  player.close()
-  expect(current.dispose).toHaveBeenCalledOnce()
+  expect(graph.dispose).not.toHaveBeenCalled()
+  expect(latest).not.toHaveBeenCalled()
+  graph.canReplace.mockReturnValue(true)
+  graph.dispose.mockImplementation(() => graph.notify(silent))
+  const state = empty()
+  first.apply(state)
+  first.apply(state)
+  expect(obsolete).not.toHaveBeenCalled()
+  expect(latest).toHaveBeenCalledOnce()
+  expect(graph.dispose).toHaveBeenCalledOnce()
+  expect(graph.apply).toHaveBeenCalledOnce()
+  graph.notify(silent)
+  expect(tick).toHaveBeenCalledOnce()
+  const current = latest.mock.results[0].value
+  expect(current.apply).toHaveBeenCalledTimes(2)
+  current.notify(silent)
+  expect(tick).toHaveBeenCalledTimes(2)
 })
 
-it.each([
-  [{}, 12],
-  [{ session: 3 }, 0],
-  [{ current: 'next' }, 0],
-  [{ handoff: 'other' }, 0],
-  [{ deferred: true }, 0]
-])('接管时仅同一首同一播放台可使用旧图的解码位置 %o', (change, time) => {
-  const { player, start, tick } = setup()
-  const state = { ...empty(), current: 'song', session: 2, handoff: 'deck', time: 0 }
-  const next = player.attach(tick, player.close())
-  const graph = start.mock.results[1].value
-  next.apply({ ...state, ...change })
-  next.apply(state)
-  expect(graph.apply).toHaveBeenNthCalledWith(1, expect.objectContaining({ time }))
-  expect(graph.apply).toHaveBeenNthCalledWith(2, state)
-  expect(state.time).toBe(0)
-  player.close()
+it('热更新后组件重挂保留旧图，真正卸载后首次挂载使用最新工厂', async () => {
+  const { player, start, graph, first, tick } = setup()
+  const latest = vi.fn((notify: (clock: Clock) => void) => start(notify))
+  first.dispose()
+  player.replace(latest)
+  const second = player.attach(tick)
+  await Promise.resolve()
+  second.apply(empty())
+  expect(latest).not.toHaveBeenCalled()
+  second.dispose()
+  await Promise.resolve()
+  expect(graph.dispose).toHaveBeenCalledOnce()
+  player.attach(tick)
+  expect(latest).toHaveBeenCalledOnce()
 })

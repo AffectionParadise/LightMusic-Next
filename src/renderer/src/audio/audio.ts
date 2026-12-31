@@ -9,12 +9,14 @@ export { api, role }
 import { bufferedAhead, seekBuffer } from './seekBuffer'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
-import { pcmStartup } from './pcmStartup'
+import { conversionPool, pcmStartup } from './pcmStartup'
 import { audioGraph, createAudioContext } from './audioGraph'
 import { outputRoute } from './outputRoute'
 import { attachOutputTiming } from './outputTiming'
 import { nextTrackPreload } from './nextTrackPreload'
-import { audioHandoff, playbackElement } from './audioHandoff'
+import { audioHandoff } from './audioHandoff'
+import { media, pictureSession, setMedia } from './mediaSession'
+export { media, presentVideoFrames } from './mediaSession'
 import { windowAudio } from './windowAudio'
 import { engine } from './dsp'
 import { sound } from '../../../shared/effects'
@@ -28,34 +30,19 @@ import {
 } from './videoStream'
 import { active, type State, type Clock } from '../../../shared/model'
 
-export let media = playbackElement()
-const playback = windowAudio(startAudio)
+if (!media) setMedia()
 
-if (import.meta.hot && role === 'main') {
-  // 仅引用窗口桥接的页面无需重载。播放图本身由热更新边界显式交接，避免前后两张图同时输出。
-  import.meta.hot.acceptExports(['api', 'role'])
+// 保持活动图和播放台。只保留最新工厂，等下次确实需要重新打开媒体时再使用。
+const hot: { playback?: ReturnType<typeof windowAudio> } | undefined = import.meta.hot?.data
+const playback = hot?.playback ?? windowAudio(startAudio)
+if (import.meta.hot) {
+  import.meta.hot.accept()
+  playback.replace(startAudio)
+  import.meta.hot.data.playback = playback
 }
 
-// 即使 Chromium 判定源元素隐藏，传送门也可能在出帧，仅绑定当前解码会话。
-let pictureSession: { session: number } | undefined
-export function presentVideoFrames(session: number) {
-  const owner = { session }
-  pictureSession = owner
-  return () => { if (pictureSession === owner) pictureSession = undefined }
-}
-
-// 仅在频谱可见时读取效果后信号，避免逐帧读取时钟分析器改变平滑和峰值。
 export function attachAudio(notify: (c: Clock) => void) {
   if (role !== 'main') return { dispose: api.onClock(notify), apply: undefined }
-  if (import.meta.hot) {
-    // Vite 在下载新模块前就会触发 dispose。让旧图继续播放，等新组件真正接管时再切换。
-    const data: { closeAudio?: typeof playback.close } = import.meta.hot.data
-    if (data.closeAudio !== playback.close) {
-      const position = data.closeAudio?.()
-      data.closeAudio = playback.close
-      return playback.attach(notify, position)
-    }
-  }
   return playback.attach(notify)
 }
 
@@ -63,7 +50,7 @@ function startAudio(notify: (c: Clock) => void) {
   let disposed = false
   const ctx = createAudioContext()
   // 各播放台独立管理，每份 PCM 缓存只允许一个写入者。
-  const jobs = new Map<string, Promise<boolean>>()
+  const jobs = conversionPool()
   const convert = async (id: string) => !(await api.send({ type: 'convert', id }))
   const handoff = audioHandoff(
     ctx,
@@ -82,7 +69,6 @@ function startAudio(notify: (c: Clock) => void) {
   let session = -1,
     pcmSession = -1,
     id = '',
-    currentKey = '',
     playing = false,
     allowConversion = true,
     last = -1000,
@@ -320,7 +306,6 @@ function startAudio(notify: (c: Clock) => void) {
     }
     const next = promoted || (changed && s.playing ? handoff.commit(s.handoff) : undefined)
     // 同一首歌可能在队列中出现多次。交接比较队列项的键，媒体地址继续使用曲目 ID。
-    currentKey = s.current
     committed = s.handoff
     output.update(s)
     const native = p.output !== 'browser' && !s.outputFallback && !s.mePlayback
@@ -368,14 +353,14 @@ function startAudio(notify: (c: Clock) => void) {
         // 交接先公布未补偿延迟的媒体时间。效果链追赶期间不能上报更早的时间。
         clockFloor = promoted ? s.time : Math.max(media.currentTime, s.time)
         unbindPlayback()
-        media = next
+        setMedia(next)
         bindPlayback()
       } else media.pause()
       session = token
       queuedSeek = false
       id = s.deferred ? '' : track?.id || ''
       started = false
-      pcm.reset()
+      pcm.reset(!!next && next.src.startsWith('light://pcm/' + id + '?'))
       desired = live ? 0 : s.time
       if (next) {
         started = !promoted || handoff.blending()
@@ -478,12 +463,15 @@ function startAudio(notify: (c: Clock) => void) {
     releaseSpectrum()
     void ctx.close()
     // 关闭 AudioContext 也不会解除元素与源节点的一对一绑定。真正重建时只能使用新元素。
-    media = playbackElement()
+    setMedia()
   }
-  function position() {
-    if (disposed || !id || live || excerpt) return
-    const time = queuedSeek || !media.readyState ? desired : media.currentTime
-    return { session, current: currentKey, handoff: committed, time }
+  function canReplace(s: State) {
+    // 同一次播放的暂停、跳转和设备重连都沿用原图。不要拆掉下一台即将使用的预载或混音。
+    if (!s.current) return true
+    // 连播时原生端点仍可能等待新令牌的首块 PCM。重开 Web Audio 会短暂竞争默认设备。
+    if (nativeOutput && playing && s.playing && s.prefs.output !== 'browser') return false
+    if (s.session === session || s.handoff || s.transitionFrom != null || handoff.blending()) return false
+    return !pictureSession && !handoff.preparedFor(s.current)
   }
-  return { apply, dispose, position }
+  return { apply, dispose, canReplace }
 }

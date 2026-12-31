@@ -1,16 +1,38 @@
+// 主台与备用台共用两个转码名额。同曲复用一个写入者，每台最多等待一个仍有效的请求。
+export function conversionPool() {
+  return {
+    jobs: new Map<string, Promise<boolean>>(),
+    waiting: new Set<() => void>()
+  }
+}
+
 // 原生输出可能在 Chromium 拒绝原音源前就绪，每次媒体加载只设一个负责人。
-export function pcmStartup(convert: (id: string) => Promise<boolean>, jobs = new Map<string, Promise<boolean>>()) {
+export function pcmStartup(convert: (id: string) => Promise<boolean>, { jobs, waiting } = conversionPool()) {
   let generation = 0
   let pending = false
   let reads = 0
+  let wake: (() => void) | undefined
 
-  function reset() {
+  function reset(adopted = false) {
     generation++
+    wake?.()
     pending = false
-    reads = 0
+    // 已接管的 WAV 延续同一次读取预算，首包失败只允许重开一次。
+    reads = adopted ? 1 : 0
   }
-  async function convertOnce(id: string) {
-    // 多个会话可同时请求同一文件，避免多个写入者竞争重命名缓存。
+  async function convertOnce(id: string, owner: number) {
+    while (!jobs.has(id) && jobs.size >= 2) {
+      await new Promise<void>(resolve => {
+        const resume = () => {
+          waiting.delete(resume)
+          wake = undefined
+          resolve()
+        }
+        wake = resume
+        waiting.add(resume)
+      })
+      if (generation !== owner) return false
+    }
     const task = jobs.get(id) ?? Promise.resolve().then(() => convert(id))
     jobs.set(id, task)
     try {
@@ -18,7 +40,10 @@ export function pcmStartup(convert: (id: string) => Promise<boolean>, jobs = new
     } catch {
       return false
     } finally {
-      if (jobs.get(id) === task) jobs.delete(id)
+      if (jobs.get(id) === task) {
+        jobs.delete(id)
+        for (const resume of waiting) resume()
+      }
     }
   }
   async function open(id: string, session: number, started: boolean) {
@@ -28,7 +53,7 @@ export function pcmStartup(convert: (id: string) => Promise<boolean>, jobs = new
     pending = true
     try {
       if (!reads) {
-        const ok = await convertOnce(id)
+        const ok = await convertOnce(id, owner)
         if (owner !== generation) return
         if (!ok) return 'conversion-error'
       } else {

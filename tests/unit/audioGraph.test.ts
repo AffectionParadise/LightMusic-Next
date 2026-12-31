@@ -130,3 +130,34 @@ it('远程预载先留当前缓冲，临近尾段才可启动，设备等待中�
   expect(deck.prepare).toHaveBeenCalledWith('second', 'b', false, s.prefs, true, 120)
   preload.close()
 })
+
+it.each([
+  ['shared', 'WAV'], ['exclusive', 'WAV'], ['browser', 'M3U8']
+] as const)('%s 输出的 %s 备用台等到尾段再创建，提前量按实际倍速换算', (output, format) => {
+  const { s, options, media, preload, deck } = queue()
+  s.prefs.output = output
+  s.tracks.b.format = format
+  media.currentTime = 20
+  preload.update(s, s.tracks.a, options)
+  preload.primeLocal(s, true, false)
+  preload.scheduleBoundary()
+  media.currentTime = 79
+  media.playbackRate = 2
+  preload.scheduleBoundary()
+  expect(deck.prepare).not.toHaveBeenCalled()
+  media.currentTime = 80
+  preload.scheduleBoundary()
+  expect(deck.prepare).toHaveBeenCalledExactlyOnceWith('second', 'b', format === 'M3U8', s.prefs, false, 120)
+  preload.close()
+})
+
+it('本地原生交叉淡化保留原有预载时序', () => {
+  const { s, options, media, preload, deck } = queue()
+  Object.assign(s.prefs, { output: 'shared', transition: 'crossfade' })
+  media.currentTime = 20
+  preload.update(s, s.tracks.a, options)
+  preload.scheduleBoundary()
+  expect(deck.prepare).toHaveBeenCalledOnce()
+  expect(deck.consider).toHaveBeenCalledOnce()
+  preload.close()
+})

@@ -14,7 +14,7 @@ vi.mock('../../src/renderer/src/audio/videoStream', () => ({
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 // 合成两台的播放时钟与已缓冲区间，实际运行交接状态机，不启动设备或读取音频。
-function fixture() {
+function fixture(convert = async () => false) {
   vi.useFakeTimers()
   const node = () => ({
     gain: { value: 0, setValueAtTime() {}, cancelScheduledValues() {}, linearRampToValueAtTime() {} },
@@ -39,7 +39,7 @@ function fixture() {
   }
   const handoff = audioHandoff(
     ctx as unknown as AudioContext, current as unknown as HTMLVideoElement,
-    api as unknown as Bridge, () => 1, () => true, pcmStartup(async () => false), vi.fn()
+    api as unknown as Bridge, () => 1, () => true, pcmStartup(convert), vi.fn()
   )
   const request = { session: 1, id: 'handoff-1', duration: 180 }
   async function warm() {
@@ -97,5 +97,26 @@ it('旧播放请求迟到的失败不能取消同标识的新预热', async () =
   await vi.advanceTimersByTimeAsync(0)
   expect(reply).toHaveBeenCalledOnce()
   expect(handoff.commit(request.id)).toBe(next)
+  handoff.close()
+})
+
+it('已转码的预载只交给匹配的本地曲目和本次队列位置', async () => {
+  const convert = vi.fn(async () => true)
+  const { next, handoff } = fixture(convert)
+  const id = 'a'.repeat(64)
+  const el = Object.assign(next, {
+    paused: true, currentTime: 0, error: true, src: '', onerror: undefined as undefined | (() => Promise<void>)
+  })
+  handoff.prepare('second', id, false, { ...empty().prefs, transcodeFallback: true }, false)
+  await el.onerror!()
+  expect(el.src).toBe('light://pcm/' + id + '?session=1&read=1')
+  el.error = false
+  expect(handoff.takeLocal('another', id)).toBeUndefined()
+  const url = el.src
+  el.src = url.replace('session=1', 'session=2')
+  expect(handoff.takeLocal('second', id)).toBeUndefined()
+  el.src = url
+  expect(handoff.takeLocal('second', id)).toBe(next)
+  expect(convert).toHaveBeenCalledOnce()
   handoff.close()
 })

@@ -1,52 +1,64 @@
 import type { Clock, State } from '../../../shared/model'
 
 type Notify = (clock: Clock) => void
-type Position = Pick<State, 'session' | 'current' | 'handoff' | 'time'>
-type Engine = { apply: (state: State) => void; dispose: () => void; position: () => Position | undefined }
+type Engine = {
+  apply: (state: State) => void
+  dispose: () => void
+  canReplace: (state: State) => boolean
+}
+type Factory = (notify: Notify) => Engine
 
-// 主窗口只有一个音频图。React 刷新会在同一轮先清理再挂载，只交接时钟接收者，保留播放位置和预载。
-export function windowAudio(start: (notify: Notify) => Engine) {
+// 主窗口只有一个音频图。组件刷新只交接时钟接收者，音频模块刷新只更新下次开图的工厂。
+export function windowAudio(start: Factory) {
   let generation = 0
   let engine: Engine | undefined
   let owner: { notify: Notify } | undefined
+  let pending: Factory | undefined
 
-  function close() {
-    owner = undefined
-    const current = engine
+  function release() {
+    ++generation
+    engine?.dispose()
     engine = undefined
-    const position = current?.position()
-    current?.dispose()
-    return position
+    if (pending) {
+      start = pending
+      pending = undefined
+    }
   }
 
-  function attach(notify: Notify, resume?: Position) {
+  function open() {
+    const id = generation
+    engine = start(clock => {
+      if (generation === id) owner?.notify(clock)
+    })
+  }
+
+  function attach(notify: Notify) {
     const next = { notify }
-    if (!engine) {
-      const id = ++generation
-      engine = start(clock => {
-        if (generation === id) owner?.notify(clock)
-      })
-    }
+    if (!engine) open()
     owner = next
     return {
       apply(state: State) {
         if (owner !== next) return
-        // 队列快照并不逐帧更新。解码进度只允许恢复到同一个播放会话的首个状态。
-        const previous = resume
-        resume = undefined
-        const restore = previous && previous.session === state.session && previous.current === state.current &&
-          previous.handoff === state.handoff && !state.deferred && !state.mePlayback
-        engine?.apply(restore ? { ...state, time: previous.time } : state)
+        if (pending && engine?.canReplace(state)) {
+          release()
+          open()
+        }
+        engine?.apply(state)
       },
       dispose() {
         if (owner !== next) return
         owner = undefined
         // 若页面确实卸载，释放图和设备。迟到的清理不能关闭新页面正在使用的引擎。
         queueMicrotask(() => {
-          if (!owner) close()
+          if (!owner) release()
         })
       }
     }
   }
-  return { attach, close }
+
+  function replace(factory: Factory) {
+    if (!engine) start = factory
+    else pending = factory === start ? undefined : factory
+  }
+  return { attach, replace }
 }

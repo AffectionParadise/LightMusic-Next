@@ -73,8 +73,6 @@ export default defineConfig({
     }
   },
   renderer: {
-    // 开发时按具名导入区分稳定的窗口桥接和需要重新挂载的音频依赖。
-    experimental: { hmrPartialAccept: true },
     worker: {format:'es'},
     plugins: [
       react(),

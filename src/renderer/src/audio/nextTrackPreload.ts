@@ -50,6 +50,11 @@ export function nextTrackPreload(
       handoff.clearPrepared()
       return
     }
+    // 原生输出和分片源仅在自然结束时接管备用台。过早打开会在手动切歌时丢弃整份解码缓存。
+    if (
+      !plan.remote && plan.mode === 'normal' && (plan.settings.output !== 'browser' || plan.hls) &&
+      left > Math.max(5, plan.settings.preloadSeconds)
+    ) return
     const lead =
       plan.mode === 'automix'
         ? Math.max(plan.seconds + plan.fadeOffset, plan.smart ? media.duration - plan.smart.exit : 0)

@@ -1,3 +1,4 @@
+import { playbackElement } from './mediaSession'
 import { warmAudio } from './warmAudio'
 import { neuralPrep } from './htdemucs/prepare'
 import type { MixDecision } from '../../../core/autoMix'
@@ -12,14 +13,6 @@ import { attachStream, endStream, liveStream, streamInfo } from './videoStream'
 import type { Bridge, Prefs } from '../../../shared/model'
 import { isPlaybackExcerpt } from '../../../shared/access'
 import { preferredAudio, type AudioLevel } from '../../../shared/quality'
-
-export function playbackElement() {
-  const element = document.createElement('video')
-  element.crossOrigin = 'anonymous'
-  element.playsInline = true
-  element.preload = 'auto'
-  return element
-}
 
 // 两台共用效果链。备用台解码、缓冲并追上时钟后才发声。
 export function audioHandoff(
@@ -151,7 +144,7 @@ export function audioHandoff(
       el.load()
     }
   }
-  // 手动切歌直接切断，只复用本次出现的原始本地解码器，排除回退流、重叠和跳转。
+  // 只接管本次队列项打开的本地解码器，包括备用台已经完成的转码。
   function takeLocal(key: string, id: string) {
     const el = spare.el
     if (
@@ -169,7 +162,8 @@ export function audioHandoff(
       el.seeking ||
       el.currentTime !== 0 ||
       el.ended ||
-      el.src !== 'light://media/' + id + '?session=next-' + prepared.session ||
+      (el.src !== 'light://media/' + id + '?session=next-' + prepared.session &&
+        (!decoder.reading() || el.src !== 'light://pcm/' + id + '?session=' + prepared.session + '&read=1')) ||
       (el.currentSrc && el.currentSrc !== el.src)
     )
       return
@@ -432,6 +426,7 @@ export function audioHandoff(
       neural.prepare(view, settings)
     },
     blending: () => !!blend,
+    preparedFor: (key: string) => prepared?.key === key && !prepared.failed,
     // 用户关闭轮廓后，本次交接不再展示。
     hasMixCue: () => !!endCue,
     outcome: () => outcome,
