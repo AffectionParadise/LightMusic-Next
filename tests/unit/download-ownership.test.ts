@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
 import { verifyFile } from '../../src/main/downloads/downloadRecords'
-import * as policy from '../../src/main/downloads/transferPolicy'
+import * as policy from '../../src/main/downloads/downloadInspection'
 import type { Job } from '../../src/shared/model'
 
 vi.mock('electron', () => ({ dialog: { showOpenDialog: vi.fn() }, shell: {} }))

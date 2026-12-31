@@ -7,7 +7,7 @@ import type { Library } from '../library/library'
 import { downloadStem, type DownloadFile } from './downloadFiles'
 import { downloadSidecar, embeddedText, publishLyrics } from './downloadLyrics'
 import { tagDownload } from './downloadTags'
-import { betterQuality, checksum, readFormat } from './transferPolicy'
+import { betterQuality, verifyDownload } from './downloadInspection'
 
 type Publication = {
   job: Job
@@ -72,11 +72,8 @@ export async function publishDownload(lib: Library, request: Publication) {
     } else job.tagWarning = true
   }
   job.phase = 'verify'
-  if (!measured) await readFormat(job, temp)
+  await verifyDownload(job, temp, measured, signal)
   signal.throwIfAborted()
-  job.digest = await checksum(temp, signal)
-  job.verifiedAt = Date.now()
-  job.integrity = 'ok'
   const { downloadPattern } = lib.s.prefs
   const duplicate = job.upgradeOf ? 'rename' : lib.s.prefs.duplicate
   job.phase = 'publish'

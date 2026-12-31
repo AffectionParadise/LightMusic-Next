@@ -8,12 +8,20 @@ import {
   missedPlayback,
   type DownloadUpgrade
 } from '../../src/main/downloads/downloadUpgrade'
-import { alternativeBatches, expectedDuration, stream } from '../../src/services/online'
+import { alternativeBatches } from '../../src/services/online'
+import { expectedDuration } from '../../src/services/media/responseStream'
+import { stream } from '../../src/services/media/onlineStream'
 
 vi.mock('../../src/services/online', async (original) => ({
   ...(await original<typeof import('../../src/services/online')>()),
-  alternativeBatches: vi.fn(),
-  expectedDuration: vi.fn(),
+  alternativeBatches: vi.fn()
+}))
+vi.mock('../../src/services/media/responseStream', async original => ({
+  ...(await original<typeof import('../../src/services/media/responseStream')>()),
+  expectedDuration: vi.fn()
+}))
+vi.mock('../../src/services/media/onlineStream', async original => ({
+  ...(await original<typeof import('../../src/services/media/onlineStream')>()),
   stream: vi.fn()
 }))
 

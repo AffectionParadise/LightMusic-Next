@@ -9,6 +9,7 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
 import * as online from '../../src/services/online'
+import * as mediaStream from '../../src/services/media/onlineStream'
 import { downloadMirror } from '../../src/services/media/mediaResponse'
 import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
@@ -18,13 +19,8 @@ import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
 import { PlaybackHttpError, renditionChecksums } from '../../src/services/media/mediaResponse'
 import * as transferPolicy from '../../src/main/downloads/transferPolicy'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
-import {
-  applyMeasuredRate,
-  Bandwidth,
-  checksum,
-  reserveSpace,
-  betterQuality
-} from '../../src/main/downloads/transferPolicy'
+import { Bandwidth, reserveSpace } from '../../src/main/downloads/transferPolicy'
+import { applyMeasuredRate, checksum, betterQuality } from '../../src/main/downloads/downloadInspection'
 import {
   exportRecords,
   importRecords,
@@ -268,7 +264,7 @@ it.each(['resume', 'cancel', 'shutdown'])(
         c.enqueue(Buffer.from('ID3-Au'))
       }
     })
-    const open = vi.spyOn(online, 'stream').mockResolvedValue(
+    const open = vi.spyOn(mediaStream, 'stream').mockResolvedValue(
       new Response(body, {
         headers: { 'content-type': 'audio/mpeg', etag: 'W/"v1"', 'content-length': '17' }
       })
@@ -696,7 +692,7 @@ it.each(['queued', 'settings'])('does not silently change a directory batch duri
 
 it.each([true, false])('uses the previewed directory for the actual transfer (subfolder %s)', async separate => {
   const target = separate ? join(dir, '晚安_现场') : dir
-  const open = vi.spyOn(online, 'stream').mockResolvedValue(
+  const open = vi.spyOn(mediaStream, 'stream').mockResolvedValue(
     new Response('ID3-Audio-Example', {headers: { 'content-type': 'audio/mpeg', 'content-length': '17' }})
   )
   let preview: string | undefined
@@ -777,7 +773,7 @@ it.each(['rename', 'skip', 'ask'] as const)(
     const target = join(dir, '海 - same.mp3')
     writeFileSync(target, 'original')
     const stream = vi
-      .spyOn(online, 'stream')
+      .spyOn(mediaStream, 'stream')
       .mockImplementation(
         async () =>
           new Response('ID3-Audio-Example', {
@@ -925,7 +921,7 @@ it.each([false, true])('播放提示的 HQ 单独获准后断线重试仍下载�
   hq.write('ID3')
   let disconnected = false
   const catalog = vi.spyOn(online, 'alternativeBatches').mockImplementation(async function* () { yield [] })
-  const open = vi.spyOn(online, 'stream').mockImplementation(async (_, __, ___, level) => {
+  const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async (_, __, ___, level) => {
     const high = level === 320000
     const headers = { 'content-type': 'audio/mpeg', 'content-length': high ? '160000' : '64000' }
     if (high && !disconnected) {
@@ -961,7 +957,7 @@ it.each([false, true])('正文提前结束时沿用同一 HQ 的有效断点，�
   const high = Buffer.alloc(160000, 13)
   high.write('ID3')
   const source = switched ? 'KW' : 'NC'
-  const open = vi.spyOn(online, 'stream').mockImplementation(async (item, range) => {
+  const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async (item, range) => {
     const headers = { 'content-type': 'audio/mpeg', etag: '"hq"' }
     if (item.source !== source)
       return new Response(high.subarray(0, 64000), { headers: { ...headers, 'content-length': '64000' } })
@@ -996,7 +992,7 @@ it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临
     Object.assign(lib.s.prefs, { downloadQuality: 999000, playQuality: 128000, connectionRetries: 1 })
     const headers = { 'content-type': 'audio/mpeg', etag: '"hq"', 'content-length': String(high.length) }
     let first = true, failed = false, restored = false
-    const open = vi.spyOn(online, 'stream').mockImplementation(async (_, range, __, level) => {
+    const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async (_, range, __, level) => {
       if (first) {
         first = false
         return new Response(new ReadableStream({ start(c) { c.enqueue(high.subarray(0, 4096)) } }), { headers })
@@ -1183,7 +1179,7 @@ it('publishes one verified file per queued track over loopback, even with duplic
   })
   const local = globalThis.fetch
   vi.stubGlobal('fetch', vi.fn(() => { throw Error('Unexpected external request') }))
-  const open = vi.spyOn(online, 'stream').mockImplementation(async (track, range, signal, _, purpose) => {
+  const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async (track, range, signal, _, purpose) => {
     const address = server.address()
     if (!address || typeof address === 'string' || purpose !== 'download' || range) throw Error('Unexpected transfer')
     return local('http://127.0.0.1:' + address.port + '/' + track.source, { signal, redirect: 'error' })
@@ -1366,7 +1362,7 @@ it.each([
   lib.save()
   expect(new Library(dir).s.prefs.embedLyrics).toBe(embed)
   const open = vi
-    .spyOn(online, 'stream')
+    .spyOn(mediaStream, 'stream')
     .mockResolvedValue(
       new Response('ID3-Audio-Example', {
         headers: { 'content-type': 'audio/mpeg', 'content-length': '17' }

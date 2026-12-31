@@ -7,7 +7,7 @@ import { downloadName, extensions } from '../../shared/download'
 import type { Library } from '../library/library'
 import { fileIdentity } from '../library/fileIdentity'
 import { verifiedSize } from './removal'
-import { checksum } from './transferPolicy'
+import { checksum } from './downloadInspection'
 
 export class DownloadLinks {
   private readonly latest = new WeakMap<Job, symbol>()

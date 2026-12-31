@@ -12,7 +12,7 @@ import { PrematureDownloadEnd } from './downloadBody'
 import { ChangedRendition, forgetSelection, transfer, transferIdentity, type TransferContext } from './downloadTransfer'
 import { missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { TransferCheckpoint } from './transferCheckpoint'
-import { readFormat } from './transferPolicy'
+import { readFormat } from './downloadInspection'
 
 export type PlaybackContext = { duration: number; replacement?: Local; quality?: string }
 

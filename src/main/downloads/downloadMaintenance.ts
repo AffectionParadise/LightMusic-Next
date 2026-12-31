@@ -9,7 +9,7 @@ import { optionalAsset } from './downloadBody'
 import { publishLyrics } from './downloadLyrics'
 import { flagDuplicates, repairFile, verifyFile } from './downloadRecords'
 import { deliveredLevel } from '../../shared/quality'
-import { applyMeasuredRate } from './transferPolicy'
+import { applyMeasuredRate } from './downloadInspection'
 import { verifiedSize } from './removal'
 
 // 调度器保留并发与取消状态。等待确认后重新检查任务归属，再逐个占用文件。

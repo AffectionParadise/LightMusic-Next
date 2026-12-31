@@ -1,12 +1,10 @@
 import { sameRecording } from '../../core/match'
 import { belowPreference } from '../../core/playbackChoice'
 import { missingAudioLevel } from '../../services/media/mediaPolicy'
-import {
-  alternativeBatches,
-  expectedDuration,
-  qualityLabel,
-  stream
-} from '../../services/online'
+import { alternativeBatches } from '../../services/online'
+import { expectedDuration } from '../../services/media/responseStream'
+import { qualityLabel } from '../../services/media/mediaInspection'
+import { stream } from '../../services/media/onlineStream'
 import type { Local, Prefs } from '../../shared/model'
 import { belowHqTarget, compareAudio, deliveredLevel, qualityTiming, type AudioLevel } from '../../shared/quality'
 import { sourceRefused } from './downloadIssue'

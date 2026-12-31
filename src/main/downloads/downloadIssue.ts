@@ -1,6 +1,6 @@
 import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaPolicy'
 import { PlaybackHttpError } from '../../services/media/mediaResponse'
-import { mediaIssue } from '../../services/online'
+import { mediaIssue } from '../../services/media/streamErrors'
 import type { Job } from '../../shared/model'
 
 // 单独标记已完成的换源搜索，避免用户把最初的拒绝误认为未发起匹配。

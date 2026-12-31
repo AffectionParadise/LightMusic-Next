@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { checksum } from './transferPolicy'
+import { checksum } from './downloadInspection'
 import { pipeline } from 'node:stream/promises'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
@@ -49,13 +49,17 @@ export function checkpointProblem(r: Response, size: number) {
   if (r.headers.has('content-encoding')) return 'encoded'
   if (!validator(r)) return r.headers.has('etag') ? 'weakTag' : 'noTag'
 }
-const erase = (path: string) => unlink(path).catch(() => {})
+const erase = (path: string) => unlink(path).then(
+  () => true,
+  (error: NodeJS.ErrnoException) => error.code === 'ENOENT'
+)
 
 // 检查点存于私有资料目录，不序列化网址、Cookie、用户路径或曲名，实体改变则从头开始。
 export class TransferCheckpoint {
   private readonly file: string
   private readonly meta: string
   private checked?: Stamp
+  private empty = false
   constructor(
     private root: string,
     key: string
@@ -64,7 +68,10 @@ export class TransferCheckpoint {
     this.meta = this.file + '.json'
   }
   async clear() {
-    await Promise.all([erase(this.meta), erase(this.file)])
+    // 同一传输中未找到可用断点时已经清理过一次。清理失败或再次落盘后仍须重试。
+    if (this.empty) return
+    const removed = await Promise.all([erase(this.meta), erase(this.file)])
+    this.empty = removed.every(Boolean)
   }
   matches(source: string) {
     return this.checked?.source === source
@@ -136,6 +143,7 @@ export class TransferCheckpoint {
   private async read(valid: (v: Stamp) => boolean) {
     this.checked = undefined
     try {
+      this.empty = false
       const info = await lstat(this.meta)
       if (!info.isFile() || info.size > 2048 || Date.now() - info.mtimeMs > 7 * 86400000) throw Error()
       const value: Stamp = JSON.parse(await readFile(this.meta, 'utf8'))
@@ -213,18 +221,21 @@ export class TransferCheckpoint {
       await pipeline(createReadStream(temp, { end: bytes - 1 }), createWriteStream(tmp, { flags: 'wx' }))
       if ((await lstat(tmp)).size !== bytes) throw Error('incomplete checkpoint')
       const digest = await checksum(tmp)
+      this.empty = false
       await rename(tmp, this.file)
       const data = JSON.stringify({ ...stamp, digest })
       const prepared = this.meta + '.' + crypto.randomUUID()
       await writeFile(prepared, data, { flag: 'wx' })
       try {
         await rename(prepared, this.meta)
-        return bytes
-      } finally {
+      } catch (error) {
         await erase(prepared)
+        throw error
       }
-    } finally {
+      return bytes
+    } catch (error) {
       await erase(tmp)
+      throw error
     }
   }
 }

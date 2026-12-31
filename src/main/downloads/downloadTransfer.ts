@@ -9,10 +9,10 @@ import { renditionChecksums } from '../../services/media/mediaResponse'
 import {
   continueDownload,
   expectedDuration,
-  deliveredSource,
-  qualityLabel,
-  stream
-} from '../../services/online'
+  deliveredSource
+} from '../../services/media/responseStream'
+import { qualityLabel } from '../../services/media/mediaInspection'
+import { stream } from '../../services/media/onlineStream'
 import type { Job, Local, Prefs } from '../../shared/model'
 import { deliveredLevel } from '../../shared/quality'
 import { saveBiliMovie } from './biliMovie'
@@ -23,6 +23,7 @@ import { LowerDownloadQuality, retryDownload } from './downloadIssue'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import type { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
+import { measureFormat } from './downloadInspection'
 import { reserveSpace, type Bandwidth } from './transferPolicy'
 
 export class ChangedRendition extends Error {}
@@ -359,8 +360,7 @@ export async function transfer(
     const expected = expectedDuration(r)
     if (expected !== undefined) {
       // 检查完整临时文件，包含续传前缀。短试听也可能有有效文件头及正确的 Content-Length。
-      const { parseFile } = await import('music-metadata')
-      const { format } = await parseFile(temp, { duration: true, skipCovers: true })
+      const format = await measureFormat(temp, true)
       verifiedFormat = format
       signal.throwIfAborted()
       if (

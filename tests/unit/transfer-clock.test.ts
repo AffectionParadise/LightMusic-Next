@@ -11,14 +11,19 @@ import { empty, type Job, type Local } from '../../src/shared/model'
 
 const clock = vi.hoisted(() => ({ stage: '', control: new AbortController() }))
 const delay = () => vi.advanceTimersByTime(1100)
-vi.mock('../../src/services/online', () => ({
+vi.mock('../../src/services/media/onlineStream', () => ({
   stream: async (_track: Local, _range: string | null, signal: AbortSignal) => {
     if (clock.stage === 'network') delay()
     signal.throwIfAborted()
     return new Response('ID3-fixture', { headers: { 'content-type': 'audio/mpeg', 'content-length': '11' } })
-  },
+  }
+}))
+vi.mock('../../src/services/media/responseStream', () => ({
   deliveredSource: () => 'KW',
-  expectedDuration: () => 10,
+  expectedDuration: () => 10
+}))
+vi.mock('../../src/services/media/mediaInspection', async original => ({
+  ...(await original<typeof import('../../src/services/media/mediaInspection')>()),
   qualityLabel: () => 'MP3'
 }))
 vi.mock('music-metadata', () => ({

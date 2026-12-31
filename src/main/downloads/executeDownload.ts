@@ -25,6 +25,7 @@ export async function executeDownload(lib: Library, transfer: TransferContext, e
   const { job, signal, file } = transfer
   const { root, dir, track: t, pausedMatches, playback, publishing, coverWindow } = execution
   if (!t?.remote) throw Error('missing recording')
+  signal.throwIfAborted()
   await checkFolder(root, job.subfolder, true)
   await reserveSpace(dir, 0, lib.s.prefs.downloadReserve)
   signal.throwIfAborted()

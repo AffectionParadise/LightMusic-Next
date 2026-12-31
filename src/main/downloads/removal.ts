@@ -1,4 +1,4 @@
-import { checksum } from './transferPolicy'
+import { checksum } from './downloadInspection'
 import { trackChanged } from '../../core/queueTransfer'
 import { lstat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
