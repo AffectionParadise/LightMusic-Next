@@ -34,6 +34,8 @@ export function compareFoliumStalls(draws, arrivals) {
 
 // 仅在独立合成回归中延迟绘制回调，保留端口和计时器，复现有播放时钟但没有新主帧的情况。
 export function installPaintDelay() {
+  // 同一文档重复注入时不能再包一层回调，否则旧队列会提前结束新一轮停绘。
+  if (window.pausePaint) return
   const request = window.requestAnimationFrame.bind(window)
   const cancel = window.cancelAnimationFrame.bind(window)
   const queued = new Map()
@@ -63,13 +65,12 @@ export function installPaintDelay() {
   }
 }
 
-export async function verifyPaintDelay(page, scenes, report, tunnel) {
-  // 隧道先复现原始双侧停顿，再保留更长的停绘回归。其他舞台只验证既有的频段中继。
-  if (tunnel) await observeDelay(page, scenes, report, true, 352)
-  await observeDelay(page, scenes, report, tunnel, 520)
+export async function verifyPaintDelay(page, scenes, report, glass) {
+  // 复现隧道原始双侧停顿，再验证更长的停绘。四个舞台用同一组时限和像素断言。
+  for (const duration of [352, 520]) await observeDelay(page, scenes, report, glass, duration)
 }
 
-async function observeDelay(page, scenes, report, tunnel, duration) {
+async function observeDelay(page, scenes, report, glass, duration) {
   const hosts = scenes.map(scene => scene.parentFrame())
   const before = await Promise.all(['main', 'studio'].map(report))
   await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.reset())))
@@ -77,18 +78,36 @@ async function observeDelay(page, scenes, report, tunnel, duration) {
   await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(ms => window.pausePaint(ms), duration)))
   await page.waitForTimeout(850)
   const after = await Promise.all(['main', 'studio'].map(report))
+  // 两侧先结束计时，避免第一侧传回图像的时间算进另一侧的绘制和收包间隔。
+  const traces = await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.finish())))
   for (const [index, scene] of scenes.entries()) {
-    const { max, maxPacketGap, packets, audible, lost, maxTickGap, redraws, wrongTime } =
-      await scene.evaluate(() => window.starTrace.finish())
-    const { blocked, elapsed, images } = await scene.evaluate(() => window.paintDelay)
-    const pixels = images.length === 2 ? changed(images[0], images[1]) : 0
+    const { max, maxPacketGap, packets, audible, lost, maxTickGap, redraws, wrongTime, fullRedraws } = traces[index]
+    // 计时结束后才编码原始像素，避免自动化协议为每个通道字节单独创建对象。
+    const { blocked, elapsed, frames } = await scene.evaluate(() => {
+      const { blocked, elapsed, images } = window.paintDelay
+      const frames = images.map(({ sample, detail }) => ({ sample: sample.toBase64(), detail: detail?.toBase64() }))
+      return { blocked, elapsed, frames }
+    })
+    const images = frames.map(({ sample, detail }) => ({
+      sample: Buffer.from(sample, 'base64'), detail: detail && Buffer.from(detail, 'base64')
+    }))
     const relayed = after[index].relayed - before[index].relayed
+    assert.ok(images.length >= 2, '停绘期间需要至少两次真实绘制 ' + JSON.stringify({
+      duration, index, blocked, elapsed, max, maxPacketGap, packets, relayed, redraws, images: images.length
+    }))
+    const pixels = changed(images[0].sample, images.at(-1).sample)
+    const earlyPixels = changed(images[0].sample, images[1].sample)
+    const detail = glass ? changed(images[0].detail, images.at(-1).detail) : undefined
+    // 玻璃折射只移动细边缘。保留小图的首对测量，逐帧判断用同一时刻的细节图。
+    const pairs = glass ? images.slice(1).map((image, i) => changed(images[i].detail, image.detail)) : undefined
     console.log('delay', index, JSON.stringify({ duration, max, maxPacketGap, packets, audible, relayed,
-      blocked, elapsed, maxTickGap, redraws, wrongTime, pixels }))
+      blocked, elapsed, maxTickGap, redraws, fullRedraws, wrongTime, pixels, earlyPixels, detail, pairs }))
     assert.ok(blocked > 0 && elapsed >= duration && maxTickGap >= duration - 40)
     assert.ok(maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
-    if (tunnel) assert.ok(redraws >= 2 && !wrongTime && max < 350 && pixels >= 20)
-    else assert.ok(max >= 480 && redraws === 0)
+    assert.ok(redraws >= 2 && !wrongTime && max < 350)
+    assert.equal(fullRedraws, glass ? redraws : 0)
+    assert.ok(pixels >= 20)
+    if (glass) assert.ok(detail >= 20 && pairs.every(count => count >= 20))
   }
 }
 
@@ -280,10 +299,11 @@ export async function checkFoliumPair(page, win, mode, session, gl2, preset) {
 
 // 编号舞台每帧可发出数百次绘制指令。按文档时钟归并，单独记录实际收到的歌词时钟和频谱。
 export function observeEmbeddedDraws() {
-  if (location.href !== 'about:srcdoc') return
+  // 每个内嵌文档只保留一份绘制计数和一对消息监听器。
+  if (location.href !== 'about:srcdoc' || window.starTrace) return
   let tick, start, last, first, calls, ticks, packets, audible, time, playing, lastPacket, maxPacketGap, lost = 0
   let song, firstSongDraw, keywords, spectra, inits
-  let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime
+  let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime, fullRedraws
   const tickStalls = []
   const stalls = []
   const changes = []
@@ -292,7 +312,7 @@ export function observeEmbeddedDraws() {
     start = performance.now()
     last = tick = first = lastPacket = undefined
     lastTick = beforeDraw = undefined
-    tickStalls.length = maxTickGap = redraws = wrongTime = 0
+    tickStalls.length = maxTickGap = redraws = wrongTime = fullRedraws = 0
     stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
     keywords = spectra = inits = 0
   }
@@ -336,23 +356,30 @@ export function observeEmbeddedDraws() {
       if (data.payload.spectrum?.length) spectra++
       if (data.payload.level > 0) audible++
     }
-  })
-  // 加载后才登记，检查同一条消息是否真正执行绘制。仅合成停绘时读回缩略图，整曲测量不触碰显存。
-  window.addEventListener('load', () => window.addEventListener('message', ({ source, data }) => {
+  }, true)
+  function afterDraw({ source, data }) {
     if (source !== window.parent || beforeDraw === undefined || !data?.payload?.lmRedraw) return
     const drew = calls > beforeDraw
     beforeDraw = undefined
     if (!drew) return
     redraws++
-    if (window.__stage?.().t !== data.payload.lmRedraw.time) wrongTime++
-    if (!window.paintDelay || window.paintDelay.elapsed || window.paintDelay.images.length >= 2) return
-    const image = document.createElement('canvas')
-    image.width = 80
-    image.height = 48
-    const ctx = image.getContext('2d')
-    ctx.drawImage(canvas, 0, 0, 80, 48)
-    window.paintDelay.images.push(Array.from(ctx.getImageData(0, 0, 80, 48).data))
-  }))
+    const state = window.__stage?.()
+    if (state?.t !== data.payload.lmRedraw.time) wrongTime++
+    if (data.payload.spectrum?.length && state?.spectrumBins === data.payload.spectrum.length) fullRedraws++
+    if (!window.paintDelay || window.paintDelay.elapsed) return
+    const images = window.paintDelay.images
+    if (!fullRedraws && images.length >= 2) return
+    // 只读回停绘期间的画面，恢复后的常规帧不能参与比较。玻璃视窗每次补绘同时采集缩略图和细节。
+    function capture(width, height) {
+      const image = document.createElement('canvas')
+      image.width = width
+      image.height = height
+      const ctx = image.getContext('2d')
+      ctx.drawImage(canvas, 0, 0, width, height)
+      return new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer)
+    }
+    images.push({ sample: capture(80, 48), detail: fullRedraws ? capture(320, 192) : undefined })
+  }
   const proto = WebGL2RenderingContext.prototype
   for (const op of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
     const draw = proto[op]
@@ -377,7 +404,12 @@ export function observeEmbeddedDraws() {
     }
   }
   window.starTrace = {
-    reset,
+    reset() {
+      reset()
+      // 捕获阶段先记下绘制次数，舞台就绪后在其消息处理器后检查同一条消息。
+      // 子文档的加载事件与舞台就绪没有固定顺序。重复测量复用同一个处理器。
+      window.addEventListener('message', afterDraw)
+    },
     get ready() { return gaps.length > 1 },
     get time() { return time },
     resumed(index) {
@@ -390,7 +422,7 @@ export function observeEmbeddedDraws() {
       return {
         draws: calls ? gaps.length + 1 : 0, calls, ticks, packets, audible, time, playing, lost, first,
         keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
-        maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime,
+        maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime, fullRedraws,
         width: innerWidth, height: innerHeight, maxPacketGap: round(maxPacketGap),
         fps: round(1000 * gaps.length / (performance.now() - start)),
         p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1),

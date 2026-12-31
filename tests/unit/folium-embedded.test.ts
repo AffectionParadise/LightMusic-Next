@@ -115,7 +115,7 @@ it.each(['shared/bridge.mjs', 'lizi-614-portal/client.mjs'])('%s 停绘时只发
     onLiziSignal: vi.fn()
   }
   runInNewContext(snippet, {
-    ctx, send, content, keywordReady: true, disposed: false, lastLive: 0,
+    ctx, send, content, keywordReady: true, disposed: false, lastLive: 0, needsSpectrum: false,
     state: { started: true, lastLive: 0 }, clamp: (v: number) => v
   })
   const relay = ctx.onLiziSignal.mock.calls[0][0]
@@ -234,12 +234,13 @@ it('歌词回填不会擦除封面，换图、清空和重试时忽略迟到的�
 it('共享桥保留频谱舞台的数值数组，纯频段舞台不展开字节数组，静音不复用旧帧', async () => {
   const code = await adapt('shared/bridge.mjs')
   const need = code.match(/const needsSpectrum = .*?;/)?.[0]
-  const start = code.indexOf('let spectrum = null;')
+  const reader = code.slice(code.indexOf('function readSpectrum()'), code.indexOf('let backgroundTime ='))
+  const start = code.indexOf('const spectrum = needsSpectrum')
   const end = code.indexOf("send('live',", start)
   expect(start).toBeGreaterThan(0)
   expect(end).toBeGreaterThan(start)
   const getSpectrum = vi.fn().mockReturnValueOnce(new Uint8Array([1, 205, 255])).mockReturnValue(null)
-  const from = (stage: string) => runInNewContext(`${need}\n() => { ${code.slice(start, end)} return spectrum }`, {
+  const from = (stage: string) => runInNewContext(`${need}\n${reader}\n() => { ${code.slice(start, end)} return spectrum }`, {
     config: { html: readFileSync('third-party/folia/mods/lizi/' + stage + '/stage.mjs', 'utf8') },
     ctx: { audio: { getSpectrum } }
   })
@@ -249,4 +250,90 @@ it('共享桥保留频谱舞台的数值数组，纯频段舞台不展开字节�
   expect(spectrum()).toEqual([1, 205, 255])
   expect(spectrum()).toBeNull()
   expect(getSpectrum).toHaveBeenCalledTimes(2)
+})
+
+it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-spatial-glass'])(
+  '%s 两个相隔 80 毫秒的中继包抵达时有轻微抖动，仍各绘制一次，恢复后不连画', async id => {
+    const code = await adapt(id + '/stage.mjs')
+    const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
+    const start = html.indexOf('var lastDraw = performance.now()')
+    const end = html.indexOf('if (position !== undefined) {', start)
+    const gate = html.match(/if \(redraw && [^\n]+\) \{[\s\S]*?drawStage\(signalDraw, redraw.time\);\s*\}/)?.[0]
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(start)
+    expect(gate).toBeTruthy()
+    let now = 0
+    const draw = vi.fn(), request = vi.fn()
+    const dispatch = runInNewContext(`${html.slice(start, end)} draw(now, position) }
+      redraw => { if (!redraw) return frame(performance.now()); ${gate} }`, {
+      performance: { now: () => now }, nowMs: () => now, window: { performance: true },
+      draw, requestAnimationFrame: request, gotInit: true, THREE_OK: true, glReady: true, GL_OK: true,
+      readySent: true, initSeen: true, renderer: {}, scene: {}, camera: {}
+    })
+    now = 121
+    dispatch({ sent: 120, time: 1 })
+    now = 196
+    dispatch({ sent: 196, time: 1.076 })
+    now = 200.5
+    dispatch({ sent: 200, time: 1.08 })
+    expect(draw.mock.calls).toEqual([[121, 1], [200.5, 1.08]])
+    expect(request).not.toHaveBeenCalled()
+    now = 204
+    dispatch()
+    now = 218
+    dispatch()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(draw).toHaveBeenCalledTimes(3)
+    now = 294
+    dispatch({ sent: 280, time: 1.16 })
+    expect(draw).toHaveBeenCalledTimes(3)
+    now = 326
+    dispatch({ sent: 300, time: 1.18 })
+    now = 392
+    dispatch({ sent: 380, time: 1.26 })
+    expect(draw).toHaveBeenCalledTimes(4)
+  }
+)
+
+it('玻璃视窗补绘按两次实际绘制的间隔推进，常规帧和长时间挂起仍限制步长', async () => {
+  const code = await adapt('lizi-581-spatial-glass/stage.mjs')
+  const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
+  const start = html.indexOf('var dt = (now - lastNow)', html.indexOf('function drawStage(now, position)'))
+  const end = html.indexOf('if (S.playing && (now - lastTickAt)', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  const step = runInNewContext(`(now, position) => { ${html.slice(start, end)} return dt }`, { lastNow: 0 })
+  expect(step(120, 0)).toBeCloseTo(0.12)
+  expect(step(210, 1)).toBeCloseTo(0.09)
+  expect(step(226)).toBeCloseTo(0.016)
+  expect(step(326)).toBeCloseTo(0.06)
+  expect(step(1400, 2)).toBeCloseTo(0.06)
+  expect(step(1390, 2)).toBe(0)
+})
+
+it('玻璃视窗重建前的补绘使用本次频谱副本，读取失败时不保留峰值', async () => {
+  const code = await adapt('shared/bridge.mjs')
+  const reader = code.slice(code.indexOf('function readSpectrum()'), code.indexOf('let backgroundTime ='))
+  const begin = code.indexOf('ctx.onLiziSignal?.(')
+  const hooks = code.slice(begin, code.indexOf('ctx.onFrame(', begin))
+  const bytes = new Uint8Array([12, 128, 211])
+  const send = vi.fn()
+  const ctx = {
+    getDisplay: () => ({ showText: true }), onLiziSignal: vi.fn(),
+    audio: {
+      getBands: () => ({ bass: 0.1, lowMid: 0, mid: 0.5, vocal: 0, treble: 0.5 }),
+      getSpectrum: vi.fn().mockReturnValueOnce(bytes).mockImplementation(() => { throw Error('已关闭') })
+    }
+  }
+  runInNewContext(reader + hooks, {
+    ctx, content: ctx, send, needsSpectrum: true, disposed: false, state: { started: true, lastLive: 0 },
+    clamp: (n: number) => n
+  })
+  const relay = ctx.onLiziSignal.mock.calls[0][0]
+  const redraw = { time: 12, sent: 1000 }
+  expect(relay(120, redraw)).toBe(true)
+  bytes.fill(0)
+  expect(send.mock.calls[0][1]).toMatchObject({ spectrum: [12, 128, 211], lmRedraw: redraw })
+  expect(relay(250, redraw)).toBe(true)
+  expect(send.mock.calls[1][1].spectrum).toBeNull()
 })

@@ -15,6 +15,7 @@ import {
   verifyPaintDelay
 } from '../helpers/folium-observer.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
+import { captureCompositor } from '../helpers/folium-trace.mjs'
 
 const args = process.argv.slice(2)
 const files = args.filter(name => !name.startsWith('--'))
@@ -30,7 +31,10 @@ const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
 const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
 const stall = args.includes('--stall')
-if (stall) assert.ok(!full && /^lizi-(582|614|674)-/.test(mod), '停绘注入仅允许三个内置舞台的合成回归')
+const focus = args.includes('--trace-focus')
+const trace = focus || args.includes('--trace')
+if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
+if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
 const mode = mod ? 'mod:' + mod + ':stage' : 'mod:stardrift:stardrift'
 console.log('stage', mode)
@@ -215,15 +219,18 @@ try {
   for (const frame of [main, studio]) await frame.evaluate(() => window.starTrace.reset())
   await w.evaluate(() => window.foliumTrace.reset())
   const start = usage()
-  let wholeToken
+  let wholeToken, readTrace, arrivals
   console.log('BEGIN', duration, full, load, actionsOnly ? 'actions' : full ? 'whole' : 'guide')
   if (full) {
     await toggle()
     await running()
     const initial = await verifyRoute('dual')
     if (actionsOnly) await w.waitForTimeout(2500)
-    else await w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
-      { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
+    else [readTrace] = await Promise.all([
+      trace ? captureCompositor(w, duration, focus) : undefined,
+      w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
+        { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
+    ])
     if (initial && !actionsOnly) {
       const last = await app.evaluate(() => globalThis.foliumPcm)
       console.log('whole', JSON.stringify(last))
@@ -239,12 +246,12 @@ try {
   console.log('dual', JSON.stringify({ ...stats, draws, cpu: percent(start, usage()) }))
   const reports = await Promise.all([report('main'), report('studio')])
   if (mod && wholeToken !== undefined) {
-    const times = await app.evaluate((_, token) => {
+    arrivals = await app.evaluate((_, token) => {
       const times = globalThis.foliumArrivals[token]
       globalThis.foliumArrivals = undefined
       return times
     }, wholeToken)
-    console.log('continuity', JSON.stringify(compareFoliumStalls(draws, times)))
+    console.log('continuity', JSON.stringify(compareFoliumStalls(draws, arrivals)))
   }
   const consumed = reports.map((r, i) => r.consumed - baseline[i].consumed)
   console.log('reports', JSON.stringify({ reports, consumed }))
@@ -287,7 +294,7 @@ try {
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
-  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-582-tunnel')
+  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-581-spatial-glass')
   const beforeSeek = await session()
   let pair = [main, studio]
   const observe = async label => {
@@ -410,6 +417,11 @@ try {
   }
   console.log('actionMs', JSON.stringify(actionMs))
   await stopLoad(workers)
+  if (readTrace) {
+    const summary = await readTrace()
+    const pcm = arrivals && compareFoliumStalls([{ stalls: [{ at: summary.at, gap: summary.spanMs }] }], arrivals)
+    console.log('compositor', JSON.stringify({ ...summary, pcm: pcm?.rows[0] }))
+  }
   await w.locator('.fx-play').click()
   assert.equal((await until(() => report('studio'), r => r.paused)).source, 'silent')
   assert.equal((await report('main')).source, 'live')

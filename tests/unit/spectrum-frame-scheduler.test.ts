@@ -226,6 +226,32 @@ it('窗口停绘时用现有播放时钟唤醒逾期的预览，不混入实播�
   scheduler.close()
 })
 
+it('停绘起点在两个预览采样间时，按最后一帧唤醒，播放时钟的取整误差不逐次累积', () => {
+  const { host, flush } = fakeHost()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: vi.fn() })
+  const studio = scheduler.attachStage()
+  const emit = vi.fn()
+  studio.followPreview(0, emit)
+  const publish = (now: number) => scheduler.publishClock({
+    session: 7, time: 32, duration: 60, peak: 1, sampleRate: 48000, bins: [255]
+  }, now)
+  // 最后一次窗口帧还没到预览的 40 毫秒采样点。122 毫秒处实则只停了 88 毫秒。
+  flush(34)
+  for (const time of [122, 161, 201, 239, 279, 321, 364]) publish(time)
+  expect(emit.mock.calls).toEqual([[161], [279]])
+  // 恢复后继续按 25 Hz 工作。下一次停绘期间到达的两个时钟不足 120 毫秒，但都过了计划时刻。
+  flush(370)
+  flush(410)
+  for (const time of [555, 654, 663]) publish(time)
+  expect(emit.mock.calls.slice(2)).toEqual([[370], [410], [555], [654]])
+  // 长时间断流后只交付当前帧，不能用旧计划紧接着再补一次。
+  publish(1500)
+  publish(1510)
+  expect(emit.mock.calls.slice(6)).toEqual([[1500]])
+  studio.close()
+  scheduler.close()
+})
+
 it('中频与人声都覆盖 1,100 Hz，过 1,200 Hz 只保留人声', () => {
   const bins = new Uint8Array(1024)
   const bands = { bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }

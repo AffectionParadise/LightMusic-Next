@@ -140,7 +140,9 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   let clock: { session: number; id: number; time: number; now: number; snapshot?: SpectrumFrame } | undefined
   const stages = new Set<object>()
   const playback = new Map<object, { session: number; emit: ClockListener }>()
-  const previews = new Map<object, { due: number; emit: (now: number) => void }>()
+  const previewPeriod = 40
+  const fallbackPeriod = 3 * previewPeriod
+  const previews = new Map<object, { due: number; fallback: number; emit: (now: number) => void }>()
 
   function closeSource() {
     sharedFrame = undefined
@@ -280,12 +282,22 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
     return frame
   }
 
-  // 播放时钟只在合成预览已错过两个周期时唤醒它。绝不把实播的频段、位置或帧号交给预览。
+  // 播放时钟只唤醒停绘的合成预览，不把实播的频段、位置或帧号交给它。
   function deliverPreviews(now: number, delayed = false) {
     if (previews.size && !host.hidden?.()) {
       for (const preview of previews.values()) {
-        if (now < preview.due + (delayed ? 80 : -0.25)) continue
-        preview.due = (now - preview.due < 40 ? preview.due : now) + 40
+        if (delayed) {
+          if (now < preview.fallback) continue
+          // 只补偿单个采样周期内的时钟偏差。长间隔后从当前时刻重排，不补发积压帧。
+          const anchor = now - preview.fallback < previewPeriod ? preview.fallback : now
+          preview.fallback = anchor + fallbackPeriod
+          preview.due = now + previewPeriod
+        } else {
+          // 窗口帧可能比 25 Hz 的预览采样更频繁。以最近的窗口帧为准，防止在宿主仍绘制时提前唤醒。
+          preview.fallback = now + fallbackPeriod
+          if (now < preview.due - 0.25) continue
+          preview.due = (now - preview.due < previewPeriod ? preview.due : now) + previewPeriod
+        }
         try { preview.emit(now) } catch { deliveryErrors++ }
       }
     }
@@ -391,7 +403,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
         }
       },
       followPreview(now: number, emit: (now: number) => void) {
-        const entry = { due: now + 40, emit }
+        const entry = { due: now + previewPeriod, fallback: now + fallbackPeriod, emit }
         if (stages.has(token)) {
           previews.set(token, entry)
           schedule()

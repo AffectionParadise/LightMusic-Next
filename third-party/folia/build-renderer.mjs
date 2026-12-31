@@ -92,10 +92,12 @@ export default function visualizerPlugin() {
             const path = id.replaceAll('\\', '/');
             if (path.includes('/folia/mods/community/') && path.endsWith('.mjs')) return adaptVisualizer(path, code);
             if (path === liziPath + 'shared/bridge.mjs') return adaptLiziBridge(code, replaceRendererSource);
-            if (path === liziPath + 'lizi-582-tunnel/stage.mjs')
-                return adaptLiziStage('lizi-582-tunnel', code, replaceRendererSource);
-            if (path.startsWith(liziPath) && path.endsWith('/stage.mjs') && code.startsWith('// LIZI ') && code.includes('原版形态 HTML'))
-                return adaptLiziStage(path.slice(liziPath.length).split('/')[0], code, replaceRendererSource);
+            if (path.startsWith(liziPath) && path.endsWith('/stage.mjs')) {
+                const stage = path.slice(liziPath.length).split('/')[0];
+                if (stage === 'lizi-582-tunnel' || stage === 'lizi-614-portal' ||
+                    (code.startsWith('// LIZI ') && code.includes('原版形态 HTML')))
+                    return adaptLiziStage(stage, code, replaceRendererSource);
+            }
             if (path.startsWith(liziPath) && path.endsWith('/client.mjs')) {
                 // 新版 LIZI 各包的桥接文件完全相同，只打包一个副本。
                 if (code.includes('import { registerLiziStage }'))

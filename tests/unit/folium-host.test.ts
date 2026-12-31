@@ -209,11 +209,12 @@ it('主帧停顿时内置桥只中继最新频段，陈旧、乱序、切歌和�
   expect(relay).toHaveBeenCalledTimes(2)
 })
 
-it.each([false, true])('隧道只给新鲜频段附带一次补绘位置，并遵守低帧率设置，预览 %s', preview => {
+const stages = ['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-spatial-glass']
+const views = stages.flatMap(id => [false, true].map(preview => ({ id, preview })))
+it.each(views)('$id 只给新鲜频段附带一次补绘位置，并遵守低帧率设置，预览 $preview', ({ id, preview }) => {
   const { host, element, tick, spend } = fixture()
-  const id = 'lizi-582-tunnel'
   const current = { ...config, mode: 'mod:' + id + ':stage', preview }
-  const view = { readLiziSong: () => ({}), isPaused: () => false }
+  const view = { isPaused: () => false, ...(id === 'lizi-581-spatial-glass' ? {} : { readLiziSong: () => ({}) }) }
   const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
     onFrame: vi.fn(), onResize: vi.fn()
   })
@@ -245,6 +246,62 @@ it.each([false, true])('隧道只给新鲜频段附带一次补绘位置，并�
   expect(relay).toHaveBeenCalledTimes(4)
   expect(host.report()).toMatchObject({ relayed: 4, presented: 0 })
   client.close()
+})
+
+it('空间玻璃视窗跨会话重建，旧文档迟到卸载不拦截新文档的频谱', () => {
+  const { host, element, tick, spend } = fixture()
+  const id = 'lizi-581-spatial-glass'
+  const current = { ...config, mode: 'mod:' + id + ':stage' }
+  function open() {
+    const view = { isPaused: () => false }
+    const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
+      onFrame: vi.fn(), onResize: vi.fn()
+    })
+    const relay = vi.fn(() => true)
+    // 与挂载适配器一致，交给模组的是上下文副本，原始视图仍提供暂停状态。
+    Reflect.get(client.bind({ ...view }), 'onLiziSignal')(relay)
+    return { relay, close: client.close }
+  }
+  host.configure(current)
+  const old = open()
+  host.configure({ ...current, session: 8 })
+  const next = open()
+  tick(5)
+  spend(120)
+  host.accept(packet(1, 8), 0, 2)
+  old.close()
+  spend(120)
+  host.accept(packet(2, 8), 0, 2.12)
+  expect(old.relay).not.toHaveBeenCalled()
+  expect(next.relay).toHaveBeenCalledTimes(2)
+  next.close()
+})
+
+it('玻璃视窗切歌后，待卸载的旧实例不再绘制常规帧或读取新频谱', () => {
+  const { host, mount, tick } = fixture()
+  const id = 'lizi-581-spatial-glass'
+  const where = 'visualizer ' + id + ':stage'
+  const current = { ...config, mode: 'mod:' + id + ':stage' }
+  host.configure(current)
+  const old = mount(id, where)
+  const draw = vi.fn()
+  old.ctx.onFrame(draw)
+  tick(5)
+  host.accept(packet(1, 7))
+  expect(old.ctx.audio.getPower()).toBeGreaterThan(0)
+  host.configure({ ...current, session: 8 })
+  const next = mount(id, where)
+  const nextDraw = vi.fn()
+  next.ctx.onFrame(nextDraw)
+  tick(105)
+  host.accept(packet(1, 8))
+  expect(old.ctx.audio.getSpectrum()).toBeNull()
+  expect(old.ctx.isPaused()).toBe(true)
+  expect(draw).toHaveBeenCalledTimes(1)
+  expect(nextDraw).toHaveBeenCalledOnce()
+  expect(next.ctx.audio.getPower()).toBeGreaterThan(0)
+  old.close()
+  next.close()
 })
 
 it('失效缓冲、非法数值和模组离场不能向下一效果保留音频', () => {

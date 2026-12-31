@@ -100,7 +100,7 @@ export function createFoliumHost(
       // 两个文档的单调时钟起点不同。入队耗时只扣一次，之后用本地单调时钟判定有效期。
       const at = now()
       sampled = Number.isFinite(transitMs) ? at - Math.max(0, transitMs) : -Infinity
-      // 端口比主帧先恢复时，只发当前电平。隧道可以按新时钟单次绘制，不补发动画回调或节拍。
+      // 端口比主帧先恢复时，已核验的沙箱可按当前频段和歌词位置单次绘制，不补发动画回调或节拍。
       if (signals.size && distinct && frameRevision === revision && at - lastFrameAt >= 100 &&
           at - lastSignalAt >= 80 && at - sampled <= 350) {
         lastSignalAt = at
@@ -139,8 +139,11 @@ export function createFoliumHost(
     budgets.set(id, budget)
     let ended = false
     let dirty = 0
+    // 可交接舞台在桥内比对歌曲快照。玻璃视窗按会话重建，卸载前的常规帧、音频读取和补绘也归旧会话。
+    const pinned = id === 'lizi-581-spatial-glass'
+    const session = state?.session
     const active = () => !ended && visible() && owner() === doc && element.ownerDocument === doc &&
-      element.isConnected && (!mode || state?.mode === mode)
+      element.isConnected && (!mode || state?.mode === mode) && (!pinned || state?.session === session)
     const isPaused = () => !active() || paused() || !!view.isPaused?.()
     const audio = foliumAudio(() => isPaused() ? undefined : consume())
     const frames = new Map<Frame, Dispose>()
@@ -207,13 +210,12 @@ export function createFoliumHost(
     return {
       bind<T extends object>(context: T) {
         if (view.audio) Object.assign(context, { audio })
-        // 只给已核对过消息协议的内置桥接器使用。以挂载实例拥有订阅，避免旧页面收到新歌。
-        if ('readLiziSong' in view) Object.assign(context, {
+        if (pinned || 'readLiziSong' in view) Object.assign(context, {
           onLiziSignal(callback: Signal) {
             if (ended || closed) return
             signals.set(close, (at, redraw) => {
               if (isPaused() || frameRevision !== revision) return false
-              return callback(at, id === 'lizi-582-tunnel' ? redraw : undefined)
+              return callback(at, redraw)
             })
           }
         })
