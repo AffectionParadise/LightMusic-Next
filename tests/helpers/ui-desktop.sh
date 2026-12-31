@@ -42,6 +42,7 @@ audit() {
   echo "::group::$name"
   if node "$@" > "$log" 2>&1; then
     echo "PASS $name"
+    echo "::notice title=Desktop controls::PASS $name on $LIGHTMUSIC_UI_DESKTOP"
     printf -- '- PASS %s\n' "$name" >> "$GITHUB_STEP_SUMMARY"
   else
     failed=1
@@ -56,6 +57,7 @@ audit() {
   tail -n 32 "$log"
   echo "::endgroup::"
 }
+audit reflow tests/e2e/viewport-layout.mjs --interrupt
 audit textareas tests/e2e/textarea-motion.mjs
 audit windows tests/e2e/window-controls.mjs
 audit hints tests/e2e/tooltips.mjs --controls-only
