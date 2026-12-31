@@ -10,6 +10,7 @@ import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
+import { checkColorPicker } from '../helpers/color-picker.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-pv-'))
 const dir = profile.path
@@ -166,11 +167,15 @@ try {
   const value = await color.getAttribute('aria-label')
   await color.click()
   const picker = w.locator('.color-picker')
+  await checkColorPicker(picker)
+  assert.equal(await color.getAttribute('aria-expanded'), 'true')
+  await shot('palette')
   await picker.locator('input[aria-label=HEX]').fill('#123abc')
   await w.keyboard.press('Escape')
   await picker.waitFor({ state: 'detached' })
   await w.waitForFunction(() => document.activeElement === document.querySelector('.pv-editor iframe'))
   await frame.waitForFunction(() => document.activeElement === document.querySelector('#colorRowAccent .pv-swatch'))
+  assert.equal(await color.getAttribute('aria-expanded'), 'false')
   assert.equal(await color.getAttribute('aria-label'), value)
   await color.click()
   await picker.locator('input[aria-label=HEX]').fill('#123abc')

@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkColorPicker } from '../helpers/color-picker.mjs'
 
 const env = { ...process.env, LIGHTMUSIC_PROFILE: mkdtempSync(join(tmpdir(), 'lm-theme-')) }
 delete env.ELECTRON_RUN_AS_NODE
@@ -58,9 +59,11 @@ try {
   await set({ followOS: false, appearanceMode: 'theme', reduce: false })
   await checkBackground('light://theme/default.png')
   await button('主题与配色').click()
+  await w.locator('.theme-kind-filter').waitFor()
   assert.equal(await w.locator('.theme-kind-filter button').count(), 6)
   assert.equal(await w.locator('.themes').getAttribute('data-theme-count'), '19')
   const checkGallery = async () => {
+    await w.locator('.themes').waitFor()
     const labels = w.locator('.theme-overview-meta, .theme-card-meta')
     assert.equal(await labels.count(), (await w.locator('.themes button').count()) + 1)
     for (const label of await labels.allTextContents()) assert.doesNotMatch(label, /AAA?/)
@@ -149,6 +152,7 @@ try {
   assert(await info.evaluate((el) => el === document.activeElement))
   const before = await trigger('accent').textContent()
   await trigger('accent').click()
+  await checkColorPicker(picker)
   await picker.locator('.color-plane').click({ position: { x: 163, y: 50 } })
   await shot('picker')
   const currentHex = await hex.inputValue()
@@ -306,6 +310,30 @@ try {
   assert(
     await picker.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)
   )
+  const win = await app.browserWindow(w)
+  for (const zoom of [1.25, 1.5, 1.75, 2, 1]) {
+    await win.evaluate((b, z) => b.webContents.setZoomFactor(z), zoom)
+    await w.waitForFunction(z => Math.abs(innerWidth - 690 / z) < 1.5, zoom)
+    const layout = await picker.evaluate(el => {
+      const box = selector => el.querySelector(selector).getBoundingClientRect()
+      const heading = box('.color-heading')
+      const close = box('.color-heading .btn')
+      const title = box('.color-heading h2')
+      const rows = new Map()
+      for (const chip of el.querySelectorAll('.color-presets button')) {
+        rows.set(chip.offsetTop, (rows.get(chip.offsetTop) || 0) + 1)
+      }
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        right: Math.abs(close.right - heading.right),
+        offset: Math.abs(close.top + close.height / 2 - title.top - title.height / 2),
+        swatches: [...rows.values()]
+      }
+    })
+    assert.ok(!layout.overflow && layout.right < 1 && layout.offset < 1, JSON.stringify(layout))
+    assert.ok(layout.swatches.every(n => n > 1), JSON.stringify(layout.swatches))
+    await picker.locator('.color-reset').click()
+  }
   await escape()
   await button('Cancel').click()
   assert.equal((await read()).themes.length, 1)

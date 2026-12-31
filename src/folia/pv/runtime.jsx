@@ -62,6 +62,7 @@ function start(config, port, storage) {
     button.type = 'button'
     button.className = 'pv-swatch'
     button.setAttribute('aria-haspopup', 'dialog')
+    button.setAttribute('aria-expanded', 'false')
     const set = color => {
       input.value = color
       button.style.setProperty('--sample', color)
@@ -70,7 +71,10 @@ function start(config, port, storage) {
     }
     set(value)
     button.onclick = async () => {
+      if (button.ariaExpanded === 'true') return
+      button.ariaExpanded = 'true'
       const color = await request({ type: 'color', title, value: input.value })
+      button.ariaExpanded = 'false'
       if (!button.isConnected) return
       button.focus({ preventScroll: true })
       if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) return

@@ -1,13 +1,13 @@
 import { openModal, closeModal } from './modalMotion'
 import { Icon, Segments } from './Controls'
-import { Check as ActionCheck } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronRight, Pipette } from 'lucide-react'
 import { hsvToRgb, parseHex, rgbHex, rgbToHsv, type Channels } from '../../../core/color'
 import { brightness } from '../../../core/palette'
 import { compositionKey } from '../../../shared/keys'
 import { FieldClear, SpinnerField } from './Inputs'
+import { useRangeField } from './RangeField'
 import './colorPicker.css'
 
 type Dropper = new () => { open: () => Promise<{ sRGBHex: string }> }
@@ -43,6 +43,7 @@ export function ColorButton({ field, ...props }: ColorProps & { field: string })
         className="color-trigger"
         data-color={field}
         aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label={props.title + ' ' + value}
         onClick={() => setOpen(true)}
       >
@@ -50,13 +51,23 @@ export function ColorButton({ field, ...props }: ColorProps & { field: string })
         {value}
         <ChevronRight aria-hidden />
       </button>
-      {open &&
-        createPortal(
-          <ColorPicker {...props} value={value} close={() => setOpen(false)} />,
-          document.querySelector('main')!
-        )}
+      {open && <ColorPicker {...props} value={value} close={() => setOpen(false)} />}
     </>
   )
+}
+
+function channelRamp(values: Channels, index: number, max: number, hsv: boolean) {
+  const stops = hsv && !index ? [0, 60, 120, 180, 240, 300, 360] : [0, max]
+  const colors = stops.map(value => {
+    const next: Channels = [...values]
+    next[index] = value
+    return rgbHex(hsv ? hsvToRgb(next) : next)
+  })
+  return 'linear-gradient(to right, ' + colors.join(', ') + ')'
+}
+
+function ChannelSlider(props: { label: string; value: number; max: number; unit: string; change: (n: number) => void }) {
+  return useRangeField({ ...props, min: 0, format: n => Math.round(n) + props.unit }).field
 }
 
 export function ColorPicker({ title, value, change, en, close, swatches }: ColorProps & {
@@ -66,7 +77,11 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
   const cn = (zh: string, english: string) => (en ? english : zh)
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
-  const [original] = useState(value)
+  const [original] = useState(() => rgbHex(parseHex(value)!))
+  const colors = [...new Set(swatches?.flatMap(color => {
+    const parsed = parseHex(color)
+    return parsed ? [rgbHex(parsed)] : []
+  }))]
   const [hsv, setHsv] = useState(() => rgbToHsv(parseHex(original)!))
   const [useHSV, switchModel] = useState(false)
   const [pickFailed, setPickFailed] = useState(false)
@@ -111,14 +126,16 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
       if (!(error instanceof DOMException && error.name === 'AbortError')) setPickFailed(true)
     }
   }
+  function withChannel(index: number, value: number) {
+    const next: Channels = [...channels]
+    next[index] = value
+    return useHSV ? next : rgbToHsv(next, h)
+  }
   function editChannel(index: number, raw: string, max: number) {
     setPickFailed(false)
     const valid = /^\d{1,3}$/.test(raw) && +raw <= max
     setInput({ index, raw, invalid: !valid })
-    if (!valid) return
-    const next: Channels = [...channels]
-    next[index] = +raw
-    setHsv(useHSV ? next : rgbToHsv(next, h))
+    if (valid) setHsv(withChannel(index, +raw))
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -131,10 +148,11 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
   }
   function confirm() {
     if (invalid) return
-    if (hex !== original.toLowerCase()) change(hex)
+    if (hex !== original) change(hex)
     close()
   }
-  return (
+  // 保留主界面的主题变量，隔离调用页面对按钮高度和表单行的局部规则。
+  return createPortal(
     <dialog
       className="color-picker"
       ref={dialog}
@@ -167,13 +185,14 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
         }}
       >
         <div className="row color-heading">
-          <Icon name="palette" size={19} />
+          <span className="color-emblem"><Icon name="palette" size={19} /></span>
           <h2 id={heading}>{title}</h2>
           <div className="grow" />
           {EyeDropper && (
-            <button className="color-pipette" type="button" onClick={pickFromScreen}>
+            <button className="color-pipette" type="button" onClick={pickFromScreen}
+              aria-label={cn('屏幕取色', 'Pick from screen')} data-tip={cn('屏幕取色', 'Pick from screen')}>
               <Pipette aria-hidden />
-              {cn('屏幕取色', 'Pick from screen')}
+              <span>{cn('屏幕取色', 'Pick from screen')}</span>
             </button>
           )}
           <button
@@ -216,7 +235,11 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
                 update([h, adjust(s, 'ArrowRight', 'ArrowLeft'), adjust(v, 'ArrowUp', 'ArrowDown')])
               }}
             >
-              <span style={{ left: s + '%', top: 100 - v + '%', background: hex }} />
+              <span style={{
+                left: `clamp(10px, ${s}%, 100% - 10px)`,
+                top: `clamp(10px, ${100 - v}%, 100% - 10px)`,
+                background: hex
+              }} />
             </div>
             <input
               className="color-hue"
@@ -228,7 +251,7 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
               onChange={(e) => update([+e.target.value, s, v])}
             />
             <div className="color-presets" role="group" aria-label={cn('常用色', 'Presets')}>
-              {(swatches?.length ? swatches : presets).map((color) => (
+              {(colors.length ? colors : presets).map((color) => (
                 <button
                   type="button"
                   key={color}
@@ -250,6 +273,7 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
                   style={{ background: color, color: brightness(color) > 0.18 ? '#10121a' : 'white' }}
                 >
                   {i ? cn('新色', 'New') : cn('原色', 'Original')}
+                  <bdi>{color.toUpperCase()}</bdi>
                 </span>
               ))}
             </div>
@@ -279,11 +303,20 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
             {channels.map((channel, i) => {
               const max = useHSV ? (i ? 100 : 360) : 255
               return (
-                <div className="color-channel" key={i}>
+                <div className="color-channel" key={labels[i]} style={{
+                  '--channel-ramp': channelRamp(channels, i, max, useHSV)
+                } as CSSProperties}>
                   <span>
                     {(useHSV ? 'HSV' : 'RGB')[i]}
                     {useHSV && (i ? ' %' : ' °')}
                   </span>
+                  <ChannelSlider
+                    label={labels[i] + cn('通道滑块', ' channel slider')}
+                    unit={useHSV ? (i ? '%' : '°') : ''}
+                    value={channel}
+                    max={max}
+                    change={n => update(withChannel(i, n))}
+                  />
                   <SpinnerField
                     label={labels[i]}
                     value={input?.index === i ? input.raw : String(Math.round(channel))}
@@ -316,11 +349,12 @@ export function ColorPicker({ title, value, change, en, close, swatches }: Color
           <button type="button" onClick={close}><Icon name="cancelEdit" size={15} cls="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
-          <button type="button" className="color-confirm" disabled={invalid} onClick={confirm}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
+          <button type="button" className="color-confirm" disabled={invalid} onClick={confirm}><Check size={15} aria-hidden="true" className="action-symbol" />
             {cn('选定颜色', 'Choose color')}
           </button>
         </div>
       </form>
-    </dialog>
+    </dialog>,
+    document.querySelector('main')!
   )
 }
