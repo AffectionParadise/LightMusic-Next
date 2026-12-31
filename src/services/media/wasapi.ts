@@ -12,7 +12,9 @@ export function sinkProcess(
   fixture = false,
   device = '',
   quality = 4,
-  lowLatency = false
+  lowLatency = false,
+  win32 = false,
+  reuseRegistry = false
 ) {
   if (
     !sampleRates.includes(input) ||
@@ -20,7 +22,7 @@ export function sinkProcess(
     !depths.includes(depth)
   )
     throw Error('Unsupported PCM format')
-  const options = nativeOptions(device, quality, lowLatency, exclusive)
+  const options = nativeOptions(device, quality, lowLatency, exclusive, win32)
   const gst = join(root, 'gstreamer'),
     bin = join(gst, 'bin')
   const out = ['audio/x-raw', 'channels=2']
@@ -57,9 +59,11 @@ export function sinkProcess(
         GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
         GST_PLUGIN_PATH: '',
         // 输出端只接收 PCM，冷启动扫描视频和解码插件可能耗尽格式协商时限。
-        GST_PLUGIN_LOADING_WHITELIST: 'coreelements,audioconvert,audioresample,wasapi2',
-        GST_REGISTRY: join(cache, 'output-registry.bin'),
+        GST_PLUGIN_LOADING_WHITELIST: 'coreelements,audioconvert,audioresample,' + (win32 ? 'wasapi' : 'wasapi2'),
+        GST_REGISTRY: join(cache, win32 ? 'shared-registry.bin' : 'output-registry.bin'),
         GST_REGISTRY_FORK: 'no',
+        // 每次启动应用都先验证随包插件。只有本次运行已成功输出过，才略过同一目录的重复扫描。
+        GST_REGISTRY_UPDATE: win32 && reuseRegistry ? 'no' : 'yes',
         // 标准错误中的通用打开失败无法区分设备短暂占用与失效，仅在独占协商时读取驱动警告。
         GST_DEBUG: exclusive && !fixture ? '0,wasapi2ringbuffer:2' : '0'
       }
@@ -85,6 +89,8 @@ export class Output {
   private proc?: ReturnType<typeof sinkProcess>
   private ready = ''
   private primedBlocks = 0
+  private recoveredSession?: number
+  private sharedRegistryReady = false
   private pendingSession?: number
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
@@ -196,7 +202,7 @@ export class Output {
       }
       // 整个协商共用一个时限。管道关闭常先于能力诊断到达，等 close 后再读取完整标准错误。
       this.watchdog = setTimeout(() => fail('timeout'), 12000)
-      const open = (index: number) => {
+      const open = (index: number, win32 = false) => {
         const { hz, format } = choices[index]
         const proc = (this.proc = sinkProcess(
           this.root,
@@ -208,7 +214,9 @@ export class Output {
           false,
           device,
           quality,
-          lowLatency
+          lowLatency,
+          win32,
+          this.sharedRegistryReady
         ))
         this.primedBlocks = 0
         let diagnostic = ''
@@ -227,7 +235,12 @@ export class Output {
             open(index)
             return
           }
-          if (
+          // 普通共享优先使用随包的 Win32 管道。只有启动失败才用原管道复试同一端点和精度。
+          // 已开始播放的设备断开仍由上层处理，避免静默换设备或重新送出旧块。
+          if (!this.ready && win32) {
+            this.sharedRegistryReady = false
+            open(index)
+          } else if (
             !this.ready &&
             index + 1 < choices.length &&
             /gst_capsfilter_prepare_buf|not-negotiated|could not link .*caps/i.test(diagnostic)
@@ -248,13 +261,14 @@ export class Output {
           const fmt = line?.match(/format=\(string\)([A-Za-z0-9_]+)/)?.[1]
           const actual = line?.match(/rate=\(int\)(\d+)/)?.[1]
           if (fmt && actual) {
+            if (win32) this.sharedRegistryReady = true
             this.ready = 'WASAPI · ' + actual + ' Hz · ' + fmt
             clearTimeout(this.watchdog)
             this.report(this.ready)
           }
         })
       }
-      const start = () => open(0)
+      const start = () => open(0, !exclusive && !lowLatency)
       if (this.releasing) this.afterRelease = start
       else start()
     }
@@ -271,7 +285,12 @@ export class Output {
     if (!child || !child.stdin.writable) return
     if (child.stdin.writableLength > input * 4) {
       this.stop('backpressure')
-      this.fallback()
+      // 主进程繁忙时一批迟到的采样可能同时到达。丢弃已失去时效的队列，先暂停媒体时钟。
+      // 下一块仍由当前设置和令牌重新确认端点，同一会话再次堵塞才走原回退流程。
+      if (!exclusive && !lowLatency && this.recoveredSession !== session) {
+        this.recoveredSession = session
+        this.report('')
+      } else this.fallback()
       return
     }
     child.stdin.write(bytes)

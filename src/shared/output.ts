@@ -14,7 +14,7 @@ export type OutputReopen = {
 export const endpointId = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^\{0\.0\.0\.00000000\}\.\{[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$/i.test(value)
-export function nativeOptions(device: string, quality: number, lowLatency: boolean, exclusive: boolean) {
+export function nativeOptions(device: string, quality: number, lowLatency: boolean, exclusive: boolean, win32 = false) {
   if (
     (device && !endpointId(device)) ||
     !Number.isInteger(quality) ||
@@ -27,9 +27,9 @@ export function nativeOptions(device: string, quality: number, lowLatency: boole
   return {
     resample: 'quality=' + quality,
     sink: [
-      'wasapi2sink',
+      win32 ? 'wasapisink' : 'wasapi2sink',
       'exclusive=' + exclusive,
-      'continue-on-error=false',
+      ...(win32 ? [] : ['continue-on-error=false']),
       'low-latency=' + lowLatency,
       ...(device ? ['device=' + device] : []),
       ...(!exclusive && !lowLatency ? ['buffer-time=35000'] : [])
