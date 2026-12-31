@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { probes } from './folia-webgl-probe.mjs'
 
 // 各个文件都由播放器的打开歌词命令读取，共用样本可对照普通页、桌面和动效舞台。
 export function companionFiles(dir) {
@@ -519,13 +520,11 @@ export function companionArgs(root, env) {
     (process.platform === 'linux' ? (env.WAYLAND_DISPLAY ? 'wayland' : 'x11') : process.platform)
   const args = [root, '--mute-audio']
   if (process.platform === 'linux') args.push('--ozone-platform=' + desktop)
-  const software = process.platform === 'linux' || env.FOLIA_SOFTWARE === '1'
-  if (software)
-    args.push(
-      '--use-gl=angle',
-      desktop === 'mac-intel' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader'
-    )
+  const backend = env.FOLIA_GL_BACKEND ??
+    (process.platform === 'linux' || env.FOLIA_SOFTWARE === '1' ? 'swift' : 'system')
+  if (!Object.hasOwn(probes, backend)) throw Error('未知图形后端 ' + backend)
+  args.push(...probes[backend])
+  const software = args.some(arg => arg.startsWith('--use-angle=swiftshader') || arg === '--disable-gpu')
   if (env.FOLIA_TEST_NO_GL === '1') args.push('--disable-gpu', '--disable-software-rasterizer')
   return { args, desktop, software }
 }

@@ -1,42 +1,10 @@
-name: Folia Intel WebGL2
+name: Folia lyric companions
 on:
   push:
-    branches: ['test/lyric-stage-20261231-2023']
+    branches: ['test/lyric-stage-*']
 permissions:
   contents: read
 jobs:
-  probe:
-    name: WebGL2 on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '26'
-          package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
-      - run: node scripts/runtime.mjs
-      - name: Check Electron graphics backends
-        run: |
-          export METAL_DEVICES="$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')"
-          echo "::notice title=Graphics::arch=$(uname -m) os=$(sw_vers -productVersion) metal=${METAL_DEVICES:-none}"
-          echo "::notice title=Bundled::$(find node_modules/electron/dist -type f \( -iname '*swiftshader*' -o -iname '*vulkan*' -o -iname 'libGLES*' \) -exec basename {} \; | xargs)"
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          brew list --versions vulkan-loader || brew install vulkan-loader
-          lib="$(brew --prefix vulkan-loader)/lib/libvulkan.dylib"
-          libs="$(dirname "$(find node_modules/electron/dist -name libvk_swiftshader.dylib -type f -print -quit)")"
-          [[ -f "$lib" && -f "$libs/vk_swiftshader_icd.json" ]]
-          echo "::notice title=Loader::$(brew list --versions vulkan-loader) $(lipo -archs "$lib")"
-          cp -nL "$lib" "$libs/libvulkan.dylib"
-          FOLIA_PROBE_ALL=1 node tests/helpers/folia-webgl-probe.mjs
-
   playback:
     name: Folia lyrics on ${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
@@ -45,7 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { os: macos-26, desktop: mac }
+          - { os: macos-26-intel, desktop: mac-intel }
           - { os: ubuntu-22.04, desktop: x11 }
+          - { os: ubuntu-22.04, desktop: wayland }
     defaults:
       run:
         shell: bash
@@ -67,6 +38,23 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Prepare Electron
         run: node scripts/runtime.mjs
+      - name: Prepare WebGL2 for Intel Electron tests
+        if: matrix.desktop == 'mac-intel'
+        run: |
+          # 仅修改 CI 的临时 Electron 开发副本，不改变打包和日常启动参数。
+          libs="$(dirname "$(find node_modules/electron/dist -name libvk_swiftshader.dylib -type f -print -quit)")"
+          [[ -f "$libs/vk_swiftshader_icd.json" ]]
+          if [[ ! -f "$libs/libvulkan.dylib" ]]; then
+            lib="/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Libraries/libvulkan.dylib"
+            if [[ ! -f "$lib" ]]; then
+              export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+              brew list --versions vulkan-loader || brew install vulkan-loader
+              lib="$(brew --prefix vulkan-loader)/lib/libvulkan.dylib"
+            fi
+            lipo "$lib" -verify_arch x86_64
+            echo "::notice title=Loader::$(basename "$lib") $(lipo -archs "$lib") $(shasum -a 256 "$lib" | cut -d ' ' -f1)"
+            cp -nL "$lib" "$libs/libvulkan.dylib"
+          fi
       - name: Build full player
         env:
           NODE_OPTIONS: --max-old-space-size=6144
@@ -83,11 +71,9 @@ jobs:
           }
       - name: Verify synchronized lyrics in the player
         id: player
-        run: |
-          for round in usual direct; do
-            export HANABI_PROFILE="$round"
-            bash tests/helpers/folia-companion-desktop.sh x11 || echo "::error title=Profile::$round incomplete"
-          done
+        env:
+          FOLIA_REQUIRE_WEBGL2: '1'
+        run: bash tests/helpers/folia-companion-desktop.sh ${{ matrix.desktop }}
       - name: Report rendering backend and individual styles
         if: always() && steps.player.outcome != 'skipped'
         run: |
@@ -104,6 +90,8 @@ jobs:
             samples: rows.reduce((count, row) => count + row.samples.length, 0),
             wrapped: rows.filter(row => row.long?.lines && Object.values(row.long.lines).every(n => n > 1)).length,
             hanabiMs: rows.find(row => row.id === 'hanabi')?.readyMs,
+            hanabiRequestMs: rows.find(row => row.id === 'hanabi')?.requestMs,
+            visibleWebGL2: rows.filter(row => row.webglDraw).map(row => row.id),
             maxFileProbeMs: Math.max(0, ...rows.flatMap(row => row.formats.flatMap(f => f.samples.map(s => s.elapsed)))),
             gaps: rows.filter(row => row.missing).map(row => [row.id, row.missing.phase]).slice(0, 5),
             machiMs: rows.find(row => row.id === 'machi')?.readyMs,

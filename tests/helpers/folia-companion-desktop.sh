@@ -13,7 +13,12 @@ case "$1" in
     fi
     devices=$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')
     export METAL_DEVICES="$devices"
-    if [[ -z "$devices" || "$1" == mac-intel ]]; then export FOLIA_SOFTWARE=1; fi
+    if [[ "$1" == mac-intel ]]; then
+      backend=$(node tests/helpers/folia-webgl-probe.mjs)
+      export FOLIA_GL_BACKEND="$backend"
+    elif [[ -z "$devices" ]]; then
+      export FOLIA_SOFTWARE=1
+    fi
     ;;
   x11|wayland)
     if [[ "${2:-}" != session ]]; then

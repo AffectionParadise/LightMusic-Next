@@ -35,6 +35,8 @@ export async function graphics(app, page) {
 export function monitor() {
   const log = { gl1: 0, gl2: 0, lost: 0, failed: 0, renderers: [] }
   window.__foliaDraws = log
+  const painted = new WeakSet()
+  window.__foliaPainted = painted
   const seen = new WeakSet()
   for (const [api, key] of [[WebGLRenderingContext, 'gl1'], [WebGL2RenderingContext, 'gl2']]) {
     const query = api.prototype.getProgramParameter
@@ -51,13 +53,59 @@ export function monitor() {
           seen.add(this)
           const ext = this.getExtension('WEBGL_debug_renderer_info')
           log.renderers.push(ext && this.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-          this.canvas.addEventListener('webglcontextlost', () => log.lost++)
+          this.canvas.addEventListener('webglcontextlost', () => {
+            log.lost++
+            painted.delete(this.canvas)
+          })
         }
+        const result = draw.apply(this, args)
         log[key]++
-        return draw.apply(this, args)
+        if (key === 'gl2') painted.add(this.canvas)
+        return result
       }
     }
   }
+}
+
+// 只认当前舞台可见的画布。已移除的旧画布、过渡快照、页面背景和测试探针都不计入。
+export async function hasStageDraw(host) {
+  async function painted(frame, main) {
+    const present = await frame.evaluate(isStage => {
+      const root = isStage ? document.getElementById('stage') : document.body
+      if (!root) return false
+      const visible = el => el.clientWidth && el.clientHeight && !el.closest('[inert]') &&
+        el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      function visit(node) {
+        for (const canvas of node.querySelectorAll('canvas')) {
+          if (visible(canvas) && window.__foliaPainted?.has(canvas)) return true
+        }
+        for (const el of node.querySelectorAll('*')) {
+          if (el.shadowRoot && !el.closest('[inert]') && visit(el.shadowRoot)) return true
+        }
+        return false
+      }
+      return visit(root)
+    }, main)
+    if (present) return true
+    for (const child of frame.childFrames()) {
+      if (child.isDetached()) continue
+      let el
+      try {
+        el = await child.frameElement()
+        if (await el.evaluate((node, main) =>
+          (!main || !!node.closest('#stage')) && !node.closest('[inert]') &&
+          node.checkVisibility({ visibilityProperty: true, opacityProperty: true }), main) &&
+          await painted(child, false) && !child.isDetached()) return true
+      } catch (error) {
+        // 模组切换会撤销上一份文档。只跳过已核实脱离的旧子帧。
+        if (!child.isDetached()) throw error
+      } finally {
+        await el?.dispose()
+      }
+    }
+    return false
+  }
+  return painted(host, true)
 }
 
 export async function readFrame(win, clip, save) {

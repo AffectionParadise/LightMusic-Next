@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
-import { graphics } from '../helpers/folia-gpu.mjs'
+import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
+import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
 // 静音数据只提供音频时钟。各副轨刻意错开分界点，避免主词的进度碰巧通过检查。
@@ -30,6 +31,10 @@ function silence() {
 const ids = JSON.parse(readFileSync(new URL('../fixtures/folia-57.json', import.meta.url), 'utf8'))
 assert.equal(ids.length, 57)
 assert.equal(new Set(ids).size, 57)
+const plainModes = new Set(['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'])
+const webglModes = ids.filter(id => needsWebGL2.has(id) || plainModes.has(id))
+assert.equal(webglModes.length, 17)
+const intelOnly = process.argv.includes('--intel-mac')
 const long = {
   kana: 'そらとやま'.repeat(12),
   romanization: Array(12).fill('sora to yama').join(' '),
@@ -76,6 +81,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
+  if (stage.querySelector('canvas[data-lm-pending]:not([inert] *)')) return fail('等待暂停定位绘制')
   const original = input?.main ?? (time >= 6 ? '山' : '空')
   if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
     (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === original &&
@@ -388,6 +394,7 @@ try {
     wayland: !!process.env.WAYLAND_DISPLAY
   }))
   report.backend = { desktop, ...platform, ...(await graphics(app, w)) }
+  verifyMachine(report.backend)
   console.log('backend', report.backend)
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
@@ -418,17 +425,20 @@ try {
       }
     })
   // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
+  if (intelOnly || env.FOLIA_REQUIRE_WEBGL2 === '1') assert.ok(report.backend.pixels, '必须能实际绘制 WebGL2')
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
-  const targets = env.HANABI_PROFILE === 'direct' ? ['hanabi'] : ids.slice(0,5)
+  if (report.backend.pixels) await w.context().addInitScript(monitor)
+  const targets = intelOnly ? webglModes
+    : env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
-    const plain = allowFallback && ['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'].includes(id)
+    const plain = allowFallback && plainModes.has(id)
     const row = { id: requested, rendered: '', status: 'fail', samples: [], formats: [] }
     let phase = '载入'
     try {
       await pause()
-      const requestedAt=Date.now()
+      const requestedAt = Date.now()
       await send({ type: 'settings', patch: { style: requested } })
       await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
@@ -449,24 +459,7 @@ try {
               }
             })
             row.rendered = ready.mode ?? ''
-            if (ready.mode === id && !ready.pending && ready.content) {
-              if (id === 'hanabi') {
-                row.profile = await host.evaluate(t => ({
-                  marks: Object.fromEntries(performance.getEntriesByType('mark')
-                    .filter(e => e.name.startsWith('lm-hanabi:'))
-                    .map(e => [e.name.slice(10), Math.round(performance.timeOrigin + e.startTime - t)])),
-                  canvases: Array.from(document.querySelectorAll('canvas')).map(c => [c.width, c.height]),
-                  previous: performance.getEntriesByName('lm-lumiere').map(e=>Math.round(performance.timeOrigin+e.startTime-t)).slice(-10),
-                  release: performance.getEntriesByName('lm-lumiere-free').map(e=>Math.round(performance.timeOrigin+e.startTime-t))
-                }), requestedAt)
-                if (!row.profile.marks.drawn) {
-                  if (Date.now() - requestedAt >= readyTimeout) throw Error('花火首绘未提交')
-                  await w.waitForTimeout(40)
-                  continue
-                }
-              }
-              break
-            }
+            if (ready.mode === id && !ready.pending && ready.content) break
           }
         } finally {
           await handle.dispose()
@@ -475,6 +468,7 @@ try {
         await w.waitForTimeout(70)
       }
       row.readyMs = Date.now() - started
+      row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
@@ -563,6 +557,23 @@ try {
       await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 7.3)
       await probe(7, true)
       await pause()
+      if (!allowFallback && webglModes.includes(requested)) {
+        phase = '可见画布的 WebGL2 绘制'
+        const element = await frame.elementHandle({ timeout: 4000 })
+        try {
+          const stage = await element.contentFrame()
+          if (!stage) throw Error('舞台文档已失效')
+          const until = Date.now() + 3500
+          do {
+            row.webglDraw = await hasStageDraw(stage)
+            if (row.webglDraw) break
+            await w.waitForTimeout(70)
+          } while (Date.now() < until)
+          assert.ok(row.webglDraw, '未检测到目标动效提交绘制')
+        } finally {
+          await element.dispose()
+        }
+      }
       phase = '长句换行'
       await send({ type: 'seek', time: 22, session })
       await w.waitForFunction(() => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - 22) < 0.02)
@@ -627,7 +638,6 @@ try {
         phase + ' ' + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
     }
     errors.length = 0
-    console.log('::notice title=Timings '+env.HANABI_PROFILE+' '+requested+'::'+JSON.stringify({ready:row.readyMs,...row.profile,error:row.error,worst:Math.max(0,...row.formats.flatMap(f=>f.samples.map(s=>s.elapsed)))}))
     report.rows.push(row)
     save()
     console.log(report.rows.length, requested, row.rendered, row.status, row.error ?? '')
