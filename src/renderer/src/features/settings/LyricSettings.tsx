@@ -305,7 +305,7 @@ export function lyricSections(
             {range('opacity', cn('桌面歌词透明度', 'Text opacity'), 15, 100)}
             <Reveal>
               {p.deskBackground !== 'clear' &&
-                range('deskShade', cn('桌面歌词底衬', 'Backdrop opacity'), 10, 100)}
+                range('deskShade', cn('桌面歌词底衬（%）', 'Backdrop opacity (%)'), 1, 100)}
             </Reveal>
             {check('desktopIndependent', cn('桌面歌词独立配色', 'Custom desktop lyric colors'))}
             <Reveal>

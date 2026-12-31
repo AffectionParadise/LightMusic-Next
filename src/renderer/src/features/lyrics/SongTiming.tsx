@@ -5,6 +5,7 @@ import { calibrationKey } from '../../../../core/normalLyricTiming'
 import { Icon } from '../../ui/Controls'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { OffsetRuler } from '../../ui/OffsetRuler'
+import { settingHelp } from '../settings/settingHelp'
 import './songTiming.css'
 
 export function useSongTiming(s: State, regular: boolean) {
@@ -42,6 +43,7 @@ export function SongTiming({ draft, en, disabled, children }: {
   const action = expanded ? en ? 'Back to search' : '返回查找' : en ? 'Track timing' : '本曲校时'
   const direction = value > 0 ? (en ? 'Earlier' : '提前') : value < 0 ? (en ? 'Later' : '延后') : (en ? 'Track' : '本曲')
   const label = direction + ' ' + Math.abs(value) + ' ms'
+  const description = label + ' · ' + settingHelp('normalLyricOffsets', en)
   return <>
     <ActionSwitch selected={expanded} className="fx-finder-fields">
       {expanded ? <div className="fx-track-adjust" ref={adjust} key={draft.key}
@@ -54,7 +56,7 @@ export function SongTiming({ draft, en, disabled, children }: {
         <OffsetRuler en={en} value={value} change={change} />
         <button type="button" disabled={disabled || !value} onClick={() => change(0)}
           aria-label={en ? 'Reset track timing' : '重置本曲校时'}
-          data-tip={en ? 'Reset this lyric version only' : '仅重置本曲当前版本的校时'}>
+          data-tip={en ? 'Reset this lyric version. Save to remove the correction.' : '仅重置本曲当前版本的校时，保存后移除。'}>
           {label}
         </button>
       </div> : children}
@@ -62,8 +64,8 @@ export function SongTiming({ draft, en, disabled, children }: {
     <Reveal mode="inline" className="fx-clock-slot">
       {!!draft.key && <button type="button" ref={toggle} className="fx-track-clock" aria-expanded={expanded}
         aria-label={action} disabled={disabled} data-adjusted={value !== 0 || undefined}
-        data-tip={expanded ? action : (en ? 'Track timing · ' : '本曲校时 · ') + label +
-          (en ? ' · Save to apply to this lyric version' : ' · 保存后仅对本曲当前歌词生效')}
+        aria-description={expanded ? undefined : description}
+        data-tip={expanded ? action : description}
         onClick={() => show(!expanded)}>
         <Icon name={expanded ? 'search' : 'lyricTiming'} size={16} />
       </button>}

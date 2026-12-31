@@ -119,8 +119,8 @@ export const lyricsHelp = {
     'Clear shows text alone. Soft and Contrast add a backdrop for readability on busy desktops.'
   ],
   deskShade: [
-    '调整柔和或高对比底衬的不透明度。旧设置中的 0 表示使用默认值 65%。如需完全透明，请将桌面歌词背景设为「透明」。',
-    'Adjust opacity for Soft or Contrast. A saved value of 0 uses the default 65%. Choose Clear for a fully transparent backdrop.'
+    '柔和和高对比共用 1% 至 100% 的底衬不透明度。旧值 0 使用默认的 65%。选择「透明」会隐藏底衬，切回来仍保留上次的强度。',
+    'Soft and Contrast share a backdrop opacity of 1% to 100%. A saved zero uses the default 65%. Clear hides the backdrop and keeps the last setting.'
   ],
   deskSize: [
     '仅改变桌面歌词的字号。遇到长句时会根据浮窗宽度调整。',
@@ -131,16 +131,16 @@ export const lyricsHelp = {
     'Lower the opacity to see more of the windows behind desktop lyrics.'
   ],
   desktopIndependent: [
-    '为桌面歌词单独配色。关闭后重新跟随当前主题。',
-    'Use custom desktop lyric colors. Turn off to follow the current theme again.'
+    '只为桌面歌词设置文字和高亮色。关闭后跟随当前主题，重新开启会恢复上次的颜色。',
+    'Customize text and highlights for desktop lyrics only. Turn off to follow the theme and turn back on to restore your colors.'
   ],
   desktopText: [
-    '选择桌面歌词未唱部分的文字颜色，建议与桌面背景保持足够对比。',
-    'Choose the color of upcoming text. Use a color that contrasts with the desktop.'
+    '选择桌面歌词未唱部分的文字颜色。高对比背景会自动提亮较暗的文字，保留原选色。',
+    'Set the color of upcoming text. Contrast brightens dark colors on screen without changing the saved color.'
   ],
   desktopAccent: [
-    '选择已经唱到的文字颜色，与未唱部分区分开。',
-    'Choose a highlight color that distinguishes sung words from upcoming text.'
+    '设置已唱部分的高亮色。高对比背景会自动提亮较暗的高亮色，切回柔和或透明即可看到原选色。',
+    'Set the highlight color of sung words. Contrast brightens dark highlights. Switch to Soft or Clear to see your original color.'
   ],
   deskSimulate: [
     '桌面歌词缺少逐字时间时，根据整句时长估算进度。',

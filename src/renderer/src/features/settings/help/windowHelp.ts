@@ -21,7 +21,7 @@ export const windowHelp = {
   uiZoomEnabled: ['仅改变主窗口内的字号、间距和控件大小。关闭后回到 100%，保留上次选择。','Scale text, spacing and controls in the main window. Turning this off restores 100% and keeps the last preset.'],
   uiZoomStep: ['小窗口会限制放大比例，拉大窗口即可恢复。迷你窗口与桌面歌词保持原来的大小。','Small windows limit magnification. Enlarge the window to restore your selection. The mini player and floating lyrics keep their size.'],
   minimizeToTray: ['最小化时将主窗口收进托盘。双击托盘图标或选择「打开 LightMusic」即可返回。','Hide the main window in the tray when minimized. Double-click its icon or choose Open LightMusic to return.'],
-  mainTop: ['保持主窗口位于其他普通窗口上方，独立于迷你窗口和任务栏图标。','Keep the main window above normal windows independently of the mini player and taskbar visibility.'],
+  mainTop: ['使主窗口保持在其他普通窗口上方，也可从托盘菜单切换。迷你窗口、桌面歌词和任务栏图标不受影响。Wayland 下不可用。','Keep the main window above normal windows. You can also toggle this in the tray menu. Mini player, desktop lyrics and taskbar visibility are independent. Unavailable on Wayland.'],
   hideTaskbarIcon: ['隐藏主窗口的任务栏入口。最小化时自动收进托盘，未检测到托盘时保留任务栏入口。','Remove the main taskbar entry and minimize to the tray. The entry stays visible when no tray is available.'],
   titlebarSide: ['调整最小化、最大化和关闭按钮的位置，不改变侧栏方向。','Move minimize, maximize and close controls without moving the sidebar.'],
   mainCornerCompatibility: [

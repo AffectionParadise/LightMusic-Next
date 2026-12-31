@@ -78,8 +78,8 @@ export const libraryHelp = {
     'Save separate translation and romanization tracks with .trans and .roma suffixes. Embedded tracks stay in their original file or are saved separately when converting to line-timed LRC.'
   ],
   lyricLrcCopy: [
-    '主文件按音源原格式保存。另存一份只带行时间的 LRC，供其他播放器读取。已有同名文件时跳过。',
-    'Keep the provider format and also write a line-timed LRC for other players. Existing files are left intact.'
+    '保留逐字时间轴时，若原文件不是 LRC 且能提取行时间，会另存一份逐行 LRC。原文件已是 LRC、没有行时间或同名文件已存在时跳过。',
+    'With word timing enabled, a non-LRC original gets an extra line-timed LRC when line times are available. Existing files are never overwritten.'
   ],
   defaultSource: [
     '选择歌曲搜索的起始音源。喜马拉雅和猫耳会直接进入节目搜索。开启音源记忆后，优先使用上次的选择。',

@@ -6,12 +6,14 @@ export function transitionGains(x: number, power: boolean) {
 export const handoffConfirmationSeconds = 0.8
 // AutoMix 可能只选不足一秒或保留专辑原切点，此时在后曲开始后给出清晰可读的提示。
 export const autoMixCueSeconds = 2
+export const crossfadeCueSeconds = 5
 
 export function useOverlapCue(mode: string, plan: number, duration = plan, ready = duration) {
   if (mode === 'automix') return duration >= autoMixCueSeconds
-  // 五秒边界容许一个调度周期误差，仅当时已缓冲的淡变可计入等待确认的时长。
-  return mode === 'crossfade' && plan >= 5 &&
-    (duration >= 4.9 || (ready >= 4.9 && ready - duration <= handoffConfirmationSeconds))
+  // 实际时长容许一个调度周期误差，仅当时已缓冲的淡变可计入等待确认的时长。
+  const minimum = crossfadeCueSeconds - 0.1
+  return mode === 'crossfade' && plan >= crossfadeCueSeconds &&
+    (duration >= minimum || (ready >= minimum && ready - duration <= handoffConfirmationSeconds))
 }
 
 // 时长以媒体秒计，请求的重叠按实际时间计。

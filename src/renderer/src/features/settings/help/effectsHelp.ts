@@ -25,8 +25,8 @@ export const effectsHelp = {
     'Equal power keeps unrelated songs at a more even loudness. Equal gain keeps the two gains summing to one for related recordings or to reduce peaks during overlap.'
   ],
   crossfadeSeconds: [
-    '两首歌重叠播放的时间。较短的曲目会缩短重叠，避免跳过开头或结尾。按实际播放秒数计算。',
-    'Overlap in seconds of playback. Short tracks use a shorter overlap to preserve both songs.'
+    '交叉淡化与智能混音的回退淡化共用此值。按实际播放秒数计算，重叠不超过较短曲目播放时长的一半。',
+    'Crossfade and the AutoMix fallback share this duration. The overlap is capped at half the playing time of the shorter track.'
   ],
   soundScene: ['选择场景会载入四项增强参数，保留均衡器、变调和设备适配。','Scenes load four enhancement controls and preserve EQ, pitch and device tuning.'],
   fidelity: ['适当收敛低中频并提亮细节。过高时齿音可能变强，无法恢复已丢失的频率。','Reduces low-mid masking and adds presence and air. High levels can emphasize sibilance.'],

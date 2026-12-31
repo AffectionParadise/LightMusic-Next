@@ -2,13 +2,44 @@ import { type Controls, AutoMixPanel, BlendPreview } from './AutoMixPanel'
 import { Headphones, ChevronRight, AudioLines, RadioTower } from 'lucide-react'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import { playbackGain } from '../../../../core/playbackControl'
+import { autoMixCueSeconds, crossfadeCueSeconds, useOverlapCue } from '../../../../core/transition'
 import { active } from '../../../../shared/model'
+import { useMotion } from '../../lib/useMotion'
 import { useSyncExternalStore } from 'react'
 import { gainMeter } from '../../audio/gainMeter'
 import { Reveal } from '../../ui/Disclosure'
 import type { SettingSection } from './SettingsPanel'
 import { SettingExplanation } from './SettingExplanation'
 import './playback.css'
+
+function MixCueNote({ s, en }: Pick<Controls, 's' | 'en'>) {
+  const p = s.prefs
+  const { feedback } = useMotion(p)
+  // 先按设置上限排除一定不会显示的情形，实际重叠仍由音频引擎按曲长和缓冲决定。
+  const possible = useOverlapCue(p.transition, p.crossfadeSeconds)
+  const short = p.transition === 'crossfade' && !possible
+  const cn = (zh: string, english: string) => en ? english : zh
+  const notes = []
+  if (feedback) notes.push(cn(
+    '当前已减少动画，暂不显示过渡动画。可在「动画与性能」检查减少动画和控件反馈设置。',
+    'Transition animations are paused. Check reduced motion and control feedback in Motion & performance.'
+  ))
+  if (short) notes.push(cn(
+    `交叉淡化时长低于 ${crossfadeCueSeconds} 秒，无法显示过渡动画。请先调到 ${crossfadeCueSeconds} 秒或以上。`,
+    `The crossfade is too short for animations. Set the duration to at least ${crossfadeCueSeconds} s.`
+  ))
+  if (!notes.length) {
+    notes.push(p.transition === 'automix' ? cn(
+      `动画跟随混音进度。衔接不足 ${autoMixCueSeconds} 秒或无缝切换时，下一首开始播放后显示 ${autoMixCueSeconds} 秒。`,
+      `The animation follows AutoMix. For gapless changes or overlaps under ${autoMixCueSeconds} s, it appears for ${autoMixCueSeconds} s when the next track starts.`
+    ) : cn(
+      `两曲准备好重叠播放至少 ${crossfadeCueSeconds} 秒时显示。按节奏调整后，实际重叠可能更短。`,
+      `Both tracks must be ready for at least ${crossfadeCueSeconds} s of overlap. Tempo adjustment can shorten it.`
+    ))
+    notes.push(cn('手动切歌时不显示。按任意键隐藏。', 'Manual skips show no animation. Press any key to dismiss.'))
+  }
+  return <p role="status">{notes.join(en ? ' ' : '')}</p>
+}
 
 function OutputSummary({ s, en, go }: Pick<Controls, 's' | 'en' | 'go'>) {
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -136,18 +167,7 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
                 {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
                 {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
                 <Reveal>
-                  {(p.mixCard || p.mixRing) && (
-                    <p>
-                      {p.transition === 'automix' ? cn(
-                        '自动切歌时，动画跟随混音进度。衔接不足 2 秒或无缝切换时，下一首开始播放后显示 2 秒。',
-                        'The animation follows AutoMix. For overlaps under 2 s or a gapless change, it appears for 2 s when the next track starts. '
-                      ) : cn(
-                        '自动衔接时，若两曲已准备好重叠播放至少 5 秒，就会显示动画。',
-                        'Shown when both tracks are ready for an automatic overlap of at least 5 s. '
-                      )}
-                      {cn('手动切歌或减少控件动效时不显示。按任意键隐藏。', 'Manual skips and reduced feedback motion disable the effect. Press any key to dismiss.')}
-                    </p>
-                  )}
+                  {(p.mixCard || p.mixRing) && <MixCueNote s={s} en={en} />}
                 </Reveal>
               </>
             )}

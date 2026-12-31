@@ -137,12 +137,13 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
   const strategy = d.director?.strategy ?? 'random'
   const poolCount = d.director?.emptyPool ? 0 : d.pool.length || stageModes.length
   const voices = [d.keywords && t('着色', 'Colors'), d.icons && t('图标', 'Icons'), d.harmony && t('和声', 'Vocals')]
+  const blurHelp = useId()
   const fonts = d.fonts
   const fontSummary = !fonts ? t('跟随样式', 'Follow style') : fonts.subtitleFontInheritsLyrics === false
     ? t('主副轨独立', 'Separate faces') : t('副轨跟随主词', 'Linked faces')
-  function toggle(key: keyof FoliaDisplay, label: string) {
+  function toggle(key: keyof FoliaDisplay, label: string, describedBy?: string) {
     return <label><span>{label}</span>
-      <input type="checkbox" checked={!!d[key]} onChange={() => patch({ [key]: !d[key] })} />
+      <input type="checkbox" checked={!!d[key]} aria-describedby={describedBy} onChange={() => patch({ [key]: !d[key] })} />
     </label>
   }
   function slider(key: 'opacity' | 'subtitleOpacity' | 'subtitleScale', label: string) {
@@ -180,7 +181,9 @@ export function FoliaDisplayControls({ prefs, en, set, dark, song, tempo, send, 
           {toggle('shapes', t('几何背景', 'Geometric shapes'))}
           {toggle('vignette', t('边缘暗角', 'Vignette'))}
         </>}</Reveal>
-        {toggle('headerBlur', t('模糊播放页标题栏背景', 'Blur the player title bar'))}
+        {toggle('headerBlur', t('模糊播放页标题栏背景', 'Blur the player title bar'), blurHelp)}
+        <p id={blurHelp}>{t('仅模糊标题栏下方的画面。普通歌词和 Folia 播放页共用此设置。',
+          'Blur only the area behind the title bar. This applies to both normal lyrics and Folia in the player.')}</p>
         <Reveal>{d.pair && <button className="pill" type="button" onClick={() => {
           const next = { ...d }
           delete next.pair
