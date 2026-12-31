@@ -44,7 +44,9 @@ async function folders(client: AccountClient, page: number, size: number) {
   const data = obj(await readData(client, audioBase + 'collections/list?pn=' + page + '&ps=' + size))
   const raw = list(data.data ?? data.list ?? data.collections, data.totalSize)
   const rows = rowsOf(raw)
-  if (data.curPage != null && Number(data.curPage) !== page) throw Error('changed')
+  // 空收藏夹的首页可能标为第 0 页。只有总数和原始列表都为空时才接受，续页仍须匹配请求页码。
+  const emptyFirst = page === 1 && data.curPage === 0 && data.totalSize === 0 && raw.length === 0
+  if (!emptyFirst && data.curPage != null && Number(data.curPage) !== page) throw Error('changed')
   const total = data.totalSize == null ? undefined : Number(data.totalSize)
   if (total != null && (!Number.isSafeInteger(total) || total < 0)) throw Error('invalid')
   return { rows, count: raw.length, total, more: total != null && page * size < total }

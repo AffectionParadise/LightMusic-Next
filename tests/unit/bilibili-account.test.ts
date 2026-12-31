@@ -189,6 +189,25 @@ it('maps Bilibili recommendations and followed activity into playable and profil
   })
 })
 
+it('accepts an empty first page numbered zero for Bilibili audio collections', async () => {
+  const empty = { curPage: 0, totalSize: 0, data: [] }
+  const client = mock(empty, empty, empty)
+  expect(await account.feed(client, owner, 'audioCollections', 1)).toEqual({ items: [], missing: 0, more: false })
+  expect(await account.likes!(client, owner)).toEqual([])
+  await expect(account.like!(client, '13598', true, owner)).rejects.toThrow('unavailable')
+  expect(client.fetch).toHaveBeenCalledTimes(3)
+})
+
+it.each([
+  { page: 2, result: { curPage: 0, totalSize: 0, data: [] } },
+  { page: 1, result: { curPage: 0, totalSize: 1, data: [] } },
+  { page: 1, result: { curPage: 0, totalSize: 0, data: [{ id: 159, title: '默认收藏' }] } },
+  { page: 1, result: { curPage: 0, data: [] } },
+  { page: 1, result: { curPage: 2, totalSize: 0, data: [] } }
+])('rejects mismatched Bilibili audio collection pages %#', async ({ page, result }) => {
+  await expect(account.feed(mock(result), owner, 'audioCollections', page)).rejects.toThrow('changed')
+})
+
 it('reads Bilibili audio collections and resolves them for cloud sync', async () => {
   const collections = {
     curPage: 1,
