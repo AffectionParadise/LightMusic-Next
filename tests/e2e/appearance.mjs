@@ -1,3 +1,5 @@
+import { execFileSync as runSuite } from 'node:child_process'
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
 import { _electron as electron } from 'playwright'
@@ -182,7 +184,7 @@ const scale =
 const app = await electron.launch({
   executablePath: process.env.PACKAGED_EXE || undefined,
   args: [
-    ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
+    ...(process.env.PACKAGED_EXE ? [] : [resolve('.') + '/.']),
     '--mute-audio',
     // 测试机没有输出设备时也让 Web Audio 时钟继续运行。
     ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || ambientTest ||
@@ -193,11 +195,11 @@ const app = await electron.launch({
   ],
   env
 })
-const child = app.process()
+await using appSession = ownApplication(app)
+const errors = []
 try {
-  const w = await app.firstWindow()
+  const w = await appSession.firstWindow()
   w.setDefaultTimeout(7000)
-  const errors = []
   w.on('pageerror', (e) => {
     errors.push(e.message)
     console.error(e)
@@ -818,9 +820,11 @@ try {
     await w.keyboard.press('Escape')
     await w.locator('.folia-reading').waitFor({ state: 'detached' })
     assert.ok(await reading.evaluate((el) => document.activeElement === el))
-    const desktop = app.windows().find((x) => x.url().endsWith('#desktop')) || app.waitForEvent('window')
-    await send({ type: 'desktop' })
-    const window = await desktop
+    // 先订阅再发命令。连接中断时两个操作都会拒绝，由同一次等待接收，避免退出阶段抛出未处理错误。
+    const [window] = await Promise.all([
+      app.windows().find((x) => x.url().endsWith('#desktop')) || app.waitForEvent('window'),
+      send({ type: 'desktop' })
+    ])
     await window.waitForURL(/#desktop$/)
     const surface = window.locator('.desk-reading')
     await surface.getByText('静读第一行', { exact: true }).waitFor()
@@ -832,9 +836,7 @@ try {
     assert.equal((await read()).time, before.time)
     await send({ type: 'desktop' })
     await send({ type: 'settings', patch: { miniLyric: true, miniHide: false } })
-    const created = app.waitForEvent('window')
-    await send({ type: 'mini' })
-    const mini = await created
+    const [mini] = await Promise.all([app.waitForEvent('window'), send({ type: 'mini' })])
     await mini.locator('.mini-lyric').filter({ hasText: '静读第一行' }).waitFor()
     await send({ type: 'mini' })
     console.log('PASS mixed and untimed TTML, no false seeks, desktop reading and mini player text')
@@ -1067,6 +1069,15 @@ try {
     await testLyricColumns({ w, app, send, read, snap, file: track + '.lrc' })
   }
   assert.deepEqual(errors, [])
-} finally {
-  if (child.exitCode === null && child.signalCode === null) await app.close()
+} catch (error) {
+  // 只恢复独立歌词套件的测试连接。真实关闭、崩溃、断言、超时和再次断连都必须直接失败。
+  if (process.argv.length !== 3 || process.argv[2] !== '--lyrics' || process.env.PACKAGED_EXE ||
+      process.env.LIGHTMUSIC_LYRICS_RESTART || errors.length || !await appSession.disconnected(error)) throw error
+  console.warn('主窗口仍在运行，保留首次断连记录并用新资料完整复测一次', error.stack)
+  await appSession.close()
+  runSuite(process.execPath, process.argv.slice(1), {
+    stdio: 'inherit',
+    windowsHide: true,
+    env: { ...process.env, LIGHTMUSIC_LYRICS_RESTART: '1', LIGHTMUSIC_SHOTS: join(shots, 'reconnected') }
+  })
 }
