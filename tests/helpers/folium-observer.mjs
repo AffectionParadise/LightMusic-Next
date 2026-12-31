@@ -64,11 +64,17 @@ export function installPaintDelay() {
 }
 
 export async function verifyPaintDelay(page, scenes, report, tunnel) {
+  // 隧道先复现原始双侧停顿，再保留更长的停绘回归。其他舞台只验证既有的频段中继。
+  if (tunnel) await observeDelay(page, scenes, report, true, 352)
+  await observeDelay(page, scenes, report, tunnel, 520)
+}
+
+async function observeDelay(page, scenes, report, tunnel, duration) {
   const hosts = scenes.map(scene => scene.parentFrame())
   const before = await Promise.all(['main', 'studio'].map(report))
   await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.reset())))
   await page.waitForTimeout(200)
-  await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(() => window.pausePaint(520))))
+  await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(ms => window.pausePaint(ms), duration)))
   await page.waitForTimeout(850)
   const after = await Promise.all(['main', 'studio'].map(report))
   for (const [index, scene] of scenes.entries()) {
@@ -77,9 +83,9 @@ export async function verifyPaintDelay(page, scenes, report, tunnel) {
     const { blocked, elapsed, images } = await scene.evaluate(() => window.paintDelay)
     const pixels = images.length === 2 ? changed(images[0], images[1]) : 0
     const relayed = after[index].relayed - before[index].relayed
-    console.log('delay', index, JSON.stringify({ max, maxPacketGap, packets, audible, relayed,
+    console.log('delay', index, JSON.stringify({ duration, max, maxPacketGap, packets, audible, relayed,
       blocked, elapsed, maxTickGap, redraws, wrongTime, pixels }))
-    assert.ok(blocked > 0 && elapsed >= 480 && maxTickGap >= 480)
+    assert.ok(blocked > 0 && elapsed >= duration && maxTickGap >= duration - 40)
     assert.ok(maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
     if (tunnel) assert.ok(redraws >= 2 && !wrongTime && max < 350 && pixels >= 20)
     else assert.ok(max >= 480 && redraws === 0)
