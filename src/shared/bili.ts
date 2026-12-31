@@ -99,6 +99,7 @@ export type BiliDetails = {
     | 'archiveFiltered'
     | 'snapshot'
     | 'seasonPreview'
+    | 'directoryPreview'
     | 'excerpt'
     | 'missing'
     | 'filtered'

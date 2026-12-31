@@ -458,6 +458,7 @@ it('keeps a partial collection visible, without requesting a private season or i
 })
 it.each([
   [true, 1, 20, 1, undefined, true],
+  [true, 1, 14, 1, undefined, false],
   [true, 2, 3, 2, undefined, false],
   [true, 1, 0, 1, undefined, false],
   [false, 1, 20, 20, 20, false],
@@ -483,6 +484,7 @@ it.each([
     expect(result.items).toHaveLength(count)
     expect(result.more).toBe(more)
     expect(result.total).toBe(total)
+    expect(result.bili?.partial).toBe(home ? 'directoryPreview' : undefined)
   }
 )
 it('rejects restricted collection directories and mismatched page numbers', async () => {

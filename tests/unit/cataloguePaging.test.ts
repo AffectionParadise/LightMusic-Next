@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import {
   CataloguePaging,
+  reconcileCollectionDirectory,
   restoreCataloguePage
 } from '../../src/renderer/src/features/catalogue/cataloguePaging'
 import {
@@ -243,6 +244,71 @@ it('哔哩哔哩合集补页更新总数并保留翻页资格，其他来源不�
     .toMatchObject({ failed: [], total: 30, more: true })
   expect(restoreCataloguePage({ ...last, kind: 'userSavedId' }, 'BI', 1, response, 0))
     .toMatchObject({ failed: [], pending: {} })
+})
+
+it('合集单页少卡片也可以按原页码补查，未知总数及其他目录不推测缺页', () => {
+  const list = { ...collections, items: collections.items.slice(0, 3), total: 4, more: false }
+  const first = reconcileCollectionDirectory(list)
+  expect(first).toMatchObject({ pending: { BI: [1] }, failed: ['BI'], more: false })
+  const data = { items: collections.items.slice(0, 4), songs: [], total: 4, more: false }
+  const complete = restoreCataloguePage(first, 'BI', 1, data, 58)
+  expect(complete).toMatchObject({ pending: {}, failed: [], items: data.items, more: false, y: 58 })
+  const unknown = { ...list, total: undefined }
+  const saved = { ...list, kind: 'userSavedId' }
+  expect(reconcileCollectionDirectory(unknown)).toBe(unknown)
+  expect(reconcileCollectionDirectory(saved)).toBe(saved)
+})
+
+it('空间首页只给出部分合集时保留重试，完整目录恢复后才显示到底', async () => {
+  const preview = { partial: 'directoryPreview' as const }
+  const cards = Array.from({ length: 24 }, (_, i) => ({ ...collections.items[0], id: 'season77_' + i }))
+  const partial = { ...collections, items: [...cards.slice(0, 11), ...cards.slice(21)], bili: preview, more: false }
+  const initial = reconcileCollectionDirectory(partial)
+  expect(initial).toMatchObject({ pending: { BI: [1] }, failed: ['BI'], more: false, bili: preview })
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce(partial)
+    .mockResolvedValueOnce({ items: cards.slice(0, 20), songs: [], total: 24, more: true })
+    .mockResolvedValueOnce({ items: cards.slice(20), songs: [], total: 24, more: false })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  const repeated = (await pages.retry(pages.begin(), initial, 'BI', () => 82))!.next
+  expect(repeated).toMatchObject({ pending: { BI: [1] }, failed: ['BI'], items: partial.items, y: 82 })
+  const first = (await pages.retry(pages.begin(), repeated, 'BI', () => 99))!.next
+  expect(first).toMatchObject({ more: true, failed: [], total: 24, y: 99 })
+  expect(first.bili?.partial).toBeUndefined()
+  const last = (await pages.append(first, undefined, () => 126))!.next!
+  expect(last).toMatchObject({ more: false, failed: [], total: 24, y: 126 })
+  expect(last.bili?.partial).toBeUndefined()
+  expect(last.items).toEqual([...partial.items, ...cards.slice(11, 21)])
+  expect(discover.mock.calls.map(args => args.slice(2, 5))).toEqual([[1, 'BI', true], [1, 'BI', true], [2, 'BI', false]])
+})
+
+it('合集单源重试不能清除其他来源相同页码的待补记录', () => {
+  const list = { ...collections, page: 3, total: 24, more: false, pending: { BI: [1, 2], NC: [1, 3] } }
+  const result = restoreCataloguePage(list, 'BI', 1, { items: list.items, songs: [], more: true }, 97)
+  expect(result.pending).toEqual({ BI: [2, 1], NC: [1, 3] })
+  expect(list.pending).toEqual({ BI: [1, 2], NC: [1, 3] })
+})
+
+it('补查交界页凑齐全部合集后关闭下一页，最新页缩小总数后也不能沿用旧的翻页资格', () => {
+  const list = { ...collections, page: 2, total: 21, pending: { BI: [1, 2] } }
+  const item = { ...list.items[0], id: 'series77_21' }
+  const full = restoreCataloguePage(list, 'BI', 1, { items: [item], songs: [], total: 100, more: true }, 90)
+  expect(full).toMatchObject({ total: 21, more: false, pending: {}, failed: [], y: 90 })
+  const smaller = restoreCataloguePage(list, 'BI', 2, { items: list.items, songs: [], total: 20, more: false }, 91)
+  expect(smaller).toMatchObject({ total: 20, more: false, pending: {}, failed: [], y: 91 })
+  expect(list.more).toBe(true)
+})
+
+it('合集续页手动刷新遭遇网络错误后，继续重试仍绕过已知的重复缓存', async () => {
+  const discover = vi.fn<Bridge['discover']>()
+    .mockResolvedValueOnce({ items: collections.items, songs: [], more: false })
+    .mockRejectedValueOnce(Error('offline'))
+    .mockResolvedValueOnce({ items: [], songs: [], total: 20, more: false })
+  const pages = new CataloguePaging({ lookup: vi.fn(), discover })
+  await expect(pages.append(collections, undefined, () => 43)).rejects.toThrow('unavailable')
+  await expect(pages.append(collections, undefined, () => 43)).rejects.toThrow('offline')
+  await pages.append(collections, undefined, () => 43)
+  expect(discover.mock.calls.map(call => call[4])).toEqual([false, true, true])
 })
 
 it('哔哩哔哩合集整页后允许空末页，也接受平台更新后的总数', async () => {

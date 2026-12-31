@@ -40,6 +40,10 @@ const messages = {
     '合集暂时只提供部分公开视频。',
     'Only a public selection of this collection is available.'
   ],
+  directoryPreview: [
+    '合集与系列可能未列全。已保留收到的条目，可选择“重试”补查。',
+    'Some collections or series may be missing. Choose Retry to check again without losing these results.'
+  ],
   excerpt: ['仅展示榜单公开的曲目摘录，完整歌单暂不可用。', 'Only the public selection is available.'],
   missing: ['已找到歌单，暂时无法读取曲目。', 'The playlist exists, but its tracks are unavailable.'],
   filtered: ['部分条目失效或暂不支持，已保留可用内容。', 'Some items are unavailable or unsupported.'],

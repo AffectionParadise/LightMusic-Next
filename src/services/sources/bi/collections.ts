@@ -103,7 +103,7 @@ async function directory(mid: string, page: number, signal: AbortSignal) {
   const current = obj(items.page).page_num
   if (current != null && Number(current) !== page) throw Error('schema page')
   // 空间首页的 page.total 在空列表和满 20 项时都可能为 1，不能据此展示总数或停止翻页。
-  return { items, total: home ? undefined : resultCount(obj(items.page).total) }
+  return { items, home, total: home ? undefined : resultCount(obj(items.page).total) }
 }
 async function publicSeason(
   term: string,
@@ -285,7 +285,7 @@ export async function userExtras(
     return { ...result, total: list.length, more: page * 30 < list.length }
   }
   if (kind === 'userCollectionsId') {
-    const { items, total } = await directory(id, page, signal)
+    const { items, home, total } = await directory(id, page, signal)
     const groups = [...rowsOf(items.seasons_list), ...rowsOf(items.series_list)]
       .map((t): Row => {
         const meta = obj(t.meta)
@@ -298,7 +298,13 @@ export async function userExtras(
       if (directoryPages.size >= 128) directoryPages.delete(directoryPages.keys().next().value!)
       directoryPages.set(key, page)
     }
-    return { ...seasonCards(groups), total, more: total != null ? page * 20 < total : groups.length === 20 }
+    // 空间首页可能只给出一部分分组，即使不足一页也需要保留原页的手动重试。
+    return {
+      ...seasonCards(groups),
+      total,
+      more: total != null ? page * 20 < total : groups.length === 20,
+      bili: home ? { partial: 'directoryPreview' } : undefined
+    }
   }
   const [top, works] = await Promise.all(
     ['top/arc', 'masterpiece'].map((path) =>

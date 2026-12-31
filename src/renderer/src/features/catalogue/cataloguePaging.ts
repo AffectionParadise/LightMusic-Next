@@ -1,4 +1,4 @@
-import { appendPage, missedPages, restoredPage } from '../../../../core/appendPage'
+import { appendPage, restoredPage } from '../../../../core/appendPage'
 import { pageable } from '../../../../shared/catalogue'
 import { entityKey, type Bridge } from '../../../../shared/model'
 import type { SearchPage } from '../../../../shared/lookup'
@@ -13,22 +13,32 @@ function isCollectionDirectory(result: Result) {
 }
 
 // 目录排序变化可能让相邻两页部分重叠。保留已返回的卡片，按原页码手动补查。
-function directoryGaps(result: Result, { overlap, retry }: { overlap?: boolean; retry?: number }) {
+export function reconcileCollectionDirectory(
+  result: Result,
+  { overlap, retry, response = result }: { overlap?: boolean; retry?: number; response?: Pick<Page, 'bili'> } = {}
+): Result {
+  if (!isCollectionDirectory(result)) return result
   const { source, total, page } = result
-  let pending = result.pending ?? {}
-  if (total != null && result.items.length >= total) {
-    if (!pending[source]) return result
-    pending = { ...pending }
-    delete pending[source]
-  } else if (overlap) {
-    pending = missedPages(pending, page - 1, [source])
-    pending = missedPages(pending, page, [source])
-  } else if (total != null && !result.more) {
+  // 这里只核对一个来源。整页更新会把其他来源的同页缺口也视为已恢复。
+  const pending = { ...result.pending }
+  const pages = new Set(pending[source])
+  const complete = total != null && result.items.length >= total
+  if (complete) pages.clear()
+  else if (overlap) {
+    pages.add(page - 1)
+    pages.add(page)
+  } else if (response.bili?.partial === 'directoryPreview') {
+    // 只看本次响应，上一页的空间首页标记不能让正常的下一页也进入重试队列。
+    pages.add(retry ?? page)
+  } else if (total != null && result.more === false) {
     // 末页仍有缺口时，优先补查重叠页，将补过的页移到队尾。
-    if (retry == null && pending[source]) return result
-    pending = missedPages(pending, retry ?? page, [source])
-  } else return result
-  return { ...result, failed: Object.keys(pending), pending }
+    if (retry != null || !pages.size) pages.add(retry ?? page)
+  } else if (!pages.size && result.bili?.partial !== 'directoryPreview') return result
+  if (pages.size) pending[source] = [...pages]
+  else delete pending[source]
+  const bili = pages.size ? { ...result.bili, partial: 'directoryPreview' as const }
+    : result.bili?.partial === 'directoryPreview' ? undefined : result.bili
+  return { ...result, bili, more: complete ? false : result.more, failed: Object.keys(pending), pending }
 }
 
 // 补页只修复指定来源的指定缺口，旧页的回复不能改变当前页已经确定的末页状态。
@@ -67,8 +77,11 @@ export function restoreCataloguePage(
     y
   }
   if (site === current.source && isCollectionDirectory(current)) {
-    if (latest) result.total = data.total ?? current.total
-    return directoryGaps(result, { retry: page })
+    if (latest) {
+      result.total = data.total ?? current.total
+      result.more = canContinue
+    }
+    return reconcileCollectionDirectory(result, { retry: page, response: data })
   }
   return result
 }
@@ -123,16 +136,17 @@ export class CataloguePaging {
         const added = next.items.length - result.items.length
         const missing = next.total != null ? next.items.length < next.total : response.items.length > 0
         // 没有新增卡片时保留原页和滚动位置，仅在手动重试时跳过缓存。
-        if (!next.more && !added && missing) {
-          this.retryDirectory = result
-          throw Error('unavailable')
-        }
-        return { key, next: directoryGaps(next, { overlap: added > 0 && added < response.items.length }) }
+        if (!next.more && !added && missing) throw Error('unavailable')
+        const overlap = added > 0 && added < response.items.length
+        return { key, next: reconcileCollectionDirectory(next, { overlap, response }) }
       }
       // 来源换榜期或游标类型发生变化，只有仍属于本次访问的任务可请求从首页重载。
       return { key, next }
     } catch (error) {
-      if (this.current(key)) throw error
+      if (!this.current(key)) return
+      // 手动刷新失败时原缓存仍可能是那张重复页，下一次重试仍需重新读取。
+      if (isCollectionDirectory(result)) this.retryDirectory = result
+      throw error
     } finally {
       if (this.current(key)) this.pending = undefined
     }

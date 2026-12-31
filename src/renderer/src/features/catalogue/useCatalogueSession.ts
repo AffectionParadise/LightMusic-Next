@@ -21,7 +21,7 @@ import { useCatalogueHeader } from './useCatalogueHeader'
 import { isLookup } from '../../../../shared/lookup'
 import { artistSection, filterChoices, profileIdentity, type Result, type StationProps } from './catalogueResult'
 import { useCatalogueTracks } from './useCatalogueTracks'
-import { CataloguePaging } from './cataloguePaging'
+import { CataloguePaging, reconcileCollectionDirectory } from './cataloguePaging'
 import { catalogueError, emptyCatalogue, emptyNotice, finishPreview, kugouFilters, lookupNotice } from './catalogueResponse'
 
 export type CatalogueSession = ReturnType<typeof useCatalogueSession>
@@ -397,7 +397,7 @@ export function useCatalogueSession(props: StationProps) {
       if (previewed) next.settledKey = key
       if (data && !items.length && !songs.length && data.failed.length)
         status(lookupNotice(cn, data))
-      show(next)
+      show(reconcileCollectionDirectory(next))
     } catch (e) {
       if (previewed) settlePreview(key)
       if (pages.current(key)) {
