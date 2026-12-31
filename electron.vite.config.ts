@@ -44,6 +44,22 @@ export default defineConfig({
     }
   },
   preload: {
+    plugins: [{
+      name: 'lightmusic-isolated-preloads',
+      enforce: 'pre',
+      resolveId(id, importer) {
+        // 沙箱预加载只支持 Electron 提供的模块。给共用脚本分配入口内的模块标识，避免生成本地 require。
+        if (id === './windowHints' && importer && /\/src\/preload\/(index|island)\.ts$/.test(importer))
+          return importer.replace(/(index|island)\.ts$/, 'windowHints.ts?entry=$1')
+      },
+      generateBundle(_, bundle) {
+        for (const output of Object.values(bundle)) {
+          if (output.type === 'chunk' && output.isEntry &&
+              (output.imports.some(file => file in bundle) || output.dynamicImports.length))
+            this.error('沙箱预加载入口不能依赖其他产物：' + output.fileName)
+        }
+      }
+    }],
     build: {
       rollupOptions: {
         input: {

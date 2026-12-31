@@ -3,17 +3,9 @@ import type { Bridge } from '../shared/bridge'
 import type { State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
+import { installWindowHints } from './windowHints'
 
-// WebView 可独立于 BrowserWindow 失焦，仅清除真实指针反馈，保留键盘导航和选区。
-function exitHover(event: Event) {
-  if (event.isTrusted && document.documentElement?.matches(':hover:not([data-list-keys])'))
-    ipcRenderer.send('hover-exit')
-}
-window.addEventListener('blur', exitHover)
-window.addEventListener('pointercancel', exitHover, true)
-document.addEventListener('visibilitychange', (event) => {
-  if (document.hidden) exitHover(event)
-})
+installWindowHints(ipcRenderer)
 
 // 仅由隔离的预加载脚本上报焦点，拒绝页面提供的选择器。
 if (process.platform === 'win32') {
@@ -32,9 +24,6 @@ if (process.platform === 'win32') {
   window.addEventListener('pagehide',syncCapture)
 }
 
-ipcRenderer.on('hint-regions', (_, value: string) => {
-  document.documentElement?.setAttribute('data-hint-regions', value)
-})
 for (const event of ['desktop-paused', 'desktop-changing', 'desktop-recovered']) {
   ipcRenderer.on(event, () => window.dispatchEvent(new Event(event)))
 }
