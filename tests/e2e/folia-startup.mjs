@@ -40,6 +40,10 @@ try {
       if (event.source !== parent || event.data !== 'lightmusic-stage') return
       event.ports[0].addEventListener('message', ({ data }) => {
         if (data.config?.mode === 'mod:huajian:stage') window.particleParams = data.config.profile?.params
+        if (Number.isFinite(data.mediaTime)) {
+          window.stageClock = { time: data.mediaTime, session: data.session, paused: data.paused, buffering: data.buffering }
+          if (window.seekSamples) window.seekSamples.push(window.stageClock)
+        }
       }, true)
     }, true)
   })
@@ -48,6 +52,8 @@ try {
   await page.getByRole('button', { name: '打开播放页' }).click()
   const host = await (await page.locator('main > iframe.folia').elementHandle()).contentFrame()
   await host.locator('#stage[data-mode=partita]').waitFor()
+  // 直接等舞台收到的播放状态，避免把尚未解析的异步查询当成已满足的条件。
+  const waitPaused = paused => host.waitForFunction(value => window.stageClock?.paused === value, paused)
   await host.evaluate(() => {
     document.addEventListener('lm-first-draw', event => {
       if (event.target.closest('[data-visualizer-style="mod:huajian:stage"]')) window.probe.announced++
@@ -130,7 +136,7 @@ try {
   for (const scenario of ['playing', 'interrupted', 'paused', 'no-extension']) {
     if (scenario === 'paused') {
       await send({ type: 'toggle' })
-      await page.waitForFunction(async () => !(await window.light.initial()).playing)
+      await waitPaused(true)
     }
     await host.evaluate(scenario => {
       window.probe = { fallback: scenario === 'no-extension', hold: scenario === 'interrupted',
@@ -264,7 +270,7 @@ try {
     }
   })
   await send({ type: 'toggle' })
-  await page.waitForFunction(async () => (await window.light.initial()).playing)
+  await waitPaused(false)
   await select('mod:moonfall:moonfall')
   await host.locator('.is-moonfall.is-painted').waitFor()
   const begin = await page.evaluate(async () => (await window.light.initial()).time)
@@ -279,8 +285,33 @@ try {
   })
   assert.ok(draws.frames > 12)
   assert.equal(draws.duplicate, 0, '同一帧重复合成月落星阶')
+
+  // 保持连续播放，先向后定位再倒拖。主进程会先写入目标值，必须等新位置的音频和歌词时钟都推进。
+  await select('nebbia')
+  for (const target of [44, 4]) {
+    await host.evaluate(() => { window.seekSamples = [] })
+    await send({ type: 'seek', session, time: target })
+    await host.waitForFunction(({ target, session }) => {
+      const c = window.stageClock
+      return c.session === session && !c.paused && !c.buffering && c.time > target + 0.5 && c.time < target + 12
+    }, { target, session }, { timeout: 12000 })
+    const samples = await host.evaluate(() => {
+      const rows = window.seekSamples
+      delete window.seekSamples
+      return rows
+    })
+    const first = samples.findIndex(c => !c.buffering && Math.abs(c.time - target) < 1)
+    assert.ok(first >= 0, '未收到新位置的播放时钟')
+    assert.ok(samples.slice(first).every(c => c.session === session && c.time >= target - 1 && c.time < target + 12),
+      '雾笺倒拖后收到定位前的时钟')
+    const current = await page.evaluate(async () => (await window.light.initial()).time)
+    assert.ok(current >= target && current < target + 12)
+    console.log('雾笺定位', target, '已确认时钟', current, '有效样本', samples.length - first)
+  }
+  await select('mod:moonfall:moonfall')
+  await host.locator('.is-moonfall.is-painted').waitFor()
   await send({ type: 'toggle' })
-  await page.waitForFunction(async () => !(await window.light.initial()).playing)
+  await waitPaused(true)
   const before = await host.evaluate(() => window.moonDraws.frames)
   await send({ type: 'seek', time: 28, session })
   await host.waitForFunction(n => window.moonDraws.frames > n, before)
