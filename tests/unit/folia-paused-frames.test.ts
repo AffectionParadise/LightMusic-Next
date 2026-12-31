@@ -1,0 +1,93 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { pausedFrames, setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
+
+afterEach(() => {
+  setSoftwarePlayback(false)
+  vi.unstubAllGlobals()
+})
+
+function driver() {
+  const callbacks = new Map<number, FrameRequestCallback>()
+  let next = 0
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    callbacks.set(++next, cb)
+    return next
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => callbacks.delete(id))
+  const tick = () => {
+    const list = Array.from(callbacks.values())
+    callbacks.clear()
+    for (const callback of list) callback(0)
+  }
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 0x9117 as const,
+    TIMEOUT_EXPIRED: 0x911b as const,
+    clientWaitSync: vi.fn(() => 0x911a),
+    deleteSync: vi.fn(),
+    fenceSync: vi.fn(() => ({} as WebGLSync)),
+    flush: vi.fn()
+  }
+  const canvas = { isConnected: true, dataset: {} as DOMStringMap }
+  const frames = pausedFrames()
+  setSoftwarePlayback(true)
+  return { frames, gl, canvas, tick, callbacks }
+}
+
+it('软件绘制合并同一帧定位，前一帧未完成时只等待，不堆积旧画面', () => {
+  const { frames, gl, canvas, tick, callbacks } = driver()
+  let time = 1
+  const rendered: number[] = []
+  const request = () => frames.request(canvas, gl, () => { rendered.push(time) })
+  request()
+  time = 3
+  request()
+  expect(callbacks.size).toBe(1)
+  tick()
+  expect(rendered).toEqual([3])
+  expect(gl.flush).toHaveBeenCalledTimes(1)
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  time = 7
+  request()
+  tick()
+  expect(gl.clientWaitSync).toHaveBeenCalledWith(gl.fenceSync.mock.results[0].value, 0, 0)
+  expect(rendered).toEqual([3])
+  expect(canvas.dataset.lmPending).toBe('')
+  time = 2
+  request()
+  tick()
+  expect(rendered).toEqual([3, 2])
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  frames.cancel()
+  expect(gl.deleteSync).toHaveBeenCalledTimes(2)
+})
+
+it('恢复、切换和卸载会取消未绘制的帧，释放一次同步对象', () => {
+  const { frames, gl, canvas, tick, callbacks } = driver()
+  const draw = vi.fn()
+  frames.request(canvas, gl, draw)
+  tick()
+  frames.request(canvas, gl, draw)
+  frames.cancel()
+  frames.cancel()
+  expect(callbacks.size).toBe(0)
+  expect(gl.deleteSync).toHaveBeenCalledTimes(1)
+  expect(canvas.dataset.lmPending).toBeUndefined()
+  frames.request(canvas, gl, draw)
+  canvas.isConnected = false
+  tick()
+  expect(draw).toHaveBeenCalledTimes(1)
+})
+
+it('没有同步扩展仍提交暂停帧，硬件和导出路径保持立即绘制', () => {
+  const { frames, gl, canvas, tick, callbacks } = driver()
+  const draw = vi.fn()
+  frames.request(canvas, undefined, draw)
+  tick()
+  expect(draw).toHaveBeenCalledTimes(1)
+  setSoftwarePlayback(false)
+  frames.request(canvas, gl, draw)
+  frames.request(canvas, gl, draw)
+  expect(draw).toHaveBeenCalledTimes(3)
+  expect(gl.fenceSync).not.toHaveBeenCalled()
+  expect(callbacks.size).toBe(0)
+})

@@ -28,7 +28,14 @@ jobs:
           export METAL_DEVICES="$(swift -e 'import Metal; print(MTLCopyAllDevices().map { $0.name }.joined(separator: ", "))')"
           echo "::notice title=Graphics::arch=$(uname -m) os=$(sw_vers -productVersion) metal=${METAL_DEVICES:-none}"
           echo "::notice title=Bundled::$(find node_modules/electron/dist -type f \( -iname '*swiftshader*' -o -iname '*vulkan*' -o -iname 'libGLES*' \) -exec basename {} \; | xargs)"
-          node tests/helpers/folia-webgl-probe.mjs
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew list --versions vulkan-loader || brew install vulkan-loader
+          lib="$(brew --prefix vulkan-loader)/lib/libvulkan.dylib"
+          libs="$(dirname "$(find node_modules/electron/dist -name libvk_swiftshader.dylib -type f -print -quit)")"
+          [[ -f "$lib" && -f "$libs/vk_swiftshader_icd.json" ]]
+          echo "::notice title=Loader::$(brew list --versions vulkan-loader) $(lipo -archs "$lib")"
+          cp -nL "$lib" "$libs/libvulkan.dylib"
+          FOLIA_PROBE_ALL=1 node tests/helpers/folia-webgl-probe.mjs
 
   playback:
     name: Folia lyrics on ${{ matrix.desktop }}

@@ -49,14 +49,21 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
       // 只看外壳的子节点会让副轨先于原词出现，旧场景的画布也不能充当首帧。
       // 上游在无法创建 WebGL 上下文时会显示居中的纯文字原词，仍应同步它的副轨。
       const plain = rendered === 'machi' && root?.querySelector('.pointer-events-none.flex.items-center.text-center:not([inert] *)')
-      const waitingForCanvas = rendered === 'machi' && !plain?.textContent?.trim() && !Array.from(root?.querySelectorAll('canvas') ?? [])
+      // 花火的容器先于运行时挂载，画布在着色器链接完毕才加入当前容器。
+      // 仅明确的文字降级可无画布就绪，过渡中的旧场景和背景画布不能充当首帧。
+      const hanabi = rendered === 'hanabi' && root?.querySelector('[data-lm-hanabi]:not([inert] *)')
+      const waitingForCanvas = rendered === 'hanabi'
+        ? !hanabi || (hanabi.dataset.lmHanabi !== 'fallback' && !hanabi.querySelector('canvas')?.checkVisibility({
+            visibilityProperty: true, opacityProperty: true
+          }))
+        : rendered === 'machi' && !plain?.textContent?.trim() && !Array.from(root?.querySelectorAll('canvas') ?? [])
         .some(canvas => !canvas.closest('[inert]') && canvas.clientWidth && canvas.clientHeight &&
           canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
       // 首帧可能只挂载外层容器。不能把内层尚未挂载误报成已切换到普通混合。
       const waitingForBlend = followBlend && !stageBlendFrame(rendered, root)
       if (waitingForCanvas || preparing || waitingForBlend || !root?.childElementCount) {
         if (performance.now() < drawDeadline) frame = requestAnimationFrame(check)
-        else port.postMessage({ stageStatus: 'error', reason: waitingForCanvas ? 'machi-draw' : preparing || waitingForBlend ? 'first-draw' : 'empty-stage', mode })
+        else port.postMessage({ stageStatus: 'error', reason: waitingForCanvas ? rendered + '-draw' : preparing || waitingForBlend ? 'first-draw' : 'empty-stage', mode })
         return
       }
       // 首帧与背景合成方式一起交付，后续透明参数变化才单独通知宿主。

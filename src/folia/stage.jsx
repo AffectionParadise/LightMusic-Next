@@ -17,6 +17,7 @@ import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { stageSelections } from './stageSelections'
 import { setEmbeddedRate } from './embeddedFrames'
+import { setSoftwarePlayback } from './pixiPausedFrames'
 import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
@@ -184,6 +185,7 @@ function Stage({ port }) {
         relay = !!relayActivity
         // 仅限当前沙箱的帧率，不影响宿主界面和音频时钟。
         still = !!props.staticMode
+        setSoftwarePlayback(!!softwareStage && !exporting && !props.isPreviewMode && !wallpaper)
         setGlobalVisualizerFrameRate(frameLimit || 'off')
         setEmbeddedRate(frameLimit, still || props.paused, !!props.isPreviewMode)
         setGlowBlurQuantized(!!quantize)
