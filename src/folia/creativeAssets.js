@@ -1,5 +1,18 @@
 import { gzipSync, gunzipSync, strFromU8, strToU8 } from 'fflate'
 
+// 减少动效时一行只画一帧，句首可能仍是上一句的离场画面。仅调整预览取帧，
+// 选在本句前四成内，最多前移半秒。短句、重叠句和停顿不越过有效边界。
+export function previewFrameTime(ctx, time) {
+  if (!ctx.staticMode || !Number.isFinite(time)) return time
+  const index = ctx.getLineIndex()
+  const line = ctx.lines[index]
+  if (!line || time < line.startTime) return time
+  const end = Math.min(line.endTime, ctx.lines[index + 1]?.startTime ?? Infinity)
+  const span = end - line.startTime
+  if (!Number.isFinite(span) || span <= 0 || time >= end) return time
+  return Math.max(time, line.startTime + Math.min(0.5, span * 0.4))
+}
+
 // 字体文件可能大于模组键值桶。仅保存经过浏览器解码的单份字体，不保存原始路径或文件权限。
 export function promptFont(change) {
   return new Promise((resolve, reject) => {

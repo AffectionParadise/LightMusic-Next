@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-const { composeProject, projectKey, decodePromptFont, watchProject } = await vi.importActual<{
+const { composeProject, projectKey, decodePromptFont, watchProject, previewFrameTime } = await vi.importActual<{
+  previewFrameTime(ctx: { staticMode: boolean; lines: { startTime: number; endTime: number }[]; getLineIndex(): number }, time: number): number
   projectKey(seed?: string | null): string
   composeProject(base: object, edits?: object): object
   decodePromptFont(file: Pick<File, 'name' | 'size' | 'arrayBuffer'>): Promise<unknown>
@@ -8,6 +9,22 @@ const { composeProject, projectKey, decodePromptFont, watchProject } = await vi.
 }>('../../src/folia/creativeAssets.js')
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('文字 PV 静态预览避开句首过渡，不更改动态播放、较晚定位或句间空白', () => {
+  const ctx = { staticMode: true, lines: [{ startTime: 3, endTime: 6 }], getLineIndex: () => 0 }
+  expect(previewFrameTime(ctx, 3.0145)).toBe(3.5)
+  for (const time of [2.99, 3.8, 6, 6.1]) expect(previewFrameTime(ctx, time)).toBe(time)
+  expect(previewFrameTime({ ...ctx, staticMode: false }, 3.0145)).toBe(3.0145)
+  expect(previewFrameTime({ ...ctx, lines: [] }, 3)).toBe(3)
+  ctx.lines.push({ startTime: 3.25, endTime: 4 })
+  expect(previewFrameTime(ctx, 3)).toBeCloseTo(3.1)
+  ctx.lines[0].endTime = 3.05
+  expect(previewFrameTime(ctx, 3)).toBeCloseTo(3.02)
+  ctx.lines[0].endTime = 3
+  expect(previewFrameTime(ctx, 3)).toBe(3)
+  ctx.lines[0].endTime = Number.NaN
+  expect(previewFrameTime(ctx, 3)).toBe(3)
+})
 
 it('单曲编排只覆盖编辑项，保留当前歌词、时序、主题和演出默认值', () => {
   const song = { lyrics: '当前行', colors: { bg: '#123456' }, fx: { flash: true }, seed: 42 }
