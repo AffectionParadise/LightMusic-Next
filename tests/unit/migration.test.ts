@@ -3,7 +3,7 @@ import { deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { realpathSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { manifest, segment, releaseStreams } from '../../src/services/media/hls'
+import { cancelledSegment, manifest, segment, releaseStreams } from '../../src/services/media/hls'
 import { backup, decode } from '../../src/core/legacy'
 import { validCurve } from '../../src/shared/effects'
 import { defaults } from '../../src/shared/model'
@@ -139,8 +139,18 @@ it('issues session-scoped local segment tokens, rejects external streams, keys a
   const path = (await manifest(id, file)).split('/').at(-1)!
   expect(segment(id, path)).toBe(realpathSync.native(join(base, 's.ts')))
   expect(segment('other', path)).toBeUndefined()
+  const pending = manifest(id, file)
+  releaseStreams(new Set([id]))
+  const kept = (await pending).split('/').at(-1)!
+  expect(segment(id, kept)).toBeTruthy()
+  expect(cancelledSegment(id, path)).toBe(false)
+  const stale = manifest(id, file)
   releaseStreams()
+  await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
   expect(segment(id, path)).toBeUndefined()
+  expect(cancelledSegment(id, path)).toBe(true)
+  expect(cancelledSegment('other', path)).toBe(false)
+  expect(cancelledSegment(id, 'missing')).toBe(false)
   for (const line of [
     'https://example.org/movie.ts',
     '#EXT-X-KEY:METHOD=AES-128',

@@ -19,7 +19,7 @@ import { join, extname } from 'node:path'
 import { meHls } from '../../services/media/meAudio'
 import { qiVideo } from '../../services/media/qiVideo'
 import {biliStream} from './biliStream'
-import { manifest, segment } from '../../services/media/hls'
+import { cancelledSegment, manifest, segment } from '../../services/media/hls'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { stat } from 'node:fs/promises'
@@ -191,11 +191,20 @@ export function setupProtocol(
       if (u.host === 'hls' && t?.path && t.format === 'M3U8') {
         const token = u.pathname.split('/')[2]
         file = token === 'index.m3u8' ? t.path : segment(id, token) || ''
+        const headers = { 'Access-Control-Allow-Origin': '*' }
+        if (!file && cancelledSegment(id, token)) return new Response(null, { status: 204, headers })
         if (!file) throw Error()
-        if (extname(file).toLowerCase() === '.m3u8')
-          return new Response(await manifest(id, file), {
-            headers: { 'Content-Type': 'application/vnd.apple.mpegurl', 'Access-Control-Allow-Origin': '*' }
-          })
+        if (extname(file).toLowerCase() === '.m3u8') {
+          try {
+            return new Response(await manifest(id, file, req.signal), {
+              headers: { ...headers, 'Content-Type': 'application/vnd.apple.mpegurl' }
+            })
+          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError')
+              return new Response(null, { status: 204, headers })
+            throw error
+          }
+        }
       }
       if (u.host === 'media' && t) {
         // 速度探测不启动第二个播放会话、不替换音质指示，也不触发故障转移。仅活动任务可读取。
