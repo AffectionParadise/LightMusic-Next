@@ -133,6 +133,7 @@
 | 查阅第十六轮 Folia 舞台、哔哩哔哩账号、曲库整理与窗口管理验收 | [第十六轮报告](reports/architecture-round16.md) | [并发记录](reports/data/architecture-round16-parallel.json) |
 | 查阅第十七轮命令校验、可视化启动、日期选择、设置帮助、托盘与通知验收 | [第十七轮报告](reports/architecture-round17.md) | [并发记录](reports/data/architecture-round17-parallel.json) |
 | 查阅第十八轮 Folia 双语帮助拆分与 ESLint 冷加载验收 | [第十八轮报告](reports/architecture-round18.md) | [冷启动与并发记录](reports/data/architecture-round18-parallel.json) |
+| 查阅第十九轮架构、持续高负载和完整 TypeScript 冷启动验收 | [第十九轮报告](reports/architecture-round19.md) | [压力与冷启动记录](reports/data/architecture-round19-parallel.json) |
 | 排查重复文件和代码 | [冗余审计](reports/redundancy-audit.md) | [构建脚本](../scripts/) |
 | 调整窗口与通用控件 | [交互与验收](architecture/interaction.md) | [逐屏动效复核](reports/ui-motion-visual-review.md) |
 | 新增音源或修复接口 | [音源接入](architecture/source-modules.md) | [历次实现](architecture/sources.md) |

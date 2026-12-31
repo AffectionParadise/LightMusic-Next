@@ -168,6 +168,12 @@
 - 内置标题先查[组合顺序](../src/folia/builtinHelp.js)，按控件用途维护[镜头和场景](../src/folia/help/scene.js)、[歌词排版与书写](../src/folia/help/lyrics.js)、[粒子与后期](../src/folia/help/effects.js)、[肖像与轮盘](../src/folia/help/portrait.js)。[标题索引](../src/folia/help/titleIndex.js)只做匹配，[帮助入口](../src/folia/parameterHelp.js)决定模组专有说明、编号池、曲线及缺省提示。
 - 新增主题表单或原生对话框限制时改[界面规则](../scripts/lint/ui.config.mjs)，用[控件样本](../tests/unit/themed-controls.test.ts)检查目录和语法行为，运行 `npm run lint` 验证[完整配置](../eslint.config.js)与 [TypeScript 集成](../tests/integration/eslint-config.mjs)。
 
+### 持续负载下的调用路径
+
+- [播放器桥接入口](../src/renderer/src/audio/windowBridge.ts)让主窗口在加载页面前接收首份队列，音频和页面复用[同一接收器](../src/renderer/src/audio/playbackBridge.ts)。[面板层](../src/renderer/src/features/shell/AppPanelLayer.tsx)按需加载设置。主窗口与音乐岛共用[预加载提示事件](../src/preload/windowHints.ts)，[构建配置](../electron.vite.config.ts)保持沙箱产物独立。
+- [传输策略](../src/main/downloads/transferPolicy.ts)负责空间和限速，[下载检查](../src/main/downloads/downloadInspection.ts)负责格式、音质和完整摘要。[临时平面](../src/services/media/alphaMovie.ts)和[最终 WebM 写入](../src/services/media/webmWriter.ts)分别负责中间文件与封装输出。
+- [ESLint 插件准备](../scripts/lint/typescript.mjs)复用开发工具链。维护预编译时同时核对[原包对照](../tests/integration/eslint-cache.mjs)与[完整入口](../tests/integration/eslint-config.mjs)。
+
 ### 窗口、界面与设置
 
 | 修改目标 | 从哪里开始 |

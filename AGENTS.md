@@ -170,6 +170,12 @@
 - **区分内置控件和模组。** [内置说明](src/folia/builtinHelp.js)按原顺序组合[各领域数据](src/folia/help/)，每行同时维护标题别名和中英文。模组按声明的标题另建索引。[标题索引](src/folia/help/titleIndex.js)优先匹配原文，大小写折叠后指向不同行时保留歧义。禁止在同一来源重复登记相同标题。保留场景专有说明、动态范围和缺省提示的优先级。变更后运行[别名回归](tests/unit/builtin-help.test.ts)及 `node tests/e2e/folia-help.mjs`，再加 `--english` 复测。
 - **区分规则与项目装配。** [界面规则](scripts/lint/ui.config.mjs)由 ESLint 项目入口和 JSX 样本直接共用。涉及类型语法或项目配置发现时，在[集成验证](tests/integration/eslint-config.mjs)使用默认入口。排查冷启动时分别记录 ESLint 导入、配置发现、首次检查和复用耗时，同时保留原时限、完整项目 lint 和并发回归。
 
+### 持续负载与构建边界
+
+- **把高负载与空闲复测分开。** [并发入口](tests/integration/parallel-suites.mjs)保留每套的原时限，分别记录工作进程数、重叠用例、整机采样和连续负载的维持方式。窗口启动分开记录 Electron 首窗、主窗口角色与页头可见，后两者共用原有预算。不得用已创建窗口代替可用界面。出错后先取消本用例的任务，防止迟到请求跨用例写入。
+- **区分临时平面和最终文件。** [VP9](src/main/playback/vp9.ts)的颜色和透明度平面在私有目录内独占创建，两路均结束后再清理。最终 [WebM 写入](src/services/media/webmWriter.ts)要覆盖跨缓冲回填与短写，在发布前排空缓冲并同步，核验解码长度、透明度和旧文件。下载的[格式与摘要](src/main/downloads/downloadInspection.ts)读取同一份最终文件，失败或取消不能发布部分校验结果。
+- **沙箱和冷启动。** [共用窗口事件](src/preload/windowHints.ts)随各预加载入口独立内联，核对打包后没有引用其他本地分块。修改 [ESLint 预编译](scripts/lint/typescript.mjs)时，执行 `node --test tests/integration/eslint-cache.mjs` 对照原包，保留未命中时的完整规则。分别报告依赖安装期的生成、全新进程默认入口的配置发现和首次类型检查。不可在被测入口前先导入 TypeScript 插件。
+
 ### 账号、目录、队列和后台任务
 
 - **分清访问和分页。** 账号替换列表、续页、确认框与状态查询按[账号访问](src/renderer/src/features/accounts/accountVisit.ts)的有效期分别验证。检查续页期间的确认、重复进入相同栏目、账号切换和卸载。目录首屏、翻页、补页共用[目录分页](src/renderer/src/features/catalogue/cataloguePaging.ts)的访问序号。补旧页只消除对应来源和页码的缺口，不得改写后续页确认的末页。
