@@ -110,8 +110,8 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
           {!running && !!job?.pendingReview && (
             <div className="library-match">
               <p>{tr(
-                '歌名、专辑和时长相符，但歌手不同。请逐首确认。未确认的结果会在下一次补全或退出时清除。',
-                'Title, album and duration match, but the artist differs. Review each match. Pending matches expire on the next lookup or exit.'
+                '歌名和时长相符，但歌手署名有差异。请核对歌手和专辑后再采用。下次补全或退出时清除未确认的候选。',
+                'The title and duration match, but the artist credit differs. Check the artist and album before applying. Pending matches expire on the next lookup or exit.'
               )}</p>
               <button type="button" className="pill" disabled={!!busy}
                 onClick={() => void run('fill', { type: 'librarySettings', action: 'review' })}>

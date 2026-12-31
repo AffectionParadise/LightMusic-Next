@@ -7,97 +7,50 @@ import { selectedLocalLyrics } from '../../services/lyrics/songLyrics'
 import type { LyricsData } from '../../services/lyrics/lyricFormats'
 import { trackChanged } from '../../core/queueTransfer'
 import { setTimeout as delay } from 'node:timers/promises'
-import { rankSources, knownArtist } from '../../core/match'
-import { picture } from '../../shared/picture'
+import { rankSources } from '../../core/match'
 import { matchFields, type LocalMatch, type MatchProgress } from '../../shared/localLibrary'
 import type { Local, Prefs } from '../../shared/model'
 import { ask } from '../decision'
 import { publicInfo, type Library } from './library'
 import { MatchRate } from './matchRate'
 import { fillGroups } from '../../shared/fillOrder'
-import { channels, songChannels } from '../../shared/sources'
+import { channels, songChannels, type SourceId } from '../../shared/sources'
+import { matchReference, wantsMatch, additions, selectFields, matchSignature, type Candidate } from './metadataCandidates'
+
+export { matchReference, wantsMatch, additions }
 
 type Search = (query: string, source: string, page: number, signal: AbortSignal) => Promise<Local[]>
-type Fields = Pick<Prefs, (typeof matchFields)[number]>
+
+// 个别来源在额外查询封面时不能及时中断。超时后允许下一来源继续，迟到的响应不再参与本次匹配。
+async function lookup(search: Search, query: string, source: SourceId, signal: AbortSignal) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(5500)])
+  let cancel!: () => void
+  const expired = new Promise<void>(resolve => { cancel = resolve })
+  deadline.addEventListener('abort', cancel, { once: true })
+  try {
+    deadline.throwIfAborted()
+    const result = await Promise.race([search(query, source, 1, deadline), expired])
+    if (!deadline.aborted && Array.isArray(result)) return result
+  } catch {
+    // 仅当整组都没有返回有效响应时才计入失败退避。
+  } finally {
+    deadline.removeEventListener('abort', cancel)
+  }
+}
+
 export const matchSelection = z.strictObject({
   metadata: z.enum(['keep', 'online', 'imported']),
   cover: z.enum(['keep', 'online', 'embedded']),
   lyrics: z.enum(['keep', 'sidecar', 'embedded', 'online', 'automatic'])
 })
 const originalMatch: MatchSelection = { metadata: 'online', cover: 'online', lyrics: 'keep' }
-type Candidate = {
-  track: Local
-  reference: NonNullable<ReturnType<typeof matchReference>>
-  source: string
-  artist: string
-  duration: number
-  fields: LocalMatch
-}
-const normalized = (input: string) => input.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
-
-// 绝不放宽自动匹配阈值。仅署名不符、其余证据精确时才值得另行请用户决定。
-function reviewCandidate(t: Local, ref: Candidate['reference'], hit: Local, source: string, prefs: Fields): Candidate | undefined {
-  if (hit.video || hit.source !== source || !ref.album.trim() || !knownArtist(hit.artist) ||
-      !cleanText(hit.artist) || normalized(hit.artist) === normalized(ref.artist) ||
-      normalized(hit.title) !== normalized(ref.title) || normalized(hit.album) !== normalized(ref.album) ||
-      !(hit.duration > 0) || Math.abs(hit.duration - ref.duration) > 1) return
-  const fields = additions(t, hit, prefs)
-  if (!Object.keys(fields).length) return
-  return { track: t, reference: ref, source, artist: hit.artist, duration: hit.duration, fields }
-}
-
-export function matchReference(t: Local) {
-  if (!t.path || t.video || t.missing || !t.duration || t.source || t.remote) return
-  let artist = t.artist.trim() || t.localMatch?.artist || ''
-  let title = (t.tagTitle || t.localMatch?.title || t.title).trim()
-  // 文件已提供明确的「艺人 - 标题」组合时才补全缺失艺人，单独标题歧义过大，不能发送或匹配。
-  const parts = t.title.match(/^(.{1,80}?)\s+[-–—]\s+(.{1,150})$/)
-  if (!t.tagTitle && parts && (!artist || artist === parts[1])) {
-    artist = parts[1]
-    title = parts[2]
-  }
-  if (
-    !title ||
-    !knownArtist(artist) ||
-    /[\\:\r\n]|(?:^|\s)\.\.?\//.test(title + artist) ||
-    title.length + artist.length > 180
-  )
-    return
-  return { title, artist, album: t.album, id: t.id, duration: t.duration, format: t.format }
-}
-export function wantsMatch(t: Local, p: Fields) {
-  const m = t.localMatch
-  return !!(
-    (p.fillTitle && !t.tagTitle && !m?.title) ||
-    (p.fillArtist && !t.artist && !m?.artist) ||
-    (p.fillAlbum && !t.album && !m?.album) ||
-    (p.fillCover && !t.cover && !m?.cover)
-  )
-}
-function cleanText(value: string) {
-  return typeof value === 'string' && value.length <= 255 && !/[\r\n\0]/.test(value) ? value.trim() : ''
-}
-export function additions(track: Local, hit: Local, p: Fields) {
-  const m: LocalMatch = {}
-  if (p.fillTitle && !track.tagTitle && !track.localMatch?.title && cleanText(hit.title))
-    m.title = hit.title.trim()
-  if (p.fillArtist && !track.artist && !track.localMatch?.artist && cleanText(hit.artist))
-    m.artist = hit.artist.trim()
-  if (p.fillAlbum && !track.album && !track.localMatch?.album && cleanText(hit.album))
-    m.album = hit.album.trim()
-  const cover = picture(hit.remote?.albumThumbUrl)
-  if (p.fillCover && !track.cover && !track.localMatch?.cover && cover && !/[?#]/.test(cover))
-    m.cover = cover
-  return m
-}
-
 export class MetadataFill {
   private rate?: MatchRate
   progress: MatchProgress = { state: 'idle', total: 0, done: 0, updated: 0, failed: 0 }
   private task?: AbortController
   private confirming = false
   private readonly pending = new Map<string, Candidate>()
-  private reviewing?: AbortController
+  private decision?: AbortController
   private totals?: {
     ids: string[]
     length: number
@@ -151,7 +104,7 @@ export class MetadataFill {
   }
   stop() {
     this.invalidate()
-    this.reviewing?.abort()
+    this.decision?.abort()
     this.pending.clear()
     delete this.progress.pendingReview
     this.task?.abort()
@@ -163,17 +116,17 @@ export class MetadataFill {
     if (this.task || this.confirming || !this.pending.size) return ''
     const s = this.lib.s
     const tr = (zh: string, en: string) => s.prefs.language === 'en' ? en : zh
-    const abort = this.reviewing = new AbortController()
+    const abort = this.decision = new AbortController()
     this.confirming = true
     let accepted = 0, stale = 0
     const labels = { title: tr('歌名', 'Title'), artist: tr('歌手', 'Artist'), album: tr('专辑', 'Album'), cover: tr('封面', 'Cover') }
     try {
       for (const [id, candidate] of this.pending) {
-        const { track, reference, artist, duration, source, fields } = candidate
+        const { track, reference, artist, album, duration, source, fields } = candidate
         const keys = Object.keys(fields) as (keyof LocalMatch)[]
         const valid = () => this.lib.data[id] === track &&
           s.lists.find(l => l.id === 'local')?.ids.includes(id) &&
-          JSON.stringify(matchReference(track)) === JSON.stringify(reference) &&
+          matchSignature(track) === candidate.signature &&
           keys.every(k => !track.localMatch?.[k] && !(k === 'title' ? track.tagTitle : track[k]))
         const answer = valid() ? await ask({
           kind: 'settings',
@@ -181,8 +134,9 @@ export class MetadataFill {
           description: tr('仅补全缺失项，保留文件和原始标签。', 'Only fill these missing fields. Files and original tags stay unchanged.') +
             ' ' + keys.map(k => labels[k]).join(' · '),
           items: [
-            { title: reference.title, detail: reference.artist + ' · ' + reference.album + ' · ' + reference.duration + ' s', badge: tr('本地', 'Local') },
-            { title: reference.title, detail: artist + ' · ' + reference.album + ' · ' + duration + ' s', badge: source === 'NC' ? tr('网易云', 'NetEase') : tr('QQ 音乐', 'QQ Music') }
+            { title: reference.title, detail: reference.artist + ' · ' + (reference.album || tr('无专辑信息', 'Unknown album')) + ' · ' + reference.duration.toFixed(1) + ' s', badge: tr('本地', 'Local') },
+            { title: reference.title, detail: artist + ' · ' + album + ' · ' + duration.toFixed(1) + ' s',
+              badge: tr(channels[source], source === 'NC' ? 'NetEase' : source === 'QQ' ? 'QQ Music' : source) }
           ],
           confirm: tr('采用', 'Apply'), alternate: tr('跳过此首', 'Skip track'), cancel: tr('稍后复核', 'Review later')
         }, abort.signal) : undefined
@@ -202,7 +156,7 @@ export class MetadataFill {
     } finally {
       this.progress.pendingReview = this.pending.size
       this.confirming = false
-      this.reviewing = undefined
+      this.decision = undefined
       this.invalidate()
       this.refresh()
     }
@@ -337,6 +291,8 @@ export class MetadataFill {
     const names = (ids: typeof songChannels) => ids.map(id => en ? id : channels[id]).join(' → ')
     const offer = !restore && preferred.length > 0 && extended.length > 0
     if (!restore && !preferred.length) return en ? 'No song providers installed.' : '没有可用的歌曲音源。'
+    const signatures = rows.map(matchSignature)
+    const abort = this.decision = new AbortController()
     this.confirming = true
     try {
       const ok = await ask({
@@ -359,24 +315,24 @@ export class MetadataFill {
             ? 'Send titles and artists for ' +
               rows.length +
               ' tracks to ' + names(preferred) + '. Only missing fields in this library will change.' +
-              (offer ? ' Choose more sources to try ' + names(extended) + ' after them for this batch only.' : '')
+              (offer ? ' Choose more sources to try ' + names(extended) + ' for missing fields in this batch only.' : '')
             : '将 ' +
               rows.length +
               ' 首歌曲的歌名和歌手发送给 ' + names(preferred) + '。仅补全曲库中的缺失项，不改写文件。' +
-              (offer ? '选择更多音源时，本批次未命中的歌曲会继续依次查询 ' + names(extended) + '。' : ''),
+              (offer ? '选择更多音源时，本批次仍缺少的字段会继续依次查询 ' + names(extended) + '。' : ''),
         items: rows.slice(0, 8).map((t) => ({ title: t.title, detail: t.artist })),
         alternate: offer ? (en ? 'Use more sources' : '使用更多音源') : undefined,
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
-      })
-      if (ok !== 'confirm' && !(offer && ok === 'alternate')) return ''
+      }, abort.signal)
+      if (abort.signal.aborted || (ok !== 'confirm' && !(offer && ok === 'alternate'))) return ''
       if (!restore && s.prefs.fillOrder !== prefs.fillOrder) return en ? 'Provider order changed. Confirm again.' : '音源顺序已变化，请重新确认。'
       if (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k])) return ''
       this.pending.clear()
       if (restore) {
         const current = new Set(s.lists.find((list) => list.id === 'local')?.ids)
         let n = 0
-        for (const t of rows)
-          if (current.has(t.id) && this.lib.data[t.id] === t && t.localMatch) {
+        for (const [index, t] of rows.entries())
+          if (current.has(t.id) && this.lib.data[t.id] === t && t.localMatch && matchSignature(t) === signatures[index]) {
             if (fields) for (const key of fields) delete t.localMatch[key]
             if (!fields || !Object.keys(t.localMatch).length) delete t.localMatch
             s.tracks[t.id] = publicInfo(t)
@@ -389,13 +345,14 @@ export class MetadataFill {
         return en ? 'Restored tracks · ' + n : '已还原 ' + n + ' 首歌曲'
       }
       this.task = new AbortController()
-      void this.run(rows, prefs, this.task.signal, ok === 'alternate' ? [...preferred, ...extended] : preferred)
+      void this.run(rows, signatures, prefs, this.task.signal, ok === 'alternate' ? [...preferred, ...extended] : preferred)
       return ''
     } finally {
       this.confirming = false
+      this.decision = undefined
     }
   }
-  private async run(rows: Local[], prefs: Prefs, signal: AbortSignal, sources: string[]) {
+  private async run(rows: Local[], signatures: string[], prefs: Prefs, signal: AbortSignal, sources: SourceId[]) {
     const progress: MatchProgress = { state: 'running', total: rows.length, done: 0, updated: 0, failed: 0 }
     this.progress = progress
     const started = performance.now()
@@ -413,42 +370,35 @@ export class MetadataFill {
       }
       return included.has(id)
     }
-    for (const t of rows) {
+    for (const [index, t] of rows.entries()) {
       if (signal.aborted) return
       const failedBefore = progress.failed
       const ref = matchReference(t)
-      const current = () => !signal.aborted && this.lib.data[t.id] === t && present(t.id)
+      const current = () => !signal.aborted && this.lib.data[t.id] === t && present(t.id) && matchSignature(t) === signatures[index]
       if (ref && current()) {
         try {
           const query = ref.title + ' ' + ref.artist
           let responded = false
           let near: Candidate | undefined
+          const selected: LocalMatch = {}
           for (const source of sources) {
-            const deadline = AbortSignal.any([signal, AbortSignal.timeout(5500)])
-            const results = await this.search(query, source, 1, deadline).catch(() => null)
+            const results = await lookup(this.search, query, source, signal)
             if (!current()) break
-            if (!results || deadline.aborted) continue
+            if (!results) continue
             responded = true
-            const songs = results.filter(item => item.source === source && !item.video && !item.programId && !item.remote?.programId)
-            const match = rankSources(ref, songs)[0]
-            if (!match || match.score < 6) {
-              for (const hit of songs) {
-                const candidate = reviewCandidate(t, ref, hit, source, prefs)
-                if (candidate && (!near || Math.abs(candidate.duration - ref.duration) < Math.abs(near.duration - ref.duration)))
-                  near = candidate
-              }
-              continue
-            }
-            near = undefined
-            const next = additions(t, match.t, prefs)
-            if (!Object.keys(next).length) continue
-            t.localMatch = { ...t.localMatch, ...next }
-            this.lib.s.tracks[t.id] = publicInfo(t)
-            trackChanged(this.lib.s, t.id)
-            progress.updated++
-            break
+            const group = selectFields(t, ref, results, source, prefs, selected)
+            if (group.complete) break
+            near ??= group.near
           }
-          if (near && current()) this.pending.set(t.id, near)
+          // 每首歌只发布一次。停止、换文件或标签变化后，不写回半份旧结果。
+          if (current()) {
+            if (Object.keys(selected).length) {
+              t.localMatch = { ...t.localMatch, ...selected }
+              this.lib.s.tracks[t.id] = publicInfo(t)
+              trackChanged(this.lib.s, t.id)
+              progress.updated++
+            } else if (near) this.pending.set(t.id, near)
+          }
           if (!responded && !signal.aborted) progress.failed++
         } catch {
           if (!signal.aborted) progress.failed++
