@@ -60,7 +60,8 @@ export function sinkProcess(
         GST_PLUGIN_LOADING_WHITELIST: 'coreelements,audioconvert,audioresample,wasapi2',
         GST_REGISTRY: join(cache, 'output-registry.bin'),
         GST_REGISTRY_FORK: 'no',
-        GST_DEBUG: '0'
+        // 标准错误中的通用打开失败无法区分设备短暂占用与失效，仅在独占协商时读取驱动警告。
+        GST_DEBUG: exclusive && !fixture ? '0,wasapi2ringbuffer:2' : '0'
       }
     }
   )
@@ -87,6 +88,8 @@ export class Output {
   private pendingSession?: number
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
+  private releasing?: ReturnType<typeof sinkProcess>
+  private afterRelease?: () => void
   // 只有来源解析器能移交未开始录音的输出。PCM 通信仍须新令牌，推送时重新核验所有格式字段。
   continueOpening(previous: number, next: number) {
     if (this.proc && this.pendingSession === undefined && this.lastSession === previous) this.lastSession = next
@@ -112,6 +115,7 @@ export class Output {
   }
   stop(reason: OutputReopen['reason'] = 'playback') {
     clearTimeout(this.watchdog)
+    this.afterRelease = undefined
     const proc = this.proc
     if (this.handoff?.status === 'waiting') this.handoff.status = reason
     this.ready = ''
@@ -120,6 +124,17 @@ export class Output {
     this.identity = ''
     if (proc) {
       this.stoppedBy = reason
+      // Windows 终止子进程后仍可能短暂占用端点。只唤起最后一次请求，期间切换设备或停止会撤销旧请求。
+      if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
+        this.releasing = proc
+        proc.once('close', () => {
+          if (this.releasing !== proc) return
+          this.releasing = undefined
+          const resume = this.afterRelease
+          this.afterRelease = undefined
+          resume?.()
+        })
+      }
       proc.stdin.destroy()
       proc.kill()
     }
@@ -142,7 +157,7 @@ export class Output {
     lowLatency: boolean
   ) {
     if (bytes.byteLength !== 4096 || !sampleRates.includes(input) ||
-        (this.proc && this.lastSession !== undefined && session < this.lastSession)) return
+        ((this.proc || this.afterRelease) && this.lastSession !== undefined && session < this.lastSession)) return
     const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
     if (this.pendingSession !== undefined) {
       if (session < this.pendingSession) return
@@ -172,6 +187,7 @@ export class Output {
       this.identity = identity
       this.openings++
       const choices = candidates(rate, depth)
+      let retriedBusy = false
       const fail = (reason: OutputReopen['reason'] = 'failure') => {
         // 交接期间旧管道已退出，下一块新令牌数据可正常重建，旧错误不能让新歌回退。
         const pending = this.pendingSession !== undefined
@@ -205,6 +221,12 @@ export class Output {
         })
         proc.on('close', () => {
           if (proc !== this.proc) return
+          // 驱动释放可能比进程退出更晚。仅占用错误原样重试一次，与格式协商共用原时限。
+          if (exclusive && !this.ready && !retriedBusy && /AUDCLNT_E_DEVICE_IN_USE|0x8889000a/i.test(diagnostic)) {
+            retriedBusy = true
+            open(index)
+            return
+          }
           if (
             !this.ready &&
             index + 1 < choices.length &&
@@ -232,7 +254,9 @@ export class Output {
           }
         })
       }
-      open(0)
+      const start = () => open(0)
+      if (this.releasing) this.afterRelease = start
+      else start()
     }
     if (!this.ready) {
       // 写入系统管道的静音已不计入 writableLength。只给每次格式协商预填两块，

@@ -42,6 +42,68 @@ function setup() {
 
 const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
 
+it('切换输出等待上次原生进程关闭，只按最新设置打开，不接受过期令牌', () => {
+  const { output, children, push, fallback, report, device } = setup()
+  push()
+  const first = Object.assign(children[0], { pid: 123, exitCode: null, signalCode: null })
+  first.stdout.write(caps + '96000\n')
+  output.stop('settings')
+  push(44100)
+  output.stop('settings')
+  push(48000)
+  output.push(6, 48000, 88200, 'auto', true, Buffer.alloc(4096), device, 0, false)
+  expect(children).toHaveLength(1)
+  first.stdout.write(caps + '44100\n')
+  first.emit('close', 1)
+  expect(children).toHaveLength(2)
+  expect(vi.mocked(spawn).mock.calls[1][1]).toContain('audio/x-raw,channels=2,rate=48000,format=S24LE')
+  expect(report).toHaveBeenCalledOnce()
+  expect(fallback).not.toHaveBeenCalled()
+  output.stop()
+})
+
+it.each(['stop', 'timeout'])('等待端点释放时 %s 不会让迟到的关闭通知再次打开设备', action => {
+  const { output, children, push, fallback } = setup()
+  push()
+  const first = Object.assign(children[0], { pid: 123, exitCode: null, signalCode: null })
+  push(44100)
+  if (action === 'stop') output.stop()
+  vi.advanceTimersByTime(12000)
+  first.emit('close', 1)
+  expect(children).toHaveLength(1)
+  expect(fallback).toHaveBeenCalledTimes(action === 'stop' ? 0 : 1)
+})
+
+it('独占忙只原样重试一次，不重置总时限，不重试已在播放或已失效的设备', () => {
+  const { children, push, fallback } = setup()
+  const busy = (index: number) => {
+    children[index].stderr.write('AUDCLNT_E_DEVICE_')
+    children[index].stderr.write('IN_USE')
+    children[index].emit('close', 1)
+  }
+  push()
+  vi.advanceTimersByTime(11900)
+  busy(0)
+  const calls = vi.mocked(spawn).mock.calls
+  expect(calls[0][2]?.env?.GST_DEBUG).toContain('wasapi2ringbuffer')
+  expect(calls[0][1]).toEqual(calls[1][1])
+  expect(fallback).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(100)
+  expect(fallback).toHaveBeenCalledOnce()
+  push()
+  busy(2)
+  busy(3)
+  expect(fallback).toHaveBeenCalledTimes(2)
+  push()
+  children[4].stdout.write(caps + '96000\n')
+  busy(4)
+  push()
+  children[5].stderr.write('AUDCLNT_E_DEVICE_INVALIDATED')
+  children[5].emit('close', 1)
+  expect(fallback).toHaveBeenCalledTimes(4)
+  expect(children).toHaveLength(6)
+})
+
 it('同格式独占交接等待新会话，隔离首块和迟到采样，不重启管道', () => {
   const { output, children, push, report, fallback, device } = setup()
   push()
