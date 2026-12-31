@@ -284,10 +284,6 @@
   .library .content:has(> .qs-player) .music-toolbar-group {
     gap: 0;
   }
-  .library .content:has(> .qs-player) .music-sort-select {
-    min-width: 0;
-    width: 86px;
-  }
   .library .content:has(> .qs-player) .toolbar .primary {
     padding-inline: 7px;
     gap: 4px;

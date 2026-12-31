@@ -9,6 +9,27 @@ function spacing(root, settings) {
   const controls = settings ? 'button,select,input' : ':scope > button, :scope > select'
   const errors = []
   if (settings && root.scrollWidth > root.clientWidth + 1) errors.push('settings overflow')
+  // 单行省略号不会增加下拉框的滚动宽度。按收起时的真实字体复核全部中英文选项。
+  const sort = root.querySelector('.music-sort-select')
+  if (sort?.clientWidth) {
+    const css = getComputedStyle(sort)
+    const room = sort.clientWidth - parseFloat(css.paddingInlineStart) - parseFloat(css.paddingInlineEnd)
+    const ruler = document.createElement('span')
+    Object.assign(ruler.style, {
+      position: 'fixed', visibility: 'hidden', whiteSpace: 'nowrap', font: css.font,
+      letterSpacing: css.letterSpacing, width: 'max-content'
+    })
+    document.body.append(ruler)
+    try {
+      for (const option of sort.options) {
+        ruler.textContent = option.label
+        if (ruler.getBoundingClientRect().width > room + 0.5)
+          errors.push(['music-sort-select', option.label, ruler.getBoundingClientRect().width, room])
+      }
+    } finally {
+      ruler.remove()
+    }
+  }
   for (const group of root.querySelectorAll(groups)) {
     if (!group.offsetWidth) continue
     if (group.scrollWidth > group.clientWidth + 1)
@@ -296,6 +317,18 @@ export async function testSettings({ app, w, send, read, snap, click }) {
       const problems = await w.locator('main').evaluate(spacing, false)
       if (problems.length) issues.push({ language, i, problems })
       if (problems.length || i === 0 || i === 4 || i === 5) await snap('controls-' + language + '-' + i)
+      if (i === 0) {
+        // 首次打开曲库仍可能处于多选模式。保留选区检查，再切回常规工具栏。
+        const cancel = w.locator('.music-selection-group').getByRole('button', {
+          name: language === 'zh' ? '取消选择' : 'Cancel', exact: true
+        })
+        if (await cancel.isVisible()) await cancel.click()
+        const sort = w.locator('.local-music .music-sort-select')
+        await sort.waitFor()
+        const errors = await w.locator('.local-music').evaluate(spacing, false)
+        if (errors.length) issues.push({ language, i, problems: errors })
+        await snap('sort-' + language)
+      }
     }
   }
   assert.deepEqual(issues, [])
