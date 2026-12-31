@@ -437,8 +437,9 @@ try {
   if (batch) {
     assert.equal(desktop, 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
-    const group = Number(batch)
-    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
+    const index = Number(env.FOLIA_COLD_INDEX)
+    assert.ok(Number.isInteger(index) && index >= 0 && index < webglModes.length)
+    targets = [webglModes[index]]
     report.batch = group
   }
   assert.ok(targets.every(id => ids.includes(id)))
