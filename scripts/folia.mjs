@@ -263,8 +263,8 @@ async function compile(work, outDir) {
             programs: this.renderer.info.programs ?? [],
             dispose: () => { ${cleanup}`)
                 .replace(retire, '} });')
-                .replace(pause, pause + ' if (this.paused !== paused) this.pacer.clear(this.renderer.getContext());')
-                .replace(seek, seek + ' this.pacer.clear(this.renderer.getContext());')
+                .replace(pause, pause + ' if (this.paused !== paused) this.pacer.refresh(this.renderer.getContext());')
+                .replace(seek, seek + ' this.pacer.refresh(this.renderer.getContext());')
                 .replace(render, `
         const gl = this.renderer.getContext();
         if (!this.pacer.ready(gl, now)) {

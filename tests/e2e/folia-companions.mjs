@@ -440,8 +440,15 @@ try {
     assert.equal(desktop, 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
     const group = Number(batch)
-    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
+    // 本对照只在独立分支执行。按原清单次序复查 17 个可见画布及上轮出错的另四组。
+    const additional = ['mod:lizi-542-thunderhead:stage', 'mod:lizi-631-startrack:stage',
+      'mod:wave-light:wave-light', 'mod:wenflash:wenflash']
+    const selected = ids.filter(id => webglModes.includes(id) || additional.includes(id))
+    assert.equal(selected.length, 21)
+    targets = selected.slice(Math.floor(selected.length * (group - 1) / 4), Math.floor(selected.length * group / 4))
     report.batch = group
+  } else if (env.CI && !intelOnly) {
+    targets = ['lumiere', 'hanabi', 'machi', 'nebbia', 'mod:wave-light:wave-light', 'mod:wenflash:wenflash']
   }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {

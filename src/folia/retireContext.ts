@@ -1,3 +1,5 @@
+import { isSoftwarePlayback } from './pixiPausedFrames'
+
 // 仅回收永久停绘的渲染器。Machi 可能在并行编译时卸载，需等链接完成再由 Three 删除程序，以便检查。
 type RetiringScene = {
   programs: readonly { isReady(): boolean }[]
@@ -136,7 +138,7 @@ export function shaderBatches<T>(
   }
 }
 
-// 避免慢速 GPU 积压过期的 Machi 场景。只限制动画循环，暂停、跳转和首帧仍交给原渲染器。
+// 首帧直接绘制。后续沿用町景自己的帧循环，每次绘制都读取最新的歌词和时间。
 export class ScenePacer {
   private pending: WebGLSync | null = null
   private submittedAt = 0
@@ -169,7 +171,14 @@ export class ScenePacer {
     if (gl.isContextLost()) return
     this.pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     this.submittedAt = now
-    // 浏览器提交本帧后才运行下次动画回调。
+    // 软件渲染在暂停时可能不再合成新帧，主动提交栅栏，查询仍采用零超时。
+    if (this.pending && isSoftwarePlayback()) gl.flush()
+  }
+
+  refresh(gl: WebGL2RenderingContext) {
+    // renderOnce 只负责唤醒，不会取消已交给驱动的绘制。软件渲染保留栅栏，
+    // 等当前帧完成再合并补绘。硬件、预览和导出仍允许立即刷新。
+    if (!isSoftwarePlayback()) this.clear(gl)
   }
 
   clear(gl: WebGL2RenderingContext) {

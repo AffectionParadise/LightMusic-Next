@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
 import {
   cachedSegments, deferMultisampling, huajianResources, initialMachiQuality,
   retireContext, ScenePacer, shaderBatches, virtualMachiStart
@@ -9,6 +10,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setSoftwarePlayback(false)
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -373,10 +375,47 @@ it('allows a one-off refresh after a pause or seek clears a busy Machi frame', (
   gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
   pacer.submitted(context, 1)
   expect(pacer.ready(context, 30)).toBe(false)
-  pacer.clear(context)
+  pacer.refresh(context)
+  expect(gl.flush).not.toHaveBeenCalled()
   expect(pacer.ready(context, 31)).toBe(true)
   expect(gl.deleteSync).toHaveBeenCalledOnce()
   expect(gl.clientWaitSync).toHaveBeenCalledOnce()
+})
+
+it('町景软件绘制期间连续定位不冲掉栅栏，最新画面只补交一次', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  setSoftwarePlayback(true)
+  pacer.submitted(context, 1)
+  expect(gl.flush).toHaveBeenCalledOnce()
+  gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
+  for (let i = 1; i <= 28; i++) {
+    pacer.refresh(context)
+    expect(pacer.ready(context, i * 10)).toBe(false)
+  }
+  expect(gl.deleteSync).not.toHaveBeenCalled()
+  gl.clientWaitSync.mockReturnValueOnce(1)
+  expect(pacer.ready(context, 301)).toBe(true)
+  expect(gl.deleteSync).toHaveBeenCalledOnce()
+  pacer.submitted(context, 302)
+  pacer.refresh(context)
+  pacer.clear(context)
+  expect(gl.deleteSync).toHaveBeenCalledTimes(2)
+})
+
+it('町景软件后端可从失效的栅栏恢复，切回硬件后立即刷新', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  setSoftwarePlayback(true)
+  gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
+  pacer.submitted(context, 1)
+  pacer.refresh(context)
+  expect(pacer.ready(context, 501)).toBe(true)
+  pacer.submitted(context, 502)
+  setSoftwarePlayback(false)
+  pacer.refresh(context)
+  expect(pacer.ready(context, 503)).toBe(true)
+  expect(gl.deleteSync).toHaveBeenCalledTimes(2)
 })
 
 it('recovers from a stale fence and does not access a lost Machi context', () => {

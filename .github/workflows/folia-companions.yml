@@ -1,4 +1,4 @@
-name: Folia lyric companions
+name: Folia lyric companions focused verification
 on:
   push:
     branches: ['test/lyric-stage-*']
