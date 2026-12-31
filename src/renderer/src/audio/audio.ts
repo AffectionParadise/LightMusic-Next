@@ -47,9 +47,9 @@ export function attachAudio(notify: (c: Clock) => void) {
   return playback.attach(notify)
 }
 
-function startAudio(notify: (c: Clock) => void) {
+function startAudio(notify: (c: Clock) => void, initialState: State) {
   let disposed = false
-  const ctx = createAudioContext()
+  const ctx = createAudioContext(initialState)
   // 各播放台独立管理，每份 PCM 缓存只允许一个写入者。
   const jobs = conversionPool()
   const convert = async (id: string) => !(await api.send({ type: 'convert', id }))

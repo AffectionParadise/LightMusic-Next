@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { audioGraph } from '../../src/renderer/src/audio/audioGraph'
+import { audioGraph, createAudioContext } from '../../src/renderer/src/audio/audioGraph'
 import { nextTrackPreload } from '../../src/renderer/src/audio/nextTrackPreload'
 import { empty } from '../../src/shared/model'
 
@@ -160,4 +160,23 @@ it('本地原生交叉淡化保留原有预载时序', () => {
   expect(deck.prepare).toHaveBeenCalledOnce()
   expect(deck.consider).toHaveBeenCalledOnce()
   preload.close()
+})
+
+it.each([
+  ['Windows', 'exclusive', false, 0.03],
+  ['Windows', 'exclusive', true, 'playback'],
+  ['Windows', 'shared', false, 'playback'],
+  ['Windows', 'browser', false, 'playback'],
+  ['Linux', 'browser', false, 'interactive']
+] as const)('%s 的 %s 输出按低延迟设置 %s 选择音频回调周期', (userAgent, output, lowLatency, expected) => {
+  vi.stubGlobal('localStorage', { getItem: () => '48000' })
+  vi.stubGlobal('navigator', { userAgent })
+  const create = vi.fn()
+  vi.stubGlobal('AudioContext', class {
+    constructor(options: AudioContextOptions) { create(options) }
+  })
+  const state = empty()
+  Object.assign(state.prefs, { output, lowLatency })
+  createAudioContext(state)
+  expect(create).toHaveBeenCalledExactlyOnceWith({ latencyHint: expected, sampleRate: 48000 })
 })

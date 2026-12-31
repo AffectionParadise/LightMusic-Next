@@ -5,14 +5,16 @@ import type { sound } from '../../../shared/effects'
 import { setupSound } from './dsp'
 import { glide, stereoInput } from './mixing'
 
-export function createAudioContext() {
+export function createAudioContext(state: State) {
+  // 静音上下文为原生输出提供时钟。高负载时较长周期能减少 Windows 合并唤醒导致的累计滞后。
+  // 仅在开图时选择，保留低延迟和共享模式的响应速度，切换设备时不重建音频图。
+  const exclusive = state.prefs.output === 'exclusive' && !state.prefs.lowLatency &&
+    !state.outputFallback && !state.mePlayback
   const initial = Number(localStorage.getItem('rate'))
   let ctx: AudioContext
   try {
     ctx = new AudioContext({
-      // 静音 Web Audio 输出驱动 WASAPI 工作线程，
-      // Windows 合并唤醒时默认 10 毫秒回调可能滞后。
-      latencyHint: navigator.userAgent.includes('Windows') ? 'playback' : 'interactive',
+      latencyHint: navigator.userAgent.includes('Windows') ? (exclusive ? 0.03 : 'playback') : 'interactive',
       ...(sampleRates.includes(initial) ? { sampleRate: initial } : {})
     })
   } catch {

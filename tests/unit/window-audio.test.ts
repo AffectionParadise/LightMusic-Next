@@ -10,7 +10,9 @@ function setup() {
   const player = windowAudio(start)
   const tick = vi.fn()
   const first = player.attach(tick)
+  first.apply(empty())
   const graph = start.mock.results[0].value
+  graph.apply.mockClear()
   return { start, player, graph, first, tick }
 }
 
@@ -77,6 +79,22 @@ it('热更新后组件重挂保留旧图，真正卸载后首次挂载使用最�
   second.dispose()
   await Promise.resolve()
   expect(graph.dispose).toHaveBeenCalledOnce()
-  player.attach(tick)
+  player.attach(tick).apply(empty())
   expect(latest).toHaveBeenCalledOnce()
+})
+
+it('收到有效播放快照才创建音频图，卸载和过期快照不占用设备', async () => {
+  const start = vi.fn(() => ({ apply: vi.fn(), dispose: vi.fn(), canReplace: vi.fn(() => false) }))
+  const player = windowAudio(start)
+  const first = player.attach(vi.fn())
+  first.dispose()
+  await Promise.resolve()
+  first.apply(empty())
+  expect(start).not.toHaveBeenCalled()
+  const next = player.attach(vi.fn())
+  const state = empty()
+  state.prefs.output = 'exclusive'
+  next.apply(state)
+  expect(start).toHaveBeenCalledExactlyOnceWith(expect.any(Function), state)
+  expect(start.mock.results[0].value.apply).toHaveBeenCalledExactlyOnceWith(state)
 })
