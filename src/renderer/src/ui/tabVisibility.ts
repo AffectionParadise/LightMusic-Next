@@ -6,12 +6,13 @@ export function tabScrollLeft(
   before: TabBounds | undefined,
   scroll: number,
   width: number,
-  padding: number
+  padding: number,
+  previousScroll = scroll
 ) {
   if (before) {
     if (box.left === before.left && box.width === before.width) return scroll
     // 分数缩放下实际滚动位置会对齐到设备像素。
-    if (before.left < scroll - 1 || before.left + before.width > scroll + width + 1) return scroll
+    if (before.left < previousScroll - 1 || before.left + before.width > previousScroll + width + 1) return scroll
   }
   const start = box.left - padding
   const end = box.left + box.width + padding

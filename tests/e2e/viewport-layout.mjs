@@ -114,6 +114,8 @@ async function run(dpi, sizes, dock = false) {
     const errors = []
     w.on('pageerror', (e) => errors.push(e.message))
     w.on('crash', () => console.error('Renderer crashed during viewport audit'))
+    // 桌面冷启动时窗口已创建，主文档可能仍未挂载。先等应用外壳，再按原时限验证导航与尺寸。
+    await w.waitForSelector('main')
     w.setDefaultTimeout(5000)
     await app.evaluate(({ ipcMain }) => {
       globalThis.fetch = async (url) => String(url).includes('/releases?')

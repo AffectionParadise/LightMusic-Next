@@ -235,10 +235,12 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     motion = el.animate(
       [
         {
+          // 尺寸补偿以中心计算。仅在此段过渡中统一原点，保留队列和工具面板的角落进退场。
+          transformOrigin: 'center',
           scale: start.sx + ' ' + start.sy,
           translate: start.dx + 'px ' + start.dy + 'px'
         },
-        { scale: '1 1', translate: '0 0' }
+        { transformOrigin: 'center', scale: '1 1', translate: '0 0' }
       ],
       { duration: 190, easing: 'cubic-bezier(.2,.75,.22,1)' }
     )
