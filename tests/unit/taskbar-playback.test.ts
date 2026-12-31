@@ -177,6 +177,51 @@ it('rejects the old next button during a failed empty queue update and after rec
   }
 })
 
+it('原生注册返回成功前发生挂起，恢复时重新注册并拒绝原按钮', () => {
+  const { win, register, sync, dispatch } = player()
+  try {
+    register.mockImplementationOnce(() => {
+      powerMonitor.emit('suspend')
+      return true
+    })
+    sync()
+    powerMonitor.emit('resume')
+    sync()
+    expect(register).toHaveBeenCalledTimes(2)
+    register.mock.calls[0][0][2].click()
+    register.mock.calls[1][0][1].click()
+    expect(dispatch.mock.calls).toEqual([['toggle']])
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('外壳拒绝的按钮在重试前后都不能控制播放', () => {
+  const { win, register, sync, dispatch } = player()
+  try {
+    register.mockReturnValueOnce(false)
+    sync()
+    const rejected = register.mock.calls[0][0][2]
+    rejected.click()
+    vi.advanceTimersByTime(100)
+    rejected.click()
+    register.mock.calls[1][0][1].click()
+    expect(dispatch.mock.calls).toEqual([['toggle']])
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('注册期间关闭窗口，外壳抛错也不能重新安排重试', () => {
+  const { win, register, sync } = player()
+  register.mockImplementationOnce(() => {
+    win.emit('closed')
+    throw new Error('shell restarting')
+  })
+  sync()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
 it('retries a rejected registration but cancels the stale pause glyph on a fast toggle', () => {
   const { win, state, register, sync } = player()
   register.mockReturnValueOnce(false)

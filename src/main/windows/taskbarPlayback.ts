@@ -116,7 +116,10 @@ export function taskbarPlayback(
     pending = signature
     // 更新被外壳拒绝时旧按钮可能仍可点击，申请新一组按钮时即作废旧回调。
     const owner = ++generation
-    function button(action: Action, glyph: Glyph, tooltip: string, enabled: boolean): ThumbarButton {
+    const current = () => owner === generation && pending === signature
+    // 同一组按钮的重试共用签名，只有注册成功的那一次可以派发命令。
+    let activeAttempt = -1
+    function button(attempt: number, action: Action, glyph: Glyph, tooltip: string, enabled: boolean): ThumbarButton {
       const name = glyph + '-' + theme
       let icon = icons.get(name)
       if (!icon) {
@@ -129,28 +132,34 @@ export function taskbarPlayback(
         // Windows 负责原有的圆角矩形和悬停反馈。启用是默认状态，空队列只改变可用性。
         flags: enabled ? [] : ['disabled'],
         click: () => {
-          if (enabled && owner === generation && available()) dispatch(action)
+          if (enabled && activeAttempt === attempt && owner === generation && available()) dispatch(action)
         }
       }
     }
     function register(attempt: number) {
-      if (owner !== generation || pending !== signature) return
+      if (!current()) return
       if (!available()) return invalidate()
+      let accepted = false
       try {
         const buttons = [
-          button('previous', 'previous', en ? 'Previous' : '上一首', queued),
+          button(attempt, 'previous', 'previous', en ? 'Previous' : '上一首', queued),
           playing
-            ? button('toggle', 'pause', en ? 'Pause' : '暂停', true)
-            : button('toggle', 'play', en ? 'Play' : '播放', playable),
-          button('next', 'next', en ? 'Next' : '下一首', queued)
+            ? button(attempt, 'toggle', 'pause', en ? 'Pause' : '暂停', true)
+            : button(attempt, 'toggle', 'play', en ? 'Play' : '播放', playable),
+          button(attempt, 'next', 'next', en ? 'Next' : '下一首', queued)
         ]
-        if (buttons.every((b) => !b.icon.isEmpty()) && win.setThumbarButtons(buttons)) {
-          applied = signature
-          pending = ''
-          return
-        }
+        accepted = buttons.every((b) => !b.icon.isEmpty()) && win.setThumbarButtons(buttons)
       } catch {
         // 解锁或切换窗口期间资源管理器可能不可用。
+      }
+      // 原生注册期间可能同步收到挂起或关窗通知，旧调用不能覆盖新状态或补回重试。
+      if (!current()) return
+      if (!available()) return invalidate()
+      if (accepted) {
+        activeAttempt = attempt
+        applied = signature
+        pending = ''
+        return
       }
       // 失败尝试不能视作已提交。有限次数的密集重试结束后，下次同步或系统事件仍可修复未变化的工具栏。
       if (attempt < 4) retry = setTimeout(() => register(attempt + 1), 100 * 3 ** attempt)
