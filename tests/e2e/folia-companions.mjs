@@ -440,7 +440,7 @@ try {
     const index = Number(env.FOLIA_COLD_INDEX)
     assert.ok(Number.isInteger(index) && index >= 0 && index < webglModes.length)
     targets = [webglModes[index]]
-    report.batch = group
+    report.batch = Number(batch)
   }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {

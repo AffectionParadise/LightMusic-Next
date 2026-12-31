@@ -81,7 +81,7 @@ for (let index = first; index < end; index++) {
   if (run.rows.length !== 1 || !run.backend.pixels || run.backend.renderer !== result.backend.renderer ||
       run.backend.arch !== result.backend.arch || JSON.stringify(run.formats) !== JSON.stringify(result.formats)) {
     process.exitCode = 1
-    result.error = '独立运行缺少可比较的绘制记录'
+    result.error = run.error || result.error || '独立运行缺少可比较的绘制记录'
   }
   result.rows.push(...run.rows)
 }
