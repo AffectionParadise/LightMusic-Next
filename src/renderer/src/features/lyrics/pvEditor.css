@@ -46,3 +46,7 @@
   .pv-top.fx-toolbar .pill { padding-inline: 9px; font-size: 12px; }
   .pv-top .pv-result { margin-right: 0; }
 }
+@media (max-width: 405px) {
+  .pv-top.fx-toolbar h2 { display: none; }
+  .pv-top .pv-result span { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+}

@@ -34,15 +34,38 @@ function setupFilter(engine, t) {
   const sets = pane.querySelector('.pick-sets')
   sets.before(row, heading)
   const count = byId('techTotal')
-  count.dataset.tip = t('已启用 / 筛选结果。各组批量操作只作用于筛选到的手法。', 'Enabled / matching. Group actions only affect matches.')
+  count.dataset.tip = t('已勾选 / 筛选结果。各组批量操作只作用于筛选到的手法。', 'Checked / matching. Group actions only affect matches.')
+  const summary = document.createElement('div')
+  summary.className = 'pv-random-count'
+  const candidates = document.createElement('span')
+  const manual = document.createElement('button')
+  manual.type = 'button'
+  manual.className = 'ghost small'
+  manual.ariaPressed = 'false'
+  manual.textContent = t('仅看手动项', 'Manual only')
+  manual.dataset.tip = t('只显示当前随机范围以外的手法。仍可手动选择。', 'Show techniques excluded from randomization. You can still select them manually.')
+  manual.onclick = () => {
+    engine.manualOnly = !engine.manualOnly
+    manual.ariaPressed = String(engine.manualOnly)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  summary.append(candidates, manual)
+  row.after(summary)
+  engine.techLabel = (card, item, off) => {
+    card.classList.toggle('set-off', off)
+    const label = engine.linePartName(item)
+    card.dataset.tip = label + (off ? t(' · 仅手动选择', ' · Manual only') : '')
+    card.ariaLabel = card.dataset.tip
+  }
   const empty = document.createElement('p')
   empty.className = 'pv-no-results'
   empty.setAttribute('role', 'status')
   empty.textContent = t('没有匹配的手法，试试其他关键词。', 'No matches. Try a different name.')
   empty.hidden = true
   byId('techLists').before(empty)
-  engine.techCount = (enabled, total) => {
+  engine.techCount = (enabled, total, random) => {
     count.textContent = enabled + '/' + total
+    candidates.textContent = t('已勾选 ' + enabled + ' · 随机候选 ' + random, 'Checked ' + enabled + ' · Random pool ' + random)
     empty.hidden = total !== 0
     pane.querySelector('.note').hidden = !total
   }

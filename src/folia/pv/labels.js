@@ -1,5 +1,6 @@
 // 只处理启动前的静态界面。禁止替换用户输入、歌词、工程内容或选择器依赖的枚举值。
 const english = {
+  '自定义': 'Custom', '无': 'None', '标题字体': 'Display font', '随机': 'Random',
   '随机生成一版': 'Generate', '菜单': 'Menu', '手机': 'Compact', '简易': 'Simple', '详细': 'Advanced',
   '打开': 'Open', '保存': 'Save', '导出到 AE': 'Export AE', '初始化': 'Reset', '使用说明': 'About',
   '歌名（显示在画面上）': 'Title', '艺人': 'Artist', '歌名': 'Title',
@@ -59,6 +60,20 @@ export function uiLabel(text) {
 
 export function lineCounts(lines, shots) {
   return `${lines} line${lines === 1 ? '' : 's'} / ${shots} shot${shots === 1 ? '' : 's'}`
+}
+
+export function englishBadges(item) {
+  if (!item) return ''
+  const labels = { horror: 'Horror', typo: 'Type', kinetic: 'Motion', extra2: 'Extra 2' }
+  return [item.extra && 'Extra', item.wa && 'JP', labels[item.set], item.x2 && item.set !== 'extra2' && 'Extra 2']
+    .filter(Boolean).map(label => '<span class="set-badge">' + label + '</span>').join('')
+}
+
+export function effectSummary(cuts) {
+  const effects = cuts.filter(c => c.treat && c.treat !== 'none').length
+  const backgrounds = new Set(cuts.map(c => c.bg).filter(b => b && b !== 'none')).size
+  const moves = cuts.filter(c => c.cam && c.cam !== 'push').length
+  return 'Type ' + effects + ' · Backgrounds ' + backgrounds + ' · Camera ' + moves
 }
 
 // 每次重新编排都会重建列表。在插入前设置操作名称，保留歌词和引擎给出的镜头编号。

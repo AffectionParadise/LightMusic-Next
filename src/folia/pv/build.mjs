@@ -106,8 +106,8 @@ export function editorPage(source) {
   const englishEnd = 'if (J.MOODS.horror) J.MOODS.horror.name = "Horror";'
   adapt(englishEnd, englishEnd + `
   const editorNames = new Map();
-  for (const group of ['layout', 'enter', 'exit']) {
-    for (const item of Object.values(J.registry(group))) if (item?.name) editorNames.set(item, item.name);
+  for (const table of [J.STYLES, J.MOODS, ...J.GROUP_KEYS.map(group => J.registry(group))]) {
+    for (const item of Object.values(table || {})) if (item?.name) editorNames.set(item, item.name);
   }
   J.linePartName = item => document.documentElement.lang === 'en'
     ? editorNames.get(item) || item?.name : item?.name;`)
@@ -149,23 +149,29 @@ export function editorPage(source) {
     'pair.append(tIn);\n      }\n      pair.append(sel); cutsEl.appendChild(pair);')
   html = html.replaceAll(`'<option value="">自动</option>'`, '`<option value="">${isEn() ? "Auto" : "自动"}</option>`')
   // 手法批量操作只影响筛选命中项。总数和每组计数也必须使用与按钮相同的候选集合。
+  adapt('let total = 0, onAll = 0;', 'let total = 0, onAll = 0, random = 0;')
+  adapt(/const shown = q \? items\.filter\(k => [^\n]+/,
+    "const eligible = k => J.randomOk(S.project, g, k);\n" +
+    "    const shown = items.filter(k => (!J.manualOnly || !eligible(k)) && (!q || (J.linePartName(tbl[k]) + ' ' + k).toLowerCase().includes(q)));")
+  adapt('if (q && !shown.length) return;', 'if (!shown.length) return;')
+  adapt('d.open = !!q || openGroups.has(g);', 'd.open = J.manualOnly || !!q || openGroups.has(g);')
   adapt('const onN = items.filter(k => en[k] !== false).length;', 'const onN = shown.filter(k => en[k] !== false).length;')
-  adapt('total += items.length; onAll += onN;', 'total += shown.length; onAll += onN;')
+  adapt('total += items.length; onAll += onN;', 'total += shown.length; onAll += onN; random += shown.filter(k => en[k] !== false && eligible(k)).length;')
   adapt('${onN}/${items.length}', '${onN}/${shown.length}')
   adapt("const box = $('techLists'); box.innerHTML = '';", "const box = $('techLists'); J.resetChecks(); box.innerHTML = '';")
   adapt('<input type="checkbox" ${en[k] !== false ? \'checked\' : \'\'}>', '<span class="pv-check-slot"></span>')
   adapt(/l\.querySelector\('input'\)\.addEventListener\('change', e => \{ en\[k\] = e\.target\.checked;[^\n]+/,
-    "J.techCheck(l, tbl[k].name, en[k] !== false, checked => {\n" +
+    "syncChecks.set(k, J.techCheck(l, J.linePartName(tbl[k]), en[k] !== false, checked => {\n" +
     "        if (!l.isConnected) return;\n" +
     "        const delta = Number(checked) - Number(en[k] !== false);\n" +
     "        en[k] = checked; S.project.mood = null; onAll += delta;\n" +
     "        d.querySelector('.tg-cnt').textContent = shown.filter(x => en[x] !== false).length + '/' + shown.length;\n" +
-    "        J.techCount(onAll, total); replanSoon(60);\n" +
-    "      });")
+    "        if (eligible(k)) random += delta; J.techCount(onAll, total, random); replanSoon(60);\n" +
+    "      }));")
   adapt('data-a="on">全部开启', 'data-a="on">${isEn() ? "All" : "全部开启"}')
   adapt('data-a="off">全部关闭', 'data-a="off">${isEn() ? "None" : "全部关闭"}')
   adapt('data-a="flip">反选', 'data-a="flip">${isEn() ? "Invert" : "反选"}')
-  adapt("$('techTotal').textContent = `${onAll}/${total}`;", "J.techCount(onAll, total);")
+  adapt("$('techTotal').textContent = `${onAll}/${total}`;", "J.techCount(onAll, total, random);")
   adapt(/document\.querySelectorAll\('\.rngInfo'\).*?\n/, "J.rangeInfo(r, S.plan.duration);\n")
   adapt(/\$\('audioName'\).textContent = `\$\{f\.name\}.*?\n/,
     "J.audioInfo(f.name, J.fmtTime(S.audio.duration), S.audio.bpm, restored);\n")
@@ -209,6 +215,66 @@ export function editorPage(source) {
     "} else if (r.audio === 'opus') txt.textContent += ' · 部分播放器不支持 Opus，可单独导出 WAV'; else if (S.project.includeAudio !== false && !S.audio && S.project.audioName)")
   adapt('await J.saveFile(baseName() + rangeSuffix() + (kind ===', "if (await J.saveFile(baseName() + rangeSuffix() + (kind ===")
   adapt("+ '_png.zip', blob);", "+ '_png.zip', blob) !== 'saved') txt.textContent = '未保存图像序列';")
+  // 列表由原版引擎同步重建。只在原操作仍属于当前列表时恢复焦点。
+  adapt("const ol = $('lineList'); ol.innerHTML", "const restoreLine = J.beforeLines(); const ol = $('lineList'); ol.innerHTML")
+  adapt('ol.appendChild(li); S.lineEls.push(li);', 'J.rowToggle(li, i); ol.appendChild(li); S.lineEls.push(li);')
+  adapt("  $('linesInfo').textContent =", "  restoreLine?.();\n  $('linesInfo').textContent =")
+  adapt("function startTap(from = 0) {\n  if (!S.plan.lines.length) return;",
+    "function startTap(from = 0) {\n  if (!S.plan.lines.length || !$('lyrics').value.trim()) return J.tapEmpty();")
+  adapt("if (S.mode !== 'easy') setMode('easy');", "J.beginGuide(); if (S.mode !== 'easy') setMode('easy');")
+  adapt("$('app').inert = false; $('btnTour').focus();", "$('app').inert = false; J.endGuide(setMode);")
+  adapt("  Object.assign(bub.style, { top: top + 'px', left: left + 'px' });",
+    "  Object.assign(bub.style, { top: top + 'px', left: left + 'px' }); J.alignGuide(spot, bub, tg);")
+  adapt("cutPickClose.addEventListener('click', () => { closeCutPick(); updateCutInfo(); });",
+    "cutPickClose.addEventListener('click', () => J.closeShot(closeCutPick, updateCutInfo));")
+  adapt('  fillCutPick();\n  lastCutIdx = -2; updateCutInfo();', '  fillCutPick();\n  lastCutIdx = -2; updateCutInfo(); J.focusCut();')
+  adapt("const onKey = forced || cur;", "const onKey = forced || cur; const restoreCard = grid.contains(document.activeElement);")
+  adapt('  queueThumbs(grid);', "  queueThumbs(grid); if (restoreCard && document.activeElement === document.body) J.focusCut();")
+  // 保留原有的组内默认项，批量操作不得重新勾选筛选结果外的手法。
+  adapt(/if \(g === 'layout' && !items\.some\(k => en\[k\] !== false\)\) en\.center = true;[\s\S]*?if \(g === 'cam'\) en\.push = true;/,
+    `if (g === 'layout' && shown.includes('center') && !items.some(k => en[k] !== false)) en.center = true;
+      const fallback = { enter: 'cut', exit: 'cut', hold: 'still', treat: 'none', bg: 'none', cam: 'push' }[g];
+      if (fallback && shown.includes(fallback)) en[fallback] = true;`)
+  adapt('const fillCards = () => shown.forEach(k => {', 'const syncChecks = new Map(); const fillCards = () => shown.forEach(k => {')
+  adapt('const a = b.dataset.a;', 'const a = b.dataset.a; const before = shown.map(k => en[k] !== false);')
+  adapt('openGroups.add(g); renderTech(); replan();', `openGroups.add(g);
+      shown.forEach((k, index) => {
+        const enabled = en[k] !== false;
+        if (enabled === before[index]) return;
+        const delta = enabled ? 1 : -1;
+        onAll += delta;
+        if (eligible(k)) random += delta;
+        syncChecks.get(k)?.(enabled);
+      });
+      d.querySelector('.tg-cnt').textContent = shown.filter(k => en[k] !== false).length + '/' + shown.length;
+      J.techCount(onAll, total, random);
+      replan();`)
+  adapt('S.project = np;', 'S.project = np; J.projectChanged();')
+  adapt('S.project = mergeProject(null); S.project.lyrics', 'S.project = mergeProject(null); J.projectChanged(); S.project.lyrics')
+  // 名称在引擎写入中文前已经单独保存。搜索、提示和摘要只取当前界面的展示名。
+  adapt("if (!k) return '无';", "if (!k) return J.uiLabel('无');")
+  adapt('return (tbl && tbl[k] && tbl[k].name) || k;', 'return J.linePartName(tbl?.[k]) || k;')
+  adapt('tbl[k] ? tbl[k].name : k', 'tbl[k] ? J.linePartName(tbl[k]) : k')
+  adapt('class="chip ${cls}"><b>${k}', 'class="chip ${cls}"><b>${J.uiLabel(k)}')
+  adapt('(meta ? meta[2] : g)', '(meta ? J.uiLabel(meta[2]) : g)')
+  adapt('<span>无</span></span>', "<span>' + J.uiLabel('无') + '</span></span>")
+  adapt('b.title = key;', 'b.dataset.tip = J.linePartName(def);')
+  adapt('<span>${escapeHtml(def.name)}</span>', '<span class="pv-card-label">${escapeHtml(J.linePartName(def))}</span>')
+  adapt('<span>${escapeHtml(tbl[k].name)}</span>', '<span class="pv-card-label">${escapeHtml(J.linePartName(tbl[k]))}</span>')
+  adapt(/l\.title = k \+ [^\n]+\n +if \(!J\.randomOk\(S\.project, g, k\)\) [^\n]+/,
+    'J.techLabel(l, tbl[k], !eligible(k));')
+  adapt('b.title = J.STYLES[k].desc;', 'b.dataset.tip = J.linePartName(J.STYLES[k]);')
+  adapt('${J.STYLES[k].name}</span>', '${escapeHtml(J.linePartName(J.STYLES[k]))}</span>')
+  adapt(/b\.title = st\.desc \+ [^\n]+/, 'J.techLabel(b, st, off);')
+  adapt("function setBadges(d) {", "function setBadges(d) {\n  if (isEn()) return J.englishBadges(d);")
+  adapt("J.MOODS[P.mood].name : '自定义'", "J.linePartName(J.MOODS[P.mood]) : J.uiLabel('自定义')")
+  adapt('class="now-row"><span class="k">${k}', 'class="now-row"><span class="k">${J.uiLabel(k)}')
+  adapt('escapeHtml(J.STYLES[P.style].name)', 'escapeHtml(J.linePartName(J.STYLES[P.style]))')
+  adapt('P.colors.accentOn ? \'<span class="tagl">随机</span>\'', 'P.colors.accentOn ? \'<span class="tagl">\' + J.uiLabel(\'随机\') + \'</span>\'')
+  adapt("row('编排', `", "row('编排', isEn() ? cuts.length + ' shots · ' + kinds + ' layouts' : `")
+  adapt("row('特效', `", "row('特效', isEn() ? J.effectSummary(cuts) : `")
+  adapt("msg = `风格：${J.STYLES[P.style].name}`;", "msg = J.uiLabel('风格') + ' · ' + J.linePartName(J.STYLES[P.style]);")
+  adapt("msg = `氛围：${J.MOODS[r.mood].name}`;", "msg = J.uiLabel('氛围') + ' · ' + J.linePartName(J.MOODS[r.mood]);")
   return timelineStyle(html)
 }
 

@@ -2,9 +2,10 @@ import { createRoot } from 'react-dom/client'
 import { Hints } from '../../renderer/src/ui/Tooltip'
 import { hintTitles } from '../../renderer/src/ui/hintTitles'
 import { trackFile, readProject, requests, saveFile, saveTarget } from './files'
-import { labelLine, lineCounts, localize, uiLabel } from './labels'
+import { labelLine, lineCounts, localize, uiLabel, englishBadges, effectSummary } from './labels'
 import { prepareWorkspace } from './workspace'
 import './workspace.css'
+import './interaction.css'
 
 const byId = id => document.getElementById(id)
 const engine = window.J
@@ -95,9 +96,15 @@ function start(config, port, storage) {
   const busy = () => saving || !!state.exporting
   const { wave, check, mirror } = addControls(prefs?.lock !== false)
   if (en) localize()
+  const save = byId('btnSave')
+  save.textContent = t('另存为', 'Save as')
+  save.dataset.tip = t('另存工程文件 · Ctrl+S。编辑会自动写入本机草稿。', 'Save a project file · Ctrl+S. Drafts are saved locally.')
+  save.removeAttribute('title')
   engine.uiLabel = uiLabel
   engine.labelLine = labelLine
   engine.lineCounts = lineCounts
+  engine.englishBadges = englishBadges
+  engine.effectSummary = effectSummary
   const workspace = prepareWorkspace(engine, t)
   // 旧版单曲编排只有视觉参数。第一次进入时采用未截断的歌词和时间戳。
   engine.opening = {
@@ -150,13 +157,39 @@ function start(config, port, storage) {
       saving = false
     }
   }
+  // 另存的工程只代表点击时的内容。草稿仍按曲目独立写入，不能把后来编辑的内容当作已导出。
+  let projectRevision = 0
+  let fileVersion
+  let draftVersion
+  const projectContent = () => JSON.stringify(state.project)
+  engine.projectChanged = () => {
+    projectRevision++
+    fileVersion = undefined
+    if (!busy()) status(t('编辑将自动保存', 'Autosave on'))
+  }
+  function draftStatus() {
+    if (!fileVersion || busy()) return
+    const current = projectContent()
+    if (current === fileVersion.content) status(t('已保存 ', 'Saved ') + fileVersion.name)
+    else if (draftVersion === current)
+      status(t('草稿已保存 · 工程文件有新改动', 'Draft saved · Project file has changes'))
+    else status(t('正在保存草稿…', 'Saving draft…'))
+  }
   engine.storeFile = async (name, data) => {
     if (saving) return 'declined'
     saving = true
+    const project = name.endsWith('.jizura.json') ? { revision: projectRevision, content: projectContent() } : null
+    // 另存后立即撤回也要形成两次草稿写入，否则防抖合并会让旧文件提示一直留在界面上。
+    if (project) void persist()
     status(t('正在保存文件…', 'Saving…'), true)
     try {
       const saved = await saveFile(request, name, data, state.exporting?.signal)
-      status(saved ? t('已保存 ', 'Saved ') + saved : t('已取消保存', 'Save cancelled'))
+      if (project && project.revision !== projectRevision) status(t('已切换工程', 'Project changed'))
+      else if (saved && project) {
+        fileVersion = { ...project, name: saved }
+        saving = false
+        draftStatus()
+      } else status(saved ? t('已保存 ', 'Saved ') + saved : t('已取消保存', 'Save cancelled'))
       return saved ? 'saved' : 'declined'
     } catch (e) {
       problem(e.message)
@@ -181,12 +214,18 @@ function start(config, port, storage) {
     if (!initialized) return queue
     const next = JSON.stringify({ project: { ...state.project, jizura: 1 }, lock: check.checked })
     if (snapshot === next) return queue
+    const revision = projectRevision
+    const content = projectContent()
     snapshot = next
     queue = queue.then(async () => {
       const ok = await store(JSON.parse(next))
-      if (!ok) {
+      if (revision !== projectRevision || snapshot !== next) return ok
+      if (ok) {
+        draftVersion = content
+        draftStatus()
+      } else {
         if (snapshot === next) snapshot = null
-        problem(t('本机存储不足，请用「保存」另存工程。', 'Storage full. Save a project file.'))
+        problem(t('本机存储不足，请用「另存为」保存工程。', 'Storage full. Use Save as to save a project file.'))
       }
       return ok
     })

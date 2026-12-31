@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { preparePanels } from './panels'
 import { prepareControls, WorkspaceInput } from './controls'
 import { guideStep } from './labels'
+import { setupInteraction } from './interaction'
 import { moveSegment } from '../../renderer/src/ui/Segments'
 import {
   ArrowUpFromLine, AudioLines, ChevronLeft, ChevronRight, CircleHelp, Clapperboard, FileMusic, FolderOpen, Info,
@@ -94,6 +95,11 @@ function setupTabs(t) {
   tabs.classList.add('segments')
   tabs.ariaLabel = t('画面与导出', 'Visuals and output')
   const buttons = all('.tabs button')
+  if (document.documentElement.lang === 'en') {
+    const tech = one('[data-tab=tech]')
+    tech.ariaLabel = 'Techniques'
+    tech.textContent = 'Tools'
+  }
   tabs.style.setProperty('--count', buttons.length)
   function select(index) {
     tabs.style.setProperty('--index', index)
@@ -119,6 +125,7 @@ function setupTabs(t) {
 function setupModes(t) {
   const app = byId('app')
   const menu = byId('btnMenu')
+  byId('btnOmakaseTop').ariaLabel = t('随机生成一版', 'Generate a variation')
   const tabs = one('.modes')
   byId('modeMobile').textContent = document.documentElement.lang === 'en' ? 'Compact' : '紧凑'
   tabs.classList.add('segments')
@@ -236,6 +243,7 @@ export function prepareWorkspace(engine, t) {
   prepareControls(engine, t)
   setupModes(t)
   setupTabs(t)
+  setupInteraction(engine, t)
   const arrange = document.createElement('div')
   arrange.className = 'pv-arrange'
   const transport = one('.transport')
@@ -322,9 +330,7 @@ export function prepareWorkspace(engine, t) {
       byId('btnMenu').click()
       byId('btnMenu').focus()
     } else if (!byId('cutPick').hidden) {
-      const group = one('#cutInfo button[aria-pressed=true]')?.dataset.g
       byId('cutPickClose').click()
-      all('#cutInfo button[data-g]').find(item => item.dataset.g === group)?.focus()
     } else return false
     return true
   }

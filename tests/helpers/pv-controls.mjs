@@ -219,6 +219,14 @@ export async function checkEffectControls({ frame, w, shot }) {
 }
 
 export async function checkTechniqueSelection(frame) {
+  // 英文名额外命中一个代号不含 center 的手法，逐卡核对名称和代号，防止多计隐藏项。
+  const english = await frame.evaluate(() => document.documentElement.lang === 'en')
+  const total = english ? 4 : 3
+  const matched = await frame.locator('#techLists .tcard').evaluateAll(cards =>
+    cards.map(card => [card.querySelector('canvas').dataset.k, card.querySelector('.pv-card-label').textContent]))
+  assert.equal(matched.length, total)
+  assert.equal(matched.filter(([key]) => /center/i.test(key)).length, 3)
+  assert.ok(matched.every(([key, name]) => /center/i.test(key + ' ' + name)))
   const group = frame.locator('#techLists .tgroup').first()
   const card = group.locator('.tcard').first()
   const field = card.locator('.list-check > input[data-multi]')
@@ -226,10 +234,10 @@ export async function checkTechniqueSelection(frame) {
   await card.locator('canvas').click()
   assert.ok(!await field.isChecked())
   assert.equal(await group.locator('.tg-cnt').textContent(), '1/2')
-  assert.equal(await frame.locator('#techTotal').textContent(), '2/3')
+  assert.equal(await frame.locator('#techTotal').textContent(), (total - 1) + '/' + total)
   await field.press('Space')
   assert.ok(await field.isChecked())
   assert.equal(await group.locator('.tg-cnt').textContent(), '2/2')
-  assert.equal(await frame.locator('#techTotal').textContent(), '3/3')
+  assert.equal(await frame.locator('#techTotal').textContent(), total + '/' + total)
   await inspectFields(frame, '详细手法')
 }

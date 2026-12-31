@@ -1,4 +1,4 @@
-import { cloneElement, useState } from 'react'
+import { cloneElement } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { LockKeyhole, LockKeyholeOpen } from 'lucide-react'
@@ -57,15 +57,6 @@ function effectSliders(engine, t) {
   }
 }
 
-function TechniqueCheck({ card, title, initial, change }) {
-  const [checked, show] = useState(initial)
-  return <ListCheckbox checked={checked} title={title} toggle={next => {
-    if (!card.isConnected) return
-    change(next)
-    show(next)
-  }} />
-}
-
 function techniqueChecks(engine) {
   // 手法卡片随分组展开按需创建。一个根节点合并本轮新增的所有复选框，保留原画布和点击标签。
   const host = document.createElement('div')
@@ -88,9 +79,20 @@ function techniqueChecks(engine) {
   }
   engine.techCheck = (card, title, checked, change) => {
     const slot = card.querySelector('.pv-check-slot')
-    slots.push(createPortal(<TechniqueCheck card={card} title={title} initial={checked} change={change} />,
-      slot, String(++id)))
-    render()
+    const index = slots.length
+    const key = String(++id)
+    function toggle(next) {
+      if (!card.isConnected) return
+      change(next)
+      sync(next)
+    }
+    // 批量操作只更新勾选值，原画布、焦点和深滚动位置均由现存节点保持。
+    function sync(value) {
+      slots[index] = createPortal(<ListCheckbox checked={value} title={title} toggle={toggle} />, slot, key)
+      render()
+    }
+    sync(checked)
+    return sync
   }
 }
 
