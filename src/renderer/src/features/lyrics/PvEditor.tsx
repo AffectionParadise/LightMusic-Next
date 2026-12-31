@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { active, type State } from '../../../../shared/model'
 import { isPvRequest, type PvResponse } from '../../../../shared/pvEditor'
 import { Icon } from '../../ui/Controls'
@@ -158,8 +159,10 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
   {picker && <ColorPicker title={picker.title} value={picker.value} en={en}
     change={value => { chosen.current = value }}
     close={() => {
+      // 先关闭原生模态框再通知内嵌页，避免色块回焦时页面仍不可交互。
+      flushSync(() => pick(undefined))
+      dialog.current?.querySelector('iframe')?.focus({ preventScroll: true })
       wire.current?.postMessage({ id: picker.id, result: chosen.current })
-      pick(undefined)
     }} />}
   </>
 }

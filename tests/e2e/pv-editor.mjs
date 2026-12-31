@@ -151,6 +151,8 @@ try {
   await picker.locator('input[aria-label=HEX]').fill('#123abc')
   await w.keyboard.press('Escape')
   await picker.waitFor({ state: 'detached' })
+  await w.waitForFunction(() => document.activeElement === document.querySelector('.pv-editor iframe'))
+  await frame.waitForFunction(() => document.activeElement === document.querySelector('#colorRowAccent .pv-swatch'))
   assert.equal(await color.getAttribute('aria-label'), value)
   await color.click()
   await picker.locator('input[aria-label=HEX]').fill('#123abc')
