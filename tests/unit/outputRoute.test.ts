@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Bridge } from '../../src/shared/model'
+import { compileWorklet } from '../helpers/audio-worklet'
 import { outputRoute } from '../../src/renderer/src/audio/outputRoute'
 
 const devices = vi.hoisted(() => ({
@@ -131,6 +132,8 @@ it('原生转浏览器立即关闭采集端口，再次切回时拒绝同一曲�
   const old = nodes[0]
   const late = old.port.onmessage!
   output.select('', true)
+  expect(old.port.postMessage).toHaveBeenLastCalledWith(null)
+  expect(old.port.close).toHaveBeenCalledAfter(old.port.postMessage)
   expect(old.port.close).toHaveBeenCalledOnce()
   expect(old.disconnect).toHaveBeenCalledOnce()
   output.select('native', true)
@@ -156,4 +159,33 @@ it('恢复输出期间主动换设备，原设备失败不再触发重试告警'
   await expect(recovery).resolves.toBeUndefined()
   expect(devices.failed).not.toHaveBeenCalled()
   output.dispose()
+})
+
+it('采集暂停可重新启动，退出丢弃半块并停止无输入时的音频处理', async () => {
+  const load = await compileWorklet('signal')
+  type Tap = {
+    port: { onmessage: ((event: { data: number | null }) => void) | null; postMessage: ReturnType<typeof vi.fn> }
+    process: (inputs: Float32Array[][]) => boolean
+  }
+  let tap!: Tap
+  load<new () => Tap>(48000, (key, Processor) => {
+    if (key === 'light-tap') tap = new Processor()
+  })
+  const send = (data: number | null) => tap.port.onmessage!({ data })
+  const post = tap.port.postMessage = vi.fn()
+  const frames = [[new Float32Array(256), new Float32Array(256)]]
+  send(1)
+  expect(tap.process(frames)).toBe(true)
+  send(-1)
+  expect(tap.process([[]])).toBe(true)
+  send(2)
+  tap.process(frames)
+  expect(post).not.toHaveBeenCalled()
+  tap.process(frames)
+  expect(post).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ token: 2 }), expect.any(Array))
+  tap.process(frames)
+  send(null)
+  expect(tap.port.onmessage).toBeNull()
+  expect(tap.process([])).toBe(false)
+  expect(post).toHaveBeenCalledOnce()
 })

@@ -20,6 +20,8 @@ export function outputRoute(
     if (!current) return
     tap = undefined
     current.port.onmessage = null
+    // 关闭接收端不会让持续返回 true 的处理器退出。用独立消息结束它，暂停令牌仍可恢复。
+    current.port.postMessage(null)
     current.port.close()
     current.disconnect()
     fade.disconnect(current)

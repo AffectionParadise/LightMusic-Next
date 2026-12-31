@@ -110,12 +110,12 @@ export const playbackSettingsHelp = {
     'Shared mode lets other apps play audio. WASAPI exclusive reserves the device. Switch to Shared if audio stops or another app needs the device.'
   ],
   resampleQuality: [
-    'WASAPI 输出需要转换采样率时使用。数值越高，转换质量越高，处理器负载也越大。切换到系统共享后保留设置。',
-    'Applies when WASAPI needs to resample. Higher values improve quality and use more CPU. System shared output keeps this setting for later.'
+    '音源和输出采样率不同时才需要转换。提高转换质量会增加处理器负载。',
+    'Resampling is needed when source and output rates differ. Higher quality uses more CPU.'
   ],
   lowLatency: [
-    '请求 WASAPI 缩短音频缓冲以加快响应。实际延迟取决于设备，出现断音时可关闭此项。',
-    'Ask WASAPI for a shorter buffer. Actual latency depends on the device. Turn this off if you hear dropouts.'
+    '缩短音频缓冲以加快操作响应。如果播放出现断音，尝试关闭此项。',
+    'Reduce buffering for faster response. Turn this off if you hear dropouts.'
   ],
   depth: [
     '设备不支持所选位深时会尝试兼容格式。播放时可在音频输出栏查看实际格式，24 位音频也可能使用 32 位容器。',

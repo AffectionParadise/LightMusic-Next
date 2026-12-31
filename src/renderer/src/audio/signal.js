@@ -193,11 +193,16 @@ class Tap extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       this.token = e.data
       this.i = 0
+      if (this.token === null) {
+        this.samples = null
+        this.port.onmessage = null
+      }
     }
   }
   process(inputs) {
-    const [left, right] = inputs[0]
+    if (this.token === null) return false
     if (this.token < 0) return true
+    const [left, right] = inputs[0]
     for (let i = 0; i < (left?.length || 128); i++) {
       this.samples[this.i++] = left?.[i] || 0
       this.samples[this.i++] = right?.[i] || 0
