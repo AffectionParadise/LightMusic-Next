@@ -108,9 +108,68 @@ node tests/e2e/lyric-companions.mjs
 
 ## 多轨边界与花火首帧复测
 
-[本轮测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/6faa4c11e5e4579bebd31064909019e15aab4c28)已纳入上轮结束后新增的五处解析文件改动。普通页和桌面歌词使用[窗口测试](../../tests/e2e/lyric-companions.mjs)，动效使用[完整播放器测试](../../tests/e2e/folia-companions.mjs)。每次启动使用临时曲库与自建的静音 WAV，文件选择器只提供本地路径。播放器负责导入、配套文件发现、解码、播放和切换。
+[本轮首次测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/6faa4c11e5e4579bebd31064909019e15aab4c28)已纳入上轮结束后新增的五处解析文件改动。普通页和桌面歌词使用[窗口测试](../../tests/e2e/lyric-companions.mjs)，动效使用[完整播放器测试](../../tests/e2e/folia-companions.mjs)。每次启动使用临时曲库与自建的静音 WAV，文件选择器只提供本地路径。播放器负责导入、配套文件发现、解码、播放和切换。
 
 每套完整矩阵保留原来的 24 组有时间轴的样本，新增 4 组。每组在 57 个动效中检查 2.5 秒和 4.5 秒两个位置，合计 1,596 个组合、3,192 次定位。另有 399 次基准采样，包含暂停、回跳、恢复和长句换行后的定位。每个动效还单独检查长句的换行、边界和三轨是否互相遮挡。
+
+### Intel Mac 的 17 组原动效
+
+[首次后端探测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52964297249)中，Intel macOS 15 和 26 都能枚举 Apple 虚拟 Metal 设备，两台都无法创建 WebGL2 上下文。[独立启动的最小 Electron 窗口](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52966149537)也能复现。默认 Metal 路径无法初始化 EGL，显式 OpenGL 后端不在可用列表中，SwiftShader 报 Vulkan 初始化错误 `-3`。
+
+临时 Electron 目录有 `libvk_swiftshader.dylib` 和驱动清单，缺少 `libvulkan.dylib`。参照[同类 Chromium 加载器问题](https://github.com/chromiumembedded/cef/issues/4230)和 [Chromium 的 SwiftShader 说明](https://chromium.googlesource.com/chromium/src/%2B/main/docs/gpu/swiftshader.md)，[工作流](../../.github/workflows/folia-companions.yml)优先从执行机已安装的 Chrome 中取加载器，校验 x86_64 架构后补入临时 Electron 目录，缺失时尝试 Homebrew 的 `vulkan-loader`。[探针](../../tests/helpers/folia-webgl-probe.mjs)核对处理器厂商、x64 架构与 Rosetta 状态，先试系统后端，再选择通过 WebGL2 像素读回的后端。仅在隔离测试中对自建输入使用软件渲染开关，未改动正式安装包或用户启动参数。
+
+[首次可绘制的 Intel 复测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52967870040/job/163996325353)中 17 组都有 WebGL2 绘制，完整矩阵只通过 1,537/1,596 个文件组合。Electron 使用 SwiftShader，合成状态却是 `disabled_software`。町景、`nebbia`、`wenflash` 曾在定位后仍显示旧进度或原词，`lizi-542`、`552`、`604`、`621` 切文件时会重建子画面，检查时没有可见内容。
+
+- [歌词快照](../../src/folia/liziSession.ts)只在已核对初始化流程的动态场景复用。同一时刻更换歌词时，沿用当前画布，提交新歌词和字形。`lizi-001`、`002`、`010`、`031`、`067`、`083`、`099` 在 `init` 里将时钟重置为零，[桥接器](../../third-party/folia/lizi-adapter.mjs)在初始化后立即补回当前位置和暂停状态。按现有进度生成字形的场景先校准时钟再初始化。静态模式保留原挂载流程。
+- 软件后端在[高密度屏](../../src/folia/sampling.js)按逻辑像素绘制场景，切出后恢复原设备倍率。町景、`nebbia`、`wenflash` 与花火的播放帧率上限为 15 帧/秒，用户指定的更低上限仍然生效。宿主音频时钟、字幕排版、硬件画质和导出保持不变。
+- [第二轮四批 Intel 对照](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52973691329)中，强制 SwiftShader 接管合成后，渲染器显示 `enabled`，但多个窗口在等待定位或挂载时超时。57 组只有 27 组完整通过，17 组中仅 14 组检测到 WebGL2 实绘。后续优先硬件，其次沿用像素读回成功的系统路径，不再优先强制合成。测试限制和耗时针对临时运行环境，不能据此推断 Intel 实体显卡的帧率。
+
+[实绘检查](../../tests/helpers/folia-gpu.mjs)按画布记录 WebGL2 绘制，检查舞台、子帧和 Shadow DOM 中仍可见的画布。只看模式编号、文字层或页面探针不足以判为通过。切换时忽略已卸载子帧和失去上下文的画布。
+
+在支持硬件 WebGL2 的原生 Intel Mac 上，可以在构建后执行 `node tests/e2e/folia-companions.mjs --intel-mac` 单独严格检查这 17 组。该命令要求硬件合成与原生架构。常规全量入口仍跑 57 组，Intel CI 按固定清单顺序分 14、14、14、15 四批，工作流设置 `FOLIA_REQUIRE_WEBGL2=1`，禁止以降级画面计入原动效。
+
+### macOS 的六行和声与首次定位
+
+[第二轮 Apple Silicon 测试](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52973691329/job/164015590146)中，主唱独唱时三轨正常。4.5 秒同时显示主唱和和声时，`FIA-alternates` 在 57 组动效中都出现了假名与其他副轨文字范围相交，其余 27 份定时文件全部通过。所有动效共用[字幕层](../../src/folia/companionCaptions.css)。调整和声行高，在两个声部之间单独留出间隙，保留整组字幕的等比缩放。测试继续测量实际文本范围，重叠阈值和定位容差均未放宽。
+
+[第二轮 Wayland 复测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52973691329/job/164015590078)中，首个样式 `tune` 首次定位到 2.5 秒时，一次轮询未取得字幕节点，随后同一位置通过。测试在音频开始后暂停，第一句从 1 秒开始。音频时钟先到达目标位置，沙箱通过消息接收时间并挂载字幕。该次记录没有子帧提交时刻，无法判断空白是否实际呈现在屏幕上。下一轮相同 57 组的检查没有再记到缺失节点。统计只表示检查点的结果，不代表逐帧无闪烁。
+
+### 复查暂停定位
+
+[第三轮 Apple Silicon 复测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52976135381/job/164023739269)中，56 组走完文件切换，未再报告和声重叠。另有一组 `sweet-lyrics` 在基准定位时仍显示上一位置，未进入定时文件检查。[Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52976135381/job/164023739294)的花火在长句回跳时仍显示长句，町景的音频已经定位到 4.5 秒，但读到的主词进度还是 2.5 秒时的 37.5%。
+
+町景的自适应画质依赖连续播放帧，暂停定位不会触发这一逻辑。软件后端播放时沿用舞台的低分辨率，关掉阴影、倒影和辉光的额外绘制，保留场景和文字。该设置仅作用于本次舞台，不写入个人调校。硬件渲染、预览与导出不套用此项。
+
+原测试在读到上一帧后，每次都先往返主进程，再查找已取得的窗口和舞台。修订后在同一子帧内复核暂停定位，保留前后的会话、播放状态和音频时钟检查。首次定位仍允许 6.5 秒，后续定位保持 2 秒的轮询期限。单次跨进程调用可能晚于期限才返回，因此最长探测时间可以超过 2 秒。恢复播放仍对每次采样单独检查时钟偏差。上述对照同时涉及渲染、采样和执行机变化，无法把每次超时归于同一原因。
+
+[Intel 第四批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52976135381/job/164023738863)在 `wave-light`、`zichao`、`wenflash`、`sweet-lyrics` 和花笺中还记录了定位后显示旧词、旧进度或场景暂时不可见。第二、三批共 28 组完整通过。第三轮 Intel 合计 1,495/1,596 个文件组合通过，16/17 组检测到 WebGL2 实绘。
+
+第四轮 Windows 首次运行时，`lizi-563` 旧子帧在取得元素前已卸载。浏览器先返回 `Frame has been detached`，Playwright 的本地帧树随后才更新。当时只有 56 组走完测试。[检测器](../../tests/helpers/folia-gpu.mjs)遇到这一明确错误后跳过离场子帧，在原有 3.5 秒内重新查找可见的当前画布。其余异常保留，[单测](../../tests/unit/folia-paused-frames.test.ts)覆盖了这两类情况。
+
+[Wayland 的纸面场景](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52978370613/job/164031148249)在切入 `alignedWords` 时没有可见内容，该轮通过 1,595/1,596 个组合。后续把已核对初始化与字形刷新的 `lizi-561` 和 `628` 加入原位换词。另两组 `lizi-559` 和 `563` 在歌曲标识变化时清零，先初始化，再发送时间。Windows 硬件与 SwiftShader 在测试子帧修正后均完整通过。
+
+[第四轮 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52978370613/job/164031148221)记录到町景换歌词后仍显示旧词。`metaphor` 恢复播放时，舞台显示 8.467 秒，两次音频采样分别为 8.187 和 8.239 秒。在主线程繁忙期间，[舞台时钟](../../src/folia/stageClock.ts)原先允许按最近一次可信速度预测 350 毫秒。软件绘制现在只允许向前补足两次音频采样，按媒体时间计最多 80 毫秒。暂停和跳转不外推。该限制不会补偿已经发生的长帧，也不能保证所有设备的实测误差都小于 80 毫秒。
+
+第四轮 Intel 后两批还出现了窗口超时或读取旧字幕，合计四批有 15 组未完整通过。第四批的附件上传因域名解析失败退出，相关统计取自工作流已上报的检查记录。
+
+### 第五轮复查与 Intel 执行机对照
+
+各桌面使用同一次提交和同一组自建文件。在[本轮 Intel macOS 26 验证](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435)中，第二批安装依赖时退出，缺少的 14 组没有按通过计算。第一批和第三批分别检出 5 组和 9 组目标画布，第四批在核验目标画布前就出现了时钟偏差。第一批的町景和 `metaphor` 各有一个文件定位未通过。第三批虽通过全部 392 个文件组合，但 `lizi-559` 曾超时重建，仍判该动效失败。第四批的 `zichao` 恢复播放晚于音频读数，`wenflash` 和花笺还有换词延迟。后续[对照分支](https://github.com/AffectionParadise/LightMusic-Next/commit/61e580e7dc0a99dd75d1e071f9c47a44cf6b9548)仅改变独立分支的执行机和依赖安装重试，未改播放器、样本或断言。
+
+Windows 软件后端首次运行至第 27 组时自动化连接关闭，临时目录仍被占用。原播放器进程尚在，未查到对应的应用崩溃记录。该次不完整的运行未纳入汇总。
+
+### Windows 舞台时钟与并行窗口复核
+
+2026 年 12 月 31 日在 Windows x64 的 Electron 45.7.0 中使用独立资料和本地静音时钟。每种舞台切换 28 份副轨文件，同时检查暂停、播放、长句、回跳和原位换词。下表只统计原舞台完整通过的项目。
+
+| 绘制路径 | 舞台 | 文件组合 |
+| --- | ---: | ---: |
+| NVIDIA GeForce RTX 5080 Laptop GPU，Direct3D 11 | 57 / 57 | 1596 / 1596 |
+| SwiftShader，选测 17 个粒子场景、花火、町景、`nebbia` 与 `wenflash` | 21 / 21 | 588 / 588 |
+
+[副轨采样](../../tests/helpers/folia-companion-sample.mjs)在读取字幕和时钟前后核对就绪的舞台文档。切换期间若旧文档脱离，丢弃该读数，再从新文档配对音频。首组与后续采样仍分别限时 6.5 秒和 2 秒。另用[跳转回归](../../tests/e2e/folia-seek.mjs)核验音频输出停滞、短跳、回拖、恢复和暂停。
+
+并行运行[歌词回归](../../tests/e2e/appearance.mjs)时曾出现控制端页面和上下文同时关闭，主进程与原窗口仍存活。通过[主进程复核](../../tests/helpers/electron-session.mjs)区分断连和真实关窗。仅单独运行 `--lyrics` 且能核实原窗口、文档、渲染进程均正常时，才允许在原进程及管道关闭后换新资料完整重跑一次。人为断开本机渲染控制连接后成功重跑，无干预并行测试也完整通过。未确认最初断连的底层原因。该机制不重试断言失败、超时、崩溃或实际关窗。
 
 ### Linux X11 花火首次绘制
 
@@ -146,7 +205,7 @@ node tests/e2e/lyric-companions.mjs
 
 [字幕引擎单测](../../tests/unit/caption-corpus.test.ts)预先将 `PhoenixSubtitle.pjs` 按 25 帧每秒的帧号读取，所以首轮是 296 份，后续另有 53 份需要参数。两种计数来自同一批文件，不能相加。没有生成样本的 31 项不计入通过数。无时间信息的内容仍需制作时的帧率或时长，测试中的 2.5 秒只适用于这批样本。
 
-[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/6faa4c11e5e4579bebd31064909019e15aab4c28)在 Windows 使用项目本地 .NET 10 SDK、NuGet 缓存和锁文件中的 Pixi.js 8.21.0。首次准备字幕引擎时未找到正确的 SDK，随后发现隔离副本缺少一份按相对路径读取的 Pixi.js 源文件。补齐测试环境后全量重跑，465 个测试文件共 6,191 项通过。主工作区另有并行改动，未并入本次跨平台测试分支。
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/6faa4c11e5e4579bebd31064909019e15aab4c28)在 Windows 使用项目本地 .NET 10 SDK、NuGet 缓存和锁文件中的 Pixi.js 8.21.0。首次准备字幕引擎时未找到正确的 SDK，随后发现隔离副本缺少一份按相对路径读取的 Pixi.js 源文件。补齐测试环境后全量重跑，465 个测试文件共 6,191 项通过。第二轮加入场景复用和高密度屏检查后通过 6,196 项，第三轮补全七个清零场景测试的输入字段后，466 个测试文件共 6,203 项通过。最终完整播放器版本的单测首次启动时，GStreamer 插件扫描超过原设置的 10 秒。未修改时限，在同一隔离副本重跑，466 个文件共 6,210 项全部通过。当前工作区另跑了 109 项相关测试，确认与本机其他修改共同运行时这些单测仍通过。主工作区另有并行改动，未并入本次跨平台测试分支。
 
 ## 新增格式与 57 组动效交叉复测
 
