@@ -15,7 +15,7 @@ import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkPreview } from '../helpers/pv-preview.mjs'
-import { recoverPvWindow, watchPvWindow } from '../helpers/pv-window.mjs'
+import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
@@ -23,7 +23,7 @@ import { checkClose } from '../helpers/pv-close.mjs'
 import { checkLanguage } from '../helpers/pv-language.mjs'
 import { checkPublish } from '../helpers/pv-publish.mjs'
 import { checkProjectState } from '../helpers/pv-project-state.mjs'
-import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
+import { checkAppearance, checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
 
 // Windows 上 Chromium 子进程可能稍晚才释放缓存，仅对这次创建的测试目录重试清理。
@@ -81,7 +81,6 @@ w.once('close', () => {
 })
 w.setDefaultTimeout(10000)
 const errors = []
-let windowProbe
 w.on('pageerror', e => { console.log('页面错误', e.message.slice(0, 240)); errors.push(e.message) })
 w.on('console', msg => { if (['warning', 'error'].includes(msg.type())) console.log(msg.text().slice(0, 194)) })
 const controls = w.frameLocator('.fx-parameters iframe[data-ready]')
@@ -183,7 +182,7 @@ async function testEditor() {
   if (process.argv.includes('--drop'))
     return checkDrop({ w, pick, waitFile, decision, open: () => open('PV 0', false), answer, field, shot, audio: data[ids[1]].path })
   const frame = await open()
-  windowProbe = await watchPvWindow(app, w)
+  await appSession.rememberDocument('.pv-editor iframe, .fx-screen iframe')
   wire.mark('editor')
   const el = id => frame.locator('#' + id)
   const info = await frame.evaluate(() => {
@@ -201,6 +200,8 @@ async function testEditor() {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (process.argv.includes('--appearance'))
+    return checkAppearance({ frame, w, day, shot })
   if (process.argv.includes('--language'))
     return checkLanguage({ frame, w, app, en, day, shot, settle: settleSurface })
   if (process.argv.includes('--close'))
@@ -550,7 +551,7 @@ try {
       await shot('failure')
     }
   } catch (diagnostic) { console.log('收集界面状态失败', diagnostic.message) }
-  if (!await recoverPvWindow({ error, session: appSession, probe: windowProbe, errors, shots, wire })) throw error
+  if (!await recoverPvWindow({ error, session: appSession, errors, shots, wire })) throw error
 } finally {
   finishing = true
   wire.mark('cleanup')

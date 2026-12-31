@@ -1,5 +1,7 @@
+import { setImmediate as nextTurn } from 'node:timers/promises'
+
 // 测试驱动与 Electron 主进程、渲染器各有一条连接。Windows 上 process() 可能是启动壳。
-// 只在渲染连接确实中断且同一原生窗口仍健康时允许隔离的歌词套件重新开始一次。
+// 只在渲染连接确实中断且同一原生窗口仍健康时允许指定的只读场景重新开始一次。
 export function lostWindowConnection(error, state) {
   return error instanceof Error &&
     /^(?:page|frame|locator|elementHandle|browserContext|cdpSession)\.\w+: Target page, context or browser has been closed(?:\r?\n|$)/.test(error.message) &&
@@ -7,10 +9,16 @@ export function lostWindowConnection(error, state) {
     state.sameDocument && state.alive
 }
 
+export function originalDocument(initial, current) {
+  return !!initial && !!current && initial.renderer > 0 && initial.origin > 0 &&
+    initial.id === current.id && initial.web === current.web && initial.renderer === current.renderer &&
+    initial.origin === current.origin && current.ready === 'complete' && current.matches === true
+}
+
 export function ownApplication(app) {
   const child = app.process()
   const state = { contextClosed: false, pageClosed: false, crashed: false, exited: false }
-  let monitor, finished
+  let monitor, finished, initial, surface
   const exited = new Promise(resolve => {
     const done = (code, signal) => {
       if (state.contextClosed && state.alive) console.log('已退出原测试进程', state.pid)
@@ -43,11 +51,23 @@ export function ownApplication(app) {
         web.on('did-start-navigation', e => {
           if (e.isMainFrame && !e.isSameDocument) status.navigated = true
         })
-        return () => ({
-          id: w.id, pid: process.pid, web: web.id,
-          sameDocument: !status.navigated && !w.isDestroyed() && w.webContents === web,
-          alive: !status.closing && !status.crashed && !web.isDestroyed() && !web.isCrashed() && web.getOSProcessId() > 0
-        })
+        const healthy = () => !status.closing && !status.crashed && !w.isDestroyed() &&
+          !web.isDestroyed() && w.webContents === web && !web.isCrashed()
+        return async ({ selector, first }) => {
+          if (!healthy()) return null
+          // 首次导航可能晚于 firstWindow。只在场景就绪后建立一次基线。
+          if (first) status.navigated = false
+          const renderer = web.getOSProcessId()
+          const snapshot = await web.executeJavaScript(`({
+            origin: performance.timeOrigin, ready: document.readyState,
+            matches: !!document.querySelector(${JSON.stringify(selector)})
+          })`)
+          return {
+            ...snapshot, id: w.id, pid: process.pid, web: web.id, renderer,
+            sameDocument: !status.navigated,
+            alive: healthy() && renderer > 0 && renderer === web.getOSProcessId()
+          }
+        }
       })
     } finally {
       await win.dispose()
@@ -55,11 +75,31 @@ export function ownApplication(app) {
     return page
   }
 
+  async function inspect(first) {
+    let timer
+    try {
+      // 只限制独立诊断。卡住的渲染器不能靠仍有进程号通过核验。
+      return await Promise.race([
+        monitor.evaluate((read, input) => read(input), { selector: surface, first }).catch(() => null),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 2500) })
+      ])
+    } finally { clearTimeout(timer) }
+  }
+
+  async function rememberDocument(selector) {
+    if (surface) throw Error('不能替换已记录的测试文档')
+    surface = selector
+    initial = await inspect(true)
+  }
+
   async function disconnected(error) {
-    if (!state.contextClosed || !monitor || state.exited) return false
-    const native = await monitor.evaluate(read => read()).catch(() => null)
-    Object.assign(state, native)
-    console.error('测试连接关闭', state)
+    // 协议请求被拒绝可能早于同一轮关闭通知。等待事件分发，不能仅凭异常文本重启。
+    await nextTurn()
+    if (!state.contextClosed || !state.pageClosed || state.crashed || state.exited || !monitor) return false
+    const current = initial && await inspect(false)
+    console.error('测试连接关闭', { ...state, initial, current })
+    if (!initial?.alive || !initial.sameDocument || !initial.matches || !originalDocument(initial, current)) return false
+    Object.assign(state, current)
     return lostWindowConnection(error, state)
   }
 
@@ -99,7 +139,7 @@ export function ownApplication(app) {
     return finished ??= stop()
   }
   return {
-    firstWindow, disconnected, close,
+    firstWindow, rememberDocument, disconnected, close,
     async [Symbol.asyncDispose]() {
       // 保留原失败位置。即便退出本身是唯一错误也不能让回归误报通过。
       try { await close() }

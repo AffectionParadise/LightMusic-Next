@@ -65,7 +65,7 @@ export function editorPage(source) {
   adapt("let mode = window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'easy';",
     "let mode = window.innerWidth <= 760 ? 'mobile' : 'pro';")
   adapt('loadAudioFile, restartPreview, exportRange, exportRangeLines };',
-    'loadAudioFile, restartPreview, exportRange, exportRangeLines, runExport, baseName, rangeSuffix };')
+    'loadAudioFile, restartPreview, exportRange, exportRangeLines, runExport, baseName, rangeSuffix, drawTimeline };')
   adapt('const np = mergeProject(JSON.parse(await f.text()));', 'const np = mergeProject(await J.readProject(f));')
   adapt("!window.confirm('要用 LRC", "!await J.ask('要用 LRC")
   // 复用主窗口的确认组件。重置只在用户确认后执行，避免内层对话框截断键盘和返回焦点。

@@ -3,7 +3,7 @@ import { Hints } from '../../renderer/src/ui/Tooltip'
 import { hintTitles } from '../../renderer/src/ui/hintTitles'
 import { trackFile, readProject, requests, saveFile, saveTarget } from './files'
 import { labelLine, lineCounts, localize, uiLabel, englishBadges, effectSummary, setFeedback } from './labels'
-import { prepareWorkspace } from './workspace'
+import { prepareWorkspace, setAppearance } from './workspace'
 import './workspace.css'
 import './interaction.css'
 import './compact.css'
@@ -36,19 +36,10 @@ function addControls(locked) {
 }
 
 function start(config, port, storage) {
-  const { colors, project, prefs, song, en, day } = config
+  const { project, prefs, song, en } = config
   const t = (zh, english) => en ? english : zh
-  const html = document.documentElement
-  html.spellcheck = false
-  for (const [key, value] of Object.entries(colors)) {
-    if (value && CSS.supports('color', value)) html.style.setProperty('--pv-' + key, value)
-  }
-  html.classList.toggle('pv-day', day)
-  html.dataset.cardMaterial = config.cardMaterial ?? 'classic'
-  html.dataset.cardTint = config.cardTint ?? 1
-  html.toggleAttribute('data-card-light', day)
-  if (['small', 'large'].includes(config.corners)) html.classList.add('corners-' + config.corners)
-  html.classList.toggle('pv-still', config.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches)
+  document.documentElement.spellcheck = false
+  setAppearance(engine, t, config)
   const request = requests(port)
   const store = requests(storage)
   for (const label of document.querySelectorAll('label.file')) {
@@ -329,6 +320,10 @@ function start(config, port, storage) {
   port.addEventListener('message', ({ data }) => {
     if (data === 'leave') void leave()
     if (data === 'quick') void quickExport()
+    if (data?.appearance) {
+      setAppearance(engine, t, data.appearance)
+      api.drawTimeline()
+    }
   })
   document.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented || prompting) return

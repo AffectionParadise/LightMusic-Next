@@ -75,6 +75,15 @@ function song(s: State, example: State['lines']) {
   return { title: t?.title || 'LightMusic', artist: t?.artist ?? '', lyrics, track: t?.id, session: s.session }
 }
 
+function editorColors(frame: HTMLIFrameElement) {
+  const style = getComputedStyle(frame)
+  const color = (key: string) => style.getPropertyValue('--' + key).trim()
+  return {
+    accent: color('accent'), text: color('fg'), background: color('base'), onAccent: color('on-accent'),
+    tone: color('dialog-tone')
+  }
+}
+
 export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const wire = useRef<MessagePort | undefined>(undefined)
@@ -114,13 +123,36 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
     }
   }, [launch])
 
+  const { corners, cardMaterial, cardTint } = s.prefs
+  const sentAppearance = useRef('')
+  const appearanceOf = (frame: HTMLIFrameElement) =>
+    ({ day, reduce, corners, cardMaterial, cardTint, colors: editorColors(frame) })
+  useLayoutEffect(() => {
+    const frame = dialog.current?.querySelector('iframe')
+    const port = wire.current
+    if (!ready || !frame || !port) return
+    // 封面取色和弹窗场景可能晚于主题切换。只同步最终色值，保留原端口上的草稿、预览和导出。
+    const update = () => {
+      if (wire.current !== port) return
+      const appearance = appearanceOf(frame)
+      const key = JSON.stringify(appearance)
+      if (sentAppearance.current === key) return
+      sentAppearance.current = key
+      port.postMessage({ appearance })
+    }
+    const observer = new MutationObserver(update)
+    const main = frame.closest('main')
+    if (main) observer.observe(main, { attributeFilter: ['style'] })
+    observer.observe(document.documentElement, { attributeFilter: ['style'] })
+    update()
+    return () => observer.disconnect()
+  }, [ready, day, reduce, corners, cardMaterial, cardTint])
+
   function connect(frame: HTMLIFrameElement) {
     if (!frame.contentWindow || wire.current) return
     const { port1, port2 } = new MessageChannel()
     wire.current = port1
     quick.current = 'idle'
-    const style = getComputedStyle(frame)
-    const color = (key: string) => style.getPropertyValue('--' + key).trim()
     let output = ''
     const audio = crypto.randomUUID()
     // 沙箱只能请求本次打开的本地录音。文件选择、保存目录和会话标识均留在受信任的宿主。
@@ -199,13 +231,10 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
       if (wire.current === port1 && event.data?.request) launch.storage.postMessage(event.data)
     }
     launch.storage.onmessage = event => draft.port1.postMessage(event.data)
+    const appearance = appearanceOf(frame)
+    sentAppearance.current = JSON.stringify(appearance)
     frame.contentWindow.postMessage({
-      pv: true, day, en, reduce, corners: s.prefs.corners, song: source, project: launch.project, prefs: launch.prefs,
-      cardMaterial: s.prefs.cardMaterial, cardTint: s.prefs.cardTint,
-      colors: {
-        accent: color('accent'), text: color('fg'), background: color('base'), onAccent: color('on-accent'),
-        tone: color('dialog-tone')
-      }
+      pv: true, en, song: source, project: launch.project, prefs: launch.prefs, ...appearance
     }, '*', [port2, draft.port2])
   }
 

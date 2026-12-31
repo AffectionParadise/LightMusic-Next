@@ -229,9 +229,22 @@ function timelineLabels(ctx, width, dpr, lines, view, position, interlude) {
   }
 }
 
-export function prepareWorkspace(engine, t) {
-  // 当前文档的主题由宿主在打开时确定。提前解析色值，播放中绘制时间轴无需重复读取样式。
-  const css = getComputedStyle(document.documentElement)
+export function setAppearance(engine, t, { colors, day, reduce, corners, cardMaterial, cardTint }) {
+  const html = document.documentElement
+  for (const [key, value] of Object.entries(colors)) {
+    if (value && CSS.supports('color', value)) html.style.setProperty('--pv-' + key, value)
+    else html.style.removeProperty('--pv-' + key)
+  }
+  html.classList.toggle('pv-day', day)
+  html.dataset.cardMaterial = cardMaterial ?? 'classic'
+  html.dataset.cardTint = cardTint ?? 1
+  html.toggleAttribute('data-card-light', day)
+  for (const key of ['small', 'large']) html.classList.toggle('corners-' + key, key === corners)
+  const still = reduce || matchMedia('(prefers-reduced-motion: reduce)').matches
+  html.classList.toggle('pv-still', still)
+  byId('app').classList.toggle('reduce', still)
+  // 时间轴是独立画布。仅在外观改变时重读样式，不改工程配色，也不重新编排预览帧。
+  const css = getComputedStyle(html)
   const color = key => css.getPropertyValue('--' + key).trim()
   engine.timeline = {
     labels: (ctx, width, dpr, lines, view, position) =>
@@ -240,7 +253,9 @@ export function prepareWorkspace(engine, t) {
     accent: color('accent'), text: color('fg'), index: color('muted'), manual: color('highlight'),
     selection: color('pv-range'), loop: color('pv-loop')
   }
-  byId('app').classList.toggle('reduce', document.documentElement.classList.contains('pv-still'))
+}
+
+export function prepareWorkspace(engine, t) {
   prepareControls(engine, t)
   setupModes(t)
   setupTabs(t)

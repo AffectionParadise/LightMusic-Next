@@ -222,6 +222,7 @@ try {
       return g.getImageData(0, 0, 64, 36).data.reduce((v, x) => (Math.imul(v, 31) + x) | 0, 0)
     })
   await w.waitForSelector('main > .ambient[data-art]')
+  if (lyricTest) await appSession.rememberDocument('main > .ambient[data-art]')
   if (timerTest) {
     await w.addInitScript(observeTimerOutput)
     await w.reload()
@@ -1072,7 +1073,7 @@ try {
 } catch (error) {
   // 只恢复独立歌词套件的测试连接。真实关闭、崩溃、断言、超时和再次断连都必须直接失败。
   if (process.argv.length !== 3 || process.argv[2] !== '--lyrics' || process.env.PACKAGED_EXE ||
-      process.env.LIGHTMUSIC_LYRICS_RESTART || errors.length || !await appSession.disconnected(error)) throw error
+      process.env.LIGHTMUSIC_LYRICS_RESTART || !await appSession.disconnected(error) || errors.length) throw error
   console.warn('主窗口仍在运行，保留首次断连记录并用新资料完整复测一次', error.stack)
   await appSession.close()
   runSuite(process.execPath, process.argv.slice(1), {

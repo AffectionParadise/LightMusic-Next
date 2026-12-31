@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 
 const helper = '../helpers/electron-session.mjs'
-const { lostWindowConnection, ownApplication } = await import(helper)
+const { lostWindowConnection, originalDocument, ownApplication } = await import(helper)
 const closed = new Error('page.waitForTimeout: Target page, context or browser has been closed')
 const healthy = {
   pageClosed: true, contextClosed: true, sameDocument: true, alive: true, exited: false, crashed: false
@@ -15,6 +15,58 @@ it('仅识别原窗口和原文档都存活的浏览器连接中断', () => {
     expect(lostWindowConnection(closed, { ...healthy, [key]: !healthy[key] })).toBe(false)
   for (const message of ['Timeout 7000ms exceeded', 'page.waitForFunction: Target crashed', '断言失败'])
     expect(lostWindowConnection(new Error(message), healthy)).toBe(false)
+})
+
+const documentState = {
+  id: 1, web: 2, renderer: 3, origin: 100, ready: 'complete', matches: true, alive: true, sameDocument: true
+}
+it('只接受仍在原窗口与原渲染进程内、能答复查询的同一份文档', () => {
+  expect(originalDocument(documentState, documentState)).toBe(true)
+  for (const invalid of [{ id: 4 }, { web: 4 }, { renderer: 4 }, { origin: 120 },
+    { matches: false }, { ready: 'loading' }])
+    expect(originalDocument(documentState, { ...documentState, ...invalid })).toBe(false)
+  expect(originalDocument(documentState, null)).toBe(false)
+  expect(originalDocument(null, documentState)).toBe(false)
+  expect(originalDocument({ ...documentState, renderer: 0 }, { ...documentState, renderer: 0 })).toBe(false)
+})
+
+async function monitored() {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const context = new EventEmitter(), page = new EventEmitter()
+  const evaluate = vi.fn().mockResolvedValue(documentState)
+  const session = ownApplication({
+    process: () => child, context: () => context, firstWindow: async () => page,
+    browserWindow: async () => ({
+      evaluateHandle: async () => ({ evaluate, dispose: async () => {} }), dispose: async () => {}
+    }),
+    evaluate: async () => {}, close: async () => { child.emit('close', 0) }
+  })
+  await session.firstWindow()
+  await session.rememberDocument('main')
+  return { session, context, page, evaluate }
+}
+
+it('协议报错早于上下文关闭时等同一轮通知，窗口单独关闭不能触发重开', async () => {
+  const { session, context, page, evaluate } = await monitored()
+  page.emit('close')
+  expect(await session.disconnected(closed)).toBe(false)
+  expect(evaluate).toHaveBeenCalledOnce()
+  const result = session.disconnected(closed)
+  queueMicrotask(() => context.emit('close'))
+  expect(await result).toBe(true)
+  expect(evaluate).toHaveBeenCalledTimes(2)
+  await session.close()
+})
+
+it('断连复核失败或查询中渲染进程崩溃时保留原始失败', async () => {
+  const { session, context, page, evaluate } = await monitored()
+  context.emit('close')
+  page.emit('close')
+  evaluate.mockRejectedValueOnce(Error('主进程也已断开'))
+  expect(await session.disconnected(closed)).toBe(false)
+  evaluate.mockImplementationOnce(async () => { page.emit('crash'); return documentState })
+  expect(await session.disconnected(closed)).toBe(false)
+  await session.close()
 })
 
 it('断开渲染控制后先通知主进程，等到启动进程退出才允许重开', async () => {

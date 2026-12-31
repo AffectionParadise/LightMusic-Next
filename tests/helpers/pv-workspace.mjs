@@ -58,20 +58,21 @@ export async function measurements(frame) {
   })
 }
 
-export async function checkWorkspace({ frame, w, app, day, en, shot, reduce }) {
-  const el = id => frame.locator('#' + id)
+async function checkSurface(w, frame) {
   // 内嵌页若铺实色或与宿主配色方案不同，标题栏下面会遮住整张弹窗背景。
   const host = await w.locator('.pv-editor iframe').evaluate(node => {
     const { cardMaterial, cardTint } = node.closest('main').dataset
     const css = getComputedStyle(node)
-    return [cardMaterial, cardTint, css.colorScheme, css.getPropertyValue('--card-filter').trim() !== 'none']
+    return [cardMaterial, cardTint, css.colorScheme, css.getPropertyValue('--card-filter').trim() !== 'none',
+      css.getPropertyValue('--fg').trim(), css.getPropertyValue('--base').trim()]
   })
   const surface = await frame.evaluate(() => {
     const root = document.documentElement
     const css = getComputedStyle(root)
     const card = getComputedStyle(document.querySelector('.sec'))
     return {
-      theme: [root.dataset.cardMaterial, root.dataset.cardTint, css.colorScheme, card.backdropFilter !== 'none'],
+      theme: [root.dataset.cardMaterial, root.dataset.cardTint, css.colorScheme, card.backdropFilter !== 'none',
+        window.J.timeline.text, css.getPropertyValue('--base').trim()],
       layers: [root, document.body, document.querySelector('#app')].map(node => getComputedStyle(node).backgroundColor),
       shadow: card.boxShadow
     }
@@ -79,6 +80,69 @@ export async function checkWorkspace({ frame, w, app, day, en, shot, reduce }) {
   assert.deepEqual(surface.theme, host)
   assert.deepEqual(surface.layers, Array(3).fill('rgba(0, 0, 0, 0)'))
   assert.notEqual(surface.shadow, 'none')
+}
+
+export async function checkAppearance({ frame, w, day, shot }) {
+  await checkSurface(w, frame)
+  await frame.locator('#modePro').click()
+  const before = await frame.evaluateHandle(() => window.J.ui.plan)
+  try {
+    await frame.locator('#songTitle').fill('PV draft')
+    await frame.locator('#songTitle').press('Tab')
+    await frame.waitForFunction(plan => window.J.ui.plan !== plan && !window.J.ui.need &&
+      document.getElementById('viewMsg').hidden, before)
+  } finally { await before.dispose() }
+  // 通过正式设置通道切换主题。始终使用原文档和同一个工程，避免重开后恰巧恢复同名草稿。
+  const original = await frame.evaluateHandle(() => {
+    const { project, audio, plan } = window.J.ui
+    return { project, audio, plan, content: JSON.stringify(project), preview: document.getElementById('view').toDataURL() }
+  })
+  try {
+    for (const [light, cardMaterial, cardTint, corners] of [
+      [!day, 'liquid', 2, 'large'], [!day, 'frosted', 0, 'normal'],
+      [day, 'aurora', 1, 'small'], [day, 'classic', 1, day ? 'small' : 'normal']
+    ]) {
+      const appearanceMode = light ? 'light' : 'dark'
+      const patch = { appearanceMode, cardMaterial, cardTint, corners }
+      await w.evaluate(patch => window.light.send({ type: 'settings', patch }), patch)
+      await w.waitForFunction(({ appearanceMode, cardMaterial, cardTint }) => {
+        const main = document.querySelector('main')
+        return main.classList.contains(appearanceMode) && main.dataset.cardMaterial === cardMaterial &&
+          main.dataset.cardTint === String(cardTint)
+      }, patch)
+      await frame.waitForFunction(({ appearanceMode, cardMaterial, cardTint, corners }) => {
+        const root = document.documentElement
+        return getComputedStyle(root).colorScheme === appearanceMode && root.dataset.cardMaterial === cardMaterial &&
+          root.dataset.cardTint === String(cardTint) && root.hasAttribute('data-card-light') === (appearanceMode === 'light') &&
+          ['small', 'large'].every(key => root.classList.contains('corners-' + key) === (key === corners))
+      }, patch)
+      await checkSurface(w, frame)
+      const result = await frame.evaluate(initial => {
+        const { project, audio, plan } = window.J.ui
+        // 暂停时也须重绘时间轴。避开行首拖柄和播放指针，核对顶行的大部分像素已换为当前面板色。
+        const timeline = document.getElementById('timeline')
+        const row = timeline.getContext('2d').getImageData(0, 0, timeline.width, 1)
+        const sample = document.createElement('canvas').getContext('2d')
+        sample.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel')
+        sample.fillRect(0, 0, 1, 1)
+        const pixel = new Uint32Array(sample.getImageData(0, 0, 1, 1).data.buffer)[0]
+        return {
+          draft: project.title === 'PV draft' && initial.content === JSON.stringify(project),
+          session: initial.project === project && initial.audio === audio && initial.plan === plan,
+          timeline: new Uint32Array(row.data.buffer).filter(value => value === pixel).length > timeline.width / 2,
+          preview: initial.preview === document.getElementById('view').toDataURL()
+        }
+      }, original)
+      assert.deepEqual(result, { draft: true, session: true, timeline: true, preview: true })
+      await shot('appearance-' + cardMaterial)
+      console.log('文字 PV 外观同步，保留工程、音轨和排版', patch)
+    }
+  } finally { await original.dispose() }
+}
+
+export async function checkWorkspace({ frame, w, app, day, en, shot, reduce }) {
+  const el = id => frame.locator('#' + id)
+  await checkSurface(w, frame)
   // 用编辑器实际的字体度量模拟密集全曲视图。首尾、间奏、悬停、拖动都要能读到目标行。
   await frame.evaluate(() => {
     const ctx = document.createElement('canvas').getContext('2d')
