@@ -87,6 +87,21 @@ export function moonfall(code) {
   stage = once(stage, frame, frame + ' paintedAt = paintTime;')
   stage = once(stage, 'deactivate() {\n\t\t\tactive = false;', 'deactivate() {\n\t\t\tcancelMoonfallUpdate();\n\t\t\tactive = false;')
   stage = once(stage, 'dispose() {\n\t\t\tactive = false;', 'dispose() {\n\t\t\tcancelMoonfallUpdate();\n\t\t\tactive = false;')
+  // 每帧最多检查 483 级台阶。先按原透明度和视野条件剔除不可见项，
+  // 其余直接作为深度排序条目，避免再给每级台阶分配包装对象和闭包。
+  const outside = '!visiblePoint(a, unit * .46) && !visiblePoint(b, unit * .46) && !visiblePoint(mid, unit * .46)'
+  const shape = 'return createTreadShape(q, n, r, a, b, mid, alpha,'
+  stage = once(stage, 'if (alpha < .002 || ' + outside + ') return;', '')
+  stage = once(stage, shape, 'if (!(alpha > .002) || ' + outside + ') return null;\n        ' + shape)
+  const tread = 'function createTreadShape(q, n, r, a, b, mid, alpha, shade) {\n\treturn {'
+  stage = once(stage, tread, tread + '\n        depth: mid[3],')
+  stage = once(stage, 'if (item.alpha > .002) layers.push({\n\t\t\t\t\tdepth: item.mid[3],\n\t\t\t\t\tdraw: () => drawTread(item)\n\t\t\t\t});',
+    'if (item) layers.push(item);')
+  stage = once(stage, 'for (const layer of layers) layer.draw();',
+    'for (const layer of layers) { if (layer.draw) layer.draw(); else drawTread(layer); }')
+  // 字幕投影的惩罚项和权重均非负。部分得分已不低于最优解，剩余投影不会改变锚点。
+  const penalty = '2 * ((center[0] - W / 2) / unit) ** 2);'
+  stage = once(stage, penalty, penalty + '\n                if (cost >= best) break;')
   // 光层的线段使用投影后的屏幕坐标。纯色方端线用旋转矩形绘制，随后还原像素缩放。
   // 渐变仍沿原坐标描边。中等线宽按端帽面积差内缩，超过 4 像素时只处理长宽比至少 8 的线。
   const draw = 'stroke(a[0], a[1], b[0], b[1], w, col);'

@@ -73,7 +73,7 @@ it('被打断的过渡只释放过期图层，复用月面时旧天空仍立即�
 })
 
 
-it('同一显示帧的尾随更新保留最新输入，暂停和生命周期结束取消旧请求', async () => {
+async function setupPaint() {
   const code = await engine()
   const start = code.indexOf('let paintedAt = null, queuedUpdate = 0, pendingPaint = 0, latestUpdate;')
   const body = code.indexOf('if (draft) {', start)
@@ -123,6 +123,11 @@ it('同一显示帧的尾随更新保留最新输入，暂停和生命周期结�
     pending.forEach(fn => fn())
   }
   const lines = [{ text: 'first' }]
+  return { runtime, drawn, lines, runFrame, runTimers, callbacks, timers }
+}
+
+it('同一显示帧的尾随更新保留最新输入，暂停时取消旧请求', async () => {
+  const { runtime, drawn, lines, runFrame, runTimers, callbacks, timers } = await setupPaint()
   runtime.update(10, true, lines, 0, 'old', null, 0.1, false)
   runtime.update(11, true, lines, 0, 'new', { id: 1 }, 0.2, false)
   runtime.update(12, true, lines, 0, 'latest', { id: 2 }, 0.3, false)
@@ -142,20 +147,71 @@ it('同一显示帧的尾随更新保留最新输入，暂停和生命周期结�
   expect(drawn.at(-1)?.[4]).toBe('paused')
   runFrame()
   expect(drawn).toHaveLength(3)
+})
 
-  runtime.update(15, true, lines, 0, 'playing', null, 0, false)
-  runtime.update(16, true, lines, 0, 'deactivated', null, 0, false)
-  expect(callbacks.size).toBe(1)
-  runtime.deactivate()
-  expect(callbacks.size).toBe(0)
+it('下一帧到来、补绘任务还没执行时，宿主的新进度直接接管', async () => {
+  const { runtime, drawn, lines, runFrame, runTimers, timers } = await setupPaint()
+  runtime.update(19, true, lines, 0, 'resume', null, 0, false)
+  runtime.update(20, true, lines, 0, 'trailing', null, 0, false)
   runFrame()
-  expect(drawn.at(-1)?.[4]).toBe('playing')
-  runtime.activate()
-  runtime.update(17, true, lines, 0, 'reactivated', null, 0, false)
-  runtime.update(18, true, lines, 0, 'disposed', null, 0, false)
-  expect(callbacks.size).toBe(1)
-  runtime.dispose()
-  expect(callbacks.size).toBe(0)
-  runFrame()
-  expect(drawn.at(-1)?.[4]).toBe('reactivated')
+  expect(timers.size).toBe(1)
+  runtime.update(21, true, lines, 0, 'newer', null, 0, false)
+  expect(timers.size).toBe(0)
+  runTimers()
+  expect(drawn.map(item => item[4])).toEqual(['resume', 'newer'])
+})
+
+it.each(['pause', 'deactivate', 'dispose'])('%s 时同时清理帧请求和已排队的补绘', async stop => {
+  for (const afterFrame of [false, true]) {
+    const { runtime, drawn, lines, runFrame, runTimers, callbacks, timers } = await setupPaint()
+    runtime.update(15, true, lines, 0, 'playing', null, 0, false)
+    runtime.update(16, true, lines, 0, 'pending', null, 0, false)
+    expect(callbacks.size).toBe(1)
+    if (afterFrame) {
+      runFrame()
+      expect(timers.size).toBe(1)
+    }
+    if (stop === 'pause') runtime.update(17, false, lines, 0, 'paused', null, 0, false)
+    else runtime[stop]()
+    expect(callbacks.size + timers.size).toBe(0)
+    runFrame()
+    runTimers()
+    expect(drawn.at(-1)?.[4]).toBe(stop === 'pause' ? 'paused' : 'playing')
+    if (stop === 'deactivate') {
+      runtime.activate()
+      runtime.update(18, true, lines, 0, 'reactivated', null, 0, false)
+      expect(drawn.at(-1)?.[4]).toBe('reactivated')
+    }
+  }
+})
+
+it('月落星阶只排列可见的台阶，字幕和月面仍按同一深度顺序绘制', async () => {
+  const code = await engine()
+  const part = (from: string, to: string) => {
+    const start = code.indexOf(from)
+    const end = code.indexOf(to, start + 1)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    return code.slice(start, end)
+  }
+  const shapes = part('function createTreadShape(', 'function createMoonfallStage(')
+  const project = part('function tread(id)', 'function drawTread(')
+  const stairs = part('function drawStairs()', 'function frame(t, now)')
+  const sorted: string[] = []
+  // 模拟 432 级中只有三处投影进入视野。首尾各一处仅有一个端点可见。
+  const draw = runInNewContext(shapes + project + stairs + '\ndrawStairs', {
+    settings: { showLyrics: true, mainMoon: true, base: 100 },
+    W: 100, H: 100, N: 80, travel: 0, pitch: 2, entranceY: 0, unit: 100,
+    secondsInFlight: 1, small: false, stairsOnly: true, axisStart: 0,
+    focus: [0, 0, 0, 3], c: { save() {}, restore() {}, globalAlpha: 1 },
+    min: Math.min, smooth: () => 1, clamp: () => 1, wrap: (i: number) => i,
+    radius: () => 1, orbit: (q: number, r: number) => [q, r, 1, q],
+    visiblePoint: ([q, r]: number[]) => (q === 1 && r === 0.455) || (q === 4 && r === 1) || (q === 2 && r === 0.82),
+    visible: [1], select() {}, singing: [], fallingLights() {},
+    inscription: () => [{ depth: 2.5, draw: () => sorted.push('text') }],
+    constellationMoon: () => sorted.push('moon'),
+    drawTread: (item: { q: number }) => sorted.push(String(item.q))
+  })
+  draw()
+  expect(sorted).toEqual(['4', 'moon', 'text', '2', '1'])
 })
