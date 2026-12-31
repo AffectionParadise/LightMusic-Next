@@ -103,7 +103,11 @@ export async function downloadRecording(
         const truncated = (upgrade?.used || job.checkpointBytes) && e instanceof PrematureDownloadEnd
         if (n < prefs.connectionRetries && (reconnectDownload(e) || truncated)) {
           retrying = upgrade?.used
-          await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal })
+          const backoff = Math.min(1200, 150 * 2 ** n)
+          // 传输返回前已等到写流关闭和断点保存。只清理本次持有的临时文件，再等待剩余间隔。
+          if (truncated) await file.clear()
+          const wait = truncated ? Math.ceil(e.detectedAt + backoff - performance.now()) : backoff
+          if (wait > 0) await delay(wait, undefined, { signal })
           continue
         }
         if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {

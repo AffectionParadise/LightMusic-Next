@@ -25,7 +25,10 @@ export async function optionalAsset<T>(
 type Span = { end: number; total: number }
 
 // 仅已通过响应头校验但中途结束的正文可以按断线处理，错误范围或校验标识不能由重试放行。
-export class PrematureDownloadEnd extends Error {}
+export class PrematureDownloadEnd extends Error {
+  // 以响应提前结束的时刻计算重连间隔，写流关闭和断点保存也要占用这段时间。
+  readonly detectedAt = performance.now()
+}
 
 function spanOf(r: Response, offset: number): Span | undefined {
   if (!r.body || !Number.isSafeInteger(offset) || offset < 0) return

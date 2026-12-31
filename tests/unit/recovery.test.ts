@@ -1,4 +1,4 @@
-import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { deflateSync } from 'node:zlib'
 import { picture } from '../../src/shared/appearance'
 import { readLyrics } from '../../src/services/lyrics/localLyrics'
@@ -6,13 +6,14 @@ import { join } from 'node:path'
 import {
   renameSync,
   mkdtempSync,
+  mkdirSync,
+  mkdtempDisposableSync,
   realpathSync,
   writeFileSync,
   readFileSync,
   readdirSync,
   existsSync
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { Order, entries } from '../../src/core/queue'
 import { Failures } from '../../src/core/failures'
 import { fitWindow } from '../../src/core/layout'
@@ -47,12 +48,20 @@ const title = '海岸',
   file = '测试 - 海岸'
 const bytes = Buffer.from('ID3-Audio-Example')
 const done = async () => vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000, interval: 20 })
+// 同一套回归只申请一个父目录，避免数百份曲库和断点积累在系统临时目录中。
+let root: string
+beforeAll(() => {
+  mkdirSync('.scratch', { recursive: true })
+  const suite = mkdtempDisposableSync(join('.scratch', 'download-recovery-'))
+  root = realpathSync.native(suite.path)
+  return () => suite.remove()
+})
 beforeEach(() => {
   tagWorker.mockReset().mockResolvedValue([])
   vi.mocked(shell.trashItem).mockReset()
   connectDecisions(({ token }) => answerDecision(token, 'confirm'))
   // 重新关联 Windows 文件夹时按 realpath 返回的文件系统大小写匹配。
-  dir = realpathSync.native(mkdtempSync(join(tmpdir(), '轻音 下载回归 ')))
+  dir = realpathSync.native(mkdtempSync(join(root, '轻音 下载回归 ')))
   lib = new Library(dir)
   lib.folder = dir
   lib.add([
@@ -107,9 +116,11 @@ beforeEach(() => {
     })
   })
 })
-afterEach(() => {
+afterEach(async () => {
   disconnectDecisions()
   vi.unstubAllGlobals()
+  // 结束上一项的延迟保存，不能让旧写入在下一次换源时继续占用磁盘。
+  await lib.finish()
 })
 it('imports Java scene settings alongside the library and restores the previous profile', async () => {
   const original = { name: '夜', value: { ...picture, blur: 27 } }
@@ -1675,6 +1686,7 @@ it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
     const alternate = Buffer.alloc(variant === 'lower' ? 64000 : 160000)
     alternate.write('ID3')
     const calls: string[] = []
+    const candidateTimes: number[] = []
     let searches = 0
     vi.stubGlobal('fetch', async (url: string | URL) => {
       const u = new URL(url)
@@ -1693,18 +1705,27 @@ it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
       }
       const data = other ? alternate : original
       calls.push(u.pathname)
+      if (other) candidateTimes.push(performance.now())
       const body = other && variant === 'interrupted' ? data.subarray(0, 8192) : data
       return new Response(body, {
         headers: { 'content-type': 'audio/mpeg', 'content-length': String(data.length) }
       })
     })
     manager.add('x')
-    await idle.wait(manager, () => lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
+    await idle.wait(manager, () => {
+      const job = lib.s.jobs[0]
+      return job ? [job.phase ?? job.state, job.actualSource, job.attempts, job.bytes, calls.length].join('/') : '未入队'
+    })
     expect(calls[0]).toBe('/original.mp3')
     if (variant === 'disabled' || variant === 'denied') expect(calls).toEqual(['/original.mp3'])
     else expect(calls[1]).toBe('/alternate.mp3')
     if (variant === 'disabled') expect(searches).toBe(0)
     else expect(searches).toBeGreaterThan(0)
+    if (variant === 'interrupted') {
+      expect(calls).toEqual(['/original.mp3', '/alternate.mp3', '/alternate.mp3', '/alternate.mp3', '/original.mp3'])
+      expect(candidateTimes[1] - candidateTimes[0]).toBeGreaterThanOrEqual(150)
+      expect(candidateTimes[2] - candidateTimes[1]).toBeGreaterThanOrEqual(300)
+    }
     const improved = variant === 'better'
     expect(lib.s.jobs[0]).toMatchObject({
       state: '已完成',
