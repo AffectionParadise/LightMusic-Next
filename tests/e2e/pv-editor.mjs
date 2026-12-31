@@ -9,6 +9,7 @@ import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
 
@@ -121,7 +122,7 @@ async function open(song = 'PV 0') {
   await frame.waitForFunction(() => window.J.ui.audio?.buffer)
   return frame
 }
-try {
+async function testEditor() {
   if (en) await (await app.browserWindow(w)).evaluate(win => win.setContentSize(734, 564))
   await w.locator('main').waitFor()
   await w.keyboard.press('Escape')
@@ -151,6 +152,8 @@ try {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (process.argv.includes('--editing') || process.argv.includes('--navigation'))
+    return checkEditing({ frame, w, app, en, shot, pick, waitFile, status })
   await checkWorkspace({ frame, w, app, day, en, shot })
   await el('modeEasy').click()
   assert.equal(await el('modeEasy').evaluate(node => getComputedStyle(node).outlineStyle), 'none')
@@ -461,6 +464,9 @@ try {
   assert.equal(await previous.evaluate(() => !!window.J.ui.exporting), false)
   assert.ok(readFileSync(movie).equals(mp4))
   console.log('快捷键另存、取消与确认初始化、工程不含音轨时取消无声导出通过')
+}
+try {
+  await testEditor()
   assert.deepEqual(errors, [])
 } catch (error) {
   console.log('输出', readdirSync(dir).filter(n => /\.(mp4|zip|wav|lrc|json|raw|rgba)$/.test(n)).map(n => n.slice(-28)))
