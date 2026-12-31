@@ -226,20 +226,24 @@ export function connectApplication({
     }
   })
   let snapshotPending = debugSnapshot
+  if (debugSnapshot) {
+    ipcMain.on('snapshot-frame', (e) => {
+      if (!snapshotPending || !trusted(e, true)) return
+      try {
+        fs.writeFileSync(join(app.getAppPath(), '.lightmusic-renderer-ready'), '')
+        snapshotPending = false
+      } catch (error) {
+        console.warn('无法通知调试器连接主窗口', error)
+      }
+    })
+  }
   ipcMain.on('queue-resync', (e) => {
     if (!trusted(e)) return
     const w = BrowserWindow.fromWebContents(e.sender)
     if (!w) return
     syncSender(w)
-    // 文档加载后动态导入 App，等待首次状态请求后再允许 VS Code 附加到页面。
-    if (snapshotPending && w === windows.get('main')) {
-      snapshotPending = false
-      try {
-        fs.writeFileSync(join(app.getAppPath(), '.lightmusic-renderer-ready'), '')
-      } catch (error) {
-        console.warn('无法通知调试器连接主窗口', error)
-      }
-    }
+    // 此时还可能只有启动占位。由本次主窗口的预加载脚本在界面挂载后回执。
+    if (snapshotPending && w === windows.get('main')) e.reply('snapshot-frame')
   })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
   // 对话框属于主框架，关闭时不得连带关闭宿主。

@@ -65,6 +65,33 @@ ipcRenderer.on('diagnostic-heap', (_, id: number) => {
   ipcRenderer.send('diagnostic-heap', id, perf.memory?.usedJSHeapSize ?? null)
 })
 
+// 仅快照调试请求此回执。状态订阅早于 React 首次提交，不能把启动占位当作已就绪的主界面。
+ipcRenderer.once('snapshot-frame', () => {
+  const root = document.getElementById('root')
+  if (!root) return
+  const ready = () => {
+    if (!root.querySelector('main')) return
+    observer.disconnect()
+    let frame = 0
+    const reply = () => {
+      document.removeEventListener('visibilitychange', reply)
+      cancelAnimationFrame(frame)
+      ipcRenderer.send('snapshot-frame')
+    }
+    // 从托盘启动或首帧前最小化时，隐藏文档可能一直没有动画帧。
+    if (document.hidden) reply()
+    else {
+      document.addEventListener('visibilitychange', reply)
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(reply)
+      })
+    }
+  }
+  const observer = new MutationObserver(ready)
+  observer.observe(root, { childList: true })
+  ready()
+})
+
 // 先让 Chromium 绘制调整后的迷你窗口，再打开原生裁剪区域。
 ipcRenderer.on('mini-frame', (_, id: number) => {
   requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('mini-frame', id)))

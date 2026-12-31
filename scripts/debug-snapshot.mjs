@@ -135,9 +135,8 @@ export function createRendererCheck(url) {
       previous = undefined
       return false
     }
-    // Chromium 可能始终不给常驻线程提供网址。用目标标识区分常驻和反复重建，不能只比较线程数。
-    const workers = targets.filter(t => t?.type === 'worker' &&
-      (!t.url || /\/(stillArtwork|palette)\.worker[.-]/.test(t.url)))
+    // 调试器会同时附加搜索、节拍等线程。Chromium 可能不给线程提供网址，按标识判断替换。
+    const workers = targets.filter(t => t?.type === 'worker')
     if (workers.some(t => !t.targetId)) {
       previous = undefined
       return false
@@ -148,13 +147,15 @@ export function createRendererCheck(url) {
       since = now
       return false
     }
-    // 无待定线程时保持两次连续采样。有线程时须越过封面取色和绘制的 3 秒超时。
-    return !workers.length || now - since > 3000
+    // 弹层背景可在首帧后等 350 毫秒空闲期才开始绘制，另留一轮采样。常驻线程须越过取色和绘制的超时。
+    return workers.length ? now - since > 3000 : now - since >= 500
   }
 }
 
+const mainUrl = dir => pathToFileURL(join(dir, 'out/renderer/index.html')).href + '#main'
+
 export async function waitForRenderer(dir, port, signal) {
-  const ready = createRendererCheck(pathToFileURL(join(dir, 'out/renderer/index.html')).href + '#main')
+  const ready = createRendererCheck(mainUrl(dir))
   while (!signal.aborted) {
     const targets = existsSync(join(dir, '.lightmusic-renderer-ready')) &&
       await rendererTargets(port, AbortSignal.any([signal, AbortSignal.timeout(1200)])).catch(() => undefined)
@@ -162,6 +163,52 @@ export async function waitForRenderer(dir, port, signal) {
     await delay(150, undefined, { signal }).catch(() => {})
   }
   return false
+}
+
+async function snapshotPage(dir, port, signal) {
+  const url = mainUrl(dir)
+  const targets = await rendererTargets(port, signal)
+  return targets?.find(t => t.type === 'page' && t.url === url)
+}
+
+// VS Code 在建立子会话时用 Page.waitForDebugger 暂停页面。若子会话中断，页面可能永远等不到配对的放行。
+// 只在启动时检查一次本次快照的主页面，绝不启用 Debugger 或继续用户设置的断点。
+export async function checkRendererStartup(dir, port, targetId, signal) {
+  const page = await snapshotPage(dir, port, signal)
+  if (!page?.attached || page.targetId !== targetId || !/^[a-f0-9]+$/i.test(targetId)) return
+  const socket = new WebSocket('ws://127.0.0.1:' + port + '/devtools/page/' + page.targetId)
+  try {
+    await once(socket, 'open', { signal })
+    // 同步表达式在暂停时也能求值，须等页面本身的下一次事件循环。隐藏窗口不能依赖动画帧。
+    const reply = once(socket, 'message', { signal })
+    socket.send(JSON.stringify({
+      id: 1, method: 'Runtime.evaluate',
+      params: { expression: 'new Promise(resolve => setTimeout(resolve, 0))', awaitPromise: true, silent: true }
+    }))
+    if (await Promise.race([reply, delay(2000, undefined, { signal, ref: false })])) return 'responsive'
+    if (signal.aborted || socket.readyState !== WebSocket.OPEN) return
+    socket.send(JSON.stringify({ id: 2, method: 'Runtime.runIfWaitingForDebugger' }))
+    await reply
+    return 'checked'
+  } finally {
+    socket.close()
+  }
+}
+
+async function startRendererDebug(dir, port, signal) {
+  if (!(await waitForRenderer(dir, port, signal)) || signal.aborted) return
+  console.log('LightMusic snapshot renderer ready', port)
+  // 附加时限与快照配置一致。确认连接后再给调试器留出安装断点的时间。
+  const deadline = performance.now() + 15000
+  while (performance.now() < deadline) {
+    await delay(1000, undefined, { signal })
+    const page = await snapshotPage(dir, port, AbortSignal.any([signal, AbortSignal.timeout(1200)]))
+    if (!page) return
+    if (!page.attached) continue
+    await delay(4000, undefined, { signal })
+    await checkRendererStartup(dir, port, page.targetId, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+    return
+  }
 }
 
 if (import.meta.main) {
@@ -182,8 +229,8 @@ if (import.meta.main) {
     }
     const renderer = new AbortController()
     if (attach && !busy)
-      void waitForRenderer(dir, port, renderer.signal).then((ready) => {
-        if (ready && !renderer.signal.aborted) console.log('LightMusic snapshot renderer ready', port)
+      void startRendererDebug(dir, port, renderer.signal).catch(error => {
+        if (!renderer.signal.aborted) console.warn('快照调试连接检查未完成', error.message)
       })
     const stop = () => child.kill()
     process.on('SIGINT', stop)

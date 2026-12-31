@@ -33,7 +33,21 @@ test('渲染调试等待短时封面任务结束，允许稳定常驻的空地�
   assert.equal(ready([page, worker, cover], 3300), false)
   assert.equal(ready([page, { ...cover, targetId: 'new' }, worker], 6500), false)
   assert.equal(ready([page], 6650), false)
-  assert.equal(ready([page], 6800), true)
+  assert.equal(ready([page], 6800), false)
+  assert.equal(ready([page], 7150), true)
+})
+
+test('首帧后迟到的工作线程及同名替换都要重新确认，不能在空闲任务前附加', () => {
+  const page = { type: 'page', url: 'file:///snapshot/index.html#main', targetId: 'main' }
+  const search = { type: 'worker', url: 'file:///musicSearch.worker-a.js', targetId: 'search' }
+  const ready = createRendererCheck(page.url)
+  assert.equal(ready([page], 0), false)
+  assert.equal(ready([page], 150), false)
+  assert.equal(ready([page, search], 350), false)
+  assert.equal(ready([page, search], 950), false)
+  assert.equal(ready([page, { ...search, targetId: 'new' }], 3400), false)
+  assert.equal(ready([page], 3550), false)
+  assert.equal(ready([page], 4050), true)
 })
 
 test('渲染目标更换、采样失败或标识不完整时不能沿用上次的稳定状态', () => {
@@ -42,9 +56,9 @@ test('渲染目标更换、采样失败或标识不完整时不能沿用上次�
   for (const targets of [undefined, [], [{ ...page, url: 'file:///other/index.html#main' }],
     [{ ...page, targetId: 'replacement' }], [page, { type: 'worker', url: '' }]]) {
     assert.equal(ready([page], 0), false)
-    assert.equal(ready(targets, 150), false)
-    assert.equal(ready([page], 300), false)
-    assert.equal(ready(undefined, 450), false)
+    assert.equal(ready(targets, 300), false)
+    assert.equal(ready([page], 600), false)
+    assert.equal(ready(undefined, 900), false)
   }
 })
 

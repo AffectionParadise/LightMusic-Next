@@ -1,11 +1,48 @@
 // F5 冒烟测试运行两次，覆盖冷、热构建，并核对冷构建首次进入舞台时资源是否完整。
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { waitForRenderer, withSnapshot } from '../../scripts/debug-snapshot.mjs'
+import { setTimeout as delay } from 'node:timers/promises'
+import { checkRendererStartup, waitForRenderer, withSnapshot } from '../../scripts/debug-snapshot.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
+
+async function testDebuggerWait(w, snapshot, port) {
+  const client = await w.context().newCDPSession(w)
+  try {
+    await client.send('Page.enable')
+    await client.send('Debugger.enable')
+    const { targetInfo } = await client.send('Target.getTargetInfo')
+    const check = (id = targetInfo.targetId) => checkRendererStartup(snapshot, port, id, AbortSignal.timeout(5000))
+    assert.equal(await check(), 'responsive')
+    // 模拟调试器建立子会话后没能发出配对的放行。错误目标不应解除本页等待。
+    const waiting = client.send('Page.waitForDebugger')
+    try {
+      assert.equal(await check('deadbeef'), undefined)
+      assert.equal(await check(), 'checked')
+      assert.notEqual(await Promise.race([waiting, delay(3000, 'timeout', { ref: false })]), 'timeout')
+    } finally {
+      await client.send('Runtime.runIfWaitingForDebugger')
+    }
+    // 人工暂停必须由原调试会话自行继续。
+    const paused = once(client, 'Debugger.paused', { signal: AbortSignal.timeout(3000) })
+    await client.send('Debugger.pause')
+    await paused
+    let resumed = false
+    client.once('Debugger.resumed', () => { resumed = true })
+    try {
+      assert.equal(await check(), 'checked')
+      assert.equal(resumed, false)
+    } finally {
+      await client.send('Debugger.resume')
+    }
+    console.log('PASS snapshot attachment wait released, intentional pause preserved')
+  } finally {
+    await client.detach()
+  }
+}
 
 using dir = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-f5-'))
 const id = 'a'.repeat(64)
@@ -102,6 +139,15 @@ await withSnapshot(
       const cancelled = new AbortController()
       cancelled.abort()
       assert.equal(await waitForRenderer(snapshot, port, cancelled.signal), false)
+      await testDebuggerWait(w, snapshot, port)
+      // 仅发现调试目标不能证明界面仍可操作。用真实输入和逐帧轮询核对设置页能打开并退出。
+      await w.getByRole('button', { name: '设置', exact: true }).first().click()
+      await w.locator('.settings .dialog').waitFor()
+      await w.keyboard.press('Escape')
+      await w.locator('.settings').waitFor({ state: 'detached' })
+      await w.waitForFunction(() => new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))
+      }), null, { timeout: 3000 })
       console.log('PASS VS Code renderer target, stale snapshot cancellation and linked stop')
       const stage = join(snapshot, 'out/folia')
       console.log('main', Date.now() - start, 'ms', 'pending', existsSync(join(stage, '.building')))
