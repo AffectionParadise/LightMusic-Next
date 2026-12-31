@@ -70,6 +70,9 @@ jobs:
           notice('backend', { backend: report.backend, count: rows.length,
             samples: rows.reduce((count, row) => count + row.samples.length, 0),
             wrapped: rows.filter(row => row.long?.lines && Object.values(row.long.lines).every(n => n > 1)).length,
+            hanabiMs: rows.find(row => row.id === 'hanabi')?.readyMs,
+            maxFileProbeMs: Math.max(0, ...rows.flatMap(row => row.formats.flatMap(f => f.samples.map(s => s.elapsed)))),
+            gaps: rows.filter(row => row.missing).map(row => [row.id, row.missing.phase]).slice(0, 5),
             machiMs: rows.find(row => row.id === 'machi')?.readyMs,
             firstDrawMs: rows.find(row => row.id === 'mod:huajian:stage')?.readyMs
           })

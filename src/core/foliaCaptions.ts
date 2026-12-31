@@ -44,7 +44,11 @@ function reading(line: Line) {
   if (!cursor) return { text: line.kana, words: line.kanaWords }
   append(line.text.slice(cursor))
   // 整轨读音保留文件的助词发音、片假名和时间。仅给汉字注音的文件仍需补全送假名。
-  if (line.kana && matchesKana(text, line.kana)) {
+  const plain = (s: string) => s.replace(/[\p{P}\p{S}\s]/gu, '')
+  if (line.kana && (line.kana === text || (
+    line.kana !== line.furigana?.map(n => n.reading).join('') &&
+    matchesKana(plain(text), plain(line.kana))
+  ))) {
     const words = matching(line.kana, line.kanaWords)
     if (words || !pieces.some(p => p.startTime >= 0)) return { text: line.kana, words }
   }

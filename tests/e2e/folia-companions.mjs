@@ -190,7 +190,9 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
         part.style.pointerEvents = saved
       }
     }
-    const expected = split ? [ratio(start, split), ratio(split, end)] : parts.map(() => 100)
+    // 重叠音节沿用原时长，在后一个音节真正开始时一次补齐前一个。
+    const first = input?.overlap && time < split ? ratio(start, end) : ratio(start, split)
+    const expected = split ? [first, ratio(split, end)] : parts.map(() => 100)
     if (percentages.some((v, i) => Math.abs(v - expected[i]) > 1.2))
       return fail(role + ' 进度 ' + percentages + ' / ' + expected)
     if (moving && percentages[0] + percentages[1] <= baseline[role][0] + baseline[role][1])
@@ -294,8 +296,8 @@ try {
   writeFileSync(file + '.ttml', ttml)
   const inputs = stageFiles(dir)
   report.formats = inputs.map(f => f.name)
-  assert.equal(new Set(report.formats).size, 21)
-  assert.equal(inputs.length, 21)
+  assert.equal(new Set(report.formats).size, 24)
+  assert.equal(inputs.length, 24)
   async function open(path) {
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
@@ -389,6 +391,13 @@ try {
     assert.equal(platform.ozone, desktop)
     if (desktop === 'wayland') assert.ok(!platform.display && platform.wayland)
   }
+  async function seek(time) {
+    await send({ type: 'seek', time, session })
+    await w.waitForFunction(
+      (t) => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - t) < 0.02,
+      time
+    )
+  }
   const frame = w.locator('main > iframe.folia[data-stage-state=ready]')
   const media = () =>
     w.evaluate(async () => {
@@ -445,6 +454,7 @@ try {
       row.readyMs = Date.now() - started
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
+        const began = Date.now()
         const deadline = Date.now() + (row.samples.length ? 2000 : 6500)
         let last
         do {
@@ -457,7 +467,7 @@ try {
             id,
             requested,
             plain,
-            input: input && { main: input.main, roles: input.roles, wordSplit: input.wordSplit },
+            input: input && { main: input.main, roles: input.roles, wordSplit: input.wordSplit, overlap: input.overlap },
             time,
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
@@ -492,6 +502,7 @@ try {
           if (!last.error) last.error = await handle.evaluate(inspectHost, last.bounds)
           await handle.dispose()
           if (!last.error) {
+            last.elapsed = Date.now() - began
             delete last.error
             if (!input) row.samples.push({ ...last, moving })
             return last
@@ -515,11 +526,7 @@ try {
       // 首句后只有 1 秒间奏。恢复播放前先固定在长句第 1 秒，避免慢帧跨出整句。
       for (const time of [2.5, 4.5, 6.5, 2.5, 7]) {
         phase = (row.samples.length === 3 ? '回跳 ' : '定位 ') + time
-        await send({ type: 'seek', time, session })
-        await w.waitForFunction(
-          (t) => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - t) < 0.02,
-          time
-        )
+        await seek(time)
         await probe(time)
         if (process.env.FOLIA_LOCAL_SAMPLES === '1' && time === 4.5) {
           await w.screenshot({ path: join(output, 'folia-' + String(report.rows.length + 1) + '.png') })
@@ -549,7 +556,11 @@ try {
       } finally {
         await handle.dispose()
       }
-      // 同一首、相同时间轴直接换文件，检验内容更新、回跳和各轨独立时间。
+      // 短文件在 22 秒没有字幕。先确认长句回到第一句，再在同一时刻换文件。
+      phase = '长句回跳'
+      await seek(2.5)
+      await probe(2.5)
+      // 奇偶相邻的文件交接点相同。直接检查新正文，避免重复定位掩盖旧字幕残留。
       try {
         for (const [index, input] of inputs.entries()) {
           phase = input.name
@@ -558,9 +569,9 @@ try {
           try {
             await open(input.path)
             for (const time of index % 2 ? [4.5, 2.5] : [2.5, 4.5]) {
-              await send({ type: 'seek', time, session })
+              if (result.samples.length || Math.abs((await media()).clock - time) >= 0.02) await seek(time)
               const sample = await probe(time, false, input)
-              result.samples.push({ time, clock: sample.after.clock, progress: sample.progress })
+              result.samples.push({ time, clock: sample.after.clock, elapsed: sample.elapsed, progress: sample.progress })
             }
           } catch (e) {
             result.error = e.message.split('\n')[0].slice(0, 230)

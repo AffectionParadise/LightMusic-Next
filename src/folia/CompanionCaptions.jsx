@@ -1,20 +1,24 @@
 import React, { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { syllableProgress } from '../core/wordProgress'
 import { captionIntervals } from './captionIntervals'
 import './companionCaptions.css'
 
 // 只在行或声部边界更新组件。连续时钟直接推动已有文字，暂停、回跳不依赖动画累计时间。
-function progress(word, time) {
-  if (word.startTime < 0 || time >= word.endTime) return 100
-  if (time <= word.startTime) return 0
-  return Math.round(10000 * (time - word.startTime) / (word.endTime - word.startTime)) / 100
+function progress(word, time, nextStart) {
+  if (word.startTime < 0) return 100
+  return Math.round(10000 * syllableProgress(word, time, nextStart)) / 100
 }
 
 function Cue({ mode, line, index, rows, clock, settings }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const root = ref.current
-    const syllables = rows.flatMap(r => r.pieces ?? [])
+    // 在每一轨内查找后继，避免下一行或无时间的送假名提前点亮本行末字。
+    const syllables = rows.flatMap(r => r.pieces?.map((word, i, pieces) => {
+      const next = pieces[i + 1]?.startTime
+      return { word, nextStart: next >= 0 ? next : undefined }
+    }) ?? [])
     const spans = root.querySelectorAll('[data-syllable]')
     let previous = []
     function paint(time) {
@@ -24,7 +28,8 @@ function Cue({ mode, line, index, rows, clock, settings }) {
         if (root.dataset.progress !== value) root.dataset.progress = value
       } else delete root.dataset.progress
       for (let i = 0; i < spans.length; i++) {
-        const value = progress(syllables[i], time)
+        const { word, nextStart } = syllables[i]
+        const value = progress(word, time, nextStart)
         if (value !== previous[i]) spans[i].style.setProperty('--progress', value + '%')
         previous[i] = value
       }

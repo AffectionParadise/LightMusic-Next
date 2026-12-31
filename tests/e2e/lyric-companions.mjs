@@ -49,7 +49,7 @@ try {
       '<span ttm:role="x-translation"><span begin="1s" end="4s">高</span><span begin="4s" end="5s">山</span></span>' +
       '</p><p begin="8s" end="10s">終</p></body></tt>'
   )
-  const { mixed, ass, fia, vtt } = companionFiles(dir)
+  const { mixed, ass, fia, vtt, overlap } = companionFiles(dir)
   writeFileSync(
     join(profile, 'library.json'),
     JSON.stringify({
@@ -207,7 +207,7 @@ try {
   }
   for (const [path, roman, label] of [
     [undefined, 'sora', 'LRC'], [manual, 'yama', 'TTML'], [mixed + '.json', 'kaze', 'JSON + YAML + SXF'], [ass, 'yuki', 'ASS'],
-    [fia, 'mizu', 'FIA'], [vtt, 'ame', 'WebVTT']
+    [fia, 'mizu', 'FIA'], [vtt, 'ame', 'WebVTT'], [overlap + '.lrc', 'hana', 'LRC-overlap']
   ]) {
     if (path) await open(path)
     await seek(2.5)
@@ -215,8 +215,8 @@ try {
     const first = await sample()
     console.log(label, first)
     assert.deepEqual(first.main, [38])
-    assert.deepEqual(first.sub, [50, 0])
-    assert.deepEqual(first.roman, [75, 0])
+    assert.deepEqual(first.sub, [label === 'LRC-overlap' ? 38 : 50, 0])
+    assert.deepEqual(first.roman, [label === 'LRC-overlap' ? 38 : 75, 0])
     assert.deepEqual(first.notes, [100, 55])
     if (!desk) {
       const next = app.waitForEvent('window', { timeout: 10000 })
