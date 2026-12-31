@@ -225,7 +225,7 @@ export function EffectStudio(props: Props) {
       if (data?.profile) {
         try {
           const safe = mode === 'normal' ? readRegularDraft(data.profile)
-            : effectProfile(mode, JSON.parse(JSON.stringify(data.profile)))
+            : effectProfile(mode, JSON.parse(JSON.stringify(data.profile)), 'write')
           if (safe) update(safe)
           else fail(true)
         } catch {
@@ -274,7 +274,7 @@ export function EffectStudio(props: Props) {
       })
       if (channel.current !== inspector) return
       const latest = mode === 'normal' ? readRegularDraft(snapshot.profile)
-        : effectProfile(mode, JSON.parse(JSON.stringify(snapshot.profile)))
+        : effectProfile(mode, JSON.parse(JSON.stringify(snapshot.profile)), 'write')
       if (!latest) throw Error('Invalid effect profile')
       const result = mode === 'normal'
         ? await window.light.send({ type: 'settings', patch: { ...latest.tuning, ...timing.patch, ...(use ? { style: mode } : {}) } })

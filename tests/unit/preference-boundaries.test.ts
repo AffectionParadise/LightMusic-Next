@@ -7,6 +7,7 @@ import { Library } from '../../src/main/library/library'
 import { portableFile, selectedPatch, transferPlan } from '../../src/main/preferences/portable'
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { defaults } from '../../src/shared/model'
+import { effectProfile } from '../../src/shared/effectProfiles'
 
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
@@ -54,8 +55,20 @@ it('keeps existing effect settings on unrecognized input but still accepts an ex
   expect(prefs.foliaProfiles).toEqual(valid)
   update(prefs, { foliaProfiles: { unknown: { scale: 1 } } })
   expect(prefs.foliaProfiles).toEqual(valid)
+  update(prefs, { foliaProfiles: { classic: { opacity: 5, scale: 0 } } })
+  expect(prefs.foliaProfiles).toEqual(valid)
+  update(prefs, { foliaProfiles: { ...valid, classic: { invalid: true } } })
+  expect(prefs.foliaProfiles).toEqual(valid)
   update(prefs, { foliaProfiles: {} })
   expect(prefs.foliaProfiles).toEqual({})
+})
+
+it('distinguishes an intentional profile reset from a damaged draft before saving', () => {
+  expect(effectProfile('classic', {}, 'write')).toEqual({})
+  expect(effectProfile('classic', { scale: 0, opacity: 5 }, 'write')).toBeUndefined()
+  expect(effectProfile('classic', { scale: 0, opacity: 0.7 }, 'write')).toEqual({ opacity: 0.7 })
+  expect(effectProfile('classic', { beatEffects: { unknown: true } }, 'write')).toBeUndefined()
+  expect(effectProfile('classic', { scale: 0 })).toEqual({})
 })
 
 it('keeps mixed quality types and legacy spectrum numbers when filtering malformed fields', () => {

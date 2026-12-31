@@ -54,7 +54,7 @@ function beatSettings(mode: string, raw: unknown): BeatSettings | undefined {
 }
 
 // 跨框架仅传各模式的少量数据，舞台重建设置时再按各渲染器自身结构校验。
-export function effectProfile(id: string, raw: unknown): EffectProfile | undefined {
+export function effectProfile(id: string, raw: unknown, intent: 'read' | 'write' = 'read'): EffectProfile | undefined {
   if (!modes.has(id) || !raw || typeof raw !== 'object' || Array.isArray(raw) || !safe(raw)) return
   if (JSON.stringify(raw).length > 32768) return
   const p = raw as EffectProfile
@@ -67,6 +67,8 @@ export function effectProfile(id: string, raw: unknown): EffectProfile | undefin
     const obj = p[key]
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) out[key] = obj
   }
+  // 单个样式仅用显式空对象重置。非空草稿若全部字段被过滤，不能在保存时误删原有调节。
+  if (intent === 'write' && !Object.keys(out).length && Object.keys(raw).length) return
   return out
 }
 export function effectProfiles(data: unknown): EffectProfiles {
@@ -74,7 +76,8 @@ export function effectProfiles(data: unknown): EffectProfiles {
   if (data && typeof data === 'object')
     for (const [id, value] of Object.entries(data)) {
       const p = effectProfile(id, value)
-      if (p) out[id] = p
+      // 整表中没有配置项的样式不算有效输入，防止损坏的表覆盖已有配置。
+      if (p && Object.keys(p).length) out[id] = p
     }
   return out
 }

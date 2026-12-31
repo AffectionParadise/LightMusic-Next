@@ -95,7 +95,7 @@ export function createSettingsHandler({
       } catch {
         return 'Invalid effect settings'
       }
-      const profile = effectProfile(c.mode, raw)
+      const profile = effectProfile(c.mode, raw, 'write')
       if (!profile) return 'Invalid effect settings'
       if (c.mode === 'tune') {
         Object.assign(s.prefs, tunePatch(profile))
