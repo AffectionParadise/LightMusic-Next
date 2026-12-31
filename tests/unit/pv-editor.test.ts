@@ -1,10 +1,16 @@
 import { expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
+import { link } from 'node:fs/promises'
 import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PvFiles } from '../../src/main/playback/pvFiles'
 import { isPvRequest, pvChunk } from '../../src/shared/pvEditor'
+
+vi.mock('node:fs/promises', async original => {
+  const files = await original<typeof import('node:fs/promises')>()
+  return { ...files, link: vi.fn(files.link) }
+})
 
 const { readProject, saveTarget, trackFile } = await vi.importActual<{
   readProject(file: File): Promise<Record<string, unknown>>
@@ -125,6 +131,29 @@ it('一键导出只在成功保存后复用目录，同名文件自动编号，�
   expect(choose).toHaveBeenCalledWith('.._file.mp4', 'mp4')
   expect(readFileSync(dest, 'utf8')).toBe('0000ftyp../file.mp4')
   expect(readFileSync(join(dir.path, 'test (1).mp4'), 'utf8')).toBe('0000ftyptest.mp4')
+})
+
+it('一键导出遇到同名文件时取消，不得继续尝试下一个编号', async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), 'pv-collision-'))
+  const { file, send, start, token, dest } = setup(dir.path)
+  const finish = { type: 'finish', token }
+  const write = { type: 'write', token, offset: 0, bytes: Buffer.from('0000ftyp') }
+  await send(start)
+  await send(write)
+  expect((await send(finish)).status).toBe('ok')
+  await send({ ...start, quick: true })
+  await send({ ...write, bytes: Buffer.from('0000ftyp-new') })
+  const files = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+  let stopping: Promise<void> | undefined
+  vi.mocked(link).mockImplementationOnce(async (from, to) => {
+    // 真实占位失败后，在回调返回和下一次尝试之间关闭工程。
+    try { await files.link(from, to) } finally { stopping = file.stop(token) }
+  })
+  const result = await send(finish)
+  await stopping
+  expect(result.status).toBe('cancel')
+  expect(readdirSync(dir.path)).toEqual(['test.mp4'])
+  expect(readFileSync(dest, 'utf8')).toBe('0000ftyp')
 })
 
 it('没有合格录音时返回不可用，提取保留原双声道采样，重新载入后拒绝旧会话', async () => {

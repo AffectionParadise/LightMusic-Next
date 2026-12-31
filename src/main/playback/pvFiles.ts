@@ -27,14 +27,14 @@ function outputName(input: string, format: PvFormat) {
 }
 
 // 一键导出只复用本次应用内已成功写入的目录。用硬链接原子占位，同名和并发导出均不覆盖。
-async function publish(job: Target) {
+async function publish(job: Target, live: () => boolean) {
+  if (!live()) return
   if (!job.auto) {
     await rename(job.partial, job.path)
     return basename(job.path)
   }
   const stem = job.path.slice(0, -4)
   for (let n = 0; n < 1000; n++) {
-    if (!job.current()) throw Error('cancel')
     const dest = n ? stem + ' (' + n + ').mp4' : job.path
     try {
       await link(job.partial, dest)
@@ -42,6 +42,8 @@ async function publish(job: Target) {
       return basename(dest)
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException)?.code !== 'EEXIST') throw cause
+      // 同名占位等待期间可能已取消。原窗口仍在也不能让旧任务继续尝试下一个编号。
+      if (!live()) return
     }
   }
   throw Error('occupied')
@@ -161,8 +163,8 @@ export class PvFiles {
         }
         await job.file.sync()
         await job.file.close()
-        if (!live()) return cancel
-        const name = await publish(job)
+        const name = await publish(job, live)
+        if (!name) return cancel
         job.file = undefined
         if (job.format === 'mp4') this.lastDirectory = dirname(job.path)
         this.job = undefined
