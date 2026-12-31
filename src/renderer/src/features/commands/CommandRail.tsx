@@ -1,7 +1,7 @@
 import { wheelSteps } from '../../ui/wheelSteps'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { fitTabRow, moveTabFocus } from '../../ui/PageTabs'
+import { fitTabRow, moveTabFocus, tabLayoutWidth } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 
 type Choice = {
@@ -67,7 +67,7 @@ export function CommandRail({ en, label, categories, items }: Props) {
       const css = getComputedStyle(rail)
       const gap = parseFloat(getComputedStyle(el).columnGap)
       // 独立于格位测量图标和标签的自然宽度。
-      const widths = cells.map((cell) => cell.getBoundingClientRect().width + gap)
+      const widths = cells.map((cell) => tabLayoutWidth(cell) + gap)
       const total = widths.reduce((sum, width) => sum + width, 0) - gap
       const paged = total > fitTabRow(rail, css, total) - 1
       rail.toggleAttribute('data-paged', paged)

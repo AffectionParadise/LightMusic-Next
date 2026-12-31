@@ -4,6 +4,7 @@ import { defaultHistory, type HistoryFilter, type HistoryIndex } from '../../../
 import { bounds, type Query } from '../../../../core/listeningRange'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
+import { iconHint } from '../../ui/Tooltip'
 import { segmentLabel } from '../annual/reportLabels'
 import { ReportRange } from '../annual/ReportRange'
 import { spanLabel } from '../annual/reportLabels'
@@ -247,7 +248,7 @@ export function HistoryFilters({
                 }
               >
                 <Icon name={f.sessions ? 'historySessions' : 'historyDays'} size={16} />
-                {f.sessions ? t('按片段', 'By session') : t('按日期', 'By day')}
+                  <span>{f.sessions ? t('按片段', 'By session') : t('按日期', 'By day')}</span>
                 <ArrowLeftRight size={14} aria-hidden />
               </button>
               <button
@@ -310,7 +311,7 @@ export function HistoryFilters({
             </div>
             <div className="hist-fields">
               {fields.map(([key, label, choices]) => (
-                <label key={key} data-active={!!f[key]} data-tip={label}>
+                <label key={key} data-active={!!f[key]} data-tip={chips.find(([field]) => field === key)?.[1] ?? label}>
                   <span>{choices.find((v) => v[0] === f[key])?.[1] || label}</span>
                   <ChevronDown size={14} />
                   <select
@@ -339,6 +340,7 @@ export function HistoryFilters({
             {chips.map(([key, title]) => (
               <button
                 key={key}
+                {...iconHint(t('移除筛选', 'Remove filter') + ' · ' + title)}
                 onClick={() => change({ [key]: key === 'range' ? { kind: 'all' } : undefined })}
               >
                 <span>{title}</span>

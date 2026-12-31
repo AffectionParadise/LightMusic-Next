@@ -1,13 +1,5 @@
 import { highlightBounds } from './highlightBounds'
-
-function slidePosition(group: HTMLElement, selected: HTMLElement) {
-  const { left, top, width, height } = highlightBounds(group, selected)
-  return {
-    transform: `translate(${left}px, ${top}px)`,
-    width: width + 'px',
-    height: height + 'px'
-  }
-}
+import { tabScrollLeft } from './tabVisibility'
 
 // 旧标记已移出视口时避免扫过无关行。
 function reveal(menu: HTMLElement, target: HTMLElement, mark: HTMLElement, inset: number) {
@@ -34,7 +26,8 @@ function followSelection(node: HTMLSpanElement | null) {
   const vertical = group.classList.contains('sliding')
   const selector = vertical ? 'button[aria-current="page"]' : active
   let previous: HTMLElement | null = null
-  let last: ReturnType<typeof slidePosition> | undefined
+  let last: ReturnType<typeof highlightBounds> | undefined
+  let tracked: { tab: HTMLElement; bounds: ReturnType<typeof highlightBounds> } | undefined
   let lastHeight = 0
   let lastWidth = 0
   function align() {
@@ -45,9 +38,10 @@ function followSelection(node: HTMLSpanElement | null) {
       if (!vertical || target !== previous) previous = null
       lastHeight = lastWidth = 0
       last = undefined
+      tracked = undefined
       return
     }
-    const box = slidePosition(group, target)
+    const box = highlightBounds(group, target)
     const inset = vertical ? parseFloat(getComputedStyle(group).scrollPaddingBottom) || 0 : 0
     if (vertical) {
       // 缩小视口或增高播放器可能遮挡偏移未变的选中项，保留用户主动滚出视口的位置。
@@ -61,41 +55,50 @@ function followSelection(node: HTMLSpanElement | null) {
     const width = group.clientWidth
     const resized = !vertical && width !== lastWidth
     lastWidth = width
+    const changed = previous !== target
+    let scrolled = false
+    if (!vertical && group.scrollWidth > width && getComputedStyle(group).overflowX === 'auto') {
+      // 字体加载或计数变化可挤走选中项。键盘浏览其他标签时优先保留焦点所在项。
+      const focus = document.activeElement
+      const tab = !changed && focus instanceof HTMLButtonElement && focus.parentElement === group
+        ? focus
+        : target
+      const bounds = tab === target ? box : highlightBounds(group, tab)
+      const before = !changed && !resized && tracked?.tab === tab ? tracked.bounds : undefined
+      const pad = parseFloat(getComputedStyle(group).scrollPaddingLeft) || 0
+      const left = tabScrollLeft(bounds, before, group.scrollLeft, width, pad)
+      if (left !== group.scrollLeft) {
+        group.scrollLeft = left
+        scrolled = true
+      }
+      tracked = { tab, bounds }
+    } else {
+      tracked = undefined
+    }
     if (
+      !changed &&
       !resized &&
-      target === previous &&
-      box.transform === last?.transform &&
+      !scrolled &&
+      box.left === last?.left &&
+      box.top === last.top &&
       box.width === last.width &&
       box.height === last.height
     )
       return
     // 滑动中调整大小或刷新计数可能修正终点，此时移除过渡会使标记突跳。
-    const changed = previous !== target
     let offscreen = vertical && changed && !reveal(group, target, mark, inset)
-    if (!vertical && (changed || resized)) {
-      // 标签行可从换行变为横向滚动，仅移动当前行，保留键盘停留在未选标签的状态。
-      if (group.scrollWidth > width && getComputedStyle(group).overflowX === 'auto') {
-        const focus = document.activeElement
-        const tab = !changed && focus instanceof HTMLButtonElement && focus.parentElement === group
-          ? focus
-          : target
-        const pad = parseFloat(getComputedStyle(group).scrollPaddingLeft) || 0
-        const start = tab.offsetLeft - pad
-        const end = tab.offsetLeft + tab.offsetWidth + pad
-        if (start < group.scrollLeft) group.scrollLeft = start
-        else if (end > group.scrollLeft + width) group.scrollLeft = end - width
-      }
-      // 滑动中重排可能让旧高亮超出新轨道，避免从已裁切或无关选择开始动画。
-      if (previous && !mark.hidden) {
-        const rail = group.getBoundingClientRect()
-        const current = mark.getBoundingClientRect()
-        offscreen = current.left < rail.left - 1 || current.right > rail.right + 1
-      }
+    // 滑动中重排可能让旧高亮超出新轨道，避免从已裁切或无关选择开始动画。
+    if (!vertical && previous && !mark.hidden) {
+      const rail = group.getBoundingClientRect()
+      const current = mark.getBoundingClientRect()
+      offscreen = current.left < rail.left - 1 || current.right > rail.right + 1
     }
     const reflow = !changed && !mark.getAnimations().length
     mark.toggleAttribute('data-static', !previous || offscreen || reflow)
     mark.hidden = false
-    Object.assign(mark.style, box)
+    mark.style.transform = `translate(${box.left}px, ${box.top}px)`
+    mark.style.width = box.width + 'px'
+    mark.style.height = box.height + 'px'
     last = box
     previous = target
   }

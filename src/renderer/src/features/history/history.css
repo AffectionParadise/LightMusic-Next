@@ -286,7 +286,7 @@
   .hist-page .hist-filter-button {
     width: 108px;
   }
-  .hist-page .hist-filter-button:lang(en) {
+  .hist-page .hist-filter-button:where(:lang(en)) {
     width: 116px;
   }
   .hist-selection {
@@ -303,7 +303,7 @@
   .hist-merge-label {
     display: none;
   }
-  .hist-page :is(.hist-merge, .hist-grouping) {
+  .hist-page .hist-organize button {
     padding-inline: 8px;
     gap: 4px;
   }
@@ -356,23 +356,26 @@
   .hist-reading div span {
     font-size: 11px;
   }
-  .hist-page[data-view='timeline'] .hist-selection {
+}
+@container history (max-width: 670px) {
+  /* 三个视图同时切换紧凑布局，给已选数量留出空间，也避免换页时右侧按钮横移。 */
+  .hist-selection {
     grid-template-columns: auto 76px var(--hist-button);
   }
-  .hist-page[data-view='timeline'] .hist-play {
+  .hist-page .hist-play {
     min-width: 0;
     width: var(--hist-button);
     padding: 0;
   }
-  .hist-page[data-view='timeline'] .hist-play span {
+  .hist-page .hist-play span {
     display: none;
   }
 }
-@container history (max-width: 550px) {
-  .hist-page[data-view='timeline'] .hist-filter-button {
+@container history (max-width: 565px) {
+  .hist-page .hist-filter-button {
     width: 70px;
   }
-  .hist-page[data-view='timeline'] .hist-filter-label {
+  .hist-filter-label {
     display: none;
   }
 }
@@ -401,13 +404,41 @@
     flex: none;
   }
 }
-@container history (width < 470px) {
+/* 时间轴英文分组、六位数选区和滚动条需要共同占位，计数动画期间也不改变行数。 */
+@container history (width < 520px) {
   .hist-header {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'heading' 'summary' 'views' 'period' 'tools' 'playback';
   }
   .hist-view-tools {
     flex-wrap: wrap;
+  }
+  .hist-filter-button {
+    margin-inline-start: auto;
+  }
+}
+/* 时间轴和排序工具保持同一行高，避免切换视图时播放按钮被挤到下一行。 */
+@container history (max-width: 320px) {
+  .hist-page .hist-grouping:lang(en) {
+    min-width: 0;
+  }
+  .hist-grouping span {
+    display: none;
+  }
+  .hist-page .hist-organize button {
+    padding-inline: 5px;
+  }
+}
+@container history (max-width: 240px) {
+  .hist-page {
+    --side: clamp(6px, (100cqw - 200px) / 2, 14px);
+  }
+  .hist-selection {
+    gap: 4px;
+  }
+  .hist-selection .hist-count {
+    padding-inline: 4px;
+    gap: 3px;
   }
 }
 @container history (max-height:535px) {
