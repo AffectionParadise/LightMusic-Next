@@ -163,15 +163,22 @@ export function watchSize(el: HTMLElement, place?: () => void) {
   const resize = () => {
     motion?.cancel()
     cancelAnimationFrame(resizing)
-    resizing = requestAnimationFrame(() => { resizing = 0 })
+    resizing = requestAnimationFrame(() => {
+      resizing = 0
+      if (!last || (last.vw === innerWidth && last.vh === innerHeight)) return
+      // 位置变化不会通知尺寸观察器，重新记录落点。尺寸同时变化时留给观察器统一处理。
+      const box = el.getBoundingClientRect()
+      if (Math.abs(box.width - last.width) > 0.1 || Math.abs(box.height - last.height) > 0.1) return
+      last = { ...last, x: box.left + box.width / 2, y: box.top + box.height / 2, vw: innerWidth, vh: innerHeight }
+    })
   }
   const observer = new ResizeObserver(([entry]) => {
     place?.()
     const old = last
     const { inlineSize: width, blockSize: height } = entry.borderBoxSize[0]
     // 取上次动画此刻实际显示的边框。进度已包含缓动，不能从上次目标尺寸重新起步。
-    const left = 1 - (motion?.effect?.getComputedTiming().progress ?? 1)
-    const dx = start.dx * left, dy = start.dy * left
+    const remaining = 1 - (motion?.effect?.getComputedTiming().progress ?? 1)
+    const dx = start.dx * remaining, dy = start.dy * remaining
     const box = el.getBoundingClientRect()
     const x = place ? parseFloat(el.style.left) + width / 2 : box.left + box.width / 2 - dx
     const y = place ? parseFloat(el.style.top) + height / 2 : box.top + box.height / 2 - dy
@@ -219,8 +226,8 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     const ratio = (n: number) => Math.max(0.84, Math.min(1.16, n))
     const delta = (n: number) => Math.min(30, Math.max(-30, n))
     start = {
-      sx: ratio(old.width * (1 + (start.sx - 1) * left) / width),
-      sy: ratio(old.height * (1 + (start.sy - 1) * left) / height),
+      sx: ratio(old.width * (1 + (start.sx - 1) * remaining) / width),
+      sy: ratio(old.height * (1 + (start.sy - 1) * remaining) / height),
       dx: delta(old.x + dx - x),
       dy: delta(old.y + dy - y)
     }

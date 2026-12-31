@@ -248,7 +248,7 @@ export function HistoryFilters({
                 }
               >
                 <Icon name={f.sessions ? 'historySessions' : 'historyDays'} size={16} />
-                  <span>{f.sessions ? t('按片段', 'By session') : t('按日期', 'By day')}</span>
+                <span>{f.sessions ? t('按片段', 'By session') : t('按日期', 'By day')}</span>
                 <ArrowLeftRight size={14} aria-hidden />
               </button>
               <button

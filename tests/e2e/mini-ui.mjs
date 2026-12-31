@@ -412,6 +412,20 @@ export async function testMini({ app, w, send, read, snap, click }) {
   assert.ok(settled, 'interrupted motion must preserve width and reopen the menu')
   await checkSurface(mini, '.mini-drawer')
   assert.equal(await mini.evaluate(() => innerHeight), sizes.at(-1))
+  // 末行与分隔线必须一起排进抽屉，不能依赖滚动才能看到退出操作。
+  const layout = await mini.locator('.mini-actions').evaluate(actions => {
+    const area = actions.closest('.mini-page').getBoundingClientRect()
+    const buttons = Array.from(actions.querySelectorAll('button'))
+    return buttons.map((button, index) => {
+      const box = button.getBoundingClientRect()
+      const pair = index % 2 ? buttons[index - 1].getBoundingClientRect() : box
+      return [button.textContent, box.bottom - area.bottom, box.top - pair.top,
+        button.scrollWidth - button.clientWidth, button.scrollHeight - button.clientHeight]
+    })
+  })
+  assert.ok(layout.length >= 8 && layout.every(([, bottom, dy, x, y]) =>
+    bottom <= 1 && Math.abs(dy) < 1 && x <= 1 && y <= 1), JSON.stringify(layout))
+  console.log('PASS mini action rows', layout.length)
   await mini.evaluate(() => {
     window.panelOpacities = []
     const sample = () => {

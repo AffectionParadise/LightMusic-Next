@@ -119,7 +119,8 @@ try {
   if (env.LIGHTMUSIC_UI_DESKTOP) console.log('BACKEND WebGL2', webGL)
   const ids = process.argv.includes('--all')
     ? await w.locator('[data-edit]:not([data-edit="normal"])').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
-    : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
+    : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage',
+        'mod:lizi-008-snow:stage', 'mod:signal-channel:signal-channel']
   for (const id of ids) {
     if (process.env.LIGHTMUSIC_UI_DESKTOP || process.argv.includes('--all')) console.log('Inspector', id)
     const entry = w.locator('[data-edit="' + id + '"]')
@@ -146,19 +147,23 @@ try {
       earlyEditor = await frame.locator('.exact-editor input').elementHandle()
     }
     const particlePreview = async () => {
-      const host = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
-      assert.ok(host, id + ' preview host')
-      const currentStage = (f) => f.parentFrame() === host && f.url() === 'about:srcdoc'
-      const child = host.childFrames().find(currentStage) ?? await w.waitForEvent('framenavigated', currentStage)
-      await child.waitForLoadState('load')
+      // 切换样式期间旧预览可能仍在退场。通过当前舞台的实际内容取得子帧，跳过临时空文档。
+      const screen = w.frameLocator('.fx-screen iframe[data-stage-state=ready][data-stage-mode="' + id + '"]')
+      const stage = screen.frameLocator('#stage[data-mode="' + id + '"] iframe[data-folia-clock]:not([inert] *)')
       const glyph = domLyrics.get(id)
-      if (glyph) {
-        await child.locator(glyph + ':visible').filter({ hasText: /\S/ }).first().waitFor()
-      } else if (webGL || !env.LIGHTMUSIC_UI_DESKTOP) {
-        await child.waitForFunction(() => {
-          const canvas = document.querySelector('canvas')
-          return canvas && canvas.width > 0 && canvas.height > 0
-        })
+      const snow = id === 'mod:lizi-008-snow:stage'
+      const checkCanvas = !glyph && (snow || webGL || !env.LIGHTMUSIC_UI_DESKTOP)
+      const content = glyph
+        ? stage.locator(glyph + ':visible').filter({ hasText: /\S/ })
+        : stage.locator(checkCanvas ? (snow ? 'canvas#c' : 'canvas') : 'body:has(*)')
+      const element = await content.first().elementHandle()
+      const child = await element.ownerFrame()
+      assert.equal(child?.url(), 'about:srcdoc', id + ' preview document')
+      await child.waitForLoadState('load')
+      if (checkCanvas) {
+        // 内嵌动画时钟可能暂停。按实际画布检查，避免等待一个不会到来的动画帧。
+        await child.waitForFunction(canvas => canvas.isConnected && canvas.width > 0 && canvas.height > 0,
+          element, { polling: 50 })
       }
       return child
     }
@@ -182,12 +187,12 @@ try {
         await frame.locator('.exact-editor input').waitFor({ state: 'detached' })
       }
     } else {
-      const ready = w.locator('.fx-screen iframe[data-stage-state=ready]')
+      const ready = w.locator('.fx-screen iframe[data-stage-state=ready][data-stage-mode="' + id + '"]')
       const host = await (await ready.elementHandle()).contentFrame()
       await host.locator('#stage[data-mode="' + id + '"]').waitFor({ state: 'attached' })
       // 驱动仍在编译时可能显示占位图，切至下一检查器前先核对实际预览。
-      if (webGL && (id === 'nebbia' || id === 'mod:cocteau-dreams:lyric'))
-        await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0)
+      if (webGL && ['nebbia', 'mod:cocteau-dreams:lyric', 'mod:signal-channel:signal-channel'].includes(id))
+        await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0, undefined, { polling: 50 })
     }
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
