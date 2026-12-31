@@ -60,6 +60,9 @@ function stageBlend(value: unknown) {
 }
 
 // 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
+// 这些样式在纯软件后端会把全屏绘制排到下一次定位之后。只限播放页，并保留用户更低的上限。
+const softwareScenes = new Set(['hanabi', 'machi', 'nebbia', 'mod:wenflash:wenflash'])
+
 function loadTimeout(mode: string, software?: boolean) {
   return mode === 'machi' ? 20000 : software ? 15000 : 10000
 }
@@ -298,7 +301,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         wallpaper,
         relayActivity,
         staticMode: still,
-        frameLimit: limitStage ? Math.min(fps || 24, p.style === 'hanabi' ? 15 : 24) : fps,
+        frameLimit: limitStage ? Math.min(fps || 24, softwareScenes.has(p.style) ? 15 : 24) : fps,
         renderScale: limitStage ? Math.min(p.lyricRenderScale, 0.5) : p.lyricRenderScale,
         antialias: limitStage ? 'off' : p.lyricAntialias,
         sampling: limitStage ? undefined : display.sampling,

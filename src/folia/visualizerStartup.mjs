@@ -156,6 +156,24 @@ function community(code, path) {
 
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
+  // 四个 Pixi 样式都在暂停时响应调校、文件和时钟变化。连续消息合并到下一次实际绘制。
+  if (/\/(?:sonnet|tempera|lumiere|hanabi)\/create\w+PixiRuntime\.ts$/.test(path)) {
+    const queue = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+    let code = once(source, '    renderOnce() {', `    private pausedPaint = pausedFrames();
+    renderOnce() {
+        if (this.destroyed || !this.app.canvas.isConnected) return;
+        if (!this.options.paused) return this.drawStill();
+        this.pausedPaint.request(this.app.canvas, this.app.renderer.gl, () => this.drawStill());
+    }
+    private drawStill() {`)
+    code = once(code, '    setPaused(paused: boolean) {', `    setPaused(paused: boolean) {
+        if (!paused) this.pausedPaint.cancel();`)
+    code = once(code, '    destroy() {', `    destroy() {
+        this.pausedPaint.cancel();`)
+    return 'import { pausedFrames } from ' + queue + ';\n' + code
+  }
+  if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))
+    return once(source, '<div ref={hostRef}', '<div data-lm-hanabi={runtimeFailed ? "fallback" : "webgl"} ref={hostRef}')
   if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
     const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
     // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。

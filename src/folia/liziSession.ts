@@ -21,8 +21,12 @@ function sameLine(a: Line, b: Line) {
     sameItems(a.words, b.words, sameWord)
 }
 
-// 这三个内置舞台的 init 会重置歌词索引、歌曲信息和当前字形。其他模组仍按上游契约重新挂载。
-const replaceable = new Set(['lizi-674-neon-alley', 'lizi-582-tunnel', 'lizi-614-portal'])
+// 只对已核实 init 可重置时间轴、歌曲信息和字形的舞台复用上下文。
+// 切换歌词文件时不销毁仍在绘制的子帧，避免重新编译整套着色器。
+const replaceable = new Set([
+  'lizi-674-neon-alley', 'lizi-582-tunnel', 'lizi-614-portal',
+  'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass'
+])
 
 export function createLiziSession<T extends Snapshot & { staticMode: boolean }>(id: string, initial: T) {
   if (initial.staticMode || !replaceable.has(id)) return
