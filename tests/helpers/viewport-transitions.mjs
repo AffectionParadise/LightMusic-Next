@@ -195,6 +195,23 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   const menuButton = w.getByRole('button', { name: en ? 'Main menu' : '主菜单', exact: true })
   await open('queue')
   await next.waitFor()
+  // 在尺寸观察器下一次回调前读取同一帧，不能短暂沿用宽窗口的绝对坐标。
+  const queueBounds = await next.evaluate(async el => {
+    const layer = el.parentElement
+    await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    const original = layer.style.cssText
+    try {
+      return [[580, 390], [345, 245], [460, 326]].map(([width, height]) => {
+        layer.style.width = width + 'px'
+        layer.style.height = height + 'px'
+        const box = el.getBoundingClientRect(), area = layer.getBoundingClientRect()
+        return [box.left - area.left, box.top - area.top, area.right - box.right, area.bottom - box.bottom]
+      })
+    } finally {
+      layer.style.cssText = original
+    }
+  })
+  assert.ok(queueBounds.flat().every(edge => edge >= 11), 'queue insets ' + JSON.stringify(queueBounds))
   for (const size of [
     [1040, 680],
     [910, 600],
