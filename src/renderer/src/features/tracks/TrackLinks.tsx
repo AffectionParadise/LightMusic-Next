@@ -1,4 +1,5 @@
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { highlightKeywords } from '../../ui/searchHighlight'
 import { Fragment, type ReactNode } from 'react'
 import { MicVocal, UserRound } from 'lucide-react'
 import { currentEntity, type DetailPage } from '../../../../shared/profiles'
@@ -82,6 +83,7 @@ export function TrackLinks({
   only,
   compact,
   page,
+  keywords,
   navigate
 }: {
   track: CreditTrack
@@ -90,6 +92,7 @@ export function TrackLinks({
   only?: 'artists' | 'album'
   compact?: boolean
   page?: DetailPage
+  keywords?: readonly string[]
   navigate: (target: CreditTarget, slot: number) => void
 }) {
   const source = t.source || 'ALL'
@@ -97,7 +100,7 @@ export function TrackLinks({
   function link({ type, name, id, target }: Link, slot: number, menu = false) {
     if (!name || name === '—' || name === '-') return name
     if (currentEntity(page, source, type, id, name))
-      return menu ? name : <span className="credit-label" data-tip={name}>{name}</span>
+      return menu ? name : <span className="credit-label" data-tip={name}>{highlightKeywords(name, keywords)}</span>
     const title = creditHint(type === 'user' ? person : type, name, !!id, en)
     return (
       <button
@@ -112,7 +115,7 @@ export function TrackLinks({
         }}
       >
         {menu && (type === 'user' ? <UserRound aria-hidden /> : <MicVocal aria-hidden />)}
-        {menu ? <span>{name}</span> : name}
+        {menu ? <span>{name}</span> : highlightKeywords(name, keywords)}
       </button>
     )
   }

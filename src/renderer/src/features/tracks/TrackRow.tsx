@@ -8,6 +8,7 @@ import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PlayingMark, TrackBadges } from './TrackBadges'
 import { LinkedMv } from './TrackShortcuts'
 import { TrackLinks } from './TrackLinks'
+import { highlightKeywords } from '../../ui/searchHighlight'
 import { PlayCount } from './PlayCount'
 import { mediaTitle } from './mediaTitle'
 import './trackRow.css'
@@ -63,6 +64,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   remove?: () => void
   columns?: Columns
   queueTitle?: ReactNode
+  keywords?: readonly string[]
   queueStatus?: ReactNode
   queueAction?: ReactNode
   children?: ReactNode
@@ -165,6 +167,7 @@ export function TrackCells({
   more,
   closeMore,
   queueTitle,queueStatus,queueAction,
+  keywords,
   remove,
   columns,
   children
@@ -214,13 +217,15 @@ export function TrackCells({
         }
       >
         {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
-        <strong data-tip={description}>{title === t.title ? queueTitle ?? title : title}</strong>{queueStatus}
+        <strong data-tip={description}>
+          {title === t.title && queueTitle != null ? queueTitle : highlightKeywords(title, keywords)}
+        </strong>{queueStatus}
         {blocked && <small className="fav-blocked">{blocked}</small>}
         {stamp && <small className="fav-stamp" data-tip={saved}>{stamp}</small>}
         {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
       </TrackTitle>
       {navigate && !columns ? (
-        <TrackLinks page={page} track={t} en={en} columns navigate={navigate} />
+        <TrackLinks page={page} track={t} en={en} columns navigate={navigate} keywords={keywords} />
       ) : (
         <>
           {(['first', 'second'] as const).map((key) => {

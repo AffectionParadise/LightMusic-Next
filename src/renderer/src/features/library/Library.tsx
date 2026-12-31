@@ -391,6 +391,8 @@ export function Library({
               en={en}
               playingPage={playingPage}
               request={catalogue}
+              keywords={catalogSearch ? lookup.keywords : undefined}
+              onLookupSettled={catalogSearch ? lookup.settleLookup : undefined}
               back={catalogSearch ? backToSearch : () => setCatalogue(undefined)}
             />
           )

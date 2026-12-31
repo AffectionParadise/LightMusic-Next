@@ -76,6 +76,10 @@ try {
         event.sender.send('lookup-ready', {id, page:{...result, items:rows.slice(0,2)}})
         await new Promise(resolve=>{globalThis.finishBatch=resolve})
       }
+      if (term === '清空前') {
+        await new Promise(resolve => { globalThis.finishPending = resolve })
+        event.sender.send('lookup-ready', { id, page: result })
+      }
       return result
     })
   })
@@ -94,6 +98,7 @@ try {
   assert.equal(await w.locator('.track.item').count(), 0)
   await input.dispatchEvent('compositionend')
   await w.locator('#lookup-tip-0').waitFor()
+  assert.equal(await w.locator('#lookup-tip-0 mark').textContent(), '输入法')
   await input.press('ArrowDown')
   await w.locator('#lookup-tip-1').hover()
   assert.equal(await input.getAttribute('aria-activedescendant'), 'lookup-tip-1')
@@ -102,7 +107,9 @@ try {
   assert.equal(await w.locator('#lookup-tip-0').getAttribute('aria-selected'), 'true')
   await input.press('Enter')
   await w.locator('[data-track="输入法 建议一 KW music 1"]').waitFor()
+  assert.deepEqual(await w.locator('.track.item').first().locator('mark').allTextContents(), ['输入法', '建议一'])
   await input.fill('修改')
+  assert.equal(await w.locator('.track.item mark').count(), 0)
   await w.locator('#lookup-tip-0').waitFor()
   await input.press('Escape')
   assert.equal(await w.locator('#lookup-tip-0').count(), 0)
@@ -111,6 +118,36 @@ try {
   await w.locator('[data-track="更换20 KW music 1"]').waitFor()
   await w.waitForTimeout(240)
   assert.equal(await w.locator('.track.item').first().getAttribute('data-track'), '更换20 KW music 1')
+  const clearPending = async () => {
+    await search('清空前')
+    await w.locator('.lookup-field .field-clear').click()
+    await app.evaluate(() => {
+      globalThis.finishPending()
+      globalThis.finishPending = undefined
+    })
+    await w.waitForTimeout(240)
+    assert.equal(await w.locator('.search-page :is(.track.item, .tile, .lookup-term, mark)').count(), 0)
+    assert.equal(await input.inputValue(), '')
+    assert.ok(await input.evaluate(el => document.activeElement === el))
+  }
+  await clearPending()
+  // 真实下拉选择的 change 先于 Chromium 还焦，直接设置 select 值无法覆盖这段时序。
+  const cdp = await w.context().newCDPSession(w)
+  await input.focus()
+  await cdp.send('Input.imeSetComposition', { text: 'zhou', selectionStart: 4, selectionEnd: 4 })
+  await w.locator('.lookup-field .field-clear').click()
+  assert.equal(await input.inputValue(), '')
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  await input.fill('周深')
+  await cdp.send('Input.imeSetComposition', { text: 'shen', selectionStart: 4, selectionEnd: 4 })
+  assert.equal(await input.inputValue(), '周深shen')
+  await picker.click()
+  await w.locator('select:open').waitFor()
+  await picker.locator('option[value=NC]').click()
+  await w.locator('[data-track="周深 NC music 1"]').waitFor()
+  await w.waitForFunction(() => document.activeElement?.matches('.lookup-field input'))
+  assert.equal(await input.inputValue(), '周深')
+  assert.equal(await w.locator('.track.item').first().locator('mark').textContent(), '周深')
   await input.fill('https://music.163.com/#/playlist?id=12345')
   await w.locator('.lookup-direct').waitFor()
   await input.press('Enter')
@@ -120,13 +157,17 @@ try {
   await input.fill('')
   await type.selectOption('album')
   await picker.selectOption('NC')
+  await clearPending()
   await search('早到')
   await w.locator('.tile>button').first().press('Enter')
   await w.locator('.entity-detail').waitFor()
   await app.evaluate(()=>globalThis.finishBatch())
   await w.keyboard.press('Alt+ArrowLeft')
   await w.getByText('早到 NC album 30',{exact:true}).waitFor({state:'attached'})
+  assert.equal(await w.locator('.tile strong mark').count(), 30)
   await input.fill('')
+  assert.equal(await w.locator('.tile strong').count(), 30)
+  assert.equal(await w.locator('.tile strong mark').count(), 0)
   const keys = await type
     .locator('option')
     .evaluateAll((rows) => rows.map((t) => t.value).filter((k) => !k.endsWith('Id')))
@@ -174,6 +215,7 @@ try {
       const title = '样本 ' + current + ' '
       const at = (n) => w.getByText(title + n, { exact: true }).first()
       await at(1).waitFor()
+      assert.equal(await at(1).locator('mark.lookup-match').textContent(), '样本', current)
       const icon = source === 'DB' && kind === 'radio' ? 'sourceFilm' : categoryIcons[kind]
       assert.equal(await selectedIcon.getAttribute('data-icon'), icon, current)
       if (kind === 'music' && source === 'NC') {
@@ -188,6 +230,7 @@ try {
       )
       await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight))
       await at(31).waitFor({ state: 'attached' })
+      assert.equal(await at(31).locator('mark.lookup-match').textContent(), '样本', current)
       const click =
         kind === 'music'
           ? w.locator('.track.item[data-row="30"] .credit').first()

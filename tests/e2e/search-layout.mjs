@@ -639,7 +639,16 @@ try {
   await w.keyboard.press(findKey)
   await checkDock()
   assert.equal(await input.inputValue(), '晴天')
-  await section.locator('.lookup-tabs button[data-kind="artist"]').click()
+  // 200% 缩放下英文名称可能收进更多。两种入口都必须把选中的分类带回可见标签。
+  const artistTab = section.locator('.lookup-tabs button[data-kind="artist"]')
+  if (await artistTab.isVisible()) await artistTab.click()
+  else {
+    const artist = modes.locator('option[value=artist]:not([hidden])')
+    assert.equal(await artist.count(), 1)
+    await modes.click()
+    await section.locator('.lookup-more select:open').waitFor()
+    await artist.click()
+  }
   await section.locator('.lookup-tabs button[data-kind="artist"][aria-pressed="true"]').waitFor()
   await settings({ language: 'zh', barLift: 0 })
   await zoomTo(1)

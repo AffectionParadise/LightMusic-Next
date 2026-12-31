@@ -1,3 +1,18 @@
+/* 保留原字宽和行高，命中词不能挤动省略号、歌手链接或建议行的选中背景。 */
+.lookup-match {
+  color: color-mix(in srgb, var(--accent) 62%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 3px;
+  box-decoration-break: clone;
+  font: inherit;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .lookup-match {
+    color: MarkText;
+    background: Mark;
+  }
+}
 .search-page .search-feedback {
   min-height: 34px;
   margin: 0 2px 5px;

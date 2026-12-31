@@ -65,6 +65,8 @@ export type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   memoryScope?: string
   playingPage: () => void
   request?: CatalogueRequest
+  keywords?: readonly string[]
+  onLookupSettled?: (id: number) => void
   entryMotion?: ArtworkMotion
   saved?: {
     kind: Entity['kind'] | 'mv'

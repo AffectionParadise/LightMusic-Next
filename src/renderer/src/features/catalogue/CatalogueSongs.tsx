@@ -1,4 +1,5 @@
 import { selectedTextIn } from '../../ui/textSelection'
+import { highlightKeywords } from '../../ui/searchHighlight'
 import { captureRowClick, isRowContent, isRowDoubleClick } from '../../ui/rowActions'
 import { listDelete, pickRows, rowDestination } from '../../ui/listKeys'
 import { blockedShortcut } from '../../../../shared/keys'
@@ -20,10 +21,11 @@ import { Btn } from '../../ui/Btn'
 import type { StationProps } from './catalogueResult'
 import type { CatalogueSession } from './useCatalogueSession'
 
-function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
+function LyricExcerpt({ hit, en, active }: { hit?: LyricHit; en: boolean; active: boolean }) {
   if (!hit)
     return <p className="lyric-excerpt muted">{en ? 'No matching line available' : '暂无匹配的歌词片段'}</p>
-  const { text, ranges } = hit
+  const { text } = hit
+  const ranges = active ? hit.ranges : []
   const part = (start: number, end?: number) => text.slice(start, end).replaceAll('\n', '　')
   return (
     <p className="lyric-excerpt" dir="auto" data-tip={text}
@@ -41,11 +43,12 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 
 type Props = Pick<StationProps, 's' | 'send' | 'en' | 'open'> & {
   session: CatalogueSession
+  keywords?: readonly string[]
   favoriteMark: (item: Track) => React.ReactNode
   resourceActions: (item: Track) => React.ReactNode
 }
 
-export function CatalogueSongs({ s, send, en, open, session, favoriteMark, resourceActions }: Props) {
+export function CatalogueSongs({ s, send, en, open, session, keywords, favoriteMark, resourceActions }: Props) {
   const cn = (a: string, b: string) => (en ? b : a)
   const { result, visit, nav: { inDiscover }, header: { rankId } } = session
   const {
@@ -184,6 +187,7 @@ export function CatalogueSongs({ s, send, en, open, session, favoriteMark, resou
           >
             {!t.video ? (
               <TrackCells
+                keywords={keywords}
                 s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={ordinal == null ? i : ordinal - 1}
                 leader={leader} ranked={rank != null}
                 current={playing} selected={selected.includes(i)} liked={favorites.has(t.id)}
@@ -203,7 +207,7 @@ export function CatalogueSongs({ s, send, en, open, session, favoriteMark, resou
                 more={(button) => rowMenu(i, button)}
                 closeMore={context?.index === i && context.anchor instanceof HTMLElement ? () => showContext(undefined) : undefined}
               >
-                {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
+                {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} active={keywords?.length !== 0} />}
               </TrackCells>
             ) : (
               <>
@@ -218,10 +222,11 @@ export function CatalogueSongs({ s, send, en, open, session, favoriteMark, resou
                 />
                 <div className="song grow">
                   <strong data-tip={videoSource ? rowTitle + ' · ' + videoSource : rowTitle}>
-                    {favoriteMark(t)}{rowTitle}
+                    {favoriteMark(t)}{highlightKeywords(rowTitle, keywords)}
                   </strong>
                   <span>
                     <TrackLinks
+                      keywords={keywords}
                       page={result}
                       track={t}
                       en={en}

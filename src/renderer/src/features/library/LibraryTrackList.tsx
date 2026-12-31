@@ -162,6 +162,7 @@ export function LibraryTrackList({
                 }}
               >
                 <TrackCells
+                  keywords={online ? lookup.keywords : undefined}
                   columns={local?{first:cell(t,a,en),second:cell(t,b,en),firstKey:a,secondKey:b}:undefined}
                   s={s} send={send} en={en} track={t} index={i}
                   current={on} selected={picked.has(i)} liked={liked.has(t.id)}

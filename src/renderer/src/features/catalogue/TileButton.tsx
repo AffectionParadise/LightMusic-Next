@@ -11,7 +11,7 @@ type Props = {
   imageKey?: string
   entityKind?: Entity['kind']
   title: ReactNode
-  subtitle: string
+  subtitle: ReactNode
   hint: string
   plays?: number
   open: (origin: HTMLButtonElement) => void

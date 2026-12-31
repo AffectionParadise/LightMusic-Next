@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { highlightKeywords } from '../../ui/searchHighlight'
 import { ArrowUpRight } from 'lucide-react'
 import type { Entity } from '../../../../shared/model'
 import type { Shared } from '../../lib/appContract'
@@ -17,6 +18,7 @@ import { DownloadAll } from '../tracks/DownloadAll'
 import { externalTile, type Result } from './catalogueResult'
 
 type DiscoverTilesProps = {
+  keywords?: readonly string[]
   showPlays: boolean
   send: Shared['send']
   en: boolean
@@ -40,6 +42,7 @@ type DiscoverTilesProps = {
 
 /** 渲染目录卡片和卡片操作，页面入口只负责请求状态和面板编排。 */
 export function DiscoverTiles({
+  keywords,
   showPlays,
   send,
   en,
@@ -125,8 +128,10 @@ export function DiscoverTiles({
                 cover={url}
                 open={(origin) => openTile(t, origin)}
                 play={playAll}
-                title={<>{favoriteMark(t)}{t.name}</>}
-                subtitle={subtitle}
+                title={<>{favoriteMark(t)}{highlightKeywords(t.name, keywords)}</>}
+                subtitle={keywords?.length && t.by ? (
+                  <>{subtitle.slice(0, -t.by.length)}{highlightKeywords(t.by, keywords)}</>
+                ) : subtitle}
                 plays={showPlays ? detailCounts.current.get(key) ?? t.plays : undefined}
                 hint={
                   t.userStats || t.trackCount != null || t.description || t.published

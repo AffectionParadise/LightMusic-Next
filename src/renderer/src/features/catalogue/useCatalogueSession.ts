@@ -295,8 +295,8 @@ export function useCatalogueSession(props: StationProps) {
     setAttempt(() => () => void load(kind, term, page, name, detailCard ? 'replace' : false, target, true, programCategory, author, originalOrder))
     error('')
     let previewed = false
+    const interactive = !push && !request?.fromPlayer && !request?.name && request?.kind === kind && isLookup(kind)
     try {
-      const interactive = !push && !request?.fromPlayer && !request?.name && request?.kind === kind && isLookup(kind)
       const data = interactive ? await api.lookup({
         kind, term, page, source: target, category: programCategory, retry: force, originalOrder
       }, partial => {
@@ -418,6 +418,7 @@ export function useCatalogueSession(props: StationProps) {
         error(catalogueError(cn, reason, { target, kind, term }))
       }
     } finally {
+      if (interactive && page === 1) props.onLookupSettled?.(request.id)
       if (pages.current(key)) wait(false)
     }
   }

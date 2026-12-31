@@ -2,14 +2,14 @@ import { useRecentSearches } from './useRecentSearches'
 import { programInput } from '../../../../shared/radio'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../lib/appContract'
-import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
-import { useResultSelection } from '../../lib/Interactions'
-import { api } from '../../audio/audio'
+import { type RefObject, useState, useLayoutEffect, useEffect, useRef } from 'react'
+import { useSearchSuggestions } from './useSearchSuggestions'
 import { SearchHistoryList } from './SearchHistoryList'
 import { History, ArrowUpLeft, ChevronDown, Search, ArrowRight, Link2 } from 'lucide-react'
 import { ListViewport } from '../../ui/ListViewport'
 import { Layer } from '../../ui/Popups'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
+import { highlightKeywords } from '../../ui/searchHighlight'
 import { Reveal } from '../../ui/Disclosure'
 import { SourcePicker, searchSources, idTypeLabels, CategoryIcon, SearchTypes } from './SearchTypes'
 import { channels } from '../../../../shared/sources'
@@ -38,6 +38,7 @@ export function SearchPanel({
   changeSource,
   restore,
   edit,
+  cancelPending,
   open,
   submit
 }: Pick<Shared, 's' | 'en' | 'send'> & {
@@ -50,6 +51,7 @@ export function SearchPanel({
   changeSource: (key: string) => void
   restore: () => void
   edit: (text: string) => void
+  cancelPending: () => void
   open: (kind: string, source: string, id: string) => void
   submit: (text: string) => void
 }) {
@@ -90,13 +92,16 @@ export function SearchPanel({
   useLayoutEffect(() => {
     input.current?.setCustomValidity(problem)
   }, [input, problem])
-  const [tips, setTips] = useState<string[]>([])
-  const { selection: active, select: setActive, pointerProps, clearPreview } = useResultSelection(-1)
+  const leavingComposition = useRef(false)
+  const [clearing, keepClear] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [composing, compose] = useState(false)
+  const [preedit, compose] = useState<string>()
+  useLayoutEffect(() => compose(undefined), [q, source, kind])
+  const composing = preedit !== undefined
+  const value = preedit ?? q
   const music = kind === 'music',
     byId = kind.endsWith('Id')
-  const inputTerm = q.trim()
+  const inputTerm = value.trim()
   const link = /^https?:\/\//i.test(inputTerm)
   const biliId =
     (source === 'BI' || source === 'ALL') && /^(?:BV[a-zA-Z0-9]{10}|a[uvm]\d+|ml\d+)$/.test(inputTerm)
@@ -114,30 +119,14 @@ export function SearchPanel({
     setProblem('')
   }, [kind, source, hasResults])
   const canHint = !byId && !direct && !link && !composing && !showHistory
-  const offer = canHint && !!inputTerm && editing && s.prefs.suggest
+  const offer = canHint && !!inputTerm && inputTerm.length <= 200 && editing && s.prefs.suggest
   const trends = canHint && !inputTerm && !hasResults && s.prefs.hotSearch && supports(source, 'trends')
   const text = music
     ? cn('搜索在线歌曲', 'Search songs')
     : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
-  useEffect(() => {
-    setTips([])
-    setActive(-1)
-    if (!offer || !supports(source, 'suggest')) return
-    let alive = true
-    const task = setTimeout(() => {
-      void api
-        .discover('suggest', inputTerm, 1, source)
-        .then((r) => {
-          if (alive) setTips([...new Set(r.notes || [])].filter(Boolean).slice(0, 7))
-        })
-        .catch(() => {})
-    }, 300)
-    return () => {
-      alive = false
-      clearTimeout(task)
-    }
-  }, [source, kind, inputTerm, offer, input])
-  const visible = !!(editing && inputTerm && tips.length && offer)
+  const { tipKey, tips, keywords, active, setActive, pointerProps, clearPreview } =
+    useSearchSuggestions(source, kind, inputTerm, offer)
+  const visible = tips.length > 0
   const pick = (value: string) => {
     showRecent(false)
     setProblem('')
@@ -208,7 +197,20 @@ export function SearchPanel({
   const hint = useSearchHint(input, textHint, text, byId ? cn('编号或链接', 'ID or link') : cn('搜索', 'Search'))
   return (
     <>
-      <div className="lookup-chrome">
+      <div
+        className="lookup-chrome"
+        onPointerDownCapture={(e) => {
+          // Chromium 在选择器获得焦点前先把拼音原样结束，不能将它当成已确认的搜索词。
+          const target = e.target as Element
+          leavingComposition.current = composing && !!target.closest('.source-picker, .lookup-tabs, .field-clear')
+          // 空框开始组字时，丢弃拼音会让清空键在 pointerdown 与 click 之间失效。
+          keepClear(composing && !!target.closest('.field-clear'))
+        }}
+        onPointerCancel={() => keepClear(false)}
+        onBlurCapture={(e) => {
+          if (e.target.matches('.field-clear')) keepClear(false)
+        }}
+      >
         <div className="explore-heading lookup-heading">
           <h1>{cn('搜索', 'Search')}</h1>
           <div className="grow lookup-change-slot" aria-hidden="true">
@@ -307,8 +309,8 @@ export function SearchPanel({
             maxLength={2000}
             ref={input}
             {...hint}
-            data-tip={!q ? hint['aria-description'] : undefined}
-            value={q}
+            data-tip={!value ? hint['aria-description'] : undefined}
+            value={value}
             role="combobox"
             aria-invalid={!!problem}
             aria-describedby={problem ? 'lookup-problem' : undefined}
@@ -318,10 +320,16 @@ export function SearchPanel({
             aria-activedescendant={visible && active >= 0 ? 'lookup-tip-' + active : undefined}
             onFocus={() => showRecent(false)}
             onBlur={() => setEditing(false)}
-            onCompositionStart={() => compose(true)}
-            onCompositionEnd={() => {
-              compose(false)
-              setEditing(true)
+            onCompositionStart={(e) => {
+              leavingComposition.current = false
+              cancelPending()
+              compose(e.currentTarget.value)
+            }}
+            onCompositionEnd={(e) => {
+              compose(undefined)
+              if (leavingComposition.current && e.currentTarget.value === preedit) return
+              edit(e.currentTarget.value)
+              setEditing(document.activeElement === e.currentTarget)
             }}
             onChange={(e) => {
               // 上次提交可能已将仍有焦点的输入框滚出视口。
@@ -329,14 +337,15 @@ export function SearchPanel({
               setEditing(true)
               setActive(-1)
               setProblem('')
-              edit(e.target.value)
+              // 拼音只留在输入框，不能写入可恢复的草稿或触发跨音源查询。
+              if (composing || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
+              else edit(e.currentTarget.value)
             }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229 || composing) {
-                if (e.key === 'Enter') {
-                  e.stopPropagation()
-                  e.preventDefault()
-                }
+                e.stopPropagation()
+                if (e.key === 'Tab') leavingComposition.current = true
+                if (e.key === 'Enter') e.preventDefault()
                 return
               }
               if (visible && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -364,10 +373,12 @@ export function SearchPanel({
             }}
           />
           <FieldClear
-            visible={!!q}
+            visible={!!value || clearing}
             label={cn('清除输入', 'Clear input')}
             size={17}
             onClear={() => {
+              keepClear(false)
+              compose(undefined)
               edit('')
               setProblem('')
             }}
@@ -380,7 +391,7 @@ export function SearchPanel({
             <span>{byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}</span>
             {byId || deep ? <ArrowRight size={17} /> : <Search size={17} />}
           </button>
-          <Layer fadeOnly>
+          <Layer fadeOnly key={tipKey}>
             {visible && (
               <div
                 id="lookup-suggestions"
@@ -402,7 +413,7 @@ export function SearchPanel({
                     onClick={() => pick(item)}
                   >
                     <CategoryIcon source={source} kind={kind} />
-                    <span>{item}</span>
+                    <span>{highlightKeywords(item, keywords)}</span>
                     <small>
                       {history.includes(item)
                         ? cn('最近', 'Recent')
@@ -447,7 +458,6 @@ export function SearchPanel({
             setEditing(false)
             const fallback = changeKind(key, quick)
             announce(fallback ? { from: source, to: fallback, kind: key } : undefined)
-            input.current?.focus()
           }}
         />
       </div>

@@ -2,11 +2,12 @@ import type { launchPage } from '../../../../core/browseMemory'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { batchWindow } from '../../../../core/batches'
 import { appendPage } from '../../../../core/appendPage'
-import { useRef, useState, useEffect, useLayoutEffect } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react'
+import { searchTerms } from '../../ui/searchHighlight'
 import { programInput, programLink } from '../../../../shared/radio'
 import { validTarget } from '../catalogue/searchTarget'
 import type { Track } from '../../../../shared/model'
-import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
+import { anotherPage, isLookup, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
 import { api } from '../../audio/audio'
 import type { Shared } from '../../lib/appContract'
@@ -54,6 +55,10 @@ export function useLibrarySearch({
   useRecord('sort', 'search.order', originalOrder ? 'source' : '')
   const [report,summary]=useState<SearchPage>()
   const submitted=useRef('')
+  const pending = useRef<number | null>(null)
+  const term = kind === 'music' ? submitted.current : catalogue?.term
+  const keywords = useMemo(() => isLookup(kind) && q.trim() === term && !/^(?:https?:\/\/|id:)/i.test(term)
+    ? searchTerms(term) : [], [kind, q, term])
   const keywordMode = useRef<{ kind: string; source: string; draft: string } | null>(null)
   const scrollMark = useRef(0)
   const [condensed, condense] = useState(false)
@@ -95,6 +100,8 @@ export function useLibrarySearch({
     clearResults(page === 'search')
   }, [p.defaultSource, p.rememberSources])
   function clearResults(resetList = true) {
+    pending.current = null
+    newSearch.current = false
     scrollMark.current = 0
     if (resetList) {
       find('')
@@ -114,6 +121,17 @@ export function useLibrarySearch({
     setMore(false)
     hint('')
   }
+  // 已完成的列表保留到下一次提交。改写草稿时只撤掉尚未完成的首屏，避免慢响应重新占据页面。
+  function cancelPending() {
+    if (pending.current === request.current) clearResults()
+  }
+  function settleLookup(id: number) {
+    if (pending.current === id) pending.current = null
+  }
+  function edit(text: string) {
+    if (text.trim() !== q.trim()) cancelPending()
+    query(text)
+  }
   const focusOnReturn = useRef(false)
   useLayoutEffect(() => {
     if (catalogue || !focusOnReturn.current) return
@@ -127,8 +145,22 @@ export function useLibrarySearch({
     scroll.current?.scrollTo(0, 0)
     if (!catalogue) input.current?.focus()
   }
+  function focusAfterChoice() {
+    const field = input.current
+    if (page !== 'search' || !field) return
+    const picker = document.activeElement?.closest('.lookup-chrome select')
+    if (!picker) return field.focus()
+    // 原生下拉框在 change 之后才把焦点从 option 还给 select。用户已经移走焦点时不再接管。
+    requestAnimationFrame(() => {
+      if (input.current === field && document.activeElement === picker && !picker.matches(':open'))
+        field.focus({ preventScroll: true })
+    })
+  }
   function changeKind(key: string, quick = false) {
-    if (key === kind) return
+    if (key === kind) {
+      if (quick) focusAfterChoice()
+      return
+    }
     if (key.endsWith('Id')) rememberKeyword()
     const options = searchSources(key)
     const remembered = p.rememberSources && s.sourceMemory[key]
@@ -144,7 +176,7 @@ export function useLibrarySearch({
     else pickCatalog(next)
     clearResults()
     setKind(key)
-    if (page === 'search') input.current?.focus()
+    focusAfterChoice()
     if (quick && options.includes(prior) && !kind.endsWith('Id') && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
     // 只有切换分类导致原音源不可用时才提示，不干扰主动选源或恢复分类偏好。
     if (!options.includes(prior)) return next
@@ -153,7 +185,7 @@ export function useLibrarySearch({
     const mode = kind === 'music' ? sourceMode(key) : kind
     clearResults()
     setKind(mode)
-    input.current?.focus()
+    focusAfterChoice()
     if (mode === 'music') pick(key)
     else pickCatalog(key)
     if (p.rememberSources) send({ type: 'rememberSource', id: mode, name: key })
@@ -236,7 +268,9 @@ export function useLibrarySearch({
         }
         // 保留显式输入的链接和前缀供返回编辑，目录请求只带规范编号。
         query(byId ? original : term)
-        setCatalogue({ kind: mode, term, source: src, id: ++request.current, byId })
+        const id = ++request.current
+        pending.current = isLookup(mode) ? id : null
+        setCatalogue({ kind: mode, term, source: src, id, byId })
       }
       return
     }
@@ -244,6 +278,7 @@ export function useLibrarySearch({
     returnTo.current = null
     setCatalogue(undefined)
     const token = ++request.current
+    pending.current = token
     setRetrying(true)
     setMore(false)
     rows([])
@@ -298,6 +333,7 @@ export function useLibrarySearch({
           cn('音源暂时无法访问，请重试', 'Source unavailable. Try again.')
       )
     } finally {
+      settleLookup(token)
       if (token === request.current) setRetrying(false)
     }
   }
@@ -356,7 +392,7 @@ export function useLibrarySearch({
     openCredit(target)
   }
   return {
-    catalogue, setCatalogue, results, report, message, retrying, setRetrying,
+    catalogue, setCatalogue, results, report, message, retrying, setRetrying, keywords, settleLookup,
     num, hasMore, batches, batch, moreSongs, retrySite, originalOrder, keepOrder,
     kind, source, q, search, query, changeKind, backToSearch, startQuery, openHistory, openCredit, openRelated,
     scrollMark, returnTo, newSearch, submitted, condensed, condense, onScroll,
@@ -365,7 +401,7 @@ export function useLibrarySearch({
       source: kind === 'music' ? source : catalogSource,
       hasResults: !!(catalogue || report || results.length || message),
       changeKind, restore: restoreKeyword, changeSource, open,
-      edit: query, submit: (text: string) => void search(text)
+      edit, cancelPending, submit: (text: string) => void search(text)
     }
   }
 }

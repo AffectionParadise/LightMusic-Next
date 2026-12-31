@@ -73,6 +73,9 @@ function Station(props: StationProps) {
     header: { detail, entityPage, openingId, inspectEmpty, artistView, detailCounts },
     tracks: { selected, selectRows, ids, songsVisible, hasVideo, playable, invert, selectAll }
   } = session
+  // 详情和相关推荐复用同一页面，只有原查询的结果可以使用搜索框里的高亮词。
+  const keywords = request && result && result.kind === request.kind &&
+    result.term === request.term && result.source === request.source ? props.keywords : undefined
   const cn = (a: string, b: string) => (en ? b : a)
   const partialGallery = result?.source === 'DB' && result.album?.partial
   const [comments, setComments] = useState<CommentTarget>()
@@ -368,6 +371,7 @@ function Station(props: StationProps) {
         )}
         {result && (
           <DiscoverTiles
+            keywords={keywords}
             showPlays={!result.ended || s.prefs.showSongPlays !== false}
             send={send}
             en={en}
@@ -420,7 +424,7 @@ function Station(props: StationProps) {
               />
             )
           ))}
-        <CatalogueSongs s={s} send={send} en={en} open={open} session={session}
+        <CatalogueSongs s={s} send={send} en={en} open={open} session={session} keywords={keywords}
           favoriteMark={favoriteMark} resourceActions={resourceActions} />
         {result?.kind === 'saved' && saved && (saved.more ? (
           <button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏', 'Load more favorites')}</button>

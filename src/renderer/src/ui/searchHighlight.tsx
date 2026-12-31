@@ -39,14 +39,22 @@ export function matchRanges(text: string, terms: readonly string[], compatibilit
   return ranges
 }
 
-export function highlightMatches(text: string, terms: readonly string[], compatibility = false) {
+export function searchTerms(query: string) {
+  return query.normalize('NFKC').trim().split(/\s+/).filter(Boolean)
+}
+
+export function highlightKeywords(text: string, terms?: readonly string[]) {
+  return terms?.length ? highlightMatches(text, terms, true, 'lookup-match') : text
+}
+
+export function highlightMatches(text: string, terms: readonly string[], compatibility = false, className?: string) {
   const ranges = matchRanges(text, terms, compatibility)
   if (!ranges.length) return text
   const parts: ReactNode[] = []
   let pos = 0
   for (const { start, end } of ranges) {
     if (start > pos) parts.push(text.slice(pos, start))
-    parts.push(<mark key={start}>{text.slice(start, end)}</mark>)
+    parts.push(<mark key={start} className={className}>{text.slice(start, end)}</mark>)
     pos = end
   }
   if (pos < text.length) parts.push(text.slice(pos))
