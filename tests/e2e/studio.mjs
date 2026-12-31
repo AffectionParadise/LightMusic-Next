@@ -30,13 +30,44 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_
 delete env.ELECTRON_RUN_AS_NODE
 const args = [resolve('.'), '--mute-audio']
 // 托管 macOS 桌面可能缺少 Metal 适配器。只在隔离检查器测试中请求软件 GL，不能改动发行版。
-if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
+const noWebGL = process.argv.includes('--no-webgl')
+if (noWebGL) args.push('--disable-gpu', '--disable-software-rasterizer')
+else if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
 const app = await electron.launch({ args, env, timeout: 45000 })
 const w = await app.firstWindow()
 w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
 const state = () => w.evaluate(() => window.light.initial())
 const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
+// 只检查当前舞台中已画出且真正可见的场景。画布尺寸正常时，父级仍可能因为上下文丢失而完全透明。
+async function checkSandglint(canvas) {
+  const host = await canvas.ownerFrame()
+  await host.waitForFunction(el => {
+    const layer = el.parentElement
+    return el.isConnected && layer.matches('.is-on.is-ready.is-painted') &&
+      getComputedStyle(layer).opacity === '1' && el.checkVisibility({ visibilityProperty: true })
+  }, canvas, { polling: 50 })
+}
+
+async function restoreSandglint(canvas, value) {
+  const editor = await value.elementHandle()
+  const host = await canvas.ownerFrame()
+  const before = await canvas.evaluate(el => {
+    const ext = el.getContext('webgl2').getExtension('WEBGL_lose_context')
+    const lost = window.__foliaDraws.lost
+    el.addEventListener('webglcontextlost', () => {
+      // 先让应用的丢失事件完成，下一轮事件才允许恢复。
+      setTimeout(() => ext.restoreContext(), 50)
+    }, { once: true })
+    ext.loseContext()
+    return lost
+  })
+  await host.waitForFunction(count => window.__foliaDraws.lost > count, before, { polling: 50 })
+  await checkSandglint(canvas)
+  assert.ok(await editor.evaluate(el => el.isConnected && el === document.activeElement))
+  console.log('PASS Sandglint context restore and editor focus')
+}
+
 async function checkLayout(id, controls) {
   const dialog = w.locator('.style-adjust .dialog')
   assert.equal(await dialog.locator('h2').count(), 1, id)
@@ -116,11 +147,12 @@ try {
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
     return !!gl
   })
-  if (env.LIGHTMUSIC_UI_DESKTOP) console.log('BACKEND WebGL2', webGL)
+  if (noWebGL) assert.equal(webGL, false)
+  if (env.LIGHTMUSIC_UI_DESKTOP || noWebGL) console.log('BACKEND WebGL2', webGL)
   const ids = process.argv.includes('--all')
     ? await w.locator('[data-edit]:not([data-edit="normal"])').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage',
-        'mod:lizi-008-snow:stage', 'mod:signal-channel:signal-channel']
+        'mod:lizi-008-snow:stage', 'mod:signal-channel:signal-channel', 'mod:sandglint:sandglint']
   for (const id of ids) {
     if (process.env.LIGHTMUSIC_UI_DESKTOP || process.argv.includes('--all')) console.log('Inspector', id)
     const entry = w.locator('[data-edit="' + id + '"]')
@@ -167,7 +199,7 @@ try {
       }
       return child
     }
-    let preview
+    let preview, sandglint
     if (!webGL && needsWebGL2.has(id)) {
       await w.frameLocator('.fx-screen iframe').locator('#stage[data-mode=partita]').waitFor()
       await w.locator('.fx-sample').getByText('WebGL2 不可用，暂用「云阶」').waitFor()
@@ -191,8 +223,14 @@ try {
       const host = await (await ready.elementHandle()).contentFrame()
       await host.locator('#stage[data-mode="' + id + '"]').waitFor({ state: 'attached' })
       // 驱动仍在编译时可能显示占位图，切至下一检查器前先核对实际预览。
-      if (webGL && ['nebbia', 'mod:cocteau-dreams:lyric', 'mod:signal-channel:signal-channel'].includes(id))
-        await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0, undefined, { polling: 50 })
+      if (webGL && [
+        'nebbia', 'mod:cocteau-dreams:lyric', 'mod:signal-channel:signal-channel'
+      ].includes(id)) await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0, undefined, { polling: 50 })
+      if (webGL && id === 'mod:sandglint:sandglint') {
+        // 该舞台同时挂载两张画布。驱动编译期间有可见占位画布，须等真实场景绘制后再操作。
+        sandglint = await host.locator('#stage .sg-folia-root .is-painted canvas').elementHandle()
+        await checkSandglint(sandglint)
+      }
     }
     await checkLayout(id, frame)
     await checkControls(frame, id + ' inspector')
@@ -331,6 +369,7 @@ try {
       await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
     }
     await readouts.first().click()
+    if (sandglint && process.argv.includes('--restore-gl')) await restoreSandglint(sandglint, value)
     if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {
       // 即使用户暂缓输入，输入框也必须在预览前几帧保持打开。过去首次点击时短暂失焦会将其关闭。
       const editor = await value.elementHandle()
@@ -432,30 +471,47 @@ try {
   assert.equal(await w.locator('.fx-play').getAttribute('data-tip'), 'Play preview')
   // 播放器空闲时样本也有定时歌词。透明度须合成同一画布，不得重启舞台或时间线。
   const stage = w.frameLocator('.fx-screen iframe')
-  const canvas = await stage.locator('canvas').first().elementHandle()
+  const canvas = await stage.locator('#stage[data-mode=sonnet] canvas:visible').first().elementHandle()
   const slider = sheet.getByRole('slider', { name: 'Opacity' })
   await slider.press('ArrowUp')
   await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.74')
   await slider.press('ArrowDown')
   await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
   assert.ok(await canvas.evaluate((el) => el.isConnected))
-  // Sonnet 把歌词绘制到 Pixi/WebGL 画布，舞台容器本身没有可读文本。
-  // 用测试注入的绘制计数确认暂停后画面稳定，避免把空的 innerText 误判为渲染失败。
+  // Sonnet 在无 WebGL 的桌面上可用二维画布。核对同一个可见节点的画面，不能用播放按钮状态代替绘制。
+  const previewFrame = await canvas.ownerFrame()
   const drawCount = () => stage.locator('body').evaluate(() => {
     const draws = window.__foliaDraws
     return draws ? draws.gl1 + draws.gl2 : null
   })
   const pausedDraws = await drawCount()
   assert.equal(typeof pausedDraws, 'number')
+  const software = !webGL && pausedDraws === 0
+  const still = software ? await canvas.evaluateHandle(el => {
+    const context = el.getContext('2d')
+    if (!context) throw Error('Missing Sonnet 2D canvas')
+    const snapshot = () => context.getImageData(0, 0, el.width, el.height).data
+    const pixels = snapshot()
+    if (!pixels.some(x => x)) throw Error('Empty Sonnet canvas')
+    return () => snapshot().every((x, i) => x === pixels[i])
+  }) : null
   await w.waitForTimeout(260)
   assert.equal(await drawCount(), pausedDraws, 'paused Sonnet preview must stop drawing')
+  if (still) assert.ok(await still.evaluate(unchanged => unchanged()),
+    'paused Sonnet canvas must remain stable')
   await click('Play preview')
   assert.equal(await w.locator('.fx-sample small').innerText(), 'Live preview')
-  const previewFrame = await canvas.ownerFrame()
-  await previewFrame.waitForFunction((count) => {
-    const draws = window.__foliaDraws
-    return !!draws && draws.gl1 + draws.gl2 > count
-  }, pausedDraws)
+  if (still) {
+    await previewFrame.waitForFunction(([el, unchanged]) =>
+      el.isConnected && el.clientWidth && el.clientHeight && !unchanged(), [canvas, still], { polling: 80 })
+    await still.dispose()
+    console.log('PASS Sonnet 2D pause and resume')
+  } else {
+    await previewFrame.waitForFunction((count) => {
+      const draws = window.__foliaDraws
+      return !!draws && draws.gl1 + draws.gl2 > count
+    }, pausedDraws)
+  }
   await w.keyboard.press('Escape')
   await w.waitForFunction(() => document.activeElement?.getAttribute('data-edit') === 'sonnet')
   await w.locator('[data-edit=sonnet]').click()

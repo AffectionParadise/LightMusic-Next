@@ -42,6 +42,23 @@ function nebbiaShader(code) {
 // 这六个组件已监听字体加载完成事件。额外监听 fonts.ready 会在每次挂载时重建整个场景，
 // 即便字体已提前加载。
 function community(code, path) {
+  if (path.endsWith('/community/sandglint/vendor/sandglint-engine.mjs')) {
+    const local = name => JSON.stringify(fileURLToPath(new URL(name, import.meta.url)).replaceAll('\\', '/'))
+    const modules = 'import { sandglintPreview } from ' + local('./sandglintPreview.ts') +
+      ';\nimport { foliumHost } from ' + local('./foliumHost.ts') + ';\n'
+    code = once(code, 'const gl = context;', "const gl = context; const preview = sandglintPreview(gl, () => foliumHost.isPreview('mod:sandglint:sandglint'));")
+    code = once(code, 'const ratio = Math.min(1, Math.sqrt([', 'const ratio = Math.min(1, Math.sqrt(preview.pixels([')
+    code = once(code, '][s.quality] / (canvas.width', '][s.quality]) / (canvas.width')
+    // 暂停、尺寸变更和参数刷新必须保留末帧，只允许连续播放跳过尚未提交的中间帧。
+    code = once(code, 'if (ms !== lastPosition || !playing || dirty) {',
+      'if (playing && !dirty && !redraw && renderer.busy()) return; if (ms !== lastPosition || !playing || dirty) {')
+    code = once(code, 'frame++;', 'frame++; preview.presented();')
+    // 丢失上下文会同时移除显示标记。只有仍在前台且已重新绘制的场景才能恢复可见和指针命中。
+    code = once(code, 'root.classList.add("is-ready", "is-content", "is-painted")',
+      'root.classList.add("is-on", "is-ready", "is-content", "is-painted")')
+    return modules + once(code, 'draw,\n\t\tdispose() {\n\t\t\tclear();',
+      'draw, busy: preview.busy,\n\t\tdispose() {\n\t\t\tpreview.release(); clear();')
+  }
   if (/\/(?:candy-flight|huayu|moonfall|pixel-journey|signal-channel|zhaixing)\/client\.mjs$/.test(path)) {
     if (!code.includes("document.fonts.addEventListener('loadingdone', onFonts)") ||
         !code.includes("document.fonts.removeEventListener('loadingdone', onFonts)"))
