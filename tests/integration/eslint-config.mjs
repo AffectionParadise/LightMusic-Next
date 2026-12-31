@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
-import ts from 'typescript-eslint'
+import { typescriptLint } from '../../scripts/lint/typescript.mjs'
 
 const project = new ESLint()
 const ui = new ESLint({ overrideConfigFile: 'scripts/lint/ui.config.mjs' })
@@ -12,8 +12,9 @@ const targets = [
 ]
 
 test('完整配置保留界面规则、原生对话框限制和 TypeScript 检查', { timeout: 5000 }, async () => {
-  // 通过默认入口发现项目配置。两套解析器随测试依赖加载，断言实际注册的实例和目录规则。
+  // 先从默认入口冷加载完整项目配置，随后才读取用于比对的解析器和插件。
   const configs = await Promise.all(targets.map(([path]) => project.calculateConfigForFile(path)))
+  const ts = typescriptLint()
   for (const [i, [path, rule]] of targets.entries()) {
     const isolated = await ui.calculateConfigForFile(path)
     const config = configs[i]

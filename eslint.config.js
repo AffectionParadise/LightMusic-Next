@@ -1,8 +1,8 @@
-import ts from 'typescript-eslint'
+import { typescriptLint } from './scripts/lint/typescript.mjs'
 import ui from './scripts/lint/ui.config.mjs'
 
 export default [
-  ...ts.configs.recommended,
+  ...typescriptLint().configs.recommended,
   {
     files: ['src/{core,shared}/**/*.{ts,tsx,js,mjs}'],
     rules: {
