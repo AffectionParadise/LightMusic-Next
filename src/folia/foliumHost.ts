@@ -5,6 +5,7 @@ import { createFoliumPacer, foliumRate } from './foliumPacing'
 type Size = Readonly<{ width: number; height: number }>
 type Dispose = () => void
 type Frame = (timestamp: number) => void
+type Signal = (timestamp: number, redraw?: { time: number; sent: number }) => boolean
 type Resize = (size: Size) => void
 type Scope = {
   onFrame: (listener: Frame) => Dispose
@@ -46,7 +47,7 @@ export function createFoliumHost(
   let resized = 0
   let discarded = 0
   const mounts = new Set<Dispose>()
-  const signals = new Map<Dispose, Frame>()
+  const signals = new Map<Dispose, Signal>()
   let lastFrameAt = -Infinity
   let lastSignalAt = -Infinity
   let relayed = 0
@@ -83,7 +84,7 @@ export function createFoliumHost(
     state = next
     if (still() || next.paused) snapshot = undefined
   }
-  function accept(frame: SpectrumFrame, transitMs = 0) {
+  function accept(frame: SpectrumFrame, transitMs = 0, time?: number) {
     if (closed || !state || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
         frame.frameId < 0 || frame.frameId < lastId) {
       discarded++
@@ -99,12 +100,16 @@ export function createFoliumHost(
       // 两个文档的单调时钟起点不同。入队耗时只扣一次，之后用本地单调时钟判定有效期。
       const at = now()
       sampled = Number.isFinite(transitMs) ? at - Math.max(0, transitMs) : -Infinity
-      // 合成线程未安排绘制时，端口仍可能收到新频谱。只传递最新电平，不构造动画帧或补发节拍。
+      // 端口比主帧先恢复时，只发当前电平。隧道可以按新时钟单次绘制，不补发动画回调或节拍。
       if (signals.size && distinct && frameRevision === revision && at - lastFrameAt >= 100 &&
           at - lastSignalAt >= 80 && at - sampled <= 350) {
         lastSignalAt = at
+        const age = at - sampled
+        const redraw = typeof time === 'number' && Number.isFinite(time) && age < 100 &&
+          (!rate || rate > 10) && at - lastFrameAt >= (rate ? 2000 / rate : 0)
+          ? { time, sent: Date.now() - age } : undefined
         for (const relay of signals.values()) {
-          try { relay(at) } catch { skipped++ }
+          try { if (relay(at, redraw)) relayed++ } catch { skipped++ }
         }
       }
     }
@@ -204,11 +209,11 @@ export function createFoliumHost(
         if (view.audio) Object.assign(context, { audio })
         // 只给已核对过消息协议的内置桥接器使用。以挂载实例拥有订阅，避免旧页面收到新歌。
         if ('readLiziSong' in view) Object.assign(context, {
-          onLiziSignal(callback: (at: number) => boolean) {
+          onLiziSignal(callback: Signal) {
             if (ended || closed) return
-            signals.set(close, at => {
-              if (isPaused() || frameRevision !== revision) return
-              if (callback(at)) relayed++
+            signals.set(close, (at, redraw) => {
+              if (isPaused() || frameRevision !== revision) return false
+              return callback(at, id === 'lizi-582-tunnel' ? redraw : undefined)
             })
           }
         })

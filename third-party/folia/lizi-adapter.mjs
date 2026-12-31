@@ -4,17 +4,17 @@ import {readFileSync} from 'node:fs';
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
 const specimenCredits = readFileSync(new URL('664-credits.json', assets));
 
-// 只有三个可交接的内置舞台有此订阅。复用桥内的频段取值与发送上限，停绘时也不追加时钟或原始频谱。
+// 只有三个可交接的内置舞台有此订阅。仅隧道可随频段取得一次绘制位置，不另发节拍或原始频谱。
 function relayBands(code, replace, ready, lastLive) {
     const anchor = 'ctx.onFrame((timestamp) => {';
-    return replace(code, anchor, `ctx.onLiziSignal?.((timestamp) => {
+    return replace(code, anchor, `ctx.onLiziSignal?.((timestamp, redraw) => {
         if (!(${ready}) || ctx.readLiziSong() !== content || ctx.getDisplay().showText === false ||
             timestamp - ${lastLive} <= 33) return false;
         const bands = ctx.audio.getBands();
         const level = clamp((bands.bass + bands.lowMid + bands.mid + bands.vocal + bands.treble) / 5, 0, 1);
         ${lastLive} = timestamp;
         send('live', {
-            bpm: 120, playing: true, level,
+            bpm: 120, playing: true, level, ...(redraw && { lmRedraw: redraw }),
             bass: clamp(bands.bass, 0, 1), mid: clamp(bands.mid, 0, 1), treble: clamp(bands.treble, 0, 1)
         });
         return true;
@@ -208,9 +208,42 @@ function updateCoverShowcase(url){`);
     coverLoadedUrl = "";`);
 }
 
+// 消息仍在流动但浏览器未发动画回调时，可用当前的频段和歌词时间直接更新隧道。
+// 只复用一次场景绘制，原动画链仍是唯一的调度者。延迟到达或紧邻正常绘制的包不再消耗显卡预算。
+function adaptTunnel(source, replace) {
+    let html = source.replaceAll('\r\n', '\n');
+    html = replace(html, '  function frame(now) {\n    var js0 = performance.now();', `  var lastDraw = last, signalDraw = -Infinity;
+  function frame(now) {
+    if (now - signalDraw >= 8) drawTunnel(now);
+    requestAnimationFrame(frame);
+  }
+
+  function drawTunnel(now, position) {
+    var js0 = performance.now();
+    lastDraw = js0;`);
+    html = replace(html, 'if (S.playing) S.t += dt;',
+        'if (position !== undefined) S.t = position;\n      else if (S.playing) S.t += dt;');
+    html = replace(html, '    S.js = performance.now() - js0;\n    requestAnimationFrame(frame);',
+        '    S.js = performance.now() - js0;');
+    html = replace(html, '} else if (d.type === "live") {', `} else if (d.type === "live") {
+        var redraw = p.lmRedraw;
+        if (redraw) {
+          var age = Date.now() - redraw.sent;
+          if (ev.source !== parent || document.hidden || !gotInit || !S.playing || !p.playing ||
+              !Number.isFinite(redraw.time) || !(age >= 0 && age < 100)) return;
+        }`);
+    return replace(html, 'if (isFinite(lt)) liveTreble += (clamp(lt, 0, 1) - liveTreble) * 0.4;',
+        `if (isFinite(lt)) liveTreble += (clamp(lt, 0, 1) - liveTreble) * 0.4;
+        if (redraw && THREE_OK && performance.now() - lastDraw >= 80) {
+          signalDraw = performance.now();
+          drawTunnel(signalDraw, redraw.time);
+        }`);
+}
+
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
+    if (id === 'lizi-582-tunnel') return code.slice(0, start) + JSON.stringify(adaptTunnel(html, replace)) + ';\n';
     if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);
     // 这些可选接口属于独立 LIZI 服务器，离线播放器沿用舞台内置分词和壁纸回退。
     html = html.replace('loadSegDict();', '')

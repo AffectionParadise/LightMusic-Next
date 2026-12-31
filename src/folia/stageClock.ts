@@ -53,8 +53,18 @@ export function stageClock(draw: Tick) {
     return !closed && (session === undefined || next.session === session)
   }
 
+  function samePreview(previous: Sample | undefined, next: Sample): previous is Sample {
+    return !!next.previewDuration && previous?.previewDuration === next.previewDuration &&
+      previous.session === next.session && previous.time === next.time
+  }
+
   return {
     accepts,
+    // 频谱先核验，随后才提交时钟。停绘期间只读本包对应的位置，不能让拒收的包移动预览锚点。
+    signalTime(next: Sample) {
+      if (!accepts(next) || still || next.paused || next.buffering) return
+      return samePreview(sample, next) ? previewTime(sample) : next.time
+    },
     configure(next: number | undefined, staticMode: boolean) {
       if (closed) return
       still = staticMode
@@ -70,8 +80,7 @@ export function stageClock(draw: Tick) {
       if (!accepts(next)) return
       if (next.previewDuration) {
         const previous = sample
-        const same = previous?.previewDuration === next.previewDuration &&
-          previous.session === next.session && previous.time === next.time
+        const same = samePreview(previous, next)
         if (same && previous.paused === next.paused) return
         position = same ? previewTime(previous) : next.time
         anchor = performance.now()

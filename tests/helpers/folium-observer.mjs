@@ -1,20 +1,57 @@
 import assert from 'node:assert/strict'
 import { changed, readFrame } from './folia-gpu.mjs'
 
+// 比较的是主进程交付间隔与画面时段，不能据此判断硬件缓冲是否耗尽。
+// 两端统一使用毫秒纪元，端点相接不算重叠。播放开始和结束附近可能缺少完整的收包覆盖。
+export function compareFoliumStalls(draws, arrivals) {
+  const rows = []
+  for (const [side, draw] of draws.entries()) {
+    for (const key of ['tickStalls', 'stalls']) {
+      for (const { at, gap } of draw[key] ?? []) {
+        rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
+          blocks: 0, max: 0, overlapMs: 0 })
+      }
+    }
+  }
+  let max = 0, over100 = 0
+  for (const [index, time] of arrivals.entries()) {
+    const before = arrivals[index - 1] ?? time
+    const gap = time - before
+    max = Math.max(max, gap)
+    if (gap > 100) over100++
+    for (const row of rows) {
+      const end = row.at + row.gap
+      if (time >= row.at && time < end) row.blocks++
+      const overlap = Math.min(time, end) - Math.max(before, row.at)
+      if (overlap > 0) {
+        row.max = Math.max(row.max, gap)
+        if (gap > 100) row.overlapMs += overlap
+      }
+    }
+  }
+  return { blocks: arrivals.length, max, over100, rows }
+}
+
 // 仅在独立合成回归中延迟绘制回调，保留端口和计时器，复现有播放时钟但没有新主帧的情况。
 export function installPaintDelay() {
   const request = window.requestAnimationFrame.bind(window)
   const cancel = window.cancelAnimationFrame.bind(window)
   const queued = new Map()
   let until = 0
-  window.pausePaint = ms => { until = performance.now() + ms }
+  window.pausePaint = ms => {
+    window.paintDelay = { start: performance.now(), blocked: 0, elapsed: 0, images: [] }
+    until = window.paintDelay.start + ms
+  }
   window.requestAnimationFrame = callback => {
     const id = request(tick)
     function tick(time) {
       if (performance.now() < until) {
+        window.paintDelay.blocked++
         queued.set(id, request(tick))
         return
       }
+      if (window.paintDelay && !window.paintDelay.elapsed)
+        window.paintDelay.elapsed = performance.now() - window.paintDelay.start
       queued.delete(id)
       callback(time)
     }
@@ -26,7 +63,7 @@ export function installPaintDelay() {
   }
 }
 
-export async function verifyPaintDelay(page, scenes, report) {
+export async function verifyPaintDelay(page, scenes, report, tunnel) {
   const hosts = scenes.map(scene => scene.parentFrame())
   const before = await Promise.all(['main', 'studio'].map(report))
   await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.reset())))
@@ -35,10 +72,17 @@ export async function verifyPaintDelay(page, scenes, report) {
   await page.waitForTimeout(850)
   const after = await Promise.all(['main', 'studio'].map(report))
   for (const [index, scene] of scenes.entries()) {
-    const { max, maxPacketGap, packets, audible, lost } = await scene.evaluate(() => window.starTrace.finish())
+    const { max, maxPacketGap, packets, audible, lost, maxTickGap, redraws, wrongTime } =
+      await scene.evaluate(() => window.starTrace.finish())
+    const { blocked, elapsed, images } = await scene.evaluate(() => window.paintDelay)
+    const pixels = images.length === 2 ? changed(images[0], images[1]) : 0
     const relayed = after[index].relayed - before[index].relayed
-    console.log('delay', index, JSON.stringify({ max, maxPacketGap, packets, audible, relayed }))
-    assert.ok(max >= 480 && maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
+    console.log('delay', index, JSON.stringify({ max, maxPacketGap, packets, audible, relayed,
+      blocked, elapsed, maxTickGap, redraws, wrongTime, pixels }))
+    assert.ok(blocked > 0 && elapsed >= 480 && maxTickGap >= 480)
+    assert.ok(maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
+    if (tunnel) assert.ok(redraws >= 2 && !wrongTime && max < 350 && pixels >= 20)
+    else assert.ok(max >= 480 && redraws === 0)
   }
 }
 
@@ -233,12 +277,16 @@ export function observeEmbeddedDraws() {
   if (location.href !== 'about:srcdoc') return
   let tick, start, last, first, calls, ticks, packets, audible, time, playing, lastPacket, maxPacketGap, lost = 0
   let song, firstSongDraw, keywords, spectra, inits
+  let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime
+  const tickStalls = []
   const stalls = []
   const changes = []
   const gaps = []
   const reset = () => {
     start = performance.now()
     last = tick = first = lastPacket = undefined
+    lastTick = beforeDraw = undefined
+    tickStalls.length = maxTickGap = redraws = wrongTime = 0
     stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
     keywords = spectra = inits = 0
   }
@@ -264,11 +312,17 @@ export function observeEmbeddedDraws() {
       }
     }
     if (data.type === 'tick') {
+      const now = performance.now()
+      if (lastTick !== undefined) maxTickGap = Math.max(maxTickGap, now - lastTick)
+      if (now - lastTick > 100 && tickStalls.length < 12)
+        tickStalls.push({ at: Math.round(performance.timeOrigin + lastTick), gap: Math.round(now - lastTick) })
+      lastTick = now
       ticks++
       time = data.payload.time
       playing = data.payload.playing
     }
     if (data.type === 'live') {
+      if (data.payload.lmRedraw) beforeDraw = calls
       const now = performance.now()
       if (lastPacket !== undefined) maxPacketGap = Math.max(maxPacketGap, now - lastPacket)
       lastPacket = now
@@ -277,12 +331,30 @@ export function observeEmbeddedDraws() {
       if (data.payload.level > 0) audible++
     }
   })
+  // 加载后才登记，检查同一条消息是否真正执行绘制。仅合成停绘时读回缩略图，整曲测量不触碰显存。
+  window.addEventListener('load', () => window.addEventListener('message', ({ source, data }) => {
+    if (source !== window.parent || beforeDraw === undefined || !data?.payload?.lmRedraw) return
+    const drew = calls > beforeDraw
+    beforeDraw = undefined
+    if (!drew) return
+    redraws++
+    if (window.__stage?.().t !== data.payload.lmRedraw.time) wrongTime++
+    if (!window.paintDelay || window.paintDelay.elapsed || window.paintDelay.images.length >= 2) return
+    const image = document.createElement('canvas')
+    image.width = 80
+    image.height = 48
+    const ctx = image.getContext('2d')
+    ctx.drawImage(canvas, 0, 0, 80, 48)
+    window.paintDelay.images.push(Array.from(ctx.getImageData(0, 0, 80, 48).data))
+  }))
   const proto = WebGL2RenderingContext.prototype
   for (const op of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
     const draw = proto[op]
     proto[op] = function (...args) {
       const current = document.timeline.currentTime
-      if (tick !== current) {
+      // 合成停顿时文档时钟也可能冻结。每次中继只用它的第一条真实绘制指令划分新帧。
+      if (tick !== current || beforeDraw === calls) {
+        canvas = this.canvas
         const now = performance.now()
         first ??= performance.timeOrigin + now
         if (song) firstSongDraw ??= performance.timeOrigin + now
@@ -312,6 +384,7 @@ export function observeEmbeddedDraws() {
       return {
         draws: calls ? gaps.length + 1 : 0, calls, ticks, packets, audible, time, playing, lost, first,
         keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
+        maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime,
         width: innerWidth, height: innerHeight, maxPacketGap: round(maxPacketGap),
         fps: round(1000 * gaps.length / (performance.now() - start)),
         p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1),

@@ -289,7 +289,8 @@ function Stage({ port }) {
         // 旧端口只发送字节频段，不为它启动分析器。新端口在写入任一舞台信号前核对帧归属。
         if (data.spectrum) {
           const transitMs = data.sent === undefined ? 0 : Date.now() - data.sent
-          if (data.session !== data.spectrum.session || !foliumHost.accept(data.spectrum, transitMs)) return
+          if (data.session !== data.spectrum.session ||
+              !foliumHost.accept(data.spectrum, transitMs, clock.signalTime(data))) return
         }
         if (data.bins) {
           audioBands.spectrum.set(data.bins)

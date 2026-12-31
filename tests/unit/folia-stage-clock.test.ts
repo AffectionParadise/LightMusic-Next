@@ -59,6 +59,29 @@ it('重复预览采样不重置时钟，暂停冻结，恢复后回绕，关闭�
   expect(clock.accepts(preview)).toBe(false)
 })
 
+it('停绘补送位置复用预览锚点，未提交的回拖或异会话采样不改变下一帧', () => {
+  const draw = vi.fn()
+  const clock = stageClock(draw)
+  clock.configure(3, false)
+  const preview = { ...packet(3, 0.8), previewDuration: 1 }
+  clock.receive(preview)
+  vi.advanceTimersByTime(350)
+  expect(clock.signalTime(preview)).toBeCloseTo(0.15)
+  expect(clock.signalTime({ ...preview, time: 0.4 })).toBe(0.4)
+  expect(clock.signalTime(packet(3, -0.1))).toBe(-0.1)
+  expect(clock.signalTime(packet(4, 10))).toBeUndefined()
+  expect(clock.signalTime({ ...preview, paused: true })).toBeUndefined()
+  expect(clock.signalTime({ ...preview, buffering: true })).toBeUndefined()
+  expect(draw).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(50)
+  frame!(400)
+  expect(draw.mock.lastCall![1]).toBeCloseTo(0.2)
+  clock.configure(3, true)
+  expect(clock.signalTime(preview)).toBeUndefined()
+  clock.close()
+  expect(clock.signalTime(preview)).toBeUndefined()
+})
+
 it('绘制时重入关闭不会再次排帧', () => {
   const clock = stageClock(() => clock.close())
   clock.configure(2, false)

@@ -92,6 +92,8 @@ export default function visualizerPlugin() {
             const path = id.replaceAll('\\', '/');
             if (path.includes('/folia/mods/community/') && path.endsWith('.mjs')) return adaptVisualizer(path, code);
             if (path === liziPath + 'shared/bridge.mjs') return adaptLiziBridge(code, replaceRendererSource);
+            if (path === liziPath + 'lizi-582-tunnel/stage.mjs')
+                return adaptLiziStage('lizi-582-tunnel', code, replaceRendererSource);
             if (path.startsWith(liziPath) && path.endsWith('/stage.mjs') && code.startsWith('// LIZI ') && code.includes('原版形态 HTML'))
                 return adaptLiziStage(path.slice(liziPath.length).split('/')[0], code, replaceRendererSource);
             if (path.startsWith(liziPath) && path.endsWith('/client.mjs')) {

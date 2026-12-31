@@ -126,6 +126,58 @@ it.each(['shared/bridge.mjs', 'lizi-614-portal/client.mjs'])('%s 停绘时只发
   expect(send.mock.calls).toEqual([['live', { playing: true, bpm: 120, level: 0.4, bass: 1, mid: 0.5, treble: 0.5 }]])
 })
 
+it('隧道停绘时按当前进度更新一次场景，恢复时只有原回调链且不积压时间', async () => {
+  const code = await adapt('lizi-582-tunnel/stage.mjs')
+  const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
+  const drawing = html.slice(html.indexOf('var last = performance.now();'), html.indexOf('function renderWorld(dt)'))
+  const start = html.indexOf('addEventListener("message", function (ev)')
+  const listener = html.slice(start, html.indexOf('\n  });', start) + 6)
+  const parent = {}, document = { hidden: false }
+  const state = { playing: true, t: 5, frames: 0 }
+  let now = 0
+  let receive!: (event: object) => void
+  const queued: Array<(now: number) => void> = []
+  const renderWorld = vi.fn(), onLine = vi.fn()
+  runInNewContext(`${drawing}\n${listener}\nrequestAnimationFrame(frame)`, {
+    S: state, parent, document, THREE_OK: true, gotInit: true, curIdx: 5, idxAt: Math.floor,
+    onLine, renderWorld, updateHud() {}, reportErr(error: Error) { throw error },
+    performance: { now: () => now }, Date: { now: () => now },
+    addEventListener(_: string, fn: typeof receive) { receive = fn },
+    requestAnimationFrame(fn: (now: number) => void) { queued.push(fn) }
+  })
+  const signal = (time: number, age = 0, source = parent) => receive({
+    source, data: { __c100: 1, type: 'live', payload: { playing: true, lmRedraw: { time, sent: now - age } } }
+  })
+  queued.shift()!(now = 10)
+  now = 125
+  signal(6.2)
+  expect(state.t).toBe(6.2)
+  expect(onLine).toHaveBeenCalledWith(6)
+  expect(renderWorld).toHaveBeenLastCalledWith(0.05)
+  signal(8)
+  queued.shift()!(now = 126)
+  expect(renderWorld).toHaveBeenCalledTimes(2)
+  expect(queued).toHaveLength(1)
+  queued.shift()!(now = 141)
+  expect(state.t).toBeCloseTo(6.216)
+  now = 245
+  signal(10, 100)
+  signal(11, 0, {})
+  signal(Infinity)
+  document.hidden = true
+  signal(12)
+  document.hidden = false
+  state.playing = false
+  signal(13)
+  expect(state.playing).toBe(false)
+  expect(renderWorld).toHaveBeenCalledTimes(3)
+  state.playing = true
+  signal(1.5)
+  expect(state.t).toBe(1.5)
+  expect(renderWorld).toHaveBeenCalledTimes(4)
+  expect(queued).toHaveLength(1)
+})
+
 it('霓虹雨巷复用同一画布的标题纹理，换画布或作者时才重建', async () => {
   const html = await neonHtml()
   const texture = vi.fn(() => ({ dispose: vi.fn() }))

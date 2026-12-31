@@ -209,6 +209,44 @@ it('主帧停顿时内置桥只中继最新频段，陈旧、乱序、切歌和�
   expect(relay).toHaveBeenCalledTimes(2)
 })
 
+it.each([false, true])('隧道只给新鲜频段附带一次补绘位置，并遵守低帧率设置，预览 %s', preview => {
+  const { host, element, tick, spend } = fixture()
+  const id = 'lizi-582-tunnel'
+  const current = { ...config, mode: 'mod:' + id + ':stage', preview }
+  const view = { readLiziSong: () => ({}), isPaused: () => false }
+  const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
+    onFrame: vi.fn(), onResize: vi.fn()
+  })
+  const relay = vi.fn<(at: number, redraw?: { time: number; sent: number }) => boolean>(() => true)
+  Reflect.get(client.bind({ ...view }), 'onLiziSignal')(relay)
+  const send = (n: number, age = 0, time = 1.5) =>
+    host.accept(packet(n, 7, preview ? 'preview' : 'live'), age, time)
+  host.configure({ ...current, frameLimit: 60 })
+  tick(0)
+  spend(100)
+  const before = Date.now()
+  send(1, 30)
+  expect(relay).toHaveBeenCalledWith(100, { time: 1.5, sent: expect.any(Number) })
+  expect(relay.mock.calls[0][1]?.sent).toBeGreaterThanOrEqual(before - 30)
+  expect(relay.mock.calls[0][1]?.sent).toBeLessThanOrEqual(Date.now() - 30)
+  spend(79)
+  send(2)
+  spend(1)
+  send(3, 100)
+  spend(80)
+  send(4, 0, NaN)
+  host.configure({ ...current, frameLimit: 8 })
+  spend(1000)
+  send(5)
+  expect(relay.mock.calls.slice(1)).toEqual([[180, undefined], [260, undefined], [1260, undefined]])
+  host.configure({ ...current, paused: true })
+  spend(1000)
+  send(6)
+  expect(relay).toHaveBeenCalledTimes(4)
+  expect(host.report()).toMatchObject({ relayed: 4, presented: 0 })
+  client.close()
+})
+
 it('失效缓冲、非法数值和模组离场不能向下一效果保留音频', () => {
   const { host, mount, doc } = fixture()
   let active = true

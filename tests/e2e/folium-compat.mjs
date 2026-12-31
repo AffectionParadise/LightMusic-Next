@@ -11,7 +11,8 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import {
-  foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift, verifyPaintDelay
+  compareFoliumStalls, foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift,
+  verifyPaintDelay
 } from '../helpers/folium-observer.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 
@@ -86,6 +87,7 @@ try {
         if (rate !== entry.rate || bytes.byteLength !== 4096) return entry.invalid++
         // 对照主进程实际收包间隔和两块画布的时段，区分音频交付与渲染停顿。
         const now = Date.now()
+        if (globalThis.foliumArrivals) (globalThis.foliumArrivals[token] ??= []).push(now)
         if (now - entry.last > 100 && entry.gaps.length < 12) entry.gaps.push({ at: entry.last, gap: now - entry.last })
         entry.last = now
         entry.blocks++
@@ -201,17 +203,19 @@ try {
     }
   }
   const baseline = await Promise.all([report('main'), report('studio')])
-  await app.evaluate(({ ipcMain }) => {
+  await app.evaluate(({ ipcMain }, record) => {
     // 另起整曲统计，计数不包含开窗和调整尺寸时已经播放的样本。
     globalThis.foliumPcm = {}
+    if (record) globalThis.foliumArrivals = {}
     const ids = globalThis.foliumClockIds = []
     ipcMain.on('clock', (_, clock) => {
       if (clock.spectrumFrameId) ids.push(clock.session + '/' + clock.spectrumFrameId)
     })
-  })
+  }, exclusive && !actionsOnly && !!mod)
   for (const frame of [main, studio]) await frame.evaluate(() => window.starTrace.reset())
   await w.evaluate(() => window.foliumTrace.reset())
   const start = usage()
+  let wholeToken
   console.log('BEGIN', duration, full, load, actionsOnly ? 'actions' : full ? 'whole' : 'guide')
   if (full) {
     await toggle()
@@ -224,6 +228,7 @@ try {
       const last = await app.evaluate(() => globalThis.foliumPcm)
       console.log('whole', JSON.stringify(last))
       const pcm = last[initial.token]
+      wholeToken = initial.token
       assert.ok(!pcm.invalid && pcm.blocks * 512 / pcm.rate >= duration - 1)
       assert.ok(pcm.nonzero > initial.nonzero)
     }
@@ -233,6 +238,14 @@ try {
   const draws = await Promise.all([main, studio].map(frame => frame.evaluate(() => window.starTrace.finish())))
   console.log('dual', JSON.stringify({ ...stats, draws, cpu: percent(start, usage()) }))
   const reports = await Promise.all([report('main'), report('studio')])
+  if (mod && wholeToken !== undefined) {
+    const times = await app.evaluate((_, token) => {
+      const times = globalThis.foliumArrivals[token]
+      globalThis.foliumArrivals = undefined
+      return times
+    }, wholeToken)
+    console.log('continuity', JSON.stringify(compareFoliumStalls(draws, times)))
+  }
   const consumed = reports.map((r, i) => r.consumed - baseline[i].consumed)
   console.log('reports', JSON.stringify({ reports, consumed }))
   assert.ok(consumed.every(count => count > 10))
@@ -243,7 +256,7 @@ try {
   assert.ok(!stats.main.counts.preview && !stats.studio.counts.live)
   for (const draw of draws) assert.ok(draw.draws > 10)
   if (mod) {
-    assert.ok(draws.every(draw => draw.ticks > 10 && draw.audible > 0 && !draw.lost))
+    assert.ok(draws.every(draw => draw.ticks > 10 && draw.audible > 0 && !draw.lost && !draw.wrongTime))
   } else {
     // 星潮连续换行时也只能由当前文档帧绘制一次。
     assert.ok(draws.every(draw => draw.duplicates === 0))
@@ -274,7 +287,7 @@ try {
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
-  if (stall) await verifyPaintDelay(w, [main, studio], report)
+  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-582-tunnel')
   const beforeSeek = await session()
   let pair = [main, studio]
   const observe = async label => {
