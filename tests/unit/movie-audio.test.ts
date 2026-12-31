@@ -9,10 +9,11 @@ import { MovieExport } from '../../src/main/playback/movieExport'
 import { movieTrack, usableAudio } from '../../src/main/playback/movieAudio'
 import { mediaRuntime } from '../../src/main/playback/mediaRuntime'
 import { rgbaFrame } from '../../src/services/media/alphaMovie'
-import { muxAlphaWebm } from '../../src/services/media/alphaWebm'
+import { bothPlanes, muxAlphaWebm } from '../../src/services/media/alphaWebm'
 import { movieTimeline } from '../../src/shared/lyricMovie'
 import type { Local } from '../../src/shared/model'
 import { useMovieDecoder } from '../helpers/movieDecoder'
+import { deferred } from '../helpers/deferred'
 
 const root = resolve('resources')
 const format = { width: 720, height: 1280, fps: 30, frames: 30 }
@@ -86,11 +87,20 @@ describe('Alpha video with local PCM', () => {
   it.runIf(process.platform === 'win32')('verifies VP9, the output extension, exact audio length and cancellation', async () => {
     const {run, ctx, cache, track, pick, clean} = setup()
     const file = join(cache, 'result.webm')
+    let last = performance.now()
+    const mark = (stage: string) => {
+      const now = performance.now()
+      if (process.env.LIGHTMUSIC_MOVIE_TIMINGS === '1')
+        console.log('VP9 分段', stage, Math.round(now - last))
+      last = now
+    }
     try {
       prepareDecoder(cache)
       writeFileSync(track, sample())
       const params = { ...start, codec: 'vp9', format: { ...format, frames: 5 } }
+      mark('准备')
       expect(await run({type:'probeVp9'})).toBe('ok')
+      mark('探测')
       expect(await run(params)).toBe('error')
       pick.mockResolvedValue(file)
       writeFileSync(file, 'keep')
@@ -104,18 +114,33 @@ describe('Alpha video with local PCM', () => {
         expect(await run({type:op === 'cancel' ? op : 'finish'})).toBe(op)
         if (op !== 'ok') expect(readFileSync(file,'utf8')).toBe('keep')
         expect(readdirSync(cache).some(n => n.startsWith('.lightmusic-'))).toBe(false)
+        mark(op)
       }
       const {gstCommand,env} = mediaRuntime(root, cache)
       const decoded = spawnSync(gstCommand!, ['-q','filesrc','location=result.webm','!','matroskademux','name=d',
         'd.audio_0','!','queue','!','opusdec','!','filesink','location=decoded.pcm',
-        'd.video_0','!','queue','!','vp9dec','!','filesink','location=decoded.i420'],
+        'd.video_0','!','queue','!','vp9dec','threads=1','!','filesink','location=decoded.i420'],
         {env,cwd:cache,windowsHide:true,timeout:10000})
       expect(decoded.status,decoded.stderr?.toString().slice(-180)).toBe(0)
       expect(readFileSync(join(cache,'decoded.i420'))).toHaveLength(720 * 1280 * 1.5 * 5)
       expect(readFileSync(join(cache,'decoded.pcm'))).toHaveLength(5 * (48000 / 30) * 4)
+      mark('解码核验')
     } finally {
       await clean()
+      mark('清理')
     }
+  })
+  it.each([true, false])('一侧平面失败仍等待另一侧完成后再清理，颜色先失败 %s', async colorFirst => {
+    const late = deferred<number>()
+    const failed = Promise.reject<number>(Error('缺失平面'))
+    const planes = colorFirst ? bothPlanes(failed, late.promise) : bothPlanes(late.promise, failed)
+    const cleanup = vi.fn()
+    const checked = expect(planes.finally(cleanup)).rejects.toThrow('缺失平面')
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect(cleanup).not.toHaveBeenCalled()
+    late.resolve(1)
+    await checked
+    expect(cleanup).toHaveBeenCalledOnce()
   })
   it.runIf(process.platform === 'win32')('会话在编码前或封装后失效时都保留旧文件并清理临时平面', async () => {
     const { cache, clean } = setup()

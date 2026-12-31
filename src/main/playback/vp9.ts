@@ -1,7 +1,7 @@
 import { mkdtemp, open, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { AlphaMovie } from '../../services/media/alphaMovie'
-import { muxAlphaWebm } from '../../services/media/alphaWebm'
+import { bothPlanes, muxAlphaWebm } from '../../services/media/alphaWebm'
 import type { MovieFormat } from '../../shared/lyricMovie'
 import {
   runMovieEncoder,
@@ -46,14 +46,6 @@ async function verifyMask(dir: string) {
   }
 }
 
-// 同一帧的两路写入都结束后才能清理句柄。保留两路结果，创建中途失败时也能关闭另一侧。
-async function both<T>(left: Promise<T>, right: Promise<T>) {
-  const [a, b] = await Promise.allSettled([left, right])
-  if (a.status === 'rejected') throw a.reason
-  if (b.status === 'rejected') throw b.reason
-  return [a.value, b.value] as const
-}
-
 export async function vp9Movie(output: string, runtime: Runtime, format: MovieFormat, audio: boolean,
   current: () => boolean, probe = false) {
   const dir = await mkdtemp(join(dirname(output), '.lightmusic-vp9-'))
@@ -64,7 +56,7 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
     return movie
   }
   try {
-    const [color, mask] = await both(plane('source.mov'), plane('mask.mov'))
+    const [color, mask] = await bothPlanes(plane('source.mov'), plane('mask.mov'))
     return {
       audio: color.audio.bind(color),
       async append(index: number, rgba: Uint8Array, top?: number, repeat?: number) {
@@ -74,10 +66,10 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
           gray[p] = gray[p + 1] = gray[p + 2] = rgba[p + 3]
           gray[p + 3] = 255
         }
-        await both(color.append(index, rgba, top, repeat), mask.append(index, gray, top, repeat))
+        await bothPlanes(color.append(index, rgba, top, repeat), mask.append(index, gray, top, repeat))
       },
       async finish(signal: AbortSignal) {
-        await both(color.finish(signal), mask.finish(signal))
+        await bothPlanes(color.finish(signal), mask.finish(signal))
         // 各分支使用不同的解封装器和文件接收器，共享一次插件装载。封装和发布仍需等待全部分支成功。
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
@@ -87,8 +79,10 @@ export async function vp9Movie(output: string, runtime: Runtime, format: MovieFo
         if (audio) outputs.push('sound.ogg')
         if (probe) outputs.push('check.i420')
         await runMovieEncoder(runtime, dir, args, signal, ...outputs)
-        await muxAlphaWebm(dir, format, audio, signal)
-        if (probe) await verifyMask(dir)
+        const mux = muxAlphaWebm(dir, format, audio, signal)
+        // 探测样片的解码平面独立于封装输入，两项均成功才允许发布。
+        if (probe) await bothPlanes(mux, verifyMask(dir))
+        else await mux
         signal.throwIfAborted()
         if (!current()) throw Error('changed')
         await rename(join(dir, 'encoded.webm'), output)

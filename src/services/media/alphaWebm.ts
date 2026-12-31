@@ -3,6 +3,14 @@ import { join } from 'node:path'
 import { WebmWriter } from './webmWriter'
 import type { MovieFormat } from '../../shared/lyricMovie'
 
+// 颜色和透明度分属两个文件。任一路失败也要等另一侧结束，外层才能安全关闭句柄和清理目录。
+export async function bothPlanes<T>(color: Promise<T>, mask: Promise<T>) {
+  const [a, b] = await Promise.allSettled([color, mask])
+  if (a.status === 'rejected') throw a.reason
+  if (b.status === 'rejected') throw b.reason
+  return [a.value, b.value] as const
+}
+
 // 仅接收私有导出目录中配套的两路 VP9 配置 0 的 IVF 流及可选的 48 kHz 立体声 Opus 流。参见 https://www.matroska.org/technical/elements.html 中的 AlphaMode、BlockAdditional。
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error('encoder')
@@ -128,8 +136,8 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
   }
   try {
     signal.throwIfAborted()
-    const color = await ivf(await use('color.ivf'), format)
-    const alpha = await ivf(await use('alpha.ivf'), format)
+    const plane = async (name: string) => ivf(await use(name), format)
+    const [color, alpha] = await bothPlanes(plane('color.ivf'), plane('alpha.ivf'))
     const samples = frames * (48000 / fps)
     const packets = audio ? opus(await use('sound.ogg'), samples) : undefined
     const packet = async () => {
@@ -165,7 +173,7 @@ export async function muxAlphaWebm(dir: string, format: MovieFormat, audio: bool
     const endCluster = () => write(size(writer.position - cluster - 10, 6), cluster + 4)
     for (let i = 0; i < frames; i++) {
       signal.throwIfAborted()
-      const rgb = await color(i), mask = await alpha(i)
+      const [rgb, mask] = await bothPlanes(color(i), alpha(i))
       const time = Math.round(i * 1000 / fps)
       check(rgb.key === mask.key && (i % (2 * fps) !== 0 || rgb.key))
       if (rgb.key) {
