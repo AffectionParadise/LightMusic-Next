@@ -292,11 +292,22 @@ try {
       // 重建嵌套预览曾让下一输入框在输入途中失焦。
       const stage = await preview.frameElement()
       const host = await stage.ownerFrame()
+      // 调色板与读数不在同一屏。先把整行移入检查器，避免点击与嵌套滚动同时发生。
+      const opacity = readouts.nth(2)
+      await opacity.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      const openOpacity = async () => {
+        await opacity.click()
+        // 只检验此次点击打开的字段，不能让填值动作替用户重新获取焦点。
+        assert.ok(await opacity.evaluate(button => {
+          const input = button.closest('.exact-value').querySelector('.exact-editor input')
+          return input && input === document.activeElement
+        }), 'opacity editor must receive focus on click')
+      }
       for (const level of ['0.45', '0.8', '0.6']) {
-        await readouts.nth(2).click()
+        await openOpacity()
         await value.fill(level)
         await value.press('Enter')
-        await readouts.nth(2).click()
+        await openOpacity()
         await host.waitForFunction(([el, n]) => Number(el.style.opacity) === n, [stage, Number(level)])
         assert.ok(await value.evaluate((el) => el === document.activeElement))
         assert.ok(!preview.isDetached())

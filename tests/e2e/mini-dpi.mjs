@@ -13,9 +13,20 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
     join(profile.path, 'library.json'),
     JSON.stringify({
       version: 1,
-      data: {},
+      // 曲谱入口只在受支持的当前歌曲上出现。使用离线元数据，保持不播放。
+      data: {
+        'NC-8100': {
+          id: 'NC-8100', title: '窗边', artist: 'LightMusic', album: '', source: 'NC',
+          format: 'NC', remote: { id: '8100' }, duration: 180
+        }
+      },
       lists: [],
       queue: [],
+      queueSave: {
+        slots: {
+          sheet: { queue: [{ id: 'NC-8100', key: 'sample' }], current: 'sample', time: 0 }
+        }
+      },
       prefs: {
         startup: 'mini',
         miniWidth: 461,
@@ -23,6 +34,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
         miniEdge: 'top',
         reduce: true,
         autoResume: false,
+        onlineLyrics: false,
         hotSearch: false,
         suggest: false,
         autoCheckUpdates: false
@@ -170,16 +182,41 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
       assert(stats.readbacks.every((alpha) => alpha === 255))
       await check(553, 88)
       assert.equal(await mini.locator('.mini-drawer').count(), 0)
+      // 空队列和单曲抽屉高度不同，只在工具页检查期间恢复样本，下一轮仍从空队列开始。
+      assert.equal(await send({ type: 'queueEdit', action: 'restore', name: 'sheet' }), '')
       for (const width of [340, 640]) {
-        await set({ miniWidth: width, miniEdge: 'bottom' })
+        await set({ miniWidth: width, miniEdge: 'bottom', language: compat ? 'zh' : 'en' })
         await wait(280)
         await open('tools')
         await wait(380)
         await check(width, 268)
+        // 曲谱按钮改变操作行数。保持退出键在可见区域，并检查它在切换前后仍可通过键盘操作。
+        const quit = mini.locator('.mini-quit')
+        await quit.focus()
+        for (const showSheetButton of [true, false, true]) {
+          await set({ showSheetButton })
+          await mini.locator('.mini-actions [data-icon=sheetMusic]').waitFor({
+            state: showSheetButton ? 'attached' : 'detached'
+          })
+          const result = await quit.evaluate(button => {
+            const page = button.closest('.mini-page')
+            const area = page.getBoundingClientRect()
+            const box = button.getBoundingClientRect()
+            return {
+              focus: document.activeElement === button,
+              bottom: area.bottom - box.bottom,
+              overflow: page.scrollHeight - page.clientHeight,
+              scroll: page.scrollTop
+            }
+          })
+          assert.ok(result.focus && result.bottom >= -1 && result.overflow <= 1 && result.scroll === 0,
+            JSON.stringify({ scale, width, compat, showSheetButton, result }))
+        }
         await open(null)
         await wait(360)
         await check(width, 88)
       }
+      assert.equal(await send({ type: 'queueEdit', action: 'clear' }), '')
     }
   } finally {
     await app.close()
