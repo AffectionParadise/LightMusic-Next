@@ -180,8 +180,8 @@ export const effectsHelp = {
     'Fade in and out in normal mode. Set the duration in milliseconds or use 0 to turn it off. Gapless playback and crossfade disable this effect.'
   ],
   autoRate: [
-    '让音频引擎自动选择处理采样率。关闭后可指定固定值，重启应用生效。',
-    'Let the audio engine choose its processing rate. Turn off to use a fixed rate. Restart to apply.'
+    '开启后由音频引擎选择处理采样率，WASAPI 自动协商输出采样率。关闭后可指定固定值。输出采样率在播放时立即协商，处理采样率重启后更新。',
+    'Let the engine choose its processing rate and WASAPI negotiate the output rate. Turn off to request a fixed rate. Output changes during playback. Restart to change the processing rate.'
   ],
   rate: [
     '重启后按此采样率处理音频。WASAPI 会立即尝试所选输出采样率，设备不支持时可能改用其他采样率。',

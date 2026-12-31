@@ -21,7 +21,6 @@ import {
 import { SettingExplanation } from './SettingExplanation'
 import { engine } from '../../audio/dsp'
 import type { State } from '../../../../shared/model'
-import { streamFormat } from '../../../../shared/streamFormat'
 import './engine-report.css'
 import { type Sample, type Metrics, diagnostics, probe, reopenReasons } from './engineDiagnostics'
 
@@ -89,6 +88,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
     t,
     rate,
     route,
+    outputDetail,
     src,
     state,
     dsp,
@@ -101,11 +101,6 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
     fallback,
     run
   } = diagnostics(s, en, metrics)
-  const outputDetail =
-    [s.outputInfo, streamFormat(s, t, en)].filter(Boolean).join(' · ') ||
-    (s.outputFallback || p.output === 'browser'
-      ? cn('硬件格式未知', 'Hardware format unknown')
-      : cn('尚未协商', 'Not negotiated'))
   return (
     <div className="engine-report">
       <div className="engine-route">
@@ -145,7 +140,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
               {cn('输出', 'Output')}
             </span>
             <strong>{route}</strong>
-            <small>{s.mePlayback ? cn('由官方播放器输出', 'Managed by provider') : outputDetail}</small>
+            <small>{outputDetail}</small>
           </div>
         </div>
         <Reveal>
@@ -172,7 +167,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
           <small>{cn('最近 30 秒 · 每秒采样', 'Last 30 s · 1 Hz')}</small>
         </div>
         <div>
-          <span>{cn('基础延迟', 'Base latency')}</span>
+          <span>{cn('处理延迟估计', 'Est. processing delay')}</span>
           <strong>{latency}</strong>
         </div>
         <div>
@@ -224,7 +219,7 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
       .send({ type: 'streamMetrics' })
       .then((v) => JSON.parse(v) as Metrics)
       .catch(() => undefined)
-    const { chain, state, fallback, run, latency, buffer, prefetch, transition } = diagnostics(
+    const { chain, state, outputDetail, fallback, run, latency, buffer, prefetch, transition } = diagnostics(
       s,
       en,
       metrics
@@ -234,10 +229,11 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
       [
         version,
         chain,
+        outputDetail,
         state,
         fallback,
         'DSP · ' + (s.mePlayback ? 'bypass' : engine.state) + ' · ' + run,
-        'Base latency · ' + latency,
+        'Web Audio + DSP · ' + latency,
         'Buffered · ' + buffer,
         'Retries · ' + engine.attempt,
         'Read ahead · ' + prefetch,

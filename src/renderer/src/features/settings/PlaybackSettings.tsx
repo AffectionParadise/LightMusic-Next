@@ -4,6 +4,7 @@ import { Icon, SegmentSetting } from '../../ui/Controls'
 import { playbackGain } from '../../../../core/playbackControl'
 import { autoMixCueSeconds, crossfadeCueSeconds, useOverlapCue } from '../../../../core/transition'
 import { active } from '../../../../shared/model'
+import { outputPresentation } from '../../../../shared/streamFormat'
 import { useMotion } from '../../lib/useMotion'
 import { useSyncExternalStore } from 'react'
 import { gainMeter } from '../../audio/gainMeter'
@@ -43,24 +44,14 @@ function MixCueNote({ s, en }: Pick<Controls, 's' | 'en'>) {
 
 function OutputSummary({ s, en, go }: Pick<Controls, 's' | 'en' | 'go'>) {
   const cn = (zh: string, english: string) => (en ? english : zh)
-  const p = s.prefs
-  const fallback = s.outputFallback || s.deviceMissing
-  const mode =
-    fallback || p.output === 'browser'
-      ? cn('系统共享', 'System shared')
-      : p.output === 'exclusive'
-        ? cn('WASAPI 独占', 'WASAPI exclusive')
-        : cn('WASAPI 共享', 'WASAPI shared')
+  const { mode, warning, provider, info } = outputPresentation(s, en)
   return (
     <div className="playback-route">
       <Headphones size={22} aria-hidden />
       <div>
         <strong>{mode}</strong>
-        <small>
-          {fallback
-            ? cn('所选设备不可用，暂用默认输出', 'Selected device unavailable, using default output')
-            : s.outputInfo || cn('设备、采样率与输出模式', 'Device, sample rate and output mode')}
-        </small>
+        <small>{[provider, warning, info].filter(Boolean).join(' ') ||
+          cn('设备、采样率与输出模式', 'Device, sample rate and output mode')}</small>
       </div>
       <button className="pill" onClick={() => go('output')}>
         {cn('音频输出', 'Audio output')}

@@ -8,12 +8,14 @@ import type { SettingSection } from './SettingsPanel'
 import type { SettingControls } from './SettingControls'
 
 import { type Endpoint, sampleRates, depths } from '../../../../shared/output'
+import { outputPresentation } from '../../../../shared/streamFormat'
 
 export function outputSections(
-  { s, set, open, cn, p, explain, range, check, segmented, selectOne }: SettingControls,
+  { s, en, set, open, cn, p, explain, range, check, segmented, selectOne }: SettingControls,
   devices: Endpoint[]
 ): SettingSection[] {
   const effectsTitle = cn('音效与均衡器', 'Effects & equalizer')
+  const { warning, provider, info } = outputPresentation(s, en)
   return [
     {
       title: cn('输出设备', 'Devices'),
@@ -40,19 +42,7 @@ export function outputSections(
           {check('restoreOutput', cn('重连后恢复所选设备', 'Restore reconnected output'))}
           {check('pauseOnDisconnect', cn('所选设备断开时暂停', 'Pause on output loss'))}
           <Reveal>
-            {(s.deviceMissing || s.outputFallback) && (
-              <p role="status">
-                {s.outputFallback
-                  ? cn(
-                      'WASAPI 暂不可用，临时使用系统共享输出。',
-                      'WASAPI unavailable. Using shared playback temporarily.'
-                    )
-                  : cn(
-                      '所选设备已断开，临时使用系统默认设备。',
-                      'Selected device disconnected. Using the system default temporarily.'
-                    )}
-              </p>
-            )}
+            {(provider || warning) && <p role="status">{provider || warning}</p>}
           </Reveal>
           <Reveal>
             {p.output !== 'browser' && (
@@ -79,7 +69,7 @@ export function outputSections(
                     'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
                   )}
                 </p>
-                <p>{s.outputInfo}</p>
+                {info && <p>{info}</p>}
               </>
             )}
           </Reveal>
@@ -104,7 +94,11 @@ export function outputSections(
       keywords: '自动 处理 采样率 采样率 Sample rate',
       body: (
         <>
-          {check('autoRate', cn('自动选择采样率（重启生效）', 'Automatic sample rate (restart)'))}
+          {check('autoRate', cn('自动选择采样率', 'Automatic sample rate'))}
+          <p>{cn(
+            '处理采样率在重启后生效。WASAPI 播放时会立即重新协商输出采样率。',
+            'Restart to update the processing rate. WASAPI renegotiates the output rate immediately during playback.'
+          )}</p>
           <Reveal>
             {!p.autoRate &&
               explain(

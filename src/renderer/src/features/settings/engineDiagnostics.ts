@@ -3,6 +3,7 @@ import { engine } from '../../audio/dsp'
 import { stageFailed } from '../../audio/listeningNode'
 import type { State } from '../../../../shared/model'
 import type { OutputReopen } from '../../../../shared/output'
+import { outputPresentation, streamFormat } from '../../../../shared/streamFormat'
 import { channels } from '../../../../shared/sources'
 
 export type Metrics = { peak: number; budget: number; hits: number; outputReopens?: OutputReopen[] }
@@ -69,12 +70,9 @@ export function diagnostics(s: State, en: boolean, metrics?: Metrics) {
   const protectedTrack = !!s.mePlayback
   const advanced = engine.state === 'active'
   const listening = !stageFailed()
-  const route =
-    protectedTrack || s.outputFallback || p.output === 'browser'
-      ? cn('系统共享', 'System mixer')
-      : p.output === 'exclusive'
-        ? cn('WASAPI 独占', 'WASAPI exclusive')
-        : cn('WASAPI 共享', 'WASAPI shared')
+  const { mode: route, info, native, provider, warning } = outputPresentation(s, en)
+  const outputDetail = provider || [info, streamFormat(s, t, en)].filter(Boolean).join(' · ') ||
+    (native ? cn('尚未协商', 'Not negotiated') : cn('硬件格式未知', 'Hardware format unknown'))
   const source = s.actualSource || t?.source
   const src =
     channels[source as keyof typeof channels] || source || (t ? cn('本地文件', 'Local file') : '—')
@@ -117,8 +115,7 @@ export function diagnostics(s: State, en: boolean, metrics?: Metrics) {
     !protectedTrack && !listening && p.effectsOn && cn('场景和声学适配不可用', 'Scenes and acoustic tuning unavailable'),
     !protectedTrack && p.effectsOn && !advanced && engine.state !== 'loading' &&
       cn('仅基础音效可用，变调、声场和 FIR 已旁路', 'Basic effects only. Pitch, stereo processing and FIR bypassed.'),
-    !protectedTrack && s.outputFallback && cn('WASAPI 不可用，已回退到系统共享', 'WASAPI unavailable. Using system mixer.'),
-    s.deviceMissing && cn('所选设备已断开，临时使用默认设备', 'Device disconnected. Using default device.')
+    warning
   ]
     .filter(Boolean)
     .join(' · ')
@@ -163,6 +160,7 @@ export function diagnostics(s: State, en: boolean, metrics?: Metrics) {
     t,
     rate,
     route,
+    outputDetail,
     src,
     state,
     dsp,

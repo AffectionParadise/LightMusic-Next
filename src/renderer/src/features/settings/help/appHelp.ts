@@ -74,8 +74,8 @@ export const appHelp = {
     'This run keeps the latest 30 playback events and 5 in-session WASAPI reopen requests in memory. Open Diagnostic details to review or copy times, reasons, engine versions, routing, effects and formats. The report excludes song titles, device names, file paths and URLs.'
   ],
   diagnostics: [
-    'Web Audio 显示处理采样率和基础延迟，协商流格式可能与硬件实际输出不同。卡顿时可对照缓冲时长、重试次数和预读峰值。最近一次衔接会显示切歌方式或回退原因。缓存命中按本次启动后复用缓存的请求次数统计。',
-    'Web Audio shows processing rate and base latency. The negotiated stream format can differ from hardware output. For stalls, compare buffer time, retries and peak read-ahead. Last transition shows the mode or fallback reason. Cache hits count requests served from cache since startup.'
+    '处理延迟估计包含 Web Audio 基础延迟和音效预读，不代表从操作到出声的总延迟。协商流格式可能与硬件实际输出不同。卡顿时可对照缓冲时长、重试次数和预读峰值。最近一次衔接会显示切歌方式或回退原因。缓存命中按本次启动后复用缓存的请求次数统计。',
+    'Estimated processing delay includes Web Audio base latency and DSP lookahead. End-to-end latency may differ. The negotiated stream format can differ from hardware output. For stalls, compare buffer time, retries and peak read-ahead. Last transition shows the mode or fallback reason. Cache hits count requests served from cache since startup.'
   ],
   updateChannel: [
     '默认只接收稳定版。测试版也会检查已签名的预发布版本，可能存在不稳定功能。切回稳定版不会降级，等更高版本发布后再更新。',

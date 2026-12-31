@@ -4,7 +4,7 @@ import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
 import { mediaTitle } from './mediaTitle'
-import { streamFormat } from '../../../../shared/streamFormat'
+import { outputPresentation, streamFormat } from '../../../../shared/streamFormat'
 import { settingHelp } from '../settings/settingHelp'
 import { ChevronDown, Headphones } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
@@ -46,12 +46,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const rate =
     quality.find((part) => part.includes('kbps')) ||
     (t.bitrate ? Math.round(t.bitrate / 1000) + ' kbps' : '')
-  const mode =
-    s.outputFallback || s.prefs.output === 'browser'
-      ? cn('系统共享', 'Shared')
-      : s.prefs.output === 'shared'
-        ? cn('WASAPI 共享', 'WASAPI shared')
-        : cn('WASAPI 独占', 'WASAPI exclusive')
+  const { mode, info, warning, provider } = outputPresentation(s, en)
   const plays = t.plays ?? t.videoPlays
   const metrics = [
     [cn('采样率', 'Sample rate'), t.sampleRate && t.sampleRate / 1000 + ' kHz'],
@@ -180,23 +175,30 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
               <dd>{sourceName(origin)}</dd>
             </div>
           )}
-          {s.outputInfo && (
+          {(provider || warning) && (
+            <div className="info-long">
+              <dt>{cn('当前输出', 'Current output')}</dt>
+              <dd>{provider || warning}</dd>
+            </div>
+          )}
+          {info && (
             <div className="info-long">
               <dt>{cn('协商流格式', 'Negotiated stream')}</dt>
-              <dd>{[s.outputInfo, stream].filter(Boolean).join(' · ')}</dd>
+              <dd>{[info, stream].filter(Boolean).join(' · ')}</dd>
             </div>
           )}
           <div>
             <dt>Web Audio</dt>
-            <dd>{engine.sampleRate ? engine.sampleRate / 1000 + ' kHz' : '—'}</dd>
+            <dd>{!provider && engine.sampleRate ? engine.sampleRate / 1000 + ' kHz' : '—'}</dd>
           </div>
           <div>
-            <dt>{cn('基础延迟', 'Base latency')}</dt>
-            <dd>{engine.latency ? Math.round(1000 * engine.latency) + ' ms' : '—'}</dd>
+            <dt>{cn('处理延迟估计', 'Est. processing delay')}</dt>
+            <dd>{!provider && engine.latency ? Math.round(1000 * engine.latency) + ' ms' : '—'}</dd>
           </div>
           <div>
             <dt>DSP</dt>
-            <dd>{engine.state === 'loading' && <BusyIcon />}{en ? engine.state : states[engine.state] || engine.state}</dd>
+            <dd>{!provider && engine.state === 'loading' && <BusyIcon />}
+              {provider ? cn('已旁路', 'Bypassed') : en ? engine.state : states[engine.state] || engine.state}</dd>
           </div>
           {t.replayGain != null && (
             <div>

@@ -4,6 +4,7 @@ import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
 import { Check, AudioLines, FileOutput, Link2, MonitorSpeaker, Unlink } from 'lucide-react'
 import { routeKey, maxBindings, type DeviceEffectsRequest } from '../../../../shared/deviceEffects'
+import { outputPresentation } from '../../../../shared/streamFormat'
 import { v4aTargets, validV4aExport } from '../../../../shared/v4aExport'
 import type { Shared } from '../../lib/appContract'
 import { Segments } from '../../ui/Controls'
@@ -41,7 +42,7 @@ export function ViperDevices({ s, en }: Props) {
     note(ok ? message : text('设备状态已变化，请重试。', 'The output changed. Try again.'))
     wait(false)
   }
-  const fallback = s.outputFallback || s.deviceMissing
+  const { mode, warning } = outputPresentation(s, en)
   return (
     <div className="viper-devices">
       <div className="device-stack">
@@ -53,16 +54,9 @@ export function ViperDevices({ s, en }: Props) {
                   ? text('独立播放中', 'Separate playback')
                   : text('未识别到具体设备', 'No identifiable output'))}
             </strong>
-            <small>
-              {fallback
-                ? text('临时回退', 'Fallback')
-                : s.prefs.output === 'browser'
-                  ? text('系统共享', 'Shared')
-                  : s.prefs.output === 'exclusive'
-                    ? text('WASAPI 独占', 'WASAPI exclusive')
-                    : text('WASAPI 共享', 'WASAPI shared')}
-            </small>
+            <small>{mode}</small>
           </div>
+          {warning && <p role="status">{warning}</p>}
           <p>
             {!id
               ? text('请在设置的音频输出中选择具体设备。', 'Select a specific output in Settings.')
