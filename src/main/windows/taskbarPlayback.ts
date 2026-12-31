@@ -125,8 +125,8 @@ export function taskbarPlayback(
       return {
         icon,
         tooltip,
-        // 只显示透明图标，避免外壳给整组按钮叠加异色矩形。启用是默认状态。
-        flags: enabled ? ['nobackground'] : ['nobackground', 'disabled'],
+        // Windows 负责原有的圆角矩形和悬停反馈。启用是默认状态，空队列只改变可用性。
+        flags: enabled ? [] : ['disabled'],
         click: () => {
           if (enabled && owner === generation && available()) dispatch(action)
         }

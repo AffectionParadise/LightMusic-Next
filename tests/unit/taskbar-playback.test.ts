@@ -85,7 +85,7 @@ it.each([true, false])('refreshes colors after hiding the taskbar entry (theme e
     sync()
     for (const button of register.mock.calls[1][0]) {
       expect(button.icon).toMatchObject({ path: expect.stringMatching(/-light\.png$/) })
-      expect(button.flags).toEqual(['nobackground'])
+      expect(button.flags).toEqual([])
     }
     color.mockClear()
     state.playing = true
@@ -99,20 +99,20 @@ it.each([true, false])('refreshes colors after hiding the taskbar entry (theme e
   }
 })
 
-it('keeps all thumbnail buttons borderless when playback availability changes', () => {
+it('keeps native backgrounds on all three buttons when playback availability changes', () => {
   const { win, state, register, sync, dispatch } = player()
   state.queue = []
   sync()
   const disabled = register.mock.calls[0][0]
   for (const button of disabled) {
-    expect(new Set(button.flags)).toEqual(new Set(['nobackground', 'disabled']))
+    expect(button.flags).toEqual(['disabled'])
     button.click()
   }
   expect(dispatch).not.toHaveBeenCalled()
   state.queue = [{ id: 'A', key: 'A' }]
   sync()
   for (const button of register.mock.calls[1][0]) {
-    expect(button.flags).toEqual(['nobackground'])
+    expect(button.flags).toEqual([])
     button.click()
   }
   expect(dispatch.mock.calls).toEqual([['previous'], ['toggle'], ['next']])

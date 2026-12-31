@@ -86,11 +86,6 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   async function watch(window) {
     await window.evaluate((win, trace) => {
       const set = win.setThumbarButtons.bind(win)
-      // 对照只改资源管理器绘制的背景。保留应用最近一次注册，恢复时沿用最新回调和图标。
-      win.compareBackground = (show) =>
-        set(show
-          ? win.registered.map((b) => ({ ...b, flags: b.flags.filter((f) => f !== 'nobackground') }))
-          : win.registered)
       win.toolbarCalls = 0
       win.events = []
       win.record = (event) => {
@@ -127,8 +122,7 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     assert.equal(state.ok, true, 'Windows thumbnail registration')
     assert.deepEqual(state.labels, expected)
     for (const [index, on] of enabled.entries()) {
-      const flags = on ? ['nobackground'] : ['nobackground', 'disabled']
-      assert.deepEqual(new Set(state.flags[index]), new Set(flags), expected[index])
+      assert.deepEqual(state.flags[index], on ? [] : ['disabled'], expected[index])
     }
     assert.equal(new Set(state.icons).size, 3)
     assert.ok(state.icons.every(Boolean))
@@ -217,16 +211,21 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     win.on('restore', () => win.unexpectedActivations++)
   })
   if (process.argv.includes('--compare-background')) {
-    console.log('请悬停「轻音 · 任务栏实测」图标并保持指针静止，5 秒后显示系统默认按钮背景。')
+    console.log('请悬停「轻音 · 任务栏实测」图标并保持指针静止，5 秒后切换轻音外观。')
     await w.waitForTimeout(5000)
+    // 仅切换应用主题，外壳的三块原生背景及前景图标应保持一致。
     try {
-      assert.ok(await win.evaluate((win) => win.compareBackground(true)))
-      console.log('系统默认背景，观察三键周围是否同时出现矩形。')
+      await settings({ appearanceMode: 'light' })
+      await w.locator('main.light').waitFor()
+      assert.equal(await verify(win, zh), initial)
+      console.log('轻音浅色，观察三个圆角矩形是否保留、明暗是否一致。')
       await w.waitForTimeout(3000)
     } finally {
-      assert.ok(await win.evaluate((win) => win.compareBackground(false)))
+      await settings({ appearanceMode: 'dark' })
     }
-    console.log('恢复轻音按钮，观察三键背景和左右底板是否一致。')
+    await w.locator('main.dark').waitFor()
+    assert.equal(await verify(win, zh), initial)
+    console.log('轻音深色，观察按钮背景和图标有无异常变化。')
     await w.waitForTimeout(3000)
   }
   if (manual) {
