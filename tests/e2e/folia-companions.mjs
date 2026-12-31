@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
-import { graphics } from '../helpers/folia-gpu.mjs'
+import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
+import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
 // 静音数据只提供音频时钟。各副轨刻意错开分界点，避免主词的进度碰巧通过检查。
@@ -30,6 +31,10 @@ function silence() {
 const ids = JSON.parse(readFileSync(new URL('../fixtures/folia-57.json', import.meta.url), 'utf8'))
 assert.equal(ids.length, 57)
 assert.equal(new Set(ids).size, 57)
+const plainModes = new Set(['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'])
+const webglModes = ids.filter(id => needsWebGL2.has(id) || plainModes.has(id))
+assert.equal(webglModes.length, 17)
+const intelOnly = process.argv.includes('--intel-mac')
 const long = {
   kana: 'そらとやま'.repeat(12),
   romanization: Array(12).fill('sora to yama').join(' '),
@@ -76,6 +81,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
+  if (stage.querySelector('canvas[data-lm-pending]:not([inert] *)')) return fail('等待暂停定位绘制')
   const original = input?.main ?? (time >= 6 ? '山' : '空')
   if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
     (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === original &&
@@ -139,11 +145,16 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
   const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
     : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })
-  if (cap.querySelectorAll('[data-companion]').length !== Object.keys(roles).length) return fail('副轨行数不符')
+  const tracks = Object.entries(roles).map(([role, words]) => ({ role, words, harmony: false }))
+  if (input?.harmonyFrom && time >= input.harmonyFrom)
+    tracks.push(...tracks.map(track => ({ ...track, harmony: true })))
+  const shown = Array.from(cap.querySelectorAll('[data-companion]'))
+  if (shown.length !== tracks.length)
+    return fail('副轨行数 ' + shown.length + ' / ' + tracks.length + ' ' + shown.map(r => r.textContent).join('|'))
   const positions = []
   const progress = { original: clock }
-  for (const [role, [left, right, split]] of Object.entries(roles)) {
-    const row = cap.querySelector('[data-companion="' + role + '"]')
+  for (const { role, words: [left, right, split], harmony } of tracks) {
+    const row = shown.find(el => el.dataset.companion === role && el.hasAttribute('data-harmony') === harmony)
     if (!visible(row) || row.textContent !== left + right)
       return fail(role + ' 正文异常 ' + row?.textContent)
     const parts = Array.from(row.querySelectorAll('[data-syllable]'))
@@ -169,7 +180,8 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
           Math.min(other.right, b.right) - Math.max(other.left, b.left) > 1.5
       )
     )
-      return fail(role + ' 与其他副轨重叠')
+      return fail(role + (harmony ? ' 和声' : ' 主唱') + ' 与其他副轨重叠 ' +
+        [...positions, b].map(r => [Math.round(r.top), Math.round(r.bottom)].join('-')).join('/'))
     positions.push(b)
     const percentages = []
     for (const part of parts) {
@@ -197,7 +209,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
       return fail(role + ' 进度 ' + percentages + ' / ' + expected)
     if (moving && percentages[0] + percentages[1] <= baseline[role][0] + baseline[role][1])
       return fail(role + ' 恢复后未推进 ' + percentages + ' / ' + baseline[role])
-    progress[role] = percentages
+    progress[harmony ? 'harmony-' + role : role] = percentages
   }
   if (moving && (clock <= baseline.original || shownTime < time + 0.2 || shownTime >= end))
     return fail('恢复播放后有轨道未推进 ' + JSON.stringify(progress))
@@ -296,8 +308,8 @@ try {
   writeFileSync(file + '.ttml', ttml)
   const inputs = stageFiles(dir)
   report.formats = inputs.map(f => f.name)
-  assert.equal(new Set(report.formats).size, 24)
-  assert.equal(inputs.length, 24)
+  assert.equal(new Set(report.formats).size, 28)
+  assert.equal(inputs.length, 28)
   async function open(path) {
     await app.evaluate(({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
@@ -383,6 +395,7 @@ try {
     wayland: !!process.env.WAYLAND_DISPLAY
   }))
   report.backend = { desktop, ...platform, ...(await graphics(app, w)) }
+  verifyMachine(report.backend)
   console.log('backend', report.backend)
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
@@ -413,16 +426,29 @@ try {
       }
     })
   // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
+  if (intelOnly || env.FOLIA_REQUIRE_WEBGL2 === '1') assert.ok(report.backend.pixels, '必须能实际绘制 WebGL2')
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
-  const targets = env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
+  if (report.backend.pixels) await w.context().addInitScript(monitor)
+  // 托管 Intel Mac 的软件绘制较慢，分段时固定清单次序。每段均运行全部歌词样本。
+  const batch = env.FOLIA_INTEL_BATCH
+  let targets = intelOnly ? webglModes
+    : env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
+  if (batch) {
+    assert.equal(desktop, 'mac-intel')
+    assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
+    const group = Number(batch)
+    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
+    report.batch = group
+  }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
-    const plain = allowFallback && ['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'].includes(id)
+    const plain = allowFallback && plainModes.has(id)
     const row = { id: requested, rendered: '', status: 'fail', samples: [], formats: [] }
     let phase = '载入'
     try {
       await pause()
+      const requestedAt = Date.now()
       await send({ type: 'settings', patch: { style: requested } })
       await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
@@ -452,6 +478,7 @@ try {
         await w.waitForTimeout(70)
       }
       row.readyMs = Date.now() - started
+      row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
@@ -467,7 +494,10 @@ try {
             id,
             requested,
             plain,
-            input: input && { main: input.main, roles: input.roles, wordSplit: input.wordSplit, overlap: input.overlap },
+            input: input && {
+              main: input.main, roles: input.roles, wordSplit: input.wordSplit,
+              overlap: input.overlap, harmonyFrom: input.harmonyFrom
+            },
             time,
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
@@ -537,6 +567,23 @@ try {
       await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 7.3)
       await probe(7, true)
       await pause()
+      if (!allowFallback && webglModes.includes(requested)) {
+        phase = '可见画布的 WebGL2 绘制'
+        const element = await frame.elementHandle({ timeout: 4000 })
+        try {
+          const stage = await element.contentFrame()
+          if (!stage) throw Error('舞台文档已失效')
+          const until = Date.now() + 3500
+          do {
+            row.webglDraw = await hasStageDraw(stage)
+            if (row.webglDraw) break
+            await w.waitForTimeout(70)
+          } while (Date.now() < until)
+          assert.ok(row.webglDraw, '未检测到目标动效提交绘制')
+        } finally {
+          await element.dispose()
+        }
+      }
       phase = '长句换行'
       await send({ type: 'seek', time: 22, session })
       await w.waitForFunction(() => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - 22) < 0.02)

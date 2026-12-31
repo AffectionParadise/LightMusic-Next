@@ -43,7 +43,9 @@
 }
 .lm-captions [data-companion="kana"] { font-size: 0.79em; letter-spacing: 0.055em }
 .lm-captions [data-companion="romanization"] { font-size: 0.87em }
-.lm-captions [data-harmony] { font-size: 0.76em; opacity: 0.84 }
+/* 和声使用较小字号。给中日文回退字体的上下伸出留空间，六行整体仍由字幕容器等比缩放。 */
+.lm-captions [data-harmony] { font-size: 0.76em; line-height: 1.62; opacity: 0.84 }
+.lm-captions [data-companion]:not([data-harmony]) + [data-harmony] { padding-block-start: 0.22em }
 .lm-captions [data-upcoming] { opacity: 0.7; filter: blur(0.035em) }
 .lm-captions [data-syllable] {
   background: linear-gradient(to right, #fff var(--progress), #ffffff91 var(--progress));
