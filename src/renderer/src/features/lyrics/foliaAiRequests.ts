@@ -19,6 +19,7 @@ export function foliaAiRequests(
   usage: (value: FoliaAiStatus['usage']) => void
 ) {
   let revision = 0
+  let draftRevision = 0
   let pending: { id: string; network: boolean } | undefined
 
   async function status(token: number, apply: (value: FoliaAiStatus) => void) {
@@ -35,8 +36,16 @@ export function foliaAiRequests(
 
   return {
     current,
-    open(apply: (value: FoliaAiStatus) => void) {
-      void status(++revision, apply)
+    edit() {
+      draftRevision++
+    },
+    open(apply: (value: FoliaAiStatus) => void, populate?: (value: FoliaAiStatus) => void) {
+      const draft = draftRevision
+      void status(++revision, value => {
+        // 迟到的状态仍可更新已保存配置和额度，但不能让新密钥配上旧地址。
+        apply(value)
+        if (draftRevision === draft) populate?.(value)
+      })
       return () => {
         revision++
         const job = pending

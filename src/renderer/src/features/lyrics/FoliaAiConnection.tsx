@@ -97,6 +97,9 @@ export function FoliaAiConnection({
     }
     return requests.open(value => {
       setSaved(value)
+      setUsage(value.usage)
+      setHasKey(value.hasKey)
+    }, value => {
       setEndpoint(value.endpoint)
       setModel(value.model)
       setProvider(value.provider || 'openai')
@@ -104,8 +107,6 @@ export function FoliaAiConnection({
       setAutoSegmentation(!!value.autoSegmentation)
       setAutoTheme(!!value.autoTheme)
       setDailyLimit(value.dailyLimit || 0)
-      setUsage(value.usage)
-      setHasKey(value.hasKey)
       if (value.enabled || value.hasKey) setExpanded(true)
     })
   }, [requests, foreground])
@@ -283,7 +284,10 @@ export function FoliaAiConnection({
       </button>
       <Reveal className="folia-ai-reveal">
         {expanded && (
-          <div id={aiBodyId} className="folia-ai-body" aria-busy={busy} onChangeCapture={() => setMessage('')}>
+          <div id={aiBodyId} className="folia-ai-body" aria-busy={busy} onChangeCapture={() => {
+            requests.edit()
+            setMessage('')
+          }}>
             <div className="folia-ai-fields" inert={busy}>
               <label className="folia-ai-field folia-ai-preset">
                 <span>{cn('服务商预设', 'Provider preset')}</span>
@@ -314,6 +318,7 @@ export function FoliaAiConnection({
                   change={(index) => {
                     // 重选当前协议时保留正在编辑的地址、模型和密钥。
                     if (provider === protocols[index]) return
+                    requests.edit()
                     setEndpoint('')
                     setProvider(protocols[index])
                     setApiKey('')
@@ -436,7 +441,7 @@ export function FoliaAiConnection({
                       max={1000}
                       step={1}
                       value={dailyLimit}
-                      change={setDailyLimit}
+                      change={value => { requests.edit(); setDailyLimit(value) }}
                     />
                   </label>
                   <div className="folia-ai-usage" role="status">

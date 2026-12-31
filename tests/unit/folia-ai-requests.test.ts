@@ -16,6 +16,24 @@ function fixture() {
   return { owner: foliaAiRequests(send, usage), send, usage, release }
 }
 
+it('读取初始状态时已编辑连接，迟到的服务地址不能覆盖新密钥对应的草稿', async () => {
+  const { owner, send } = fixture()
+  const delayed = deferred<string>()
+  send.mockReturnValueOnce(delayed.promise).mockResolvedValueOnce(status(3))
+  const saved = vi.fn()
+  const populate = vi.fn()
+  const close = owner.open(saved, populate)
+  owner.edit()
+  delayed.resolve(status(2))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce())
+  expect(saved.mock.calls[0][0].usage.requests).toBe(2)
+  expect(populate).not.toHaveBeenCalled()
+  close()
+  owner.open(saved, populate)
+  await vi.waitFor(() => expect(populate).toHaveBeenCalledOnce())
+  expect(populate.mock.calls[0][0].usage.requests).toBe(3)
+})
+
 it('取消操作的状态请求最后到达时，即使新任务已空闲也不回填旧用量', async () => {
   const { owner, send, usage, release } = fixture()
   const old = deferred<string>()

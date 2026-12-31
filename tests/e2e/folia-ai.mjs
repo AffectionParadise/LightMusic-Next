@@ -120,6 +120,28 @@ try {
   const segments = segmentation.getByLabel('分词结果，用 / 分隔')
   await segments.fill('夜/色刚好')
   assert.ok(await segmentation.getByRole('button', { name: '请求远程分词', exact: true }).isDisabled())
+  // 使用真实的初始配置，只延后交付。输入框中的测试密钥不能与迟到的配置混用。
+  await app.evaluate(({ ipcMain }) => {
+    const original = ipcMain._invokeHandlers.get('command')
+    const gate = Promise.withResolvers()
+    let waiting = 0
+    ipcMain.removeHandler('command')
+    ipcMain.handle('command', async (event, command) => {
+      const result = await original(event, command)
+      if (command.type === 'foliaAiStatus') {
+        waiting++
+        await gate.promise
+      }
+      return result
+    })
+    globalThis.releaseAiStatus = () => {
+      ipcMain.removeHandler('command')
+      ipcMain.handle('command', original)
+      delete globalThis.releaseAiStatus
+      gate.resolve()
+      return waiting
+    }
+  })
   await segmentation.getByRole('button', { name: '打开设置' }).click()
   const ai = w.locator('.settings .folia-ai-connection')
   await ai.locator('.folia-ai-heading').click()
@@ -129,6 +151,14 @@ try {
   const protocol = ai.getByRole('group', { name: '远程 AI 协议' })
   await ai.getByLabel('模型', { exact: true }).fill('draft')
   const gemini = await preset.inputValue()
+  assert.ok(await app.evaluate(() => globalThis.releaseAiStatus()) > 0)
+  await ai.locator('.folia-ai-status.changed').waitFor()
+  assert.equal(await preset.inputValue(), gemini)
+  assert.equal(await ai.getByLabel('兼容服务地址').inputValue(), gemini)
+  assert.equal(await ai.getByLabel('模型', { exact: true }).inputValue(), 'draft')
+  assert.equal(await ai.getByLabel('API Key').inputValue(), 'unused')
+  assert.equal(calls, 0)
+  console.log('PASS delayed Folia AI status preserves the edited service, model and key')
   await ai.locator('.folia-ai-provider > span').click()
   await protocol.getByRole('button', { name: 'Gemini' }).click()
   assert.equal(await preset.inputValue(), gemini)
