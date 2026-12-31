@@ -15,9 +15,25 @@ async function measurements(frame) {
   return frame.evaluate(async () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const widths = []
-    const areas = 'body, .bar, .work, .col, .sec, .tabs, .pv-tabs, .pv-jump, .transport, .pv-arrange, .tl-bar, .cutinfo, .tabpane, .fields, .acts, .modes'
+    const areas = 'body, .bar, .work, .col, .sec, .tabs, .pv-tabs, .pv-jump, .transport, .pv-arrange, .tl-bar, .cutinfo, .tabpane, .fields, .acts, .modes, .ln, .ln .meta, .line-choices, .ln .cut-pair, .ln .tools'
     for (const el of document.querySelectorAll(areas)) {
       if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) widths.push([el.className || el.tagName, el.scrollWidth, el.clientWidth])
+    }
+    for (const tool of document.querySelectorAll('.ln .tools')) {
+      if (!tool.clientWidth) continue
+      const buttons = [...tool.querySelectorAll('button')].map(el => el.getBoundingClientRect())
+      const count = tool.closest('.is-inter') ? 3 : 5
+      if (buttons.length !== count || buttons.some(b => b.width < 28 || b.height < 28 ||
+        Math.abs(b.y - buttons[0].y) > .1 || Math.abs(b.width - buttons[0].width) > 1))
+        widths.push(['行操作错位', buttons.map(b => [b.y, b.width, b.height])])
+    }
+    for (const pair of document.querySelectorAll('.ln .cut-pair')) {
+      if (!pair.clientWidth) continue
+      const layout = pair.querySelector('.cut-lay')
+      const time = pair.querySelector('.cut-time')
+      if (+pair.dataset.shot !== Number(layout.dataset.k) + 1 || layout.clientWidth < 68 ||
+        (time && (time.clientWidth < 48 || time.getBoundingClientRect().right >= layout.getBoundingClientRect().left)))
+        widths.push(['镜头错位', pair.dataset.shot, time?.clientWidth, layout.clientWidth])
     }
     const stage = document.getElementById('view')
     const box = stage.parentElement.getBoundingClientRect()
@@ -44,6 +60,27 @@ async function measurements(frame) {
 
 export async function checkWorkspace({ frame, w, app, day, en, shot }) {
   const el = id => frame.locator('#' + id)
+  // 用编辑器实际的字体度量模拟密集全曲视图。首尾、间奏、悬停、拖动都要能读到目标行。
+  await frame.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.font = '12.5px monospace'
+    const lines = Array.from({ length: 48 }, (_, index) => ({ index, start: index, interlude: index === 23 }))
+    const position = start => start * 14.5 + 2
+    for (const focus of [0, 1, 23, 46, 47]) {
+      const view = { hover: focus, drag: -1 }
+      if (focus === 23) { view.hover = 22; view.drag = 23 }
+      const place = window.J.timeline.labels(ctx, 696, 1.25, lines, view, position)
+      let right = 0
+      for (const line of lines) {
+        const mark = place(line, position(line.start))
+        if (line.index === focus && !mark) throw Error('时间轴漏掉当前行 ' + focus)
+        if (!mark) continue
+        if (mark.left < right) throw Error('时间轴行号重叠 ' + mark.text)
+        right = mark.left + ctx.measureText(mark.text).width
+        if (right > 696) throw Error('时间轴行号越界 ' + mark.text)
+      }
+    }
+  })
   const win = await app.browserWindow(w)
   const original = await win.evaluate(b => b.webContents.getZoomFactor())
   const density = await w.evaluate(() => devicePixelRatio) / original
@@ -66,6 +103,17 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
   }
   if (en) {
     await run('compact')
+    const lines = frame.locator('.sec:has(#lineList)')
+    if (await lines.evaluate(node => node.classList.contains('fold'))) await lines.locator('.sec-h h2').click()
+    const first = lines.locator('.ln').first()
+    await first.locator('.txt').click()
+    await first.locator('.tools').waitFor()
+    await first.locator('.line-choices label').first().click({ position: { x: 10, y: 5 } })
+    if (await first.locator('select:open').count()) await w.keyboard.press('Escape')
+    assert.ok(await first.locator('.tools').isVisible())
+    assert.deepEqual((await measurements(frame)).widths, [])
+    await first.locator('.txt').click()
+    await first.locator('.tools').waitFor({ state: 'hidden' })
     await el('btnMenu').click()
     await el('btnSave').waitFor()
     await shot('menu')

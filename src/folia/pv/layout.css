@@ -95,13 +95,43 @@
 #app .field { font-size: 12px; gap: 5px; min-width: 0; }
 #app .field :is(select, input) { width: 100%; }
 #app .field-wide { grid-column: 1 / -1; }
-#app .ln { border-radius: var(--row-radius); gap: 6px; padding: 8px 4px; }
+#app .ln {
+  border-radius: var(--row-radius); gap: 7px; padding: 9px 7px;
+  grid-template-columns: max-content minmax(0, 1fr) 64px;
+}
+#app .ln .time { grid-column: 3; grid-row: 1; text-align: right; }
+#app .ln :is(.txt, .txt-edit) { min-width: 0; grid-column: 2; grid-row: 1; }
+#app .ln .txt { overflow-wrap: anywhere; }
+#app .ln .no { color: var(--muted); font-variant-numeric: tabular-nums; }
 #app .ln.cur { background: var(--selected); border-color: var(--line); }
 #app .ln.in-range { border-color: var(--accent); }
-#app .ln :is(.meta, .tools, .cuts) { min-width: 0; }
-#app .ln .meta { grid-column: 1/-1; }
+#app:not(.is-mobile) .ln .meta, #app.is-mobile .ln.open .meta {
+  display: grid; grid-column: 1/-1; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0;
+}
+#app .ln .line-choices {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); gap: 6px;
+}
+#app .ln .line-choices label {
+  display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; cursor: pointer;
+}
+#app .ln .tools {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  margin: 0; gap: 3px; padding-top: 6px; border-top: 1px solid var(--line);
+}
+#app .ln .tools button.icon { width: 100%; height: 32px; min-width: 0; padding: 0; }
+#app .ln .tools button.icon:not(:hover, [aria-pressed=true]) { border-color: transparent; }
+#app .ln .cuts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+#app .ln .cuts:empty { display: none; }
+#app .ln .cut-pair { display: grid; grid-template-columns: 2.5ch minmax(0, 1fr); gap: 5px; }
+#app .ln .cut-pair:has(.cut-time) { grid-template-columns: 2.5ch minmax(50px, 28%) minmax(0, 1fr); }
+#app .ln .cut-pair::before {
+  content: attr(data-shot); color: var(--muted); font: 12px var(--mono); text-align: center;
+}
+#app .ln .cut-pair:has(.playing)::before { color: var(--accent); font-weight: 700; }
+#app .ln .cut-time { width: 100%; padding-inline: 5px; text-align: right; }
 #app .ln :is(select, input) { font-size: 12px; min-height: 29px; border-radius: var(--compact-radius); }
-#app .ln select { padding: 0 32px 0 8px; width: min(122px, 100%); max-width: 100%; }
+#app .ln select { padding: 0 32px 0 8px; width: 100%; max-width: 100%; }
+#app .ln .cuts select.cut-lay.playing:not(:focus-visible, :open) { box-shadow: 0 0 0 1px var(--accent); }
 #app .ln .cuts select.cut-lay:not(.is-forced) { background: var(--field-bed); border-color: var(--field-edge); }
 #app .ln .txt:hover { color: var(--highlight); }
 #app .col-left > #tapPanel {

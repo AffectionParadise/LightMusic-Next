@@ -198,11 +198,36 @@ function SectionLinks({ t }) {
     onClick={() => jump(section)}><Icon size={15} aria-hidden />{label}</button>)
 }
 
+// 全曲视图中相邻行可能只隔几个像素。所有拖柄照常绘制，行号给当前拖动或悬停项让位。
+function timelineLabels(ctx, width, dpr, lines, view, position, interlude) {
+  const digit = ctx.measureText('0').width
+  const gap = 4 * dpr
+  const pointed = lines[view.drag >= 0 ? view.drag : view.hover]
+  const active = pointed && position(pointed.start) >= 0 && position(pointed.start) <= width ? pointed : null
+  const label = line => String(line.index + 1).padStart(2, '0') + (line.interlude ? ' ' + interlude : '')
+  const measure = (line, text) => line.interlude ? ctx.measureText(text).width : digit * text.length
+  const activeLeft = active
+    ? Math.min(position(active.start) + gap, width - measure(active, label(active)) - dpr)
+    : Infinity
+  let next = 0
+  return (line, x) => {
+    const text = label(line)
+    const left = line === active ? Math.max(dpr, activeLeft) : x + gap
+    const right = left + measure(line, text)
+    if (line !== active && (left < next || right > width - dpr ||
+      (active && line.index < active.index && right + gap > activeLeft))) return null
+    next = right + gap * 2
+    return { text, left }
+  }
+}
+
 export function prepareWorkspace(engine, t) {
   // 当前文档的主题由宿主在打开时确定。提前解析色值，播放中绘制时间轴无需重复读取样式。
   const css = getComputedStyle(document.documentElement)
   const color = key => css.getPropertyValue('--' + key).trim()
   engine.timeline = {
+    labels: (ctx, width, dpr, lines, view, position) =>
+      timelineLabels(ctx, width, dpr, lines, view, position, t('间奏', 'Interlude')),
     surface: color('panel'), wave: color('line'), beat: color('line2'), marker: color('faint'),
     accent: color('accent'), text: color('fg'), index: color('muted'), manual: color('highlight'),
     selection: color('pv-range'), loop: color('pv-loop')

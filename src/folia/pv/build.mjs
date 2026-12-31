@@ -102,8 +102,30 @@ export function editorPage(source) {
   adapt('><b>${label}</b>${escapeHtml(groupName', '><b>${J.uiLabel(label)}</b>${escapeHtml(groupName')
   adapt('只重新抽选这个镜头的编排">随机编排', '只重新抽选这个镜头的编排">${isEn() ? "Shuffle shot" : "重排镜头"}')
   adapt('只把这个镜头的手法随机化">一键随机', '只把这个镜头的手法随机化">${isEn() ? "Random shot" : "随机手法"}')
+  // 时间轴的坐标和文字宽度都使用画布像素，不改变原来的拖柄命中与节拍吸附。
+  adapt('const LT = S.project.timing.lineTimes || {};\n  for (const ln of S.plan.lines)',
+    'const LT = S.project.timing.lineTimes || {};\n  const lineLabel = J.timeline.labels(x, w, dpr, S.plan.lines, TL, X);\n  for (const ln of S.plan.lines)')
+  adapt('const on = ln.index === TL.drag || ln.index === TL.hover, man = LT[ln.index] != null;',
+    'const number = lineLabel(ln, lx);\n    const on = ln.index === (TL.drag >= 0 ? TL.drag : TL.hover), man = LT[ln.index] != null;')
+  adapt('on ? 2 * dpr : 1, top);', 'on ? 2 * dpr : 1, number ? top : 7 * dpr);')
+  adapt("x.fillText(String(ln.index + 1).padStart(2, '0') + (ln.interlude ? ' 间奏' : ''), lx + 4 * dpr, 17 * dpr);",
+    'if (number) x.fillText(number.text, number.left, 17 * dpr);')
+  // 将整行设置、各镜头和动作按操作顺序分开。保留上游逐行绑定和镜头索引。
   adapt(/const cutOpts = .*?\n/,
-    'const cutOpts = `<option value="">${isEn() ? "Auto cuts" : "镜头：自动"}</option>` + [1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${isEn() ? "Cuts " : "镜头："}${n}</option>`).join("");\n')
+    'const cutOpts = `<option value="">${isEn() ? "Auto" : "自动"}</option>` + [1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${n}</option>`).join("");\n')
+  adapt(/<div class="meta"><span class="cuts"><\/span>[\s\S]*?class="lay pro-only"[^\n]+/,
+    '<div class="meta">\n' +
+    '  ${ln.interlude ? "" : `<div class="line-choices">\n' +
+    '    <label>${isEn() ? "Shots" : "镜头数"}<select class="ncut" aria-label="${isEn() ? "Shots on line " + (i + 1) : "第 " + (i + 1) + " 行的镜头数"}">${cutOpts}</select></label>\n' +
+    '    <label class="pro-only">${isEn() ? "Line layout" : "整行布局"}<select class="lay pro-only" aria-label="${isEn() ? "Layout of line " + (i + 1) : "第 " + (i + 1) + " 行的整行布局"}"></select></label></div>`}\n' +
+    '  <div class="cuts pro-only"></div>\n' +
+    '  <span class="tools">\n' +
+    '    <button class="icon ghost edit" title="${isEn() ? "Edit lyrics" : "修改这一行的歌词"}" aria-label="${isEn() ? "Edit line " + (i + 1) : "修改第 " + (i + 1) + " 行的歌词"}">${ICON.pen}</button>')
+  adapt("e.target.closest('button, select, input, .cuts')", "e.target.closest('button, select, input, .line-choices, .cuts')")
+  adapt("if (k > 0) {\n        const tIn", "const pair = document.createElement('div'); pair.className = 'cut-pair';\n" +
+    "      pair.dataset.shot = String(k + 1).padStart(2, '0');\n      if (k > 0) {\n        const tIn")
+  adapt(/const pair = document.createElement\('div'\); pair.className = 'cut-pair';\s*pair.append\(tIn, sel\); cutsEl.appendChild\(pair\);\s*\} else cutsEl.appendChild\(sel\);/,
+    'pair.append(tIn);\n      }\n      pair.append(sel); cutsEl.appendChild(pair);')
   html = html.replaceAll(`'<option value="">自动</option>'`, '`<option value="">${isEn() ? "Auto" : "自动"}</option>`')
   // 手法批量操作只影响筛选命中项。总数和每组计数也必须使用与按钮相同的候选集合。
   adapt('const onN = items.filter(k => en[k] !== false).length;', 'const onN = shown.filter(k => en[k] !== false).length;')
