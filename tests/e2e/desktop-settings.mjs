@@ -241,7 +241,20 @@ try {
     const frame = stage.locator('iframe.folia')
     const canvas = frame.contentFrame().locator('#stage canvas').first()
     await patch({ style: 'tune' })
-    await canvas.waitFor({ timeout: 7000 })
+    // 切换到动效时先创建沙箱，再在其中绘制画布。两步共用首次展示的七秒预算。
+    const start = performance.now()
+    let mounted
+    try {
+      await frame.waitFor({ state: 'attached', timeout: 7000 })
+      mounted = performance.now() - start
+      assert.ok(mounted < 7000, '壁纸动效窗口创建超时')
+      await canvas.waitFor({ timeout: 7000 - mounted })
+    } finally {
+      console.log('舞台计时', JSON.stringify({
+        mountMs: mounted == null ? null : Math.round(mounted),
+        elapsedMs: Math.round(performance.now() - start)
+      }))
+    }
     const sandbox = await frame.elementHandle()
     async function switchStyle(style, opacity) {
       const previous = await canvas.elementHandle()

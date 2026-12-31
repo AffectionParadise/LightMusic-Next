@@ -7,6 +7,11 @@ import { createInterface } from 'node:readline'
 
 // 在已构建的主副本运行，参数为另一个准备好依赖的可信工作副本。两个套件保留各自的并发和时限。
 if (!process.argv[2]) throw Error('请提供第二个独立工作副本的目录')
+const options = process.argv.slice(3)
+if (options.some(option => !['--lyrics', '--maxWorkers=2'].includes(option))) throw Error('未知并发选项')
+const lyrics = options.includes('--lyrics')
+const workers = options.filter(option => option === '--maxWorkers=2')
+console.log('全量并发', workers[0] ?? '使用项目默认值', '含歌词窗口', lyrics)
 const roots = [realpathSync('.'), realpathSync(process.argv[2])]
 if (roots[0] === roots[1]) throw Error('两个套件不能共享同一个工作目录')
 const suites = roots.map(root => {
@@ -15,7 +20,9 @@ const suites = roots.map(root => {
   if (pkg.name !== 'lightmusic-next' || !existsSync(join(root, 'vitest.config.ts')))
     throw Error('副本缺少轻音项目或全量测试配置')
   const bin = createRequire(manifest).resolve('vitest/package.json')
-  return [join(dirname(bin), 'vitest.mjs'), 'run', '--config', 'vitest.config.ts', '--reporter=verbose']
+  // 让短用例也报告耗时，避免优化生效后因为低于慢测试阈值而丢失观测。
+  return [join(dirname(bin), 'vitest.mjs'), 'run', '--config', 'vitest.config.ts',
+    '--reporter=verbose', '--slowTestThreshold=0', ...workers]
 })
 if (!existsSync(join(roots[0], 'out/main/index.js'))) throw Error('请先构建主副本')
 using scratch = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-parallel-'))
@@ -61,7 +68,9 @@ function run(label, cwd, args, onLine, env = {}) {
       // 单列阶段错误，避免大量用例名称占满输出后看不到失败位置。
       if (/^(× |FAIL )/.test(clean)) failures.push(safe)
       if (/^(Error: |AssertionError|TimeoutError|.*\.(?:click|hover|waitFor): Timeout|.*- waiting for locator\()/.test(clean)) errors.push(safe)
-      if (label === 'desktop-settings' && clean.startsWith('窗口计时 ')) console.log(clean)
+      if (label === 'desktop-settings' && /^(窗口|舞台)计时 /.test(clean)) console.log(clean)
+      if (label === 'appearance --lyrics' && /^(PASS |测试连接关闭|主窗口仍在运行|已退出原测试进程)/.test(clean))
+        console.log(label, safe)
       if (!onLine && clean) {
         tail.push(safe)
         if (tail.length > 18) tail.shift()
@@ -76,7 +85,8 @@ function run(label, cwd, args, onLine, env = {}) {
       console.log(label, { start, end, code })
       if (code !== 0) {
         process.exitCode = 1
-        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] : [...new Set([...errors.slice(0, 4), ...tail])])
+        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] :
+          [...new Set([...failures.slice(0, 6), ...errors.slice(0, 4), ...tail])])
       }
       resolve({ start, end })
     })
@@ -85,9 +95,10 @@ function run(label, cwd, args, onLine, env = {}) {
 
 async function suite(args, i) {
   const label = '全量' + (i + 1)
-  const pcm = [], downloads = [], vp9 = [], controls = []
+  const pcm = [], downloads = [], vp9 = [], controls = [], captions = [], recovery = []
   const interval = await run(label, roots[i], args, line => {
     if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
+    if (line.startsWith('VP9 分段 ')) console.log(label, line)
     const time = line.match(/ (\d+)ms$/)?.[1]
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
@@ -99,13 +110,18 @@ async function suite(args, i) {
     if (line.includes('checks real PCM boundaries and the last seek at 480 s ')) pcm.push(sample)
     if (line.includes('recovers a missing ') && line.includes(' download only when enabled '))
       downloads.push(sample)
-  })
-  return { label, ...interval, pcm, downloads, vp9, controls }
+    const caption = line.match(/reads encoded sample binary[\\/]([^ ]+) with its project frame rate/)
+    if (caption) captions.push({ file: caption[1], ...sample })
+    const variant = line.match(/rechecks the playing exact version for download quality only when opted in \(([^)]+)\)/)
+    if (variant) recovery.push({ variant: variant[1], ...sample })
+  }, { LIGHTMUSIC_MOVIE_TIMINGS: '1' })
+  return { label, ...interval, pcm, downloads, vp9, controls, captions, recovery }
 }
 
 async function desktop() {
   // 桌面回归独占主副本的构建结果。不同窗口用例依次运行，互不抢占焦点。
   for (const command of [
+    ...(lyrics ? ['appearance --lyrics'] : []),
     'appearance --components', 'desktop-toolbar', 'appearance --desktop',
     'desktop-settings', 'window-hover', 'appearance --forms'
   ]) {
@@ -122,7 +138,7 @@ const [a, b] = await Promise.all([...suites.map(suite), desktop()])
 clearInterval(monitor)
 sample()
 console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
-for (const { label, pcm, downloads, vp9, controls } of [a, b]) {
+for (const { label, pcm, downloads, vp9, controls, captions, recovery } of [a, b]) {
   console.log(label, '主题控件', controls)
   // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
   const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
@@ -130,7 +146,10 @@ for (const { label, pcm, downloads, vp9, controls } of [a, b]) {
   console.log(label, 'VP9', vp9, '三路同时运行时观测到的用例数', vp9.filter(observed).length)
   console.log(label, '480 秒读盘', pcm, '切源耗时', downloads.map(x => x.ms),
     '三路同时运行时观测到的用例数', pcm.filter(observed).length, downloads.filter(observed).length)
-  if (!pcm.some(observed) || !downloads.some(observed)) {
+  console.log(label, '二进制字幕', captions, '当前版本下载', recovery,
+    '三路同时运行时观测到的用例数', captions.filter(observed).length, recovery.filter(observed).length)
+  if (!pcm.some(observed) || !downloads.some(observed) ||
+      (lyrics && (!captions.some(observed) || !recovery.some(observed)))) {
     process.exitCode = 1
     console.error(label, '未观察到足够重叠，不能判为并发验收通过')
   }

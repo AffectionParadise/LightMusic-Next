@@ -454,7 +454,12 @@ async function picture() {
     await page.locator('.pip-play:focus-visible').waitFor()
     await blurAndRestore(page)
     await page.mouse.move(135, 91)
-    await page.locator('.pip-player.is-idle').waitFor()
+    // 六秒样本可能恰在淡出时换轮，唤醒会取消这次过渡。用同一帧确认空闲和实际收起，
+    // 沿用页面六秒时限，不再从一次已取消的动画读取下一轮的透明度。
+    await page.waitForFunction(() => {
+      const foot = document.querySelector('.pip-player.is-idle .pip-foot')
+      return !!foot && getComputedStyle(foot).opacity === '0'
+    })
     assert.equal(await prop(page.locator('.pip-foot'), 'opacity'), '0')
     await shot(page, 'picture-idle')
     await page.keyboard.press('Tab')
