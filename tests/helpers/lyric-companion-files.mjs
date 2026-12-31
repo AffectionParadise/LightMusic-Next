@@ -523,6 +523,10 @@ export function companionArgs(root, env) {
   const backend = env.FOLIA_GL_BACKEND ??
     (process.platform === 'linux' || env.FOLIA_SOFTWARE === '1' ? 'swift' : 'system')
   if (!Object.hasOwn(probes, backend)) throw Error('未知图形后端 ' + backend)
+  // 托管 Intel 批次将窗口合成倍率固定为一倍，减少软件绘制的额外像素。
+  // 单独执行的硬件验证仍沿用实际显示器，测试记录播放器读到的尺寸和倍率。
+  if (desktop === 'mac-intel' && env.CI && env.FOLIA_INTEL_BATCH)
+    args.push('--force-device-scale-factor=1')
   args.push(...probes[backend])
   const software = args.some(arg => arg.startsWith('--use-angle=swiftshader') || arg === '--disable-gpu')
   if (env.FOLIA_TEST_NO_GL === '1') args.push('--disable-gpu', '--disable-software-rasterizer')

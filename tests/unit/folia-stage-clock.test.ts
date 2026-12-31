@@ -82,6 +82,25 @@ it('停绘补送位置复用预览锚点，未提交的回拖或异会话采样�
   expect(clock.signalTime(preview)).toBeUndefined()
 })
 
+it.each([1, 2])('软件绘制阻塞时，%s 倍速也只外推两个媒体采样，定位后立即更新', speed => {
+  const draw = vi.fn()
+  const clock = stageClock(draw)
+  clock.configure(1, false, true)
+  clock.receive({ ...packet(1, 3), speed })
+  vi.advanceTimersByTime(40)
+  const start = 3 + 0.04 * speed
+  clock.receive({ ...packet(1, start), speed })
+  const late = frame!
+  vi.advanceTimersByTime(300)
+  late(0)
+  expect(draw.mock.lastCall![1]).toBeCloseTo(start + 0.08)
+  expect(draw.mock.lastCall![3]).toBe(false)
+  clock.receive({ ...packet(1, 1), paused: true })
+  late(0)
+  expect(draw).toHaveBeenLastCalledWith(1, 1, 1, false)
+  clock.close()
+})
+
 it('绘制时重入关闭不会再次排帧', () => {
   const clock = stageClock(() => clock.close())
   clock.configure(2, false)

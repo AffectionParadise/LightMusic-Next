@@ -25,12 +25,15 @@ function sameLine(a: Line, b: Line) {
 // 切换歌词文件时不销毁仍在绘制的子帧，避免重新编译整套着色器。
 const resetOnInit = new Set([
   'lizi-001-particles', 'lizi-002-starfield', 'lizi-010-embers', 'lizi-031-cube',
-  'lizi-067-etch', 'lizi-083-frost', 'lizi-099-bioluma'
+  'lizi-067-etch', 'lizi-083-frost', 'lizi-099-bioluma',
+  // 这两个场景在歌曲标识变化时也会清零。
+  'lizi-559-highway', 'lizi-563-arcade'
 ])
 const replaceable = new Set([
   ...resetOnInit,
   'lizi-674-neon-alley', 'lizi-582-tunnel', 'lizi-614-portal',
-  'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass'
+  'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
+  'lizi-561-popart', 'lizi-628-paperflash'
 ])
 
 export function createLiziSession<T extends Snapshot & { staticMode: boolean }>(id: string, initial: T) {

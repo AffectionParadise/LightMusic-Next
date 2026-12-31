@@ -395,6 +395,7 @@ try {
     wayland: !!process.env.WAYLAND_DISPLAY
   }))
   report.backend = { desktop, ...platform, ...(await graphics(app, w)) }
+  report.backend.viewport = await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
   verifyMachine(report.backend)
   console.log('backend', report.backend)
   save()

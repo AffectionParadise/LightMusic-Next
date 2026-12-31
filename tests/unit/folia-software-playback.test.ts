@@ -4,7 +4,10 @@ import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 import { createLiziSession } from '../../src/folia/liziSession'
 
-it.each(['lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass'])(
+it.each([
+  'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
+  'lizi-561-popart', 'lizi-628-paperflash'
+])(
   '相同时间换歌词时 %s 交接快照，不重建画布或提前切换原词',
   id => {
     const first = {
@@ -29,7 +32,8 @@ it.each(['lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi
 
 it.each([
   'lizi-001-particles', 'lizi-002-starfield', 'lizi-010-embers', 'lizi-031-cube',
-  'lizi-067-etch', 'lizi-083-frost', 'lizi-099-bioluma'
+  'lizi-067-etch', 'lizi-083-frost', 'lizi-099-bioluma',
+  'lizi-559-highway', 'lizi-563-arcade'
 ])('在 %s 中替换歌词，初始化清零后立即恢复暂停位置', async id => {
   const plugin = '../../third-party/folia/build-renderer.mjs'
   const { default: make } = await import(plugin)
