@@ -5,6 +5,18 @@ export function foliumRate(requested: number | undefined, preview: boolean, paus
   return ceiling ? Math.min(rate || ceiling, ceiling) : rate
 }
 
+// 上游每次设置帧率都会清空上一帧的时间戳，并取消、重排待绘回调。
+// 每个舞台单独记录档位，换词和暂停时保留节流进度。首次设置仍要覆盖上游的默认值。
+export function stageFrameRate(set: (rate: number | 'off') => void) {
+  let applied: number | 'off' | undefined
+  return (limit?: number) => {
+    const next = limit || 'off'
+    if (next === applied) return
+    set(next)
+    applied = next
+  }
+}
+
 // 这个函数会原样注入独立的 srcdoc，不能捕获外部变量或依赖宿主窗口。
 export function createFoliumPacer() {
   let last = -Infinity

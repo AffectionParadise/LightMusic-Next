@@ -61,30 +61,5 @@ else
   tail -n 24 "$RUNNER_TEMP/companion-windows.log"
   echo "::error title=Player windows::$(grep -E 'Error|^ *at file:|Timeout|Expected' "$RUNNER_TEMP/companion-windows.log" | head -n 2 | tr '\n' ' ' | cut -c 1-250)"
 fi
-# 对照连续切换。每次只把一个目标画布作为新进程的第一个动效，保留全部文件和时钟检查。
-node --input-type=module <<'NODE' || stage=$?
-import { readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-const file = '.scratch/runs/folia-companions.json'
-const batch = Number(process.env.FOLIA_INTEL_BATCH)
-const first = Math.floor(17 * (batch - 1) / 4)
-const end = Math.floor(17 * batch / 4)
-let result
-for (let index = first; index < end; index++) {
-  rmSync(file, { force: true })
-  const task = spawnSync(process.execPath, ['tests/e2e/folia-companions.mjs'], {
-    stdio: 'inherit', env: { ...process.env, FOLIA_COLD_INDEX: String(index) }
-  })
-  if (task.status !== 0) process.exitCode = 1
-  const run = JSON.parse(readFileSync(file, 'utf8'))
-  if (!result) result = { backend: run.backend, formats: run.formats, rows: [] }
-  if (run.rows.length !== 1 || !run.backend.pixels || run.backend.renderer !== result.backend.renderer ||
-      run.backend.arch !== result.backend.arch || JSON.stringify(run.formats) !== JSON.stringify(result.formats)) {
-    process.exitCode = 1
-    result.error = run.error || result.error || '独立运行缺少可比较的绘制记录'
-  }
-  result.rows.push(...run.rows)
-}
-writeFileSync(file, JSON.stringify(result))
-NODE
+node tests/e2e/folia-companions.mjs || stage=$?
 [[ "$stage" == 0 && "$normal" == 0 ]]

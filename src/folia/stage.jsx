@@ -16,6 +16,7 @@ import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { stageSelections } from './stageSelections'
+import { stageFrameRate } from './foliumPacing'
 import { setEmbeddedRate } from './embeddedFrames'
 import { setSoftwarePlayback } from './pixiPausedFrames'
 import { samplingState, stageSampling } from './sampling'
@@ -127,6 +128,7 @@ function Stage({ port }) {
       lines = []
     const pulse = stagePulse()
     const appliedSampling = samplingState()
+    const applyFrameRate = stageFrameRate(setGlobalVisualizerFrameRate)
     let applied
     const clock = stageClock((session, time, heard, playing) => {
       const synced = playing && !document.hidden
@@ -187,7 +189,7 @@ function Stage({ port }) {
         still = !!props.staticMode
         const software = !!softwareStage && !exporting && !props.isPreviewMode && !wallpaper
         setSoftwarePlayback(software)
-        setGlobalVisualizerFrameRate(frameLimit || 'off')
+        applyFrameRate(frameLimit)
         setEmbeddedRate(frameLimit, still || props.paused, !!props.isPreviewMode)
         setGlowBlurQuantized(!!quantize)
         applied = appliedSampling(sampling, props.mode, exporting)
@@ -197,7 +199,7 @@ function Stage({ port }) {
         if (requested !== currentMode) {
           currentMode = requested
           selection++
-          port.postMessage({ stageStatus: 'loading', mode: requested })
+          port.postMessage({ stageStatus: 'loading', mode: requested, softwareStage: !!softwareStage })
           renderedMode = stageMode(requested)
         }
         // 编辑参数期间仍保留偏好及配置，返回所选样式时复查。

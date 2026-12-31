@@ -440,10 +440,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             setStageState(previous => typeof previous === 'object' && previous.blend
               ? { blend: previous.blend } : 'loading')
             window.clearTimeout(watchdog.current)
-            // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
+            // 端口可跨多次切换复用。按本次舞台收到的渲染配置计时，不能沿用窗口初次加载时的状态。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, loadTimeout(data.mode, limitStage))
+            }, loadTimeout(data.mode, data.softwareStage === true))
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)

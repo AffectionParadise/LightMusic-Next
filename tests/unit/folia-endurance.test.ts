@@ -1,6 +1,21 @@
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { retireStage } from '../../src/folia/retireStage'
+import { stageFrameRate } from '../../src/folia/foliumPacing'
+
+it('同一舞台换词不重复重排待绘帧，变档、解除限帧和新舞台仍独立生效', () => {
+  const install = vi.fn()
+  const change = stageFrameRate(install)
+  change(15)
+  for (let i = 0; i < 28; i++) change(15)
+  change(24)
+  change(24)
+  change(0)
+  change(undefined)
+  stageFrameRate(install)(0)
+  change(15)
+  expect(install.mock.calls).toEqual([[15], [24], ['off'], ['off'], [15]])
+})
 
 afterEach(() => {
   vi.useRealTimers()

@@ -358,14 +358,16 @@ try {
   app = await electron.launch({ args, cwd: root, env, timeout: 45000 })
   const w = await app.firstWindow()
   const errors = []
-  w.on('pageerror', (e) => errors.push(e.message))
+  // 初始化失败可能重建后恢复，记录收到异常的阶段，不能一律归到最后一份文件。
+  let phase = '启动播放器'
+  w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
     if (
       /Folia stage recreated|stage renderer failed|initialization failed|shader error|too many active webgl/i.test(
         m.text()
       )
     )
-      errors.push(m.text())
+      errors.push(phase + ' ' + m.text())
   })
   w.setDefaultTimeout(10000)
   await w.waitForSelector('main')
@@ -437,17 +439,16 @@ try {
   if (batch) {
     assert.equal(desktop, 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
-    const index = Number(env.FOLIA_COLD_INDEX)
-    assert.ok(Number.isInteger(index) && index >= 0 && index < webglModes.length)
-    targets = [webglModes[index]]
-    report.batch = Number(batch)
+    const group = Number(batch)
+    targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
+    report.batch = group
   }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
     const plain = allowFallback && plainModes.has(id)
     const row = { id: requested, rendered: '', status: 'fail', samples: [], formats: [] }
-    let phase = '载入'
+    phase = '载入'
     try {
       await pause()
       const requestedAt = Date.now()
@@ -638,6 +639,7 @@ try {
           }
         }
       } finally {
+        phase = '恢复基准歌词'
         await open(file + '.ttml')
       }
       const bad = row.formats.filter(f => f.error)
@@ -645,7 +647,10 @@ try {
       if (bad.length) throw Error(bad.map(f => f.name + ' ' + f.error).join(' / '))
       const unexpected = errors.filter(message => !plain ||
         !/initialization failed.*(requires WebGL|Error creating WebGL context)/i.test(message))
-      if (unexpected.length) throw Error(unexpected.join(' / '))
+      if (unexpected.length) {
+        phase = '舞台异常'
+        throw Error(unexpected.join(' / '))
+      }
       row.status = id !== requested ? 'fallback' : plain ? 'text' : 'pass'
     } catch (error) {
       row.media = await media().catch(() => null)
