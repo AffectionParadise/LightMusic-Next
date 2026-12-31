@@ -35,30 +35,34 @@ async function verifyPalette(app) {
             }
             return colors
           }
-          const data = icon.resize({ width: 16, height: 16, quality: 'best' }).toBitmap()
           return {
             url: icon.toDataURL(),
             rgb: opaque(icon.toBitmap())[0],
-            small: opaque(data),
-            corner: data[3]
+            sizes: [16, 20, 24, 28, 32].map((size) => {
+              const data = icon.resize({ width: size, height: size, quality: 'best' }).toBitmap()
+              const corners = [0, size - 1, size * (size - 1), size * size - 1]
+              return { size, colors: opaque(data), transparent: corners.every((i) => data[i * 4 + 3] === 0) }
+            })
           }
         }),
       ['previous', 'play', 'pause', 'next'].map((name) =>
         join(resolve('resources/taskbar'), name + '-' + theme + '.png')
       )
     )
-    assert.ok(images.every((image) => image?.rgb && image.small.length > 0 && image.corner === 0))
-    assert.deepEqual(images[0].rgb, images[3].rgb)
-    assert.deepEqual(images[1].rgb, images[2].rgb)
-    assert.notDeepEqual(images[0].rgb, images[1].rgb)
-    for (const rgb of images.flatMap((image) => [image.rgb, ...image.small]))
+    for (const image of images) {
+      assert.ok(image?.rgb)
+      assert.deepEqual(image.rgb, images[0].rgb, theme + ' shared taskbar foreground')
+      for (const { size, colors, transparent } of image.sizes)
+        assert.ok(colors.length && transparent, theme + ' transparent glyph at ' + size + 'px')
+    }
+    for (const rgb of images.flatMap((image) => [image.rgb, ...image.sizes.flatMap((s) => s.colors)]))
       for (const tile of tiles) {
         const a = luminance(rgb),
           b = luminance(tile)
         assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3, theme + ' glyph contrast ' + rgb)
       }
     palettes[theme] = images.map((i) => i.url)
-    console.log('PASS 16px taskbar contrast', theme, images[0].rgb, images[1].rgb)
+    console.log('PASS 16–32px taskbar contrast, transparency and matching foreground', theme, images[0].rgb)
   }
   return palettes
 }
@@ -112,13 +116,16 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
       return {
         ok: win.toolbarResult,
         labels: win.registered?.map((b) => b.tooltip),
-        enabled: win.registered?.map((b) => !b.flags.includes('disabled')),
+        flags: win.registered?.map((b) => b.flags),
         icons: win.registered?.map((b) => (b.icon.isEmpty() ? '' : b.icon.toDataURL()))
       }
     })
     assert.equal(state.ok, true, 'Windows thumbnail registration')
     assert.deepEqual(state.labels, expected)
-    assert.deepEqual(state.enabled, enabled)
+    for (const [index, on] of enabled.entries()) {
+      const flags = on ? ['nobackground'] : ['nobackground', 'disabled']
+      assert.deepEqual(new Set(state.flags[index]), new Set(flags), expected[index])
+    }
     assert.equal(new Set(state.icons).size, 3)
     assert.ok(state.icons.every(Boolean))
     const center = ['Play', '播放'].includes(expected[1]) ? 1 : 2
@@ -158,11 +165,13 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
       [current, playing]
     )
   await watch(win)
-  await settings({ language: 'en' })
+  await settings({ language: 'en', appearanceMode: 'light' })
+  await w.locator('main.light').waitFor()
   const en = ['Previous', 'Play', 'Next']
   const zh = ['上一首', '播放', '下一首']
   const initial = await verify(win, en)
-  await settings({ language: 'zh' })
+  await settings({ language: 'zh', appearanceMode: 'dark' })
+  await w.locator('main.dark').waitFor()
   assert.equal(await verify(win, zh), initial)
   // Windows 可能在末个窗口最小化后仍保留其焦点。为焦点提供隔离进程内另一个可观察目标。
   const witness = await app.evaluateHandle(async ({ BrowserWindow }) => {

@@ -119,8 +119,8 @@ export function taskbarPlayback(
       return {
         icon,
         tooltip,
-        // THBF_ENABLED 值为零，直接传字符串 enabled 可能导致三个按钮全部被拒。
-        flags: enabled ? [] : ['disabled'],
+        // 只显示透明图标，避免外壳给整组按钮叠加异色矩形。启用是默认状态。
+        flags: enabled ? ['nobackground'] : ['nobackground', 'disabled'],
         click: () => {
           if (enabled && owner === generation && available()) dispatch(action)
         }

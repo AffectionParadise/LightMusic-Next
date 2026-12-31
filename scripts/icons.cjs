@@ -63,11 +63,10 @@ app
       next: 'action/nextSolid'
     })) {
       const svg = fs.readFileSync(join(root, 'icon', source + '.svg'), 'utf8')
-      // 磁贴由资源管理器绘制。图形背景透明，中央控件两种状态使用相同蓝色。
-      const center = name === 'play' || name === 'pause'
+      // 整组图标共用任务栏前景色，播放和暂停只切换图形，底色保持透明。
       for (const [theme, color] of [
-        ['dark', center ? '#9cdaff' : '#f4f8ff'],
-        ['light', center ? '#0759a5' : '#25364d']
+        ['dark', '#f4f8ff'],
+        ['light', '#25364d']
       ]) {
         const filled = svg
           .replaceAll('currentColor', color)

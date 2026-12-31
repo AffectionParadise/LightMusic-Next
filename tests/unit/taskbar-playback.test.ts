@@ -39,6 +39,26 @@ function player() {
   return { win, state, register, sync, dispatch }
 }
 
+it('keeps all thumbnail buttons borderless when playback availability changes', () => {
+  const { win, state, register, sync, dispatch } = player()
+  state.queue = []
+  sync()
+  const disabled = register.mock.calls[0][0]
+  for (const button of disabled) {
+    expect(new Set(button.flags)).toEqual(new Set(['nobackground', 'disabled']))
+    button.click()
+  }
+  expect(dispatch).not.toHaveBeenCalled()
+  state.queue = [{ id: 'A', key: 'A' }]
+  sync()
+  for (const button of register.mock.calls[1][0]) {
+    expect(button.flags).toEqual(['nobackground'])
+    button.click()
+  }
+  expect(dispatch.mock.calls).toEqual([['previous'], ['toggle'], ['next']])
+  win.emit('closed')
+})
+
 it('retries a rejected registration but cancels the stale pause glyph on a fast toggle', () => {
   const { win, state, register, sync } = player()
   register.mockReturnValueOnce(false)
