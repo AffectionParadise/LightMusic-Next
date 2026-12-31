@@ -23,7 +23,7 @@ async function holdDraft(frame, text) {
 }
 
 // 仅中止临时资料中本模组的写事务，确认两种选择各自返回正确的工程版本。
-async function rejectDraft(inspector, field, text, decision) {
+export async function rejectDraft(inspector, field, text, decision) {
   const failure = await inspector.evaluateHandle(() => {
     const put = IDBObjectStore.prototype.put
     let count = 0

@@ -14,6 +14,8 @@ import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkPreview } from '../helpers/pv-preview.mjs'
+import { ownApplication } from '../helpers/electron-session.mjs'
+import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
 import { checkLanguage } from '../helpers/pv-language.mjs'
 import { checkPublish } from '../helpers/pv-publish.mjs'
@@ -47,7 +49,8 @@ writeFileSync(join(dir, 'library.json'), JSON.stringify({
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const app = await electron.launch({ args: [resolve('.') + '/.', '--mute-audio'], env })
+await using appSession = ownApplication(app)
 let finishing = false
 let prematureClose = false
 const child = app.process()
@@ -63,7 +66,7 @@ await app.evaluate(({ app }) => {
   app.on('render-process-gone', (_, web, d) => console.error('PV-LIFETIME renderer', web.id, d.reason, d.exitCode))
   app.on('child-process-gone', (_, d) => console.error('PV-LIFETIME child', d.type, d.reason, d.exitCode))
 })
-const w = await app.firstWindow()
+const w = await appSession.firstWindow()
 w.once('crash', () => console.log('编辑器所在页面意外终止'))
 w.once('close', () => {
   if (finishing) return
@@ -139,7 +142,7 @@ function verifyMovie() {
   assert.ok(ratio > 0.9)
   assert.ok(crossings > 430 && crossings < 470, String(crossings))
 }
-async function open(song = 'PV 0') {
+async function open(song = 'PV 0', waitForAudio = true) {
   // 主进程换曲与参数页读取该曲的编排分别完成，只有参数页显示本曲后才能打开对应工程。
   await controls.locator('.lm-project-song').filter({ hasText: song }).waitFor()
   await edit.scrollIntoViewIfNeeded()
@@ -154,7 +157,7 @@ async function open(song = 'PV 0') {
   }
   const frame = await (await field.elementHandle()).contentFrame()
   await frame.waitForFunction(() => window.J?.ui?.plan)
-  await frame.waitForFunction(() => window.J.ui.audio?.buffer)
+  if (waitForAudio) await frame.waitForFunction(() => window.J.ui.audio?.buffer)
   return frame
 }
 async function testEditor() {
@@ -170,6 +173,8 @@ async function testEditor() {
   await w.getByRole('button', { name: t('歌词选项', 'Lyric options'), exact: true }).first().click()
   await w.getByRole('menuitem', { name: t('歌词样式', 'Lyric style') }).click()
   await w.locator('[data-edit="mod:visualizer-kinetic:kinetic"]').click()
+  if (process.argv.includes('--drop'))
+    return checkDrop({ w, pick, waitFile, decision, open: () => open('PV 0', false), answer, field, shot, audio: data[ids[1]].path })
   const frame = await open()
   const el = id => frame.locator('#' + id)
   const info = await frame.evaluate(() => {
@@ -537,5 +542,4 @@ try {
   throw error
 } finally {
   finishing = true
-  await app.close()
 }

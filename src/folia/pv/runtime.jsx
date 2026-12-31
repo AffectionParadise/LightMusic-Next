@@ -90,10 +90,9 @@ function start(config, port, storage) {
   const state = engine.ui
   const api = engine.uiApi
   let saving = false
-  let closing = false
+  let closing
   let quick = false
-  let extracting = false
-  let sourceRevision = 0
+  let extraction
   const status = (message, busy = false, cancellable = false) => port.postMessage({ status: message, busy, cancellable })
   const problem = message => { api.toast(message); status(message) }
   const busy = () => saving || !!state.exporting
@@ -124,7 +123,7 @@ function start(config, port, storage) {
     try {
       const confirmed = await request({ type: 'confirm', action })
       if (action === 'reset' && confirmed) {
-        sourceRevision++
+        engine.selectAudio()
         cancelRead()
       }
       return confirmed === true
@@ -145,11 +144,18 @@ function start(config, port, storage) {
   }
   byId('lyrics').addEventListener('input', cancelRead)
   window.addEventListener('pagehide', cancelRead, { once: true })
-  engine.busy = () => saving || closing || prompting
-  // 如果解码中途改选了本机音乐，只能使用最后一次选择的音轨，不能拿上一首的缓存开始编码。
-  let extraction
+  engine.busy = () => saving || !!closing || prompting
+  // 换轨和重置立即释放等候宿主的导出。迟到的回复不再拥有音轨和顶部状态。
+  engine.selectAudio = reading => {
+    // 混合拖入时先等歌词确认，随后由 loadAudioFile 接管同一导出等待链。
+    if (reading) engine.audioJob = reading
+    if (!extraction) return
+    extraction.resolve()
+    extraction = undefined
+    if (!busy() && !closing) status(t('已切换素材', 'Source changed'))
+  }
   engine.audioReady = async () => {
-    if (extracting) await extraction
+    if (extraction) await extraction.promise
     let job
     do {
       job = engine.audioJob
@@ -281,7 +287,7 @@ function start(config, port, storage) {
       if (current && await engine.confirmAction('stop') && current === state.exporting) current.abort()
       return
     }
-    closing = true
+    closing = Promise.withResolvers()
     cancelRead()
     engine.commitLine()
     engine.flushPlan()
@@ -295,9 +301,11 @@ function start(config, port, storage) {
       const saved = await pending
       // 关闭时可能仍有在途的音轨解析。旧写入完成不能放弃队尾或尚在等待防抖的新内容。
       if (queue !== pending || expected !== draftSnapshot()) continue
-      if (saved || await engine.confirmAction('discard')) port.postMessage('close')
+      const leaveNow = saved || await engine.confirmAction('discard')
+      closing.resolve()
+      if (leaveNow) port.postMessage('close')
       else {
-        closing = false
+        closing = undefined
         document.body.inert = false
         if (trigger?.isConnected) trigger.focus({ preventScroll: true })
       }
@@ -306,7 +314,7 @@ function start(config, port, storage) {
   }
   async function quickExport() {
     try {
-      if (busy() || closing || extracting || prompting) return
+      if (busy() || closing || extraction || prompting) return
       engine.commitLine()
       quick = true
       await api.runExport('mp4')
@@ -331,8 +339,6 @@ function start(config, port, storage) {
       if (!workspace.dismiss()) void leave()
     }
   })
-  byId('audioFile').addEventListener('change', () => { sourceRevision++ }, true)
-  window.addEventListener('drop', () => { sourceRevision++ }, true)
   const tips = document.createElement('div')
   document.body.append(tips)
   // 上游先在离线节点设置标题，再把整行插入时间轴。共享提示只监听已挂载节点的属性变动。
@@ -349,23 +355,25 @@ function start(config, port, storage) {
   createRoot(tips).render(<><Hints />{workspace.icons}</>)
   port.postMessage('ready')
   async function extract() {
-    const revision = sourceRevision
-    extracting = true
+    const current = Promise.withResolvers()
+    extraction = current
     status(t('正在提取当前音轨…', 'Reading local audio…'), true)
     try {
       const response = await request('audio')
-      if (revision !== sourceRevision || closing) return
-      if (response.status === 'ok' && await api.loadAudioFile(trackFile(response.pcm, song.title), true)) {
-        if (!closing && revision === sourceRevision) status(t('已载入本地音轨', 'Local audio loaded'))
-      } else if (response.status === 'limit') {
-        status(t('解码超过 128 MiB，请手动载入音乐', 'Over 128 MiB decoded. Load audio manually.'))
-      } else if (revision === sourceRevision) status(t('无法提取当前音轨，可手动载入音乐', 'Track unavailable. Load audio manually.'))
+      // 写盘失败时用户可能选择继续编辑。保留这次回复，不重复向宿主提取。
+      if (closing) await closing.promise
+      if (closing || extraction !== current) return
+      const loaded = response.status === 'ok' && await api.loadAudioFile(trackFile(response.pcm, song.title), true)
+      if (closing || extraction !== current || busy()) return
+      if (loaded) status(t('已载入本地音轨', 'Local audio loaded'))
+      else if (response.status === 'limit') status(t('解码超过 128 MiB，请手动载入音乐', 'Over 128 MiB decoded. Load audio manually.'))
+      else status(t('无法提取当前音轨，可手动载入音乐', 'Track unavailable. Load audio manually.'))
     } finally {
-      extracting = false
-      if (revision !== sourceRevision) status(t('已切换素材', 'Source changed'))
+      if (extraction === current) extraction = undefined
+      current.resolve()
     }
   }
-  if (song.track) extraction = extract()
+  if (song.track) void extract()
   else status(t('示例工程 · 可手动载入音乐', 'Demo project · Load local audio'))
 }
 

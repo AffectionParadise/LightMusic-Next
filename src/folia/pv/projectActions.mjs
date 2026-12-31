@@ -24,8 +24,11 @@ export function adaptProjectActions(adapt) {
   adapt('if (J.isSubtitleText(text)) { const sub = J.srtToLyrics(text);',
     'if (!current() || S.tap) return;\n  if (J.isSubtitleText(text)) { const sub = J.srtToLyrics(text);')
   adapt('await openProjectFile(f); e.target.value = \'\';', "e.target.value = ''; await openProjectFile(f);")
-  // 一次拖入音频和歌词后又改选了文件，迟到的歌词任务不能再启动旧音轨。
+  // 只有实际接收音频才作废宿主的提取。拖入歌词、工程或取消文件选择都保留当前音轨。
+  adapt('if (f) loadAudioFile(f);', 'if (f) { J.selectAudio(); loadAudioFile(f); }')
+  // 同时拖入两份文件时先标记换轨，避免等待歌词确认时到达的宿主音轨抢占选择。
   adapt('if (lyr) await openLyricFile(lyr); if (song) loadAudioFile(song);',
     'const previous = audioSeq; const reading = lyr && openLyricFile(lyr); const revision = J.readRevision(); ' +
-    'if (reading) await reading; if (song && previous === audioSeq && revision === J.readRevision()) loadAudioFile(song);')
+    'if (song) J.selectAudio(reading); if (reading) await reading; ' +
+    'if (song && previous === audioSeq && revision === J.readRevision()) loadAudioFile(song);')
 }
