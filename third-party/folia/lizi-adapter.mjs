@@ -32,29 +32,38 @@ export function adaptLiziPlayback(code, replace) {
     code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
     // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
     code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
-    // 非欧传送门在 init 内就会按当前进度生成字形，复用时必须先校准时钟。
-    code = replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
-        "if (!replacing) send('tick', { time: seconds, playing: !ctx.isPaused() });");
-    code = replace(code, 'const seconds = ctx.lyricTime.get();', `const seconds = ctx.lyricTime.get();
-        const next = ctx.readLiziSong?.() ?? ctx;
-        const replacing = next !== content && keywordReady;
+    code = replace(code, "id: 'folia',", "id: content.songKey ?? 'folia',");
+    code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
+        `frame.addEventListener('load', () => {
+            keywordReady = true;
+            initialize(ctx.lyricTime.get());
+        }, { once: true });`);
+    // 恢复预设可能同时改变透明度与配色。透明度由绘制帧读取，不能提前返回漏掉配色。
+    code = replace(code, 'if (next.opacity !== settings.opacity) {',
+        'if (next.opacity !== settings.opacity && next.accentColor === lastAccent) {');
+    code = replace(code, "send('init', initPayload());", "if (keywordReady) initialize(ctx.lyricTime.get());");
+    // 首帧、配色变化与换曲走同一顺序。传送门在初始化中读取当前时间，另一些舞台会将时间清零。
+    code = replace(code, 'container.appendChild(root);', `const initialize = (seconds, next = ctx.readLiziSong?.() ?? ctx) => {
         if (next !== content) {
             content = next;
             lastLive = lastBeatAt = -Infinity;
             beatIndex = 0;
             bassAverage = 0.2;
             keywordLine = undefined;
-            if (replacing) {
-                const playing = !ctx.isPaused();
-                send('tick', { time: seconds, playing });
-                send('init', { ...initPayload(), playing });
-            }
-        }`);
-    code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
-        `frame.addEventListener('load', () => {
-            send('init', initPayload());
-            keywordReady = true;
-        }, { once: true });`);
+        }
+        const playing = !ctx.isPaused();
+        if (ctx.liziResetsClock === false) send('tick', { time: seconds, playing });
+        send('init', { ...initPayload(), playing });
+        if (ctx.liziResetsClock !== false) send('tick', { time: seconds, playing });
+    };
+    container.appendChild(root);`);
+    code = replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
+        "if (!replacing) send('tick', { time: seconds, playing: !ctx.isPaused() });");
+    code = replace(code, 'const seconds = ctx.lyricTime.get();', `if (!keywordReady) return;
+        const seconds = ctx.lyricTime.get();
+        const next = ctx.readLiziSong?.() ?? ctx;
+        const replacing = next !== content;
+        if (replacing) initialize(seconds, next);`);
     return replace(code, "send('kw', currentLine ? keywordPayloadOf(currentLine) : null);",
         `if (keywordReady) {
                 const colors = ctx.getTheme().wordColors;
@@ -120,9 +129,26 @@ export function adaptLiziBridge(code, replace) {
         '            });\n' +
         '            mountStage.observe(host);');
     code = replace(code, 'clearTimeout(fallbackStart);', 'mountStage.disconnect();');
+    code = replace(code, "id: String(song.id ?? 'folia'),", "id: content.songKey ?? String(song.id ?? 'folia'),");
+    // 共享桥可能因文档、字体或主题先于绘制回调就绪。霓虹雨巷在初始化中立即生成歌词，
+    // 因此要先校准时钟并读取新快照。其他共享舞台保持原有的首帧发送顺序。
     code = replace(code, "send('init', initPayload());\n                updateKeyword();",
-        "send('init', initPayload());\n                " +
-        "send('tick', {time: ctx.lyricTime.get(), playing: !ctx.isPaused()});\n                updateKeyword();");
+        "initialize();\n                " +
+        "if (ctx.liziResetsClock !== false) send('tick', {time: ctx.lyricTime.get(), playing: !ctx.isPaused()});\n                updateKeyword();");
+    code = code.replaceAll("send('init', initPayload());", "initialize();");
+    code = replace(code, 'const start = () => {', `const initialize = (next = ctx.readLiziSong?.() ?? ctx, seconds) => {
+                if (next !== content) {
+                    content = next;
+                    state.lastLive = state.lastBeatAt = -Infinity;
+                    state.beatIndex = 0;
+                    state.bassAverage = 0.2;
+                    currentKwKey = '';
+                }
+                const playing = !ctx.isPaused();
+                if (ctx.liziResetsClock === false) send('tick', { time: seconds ?? ctx.lyricTime.get(), playing });
+                send('init', { ...initPayload(), playing });
+            };
+            const start = () => {`);
     code = replace(code, 'return { song, accent: state.accentRgb.slice(),',
         'return { song, manualAccent: state.settings.followTheme === false, accent: state.accentRgb.slice(),');
     code = replace(code, "const accentChanged = next.accentRgb.join(',') !== state.accentRgb.join(',');",
@@ -170,23 +196,12 @@ export function adaptLiziBridge(code, replace) {
     code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
     code = replace(code, 'let disposed = false;', `let disposed = false;
             let content = ctx.readLiziSong?.() ?? ctx;`);
-    code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed) return;
-                if (!state.started) {
-                    content = ctx.readLiziSong?.() ?? ctx;
-                    return;
-                }
+    code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed || !state.started) return;
                 paintHost();`);
     return replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
-        `send('tick', { time: seconds, playing: !ctx.isPaused() });
-                const next = ctx.readLiziSong?.() ?? ctx;
-                if (next !== content) {
-                    content = next;
-                    state.lastLive = state.lastBeatAt = -Infinity;
-                    state.beatIndex = 0;
-                    state.bassAverage = 0.2;
-                    currentKwKey = '';
-                    send('init', { ...initPayload(), playing: !ctx.isPaused() });
-                }`);
+        `const next = ctx.readLiziSong?.() ?? ctx;
+                if (next !== content) initialize(next, seconds);
+                else send('tick', { time: seconds, playing: !ctx.isPaused() });`);
 }
 
 // 歌词、时长回填也会触发 init。保留本画布已经生成的纹理，换图后旧请求不能覆盖新图。

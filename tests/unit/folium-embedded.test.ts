@@ -9,10 +9,16 @@ const pluginPath = '../../third-party/folia/build-renderer.mjs'
 const line = { startTime: 1, endTime: 2, fullText: '一', words: [
   { startTime: 1, endTime: 2, text: '一', syllables: [{ startTime: 1, endTime: 2, text: '一' }] }
 ] }
+// 大型动效清单随测试模块加载，每项用例仍使用新的插件实例执行实际转换。
+const { default: createPlugin } = await import(pluginPath)
 async function adapt(name: string) {
-  const { default: createPlugin } = await import(pluginPath)
   const file = resolve('third-party/folia/mods/lizi', name)
   return createPlugin().transform(readFileSync(file, 'utf8'), file) as string
+}
+
+function initializer(code: string) {
+  const begin = code.indexOf('const initialize =')
+  return code.slice(begin, code.indexOf('container.appendChild(root);', begin))
 }
 
 it('旧舞台只在文档就绪、换行、回拖、配色改变和清空时传递关键词', async () => {
@@ -26,10 +32,12 @@ it('旧舞台只在文档就绪、换行、回拖、配色改变和清空时传�
   const keywordPayloadOf = vi.fn(line => line.text)
   const send = vi.fn()
   let ready!: () => void
-  const tick = runInNewContext(`${declaration}\n${load}\n() => { ${update} }`, {
-    ctx: { getTheme: () => theme, getLineIndex: () => current }, content: { lines },
+  const content = { lines }
+  const tick = runInNewContext(`${declaration}\n${initializer(code)}\n${load}\n() => { ${update} }`, {
+    ctx: { getTheme: () => theme, getLineIndex: () => current, readLiziSong: () => content,
+      lyricTime: { get: () => 0.3 }, isPaused: () => true, liziResetsClock: false }, content,
     frame: { addEventListener: (_: string, fn: () => void) => { ready = fn } },
-    send, keywordPayloadOf, initPayload: () => '歌词'
+    send, keywordPayloadOf, initPayload: () => ({ lines })
   })
   tick()
   expect(send).not.toHaveBeenCalled()
@@ -46,7 +54,8 @@ it('旧舞台只在文档就绪、换行、回拖、配色改变和清空时传�
   tick()
   expect(keywordPayloadOf).toHaveBeenCalledTimes(4)
   expect(send.mock.calls).toEqual([
-    ['init', '歌词'], ['kw', '甲'], ['kw', '乙'], ['kw', '甲'], ['kw', '甲'], ['kw', null]
+    ['tick', { time: 0.3, playing: false }], ['init', { lines, playing: false }],
+    ['kw', '甲'], ['kw', '乙'], ['kw', '甲'], ['kw', '甲'], ['kw', null]
   ])
 })
 
@@ -86,6 +95,7 @@ it('前后切歌清空上一首的节拍、峰值统计和关键词，重复绘�
   const tick = runInNewContext(`
     let content = ctx.readLiziSong()
     let lastLive = 22, lastBeatAt = 19, beatIndex = 7, bassAverage = 0.9, keywordLine = 1;
+    ${initializer(code)}
     () => {
       ${update}
       return { lastLive, lastBeatAt, beatIndex, bassAverage, keywordLine }
