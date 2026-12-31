@@ -65,7 +65,15 @@ export function modStorage(id: string, allowed: boolean) {
       },
       delete: (k: string) => apply(true, items => { items.delete(key(k)) })
     })
-    return { api, size: () => apply(false, (_, size) => size), clear: () => apply(true, items => items.clear()) }
+    // 编辑器的工程与共用偏好必须同时通过容量检查。批量更新仅供本机检查器调用，不扩展模组的公开接口。
+    async function setBatch(entries: [string, unknown][]) {
+      const changes = entries.map(([name, value]) => [key(name), JSON.stringify(value)] as const)
+      if (changes.some(([, json]) => json === undefined || bytes(json) > limit)) throw new RangeError('storage-quota')
+      await apply(true, items => {
+        for (const [name, json] of changes) items.set(name, JSON.parse(json))
+      })
+    }
+    return { api, setBatch, size: () => apply(false, (_, size) => size), clear: () => apply(true, items => items.clear()) }
   }
   return { data: bucket('data'), cache: bucket('cache') }
 }

@@ -38,6 +38,14 @@ try {
   const one = await open()
   const previous = (await one.prefs()).foliaProfiles
   assert.equal(previous[style].scale,1.2)
+  // 每条记录都小于配额、合计超限时，工程与偏好必须一起保留原版本。
+  assert.deepEqual(await one.frame.evaluate(async () => {
+    const { data } = window.testMod('visualizer-kinetic', true)
+    await data.setBatch([['song', { seed: 7 }], ['prefs', { fps: 30 }]])
+    const big = '字'.repeat(180000)
+    const [result] = await Promise.allSettled([data.setBatch([['song', big], ['prefs', big]])])
+    return [result.status, await data.api.get('song'), await data.api.get('prefs'), 'setBatch' in data.api]
+  }), ['rejected', { seed: 7 }, { fps: 30 }, false])
   assert.deepEqual(await one.frame.evaluate(async id => {
     const { data, cache } = window.testMod(id, true)
     const api = data.api

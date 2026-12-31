@@ -66,7 +66,7 @@
 
 ### 升级的 28 项
 
-原有 21 个 LIZI 的场景字节未变，更新入口和清单。7 个社区舞台更新显示客户端及其所需引擎。文字 PV 保留现有播放边界，不加载上游编辑台、文件导出和主进程代码。原包摘要见 [LIZI 更新清单](../../third-party/folia/mods/lizi-sources.json)和[社区清单](../../third-party/folia/mods/community/sources.json)。LIZI 原场景和「失真频道」美术资源的分发范围仍待确认。
+原有 21 个 LIZI 的场景字节未变，更新入口和清单。7 个社区舞台更新显示客户端及其所需引擎。这次更新仅纳入文字 PV 播放功能。后续单独接入了[沙箱编辑台和本机导出](folia-086-background.md#文字-pv-完整编辑器)，仍不运行上游主进程代码。原包摘要见 [LIZI 更新清单](../../third-party/folia/mods/lizi-sources.json)和[社区清单](../../third-party/folia/mods/community/sources.json)。LIZI 原场景和「失真频道」美术资源的分发范围仍待确认。
 
 Windows x64 使用合成音频逐项核对舞台 ID、实际渲染、向前定位和回跳、画面像素变化、运行错误与离线请求。首轮 CSS 立方体读取空的逐字颜色占位时出错。修复后，有时间的字使用实际时间，其余字按原场景的句内比例计算。第二轮 28 项全部通过。
 

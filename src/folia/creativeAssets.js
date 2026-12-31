@@ -1,3 +1,5 @@
+import { gzipSync, gunzipSync, strFromU8, strToU8 } from 'fflate'
+
 // 字体文件可能大于模组键值桶。仅保存经过浏览器解码的单份字体，不保存原始路径或文件权限。
 export function promptFont(change) {
   return new Promise((resolve, reject) => {
@@ -48,13 +50,53 @@ export function projectKey(seed) {
   return seed == null ? 'pv:demo' : 'pv:song:' + seed
 }
 
+// 整个模组共用 1 MiB。仅压缩编辑器工程，保留旧操作台的明文数据，空间不足时不淘汰其他歌曲。
+const maxProject = 8 * 1024 * 1024
+export function storeProject(value) {
+  if (value?.jizura !== 1) return value
+  const bytes = strToU8(JSON.stringify(value))
+  if (bytes.length > maxProject) throw Error('project-size')
+  const data = gzipSync(bytes, { level: 2 }).toBase64()
+  return data.length + 64 < bytes.length ? { pvGzip: data, size: bytes.length } : value
+}
+
+export function loadProject(value) {
+  if (!value || value.jizura === 1 || !Object.hasOwn(value, 'pvGzip')) return value
+  if (!Number.isSafeInteger(value.size) || value.size < 1 || value.size > maxProject) throw Error('project-size')
+  const raw = Uint8Array.fromBase64(value.pvGzip)
+  const bytes = gunzipSync(raw, { out: new Uint8Array(value.size + 1) })
+  if (bytes.length !== value.size) throw Error('project-size')
+  const project = JSON.parse(strFromU8(bytes))
+  if (project?.jizura !== 1 || typeof project.lyrics !== 'string') throw Error('project-format')
+  return project
+}
+
+// 播放质量始终跨曲。全局特效和全局导出分别控制自己的字段，歌词、锁定镜头与导出范围不参与。
+const globalVisuals = ['extra', 'wa', 'typo', 'kinetic', 'horror', 'extra2', 'unify', 'typeset', 'themeId']
+const globalOutput = ['aspect', 'res', 'fps', 'keyBg', 'centerFree', 'centerDir']
+
+export function sharedChoices(project, lock) {
+  const globalFx = project.globalFx !== false
+  const prefs = { globalFx, lock }
+  const keys = ['playRes', 'playFps', ...(lock ? globalOutput : []), ...(globalFx ? globalVisuals : [])]
+  for (const key of keys) if (Object.hasOwn(project, key)) prefs[key] = project[key]
+  return prefs
+}
+
+export function withChoices(project, prefs) {
+  if (!prefs) return project
+  const values = sharedChoices(prefs, prefs.lock !== false)
+  delete values.lock
+  return { ...project, ...values }
+}
+
 export function watchProject(storage, seed, update) {
   let revision = 0
   async function read() {
     const request = ++revision
     try {
-      const value = await storage.get(projectKey(seed))
-      if (request === revision) update(value)
+      const [prefs, value] = await Promise.all([storage.get('pv:export'), storage.get(projectKey(seed))])
+      if (request === revision) update(withChoices(loadProject(value), prefs))
     } catch {
       // 读盘失败时仍可按上一次的编排播放。
     }
@@ -67,8 +109,15 @@ export function watchProject(storage, seed, update) {
 export function composeProject(project, edits) {
   if (!edits) return project
   const { colors, overrides, fx } = edits
-  // 播放画质由视口读取。即使旧存储里有歌词、时间轴或导出选项，也不能覆盖这次舞台提供的内容。
+  // 播放画质由视口读取。旧操作台记录里的歌词、时间轴和导出选项不能覆盖舞台提供的内容。
   const options = {}
+  if (edits.jizura === 1) {
+    // 整页工程允许独立修订文字和节拍，但不改曲库原词。导出范围、画幅和编码参数只用于编辑器。
+    for (const k of ['title', 'artist', 'lang', 'mood', 'enabled', 'locks', 'themeId', 'fonts', 'timing',
+      'timingOrder', 'wordColors', 'userFonts', 'lyrics']) {
+      if (Object.hasOwn(edits, k)) options[k] = edits[k]
+    }
+  }
   for (const key of ['style', 'seed', 'unify', 'typeset', 'typo', 'kinetic', 'wa', 'horror', 'extra', 'extra2']) {
     if (Object.hasOwn(edits, key)) options[key] = edits[key]
   }
@@ -76,7 +125,9 @@ export function composeProject(project, edits) {
     ...project,
     ...options,
     fx: { ...project.fx, ...fx },
-    colors: colors?.enabled ? { ...project.colors, ...colors, accentOn: true } : project.colors,
+    // 完整编辑器分别控制文字底色和强调色。旧操作台只有一个开关，仍按原约定同时应用。
+    colors: edits.jizura === 1 && colors ? colors
+      : colors?.enabled ? { ...project.colors, ...colors, accentOn: true } : project.colors,
     overrides: { ...project.overrides, ...overrides }
   }
 }

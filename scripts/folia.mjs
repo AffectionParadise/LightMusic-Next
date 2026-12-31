@@ -15,6 +15,7 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { styleDependencies } from './styleDependencies.mjs'
+import { buildPv } from '../src/folia/pv/build.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { adaptVisualizerStartup } from '../src/folia/visualizerStartup.mjs'
 import { adaptCreativeStage, adaptParameterGroups, adaptParameterPanel, adaptSettingHelp, adaptStellarFields } from '../src/folia/inspectorAdapter.mjs'
@@ -518,6 +519,8 @@ export function foliaCachePath() {
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/core/spectrumBeat.ts'),
     join(root, 'src/shared/spectrumFrame.ts'),
+    join(root, 'src/shared/pvEditor.ts'),
+    join(root, 'src/shared/lyricMovie.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
     join(root, 'src/renderer/src/ui/Btn.tsx'),
     join(root, 'src/renderer/src/ui/createIcon.tsx'),
@@ -544,6 +547,7 @@ export function foliaCachePath() {
     join(root, 'src/shared/catalog.json'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
     join(root, 'src/renderer/src/ui/hintContent.ts'),
+    join(root, 'src/renderer/src/ui/hintTitles.ts'),
     join(root, 'src/renderer/src/ui/hintLayout.ts'),
     join(root, 'src/renderer/src/ui/ValidatedForm.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),
@@ -577,6 +581,7 @@ export async function buildFolia(output) {
     try {
       const dist = join(work, 'dist')
       await compile(work, dist)
+      await buildPv(root, dist)
       try {
         renameSync(dist, ready)
       } catch (error) {

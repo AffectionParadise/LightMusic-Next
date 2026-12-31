@@ -221,7 +221,7 @@ LIZI 场景的预览和原始说明见模组仓库。 [lizi-mods](https://github
 轻量播放环境只按需加载当前舞台，共用播放器的时间轴、暂停状态和子歌词。模组设置在内存中读取，
 不会运行社区商店、安装器或远程服务。K3Panel 和 Random Pool Plus 提供控制或选择功能，没有作为独立歌词样式列出。
 
-- **提示词**和**文字 PV** 的渲染脚本随包加载，使用可用的本地字体。文字 PV 只包含播放视图，不包含编辑器。
+- **提示词**和**文字 PV** 的渲染脚本随包加载，使用可用的本地字体。文字 PV 另带[社区清单](mods/community/sources.json)中 1.1.12 的[原版编辑台](mods/community/visualizer-kinetic/editorPageHtml.mjs)，内含 JIZURA 0.13.0 和 mp4-muxer 5.2.2，见[上游许可说明](mods/community/visualizer-kinetic/THIRD_PARTY_NOTICES.md)。[本地适配](../../src/folia/pv/build.mjs)按需在独立沙箱打开编辑器，文件选择和写盘交给轻音主进程。未接入上游的主进程扩展、远端字体和浏览器下载。详见[逐项核验](../../docs/reports/folia-086-background.md#文字-pv-完整编辑器)。
 - **花笺**使用本地编排，不启用 AI 服务。**黑胶唱片**、**动感波光**等在有专辑图时使用当前封面。
 - **跳一跳**上游声明适配 Folia 0.7.21 至 0.8.0 之前的版本。本项目在内置 0.8.4 中直接接入其渲染入口，已验证加载与跳转。
 - [适配代码](visualizers.mjs)处理旧播放时钟接口、暂停跳转、缺失下一句和离线脚本。构建产物的

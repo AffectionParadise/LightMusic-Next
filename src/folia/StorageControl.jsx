@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Row, Button } from '@/components/modal/settings/kit'
+import { ConfirmAction } from './InspectorControls'
 
 export function StorageControl({ en, store, cache = false, revisionKey, kinetic, font, onCleared }) {
   const [size, setSize] = useState()
@@ -29,14 +30,7 @@ export function StorageControl({ en, store, cache = false, revisionKey, kinetic,
       hint={<span data-storage={cache ? 'cache' : 'data'} role="status">
       {size == null ? '…' : size < 0 ? (en ? 'Unavailable' : '不可用') : size.toLocaleString() + ' B / 1 MiB'}
     </span>}>
-      <div
-        onBlur={() => setConfirm(false)}
-        onKeyDownCapture={e => {
-          if (confirm && e.key === 'Escape') {
-            e.stopPropagation()
-            setConfirm(false)
-          }
-        }}>
+      <ConfirmAction active={confirm} cancel={() => setConfirm(false)}>
       <Button
         disabled={busy || size == null || size === 0}
         onClick={async () => {
@@ -56,7 +50,7 @@ export function StorageControl({ en, store, cache = false, revisionKey, kinetic,
         }}>
         {action}<span className="lm-storage-name"> {name}</span>
       </Button>
-      </div>
+      </ConfirmAction>
     </Row>
   )
 }

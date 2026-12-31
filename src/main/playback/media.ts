@@ -98,7 +98,7 @@ export function setupProtocol(
       if (u.host === 'folia') {
         if (
           req.method !== 'GET' ||
-          !/^\/(?:index\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx|glb))$/.test(
+          !/^\/(?:(?:index|pv)\.html|nebbia-strokes\.json|assets\/[\w.-]+\.(?:js|css|woff2?|png|jpg|svg|webp|wasm|fpx|glb))$/.test(
             u.pathname
           )
         )
@@ -118,6 +118,11 @@ export function setupProtocol(
           'Cache-Control',
           u.pathname.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-store'
         )
+        if (u.pathname === '/pv.html') {
+          headers.set('Content-Security-Policy',
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; font-src blob: data:; connect-src blob: data:; worker-src blob:; base-uri 'none'; form-action 'none'")
+          return new Response(response.body, { headers })
+        }
         if (u.pathname !== '/index.html') return new Response(response.body, { headers })
         const policy = headers
         policy.set(

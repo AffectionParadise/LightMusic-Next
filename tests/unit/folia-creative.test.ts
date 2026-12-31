@@ -40,23 +40,26 @@ it('字体在读取字节前拒绝空文件、超限和错误后缀，解码失�
 
 it('编排通知只重新读取本曲，忽略过期读取、已关闭的舞台和无关字体通知', async () => {
   const pending: Array<(value: unknown) => void> = []
-  const storage = { get: vi.fn(() => new Promise<unknown>(resolve => pending.push(resolve))) }
+  const storage = { get: vi.fn((key: string) => key === 'pv:export' ? Promise.resolve(undefined)
+    : new Promise<unknown>(resolve => pending.push(resolve))) }
   const update = vi.fn()
   const close = vi.fn()
   const channel = { onmessage: (_event: { data: string }) => {}, close }
   vi.stubGlobal('BroadcastChannel', class { constructor() { return channel } })
   const stop = watchProject(storage, 'track', update)
   channel.onmessage({ data: 'prompt' })
-  expect(storage.get).toHaveBeenCalledTimes(1)
+  expect(storage.get.mock.calls).toEqual([['pv:export'], [projectKey('track')]])
   channel.onmessage({ data: 'kinetic' })
   expect(storage.get).toHaveBeenLastCalledWith(projectKey('track'))
   pending[1]({ seed: 2 })
   pending[0]({ seed: 1 })
   await Promise.resolve()
+  await Promise.resolve()
   expect(update.mock.calls).toEqual([[{ seed: 2 }]])
   channel.onmessage({ data: 'kinetic' })
   stop()
   pending[2](undefined)
+  await Promise.resolve()
   await Promise.resolve()
   expect(update).toHaveBeenCalledTimes(1)
   expect(close).toHaveBeenCalledTimes(1)

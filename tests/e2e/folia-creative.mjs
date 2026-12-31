@@ -228,7 +228,20 @@ try {
   await toggle.click()
   assert.equal(await style.inputValue(), 'mint')
   const reset = row(t('重置本曲编排', 'Reset arrangement')).locator('button:not(.setting-info)')
+  const opened = controls.locator('.lm-creative > .reveal-block')
+  async function readyForAction(button) {
+    await opened.evaluate(async panel => {
+      await Promise.allSettled(panel.getAnimations().map(a => a.finished))
+    })
+    await button.scrollIntoViewIfNeeded()
+    await button.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  }
+  await readyForAction(reset)
   await reset.click()
+  await reset.filter({ hasText: t('确认重置', 'Confirm reset') }).waitFor()
+  // 模拟预览子帧启动时没有下一个目标的失焦。重置须保持在确认状态，随后按 Esc 只能取消确认。
+  await reset.evaluate(button => button.blur())
+  await reset.filter({ hasText: t('确认重置', 'Confirm reset') }).and(controls.locator(':focus')).waitFor()
   await w.keyboard.press('Escape')
   assert.equal(await style.inputValue(), 'mint')
   await reset.filter({ hasText: t('重置', 'Reset') }).filter({ hasNotText: t('确认', 'Confirm') }).waitFor()
@@ -241,19 +254,37 @@ try {
   await toggle.click()
   assert.equal(await style.inputValue(), 'paper')
   const clear = row(t('模组数据', 'Mod data')).locator('button:not(.setting-info)')
+  // 展开中的操作台会推动下方卡片。先等展开动画完成，再分别命中清除和确认按钮。
+  await readyForAction(clear)
   await clear.click()
+  await clear.filter({ hasText: t('确认清除', 'Confirm') }).press('Shift+Tab')
+  await clear.filter({ hasNotText: t('确认清除', 'Confirm') }).waitFor()
   await clear.click()
-  await controls.locator('.lm-creative-toggle[aria-expanded=false]').waitFor()
+  await clear.filter({ hasText: t('确认清除', 'Confirm') }).click()
   await controls.locator('[data-storage=data]').filter({ hasText: /^0 B/ }).waitFor()
+  await controls.locator('.lm-creative-toggle[aria-expanded=false]').waitFor()
   // 不先滚回上方或重新打开面板，直接检查用户停留的视口，避免自动滚动掩盖空白。
-  const geometry = await controls.locator('.lm-inspector').evaluate(root => ({
+  const inspector = controls.locator('.lm-inspector')
+  const measure = () => inspector.evaluate(root => ({
     viewport: root.getBoundingClientRect().bottom,
     last: root.lastElementChild.getBoundingClientRect().bottom,
     button: root.querySelector('[data-storage=data]').getBoundingClientRect().bottom,
     scroll: root.scrollTop
   }))
-  assert.ok(geometry.button > 0 && geometry.button <= geometry.viewport &&
-    (!geometry.scroll || geometry.last >= geometry.viewport - 36), JSON.stringify(geometry))
+  const immediate = await measure()
+  // 退场结束后再量一次。不能只在旧操作台仍占高度时检查，也不能用截图的自动滚动纠正位置。
+  await inspector.evaluate(async root => {
+    const animations = root.getAnimations({ subtree: true }).filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime))
+    await Promise.allSettled(animations.map(a => a.finished))
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  })
+  const settled = await measure()
+  for (const geometry of [immediate, settled]) {
+    assert.ok(geometry.button > 0 && geometry.button <= geometry.viewport &&
+      (!geometry.scroll || geometry.last >= geometry.viewport - 36), JSON.stringify(geometry))
+  }
+  console.log('清除后未再滚动的视口', { immediate, settled })
+  await snap('cleared')
   await toggle.click()
   assert.equal(await style.inputValue(), 'noir')
   assert.deepEqual(errors, [])

@@ -198,6 +198,7 @@ const bridge: Bridge = {
   stageProbe: (token, start) => ipcRenderer.invoke('stage-probe', token, start),
   chooseVideoBackdrop: (remove) => ipcRenderer.invoke('video-backdrop', remove),
   lyricMovie: (request) => ipcRenderer.invoke('lyric-movie', request),
+  pvEditor: (request) => ipcRenderer.invoke('pv-editor', request),
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),

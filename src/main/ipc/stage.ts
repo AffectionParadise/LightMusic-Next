@@ -2,6 +2,8 @@ import { app, dialog, ipcMain } from 'electron'
 import { active } from '../../shared/model'
 import type { Library } from '../library/library'
 import { MovieExport } from '../playback/movieExport'
+import { PvFiles } from '../playback/pvFiles'
+import { isPvRequest } from '../../shared/pvEditor'
 import { movieTrack, movieAudioFormats } from '../playback/movieAudio'
 import { StageProbe } from '../playback/stageProbe'
 import { backgroundVideo, videoFormats } from '../playback/backgroundVideo'
@@ -16,12 +18,32 @@ export function connectStage(windowFor: MainWindowFor, lib: Pick<Library, 's' | 
   const { s } = lib
   const { profile, root, cache } = paths
   const movieExport = new MovieExport()
+  const pv = new PvFiles()
   const stageProbe = new StageProbe(() => app.getAppMetrics())
   function stop() {
     stageProbe.stop()
     void movieExport.cancel()
+    void pv.stop()
   }
   app.once('before-quit', stop)
+  ipcMain.handle('pv-editor', (e, input: unknown) => {
+    const main = windowFor(e)
+    if (!main || !isPvRequest(input)) return { status: 'error' }
+    const current = () => windowFor(e) === main && (input.type !== 'audio' ||
+      (input.session === s.session && input.track === active(s)?.id && movieTrack(lib.data[input.track]) === source))
+    const source = input.type === 'audio' ? movieTrack(lib.data[input.track]) : undefined
+    return pv.handle(input, {
+      current, root, cache, source,
+      choose: async (name, format) => {
+        if (!current()) return
+        const result = await dialog.showSaveDialog(main, {
+          defaultPath: name,
+          filters: [{ name: 'JIZURA · ' + format.toUpperCase(), extensions: [format] }]
+        })
+        return result.canceled || !current() ? undefined : result.filePath
+      }
+    })
+  })
   ipcMain.handle('lyric-movie', (e, request: unknown) => {
     const main = windowFor(e)
     if (!main) return 'error'

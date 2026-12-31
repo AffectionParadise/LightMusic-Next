@@ -82,6 +82,7 @@ export type Bridge = {
   stageProbe: (token: string, start: boolean) => Promise<boolean | StageProbeResult | undefined>
   chooseVideoBackdrop: (remove: boolean) => Promise<'ok' | 'cancel' | 'error'>
   lyricMovie: (request: import('./lyricMovie').MovieRequest) => Promise<import('./lyricMovie').MovieStatus>
+  pvEditor: (request: import('./pvEditor').PvRequest) => Promise<import('./pvEditor').PvResponse>
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
   onState: (cb: (state: State) => void) => () => void

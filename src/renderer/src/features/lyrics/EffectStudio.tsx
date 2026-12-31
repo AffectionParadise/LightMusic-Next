@@ -19,6 +19,7 @@ import { watchReaderCover } from './readerCover'
 import { SongTiming, useTimingDraft } from './SongTiming'
 import './studio.css'
 import { type Props, Preview, sample } from './EffectPreview'
+import { PvEditor, type PvLaunch } from './PvEditor'
 
 export function EffectStudio(props: Props) {
   const { s, en, theme, mode, back, close } = props
@@ -119,16 +120,21 @@ export function EffectStudio(props: Props) {
     resize.observe(frame)
     return () => resize.disconnect()
   }, [ready])
-  const track = mode === 'mod:visualizer-kinetic:kinetic' ? active(s)?.id : undefined
-  useEffect(() => {
+  const pvTrack = mode === 'mod:visualizer-kinetic:kinetic' ? active(s) : undefined
+  const track = pvTrack?.id
+  const currentPv = useRef(track)
+  currentPv.current = track
+  const [pv, launchPv] = useState<PvLaunch>()
+  useLayoutEffect(() => {
     if (ready && mode === 'mod:visualizer-kinetic:kinetic') {
       const lines = track && s.duration && s.lines.some(line => line.time >= 0) ? s.lines : sample
       channel.current?.postMessage({
         kineticTrack: track ?? null,
+        kineticTitle: pvTrack?.title,
         kineticLines: lines.map(line => line.text.slice(0, 64))
       })
     }
-  }, [ready, mode, track, s.lines, s.duration])
+  }, [ready, mode, track, pvTrack?.title, s.lines, s.duration])
   const backRef = useRef(back)
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
@@ -179,6 +185,17 @@ export function EffectStudio(props: Props) {
         const { status } = handwriting.read()
         if (data.inkAction === 'unload' && status === 'ready') handwriting.unload()
         if (data.inkAction === 'load' && status !== 'ready' && status !== 'loading') void handwriting.load()
+        return
+      }
+      if (mode === 'mod:visualizer-kinetic:kinetic' && data?.pvEditor && ports[0]) {
+        const expected = currentPv.current == null ? 'pv:demo' : 'pv:song:' + currentPv.current
+        // 预览启动可能在真实点击和收到消息之间把焦点归还给宿主。其他控件已获焦时不再打开。
+        const focused = document.activeElement === frame ||
+          (document.activeElement === document.body && navigator.userActivation.isActive && document.hasFocus())
+        if (data.pvEditor === expected && focused && frame.isConnected && !resetting.current &&
+          !frame.closest('[inert]') && !document.querySelector('dialog:modal, .popup-menu'))
+          launchPv({ storage: ports[0], project: data.project, prefs: data.prefs })
+        else ports[0].postMessage('closed')
         return
       }
       if (data?.pickColor) {
@@ -359,7 +376,7 @@ export function EffectStudio(props: Props) {
         </button>
       </div>
       <div className="fx-columns">
-        <Preview {...props} s={timing.preview} profile={profile} keywords={keywords} stageReady={stageReady}
+        <Preview {...props} s={timing.preview} profile={profile} keywords={keywords} stageReady={stageReady && !pv}
           key={mode} />
         <div className="fx-parameters" onFocusCapture={event => {
           // 按下工具栏按钮就会聚焦，若此时滚动整块参数区，松开时指针会落到另一个控件上。
@@ -427,6 +444,8 @@ export function EffectStudio(props: Props) {
           {p.style === mode ? cn('保存', 'Save') : cn('保存并使用', 'Save and use')}
         </button>
       </div>
+      {pv && <PvEditor launch={pv} s={s} example={sample} en={en} day={theme.mode === 'LIGHT'}
+        reduce={motion.overlays} close={() => launchPv(undefined)} />}
     </div>
   )
 }

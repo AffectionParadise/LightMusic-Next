@@ -1,8 +1,39 @@
-import React, { createContext, useContext, useEffect, useId, useState } from 'react'
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useRowAria } from '@/components/modal/settings/kit/Row'
 import { Segments } from '../renderer/src/ui/Segments'
 import { useRangeField } from '../renderer/src/ui/RangeField'
+import { EditorFocus } from '../renderer/src/ui/ExactValue'
+
+// 预览子帧启动可能使焦点瞬间回到文档。宿主确认仍在同一个参数面板时，只恢复这一次尚未完成的确认。
+export function ConfirmAction({ active, cancel, children }) {
+  const inspector = useContext(EditorFocus)
+  const pending = useRef(0)
+  return <div onBlur={async event => {
+    if (!active) return
+    const button = event.target
+    const doc = button.ownerDocument
+    const current = ++pending.current
+    if (!event.relatedTarget && inspector && !button.disabled) {
+      if (doc.activeElement === button) return
+      const resume = await inspector.recover()
+      if (current !== pending.current || !button.isConnected || doc.activeElement === button) return
+      if (resume && doc.activeElement === doc.body && !button.disabled) {
+        button.focus({ preventScroll: true })
+        if (doc.activeElement === button) return
+      }
+    }
+    cancel()
+  }} onClickCapture={() => { pending.current++ }}
+  onKeyDownCapture={event => {
+    if (active && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.stopPropagation()
+      event.preventDefault()
+      pending.current++
+      cancel()
+    }
+  }}>{children}</div>
+}
 
 export function InspectorRange({ aria, ...props }) {
   return useRangeField({

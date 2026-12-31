@@ -3,8 +3,8 @@ import { ChevronDown, ChevronUp, FolderOpen, Shuffle } from 'lucide-react'
 import { Row, Button, Slider } from '@/components/modal/settings/kit'
 import { Reveal } from '../renderer/src/ui/Disclosure'
 import { ParameterGroup } from './InspectorGroups'
-import { ColorField, CustomSelect, Toggle } from './InspectorControls'
-import { decodePromptFont, notifyAsset, projectKey, promptFont } from './creativeAssets'
+import { ColorField, ConfirmAction, CustomSelect, Toggle } from './InspectorControls'
+import { decodePromptFont, loadProject, notifyAsset, projectKey, promptFont, sharedChoices, storeProject, withChoices } from './creativeAssets'
 import { amounts, cameras, components, layouts, styles, swatches } from './kineticOptions'
 import './creativeControls.css'
 
@@ -77,18 +77,22 @@ export function KineticControls({ en, port, store, changed, cleared, reveal }) {
   const [target, receive] = useState()
   useEffect(() => {
     const update = ({ data }) => {
-      if (data && 'kineticTrack' in data) receive({ key: projectKey(data.kineticTrack), lines: data.kineticLines })
+      if (data && 'kineticTrack' in data) receive({
+        key: projectKey(data.kineticTrack), lines: data.kineticLines, title: data.kineticTitle
+      })
     }
     port.addEventListener('message', update)
     return () => port.removeEventListener('message', update)
   }, [port])
-  return target && <Console key={target.key} cleared={cleared} en={en} store={store} target={target} changed={changed} reveal={reveal} />
+  return target && <Console key={target.key} cleared={cleared} en={en} store={store} target={target} changed={changed} reveal={reveal} port={port} />
 }
 
-function Console({ en, store, target, changed, reveal, cleared }) {
+function Console({ en, store, target, changed, reveal, cleared, port }) {
   const t = (zh, english) => en ? english : zh
   const [project, show] = useState()
   const draft = useRef()
+  const preferences = useRef()
+  const [saved, markSaved] = useState(false)
   const [error, fail] = useState('')
   const [open, toggle] = useState(false)
   const [confirm, ask] = useState(false)
@@ -106,6 +110,8 @@ function Console({ en, store, target, changed, reveal, cleared }) {
     sequence.current++
     pending.current = null
     draft.current = {}
+    preferences.current = undefined
+    markSaved(false)
     show(draft.current)
     toggle(false)
     ask(false)
@@ -127,9 +133,11 @@ function Console({ en, store, target, changed, reveal, cleared }) {
   }, [open, project, reveal])
   useEffect(() => {
     const request = ++sequence.current
-    store.api.get(target.key).then(data => {
+    Promise.all([store.api.get(target.key).then(loadProject), store.api.get('pv:export')]).then(([data, prefs]) => {
       if (request !== sequence.current) return
-      draft.current = data ?? {}
+      preferences.current = prefs
+      markSaved(!!data)
+      draft.current = withChoices(data, prefs) ?? {}
       show(draft.current)
       fail('')
     }, () => {
@@ -138,21 +146,54 @@ function Console({ en, store, target, changed, reveal, cleared }) {
     return () => { sequence.current++ }
   }, [store, target.key, revision, en])
 
-  async function change(patch) {
+  async function change(patch, replace = false, lock = preferences.current?.lock) {
     const request = ++sequence.current
-    const next = patch ? { ...draft.current, ...patch } : {}
+    const next = patch ? (replace ? patch : { ...draft.current, ...patch }) : withChoices({}, preferences.current)
     draft.current = next
     show(next)
     ask(false)
     fail('')
     try {
-      if (patch) await store.api.set(target.key, next)
+      if (patch && typeof lock === 'boolean') {
+        const prefs = sharedChoices(next, lock)
+        await store.setBatch([[target.key, storeProject(next)], ['pv:export', prefs]])
+        if (request === sequence.current) preferences.current = prefs
+      } else if (patch) await store.api.set(target.key, storeProject(next))
       else await store.api.delete(target.key)
       notifyAsset('kinetic')
-      if (request === sequence.current) changed()
+      if (request === sequence.current) {
+        markSaved(!!patch)
+        changed()
+      }
+      return true
     } catch {
       if (request === sequence.current) fail(t('编排未保存，请检查本地存储空间后重试。', 'Not saved. Check local storage and try again.'))
+      return false
     }
+  }
+
+  async function edit(event) {
+    const button = event.currentTarget
+    const prefs = preferences.current
+    if (!event.isTrusted || !button.isConnected) return
+    // 编辑器存续期间只允许写回打开它的曲目，切歌不会把未完成的工程存到新曲目。
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = async ({ data }) => {
+      if (data === 'closed') {
+        port1.close()
+        if (button.isConnected) button.focus({ preventScroll: true })
+        return
+      }
+      const { id, request } = data
+      let ok = false
+      try {
+        if (request?.project?.jizura === 1 && typeof request.project.lyrics === 'string') {
+          ok = await change(request.project, true, request.lock === true)
+        }
+      } catch { ok = false }
+      port1.postMessage({ id, result: ok })
+    }
+    port.postMessage({ pvEditor: target.key, project: draft.current, prefs }, [port2])
   }
   if (!project) return <p role="status">{error || t('正在读取编排…', 'Loading arrangement…')}
     {error && <Button onClick={() => refresh(n => n + 1)}>{t('重试', 'Retry')}</Button>}
@@ -174,10 +215,18 @@ function Console({ en, store, target, changed, reveal, cleared }) {
     void change({ overrides })
   }
   const fx = patch => change({ fx: { ...draft.current.fx, ...patch } })
-  const color = patch => change({ colors: { ...draft.current.colors, ...patch } })
+  const color = patch => change({ colors: {
+    ...draft.current.colors, ...patch, ...(Object.hasOwn(patch, 'accent') ? { accentOn: true } : {})
+  } })
   const Icon = open ? ChevronUp : ChevronDown
   return <>
     <ParameterGroup title={t('歌曲编排', 'Arrangement')} className="lm-creative">
+      <Row label={t('完整编辑器', 'Full editor')}
+        hint={<span role="status" className="lm-project-song">{target.title || t('示例工程', 'Demo project')}</span>}
+        note={t('编辑歌词和时间轴，导入音乐或工程，导出视频、图像序列与字幕。会尝试读取当前本地歌曲，编排自动保存到本机。',
+          'Edit lyrics and timing, open audio or a project, and export videos, image sequences or lyrics. The editor tries to load the local track and saves changes here.')}>
+        <Button onClick={edit}>{t('打开编辑器', 'Open editor')}</Button>
+      </Row>
       <Row label={t('编排工具', 'Editing tools')}
         note={t('展开后可调整配色、文字动效、每一行的构图与镜头。收起操作台会保留本曲的选择。',
           'Edit colors, lettering, layouts and camera moves for each line. Closing the console keeps this song’s choices.')}>
@@ -188,14 +237,16 @@ function Console({ en, store, target, changed, reveal, cleared }) {
       <Row label={t('重新编排', 'New variation')}
         note={t('按当前风格和勾选的特效生成另一版。手动指定的逐句排版与镜头会保留。',
           'Generate a new variation using the chosen style and enabled effects. Manual layout and camera choices are kept.')}
-        hint={project.seed != null && <span role="status">{t('已生成 · 第 ' + (project.seed - 20260922) + ' 版', 'Variation ' + (project.seed - 20260922))}</span>}>
+        hint={project.seed != null && <span role="status">{project.jizura === 1
+          ? t('种子 ', 'Seed ') + project.seed
+          : t('已生成 · 第 ' + (project.seed - 20260922) + ' 版', 'Variation ' + (project.seed - 20260922))}</span>}>
         <Button icon={Shuffle} onClick={() => change({ seed: (project.seed ?? 20260922) + 1 })}>
           {t('一键生成', 'Generate')}
         </Button>
       </Row>
     </ParameterGroup>
     <p>{target.key === 'pv:demo' ? t('示例编排仅用于预览。', 'The sample arrangement is for preview only.')
-      : t('编排会立即保存到本机，仅影响当前歌曲。', 'Changes save immediately on this device for this song only.')}</p>
+      : t('编排自动保存到本机。完整编辑器中的全局设置会跨歌曲沿用。', 'Saved locally. Global editor settings carry over to other songs.')}</p>
     {error && <p role="alert">{error} <Button onClick={() => change(project)}>{t('重试', 'Retry')}</Button></p>}
     <div key={cleared} id={id} className="lm-creative">
     <Reveal keepTriggerVisible>
@@ -206,8 +257,8 @@ function Console({ en, store, target, changed, reveal, cleared }) {
           <Row label={t('自定义配色', 'Custom palette')}
             note={t('用下方颜色替换风格的基础配色。关闭后仍保留已选色值。', 'Replace the base palette. Turning this off keeps your color choices.')}>
             <Toggle checked={!!project.colors?.enabled} onChange={enabled => color(enabled
-              ? { ...Object.fromEntries(swatches.map(([key, fallback]) => [key, fallback])), ...project.colors, enabled }
-              : { enabled })} />
+              ? { ...Object.fromEntries(swatches.map(([key, fallback]) => [key, fallback])), ...project.colors, enabled, accentOn: true }
+              : { enabled, accentOn: false })} />
           </Row>
           {project.colors?.enabled && swatches.map(([key, fallback, zh, english, note, help]) =>
             <Row key={key} label={t(zh, english)} note={t(note, help)}>
@@ -246,14 +297,12 @@ function Console({ en, store, target, changed, reveal, cleared }) {
         </ParameterGroup>
         <ParameterGroup title={t('本曲管理', 'This arrangement')}>
           <Row label={t('重置本曲编排', 'Reset arrangement')}
-            note={t('再次确认后移除本曲的配色、分镜和播放画质，其他歌曲不受影响。', 'Confirm to remove the palette, shots and playback quality for this song only.')}>
-            <div onBlur={() => ask(false)} onKeyDown={event => {
-              if (confirm && event.key === 'Escape') { event.stopPropagation(); ask(false) }
-            }}>
-              <Button disabled={!Object.keys(project).length} onClick={() => confirm ? change(null) : ask(true)}>
+            note={t('再次确认后移除本曲工程，保留全局设置、其他歌曲和另存的文件。', 'Remove this project only. Global settings, other songs and exported files are kept.')}>
+            <ConfirmAction active={confirm} cancel={() => ask(false)}>
+              <Button disabled={!saved} onClick={() => confirm ? change(null) : ask(true)}>
                 {confirm ? t('确认重置', 'Confirm reset') : t('重置', 'Reset')}
               </Button>
-            </div>
+            </ConfirmAction>
           </Row>
         </ParameterGroup>
       </div>}
