@@ -126,6 +126,7 @@ export function update(prefs: Prefs, data: unknown) {
   }
   applyCommandKeys(prefs, data)
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
+    if (!Object.hasOwn(data, k)) continue
     const raw = Reflect.get(data, k)
     if (k === 'foliaAnalysis') {
       // 保留原开关布尔值，未知值不得授权启动推理。
@@ -146,15 +147,19 @@ export function update(prefs: Prefs, data: unknown) {
     }
     if (k === 'fillOrder' && !validFillOrder(raw)) continue
     if (!validPlayerChoice(k,raw) || !validRecording(k, raw)) continue
-    // Folia 专用配置命令允许 512 字符和 1000 次请求，读取曲库时使用相同的已校验值。
-    if (k === 'foliaAiEndpoint' || k === 'foliaAiDailyLimit') {
+    // 这些字段已按各自的单位校验，底栏的像素偏移不能再套用默认的百分比上限。
+    if (k === 'barLift' || k === 'foliaAiEndpoint' || k === 'foliaAiDailyLimit') {
       Reflect.set(prefs, k, raw)
       continue
     }
     if (!validGraphics(k,raw) || !validDesktop(k, raw)) continue
     if (!windowOptionValid(k, raw)) continue
-    if(k==='foliaProfiles') {
-      if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
+    if (k === 'foliaProfiles') {
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const profiles = effectProfiles(raw)
+        // 显式空表用于重置，无法识别的配置不能清空现有调节。
+        if (!Object.keys(raw).length || Object.keys(profiles).length) prefs.foliaProfiles = profiles
+      }
       continue
     }
     const value = (k === 'uiFont' || k === 'lyricFont') && raw === 'pingfang' ? 'sourcehan' : raw
@@ -162,6 +167,12 @@ export function update(prefs: Prefs, data: unknown) {
       prefs.spectrumType = parseSpectrumId(value) ?? prefs.spectrumType
       continue
     }
+    if (k === 'playQuality' || k === 'downloadQuality') {
+      if (audioLevels.includes(value)) prefs[k] = value
+      continue
+    }
+    // 先处理兼有数字和文本的字段，再按默认类型过滤，避免损坏的对象在正则或查表时触发隐式转换。
+    if (typeof value !== typeof defaults[k]) continue
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue
     if (k === 'queuePlacement' && !['append', 'insert'].includes(value)) continue
     if (k === 'backdropFit' && value !== 'cover' && value !== 'contain') continue
@@ -257,11 +268,6 @@ export function update(prefs: Prefs, data: unknown) {
     if (k==='downloadAfter' && !['none','notify','folder'].includes(value)) continue
     if ((k==='downloadReserve'||k==='downloadLimit')&&!Number.isInteger(value))continue
     if (k === 'videoMode' && !['stop', 'repeat', 'next'].includes(value)) continue
-    if (k === 'playQuality' || k === 'downloadQuality') {
-      if (audioLevels.includes(value)) prefs[k] = value
-      continue
-    }
-    if (typeof value !== typeof defaults[k]) continue
     if (['mvQuality', 'mvDownloadQuality'].includes(k) && !videoLimits.includes(value)) continue
     if (k === 'script' && !['original', 'cn', 'tw'].includes(value)) continue
     if (
