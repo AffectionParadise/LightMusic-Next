@@ -1,8 +1,9 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
 // 仅在选项间移动，相邻溢出菜单独立处理按键。
-export function moveSegment(e: KeyboardEvent<HTMLDivElement>) {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
+export function moveSegment(e: KeyboardEvent<HTMLDivElement> | (globalThis.KeyboardEvent & { currentTarget: HTMLDivElement })) {
+  // 内嵌编辑器保留原版的按钮和点击绑定，直接传入该组的 DOM 事件。
+  if (e.altKey || e.ctrlKey || e.metaKey || ('nativeEvent' in e ? e.nativeEvent : e).isComposing) return
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
   const buttons = Array.from(
     e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:enabled:is([aria-pressed],[role=tab])')

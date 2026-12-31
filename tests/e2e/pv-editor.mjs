@@ -50,7 +50,7 @@ const shot = async name => {
     await settleSurface(w.frameLocator('.pv-editor iframe').locator('#app'))
     if (await decision.count()) await settleSurface(decision)
   }
-  const path = join(shots, name + t('-zh.png', '-en.png'))
+  const path = join(shots, name + t('-zh', '-en') + (day ? '-light.png' : '-dark.png'))
   if (name.startsWith('zoom-')) {
     const win = await app.browserWindow(w)
     const full = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
@@ -202,7 +202,7 @@ try {
     seconds: window.J.ui.t, duration: window.J.ui.plan.duration,
     text: document.getElementById('timeNow').textContent,
     progress: document.getElementById('scrub').valueAsNumber,
-    filled: parseFloat(document.getElementById('scrub').style.getPropertyValue('--filled'))
+    filled: parseFloat(getComputedStyle(document.getElementById('scrub')).getPropertyValue('--value')) * 100
   }))
   const before = await position()
   await el('btnPlay').click()
@@ -391,11 +391,21 @@ try {
   await second.waitForFunction(name => window.J.ui.audio && window.J.ui.project.audioName === name, data[ids[0]].filename)
   await second.locator('#btnTap').click()
   await second.waitForFunction(() => window.J.ui.tap && !window.J.ui.tap.counting)
+  const countIn = second.locator('#tapCount')
+  const originalCount = await countIn.isChecked()
+  await countIn.press('Space')
+  assert.equal(await countIn.isChecked(), !originalCount)
+  await countIn.press('Space')
+  assert.equal(await second.evaluate(() => window.J.ui.tap.i), 0)
+  await second.locator('#tapRate').click()
+  await w.keyboard.press('Escape')
+  assert.equal(await second.evaluate(() => window.J.ui.tap.i), 0)
   await second.locator('#tapBtn').click()
   assert.ok(await second.evaluate(() => Number.isFinite(window.J.ui.project.timing.lineTimes[0])))
   await second.locator('#tapBack').click()
   assert.equal(await second.evaluate(() => window.J.ui.tap.i), 0)
-  await second.locator('#tapStop').click()
+  await second.locator('#tapStop').press('Enter')
+  assert.equal(await second.evaluate(() => !window.J.ui.tap && document.activeElement.id === 'btnTap'), true)
   await second.locator('#btnTap').click()
   await second.waitForFunction(() => window.J.ui.tap)
   await w.keyboard.press('Escape')

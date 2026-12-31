@@ -112,11 +112,22 @@ function output(engine, t) {
     note.textContent = t('文字和特效分布在两侧，竖屏时可改为上下排列。虚线仅在预览中显示。',
       'Place text and effects at the sides or, in portrait, above and below. Guides appear in the preview only.')
   }
-  const frameRate = byId('outFps').parentElement.firstChild
-  if (frameRate?.nodeType === Node.TEXT_NODE) frameRate.textContent = t('帧率', 'Frame rate')
+  for (const id of ['outFps', 'eFps']) {
+    const frameRate = byId(id).parentElement.firstChild
+    if (frameRate?.nodeType === Node.TEXT_NODE) frameRate.textContent = t('帧率', 'Frame rate')
+  }
 }
 
 export function preparePanels(engine, t) {
+  // 保留上游 label 的整行点击与锁定按钮的独立事件。手法卡片由列表多选组件单独处理。
+  for (const input of document.querySelectorAll('main label > input[type=checkbox]')) {
+    const label = input.parentElement
+    label.classList.add('pv-toggle')
+    if (label.parentElement.classList.contains('row')) label.parentElement.classList.add('pv-switches')
+  }
+  for (const button of document.querySelectorAll(
+    '#btnSave, #btnAE, #pvWav, #btnTap, #btnResetTimes, #btnShuffle, #btnSeed, .outbtns button, .tour-prev, .exp-cancel'
+  )) button.classList.add('pill')
   styleCards()
   audioCaption(engine, t)
   output(engine, t)

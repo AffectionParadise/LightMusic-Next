@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { checkEditorModes, checkEffectControls, checkOutputControls, checkTechniqueSelection } from './pv-controls.mjs'
+import { checkControls } from './browser-ui.mjs'
 
 export async function settleSurface(locator) {
   await locator.evaluate(async el => {
@@ -26,8 +28,15 @@ async function measurements(frame) {
     const inside = view.width <= box.width + 1 && view.height <= box.height + 1
     const ratio = (view.width / view.height) / (stage.width / stage.height)
     const visible = [...document.querySelectorAll('.themeSel')].filter(el => el.offsetWidth > 0)
+    const icons = [...document.querySelectorAll('.acts .pv-icon')].filter(el => el.offsetWidth && !el.closest('[inert]'))
+    const offsets = icons.map(button => {
+      const b = button.getBoundingClientRect()
+      const s = button.querySelector('svg').getBoundingClientRect()
+      return Math.max(Math.abs(s.left + s.right - b.left - b.right), Math.abs(s.top + s.bottom - b.top - b.bottom)) / 2
+    })
     return {
       viewport: [innerWidth, innerHeight], columns, fixedWidth, widths, inside, ratio, themes: visible.length,
+      icons: offsets.length, iconError: Math.max(0, ...offsets),
       play: [play.width, play.height], preview: [view.width, view.height]
     }
   })
@@ -49,6 +58,7 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     for (const zoom of [1, 1.25, 1.5, 1.75, 2]) {
       await resize(zoom)
       const info = await measurements(frame)
+      await checkControls(frame, '文字 PV ' + mode + ' ' + zoom)
       checks.push({ mode, zoom, ...info })
       if (zoom === 2) await shot('zoom-' + mode)
     }
@@ -65,8 +75,13 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     await el('btnMenu').click()
     await frame.locator('[data-jump=lyrics]').click()
     await frame.waitForFunction(() => document.activeElement.id === 'lyrics')
+    const panel = frame.locator('.pv-project-panel')
+    assert.ok(await panel.evaluate(el => el.inert && el.ariaHidden === 'true'))
+    await settleSurface(panel)
     assert.ok(await el('btnSave').isHidden())
   }
+  await el('modeEasy').click()
+  await run('easy')
   await el('modePro').click()
   await run('pro')
   if (!en) {
@@ -103,6 +118,8 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     assert.deepEqual(result.widths, [], JSON.stringify(result))
     if (result.requested) assert.equal(result.columns, result.fixedWidth ? 3 : 2)
     assert.equal(result.themes, 1)
+    assert.equal(result.icons, result.mode === 'compact' ? 0 : 3)
+    assert.ok(result.iconError < .1, JSON.stringify(result))
     assert.ok(result.inside && Math.abs(result.ratio - 1) < .01)
     assert.ok(Math.abs(result.play[0] - result.play[1]) < .1)
   }
@@ -112,6 +129,7 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     getComputedStyle(document.querySelector('.tabs'), '::before').transitionDuration
   ])
   if (day) assert.deepEqual(theme, ['4px', true, '0s'])
+  await checkEditorModes({ frame, w, shot, settle: settleSurface })
   await el('btnReset').hover()
   const tip = frame.locator('.control-hint:popover-open')
   await tip.waitFor()
@@ -134,8 +152,17 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
   await el('btnTour').click()
   await el('tour').waitFor()
   assert.ok(await el('app').evaluate(node => node.inert))
+  await settleSurface(el('tour'))
+  assert.equal(await frame.locator('#tourTitle').textContent(), en ? 'Enter lyrics' : '输入歌词')
+  await shot('guide')
   await w.keyboard.press('ArrowRight')
   assert.match(await frame.locator('.tour-step').textContent(), /2\s*\//)
+  await w.keyboard.press('Shift+Tab')
+  assert.ok(await frame.evaluate(() => document.activeElement.matches('.tour-prev')))
+  await w.keyboard.press('Enter')
+  assert.match(await frame.locator('.tour-step').textContent(), /1\s*\//)
+  await w.keyboard.press('Tab')
+  assert.ok(await frame.evaluate(() => document.activeElement.matches('.tour-skip')))
   await w.keyboard.press('Escape')
   assert.ok(await el('tour').isHidden())
   assert.equal(await frame.evaluate(() => document.activeElement.id), 'btnTour')
@@ -154,6 +181,7 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
   assert.notEqual(Number(await intensity.inputValue()), start)
   assert.equal(await frame.evaluate(() => window.J.ui.t), time)
   await intensity.press(start === 1 ? 'ArrowRight' : 'ArrowLeft')
+  await checkEffectControls({ frame, w, shot })
   await shot('effects')
   await tech.click()
   const filter = el('techFilter')
@@ -168,11 +196,13 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
   assert.equal(Number((await el('techTotal').textContent()).split('/')[1]), await frame.locator('#techLists .tcard').count())
   assert.match(await frame.locator('.filter .control-icon').evaluate(el => getComputedStyle(el).maskImage), /data:image\/svg\+xml/)
   await shot('techniques')
+  await checkTechniqueSelection(frame)
   await frame.locator('.filter .field-clear').click()
   assert.equal(await filter.inputValue(), '')
   assert.equal(await frame.evaluate(() => document.activeElement.id), 'techFilter')
   await tech.press('End')
   await frame.locator('[data-pane=out]').waitFor()
+  await checkOutputControls({ frame, w, shot, settle: settleSurface })
   await el('outAspect').selectOption('9:16')
   await frame.waitForFunction(() => document.querySelector('#view').width < document.querySelector('#view').height)
   const portrait = await measurements(frame)

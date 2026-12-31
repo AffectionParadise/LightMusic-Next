@@ -1,7 +1,7 @@
-@import '../../renderer/src/ui/corners.css';
+@import '../../renderer/src/ui/forms.css';
 @import '../../renderer/src/ui/focus.css';
-@import '../../renderer/src/ui/textFields.css';
-@import '../../renderer/src/ui/fieldSurfaces.css';
+@import '../../renderer/src/ui/buttonMotion.css';
+@import '../../renderer/src/ui/overlayRows.css';
 @import '../../renderer/src/ui/segments.css';
 @import './layout.css';
 
@@ -28,6 +28,9 @@
   --ui: 'Segoe UI', 'Microsoft YaHei', sans-serif;
   --r: var(--field-radius);
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
+  --control-background: var(--panel);
+  --disclosure-time: 210ms;
+  --disclosure-fade: 140ms;
   --ease-out: cubic-bezier(.215,.61,.355,1);
   --field-in: 120ms;
   --field-out: 180ms;
@@ -40,27 +43,32 @@
 * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .pv-still *, .pv-still *::before, .pv-still *::after { transition: none !important; animation: none !important; }
 body { font-family: var(--ui); }
-body :is(input, select, textarea, button, label.file) { font-family: var(--ui); accent-color: var(--accent); }
-body :is(button, .file, select, summary, label:has(input[type=checkbox]), input[type=checkbox], input[type=range]):not(:disabled) {
-  cursor: pointer;
-}
-body :is(input[type=text], input[type=number], select, textarea) {
+body :where(input, select, textarea, button, label.file) { font-family: var(--ui); accent-color: var(--accent); }
+body :is(.file, summary, label:has(input[type=checkbox]:enabled)) { cursor: pointer; }
+main :is(input[type=text], input[type=number], textarea):where(:not(.exact-editor input, #techFilter)) {
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--line);
-  background: var(--raised);
+  border: 0;
+  background: var(--field-bed);
+  box-shadow: var(--field-stroke);
   border-radius: var(--r);
   color: var(--fg);
   padding: 6px 9px;
 }
-body :is(input[type=text], input[type=number], select) { min-height: 32px; font-size: 12.5px; }
+:where(html:not([data-list-keys])) main :is(input[type=text], input[type=number], textarea):enabled:hover:where(:not(.exact-editor input, #techFilter, :focus)) {
+  background-color: var(--field-hot);
+  box-shadow: var(--field-hot-stroke);
+}
+main :is(input[type=text], input[type=number], textarea):focus:where(:not(.exact-editor input, #techFilter)) {
+  box-shadow: var(--field-ring);
+}
+body :is(input[type=text], input[type=number]):not(.exact-editor input) { min-height: 34px; font-size: 13px; }
 body input::placeholder, body textarea::placeholder { color: var(--faint); }
 body input[type=number]::-webkit-inner-spin-button { appearance: none; }
-body :is(input, textarea, button) { appearance: none; }
 body textarea { resize: vertical; min-height: 80px; max-height: 70vh; }
 body summary { list-style: none; }
 body label.file input[type=file] { display: none; }
-body :is(button, label.file) {
+body :is(button, label.file):where(:not(.exact-readout, .link)) {
   min-height: 31px;
   font-weight: 500;
   letter-spacing: 0;
@@ -68,7 +76,7 @@ body :is(button, label.file) {
   border-radius: var(--field-radius);
   transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), scale .14s var(--ease-out);
 }
-body label.file, body button:has(> .pv-symbol):not(.menu-btn, .omk-top, .tour-btn) {
+body label.file, body button:has(> .pv-symbol):not(.menu-btn, .omk-top, .link) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -76,8 +84,10 @@ body label.file, body button:has(> .pv-symbol):not(.menu-btn, .omk-top, .tour-bt
 }
 body label.file { border-style: solid; }
 body button.ghost { color: var(--fg); background: transparent; }
+body button.pill { border: 0; }
 body button.accent { background: var(--selected); color: var(--highlight); border-color: var(--line); }
-body :is(button, label.file, select):enabled:hover, body label.file:hover {
+:where(html:not([data-list-keys])) body button:where(:not(.pill,.primary,.exact-readout)):enabled:hover,
+:where(html:not([data-list-keys])) body label.file:hover {
   background-color: var(--raised2);
   border-color: var(--line2);
 }
@@ -88,7 +98,7 @@ body :is(button, label.file, select):enabled:hover, body label.file:hover {
 #app :is(button.primary, button.play, button.omakase, button.tap):enabled:hover {
   background: color-mix(in srgb, var(--accent) 90%, var(--on-accent));
 }
-#app :is(button:not(.segments > *, .stile, .tcard), label.file):active:not(:disabled) { scale: .97; }
+#app :is(button:not(.segments > *, .stile, .tcard, .exact-readout), label.file):active:not(:disabled) { scale: .97; }
 #app .pv-icon { flex: none; width: 32px; height: 32px; padding: 0; margin: 0; }
 #app .pv-icon.ghost:not(:hover), #app .tl-btns button:not(:hover) { border-color: transparent; }
 .pv-symbol { flex: none; align-self: center; display: inline-grid; place-items: center; pointer-events: none; vertical-align: middle; }
@@ -113,47 +123,14 @@ button[data-active=true] .pv-symbol svg:first-child { display: none; }
   color: var(--highlight); background-color: var(--selected); border-color: var(--line);
 }
 #app :is(button, select, label.file):disabled { cursor: default; opacity: .45; }
-#app :is(.check, .pv-tools, .pick-sets .check):hover { color: var(--highlight); }
-body input[type=checkbox] {
-  appearance: none; flex: none; margin: 0; width: 16px; height: 16px;
-  border: 1px solid var(--line2); background: var(--raised); border-radius: 5px;
+/* 下拉框的选中标记、滚动和开合由共享表单绘制。长名称只能占用箭头左侧的空间。 */
+@media (forced-colors: none) {
+  main select:not([multiple])::picker(select) { box-shadow: 0 12px 36px #0003; }
 }
-body input[type=checkbox]:checked { background: var(--accent); border-color: transparent; }
-body input[type=checkbox]:checked::before {
-  display: block; width: 8px; height: 4px; content: ''; transform: rotate(-45deg);
-  margin: 3px 2px; border: solid var(--on-accent); border-width: 0 0 2px 2px;
-}
-body input[type=checkbox]:hover { border-color: var(--accent); }
-body input[type=range] { appearance: none; background: transparent; height: 22px; margin: 0; border-radius: var(--field-radius); }
-body input[type=range]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--accent) var(--filled, 0%), var(--line2) var(--filled, 0%));
-  height: 5px; border-radius: 6px;
-}
-body input[type=range]::-webkit-slider-thumb {
-  appearance: none; margin-top: -4.5px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--accent); transition: box-shadow .15s var(--ease-out);
-}
-body input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--selected); }
-@supports (appearance: base-select) {
-  body select:not([multiple]), body select:not([multiple])::picker(select) { appearance: base-select; }
-  body select:not([multiple]) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  body select:not([multiple])::picker(select) {
-    color: var(--fg); border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 4px;
-    background: var(--panel); max-height: min(320px, 60vh); max-width: 90vw;
-    box-shadow: 0 12px 36px #0003; margin-block: 4px;
-  }
-  body select::picker-icon {
-    content: ''; width: 6px; height: 6px; flex: none; rotate: 45deg; margin: auto 4px auto auto;
-    border: solid var(--muted); border-width: 0 1.5px 1.5px 0; translate: 0 -1.5px;
-  }
-  body select:open::picker-icon { rotate: 225deg; translate: 0 1.5px; }
-  body option {
-    padding: 7px 9px; border-radius: var(--row-radius); font-size: 13px; cursor: pointer;
-    white-space: normal; overflow-wrap: anywhere;
-  }
-  body option:checked { background: var(--selected); color: var(--highlight); }
-  body option:hover { background: var(--raised2); }
-}
+#app input[type=range] { min-width: 0; background: transparent; }
+#app .exact-value { --value-width: 63px; color: var(--highlight); font-size: 12.5px; font-weight: 600; }
+#app .exact-value .exact-readout { min-height: 0; letter-spacing: 0; }
+#app .exact-value .exact-editor input { min-height: 0; box-shadow: none; }
 #app .clear-field {
   display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px;
   padding: 3px 4px 3px 10px; color: var(--muted); background: var(--raised);
@@ -170,7 +147,5 @@ body input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(-
 }
 @media (forced-colors: active) {
   #app .segments button:is([aria-selected=true], [aria-pressed=true]),
-  #app .stile[aria-pressed=true], body input[type=checkbox]:checked { border: 2px solid Highlight; }
-  body input[type=range]::-webkit-slider-thumb { background: Highlight; forced-color-adjust: none; }
-  body input[type=checkbox]:checked::before { border-color: CanvasText; }
+  #app .stile[aria-pressed=true] { border: 2px solid Highlight; }
 }

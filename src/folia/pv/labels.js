@@ -39,8 +39,8 @@ const english = {
   '应用到所有场景。亮度会根据背景自动调整': 'Apply to all scenes. Brightness adapts to the background.',
   '相同的种子会生成相同的编排。逐行“重新随机”和“锁定”请在左侧行列表中操作。': 'Use the same seed to repeat a layout. Shuffle or lock individual lines under Lines and shots.',
   '9:16 竖屏': '9:16 Portrait', '3:4 竖屏': '3:4 Portrait', '4:5 竖屏': '4:5 Portrait',
-  '关于导出视频和图片的权利与许可': 'Rights and licenses', '关于导出视频的权利': 'Output rights',
-  '跳过': 'Skip', '上一步': 'Previous', '下一步': 'Next',
+  '导出内容的权利与许可': 'Rights and licenses',
+  '跳过': 'Skip', '上一步': 'Previous', '下一步': 'Next', '开始': 'Start',
   '布局': 'Layout', '入场': 'In', '保持': 'Hold', '退场': 'Out', '装饰': 'Decor', '文字处理': 'Type',
   '运镜': 'Camera', '画面效果': 'Screen FX', '镜头转场': 'Shot transitions', '转场': 'Transition',
   '动态强度': 'Motion', '故障效果': 'Glitch', '色彩错位': 'Chroma', '装饰量': 'Decor',
@@ -55,6 +55,22 @@ const english = {
 
 export function uiLabel(text) {
   return document.documentElement.lang === 'en' && Object.hasOwn(english, text) ? english[text] : text
+}
+
+// 导览目标仍由上游管理，说明与当前模式下可见的按钮及快捷键一致。
+const guide = [
+  ['Enter lyrics', 'Use one line per phrase. Blank lines leave short pauses. Write [间奏 8] for an eight-second instrumental break.'],
+  ['Load audio', 'Load a file to detect its beat, or tap along to time each line. You can also work without audio.'],
+  ['Generate a variation', 'Generate a style, motion, palette and layout together. Use Previous to return to an earlier variation.'],
+  ['Preview', 'Play the result and drag the markers on the timeline to adjust timing. Use + and − to zoom.'],
+  ['Refine a line', 'Edit individual lines, set their shot counts, sync from a line or regenerate it.'],
+  ['Export', 'Choose an aspect ratio and resolution, then export an MP4. Select a line range to export a shorter clip.']
+]
+
+export function guideStep(el, index, step) {
+  const copy = document.documentElement.lang === 'en' && guide[index]
+  el.querySelector('.tour-title').textContent = copy ? copy[0] : step.title.replace(/^\d+\.\s*/, '')
+  el.querySelector('.tour-text').textContent = copy ? copy[1] : step.text
 }
 
 export function localize() {

@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 // 只为编辑器时间轴换色，不改镜头的排版、预览和视频帧里的颜色。
 function timelineStyle(html) {
@@ -41,6 +41,14 @@ export function editorPage(source) {
   adapt("if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();",
     'J.startEditor = boot;')
   adapt('S.project = loadLocal();', 'S.project = mergeProject(J.opening);')
+  // 工具栏和工作区共用表单作用域，避免标题输入与歌词输入取到不同的主题变量。
+  adapt('<div id="app">', '<main id="app">')
+  adapt('<main class="work">', '<div class="work">')
+  adapt('  </main>\n</div>', '  </div>\n</main>')
+  adapt(/<button class="terms-open linkish"[^>]*>[^<]+<\/button>/g,
+    '<button type="button" class="terms-open link" aria-haspopup="dialog">导出内容的权利与许可</button>')
+  // 紧凑模式的通用按键下限会覆盖设置页整行操作的高度。
+  adapt('#app.is-mobile button, #app.is-mobile select,', '#app.is-mobile button:where(:not(.link)), #app.is-mobile select,')
   // 沙箱无法记录“首次使用手机”，切到紧凑视图只折叠列表，不能因此改写用户的导出画质。
   adapt("if ((S.project.res || 1080) > 720) { S.project.res = 720; syncOut(); autosave(); }", '')
   adapt('function syncUI() {', "function syncUI() {\n  $('pRes').value = S.project.playRes || 1440; $('pFps').value = S.project.playFps || 60;")
@@ -63,6 +71,12 @@ export function editorPage(source) {
   adapt(/  \$\('btnReset'\)\.addEventListener\('click',[\s\S]*?\$\('resetDlg'\)\.addEventListener\('close'.*?\n/,
     "  $('btnReset').addEventListener('click', async () => { if (await J.confirmAction('reset')) resetAll(); });\n")
   adapt("if (typing || $('termsDlg').open || $('resetDlg').open) return;", "if (typing || J.controlKey(e)) return;")
+  // 只有同步键主动接管轻点和分镜节拍。切换倒数或结束时，空格和回车仍应操作当前控件。
+  adapt("if (S.tap && (e.code === 'Space' || e.code === 'Enter') && !typing)",
+    "if (S.tap && J.tapControl(e)) return;\n    if (S.tap && (e.code === 'Space' || e.code === 'Enter') && !typing)")
+  adapt("$('tapPanel').hidden = true; $('btnTap').setAttribute('aria-pressed', 'false');",
+    "const restore = $('tapPanel').contains(document.activeElement);\n" +
+    "  $('tapPanel').hidden = true; $('btnTap').setAttribute('aria-pressed', 'false'); if (restore) $('btnTap').focus();")
   adapt("if (S.tap && e.code === 'Escape') { pause(); stopTap(); return; }",
     "if (S.tap && e.code === 'Escape') { e.preventDefault(); pause(); stopTap(); $('btnTap').focus(); return; }")
   adapt("const tag = (e.target && e.target.tagName) || '';",
@@ -72,13 +86,18 @@ export function editorPage(source) {
   adapt("mb.textContent = AP.muted || AP.vol === 0 ? '静音' : '音量';", "J.volumeState(AP.muted, AP.vol);")
   adapt(/if \(!S.scrubbing\) \$\('scrub'\).value = [^;]+;/,
     "if (!S.scrubbing) J.rangeValue($('scrub'), Math.round(S.t / Math.max(0.001, S.plan.duration) * 10000));")
-  adapt("const inp = row.querySelector('input'), out = row.querySelector('output');",
-    "const inp = row.querySelector('input'), out = row.querySelector('output'); J.rangeValue(inp, v);")
+  // 由编辑器保管工程和撤销栈。设置页滑块只处理草稿、拖动和精确输入。
+  adapt(/  const box = \$\('fxSliders'\);[\s\S]*?  lockBtn\('flash',/,
+    "  J.renderSliders(FX, lockOn, toggleParamLock, (k, value) => {\n" +
+    "    S.project.fx[k] = value; S.project.mood = null; replanSoon(120);\n" +
+    "  });\n  lockBtn('flash',")
   adapt('el.hidden = false;\n  el.querySelector(\'.tour-step\')', "el.hidden = false; $('app').inert = true;\n  el.querySelector('.tour-step')")
   adapt("$('tour').hidden = true; TR.i = -1;", "$('tour').hidden = true; TR.i = -1; $('app').inert = false; $('btnTour').focus();")
-  adapt('if (TR.i < 0) return;', "if (TR.i < 0 || e.isComposing) return;")
+  adapt('if (TR.i < 0) return;', "if (TR.i < 0 || e.isComposing || J.guideKey(e)) return;")
+  adapt("el.querySelector('.tour-title').textContent = st.title;\n  el.querySelector('.tour-text').textContent = st.text;",
+    "J.guideStep(el, i, st);")
+  adapt("i === n - 1 ? '开始' : '下一步'", "i === n - 1 ? J.uiLabel('开始') : J.uiLabel('下一步')")
   adapt("el.innerHTML = opts(el, '全曲');", "el.innerHTML = opts(el, isEn() ? 'Full song' : '全曲');")
-  adapt('>${label}</label><input id="fx_', '>${J.uiLabel(label)}</label><input id="fx_')
   adapt('<span class="tg-name">${label}</span>', '<span class="tg-name">${J.uiLabel(label)}</span>')
   adapt('><b>${label}</b>${escapeHtml(groupName', '><b>${J.uiLabel(label)}</b>${escapeHtml(groupName')
   adapt('只重新抽选这个镜头的编排">随机编排', '只重新抽选这个镜头的编排">${isEn() ? "Shuffle shot" : "重排镜头"}')
@@ -90,6 +109,16 @@ export function editorPage(source) {
   adapt('const onN = items.filter(k => en[k] !== false).length;', 'const onN = shown.filter(k => en[k] !== false).length;')
   adapt('total += items.length; onAll += onN;', 'total += shown.length; onAll += onN;')
   adapt('${onN}/${items.length}', '${onN}/${shown.length}')
+  adapt("const box = $('techLists'); box.innerHTML = '';", "const box = $('techLists'); J.resetChecks(); box.innerHTML = '';")
+  adapt('<input type="checkbox" ${en[k] !== false ? \'checked\' : \'\'}>', '<span class="pv-check-slot"></span>')
+  adapt(/l\.querySelector\('input'\)\.addEventListener\('change', e => \{ en\[k\] = e\.target\.checked;[^\n]+/,
+    "J.techCheck(l, tbl[k].name, en[k] !== false, checked => {\n" +
+    "        if (!l.isConnected) return;\n" +
+    "        const delta = Number(checked) - Number(en[k] !== false);\n" +
+    "        en[k] = checked; S.project.mood = null; onAll += delta;\n" +
+    "        d.querySelector('.tg-cnt').textContent = shown.filter(x => en[x] !== false).length + '/' + shown.length;\n" +
+    "        J.techCount(onAll, total); replanSoon(60);\n" +
+    "      });")
   adapt('data-a="on">全部开启', 'data-a="on">${isEn() ? "All" : "全部开启"}')
   adapt('data-a="off">全部关闭', 'data-a="off">${isEn() ? "None" : "全部关闭"}')
   adapt('data-a="flip">反选', 'data-a="flip">${isEn() ? "Invert" : "反选"}')
@@ -156,10 +185,15 @@ async function bundle(root) {
   const { outputFiles } = await build({
     entryPoints: [join(root, 'src/folia/pv/runtime.jsx')], outdir: 'pv', write: false,
     bundle: true, minify: true, jsx: 'automatic', target: 'chrome136',
-    // 共享图标通过带引号的 CSS url() 加载。原样内联 SVG 的属性引号会截断遮罩地址。
+    // 样式表里的 url() 必须直接使用图片地址。走文本加载器会再封一层 text/plain，遮罩为空。
     plugins: [{
       name: 'pv-inline-icons',
       setup(builder) {
+        builder.onResolve({ filter: /\.svg$/ }, args => {
+          if (args.kind !== 'url-token') return
+          const data = readFileSync(resolve(args.resolveDir, args.path)).toString('base64')
+          return { path: 'data:image/svg+xml;base64,' + data, external: true }
+        })
         builder.onLoad({ filter: /\.svg$/ }, ({ path }) => ({
           contents: 'data:image/svg+xml;base64,' + readFileSync(path).toString('base64'), loader: 'text'
         }))

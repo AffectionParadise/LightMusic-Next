@@ -1,5 +1,8 @@
 import { createPortal } from 'react-dom'
 import { preparePanels } from './panels'
+import { prepareControls, WorkspaceInput } from './controls'
+import { guideStep } from './labels'
+import { moveSegment } from '../../renderer/src/ui/Segments'
 import {
   ArrowUpFromLine, AudioLines, ChevronLeft, ChevronRight, CircleHelp, Clapperboard, FileMusic, FolderOpen, Info,
   ListMusic, Menu, Mic2, Minus, MonitorPlay, Music2, Palette, Pause, Play, Plus, RotateCcw, Save, Shuffle, Sparkles,
@@ -43,6 +46,7 @@ function decorate(engine, t) {
     ['btnOmakaseTop', Sparkles], ['btnShuffle', Shuffle], ['btnUndoEdit', Undo2]]) symbol(id, Glyph)
   symbol('btnTour', CircleHelp, t('简易模式导览', 'Simple mode tour'))
   symbol('btnTerms', Info, t('使用说明', 'About Text PV'))
+  for (const button of all('.terms-open.link')) icons.push(mountIcon(button, <Info size={16} />))
   symbol('btnReset', RotateCcw, t('重置工程', 'Reset project'))
   symbol('btnMenu', Menu, t('工程菜单', 'Project menu'))
   symbol('btnPrev', ChevronLeft, t('上一个方案', 'Previous variation'))
@@ -107,32 +111,30 @@ function setupTabs(t) {
       // 切换时不把手法库的深滚动位置带到另一个短面板。
       one('.col-right').scrollTop = 0
     })
-    item.addEventListener('keydown', event => {
-      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: buttons.length - 1 }[event.key]
-      if (next === undefined || event.isComposing) return
-      event.preventDefault()
-      event.stopPropagation()
-      const button = buttons[(next + buttons.length) % buttons.length]
-      button.focus({ preventScroll: true })
-      button.click()
-    })
   })
+  tabs.addEventListener('keydown', moveSegment)
   select(0)
 }
 
-function setupModes() {
+function setupModes(t) {
   const app = byId('app')
   const menu = byId('btnMenu')
   const tabs = one('.modes')
   byId('modeMobile').textContent = document.documentElement.lang === 'en' ? 'Compact' : '紧凑'
   tabs.classList.add('segments')
   one('.acts').append(byId('btnTour'))
+  // 让紧凑栏的键盘顺序与视觉顺序相同，工程菜单展开后下一站就是歌名。
+  byId('btnOmakaseTop').before(tabs)
+  tabs.ariaLabel = t('界面模式', 'Editor mode')
+  tabs.addEventListener('keydown', moveSegment)
+  const options = [...tabs.querySelectorAll('button')]
   one('.proj').id = 'pv-project'
   one('.acts').id = 'pv-actions'
   menu.setAttribute('aria-controls', 'pv-project pv-actions pv-jump')
   const headers = all('.sec-h h2')
   function sync() {
     const mobile = app.classList.contains('is-mobile')
+    for (const option of options) option.tabIndex = option.ariaPressed === 'true' ? 0 : -1
     for (const h of headers) {
       if (mobile) {
         h.setAttribute('role', 'button')
@@ -154,6 +156,7 @@ function setupModes() {
   }
   const observer = new MutationObserver(sync)
   for (const el of [app, ...all('.sec')]) observer.observe(el, { attributes: true, attributeFilter: ['class'] })
+  observer.observe(tabs, { attributes: true, attributeFilter: ['aria-pressed'], subtree: true })
   window.addEventListener('pagehide', () => observer.disconnect(), { once: true })
   document.addEventListener('click', event => {
     if (app.classList.contains('menu-open') && !event.target.closest('.bar, .pv-jump')) menu.click()
@@ -204,15 +207,9 @@ export function prepareWorkspace(engine, t) {
     accent: color('accent'), text: color('fg'), index: color('muted'), manual: color('highlight'),
     selection: color('pv-range'), loop: color('pv-loop')
   }
-  engine.rangeValue = (field, value) => {
-    if (field.valueAsNumber !== value) field.value = value
-    const filled = 100 * (field.valueAsNumber - Number(field.min)) / (Number(field.max) - Number(field.min)) + '%'
-    if (field.style.getPropertyValue('--filled') !== filled) field.style.setProperty('--filled', filled)
-  }
-  document.addEventListener('input', ({ target }) => {
-    if (target.type === 'range') engine.rangeValue(target, target.valueAsNumber)
-  })
-  setupModes()
+  byId('app').classList.toggle('reduce', document.documentElement.classList.contains('pv-still'))
+  prepareControls(engine, t)
+  setupModes(t)
   setupTabs(t)
   const arrange = document.createElement('div')
   arrange.className = 'pv-arrange'
@@ -221,25 +218,76 @@ export function prepareWorkspace(engine, t) {
   arrange.append(one('.hist-btns'), byId('btnShuffle'), one('.transport .themeSel'), byId('btnOmakase'))
   // 紧凑模式把历史按钮留在播放行，普通模式则跟随机编排放在一起。
   const history = one('.hist-btns')
+  byId('btnNext').before(byId('histPos'))
   const nav = document.createElement('nav')
   nav.id = 'pv-jump'
   nav.className = 'pv-jump'
   nav.ariaLabel = t('定位到编辑区', 'Go to editor section')
-  one('.bar').after(nav)
+  const bar = one('.bar')
+  const sheet = document.createElement('section')
+  sheet.className = 'pv-project-panel'
+  sheet.ariaLabel = t('工程与导航', 'Project and navigation')
+  const project = one('.proj')
+  const actions = one('.acts')
+  const menu = byId('btnMenu')
+  const app = byId('app')
+  bar.after(nav)
+  // 表单含标题输入和文件选择。保留原节点及其绑定，同时把展开区域移出预览的尺寸计算。
   const relocate = () => {
-    if (byId('app').classList.contains('is-mobile')) {
-      transport.append(history)
-      one('.bar').append(nav)
-    } else {
+    if (app.classList.contains('is-mobile')) {
+      if (!sheet.isConnected) {
+        transport.append(history)
+        sheet.append(project, actions, nav)
+        bar.append(sheet)
+      }
+      sheet.inert = !app.classList.contains('menu-open')
+      sheet.ariaHidden = String(sheet.inert)
+    } else if (sheet.isConnected) {
       arrange.prepend(history)
-      one('.bar').after(nav)
+      one('.modes').before(project)
+      bar.append(actions)
+      bar.after(nav)
+      sheet.remove()
     }
   }
   const modes = new MutationObserver(relocate)
   modes.observe(byId('modeMobile'), { attributes: true, attributeFilter: ['aria-pressed'] })
+  modes.observe(menu, { attributes: true, attributeFilter: ['aria-expanded'] })
+  sheet.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.isComposing) return
+    const list = [...sheet.querySelectorAll('input,button,[tabindex]')].filter(el =>
+      !el.disabled && el.tabIndex >= 0 && el.offsetWidth)
+    if (e.target !== (e.shiftKey ? list[0] : list.at(-1))) return
+    e.preventDefault()
+    menu.click()
+    menu.focus({ preventScroll: true })
+  })
   window.addEventListener('pagehide', () => modes.disconnect(), { once: true })
   const icons = decorate(engine, t)
-  icons.push(preparePanels(engine, t), createPortal(<SectionLinks t={t} />, nav))
+  icons.push(<WorkspaceInput key="input" />, preparePanels(engine, t), createPortal(<SectionLinks t={t} />, nav))
+  // 下拉框展开时事件可能来自 option。让浏览器处理选择和关闭，禁止把按键传给时间轴和返回操作。
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('select:open, option')) e.stopPropagation()
+  }, true)
+  engine.guideKey = e => {
+    if (e.key === 'Enter' && e.target.closest('button')) {
+      e.stopPropagation()
+      return true
+    }
+    if (e.key !== 'Tab') return false
+    const items = all('#tour button:enabled')
+    const index = items.indexOf(document.activeElement)
+    e.preventDefault()
+    e.stopPropagation()
+    items[(index + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+    return true
+  }
+  engine.guideStep = guideStep
+  engine.tapControl = e => {
+    if (!['Enter', 'Space', 'Tab'].includes(e.code)) return false
+    if (e.code === 'Tab' && e.shiftKey) return true
+    return e.target.id !== 'tapBtn' && e.target.matches('input,select,textarea,button,summary,[role=button]')
+  }
   engine.controlKey = e => {
     if (e.target.type === 'range' && e.key.startsWith('Arrow')) return true
     return e.code === 'Space' && e.target.matches('button,summary,input[type=checkbox],[role=button]')
