@@ -254,8 +254,10 @@ export async function exerciseTransitions({ w, win, nav, open, panels, dpi, en }
   assert.equal(await w.locator(menu).evaluate(el => el.getAnimations().some(a =>
     a.constructor === Animation && a.playState === 'paused')), false)
   await assertBounds(w, 'reanchored menu')
-  // 重新定位后下一次内容更换仍需从当前边框过渡。
+  // 重新定位后下一次内容更换仍需从当前边框过渡，覆盖工具面板使用的右下角缩放原点。
+  await w.locator(menu).evaluate(el => { el.style.transformOrigin = 'right bottom' })
   await checkSurfaceRetarget(w.locator(menu))
+  await w.locator(menu).evaluate(el => { el.style.removeProperty('transform-origin') })
   await resize(1280, 720)
   console.log('PASS interrupted surface geometry', dpi)
   await w.evaluate(() => {

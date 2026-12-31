@@ -53,6 +53,9 @@ function community(code, path) {
     code = once(code, 'if (ms !== lastPosition || !playing || dirty) {',
       'if (playing && !dirty && !redraw && renderer.busy()) return; if (ms !== lastPosition || !playing || dirty) {')
     code = once(code, 'frame++;', 'frame++; preview.presented();')
+    // 丢失上下文会同时移除显示标记。只有仍在前台且已重新绘制的场景才能恢复可见和指针命中。
+    code = once(code, 'root.classList.add("is-ready", "is-content", "is-painted")',
+      'root.classList.add("is-on", "is-ready", "is-content", "is-painted")')
     return modules + once(code, 'draw,\n\t\tdispose() {\n\t\t\tclear();',
       'draw, busy: preview.busy,\n\t\tdispose() {\n\t\t\tpreview.release(); clear();')
   }

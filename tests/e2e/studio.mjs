@@ -39,6 +39,35 @@ w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
 const state = () => w.evaluate(() => window.light.initial())
 const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
+// 只检查当前舞台中已画出且真正可见的场景。画布尺寸正常时，父级仍可能因为上下文丢失而完全透明。
+async function checkSandglint(canvas) {
+  const host = await canvas.ownerFrame()
+  await host.waitForFunction(el => {
+    const layer = el.parentElement
+    return el.isConnected && layer.matches('.is-on.is-ready.is-painted') &&
+      getComputedStyle(layer).opacity === '1' && el.checkVisibility({ visibilityProperty: true })
+  }, canvas, { polling: 50 })
+}
+
+async function restoreSandglint(canvas, value) {
+  const editor = await value.elementHandle()
+  const host = await canvas.ownerFrame()
+  const before = await canvas.evaluate(el => {
+    const ext = el.getContext('webgl2').getExtension('WEBGL_lose_context')
+    const lost = window.__foliaDraws.lost
+    el.addEventListener('webglcontextlost', () => {
+      // 先让应用的丢失事件完成，下一轮事件才允许恢复。
+      setTimeout(() => ext.restoreContext(), 50)
+    }, { once: true })
+    ext.loseContext()
+    return lost
+  })
+  await host.waitForFunction(count => window.__foliaDraws.lost > count, before, { polling: 50 })
+  await checkSandglint(canvas)
+  assert.ok(await editor.evaluate(el => el.isConnected && el === document.activeElement))
+  console.log('PASS Sandglint context restore and editor focus')
+}
+
 async function checkLayout(id, controls) {
   const dialog = w.locator('.style-adjust .dialog')
   assert.equal(await dialog.locator('h2').count(), 1, id)
@@ -170,7 +199,7 @@ try {
       }
       return child
     }
-    let preview
+    let preview, sandglint
     if (!webGL && needsWebGL2.has(id)) {
       await w.frameLocator('.fx-screen iframe').locator('#stage[data-mode=partita]').waitFor()
       await w.locator('.fx-sample').getByText('WebGL2 不可用，暂用「云阶」').waitFor()
@@ -199,7 +228,8 @@ try {
       ].includes(id)) await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0, undefined, { polling: 50 })
       if (webGL && id === 'mod:sandglint:sandglint') {
         // 该舞台同时挂载两张画布。驱动编译期间有可见占位画布，须等真实场景绘制后再操作。
-        await host.locator('#stage .sg-folia-root .is-painted canvas').waitFor()
+        sandglint = await host.locator('#stage .sg-folia-root .is-painted canvas').elementHandle()
+        await checkSandglint(sandglint)
       }
     }
     await checkLayout(id, frame)
@@ -339,6 +369,7 @@ try {
       await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
     }
     await readouts.first().click()
+    if (sandglint && process.argv.includes('--restore-gl')) await restoreSandglint(sandglint, value)
     if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {
       // 即使用户暂缓输入，输入框也必须在预览前几帧保持打开。过去首次点击时短暂失焦会将其关闭。
       const editor = await value.elementHandle()

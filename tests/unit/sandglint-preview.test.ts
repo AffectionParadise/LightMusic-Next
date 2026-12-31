@@ -43,6 +43,7 @@ it('软件预览只检查已提交的帧，超时跳过、完成放行，重绘�
 
 it('画布丢失后不再访问旧栅栏，等待失败也不会卡在旧帧', () => {
   const { gl, budget } = setup('llvmpipe')
+  expect(setup('ANGLE (Microsoft Basic Render Driver)').budget.pixels(1040000)).toBe(384 * 384)
   budget.presented()
   gl.isContextLost.mockReturnValue(true)
   expect(budget.busy()).toBe(false)
@@ -84,4 +85,5 @@ it('适配实际社区渲染器，保留暂停和重绘通路并在释放时清�
   expect(code).toContain('playing && !dirty && !redraw && renderer.busy()')
   expect(code).toContain('preview.release(); clear()')
   expect(code).toContain('frame++; preview.presented()')
+  expect(code).toContain('root.classList.add("is-on", "is-ready", "is-content", "is-painted")')
 })

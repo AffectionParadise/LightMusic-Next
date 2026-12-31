@@ -27,7 +27,14 @@ function followSelection(node: HTMLSpanElement | null) {
   const selector = vertical ? 'button[aria-current="page"]' : active
   let previous: HTMLElement | null = null
   let last: ReturnType<typeof highlightBounds> | undefined
-  let tracked: { tab: HTMLElement; bounds: ReturnType<typeof highlightBounds> } | undefined
+  let tracked: { tab: HTMLElement; bounds: ReturnType<typeof highlightBounds>; scroll: number } | undefined
+  function rememberScroll() {
+    if (!tracked) return
+    // 前置标签缩短时，浏览器可能先将滚动位置钳到新上限。此时仍用上次位置判断焦点原本是否可见。
+    const left = group.scrollLeft
+    if (left < tracked.scroll && left >= group.scrollWidth - group.clientWidth - 1) return
+    tracked.scroll = left
+  }
   let lastHeight = 0
   let lastWidth = 0
   function align() {
@@ -64,14 +71,14 @@ function followSelection(node: HTMLSpanElement | null) {
         ? focus
         : target
       const bounds = tab === target ? box : highlightBounds(group, tab)
-      const before = !changed && !resized && tracked?.tab === tab ? tracked.bounds : undefined
+      const before = !changed && !resized && tracked?.tab === tab ? tracked : undefined
       const pad = parseFloat(getComputedStyle(group).scrollPaddingLeft) || 0
-      const left = tabScrollLeft(bounds, before, group.scrollLeft, width, pad)
+      const left = tabScrollLeft(bounds, before?.bounds, group.scrollLeft, width, pad, before?.scroll)
       if (left !== group.scrollLeft) {
         group.scrollLeft = left
         scrolled = true
       }
-      tracked = { tab, bounds }
+      tracked = { tab, bounds, scroll: group.scrollLeft }
     } else {
       tracked = undefined
     }
@@ -127,10 +134,12 @@ function followSelection(node: HTMLSpanElement | null) {
   })
   // 首次尺寸观察发生在父级恢复页面选择后、绘制前，不能按过期索引播放动画。
   mark.hidden = true
+  if (!vertical) group.addEventListener('scroll', rememberScroll)
   watchSizes()
   return () => {
     sizes.disconnect()
     changes.disconnect()
+    group.removeEventListener('scroll', rememberScroll)
   }
 }
 

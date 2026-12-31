@@ -7,7 +7,7 @@ type Driver = Pick<WebGL2RenderingContext,
 // 流麻闪粉一次提交多次离屏绘制。软件光栅化时仅统计 JS 耗时会低估积压，连续提交还会阻塞检查器的指针命中。
 export function sandglintPreview(gl: Driver, preview: () => boolean) {
   const info = gl.getExtension('WEBGL_debug_renderer_info')
-  const software = !!info && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(
+  const software = !!info && /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render driver/i.test(
     String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   )
   let pending: WebGLSync | null = null
