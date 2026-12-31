@@ -27,3 +27,9 @@ test('歌词按原句匹配，队列按规范化关键字匹配，不能切断�
   expect(marked('ﬀ e\u0301 ﬃ 末尾', ['ff', 'é', 'fi', '末尾'], true)).toEqual(['ﬀ', 'e\u0301', 'ﬃ', '末尾'])
   expect(marked('İ / e\u0301 / 👩‍💻', ['i', 'e', '💻'])).toEqual(['İ', 'e\u0301', '👩‍💻'])
 })
+
+test('同一串文字中连字展开和浊音合并抵消长度变化时仍按原文字形定位', () => {
+  expect(marked('ﬀXｶﾞ', ['x'], true)).toEqual(['X'])
+  expect(marked('ﬀXｶﾞ', ['ガ'], true)).toEqual(['ｶﾞ'])
+  expect(marked('ﬀXｶﾞ', ['ff'], true)).toEqual(['ﬀ'])
+})

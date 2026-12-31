@@ -5,8 +5,10 @@ const glyphs = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 // 队列用 NFKC 分词查找，歌词校时按原句查找。规范化后的下标不能直接切割原文。
 export function matchRanges(text: string, terms: readonly string[], compatibility = false) {
-  const fold = (value: string) => (compatibility ? value.normalize('NFKC') : value).toLowerCase()
-  const source = fold(text)
+  const normalize = (value: string) => compatibility ? value.normalize('NFKC') : value
+  const fold = (value: string) => normalize(value).toLowerCase()
+  const normalized = normalize(text)
+  const source = normalized.toLowerCase()
   const hits: Range[] = []
   for (const word of new Set(terms)) {
     const term = fold(word)
@@ -16,7 +18,8 @@ export function matchRanges(text: string, terms: readonly string[], compatibilit
     }
   }
   if (!hits.length) return hits
-  if (source.length !== text.length || /[\p{M}\u200d\u{10000}-\u{10FFFF}]/u.test(text)) {
+  // 连字展开与其他字形合并可能恰好等长，中间的命中位置仍需映射回原文。
+  if (normalized !== text || source.length !== text.length || /[\p{M}\u200d\u{10000}-\u{10FFFF}]/u.test(text)) {
     const starts: number[] = [], ends: number[] = []
     for (const { segment, index } of glyphs.segment(text)) {
       const size = fold(segment).length
