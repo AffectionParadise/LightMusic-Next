@@ -119,6 +119,7 @@ export function PlaylistDialog({
         <ClearField
           ref={field}
           className="name"
+          clearOnEscape={false}
           aria-label={t('歌单名称', 'Playlist name')}
           placeholder={t('输入歌单名称', 'Enter a playlist name')}
           value={title}

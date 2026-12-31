@@ -133,6 +133,10 @@ try {
     await field.fill('  ' + name + '  ')
     if (name === '保留重复') {
       await field.press('Tab')
+      const clear = dialog.getByRole('button', { name: '清空歌单名称' })
+      assert.ok(await clear.evaluate(el => el === document.activeElement))
+      await w.keyboard.press('Tab')
+      assert.ok(await group.getByRole('radio', { checked: true }).evaluate(el => el === document.activeElement))
       await w.keyboard.press('ArrowRight')
     } else if (name !== '按列表去重') await group.getByText(name, { exact: true }).click()
     assert.ok(await group.getByRole('radio', { name }).isChecked())

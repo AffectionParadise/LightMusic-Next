@@ -456,6 +456,7 @@ export function ClearTextArea({
 }
 
 export function ClearField({
+  clearOnEscape = true,
   value,
   change,
   clearLabel,
@@ -466,6 +467,7 @@ export function ClearField({
   value: string
   change: (v: string) => void
   clearLabel: string
+  clearOnEscape?: boolean
   searchIcon?: IconName
 }) {
   return (
@@ -478,7 +480,7 @@ export function ClearField({
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (compositionKey(e.nativeEvent)) e.stopPropagation()
-          else if (e.key === 'Escape' && value && !props.readOnly) {
+          else if (clearOnEscape && e.key === 'Escape' && value && !props.readOnly) {
             e.stopPropagation()
             e.preventDefault()
             change('')
