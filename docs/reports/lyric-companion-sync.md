@@ -112,6 +112,26 @@ node tests/e2e/lyric-companions.mjs
 
 每套完整矩阵保留原来的 24 组有时间轴的样本，新增 4 组。每组在 57 个动效中检查 2.5 秒和 4.5 秒两个位置，合计 1,596 个组合、3,192 次定位。另有 399 次基准采样，包含暂停、回跳、恢复和长句换行后的定位。每个动效还单独检查长句的换行、边界和三轨是否互相遮挡。
 
+### 本轮全量结果
+
+[逐文件、逐动效与计时记录](data/lyric-companions-20261231-r2.json)保留各桌面的渲染器、验证计数和实际模式。花火用时从请求切换算到播放器确认就绪，含进程通信和轮询开销。文字与云阶两列只统计替代显示，均不计入原动效。
+
+| 平台 | 渲染环境 | 文件组合通过 | 原动效 | 17 组实绘 | 纯文字 | 云阶 | 花火用时 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows x64 | RTX 5080 Laptop，D3D11 | 1596/1596 | 57/57 | 17/17 | 0 | 0 | 835 ms |
+| Windows x64 | SwiftShader | 1596/1596 | 57/57 | 17/17 | 0 | 0 | 1312 ms |
+| [macOS 26 ARM64](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209713) | Apple 虚拟 GPU，Metal | 1596/1596 | 57/57 | 17/17 | 0 | 0 | 1360 ms |
+| [Linux X11](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209871) | Xvfb，SwiftShader | 1596/1596 | 57/57 | 17/17 | 0 | 0 | 1321 ms |
+| [Linux Wayland](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209932) | Weston，SwiftShader | 1596/1596 | 57/57 | 17/17 | 0 | 0 | 1327 ms |
+
+[本轮最终完整播放器](https://github.com/AffectionParadise/LightMusic-Next/commit/be9bfc0e6ff88504d45833c7c90a7a14e86c150f)使用 Electron 45.7.0。Windows 本地运行，macOS 与 Linux 的[工作流](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435)逐个平台构建。Intel 四批分别启动应用，合并前按固定清单核对顺序、缺项、重复和替代模式，不能由此推断单个进程连续切换 57 组时的资源占用。Wayland 使用 Weston，播放器进程清空 `DISPLAY`，核对 Ozone 和 Wayland 套接字。
+
+Windows 的 3,192 次文件定位中，宿主音频时钟与目标位置最大差值为 0 毫秒。恢复播放时，从主词进度反推的舞台时间超出前后两次音频时钟读数区间的最大距离为 32 毫秒。该距离用于检查时钟同步，不含显示器输出延迟。
+
+首次测试提交还在 Windows 做了两套对照。SwiftShader 下 57 组原动效全部通过，禁用 WebGL 后 40 组保留原样、5 组使用文字、12 组切入云阶，两套都通过 1,596 个歌词组合。对照数据未计入上表。
+
+本轮 Windows 硬件与软件、Apple Silicon、X11 和 Wayland 五套环境都通过普通播放页、桌面歌词和完整动效矩阵，共 7,980 个文件组合、15,960 次文件定位。五套均未记录到字幕节点缺失。X11 各轮从请求到就绪的耗时有波动，最近两次为 [812 毫秒](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52978370613/job/164031148186)和 [1,321 毫秒](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209871)。首帧提交的专门对照见下文。
+
 ### Intel Mac 的 17 组原动效
 
 [首次后端探测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52964297249)中，Intel macOS 15 和 26 都能枚举 Apple 虚拟 Metal 设备，两台都无法创建 WebGL2 上下文。[独立启动的最小 Electron 窗口](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52966149537)也能复现。默认 Metal 路径无法初始化 EGL，显式 OpenGL 后端不在可用列表中，SwiftShader 报 Vulkan 初始化错误 `-3`。

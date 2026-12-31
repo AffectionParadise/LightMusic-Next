@@ -1,0 +1,466 @@
+{
+  "date": "2026-12-31",
+  "commit": "be9bfc0e6ff88504d45833c7c90a7a14e86c150f",
+  "branch": "test/lyric-stage-20261231-2023",
+  "intelCheckCommit": "61e580e7dc0a99dd75d1e071f9c47a44cf6b9548",
+  "source": "tests/e2e/folia-companions.mjs",
+  "hanabi": {
+    "unit": "ms",
+    "anchor": "style request",
+    "before": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52966149537/job/163990609488",
+      "usual": {
+        "marks": {
+          "start": 13340,
+          "context": 13341,
+          "app": 14118,
+          "init": 14118,
+          "initialized": 14199,
+          "runtime": 14199,
+          "install": 14200,
+          "resize": 14200,
+          "link": 14248,
+          "append": 14248,
+          "render": 14248,
+          "drawn": 14723
+        },
+        "canvases": [
+          [595, 385]
+        ],
+        "previous": [-154, -115, -108, -88, -75, -65, -49, -19, -11, 8],
+        "release": [36]
+      },
+      "direct": {
+        "marks": {
+          "start": 1024,
+          "context": 1379,
+          "app": 2311,
+          "init": 2312,
+          "initialized": 2746,
+          "runtime": 2746,
+          "install": 2747,
+          "resize": 2748,
+          "link": 2808,
+          "append": 2809,
+          "render": 2809,
+          "drawn": 3415
+        },
+        "canvases": [
+          [595, 385]
+        ],
+        "previous": [],
+        "release": []
+      }
+    },
+    "after": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52967039687/job/163993576178",
+      "usual": {
+        "marks": {
+          "start": 142,
+          "context": 143,
+          "app": 259,
+          "init": 259,
+          "initialized": 281,
+          "runtime": 282,
+          "install": 282,
+          "resize": 283,
+          "link": 311,
+          "append": 312,
+          "render": 312,
+          "drawn": 670
+        },
+        "canvases": [
+          [595, 385]
+        ],
+        "previous": [-1645, -1494, -1253, -1092, -928, -781, -610, -449, -242, -57],
+        "release": [38]
+      },
+      "direct": {
+        "marks": {
+          "start": 859,
+          "context": 1075,
+          "app": 1270,
+          "init": 1270,
+          "initialized": 1370,
+          "runtime": 1370,
+          "install": 1370,
+          "resize": 1370,
+          "link": 1419,
+          "append": 1419,
+          "render": 1419,
+          "drawn": 1812
+        },
+        "canvases": [
+          [595, 385]
+        ],
+        "previous": [],
+        "release": []
+      }
+    }
+  },
+  "intelFirstPass": {
+    "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52967870040/job/163996325353",
+    "visibleWebGL2Count": 17,
+    "formatCombinations": 1537,
+    "failedModes": ["machi", "nebbia", "mod:lizi-542-thunderhead:stage", "mod:lizi-552-rainpavilion:stage", "mod:lizi-604-noir:stage", "mod:lizi-621-overpass:stage", "mod:wenflash:wenflash"]
+  },
+  "priorAttempt": {
+    "commit": "ed74e5dad085baad86f2ff8f8ecccc0616825d79",
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52973691329",
+    "platforms": {
+      "windows": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "compositing": "enabled",
+        "missingCaptionProbes": []
+      },
+      "mac": {
+        "passedModes": 0,
+        "fileCombinationsPassed": 1539,
+        "visibleWebGL2Count": 17,
+        "compositing": "enabled",
+        "missingCaptionProbes": []
+      },
+      "intel": {
+        "passedModes": 27,
+        "fileCombinationsPassed": 1125,
+        "visibleWebGL2Count": 14,
+        "compositing": "enabled",
+        "missingCaptionProbes": []
+      },
+      "x11": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "compositing": "enabled",
+        "missingCaptionProbes": []
+      },
+      "wayland": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "compositing": "enabled",
+        "missingCaptionProbes": [
+          ["tune", "定位 2.5"]
+        ]
+      }
+    }
+  },
+  "thirdAttempt": {
+    "commit": "76a48b6bd6a99651b0c751a92fe030c46f0faddf",
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52976135381",
+    "platforms": {
+      "windows": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "mac": {
+        "passedModes": 56,
+        "fileCombinationsPassed": 1568,
+        "visibleWebGL2Count": 17,
+        "failedModes": ["mod:sweet-lyrics:sweet-lyrics"]
+      },
+      "intel": {
+        "passedModes": 50,
+        "fileCombinationsPassed": 1495,
+        "visibleWebGL2Count": 16,
+        "failedModes": ["hanabi", "machi", "mod:wave-light:wave-light", "mod:zichao:zichao", "mod:wenflash:wenflash", "mod:sweet-lyrics:sweet-lyrics", "mod:huajian:stage"]
+      },
+      "x11": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "wayland": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      }
+    }
+  },
+  "fourthAttempt": {
+    "commit": "b2b3fa91ffb2692a55365c7c42d90f8edfc5478d",
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52978370613",
+    "platforms": {
+      "windows": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "swift": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "mac": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "intel": {
+        "passedModes": 42,
+        "fileCombinationsPassed": 1327,
+        "visibleWebGL2Count": 14,
+        "failedModes": ["machi", "metaphor", "mod:lizi-542-thunderhead:stage", "mod:lizi-552-rainpavilion:stage", "mod:lizi-559-highway:stage", "mod:lizi-561-popart:stage", "mod:lizi-563-arcade:stage", "mod:lizi-614-portal:stage", "mod:lizi-617-underwater:stage", "mod:lizi-628-paperflash:stage", "mod:lizi-629-motionpath:stage", "mod:lizi-631-startrack:stage", "mod:lizi-imessage-504:delivered", "mod:wenflash:wenflash", "mod:huajian:stage"]
+      },
+      "x11": {
+        "passedModes": 57,
+        "fileCombinationsPassed": 1596,
+        "visibleWebGL2Count": 17,
+        "failedModes": []
+      },
+      "wayland": {
+        "passedModes": 56,
+        "fileCombinationsPassed": 1595,
+        "visibleWebGL2Count": 17,
+        "failedModes": ["mod:lizi-628-paperflash:stage"]
+      }
+    }
+  },
+  "platforms": {
+    "windows": {
+      "job": "local",
+      "os": "10.0.26300",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1191,
+        772,
+        1.25
+      ],
+      "electron": "45.7.0",
+      "hardware": true,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Laptop GPU (0x00002C19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "seekSamples": 3192,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 835,
+      "hanabiReadyMs": 817,
+      "maxProbeMs": 948,
+      "missingCaptionProbes": [],
+      "maxOutsideClockBracketMs": 32,
+      "maxPositionErrorMs": 0
+    },
+    "swift": {
+      "job": "local",
+      "os": "10.0.26300",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1191,
+        772,
+        1.25
+      ],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "seekSamples": 3192,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 1312,
+      "hanabiReadyMs": 1206,
+      "maxProbeMs": 1623,
+      "missingCaptionProbes": [],
+      "maxOutsideClockBracketMs": 18,
+      "maxPositionErrorMs": 0
+    },
+    "mac": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209713",
+      "os": "26.7.3",
+      "arch": "arm64",
+      "viewportWidthHeightDpr": [1000, 650, 1],
+      "electron": "45.7.0",
+      "hardware": true,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "translated": false,
+      "virtualNameDetected": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "seekSamples": 3192,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 1360,
+      "hanabiReadyMs": 1321,
+      "maxProbeMs": 596,
+      "missingCaptionProbes": []
+    },
+    "x11": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209871",
+      "os": "6.8.0-1077-azure",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [1190, 770, 1],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "ozone": "x11",
+      "display": true,
+      "wayland": false,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "seekSamples": 3192,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 1321,
+      "hanabiReadyMs": 1295,
+      "maxProbeMs": 2400,
+      "missingCaptionProbes": []
+    },
+    "wayland": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435/job/164039209932",
+      "os": "6.8.0-1077-azure",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [1190, 770, 1],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "ozone": "wayland",
+      "display": false,
+      "wayland": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "seekSamples": 3192,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 1327,
+      "hanabiReadyMs": 1307,
+      "maxProbeMs": 1674,
+      "missingCaptionProbes": []
+    }
+  },
+  "originalWebGL2Set": ["tune", "lumiere", "hanabi", "machi", "metaphor", "diorama", "mod:visualizer52hz:rings", "mod:lizi-552-rainpavilion:stage", "mod:lizi-559-highway:stage", "mod:lizi-561-popart:stage", "mod:lizi-563-arcade:stage", "mod:lizi-582-tunnel:stage", "mod:lizi-604-noir:stage", "mod:lizi-614-portal:stage", "mod:lizi-617-underwater:stage", "mod:lizi-621-overpass:stage", "mod:zichao:zichao"],
+  "columns": ["windows", "swift", "mac", "x11", "wayland"],
+  "perInputPassedModes": {
+    "alignedWords": [57, 57, 57, 57, 57],
+    "ASS": [57, 57, 57, 57, 57],
+    "FIA": [57, 57, 57, 57, 57],
+    "WebVTT": [57, 57, 57, 57, 57],
+    "ElevenLabs": [57, 57, 57, 57, 57],
+    "forced": [57, 57, 57, 57, 57],
+    "aeneas": [57, 57, 57, 57, 57],
+    "SVL-point": [57, 57, 57, 57, 57],
+    "SVL-text": [57, 57, 57, 57, 57],
+    "SVL-region": [57, 57, 57, 57, 57],
+    "SXF": [57, 57, 57, 57, 57],
+    "ColorLyrics": [57, 57, 57, 57, 57],
+    "AMLL": [57, 57, 57, 57, 57],
+    "TTML-nested": [57, 57, 57, 57, 57],
+    "LRC-kana": [57, 57, 57, 57, 57],
+    "SSA": [57, 57, 57, 57, 57],
+    "TTML-group": [57, 57, 57, 57, 57],
+    "YAML": [57, 57, 57, 57, 57],
+    "ALRC": [57, 57, 57, 57, 57],
+    "LAB": [57, 57, 57, 57, 57],
+    "LDDC": [57, 57, 57, 57, 57],
+    "LRC-punctuation": [57, 57, 57, 57, 57],
+    "LDDC-ASS": [57, 57, 57, 57, 57],
+    "LRC-overlap": [57, 57, 57, 57, 57],
+    "ColorLyrics-UTF16": [57, 57, 57, 57, 57],
+    "ColorLyrics-invalid": [57, 57, 57, 57, 57],
+    "FIA-alternates": [57, 57, 57, 57, 57],
+    "TTML-complete": [57, 57, 57, 57, 57]
+  },
+  "perMode": {
+    "tune": ["pass", "pass", "pass", "pass", "pass"],
+    "sonnet": ["pass", "pass", "pass", "pass", "pass"],
+    "tempera": ["pass", "pass", "pass", "pass", "pass"],
+    "lumiere": ["pass", "pass", "pass", "pass", "pass"],
+    "hanabi": ["pass", "pass", "pass", "pass", "pass"],
+    "machi": ["pass", "pass", "pass", "pass", "pass"],
+    "nebbia": ["pass", "pass", "pass", "pass", "pass"],
+    "metaphor": ["pass", "pass", "pass", "pass", "pass"],
+    "classic": ["pass", "pass", "pass", "pass", "pass"],
+    "cadenza": ["pass", "pass", "pass", "pass", "pass"],
+    "partita": ["pass", "pass", "pass", "pass", "pass"],
+    "fume": ["pass", "pass", "pass", "pass", "pass"],
+    "tilt": ["pass", "pass", "pass", "pass", "pass"],
+    "claddagh": ["pass", "pass", "pass", "pass", "pass"],
+    "monet": ["pass", "pass", "pass", "pass", "pass"],
+    "pendolo": ["pass", "pass", "pass", "pass", "pass"],
+    "cappella": ["pass", "pass", "pass", "pass", "pass"],
+    "diorama": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:visualizer52hz:rings": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:iron-time:iron-time": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-001-particles:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-002-starfield:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-010-embers:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-031-cube:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-067-etch:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-083-frost:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-099-bioluma:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-510-blockwall:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-542-thunderhead:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-552-rainpavilion:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-559-highway:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-561-popart:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-563-arcade:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-582-tunnel:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-604-noir:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-614-portal:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-617-underwater:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-621-overpass:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-628-paperflash:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-629-motionpath:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-631-startrack:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:go-code-lyrics:editor": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:miside-drop:miside-drop": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:wave-light:wave-light": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:zichao:zichao": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:cinerama:cinerama-screen": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:lizi-imessage-504:delivered": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:room:room": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:visualizer-prompt:prompt": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:visualizer-kinetic:kinetic": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:wenflash:wenflash": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:stardrift:stardrift": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:letterpress:letterpress": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:sweet-lyrics:sweet-lyrics": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:huajian:stage": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:vinyl-disc:disc": ["pass", "pass", "pass", "pass", "pass"],
+    "mod:visualizer-jump:jump-course": ["pass", "pass", "pass", "pass", "pass"]
+  }
+}
