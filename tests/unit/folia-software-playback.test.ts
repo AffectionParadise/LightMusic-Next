@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 import { createLiziSession } from '../../src/folia/liziSession'
 
@@ -23,6 +26,35 @@ it.each(['lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi
     expect(read().lines[0].fullText).toBe('天')
   }
 )
+
+it.each([
+  'lizi-001-particles', 'lizi-002-starfield', 'lizi-010-embers', 'lizi-031-cube',
+  'lizi-067-etch', 'lizi-083-frost', 'lizi-099-bioluma'
+])('在 %s 中替换歌词，初始化清零后立即恢复暂停位置', async id => {
+  const plugin = '../../third-party/folia/build-renderer.mjs'
+  const { default: make } = await import(plugin)
+  const path = resolve('third-party/folia/mods/lizi', id, 'client.mjs')
+  const code = make().transform(readFileSync(path, 'utf8'), path) as string
+  const begin = code.indexOf('const next = ctx.readLiziSong')
+  const end = code.lastIndexOf('try {', code.indexOf('const lyricIndex', begin))
+  expect(begin).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(begin)
+  const first = { lines: [{ startTime: 1, endTime: 5, fullText: '天' }], staticMode: false, isPaused: () => true }
+  const session = createLiziSession(id, first)!
+  const ctx = session.context
+  const send = vi.fn()
+  const update = runInNewContext(`
+    let content = ctx.readLiziSong(), lastLive, lastBeatAt, beatIndex, bassAverage, keywordLine;
+    () => { ${code.slice(begin, end)} }
+  `, { ctx, send, seconds: 4.5, keywordReady: true, initPayload: ctx.readLiziSong })
+  session.commit({ ...first, lines: [{ ...first.lines[0], fullText: '云' }] })
+  update()
+  update()
+  expect(send.mock.calls).toMatchObject([
+    ['init', { lines: [{ fullText: '云' }], playing: false }],
+    ['tick', { time: 4.5, playing: false }]
+  ])
+})
 
 it('高密度屏的软件场景限制像素量，切出后恢复设备倍率且不残留监听器', async () => {
   const source = '../../src/folia/sampling.js'

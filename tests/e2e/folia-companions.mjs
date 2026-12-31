@@ -180,7 +180,8 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
           Math.min(other.right, b.right) - Math.max(other.left, b.left) > 1.5
       )
     )
-      return fail(role + ' 与其他副轨重叠')
+      return fail(role + (harmony ? ' 和声' : ' 主唱') + ' 与其他副轨重叠 ' +
+        [...positions, b].map(r => [Math.round(r.top), Math.round(r.bottom)].join('-')).join('/'))
     positions.push(b)
     const percentages = []
     for (const part of parts) {

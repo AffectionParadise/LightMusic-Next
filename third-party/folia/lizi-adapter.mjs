@@ -45,8 +45,10 @@ export function adaptLiziPlayback(code, replace) {
             keywordLine = undefined;
             if (replacing) {
                 const playing = !ctx.isPaused();
-                send('tick', { time: seconds, playing });
+                // 有的场景按当前进度初始化字形，有的则会在初始化中把时钟清零。
+                if (!ctx.liziResetsClock) send('tick', { time: seconds, playing });
                 send('init', { ...initPayload(), playing });
+                if (ctx.liziResetsClock) send('tick', { time: seconds, playing });
             }
         }`);
     code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
