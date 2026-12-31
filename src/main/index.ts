@@ -450,7 +450,7 @@ registerAppLifecycle(app, {
         lib, podcasts, profile, isExiting,
         prepareDesktop: () => sessionEvents.prepareDesktop(s, tools.sleep.clock, icon, () => {
           if (windows.size) bring()
-        }),
+        }, () => broadcast('state', s)),
         repairTracks: () => repairStartupTracks(startupSongs)
       })
       if (exiting) return

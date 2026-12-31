@@ -4,6 +4,7 @@ import type { State } from '../../shared/model'
 import { listener, onListenerChange } from '../../services/integrations/sourceAccount'
 import { systemLanguage } from '../preferences/applySettings'
 import type { Library } from '../library/library'
+import { observeGraphics } from './graphicsMode'
 
 // 各类监听按启动先后挂载。即使在恢复途中退出，也只释放已建立的订阅。
 export function createSessionEvents() {
@@ -32,19 +33,17 @@ export function createSessionEvents() {
       app.on('browser-window-focus', focus)
       release.push(() => app.off('browser-window-focus', focus))
     },
-    prepareDesktop(s: State, clock: { suspend(): void; resume(): void }, icon: NativeImage, activate: () => void) {
+    prepareDesktop(
+      s: State, clock: { suspend(): void; resume(): void }, icon: NativeImage,
+      activate: () => void, notify: () => void
+    ) {
       const suspend = () => clock.suspend()
       const resume = () => clock.resume()
       powerMonitor.on('suspend', suspend)
       powerMonitor.on('resume', resume)
       release.push(() => powerMonitor.off('suspend', suspend), () => powerMonitor.off('resume', resume))
       s.nativeOutput = process.platform === 'win32'
-      s.softwareGraphics =
-        app.commandLine.hasSwitch('disable-gpu') ||
-        // ANGLE 的软件后端也可能报告合成已启用，不能按独显的画布开销调度。
-        ['use-angle', 'use-gl'].some(key => app.commandLine.getSwitchValue(key).startsWith('swiftshader')) ||
-        !app.isHardwareAccelerationEnabled() ||
-        /disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
+      release.push(observeGraphics(app, s, notify))
       if (!s.nativeOutput) s.prefs.output = 'browser'
       if (process.platform === 'darwin') {
         app.dock?.setIcon(icon)
