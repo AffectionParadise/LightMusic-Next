@@ -1,35 +1,48 @@
 .pv-editor[open] {
+  --gutter: clamp(14px, 1.7vw, 24px);
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   width: calc(100vw - 24px);
-  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
   max-width: none;
   max-height: none;
   padding: 0;
   margin: auto;
   overflow: hidden;
   color: var(--fg);
-  background: color-mix(in srgb, var(--base) 96%, var(--fg));
+  background: var(--dialog-background, var(--panel));
   border: 1px solid var(--line);
-  border-radius: var(--card-radius, 18px);
+  border-radius: var(--dialog-radius);
+  box-shadow: 0 22px 76px #0003, 0 4px 16px #0001;
+  -webkit-app-region: no-drag;
 }
-.pv-editor::backdrop { background: rgb(0 0 0 / 45%); }
+.pv-editor::backdrop { background: var(--dialog-scrim); }
 .pv-editor iframe { flex: 1; min-height: 0; width: 100%; border: 0; }
-.pv-top {
+.pv-top.fx-toolbar { padding-block: 10px; background: var(--card-surface); }
+.pv-top .pill { margin: 0; }
+.pv-result {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  color: color-mix(in srgb, var(--fg) 76%, transparent);
+  margin-right: 4px;
+  font-size: 12.5px;
 }
-.pv-top h2 { margin: 0; font-size: 17px; }
-.pv-top button { flex: none; }
-.pv-result { flex: 1; min-width: 0; text-align: right; font-size: 13px; overflow-wrap: anywhere; }
-@media (max-width: 800px) {
-  .pv-editor[open] { width: 100vw; height: 100vh; border-radius: 0; }
-  .pv-top { gap: 8px; padding: 6px 10px; }
-  .pv-top h2 { display: none; }
-  .pv-result { font-size: 12px; }
+.pv-result svg { flex: none; color: var(--accent); }
+.pv-result span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 800px), (max-height: 590px) {
+  .pv-editor[open] { width: 100vw; height: 100dvh; border-radius: 0; border: none; }
+  .pv-top.fx-toolbar { gap: 8px; padding-block: 6px; }
+  .pv-top.fx-toolbar h2 { font-size: 16px; padding-left: 12px; }
+  .pv-top .fx-family { display: none; }
+}
+@media (max-width: 520px) {
+  .pv-top .fx-back span, .pv-top .pill svg { display: none; }
+  .pv-top.fx-toolbar .pill { padding-inline: 9px; font-size: 12px; }
+  .pv-top .pv-result { margin-right: 0; }
 }

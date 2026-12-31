@@ -1,0 +1,124 @@
+import { useLayoutEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Search } from 'lucide-react'
+import { FieldClear } from '../../renderer/src/ui/FieldClear'
+
+const byId = id => document.getElementById(id)
+
+function SearchTools({ field, t }) {
+  const [active, show] = useState(!!field.value)
+  useLayoutEffect(() => {
+    const update = () => show(!!field.value)
+    field.addEventListener('input', update)
+    return () => field.removeEventListener('input', update)
+  }, [field])
+  return <>
+    <Search size={15} aria-hidden />
+    <FieldClear visible={active} label={t('清除筛选', 'Clear filter')} onClear={() => {
+      field.value = ''
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    }} />
+  </>
+}
+
+function setupFilter(engine, t) {
+  const field = byId('techFilter')
+  const row = field.closest('.row')
+  const pane = field.closest('.tabpane')
+  const wrapper = document.createElement('div')
+  wrapper.className = 'clear-field filter'
+  field.before(wrapper)
+  wrapper.append(field)
+  const heading = document.createElement('h3')
+  heading.textContent = t('随机范围', 'Include in randomization')
+  const sets = pane.querySelector('.pick-sets')
+  sets.before(row, heading)
+  const count = byId('techTotal')
+  count.dataset.tip = t('已启用 / 筛选结果。各组批量操作只作用于筛选到的手法。', 'Enabled / matching. Group actions only affect matches.')
+  const empty = document.createElement('p')
+  empty.className = 'pv-no-results'
+  empty.setAttribute('role', 'status')
+  empty.textContent = t('没有匹配的手法，试试其他关键词。', 'No matches. Try a different name.')
+  empty.hidden = true
+  byId('techLists').before(empty)
+  engine.techCount = (enabled, total) => {
+    count.textContent = enabled + '/' + total
+    empty.hidden = total !== 0
+    pane.querySelector('.note').hidden = !total
+  }
+  // 筛选中直接呈现匹配结果。保留选择和原版的手法分组、启用状态及画布复用。
+  field.addEventListener('input', () => {
+    const filtering = !!field.value.trim()
+    heading.hidden = sets.hidden = filtering
+  })
+  field.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || !field.value) return
+    event.preventDefault()
+    field.value = ''
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return createPortal(<SearchTools field={field} t={t} />, wrapper)
+}
+
+function styleCards() {
+  const pane = document.querySelector('[data-pane=style]')
+  for (const title of pane.querySelectorAll(':scope > h3')) {
+    const group = document.createElement('div')
+    group.className = 'pv-group'
+    title.after(group)
+    while (group.nextElementSibling && !group.nextElementSibling.matches('h3')) group.append(group.nextElementSibling)
+  }
+}
+
+function audioCaption(engine, t) {
+  const name = byId('audioName')
+  name.setAttribute('role', 'status')
+  engine.audioInfo = (file, duration, bpm, restored) => {
+    const fileName = document.createElement('strong')
+    fileName.textContent = file
+    fileName.dataset.tip = file
+    const info = document.createElement('span')
+    info.textContent = [restored && t('当前曲目', 'Current track'), duration, bpm && '≈ ' + bpm + ' BPM'].filter(Boolean).join(' · ')
+    name.replaceChildren(fileName, info)
+  }
+}
+
+function output(engine, t) {
+  for (const row of document.querySelectorAll('.rng-row')) {
+    row.querySelector('.rngFrom').before(t('从', 'From'))
+    row.querySelector('.rngTo').before(t('至', 'To'))
+  }
+  engine.rangeInfo = (range, duration) => {
+    const times = range ? engine.fmtTime(range.t0) + ' – ' + engine.fmtTime(range.t1) : t('全曲', 'Full song')
+    const seconds = (range ? range.t1 - range.t0 : duration).toFixed(1)
+    for (const label of document.querySelectorAll('.rngInfo')) label.textContent = times + ' · ' + seconds + t(' 秒', ' s')
+  }
+  engine.codecInfo = (codec, width, height, fps) => {
+    byId('codecNote').textContent = codec ? [codec.label, width + ' × ' + height, fps + ' fps'].join(' · ')
+      : t('当前设备无法编码此规格。请调整画质或导出 PNG 序列。', 'Video encoding unavailable. Adjust the settings or export PNG frames.')
+  }
+  engine.encoding = active => {
+    for (const box of document.querySelectorAll('.exp-box')) {
+      box.querySelector('.exp-cancel').hidden = !active
+      box.querySelector('.progress').hidden = !active
+    }
+    for (const id of ['btnReset', 'btnSave', 'btnAE', 'pvWav']) byId(id).disabled = active
+  }
+  for (const note of document.querySelectorAll('.key-note')) {
+    note.textContent = t('仅输出白色文字与特效。绿幕可用色度键抠像，黑底可用滤色或亮度键叠加。预览同步显示。',
+      'Renders white text and effects. Use a chroma key on green, or Screen or a luma key on black. The preview follows this setting.')
+  }
+  for (const note of document.querySelectorAll('.center-free small')) {
+    note.textContent = t('文字和特效分布在两侧，竖屏时可改为上下排列。虚线仅在预览中显示。',
+      'Place text and effects at the sides or, in portrait, above and below. Guides appear in the preview only.')
+  }
+  const frameRate = byId('outFps').parentElement.firstChild
+  if (frameRate?.nodeType === Node.TEXT_NODE) frameRate.textContent = t('帧率', 'Frame rate')
+}
+
+export function preparePanels(engine, t) {
+  styleCards()
+  audioCaption(engine, t)
+  output(engine, t)
+  return setupFilter(engine, t)
+}

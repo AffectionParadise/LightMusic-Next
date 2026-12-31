@@ -2,6 +2,24 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+// 只为编辑器时间轴换色，不改镜头的排版、预览和视频帧里的颜色。
+function timelineStyle(html) {
+  const start = html.indexOf('function drawTimeline() {')
+  const end = html.indexOf('function tlTime(ev)', start)
+  if (start < 0 || end < 0) throw Error('JIZURA timeline changed')
+  let draw = html.slice(start, end)
+  for (const [source, name] of Object.entries({
+    '#131316': 'surface', '#2b2b33': 'wave', '#3a3a44': 'beat', '#5d5a63': 'marker',
+    '#6fb7c8': 'manual', '#f5a50c': 'accent', '#8e8a94': 'index',
+    'rgba(236,231,225,0.85)': 'text', 'rgba(245,165,12,0.10)': 'selection',
+    'rgba(245,165,12,0.16)': 'loop', 'rgba(255,255,255,0.18)': 'wave'
+  })) {
+    if (!draw.includes("'" + source + "'")) throw Error('JIZURA timeline color changed: ' + name)
+    draw = draw.replaceAll("'" + source + "'", 'J.timeline.' + name)
+  }
+  return html.slice(0, start) + draw + html.slice(end)
+}
+
 // 从随包模组读取原版编辑台。保留完整排版、时间轴与编码器，只替换宿主接口和离线资源入口。
 export function editorPage(source) {
   let html = JSON.parse(source.slice(source.indexOf('"<')).trim().replace(/;$/, ''))
@@ -11,7 +29,9 @@ export function editorPage(source) {
     html = changed
   }
   html = html.replace(/<link [^>]*>|@font-face\s*\{[^}]*https:[^}]*\}/gi, '')
-    .replaceAll('1181px', '1051px').replaceAll('1180px', '1050px')
+    // 分数缩放会得到 1050.4 这样的视口。窄屏条件必须与固定三栏严格互补。
+    .replaceAll('1181px', '1051px').replaceAll('max-width: 1180px', 'width < 1051px')
+    .replaceAll('max-height: 619px', 'height < 620px')
     .replace(/\sautofocus(?=[ >])/g, '')
     .replace(/let wake = null; try \{ if \(navigator.wakeLock\).*?\n/, 'const wake = null;\n')
     .replace("const maxH = fixedLayout() ?", "const maxH = S.mode === 'mobile' ? window.innerHeight * 0.34 : fixedLayout() ?")
@@ -36,7 +56,58 @@ export function editorPage(source) {
     'loadAudioFile, restartPreview, exportRange, exportRangeLines, runExport, baseName, rangeSuffix };')
   adapt('const np = mergeProject(JSON.parse(await f.text()));', 'const np = mergeProject(await J.readProject(f));')
   adapt("!window.confirm('要用 LRC", "!await J.ask('要用 LRC")
-  adapt(/if \(!dlg \|\| typeof dlg.showModal !== 'function'\) \{ if \(window.confirm.*?\n/, 'if (!dlg) return;\n')
+  // 复用主窗口的确认组件。重置只在用户确认后执行，避免内层对话框截断键盘和返回焦点。
+  adapt(/<dialog id="resetDlg"[\s\S]*?<dialog id="termsDlg"[\s\S]*?<\/dialog>/, '')
+  adapt(/  const dlg = \$\('termsDlg'\);[\s\S]*?dlg\.addEventListener\('click'.*?\n/,
+    "  document.querySelectorAll('.terms-open').forEach(b => b.addEventListener('click', () => J.confirmAction('about')));\n")
+  adapt(/  \$\('btnReset'\)\.addEventListener\('click',[\s\S]*?\$\('resetDlg'\)\.addEventListener\('close'.*?\n/,
+    "  $('btnReset').addEventListener('click', async () => { if (await J.confirmAction('reset')) resetAll(); });\n")
+  adapt("if (typing || $('termsDlg').open || $('resetDlg').open) return;", "if (typing || J.controlKey(e)) return;")
+  adapt("if (S.tap && e.code === 'Escape') { pause(); stopTap(); return; }",
+    "if (S.tap && e.code === 'Escape') { e.preventDefault(); pause(); stopTap(); $('btnTap').focus(); return; }")
+  adapt("const tag = (e.target && e.target.tagName) || '';",
+    "if (e.defaultPrevented || e.isComposing || J.prompting()) return;\n    const tag = (e.target && e.target.tagName) || '';")
+  adapt("$('btnPlay').textContent = '❚❚'; $('btnPlay').setAttribute('aria-label', '暂停');", "J.playState(true);")
+  adapt("$('btnPlay').textContent = '▶'; $('btnPlay').setAttribute('aria-label', '播放');", "J.playState(false);")
+  adapt("mb.textContent = AP.muted || AP.vol === 0 ? '静音' : '音量';", "J.volumeState(AP.muted, AP.vol);")
+  adapt(/if \(!S.scrubbing\) \$\('scrub'\).value = [^;]+;/,
+    "if (!S.scrubbing) J.rangeValue($('scrub'), Math.round(S.t / Math.max(0.001, S.plan.duration) * 10000));")
+  adapt("const inp = row.querySelector('input'), out = row.querySelector('output');",
+    "const inp = row.querySelector('input'), out = row.querySelector('output'); J.rangeValue(inp, v);")
+  adapt('el.hidden = false;\n  el.querySelector(\'.tour-step\')', "el.hidden = false; $('app').inert = true;\n  el.querySelector('.tour-step')")
+  adapt("$('tour').hidden = true; TR.i = -1;", "$('tour').hidden = true; TR.i = -1; $('app').inert = false; $('btnTour').focus();")
+  adapt('if (TR.i < 0) return;', "if (TR.i < 0 || e.isComposing) return;")
+  adapt("el.innerHTML = opts(el, '全曲');", "el.innerHTML = opts(el, isEn() ? 'Full song' : '全曲');")
+  adapt('>${label}</label><input id="fx_', '>${J.uiLabel(label)}</label><input id="fx_')
+  adapt('<span class="tg-name">${label}</span>', '<span class="tg-name">${J.uiLabel(label)}</span>')
+  adapt('><b>${label}</b>${escapeHtml(groupName', '><b>${J.uiLabel(label)}</b>${escapeHtml(groupName')
+  adapt('只重新抽选这个镜头的编排">随机编排', '只重新抽选这个镜头的编排">${isEn() ? "Shuffle shot" : "重排镜头"}')
+  adapt('只把这个镜头的手法随机化">一键随机', '只把这个镜头的手法随机化">${isEn() ? "Random shot" : "随机手法"}')
+  adapt(/const cutOpts = .*?\n/,
+    'const cutOpts = `<option value="">${isEn() ? "Auto cuts" : "镜头：自动"}</option>` + [1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">${isEn() ? "Cuts " : "镜头："}${n}</option>`).join("");\n')
+  html = html.replaceAll(`'<option value="">自动</option>'`, '`<option value="">${isEn() ? "Auto" : "自动"}</option>`')
+  // 手法批量操作只影响筛选命中项。总数和每组计数也必须使用与按钮相同的候选集合。
+  adapt('const onN = items.filter(k => en[k] !== false).length;', 'const onN = shown.filter(k => en[k] !== false).length;')
+  adapt('total += items.length; onAll += onN;', 'total += shown.length; onAll += onN;')
+  adapt('${onN}/${items.length}', '${onN}/${shown.length}')
+  adapt('data-a="on">全部开启', 'data-a="on">${isEn() ? "All" : "全部开启"}')
+  adapt('data-a="off">全部关闭', 'data-a="off">${isEn() ? "None" : "全部关闭"}')
+  adapt('data-a="flip">反选', 'data-a="flip">${isEn() ? "Invert" : "反选"}')
+  adapt("$('techTotal').textContent = `${onAll}/${total}`;", "J.techCount(onAll, total);")
+  adapt(/document\.querySelectorAll\('\.rngInfo'\).*?\n/, "J.rangeInfo(r, S.plan.duration);\n")
+  adapt(/\$\('audioName'\).textContent = `\$\{f\.name\}.*?\n/,
+    "J.audioInfo(f.name, J.fmtTime(S.audio.duration), S.audio.bpm, restored);\n")
+  // 编码能力检查可能晚于下一次画幅或帧率变更，只允许最新结果更新导出按钮。
+  adapt("async function codecNote() {", "let codecRequest = 0;\nasync function codecNote() {\n  const id = ++codecRequest;")
+  adapt(/\$\('codecNote'\).textContent = vc \?.*?\n/,
+    "if (id !== codecRequest || S.exporting) return;\n  J.codecInfo(vc, w, h, S.project.fps);\n")
+  adapt("setText('准备中…');", "J.encoding(true); setText(isEn() ? 'Preparing…' : '准备中…');")
+  adapt("setText(m); };\n  const t0", "setText(isEn() ? 'Exporting ' + Math.round(p * 100) + '%' : m); J.progress(p); };\n  const t0")
+  adapt('txt.textContent = `完成 ${r.blob', 'txt.textContent = `${isEn() ? "Done" : "完成"} ${r.blob')
+  adapt('txt.textContent = `完成 ${(blob.size', 'txt.textContent = `${isEn() ? "Done" : "完成"} ${(blob.size')
+  adapt('.toFixed(0)}秒`;', '.toFixed(0)}${isEn() ? " s" : "秒"}`;')
+  adapt('txt.textContent += `，已保存到“${fileName}”`;', 'txt.textContent += isEn() ? " · Saved " + fileName : `，已保存到“${fileName}”`;')
+  adapt('S.exporting = null; S.need = true;', 'S.exporting = null; S.need = true; J.encoding(false); J.done(txt.textContent);')
   adapt('S.project.timing.snap = true;', 'if (!restored) S.project.timing.snap = true;')
   adapt('async function loadAudioFile(f, restored) {',
     'function loadAudioFile(f, restored) { return J.audioJob = analyzeFile(f, restored); }\nasync function analyzeFile(f, restored) {')
@@ -64,11 +135,9 @@ export function editorPage(source) {
   adapt('r.audioWanted && r.audio !== \'aac\'', 'r.audioWanted && !r.audio')
   adapt('} else if (S.project.includeAudio !== false && !S.audio && S.project.audioName)',
     "} else if (r.audio === 'opus') txt.textContent += ' · 部分播放器不支持 Opus，可单独导出 WAV'; else if (S.project.includeAudio !== false && !S.audio && S.project.audioName)")
-  adapt('setText(m); };\n  const t0', 'setText(m); J.progress(p); };\n  const t0')
-  adapt('S.exporting = null; S.need = true;', 'S.exporting = null; S.need = true; J.done(txt.textContent);')
   adapt('await J.saveFile(baseName() + rangeSuffix() + (kind ===', "if (await J.saveFile(baseName() + rangeSuffix() + (kind ===")
   adapt("+ '_png.zip', blob);", "+ '_png.zip', blob) !== 'saved') txt.textContent = '未保存图像序列';")
-  return html
+  return timelineStyle(html)
 }
 
 export async function buildPv(root, outDir) {
@@ -86,7 +155,17 @@ export async function buildPv(root, outDir) {
 async function bundle(root) {
   const { outputFiles } = await build({
     entryPoints: [join(root, 'src/folia/pv/runtime.jsx')], outdir: 'pv', write: false,
-    bundle: true, minify: true, jsx: 'automatic', target: 'chrome136', define: { 'process.env.NODE_ENV': '"production"' }
+    bundle: true, minify: true, jsx: 'automatic', target: 'chrome136',
+    // 共享图标通过带引号的 CSS url() 加载。原样内联 SVG 的属性引号会截断遮罩地址。
+    plugins: [{
+      name: 'pv-inline-icons',
+      setup(builder) {
+        builder.onLoad({ filter: /\.svg$/ }, ({ path }) => ({
+          contents: 'data:image/svg+xml;base64,' + readFileSync(path).toString('base64'), loader: 'text'
+        }))
+      }
+    }],
+    define: { 'process.env.NODE_ENV': '"production"' }
   })
   return outputFiles
 }

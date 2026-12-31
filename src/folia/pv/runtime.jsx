@@ -2,31 +2,12 @@ import { createRoot } from 'react-dom/client'
 import { Hints } from '../../renderer/src/ui/Tooltip'
 import { hintTitles } from '../../renderer/src/ui/hintTitles'
 import { trackFile, readProject, requests, saveFile, saveTarget } from './files'
-import { localize } from './labels'
+import { localize, uiLabel } from './labels'
+import { prepareWorkspace } from './workspace'
 import './workspace.css'
 
 const byId = id => document.getElementById(id)
 const engine = window.J
-
-function ask(text) {
-  const dialog = document.createElement('dialog')
-  const label = document.createElement('p')
-  label.textContent = text
-  dialog.className = 'pv-question'
-  dialog.append(label)
-  for (const [value, title] of [['no', '取消'], ['yes', '继续']]) {
-    const button = document.createElement('button')
-    button.onclick = () => dialog.close(value)
-    button.textContent = document.documentElement.lang === 'en' ? value === 'yes' ? 'Continue' : 'Cancel' : title
-    if (value === 'yes') button.className = 'primary'
-    dialog.append(button)
-  }
-  document.body.append(dialog)
-  dialog.showModal()
-  return new Promise(resolve => {
-    dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'yes') }
-  })
-}
 
 function addControls(locked) {
   const label = document.createElement('label')
@@ -59,14 +40,10 @@ function start(config, port, storage) {
     if (value && CSS.supports('color', value)) html.style.setProperty('--pv-' + key, value)
   }
   html.classList.toggle('pv-day', day)
+  if (['small', 'large'].includes(config.corners)) html.classList.add('corners-' + config.corners)
   html.classList.toggle('pv-still', config.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches)
   const request = requests(port)
   const store = requests(storage)
-  // 沙箱禁止提交表单。保留上游对话框的关闭事件与返回值，不授予表单、下载或跳转权限。
-  for (const button of document.querySelectorAll('dialog.terms form[method=dialog] button')) {
-    button.type = 'button'
-    button.addEventListener('click', () => button.closest('dialog').close(button.value))
-  }
   for (const label of document.querySelectorAll('label.file')) {
     label.tabIndex = 0
     label.setAttribute('role', 'button')
@@ -109,21 +86,37 @@ function start(config, port, storage) {
   let quick = false
   let extracting = false
   let sourceRevision = 0
-  const status = (message, busy = false) => port.postMessage({ status: message, busy })
+  const status = (message, busy = false, cancellable = false) => port.postMessage({ status: message, busy, cancellable })
   const problem = message => { api.toast(message); status(message) }
   const busy = () => saving || !!state.exporting
   const { wave, check, mirror } = addControls(prefs?.lock !== false)
   if (en) localize()
+  engine.uiLabel = uiLabel
+  const workspace = prepareWorkspace(engine, t)
   // 旧版单曲编排只有视觉参数。第一次进入时采用未截断的歌词和时间戳。
   engine.opening = {
     title: song.title, artist: song.artist, lyrics: song.lyrics, seed: 20260922, timingOrder: 2,
     aspect: '16:9', res: 1080, fps: 24, playRes: 1440, playFps: 60, ...project
   }
-  engine.ask = message => ask(t(message, message.startsWith('未载入')
-    ? 'No audio is loaded. Export a silent MP4?' : 'Replace lyrics, timing, shots and export range? You can undo this.'))
+  let prompting = false
+  engine.prompting = () => prompting
+  engine.confirmAction = async action => {
+    if (prompting || (action === 'reset' && busy())) return false
+    const trigger = document.activeElement
+    prompting = true
+    try {
+      const confirmed = await request({ type: 'confirm', action })
+      if (action === 'reset' && confirmed) sourceRevision++
+      return confirmed === true
+    } finally {
+      prompting = false
+      if (trigger?.isConnected && trigger !== document.body) trigger.focus({ preventScroll: true })
+    }
+  }
+  engine.ask = message => engine.confirmAction(message.startsWith('未载入') ? 'silent' : 'lyrics')
   engine.previewStarted = () => port.postMessage('preview')
   engine.readProject = readProject
-  engine.busy = () => saving || closing
+  engine.busy = () => saving || closing || prompting
   // 如果解码中途改选了本机音乐，只能使用最后一次选择的音轨，不能拿上一首的缓存开始编码。
   let extraction
   engine.audioReady = async () => {
@@ -135,7 +128,7 @@ function start(config, port, storage) {
     } while (job !== engine.audioJob)
     return !closing && !busy()
   }
-  engine.progress = percent => status(t('正在导出 ', 'Exporting ') + Math.min(99, Math.max(1, Math.round(percent * 100))) + '%', true)
+  engine.progress = percent => status(t('正在导出 ', 'Exporting ') + Math.min(99, Math.max(1, Math.round(percent * 100))) + '%', true, true)
   engine.done = message => { quick = false; status(message) }
   engine.openMovie = async name => {
     saving = true
@@ -210,21 +203,22 @@ function start(config, port, storage) {
   initialized = true
 
   async function leave() {
-    if (closing || document.querySelector('dialog[open]')) return
+    if (closing || prompting) return
     if (busy()) {
-      if (state.exporting && await ask(t('正在导出。停止本次导出？已保存的文件不受影响。', 'Stop this export? Existing files will be kept.'))) state.exporting?.abort()
+      const current = state.exporting
+      if (current && await engine.confirmAction('stop') && current === state.exporting) current.abort()
       return
     }
     closing = true
     api.pause()
-    if (!await persist() && !await ask(t('自动保存失败。要放弃尚未保存的修改并返回吗？', 'Autosave failed. Discard unsaved edits?'))) {
+    if (!await persist() && !await engine.confirmAction('discard')) {
       closing = false
       return
     }
     port.postMessage('close')
   }
   function quickExport() {
-    if (busy() || closing || extracting) return
+    if (busy() || closing || extracting || prompting) return
     quick = true
     void api.runExport('mp4').finally(() => { quick = false })
   }
@@ -233,19 +227,18 @@ function start(config, port, storage) {
     if (data === 'quick') quickExport()
   })
   document.addEventListener('keydown', e => {
-    if (e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (e.isComposing || e.defaultPrevented || prompting) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
       byId('btnSave').click()
     }
-    if (e.key === 'Escape' && !state.tap && byId('tour').hidden && byId('btnMenu').getAttribute('aria-expanded') !== 'true') {
+    if (e.key === 'Escape' && !state.tap && byId('tour').hidden) {
       e.preventDefault()
-      void leave()
+      if (!workspace.dismiss()) void leave()
     }
   })
   byId('audioFile').addEventListener('change', () => { sourceRevision++ }, true)
   window.addEventListener('drop', () => { sourceRevision++ }, true)
-  byId('resetDlg').addEventListener('close', () => { if (byId('resetDlg').returnValue === 'reset') sourceRevision++ })
   const tips = document.createElement('div')
   document.body.append(tips)
   // 上游先在离线节点设置标题，再把整行插入时间轴。共享提示只监听已挂载节点的属性变动。
@@ -259,7 +252,7 @@ function start(config, port, storage) {
   })
   rows.observe(byId('app'), { childList: true, subtree: true })
   window.addEventListener('pagehide', () => rows.disconnect(), { once: true })
-  createRoot(tips).render(<Hints />)
+  createRoot(tips).render(<><Hints />{workspace.icons}</>)
   port.postMessage('ready')
   async function extract() {
     const revision = sourceRevision

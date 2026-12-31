@@ -9,12 +9,14 @@ import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-pv-'))
 const dir = profile.path
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
 const en = process.argv.includes('--english')
+const day = process.argv.includes('--day')
 const t = (zh, english) => en ? english : zh
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
@@ -24,7 +26,8 @@ for (const [index, id] of ids.entries()) {
 }
 writeFileSync(join(dir, 'library.json'), JSON.stringify({
   version: 1, data, lists: [{ id: 'local', kind: 'local', title: 'Local', ids }],
-  prefs: { language: t('zh', 'en'), output: 'browser', autoResume: false, autoCheckUpdates: false, onlineLyrics: false, hotSearch: false }
+  prefs: { language: t('zh', 'en'), output: 'browser', autoResume: false, autoCheckUpdates: false, onlineLyrics: false, hotSearch: false,
+    ...(day && { theme: 'day', appearanceMode: 'light', followOS: false, reduce: true, corners: 'small' }) }
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -38,8 +41,21 @@ const controls = w.frameLocator('.fx-parameters iframe[data-ready]')
 const edit = controls.getByRole('button', { name: t('打开编辑器', 'Open editor'), exact: true })
 const field = w.locator('.pv-editor iframe')
 const status = w.locator('.pv-result')
+const decision = w.locator('dialog.decision[open]')
+const answer = key => decision.locator('[data-answer="' + key + '"]').click()
 const shot = async name => {
-  if (shots) await w.screenshot({ path: join(shots, name + t('-zh.png', '-en.png')) })
+  if (!shots) return
+  if (name !== 'failure') {
+    await settleSurface(w.locator('.pv-top'))
+    await settleSurface(w.frameLocator('.pv-editor iframe').locator('#app'))
+    if (await decision.count()) await settleSurface(decision)
+  }
+  const path = join(shots, name + t('-zh.png', '-en.png'))
+  if (name.startsWith('zoom-')) {
+    const win = await app.browserWindow(w)
+    const full = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
+    writeFileSync(path, Buffer.from(full, 'base64'))
+  } else await w.screenshot({ path })
 }
 async function pick(name) {
   const path = name && join(dir, name)
@@ -129,10 +145,12 @@ try {
   assert.equal(info[0] * 48000, 18 * 48000 - 1)
   assert.deepEqual(info.slice(1, 3), ['PV 0', 7])
   assert.equal(await frame.evaluate(() => window.J.ui.project.res), 1080)
+  await w.locator('.pv-top button.primary:enabled').waitFor()
   await shot('editor')
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  await checkWorkspace({ frame, w, app, day, en, shot })
   await el('modeEasy').click()
   assert.equal(await el('modeEasy').evaluate(node => getComputedStyle(node).outlineStyle), 'none')
   await w.keyboard.press('Tab')
@@ -268,6 +286,14 @@ try {
     await frame.waitForFunction(() => !window.J.ui.exporting)
     assert.ok(readFileSync(movie).equals(mp4))
     assert.ok(!readdirSync(dir).some(x => x.endsWith('.part')))
+    await el('btnMP4').click()
+    await w.locator('.pv-top button:not(.primary).pill').click()
+    await decision.waitFor()
+    await answer('confirm')
+    await frame.waitForFunction(() => !window.J.ui.exporting)
+    assert.ok(readFileSync(movie).equals(mp4))
+    assert.ok(!readdirSync(dir).some(x => x.endsWith('.part')))
+    assert.equal(await frame.locator('.exp-cancel:visible').count(), 0)
     console.log('中途取消保留旧文件通过')
   }
   await el('lyrics').fill('测试修改')
@@ -285,7 +311,7 @@ try {
     ['three.lrc', '[00:00.00]' + newText]
   ]) {
     await el('fileLrc').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })
-    await frame.locator('.pv-question button.primary').click()
+    await answer('confirm')
     await frame.waitForFunction(token => window.J.ui.project.lyrics.includes(token), text.trim().split('\n').at(-1))
   }
   await el('lyrics').fill('[00:00.00]' + newText + '\n[00:01.00]第二行')
@@ -350,6 +376,11 @@ try {
   await second.locator('#tapBack').click()
   assert.equal(await second.evaluate(() => window.J.ui.tap.i), 0)
   await second.locator('#tapStop').click()
+  await second.locator('#btnTap').click()
+  await second.waitForFunction(() => window.J.ui.tap)
+  await w.keyboard.press('Escape')
+  await second.waitForFunction(() => !window.J.ui.tap)
+  assert.equal(await second.evaluate(() => document.activeElement.id), 'btnTap')
   await second.locator('#modeEasy').click()
   await second.locator('#eGlobalFx').uncheck()
   await second.locator('#eExtra').uncheck()
@@ -379,17 +410,19 @@ try {
   assert.equal(JSON.parse(await waitFile(shortcut)).title, 'PV draft')
   const reset = previous.locator('#btnReset')
   await reset.click()
-  await previous.locator('#resetDlg [value=cancel]').click()
+  await decision.waitFor()
+  await shot('reset')
+  await answer('cancel')
   assert.ok((await previous.locator('#lyrics').inputValue()).includes(newText))
   await reset.click()
-  await previous.locator('#resetDlg [value=reset]').click()
+  await answer('confirm')
   await previous.waitForFunction(() => !window.J.ui.audio && !window.J.ui.project.lyrics)
   assert.equal(JSON.parse(readFileSync(shortcut)).title, 'PV draft')
   await previous.locator('#fileProject').setInputFiles(json)
   await previous.waitForFunction(v => window.J.ui.project.lyrics === v, original)
   await previous.locator('[data-tab=out]').click()
   await previous.locator('#btnMP4').click()
-  await previous.locator('.pv-question button:not(.primary)').click()
+  await answer('cancel')
   assert.equal(await previous.evaluate(() => !!window.J.ui.exporting), false)
   assert.ok(readFileSync(movie).equals(mp4))
   console.log('快捷键另存、取消与确认初始化、工程不含音轨时取消无声导出通过')

@@ -30,12 +30,31 @@ const english = {
   '种子': 'Seed', '新种子': 'New seed', '画质': 'Quality', '标准': 'Standard', '高': 'High',
   '最高': 'Highest', '在视频中包含音乐': 'Include audio', '歌词（LRC）': 'Lyrics (LRC)',
   '全局导出设置': 'Remember output settings', '提取 WAV': 'Extract WAV',
+  '以下勾选的选项会记住，之后每首歌都会沿用上次勾选的内容。': 'Use these choices for other songs.',
+  '未载入音乐（载入后会检测节拍并对齐镜头）': 'Load audio to detect beats and align shots.',
+  '只影响播放页的画布与帧率，不影响下方导出。': 'Playback only. Export settings are independent.',
+  '画面上可见的预览会自动循环播放。': 'Visible previews loop automatically.',
+  '隐藏装饰数字': 'Hide decorative numbers', '隐藏装饰时间': 'Hide decorative times',
+  '全帧（同输出 fps）': 'Match output', '一拍二（12 张/秒）': '12 fps', '一拍三（8 张/秒）': '8 fps',
+  '应用到所有场景。亮度会根据背景自动调整': 'Apply to all scenes. Brightness adapts to the background.',
+  '相同的种子会生成相同的编排。逐行“重新随机”和“锁定”请在左侧行列表中操作。': 'Use the same seed to repeat a layout. Shuffle or lock individual lines under Lines and shots.',
+  '9:16 竖屏': '9:16 Portrait', '3:4 竖屏': '3:4 Portrait', '4:5 竖屏': '4:5 Portrait',
+  '关于导出视频和图片的权利与许可': 'Rights and licenses', '关于导出视频的权利': 'Output rights',
+  '跳过': 'Skip', '上一步': 'Previous', '下一步': 'Next',
+  '布局': 'Layout', '入场': 'In', '保持': 'Hold', '退场': 'Out', '装饰': 'Decor', '文字处理': 'Type',
+  '运镜': 'Camera', '画面效果': 'Screen FX', '镜头转场': 'Shot transitions', '转场': 'Transition',
+  '动态强度': 'Motion', '故障效果': 'Glitch', '色彩错位': 'Chroma', '装饰量': 'Decor',
+  '镜头密度': 'Density', '质感': 'Texture', '背景切换': 'Background',
   '选择后，会在该方向内随机生成': 'Choose a theme to guide random variations.',
   '每按一次，风格、氛围、动态、配色、编排都会整体改变。也可以按键盘上的': 'Generate a new style, mood, motion, palette and layout, or press',
   '键执行。': 'to randomize.',
   '此操作无法撤销。': 'This cannot be undone.', '歌词、歌名、艺人': 'Lyrics, title and artist',
   '时间点、逐行设置、导出范围': 'Timing, line edits and export range',
   '风格、特效、配色、字体等设置': 'Style, effects, colors and fonts'
+}
+
+export function uiLabel(text) {
+  return document.documentElement.lang === 'en' && Object.hasOwn(english, text) ? english[text] : text
 }
 
 export function localize() {
@@ -50,4 +69,37 @@ export function localize() {
   document.documentElement.lang = 'en'
   document.getElementById('songTitle').placeholder = 'Title'
   document.getElementById('songArtist').placeholder = 'Artist'
+  document.getElementById('techFilter').placeholder = 'Find a technique'
+  const tips = {
+    btnTour: 'Simple mode tour', btnSave: 'Save project as JSON · Ctrl+S', btnTerms: 'Rights and licenses',
+    btnReset: 'Reset this project', btnAE: 'Save an After Effects plan', btnOmakase: 'Randomize everything · R',
+    modeEasy: 'Quick generation and export', modePro: 'Show all editing controls', modeMobile: 'Compact layout for smaller windows',
+    btnUndoEdit: 'Undo lyrics or timing edits · Ctrl+Z', btnShuffle: 'Shuffle layout, keeping locked lines',
+    btnTap: 'Tap at the beginning of each line', btnOmakaseTop: 'Generate a new variation',
+    tlFit: 'Fit the whole song', tlIn: 'Zoom in', tlOut: 'Zoom out', btnPrev: 'Previous variation', btnNext: 'Next variation'
+  }
+  for (const [id, value] of Object.entries(tips)) {
+    const button = document.getElementById(id)
+    button.removeAttribute('title')
+    button.dataset.tip = value
+  }
+  const labels = {
+    songTitle: 'Title', songArtist: 'Artist', lyrics: 'Lyrics, one line per shot group',
+    techFilter: 'Find a technique', scrub: 'Playback position', vol: 'Preview volume',
+    timeline: 'Timeline. Click to seek or drag markers to adjust timing.', tapRate: 'Tap tempo playback speed'
+  }
+  for (const [id, value] of Object.entries(labels)) document.getElementById(id).ariaLabel = value
+  const sets = {
+    'extra-toggle': 'Include additional effects, palettes and fonts when generating variations.',
+    'wa-toggle': 'Include Japanese styles such as lanterns, fans and cherry blossoms.',
+    'extra2-toggle': 'Include version 0.12 additions when the corresponding category is enabled.',
+    'typo-toggle': 'Include compositions built from type, lines and numbers.',
+    'kinetic-toggle': 'Include moving letters and bouncing words.',
+    'horror-toggle': 'Include eerie effects and palettes in random variations.'
+  }
+  for (const [key, description] of Object.entries(sets))
+    for (const small of document.querySelectorAll('label:has(.' + key + ') small')) small.textContent = description
+  for (const option of document.querySelectorAll('.themeSel')) option.ariaLabel = 'Theme for random variations'
+  for (const lock of document.querySelectorAll('.pv-tools')) lock.dataset.tip = 'Share output settings across songs. The line range stays with this song.'
+  document.getElementById('pvWav').dataset.tip = 'Save the selected range or the full audio track as WAV.'
 }
