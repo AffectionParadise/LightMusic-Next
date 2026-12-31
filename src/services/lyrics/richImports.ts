@@ -1,5 +1,5 @@
 import type { Line } from '../../core/lyrics'
-import { addVocalTrack, kanaLanguage } from './vocalTrack'
+import { addLanguageText, addVocalTrack, kanaLanguage } from './vocalTrack'
 import { cleanText as text, objects } from './structuredLyrics'
 import {
   clock,
@@ -12,9 +12,6 @@ import {
   type RecordValue
 } from './importTimeline'
 
-function preferChinese(rows: RecordValue[]) {
-  return rows.find((t) => /^zh\b/i.test(text(t.lang))) ?? rows[0]
-}
 function richJson(doc: RecordValue, alrc: boolean) {
   const rows: Line[] = []
   const backingIds = new Set(
@@ -44,15 +41,16 @@ function richJson(doc: RecordValue, alrc: boolean) {
         ? { text: body, time: -1, words: [] }
         : phrase(parts.every((p) => p.start != null) ? parts : [], start, end, body)
     const style = styles.get(r.s)
-    const sub = text(alrc ? r.tr : preferChinese(objects(r.translations))?.text)
-    if (sub) line.sub = sub
+    if (alrc && text(r.tr)) line.sub = text(r.tr)
+    if (!alrc) for (const item of objects(r.translations).slice(0, 64))
+      addLanguageText(line, text(item.lang), text(item.text))
     const roman =
       text(r.lt ?? r.transliteration) ||
       words
         .map((w) => text(w.l))
         .filter(Boolean)
         .join(' ')
-    if (roman) line.roman = roman
+    if (roman) addLanguageText(line, '', roman, true)
     if (text(r.id)) {
       line.id = text(r.id)
       ids.set(line.id, line)

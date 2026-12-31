@@ -3,7 +3,8 @@ import { sidecarExtensions } from '../../shared/lyricFiles'
 import { parseLyric } from '../../core/lyrics'
 import type { LyricsData } from './lyricFormats'
 
-const formats = new Set([...sidecarExtensions, 'lrc2', 'lrcn', 'elyr', 'lrcwy'])
+const formats = new Set([...sidecarExtensions, 'lrc2', 'lrcn', 'elyr', 'lrcwy', 'sxf', 'jams', 'svl'])
+const compound = ['amll.ttml', 'amll.json', 'lyricsfile.yaml', 'lyricsfile.yml']
 function classify(tag: string): [Role, number] | undefined {
   const named = roleTag(tag)
   if (named) return named
@@ -22,8 +23,9 @@ export function companionFiles(names: Iterable<string>, qq: boolean) {
       continue
     }
     if (name.startsWith('_')) continue
-    const dot = name.lastIndexOf('.')
-    if (dot < 1 || dot > 48 || !formats.has(name.slice(dot + 1))) continue
+    const suffix = compound.find((ext) => name.endsWith('.' + ext))
+    const dot = suffix ? name.length - suffix.length - 1 : name.lastIndexOf('.')
+    if (dot < 1 || dot > 48 || (!suffix && !formats.has(name.slice(dot + 1)))) continue
     const target = classify(name.slice(0, dot))
     if (target) groups[target[0]].push({ name, rank: target[1] })
   }

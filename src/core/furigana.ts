@@ -1,5 +1,5 @@
 import { toHiragana } from 'wanakana'
-import { japaneseLine } from './japanese'
+import { japaneseLine, matchesKana } from './japanese'
 import type { Line, Furigana } from './lyrics'
 
 type Token = { surface_form: string; reading?: string }
@@ -34,18 +34,7 @@ function annotate(token: Token, offset: number, phonetic = false): Furigana[] {
       const kana = hiragana(run[0])
       if (!phonetic) return reading.startsWith(kana, at) ? match(i + 1, at + kana.length) : undefined
       const literal = kana.replace(/[\p{P}\p{S}\s]/gu, '')
-      for (let j = 0; j < literal.length; j++) {
-        const c = literal[j]
-        if (
-          reading[at + j] !== c &&
-          !(
-            (c === 'は' && reading[at + j] === 'わ') ||
-            (c === 'を' && reading[at + j] === 'お') ||
-            (c === 'へ' && reading[at + j] === 'え')
-          )
-        )
-          return
-      }
+      if (!matchesKana(literal, reading.slice(at, at + literal.length))) return
       return match(i + 1, at + literal.length)
     }
     const start = offset + run.index
@@ -103,20 +92,6 @@ export function sourceFurigana(line: Line, allowHan: boolean, includeTimes = fal
       note.words = note.words.map(w => ({ ...w, text: hiragana(w.text) }))
   }
   if (line.kind || !kanji.test(text) || text.length > 256) return spans
-  // 字头给出注音分组时，音节不必正好从主词边界开始。同音字也按顺序各消费一次。
-  if (includeTimes && spans?.length && line.kanaWords?.length) {
-    const parts = line.kanaWords
-    if (spans.map(s => s.reading).join('') === hiragana(parts.map(w => w.text).join(''))) {
-      let i = 0
-      for (const span of spans) {
-        const start = i
-        let count = 0
-        while (i < parts.length && count < span.reading.length) count += hiragana(parts[i++].text).length
-        if (count !== span.reading.length) break
-        bind(span.start, span.end, parts.slice(start, i))
-      }
-    }
-  }
   function match(spelling: string, pronunciation: string, start = 0) {
     const reading = kanaReading(pronunciation)
     if (!reading) return
@@ -153,7 +128,31 @@ export function sourceFurigana(line: Line, allowHan: boolean, includeTimes = fal
   // 同一串相邻汉字可能有不同读音边界。先用假名的真实时间，再按整句读音补未注音处。
   timed(line.kanaWords)
   if (line.kana) match(text, line.kana)
-  bind(0, text.length, line.kanaWords)
+  // 整行假名可包含送假名，也可能只列出汉字的读音。先核对全文，再按音节边界切片；
+  // 某个音节跨过两个范围时宁可只显示读音，不能借走相邻字的时钟。
+  if (includeTimes && spans?.length && line.kanaWords?.length) {
+    const parts = line.kanaWords
+    const boundaries = new Map<number, number>([[0, 0]])
+    let source = ''
+    for (const [i, part] of parts.entries()) {
+      source += hiragana(part.text.trim())
+      boundaries.set(source.length, i + 1)
+    }
+    const onlyNotes = spans.map(n => n.reading).join('') === source
+    const literal = (from: number, to: number) =>
+      onlyNotes ? '' : hiragana(text.slice(from, to)).replace(/[\p{P}\p{S}\s]/gu, '')
+    let cursor = 0, expected = ''
+    const slices = spans.map(note => {
+      expected += literal(cursor, note.start)
+      const start = boundaries.get(expected.length)
+      expected += note.reading
+      cursor = note.end
+      return { note, start, end: boundaries.get(expected.length) }
+    })
+    if (matchesKana(expected + literal(cursor, text.length), source))
+      for (const { note, start, end } of slices)
+        if (start != null && end != null) bind(note.start, note.end, parts.slice(start, end))
+  }
   if (!line.roman || !japaneseLine(text, allowHan || /[ぁ-ゖァ-ヺ]/u.test(line.roman))) return spans
   timed(romanWords)
   if (!spans?.length) match(text, line.roman)

@@ -113,6 +113,36 @@ for (const [ext, key, value] of [
   sample('伴随 .' + ext, 'lrc', timed, { ...line, [key]: value }, false, { [ext]: aux })
 }
 
+family = '对齐标注与多语言歌词'
+const alignedWords = words.map(([word, start, end]) => ({ word, startS: start / 1000, endS: end / 1000 }))
+json('SunoAPI 逐词导出', { data: { alignedWords } }, sung)
+json('ElevenLabs 字符时钟', {
+  alignment: {
+    characters: ['山', '风'],
+    character_start_times_seconds: [1, 1.4],
+    character_end_times_seconds: [1.4, 2]
+  }
+}, sung)
+json('aeneas 词边界', { fragments: [{
+  begin: '1.0', end: '2.0', lines: ['山风'],
+  children: alignedWords.map(w => ({ begin: String(w.startS), end: String(w.endS), lines: [w.word] }))
+}] }, sung)
+sample('Sonic Visualiser 区间层', 'svl',
+  '<sv><data><model type="sparse" dimensions="3" subtype="region" dataset="2" sampleRate="44100"/>' +
+  '<dataset id="2"><point frame="44100" duration="44100" label="山风"/></dataset></data></sv>', interval)
+sample('Aegisub 注音续音与分轨', 'ass', [
+  '[Script Info]', '[Events]',
+  'Dialogue: 0,0:00:01.00,0:00:02.00,Original,,0,0,0,,{\\k20}山|や{\\k20}#|ま{\\k60}风',
+  'Dialogue: 0,0:00:01.00,0:00:02.00,Translation,,0,0,0,,译',
+  'Dialogue: 0,0:00:01.00,0:00:02.00,Romaji,,0,0,0,,yama'
+].join('\n'), { ...sung, ruby: 'やま', sub: '译', roman: 'yama' }, true)
+sample('OpenLyrics 转写和翻译', 'xml', '<song><lyrics>' +
+  '<verse name="v1" lang="ja"><lines><chord root="D">空</chord></lines></verse>' +
+  '<verse name="v1" lang="ja" translit="en"><lines>sora</lines></verse>' +
+  '<verse name="v1" lang="ja" translit="ja-Hira"><lines>そら</lines></verse>' +
+  '<verse name="v1" lang="zh"><lines>天空</lines></verse></lyrics></song>',
+  { ...plain('空'), sub: '天空', roman: 'sora', kana: 'そら' }, true)
+
 family = '逐字歌词与平台封装'
 sample('网易云 YRC', 'yrc', yrc, sung, true)
 sample('QQ QRC 明文', 'qrc', qrc, sung, true)

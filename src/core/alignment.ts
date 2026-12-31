@@ -89,14 +89,17 @@ export function align(lines: Line[], subtitles: Line[], key: Key, timed = true) 
     while (stop < rows.length && tick(rows[stop]) === t) stop++
     // 同刻多声部按文件顺序。稀疏的已绑定注解可能仅属于第二声部，不能复制到主唱。
     if (end - i > stop - j) {
-      const bound = new Map<string, number>()
-      for (let k = i; k < end; k++) {
+      const bound = new Map<string, Line[]>()
+      for (let k = end - 1; k >= i; k--) {
         const value = lines[k][key]
-        if (value) bound.set(value, (bound.get(value) || 0) + 1)
+        if (!value) continue
+        const matches = bound.get(value) ?? []
+        matches.push(lines[k])
+        bound.set(value, matches)
       }
       for (; j < stop; j++) {
-        const count = bound.get(rows[j].text)
-        if (count) { bound.set(rows[j].text, count - 1); continue }
+        const owner = bound.get(rows[j].text)?.pop()
+        if (owner) { attach(owner, rows[j], key); continue }
         while (i < end && lines[i][key]) i++
         if (i < end) attach(lines[i++], rows[j], key)
       }

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
+import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics } from '../helpers/folia-gpu.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -56,7 +57,7 @@ const ttml =
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
-function inspectStage({ id, requested, time, moving, baseline, plain }) {
+function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
   const stage = document.querySelector('#stage')
   const rendered = stage?.dataset.mode ?? ''
   const cap = document.querySelector('.lm-captions')
@@ -75,8 +76,9 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
+  const original = input?.main ?? (time >= 6 ? '山' : '空')
   if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
-    (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === (time >= 6 ? '山' : '空') &&
+    (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === original &&
       n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height > 0
   )) return fail('纯文字回退未显示当前原词')
   if (!plain && id === 'machi' && !Array.from(stage.querySelectorAll('canvas')).some(
@@ -111,7 +113,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
     cap.dataset.mode !== id ||
     cap.dataset.requested !== requested ||
     cap.dataset.line !== (second ? '1' : '0') ||
-    cap.dataset.original !== (second ? '山' : '空')
+    cap.dataset.original !== original
   )
     return fail(
       '主词未同步 ' + JSON.stringify(cap && [cap.dataset.mode, cap.dataset.line, cap.dataset.original])
@@ -119,8 +121,11 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
   const clock = Number.parseFloat(cap.dataset.progress)
   const start = second ? 6 : 1
   const end = second ? 20 : 5
-  // 每句仅有一个主词。播放时同帧反推舞台时刻，不用早先跨进程读取的时间算副轨。
-  const shownTime = start + ((end - start) * clock) / 100
+  // 主词的时间以当前词为准。播放采样时直接反推同帧时刻。
+  const splitAt = input?.wordSplit
+  const from = splitAt && time >= splitAt ? splitAt : start
+  const to = splitAt && time < splitAt ? splitAt : end
+  const shownTime = from + ((to - from) * clock) / 100
   const ratio = (a, b) => Math.max(0, Math.min(100, (((moving ? shownTime : time) - a) * 100) / (b - a)))
   if (
     !Number.isFinite(clock) ||
@@ -128,12 +133,13 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
     clock > 100 ||
     // 次句延长后，仍保持原 3 秒主词的定位容差（36 毫秒）。
     (!moving &&
-      (Math.abs(clock - ratio(start, end)) > 1.2 || (second && Math.abs(shownTime - time) > 0.036)))
+      (Math.abs(clock - ratio(from, to)) > 1.2 || (second && Math.abs(shownTime - time) > 0.036)))
   )
-    return fail('主词进度 ' + clock + ' / ' + ratio(start, end))
-  const roles = second
+    return fail('主词进度 ' + clock + ' / ' + ratio(from, to))
+  const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
-    : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] }
+    : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })
+  if (cap.querySelectorAll('[data-companion]').length !== Object.keys(roles).length) return fail('副轨行数不符')
   const positions = []
   const progress = { original: clock }
   for (const [role, [left, right, split]] of Object.entries(roles)) {
@@ -141,7 +147,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
     if (!visible(row) || row.textContent !== left + right)
       return fail(role + ' 正文异常 ' + row?.textContent)
     const parts = Array.from(row.querySelectorAll('[data-syllable]'))
-    if (parts.length !== 2 || parts[0].textContent !== left || parts[1].textContent !== right)
+    if (split && (parts.length !== 2 || parts[0].textContent !== left || parts[1].textContent !== right))
       return fail(role + ' 音节切分异常')
     if (row.clientWidth > 0 && row.scrollWidth > row.clientWidth + 2) return fail(role + ' 行宽溢出')
     const range = document.createRange()
@@ -184,7 +190,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain }) {
         part.style.pointerEvents = saved
       }
     }
-    const expected = [ratio(start, split), ratio(split, end)]
+    const expected = split ? [ratio(start, split), ratio(split, end)] : parts.map(() => 100)
     if (percentages.some((v, i) => Math.abs(v - expected[i]) > 1.2))
       return fail(role + ' 进度 ' + percentages + ' / ' + expected)
     if (moving && percentages[0] + percentages[1] <= baseline[role][0] + baseline[role][1])
@@ -274,16 +280,7 @@ const env = {
 }
 delete env.ELECTRON_RUN_AS_NODE
 delete env.ELECTRON_RENDERER_URL
-const desktop =
-  env.LIGHTMUSIC_UI_DESKTOP ??
-  (process.platform === 'linux' ? (env.WAYLAND_DISPLAY ? 'wayland' : 'x11') : process.platform)
-const args = [root, '--mute-audio']
-if (process.platform === 'linux') args.push('--ozone-platform=' + desktop)
-const software = process.platform === 'linux' || env.FOLIA_SOFTWARE === '1'
-if (software) args.push('--use-gl=angle',
-  desktop === 'mac-intel' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader')
-if (env.FOLIA_TEST_NO_GL === '1') args.push('--disable-gpu', '--disable-software-rasterizer')
+const { args, desktop, software } = companionArgs(root, env)
 const output = resolve('.scratch/runs')
 mkdirSync(output, { recursive: true })
 const report = { backend: { desktop }, rows: [] }
@@ -295,6 +292,16 @@ try {
   const file = join(dir, '同步')
   writeFileSync(file + '.wav', silence())
   writeFileSync(file + '.ttml', ttml)
+  const inputs = stageFiles(dir)
+  report.formats = inputs.map(f => f.name)
+  assert.equal(new Set(report.formats).size, 21)
+  assert.equal(inputs.length, 21)
+  async function open(path) {
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
+    }, path)
+    await send({ type: 'openLyrics' })
+  }
   writeFileSync(
     join(profile, 'library.json'),
     JSON.stringify({
@@ -398,10 +405,12 @@ try {
     })
   // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
-  for (const requested of ids) {
+  const targets = env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
+  assert.ok(targets.every(id => ids.includes(id)))
+  for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
     const plain = allowFallback && ['tune', 'lumiere', 'hanabi', 'machi', 'metaphor'].includes(id)
-    const row = { id: requested, rendered: '', status: 'fail', samples: [] }
+    const row = { id: requested, rendered: '', status: 'fail', samples: [], formats: [] }
     let phase = '载入'
     try {
       await pause()
@@ -435,7 +444,7 @@ try {
       }
       row.readyMs = Date.now() - started
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
-      const probe = async (time, moving = false) => {
+      const probe = async (time, moving = false, input) => {
         const deadline = Date.now() + (row.samples.length ? 2000 : 6500)
         let last
         do {
@@ -448,6 +457,7 @@ try {
             id,
             requested,
             plain,
+            input: input && { main: input.main, roles: input.roles, wordSplit: input.wordSplit },
             time,
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
@@ -483,8 +493,8 @@ try {
           await handle.dispose()
           if (!last.error) {
             delete last.error
-            row.samples.push({ ...last, moving })
-            return
+            if (!input) row.samples.push({ ...last, moving })
+            return last
           }
           if (last.caption === null && !row.missing) row.missing = { phase, ...last }
           await w.waitForTimeout(65)
@@ -539,6 +549,31 @@ try {
       } finally {
         await handle.dispose()
       }
+      // 同一首、相同时间轴直接换文件，检验内容更新、回跳和各轨独立时间。
+      try {
+        for (const [index, input] of inputs.entries()) {
+          phase = input.name
+          const result = { name: input.name, samples: [] }
+          row.formats.push(result)
+          try {
+            await open(input.path)
+            for (const time of index % 2 ? [4.5, 2.5] : [2.5, 4.5]) {
+              await send({ type: 'seek', time, session })
+              const sample = await probe(time, false, input)
+              result.samples.push({ time, clock: sample.after.clock, progress: sample.progress })
+            }
+          } catch (e) {
+            result.error = e.message.split('\n')[0].slice(0, 230)
+            console.log('未通过', requested, input.name, result.error)
+            if (w.isClosed()) throw e
+          }
+        }
+      } finally {
+        await open(file + '.ttml')
+      }
+      const bad = row.formats.filter(f => f.error)
+      phase = '文件切换'
+      if (bad.length) throw Error(bad.map(f => f.name + ' ' + f.error).join(' / '))
       const unexpected = errors.filter(message => !plain ||
         !/initialization failed.*(requires WebGL|Error creating WebGL context)/i.test(message))
       if (unexpected.length) throw Error(unexpected.join(' / '))
@@ -562,7 +597,7 @@ try {
   }
   const failed = report.rows.filter((row) => row.status === 'fail')
   report.original = report.rows.filter((row) => row.status === 'pass').length
-  if (report.original !== ids.length) console.log('原动效通过', report.original, '回退结果逐项另列')
+  if (report.original !== targets.length) console.log('原动效通过', report.original, '回退结果逐项另列')
   assert.equal(failed.length, 0, '未通过 ' + failed.map((row) => row.id).join(', '))
 } catch (error) {
   report.error = error.message.split('\n')[0].slice(0, 400)

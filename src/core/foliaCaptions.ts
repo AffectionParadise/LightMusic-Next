@@ -1,3 +1,4 @@
+import { matchesKana } from './japanese'
 import { timeline, type Line, type Word } from './lyrics'
 import type { FoliaDisplay } from '../shared/foliaPresentation'
 
@@ -42,7 +43,12 @@ function reading(line: Line) {
   }
   if (!cursor) return { text: line.kana, words: line.kanaWords }
   append(line.text.slice(cursor))
-  return { text, words: matching(text, line.kanaWords) ?? pieces }
+  // 整轨读音保留文件的助词发音、片假名和时间。仅给汉字注音的文件仍需补全送假名。
+  if (line.kana && matchesKana(text, line.kana)) {
+    const words = matching(line.kana, line.kanaWords)
+    if (words || !pieces.some(p => p.startTime >= 0)) return { text: line.kana, words }
+  }
+  return { text, words: pieces }
 }
 
 // 专属开关只在自动布局下生效，手动指定的行序仍优先于动效默认值。

@@ -1,7 +1,17 @@
 import { load } from 'cheerio'
+import { timedPart } from '../../core/lyrics'
+import { addLanguageText } from './vocalTrack'
+import { published } from './subtitleTiming'
 import { JSON_SCHEMA, load as yaml } from 'js-yaml'
 
-export type Cue = { start: number; end: number; text: string; translation?: string; roman?: string; kana?: string }
+export type Cue = {
+  start: number
+  end: number
+  text: string
+  translation?: string
+  roman?: string
+  kana?: string
+}
 type ObjectRow = Record<string, unknown>
 export function objects(value: unknown): ObjectRow[] {
   return Array.isArray(value)
@@ -24,7 +34,7 @@ const ms = (v: unknown, scale = 1) =>
     : NaN
 const seconds = (v: unknown) => ms(v, 1000)
 
-function wordLine(row: Cue, words: Cue[]) {
+export function wordLine(row: Cue, words: Cue[]) {
   if (!words.length || !Number.isSafeInteger(row.start)) return row
   if (words.some((w, i) => !(w.start >= row.start) || (i > 0 && w.start < words[i - 1].start))) return row
   // 识别器的词数组缺少标点和空格时，从转写原文补回。
@@ -72,86 +82,62 @@ export function youtubeXml(raw: string) {
     })
 }
 
-export function songbook(raw: string) {
-  const $ = load(raw, { xml: true }),
-    song = $.root().children('song'),
-    lyrics = song.children('lyrics')
-  if (!lyrics.length) return
-  const order = (song.find('verseOrder').first().text() || song.children('presentation').text())
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-  const verses = new Map<string, Map<string, string>>()
-  const put = (key: string, lang: string, text: string) => {
-    if (!text.trim()) return
-    const v = verses.get(key) ?? new Map<string, string>()
-    v.set(lang, [v.get(lang), text.trim()].filter(Boolean).join('\n'))
-    verses.set(key, v)
-  }
-  for (const [i, el] of lyrics.children('verse').toArray().entries()) {
-    const verse = $(el)
-    const name = verse.attr('name')?.toLowerCase() ?? String(i)
-    const lang = verse.attr('lang') || verse.attr('xml:lang') || ''
-    for (const line of verse.children('lines').toArray()) {
-      const group = $(line)
-      group.find('chord,comment').remove()
-      group.find('br').replaceWith('\n')
-      put(name, lang, group.text())
+// 整组索引是原始行号，先匹配副轨再移除空白事件，避免空行之后整轨错位。
+export function colorLyrics(value: unknown) {
+  if (!value || typeof value !== 'object') return
+  const data = value as ObjectRow
+  const track = data.lyrics && typeof data.lyrics === 'object' ? (data.lyrics as ObjectRow) : data
+  if (Array.isArray(track.lines) && typeof track.syncType === 'string') {
+    const synced = ['SYLLABLE_SYNCED', 'LINE_SYNCED'].includes(track.syncType)
+    const rows = objects(track.lines).map((l, i, list) => {
+      const text = cleanText(l.words)
+      const start = synced ? ms(l.startTimeMs) : NaN
+      let end = synced ? ms(l.endTimeMs) : NaN
+      const next = list[i + 1]
+      if (next && !cleanText(next.words).trim() && !(end > start) && ms(next.startTimeMs) > start)
+        end = ms(next.startTimeMs)
+      const syllables = objects(l.syllables)
+      if (!syllables.length) return { start, end, text }
+      const count = syllables.reduce((n, s) => n + Number(s.numChars), 0)
+      // 有的导出按 Unicode 码点计数，有的按 UTF-16 编码单元。先核对总长再切分。
+      const chars = count === text.length ? undefined : Array.from(text)
+      if (
+        (chars && count !== chars.length) ||
+        syllables.some((s) => !Number.isSafeInteger(Number(s.numChars)) || Number(s.numChars) <= 0)
+      )
+        return { start, end, text }
+      let offset = 0
+      const words = syllables.map((s) => {
+        const left = offset
+        offset += Number(s.numChars)
+        const body = chars ? chars.slice(left, offset).join('') : text.slice(left, offset)
+        return { start: ms(s.startTimeMs), end: ms(s.endTimeMs), text: body }
+      })
+      return wordLine({ start, end, text }, words)
+    })
+    if (!rows.length || (synced && !rows.some((r) => Number.isSafeInteger(r.start) && r.text.trim())))
+      return
+    const result = published(rows)
+    const alternatives = objects(track.alternatives).slice(0, 64)
+    if (!alternatives.length || rows.length !== track.lines.length) return result
+    const voices = rows.map((r) =>
+      Number.isSafeInteger(r.start)
+        ? timedPart(r.start, r.end, r.text)
+        : { text: r.text, time: -1, words: [] }
+    )
+    for (const { language, lines } of alternatives) {
+      if (!Array.isArray(lines) || lines.length !== voices.length || typeof language !== 'string') continue
+      for (const [i, text] of lines.entries()) {
+        if (typeof text === 'string' && text.trim()) addLanguageText(voices[i], language, cleanText(text))
+      }
     }
+    return { ...result, voices: voices.filter((v) => v.text.trim()) }
   }
-  if (!lyrics.children().length) {
-    let section = ''
-    const lines: string[] = []
-    for (const line of lyrics.text().split(/\r?\n/)) {
-      const label = line.match(/^\s*\[([^\]]+)\]\s*$/)
-      if (label) {
-        put(section, '', lines.join('\n'))
-        lines.length = 0
-        section = label[1].toLowerCase()
-      } else if (!/^\s*[.;]/.test(line) && line.trim()) lines.push(line.trim())
-    }
-    put(section, '', lines.join('\n'))
-  }
-  const keys = order.length && order.every((name) => verses.has(name)) ? order : Array.from(verses.keys())
-  const original: string[] = [],
-    translation: string[] = []
-  let size = 0
-  for (const name of keys) {
-    const group = verses.get(name)!
-    const [lead, second] = group.values()
-    const sub = group.get('zh') || group.get('zh-Hans') || second
-    if ((size += lead.length + (sub?.length ?? 0)) > 4000000 || original.length >= 50000)
-      throw Error('Oversized verse list')
-    original.push(lead)
-    translation.push(sub === lead ? '' : (sub ?? ''))
-  }
-  if (original.length)
-    return {
-      lyric: original.join('\n'),
-      translation: translation.some(Boolean) ? translation.join('\n') : undefined
-    }
 }
 
 export function timedJson(value: unknown): Cue[] {
   if (!value || typeof value !== 'object') return []
   const data = value as ObjectRow
-  const track = data.lyrics && typeof data.lyrics === 'object' ? (data.lyrics as ObjectRow) : data
-  if (Array.isArray(track.lines) && typeof track.syncType === 'string') {
-    const synced = ['SYLLABLE_SYNCED', 'LINE_SYNCED'].includes(track.syncType)
-    return objects(track.lines).map((l) => {
-      const text = cleanText(l.words)
-      const start = synced ? ms(l.startTimeMs) : NaN
-      const end = synced ? ms(l.endTimeMs) : NaN
-      let offset = 0
-      const words = objects(l.syllables).map((s) => {
-        const left = offset
-        offset += Number(s.numChars)
-        return { start: ms(s.startTimeMs), end: ms(s.endTimeMs), text: text.slice(left, offset) }
-      })
-      return wordLine({ start, end, text }, words)
-    })
-  }
   let rich = value
   if (typeof data.richsync_body === 'string') {
     try {

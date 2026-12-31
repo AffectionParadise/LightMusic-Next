@@ -1,7 +1,8 @@
 import type { Line } from '../../shared/lyricLine'
 
-export const kanaLanguage = (tag: string) => /^ja-(?:hira|kana|hrkt)(?:-|$)/i.test(tag)
-export const romanLanguage = (tag: string) => /^(?:ja|zh|ko|ru|ar|th|hi|und)-latn(?:-|$)/i.test(tag)
+export const kanaLanguage = (tag: string) => /^(?:ja|jpn)[-_](?:hira|kana|hrkt)(?:[-_]|$)/i.test(tag)
+export const romanLanguage = (tag: string) =>
+  /^(?:ja|jpn|zh|zho|cmn|yue|ko|kor|ru|ar|th|hi|und)[-_]latn(?:[-_]|$)/i.test(tag)
 
 const roles = {
   translation: ['trans', 'translation', 'translated', 't', 'tlyric', 'ts', '翻译', '译文', '翻譯', '譯文'],
@@ -24,7 +25,8 @@ const roles = {
 export type CompanionRole = keyof typeof roles
 export const companionRoles = Object.keys(roles) as CompanionRole[]
 
-export const languageTag = /^(?:[a-z]{2}|und)(?:-[a-z]{4})?(?:-[a-z]{2})?$/i
+export const languageTag =
+  /^(?:[a-z]{2}|und|jpn|zho|cmn|yue|kor|eng)(?:[-_][a-z]{4})?(?:[-_][a-z]{2})?(?:[-_](?:hepburn|pinyin|alalc97))?$/i
 
 // 先认明确的角色，再区分书写系统。仅凭 ja 或 zh 不能断定是音译；显式 trans.en 也不是读音。
 export function roleTag(tag: string): [CompanionRole, number] | undefined {
@@ -41,6 +43,39 @@ export function roleTag(tag: string): [CompanionRole, number] | undefined {
   if (!languageTag.test(normalized)) return
   if (kanaLanguage(normalized)) return ['kana', 20]
   if (romanLanguage(normalized)) return ['roman', 20]
+}
+
+// 整行和逐字数据由不同工具写入时，允许大小写和空白差异。正文不完整或时钟倒序时
+// 保留可读的整行，不让短一截的高亮文本取代它。
+export function fitVocalWords<T extends Line['words'][number]>(text: string, words?: T[]) {
+  if (
+    !words?.length ||
+    words.some((w, i) => w.endTime < w.startTime || (i && w.startTime < words[i - 1].startTime))
+  )
+    return
+  const spelling = words.map((w) => w.text).join('')
+  if (spelling === text) return words
+  const compact = (s: string) => s.replace(/\s/g, '')
+  const a = compact(spelling),
+    b = compact(text)
+  if (!a || a.length !== b.length || a.toLowerCase() !== b.toLowerCase()) return
+  let cursor = 0
+  const result: T[] = []
+  for (const word of words) {
+    const start = cursor
+    let count = compact(word.text).length
+    if (!count) continue
+    while (count && cursor < text.length) if (!/\s/.test(text[cursor++])) count--
+    result.push({ ...word, text: text.slice(start, cursor) })
+  }
+  result.at(-1)!.text += text.slice(cursor)
+  return result
+}
+
+// 仅在明确的副轨或转写属性里用文字子标签区分角色，不能按字符形状猜语种。
+export function addLanguageText(voice: Line, language: string, text: string, translit = false) {
+  const key = kanaLanguage(language) ? 'kana' : translit || romanLanguage(language) ? 'roman' : 'sub'
+  addVocalTrack(voice, key, { text, time: voice.time, words: [] }, language)
 }
 
 // 播放默认使用首份译文，中文优先。保留其他语言给工程和切换轨道使用。
@@ -60,7 +95,7 @@ export function addVocalTrack(voice: Line, key: 'sub' | 'roman' | 'kana', track:
   }
   if (voice[key] === text) {
     if (words.length && !voice[clocks]?.length) voice[clocks] = words
-  } else if (!voice[key] || (key === 'sub' && /^zh(?:-|$)/i.test(language))) {
+  } else if (!voice[key] || (key === 'sub' && /^(?:zh|zho|cmn)(?:[-_]|$)/i.test(language))) {
     voice[key] = text
     if (words.length) voice[clocks] = words
     else delete voice[clocks]

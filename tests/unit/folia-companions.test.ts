@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { sourceFurigana } from '../../src/core/furigana'
 import { captionIntervals } from '../../src/folia/captionIntervals'
 import { captionContent, stageDecoration, stageTimeline } from '../../src/core/foliaCaptions'
 import { stageSelections } from '../../src/folia/stageSelections'
@@ -17,6 +18,23 @@ const lyric: Line = {
 }
 
 describe('Folia 逐行副轨', () => {
+  it.each([['海へ', 'うみ', 'え'], ['空は', 'ソラ', 'ワ'], ['水を', 'みず', 'お']])(
+    '整轨助词的读音和独立时钟优先，%s 的汉字上标只绑定自己的音节', (text, head, tail) => {
+      const kanaWords = [word(head, 1, 2), word(tail, 2, 5)]
+      const line: Line = { time: 1, text, words: [word(text, 1, 5)], kana: head + tail, kanaWords }
+      line.furigana = sourceFurigana(line, true, true)
+      expect(line.furigana?.[0].words).toMatchObject([{ startTime: 1, endTime: 2 }])
+      expect(stageTimeline([line], 6, display, all).captions?.[0]).toEqual([
+        expect.objectContaining({ track: 'kana', text: head + tail, pieces: kanaWords })
+      ])
+    }
+  )
+  it('仅有汉字读音时保留未计时的送假名，不借用汉字的时间', () => {
+    const source = { ...lyric, kana: 'そら', kanaWords: lyric.furigana![0].words }
+    expect(stageTimeline([source], 6, display, all).captions?.[0][0]).toMatchObject({
+      track: 'kana', text: 'そらへ', pieces: [...source.kanaWords!, word('へ', -1, -1)]
+    })
+  })
   it('固定实测清单，不能静默跳过缺失的样式', () => {
     expect(new Set(modes).size).toBe(57)
     expect(stageModes).toEqual(expect.arrayContaining(modes))
