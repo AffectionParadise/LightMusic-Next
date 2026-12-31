@@ -1,5 +1,7 @@
 # 歌词格式补充与多轨同步实测
 
+[查看最新的文件与动效交叉复测](#新增格式与-57-组动效交叉复测)
+
 ## 如何使用
 
 将配套文件放在歌曲或主歌词旁，使用同一文件名加角色或语言标记。以下是一组可识别的命名，主歌词只需选一份。
@@ -14,7 +16,7 @@
 
 原文和副轨的扩展名可以不同。手动打开主歌词也会查找配套文件。只读同一目录内文件名完整匹配的普通文件，跳过链接，不递归寻找副轨。外置译文、读音、假名各选择一个有效候选，文件内已明确归属的文本优先。语言标记遵循常见的[语言与文字子标签](https://www.w3.org/International/articles/language-tags/)，支持的标记见[角色识别表](../../src/services/lyrics/vocalTrack.ts)。只有语言代码时不能据此认定为罗马音。
 
-在设置中分别打开翻译、罗马音和假名注音。启用逐字显示后，有时间的原词、翻译和罗马音可以在同一句中按不同速度扫过。常规播放页和桌面歌词可在对应字上方逐音节点亮假名。个别动效只有纯文本字幕区，按其布局合并显示，不保证逐字上标。内嵌歌词在曲库扫描时读取，旧曲目若先前只保存了一轨，需重新读取该文件的标签。
+在设置中分别打开翻译、罗马音和假名注音。启用逐字显示后，有时间的原词、翻译和罗马音可以在同一句中按不同速度扫过。常规播放页和桌面歌词可在对应字上方逐音节点亮假名。本报告的 57 组 Folia 动效使用独立字幕区，假名作为一行读音显示。内嵌歌词在曲库扫描时读取，旧曲目若先前只保存了一轨，需重新读取该文件的标签。
 
 ## 新识别的格式与方言
 
@@ -54,7 +56,7 @@ Windows 完整播放器实测覆盖同名 LRC 自动匹配与 TTML 手动导入�
 
 进度按百分比四舍五入，注音从 46% 不透明度逐渐点亮。暂停后复查进度不变，前跳后再回到 2.5 秒得到同一结果，恢复播放后各轨继续推进。桌面窗口复核两次定位和回退后的主词、译文、罗马音进度及注音显示。
 
-四种新增格式也在独立播放器中逐一实测。用测试替身向系统文件选择器返回本地路径，实际执行打开歌词命令、文件解码和页面渲染。LDDC JSON、LDDC ASS、Advanced LRC、LAB 的测试词均从第 1 秒持续到第 5 秒。在第 2、4 秒各显示 25%、75%，恢复播放后继续推进。两种 LDDC 文件另查译文和读音进度，Advanced LRC 另查伴唱归属。上述检查未覆盖全部动效、操作系统和第三方创作软件版本。
+四种新增格式也在独立播放器中逐一实测。用测试替身向系统文件选择器返回本地路径，实际执行打开歌词命令、文件解码和页面渲染。LDDC JSON、LDDC ASS、Advanced LRC、LAB 的测试词均从第 1 秒持续到第 5 秒。在第 2、4 秒各显示 25%、75%，恢复播放后继续推进。两种 LDDC 文件另查译文和读音进度，Advanced LRC 另查伴唱归属。这一节记录初测，跨平台动效复测见下方。样本未覆盖所有第三方创作软件版本。
 
 ## 已有格式复测
 
@@ -64,9 +66,108 @@ Windows 完整播放器实测覆盖同名 LRC 自动匹配与 TTML 手动导入�
 
 离线导出测试把三条副轨分别写入歌词包，解包再匹配后，译文、罗马音、假名的第二个单元仍从第 1.7、1.5、1.2 秒开始。工程往返另核对局部校时、语言标记和带时间的注音。
 
-既有回读样本与需要指定帧率、时长的格式可参阅[格式审计](lyric-format-audit.md)和[逐例结果](data/lyric-formats.md)。
+既有回读样本与需要指定帧率、时长的格式可参阅[格式审计](lyric-format-audit.md)和[修复后逐例结果](data/lyric-formats-fixed.md)。
+
+## 歌词标注与多语言复测
+
+2026-12-31 在 Windows 上使用 Node.js 26.15.1 和隔离构建的 Electron 播放器复测。以下输入来自公开说明和自行构造的诊断文本。解析只读取本地文件，无需登录或请求生成服务。
+
+### 新增的读取路径
+
+| 文件 | 支持范围 | 时间和边界 |
+| --- | --- | --- |
+| [Sonic Visualiser](https://www.sonicvisualiser.org/doc/reference/5.0.1/en/) 的 `.svl` | 独立的时间点、文本或区间标注层。按模型的 `dataset` 选择有标签的事件 | 根据[模型采样率](https://github.com/sonic-visualiser/svcore/blob/default/data/model/Model.cpp)和[事件帧](https://github.com/sonic-visualiser/svcore/blob/default/base/Event.h)换算。区间终点用起始帧加长度后一次取整。跳过空标签，不加载工程引用的媒体或插件。没有时长的点不推算真实尾音 |
+| [SunoAPI 时间标注](https://docs.sunoapi.org/suno-api/get-timestamped-lyrics) `.json` | `data.alignedWords`、`alignedWords` 或独立词数组。空数组可回读同层的 `lrcText` | `startS`、`endS` 为秒。保留换行和词间空格，跳过单独成行的常见段名。该接口的导出约定不代表其他同名服务 |
+| [ElevenLabs 字符计时](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps)与[强制对齐](https://elevenlabs.io/docs/api-reference/forced-alignment/create) `.json` | 读取字符与起止秒数的三组等长数组，或读取 `characters` 内的计时对象。不重复叠加词数组 | 默认原文，原文轨为空值时才取规范化版本。数组不等长、逆序或跨轨错配时不拼接。只需导出对齐字段，不需要音频数据 |
+| [aeneas 同步映射](https://github.com/readbeyond/aeneas/blob/master/aeneas/syncmap/smfjson.py) `.json` | 读取 `fragments` 与分层 `children`。按段落下的句子显示，原文内可定位的子词用于逐字高亮 | 保留标点及词间空白。子词不能在原句中顺序定位时保留行时间。无时间的歌词不能靠此功能生成真实音节 |
+| [Aegisub 假名卡拉 OK](https://aegisub.org/docs/latest/furigana_karaoke/) `.ass`、`.ssa` | 读取逐音节的 `底文\|假名`，独立 `#` 延续上一主词，保留假名各自的起止，去掉读音前的排版标记 | [卡拉 OK 时间](https://aegisub.org/docs/latest/ass_tags/)按百分之一秒换算。只解析数据，不运行自动化模板，不改变视频字幕排版引擎 |
+
+字符或逐词流优先按原文件换行。完全没有换行的流遇到至少 2 秒停顿时另起一行。原始单个音节若跨行，文件没有给出换行的实际时刻，两侧沿用该音节时间。为限制资源占用，单个文本文件仍受 4,000,000 字节上限约束。新入口不增加网络下载后缀。
+
+### 同步问题与判定
+
+- [OpenLyrics](https://docs.openlyrics.org/en/latest/dataformat.html) 同一段落的不同 `lang`、`translit` 分开处理。保留和弦包住的歌词，按 `br`、`repeat` 和演唱次序展开。原文未计时时只在同段行数一致时对齐，缺译不会连带影响下一段。
+- [SXF](https://github.com/sonoxus/sxf) 保留多种译文和读音。Color Lyrics 的 `alternatives` 按[社区记录](https://github.com/librespot-org/librespot/issues/1262)兼容等长字符串数组，先对应原始索引再移除空事件。只在总长度匹配时按 Unicode 码点或 UTF-16 单位分词，避免拆开生僻字。
+- [AMLL](https://amll.dev/en/guides/lyric/ttml) 与 FIA 中，整句和逐字内容不一致时保留完整文字，不把不完整或倒序的时钟送去高亮。按主唱和伴唱分别处理。TTML 逐词嵌套注音继承所在词的时间，[分组底文](https://www.w3.org/TR/ttml2/#style-attribute-ruby)与读音逐项对应。复合词仍可有多个假名音节。
+- [WebVTT](https://www.w3.org/TR/webvtt1/#webvtt-cue-text) 原文没写语言时，同一句下带整行语言标记的翻译和读音也能分开。ASS 额外支持整份文件明确使用 `Original`、`Translation`、`Romaji`、`Kana` 等样式的约定。样式名不是 ASS 标准规定的角色。普通同刻对话和未声明的样式继续分行处理。
+- 已绑定同一时刻第二声部的读音，可由内容相同的副轨补全字钟。主词只有行时间时，也可按完整假名与送假名匹配。单个读音音节跨过两个底文范围时，不强行切分。副轨可使用 `.amll.ttml`、`.amll.json`、`.lyricsfile.yaml`、`.lyricsfile.yml`、`.sxf`、`.jams` 和 `.svl`，普通 YAML 与其他歌曲版本不会自动混入。
+
+### 实测结果
+
+[新增用例](../../tests/unit/lyric-alignment-imports.test.ts)包含 31 项。运行下列命令可检查时钟、文本、声部、错误输入与同目录查找。完整播放器使用临时曲库和静音文件，文件选择对话框返回指定的测试路径。
+
+```sh
+node node_modules/vitest/vitest.mjs run --config vitest.config.ts tests/unit/lyric-alignment-imports.test.ts tests/unit/lyric-companions.test.ts
+node scripts/audit-lyric-formats.mjs --check --corpus
+node tests/e2e/lyric-companions.mjs
+```
+
+- [逐例回读](data/lyric-formats-fixed.md)新增 6 组。手动选择 165/165、同名查找 178/178、无后缀识别 84/84、标签 23/23 通过。各列复用样本。字幕语料 349 份中，295 份默认参数通过，3 份指定帧率、48 份补时长、3 份倒推起点后通过。另有 5 份广播字幕通过正文检查。
+- [完整播放器](../../tests/e2e/lyric-companions.mjs)分别实测 LRC、TTML、JSON 主词配 Lyricsfile 译文和 SXF 罗马音及字符时间假名、带注音续音的 ASS、FIA、WebVTT。六组在播放页和桌面歌词均达到上文 2.5 秒与 4.5 秒的独立进度，暂停、前跳、回退与恢复播放通过。
+- 另核对 AMLL 局部读音未截断整句，SVL 在两行之间往返和区间终点正确，aeneas 逐词时间在第 2、4 秒的高亮为 25%、75%。本节记录最初的 Windows 验证。跨平台结果见下方交叉复测。
+
+## 新增格式与 57 组动效交叉复测
+
+本轮使用[完整播放器](https://github.com/AffectionParadise/LightMusic-Next/commit/e00e5f8eda129fbfe28c0bc80f2e87c73c060fc4)、[同一批自建文件](../../tests/helpers/lyric-companion-files.mjs)和 24 秒静音 WAV。Windows 在隔离目录运行，macOS 和 Linux 由[独立分支工作流](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52960495772)编译。每个系统都使用临时曲库，测试替身只向文件选择框提供路径。播放器自行查找配套文件、解码、切换动效并执行音频命令。
+
+### 从复现到修复
+
+- 带助词的「海へ」有独立读音「うみえ」。原先舞台把汉字上标与原文尾字拼成「うみへ」，同时丢失独立时间。带标点的「夜へ！」也曾把「ヨルエ」显示成「よるへ！」。[读音匹配](../../src/core/japanese.ts)兼容假名书写差异与助词发音，[舞台](../../src/core/foliaCaptions.ts)核对整轨后保留文件中的实际字形和时间。只列出汉字读音的文件仍补回原句其余文字，未计时部分保持常亮。常规播放页和桌面上标只绑定所属汉字的音节。
+- 重叠样本的两个译文音节分别为 1 至 5 秒和 4 至 5 秒。4.5 秒时，常规页显示 100% 和 50%，动效原先显示 87.5% 和 50%。[统一进度计算](../../src/core/wordProgress.ts)保持前一音节原有的扫动速度，从后一个音节开始时补齐前一个。[动效字幕](../../src/folia/CompanionCaptions.jsx)按轨取后继，不把下一行首字或无时间的文字当作本行终点。
+- [X11 首轮](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52958492281/job/163965258297)在花火的 SVL 时间点回跳中读到旧位置，媒体已到 2.5 秒，主词仍为 4.5 秒的进度。[Wayland 首轮](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52958492281/job/163965258471)的花火首帧超时。软件渲染下花火使用内置低负载档位，关闭全屏辉光，舞台帧率上限为 15 帧每秒。该设置限于普通播放舞台的本次运行，字幕沿用独立时钟，用户画质偏好和硬件渲染不变。
+- 两个 Linux 桌面的首轮测试还分别在 `mod:lizi-542-thunderhead:stage` 和 `mod:lizi-628-paperflash:stage` 切换第一份短文件时读到空画面。当时刚测完 22 秒的长句，短文件在该位置没有任何歌词。[复测](../../tests/e2e/folia-companions.mjs)先核验 22 秒回跳到 2.5 秒，再保持时刻切换文件，直接核验新内容，随后向前或向后定位。每次仍核对舞台可见内容、实际模式、音频会话和进度，没有放宽时限。这项调整区分两个操作，无法据此保证任意瞬间都没有过渡帧。
+
+### 输入与判定
+
+每个入口实测 24 组计时输入，共 1,368 个组合。每个组合检查 2.5 秒和 4.5 秒，合计 2,736 次定位读数。每组动效还用基准 TTML 做七次进度检查，包括跨行、回跳、恢复播放与长句后的回跳，另核对三轨长句完整换行、边界和控件遮挡。检查真实舞台的主词标识、当前词进度、字幕文字和着色进度。画布内的艺术字没有逐帧 OCR，测试也不衡量外部音频设备延迟。
+
+| 输入 | 数量 | 主要核对内容 |
+| --- | ---: | --- |
+| SunoAPI 对齐词、ElevenLabs 字符数组及强制对齐、aeneas | 4 | 换行、秒数、分层对齐。第一组同时读取 Lyricsfile 译文、SXF 罗马音和 ElevenLabs 假名 |
+| Sonic Visualiser | 3 | 时间点、文本、区间，按 48 kHz 采样帧换算 |
+| ASS、SSA、LDDC ASS、LDDC JSON | 4 | 假名续音、独立样式、译文和罗马音各自的分界 |
+| FIA、WebVTT、SXF、Color Lyrics、AMLL | 5 | 多语言择轨、内联时间、整行副轨、局部罗马音不截断全文 |
+| TTML | 2 | 逐词嵌套读音及分组注音，重复底文分别着色 |
+| LRC | 3 | 助词、片假名与标点、三条副轨重叠时间 |
+| Lyricsfile YAML、Advanced LRC、LAB | 3 | 主文件导入、歌手标记、100 纳秒单位 |
+
+单轨文件使用同名副轨，未提供音节时间的译文或读音只核对整行及显示区间。无时间轴的 OpenLyrics 在常规页检查两行原文、译文、罗马音和假名，保留未同步状态，单列于计时组合之外。[普通播放页及桌面歌词](../../tests/e2e/lyric-companions.mjs)另核对七组独立扫词样本的暂停、前进、回退与恢复播放，检查桌面注音和副轨进度。
+
+### 本轮完整播放器结果
+
+[逐文件与逐动效记录](data/lyric-companions-20261231.json)按运行环境保留实测计数和实际模式。表中每个组合都核验主词与三条副轨，纯文字和云阶单独计数。表内的花火就绪时间包含加载、调度及绘制。最长检查用时从读取舞台状态算到通过校验，包含跨进程通信与等待，不含打开文件的耗时，也不代表音频偏移。
+
+| 运行环境 | 渲染方式 | 文件组合通过 | 原动效 | 纯文字 | 云阶替代 | 花火就绪 | 单次文件检查最长用时 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows x64 | NVIDIA RTX 5080 Laptop，D3D11 | 1368/1368 | 57 | 0 | 0 | 169 ms | 429 ms |
+| [macOS 26 ARM64](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52960495772/job/163971912863) | 虚拟 Apple GPU，Metal | 1368/1368 | 57 | 0 | 0 | 142 ms | 392 ms |
+| [macOS 26 Intel](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52960495772/job/163971912823) | 虚拟机无 WebGL2 | 1368/1368 | 40 | 5 | 12 | 91 ms | 1889 ms |
+| [Linux X11](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52960495772/job/163971912540) | Xvfb，SwiftShader | 1368/1368 | 57 | 0 | 0 | 11396 ms | 1937 ms |
+| [Linux Wayland](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52960495772/job/163971912796) | Weston，SwiftShader | 1368/1368 | 57 | 0 | 0 | 4825 ms | 1372 ms |
+| Windows 无 WebGL | 禁用 GPU 和软件光栅化 | 1368/1368 | 40 | 5 | 12 | 41 ms | 1333 ms |
+
+- 六种运行环境各自通过 1,368 个计时组合的双点验证、399 次基准检查和 57 次三轨换行检查。表中的原动效、纯文字和云阶三列相加为 57。记录中的 `pass`、`text`、`partita` 分别对应这三列，字段顺序见 `columns`。
+- 常规播放页、桌面歌词和 OpenLyrics 正文检查均通过。Windows 硬件渲染的 2,736 个定位读数中，取样的宿主时钟与目标相符。恢复播放时，主词进度反推的时刻到宿主前后两次采样区间的最大距离约 31 毫秒。另用静音播放器检查输出阻塞、拖动、跨句短跳、倒退和恢复，均通过。
+- Apple Silicon 使用托管虚拟 Metal。Linux 使用 SwiftShader，其中 Wayland 运行在 Weston 下，客户端未设置 `DISPLAY`。Wayland 首次定位调谐时记录到一次字幕层尚未挂载，随后在原时限内显示正确，其他环境没有记录到同类读数。X11 的花火首帧仍偏慢，最长单次文件检查也接近两秒，结果不代表独立显卡的性能或连续播放帧率。
+- Intel 执行机未提供可用的 WebGL2。该环境的 5 组纯文字和 12 组云阶替代画面与 Windows 无 WebGL 对照一致。缺少同架构且有 WebGL2 的真实设备，不能据此认定这 17 组在 Intel Mac 上原画面通过。
+- 工作区回归通过 463 个测试文件、6,205 项单元测试。类型、ESLint、架构与简体中文注释检查通过。手选 165 项、同名查找 178 项、无后缀 84 项、内嵌标签 23 项回读通过。349 份历史字幕中默认参数直接匹配 295 份，另 54 份沿用前文所述的帧率或起止时间辅助选项。
+- 三端同版对照使用 `e00e5f8e`。另外以本轮测试期间更新的主分支 [`406baf28`](https://github.com/AffectionParadise/LightMusic-Next/commit/406baf28ba16ca90ee1b1d212820d60087535835) 为底，在 Windows 独立副本中叠加同样的歌词改动，验证 Folium 时钟变动。普通播放页、桌面歌词及 57 个原动效的 1,368 个组合通过。该集成构建只在 Windows 测试。
+- 完整播放器测试结束后，工作区另有 OpenLyrics 空行、扩展汉字分界、FIA 语言优先级和 TTML 语言标记的并行改动。保留这些改动后再次检查类型及 9 个相关测试文件，249 项通过。这些后续改动未计入上表的三端实测提交。
+
+### 复测范围与复现
+
+在源码根目录完成构建后，依次执行下面两项。不要在测试期间重建同一份产物。完整测试会核对清单中的全部 57 个入口。Windows 可单独设置 `FOLIA_TEST_NO_GL=1` 复核无 WebGL 的显示结果，设置 `FOLIA_SOFTWARE=1` 可使用 SwiftShader。Linux 需要可用的桌面会话，工作流通过[桌面启动脚本](../../tests/helpers/folia-companion-desktop.sh)分别启动 X11 或原生 Wayland 客户端。
+
+```sh
+node tests/e2e/lyric-companions.mjs
+node tests/e2e/folia-companions.mjs
+```
+
+下方保留此前基准文件试验的详细记录，包含旧版动效名称、备用画面和历史构建的验证结果。
 
 ## Folia 动效中的三条副轨
+
+本节为历史基准测试记录，保留当时的版本与统计口径。
 
 要同时查看假名、罗马音和译文，先在歌词设置中开启相应选项，再在动效设置中打开「显示底部字幕」，将「字幕排版」和「副轨偏好」都设为「自动」。自定义排版按用户指定的顺序显示。动效的独立译文开关可能影响自动模式。缺少某条副轨时不占空行，没有可靠音节时间时保留完整文字。
 

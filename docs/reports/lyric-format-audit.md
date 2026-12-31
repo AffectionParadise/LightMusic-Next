@@ -135,7 +135,7 @@ node tests/live/lyric-formats-live.mjs
 
 ## 修复后复测
 
-2026-12-20，Windows，Node.js 26.15.0。上文与[原表](data/lyric-formats.md)保留排查时的条件。本节和[修复后逐例表](data/lyric-formats-fixed.md)记录后续结果。使用原来的[文件及标签样本](../../tests/fixtures/lyric-format-cases.mjs)，未修改输入或期望。文件三列有重叠，不能将三列相加作为格式种数。
+2026-12-20，Windows，Node.js 26.15.0。上文与[原表](data/lyric-formats.md)保留排查时的条件。本节保留当日[文件及标签样本](../../tests/fixtures/lyric-format-cases.mjs)的结果，未修改原有输入或期望。[修复后逐例表](data/lyric-formats-fixed.md)在 2026-12-31 的[歌词标注与多语言复测](lyric-companion-sync.md#歌词标注与多语言复测)中新增了 6 组，因此总数有所增加。文件三列有重叠，不能将三列相加作为格式种数。
 
 | 入口 | 先前通过 |
 | --- | ---: |

@@ -6,9 +6,9 @@
 
 ## 文件与无后缀载荷
 
-打开文件可选 175 种后缀，同名候选列表 168 种，下载允许 29 种。字幕扩展引擎可用。
+打开文件可选 250 种后缀，同名候选列表 184 种，下载允许 29 种。字幕扩展引擎可用。
 
-仅在手动列表内的后缀有 `yaml`、`yml`、`c`、`dat`、`dv`、`htm`、`html`、`ini`、`xmp`。复合后缀也计入同名候选。
+仅在手动列表内的后缀有 `rlf`、`pk2`、`cur`、`lyr`、`ccst`、`nn`、`xvsq`、`vspx`、`ace`、`acep`、`acet`、`aisp`、`ds`、`dspx`、`tlp`、`tlpx`、`vvproj`、`vfp`、`vprx`、`ps_project`、`vog`、`y77`、`mtp`、`vshp`、`svip`、`svip3`、`vxf`、`tsmsln`、`tssprj`、`toml`、`edn`、`gp`、`gp4`、`gp5`、`gpx`、`krn`、`hum`、`nwctxt`、`onsong`、`tex`、`songpro`、`usr`、`bin`、`sng`、`foil`、`ppl`、`song`、`pro4`、`pro5`、`pro6`、`ptf`、`sbsong`、`wsg`、`wow-song`、`ews`、`ewsx`、`sqlite`、`db`、`mdb`、`yaml`、`yml`、`c`、`dat`、`dv`、`htm`、`html`、`ini`、`xmp`。复合后缀也计入同名候选。
 
 ### LRC、语言轨与编码
 
@@ -63,6 +63,17 @@
 | 伴随 .trans.txt<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
 | 伴随 .romalrc.lrc<br>`lrc` | 逐行+音<br>手动 — · 同名 通过 · 无后缀 — |
 | 伴随 .trans.ttml<br>`lrc` | 逐行+译<br>手动 — · 同名 通过 · 无后缀 — |
+
+### 对齐标注与多语言歌词
+
+| 样本与后缀 | 核对目标与结果 |
+| --- | --- |
+| SunoAPI 逐词导出<br>`json` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| ElevenLabs 字符时钟<br>`json` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| aeneas 词边界<br>`json` | 逐字<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| Sonic Visualiser 区间层<br>`svl` | 区间<br>手动 通过 · 同名 通过 · 无后缀 — |
+| Aegisub 注音续音与分轨<br>`ass` | 逐字+译+音+注音<br>手动 通过 · 同名 通过 · 无后缀 通过 |
+| OpenLyrics 转写和翻译<br>`xml` | 文本+译+音+假名<br>手动 通过 · 同名 通过 · 无后缀 通过 |
 
 ### 逐字歌词与平台封装
 
@@ -207,11 +218,11 @@
 | SMF 2 独立序列<br>`midi` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
 | RIFF RMID<br>`rmi` | 逐行<br>手动 通过 · 同名 通过 · 无后缀 — |
 
-手动共 159 项，通过 159。
+手动共 165 项，通过 165。
 
-同名共 172 项，通过 172。
+同名共 178 项，通过 178。
 
-无后缀共 79 项，通过 79。
+无后缀共 84 项，通过 84。
 
 ## 音频标签
 

@@ -317,6 +317,7 @@ const entries = [
   'docs/reports/rhythmica-projects.md',
   'docs/reports/data/lyric-formats.md',
   'docs/reports/data/lyric-formats-fixed.md',
+  'docs/reports/data/lyric-companions-20261231.json',
   'docs/guides/subtitle-format-index.md',
   'docs/guides/subtitle-format-index-special.md',
   'docs/architecture/media-capabilities.md',

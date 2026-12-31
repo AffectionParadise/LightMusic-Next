@@ -17,6 +17,8 @@ For English instructions, see the [overview](../../README.en.md) or open the [us
 
 在播放页的歌词菜单选「打开歌词文件」。可手动打开旧版 `.lml`，下载格式保持不变。Lyricsfile 自动关联用 `歌名.lyricsfile.yaml` 或 `歌名.lyricsfile.yml`。译文还可用 `歌名.tlyric.lrc`、`歌名.zh-Hans.lrc` 或 `歌名.en.lrc`，罗马音可用 `歌名.romalrc.lrc`。想明确指定一份译文时优先使用 `歌名.trans.lrc`。旧曲库缺少内嵌歌词时，重新扫描文件以读取原始标签。
 
+原文和读音可以使用不同文件格式。例如把 `歌名.json`、`歌名.zh-Hans.lyricsfile.yaml`、`歌名.ja-Latn.sxf`、`歌名.ja-Hira.json` 放在歌曲旁，分别作为主词、译文、罗马音和假名。在歌词显示选项中开启需要的轨道。主词只有行时间时，逐音节假名也能按完整读音匹配到对应汉字。支持的对齐文件和示例见[多轨同步实测](../reports/lyric-companion-sync.md#歌词标注与多语言复测)。
+
 帧计数或只有一个时间点的字幕，可先在「播放工具 → 字幕 → 下次导入时生效」指定编码、导入帧率、固定时长及倒推方向，再手动打开。PJS 默认用十分之一秒，导出软件用帧时勾选「PJS / 方括号按帧」。测试后把固定时长恢复为 0、帧率恢复为 25、编码恢复为自动，并取消额外勾选。自动同名查找仍用默认参数，不改写原文件。详见[格式复测及限制](../reports/lyric-format-audit.md#修复后复测)。
 
 1. 在播放页中手动选择的文件优先，仅对本次播放生效。切换歌曲会取消旧的网络请求和注音转换。
