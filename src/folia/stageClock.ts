@@ -12,6 +12,7 @@ export function stageClock(draw: Tick) {
   let anchor = 0
   let position = 0
   let still = false
+  let software = false
   let advancing = false
   let closed = false
   let generation = 0
@@ -31,16 +32,19 @@ export function stageClock(draw: Tick) {
   function tick(version: number) {
     if (closed || version !== generation || !sample) return
     const clock = sample
+    // 软件绘制阻塞时，设备也可能停在最后一个位置。最多补两个 40 毫秒采样，
+    // 倍速播放时也不能让副轨在媒体时间轴上多走超过 80 毫秒。
+    const horizon = software ? 0.08 / Math.max(1, clock.speed) : predictionLimit
     const elapsed = clock.previewDuration || still || !advancing
       ? 0
-      : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
+      : Math.max(0, Math.min(horizon, (Date.now() - clock.sent) / 1000))
     const time = clock.previewDuration ? previewTime(clock) : clock.time + elapsed * clock.speed
     const heard = (clock.mediaTime ?? clock.time) + elapsed * clock.speed
-    const synced = session === clock.session && advancing && !still && !clock.previewDuration && elapsed < predictionLimit
+    const synced = session === clock.session && advancing && !still && !clock.previewDuration && elapsed < horizon
     draw(clock.session, time, heard, synced)
     // 绘制会同步通知监听器，期间可能关闭或切换会话。
     if (closed || version !== generation) return
-    if (!still && elapsed < predictionLimit && advancing) frame = requestAnimationFrame(() => tick(version))
+    if (!still && elapsed < horizon && advancing) frame = requestAnimationFrame(() => tick(version))
     if (clock.previewDuration && still && !clock.paused) timer = setTimeout(() => tick(version), 125)
   }
 
@@ -65,8 +69,9 @@ export function stageClock(draw: Tick) {
       if (!accepts(next) || still || next.paused || next.buffering) return
       return samePreview(sample, next) ? previewTime(sample) : next.time
     },
-    configure(next: number | undefined, staticMode: boolean) {
+    configure(next: number | undefined, staticMode: boolean, softwarePlayback = false) {
       if (closed) return
+      software = softwarePlayback
       still = staticMode
       if (session !== next) {
         cancel()
