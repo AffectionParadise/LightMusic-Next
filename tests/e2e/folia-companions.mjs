@@ -490,7 +490,7 @@ try {
           const host = await handle.contentFrame()
           if (!host) throw Error('舞台文档已失效')
           const before = await media()
-          last = await host.evaluate(inspectStage, {
+          const inspect = () => host.evaluate(inspectStage, {
             id,
             requested,
             plain,
@@ -502,6 +502,15 @@ try {
             moving,
             baseline: moving ? row.samples.at(-1).progress : null
           })
+          last = await inspect()
+          // 暂停定位时宿主时钟先变化，沙箱随后才收到位置。在原期限内重读同一文档，
+          // 避免两次主进程查询与查找新窗口把剩余时间耗在已经过期的画面上。
+          // 恢复播放仍需逐次配对音频读数，不能用较长的时钟区间掩盖延迟。
+          while (!moving && last.error && Date.now() + 65 < deadline && !host.isDetached()) {
+            if (last.caption === null && !row.missing) row.missing = { phase, ...last, before }
+            await w.waitForTimeout(65)
+            last = await inspect()
+          }
           const after = await media()
           last.before = before
           last.after = after

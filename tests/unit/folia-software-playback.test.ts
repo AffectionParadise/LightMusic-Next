@@ -39,7 +39,10 @@ it.each([
   const end = code.lastIndexOf('try {', code.indexOf('const lyricIndex', begin))
   expect(begin).toBeGreaterThan(0)
   expect(end).toBeGreaterThan(begin)
-  const first = { lines: [{ startTime: 1, endTime: 5, fullText: '天' }], staticMode: false, isPaused: () => true }
+  const first = {
+    lines: [{ startTime: 1, endTime: 5, fullText: '天' }],
+    song: null, seed: null, staticMode: false, isPaused: () => true
+  }
   const session = createLiziSession(id, first)!
   const ctx = session.context
   const send = vi.fn()

@@ -237,6 +237,21 @@ function Stage({ port }) {
             }
           }
         }
+        // 町景的自动降档只统计连续播放帧。暂停定位也会渲染阴影和倒影，
+        // 软件后端直接沿用低分辨率并关闭额外的离屏绘制，保留场景和歌词本身。
+        if (software && mode === 'machi' && props.visualizerTunings?.machi) {
+          const scene = props.visualizerTunings.machi
+          props.visualizerTunings = {
+            ...props.visualizerTunings,
+            machi: {
+              ...scene,
+              quality: {
+                ...scene.quality, renderScale: 'global', antialias: 'global',
+                shadows: 'off', reflections: 'off', glow: false
+              }
+            }
+          }
+        }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
         if (analysisSession !== session || song !== props.seed) {
