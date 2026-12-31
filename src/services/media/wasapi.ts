@@ -83,6 +83,7 @@ export class Output {
   private stoppedBy: OutputReopen['reason'] = 'playback'
   private proc?: ReturnType<typeof sinkProcess>
   private ready = ''
+  private primedBlocks = 0
   private pendingSession?: number
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
@@ -193,6 +194,7 @@ export class Output {
           quality,
           lowLatency
         ))
+        this.primedBlocks = 0
         let diagnostic = ''
         let log = ''
         proc.on('error', () => {
@@ -233,8 +235,12 @@ export class Output {
       open(0)
     }
     if (!this.ready) {
-      if (this.proc && this.proc.stdin.writable && this.proc.stdin.writableLength < 8192)
+      // 写入系统管道的静音已不计入 writableLength。只给每次格式协商预填两块，
+      // 避免冷启动期间的静音排到首段音乐前，导致设备已就绪却迟迟听不到声音。
+      if (this.primedBlocks < 2 && this.proc?.stdin.writable && this.proc.stdin.writableLength < 8192) {
+        this.primedBlocks++
         this.proc.stdin.write(Buffer.alloc(4096))
+      }
       return
     }
     const child = this.proc

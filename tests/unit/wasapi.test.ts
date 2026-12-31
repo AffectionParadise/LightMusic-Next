@@ -311,3 +311,24 @@ it('does not retry a missing endpoint or renegotiate a failed live stream', () =
   expect(children).toHaveLength(2)
   expect(fallback).toHaveBeenCalledTimes(2)
 })
+
+it('每条协商管道最多预填两块静音，降档重试和就绪后各自独立', () => {
+  const { children, push, reject, report, fallback, output } = setup()
+  const check = (index: number) => {
+    for (let i = 0; i < 100; i++) {
+      push()
+      const block = children[index].stdin.read()
+      if (i < 2) expect(block).toEqual(Buffer.alloc(4096))
+      else expect(block).toBeNull()
+    }
+  }
+  check(0)
+  reject(children[0])
+  check(1)
+  children[1].stdout.write(caps + '96000\n')
+  push()
+  expect(children[1].stdin.read()).toEqual(Buffer.alloc(4096, 1))
+  expect(report).toHaveBeenCalledOnce()
+  expect(fallback).not.toHaveBeenCalled()
+  output.stop()
+})
