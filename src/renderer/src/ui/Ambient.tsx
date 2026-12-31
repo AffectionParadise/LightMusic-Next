@@ -1,7 +1,7 @@
 import { useLinkLimit, useMotion } from '../lib/useMotion'
 import { useSoftwareMix } from '../lib/useSoftwareMix'
 import { playbackAnalysis, useExporting } from '../lib/playbackAnalysis'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
 import { ambientFrameDue } from '../../../core/ambientMotion'
 import { createBackgroundLifecycle } from '../../../core/backgroundLifecycle'
 import { linkedPicture, type Scene } from '../../../shared/appearance'
@@ -34,15 +34,19 @@ type Props = {
   binRate?: number
   meter?: Meter
   suspended?: boolean
+  parked?: boolean
   preview?: boolean
 }
-export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = false, preview = false }: Props) {
+export function Ambient({
+  s, theme, scene, bins, binRate, meter, suspended = false, parked = false, preview = false
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const asleep = useRef(suspended)
-  const wake = useRef<() => void>(() => {})
+  const wake = useRef<(() => void) | undefined>(undefined)
   const phase = useRef({ time: 0, texture: 0 })
   const previousLink = useRef(false)
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
+  const [retry, retryWithArtwork] = useReducer((revision: number) => revision + 1, 0)
   const lifecycle = useRef(createBackgroundLifecycle({ firstFrameTimeout: 1000 }))
   const track = active(s)
   const {
@@ -80,7 +84,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     link?.setSession(token)
     asleep.current = suspended
     current.current = { playing, audio: s.playing, tuning: p, meter, analysis }
-    wake.current()
+    wake.current?.()
   }, [link, token, playing, s.playing, suspended, linkStyle, linkAmount, linkResponse, meter, analysis])
   useLayoutEffect(() => {
     if (linked) {
@@ -92,6 +96,11 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     }
   }, [linked, token, bins, binRate, s.playing, suspended])
   useEffect(() => {
+    // 长时间最小化只保留已合成的可见画布。恢复时新纹理准备好之前，窗口首帧仍有背景。
+    if (parked) {
+      cached.current = null
+      return
+    }
     const el = canvas.current!
     const g = el.getContext('2d')!
     const settings: Settings = { ...current.current.tuning, ...JSON.parse(key) }
@@ -140,7 +149,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     // 关闭联动时从最后一帧淡回基础背景，快速反向操作沿用当前画布。
     const settling = previousLink.current && !linked && !limited
-    const fade = reduce ? 0 : el.dataset.art === identity
+    const fade = reduce ? 0 : el.dataset.art === identity && !lifecycle.current.snapshot().fallback
       ? settling ? Math.min(200, settings.fade) : 0
       : preview ? 0 : settings.fade
     lifecycle.current.setFadeDuration(fade)
@@ -447,7 +456,13 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
         cached.current?.key === artKey
           ? cached.current.art
           : await loadArtwork({ settings, url, fallback, base, fg, accent, imagePosition })
-      if (disposed || timedOut || fallbackMode) return
+      if (disposed) return
+      // 解码可能晚于首帧期限。旧绘制批次已经结束，只让仍挂载的请求用解码结果重新绘制一次。
+      if (timedOut || fallbackMode) {
+        cached.current = { key: artKey, art: loaded }
+        retryWithArtwork()
+        return
+      }
       if (!lifecycle.current.isCurrent(generation) && !lifecycle.current.isPending(generation)) return
       art = loaded
       cached.current = { key: artKey, art }
@@ -469,6 +484,8 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
     void prepare()
     return () => {
       disposed = true
+      // 停绘后不能通过唤醒闭包继续持有原图、离屏画布和上一帧缓冲。
+      wake.current = undefined
       window.clearTimeout(transitionTimer)
       delete el.dataset.linkFps
       delete el.dataset.linkBeat
@@ -483,7 +500,7 @@ export function Ambient({ s, theme, scene, bins, binRate, meter, suspended = fal
       document.documentElement.removeEventListener('pointerleave', reset)
       if (transition.changed) lifecycle.current.cancel(generation)
     }
-  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, link, linked])
+  }, [key, url, fallback, base, fg, accent, imagePosition, reduce, limited, save, idle, scene, preview, lyricPlayer, link, linked, parked, retry])
   return (
     <canvas
       className="ambient"

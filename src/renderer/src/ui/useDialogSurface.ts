@@ -98,15 +98,22 @@ function clearSurface() {
   root.removeProperty('--dialog-fade')
 }
 
-export function useDialogSurface(scene?: SceneSource) {
+export function useDialogSurface(scene?: SceneSource, suspended = false) {
   const blending = useRef<Animation[]>([])
+  const published = useRef<string | undefined>(undefined)
   const key = useMemo(() => scene && JSON.stringify(scene), [scene])
   useEffect(() => {
     const root = document.documentElement.style
-    if (!key) {
+    if (suspended || !key) {
       blending.current.forEach((animation) => animation.cancel())
+      blending.current = []
+      root.removeProperty('--dialog-previous')
+      // 最小化时取消在途绘制，只留已发布的压缩图。切到系统材质或关闭控件仍走完整清理。
+      if (suspended) return
+      published.current = undefined
       return clearSurface()
     }
+    if (published.current === key && root.getPropertyValue('--dialog-art')) return
     const source: SceneSource = JSON.parse(key)
     let cancelled = false
     let idle = 0
@@ -141,6 +148,7 @@ export function useDialogSurface(scene?: SceneSource) {
               'rgb(' + [r, g, b].join(' ') + ')',
               source.settings.fade
             )
+            published.current = key
             if (!animations) return
             blending.current = animations
             await Promise.allSettled(animations.map((animation) => animation.finished))
@@ -166,6 +174,6 @@ export function useDialogSurface(scene?: SceneSource) {
       cancelIdleCallback(idle)
       reader.abort()
     }
-  }, [key])
+  }, [key, suspended])
   useEffect(() => clearSurface, [])
 }

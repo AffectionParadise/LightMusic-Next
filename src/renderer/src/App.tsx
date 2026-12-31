@@ -226,11 +226,12 @@ export function App() {
       {videoPip.host && t?.video && (
         <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.overlays || p.powerSave} />
       )}
-      {!parked && !s.materialActive && (
+      {!s.materialActive && (
         <Ambient
           s={s}
           theme={theme}
           suspended={suspended}
+          parked={parked}
           scene={animated ? 'visual' : full ? 'player' : 'home'}
           bins={clock.session === s.session ? clock.bins : undefined}
         />

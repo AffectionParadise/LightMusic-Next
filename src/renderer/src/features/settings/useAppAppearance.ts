@@ -105,7 +105,7 @@ export function useAppAppearance(
     () => (s.materialActive || suspended ? undefined : sceneSource(s, theme, 'dialog', t?.cover)),
     [s, theme, suspended, t?.cover]
   )
-  useDialogSurface(dialogScene)
+  useDialogSurface(dialogScene, suspended && !s.materialActive)
   const coverColor = sampled
     ? 'oklch(from ' +
       sampled +
