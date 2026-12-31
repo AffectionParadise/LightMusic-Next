@@ -78,8 +78,8 @@ export const playbackSettingsHelp = {
     'If a selected headset or speaker disconnects, audio may play through the system speakers. Switch back when the same device returns. Disable to keep the default after disconnection.'
   ],
   bufferSeconds: [
-    '按码率估算预读时长，和容量限制取较小值。0 表示只按容量控制。分段媒体按整段加载。设置值超过首段时，起播最多额外等待 2.5 秒准备下一段。浏览器还会单独缓冲。',
-    'Target read-ahead based on bitrate, limited by the byte budget. Zero uses the byte budget alone. HLS uses whole segments. A target longer than the first segment allows up to 2.5 s of extra startup buffering. Browser buffering is separate.'
+    '按码率估算预读时长，和容量限制取较小值。设为 0 时，点播 HLS 根据网速自动调整，其他媒体按容量控制。分段媒体按整段加载。设置值超过首段时，起播最多额外等待 2.5 秒准备下一段。浏览器还会单独缓冲。',
+    'Target read-ahead based on bitrate, limited by the byte budget. At zero, on-demand HLS adapts to network speed and other media use the byte budget alone. HLS uses whole segments. A target longer than the first segment allows up to 2.5 s of extra startup buffering. Browser buffering is separate.'
   ],
   memoryReplay: [
     '默认开启。完整接收后，同一首歌按相同音质重播或定位时复用内存中的音频，最多 64 MiB，受在线容量上限约束。开启磁盘缓存时改用磁盘。退出或清理在线音频时释放。',
@@ -110,12 +110,12 @@ export const playbackSettingsHelp = {
     'Shared mode lets other apps play audio. WASAPI exclusive reserves the device. Switch to Shared if audio stops or another app needs the device.'
   ],
   resampleQuality: [
-    '音源和输出采样率不同时才需要转换。提高转换质量会增加处理器负载。',
-    'Resampling is needed when source and output rates differ. Higher quality uses more CPU.'
+    'WASAPI 输出需要转换采样率时使用。数值越高，转换质量越高，处理器负载也越大。切换到系统共享后保留设置。',
+    'Applies when WASAPI needs to resample. Higher values improve quality and use more CPU. System shared output keeps this setting for later.'
   ],
   lowLatency: [
-    '缩短音频缓冲以加快操作响应。如果播放出现断音，尝试关闭此项。',
-    'Reduce buffering for faster response. Turn this off if you hear dropouts.'
+    '请求 WASAPI 缩短音频缓冲以加快响应。实际延迟取决于设备，出现断音时可关闭此项。',
+    'Ask WASAPI for a shorter buffer. Actual latency depends on the device. Turn this off if you hear dropouts.'
   ],
   depth: [
     '设备不支持所选位深时会尝试兼容格式。播放时可在音频输出栏查看实际格式，24 位音频也可能使用 32 位容器。',

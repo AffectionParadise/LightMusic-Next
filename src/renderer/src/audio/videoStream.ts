@@ -1,6 +1,6 @@
 import { dashTier } from '../../../shared/bili'
 import type { Track, Prefs } from '../../../shared/model'
-import { bufferGoal } from '../../../core/hlsBuffer'
+import { bufferGoal, vodBufferLimits } from '../../../core/hlsBuffer'
 import type Hls from 'hls.js'
 // 交叉淡化可能同时存在两条独立生命周期的媒体源管线。
 type Stream = {
@@ -88,6 +88,7 @@ export async function attachStream(
     loader.on(Hls.Events.LEVEL_LOADED, (_, data) => {
       slot.live = data.details.live
     })
+    const limit = vodBufferLimits(loader.config)
     let slow = 0
     loader.on(Hls.Events.FRAG_BUFFERED, (_, data) => {
       const { frag, stats } = data
@@ -103,7 +104,8 @@ export async function attachStream(
           buffered = el.buffered.end(i) - el.currentTime
       }
       const target = bufferGoal(settings.bufferSeconds, frag.duration, ratio, buffered)
-      if (!slot.live) loader.config.maxBufferLength = target
+      if (!dash && slot.live === false) limit(target, frag.duration)
+      else if (!slot.live) loader.config.maxBufferLength = target
       slow = ratio < 1.05 ? slow + 1 : 0
       slot.stats = {
         kbps: Math.round(bandwidth / 1000),

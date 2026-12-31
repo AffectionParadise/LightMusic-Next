@@ -1,5 +1,5 @@
 import { fingerprint, relocationCandidates } from '../../src/services/library/fileMatch'
-import { bufferGoal } from '../../src/core/hlsBuffer'
+import { bufferGoal, vodBufferLimits } from '../../src/core/hlsBuffer'
 import { readClock } from '../../src/services/lyrics/productionText'
 import { podcastFeed, subscription } from '../../src/services/catalogue/podcast'
 import { configuration, recognize, speechJob } from '../../src/services/library/offlineTools'
@@ -473,4 +473,31 @@ it('checks source, strong version, range and disk integrity before resuming a pa
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+it('点播限制前后缓存，慢网可扩展，内存告警后不再抬高上限', () => {
+  const limits = { maxBufferLength: 40, maxMaxBufferLength: 600,
+    backBufferLength: Infinity, frontBufferFlushThreshold: Infinity }
+  const apply = vodBufferLimits(limits)
+  apply(15, 1)
+  expect(limits).toEqual({ maxBufferLength: 15, maxMaxBufferLength: 15,
+    backBufferLength: 45, frontBufferFlushThreshold: 45 })
+  apply(60, 6)
+  expect(limits.maxMaxBufferLength).toBe(60)
+  limits.maxMaxBufferLength = 29
+  apply(15, 1)
+  apply(90, 12)
+  expect(limits.maxMaxBufferLength).toBe(29)
+  expect(limits.maxBufferLength).toBe(29)
+  expect(limits.frontBufferFlushThreshold).toBe(45)
+})
+it('两台点播各自保留手动上限与超长分片空间', () => {
+  const manual = { maxBufferLength: 8, maxMaxBufferLength: 8,
+    backBufferLength: Infinity, frontBufferFlushThreshold: Infinity }
+  const automatic = { ...manual, maxMaxBufferLength: 600 }
+  vodBufferLimits(manual)(8, 10)
+  vodBufferLimits(automatic)(90, 65)
+  expect(manual.maxMaxBufferLength).toBe(8)
+  expect(automatic.maxMaxBufferLength).toBe(130)
+  expect(automatic.backBufferLength).toBe(130)
 })
