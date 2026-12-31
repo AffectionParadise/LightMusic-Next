@@ -18,6 +18,7 @@ import { SectionTips } from '../settings/SectionTips'
 import { helpTip } from '../settings/settingHelp'
 import { ToneControls, speedControl } from '../settings/ToneControls'
 import { Advanced, Channels } from './Effects'
+import { studioSettings } from './presetSettings'
 import { Equalizer } from './Equalizer'
 import { ViperPanel } from './ViperPanel'
 import './studio.css'
@@ -145,7 +146,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             aria-label={reset}
             {...helpTip('resetEffects', en)}
             onClick={() => {
-              speedControl(shared).resetWith({ ...sound, ...ddcDefaults, deviceVoice: 'flat', earEnabled: false })
+              speedControl(shared).resetWith({ ...studioSettings(sound), ...ddcDefaults, deviceVoice: 'flat', earEnabled: false })
               resetTuning((session) => session + 1)
               write(sound.taps.join(', '))
             }}

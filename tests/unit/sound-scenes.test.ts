@@ -13,7 +13,7 @@ import {
   type ListeningPrefs
 } from '../../src/shared/listening'
 import { update } from '../../src/main/preferences/preferences'
-import { presetSettings } from '../../src/renderer/src/features/effects/presetSettings'
+import { presetSettings, studioSettings } from '../../src/renderer/src/features/effects/presetSettings'
 
 type Stage = {
   port: {
@@ -75,6 +75,16 @@ it('bypasses seating for old full presets and leaves it unchanged for EQ-only pr
   Reflect.deleteProperty(values, 'seatMode')
   expect(presetSettings({ name: 'Legacy', values })).toMatchObject({ seatMode: 'off', seatPosition: 7 })
   expect(presetSettings({ name: 'Legacy', values, eqOnly: true })).not.toHaveProperty('seatMode')
+})
+it('keeps sampling, playback fades and unrelated preferences outside effect presets', () => {
+  const p = { ...structuredClone(defaults), autoRate: false, rate: 48000, fade: 700, mute: false }
+  const values = { ...structuredClone(sound), pitch: 4, mute: true }
+  const patch = presetSettings({ name: 'Studio', values })
+  update(p, patch)
+  expect(p).toMatchObject({ pitch: 4, autoRate: false, rate: 48000, fade: 700, mute: false })
+  update(p, studioSettings(sound))
+  expect(p).toMatchObject({ pitch: 0, autoRate: false, rate: 48000, fade: 700, mute: false })
+  expect(values).toMatchObject({ autoRate: true, rate: 44100, fade: 0, mute: true })
 })
 it('keeps old profiles dry, rejects invalid seats and mirrors the path correction', () => {
   const p = structuredClone(defaults)

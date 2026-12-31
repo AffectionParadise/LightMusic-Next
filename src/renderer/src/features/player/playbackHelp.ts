@@ -88,12 +88,12 @@ export const playbackHelp = {
     'Match local titles, artists, albums, genres, tempo, key and loudness. Recent plays rank lower. Select a track to play it next. Files stay separate.'
   ],
   trackSpeed: [
-    '只为当前媒体保存播放速度。选“跟随全局”可恢复音乐或视频的通用速度。',
-    'Save a speed just for this title. Choose Default to use the music or video speed from settings.'
+    '本曲速度优先于全局速度。启用后，播放栏、迷你窗口和音效里的调速只影响本曲。在「播放工具 → 播放偏好」选“跟随全局”即可取消。',
+    'A track speed overrides the default. The player bar, mini player and Effects then change only this track. Choose Default under Playback tools → Playback to remove the override.'
   ],
   sleepTimer: [
-    '倒计时包含暂停和电脑睡眠时间。按曲数只计自然结束，手动切歌不扣次数。到点后听完只等当时那一首，按下一首会暂停。默认暂停，选择退出轻音只对本次定时生效。',
-    'Duration includes pauses and computer sleep. Skips do not count as completed tracks. Finish track waits only for the song playing at the deadline. Skipping it pauses playback. Quit applies to this timer only.'
+    '倒计时包含暂停和电脑睡眠时间。按曲数只计自然结束，手动切歌不扣次数。“到点后听完”只等当时那一首，切歌或到达最晚时刻会提前结束等待。默认暂停，选择退出轻音只对本次定时生效。',
+    'Duration includes pauses and computer sleep. Skips do not count toward the track total. Finish track waits only for the current song, until it ends, you skip it or the cutoff arrives. The default is Pause. Quit applies to this timer only.'
   ],
   captionFiles: [
     '加载主字幕会替换已载入的轨道。添加副字幕可保留主轨，本地视频还可读取内嵌轨。清除会卸载所有轨道和本次校对记录。',

@@ -54,7 +54,7 @@ export function PlaybackBar({
     const rollback=window.setTimeout(()=>commit(undefined),600)
     return ()=>window.clearTimeout(rollback)
   },[lift,pending])
-  const clamp = (n:number) => Math.round(Math.min(2048,window.innerHeight/2,Math.max(0,n)))
+  const clamp = (n:number) => Math.min(2048, Math.floor(window.innerHeight / 2), Math.max(0, Math.round(n)))
   function cancel() {
     drag.current = null
     previewLift(undefined)

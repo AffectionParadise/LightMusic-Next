@@ -126,6 +126,7 @@ export function DesktopToolbar({
             className="btn"
             aria-label={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
             data-tip={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
+            aria-description={settingHelp('deskTop', en)}
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
           >
@@ -144,6 +145,7 @@ export function DesktopToolbar({
             className="btn"
             aria-label={cn('锁定', 'Lock')}
             data-tip={cn('锁定', 'Lock')}
+            aria-description={settingHelp('lock', en)}
             onClick={() => set({ lock: true })}
           >
             <Icon name="lock" />

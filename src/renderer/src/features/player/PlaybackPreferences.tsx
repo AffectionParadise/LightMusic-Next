@@ -1,5 +1,6 @@
 import { AudioLines as ActionAudioLines, Cpu as ActionCpu, ScanText as ActionScanText, Split as ActionSplit } from 'lucide-react'
 import { active } from '../../../../shared/model'
+import { quickPlaybackRates } from '../../../../shared/playbackTools'
 import { media } from '../../audio/audio'
 import { streamStatus } from '../../audio/videoStream'
 import type { Shared } from '../../lib/appContract'
@@ -31,6 +32,12 @@ export function PlaybackPreferences({ s, en, send, time, cmd }: Pick<Shared, 's'
   const tools = s.tools
   if (!t || !tools) return null
   const n = tools.notes
+  const rates = [0, ...quickPlaybackRates, 2.5, 3]
+  // 音效面板可以微调到预设之间，不在选项里的值会被原生下拉框误显示为第一项。
+  if (n.speed && !rates.includes(n.speed)) {
+    rates.push(n.speed)
+    rates.sort((a, b) => a - b)
+  }
   const cn = (zh: string, english: string) => en ? english : zh
   return (
     <>
@@ -40,7 +47,7 @@ export function PlaybackPreferences({ s, en, send, time, cmd }: Pick<Shared, 's'
         <h3>{cn('播放速度', 'Playback speed')}</h3>
         <SettingRow pref="trackSpeed" title={cn('本曲速度', 'Track speed')} en={en}>
           <select value={n.speed || 0} onChange={(e) => cmd('speed', +e.target.value)}>
-            {[0, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => (
+            {rates.map((v) => (
               <option key={v} value={v}>
                 {v ? v + '×' : cn('跟随全局', 'Default')}
               </option>

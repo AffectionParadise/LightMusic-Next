@@ -91,6 +91,14 @@ export function Editor({
     (s.prefs.mode === 100 ||
       (s.prefs.mode === 102 && +tracks > s.queue.length - s.queue.findIndex((e) => e.key === s.current)))
   const action = quit ? cn('退出轻音', 'Quit LightMusic') : cn('暂停', 'Pause')
+  const cutoffHelp = cn(
+    '即使歌曲还没播完，到这个时刻也会执行定时操作。请核对下方预览中的日期。',
+    'The timer acts at this cutoff even if the song is still playing. Check the date in the preview below.'
+  )
+  const fadeHelp = cn(
+    '在预计停止前逐渐减小音量，不改变平时的音量设置。视频和受保护音轨不支持淡出。',
+    'Gradually lower the volume before the timer ends without changing your usual volume. Unavailable for videos and protected audio.'
+  )
   const button = conflict
     ? cn('退出循环并开始', 'Exit loop and start')
     : !editing
@@ -204,10 +212,11 @@ export function Editor({
       <Reveal>
         {byEnd && (
           <div className="sleep-option">
-            <label className="sleep-finish">
+            <label className="sleep-finish" data-tip={cutoffHelp}>
               <input
                 type="checkbox"
                 checked={limited}
+                aria-description={cutoffHelp}
                 onChange={() => {
                   limitEnd(!limited)
                   changeDate()
@@ -231,10 +240,11 @@ export function Editor({
           </div>
         )}
       </Reveal>
-      <div className="sleep-option">
+      <div className="sleep-option" data-tip={fadeHelp}>
         <span>{cn('柔和淡出', 'Fade out')}</span>
         <Segments
           label={cn('淡出时长', 'Fade duration')}
+          title={fadeHelp}
           items={[cn('不淡出', 'Off'), cn('15 秒', '15 s'), cn('30 秒', '30 s')]}
           disabled={[false, !!track?.video || !!s.mePlayback, !!track?.video || !!s.mePlayback]}
           value={(fade || 0) / 15}

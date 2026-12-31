@@ -1,4 +1,8 @@
 import type { SleepOptions, SleepPlan, SleepResult } from './sleepClock'
+
+// 迷你窗口只能选这些快捷档位，本曲的精细调节和跟随全局仍由主窗口负责。
+export const quickPlaybackRates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+
 // Folia 评论可无时间、时间为零或有时间无文字。即使标签缩写，每条仍保留一个可定位书签。
 export type Moment = {
   kind: 'tag' | 'untimed' | 'comment' | 'pin'

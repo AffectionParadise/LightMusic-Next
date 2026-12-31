@@ -16,6 +16,7 @@ export function speedControl({ s, send, set }: Context) {
       : set({ [key]: value })
   return {
     key,
+    help: override ? 'trackSpeed' : key,
     override,
     value: override || s.prefs[key],
     change,
@@ -55,7 +56,7 @@ export function ToneControls({ s, en, set, send }: Context & Pick<Shared, 'en'>)
           {cn('原速原调', 'Reset')}
         </button>
       </div>
-      <SettingExplanation pref={speed.key} en={en} title={speedName}>
+      <SettingExplanation pref={speed.help} en={en} title={speedName}>
         <Slider
           label={speedName}
           min={0.5}

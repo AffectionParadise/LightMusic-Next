@@ -9,6 +9,7 @@ import { Choice, MenuButton } from '../../ui/Popups'
 import { rangeStyle } from '../../ui/Inputs'
 import { Progress } from '../../ui/Progress'
 import { active } from '../../../../shared/model'
+import { quickPlaybackRates } from '../../../../shared/playbackTools'
 import { regularPreset, regularPresetLabel, type RegularAppearance } from '../../../../shared/regularAppearance'
 import { role } from '../../audio/audio'
 import { LyricStatus } from '../lyrics/LyricStatus'
@@ -169,14 +170,14 @@ export function playbackControls({ shared, time, total, full, animated, liked, n
       {animated && <span>{names[mode]}</span>}
     </MenuButton>
   )
-  const { value: speed, change: changeSpeed } = speedControl(shared)
+  const { value: speed, change: changeSpeed, help: speedHelp } = speedControl(shared)
   const speedItems = (
     <>
-      {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((n) => (
+      {quickPlaybackRates.map((n) => (
         <Choice
           key={n}
           icon="speed"
-          hint={settingHelp(t?.video ? 'videoSpeed' : 'speed', en)}
+          hint={settingHelp(speedHelp, en)}
           active={speed === n}
           click={() => changeSpeed(n)}
         >

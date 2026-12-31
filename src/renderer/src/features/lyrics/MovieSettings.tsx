@@ -405,6 +405,12 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
                 ['lower', tr('下方', 'Bottom')]
               ]}
             />
+            <p className="movie-note">
+              {tr(
+                '按剪辑项目选择横竖屏和帧率。1080p 比 720p 更清晰，导出通常更慢。字幕位置只影响导出画面。',
+                'Match the orientation and frame rate to your project. 1080p is sharper than 720p but usually takes longer to export. Caption position applies only to this video.'
+              )}
+            </p>
           </fieldset>
           <Reveal>{busy && (
             <p className="movie-note">

@@ -11,7 +11,9 @@ import {
   miniPanels
 } from '../../../../core/mini'
 import { active } from '../../../../shared/model'
-import { type SettingKey, settingHelp } from '../settings/settingHelp'
+import { quickPlaybackRates } from '../../../../shared/playbackTools'
+import { type SettingKey, helpTip, settingHelp } from '../settings/settingHelp'
+import { speedControl } from '../settings/ToneControls'
 import { MiniQueue } from './MiniQueue'
 import { Segments, Icon } from '../../ui/Controls'
 import { windowPresets } from '../../../../core/layout'
@@ -47,7 +49,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
   function flag(key: SettingKey, label: string, checked: boolean, click: () => void, icon: ReactNode) {
     return (
       <button
-        data-tip={settingHelp(key, en)}
+        {...helpTip(key, en)}
         className="mini-flag"
         role="switch"
         aria-checked={checked}
@@ -64,12 +66,13 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
     const modes = en
       ? ['Stop after track', 'Repeat one', 'Sequential', 'Repeat all', 'Shuffle']
       : ['播完暂停', '单曲循环', '顺序播放', '列表循环', '随机播放']
-    const speed = t?.video ? 'videoSpeed' : 'speed'
-    const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    const speed = speedControl(props)
+    const speedName = speed.override ? cn('本曲速度', 'Track speed')
+      : t?.video ? cn('视频速度', 'Video speed') : cn('播放速度', 'Playback speed')
     const orderIcons = ['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const
     return (
       <div className="mini-options">
-        <div className="mini-label">
+        <div className="mini-label" {...helpTip('mode', en)}>
           {cn('播放模式', 'Playback order')}
           <strong>{modes[p.mode - 100]}</strong>
         </div>
@@ -82,17 +85,17 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           value={p.mode - 100}
           change={(i) => set({ mode: 100 + i })}
         />
-        <div className="mini-label">
-          {t?.video ? cn('视频速度', 'Video speed') : cn('播放速度', 'Playback speed')}
-          <strong>{p[speed]}×</strong>
+        <div className="mini-label" {...helpTip(speed.help, en)}>
+          {speedName}
+          <strong>{speed.value}×</strong>
         </div>
         <Segments
           className="mini-segments"
-          label={t?.video ? cn('视频速度', 'Video speed') : cn('播放速度', 'Playback speed')}
-          title={settingHelp(speed, en)}
-          items={speeds.map((value) => value + '×')}
-          value={speeds.indexOf(p[speed])}
-          change={(i) => set({ [speed]: speeds[i] })}
+          label={speedName}
+          title={settingHelp(speed.help, en)}
+          items={quickPlaybackRates.map((value) => value + '×')}
+          value={quickPlaybackRates.indexOf(speed.value)}
+          change={(i) => speed.change(quickPlaybackRates[i])}
         />
         {flag('mute', cn('静音', 'Mute'), p.mute, () => set({ mute: !p.mute }), <Icon name={p.mute ? 'unmute' : 'mute'} />)}
       </div>
@@ -123,7 +126,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           value={miniWidths.indexOf(p.miniWidth)}
           change={(i) => set({ miniWidth: miniWidths[i] })}
         />
-        <label className="mini-main-size" data-tip={settingHelp('windowSize',en)} onKeyDown={event=>{
+        <label className="mini-main-size" {...helpTip('windowSize', en)} onKeyDown={event=>{
           if((event.target as Element).closest('select:open, option'))event.stopPropagation()
         }}>
           <span>{cn('主窗口尺寸','Main window size')}</span>

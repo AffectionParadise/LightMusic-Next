@@ -24,6 +24,7 @@ import { commandSchema, guideImportSchema, queueEditSchema } from '../commands'
 import type { ImportOutcome } from '../../core/quickStart'
 import { readStrokes } from '../playback/strokeFiles'
 import { active, type Command } from '../../shared/model'
+import { quickPlaybackRates } from '../../shared/playbackTools'
 import type { Local } from '../../shared/model'
 import { readTags, displayLyrics } from '../work'
 import { present } from '../windows/testWindow'
@@ -283,6 +284,12 @@ export function connectApplication({
         'settings',
         'unlock',
         ...(windows.get('mini')?.webContents === e.sender && s.mini ? ['trackCredit'] : []),
+        // 迷你播放页仅能调整本次播放已有的本曲速度，不能创建、清除覆盖或调用其他播放工具。
+        ...(windows.get('mini')?.webContents === e.sender && s.mini &&
+        c.action === 'speed' && c.session === s.session && s.tools?.notes.speed &&
+        quickPlaybackRates.includes(c.value)
+          ? ['playbackTools']
+          : []),
         ...(windows.get('mini')?.webContents === e.sender
           ? ['select', 'miniMenu', 'miniAction', 'volumeStep']
           : []),
