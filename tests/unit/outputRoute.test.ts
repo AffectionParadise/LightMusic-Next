@@ -122,3 +122,38 @@ it('切换或释放输出后忽略旧设备迟到的错误，当前设备的失�
   expect(errors).toHaveBeenCalledOnce()
   expect(devices.failed).toHaveBeenCalledOnce()
 })
+
+it('原生转浏览器立即关闭采集端口，再次切回时拒绝同一曲目的旧消息', async () => {
+  const { output, nodes, ready, pcm } = fixture()
+  ready.resolve()
+  output.select('native', true)
+  await ready.promise
+  const old = nodes[0]
+  const late = old.port.onmessage!
+  output.select('', true)
+  expect(old.port.close).toHaveBeenCalledOnce()
+  expect(old.disconnect).toHaveBeenCalledOnce()
+  output.select('native', true)
+  await ready.promise
+  expect(nodes).toHaveLength(2)
+  const event = { data: { token: 3, bytes: new Uint8Array(4096) } }
+  late(event)
+  expect(pcm).not.toHaveBeenCalled()
+  nodes[1].port.onmessage!(event)
+  expect(pcm).toHaveBeenCalledOnce()
+  output.dispose()
+  expect(nodes[1].port.close).toHaveBeenCalledOnce()
+})
+
+it('恢复输出期间主动换设备，原设备失败不再触发重试告警', async () => {
+  const { output, ctx, ready } = fixture()
+  output.select('before', true)
+  await Promise.resolve()
+  ctx.setSinkId.mockReturnValueOnce(ready.promise.then(() => { throw Error('old') }))
+  const recovery = output.recover()
+  output.select('after', true)
+  ready.resolve()
+  await expect(recovery).resolves.toBeUndefined()
+  expect(devices.failed).not.toHaveBeenCalled()
+  output.dispose()
+})

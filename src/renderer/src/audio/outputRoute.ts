@@ -28,7 +28,8 @@ export function outputRoute(
     const key = ++route
     device = target
     outputs.changing()
-    tap?.port.postMessage(-1)
+    // 返回浏览器后不再让无声采集节点占用渲染线程，下一次原生输出使用新端口。
+    if (target !== 'native') disconnectTap()
     try {
       const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
       if (target === 'native') {
@@ -81,7 +82,8 @@ export function outputRoute(
     try {
       await Promise.all([output.setSinkId({ type: 'none' }), output.setSinkId(device)])
     } catch (error) {
-      if (key === route && device) outputs.failed(false)
+      if (key !== route) return
+      if (device) outputs.failed(false)
       throw error
     }
   }
