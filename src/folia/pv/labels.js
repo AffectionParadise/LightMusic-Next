@@ -57,6 +57,31 @@ export function uiLabel(text) {
   return document.documentElement.lang === 'en' && Object.hasOwn(english, text) ? english[text] : text
 }
 
+export function lineCounts(lines, shots) {
+  return `${lines} line${lines === 1 ? '' : 's'} / ${shots} shot${shots === 1 ? '' : 's'}`
+}
+
+// 每次重新编排都会重建列表。在插入前设置操作名称，保留歌词和引擎给出的镜头编号。
+export function labelLine(row, number, manual) {
+  const label = (selector, name, hint) => {
+    const node = row.querySelector(selector)
+    if (!node) return
+    node.setAttribute('aria-label', name)
+    node.removeAttribute('title')
+    node.dataset.tip = hint
+  }
+  label('.time', `Start of line ${number} in seconds`, manual ? 'Start (s) · Manual' : 'Start (s) · Auto')
+  label('.tapfrom', `Tap from line ${number}`, 'Tap to sync from this line')
+  label('.rng', `Export line ${number}`, 'Set the export range. Shift-click to extend it.')
+  label('.dice', `Shuffle line ${number}`, 'Shuffle this line (D for the current line)')
+  label('.lock', `Lock layout of line ${number}`, 'Lock this layout (L for the current line)')
+  for (const pair of row.querySelectorAll('.cut-pair')) {
+    const shot = `shot ${Number(pair.dataset.shot)} on line ${number}`
+    pair.querySelector('select').setAttribute('aria-label', 'Layout of ' + shot)
+    pair.querySelector('input')?.setAttribute('aria-label', 'Start of ' + shot + ' in seconds')
+  }
+}
+
 // 导览目标仍由上游管理，说明与当前模式下可见的按钮及快捷键一致。
 const guide = [
   ['Enter lyrics', 'Use one line per phrase. Blank lines leave short pauses. Write [间奏 8] for an eight-second instrumental break.'],

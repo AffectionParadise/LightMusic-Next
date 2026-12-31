@@ -108,6 +108,19 @@ export async function checkWorkspace({ frame, w, app, day, en, shot }) {
     const first = lines.locator('.ln').first()
     await first.locator('.txt').click()
     await first.locator('.tools').waitFor()
+    const summary = await el('linesInfo').textContent()
+    assert.match(summary, /^\d+ lines? \/ \d+ shots?$/)
+    assert.match(await first.locator('.tapfrom').getAttribute('data-tip'), /^Tap to sync/)
+    assert.equal(await first.locator('.tapfrom').getAttribute('title'), null)
+    const labels = await lines.evaluate(root => {
+      const results = []
+      for (const node of root.querySelectorAll('.ln button, .ln input, .ln select')) {
+        results.push(node.getAttribute('aria-label') || '')
+        if (node.matches('select')) results.push(node.selectedOptions[0]?.textContent || '')
+      }
+      return results
+    })
+    assert.ok(labels.length && labels.every(label => label && !/\p{Script=Han}/u.test(label)), JSON.stringify(labels))
     await first.locator('.line-choices label').first().click({ position: { x: 10, y: 5 } })
     if (await first.locator('select:open').count()) await w.keyboard.press('Escape')
     assert.ok(await first.locator('.tools').isVisible())

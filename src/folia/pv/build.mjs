@@ -102,6 +102,27 @@ export function editorPage(source) {
   adapt('><b>${label}</b>${escapeHtml(groupName', '><b>${J.uiLabel(label)}</b>${escapeHtml(groupName')
   adapt('只重新抽选这个镜头的编排">随机编排', '只重新抽选这个镜头的编排">${isEn() ? "Shuffle shot" : "重排镜头"}')
   adapt('只把这个镜头的手法随机化">一键随机', '只把这个镜头的手法随机化">${isEn() ? "Random shot" : "随机手法"}')
+  // 上游依次写入英文和中文名称。只保存编辑控件需要的英文名，不改变引擎注册表或导出工程。
+  const englishEnd = 'if (J.MOODS.horror) J.MOODS.horror.name = "Horror";'
+  adapt(englishEnd, englishEnd + `
+  const editorNames = new Map();
+  for (const group of ['layout', 'enter', 'exit']) {
+    for (const item of Object.values(J.registry(group))) if (item?.name) editorNames.set(item, item.name);
+  }
+  J.linePartName = item => document.documentElement.lang === 'en'
+    ? editorNames.get(item) || item?.name : item?.name;`)
+  adapt('(J.LAYOUTS[cut.layout] || {}).name', 'J.linePartName(J.LAYOUTS[cut.layout])')
+  for (const key of ['k', 'v']) {
+    const ref = 'J.LAYOUTS[' + key + ']'
+    adapt('${' + ref + '.name}</option>', '${escapeHtml(J.linePartName(' + ref + '))}</option>')
+  }
+  adapt('${J.ENTER[c.enter].name} → ${J.EXIT[c.exit].name}',
+    '${J.linePartName(J.ENTER[c.enter])} → ${J.linePartName(J.EXIT[c.exit])}')
+  adapt("ol.appendChild(li); S.lineEls.push(li);",
+    "if (isEn()) J.labelLine(li, i + 1, manual); ol.appendChild(li); S.lineEls.push(li);")
+  adapt("tIn.title = own ?", "tIn.dataset.tip = isEn() ? (own ? 'Manual start. Clear to restore automatic timing.' : 'Automatic start. Enter a time to override.') : own ?")
+  adapt('const label = ln.interlude ?', 'const label = ln.interlude && isEn() ? `[Interlude${ln.secs ? " " + ln.secs + " s" : ""}]` : ln.interlude ?')
+  adapt("$('linesInfo').textContent =", "$('linesInfo').textContent = isEn() ? J.lineCounts(S.plan.lines.length, S.plan.cuts.length) :")
   // 时间轴的坐标和文字宽度都使用画布像素，不改变原来的拖柄命中与节拍吸附。
   adapt('const LT = S.project.timing.lineTimes || {};\n  for (const ln of S.plan.lines)',
     'const LT = S.project.timing.lineTimes || {};\n  const lineLabel = J.timeline.labels(x, w, dpr, S.plan.lines, TL, X);\n  for (const ln of S.plan.lines)')

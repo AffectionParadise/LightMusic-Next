@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Hints } from '../../renderer/src/ui/Tooltip'
 import { hintTitles } from '../../renderer/src/ui/hintTitles'
 import { trackFile, readProject, requests, saveFile, saveTarget } from './files'
-import { localize, uiLabel } from './labels'
+import { labelLine, lineCounts, localize, uiLabel } from './labels'
 import { prepareWorkspace } from './workspace'
 import './workspace.css'
 
@@ -96,6 +96,8 @@ function start(config, port, storage) {
   const { wave, check, mirror } = addControls(prefs?.lock !== false)
   if (en) localize()
   engine.uiLabel = uiLabel
+  engine.labelLine = labelLine
+  engine.lineCounts = lineCounts
   const workspace = prepareWorkspace(engine, t)
   // 旧版单曲编排只有视觉参数。第一次进入时采用未截断的歌词和时间戳。
   engine.opening = {
