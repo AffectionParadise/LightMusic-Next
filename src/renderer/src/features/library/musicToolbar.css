@@ -162,12 +162,19 @@
   flex: 0 0 34px;
 }
 .local-music .music-sort-group {
+  flex: none;
   gap: 4px;
   padding: 2px;
   background: color-mix(in srgb, var(--card-fill) 72%, transparent);
 }
-.local-music .music-sort-select {
-  min-width: 128px;
+/* 为七字排序名和英文选项保留稳定宽度，箭头与文字间隔单独计入。 */
+.local-music .toolbar .music-sort-select {
+  flex: none;
+  width: calc(7.5em + 38px);
+  padding-inline: 9px 27px;
+}
+.local-music .music-sort-select::picker-icon {
+  inset-inline-end: 8px;
 }
 .local-music .toolbar .pill,
 .local-music .music-add.btn {
@@ -188,7 +195,4 @@
 .local-music .toolbar .btn[aria-pressed='true'] {
   background: var(--selected);
   color: var(--accent);
-}
-.local-music .toolbar select {
-  max-width: 128px;
 }

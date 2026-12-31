@@ -346,10 +346,7 @@
   .local-music .heading {
     padding-bottom: 10px;
   }
-  .local-music .toolbar select {
-    max-width: 106px;
-  }
-  .local-music .music-sort-select {
-    min-width: 106px;
+  .local-music .music-play-all {
+    min-width: 0;
   }
 }
