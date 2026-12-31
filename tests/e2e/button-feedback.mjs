@@ -8,7 +8,7 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 const taskbar = process.argv.includes('--taskbar')
 const manual = process.argv.includes('--manual')
 const focusOnly = process.argv.includes('--focus-only')
-const scale = process.argv.includes('--150') ? 1.5 : process.argv.includes('--125') ? 1.25 : 1
+const scale = ([200, 175, 150, 125].find((value) => process.argv.includes('--' + value)) ?? 100) / 100
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-button-feedback-'))
 const env = {
   ...process.env,

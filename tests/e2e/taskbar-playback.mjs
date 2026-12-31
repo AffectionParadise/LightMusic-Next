@@ -15,11 +15,13 @@ async function verifyPalette(app) {
   for (const [theme, tiles] of Object.entries({
     dark: [
       [59, 81, 97],
-      [96, 119, 134]
+      [96, 119, 134],
+      [7, 98, 78]
     ],
     light: [
       [237, 241, 247],
-      [202, 214, 228]
+      [202, 214, 228],
+      [232, 177, 169]
     ]
   })) {
     const images = await app.evaluate(
@@ -71,22 +73,24 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   assert.equal(process.platform, 'win32')
   const palettes = await verifyPalette(app)
   // 绕开应用原生绑定独立检查系统外壳偏好。Windows 的 AppsUseLightTheme 可能与其相反。
-  const preference = spawnSync(
+  const preferences = spawnSync(
     join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe'),
-    [
-      'query',
-      'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize',
-      '/v',
-      'SystemUsesLightTheme'
-    ],
+    ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'],
     { windowsHide: true, encoding: 'utf8', timeout: 2500 }
-  ).stdout?.match(/SystemUsesLightTheme\s+REG_DWORD\s+0x([01])\b/i)
+  ).stdout
+  const light = preferences?.match(/SystemUsesLightTheme\s+REG_DWORD\s+0x([01])\b/i)?.[1]
+  const accented = /ColorPrevalence\s+REG_DWORD\s+0x1\b/i.test(preferences ?? '')
   const highContrast = await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseHighContrastColors)
-  const expectedTheme = preference && !highContrast ? (preference[1] === '0' ? 'dark' : 'light') : undefined
+  const expectedTheme = light && !highContrast ? (light === '0' || accented ? 'dark' : 'light') : undefined
   // 向 Electron 转发每个调用。保留注册回调，使测试无需向资源管理器输入即可验证同一命令。
   async function watch(window) {
     await window.evaluate((win, trace) => {
       const set = win.setThumbarButtons.bind(win)
+      // 对照只改资源管理器绘制的背景。保留应用最近一次注册，恢复时沿用最新回调和图标。
+      win.compareBackground = (show) =>
+        set(show
+          ? win.registered.map((b) => ({ ...b, flags: b.flags.filter((f) => f !== 'nobackground') }))
+          : win.registered)
       win.toolbarCalls = 0
       win.events = []
       win.record = (event) => {
@@ -212,6 +216,19 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
     win.on('focus', () => win.unexpectedActivations++)
     win.on('restore', () => win.unexpectedActivations++)
   })
+  if (process.argv.includes('--compare-background')) {
+    console.log('请悬停「轻音 · 任务栏实测」图标并保持指针静止，5 秒后显示系统默认按钮背景。')
+    await w.waitForTimeout(5000)
+    try {
+      assert.ok(await win.evaluate((win) => win.compareBackground(true)))
+      console.log('系统默认背景，观察三键周围是否同时出现矩形。')
+      await w.waitForTimeout(3000)
+    } finally {
+      assert.ok(await win.evaluate((win) => win.compareBackground(false)))
+    }
+    console.log('恢复轻音按钮，观察三键背景和左右底板是否一致。')
+    await w.waitForTimeout(3000)
+  }
   if (manual) {
     await app.evaluate(({ BrowserWindow, powerMonitor }) => {
       const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
@@ -365,9 +382,12 @@ export async function checkTaskbar({ app, w, win, send, settings, manual, focusO
   console.log('PASS three minimize-to-tray and return cycles, stale callbacks rejected')
   await settings({ minimizeToTray: false })
   await settings({ hideTaskbarIcon: true })
+  // 恢复前清除观测结果，不能把先前成功的注册算作本次恢复。
+  await win.evaluate((win) => {
+    win.toolbarResult = false
+  })
   await settings({ hideTaskbarIcon: false })
   await verify(win, zh)
-  assert.ok((await win.evaluate((win) => win.toolbarCalls)) > count + 1)
   const created = app.waitForEvent('window', { timeout: 8000 })
   await send({ type: 'mini' })
   const mini = await created

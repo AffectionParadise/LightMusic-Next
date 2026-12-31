@@ -13,6 +13,7 @@ import type { State } from '../../shared/model'
 
 type Action = 'previous' | 'toggle' | 'next'
 type Glyph = 'previous' | 'play' | 'pause' | 'next'
+type ShellPreference = 'SystemUsesLightTheme' | 'ColorPrevalence'
 const icons = new Map<string, NativeImage>()
 const requireNative = createRequire(import.meta.url)
 
@@ -27,20 +28,20 @@ function windowsShell() {
     const message = ffi.load('user32.dll').func('uint32 __stdcall RegisterWindowMessageW(str16)')
     return {
       created: Number(message('TaskbarButtonCreated')),
-      dark() {
+      preference(name: ShellPreference) {
         const size = Buffer.alloc(4)
         const value = Buffer.alloc(4)
         size.writeUInt32LE(4)
         const result = read(
           -2147483647, // 当前用户注册表根键 HKEY_CURRENT_USER，在 x64 下做符号扩展。
           'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize',
-          'SystemUsesLightTheme',
+          name,
           0x10, // 仅接收注册表双字值（RRF_RT_REG_DWORD）。
           null,
           value,
           size
         )
-        if (result === 0 && value.readUInt32LE() <= 1) return value.readUInt32LE() === 0
+        if (result === 0 && value.readUInt32LE() <= 1) return value.readUInt32LE() === 1
       }
     }
   } catch {
@@ -49,15 +50,17 @@ function windowsShell() {
 }
 let shell: ReturnType<typeof windowsShell> | undefined
 
-function taskbarTheme() {
+export function taskbarTheme(read?: (name: ShellPreference) => boolean | undefined) {
   try {
     if (nativeTheme.shouldUseHighContrastColors) {
       const rgb = parseInt(systemPreferences.getColor('3d-face').slice(1, 7), 16)
       const lightness = (rgb >> 16) * 0.299 + ((rgb >> 8) & 255) * 0.587 + (rgb & 255) * 0.114
       return lightness < 128 ? 'dark' : 'light'
     }
-    const dark = shell?.dark?.()
-    if (dark !== undefined) return dark ? 'dark' : 'light'
+    // 切到浅色时，若任务栏仍启用强调色，资源管理器的缩略图仍使用深色底板。
+    const light = read?.('SystemUsesLightTheme')
+    if (light === false || read?.('ColorPrevalence')) return 'dark'
+    if (light) return 'light'
   } catch {
     // 无法读取系统偏好时保留原生控件。
   }
@@ -73,7 +76,7 @@ export function taskbarPlayback(
   dispatch: (action: Action) => void
 ) {
   shell ??= windowsShell()
-  let theme = taskbarTheme()
+  let theme: ReturnType<typeof taskbarTheme> | undefined
   let shown = win.isVisible() || win.isMinimized()
   let locked = false
   let suspended = false
@@ -91,12 +94,15 @@ export function taskbarPlayback(
     clearTimeout(retry)
     generation++
     applied = pending = ''
+    theme = undefined
   }
   function sync() {
     if (!available()) {
-      if (applied || pending) invalidate()
+      if (theme !== undefined || applied || pending) invalidate()
       return
     }
+    // 隐藏任务栏入口时可能错过系统配色变化。恢复后的首次注册重读一次，播放时钟沿用缓存。
+    theme ??= taskbarTheme(shell?.preference)
     const s = state()
     const en = s.prefs.language === 'en'
     const queued = s.queue.length > 0
@@ -154,8 +160,6 @@ export function taskbarPlayback(
 
   function reattach() {
     invalidate()
-    if (!available()) return
-    theme = taskbarTheme()
     sync()
   }
   function show() {
@@ -193,8 +197,7 @@ export function taskbarPlayback(
     refresh = setTimeout(reattach, 0)
   }
   function updateColors() {
-    if (!available()) return
-    theme = taskbarTheme()
+    theme = undefined
     sync()
   }
   function settingChanged() {

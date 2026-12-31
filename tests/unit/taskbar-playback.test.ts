@@ -1,14 +1,17 @@
 import { EventEmitter } from 'node:events'
-import type { BrowserWindow, ThumbarButton } from 'electron'
+import { nativeTheme, systemPreferences, type BrowserWindow, type ThumbarButton } from 'electron'
 import { afterEach, expect, it, vi } from 'vitest'
 import { empty } from '../../src/shared/model'
-import { taskbarPlayback } from '../../src/main/windows/taskbarPlayback'
+import { taskbarPlayback, taskbarTheme } from '../../src/main/windows/taskbarPlayback'
 
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
     nativeImage: { createFromPath: (path: string) => ({ path, isEmpty: () => false }) },
-    nativeTheme: Object.assign(new EventEmitter(), { shouldUseHighContrastColors: true }),
+    nativeTheme: Object.assign(new EventEmitter(), {
+      shouldUseHighContrastColors: true,
+      shouldUseDarkColorsForSystemIntegratedUI: false
+    }),
     systemPreferences: { getColor: () => '#111111' },
     powerMonitor: new EventEmitter()
   }
@@ -16,7 +19,7 @@ vi.mock('electron', async () => {
 
 afterEach(() => vi.useRealTimers())
 
-function player() {
+function player(skipped = () => false) {
   vi.useFakeTimers()
   const state = empty()
   state.prefs.language = 'en'
@@ -33,11 +36,68 @@ function player() {
     win as unknown as BrowserWindow,
     'resources',
     () => state,
-    () => false,
+    skipped,
     dispatch
   )
   return { win, state, register, sync, dispatch }
 }
+
+it('keeps white glyphs on an accented taskbar until the light surface takes over', () => {
+  const prefs = { SystemUsesLightTheme: false, ColorPrevalence: true }
+  const read = (name: keyof typeof prefs) => prefs[name]
+  const color = vi.spyOn(systemPreferences, 'getColor').mockReturnValue('#eeeeee')
+  try {
+    expect(taskbarTheme(read)).toBe('light')
+    Object.assign(nativeTheme, { shouldUseHighContrastColors: false })
+    expect(taskbarTheme(read)).toBe('dark')
+    prefs.SystemUsesLightTheme = true
+    expect(taskbarTheme(read)).toBe('dark')
+    prefs.ColorPrevalence = false
+    expect(taskbarTheme(read)).toBe('light')
+    prefs.SystemUsesLightTheme = false
+    expect(taskbarTheme(read)).toBe('dark')
+    expect(taskbarTheme(() => undefined)).toBe('light')
+    const unavailable = () => {
+      throw new Error('unavailable')
+    }
+    expect(taskbarTheme(unavailable)).toBe('light')
+  } finally {
+    Object.assign(nativeTheme, { shouldUseHighContrastColors: true })
+    color.mockRestore()
+  }
+})
+
+it.each([true, false])('refreshes colors after hiding the taskbar entry (theme event: %s)', (notify) => {
+  let hidden = false
+  const { win, state, register, sync } = player(() => hidden)
+  const color = vi.spyOn(systemPreferences, 'getColor').mockReturnValue('#111111')
+  try {
+    sync()
+    expect(register.mock.calls[0][0][1].icon).toMatchObject({
+      path: expect.stringMatching(/play-dark\.png$/)
+    })
+    hidden = true
+    sync()
+    color.mockReturnValue('#eeeeee')
+    if (notify) nativeTheme.emit('updated')
+    expect(register).toHaveBeenCalledTimes(1)
+    hidden = false
+    sync()
+    for (const button of register.mock.calls[1][0]) {
+      expect(button.icon).toMatchObject({ path: expect.stringMatching(/-light\.png$/) })
+      expect(button.flags).toEqual(['nobackground'])
+    }
+    color.mockClear()
+    state.playing = true
+    sync()
+    sync()
+    expect(color).not.toHaveBeenCalled()
+    expect(register).toHaveBeenCalledTimes(3)
+  } finally {
+    win.emit('closed')
+    color.mockRestore()
+  }
+})
 
 it('keeps all thumbnail buttons borderless when playback availability changes', () => {
   const { win, state, register, sync, dispatch } = player()
