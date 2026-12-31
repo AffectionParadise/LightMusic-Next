@@ -107,35 +107,58 @@ export async function withSnapshot(run, { deferFolia = false } = {}) {
   }
 }
 
-// 封面线程可能在调试器附加时退出，导致主页面一直等待 Page.waitForDebugger。仅观察目标，等 App 请求状态后连续两次采样稳定。
-async function rendererQuiet(dir, port, signal) {
+// 只观察目标。直接附加可能撞上封面线程退出，导致主页面一直等待 Page.waitForDebugger。
+async function rendererTargets(port, signal) {
   const host = '127.0.0.1:' + port
   const version = await fetch('http://' + host + '/json/version', { signal, redirect: 'error' })
-  if (!version.ok) return false
+  if (!version.ok) return
   const { webSocketDebuggerUrl } = await version.json()
-  if (!webSocketDebuggerUrl?.startsWith('ws://' + host + '/devtools/browser/')) return false
+  if (!webSocketDebuggerUrl?.startsWith('ws://' + host + '/devtools/browser/')) return
   const socket = new WebSocket(webSocketDebuggerUrl)
   try {
     await once(socket, 'open', { signal })
     const reply = once(socket, 'message', { signal })
     socket.send(JSON.stringify({ id: 1, method: 'Target.getTargets' }))
     const [event] = await reply
-    const targets = JSON.parse(event.data).result?.targetInfos
-    const url = pathToFileURL(join(dir, 'out/renderer/index.html')).href + '#main'
-    return Array.isArray(targets) && targets.some((t) => t.type === 'page' && t.url === url) &&
-      !targets.some((t) => t.type === 'worker' && (!t.url || /\/(stillArtwork|palette)\.worker[.-]/.test(t.url)))
+    return JSON.parse(event.data).result?.targetInfos
   } finally {
     socket.close()
   }
 }
 
+export function createRendererCheck(url) {
+  let previous
+  let since
+  return (targets, now) => {
+    const page = Array.isArray(targets) && targets.find(t => t?.type === 'page' && t.url === url)
+    if (!page?.targetId) {
+      previous = undefined
+      return false
+    }
+    // Chromium 可能始终不给常驻线程提供网址。用目标标识区分常驻和反复重建，不能只比较线程数。
+    const workers = targets.filter(t => t?.type === 'worker' &&
+      (!t.url || /\/(stillArtwork|palette)\.worker[.-]/.test(t.url)))
+    if (workers.some(t => !t.targetId)) {
+      previous = undefined
+      return false
+    }
+    const key = JSON.stringify([page.targetId, ...workers.map(t => t.targetId).sort()])
+    if (key !== previous) {
+      previous = key
+      since = now
+      return false
+    }
+    // 无待定线程时保持两次连续采样。有线程时须越过封面取色和绘制的 3 秒超时。
+    return !workers.length || now - since > 3000
+  }
+}
+
 export async function waitForRenderer(dir, port, signal) {
-  let quiet = false
+  const ready = createRendererCheck(pathToFileURL(join(dir, 'out/renderer/index.html')).href + '#main')
   while (!signal.aborted) {
-    const ready = existsSync(join(dir, '.lightmusic-renderer-ready')) &&
-      await rendererQuiet(dir, port, AbortSignal.any([signal, AbortSignal.timeout(1200)])).catch(() => false)
-    if (quiet && ready && !signal.aborted) return true
-    quiet = ready
+    const targets = existsSync(join(dir, '.lightmusic-renderer-ready')) &&
+      await rendererTargets(port, AbortSignal.any([signal, AbortSignal.timeout(1200)])).catch(() => undefined)
+    if (!signal.aborted && ready(targets, performance.now())) return true
     await delay(150, undefined, { signal }).catch(() => {})
   }
   return false

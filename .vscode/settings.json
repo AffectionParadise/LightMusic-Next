@@ -1,4 +1,5 @@
 {
+  "debug.toolBarLocation": "floating",
   "git.ignoredRepositories": [
     "LightMusic-Java"
   ],

@@ -6,11 +6,47 @@ import test from 'node:test'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { rendererPortAvailable } from '../../scripts/debug-port.ts'
+import { createRendererCheck } from '../../scripts/debug-snapshot.mjs'
 
-const { configurations } = JSON.parse(readFileSync('.vscode/launch.json', 'utf8'))
+const { configurations, compounds } = JSON.parse(readFileSync('.vscode/launch.json', 'utf8'))
 const snapshot = configurations.find((item) => item.name === '快照主进程')
 const hot = configurations.find((item) => item.name === 'LightMusic 主进程')
 const script = '${workspaceFolder}/scripts/vscode-node.sh'
+
+test('快照与热更新保留顶部悬浮工具栏和可选启动入口', () => {
+  const settings = JSON.parse(readFileSync('.vscode/settings.json', 'utf8'))
+  assert.equal(settings['debug.toolBarLocation'], 'floating')
+  for (const config of [snapshot, hot]) {
+    const entry = compounds.find(c => c.configurations.includes(config.name))
+    assert.ok(entry && !entry.presentation?.hidden && entry.stopAll)
+  }
+})
+
+test('渲染调试等待短时封面任务结束，允许稳定常驻的空地址线程', () => {
+  const page = { type: 'page', url: 'file:///snapshot/index.html#main', targetId: 'main' }
+  const worker = { type: 'worker', url: '', targetId: 'worker' }
+  const cover = { type: 'worker', url: 'file:///palette.worker-a.js', targetId: 'palette' }
+  const ready = createRendererCheck(page.url)
+  assert.equal(ready([page, worker], 0), false)
+  assert.equal(ready([worker, page], 3000), false)
+  assert.equal(ready([page, worker], 3150), true)
+  assert.equal(ready([page, worker, cover], 3300), false)
+  assert.equal(ready([page, { ...cover, targetId: 'new' }, worker], 6500), false)
+  assert.equal(ready([page], 6650), false)
+  assert.equal(ready([page], 6800), true)
+})
+
+test('渲染目标更换、采样失败或标识不完整时不能沿用上次的稳定状态', () => {
+  const page = { type: 'page', url: 'file:///snapshot/index.html#main', targetId: 'main' }
+  const ready = createRendererCheck(page.url)
+  for (const targets of [undefined, [], [{ ...page, url: 'file:///other/index.html#main' }],
+    [{ ...page, targetId: 'replacement' }], [page, { type: 'worker', url: '' }]]) {
+    assert.equal(ready([page], 0), false)
+    assert.equal(ready(targets, 150), false)
+    assert.equal(ready([page], 300), false)
+    assert.equal(ready(undefined, 450), false)
+  }
+})
 
 test('调试端口被占用时不连接已有实例，释放后可以重新附加', async () => {
   let contacts = 0

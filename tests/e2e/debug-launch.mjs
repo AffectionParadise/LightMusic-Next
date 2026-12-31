@@ -89,6 +89,8 @@ await withSnapshot(
       await created
       try {
         assert.equal(await waitForRenderer(snapshot, port, AbortSignal.timeout(700)), false)
+        // 动态背景会持续复用同一绘制线程。它存活期间也应能从调试工具栏切换到渲染进程。
+        assert.equal(await waitForRenderer(snapshot, port, AbortSignal.timeout(5000)), true)
       } finally {
         await worker.evaluate((instance) => instance.terminate())
         await worker.dispose()
