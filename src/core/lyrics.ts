@@ -1,6 +1,7 @@
 import { attachQrcKana } from './qrcKana'
 import { lyricRow, normalizeLyricTags } from './lyricText'
 import { align } from './alignment'
+import { syllableProgress } from './wordProgress'
 import type { Word, Line } from '../shared/lyricLine'
 
 export type { Syllable, Word, AlternateText, LyricDocumentMeta, Furigana, Line } from '../shared/lyricLine'
@@ -198,10 +199,7 @@ export function introCountdown(lines: Line[], time: number) {
 
 // 时间戳重叠时也仅推进一条高亮边界，零时长标点立即点亮并跟随相邻音节移动。
 export function wordProgress(words: Word[], i: number, time: number) {
-  const w = words[i]
-  if (time < w.startTime) return 0
-  if (time >= w.endTime || time >= words[i + 1]?.startTime) return 1
-  return (time - w.startTime) / (w.endTime - w.startTime)
+  return syllableProgress(words[i], time, words[i + 1]?.startTime)
 }
 
 // 行级歌词连续扫动。换行保持单词完整，中日韩文字逐字上浮，不拆字素簇。

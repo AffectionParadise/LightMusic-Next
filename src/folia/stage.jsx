@@ -171,6 +171,7 @@ function Stage({ port }) {
           fontKey,
           wallpaper,
           hostBackground,
+          softwareStage,
           relayActivity,
           profile = {},
           frameLimit,
@@ -221,6 +222,18 @@ function Stage({ port }) {
               mode === 'tune' ? props.visualizerTunings.tune : profile.tuning || {}
             )
           }
+        // 软件光栅化时花火的全屏辉光与暂停定位争用同一绘制队列。保留烟花、原词与字幕，
+        // 只在本次舞台下调环境粒子和辉光预算，不能回写用户调校或改变导出画质。
+        if (softwareStage && mode === 'hanabi' && !exporting && props.visualizerTunings?.hanabi) {
+          props.visualizerTunings = {
+            ...props.visualizerTunings,
+            hanabi: {
+              ...props.visualizerTunings.hanabi,
+              render: { scale: 'global', antialias: 'global' },
+              renderQuality: 'low', bloom: 0, chorusBloom: 0
+            }
+          }
+        }
         props.lyricsFontScale = profile.scale ?? 1
         props.visualizerOpacity = 1
         if (analysisSession !== session || song !== props.seed) {

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { wordProgress } from '../../src/core/lyrics'
+import { sourceFurigana } from '../../src/core/furigana'
 import { captionIntervals } from '../../src/folia/captionIntervals'
 import { captionContent, stageDecoration, stageTimeline } from '../../src/core/foliaCaptions'
 import { stageSelections } from '../../src/folia/stageSelections'
@@ -17,6 +19,36 @@ const lyric: Line = {
 }
 
 describe('Folia 逐行副轨', () => {
+  it.each([['海へ', 'うみ', 'え'], ['空は', 'ソラ', 'ワ'], ['水を', 'みず', 'お']])(
+    '整轨助词的读音和独立时钟优先，%s 的汉字上标只绑定自己的音节', (text, head, tail) => {
+      const kanaWords = [word(head, 1, 2), word(tail, 2, 5)]
+      const line: Line = { time: 1, text, words: [word(text, 1, 5)], kana: head + tail, kanaWords }
+      line.furigana = sourceFurigana(line, true, true)
+      expect(line.furigana?.[0].words).toMatchObject([{ startTime: 1, endTime: 2 }])
+      expect(stageTimeline([line], 6, display, all).captions?.[0]).toEqual([
+        expect.objectContaining({ track: 'kana', text: head + tail, pieces: kanaWords })
+      ])
+    }
+  )
+  it('原文标点不应吞掉整行片假名或替换助词，稀疏注音仍保留原句标点', () => {
+    const kanaWords = [word('ヨル', 1, 2), word('エ', 2, 5)]
+    const line: Line = { text: '夜へ！', time: 1, words: [], kana: 'ヨルエ', kanaWords }
+    line.furigana = sourceFurigana(line, true, true)
+    const kana = (value: Line) => stageTimeline([value], 6, display, all).captions?.[0][0]
+    expect(kana(line)).toMatchObject({ text: 'ヨルエ', pieces: kanaWords })
+    expect(kana({ ...line, text: '夜！', kana: 'よる', kanaWords: [word('よる', 1, 2)] })?.text).toBe('よる！')
+  })
+  it('副轨音节重叠时，保留原先速度并在下一音节起唱时补齐，回跳可逆', () => {
+    const track = [word('海', 1, 5), word('洋', 4, 5)]
+    for (const [time, a, b] of [[2.5, 0.375, 0], [4, 1, 0], [4.5, 1, 0.5], [2.5, 0.375, 0]])
+      expect([wordProgress(track, 0, time), wordProgress(track, 1, time)]).toEqual([a, b])
+  })
+  it('仅有汉字读音时保留未计时的送假名，不借用汉字的时间', () => {
+    const source = { ...lyric, kana: 'そら', kanaWords: lyric.furigana![0].words }
+    expect(stageTimeline([source], 6, display, all).captions?.[0][0]).toMatchObject({
+      track: 'kana', text: 'そらへ', pieces: [...source.kanaWords!, word('へ', -1, -1)]
+    })
+  })
   it('固定实测清单，不能静默跳过缺失的样式', () => {
     expect(new Set(modes).size).toBe(57)
     expect(stageModes).toEqual(expect.arrayContaining(modes))

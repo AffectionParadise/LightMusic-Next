@@ -518,6 +518,7 @@ export function foliaCachePath() {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/core/spectrumBeat.ts'),
+    join(root, 'src/core/wordProgress.ts'),
     join(root, 'src/shared/spectrumFrame.ts'),
     join(root, 'src/shared/pvEditor.ts'),
     join(root, 'src/shared/lyricMovie.ts'),
