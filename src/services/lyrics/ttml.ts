@@ -2,7 +2,7 @@ import { load } from 'cheerio'
 import type { Cue } from './structuredLyrics'
 import { ms, cues } from './subtitleTiming'
 import { type Line, type Word, timedPart } from '../../core/lyrics'
-import { addVocalTrack, kanaLanguage } from './vocalTrack'
+import { addVocalTrack, fitVocalWords, kanaLanguage, languageKey } from './vocalTrack'
 
 // 音乐 TTML 通常使用绝对时刻，保留音节间空白，将注解排除在唱词之外。
 export function ttml(raw: string) {
@@ -107,6 +107,9 @@ export function ttml(raw: string) {
       if (depth > 64) throw Error('Nested ruby')
       if (parent.is(selector)) {
         const words: Word[] = []
+        const bases = parent.find('[tts\\:ruby="base"],[ruby="base"],rb').toArray()
+          .map(item => $(item).text().replace(/\s+/g, ' ').trim())
+        const readings: { text: string; word?: Word }[] = []
         let reading = ''
         for (const el of parent.find('rt,[tts\\:ruby="text"],[ruby="text"]').toArray()) {
           const part = $(el)
@@ -114,14 +117,23 @@ export function ttml(raw: string) {
           reading += text
           const start = clock(part.attr('begin'))
           const end = clock(part.attr('end'))
-          if (text && start >= 0 && end >= start)
-            words.push({ text, startTime: start / 1000, endTime: end / 1000 })
+          const word = text && start >= 0 && end >= start
+            ? { text, startTime: start / 1000, endTime: end / 1000 } : undefined
+          if (word) words.push(word)
+          readings.push({ text, word })
           part.remove()
         }
         parent.find('rp,[tts\\:ruby="delimiter"],[ruby="delimiter"],[tts\\:ruby="textContainer"],[ruby="textContainer"]').remove()
         const base = parent.text().replace(/\s+/g, ' ').trim()
         if (base && /^[\p{L}\p{M} '’.-]{1,1024}$/u.test(reading)) {
-          annotations.push({ base, before: count, reading,
+          // 多个底文字段和注音字段一一对应时分开定位。复合词的一对多音节仍保留整词。
+          if (bases.length > 1 && bases.length === readings.length && bases.every(Boolean) &&
+              bases.join('') === base.replace(/\s/g, '') && readings.every(r => r.text)) {
+            for (const [i, piece] of bases.entries()) {
+              const { text, word } = readings[i]
+              annotations.push({ base: piece, before: i ? 0 : count, reading: text, words: word ? [word] : undefined })
+            }
+          } else annotations.push({ base, before: count, reading,
             words: words.length && words.map(w => w.text).join('') === reading ? words : undefined })
           count = 0
         } else count += base.replace(/\s/g, '').length
@@ -192,12 +204,21 @@ export function ttml(raw: string) {
     // 读取父节点文本前先提取各声部子树，p 的时间范围可能覆盖两人，包括伴唱的提前进入或拖尾。
     function part(node: typeof p, key: string, separate: boolean) {
       const notes = [...(extra.get(key) ?? [])]
-      // 内嵌读音也可能有自己的 ruby 和计时。先摘出独立子树，再计算正文的字符位置。
+      // 同一种注音可能逐词写在主词内部。先按语言和角色收集片段，继承所在词的时钟；
+      // 句级译文、伴唱和元数据中的其他版本仍各自独立。
+      const fragments = new Map<string, { note: Note; onset: number; stop: number }[]>()
       node.find('[ttm\\:role],[role]').each((_, child) => {
         const part = $(child)
         const note = annotation(part, roleOf(part))
         if (!note) return
-        notes.push(note)
+        const owner = part.is('[begin]') ? part : part.parentsUntil(node).filter('span[begin]').first()
+        const onset = clock(owner.attr('begin'))
+        if (Number.isFinite(onset) && !part.find('[begin]').length) {
+          const id = note.type + ':' + languageKey(note.language)
+          const list = fragments.get(id) ?? []
+          list.push({ note, onset, stop: clock(owner.attr('end')) })
+          fragments.set(id, list)
+        } else notes.push(note)
         part.remove()
       })
       const rubies = extractRuby(node)
@@ -221,6 +242,37 @@ export function ttml(raw: string) {
       for (const note of notes) {
         const track = timedText(note.node.clone(), start, end, true)?.voice
         if (track) addVocalTrack(voice, note.type, track, note.language)
+      }
+      for (const list of fragments.values()) {
+        const { type, language } = list[0].note
+        const parts: Word[] = []
+        let previous = -1
+        for (const [i, { note, onset, stop }] of list.entries()) {
+          const value = note.node.text().replace(/\s+/g,' ')
+          if (!value.trim()) continue
+          if (onset < previous) {
+            parts.length = 0
+            break
+          }
+          const tail = Number.isFinite(stop) ? stop : (list[i+1]?.onset ?? end)
+          parts.push({ text: value, startTime: onset / 1000, endTime: (tail >= onset ? tail : onset) / 1000 })
+          previous = onset
+        }
+        if (!parts.length) {
+          // 倒序片段不伪造时钟，仍保留文档顺序的全部读音。
+          const full = list.map(item => item.note.node.text()).join('').replace(/\s+/g,' ').trim()
+          addVocalTrack(voice,type,{ text:full, time:voice.time, words:[] },language)
+          continue
+        }
+        parts[0].text = parts[0].text.trimStart()
+        const last = parts.at(-1)!
+        last.text = last.text.trimEnd()
+        const role = type === 'sub' ? 'translation' : type === 'roman' ? 'romanization' : 'kana'
+        const complete = voice.alternateTexts?.find(t =>
+          t.role === role && languageKey(t.language ?? '') === languageKey(language))
+        const value = complete?.text ?? parts.map(p => p.text).join('')
+        const words = fitVocalWords(value, parts)
+        if (words) addVocalTrack(voice, type, { time: parts[0].startTime, endTime: last.endTime, text: value, words }, language)
       }
       return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman, kana: voice.kana } }
     }

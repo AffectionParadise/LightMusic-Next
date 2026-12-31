@@ -9,6 +9,7 @@ import {
 } from '@applemusic-like-lyrics/lyric'
 import type { Line, Word } from '../../core/lyrics'
 import { stamp } from '../../core/neteaseLyrics'
+import { fitVocalWords } from './vocalTrack'
 import type { LyricsData } from './lyricFormats'
 
 const readers = {
@@ -39,6 +40,7 @@ function voice(row: LyricLine, lineOnly: boolean) {
   if (!Array.isArray(row?.words)) return
   const words: Word[] = [],
     romanWords: Word[] = [],
+    spellings: string[] = [],
     furigana: NonNullable<Line['furigana']> = []
   let text = ''
   for (const part of row.words as Syllable[]) {
@@ -58,10 +60,11 @@ function voice(row: LyricLine, lineOnly: boolean) {
         furigana.push({ start, end: text.length, reading, ...(timed && { words: pieces }) })
       }
     }
+    const roman = clean(part.romanWord).trim()
+    if (roman) spellings.push(roman)
     if (!valid(part.startTime) || !valid(part.endTime) || part.endTime < part.startTime) continue
     const timing = { startTime: part.startTime / 1000, endTime: part.endTime / 1000 }
     words.push({ text: word, ...timing })
-    const roman = clean(part.romanWord).trim()
     if (roman) romanWords.push({ text: roman, ...timing })
   }
   const time = valid(row.startTime) ? row.startTime / 1000 : (words[0]?.startTime ?? -1)
@@ -77,15 +80,12 @@ function voice(row: LyricLine, lineOnly: boolean) {
   if (furigana.length) line.furigana = furigana
   const sub = clean(row.translatedLyric).trim()
   if (sub) line.sub = sub
-  const roman = clean(row.romanLyric).trim()
-  if (romanWords.length) {
-    line.romanWords = romanWords
-    // 逐字片段拼接后须还原高亮歌词视图使用的字符串。
-    romanWords.forEach((word, i) => {
-      if (i) word.text = ' ' + word.text
-    })
-    line.roman = romanWords.map((w) => w.text).join('')
-  } else if (roman) line.roman = roman
+  const roman = clean(row.romanLyric).trim() || spellings.join(' ')
+  if (roman) {
+    line.roman = roman
+    const pieces = fitVocalWords(roman, romanWords)
+    if (pieces) line.romanWords = pieces
+  }
   return line
 }
 

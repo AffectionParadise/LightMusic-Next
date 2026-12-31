@@ -1,4 +1,4 @@
-import { ms, enhanced, cues, published, subtitle } from './subtitleTiming'
+import { ms, enhanced, cues, published, subtitle, vocalAss } from './subtitleTiming'
 import {
   type Cue,
   unwrapTrack,
@@ -6,8 +6,9 @@ import {
   yamlData,
   youtubeXml,
   timedJson,
-  songbook
+  colorLyrics
 } from './structuredLyrics'
+import { songbook } from './openLyrics'
 import { load } from 'cheerio'
 import {
   normalizeTimed,
@@ -49,7 +50,8 @@ import { awlrcTracks } from './awlrc'
 import { lrc2 } from './lrc2'
 import { lyricsNext, jsonImport } from './richImports'
 import { ttml } from './ttml'
-import { lddcAss, lddcJson } from './lddc'
+import { alignedLyrics, sonicLayer } from './alignmentImports'
+import { lddcJson } from './lddc'
 import { advancedLrc } from './advancedLrc'
 import { labLyrics } from './labLyrics'
 import { amllJson, musicNotation, musicLyrics } from './amllLyrics'
@@ -263,6 +265,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   )
     return lrc2(raw)
   if (ext === 'lab') return labLyrics(raw)
+  if (ext === 'svl') return sonicLayer(raw)
   if (['alrc', 'lrc', 'txt'].includes(ext)) {
     const advanced = advancedLrc(raw)
     if (advanced) return advanced
@@ -329,7 +332,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     const data = JSON.parse(raw)
     if (ext === 'json') {
       if (Array.isArray(data?.TrackList) && Array.isArray(data?.SongTempoList)) return openSvip(data)
-      const imported = lddcJson(data) ?? jsonImport(data, ext)
+      const imported = lddcJson(data) ?? alignedLyrics(data) ?? jsonImport(data, ext)
       if (imported) return imported
     }
     if (typeof data?.lyricsfile === 'string') {
@@ -342,12 +345,10 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     }
     if (Array.isArray(data) && data.length && data.every((v) => typeof v === 'string'))
       return { lyric: data.join('\n') }
+    const colored = colorLyrics(data)
+    if (colored) return colored
     const rows = timedJson(data?.message?.body?.richsync ?? data)
-    if (
-      rows.some((r) => r.text.trim() && Number.isSafeInteger(r.start)) ||
-      ((data?.lyrics?.syncType ?? data?.syncType) === 'UNSYNCED' && rows.length)
-    )
-      return published(rows)
+    if (rows.some((r) => r.text.trim() && Number.isSafeInteger(r.start))) return published(rows)
     const text = unwrapTrack(data?.lyrics ?? data?.lyric?.content ?? data?.lyric)
     if (/<(?:[\w.-]+:)?tt[\s>]/i.test(text)) return ttml(text)
     if (typeof data?.content === 'string' && /^a3JjM/.test(data.content)) return kugouLyrics(data.content)
@@ -415,7 +416,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       return subtitle(raw, false)
     case 'ssa':
     case 'ass':
-      return lddcAss(raw) ?? subtitle(raw, true)
+      return vocalAss(raw) ?? subtitle(raw, true)
     case 'json':
       return jsonLyrics(raw)
     case 'lrcx': {

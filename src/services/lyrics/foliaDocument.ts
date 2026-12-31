@@ -3,6 +3,7 @@ import { segmentCuts } from '../../core/lyricSegmentation'
 import type { Line, LyricDocumentMeta } from '../../core/lyrics'
 import { stamp } from '../../core/neteaseLyrics'
 import { timeline } from './importTimeline'
+import { chineseLanguage, kanaLanguage, fitVocalWords } from './vocalTrack'
 import type { LyricsData } from './lyricFormats'
 
 // 只留数据，剔除序列化渲染提示、路径、可执行资源和派生片段。
@@ -103,9 +104,12 @@ export function foliaDocument(raw: string): LyricsData {
       line.agent = row.agentId
       if (!agents.has(line.agent)) agents.set(line.agent, agents.size % 2 ? 'end' : 'start')
     }
-    const tracks = row.alternateTexts?.filter(t => t !== undefined)
+    const tracks = row.alternateTexts?.filter(t => t !== undefined).map(t => {
+      const role = t.role === 'romanization' && kanaLanguage(t.language ?? '') ? 'kana' : t.role
+      return { ...t, role, syllables: fitVocalWords(t.text, t.syllables) }
+    })
     if (tracks?.length) line.alternateTexts = tracks
-    const kana = tracks?.find(t => t.role === 'kana' || t.role === 'furigana')
+    const kana = tracks?.find(t => (t.role === 'kana' || t.role === 'furigana') && t.text.trim())
     if (kana?.text) {
       line.kana = kana.text
       if (kana.syllables?.length) line.kanaWords = kana.syllables
@@ -117,8 +121,11 @@ export function foliaDocument(raw: string): LyricsData {
     }
     readRuby(line)
     for (const role of ['translation', 'romanization'] as const) {
-      const track = tracks?.find(t => t.role === role && (!row[role] || t.text === row[role]))
-      const value = row[role] || track?.text
+      const explicit = row[role]?.trim() ? row[role] : undefined
+      const candidates = tracks?.filter(t => t.role === role && t.text.trim() && (!explicit || t.text === explicit))
+      const preferred = role === 'translation' ? candidates?.find(t => chineseLanguage(t.language ?? '')) : undefined
+      const track = preferred ?? candidates?.[0]
+      const value = explicit || track?.text
       if (!value) continue
       line[role === 'translation' ? 'sub' : 'roman'] = value
       if (track?.syllables?.length)

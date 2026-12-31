@@ -147,7 +147,15 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
       })
     const formats = [...lyricFormats, legacyLyric]
     for (const ext of formats) {
-      const sample = cases.find((c) => c.ext === ext && !c.aux && !c.expected.reject)
+      // 长行从首秒的“山风”扩写，不能因为样本顺序变化而选中无时标的同后缀文件。
+      const sample = cases.find(
+        (c) =>
+          c.ext === ext &&
+          !c.aux &&
+          !c.expected.reject &&
+          typeof c.body === 'string' &&
+          (ext === 'txt' || (c.expected.at === 1000 && c.expected.text === '山风' && c.body.includes('山')))
+      )
       assert.ok(sample, 'Missing desktop lyric fixture for ' + ext)
       const path = join(dir.path, 'song.' + ext)
       await seek(1.2)

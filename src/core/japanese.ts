@@ -10,6 +10,21 @@ const credits =
 const chinese =
   /[你妳们們这這吗嗎呢吧啦啊啥哪咱她个还没让爱说听见风梦时过为对无]|\S的[人心夢愛你我天海夜光路话話]|\S了[嗎吗吧我你他]|(?:我們|我们|我的|他的|她的|你的|不會|無法忘記|沒有|我在|我想|今天|昨天|明天|一起去|天空中|因為|所以我|只要|如果|是我|就是|還是|曾經|這個|不是|怎麼|什麼|不想|再見了)/u
 const split = /(?:[|｜\/／\t　]|\s{2,}|[（()）【】])+|(?<=[。！？!?；;])/u
+// 文件中的假名可能按发音写出助词。只允许从原文到读音的对应，不改变原文字形。
+export function matchesKana(spelling: string, reading: string) {
+  if (spelling === reading) return true
+  const fold = (value: string) =>
+    value.normalize('NFKC').replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+  const a = fold(spelling), b = fold(reading)
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i] || (a[i] === 'は' && b[i] === 'わ') ||
+        (a[i] === 'を' && b[i] === 'お') || (a[i] === 'へ' && b[i] === 'え')) continue
+    return false
+  }
+  return true
+}
+
 function pureHan(text: string) {
   return han.test(text) && !/[^\p{Script=Han}\p{P}\p{Z}\p{N}\p{S}々\s]/u.test(text)
 }
