@@ -3,7 +3,7 @@ import { progress } from '../lib/downloadProgress'
 import type { Bridge, State } from '../../../shared/model'
 
 // 跨隔离环境后重建快照，避免各订阅者经桥接重复克隆曲库。
-export function playbackBridge(base: Bridge): Bridge {
+export function playbackBridge(base: Bridge, requestOnLoad = false): Bridge {
   const receiver = new QueueReceiver()
   const observers = new Set<(s: State) => void>()
   let latest: State | undefined
@@ -32,17 +32,20 @@ export function playbackBridge(base: Bridge): Bridge {
     resolve = ready = undefined
     for (const observer of observers) observer(state)
   })
+  // 先安装队列接收器，再与页面资源加载并行取首份快照。即使同步回包，initial 也会复用最新状态。
+  if (requestOnLoad) request()
   return {
     ...base,
     initial() {
       if (latest) return Promise.resolve(latest)
-      if (!ready) {
-        ready = new Promise<State>((done) => {
-          resolve = done
-        })
-        request()
-      }
-      return ready
+      if (ready) return ready
+      // 同步回包会在 request 返回前清空共享的等待状态，当前调用仍须拿到本次请求的 Promise。
+      const pending = new Promise<State>((done) => {
+        resolve = done
+      })
+      ready = pending
+      request()
+      return pending
     },
     onState(observer) {
       observers.add(observer)

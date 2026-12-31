@@ -24,13 +24,15 @@ writeFileSync(
 const errors = []
 let app, page
 async function launch() {
+  const started = performance.now()
   app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
   const check = (w) => w.on('pageerror', (e) => errors.push(e.message))
   for (const window of app.windows()) check(window)
   app.on('window', check)
   // 重启时壁纸窗口也会恢复。首个窗口不保证是主界面，按角色找窗口和等待页头共用原时限。
   const first = await app.firstWindow()
-  const end = performance.now() + 7000
+  const firstAt = performance.now()
+  const end = firstAt + 7000
   const main = () => app.windows().find(window => window.url().endsWith('#main'))
   let target = main()
   while (!target && performance.now() < end) {
@@ -41,7 +43,17 @@ async function launch() {
   if (first !== target) console.log('桌面恢复时首个窗口不是主界面')
   page = target
   page.setDefaultTimeout(7000)
-  await page.locator('header').first().waitFor({ timeout: Math.max(1, end - performance.now()) })
+  const found = performance.now()
+  try {
+    await page.locator('header').first().waitFor({ timeout: Math.max(1, end - performance.now()) })
+  } finally {
+    // 进程启动不计入原有的七秒预算，角色定位与页头可见共用截止时刻。
+    console.log('窗口计时', JSON.stringify({
+      launchMs: Math.round(firstAt - started),
+      mainMs: Math.round(found - firstAt),
+      headerMs: Math.round(performance.now() - found)
+    }))
+  }
 }
 const read = () => page.evaluate(() => window.light.initial())
 const send = (c) => page.evaluate((cmd) => window.light.send(cmd), c)

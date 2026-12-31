@@ -4,7 +4,8 @@ import { spectrumFrameScheduler } from './spectrumFrameScheduler'
 import { liveMixer } from './liveMixer'
 import { isXmLive } from '../../../shared/ximalaya'
 import { isPlaybackExcerpt } from '../../../shared/access'
-import { playbackBridge } from './playbackBridge'
+import { api, role } from './windowBridge'
+export { api, role }
 import { bufferedAhead, seekBuffer } from './seekBuffer'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
@@ -24,17 +25,8 @@ import {
   streamInfo,
   switchDash
 } from './videoStream'
-import { active, type State, type Bridge, type Clock } from '../../../shared/model'
+import { active, type State, type Clock } from '../../../shared/model'
 
-declare global {
-  interface Window {
-    light: Bridge
-  }
-}
-export const role = location.hash.slice(1) || 'main'
-export const api = ['main', 'mini', 'desktop'].includes(role) && typeof window.light?.onQueueUpdate === 'function'
-  ? playbackBridge(window.light)
-  : window.light
 export let media = document.createElement('video')
 media.crossOrigin = 'anonymous'
 media.preload = 'auto'

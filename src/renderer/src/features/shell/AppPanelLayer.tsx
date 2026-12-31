@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { active, type Clock, type State } from '../../../../shared/model'
 import type { Theme } from '../../../../core/theme'
 import { privateMode } from '../../../../shared/playHistory'
@@ -9,7 +9,8 @@ import type { OpenAuthor } from '../comments/Comments'
 import type { CatalogueRequest } from '../catalogue/SearchPanel'
 import type { LibraryRequest } from '../library/Library'
 import type { useQuickStart } from '../library/useQuickStart'
-import { Layer } from '../../ui/Popups'
+import { Layer, useDialogFocus } from '../../ui/Popups'
+import { BusyIcon } from '../../ui/BusyIcon'
 import { FoliaReading } from '../lyrics/FoliaReading'
 import { FoliaTools } from '../player/FoliaTools'
 import { NebbiaControls } from '../player/NebbiaControls'
@@ -22,10 +23,33 @@ import { PodcastPanel } from '../catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from '../player/PlaybackTools'
 import { TrackTools } from '../tracks/TrackTools'
 import { Queue } from '../player/Queue'
-import { Options } from '../settings/Options'
 import { Icon } from '../../ui/Controls'
 import { generateFoliaTheme } from '../../../../core/foliaTheme'
 import { isTrackTool, optionsPanelKey, parseAppPanel } from './appPanelModel'
+
+// 设置、音效和主题编辑器只在打开相关面板时加载，避免阻塞主窗口页头和播放控件。
+function OptionsUnavailable({ en, open }: Pick<Shared, 'en' | 'open'>) {
+  const dialog = useDialogFocus<HTMLElement>('options-unavailable')
+  const close = () => open('')
+  const title = en ? 'Unable to load this panel' : '面板加载失败'
+  return (
+    <div className="backdrop" onKeyDown={event => {
+      if (event.key === 'Escape' && !event.nativeEvent.isComposing) close()
+    }}>
+      <section className="dialog" ref={dialog} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
+        <h2>{title}</h2>
+        <button type="button" onClick={close}>{en ? 'Close' : '关闭'}</button>
+      </section>
+    </div>
+  )
+}
+const Options = lazy(async () => {
+  try {
+    return { default: (await import('../settings/Options')).Options }
+  } catch {
+    return { default: OptionsUnavailable }
+  }
+})
 
 type Guide = ReturnType<typeof useQuickStart>
 
@@ -223,29 +247,31 @@ function PanelFrame({
         panel &&
         panel !== 'commands' &&
         panel !== 'donate' && (
-          <Options
-            key={optionsPanelKey(panel)}
-            guide={guide}
-            {...shared}
-            s={original}
-            visit={(page) => {
-              closePanels()
-              setBrowse(false)
-              expand(page === 'lyrics')
-              if (page === 'lyrics') {
-                setShowLyrics(true)
-                requestAnimationFrame(() =>
-                  document.querySelector<HTMLButtonElement>('header .collapse')?.focus()
-                )
-              } else requestPage({ page })
-            }}
-            theme={theme}
-            bins={clock.session === s.session ? clock.bins : silent.bins}
-            panel={panel}
-            themePreview={preview}
-            preview={previewTheme}
-            time={time}
-          />
+          <Suspense fallback={<div className="backdrop" role="status" aria-label={cn('加载中', 'Loading')}><BusyIcon /></div>}>
+            <Options
+              key={optionsPanelKey(panel)}
+              guide={guide}
+              {...shared}
+              s={original}
+              visit={(page) => {
+                closePanels()
+                setBrowse(false)
+                expand(page === 'lyrics')
+                if (page === 'lyrics') {
+                  setShowLyrics(true)
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLButtonElement>('header .collapse')?.focus()
+                  )
+                } else requestPage({ page })
+              }}
+              theme={theme}
+              bins={clock.session === s.session ? clock.bins : silent.bins}
+              panel={panel}
+              themePreview={preview}
+              preview={previewTheme}
+              time={time}
+            />
+          </Suspense>
         )
       )}
     </Layer>

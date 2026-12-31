@@ -97,6 +97,28 @@ it('bootstraps audio and UI once and requests a new base after dropped updates',
   expect(await api.initial()).toBe(s)
 })
 
+it.each([true, false])('队列同步回包返回首份状态且后续差量不重复请求，预取 %s', async (prefetch) => {
+  const { s, first, send } = init()
+  let deliver!: Parameters<Bridge['onQueueUpdate']>[0]
+  let requests = 0
+  const api = playbackBridge({
+    onQueueUpdate(callback) {
+      deliver = callback
+      return () => {}
+    },
+    requestState() {
+      requests++
+      deliver(first)
+    }
+  } as Bridge, prefetch)
+  expect(requests).toBe(prefetch ? 1 : 0)
+  if (!prefetch) await expect(api.initial()).resolves.toMatchObject({ current: first.current, session: first.session })
+  s.session = 42
+  deliver(send())
+  expect((await api.initial()).session).toBe(42)
+  expect(requests).toBe(1)
+})
+
 it('restores the prior occurrence array without resending removed tracks and discards it on reset', () => {
   const { s, edit, receiver, send, first } = init()
   const run = (action: 'remove' | 'undo' | 'redo') => {

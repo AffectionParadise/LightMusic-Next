@@ -61,6 +61,7 @@ function run(label, cwd, args, onLine, env = {}) {
       // 单列阶段错误，避免大量用例名称占满输出后看不到失败位置。
       if (/^(× |FAIL )/.test(clean)) failures.push(safe)
       if (/^(Error: |AssertionError|TimeoutError|.*\.(?:click|hover|waitFor): Timeout|.*- waiting for locator\()/.test(clean)) errors.push(safe)
+      if (label === 'desktop-settings' && clean.startsWith('窗口计时 ')) console.log(clean)
       if (!onLine && clean) {
         tail.push(safe)
         if (tail.length > 18) tail.shift()
