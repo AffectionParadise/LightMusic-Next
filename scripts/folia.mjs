@@ -204,7 +204,18 @@ async function compile(work, outDir) {
               const read = 'currentProgram?.getUniforms();'
               if (patched.split(read).length !== 2) throw Error('Diorama program warmup changed')
               const prime = 'if (currentProgram) prepareUniforms(gl, currentProgram);'
-              return prepare + 'import { retireContext } from ' + module + ';\n' + patched.replace(read, prime)
+              const draw = 'gl.render(scene, camera);'
+              const mounted = 'const mounted = useRef(true);'
+              const end = 'mounted.current = false;'
+              if (![draw, mounted, end].every(token => patched.split(token).length === 2))
+                throw Error('Diorama frame lifecycle changed')
+              // 镜台在渲染循环里自行调用 Three。上一帧尚未完成时保留当前镜头更新，
+              // 等下一帧提交实际绘制，不能提前累计首帧计数。
+              return prepare + 'import { retireContext, SoftwareFrames } from ' + module + ';\n' + patched
+                .replace(read, prime)
+                .replace(mounted, mounted + '\n    const queue = React.useMemo(() => new SoftwareFrames(), []);')
+                .replace(end, end + '\n        queue.dispose();')
+                .replace(draw, 'if (!queue.begin(gl.getContext())) return;\n        gl.render(scene, camera);\n        queue.end();')
             }
             if (id.endsWith('/createMachiRuntime.ts')) {
               const render = 'this.renderFrame(now);'
@@ -283,7 +294,20 @@ async function compile(work, outDir) {
         this.pacer.submitted(gl, performance.now());`)
                 .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
             }
-            return 'import { retireContext } from ' + module + ';\n' + patched
+            // 双通道场景必须交付完最后一次显影再放行下一批，暂停时由原调度器补绘最新位置。
+            const scale = 'const pixelRatio = resolveLyricPixelRatio(Math.min(2, window.devicePixelRatio || 1), this.renderScale);'
+            const active = 'if (this.disposed || !this.width || !this.height) return;'
+            const finalPass = 'this.renderer.render(this.developScene, this.developCamera);'
+            const free = 'this.renderer.dispose();'
+            const renderScene = 'private render() {'
+            if (![scale, active, finalPass, free, renderScene].every(token => patched.split(token).length === 2))
+              throw Error('Metaphor frame lifecycle changed')
+            return 'import { retireContext, SoftwareFrames, softwareSceneRatio } from ' + module + ';\n' + patched
+              .replace(scale, 'const pixelRatio = softwareSceneRatio(resolveLyricPixelRatio(Math.min(2, window.devicePixelRatio || 1), this.renderScale));')
+              .replace(renderScene, 'private readonly frames = new SoftwareFrames();\n    ' + renderScene)
+              .replace(active, active + '\n        if (!this.frames.begin(this.renderer.getContext(), this.paused)) { if (this.paused) this.requestFrame(); return; }')
+              .replace(finalPass, finalPass + '\n        this.frames.end();')
+              .replace(free, 'this.frames.dispose();\n        ' + free)
           }
           if (id.endsWith('/services/db.ts')) {
             // 沙箱只需图片缓存，避免引入上游曲库、元数据解析线程和账号会话。
@@ -309,6 +333,8 @@ async function compile(work, outDir) {
             const destroy = '    destroy() {'
             if (!code.includes(destroy) || !code.includes(release)) throw Error('Nebbia GL disposal changed')
             return 'import { retireStage } from ' + retire + ';\n' + code.replace(destroy, `
+    get drawContext() { return this.gl; }
+
     releaseWhenReady() {
         try {
             if (!this.build.poll()) return false;

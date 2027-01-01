@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
 import {
   cachedSegments, deferMultisampling, huajianResources, initialMachiQuality,
-  retireContext, ScenePacer, shaderBatches, virtualMachiStart
+  retireContext, ScenePacer, SoftwareFrames, shaderBatches, softwareSceneRatio, virtualMachiStart
 } from '../../src/folia/retireContext'
 
 beforeEach(() => {
@@ -189,6 +189,34 @@ it('probes again after a context loss, a failed creation or expiry, but not for 
   expect(stageMode('diorama')).toBe('diorama')
   expect(getContext).toHaveBeenCalledTimes(4)
   expect(loseContext).toHaveBeenCalledTimes(3)
+})
+
+it('只有当前嵌入场景可回报软件绘制能力，失效、切走和硬件路径仍走原探测', async () => {
+  vi.resetModules()
+  const { stageMode, embeddedContext } = await import('../../src/folia/graphics')
+  const source = {} as Window
+  const target = 'mod:lizi-552-rainpavilion:stage'
+  const frame = { contentWindow: source, dataset: {} as Record<string,string>, checkVisibility: vi.fn(() => true) }
+  const getContext = vi.fn(() => null)
+  const doc = {
+    querySelectorAll: () => [frame],
+    querySelector: () => frame.dataset.lmGl2 === 'live' ? frame : null,
+    createElement: () => ({ getContext })
+  }
+  vi.stubGlobal('document', doc)
+  embeddedContext({ source: null, data: { lmEmbeddedGL2: true } })
+  embeddedContext({ source: {} as Window, data: { lmEmbeddedGL2: true } })
+  embeddedContext({ source, data: { lmEmbeddedGL2: 'true' } })
+  expect(stageMode(target, true)).toBe('partita')
+  embeddedContext({ source, data: { lmEmbeddedGL2: true } })
+  expect(stageMode(target, true)).toBe(target)
+  expect(getContext).toHaveBeenCalledOnce()
+  expect(stageMode(target, false)).toBe('partita')
+  expect(stageMode('diorama', true)).toBe('partita')
+  frame.checkVisibility.mockReturnValueOnce(false)
+  expect(stageMode(target, true)).toBe('partita')
+  embeddedContext({ source, data: { lmEmbeddedGL2: false } })
+  expect(stageMode(target, true)).toBe('partita')
 })
 
 it('uses a recent live Three canvas instead of allocating a second context for detection', async () => {
@@ -428,6 +456,61 @@ it('町景软件首帧不在普通栅栏时限内提前就绪，切换、丢失�
   expect(pacer.ready(context, 2550)).toBe(false)
   expect(canvas.dataset.lmPending).toBeUndefined()
   expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+})
+
+it('软件重帧结束时仅让出一次机会，短帧和空闲后的首次唤醒仍能立即绘制', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  setSoftwarePlayback(true)
+  expect(softwareSceneRatio(0.5, 4)).toBe(0.375)
+  expect(softwareSceneRatio(0.25, 2)).toBe(0.25)
+  expect(softwareSceneRatio(0.5, 8)).toBe(0.5)
+  pacer.submitted(context, 0)
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  expect(pacer.ready(context, 80)).toBe(false)
+  expect(pacer.ready(context, 130)).toBe(false)
+  expect(gl.deleteSync).toHaveBeenCalledOnce()
+  expect(pacer.ready(context, 160)).toBe(true)
+  pacer.submitted(context, 160)
+  expect(pacer.ready(context, 3010)).toBe(true)
+  pacer.submitted(context, 3010)
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  expect(pacer.ready(context, 3030)).toBe(false)
+  expect(pacer.ready(context, 3075)).toBe(true)
+  setSoftwarePlayback(false)
+  expect(softwareSceneRatio(2, 4)).toBe(2)
+})
+
+it('镜台与雾窗合并忙碌期间的补绘，切换上下文只清理原队列，硬件与导出不等待', () => {
+  const a = graphics(), b = graphics()
+  const queue = new SoftwareFrames()
+  expect(queue.begin(a.context)).toBe(true)
+  queue.end()
+  expect(a.gl.fenceSync).not.toHaveBeenCalled()
+  setSoftwarePlayback(true)
+  expect(queue.begin(a.context)).toBe(true)
+  queue.end()
+  a.gl.clientWaitSync.mockReturnValue(a.gl.TIMEOUT_EXPIRED)
+  a.gl.isSync.mockReturnValue(true)
+  expect(queue.begin(a.context)).toBe(false)
+  vi.advanceTimersByTime(800)
+  expect(queue.begin(a.context)).toBe(false)
+  expect(a.gl.fenceSync).toHaveBeenCalledOnce()
+  expect(queue.begin(b.context)).toBe(true)
+  expect(a.gl.deleteSync).toHaveBeenCalledOnce()
+  expect(b.gl.deleteSync).not.toHaveBeenCalled()
+  queue.end()
+  setSoftwarePlayback(false)
+  expect(queue.begin(b.context)).toBe(true)
+  queue.dispose()
+  expect(b.gl.deleteSync).toHaveBeenCalledOnce()
+  setSoftwarePlayback(true)
+  expect(queue.begin(b.context)).toBe(true)
+  queue.end()
+  b.gl.isContextLost.mockReturnValue(true)
+  expect(queue.begin(b.context)).toBe(false)
+  queue.dispose()
+  expect(b.gl.deleteSync).toHaveBeenCalledOnce()
 })
 
 it('町景软件栅栏超过半秒仍有效时合并连续定位，驱动异常后恢复', () => {

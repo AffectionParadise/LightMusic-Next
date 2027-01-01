@@ -62,8 +62,8 @@ function stageBlend(value: unknown) {
 // 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
 // 这些样式在纯软件后端会把全屏绘制排到下一次定位之后。只限播放页，并保留用户更低的上限。
 const softwareScenes = new Set([
-  'lumiere', 'hanabi', 'machi', 'nebbia', 'mod:wenflash:wenflash',
-  'mod:lizi-552-rainpavilion:stage', 'mod:lizi-559-highway:stage'
+  'lumiere', 'hanabi', 'machi', 'nebbia', 'diorama', 'metaphor', 'mod:wenflash:wenflash',
+  'mod:lizi-542-thunderhead:stage', 'mod:lizi-552-rainpavilion:stage', 'mod:lizi-559-highway:stage'
 ])
 
 function loadTimeout(mode: string, software?: boolean) {

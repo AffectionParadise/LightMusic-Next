@@ -105,12 +105,28 @@ let changedAt = -Infinity
 let browsingUntil = -Infinity
 export const browsingScenes = () => performance.now() < browsingUntil
 
-export function stageMode(mode: string) {
+// 不透明来源只能按发信窗口确认。旧窗口、空白页、背景帧均不得为当前场景背书。
+// 能力只随宿主元素存活，不刷新通用十秒缓存，也不代替目标画布的实际绘制确认。
+export function embeddedContext({ source, data }: Pick<MessageEvent, 'source' | 'data'>) {
+  if (!source || typeof data?.lmEmbeddedGL2 !== 'boolean') return
+  const frames = document.querySelectorAll<HTMLIFrameElement>('#stage iframe[data-folia-clock]')
+  for (const frame of frames) {
+    if (frame.contentWindow !== source) continue
+    if (data.lmEmbeddedGL2) frame.dataset.lmGl2 = 'live'
+    else delete frame.dataset.lmGl2
+  }
+}
+
+export function stageMode(mode: string, software = false) {
   const now = performance.now()
   browsingUntil = now - changedAt < 2000 ? now + 2000 : -Infinity
   changedAt = now
   if (!needsWebGL2.has(mode)) return mode
   if (performance.now() < validUntil) return mode
+  if (software && mode.startsWith('mod:lizi-')) {
+    const frame = document.querySelector<HTMLIFrameElement>('#stage iframe[data-folia-clock][data-lm-gl2="live"]:not([inert] *)')
+    if (frame?.contentWindow && frame.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return mode
+  }
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const gl = canvas.getContext('webgl2')

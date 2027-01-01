@@ -65,6 +65,20 @@ export interface NebbiaLayoutOptions {
     }
 
     advance(T: number, energy: number, density: number, life: number, W: number, H: number) {`)
+  if (path.endsWith('/nebbiaGl.ts')) {
+    // 水滴和凝露的中心、半径与手写遮罩仍按逻辑像素运算。只有片元缓冲和对应的
+    // 视口改用实际输出尺寸，避免半分辨率画面仍重复光栅化两层全尺寸纹理。
+    const playback = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+    let code = once(source, '    resize(W: number, H: number, dpr: number) {', `    private dropW = 1;
+    private dropH = 1;
+    resize(W: number, H: number, dpr: number) {`)
+    code = once(code, 'this.mask.resize(W, H);', `this.mask.resize(W, H);
+        this.dropW = isSoftwarePlayback() ? Math.min(this.W, this.canvas.width) : this.W;
+        this.dropH = isSoftwarePlayback() ? Math.min(this.H, this.canvas.height) : this.H;`)
+    code = once(code, 'gl.RGBA, this.W, this.H, 0, gl.RGBA', 'gl.RGBA, this.dropW, this.dropH, 0, gl.RGBA')
+    code = once(code, 'gl.viewport(0, 0, this.W, this.H);', 'gl.viewport(0, 0, this.dropW, this.dropH);')
+    return 'import { isSoftwarePlayback } from ' + playback + ';\n' + code
+  }
   if (path.endsWith('/nebbiaSceneUpdate.ts'))
     return once(source, 'dressChar(out, glyphs.get(c.ch), li, i, tuning.warp)', 'dressChar(out, glyphs.get(c.ch), source[li].songRow ?? li, i, tuning.warp)')
   if (!path.endsWith('/createNebbiaRuntime.ts')) return
@@ -101,6 +115,18 @@ export interface NebbiaLayoutOptions {
             this.rebuildHits();
             if (previousHits) this.hits.preserveAt(previousHits, this.input.currentTime.get(), NebbiaHits.lifeOf(this.tuning.refog, NEBBIA_FIXED.beadHold));
             else this.spot.reset();`)
+  // 雾笺暂停后没有常驻的帧循环。等待上一帧时必须续约一次，且不推进动画时钟与遮罩。
+  const queue = JSON.stringify(fileURLToPath(new URL('./retireContext.ts', import.meta.url)).replaceAll('\\', '/'))
+  code = 'import { SoftwareFrames, softwareSceneRatio } from ' + queue + ';\n' + code
+  code = once(code, 'this.gl.resize(this.W, this.H, dpr);', 'this.gl.resize(this.W, this.H, softwareSceneRatio(dpr));')
+  code = once(code, 'private firstDrawn = false;', 'private firstDrawn = false;\n    private readonly frames = new SoftwareFrames();')
+  code = once(code, 'this.gl.destroy();', 'this.frames.dispose();\n        this.gl.destroy();')
+  code = once(code, 'if (!this.W || !this.H) return;', `if (!this.W || !this.H) return;
+        if (!this.frames.begin(this.gl.drawContext, this.paused)) {
+            this.requestFrame();
+            return;
+        }`)
+  code = once(code, 'if (!this.firstDrawn) {', 'this.frames.end();\n        if (!this.firstDrawn) {')
   code = once(code, 'this.fontLines.tick(T);', `if (this.showText && (T < this.rangeStart || T >= this.rangeEnd)) {
             this.rebuild(true);
             return;
