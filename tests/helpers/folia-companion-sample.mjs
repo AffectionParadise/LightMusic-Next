@@ -111,7 +111,9 @@ export async function sampleCompanion({ frame, stage, moving, inspect, verify, m
     if (!sample.error && after.layout) sample.error = after.layout
     if (host.isDetached()) return detached
     if (expired()) return { ...sample, ...timeout }
-    if (stage && !sample.error) {
+    // 播放中音频和画面可能相差一帧。前后读数均验证了当前文档，重采时只复用连接，
+    // 仍返回这次错误，下一次必须重新获取音频、歌词和布局。超时与文档替换在上面直接退出。
+    if (stage && (!sample.error || (moving && !after.layout))) {
       stage.keep(handle, host)
       handle = undefined
     }

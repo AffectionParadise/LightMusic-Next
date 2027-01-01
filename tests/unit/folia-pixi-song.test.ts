@@ -58,6 +58,42 @@ it('tempera 暂停换稿保留同色边框，换歌、换配色、交叠和硬�
   expect(scene.clearScenes).toHaveBeenCalledOnce()
 })
 
+it('甜词暂停仅合并重复装饰帧，换稿、清空、定位、缩放和恢复播放立即绘制', () => {
+  const file = 'third-party/folia/mods/community/sweet-lyrics/client.mjs'
+  const code = adapt(readFileSync(file, 'utf8'), file)
+  const start = code.indexOf('const resolveLines =')
+  const end = code.indexOf('const pickLineIndex', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  expect(code).toContain('if (skipDecoration(now, ts)) return;')
+  let lines = ['首稿']
+  let paused = true
+  const ctx = { lines, readStageLines: () => lines, isPaused: () => paused }
+  const scope = { ctx, mainMetrics: true }
+  const { resolveLines, skipDecoration } = runInNewContext(code.slice(start, end) +
+    '({ resolveLines, skipDecoration })', scope)
+  expect(skipDecoration(2.5, 10)).toBe(false)
+  expect(skipDecoration(2.5, 50)).toBe(true)
+  expect(skipDecoration(2.5, 110)).toBe(false)
+  lines = ['新稿']
+  expect(skipDecoration(2.5, 120)).toBe(false)
+  expect(resolveLines()).toBe(lines)
+  expect(skipDecoration(4.5, 130)).toBe(false)
+  scope.mainMetrics = false
+  expect(skipDecoration(4.5, 140)).toBe(false)
+  scope.mainMetrics = true
+  lines = []
+  expect(skipDecoration(4.5, 150)).toBe(false)
+  expect(resolveLines()).toEqual([])
+  paused = false
+  expect(skipDecoration(4.5, 160)).toBe(false)
+  paused = true
+  expect(skipDecoration(4.5, 170)).toBe(false)
+  const hardware = runInNewContext(code.slice(start, end) + 'skipDecoration',
+    { ctx: { lines, isPaused: () => true }, mainMetrics: true })
+  expect(hardware(4.5, 170) || hardware(4.5, 171)).toBe(false)
+})
+
 it('52Hz 同一时间与行号换稿只重建当前字形和距离场，清空及纯音乐不会残留旧词', () => {
   const file = 'third-party/folia/mods/visualizer52hz/stage.mjs'
   const code = adapt(readFileSync(file, 'utf8'), file)

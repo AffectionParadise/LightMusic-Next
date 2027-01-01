@@ -118,6 +118,22 @@ it('同一动效仅复用有效连接，每次重新配对；原元素退休后�
   expect(handle.dispose).toHaveBeenCalledTimes(2)
 })
 
+it('播放中单帧未对齐仍报告错误，下一帧只复用连接并重读全部数据', async () => {
+  const { options, handle } = fixture()
+  await using stage = companionStage()
+  const read = () => sampleCompanion({ ...options, stage, moving: true })
+  options.inspect.mockReturnValueOnce({ error: '画面仍在上一帧' })
+  expect(await read()).toMatchObject({ error: '画面仍在上一帧' })
+  expect(await read()).toMatchObject({ error: '' })
+  expect(options.frame.elementHandle).toHaveBeenCalledOnce()
+  expect(options.inspect).toHaveBeenCalledTimes(2)
+  expect(options.media).toHaveBeenCalledTimes(4)
+  handle.evaluate.mockImplementationOnce(() => false)
+  expect(await read()).toMatchObject({ error: '舞台文档已切换' })
+  expect(handle.dispose).toHaveBeenCalledOnce()
+  expect(options.inspect).toHaveBeenCalledTimes(2)
+})
+
 it('缓存连接的校验耗时也计入截止时间，并释放过期连接', async () => {
   const { handle, options } = fixture()
   await using stage = companionStage()
