@@ -23,7 +23,6 @@
 }
 .studio .viper-panel [data-section='3'] .fx-module {
   padding: 12px 16px;
-  min-height: min(399px, 53dvh);
   position: relative;
 }
 .ddc-count,
@@ -174,9 +173,6 @@
   font-size: 11px;
 }
 @media (max-width: 850px) {
-  .ddc-actions {
-    grid-column: 1/-1;
-  }
   .ddc-count,
   .ddc-status {
     display: block;
@@ -188,9 +184,6 @@
   }
 }
 @media (max-width: 650px) {
-  .studio .viper-panel [data-section='3'] .fx-module {
-    min-height: 0;
-  }
   .viper-panel .viper-nav .segments button {
     padding-inline: 1px;
     min-width: 0;

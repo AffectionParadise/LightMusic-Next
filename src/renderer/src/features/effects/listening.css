@@ -56,6 +56,9 @@
   gap: 14px;
   align-items: start;
 }
+.scene-page > .fx-module {
+  container: scene-options / inline-size;
+}
 .listen-grid,
 .listen-list {
   display: grid;
@@ -263,26 +266,38 @@
     width: 15px;
     height: 15px;
   }
-  .listen-grid {
-    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-  }
   .listen-list button {
     padding: 7px;
+  }
+}
+/* 双栏时左卡可能比单栏还窄。按卡片实宽切成两列，给选中标记保留固定空间。 */
+@container scene-options (width < 432px) {
+  .listen-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .listen-grid button {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: start;
+    min-height: 44px;
+    padding: 7px 23px 7px 8px;
+    gap: 6px;
+  }
+  .listen-grid button > :is(svg, .control-icon):first-child {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .listen-grid button > svg:last-child {
+    top: calc(50% - 7.5px);
+  }
+  .listen-list button {
+    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 800px) {
   .scene-page {
     grid-template-columns: minmax(0, 1fr) minmax(248px, 0.82fr);
-  }
-  .listen-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .listen-grid button {
-    min-height: 72px;
-    gap: 5px;
-  }
-  .listen-list {
-    grid-template-columns: 1fr;
   }
   .ear-chart {
     gap: 3px;

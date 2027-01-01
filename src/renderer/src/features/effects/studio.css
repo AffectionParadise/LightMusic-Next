@@ -139,7 +139,7 @@
   align-items: center;
 }
 .studio-presets form {
-  margin: 16px 0 10px;
+  margin-top: 16px;
 }
 .fx-preview {
   margin-top: 14px;
@@ -148,9 +148,9 @@
   background: var(--well);
   font-size: 13px;
   display: flex;
-  flex-direction: column;
   gap: 12px;
   align-items: center;
+  overflow-wrap: anywhere;
 }
 .studio .fx-preview .preset-curve,
 .studio .fx-saved .preset-curve {
@@ -160,7 +160,7 @@
   flex: none;
 }
 .studio .fx-preview .preset-curve {
-  width: 140px;
+  width: min(38%, 140px);
   height: 66px;
 }
 .fx-saved button:first-child span {

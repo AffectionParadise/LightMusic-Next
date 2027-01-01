@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { checkEffectsLayout } from '../helpers/effects-layout.mjs'
 
 const root = mkdtempSync(join(tmpdir(), 'lm-viper-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/viper')
@@ -111,6 +112,7 @@ async function shot(name) {
   await w.mouse.move(2, 2)
   const studio = w.locator('.effects .studio')
   await studio.screenshot({ path: join(shots, name + '.png'), animations: 'disabled' })
+  await checkEffectsLayout(studio, name)
   if (['viper', 'viper-dynamics', 'viper-space'].includes(name)) {
     const size = await studio.locator('.studio-body').evaluate((el) => [el.clientHeight, el.scrollHeight])
     if (size[0] >= 565) assert(size[1] <= size[0] + 1, 'Full-size panel should fit: ' + size)

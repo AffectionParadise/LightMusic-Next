@@ -6,18 +6,13 @@
 }
 .viper-bar {
   display: grid;
-  align-items: center;
-  grid-template-columns: minmax(155px, 1fr) auto auto;
+  align-items: start;
+  grid-template-columns: minmax(190px, 1fr) auto auto;
   padding: 7px 15px 9px;
-  gap: 3px 14px;
+  gap: 3px 8px;
 }
 /* 说明独占第二行。首行各组使用同一组轨道，展开时不改变按钮所在的列。 */
-.viper-bar:has(> .viper-profiles) {
-  grid-template-columns: minmax(190px, 1fr) auto auto;
-  column-gap: 8px;
-  align-items: start;
-}
-.viper-bar > .explained-setting[data-pref='viperEnabled'] {
+.viper-bar > .explained-setting {
   display: grid;
   grid-template-columns: subgrid;
   grid-area: 1 / 1 / 2 / -1;
@@ -26,14 +21,17 @@
 .viper-bar > .explained-setting .setting-description {
   grid-column: 1 / -1;
 }
-.viper-bar > .viper-profiles {
+.viper-bar > :is(.viper-profiles, .ddc-actions) {
   grid-area: 1 / 2;
 }
-.viper-bar > .viper-actions {
+.viper-bar > :is(.viper-actions, .viper-reset) {
   grid-area: 1 / 3;
 }
-.viper-bar > :is(.viper-profiles, .viper-actions) {
+.viper-bar > :is(.viper-profiles, .viper-actions, .ddc-actions) {
   padding-block: 2px;
+}
+.viper-bar > .viper-reset {
+  margin-top: 2px;
 }
 .viper-bar .setting-line {
   max-width: 205px;
@@ -41,8 +39,6 @@
 }
 .viper-nav {
   grid-column: 1 / -1;
-}
-.viper-nav {
   display: flex;
   align-items: center;
   gap: 6px 14px;
@@ -158,21 +154,11 @@
 .studio .viper-panel .setting-line .slider-row > input.lm-slider {
   height: 22px;
 }
-@media (min-width: 651px) {
-  /* 成对行可共享高度，第三张卡片应另起一行。 */
-  .viper-panel .studio-grid:not(:has(.studio-column > :nth-child(3))) > .studio-column {
-    grid-row: 1 / span 2;
-    grid-template-rows: subgrid;
-  }
-}
 .viper-panel .studio-grid {
   gap: 10px 14px;
 }
 .viper-panel .studio-column {
   row-gap: 10px;
-}
-.viper-panel .studio-column .fx-module {
-  align-self: stretch;
 }
 .viper-panel .setting-line:has(.segments) {
   flex-wrap: wrap;
@@ -302,22 +288,18 @@
   justify-content: space-between;
 }
 @media (max-width: 920px) {
-  .viper-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px;
-  }
   .viper-panel .segments {
     width: 100%;
   }
 }
-@container viper-panel (width < 925px) {
-  .viper-bar:has(> .viper-profiles) {
+@container viper-panel (width < 900px) {
+  .viper-bar {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .viper-bar > .viper-profiles {
+  .viper-bar > :is(.viper-profiles, .ddc-actions) {
     grid-area: auto / 1 / auto / -1;
   }
-  .viper-bar > .viper-actions {
+  .viper-bar > :is(.viper-actions, .viper-reset) {
     grid-column: 2;
   }
 }
@@ -327,11 +309,12 @@
   }
 }
 @container viper-panel (width < 455px) {
-  .viper-bar:has(> .viper-profiles) {
+  .viper-bar {
     grid-template-columns: minmax(0, 1fr);
   }
-  .viper-bar > .viper-actions {
+  .viper-bar > :is(.viper-actions, .viper-reset) {
     grid-area: auto / 1;
+    justify-self: start;
     justify-content: start;
   }
 }

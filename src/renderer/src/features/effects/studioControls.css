@@ -68,12 +68,10 @@
 }
 .studio .effects-power .setting-line {
   gap: 5px;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   min-height: 34px;
   padding: 0;
-}
-.studio :is(.effects-power, [data-pref='viperEnabled']) .setting-info {
-  margin: 0 4px 0 0;
 }
 .studio .effects-power .explained-setting {
   border: 0;
@@ -125,8 +123,9 @@
 .studio-side {
   grid-template-columns: minmax(0, 1fr);
 }
+/* 速度卡能把余量分配给各组控件，声道卡只需容纳实际内容。 */
 .studio-side {
-  grid-template-rows: auto auto;
+  grid-template-rows: 1fr auto;
 }
 .studio-column {
   align-content: start;
@@ -160,6 +159,10 @@
   color: color-mix(in srgb, var(--fg) 51%, transparent);
   width: 27px;
   height: 27px;
+}
+/* 开关紧随说明按钮，滑杆读数和下拉框仍靠右对齐。 */
+.studio .setting-line:has(> label > input[type='checkbox']) .setting-info {
+  margin-right: 4px;
 }
 .studio .setting-info svg {
   width: 15px;

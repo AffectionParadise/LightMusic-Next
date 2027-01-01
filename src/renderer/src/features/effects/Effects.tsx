@@ -331,14 +331,14 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             {tr('存为预设', 'Save preset')}
           </button>
         </form>
+      </Module>
+      <Module title={tr('已保存', 'Saved') + ' · ' + s.presets.length} icon={BookMarked}>
         <p>
           {tr(
             '载入预设会替换场景、均衡、变调等音效。播放速度、切歌淡化、采样率、DDC、设备调音和个人耳纹保持不变。',
             'Presets replace scenes, EQ, pitch and other effects. Speed, track fades, sample rate, DDC, device voicing and personal tuning stay unchanged.'
           )}
         </p>
-      </Module>
-      <Module title={tr('已保存', 'Saved') + ' · ' + s.presets.length} icon={BookMarked}>
         <Reveal>
           {!s.presets.length && (
             <div className="fx-empty">

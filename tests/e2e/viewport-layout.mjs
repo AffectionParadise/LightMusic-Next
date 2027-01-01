@@ -4,6 +4,7 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkFieldInsets } from '../helpers/browser-ui.mjs'
+import { checkEffectsLayout } from '../helpers/effects-layout.mjs'
 
 // 传入 --interrupt 可用相同样本验证运动中的过渡。
 const interrupt = process.argv.includes('--interrupt')
@@ -234,6 +235,7 @@ async function run(dpi, sizes, dock = false) {
             const target = (await tab.getAttribute('data-page')) || j
             await tab.click()
             await audit(name + '-' + target, selector)
+            if (name === 'effects') await checkEffectsLayout(root, label + ' ' + target)
             if (name === 'settings:network' && target === 'appearance') {
               const anchors = root.locator('.pref-anchors button')
               // 末端标签可在首屏外，但键盘导航后必须完整进入可见区域。
@@ -265,11 +267,6 @@ async function run(dpi, sizes, dock = false) {
             if (name === 'effects' && target === 'viper') {
               const bar = root.locator('.viper-bar')
               const info = bar.locator('[data-pref=viperEnabled] .setting-info')
-              const gap = await info.evaluate(b => {
-                const toggle = b.closest('.setting-line').querySelector('input[type=checkbox]')
-                return toggle.getBoundingClientRect().left - b.getBoundingClientRect().right
-              })
-              assert.ok(gap >= 4 && gap <= 12, label + ' ViPER switch gap ' + gap)
               const position = () => info.evaluate(b => {
                 const line = b.closest('.setting-line')
                 const rect = b.getBoundingClientRect()
