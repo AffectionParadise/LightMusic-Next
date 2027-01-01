@@ -35,6 +35,59 @@ async function fixture(t, verbose = true, Client = DriverSocket) {
   return { wire, renderer, connect, log }
 }
 
+// 等待另一端确认收到，按真实报文顺序交错子帧释放和迟到回复。
+async function transfer(from, to, payload) {
+  const received = once(to, 'message')
+  from.send(JSON.stringify(payload))
+  await received
+}
+
+test('追踪模式按发出时的目标区分已卸载子帧和主页面，迟到的协议回复不等于断连', async t => {
+  const { wire, renderer: { peer, client }, log } = await fixture(t)
+  const attach = (sessionId, type) => transfer(peer, client, {
+    method: 'Target.attachedToTarget',
+    params: { sessionId, targetInfo: { type, url: '不记录页面地址' } }
+  })
+  const enable = (id, sessionId) => transfer(client, peer, { id, method: 'Page.enable', sessionId })
+  const error = { code: -32001, message: '不记录错误原文' }
+  await attach('旧子帧', 'iframe')
+  await enable(1, '旧子帧')
+  await transfer(peer, client, { method: 'Target.detachedFromTarget', params: { sessionId: '旧子帧' } })
+  wire.mark('preview')
+  await attach('旧子帧', 'page')
+  await enable(2, '旧子帧')
+  await transfer(peer, client, { id: 2, error })
+  await transfer(peer, client, { id: 1, error })
+  await enable(3, '未知目标')
+  await transfer(peer, client, { id: 3, error })
+  await enable(4, '旧子帧')
+  await transfer(peer, client, { id: 4, result: {} })
+  await transfer(peer, client, { id: 4, error })
+  await transfer(client, peer, { id: 5, method: 'Runtime.evaluate', params: { expression: '不记录表达式' } })
+  await transfer(peer, client, { id: 5, error })
+  const replies = log.filter(e => e.event === 'page-enable-error')
+  assert.deepEqual(replies.map(e => [e.requestPhase, e.phase, e.target, e.detached, e.code]), [
+    ['preview', 'preview', 'page', false, -32001],
+    ['editor', 'preview', 'iframe', true, -32001],
+    ['preview', 'preview', 'unknown', undefined, -32001]
+  ])
+  assert.doesNotMatch(JSON.stringify(log), /旧子帧|未知目标|不记录/)
+  assert.equal(wire.canRecover(), false)
+  wire.verify()
+})
+
+test('普通模式不追踪目标回复，协议错误不替换后续首个关闭事件', async t => {
+  const { wire, renderer: { peer, client, closed }, log } = await fixture(t, false)
+  await transfer(client, peer, { id: 1, method: 'Page.enable', sessionId: '页面' })
+  await transfer(peer, client, { id: 1, error: { code: -32001 } })
+  assert.deepEqual(log, [])
+  wire.verify()
+  peer.close(1000)
+  await closed
+  assert.equal(log[0].first, 'peer-close')
+  assert.equal(wire.canRecover(), false)
+})
+
 test('对端发起的关闭先于驱动回送，忽略启动后新建的无关连接和报文内容', async t => {
   const { wire, renderer, connect, log } = await fixture(t, false)
   const other = await connect(path)

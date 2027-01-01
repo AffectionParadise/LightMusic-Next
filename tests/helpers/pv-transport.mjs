@@ -23,7 +23,60 @@ function caller() {
   return 'other'
 }
 
-export function watchPvSocket(socket, record) {
+// 只解析跟踪目标所需的小报文。格式变化或解析失败不能干扰驱动接收、处理原始数据。
+function packet(data) {
+  if (data.length > 65536) return
+  try { return JSON.parse(data.toString()) } catch { return undefined }
+}
+
+// 切换预览时，Playwright 可能在处理子帧卸载的途中向已消失的会话发送 Page.enable。
+// 只在追踪模式的渲染连接上按请求标识关联回复，不把协议回复交给连接关闭判定。
+function watchPageRequests(ws, { phase, report }) {
+  const targets = new Map(), pending = new Map()
+  function receive(data) {
+    const head = typeof data === 'string' ? data.slice(0, 96) : data.toString('utf8', 0, 96)
+    if (/^\{"method":"Target\.(?:attachedToTarget|detachedFromTarget)"/.test(head)) {
+      const { method, params } = packet(data) ?? {}
+      const id = params?.sessionId
+      if (typeof id !== 'string') return
+      if (method === 'Target.attachedToTarget') {
+        const type = params.targetInfo?.type
+        targets.set(id, { type: type === 'iframe' || type === 'page' ? type : 'other', detached: false })
+      } else {
+        const target = targets.get(id)
+        if (target) target.detached = true
+        targets.delete(id)
+      }
+      return
+    }
+    if (!pending.size) return
+    const id = Number(/^\{"id":(\d+)[,}]/.exec(head)?.[1])
+    const request = pending.get(id)
+    if (!request) return
+    pending.delete(id)
+    const code = packet(data)?.error?.code
+    if (!Number.isInteger(code)) return
+    report({
+      event: 'page-enable-error', code, requestPhase: request.phase,
+      target: request.target?.type ?? 'unknown', detached: request.target?.detached
+    })
+  }
+  ws.on('message', receive)
+  ws.once('close', () => {
+    ws.off('message', receive)
+    targets.clear()
+    pending.clear()
+  })
+  return message => {
+    const { id, sessionId } = packet(message) ?? {}
+    if (!Number.isSafeInteger(id)) return
+    // 保留发出时的对象，避免复用标识后将旧回复归给新文档。丢失的回复不能无限占用记录。
+    if (pending.size >= 256) pending.delete(pending.keys().next().value)
+    pending.set(id, { phase: phase(), target: targets.get(sessionId) })
+  }
+}
+
+export function watchPvSocket(socket, record, trace) {
   // Playwright 内置 ws 在升级成功后把实例挂在本条连接上。版本不匹配时只报告 TCP 层。
   const key = Object.getOwnPropertySymbols(socket).find(s => s.description === 'websocket')
   const ws = key && socket[key]
@@ -50,16 +103,18 @@ export function watchPvSocket(socket, record) {
     })
   }
   if (supported) {
+    const remember = trace ? watchPageRequests(ws, trace) : undefined
     ws._receiver.prependOnceListener('conclude', code => emit('peer-close', code))
     ws._receiver.prependOnceListener('error', error => emit('protocol-error', errorCode(error)))
     ws.once('close', code => emit('ws-closed', code))
     observe(ws, 'close', code => emit('client-close', code, caller()))
     observe(ws, 'terminate', () => emit('client-terminate', undefined, caller()))
     observe(ws, 'send', message => {
-      // 只识别命令头。忽略参数、执行表达式和返回值，不重复解析大报文。
+      // 从命令头识别最近的方法，追踪时也只将 Page.enable 交给目标核验。
       if (typeof message !== 'string') return
       const method = /^\{"(?:id":\d+,"|)method":"([A-Za-z]+\.[A-Za-z]+)"/.exec(message.slice(0, 110))?.[1]
       if (method) lastMethod = method
+      if (method === 'Page.enable') remember?.(message)
     })
   }
   // 先于 ws 的自动 end/destroy 观察对端 FIN 和系统错误。Node 的读错误会先 destroy(err) 再发 error。
@@ -91,6 +146,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     request.once('upgrade', (_, socket) => {
       if (!['127.0.0.1', '::1'].includes(socket.remoteAddress)) return
       if (seen.has(side)) ambiguous = true
+      const trace = verbose && side === 'renderer' && { phase: () => phase, report: detail => report(side, detail) }
       const supported = watchPvSocket(socket, detail => {
         if (side === 'main') mainClosed = true
         else {
@@ -100,7 +156,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         }
         if (phase !== 'cleanup') interruption ??= { side, ...detail }
         if (verbose || phase !== 'cleanup') report(side, detail)
-      })
+      }, trace)
       seen.add(side)
       if (!supported) ambiguous = true
       if (verbose) report(side, { event: supported ? 'connected' : 'tcp-only' })
