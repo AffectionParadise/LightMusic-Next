@@ -15,6 +15,7 @@ import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { placeOnDesktop } from './wallpaperLayer'
 import { mainCorners, needsClientFrame } from './mainCorners'
 import { captureFrame } from './windowRegion'
+import { windowTheme } from './windowTheme'
 
 const mac = process.platform === 'darwin'
 const win = process.platform === 'win32'
@@ -149,7 +150,10 @@ export class DesktopSettings {
       transparent,
       () => this.isFullscreen(w) || this.isMaximized(w),
       () => this.source.state().prefs.mainCornerCompatibility,
-      () => this.source.state().materialActive
+      () => {
+        const state = this.source.state()
+        return !transparent && state.materialActive ? windowTheme(state).background : undefined
+      }
     )
     this.syncCorners = corners?.sync
     w.on('move', this.schedule)
@@ -166,7 +170,7 @@ export class DesktopSettings {
       this.appliedZoom = Math.round(w.webContents.getZoomFactor() * 100)
       this.sync()
     })
-    return corners?.refresh
+    return corners
   }
   private schedule = () => {
     clearTimeout(this.timer)

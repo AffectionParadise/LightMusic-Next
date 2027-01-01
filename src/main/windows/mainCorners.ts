@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module'
 import { app, nativeTheme, screen, type BrowserWindow } from 'electron'
 import { miniShape } from '../../core/mini'
+import type { MainCornerClip } from '../../shared/windowOptions'
 import { clientCorners, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
+import { windowBorder } from './windowBorder'
 
 // Windows 10 会在自定义窗口区域内绘制经典缩放边距，先限于客户区，再按需启用原生缩放。
 export function needsClientFrame() {
@@ -16,8 +18,6 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
     const dwm = ffi.load('dwmapi.dll')
     const get = dwm.func('int32 __stdcall DwmGetWindowAttribute(uintptr_t, uint32, void *, uint32)')
     const set = dwm.func('int32 __stdcall DwmSetWindowAttribute(uintptr_t, uint32, void *, uint32)')
-    const extend = dwm.func('int32 __stdcall DwmExtendFrameIntoClientArea(uintptr_t, void *)')
-    const margins = Buffer.alloc(16)
     const user = ffi.load('user32.dll')
     const metrics = user.func('int __stdcall GetSystemMetrics(int)')
     const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
@@ -29,7 +29,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
     const updateFrame = user.func(
       'int __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint32)'
     )
-    let hidden = false
+    const border = windowBorder(win)
     return {
       scale: () => dpi(hwnd) / 96,
       rounded: () =>
@@ -37,7 +37,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
         !metrics(0x1000) && // 远程会话标志（SM_REMOTESESSION）。
         get(hwnd, 33, value, 4) === 0 && // 窗口圆角偏好（DWMWA_WINDOW_CORNER_PREFERENCE）。
         [2, 3].includes(value.readInt32LE()), // 普通圆角和小圆角（DWMWCP_ROUND、DWMWCP_ROUNDSMALL）。
-      refresh(full: boolean, materialActive: boolean) {
+      refresh(full: boolean, background?: string) {
         // 仅客户区窗口可能缺少 WS_THICKFRAME，此时 Windows 允许拖出屏幕却不给出贴靠预览。
         if ((!modern || (transparent && win.isResizable())) && !full) {
           const bits = style(hwnd, -16)
@@ -51,19 +51,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
           value.writeUInt32LE(1) // 禁用非客户区渲染（DWMNCRP_DISABLED）。
           set(hwnd, 2, value, 4) // 非客户区渲染策略（DWMWA_NCRENDERING_POLICY）。
         }
-        if (!modern) return
-        // 显示无边框窗口可能恢复先前隐藏的 DWM 线条。
-        const hide = !nativeTheme.shouldUseHighContrastColors
-        if (!hide && !hidden) return
-        // 第二条 DWM 轮廓可能在应用区域周围留下浅色细线。
-        value.writeUInt32LE(hide ? 0xfffffffe : 0xffffffff) // 无线条或使用默认值（NONE、DEFAULT）。
-        if (set(hwnd, 34, value, 4) === 0) hidden = hide
-        // 无材质时，DWM 会把标题栏底色混入两个上圆角的首行。仅让它合成顶部一个物理像素，
-        // 保留云母和亚克力使用的整窗边距，高对比度下交还系统边框。
-        if (!transparent && !materialActive) {
-          margins.writeInt32LE(hide && !full ? 1 : 0, 8) // MARGINS 的第三个字段是 cyTopHeight。
-          extend(hwnd, margins)
-        }
+        border?.(transparent || background ? undefined : full ? 0 : 1, transparent ? undefined : background)
       }
     }
   } catch {
@@ -76,21 +64,31 @@ export function mainCorners(
   transparent: boolean,
   fillsScreen: () => boolean,
   compatibility: () => boolean,
-  materialActive: () => boolean
+  materialBackground: () => string | undefined
 ) {
   if (process.platform !== 'win32') return
   const metrics = frameMetrics(win, transparent)
   const clip = clientCorners(win, transparent ? 'transparentMain' : 'main')
   const forcedScale = Number(app.commandLine.getSwitchValue('force-device-scale-factor'))
   let grips: ReturnType<typeof monitorGrips> | null | undefined
-  let painted: number | undefined
+  let painted: MainCornerClip | undefined
   let ready = false
   let pending: NodeJS.Immediate | undefined
   let fallback = ''
+  let frameColor: string | undefined
+  let fullFrame = false
+  const paint = (full: boolean, color: string | undefined) => {
+    fullFrame = full
+    frameColor = color
+    metrics?.refresh(full, color)
+  }
   const sync = () => {
     if (win.isDestroyed() || win.isMinimized()) return
+    // 最大化时同步修改 DWM 边距可能重入原生尺寸分派。等窗口状态落定再更新一次。
+    const full = fillsScreen()
+    if (full !== fullFrame) paint(full, materialBackground())
     // 仅普通窗口有外露边缘。即使在兼容模式下，也不得裁掉最大化、全屏或平铺窗口的边角。
-    const square = fillsScreen() || win.isSnapped()
+    const square = full || win.isSnapped()
     const dpi = forcedScale || metrics?.scale()
     const logical = screen.getDisplayMatching(win.getBounds()).scaleFactor
     const mismatch = !square && !forcedScale && dpi && Math.abs(dpi - logical) > 0.01
@@ -104,18 +102,25 @@ export function mainCorners(
     grips?.(mismatch ? dpi : 0)
     const system = !transparent && !compatibility() && metrics?.rounded()
     const radius = square || system ? 0 : 8
+    // 窗口横跨两屏时，Windows 发出 WM_DPICHANGED 前就可能匹配到不同的逻辑矩形。
+    const scale = dpi || logical
+    const client = clip?.(radius * scale, false)
     if (transparent && ready && !win.webContents.isDestroyed()) {
-      const css = radius / win.webContents.getZoomFactor()
-      if (painted !== css) {
+      const zoom = win.webContents.getZoomFactor()
+      const ratio = scale * zoom
+      const css: MainCornerClip = {
+        radius: radius / zoom,
+        width: (client?.width ?? 0) / ratio,
+        height: (client?.height ?? 0) / ratio,
+        limit: Math.ceil(scale) / ratio
+      }
+      if (!painted || painted.radius !== css.radius || painted.width !== css.width ||
+          painted.height !== css.height || painted.limit !== css.limit) {
         painted = css
-        win.webContents.send('main-corner-radius', css)
+        win.webContents.send('main-corner-clip', css)
       }
     }
-    if (clip) {
-      // 窗口横跨两屏时，Windows 发出 WM_DPICHANGED 前就可能匹配到不同的逻辑矩形。
-      const scale = dpi || logical
-      clip(radius * scale, false)
-    } else {
+    if (!clip) {
       // 缺少 Win32 FFI 时，可将 DIP 矩形传给 Electron 的形状接口。
       const [width, height] = win.getContentSize()
       const key = radius ? width + ',' + height : ''
@@ -147,19 +152,23 @@ export function mainCorners(
   win.on('restore', queue)
   win.on('maximize', queue)
   win.on('enter-full-screen', queue)
+  win.on('leave-full-screen', queue)
+  win.on('unmaximize', queue)
   const refresh = () => {
     if (win.isDestroyed()) return
-    metrics?.refresh(fillsScreen(), materialActive())
+    paint(fillsScreen(), materialBackground())
     queue()
+  }
+  const syncColor = () => {
+    const color = materialBackground()
+    if (!win.isDestroyed() && color !== frameColor) paint(fillsScreen(), color)
   }
   win.on('show', refresh)
   win.on('focus', refresh)
   win.on('blur', refresh)
-  win.on('leave-full-screen', refresh)
-  win.on('unmaximize', refresh)
   nativeTheme.on('updated', refresh)
   win.once('closed', () => nativeTheme.removeListener('updated', refresh))
   win.once('closed', () => clearImmediate(pending))
   sync()
-  return { sync, refresh }
+  return { sync, refresh, syncColor }
 }

@@ -29,7 +29,7 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     if (!activeWindow()) return
     applyPlayerSurface(w, s, playerPageVisible, transparent)
     // Electron 切换系统材质时会重设 DWM 边距，需在材质生效后重新同步。
-    refreshFrame?.()
+    frame?.refresh()
   }
   if (process.platform === 'win32') {
     const page = w.webContents
@@ -57,7 +57,7 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     material()
     broadcast('state', s)
   })
-  const refreshFrame = desktopSettings.attach(w, transparent)
+  const frame = desktopSettings.attach(w, transparent)
   if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
   // 禁用后台节流时音频持续运行，仅凭 document.hidden 无法判断频谱何时停绘。
   const visibility = () => {
@@ -139,5 +139,5 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     desktopSettings.sync()
     return true
   }
-  return { material, resize, recovery, floatingVideo, toggleWallpaper }
+  return { material, syncFrameColor: frame?.syncColor, resize, recovery, floatingVideo, toggleWallpaper }
 }

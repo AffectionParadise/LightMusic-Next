@@ -8,6 +8,7 @@ import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { desktopPaused, watchWindowDisplays } from './windowRecovery'
 import { resizeMotion } from './resize'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { bindAuxiliaryBorder } from './windowBorder'
 
 type Store = {
   prefs: () => Prefs
@@ -249,6 +250,7 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
   web.on('did-create-window', win => {
     if (!opening) return win.destroy()
     child = win
+    bindAuxiliaryBorder(win, 'system')
     const content = win.webContents
     content.setWindowOpenHandler(() => ({ action: 'deny' }))
     content.on('will-navigate', event => event.preventDefault())

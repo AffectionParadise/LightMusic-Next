@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { Bridge } from '../shared/bridge'
 import type { State } from '../shared/model'
+import type { MainCornerClip } from '../shared/windowOptions'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 import { installWindowHints } from './windowHints'
@@ -117,8 +118,12 @@ listen<QueueUpdate>('state',update=>{
   for(const observer of observers)observer(value)
 })
 // 仅透明主窗口 HWND 需要柔和边缘。原生区域负责命中检测，Chromium 绘制亚像素覆盖。
-listen<number>('main-corner-radius', (radius) => {
-  document.documentElement.style.clipPath = radius > 0 ? `inset(0 round ${radius + 0.5}px)` : ''
+listen<MainCornerClip>('main-corner-clip', ({ radius, width, height, limit }) => {
+  // 分数 DPI 下 Chromium 会向右、向下取整。只扣掉超出原生客户区的余量，
+  // 并限制在一个取整单位内，避免拖动时尚未更新的尺寸裁掉新画面。
+  const inset = (size: number) => size ? `clamp(0px, 100% - ${size}px, ${limit}px)` : '0px'
+  document.documentElement.style.clipPath = radius > 0
+    ? `inset(0 ${inset(width)} ${inset(height)} 0 round ${radius + 0.5}px)` : ''
 })
 let mainVisible = true
 let releaseImages: ReturnType<typeof setTimeout> | undefined

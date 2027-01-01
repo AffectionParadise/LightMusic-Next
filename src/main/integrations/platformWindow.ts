@@ -1,6 +1,7 @@
 import { accountReadAllowed } from '../../services/integrations/accountReads'
 import { BrowserWindow, session } from 'electron'
 import { yinyuetaiSession } from './yinyuetaiWindow'
+import { clearWindowBackdrop } from '../windows/windowBorder'
 import { backgroundTest, present as presentWindow, testWindowOptions } from '../windows/testWindow'
 import { randomUUID } from 'node:crypto'
 import { officialAccountSources, type AccountSource } from '../../shared/sourceAccounts'
@@ -168,6 +169,7 @@ export function platformWindow(
         devTools: false
       }
     })
+    clearWindowBackdrop(child)
     child.setMenu(null)
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     child.webContents.on('will-navigate', (event, url) => {

@@ -1,4 +1,5 @@
 import { present, testWindowOptions } from '../windows/testWindow'
+import { clearWindowBackdrop } from '../windows/windowBorder'
 import { BrowserWindow, clipboard } from 'electron'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
@@ -188,6 +189,7 @@ export class Connections {
         backgroundThrottling: false
       }
     }))
+    clearWindowBackdrop(win)
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
     win.webContents.session.setPermissionRequestHandler((_c, _p, respond) => respond(false))

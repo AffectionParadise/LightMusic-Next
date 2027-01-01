@@ -33,13 +33,14 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   const update = dwm.func('int __stdcall DwmUpdateThumbnailProperties(uintptr_t,void*)')
   const unregister = dwm.func('int __stdcall DwmUnregisterThumbnail(uintptr_t)')
   const clip = user.func('int __stdcall SetWindowRgn(uintptr_t,uintptr_t,int)')
-  const rounded = gdi.func('uintptr_t __stdcall CreateRoundRectRgn(int,int,int,int,int,int)')
+  const rectangle = gdi.func('uintptr_t __stdcall CreateRectRgn(int,int,int,int)')
+  const combine = gdi.func('int __stdcall CombineRgn(uintptr_t,uintptr_t,uintptr_t,int)')
   const release = gdi.func('int __stdcall DeleteObject(uintptr_t)')
   const hwnd = windowHandle(win)
   const box = Buffer.alloc(16)
   const props = Buffer.alloc(48)
   let layer = 0
-  let preview = 0n
+  const previews: bigint[] = []
   let anchor: number[] | undefined
   let anchorDpi = 0
   let shrinking = false
@@ -47,10 +48,10 @@ function install(win: BrowserWindow, enabled: () => boolean) {
 
   function clear() {
     clearTimeout(timeout)
-    if (preview) unregister(preview)
+    for (const preview of previews) unregister(preview)
+    previews.length = 0
     if (layer) destroy(layer)
     anchor = undefined
-    preview = 0n
     layer = 0
   }
 
@@ -67,27 +68,38 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     // 也不显示任务栏项。
     layer = create(0x080800a0, 'Static', '', 0x80000000, x, y, w, h, 0, 0, 0, null)
     if (!layer) return
-    const ref = Buffer.alloc(8)
-    if (!opacity(layer, 0, 255, 2) || register(layer, hwnd, ref)) return clear()
-    preview = ref.readBigUInt64LE()
+    if (!opacity(layer, 0, 255, 2)) return clear()
     const radius = Math.round(8 * scale)
-    const region = rounded(0, 0, w + 1, h + 1, 2 * radius, 2 * radius)
-    if (!region) return clear()
-    if (!clip(layer, region, 0)) {
-      release(region)
+    // 缩略图可能忽略宿主的 SetWindowRgn，整幅投射会把四个透明切角重新填满。
+    // 横向和纵向投射各自避开角区，保留四条直边的覆盖，底窗也限制到同一范围。
+    const region = rectangle(0, radius, w, h - radius)
+    const vertical = rectangle(radius, 0, w - radius, h)
+    const ok = region && vertical && combine(region, region, vertical, 2)
+    if (vertical) release(vertical)
+    if (!ok || !clip(layer, region, 0)) {
+      if (region) release(region)
       return clear()
     }
-    // 按 DWM_THUMBNAIL_PROPERTIES 将原客户区内部拉伸至原边界，排除抗锯齿圆角边缘。
+    // DWM_THUMBNAIL_PROPERTIES 的来源和目标均按客户区物理像素指定。
     props.writeUInt32LE(0x1b) // 依次为目标、来源、可见性和仅客户区。
-    props.writeInt32LE(w, 12)
-    props.writeInt32LE(h, 16)
-    props.writeInt32LE(radius, 20)
-    props.writeInt32LE(radius, 24)
-    props.writeInt32LE(w - radius, 28)
-    props.writeInt32LE(h - radius, 32)
     props.writeInt32LE(1, 40)
     props.writeInt32LE(1, 44)
-    if (update(preview, props) || !place(layer, hwnd, x, y, w, h, 0x53)) return clear()
+    for (const [left, top] of [[0, radius], [radius, 0]]) {
+      const ref = Buffer.alloc(8)
+      if (register(layer, hwnd, ref)) return clear()
+      const preview = ref.readBigUInt64LE()
+      previews.push(preview)
+      props.writeInt32LE(left, 4)
+      props.writeInt32LE(top, 8)
+      props.writeInt32LE(w - left, 12)
+      props.writeInt32LE(h - top, 16)
+      props.writeInt32LE(radius + left, 20)
+      props.writeInt32LE(radius + top, 24)
+      props.writeInt32LE(w - radius - left, 28)
+      props.writeInt32LE(h - radius - top, 32)
+      if (update(preview, props)) return clear()
+    }
+    if (!place(layer, hwnd, x, y, w, h, 0x53)) return clear()
     anchor = [x, y, x + w, y + h]
     anchorDpi = scale * 96
   }

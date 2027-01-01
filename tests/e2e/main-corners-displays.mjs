@@ -14,6 +14,7 @@ const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
 const region = user.func('int __stdcall GetWindowRgnBox(uintptr_t,void*)')
 const place = user.func('int __stdcall SetWindowPos(uintptr_t,uintptr_t,int,int,int,int,uint32)')
 const rect = user.func('int __stdcall GetWindowRect(uintptr_t,void*)')
+const client = user.func('int __stdcall GetClientRect(uintptr_t,void*)')
 const clear = user.func('int __stdcall SetWindowRgn(uintptr_t,uintptr_t,int)')
 const context = user.func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t)')
 const style = user.func('uint32 __stdcall GetWindowLongW(uintptr_t,int)')
@@ -125,17 +126,24 @@ async function run(mode) {
       samples++
     }
     const capture = async () => {
-      const result = await w.evaluate(async (b) => {
+      // 分数缩放后位图可能比实际客户区多出一行或一列。取样坐标以客户区为准，行跨度仍使用位图宽度。
+      assert(client(hwnd, box))
+      const size = { width: box.readInt32LE(8), height: box.readInt32LE(12) }
+      const { stride, rows, result } = await w.evaluate(async (b, { width, height }) => {
         const img = await b.webContents.capturePage()
-        const { width, height } = img.getSize()
+        const { width: stride, height: rows } = img.getSize()
         const data = img.toBitmap()
-        return [0, width - 1].flatMap((x) =>
+        const result = [0, width - 1].flatMap((x) =>
           [0, height - 1].map((y) => {
-            const row = Array.from({ length: 24 }, (_, i) => data[4 * (y * width + x + (x ? -i : i)) + 3])
+            const row = Array.from({ length: 24 }, (_, i) => data[4 * (y * stride + x + (x ? -i : i)) + 3])
             return [row[0], row.some((a) => a > 0 && a < 255), row.at(-1)]
           })
         )
-      })
+        return { stride, rows, result }
+      }, size)
+      const extra = Math.ceil(dpi(hwnd) / 96) - 1
+      assert(stride >= size.width && stride <= size.width + extra, mode + ' capture width ' + [stride, size.width])
+      assert(rows >= size.height && rows <= size.height + extra, mode + ' capture height ' + [rows, size.height])
       for (const edge of result) {
         assert.equal(edge[2], 255, JSON.stringify(result))
         if (alpha) assert.deepEqual(edge, [0, true, 255], JSON.stringify(result))

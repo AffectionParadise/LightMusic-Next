@@ -12,7 +12,7 @@ import { playerWindowFrames, type Role } from './playerWindowFrames'
 import { miniInteraction, syncMiniWindow, type WindowEffects } from './preferenceEffects'
 import { desktopWindow } from './desktop'
 import { dock } from './miniDock'
-import { miniBorder } from './miniBorder'
+import { bindAuxiliaryBorder } from './windowBorder'
 import { mainClickThrough } from './mainClickThrough'
 import { DesktopSettings } from './desktopSettings'
 import { backgroundTest, present } from './testWindow'
@@ -185,7 +185,7 @@ export function createPlayerWindows({
         interrupt: () => switching?.interrupt(s.mini)
       })
     }
-    if (role === 'mini') miniBorder(w)
+    if (role === 'mini') bindAuxiliaryBorder(w, transparent ? 'transparent' : 'client')
     if (role === 'mini')
       miniDock = dock(
         w,
@@ -366,6 +366,8 @@ export function createPlayerWindows({
     mainWindow: () => windows.get('main')
   })
   function sync() {
+    // 复制、归档和导入主题也会改变底色，不能只在设置面板提交时刷新外框。
+    if (s.materialActive) mainBinding?.syncFrameColor?.()
     const desk = windows.get('desktop')
     if (desk && s.desktop && !desktopPaused() && !desk.isDestroyed()) {
       if (!desktopAllowed()) desk.hide()

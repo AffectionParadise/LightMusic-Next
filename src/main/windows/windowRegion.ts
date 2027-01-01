@@ -81,7 +81,8 @@ export function clientCorners(
       const outerHeight = frame.readInt32LE(12) - frame.readInt32LE(4)
       const key = [x, y, width, height, outerWidth, outerHeight, curve].join(',')
       // 恢复时 Chrome 或系统可能移除窗口区域却不改变客户区尺寸，不可信任过期的几何键。
-      if (!force && key === last && (!main || regionBox(hwnd, frame) === 3)) return
+      // 即使原生区域没有改变，界面缩放或重新加载也要按同一客户区对齐透明边缘。
+      if (!force && key === last && (!main || regionBox(hwnd, frame) === 3)) return { width, height }
       // 透明窗口保留 Chromium 的抗锯齿边缘，区域排除不可见的 HTTOPLEFT 和 HTTOPRIGHT 热区。
       const region = rect(0, 0, 0, 0)
       if (!region) return
@@ -109,6 +110,7 @@ export function clientCorners(
       // 成功后由 Windows 接管，并在下次调整尺寸时释放。
       if (apply(hwnd, region, 1)) last = key
       else release(region)
+      return { width, height }
     }
   } catch {
     // 原生区域不可用时保留系统边框。

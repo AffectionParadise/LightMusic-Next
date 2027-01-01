@@ -3,6 +3,49 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { analyseVideo } from '../helpers/main-corner-video.mjs'
 import { edgeBands } from '../helpers/main-corner-scan.mjs'
+import { blended, checkAlphaRim, checkRim, inRange } from '../helpers/window-rim.mjs'
+
+test('透明留白内的真实面板边缘仍需检查，空白窗口不能通过', () => {
+  const alpha = (x, y) => x >= 10 && x < 90 && y >= 10 && y < 50 ? 255 : 0
+  for (const [x, y] of [[10, 30], [50, 10], [89, 30], [50, 49]]) {
+    assert.deepEqual(checkAlphaRim(100, 60, alpha, (i, j) => i !== x || j !== y), { x, y, threshold: 1 })
+  }
+  assert.throws(() => checkAlphaRim(100, 60, () => 0, () => true), /没有可见内容/)
+})
+
+test('浅色系统标题栏允许抗锯齿混色，拒绝单独偏色的像素', () => {
+  const dark = [29, 29, 29], light = [255, 255, 255]
+  assert(blended([166, 165, 166], dark, light))
+  assert(!blended([166, 158, 142], dark, light))
+  assert(!blended([50, 55, 70], dark, dark))
+})
+
+test('四角与直边交界处不漏检、不重复，单个亮点或暗点也会报告', () => {
+  const width = 181, height = 101, radius = 32
+  const spots = new Map([
+    ['6,0', [166, 158, 142]], ['174,0', [177, 171, 156]],
+    ['31,69', [0, 0, 0]], ['149,69', [255, 255, 255]],
+    ['32,0', [0, 0, 0]], ['148,100', [255, 255, 255]],
+    ['0,32', [0, 0, 0]], ['180,68', [255, 255, 255]]
+  ])
+  const issues = checkRim({
+    width, height, radius,
+    pixel: (x, y) => spots.get([x, y].join(',')) ?? [60, 48, 28],
+    expected: (_x, _y, color) => inRange(color, [29, 29, 29], [75, 58, 27])
+  })
+  assert.deepEqual(issues.map((v) => v.name), [
+    'top-left', 'top-right', 'bottom-left', 'bottom-right', 'top', 'bottom', 'left', 'right'
+  ])
+  assert(issues.every((v) => v.count === 1))
+})
+
+test('窄窗裁小角区，保留中段，允许正常合成色差', () => {
+  assert.deepEqual(checkRim({
+    width: 93, height: 22, radius: 32,
+    pixel: (x, y) => y === 0 && x === 11 ? [75, 58, 43] : [75, 58, 29],
+    expected: (_x, _y, color) => inRange(color, [75, 58, 27])
+  }), [{ name: 'top', count: 1, first: { x: 11, y: 0, rgb: [75, 58, 43] } }])
+})
 
 const w = 315,
   h = 205,
