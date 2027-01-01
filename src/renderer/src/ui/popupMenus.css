@@ -23,9 +23,6 @@ main.light {
     0 2px 7px #040a1f16;
   color: var(--fg);
 }
-.desk-choices {
-  animation: popup-in 150ms var(--ease-out, ease-out);
-}
 .popup-layer {
   display: contents;
 }

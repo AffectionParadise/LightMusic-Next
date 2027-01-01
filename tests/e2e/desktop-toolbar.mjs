@@ -2,7 +2,7 @@ import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync } from 'node:fs'
-import { deskTools } from '../../src/core/desktop.ts'
+import { deskReserve } from '../../src/core/desktop.ts'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-desk-hover-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path }
@@ -33,7 +33,7 @@ try {
     await native.evaluate((w, width) => w.setContentSize(width, 136), width)
     await desk.waitForFunction(([width, h]) =>
       innerWidth === width && innerHeight === document.querySelector('.desk-reading').offsetHeight + h,
-      [width, deskTools])
+      [width, deskReserve(process.platform)])
     await desk.evaluate(async n => {
       for (let i = 0; i < n; i++) await new Promise(resolve => requestAnimationFrame(resolve))
     }, delay)

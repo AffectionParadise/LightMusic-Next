@@ -54,6 +54,22 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await $('.desk-playback [data-icon="nextSolid"]').waitFor()
   await $('.desk-reset-size').hover()
   assert.equal(await $('.desk-reset-size').innerText(), '42')
+  const frames = await desk.evaluateHandle(() => {
+    const samples = []
+    let id
+    function tick() {
+      const panel = document.querySelector('.desk-choices')
+      const y = selector => screenY + document.querySelector(selector).getBoundingClientRect().top
+      samples.push({
+        bar: y('.desk-bar'), text: y('.desktop-line'),
+        opacity: panel ? Number(getComputedStyle(panel).opacity) : 0,
+        height: panel?.clientHeight, content: panel?.scrollHeight
+      })
+      id = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => { cancelAnimationFrame(id); return samples }
+  })
   const opening = await app.evaluateHandle(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#desktop'))
     const heights = [win.getBounds().height]
@@ -78,7 +94,19 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   assert.ok(Math.abs(originalY - (await actualY())) <= 2, 'opening toolbar must preserve screen baseline')
   const heights = await opening.evaluate((finish) => finish())
   await opening.dispose()
-  assert.ok(heights.some((h) => h > heights[0] + 2 && h < heights.at(-1) - 2), JSON.stringify(heights))
+  const samples = await frames.evaluate(finish => finish())
+  await frames.dispose()
+  if (process.platform === 'win32' || process.platform === 'linux') {
+    assert.ok(heights.every(h => h === heights[0]), JSON.stringify(heights))
+    for (const item of samples) {
+      assert.ok(Math.abs(item.text - samples[0].text) <= 1 && Math.abs(item.bar - samples[0].bar) <= 1, JSON.stringify(item))
+      if (item.opacity) assert.ok(item.content <= item.height + 1, JSON.stringify(item))
+    }
+    assert.ok(samples.some(item => item.opacity > 0 && item.opacity < 1), '显示选项缺少过渡帧')
+    assert.equal(samples.at(-1).opacity, 1)
+  } else {
+    assert.ok(heights.some((h) => h > heights[0] + 2 && h < heights.at(-1) - 2), JSON.stringify(heights))
+  }
   const panel = await $('.desk-choices').boundingBox()
   const bar = await $('.desk-bar').boundingBox()
   const lyric = await row.boundingBox()

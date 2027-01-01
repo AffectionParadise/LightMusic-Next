@@ -11,6 +11,9 @@ import {
   deskFrame,
   deskHeight,
   deskMinWidth,
+  deskPanel,
+  deskShape,
+  deskTools,
   deskTravelArea,
   dragDesk,
   restoreDesk,
@@ -65,7 +68,7 @@ export function desktopWindow(
   let returning = false
   function apply(center = false) {
     if (desktopPaused() || !display) return
-    const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
+    const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options', process.platform)
     // 文字绘制更新不能从舍入后的原生边框动画回未变的逻辑边框，否则对唱时裁剪区会移动。
     if (!resize.active() && drawn && same(drawn, frame) && same(measured, win.getBounds())) {
       shape(frame)
@@ -106,27 +109,14 @@ export function desktopWindow(
   function shape(frame: typeof reading) {
     if (!display) return
     const { underneath } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
-    const extra = Math.max(0, frame.height - reading.height)
     if (side !== underneath) {
       side = underneath
       win.webContents.send('desk-side', underneath)
     }
     // 无边框窗口的透明边距会拦截下层应用的点击，悬停间隙仍需保留连接区。
     if (process.platform === 'win32' || process.platform === 'linux') {
-      const region = mode === 'idle' ? ink : undefined
-      const width = Math.min(frame.width, region?.width ?? frame.width)
-      const x = Math.min(frame.width - width, region?.x ?? 0)
-      const hit = [{ x, y: underneath ? 0 : extra, width, height: reading.height }]
-      if ((mode !== 'idle' || prefs().lock) && extra > 0) {
-        const width = Math.min(430, frame.width)
-        hit.push({
-          x: Math.floor((frame.width - width) / 2),
-          y: underneath ? reading.height : 0,
-          width,
-          height: extra
-        })
-      }
-      win.setShape(hit)
+      const tools = mode === 'options' ? deskPanel : mode === 'tools' || prefs().lock ? deskTools : 0
+      win.setShape(deskShape(frame, reading.height, underneath, tools, mode === 'idle' ? ink : undefined))
     }
   }
   function restore(center = false) {
@@ -304,12 +294,15 @@ export function desktopWindow(
     else apply()
   })
   win.on('resize', () => {
-    if (!display || applying || gesture || resize.active() || win.isDestroyed() || recovery.busy()) return
+    if (!display || applying || gesture || win.isDestroyed() || recovery.busy()) return
+    // 居中本身会改变宽度。仅高度过渡时，外部缩放应接管旧动画，不能被其末帧改回原宽。
+    if (resize.active() && returning) return
     // 忽略迟到的原生回传。175% 缩放下请求最小宽度可能得到 321 DIP，应用边框后还会再增大。
     if (win.getBounds().width === measured.width) return
     const [clientWidth] = win.getContentSize()
     const width = clientWidth <= deskMinWidth + 2 ? deskMinWidth : clientWidth
     if (Math.abs(width - reading.width) > 2) {
+      resize.stop()
       reading = constrainDesk(display.workArea, { ...reading, width })
       remember()
       apply()

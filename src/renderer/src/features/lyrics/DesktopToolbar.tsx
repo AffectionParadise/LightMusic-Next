@@ -155,7 +155,7 @@ export function DesktopToolbar({
           </button>
         </div>
       </div>
-      <Layer>
+      <Layer cssTransition>
         {expanded && (
           <div className="desk-choices">
             <DesktopChoices en={en} p={p} set={set} />

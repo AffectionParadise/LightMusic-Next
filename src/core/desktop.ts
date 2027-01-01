@@ -29,6 +29,25 @@ export const deskTools = 56
 // 三行显示选项共 118 像素，另留 10 像素给阴影和缩放取整。透明区域也会拦截桌面点击。
 export const deskPanel = deskTools + 128
 
+// 支持异形窗口的平台固定画布，只改变命中区域，避免打开菜单时原生窗口和渲染帧先后移动。
+export function deskReserve(platform: string, expanded = false) {
+  return expanded || platform === 'win32' || platform === 'linux' ? deskPanel : deskTools
+}
+
+export function deskShape(frame: Rect, readingHeight: number, underneath: boolean, tools: number,
+  ink?: Pick<Rect, 'width' | 'x'>) {
+  const extra = Math.max(0, frame.height - readingHeight)
+  const width = Math.min(frame.width, ink?.width ?? frame.width)
+  const x = Math.min(frame.width - width, ink?.x ?? 0)
+  const hit = [{ x, y: underneath ? 0 : extra, width, height: readingHeight }]
+  const height = Math.min(extra, tools)
+  if (height > 0) {
+    const width = Math.min(430, frame.width)
+    hit.push({ x: Math.floor((frame.width - width) / 2), y: underneath ? readingHeight : extra - height, width, height })
+  }
+  return hit
+}
+
 // 单位为当前行的字号。开启假名时整首歌预留同样的抬升空间，逐句变化不调整原生窗口。
 export const deskRubyRow = 2
 
@@ -111,11 +130,11 @@ export function restoreDesk(area: Rect, height: number, saved?: DeskPlacement): 
   return constrainDesk(area, { x, y, width: saved.width, height })
 }
 
-export function deskFrame(area: Rect, reading: Rect, expanded: boolean) {
+export function deskFrame(area: Rect, reading: Rect, expanded: boolean, platform = '') {
   const above = reading.y - area.y
   const below = area.y + area.height - reading.y - reading.height
   const underneath = above < deskPanel && below > above
-  const extra = Math.max(0, Math.min(expanded ? deskPanel : deskTools, underneath ? below : above))
+  const extra = Math.max(0, Math.min(deskReserve(platform, expanded), underneath ? below : above))
   return {
     underneath,
     extra,

@@ -2,7 +2,7 @@ import { app, BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { defaultMainSize, fitWindow, mainBounds, type Rect } from '../../core/layout'
 import { miniPlacement } from '../../core/mini'
-import { deskHeight, deskTools, restoreDesk } from '../../core/desktop'
+import { deskHeight, deskReserve, restoreDesk } from '../../core/desktop'
 import type { State } from '../../shared/model'
 import { windowPin } from './preferenceEffects'
 import { displayPartition, playbackRendererOptions, playerUI } from './displaySession'
@@ -81,7 +81,7 @@ export function playerWindowFrames({ s, mainWindow, savedBounds, dir, icon, appT
     const initial = mainBounds(s.prefs.windowSize, bounds)
     const placement = desk || (main && !s.prefs.rememberWindow) ? undefined : fit(role, snapshot)
     const width = reading?.width ?? (main ? initial.width : Math.min(bounds.width, s.prefs.miniWidth)),
-      height = reading ? reading.height + deskTools : main ? initial.height : 88
+      height = reading ? reading.height + deskReserve(process.platform) : main ? initial.height : 88
     const w = new BrowserWindow({
       hasShadow: !desk && s.prefs.shadow,
       maximizable: main,

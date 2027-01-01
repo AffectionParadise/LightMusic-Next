@@ -1,7 +1,27 @@
 import { expect, it } from 'vitest'
-import { restoreDesk, deskFrame, deskHeight, deskTravelArea, dragDesk, constrainDesk } from '../../src/core/desktop'
+import { restoreDesk, deskFrame, deskHeight, deskTravelArea, dragDesk, constrainDesk,
+  deskShape, deskPanel, deskTools } from '../../src/core/desktop'
 
 const left = { x: -1920, y: -128, width: 1920, height: 1040 }
+
+it('keeps the native frame fixed and exposes only visible controls on shaped desktops', () => {
+  for (const platform of ['win32', 'linux']) {
+    for (const y of [left.y + 4, 620]) {
+      const reading = { x: -1300, y, width: 600, height: 120 }
+      const { frame, underneath } = deskFrame(left, reading, false, platform)
+      expect(frame).toEqual(deskFrame(left, reading, true, platform).frame)
+      const idle = deskShape(frame, reading.height, underneath, 0, { x: 160, width: 280 })
+      expect(idle).toEqual([{ x: 160, y: y - frame.y, width: 280, height: reading.height }])
+      for (const height of [deskTools, deskPanel]) {
+        const [line, controls] = deskShape(frame, reading.height, underneath, height)
+        expect(frame.y + line.y).toBe(y)
+        expect(controls).toEqual({ x: 85, y: underneath ? reading.height : deskPanel - height, width: 430, height })
+      }
+    }
+  }
+  expect(deskShape({ ...left, width: 320, height: 110 }, 100, false, deskPanel)[1])
+    .toEqual({ x: 0, y: 0, width: 320, height: 10 })
+})
 
 it('opens only contiguous desktop seams and keeps outer edges safe', () => {
   const primary = { x: 0, y: 0, width: 1024, height: 768 }

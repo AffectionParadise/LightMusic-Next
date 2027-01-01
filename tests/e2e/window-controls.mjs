@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { auditFloatingWindow } from '../helpers/floating-recovery.mjs'
-import { deskTools } from '../../src/core/desktop.ts'
+import { deskReserve } from '../../src/core/desktop.ts'
 
 const backend = process.env.LIGHTMUSIC_UI_DESKTOP
 const args = [resolve('.'), '--mute-audio']
@@ -182,7 +182,7 @@ try {
           await page.waitForFunction(height => {
             const extra = innerHeight - document.querySelector('.desk-reading').offsetHeight
             return Math.abs(extra - height) <= 2
-          }, deskTools)
+          }, deskReserve(process.platform))
           await send({ type: 'settings', patch: { reduce: true } })
         }
         if (type === 'island') {

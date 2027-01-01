@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { deskPanel, deskTools } from '../../src/core/desktop.ts'
+import { deskPanel, deskReserve } from '../../src/core/desktop.ts'
 
 export async function testComponents({ app, w, send, read, snap, click }) {
   const $ = (s) => w.locator(s)
@@ -105,7 +105,7 @@ export async function testComponents({ app, w, send, read, snap, click }) {
     return innerWidth === 320 && innerHeight === reading.offsetHeight + strip
   }, height)
   const enterToolbar = async () => {
-    await waitForStrip(deskTools)
+    await waitForStrip(deskReserve(process.platform))
     // 首次命中不应被延后的原生移出事件覆盖，不用固定帧数掩盖竞争。
     await desk.locator('.desk-reading').hover()
     await desk.locator('.desktop.editing').waitFor()

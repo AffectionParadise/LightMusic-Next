@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { deskHeight } from '../../src/core/desktop.ts'
+import { deskHeight, deskReserve } from '../../src/core/desktop.ts'
 import { legacyLyric, lyricFormats } from '../../src/shared/lyricFiles.ts'
 import { cases } from '../fixtures/lyric-format-cases.mjs'
 
@@ -197,17 +197,19 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     await open(kana)
     await seek(3)
     await set({ furigana: true })
+    const reserve = deskReserve(process.platform)
     for (const size of [16, 32, 70]) {
       await set({ deskSize: size })
       const height = deskHeight({ ...follow, deskSize: size, furigana: true })
-      await desk.waitForFunction(([size, height]) => {
+      // 行高先于原生高度过渡完成。等客户区到位再对照形状与字形，避免跨帧混用两个坐标系。
+      await desk.waitForFunction(([size, height, reserve]) => {
         const view = document.querySelector('.desk-view')
         const row = view.querySelector(':scope > .desk-lines')
         return row.querySelector('.word rt') && row.querySelector('.desk-sub rt') &&
           parseFloat(getComputedStyle(view).fontSize) === size &&
-          !view.getAnimations().length &&
+          !view.getAnimations().length && Math.abs(innerHeight - height - reserve) <= 1 &&
           document.querySelector('.desk-reading').offsetHeight === height
-      }, [size, height])
+      }, [size, height, reserve])
       const clip = await check('假名 ' + size, '舞まいう', '舞まいい')
       if (process.platform !== 'darwin') assert.equal(clip.height, height)
       const readings = await desk.locator('.desk-view > .desk-lines rt').evaluateAll((notes) =>
@@ -232,12 +234,20 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     await seek(6)
     await desk.locator(main + ' .word[data-text] rt').waitFor()
     await check('整行扫光保留注音', '舞まいい')
+    // 在关闭假名引起的高度过渡中只发出一次缩窄请求，旧动画不能在末帧恢复原宽。
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#desktop'))
+      win.once('resize', () => setImmediate(() => {
+        if (!win.isDestroyed()) win.setContentSize(320, win.getContentSize()[1])
+      }))
+    })
     await set({ furigana: false })
     const plain = deskHeight({ ...follow, deskSize: 70, furigana: false })
-    await desk.waitForFunction((height) =>
+    await desk.waitForFunction(([height, reserve]) =>
+      innerWidth <= 321 && Math.abs(innerHeight - height - reserve) <= 1 &&
       !document.querySelector('.desk-view rt') &&
       document.querySelector('.desk-reading').offsetHeight === height,
-      plain
+      [plain, reserve]
     )
     const clip = await check('关闭假名', '舞い')
     if (process.platform !== 'darwin') assert.equal(clip.height, plain)
@@ -246,11 +256,6 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     const long = '起点' + '翻过这座山'.repeat(20) + '终点'
     const file = join(dir.path, 'reading.txt')
     writeFileSync(file, long + '\n下一句')
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#desktop'))
-      win.setSize(320, win.getSize()[1])
-    })
-    await desk.waitForFunction(() => innerWidth <= 321)
     await set({ deskMode: 'single', lock: false, deskSize: 70, deskTitle: false, reduce: true })
     await open(file)
     await surface.getByText(long, { exact: true }).waitFor()
