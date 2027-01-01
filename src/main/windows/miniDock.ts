@@ -120,15 +120,40 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   })
   const equal = (a: Rect, b: Rect) =>
     a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+  let aligned: { target: Rect; native: Rect } | undefined
   function place(b: Rect) {
     if (offset) b = { ...b, y: b.y + offset }
+    // 主动隐藏和交接允许越过工作区。抽屉逐帧变化时复用不变轴的校正，避免每帧先向外跳再收回。
+    const area = process.platform === 'win32' && !progress && offset === undefined ? monitor?.workArea : undefined
+    const prior = area && aligned
+    let native = { ...b }
+    if (prior && prior.target.x === b.x && prior.target.width === b.width) native.x = prior.native.x
+    if (prior && prior.target.y === b.y && prior.target.height === b.height) native.y = prior.native.y
+    aligned = undefined
     known = w.getBounds()
-    if (equal(known, b)) return
     // 部分平台在 setBounds 内报告舍入后的尺寸变化，不能当作用户拖动并取消当前动画。
     applying = true
     try {
-      w.setBounds(b)
-      known = w.getBounds()
+      for (let pass = 0; pass < 3; pass++) {
+        if (!equal(known, native)) {
+          w.setBounds(native)
+          known = w.getBounds()
+        }
+        if (!area || pass === 2 || resize.active()) break
+        const client = w.getContentBounds?.() ?? known
+        // 条带高度和原生裁剪区固定，只平移舍入造成的越界，不改写停靠宽度或追逐迟到的旧屏坐标。
+        const shift = (axis: 'x' | 'y', size: 'width' | 'height') => {
+          const start = Math.min(known[axis], client[axis])
+          const end = Math.max(known[axis] + known[size], client[axis] + client[size])
+          const lo = area[axis] - start, hi = area[axis] + area[size] - end
+          const delta = Math.max(lo, Math.min(hi, 0))
+          return lo <= hi && Math.abs(delta) <= 3 ? delta : 0
+        }
+        const dx = shift('x', 'width'), dy = shift('y', 'height')
+        if (!dx && !dy) break
+        native = { ...native, x: native.x + dx, y: native.y + dy }
+      }
+      if (area) aligned = { target: b, native }
     } finally {
       applying = false
     }
@@ -241,6 +266,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // 临时断连时记住最后选定的屏幕，备用屏幕只供安全安置，不视作新选择。
   let detached: { monitor: NonNullable<typeof monitor>; base: Rect } | undefined
   function hold() {
+    aligned = undefined
     inspection.cancel()
     clearTimeout(settle)
     settle = undefined

@@ -17,6 +17,47 @@ vi.mock('electron', async () => {
   }
 })
 
+it.runIf(process.platform === 'win32')('迷你窗口贴边时同时容纳外框和客户区，展开及交接不积累校正', () => {
+  vi.useFakeTimers()
+  let box = { x: 75, y: 0, width: 460, height: 88 }
+  let height = 88
+  const remember = vi.fn()
+  const moves: number[] = []
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), { send: vi.fn(), ipc: new EventEmitter() }),
+    getBounds: () => box,
+    getContentBounds: () => ({ ...box, width: box.width - 1 }),
+    setBounds: (b: typeof box) => {
+      moves.push(b.x)
+      box = { ...b, width: b.width + 2 }
+      win.emit('resize')
+    },
+    getMaximumSize: () => [640, height],
+    setMaximumSize: (_width: number, h: number) => { height = h },
+    isVisible: () => true, isDestroyed: () => false, isMinimized: () => false
+  })
+  try {
+    const mini = dock(win as unknown as BrowserWindow, () => ({
+      ...defaults, miniHide: false, miniEdge: 'right', miniWidth: 460, reduce: true
+    }), remember)
+    expect(box.x + box.width).toBe(area.width)
+    moves.length = 0
+    mini.panel('queue', 3)
+    mini.panel(null)
+    expect(moves.every(x => x === 818)).toBe(true)
+    mini.shift(900)
+    expect(box.y).toBeGreaterThan(area.height)
+    mini.shift()
+    mini.reset()
+    vi.advanceTimersByTime(300)
+    expect(box.x + box.width).toBe(area.width)
+    expect(remember).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+    vi.useRealTimers()
+  }
+})
+
 it.each(['will-move', 'will-resize'])('用户开始 %s 后不因旧画面超时而重建窗口', async (event) => {
   vi.useFakeTimers()
   const failed = vi.fn()
