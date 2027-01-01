@@ -310,8 +310,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
     })
     observer.observe(el, { subtree: true, attributeFilter: ['aria-current'] })
   })
-  await send({ type: 'toggle' })
-  await w.waitForFunction(() => document.querySelector('.line.now')?.textContent.includes('我在这里等'))
+  const wave = await measureWave(w, list, 'advance', send)
   const starts = await w.evaluate(() => {
     const result = window.lyricStart
     delete window.lyricStart
@@ -319,20 +318,6 @@ export async function testVocalParts({ w, app, send, read, snap }) {
   })
   assert.ok(starts?.length > 4 && starts.every(([at, pending]) =>
     Number.isFinite(at) && at === starts[0][0] && !pending), JSON.stringify(starts))
-  const wave = await list.evaluate((el) =>
-    [...el.children].flatMap((row) =>
-      row
-        .getAnimations()
-        .filter((a) => a.effect.getTiming().duration === 820)
-        .map((a) => {
-          const timing = a.effect.getTiming()
-          const keys = a.effect.getKeyframes()
-          const stops = timing.easing.slice('linear('.length, -1).split(',').map(s => 1 - parseFloat(s))
-          return [timing.delay, keys.map(key => key.translate), stops]
-        })
-    )
-  )
-  await measureWave(list, 'advance')
   await send({ type: 'toggle' })
   assert(wave.length > 4, JSON.stringify(wave))
   assert.equal(rowSpring.length, 109)

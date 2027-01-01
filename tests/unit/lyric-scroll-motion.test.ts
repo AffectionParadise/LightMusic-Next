@@ -24,7 +24,19 @@ it('retargets a seek from the visible position and cancels stale frames', () => 
   try {
     const list = { scrollHeight: 6500, clientHeight: 500, scrollTop: 100, isConnected: true }
     const locate = lyricLocator()
-    locate.move(list, 9000, 820)
+    // 对唱刚进入视口时先移到能同时容纳两位主唱的边界，保留到锚点的剩余过渡。
+    list.scrollTop = 430
+    locate.move(list, 400, 820, { top: 415, bottom: 880 })
+    expect(list.scrollTop).toBe(415)
+    next(450)
+    expect(list.scrollTop).toBe(400)
+    list.scrollTop = 340
+    locate.move(list, 400, 820, { top: 415, bottom: 880 })
+    expect(list.scrollTop).toBe(380)
+    next(450)
+    expect(list.scrollTop).toBe(400)
+    list.scrollTop = 100
+    locate.move(list, 9000, 820, { top: 6000, bottom: 6460 })
     expect(list.scrollTop).toBe(100)
     next(220)
     expect(list.scrollTop).toBe(3050)

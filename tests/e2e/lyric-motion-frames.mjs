@@ -11,12 +11,28 @@ const trace = (section, values) => {
     writeFileSync(join(process.env.LIGHTMUSIC_SHOTS, 'motion-' + section + '.json'), JSON.stringify(values))
 }
 
-export async function measureWave(list, section) {
+export async function measureWave(w, list, section, send) {
   const origin = section === 'advance' ? 5939 : 4202
   const pts = samples.filter(row => row[0] === section)
     .map(row => ({ ms: +row[1] - origin, reference: +row[12] }))
-  const frames = await list.evaluate((el, times) => {
+  // 启动播放前安排测量。命中目标行时一次读完位移和短过渡，防止跨进程往返耗尽焦点过渡。
+  const sampling = w.waitForFunction(({ el, times, section }) => {
     const active = el.querySelector('.line[aria-current=true]')
+    if (section === 'advance') {
+      if (!el.querySelector('.line.now')?.textContent.includes('我在这里等')) return false
+    } else if (!active?.querySelector('[data-agent="B"]') || el.querySelectorAll('.line.now').length !== 1 ||
+        active.querySelector('[data-voice=lead]')?.dataset.agent !== 'B') return false
+    const timing = [...el.children].flatMap((row) =>
+      row
+        .getAnimations()
+        .filter((a) => a.effect.getTiming().duration === 820)
+        .map((a) => {
+          const timing = a.effect.getTiming()
+          const keys = a.effect.getKeyframes()
+          const stops = timing.easing.slice('linear('.length, -1).split(',').map(s => 1 - parseFloat(s))
+          return [timing.delay, keys.map(key => key.translate), stops]
+        })
+    )
     const wave = active.getAnimations().find(a => a.effect.getTiming().duration === 820)
     if (!wave) throw Error('Expected a live lyric wave')
     const transitions = active.querySelector('.line-body').getAnimations()
@@ -46,8 +62,11 @@ export async function measureWave(list, section) {
       a.currentTime = previous[i]
       a.play()
     })
-    return data
-  }, pts)
+    return { data, timing }
+  }, { el: await list.elementHandle(), times: pts, section })
+  const [handle] = await Promise.all([sampling, send({ type: 'toggle' })])
+  const { data: frames, timing } = await handle.jsonValue()
+  await handle.dispose()
   trace(section, frames)
   const errors = frames.map(f => Math.abs(f.displacement - f.reference)).sort((a,b) => a - b)
   const mean = errors.reduce((s,v) => s + v, 0) / errors.length
@@ -60,16 +79,13 @@ export async function measureWave(list, section) {
     assert(frames[0].blur > 0 && frames.at(-1).blur === 0)
     assert(frames.every((f,i) => !i || (f.blur <= frames[i-1].blur && f.opacity >= frames[i-1].opacity)))
   } else assert(frames.every(f => f.blur === 0 && f.opacity === 1))
+  return timing
 }
 
 export async function testMotionFrames({ w, app, list, seek, settle, send, snap, resize }) {
   await seek(11.5)
   await settle()
-  await send({ type: 'toggle' })
-  await w.waitForFunction(() => document.querySelector('.line[aria-current=true] [data-agent="B"]') &&
-    document.querySelectorAll('.line.now').length === 1 &&
-    document.querySelector('.line[aria-current=true] [data-voice=lead]').dataset.agent === 'B')
-  await measureWave(list, 'handoff')
+  await measureWave(w, list, 'handoff', send)
   await send({ type: 'toggle' })
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
@@ -150,15 +166,16 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await seek(5.4)
   await settle()
-  await send({ type: 'toggle' })
-  await w.waitForFunction(() => document.querySelector('.line.now')?.textContent.includes('A shadow'))
-  const landscape = await list.evaluate(el => {
+  // 命中换行的同一帧就读取短过渡。若再往返一次调试通道，模糊和透明度可能已先于位移结束。
+  const sample = w.waitForFunction(el => {
     const row = el.querySelector('.line.now')
+    if (!row?.textContent.includes('A shadow')) return false
     const waves = [row.previousElementSibling, row, row.nextElementSibling].map(node =>
       node.getAnimations().find(a => a.effect.getTiming().duration === 820 &&
         a.effect.getKeyframes().some(key => key.translate)))
     const body = row.querySelector('.line-body')
     const tracks = [waves[1], ...body.getAnimations()]
+    const phases = tracks.map(a => [a.transitionProperty ?? 'translate', a.currentTime, a.effect.getTiming().duration])
     const data = [0, 160, 480, 900].map(ms => {
       for (const track of tracks) {
         track.pause()
@@ -168,9 +185,13 @@ export async function testMotionFrames({ w, app, list, seek, settle, send, snap,
       return [row.getBoundingClientRect().top, parseFloat(css.filter.slice(5)) || 0, +css.opacity]
     })
     for (const track of tracks) track.play()
-    return { data, timing: waves.map(a => [a.effect.getTiming().delay, a.effect.getTiming().duration]) }
-  })
+    return { data, phases, timing: waves.map(a => [a.effect.getTiming().delay, a.effect.getTiming().duration]) }
+  }, await list.elementHandle())
+  const [handle] = await Promise.all([sample, send({ type: 'toggle' })])
+  const landscape = await handle.jsonValue()
+  await handle.dispose()
   await send({ type: 'toggle' })
+  trace('landscape', landscape)
   assert.deepEqual(landscape.timing, [[0, 820], [48, 820], [96, 820]])
   const [start, during, focused, end] = landscape.data
   assert(start[0] > during[0] && during[0] > focused[0] && focused[0] > end[0])

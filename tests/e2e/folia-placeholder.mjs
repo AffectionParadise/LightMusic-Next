@@ -307,7 +307,8 @@ try {
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
   }, file)
-  const plain = '<tt><body><p>静读第一行</p><p>静读第二行</p></body></tt>'
+  const plain = '<tt><body><p>静读第一行</p><p>静读第二行</p>' +
+    Array.from({ length: 78 }, (_, i) => '<p>静读第' + (i + 3) + '行</p>').join('') + '</body></tt>'
   writeFileSync(file, plain)
   await send({ type: 'openLyrics' })
   await w.locator('iframe.folia[data-content=reading]').waitFor()
@@ -327,6 +328,22 @@ try {
   await w.locator('.lyric-unsynced').waitFor()
   await snap('reading')
   assert.equal(await w.locator('.lyric-scroll .stamp').count(), 0)
+  // 用实际滚动区检查静读位置，不能用未同步提示条的坐标代替。
+  const reading = w.locator('.lyric-scroll')
+  await reading.press('PageDown')
+  await w.waitForFunction(() => {
+    const list = document.querySelector('.lyric-scroll')
+    return Math.abs(list.scrollTop - list.clientHeight * 0.8) <= 1
+  })
+  const top = await reading.evaluate(el => el.scrollTop)
+  await set({ reduce: true })
+  await w.waitForFunction(async () => (await window.light.initial()).prefs.reduce)
+  await reading.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.ok(Math.abs(await reading.evaluate(el => el.scrollTop) - top) <= 1)
+  await reading.press('Home')
+  await w.waitForFunction(() => document.querySelector('.lyric-scroll').scrollTop === 0)
+  await set({ reduce: false })
+  console.log('PASS untimed reading retains scroll on settings change and Home returns to the first line')
   await w.keyboard.press('Escape')
   await w.locator('.folia-reading').waitFor({ state: 'detached' })
   assert.equal((await state()).time, 28)

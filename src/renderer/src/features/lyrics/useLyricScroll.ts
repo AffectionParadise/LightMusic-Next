@@ -24,7 +24,7 @@ function settleFocus(list: HTMLDivElement) {
 
 type ScrollOptions = {
   ref: RefObject<HTMLDivElement | null>
-  s: Pick<State, 'session' | 'handoff' | 'prefs' | 'playing' | 'lines'>
+  s: Pick<State, 'session' | 'handoff' | 'prefs' | 'playing' | 'lines' | 'lyricDocument'>
   look: RegularAppearance
   frame: VocalFrame
   runs: (LyricRun | undefined)[]
@@ -124,6 +124,7 @@ export function useLyricScroll({
     lyricReadingFirst, lyricHideOriginal
   ])
   const previousList = useRef<{
+    synced: boolean; document?: number
     prepared?: number; element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout; blocked: boolean
   }>(undefined)
   const previousLeads = useRef<number[]>([])
@@ -134,17 +135,21 @@ export function useLyricScroll({
     const { stop } = springs
     const prior = previousList.current
     const fresh = prior?.element !== el
-    const changed = fresh || prior?.session !== s.session
+    const changed = fresh || prior?.session !== s.session || prior.synced !== synced ||
+      (!synced && prior.document !== s.lyricDocument)
     // 拉动滑块时直接跟随新位置。旧弹簧若继续叠加，会把同一乐句推到屏幕外。
     const reflowing = prior && prior.layout !== layout
     // 两个声部间可能只有数毫秒的空档，继续沿用刚才的主唱计算交接停留。
     const previousLead = previousLeads.current[0] ?? prior?.anchor ?? -1
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
-    // 新曲附属歌词载入前可能只渲染空壳，首句真实歌词直接定位，即使会话已知。
-    previousList.current = el && synced
-      ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset, layout, blocked } : undefined
-    if (changed || !blocked || reduce) browse.stop()
+    // 静读也有已挂载的文档。暂停、恢复和开关菜单不能把它当作新曲而回顶。
+    // 同一会话换稿或从静读转为同步时，仍按新文档首次定位。
+    previousList.current = el ? {
+      element: el, session: s.session, synced, document: s.lyricDocument,
+      anchor: index, offset: s.prefs.offset, layout, blocked
+    } : undefined
+    if (changed || (synced && !blocked) || reduce) browse.stop()
     if (!el || blocked || !synced) {
       locate.stop()
       if (el && blocked && prior && !changed && !reduce) springs.interrupt(el, prior.anchor)
@@ -197,6 +202,7 @@ export function useLyricScroll({
     if (mark) delete el.dataset.seeking
     // 首次载入、进度条拖动及后台列表没有可见起点。显式定位与恢复跟随则沿真实列表滑动。
     const direct = changed || reduce || !duration || (preview && !studio) || el.hasAttribute('data-covered')
+    const overlapping = frame.leads.length > 1
     const navigate = returning || jump || seeking || (!run && Math.abs(delta) > el.clientHeight) ||
       (!run && !handoff && index > previousLead + 1)
     if (direct || (studio && !s.playing && !run && !settling && !navigate)) {
@@ -205,7 +211,7 @@ export function useLyricScroll({
       stop()
     } else if (navigate) {
       springs.interrupt(el, previousLead)
-      locate.move(el, scroll, duration)
+      locate.move(el, scroll, duration, overlapping ? visible : undefined)
     } else if (run && Math.abs(delta) < 1) {
       applyScroll()
       springs.pause(!playing)
@@ -228,7 +234,7 @@ export function useLyricScroll({
       // 新观察器会立即回报一次尺寸。相同目标保持原时钟，字体迟到才重定向。
       if (locate.active()) {
         const next = center(el.scrollTop, false)
-        if (next) locate.move(el, next.scroll, duration)
+        if (next) locate.move(el, next.scroll, duration, overlapping ? next : undefined)
         return
       }
       // 播放中的密集换行由当前滚动弹簧接管。ResizeObserver 可能在同一帧
@@ -277,6 +283,7 @@ export function useLyricScroll({
     browse,
     regular,
     s.lines,
+    s.lyricDocument,
     s.handoff,
     s.session
   ])

@@ -1,3 +1,5 @@
+import type { Band } from '../../../../core/lyricReading'
+
 // 主动定位会跨越多个视口，逐行弹簧无法覆盖中途经过的所有歌词。
 // 只移动真实滚动位置，键盘改选、重排或反向定位时从屏上位置重新起步。
 export function lyricLocator() {
@@ -8,10 +10,17 @@ export function lyricLocator() {
     frame = destination = undefined
   }
   function move(list: Pick<HTMLElement, 'scrollHeight' | 'clientHeight' | 'scrollTop' | 'isConnected'>,
-    top: number, duration: number) {
+    top: number, duration: number, voices?: Band) {
     const end = Math.max(0, Math.min(top, list.scrollHeight - list.clientHeight))
     if (duration && destination === end) return
     stop()
+    // 近距离回到对唱时，先保证两条正在唱的声部都在可见范围，再平滑回到锚点。
+    // 跨视口跳转仍从当前画面起步，不能直接跳到远处的歌词。
+    if (voices && Math.abs(end - list.scrollTop) < list.clientHeight &&
+        voices.top >= end && voices.bottom <= end + list.clientHeight) {
+      const first = Math.max(voices.bottom - list.clientHeight, Math.min(voices.top, list.scrollTop))
+      if (first !== list.scrollTop) list.scrollTop = first
+    }
     const start = list.scrollTop
     const distance = end - start
     if (!duration || Math.abs(distance) < 1) {
