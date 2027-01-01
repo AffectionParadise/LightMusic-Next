@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { desktopPaused } from './windowRecovery'
 import { coversOutput } from './fullscreenBounds'
 import { onOtherDesktop, watchMenuDesktop } from './virtualDesktop'
-import { screen, type BrowserWindow } from 'electron'
+import { app, screen, type BrowserWindow } from 'electron'
 
 const requireNative = createRequire(import.meta.url)
 const shellWindow = /^(?:Shell_(?:Secondary)?TrayWnd|WorkerW|Progman|SHELLDLL_DefView)$/i
@@ -378,7 +378,11 @@ export function correctStripSize(win: BrowserWindow, target: Electron.Rectangle,
   if (Math.abs(b.width - target.width) <= 1 && Math.abs(b.height - target.height) <= 1) return
   try {
     check ??= shell()
-    check.sizeStrip(win, Math.round(target.width * scale), Math.round(target.height * scale))
+    // 显式指定 Chromium 设备倍率时，后续屏幕枚举的倍率不能再次放大原生条带。
+    // 未指定时仍按目标屏幕计算，以免在真正换屏时沿用上一块屏幕的 DPI。
+    const forced = Number(app.commandLine.getSwitchValue('force-device-scale-factor'))
+    const ratio = Number.isFinite(forced) && forced > 0 ? forced : scale
+    check.sizeStrip(win, Math.round(target.width * ratio), Math.round(target.height * ratio))
   } catch {
     // 无原生集成时保留 Electron 提供的可用边界。
   }
