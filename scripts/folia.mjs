@@ -294,7 +294,20 @@ async function compile(work, outDir) {
         this.pacer.submitted(gl, performance.now());`)
                 .replace(abort, abort + ' this.pacer.clear(this.renderer.getContext());')
             }
-            return 'import { retireContext } from ' + module + ';\n' + patched
+            // 双通道场景必须交付完最后一次显影再放行下一批，暂停时由原调度器补绘最新位置。
+            const scale = 'const pixelRatio = resolveLyricPixelRatio(Math.min(2, window.devicePixelRatio || 1), this.renderScale);'
+            const active = 'if (this.disposed || !this.width || !this.height) return;'
+            const finalPass = 'this.renderer.render(this.developScene, this.developCamera);'
+            const free = 'this.renderer.dispose();'
+            const renderScene = 'private render() {'
+            if (![scale, active, finalPass, free, renderScene].every(token => patched.split(token).length === 2))
+              throw Error('Metaphor frame lifecycle changed')
+            return 'import { retireContext, SoftwareFrames, softwareSceneRatio } from ' + module + ';\n' + patched
+              .replace(scale, 'const pixelRatio = softwareSceneRatio(resolveLyricPixelRatio(Math.min(2, window.devicePixelRatio || 1), this.renderScale));')
+              .replace(renderScene, 'private readonly frames = new SoftwareFrames();\n    ' + renderScene)
+              .replace(active, active + '\n        if (!this.frames.begin(this.renderer.getContext(), this.paused)) { if (this.paused) this.requestFrame(); return; }')
+              .replace(finalPass, finalPass + '\n        this.frames.end();')
+              .replace(free, 'this.frames.dispose();\n        ' + free)
           }
           if (id.endsWith('/services/db.ts')) {
             // 沙箱只需图片缓存，避免引入上游曲库、元数据解析线程和账号会话。

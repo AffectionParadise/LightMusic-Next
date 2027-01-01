@@ -8,6 +8,23 @@ import { createFoliumPacer, foliumRate } from './foliumPacing'
 function install(initialRate, admit, software) {
   // 在内嵌引擎第一次创建 WebGL 上下文前确定预算，不暴露宿主设置或消息端口。
   Object.defineProperty(window, '__lmSoftwarePlayback', { value: software })
+  // 软件模式下切换三维场景时，再建一个临时上下文也要等待前一批 GPU 命令。
+  // 仅为当前内置文档确认一次真实画布，失效时立即撤销，不传递画布和设备信息。
+  const proto = software && window.HTMLCanvasElement?.prototype
+  if (proto && window.WebGL2RenderingContext) {
+    const get = proto.getContext
+    proto.getContext = function observe(kind) {
+      const gl = get.apply(this, arguments)
+      if (kind === 'webgl2' && this.isConnected && gl && !gl.isContextLost()) {
+        if (proto.getContext === observe) proto.getContext = get
+        const notify = live => window.parent.postMessage({ lmEmbeddedGL2: live }, '*')
+        this.addEventListener('webglcontextlost', () => notify(false), { once: true })
+        window.addEventListener('pagehide', () => notify(false), { once: true })
+        notify(true)
+      }
+      return gl
+    }
+  }
   let fps = initialRate
   let next = 0
   let scheduled = null

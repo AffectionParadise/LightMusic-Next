@@ -71,8 +71,41 @@ export function monitor() {
 // 只在测试的内嵌文档里发出一次性的时间标记。宿主看门狗可能先于测试超时重建沙箱，
 // 因此不依赖失败后仍能访问原文档，也不记录消息内容、音乐信息或着色器源码。
 export function traceEmbeddedStartup() {
-  if (location.href !== 'about:srcdoc') return
   const mark = name => console.debug('lm-stage-event ' + name + ' ' + Date.now())
+  if (location.href !== 'about:srcdoc') {
+    if (location.hostname !== 'folia') return
+    // 只记录顶级舞台的固定阶段，不保留 URL、载入脚本或消息内容。
+    window.addEventListener('message', e => {
+      if (e.data?.type === 'lm-painted') mark('painted')
+      if (e.data?.lmEmbeddedGL2 === true) mark('liveGL')
+    })
+    const canvas = HTMLCanvasElement.prototype
+    const get = canvas.getContext
+    canvas.getContext = function (...args) {
+      if (args[0] !== 'webgl2' || this.width !== 1 || this.height !== 1) return get.apply(this, args)
+      mark('glOpen')
+      const gl = get.apply(this, args)
+      mark('glDone')
+      return gl
+    }
+    const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc')
+    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
+      ...srcdoc,
+      set(html) {
+        mark('html')
+        srcdoc.set.call(this, html)
+        mark('parsed')
+      }
+    })
+    new PerformanceObserver(e => {
+      for (const entry of e.getEntries()) if (entry.name.includes('client-')) {
+        for(const [type, value] of [['request', entry.startTime], ['loaded', entry.responseEnd]]) {
+          console.debug('lm-stage-event ' + type + ' ' + Math.round(performance.timeOrigin + value))
+        }
+      }
+    }).observe({ type: 'resource', buffered: true })
+    return
+  }
   mark('created')
   window.addEventListener('pagehide', () => mark('hidden'), { once: true })
   const receive = ({ source, data }) => {

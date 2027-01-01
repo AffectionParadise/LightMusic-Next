@@ -138,6 +138,12 @@ export function shaderBatches<T>(
   }
 }
 
+// 软件光栅化与解码、字幕、合成共用少量核心时，只限制离屏和场景颜色缓冲，
+// 不改视口坐标、正文排版、用户保存的档位和正在导出的帧。
+export function softwareSceneRatio(ratio: number, cores = globalThis.navigator?.hardwareConcurrency) {
+  return isSoftwarePlayback() && cores > 0 && cores <= 4 ? Math.min(ratio, 0.375) : ratio
+}
+
 // 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
 export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: number }>(
   quality: T, cores = globalThis.navigator?.hardwareConcurrency
@@ -145,8 +151,10 @@ export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: numb
   if (!isSoftwarePlayback()) return quality
   // 小型虚拟桌面上光栅化、合成、音频和字幕要共用少量工作线程。典型半分辨率下
   // 三维画面的像素数降为 9/16，歌词屏布局、外层字幕、导出和已保存的调校不变。
-  if (cores > 0 && cores <= 4 && quality.pixelRatio !== undefined && quality.pixelRatio > 0.375)
-    return { ...quality, dof: false, pixelRatio: 0.375 }
+  if (quality.pixelRatio !== undefined) {
+    const pixelRatio = softwareSceneRatio(quality.pixelRatio, cores)
+    if (pixelRatio !== quality.pixelRatio) return { ...quality, dof: false, pixelRatio }
+  }
   return quality.dof ? { ...quality, dof: false } : quality
 }
 
@@ -156,7 +164,7 @@ export class SoftwareFrames {
   private readonly pacer = new ScenePacer()
   private owner?: WebGL2RenderingContext
 
-  begin(gl: WebGL2RenderingContext) {
+  begin(gl: WebGL2RenderingContext, urgent = false) {
     if (!isSoftwarePlayback()) {
       this.dispose()
       return true
@@ -165,6 +173,7 @@ export class SoftwareFrames {
       this.dispose()
       this.owner = gl
     }
+    if (urgent) this.pacer.refresh(gl)
     return this.pacer.ready(gl, performance.now())
   }
 
@@ -184,6 +193,8 @@ export class ScenePacer {
   private submittedAt = 0
   private firstCanvas?: Pick<HTMLCanvasElement, 'dataset'>
   private restoreAt = 0
+  private blocked = false
+  private urgent = false
 
   startWarmup(degrade: number) {
     if (degrade > 0) this.restoreAt = performance.now() + 2000
@@ -206,13 +217,18 @@ export class ScenePacer {
     // 软件首帧可能仍在编译着色器。由舞台原有的加载时限兜底，不能在 500 毫秒后
     // 把尚未完成的首帧当成已绘制，并在同一队列继续堆积定位请求。
     if (status === gl.TIMEOUT_EXPIRED) {
+      this.blocked = true
       if (this.firstCanvas || now - this.submittedAt < 500) return false
       // 仍有效但排队中的软件绘制可能跨过多次定位。超时只表示尚未完成，
       // 不能在上一帧后面继续排入已过时的场景。失效栅栏和驱动错误仍正常回收。
       if (isSoftwarePlayback() && gl.isSync(this.pending)) return false
     }
+    // 确认实际阻塞过的重帧结束后，让一次调度机会给积压的时钟与字幕。
+    // 初次等待首绘、暂停后首次唤醒和异常栅栏仍沿用原路径。
+    const yieldFrame = this.blocked && !this.urgent && !this.firstCanvas && isSoftwarePlayback() &&
+      status !== gl.WAIT_FAILED && status !== gl.TIMEOUT_EXPIRED && now - this.submittedAt >= 120
     this.clear(gl)
-    return true
+    return !yieldFrame
   }
 
   submitted(gl: WebGL2RenderingContext, now: number, first?: Pick<HTMLCanvasElement, 'dataset'>) {
@@ -233,9 +249,12 @@ export class ScenePacer {
     // renderOnce 只负责唤醒，不会取消已交给驱动的绘制。软件渲染保留栅栏，
     // 等当前帧完成再合并补绘。硬件、预览和导出仍允许立即刷新。
     if (!isSoftwarePlayback()) this.clear(gl)
+    else if (this.pending) this.urgent = true
   }
 
   clear(gl: WebGL2RenderingContext) {
+    this.blocked = false
+    this.urgent = false
     if (this.firstCanvas) {
       delete this.firstCanvas.dataset.lmPending
       this.firstCanvas = undefined

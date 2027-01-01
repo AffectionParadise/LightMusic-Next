@@ -8,7 +8,7 @@
 static void probe(int accelerated) {
     CGLPixelFormatAttribute attrs[] = {
         kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_3_2_Core,
-        kCGLPFAAllowOfflineRenderers, kCGLPFAAccelerated, 0
+        kCGLPFAAllowOfflineRenderers, kCGLPFAAccelerated, kCGLPFANoRecovery, 0
     };
     if (!accelerated) attrs[3] = 0;
     CGLPixelFormatObj format = NULL;

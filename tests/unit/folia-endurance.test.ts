@@ -5,6 +5,42 @@ import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
 import { machiPlaybackQuality } from '../../src/folia/retireContext'
 import { stageFrameRate } from '../../src/folia/foliumPacing'
 
+it('内嵌页只为真实连接的 WebGL2 画布报到，丢失或离开时撤销能力', async () => {
+  const modulePath = '../../src/folia/embeddedFrames.js'
+  const { mountEmbedded } = await import(modulePath)
+  setSoftwarePlayback(true)
+  const events: Record<string, () => void> = {}
+  const postMessage = vi.fn()
+  let lost = true
+  class Canvas {
+    isConnected = false
+    getContext(_kind: string) { return { isContextLost: () => lost } }
+    addEventListener(name: string, fn: () => void) { events[name] = fn }
+  }
+  const original = Canvas.prototype.getContext
+  const window = {
+    HTMLCanvasElement: Canvas, WebGL2RenderingContext: class {}, parent: { postMessage },
+    requestAnimationFrame: vi.fn(), cancelAnimationFrame: vi.fn(),
+    addEventListener(name: string, fn: () => void) { events[name] = fn }
+  }
+  const frame = { srcdoc: '', dataset: {}, addEventListener: vi.fn() }
+  mountEmbedded(frame, '<script src="stage.js"></script>')
+  runInNewContext(frame.srcdoc.match(/^<script>(.*)<\/script><script src=/s)![1], { window })
+  const canvas = new Canvas()
+  canvas.getContext('webgl2')
+  canvas.isConnected = true
+  canvas.getContext('webgl2')
+  lost = false
+  canvas.getContext('2d')
+  expect(postMessage).not.toHaveBeenCalled()
+  canvas.getContext('webgl2')
+  expect(Canvas.prototype.getContext).toBe(original)
+  expect(postMessage).toHaveBeenCalledWith({ lmEmbeddedGL2: true }, '*')
+  events.webglcontextlost!()
+  events.pagehide!()
+  expect(postMessage).toHaveBeenLastCalledWith({ lmEmbeddedGL2: false }, '*')
+})
+
 it('Intel 的软件渲染器遮住虚拟显卡名称时仍检查原生 Metal 设备', async () => {
   const modulePath = '../helpers/folia-machine.mjs'
   const { virtualGraphics } = await import(modulePath)

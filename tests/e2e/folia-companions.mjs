@@ -359,7 +359,7 @@ try {
   w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
     if (loading && phase === '载入') {
-      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced) (\d+)$/.exec(m.text())
+      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL) (\d+)$/.exec(m.text())
       if (marker && loading.events.length < 24) loading.events.push([marker[1], Number(marker[2]) - loading.at])
       if (m.text().includes('Folia stage recreated')) loading.events.push(['reset', Date.now() - loading.at])
     }
@@ -468,6 +468,7 @@ try {
       loading = id.startsWith('mod:lizi-') ? { at: requestedAt, events: row.startup = [] } : null
       await send({ type: 'settings', patch: { style: requested } })
       await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
+      if (loading) loading.events.push(['pref', Date.now() - requestedAt])
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
       const started = Date.now()
       const readyTimeout = id === 'machi' ? 21500 : 16500

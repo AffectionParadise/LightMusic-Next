@@ -15,7 +15,7 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
-import { stageMode } from './graphics'
+import { embeddedContext, stageMode } from './graphics'
 import { stageSelections } from './stageSelections'
 import { stageFrameRate } from './foliumPacing'
 import { setEmbeddedRate } from './embeddedFrames'
@@ -115,6 +115,7 @@ function Stage({ port }) {
       port.postMessage({ activity: true })
     }
     const events = ['pointermove', 'pointerdown', 'keydown']
+    window.addEventListener('message', embeddedContext)
     for (const event of events) window.addEventListener(event, wake, true)
     let still = false,
       song,
@@ -203,7 +204,7 @@ function Stage({ port }) {
           currentMode = requested
           selection++
           port.postMessage({ stageStatus: 'loading', mode: requested, softwareStage: !!softwareStage })
-          renderedMode = stageMode(requested)
+          renderedMode = stageMode(requested, software)
         }
         // 编辑参数期间仍保留偏好及配置，返回所选样式时复查。
         props.requested = requested
@@ -364,6 +365,7 @@ function Stage({ port }) {
     }
     return () => {
       selections.cancel()
+      window.removeEventListener('message', embeddedContext)
       for (const event of events) window.removeEventListener(event, wake, true)
       port.onmessage = null
       clock.close()
