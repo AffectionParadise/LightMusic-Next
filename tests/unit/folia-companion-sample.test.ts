@@ -3,7 +3,20 @@ import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
 const path = '../helpers/folia-companion-sample.mjs'
-const { companionStage, sampleCompanion, companionHost } = await import(path)
+const { companionStage, sampleCompanion, companionHost, nextCompanionSession } = await import(path)
+
+it('只有失败后的下一组才接受自动重播后的新会话，保留首次失败并拒绝其他歌曲', () => {
+  const previous = { status: 'fail', error: '恢复播放超时', sessionChanged: false }
+  const current = { session: 2, queue: [{ id: 'a', key: 'k' }], current: 'k', duration: 24,
+    lines: [{ roman: 'sora' }], playing: false }
+  expect(nextCompanionSession({ status: 'pass' }, 1, current)).toBe(1)
+  expect(nextCompanionSession(previous, 2, current)).toBe(2)
+  expect(previous.sessionChanged).toBe(false)
+  for (const patch of [{ current: 'other' }, { lines: [] }, { playing: true }, { session: 0 }, { duration: 0 }])
+    expect(() => nextCompanionSession(previous, 1, { ...current, ...patch })).toThrow('基准歌词已变化')
+  expect(nextCompanionSession(previous, 1, current)).toBe(2)
+  expect(previous).toEqual({ status: 'fail', error: '恢复播放超时', sessionChanged: true })
+})
 
 function fixture() {
   let time = 0
@@ -116,6 +129,22 @@ it('同一动效仅复用有效连接，每次重新配对；原元素退休后�
     expect(options.frame.elementHandle).toHaveBeenCalledTimes(2)
   }
   expect(handle.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('播放中单帧未对齐仍报告错误，下一帧只复用连接并重读全部数据', async () => {
+  const { options, handle } = fixture()
+  await using stage = companionStage()
+  const read = () => sampleCompanion({ ...options, stage, moving: true })
+  options.inspect.mockReturnValueOnce({ error: '画面仍在上一帧' })
+  expect(await read()).toMatchObject({ error: '画面仍在上一帧' })
+  expect(await read()).toMatchObject({ error: '' })
+  expect(options.frame.elementHandle).toHaveBeenCalledOnce()
+  expect(options.inspect).toHaveBeenCalledTimes(2)
+  expect(options.media).toHaveBeenCalledTimes(4)
+  handle.evaluate.mockImplementationOnce(() => false)
+  expect(await read()).toMatchObject({ error: '舞台文档已切换' })
+  expect(handle.dispose).toHaveBeenCalledOnce()
+  expect(options.inspect).toHaveBeenCalledTimes(2)
 })
 
 it('缓存连接的校验耗时也计入截止时间，并释放过期连接', async () => {

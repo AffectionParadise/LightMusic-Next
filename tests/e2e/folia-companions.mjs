@@ -5,9 +5,10 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 import { ownApplication } from '../helpers/electron-session.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw, liziLoadState, traceEmbeddedStartup } from '../helpers/folia-gpu.mjs'
-import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
+import { companionHost, companionStage, nextCompanionSession, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -110,39 +111,9 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
   if (stage.querySelector('canvas[data-lm-pending]:not([inert] *)')) return fail('等待暂停定位绘制')
   const original = input?.main ?? (time >= 6 ? '山' : '空')
-  if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
-    (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === original &&
-      n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height > 0
-  )) return fail('纯文字回退未显示当前原词')
-  if (!plain && id === 'machi' && !Array.from(stage.querySelectorAll('canvas')).some(
-    (canvas) => !canvas.closest('[inert]') && visible(canvas) && canvas.clientWidth && canvas.clientHeight
-  )) return fail('町景画布首帧不可见')
-  // 代码编辑器等模组将原词封装在 Shadow DOM，宿主自身的 textContent 为空。
-  const content = Array.from(stage.querySelectorAll('canvas,svg,iframe,img,span,div'))
-  for (const host of content) {
-    if (host.shadowRoot && !host.closest('[inert]'))
-      content.push(...host.shadowRoot.querySelectorAll('canvas,svg,iframe,img,span,div'))
-  }
-  if (
-    !content.some((n) => {
-      if (n.closest('[inert]') || !visible(n)) return false
-      if (n.matches('div,span') && !n.textContent?.trim() && getComputedStyle(n).backgroundImage === 'none')
-        return false
-      const b = n.getBoundingClientRect()
-      return (
-        b.width > 0 &&
-        b.height > 0 &&
-        b.right > 0 &&
-        b.bottom > 0 &&
-        b.left < innerWidth &&
-        b.top < innerHeight
-      )
-    })
-  )
-    return fail('原渲染器无可见内容')
   const second = time >= 6
   if (
-    !visible(cap) ||
+    !cap ||
     cap.dataset.mode !== id ||
     cap.dataset.requested !== requested ||
     cap.dataset.line !== (second ? '1' : '0') ||
@@ -172,6 +143,30 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
       (Math.abs(clock - ratio(from, to)) > 1.2 || (second && Math.abs(shownTime - time) > 0.036)))
   )
     return stale('主词进度 ' + clock + ' / ' + ratio(from, to))
+  // 先检查无布局开销的文档、字序与时间。旧稿会在原来的截止时间内重新取得整帧。
+  if (!visible(cap)) return stale('主词未同步：字幕不可见')
+  if (plain && !Array.from(stage.querySelectorAll('div,span')).some(
+    (n) => !n.closest('[inert]') && visible(n) && n.textContent.trim() === original &&
+      n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height > 0
+  )) return fail('纯文字回退未显示当前原词')
+  if (!plain && id === 'machi' && !Array.from(stage.querySelectorAll('canvas')).some(
+    (canvas) => !canvas.closest('[inert]') && visible(canvas) && canvas.clientWidth && canvas.clientHeight
+  )) return fail('町景画布首帧不可见')
+  // 按需进入影子根。第一个可见内容已足以证明舞台有画面，避免每次定位遍历整棵场景。
+  function hasContent(root) {
+    for (const node of root.querySelectorAll('canvas,svg,iframe,img,span,div')) {
+      if (node.closest('[inert]')) continue
+      if (node.shadowRoot && hasContent(node.shadowRoot)) return true
+      if (!visible(node)) continue
+      if (node.matches('div,span') && !node.textContent?.trim() && getComputedStyle(node).backgroundImage === 'none')
+        continue
+      const b = node.getBoundingClientRect()
+      if (b.width > 0 && b.height > 0 && b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight)
+        return true
+    }
+    return false
+  }
+  if (!hasContent(stage)) return fail('原渲染器无可见内容')
   const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
     : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })
@@ -182,6 +177,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   if (shown.length !== tracks.length)
     return fail('副轨行数 ' + shown.length + ' / ' + tracks.length + ' ' + shown.map(r => r.textContent).join('|'))
   const positions = []
+  const hits = []
   const progress = { original: clock, wordIndex: Number(wordIndex) }
   for (const { role, words: [left, right, split], harmony } of tracks) {
     const row = shown.find(el => el.dataset.companion === role && el.hasAttribute('data-harmony') === harmony)
@@ -222,15 +218,8 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
       percentages.push(pct)
       if (!visible(part)) return fail(role + ' 音节隐藏')
       const box = part.getBoundingClientRect()
-      // 纯展示字幕通常禁用指针，仅探测命中区域时暂时恢复并立即还原。
-      const saved = part.style.pointerEvents
-      try {
-        part.style.pointerEvents = 'auto'
-        if (!part.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
-          return fail(role + ' 音节被遮挡 ' + part.textContent)
-      } finally {
-        part.style.pointerEvents = saved
-      }
+      hits.push({ part, role, x: box.x + box.width / 2, y: box.y + box.height / 2,
+        value: part.style.pointerEvents, priority: part.style.getPropertyPriority('pointer-events') })
     }
     // 重叠音节沿用原时长，在后一个音节真正开始时一次补齐前一个。
     const first = input?.overlap && time < split ? ratio(start, end) : ratio(start, split)
@@ -243,6 +232,15 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   }
   if (moving && (clock <= baseline.original || shownTime < time + 0.2 || shownTime >= end))
     return fail('恢复播放后有轨道未推进 ' + JSON.stringify(progress))
+  // 音节位置均来自同一帧。批量启用命中后只读遮挡，再一起还原，避免每个音节都强制刷新样式。
+  try {
+    for (const { part } of hits) part.style.setProperty('pointer-events', 'auto')
+    for (const { part, role, x, y } of hits) {
+      if (!part.contains(document.elementFromPoint(x, y))) return fail(role + ' 音节被遮挡 ' + part.textContent)
+    }
+  } finally {
+    for (const { part, value, priority } of hits) part.style.setProperty('pointer-events', value, priority)
+  }
   // 保存相对坐标，宿主再用 iframe 的实际位置与缩放核对播放器控件。
   const bounds = {
     left: Math.min(...positions.map((b) => b.left)) / innerWidth,
@@ -355,7 +353,8 @@ try {
       }
     })
   )
-  app = await electron.launch({ args, cwd: root, env, timeout: 45000 })
+  // 只在测试实例的本机调试连接上避免逐帧解压排队，保留真实舞台绘制和原始采样时限。
+  app = await launchDebugApplication(() => electron.launch({ args, cwd: root, env, timeout: 45000 }))
   await using appSession = ownApplication(app)
   const w = await appSession.firstWindow()
   const errors = []
@@ -365,7 +364,7 @@ try {
   w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
     if (loading && phase === '载入') {
-      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL) (\d+)$/.exec(m.text())
+      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL|mount|unmount|detached) (\d+)$/.exec(m.text())
       if (marker && loading.events.length < 24) loading.events.push([marker[1], Number(marker[2]) - loading.at])
       if (m.text().includes('Folia stage recreated')) loading.events.push(['reset', Date.now() - loading.at])
     }
@@ -392,7 +391,7 @@ try {
     await w.waitForFunction(async () => !(await window.light.initial()).playing)
   }
   await pause()
-  const { session } = await read()
+  let { session } = await read()
   await w
     .getByRole('button', { name: '打开播放页', exact: true })
     .first()
@@ -451,12 +450,13 @@ try {
     await w.context().addInitScript(monitor)
     await w.context().addInitScript(traceEmbeddedStartup)
   }
-  // 托管 Intel Mac 的软件绘制较慢，分段时固定清单次序。每段均运行全部歌词样本。
-  const batch = env.FOLIA_INTEL_BATCH
+  // 软件绘制分批诊断固定使用原清单顺序。每组仍运行所有文件，常规 Windows 连续测试不设置批次。
+  const batch = env.FOLIA_INTEL_BATCH || env.FOLIA_WINDOWS_BATCH
   let targets = intelOnly ? webglModes
     : env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
   if (batch) {
-    assert.equal(desktop, 'mac-intel')
+    assert.ok(!(env.FOLIA_INTEL_BATCH && env.FOLIA_WINDOWS_BATCH))
+    assert.equal(desktop, env.FOLIA_WINDOWS_BATCH ? 'win32' : 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
     const group = Number(batch)
     targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
@@ -470,6 +470,8 @@ try {
     phase = '载入'
     try {
       await pause()
+      const previous = report.rows.at(-1)
+      if (previous?.status === 'fail') session = nextCompanionSession(previous, session, await read())
       const requestedAt = Date.now()
       loading = id.startsWith('mod:lizi-') ? { at: requestedAt, events: row.startup = [] } : null
       await send({ type: 'settings', patch: { style: requested } })
@@ -685,6 +687,7 @@ try {
       row.status = id !== requested ? 'fallback' : plain ? 'text' : 'pass'
     } catch (error) {
       row.media = await media().catch(() => null)
+      if (row.media) row.sessionChanged = row.media.session !== session
       if (!row.rendered)
         row.rendered = await w
           .frameLocator('main > iframe.folia')
