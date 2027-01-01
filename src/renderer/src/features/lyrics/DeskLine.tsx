@@ -65,6 +65,7 @@ export function DeskLine({
       visible = el.clientWidth
       width = text.offsetWidth
       rtl = getComputedStyle(text).direction === 'rtl'
+      el.toggleAttribute('data-scrollable', width > visible)
       el.style.textAlign = width > visible ? 'left' : align
       edges = []
       if (line?.words.length && width > visible) {

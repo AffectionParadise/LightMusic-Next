@@ -26,19 +26,23 @@ export function javaDeskPlacement(input: unknown, legacy?: Rect): DeskPlacement 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export const deskMinWidth = 320
 export const deskTools = 56
-// 预留工具栏、三行分段控件和账号快捷入口，deskFrame 按选定一侧的可用空间限制高度。
-export const deskPanel = 244
+// 三行显示选项共 118 像素，另留 10 像素给阴影和缩放取整。透明区域也会拦截桌面点击。
+export const deskPanel = deskTools + 128
+
+// 单位为当前行的字号。开启假名时整首歌预留同样的抬升空间，逐句变化不调整原生窗口。
+export const deskRubyRow = 2
 
 // 存储矩形代表阅读区，打开工具栏或翻到歌词下方均不得改变已保存的歌词位置。
-export function deskHeight(p: Pick<Prefs, 'deskSize' | 'deskMode' | 'deskTitle'>) {
+export function deskHeight(p: Pick<Prefs, 'deskSize' | 'deskMode' | 'deskTitle' | 'furigana'>) {
   const size = p.deskSize
+  const primary = size * (p.furigana ? deskRubyRow : 1.5)
   const subtitle =
     p.deskMode === 'dual'
       ? Math.max(14, size * 0.53) * 2.7
       : p.deskMode === 'next'
-        ? Math.max(14, size * 0.6) * 1.4
+        ? Math.max(14, size * 0.6) * (p.furigana ? deskRubyRow : 1.4)
         : 0
-  return Math.max(74, Math.ceil(34 + size * 1.5 + subtitle + (p.deskTitle ? Math.max(22, size * 0.52) : 0)))
+  return Math.max(74, Math.ceil(34 + primary + subtitle + (p.deskTitle ? Math.max(22, size * 0.52) : 0)))
 }
 
 function safe(area: Rect) {

@@ -63,9 +63,18 @@ it('snaps, resizes from either edge and stays inside very narrow work areas', ()
   expect(narrow.x).toBe(16)
 })
 it('reserves enough space for the maximum font, title and a two-line translation', () => {
-  const p = { deskSize: 70, deskTitle: true, deskMode: 'dual' }
+  const p = { deskSize: 70, deskTitle: true, deskMode: 'dual', furigana: false }
   const h = deskHeight(p)
   expect(h).toBeGreaterThan(70 * 1.5 + 2 * 70 * 0.53 * 1.35 + 21 + 20)
   expect(h).toBeGreaterThan(deskHeight({ ...p, deskMode: 'next' }))
   expect(deskHeight({ ...p, deskMode: 'single' })).toBeLessThan(deskHeight({ ...p, deskMode: 'next' }))
+})
+it('给主行和跟唱行分别留出注音空间，双语两行仍能完整显示', () => {
+  for (const size of [16, 32, 70]) {
+    const p = { deskSize: size, deskTitle: true, furigana: true, deskMode: 'single' }
+    const main = size * 2 + 22 + 20
+    expect(deskHeight(p)).toBeGreaterThanOrEqual(main)
+    expect(deskHeight({ ...p, deskMode: 'next' })).toBeGreaterThanOrEqual(main + Math.max(14, size * 0.6) * 2)
+    expect(deskHeight({ ...p, deskMode: 'dual' })).toBeGreaterThanOrEqual(main + Math.max(14, size * 0.53) * 2.7)
+  }
 })

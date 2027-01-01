@@ -84,20 +84,22 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   const lyric = await row.boundingBox()
   assert.ok(panel.y >= 0 && panel.y + panel.height <= bar.y && bar.y + bar.height <= lyric.y)
   const choices = await $('.desk-choices').evaluate((panel) => {
-    const rows = [...panel.querySelectorAll('.segments, :scope > .pill')].map((el) =>
+    const rows = [...panel.querySelectorAll(':scope > .desk-choice .segments')].map((el) =>
       el.getBoundingClientRect()
     )
     return {
       count: rows.length,
+      items: panel.childElementCount,
       gaps: rows.slice(1).map((rect, i) => rect.top - rows[i].bottom),
       clipped: panel.scrollHeight - panel.clientHeight,
       overflow: panel.scrollWidth - panel.clientWidth
     }
   })
-  assert.equal(choices.count, 4)
+  assert.equal(choices.count, 3)
+  assert.equal(choices.items, choices.count, '显示选项只保留布局、对齐和背景')
   assert.ok(choices.gaps.every((gap) => gap >= 3), JSON.stringify(choices))
   assert.ok(choices.overflow <= 1, JSON.stringify(choices))
-  if (panel.height >= 175) assert.ok(choices.clipped <= 1, JSON.stringify(choices))
+  assert.ok(choices.clipped <= 1, JSON.stringify(choices))
   await snap('desktop-edit', desk)
   await desk.keyboard.press('Escape')
   await $('.desk-choices').waitFor({ state: 'detached' })

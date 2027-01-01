@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { deskHeight } from '../../src/core/desktop.ts'
 import { legacyLyric, lyricFormats } from '../../src/shared/lyricFiles.ts'
 import { cases } from '../fixtures/lyric-format-cases.mjs'
 
@@ -185,6 +186,63 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
     }
     console.log('PASS native desktop bounds for ' + formats.join(', '))
 
+    // 读音本身可能在逐词渐变、横向遮罩或原生窗口中被裁掉。只量整行无法发现。
+    const kana = join(dir.path, 'ruby.ttml')
+    const note = '<span tts:ruby="container"><span tts:ruby="base">舞</span><span tts:ruby="text">まい</span></span>'
+    writeFileSync(kana, '<tt><body><div>' +
+      '<p begin="1s" end="5s"><span begin="1s" end="4s">' + note + '</span><span begin="4s" end="5s">う</span></p>' +
+      '<p begin="5s" end="9s">' + note + 'い</p></div></body></tt>')
+    const follow = { deskMode: 'next', deskTitle: true, romaji: false, reduce: false }
+    await set(follow)
+    await open(kana)
+    await seek(3)
+    await set({ furigana: true })
+    for (const size of [16, 32, 70]) {
+      await set({ deskSize: size })
+      const height = deskHeight({ ...follow, deskSize: size, furigana: true })
+      await desk.waitForFunction(([size, height]) => {
+        const view = document.querySelector('.desk-view')
+        const row = view.querySelector(':scope > .desk-lines')
+        return row.querySelector('.word rt') && row.querySelector('.desk-sub rt') &&
+          parseFloat(getComputedStyle(view).fontSize) === size &&
+          !view.getAnimations().length &&
+          document.querySelector('.desk-reading').offsetHeight === height
+      }, [size, height])
+      const clip = await check('假名 ' + size, '舞まいう', '舞まいい')
+      if (process.platform !== 'darwin') assert.equal(clip.height, height)
+      const readings = await desk.locator('.desk-view > .desk-lines rt').evaluateAll((notes) =>
+        notes.map((note) => {
+          const row = note.closest('.desktop-line').getBoundingClientRect()
+          const word = note.closest('.word')
+          const ink = note.getBoundingClientRect()
+          return {
+            top: ink.top - row.top,
+            bottom: row.bottom - ink.bottom,
+            paint: word && ink.top - word.getBoundingClientRect().top,
+            lift: word && getComputedStyle(word).translate
+          }
+        })
+      )
+      const detail = size + 'px ' + JSON.stringify(readings)
+      assert.equal(readings.length, 2, detail)
+      assert.match(readings[0].lift, /-\d/, detail)
+      assert.ok(readings[0].paint !== null && readings[0].paint >= -1, detail)
+      assert.ok(readings.every((r) => r.top >= -1 && r.bottom >= 0), detail)
+    }
+    await seek(6)
+    await desk.locator(main + ' .word[data-text] rt').waitFor()
+    await check('整行扫光保留注音', '舞まいい')
+    await set({ furigana: false })
+    const plain = deskHeight({ ...follow, deskSize: 70, furigana: false })
+    await desk.waitForFunction((height) =>
+      !document.querySelector('.desk-view rt') &&
+      document.querySelector('.desk-reading').offsetHeight === height,
+      plain
+    )
+    const clip = await check('关闭假名', '舞い')
+    if (process.platform !== 'darwin') assert.equal(clip.height, plain)
+    console.log('PASS desktop furigana, lifted words, next line and sweep')
+
     const long = '起点' + '翻过这座山'.repeat(20) + '终点'
     const file = join(dir.path, 'reading.txt')
     writeFileSync(file, long + '\n下一句')
@@ -193,7 +251,7 @@ export async function testDesktopLyrics({ app, desk, read, send }) {
       win.setSize(320, win.getSize()[1])
     })
     await desk.waitForFunction(() => innerWidth <= 321)
-    await set({ deskMode: 'single', lock: false, deskSize: 70 })
+    await set({ deskMode: 'single', lock: false, deskSize: 70, deskTitle: false, reduce: true })
     await open(file)
     await surface.getByText(long, { exact: true }).waitFor()
     const paused = await read()

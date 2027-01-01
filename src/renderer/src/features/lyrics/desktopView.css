@@ -64,6 +64,7 @@
   background: #14192e54;
 }
 .desk-lines {
+  display: flow-root;
   opacity: var(--desk-opacity);
   filter: drop-shadow(0 1px 1.6px #03071a99) drop-shadow(0 2px 5px #0004);
 }
@@ -169,6 +170,41 @@
 }
 .desk-sub .desk-text {
   -webkit-text-stroke: 0;
+}
+/* 短行无需左右渐隐。解除整行遮罩，保留重音符号、下伸笔画和逐词光晕。 */
+.desk-view .desktop-line:not([data-scrollable]) {
+  mask-image: none;
+  overflow: visible;
+}
+/* 滚动时只在可见的首尾留出描边和光晕。视口和文本等量扩展，不改变滚动距离或上下行间距。 */
+.desk-view .desk-lines > .desktop-line[data-scrollable] {
+  --desk-bleed: round(0.36em, 1px);
+  padding-block: var(--desk-bleed);
+  margin: calc(-1 * var(--desk-bleed)) calc(var(--desk-margin) - var(--desk-bleed));
+  mask-image: linear-gradient(
+    90deg,
+    transparent min(var(--desk-bleed), 2 * var(--fade-left)),
+    black calc(var(--desk-bleed) + var(--fade-left)),
+    black calc(100% - var(--desk-bleed) - var(--fade-right)),
+    transparent calc(100% - min(var(--desk-bleed), 2 * var(--fade-right)))
+  );
+  & .desk-text {
+    padding-inline: var(--desk-bleed);
+  }
+}
+/* 注音行的顶部余量同时覆盖浏览器行框外的读音和逐词抬升。译文、罗马音仍按原行距排版。 */
+.desk-view.annotated :is(.desk-lines, .desk-partner) > .desktop-line,
+.desk-view.annotated.next .desk-sub > .desktop-line {
+  line-height: calc(var(--desk-row) - 0.36);
+  & .desk-text {
+    padding-block-start: 0.36em;
+  }
+  /* 逐词渐变也会裁切文字。单独扩展绘制区，同时抵消对基线和扫光位置的影响。 */
+  & .desk-text .word:not(.sweep) {
+    vertical-align: baseline;
+    padding-block-start: 0.2em;
+    margin-block-start: -0.2em;
+  }
 }
 .desk-title {
   display: flex;

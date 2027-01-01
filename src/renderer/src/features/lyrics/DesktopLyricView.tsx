@@ -1,4 +1,5 @@
 import { useReadingLine } from './useReadingLine'
+import { deskRubyRow } from '../../../../core/desktop'
 import type { Line } from '../../../../core/lyrics'
 import type { Prefs } from '../../../../shared/model'
 import { useRef, useState, useLayoutEffect, useMemo, type CSSProperties, useEffect } from 'react'
@@ -180,6 +181,11 @@ export function DesktopLyricView({
   const mode = p.deskMode === 'dual' && !bilingual ? 'single' : p.deskMode
   const prefs = mode === p.deskMode ? p : { ...p, deskMode: mode }
   const typeface = useLyricFont(p)
+  // 异步补齐注音、和声或下一句也要参与判断，切到没有假名的短句时不跳基线。
+  const annotated = useMemo(
+    () => all?.some((l) => l.furigana?.length || l.backing?.some((b) => b.furigana?.length)),
+    [all]
+  ) ?? !!(line?.furigana?.length || frame.next?.furigana?.length || frame.partner?.furigana?.length)
   const secondary = useMemo(
     () => (all && mode === 'dual' ? all.flatMap((l) => [l, ...(l.backing ?? [])]) : []),
     [mode, all]
@@ -289,7 +295,8 @@ export function DesktopLyricView({
     p.translation,
     two
   ])
-  const extra = mode === 'single' ? 0 : mode === 'next' ? 0.84 : 0.72
+  const primary = annotated ? deskRubyRow : 1.5
+  const extra = mode === 'single' ? 0 : mode === 'next' ? (annotated ? deskRubyRow * 0.6 : 0.84) : 0.72
   return (
     <div
       ref={surface}
@@ -297,6 +304,7 @@ export function DesktopLyricView({
         'desk-view',
         p.deskBackground,
         mode,
+        annotated && 'annotated',
         two && 'reserve-two',
         outgoing && 'blending',
         frame.playing && 'playing'
@@ -319,7 +327,8 @@ export function DesktopLyricView({
           '--desk-backing': (p.deskShade || 65) + '%',
           '--desk-opacity': p.opacity / 100,
           '--desk-size': p.deskSize + 'px',
-          '--desk-rows': 1.5 + extra,
+          '--desk-row': primary,
+          '--desk-rows': primary + extra,
           '--desk-sub-size': mode === 'next' ? '.6em' : '.53em',
           textAlign: p.deskAlign
         } as CSSProperties

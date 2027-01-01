@@ -44,7 +44,7 @@ export function windowEffects(prefs: Prefs, patch: Partial<Prefs>) {
       shadow: changed.has('shadow'),
       material: any('material', 'playerMaterial'),
       language: any('language', 'languageSystem'),
-      lyrics: any('lock', 'deskTop', 'deskMode', 'deskSize', 'deskTitle', 'deskAlign'),
+      lyrics: any('lock', 'deskTop', 'deskMode', 'deskSize', 'deskTitle', 'deskAlign', 'furigana'),
       miniTop: changed.has('miniTop')
     }
   }
