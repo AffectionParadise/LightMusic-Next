@@ -15,14 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15-intel, desktop: mac-intel, batch: '1' }
-          - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
-          - { os: macos-15-intel, desktop: mac-intel, batch: '3' }
-          - { os: macos-15-intel, desktop: mac-intel, batch: '4' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '1' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '2' }
+          # 本轮只补测上一台执行机未启动播放器的第三批，保留原分组和时限。
           - { os: macos-26-intel, desktop: mac-intel, batch: '3' }
-          - { os: macos-26-intel, desktop: mac-intel, batch: '4' }
     defaults:
       run:
         shell: bash
