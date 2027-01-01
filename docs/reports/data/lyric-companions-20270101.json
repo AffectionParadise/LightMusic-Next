@@ -1,0 +1,2163 @@
+{
+  "date": "2027-01-01",
+  "branch": "test/lyric-stage-20261231-2023",
+  "commit": "9387baf84f9c77199b57fc3254a1cbd208214d1e",
+  "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53129280528",
+  "source": "tests/e2e/folia-companions.mjs",
+  "notes": [
+    "每种环境单独验收。Intel 两代各合并 4 个不重叠批次，其他环境每套一个完整播放器。Windows 使用本地测试，其他作业编号位于 jobs。",
+    "modeResults 按 modes 的顺序，每个字符代表一组。P 为目标原动效通过，F 为失败。filePassCounts 按 files 的顺序，要求两个时刻都通过。",
+    "每组 7 个基准采样，另测长句和 28 份文件各 2 次定位。就绪计时含发出请求、应用设置及等待，单位为毫秒。maxFileProbeMs 只统计通过的定位。",
+    "transientGaps 记录首次暂时找不到字幕层的阶段。failures 为工作流保留的诊断片段，可能截断。未进入文件测试的组合不记为通过。",
+    "history 中 Intel 各动效的四项依次是发起至就绪毫秒、基准采样数、通过的文件定位点数、进入文件循环后未通过的文件名。历史作业不用于替换本轮结果。",
+    "Intel 探针按诊断结果去重。jobToProbe 将作业编号映射到 probeSets 下标。Metal 计算和 WebGL2 实际使用的渲染器独立判断。",
+    "源码抽查按 files 的顺序逐一拼接相对路径、空字符、换行符统一为 LF 的 UTF-8 文件内容、空字符，再计算 SHA-256。snapshot 为测试分支，workspace 为合并工作区。",
+    "合并快照的数据来自额外的 Windows 软件绘制检查，不计入完整矩阵。meta.hash 按路径排序，用相对路径、空字符、原文件字节、空字符遍历构建输入。补入 LICENSE 与测试清单的原始摘要单列在 extra。",
+    "第六轮所有 Intel 实测均采用默认的 SwiftShader 软件路径。早期数据中 virtual 可能为 false，原因是判定仅检查系统机型和实际渲染器。现另外检查原生 Metal 设备。",
+    "Windows 有并发工作负载。对比时只使用本次时限判定，不作跨运行硬件速度推断。",
+    "ciJobResults 依次为作业号、名称、结果、失败步骤。ciPlayerSamples 依次为作业号、运行组数、通过组数、完整通过的文件组合数、基准点数、长句数、成功定位最长毫秒数。"
+  ],
+  "modes": [
+    "tune",
+    "sonnet",
+    "tempera",
+    "lumiere",
+    "hanabi",
+    "machi",
+    "nebbia",
+    "metaphor",
+    "classic",
+    "cadenza",
+    "partita",
+    "fume",
+    "tilt",
+    "claddagh",
+    "monet",
+    "pendolo",
+    "cappella",
+    "diorama",
+    "mod:visualizer52hz:rings",
+    "mod:iron-time:iron-time",
+    "mod:lizi-001-particles:stage",
+    "mod:lizi-002-starfield:stage",
+    "mod:lizi-010-embers:stage",
+    "mod:lizi-031-cube:stage",
+    "mod:lizi-067-etch:stage",
+    "mod:lizi-083-frost:stage",
+    "mod:lizi-099-bioluma:stage",
+    "mod:lizi-510-blockwall:stage",
+    "mod:lizi-542-thunderhead:stage",
+    "mod:lizi-552-rainpavilion:stage",
+    "mod:lizi-559-highway:stage",
+    "mod:lizi-561-popart:stage",
+    "mod:lizi-563-arcade:stage",
+    "mod:lizi-582-tunnel:stage",
+    "mod:lizi-604-noir:stage",
+    "mod:lizi-614-portal:stage",
+    "mod:lizi-617-underwater:stage",
+    "mod:lizi-621-overpass:stage",
+    "mod:lizi-628-paperflash:stage",
+    "mod:lizi-629-motionpath:stage",
+    "mod:lizi-631-startrack:stage",
+    "mod:go-code-lyrics:editor",
+    "mod:miside-drop:miside-drop",
+    "mod:wave-light:wave-light",
+    "mod:zichao:zichao",
+    "mod:cinerama:cinerama-screen",
+    "mod:lizi-imessage-504:delivered",
+    "mod:room:room",
+    "mod:visualizer-prompt:prompt",
+    "mod:visualizer-kinetic:kinetic",
+    "mod:wenflash:wenflash",
+    "mod:stardrift:stardrift",
+    "mod:letterpress:letterpress",
+    "mod:sweet-lyrics:sweet-lyrics",
+    "mod:huajian:stage",
+    "mod:vinyl-disc:disc",
+    "mod:visualizer-jump:jump-course"
+  ],
+  "files": [
+    "alignedWords",
+    "ASS",
+    "FIA",
+    "WebVTT",
+    "ElevenLabs",
+    "forced",
+    "aeneas",
+    "SVL-point",
+    "SVL-text",
+    "SVL-region",
+    "SXF",
+    "ColorLyrics",
+    "AMLL",
+    "TTML-nested",
+    "LRC-kana",
+    "SSA",
+    "TTML-group",
+    "YAML",
+    "ALRC",
+    "LAB",
+    "LDDC",
+    "LRC-punctuation",
+    "LDDC-ASS",
+    "LRC-overlap",
+    "ColorLyrics-UTF16",
+    "ColorLyrics-invalid",
+    "FIA-alternates",
+    "TTML-complete"
+  ],
+  "originalWebGL2Set": [
+    "tune",
+    "lumiere",
+    "hanabi",
+    "machi",
+    "metaphor",
+    "diorama",
+    "mod:visualizer52hz:rings",
+    "mod:lizi-552-rainpavilion:stage",
+    "mod:lizi-559-highway:stage",
+    "mod:lizi-561-popart:stage",
+    "mod:lizi-563-arcade:stage",
+    "mod:lizi-582-tunnel:stage",
+    "mod:lizi-604-noir:stage",
+    "mod:lizi-614-portal:stage",
+    "mod:lizi-617-underwater:stage",
+    "mod:lizi-621-overpass:stage",
+    "mod:zichao:zichao"
+  ],
+  "environments": {
+    "windows": {
+      "backend": {
+        "desktop": "win32",
+        "ozone": "",
+        "display": false,
+        "wayland": false,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "10.0.26300",
+        "gl": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Laptop GPU (0x00002C19) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.2147)",
+        "webgl": "enabled",
+        "compositing": "enabled",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Laptop GPU (0x00002C19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "pixels": true,
+        "hardware": true,
+        "viewport": [
+          1191,
+          772,
+          1.25
+        ],
+        "softwareBudget": false,
+        "cores": 24
+      },
+      "playerAndDesktopLyrics": true,
+      "originalModesPassed": 57,
+      "originalWebGL2Draws": 17,
+      "filePairsPassed": 1596,
+      "standardSamples": 399,
+      "longLines": 57,
+      "modeResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57
+      ],
+      "missingWebGL2Draws": [],
+      "unconfirmedModes": [],
+      "maxFileProbeMs": 296,
+      "maxPausedDriftMs": 0,
+      "maxResumeOffsetMs": 34,
+      "hanabiRequestMs": 831,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 141,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 91,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 896,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 827,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 819,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": []
+    },
+    "swift": {
+      "backend": {
+        "desktop": "win32",
+        "ozone": "",
+        "display": false,
+        "wayland": false,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "10.0.26300",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "webgl": "enabled",
+        "compositing": "enabled",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "pixels": true,
+        "hardware": false,
+        "viewport": [
+          1191,
+          772,
+          1.25
+        ],
+        "softwareBudget": true,
+        "cores": 24
+      },
+      "playerAndDesktopLyrics": true,
+      "originalModesPassed": 57,
+      "originalWebGL2Draws": 17,
+      "filePairsPassed": 1596,
+      "standardSamples": 399,
+      "longLines": 57,
+      "modeResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57
+      ],
+      "missingWebGL2Draws": [],
+      "unconfirmedModes": [],
+      "maxFileProbeMs": 694,
+      "maxPausedDriftMs": 0,
+      "maxResumeOffsetMs": 21,
+      "hanabiRequestMs": 872,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 286,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 2851,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 5802,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 2693,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 524,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": []
+    },
+    "mac": {
+      "jobs": [
+        164521842444
+      ],
+      "backend": {
+        "desktop": "mac",
+        "ozone": "",
+        "display": false,
+        "wayland": false,
+        "arch": "arm64",
+        "electron": "45.7.0",
+        "os": "26.7.3",
+        "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 26.7.3 (Build 25G342))",
+        "webgl": "enabled",
+        "compositing": "enabled",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+        "pixels": true,
+        "hardware": true,
+        "viewport": [
+          1000,
+          650,
+          1
+        ],
+        "translated": false,
+        "virtual": true,
+        "model": "unknown",
+        "softwareBudget": false,
+        "cores": 3
+      },
+      "playerAndDesktopLyrics": true,
+      "actions": [
+        "success"
+      ],
+      "originalModesPassed": 57,
+      "originalWebGL2Draws": 17,
+      "filePairsPassed": 1596,
+      "standardSamples": 399,
+      "longLines": 57,
+      "modeResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57
+      ],
+      "missingWebGL2Draws": [],
+      "unconfirmedModes": [],
+      "maxFileProbeMs": 450,
+      "hanabiRequestMs": 1376,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 264,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 5970,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 1847,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 1336,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 583,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": []
+    },
+    "x11": {
+      "jobs": [
+        164521842407
+      ],
+      "backend": {
+        "desktop": "x11",
+        "ozone": "x11",
+        "display": true,
+        "wayland": false,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "6.8.0-1077-azure",
+        "webgl": "enabled",
+        "compositing": "enabled",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "pixels": true,
+        "hardware": false,
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "softwareBudget": true,
+        "cores": 4
+      },
+      "playerAndDesktopLyrics": true,
+      "actions": [
+        "success"
+      ],
+      "originalModesPassed": 57,
+      "originalWebGL2Draws": 17,
+      "filePairsPassed": 1596,
+      "standardSamples": 399,
+      "longLines": 57,
+      "modeResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57
+      ],
+      "missingWebGL2Draws": [],
+      "unconfirmedModes": [],
+      "maxFileProbeMs": 960,
+      "hanabiRequestMs": 1333,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 312,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 1871,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 6883,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 3343,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 554,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": []
+    },
+    "wayland": {
+      "jobs": [
+        164521842413
+      ],
+      "backend": {
+        "desktop": "wayland",
+        "ozone": "wayland",
+        "display": false,
+        "wayland": true,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "6.8.0-1077-azure",
+        "webgl": "enabled",
+        "compositing": "enabled",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "pixels": true,
+        "hardware": false,
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "softwareBudget": true,
+        "cores": 4
+      },
+      "playerAndDesktopLyrics": true,
+      "actions": [
+        "success"
+      ],
+      "originalModesPassed": 57,
+      "originalWebGL2Draws": 17,
+      "filePairsPassed": 1596,
+      "standardSamples": 399,
+      "longLines": 57,
+      "modeResults": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57,
+        57
+      ],
+      "missingWebGL2Draws": [],
+      "unconfirmedModes": [],
+      "maxFileProbeMs": 854,
+      "hanabiRequestMs": 1333,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 328,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 3344,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 7892,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 2852,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 1488,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": []
+    },
+    "intel15": {
+      "jobs": [
+        164521842305,
+        164521842461,
+        164521842519,
+        164521842107
+      ],
+      "backend": {
+        "desktop": "mac-intel",
+        "ozone": "",
+        "display": false,
+        "wayland": false,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "15.8.3",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "webgl": "unavailable_software",
+        "compositing": "disabled_software",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "pixels": true,
+        "hardware": false,
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "translated": false,
+        "virtual": true,
+        "model": "Macmini6,2",
+        "softwareBudget": true,
+        "cores": 4
+      },
+      "playerAndDesktopLyrics": true,
+      "actions": [
+        "failure",
+        "failure",
+        "failure",
+        "success"
+      ],
+      "originalModesPassed": 53,
+      "originalWebGL2Draws": 16,
+      "filePairsPassed": 1537,
+      "standardSamples": 390,
+      "longLines": 55,
+      "modeResults": "PPPPPFFPPPPPPPPPPFPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        54,
+        54,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        55,
+        54,
+        55,
+        55,
+        55
+      ],
+      "missingWebGL2Draws": [
+        "mod:lizi-559-highway:stage"
+      ],
+      "unconfirmedModes": [
+        [
+          "mod:lizi-559-highway:stage",
+          ""
+        ]
+      ],
+      "maxFileProbeMs": 1787,
+      "hanabiRequestMs": 1891,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 948,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 5890,
+          "standardSamples": 7,
+          "filePositions": 55,
+          "failedFiles": [
+            "ColorLyrics-UTF16"
+          ],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "requestToReadyMs": 12920,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "standardSamples": 0,
+          "filePositions": 0,
+          "failedFiles": []
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 4199,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": [
+        [
+          "machi",
+          "文件切换 ColorLyrics-UTF16 超过副轨采样时限（检查副轨第2次，单读1375毫秒，内容已匹配，2277 毫秒）"
+        ],
+        [
+          "nebbia",
+          "恢复播放 超过副轨采样时限（检查副轨第1次，单读774毫秒，内容已匹配，2371 毫秒）"
+        ],
+        [
+          "diorama",
+          "文件切换 SVL-region 超过副轨采样时限（检查副轨第1次，单读2052毫秒，内容已匹配，2060 毫秒） / SXF 超过副轨采样时限（检查副轨第2次，单读85毫秒，内容已匹配，2018 毫秒）"
+        ],
+        [
+          "mod:lizi-559-highway:stage",
+          "载入 子帧 [] locator.elementHandle: Timeout 16500ms exceeded."
+        ]
+      ]
+    },
+    "intel26": {
+      "jobs": [
+        164521842420,
+        164521842474,
+        164521842502,
+        164521842340
+      ],
+      "backend": {
+        "desktop": "mac-intel",
+        "ozone": "",
+        "display": false,
+        "wayland": false,
+        "arch": "x64",
+        "electron": "45.7.0",
+        "os": "26.7.3",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+        "webgl": "unavailable_software",
+        "compositing": "disabled_software",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "pixels": true,
+        "hardware": false,
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "translated": false,
+        "virtual": true,
+        "model": "Macmini6,2",
+        "softwareBudget": true,
+        "cores": 4
+      },
+      "playerAndDesktopLyrics": true,
+      "actions": [
+        "failure",
+        "success",
+        "failure",
+        "success"
+      ],
+      "originalModesPassed": 55,
+      "originalWebGL2Draws": 16,
+      "filePairsPassed": 1567,
+      "standardSamples": 392,
+      "longLines": 56,
+      "modeResults": "PPPPPFPPPPPPPPPPPPPPPPPPPPPPPFPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+      "filePassCounts": [
+        56,
+        56,
+        56,
+        56,
+        55,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56,
+        56
+      ],
+      "missingWebGL2Draws": [
+        "mod:lizi-552-rainpavilion:stage"
+      ],
+      "unconfirmedModes": [
+        [
+          "mod:lizi-552-rainpavilion:stage",
+          null
+        ]
+      ],
+      "maxFileProbeMs": 1949,
+      "hanabiRequestMs": 1010,
+      "transientGaps": [],
+      "focus": [
+        {
+          "id": "lumiere",
+          "requestToReadyMs": 80,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "machi",
+          "requestToReadyMs": 4871,
+          "standardSamples": 7,
+          "filePositions": 55,
+          "failedFiles": [
+            "ElevenLabs"
+          ],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:lizi-552-rainpavilion:stage",
+          "standardSamples": 0,
+          "filePositions": 0,
+          "failedFiles": []
+        },
+        {
+          "id": "mod:lizi-559-highway:stage",
+          "requestToReadyMs": 1856,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": [],
+          "webGL2Draw": true
+        },
+        {
+          "id": "mod:wenflash:wenflash",
+          "requestToReadyMs": 1493,
+          "standardSamples": 7,
+          "filePositions": 56,
+          "failedFiles": []
+        }
+      ],
+      "failures": [
+        [
+          "machi",
+          "文件切换 ElevenLabs 超过副轨采样时限（检查副轨第1次，单读6847毫秒，内容已匹配，6854 毫秒）"
+        ],
+        [
+          "mod:lizi-552-rainpavilion:stage",
+          "载入 子帧 [] locator.elementHandle: Timeout 16500ms exceeded."
+        ]
+      ]
+    }
+  },
+  "intelProbes": {
+    "jobToProbe": {
+      "164521842305": 0,
+      "164521842461": 0,
+      "164521842519": 0,
+      "164521842107": 0,
+      "164521842420": 0,
+      "164521842474": 0,
+      "164521842502": 0,
+      "164521842340": 0
+    },
+    "probeSets": [
+      {
+        "selected": "system",
+        "summary": [
+          {
+            "name": "system",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "systemStrict",
+            "pixels": false,
+            "hardware": false,
+            "status": "disabled_off",
+            "compositing": "disabled_software",
+            "reason": "BindToCurrentSequence failed: ."
+          },
+          {
+            "name": "metalStrict",
+            "pixels": false,
+            "hardware": false,
+            "status": "disabled_off",
+            "compositing": "disabled_software",
+            "reason": "BindToCurrentSequence failed: ."
+          },
+          {
+            "name": "metal",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "gl",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "glOffscreen",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "swift",
+            "pixels": true,
+            "hardware": false,
+            "status": "enabled",
+            "compositing": "enabled",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "webgl",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "swiftOffscreen",
+            "pixels": true,
+            "hardware": false,
+            "status": "enabled_readback",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "swiftOnly",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          },
+          {
+            "name": "webglOffscreen",
+            "pixels": true,
+            "hardware": false,
+            "status": "unavailable_software",
+            "compositing": "disabled_software",
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ],
+        "metal": "mac1=true apple1=false apple4=false mac2=false virtual=true compute=pass"
+      }
+    ]
+  },
+  "history": [
+    {
+      "commit": "18f0da514eebd20b28dadc1b893b9cc2511c9205",
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52995846753",
+      "environments": {
+        "mac": {
+          "incomplete": [
+            [
+              164089605365,
+              "cancelled"
+            ]
+          ]
+        },
+        "x11": {
+          "jobs": [
+            164089605255
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "wayland": {
+          "jobs": [
+            164089605175
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "intel15": {
+          "jobs": [
+            164089604861,
+            164089605393,
+            164089605124,
+            164089605266
+          ],
+          "passed": 51,
+          "files": 1535,
+          "webGL2Draws": 16,
+          "failures": [
+            "machi",
+            "nebbia",
+            "mod:wave-light:wave-light",
+            "mod:zichao:zichao",
+            "mod:wenflash:wenflash",
+            "mod:huajian:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              809,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              6333,
+              1,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              1347,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              5376,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              696,
+              7,
+              53,
+              [
+                "SVL-point",
+                "ColorLyrics-invalid"
+              ]
+            ]
+          }
+        },
+        "intel26": {
+          "jobs": [
+            164089605215,
+            164089605259,
+            164089605187,
+            164089605411
+          ],
+          "passed": 46,
+          "files": 1441,
+          "webGL2Draws": 15,
+          "failures": [
+            "sonnet",
+            "tempera",
+            "lumiere",
+            "machi",
+            "nebbia",
+            "pendolo",
+            "mod:visualizer52hz:rings",
+            "mod:wave-light:wave-light",
+            "mod:visualizer-prompt:prompt",
+            "mod:wenflash:wenflash",
+            "mod:huajian:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              1250,
+              5,
+              0,
+              []
+            ],
+            "machi": [
+              15468,
+              1,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              2413,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              6899,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              486,
+              7,
+              50,
+              [
+                "SVL-point",
+                "LRC-kana",
+                "TTML-group"
+              ]
+            ]
+          }
+        }
+      },
+      "intelMetal": [
+        "mac2=false virtual=true compute=pass"
+      ],
+      "intelProbes": 88,
+      "intelHardware": 0
+    },
+    {
+      "commit": "e2b731aa51544cd152210ab4d67da80bcbe71e1c",
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52998508291",
+      "environments": {
+        "windows": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 36,
+          "failures": []
+        },
+        "swift": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 17,
+          "failures": []
+        },
+        "mac": {
+          "jobs": [
+            164098522181
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "x11": {
+          "jobs": [
+            164098522120
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "wayland": {
+          "jobs": [
+            164098522139
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "intel15": {
+          "jobs": [
+            164098522108,
+            164098522025,
+            164098521655,
+            164098522008
+          ],
+          "passed": 53,
+          "files": 1564,
+          "webGL2Draws": 17,
+          "failures": [
+            "machi",
+            "mod:lizi-631-startrack:stage",
+            "mod:sweet-lyrics:sweet-lyrics",
+            "mod:huajian:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              902,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              4875,
+              7,
+              6,
+              [
+                "alignedWords",
+                "FIA",
+                "WebVTT",
+                "ElevenLabs",
+                "forced",
+                "aeneas",
+                "SVL-point",
+                "SVL-text",
+                "SVL-region",
+                "SXF",
+                "ColorLyrics",
+                "AMLL",
+                "TTML-nested",
+                "LRC-kana",
+                "SSA",
+                "TTML-group",
+                "YAML",
+                "LAB",
+                "LDDC",
+                "LRC-punctuation",
+                "LDDC-ASS",
+                "LRC-overlap",
+                "ColorLyrics-UTF16",
+                "ColorLyrics-invalid",
+                "FIA-alternates",
+                "TTML-complete"
+              ]
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              2841,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              2850,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              5940,
+              7,
+              56,
+              []
+            ]
+          }
+        },
+        "intel26": {
+          "jobs": [
+            164098522047,
+            164098522100,
+            164098522155,
+            164098522165
+          ],
+          "passed": 53,
+          "files": 1552,
+          "webGL2Draws": 16,
+          "failures": [
+            "machi",
+            "mod:visualizer52hz:rings",
+            "mod:lizi-563-arcade:stage",
+            "mod:huajian:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              817,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              2945,
+              7,
+              41,
+              [
+                "alignedWords",
+                "FIA",
+                "forced",
+                "SVL-point",
+                "SVL-text",
+                "ColorLyrics",
+                "AMLL",
+                "TTML-group",
+                "LDDC",
+                "ColorLyrics-UTF16"
+              ]
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              8394,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              4874,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              708,
+              7,
+              56,
+              []
+            ]
+          }
+        }
+      },
+      "intelMetal": [
+        "mac2=false virtual=true compute=pass"
+      ],
+      "intelProbes": 88,
+      "intelHardware": 0
+    },
+    {
+      "commit": "bd56d23fb7560284ce30efa62cc2f3aa3cd904e6",
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53120685812",
+      "environments": {
+        "windows": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 33,
+          "failures": []
+        },
+        "swift": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 33,
+          "failures": []
+        },
+        "mac": {
+          "jobs": [
+            164495022198
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "x11": {
+          "jobs": [
+            164495022158
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "wayland": {
+          "jobs": [
+            164495022334
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "intel15": {
+          "jobs": [
+            164495022161,
+            164495021925,
+            164495022323,
+            164495022018
+          ],
+          "passed": 49,
+          "files": 1451,
+          "webGL2Draws": 13,
+          "failures": [
+            "machi",
+            "mod:lizi-559-highway:stage",
+            "mod:lizi-563-arcade:stage",
+            "mod:wave-light:wave-light",
+            "mod:zichao:zichao",
+            "mod:wenflash:wenflash",
+            "mod:sweet-lyrics:sweet-lyrics",
+            "mod:huajian:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              1551,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              9780,
+              2,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              4716,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              3180,
+              7,
+              52,
+              [
+                "SVL-point",
+                "SSA",
+                "ColorLyrics-invalid"
+              ]
+            ]
+          }
+        },
+        "intel26": {
+          "jobs": [
+            164495022450,
+            164495022115,
+            164495022156,
+            164495022072
+          ],
+          "passed": 52,
+          "files": 1506,
+          "webGL2Draws": 14,
+          "failures": [
+            "machi",
+            "nebbia",
+            "mod:lizi-552-rainpavilion:stage",
+            "mod:lizi-563-arcade:stage",
+            "mod:wenflash:wenflash"
+          ],
+          "focus": {
+            "lumiere": [
+              2101,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              7512,
+              1,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              10472,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              612,
+              7,
+              51,
+              [
+                "SVL-point",
+                "TTML-group",
+                "LRC-punctuation",
+                "ColorLyrics-invalid"
+              ]
+            ]
+          }
+        }
+      },
+      "intelMetal": [
+        "mac1=true apple4=false mac2=false virtual=true compute=pass"
+      ],
+      "intelProbes": 88,
+      "intelHardware": 0
+    },
+    {
+      "commit": "a44f9f91bc1bf5fec5f79e02083ae710ee6a3aeb",
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53123588442",
+      "environments": {
+        "windows": {
+          "passed": 54,
+          "files": 1554,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 34,
+          "failures": [
+            "monet",
+            "pendolo",
+            "cappella"
+          ]
+        },
+        "mac": {
+          "jobs": [
+            164504145438
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "x11": {
+          "jobs": [
+            164504145589
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "wayland": {
+          "jobs": [
+            164504145469
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "intel15": {
+          "jobs": [
+            164504145456,
+            164504145561,
+            164504145364,
+            164504145491
+          ],
+          "passed": 52,
+          "files": 1507,
+          "webGL2Draws": 15,
+          "failures": [
+            "machi",
+            "nebbia",
+            "mod:lizi-552-rainpavilion:stage",
+            "mod:wave-light:wave-light",
+            "mod:wenflash:wenflash"
+          ],
+          "focus": {
+            "lumiere": [
+              1537,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              9209,
+              2,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              5389,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              2129,
+              7,
+              51,
+              [
+                "alignedWords",
+                "SVL-text",
+                "ColorLyrics-invalid"
+              ]
+            ]
+          }
+        },
+        "intel26": {
+          "jobs": [
+            164504145454,
+            164504145543,
+            164504145378,
+            164504145243
+          ],
+          "passed": 53,
+          "files": 1536,
+          "webGL2Draws": 15,
+          "failures": [
+            "machi",
+            "nebbia",
+            "mod:lizi-552-rainpavilion:stage",
+            "mod:wenflash:wenflash"
+          ],
+          "focus": {
+            "lumiere": [
+              1469,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              7932,
+              4,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              7416,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              2049,
+              7,
+              52,
+              [
+                "SVL-point",
+                "TTML-nested",
+                "ColorLyrics-invalid"
+              ]
+            ]
+          }
+        }
+      },
+      "intelMetal": [
+        "mac1=true apple1=false apple4=false mac2=false virtual=true compute=pass"
+      ],
+      "intelProbes": 88,
+      "intelHardware": 0
+    },
+    {
+      "commit": "54b4f83f3a033889411b4df46b0b0e271b2c4bd8",
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53126653645",
+      "environments": {
+        "windows": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 34,
+          "failures": []
+        },
+        "swift": {
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "maxPausedDriftMs": 0,
+          "maxResumeOffsetMs": 26,
+          "failures": []
+        },
+        "mac": {
+          "jobs": [
+            164513662993
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "x11": {
+          "jobs": [
+            164513663035
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "wayland": {
+          "jobs": [
+            164513663070
+          ],
+          "passed": 57,
+          "files": 1596,
+          "webGL2Draws": 17,
+          "failures": []
+        },
+        "intel15": {
+          "jobs": [
+            164513662969,
+            164513662931,
+            164513662690,
+            164513662928
+          ],
+          "passed": 52,
+          "files": 1482,
+          "webGL2Draws": 15,
+          "failures": [
+            "sonnet",
+            "tempera",
+            "machi",
+            "mod:lizi-552-rainpavilion:stage",
+            "mod:wave-light:wave-light"
+          ],
+          "focus": {
+            "lumiere": [
+              1677,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              8996,
+              4,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              10961,
+              7,
+              56,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              698,
+              7,
+              56,
+              []
+            ]
+          }
+        },
+        "intel26": {
+          "jobs": [
+            164513662994,
+            164513662949,
+            164513663054,
+            164513662979
+          ],
+          "passed": 52,
+          "files": 1480,
+          "webGL2Draws": 14,
+          "failures": [
+            "sonnet",
+            "hanabi",
+            "machi",
+            "nebbia",
+            "mod:lizi-559-highway:stage"
+          ],
+          "focus": {
+            "lumiere": [
+              2764,
+              7,
+              56,
+              []
+            ],
+            "machi": [
+              11451,
+              1,
+              0,
+              []
+            ],
+            "mod:lizi-552-rainpavilion:stage": [
+              9447,
+              7,
+              56,
+              []
+            ],
+            "mod:lizi-559-highway:stage": [
+              null,
+              0,
+              0,
+              []
+            ],
+            "mod:wenflash:wenflash": [
+              420,
+              7,
+              56,
+              []
+            ]
+          }
+        }
+      },
+      "intelMetal": [
+        "mac1=true apple1=false apple4=false mac2=false virtual=true compute=pass"
+      ],
+      "intelProbes": 88,
+      "intelHardware": 0
+    }
+  ],
+  "checks": [
+    "隔离测试分支通过 132 项定向回归、动效构建、架构和注释检查以及相关文件 ESLint。",
+    "工作区通过 503 项相关回归、28 项集成检查、TypeScript 和相关文件 ESLint。",
+    "合并播放器的 Windows 软件路径另测 12 组，普通播放页和桌面歌词通过。"
+  ],
+  "comparison": {
+    "files": [
+      "src/renderer/src/features/lyrics/Folia.tsx",
+      "tests/helpers/folia-gpu.mjs",
+      "tests/helpers/folia-machine.mjs",
+      "src/folia/songHandover.mjs",
+      "src/folia/visualizerStartup.mjs",
+      "src/folia/stage.jsx",
+      "src/folia/liziSession.ts",
+      "tests/unit/folia-software-playback.test.ts",
+      "tests/unit/folia-lizi-paused.test.ts",
+      "src/folia/foliumLyrics.ts",
+      "tests/unit/folia-wenflash-sync.test.ts",
+      "src/folia/pixiStartup.mjs",
+      "tests/unit/folia-song-handover.test.ts",
+      "src/folia/retireContext.ts",
+      "src/folia/pixiPausedFrames.ts",
+      "src/folia/foliumPacing.ts",
+      "src/folia/stageStatus.jsx",
+      "src/folia/embeddedFrames.js",
+      "tests/helpers/folia-companion-sample.mjs",
+      "tests/helpers/folia-webgl-probe.mjs",
+      "tests/e2e/folia-companions.mjs",
+      "tests/unit/folia-companion-sample.test.ts",
+      "tests/unit/folia-transition.test.ts",
+      "tests/unit/folia-endurance.test.ts",
+      "third-party/folia/build-renderer.mjs",
+      "third-party/folia/lizi-adapter.mjs",
+      "tests/helpers/folia-intel-metal.swift",
+      "src/folia/foliumHost.ts",
+      "scripts/folia.mjs",
+      "tests/helpers/folia-companion-desktop.sh",
+      "tests/e2e/lyric-companions.mjs"
+    ],
+    "snapshot": "93073cb1e5de1a03046cb26fa1bca2efb8d44ee9671239fa967532f7ba14749a",
+    "workspace": "b658df58aeb47a1fd27a71156b3bf0b01eb1ce53a4e79a6d5cc5dd953952f7a2",
+    "differs": [
+      "src/renderer/src/features/lyrics/Folia.tsx",
+      "src/folia/visualizerStartup.mjs",
+      "src/folia/stage.jsx",
+      "tests/helpers/folia-webgl-probe.mjs",
+      "third-party/folia/lizi-adapter.mjs",
+      "src/folia/foliumHost.ts",
+      "scripts/folia.mjs"
+    ]
+  },
+  "mergedPlayer": {
+    "meta": {
+      "before": "a46e4ff29ba34ca6b4ff0eb56622a36eee615e76",
+      "after": "a46e4ff29ba34ca6b4ff0eb56622a36eee615e76",
+      "count": 3759,
+      "bytes": 221492061,
+      "hash": "031e5f59735467908e7aaa0363fac8433c661dc8432b1e3d6f9399a00ca60417"
+    },
+    "extra": {
+      "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "tests/fixtures/folia-57.json": "a9afbdfae86272a32cf8587cb3da5922179ed7560c76a41cea7fcd1d26107fd1"
+    },
+    "counts": {
+      "normal": true,
+      "modes": 12,
+      "files": 336,
+      "positions": 672,
+      "base": 84,
+      "wrapped": 12
+    },
+    "ids": [
+      "lumiere",
+      "hanabi",
+      "machi",
+      "nebbia",
+      "mod:lizi-542-thunderhead:stage",
+      "mod:lizi-552-rainpavilion:stage",
+      "mod:lizi-559-highway:stage",
+      "mod:wave-light:wave-light",
+      "mod:wenflash:wenflash",
+      "mod:lizi-563-arcade:stage",
+      "mod:zichao:zichao",
+      "mod:huajian:stage"
+    ],
+    "errors": []
+  },
+  "ciJobResults": [
+    [
+      164521842305,
+      "macos-15-intel mac-intel 1",
+      "failure",
+      "Verify synchronized lyrics in the player"
+    ],
+    [
+      164521842461,
+      "macos-15-intel mac-intel 2",
+      "failure",
+      "Verify synchronized lyrics in the player"
+    ],
+    [
+      164521842519,
+      "macos-15-intel mac-intel 3",
+      "failure",
+      "Verify synchronized lyrics in the player"
+    ],
+    [
+      164521842107,
+      "macos-15-intel mac-intel 4",
+      "success",
+      null
+    ],
+    [
+      164521842444,
+      "macos-26 mac",
+      "success",
+      null
+    ],
+    [
+      164521842420,
+      "macos-26-intel mac-intel 1",
+      "failure",
+      "Verify synchronized lyrics in the player"
+    ],
+    [
+      164521842474,
+      "macos-26-intel mac-intel 2",
+      "success",
+      null
+    ],
+    [
+      164521842502,
+      "macos-26-intel mac-intel 3",
+      "failure",
+      "Verify synchronized lyrics in the player"
+    ],
+    [
+      164521842340,
+      "macos-26-intel mac-intel 4",
+      "success",
+      null
+    ],
+    [
+      164521842413,
+      "ubuntu-22.04 wayland",
+      "success",
+      null
+    ],
+    [
+      164521842407,
+      "ubuntu-22.04 x11",
+      "success",
+      null
+    ]
+  ],
+  "ciPlayerSamples": [
+    [
+      164521842305,
+      14,
+      12,
+      363,
+      96,
+      13,
+      1787
+    ],
+    [
+      164521842461,
+      14,
+      13,
+      390,
+      98,
+      14,
+      904
+    ],
+    [
+      164521842519,
+      14,
+      13,
+      364,
+      91,
+      13,
+      646
+    ],
+    [
+      164521842107,
+      15,
+      15,
+      420,
+      105,
+      15,
+      1318
+    ],
+    [
+      164521842444,
+      57,
+      57,
+      1596,
+      399,
+      57,
+      450
+    ],
+    [
+      164521842420,
+      14,
+      13,
+      391,
+      98,
+      14,
+      1949
+    ],
+    [
+      164521842474,
+      14,
+      14,
+      392,
+      98,
+      14,
+      845
+    ],
+    [
+      164521842502,
+      14,
+      13,
+      364,
+      91,
+      13,
+      481
+    ],
+    [
+      164521842340,
+      15,
+      15,
+      420,
+      105,
+      15,
+      974
+    ],
+    [
+      164521842413,
+      57,
+      57,
+      1596,
+      399,
+      57,
+      854
+    ],
+    [
+      164521842407,
+      57,
+      57,
+      1596,
+      399,
+      57,
+      960
+    ]
+  ]
+}
