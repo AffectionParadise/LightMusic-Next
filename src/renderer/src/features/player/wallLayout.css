@@ -18,6 +18,7 @@
   height: var(--tool-height);
   border: 1px solid transparent;
 }
+.wall-fold > svg { display: none; }
 .wall-tools .wall-index-toggle {
   background: var(--field-bed);
   border-color: var(--control-edge);
@@ -48,7 +49,10 @@
   .wall-scope .wall-collection { max-width: 34vw; padding-inline: 6px; }
 }
 @media (max-width: 520px) {
-  .wall-tools .wall-collection > svg:first-child { display: none; }
+  .wall-scope .wall-collection { max-width: 30vw; }
+  .wall-tools .wall-collection > svg:first-child, .wall-fold > span { display: none; }
+  .wall-tools .wall-fold { inline-size: var(--tool-height); padding-inline: 0; }
+  .wall-fold > svg { display: block; }
   .wall-tools .wall-choice button { padding-inline: 8px; }
 }
 .wall-body {

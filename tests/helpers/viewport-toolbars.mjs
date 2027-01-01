@@ -153,6 +153,30 @@ export async function checkToolbars({ app, w, nav, frame, label }) {
     await wall.waitFor()
     await w.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f')
     await checkInput(wall.locator('.wall-search input:focus'))
+    const search = wall.locator('.wall-search input')
+    // 密度、折叠和清空共用第二行。收起文字后仍须能点击，且搜索框不能被挤出视口。
+    const count = wall.locator('.wall-collection small')
+    const total = await count.textContent()
+    await search.fill('Light')
+    await wall.locator('.wall-search .field-clear').click()
+    assert.equal(await search.inputValue(), '')
+    await checkInput(search)
+    assert.equal(await count.textContent(), total, label)
+    await fits(wall.locator('.wall-scope'))
+    const density = wall.locator('.wall-density select')
+    assert.ok(await density.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const box = el.parentElement.getBoundingClientRect()
+      return r.left >= box.left - 1 && r.right <= box.right + 1 &&
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el
+    }), label + ' density')
+    const fold = wall.locator('.wall-fold')
+    for (const state of ['1', '2', '0']) {
+      assert.ok(await fold.getAttribute('aria-label'), label)
+      await fold.click()
+      await frame()
+      assert.equal(await wall.getAttribute('data-fold'), state, label)
+    }
     await header.locator('.collapse').click()
     await nav.first().waitFor()
   } finally {

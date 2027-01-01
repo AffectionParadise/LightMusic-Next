@@ -11,7 +11,7 @@ import { recall, remember as record } from '../../ui/browseMemory'
 import { wallKey, forgetWallPositions, rememberQuery } from './wallMemory'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
 import { currentLine } from '../../../../core/lyrics'
-import { ListMusic, ChevronDown, Search, Scaling } from 'lucide-react'
+import { ListMusic, ChevronDown, Search, Scaling, PanelTopClose, ChevronsUp, PanelTopOpen } from 'lucide-react'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
 import { imageAction } from '../../ui/ResourceTools'
@@ -240,6 +240,9 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   const indexLabel = en ? 'Index' : '索引'
   const cardLabel = en ? 'Show title cards' : '显示歌名卡片'
   const upcomingLabel = en ? 'Hide upcoming tracks' : '隐藏待播曲目'
+  const foldText = (en ? ['Collapse', 'Fold', 'Reopen'] : ['收为书脊', '折到边缘', '展开信息'])[folded]
+  const foldLabel = folded === 2 ? (en ? 'Reopen information' : '重新展开信息') : foldText
+  const FoldIcon = [PanelTopClose, ChevronsUp, PanelTopOpen][folded]
   const densityLabel = en ? 'Cover density' : '封面密度'
   const densities = {
     compact: en ? 'Compact' : '紧凑',
@@ -329,9 +332,10 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
             </select>
           </label>
           <Reveal mode="inline">{p.wallSuite === 'bravais' &&
-            <button className="btn" aria-expanded={!folded} onClick={() => setFold((fold+1)%3)}
-              aria-label={folded === 2 ? (en ? 'Reopen information' : '重新展开信息') : undefined}>
-              {(en ? ['Collapse','Fold','Reopen'] : ['收为书脊','折到边缘','展开信息'])[folded]}
+            <button type="button" className="btn wall-fold" aria-expanded={!folded}
+              onClick={() => setFold((fold + 1) % 3)} aria-label={foldLabel} data-tip={foldLabel}>
+              <FoldIcon size={17} aria-hidden />
+              <span>{foldText}</span>
             </button>}</Reveal>
           <Reveal mode="inline">{p.wallSuite === 'grid' &&
             <button className="btn wall-captions" aria-label={cardLabel} aria-pressed={p.wallCard}

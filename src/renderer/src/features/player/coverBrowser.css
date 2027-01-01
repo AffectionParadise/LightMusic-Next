@@ -123,8 +123,8 @@
   flex: none;
   opacity: 0.7;
 }
-/* 输入框为空时仍保留清除按钮的点击区域。 */
-@media (max-width: 390px) {
+/* 窄窗先收起放大镜，为搜索文字和清除按钮同时留出空间。 */
+@media (max-width: 520px) {
   .wall-tools .wall-search {
     padding-inline: 6px;
     gap: 4px;
@@ -198,6 +198,8 @@
   background: var(--field-hot);
 }
 :is(.wall-collection, .wall-density) select {
+  /* 透明选择器复用外层的箭头，原生文字留白不能侵占相邻按钮的命中区。 */
+  padding: 0;
   position: absolute;
   inset: 0;
   opacity: 0;
