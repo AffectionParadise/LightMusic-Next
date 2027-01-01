@@ -17,6 +17,25 @@ export function minifiedPrecision(code) {
 }
 
 export function embeddedPrecision(code) {
+  // 文闪的独立 Pixi 时钟已停用。换词时调校、歌曲元数据、场景和时钟更新
+  // 原本各画一次。软件后端只允许最新交接完成后按当前时钟提交完整画面。
+  const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+  code = 'import { isSoftwarePlayback } from ' + helper + ';\n' + code.replaceAll('\r\n', '\n')
+  code = once(code, '  renderOnce() {\n    this.destroyed || !this.app.canvas.isConnected',
+    '  renderOnce() {\n    if (this.lmPendingSong != null) return;\n    this.destroyed || !this.app.canvas.isConnected')
+  code = once(code, `    c.setTuning(A()), c.setSongMetadata(z());
+    const Y = C, ie = yn() ? performance.now() : 0;
+    if (await c.swapSong(G, l.signal), ie &&`, `    const Y = C, ie = yn() ? performance.now() : 0;
+    const target = c, defer = isSoftwarePlayback() && target.options.paused;
+    if (defer) target.lmPendingSong = Y;
+    try {
+      target.setTuning(A());
+      target.setSongMetadata(z());
+      await target.swapSong(G, l.signal);
+    } finally {
+      if (defer && target.lmPendingSong === Y) target.lmPendingSong = null;
+    }
+    if (ie &&`)
   const check = 't && t.getShaderPrecisionFormat && (oc = t.getShaderPrecisionFormat(t.FRAGMENT_SHADER, t.HIGH_FLOAT).precision ? "highp" : "mediump");'
   return once(code, check, `try {
         if (t?.getShaderPrecisionFormat?.(t.FRAGMENT_SHADER, t.HIGH_FLOAT)?.precision) oc = "highp";

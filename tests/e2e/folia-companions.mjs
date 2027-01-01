@@ -64,7 +64,7 @@ const ttml =
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
-function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
+function inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked }) {
   const stage = document.querySelector('#stage')
   const rendered = stage?.dataset.mode ?? ''
   const cap = document.querySelector('.lm-captions')
@@ -80,6 +80,28 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
         }
       : null
   })
+  // 暂停定位时音频与字幕由不同文档接收。旧行尚在时，就地等待一次变更，
+  // 避免两次跨进程往返把原有 65 毫秒复读间隔拖成数秒。外层截止时间仍包含这段等待。
+  function stale(error) {
+    if (moving || rechecked || !cap?.parentElement) return fail(error)
+    return new Promise((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        clearTimeout(timer)
+        observer.disconnect()
+        try {
+          resolve(inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked: true }))
+        } catch (cause) { reject(cause) }
+      })
+      const timer = setTimeout(() => {
+        observer.disconnect()
+        resolve(fail(error))
+      }, 65)
+      observer.observe(cap.parentElement, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['data-line', 'data-progress', 'data-original']
+      })
+    })
+  }
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
@@ -123,7 +145,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
     cap.dataset.line !== (second ? '1' : '0') ||
     cap.dataset.original !== original
   )
-    return fail(
+    return stale(
       '主词未同步 ' + JSON.stringify(cap && [cap.dataset.mode, cap.dataset.line, cap.dataset.original])
     )
   const clock = Number.parseFloat(cap.dataset.progress)
@@ -143,7 +165,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
     (!moving &&
       (Math.abs(clock - ratio(from, to)) > 1.2 || (second && Math.abs(shownTime - time) > 0.036)))
   )
-    return fail('主词进度 ' + clock + ' / ' + ratio(from, to))
+    return stale('主词进度 ' + clock + ' / ' + ratio(from, to))
   const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
     : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })

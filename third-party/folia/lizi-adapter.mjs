@@ -368,6 +368,26 @@ window.addEventListener("pagehide", function(event){
     if (rain) {
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
         change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
+        // 先建船边和前方街道，首帧后每帧补一段远景。各段使用独立随机种子。
+        // 即使暂停也要补绘，滚动期间补入的街道沿用当前位移，不能留出空隙。
+        change('for (var i = 0; i < NCHUNK; i++) buildChunk(i);', `var count = lmPausedDraw ? 2 : NCHUNK;
+  for (var i = 0; i < count; i++) buildChunk(i);
+}
+function lmExtendChunk(){
+  if (!lmPausedDraw || !renderer || renderer.getContext().isContextLost() || chunks.length >= NCHUNK) return;
+  var index = chunks.length;
+  buildChunk(index);
+  var z = chunks[0].parent.position.z - index * CHUNK;
+  var edge = CAM_Z + CHUNK / 2 + 0.6;
+  if (z <= edge - PERIOD) z += PERIOD;
+  chunks[index].parent.position.z = z;
+  lmPausedDraw(S, false);
+  if (chunks.length < NCHUNK) requestAnimationFrame(lmExtendChunk);`);
+        const painted = "parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');";
+        change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendChunk);');
+        // 不让毛坯画布与真实首句竞争同一条软件绘制队列。
+        change('try { initWorld(); }', 'try { sendReady(); initWorld(); }');
+        change('renderer.render(scene, camera);', 'if (!lmPausedDraw || lmReceived) renderer.render(scene, camera);');
         // 暂停时环境时钟速度只有正常的三分之一。直接补全淡入，恢复播放时不重新变暗。
         const fade = 'var fade = clamp((AT - lyricMeta.born) / 0.45, 0, 1);';
         change(fade, `if (lmPausedDraw && !S.playing) lyricMeta.born = AT - 1;

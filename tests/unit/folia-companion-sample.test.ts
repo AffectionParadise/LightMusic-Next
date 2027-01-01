@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
 const path = '../helpers/folia-companion-sample.mjs'
@@ -15,6 +17,43 @@ function fixture() {
   }
   return { host, handle, options, run: () => sampleCompanion(options) }
 }
+
+it('暂停时在原窗口监听一次变更，重新读完整画面，未更新和播放中仍直接报错', async () => {
+  const source = readFileSync('tests/e2e/folia-companions.mjs', 'utf8')
+  const code = source.slice(source.indexOf('function inspectStage('), source.indexOf('function inspectLong('))
+  const visible = () => true
+  const image = {
+    matches: () => false, closest: () => null, checkVisibility: visible,
+    getBoundingClientRect: () => ({ width: 15, height: 15, left: 0, top: 0, right: 15, bottom: 15 })
+  }
+  const stage = { dataset: { mode: 'tune' }, checkVisibility: visible, querySelector: () => null, querySelectorAll: () => [image] }
+  const cap = {
+    dataset: { mode: 'tune', requested: 'tune', line: '0', original: '旧', progress: '87.5' },
+    parentElement: {}, checkVisibility: visible
+  }
+  const disconnect = vi.fn()
+  let changed!: () => void, expired!: () => void
+  const inspect = runInNewContext(code + '\ninspectStage', {
+    innerWidth: 500, innerHeight: 400,
+    document: { querySelector: (key: string) => key === '#stage' ? stage : cap },
+    MutationObserver: class {
+      constructor(handler: () => void) { changed = handler }
+      observe() {}
+      disconnect = disconnect
+    },
+    clearTimeout: vi.fn(), setTimeout: (callback: () => void) => { expired = callback }
+  })
+  const args = { id: 'tune', requested: 'tune', time: 2.5 }
+  expect(inspect({ ...args, moving: true }).error).toContain('主词未同步')
+  const first = inspect(args)
+  cap.dataset.original = '空'
+  changed()
+  expect((await first).error).toContain('主词进度')
+  const second = inspect(args)
+  expired()
+  expect((await second).error).toContain('主词进度')
+  expect(disconnect).toHaveBeenCalledTimes(2)
+})
 
 it('暂停时只复读同一副轨，播放时每帧重新配对音频', async () => {
   const { options, handle, run } = fixture()

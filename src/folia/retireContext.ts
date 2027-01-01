@@ -170,7 +170,12 @@ export class ScenePacer {
     const status = gl.clientWaitSync(this.pending, 0, 0)
     // 软件首帧可能仍在编译着色器。由舞台原有的加载时限兜底，不能在 500 毫秒后
     // 把尚未完成的首帧当成已绘制，并在同一队列继续堆积定位请求。
-    if (status === gl.TIMEOUT_EXPIRED && (this.firstCanvas || now - this.submittedAt < 500)) return false
+    if (status === gl.TIMEOUT_EXPIRED) {
+      if (this.firstCanvas || now - this.submittedAt < 500) return false
+      // 仍有效但排队中的软件绘制可能跨过多次定位。超时只表示尚未完成，
+      // 不能在上一帧后面继续排入已过时的场景。失效栅栏和驱动错误仍正常回收。
+      if (isSoftwarePlayback() && gl.isSync(this.pending)) return false
+    }
     this.clear(gl)
     return true
   }

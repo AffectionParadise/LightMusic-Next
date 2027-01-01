@@ -21,6 +21,7 @@ function graphics() {
     isContextLost: vi.fn(() => false),
     fenceSync: vi.fn((): WebGLSync | null => ({} as WebGLSync)),
     flush: vi.fn(),
+    isSync: vi.fn(() => false),
     deleteSync: vi.fn(),
     clientWaitSync: vi.fn(() => 1),
     TIMEOUT_EXPIRED: 0,
@@ -427,6 +428,23 @@ it('町景软件首帧不在普通栅栏时限内提前就绪，切换、丢失�
   expect(pacer.ready(context, 2550)).toBe(false)
   expect(canvas.dataset.lmPending).toBeUndefined()
   expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+})
+
+it('町景软件栅栏超过半秒仍有效时合并连续定位，驱动异常后恢复', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  setSoftwarePlayback(true)
+  gl.isSync.mockReturnValue(true)
+  gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
+  pacer.submitted(context, 0)
+  for (const time of [501, 1160, 2010]) {
+    pacer.refresh(context)
+    expect(pacer.ready(context, time)).toBe(false)
+  }
+  expect(gl.deleteSync).not.toHaveBeenCalled()
+  gl.clientWaitSync.mockReturnValueOnce(gl.WAIT_FAILED)
+  expect(pacer.ready(context, 2011)).toBe(true)
+  expect(gl.deleteSync).toHaveBeenCalledOnce()
 })
 
 it('町景软件后端可从失效的栅栏恢复，切回硬件后立即刷新', () => {

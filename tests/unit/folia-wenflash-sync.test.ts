@@ -97,3 +97,46 @@ it('文闪上游锚点缺失或重复时中止构建', async () => {
   expect(() => adaptVisualizerStartup(source.replace(key, ''), file)).toThrow()
   expect(() => adaptVisualizerStartup(source + key, file)).toThrow()
 })
+
+it.each([true, false])('文闪软件模式 %s 同曲换词只提交最新一稿，硬件保留原绘制顺序', async software => {
+  const { adaptVisualizerStartup } = await import(startup)
+  const engine = 'third-party/folia/mods/community/wenflash/vendor/wenflash-engine.mjs'
+  const source = readFileSync(engine, 'utf8')
+  const code = adaptVisualizerStartup(source, engine) as string
+  const pending = code.indexOf('if (this.lmPendingSong')
+  const draw = code.slice(code.lastIndexOf('  renderOnce() {', pending), code.indexOf('\n  }', pending) + 4)
+  const swap = code.slice(code.lastIndexOf('  async function J() {', code.indexOf('target.lmPendingSong = Y')), code.indexOf('  function ee()', code.indexOf('target.lmPendingSong = Y')))
+  const submissions: number[] = []
+  const resolvers: Array<() => void> = []
+  const state = {
+    isSoftwarePlayback: () => software, performance, w: false, C: 1, B: 0, E: 0,
+    yn: () => false, l: {}, G: {}, A: () => ({}), z: () => ({}), time: 2.5,
+    record: () => submissions.push(state.time),
+    enqueue: () => new Promise<void>(resolve => resolvers.push(resolve))
+  }
+  const { change, renderer } = runInNewContext(`
+    const c = {
+      options: {paused: true}, app: {canvas:{isConnected:true}, renderer:{render:record}},
+      renderFrame() {}, setTuning(){this.renderOnce()}, setSongMetadata(){this.renderOnce()},
+      swapSong(){this.renderOnce(); return enqueue()},
+      ${draw}
+    }
+    ${swap}
+    ;({change:J, renderer:c})`, state)
+  const earlier = change()
+  state.C++
+  const latest = change()
+  state.time = 4.5
+  renderer.renderOnce()
+  resolvers[0]!()
+  await earlier
+  expect(state.B).toBe(0)
+  if (software) expect(submissions).toEqual([])
+  resolvers[1]!()
+  await latest
+  expect(state.B).toBe(2)
+  expect(submissions).toHaveLength(software ? 1 : 8)
+  expect(submissions.at(-1)).toBe(4.5)
+  renderer.renderOnce()
+  expect(submissions).toHaveLength(software ? 2 : 9)
+})

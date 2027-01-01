@@ -106,6 +106,40 @@ it.each([rain, highway])('%s 暂停定位首帧即完整显示歌词，恢复播
   expect(runInNewContext(code, state)).toBe(1)
 })
 
+it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下文丢失后停止', async () => {
+  const { html } = await stage(rain)
+  const from = html.indexOf('function buildChunks(){')
+  const to = html.indexOf('\n}', html.indexOf('function lmExtendChunk(){', from)) + 2
+  const chunks: Array<{parent: {position: {z: number}}}> = []
+  const queue: Array<() => void> = []
+  let dirty = 0, lost = false
+  const frame = {
+    chunks, CHUNK: 26, PERIOD: 104, CAM_Z: 5, NCHUNK: 4, S: {},
+    renderer: { getContext: () => ({ isContextLost: () => lost }) },
+    requestAnimationFrame: (callback: () => void) => queue.push(callback),
+    lmPausedDraw: () => { dirty++ },
+    buildChunk: (id: number) => chunks.push({ parent: { position: { z: -26 * id } } })
+  }
+  const extend = runInNewContext(html.slice(from, to) + '\nbuildChunks(); lmExtendChunk', frame)
+  expect(chunks).toHaveLength(2)
+  chunks[0]!.parent.position.z = 2
+  extend()
+  expect(chunks[2]!.parent.position.z).toBe(-50)
+  queue.shift()!()
+  expect(chunks[3]!.parent.position.z).toBe(-76)
+  expect(dirty).toBe(2)
+  expect(queue).toHaveLength(0)
+  chunks.pop()
+  lost = true
+  extend()
+  expect(chunks).toHaveLength(3)
+  const hardware: typeof chunks = []
+  runInNewContext(html.slice(from, to) + '\nbuildChunks()', {
+    ...frame, lmPausedDraw: null, buildChunk: () => hardware.push(chunks[0]!)
+  })
+  expect(hardware).toHaveLength(4)
+})
+
 it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公路初次绘制与缩放倍率一致', async software => {
   const window = { __lmSoftwarePlayback: software, devicePixelRatio: 2 }
   const { html } = await stage(rain)
