@@ -456,6 +456,11 @@ try {
     targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
     report.batch = group
   }
+  // 补测与全量结果分开保存。保留町景的前后两个相邻场景和原来的文件交接顺序。
+  if (env.FOLIA_MACHI_TRACE === '1') {
+    report.machiTrace = true
+    targets = ['sonnet', 'hanabi', 'machi', 'nebbia']
+  }
   assert.ok(targets.every(id => ids.includes(id)))
   for (const requested of targets) {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
@@ -499,10 +504,45 @@ try {
       row.readyMs = Date.now() - started
       row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
+      const trace = report.machiTrace && ['sonnet', 'machi'].includes(requested)
+      if (trace) {
+        const element = await frame.elementHandle({ timeout: 4000 })
+        try {
+          const doc = await element.contentFrame()
+          assert.ok(doc)
+          await doc.evaluate(() => {
+            // 只保留长帧的数值。无需读取堆栈、用户文本或本机路径，也不包装实际 WebGL 调用。
+            const rows = []
+            if (!PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) return
+            const append = entries => {
+              for (const entry of entries) {
+                const to = Math.round(performance.timeOrigin + entry.startTime + entry.duration)
+                const cost = entry.scripts.map(s => s.duration)
+                rows.push({
+                  to, frameMs: Math.round(entry.duration), busyMs: Math.round(entry.blockingDuration),
+                  longestScriptMs: Math.round(Math.max(0, ...cost)),
+                  scriptMs: Math.round(cost.reduce((a, b) => a + b, 0)),
+                  layoutMs: Math.round(entry.styleAndLayoutStart > 0 ? entry.startTime + entry.duration - entry.styleAndLayoutStart : 0)
+                })
+                if (rows.length > 32) rows.shift()
+              }
+            }
+            const observer = new PerformanceObserver(list => append(list.getEntries()))
+            observer.observe({ type: 'long-animation-frame' })
+            window.__lmReadFrames = () => {
+              append(observer.takeRecords())
+              observer.disconnect()
+              return rows
+            }
+          })
+        } finally {
+          await element.dispose()
+        }
+      }
       await using binding = companionStage()
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
-        const deadline = began + (row.samples.length ? 2000 : 6500)
+        const deadline = began + (row.samples.length || row.late?.length ? 2000 : 6500)
         const inspect = async host => {
           const sent = Date.now()
           const result = await host.evaluate(inspectStage, {
@@ -520,6 +560,8 @@ try {
           const received = Date.now()
           const { started, ended, ...sample } = result
           // 进程共享系统时钟。保留最慢单读在进入文档前、文档内、返回后三段耗时。
+          if (trace && (!row.slowest || received - sent > row.slowest.total))
+            row.read = { phase, sent, received }
           if (!row.slowest || received - sent > row.slowest.total) row.slowest = {
             total: received - sent, enter: started - sent, inspect: ended - started,
             return: received - ended, matched: !sample.error
@@ -575,6 +617,12 @@ try {
         } while (Date.now() < deadline)
         if (last.step) last.error += '（' + last.step + '，' + (Date.now() - began) + ' 毫秒）'
         row.failure = last
+        // 仅在补测中，迟到但文字匹配的读数也记作失败。若仍能核对下一项，则继续采集文件证据。
+        if (trace && !input && !moving && time !== 7 && last.rendered === requested &&
+          last.error.startsWith('超过副轨采样时限') && last.step?.includes('内容已匹配')) {
+          ;(row.late ??= []).push(phase + ' ' + last.error)
+          return
+        }
         if (!last.after) throw Error(last.error)
         throw Error(
           last.error +
@@ -670,6 +718,10 @@ try {
       const bad = row.formats.filter(f => f.error)
       phase = '文件切换'
       if (bad.length) throw Error(bad.map(f => f.name + ' ' + f.error).join(' / '))
+      if (row.late?.length) {
+        phase = '基准超时'
+        throw Error(row.late.join(' / '))
+      }
       const unexpected = errors.filter(message => !plain ||
         !/initialization failed.*(requires WebGL|Error creating WebGL context)/i.test(message))
       if (unexpected.length) {
@@ -697,6 +749,16 @@ try {
       }
       row.error =
         phase + ' ' + trace + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
+    }
+    if (row.read) {
+      const { sent, received, phase: readPhase } = row.read
+      delete row.read
+      const doc = w.frames().find(f => f.url().startsWith('light://folia'))
+      const rows = await doc?.evaluate(() => window.__lmReadFrames?.()).catch(() => null)
+      const overlaps = rows?.filter(r => r.to >= sent && r.to - r.frameMs <= received)
+      const item = overlaps?.sort((a, b) => b.frameMs - a.frameMs)[0]
+      row.timingTrace = { readPhase, supported: !!rows, count: overlaps?.length,
+        frame: item && { ...item, to: undefined, endAfterReadStartMs: item.to - sent } }
     }
     errors.length = 0
     report.rows.push(row)
