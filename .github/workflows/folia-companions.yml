@@ -8,18 +8,21 @@ jobs:
   playback:
     name: Folia lyrics on ${{ matrix.os }} ${{ matrix.desktop }} ${{ matrix.batch }}
     env:
-      FOLIA_WINDOWS_BATCH: ${{ matrix.batch }}
+      FOLIA_INTEL_BATCH: ${{ matrix.batch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, desktop: x11 }
-          - { os: windows-2025, desktop: win32, batch: '1' }
-          - { os: windows-2025, desktop: win32, batch: '2' }
-          - { os: windows-2025, desktop: win32, batch: '3' }
-          - { os: windows-2025, desktop: win32, batch: '4' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '1' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '3' }
+          - { os: macos-15-intel, desktop: mac-intel, batch: '4' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '1' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '2' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '3' }
+          - { os: macos-26-intel, desktop: mac-intel, batch: '4' }
     defaults:
       run:
         shell: bash
