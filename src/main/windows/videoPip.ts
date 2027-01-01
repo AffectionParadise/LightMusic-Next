@@ -1,5 +1,5 @@
 import { systemPreferences, type BrowserWindow, type Rectangle } from 'electron'
-import { pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
+import { correctPipFrame, pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
 import { playerUI } from './displaySession'
@@ -42,22 +42,21 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   let presented = false
   followPlayerDesktop(win)
   watchFloatingLayer(win, () => presented)
-  // Chromium 分别舍入两条外边缘，少量外扩误差只在末帧校正一次，不逐次移动校正。
-  function correct(bounds: Rectangle) {
-    // Windows 分数缩放下客户区还会再向外取整。例如 408 的请求可同时上报 409 的窗口和 411 的客户区。
-    const content = process.platform === 'win32' ? win.getContentBounds() : known
-    const dw = Math.max(known.width, content.width) - bounds.width
-    const dh = Math.max(known.height, content.height) - bounds.height
-    if (dw <= 1 && dh <= 1 || Math.abs(dw) > 5 || Math.abs(dh) > 5) return
-    win.setBounds({ ...bounds, width: bounds.width - Math.max(0, dw - 1), height: bounds.height - Math.max(0, dh - 1) })
-    known = win.getBounds()
-  }
-  const draw = (bounds: Rectangle) => {
+  const adjustment = (area: Rectangle, target: Rectangle, request = target) =>
+    correctPipFrame(area, target, known, process.platform === 'win32' ? win.getContentBounds() : known, request)
+  const draw = (bounds: Rectangle, area = base.display.workArea) => {
     applying = true
     try {
-      win.setBounds(bounds)
-      known = win.getBounds()
-      if (!motion.active()) correct(bounds)
+      let request = bounds
+      // 移动 1 DIP 可能改变另一条边的物理像素舍入。只在末帧同步复核，不启动第二段动画。
+      for (let pass = 0; pass < 3; pass++) {
+        win.setBounds(request)
+        known = win.getBounds()
+        if (motion.active() || pass === 2) break
+        const next = adjustment(area, bounds, request)
+        if (!next || same(next, bounds)) break
+        request = next
+      }
     } finally {
       applying = false
     }
@@ -73,7 +72,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   }
   lock()
   // Windows 构造窗口时对非客户区采用不同舍入规则，首次显示前沿用后续移动的边界设置路径。
-  if (!same(known, base.bounds)) draw(base.bounds)
+  if (!same(known, base.bounds) || adjustment(base.display.workArea, base.bounds)) draw(base.bounds)
   const hold = () => {
     clearTimeout(settling)
     motion.stop()
@@ -94,7 +93,8 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
       restored = next.bounds
     }
     lock(next.display)
-    draw(next.bounds)
+    // 首次恢复时 base 仍保留原屏偏好，校正必须使用本轮实际落点的工作区。
+    draw(next.bounds, next.display.workArea)
     if (presented) {
       setFloatingPin(win, true)
       if (!win.isVisible()) present(win, 'inactive')
@@ -113,6 +113,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     if (restored && Math.abs(actual.x - restored.x) <= 2 && Math.abs(actual.y - restored.y) <= 2 &&
         Math.abs(actual.width - restored.width) <= 2 && Math.abs(actual.height - restored.height) <= 2) {
       known = actual
+      if (!flush && adjustment(base.display.workArea, restored)) draw(restored)
       return
     }
     restored = undefined
@@ -136,7 +137,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     save()
     if (flush) return
     if (crossed) lock()
-    if (!same(box, bounds) || crossed || Math.abs(actual.width - bounds.width) > 2 || Math.abs(actual.height - bounds.height) > 2) {
+    if (!same(box, bounds) || crossed || adjustment(area, bounds)) {
       const snap = Math.abs(actual.x - bounds.x) + Math.abs(actual.y - bounds.y)
       motion.to(bounds, snap > 0 && snap <= 48 && !still(p), undefined, true)
     }

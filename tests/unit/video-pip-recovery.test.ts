@@ -21,7 +21,7 @@ vi.mock('../../src/main/windows/testWindow', () => ({ backgroundTest: true, test
 vi.mock('../../src/main/windows/virtualDesktop', () => ({ followPlayerDesktop: vi.fn() }))
 vi.mock('../../src/main/windows/displaySession', () => ({ playerUI: {} }))
 vi.mock('../../src/main/windows/windowBorder', () => ({ bindAuxiliaryBorder: vi.fn() }))
-vi.mock('../../src/main/windows/floatingLayers', () => ({ watchFloatingLayer: vi.fn() }))
+vi.mock('../../src/main/windows/floatingLayers', () => ({ watchFloatingLayer: vi.fn(), setFloatingPin: vi.fn() }))
 
 it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，仍保留原始边距', () => {
   vi.useFakeTimers()
@@ -39,12 +39,17 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
   const initial = { x: 1096, y: 688, width: 480, height: 288 }
   let rect = initial
   const win = Object.assign(new EventEmitter(), {
-    webContents: Object.assign(new EventEmitter(), { setWindowOpenHandler: vi.fn() }),
+    webContents: Object.assign(new EventEmitter(), { setWindowOpenHandler: vi.fn(), invalidate: vi.fn() }),
     isMinimized: () => false, isDestroyed: () => false, isVisible: () => true,
     setMinimumSize: vi.fn(), setAspectRatio: vi.fn(), getBounds: () => rect,
-    getContentBounds: () => online.id === 3 ? { ...rect, width: rect.width + 2 } : rect,
+    getContentBounds: () => {
+      if (online.id === 3) return { ...rect, width: rect.width + 2 }
+      if (online.id === 4) return { ...rect, height: rect.height + 1 }
+      return rect
+    },
     setBounds: (bounds: Rectangle) => {
       rect = online.id === 3 ? { ...bounds, width: bounds.width + 1 } : bounds
+      if (online.id === 4) rect = { ...bounds, y: bounds.y + 1 }
     }
   })
   try {
@@ -52,6 +57,8 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
     const grant = open.mock.calls[0][0]({ url: 'about:blank', frameName: 'pip', disposition: 'foreground-tab' })
     expect(grant.overrideBrowserWindowOptions).toMatchObject(initial)
     web.emit('did-create-window', win)
+    // 连续重排会超过首帧等待时限。按真实顺序交接画面，避免把窗口当作未完成加载的孤窗。
+    expect(pip.control({ type: 'videoPip', session: 1, action: 'show' })).toBe(true)
     online = { id: 2, workArea: { x: 52, y: 70, width: 840, height: 580 } }
     screen.emit('display-removed')
     vi.advanceTimersByTime(1060)
@@ -62,10 +69,17 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
     vi.advanceTimersByTime(350)
     expect(write).not.toHaveBeenCalled()
     if (process.platform === 'win32') {
-      online = { id: 3, workArea: { x: 52, y: 70, width: 408, height: 262 } }
+      // 125% 下窗口仍在屏内，但客户区底边为 333，工作区底边为 332。应借用上方空间，保持高度。
+      const workArea = { x: 52, y: 70, width: 408, height: 262 }
+      online = { id: 4, workArea }
       screen.emit('display-added')
       vi.advanceTimersByTime(1060)
-      expect(win.getContentBounds().width).toBe(409)
+      expect(win.getContentBounds()).toEqual({ x: 52, y: 86, width: 408, height: 246 })
+      // 175% 下两侧均无余量，只有请求更窄的原生窗口才能容纳实际客户区。
+      online = { id: 3, workArea }
+      screen.emit('display-added')
+      vi.advanceTimersByTime(1060)
+      expect(win.getContentBounds().width).toBe(408)
       expect(write).not.toHaveBeenCalled()
     }
     online = home

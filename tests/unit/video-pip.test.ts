@@ -1,6 +1,53 @@
 import { expect, it } from 'vitest'
-import { pipBounds, restorePip, settlePip } from '../../src/core/videoPip'
+import { correctPipFrame, pipBounds, restorePip, settlePip } from '../../src/core/videoPip'
 import { commandSchema } from '../../src/main/commands'
+
+it('只修正画中画的原生请求，屏内取整和旧屏回报都不触发重排', () => {
+  const area = { x: -400, y: -300, width: 400, height: 300 }
+  const target = { x: -360, y: -245, width: 320, height: 190 }
+  expect(correctPipFrame(area, target, target, { ...target, height: 191 })).toBeUndefined()
+  expect(correctPipFrame(area, target, { ...target, x: 64 }, target)).toBeUndefined()
+  expect(correctPipFrame(area, target, { ...target, width: 480 }, target)).toBeUndefined()
+  const flush = { ...target, x: -400, y: -300 }
+  expect(correctPipFrame(area, flush, { ...flush, x: -401 }, { ...flush, y: -301 }))
+    .toEqual({ ...flush, x: -399, y: -299 })
+})
+
+it('画中画贴边与仅剩一个逻辑像素时，最多两次校正即可容纳向外取整的四条边', () => {
+  const failures = []
+  for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+    const low = (v: number) => Math.floor(Math.floor(v * scale) / scale)
+    const high = (v: number) => Math.ceil(Math.ceil(v * scale) / scale)
+    for (const x of [-104, -103, -102, -101, 51, 52, 53, 54]) {
+      for (const width of [320, 321, 323, 407, 408, 409]) {
+        for (const space of [0, 1, 2, 17]) {
+          const height = Math.round(width * 0.6)
+          const area = { x, y: -x, width: width + space, height: height + space }
+          for (const offset of new Set([0, space])) {
+            const target = { x: x + offset, y: -x + space - offset, width, height }
+            let request = target
+            for (let pass = 0; pass < 3; pass++) {
+              const left = low(request.x), top = low(request.y)
+              const frame = { x: left, y: top, width: high(request.x + request.width) - left,
+                height: high(request.y + request.height) - top }
+              const next = correctPipFrame(area, target, frame, frame, request)
+              if (next && pass < 2) {
+                request = next
+                continue
+              }
+              if (left < x || top < -x || left + frame.width > x + area.width ||
+                  top + frame.height > -x + area.height ||
+                  Math.abs(frame.width - width) > 2 || Math.abs(frame.height - height) > 2)
+                failures.push({ scale, area, target, frame })
+              break
+            }
+          }
+        }
+      }
+    }
+  }
+  expect(failures).toEqual([])
+})
 
 it('keeps a usable picture and transport on portrait, wide and secondary displays', () => {
   for (const area of [
