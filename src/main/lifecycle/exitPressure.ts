@@ -5,10 +5,18 @@ import { fileURLToPath } from 'node:url'
 
 const services = new Set(['network.mojom.NetworkService', 'audio.mojom.AudioService', 'video_capture.mojom.VideoCaptureService'])
 
-// 只带出 Chromium 自有的四类进程。渲染页、下载、分析任务与其他应用不参与调度。
-export function exitTargets(metrics: Pick<ProcessMetric, 'pid' | 'creationTime' | 'type' | 'serviceName'>[]) {
-  return metrics.filter(m => m.type === 'GPU' || (m.type === 'Utility' && services.has(m.serviceName ?? '')))
-    .map(({ pid, creationTime }) => ({ pid, creationTime }))
+type Metric = Pick<ProcessMetric, 'pid' | 'creationTime' | 'type' | 'serviceName'>
+
+// 页面卸载后 Electron 可能不再列出渲染进程，但 Windows 仍在等待最后一个后台线程。
+// 只补回卸载前的渲染进程。原生服务和主进程优先，分析、下载及外部进程不参与。
+export function exitTargets(metrics: Metric[], renderers: Metric[] = []) {
+  const targets = new Map<number, number>()
+  for (const m of metrics)
+    if ((m.type === 'Browser' && m.pid === process.pid) || m.type === 'GPU' ||
+        (m.type === 'Utility' && services.has(m.serviceName ?? ''))) targets.set(m.pid, m.creationTime)
+  for (const m of [...metrics, ...renderers])
+    if (m.type === 'Tab' && !targets.has(m.pid)) targets.set(m.pid, m.creationTime)
+  return Array.from(targets, ([pid, creationTime]) => ({ pid, creationTime })).slice(0, 16)
 }
 
 function usage() {
@@ -25,12 +33,13 @@ export function observeExitPressure(host: Pick<App, 'once' | 'getAppMetrics'>, s
   host.once('before-quit', () => {
     try {
       const first = sample()
+      const renderers = host.getAppMetrics().filter(m => m.type === 'Tab')
       host.once('quit', () => {
         try {
           const last = sample()
           const total = last.total - first.total, idle = last.idle - first.idle
           if (total <= 0 || idle < 0 || idle > total * 0.15) return
-          const targets = exitTargets(host.getAppMetrics())
+          const targets = exitTargets(host.getAppMetrics(), renderers)
           if (targets.length) launch(targets)
         } catch {
           // 进程可能已经关闭，任何采样失败均沿用 Electron 原有退出流程。

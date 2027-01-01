@@ -6,16 +6,30 @@ import { assistExit, exitPriority } from '../../src/services/integrations/exitTh
 const parent = 451
 const target = { pid: 452, creationTime: 2300 }
 const gpu = { ...target, type: 'GPU' as const }
-const utility = (serviceName: string) => ({ ...target, type: 'Utility' as const, serviceName })
+const utility = (pid: number, serviceName: string) => ({ ...target, pid, type: 'Utility' as const, serviceName })
 
 describe('退出阶段的调度范围', () => {
-  it('仅选中 GPU 和指定的 Chromium 辅助服务，忽略翻译名称和其他实用进程', () => {
+  it('只接纳自己的主进程、渲染进程、GPU 与指定的 Chromium 服务，忽略翻译名称', () => {
     const rows = exitTargets([
-      gpu, { ...target, type: 'Browser' }, { ...target, type: 'Tab' },
-      utility('network.mojom.NetworkService'), utility('audio.mojom.AudioService'),
-      utility('video_capture.mojom.VideoCaptureService'), utility('Network Service'), utility('其他任务')
+      gpu, { ...target, pid: 453, type: 'Browser' }, { ...target, pid: 454, type: 'Tab' },
+      { ...target, pid: process.pid, type: 'Browser' },
+      utility(455, 'network.mojom.NetworkService'), utility(456, 'audio.mojom.AudioService'),
+      utility(457, 'video_capture.mojom.VideoCaptureService'), utility(458, 'Network Service'), utility(459, '其他任务')
     ])
-    expect(rows).toEqual([target, target, target, target])
+    expect(rows.map(row => row.pid)).toEqual([452, process.pid, 455, 456, 457, 454])
+  })
+
+  it('补回卸载前的渲染进程，重复编号使用最终快照的创建时间', () => {
+    const tab = { ...target, type: 'Tab' as const }
+    const old = { ...tab, pid: 461 }
+    const host = Object.assign(new EventEmitter(), { getAppMetrics: vi.fn()
+      .mockReturnValueOnce([tab, old]).mockReturnValue([{ ...tab, creationTime: 4600 }]) })
+    const launch = vi.fn()
+    let ticks = 0
+    observeExitPressure(host as never, () => ({ total: ++ticks, idle: 0 }), launch)
+    host.emit('before-quit')
+    host.emit('quit')
+    expect(launch).toHaveBeenCalledExactlyOnceWith([{ pid: target.pid, creationTime: 4600 }, { pid: 461, creationTime: 2300 }])
   })
 
   it.each([[100, 15, 1], [100, 16, 0], [0, 0, 0], [100, -1, 0]])(
@@ -32,7 +46,7 @@ describe('退出阶段的调度范围', () => {
       host.emit('quit')
       expect(sample).toHaveBeenCalledTimes(2)
       expect(launch).toHaveBeenCalledTimes(count)
-      expect(host.getAppMetrics).toHaveBeenCalledTimes(count)
+      expect(host.getAppMetrics).toHaveBeenCalledTimes(1 + count)
     })
 
   it('调度失败不会阻断后续退出监听', () => {
@@ -97,6 +111,17 @@ describe('退出进程身份与句柄', () => {
     expect(system.visit).toHaveBeenCalledTimes(2)
     expect(system.finished).toHaveBeenCalledTimes(2)
     expect(system.close).toHaveBeenCalledExactlyOnceWith(7)
+  })
+  it('父进程也要比对创建时间，不能使用复用编号的其他实例', () => {
+    const system = api()
+    system.identity.mockReturnValueOnce({ parent: 12, pid: parent, created: 2301 })
+      .mockReturnValueOnce({ parent: 12, pid: parent, created: 2300 })
+    const input = { ...request(), targets: [{ ...target, pid: parent }] }
+    assistExit(input, parent, () => system)
+    expect(system.visit).not.toHaveBeenCalled()
+    assistExit(input, parent, () => system)
+    expect(system.visit).toHaveBeenCalledExactlyOnceWith(7, parent)
+    expect(system.close).toHaveBeenCalledTimes(2)
   })
   it('等待失败也归还全部成功打开的句柄', () => {
     const system = api()

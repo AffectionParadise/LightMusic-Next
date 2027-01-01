@@ -21,14 +21,15 @@ export function assistExit(request: Request, parent: number, api = windows) {
   const active = new Map<number, number>()
   try {
     for (const { pid, creationTime } of targets) {
-      if (!Number.isSafeInteger(pid) || pid <= 1 || pid > 0xffffffff || active.has(pid) || pid === process.pid || pid === parent ||
+      if (!Number.isSafeInteger(pid) || pid <= 1 || pid > 0xffffffff || active.has(pid) || pid === process.pid ||
           !Number.isFinite(creationTime) || creationTime <= 0) continue
       const handle = system.open(pid)
       if (!handle) continue
       try {
         // 进程号可复用，后续始终持有这次核过创建时间的句柄。
         const identity = system.identity(handle)
-        if (identity?.parent === parent && identity.pid === pid && Math.abs(identity.created - creationTime) < 1)
+        if (identity?.pid === pid && (pid === parent || identity.parent === parent) &&
+            Math.abs(identity.created - creationTime) < 1)
           active.set(pid, handle)
       } finally {
         if (!active.has(pid)) system.close(handle)
