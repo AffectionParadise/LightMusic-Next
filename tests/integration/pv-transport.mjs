@@ -5,6 +5,8 @@ import { createRequire } from 'node:module'
 import { WebSocket, WebSocketServer } from 'ws'
 import { pvTransport, watchPvSocket } from '../helpers/pv-transport.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
+import { enduranceRounds } from '../helpers/pv-endurance.mjs'
+import { withFrameRemoval } from '../helpers/pv-preview.mjs'
 
 const path = '/11111111-2222-3333-4444-555555555555'
 const { ws: DriverSocket } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
@@ -41,6 +43,122 @@ async function transfer(from, to, payload) {
   from.send(JSON.stringify(payload))
   await received
 }
+
+test('长测只接收明确轮数和只读场景修饰选项', () => {
+  assert.equal(enduranceRounds(['--redesign']), 0)
+  assert.equal(enduranceRounds(['--endurance=1', '--day', '--english']), 1)
+  assert.equal(enduranceRounds(['--trace-connection', '--endurance=20']), 20)
+  for (const input of ['--endurance', '--endurance=0', '--endurance=21', '--endurance=1.5'])
+    assert.throws(() => enduranceRounds([input]), /endurance/)
+  for (const input of ['--drop', '--publish', '--preview', '--endurance=1'])
+    assert.throws(() => enduranceRounds(['--endurance=2', input]), /endurance/)
+})
+
+test('预览就绪前后都按原帧确认卸载，其他子帧和错误不能代替结果', async () => {
+  let removed = true, calls = 0
+  const previous = { isDetached: () => removed }
+  const ready = async () => '原文档'
+  const page = {
+    async waitForEvent(name, { predicate, timeout }) {
+      calls++
+      assert.equal(name, 'framedetached')
+      assert.ok(timeout > 0 && timeout <= 10000)
+      assert.equal(predicate({}), false)
+      assert.equal(predicate(previous), true)
+      removed = true
+    }
+  }
+  assert.equal(await withFrameRemoval(page, previous, ready), '原文档')
+  assert.equal(calls, 0)
+  removed = false
+  assert.equal(await withFrameRemoval(page, previous, ready), '原文档')
+  assert.equal(calls, 1)
+  removed = false
+  await assert.rejects(withFrameRemoval(page, previous, async () => { throw Error('切换失败') }), /切换失败/)
+  assert.equal(calls, 1)
+  await assert.rejects(withFrameRemoval({ waitForEvent: async () => {} }, previous, ready), /仍在挂载/)
+  await assert.rejects(withFrameRemoval({
+    async waitForEvent() { throw Error('页面关闭') }
+  }, previous, ready), /页面关闭/)
+})
+
+test('首个传输事件只保留真正未回复的命令，区分目标卸载、崩溃通知和驱动关闭请求', async t => {
+  const { wire, renderer: { client, peer, closed }, log } = await fixture(t)
+  await transfer(peer, client, { method: 'Target.attachedToTarget', params: {
+    sessionId: '测试页面', targetInfo: { type: 'page' }
+  } })
+  await transfer(client, peer, {
+    id: 1, method: 'Input.dispatchKeyEvent', params: { text: '不记录按键' }, sessionId: '测试页面'
+  })
+  wire.mark('status')
+  await transfer(client, peer, { id: 2, method: 'Runtime.evaluate', params: { expression: '不记录表达式' } })
+  await transfer(peer, client, { id: 2, result: { data: '不记录大回复'.repeat(12000) } })
+  await transfer(peer, client, { method: 'Inspector.detached', sessionId: '测试页面', params: { reason: '不记录原因' } })
+  await transfer(peer, client, { method: 'Target.targetCrashed', params: { targetId: '不记录标识' } })
+  await transfer(peer, client, { method: 'Target.detachedFromTarget', params: { sessionId: '测试页面' } })
+  await transfer(client, peer, { id: 3, method: 'Page.close' })
+  await transfer(peer, client, { id: 3, error: { code: -32001 } })
+  wire.verify()
+  peer.close(1000)
+  await closed
+  const snapshots = log.filter(e => e.commands)
+  assert.equal(snapshots.length, 1)
+  assert.equal(snapshots[0].first, 'peer-close')
+  const { sent, replies, evicted, peak, pending, oldest, lastReply } = snapshots[0].commands
+  assert.deepEqual([sent, replies, evicted, peak, pending, lastReply], [3, 2, 0, 2, 1, 'Page.close'])
+  assert.equal(oldest.length, 1)
+  assert.equal(oldest[0].method, 'Input.dispatchKeyEvent')
+  assert.equal(oldest[0].phase, 'editor')
+  assert.equal(oldest[0].target, 'page')
+  assert.equal(oldest[0].detached, true)
+  assert.equal(snapshots[0].commands.detached, 1)
+  assert.ok(oldest[0].ageMs >= 0)
+  assert.equal(log.find(e => e.event === 'Inspector.detached').target, 'page')
+  assert.ok(log.some(e => e.event === 'Target.targetCrashed'))
+  assert.ok(log.some(e => e.event === 'page-detached'))
+  assert.equal(log.find(e => e.event === 'close-command').method, 'Page.close')
+  assert.doesNotMatch(JSON.stringify(log), /不记录|测试页面/)
+})
+
+test('主页面会话报告子帧关闭与崩溃时按目标归属，卸载后不借用上层会话', async t => {
+  const { wire, renderer: { client, peer }, log } = await fixture(t)
+  for (const type of ['page', 'iframe']) {
+    await transfer(peer, client, {
+      method: 'Target.attachedToTarget',
+      params: { sessionId: '会话-' + type, targetInfo: { type, targetId: '目标-' + type } }
+    })
+  }
+  const targetId = '目标-iframe', sessionId = '会话-page'
+  const crash = { method: 'Target.targetCrashed', sessionId, params: { targetId, errorCode: 5, status: '不记录原文' } }
+  await transfer(client, peer, { id: 1, method: 'Target.closeTarget', sessionId, params: { targetId } })
+  await transfer(peer, client, crash)
+  await transfer(peer, client, { method: 'Inspector.targetCrashed', sessionId })
+  await transfer(peer, client, { method: 'Target.detachedFromTarget', params: { sessionId: '会话-iframe' } })
+  await transfer(peer, client, crash)
+  await transfer(peer, client, { method: 'Inspector.detached', sessionId, params: { reason: 'replaced_with_devtools' } })
+  assert.equal(log.find(e => e.event === 'close-command').target, 'iframe')
+  assert.deepEqual(log.filter(e => e.event === 'Target.targetCrashed').map(e => [e.target, e.code]),
+    [['iframe', 5], ['unknown', 5]])
+  assert.equal(log.find(e => e.event === 'Inspector.targetCrashed').target, 'page')
+  assert.equal(log.find(e => e.event === 'Inspector.detached').reason, 'replaced_with_devtools')
+  assert.doesNotMatch(JSON.stringify(log), /目标-|会话-|不记录/)
+  wire.verify()
+})
+
+test('只收到最终关闭时先记录队列，积压超过上限后保留最新请求并标出丢弃数', () => {
+  const socket = new EventEmitter(), receiver = new EventEmitter()
+  const ws = Object.assign(new EventEmitter(), { _socket: socket, _receiver: receiver, send() {} })
+  socket[Symbol('websocket')] = ws
+  const events = []
+  watchPvSocket(socket, e => events.push(e), { phase: () => 'space', report: e => events.push(e) })
+  for (let id = 1; id <= 260; id++) ws.send(JSON.stringify({ id, method: 'Runtime.callFunctionOn' }))
+  ws.emit('message', '{"id":1,"result":{}}')
+  ws.emit('message', '{"id":260,"result":{}}')
+  ws.emit('close', 1006)
+  const { evicted, peak, pending, replies, oldest } = events[0].commands
+  assert.deepEqual([evicted, peak, pending, replies, oldest.length], [4, 256, 255, 1, 3])
+  assert.equal(ws.listenerCount('message'), 0)
+})
 
 test('追踪模式按发出时的目标区分已卸载子帧和主页面，迟到的协议回复不等于断连', async t => {
   const { wire, renderer: { peer, client }, log } = await fixture(t)
@@ -85,6 +203,7 @@ test('普通模式不追踪目标回复，协议错误不替换后续首个关�
   peer.close(1000)
   await closed
   assert.equal(log[0].first, 'peer-close')
+  assert.ok(log.every(e => !e.commands))
   assert.equal(wire.canRecover(), false)
 })
 
@@ -121,6 +240,22 @@ for (const action of ['close', 'terminate', 'destroy']) {
     assert.equal(Object.hasOwn(socket, 'destroy'), false)
   })
 }
+
+test('发命令期间嵌套触发的本地关闭不能记为驱动的主动关闭入口', async t => {
+  const { renderer: { client, closed }, log } = await fixture(t)
+  class WebSocketTransport {
+    send() {
+      client.send(JSON.stringify({ id: 1, method: 'Input.dispatchKeyEvent' }))
+      client.terminate()
+    }
+  }
+  new WebSocketTransport().send()
+  await closed
+  const event = log.find(e => e.first)
+  assert.equal(event.first, 'client-terminate')
+  assert.equal(event.source, 'send')
+  assert.equal(event.commands.oldest[0].method, 'Input.dispatchKeyEvent')
+})
 
 test('收尾时对端直接断流，记录 FIN 和 1006，不能误报成操作中断', async t => {
   const { wire, renderer, log } = await fixture(t, true, WebSocket)

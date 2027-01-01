@@ -1,5 +1,22 @@
 import assert from 'node:assert/strict'
 
+export const pvActionTimeout = 10000
+
+// 宿主 DOM 的变化和跨进程子帧的卸载通知可能乱序。仅在剩余的操作时限内等待原帧。
+export async function withFrameRemoval(page, frame, transition) {
+  const start = performance.now()
+  const result = await transition()
+  if (!frame.isDetached()) {
+    const ready = performance.now()
+    const remaining = Math.floor(pvActionTimeout - (ready - start))
+    assert.ok(remaining > 0, '界面已切换，原帧未在操作时限内卸载')
+    await page.waitForEvent('framedetached', { predicate: target => target === frame, timeout: remaining })
+    console.log('PV-DETACH-LAG', Math.round(performance.now() - ready))
+  }
+  assert.ok(frame.isDetached(), '原帧仍在挂载')
+  return result
+}
+
 // 与 library-wave 的七行独立样本核对。加载完成时可能已在曲中，最后一行后从零开始。
 const starts = [0, 1, 3, 6, 9, 13, 16]
 export function nextPreviewLines(start) {
@@ -42,8 +59,7 @@ export async function checkPreview({ frame, w, field, controls, open, t, reduce,
   let previous
   for (let round = 0; round < 2; round++) {
     wire.mark('preview-' + (round + 1))
-    const editor = round ? await open() : frame
-    if (previous) assert.ok(previous.isDetached())
+    const editor = round ? await withFrameRemoval(w, previous, open) : frame
     if (!round) {
       await editor.locator('#modePro').click()
       await editor.locator('#songTitle').fill('PV continuity')
@@ -55,7 +71,8 @@ export async function checkPreview({ frame, w, field, controls, open, t, reduce,
     if (delayed) await delayDrawing(w)
     await w.locator('.pv-top button').first().click()
     await field.waitFor({ state: 'detached' })
-    const surface = await (await surfaceSelector.elementHandle()).contentFrame()
+    await using element = await surfaceSelector.elementHandle()
+    const surface = await element.contentFrame()
     const drawing = child => child.parentFrame() === surface && child.url() === 'about:srcdoc'
     const live = surface.childFrames().find(drawing) ?? await w.waitForEvent('framenavigated', drawing)
     previous = live

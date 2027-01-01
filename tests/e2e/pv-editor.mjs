@@ -1,12 +1,10 @@
 // 文件选择只替换系统对话框的返回值。IPC、解码、编辑器和文件发布都走生产路径。
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
-import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
@@ -14,10 +12,11 @@ import { checkControls } from '../helpers/browser-ui.mjs'
 import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
-import { checkPreview } from '../helpers/pv-preview.mjs'
+import { checkEndurance, enduranceRounds } from '../helpers/pv-endurance.mjs'
+import { checkPreview, pvActionTimeout } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
-import { ownApplication } from '../helpers/electron-session.mjs'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
 import { checkLanguage } from '../helpers/pv-language.mjs'
@@ -26,11 +25,8 @@ import { checkProjectState } from '../helpers/pv-project-state.mjs'
 import { checkAppearance, checkWorkspace, settleSurface } from '../helpers/pv-workspace.mjs'
 import { checkColorPicker } from '../helpers/color-picker.mjs'
 
-// Windows 上 Chromium 子进程可能稍晚才释放缓存，仅对这次创建的测试目录重试清理。
-await using profile = {
-  path: mkdtempSync(join(tmpdir(), 'lightmusic-pv-')),
-  [Symbol.asyncDispose]() { return rm(this.path, { recursive: true, force: true, maxRetries: 5 }) }
-}
+// 先取得资料，按声明的逆序先释放窗口句柄、等共享会话退出，最后再回收临时目录。
+await using profile = await temporaryProfile('lightmusic-pv-')
 const dir = profile.path
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -52,7 +48,9 @@ writeFileSync(join(dir, 'library.json'), JSON.stringify({
 }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const wire = pvTransport(process.argv.includes('--trace-connection'))
+const rounds = enduranceRounds(process.argv.slice(2))
+const trace = rounds > 0 || process.argv.includes('--trace-connection')
+const wire = pvTransport(trace)
 const app = await wire.launch(() => electron.launch({ args: [resolve('.') + '/.', '--mute-audio'], env }))
 await using appSession = ownApplication(app)
 wire.mark('setup')
@@ -73,13 +71,25 @@ await app.evaluate(({ app }) => {
   app.on('child-process-gone', (_, d) => console.error('PV-LIFETIME child', d.type, d.reason, d.exitCode))
 })
 const w = await appSession.firstWindow()
+// 截图、缩放和身份核验共用首窗句柄，退出应用前释放，不随操作轮数积累远端对象。
+await using win = await app.browserWindow(w)
+if (trace) {
+  await win.evaluate(b => {
+    // 经独立的主进程管道观察关闭意图，渲染控制断开后仍能收到原生生命周期事件。
+    for (const event of ['close', 'closed', 'unresponsive', 'responsive'])
+      b.on(event, () => console.error('PV-LIFETIME window', event))
+    b.webContents.once('destroyed', () => console.error('PV-LIFETIME web-destroyed'))
+  })
+  app.context().once('close', () => console.log('PV-LIFETIME context-closed'))
+  w.once('close', () => console.log('PV-LIFETIME page-closed'))
+}
 w.once('crash', () => console.log('编辑器所在页面意外终止'))
 w.once('close', () => {
   if (finishing) return
   prematureClose = true
   console.log('测试结束前控制端页面关闭，尚未确认原生窗口状态')
 })
-w.setDefaultTimeout(10000)
+w.setDefaultTimeout(pvActionTimeout)
 const errors = []
 w.on('pageerror', e => { console.log('页面错误', e.message.slice(0, 240)); errors.push(e.message) })
 w.on('console', msg => { if (['warning', 'error'].includes(msg.type())) console.log(msg.text().slice(0, 194)) })
@@ -98,7 +108,6 @@ const shot = async name => {
   }
   const path = join(shots, name + t('-zh', '-en') + (day ? '-light.png' : '-dark.png'))
   if (name.startsWith('zoom-')) {
-    const win = await app.browserWindow(w)
     const full = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
     writeFileSync(path, Buffer.from(full, 'base64'))
   } else await w.screenshot({ path })
@@ -161,13 +170,14 @@ async function open(song = 'PV 0', waitForAudio = true) {
       await w.evaluate(() => document.activeElement?.matches('.fx-parameters iframe')))
     throw error
   }
-  const frame = await (await field.elementHandle()).contentFrame()
+  await using element = await field.elementHandle()
+  const frame = await element.contentFrame()
   await frame.waitForFunction(() => window.J?.ui?.plan)
   if (waitForAudio) await frame.waitForFunction(() => window.J.ui.audio?.buffer)
   return frame
 }
 async function testEditor() {
-  if (en) await (await app.browserWindow(w)).evaluate(win => win.setContentSize(734, 564))
+  if (en) await win.evaluate(b => b.setContentSize(734, 564))
   await w.locator('main').waitFor()
   await w.keyboard.press('Escape')
   await w.evaluate(ids => window.light.send({ type: 'play', ids, index: 0 }), ids)
@@ -200,6 +210,8 @@ async function testEditor() {
   assert.ok(info[4] > 0 && info[6] <= info[5] + 1)
   const ratio = await el('view').evaluate(c => (c.clientWidth / c.clientHeight) / (c.width / c.height))
   assert.ok(Math.abs(1 - ratio) < 0.01, String(ratio))
+  if (rounds)
+    return checkEndurance({ app, win, frame, w, shot, en, day, reduce, settle: settleSurface, wire, open, field, edit, status }, rounds)
   if (process.argv.includes('--appearance'))
     return checkAppearance({ frame, w, day, shot })
   if (process.argv.includes('--language'))
@@ -209,13 +221,13 @@ async function testEditor() {
   if (process.argv.includes('--preview'))
     return checkPreview({ frame, w, field, controls, open, t, reduce, wire })
   if (process.argv.includes('--matrix'))
-    return checkMatrix({ app, frame, w, shot, en, day, reduce, settle: settleSurface, wire })
+    return checkMatrix({ app, win, frame, w, shot, en, day, reduce, settle: settleSurface, wire })
   if (process.argv.includes('--publish'))
     return checkPublish({ frame, w, pick, waitFile })
   if (process.argv.includes('--project'))
     return checkProjectState({ frame, w, app, en, shot, pick, waitFile, status, decision, answer })
   if (process.argv.includes('--redesign'))
-    return checkRedesign({ frame, w, app, en, shot, settle: settleSurface, wire })
+    return checkRedesign({ frame, w, app, win, en, shot, settle: settleSurface, wire })
   if (process.argv.includes('--editing') || process.argv.includes('--navigation'))
     return checkEditing({ frame, w, app, en, shot, pick, waitFile, status })
   await checkWorkspace({ frame, w, app, day, en, shot, reduce })

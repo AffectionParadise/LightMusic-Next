@@ -4,8 +4,7 @@ const atFocus = locator => locator.evaluate(el => document.activeElement === el)
 const center = locator => locator.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
 
 // 编辑器内的布局取决于实际内容区和缩放。系统边框、分数缩放都可能让请求值与结果相差几个像素。
-export async function viewport({ app, frame, w, settle }) {
-  const win = await app.browserWindow(w)
+export async function viewport({ app, win, frame, w, settle }) {
   const id = await win.evaluate(b => b.id)
   return async (width, height, scale = 1) => {
     // Windows 原生尺寸和宿主的缩放策略分两步到达。先等窗口处理完尺寸变化，
@@ -230,7 +229,7 @@ async function inspectLibrary({ frame, w, shot, settle }, size) {
   console.log('通过手法名称提示、指针和键盘勾选、深滚动反选、锁定及连续导航')
 }
 
-async function inspectLines({ frame, shot, settle }) {
+async function inspectLines({ frame, shot, settle, wire, en }) {
   const editor = frame.locator('#lyrics')
   const content = Array.from({ length: 48 }, (_, i) => '第' + (i + 1) + '行 这是用于测量长句显示、编辑和定位的测试文本 ' +
     (i === 2 ? 'A'.repeat(100) : 'X'.repeat(5)))
@@ -284,11 +283,29 @@ async function inspectLines({ frame, shot, settle }) {
   await input.press('Enter')
   content[23] = '保留修订'
   assert.equal(await editor.inputValue(), content.join('\n'))
-  await row.locator('.lock').click()
-  await row.locator('.pv-line-state').first().waitFor()
-  await row.locator('.rng').click()
+  // 开关属于工程。重开后第 24 行可能已有锁，先验证实际状态和摘要，再从未锁定开始。
+  wire.mark('line-lock')
+  const lock = row.locator('.lock')
+  const range = row.locator('.rng')
+  const badge = row.locator('.pv-line-state').filter({ hasText: en ? 'Locked' : '已锁定' })
+  const initial = await lock.getAttribute('aria-pressed')
+  assert.match(initial, /^(true|false)$/)
+  assert.equal(await badge.isVisible(), initial === 'true')
+  console.log('逐行锁定初值', initial)
+  if (initial === 'true') {
+    await lock.click()
+    await badge.waitFor({ state: 'detached' })
+    assert.equal(await lock.getAttribute('aria-pressed'), 'false')
+  }
+  await lock.click()
+  await badge.waitFor()
+  assert.equal(await lock.getAttribute('aria-pressed'), 'true')
+  assert.equal(await range.getAttribute('aria-pressed'), 'false')
+  await range.click()
+  assert.equal(await range.getAttribute('aria-pressed'), 'true')
   assert.equal(await row.locator('.pv-line-state').count(), 2)
-  await row.locator('.rng').click()
+  await range.click()
+  assert.equal(await range.getAttribute('aria-pressed'), 'false')
   assert.equal(await row.locator('.pv-line-state').count(), 1)
   await all.click()
   await settle(list)
@@ -300,7 +317,7 @@ async function inspectLines({ frame, shot, settle }) {
   await settle(list)
   assert.equal(await open.count(), 1)
   assert.equal(await rows.nth(24).locator('.pv-row-toggle').getAttribute('aria-expanded'), 'true')
-  assert.ok(await row.locator('.pv-line-state').first().isVisible())
+  assert.ok(await badge.isVisible())
 }
 
 async function inspectPreferences({ frame, w, en, shot, settle, wire }) {
@@ -414,6 +431,7 @@ export async function checkRedesign(context) {
   await frame.locator('#modePro').click()
   await inspectShot(context)
   await inspectStyles(context)
+  context.wire.mark('lines')
   await inspectLines(context)
   context.wire.mark('preferences')
   await inspectPreferences(context)

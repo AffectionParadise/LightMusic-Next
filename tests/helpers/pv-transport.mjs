@@ -19,7 +19,9 @@ function caller() {
   if (stack.includes('receiverOnConclude')) return 'reply'
   if (stack.includes('receiverOnError')) return 'protocol'
   if (stack.includes('TCP.onStreamRead')) return 'read'
-  if (stack.includes('WebSocketTransport.')) return 'transport'
+  // send 仍在栈内只能证明命令发送尚未返回，无法证明驱动调用过自己的关闭入口。
+  if (/WebSocketTransport\.close(?:AndWait)?\b/.test(stack)) return 'transport'
+  if (/WebSocketTransport\.send\b/.test(stack)) return 'send'
   return 'other'
 }
 
@@ -29,22 +31,46 @@ function packet(data) {
   try { return JSON.parse(data.toString()) } catch { return undefined }
 }
 
-// 切换预览时，Playwright 可能在处理子帧卸载的途中向已消失的会话发送 Page.enable。
-// 只在追踪模式的渲染连接上按请求标识关联回复，不把协议回复交给连接关闭判定。
-function watchPageRequests(ws, { phase, report }) {
+// 只在追踪模式保留尚未完成的命令头。最后发出的命令可能早已收到回复，不能用它推断阻塞点。
+function watchCommands(ws, { phase, report }) {
   const targets = new Map(), pending = new Map()
+  let sent = 0, replies = 0, evicted = 0, peak = 0, lastReply, receivedAt
+  // Target 事件可能由父会话转发。只在关闭与崩溃时查找当前目标，不能把父页面当成出错的子帧。
+  function targetType(id) {
+    if (typeof id === 'string' && id) {
+      for (const target of targets.values()) if (target.id === id) return target.type
+    }
+    return 'unknown'
+  }
   function receive(data) {
     const head = typeof data === 'string' ? data.slice(0, 96) : data.toString('utf8', 0, 96)
+    const event = /^\{"method":"(Inspector\.(?:detached|targetCrashed)|Target\.targetCrashed)"/.exec(head)?.[1]
+    if (event) {
+      const { sessionId, params } = packet(data) ?? {}
+      if (event === 'Target.targetCrashed') {
+        const code = Number.isSafeInteger(params?.errorCode) ? params.errorCode : undefined
+        report({ event, target: targetType(params?.targetId), code })
+        return
+      }
+      // 分离原因是自由文本。只接受已知的原因代号，避免把地址等内容带进记录。
+      const reasons = ['replaced_with_devtools', 'target_closed', 'canceled_by_user']
+      const reason = event === 'Inspector.detached' && reasons.includes(params?.reason) ? params.reason : undefined
+      report({ event, target: targets.get(sessionId)?.type ?? 'unknown', reason })
+      return
+    }
     if (/^\{"method":"Target\.(?:attachedToTarget|detachedFromTarget)"/.test(head)) {
       const { method, params } = packet(data) ?? {}
       const id = params?.sessionId
       if (typeof id !== 'string') return
       if (method === 'Target.attachedToTarget') {
         const type = params.targetInfo?.type
-        targets.set(id, { type: type === 'iframe' || type === 'page' ? type : 'other', detached: false })
+        targets.set(id, {
+          id: params.targetInfo?.targetId, type: type === 'iframe' || type === 'page' ? type : 'other', detached: false
+        })
       } else {
         const target = targets.get(id)
         if (target) target.detached = true
+        if (target?.type === 'page') report({ event: 'page-detached' })
         targets.delete(id)
       }
       return
@@ -54,6 +80,11 @@ function watchPageRequests(ws, { phase, report }) {
     const request = pending.get(id)
     if (!request) return
     pending.delete(id)
+    replies++
+    lastReply = request.method
+    receivedAt = performance.now()
+    // Playwright 处理子帧卸载时可能向已消失的会话发送 Page.enable，单独标记这类协议回复。
+    if (request.method !== 'Page.enable') return
     const code = packet(data)?.error?.code
     if (!Number.isInteger(code)) return
     report({
@@ -61,19 +92,44 @@ function watchPageRequests(ws, { phase, report }) {
       target: request.target?.type ?? 'unknown', detached: request.target?.detached
     })
   }
+  function remember(id, method, message) {
+    if (['Browser.close', 'Page.close', 'Target.closeTarget'].includes(method)) {
+      const { params, sessionId } = packet(message) ?? {}
+      const target = method === 'Target.closeTarget' ? targetType(params?.targetId)
+        : method === 'Browser.close' ? 'browser' : targets.get(sessionId)?.type ?? 'unknown'
+      report({ event: 'close-command', method, target })
+    }
+    if (!Number.isSafeInteger(id)) return
+    sent++
+    // 保留发出时的对象，避免复用标识后将旧回复归给新文档。丢失的回复不能无限占用记录。
+    // 当前驱动把会话放在命令末尾。只看尾部，避免解析截图、执行脚本和按键内容。
+    const sessionId = /,"sessionId":"([^"\\]{1,128})"\}$/.exec(message.slice(-160))?.[1]
+    const target = targets.get(sessionId)
+    if (pending.size >= 256) {
+      pending.delete(pending.keys().next().value)
+      evicted++
+    }
+    pending.set(id, { phase: phase(), method, target, at: performance.now() })
+    peak = Math.max(peak, pending.size)
+  }
+  function snapshot() {
+    const now = performance.now()
+    const requests = Array.from(pending.values())
+    const detached = requests.filter(request => request.target?.detached).length
+    const oldest = requests.slice(0, 3).map(request => ({
+      method: request.method, phase: request.phase, ageMs: Math.round(now - request.at),
+      target: request.target?.type ?? 'unknown', detached: request.target?.detached
+    }))
+    return { sent, replies, evicted, peak, pending: pending.size, detached, oldest, lastReply,
+      replyAgeMs: receivedAt === undefined ? undefined : Math.round(now - receivedAt) }
+  }
   ws.on('message', receive)
   ws.once('close', () => {
     ws.off('message', receive)
     targets.clear()
     pending.clear()
   })
-  return message => {
-    const { id, sessionId } = packet(message) ?? {}
-    if (!Number.isSafeInteger(id)) return
-    // 保留发出时的对象，避免复用标识后将旧回复归给新文档。丢失的回复不能无限占用记录。
-    if (pending.size >= 256) pending.delete(pending.keys().next().value)
-    pending.set(id, { phase: phase(), target: targets.get(sessionId) })
-  }
+  return { remember, snapshot }
 }
 
 export function watchPvSocket(socket, record, trace) {
@@ -81,11 +137,12 @@ export function watchPvSocket(socket, record, trace) {
   const key = Object.getOwnPropertySymbols(socket).find(s => s.description === 'websocket')
   const ws = key && socket[key]
   const supported = ws?._socket === socket && !!ws._receiver?.prependOnceListener
-  let first, lastMethod
+  let first, lastMethod, commands
   const restore = []
   const emit = (event, code, source) => {
+    const boundary = !first && commands ? { commands: commands.snapshot() } : undefined
     first ??= event
-    record({ event, first, code, source, lastMethod, read: socket.bytesRead, written: socket.bytesWritten })
+    record({ event, first, code, source, lastMethod, read: socket.bytesRead, written: socket.bytesWritten, ...boundary })
   }
   function observe(target, name, before) {
     const original = target[name]
@@ -103,18 +160,20 @@ export function watchPvSocket(socket, record, trace) {
     })
   }
   if (supported) {
-    const remember = trace ? watchPageRequests(ws, trace) : undefined
     ws._receiver.prependOnceListener('conclude', code => emit('peer-close', code))
     ws._receiver.prependOnceListener('error', error => emit('protocol-error', errorCode(error)))
+    // 只有 close 事件时也必须先拍下待回复队列，再释放记录。
     ws.once('close', code => emit('ws-closed', code))
+    if (trace) commands = watchCommands(ws, trace)
     observe(ws, 'close', code => emit('client-close', code, caller()))
     observe(ws, 'terminate', () => emit('client-terminate', undefined, caller()))
     observe(ws, 'send', message => {
-      // 从命令头识别最近的方法，追踪时也只将 Page.enable 交给目标核验。
+      // 只读取命令标识和方法名，额外的会话跟踪仅用于显式追踪。
       if (typeof message !== 'string') return
-      const method = /^\{"(?:id":\d+,"|)method":"([A-Za-z]+\.[A-Za-z]+)"/.exec(message.slice(0, 110))?.[1]
-      if (method) lastMethod = method
-      if (method === 'Page.enable') remember?.(message)
+      const header = /^\{"(?:id":(\d+),")?method":"([A-Za-z]+\.[A-Za-z]+)"/.exec(message.slice(0, 110))
+      if (!header) return
+      lastMethod = header[2]
+      commands?.remember(Number(header[1]), lastMethod, message)
     })
   }
   // 先于 ws 的自动 end/destroy 观察对端 FIN 和系统错误。Node 的读错误会先 destroy(err) 再发 error。
