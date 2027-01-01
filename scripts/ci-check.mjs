@@ -9,14 +9,18 @@ assert.equal(key, process.env.BUILD_TARGET)
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 assert.match(version, /^\d+\.\d+\.\d+$/)
 releaseSummary(version)
-async function run(command) {
+async function run(command, env = process.env) {
   console.log('::group::' + command)
-  const child = spawn(command, { shell: true, windowsHide: true })
+  const child = spawn(command, { shell: true, windowsHide: true, env })
   let tail = ''
+  let fatal = ''
   for (const stream of [child.stderr, child.stdout]) {
     stream.on('data', (chunk) => {
       process.stdout.write(chunk)
-      tail = (tail + String(chunk)).slice(-6000)
+      const output = tail + String(chunk)
+      // 原生调用栈可能挤掉 Node 首行错误，先截取原因，再保留末尾的进程退出信息。
+      fatal ||= output.match(/FATAL ERROR:[^\r\n]{1,400}/i)?.[0] ?? ''
+      tail = output.slice(-6000)
     })
   }
   const status = await new Promise((ok, fail) => {
@@ -25,7 +29,7 @@ async function run(command) {
   })
   console.log('::endgroup::')
   if (status !== 0) {
-    const reason = tail
+    const reason = (fatal ? fatal + ' ' + tail.slice(-1900) : tail)
       .replace(/\x1b\[[0-9;]*m/g, '')
       .replace(/https?:\/\/\S+/g, '[URL]')
       .replace(/\s+/g, ' ')
@@ -47,7 +51,11 @@ if (key === 'win-x64') {
   await run('npm run test:updater')
   await run('pwsh -NoProfile -File tests/integration/clean-dist.ps1')
 }
-await run('npm run dist:' + key.split('-')[0])
+// 与播放器、歌词副轨工作流保持相同的编译堆上限，后续安装包启动验收仍使用默认环境。
+await run('npm run dist:' + key.split('-')[0], {
+  ...process.env,
+  NODE_OPTIONS: '--max-old-space-size=6144'
+})
 // Linux 隐藏窗口会暂停界面时钟和频谱更新，仅在私有 Xvfb 中显示，让 LX 验证渲染出的 440 Hz 信号。
 const display = process.platform === 'linux' ? 'xvfb-run -a env LIGHTMUSIC_TEST_WINDOWS=visible ' : ''
 await run(display + 'node tests/integration/platform.mjs')
