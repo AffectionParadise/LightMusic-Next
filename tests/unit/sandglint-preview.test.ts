@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
-import { sandglintPreview } from '../../src/folia/sandglintPreview'
+import { softwarePreview } from '../../src/folia/softwarePreview'
 import { createFoliumHost } from '../../src/folia/foliumHost'
 
 const config = {
@@ -19,7 +19,7 @@ function setup(name = 'SwiftShader') {
     deleteSync: vi.fn(), isContextLost: vi.fn(() => false), flush: vi.fn(),
     SYNC_GPU_COMMANDS_COMPLETE: 0x9117, TIMEOUT_EXPIRED: 0x911b
   } as const
-  const budget = sandglintPreview(gl, () => host.isPreview(config.mode))
+  const budget = softwarePreview(gl, () => host.isPreview(config.mode))
   return { host, gl, budget, sync }
 }
 
@@ -75,6 +75,27 @@ it('不限制硬件、未知驱动、正常播放、静帧、导出、切换后�
   budget.presented()
   expect(gl.fenceSync).toHaveBeenCalledTimes(1)
   expect(gl.deleteSync).toHaveBeenCalledTimes(1)
+})
+
+it('失真频道的软件预览按相同比例缩放两轴，小画布、硬件和离开预览后的画面不降采样', () => {
+  const mode = 'mod:signal-channel:signal-channel'
+  const { host, gl } = setup('llvmpipe')
+  const preview = softwarePreview(gl, () => host.isPreview(mode))
+  expect(preview.limited()).toBe(false)
+  host.configure({ ...config, mode })
+  expect(preview.limited()).toBe(true)
+  expect(preview.scale(204, 160, 1.25)).toBe(1.25)
+  for (const [w, h] of [[801, 451], [451, 801], [1040, 690]]) {
+    const ratio = preview.scale(w, h, 1.75)
+    expect(w * ratio * h * ratio).toBeCloseTo(384 * 384)
+  }
+  for (const next of [{ staticMode: true }, { exporting: true }, { preview: false }]) {
+    host.configure({ ...config, mode, ...next })
+    expect(preview.scale(801, 451, 1.75)).toBe(1.75)
+    expect(preview.limited()).toBe(false)
+  }
+  expect(setup('Apple M2').budget.scale(801, 451, 2)).toBe(2)
+  expect(setup('').budget.scale(801, 451, 2)).toBe(2)
 })
 
 it('适配实际社区渲染器，保留暂停和重绘通路并在释放时清理', async () => {

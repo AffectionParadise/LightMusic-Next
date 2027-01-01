@@ -226,6 +226,16 @@ try {
       if (webGL && [
         'nebbia', 'mod:cocteau-dreams:lyric', 'mod:signal-channel:signal-channel'
       ].includes(id)) await host.waitForFunction(() => window.__foliaDraws?.gl2 > 0, undefined, { polling: 50 })
+      if (webGL && id === 'mod:signal-channel:signal-channel') {
+        // 绘制计数包含其他图层和编译准备。确认本次失真频道已交付可见画布，不能把退场层当成首帧。
+        await host.waitForFunction(mode => {
+          const canvas = document.querySelector(
+            '#stage[data-mode="' + mode + '"] [data-signal-state=ready] canvas:not([inert] *)'
+          )
+          return canvas?.width && canvas.height && canvas.clientWidth && canvas.clientHeight &&
+            canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+        }, id, { polling: 50 })
+      }
       if (webGL && id === 'mod:sandglint:sandglint') {
         // 该舞台同时挂载两张画布。驱动编译期间有可见占位画布，须等真实场景绘制后再操作。
         sandglint = await host.locator('#stage .sg-folia-root .is-painted canvas').elementHandle()
@@ -369,6 +379,8 @@ try {
       await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
     }
     await readouts.first().click()
+    if (id === 'mod:signal-channel:signal-channel')
+      assert.ok(await value.evaluate(el => el === document.activeElement), id + ' editor focus')
     if (sandglint && process.argv.includes('--restore-gl')) await restoreSandglint(sandglint, value)
     if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {
       // 即使用户暂缓输入，输入框也必须在预览前几帧保持打开。过去首次点击时短暂失焦会将其关闭。

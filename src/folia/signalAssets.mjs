@@ -21,9 +21,21 @@ export function emitSignalAssets(source, emit) {
   return result
 }
 
-// 频道号要随歌词更新。其余侧屏只依赖各自的刷新时刻，沿用原来的错峰刷新。
 export function adaptSignalScreens(code, once) {
-  let next = once(code, 'if (old !== ticks || lastCue !== cue)', 'if (old !== ticks || !lastCue || ((number || frame.reduced || index === 0) && lastCue !== cue))')
+  // 软件光栅化时，多重采样和后处理会让尚未完成的帧堆积。复用原引擎的 FXAA 通路，
+  // 仅收紧实时预览的绘制像素，不改变外层布局、交互坐标或原始歌词纹理。
+  let next = once(code, 'const gl = r.getContext();',
+    "const gl = r.getContext(); const preview = softwarePreview(gl, () => foliumHost.isPreview('mod:signal-channel:signal-channel'));")
+  next = once(next, 'const scale = Math.min(1920 / width, 1080 / height, devicePixelRatio) * quality;',
+    'const scale = preview.scale(width, height, Math.min(1920 / width, 1080 / height, devicePixelRatio) * quality);')
+  next = once(next, 'const msaa = supported.includes(4)', 'const msaa = preview.limited() ? 0 : supported.includes(4)')
+  next = once(next, 'draw: render,', 'draw: render, previewBusy: preview.busy,')
+  next = once(next, 'return !disposed && world.needsFrame();\n\t\t},',
+    'return !disposed && world.needsFrame();\n\t\t}, previewBusy: world.previewBusy,')
+  next = once(next, 'window.removeEventListener("zilux2:gpu-starved", onGpuStarved);',
+    'preview.release(); window.removeEventListener("zilux2:gpu-starved", onGpuStarved);')
+  // 频道号要随歌词更新。其余侧屏只依赖各自的刷新时刻，沿用原来的错峰刷新。
+  next = once(next, 'if (old !== ticks || lastCue !== cue)', 'if (old !== ticks || !lastCue || ((number || frame.reduced || index === 0) && lastCue !== cue))')
   // 只有顺序换句才能把当前纹理直接用作前一句。保留调色过渡前的画面，
   // 跳播、背景图案变化和换歌走原来的绘制路径。两张纹理循环使用，采样质量相同。
   next = once(next, 'mat.history.colorSpace = SRGBColorSpace;', `mat.history.colorSpace = SRGBColorSpace;
