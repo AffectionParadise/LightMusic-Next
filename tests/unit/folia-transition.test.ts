@@ -411,6 +411,47 @@ it('allows a one-off refresh after a pause or seek clears a busy Machi frame', (
   expect(gl.clientWaitSync).toHaveBeenCalledOnce()
 })
 
+it('町景低核软件绘制在重帧后交还时间给字幕，首绘与长时间暂停不附加等待', () => {
+  const { gl, context } = graphics()
+  const pacer = new ScenePacer()
+  setSoftwarePlayback(true)
+  pacer.submitted(context, 0, { dataset: {} })
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  expect(pacer.readyForScene(context, 90, 4)).toBe(false)
+  expect(pacer.readyForScene(context, 280, 4)).toBe(true)
+  pacer.submitted(context, 280)
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  expect(pacer.readyForScene(context, 320, 4)).toBe(false)
+  pacer.refresh(context)
+  expect(pacer.readyForScene(context, 700, 4)).toBe(false)
+  expect(pacer.readyForScene(context, 799, 4)).toBe(false)
+  expect(pacer.readyForScene(context, 800, 4)).toBe(true)
+  pacer.submitted(context, 801)
+  expect(pacer.readyForScene(context, 5555, 4)).toBe(true)
+  expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+  pacer.submitted(context, 6000)
+  gl.clientWaitSync.mockReturnValueOnce(gl.TIMEOUT_EXPIRED)
+  expect(pacer.readyForScene(context, 6050, 8)).toBe(false)
+  pacer.refresh(context)
+  expect(pacer.readyForScene(context, 6300, 8)).toBe(true)
+})
+
+it('低核场景遇到失效栅栏时立即恢复，不把驱动错误记作长帧', () => {
+  setSoftwarePlayback(true)
+  for (const failure of ['失效', '等待失败']) {
+    const { gl, context } = graphics()
+    const pacer = new ScenePacer()
+    pacer.submitted(context, 10)
+    gl.clientWaitSync.mockReturnValue(gl.TIMEOUT_EXPIRED)
+    expect(pacer.readyForScene(context, 210, 4)).toBe(false)
+    if (failure === '等待失败') gl.clientWaitSync.mockReturnValueOnce(gl.WAIT_FAILED)
+    else gl.isSync.mockReturnValueOnce(false)
+    expect(pacer.readyForScene(context, 520, 4)).toBe(true)
+    expect(gl.deleteSync).toHaveBeenCalledOnce()
+    expect(pacer.readyForScene(context, 521, 4)).toBe(true)
+  }
+})
+
 it('町景软件绘制期间连续定位不冲掉栅栏，最新画面只补交一次', () => {
   const { gl, context } = graphics()
   const pacer = new ScenePacer()
@@ -479,6 +520,35 @@ it('软件重帧结束时仅让出一次机会，短帧和空闲后的首次唤�
   expect(pacer.ready(context, 3075)).toBe(true)
   setSoftwarePlayback(false)
   expect(softwareSceneRatio(2, 4)).toBe(2)
+})
+
+it('暂停定位期间忙碌的软件场景在栅栏完成后让出时间，换上下文和退出不延续等待', () => {
+  const a = graphics(), b = graphics()
+  const queue = new SoftwareFrames()
+  setSoftwarePlayback(true)
+  vi.stubGlobal('navigator', { hardwareConcurrency: 4 })
+  try {
+    expect(queue.begin(a.context)).toBe(true)
+    queue.end()
+    a.gl.clientWaitSync.mockReturnValueOnce(a.gl.TIMEOUT_EXPIRED)
+    expect(queue.begin(a.context, true)).toBe(false)
+    vi.advanceTimersByTime(450)
+    expect(queue.begin(a.context, true)).toBe(false)
+    vi.advanceTimersByTime(99)
+    expect(queue.begin(a.context, true)).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(queue.begin(a.context, true)).toBe(true)
+    queue.end()
+    a.gl.clientWaitSync.mockReturnValueOnce(a.gl.TIMEOUT_EXPIRED)
+    expect(queue.begin(a.context, true)).toBe(false)
+    vi.advanceTimersByTime(300)
+    expect(queue.begin(a.context, true)).toBe(false)
+    expect(queue.begin(b.context)).toBe(true)
+    expect(a.gl.deleteSync).toHaveBeenCalledTimes(2)
+  } finally {
+    queue.dispose()
+    vi.unstubAllGlobals()
+  }
 })
 
 it('镜台与雾窗合并忙碌期间的补绘，切换上下文只清理原队列，硬件与导出不等待', () => {

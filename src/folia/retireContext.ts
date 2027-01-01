@@ -145,20 +145,33 @@ export function softwareSceneRatio(ratio: number, cores = globalThis.navigator?.
 }
 
 // 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
-export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: number }>(
+export function machiPlaybackQuality<T extends {
+  dof: boolean
+  pixelRatio?: number
+  samples?: number
+  shadowMapSize?: number
+}>(
   quality: T, cores = globalThis.navigator?.hardwareConcurrency,
   area = globalThis.innerWidth * globalThis.innerHeight
 ) {
   if (!isSoftwarePlayback()) return quality
   // 暂停定位不参与上游自动降档，四核软件光栅仍需同时合成三维场景、氛围和镜头。
-  // 大视口给这三道离屏绘制留约八万像素，倍率最低降至 1/4，保留用户更低的设定。
-  // 招牌纹理、外层字幕和逻辑视口始终按原尺寸布局。
-  if (quality.pixelRatio !== undefined) {
-    const limit = cores > 0 && cores <= 4 && area > 0 ? Math.max(0.25, Math.sqrt(80000 / area)) : Infinity
-    const pixelRatio = Math.min(softwareSceneRatio(quality.pixelRatio, cores), limit)
-    if (pixelRatio !== quality.pixelRatio) return { ...quality, dof: false, pixelRatio }
-  }
-  return quality.dof ? { ...quality, dof: false } : quality
+  // 离屏绘制保留约八万像素，倍率最低降至 1/4，保留用户更低的设定。
+  // 四核及以下的软件设备共用一条绘图队列，暂停时上游不会自动降档。
+  // 保留后期抗锯齿，避免每个场景像素再次做四重采样。阴影尺寸单独限制，不影响招牌与正文。
+  const compact = cores > 0 && cores <= 4
+  const limit = compact && area > 0 ? Math.max(0.25, Math.sqrt(80000 / area)) : Infinity
+  const pixelRatio = quality.pixelRatio === undefined ? undefined :
+    Math.min(softwareSceneRatio(quality.pixelRatio, cores), limit)
+  const samples = compact && quality.samples ? 0 : quality.samples
+  const shadowMapSize = compact && quality.shadowMapSize ? Math.min(quality.shadowMapSize, 512) : quality.shadowMapSize
+  if (!quality.dof && quality.pixelRatio === pixelRatio && quality.samples === samples &&
+      quality.shadowMapSize === shadowMapSize) return quality
+  const adjusted = { ...quality, dof: false }
+  if (pixelRatio !== undefined) adjusted.pixelRatio = pixelRatio
+  if (samples !== undefined) adjusted.samples = samples
+  if (shadowMapSize !== undefined) adjusted.shadowMapSize = shadowMapSize
+  return adjusted
 }
 
 // 镜台持续请求帧，雾窗暂停时只会按需唤醒。各自只持有一张在途画面，
@@ -177,7 +190,7 @@ export class SoftwareFrames {
       this.owner = gl
     }
     if (urgent) this.pacer.refresh(gl)
-    return this.pacer.ready(gl, performance.now())
+    return this.pacer.readyForScene(gl, performance.now())
   }
 
   end() {
@@ -199,6 +212,16 @@ export class ScenePacer {
   private blocked = false
   private urgent = false
 
+  private restUntil = 0
+
+  // 町景、雾笺、镜台等软件场景完成重帧后，先留时间给宿主时钟和字幕。帧回调可能带着排队前的时间戳，
+  // 用实际轮询时刻计算间隔，不让恢复播放后的过期回调连续提交场景。首帧不额外等待。
+  readyForScene(gl: WebGL2RenderingContext, now: number, cores = globalThis.navigator?.hardwareConcurrency) {
+    const compact = isSoftwarePlayback() && cores > 0 && cores <= 4
+    if (!compact) this.restUntil = 0
+    return this.ready(gl, now, compact)
+  }
+
   startWarmup(degrade: number) {
     if (degrade > 0) this.restoreAt = performance.now() + 2000
   }
@@ -210,11 +233,12 @@ export class ScenePacer {
     return degrade > 0
   }
 
-  ready(gl: WebGL2RenderingContext, now: number) {
+  ready(gl: WebGL2RenderingContext, now: number, compact = false) {
     if (gl.isContextLost()) {
       this.clear(gl)
       return false
     }
+    if (compact && now < this.restUntil) return false
     if (!this.pending) return true
     const status = gl.clientWaitSync(this.pending, 0, 0)
     // 软件首帧可能仍在编译着色器。由舞台原有的加载时限兜底，不能在 500 毫秒后
@@ -228,9 +252,16 @@ export class ScenePacer {
     }
     // 确认实际阻塞过的重帧结束后，让一次调度机会给积压的时钟与字幕。
     // 初次等待首绘、暂停后首次唤醒和异常栅栏仍沿用原路径。
-    const yieldFrame = this.blocked && !this.urgent && !this.firstCanvas && isSoftwarePlayback() &&
-      status !== gl.WAIT_FAILED && status !== gl.TIMEOUT_EXPIRED && now - this.submittedAt >= 120
+    // 栅栏失效也会清空 pending，只有真正完成的绘制才需要让出下一帧。
+    const completed = this.blocked && !this.firstCanvas && isSoftwarePlayback() &&
+      status !== gl.WAIT_FAILED && status !== gl.TIMEOUT_EXPIRED
+    const cost = now - this.submittedAt
+    const yieldFrame = completed && !this.urgent && cost >= 120
     this.clear(gl)
+    if (completed && compact && cost >= 100) {
+      this.restUntil = now + Math.min(100, cost / 3)
+      return false
+    }
     return !yieldFrame
   }
 
@@ -256,6 +287,7 @@ export class ScenePacer {
   }
 
   clear(gl: WebGL2RenderingContext) {
+    this.restUntil = 0
     this.blocked = false
     this.urgent = false
     if (this.firstCanvas) {

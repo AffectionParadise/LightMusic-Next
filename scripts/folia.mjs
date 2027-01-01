@@ -34,8 +34,12 @@ async function compile(work, outDir) {
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
   if (digest !== '0947e49660ef15a75068cc2b452c0cebe29ce5222ab66a5711c965876348e5b0')
     throw Error('Folia v0.8.6 archive checksum mismatch')
+  // Git Bash 可能优先命中把盘符冒号当作远端主机分隔符的 GNU tar。优先用原生工具处理绝对路径。
+  const systemTar = process.platform === 'win32' && process.env.SystemRoot
+    ? join(process.env.SystemRoot, 'System32', 'tar.exe')
+    : undefined
   execFileSync(
-    'tar',
+    systemTar && existsSync(systemTar) ? systemTar : 'tar',
     [
       '-xzf',
       archive,
@@ -282,7 +286,7 @@ async function compile(work, outDir) {
                 .replace(seek, seek + ' this.pacer.refresh(this.renderer.getContext());')
                 .replace(render, `
         const gl = this.renderer.getContext();
-        if (!this.pacer.ready(gl, now)) {
+        if (!this.pacer.readyForScene(gl, performance.now())) {
             if (!gl.isContextLost()) this.raf = requestAnimationFrame(this.frame);
             return;
         }
@@ -594,6 +598,7 @@ export function foliaCachePath() {
     join(vendor, 'build-renderer.mjs'),
     join(vendor, 'inventory.mjs'),
     join(vendor, 'lizi-adapter.mjs'),
+    join(vendor, 'lizi-river.mjs'),
     join(root, 'LICENSE'),
     join(vendor, 'visualizers.mjs'),
     join(root, 'package-lock.json'),

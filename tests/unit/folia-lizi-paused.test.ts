@@ -258,6 +258,62 @@ it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下�
   expect(effects).toEqual(['rings', 'wakes', 'mist', 'rain', 'birds'])
 })
 
+it('内嵌公路已有尺寸就加载，零尺寸待布局完成，迟到通知不重复挂载', async () => {
+  const { default: make } = await import(plugin)
+  const path = resolve('third-party/folia/mods/lizi', highway, 'client.mjs')
+  const code = make().transform(readFileSync(path, 'utf8'), path) as string
+  const start = code.indexOf('const attach = () =>')
+  const end = code.indexOf('    attach();', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  for (const width of [0, 350]) {
+    let resize!: () => void
+    const frame = { parentNode: null as unknown, srcdoc: '' }
+    const root = { clientWidth: width, clientHeight: 200, isConnected: true,
+      appendChild: vi.fn(() => { frame.parentNode = true }) }
+    runInNewContext(code.slice(start, end) + 'attach()', {
+      root, frame, html: '页面',
+      ResizeObserver: class {
+        constructor(fn: () => void) { resize = fn }
+        observe() {}
+        disconnect() {}
+      }
+    })
+    expect(frame.srcdoc).toBe(width ? '页面' : '')
+    root.clientWidth = 350
+    resize()
+    resize()
+    expect(root.appendChild).toHaveBeenCalledOnce()
+    expect(frame.srcdoc).toBe('页面')
+  }
+})
+
+it('烟雨江南河岸移近时恢复全部静态体素，每个实例保留自己的颜色与变换', async () => {
+  const { html } = await stage(rain)
+  const start = html.indexOf('function prepareRiverBank(')
+  const stop = html.indexOf('function buildChunk(id)', start)
+  expect(start).toBeGreaterThan(0)
+  expect(stop).toBeGreaterThan(start)
+  const prepare = runInNewContext(html.slice(start, stop) + 'prepareRiverBank')
+  const matrices = new Float32Array(48)
+  for (const [i, edge] of [0.1, 0.6, 0.35].entries()) {
+    matrices[i * 16 + 5] = edge
+    matrices[i * 16 + 12] = i
+  }
+  const tints = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  const mesh = { count: 3, instanceMatrix: { array: matrices }, instanceColor: { array: tints } }
+  const batch = { mesh, detail: vi.fn() }
+  prepare(batch)
+  batch.detail(58)
+  expect(mesh.count).toBe(1)
+  batch.detail(32)
+  expect(mesh.count).toBe(2)
+  batch.detail(2)
+  expect(mesh.count).toBe(3)
+  expect([matrices[12], matrices[28], matrices[44]]).toEqual([1, 2, 0])
+  expect([...tints]).toEqual([3, 4, 5, 6, 7, 8, 0, 1, 2])
+})
+
 it.each([true, false])('公路软件模式 %s 只在真实场景绘制后分批补入远景，暂停和释放均有边界', async software => {
   const { html } = await stage(highway)
   const start = html.indexOf('  if (lmPausedDraw) {\n    buildSky();')
@@ -292,6 +348,27 @@ it.each([true, false])('公路软件模式 %s 只在真实场景绘制后分批�
   expect(draws.sort()).toEqual(layers.sort())
 })
 
+it.each([rain, highway])('%s 在离开文档时释放资源，缓存的页面保留，软件绘制避免同步丢弃上下文', async id => {
+  const { html } = await stage(id)
+  const start = html.indexOf('window.addEventListener("pagehide", function(event){')
+  expect(start).toBeGreaterThan(0)
+  const hook = html.slice(start, html.indexOf('\n});', start) + 4)
+  for (const software of [false, true]) {
+    const renderer = { dispose: vi.fn(), forceContextLoss: vi.fn() }
+    const register = vi.fn()
+    runInNewContext(hook, {
+      renderer, window: { addEventListener: register }, lmPausedDraw: software ? () => true : null
+    })
+    const onHide = register.mock.calls[0]![1]
+    onHide({ persisted: true })
+    expect(renderer.dispose).not.toHaveBeenCalled()
+    expect(renderer.forceContextLoss).not.toHaveBeenCalled()
+    onHide({ persisted: false })
+    expect(renderer.dispose).toHaveBeenCalledOnce()
+    expect(renderer.forceContextLoss).toHaveBeenCalledTimes(software ? 0 : 1)
+  }
+})
+
 it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公路初次绘制与缩放倍率一致', async software => {
   const window = { __lmSoftwarePlayback: software, devicePixelRatio: 2 }
   const { html } = await stage(rain)
@@ -301,6 +378,10 @@ it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公�
   const ratios: number[] = []
   const renderer = { setPixelRatio(x: number) { ratios.push(x) } }
   const lmPausedDraw = software ? () => true : null
+  const rainRatio = html.match(/renderer\.setPixelRatio\([^;]+;/)![0]
+  runInNewContext(rainRatio, { renderer, window, lmPausedDraw })
+  expect(ratios).toEqual([software ? 0.75 : 1])
+  ratios.length = 0
   const calls = road.match(/renderer\.setPixelRatio\([^;]+;/g)!
   runInNewContext(calls.join('\n'), { renderer, window, lmPausedDraw })
   expect(ratios).toEqual(software ? [0.5, 0.5] : [2, 2])
