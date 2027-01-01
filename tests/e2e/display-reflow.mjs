@@ -258,8 +258,17 @@ try {
   })
   try {
     await w.waitForTimeout(350)
-    const actual = await win.evaluate(b => b.getNormalBounds())
-    console.log('stale primary', JSON.stringify({ fallback, actual }))
+    // 分数缩放下原生边框可能向外取整。另测客户区和真实视口，避免用边框容差掩盖内容裁切。
+    const { actual, client, zoom } = await win.evaluate(b => ({
+      actual: b.getNormalBounds(), client: b.getContentBounds(), zoom: b.webContents.getZoomFactor()
+    }))
+    const [width, height] = await w.evaluate(() => [innerWidth, innerHeight])
+    console.log('stale primary', JSON.stringify({ fallback, actual, client, width, height, zoom }))
+    if (client.x < fallback.x - 1 || client.y < fallback.y - 1 ||
+        client.x + client.width > fallback.x + fallback.width + 1 ||
+        client.y + client.height > fallback.y + fallback.height + 1 ||
+        Math.abs(width * zoom - client.width) > 1 || Math.abs(height * zoom - client.height) > 1)
+      issues.push(['client clipping', client, width, height, zoom])
     if (actual.x < fallback.x - 2 || actual.y < fallback.y - 2 ||
         actual.x + actual.width > fallback.x + fallback.width + 2 ||
         actual.y + actual.height > fallback.y + fallback.height + 2) issues.push(['unplug', actual])
