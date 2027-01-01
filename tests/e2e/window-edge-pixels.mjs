@@ -1,13 +1,15 @@
 // 仅在本地 Windows 桌面显式运行。使用独立资料、离线登录页和本机 OBS 端口。
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { release, tmpdir } from 'node:os'
+import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { _electron as electron } from 'playwright'
 import { sample } from '../helpers/hls-sample.mjs'
 import { waitForMiniReady } from '../helpers/mini-ready.mjs'
+import { scaleArgs } from '../helpers/window-motion-model.mjs'
+import { temporaryProfile } from '../helpers/electron-session.mjs'
 
 assert.equal(process.platform, 'win32', '需要 Windows 本地桌面')
 const pipMode = Number(release().split('.')[2]) < 22000 ? 'flat' : 'system'
@@ -20,7 +22,7 @@ let runs = 0
 async function run(name, scenario) {
   if (only && name !== only) return
   runs++
-  using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-edges-'))
+  await using profile = await temporaryProfile('lm-edges-')
   const prefs = {
     language: 'zh', playerMaterial: name === 'alpha' ? 'transparent' : 'follow',
     material: 'none', shadow: true, mainTop: name === 'alpha', autoCheckUpdates: false, onlineLyrics: false,
@@ -35,7 +37,8 @@ async function run(name, scenario) {
     LIGHTMUSIC_TEST_WINDOWS: name === 'wallpaper' ? 'hidden' : 'visible'
   }
   delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio', '--disable-audio-output'] })
+  const args = [resolve('.'), '--mute-audio', '--disable-audio-output', ...scaleArgs(env.LIGHTMUSIC_WINDOW_AUDIT)]
+  const app = await electron.launch({ env, args })
   try {
     const main = await app.firstWindow()
     await main.locator('main').waitFor()
@@ -78,7 +81,8 @@ await run('pip', async ({ app, main, dir, send, patch, open, check }) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
   }, join(dir, 'sample.mp4'))
   assert.match(await send({ type: 'files' }), /已添加/)
-  await main.locator('[data-track="sample"]').dblclick()
+  // 行中心在高缩放下可能是歌手等独立按钮。通过行自身的键盘入口播放，再确认视频确实在推进。
+  await main.locator('[data-track="sample"]').press('Enter')
   await main.waitForFunction(() => document.querySelector('.video video')?.currentTime > 0.15)
   await main.getByRole('button', { name: '暂停', exact: true }).first().click()
   await main.waitForFunction(() => document.querySelector('.video video').paused)
@@ -119,15 +123,26 @@ await run('mini', async ({ app, main, send, patch, check }) => {
   }
 })
 
-await run('desktop', async ({ send, open, check }) => {
+await run('desktop', async ({ app, send, open, check }) => {
   const desk = await open(() => send({ type: 'desktop' }), '.desk-reading')
   await check(desk, 'desktop lyrics')
   await desk.locator('.desk-reading').hover()
   await desk.locator('.desktop.editing .desk-tools').waitFor()
+  // 扩展原生区域时系统可能发出指针离开。用键盘接管浮层，测量后复查，不能把已收起的画面判为通过。
+  const retainTools = async () => {
+    await desk.keyboard.press('Tab')
+    await desk.waitForFunction(() => document.hasFocus() && !!document.querySelector('.desktop.editing :focus-visible'))
+  }
+  const win = await app.browserWindow(desk)
+  await win.evaluate(w => w.focus())
+  await retainTools()
   await check(desk, 'desktop toolbar')
+  assert(await desk.locator('.desktop.editing .desk-tools').isVisible())
   await desk.locator('[data-tip="显示选项"]').click()
   await desk.locator('.desk-choices').waitFor()
+  await retainTools()
   await check(desk, 'desktop options')
+  assert(await desk.locator('.desk-choices').isVisible())
 })
 
 await run('island', async ({ send, open, check }) => {

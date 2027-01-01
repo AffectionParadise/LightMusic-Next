@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { centered, connectionKey, inspectTarget } from '../helpers/window-hardware.mjs'
-import { capabilities, checkEvidence, frameDefect, itinerary, motionBands, pathBetween, registration, testSize } from '../helpers/window-motion-model.mjs'
+import {
+  capabilities, checkEvidence, frameDefect, itinerary, motionBands, pathBetween, registration,
+  reversals, rimSpeck, scaleArgs, stressPath, stressPlan, testSize
+} from '../helpers/window-motion-model.mjs'
 
 const home = { name: 'A', primary: true, physical: true, left: 0, top: 0, right: 1920, bottom: 1080, dpi: 120 }
 const left = { name: 'B', primary: false, physical: true, left: -2560, top: -300, right: 0, bottom: 1140, dpi: 144 }
@@ -71,6 +74,63 @@ test('跨屏缺回程、未收到通知、未实际拖动或仅逻辑尺寸变�
   const bad = example()
   bad.defects.push({ fault: '白帧' })
   assert(check(bad).length)
+})
+
+test('五档模拟仅用于本机验收，不替代混合屏实测和真实 DPI', () => {
+  assert.deepEqual(stressPlan([], 'local'), [{ rounds: 0 }])
+  assert.deepEqual(scaleArgs('{}'), [])
+  const plan = stressPlan(['--stress=3'], 'local')
+  assert.deepEqual(plan.map(item => scaleArgs(JSON.stringify(item))[0]),
+    ['1', '1.25', '1.5', '1.75', '2'].map(n => '--force-device-scale-factor=' + n))
+  assert.throws(() => scaleArgs('{"percent":210}'))
+  assert.throws(() => stressPlan(['--stress=3'], 'mixed'))
+  for (const args of [['--stress=1'], ['--stress=2.5'], ['--stress=21'], ['--stress=3', '--stress=4']])
+    assert.throws(() => stressPlan(args, 'local'))
+  assert.deepEqual(testSize([{ ...home, work: home }], [1000, 600], [500, 360], 200), [928, 508])
+})
+
+test('快速移窗必须发生反向，最后回到工作区中心', () => {
+  const target = centered(home, 900, 600)
+  const points = stressPath(target, target, home, [900, 600], 3)
+  assert.deepEqual(points.at(-1), target)
+  assert(points.every(([x, y]) => x >= 0 && y >= 0 && x + 900 <= 1920 && y + 600 <= 1080))
+  assert(reversals(points.map(p => p[0])) >= 5)
+  assert.equal(reversals([2, 2, 5, 5, 8, 5, 5, 7]), 2)
+})
+
+test('模拟缩放逐轮核验，还原失败不能被最后一轮成功覆盖', () => {
+  const step = { percent: 200, rounds: 3 }
+  const item = { ...example(), ...step }
+  const cycles = Array.from({ length: 3 }, () => ({ maxFrames: 4, restoreFrames: 4 }))
+  const visit = { ...item.visits[0], zoom: 1.25, pixelRatio: 2.5, moveReversals: 6, moveFrames: 12,
+    resizeReversals: 5, cycles }
+  const check = change => checkEvidence({ ...item, visits: [{ ...visit, ...change }] }, [home], false, step)
+  assert.deepEqual(check({}), [])
+  for (const change of [{ dpi: 192 }, { pixelRatio: 2 }, { moveReversals: 4 }, { resizeReversals: 3 },
+    { cycles: cycles.slice(1) }, { cycles: [{ maxFrames: 2, restoreFrames: 0 }, ...cycles.slice(1)] }])
+    assert(check(change).length)
+  const work = { left: 0, top: 0, right: 2560, bottom: 1540 }
+  const transparent = { ...item, name: 'player transparent', visits: [{ ...visit, cycles }] }
+  const verify = () => checkEvidence(transparent, [{ ...home, work }], false, step)
+  for (const cycle of cycles) cycle.maxBounds = [0, 0, 2560, 1540]
+  assert.deepEqual(verify(), [])
+  cycles[0].maxBounds = [0, 0, 2561, 1541]
+  assert(verify().includes('透明窗口最大化未贴合物理工作区'))
+})
+
+test('移动中定位四边和角内的单独黑白点，不将轮廓外的桌面计入', () => {
+  const stride = 150, width = 120, height = 100
+  const pixels = Buffer.alloc(stride * height * 4)
+  const read = () => rimSpeck(pixels, stride, width, height, 4)
+  assert.equal(read(), undefined)
+  for (const [x, y, side] of [[20, 12, '上'], [60, 99, '下'], [0, 52, '左'], [119, 52, '右']]) {
+    pixels.fill(Buffer.from([27, 58, 75, 255]))
+    const k = (y * stride + x) * 4
+    pixels.fill(255, k, k + 4)
+    assert.equal(read()[0], side)
+    pixels.fill(0, k, k + 4)
+    assert.match(read(), /黑点/)
+  }
 })
 
 test('固定浮层保留移窗与像素核对，画中画保留缩放，只有可最大化窗口执行还原', () => {

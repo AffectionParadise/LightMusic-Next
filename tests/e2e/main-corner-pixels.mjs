@@ -1,15 +1,17 @@
 // 只在本地 Windows 桌面运行。合成后的亮点不会出现在 capturePage() 中。
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { release, tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
+import { scaleArgs } from '../helpers/window-motion-model.mjs'
+import { temporaryProfile } from '../helpers/electron-session.mjs'
 
 const build = Number(release().split('.')[2])
 assert.equal(process.platform, 'win32', '需要 Windows 本地桌面')
 assert(process.argv.includes('--desktop-pixels'), 'Supply --desktop-pixels on a local desktop')
 const { checkWindowPixels } = await import('../helpers/window-edge-pixels.mjs')
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-corner-pixels-'))
+await using profile = await temporaryProfile('lm-corner-pixels-')
 const prefs = {
   playerMaterial: 'follow', material: 'none', shadow: true, mainTop: true, autoCheckUpdates: false,
   hotSearch: false, suggest: false, autoResume: false, onlineLyrics: false, reduce: true
@@ -17,7 +19,8 @@ const prefs = {
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({ version: 1, data: {}, lists: [], prefs }))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio', '--disable-audio-output'] })
+const args = [resolve('.'), '--mute-audio', '--disable-audio-output', ...scaleArgs(env.LIGHTMUSIC_WINDOW_AUDIT)]
+const app = await electron.launch({ env, args })
 try {
   const page = await app.firstWindow()
   await page.locator('main').waitFor()

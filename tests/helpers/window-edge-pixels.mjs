@@ -27,6 +27,7 @@ const attribute = koffi.load('dwmapi.dll')
   .func('int32 __stdcall DwmGetWindowAttribute(uintptr_t,uint32,void*,uint32)')
 const board = [29, 29, 29]
 const fill = [75, 58, 27]
+const { percent } = JSON.parse(process.env.LIGHTMUSIC_WINDOW_AUDIT || '{}')
 
 export async function frameOrigin(app, win) {
   const handle = await win.evaluate((w) => {
@@ -57,7 +58,8 @@ function measure(hwnd, mode, reference, name, edge) {
     const height = box.readInt32LE(12)
     const x = point.readInt32LE()
     const y = point.readInt32LE(4)
-    const scale = dpi(hwnd) / 96
+    // 系统标题栏与 DWM 圆角服从原生 DPI。只有应用自绘的圆角和透明轮廓跟随强制设备比例。
+    const scale = percent && ['clip', 'soft', 'alpha'].includes(mode) ? percent / 100 : dpi(hwnd) / 96
     assert(width > 40 && height > 20 && scale > 0)
     assert(rect(hwnd, box))
     const dx = x - box.readInt32LE()
@@ -89,11 +91,19 @@ function measure(hwnd, mode, reference, name, edge) {
     const shadow = (i, j) => outside(i < width / 2 ? 0 : width + 1, j < height / 2 ? 0 : height + 1)
     const radius = Math.ceil(26 * scale)
     if (reference) {
-      // 分数 DPI 下 Chromium 的合成表面会向外取整。始终以物理客户区限定采样，按位图自身的行宽寻址。
-      assert(reference.width >= width && reference.width <= width + 1 &&
-        reference.height >= height && reference.height <= height + 1, name + ' capture size')
+      // Chromium 先按整 DIP 分配视口，再转换为物理像素。验证实际位图行距，逐像素检查整个客户区。
+      const fits = (value, extent, viewport) => value >= extent && value - extent <= Math.ceil(scale) &&
+        (value === extent || value === Math.ceil(viewport) || value === Math.floor(viewport))
+      assert(fits(reference.width, width, reference.viewport[0]) && fits(reference.height, height, reference.viewport[1]) &&
+        reference.data.length === reference.width * reference.height * 4,
+        name + ' 位图与客户区不符 ' + [reference.width, reference.height, width, height, ...reference.viewport, scale])
+      if (name.startsWith('mini alpha')) {
+        assert(reference.mini && Math.abs(reference.mini[0] - width) < 0.5 && Math.abs(reference.mini[1] - height) < 0.5,
+          name + ' 迷你窗外壳未贴合客户区 ' + [reference.mini, width, height])
+      }
     } else {
-      assert(inRange(pixel(width >> 1, height >> 1), fill), name + ' fill')
+      const center = pixel(width >> 1, height >> 1)
+      assert(inRange(center, fill), name + ' 中心测试色不符 ' + center + ' 客户区 ' + [x, y, width, height])
       if (outside) {
         for (const i of [0, width - 1]) for (const j of [0, height - 1]) {
           assert(inRange(shadow(i, j), [17, 17, 17], board), name + ' shadow ' + [i, j])
@@ -141,7 +151,10 @@ function measure(hwnd, mode, reference, name, edge) {
       const mismatch = checkAlphaRim(width, height, alpha, (i, j) => matches(i, j, pixel(i, j)))
       if (mismatch) {
         const { x: i, y: j } = mismatch
-        issues.push({ name: 'panel', ...mismatch, alpha: alpha(i, j), rgb: pixel(i, j) })
+        const k = (j * reference.width + i) * 4
+        issues.push({ name: 'panel', ...mismatch, alpha: alpha(i, j), rgb: pixel(i, j),
+          source: [...reference.data.subarray(k, k + 4)], size: [width, height, reference.width, reference.height],
+          clipped: !!shape && !contains(mask, i + dx, j + dy) })
       }
     }
     if (outside) {
@@ -152,7 +165,8 @@ function measure(hwnd, mode, reference, name, edge) {
         return inRange(rgb, edge, corner ? [17, 17, 17] : edge)
       }
       for (const j of [0, height + 1]) for (let i = 0; i <= width + 1; i++)
-        assert(line(i, j, Math.min(i, width + 1 - i) < 10 * scale), name + ' outer row ' + [i, j] + ' ' + outside(i, j))
+        assert(line(i, j, Math.min(i, width + 1 - i) < 10 * scale),
+          name + ' outer row ' + [i, j] + ' ' + outside(i, j) + ' expected ' + edge)
       for (const i of [0, width + 1]) for (let j = 1; j <= height; j++)
         assert(line(i, j, Math.min(j, height + 1 - j) < 10 * scale), name + ' outer column ' + [i, j] + ' ' + outside(i, j))
     }
@@ -195,7 +209,7 @@ export async function checkWindowPixels(app, page, name, mode, options = {}) {
       size: w.getSize(), minimum: w.getMinimumSize(), resizable: w.isResizable()
     }))
     if (capabilities(name, { resizable }).resize) {
-      const fit = testSize(route, size, minimum)
+      const fit = testSize(route, size, minimum, percent)
       if (fit.some((v, i) => size[i] !== v)) {
         await win.evaluate((w, values) => { w.setSize(...values); w.center() }, fit)
         await delay(350)
@@ -208,6 +222,30 @@ export async function checkWindowPixels(app, page, name, mode, options = {}) {
     await checkMotion(app, page, name, (label, maximized) =>
       checkStill(app, page, name + ' ' + label, maximized ? 'flat' : mode))
   }
+}
+
+// 分数缩放时 capturePage 会按 DIP 重新取样，个别边缘颜色与实际提交的像素不同。
+// 从被测窗口读取合成表面，保留透明通道和原始行距。连接仅用于当前独立测试窗，不保存图像。
+async function surfaceReference(app, win, page) {
+  const layout = await page.evaluate(() => {
+    const box = document.querySelector('.mini')?.getBoundingClientRect()
+    const physical = (width, height) => [width * devicePixelRatio, height * devicePixelRatio]
+    return { viewport: physical(innerWidth, innerHeight), mini: box && physical(box.width, box.height) }
+  })
+  const frame = await app.evaluate(async ({ nativeImage }, w) => {
+    const debuggerClient = w.webContents.debugger
+    debuggerClient.attach('1.3')
+    try {
+      const { data } = await debuggerClient.sendCommand('Page.captureScreenshot', {
+        format: 'png', fromSurface: true, captureBeyondViewport: false
+      })
+      const image = nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+      return { ...image.getSize(), data: image.toBitmap().toString('base64') }
+    } finally {
+      debuggerClient.detach()
+    }
+  }, win)
+  return { ...frame, ...layout, data: Buffer.from(frame.data, 'base64') }
 }
 
 async function checkStill(app, page, name, mode, { resizeBacking = false } = {}) {
@@ -255,11 +293,10 @@ async function checkStill(app, page, name, mode, { resizeBacking = false } = {})
     await delay(350)
     await win.evaluate((w) => w.moveTop())
     assert(order(BigInt(backdrop), BigInt(handle), 0, 0, 0, 0, 0x13))
-    const reference = mode === 'alpha' && await win.evaluate(async (w) => {
-      const img = await w.webContents.capturePage()
-      return { ...img.getSize(), data: img.toBitmap().toString('base64') }
-    })
-    if (reference) reference.data = Buffer.from(reference.data, 'base64')
+    // 往返切换材质和最大化时等待定位层提交，避免把测试面尚未显示的旧帧用作静态基准。
+    if (percent) await page.waitForFunction(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), null, { timeout: 3000 })
+    const reference = mode === 'alpha' && await surfaceReference(app, win, page)
     let edge
     if (mode === 'material') {
       const color = await page.locator('main').first().evaluate((el) => getComputedStyle(el).getPropertyValue('--base').trim())

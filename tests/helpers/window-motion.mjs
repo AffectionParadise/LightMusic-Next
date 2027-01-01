@@ -4,7 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import koffi from 'koffi'
 import { desktopProbe } from './main-corner-scan.mjs'
 import { centered } from './window-hardware.mjs'
-import { capabilities, checkEvidence, frameDefect, itinerary, motionBands, pathBetween, registration, scenes } from './window-motion-model.mjs'
+import {
+  capabilities, checkEvidence, frameDefect, itinerary, motionBands, pathBetween, registration,
+  reversals, rimSpeck, scenes, stressPath
+} from './window-motion-model.mjs'
 
 const user = koffi.load('user32.dll')
 const gdi = koffi.load('gdi32.dll')
@@ -69,8 +72,12 @@ function geometry(hwnd, name) {
     // 桌面歌词空闲时只保留文字所在的矩形。外部留白是用户桌面，不能把它当成歌词的边缘。
     const [x, y] = bounds()
     const area = readingRect(hwnd, box)
-    const left = area.readInt32LE(), top = area.readInt32LE(4)
-    return [x + left, y + top, area.readInt32LE(8) - left, area.readInt32LE(12) - top]
+    // 分数缩放时 setShape 可能将末端向外取整。客户区以外的那一列属于桌面，不能采作歌词边缘。
+    const [cx, cy, width, height] = content
+    const left = Math.max(cx, x + area.readInt32LE()), top = Math.max(cy, y + area.readInt32LE(4))
+    const right = Math.min(cx + width, x + area.readInt32LE(8))
+    const bottom = Math.min(cy + height, y + area.readInt32LE(12))
+    return [left, top, right - left, bottom - top]
   }
   const process = Buffer.alloc(4)
   assert(owner(hwnd, process))
@@ -112,7 +119,8 @@ function sampler(scan, geometry, route, item, depth) {
     // 已覆盖后又露出衬底必须报错。无论定位线如何，黑白帧和已对齐的黑白边仍单独判定。
     const entering = exposed && !visit[phase === '最大化' ? 'maxFrames' : 'restoreFrames']
     const fault = frameDefect(bands, phase === '手动拖动' ? [] : middle) ||
-      (exposed && !entering ? '覆盖后重新露出衬底' : undefined)
+      (exposed && !entering ? '覆盖后重新露出衬底' : undefined) ||
+      (aligned && phase !== '手动拖动' ? rimSpeck(pixels, stride, width, height, expected) : undefined)
     if (entering && !fault) {
       visit.backdropFrames = (visit.backdropFrames ?? 0) + 1
       item.excluded++
@@ -120,6 +128,9 @@ function sampler(scan, geometry, route, item, depth) {
     }
     if (!aligned && fault !== '白帧' && fault !== '黑帧' && !(exposed && !entering)) {
       item.excluded++
+      const missed = visit.missed ??= {}
+      if (!missed[phase]) missed[phase] = { marks, expected, count: 0 }
+      missed[phase].count++
       if (fault && item.unaligned.length < 12) item.unaligned.push({ phase, box, fault, marks, expected, middle })
       return 0
     }
@@ -183,10 +194,12 @@ async function watchDrag(win, page, geometry, target, sample, visit, name) {
 }
 
 // 桌面歌词在主进程保存阅读区和所属屏。仅移动 HWND 会在下一次排版时跳回原屏。
-async function moveWindow(app, page, name, geometry, points, visit, sample) {
+async function moveWindow(app, page, name, geometry, points, visit, sample, rapid) {
   const observed = new Set()
   const desk = name === 'desktop lyrics'
   const [x, y, w, h] = geometry.bounds()
+  const positions = [x]
+  const started = performance.now()
   const path = desk && await app.evaluate(({ screen }, points) =>
     points.map(([x, y]) => screen.screenToDipPoint({ x, y })),
   [[x, y], ...points].map(([l, t]) => [l + (w >> 1), t + (h >> 1)]))
@@ -196,19 +209,24 @@ async function moveWindow(app, page, name, geometry, points, visit, sample) {
     for (const [i, position] of points.entries()) {
       if (desk) await send('drag', path[i + 1])
       else geometry.change(position)
-      await delay(12)
+      await delay(rapid ? 2 : 12)
       visit.moveFrames += sample('原生移窗')
-      observed.add(geometry.bounds().slice(0, 2).join(','))
+      const actual = geometry.bounds()
+      positions.push(actual[0])
+      observed.add(actual.slice(0, 2).join(','))
     }
   } finally {
     if (desk) await send('end')
   }
+  visit.moveMs = Math.round(performance.now() - started)
+  visit.moveReversals = reversals(positions)
+  visit.moveDistance = positions.slice(1).reduce((n, x, i) => n + Math.abs(x - positions[i]), 0)
   assert(observed.size > 1, '测试窗口实际位置未改变')
 }
 
-async function resize(geometry, visit, screen, sample, limits, name) {
+async function resize(geometry, visit, screen, sample, limits, name, rounds, fitGuide) {
   const [x, y, w, h] = geometry.bounds()
-  const scale = screen.dpi / 96
+  const scale = visit.pixelRatio / visit.zoom
   const max = limits.maximum[0] ? Math.floor(limits.maximum[0] * scale) : Infinity
   const room = Math.min(screen.work.right - x - w - 5, max - w)
   const dx = room >= 16 ? Math.min(64, room) : -Math.min(64, w - Math.ceil(limits.minimum[0] * scale))
@@ -218,29 +236,31 @@ async function resize(geometry, visit, screen, sample, limits, name) {
     Math.max(0, Math.min(42, screen.work.bottom - y - h - 5))
   const start = [w, h], end = [w + dx, h + dy]
   const sizes = new Set()
-  let previous = w
-  const directions = new Set()
-  // 第一轮快速反向，第二轮在同一尺寸额外观察后续合成帧，两轮都保留最早的取样。
-  for (const [from, to, follow] of [[start, end, false], [end, start, false], [start, end, true], [end, start, true]]) {
+  const widths = [w]
+  const legs = (rounds || 2) * 2
+  // 快速反向后保留最早的取样，最后一轮在每个尺寸额外观察后续合成帧。
+  for (let i = 0; i < legs; i++) {
+    const [from, to] = i % 2 ? [end, start] : [start, end]
     for (const [width, height] of pathBetween(from, to, 6)) {
       geometry.change([x, y, width, height])
-      await delay(8)
+      await fitGuide()
+      await delay(rounds ? 2 : 8)
       visit.resizeFrames += sample('连续缩放')
-      if (follow) {
+      if (i >= legs - 2) {
         await delay(45)
         visit.resizeFrames += sample('连续缩放')
       }
       const actual = geometry.bounds()
-      if (actual[2] !== previous) directions.add(Math.sign(actual[2] - previous))
-      previous = actual[2]
+      widths.push(actual[2])
       sizes.add(actual.slice(2).join('×'))
     }
   }
   visit.sizes = sizes.size
-  visit.reversed = directions.size === 2
+  visit.resizeReversals = reversals(widths)
+  visit.reversed = visit.resizeReversals > 0
 }
 
-async function maximize(app, win, page, name, geometry, visit, sample, check) {
+async function maximize(app, win, page, name, geometry, visit, sample, check, rounds, fitGuide) {
   // 最大化期间窗口外侧可能是白色应用或黑色壁纸。用独立、不接收输入的参照板标识未覆盖区域。
   const work = await app.evaluate(({ screen }, w) => screen.getDisplayMatching(w.getBounds()).workArea, win)
   try {
@@ -256,7 +276,13 @@ async function maximize(app, win, page, name, geometry, visit, sample, check) {
       w.moveTop()
     }, work)
     await delay(180)
-    await checkMaximize(win, page, name, geometry, visit, sample, check)
+    const before = geometry.bounds()
+    visit.cycles = []
+    for (let i = 0; i < (rounds || 1); i++) {
+      await checkMaximize(win, page, name, geometry, visit, sample, check, before, fitGuide)
+      const { maxFrames, restoreFrames, maxBounds, restoredBounds } = visit
+      visit.cycles.push({ maxFrames, restoreFrames, maxBounds, restoredBounds })
+    }
   } finally {
     if (!page.isClosed()) await win.evaluate(w => {
       w.edgeBoard?.destroy()
@@ -265,9 +291,12 @@ async function maximize(app, win, page, name, geometry, visit, sample, check) {
   }
 }
 
-async function checkMaximize(win, page, name, geometry, visit, sample, check) {
-  const before = geometry.bounds()
-  const main = ['startup', 'compatibility', 'player acrylic', 'player transparent'].includes(name)
+function mainScene(name) {
+  return ['startup', 'compatibility', 'player acrylic', 'player transparent'].includes(name)
+}
+
+async function checkMaximize(win, page, name, geometry, visit, sample, check, before, fitGuide) {
+  const main = mainScene(name)
   for (const large of [true, false]) {
     // 透明主窗与 Windows 10 有独立的精确还原逻辑，必须经标题栏所用命令进入。
     if (main) await page.evaluate(() => window.light.send({ type: 'max' }))
@@ -276,15 +305,19 @@ async function checkMaximize(win, page, name, geometry, visit, sample, check) {
     const key = large ? 'maxFrames' : 'restoreFrames'
     visit[key] = 0
     await until(async () => {
+      await fitGuide()
       visit[key] += sample(phase)
       return main ? page.evaluate(async max => (await window.light.initial()).maximized === max, large)
         : win.evaluate((w, max) => w.isMaximized() === max, large)
     }, phase + '状态未生效')
     for (let i = 0; i < 8; i++) {
       await delay(22)
+      await fitGuide()
       visit[key] += sample(phase)
     }
     await delay(160)
+    await fitGuide()
+    visit[key] += sample(phase)
     const after = geometry.bounds()
     visit[large ? 'maxBounds' : 'restoredBounds'] = after
     if (large) {
@@ -302,7 +335,7 @@ async function checkMaximize(win, page, name, geometry, visit, sample, check) {
 
 export async function checkMotion(app, page, name, check) {
   if (!Object.hasOwn(scenes, name)) return
-  const { route, manual } = JSON.parse(process.env.LIGHTMUSIC_WINDOW_AUDIT)
+  const { route, manual, percent, rounds } = JSON.parse(process.env.LIGHTMUSIC_WINDOW_AUDIT)
   const win = await app.browserWindow(page)
   const setup = await win.evaluate(w => {
     const h = w.getNativeWindowHandle()
@@ -314,13 +347,29 @@ export async function checkMotion(app, page, name, check) {
   })
   const hwnd = BigInt(setup.handle)
   const caps = capabilities(name, setup)
-  const item = { name, caps, visits: [], defects: [], unaligned: [], frames: 0, excluded: 0 }
+  const item = { name, caps, percent, rounds, visits: [], defects: [], unaligned: [], frames: 0, excluded: 0 }
   const old = context(-4n)
   const g = geometry(hwnd, name)
   const saved = g.bounds()
   const scan = desktopProbe()
-  const sample = sampler(scan, g, route, item, () => Math.max(1, Math.floor(4 * dpi(hwnd) / 96 * setup.zoom + 0.0001)))
+  const scale = () => percent ? percent / 100 : dpi(hwnd) / 96
+  const sample = sampler(scan, g, route, item, () => Math.max(1, Math.floor(4 * scale() * setup.zoom + 0.0001)))
   let layer, expandedReading = false
+  // 分数倍率下，视口按整 DIP 向外取整会使右、下定位线多偏离两个物理像素。
+  // 只为测试层指定实际客户区宽高，不调整窗口或应用内容，仍按原来的四边误差判定。
+  const fractional = !!percent && percent % 100 !== 0
+  let guideSize
+  const fitGuide = async () => {
+    if (!fractional) return
+    const [, , width, height] = g.surface()
+    if (guideSize?.width === width && guideSize.height === height) return
+    guideSize = { width, height }
+    await page.evaluate(({ width, height }) => {
+      const style = document.documentElement.style
+      style.setProperty('--audit-width', width / devicePixelRatio + 'px')
+      style.setProperty('--audit-height', height / devicePixelRatio + 'px')
+    }, guideSize)
+  }
   // 实际内容在每次停稳后逐像素核对。过渡中使用深色测试面，避免视频、登录页或浅色主题被判作闪屏。
   const paint = async (guide = false, resizing = false) => {
     const reading = name === 'desktop lyrics'
@@ -340,6 +389,10 @@ export async function checkMotion(app, page, name, check) {
       const horizontal = resizing ? 'right:0;' : 'width:' + width / scale + 'px;'
       inset = 'left:0;' + horizontal + 'top:' + (top - y) / scale + 'px;height:' + height / scale + 'px;'
     }
+    if (fractional) {
+      await fitGuide()
+      inset += 'width:var(--audit-width);height:var(--audit-height);'
+    }
     layer = await win.evaluate((w, { guide, inset }) => w.webContents.insertCSS(
       'html::after {position:fixed; content:"";' + inset + 'box-sizing:border-box; border:4px solid #4b3a1b;' +
       'box-shadow:inset 0 0 0 3px #1263b1; background:' + (guide ? 'transparent' : '#4b3a1b') +
@@ -349,6 +402,13 @@ export async function checkMotion(app, page, name, check) {
   const clear = async () => {
     if (layer) await win.evaluate((w, key) => w.webContents.removeInsertedCSS(key), layer)
     layer = undefined
+    if (guideSize) {
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--audit-width')
+        document.documentElement.style.removeProperty('--audit-height')
+      })
+      guideSize = undefined
+    }
     if (expandedReading) {
       // 经过真实指针时工具栏可能已经显示，不能只在主进程收起裁剪区域。
       await page.evaluate(() => window.light.desk({ type: document.querySelector('.desktop.editing') ? 'tools' : 'idle' }))
@@ -397,8 +457,9 @@ export async function checkMotion(app, page, name, check) {
         const begin = current.slice(0, 2)
         // 同屏初次检查也要真正移动，不能用重复读取同一个位置代替移动采样。
         const via = i ? target : [target[0] + 22, target[1]]
-        const points = [...pathBetween(begin, via, i ? 28 : 8), ...pathBetween(via, target, 6)]
-        await moveWindow(app, page, name, g, points, visit, sample)
+        const points = rounds ? stressPath(begin, target, screen.work, current.slice(2), rounds)
+          : [...pathBetween(begin, via, i ? 28 : 8), ...pathBetween(via, target, 6)]
+        await moveWindow(app, page, name, g, points, visit, sample, rounds)
       }
       await until(() => g.display() === screen.name && dpi(hwnd) === screen.dpi, '未到达目标屏幕或实际 DPI 不符')
       if (i && name !== 'desktop lyrics') g.change(centered(screen.work, ...g.bounds().slice(2)))
@@ -407,19 +468,19 @@ export async function checkMotion(app, page, name, check) {
       visit.dpi = dpi(hwnd)
       visit.zoom = await win.evaluate(w => w.webContents.getZoomFactor())
       visit.pixelRatio = await page.evaluate(() => window.devicePixelRatio)
-      assert(Math.abs(visit.pixelRatio / visit.zoom - visit.dpi / 96) < 0.01, '渲染比例没有跟随窗口 DPI')
+      assert(Math.abs(visit.pixelRatio / visit.zoom - scale()) < 0.01, '实际渲染比例与目标不符')
       visit.notices = await win.evaluate(w => w.edgeMoves.dpi)
       visit.bounds = g.bounds()
       await inspect('移窗后')
       if (caps.resize) {
-        await resize(g, visit, screen, sample, setup, name)
+        await resize(g, visit, screen, sample, setup, name, rounds, fitGuide)
         await inspect('连续缩放后')
       }
-      if (caps.maximize) await maximize(app, win, page, name, g, visit, sample, inspect)
+      if (caps.maximize) await maximize(app, win, page, name, g, visit, sample, inspect, rounds, fitGuide)
       assert(g.display() === screen.name && dpi(hwnd) === screen.dpi, '缩放或还原后离开了目标屏幕')
       visit.corners = true
     }
-    const reasons = checkEvidence(item, route, manual)
+    const reasons = checkEvidence(item, route, manual, { percent, rounds })
     assert(!reasons.length, reasons.join('、') + ' ' + JSON.stringify(item.defects))
     item.passed = true
   } catch (error) {
@@ -431,13 +492,19 @@ export async function checkMotion(app, page, name, check) {
     try {
       if (!page.isClosed()) {
         await clear()
-        await win.evaluate((w, top) => {
+        // 透明主窗可能已记录最大化，Electron 的 isMaximized 却因工作区向外取整返回假。
+        // 即使本次检查失败，也要通过原命令恢复，避免污染后续独立外观检查。
+        const main = mainScene(name)
+        if (main) await page.evaluate(async () => {
+          if ((await window.light.initial()).maximized) await window.light.send({ type: 'max' })
+        })
+        await win.evaluate((w, { top, main }) => {
           for (const message of w.edgeHooks ?? []) w.unhookWindowMessage(message)
           delete w.edgeHooks
           delete w.edgeMoves
-          if (w.isMaximized()) w.unmaximize()
+          if (!main && w.isMaximized()) w.unmaximize()
           if (!top) w.setAlwaysOnTop(false)
-        }, setup.top)
+        }, { top: setup.top, main })
         if (name === 'desktop lyrics') {
           // 同步还原主进程保存的阅读区，否则后续悬停会让工具栏跳回上次拖动的位置。
           const [x, y, w, h] = g.bounds()

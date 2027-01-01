@@ -73,7 +73,7 @@ export function checkRegion(
         Math.abs(width / scale - expectedWidth) <= 2 && Math.abs(height / scale - expectedHeight) <= 2,
         JSON.stringify({ width, height, scale, expectedWidth, expectedHeight })
       )
-    // 四条对角线在栅格边缘一个物理像素内应与预期曲线相交。透明保护区为抗锯齿预留一像素。
+    // 透明迷你窗的取整和抗锯齿保护区连同栅格误差不得超过两个物理像素。
     const radius = (main ? 8 : 20) * scale
     if (!native)
       for (const right of [false, true])
