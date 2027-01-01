@@ -151,10 +151,6 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             {range('tapeWow', tr('磁带抖晃', 'Wow'), 0, 100, 1, '%', 0)}
             {range('tapeNoise', tr('磁带底噪', 'Tape hiss'), 0, 100, 1, '%', 0)}
           </Module>
-          <Channels {...shared} />
-          <Module title={tr('听音位置', 'Listening position')} icon={Armchair} en={en} reset={() => set(seatDefaults)}>
-            <SeatMap p={p} set={set} en={en} />
-          </Module>
         </div>
         <div className="studio-column">
           <Module
@@ -178,6 +174,10 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             {range('reverbFeedback', tr('混响反馈', 'Reverb feedback'), 0, 65, 1, '%', 36)}
           </Module>
         </div>
+        <Channels {...shared} />
+        <Module title={tr('听音位置', 'Listening position')} icon={Armchair} en={en} reset={() => set(seatDefaults)}>
+          <SeatMap p={p} set={set} en={en} />
+        </Module>
       </div>
     )
   if (page === 'dynamics')

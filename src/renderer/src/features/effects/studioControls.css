@@ -72,7 +72,7 @@
   min-height: 34px;
   padding: 0;
 }
-.studio .effects-power .setting-info {
+.studio :is(.effects-power, [data-pref='viperEnabled']) .setting-info {
   margin: 0 4px 0 0;
 }
 .studio .effects-power .explained-setting {

@@ -250,9 +250,26 @@ async function run(dpi, sizes, dock = false) {
                 }), label + ' section focus ' + key)
               }
             }
+            if (name === 'effects' && target === 'space') {
+              const layout = await root.locator('.studio-grid').evaluate(grid => {
+                const card = pref => grid.querySelector('[data-pref="' + pref + '"]')
+                  .closest('.fx-module').getBoundingClientRect()
+                const channels = card('pan'), seat = card('seatMode')
+                const gap = parseFloat(getComputedStyle(grid).rowGap)
+                return matchMedia('(max-width: 620px)').matches
+                  ? Math.abs(seat.top - channels.bottom - gap) <= 1 && Math.abs(seat.left - channels.left) <= 1
+                  : seat.left >= channels.right && Math.abs(seat.top - channels.top) <= 1
+              })
+              assert.ok(layout, label + ' channel and seat cards')
+            }
             if (name === 'effects' && target === 'viper') {
               const bar = root.locator('.viper-bar')
-              const info = bar.locator('.setting-info').first()
+              const info = bar.locator('[data-pref=viperEnabled] .setting-info')
+              const gap = await info.evaluate(b => {
+                const toggle = b.closest('.setting-line').querySelector('input[type=checkbox]')
+                return toggle.getBoundingClientRect().left - b.getBoundingClientRect().right
+              })
+              assert.ok(gap >= 4 && gap <= 12, label + ' ViPER switch gap ' + gap)
               const position = () => info.evaluate(b => {
                 const line = b.closest('.setting-line')
                 const rect = b.getBoundingClientRect()
