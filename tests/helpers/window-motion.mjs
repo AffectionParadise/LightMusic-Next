@@ -320,28 +320,40 @@ export async function checkMotion(app, page, name, check) {
   const saved = g.bounds()
   const scan = desktopProbe()
   const sample = sampler(scan, g, route, item, () => Math.max(1, Math.floor(4 * dpi(hwnd) / 96 * setup.zoom + 0.0001)))
-  let layer
+  let layer, expandedReading = false
   // 实际内容在每次停稳后逐像素核对。过渡中使用深色测试面，避免视频、登录页或浅色主题被判作闪屏。
-  const paint = async (guide = false) => {
-    let inset = 'inset:0;'
-    const reading = name === 'desktop lyrics' && guide
-    if (name === 'desktop lyrics' && !reading) {
-      const scale = await page.evaluate(() => window.devicePixelRatio)
-      const [x, y, clientWidth] = g.bounds(true)
-      const [left, top, width, height] = g.surface()
-      inset = 'left:calc(50% + ' + (left - x - clientWidth / 2) / scale + 'px);top:' + (top - y) / scale +
-        'px;width:' + width / scale + 'px;height:' + height / scale + 'px;'
+  const paint = async (guide = false, resizing = false) => {
+    const reading = name === 'desktop lyrics'
+    if (reading && !guide) {
+      // 实际按下歌词拖柄会先展开整行阅读区。空闲时的文字裁剪会在重排时暂时失效，
+      // 不能把移窗前测到的文字宽度继续用作缩放后的采样边界。手动模式由真实指针驱动。
+      expandedReading = true
+      await page.evaluate(() => window.light.desk({ type: 'tools' }))
+      await until(() => Math.abs(g.surface()[2] - g.bounds(true)[2]) <= 1, '未展开歌词拖动区域')
     }
-    layer = await win.evaluate((w, { guide, inset, reading }) => w.webContents.insertCSS(
-      (reading ? '.desk-reading::before {position:absolute;' : 'html::after {position:fixed;') +
-      'content:"";' + inset + 'box-sizing:border-box; border:4px solid #4b3a1b;' +
+    let inset = 'inset:0;'
+    if (reading) {
+      // 125% 下 DOM 尺寸与原生区域可能相差两个物理像素。移窗时固定实际行宽，拖边时跟随布局。
+      const scale = await page.evaluate(() => window.devicePixelRatio)
+      const [, top, , height] = g.surface()
+      const [, y, width] = g.bounds(true)
+      const horizontal = resizing ? 'right:0;' : 'width:' + width / scale + 'px;'
+      inset = 'left:0;' + horizontal + 'top:' + (top - y) / scale + 'px;height:' + height / scale + 'px;'
+    }
+    layer = await win.evaluate((w, { guide, inset }) => w.webContents.insertCSS(
+      'html::after {position:fixed; content:"";' + inset + 'box-sizing:border-box; border:4px solid #4b3a1b;' +
       'box-shadow:inset 0 0 0 3px #1263b1; background:' + (guide ? 'transparent' : '#4b3a1b') +
-      '; z-index:2147483647; pointer-events:none}'), { guide, inset, reading })
+      '; z-index:2147483647; pointer-events:none}'), { guide, inset })
     await delay(140)
   }
   const clear = async () => {
     if (layer) await win.evaluate((w, key) => w.webContents.removeInsertedCSS(key), layer)
     layer = undefined
+    if (expandedReading) {
+      // 经过真实指针时工具栏可能已经显示，不能只在主进程收起裁剪区域。
+      await page.evaluate(() => window.light.desk({ type: document.querySelector('.desktop.editing') ? 'tools' : 'idle' }))
+      expandedReading = false
+    }
   }
   const inspect = async (phase, large) => {
     await clear()
@@ -351,7 +363,7 @@ export async function checkMotion(app, page, name, check) {
         a.playState !== 'running' || !Number.isFinite(a.effect?.getComputedTiming().endTime)), null, { timeout: 3000 })
     }
     await check(phase, large)
-    await paint()
+    await paint(false, phase === '移窗后')
   }
   try {
     await win.evaluate(w => {
