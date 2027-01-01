@@ -204,7 +204,18 @@ async function compile(work, outDir) {
               const read = 'currentProgram?.getUniforms();'
               if (patched.split(read).length !== 2) throw Error('Diorama program warmup changed')
               const prime = 'if (currentProgram) prepareUniforms(gl, currentProgram);'
-              return prepare + 'import { retireContext } from ' + module + ';\n' + patched.replace(read, prime)
+              const draw = 'gl.render(scene, camera);'
+              const mounted = 'const mounted = useRef(true);'
+              const end = 'mounted.current = false;'
+              if (![draw, mounted, end].every(token => patched.split(token).length === 2))
+                throw Error('Diorama frame lifecycle changed')
+              // 镜台在渲染循环里自行调用 Three。上一帧尚未完成时保留当前镜头更新，
+              // 等下一帧提交实际绘制，不能提前累计首帧计数。
+              return prepare + 'import { retireContext, SoftwareFrames } from ' + module + ';\n' + patched
+                .replace(read, prime)
+                .replace(mounted, mounted + '\n    const queue = React.useMemo(() => new SoftwareFrames(), []);')
+                .replace(end, end + '\n        queue.dispose();')
+                .replace(draw, 'if (!queue.begin(gl.getContext())) return;\n        gl.render(scene, camera);\n        queue.end();')
             }
             if (id.endsWith('/createMachiRuntime.ts')) {
               const render = 'this.renderFrame(now);'
@@ -309,6 +320,8 @@ async function compile(work, outDir) {
             const destroy = '    destroy() {'
             if (!code.includes(destroy) || !code.includes(release)) throw Error('Nebbia GL disposal changed')
             return 'import { retireStage } from ' + retire + ';\n' + code.replace(destroy, `
+    get drawContext() { return this.gl; }
+
     releaseWhenReady() {
         try {
             if (!this.build.poll()) return false;

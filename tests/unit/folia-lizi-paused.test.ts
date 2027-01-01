@@ -106,6 +106,47 @@ it.each([rain, highway])('%s 暂停定位首帧即完整显示歌词，恢复播
   expect(runInNewContext(code, state)).toBe(1)
 })
 
+it.each([rain, highway])('%s 首帧编译不提前放行，换词后跳过已释放的材质', async id => {
+  const { html } = await stage(id)
+  const from = html.indexOf('var lmPrograms = null;')
+  const block = html.slice(from, html.indexOf('var readySent = false,', from))
+  let ready = false, linked = true, lost = false
+  const targets: unknown[] = [], reads: boolean[] = [], compiled: string[] = []
+  const debug = { checkShaderErrors: true }
+  const gl = { isContextLost: () => lost, LINK_STATUS: 1, getProgramParameter: () => linked }
+  const program = () => ({
+    program: {}, isReady: () => ready, getUniforms() { reads.push(debug.checkShaderErrors) }
+  })
+  const programs = [program(), { program: null }, program()]
+  const renderer = {
+    debug, info: { programs }, getContext: () => gl,
+    compile(scene: string) { compiled.push(scene) }, setRenderTarget(target: unknown) { targets.push(target) }
+  }
+  const scope = {
+    renderer, scene: 'main', camera: {}, rt: 'color', postScene: 'post', postCam: {}, S: {},
+    lmPausedDraw: () => true, performance: { now: () => 0 }
+  }
+  const poll = runInNewContext(block + '\nlmLinked', scope)
+  expect(poll()).toBe(false)
+  expect(compiled).toEqual(id === rain ? ['main'] : ['main', 'post'])
+  expect(targets).toEqual([id === rain ? null : 'color', null])
+  expect(poll()).toBe(false)
+  ready = true
+  lost = true
+  expect(poll()).toBe(false)
+  lost = false
+  expect(poll()).toBe(true)
+  expect(poll()).toBe(true)
+  expect(reads).toEqual([false, false])
+  expect(debug.checkShaderErrors).toBe(true)
+  linked = false
+  const other = runInNewContext(block + '\nlmLinked', scope)
+  other()
+  expect(other()).toBe(true)
+  expect(reads).toEqual([false, false, true, true])
+  expect(runInNewContext(block + '\nlmLinked()', { lmPausedDraw: null })).toBe(true)
+})
+
 it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下文丢失后停止', async () => {
   const { html } = await stage(rain)
   const from = html.indexOf('function buildChunks(){')

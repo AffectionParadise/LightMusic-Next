@@ -23,6 +23,9 @@ const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', imp
 export function machiSong(code) {
   // 天气取决于种子、时间和调校，调色板取决于种子、主题和街景。重复设置同一个目标也会
   // 启动颜色插值并重绘天空。暂停换词仅更新牌面，主题、调校和本地时钟仍由各自的入口处理。
+  // 同一套调校经端口复制后会改变对象身份。重复设置镜头会在交接歌词前唤醒旧画面。
+  code = once(code, 'if (previous === tuning) return;',
+    'if (previous === tuning || (isSoftwarePlayback() && JSON.stringify(previous) === JSON.stringify(tuning))) return;')
   code = once(code, '        this.refreshEnvironmentTarget();\n        const sceneId = resolveMachiSceneId(this.tuning, song.seed);',
     `        const keepScene = !seedChanged && this.paused && !this.staticMode && this.fadePhase === 'idle'
             && !this.pendingScene && isSoftwarePlayback();

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
 import {
   cachedSegments, deferMultisampling, huajianResources, initialMachiQuality,
-  retireContext, ScenePacer, shaderBatches, virtualMachiStart
+  retireContext, ScenePacer, SoftwareFrames, shaderBatches, virtualMachiStart
 } from '../../src/folia/retireContext'
 
 beforeEach(() => {
@@ -428,6 +428,38 @@ it('町景软件首帧不在普通栅栏时限内提前就绪，切换、丢失�
   expect(pacer.ready(context, 2550)).toBe(false)
   expect(canvas.dataset.lmPending).toBeUndefined()
   expect(gl.deleteSync).toHaveBeenCalledTimes(3)
+})
+
+it('镜台与雾窗合并忙碌期间的补绘，切换上下文只清理原队列，硬件与导出不等待', () => {
+  const a = graphics(), b = graphics()
+  const queue = new SoftwareFrames()
+  expect(queue.begin(a.context)).toBe(true)
+  queue.end()
+  expect(a.gl.fenceSync).not.toHaveBeenCalled()
+  setSoftwarePlayback(true)
+  expect(queue.begin(a.context)).toBe(true)
+  queue.end()
+  a.gl.clientWaitSync.mockReturnValue(a.gl.TIMEOUT_EXPIRED)
+  a.gl.isSync.mockReturnValue(true)
+  expect(queue.begin(a.context)).toBe(false)
+  vi.advanceTimersByTime(800)
+  expect(queue.begin(a.context)).toBe(false)
+  expect(a.gl.fenceSync).toHaveBeenCalledOnce()
+  expect(queue.begin(b.context)).toBe(true)
+  expect(a.gl.deleteSync).toHaveBeenCalledOnce()
+  expect(b.gl.deleteSync).not.toHaveBeenCalled()
+  queue.end()
+  setSoftwarePlayback(false)
+  expect(queue.begin(b.context)).toBe(true)
+  queue.dispose()
+  expect(b.gl.deleteSync).toHaveBeenCalledOnce()
+  setSoftwarePlayback(true)
+  expect(queue.begin(b.context)).toBe(true)
+  queue.end()
+  b.gl.isContextLost.mockReturnValue(true)
+  expect(queue.begin(b.context)).toBe(false)
+  queue.dispose()
+  expect(b.gl.deleteSync).toHaveBeenCalledOnce()
 })
 
 it('町景软件栅栏超过半秒仍有效时合并连续定位，驱动异常后恢复', () => {

@@ -68,6 +68,30 @@ export function monitor() {
   }
 }
 
+// 只在测试的内嵌文档里发出一次性的时间标记。宿主看门狗可能先于测试超时重建沙箱，
+// 因此不依赖失败后仍能访问原文档，也不记录消息内容、音乐信息或着色器源码。
+export function traceEmbeddedStartup() {
+  if (location.href !== 'about:srcdoc') return
+  const mark = name => console.debug('lm-stage-event ' + name + ' ' + Date.now())
+  mark('created')
+  window.addEventListener('pagehide', () => mark('hidden'), { once: true })
+  const receive = ({ source, data }) => {
+    if (source !== parent || data?.__c100 !== 1 || data.type !== 'init') return
+    mark('lyrics')
+    window.removeEventListener('message', receive)
+  }
+  window.addEventListener('message', receive)
+  for (const method of ['linkProgram', 'drawArrays', 'drawElements', 'drawElementsInstanced']) {
+    const prototype = WebGL2RenderingContext.prototype
+    const saved = prototype[method]
+    prototype[method] = function (...args) {
+      prototype[method] = saved
+      mark(method)
+      return saved.apply(this, args)
+    }
+  }
+}
+
 // 超时后只读取子文档的阶段与计数。内置自检口还包含歌词和错误原文，不能直接写进报告。
 export function liziLoadState() {
   const stage = window.__stage?.()

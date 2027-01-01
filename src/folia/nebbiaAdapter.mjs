@@ -101,6 +101,17 @@ export interface NebbiaLayoutOptions {
             this.rebuildHits();
             if (previousHits) this.hits.preserveAt(previousHits, this.input.currentTime.get(), NebbiaHits.lifeOf(this.tuning.refog, NEBBIA_FIXED.beadHold));
             else this.spot.reset();`)
+  // 雾窗暂停后没有常驻的帧循环。等待上一帧时必须续约一次，且不推进动画时钟与遮罩。
+  const queue = JSON.stringify(fileURLToPath(new URL('./retireContext.ts', import.meta.url)).replaceAll('\\', '/'))
+  code = 'import { SoftwareFrames } from ' + queue + ';\n' + code
+  code = once(code, 'private firstDrawn = false;', 'private firstDrawn = false;\n    private readonly frames = new SoftwareFrames();')
+  code = once(code, 'this.gl.destroy();', 'this.frames.dispose();\n        this.gl.destroy();')
+  code = once(code, 'if (!this.W || !this.H) return;', `if (!this.W || !this.H) return;
+        if (!this.frames.begin(this.gl.drawContext)) {
+            this.requestFrame();
+            return;
+        }`)
+  code = once(code, 'if (!this.firstDrawn) {', 'this.frames.end();\n        if (!this.firstDrawn) {')
   code = once(code, 'this.fontLines.tick(T);', `if (this.showText && (T < this.rangeStart || T >= this.rangeEnd)) {
             this.rebuild(true);
             return;

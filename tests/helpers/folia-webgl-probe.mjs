@@ -14,6 +14,7 @@ export const probes = {
   systemStrict: ['--disable-software-rasterizer'],
   metalStrict: [...angle, '--use-angle=metal', '--disable-software-rasterizer'],
   metal: [...angle, '--use-angle=metal'],
+  glStrict: [...angle, '--use-angle=gl', '--disable-software-rasterizer'],
   gl: [...angle, '--use-angle=gl'],
   glOffscreen: [...angle, '--use-angle=gl', '--disable-gpu-compositing'],
   swift: [...angle, '--use-angle=swiftshader', ...swift],

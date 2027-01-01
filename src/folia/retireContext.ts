@@ -150,6 +150,34 @@ export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: numb
   return quality.dof ? { ...quality, dof: false } : quality
 }
 
+// 镜台持续请求帧，雾窗暂停时只会按需唤醒。各自只持有一张在途画面，
+// 由原调度器再次读取最新歌词和进度。换上下文、导出或卸载时，原栅栏只能交回原上下文。
+export class SoftwareFrames {
+  private readonly pacer = new ScenePacer()
+  private owner?: WebGL2RenderingContext
+
+  begin(gl: WebGL2RenderingContext) {
+    if (!isSoftwarePlayback()) {
+      this.dispose()
+      return true
+    }
+    if (this.owner !== gl) {
+      this.dispose()
+      this.owner = gl
+    }
+    return this.pacer.ready(gl, performance.now())
+  }
+
+  end() {
+    if (this.owner) this.pacer.submitted(this.owner, performance.now())
+  }
+
+  dispose() {
+    if (this.owner) this.pacer.clear(this.owner)
+    this.owner = undefined
+  }
+}
+
 // 首帧直接绘制。后续沿用町景自己的帧循环，每次绘制都读取最新的歌词和时间。
 export class ScenePacer {
   private pending: WebGLSync | null = null

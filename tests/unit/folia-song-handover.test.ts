@@ -31,6 +31,27 @@ it('相同首句、行数和分词仍区分后续原词、读音与时刻，等�
   expect(() => adapt(source + source)).toThrow()
 })
 
+it('町景软件换词时跳过值相同的镜头调校，真正修改仍唤醒绘制', async () => {
+  const { code } = await upstream('machi/createMachiRuntime.ts')
+  const body = code.slice(code.indexOf('    setTuning(tuning: MachiTuning)'), code.indexOf('    setRenderQuality('))
+  let software = true
+  const scene = runInNewContext(stripTypeScriptTypes('class Scene {\n' + body + '\n}\nnew Scene()'), {
+    isSoftwarePlayback: () => software, qualityKey: () => 'same'
+  })
+  const tuning = { scene: 'station', motion: 2, quality: { adaptive: true } }
+  const wake = vi.fn()
+  Object.assign(scene, {
+    tuning, wake, camera: { setCustom: vi.fn(), setMotion: vi.fn() }, customView: () => null
+  })
+  scene.setTuning(structuredClone(tuning))
+  expect(wake).not.toHaveBeenCalled()
+  scene.setTuning({ ...tuning, motion: 3 })
+  expect(wake).toHaveBeenCalledOnce()
+  software = false
+  scene.setTuning(structuredClone(scene.tuning))
+  expect(wake).toHaveBeenCalledTimes(2)
+})
+
 it('町景暂停换词只更新招牌，换歌、切景、播放和硬件路径照常设置天气及颜色', async () => {
   const { source, adapt, code } = await upstream('machi/createMachiRuntime.ts')
   const method = code.slice(code.indexOf('    swapSong(song: MachiSongContext)'), code.indexOf('    setTheme(theme:'))

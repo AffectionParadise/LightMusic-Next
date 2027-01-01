@@ -18,6 +18,11 @@ case "$1" in
       if ! swift tests/helpers/folia-intel-metal.swift; then
         echo "::warning title=Metal::Native compute probe could not run"
       fi
+      # 直接检查宿主机能否提供桌面加速上下文，不能把允许软件回退的读回记成硬件通过。
+      if ! xcrun clang -std=c11 tests/helpers/folia-intel-gl.c -framework OpenGL -o "$RUNNER_TEMP/folia-gl" ||
+          ! "$RUNNER_TEMP/folia-gl"; then
+        echo "::warning title=OpenGL core::Native context probe could not run"
+      fi
       backend=$(node tests/helpers/folia-webgl-probe.mjs)
       export FOLIA_GL_BACKEND="$backend"
     elif [[ -z "$devices" ]]; then

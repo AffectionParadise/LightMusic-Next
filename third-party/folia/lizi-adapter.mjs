@@ -331,6 +331,42 @@ function pausedScene() {
     };
 }
 
+// 内嵌舞台各自带一份 Three。软件渲染的首帧先批量提交程序，不能边上传纹理、
+// 边逐个阻塞读取着色器日志。沿用原帧循环，页面离开后不再轮询旧上下文。
+function preparePrograms(renderer, scene, camera, target, post, postCamera) {
+    const gl = renderer.getContext();
+    renderer.setRenderTarget(target);
+    try {
+        renderer.compile(scene, camera);
+    } finally {
+        renderer.setRenderTarget(null);
+    }
+    if (post) renderer.compile(post, postCamera);
+    const programs = renderer.info.programs.slice();
+    return () => {
+        const start = performance.now();
+        while (programs.length) {
+            if (gl.isContextLost()) return false;
+            const next = programs[programs.length - 1];
+            if (next.program) {
+                if (!next.isReady()) return false;
+                const debug = renderer.debug;
+                const original = debug.checkShaderErrors;
+                try {
+                    // 只有链接成功才省略驱动日志。失败时仍运行原引擎的错误诊断。
+                    if (original && gl.getProgramParameter(next.program, gl.LINK_STATUS)) debug.checkShaderErrors = false;
+                    next.getUniforms();
+                } finally {
+                    debug.checkShaderErrors = original;
+                }
+            }
+            programs.pop();
+            if (programs.length && performance.now() - start > 5) return false;
+        }
+        return true;
+    };
+}
+
 function adaptPausedScene(id, source) {
     let html = source.replaceAll('\r\n', '\n');
     function change(anchor, patch) {
@@ -365,6 +401,28 @@ window.addEventListener("pagehide", function(event){
       lmPainted = true;
       parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');
     }`);
+    if (!arcade) {
+        const compile = rain ? 'null' : 'rt, postScene, postCam';
+        const actual = rain ? 'renderer.render(scene, camera);' : 'renderer.setRenderTarget(rt);\n  renderer.render(scene, camera);';
+        const withPrograms = `var lmPrograms = null;
+var lmWarm = false;
+function lmLinked(){
+  if (!lmPausedDraw || lmWarm) return true;
+  if (!lmPrograms) {
+    lmPrograms = (${preparePrograms.toString()})(renderer, scene, camera, ${compile});
+  } else if (lmPrograms()) {
+    lmWarm = true;
+    lmPrograms = null;
+    return true;
+  }
+  lmPausedDraw(S, false);
+  return false;
+}
+`;
+        change('var readySent = false,', withPrograms + 'var readySent = false,');
+        // 烟雨江南和公路的主绘制入口不同。未提交绘制的编译帧不可发送就绪事件。
+        if (!rain) change(actual, 'if (!lmLinked()) return;\n  ' + actual);
+    }
     if (rain) {
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
         change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
@@ -393,7 +451,7 @@ function lmExtendChunk(){
         change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendChunk);');
         // 不让毛坯画布与真实首句竞争同一条软件绘制队列。
         change('try { initWorld(); }', 'try { sendReady(); initWorld(); }');
-        change('renderer.render(scene, camera);', 'if (!lmPausedDraw || lmReceived) renderer.render(scene, camera);');
+        change('renderer.render(scene, camera);', 'if ((!lmPausedDraw || lmReceived) && lmLinked()) renderer.render(scene, camera);');
         // 暂停时环境时钟速度只有正常的三分之一。直接补全淡入，恢复播放时不重新变暗。
         const fade = 'var fade = clamp((AT - lyricMeta.born) / 0.45, 0, 1);';
         change(fade, `if (lmPausedDraw && !S.playing) lyricMeta.born = AT - 1;
