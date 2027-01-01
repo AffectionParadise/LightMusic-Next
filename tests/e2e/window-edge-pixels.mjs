@@ -129,18 +129,20 @@ await run('desktop', async ({ app, send, open, check }) => {
   await desk.locator('.desk-reading').hover()
   await desk.locator('.desktop.editing .desk-tools').waitFor()
   // 扩展原生区域时系统可能发出指针离开。用键盘接管浮层，测量后复查，不能把已收起的画面判为通过。
-  const retainTools = async () => {
+  const retainTools = async (selector) => {
+    // 等新区域确实能接收指针，再切到键盘。否则扩窗后的迟到移出会清除键盘模式。
+    await desk.locator(selector).hover()
     await desk.keyboard.press('Tab')
-    await desk.waitForFunction(() => document.hasFocus() && !!document.querySelector('.desktop.editing :focus-visible'))
+    await desk.waitForFunction(() =>
+      document.hasFocus() && !!document.querySelector('[data-list-keys] .desktop.editing :focus-visible'))
   }
   const win = await app.browserWindow(desk)
   await win.evaluate(w => w.focus())
-  await retainTools()
+  await retainTools('.desk-bar')
   await check(desk, 'desktop toolbar')
   assert(await desk.locator('.desktop.editing .desk-tools').isVisible())
-  await desk.locator('[data-tip="显示选项"]').click()
-  await desk.locator('.desk-choices').waitFor()
-  await retainTools()
+  await desk.locator('[data-tip="显示选项"]').press('Enter')
+  await retainTools('.desk-choices')
   await check(desk, 'desktop options')
   assert(await desk.locator('.desk-choices').isVisible())
 })

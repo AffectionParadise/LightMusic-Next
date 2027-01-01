@@ -142,8 +142,11 @@ function measure(hwnd, mode, reference, name, edge) {
       assert(profile.some((rgb) => !inRange(rgb, board) && !inRange(rgb, fill)), name + ' antialias')
       for (const x of [0, width - 1]) for (const y of [0, height - 1]) {
         for (let i = 0; i < reach; i++) {
-          assert(inRange(pixel(Math.abs(x - i), y), profile[i]), name + ' row ' + [x, y, i])
-          assert(inRange(pixel(x, Math.abs(y - i)), profile[i]), name + ' column ' + [x, y, i])
+          const row = pixel(Math.abs(x - i), y)
+          const column = pixel(x, Math.abs(y - i))
+          const mismatch = ' ' + [x, y, i] + ' expected ' + profile[i] + ' actual '
+          assert(inRange(row, profile[i]), name + ' row' + mismatch + row)
+          assert(inRange(column, profile[i]), name + ' column' + mismatch + column)
         }
       }
     }
@@ -264,6 +267,7 @@ async function checkStill(app, page, name, mode, { resizeBacking = false } = {})
     }, win)
   }
   const [handle, backdrop] = await win.evaluate(async (w, mode) => {
+    if (w.isMinimized()) throw Error('被测窗口已最小化，无法核对桌面像素')
     if (!w.isVisible() || w.getOpacity() !== 1) throw Error('Window not ready')
     const { x, y, width, height } = w.getBounds()
     w.testTop = w.isAlwaysOnTop()
@@ -291,11 +295,23 @@ async function checkStill(app, page, name, mode, { resizeBacking = false } = {})
   try {
     // 将色板排在被测窗口正后方，不改变焦点或用户窗口的相对顺序。
     await delay(350)
-    await win.evaluate((w) => w.moveTop())
+    await win.evaluate((w) => {
+      if (w.isMinimized()) throw Error('取样期间窗口已最小化')
+      w.moveTop()
+    })
     assert(order(BigInt(backdrop), BigInt(handle), 0, 0, 0, 0, 0x13))
     // 往返切换材质和最大化时等待定位层提交，避免把测试面尚未显示的旧帧用作静态基准。
-    if (percent) await page.waitForFunction(() => new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))), null, { timeout: 3000 })
+    if (percent || name.startsWith('desktop ')) {
+      // 歌词窗经过指针时，编辑边框和工具栏会独立淡入淡出。静态比对需在同一显示状态下读取两份像素。
+      await page.waitForFunction(() => new Promise(resolve => {
+        const stable = () => !document.querySelector('.desktop')?.getAnimations({ subtree: true })
+          .some(a => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+        requestAnimationFrame(() => {
+          const ready = stable()
+          requestAnimationFrame(() => resolve(ready && stable()))
+        })
+      }), null, { timeout: 3000 })
+    }
     const reference = mode === 'alpha' && await surfaceReference(app, win, page)
     let edge
     if (mode === 'material') {

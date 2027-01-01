@@ -8,7 +8,9 @@
   color: white;
   user-select: none;
   -webkit-app-region: no-drag;
-  --tool-color: oklch(from var(--lyric, var(--accent)) 0.84 min(0.14, max(0.095, c)) h);
+  --tool-tone: oklch(from var(--lyric, var(--accent)) 0.84 min(0.14, max(0.095, c)) h);
+  /* 先限制到屏幕合成使用的 sRGB 范围，避免超出色域的通道在透明边缘混合后形成亮线。 */
+  --tool-color: rgb(from var(--tool-tone) clamp(0, r, 255) clamp(0, g, 255) clamp(0, b, 255));
 }
 .desk-reading {
   position: absolute;
