@@ -77,7 +77,16 @@ try {
         globalThis.rejectView = ''
         throw Error('catalog-timeout')
       }
-      if (kind === 'userFansId') return result
+      if (kind === 'userFansId') {
+        if (globalThis.longFans) {
+          result.items = Array.from({ length: 240 }, (_, i) => ({
+            source: 'ME', kind: 'user', id: String(50000 + i),
+            name: '听众 · ' + 'MountainAndSea'.repeat(i % 5) + i, by: '',
+            userStats: { fans: 100 + i, works: i }
+          }))
+        }
+        return result
+      }
       if (kind === 'artistId' && globalThis.longSongs) {
         result.songs = Array.from({ length: 240 }, (_, i) => ({
           id: 'NC-long-' + i, source: 'NC', title: '录音室特别版 · Acoustic Session ' + i,
@@ -526,6 +535,68 @@ try {
   })
   await back()
   await app.evaluate(() => { globalThis.longSongs = false })
+  step = 'long list of followers and folded tabs'
+  await app.evaluate(() => { globalThis.longFans = true })
+  await open('ME user')
+  await scroll.evaluate(el => {
+    el.style.flex = 'none'
+    el.style.width = '246px'
+    el.style.boxSizing = 'border-box'
+  })
+  await moreTabs.click()
+  await w.locator('.page-tab-menu').getByRole('menuitem', { name: '粉丝' }).click()
+  await scroll.locator('.tile').nth(239).waitFor({ state: 'attached' })
+  for (const width of [246, 425, 760, 246]) {
+    step = 'follower cards at ' + width
+    const issues = await scroll.evaluate(async (el, width) => {
+      const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      el.style.width = width + 'px'
+      await frame()
+      const height = el.scrollHeight
+      const cards = el.querySelectorAll('.tiles > .tile')
+      const issues = []
+      // 被跳过的行要预留封面和两行文字。逐排进入视口，核对按钮没有被吸顶区或底栏遮住。
+      for (let i = 0; i < cards.length;) {
+        cards[i].scrollIntoView({ block: 'center', behavior: 'instant' })
+        await frame()
+        const top = cards[i].offsetTop
+        while (i < cards.length && cards[i].offsetTop === top) {
+          const tile = cards[i]
+          const art = tile.querySelector('.tile-art').getBoundingClientRect()
+          const label = tile.querySelector('strong').getBoundingClientRect()
+          const sub = tile.querySelector('small').getBoundingClientRect()
+          const rect = tile.getBoundingClientRect()
+          if (getComputedStyle(tile).contentVisibility !== 'auto') issues.push('eager ' + i)
+          if (art.width < 1 || Math.abs(art.height - art.width) > 1) issues.push('cover ' + i)
+          if (label.y < art.bottom - 1 || sub.y < label.bottom - 1 || sub.bottom > rect.bottom + 1) issues.push('text ' + i)
+          if (Math.abs(height - el.scrollHeight) > 1) issues.push('height ' + i)
+          const more = tile.querySelector('.resource-more')
+          const b = more.getBoundingClientRect()
+          if (!more.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))) issues.push('hit ' + i)
+          i++
+        }
+      }
+      el.scrollTo({ top: 0, behavior: 'instant' })
+      await frame()
+      return issues
+    }, width)
+    assert.deepEqual(issues, [], step)
+    if (width === 246) {
+      await moreTabs.click()
+      const menu = w.locator('.page-tab-menu')
+      await menu.waitFor({ timeout: 1400 })
+      assert.equal(await menu.getByRole('menuitem').count(), await scroll.locator('.profile-tabs > button[data-hidden=true]').count())
+      await menu.getByRole('menuitem').last().click({ trial: true })
+      await w.keyboard.press('Escape')
+      await menu.waitFor({ state: 'detached' })
+    }
+  }
+  await scroll.evaluate(el => {
+    for (const name of ['width', 'flex', 'box-sizing']) el.style.removeProperty(name)
+  })
+  await back()
+  await app.evaluate(() => { globalThis.longFans = false })
+  console.log('PASS follower card geometry, scrolling and folded tabs')
   step = 'cover round trips'
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   // 再按键盘逐个往返，覆盖横向榜单、圆形头像、不同音源与滚动后的目标。

@@ -20,13 +20,26 @@
   position: relative;
   min-width: 0;
 }
+/* 详情页的长名单在切换页签菜单时只绘制可见卡片。按方形封面、两行文字及三个间距
+   预留高度，缩放或跨列后仍能直接定位末行。阴影和焦点轮廓可延伸至卡片外。 */
+.detail-navigation ~ .tiles > .tile[data-result-id]:not(.chart-feature) {
+  --tile-title-height: 20px;
+  --tile-subtitle-height: 16px;
+  --tile-spacing: 5px;
+  content-visibility: auto;
+  overflow-clip-margin: 24px;
+  box-sizing: content-box;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding-block-end: calc(var(--tile-title-height) + var(--tile-subtitle-height) + 3 * var(--tile-spacing));
+}
 .tile > button:first-child {
   width: 100%;
   display: flex;
   align-items: stretch;
   flex-direction: column;
   text-align: left;
-  gap: 5px;
+  gap: var(--tile-spacing, 5px);
   justify-content: flex-start;
 }
 .tile > button:first-child > :is(strong, small) {
@@ -34,7 +47,7 @@
 }
 .tile-art {
   position: relative;
-  margin-bottom: 5px;
+  margin-bottom: var(--tile-spacing, 5px);
   border-radius: 14px;
 }
 .tile-art img {
@@ -74,10 +87,12 @@
 .tile strong {
   font-size: 15px;
   font-weight: 600;
+  line-height: var(--tile-title-height, inherit);
 }
 .tile small {
   color: var(--muted);
   font-size: 12px;
+  line-height: var(--tile-subtitle-height, inherit);
 }
 .tile .btn {
   position: absolute;
