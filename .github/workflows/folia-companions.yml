@@ -18,6 +18,7 @@ jobs:
           - { os: macos-26, desktop: mac }
           - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-22.04, desktop: wayland }
+          - { os: windows-2025, desktop: win32 }
           - { os: macos-15-intel, desktop: mac-intel, batch: '1' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '3' }

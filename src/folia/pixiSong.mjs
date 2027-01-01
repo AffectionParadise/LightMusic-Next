@@ -22,9 +22,7 @@ ${pending}`)
 
 // 蛋彩画同一首歌切换词稿时，沿用当前片尾和边框。词段与图片池仍由场景自身清理。
 // 重新选择主题、换封面配色或正在交叠两首歌时，继续走上游完整交接。
-export function adaptTempera(code) {
-  const track = '        this.options.songSeed = next.seed;'
-  code = once(code, track, `        if (isSoftwarePlayback() && this.options.paused && !this.songSwap.active && !staged &&
+const keepTemperaPoster = `        if (isSoftwarePlayback() && this.options.paused && !this.songSwap.active && !staged &&
             next.seed === this.options.songSeed &&
             JSON.stringify(next.theme) === JSON.stringify(this.options.theme) &&
             JSON.stringify(next.coverColors ?? []) === JSON.stringify(this.options.coverColors ?? [])) {
@@ -34,7 +32,20 @@ export function adaptTempera(code) {
             this.clearScenes();
             return;
         }
-${track}`)
+`
+
+// 文闪打包了独立的蛋彩渲染器。只在换稿入口映射这份快照的参数，保留原有交接和强制清理。
+export function adaptWenflashPoster(code) {
+  const cut = '  commitSongContext(e, n) {'
+  code = once(code, cut, cut + '\n    const next = e, staged = n;\n' + keepTemperaPoster)
+  const current = '    const n = this.options.tuning;\n    if (n === e) return;'
+  return once(code, current, current +
+    '\n    if (isSoftwarePlayback() && this.options.paused && JSON.stringify(n) === JSON.stringify(e)) return;')
+}
+
+export function adaptTempera(code) {
+  const track = '        this.options.songSeed = next.seed;'
+  code = once(code, track, keepTemperaPoster + track)
   code = once(code, 'if (previous === tuning) return;',
     'if (previous === tuning || (isSoftwarePlayback() && this.options.paused && JSON.stringify(previous) === JSON.stringify(tuning))) return;')
   return limitTexture(code)

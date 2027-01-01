@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { once } from './visualizerPatch.mjs'
+import { adaptWenflashPoster } from './pixiSong.mjs'
 
 const programs = JSON.stringify(fileURLToPath(new URL('./huajianPrograms.ts', import.meta.url)).replaceAll('\\', '/'))
 
@@ -17,10 +18,11 @@ export function minifiedPrecision(code) {
 }
 
 export function embeddedPrecision(code) {
+  code = adaptWenflashPoster(code.replaceAll('\r\n', '\n'))
   // 文闪的独立 Pixi 时钟已停用。换词时调校、歌曲元数据、场景和时钟更新
   // 原本各画一次。软件后端只允许最新交接完成后按当前时钟提交完整画面。
   const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
-  code = 'import { isSoftwarePlayback, pausedFrames } from ' + helper + ';\n' + code.replaceAll('\r\n', '\n')
+  code = 'import { isSoftwarePlayback, pausedFrames } from ' + helper + ';\n' + code
   // 文闪用外部时钟手动绘制。软件后端上一帧未完成时，定位和换稿只保留最新状态。
   // 对象可能在排队期间开始换稿或被卸载，提交前再检查一次。
   const render = 'this.destroyed || !this.app.canvas.isConnected || (this.renderFrame(), !this.destroyed && this.app.renderer.render(this.app.stage));'
