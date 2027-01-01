@@ -4,6 +4,7 @@ import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { desktopPaused, displaySnapshot, matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
 import { screen, type BrowserWindow, type Display } from 'electron'
 import { resizeMotion } from './resize'
+import { crossWindowSeam } from './windowSeam'
 import { z } from 'zod'
 import type { Prefs } from '../../shared/model'
 import {
@@ -97,7 +98,11 @@ export function desktopWindow(
     if (!same(current, frame)) {
       applying = true
       try {
-        win.setBounds(frame)
+        const across = gesture?.kind === 'move' && display && travel && !same(travel, display.workArea) &&
+          crossWindowSeam(win, frame, display)
+        if (win.isDestroyed()) return
+        if (!across) win.setBounds(frame)
+        if (win.isDestroyed()) return
         measured = win.getBounds()
       } finally {
         applying = false
@@ -260,7 +265,8 @@ export function desktopWindow(
           return recovery.changed()
         }
         display = next
-        travel = deskTravelArea(display, screens, pointer)
+        travel = deskTravelArea(display, screens, pointer,
+          process.platform === 'win32' ? point => screen.dipToScreenPoint(point) : undefined)
       }
       reading = dragDesk(gesture.start, travel ?? display.workArea, gesture.kind, dx, dy)
     } else if (a.type === 'end') {

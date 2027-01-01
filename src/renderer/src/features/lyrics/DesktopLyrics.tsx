@@ -119,7 +119,7 @@ export function DesktopLyrics({
   }, [p.lock, s.desktop])
   const [shown, show] = useState(false)
   const [expanded, expand] = useState(false)
-  const [dragging, drag] = useState(false)
+  const [dragging, drag] = useState<Pick<CSSProperties, 'width' | 'height'> | null>(null)
   const hover = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const reader = useReadingLine(s.lines, s.session, en, p.lock)
@@ -148,7 +148,7 @@ export function DesktopLyrics({
   useLayoutEffect(() => {
     if (p.lock || !s.desktop) {
       dismiss()
-      drag(false)
+      drag(null)
     }
   }, [p.lock, s.desktop])
   // 原生区域缩小前留出退场时间。
@@ -198,7 +198,7 @@ export function DesktopLyrics({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={{ ...style, '--reading-height': deskHeight(p) + 'px' } as CSSProperties}
+      style={{ ...style, ...dragging, '--reading-height': deskHeight(p) + 'px' } as CSSProperties}
       onPointerEnter={enter}
       onPointerMove={() => {
         if (dragging || p.lock || !s.desktop) return
@@ -252,9 +252,12 @@ export function DesktopLyrics({
           e.preventDefault()
           clearTimeout(hover.current)
           show(true)
-          drag(true)
           e.currentTarget.setPointerCapture(e.pointerId)
           const edge = (e.target as HTMLElement).dataset.edge
+          // 系统换屏的尺寸通知与 Chromium 的像素比可能相差几帧。移动期间保留歌词画布，
+          // 防止注音、底边定位和高亮按临时视口重排。拖柄调整宽度仍实时跟手。
+          const canvas = !edge && root.current?.getBoundingClientRect()
+          drag(canvas ? { width: canvas.width, height: canvas.height } : {})
           api.desk({
             type: edge === 'left' || edge === 'right' ? edge : 'move',
             x: e.screenX,
@@ -267,7 +270,7 @@ export function DesktopLyrics({
         }}
         onLostPointerCapture={() => {
           api.desk({ type: 'end' })
-          drag(false)
+          drag(null)
           if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, 340)
         }}
       >

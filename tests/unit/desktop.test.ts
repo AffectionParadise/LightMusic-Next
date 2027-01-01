@@ -40,6 +40,17 @@ it('opens only contiguous desktop seams and keeps outer edges safe', () => {
   expect(area(0, 1023, 1).width).toBe(1024 + 1920)
 })
 
+it('uses physical seam coverage when the neighbour has a higher pixel density', () => {
+  const a = { x: 0, y: 0, width: 2048, height: 1280 }
+  const b = { x: 2048, y: 0, width: 1280, height: 720 }
+  const screens = [{ bounds: a, workArea: a, scaleFactor: 1.25 }, { bounds: b, workArea: b, scaleFactor: 1.5 }]
+  const area = (y: number) => deskTravelArea(screens[0], screens, { x: 1800, y },
+    p => ({ x: p.x * 1.25, y: p.y * (p.x >= b.x ? 1.5 : 1.25) }))
+  expect(area(805).width).toBe(a.width + b.width)
+  expect(area(863).width).toBe(a.width + b.width)
+  expect(area(864).width).toBe(a.width)
+})
+
 it('anchors desktop captions on a negative-coordinate display and restores relative positions', () => {
   const original = restoreDesk(left, 110)
   expect(original).toEqual({ x: -1536, y: 768, width: 1152, height: 110 })
