@@ -199,13 +199,15 @@ export function AutoMixPanel({
             cn('缺少 HTDemucs 时自动下载（91.84 MB）', 'Download missing HTDemucs automatically (91.84 MB)')
           )}
       </Reveal>
-      {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
-      {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
-      {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
-      {check('mixSkipIntro', cn('允许跳过部分前奏', 'Allow intro trims'))}
-      {check('mixBass', cn('交接低频与滤波扫频', 'Bass swap and filter sweeps'))}
-      {check('mixLevel', cn('衔接响度匹配', 'Match transition levels'))}
-      {check('mixTail', cn('延迟与混响尾音', 'Delay and reverb tails'))}
+      <div className="mix-choices">
+        {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
+        {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
+        {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
+        {check('mixSkipIntro', cn('允许跳过部分前奏', 'Allow intro trims'))}
+        {check('mixBass', cn('交接低频与滤波扫频', 'Bass swap and filter sweeps'))}
+        {check('mixLevel', cn('衔接响度匹配', 'Match transition levels'))}
+        {check('mixTail', cn('延迟与混响尾音', 'Delay and reverb tails'))}
+      </div>
       <div className="playback-route">
         <div>
           <strong>{cn('本地模型 · 可选', 'Optional local models')}</strong>
@@ -266,8 +268,10 @@ export function AutoMixPanel({
           </button>
         )}
       </div>
-      {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
-      {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
+      <div className="mix-choices">
+        {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
+        {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
+      </div>
       {check('mixGpu', cn('GPU 加速 · Beat This!', 'GPU acceleration · Beat This!'))}
       <Reveal>
         {p.mixGpu && (
@@ -295,8 +299,10 @@ export function AutoMixPanel({
           </SettingRow>
         )}
       </Reveal>
-      {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
-      {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
+      <div className="mix-choices">
+        {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
+        {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
+      </div>
       <Reveal>
         {!p.mixSuspend &&
           analysisModels > 0 &&

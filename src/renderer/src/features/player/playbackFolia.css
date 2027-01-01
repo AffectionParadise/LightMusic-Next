@@ -199,6 +199,8 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   font-size: 12px;
 }
 .folia-tools .dialog > label {
+  justify-content: flex-start;
+  gap: 9px;
   margin-top: 12px;
   padding: 10px 4px 0;
   border-top: 1px solid var(--line);
@@ -236,6 +238,22 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   .folia-tools .folia-tools-heading { grid-area: 1 / 2; }
   .folia-tools .folia-current { grid-area: 2 / 2; }
   .folia-tools .folia-current + .folia-actions { grid-area: 3 / 2 / 5; }
+  /* 开合调音台只增加下方的整行，右侧开关不随四条滑杆上下移动。 */
+  .folia-tools .stem-mixer {
+    display: contents;
+  }
+  .folia-tools .stem-toggle {
+    grid-area: 5 / 1;
+    margin-top: 4px;
+  }
+  .folia-tools .stem-mixer > .reveal-block {
+    grid-column: 1 / -1;
+  }
+  .folia-tools .stem-levels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
   .folia-tools .dialog > label { grid-area: 5 / 2; }
   .folia-tools > .dialog > label {
     margin-top: 4px;

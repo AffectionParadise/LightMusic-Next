@@ -66,6 +66,20 @@ const checkMixer = async (handle, en, expanded) => {
     return [style.content !== 'none' && style.maskImage !== 'none', style.rotate]
   })
   assert.deepEqual(arrow, [true, expanded ? '180deg' : 'none'])
+  const layout = await handle.evaluate(el => {
+    const dialog = el.closest('.dialog')
+    const label = dialog.querySelector(':scope > label')
+    const text = document.createRange()
+    text.selectNodeContents(label.firstChild)
+    const gap = label.querySelector('input').getBoundingClientRect().left - text.getBoundingClientRect().right
+    const deck = dialog.querySelector('.stem-deck')?.getBoundingClientRect()
+    const toggle = el.getBoundingClientRect(), option = label.getBoundingClientRect()
+    const columns = getComputedStyle(dialog).display === 'grid'
+    return { gap, full: !columns || !deck || (deck.top >= Math.max(toggle.bottom, option.bottom) &&
+      deck.left <= toggle.left + 1 && deck.right >= option.right - 1) }
+  })
+  assert.ok(layout.gap >= 4 && layout.gap <= 12, 'Auto-hide gap ' + layout.gap)
+  assert.ok(layout.full, 'Stem mixer should span both columns below the controls')
 }
 const audit=async (region,name)=>{
   const check=await region.evaluate(root=>{

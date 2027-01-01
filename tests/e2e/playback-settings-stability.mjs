@@ -60,6 +60,11 @@ try {
   async function toggle(key, { playing = false, keyboard = false, repeat = false } = {}) {
     const control = input(key)
     await control.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const gap = await control.evaluate((el) => {
+      const help = el.closest('.setting-line').querySelector('.setting-info').getBoundingClientRect()
+      return el.getBoundingClientRect().left - help.right
+    })
+    assert.ok(gap >= 4 && gap <= 12, key + ' switch gap ' + gap)
     if (keyboard) await control.focus()
     const before = await control.isChecked()
     const box = await control.boundingBox()

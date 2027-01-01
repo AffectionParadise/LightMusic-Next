@@ -30,6 +30,25 @@ const panels = [
   'podcast',
   'commands'
 ]
+async function checkPlaybackLayout(root, tab, label) {
+  if (tab === 'study') {
+    const edges = await root.evaluate(el => [
+      '[data-pref="practiceStart"] .tool-primary',
+      '[data-pref="practiceTempo"] .lm-spinner',
+      '[data-pref="practiceBeats"] .segments'
+    ].map(selector => el.querySelector(selector).getBoundingClientRect().right))
+    assert.ok(Math.max(...edges) - Math.min(...edges) <= 1, label + ' count-in edges ' + edges)
+  }
+  if (tab === 'timer') {
+    const gaps = await root.evaluate(el => {
+      const box = selector => el.querySelector(selector).getBoundingClientRect()
+      const quick = box('.sleep-quick')
+      return [quick.top - box('.sleep-modes').bottom,
+        box('[data-pref="sleepTimer"] .lm-spinner').top - quick.bottom]
+    })
+    assert.ok(gaps.every(gap => gap >= 8 && gap <= 16), label + ' timer spacing ' + gaps)
+  }
+}
 async function run(dpi, sizes, dock = false) {
   using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-layout-'))
   const rows = Array.from({ length: dock ? 55 : 12 }, (_, i) => ({
@@ -211,6 +230,7 @@ async function run(dpi, sizes, dock = false) {
         const root = w.locator(selector).first()
         await root.waitFor()
         await audit(name, selector)
+        if (name === 'sleepTimer') await checkPlaybackLayout(root, 'timer', label + ' standalone')
         if (name === 'info') {
           const panel = root.locator('.track-info')
           assert.equal(await panel.locator('.info-specs dd').count(), 5)
@@ -235,6 +255,7 @@ async function run(dpi, sizes, dock = false) {
             const target = (await tab.getAttribute('data-page')) || j
             await tab.click()
             await audit(name + '-' + target, selector)
+            if (name === 'playbackTools') await checkPlaybackLayout(root, await tab.getAttribute('data-value'), label)
             if (name === 'effects') await checkEffectsLayout(root, label + ' ' + target)
             if (name === 'settings:network' && target === 'appearance') {
               const anchors = root.locator('.pref-anchors button')

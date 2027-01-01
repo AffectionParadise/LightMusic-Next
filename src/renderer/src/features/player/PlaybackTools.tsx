@@ -284,7 +284,12 @@ export function PlaybackToolsPanel({
           />
         )}
         {tab === 'study' && !t.video && s.lines.some((line) => line.time >= 0) && exportRow()}
-        {tab === 'timer' && <PlaybackPreferences s={s} en={en} send={send} time={time} cmd={cmd} />}
+        {tab === 'timer' && (
+          <>
+            <SleepTimer plan={tools} en={en} s={s} time={time} send={send} />
+            <PlaybackPreferences s={s} en={en} send={send} cmd={cmd} />
+          </>
+        )}
       </ListViewport>
     </ToolsDialog>
   )

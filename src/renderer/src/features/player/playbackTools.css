@@ -3,9 +3,12 @@
   grid-template-rows: minmax(0, 1fr);
 }
 .dialog.playback-tools {
+  /* 切换短列表时只收起底部空白，保持标题和页签的位置。 */
+  --tools-height: min(658px, 90dvh);
+  align-self: start;
+  margin-block-start: calc((100dvh - var(--tools-height)) / 2);
   width: min(744px, 94%);
-  height: min(658px, 90%);
-  max-height: 92vh;
+  max-height: var(--tools-height);
   padding: 18px 22px 12px;
   gap: 12px;
   text-align: left;
@@ -40,7 +43,7 @@
 .playback-tools .tool-body {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   gap: 12px;
   padding: 2px 21px 8px 1px;
@@ -52,6 +55,25 @@
   flex: none;
   min-width: 0;
 }
+.playback-tools .tool-body > .sleep-card {
+  margin-block: 0;
+}
+.playback-tools .tool-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@container (min-width: 640px) {
+  .playback-tools .tool-body:has(> .tool-options) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+  }
+  .playback-tools .tool-options .tool-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .playback-tools .tool-section,
 .playback-tools .caption-edit {
   padding: 12px 16px;
@@ -61,11 +83,11 @@
   box-shadow: var(--card-shadow);
 }
 /* 章节筛选框按条数出现，不能让已显示的开关和操作随之横移。 */
-.playback-tools .tool-body > :is(.tool-section, .caption-edit) {
+.playback-tools :is(.tool-body, .tool-options) > :is(.tool-section, .caption-edit) {
   padding-inline-end: var(--return-inline, 31px);
 }
 /* 只让独立分组采样背景，逐条生成的字幕编辑行共用底色。 */
-.playback-tools .tool-body > .tool-section {
+.playback-tools :is(.tool-body, .tool-options) > .tool-section {
   backdrop-filter: var(--card-filter, none);
 }
 .playback-tools h3,
@@ -108,6 +130,12 @@
   padding-block: 0;
   flex-wrap: wrap;
 }
+.playback-tools .setting-line:has(> label > input[type='checkbox']) {
+  flex-wrap: nowrap;
+}
+.playback-tools .setting-line:has(> label > input[type='checkbox']) > .setting-info {
+  margin-right: 3px;
+}
 .playback-tools .setting-line > strong {
   color: var(--accent);
   font-size: 20px;
@@ -117,7 +145,7 @@
 }
 .playback-tools .tool-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   column-gap: 26px;
   row-gap: 10px;
   margin-top: 10px;
@@ -125,8 +153,12 @@
 .playback-tools .tool-grid .setting-line:not(:has(.segment-setting)) {
   flex-wrap: nowrap;
 }
-.playback-tools .tool-grid .explained-setting:has(.segment-setting) {
+/* 分段控件前的单项数值也占满整行，与上下两行共用右边缘。 */
+.playback-tools .tool-grid > :is([data-pref='practiceTempo'], [data-pref='captionScale'], .explained-setting:has(.segment-setting)) {
   grid-column: 1 / -1;
+}
+.playback-tools [data-pref='practiceStart'] .tool-primary {
+  margin-inline-start: auto;
 }
 .playback-tools .setting-line > label > span {
   overflow-wrap: anywhere;
@@ -251,9 +283,6 @@
   color: var(--muted);
 }
 @container (max-width: 620px) {
-  .playback-tools .tool-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .playback-tools nav button :is(svg, .control-icon) {
     display: none;
   }

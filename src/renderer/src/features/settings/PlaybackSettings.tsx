@@ -156,8 +156,10 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
           <Reveal>
             {['crossfade', 'automix'].includes(p.transition) && (
               <>
-                {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
-                {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
+                <div className="mix-choices">
+                  {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
+                  {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
+                </div>
                 <Reveal>
                   {(p.mixCard || p.mixRing) && <MixCueNote s={s} en={en} />}
                 </Reveal>

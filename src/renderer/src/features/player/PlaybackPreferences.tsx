@@ -8,7 +8,6 @@ import { Icon } from '../../ui/Controls'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { AudioAnalysis } from '../effects/AudioAnalysis'
 import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
-import { SleepTimer } from './SleepTimer'
 import { ToolHeading } from './ToolHeading'
 import type { PlaybackToolAction } from './playbackToolsModel'
 
@@ -24,8 +23,7 @@ function StreamStatus({ en }: { en: boolean }) {
   )
 }
 
-export function PlaybackPreferences({ s, en, send, time, cmd }: Pick<Shared, 's' | 'en' | 'send'> & {
-  time: number
+export function PlaybackPreferences({ s, en, send, cmd }: Pick<Shared, 's' | 'en' | 'send'> & {
   cmd: PlaybackToolAction
 }) {
   const t = active(s)
@@ -40,8 +38,7 @@ export function PlaybackPreferences({ s, en, send, time, cmd }: Pick<Shared, 's'
   }
   const cn = (zh: string, english: string) => en ? english : zh
   return (
-    <>
-      <SleepTimer plan={tools} en={en} s={s} time={time} send={send} />
+    <div className="tool-options">
       <StreamStatus en={en} />
       <section className="tool-section">
         <h3>{cn('播放速度', 'Playback speed')}</h3>
@@ -198,6 +195,6 @@ export function PlaybackPreferences({ s, en, send, time, cmd }: Pick<Shared, 's'
           </p>
         </details>
       )}
-    </>
+    </div>
   )
 }
