@@ -1,16 +1,26 @@
 // 验证真实设置页、主窗口和隔离的 Folia 文档。
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { guideWave } from '../helpers/guide-wave.mjs'
 
-const profile = mkdtempSync(join(tmpdir(), 'lm-motion-'))
+using home = mkdtempDisposableSync(join(tmpdir(), 'lm-motion-'))
+const profile = home.path
+const id = '7'.repeat(64)
+const path = join(profile, 'stage.wav')
+writeFileSync(path, guideWave(60))
 const shots = resolve('.scratch/runs/graphics')
 mkdirSync(shots, { recursive: true })
 writeFileSync(
   join(profile, 'library.json'),
-  JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
+  JSON.stringify({
+    version: 1,
+    lists: [{ id: 'local', kind: 'local', title: '本地音乐', ids: [id] }],
+    data: { [id]: { id, path, title: '画质测试', format: 'WAV', duration: 60, qualityChecked: true } },
+    prefs: { autoCheckUpdates: false, onlineLyrics: false, autoResume: false, output: 'browser' }
+  })
 )
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
@@ -75,6 +85,11 @@ for (const restart of [false, true]) {
     await row('visualizerFps').waitFor()
     if (process.platform === 'win32') {
       const adapter = w.locator('.graphics-adapter')
+      const inset = await adapter.evaluate((el) => {
+        const separator = el.previousElementSibling.getBoundingClientRect().bottom
+        return el.querySelector('.graphics-actions').getBoundingClientRect().top - separator
+      })
+      assert.ok(inset >= 12 && inset <= 16, '启动状态与显卡分隔线的间距异常 ' + inset)
       await adapter.getByRole('button', { name:'查看活动显卡' }).click()
       const status = adapter.getByRole('status')
       await status.waitFor()
@@ -254,11 +269,8 @@ for (const restart of [false, true]) {
     await click('歌词选项')
     await w.getByRole('menuitem', { name: '歌词样式' }).click()
     await w.locator('[data-edit=sonnet]').click()
-    const frame = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
-    await frame.waitForSelector('canvas', { timeout: 12000 })
-    const canvasWidth = () =>
-      frame.evaluate(() => Math.max(...Array.from(document.querySelectorAll('canvas'), (e) => e.width)))
-    const width = await canvasWidth()
+    const editor = w.frameLocator('.fx-screen iframe')
+    await editor.locator('#stage[data-mode=sonnet] canvas').first().waitFor({ timeout: 12000 })
     // 观察舞台实际配置，含挂载期间的变化。
     await w.evaluate(() => {
       const post = MessagePort.prototype.postMessage
@@ -291,9 +303,26 @@ for (const restart of [false, true]) {
     } finally {
       await w.evaluate(() => window.restoreStageProbe())
     }
+    // Sonnet 编辑器将像素倍率固定为 1。全局画质和帧率应在实际播放舞台验证。
+    await click('返回歌词样式')
+    await w.locator('[data-edit=sonnet]').waitFor()
+    await w.keyboard.press('Escape')
+    await w.locator('.backdrop.style').waitFor({ state: 'detached' })
+    await patch({ style: 'sonnet', foliaRandom: false })
+    await w.evaluate((id) => window.light.send({ type: 'play', ids: [id] }), id)
+    await click('打开播放页')
+    const stage = w.locator('main > iframe.folia[data-stage-state=ready][data-stage-mode=sonnet]')
+    await stage.waitFor({ timeout: 12000 })
+    const frame = await (await stage.elementHandle()).contentFrame()
+    await frame.waitForSelector('#stage[data-mode=sonnet] canvas')
+    const canvasWidth = () =>
+      frame.evaluate(() => Math.max(...Array.from(document.querySelectorAll('#stage canvas'), (e) => e.width)))
+    const width = await canvasWidth()
+    assert.equal((await state()).prefs.lyricRenderScale, 0.75)
+    assert.ok(width > 0)
     await patch({ lyricRenderScale: 1.5, lyricAntialias: 'on' })
     await frame.waitForFunction(
-      (prev) => [...document.querySelectorAll('canvas')].some((c) => c.width > prev * 1.3),
+      (prev) => [...document.querySelectorAll('#stage canvas')].some((c) => c.width > prev * 1.3),
       width,
       { timeout: 7000 }
     )

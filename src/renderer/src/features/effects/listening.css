@@ -16,7 +16,7 @@
 }
 .studio .scene-page .setting-line:has(.slider-row) {
   gap: 2px;
-  padding-block: 2px;
+  padding-block: 4px 0;
 }
 .studio .scene-page .setting-line .slider-row > input.lm-slider {
   height: 23px;

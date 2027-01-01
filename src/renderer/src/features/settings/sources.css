@@ -2,6 +2,10 @@
   min-width: 0;
   max-width: 50%;
 }
+/* 选择器是行内控件，分隔线由外层设置行绘制。 */
+.pref-card .source-default .source-picker {
+  border-bottom: 0;
+}
 .pref-card .source-default .source-picker,
 .pref-card .source-default select.station {
   width: auto;

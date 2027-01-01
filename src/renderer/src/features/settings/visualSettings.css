@@ -140,15 +140,10 @@
   margin-block: 6px;
   padding-block: 4px;
 }
-.picture-link-controls {
-  padding-block: 4px;
-  border-block-start: 1px solid var(--line);
-}
-.picture-link-controls > p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.55;
-  margin: 2px 0 8px;
+/* 折叠时只保留容器外框，展开时沿用开关行的底线。 */
+.picture-link > .explained-setting:only-child,
+.picture-link-controls > .explained-setting:last-child {
+  border-bottom-color: transparent;
 }
 @media (min-height: 611px) and (min-width: 561px) {
   .picture-link :is(.picture-link-controls, [data-pref], button, input) {

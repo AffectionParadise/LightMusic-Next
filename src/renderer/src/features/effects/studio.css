@@ -77,6 +77,8 @@
 .studio .setting-line:has(.slider-row) {
   flex-wrap: wrap;
   gap: 3px;
+  /* 滑杆轨道在命中区中央，下方已有留白。保持总高度并把空间让给标题。 */
+  padding-block: 6px 2px;
 }
 .studio .setting-line .slider-row > input.lm-slider {
   height: 28px;

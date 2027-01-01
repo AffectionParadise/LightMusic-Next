@@ -153,7 +153,7 @@
 }
 .studio .viper-panel .setting-line:has(.slider-row) {
   row-gap: 0;
-  padding-block: 2px;
+  padding-block: 4px 0;
 }
 .studio .viper-panel .setting-line .slider-row > input.lm-slider {
   height: 22px;
@@ -217,9 +217,6 @@
 }
 .viper-panel .viper-ir [data-error='true'] {
   color: var(--danger);
-}
-.viper-panel .studio-grid:not([data-section='0']) .setting-line:has(.slider-row) {
-  padding-block: 1px;
 }
 .viper-panel .studio-grid[data-section='2'] .ir-list:not(:empty) + small:not([data-error='true']) ~ small {
   display: none;
