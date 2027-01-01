@@ -6,7 +6,7 @@ import { once } from './visualizerPatch.mjs'
 import { songHandover, machiScreen, machiSigns, machiSong } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
 import { moonfall } from './moonfallStartup.mjs'
-import { adaptRings, adaptSonnet } from './pixiSong.mjs'
+import { adaptRings, adaptSonnet, adaptTempera } from './pixiSong.mjs'
 
 // 街景函数很大，ANGLE 在 D3D11 上分别展开擦痕和水珠两处调用，冷编译会阻塞预览。
 // 依当前像素实际需要的层数循环，共用一份街景代码。保留原坐标、模糊半径及凝露预渲染。
@@ -214,6 +214,7 @@ export function adaptVisualizerStartup(source, filename) {
     code = once(code, '    destroy() {', `    destroy() {
         this.pausedPaint.cancel();`)
     if (path.endsWith('/sonnet/createSonnetPixiRuntime.ts')) code = adaptSonnet(code)
+    if (path.endsWith('/tempera/createTemperaPixiRuntime.ts')) code = adaptTempera(code)
     return 'import { pausedFrames, isSoftwarePlayback } from ' + queue + ';\n' + code
   }
   if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))
@@ -228,12 +229,12 @@ export function adaptVisualizerStartup(source, filename) {
   if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
     const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
     const lyricSession = JSON.stringify(fileURLToPath(new URL('./foliumLyrics.ts', import.meta.url)).replaceAll('\\', '/'))
-    // 软件播放同曲换词只更新文闪的歌曲或花笺的场景计划。种子、元数据或封面变化再重建引擎。
+    // 软件播放同曲换词只更新文闪和甜词的词稿、花笺的场景计划或 52Hz 的字形和波纹。种子、元数据或封面变化再重建引擎。
     // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。
     let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
     code = once(code, 'staticMode: Boolean(props.staticMode),',
       "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
-    code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian' || modId === 'visualizer52hz') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
+    code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian' || modId === 'sweet-lyrics' || modId === 'visualizer52hz') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
     const session = useMemo(
         () => syncLines ? createFoliumLyrics(ctx) : createLiziSession(modId, ctx),
         [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncLines,
@@ -367,6 +368,27 @@ export function adaptVisualizerStartup(source, filename) {
       'const scenePresets = ' + JSON.stringify(PRESETS) + ';\n' + visible
   }
   if (!path.includes('/mods/community/')) return
+  // 甜词只依赖当前稿件，字形缓存也会核对行引用。软件播放复用同一块画布，
+  // 暂停时减少不变的装饰重绘，换稿、定位、缩放与字体就绪立即恢复绘制。
+  if (path.endsWith('/community/sweet-lyrics/client.mjs')) {
+    let code = once(source, 'const resolveLines = () => (Array.isArray(ctx.lines) ? ctx.lines : []);',
+      `const resolveLines = () => ctx.readStageLines?.() ?? (Array.isArray(ctx.lines) ? ctx.lines : []);
+    let drawnLines, drawnTime, drawnAt;
+    const skipDecoration = (now, ts) => {
+        if (!ctx.readStageLines || !ctx.isPaused?.()) {
+            drawnLines = undefined;
+            return false;
+        }
+        const lines = resolveLines();
+        if (mainMetrics && lines === drawnLines && now === drawnTime && ts - drawnAt < 100) return true;
+        drawnLines = lines;
+        drawnTime = now;
+        drawnAt = ts;
+        return false;
+    };`)
+    code = once(code, 'const now = readTime();', 'const now = readTime();\n            if (skipDecoration(now, ts)) return;')
+    return code
+  }
   // 星潮换行时同步刷新参数，动画交给同一帧回调绘制。静态模式没有持续帧，仍立即更新。
   if (path.endsWith('/community/stardrift/client.mjs'))
     return once(source, '        draw();', '        if (ctx.staticMode) draw();')

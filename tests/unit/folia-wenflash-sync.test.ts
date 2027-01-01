@@ -81,6 +81,34 @@ it('文闪同曲原位换词，暂停在同一毫秒也重画新原词和翻译'
   expect(engine.setSong).toHaveBeenCalledTimes(3)
 })
 
+it('文闪独立引擎复用同曲同色片尾，切换配色和交叠曲目时重建', async () => {
+  const { adaptVisualizerStartup } = await import(startup)
+  const engine = 'third-party/folia/mods/community/wenflash/vendor/wenflash-engine.mjs'
+  const code = adaptVisualizerStartup(readFileSync(engine, 'utf8'), engine) as string
+  const start = code.indexOf('  commitSongContext(e, n) {')
+  const end = code.indexOf('\n  }', start)
+  expect(start).toBeGreaterThan(0)
+  const options = { paused: true, songSeed: 3, theme: { ink: 4 }, coverColors: ['白'], program: '旧' }
+  const drawOverlay = vi.fn(), drawCredits = vi.fn(), clearScenes = vi.fn()
+  const renderer = runInNewContext('({' + code.slice(start, end + 4) + '})', {
+    isSoftwarePlayback: () => true, Ti: vi.fn(), yn: () => false
+  })
+  Object.assign(renderer, { options, songSwap: { active: false }, lastWidth: 300, lastHeight: 150,
+    clearScenes, drawOverlay, drawCredits })
+  const song = { seed: 3, theme: { ink: 4 }, coverColors: ['白'], program: '新' }
+  renderer.commitSongContext(song)
+  expect(options.program).toBe('新')
+  expect(clearScenes).toHaveBeenCalledOnce()
+  expect(drawCredits).not.toHaveBeenCalled()
+  expect(drawOverlay).not.toHaveBeenCalled()
+  renderer.commitSongContext({ ...song, coverColors: ['黑'] })
+  expect(drawCredits).toHaveBeenCalledOnce()
+  renderer.songSwap.active = true
+  renderer.commitSongContext({ ...song, coverColors: ['黑'] })
+  expect(drawOverlay).toHaveBeenCalledTimes(2)
+  expect(drawCredits).toHaveBeenCalledTimes(2)
+})
+
 it('未接管的文闪仍使用上游画质和初始歌词', async () => {
   const { draw, createWenflashEngine, engine, dispose } = await mount(false)
   draw()
