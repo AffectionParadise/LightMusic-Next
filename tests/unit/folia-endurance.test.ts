@@ -78,6 +78,9 @@ it('低并发软件光栅只收紧町景内部画布，保留更小的设置和�
   expect(machiPlaybackQuality(input, 2)).toBe(input)
   setSoftwarePlayback(true)
   expect(machiPlaybackQuality(input, 4)).toEqual({ ...input, pixelRatio: 0.375 })
+  expect(machiPlaybackQuality(input, 4, 1000 * 800).pixelRatio).toBeCloseTo(Math.sqrt(0.1))
+  expect(machiPlaybackQuality(input, 4, 2000 * 1000).pixelRatio).toBe(0.25)
+  expect(machiPlaybackQuality(input, 8, 2000 * 1000)).toBe(input)
   expect(machiPlaybackQuality(input, 8)).toBe(input)
   expect(machiPlaybackQuality(input, 0)).toBe(input)
   const smaller = { ...input, pixelRatio: 0.25 }

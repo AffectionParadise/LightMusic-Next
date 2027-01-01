@@ -304,6 +304,9 @@ it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公�
   const calls = road.match(/renderer\.setPixelRatio\([^;]+;/g)!
   runInNewContext(calls.join('\n'), { renderer, window, lmPausedDraw })
   expect(ratios).toEqual(software ? [0.5, 0.5] : [2, 2])
+  ratios.length = 0
+  runInNewContext(calls.join('\n'), { renderer, window: { ...window, navigator: { hardwareConcurrency: 4 } }, lmPausedDraw })
+  expect(ratios).toEqual(software ? [0.375, 0.375] : [2, 2])
   const antialias = road.match(/canvas: cv, antialias: ([^,]+), alpha:/)![1]!
   expect(runInNewContext(antialias, { lmPausedDraw })).toBe(!software)
 })
