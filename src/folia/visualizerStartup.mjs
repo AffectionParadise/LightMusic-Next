@@ -6,6 +6,7 @@ import { once } from './visualizerPatch.mjs'
 import { songHandover, machiScreen, machiSigns, machiSong } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
 import { moonfall } from './moonfallStartup.mjs'
+import { adaptRings, adaptSonnet } from './pixiSong.mjs'
 
 // 街景函数很大，ANGLE 在 D3D11 上分别展开擦痕和水珠两处调用，冷编译会阻塞预览。
 // 依当前像素实际需要的层数循环，共用一份街景代码。保留原坐标、模糊半径及凝露预渲染。
@@ -190,7 +191,8 @@ export function adaptVisualizerStartup(source, filename) {
         if (!paused) this.pausedPaint.cancel();`)
     code = once(code, '    destroy() {', `    destroy() {
         this.pausedPaint.cancel();`)
-    return 'import { pausedFrames } from ' + queue + ';\n' + code
+    if (path.endsWith('/sonnet/createSonnetPixiRuntime.ts')) code = adaptSonnet(code)
+    return 'import { pausedFrames, isSoftwarePlayback } from ' + queue + ';\n' + code
   }
   if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))
     return once(source, '<div ref={hostRef}', '<div data-lm-hanabi={runtimeFailed ? "fallback" : "webgl"} ref={hostRef}')
@@ -209,7 +211,7 @@ export function adaptVisualizerStartup(source, filename) {
     let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
     code = once(code, 'staticMode: Boolean(props.staticMode),',
       "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
-    code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
+    code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian' || modId === 'visualizer52hz') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
     const session = useMemo(
         () => syncLines ? createFoliumLyrics(ctx) : createLiziSession(modId, ctx),
         [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncLines,
@@ -238,6 +240,7 @@ export function adaptVisualizerStartup(source, filename) {
   if (path.includes('/nebbia/')) return adaptNebbia(source.replaceAll('\r\n', '\n'), path, once)
   if (path.endsWith('/pixi.js/lib/rendering/renderers/gl/shader/program/getMaxFragmentPrecision.mjs'))
     return sharedPrecision(source.replaceAll('\r\n', '\n'))
+  if (path.endsWith('/mods/visualizer52hz/stage.mjs')) return adaptRings(source.replaceAll('\r\n', '\n'))
   if (path.endsWith('/mods/visualizer52hz/vendor/pixi.min.mjs')) return minifiedPrecision(source)
   if (path.endsWith('/community/wenflash/client.mjs')) {
     // 文闪内部默认放大 1.5 倍。软件画布目标为 0.5 倍，保留用户较高的清晰度偏好和引擎下限。

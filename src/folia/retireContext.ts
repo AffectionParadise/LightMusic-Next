@@ -146,13 +146,16 @@ export function softwareSceneRatio(ratio: number, cores = globalThis.navigator?.
 
 // 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
 export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: number }>(
-  quality: T, cores = globalThis.navigator?.hardwareConcurrency
+  quality: T, cores = globalThis.navigator?.hardwareConcurrency,
+  area = globalThis.innerWidth * globalThis.innerHeight
 ) {
   if (!isSoftwarePlayback()) return quality
-  // 小型虚拟桌面上光栅化、合成、音频和字幕要共用少量工作线程。典型半分辨率下
-  // 三维画面的像素数降为 9/16，歌词屏布局、外层字幕、导出和已保存的调校不变。
+  // 暂停定位不参与上游自动降档，四核软件光栅仍需同时合成三维场景、氛围和镜头。
+  // 大视口给这三道离屏绘制留约八万像素，倍率最低降至 1/4，保留用户更低的设定。
+  // 招牌纹理、外层字幕和逻辑视口始终按原尺寸布局。
   if (quality.pixelRatio !== undefined) {
-    const pixelRatio = softwareSceneRatio(quality.pixelRatio, cores)
+    const limit = cores > 0 && cores <= 4 && area > 0 ? Math.max(0.25, Math.sqrt(80000 / area)) : Infinity
+    const pixelRatio = Math.min(softwareSceneRatio(quality.pixelRatio, cores), limit)
     if (pixelRatio !== quality.pixelRatio) return { ...quality, dof: false, pixelRatio }
   }
   return quality.dof ? { ...quality, dof: false } : quality

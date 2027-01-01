@@ -23,10 +23,15 @@ function Cue({ mode, line, index, rows, clock, settings }) {
     let previous = []
     function paint(time) {
       if (line) {
-        const current = line.words.findLast(w => w.startTime <= time) ?? line.words[0]
-        const value = String(progress(current ?? line, time))
+        // 回跳前后可能恰好处在两个字的同一百分比，字序与进度要在同一帧交付。
+        const word = line.words.length ? Math.max(0, line.words.findLastIndex(w => w.startTime <= time)) : -1
+        const value = String(progress(line.words[word] ?? line, time))
+        if (root.dataset.wordIndex !== String(word)) root.dataset.wordIndex = String(word)
         if (root.dataset.progress !== value) root.dataset.progress = value
-      } else delete root.dataset.progress
+      } else {
+        delete root.dataset.wordIndex
+        delete root.dataset.progress
+      }
       for (let i = 0; i < spans.length; i++) {
         const { word, nextStart } = syllables[i]
         const value = progress(word, time, nextStart)

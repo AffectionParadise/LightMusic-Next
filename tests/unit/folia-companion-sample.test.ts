@@ -41,17 +41,18 @@ it('暂停时在原窗口监听一次变更，重新读完整画面，未更新�
   }
   const stage = { dataset: { mode: 'tune' }, checkVisibility: visible, querySelector: () => null, querySelectorAll: () => [image] }
   const cap = {
-    dataset: { mode: 'tune', requested: 'tune', line: '0', original: '旧', progress: '87.5' },
-    parentElement: {}, checkVisibility: visible
+    dataset: { mode: 'tune', requested: 'tune', line: '0', original: '旧', progress: '87.5', wordIndex: '1' },
+    parentElement: {}, checkVisibility: visible, querySelectorAll: () => []
   }
   const disconnect = vi.fn()
-  let changed!: () => void, expired!: () => void
+  const observe = vi.fn()
+  let changed!: (records: { target: unknown }[]) => void, expired!: () => void
   const inspect = runInNewContext(code + '\ninspectStage', {
     innerWidth: 500, innerHeight: 400,
     document: { querySelector: (key: string) => key === '#stage' ? stage : cap },
     MutationObserver: class {
-      constructor(handler: () => void) { changed = handler }
-      observe() {}
+      constructor(handler: typeof changed) { changed = handler }
+      observe = observe
       disconnect = disconnect
     },
     clearTimeout: vi.fn(), setTimeout: (callback: () => void) => { expired = callback }
@@ -60,12 +61,25 @@ it('暂停时在原窗口监听一次变更，重新读完整画面，未更新�
   expect(inspect({ ...args, moving: true }).error).toContain('主词未同步')
   const first = inspect(args)
   cap.dataset.original = '空'
-  changed()
+  changed([{ target: cap }])
   expect((await first).error).toContain('主词进度')
   const second = inspect(args)
   expired()
   expect((await second).error).toContain('主词进度')
   expect(disconnect).toHaveBeenCalledTimes(2)
+
+  // 两个位置都是 75%，仅看百分比会误把第二个字当作回跳后的第一个字。
+  cap.dataset.original = '山川'
+  cap.dataset.progress = '75'
+  const back = inspect({ ...args, input: { main: '山川', wordSplit: 3 } })
+  expect(observe).toHaveBeenLastCalledWith(cap.parentElement, expect.objectContaining({
+    attributeFilter: expect.arrayContaining(['data-word-index'])
+  }))
+  changed([{ target: stage }])
+  expect(disconnect).toHaveBeenCalledTimes(2)
+  changed([{ target: cap }])
+  expect(await back).toMatchObject({ error: '主词字序 1 / 0', caption: { wordIndex: '1' } })
+  expect(disconnect).toHaveBeenCalledTimes(3)
 })
 
 it('暂停时只复读同一副轨，播放时每帧重新配对音频', async () => {

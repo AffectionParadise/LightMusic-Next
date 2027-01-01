@@ -447,7 +447,9 @@ ${frame}
 window.addEventListener("pagehide", function(event){
   if (!event.persisted && renderer) {
     renderer.dispose();
-    renderer.forceContextLoss();
+    // 软件设备在同步销毁上下文时还需等待上一场景排队的指令。文档确定离开时，
+    // 清理 Three 的订阅与缓存后随子文档释放，避免阻塞下一个场景的文档创建。
+    if (!lmPausedDraw) renderer.forceContextLoss();
   }
 });`);
     if (rain) change('S.lines = normLines(p.lines);', 'S.lines = normLines(p.lines); lmReceived = true;');
@@ -481,6 +483,8 @@ function lmLinked(){
     }
     if (rain) {
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
+        // 雨景的逻辑宽度已经过缩放，软件画布不再按整倍上传每次换词的倒影。
+        change('renderer.setPixelRatio(1);', 'renderer.setPixelRatio(lmPausedDraw ? 0.75 : 1);');
         change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
         // 软件绘制先交付实景中的船、近岸、河面、倒影和歌词。额外的波纹、雾、雨和远景
         // 各有独立材质，集中在首帧上传会阻塞软件着色器编译，随远处街道分批装入。
@@ -563,10 +567,11 @@ function buildSky(){`);
         change(drawn, 'if (sceneReady && (!lmPausedDraw || initReceived)) renderScene(dt, now);');
         change('renderer.render(postScene, postCam);', 'renderer.render(postScene, postCam); if (lmPausedDraw) lmPausedDraw.submitted(renderer);');
         // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
+        // 软件公路的离屏与后处理共用同一缓冲区尺寸。低核设备降低首帧与缩放后的目标倍率。
         change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
         const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
         for (const lead of ['powerPreference: "high-performance" });', 'camera.updateProjectionMatrix();']) {
-            change(lead + '\n  ' + ratio, lead + '\n  renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
+            change(lead + '\n  ' + ratio, lead + '\n  renderer.setPixelRatio(lmPausedDraw ? (window.navigator?.hardwareConcurrency <= 4 ? 0.375 : 0.5) : Math.min(2, window.devicePixelRatio || 1));');
         }
         // 首帧的扫描线尚未进入字形。停在新句时直接呈现完成态，并立即回收离场文字。
         change('var pOut = clamp(aOut / 0.78, 0, 1);', 'var pOut = lmPausedDraw && !S.playing ? 1 : clamp(aOut / 0.78, 0, 1);');

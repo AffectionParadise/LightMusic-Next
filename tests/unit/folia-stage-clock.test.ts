@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { wordProgress } from '../../src/core/lyrics'
 import { stageClock } from '../../src/folia/stageClock'
 
 const packet = (session: number, time: number) => ({
@@ -98,6 +99,34 @@ it.each([1, 2])('软件绘制阻塞时，%s 倍速也只外推两个媒体采样
   clock.receive({ ...packet(1, 1), paused: true })
   late(0)
   expect(draw).toHaveBeenLastCalledWith(1, 1, 1, false)
+  clock.close()
+})
+
+it('町景暂停回跳时，两字的主词进度同为 75%，迟到的定位仍须切回前一字与对应副轨', () => {
+  // 对应 TTML-complete 的两个位置。罗马音随原词切分，假名在第二秒就进入后一个音节。
+  const pair = (first: string, last: string, split: number) => [
+    { text: first, startTime: 1, endTime: split },
+    { text: last, startTime: split, endTime: 5 }
+  ]
+  const main = pair('山', '川', 3)
+  const roman = pair('yama', 'kawa', 3)
+  const kana = pair('やま', 'かわ', 2)
+  const paint = vi.fn()
+  const clock = stageClock((_session, time) => {
+    const index = main.findLastIndex(word => word.startTime <= time)
+    const track = (words: typeof main) => words.map((_, i) => wordProgress(words, i, time))
+    paint(main[index].text, wordProgress(main, index, time), track(roman), track(kana))
+  })
+  clock.configure(1, false, true)
+  clock.receive({ ...packet(1, 4.5), paused: true })
+  expect(paint).toHaveBeenLastCalledWith('川', 0.75, [1, 0.75], [1, 5 / 6])
+  const back = { ...packet(1, 2.5), paused: true }
+  vi.advanceTimersByTime(2383)
+  expect(paint).toHaveBeenCalledOnce()
+  clock.receive(back)
+  expect(paint).toHaveBeenCalledTimes(2)
+  expect(paint).toHaveBeenLastCalledWith('山', 0.75, [0.75, 0], [1, 1 / 6])
+  expect(frame).toBeUndefined()
   clock.close()
 })
 
