@@ -2,6 +2,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { useLayoutEffect, useState } from 'react'
 import { type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
+import { listInsets, returnOverlap } from '../../ui/listInsets'
 import { type Props, translate, feedback } from './GuideSteps'
 
 type HintProps = Props & {
@@ -46,21 +47,41 @@ export function TrackHint({
   const error = task.failed && (task.reason || s.error)
   const [visible, setVisible] = useState(true)
   useLayoutEffect(() => {
-    const root = row?.closest('.scroll')
-    if (!row || !root) {
+    const list = row?.closest<HTMLElement>('.scroll')
+    if (!row || !list) {
       setVisible(false)
       return
     }
-    const footer = document.querySelector('footer.playback-bar')
-    const bottom = footer?.getBoundingClientRect().top ?? innerHeight
-    const margin = Math.max(0, root.getBoundingClientRect().bottom - bottom)
-    const observer = new IntersectionObserver(([item]) => setVisible(item.intersectionRatio >= 0.99), {
-      root,
-      rootMargin: '0px 0px -' + margin + 'px 0px',
-      threshold: [0, 0.99, 1]
+    // 矮窗口由外层滚动标题，内层列表另有虚拟滚动。底栏只扣除实际遮挡的部分。
+    const root = list.closest<HTMLElement>('.content') ?? list
+    let observer: IntersectionObserver | undefined
+    let wasVisible = false
+    let overlap = -1
+    const resize = new ResizeObserver(() => {
+      if (!row.isConnected) return
+      // 只在布局收窄时保住原本可见的引导行，用户滚走后由“定位”按钮接管。
+      if (wasVisible && phase === 'pick' && listInsets(root).overflow === 'auto')
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      const next = returnOverlap(root)
+      if (overlap === next) return
+      overlap = next
+      observer?.disconnect()
+      observer = new IntersectionObserver(([item], current) => {
+        if (current !== observer) return
+        wasVisible = item.intersectionRatio >= 0.99
+        setVisible(wasVisible)
+      }, { root, rootMargin: '0px 0px -' + overlap + 'px 0px', threshold: [0, 0.99, 1] })
+      observer.observe(row)
     })
-    observer.observe(row)
-    return () => observer.disconnect()
+    resize.observe(root)
+    resize.observe(list)
+    const bar = root.closest('main')?.querySelector('.playback-bar')
+    if (bar) resize.observe(bar)
+    return () => {
+      resize.disconnect()
+      observer?.disconnect()
+      observer = undefined
+    }
   }, [row, phase])
   let title = cn('选一首歌播放', 'Choose a song')
   let text = cn('点击歌曲行的播放按钮，或选中后按 Enter。', 'Select Play in the row or press Enter.')

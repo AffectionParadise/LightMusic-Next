@@ -46,6 +46,7 @@ export function useGuideTarget({ s, page, filter, list, guide, guiding, rows, sc
       const row = scroll.current?.querySelector<HTMLElement>('[data-guide-track]')
       if (row && (document.activeElement === focused || document.activeElement === document.body)) {
         lastFocus.current = task
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
         row.focus({ preventScroll: true })
       }
     })
