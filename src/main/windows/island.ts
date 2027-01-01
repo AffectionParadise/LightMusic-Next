@@ -1,6 +1,6 @@
 import { createIslandPlayback } from './islandPlayback'
-import { type BrowserWindow, screen, type Display, type Rectangle } from 'electron'
-import { desktopPaused, usableDisplay } from './windowRecovery'
+import type { BrowserWindow, Display, Rectangle } from 'electron'
+import { desktopPaused, matchingDisplay } from './windowRecovery'
 import { watchIslandRecovery } from './islandRecovery'
 import type { LyricsLookup } from './islandMedia'
 import {
@@ -9,7 +9,7 @@ import {
   trackPopup
 } from './islandTaskbar'
 import { islandBounds, islandMenuBounds } from '../../core/island'
-import { IslandLayoutManager } from './islandLayout'
+import { islandDisplays, IslandLayoutManager } from './islandLayout'
 import { moveSchema, type IslandMemory } from './islandMemory'
 import type { Surface } from '../../core/islandPlacement'
 import type { IslandMove, IslandSetting } from '../../shared/island'
@@ -85,7 +85,8 @@ export function musicIsland(source: Source) {
     },
     alignDock() {
       const b = strip.getBounds()
-      const d = screen.getDisplayMatching(b)
+      const d = matchingDisplay(b, islandDisplays())
+      if (!d) return
       const target = islandBounds(d, true, b.x, reserved(d))
       if (Math.abs(target.y - b.y) > 1 || Math.abs(target.x - b.x) > 1) reposition()
     },
@@ -99,19 +100,21 @@ export function musicIsland(source: Source) {
   const published = new WeakMap<BrowserWindow, string>()
   function layout() {
     if (disposed) return
+    const displays = islandDisplays()
+    if (!displays.length) return
     const info = {
       expanded: !!card,
       portrait: manager.portrait,
       focus: !!beforeFocus,
       docked,
       windows,
-      multi: screen.getAllDisplays().length > 1
+      multi: displays.length > 1
     }
     for (const w of ready) {
       const role = (w === popup ? origin : w) === strip ? 'strip' : 'card'
       const data: IslandLayout = {
         ...info,
-        ...manager.info(role),
+        ...manager.info(role, displays),
         positionOpen: w === origin,
         ...(w === popup ? { menu: role, menuAbove, menuPointer } : {})
       }
@@ -141,8 +144,9 @@ export function musicIsland(source: Source) {
     docked = result.docked
     if (beforeFocus && card) {
       const bounds = card.getBounds()
-      const screenBounds = (screen.getAllDisplays().find(d => d.id === focusDisplay && usableDisplay(d)) ??
-        screen.getDisplayMatching(bounds)).bounds
+      const displays = islandDisplays()
+      const screenBounds = (displays.find(d => d.id === focusDisplay) ?? matchingDisplay(bounds, displays))?.bounds
+      if (!screenBounds) return
       if (!sameBounds(bounds, screenBounds)) card.setBounds(screenBounds)
     } else if (card && result.card) {
       if (!bounds.apply(card, result.card)) return
@@ -199,9 +203,11 @@ export function musicIsland(source: Source) {
       if (menu || beforeFocus || manager.move) return
       if (w === origin && c.anchor?.height) return dismiss()
       dismiss(false)
-      const b = box(w),
-        area = screen.getDisplayMatching(b).workArea
-      const info = manager.info(role)
+      const b = box(w)
+      const displays = islandDisplays()
+      const area = matchingDisplay(b, displays)?.workArea
+      if (!area) return
+      const info = manager.info(role, displays)
       const rows =
         4 +
         Number(windows) +
@@ -343,16 +349,18 @@ export function musicIsland(source: Source) {
         if (beforeFocus) return restore()
         // 分数 DPI 会将原生边缘向外舍入，反复应用 getBounds() 会让卡片逐次增大。
         // 保留请求尺寸及用户拖动增量。
-        beforeFocus = box(card)
-        const display = screen.getDisplayMatching(beforeFocus)
+        const current = box(card)
+        const display = matchingDisplay(current, islandDisplays())
+        if (!display) return
+        beforeFocus = current
         focusDisplay = display.id
         card.setBounds(display.bounds)
         return layout()
       }
       case 'display': {
         if (!card || !beforeFocus) return
-        const displays = screen.getAllDisplays()
-        const id = screen.getDisplayMatching(card.getBounds()).id
+        const displays = islandDisplays()
+        const id = matchingDisplay(card.getBounds(), displays)?.id
         const index = displays.findIndex((d) => d.id === id)
         if (displays.length > 1) {
           const next = displays[(index + 1) % displays.length]

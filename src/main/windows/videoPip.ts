@@ -1,11 +1,11 @@
-import { screen, systemPreferences, type BrowserWindow, type Rectangle } from 'electron'
+import { systemPreferences, type BrowserWindow, type Rectangle } from 'electron'
 import { pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
 import { playerUI } from './displaySession'
 import { followPlayerDesktop } from './virtualDesktop'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
-import { desktopPaused, watchWindowDisplays } from './windowRecovery'
+import { desktopPaused, matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
 import { resizeMotion } from './resize'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { bindAuxiliaryBorder } from './windowBorder'
@@ -20,10 +20,12 @@ const same = (a: Rectangle, b: Rectangle) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 const still = (p: Prefs) => p.powerSave || motionPlan(p, systemPreferences.getAnimationSettings().prefersReducedMotion).overlays
 
+const fitsPip = ({ workArea }: PipDisplay) => workArea.width >= 320 && workArea.height >= 180
 function layout(main: BrowserWindow, aspect: number, store: Store, saved?: PipPlacement) {
-  const fallback = screen.getDisplayMatching(main.getBounds())
-  const usable = screen.getAllDisplays().filter(d => d.workArea.width >= 320 && d.workArea.height >= 180)
-  return restorePip(usable.map(monitor), monitor(usable.find(d => d.id === fallback.id) ?? usable[0] ?? fallback),
+  const usable = windowDisplays().filter(fitsPip)
+  const fallback = matchingDisplay(main.isMinimized() ? main.getNormalBounds() : main.getBounds(), usable)
+  if (!fallback) return
+  return restorePip(usable.map(monitor), monitor(fallback),
     aspect, store.prefs().pipLock, saved)
 }
 
@@ -79,8 +81,12 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     // 扩展坞断连可能远超稳定计时器期限，仅在备用屏幕上主动移动才替换偏好。
     const preferred = detached ?? base
     const next = layout(main, aspect, store, preferred)
+    if (!next) return recovery.changed()
     if (final) {
-      detached = next.display.id === preferred.display.id ? undefined : preferred
+      // 原屏重连后也可能暂时只上报低分辨率，不能把受限尺寸当成用户缩放。
+      const constrained = preferred.bounds.width > next.display.workArea.width ||
+        preferred.bounds.height > next.display.workArea.height
+      detached = next.display.id === preferred.display.id && !constrained ? undefined : preferred
       base = next
     }
     lock(next.display)
@@ -92,20 +98,20 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     }
     if (final) save()
   }
-  const recovery = watchWindowDisplays(win, hold, recover, ({ workArea }) =>
-    workArea.width >= 320 && workArea.height >= 180)
+  const recovery = watchWindowDisplays(win, hold, recover, fitsPip)
   function settle(flush = false) {
     clearTimeout(settling)
     if (recovery.busy() || motion.active()) return
     const actual = win.isDestroyed() ? lastMove : win.getBounds()
     lastMove = undefined
     if (!actual || same(actual, known)) return
-    const display = monitor(screen.getDisplayMatching(actual))
-    const area = display.workArea
-    if (area.width < 320 || area.height < 180) {
+    const current = matchingDisplay(actual, windowDisplays().filter(fitsPip))
+    if (!current) {
       if (!flush) recovery.changed()
       return
     }
+    const display = monitor(current)
+    const area = display.workArea
     const box = { ...actual }
     // 目标 DPI 生效前 Windows 可能先按旧比例报告移动，跨屏时保持逻辑尺寸。
     const crossed = display.id !== base.display.id
@@ -167,7 +173,9 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     hold()
     aspect = nextAspect
     const old = base.bounds
-    base = layout(main, aspect, store, base)
+    const next = layout(main, aspect, store, base)
+    if (!next) return recovery.changed()
+    base = next
     lock()
     if (interrupted || !same(old, base.bounds) || !same(known, win.getBounds())) draw(base.bounds)
     save()
@@ -229,6 +237,7 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
     grant = undefined
     const saved = store.prefs().rememberPip ? store.read() : undefined
     const placement = layout(main, token.aspect, store, saved)
+    if (!placement) return { action: 'deny' }
     const { minWidth, minHeight } = pipLimits(placement.display.workArea, token.aspect)
     opening = { placement, aspect: token.aspect }
     return {

@@ -4,6 +4,8 @@ import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { watchMainWindow } from '../../src/main/windows/mainRecovery'
 import {
   desktopPaused,
+  matchingDisplay,
+  windowDisplays,
   watchDesktopPower,
   watchWindowDisplays
 } from '../../src/main/windows/windowRecovery'
@@ -29,6 +31,19 @@ vi.mock('electron', async () => {
 afterEach(() => {
   vi.useRealTimers()
   displays = [right, left]
+})
+
+it('不同步的工作区只保留与屏幕相交部分，过期匹配优先落在仍有交集的屏幕', () => {
+  const bounds = { x: -1320, y: -70, width: 1180, height: 688 }
+  const stale = { ...left, bounds }
+  displays = [stale, { ...right, workArea: { ...right.workArea, x: 2500 }, bounds: right.workArea } as typeof right]
+  expect(windowDisplays()).toEqual([{ ...stale, workArea: bounds }])
+  expect(stale.workArea).toEqual(left.workArea)
+  const external = { ...left, id: 8 }
+  displays = [{ ...right, id: 7 }, external]
+  expect(matchingDisplay({ x: -810, y: 23, width: 400, height: 180 })?.id).toBe(8)
+  displays = []
+  expect(matchingDisplay(bounds)).toBeUndefined()
 })
 
 it('shares one power observer, including windows created after the desktop locked', () => {

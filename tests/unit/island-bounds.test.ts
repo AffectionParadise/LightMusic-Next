@@ -2,7 +2,12 @@ import type { BrowserWindow } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { createIslandBounds } from '../../src/main/windows/islandWindow'
 
-vi.mock('electron', () => ({ screen: { getDisplayMatching: () => ({ scaleFactor: 1.25 }) } }))
+vi.mock('electron', () => ({
+  screen: {
+    getAllDisplays: () => [{ id: 1, scaleFactor: 1.25, workArea: { x: 0, y: 0, width: 1280, height: 720 } }],
+    getDisplayMatching: () => ({ id: 1 })
+  }
+}))
 vi.mock('../../src/main/windows/displaySession', () => ({}))
 vi.mock('../../src/main/windows/islandTaskbar', () => ({ correctStripSize: vi.fn() }))
 vi.mock('../../src/main/windows/testWindow', () => ({}))

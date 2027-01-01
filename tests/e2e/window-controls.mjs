@@ -5,9 +5,12 @@ import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { auditFloatingWindow } from '../helpers/floating-recovery.mjs'
 
 const backend = process.env.LIGHTMUSIC_UI_DESKTOP
 const args = [resolve('.'), '--mute-audio']
+const scale = process.env.LIGHTMUSIC_TEST_SCALE
+if (scale) args.push('--force-device-scale-factor=' + scale)
 if (backend === 'wayland' || backend === 'x11') args.push('--ozone-platform=' + backend)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-desktop-controls-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
@@ -19,7 +22,7 @@ writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
     { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
   ],
   prefs: { reduce: true, language: 'zh', autoCheckUpdates: false, hotSearch: false, suggest: false,
-    onlineLyrics: false, videoHideMs: 0, videoMode: 'repeat' }
+    onlineLyrics: false, videoHideMs: 0, videoMode: 'repeat', miniHide: false, miniEdge: 'right', miniPosition: 760 }
 }))
 const app = await electron.launch({ args, env, timeout: 45000 })
 const failures = []
@@ -176,7 +179,8 @@ try {
           const closed = menu.waitForEvent('close')
           await menu.keyboard.down('Escape')
           await closed
-        }
+          await auditFloatingWindow(app, type, [[page, '.island-expand'], [card, '[data-action=position]']])
+        } else await auditFloatingWindow(app, type, [[page, selector]])
       } finally {
         await send({ type })
       }
@@ -225,6 +229,7 @@ try {
     await hint(pip, '.pip-head button[data-tip]', 'picture in picture')
     await pip.keyboard.press('Tab')
     await checkControls(pip, 'PiP focus')
+    await auditFloatingWindow(app, 'pip', [[pip, '.pip-head button[data-tip]']])
   })
   if (failures.length) throw Error(failures.join(' | '))
 } finally {
