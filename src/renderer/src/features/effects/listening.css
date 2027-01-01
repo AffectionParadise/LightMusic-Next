@@ -276,20 +276,25 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .listen-grid button {
-    flex-direction: row;
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 15px;
     text-align: start;
     min-height: 44px;
-    padding: 7px 23px 7px 8px;
-    gap: 6px;
+    padding: 7px 8px;
+    gap: 4px;
   }
   .listen-grid button > :is(svg, .control-icon):first-child {
-    width: 18px;
-    height: 18px;
-    flex: none;
+    max-width: 18px;
+    max-height: 18px;
+  }
+  .listen-grid button span {
+    text-wrap: balance;
+    word-break: keep-all;
   }
   .listen-grid button > svg:last-child {
-    top: calc(50% - 7.5px);
+    position: static;
+    width: 15px;
+    height: 15px;
   }
   .listen-list button {
     overflow-wrap: anywhere;

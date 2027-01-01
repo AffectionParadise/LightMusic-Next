@@ -268,16 +268,30 @@ try {
   await click('书架音箱')
   await expectPrefs({ earEnabled: true, deviceVoice: 'shelf' })
   console.log('PASS calibration, real left and right RMS, independent preset restore', split)
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .find((v) => v.webContents.getURL().endsWith('#main'))
-      .setContentSize(690, 490)
-  )
+  const main = await app.browserWindow(w)
+  await main.evaluate((win) => win.setContentSize(690, 490))
   await set({ theme: 'day', language: 'en', reduce: true })
   await click('Edit curve')
   await snap('ear-small')
   await tab('scenes')
   await snap('scenes-small')
+  // 长名称换行时，按钮本身可能没有溢出，但末尾的勾选标记会压进文字区域。
+  await main.evaluate((win) => win.webContents.setZoomFactor(2))
+  await w.waitForFunction(() => innerWidth <= 360)
+  for (const [language, id, text] of [['en', 'speaker', 'Wide speakers'], ['zh', 'cinema', '虚拟 5.1 环绕']]) {
+    await set({ language })
+    const option = w.locator(`.listen-grid [data-scene="${id}"]`).filter({ hasText: text })
+    await option.click()
+    await option.locator('svg:last-child').waitFor()
+    const gaps = await option.evaluate((button) => {
+      const [icon, title, check] = [...button.children].map((el) => el.getBoundingClientRect())
+      return [title.left - icon.right, check.left - title.right]
+    })
+    assert.ok(gaps.every((gap) => gap >= 3), text + ' ' + gaps)
+  }
+  await main.evaluate((win) => win.webContents.setZoomFactor(1))
+  await set({ language: 'en' })
+  await expectPrefs({ soundScene: 'cinema', language: 'en' })
   await w.keyboard.press('Escape')
   await w.locator('.studio').waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
