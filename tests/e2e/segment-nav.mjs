@@ -69,7 +69,8 @@ try {
         if (term === 'rec_3_9') {
           result.items = Array.from({ length: 35 }, (_, i) => item('album', String(100 + i), '练习曲 ' + i))
           result.songs = Array.from({ length: 8 }, (_, i) => ({
-            id: 'KG' + i, source, title: (i ? '练习曲 ' : '前奏 ') + i, artist: '乐手', duration: 120
+            id: 'KG' + i, source, title: (i ? '练习曲 ' : '前奏 ') + i, artist: '乐手', duration: 120,
+            resourceId: String(i + 1), mvId: i % 2 ? '22' : undefined, catalogueMatch: true
           }))
         }
         result.kg = term.startsWith('pick')
@@ -190,6 +191,34 @@ try {
   assert.ok(await clear.isDisabled())
   const rows = page.locator('.resource-song')
   const total = await rows.count()
+  const scoreLayout = await rows.nth(1).evaluate(async (row) => {
+    const list = row.closest('.song-results')
+    const previous = list.style.cssText
+    const scroller = list.closest('.catalogue-scroll')
+    const top = scroller.scrollTop
+    const issues = []
+    try {
+      for (const width of [445, 406, 405, 350, 349, 250, 249, 169]) {
+        list.style.width = width + 'px'
+        list.style.flex = 'none'
+        row.scrollIntoView({ block: 'center', behavior: 'instant' })
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        if (list.clientWidth !== width || row.scrollHeight > row.clientHeight + 1 ||
+            row.scrollWidth > row.clientWidth + 1) issues.push([width, 'overflow'])
+        for (const selector of ['.track-name strong', '.kg-open-score', '.bound-mv', '.track-mark']) {
+          const el = row.querySelector(selector)
+          const box = el.getBoundingClientRect()
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          if (!el.contains(hit) || (el.tagName === 'STRONG' && box.width < 40)) issues.push([width, selector, box.width])
+        }
+      }
+    } finally {
+      list.style.cssText = previous
+      scroller.scrollTo({ top, behavior: 'instant' })
+    }
+    return issues
+  })
+  assert.deepEqual(scoreLayout, [])
   // 首次组字和已有筛选时都要清掉预编辑。下一次输入不能接在旧草稿之后。
   const ime = await w.context().newCDPSession(w)
   try {

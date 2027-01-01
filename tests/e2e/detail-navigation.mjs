@@ -78,6 +78,15 @@ try {
         throw Error('catalog-timeout')
       }
       if (kind === 'userFansId') return result
+      if (kind === 'artistId' && globalThis.longSongs) {
+        result.songs = Array.from({ length: 240 }, (_, i) => ({
+          id: 'NC-long-' + i, source: 'NC', title: '录音室特别版 · Acoustic Session ' + i,
+          artist: '合作歌手', album: '长专辑名', releaseId: '1234', duration: 246, format: 'NC',
+          credits: [{ id: '101', name: 'I' }, { id: '102', name: '合作歌手' }],
+          mvId: i % 2 ? '123' : undefined, catalogueMatch: i % 3 === 0
+        }))
+        return result
+      }
       if (kind === 'albumId') {
         result.songs = [2, 4, 1].map((count) => ({
           id: 'NC' + count,
@@ -465,6 +474,58 @@ try {
     }
     await back()
   }
+  step = 'long song rows at the middle and end after resize'
+  await app.evaluate(() => { globalThis.longSongs = true })
+  await open('NC artist')
+  await scroll.locator('.resource-song').last().waitFor({ state: 'attached' })
+  const moreTabs = scroll.locator('.profile-tabs .page-tab-more')
+  for (const compact of [true, false]) {
+    await w.evaluate(compact => window.light.send({ type: 'settings', patch: { compact } }), compact)
+    await w.waitForFunction(compact => document.querySelector('main').classList.contains('compact') === compact, compact)
+    for (const width of [425, 249, 350, 169, 250, 349]) {
+      step = 'long songs ' + width + ' compact=' + compact
+      const check = await scroll.evaluate(async (el, width) => {
+        const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const list = el.querySelector('.song-results')
+        const tracks = list.querySelectorAll('.resource-song')
+        el.style.flex = 'none'
+        el.style.width = width + el.offsetWidth - list.clientWidth + 'px'
+        el.style.boxSizing = 'border-box'
+        await frame()
+        const height = el.scrollHeight
+        const issues = []
+        for (const i of [120, 239]) {
+          const row = tracks[i]
+          row.scrollIntoView({ block: 'center', behavior: 'instant' })
+          await frame()
+          const button = row.querySelector('.resource-more')
+          const r = button.getBoundingClientRect()
+          if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) issues.push('hit ' + i)
+          if (Math.abs(el.scrollHeight - height) > 1) issues.push('height ' + i)
+          if (row.scrollWidth > row.clientWidth + 1 || row.scrollHeight > row.clientHeight + 1) issues.push('overflow ' + i)
+          const title = row.querySelector('.trackTitle').getBoundingClientRect()
+          if (title.top < row.getBoundingClientRect().top - 1) issues.push('title ' + i)
+        }
+        el.scrollTo({ top: 0, behavior: 'instant' })
+        await frame()
+        return { count: tracks.length, width: list.clientWidth, issues }
+      }, width)
+      assert.deepEqual(check, { count: 240, width, issues: [] }, step)
+      if (width === 249) {
+        await moreTabs.click()
+        const menu = w.locator('.page-tab-menu')
+        await menu.waitFor({ timeout: 1400 })
+        await menu.getByRole('menuitem').first().click({ trial: true })
+        await w.keyboard.press('Escape')
+        await menu.waitFor({ state: 'detached' })
+      }
+    }
+  }
+  await scroll.evaluate(el => {
+    for (const name of ['width', 'flex', 'box-sizing']) el.style.removeProperty(name)
+  })
+  await back()
+  await app.evaluate(() => { globalThis.longSongs = false })
   step = 'cover round trips'
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   // 再按键盘逐个往返，覆盖横向榜单、圆形头像、不同音源与滚动后的目标。

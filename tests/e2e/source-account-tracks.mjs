@@ -64,7 +64,7 @@ try {
       revision: 8 + i,
       phase: 'active',
       name: 'Account ' + source,
-      feeds: ['daily', 'recommended', 'likes'],
+      feeds: ['daily', 'recommended', 'likes', 'recent'],
       likes: true,
       sync: true,
       comments: false,
@@ -78,6 +78,7 @@ try {
       if (q.op === 'feed') {
         const song = {
           key: 'track-1', kind: 'song', title: '海边来信 · A very long track title',
+          ...(q.feed === 'recent' ? { track: false, playedAt: 1747623600000 } : { group: '今日推荐' }),
           subtitle: 'Example Artist', album: 'Example Album', duration: 4123,
           media: { id: 'QQ-11', source: 'QQ', title: 'Demo', artist: 'Sample', duration: 4123, format: 'QQ' }
         }
@@ -97,38 +98,42 @@ try {
   await w.locator('aside .account-nav[data-source="QQ"]').click()
   const panel = w.locator('.account-content')
   await panel.waitFor()
-  for (const feed of ['daily', 'recommended']) {
+  for (const feed of ['daily', 'recommended', 'recent']) {
     if (feed === 'recommended') await panel.getByRole('button', { name: '推荐歌单', exact: true }).click()
+    if (feed === 'recent') await panel.getByRole('button', { name: '记录', exact: true }).click()
     const item = panel.locator('[data-feed="' + feed + '"] .account-item.track-line')
     await item.waitFor()
-    for (const width of [880, 610, 520, 345, 320, 246]) {
+    for (const width of [960, 880, 741, 740, 610, 520, 345, 320, 246]) {
       await panel.evaluate((el, width) => {
         Object.assign(el.style, { flex: 'none', boxSizing: 'content-box', width: width + 'px' })
       }, width)
-      const layout = await item.evaluate(el => {
+      const layout = await item.evaluate((el, feed) => {
         const rect = selector => el.querySelector(selector).getBoundingClientRect()
         const actions = rect('.track-actions')
         const time = rect('.track-numbers')
         const title = rect('.track-name strong')
         const buttons = [...el.querySelectorAll('.track-actions > button')]
+        const group = feed === 'recent' ? new Date(1747623600000).toLocaleDateString('zh-CN') : '今日推荐'
         return {
           fits: el.scrollWidth <= el.clientWidth + 1,
-          readable: title.width >= 48,
-          controls: buttons.length >= 2 && buttons.every(button => {
+          readable: title.width >= 48 && title.top >= el.getBoundingClientRect().top - 1,
+          group: el.dataset.group === group && getComputedStyle(el).contentVisibility === 'visible' &&
+            getComputedStyle(el, '::after').content.includes(group),
+          controls: buttons.length === (feed === 'recent' ? 2 : 3) && buttons.every(button => {
             const b = button.getBoundingClientRect()
             return b.width >= 24 && b.left >= actions.left - 1 && b.right <= actions.right + 1 &&
               b.right <= time.left + 1 && b.bottom <= el.getBoundingClientRect().bottom + 1
           }),
           duration: rect('.account-duration').right <= el.getBoundingClientRect().right + 1
         }
-      })
-      assert.deepEqual(layout, { fits: true, readable: true, controls: true, duration: true }, feed + ' at ' + width)
+      }, feed)
+      assert.deepEqual(layout, { fits: true, readable: true, group: true, controls: true, duration: true }, feed + ' at ' + width)
     }
     await panel.evaluate(el => {
       for (const prop of ['width', 'flex', 'box-sizing']) el.style.removeProperty(prop)
     })
   }
-  console.log('PASS account song titles, action targets and durations in ordinary and mixed feeds')
+  console.log('PASS account group headings, song titles, actions and durations in ordinary, mixed and recent feeds')
   const prompt = w.locator('dialog.decision[open]')
   const open = async () => {
     await w.locator('.track-more:visible').first().click()

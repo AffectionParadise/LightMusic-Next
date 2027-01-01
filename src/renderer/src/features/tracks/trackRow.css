@@ -103,17 +103,17 @@
     max-width: 50%;
     flex-shrink: 0;
   }
-  /* 状态和 MV 旁保留可读标题，预留音源标志，将多余标记折到可见行以外。 */
-  .track-line .trackTitle .track-name:has(> small) {
+  /* 状态、曲谱和 MV 旁保留可读标题，预留音源标志，将多余标记折到可见行以外。 */
+  .track-line .trackTitle .track-name:has(> :is(small, .kg-open-score)) {
     flex: 1 0 auto;
     max-width: calc(100% - 24px);
   }
-  .track-line .track-name:has(> small) strong {
+  .track-line .track-name:has(> :is(small, .kg-open-score)) strong {
     width: 4em;
     max-width: max-content;
     flex-grow: 1;
   }
-  .track-line .trackTitle .track-name:has(> small) + .track-badges {
+  .track-line .trackTitle .track-name:has(> :is(small, .kg-open-score)) + .track-badges {
     flex-shrink: 1;
     min-width: 0;
     flex-wrap: wrap;
@@ -249,10 +249,16 @@
 /* 常规目录行可将专辑、操作及时长移到标题与歌手下方，保持虚拟曲库行高不变。 */
 @container track-list (width < 350px) {
   .track-line.track.item.resource-song {
+    /* 标题至少容纳 24px 的按钮，操作行和下边距合计 36px。 */
+    --song-meta-height: min(28px, var(--row-half));
+    --song-title-height: max(24px, var(--song-meta-height));
     grid-template-columns: 32px minmax(0, 1fr) var(--action-width) var(--timing-width, 44px);
-    grid-template-rows: minmax(min(28px, var(--row-half)), auto) min(28px, var(--row-half)) auto;
+    grid-template-rows: minmax(var(--song-title-height), auto) var(--song-meta-height) auto;
     padding-inline-end: var(--text-clip-margin);
     padding-block-end: 4px;
+  }
+  .track-line.resource-song[data-result-index] {
+    --song-height: calc(var(--song-title-height) + var(--song-meta-height) + 36px);
   }
   .track-line.track.item.resource-song > :is(.trackTitle, .artists, .track-by) {
     grid-column: 2/-1;
@@ -272,21 +278,24 @@
   }
 }
 @container track-list (width < 250px) {
-  .track-line.resource-song .trackTitle > div {
+  /* 标题独占一行，下方并排放置 MV、曲谱和标记。即使远端标记较长也不挤掉歌名。 */
+  .track-line.track.item.resource-song[data-result-index] {
+    --song-title-height: 47px;
+  }
+  .track-line.resource-song[data-result-index] .trackTitle > div {
     flex-wrap: wrap;
     row-gap: 2px;
   }
-  .track-line.resource-song .track-name {
-    flex: 1 1 4em;
-  }
-  /* 关联 MV 时标题独占一行，MV 与标记并列。 */
-  .track-line.resource-song .track-name:has(> .bound-mv) {
+  .track-line.resource-song[data-result-index] .track-name {
     display: contents;
   }
-  .track-line.resource-song .track-name:has(> .bound-mv) strong {
+  .track-line.resource-song[data-result-index] .track-name strong {
     flex-basis: 100%;
+    max-width: 100%;
   }
-  .track-line.resource-song .trackTitle .track-badges {
+  .track-line.resource-song[data-result-index] .trackTitle .track-badges {
+    flex: 1 1 0;
+    min-width: 0;
     max-width: 100%;
   }
 }

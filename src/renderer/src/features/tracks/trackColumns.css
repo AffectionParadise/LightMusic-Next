@@ -39,17 +39,22 @@
   border-radius: 9px;
 }
 .track-line.resource-song {
+  --song-height: 64px;
   position: relative;
-  min-height: 64px;
+  min-height: var(--song-height);
   grid-column: 1/-1;
-  grid-template-rows: 64px;
+  grid-template-rows: var(--song-height);
+}
+/* 菜单开关会触发长列表的样式重算。只延迟绘制目录歌曲，保留账号行框外的分组标题和多行歌词。 */
+.song-results > .track-line[data-result-index]:not(.lyric-result) {
+  content-visibility: auto;
+  height: var(--song-height);
 }
 .compact .track-line.track {
   --art-size: 31px;
 }
 .compact .track-line.resource-song {
-  min-height: 46px;
-  grid-template-rows: 46px;
+  --song-height: 46px;
 }
 .track-line .trackTitle {
   gap: 12px;
@@ -144,8 +149,8 @@
   border-radius: 9px;
   color: var(--muted);
 }
-/* 云端、本地收藏和更多共用操作列，逐个固定最小宽度会将末个目标挤入时间列。 */
-.account-items .track-line .track-actions:has(> button:nth-child(3)) > button {
+/* 节目行少一个云端按钮，收藏与更多仍须平分扣除间距后的列宽，避免挤入时间列。 */
+.account-items .track-line .track-actions > button:not(:only-child) {
   min-width: 24px;
   flex: 1;
 }
