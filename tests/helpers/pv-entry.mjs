@@ -31,11 +31,11 @@ async function holdEntry(panel) {
 }
 
 // 模拟子帧已经收到点击但文档焦点回报稍晚。仍由真实按钮负责发请求，宿主照常校验。
-async function delayFocus(edit, waitForBlur = false) {
-  return edit.evaluateHandle((button, waitForBlur) => {
+async function delayFocus(edit, mode) {
+  return edit.evaluateHandle((button, mode) => {
     const send = MessagePort.prototype.postMessage
     const original = Object.getOwnPropertyDescriptor(document, 'hasFocus')
-    let timer, delayed = false
+    let timer, notice, delayed = false
     const sent = []
     function restoreFocus() {
       if (original) Object.defineProperty(document, 'hasFocus', original)
@@ -49,7 +49,18 @@ async function delayFocus(edit, waitForBlur = false) {
     function hold() {
       delayed = true
       Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false })
-      if (!waitForBlur) timer = setTimeout(release, 60)
+      if (mode === 'cancel') return
+      // 提前的通知不能结束等待。状态更新时不一定再收到通知，另测超过旧截止点的回报。
+      if (mode === 'before' || mode === 'split') button.blur()
+      if (mode === 'split') {
+        // 宿主仍选中参数帧，子页需要先聚焦控件才会重新报告已获焦。
+        Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => !delayed && document.activeElement === button })
+        timer = setTimeout(() => { delayed = false }, 60)
+        return
+      }
+      if (mode === 'passive') notice = setTimeout(() => button.blur(), 10)
+      if (mode === 'early') notice = setTimeout(() => window.dispatchEvent(new Event('focus')), 10)
+      timer = setTimeout(mode === 'early' ? restoreFocus : release, mode === 'late' ? 480 : 60)
     }
     button.addEventListener('click', hold, { capture: true, once: true })
     MessagePort.prototype.postMessage = function (value) {
@@ -61,13 +72,14 @@ async function delayFocus(edit, waitForBlur = false) {
       get delayed() { return delayed },
       restore() {
         clearTimeout(timer)
+        clearTimeout(notice)
         restoreFocus()
         button.removeEventListener('click', hold, true)
         MessagePort.prototype.postMessage = send
         return sent
       }
     }
-  }, waitForBlur)
+  }, mode)
 }
 
 export async function checkPvEntry({ w, controls, edit, field, open, wire }) {
@@ -94,32 +106,48 @@ export async function checkPvEntry({ w, controls, edit, field, open, wire }) {
   }
   // 已经转去查找时，即使迟到的焦点通知抵达，也不得发送上一轮的打开请求。
   wire.mark('entry-focus-cancelled')
-  await using cancelled = await delayFocus(edit, true)
+  await using cancelled = await delayFocus(edit, 'cancel')
   let sent
   try {
     await edit.click()
     assert.ok(await cancelled.evaluate(handle => handle.delayed))
     await finder.click()
     await cancelled.evaluate(handle => handle.release())
+    await panel.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.ok(await atFinder())
+    // 仅把焦点交回参数页，不能把前一次已取消的点击当作新操作。
+    await element.evaluate(el => el.focus())
+    await panel.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     assert.equal(await field.count(), 0)
   } finally {
     sent = await cancelled.evaluate(handle => handle.restore())
   }
   assert.deepEqual(sent, [])
-  wire.mark('entry-delayed-focus')
-  await using probe = await delayFocus(edit)
-  try {
-    await open()
-    assert.equal(await field.count(), 1)
-  } finally {
-    sent = await probe.evaluate(handle => handle.restore())
+  for (const mode of ['before', 'split', 'early', 'late', 'passive', 'delayed']) {
+    wire.mark('entry-' + mode + '-focus')
+    await using probe = await delayFocus(edit, mode)
+    try {
+      await open()
+      assert.equal(await field.count(), 1)
+    } finally {
+      sent = await probe.evaluate(handle => handle.restore())
+    }
+    assert.deepEqual(sent, [{ delayed: false, focused: true }], mode)
+    await w.locator('.pv-top .fx-back').click()
+    await field.waitFor({ state: 'detached' })
+    // 失焦的子帧仍可能记得原按钮，同时确认宿主和参数文档已完成交接。
+    await panel.waitForFunction(el => document.hasFocus() && document.activeElement === el, button)
+    assert.ok(await element.evaluate(el => document.activeElement === el))
   }
-  assert.deepEqual(sent, [{ delayed: false, focused: true }])
+  // 同一个 iframe 重载时，曲目、歌词与按钮入口都未切换。新端口仍需拿到首份工程。
+  wire.mark('entry-frame-reload')
+  await Promise.all([
+    w.waitForEvent('framenavigated', frame => frame === panel),
+    panel.evaluate(() => location.reload())
+  ])
+  await open()
+  assert.equal(await field.count(), 1)
   await w.locator('.pv-top .fx-back').click()
   await field.waitFor({ state: 'detached' })
-  // 失焦的子帧仍可能记得原按钮，同时确认宿主和参数文档已完成交接。
-  await panel.waitForFunction(el => document.hasFocus() && document.activeElement === el, button)
-  assert.ok(await element.evaluate(el => document.activeElement === el))
-  console.log('查找框保留焦点、失焦取消、延迟交接仅打开一次及关闭回焦通过')
+  console.log('查找框保留焦点、失焦取消、提前与迟到通知只打开一次、关闭回焦和重载后重开通过')
 }

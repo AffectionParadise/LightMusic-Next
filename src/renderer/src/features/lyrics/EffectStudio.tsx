@@ -48,7 +48,9 @@ export function EffectStudio(props: Props) {
       : {})
   }))
   const [revision, reset] = useState(0)
-  const [ready, setReady] = useState(false)
+  // 同一参数帧重载时会建立新端口。就绪属于收到回执的连接，不能沿用上次的布尔状态。
+  const [readyPort, setReadyPort] = useState<MessagePort | null>(null)
+  const ready = readyPort !== null
   const [query, find] = useState('')
   const [canReturn, allowReturn] = useState(false)
   const [hit, locate] = useState({ index: 0, count: 0 })
@@ -147,15 +149,15 @@ export function EffectStudio(props: Props) {
   currentPv.current = track
   const [pv, launchPv] = useState<PvLaunch>()
   useLayoutEffect(() => {
-    if (ready && mode === 'mod:visualizer-kinetic:kinetic') {
+    if (readyPort && readyPort === channel.current && mode === 'mod:visualizer-kinetic:kinetic') {
       const lines = track && s.duration && s.lines.some(line => line.time >= 0) ? s.lines : sample
-      channel.current?.postMessage({
+      readyPort.postMessage({
         kineticTrack: track ?? null,
         kineticTitle: pvTrack?.title,
         kineticLines: lines.map(line => line.text.slice(0, 64))
       })
     }
-  }, [ready, mode, track, pvTrack?.title, s.lines, s.duration])
+  }, [readyPort, mode, track, pvTrack?.title, s.lines, s.duration])
   const backRef = useRef(back)
   backRef.current = back
   const stopRegions = useRef<() => void>(undefined)
@@ -173,6 +175,7 @@ export function EffectStudio(props: Props) {
   function connect(frame: HTMLIFrameElement) {
     const { port1, port2 } = new MessageChannel()
     disconnect()
+    setReadyPort(null)
     channel.current = port1
     allowReturn(false)
     port1.onmessage = ({ data, ports }) => {
@@ -238,7 +241,7 @@ export function EffectStudio(props: Props) {
       }
       if (mode === 'tune' && typeof data?.keywords === 'string' && data.keywords.length <= 192)
         setKeywords(data.keywords)
-      if (data?.ready) setReady(true)
+      if (data?.ready) setReadyPort(port1)
       if (data?.focusFinder) finder()?.select()
       if (typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
       if (data?.searchId === searchId.current && Number.isSafeInteger(data.matchIndex) && Number.isSafeInteger(data.matchCount))
@@ -374,7 +377,7 @@ export function EffectStudio(props: Props) {
             }
             disconnect()
             reset((n) => n + 1)
-            setReady(false)
+            setReadyPort(null)
             fail(false)
           }}
         >

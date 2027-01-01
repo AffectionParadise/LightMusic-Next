@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, FolderOpen, Shuffle } from 'lucide-react'
 import { Row, Button, Slider } from '@/components/modal/settings/kit'
+import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { Reveal } from '../renderer/src/ui/Disclosure'
 import { ParameterGroup } from './InspectorGroups'
 import { ColorField, ConfirmAction, CustomSelect, Toggle } from './InspectorControls'
@@ -87,6 +88,49 @@ export function KineticControls({ en, port, store, changed, cleared, reveal }) {
   return target && <Console key={target.key} cleared={cleared} en={en} store={store} target={target} changed={changed} reveal={reveal} port={port} />
 }
 
+// 预览启动时，焦点通知可能早于文档状态，也可能在点击之后短暂退回宿主。
+// 只在原操作仍有效时等候交接。转向其他控件、下一次输入及卸载都会撤销意图。
+function waitForEntryFocus(button, current, pendingFocus, inspector) {
+  return new Promise(resolve => {
+    const events = new AbortController()
+    const options = { signal: events.signal }
+    let frame, left = false
+    function finish(ready) {
+      if (events.signal.aborted) return
+      pendingFocus.current = null
+      events.abort()
+      cancelAnimationFrame(frame)
+      resolve(ready)
+    }
+    const cancel = () => finish(false)
+    const valid = () => !events.signal.aborted && current() && button.isConnected && navigator.userActivation.isActive
+    async function check() {
+      if (!valid()) return cancel()
+      if (left || document.activeElement === document.body) {
+        left = false
+        // 复用参数页的焦点确认。宿主已转到查找框、浮层或其他窗口时不得抢回焦点。
+        if (!inspector || !await inspector.recover() || !valid()) return cancel()
+        // 宿主可能仍选中参数帧，但子页已退到空白处。先恢复按钮，再等文档报告获焦。
+        if (document.activeElement === document.body) button.focus({ preventScroll: true })
+      }
+      if (document.activeElement !== button) return cancel()
+      if (!document.hasFocus()) {
+        frame = requestAnimationFrame(check)
+        return
+      }
+      finish(true)
+    }
+    pendingFocus.current = cancel
+    // 切到宿主查找框时，子页的 activeElement 仍可能是原按钮，不能只看按钮是否变化。
+    window.addEventListener('blur', () => { left = true }, options)
+    window.addEventListener('pagehide', cancel, options)
+    document.addEventListener('visibilitychange', cancel, options)
+    document.addEventListener('pointerdown', cancel, { ...options, capture: true })
+    document.addEventListener('keydown', cancel, { ...options, capture: true })
+    frame = requestAnimationFrame(check)
+  })
+}
+
 function Console({ en, store, target, changed, reveal, cleared, port }) {
   const t = (zh, english) => en ? english : zh
   const [project, show] = useState()
@@ -103,7 +147,10 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
   const id = useId()
   const pending = useRef(null)
   const previousClear = useRef(cleared)
+  const inspector = React.useContext(EditorFocus)
   const entry = useRef(0)
+  const pendingFocus = useRef(null)
+  useLayoutEffect(() => () => pendingFocus.current?.(), [])
   useLayoutEffect(() => {
     if (previousClear.current === cleared) return
     previousClear.current = cleared
@@ -184,24 +231,14 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
   async function edit(event) {
     const button = event.currentTarget
     if (!event.isTrusted || !button.isConnected) return
+    pendingFocus.current?.()
     const attempt = ++entry.current
-    // 跨进程点击可能先让按钮成为活动元素，随后宿主才把焦点交给参数帧。
-    // 只等这次交接，不主动抢焦。切歌、重置、再次点击或转到其他控件后丢弃旧请求。
-    if (document.activeElement === button && !document.hasFocus()) {
+    // 失焦也可能发生在原生点击到 React 处理之间，此时活动元素已经是文档主体。
+    if (document.activeElement !== button || !document.hasFocus()) {
       const revision = sequence.current
-      await new Promise(resolve => {
-        const end = () => {
-          clearTimeout(timer)
-          window.removeEventListener('focus', end)
-          button.removeEventListener('blur', end)
-          resolve()
-        }
-        const timer = setTimeout(end, 350)
-        window.addEventListener('focus', end)
-        button.addEventListener('blur', end)
-      })
-      if (attempt !== entry.current || revision !== sequence.current || !button.isConnected ||
-          document.activeElement !== button || !document.hasFocus()) return
+      const current = () => attempt === entry.current && revision === sequence.current
+      const ready = await waitForEntryFocus(button, current, pendingFocus, inspector)
+      if (!ready || !current() || !button.isConnected || document.activeElement !== button || !document.hasFocus()) return
     }
     const prefs = preferences.current
     // 编辑器存续期间只允许写回打开它的曲目，切歌不会把未完成的工程存到新曲目。
