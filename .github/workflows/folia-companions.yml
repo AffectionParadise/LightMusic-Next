@@ -18,6 +18,7 @@ jobs:
           - { os: macos-26, desktop: mac }
           - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-22.04, desktop: wayland }
+          - { os: windows-2025, desktop: win32 }
           - { os: macos-15-intel, desktop: mac-intel, batch: '1' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '2' }
           - { os: macos-15-intel, desktop: mac-intel, batch: '3' }
@@ -116,18 +117,24 @@ jobs:
             misses: row.formats.filter(file => file.error).map(file => file.name),
             gap: row.missing?.phase, draw: row.webglDraw
           })))
-          notice('timing', rows.filter(row => focus.has(row.id) || ['diorama', 'nebbia', 'mod:lizi-542-thunderhead:stage'].includes(row.id) ||
-            row.status === 'fail').map(({ id, requestMs, slowest, startup }) => ({ id, requestMs, slowest, startup })))
+          notice('timing', rows.filter(row => focus.has(row.id) || ['diorama', 'nebbia', 'mod:lizi-542-thunderhead:stage', 'sonnet', 'tempera', 'mod:visualizer52hz:rings'].includes(row.id) ||
+            row.status === 'fail').map(({ id, requestMs, slowest, startup, formats }) => ({
+              id, requestMs, slowest, startup: focus.has(id) ? startup : undefined,
+              ...(id === 'machi' && { ttml: formats.find(f => f.name === 'TTML-complete')?.samples.map(s => ({
+                time: s.time, elapsed: s.elapsed, word: s.progress.wordIndex, main: s.progress.original,
+                roman: s.progress.romanization, kana: s.progress.kana
+              })) })
+            })))
           notice('formats', {
             passed: Object.fromEntries((report.formats ?? []).map(name => [name, rows.filter(row =>
               row.formats?.some(f => f.name === name && !f.error && f.samples.length === 2)).length])),
             failed: rows.flatMap(row => row.formats?.filter(f => f.error).map(f =>
-              [row.id, f.name, f.error.slice(0, 120)]) ?? []).slice(0, 4)
+              [row.id, f.name, f.error.slice(0, 120)]) ?? []).slice(0, 32)
           })
           // 分批保留每项结果，避免超出单步注释条数。失败时只公开简短原因。
           for (let i = 0; i < rows.length; i += 10) {
-            notice('styles ' + (i + 1), rows.slice(i, i + 10).map(({ id, rendered, status, error }) => ({
-              id, rendered, status, ...(error && { error: String(error).split('\n')[0].slice(0, 180) })
+            notice('styles ' + (i + 1), rows.slice(i, i + 10).map(({ id, rendered, status, error, sessionChanged }) => ({
+              id, rendered, status, sessionChanged, ...(error && { error: String(error).split('\n')[0].slice(0, 180) })
             })))
           }
           NODE

@@ -29,6 +29,11 @@ case "$1" in
       export FOLIA_SOFTWARE=1
     fi
     ;;
+  win32)
+    # 托管 Windows 虚拟机使用固定的软件渲染路径。硬件读回仍单独在本机核对。
+    [[ "$RUNNER_OS" == Windows ]]
+    export FOLIA_GL_BACKEND=swift
+    ;;
   x11|wayland)
     if [[ "${2:-}" != session ]]; then
       exec xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- bash "$0" "$1" session
@@ -60,6 +65,7 @@ case "$1" in
   *) exit 2 ;;
 esac
 export LIGHTMUSIC_UI_DESKTOP="$1" LIGHTMUSIC_TEST_WINDOWS=visible
+if [[ "$1" == win32 ]]; then export LIGHTMUSIC_TEST_WINDOWS=hidden; fi
 # 两个窗口测试即使其中一个失败，也要跑完另一套并保留独立的结果。
 normal=0
 stage=0
