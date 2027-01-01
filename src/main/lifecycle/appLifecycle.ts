@@ -13,6 +13,7 @@ type Host = Pick<App, 'isPackaged' | 'requestSingleInstanceLock' | 'quit' | 'onc
 function watchDebugOwner(host: Host) {
   const owner = process.ppid
   if (host.isPackaged || owner <= 1 || process.env.LIGHTMUSIC_DEBUG_OWNER !== String(owner)) return
+  // 停止调试时尽早阻止首屏继续创建子进程。轮询不持有进程，也不打断已开始的保存。
   const timer = setInterval(() => {
     try {
       process.kill(owner, 0)
@@ -22,7 +23,7 @@ function watchDebugOwner(host: Host) {
       clearInterval(timer)
       host.quit()
     }
-  }, 1000)
+  }, 250)
   timer.unref()
   host.once('will-quit', () => clearInterval(timer))
 }

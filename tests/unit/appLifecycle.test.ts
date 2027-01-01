@@ -74,8 +74,10 @@ describe('调试启动器退出', () => {
       .mockImplementation(() => { throw Object.assign(Error(), { code: 'ESRCH' }) })
     try {
       const host = launch()
-      vi.advanceTimersByTime(2000)
+      vi.advanceTimersByTime(500)
       expect(host.quit).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(250)
+      expect(host.quit).toHaveBeenCalledOnce()
       vi.advanceTimersByTime(3000)
       expect(probe.mock.calls).toEqual(Array(3).fill([process.ppid, 0]))
       expect(host.quit).toHaveBeenCalledOnce()
