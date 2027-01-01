@@ -524,6 +524,19 @@ try {
           const title = row.querySelector('.trackTitle').getBoundingClientRect()
           if (title.top < row.getBoundingClientRect().top - 1) issues.push('title ' + i)
         }
+        // 直接拖动滚动条与 scrollIntoView 的绘制时机不同，先检查首帧，再检查恢复自动绘制。
+        for (const i of [0, 120, 239]) {
+          const row = tracks[i]
+          const box = el.getBoundingClientRect()
+          const y = row.getBoundingClientRect().top - box.top - (box.height - row.offsetHeight) / 2
+          el.scrollTo({ top: el.scrollTop + y, behavior: 'instant' })
+          await new Promise(done => requestAnimationFrame(done))
+          const button = row.querySelector('.resource-more')
+          const r = button.getBoundingClientRect()
+          if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) issues.push('jump ' + i)
+        }
+        await frame()
+        if ([...tracks].some(row => getComputedStyle(row).contentVisibility !== 'auto')) issues.push('jump cleanup')
         el.scrollTo({ top: 0, behavior: 'instant' })
         await frame()
         return { count: tracks.length, width: list.clientWidth, issues }

@@ -6,6 +6,7 @@ import { blockedShortcut } from '../../../../shared/keys'
 import { LocalTrackActions } from './ResourceActions'
 import { chartRanks, leaderRank } from '../../../../shared/chartLeaders'
 import { VideoPoster } from './VideoPoster'
+import { revealResultsOnJump } from './revealResults'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
 import { Fragment, useMemo } from 'react'
@@ -100,7 +101,7 @@ export function CatalogueSongs({ s, send, en, open, session, keywords, favoriteM
           )}
         </PopupMenu>
       )}
-      <div className={hasVideo ? 'video-grid' : 'song-results'}>
+      <div ref={hasVideo || lyricSearch ? undefined : revealResultsOnJump} className={hasVideo ? 'video-grid' : 'song-results'}>
         {!hasVideo && !!songsVisible?.length && <TrackHeading en={en} showPlays={showPlays} extra />}
         {songsVisible?.map((t, i) => {
           // 合并列表共用一个顺序，即使各音源均返回各自前三名。

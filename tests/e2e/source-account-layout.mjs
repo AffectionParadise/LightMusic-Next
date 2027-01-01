@@ -161,8 +161,9 @@ try {
               : ['myRadio', 'radios', 'recentRadios', 'suggestedRadios'].includes(feed)
                 ? 'radioId'
                 : undefined
+      const comments = feed === 'myComments' || feed === 'receivedComments'
       const items = Array.from(
-        { length: ['level', 'membership'].includes(feed) ? 1 : feed === 'counts' ? 4 : 7 },
+        { length: comments ? 80 : ['level', 'membership'].includes(feed) ? 1 : feed === 'counts' ? 4 : 7 },
         (_, i) => {
           const [name, singer, album] = songs[i % 6]
           const key = source + '-' + feed + '-' + i
@@ -239,7 +240,7 @@ try {
                 ? 'VIP · Lv.5'
                 : feed === 'level'
                   ? 'Lv.7'
-                  : feed === 'myComments'
+                  : comments
                     ? title.repeat(8)
                     : feed === 'artists'
                       ? singer
@@ -288,8 +289,11 @@ try {
   const select = async (name, primary = false) => {
     const bar = panel.locator(primary ? '.account-tabs' : '.recommendation-choices')
     const b = button(bar, name)
+    // 切换音源或栏目后先等待实际可选入口，避免把尚未挂载的整行误判为已折叠。
+    const more = button(bar, primary ? '更多分类' : '更多筛选')
+    await b.or(more).first().waitFor()
     if (await b.isVisible()) return tap(b)
-    await tap(button(bar, primary ? '更多分类' : '更多筛选'))
+    await tap(more)
     await tap(w.locator('.popup-menu button').filter({ hasText: name }).first())
   }
   const size = async (width, height, zoom) => {
@@ -413,6 +417,33 @@ try {
             throw error
           })
           await check(key + '@' + zoom)
+          if (feed === 'myComments' || feed === 'receivedComments') {
+            // 可换行的长评论没有固定高度。首次跳转后目标正文不得被相邻行的重排推离视口。
+            const issues = await panel.locator('.account-viewport, .account-results.scroll').evaluate(async view => {
+              const rows = view.querySelectorAll('.account-entry')
+              const frame = () => new Promise(done => requestAnimationFrame(done))
+              const errors = []
+              await document.fonts.ready
+              for (const i of [rows.length - 1, 0, Math.floor(rows.length / 2)]) {
+                const label = rows[i].querySelector('.account-name b')
+                const box = view.getBoundingClientRect()
+                const top = view.scrollTop + rows[i].getBoundingClientRect().top - box.top - box.height / 4
+                const height = view.scrollHeight
+                view.scrollTo({ top, behavior: 'instant' })
+                await frame()
+                const start = label.getBoundingClientRect().top
+                if (!label.checkVisibility({ contentVisibilityAuto: true }) || start < box.top || start >= box.bottom)
+                  errors.push('hidden ' + i)
+                await frame()
+                await frame()
+                if (Math.abs(start - label.getBoundingClientRect().top) > 1 || Math.abs(height - view.scrollHeight) > 1)
+                  errors.push('shift ' + i)
+              }
+              view.scrollTo({ top: 0, behavior: 'instant' })
+              return errors
+            })
+            assert.deepEqual(issues, [], key + '@' + zoom)
+          }
           if (key === 'QQ-fm-0') {
             const mode = button(panel, '听歌模式')
             const checkMode = async () => {

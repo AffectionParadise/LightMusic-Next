@@ -16,7 +16,7 @@ import { useItemMenu } from '../../ui/useItemMenu'
 import { TileButton } from './TileButton'
 import { DownloadAll } from '../tracks/DownloadAll'
 import { externalTile, type Result } from './catalogueResult'
-import { revealTilesOnJump } from './revealTiles'
+import { revealResultsOnJump } from './revealResults'
 
 type DiscoverTilesProps = {
   keywords?: readonly string[]
@@ -66,7 +66,7 @@ export function DiscoverTiles({
 }: DiscoverTilesProps) {
   const cn = (a: string, b: string) => (en ? b : a)
   return (
-    <div ref={revealTilesOnJump} className={'tiles' + (collectionGrid ? ' collection-grid' : '') + (feature ? ' featured-grid' : '')}>
+    <div ref={revealResultsOnJump} className={'tiles' + (collectionGrid ? ' collection-grid' : '') + (feature ? ' featured-grid' : '')}>
       {tags.map((tag) => (
         <button className="pill" key={tag} onClick={() => loadTag(tag)}>{tag}</button>
       ))}

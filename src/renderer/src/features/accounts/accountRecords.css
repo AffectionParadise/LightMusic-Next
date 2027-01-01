@@ -207,6 +207,8 @@
   text-overflow: ellipsis;
 }
 .account-items:is([data-feed='myComments'], [data-feed='receivedComments']) .account-item {
+  /* 评论按正文换行，单行占位会在跨屏跳转后展开并把目标评论推离视口。 */
+  content-visibility: visible;
   align-items: flex-start;
   padding-block: 16px;
 }
