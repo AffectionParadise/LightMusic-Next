@@ -121,6 +121,36 @@ main:not(.reduce, .still-feedback, .still-collections) .wall-collection {
 }
 :is(.still-lists, .still-overlays) .library-wrap:not([hidden]),
 .still-overlays .playpage :is(.words, .no-lyrics),
-.still-overlays .playpage .album > :not(.cover) {
+.still-overlays .playpage .album > :not(.album-art) {
   animation: none;
+}
+
+/* 动效偏好在首次打开播放页时就要生效，不能依赖按需加载的设置弹窗。 */
+.still-overlays
+  :is(
+    .popup-layer,
+    .popup-menu,
+    .menu-exit,
+    .backdrop,
+    .dialog,
+    .context,
+    .playpage,
+    .drawer,
+    .toast,
+    .queue
+  ),
+.still-collections :is(.entity-detail, .playlist-cover, .album-cover, .cover-wall, .cover-hero),
+.still-feedback :is(button, .slide-mark, .menu-highlight, input, select, .switch, .bar-slot, .dock-card),
+.still-feedback button :is(svg, span, i) {
+  animation: none !important;
+  transition: none !important;
+}
+.still-feedback {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
+.still-feedback button::before,
+.still-feedback button::after {
+  animation: none !important;
+  transition: none !important;
 }

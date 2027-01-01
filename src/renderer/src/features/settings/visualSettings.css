@@ -371,7 +371,7 @@ main.player-transparent :is(.song, .titles, .lyrics, header) {
 .style-star[aria-pressed='true'] {
   color: var(--accent);
 }
-:is(.corners-small, .corners-large) :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
+:is(.corners-small, .corners-large) :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover, .album-outgoing) {
   border-radius: var(--field-radius);
 }
 .mini .grow {

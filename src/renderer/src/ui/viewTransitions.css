@@ -27,7 +27,7 @@
 /* 封面飞行期间两页保持清晰并与封面对齐。 */
 .playpage .words,
 .playpage .no-lyrics,
-.playpage .album > :not(.cover),
+.playpage .album > :not(.album-art),
 .library-wrap:not([hidden]) {
   animation: playback-page 180ms ease-out;
 }

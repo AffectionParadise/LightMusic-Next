@@ -121,7 +121,7 @@ main.full > header[data-player-blur] {
   gap: 10px;
 }
 /* 固定歌词列，播放器跟随封面静止时的边界。 */
-main:not([data-immersive]) .album > :is(.cover, .album-meta, .bar-anchor) {
+main:not([data-immersive]) .album > :is(.album-art, .album-meta, .bar-anchor) {
   width: var(--controls-width);
 }
 main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
@@ -172,13 +172,36 @@ main:not([data-immersive]) :is(.album-meta, .sidecontrols) {
     }
   }
 }
-.album .cover {
+.album-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  margin-bottom: 8px;
+}
+.album-art :is(.cover, .album-outgoing) {
+  grid-area: 1 / 1;
+  width: 100%;
   height: auto;
   aspect-ratio: 1;
   border-radius: 4.5%;
-  margin-bottom: 8px;
   box-shadow: 0 6px 18px #0004;
   transition: transform 0.12s ease-out;
+}
+/* 只淡出上层，新封面始终不透明，叠化中间不会透出播放器背景。 */
+.album-art .album-outgoing {
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: none;
+  animation: album-dissolve var(--disclosure-time) var(--ease-out) both;
+}
+.album-art .album-outgoing[data-placeholder] {
+  animation-duration: var(--disclosure-fade);
+}
+.album-outgoing:not([src]) {
+  display: none;
+}
+@keyframes album-dissolve {
+  to { opacity: 0; }
 }
 .album-meta {
   display: flex;

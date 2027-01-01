@@ -11,7 +11,7 @@ import { Icon } from '../../ui/Controls'
 import { iconHint, type useOverflowHint } from '../../ui/Tooltip'
 import { privateMode } from '../../../../shared/playHistory'
 import { Choice, MenuButton } from '../../ui/Popups'
-import { Cover } from '../../ui/Cover'
+import { AlbumCover, Cover } from '../../ui/Cover'
 import { active } from '../../../../shared/model'
 import { role } from '../../audio/audio'
 import { imageAction } from '../../ui/ResourceTools'
@@ -46,15 +46,21 @@ export function playerCard({
   const p = s.prefs
   const t = active(s)
   const cn = (a: string, b: string) => (en ? b : a)
-  const cover = (
-    <Cover
-      action={sidebar && role === 'main' ? imageAction(t?.cover, t?.title || '', en) : undefined}
-      src={full ? largeCover(t?.cover) : t?.cover}
-      paused={!!(!immersive && p.coverBounce && t && !s.playing)}
-      tilt={p.coverTilt && full}
-      reduce={immersive || feedback || p.powerSave}
+  const coverProps = {
+    src: full ? largeCover(t?.cover) : t?.cover,
+    paused: !!(!immersive && p.coverBounce && t && !s.playing),
+    tilt: p.coverTilt && full,
+    reduce: feedback || p.powerSave
+  }
+  const thumbnail = <Cover {...coverProps} src={sidebar ? t?.cover : coverProps.src} />
+  const cover = sidebar && role === 'main' ? (
+    <AlbumCover
+      {...coverProps}
+      immersive={immersive}
+      thumbnail={t?.cover}
+      action={imageAction(t?.cover, t?.title || '', en)}
     />
-  )
+  ) : thumbnail
   const credits =
     t && (role === 'main' || role === 'mini') ? (
       <TrackLinks
@@ -158,7 +164,7 @@ export function playerCard({
             else expand(!full)
           }}
         >
-          {cover}
+          {thumbnail}
         </button>
         {info('dock')}
         {privateMode(s) && (

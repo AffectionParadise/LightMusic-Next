@@ -50,7 +50,17 @@ main[data-immersive] .album::before {
     color-mix(in srgb, var(--base) 70%, black)
   );
 }
-main[data-immersive] .album .cover {
+main[data-immersive] .album-art {
+  display: contents;
+}
+/* 占位图比沉浸式海报小，图标外的区域也要平滑显现。 */
+main[data-immersive] .album-art:has(.album-outgoing[data-placeholder]) .cover {
+  animation: album-arrive var(--disclosure-fade) var(--ease-out);
+}
+@keyframes album-arrive {
+  from { opacity: 0; }
+}
+main[data-immersive] .album :is(.cover, .album-outgoing) {
   position: absolute;
   z-index: -2;
   inset: 0 0 auto;
@@ -67,7 +77,7 @@ main[data-immersive] .album .cover {
 main[data-immersive] .album:not(:only-child)::before {
   mask-image: linear-gradient(to right, #000 48%, #000d 66%, #0004 87%, transparent);
 }
-main[data-immersive] .album:not(:only-child) .cover:not([data-placeholder]) {
+main[data-immersive] .album:not(:only-child) :is(.cover, .album-outgoing):not([data-placeholder]) {
   height: auto;
   aspect-ratio: 1;
   min-height: calc(100% - 184px);
@@ -78,7 +88,7 @@ main[data-immersive] .album:not(:only-child) .cover:not([data-placeholder]) {
     linear-gradient(#000 55%, #000f 63%, #000b 72%, #0004 82%, #0001 89%, transparent 95%);
   mask-composite: intersect;
 }
-main[data-immersive] .album .cover[data-placeholder] {
+main[data-immersive] .album :is(.cover, .album-outgoing)[data-placeholder] {
   width: min(32%, 28vh);
   height: auto;
   inset: max(36px, calc(36% - 90px)) 0 auto;
