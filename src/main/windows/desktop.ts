@@ -161,7 +161,9 @@ export function desktopWindow(
     // 临时备用屏幕不得覆盖用户指定的显示器或宽度。
     if (center || read()?.display === undefined) remember()
   }
+  let rechecking = false
   function hold() {
+    rechecking = false
     if (win.isDestroyed()) return
     clearTimeout(shrink)
     // 无关屏幕变化不打断拖动。当前屏幕失效时，迟到的指针释放不得保存过渡位置。
@@ -283,12 +285,13 @@ export function desktopWindow(
     } else mode = a.type
     apply()
   }
-  const recovery = watchWindowDisplays(win, hold, () => {
+  const recovery = watchWindowDisplays(win, hold, final => {
     displaysChanged()
     if (!active()) return
     sync()
     if (!win.isVisible()) present(win, 'inactive')
     win.webContents.invalidate()
+    rechecking = !final
   })
   win.once('closed', () => clearTimeout(shrink))
   win.on('hide', () => {
@@ -298,11 +301,16 @@ export function desktopWindow(
     else apply()
   })
   win.on('resize', () => {
-    if (!display || applying || gesture || win.isDestroyed() || recovery.busy()) return
+    if (!display || applying || gesture || win.isDestroyed() || desktopPaused()) return
     // 居中本身会改变宽度。仅高度过渡时，外部缩放应接管旧动画，不能被其末帧改回原宽。
     if (resize.active() && returning) return
     // 忽略迟到的原生回传。175% 缩放下请求最小宽度可能得到 321 DIP，应用边框后还会再增大。
-    if (win.getBounds().width === measured.width) return
+    const current = win.getBounds()
+    if (current.width === measured.width) return
+    // 两轮校正之间仍可在原屏原位调整宽度，末轮会读回刚保存的值。
+    // 首轮前、临时备用屏、系统移窗和 DPI 仍在变化时不能污染原屏的记录。
+    if (recovery.busy() && (!rechecking || current.x !== measured.x || current.y !== measured.y ||
+        read()?.display !== display.id || !sameMonitor())) return
     const [clientWidth] = win.getContentSize()
     const width = clientWidth <= deskMinWidth + 2 ? deskMinWidth : clientWidth
     if (Math.abs(width - reading.width) > 2) {

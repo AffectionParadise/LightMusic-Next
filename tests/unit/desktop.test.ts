@@ -51,6 +51,18 @@ it('uses physical seam coverage when the neighbour has a higher pixel density', 
   expect(area(864).width).toBe(a.width)
 })
 
+it('纵向混合缩放只开放物理共边，逻辑坐标相接时仍保留实际的屏间空隙', () => {
+  const here = { x: 0, y: 0, width: 1280, height: 720 }
+  const above = { x: -320, y: -720, width: 1280, height: 720 }
+  const screens = [{ bounds: here, workArea: here, scaleFactor: 1.25 },
+    { bounds: above, workArea: above, scaleFactor: 1.5 }]
+  const travel = (x: number, gap = 0) => deskTravelArea(screens[0], screens, { x, y: 1 }, point =>
+    point.y < 0 ? { x: -480, y: -1080 - gap } : { x: point.x * 1.25, y: point.y * 1.25 })
+  expect(travel(1151).y).toBe(-720)
+  expect(travel(1152)).toEqual(here)
+  expect(travel(500, 24)).toEqual(here)
+})
+
 it('anchors desktop captions on a negative-coordinate display and restores relative positions', () => {
   const original = restoreDesk(left, 110)
   expect(original).toEqual({ x: -1536, y: 768, width: 1152, height: 110 })

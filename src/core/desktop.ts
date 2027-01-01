@@ -155,22 +155,28 @@ type DeskPoint = Pick<Rect, 'x' | 'y'>
 // 仅开放指针所在的共用边缘，所有屏幕取并集会误开空隙和错位屏幕的外露边缘。
 export function deskTravelArea(current: DeskScreen, screens: DeskScreen[], pointer: DeskPoint,
   toPixels?: (point: DeskPoint) => DeskPoint) {
-  const { bounds: here, workArea: area } = current
-  // 两块相邻屏幕上同一物理高度的 DIP 数值可以不同。共边的覆盖范围按像素比较，
-  // 可移动区域仍用 Electron 的工作区坐标，不能将屏幕的全局原点乘以缩放比例。
+  const area = current.workArea
+  // 混合缩放时，共边的位置和覆盖范围都要在同一坐标系比较。屏幕原点单独转换，
+  // 只对本屏尺寸应用倍率。最终仍按 Electron 的逻辑工作区约束窗口。
+  const edges = ({ bounds, scaleFactor }: DeskScreen) => {
+    const { x, y } = toPixels ? toPixels({ x: bounds.x, y: bounds.y }) : bounds
+    const scale = toPixels ? scaleFactor ?? 1 : 1
+    return { x, y, right: x + Math.round(bounds.width * scale), bottom: y + Math.round(bounds.height * scale) }
+  }
+  const here = edges(current)
   const point = toPixels ? toPixels(pointer) : pointer
   let x = area.x, y = area.y, right = x + area.width, bottom = y + area.height
-  for (const { bounds: other, workArea: work, scaleFactor } of screens) {
-    if (work.width <= 0 || work.height <= 0 || other === here) continue
-    const origin = toPixels ? toPixels({ x: other.x, y: other.y }) : other
-    const scale = toPixels ? scaleFactor ?? 1 : 1
-    if (point.y >= origin.y && point.y < origin.y + other.height * scale) {
-      if (Math.abs(other.x + other.width - here.x) <= 1) x = Math.min(x, work.x)
-      if (Math.abs(here.x + here.width - other.x) <= 1) right = Math.max(right, work.x + work.width)
+  for (const screen of screens) {
+    const work = screen.workArea
+    if (work.width <= 0 || work.height <= 0 || screen.bounds === current.bounds) continue
+    const other = edges(screen)
+    if (point.y >= other.y && point.y < other.bottom) {
+      if (Math.abs(other.right - here.x) <= 1) x = Math.min(x, work.x)
+      if (Math.abs(here.right - other.x) <= 1) right = Math.max(right, work.x + work.width)
     }
-    if (point.x >= origin.x && point.x < origin.x + other.width * scale) {
-      if (Math.abs(other.y + other.height - here.y) <= 1) y = Math.min(y, work.y)
-      if (Math.abs(here.y + here.height - other.y) <= 1) bottom = Math.max(bottom, work.y + work.height)
+    if (point.x >= other.x && point.x < other.right) {
+      if (Math.abs(other.bottom - here.y) <= 1) y = Math.min(y, work.y)
+      if (Math.abs(here.bottom - other.y) <= 1) bottom = Math.max(bottom, work.y + work.height)
     }
   }
   return { x, y, width: right - x, height: bottom - y }

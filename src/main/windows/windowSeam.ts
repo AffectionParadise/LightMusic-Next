@@ -59,6 +59,12 @@ export function crossWindowSeam(win: BrowserWindow, target: Rectangle, display: 
   try {
     const { bounds, scaleFactor: scale } = display
     const origin = screen.dipToScreenPoint({ x: bounds.x, y: bounds.y })
+    // 切屏通知和系统坐标换算并非同时更新。用屏内点复核两轴倍率，过渡期间退回
+    // Electron 的逻辑坐标移窗，避免用旧倍率再次放大客户区或把抓取点移出窗口。
+    const dx = Math.floor(bounds.width / 2), dy = Math.floor(bounds.height / 2)
+    const center = screen.dipToScreenPoint({ x: bounds.x + dx, y: bounds.y + dy })
+    if (Math.abs(center.x - origin.x - Math.round(dx * scale)) > 1 ||
+        Math.abs(center.y - origin.y - Math.round(dy * scale)) > 1) return false
     const left = origin.x + Math.round((target.x - bounds.x) * scale)
     const y = origin.y + Math.round((target.y - bounds.y) * scale)
     const width = Math.round(target.width * scale)

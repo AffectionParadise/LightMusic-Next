@@ -66,6 +66,23 @@ it('单屏和查询失败时仍能在原工作区内拖动', () => {
   expect(desktopTravelArea(middle, screens, { x: 2200, y: 750 }).height).toBe(672)
 })
 
+it('屏内坐标与快照倍率不一致时不使用旧倍率移动原生窗口', () => {
+  const win = { isDestroyed: () => false, getNativeWindowHandle: () => Buffer.alloc(8, 1) }
+  const position = vi.fn(() => 1)
+  api.set('GetDpiForWindow', () => 96)
+  api.set('GetWindowRect', () => 0)
+  api.set('SetWindowPos', position)
+  for (const axis of ['x', 'y'] as const) {
+    convert.mockImplementation(({ x, y }) => ({
+      x: 4480 + Math.round((x - 3329) * (axis === 'x' ? 1.25 : 1)),
+      y: Math.round(y * (axis === 'y' ? 1.25 : 1))
+    }))
+    expect(crossWindowSeam(win as unknown as BrowserWindow,
+      { x: 2989, y: 270, width: 680, height: 343 }, right)).toBe(false)
+  }
+  expect(position).not.toHaveBeenCalled()
+})
+
 it('换屏只绘制最终边界，系统重复缩放时同步校正，移窗途中销毁则停止', () => {
   const win = {
     getNativeWindowHandle: () => Buffer.from([1, 0, 0, 0]),
