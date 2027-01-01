@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
+import type { DisplayChange } from './displayLayout'
 import { compositionKey, editingShortcut } from '../../../shared/keys'
 import { listPrimary } from './listKeys'
 import { menuOffset, menuScrollAction } from './menuScroll'
@@ -122,11 +123,22 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
     const exit = () => dismiss.current()
     const position = () => place(el, anchor, nested, align)
     const width = innerWidth, height = innerHeight
-    function resize() {
-      // 光标坐标无法跟随重排，按钮则可重新测量。
-      if (nested || (!(anchor instanceof HTMLElement) && (width !== innerWidth || height !== innerHeight)) ||
-          (origin && !origin.getClientRects().length)) exit()
-      else {
+    let skipExit = false
+    function resize(reason: DisplayChange) {
+      // 第二次恢复通知可能在用户重新操作以后到达，只校正锚点，不取消新菜单和新悬停。
+      const recovered = reason === 'desktop-recovered'
+      const moved = reason !== 'resize' || width !== innerWidth || height !== innerHeight
+      if (!recovered) {
+        cancel()
+        highlight.reflow()
+      }
+      if (
+        (origin && !origin.getClientRects().length) ||
+        (!recovered && (nested || (!(anchor instanceof HTMLElement) && moved)))
+      ) {
+        skipExit = true
+        exit()
+      } else if (reason !== 'desktop-paused' && (!recovered || anchor instanceof HTMLElement)) {
         position()
         // 静止指针可能在重排中清除高亮，标签换行后仍须保证聚焦命令可达。
         el.querySelector(':focus')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -156,7 +168,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
         position()
       }
     }
-    const unwatch = watchSize(el, position)
+    const unwatch = watchSize(el, position, resize)
     position()
     resumeMenu(el, anchor)
     // 新原生窗口尚无指针输入方式。先获得实际焦点再跟踪高亮，避免出现虚假选中。
@@ -242,7 +254,6 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
       if (!pending.current?.item?.matches(':hover')) choose(null)
     }
     el.addEventListener('scroll', collapse)
-    window.addEventListener('resize', resize)
     if (!nested) {
       document.dispatchEvent(new Event('lightmusic:menu-open'))
       document.addEventListener('lightmusic:menu-open', exit)
@@ -256,10 +267,9 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align, ini
     return () => {
       cancel()
       highlight.dispose()
-      fadeMenu(el, anchor)
+      if (!skipExit) fadeMenu(el, anchor)
       el.removeEventListener('scroll', collapse)
       unwatch()
-      window.removeEventListener('resize', resize)
       document.removeEventListener('lightmusic:menu-open', exit)
       document.removeEventListener('scroll', scrolled, true)
       window.removeEventListener('blur', exit)

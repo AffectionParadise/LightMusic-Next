@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { useDialogFocus } from '../../ui/Popups'
+import { watchDisplayLayout } from '../../ui/displayLayout'
 
 export function QueueSurface({ en, video, close, children }: {
   en: boolean
@@ -37,7 +38,14 @@ export function QueueSurface({ en, video, close, children }: {
     observer.observe(surface)
     for (const button of document.querySelectorAll('.queue-trigger')) observer.observe(button)
 
-    return () => observer.disconnect()
+    // 同尺寸恢复时，按钮可能换位而不触发尺寸观察。
+    const stop = watchDisplayLayout(reason => {
+      if (reason !== 'desktop-paused') layout()
+    })
+    return () => {
+      stop()
+      observer.disconnect()
+    }
   }, [video])
   return (
     <div

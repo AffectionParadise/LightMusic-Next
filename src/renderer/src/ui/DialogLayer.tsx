@@ -7,6 +7,7 @@ import {
   type ReactNode
 } from 'react'
 import { createPortal } from 'react-dom'
+import { watchDisplayLayout, type DisplayChange } from './displayLayout'
 
 const Closing = createContext(false)
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -154,18 +155,28 @@ export function Layer({
 const focusable =
   'button:enabled,input:enabled,select:enabled,textarea:enabled,summary,[tabindex="0"],a[href]'
 // 观察自然尺寸。缩放动画不改变布局与测量，即使菜单在过渡中更换内容。
-export function watchSize(el: HTMLElement, place?: () => void) {
+export function watchSize(el: HTMLElement, place?: () => void, onDisplay?: (reason: DisplayChange) => void) {
   let last: { width: number; height: number; x: number; y: number; vw: number; vh: number } | undefined
   let motion: Animation | undefined
   let start = { sx: 1, sy: 1, dx: 0, dy: 0 }
   let resizing = 0
   // 仅锚点移动时不会触发尺寸观察。视口变化后旧动画的平移也必须立即失效。
-  const resize = () => {
-    motion?.cancel()
+  const resize = (reason?: DisplayChange) => {
+    // 第二次桌面恢复可能晚于用户新打开的面板。锚点和视口未动时保留新内容的尺寸过渡。
+    if (reason === 'desktop-recovered' && motion?.playState === 'running' &&
+        last?.vw === innerWidth && last.vh === innerHeight) {
+      const { left, top } = el.style
+      onDisplay?.(reason)
+      if (left === el.style.left && top === el.style.top) return
+      motion.cancel()
+    } else {
+      motion?.cancel()
+      if (reason) onDisplay?.(reason)
+    }
     cancelAnimationFrame(resizing)
     resizing = requestAnimationFrame(() => {
       resizing = 0
-      if (!last || (last.vw === innerWidth && last.vh === innerHeight)) return
+      if (!last) return
       // 位置变化不会通知尺寸观察器，重新记录落点。尺寸同时变化时留给观察器统一处理。
       const box = el.getBoundingClientRect()
       if (Math.abs(box.width - last.width) > 0.1 || Math.abs(box.height - last.height) > 0.1) return
@@ -246,9 +257,9 @@ export function watchSize(el: HTMLElement, place?: () => void) {
     )
   })
   observer.observe(el, { box: 'border-box' })
-  window.addEventListener('resize', resize)
+  const stop = watchDisplayLayout(resize, !!onDisplay)
   return () => {
-    window.removeEventListener('resize', resize)
+    stop()
     observer.disconnect()
     cancelAnimationFrame(resizing)
     motion?.cancel()

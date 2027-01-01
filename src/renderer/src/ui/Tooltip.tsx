@@ -382,6 +382,8 @@ function connect(tip: HTMLDivElement) {
   if (window.screen instanceof EventTarget)
     window.screen.addEventListener('change', viewportChanged, { signal })
   window.addEventListener('resize', viewportChanged, { signal })
+  window.addEventListener('desktop-paused', viewportChanged, { signal })
+  window.addEventListener('desktop-changing', viewportChanged, { signal })
   window.visualViewport?.addEventListener('resize', viewportChanged, { signal })
   window.visualViewport?.addEventListener('scroll', viewportChanged, { signal })
   document.addEventListener('pointerover', point, { signal, capture: true })

@@ -1,4 +1,5 @@
 import { reducedMotion } from './DialogLayer'
+import { watchDisplayLayout } from './displayLayout'
 
 type Point = { x: number; y: number; origin?: HTMLElement }
 
@@ -89,12 +90,12 @@ export function fadeMenu(el: HTMLElement, anchor: MenuAnchor) {
   )
   const discard = () => {
     exits.delete(copy)
-    window.removeEventListener('resize', discard)
+    stop()
     anim.onfinish = anim.oncancel = null
     anim.cancel()
     copy.remove()
   }
   exits.set(copy, { anchor, discard })
-  window.addEventListener('resize', discard)
+  const stop = watchDisplayLayout(discard)
   anim.onfinish = anim.oncancel = discard
 }

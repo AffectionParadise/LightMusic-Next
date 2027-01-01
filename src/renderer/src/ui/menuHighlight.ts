@@ -8,6 +8,22 @@ export function bindMenuHighlight(menu: HTMLElement) {
   let destination: { top: number; left: number; width: number; height: number } | undefined
   let point: { x: number; y: number } | undefined
   let pointing = false
+  let width = innerWidth, height = innerHeight
+  function leaveWindow() {
+    // 缩窗时 Chromium 可能先报告旧坐标离开视口，再分发 resize。
+    // 此时指针并未接管键盘选区，不能让仍有焦点的命令失去高亮。
+    if (!point && current === document.activeElement && (width !== innerWidth || height !== innerHeight)) return
+    clear()
+  }
+  function reflow() {
+    width = innerWidth
+    height = innerHeight
+    if (point) clear()
+    else if (current) {
+      mark.setAttribute('data-static', '')
+      show(current, true)
+    }
+  }
 
   function show(item: HTMLButtonElement | null, instant = false) {
     if (!item || !menu.contains(item) || item.disabled || !item.offsetHeight) {
@@ -132,7 +148,7 @@ export function bindMenuHighlight(menu: HTMLElement) {
   changes.observe(menu, { subtree: true, childList: true, attributeFilter: ['disabled', 'hidden'] })
   window.addEventListener('pointermove', move, true)
   window.addEventListener('folia-pointer', clear)
-  document.documentElement.addEventListener('pointerleave', clear)
+  document.documentElement.addEventListener('pointerleave', leaveWindow)
   menu.addEventListener('pointerdown', move)
   menu.addEventListener('pointerleave', leave)
   menu.addEventListener('pointercancel', clear)
@@ -141,13 +157,14 @@ export function bindMenuHighlight(menu: HTMLElement) {
   menu.addEventListener('scroll', scroll)
   return {
     keyboard,
+    reflow,
     dispose() {
       settling = undefined
       changes.disconnect()
       sizes.disconnect()
       window.removeEventListener('pointermove', move, true)
       window.removeEventListener('folia-pointer', clear)
-      document.documentElement.removeEventListener('pointerleave', clear)
+      document.documentElement.removeEventListener('pointerleave', leaveWindow)
       menu.removeEventListener('pointerdown', move)
       menu.removeEventListener('pointerleave', leave)
       menu.removeEventListener('pointercancel', clear)

@@ -1,4 +1,5 @@
 import { listInsets } from './listInsets'
+import { watchPixelRatio } from './displayLayout'
 
 // 回顶按钮悬浮在末行上方。拖柄、阅读位置和缩窗后的最大高度须使用同一块可操作区域。
 function editorHeight(pane: HTMLElement) {
@@ -253,14 +254,7 @@ export function watchTextareaResize() {
 
   const listeners = new AbortController()
   const options = { capture: true, signal: listeners.signal }
-  // 跨屏可能只改变设备像素比，样式视口尺寸不变。
-  function density() {
-    matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', () => {
-      density()
-      resize()
-    }, { once: true, signal: listeners.signal })
-  }
-  density()
+  const stopDensity = watchPixelRatio(window, resize)
   focus(document.activeElement)
   for (const event of ['wheel', 'pointerdown', 'keydown'])
     window.addEventListener(event, cancelCorrection, options)
@@ -305,6 +299,7 @@ export function watchTextareaResize() {
   const stopVisibility = window.light?.onMainVisible?.((shown) => (shown ? recover() : pause()))
   return () => {
     stopVisibility?.()
+    stopDensity()
     cancelCorrection()
     listeners.abort()
     visibility.disconnect()
