@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import koffi from 'koffi'
@@ -26,7 +26,7 @@ async function until(read, label) {
 
 for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
   for (const playerMaterial of ['follow', 'transparent']) {
-    using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-main-corners-'))
+    await using profile = await temporaryProfile('lm-main-corners-')
     const prefs = { playerMaterial, autoCheckUpdates: false, hotSearch: false, suggest: false, reduce: true }
     writeFileSync(join(profile.path, 'library.json'), JSON.stringify({ version: 1, data: {}, lists: [], prefs }))
     const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -34,10 +34,12 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
     const app = await electron.launch({
       env, args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale]
     })
-    try {
-      const page = await app.firstWindow()
+    // 原生窗口关闭后 GPU 和网络子进程可能仍持有资料锁，等待本次实例退出后再清理。
+    await using session = ownApplication(app)
+    {
+      const page = await session.firstWindow()
       await page.locator('main').waitFor()
-      const win = await app.browserWindow(page)
+      await using win = await app.browserWindow(page)
       const hwnd = BigInt(await win.evaluate((w) => {
         const h = w.getNativeWindowHandle()
         return String(h.length === 8 ? h.readBigUInt64LE() : h.readUInt32LE())
@@ -102,8 +104,6 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
       await patch({ mainCornerCompatibility: false, shadow: true })
       await check(!system, 'return to automatic')
       console.log('PASS', scale, playerMaterial, system ? 'DWM' : 'region')
-    } finally {
-      await app.close()
     }
   }
 }
