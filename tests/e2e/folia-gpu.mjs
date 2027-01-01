@@ -5,6 +5,7 @@ import { appendFileSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { graphics, monitor, readFrame, changed } from '../helpers/folia-gpu.mjs'
+import { graphicsTestWindows } from '../helpers/background-window.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 import { expectedGL } from '../helpers/folia-renderers.mjs'
@@ -15,7 +16,7 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folia-gpu-'))
 writeFileSync(join(profile.path, 'library.json'), JSON.stringify({
   version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false, hotSearch: false, suggest: false, onlineLyrics: false }
 }))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: process.env.CI || process.platform === 'darwin' ? 'visible' : 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: graphicsTestWindows() }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio', ...flags], env, timeout: 45000 })
 const results = []
@@ -65,7 +66,7 @@ try {
   assert.equal(new Set(ids).size, ids.length)
   assert.ok(ids.includes('miro') && ids.includes('still'))
   const screen = page.locator('.fx-screen')
-  assert.equal(expectedGL.size, needsWebGL2.size - 1 + 23)
+  assert.equal(expectedGL.size, needsWebGL2.size + 23)
   for (const id of expectedGL) assert.ok(ids.includes(id), id)
   const cases = fallback ? [...needsWebGL2, 'partita', 'mod:lizi-001-particles:stage'] : ids
   for (const id of cases) {
@@ -158,7 +159,10 @@ try {
   ].join('\n'))
   assert.equal(exits.length, 0)
   assert.equal(failed.length, 0)
-  if (!fallback) assert.equal(results.filter(item => item.gl2).length, expectedGL.size)
+  if (!fallback) {
+    const rendered = results.filter(item => item.gl2).map(item => item.id)
+    assert.deepEqual(rendered.sort(), [...expectedGL].sort(), '逐个核对实际使用 WebGL2 的效果')
+  }
 } finally {
   await app.close()
 }

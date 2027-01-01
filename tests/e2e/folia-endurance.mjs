@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { graphics } from '../helpers/folia-gpu.mjs'
+import { graphicsTestWindows } from '../helpers/background-window.mjs'
 import { verifyMachine, gpuBusy } from '../helpers/folia-machine.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import { activeStage, bindStage } from '../helpers/folia-session.mjs'
@@ -69,7 +70,7 @@ writeFileSync(
 const env = {
   ...process.env,
   LIGHTMUSIC_PROFILE: profile.path,
-  LIGHTMUSIC_TEST_WINDOWS: process.env.CI || process.platform === 'darwin' ? 'visible' : 'hidden'
+  LIGHTMUSIC_TEST_WINDOWS: graphicsTestWindows()
 }
 delete env.ELECTRON_RUN_AS_NODE
 const output = resolve('.scratch/runs/folia-endurance')
