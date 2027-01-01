@@ -6,6 +6,7 @@ import { nativeWayland, shortcutPortal } from '../windows/desktopCapabilities'
 import { systemMediaStartup } from '../integrations/systemMediaControls'
 import { cacheLocation } from './cacheLocation'
 import { adapterReader, gpuStartup } from './graphics'
+import { backgroundTest, preventBackgroundActivation } from '../windows/testWindow'
 import { defaultProfile } from './profile'
 
 // 应用身份、资料目录和启动开关必须在 Electron 就绪前确定。
@@ -13,6 +14,8 @@ export function configureStartup(dir: string) {
   const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
   const appTitle = 'LightMusic'
   app.setName(appTitle)
+  if (backgroundTest && process.platform === 'win32') app.once('will-quit', preventBackgroundActivation())
+  if (backgroundTest && process.platform === 'darwin') app.setActivationPolicy('accessory')
   // 桌面门户权限使用与 install-desktop.sh 一致的身份。
   if (process.platform === 'linux') app.setDesktopName('org.lightmusic.desktop.electron.desktop')
   if (nativeWayland(process.platform, app.commandLine.getSwitchValue('ozone-platform'), process.env)) {

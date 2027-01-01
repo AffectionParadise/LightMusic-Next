@@ -7,6 +7,7 @@ import { active, type Command, type State } from '../../shared/model'
 import { dockItems } from './desktopCapabilities'
 import { windowTheme } from './windowTheme'
 import { sceneSource } from '../../shared/sceneSource'
+import { backgroundTest } from './testWindow'
 import { trayPanel } from './trayPanel'
 import { systemTrayMenu } from './systemTrayMenu'
 import type { TrayAction, TrayView } from '../../shared/tray'
@@ -41,7 +42,7 @@ export function createPlayerTray({
   let tray: Tray | undefined
   let dockSignature = ''
   function refreshDock() {
-    if (!app.dock) return
+    if (backgroundTest || !app.dock) return
     const track = privateMode(s) || s.privateTrack ? undefined : active(s)
     const state = {
       name: track ? [track.title, track.artist].filter(Boolean).join(' · ') : '',
@@ -170,6 +171,8 @@ export function createPlayerTray({
     return systemTrayMenu(traySnapshot, trayCommand)
   }
   function createTray() {
+    // 跳过任务栏按钮不会阻止系统通知区域出现图标。只有验收托盘功能的后台实例才注册。
+    if (backgroundTest && process.env.LIGHTMUSIC_TEST_TRAY !== 'native') return
     try {
       const trayIcon =
         process.platform === 'win32'
@@ -204,6 +207,11 @@ export function createPlayerTray({
     refreshDock,
     available: () => !!tray && !tray.isDestroyed(),
     refresh: () => trayMenu?.refresh(),
-    dispose: () => trayMenu?.dispose()
+    dispose() {
+      trayMenu?.dispose()
+      trayMenu = undefined
+      if (tray && !tray.isDestroyed()) tray.destroy()
+      tray = undefined
+    }
   }
 }

@@ -97,6 +97,7 @@ async function run(name, task, initial = {}) {
   const keys = Object.keys(report)
   profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-live-'))
   env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  if (name === 'desktop') env.LIGHTMUSIC_TEST_TRAY = 'native'
   delete env.ELECTRON_RUN_AS_NODE
   const path = join(profile.path, id + '.wav')
   const duration = name === 'player' ? 610 : 140

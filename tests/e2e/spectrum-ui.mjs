@@ -115,7 +115,7 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
   const show = (visible) =>
     app.evaluate(({ BrowserWindow }, visible) => {
       const main = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('#main'))
-      if (visible) main.show()
+      if (visible) main.showInactive()
       else main.hide()
     }, visible)
   await show(false)

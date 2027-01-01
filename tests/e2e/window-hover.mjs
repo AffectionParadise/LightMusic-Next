@@ -8,7 +8,7 @@ import { sample } from '../helpers/hls-sample.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-hover-windows-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_TEST_TRAY: 'native' }
 delete env.ELECTRON_RUN_AS_NODE
 const scale = Number(process.env.LIGHTMUSIC_TEST_SCALE || 1)
 const compact = scale === 1.25 || scale === 2

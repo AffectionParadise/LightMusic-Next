@@ -162,6 +162,9 @@ assert.ok((await parseFile(track + '.wav')).common.picture?.length)
 const matrix = process.argv.includes('--overlay-matrix')
 const overlayTest = process.argv.some(arg => arg.startsWith('--overlay-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
+if (timerTest || process.argv.includes('--sleep-timer-hidden') || process.argv.includes('--tray-ui') ||
+    (process.platform === 'win32' && process.argv.includes('--overlay-windows')))
+  env.LIGHTMUSIC_TEST_TRAY = 'native'
 if (smtc) {
   env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
   env.LIGHTMUSIC_TEST_SMTC = smtc

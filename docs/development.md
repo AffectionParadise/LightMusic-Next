@@ -72,7 +72,7 @@ macOS 和 Linux 的两个 F5 入口都通过 `/bin/sh` 运行[本机 Node.js 检
 
 如果主进程提前命中断点，按 F5 继续创建窗口。调试连接前已执行的界面代码，可以在渲染进程的调试控制台执行 `location.reload()` 后复查。若始终没有就绪提示，请检查是否有旧调试会话占用 `9323` 端口。
 
-Windows 上，如果另一个进程正占用默认快照资料，启动器会在调试控制台提示并改用 `.scratch/vscode-snapshot-fallback`。备用目录单独保存曲库、设置和登录状态，与原目录互不合并。原实例退出后，停止调试并重新按 F5 即可用回原资料。如果两个目录都被占用，先结束已有调试或等待后台测试退出。从托盘退出时，轻音先保存曲库，再关闭播放器窗口。如需保存现场，先继续执行断点，再从托盘退出。在断点暂停时按 Shift+F5 会直接停止调试，尚未保存的改动可能丢失。不要手动删除锁文件。自动化测试应为每个实例分配独立的 `LIGHTMUSIC_PROFILE`，也要避免把 Electron 的 `userData` 指向调试资料。
+Windows 上，如果另一个进程正占用默认快照资料，启动器会在调试控制台提示并改用 `.scratch/vscode-snapshot-fallback`。备用目录单独保存曲库、设置和登录状态，与原目录互不合并。原实例退出后，停止调试并重新按 F5 即可用回原资料。如果两个目录都被占用，先结束已有调试或等待后台测试退出。从托盘退出时，轻音先保存曲库，再关闭播放器窗口。如需保存现场，先继续执行断点，再从托盘退出。在断点暂停时按 Shift+F5 会直接停止调试，尚未保存的改动可能丢失。不要手动删除锁文件。快照与热更新调试进程会检查启动它的脚本是否仍在运行。确认脚本已退出后，仍能响应的播放器会主动保存并退出。只断开渲染调试连接不会触发退出。自动化测试应为每个实例分配独立的 `LIGHTMUSIC_PROFILE`，也要避免把 Electron 的 `userData` 指向调试资料。
 
 命令行也可以隔离资料。以下 PowerShell 示例适合在新的终端里试验导入、下载与清理逻辑。退出调试后关闭这个终端即可结束环境变量的作用范围。
 
@@ -85,7 +85,9 @@ npm run dev
 
 自动化启动时给测试子进程传入独立的 `LIGHTMUSIC_PROFILE` 和 `LIGHTMUSIC_TEST_WINDOWS=hidden`。主窗口和子窗口保持后台绘制，不抢焦点、不置顶、不拦截鼠标。音频输出由启动参数独立控制。只传资料目录的普通启动和 F5 调试仍可见。独立资料搭配 `--mute-audio` 或 `--disable-audio-output` 时也会自动启用后台模式。
 
-人工登录、桌面像素采样和系统焦点等必须显示窗口的场景可临时选用 `LIGHTMUSIC_TEST_WINDOWS=visible`。只给对应实例传入该值。自动化点击和键盘导航优先聚焦页面中的目标控件。Windows 辅助进程使用 `windowsHide: true`。运行 `npm run test:background` 复查主窗口、迷你播放器、桌面歌词和网站子窗口。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
+人工登录、桌面像素采样和系统焦点等必须显示窗口的场景可临时选用 `LIGHTMUSIC_TEST_WINDOWS=visible`。只给对应实例传入该值。自动化点击和键盘导航优先聚焦页面中的目标控件。Windows 辅助进程使用 `windowsHide: true`。后台测试默认不创建系统托盘图标。确实需要验证托盘、最小化到托盘或托盘菜单的用例，在对应实例显式设置 `LIGHTMUSIC_TEST_TRAY=native`。后台网站子窗口只运行页面，开发者工具停靠在透明主窗口内。
+
+运行 `npm run test:background` 复查主窗口、迷你播放器、桌面歌词、网站子窗口和开发者工具。构建完成后运行 `node tests/e2e/background-ui.mjs --parallel` 同时检查两份独立资料。Windows 还会从窗口创建起记录本进程的前台事件，检查原生窗口样式、最大化、最小化和还原。调试热更新的回归入口为 `node tests/e2e/dev.mjs`，每份测试资料独享 Vite 依赖缓存。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
 
 Windows 上构建后运行 `node tests/e2e/appearance.mjs --island --smtc` 可检查[音乐岛](guides/widgets.md#跟随-windows-播放器)。用例显式设置 `LIGHTMUSIC_TEST_WINDOWS=hidden`，此时媒体桥只允许选择 `powershell.exe` 发布的会话。测试脚本通过 Windows PowerShell 5.1 临时创建静音播放器，接收真实的系统按钮事件和定位请求。请勿同时启动多个该用例。
 

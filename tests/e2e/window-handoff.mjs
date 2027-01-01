@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 if (process.platform !== 'win32') process.exit(0)
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-handoff-'))
-const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_PROFILE: profile.path }
+const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_TEST_TRAY: 'native', LIGHTMUSIC_PROFILE: profile.path }
 delete env.ELECTRON_RUN_AS_NODE
 const scale = process.env.LIGHTMUSIC_TEST_SCALE
 const app = await electron.launch({

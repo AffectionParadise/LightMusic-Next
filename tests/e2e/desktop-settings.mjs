@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const profile = mkdtempSync(join(tmpdir(), 'lm-desktop-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_TEST_TRAY: 'native' }
 delete env.ELECTRON_RUN_AS_NODE
 writeFileSync(
   join(profile, 'library.json'),

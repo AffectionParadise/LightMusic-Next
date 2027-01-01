@@ -12,7 +12,7 @@ const app = await electron.launch({
   executablePath: packaged
     ? resolve(process.env.PACKAGED_EXE || 'dist/win-unpacked/LightMusic.exe')
     : undefined,
-  env: { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
+  env: { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile'), LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 })
 try {
   const w = await app.firstWindow()
@@ -165,7 +165,7 @@ try {
         BrowserWindow.getAllWindows().find((v) => v.webContents.getURL().endsWith('#main')) ||
         BrowserWindow.getAllWindows()[0]
       if (hide) main.hide()
-      else main.show()
+      else main.showInactive()
       return main.isVisible()
     }, hidden)
     await delay(600)

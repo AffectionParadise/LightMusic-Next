@@ -56,7 +56,7 @@ async function checkHidden(app, w) {
   const showWindow = (visible) =>
     app.evaluate(({ BrowserWindow }, visible) => {
       const win = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().endsWith('#main'))
-      if (visible) win.show()
+      if (visible) win.showInactive()
       else win.hide()
       return win.isVisible()
     }, visible)

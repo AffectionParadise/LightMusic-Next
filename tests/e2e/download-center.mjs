@@ -76,7 +76,7 @@ writeFileSync(
 )
 const app = await electron.launch({
   args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio', '--force-device-scale-factor=1'],
-  env: { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+  env: { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_TEST_TRAY: 'native' }
 })
 try {
   const w = await app.firstWindow()
