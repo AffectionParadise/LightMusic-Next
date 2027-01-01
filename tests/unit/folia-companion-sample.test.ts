@@ -3,7 +3,20 @@ import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 
 const path = '../helpers/folia-companion-sample.mjs'
-const { companionStage, sampleCompanion, companionHost } = await import(path)
+const { companionStage, sampleCompanion, companionHost, nextCompanionSession } = await import(path)
+
+it('只有失败后的下一组才接受自动重播后的新会话，保留首次失败并拒绝其他歌曲', () => {
+  const previous = { status: 'fail', error: '恢复播放超时', sessionChanged: false }
+  const current = { session: 2, queue: [{ id: 'a', key: 'k' }], current: 'k', duration: 24,
+    lines: [{ roman: 'sora' }], playing: false }
+  expect(nextCompanionSession({ status: 'pass' }, 1, current)).toBe(1)
+  expect(nextCompanionSession(previous, 2, current)).toBe(2)
+  expect(previous.sessionChanged).toBe(false)
+  for (const patch of [{ current: 'other' }, { lines: [] }, { playing: true }, { session: 0 }, { duration: 0 }])
+    expect(() => nextCompanionSession(previous, 1, { ...current, ...patch })).toThrow('基准歌词已变化')
+  expect(nextCompanionSession(previous, 1, current)).toBe(2)
+  expect(previous).toEqual({ status: 'fail', error: '恢复播放超时', sessionChanged: true })
+})
 
 function fixture() {
   let time = 0

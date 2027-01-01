@@ -7,7 +7,7 @@ import { _electron as electron } from 'playwright'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw, liziLoadState, traceEmbeddedStartup } from '../helpers/folia-gpu.mjs'
-import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
+import { companionHost, companionStage, nextCompanionSession, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -392,7 +392,7 @@ try {
     await w.waitForFunction(async () => !(await window.light.initial()).playing)
   }
   await pause()
-  const { session } = await read()
+  let { session } = await read()
   await w
     .getByRole('button', { name: '打开播放页', exact: true })
     .first()
@@ -451,12 +451,13 @@ try {
     await w.context().addInitScript(monitor)
     await w.context().addInitScript(traceEmbeddedStartup)
   }
-  // 托管 Intel Mac 的软件绘制较慢，分段时固定清单次序。每段均运行全部歌词样本。
-  const batch = env.FOLIA_INTEL_BATCH
+  // 软件绘制分批诊断固定使用原清单顺序。每组仍运行所有文件，常规 Windows 连续测试不设置批次。
+  const batch = env.FOLIA_INTEL_BATCH || env.FOLIA_WINDOWS_BATCH
   let targets = intelOnly ? webglModes
     : env.FOLIA_LOCAL_MODES && !env.CI ? env.FOLIA_LOCAL_MODES.split(',') : ids
   if (batch) {
-    assert.equal(desktop, 'mac-intel')
+    assert.ok(!(env.FOLIA_INTEL_BATCH && env.FOLIA_WINDOWS_BATCH))
+    assert.equal(desktop, env.FOLIA_WINDOWS_BATCH ? 'win32' : 'mac-intel')
     assert.ok(!intelOnly && report.backend.pixels && /^[1-4]$/.test(batch))
     const group = Number(batch)
     targets = ids.slice(Math.floor(ids.length * (group - 1) / 4), Math.floor(ids.length * group / 4))
@@ -470,6 +471,8 @@ try {
     phase = '载入'
     try {
       await pause()
+      const previous = report.rows.at(-1)
+      if (previous?.status === 'fail') session = nextCompanionSession(previous, session, await read())
       const requestedAt = Date.now()
       loading = id.startsWith('mod:lizi-') ? { at: requestedAt, events: row.startup = [] } : null
       await send({ type: 'settings', patch: { style: requested } })
@@ -685,6 +688,7 @@ try {
       row.status = id !== requested ? 'fallback' : plain ? 'text' : 'pass'
     } catch (error) {
       row.media = await media().catch(() => null)
+      if (row.media) row.sessionChanged = row.media.session !== session
       if (!row.rendered)
         row.rendered = await w
           .frameLocator('main > iframe.folia')

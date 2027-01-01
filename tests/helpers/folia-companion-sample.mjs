@@ -1,3 +1,15 @@
+// 长帧可能让静音样本在失败处理期间播完并重播。新动效才允许交接到同一样本的
+// 新会话，当前动效和文件检查始终锁定原会话，保留导致换曲的首次失败。
+export function nextCompanionSession(previous, session, state) {
+  if (previous?.status !== 'fail' || state.session === session) return session
+  if (!Number.isSafeInteger(state.session) || state.session <= session || state.playing ||
+      state.queue.find(item => item.key === state.current)?.id !== 'a' ||
+      !(state.duration > 20) || !state.lines.some(line => line.roman === 'sora'))
+    throw Error('上一组失败后静音样本或基准歌词已变化')
+  previous.sessionChanged = true
+  return state.session
+}
+
 // 前后音频读数各自核对当前就绪舞台。后读同时检查宿主遮挡，避免在虚拟桌面上
 // 额外往返三次。传给 Playwright 的函数必须自包含，不能捕获进程侧变量。
 export async function companionHost(frame, options) {
