@@ -1,7 +1,61 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { lyricLocator } from '../../src/renderer/src/features/lyrics/lyricLocator'
 import { denseCreditCount, denseCreditEnd } from '../../src/core/lyricReading'
 import { blendBeats, lyricRun, passageDuration, runWaypoint } from '../../src/renderer/src/features/lyrics/lyricRun'
 import { glide, glideSpeed } from '../../src/renderer/src/features/lyrics/lyricScrollMotion'
+
+it('retargets a seek from the visible position and cancels stale frames', () => {
+  let now = 0
+  let seq = 0
+  const pending = new Map<number, FrameRequestCallback>()
+  const next = (step: number) => {
+    now += step
+    for (const [id, callback] of [...pending]) {
+      pending.delete(id)
+      callback(now)
+    }
+  }
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    pending.set(++seq, cb)
+    return seq
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => pending.delete(id))
+  try {
+    const list = { scrollHeight: 6500, clientHeight: 500, scrollTop: 100, isConnected: true }
+    const locate = lyricLocator()
+    locate.move(list, 9000, 820)
+    expect(list.scrollTop).toBe(100)
+    next(220)
+    expect(list.scrollTop).toBe(3050)
+    locate.move(list, 6000, 820)
+    next(220)
+    expect(list.scrollTop).toBe(6000)
+    expect(locate.active()).toBe(false)
+    locate.move(list, 0, 820)
+    next(140)
+    const before = list.scrollTop
+    locate.move(list, 5800, 820)
+    expect(list.scrollTop).toBe(before)
+    expect(pending.size).toBe(1)
+    next(70)
+    expect(list.scrollTop).toBeGreaterThan(before)
+    locate.stop()
+    const stopped = list.scrollTop
+    next(500)
+    expect(list.scrollTop).toBe(stopped)
+    locate.move(list, -30, 0)
+    expect(list.scrollTop).toBe(0)
+    locate.move(list, 700, 200)
+    list.isConnected = false
+    next(160)
+    expect(pending.size).toBe(0)
+    expect(list.scrollTop).toBe(0)
+  } finally {
+    vi.unstubAllGlobals()
+    clock.mockRestore()
+  }
+})
 
 function sequence(texts: string[], step = 0.16) {
   return texts.map((text, i) => ({ text, time: i * step, endTime: (i + 1) * step, words: [] }))

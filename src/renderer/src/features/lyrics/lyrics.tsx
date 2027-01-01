@@ -5,6 +5,7 @@ import { Icon } from '../../ui/Controls'
 import {
   useState,
   useEffect,
+  useEffectEvent,
   useRef,
   useLayoutEffect,
   useMemo,
@@ -141,9 +142,12 @@ export function Lyrics({
     const offset = step ? Math.round((state.prefs.offset + step) * 1000) / 1000 : 0
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
-  const metrics = useLyricScroll({
+  const { metrics, browse } = useLyricScroll({
     ref, s, look, frame, runs, clock, preview, studio, regular, playing, reduce, synced,
     blocked: reading || !!menu, reset, rate, answerDelay
+  })
+  const revealGap = useEffectEvent((list: HTMLDivElement, row: HTMLElement) => {
+    browse.move(list, row.offsetTop + (row.offsetHeight - list.clientHeight) / 2, reduce ? 0 : look.duration)
   })
   // 按 Folia 中选择的具体位置打开阅读器，重复文本不能定位行，仅阅读跳转不能改变播放进度。
   useLayoutEffect(() => {
@@ -154,7 +158,7 @@ export function Lyrics({
       if (!row.textContent?.trim() || index++ !== initialGap) continue
       setReading(true)
       row.dataset.syncMatch = ''
-      row.scrollIntoView({ block: 'center', behavior: 'instant' })
+      revealGap(list, row)
       return () => { delete row.dataset.syncMatch }
     }
   }, [initialGap, synced, s.session])
@@ -195,6 +199,7 @@ export function Lyrics({
           '--duet-hold': answerDelay + 'ms' } as CSSProperties}
         onWheel={(e) => {
           if (!verticalWheel(e)) return
+          browse.stop()
           // 阅读预览时保留查找框和数字编辑器的焦点，避免触发失焦保存。
           const active = document.activeElement
           if (!e.currentTarget.contains(active) &&
@@ -238,6 +243,7 @@ export function Lyrics({
           if (!d.active) {
             if (Math.abs(distance) < 3) return
             d.active = true
+            browse.stop()
             suppressClick.current = true
             read()
           }
@@ -274,18 +280,21 @@ export function Lyrics({
             e.stopPropagation()
             list.focus({ preventScroll: true })
             reset()
-            if (!synced) list.scrollTop = 0
+            if (!synced) browse.move(list, 0, reduce ? 0 : look.duration)
           } else if (e.key === 'PageUp' || e.key === 'PageDown') {
             e.preventDefault()
             e.stopPropagation()
             list.focus({ preventScroll: true })
             read()
-            list.scrollTop += list.clientHeight * (e.key === 'PageUp' ? -0.8 : 0.8)
+            const distance = list.clientHeight * (e.key === 'PageUp' ? -0.8 : 0.8)
+            browse.move(list, list.scrollTop + distance, reduce ? 0 : look.duration)
           } else if (['ArrowDown', 'ArrowUp', 'End'].includes(e.key)) {
             e.preventDefault()
             e.stopPropagation()
             read()
-            moveReadingFocus(list, e.key)
+            const top = moveReadingFocus(list, e.key)
+            if (top === undefined) browse.stop()
+            else browse.move(list, top, reduce ? 0 : look.duration)
           }
         }}
       >

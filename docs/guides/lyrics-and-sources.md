@@ -28,6 +28,8 @@ For English instructions, see the [overview](../../README.en.md) or open the [us
 
 ### 在普通播放页跟唱和阅读
 
+双击有时间的歌词，或用方向键选中后按 `Enter`，播放进度会立即定位，列表会平滑移到目标行。手动阅读后点「回到当前行」或按 `Home` 即可恢复跟随。移动途中可以重新定位或接手滚动。拖动进度条时歌词直接跟随指针，开启「减少动效」时直接到达目标位置。
+
 当前样式为「普通」时，在底栏或播放页打开 **歌词选项 → 普通歌词参数**。入口右侧显示「经典」「舒展」或「自定义」。迷你窗从 **更多操作 → 歌词 → 普通歌词参数** 进入。使用其他样式时，在 **歌词选项 → 歌词样式** 中点「普通」右侧的调节图标。
 
 按 `Ctrl+F`（macOS 用 `⌘F`）查找参数。输入「字号」「对唱」或英文名称会自动展开对应分组。按 `Enter` 定位下一项，`Shift+Enter` 返回上一项。也可以在设置中直接搜索「歌词字号」等参数名。
@@ -198,6 +200,8 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 With **Normal** selected, open **Lyric options → Normal lyric controls** in the bottom bar or player. In the mini player, open **More actions → Lyrics → Controls**. Use `Ctrl+F` (`⌘F` on macOS) to find a control, including those in collapsed sections. Press `Enter` or `Shift+Enter` to move between matches. Save to apply your changes or close to discard them.
 
 **Classic** and **Spacious** keep your general settings. **Custom** recalls your latest advanced edits even after you save a built-in preset and restart. Further advanced edits replace that set. **Reset** clears it only after you save.
+
+On the playback page, double-click a timed line or select it with the arrow keys and press `Enter`. Playback seeks immediately and the list scrolls smoothly to the line. Press `Home` or click **Follow** to return to the current line. You can interrupt the scroll at any time. Scrubbing and reduced motion use immediate positioning.
 
 Scroll the preview to try the return button and follow delay without seeking. Untimed lyrics display as scrollable text. The sample appears only when there are no lyrics. Use the up arrow next to the search box to return to the top of the controls.
 

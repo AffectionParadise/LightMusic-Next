@@ -228,8 +228,10 @@ async function testLyricRest({ app, list, seek, send, settle }) {
 }
 
 async function testSingerTag({ w, list, seek, settle, send }) {
-  const read = async time => {
+  const read = async (time, first = false) => {
     await seek(time)
+    // 仅等第一次从远处定位到署名。随后往返乐句必须保持同一个滚动位置。
+    if (first) await settle()
     return list.evaluate(el => {
       const row = el.querySelector('.line[aria-current=true]')
       return {
@@ -239,7 +241,7 @@ async function testSingerTag({ w, list, seek, settle, send }) {
       }
     })
   }
-  const tag = await read(7.96)
+  const tag = await read(7.96, true)
   const phrase = await read(8.15)
   assert.equal(tag.index, 2)
   assert.equal(phrase.index, 3)

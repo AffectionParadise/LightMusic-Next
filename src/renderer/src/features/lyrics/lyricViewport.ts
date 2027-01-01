@@ -179,5 +179,5 @@ export function moveReadingFocus(list: HTMLElement, key: string) {
   const { top, bottom } = band(next, list)
   const height = list.clientHeight
   if (top < list.scrollTop + height * 0.1 || bottom > list.scrollTop + height * 0.8)
-    list.scrollTop = top - Math.max(8, (height - (bottom - top)) / 2)
+    return top - Math.max(8, (height - (bottom - top)) / 2)
 }

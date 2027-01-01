@@ -25,9 +25,54 @@ export async function testLyrics({ app, w, send, read, snap, click }) {
   }
   await click('打开播放页')
   await click('暂停')
-  await settings({ follow: 1 })
+  await settings({ follow: 1, reduce: false })
   await seek(10.7)
   await w.waitForTimeout(1100)
+  // 记录真实滚动位置，避免仅凭焦点样式或最终行号把瞬移判成平滑定位。
+  const list = $('.lyric-scroll')
+  const next = $('.line').nth(3).locator('.line-body').first()
+  async function trackMove(action, animate = true) {
+    const frames = await list.evaluateHandle(el => {
+      const values = [el.scrollTop]
+      let id
+      function sample() {
+        values.push(el.scrollTop)
+        id = requestAnimationFrame(sample)
+      }
+      sample()
+      return () => { cancelAnimationFrame(id); return values }
+    })
+    await action()
+    await w.waitForTimeout(560)
+    const values = await frames.evaluate(finish => finish())
+    await frames.dispose()
+    const sign = Math.sign(values.at(-1) - values[0])
+    const progress = values.map(value => sign * (value - values[0]))
+    const positions = new Set(progress).size
+    assert.ok(progress.at(-1) > 10 && (animate ? positions >= 4 : positions === 2), JSON.stringify([...new Set(values)]))
+    assert.ok(progress.every((v, i) => !i || v >= progress[i - 1] - 1), JSON.stringify(values))
+    console.log('歌词定位', values[0], values.at(-1), '中间位置', positions - 2)
+    return values.at(-1)
+  }
+  const origin = await list.evaluate(el => el.scrollTop)
+  await trackMove(async () => {
+    await next.dblclick()
+    await at(14)
+  })
+  const back = await trackMove(() => seek(10.7))
+  assert.ok(Math.abs(back - origin) < 2)
+  await list.focus()
+  await trackMove(() => press('End'))
+  const home = await trackMove(() => press('Home'))
+  assert.ok(Math.abs(home - origin) < 2)
+  await settings({ reduce: true })
+  await $('.lyric-scroll.low-motion').waitFor()
+  await trackMove(() => seek(14), false)
+  await seek(10.7)
+  await settings({ reduce: false })
+  await $('.lyric-scroll:not(.low-motion)').waitFor()
+  await w.mouse.move(15, 15)
+  await w.waitForTimeout(560)
   assert.equal(await row.locator('.word').count(), 5)
   const progress = () =>
     row
@@ -49,8 +94,6 @@ export async function testLyrics({ app, w, send, read, snap, click }) {
   assert.match(effects[4].filter, /^blur\(/)
   assert.equal(effects[0].filter, 'none')
   await snap('focus')
-  const list = $('.lyric-scroll')
-  const next = $('.line').nth(3).locator('.line-body').first()
   await next.click()
   assert.match(await next.getAttribute('data-tip'), /双击/)
   await w.mouse.move(15, 15)

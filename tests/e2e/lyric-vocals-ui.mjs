@@ -196,6 +196,8 @@ export async function testVocalParts({ w, app, send, read, snap }) {
   await seek(16)
   assert.equal(await list.locator('.lyric-count span').count(), 3)
   await seek(0)
+  // 时钟先到，列表再平滑归位。仅检查最终锚点时等待现有的动效收尾。
+  await settle()
   close(await anchor(), 0.46, 0.005)
   await seek(38.5)
   assert.equal(await main.locator('.word[data-segments]').textContent(), 'مرحبا')
@@ -236,6 +238,7 @@ export async function testVocalParts({ w, app, send, read, snap }) {
   await settle()
   console.log('PASS cursive joins, narrow layout, long wrapped sweep and resized anchor')
   await seek(47)
+  await settle()
   close(await anchor(), 0.46, 0.005)
   const glyphs = main.locator('.sustained').first().locator('.lyric-glyph')
   const phase = () =>

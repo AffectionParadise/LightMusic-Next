@@ -7,6 +7,7 @@ import { media } from '../../audio/audio'
 import { positionLyrics } from './lyricViewport'
 import type { LyricRun } from './lyricRun'
 import { lyricScrollMotion } from './lyricScrollMotion'
+import { lyricLocator } from './lyricLocator'
 import { missedEntrance } from './readerClock'
 import { useLyricFont } from './useLyricFont'
 import type { VoiceMetrics } from './readerContext'
@@ -54,11 +55,17 @@ export function useLyricScroll({
   const anticipate = next && next.time < (s.lines[index]?.endTime ?? -Infinity)
   const tailIndex = anticipate ? lastLead + 1 : lastLead
   const springs = useMemo(lyricScrollMotion, [])
+  const locate = useMemo(lyricLocator, [])
+  const browse = useMemo(lyricLocator, [])
   const pendingFocus = useRef(false)
   useLayoutEffect(() => {
     resetReader()
     const player = media
-    const cancel = springs.stop
+    function cancel() {
+      springs.stop()
+      locate.stop()
+      browse.stop()
+    }
     let resume = 0
     // 会话开始后附属歌词可能替换加载视图，跳转时使用当前挂载的阅读器。
     let marked: HTMLDivElement | null = null
@@ -84,7 +91,8 @@ export function useLyricScroll({
         marked.dataset.seeking = 'true'
         pendingFocus.current = true
       }
-      cancel()
+      // 时间轴通知可能晚于歌词时钟。由下一次布局接手弹簧或重定正在运行的定位。
+      browse.stop()
       resetReader()
     }
     function visibility() {
@@ -103,7 +111,7 @@ export function useLyricScroll({
       clearSeek()
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [ref, s.session, s.handoff, preview, studio, springs])
+  }, [ref, s.session, s.handoff, preview, studio, springs, locate, browse])
 
   const typeface = useLyricFont(s.prefs)
   // 伴唱与译文即使字号相同，字重和宽度也可能不同。只缓存布局角色，不保留文字或节点。
@@ -116,7 +124,7 @@ export function useLyricScroll({
     lyricReadingFirst, lyricHideOriginal
   ])
   const previousList = useRef<{
-    prepared?: number; element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout
+    prepared?: number; element: HTMLDivElement; session: number; anchor: number; offset: number; layout: typeof layout; blocked: boolean
   }>(undefined)
   const previousLeads = useRef<number[]>([])
   const entranceAge = useEffectEvent(() => frame.leads[0] === index
@@ -135,15 +143,19 @@ export function useLyricScroll({
     previousLeads.current = frame.leads
     // 新曲附属歌词载入前可能只渲染空壳，首句真实歌词直接定位，即使会话已知。
     previousList.current = el && synced
-      ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset, layout } : undefined
+      ? { element: el, session: s.session, anchor: index, offset: s.prefs.offset, layout, blocked } : undefined
+    if (changed || !blocked || reduce) browse.stop()
     if (!el || blocked || !synced) {
-      stop()
+      locate.stop()
+      if (el && blocked && prior && !changed && !reduce) springs.interrupt(el, prior.anchor)
+      else stop()
       if (el && changed) el.scrollTop = 0
       return
     }
     const target = Math.max(0, lyricScrollTarget(s.lines, index, tailIndex))
     const row = el.children[target] as HTMLElement
     if (!row) {
+      locate.stop()
       stop()
       return
     }
@@ -163,7 +175,8 @@ export function useLyricScroll({
     const waiting = s.lines[index]?.kind === 'instrumental'
     // 稍长一拍的动画可能先于下一句结束。暂停时保留实际使用过的预读位置。
     const prepared = prior?.prepared === target && prior.offset === s.prefs.offset
-    const follow = !jump && !seeking && !reflowing && (playing || prepared)
+    const returning = prior?.blocked || locate.active()
+    const follow = !returning && !jump && !seeking && !reflowing && (playing || prepared)
     const run = (waiting || follow) && !duet && !handoff && target === index && rows.length === 1
       ? runs[target] : undefined
     if (run && previousList.current) previousList.current.prepared = target
@@ -182,20 +195,17 @@ export function useLyricScroll({
       pendingFocus.current = false
     }
     if (mark) delete el.dataset.seeking
-    if (
-      jump ||
-      reduce ||
-      !duration ||
-      (studio && !s.playing && !run && !settling) ||
-      seeking ||
-      el.hasAttribute('data-covered') ||
-      // 密集换行在窄视口中可能一次跨过一个视口。滚动弹簧会按可见区
-      // 夹紧每一行的位移，直接 stop 会让 scrollTop 在这一帧裸跳。
-      // 主动定位仍由 jump/seeking 分支立即定位，连续播放保留补偿动画。
-      (!run && Math.abs(delta) > el.clientHeight)
-    ) {
+    // 首次载入、进度条拖动及后台列表没有可见起点。显式定位与恢复跟随则沿真实列表滑动。
+    const direct = changed || reduce || !duration || (preview && !studio) || el.hasAttribute('data-covered')
+    const navigate = returning || jump || seeking || (!run && Math.abs(delta) > el.clientHeight) ||
+      (!run && !handoff && index > previousLead + 1)
+    if (direct || (studio && !s.playing && !run && !settling && !navigate)) {
+      locate.stop()
       applyScroll()
       stop()
+    } else if (navigate) {
+      springs.interrupt(el, previousLead)
+      locate.move(el, scroll, duration)
     } else if (run && Math.abs(delta) < 1) {
       applyScroll()
       springs.pause(!playing)
@@ -215,6 +225,12 @@ export function useLyricScroll({
       applyScroll()
     }
     const reflow = () => {
+      // 新观察器会立即回报一次尺寸。相同目标保持原时钟，字体迟到才重定向。
+      if (locate.active()) {
+        const next = center(el.scrollTop, false)
+        if (next) locate.move(el, next.scroll, duration)
+        return
+      }
       // 播放中的密集换行由当前滚动弹簧接管。ResizeObserver 可能在同一帧
       // 看到字形上浮和行高变化，立即重算会把平滑过渡改写成一次跳行。
       if (springs.busy() && s.playing && !preview && !media.seeking) return
@@ -257,10 +273,12 @@ export function useLyricScroll({
     s.prefs.offset,
     rate,
     springs,
+    locate,
+    browse,
     regular,
     s.lines,
     s.handoff,
     s.session
   ])
-  return metrics
+  return { metrics, browse }
 }

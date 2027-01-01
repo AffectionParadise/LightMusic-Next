@@ -65,6 +65,20 @@ export function lyricScrollMotion() {
     compensated.clear()
   }
 
+  // 播放换行会先提交终点，再用逐行位移抵消。中途定位时把原主唱的剩余位移
+  // 还原为真实滚动位置，避免取消补偿的瞬间先闪到旧终点。
+  function interrupt(list: HTMLDivElement, anchor: number) {
+    const row = list.children[anchor]
+    for (const [animation, { distance }] of running) {
+      const effect = animation.effect as KeyframeEffect
+      if (effect.target !== row) continue
+      const progress = effect.getComputedTiming().progress
+      if (progress != null) list.scrollTop -= distance * (1 - progress)
+      break
+    }
+    stop()
+  }
+
   // ResizeObserver 和逐字前缘会在同一帧内重复触发布局测量。只要还有滚动弹簧，
   // 让当前过渡先完成，避免重排把 scrollTop 改写两次而出现直接跳行。
   function busy() {
@@ -187,5 +201,5 @@ export function lyricScrollMotion() {
       }
     }
   }
-  return { move, stop, arriving, pause, busy }
+  return { move, stop, interrupt, arriving, pause, busy }
 }
