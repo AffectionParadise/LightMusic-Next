@@ -24,8 +24,9 @@ const check = (ok, name) => {
     throw Error(name)
   }
 }
-async function launch() {
-  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+async function launch(background = false) {
+  const options = background ? { ...env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' } : env
+  app = await electron.launch({ env: options, args: [resolve('.'), '--mute-audio'] })
   main = await app.firstWindow()
   await main.waitForSelector('main')
   check(await app.evaluate(({ app }, path) => app.getPath('userData') === path, profile.path), 'profile')
@@ -130,7 +131,7 @@ try {
   await app.close()
   app = undefined
   const restarted = Date.now()
-  await launch()
+  await launch(true)
   check(app.process().pid !== pid, 'process not replaced')
   let extra = app.windows().length !== 1
   app.on('window', () => { extra = true })

@@ -395,7 +395,6 @@ try {
   await w.locator('.profile-tabs').getByText('视频', { exact: true }).click()
   await w.getByText('分集测试', { exact: true }).first().waitFor()
   const videoCard = w.locator('.video-card').first()
-  await w.bringToFront()
   await videoCard.locator('.video-poster').focus()
   await videoCard.hover()
   await videoCard.locator('.resource-more').click()

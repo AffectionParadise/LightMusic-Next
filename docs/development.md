@@ -83,7 +83,9 @@ npm run dev
 
 ### 后台运行自动化
 
-带独立资料目录和 `--mute-audio` 的测试实例默认透明、跳过任务栏、无法获取焦点。也可用 `LIGHTMUSIC_TEST_WINDOWS=hidden` 明确要求后台绘制。音频静音由启动参数控制。需要人工检查焦点、鼠标和多显示器时，在单独终端将值改为 `visible`。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
+自动化启动时给测试子进程传入独立的 `LIGHTMUSIC_PROFILE` 和 `LIGHTMUSIC_TEST_WINDOWS=hidden`。主窗口和子窗口保持后台绘制，不抢焦点、不置顶、不拦截鼠标。音频输出由启动参数独立控制。只传资料目录的普通启动和 F5 调试仍可见。独立资料搭配 `--mute-audio` 或 `--disable-audio-output` 时也会自动启用后台模式。
+
+人工登录、桌面像素采样和系统焦点等必须显示窗口的场景可临时选用 `LIGHTMUSIC_TEST_WINDOWS=visible`。只给对应实例传入该值。自动化点击和键盘导航优先聚焦页面中的目标控件。Windows 辅助进程使用 `windowsHide: true`。运行 `npm run test:background` 复查主窗口、迷你播放器、桌面歌词和网站子窗口。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
 
 Windows 上构建后运行 `node tests/e2e/appearance.mjs --island --smtc` 可检查[音乐岛](guides/widgets.md#跟随-windows-播放器)。用例显式设置 `LIGHTMUSIC_TEST_WINDOWS=hidden`，此时媒体桥只允许选择 `powershell.exe` 发布的会话。测试脚本通过 Windows PowerShell 5.1 临时创建静音播放器，接收真实的系统按钮事件和定位请求。请勿同时启动多个该用例。
 

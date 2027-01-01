@@ -92,7 +92,7 @@ async function launch(release, env, test) {
   const app = await electron.launch({
     executablePath: join(install, update.exe),
     args: ['--mute-audio', '--disable-gpu'],
-    env: { ...process.env, ...env },
+    env: { ...process.env, ...env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' },
     timeout: 45000
   })
   try {

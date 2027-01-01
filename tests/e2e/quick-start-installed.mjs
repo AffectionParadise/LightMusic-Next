@@ -56,7 +56,7 @@ if (phase === 'first') {
     assert.ok(version.localeCompare(load('initial').version, 'en', { numeric: true }) > 0)
   }
 }
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ executablePath, args: ['--mute-audio', '--disable-audio-output'], env })
 try {

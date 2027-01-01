@@ -1,15 +1,16 @@
 import type { BrowserWindow } from 'electron'
 
-// Playwright 用独立资料启动静音播放器。保持 Chromium 绘制，支持截图、定时器、音量计和可见性 IPC，
-// 同时不抢焦点、不拦截输入、不在用户桌面绘制。
-export const backgroundTest =
-  process.env.LIGHTMUSIC_TEST_WINDOWS === 'hidden' ||
-  (process.env.LIGHTMUSIC_TEST_WINDOWS !== 'visible' &&
-    !!process.env.LIGHTMUSIC_PROFILE &&
-    process.argv.includes('--mute-audio'))
+// 独立资料也用于正常的 F5 调试，不能单靠资料目录隐藏窗口。实机焦点等测试显式选择前台。
+export function useBackgroundWindow(env: NodeJS.ProcessEnv, args: readonly string[]) {
+  if (env.LIGHTMUSIC_TEST_WINDOWS === 'visible') return false
+  if (env.LIGHTMUSIC_TEST_WINDOWS === 'hidden') return true
+  return !!env.LIGHTMUSIC_PROFILE && (args.includes('--mute-audio') || args.includes('--disable-audio-output'))
+}
+
+export const backgroundTest = useBackgroundWindow(process.env, process.argv)
 
 export const testWindowOptions = backgroundTest
-  ? { opacity: 0, focusable: false, skipTaskbar: true, alwaysOnTop: false, hasShadow: false }
+  ? { show: false, opacity: 0, focusable: false, skipTaskbar: true, alwaysOnTop: false, hasShadow: false }
   : {}
 
 export function present(win: BrowserWindow, mode: 'normal' | 'focus' | 'inactive') {

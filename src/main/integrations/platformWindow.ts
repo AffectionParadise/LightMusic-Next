@@ -1,6 +1,7 @@
 import { accountReadAllowed } from '../../services/integrations/accountReads'
 import { BrowserWindow, session } from 'electron'
 import { yinyuetaiSession } from './yinyuetaiWindow'
+import { backgroundTest, present as presentWindow, testWindowOptions } from '../windows/testWindow'
 import { randomUUID } from 'node:crypto'
 import { officialAccountSources, type AccountSource } from '../../shared/sourceAccounts'
 import type { AccountClient } from '../../services/integrations/sourceAccount'
@@ -157,6 +158,7 @@ export function platformWindow(
       parent,
       autoHideMenuBar: true,
       show: false,
+      ...testWindowOptions,
       webPreferences: {
         session: ses,
         sandbox: true,
@@ -210,8 +212,7 @@ export function platformWindow(
   function present() {
     if (presented || !pending || !win || win.isDestroyed()) return
     presented = true
-    win.show()
-    win.focus()
+    presentWindow(win, 'focus')
   }
   win?.once('ready-to-show', present)
   win?.webContents.once('dom-ready', present)
@@ -236,8 +237,7 @@ export function platformWindow(
           if (presented) return
           presented = true
           if (!page.isDestroyed()) {
-            page.show()
-            page.focus()
+            presentWindow(page, 'focus')
           }
         }
         page.once('ready-to-show', show)
@@ -256,7 +256,7 @@ export function platformWindow(
     jar,
     finish,
     dispose,
-    focus: () => win?.focus(),
+    focus: () => { if (!backgroundTest) win?.focus() },
     client: {
       signal: lifetime.signal,
       kuwoUserId: source === 'KW' && !website ? async () => {

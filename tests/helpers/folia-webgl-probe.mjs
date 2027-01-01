@@ -43,7 +43,7 @@ if (import.meta.main) {
           "const {app, BrowserWindow}=require('electron')",
           "app.setPath('userData',__dirname)",
           'app.whenReady().then(()=>{',
-          '  const w = new BrowserWindow({ width:160, height:160, webPreferences:{sandbox:true}})',
+          '  const w = new BrowserWindow({ show:false, focusable:false, skipTaskbar:true, width:160, height:160, webPreferences:{sandbox:true, backgroundThrottling:false}})',
           "  w.loadURL('data:text/html,<body>WebGL2</body>')",
           '})'
         ].join('\n')
@@ -53,6 +53,8 @@ if (import.meta.main) {
       app = await electron.launch({ args: [main, '--mute-audio', ...switches], env, timeout: 16000 })
       const page = await app.firstWindow({ timeout: 12000 })
       await page.waitForLoadState()
+      if (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(w => w.isVisible() || w.isFocused())))
+        throw Error('图形探针意外显示窗口')
       const g = await graphics(app, page)
       if (g.arch !== process.arch) throw Error('Electron 架构不匹配')
       summary.push({

@@ -81,7 +81,7 @@ export function loadPlayerDocument(
     w.removeListener('ready-to-show', presentLoadedWindow)
     page.removeListener('did-finish-load', presentLoadedWindow)
     if (!active() || w.isDestroyed()) return
-    if (!main && process.platform === 'darwin')
+    if (!main && !backgroundTest && process.platform === 'darwin')
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     const switchedAway = opener !== undefined && opener !== currentForeground()
     if (active() && !w.isDestroyed()) ready(switchedAway)

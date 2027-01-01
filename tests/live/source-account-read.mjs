@@ -1,6 +1,7 @@
 import { showAccountQr, showWebsiteLogin } from './account-qr.mjs'
 import { checkAccountControls } from './account-controls.mjs'
 import { officialAccountSources } from '../../src/shared/sourceAccounts.ts'
+import { continueInBackground } from '../helpers/background-window.mjs'
 import assert from 'node:assert/strict'
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
@@ -126,6 +127,7 @@ try {
       console.log('sign-in', known.includes(reason) ? reason : 'unavailable')
     }
     assert.equal(view.phase, 'active')
+    await continueInBackground(app, w)
     let limited = false
     const read = async (feed, list, page = 1) => {
       if (limited || view.phase !== 'active') return

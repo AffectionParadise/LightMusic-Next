@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { backgroundTest } from '../windows/testWindow'
 import script from './windowsMedia.ps1?raw'
 
 const id = z.number().int().positive()
@@ -51,7 +52,12 @@ export function windowsMedia(receive: (report?: MediaReport) => void) {
       'powershell.exe'
     ),
     ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }
+    {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore'],
+      // 隐式后台与显式后台使用相同的测试会话范围，避免媒体桥控制用户正在播放的应用。
+      env: backgroundTest ? { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden' } : process.env
+    }
   )
   let poll: NodeJS.Timeout | undefined
   let timeout: NodeJS.Timeout | undefined

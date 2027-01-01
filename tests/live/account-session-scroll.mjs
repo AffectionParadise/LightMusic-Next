@@ -1,3 +1,4 @@
+import { continueInBackground } from '../helpers/background-window.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -51,12 +52,7 @@ try {
   const tools = await listWindow(app)
   await tools.resize(1120, 790)
   await signIn(app, tools.w)
-  await tools.win.evaluate(win => {
-    win.webContents.setBackgroundThrottling(false)
-    win.setOpacity(0)
-    win.setIgnoreMouseEvents(true)
-    win.setSkipTaskbar(true)
-  })
+  await continueInBackground(app, tools.w)
   await checkAccountScroll(tools)
 } finally {
   await app.close()

@@ -1,4 +1,5 @@
 import { showAccountQr, showWebsiteLogin } from './account-qr.mjs'
+import { continueInBackground } from '../helpers/background-window.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { parseFile } from 'music-metadata'
@@ -134,6 +135,7 @@ try {
       }
     }
     assert.equal(view.phase, 'active')
+    await continueInBackground(app, w)
     console.log('verified')
     await w.keyboard.press('Escape')
     if (flags.has('--renew')) {

@@ -51,7 +51,7 @@ export function createIslandWindow(
   if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
   if (role === 'island' && windows)
     correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
-  if (process.platform === 'darwin') {
+  if (!backgroundTest && process.platform === 'darwin') {
     try {
       w.setAlwaysOnTop(true, windowPolicy.level)
       w.setVisibleOnAllWorkspaces(windowPolicy.visibleOnAllWorkspaces, {
@@ -60,7 +60,7 @@ export function createIslandWindow(
     } catch {
       // 较旧的 macOS 窗口服务器可能拒绝工作区选项。
     }
-  } else if (process.platform === 'linux') {
+  } else if (!backgroundTest && process.platform === 'linux') {
     try {
       w.setAlwaysOnTop(true, windowPolicy.level)
     } catch {

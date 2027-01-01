@@ -1,3 +1,4 @@
+import { continueInBackground } from '../helpers/background-window.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,6 +33,7 @@ try {
   }
   assert.ok(active, 'QQ sign-in pending')
   console.log('Signed in')
+  await continueInBackground(app, w)
   await w.reload()
   await w.locator('.account-nav[data-source="QQ"]').click()
   await resize(868, 622)

@@ -17,7 +17,12 @@ export async function launchStage(directory) {
     prefs: { autoCheckUpdates: false, onlineLyrics: false, hotSearch: false, output: 'browser',
       style: 'partita', visualizerFps: 60, powerSave: false, reduceFeedback: false, autoResume: false, followOS: false, followSystemMotion: false }
   }))
-  const env = { ...process.env, LIGHTMUSIC_PROFILE: directory, LIGHTMUSIC_TEST_WINDOWS: 'visible' }
+  // Linux 的透明度不可控，帧订阅依赖映射到测试桌面的窗口。
+  const env = {
+    ...process.env,
+    LIGHTMUSIC_PROFILE: directory,
+    LIGHTMUSIC_TEST_WINDOWS: process.env.LIGHTMUSIC_TEST_WINDOWS || (process.platform === 'linux' ? 'visible' : 'hidden')
+  }
   delete env.ELECTRON_RUN_AS_NODE
   const args = [resolve('.'), '--mute-audio']
   if (process.platform === 'win32') args.push('--disable-audio-output')
