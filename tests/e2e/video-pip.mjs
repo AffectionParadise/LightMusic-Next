@@ -293,7 +293,10 @@ try {
   await pip.waitForFunction(() => innerHeight >= 550)
   await button(pip, 'Match video aspect ratio').click()
   await aspect(320 / 192)
-  await pip.keyboard.press('Escape')
+  // 减少动效时按下 Esc 就会同步关窗。先监听关闭，再检查主窗口焦点，避免向已销毁的窗口发送松键事件。
+  const closed = pip.waitForEvent('close')
+  await pip.keyboard.down('Escape')
+  await closed
   await w.locator('.video:not(.pip-away)').waitFor()
   await w.waitForFunction(() => document.activeElement?.matches('.video-pip-trigger'))
   await open()
