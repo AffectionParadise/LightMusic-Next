@@ -43,8 +43,12 @@ export function position(tip: HTMLElement, rect: DOMRect, view: Viewport, region
     }
   }
   const narrow = view.height <= 96
+  // 异形窗口的透明预留区仍属于视口，却不在原生绘制区域内。让窗口指定可显示提示的一侧。
+  const size = getComputedStyle(tip)
+  const preferred = size.getPropertyValue('--tip-side').trim()
+  const vertical = preferred === 'top' || preferred === 'bottom'
   const inset = narrow ? 4 : 8,
-    gap = 9
+    gap = vertical ? 14 : 9
   const width = Math.floor(view.width - inset * 2)
   const height = Math.floor(view.height - inset * 2)
   if (width < 48 || height < 24) return false
@@ -59,11 +63,11 @@ export function position(tip: HTMLElement, rect: DOMRect, view: Viewport, region
   tip.style.setProperty('--tip-space', maxWidth + 'px')
   tip.style.removeProperty('--tip-lines')
   // offsetWidth 已取整，边界矩形包含入场变换，改用未变换的分数边框盒尺寸。
-  const size = getComputedStyle(tip)
   const fullWidth = parseFloat(size.width),
     fullHeight = parseFloat(size.height)
   let side: 'top' | 'bottom' | 'left' | 'right'
-  if (above >= fullHeight) side = 'top'
+  if (vertical) side = preferred
+  else if (above >= fullHeight) side = 'top'
   else if (below >= fullHeight) side = 'bottom'
   else if (across >= Math.min(64, fullWidth) && (across >= fullWidth || Math.max(above, below) < 64)) {
     side = left > right ? 'left' : 'right'

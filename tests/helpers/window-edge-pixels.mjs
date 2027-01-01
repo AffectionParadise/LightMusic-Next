@@ -251,7 +251,7 @@ async function surfaceReference(app, win, page) {
   return { ...frame, ...layout, data: Buffer.from(frame.data, 'base64') }
 }
 
-async function checkStill(app, page, name, mode, { resizeBacking = false } = {}) {
+async function checkStill(app, page, name, mode, { resizeBacking = false, layers } = {}) {
   const win = await app.browserWindow(page)
   if (mode === 'native') {
     // 指针停在系统标题栏按钮上时，悬停色会延伸到第一行。只挪动测试窗口，保留用户的指针位置。
@@ -293,15 +293,18 @@ async function checkStill(app, page, name, mode, { resizeBacking = false } = {})
     })
   }, mode)
   try {
-    // 将色板排在被测窗口正后方，不改变焦点或用户窗口的相对顺序。
+    // 先把衬底排在被测窗口正后方，再等桌面合成稳定。取样前才调换层级会读到上一帧的衬底。
+    const stack = () => {
+      // 不激活参照板，也不改变所属主窗顺序。系统焦点变化时重新确认两个测试窗口的相对位置。
+      assert(order(BigInt(handle), -1n, 0, 0, 0, 0, 0x213))
+      assert(order(BigInt(backdrop), BigInt(handle), 0, 0, 0, 0, 0x213))
+    }
+    stack()
     await delay(350)
-    await win.evaluate((w) => {
-      if (w.isMinimized()) throw Error('取样期间窗口已最小化')
-      w.moveTop()
-    })
-    assert(order(BigInt(backdrop), BigInt(handle), 0, 0, 0, 0, 0x13))
+    assert(await win.evaluate(w => !w.isMinimized() && w.isVisible()), name + ' 取样期间窗口不可见')
     // 往返切换材质和最大化时等待定位层提交，避免把测试面尚未显示的旧帧用作静态基准。
-    if (percent || name.startsWith('desktop ')) {
+    const settled = async () => {
+      stack()
       // 歌词窗经过指针时，编辑边框和工具栏会独立淡入淡出。静态比对需在同一显示状态下读取两份像素。
       await page.waitForFunction(() => new Promise(resolve => {
         const stable = () => !document.querySelector('.desktop')?.getAnimations({ subtree: true })
@@ -312,6 +315,24 @@ async function checkStill(app, page, name, mode, { resizeBacking = false } = {})
         })
       }), null, { timeout: 3000 })
     }
+    if (layers) {
+      // 原生衬底的创建和释放会改变指针命中。先放好衬底，再在同一次交互中逐层测量。
+      assert.equal(mode, 'alpha')
+      await layers(async label => {
+        await settled()
+        const surface = await surfaceReference(app, win, page)
+        try {
+          measure(BigInt(handle), mode, surface, label)
+        } catch (error) {
+          console.error('层级复核', await page.evaluate(() => [document.hasFocus(), document.querySelector('.desktop')?.className,
+            !!document.querySelector('.control-hint:popover-open'), !!document.querySelector('.desk-choices')]),
+          BigInt(below(BigInt(handle), 2)) === BigInt(backdrop), await win.evaluate(w => w.isAlwaysOnTop()))
+          throw error
+        }
+      })
+      return
+    }
+    if (percent || name.startsWith('desktop ')) await settled()
     const reference = mode === 'alpha' && await surfaceReference(app, win, page)
     let edge
     if (mode === 'material') {

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { app, nativeTheme, type BrowserWindow } from 'electron'
 import { miniShape } from '../../core/mini'
-import { bindClientClip, clientCorners, windowHandle } from './windowRegion'
+import { bindClientClip, clientCorners, watchClientSize, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
 import { windowBorder } from './windowBorder'
 import { matchingDisplay } from './windowRecovery'
@@ -154,7 +154,7 @@ export function mainCorners(
   win.on('resized', queue)
   // 收到缩放手势立即开始合并，禁止在 WM_SIZE 或最大化分派中同步调用 SetWindowRgn。
   win.on('will-resize', queue)
-  win.on('resize', queue)
+  watchClientSize(win, queue)
   win.on('restore', queue)
   win.on('maximize', queue)
   win.on('enter-full-screen', queue)

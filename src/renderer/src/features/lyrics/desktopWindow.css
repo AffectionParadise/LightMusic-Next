@@ -12,6 +12,13 @@
   /* 先限制到屏幕合成使用的 sRGB 范围，避免超出色域的通道在透明边缘混合后形成亮线。 */
   --tool-color: rgb(from var(--tool-tone) clamp(0, r, 255) clamp(0, g, 255) clamp(0, b, 255));
 }
+/* 面板收起后，工具栏外侧的预留画布被原生区域裁掉。始终让提示朝向阅读区。 */
+.desktop .control-hint {
+  --tip-side: bottom;
+}
+.desktop.under .control-hint {
+  --tip-side: top;
+}
 .desk-reading {
   position: absolute;
   bottom: 0;

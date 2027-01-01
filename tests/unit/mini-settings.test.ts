@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
-import { bindClientClip, miniAlphaFringe } from '../../src/main/windows/windowRegion'
+import { bindClientClip, miniAlphaFringe, watchClientSize } from '../../src/main/windows/windowRegion'
 import {
   miniCornerRadius, miniRadius, miniShape, miniContains, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
 } from '../../src/core/mini'
@@ -35,6 +35,38 @@ it.each(['main-corner-clip', 'mini-client-size'] as const)('%s 按客户区换�
   destroyed.mockReturnValue(true)
   publish(0, 2)
   expect(send).toHaveBeenCalledTimes(3)
+})
+
+it('相同逻辑尺寸下按原生消息更新裁剪，并保留已有的窗口消息处理器', () => {
+  const send = vi.fn()
+  const webContents = Object.assign(new EventEmitter(), { send, getZoomFactor: () => 1, isDestroyed: () => false })
+  const messages = new Map<number, () => void>()
+  const win = Object.assign(new EventEmitter(), {
+    webContents, isDestroyed: () => false,
+    isWindowMessageHooked: (id: number) => messages.has(id),
+    hookWindowMessage: (id: number, callback: () => void) => messages.set(id, callback)
+  }) as unknown as BrowserWindow
+  const size = { width: 1142, height: 797 }
+  const sync = () => publish(8, 1.5, size)
+  const publish = bindClientClip(win, 'main-corner-clip', sync)
+  watchClientSize(win, sync)
+  webContents.emit('dom-ready')
+  // 150% 下两个物理尺寸都可能被报告为 762 × 532，第二次仅收到 WM_SIZE。
+  size.width++
+  size.height++
+  const other = vi.fn()
+  watchClientSize(win, other)
+  if (process.platform === 'win32') {
+    messages.get(0x0005)!()
+    expect(other).not.toHaveBeenCalled()
+    expect(send).toHaveBeenCalledTimes(2)
+  } else {
+    expect(messages.size).toBe(0)
+  }
+  win.emit('resize')
+  expect(other).toHaveBeenCalledTimes(1)
+  expect(send).toHaveBeenCalledTimes(2)
+  expect(send).toHaveBeenLastCalledWith('main-corner-clip', expect.objectContaining({ width: 762, height: 532 }))
 })
 
 it('透明抽屉保留分数缩放下的抗锯齿像素，四个角点仍然穿透', () => {

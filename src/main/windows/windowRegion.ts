@@ -38,6 +38,14 @@ export function captureFrame(win: BrowserWindow) {
   }
 }
 
+// 分数缩放时不同物理尺寸可能对应同一逻辑尺寸，Electron 不会为第二次变化发送 resize。
+// 原生消息只排队，避免在 WM_SIZE 分派中重入 SetWindowRgn。消息钩子随窗口销毁。
+export function watchClientSize(win: BrowserWindow, queue: () => void) {
+  win.on('resize', queue)
+  const size = 0x0005
+  if (process.platform === 'win32' && !win.isWindowMessageHooked(size)) win.hookWindowMessage(size, queue)
+}
+
 // 主窗和迷你窗共用客户区测量。按文档缓存，重载后即使物理边界未变也要重新发送一次。
 export function bindClientClip(win: BrowserWindow, channel: 'main-corner-clip' | 'mini-client-size', sync: () => void) {
   let painted: WindowCornerClip | undefined

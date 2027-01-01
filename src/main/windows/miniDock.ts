@@ -17,7 +17,7 @@ import {
   type MiniAnchor
 } from '../../core/mini'
 import { miniSurfaceCheck } from './miniSurfaceCheck'
-import { bindClientClip, clientCorners } from './windowRegion'
+import { bindClientClip, clientCorners, watchClientSize } from './windowRegion'
 import { resizeMotion } from './resize'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
@@ -92,7 +92,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
     w.once('closed', () => clearImmediate(refresh))
     w.on('move', update)
-    w.on('resize', update)
+    watchClientSize(w, update)
   }
   function cancelPending() {
     clearTimeout(pending?.timeout)
