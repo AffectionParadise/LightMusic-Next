@@ -98,6 +98,37 @@ it('文闪上游锚点缺失或重复时中止构建', async () => {
   expect(() => adaptVisualizerStartup(source + key, file)).toThrow()
 })
 
+it('文闪在软件模式下排队期间换稿或卸载，不再提交过期的场景', async () => {
+  const { adaptVisualizerStartup } = await import(startup)
+  const engine = 'third-party/folia/mods/community/wenflash/vendor/wenflash-engine.mjs'
+  const code = adaptVisualizerStartup(readFileSync(engine, 'utf8'), engine) as string
+  const start = code.indexOf('if (this.lmPendingSong')
+  const draw = code.slice(code.lastIndexOf('  renderOnce() {', start), code.indexOf('\n  }', start) + 4)
+  const frames: Array<() => void> = []
+  const queue = {
+    request: (_view: unknown, _gl: unknown, work: () => void) => frames.push(work), cancel: vi.fn()
+  }
+  const record = vi.fn()
+  const renderer = runInNewContext(`({
+    app: { canvas: { isConnected: true }, renderer: { gl: {}, render: record } },
+    renderFrame() {}, options: { paused: true }, ${draw}
+  })`, { isSoftwarePlayback: () => true, pausedFrames: () => queue, record })
+  renderer.renderOnce()
+  renderer.lmPendingSong = 2
+  frames.shift()!()
+  expect(record).not.toHaveBeenCalled()
+  renderer.lmPendingSong = null
+  renderer.renderOnce()
+  frames.shift()!()
+  expect(record).toHaveBeenCalledOnce()
+  renderer.renderOnce()
+  renderer.destroyed = true
+  frames.shift()!()
+  expect(record).toHaveBeenCalledOnce()
+  expect(code).toContain('if (!e) this.lmPaint?.cancel()')
+  expect(code).toContain('this.lmPaint?.cancel();\n    const e = yn() ? performance.now() : 0, n = this.sceneCache.size;')
+})
+
 it.each([true, false])('文闪软件模式 %s 同曲换词只提交最新一稿，硬件保留原绘制顺序', async software => {
   const { adaptVisualizerStartup } = await import(startup)
   const engine = 'third-party/folia/mods/community/wenflash/vendor/wenflash-engine.mjs'

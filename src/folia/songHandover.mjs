@@ -56,6 +56,10 @@ export function machiScreen(code) {
   // 无需在每次换行时从两层字形重新生成整条 mip 链。字幕仍按窗口尺寸绘制。
   code = once(code, 'const canvas = createCanvas(TEXTURE_WIDTH, half * 2);',
     'const canvas = isSoftwarePlayback() ? createCanvas(TEXTURE_WIDTH / 2, Math.ceil(half / 2) * 2) : createCanvas(TEXTURE_WIDTH, half * 2);')
+  // 每次换行都需要从二维画布读取像素交给 Three。首次建立上下文时就声明读回用途，
+  // 避免软件后端先把字形排进同一个繁忙的图形队列，再为纹理上传等待结果。
+  code = once(code, 'const texture = new THREE.CanvasTexture(canvas);',
+    "if (isSoftwarePlayback()) canvas.getContext('2d', { willReadFrequently: true });\n            const texture = new THREE.CanvasTexture(canvas);")
   code = once(code, 'texture.anisotropy = 8;', `if (isSoftwarePlayback()) {
                 texture.generateMipmaps = false;
                 texture.minFilter = THREE.LinearFilter;

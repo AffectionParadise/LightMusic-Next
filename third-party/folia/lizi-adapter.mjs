@@ -33,7 +33,7 @@ export function adaptLiziPlayback(code, replace, needsPaint) {
     // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
     code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
     code = replace(code, "id: 'folia',", "id: content.songKey ?? 'folia',");
-    // 这三个舞台的 ready 仅表示能接收歌词。空白文档的 load 不得消耗唯一一次初始化。
+    // 这些舞台的 ready 仅表示能接收歌词。空白文档的 load 不得消耗唯一一次初始化。
     // 只让当前子文档在接收首稿且提交实际绘制后解除等待，卸载时移除监听。
     if (needsPaint) {
         code = replace(code, '    container.appendChild(root);', `    const stageSignal = ({source, data}) => {
@@ -309,7 +309,7 @@ function adaptRedraw(id, source, replace) {
         }`);
 }
 
-// 烟雨江南与落日公路各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。
+// 内嵌舞台各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。
 // 此函数会原样注入舞台的独立文档，不引用构建器的闭包。
 function pausedScene() {
     let lastTime;
@@ -320,7 +320,20 @@ function pausedScene() {
     });
     for (const type of ['resize', 'pointermove', 'pointerup', 'mousemove', 'webglcontextrestored'])
         window.addEventListener(type, refresh, true);
-    return (state, ready) => {
+    // 子文档与主舞台不能共享 WebGL 对象。只轮询自己的上一帧，等待期间仍接收最新的时间和歌词。
+    let pending;
+    function release() {
+        if (pending && !pending.gl.isContextLost()) pending.gl.deleteSync(pending.fence);
+        pending = undefined;
+    }
+    window.addEventListener('pagehide', release);
+    function admit(state, ready) {
+        if (!ready) refresh();
+        if (pending) {
+            const {gl, fence} = pending;
+            if (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+            release();
+        }
         if (state.playing || !ready) {
             refresh();
             return true;
@@ -328,7 +341,17 @@ function pausedScene() {
         if (state.t === lastTime) return false;
         lastTime = state.t;
         return true;
+    }
+    admit.submitted = renderer => {
+        const gl = renderer.getContext();
+        if (gl.isContextLost()) return;
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (fence) {
+            pending = {gl, fence};
+            gl.flush();
+        }
     };
+    return admit;
 }
 
 // 内嵌舞台各自带一份 Three。软件渲染的首帧先批量提交程序，不能边上传纹理、
@@ -373,6 +396,39 @@ function adaptPausedScene(id, source) {
         const at = html.indexOf(anchor);
         if (at < 0 || at !== html.lastIndexOf(anchor)) throw Error(id + ' 的绘制锚点缺失或重复：' + anchor);
         html = html.slice(0, at) + patch + html.slice(at + anchor.length);
+    }
+    if (id === 'lizi-542-thunderhead') {
+        // 雷暴先发送 ready，之后才在定时器里创建渲染器。不能把空画布交给用户，
+        // 也不能让它的体积云在已进入下一场景时仍然占用软件绘制队列。
+        change('var hasInit = false;', `var hasInit = false, lmPainted = false;
+var lmPausedDraw = window.__lmSoftwarePlayback === true ? (${pausedScene.toString()})() : null;`);
+        change('function qualityCfg() { return QCFG[qualityLevel()]; }',
+            'function qualityCfg() { return lmPausedDraw ? QCFG.low : QCFG[qualityLevel()]; }');
+        // 只降低云层步进纹理与后处理开销，三维歌词仍按原布局测量。
+        change(' * qualityCfg().march;', ' * (lmPausedDraw ? 0.3 : qualityCfg().march);');
+        change('return Math.min(qualityCfg().pr, dpr);',
+            'return Math.min(lmPausedDraw ? 0.5 : qualityCfg().pr, dpr);');
+        change('  renderGL(0.016);', '  if (!lmPausedDraw) renderGL(0.016);');
+        change('function relayoutText() {', 'function relayoutText() { if (lmPausedDraw) lmPausedDraw(S, false);');
+        change('  var t0 = performance.now();\n  try {\n    var dt = (now - lastNow) / 1000;', `  var t0 = performance.now();
+  if (lmPausedDraw && (!hasInit || !(gfx.ok || gfx.fallback) || !lmPausedDraw(S, true))) {
+    lastNow = now;
+    requestAnimationFrame(frame);
+    return;
+  }
+  try {
+    var dt = (now - lastNow) / 1000;`);
+        change('    g.age += dt;', '    g.age = lmPausedDraw && !S.playing ? 1.15 : g.age + dt;');
+        change('g.exit = Math.min(1, g.exit + dt / (RM ? 2.8 : 1.8));',
+            'g.exit = lmPausedDraw && !S.playing ? 1 : Math.min(1, g.exit + dt / (RM ? 2.8 : 1.8));');
+        change('    else if (gfx.fallback) drawFallback(dt);', `    else if (gfx.fallback) drawFallback(dt);
+    var painted = gfx.ok && gfx.renderer.info.render.calls > 0 && !gfx.renderer.getContext().isContextLost();
+    if (painted && lmPausedDraw) lmPausedDraw.submitted(gfx.renderer);
+    if (!lmPainted && hasInit && (painted || gfx.fallback)) {
+      lmPainted = true;
+      parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');
+    }`);
+        return html;
     }
     const rain = id === 'lizi-552-rainpavilion';
     const arcade = id === 'lizi-563-arcade';
@@ -451,7 +507,10 @@ function lmExtendChunk(){
         change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendChunk);');
         // 不让毛坯画布与真实首句竞争同一条软件绘制队列。
         change('try { initWorld(); }', 'try { sendReady(); initWorld(); }');
-        change('renderer.render(scene, camera);', 'if ((!lmPausedDraw || lmReceived) && lmLinked()) renderer.render(scene, camera);');
+        change('renderer.render(scene, camera);', `if ((!lmPausedDraw || lmReceived) && lmLinked()) {
+      renderer.render(scene, camera);
+      if (lmPausedDraw) lmPausedDraw.submitted(renderer);
+    }`);
         // 暂停时环境时钟速度只有正常的三分之一。直接补全淡入，恢复播放时不重新变暗。
         const fade = 'var fade = clamp((AT - lyricMeta.born) / 0.45, 0, 1);';
         change(fade, `if (lmPausedDraw && !S.playing) lyricMeta.born = AT - 1;
@@ -502,6 +561,7 @@ function buildSky(){`);
         const painted = "parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');";
         change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendRoad);');
         change(drawn, 'if (sceneReady && (!lmPausedDraw || initReceived)) renderScene(dt, now);');
+        change('renderer.render(postScene, postCam);', 'renderer.render(postScene, postCam); if (lmPausedDraw) lmPausedDraw.submitted(renderer);');
         // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
         change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
         const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
@@ -520,7 +580,7 @@ function buildSky(){`);
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
-    if (id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway' || id === 'lizi-563-arcade')
+    if (id === 'lizi-542-thunderhead' || id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway' || id === 'lizi-563-arcade')
         return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
     if (redrawStages.has(id)) html = adaptRedraw(id, html, replace);
     if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';

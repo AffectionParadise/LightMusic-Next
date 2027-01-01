@@ -20,9 +20,26 @@ export function embeddedPrecision(code) {
   // 文闪的独立 Pixi 时钟已停用。换词时调校、歌曲元数据、场景和时钟更新
   // 原本各画一次。软件后端只允许最新交接完成后按当前时钟提交完整画面。
   const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
-  code = 'import { isSoftwarePlayback } from ' + helper + ';\n' + code.replaceAll('\r\n', '\n')
-  code = once(code, '  renderOnce() {\n    this.destroyed || !this.app.canvas.isConnected',
-    '  renderOnce() {\n    if (this.lmPendingSong != null) return;\n    this.destroyed || !this.app.canvas.isConnected')
+  code = 'import { isSoftwarePlayback, pausedFrames } from ' + helper + ';\n' + code.replaceAll('\r\n', '\n')
+  // 文闪用外部时钟手动绘制。软件后端上一帧未完成时，定位和换稿只保留最新状态。
+  // 对象可能在排队期间开始换稿或被卸载，提交前再检查一次。
+  const render = 'this.destroyed || !this.app.canvas.isConnected || (this.renderFrame(), !this.destroyed && this.app.renderer.render(this.app.stage));'
+  code = once(code, '  renderOnce() {\n    ' + render, `  renderOnce() {
+    if (this.lmPendingSong != null || this.destroyed) return;
+    const draw = () => {
+      if (this.lmPendingSong != null) return;
+      ${render}
+    };
+    if (this.options.paused && isSoftwarePlayback() && this.app.renderer.gl) {
+      (this.lmPaint ??= pausedFrames()).request(this.app.canvas, this.app.renderer.gl, draw);
+    } else {
+      this.lmPaint?.cancel();
+      draw();
+    }`)
+  const pause = 'this.destroyed || (this.options.paused = e, e ? (this.app.stop(), this.renderOnce()) : this.app.start());'
+  code = once(code, pause, 'if (!e) this.lmPaint?.cancel();\n    ' + pause)
+  const dispose = 'const e = yn() ? performance.now() : 0, n = this.sceneCache.size;'
+  code = once(code, dispose, 'this.lmPaint?.cancel();\n    ' + dispose)
   code = once(code, `    c.setTuning(A()), c.setSongMetadata(z());
     const Y = C, ie = yn() ? performance.now() : 0;
     if (await c.swapSong(G, l.signal), ie &&`, `    const Y = C, ie = yn() ? performance.now() : 0;

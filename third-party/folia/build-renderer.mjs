@@ -94,7 +94,7 @@ export default function visualizerPlugin() {
             if (path === liziPath + 'shared/bridge.mjs') return adaptLiziBridge(code, replaceRendererSource);
             if (path.startsWith(liziPath) && path.endsWith('/stage.mjs')) {
                 const stage = path.slice(liziPath.length).split('/')[0];
-                if (stage === 'lizi-552-rainpavilion' || stage === 'lizi-559-highway' ||
+                if (stage === 'lizi-542-thunderhead' || stage === 'lizi-552-rainpavilion' || stage === 'lizi-559-highway' ||
                     stage === 'lizi-563-arcade' || stage === 'lizi-582-tunnel' || stage === 'lizi-614-portal' ||
                     (code.startsWith('// LIZI ') && code.includes('原版形态 HTML')))
                     return adaptLiziStage(stage, code, replaceRendererSource);
@@ -137,7 +137,7 @@ export default function visualizerPlugin() {
         root.appendChild(frame);
     });
     mountStage.observe(root);`);
-                const needsPaint = /\/lizi-(552-rainpavilion|559-highway|563-arcade)\/client\.mjs$/.test(path);
+                const needsPaint = /\/lizi-(542-thunderhead|552-rainpavilion|559-highway|563-arcade)\/client\.mjs$/.test(path);
                 client = adaptLiziPlayback(client, replaceRendererSource, needsPaint);
                 // 重建纹理期间让旧画面随视口伸缩，避免上一帧的像素尺寸留下空白。
                 if (/\/lizi-(510|542|628)-[^/]+\/client\.mjs$/.test(path)) {

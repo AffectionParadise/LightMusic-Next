@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Script, runInNewContext } from 'node:vm'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 const rain = 'lizi-552-rainpavilion'
 const highway = 'lizi-559-highway'
@@ -47,6 +47,66 @@ function simulate(html: string, software?: boolean) {
   }
   return { step, state, events, calls, message, S }
 }
+
+it('雷暴在 Three 或内置二维画面出帧后才解除等待，软件模式减少云层计算并补齐暂停字形', async () => {
+  const id = 'lizi-542-thunderhead'
+  const { html, raw, transform } = await stage(id)
+  const scripts = Array.from(html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))
+  const text = scripts.find(r => r[1]?.includes('lmPainted'))![1]!
+  new Script(text)
+  const quality = text.slice(text.indexOf('var QCFG ='), text.indexOf('function resize2D'))
+  const probe = (lmPausedDraw: boolean) => runInNewContext(quality + '\n[qualityCfg().steps, qualityPR()]',
+    { lmPausedDraw, window: { devicePixelRatio: 2 }, CFG: { quality: 'high' } })
+  expect(probe(true)).toEqual([56, 0.5])
+  expect(probe(false)).toEqual([84, 2])
+  expect(text).toContain('if (!lmPausedDraw) renderGL(0.016)')
+  expect(text).toContain('lmPausedDraw && !S.playing ? 1.15 : g.age + dt')
+  expect(() => transform(raw.replace('qualityCfg().march', 'other'))).toThrow('绘制锚点')
+  const signal = text.slice(text.indexOf('    if (gfx.ok) renderGL(dt);'), text.indexOf('    drawBolts(dt);', text.indexOf('    if (gfx.ok) renderGL(dt);')))
+  const postMessage = vi.fn()
+  const state = {
+    lmPainted: false, hasInit: false, lmPausedDraw: null, dt: 0, parent: { postMessage },
+    renderGL() {}, drawFallback() {},
+    gfx: { ok: true, fallback: false, renderer: { info: { render: { calls: 1 } }, getContext: () => ({ isContextLost: () => false }) } }
+  }
+  runInNewContext(signal, state)
+  state.hasInit = true
+  state.gfx.renderer.info.render.calls = 0
+  runInNewContext(signal, state)
+  expect(postMessage).not.toHaveBeenCalled()
+  state.gfx.renderer.info.render.calls = 1
+  runInNewContext(signal, state)
+  runInNewContext(signal, state)
+  expect(postMessage).toHaveBeenCalledOnce()
+  runInNewContext(signal, { ...state, lmPainted: false, gfx: { ok: false, fallback: true } })
+  expect(postMessage).toHaveBeenCalledTimes(2)
+})
+
+it.each([rain, highway])('%s 软件绘制积压时只保留最新定位，退出后释放原栅栏', async id => {
+  const { html } = await stage(id)
+  const start = html.indexOf('var lmPausedDraw =')
+  const code = html.slice(start, html.indexOf('function frame(now)', start))
+  const events: Record<string, () => void> = {}
+  const admit = runInNewContext(code + '\nlmPausedDraw', { window: {
+    __lmSoftwarePlayback: true, addEventListener(name: string, handler: () => void) { events[name] = handler }
+  } })
+  let busy = true
+  const gl = { SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, fenceSync: () => ({}),
+    clientWaitSync: vi.fn(() => busy ? 2 : 3), flush: vi.fn(), deleteSync: vi.fn(), isContextLost: () => false }
+  const renderer = { getContext: () => gl }
+  expect(admit({ t: 1 }, true)).toBe(true)
+  admit.submitted(renderer)
+  expect(admit({ t: 3 }, true)).toBe(false)
+  expect(gl.clientWaitSync).toHaveBeenCalledWith({}, 0, 0)
+  busy = false
+  expect(admit({ t: 4 }, true)).toBe(true)
+  expect(admit({ t: 4 }, true)).toBe(false)
+  admit.submitted(renderer)
+  events.pagehide!()
+  events.pagehide!()
+  expect(gl.deleteSync).toHaveBeenCalledTimes(2)
+  expect(html).toContain('lmPausedDraw.submitted(renderer)')
+})
 
 it.each([rain, highway, 'lizi-563-arcade'])('%s 软件后端暂停只补绘变化，播放和初始化不中断调度', async id => {
   const { html, raw, transform } = await stage(id)

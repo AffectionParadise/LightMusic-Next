@@ -99,7 +99,7 @@ it.each([...resets, ...readsTime])('%s 首帧、换词、改色与换歌均按�
   change()
   draw(10)
   expect(messages).toHaveLength(0)
-  if (['lizi-552-rainpavilion', 'lizi-559-highway', 'lizi-563-arcade'].includes(id)) {
+  if (['lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-559-highway', 'lizi-563-arcade'].includes(id)) {
     const notify = (type: string, source: unknown = child) => signal!({ source, data: { __c100: 1, type } })
     notify('ready', null)
     notify('ready', {})

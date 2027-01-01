@@ -31,6 +31,19 @@ it('相同首句、行数和分词仍区分后续原词、读音与时刻，等�
   expect(() => adapt(source + source)).toThrow()
 })
 
+it('町景暂停定位一帧内交付新行，不能取消其他重绘请求或影响连续播放', async () => {
+  const { code } = await upstream('machi/createMachiRuntime.ts')
+  const direct = code.slice(code.indexOf('if (targetChanged) {'), code.indexOf("} else if (target.kind === 'line' && !this.clock.paused)"))
+  const request = runInNewContext('(function (paused, software, wantsFrame) {\n' +
+    'const target = 3, targetChanged = true, isSoftwarePlayback = () => software\n' +
+    'const state = { clock: { paused }, wantsFrame }; (function () { ' + direct + '} }).call(state)\n' +
+    'return [state.boardTarget, state.wantsFrame] })')
+  expect(request(true, true, false)).toEqual([3, false])
+  expect(request(true, true, true)).toEqual([3, true])
+  expect(request(false, true, false)).toEqual([3, true])
+  expect(request(true, false, false)).toEqual([3, false])
+})
+
 it('町景软件换词时跳过值相同的镜头调校，真正修改仍唤醒绘制', async () => {
   const { code } = await upstream('machi/createMachiRuntime.ts')
   const body = code.slice(code.indexOf('    setTuning(tuning: MachiTuning)'), code.indexOf('    setRenderQuality('))
@@ -94,17 +107,20 @@ it('町景软件招牌减少纹理上传，硬件仍保留原尺寸和过滤', a
   const start = code.indexOf('const canvas = isSoftwarePlayback()')
   const end = code.indexOf('return { canvas, texture,', start)
   expect(start).toBeGreaterThan(0)
+  const getContext = vi.fn()
   const make = runInNewContext('(software) => { const isSoftwarePlayback = () => software; ' +
     code.slice(start, end) + 'return {canvas, texture} }', {
     THREE: { CanvasTexture: class {}, LinearFilter: 'linear' }, TEXTURE_WIDTH: 1280,
-    half: 435, createCanvas: (width: number, height: number) => ({ width, height })
+    half: 435, createCanvas: (width: number, height: number) => ({ width, height, getContext })
   })
   expect(make(true)).toMatchObject({
     canvas: { width: 640, height: 436 }, texture: { generateMipmaps: false, minFilter: 'linear' }
   })
+  expect(getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true })
   expect(make(false)).toMatchObject({
     canvas: { width: 1280, height: 870 }, texture: { anisotropy: 8 }
   })
+  expect(getContext).toHaveBeenCalledOnce()
 })
 
 it.each([true, false])('波光软件模式 %s 的背景刷新独立于歌词，静止时仍可流动', async software => {
