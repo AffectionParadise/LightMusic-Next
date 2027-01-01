@@ -1,10 +1,61 @@
 import { runInNewContext } from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { retireStage } from '../../src/folia/retireStage'
+import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
+import { machiPlaybackQuality } from '../../src/folia/retireContext'
+import { stageFrameRate } from '../../src/folia/foliumPacing'
+
+it('Intel 的软件渲染器遮住虚拟显卡名称时仍检查原生 Metal 设备', async () => {
+  const modulePath = '../helpers/folia-machine.mjs'
+  const { virtualGraphics } = await import(modulePath)
+  const renderer = 'ANGLE (Google, SwiftShader Device)'
+  expect(virtualGraphics('Macmini6,2', renderer, 'Apple Paravirtual device')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', renderer, 'Intel Iris, Virtual GPU')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', renderer, undefined)).toBe(false)
+  expect(virtualGraphics('VirtualMac2,1', renderer, '')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', 'ANGLE (Apple Paravirtual device)', '')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', 'ANGLE (Intel Iris)', 'Intel Iris')).toBe(false)
+})
+
+it('同一舞台换词不重复重排待绘帧，变档、解除限帧和新舞台仍独立生效', () => {
+  const install = vi.fn()
+  const change = stageFrameRate(install)
+  change(15)
+  for (let i = 0; i < 28; i++) change(15)
+  change(24)
+  change(24)
+  change(0)
+  change(undefined)
+  stageFrameRate(install)(0)
+  change(15)
+  expect(install.mock.calls).toEqual([[15], [24], ['off'], ['off'], [15]])
+})
 
 afterEach(() => {
+  setSoftwarePlayback(false)
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('低并发软件光栅只收紧町景内部画布，保留更小的设置和硬件分辨率', () => {
+  const input = Object.freeze({ dof: false, pixelRatio: 0.5, inkScale: 1 })
+  expect(machiPlaybackQuality(input, 2)).toBe(input)
+  setSoftwarePlayback(true)
+  expect(machiPlaybackQuality(input, 4)).toEqual({ ...input, pixelRatio: 0.375 })
+  expect(machiPlaybackQuality(input, 8)).toBe(input)
+  expect(machiPlaybackQuality(input, 0)).toBe(input)
+  const smaller = { ...input, pixelRatio: 0.25 }
+  expect(machiPlaybackQuality(smaller, 4)).toBe(smaller)
+  expect(input.pixelRatio).toBe(0.5)
+})
+
+it('软件播放禁用町景景深，不改写当前调校，切回硬件恢复', () => {
+  const quality = Object.freeze({ dof: true, samples: 0 })
+  setSoftwarePlayback(true)
+  expect(machiPlaybackQuality(quality)).toEqual({ dof: false, samples: 0 })
+  setSoftwarePlayback(false)
+  expect(machiPlaybackQuality(quality)).toBe(quality)
+  expect(quality.dof).toBe(true)
 })
 
 it('defers GL release until parallel linking finishes and stops after one release', () => {
@@ -66,10 +117,14 @@ it('limits only mounted frames, follows pause and resume, and respects rAF cance
   }
   vi.stubGlobal('document', { querySelectorAll: () => [] })
   setEmbeddedRate(24, false)
+  setSoftwarePlayback(true)
   mountEmbedded(frame as unknown as HTMLIFrameElement, '<!doctype html><script src="main.js"></script>')
   const script = frame.srcdoc.match(/^<!doctype html><script>(.*)<\/script><script src=/s)
   expect(script).toBeTruthy()
   runInNewContext(script![1], { window })
+  expect(Object.getOwnPropertyDescriptor(window, '__lmSoftwarePlayback')).toMatchObject({
+    value: true, writable: false, configurable: false
+  })
   vi.stubGlobal('document', { querySelectorAll: () => [frame] })
   const times: number[] = []
   let loop: number

@@ -6,8 +6,8 @@ import { _electron as electron } from 'playwright'
 
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
-import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
-import { sampleCompanion } from '../helpers/folia-companion-sample.mjs'
+import { graphics, monitor, hasStageDraw, liziLoadState } from '../helpers/folia-gpu.mjs'
+import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -64,7 +64,7 @@ const ttml =
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
-function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
+function inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked }) {
   const stage = document.querySelector('#stage')
   const rendered = stage?.dataset.mode ?? ''
   const cap = document.querySelector('.lm-captions')
@@ -80,6 +80,28 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
         }
       : null
   })
+  // 暂停定位时音频与字幕由不同文档接收。旧行尚在时，就地等待一次变更，
+  // 避免两次跨进程往返把原有 65 毫秒复读间隔拖成数秒。外层截止时间仍包含这段等待。
+  function stale(error) {
+    if (moving || rechecked || !cap?.parentElement) return fail(error)
+    return new Promise((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        clearTimeout(timer)
+        observer.disconnect()
+        try {
+          resolve(inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked: true }))
+        } catch (cause) { reject(cause) }
+      })
+      const timer = setTimeout(() => {
+        observer.disconnect()
+        resolve(fail(error))
+      }, 65)
+      observer.observe(cap.parentElement, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['data-line', 'data-progress', 'data-original']
+      })
+    })
+  }
   const visible = (el) =>
     el?.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
   if (rendered !== id || !visible(stage)) return fail('舞台未就绪或发生降级 ' + rendered)
@@ -123,7 +145,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
     cap.dataset.line !== (second ? '1' : '0') ||
     cap.dataset.original !== original
   )
-    return fail(
+    return stale(
       '主词未同步 ' + JSON.stringify(cap && [cap.dataset.mode, cap.dataset.line, cap.dataset.original])
     )
   const clock = Number.parseFloat(cap.dataset.progress)
@@ -143,7 +165,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input }) {
     (!moving &&
       (Math.abs(clock - ratio(from, to)) > 1.2 || (second && Math.abs(shownTime - time) > 0.036)))
   )
-    return fail('主词进度 ' + clock + ' / ' + ratio(from, to))
+    return stale('主词进度 ' + clock + ' / ' + ratio(from, to))
   const roles = input?.roles ?? (second
     ? { translation: ['高', '山', 8], romanization: ['ya', 'ma', 7.5], kana: ['や', 'ま', 7] }
     : { translation: ['天', '空', 4], romanization: ['so', 'ra', 3], kana: ['そ', 'ら', 2] })
@@ -256,36 +278,6 @@ function inspectLong({ expected, id }) {
   }
 }
 
-function inspectHost(frame, bounds) {
-  if (!frame.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return '播放页舞台不可见'
-  const b = frame.getBoundingClientRect()
-  const left = b.left + b.width * bounds.left
-  const right = b.left + b.width * bounds.right
-  const top = b.top + b.height * bounds.top
-  const bottom = b.top + b.height * bounds.bottom
-  if (left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1) return '字幕超出播放页'
-  const bar = frame.closest('main')?.querySelector('.playback-bar')
-  if (bar?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
-    const r = bar.getBoundingClientRect()
-    if (
-      Math.min(right, r.right) - Math.max(left, r.left) > 1 &&
-      Math.min(bottom, r.bottom) - Math.max(top, r.top) > 1
-    )
-      return '播放栏与字幕重叠'
-  }
-  const saved = frame.style.pointerEvents
-  try {
-    frame.style.pointerEvents = 'auto'
-    for (const y of [top + 1, (top + bottom) / 2, bottom - 1]) {
-      const hit = document.elementFromPoint((left + right) / 2, y)
-      if (hit !== frame) return '宿主页面遮挡字幕 ' + hit?.tagName
-    }
-  } finally {
-    frame.style.pointerEvents = saved
-  }
-  return ''
-}
-
 const root = resolve(process.env.LIGHTMUSIC_TEST_BUILD || '.')
 const dir = mkdtempSync(join(tmpdir(), '轻音副轨-'))
 const profile = join(dir, 'profile')
@@ -361,14 +353,16 @@ try {
   await using appSession = ownApplication(app)
   const w = await appSession.firstWindow()
   const errors = []
-  w.on('pageerror', (e) => errors.push(e.message))
+  // 初始化失败可能重建后恢复，记录收到异常的阶段，不能一律归到最后一份文件。
+  let phase = '启动播放器'
+  w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
     if (
       /Folia stage recreated|stage renderer failed|initialization failed|shader error|too many active webgl/i.test(
         m.text()
       )
     )
-      errors.push(m.text())
+      errors.push(phase + ' ' + m.text())
   })
   w.setDefaultTimeout(10000)
   await w.waitForSelector('main')
@@ -403,17 +397,26 @@ try {
   console.log('backend', report.backend)
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
-  if (software) assert.equal((await read()).softwareGraphics, true, 'SwiftShader 应使用软件渲染预算')
+  report.backend.softwareBudget = (await read()).softwareGraphics
+  report.backend.cores = await w.evaluate(() => navigator.hardwareConcurrency)
+  if (software || /SwiftShader/i.test(report.backend.renderer))
+    assert.equal(report.backend.softwareBudget, true, 'SwiftShader 应使用软件渲染预算')
   if (process.platform === 'linux') {
     assert.equal(platform.ozone, desktop)
     if (desktop === 'wayland') assert.ok(!platform.display && platform.wayland)
   }
+  // 合成器繁忙时动画回调可能停顿。按固定间隔核对真实音频时钟，不借用舞台时间或延长等待。
+  const waitForClock = (time, moving = false) => w.waitForFunction(
+    ({ time, moving, session }) => {
+      const audio = document.querySelector('#audio-system')?.dataset
+      if (!audio || Number(audio.session) !== session) return false
+      const clock = Number(audio.clock)
+      return moving ? clock > time : Math.abs(clock - time) < 0.02
+    }, { time, moving, session }, { polling: 40, timeout: 10000 }
+  )
   async function seek(time) {
     await send({ type: 'seek', time, session })
-    await w.waitForFunction(
-      (t) => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - t) < 0.02,
-      time
-    )
+    await waitForClock(time)
   }
   const frame = w.locator('main > iframe.folia[data-stage-state=ready]')
   const media = () =>
@@ -449,7 +452,7 @@ try {
     const id = allowFallback && needsWebGL2.has(requested) ? 'partita' : requested
     const plain = allowFallback && plainModes.has(id)
     const row = { id: requested, rendered: '', status: 'fail', samples: [], formats: [] }
-    let phase = '载入'
+    phase = '载入'
     try {
       await pause()
       const requestedAt = Date.now()
@@ -484,6 +487,7 @@ try {
       row.readyMs = Date.now() - started
       row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
+      await using binding = companionStage()
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
         const deadline = began + (row.samples.length ? 2000 : 6500)
@@ -499,7 +503,7 @@ try {
           moving,
           baseline: moving ? row.samples.at(-1).progress : null
         })
-        const verify = async (last, handle) => {
+        const verify = (last) => {
           const { before, after } = last
           if (
             !last.error &&
@@ -524,7 +528,6 @@ try {
               last.shownTime > after.clock + 0.12)
           )
             last.error = '恢复播放时钟偏离 ' + last.shownTime.toFixed(3)
-          if (!last.error) last.error = await handle.evaluate(inspectHost, last.bounds)
         }
         const missing = sample => {
           if (!row.missing) row.missing = { phase, ...sample }
@@ -532,7 +535,7 @@ try {
         let last
         do {
           last = await sampleCompanion({
-            frame, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
+            frame, stage: binding, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
           })
           if (last.rendered != null) row.rendered = last.rendered
           const completed = Date.now()
@@ -547,6 +550,7 @@ try {
           if (completed + 65 >= deadline) break
           await w.waitForTimeout(65)
         } while (Date.now() < deadline)
+        if (last.step) last.error += '（' + last.step + '，' + (Date.now() - began) + ' 毫秒）'
         row.failure = last
         if (!last.after) throw Error(last.error)
         throw Error(
@@ -572,7 +576,7 @@ try {
       }
       phase = '恢复播放'
       await send({ type: 'toggle' })
-      await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) > 7.3)
+      await waitForClock(7.3, true)
       await probe(7, true)
       await pause()
       if (!allowFallback && webglModes.includes(requested)) {
@@ -593,15 +597,17 @@ try {
         }
       }
       phase = '长句换行'
-      await send({ type: 'seek', time: 22, session })
-      await w.waitForFunction(() => Math.abs(Number(document.querySelector('#audio-system')?.dataset.clock) - 22) < 0.02)
+      await seek(22)
       const handle = await frame.elementHandle({ timeout: 4000 })
       try {
         const host = await handle.contentFrame()
         const deadline = Date.now() + 3500
         do {
           row.long = await host.evaluate(inspectLong, { expected: long, id })
-          if (!row.long.error) row.long.error = await handle.evaluate(inspectHost, row.long.bounds)
+          if (!row.long.error) {
+            const status = await handle.evaluate(companionHost, { bounds: row.long.bounds })
+            row.long.error = status ? status.layout : '长句舞台已切换'
+          }
           if (!row.long.error) break
           await w.waitForTimeout(70)
         } while (Date.now() < deadline)
@@ -635,6 +641,7 @@ try {
           }
         }
       } finally {
+        phase = '恢复基准歌词'
         await open(file + '.ttml')
       }
       const bad = row.formats.filter(f => f.error)
@@ -642,7 +649,10 @@ try {
       if (bad.length) throw Error(bad.map(f => f.name + ' ' + f.error).join(' / '))
       const unexpected = errors.filter(message => !plain ||
         !/initialization failed.*(requires WebGL|Error creating WebGL context)/i.test(message))
-      if (unexpected.length) throw Error(unexpected.join(' / '))
+      if (unexpected.length) {
+        phase = '舞台异常'
+        throw Error(unexpected.join(' / '))
+      }
       row.status = id !== requested ? 'fallback' : plain ? 'text' : 'pass'
     } catch (error) {
       row.media = await media().catch(() => null)
@@ -652,8 +662,18 @@ try {
           .locator('#stage')
           .getAttribute('data-mode', { timeout: 800 })
           .catch(() => '')
+      let trace = ''
+      if (phase === '载入' && id.startsWith('mod:lizi-')) {
+        // 仅在失败已经确定后收集现场，不能靠诊断期的迟到绘制补记通过。
+        const frames = w.frames().filter(f => f.url() === 'about:srcdoc')
+        const states = await Promise.race([
+          Promise.all(frames.map(f => f.evaluate(liziLoadState).catch(() => null))),
+          new Promise(resolve => setTimeout(() => resolve(['无响应']), 800))
+        ])
+        trace = '子帧 ' + JSON.stringify(states.filter(Boolean)) + ' '
+      }
       row.error =
-        phase + ' ' + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
+        phase + ' ' + trace + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
     }
     errors.length = 0
     report.rows.push(row)

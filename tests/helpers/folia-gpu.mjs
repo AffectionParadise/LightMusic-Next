@@ -68,6 +68,17 @@ export function monitor() {
   }
 }
 
+// 超时后只读取子文档的阶段与计数。内置自检口还包含歌词和错误原文，不能直接写进报告。
+export function liziLoadState() {
+  const stage = window.__stage?.()
+  if (!stage || typeof stage !== 'object') return
+  const draws = window.__foliaDraws
+  return {
+    init: Number(stage.lines) > 0, gl: !!stage.gl, frames: Number(stage.frames) || 0,
+    draws: draws?.gl2 ?? 0, lost: draws?.lost ?? 0, failed: draws?.failed ?? 0, error: !!stage.err
+  }
+}
+
 // 只认当前舞台可见的画布。已移除的旧画布、过渡快照、页面背景和测试探针都不计入。
 export async function hasStageDraw(host) {
   async function painted(frame, main) {
@@ -101,7 +112,9 @@ export async function hasStageDraw(host) {
       } catch (error) {
         // 浏览器可能先报告旧子帧已脱离，稍后才通知本地帧树。此轮不给它记绘制，
         // 留给调用方在原期限内重新枚举。其他读取异常仍视为测试失败。
-        if (!child.isDetached() && (el || !/^frame\.frameElement: Frame has been detached\.?$/.test(error.message))) throw error
+        const navigating = /^frame\.evaluate: Execution context was destroyed\b/.test(error.message)
+        const removed = !el && /^frame\.frameElement: Frame has been detached\.?$/.test(error.message)
+        if (!child.isDetached() && !removed && !navigating) throw error
       } finally {
         await el?.dispose()
       }
