@@ -1,4 +1,5 @@
 export type Rect = { x: number; y: number; width: number; height: number }
+export const defaultMainSize = { width: 1190, height: 770 } as const
 // 保持 Java 偏好索引稳定，数值单位为 Electron 设备独立像素。
 export const windowPresets = ['1040', '1200', '1360', '1520', '1680', '1920', 'auto']
 export function mainBounds(preset: string, area: Rect, current?: Rect) {
@@ -6,11 +7,11 @@ export function mainBounds(preset: string, area: Rect, current?: Rect) {
   const auto = preset === 'auto'
   const width = Math.min(
     Math.max(690, area.width - 24),
-    auto ? Math.min(1920, Math.round(area.width * 0.88)) : fixed || 1190
+    auto ? Math.min(1920, Math.round(area.width * 0.88)) : fixed || defaultMainSize.width
   )
   const height = Math.min(
     Math.max(490, area.height - 24),
-    auto ? Math.min(1200, Math.round(area.height * 0.9)) : fixed ? (fixed * 5) / 8 : 770
+    auto ? Math.min(1200, Math.round(area.height * 0.9)) : fixed ? (fixed * 5) / 8 : defaultMainSize.height
   )
   const center = current ?? area
   const box = {

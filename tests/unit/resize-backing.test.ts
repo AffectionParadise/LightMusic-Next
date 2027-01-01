@@ -71,7 +71,7 @@ function scenario(scale: number, margin: number) {
     DwmUnregisterThumbnail: unregister
   }
   for (const [key, value] of Object.entries(native)) api.set(key, value)
-  resizeBacking(win as unknown as BrowserWindow, enabled)
+  const cancel = resizeBacking(win as unknown as BrowserWindow, enabled)
   const resize = (amount: number) => {
     win.emit(
       'will-resize',
@@ -82,7 +82,7 @@ function scenario(scale: number, margin: number) {
     frame[1] -= amount
     win.emit('resize')
   }
-  return { win, show, destroy, unregister, enabled, resize, regions, projections, release, combine }
+  return { win, show, destroy, unregister, enabled, resize, regions, projections, release, combine, cancel }
 }
 
 it.each([
@@ -169,4 +169,84 @@ it('releases the projection immediately on overshoot, focus loss and close', () 
   win.emit('closed')
   vi.advanceTimersByTime(500)
   expect(destroy).toHaveBeenCalledTimes(3)
+})
+
+it('does not extend the release deadline on duplicate notifications after a reversal', () => {
+  const { resize, win, destroy, unregister } = scenario(1.25, 9)
+  resize(28)
+  resize(-28)
+  vi.advanceTimersByTime(48)
+  win.emit('move')
+  win.emit('resize')
+  vi.advanceTimersByTime(16)
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(unregister.mock.calls).toEqual([[4n], [5n]])
+})
+
+it('drops both projections when the client becomes protected during a drag', () => {
+  const { resize, win, destroy, unregister } = scenario(1.5, 12)
+  resize(25)
+  api.set('GetWindowDisplayAffinity', (_: number, b: Buffer) => {
+    b.writeUInt32LE(0x11)
+    return 1
+  })
+  win.emit('resize')
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(unregister.mock.calls).toEqual([[4n], [5n]])
+})
+
+it('ignores late resize events from a closed window', () => {
+  const { win, resize, show, destroy } = scenario(1, 0)
+  resize(11)
+  win.emit('closed')
+  resize(17)
+  expect(show).toHaveBeenCalledOnce()
+  expect(destroy).toHaveBeenCalledOnce()
+})
+
+it('never submits an empty thumbnail source after subtracting the corner margins', () => {
+  const { resize, show, regions } = scenario(1.5, 12)
+  api.set('GetClientRect', (_: number, b: Buffer) => {
+    b.fill(0)
+    b.writeInt32LE(48, 8)
+    b.writeInt32LE(500, 12)
+    return 1
+  })
+  resize(14)
+  expect(regions).toHaveLength(0)
+  expect(show).not.toHaveBeenCalled()
+})
+
+it('does not postpone the hard deadline when the return arrives late', () => {
+  const { resize, win, destroy } = scenario(1, 0)
+  resize(34)
+  win.emit('will-resize', {}, { width: 1000, height: 700 })
+  vi.advanceTimersByTime(480)
+  api.set('GetClientRect', (_: number, b: Buffer) => {
+    b.fill(0)
+    b.writeInt32LE(1000, 8)
+    b.writeInt32LE(700, 12)
+    return 1
+  })
+  api.set('ClientToScreen', (_: number, b: Buffer) => {
+    b.writeInt32LE(-1500)
+    b.writeInt32LE(141, 4)
+    return 1
+  })
+  win.emit('resize')
+  vi.advanceTimersByTime(20)
+  expect(destroy).toHaveBeenCalledOnce()
+})
+
+it('cancels the current projection immediately on a material change and accepts a new gesture', () => {
+  const { resize, cancel, destroy, unregister } = scenario(1.5, 12)
+  resize(34)
+  cancel?.()
+  cancel?.()
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(unregister.mock.calls).toEqual([[4n], [5n]])
+  resize(28)
+  vi.advanceTimersByTime(500)
+  expect(destroy).toHaveBeenCalledTimes(2)
+  expect(unregister.mock.calls).toEqual([[4n], [5n], [6n], [7n]])
 })

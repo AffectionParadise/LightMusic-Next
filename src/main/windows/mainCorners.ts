@@ -1,10 +1,11 @@
 import { createRequire } from 'node:module'
-import { app, nativeTheme, screen, type BrowserWindow } from 'electron'
+import { app, nativeTheme, type BrowserWindow } from 'electron'
 import { miniShape } from '../../core/mini'
 import type { MainCornerClip } from '../../shared/windowOptions'
 import { clientCorners, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
 import { windowBorder } from './windowBorder'
+import { matchingDisplay } from './windowRecovery'
 
 // Windows 10 会在自定义窗口区域内绘制经典缩放边距，先限于客户区，再按需启用原生缩放。
 export function needsClientFrame() {
@@ -90,7 +91,8 @@ export function mainCorners(
     // 仅普通窗口有外露边缘。即使在兼容模式下，也不得裁掉最大化、全屏或平铺窗口的边角。
     const square = full || win.isSnapped()
     const dpi = forcedScale || metrics?.scale()
-    const logical = screen.getDisplayMatching(win.getBounds()).scaleFactor
+    const logical = forcedScale || matchingDisplay(win.getBounds())?.scaleFactor
+    if (!logical) return
     const mismatch = !square && !forcedScale && dpi && Math.abs(dpi - logical) > 0.01
     if (mismatch && grips === undefined) {
       try {

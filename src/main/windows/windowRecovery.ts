@@ -1,4 +1,4 @@
-import { powerMonitor, screen, type BrowserWindow, type Display } from 'electron'
+import { powerMonitor, screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
 
 type Subscriber = { pause: () => void; resume: () => void }
 const listeners = new Set<Subscriber>()
@@ -41,6 +41,21 @@ export function watchDesktopPower(observer: Subscriber) {
 }
 
 export const usableDisplay = ({ workArea }: Display) => workArea.width > 0 && workArea.height > 0
+
+// 拔插时主屏标识和工作区可能分批更新。只用本次枚举中有效的边界，避免回到已移除的屏幕。
+export function displaySnapshot() {
+  const displays = screen.getAllDisplays().filter(usableDisplay)
+  if (!displays.length) return
+  const id = screen.getPrimaryDisplay().id
+  return { displays, primary: displays.find(d => d.id === id) ?? displays[0] }
+}
+
+// 拔插扩展坞时屏幕枚举可能短暂为空。此时保留上次布局，等显示事件重新触发测量。
+export function matchingDisplay(box: Rectangle, displays = screen.getAllDisplays().filter(usableDisplay)) {
+  if (!displays.length) return
+  const id = screen.getDisplayMatching(box).id
+  return displays.find(d => d.id === id) ?? displays[0]
+}
 
 // 合并变化，系统完成窗口重排后再执行一次。主动拖动取消待处理的校正。
 export function watchWindowDisplays(

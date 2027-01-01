@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module'
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, Rectangle } from 'electron'
 import { windowHandle } from './windowRegion'
 
 // 即使启用 GPU 合成，DWM 也可能早于 Chromium 提交更大画面就移动窗口。
 // 扩大期间将上次覆盖区域重新投射到客户区下方，仅使用当前 HWND，不回读屏幕。
 export function resizeBacking(win: BrowserWindow, enabled: () => boolean) {
   try {
-    install(win, enabled)
+    return install(win, enabled)
   } catch {
     // 原生合成为可选能力，保留现有缩放路径。
   }
@@ -44,10 +44,21 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   let anchor: number[] | undefined
   let anchorDpi = 0
   let shrinking = false
-  let timeout: NodeJS.Timeout | undefined
+  let expiry: NodeJS.Timeout | undefined
+  let settled: NodeJS.Timeout | undefined
+
+  function resetTimers() {
+    clearTimeout(expiry)
+    clearTimeout(settled)
+    expiry = settled = undefined
+  }
+
+  function canProject() {
+    return affinity(hwnd, box) && box.readUInt32LE() === 0
+  }
 
   function clear() {
-    clearTimeout(timeout)
+    resetTimers()
     for (const preview of previews) unregister(preview)
     previews.length = 0
     if (layer) destroy(layer)
@@ -64,12 +75,14 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   }
 
   function start(x: number, y: number, w: number, h: number, scale: number) {
+    // 每个投射的来源在一个方向上各裁掉两个圆角半径。还原途中客户区可能尚未展开。
+    const radius = Math.round(8 * scale)
+    if (!radius || w <= 4 * radius || h <= 4 * radius) return
     // 使用 WS_EX_NOACTIVATE、LAYERED、TOOLWINDOW 和 TRANSPARENT，底层窗口不聚焦、不接收鼠标输入，
     // 也不显示任务栏项。
     layer = create(0x080800a0, 'Static', '', 0x80000000, x, y, w, h, 0, 0, 0, null)
     if (!layer) return
     if (!opacity(layer, 0, 255, 2)) return clear()
-    const radius = Math.round(8 * scale)
     // 缩略图可能忽略宿主的 SetWindowRgn，整幅投射会把四个透明切角重新填满。
     // 横向和纵向投射各自避开角区，保留四条直边的覆盖，底窗也限制到同一范围。
     const region = rectangle(0, radius, w, h - radius)
@@ -104,9 +117,10 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     anchorDpi = scale * 96
   }
 
-  win.on('will-resize', (_, next) => {
+  function onWillResize(_: Electron.Event, next: Rectangle) {
     if (!enabled() || !win.isFocused() || !rect(hwnd, box)) return clear()
-    const scale = dpi(hwnd) / 96
+    const currentDpi = dpi(hwnd)
+    const scale = currentDpi / 96
     const x = box.readInt32LE(),
       y = box.readInt32LE(4)
     const w = box.readInt32LE(8) - x,
@@ -115,29 +129,31 @@ function install(win: BrowserWindow, enabled: () => boolean) {
       dh = next.height * scale - h
     // 快速反向拖动时保持原区域被覆盖，此时较大尺寸的新帧可能尚未到达。
     shrinking = dw < -2 || dh < -2
+    if (layer && (currentDpi !== anchorDpi || !canProject())) return clear()
     if (!layer) {
       if (shrinking || !scale || Math.max(dw, dh) <= 2) return
       // 未裁形的原生边框、贴靠和最大化窗口交由 DWM 处理。
-      if (region(hwnd, box) !== 3 || !affinity(hwnd, box) || box.readUInt32LE()) return
+      if (region(hwnd, box) !== 3 || !canProject()) return
       if (!content()) return
       const left = box.readInt32LE(),
         top = box.readInt32LE(4)
       start(left, top, box.readInt32LE(8) - left, box.readInt32LE(12) - top, scale)
     }
     // 新帧可能晚于 WM_EXITSIZEMOVE 到达。即使系统取消拖动且未发最终尺寸事件，也须按期失效。
-    clearTimeout(timeout)
-    if (layer) timeout = setTimeout(clear, 500)
-  })
+    resetTimers()
+    if (layer) expiry = setTimeout(clear, 500)
+  }
+  win.on('will-resize', onWillResize)
   const check = () => {
     if (!anchor) return
-    if (!enabled() || dpi(hwnd) !== anchorDpi || !content()) return clear()
+    if (!enabled() || dpi(hwnd) !== anchorDpi || !canProject() || !content()) return clear()
     // 比较 HWND 物理坐标，不得超出客户区。
     const margins = anchor.map((edge, i) => (i < 2 ? 1 : -1) * (edge - box.readInt32LE(i * 4)))
     if (Math.min(...margins) < 0) return clear()
     if (shrinking && Math.max(...margins) <= 2) {
       // WM_SIZE 早于桌面提交，即使已回到原尺寸，较大的旧画面仍可能显示数次刷新。
-      clearTimeout(timeout)
-      timeout = setTimeout(clear, 64)
+      // 同一次手势的移动、缩放回执可能重复到达。首个回执开始倒计时，保留原来的失效上限。
+      settled ??= setTimeout(clear, 64)
     }
   }
   win.on('resize', check)
@@ -148,5 +164,9 @@ function install(win: BrowserWindow, enabled: () => boolean) {
   win.on('minimize', clear)
   win.on('maximize', clear)
   win.on('enter-full-screen', clear)
-  win.once('closed', clear)
+  win.once('closed', () => {
+    win.removeListener('will-resize', onWillResize)
+    clear()
+  })
+  return clear
 }

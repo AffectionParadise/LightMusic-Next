@@ -1,10 +1,11 @@
-import { screen, type BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
 import { mainBounds } from '../../core/layout'
 import { active } from '../../shared/model'
 import type { Library } from '../library/library'
 import { ask } from '../decision'
 import type { DesktopSettings } from './desktopSettings'
 import { watchMainWindow } from './mainRecovery'
+import { matchingDisplay } from './windowRecovery'
 import { applyPlayerSurface } from './playerSurface'
 import { resizeBacking } from './resizeBacking'
 import { videoPip } from './videoPip'
@@ -27,6 +28,8 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
   let playerPageVisible = false
   function material() {
     if (!activeWindow()) return
+    // 改变材质不会触发尺寸事件，旧的实色投射不能透过新的半透明窗口。
+    cancelBacking?.()
     applyPlayerSurface(w, s, playerPageVisible, transparent)
     // Electron 切换系统材质时会重设 DWM 边距，需在材质生效后重新同步。
     frame?.refresh()
@@ -58,7 +61,9 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     broadcast('state', s)
   })
   const frame = desktopSettings.attach(w, transparent)
-  if (process.platform === 'win32') resizeBacking(w, () => !s.materialActive)
+  const cancelBacking = process.platform === 'win32'
+    ? resizeBacking(w, () => activeWindow() && !s.materialActive)
+    : undefined
   // 禁用后台节流时音频持续运行，仅凭 document.hidden 无法判断频谱何时停绘。
   const visibility = () => {
     if (activeWindow() && !w.webContents.isDestroyed()) w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())
@@ -105,7 +110,8 @@ export function bindMainPlayer(w: BrowserWindow, transparent: boolean, {
     if (desktopSettings.isMaximized(w)) desktopSettings.unmaximize(w)
     if (!activeWindow()) return
     const bounds = w.getNormalBounds()
-    const area = screen.getDisplayMatching(bounds).workArea
+    const area = matchingDisplay(bounds)?.workArea
+    if (!area) return
     recovery.manual()
     w.setBounds(mainBounds(s.prefs.windowSize, area, bounds))
     if (!activeWindow()) return

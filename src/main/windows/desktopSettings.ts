@@ -16,6 +16,7 @@ import { placeOnDesktop } from './wallpaperLayer'
 import { mainCorners, needsClientFrame } from './mainCorners'
 import { captureFrame } from './windowRegion'
 import { windowTheme } from './windowTheme'
+import { displaySnapshot, matchingDisplay } from './windowRecovery'
 
 const mac = process.platform === 'darwin'
 const win = process.platform === 'win32'
@@ -258,19 +259,20 @@ export class DesktopSettings {
       w.setWindowButtonVisibility(p.nativeMacTrafficLights)
       this.nativeButtons = p.nativeMacTrafficLights
     }
-    const primary = screen.getPrimaryDisplay().id
-    const displays = screen.getAllDisplays().map((d) => ({
+    const snapshot = displaySnapshot()
+    if (!snapshot) return
+    const primary = snapshot.primary.id
+    const displays = snapshot.displays.map((d) => ({
       id: d.id,
       label: d.label,
       bounds: d.bounds,
       primary: d.id === primary,
       scale: d.scaleFactor
     }))
-    if (!displays.length) return
     const { display, fallback } = selectDisplay(
       displays,
       p.wallpaperDisplay,
-      win ? screen.getDisplayMatching(w.getBounds()).id : primary
+      win ? matchingDisplay(w.getBounds(), snapshot.displays)?.id ?? primary : primary
     )
     const selected = displayKey(display)
     const fullscreen = this.isFullscreen(w)

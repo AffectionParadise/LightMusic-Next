@@ -92,6 +92,7 @@ function player() {
   const initial = { x: -1244, y: 36, width: 940, height: 650 }
   let box = initial,
     visible = true,
+    maximized = false,
     minimized = false
   const save = vi.fn()
   const win = Object.assign(new EventEmitter(), {
@@ -111,7 +112,7 @@ function player() {
     webContents: { invalidate: vi.fn(), send: vi.fn() }
   })
   const controller = watchMainWindow(win as unknown as BrowserWindow, {
-    normal: () => !minimized,
+    normal: () => !minimized && !maximized,
     active: () => true,
     interrupt: vi.fn(),
     save
@@ -123,6 +124,9 @@ function player() {
     initial,
     hide: () => {
       visible = false
+    },
+    maximize: (value: boolean) => {
+      maximized = value
     },
     minimize: (value: boolean) => {
       minimized = value
@@ -206,6 +210,67 @@ it('leaves a minimized main window alone and corrects only on explicit restore',
     win.emit('closed')
   }
 })
+it.each(['unmaximize', 'leave-full-screen', 'restore'])('恢复事件 %s 和延后校正之间的系统回报不能覆盖副屏偏好', event => {
+  vi.useFakeTimers()
+  const { win, save, maximize, minimize, initial } = player()
+  try {
+    const mode = event === 'restore' ? minimize : maximize
+    mode(true)
+    displays = [right]
+    screen.emit('display-removed')
+    vi.advanceTimersByTime(1200)
+    mode(false)
+    win.emit(event)
+    // 退出最大化时，系统可能先报告临时边界，随后应用才按工作区恢复。
+    win.setBounds({ x: 1120, y: 620, width: 790, height: 560 })
+    win.emit('moved')
+    win.emit('resized')
+    vi.advanceTimersByTime(10)
+    const box = win.getNormalBounds()
+    expect(box.x + box.width).toBeLessThanOrEqual(right.workArea.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(right.workArea.height)
+    displays = [right, left]
+    screen.emit('display-added')
+    vi.advanceTimersByTime(1200)
+    expect(win.getNormalBounds()).toEqual(initial)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('旧主屏仍在系统回报中时只使用已连接屏幕的位置', () => {
+  vi.useFakeTimers()
+  const { win, save } = player()
+  try {
+    const area = { x: 1500, y: -180, width: 910, height: 610 }
+    displays = [{ id: 3, workArea: area }]
+    screen.emit('display-removed')
+    vi.advanceTimersByTime(1200)
+    expect(win.getNormalBounds()).toEqual(area)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})
+
+it('临时无屏时创建主窗口，待可用工作区出现后再选择屏幕', () => {
+  vi.useFakeTimers()
+  displays = []
+  const { win, save } = player()
+  try {
+    screen.emit('display-metrics-changed')
+    vi.advanceTimersByTime(400)
+    displays = [right]
+    screen.emit('display-added')
+    vi.advanceTimersByTime(1200)
+    expect(win.getNormalBounds().x).toBe(0)
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    win.emit('closed')
+  }
+})
+
 it('does not resurrect a window explicitly sent to the tray during recovery', () => {
   vi.useFakeTimers()
   const { win, controller, hide } = player()
