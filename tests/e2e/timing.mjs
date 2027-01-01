@@ -1,11 +1,12 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
-const dir = mkdtempSync(join(tmpdir(), '轻音 同步 '))
+await using temp = await temporaryProfile('轻音 同步 ')
+const dir = temp.path
 const packaged = process.argv.includes('--packaged')
 const app = await electron.launch({
   args: packaged ? ['--mute-audio'] : [resolve('.'), '--mute-audio'],
@@ -14,8 +15,9 @@ const app = await electron.launch({
     : undefined,
   env: { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile'), LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 })
-try {
-  const w = await app.firstWindow()
+await using session = ownApplication(app)
+{
+  const w = await session.firstWindow()
   w.setDefaultTimeout(16000)
   await w.waitForSelector('#audio-system', { state: 'attached' })
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -159,7 +161,20 @@ try {
   await peak()
   result.skip20Ms = Date.now() - start
   result.afterSkips = await stats()
-  const observe = async (hidden) => {
+  // 隐藏时界面暂停订阅，主进程仍接收同一播放会话的媒体时钟。恢复后界面应追上该时钟。
+  const clock = () => w.evaluate(async () => {
+    const { session, playing, time } = await window.light.initial()
+    const data = document.querySelector('#audio-system').dataset
+    return { session, playing, time, ui: Number(data.clock), uiSession: data.session, hidden: document.hidden }
+  })
+  const current = await clock()
+  const samePlayback = sample => {
+    assert.equal(sample.session, current.session)
+    assert.equal(sample.uiSession, String(current.session))
+    assert.ok(sample.playing)
+    assert.ok(Number.isFinite(sample.time))
+  }
+  const setHidden = async (hidden) => {
     const visible = await app.evaluate(({ BrowserWindow }, hide) => {
       const main =
         BrowserWindow.getAllWindows().find((v) => v.webContents.getURL().endsWith('#main')) ||
@@ -168,14 +183,14 @@ try {
       else main.showInactive()
       return main.isVisible()
     }, hidden)
-    await delay(600)
-    const clock = () =>
-      w.evaluate(() => ({
-        time: Number(document.querySelector('#audio-system').dataset.clock),
-        hidden: document.hidden
-      }))
-    const begin = await clock()
     assert.equal(visible, !hidden)
+    await delay(600)
+    return visible
+  }
+  const observe = async (hidden) => {
+    const visible = await setHidden(hidden)
+    const begin = await clock()
+    samePlayback(begin)
     await stats()
     const samples = []
     const start = Date.now()
@@ -184,22 +199,28 @@ try {
       samples.push(await stats())
     }
     const end = await clock()
+    samePlayback(end)
     return {
       windowVisible: visible,
       documentHidden: begin.hidden,
       elapsedMs: Date.now() - start,
+      uiAdvancedMs: Math.round(1000 * (end.ui - begin.ui)),
       advancedMs: Math.round(1000 * (end.time - begin.time)),
       samples
     }
   }
   result.visible = await observe(false)
   result.hidden = await observe(true)
+  await setHidden(false)
+  const restored = await clock()
+  samePlayback(restored)
+  result.restoredDeltaMs = Math.round(1000 * Math.abs(restored.ui - restored.time))
   console.log(JSON.stringify(result))
+  assert.ok(result.visible.uiAdvancedMs > 1500)
+  assert.ok(result.restoredDeltaMs < 250, '恢复主窗口后界面未追上播放时钟')
   assert.ok(result.visible.advancedMs > 1500 && result.hidden.advancedMs > 1500)
   writeFileSync(
     '.scratch/runs/reports/timing' + (packaged ? '-packaged' : '') + '.json',
     JSON.stringify(result, null, 2) + '\n'
   )
-} finally {
-  await app.close()
 }
