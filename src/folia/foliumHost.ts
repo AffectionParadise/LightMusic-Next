@@ -12,7 +12,8 @@ type Scope = {
   onResize: (container: Element, listener: Resize) => Dispose
 }
 type StageState = {
-  session: number
+  // OBS 浏览器源可单独接收歌词和时钟，没有本机音频会话。
+  session?: number
   mode: string
   paused: boolean
   staticMode: boolean
@@ -56,7 +57,7 @@ export function createFoliumHost(
   const still = () => !!state?.staticMode || !!state?.exporting
   const paused = () => !visible() || still() || !!state?.paused
   const read = () => {
-    if (paused() || !snapshot || snapshot.session !== state?.session) return
+    if (!state || paused() || !snapshot || snapshot.session !== state.session) return
     // 合成预览和实播都不能在窗口长时间停顿后沿用旧峰值。
     if (snapshot.source !== (state.preview ? 'preview' : 'live') || now() - sampled > 350) return
     return snapshot
@@ -72,20 +73,22 @@ export function createFoliumHost(
   }
   function configure(next: StageState) {
     if (closed) return
-    if (state?.session !== next.session || state.preview !== next.preview) {
+    const previous = state
+    const switched = !previous || previous.session !== next.session || previous.preview !== next.preview
+    if (switched) {
       snapshot = undefined
       lastId = -1
       lastRead = -1
     }
-    if (state?.session !== next.session || state.mode !== next.mode || state.paused !== next.paused ||
-        state.staticMode !== next.staticMode || state.exporting !== next.exporting || state.preview !== next.preview)
+    if (switched || previous.mode !== next.mode || previous.paused !== next.paused ||
+        previous.staticMode !== next.staticMode || previous.exporting !== next.exporting)
       revision++
     rate = foliumRate(next.frameLimit, next.preview, next.paused && !next.staticMode && !next.exporting)
     state = next
     if (still() || next.paused) snapshot = undefined
   }
   function accept(frame: SpectrumFrame, transitMs = 0, time?: number) {
-    if (closed || !state || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
+    if (closed || state?.session === undefined || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
         frame.frameId < 0 || frame.frameId < lastId) {
       discarded++
       return false

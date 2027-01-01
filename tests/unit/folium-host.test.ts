@@ -40,6 +40,20 @@ function packet(id = 1, session = 7, mode: 'preview' | 'live' | 'silent' = 'live
   }, undefined, () => id)
 }
 
+it('OBS 独立舞台首次无会话也能渲染，切换到本机播放后才接收对应频谱', () => {
+  const host = createFoliumHost(() => ({ hidden: false }) as Document)
+  const obs = { ...config, session: undefined, mode: 'tune' }
+  host.configure(obs)
+  host.configure({ ...obs, paused: true })
+  expect(host.accept(packet())).toBe(false)
+  host.configure(config)
+  expect(host.accept(packet())).toBe(true)
+  host.configure(obs)
+  expect(host.accept(packet(2))).toBe(false)
+  expect(host.report().source).toBe('silent')
+  host.close()
+})
+
 function fixture() {
   let now = 0
   const doc = { hidden: false, defaultView: { closed: false }, timeline: { currentTime: null as number | null } }
