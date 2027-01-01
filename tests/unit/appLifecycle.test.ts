@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { registerAppLifecycle } from '../../src/main/lifecycle/appLifecycle'
 import { createServiceShutdown } from '../../src/main/lifecycle/serviceShutdown'
@@ -50,6 +51,60 @@ describe('应用生命周期装配', () => {
     listeners.get('quit')?.()
     expect(order).toEqual(['listen', 'start', 'bring', 'before-quit'])
     expect(host.releaseSingleInstanceLock).toHaveBeenCalledOnce()
+  })
+})
+
+describe('调试启动器退出', () => {
+  function launch(packaged = false) {
+    const host = Object.assign(new EventEmitter(), {
+      isPackaged: packaged, requestSingleInstanceLock: () => true,
+      quit: vi.fn(), releaseSingleInstanceLock: vi.fn()
+    })
+    registerAppLifecycle(host as never, {
+      bring: vi.fn(), listen: vi.fn(), beforeQuit: vi.fn(), start: vi.fn()
+    })
+    return host
+  }
+
+  it('只有直属启动器确定消失时才走一次正常退出', () => {
+    vi.useFakeTimers()
+    vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', String(process.ppid))
+    const probe = vi.spyOn(process, 'kill').mockReturnValueOnce(true)
+      .mockImplementationOnce(() => { throw Object.assign(Error(), { code: 'EPERM' }) })
+      .mockImplementation(() => { throw Object.assign(Error(), { code: 'ESRCH' }) })
+    try {
+      const host = launch()
+      vi.advanceTimersByTime(2000)
+      expect(host.quit).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(3000)
+      expect(probe.mock.calls).toEqual(Array(3).fill([process.ppid, 0]))
+      expect(host.quit).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      probe.mockRestore()
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('普通启动、错配的父进程和安装包均不检测，主动退出撤销检测', () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', undefined)
+      launch()
+      vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', String(process.pid))
+      launch()
+      vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', String(process.ppid))
+      launch(true)
+      expect(vi.getTimerCount()).toBe(0)
+      const host = launch()
+      expect(vi.getTimerCount()).toBe(1)
+      host.emit('will-quit')
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
   })
 })
 

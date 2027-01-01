@@ -2,14 +2,15 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { resolveConfig } from 'electron-vite'
 import { join, resolve } from 'node:path'
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { _electron as electron } from 'playwright'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 
 // 按启动器的方式解析配置，兼容其中不带扩展名的 TypeScript 依赖。
 const { config } = await resolveConfig({}, 'serve', 'development')
 const audioModule = '/src/audio/audio.ts'
+await using temp = await temporaryProfile('轻音 开发 ')
 let hold
 const server = await createServer({
   ...config.renderer,
@@ -25,10 +26,10 @@ const server = await createServer({
     }
   }],
   configFile: false,
+  cacheDir: join(temp.path, 'node_modules', '.vite'),
   root: resolve('src/renderer'),
   server: { ...config.renderer.server, host: '127.0.0.1', port: 0, fs: { allow: [resolve('.')] } }
 })
-using temp = mkdtempDisposableSync(join(tmpdir(), '轻音 开发 '))
 const profile = join(temp.path, 'profile')
 mkdirSync(profile)
 writeFileSync(join(profile, 'library.json'), JSON.stringify({
@@ -37,23 +38,32 @@ writeFileSync(join(profile, 'library.json'), JSON.stringify({
     onlineLyrics: false, output: 'browser', autoResume: false
   }
 }))
-let app
 try {
   await server.listen()
+  // 并行实例各有全新的 Vite 缓存。等开发服务器预热完首屏模块，避免各组同时扫描、编译和启动 Electron。
+  const client = server.environments.client
+  await Promise.all(['/src/index.tsx', '/src/App.tsx'].map(url => client.warmupRequest(url)))
+  await client.waitForRequestsIdle()
+  await client.depsOptimizer?.scanProcessing
   const env = {
     ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden',
     ELECTRON_RENDERER_URL: server.resolvedUrls.local[0]
   }
   delete env.ELECTRON_RUN_AS_NODE
-  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-  const w = await app.firstWindow()
+  const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  await using session = ownApplication(app)
+  const w = await session.firstWindow()
   const diagnostics = []
   w.on('pageerror', e => diagnostics.push(e.message))
   w.on('console', m => {
     if (['warning', 'error'].includes(m.type()) || m.text().includes('Could not Fast Refresh'))
       diagnostics.push(m.text())
   })
-  await w.getByText('添加歌曲文件', { exact: true }).waitFor({ timeout: 11000 })
+  await w.getByText('添加歌曲文件', { exact: true }).waitFor({ timeout: 11000 }).catch(async error => {
+    // 渲染器卡住时不再请求页面执行脚本，确保本次失败仍能进入退出检查。
+    console.error('热更新首屏未就绪', { closed: w.isClosed(), diagnostics })
+    throw error
+  })
   assert.deepEqual(await w.pageErrors(), [])
   const origin = await w.evaluate(() => performance.timeOrigin)
   console.log('PASS: dev server, preload, React')
@@ -91,7 +101,6 @@ try {
   console.log('PASS: track and page changes')
 
   // 让 Vite 发送真实更新，不写工作区文件。应用组件应复用现有图，音频依赖更新应只有一张图继续发声。
-  const client = server.environments.client
   const dev = await w.context().newCDPSession(w)
   const graphs = new Set()
   dev.on('WebAudio.contextCreated', ({ context }) => graphs.add(context.contextId))
@@ -162,6 +171,5 @@ try {
   assert.deepEqual(diagnostics, [])
   console.log('PASS: hot updates, playback clock, audio context ownership and console')
 } finally {
-  await app?.close()
   await server.close()
 }

@@ -1,4 +1,7 @@
-import { setImmediate as nextTurn } from 'node:timers/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setImmediate as nextTurn, setTimeout as delay } from 'node:timers/promises'
 
 // 测试驱动与 Electron 主进程、渲染器各有一条连接。Windows 上 process() 可能是启动壳。
 // 只在渲染连接确实中断且同一原生窗口仍健康时允许指定的只读场景重新开始一次。
@@ -13,6 +16,55 @@ export function originalDocument(initial, current) {
   return !!initial && !!current && initial.renderer > 0 && initial.origin > 0 &&
     initial.id === current.id && initial.web === current.web && initial.renderer === current.renderer &&
     initial.origin === current.origin && current.ready === 'complete' && current.matches === true
+}
+
+// Windows 上启动壳的管道关闭时，GPU 和网络服务仍可能短暂持有资料锁。
+// 只观察退出前由本实例报告的进程，信号 0 不会终止进程。
+export async function waitForProcesses(processes) {
+  const pending = new Map(processes.map(({ pid, type }) => [pid, type]))
+  const deadline = performance.now() + 10000
+  while (pending.size) {
+    for (const pid of pending.keys()) {
+      if (!Number.isSafeInteger(pid) || pid < 1 || pid === process.pid) throw Error('测试进程号无效')
+      try {
+        process.kill(pid, 0)
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+        pending.delete(pid)
+      }
+    }
+    if (!pending.size) return
+    if (performance.now() >= deadline)
+      throw Error('应用退出后仍有进程存活 ' + JSON.stringify([...pending]))
+    await delay(50)
+  }
+}
+
+async function childProcesses(app) {
+  if (process.platform !== 'win32' || !app.evaluate) return []
+  let timer
+  try {
+    return await Promise.race([
+      app.evaluate(({ app }) => app.getAppMetrics().map(({ pid, type }) => ({ pid, type }))),
+      new Promise(resolve => { timer = setTimeout(() => resolve([]), 1500) })
+    ]) ?? []
+  } catch {
+    // 主进程可能正在自行退出，继续通过已安装的启动壳监听确认结果。
+    return []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// 先释放测试应用和 Vite，再处理本次新建的临时目录。Windows 文件锁释放可能晚于进程退出。
+export async function temporaryProfile(prefix) {
+  const path = await mkdtemp(join(tmpdir(), prefix))
+  return {
+    path,
+    async [Symbol.asyncDispose]() {
+      await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 })
+    }
+  }
 }
 
 export function ownApplication(app) {
@@ -111,6 +163,8 @@ export function ownApplication(app) {
   async function shutdown() {
     if (state.exited) return verifyExit()
     await monitor?.dispose().catch(() => {})
+    // 即使渲染端已断开，仍可从主进程取得本次实例的进程清单。退出请求会使这条连接也关闭。
+    const processes = await childProcesses(app)
     // 渲染端连接断开后 Playwright 的 close() 可能直接返回。先经主进程要求应用正常退出。
     if (state.contextClosed) {
       await app.evaluate(({ app }) => app.quit()).catch(error => {
@@ -120,6 +174,7 @@ export function ownApplication(app) {
     await app.close()
     // 断连时 close 返回不代表进程结束。退出还会刷新曲库，必须收到启动进程的退出事件再开新资料。
     await verifyExit()
+    await waitForProcesses(processes)
   }
   async function stop() {
     // 两条控制连接都断开时无法确认正常退出。清理单独限时，失败后禁止重开。

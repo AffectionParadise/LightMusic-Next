@@ -1,6 +1,7 @@
 // F5 冒烟测试运行两次，覆盖冷、热构建，并核对冷构建首次进入舞台时资源是否完整。
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -99,6 +100,7 @@ await withSnapshot(
     assert.equal(env.LIGHTMUSIC_PROFILE, dir.path)
     env.LIGHTMUSIC_DEBUG_RENDERER = main.env.LIGHTMUSIC_DEBUG_RENDERER
     const app = await electron.launch({ env, args: [snapshot, '--mute-audio'] })
+    const session = ownApplication(app)
     try {
       const w = await app.firstWindow()
       await w.locator('main').waitFor()
@@ -176,7 +178,7 @@ await withSnapshot(
       console.log('PASS Folia canvas and local lyrics on first open')
       console.log('stage', Date.now() - start, 'ms')
     } finally {
-      await app.close()
+      await session.close()
     }
   },
   { deferFolia: true }

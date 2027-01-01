@@ -219,7 +219,10 @@ if (import.meta.main) {
     const attach = env.LIGHTMUSIC_DEBUG_RENDERER === '1' && Number.isInteger(port) && port > 0 && port < 65536
     const busy = attach && !(await rendererPortAvailable(port))
     const flags = busy ? args.filter((arg) => !arg.startsWith('--remote-debugging-port=')) : args
-    const child = spawn(electron, [dir, ...flags], { env, stdio: 'inherit' })
+    env.LIGHTMUSIC_DEBUG_OWNER = String(process.pid)
+    const child = spawn(electron, [dir, ...flags], {
+      env, stdio: 'inherit', windowsHide: env.LIGHTMUSIC_TEST_WINDOWS === 'hidden'
+    })
     if (child.pid) {
       try {
         writeFileSync(join(dir, '.lightmusic-next.pid'), String(child.pid))

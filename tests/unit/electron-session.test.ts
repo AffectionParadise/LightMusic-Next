@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 
 const helper = '../helpers/electron-session.mjs'
-const { lostWindowConnection, originalDocument, ownApplication } = await import(helper)
+const { lostWindowConnection, originalDocument, ownApplication, waitForProcesses } = await import(helper)
 const closed = new Error('page.waitForTimeout: Target page, context or browser has been closed')
 const healthy = {
   pageClosed: true, contextClosed: true, sameDocument: true, alive: true, exited: false, crashed: false
@@ -84,6 +84,14 @@ it('断开渲染控制后先通知主进程，等到启动进程退出才允许�
   const done = first.then(stopped)
   await vi.waitFor(() => expect(app.close).toHaveBeenCalledOnce())
   expect(app.evaluate).toHaveBeenCalledBefore(app.close)
+  // Windows 要在退出命令之前取到子进程清单，即使页面连接已经关闭。
+  if (process.platform === 'win32') {
+    const getAppMetrics = vi.fn(() => [])
+    const quit = vi.fn()
+    const api = { app: { getAppMetrics, quit } }
+    for (const [read] of app.evaluate.mock.calls) read(api)
+    expect(getAppMetrics).toHaveBeenCalledBefore(quit)
+  }
   expect(stopped).not.toHaveBeenCalled()
   child.emit('exit', 0)
   await Promise.resolve()
@@ -132,4 +140,17 @@ it('启动读取失败也要关闭测试实例，保留最先发生的错误', a
   }
   await expect(open()).rejects.toThrow('没有窗口')
   expect(app.close).toHaveBeenCalledOnce()
+})
+
+it('启动器退出后等到最后一个服务释放，只探测活着的本轮进程', async () => {
+  const missing = () => { throw Object.assign(Error(), { code: 'ESRCH' }) }
+  const probe = vi.spyOn(process, 'kill')
+    .mockImplementationOnce(missing).mockReturnValueOnce(true).mockImplementation(missing)
+  try {
+    await waitForProcesses([{ pid: 999991, type: 'Browser' }, { pid: 999992, type: 'GPU' }])
+    expect(probe.mock.calls).toEqual([[999991, 0], [999992, 0], [999992, 0]])
+    await expect(waitForProcesses([{ pid: -1 }])).rejects.toThrow('测试进程号无效')
+  } finally {
+    probe.mockRestore()
+  }
 })

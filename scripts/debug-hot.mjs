@@ -8,4 +8,5 @@ const port = Number(process.argv.find(arg => arg.startsWith('--remoteDebuggingPo
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('热更新调试端口无效')
 process.env.REMOTE_DEBUGGING_PORT = String(port)
 await buildFolia(resolve('out/folia'))
+process.env.LIGHTMUSIC_DEBUG_OWNER = String(process.pid)
 await createServer({ build: { sourcemap: true } }, { rendererOnly: false })

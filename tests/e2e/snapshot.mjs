@@ -14,6 +14,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { _electron as electron } from 'playwright'
 import { build } from 'electron-vite'
 import { createLogger } from 'vite'
@@ -71,6 +72,7 @@ try {
   console.log('PASS tempo estimator and community credits invalidate the player cache')
   process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1/unreachable'
   delete process.env.LIGHTMUSIC_PROFILE
+  process.env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
   const profile = resolve('.scratch/vscode-snapshot-profile')
   const sessions = resolve('.scratch/debug-snapshots')
   mkdirSync(sessions, { recursive: true })
@@ -105,6 +107,7 @@ try {
     }
     console.log('PASS source maps for main, preload and renderer')
     const app = await electron.launch({ args: [dir, '--mute-audio'], env })
+    const session = ownApplication(app)
     try {
       const w = await app.firstWindow()
       await w.waitForSelector('main')
@@ -164,7 +167,7 @@ try {
       console.log('PASS delayed window still uses the original HTML, renderer and preload')
       return dir
     } finally {
-      await app.close()
+      await session.close()
     }
   })
   // 在首次异步挂起时模拟按下停止。即使还没有 Electron 进程，也能判断哪一个快照由当前启动器构建。
