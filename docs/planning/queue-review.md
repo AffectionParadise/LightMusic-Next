@@ -263,7 +263,7 @@ node tests/e2e/report-entry.mjs
 | [播放顺序](../../src/core/queue.ts) | 原列表负责成员和原始顺序，点播、延后和本轮随机剩余使用条目键引用。已播放路径独立维护。追加、去重和重排只更新受影响条目，避免重建整轮 |
 | [浮窗](../../src/renderer/src/features/player/Queue.tsx)、[完整页](../../src/renderer/src/features/library/Library.tsx)、[迷你窗口](../../src/renderer/src/features/mini/MiniPlayer.tsx) | 共用按键定位、选择和查找逻辑。主窗口内展开与返回同步上下文，独立窗口保留自己的滚动和焦点。高频时间更新只影响当前行 |
 | [命令面板](../../src/renderer/src/features/commands/CommandPalette.tsx) 与 [查询解析](../../src/renderer/src/features/commands/commandSyntax.ts) | 目前 `--next` 通过 `moveMatches` 发送普通重排。改发明确的优先意图。按钮、右键、快捷键和命令使用同一套名称、禁用条件及结果摘要 |
-| [音频接管](../../src/renderer/src/audio/audio.ts) | 保留已有 `session` 与 `nextKey` 检查。只在目标、实际版本或接管条件变化时取消旧预取。编辑无关条目不重启解码器、不清空当前歌词和音效 |
+| [音频接管](../../src/renderer/src/audio/playbackEngine.ts) | 保留已有 `session` 与 `nextKey` 检查。只在目标、实际版本或接管条件变化时取消旧预取。编辑无关条目不重启解码器、不清空当前歌词和音效 |
 
 **为什么会发生顺序冲突。** 当前 `Order.peek` 会在读取时补充随机路径。普通重排只调整 `s.queue`，成员未变时旧路径仍然有效。追加又会执行 `order.reset`，抹掉前面插入的优先项。建议将生成候选、展示预览、提交切换拆开。
 

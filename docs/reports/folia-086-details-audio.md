@@ -108,7 +108,7 @@
 ## <a name="detail-播放分析与输出"></a>播放、分析与输出
 
 - **F164** 原生输出 · **按曲切换 mpv 与 Web 引擎** （缺口 P2）
-  - 上游与轻音 [hifiEligibility.ts:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEligibility.ts#L33) · [audio.ts:595](../../src/renderer/src/audio/audio.ts#L595)
+  - 上游与轻音 [hifiEligibility.ts:33](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/hifiEligibility.ts#L33) · [输出选择](../../src/renderer/src/audio/playbackEngine.ts#L295)
   - 具体差异 Folia 可把本地曲目送入独立 mpv。轻音的原生路线接收渲染端 PCM，解码与 Web Audio 处理链仍在前面。
   - 建议验收 在本地、线上和受限曲间切换，逐首核对实际引擎、解码位置和时钟。
 - **F165** 原生输出 · **独立播放器运行时管理** （缺口 P3）
@@ -128,7 +128,7 @@
   - 具体差异 上游可请求 DSD 透传，底层还要验证运行时和设备。轻音 WASAPI 管道入口为双声道 F32LE，DSF 或 DFF 音质标签不能证明原始 DSD 直通。
   - 建议验收 在兼容 DAC 上分别验证 PCM 和 DoP，核对设备指示，不用音质标签判定。
 - **F169** 原生输出 · **软件音量独立旁路** （缺口 P2）
-  - 上游与轻音 [signalPath.ts:250](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/signalPath.ts#L250) · [audio.ts:841](../../src/renderer/src/audio/audio.ts#L841)
+  - 上游与轻音 [signalPath.ts:250](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/hifi/signalPath.ts#L250) · [软件音量](../../src/renderer/src/audio/audioGraph.ts#L158)
   - 具体差异 Folia 区分软件增益与设备音量参与信号链的情况。轻音仍在播放器端应用音量，未见 HiFi 路线专属固定增益选项。
   - 建议验收 在隔离输出中切换增益旁路，验证静音、音量恢复、防突增与路径显示。
 - **F170** 原生输出 · **Linux PipeWire 实际链路探测** （缺口 P3）
@@ -212,7 +212,7 @@
   - 具体差异 上游按歌曲键计算队列指纹。轻音使用队列项键保留本轮剩余顺序和下一轮首项，重复歌曲语义需对照。
   - 建议验收 同一录音重复入队，轮内移除和追加，再测试跨轮与重启。
 - **F190** 播放队列 · **暂停淡出中途反向** （已覆盖）
-  - 上游与轻音 [playbackFade.ts:63](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/playbackFade.ts#L63) · [audio.ts:789](../../src/renderer/src/audio/audio.ts#L789)
+  - 上游与轻音 [playbackFade.ts:63](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/services/playbackFade.ts#L63) · [播放与暂停增益](../../src/renderer/src/audio/audioGraph.ts#L133)
   - 具体差异 两边均用独立增益控制暂停和继续。轻音在切换时从当前增益接续，设备回退条件另行处理。
   - 建议验收 连续快速暂停和恢复，并在淡出期间换歌，检查增益和播放会话。
 - **F191** 混音过渡 · **换鼓前的加速滚奏和反向尾音** （缺口 P2）

@@ -4,7 +4,7 @@
 
 - `src/main/index.ts` 负责单实例、窗口、托盘、队列和播放会话。窗口操作从 `src/preload/index.ts` 进入，主进程检查发送者和顶层页面，在 `commands.ts` 校验数据。主窗隐藏时保留媒体元素，小窗只订阅状态与时钟。
 - `src/services/workers/scan.ts` 在 Worker 中遍历目录、去重、提取元信息与封面。媒体通过由主进程登记的 ID 访问，支持 Range 与 416。Windows 上 Chromium 解码失败时由 `gst-launch-1.0.exe` 生成临时 PCM WAV，再交给同一媒体元素。该回退路径需要磁盘空间。另有可选的实时输出管线。
-- `src/renderer/src/audio/audio.ts` 中音频经 Web Audio 处理。以实际播放秒数为基准发送时钟和 512 个频率采样点。时钟每 40 ms 更新一次。普通播放页或设置预览可见时，独立的分析器按画面刷新节奏采样，按采样率选用 2048、4096 或 8192 点 FFT。Canvas 将 96 个 Mel 频带映射到可用宽度，按经过的时间计算起落和峰值保持。窗口隐藏或最小化时释放频谱分析器，音频时钟继续运行。当前媒体会话变化后丢弃旧歌词、定位和异步结果。主界面、普通歌词页、迷你窗、视频和 Folia 共用播放状态。
+- `src/renderer/src/audio/playbackEngine.ts` 中音频经 Web Audio 处理。以实际播放秒数为基准发送时钟和 512 个频率采样点。时钟每 40 ms 更新一次。普通播放页或设置预览可见时，独立的分析器按画面刷新节奏采样，按采样率选用 2048、4096 或 8192 点 FFT。Canvas 将 96 个 Mel 频带映射到可用宽度，按经过的时间计算起落和峰值保持。窗口隐藏或最小化时释放频谱分析器，音频时钟继续运行。当前媒体会话变化后丢弃旧歌词、定位和异步结果。主界面、普通歌词页、迷你窗、视频和 Folia 共用播放状态。
 - `scripts/folia.mjs` 从仓库内的上游快照和模组源码编译 `src/folia/stage.jsx`，产物在 `out/folia`。`src/renderer/src/features/lyrics/Folia.tsx` 通过专用 MessageChannel 直接传递歌词时间轴、播放时钟和频谱。`light://folia/index.html` 在独立来源的沙箱中按需加载动效，内容安全策略限制资源来源。只有这个隔离页面允许 Pixi 动态编译。模组使用本机字体，无需启动 HTTP 服务或连接 OBS。
 - `src/main/library/library.ts` 以单写入方、版本化 JSON、同目录临时文件和备份实现持久化。歌词、时钟、完整音频和非保留的临时搜索结果不进入设置快照。当前全量序列化和 IPC 快照在超大曲库上仍有开销。
 - `src/renderer/src/audio/dsp.ts` 和 signal.js 在音频图中实现参数均衡、音调、声场、FIR、混响、反馈和动态处理。选择 WASAPI 后，主窗 AudioWorklet 在音量和淡变之后采集交错双声道 Float32。预加载仅向主进程发送固定长度数据及会话号。主进程校验后将数据传入 GStreamer 的 fdsrc，经 audioconvert、audioresample 连接到 wasapi2sink。可指定端点或跟随默认设备，等待端点报告格式后恢复媒体时钟。协商超时、进程失败或管道积压会切回浏览器路径。暂停、手动换曲、路由变化和退出释放进程。自动衔接时保留 PCM 会话、工作线程和端点，两路解码器在音效之前混音。点播 HLS 分别绑定两个媒体元素，旧清单在淡化期间继续有效。当前协商结果不代表硬件 DAC 端的最终格式。详见[衔接和分段实测](java-runtime.md)。

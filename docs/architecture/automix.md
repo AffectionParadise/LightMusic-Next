@@ -139,7 +139,7 @@ Windows 下分析、格式转换和 WASAPI 输出进程均脱离控制台启动�
 
 ### 4. 预读、起播与混音
 
-[播放调度](../../src/renderer/src/audio/audio.ts)只把会话号、下一项键均匹配的计划交给[双路交接控制器](../../src/renderer/src/audio/audioHandoff.ts)。在线 AutoMix 的预读窗口取预读设置、80 秒和预计提前量加 8 秒的最大值。还要满足当前媒体可用、没有拖动等条件。预读 B 只准备备用播放器，真正出声要等到计划起点。
+[播放调度](../../src/renderer/src/audio/playbackEngine.ts)只把会话号、下一项键均匹配的计划交给[双路交接控制器](../../src/renderer/src/audio/audioHandoff.ts)。在线 AutoMix 的预读窗口取预读设置、80 秒和预计提前量加 8 秒的最大值。还要满足当前媒体可用、没有拖动等条件。预读 B 只准备备用播放器，真正出声要等到计划起点。
 
 | 字段 | 时钟与含义 |
 | --- | --- |

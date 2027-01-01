@@ -5,22 +5,40 @@ import { join, resolve } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { _electron as electron } from 'playwright'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
+import { capturePlayback, reportFirstScreen } from '../helpers/hot-playback.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 
 // 并行热更新测试各自启动 esbuild，避免每个实例都占满可用处理器。
 process.env.GOMAXPROCS ??= '2'
+const stress = process.argv.includes('--stress')
 const started = performance.now()
+let requests = 0, completed = 0, lastResponse
 const { config } = await resolveConfig({}, 'serve', 'development')
-const audioModule = '/src/audio/audio.ts'
+const audioModule = '/src/audio/playbackEngine.ts'
 await using temp = await temporaryProfile('轻音 开发 ')
-let hold
+let hold, firstScreen = false
+const refreshedPages = new Set()
 const server = await createServer({
   ...config.renderer,
   plugins: [...config.renderer.plugins, {
     name: 'test-pending-audio-update',
+    transform(code, id) {
+      if (stress && id.endsWith('/src/renderer/src/index.tsx'))
+        return code + '\n;(' + reportFirstScreen.toString() + ')()'
+    },
     configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
+      server.middlewares.use((req, res, next) => {
+        if (!firstScreen) {
+          ++requests
+          res.once('finish', () => {
+            ++completed
+            lastResponse = performance.now()
+          })
+        }
         const url = new URL(req.url, 'http://localhost')
+        if (firstScreen && url.pathname.startsWith('/src/features/') && url.searchParams.has('t'))
+          refreshedPages.add(url.pathname)
         if (!hold || url.pathname !== audioModule || !url.searchParams.has('t')) return next()
         hold.received.resolve()
         void hold.release.promise.then(() => next())
@@ -62,21 +80,26 @@ try {
     ELECTRON_RENDERER_URL: server.resolvedUrls.local[0]
   }
   delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({
+  const app = await launchDebugApplication(() => electron.launch({
     // 后台窗口不参与桌面激活，仍需处理首屏模块和真实的热更新。
     args: [resolve('.'), '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
     env
-  })
+  }))
   await using session = ownApplication(app)
   const w = await session.firstWindow()
-  const opened = performance.now()
+  const opened = performance.now(), wallTime = Date.now()
   const timings = () => ({
+    requests, completed, lastResponseMs: lastResponse && Math.round(lastResponse - opened),
     warmupMs: Math.round(warmed - started), windowMs: Math.round(opened - warmed),
     firstScreenMs: Math.round(performance.now() - opened), totalMs: Math.round(performance.now() - started)
   })
   const diagnostics = []
   w.on('pageerror', e => diagnostics.push(e.message))
   w.on('console', m => {
+    if (stress && m.text().startsWith('lightmusic:visible ')) {
+      const visible = Number(m.text().split(' ')[1])
+      console.log('渲染端首屏 ms', { afterWindow: visible - wallTime, delivery: Date.now() - visible })
+    }
     if (['warning', 'error'].includes(m.type()) || m.text().includes('Could not Fast Refresh'))
       diagnostics.push(m.text())
   })
@@ -85,6 +108,7 @@ try {
     console.error('热更新首屏未就绪', { ...timings(), closed: w.isClosed(), diagnostics })
     throw error
   })
+  firstScreen = true
   assert.deepEqual(await w.pageErrors(), [])
   const origin = await w.evaluate(() => performance.timeOrigin)
   console.log('PASS: dev server, preload, React', timings())
@@ -134,7 +158,8 @@ try {
   await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number((await audio()).session))
   await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
   // 让音频模块在网络中等待，确认旧图持续发声，避免只检查更新后的最终进度而漏掉中途停顿。
-  for (const name of ['/src/App.tsx', '/src/App.tsx', audioModule, audioModule]) {
+  const trace = stress ? await capturePlayback(w, dev) : undefined
+  async function update(name) {
     const entry = await client.moduleGraph.getModuleByUrl(name)
     assert.ok(entry)
     const before = await audio()
@@ -176,6 +201,30 @@ try {
     assert.ok(graphs.has(graph), '播放期间热更新不能关闭音频图')
     assert.deepEqual(diagnostics, [])
   }
+  const rounds = stress ? 20 : 1
+  try {
+    await trace?.record(0, graphs)
+    for (let round = 1; round <= rounds; round++) {
+      for (const name of ['/src/App.tsx', '/src/App.tsx', audioModule, audioModule]) await update(name)
+      if (round < rounds) {
+        const before = await audio()
+        await w.evaluate(() => window.light.send({ type: 'next' }))
+        await playing(before.session)
+        const now = await audio()
+        assert.notEqual(now.peak, before.peak)
+        await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number(now.session))
+        await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
+      }
+      await trace?.record(round, graphs)
+    }
+  } catch (error) {
+    trace?.report()
+    throw error
+  } finally {
+    await trace?.stop()
+  }
+  // 第二轮更新主界面时，旧的引擎导入关系不能让无关页面重新实例化。
+  assert.deepEqual([...refreshedPages], [])
   const [old] = graphs
   const warm = await audio()
   await w.evaluate(() => window.light.send({ type: 'next' }))

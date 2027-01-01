@@ -502,7 +502,7 @@ node tests/e2e/performance-cycle.mjs --native --repeat-playback --heap-diagnosti
 
 ### P2 播放、媒体和长会话
 
-[音频](../../src/renderer/src/audio/audio.ts)在读取频谱时合并峰值计算，保留播放会话和时钟精度。[媒体缓存](../../src/main/playback/mediaBuffer.ts)记录预留字节与重放缓冲。Folia 无关更新复用歌词时间线，减少重复处理。
+[音频](../../src/renderer/src/audio/playbackEngine.ts)在读取频谱时合并峰值计算，保留播放会话和时钟精度。[媒体缓存](../../src/main/playback/mediaBuffer.ts)记录预留字节与重放缓冲。Folia 无关更新复用歌词时间线，减少重复处理。
 
 [桌面循环](../../tests/e2e/performance-cycle.mjs)用两份项目生成的非音乐 WAV，隐藏窗口、静音和浏览器输出。启动后静置 60 秒，每 5 秒采样。30 次单曲与专辑往返、30 次迷你切换、100 次主动播放交替曲目，验证会话更新、当前曲目与实际进度超过 0.2 秒。暂停后再静置 60 秒。每 5 轮采样，没有强制回收。
 

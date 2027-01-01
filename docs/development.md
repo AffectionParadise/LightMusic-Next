@@ -89,6 +89,16 @@ npm run dev
 
 运行 `npm run test:background` 复查主窗口、迷你播放器、桌面歌词、网站子窗口和开发者工具。构建完成后运行 `node tests/e2e/background-ui.mjs --parallel` 同时检查两份独立资料。Windows 还会从窗口创建起记录本进程的前台事件，检查原生窗口样式、最大化、最小化和还原。调试热更新的回归入口为 `node tests/e2e/dev.mjs`，每份测试资料独享 Vite 依赖缓存。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
 
+### 复测热更新与启动耗时
+
+使用 `node tests/e2e/dev.mjs --stress` 反复切歌、定位并更新主界面和播放引擎。每轮更新四次，共 20 轮。测试使用临时曲库和静音信号，保留 11 秒首屏和 5 秒播放时钟检查。首次打开的预热、建窗、按钮可见及驱动收到回执分别计时。回执延迟时，先核对渲染端的可见时刻，再看开发服务器已完成的请求数。测试驱动仅在建立本机浏览器调试连接时取消逐包压缩，保留网络、报错和控制台事件。手动 F5 和应用自身的请求沿用原设置。
+
+[窗口接口](../src/renderer/src/audio/audio.ts)单独接收[播放引擎](../src/renderer/src/audio/playbackEngine.ts)的更新。播放中的音频图继续工作，下一次真正重建时使用新工厂。测试会在更新时延迟引擎响应，检查时钟、会话和音频图，出错时列出最近的媒体与界面时刻。堆采样会受垃圾回收时机影响，不能单凭一次峰值判断泄漏。
+
+普通开发服务器通过 Vite 的映射地址按需提供源文件。使用 VS Code 附加调试或带时间戳的热更新时保留内联映射，避免同时请求数百个映射文件。用 `node --test tests/integration/debug-maps.mjs tests/integration/debug-hot-stage.mjs tests/integration/debug-transport.mjs` 复查两种映射和动效首次打开。
+
+运行 `node tests/e2e/debug-launch.mjs` 复核快照。退出耗时从发出关闭请求计起，分别记录应用退出事件、启动进程结束和进程清单核验完成。Windows 上按本次实例的原生句柄另列退出时间区间。应用已经发出退出事件时，系统仍可能在回收 GPU 和其他子进程。
+
 Windows 上构建后运行 `node tests/e2e/appearance.mjs --island --smtc` 可检查[音乐岛](guides/widgets.md#跟随-windows-播放器)。用例显式设置 `LIGHTMUSIC_TEST_WINDOWS=hidden`，此时媒体桥只允许选择 `powershell.exe` 发布的会话。测试脚本通过 Windows PowerShell 5.1 临时创建静音播放器，接收真实的系统按钮事件和定位请求。请勿同时启动多个该用例。
 
 要验证真实任务栏的遮挡恢复，使用底部任务栏预留空间足够的 Windows 主屏，构建后单独运行 `node tests/e2e/island-taskbar.mjs`。它会短暂显示独立的静音窗口，检查点击中央、键盘展开、取消拖动、意外隐藏、偏移和置顶失效。测试只调整音乐岛的层级，用原生窗口命中结果确认资源管理器确实遮住了播放条，再检查恢复和前台焦点。请在测试期间保持前台窗口不变。

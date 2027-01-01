@@ -42,7 +42,7 @@
   - 差异说明 支持响度平衡，候选优先级和时变控制有差别。
 - **S108** 暂停/播放淡入淡出 · [`playbackFade`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlaybackPage.tsx#L37)
   - 对应 已覆盖
-  - 轻音入口 [audio.ts:789](../../src/renderer/src/audio/audio.ts#L789)
+  - 轻音入口 [播放与暂停增益](../../src/renderer/src/audio/audioGraph.ts#L133)
   - 差异说明 有播放与暂停的淡入淡出。
 - **S109** 自动转换无法播放的音频 · [`transcodeFallback`](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/modal/settings/pages/PlaybackPage.tsx#L38)
   - 对应 已覆盖

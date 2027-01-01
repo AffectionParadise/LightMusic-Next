@@ -49,11 +49,11 @@
   - 验证 转码和 WASAPI 共享协商通过，独占未做硬件验收
 - Java 入口 **AudioEffectSettings**
   - 行为 十段及参数均衡、音调、声场、混响、压缩、ReplayGain、FIR
-  - 目标文件 src/renderer/src/audio/audio.ts
+  - 目标文件 src/renderer/src/audio/playbackEngine.ts
   - 验证 倍频与 FIR 静音回归通过，未做全套声学对比
 - Java 入口 **SpectrumReader**
   - 行为 真实频率采样
-  - 目标文件 src/renderer/src/audio/audio.ts
+  - 目标文件 src/renderer/src/audio/playbackEngine.ts
   - 验证 440 和 880 Hz，96 个分析频带与 8 种频谱绘制已验证
 - Java 入口 **LyricListStyle、FoliaObsSource**
   - 行为 动效 ID、时钟、歌词和频谱
@@ -249,7 +249,7 @@
   - 验证 tests/e2e/download-ui.mjs，切断网络后读取 440 Hz FLAC 和旁挂歌词
 - Java 入口 **VideoController**
   - 行为 手动选错视频保留原会话，自动连播跳过损坏文件并恢复原曲
-  - 目标文件 src/main/index.ts、src/renderer/src/audio/audio.ts
+  - 目标文件 src/main/index.ts、src/renderer/src/audio/playbackEngine.ts
   - 验证 tests/e2e/behavior-ui.mjs，真实 HLS 解码，手动触发媒体结束事件
 - Java 入口 **MiniPlayer**
   - 行为 迷你窗、队列、播放、窗口和歌曲操作
