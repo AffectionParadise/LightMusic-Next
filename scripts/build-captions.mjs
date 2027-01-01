@@ -1,4 +1,4 @@
-import { captionSdk, nugetSource } from './caption-tools.mjs'
+import { captionBuildOptions, captionSdk } from './caption-tools.mjs'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, readdirSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -22,9 +22,9 @@ const args = [
   '--artifacts-path',
   resolve('.scratch/build/media'),
   '-o',
-  target
+  target,
+  ...captionBuildOptions
 ]
-if (nugetSource) args.push('--source', nugetSource)
 execFileSync(sdk, args, { stdio: 'inherit', windowsHide: true })
 const exe = join(target, os === 'win' ? 'Captions.exe' : 'Captions')
 const sample = resolve('.scratch/build/verify-caption.srt')

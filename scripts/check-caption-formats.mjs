@@ -1,4 +1,4 @@
-import { captionSdk, nugetSource } from './caption-tools.mjs'
+import { captionBuildOptions, captionSdk } from './caption-tools.mjs'
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -34,9 +34,9 @@ export default function setup(project) {
       '-c',
       'Release',
       '--artifacts-path',
-      '.scratch/build/formats'
+      '.scratch/build/formats',
+      ...captionBuildOptions
     ]
-    if (nugetSource) args.push('--source', nugetSource)
     run(command, args)
     run(command, ['.scratch/build/formats/bin/Fixtures/release/Fixtures.dll'])
   } catch (cause) {
