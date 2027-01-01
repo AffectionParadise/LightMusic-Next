@@ -4,6 +4,7 @@ import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { CompanionCaptions } from './CompanionCaptions'
 import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
 import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
@@ -18,7 +19,7 @@ import { stageMode } from './graphics'
 import { stageSelections } from './stageSelections'
 import { stageFrameRate } from './foliumPacing'
 import { setEmbeddedRate } from './embeddedFrames'
-import { setSoftwarePlayback } from './pixiPausedFrames'
+import { isSoftwarePlayback, setSoftwarePlayback } from './pixiPausedFrames'
 import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
@@ -196,6 +197,8 @@ function Stage({ port }) {
         props.samplingKey = stageSampling(applied, renderScale, software)
         props.quality = { scale: renderScale ?? 1, antialias: applied.msaa ? 'on' : antialias ?? 'auto' }
         const requested = props.mode
+        const pausedLyrics = software && props.paused && !still && requested === currentMode &&
+          props.lines !== undefined && song === props.seed && analysisSession === session
         if (requested !== currentMode) {
           currentMode = requested
           selection++
@@ -325,6 +328,14 @@ function Stage({ port }) {
         props.lines ??= lines
         lines = props.lines
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
+        // 同曲暂停换词不会再收到连续播放帧。在交接新时间轴的消息内一起提交文字与行号。
+        if (pausedLyrics) {
+          flushSync(() => {
+            configure(props)
+            clock.configure(session, still, software)
+          })
+          return
+        }
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
         clock.configure(session, still, software)
@@ -341,7 +352,9 @@ function Stage({ port }) {
           for (const key in data.bands) audioBands[key].set(data.bands[key])
           audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
         }
-        clock.receive(data)
+        if (isSoftwarePlayback() && !still && data.paused && data.time !== currentTime.get())
+          flushSync(() => clock.receive(data))
+        else clock.receive(data)
       }
     }
     const selections = stageSelections(config => receive({ config }))

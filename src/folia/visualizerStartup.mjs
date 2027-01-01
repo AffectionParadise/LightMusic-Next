@@ -3,6 +3,7 @@ import { PRESETS } from '../../third-party/folia/mods/community/cocteau-dreams/l
 import { adaptSignalScreens, emitSignalAssets } from './signalAssets.mjs'
 import { fileURLToPath } from 'node:url'
 import { once } from './visualizerPatch.mjs'
+import { songHandover, machiScreen, machiSigns } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
 import { moonfall } from './moonfallStartup.mjs'
 
@@ -183,25 +184,25 @@ export function adaptVisualizerStartup(source, filename) {
   }
   if (path.endsWith('/mods/folium/registries/visualizerRender.tsx')) {
     const session = JSON.stringify(fileURLToPath(new URL('./liziSession.ts', import.meta.url)).replaceAll('\\', '/'))
-    const wenflash = JSON.stringify(fileURLToPath(new URL('./wenflashSession.ts', import.meta.url)).replaceAll('\\', '/'))
-    // 文闪的引擎按歌曲种子、元数据、封面初始化。同曲换词走引擎内的 setSong，换曲再重新挂载。
+    const lyricSession = JSON.stringify(fileURLToPath(new URL('./foliumLyrics.ts', import.meta.url)).replaceAll('\\', '/'))
+    // 软件播放同曲换词只更新文闪的歌曲或花笺的场景计划。种子、元数据或封面变化再重建引擎。
     // 等 React 提交后再交接，避免被放弃的渲染提前更换歌词。霓虹雨巷要读封面，换图时重新走资源加载。
     let code = once(source, 'ctx={ctx}', 'ctx={session?.context ?? ctx}')
     code = once(code, 'staticMode: Boolean(props.staticMode),',
       "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
-    code = once(code, '    return (\n        <FoliumMountHost', `    const syncWenflash = modId === 'wenflash' && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
+    code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
     const session = useMemo(
-        () => syncWenflash ? createWenflashSession(ctx) : createLiziSession(modId, ctx),
-        [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncWenflash,
-            modId === 'lizi-674-neon-alley' || syncWenflash ? props.coverUrl : null,
-            syncWenflash ? props.seed : null, syncWenflash ? props.songTitle : null,
-            syncWenflash ? props.songArtist : null, syncWenflash ? props.songAlbum : null],
+        () => syncLines ? createFoliumLyrics(ctx) : createLiziSession(modId, ctx),
+        [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncLines,
+            modId === 'lizi-674-neon-alley' || syncLines ? props.coverUrl : null,
+            syncLines ? props.seed : null, syncLines ? props.songTitle : null,
+            syncLines ? props.songArtist : null, syncLines ? props.songAlbum : null],
     );
     React.useLayoutEffect(() => session?.commit(ctx), [session, ctx]);
     return (
         <FoliumMountHost`)
     return 'import { createLiziSession } from ' + session + '\n' +
-      'import { createWenflashSession, isSoftwarePlayback } from ' + wenflash + '\n' + code
+      'import { createFoliumLyrics, isSoftwarePlayback } from ' + lyricSession + '\n' + code
   }
   // 保留上游共享的帧循环、异常隔离与挂载清理，只在交给模组之前收窄音频和帧能力。
   if (path.endsWith('/mods/folium/helpers.ts')) {
@@ -222,12 +223,12 @@ export function adaptVisualizerStartup(source, filename) {
   if (path.endsWith('/community/wenflash/client.mjs')) {
     // 沙箱只提供场景接口，模组无法从全局设置获取软件渲染的半分辨率预算。
     let code = once(source, 'let resolutionScale = hostScaleOf(folium);',
-      'const currentScale = () => ctx.readWenflashLines ? 0.5 : hostScaleOf(folium); let resolutionScale = currentScale();')
+      'const currentScale = () => ctx.readStageLines ? 0.5 : hostScaleOf(folium); let resolutionScale = currentScale();')
     code = once(code, 'const next = hostScaleOf(folium);', 'const next = currentScale();')
-    code = once(code, 'const song = toZiluxSong(ctx, staticIndex);', `let lines = ctx.readWenflashLines?.() ?? ctx.lines;
+    code = once(code, 'const song = toZiluxSong(ctx, staticIndex);', `let lines = ctx.readStageLines?.() ?? ctx.lines;
     const song = toZiluxSong({ ...ctx, lines }, staticIndex);`)
     // 先交给引擎替换歌词，再按本帧最新毫秒数绘制。即使暂停在原位置也不能被跳帧判断挡住。
-    return once(code, '        const ms = staticIndex >= 0', `        const latest = ctx.readWenflashLines?.();
+    return once(code, '        const ms = staticIndex >= 0', `        const latest = ctx.readStageLines?.();
         if (latest && latest !== lines) {
             engine.setSong(toZiluxSong({ ...ctx, lines: latest }, staticIndex));
             lines = latest;
@@ -293,9 +294,16 @@ export function adaptVisualizerStartup(source, filename) {
         layer.addEventListener('lm-first-draw', show, { once: true });
         return () => layer.removeEventListener('lm-first-draw', show);`)
   }
-  if (path.endsWith('/machi/createMachiRuntime.ts'))
+  if (path.endsWith('/visualizer/songHandover.ts')) return songHandover(source.replaceAll('\r\n', '\n'))
+  if (path.endsWith('/machi/engine/lyricScreen.ts')) return machiScreen(source.replaceAll('\r\n', '\n'))
+  if (/\/machi\/scenes\/(konbini|station|kowloon)\/\1Signs\.ts$/.test(path)) return machiSigns(source.replaceAll('\r\n', '\n'))
+  if (path.endsWith('/machi/createMachiRuntime.ts')) {
+    // 暂停时招牌直接换字。相机、环境和其余动画仍有独立的补绘条件。
+    source = once(source, 'this.boardTarget = target;\n            this.wantsFrame = true;',
+      'this.boardTarget = target;\n            if (!this.clock.paused) this.wantsFrame = true;')
     return once(source, 'stepMachiDegrade(this.degradeState, this.frameTimes)',
       'stepMachiDegrade(this.degradeState, this.frameTimes, frameRate)')
+  }
   if (path.endsWith('/machi/engine/quality.ts')) {
     // 预览、节能档可低于 60 帧。沿用原来的连续慢帧判定，避免把主动限帧当作负载。
     const input = once(source, 'stepMachiDegrade = (state: MachiDegradeState, intervals: readonly number[])',

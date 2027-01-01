@@ -35,7 +35,10 @@ func probe(_ device: MTLDevice) -> String {
 let devices = MTLCopyAllDevices()
 if devices.isEmpty { print("::notice title=Metal compute::no device") }
 for device in devices {
+    // 分开记录 ANGLE 检查的设备族，不能仅凭 Metal 队列可用推断 WebGL2 可用。
+    let mac = device.supportsFamily(.mac1)
+    let apple = device.supportsFamily(.apple4)
     let family = device.supportsFamily(.mac2)
     let virtual = device.name.lowercased().contains("virtual")
-    print("::notice title=Metal compute::mac2=\(family) virtual=\(virtual) compute=\(probe(device))")
+    print("::notice title=Metal compute::mac1=\(mac) apple4=\(apple) mac2=\(family) virtual=\(virtual) compute=\(probe(device))")
 }

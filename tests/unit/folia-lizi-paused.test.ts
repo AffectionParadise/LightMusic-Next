@@ -48,7 +48,7 @@ function simulate(html: string, software?: boolean) {
   return { step, state, events, calls, message, S }
 }
 
-it.each([rain, highway])('%s 软件后端暂停只补绘变化，播放和初始化不中断调度', async id => {
+it.each([rain, highway, 'lizi-563-arcade'])('%s 软件后端暂停只补绘变化，播放和初始化不中断调度', async id => {
   const { html, raw, transform } = await stage(id)
   new Script(html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>')))
   expect(() => transform(raw.replace('function frame(now){', 'function other(now){'))).toThrow('绘制锚点')

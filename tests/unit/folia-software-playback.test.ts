@@ -6,7 +6,7 @@ import { createLiziSession } from '../../src/folia/liziSession'
 
 it.each([
   'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
-  'lizi-561-popart', 'lizi-628-paperflash'
+  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-631-startrack'
 ])(
   '相同时间换歌词时 %s 交接快照，不重建画布或提前切换原词',
   id => {
@@ -36,7 +36,7 @@ const resets = [
 ]
 const readsTime = [
   'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
-  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-582-tunnel', 'lizi-614-portal'
+  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-631-startrack', 'lizi-582-tunnel', 'lizi-614-portal'
 ]
 const plugin = '../../third-party/folia/build-renderer.mjs'
 async function transform(name: string) {

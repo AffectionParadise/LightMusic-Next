@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
-import { createWenflashSession } from '../../src/folia/wenflashSession'
+import { createFoliumLyrics } from '../../src/folia/foliumLyrics'
 
 const startup = '../../src/folia/visualizerStartup.mjs'
 const file = 'third-party/folia/mods/community/wenflash/client.mjs'
@@ -35,7 +35,7 @@ async function mount(software: boolean) {
     seed: 'a', song: { title: '曲名' }, lines: [line('风', '風')],
     lyricTime: { get: () => time }, onFrame, onResize: () => vi.fn(), onChange: () => vi.fn()
   }
-  const session = createWenflashSession(initial)
+  const session = createFoliumLyrics(initial)
   const dispose = await mountWenflash({}, element(), software ? session.context : initial)
   now = 400
   return {

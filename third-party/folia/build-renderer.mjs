@@ -95,7 +95,7 @@ export default function visualizerPlugin() {
             if (path.startsWith(liziPath) && path.endsWith('/stage.mjs')) {
                 const stage = path.slice(liziPath.length).split('/')[0];
                 if (stage === 'lizi-552-rainpavilion' || stage === 'lizi-559-highway' ||
-                    stage === 'lizi-582-tunnel' || stage === 'lizi-614-portal' ||
+                    stage === 'lizi-563-arcade' || stage === 'lizi-582-tunnel' || stage === 'lizi-614-portal' ||
                     (code.startsWith('// LIZI ') && code.includes('原版形态 HTML')))
                     return adaptLiziStage(stage, code, replaceRendererSource);
             }

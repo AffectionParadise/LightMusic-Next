@@ -322,6 +322,7 @@ function adaptPausedScene(id, source) {
         html = html.slice(0, at) + patch + html.slice(at + anchor.length);
     }
     const rain = id === 'lizi-552-rainpavilion';
+    const arcade = id === 'lizi-563-arcade';
     const software = 'window.__lmSoftwarePlayback === true';
     const frame = 'function frame(now){\n  var js0 = performance.now();';
     change(frame, `var lmPausedDraw = ${software} ? (${pausedScene.toString()})() : null;
@@ -342,6 +343,16 @@ ${frame}
         // 共用的光晕纹理由场景持有，不随单个字形一同释放。
         change('if (m.map) { try { m.map.dispose();', 'if (m.map && m.map !== glowTex) { try { m.map.dispose();');
     } else {
+        // 街机初始化晚于 ready。首次绘制及延迟重排都要唤醒静止画面，旧字形不能滞留在新稿上。
+        if (arcade) {
+            change('canvas: canvas, antialias: true, alpha: false', 'canvas: canvas, antialias: !lmPausedDraw, alpha: false');
+            change('layoutStamp++; activeKey = "";', 'layoutStamp++; activeKey = ""; if (lmPausedDraw) lmPausedDraw(S, false);');
+            change('var age = (now - de.outStart) / 1000;', 'var age = lmPausedDraw && !S.playing ? 3 : (now - de.outStart) / 1000;');
+            const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
+            for (const lead of ['powerPreference: "high-performance" });\n  ', 'if (renderer){\n    '])
+                change(lead + ratio, lead + 'renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
+            return html;
+        }
         // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
         change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
         const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
@@ -360,7 +371,7 @@ ${frame}
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
-    if (id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway')
+    if (id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway' || id === 'lizi-563-arcade')
         return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
     if (redrawStages.has(id)) html = adaptRedraw(id, html, replace);
     if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';

@@ -1,0 +1,57 @@
+import { once } from './visualizerPatch.mjs'
+import { fileURLToPath } from 'node:url'
+
+// 来自随包 Folia 0.8.6 的歌曲交接与町景渲染器（AGPL-3.0）。只在构建时改写。
+export function songHandover(code) {
+  // 同曲换文件可能首行、行数和分词都不变，只改后几句、原词时刻或读音。
+  // 端口交接的数组是独立快照。每个非空快照只生成一次内容键，保留上游对原位分词的检测。
+  code = once(code, 'export const getLyricsSignature = (lines: Line[]): string =>', `const lyricBodies = new WeakMap<Line[], string>();
+const lyricBody = (lines: Line[]) => {
+    let body = lyricBodies.get(lines);
+    if (body === undefined) {
+        body = JSON.stringify(lines);
+        lyricBodies.set(lines, body);
+    }
+    return body;
+};
+export const getLyricsSignature = (lines: Line[]): string =>`)
+  return once(code, "lines[0]?.fullText ?? ''", 'lyricBody(lines)')
+}
+
+export function machiScreen(code) {
+  // 上游 setContent 会先把旧歌的当前行写回刚清空的缓存。下一次 show 同行号就会命中旧图。
+  // 三种街景都在 setContent 后重置 boardTarget，由 direct 交付真正的新行。
+  const old = `        this.pool.forEach(slot => { slot.key = ''; });
+        const target = this.target;
+        this.target = null;
+        if (target) this.show(target, this.lines, true);`
+  code = once(code, old, `        this.resetLyrics();
+    }
+
+    resetLyrics() {
+        this.pool.forEach(slot => { slot.key = ''; });
+        this.target = null;
+        this.pendingSlot = null;
+        this.switchElapsed = SWITCH_SECONDS;`)
+  code = once(code, 'if (immediate || !this.slot) {', 'if (immediate || !this.slot || !this.slot.key) {')
+  const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+  // 低分辨率的软件舞台不对招牌执行八倍各向异性过滤。字幕仍由独立文字层按窗口尺寸绘制。
+  return 'import { isSoftwarePlayback } from ' + helper + ';\n' +
+    once(code, 'texture.anisotropy = 8;', 'texture.anisotropy = isSoftwarePlayback() ? 1 : 8;')
+}
+
+export function machiSigns(code) {
+  // 同曲换词只使歌词屏失效。保留新内容供加油站的时长牌、跑马灯及全息字读取。
+  // 主题、歌曲信息、场景调色、字体或图标有变化时仍按原流程重画静态灯箱与海报。
+  return once(code, '        this.content = content;', `        const previous = this.content;
+        this.content = content;
+        if (previous && previous.song.lines !== content.song.lines) {
+            const artwork = ({ song, palette, font, icons, fallbacks, theme }: typeof content) =>
+                JSON.stringify([song.seed, song.title, song.artist, song.album, song.isInstrumental,
+                    palette, font, icons, fallbacks, theme.name, theme.provider, theme.description, theme.wordColors]);
+            if (artwork(previous) === artwork(content)) {
+                this.screen.resetLyrics();
+                return;
+            }
+        }`)
+}
