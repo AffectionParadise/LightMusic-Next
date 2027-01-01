@@ -102,6 +102,7 @@ await update.replace(target, stage, async () => {
   if (guideOnline || process.argv.includes('--guide')) {
     for (const mode of guideOnline ? ['--local', '--online'] : ['--local']) {
       execFileSync(process.execPath, ['tests/e2e/quick-start-live.mjs', '--packaged', mode], {
+        windowsHide: true,
         stdio: 'inherit',
         env: { ...process.env, PACKAGED_EXE: executable }
       })
@@ -115,6 +116,7 @@ await update.replace(target, stage, async () => {
       ...process.argv.slice(2).filter((x) => ['--layout', '--styles', '--wasapi'].includes(x))
     ],
     {
+      windowsHide: true,
       stdio: 'inherit',
       env: { ...process.env, PACKAGED_EXE: executable, LIGHTMUSIC_CONFIRM: nonce }
     }

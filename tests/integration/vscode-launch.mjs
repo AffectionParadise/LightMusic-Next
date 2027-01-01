@@ -111,7 +111,7 @@ test('快速重启时等待正在退出的调试器释放端口，不与旧会�
 
 // Windows 上借用 Git 自带的 POSIX 解释器。实际执行本机 Node.js，避免依赖用户的版本管理器。
 const shell = process.platform === 'win32'
-  ? resolve(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), '../../../usr/bin/sh.exe')
+  ? resolve(execFileSync('git', ['--exec-path'], { windowsHide: true, encoding: 'utf8' }).trim(), '../../../usr/bin/sh.exe')
   : '/bin/sh'
 const shellPath = (file) => file.replaceAll('\\', '/').replace(/^([A-Za-z]):/, (_, drive) => '/' + drive.toLowerCase())
 
@@ -141,7 +141,7 @@ function launch(config, platform, directory, inherited = '') {
     export HOME="$PWD" PATH="$TEST_PATH" NODE_OPTIONS=--no-warnings VSCODE_INSPECTOR_OPTIONS=debug
     exec /bin/sh "$@"
   `, 'f5', shellPath(resolve('scripts/vscode-node.sh')), ...args], {
-    cwd: home.path, encoding: 'utf8', timeout: 10000,
+    windowsHide: true, cwd: home.path, encoding: 'utf8', timeout: 10000,
     env: { ...process.env, TEST_NODE: shellPath(process.execPath), TEST_PATH: inherited.replaceAll('~', shellPath(home.path)) }
   })
   assert.ifError(result.error)

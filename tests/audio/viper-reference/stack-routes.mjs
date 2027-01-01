@@ -45,7 +45,7 @@ for (const output of ['shared', 'browser', 'exclusive']) {
 }
 
 // 同时要求矩阵完整并满足原有重建误差限制。
-execFileSync(process.execPath, [fileURLToPath(new URL('./phase-routes.mjs', import.meta.url)), base])
+execFileSync(process.execPath, [fileURLToPath(new URL('./phase-routes.mjs', import.meta.url)), base], { windowsHide: true })
 const data = read('phase-routes')
 for (const { key, route } of data.routes) {
   if (!key.startsWith('pcm-')) continue

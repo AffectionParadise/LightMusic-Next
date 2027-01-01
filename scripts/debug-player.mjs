@@ -112,6 +112,7 @@ if (import.meta.main && process.send && process.argv[2] === '--compile') {
 async function buildSnapshot(outDir) {
   if (!process.env.VSCODE_INSPECTOR_OPTIONS) return compilePlayer(outDir)
   const compiler = fork(fileURLToPath(import.meta.url), ['--compile', outDir], {
+    windowsHide: true,
     execArgv: [],
     env: { ...process.env, VSCODE_INSPECTOR_OPTIONS: '' }
   })

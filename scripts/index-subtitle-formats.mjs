@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 if (!process.argv[2]) throw Error('Usage: node scripts/index-subtitle-formats.mjs <SubtitleEdit checkout>')
 const repo = resolve(process.argv[2])
-const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim()
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { windowsHide: true, encoding: 'utf8' }).trim()
 const sha = git('rev-parse', 'HEAD')
 const folder = 'src/libse/SubtitleFormats'
 if (git('status', '--porcelain', '--', folder)) throw Error('Reference files have local changes')

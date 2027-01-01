@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-execFileSync(process.execPath, [fileURLToPath(new URL('focus-setup.mjs', import.meta.url))])
+execFileSync(process.execPath, [fileURLToPath(new URL('focus-setup.mjs', import.meta.url))], { windowsHide: true })
 const stereo = Buffer.alloc(147456 * 4)
 // 可复现的独立立体声素材。先以移动声像和短起音测试定位，再测试相关与反相高频。
 let seed = 1701

@@ -13,4 +13,4 @@ for (const path of ['dist', folder, folder + '/LightMusic Data']) {
 }
 if (process.platform !== 'win32')
   for (const name of ['runtime', 'notices'])
-    execFileSync(process.execPath, ['scripts/' + name + '.mjs'], { stdio: 'inherit' })
+    execFileSync(process.execPath, ['scripts/' + name + '.mjs'], { windowsHide: true, stdio: 'inherit' })

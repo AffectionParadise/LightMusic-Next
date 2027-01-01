@@ -80,7 +80,7 @@ try {
     return dir
   }
   const active = markedSession(process.pid)
-  const exited = markedSession(spawnSync(process.execPath, ['-e', '']).pid)
+  const exited = markedSession(spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid)
   const unmarked = mkdtempSync(join(sessions, 'session-'))
   const audio = resolve('快照测试.wav')
   writeFileSync(audio, silentWave())

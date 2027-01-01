@@ -99,6 +99,7 @@ try {
     const binary = join(install, update.exe)
     assert.equal(fs.readFileSync(previous, 'utf8'), 'old')
     execFileSync(process.execPath, ['tests/e2e/lx-ui.mjs'], {
+      windowsHide: true,
       stdio: 'inherit',
       timeout: 180000,
       env: {

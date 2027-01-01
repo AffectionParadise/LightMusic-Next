@@ -15,7 +15,7 @@ for (const mode of ['main', 'verify', 'steady', 'decay']) {
   fs.copyFileSync('reference.so', mode + '/reference.so')
   for (const script of ['fixture', 'focus-fixture']) {
     const tool = fileURLToPath(new URL('./' + script + '.mjs', import.meta.url))
-    execFileSync(process.execPath, [tool, script === 'fixture' ? '--' + mode : mode], { cwd: mode })
+    execFileSync(process.execPath, [tool, script === 'fixture' ? '--' + mode : mode], { cwd: mode, windowsHide: true })
   }
 }
 

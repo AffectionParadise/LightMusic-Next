@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs'
-execFileSync(process.execPath, [fileURLToPath(new URL('./phase-setup.mjs', import.meta.url))])
+execFileSync(process.execPath, [fileURLToPath(new URL('./phase-setup.mjs', import.meta.url))], { windowsHide: true })
 const template = JSON.parse(fs.readFileSync('stereo/full.json'))
 const tones = JSON.parse(fs.readFileSync('verify/full.json')).tones
 const list = []

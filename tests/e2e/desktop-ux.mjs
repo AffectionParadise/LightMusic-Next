@@ -56,10 +56,11 @@ try {
           'powershell.exe',
           [
             '-NoProfile',
+            '-NonInteractive',
             '-Command',
             `[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-Process -Id ${info.pid} | Select-Object ProcessName,MainWindowTitle,Description | ConvertTo-Json -Compress`
           ],
-          { encoding: 'utf8' }
+          { windowsHide: true, encoding: 'utf8' }
         )
       )
       console.log('Windows', details)

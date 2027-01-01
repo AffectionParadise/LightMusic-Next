@@ -21,7 +21,7 @@ const files = execFileSync(
     'icon/brand',
     'LICENSE'
   ],
-  { encoding: 'utf8' }
+  { windowsHide: true, encoding: 'utf8' }
 )
   .split('\0')
   .filter((file) => file && file !== r + 'META-INF/lightmusic/NOTICE.md')
