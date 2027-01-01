@@ -12,9 +12,24 @@ main,
   position: relative;
   overflow: hidden;
 }
+/* 全屏时弹窗移入视频节点。只在弹窗层恢复应用配色，视频控制栏和画面字幕仍用深色底上的高对比配色。 */
+main {
+  --app-fg: var(--fg);
+  --app-base: var(--base);
+  --app-accent: var(--accent);
+  --app-overlay-accent: var(--overlay-accent);
+}
+.video:fullscreen > .popup-layer {
+  --fg: var(--app-fg);
+  --base: var(--app-base);
+  --accent: var(--app-accent);
+  --overlay-accent: var(--app-overlay-accent);
+  color: var(--fg);
+}
 main,
 .mini,
-.desktop {
+.desktop,
+.video:fullscreen > .popup-layer {
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   --muted: color-mix(in srgb, var(--fg) 64%, transparent);
   --line: color-mix(in srgb, var(--fg) 18%, transparent);

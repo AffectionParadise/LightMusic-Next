@@ -129,7 +129,10 @@ try {
   await resize(smallest, 1)
   await checkFrame()
   assert.deepEqual(await quality.getByRole('button').allTextContents(), levels)
-  await send({ type: 'settings', patch: { language: 'en', theme: 'day' } })
+  await send({ type: 'settings', patch: {
+    language: 'en', theme: 'day', followOS: false, appearanceMode: 'light', cardMaterial: 'liquid'
+  } })
+  await w.locator('main.light[data-card-material="liquid"]').waitFor()
   await w.mouse.move(2, 2)
   for (const zoom of [1.25, 1.5, 1.75, 2]) {
     await resize(smallest, zoom)
@@ -219,6 +222,7 @@ try {
   await stats.waitFor({ state: 'hidden' })
   assert(await trigger.evaluate(el => document.activeElement === el))
 
+  const windowSurfaces = new Map()
   async function checkTools(fullscreen) {
     await button('Playback tools').click()
     const tools = w.getByRole('dialog', { name: 'Playback tools' })
@@ -229,6 +233,8 @@ try {
     for (const name of ['Subtitles', 'Edit', 'Practice', 'Chapters', 'Playback']) {
       const tab = tabs.getByRole('button', { name, exact: true })
       if (name !== 'Subtitles') await w.keyboard.press('ArrowRight')
+      if (name === 'Edit') await tools.locator('.caption-edit textarea').first().waitFor()
+      if (name === 'Playback') await tools.locator('.sleep-preview').waitFor()
       await settle()
       assert.equal(await tab.getAttribute('aria-pressed'), 'true')
       assert(await tab.evaluate(el => {
@@ -237,6 +243,18 @@ try {
       }), name)
       assert(await tools.locator('.tool-body').evaluate(el =>
         el.clientHeight > 40 && el.scrollWidth <= el.clientWidth + 1), name)
+      // 全屏弹窗挂在深色视频容器内，文字、分组和预览仍须沿用窗口模式下的应用主题。
+      const surfaces = await tools.evaluate(el => {
+        const surface = node => {
+          const s = getComputedStyle(node)
+          return [s.color, s.backgroundColor, s.borderTopColor, s.backdropFilter, s.boxShadow]
+        }
+        return [el, ...el.querySelectorAll('.tool-section, .caption-edit, .sleep-card, .sleep-preview')].map(surface)
+      })
+      assert.ok(surfaces.length > 1, name + ' cards')
+      if (fullscreen) assert.deepEqual(surfaces, windowSurfaces.get(name), name + ' fullscreen palette')
+      else windowSurfaces.set(name, surfaces)
+      if (name === 'Subtitles') await shot(fullscreen ? 'tools-fullscreen' : 'tools-window')
     }
     await tools.getByRole('button', { name: 'Close', exact: true }).click()
     await tools.waitFor({ state: 'detached' })

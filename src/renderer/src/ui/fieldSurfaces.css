@@ -1,6 +1,7 @@
 /* 共享纯色跟随主题和封面强调色。 */
 main,
 .cinema .video,
+.video:fullscreen > .popup-layer,
 .mini {
   --control-edge: color-mix(in srgb, var(--fg) 16%, transparent);
   --control-well: color-mix(in srgb, var(--base) 87%, var(--fg));

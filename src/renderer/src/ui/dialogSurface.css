@@ -9,6 +9,7 @@ main,
 .mini,
 .desktop,
 .cinema .video,
+.video:fullscreen > .popup-layer,
 .theme .dialog.editing-theme,
 main:has(.editing-theme) .color-picker,
 [data-dialog-blend] {
@@ -131,7 +132,7 @@ main:has(.editing-theme) .color-picker {
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  main, .mini, .desktop, .cinema .video,
+  main, .mini, .desktop, .cinema .video, .video:fullscreen > .popup-layer,
   .theme .dialog.editing-theme,
   main:has(.editing-theme) .color-picker {
     --dialog-strength: 0%;

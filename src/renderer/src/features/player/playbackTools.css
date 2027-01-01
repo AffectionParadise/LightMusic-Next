@@ -212,12 +212,16 @@
   max-width: 47%;
   overflow-wrap: anywhere;
 }
+.playback-tools .tool-wave,
+.caption-edit details {
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  background: var(--card-well);
+}
 .playback-tools .tool-wave {
   display: flex;
   gap: 0;
   width: 100%;
-  border-radius: var(--field-radius);
-  background: var(--card-well);
   height: 80px;
   overflow: hidden;
   cursor: crosshair;
@@ -236,6 +240,12 @@
 .caption-edit textarea {
   --textarea-limit: max(150px, 40vh);
 }
+.caption-edit details {
+  --summary-inset: 12px;
+}
+.caption-edit details::details-content {
+  padding: 0 var(--summary-inset) 8px;
+}
 .caption-edit .media-actions > span:not(.lm-spinner) {
   font-size: 13px;
   color: var(--muted);
@@ -251,7 +261,8 @@
   .playback-tools .caption-edit {
     padding: 10px 12px;
   }
-  .playback-tools details.tool-section {
+  .playback-tools details.tool-section,
+  .caption-edit details {
     --summary-inset: 8px;
   }
 }

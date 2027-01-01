@@ -140,8 +140,10 @@
 }
 .sleep-card .sleep-preview {
   margin-top: 14px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  background: var(--card-well);
 }
 .sleep-card :is(.sleep-warning, [role='alert'], .sleep-preview p:first-child) {
   color: var(--fg);
@@ -205,6 +207,7 @@
   border: none;
   background: none;
   box-shadow: none;
+  backdrop-filter: none;
 }
 .sleep-dialog .sleep-heading {
   font-size: 19px;
