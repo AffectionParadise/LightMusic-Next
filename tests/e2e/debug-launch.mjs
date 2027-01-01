@@ -118,7 +118,10 @@ await withSnapshot(
   async (snapshot, env) => {
     assert.equal(env.LIGHTMUSIC_PROFILE, dir.path)
     env.LIGHTMUSIC_DEBUG_RENDERER = main.env.LIGHTMUSIC_DEBUG_RENDERER
-    const app = await electron.launch({ env, args: [snapshot, '--mute-audio'] })
+    // 快照检查本地播放进度和舞台，不需要与并行的独占验收争用物理声卡。
+    const args = [snapshot, '--mute-audio']
+    if (process.platform === 'win32') args.push('--disable-audio-output')
+    const app = await electron.launch({ env, args })
     let closing
     using exitTiming = debugExit('快照', () => Date.now() - closing)
     const session = ownApplication(app, exitTiming)

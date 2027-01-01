@@ -10,8 +10,8 @@ function fixture(reconnect?: () => Promise<void>) {
     resume: vi.fn(async () => { clock.state = 'running' }),
     suspend: vi.fn(async () => { clock.state = 'suspended' })
   })
-  const media = { seeking: false, paused: false, readyState: 4 }
-  const state = { session: 17, route: 2, media, started: true, playing: true }
+  const media = { seeking: false, paused: false, readyState: 4, currentTime: 12.639 }
+  const state = { session: 17, route: 2, epoch: 1, media, started: true, playing: true }
   const play = vi.fn()
   const stop = watchRenderClock(clock as unknown as AudioContext, () =>
     state.playing ? { ...state } : null, play, reconnect)
@@ -153,3 +153,40 @@ it('ignores decoder buffering and advancing silence, bounds retries and rearms o
   expect(clock.resume).toHaveBeenCalledTimes(6)
   stop()
 })
+
+it('音频图报告运行但恢复后两个时钟仍停滞时，只重连同一输出一次', async () => {
+  const reconnect = vi.fn(async () => {})
+  const { clock, media, play, stop } = fixture(reconnect)
+  await vi.advanceTimersByTimeAsync(2319)
+  expect(clock.state).toBe('running')
+  expect(clock.resume).toHaveBeenCalledOnce()
+  expect(reconnect).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(reconnect).toHaveBeenCalledOnce()
+  expect(media.currentTime).toBe(12.639)
+  expect(play).not.toHaveBeenCalled()
+  stop()
+})
+
+it.each(['图时钟', '媒体时钟', '缓冲', '暂停', '定位', '会话', '设备', '代次', '关闭', '媒体元素', '未启动'])(
+  '等待渲染恢复期间发生%s变化时不重连旧输出', async reason => {
+    const reconnect = vi.fn(async () => {})
+    const { clock, state, media, stop } = fixture(reconnect)
+    await vi.advanceTimersByTimeAsync(2140)
+    expect(clock.resume).toHaveBeenCalledOnce()
+    if (reason === '图时钟') clock.currentTime += 0.02
+    if (reason === '媒体时钟') media.currentTime += 0.02
+    if (reason === '缓冲') media.readyState = 2
+    if (reason === '暂停') media.paused = true
+    if (reason === '定位') media.seeking = true
+    if (reason === '会话') state.session++
+    if (reason === '设备') state.route++
+    if (reason === '代次') state.epoch++
+    if (reason === '关闭') stop()
+    if (reason === '媒体元素') state.media = { ...media }
+    if (reason === '未启动') state.started = false
+    await vi.advanceTimersByTimeAsync(300)
+    expect(reconnect).not.toHaveBeenCalled()
+    stop()
+  }
+)

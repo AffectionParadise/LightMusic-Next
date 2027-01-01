@@ -8,11 +8,18 @@ import { ownApplication, temporaryProfile } from '../helpers/electron-session.mj
 import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 import { debugExit } from '../helpers/debug-exit.mjs'
 import { capturePlayback, reportFirstScreen, watchAudioGraph } from '../helpers/hot-playback.mjs'
+import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 
 // 并行热更新测试各自启动 esbuild，避免每个实例都占满可用处理器。
 process.env.GOMAXPROCS ??= '2'
 const stress = process.argv.includes('--stress')
+// Windows 上静音的 Chromium 也会占用默认设备。常规热更新保留实时解码和音频图，使用空输出。
+const device = process.argv.includes('--device-output')
+using output = {
+  args: process.platform === 'win32' && !device ? ['--disable-audio-output'] : [],
+  [Symbol.dispose]: device ? await reserveAudioOutput() : () => {}
+}
 const started = performance.now()
 let requests = 0, completed = 0, lastResponse
 const { config } = await resolveConfig({}, 'serve', 'development')
@@ -91,7 +98,7 @@ try {
   delete env.ELECTRON_RUN_AS_NODE
   const app = await launchDebugApplication(() => electron.launch({
     // 后台窗口不参与桌面激活，仍需处理首屏模块和真实的热更新。
-    args: [resolve('.'), '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+    args: [resolve('.'), '--mute-audio', ...output.args, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
     env
   }))
   using exitTiming = stress ? debugExit('开发') : undefined
@@ -168,7 +175,7 @@ try {
   await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number((await audio()).session))
   await waitClock(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
   // 让音频模块在网络中等待，确认旧图持续发声，避免只检查更新后的最终进度而漏掉中途停顿。
-  const trace = stress ? await capturePlayback(w, dev) : undefined
+  const trace = stress ? await capturePlayback(w, dev, graphs) : undefined
   async function update(name) {
     const entry = await client.moduleGraph.getModuleByUrl(name)
     assert.ok(entry)

@@ -3,7 +3,7 @@ type Target = {
   session: number
   epoch?: number
   route: number
-  media: Pick<HTMLMediaElement, 'seeking' | 'paused' | 'readyState'>
+  media: Pick<HTMLMediaElement, 'seeking' | 'paused' | 'readyState' | 'currentTime'>
   started: boolean
 }
 type Clock = Pick<AudioContext, 'currentTime' | 'state' | 'resume' | 'suspend' | 'addEventListener' | 'removeEventListener'>
@@ -35,14 +35,14 @@ export function watchRenderClock(
     return task && !task.media.seeking ? task : null
   }
   // 设备状态改变时音频请求可能仍未完成，每秒轮询前释放占位并复查实际上下文。
-  async function settle(operation: Promise<void>) {
+  async function settle(operation?: Promise<void>, limit = 800) {
     let timeout: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<void>((resolve) => {
       release = resolve
-      timeout = setTimeout(resolve, 800)
+      timeout = setTimeout(resolve, limit)
     })
     try {
-      await Promise.race([operation, deadline])
+      await (operation ? Promise.race([operation, deadline]) : deadline)
     } finally {
       clearTimeout(timeout)
       release = undefined
@@ -54,14 +54,24 @@ export function watchRenderClock(
     pending = true
     next = Date.now() + 1000 * 2 ** attempts++
     try {
-      if (ctx.state === 'running') await settle(ctx.suspend())
+      const frozen = ctx.state === 'running' ? ctx.currentTime : undefined
+      const position = task.media.currentTime
+      if (frozen !== undefined) await settle(ctx.suspend())
       if (!same(task, current())) return
       await settle(ctx.resume())
-      // WASAPI 被抢占后即使其他进程已释放设备，Chromium 的恢复请求仍可能一直挂起。
-      if (reconnect && task.started && ctx.state === 'suspended' && same(task, current())) {
-        await settle(reconnect())
-        if (!same(task, current())) return
-        if (ctx.state === 'suspended') await settle(ctx.resume())
+      if (reconnect && task.started && same(task, current())) {
+        // 端点被抢占时，恢复请求可能一直挂起，也可能已返回运行状态却没有任何新音频块。
+        // 留出多个输出周期，仅在同一会话的媒体与渲染时钟都没有前进时重连原输出。
+        const stopped = () => frozen !== undefined && ctx.state === 'running' && ctx.currentTime === frozen &&
+          !task.media.paused && task.media.readyState >= 3 && task.media.currentTime === position
+        if (stopped()) await settle(undefined, 320)
+        const live = current()
+        if (!live || !same(task, live)) return
+        if (ctx.state === 'suspended' || (live.started && stopped())) {
+          await settle(reconnect())
+          if (!same(task, current())) return
+          if (ctx.state === 'suspended') await settle(ctx.resume())
+        }
       }
       // 上次采样在重置前，需留足一个渲染周期。
       last = -1

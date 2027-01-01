@@ -19,11 +19,26 @@ export async function watchAudioGraph(page) {
 
 // 采样不依赖下一次绘制。若时钟检查超时，已收到的采样可区分媒体等待与渲染端迟滞。
 // 仅在 --stress 下使用合成信号的测试窗口，不保存媒体、页面内容或堆快照。
-export async function capturePlayback(page, session) {
+export async function capturePlayback(page, session, graphs) {
   const samples = []
-  await page.exposeFunction('reportHotClock', sample => {
+  let reading = false
+  await page.exposeFunction('reportHotClock', async sample => {
+    const last = samples.at(-1)
     if (samples.length >= 24) samples.shift()
     samples.push(sample)
+    // 仅在可播媒体连续不前进时读取一次渲染时钟。诊断连接排队时不叠加请求。
+    if (reading || !last || last[1] !== sample[1] || last[2] !== sample[2] ||
+        sample[4] || sample[5] < 3 || sample[6] || graphs?.size !== 1) return
+    const [contextId] = graphs
+    reading = true
+    try {
+      const { realtimeData } = await session.send('WebAudio.getRealtimeData', { contextId })
+      sample.push(Math.round(realtimeData.currentTime * 1000))
+    } catch {
+      // 冷切歌可以关闭旧图。保留原始媒体时刻，音频图归属由主测试独立判断。
+    } finally {
+      reading = false
+    }
   })
   await session.send('Performance.enable')
   const probe = await page.evaluateHandle(async () => {
@@ -60,7 +75,7 @@ export async function capturePlayback(page, session) {
       }
     },
     report() {
-      console.error('最近时钟 [页面毫秒, 会话, 媒体毫秒, 界面毫秒, 暂停, 就绪级别, 定位中]', JSON.stringify(samples))
+      console.error('最近时钟 [页面毫秒, 会话, 媒体毫秒, 界面毫秒, 暂停, 就绪级别, 定位中, 停滞时的音频图毫秒]', JSON.stringify(samples))
     }
   }
 }
