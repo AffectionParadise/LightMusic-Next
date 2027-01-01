@@ -1,4 +1,4 @@
-// 仅在本地 Windows 11 桌面显式运行。使用独立资料、离线登录页和本机 OBS 端口。
+// 仅在本地 Windows 桌面显式运行。使用独立资料、离线登录页和本机 OBS 端口。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -9,7 +9,8 @@ import { _electron as electron } from 'playwright'
 import { sample } from '../helpers/hls-sample.mjs'
 import { waitForMiniReady } from '../helpers/mini-ready.mjs'
 
-if (process.platform !== 'win32' || Number(release().split('.')[2]) < 22000) process.exit(0)
+assert.equal(process.platform, 'win32', '需要 Windows 本地桌面')
+const pipMode = Number(release().split('.')[2]) < 22000 ? 'flat' : 'system'
 assert(process.argv.includes('--desktop-pixels'), 'Supply --desktop-pixels on a local desktop')
 const { checkWindowPixels, frameOrigin } = await import('../helpers/window-edge-pixels.mjs')
 const only = process.argv.find((v) => v.startsWith('--only='))?.slice(7)
@@ -89,9 +90,9 @@ await run('pip', async ({ app, main, dir, send, patch, open, check }) => {
     // 贴边停靠时客户区外一个物理像素可能已属于任务栏，在屏幕中央测量完整外沿。
     await win.evaluate((w) => w.center())
     const label = reduce ? 'pip instant' : 'pip animated'
-    await check(pip, label, 'system')
+    await check(pip, label, pipMode)
     await win.evaluate((w) => w.setContentSize(531, 319))
-    await check(pip, label + ' resize', 'system')
+    await check(pip, label + ' resize', pipMode)
     await pip.close()
   }
 })

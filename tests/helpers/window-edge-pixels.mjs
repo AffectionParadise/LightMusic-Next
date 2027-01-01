@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import koffi from 'koffi'
 import { desktopProbe } from './main-corner-scan.mjs'
 import { blended, checkAlphaRim, checkRim, inRange } from './window-rim.mjs'
+import { capabilities, scenes, testSize } from './window-motion-model.mjs'
 
 const user = koffi.load('user32.dll')
 const gdi = koffi.load('gdi32.dll')
@@ -185,7 +186,31 @@ function measure(hwnd, mode, reference, name, edge) {
   }
 }
 
-export async function checkWindowPixels(app, page, name, mode, { resizeBacking = false } = {}) {
+export async function checkWindowPixels(app, page, name, mode, options = {}) {
+  const motion = process.env.LIGHTMUSIC_WINDOW_AUDIT && Object.hasOwn(scenes, name)
+  if (motion) {
+    const { route } = JSON.parse(process.env.LIGHTMUSIC_WINDOW_AUDIT)
+    const win = await app.browserWindow(page)
+    const { size, minimum, resizable } = await win.evaluate(w => ({
+      size: w.getSize(), minimum: w.getMinimumSize(), resizable: w.isResizable()
+    }))
+    if (capabilities(name, { resizable }).resize) {
+      const fit = testSize(route, size, minimum)
+      if (fit.some((v, i) => size[i] !== v)) {
+        await win.evaluate((w, values) => { w.setSize(...values); w.center() }, fit)
+        await delay(350)
+      }
+    }
+  }
+  await checkStill(app, page, name, mode, options)
+  if (motion) {
+    const { checkMotion } = await import('./window-motion.mjs')
+    await checkMotion(app, page, name, (label, maximized) =>
+      checkStill(app, page, name + ' ' + label, maximized ? 'flat' : mode))
+  }
+}
+
+async function checkStill(app, page, name, mode, { resizeBacking = false } = {}) {
   const win = await app.browserWindow(page)
   if (mode === 'native') {
     // 指针停在系统标题栏按钮上时，悬停色会延伸到第一行。只挪动测试窗口，保留用户的指针位置。

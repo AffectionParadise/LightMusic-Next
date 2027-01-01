@@ -1,4 +1,4 @@
-// 只在本地 Windows 11 桌面运行。合成后的亮点不会出现在 capturePage() 中。
+// 只在本地 Windows 桌面运行。合成后的亮点不会出现在 capturePage() 中。
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { release, tmpdir } from 'node:os'
@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 const build = Number(release().split('.')[2])
-if (process.platform !== 'win32' || build < 22000) process.exit(0)
+assert.equal(process.platform, 'win32', '需要 Windows 本地桌面')
 assert(process.argv.includes('--desktop-pixels'), 'Supply --desktop-pixels on a local desktop')
 const { checkWindowPixels } = await import('../helpers/window-edge-pixels.mjs')
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-corner-pixels-'))
@@ -36,9 +36,17 @@ try {
       return Object.entries(expected).every(([key, value]) => prefs[key] === value)
     }, patch)
   }
-  const check = async (label) => {
-    const material = await page.evaluate(async () => (await window.light.initial()).materialActive)
-    await checkWindowPixels(app, page, label, material ? 'material' : 'system')
+  const check = async (label, compatibility = false) => {
+    try {
+      const material = await page.evaluate(async () => (await window.light.initial()).materialActive)
+      const mode = compatibility || build < 22000 ? 'clip' : material ? 'material' : 'system'
+      await checkWindowPixels(app, page, label, mode, { resizeBacking: compatibility })
+    } catch (error) {
+      if (!process.env.LIGHTMUSIC_WINDOW_AUDIT) throw error
+      // 硬件验收保留失败退出码，并继续检查其他材质，不能用后续成功覆盖已发现的异常。
+      process.exitCode = 1
+      console.error('FAIL', label, error.message)
+    }
   }
   await check('startup')
   for (const material of ['mica', 'acrylic', 'none']) {
@@ -78,7 +86,7 @@ try {
   await patch({ shadow: false })
   await check('without shadow')
   await patch({ shadow: true, mainCornerCompatibility: true })
-  await checkWindowPixels(app, page, 'compatibility', 'clip', { resizeBacking: true })
+  await check('compatibility', true)
   await patch({ mainCornerCompatibility: false })
   await check('system')
   await send({ type: 'max' })
