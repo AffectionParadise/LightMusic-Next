@@ -8,6 +8,9 @@ const valid = (r?: Rect) => !!r && [r.x, r.y, r.width, r.height].every(Number.is
   r.width > 0 && r.height > 0
 const videoRatio = (aspect: number) => Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9
 
+// 取整校正的最大逻辑偏差也限定原生最小尺寸可预留的空间。
+export const pipRoundingLimit = 5
+
 // 外框和客户区分别取整。尺寸允许保留 1 DIP 的舍入差，但两者的边缘都要留在工作区内。
 export function correctPipFrame(area: Rect, target: Rect, frame: Rect, content: Rect, request = target) {
   function fit(axis: 'x' | 'y', size: 'width' | 'height') {
@@ -15,7 +18,7 @@ export function correctPipFrame(area: Rect, target: Rect, frame: Rect, content: 
     const end = Math.max(frame[axis] + frame[size], content[axis] + content[size])
     const extra = end - start - target[size]
     // 新屏可能仍上报旧屏的矩形。超过原生舍入范围时，交给下一轮重排。
-    if (Math.abs(extra) > 5 || Math.abs(start - request[axis]) > 5) return
+    if (Math.abs(extra) > pipRoundingLimit || Math.abs(start - request[axis]) > pipRoundingLimit) return
     const before = area[axis] - start
     const after = end - area[axis] - area[size]
     // 优先平移。只剩 1 DIP 时两端可能轮流越界，已平移过的轴再收窄请求，避免来回跳动。

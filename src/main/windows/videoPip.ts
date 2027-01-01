@@ -1,5 +1,5 @@
 import { systemPreferences, type BrowserWindow, type Rectangle } from 'electron'
-import { correctPipFrame, pipLimits, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
+import { correctPipFrame, pipLimits, pipRoundingLimit, restorePip, settlePip, type PipDisplay, type PipPlacement } from '../../core/videoPip'
 import { motionPlan } from '../../shared/graphics'
 import type { Command, Prefs } from '../../shared/model'
 import { playerUI } from './displaySession'
@@ -21,6 +21,18 @@ const same = (a: Rectangle, b: Rectangle) =>
 const still = (p: Prefs) => p.powerSave || motionPlan(p, systemPreferences.getAnimationSettings().prefersReducedMotion).overlays
 
 const fitsPip = ({ workArea }: PipDisplay) => workArea.width >= 320 && workArea.height >= 180
+// Windows 会先把 setBounds 请求钳到原生下限，再向外取整窗口和客户区。
+// 屏幕接近逻辑最小尺寸时，须给末帧反向校正留出原生舍入余量。存盘、拖动和比例仍用原下限。
+function nativeLimits(area: Rectangle, aspect: number) {
+  const limits = pipLimits(area, aspect)
+  if (process.platform !== 'win32') return limits
+  return {
+    ...limits,
+    minWidth: Math.min(limits.minWidth, area.width - pipRoundingLimit),
+    minHeight: Math.min(limits.minHeight, area.height - pipRoundingLimit)
+  }
+}
+
 function layout(main: BrowserWindow, aspect: number, store: Store, saved?: PipPlacement) {
   const usable = windowDisplays().filter(fitsPip)
   const fallback = matchingDisplay(main.isMinimized() ? main.getNormalBounds() : main.getBounds(), usable)
@@ -66,7 +78,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     if (!detached && store.prefs().rememberPip) store.write(base)
   }
   const lock = (display = base.display) => {
-    const { minWidth, minHeight, ratio } = pipLimits(display.workArea, aspect)
+    const { minWidth, minHeight, ratio } = nativeLimits(display.workArea, aspect)
     win.setMinimumSize(minWidth, minHeight)
     win.setAspectRatio(store.prefs().pipLock ? ratio : 0)
   }
@@ -252,7 +264,7 @@ export function videoPip(main: BrowserWindow, videoSession: () => number | undef
     const saved = store.prefs().rememberPip ? store.read() : undefined
     const placement = layout(main, token.aspect, store, saved)
     if (!placement) return { action: 'deny' }
-    const { minWidth, minHeight } = pipLimits(placement.display.workArea, token.aspect)
+    const { minWidth, minHeight } = nativeLimits(placement.display.workArea, token.aspect)
     opening = { placement, aspect: token.aspect }
     return {
       action: 'allow',

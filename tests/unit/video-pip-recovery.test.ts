@@ -43,11 +43,17 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
     isMinimized: () => false, isDestroyed: () => false, isVisible: () => true,
     setMinimumSize: vi.fn(), setAspectRatio: vi.fn(), getBounds: () => rect,
     getContentBounds: () => {
+      if (online.id === 5) return { ...rect, x: rect.x - 1, width: rect.width + 3, height: rect.height + 2 }
       if (online.id === 3) return { ...rect, width: rect.width + 2 }
       if (online.id === 4) return { ...rect, height: rect.height + 1 }
       return rect
     },
     setBounds: (bounds: Rectangle) => {
+      if (online.id === 5) {
+        const [w, h] = win.setMinimumSize.mock.calls.at(-1)!
+        rect = { ...bounds, width: Math.max(w, bounds.width), height: Math.max(h, bounds.height) }
+        return
+      }
       rect = online.id === 3 ? { ...bounds, width: bounds.width + 1 } : bounds
       if (online.id === 4) rect = { ...bounds, y: bounds.y + 1 }
     }
@@ -82,9 +88,18 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
       expect(win.getContentBounds().width).toBe(408)
       expect(write).not.toHaveBeenCalled()
     }
+    if (process.platform === 'win32') {
+      // 175% 的 320 × 180 工作区，原生请求必须能收至 317 × 178，才能容纳最终客户区。
+      online = { id: 5, workArea: { x: 55, y: 75, width: 320, height: 180 } }
+      screen.emit('display-added')
+      vi.advanceTimersByTime(1060)
+      expect(win.getContentBounds()).toEqual(online.workArea)
+      expect(write).not.toHaveBeenCalled()
+    }
     online = home
     screen.emit('display-added')
     vi.advanceTimersByTime(1060)
+    expect(win.setMinimumSize).toHaveBeenLastCalledWith(320, 180)
     expect(rect).toEqual(initial)
     expect(write).toHaveBeenLastCalledWith({ display: home, bounds: initial })
     win.emit('will-move')
