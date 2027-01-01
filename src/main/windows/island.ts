@@ -30,6 +30,7 @@ type Source = {
   lookup: LyricsLookup
   send: (command: Command) => Promise<string>
   visit: VisitCredit
+  permission: (online: boolean | undefined) => void
   closed: () => void
 }
 
@@ -174,6 +175,11 @@ export function musicIsland(source: Source) {
   }
   function setting(action: IslandSetting) {
     if (disposed) return
+    // 设置页只能撤销，重复点击或连接切换后不得把新连接的许可打开。
+    if (action === 'revokeOnline') {
+      if (playback.snapshot().media?.online) playback.act('online')
+      return
+    }
     dismiss(false)
     cancelMove()
     if (['find', 'reset', 'undo', 'return'].includes(action)) beforeFocus = undefined

@@ -363,11 +363,12 @@ export function desktopSections(props: Controls): SettingSection[] {
                 : s.startupSmtc !== s.prefs.nativeSmtc && s.mediaBackend !== 'failed' && cn(' · 重启后生效', ' · Restart required')}
             </p>
           </>}
+          {check('privateControls', cn('隐藏系统媒体信息', 'Hide system metadata'))}
           {segmented('systemMediaCover', cn('媒体卡片封面', 'System artwork'), [
             ['off', cn('关闭', 'Off')], ['300', '300'], ['512', '512'], ['1024', '1024'], ['original', cn('原图', 'Original')]
           ])}
           <Reveal>{s.prefs.privateControls && <p className="desk-hint">
-            {cn('已在播放工具中隐藏系统媒体信息，封面也会隐藏。', 'System metadata and artwork are hidden in Playback tools.')}
+            {cn('已隐藏系统媒体卡片的曲目信息、封面与进度。关闭后恢复所选封面规格。', 'Metadata, artwork and position are hidden. Turn off to restore the chosen artwork size.')}
           </p>}</Reveal>
         </>
       )

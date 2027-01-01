@@ -26,7 +26,7 @@ export function mediaSections(
     },
     {
       title: cn('视频', 'Video'),
-      keywords: 'MV 字幕 音量 视频 Video',
+      keywords: 'MV 字幕 音量 视频 高对比度字幕 ASS 排版 Video captions',
       body: (
         <>
           {segmented('videoMode', cn('视频结束时', 'On video end'), [
@@ -48,6 +48,10 @@ export function mediaSections(
           {check('resumeVideo', cn('关闭视频后恢复原曲', 'Resume music after video'))}
           {check('videoRemaining', cn('显示视频剩余时间', 'Show time left in video'))}
           {range('videoSpeed', cn('视频播放速度', 'Video speed'), 0.5, 2, 0.05)}
+          {check('highContrastCaptions', cn('高对比字幕', 'High contrast captions'))}
+          <Reveal>{s.prefs.highContrastCaptions && <p className="pref-note">{cn(
+            '已暂时停用 ASS 原有颜色和定位，关闭后恢复。', 'ASS colors and positioning are suspended until you turn this off.'
+          )}</p>}</Reveal>
           {range('subtitleOffset', cn('字幕偏移（秒）', 'Subtitle offset'), -30, 30, 0.1)}
           {range('subtitleSize', cn('字幕字号', 'Subtitle size'), 12, 56)}
         </>

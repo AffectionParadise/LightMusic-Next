@@ -314,6 +314,7 @@ export type State = {
   queueView?: QueueView
   canUndo: boolean
   island?: boolean
+  islandOnline?: boolean
   islandPosition?: import('./island').IslandPreferences
   desktop: boolean
   mini: boolean

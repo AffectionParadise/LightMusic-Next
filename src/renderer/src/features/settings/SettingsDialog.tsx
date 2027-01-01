@@ -141,7 +141,7 @@ export function SettingsDialog({
           reduceOverlays={motion.overlays}
 
           pages={{
-            graphics: graphicsSections(sharedParts),
+            graphics: graphicsSections({ ...sharedParts, open }),
             desktop: desktopSections({
               ...sharedParts,
               check,

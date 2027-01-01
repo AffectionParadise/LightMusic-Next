@@ -48,7 +48,7 @@ export function settingControls({ s, en, send, set, open }: Shared) {
       label,
       <label>
         <span>{label}</span>
-        <input type="checkbox" disabled={disabled} checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
+        <input type="checkbox" disabled={disabled} checked={!!p[k]} onChange={(e) => set({ [k]: e.target.checked })} />
       </label>
     )
   const shuffleStyles = check(

@@ -10,6 +10,7 @@ import type { Shared } from '../../lib/appContract'
 import { useMotion } from '../../lib/useMotion'
 import type { SettingSection } from './SettingsPanel'
 import { ChoiceSetting, SettingRow } from './SettingExplanation'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { StageCheck } from './StageCheck'
 import './graphics.css'
 
@@ -260,7 +261,16 @@ function SamplingReport({ s, en, set }: Props) {
   )
 }
 
-export function graphicsSections({ s, en, set }: Props): SettingSection[] {
+function SpectrumLimit({ s, en }: Pick<Props, 's' | 'en'>) {
+  const { reduce } = useMotion(s.prefs)
+  const { powerSave, spectrumFps } = s.prefs
+  const reason = powerSave ? (en ? 'Power saving' : '节能模式') : (en ? 'Reduced motion' : '减少动画')
+  return <p className="pref-note" role="status">{powerSave || reduce
+    ? en ? `${reason} limits the spectrum to 12 fps. The saved rate is unchanged.` : `${reason}将频谱限制为每秒 12 帧，原有设置保留。`
+    : spectrumFps ? `${en ? 'Spectrum limit' : '频谱帧率上限'} · ${spectrumFps} FPS` : en ? 'Spectrum follows the display' : '频谱跟随屏幕刷新率'}</p>
+}
+
+export function graphicsSections({ s, en, set, open }: Props & Pick<Shared, 'open'>): SettingSection[] {
   const p = s.prefs
   const sampling = { ...samplingDefaults, ...p.foliaDisplay.sampling }
   const help = { ssaa: 'foliaSSAA', msaa: 'foliaMSAA', smooth: 'foliaSmooth',
@@ -325,11 +335,14 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
     },
     {
       title: cn('渲染质量', 'Rendering'),
+      entries: [{ label: cn('频谱设置', 'Spectrum settings'), aliases: '频谱帧率 刷新率 节能 上限 spectrum fps' }],
       keywords:
         'Folia 分辨率 清晰度 帧率上限 抗锯齿 超采样 多重采样 SSAA MSAA Linux 卡死 光辉 画质 静态模式 FPS quality antialias resolution',
       body: (
         <>
           {flag('powerSave', '节能模式', 'Power saving')}
+          <NavigationRow icon="spectrum" label={cn('频谱设置', 'Spectrum settings')} onClick={() => open('spectrum')} />
+          <SpectrumLimit s={s} en={en} />
           {flag('staticLyrics', '静态歌词模式', 'Static lyrics')}
           {choice(
             'visualizerFps',

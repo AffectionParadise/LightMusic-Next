@@ -54,7 +54,8 @@ export const pageGroups = {
     group('背景模糊与明暗', 'Background blur and shade', 'blur', 'shade')
   ],
   mini: [group('迷你窗口与播放条', 'Mini window and controls', ...keys(miniDefaults))],
-  desktop: [group('窗口、缩放与动态壁纸', 'Window, zoom and live wallpaper', 'close', ...keys(desktopDefaults))],
+  desktop: [group('窗口、缩放与动态壁纸', 'Window, zoom and live wallpaper', 'close', ...keys(desktopDefaults)),
+    group('隐藏系统媒体信息', 'Hide system metadata', 'privateControls')],
   graphics: [
     group('动效、渲染与显卡', 'Motion, rendering and GPU', 'reduce', 'reduceListMotion', 'powerSave', ...keys(graphicsDefaults))
   ],
@@ -66,10 +67,10 @@ export const pageGroups = {
     group('响度与淡入淡出', 'Loudness and fades', 'replay', 'smartGain', 'albumGain', 'smartTarget', 'smoothPause',
       'pauseFadeMs', 'resumeFadeMs', 'fadeStop', 'stopFadeMs', 'transcodeFallback', 'keepEffects'),
     group('队列与播放行为', 'Queue and playback behavior', 'queuePlacement', 'doubleClick', 'shuffleRoundNoRepeat',
-      'autoResume', 'savePosition', 'preventDisplaySleep', 'voiceInputPause', 'seekStep', 'remaining'),
+      'autoResume', 'savePosition', 'rememberLongMedia', 'preventDisplaySleep', 'voiceInputPause', 'seekStep', 'remaining'),
     group('音质与画质', 'Audio and video quality', 'playQuality', 'preferLossless', 'mvQuality'),
     group('视频与字幕', 'Video and subtitles', 'videoMode', 'separateVideoVolume', 'videoFocus', 'videoOnly',
-      'videoSeek', 'videoHideMs', 'resumeVideo', 'videoRemaining', 'videoSpeed', 'subtitleOffset', 'subtitleSize'),
+      'videoSeek', 'videoHideMs', 'resumeVideo', 'videoRemaining', 'videoSpeed', 'subtitleOffset', 'subtitleSize', 'highContrastCaptions'),
     group('视频画中画', 'Picture in picture', 'pipLock', 'pipSnap', 'rememberPip')
   ],
   output: [

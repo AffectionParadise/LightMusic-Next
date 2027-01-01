@@ -50,12 +50,12 @@ export const playbackSettingsHelp = {
     'Load the next online track early. Normally allow 5 seconds beyond the transition. AutoMix and repeat transitions that need new analysis after a source switch allow at least 80 seconds or the transition plus 8 seconds, whichever is longer. Timing follows playback progress. Low buffer levels or a busy audio device may delay loading.'
   ],
   rememberLongMedia: [
-    '时长至少 10 分钟时，重新打开可从上次位置继续。开头 3 秒内、最后 5 秒和隐私播放不续播。关闭后不再更新进度，已有位置仍保留。',
-    'Resume tracks of 10 minutes or more, except in private playback, before 3 seconds or in the final 5 seconds. Turning this off stops position updates and keeps existing bookmarks.'
+    '按曲目记住达到时长门槛的节目，与启动时的播放进度分开。开头 3 秒内、最后 5 秒和隐私播放不续播。关闭后不再更新进度，已有位置仍保留。',
+    'Keep individual positions for qualifying tracks separately from startup resume, except in private playback, before 3 seconds or in the final 5 seconds. Turning this off stops position updates and keeps existing bookmarks.'
   ],
   privateControls: [
-    '隐藏系统媒体卡片中的曲名、专辑、歌手与封面。仍可播放、暂停和切歌。',
-    'Hide title, album, artist and artwork. Play, pause and track controls remain available.'
+    '隐藏系统媒体卡片中的曲目信息、进度与封面。仍可播放、暂停和切歌。不会关闭 OBS、Discord 或搜索记录。',
+    'Hide system metadata, position and artwork without changing OBS, Discord or search history. Play, pause and track controls remain available.'
   ],
   nativeSmtc: [
     '重启后由轻音登记 Windows 媒体会话。支持播放、暂停、切歌和定位，运行时使用 Windows PowerShell。关闭后重启恢复 Chromium。',

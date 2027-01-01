@@ -63,7 +63,7 @@ export function PlaybackPreferences({ s, en, send, cmd }: Pick<Shared, 's' | 'en
             <input
               type="checkbox"
               checked={s.prefs.rememberLongMedia}
-              onChange={() => cmd('remember')}
+              onChange={(e) => send({ type: 'settings', patch: { rememberLongMedia: e.target.checked } })}
             />
           </SettingRow>
           <SettingRow
@@ -74,7 +74,7 @@ export function PlaybackPreferences({ s, en, send, cmd }: Pick<Shared, 's' | 'en
             <input
               type="checkbox"
               checked={s.prefs.privateControls}
-              onChange={() => cmd('private')}
+              onChange={(e) => send({ type: 'settings', patch: { privateControls: e.target.checked } })}
             />
           </SettingRow>
         </div>

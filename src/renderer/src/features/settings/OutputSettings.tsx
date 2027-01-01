@@ -39,7 +39,7 @@ export function outputSections(
           {check('restoreOutput', cn('重连后恢复所选设备', 'Restore reconnected output'))}
           {check('pauseOnDisconnect', cn('所选设备断开时暂停', 'Pause on output loss'))}
           <Reveal>
-            {(provider || warning) && <p role="status">{provider || warning}</p>}
+            {(provider || warning) && <p role="status">{[provider, warning].filter(Boolean).join(' · ')}</p>}
           </Reveal>
           <Reveal>
             {p.output !== 'browser' && (
@@ -66,7 +66,7 @@ export function outputSections(
                     'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
                   )}
                 </p>
-                {info && <p>{info}</p>}
+                {info && <p role="status">{cn('当前输出', 'Active output')} · {info}</p>}
               </>
             )}
           </Reveal>

@@ -44,6 +44,10 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
           </SettingRow>
         ))}
       </div>
+      <p className="pref-note">{tr(
+        '仅补齐所选字段的空缺。请核对专辑和封面版本。分隔线下的音源只在本次确认后使用，写回文件前可复核。',
+        'Fill missing fields only. Check album and cover editions before writing. Sources below the divider require approval for this run.'
+      )}</p>
       <div className="library-match">
         <SettingExplanation
           pref="fillLocal"

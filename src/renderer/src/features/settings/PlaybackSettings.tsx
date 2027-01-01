@@ -283,6 +283,7 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
         <>
           {check('autoResume', cn('启动时自动继续播放', 'Resume playback at startup'))}
           {check('savePosition', cn('记住播放进度', 'Remember position'))}
+          {check('rememberLongMedia', cn('记住长节目进度', 'Remember long media'))}
           {check('preventDisplaySleep', cn('播放时保持屏幕常亮', 'Keep display awake during playback'))}
           <Reveal>
             {p.preventDisplaySleep && (

@@ -13,7 +13,7 @@ import { isXmLive } from '../../shared/ximalaya'
 import { appendUnique, jotTracks, replaceListIds, scratchpadLimit } from '../../core/lists'
 import type { BrowserWindow } from 'electron'
 import type { PlaybackTools } from '../playback/playbackTools'
-import type { Command, Local } from '../../shared/model'
+import { active, type Command, type Local } from '../../shared/model'
 import { entries, chooseQueue } from '../../core/queue'
 import type { QueueEdits } from '../../core/queueEdits'
 import type { Library } from '../library/library'
@@ -80,6 +80,13 @@ export function createCommandRouter({
   async function dispatch(c: Command, fromDownload = false): Promise<string> {
     if (isExiting()) return ''
     const main = mainWindow()
+    // 兼容旧播放工具的切换命令，仍由设置处理器统一计算变更和副作用。
+    if (c.type === 'playbackTools') {
+      const key = c.action === 'private' ? 'privateControls' :
+        c.action === 'contrast' ? 'highContrastCaptions' : c.action === 'remember' ? 'rememberLongMedia' : undefined
+      if (key) return c.session === s.session && s.tools && active(s)
+        ? settings({ type: 'settings', patch: { [key]: !s.prefs[key] } }) : ''
+    }
     if (
       c.type === 'settings' ||
       c.type === 'resetSettingsPage' ||

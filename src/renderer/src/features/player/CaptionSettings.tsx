@@ -125,7 +125,7 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
             <input
               type="checkbox"
               checked={s.prefs.highContrastCaptions}
-              onChange={() => cmd('contrast')}
+              onChange={(e) => send({ type: 'settings', patch: { highContrastCaptions: e.target.checked } })}
             />
           </SettingRow>
           <SettingRow pref="captionAss" title={cn('ASS 动态排版', 'Styled ASS')} en={en}>

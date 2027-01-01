@@ -9,6 +9,7 @@ import { islandMedia, type LyricsLookup } from './islandMedia'
 type PlaybackSource = {
   state: () => State
   lookup: LyricsLookup
+  permission?: (online: boolean | undefined) => void
   send: (command: Command) => Promise<string>
 }
 
@@ -68,6 +69,7 @@ export function createIslandPlayback(
   }
   function update() {
     const view = snapshot()
+    source.permission?.(view.media?.online)
     externalPrefs = external ? JSON.stringify([view.prefs, view.dialog ?? view.menuColors]) : ''
     publish('island-state', view)
   }

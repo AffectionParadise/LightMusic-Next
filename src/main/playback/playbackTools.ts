@@ -374,17 +374,8 @@ export class PlaybackTools {
       case 'fps':
         n.fps = clamp(1, 120)
         break
-      case 'private':
-        s.prefs.privateControls = !s.prefs.privateControls
-        break
-      case 'remember':
-        s.prefs.rememberLongMedia = !s.prefs.rememberLongMedia
-        break
       case 'loudness':
         if (n.measurement) n.target = v === 0 ? undefined : clamp(-30, -10)
-        break
-      case 'contrast':
-        s.prefs.highContrastCaptions = !s.prefs.highContrastCaptions
         break
     }
     if (['a', 'b', 'clearLoop', 'repeatLine', 'chapterLoop', 'chapterEnd'].includes(c.action)) {

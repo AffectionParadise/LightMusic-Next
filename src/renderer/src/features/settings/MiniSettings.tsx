@@ -145,7 +145,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
     },
     {
       title: cn('音乐岛', 'Music Island'),
-      keywords: '找回 窗口不见了 重置位置 锁定位置 记住位置 remember lock reset position 任务栏 灵动岛 音乐卡片 专注模式 副屏 歌词 网易云音乐 QQ 音乐 系统媒体会话 Windows SMTC music island taskbar card focus lyrics display',
+      keywords: '找回 窗口不见了 重置位置 锁定位置 记住位置 remember lock reset position 任务栏 灵动岛 音乐卡片 专注模式 副屏 歌词 网易云音乐 QQ 音乐 联网匹配歌词 外部播放器 在线许可 系统媒体会话 Windows SMTC music island taskbar card focus lyrics display',
       body: (
         <>
           <p className="pref-note">
@@ -154,6 +154,15 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
               'Drag the cover or lyrics to move. Click lyrics to expand. Drag the card header to place it separately. Right-click or press Shift+F10 for positions. On Windows, click LightMusic at the top of the card to choose a player and configure lyric matching. The island closes on quit.'
             )}
           </p>
+          {s.windowing?.platform === 'win32' && <>
+            <p className="pref-note" role="status">{cn('外部播放器联网匹配歌词', 'External lyric lookup')} · {
+              s.islandOnline == null ? cn('尚未连接外部播放器', 'No external connection') :
+                s.islandOnline ? cn('本次连接已允许', 'Allowed for this connection') : cn('未允许', 'Off')
+            }<br />{cn('同一连接内切换播放器可能沿用许可，与本地歌词设置相互独立。', 'Switching players on this connection can keep permission. Local lyric preferences are separate.')}</p>
+            {s.islandOnline && <button type="button" className="pill" onClick={() => send({ type: 'islandPosition', action: 'revokeOnline' })}>
+              {cn('停止本次联网匹配', 'Stop online lookup')}
+            </button>}
+          </>}
           <IslandStripPreview s={s} en={en} time={time} />
           <IslandSettings s={s} send={send} set={set} en={en} />
           <button className="pill" aria-pressed={!!s.island} onClick={() => send({ type: 'island' })}>

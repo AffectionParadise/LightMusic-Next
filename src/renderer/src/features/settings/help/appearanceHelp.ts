@@ -90,8 +90,8 @@ export const appearanceHelp = {
     'Adjust only the current lyric in the mini player. Track details keep their usual size when lyrics are unavailable.'
   ],
   miniVolumeStep: [
-    '在迷你播放条上滚动一次调整的音量百分点。设为 0 可关闭滚轮调音，仍可点击音量按钮。',
-    'Percentage points per wheel step over the mini bar. Set to 0 to disable the wheel and keep using the volume button.'
+    '迷你播放条和播放轻音曲目的音乐岛共用步长（百分点）。设为 0 会同时关闭两处的滚轮调音。',
+    'Percentage points per wheel step in Mini and Music Island for LightMusic playback. Set to 0 to disable both.'
   ],
   miniQueueRows: [
     '展开播放队列时最多显示的歌曲行数。可用空间不足时会缩短面板，滚动可查看其余歌曲。',

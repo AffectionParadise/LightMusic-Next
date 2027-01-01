@@ -28,6 +28,7 @@ export const islandActions = [
 ] as const
 export type IslandAction = (typeof islandActions)[number]
 export const islandSettings = [
+  'revokeOnline',
   'find',
   'keep',
   'revert',

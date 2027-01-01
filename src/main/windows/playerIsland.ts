@@ -43,6 +43,7 @@ export function createPlayerIsland({
 
   type IslandCommand = { type: 'island' } | Extract<Command, { type: 'islandPosition' }>
   function handle(c: IslandCommand) {
+    if (c.type === 'islandPosition' && c.action === 'revokeOnline' && !island) return ''
     if (c.type === 'islandPosition' && (island || c.action !== 'find')) {
       if (island) island.setting(c.action)
       else {
@@ -65,10 +66,16 @@ export function createPlayerIsland({
         mediaLyrics(song, lib.data, online, preferred, signal, { search, lyrics }, onLocalCover),
       state: () => s,
       send: command,
+      permission: (online) => {
+        if (island !== next || isExiting() || s.islandOnline === online) return
+        s.islandOnline = online
+        broadcast('state', s)
+      },
       closed: () => {
         if (island !== next) return
         island = undefined
         s.island = false
+        s.islandOnline = undefined
         if (!isExiting()) refresh()
       }
     })
