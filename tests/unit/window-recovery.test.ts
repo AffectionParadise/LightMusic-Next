@@ -16,6 +16,7 @@ let displays = [right, left]
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
+    app: { commandLine: { getSwitchValue: () => '2' } },
     powerMonitor: new EventEmitter(),
     screen: Object.assign(new EventEmitter(), {
       getAllDisplays: () => displays,
@@ -44,6 +45,17 @@ it('不同步的工作区只保留与屏幕相交部分，过期匹配优先落�
   expect(matchingDisplay({ x: -810, y: 23, width: 400, height: 180 })?.id).toBe(8)
   displays = []
   expect(matchingDisplay(bounds)).toBeUndefined()
+})
+
+it.runIf(process.platform === 'win32')('强制 200% 只修正重复缩放，不放大真实的小屏幕', () => {
+  const workArea = { x: 0, y: 0, width: 1280, height: 770 }
+  const bounds = { x: 0, y: 0, width: 640, height: 400 }
+  const repeated = { ...right, bounds, workArea, scaleFactor: 2 }
+  displays = [repeated]
+  expect(windowDisplays()[0]).toMatchObject({ bounds: { width: 1280, height: 800 }, workArea })
+  const small = { ...repeated, workArea: bounds }
+  displays = [small]
+  expect(windowDisplays()[0]).toEqual(small)
 })
 
 it('shares one power observer, including windows created after the desktop locked', () => {

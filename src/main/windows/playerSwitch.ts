@@ -1,6 +1,7 @@
 import { miniFrameInterval } from '../../core/mini'
 import { backgroundTest, present } from './testWindow'
-import { screen, type BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
+import { matchingDisplay } from './windowRecovery'
 
 // 0 表示完整播放器，1 表示迷你模式。两窗共用时钟，反向时从当前位移继续，避免重播入场。
 export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (dy?: number) => void, transparent: boolean) {
@@ -9,7 +10,8 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
   let revision = 0
   let active = false
   let phase = 0,
-    direction = 1
+    direction = 1,
+    travel = 0
   const begin = (switching: boolean) => {
     clearInterval(timer)
     timer = undefined
@@ -38,7 +40,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
   function paint(id: number) {
     // 主界面在原窗口内部移动，最大化时也一样。
     main.webContents.send('player-offset', -direction * 26 * phase)
-    shift(direction * Math.round(44 * (1 - phase)))
+    shift(direction * Math.round(travel * (1 - phase)))
     if (id !== revision) return
     fade(main, 1 - phase)
     if (id === revision) fade(mini, phase)
@@ -51,15 +53,20 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     const id = begin(true)
     if (activate && next.isMinimized()) next.restore()
     if (id !== revision) return
-    if (!animate) {
+    const b = animate && mini.getBounds()
+    const monitor = b && matchingDisplay(b)
+    if (!b || !monitor) {
       present(next, activate ? 'focus' : 'inactive')
       if (id === revision) finish(toMini)
       return
     }
-    const b = mini.getBounds()
-    const { workArea, displayFrequency } = screen.getDisplayMatching(b)
+    const { workArea, displayFrequency } = monitor
     if (!reversing) {
-      direction = b.y + b.height / 2 < workArea.y + workArea.height / 2 ? 1 : -1
+      // 缩放切换时可移动空间可能比入场距离短。反向保留原路径，避免重新计算首帧。
+      const up = b.y - workArea.y
+      const down = workArea.y + workArea.height - b.y - b.height
+      direction = down > up ? 1 : -1
+      travel = Math.min(44, Math.max(0, up, down))
       phase = Number(!toMini)
     }
     paint(id)
