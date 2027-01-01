@@ -6,7 +6,7 @@ import { _electron as electron } from 'playwright'
 
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
-import { graphics, monitor, hasStageDraw, liziLoadState } from '../helpers/folia-gpu.mjs'
+import { graphics, monitor, hasStageDraw, liziLoadState, traceEmbeddedStartup } from '../helpers/folia-gpu.mjs'
 import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
@@ -64,12 +64,12 @@ const ttml =
   '</p></div></body></tt>'
 
 // 此函数在播放器内的真实舞台文档中执行，检查文字的实际布局和每个音节的着色进度。
-function inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked }) {
+function inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked, started = Date.now() }) {
   const stage = document.querySelector('#stage')
   const rendered = stage?.dataset.mode ?? ''
   const cap = document.querySelector('.lm-captions')
   const fail = (error) => ({
-    rendered,
+    rendered, started, ended: Date.now(),
     error,
     caption: cap
       ? {
@@ -89,7 +89,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
         clearTimeout(timer)
         observer.disconnect()
         try {
-          resolve(inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked: true }))
+          resolve(inspectStage({ id, requested, time, moving, baseline, plain, input, rechecked: true, started }))
         } catch (cause) { reject(cause) }
       })
       const timer = setTimeout(() => {
@@ -244,7 +244,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
     top: Math.min(...positions.map((b) => b.top)) / innerHeight,
     bottom: Math.max(...positions.map((b) => b.bottom)) / innerHeight
   }
-  return { rendered, time: moving ? shownTime : time, shownTime, progress, bounds }
+  return { rendered, time: moving ? shownTime : time, shownTime, progress, bounds, started, ended: Date.now() }
 }
 
 // 长句专门检查软换行后首尾是否仍可见。逐个读取文字片段，避免只看外层容器。
@@ -355,8 +355,14 @@ try {
   const errors = []
   // 初始化失败可能重建后恢复，记录收到异常的阶段，不能一律归到最后一份文件。
   let phase = '启动播放器'
+  let loading
   w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
+    if (loading && phase === '载入') {
+      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL) (\d+)$/.exec(m.text())
+      if (marker && loading.events.length < 24) loading.events.push([marker[1], Number(marker[2]) - loading.at])
+      if (m.text().includes('Folia stage recreated')) loading.events.push(['reset', Date.now() - loading.at])
+    }
     if (
       /Folia stage recreated|stage renderer failed|initialization failed|shader error|too many active webgl/i.test(
         m.text()
@@ -435,7 +441,10 @@ try {
   // 无 WebGL 的实测单列，仍核对每个入口的原词与全部副轨。不能把替代画面算作原动效。
   if (intelOnly || env.FOLIA_REQUIRE_WEBGL2 === '1') assert.ok(report.backend.pixels, '必须能实际绘制 WebGL2')
   const allowFallback = !report.backend.pixels && (desktop === 'mac-intel' || env.FOLIA_TEST_NO_GL === '1')
-  if (report.backend.pixels) await w.context().addInitScript(monitor)
+  if (report.backend.pixels) {
+    await w.context().addInitScript(monitor)
+    await w.context().addInitScript(traceEmbeddedStartup)
+  }
   // 托管 Intel Mac 的软件绘制较慢，分段时固定清单次序。每段均运行全部歌词样本。
   const batch = env.FOLIA_INTEL_BATCH
   let targets = intelOnly ? webglModes
@@ -456,8 +465,10 @@ try {
     try {
       await pause()
       const requestedAt = Date.now()
+      loading = id.startsWith('mod:lizi-') ? { at: requestedAt, events: row.startup = [] } : null
       await send({ type: 'settings', patch: { style: requested } })
       await w.waitForFunction((mode) => window.light.initial().then(s => s.prefs.style === mode), requested)
+      if (loading) loading.events.push(['pref', Date.now() - requestedAt])
       // 设置写入时旧舞台仍可能 ready。保持暂停，等目标实际挂载并完成首帧后再定位。
       const started = Date.now()
       const readyTimeout = id === 'machi' ? 21500 : 16500
@@ -484,6 +495,7 @@ try {
         if (Date.now() - started >= readyTimeout) throw Error('目标舞台未就绪，当前实际模式 ' + row.rendered)
         await w.waitForTimeout(70)
       }
+      loading = null
       row.readyMs = Date.now() - started
       row.requestMs = Date.now() - requestedAt
       assert.equal((await read()).playing, false, '舞台切换期间意外恢复播放')
@@ -491,18 +503,29 @@ try {
       const probe = async (time, moving = false, input) => {
         const began = Date.now()
         const deadline = began + (row.samples.length ? 2000 : 6500)
-        const inspect = host => host.evaluate(inspectStage, {
-          id,
-          requested,
-          plain,
-          input: input && {
-            main: input.main, roles: input.roles, wordSplit: input.wordSplit,
-            overlap: input.overlap, harmonyFrom: input.harmonyFrom
-          },
-          time,
-          moving,
-          baseline: moving ? row.samples.at(-1).progress : null
-        })
+        const inspect = async host => {
+          const sent = Date.now()
+          const result = await host.evaluate(inspectStage, {
+            id,
+            requested,
+            plain,
+            input: input && {
+              main: input.main, roles: input.roles, wordSplit: input.wordSplit,
+              overlap: input.overlap, harmonyFrom: input.harmonyFrom
+            },
+            time,
+            moving,
+            baseline: moving ? row.samples.at(-1).progress : null
+          })
+          const received = Date.now()
+          const { started, ended, ...sample } = result
+          // 进程共享系统时钟。保留最慢单读在进入文档前、文档内、返回后三段耗时。
+          if (!row.slowest || received - sent > row.slowest.total) row.slowest = {
+            total: received - sent, enter: started - sent, inspect: ended - started,
+            return: received - ended, matched: !sample.error
+          }
+          return sample
+        }
         const verify = (last) => {
           const { before, after } = last
           if (
