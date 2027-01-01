@@ -216,10 +216,17 @@ export function watchPvSocket(socket, record, trace) {
   return supported
 }
 
+// 跨进程时间使用上下界。负值保留断开早于退出通知的情况，缺任一端时不推断。
+function elapsedRange(from, to) {
+  if (from && to) return [Math.floor(to.earliest - from.latest), Math.ceil(to.latest - from.earliest)]
+}
+
 export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSON.stringify(line))) {
   const start = performance.now()
   const seen = new Set()
   let phase = 'launch', interruption, rendererCode
+  let requestedAt, earlyQuit
+  let intent, willQuit, rendererEnd, launcherEnd
   let ambiguous = false, explicit = false, mainClosed = false
   function report(side, detail) {
     output({ ms: Math.round(performance.now() - start), phase, side, ...detail })
@@ -234,6 +241,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       const supported = watchPvSocket(socket, detail => {
         if (side === 'main') mainClosed = true
         else {
+          if (verbose && !rendererEnd) {
+            const at = performance.now() - start
+            rendererEnd = { earliest: at, latest: at, event: detail.event, source: detail.source, phase }
+          }
           // FIN 后接收器可能还在解压最后一帧，不能丢掉迟到的关闭帧或协议错误。
           if (detail.event === 'ws-closed') rendererCode = detail.code
           if (['peer-close', 'protocol-error', 'client-close', 'client-terminate'].includes(detail.event)) explicit = true
@@ -249,7 +260,27 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   return {
     elapsed: () => performance.now() - start,
     lifecycle(event, interval) {
-      if (verbose) report('lifetime', { event, ...interval })
+      if (!verbose) return
+      // 退出管道可能晚于控制连接到达。仅在事件已到达或整个时间区间都早于请求时归为提前退出。
+      if ((event === 'quit-intent' || event === 'window close') &&
+          (requestedAt === undefined || interval?.latest < requestedAt)) earlyQuit ??= event
+      if (event === 'quit-intent') intent ??= interval
+      if (event === 'will-quit') willQuit ??= interval
+      if (event === 'launcher-exit') {
+        const at = performance.now() - start
+        launcherEnd = { earliest: at, latest: at }
+      }
+      report('lifetime', { event, ...interval })
+    },
+    summarizeExit() {
+      // 管道排队可能使外层日志的行间隔比实际耗时长或短。等进程和管道交接后再汇总。
+      if (verbose) report('driver', {
+        event: 'exit-summary', rendererEvent: rendererEnd?.event, rendererSource: rendererEnd?.source,
+        rendererPhase: rendererEnd?.phase, earlyQuit,
+        intentToWillQuitMs: elapsedRange(intent, willQuit),
+        willQuitToRendererMs: elapsedRange(willQuit, rendererEnd),
+        rendererToLauncherMs: elapsedRange(rendererEnd, launcherEnd)
+      })
     },
     async launch(run) {
       const requests = channel('http.client.request.start')
@@ -259,6 +290,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     },
     mark(next) {
       if (phase === next) return
+      if (next === 'cleanup') requestedAt ??= performance.now() - start
       if (verbose && next === 'diagnosis') report('driver', { event: 'first-failure' })
       phase = next
       if (verbose) report('driver', { event: next })
@@ -272,6 +304,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     },
     verify() {
       if (interruption) throw Error('测试结束前控制连接关闭 ' + interruption.side + '/' + interruption.first)
+      if (earlyQuit) throw Error('测试请求退出之前已收到原生关闭意图 ' + earlyQuit)
       if (verbose && (ambiguous || seen.size !== 2)) throw Error('未能唯一识别两条控制连接')
     }
   }

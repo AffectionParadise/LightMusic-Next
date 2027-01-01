@@ -8,6 +8,7 @@ import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { enduranceRounds } from '../helpers/pv-endurance.mjs'
 import { withFrameRemoval } from '../helpers/pv-preview.mjs'
 import { diagnosePvFailure, mainClock } from '../helpers/pv-lifetime.mjs'
+import { pvProcessTimeline, pvShutdown } from '../helpers/pv-shutdown.mjs'
 
 const path = '/11111111-2222-3333-4444-555555555555'
 const { ws: DriverSocket } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
@@ -323,6 +324,102 @@ test('收尾时对端直接断流，记录 FIN 和 1006，不能误报成操作�
   assert.equal(log.find(e => e.first).first, 'tcp-fin')
   assert.ok(log.some(e => e.event === 'ws-closed' && e.code === 1006))
   wire.verify()
+})
+
+test('最后一次断言后释放句柄时对端断开，不能按正常退出通过', async t => {
+  const { wire, renderer, log } = await fixture(t)
+  const shutdown = pvShutdown(wire, true)
+  shutdown.release()
+  renderer.peer.terminate()
+  await renderer.closed
+  shutdown.beforeClose([])
+  assert.throws(() => shutdown[Symbol.dispose](), /renderer\/tcp-fin/)
+  assert.equal(log.find(e => e.first).phase, 'release-handles')
+})
+
+test('退出请求之后的连接读完和页面关闭属于正常清理', async t => {
+  const { wire, renderer } = await fixture(t)
+  using shutdown = pvShutdown(wire, true)
+  shutdown.release()
+  shutdown.beforeClose([])
+  shutdown.pageClosed()
+  renderer.peer.terminate()
+  await renderer.closed
+  assert.ok(shutdown.requested && !shutdown.premature)
+})
+
+test('页面关闭或进程先退出时不允许仅凭退出码成功，失败现场仍保留原异常', () => {
+  for (const requested of [true, false]) {
+    const shutdown = pvShutdown(pvTransport(false), false)
+    shutdown.release()
+    if (requested) {
+      shutdown.pageClosed()
+      shutdown.beforeClose([])
+    }
+    assert.throws(() => shutdown[Symbol.dispose](), /请求前/)
+  }
+  const failed = pvShutdown(pvTransport(true), true)
+  failed.pageClosed()
+  assert.doesNotThrow(() => failed[Symbol.dispose]())
+})
+
+test('原生退出意图经管道迟到时用发生区间核对，重叠时不武断归因', async t => {
+  const { wire } = await fixture(t)
+  const start = Math.floor(wire.elapsed())
+  wire.mark('cleanup')
+  wire.lifecycle('window close', { earliest: start, latest: Math.ceil(wire.elapsed()) })
+  wire.verify()
+  wire.lifecycle('quit-intent', { earliest: start - 2, latest: start - 1 })
+  assert.throws(() => wire.verify(), /原生关闭意图 quit-intent/)
+})
+
+test('进程观察限定本实例且不输出标识，无法读取不当作退出，已离开的进程不再探测', () => {
+  let time = 10, round = 0
+  const records = [], seen = []
+  const wire = {
+    elapsed: () => time,
+    lifecycle: (event, range) => records.push({ event, ...range })
+  }
+  const processes = [
+    { pid: -2, type: 'Tab' }, { pid: process.pid, type: 'Tab' },
+    { pid: 1234567, type: 'GPU' }, { pid: 1234567, type: 'Browser' },
+    { pid: 2345678, type: '不保留名称' }, { pid: 3456789, type: 'Utility' }
+  ]
+  const sample = pvProcessTimeline(wire, processes, pid => {
+    seen.push(pid)
+    if (pid === 2345678) return 'unknown'
+    return pid === 1234567 && round ? 'gone' : 'active'
+  })
+  time = 51
+  assert.equal(sample(), 2)
+  round++
+  time = 99
+  assert.equal(sample(), 1)
+  time = 126
+  assert.equal(sample(true), 0)
+  assert.deepEqual(seen, [1234567, 2345678, 3456789, 1234567, 3456789, 3456789])
+  assert.deepEqual(records, [
+    { event: 'process-count 3' },
+    { event: 'process-unknown Other', earliest: undefined, latest: 51 },
+    { event: 'process-gone GPU', earliest: 51, latest: 99 },
+    { event: 'process-active Utility', earliest: undefined, latest: 126 }
+  ])
+})
+
+test('退出汇总按进程内时钟和已校准的主进程事件计算，保留早于退出通知的断开', async t => {
+  const { wire, renderer, log } = await fixture(t)
+  renderer.client.terminate()
+  await renderer.closed
+  const later = Math.ceil(wire.elapsed()) + 100
+  wire.lifecycle('will-quit', { earliest: later, latest: later + 5 })
+  wire.lifecycle('quit-intent', { earliest: later - 20, latest: later - 18 })
+  wire.summarizeExit()
+  const result = log.find(e => e.event === 'exit-summary')
+  assert.equal(result.rendererEvent, 'client-terminate')
+  assert.equal(result.rendererPhase, 'editor')
+  assert.deepEqual(result.intentToWillQuitMs, [18, 25])
+  assert.ok(result.willQuitToRendererMs[1] <= -100)
+  assert.equal(result.rendererToLauncherMs, undefined)
 })
 
 test('驱动自动回送错误帧不能覆盖协议错误，未知实现只保留传输事件', () => {

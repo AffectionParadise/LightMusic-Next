@@ -18,8 +18,16 @@ export function mainClock(samples) {
 }
 
 export async function observePvApplication(app, wire, trace) {
-  const { stderr } = app.process()
+  const launcher = app.process()
+  const { stderr } = launcher
   let localTime
+  if (trace) {
+    // Windows 的启动壳、管道和 Electron 退出事件可能相隔很久，分开记录。
+    launcher.once('exit', () => wire.lifecycle('launcher-exit'))
+    launcher.once('close', () => wire.lifecycle('launcher-close'))
+    stderr?.once('end', () => wire.lifecycle('stderr-end'))
+    app.once('close', () => wire.lifecycle('application-closed'))
+  }
   // 同一行可能分成多块。主进程生成标签，渲染器的普通控制台内容不能直接进入日志。
   if (stderr) createInterface({ input: stderr }).on('line', line => {
     const hit = /^PV-LIFETIME (\d+(?:\.\d+)?) (.+)$/.exec(line)
@@ -28,13 +36,21 @@ export async function observePvApplication(app, wire, trace) {
     console.log('PV-LIFETIME', event)
     if (trace) wire.lifecycle(event, localTime?.(Number(time)))
   })
-  await app.evaluate(({ app }) => {
+  await app.evaluate(({ app }, trace) => {
     const note = (...args) => console.error('PV-LIFETIME', performance.now(), ...args)
+    if (trace) {
+      // 首次退出通常被曲库保存拦下，保存完成后的再次退出才放行。
+      app.prependOnceListener('before-quit', () => note('quit-intent'))
+      app.on('before-quit', event => note(event.defaultPrevented ? 'quit-deferred' : 'quit-accepted'))
+      app.prependOnceListener('will-quit', () => note('will-quit-start'))
+      app.once('quit', (_, code) => note('quit', code))
+      process.once('exit', code => note('process-exit', code))
+    }
     app.on('before-quit', () => note('before-quit'))
     app.on('will-quit', () => note('will-quit'))
     app.on('render-process-gone', (_, web, d) => note('renderer', web.id, d.reason, d.exitCode))
     app.on('child-process-gone', (_, d) => note('child', d.type, d.reason, d.exitCode))
-  })
+  }, trace)
   if (!trace) return
   if (!stderr) throw Error('未连接测试主进程的生命周期管道')
   const samples = []

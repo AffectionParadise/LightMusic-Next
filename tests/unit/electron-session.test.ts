@@ -101,6 +101,29 @@ it('断开渲染控制后先通知主进程，等到启动进程退出才允许�
   expect(stopped).toHaveBeenCalledOnce()
 })
 
+it('退出请求仅在资料清单读取之后、调用关闭之前通知一次', async () => {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const order: string[] = []
+  const session = ownApplication({
+    process: () => child, context: () => new EventEmitter(),
+    evaluate: async () => { order.push('metrics'); return [] },
+    close: async () => { order.push('close'); child.emit('close', 0) }
+  }, { beforeClose: () => order.push('request') })
+  await Promise.all([session.close(), session.close()])
+  expect(order).toEqual(process.platform === 'win32' ? ['metrics', 'request', 'close'] : ['request', 'close'])
+})
+
+it('退出观察失败仍正常关闭应用并保留诊断错误', async () => {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const close = vi.fn(async () => { child.emit('close', 0) })
+  const failure = Error('观察失败')
+  const session = ownApplication({
+    process: () => child, context: () => new EventEmitter(), close
+  }, { beforeClose: () => { throw failure } })
+  await expect(session.close()).rejects.toBe(failure)
+  expect(close).toHaveBeenCalledOnce()
+})
+
 it.each([[1, null], [null, 'SIGTERM']] as const)('退出码 %s、信号 %s 异常时禁止重开', async (code, signal) => {
   for (const early of [true, false]) {
     const child = Object.assign(new EventEmitter(), { exitCode: early ? code : null, signalCode: early ? signal : null })

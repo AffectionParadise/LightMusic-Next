@@ -15,7 +15,6 @@ export async function recoverPvWindow({ error, session, errors, shots, wire }) {
   if (!await session.disconnected(error)) return false
   if (!wire.canRecover() || !canRepeatPv(args, process.env.LIGHTMUSIC_PV_RESTART, errors)) return false
   console.warn('原编辑器文档仍可响应，渲染控制连接已断。原实例退出后以独立资料完整重跑一次。')
-  wire.mark('cleanup')
   await session.close()
   execFileSync(process.execPath, process.argv.slice(1), {
     windowsHide: true,

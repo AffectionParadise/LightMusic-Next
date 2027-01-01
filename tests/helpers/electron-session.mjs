@@ -67,7 +67,7 @@ export async function temporaryProfile(prefix) {
   }
 }
 
-export function ownApplication(app) {
+export function ownApplication(app, { beforeClose } = {}) {
   const child = app.process()
   const state = { contextClosed: false, pageClosed: false, crashed: false, exited: false }
   let monitor, finished, initial, surface
@@ -165,6 +165,11 @@ export function ownApplication(app) {
     await monitor?.dispose().catch(() => {})
     // 即使渲染端已断开，仍可从主进程取得本次实例的进程清单。退出请求会使这条连接也关闭。
     const processes = await childProcesses(app)
+    // 释放句柄、获取清单期间仍可能意外断开。等到真正要发起退出时才通知观察者。
+    // 观察者只能同步记录，不能阻止正常退出或改写用于检查残留的清单。
+    let observation
+    try { beforeClose?.(processes.map(item => ({ ...item }))) }
+    catch (error) { observation = { error } }
     // 渲染端连接断开后 Playwright 的 close() 可能直接返回。先经主进程要求应用正常退出。
     if (state.contextClosed) {
       await app.evaluate(({ app }) => app.quit()).catch(error => {
@@ -175,6 +180,7 @@ export function ownApplication(app) {
     // 断连时 close 返回不代表进程结束。退出还会刷新曲库，必须收到启动进程的退出事件再开新资料。
     await verifyExit()
     await waitForProcesses(processes)
+    if (observation) throw observation.error
   }
   async function stop() {
     // 两条控制连接都断开时无法确认正常退出。清理单独限时，失败后禁止重开。

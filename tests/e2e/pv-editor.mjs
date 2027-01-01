@@ -17,6 +17,7 @@ import { checkPreview, pvActionTimeout } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
 import { diagnosePvFailure, observePvApplication, observePvInput, observePvWindow } from '../helpers/pv-lifetime.mjs'
+import { pvShutdown } from '../helpers/pv-shutdown.mjs'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
@@ -53,13 +54,12 @@ const rounds = enduranceRounds(process.argv.slice(2))
 const trace = rounds > 0 || process.argv.includes('--trace-connection')
 const wire = pvTransport(trace)
 const app = await wire.launch(() => electron.launch({ args: [resolve('.') + '/.', '--mute-audio'], env }))
-await using appSession = ownApplication(app)
+using shutdown = pvShutdown(wire, trace)
+await using appSession = ownApplication(app, shutdown)
 wire.mark('setup')
-let finishing = false
-let prematureClose = false
 const child = app.process()
 child.once('exit', (code, signal) => {
-  if (!finishing || prematureClose || code) console.log('主进程退出', { code, signal, finishing })
+  if (!shutdown.requested || shutdown.premature || code) console.log('启动进程退出', { code, signal, requested: shutdown.requested })
 })
 await observePvApplication(app, wire, trace)
 const w = await appSession.firstWindow()
@@ -68,8 +68,8 @@ await using win = await app.browserWindow(w)
 if (trace) await observePvWindow(win, w, wire)
 w.once('crash', () => console.log('编辑器所在页面意外终止'))
 w.once('close', () => {
-  if (finishing) return
-  prematureClose = true
+  shutdown.pageClosed()
+  if (shutdown.requested) return
   console.log('测试结束前控制端页面关闭，尚未确认原生窗口状态')
 })
 w.setDefaultTimeout(pvActionTimeout)
@@ -162,7 +162,18 @@ async function open(song = 'PV 0', waitForAudio = true) {
 }
 async function testEditor() {
   if (en) await win.evaluate(b => b.setContentSize(734, 564))
-  await w.locator('main').waitFor()
+  wire.mark('startup-shell')
+  try {
+    await w.locator('main').waitFor()
+  } catch (error) {
+    return diagnosePvFailure(wire, error, '首屏超时后读取窗口和文档',
+      () => win.evaluate(b => ({ loading: b.webContents.isLoadingMainFrame(), crashed: b.webContents.isCrashed() })),
+      () => w.evaluate(() => {
+        const main = document.querySelector('main')
+        return { ready: document.readyState, mounted: !!main, visible: !!main?.getClientRects().length }
+      }))
+  }
+  wire.mark('startup-lyrics')
   await w.keyboard.press('Escape')
   await w.evaluate(ids => window.light.send({ type: 'play', ids, index: 0 }), ids)
   await w.waitForFunction(async () => {
@@ -170,6 +181,7 @@ async function testEditor() {
     return s.playing && s.lines.length === 7
   })
   await w.evaluate(() => window.light.send({ type: 'toggle' }))
+  wire.mark('open-parameters')
   await w.getByRole('button', { name: t('歌词选项', 'Lyric options'), exact: true }).first().click()
   await w.getByRole('menuitem', { name: t('歌词样式', 'Lyric style') }).click()
   await w.locator('[data-edit="mod:visualizer-kinetic:kinetic"]').click()
@@ -537,8 +549,9 @@ async function testEditor() {
 try {
   await testEditor()
   assert.deepEqual(errors, [])
-  assert.ok(!prematureClose && !w.isClosed(), '测试清理前控制端页面关闭')
+  assert.ok(!shutdown.premature && !w.isClosed(), '测试清理前控制端页面关闭')
   wire.verify()
+  shutdown.release()
 } catch (error) {
   wire.mark('diagnosis')
   // 诊断阶段页面也可能已退出，保留第一个失败位置，不能用截图或状态查询的错误取代它。
@@ -551,7 +564,4 @@ try {
     }
   } catch (diagnostic) { console.log('收集界面状态失败', diagnostic.message) }
   if (!await recoverPvWindow({ error, session: appSession, errors, shots, wire })) throw error
-} finally {
-  finishing = true
-  wire.mark('cleanup')
 }
