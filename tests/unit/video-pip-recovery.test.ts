@@ -42,7 +42,10 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
     webContents: Object.assign(new EventEmitter(), { setWindowOpenHandler: vi.fn() }),
     isMinimized: () => false, isDestroyed: () => false, isVisible: () => true,
     setMinimumSize: vi.fn(), setAspectRatio: vi.fn(), getBounds: () => rect,
-    setBounds: (bounds: Rectangle) => { rect = bounds }
+    getContentBounds: () => online.id === 3 ? { ...rect, width: rect.width + 2 } : rect,
+    setBounds: (bounds: Rectangle) => {
+      rect = online.id === 3 ? { ...bounds, width: bounds.width + 1 } : bounds
+    }
   })
   try {
     expect(pip.prepare('pip', 1, 5 / 3)).toBe(true)
@@ -58,6 +61,13 @@ it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，�
     win.emit('resize')
     vi.advanceTimersByTime(350)
     expect(write).not.toHaveBeenCalled()
+    if (process.platform === 'win32') {
+      online = { id: 3, workArea: { x: 52, y: 70, width: 408, height: 262 } }
+      screen.emit('display-added')
+      vi.advanceTimersByTime(1060)
+      expect(win.getContentBounds().width).toBe(409)
+      expect(write).not.toHaveBeenCalled()
+    }
     online = home
     screen.emit('display-added')
     vi.advanceTimersByTime(1060)

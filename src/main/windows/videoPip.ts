@@ -44,8 +44,10 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   watchFloatingLayer(win, () => presented)
   // Chromium 分别舍入两条外边缘，少量外扩误差只在末帧校正一次，不逐次移动校正。
   function correct(bounds: Rectangle) {
-    const dw = known.width - bounds.width
-    const dh = known.height - bounds.height
+    // Windows 分数缩放下客户区还会再向外取整。例如 408 的请求可同时上报 409 的窗口和 411 的客户区。
+    const content = process.platform === 'win32' ? win.getContentBounds() : known
+    const dw = Math.max(known.width, content.width) - bounds.width
+    const dh = Math.max(known.height, content.height) - bounds.height
     if (dw <= 1 && dh <= 1 || Math.abs(dw) > 5 || Math.abs(dh) > 5) return
     win.setBounds({ ...bounds, width: bounds.width - Math.max(0, dw - 1), height: bounds.height - Math.max(0, dh - 1) })
     known = win.getBounds()
