@@ -104,12 +104,20 @@ function waitForEntryFocus(button, current, pendingFocus, inspector) {
     }
     const cancel = () => finish(false)
     const valid = () => !events.signal.aborted && current() && button.isConnected && navigator.userActivation.isActive
+    // 只发一次确认。等待期间继续核对点击的有效期，宿主不回包或焦点再次转移也要释放端口。
+    function watchConfirmation() {
+      if (!valid() || left) return cancel()
+      frame = requestAnimationFrame(watchConfirmation)
+    }
     async function check() {
       if (!valid()) return cancel()
       if (left || document.activeElement === document.body) {
+        if (!inspector) return cancel()
         left = false
-        // 复用参数页的焦点确认。宿主已转到查找框、浮层或其他窗口时不得抢回焦点。
-        if (!inspector || !await inspector.recover() || !valid()) return cancel()
+        frame = requestAnimationFrame(watchConfirmation)
+        const resume = await inspector.recover(events.signal)
+        cancelAnimationFrame(frame)
+        if (!resume || !valid() || left) return cancel()
         // 宿主可能仍选中参数帧，但子页已退到空白处。先恢复按钮，再等文档报告获焦。
         if (document.activeElement === document.body) button.focus({ preventScroll: true })
       }

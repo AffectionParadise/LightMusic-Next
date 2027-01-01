@@ -263,20 +263,30 @@ function Controls({ mode, profile, port, appearance, section, store, language, k
     }
   }
   // 隔离帧通过已有私有端口向宿主查询焦点，不传输草稿。
-  function restoreEditor() {
-    if (leavingEditor.current) return Promise.resolve(false)
-    pendingBlur.current = new Promise((resolve) => {
+  function restoreEditor(signal) {
+    if (leavingEditor.current || signal?.aborted) return Promise.resolve(false)
+    const confirmation = new Promise((resolve) => {
       const { port1, port2 } = new MessageChannel()
       const finish = (resume) => {
         clearTimeout(timer)
+        signal?.removeEventListener('abort', cancel)
         port1.close()
         resolve(resume)
       }
-      const timer = setTimeout(() => finish(false), 350)
+      const cancel = () => finish(false)
+      // 普通失焦提交仍须及时结束。主动打开编辑器由原点击的取消信号控制，不占用保存时等待的草稿。
+      const timer = signal ? undefined : setTimeout(cancel, 350)
+      signal?.addEventListener('abort', cancel, { once: true })
       port1.onmessage = (event) => finish(event.data === true)
-      port.postMessage({ checkEditorFocus: true }, [port2])
+      try {
+        port.postMessage({ checkEditorFocus: true }, [port2])
+      } catch {
+        port2.close()
+        cancel()
+      }
     })
-    return pendingBlur.current
+    if (!signal) pendingBlur.current = confirmation
+    return confirmation
   }
   async function handleBlur(event) {
     event.currentTarget.removeAttribute('data-pointer-focus')

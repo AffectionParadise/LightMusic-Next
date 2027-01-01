@@ -35,7 +35,8 @@ async function delayFocus(edit, mode) {
   return edit.evaluateHandle((button, mode) => {
     const send = MessagePort.prototype.postMessage
     const original = Object.getOwnPropertyDescriptor(document, 'hasFocus')
-    let timer, notice, delayed = false
+    const intercept = mode === 'backlog' || mode === 'cancel-confirmation'
+    let timer, notice, delayed = false, reply, relay, originalPort, forward, confirmations = 0
     const sent = []
     function restoreFocus() {
       if (original) Object.defineProperty(document, 'hasFocus', original)
@@ -51,7 +52,7 @@ async function delayFocus(edit, mode) {
       Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false })
       if (mode === 'cancel') return
       // 提前的通知不能结束等待。状态更新时不一定再收到通知，另测超过旧截止点的回报。
-      if (mode === 'before' || mode === 'split') button.blur()
+      if (mode === 'before' || mode === 'split' || intercept) button.blur()
       if (mode === 'split') {
         // 宿主仍选中参数帧，子页需要先聚焦控件才会重新报告已获焦。
         Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => !delayed && document.activeElement === button })
@@ -63,16 +64,33 @@ async function delayFocus(edit, mode) {
       timer = setTimeout(mode === 'early' ? restoreFocus : release, mode === 'late' ? 480 : 60)
     }
     button.addEventListener('click', hold, { capture: true, once: true })
-    MessagePort.prototype.postMessage = function (value) {
+    MessagePort.prototype.postMessage = function (value, ports) {
+      if (intercept && value?.checkEditorFocus) {
+        // 只延后宿主真实返回的焦点确认，保留原始点击、打开请求和编辑器就绪时限。
+        const { port1, port2 } = new MessageChannel()
+        relay = port1
+        originalPort = ports[0]
+        port1.onmessage = e => {
+          confirmations++
+          forward = () => send.call(originalPort, e.data)
+          if (mode === 'backlog') reply = setTimeout(forward, 480)
+        }
+        return Reflect.apply(send, this, [value, [port2]])
+      }
       if (value?.pvEditor) sent.push({ delayed, focused: document.activeElement === button })
       return Reflect.apply(send, this, arguments)
     }
     return {
       release,
       get delayed() { return delayed },
+      get confirmations() { return confirmations },
+      reply() { forward() },
       restore() {
         clearTimeout(timer)
         clearTimeout(notice)
+        clearTimeout(reply)
+        relay?.close()
+        originalPort?.close()
         restoreFocus()
         button.removeEventListener('click', hold, true)
         MessagePort.prototype.postMessage = send
@@ -123,12 +141,29 @@ export async function checkPvEntry({ w, controls, edit, field, open, wire }) {
     sent = await cancelled.evaluate(handle => handle.restore())
   }
   assert.deepEqual(sent, [])
-  for (const mode of ['before', 'split', 'early', 'late', 'passive', 'delayed']) {
+  // 宿主核准后回执仍在排队，此时用户已经转向查找框，旧许可不能把焦点抢走。
+  wire.mark('entry-confirmation-cancelled')
+  await using late = await delayFocus(edit, 'cancel-confirmation')
+  try {
+    await edit.click()
+    await panel.waitForFunction(handle => handle.confirmations === 1, late)
+    await finder.click()
+    assert.ok(await atFinder())
+    await late.evaluate(handle => handle.reply())
+    await panel.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.ok(await atFinder())
+    assert.equal(await field.count(), 0)
+  } finally {
+    sent = await late.evaluate(handle => handle.restore())
+  }
+  assert.deepEqual(sent, [])
+  for (const mode of ['backlog', 'before', 'split', 'early', 'late', 'passive', 'delayed']) {
     wire.mark('entry-' + mode + '-focus')
     await using probe = await delayFocus(edit, mode)
     try {
       await open()
       assert.equal(await field.count(), 1)
+      if (mode === 'backlog') assert.equal(await probe.evaluate(handle => handle.confirmations), 1)
     } finally {
       sent = await probe.evaluate(handle => handle.restore())
     }
