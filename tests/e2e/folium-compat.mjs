@@ -12,10 +12,10 @@ import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import {
   beginFoliumHandoff, foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift,
-  verifyPaintDelay, waitForFoliumSong
+  observeStageDocument, verifyPaintDelay, waitForFoliumSong
 } from '../helpers/folium-observer.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
-import { captureCompositor, compareFoliumStalls } from '../helpers/folium-trace.mjs'
+import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
 
 const args = process.argv.slice(2)
 const files = args.filter(name => !name.startsWith('--'))
@@ -31,7 +31,7 @@ const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
 const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
 const stall = args.includes('--stall')
-const trace = args.find(arg => ['--trace-focus', '--trace-early', '--trace'].includes(arg))
+const trace = args.find(arg => ['--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
@@ -87,7 +87,10 @@ try {
   w.on('pageerror', error => errors.push(error.message))
   await w.addInitScript(observeFolium)
   if (stall) await w.addInitScript(installPaintDelay)
-  if (mod) await w.addInitScript(observeEmbeddedDraws)
+  if (mod) {
+    const probes = stall ? [installPaintDelay, observeEmbeddedDraws] : [observeEmbeddedDraws]
+    await w.addInitScript(observeStageDocument, probes.map(probe => '(' + probe.toString() + ')();').join('\n'))
+  }
   await w.reload()
   await w.locator('main').waitFor()
   if (exclusive) {
@@ -226,19 +229,37 @@ try {
   }, exclusive && !actionsOnly && !!mod)
   for (const frame of [main, studio]) await frame.evaluate(() => window.starTrace.reset())
   await w.evaluate(() => window.foliumTrace.reset())
+  if (full && !actionsOnly) await w.evaluate(watchFoliumClocks)
   const start = usage()
   let wholeToken
   console.log('BEGIN', duration, full, load, actionsOnly ? 'actions' : full ? 'whole' : 'guide')
   if (full) {
-    await toggle()
-    await running()
-    const initial = await verifyRoute('dual')
-    if (actionsOnly) await w.waitForTimeout(2500)
-    else [readTrace] = await Promise.all([
-      trace ? captureCompositor(w, duration, trace) : undefined,
-      w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
-        { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
-    ])
+    // 起播轮先开启追踪，避免等到设备与非零 PCM 都确认后才开始看第一帧。其他轮沿用原测量顺序。
+    const play = async () => {
+      await toggle()
+      await running()
+      return verifyRoute('dual')
+    }
+    const ended = () => w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
+      { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
+    let initial
+    if (trace === '--trace-start') {
+      const armed = Promise.withResolvers()
+      const [recording, route] = await Promise.all([
+        captureCompositor(w, duration, trace, armed.resolve),
+        armed.promise.then(async () => {
+          const route = await play()
+          await ended()
+          return route
+        })
+      ])
+      readTrace = recording
+      initial = route
+    } else {
+      initial = await play()
+      if (actionsOnly) await w.waitForTimeout(2500)
+      else [readTrace] = await Promise.all([trace ? captureCompositor(w, duration, trace) : undefined, ended()])
+    }
     if (initial && !actionsOnly) {
       const last = await app.evaluate(() => globalThis.foliumPcm)
       console.log('whole', JSON.stringify(last))
@@ -278,6 +299,8 @@ try {
   }
   if (full && !actionsOnly) {
     assert.equal(stats.ended.length, 1)
+    assert.ok(stats.clockSpan && stats.clockSpan.fromMs < 1000 && stats.clockSpan.rate === 1 &&
+      !stats.clockSpan.seeking && !stats.clockSpan.ratechange, '没有观测到同一媒体从起点原速播放至自然结束')
     assert.ok(Math.abs(stats.ended[0] - duration) < 0.2 && stats.elapsed > (duration - 0.3) * 1000)
     await until(state, s => !s.playing)
     await toggle()
@@ -294,11 +317,23 @@ try {
     assert.equal(await main.evaluate(() => window.starTrace.finish().faults), 1)
     assert.ok((await report('studio')).presented > preview.presented + 30)
     console.log('isolated', JSON.stringify({ skipped: recovered.skipped - slow.skipped, reduced: recovered.reduced }))
+    // 样本每四秒换行。切入静态模式会重建画布，换行也需要绘制，单独测量同一句内的停绘。
+    await seek(17)
+    await w.waitForFunction(() => window.foliumTrace.lastTime >= 17 && window.foliumTrace.lastTime < 18)
+    const beforeStatic = await report('main')
     await send({ type: 'settings', patch: { staticLyrics: true } })
-    const still = await mainReport(r => r.staticMode)
+    const still = await mainReport(r => r.staticMode && r.resized > beforeStatic.resized)
     assert.ok(still.paused && still.source === 'silent')
     await w.waitForTimeout(450)
-    assert.ok((await report('main')).presented - still.presented <= 2)
+    const idle = await report('main')
+    assert.ok(idle.staticMode && idle.paused && idle.source === 'silent')
+    assert.ok(idle.presented - still.presented <= 2)
+    assert.ok(await w.evaluate(() => window.foliumTrace.lastTime >= 17 && window.foliumTrace.lastTime < 20))
+    await main.evaluate(() => window.starTrace.reset())
+    await seek(21)
+    await w.waitForFunction(() => window.foliumTrace.lastTime >= 21 && window.foliumTrace.lastTime < 24)
+    await main.waitForFunction(() => window.starTrace.finish().draws > 0)
+    assert.ok((await report('main')).staticMode)
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
@@ -382,8 +417,14 @@ try {
       // 不同舞台可原地更新或重新挂载。以新歌曲的初始化、绘制和非零频段为准。
       const old = pair
       pair = await Promise.all([attach('main > iframe.folia'), attach('.fx-screen iframe.folia')])
-      await waitForFoliumSong(pair, type === 'next' ? 1 : 0)
+      const index = type === 'next' ? 1 : 0
+      await waitForFoliumSong(pair, index)
       const active = await observe(type)
+      if (mod === 'lizi-581-spatial-glass') {
+        // 同时检查舞台消费结果。仅有时钟、频谱和 WebGL 绘制不能证明歌词到达了新文档。
+        const count = Math.ceil(data[ids[index]].duration / 4)
+        assert.deepEqual(active.map(r => r.stageLines), [count, count])
+      }
       console.log('scene', type, JSON.stringify(active.map((r, i) => ({
         reused: pair[i] === old[i], firstMs: Math.round(r.firstSongDraw - handoff.origin),
         resumedPosition: r.resumedPosition

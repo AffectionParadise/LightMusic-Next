@@ -35,6 +35,20 @@ export async function waitForFoliumSong(pair, index) {
   }
 }
 
+// 新建的沙箱可能先运行内嵌时钟，再收到自动化框架的初始化脚本。仅在隔离测试页给带时钟的
+// 文档前置同一组探针，让首次初始化、绘制监听与延迟队列都先于舞台安装。宿主仍按原样装载页面。
+export function observeStageDocument(probes) {
+  if (window === window.top || location.href === 'about:srcdoc' || window.foliumProbesInstalled) return
+  const proto = HTMLIFrameElement.prototype
+  const original = Object.getOwnPropertyDescriptor(proto, 'srcdoc')
+  Object.defineProperty(proto, 'srcdoc', { ...original, set(value) {
+    if (typeof value === 'string' && this.hasAttribute('data-folia-clock'))
+      value = value.replace(/<script\b/i, token => '<script>' + probes + '</script>' + token)
+    original.set.call(this, value)
+  } })
+  window.foliumProbesInstalled = true
+}
+
 // 仅在独立合成回归中延迟绘制回调，保留端口和计时器，复现有播放时钟但没有新主帧的情况。
 export function installPaintDelay() {
   // 同一文档重复注入时不能再包一层回调，否则旧队列会提前结束新一轮停绘。
@@ -44,7 +58,7 @@ export function installPaintDelay() {
   const queued = new Map()
   let until = 0
   window.pausePaint = ms => {
-    window.paintDelay = { start: performance.now(), blocked: 0, elapsed: 0, images: [] }
+    window.paintDelay = { start: performance.now(), blocked: 0, elapsed: 0, images: [], arrivals: [] }
     until = window.paintDelay.start + ms
   }
   window.requestAnimationFrame = callback => {
@@ -86,17 +100,17 @@ async function observeDelay(page, scenes, report, glass, duration) {
   for (const [index, scene] of scenes.entries()) {
     const { max, maxPacketGap, packets, audible, lost, maxTickGap, redraws, wrongTime, fullRedraws } = traces[index]
     // 计时结束后才编码原始像素，避免自动化协议为每个通道字节单独创建对象。
-    const { blocked, elapsed, frames } = await scene.evaluate(() => {
-      const { blocked, elapsed, images } = window.paintDelay
+    const { blocked, elapsed, frames, arrivals } = await scene.evaluate(() => {
+      const { blocked, elapsed, images, arrivals } = window.paintDelay
       const frames = images.map(({ sample, detail }) => ({ sample: sample.toBase64(), detail: detail?.toBase64() }))
-      return { blocked, elapsed, frames }
+      return { blocked, elapsed, frames, arrivals }
     })
     const images = frames.map(({ sample, detail }) => ({
       sample: Buffer.from(sample, 'base64'), detail: detail && Buffer.from(detail, 'base64')
     }))
     const relayed = after[index].relayed - before[index].relayed
     assert.ok(images.length >= 2, '停绘期间需要至少两次真实绘制 ' + JSON.stringify({
-      duration, index, blocked, elapsed, max, maxPacketGap, packets, relayed, redraws, images: images.length
+      duration, index, blocked, elapsed, max, maxPacketGap, packets, relayed, redraws, images: images.length, arrivals
     }))
     const pixels = changed(images[0].sample, images.at(-1).sample)
     const earlyPixels = changed(images[0].sample, images[1].sample)
@@ -104,7 +118,7 @@ async function observeDelay(page, scenes, report, glass, duration) {
     // 玻璃折射只移动细边缘。保留小图的首对测量，逐帧判断用同一时刻的细节图。
     const pairs = glass ? images.slice(1).map((image, i) => changed(images[i].detail, image.detail)) : undefined
     console.log('delay', index, JSON.stringify({ duration, max, maxPacketGap, packets, audible, relayed,
-      blocked, elapsed, maxTickGap, redraws, fullRedraws, wrongTime, pixels, earlyPixels, detail, pairs }))
+      blocked, elapsed, maxTickGap, redraws, fullRedraws, wrongTime, pixels, earlyPixels, detail, pairs, arrivals }))
     assert.ok(blocked > 0 && elapsed >= duration && maxTickGap >= duration - 40)
     assert.ok(maxPacketGap < 350 && relayed >= 2 && audible > 0 && !lost)
     assert.ok(redraws >= 2 && !wrongTime && max < 350)
@@ -128,6 +142,8 @@ export function observeFolium() {
       trace.frames = []
       trace.duplicates = trace.reads = 0
       trace.ended = []
+      delete trace.mediaEvent
+      delete trace.clockSpan
       trace.stalls = []
       trace.tasks = []
       seen.clear()
@@ -178,7 +194,8 @@ export function observeFolium() {
         summary[side] = { counts, back, gaps, minPower, maxPower, formats, linked, clocks: matching.length, missing,
           shared: frames.filter(f => f.size > 1024).length }
       }
-      return { ...summary, ended: trace.ended, stalls: trace.stalls, tasks: trace.tasks, elapsed: performance.now() - trace.start,
+      return { ...summary, ended: trace.ended, clockSpan: trace.clockSpan,
+        stalls: trace.stalls, tasks: trace.tasks, elapsed: performance.now() - trace.start,
         reads: trace.reads, nodes: seen.size, duplicates: trace.duplicates, created: trace.created }
     }
   }
@@ -220,6 +237,8 @@ export function observeFolium() {
     return create.call(this)
   }
   AudioContext.prototype.createMediaElementSource = function (media) {
+    for (const type of ['playing', 'waiting', 'seeking', 'ratechange', 'ended'])
+      media.addEventListener(type, () => trace.mediaEvent?.(type, media, this))
     media.addEventListener('ended', () => trace.ended.push(media.currentTime))
     return source.call(this, media)
   }
@@ -356,6 +375,15 @@ export function observeEmbeddedDraws() {
     if (data.type === 'live') {
       if (data.payload.lmRedraw) beforeDraw = calls
       const now = performance.now()
+      const delay = window.paintDelay
+      if (delay && !delay.elapsed && delay.arrivals.length < 12) {
+        // 只在注入停绘期间记录到达顺序，区分包过期、两次送达过近及单纯的频段更新。
+        const signal = data.payload.lmRedraw
+        delay.arrivals.push({
+          at: Math.round(now - delay.start), gap: Math.round((now - last) * 10) / 10,
+          age: signal ? Date.now() - signal.sent : null, sent: signal?.sent, playing, hidden: document.hidden
+        })
+      }
       if (lastPacket !== undefined) maxPacketGap = Math.max(maxPacketGap, now - lastPacket)
       lastPacket = now
       packets++
@@ -367,6 +395,8 @@ export function observeEmbeddedDraws() {
     if (source !== window.parent || beforeDraw === undefined || !data?.payload?.lmRedraw) return
     const drew = calls > beforeDraw
     beforeDraw = undefined
+    const delay = window.paintDelay
+    if (delay && !delay.elapsed && delay.arrivals.length) delay.arrivals.at(-1).drew = drew
     if (!drew) return
     redraws++
     const state = window.__stage?.()
@@ -428,8 +458,10 @@ export function observeEmbeddedDraws() {
       const sorted = [...gaps].sort((a, b) => a - b)
       const round = n => Math.round(n * 10) / 10
       const p = value => round(sorted[Math.ceil(gaps.length * value) - 1])
+      const lines = window.__stage?.()?.lines
       return {
         draws: calls ? gaps.length + 1 : 0, calls, ticks, packets, audible, time, playing, lost, first,
+        stageLines: Number.isSafeInteger(lines) ? lines : undefined,
         keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
         resumedPosition, songIndex: ['舞台测试 0', '舞台测试 1'].indexOf(song),
         maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime, fullRedraws,
