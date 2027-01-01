@@ -18,6 +18,21 @@ export const getLyricsSignature = (lines: Line[]): string =>`)
   return once(code, "lines[0]?.fullText ?? ''", 'lyricBody(lines)')
 }
 
+const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+
+export function machiSong(code) {
+  // 天气取决于种子、时间和调校，调色板取决于种子、主题和街景。重复设置同一个目标也会
+  // 启动颜色插值并重绘天空。暂停换词仅更新牌面，主题、调校和本地时钟仍由各自的入口处理。
+  code = once(code, '        this.refreshEnvironmentTarget();\n        const sceneId = resolveMachiSceneId(this.tuning, song.seed);',
+    `        const keepScene = !seedChanged && this.paused && !this.staticMode && this.fadePhase === 'idle'
+            && !this.pendingScene && isSoftwarePlayback();
+        if (!keepScene) this.refreshEnvironmentTarget();
+        const sceneId = resolveMachiSceneId(this.tuning, song.seed);`)
+  code = once(code, 'this.blend.setTarget(palette, this.staticMode);\n            this.stage.swapSong(song,',
+    'if (!keepScene) this.blend.setTarget(palette, this.staticMode);\n            this.stage.swapSong(song,')
+  return 'import { isSoftwarePlayback } from ' + helper + ';\n' + code
+}
+
 export function machiScreen(code) {
   // 上游 setContent 会先把旧歌的当前行写回刚清空的缓存。下一次 show 同行号就会命中旧图。
   // 三种街景都在 setContent 后重置 boardTarget，由 direct 交付真正的新行。
@@ -34,7 +49,6 @@ export function machiScreen(code) {
         this.pendingSlot = null;
         this.switchElapsed = SWITCH_SECONDS;`)
   code = once(code, 'if (immediate || !this.slot) {', 'if (immediate || !this.slot || !this.slot.key) {')
-  const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
   // 保留原始排版坐标和逐字进度。画笔按目标画布缩放，软件播放只上传半宽招牌，
   // 无需在每次换行时从两层字形重新生成整条 mip 链。字幕仍按窗口尺寸绘制。
   code = once(code, 'const canvas = createCanvas(TEXTURE_WIDTH, half * 2);',

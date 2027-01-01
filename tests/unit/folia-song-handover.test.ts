@@ -31,6 +31,43 @@ it('相同首句、行数和分词仍区分后续原词、读音与时刻，等�
   expect(() => adapt(source + source)).toThrow()
 })
 
+it('町景暂停换词只更新招牌，换歌、切景、播放和硬件路径照常设置天气及颜色', async () => {
+  const { source, adapt, code } = await upstream('machi/createMachiRuntime.ts')
+  const method = code.slice(code.indexOf('    swapSong(song: MachiSongContext)'), code.indexOf('    setTheme(theme:'))
+  let software = true
+  const reset = runInNewContext(stripTypeScriptTypes('class Scene {\n' + method + '\n}\nnew Scene()'), {
+    isSoftwarePlayback: () => software, buildMachiLightningTimes: (lines: string[]) => lines,
+    resolveMachiSceneId: () => 'konbini', resolveMachiPalette: () => 'blue', MACHI_SCENES: { konbini: {} }
+  })
+  const swapSong = vi.fn(), setTarget = vi.fn(), weather = vi.fn(), wake = vi.fn()
+  const next = { seed: 'a', lines: ['新'] }
+  Object.assign(reset, {
+    song: { seed: 'a' }, targetSceneId: 'konbini', paused: true, fadePhase: 'idle',
+    stage: { swapSong }, blend: { setTarget }, refreshEnvironmentTarget: weather, wake,
+    boardTarget: '旧', sceneContent: (palette: string) => palette
+  })
+  reset.swapSong(next)
+  expect(swapSong).toHaveBeenCalledWith(next, 'blue')
+  expect(reset.lightningTimes).toBe(next.lines)
+  expect(reset.boardTarget).toBeNull()
+  expect(reset.wantsFrame).toBe(true)
+  expect(wake).toHaveBeenCalledOnce()
+  expect(weather).not.toHaveBeenCalled()
+  expect(setTarget).not.toHaveBeenCalled()
+  reset.swapSong({ ...next, seed: 'b' })
+  reset.paused = false
+  reset.swapSong(reset.song)
+  reset.paused = true
+  reset.fadePhase = 'fading'
+  reset.swapSong(reset.song)
+  reset.fadePhase = 'idle'
+  software = false
+  reset.swapSong(reset.song)
+  expect(weather).toHaveBeenCalledTimes(4)
+  expect(setTarget).toHaveBeenCalledTimes(4)
+  expect(() => adapt(source.replace('this.stage.swapSong(song,', 'changed('))).toThrow()
+})
+
 it('町景软件招牌减少纹理上传，硬件仍保留原尺寸和过滤', async () => {
   const { code } = await upstream('machi/engine/lyricScreen.ts')
   const start = code.indexOf('const canvas = isSoftwarePlayback()')
@@ -47,6 +84,28 @@ it('町景软件招牌减少纹理上传，硬件仍保留原尺寸和过滤', a
   expect(make(false)).toMatchObject({
     canvas: { width: 1280, height: 870 }, texture: { anisotropy: 8 }
   })
+})
+
+it.each([true, false])('波光软件模式 %s 的背景刷新独立于歌词，静止时仍可流动', async software => {
+  const file = 'third-party/folia/mods/community/wave-light/client.mjs'
+  const source = readFileSync(file, 'utf8')
+  const { adaptVisualizerStartup } = await import(startup)
+  const code = adaptVisualizerStartup(source, file) as string
+  const frame = code.slice(code.indexOf('    let lastWave ='), code.indexOf('    const startAnimation ='))
+  const size = code.slice(code.indexOf('    const resizeCanvas ='), code.indexOf('\n    };', code.indexOf('    const resizeCanvas =')) + 7)
+  const draw = vi.fn()
+  const cv = { width: 0, height: 0 }
+  let paused = true
+  const step = runInNewContext('let dpr; ' + size + '\nresizeCanvas();\n' + frame + '\nframe', {
+    window: { devicePixelRatio: 2 }, ctx: { isPaused: () => paused }, cv, width: 800, height: 600,
+    draw, disposed: false, requestAnimationFrame: vi.fn(), isSoftwarePlayback: () => software
+  })
+  expect(cv).toEqual(software ? { width: 400, height: 300 } : { width: 1400, height: 1050 })
+  for (const time of [0, 66, 125]) step(time)
+  paused = false
+  for (const time of [143, 192]) step(time)
+  expect(draw.mock.calls.flat()).toEqual(software ? [0, 125, 192] : [0, 66, 125, 143, 192])
+  expect(() => adaptVisualizerStartup(source.replace('let dpr = Math.min', 'let dpr = Math.max'), file)).toThrow()
 })
 
 it('字潮软件画布的尺寸、绘制与辉光共用像素比，缺失任一入口就停止构建', async () => {

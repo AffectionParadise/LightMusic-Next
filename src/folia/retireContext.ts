@@ -139,8 +139,15 @@ export function shaderBatches<T>(
 }
 
 // 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
-export function machiPlaybackQuality<T extends { dof: boolean }>(quality: T) {
-  return isSoftwarePlayback() && quality.dof ? { ...quality, dof: false } : quality
+export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: number }>(
+  quality: T, cores = globalThis.navigator?.hardwareConcurrency
+) {
+  if (!isSoftwarePlayback()) return quality
+  // 小型虚拟桌面上光栅化、合成、音频和字幕要共用少量工作线程。典型半分辨率下
+  // 三维画面的像素数降为 9/16，歌词屏布局、外层字幕、导出和已保存的调校不变。
+  if (cores > 0 && cores <= 4 && quality.pixelRatio !== undefined && quality.pixelRatio > 0.375)
+    return { ...quality, dof: false, pixelRatio: 0.375 }
+  return quality.dof ? { ...quality, dof: false } : quality
 }
 
 // 首帧直接绘制。后续沿用町景自己的帧循环，每次绘制都读取最新的歌词和时间。

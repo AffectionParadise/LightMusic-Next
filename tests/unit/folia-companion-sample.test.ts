@@ -18,6 +18,19 @@ function fixture() {
   return { host, handle, options, run: () => sampleCompanion(options) }
 }
 
+it('加载超时时仅记录内嵌舞台计数，不暴露歌词与错误内容', async () => {
+  const file = '../helpers/folia-gpu.mjs'
+  const { liziLoadState } = await import(file)
+  const window = {
+    __stage: () => ({ text: '词', err: '异常内容', lines: 3, frames: 8, gl: true }),
+    __foliaDraws: { gl2: 16, lost: 1, failed: 2 }
+  }
+  expect(runInNewContext('(' + liziLoadState.toString() + ')()', { window })).toEqual({
+    init: true, gl: true, frames: 8, draws: 16, lost: 1, failed: 2, error: true
+  })
+  expect(runInNewContext('(' + liziLoadState.toString() + ')()', { window: {} })).toBeUndefined()
+})
+
 it('暂停时在原窗口监听一次变更，重新读完整画面，未更新和播放中仍直接报错', async () => {
   const source = readFileSync('tests/e2e/folia-companions.mjs', 'utf8')
   const code = source.slice(source.indexOf('function inspectStage('), source.indexOf('function inspectLong('))

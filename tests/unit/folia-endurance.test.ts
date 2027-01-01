@@ -5,6 +5,18 @@ import { setSoftwarePlayback } from '../../src/folia/pixiPausedFrames'
 import { machiPlaybackQuality } from '../../src/folia/retireContext'
 import { stageFrameRate } from '../../src/folia/foliumPacing'
 
+it('Intel 的软件渲染器遮住虚拟显卡名称时仍检查原生 Metal 设备', async () => {
+  const modulePath = '../helpers/folia-machine.mjs'
+  const { virtualGraphics } = await import(modulePath)
+  const renderer = 'ANGLE (Google, SwiftShader Device)'
+  expect(virtualGraphics('Macmini6,2', renderer, 'Apple Paravirtual device')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', renderer, 'Intel Iris, Virtual GPU')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', renderer, undefined)).toBe(false)
+  expect(virtualGraphics('VirtualMac2,1', renderer, '')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', 'ANGLE (Apple Paravirtual device)', '')).toBe(true)
+  expect(virtualGraphics('Macmini6,2', 'ANGLE (Intel Iris)', 'Intel Iris')).toBe(false)
+})
+
 it('同一舞台换词不重复重排待绘帧，变档、解除限帧和新舞台仍独立生效', () => {
   const install = vi.fn()
   const change = stageFrameRate(install)
@@ -23,6 +35,18 @@ afterEach(() => {
   setSoftwarePlayback(false)
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('低并发软件光栅只收紧町景内部画布，保留更小的设置和硬件分辨率', () => {
+  const input = Object.freeze({ dof: false, pixelRatio: 0.5, inkScale: 1 })
+  expect(machiPlaybackQuality(input, 2)).toBe(input)
+  setSoftwarePlayback(true)
+  expect(machiPlaybackQuality(input, 4)).toEqual({ ...input, pixelRatio: 0.375 })
+  expect(machiPlaybackQuality(input, 8)).toBe(input)
+  expect(machiPlaybackQuality(input, 0)).toBe(input)
+  const smaller = { ...input, pixelRatio: 0.25 }
+  expect(machiPlaybackQuality(smaller, 4)).toBe(smaller)
+  expect(input.pixelRatio).toBe(0.5)
 })
 
 it('软件播放禁用町景景深，不改写当前调校，切回硬件恢复', () => {

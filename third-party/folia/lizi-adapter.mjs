@@ -368,15 +368,21 @@ window.addEventListener("pagehide", function(event){
     if (rain) {
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
         change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
-        // 先建船边和前方街道，首帧后每帧补一段远景。各段使用独立随机种子。
+        // 软件绘制先交付实景中的船、近岸、河面、倒影和歌词。额外的波纹、雾、雨和远景
+        // 各有独立材质，集中在首帧上传会阻塞软件着色器编译，随远处街道分批装入。
+        const details = '  buildRings();\n  buildWakes();\n  buildMist();\n  buildRain();\n  buildBirds();';
+        change(details, '  if (!lmPausedDraw) {\n' + details + '\n  }');
         // 即使暂停也要补绘，滚动期间补入的街道沿用当前位移，不能留出空隙。
-        change('for (var i = 0; i < NCHUNK; i++) buildChunk(i);', `var count = lmPausedDraw ? 2 : NCHUNK;
+        change('for (var i = 0; i < NCHUNK; i++) buildChunk(i);', `var count = lmPausedDraw ? 1 : NCHUNK;
   for (var i = 0; i < count; i++) buildChunk(i);
 }
 function lmExtendChunk(){
   if (!lmPausedDraw || !renderer || renderer.getContext().isContextLost() || chunks.length >= NCHUNK) return;
   var index = chunks.length;
   buildChunk(index);
+  if (index === 1) { buildRings(); buildWakes(); }
+  if (index === 2) { buildMist(); buildRain(); }
+  if (index === 3) buildBirds();
   var z = chunks[0].parent.position.z - index * CHUNK;
   var edge = CAM_Z + CHUNK / 2 + 0.6;
   if (z <= edge - PERIOD) z += PERIOD;
@@ -406,6 +412,38 @@ function lmExtendChunk(){
                 change(lead + ratio, lead + 'renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
             return html;
         }
+        // 软件渲染先建立天空、夕阳、公路、歌词和后处理。额外材质在真实帧提交后分批创建，
+        // 避免紧接着另一场景切入时，星空、远山和路侧设施与本句一起等待着色器。
+        const road = `  buildSky();
+  buildStars();
+  buildSun();
+  buildMountains();
+  buildRoad();
+  buildSideRails();
+  buildPylons();
+  buildGantries();
+`;
+        change(road, `  if (lmPausedDraw) {
+    buildSky();
+    buildSun();
+    buildRoad();
+  } else {
+${road}  }
+`);
+        change('function buildSky(){', `var lmRoadPart = 0;
+function lmExtendRoad(){
+  if (!lmPausedDraw || !renderer || renderer.getContext().isContextLost() || lmRoadPart >= 3) return;
+  if (lmRoadPart === 0) buildMountains();
+  if (lmRoadPart === 1) { buildStars(); buildSideRails(); }
+  if (lmRoadPart === 2) { buildPylons(); buildGantries(); }
+  lmRoadPart++;
+  lmPausedDraw(S, false);
+  if (lmRoadPart < 3) requestAnimationFrame(lmExtendRoad);
+}
+function buildSky(){`);
+        const painted = "parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');";
+        change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendRoad);');
+        change(drawn, 'if (sceneReady && (!lmPausedDraw || initReceived)) renderScene(dt, now);');
         // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
         change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
         const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';

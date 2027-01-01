@@ -113,7 +113,11 @@ it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下�
   const chunks: Array<{parent: {position: {z: number}}}> = []
   const queue: Array<() => void> = []
   let dirty = 0, lost = false
+  const effects: string[] = []
   const frame = {
+    buildRings: () => effects.push('rings'), buildWakes: () => effects.push('wakes'),
+    buildMist: () => effects.push('mist'), buildRain: () => effects.push('rain'),
+    buildBirds: () => effects.push('birds'),
     chunks, CHUNK: 26, PERIOD: 104, CAM_Z: 5, NCHUNK: 4, S: {},
     renderer: { getContext: () => ({ isContextLost: () => lost }) },
     requestAnimationFrame: (callback: () => void) => queue.push(callback),
@@ -121,13 +125,19 @@ it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下�
     buildChunk: (id: number) => chunks.push({ parent: { position: { z: -26 * id } } })
   }
   const extend = runInNewContext(html.slice(from, to) + '\nbuildChunks(); lmExtendChunk', frame)
-  expect(chunks).toHaveLength(2)
+  expect(chunks).toHaveLength(1)
+  expect(effects).toEqual([])
   chunks[0]!.parent.position.z = 2
   extend()
+  expect(chunks[1]!.parent.position.z).toBe(-24)
+  expect(effects).toEqual(['rings', 'wakes'])
+  queue.shift()!()
   expect(chunks[2]!.parent.position.z).toBe(-50)
+  expect(effects).toEqual(['rings', 'wakes', 'mist', 'rain'])
   queue.shift()!()
   expect(chunks[3]!.parent.position.z).toBe(-76)
-  expect(dirty).toBe(2)
+  expect(effects).toEqual(['rings', 'wakes', 'mist', 'rain', 'birds'])
+  expect(dirty).toBe(3)
   expect(queue).toHaveLength(0)
   chunks.pop()
   lost = true
@@ -138,6 +148,47 @@ it('烟雨江南软件后端逐段补足远景，沿用场景位移并在上下�
     ...frame, lmPausedDraw: null, buildChunk: () => hardware.push(chunks[0]!)
   })
   expect(hardware).toHaveLength(4)
+  const scene = html.slice(html.indexOf('  buildWater();'), html.indexOf('  buildHud();'))
+  const init = runInNewContext('(lmPausedDraw) => { ' + scene + ' }', { ...frame, buildWater() {} })
+  effects.length = 0
+  init(true)
+  expect(effects).toEqual([])
+  init(null)
+  expect(effects).toEqual(['rings', 'wakes', 'mist', 'rain', 'birds'])
+})
+
+it.each([true, false])('公路软件模式 %s 只在真实场景绘制后分批补入远景，暂停和释放均有边界', async software => {
+  const { html } = await stage(highway)
+  const start = html.indexOf('  if (lmPausedDraw) {\n    buildSky();')
+  expect(start).toBeGreaterThan(0)
+  const scene = html.slice(start, html.indexOf('  buildHood();', start))
+  const extend = html.slice(html.indexOf('var lmRoadPart ='), html.indexOf('function buildSky(){'))
+  const queue: Array<() => void> = []
+  const draws: string[] = []
+  const layers = ['Sky', 'Stars', 'Sun', 'Mountains', 'Road', 'SideRails', 'Pylons', 'Gantries']
+  let dirty = 0, lost = false
+  const next = runInNewContext(extend + scene + '\nlmExtendRoad', {
+    lmPausedDraw: software ? () => { dirty++ } : null, S: {},
+    renderer: { getContext: () => ({ isContextLost: () => lost }) },
+    requestAnimationFrame: (callback: () => void) => queue.push(callback),
+    ...Object.fromEntries(layers.map(layer => ['build' + layer, () => draws.push(layer)]))
+  })
+  expect(draws).toEqual(software ? ['Sky', 'Sun', 'Road'] : layers)
+  lost = true
+  next()
+  expect(queue).toHaveLength(0)
+  lost = false
+  next()
+  if (software) {
+    expect(draws.at(-1)).toBe('Mountains')
+    queue.shift()!()
+    expect(draws.at(-1)).toBe('SideRails')
+    queue.shift()!()
+  }
+  next()
+  expect(dirty).toBe(software ? 3 : 0)
+  expect(queue).toHaveLength(0)
+  expect(draws.sort()).toEqual(layers.sort())
 })
 
 it.each([true, false])('软件模式 %s 下烟雨江南保留完整拼接，公路初次绘制与缩放倍率一致', async software => {

@@ -68,6 +68,17 @@ export function monitor() {
   }
 }
 
+// 超时后只读取子文档的阶段与计数。内置自检口还包含歌词和错误原文，不能直接写进报告。
+export function liziLoadState() {
+  const stage = window.__stage?.()
+  if (!stage || typeof stage !== 'object') return
+  const draws = window.__foliaDraws
+  return {
+    init: Number(stage.lines) > 0, gl: !!stage.gl, frames: Number(stage.frames) || 0,
+    draws: draws?.gl2 ?? 0, lost: draws?.lost ?? 0, failed: draws?.failed ?? 0, error: !!stage.err
+  }
+}
+
 // 只认当前舞台可见的画布。已移除的旧画布、过渡快照、页面背景和测试探针都不计入。
 export async function hasStageDraw(host) {
   async function painted(frame, main) {

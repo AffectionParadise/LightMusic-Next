@@ -6,7 +6,7 @@ import { _electron as electron } from 'playwright'
 
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
-import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
+import { graphics, monitor, hasStageDraw, liziLoadState } from '../helpers/folia-gpu.mjs'
 import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
@@ -398,6 +398,7 @@ try {
   save()
   if (env.FOLIA_ARCH) assert.equal(report.backend.arch, env.FOLIA_ARCH)
   report.backend.softwareBudget = (await read()).softwareGraphics
+  report.backend.cores = await w.evaluate(() => navigator.hardwareConcurrency)
   if (software || /SwiftShader/i.test(report.backend.renderer))
     assert.equal(report.backend.softwareBudget, true, 'SwiftShader 应使用软件渲染预算')
   if (process.platform === 'linux') {
@@ -661,8 +662,18 @@ try {
           .locator('#stage')
           .getAttribute('data-mode', { timeout: 800 })
           .catch(() => '')
+      let trace = ''
+      if (phase === '载入' && id.startsWith('mod:lizi-')) {
+        // 仅在失败已经确定后收集现场，不能靠诊断期的迟到绘制补记通过。
+        const frames = w.frames().filter(f => f.url() === 'about:srcdoc')
+        const states = await Promise.race([
+          Promise.all(frames.map(f => f.evaluate(liziLoadState).catch(() => null))),
+          new Promise(resolve => setTimeout(() => resolve(['无响应']), 800))
+        ])
+        trace = '子帧 ' + JSON.stringify(states.filter(Boolean)) + ' '
+      }
       row.error =
-        phase + ' ' + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
+        phase + ' ' + trace + [...new Set([error.message, ...errors])].join(' / ').split('\n')[0].slice(0, 400)
     }
     errors.length = 0
     report.rows.push(row)

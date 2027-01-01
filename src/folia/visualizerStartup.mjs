@@ -3,7 +3,7 @@ import { PRESETS } from '../../third-party/folia/mods/community/cocteau-dreams/l
 import { adaptSignalScreens, emitSignalAssets } from './signalAssets.mjs'
 import { fileURLToPath } from 'node:url'
 import { once } from './visualizerPatch.mjs'
-import { songHandover, machiScreen, machiSigns } from './songHandover.mjs'
+import { songHandover, machiScreen, machiSigns, machiSong } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
 import { moonfall } from './moonfallStartup.mjs'
 
@@ -79,6 +79,19 @@ function community(code, path) {
     }).catch((error) => {`)
     }
     return next
+  }
+  if (path.endsWith('/wave-light/client.mjs')) {
+    // 波纹背景与原词、字幕分别绘制。软件后端只缩放背景，保留暂停时的流动和独立的歌词时钟。
+    const budget = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+    const ratio = 'Math.min(window.devicePixelRatio || 1, 1.75)'
+    if (code.split(ratio).length !== 3) throw Error('Folia wave-light pixel ratio changed')
+    code = code.replaceAll(ratio, '(isSoftwarePlayback() ? 0.5 : ' + ratio + ')')
+    code = once(code, '    let lastMeasure = 0;', '    let lastWave = -Infinity;\n    let lastMeasure = 0;')
+    code = once(code, '        draw(now);', `        if (!isSoftwarePlayback() || now - lastWave >= (ctx.isPaused() ? 125 : 1000 / 15) - 0.5) {
+            lastWave = now;
+            draw(now);
+        }`)
+    return 'import { isSoftwarePlayback } from ' + budget + ';\n' + code
   }
   if (path.endsWith('/zichao/stage.mjs')) {
     // 检查器的读取函数引用整个舞台及仍活动的后处理上下文。旧实例淡出前检查器可能已归新实例所有。
@@ -304,6 +317,7 @@ export function adaptVisualizerStartup(source, filename) {
   if (path.endsWith('/machi/engine/lyricScreen.ts')) return machiScreen(source.replaceAll('\r\n', '\n'))
   if (/\/machi\/scenes\/(konbini|station|kowloon)\/\1Signs\.ts$/.test(path)) return machiSigns(source.replaceAll('\r\n', '\n'))
   if (path.endsWith('/machi/createMachiRuntime.ts')) {
+    source = machiSong(source.replaceAll('\r\n', '\n'))
     // 暂停时招牌直接换字。相机、环境和其余动画仍有独立的补绘条件。
     source = once(source, 'this.boardTarget = target;\n            this.wantsFrame = true;',
       'this.boardTarget = target;\n            if (!this.clock.paused) this.wantsFrame = true;')
