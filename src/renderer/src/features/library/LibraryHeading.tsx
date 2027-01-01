@@ -5,7 +5,7 @@ import { ResultBack } from '../catalogue/LookupSummary'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { Btn } from '../../ui/Btn'
 import { Icon } from '../../ui/Controls'
-import { DownloadActions } from './DownloadList'
+import { DownloadActions } from './DownloadActions'
 import type { useFavorites } from './Favorites'
 import { MusicSummary, type MusicProps } from './MusicTools'
 

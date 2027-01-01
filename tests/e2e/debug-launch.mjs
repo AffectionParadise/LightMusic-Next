@@ -1,7 +1,7 @@
 // F5 冒烟测试运行两次，覆盖冷、热构建，并核对冷构建首次进入舞台时资源是否完整。
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { pvProcessTimeline } from '../helpers/pv-shutdown.mjs'
+import { debugExit } from '../helpers/debug-exit.mjs'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
@@ -119,20 +119,9 @@ await withSnapshot(
     assert.equal(env.LIGHTMUSIC_PROFILE, dir.path)
     env.LIGHTMUSIC_DEBUG_RENDERER = main.env.LIGHTMUSIC_DEBUG_RENDERER
     const app = await electron.launch({ env, args: [snapshot, '--mute-audio'] })
-    let closing, sample, timer
-    const native = []
-    const session = ownApplication(app, {
-      beforeClose(processes, read) {
-        if (!processes.length) return
-        sample = pvProcessTimeline({
-          elapsed: () => Date.now() - closing,
-          lifecycle: (event, bounds) => native.push({ event, ...bounds })
-        }, processes, read)
-        sample()
-        timer = setInterval(sample, 100)
-        timer.unref()
-      }
-    })
+    let closing
+    using exitTiming = debugExit('快照', () => Date.now() - closing)
+    const session = ownApplication(app, exitTiming)
     // 区分应用主动退出与原生进程回收。使用本次临时资料，不依赖正在关闭的调试连接。
     const timeline = join(dir.path, 'snapshot-close.log')
     let closed
@@ -221,13 +210,7 @@ await withSnapshot(
       console.log('stage', Date.now() - start, 'ms')
     } finally {
       closing = Date.now()
-      try {
-        await session.close()
-      } finally {
-        clearInterval(timer)
-        sample?.(true)
-        if (native.length) console.log('快照原生退出区间 ms', JSON.stringify(native))
-      }
+      await session.close()
       const ended = Date.now()
       const events = readFileSync(timeline, 'utf8').trim().split('\n').map(line => line.split(' '))
       const times = Object.fromEntries(events.map(([name, at]) => [name, Number(at) - closing]))

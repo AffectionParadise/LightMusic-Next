@@ -73,7 +73,7 @@
   - 具体差异 上游墙上配套队列岛、查找与拖排。轻音在通用队列里提供筛选与拖动，封面墙自身不承载这套浮动列表。
   - 建议验收 在封面墙修改队列顺序后核对当前项、选择及滚动锚点。
 - **F086** 封面选歌 · **跨卡片双击保护** （待核验 P2）
-  - 上游与轻音 [PolaroidCard.tsx:201](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/grid/shared/PolaroidCard.tsx#L201) · [Library.tsx:1871](../../src/renderer/src/features/library/Library.tsx#L1871)
+  - 上游与轻音 [PolaroidCard.tsx:201](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/library/suites/grid/shared/PolaroidCard.tsx#L201) · [LibraryTrackList.tsx](../../src/renderer/src/features/library/LibraryTrackList.tsx#L150)
   - 具体差异 上游要求两击命中同一张卡的键。轻音的播放列表行会排除行内控件，所查双击处理未见比较首击键。封面墙本身是单击入口，尚不能确认存在误播。
   - 建议验收 在实际双击播放列表测试首击后重排、虚拟行复用与次击落到另一项。
 - **F087** 封面选歌 · **手势打开筛选或命令** （已覆盖）
@@ -109,7 +109,7 @@
   - 具体差异 上游有收起和展开两套胶囊内容。轻音提供紧凑模式、闲置隐藏和悬停工具，布局与展开层级不同。
   - 建议验收 窄窗用指针和键盘依次展开、切歌、收起并检查可用区域。
 - **F095** 场景 · **影厅空间放映** （缺口 P2）
-  - 上游与轻音 [entry.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/scenes/cinema/entry.ts#L16) · [Appearance.tsx:425](../../src/renderer/src/features/settings/Appearance.tsx#L425)
+  - 上游与轻音 [entry.ts:16](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/scenes/cinema/entry.ts#L16) · [Background.tsx](../../src/renderer/src/features/settings/Background.tsx#L70)
   - 具体差异 上游测试性影厅场景把歌词和背景投至三维银幕，支持视点与空间扬声器。轻音有分场景背景预览，未见相同的三维容器。
   - 建议验收 切换视点、拖动视角并核对歌词遮挡和空间化开关。
 - **F096** 场景 · **影厅灯光与暂停幕布** （缺口 P3）
@@ -177,11 +177,11 @@
   - 具体差异 上游含繁体中文、印度尼西亚语和越南语，轻音有跟随系统、简体中文与英语。歌词文字转换独立。
   - 建议验收 切换这些系统语言，核对设置、弹层、主窗和小窗的回退。
 - **F112** 关于 · **贡献者名册与头像定位** （部分 P3）
-  - 上游与轻音 [ContributorWall.tsx:67](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorWall.tsx#L67) · [Appearance.tsx:678](../../src/renderer/src/features/settings/Appearance.tsx#L678)
+  - 上游与轻音 [ContributorWall.tsx:67](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorWall.tsx#L67) · [Contributors.tsx](../../src/renderer/src/features/settings/Contributors.tsx#L18)
   - 具体差异 上游可从名册定位头像并按减少动效决定移动路径。轻音提供第三方致谢与项目链接，未见项目头像墙。
   - 建议验收 用同名和缺头像数据测试定位，保留减少动效下的直接跳转。
 - **F113** 关于 · **贡献者找人互动** （缺口 P3）
-  - 上游与轻音 [ContributorsPage.tsx:89](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorsPage.tsx#L89) · [Appearance.tsx:619](../../src/renderer/src/features/settings/Appearance.tsx#L619)
+  - 上游与轻音 [ContributorsPage.tsx:89](https://github.com/chthollyphile/folia-major/blob/770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/contributors/ContributorsPage.tsx#L89) · [Contributors.tsx](../../src/renderer/src/features/settings/Contributors.tsx#L18)
   - 具体差异 上游用随机顺序给出目标，命中头像点亮星标并可重玩。轻音致谢页没有同类互动。
   - 建议验收 用项目自行维护的名单核对同名、重试、重开与空名册。
 - **F114** 弹层 · **嵌套弹层与键盘焦点边界** （替代）

@@ -1,3 +1,4 @@
+import { deferredPage } from '../../ui/deferredPage'
 import { useGuideTarget } from './useGuideTarget'
 import { useFavoriteFocus } from './useFavoriteFocus'
 import { libraryRoute } from './libraryRoute'
@@ -14,24 +15,20 @@ import { MusicCarePanel } from './MusicCarePanel'
 import { MusicNavigation, MusicGrid } from './MusicBrowse'
 import { LocalMatches, useMatchNavigation } from './LocalMatches'
 import { MusicChips, MusicPanels } from './MusicTools'
-import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
+import type { HistoryMemory } from '../history/HistoryPage'
 import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
 import type { ReportBookmark } from '../annual/AnnualReport'
-import { AnnualReport } from '../annual/AnnualReport'
 import { useReportExit } from '../annual/annualMotion'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, type Ref } from 'react'
-import { DownloadList } from './DownloadList'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
 import { Layer } from '../../ui/Popups'
 import { entityKey, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { AccountNavigation } from '../accounts/AccountNavigation'
-import { AccountPage } from '../accounts/AccountPage'
 import { Tags } from '../catalogue/Tags'
 import { SearchPanel, type CatalogueRequest } from '../catalogue/SearchPanel'
 import { Comments } from '../comments/Comments'
-import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import type { Shared } from '../../lib/appContract'
 import { QueueBoard } from '../player/Queue'
@@ -52,6 +49,12 @@ import { useLibraryDestinations, type LibraryRequest } from './useLibraryDestina
 import { libraryColumnLayout, libraryContentClass, rememberedLibraryNavigation } from './libraryViewModel'
 
 export type { LibraryRequest }
+
+const HistoryPage = deferredPage(() => import('../history/HistoryPage').then(module => module.HistoryPage))
+const AnnualReport = deferredPage(() => import('../annual/AnnualReport').then(module => module.AnnualReport))
+const DownloadList = deferredPage(() => import('./DownloadList').then(module => module.DownloadList))
+const AccountPage = deferredPage(() => import('../accounts/AccountPage').then(module => module.AccountPage))
+const Discover = deferredPage(() => import('../catalogue/Discover').then(module => module.Discover))
 
 export function Library({
   s,

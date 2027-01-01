@@ -6,7 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { _electron as electron } from 'playwright'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { launchDebugApplication } from '../helpers/debug-transport.mjs'
-import { capturePlayback, reportFirstScreen } from '../helpers/hot-playback.mjs'
+import { debugExit } from '../helpers/debug-exit.mjs'
+import { capturePlayback, reportFirstScreen, watchAudioGraph } from '../helpers/hot-playback.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 
 // 并行热更新测试各自启动 esbuild，避免每个实例都占满可用处理器。
@@ -18,6 +19,13 @@ const { config } = await resolveConfig({}, 'serve', 'development')
 const audioModule = '/src/audio/playbackEngine.ts'
 await using temp = await temporaryProfile('轻音 开发 ')
 let hold, firstScreen = false
+// 默认从空本地曲库启动，次级页面不应再抢占首屏的模块请求。
+const deferredViews = new Set([
+  '/src/features/accounts/AccountPage.tsx', '/src/features/annual/AnnualReport.tsx',
+  '/src/features/history/HistoryPage.tsx', '/src/features/catalogue/Discover.tsx',
+  '/src/features/library/DownloadList.tsx', '/src/features/settings/Appearance.tsx'
+])
+const earlyViews = new Set()
 const refreshedPages = new Set()
 const server = await createServer({
   ...config.renderer,
@@ -37,6 +45,7 @@ const server = await createServer({
           })
         }
         const url = new URL(req.url, 'http://localhost')
+        if (!firstScreen && deferredViews.has(url.pathname)) earlyViews.add(url.pathname)
         if (firstScreen && url.pathname.startsWith('/src/features/') && url.searchParams.has('t'))
           refreshedPages.add(url.pathname)
         if (!hold || url.pathname !== audioModule || !url.searchParams.has('t')) return next()
@@ -85,7 +94,8 @@ try {
     args: [resolve('.'), '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
     env
   }))
-  await using session = ownApplication(app)
+  using exitTiming = stress ? debugExit('开发') : undefined
+  await using session = ownApplication(app, exitTiming)
   const w = await session.firstWindow()
   const opened = performance.now(), wallTime = Date.now()
   const timings = () => ({
@@ -109,6 +119,7 @@ try {
     throw error
   })
   firstScreen = true
+  assert.deepEqual([...earlyViews], [])
   assert.deepEqual(await w.pageErrors(), [])
   const origin = await w.evaluate(() => performance.timeOrigin)
   console.log('PASS: dev server, preload, React', timings())
@@ -130,6 +141,8 @@ try {
     const data = document.querySelector('#audio-system')?.dataset
     return data && data.session !== last && Number(data.clock) > 0.2 && Number(data.peak) > 0
   }, previous)).dispose()
+  // 每轮定位和热更新都会返回页面句柄，检查结束即释放，避免累积到窗口关闭。
+  const waitClock = async (...args) => (await w.waitForFunction(...args)).dispose()
   const audio = () => w.locator('#audio-system').evaluate(el => ({ ...el.dataset }))
   await playing()
   for (let i = 0; i < 6; ++i) {
@@ -142,21 +155,18 @@ try {
     const button = w.locator('.nav[aria-label="' + view + '"]')
     await button.click()
     await w.locator('.nav[aria-current=page][aria-label="' + view + '"]').waitFor()
+    if (view === '播放历史') await w.locator('.hist-page').waitFor()
+    if (view === '下载管理') await w.locator('.dl-empty').waitFor()
   }
   console.log('PASS: track and page changes')
 
   // 让 Vite 发送真实更新，不写工作区文件。应用组件应复用现有图，音频依赖更新应只有一张图继续发声。
-  const dev = await w.context().newCDPSession(w)
-  const graphs = new Set()
-  dev.on('WebAudio.contextCreated', ({ context }) => graphs.add(context.contextId))
-  dev.on('WebAudio.contextChanged', ({ context }) => {
-    if (context.contextState === 'closed') graphs.delete(context.contextId)
-  })
-  dev.on('WebAudio.contextWillBeDestroyed', ({ contextId }) => graphs.delete(contextId))
+  await using tracker = await watchAudioGraph(w)
+  const { dev, graphs } = tracker
   await dev.send('WebAudio.enable')
   assert.equal(graphs.size, 1)
   await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number((await audio()).session))
-  await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
+  await waitClock(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
   // 让音频模块在网络中等待，确认旧图持续发声，避免只检查更新后的最终进度而漏掉中途停顿。
   const trace = stress ? await capturePlayback(w, dev) : undefined
   async function update(name) {
@@ -178,7 +188,7 @@ try {
           clearTimeout(timeout)
         }
         const held = Number((await audio()).clock)
-        await w.waitForFunction(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.4,
+        await waitClock(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.4,
           held, { timeout: 5000 })
         const during = await audio()
         assert.equal(during.peak, before.peak)
@@ -191,7 +201,7 @@ try {
       hold = undefined
     }
     await updated
-    await w.waitForFunction(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.5,
+    await waitClock(time => Number(document.querySelector('#audio-system')?.dataset.clock) > time + 0.5,
       elapsed, { timeout: 5000 })
     const after = await audio()
     assert.equal(after.session, before.session)
@@ -213,7 +223,7 @@ try {
         const now = await audio()
         assert.notEqual(now.peak, before.peak)
         await w.evaluate(session => window.light.send({ type: 'seek', time: 12, session }), Number(now.session))
-        await w.waitForFunction(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
+        await waitClock(() => Number(document.querySelector('#audio-system')?.dataset.clock) >= 12.2)
       }
       await trace?.record(round, graphs)
     }

@@ -1,5 +1,22 @@
 import assert from 'node:assert/strict'
 
+// 额外的调试连接只用于跟踪音频图。无论哪条断言失败，都在退出应用前解除连接。
+export async function watchAudioGraph(page) {
+  const dev = await page.context().newCDPSession(page)
+  const graphs = new Set()
+  dev.on('WebAudio.contextCreated', ({ context }) => graphs.add(context.contextId))
+  dev.on('WebAudio.contextChanged', ({ context }) => {
+    if (context.contextState === 'closed') graphs.delete(context.contextId)
+  })
+  dev.on('WebAudio.contextWillBeDestroyed', ({ contextId }) => graphs.delete(contextId))
+  return {
+    dev, graphs,
+    async [Symbol.asyncDispose]() {
+      if (!page.isClosed()) await dev.detach()
+    }
+  }
+}
+
 // 采样不依赖下一次绘制。若时钟检查超时，已收到的采样可区分媒体等待与渲染端迟滞。
 // 仅在 --stress 下使用合成信号的测试窗口，不保存媒体、页面内容或堆快照。
 export async function capturePlayback(page, session) {
@@ -8,33 +25,42 @@ export async function capturePlayback(page, session) {
     if (samples.length >= 24) samples.shift()
     samples.push(sample)
   })
-  const timer = await page.evaluate(async () => {
+  await session.send('Performance.enable')
+  const probe = await page.evaluateHandle(async () => {
     const audio = await import('/src/audio/mediaSession.ts')
-    return setInterval(() => {
+    const read = () => {
       const el = audio.media
       const data = document.querySelector('#audio-system')?.dataset
-      void window.reportHotClock([Math.round(performance.now()), data?.session, Math.round(el.currentTime * 1000),
-        Math.round(Number(data?.clock) * 1000), el.paused, el.readyState]).catch(() => {})
-    }, 250)
+      return [Math.round(performance.now()), data?.session, Math.round(el.currentTime * 1000),
+        Math.round(Number(data?.clock) * 1000), el.paused, el.readyState, el.seeking]
+    }
+    const timer = setInterval(() => void window.reportHotClock(read()).catch(() => {}), 250)
+    return { read, stop: () => clearInterval(timer) }
   })
-  await session.send('Performance.enable')
   return {
     async record(round, graphs) {
       const dom = await session.send('Memory.getDOMCounters')
       const { metrics } = await session.send('Performance.getMetrics')
       const heap = metrics.find(x => x.name === 'JSHeapUsedSize')?.value
       assert.equal(graphs.size, 1)
-      console.log('热更新采样', JSON.stringify({ round, ...dom, heap, graphs: graphs.size, clock: samples.at(-1) }))
+      // 定时回执可能仍是定位中的旧值。通过进度断言后，在渲染端同一轮读取两只时钟。
+      const clock = await probe.evaluate(p => p.read())
+      console.log('热更新采样', JSON.stringify({ round, ...dom, heap, graphs: graphs.size, clock }))
+      const [, id, media, ui, paused, ready, seeking] = clock
+      assert.ok(id && !paused && ready >= 2 && !seeking && media >= 12200 && ui >= 12200,
+        '跳转到第 12 秒后媒体和界面必须都恢复推进')
     },
     async stop() {
       try {
-        await page.evaluate(id => clearInterval(id), timer)
+        await probe.evaluate(p => p.stop())
       } catch (error) {
         if (!page.isClosed()) throw error
+      } finally {
+        await probe.dispose()
       }
     },
     report() {
-      console.error('最近时钟 [页面毫秒, 会话, 媒体毫秒, 界面毫秒, 暂停, 就绪级别]', JSON.stringify(samples))
+      console.error('最近时钟 [页面毫秒, 会话, 媒体毫秒, 界面毫秒, 暂停, 就绪级别, 定位中]', JSON.stringify(samples))
     }
   }
 }

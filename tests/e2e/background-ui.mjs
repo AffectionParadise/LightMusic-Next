@@ -79,23 +79,32 @@ async function run(explicit) {
   await w.waitForSelector('main')
   const send = (type) => w.evaluate((type) => window.light.send({ type }), type)
   const check = async (role) => {
+    const started = performance.now()
     const page =
       app.windows().find((p) => p.url().endsWith('#' + role)) ??
       (await app.waitForEvent('window', { timeout: 8000 }))
     await page.waitForLoadState()
-    await w.waitForTimeout(500)
-    const win = await app.evaluate(({ BrowserWindow }, role) => {
-      const v = BrowserWindow.getAllWindows().find((v) => v.webContents.getURL().endsWith('#' + role))
+    // 文档加载完成时迷你窗可能尚未交接。复用开窗预算，等本窗显示且上一扇窗已隐藏。
+    const win = await app.evaluate(async ({ BrowserWindow }, { role, remaining }) => {
+      const find = name => BrowserWindow.getAllWindows().find(v => v.webContents.getURL().endsWith('#' + name))
+      const v = find(role)
+      if (v && process.platform !== 'linux') {
+        const { once } = process.getBuiltinModule('node:events')
+        const signal = AbortSignal.timeout(remaining)
+        if (!v.isVisible()) await once(v, 'show', { signal })
+        const other = role === 'mini' ? find('main') : role === 'main' && find('mini')
+        if (other && other.isVisible()) await once(other, 'hide', { signal })
+      }
       return (
         v && {
           focused: v.isFocused(),
           focusable: v.isFocusable(),
           top: v.isAlwaysOnTop(),
-          hidden: process.platform === 'linux' ? !v.isVisible() : v.getOpacity() === 0,
+          hidden: process.platform === 'linux' ? !v.isVisible() : v.isVisible() && v.getOpacity() === 0,
           muted: process.argv.includes('--mute-audio')
         }
       )
-    }, role)
+    }, { role, remaining: Math.max(0, Math.floor(8000 - (performance.now() - started))) })
     assert.deepEqual(win, { focused: false, focusable: false, top: false, hidden: true, muted: true })
     console.log(role, win)
   }
