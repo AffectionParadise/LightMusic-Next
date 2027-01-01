@@ -119,9 +119,19 @@ await withSnapshot(
     env.LIGHTMUSIC_DEBUG_RENDERER = main.env.LIGHTMUSIC_DEBUG_RENDERER
     const app = await electron.launch({ env, args: [snapshot, '--mute-audio'] })
     const session = ownApplication(app)
+    // 区分应用主动退出与原生进程回收。使用本次临时资料，不依赖正在关闭的调试连接。
+    const timeline = join(dir.path, 'snapshot-close.log')
+    let closed
+    app.process().once('exit', () => { closed = Date.now() })
     try {
       const w = await app.firstWindow()
       await w.locator('main').waitFor()
+      await app.evaluate(({ app }, file) => {
+        const fs = process.getBuiltinModule('fs')
+        for (const name of ['before-quit', 'will-quit', 'quit']) {
+          app.once(name, () => fs.appendFileSync(file, name + ' ' + Date.now() + '\n'))
+        }
+      }, timeline)
       assert.equal(main.env.LIGHTMUSIC_DEBUG_RENDERER, '1')
       assert.ok(w.url().endsWith('#main'))
       // Playwright 使用系统分配的独立调试端口启动 Chromium。
@@ -196,7 +206,13 @@ await withSnapshot(
       console.log('PASS Folia canvas and local lyrics on first open')
       console.log('stage', Date.now() - start, 'ms')
     } finally {
+      const closing = Date.now()
       await session.close()
+      const ended = Date.now()
+      const events = readFileSync(timeline, 'utf8').trim().split('\n').map(line => line.split(' '))
+      const times = Object.fromEntries(events.map(([name, at]) => [name, Number(at) - closing]))
+      console.log('快照退出耗时 ms', { ...times, launcher: closed - closing, complete: ended - closing })
+      assert.deepEqual(events.map(([name]) => name), ['before-quit', 'will-quit', 'quit'])
     }
   },
   { deferFolia: true }

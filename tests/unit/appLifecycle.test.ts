@@ -55,21 +55,41 @@ describe('应用生命周期装配', () => {
 })
 
 describe('调试启动器退出', () => {
-  function launch(packaged = false) {
+  function launch(packaged = false, start = vi.fn()) {
     const host = Object.assign(new EventEmitter(), {
       isPackaged: packaged, requestSingleInstanceLock: () => true,
       quit: vi.fn(), releaseSingleInstanceLock: vi.fn()
     })
     registerAppLifecycle(host as never, {
-      bring: vi.fn(), listen: vi.fn(), beforeQuit: vi.fn(), start: vi.fn()
+      bring: vi.fn(), listen: vi.fn(), beforeQuit: vi.fn(), start
     })
     return host
   }
 
+  it('初始化时启动器已消失，不再启动服务或创建轮询', () => {
+    vi.useFakeTimers()
+    vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', String(process.ppid))
+    const probe = vi.spyOn(process, 'kill').mockImplementation(() => {
+      throw Object.assign(Error(), { code: 'ESRCH' })
+    })
+    try {
+      const start = vi.fn()
+      const host = launch(false, start)
+      expect(start).not.toHaveBeenCalled()
+      expect(host.quit).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(probe).toHaveBeenCalledWith(process.ppid, 0)
+    } finally {
+      probe.mockRestore()
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('只有直属启动器确定消失时才走一次正常退出', () => {
     vi.useFakeTimers()
     vi.stubEnv('LIGHTMUSIC_DEBUG_OWNER', String(process.ppid))
-    const probe = vi.spyOn(process, 'kill').mockReturnValueOnce(true)
+    const probe = vi.spyOn(process, 'kill').mockReturnValueOnce(true).mockReturnValueOnce(true)
       .mockImplementationOnce(() => { throw Object.assign(Error(), { code: 'EPERM' }) })
       .mockImplementation(() => { throw Object.assign(Error(), { code: 'ESRCH' }) })
     try {
@@ -79,7 +99,7 @@ describe('调试启动器退出', () => {
       vi.advanceTimersByTime(250)
       expect(host.quit).toHaveBeenCalledOnce()
       vi.advanceTimersByTime(3000)
-      expect(probe.mock.calls).toEqual(Array(3).fill([process.ppid, 0]))
+      expect(probe.mock.calls).toEqual(Array(4).fill([process.ppid, 0]))
       expect(host.quit).toHaveBeenCalledOnce()
       expect(vi.getTimerCount()).toBe(0)
     } finally {
