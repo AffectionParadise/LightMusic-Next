@@ -142,6 +142,16 @@ try {
   const prefs = w.locator('.pref-grid').getByRole('group', { name: '热搜列数' })
   await prefs.locator('[data-value="3"][aria-pressed="true"]').waitFor()
   await prefs.getByRole('button', { name: '2 列' }).click()
+  const findSetting = w.locator('.pref-search input')
+  for (const term of ['关键词高亮', '关键词强调']) {
+    await findSetting.fill(term)
+    await w.locator('.pref-results').getByText('强调搜索结果中的关键词', { exact: true }).waitFor()
+  }
+  await findSetting.press('Enter')
+  const emphasis = w.locator('[data-pref="highlightSearchResults"] input[type="checkbox"]')
+  await emphasis.and(w.locator(':focus')).waitFor()
+  assert.ok(await emphasis.isChecked())
+  await emphasis.uncheck()
   await w.keyboard.press('Escape')
   await layout(2)
   await settings({ language: 'en', appearanceMode: 'light' })
@@ -218,7 +228,9 @@ try {
   app = await launch()
   const next = await app.firstWindow()
   await next.waitForSelector('main')
-  assert.equal(await next.evaluate(async () => (await window.light.initial()).prefs.hotSearchColumns), 3)
+  const saved = await next.evaluate(async () => (await window.light.initial()).prefs)
+  assert.equal(saved.hotSearchColumns, 3)
+  assert.equal(saved.highlightSearchResults, false)
   console.log('PASS trend preview, expand/collapse, 2/3 columns, keyboard, sources, narrow window, English and restart')
 } finally {
   await app.close()

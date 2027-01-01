@@ -259,6 +259,7 @@ export const defaults = {
   defaultSource: 'ALL',
   hotSearch: true,
   hotSearchColumns: 2 as 2 | 3,
+  highlightSearchResults: true,
   shortcutsOn: true,
   queueKeepOpen: false,
   lyricAlign: 'left',

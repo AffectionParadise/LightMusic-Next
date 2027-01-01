@@ -91,7 +91,7 @@ export const pageGroups = {
   ],
   search: [
     group('热搜、建议与搜索记录', 'Trending, suggestions and history', 'hotSearch', 'hotSearchColumns', 'suggest', 'searchLimit'),
-    group('每页条数', 'Page sizes', 'pageSize', 'commentPageSize')
+    group('结果显示与加载', 'Results and loading', 'highlightSearchResults', 'pageSize', 'commentPageSize')
   ],
   downloads: [
     group('任务与下载策略', 'Tasks and download policy', 'concurrency', 'downloadLimit', 'downloadReserve',

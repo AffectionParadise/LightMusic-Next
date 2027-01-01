@@ -29,7 +29,7 @@ function LyricExcerpt({ hit, en, active }: { hit?: LyricHit; en: boolean; active
   const part = (start: number, end?: number) => text.slice(start, end).replaceAll('\n', '　')
   return (
     <p className="lyric-excerpt" dir="auto" data-tip={text}
-      data-long-hit={(ranges.at(-1)?.[1] ?? 0) > 32 || undefined}>
+      data-long-hit={(hit.ranges.at(-1)?.[1] ?? 0) > 32 || undefined}>
       {ranges.map(([start, end], i) => (
         <Fragment key={start}>
           {part(ranges[i - 1]?.[1] ?? 0, start)}
@@ -207,7 +207,7 @@ export function CatalogueSongs({ s, send, en, open, session, keywords, favoriteM
                 more={(button) => rowMenu(i, button)}
                 closeMore={context?.index === i && context.anchor instanceof HTMLElement ? () => showContext(undefined) : undefined}
               >
-                {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} active={keywords?.length !== 0} />}
+                {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} active={!!keywords?.length} />}
               </TrackCells>
             ) : (
               <>

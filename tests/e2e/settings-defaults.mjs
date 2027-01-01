@@ -18,7 +18,7 @@ const samples = {
   output: { pauseOnDisconnect: true },
   local: { historyPrivate: true },
   sources: { autoUpgrade: false, downloadSwitchAudioOnly: true },
-  search: { hotSearchColumns: 3, searchLimit: 40 },
+  search: { hotSearchColumns: 3, searchLimit: 40, highlightSearchResults: false },
   downloads: { downloadLyrics: false },
   shortcuts: { shortcutsOn: false },
   network: { mediaTimeout: 29 },

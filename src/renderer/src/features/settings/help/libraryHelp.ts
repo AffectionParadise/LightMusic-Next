@@ -89,6 +89,10 @@ export const libraryHelp = {
     '输入时会向搜索服务发送关键词以获取建议。关闭后仍可手动搜索，热搜和历史记录不受影响。',
     'Send keywords to the search service as you type. Turning this off keeps manual search, trending searches and history available.'
   ],
+  highlightSearchResults: [
+    '在歌曲、歌词片段和各类搜索结果卡片中高亮匹配文字。关闭后按原样显示文字，结果排序和输入时的搜索建议不变。',
+    'Highlight matches in songs, lyric excerpts and result cards. Turning this off leaves the text plain without changing result order or search suggestions.'
+  ],
   searchLimit: [
     '各分类分别保留最近的关键词。调低上限会移除较早的记录。设为 0 会清空并停止记录搜索词。',
     'Each category keeps its own recent keywords. Lowering this limit removes older entries. Zero clears and disables search history.'

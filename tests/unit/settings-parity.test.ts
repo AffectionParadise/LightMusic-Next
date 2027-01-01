@@ -243,6 +243,19 @@ it('persists all preferences through the real library serializer together', () =
   expect(restored).toMatchObject({ sort: '', desc: false, volume: 0.3, mute: false })
 })
 
+it('keeps search highlights for old profiles and accepts only boolean updates', () => {
+  const prefs = structuredClone(defaults)
+  update(prefs, { suggest: false })
+  expect(prefs.highlightSearchResults).toBe(true)
+  for (const value of [false, 0, 'true', null, [], true]) {
+    const patch = { highlightSearchResults: value }
+    expect(commandSchema.safeParse({ type: 'settings', patch }).success).toBe(typeof value === 'boolean')
+    update(prefs, patch)
+    expect(prefs.highlightSearchResults).toBe(value === true)
+    expect(prefs.suggest).toBe(false)
+  }
+})
+
 it('keeps two trending columns for old profiles and accepts only two or three', () => {
   const prefs = structuredClone(defaults)
   update(prefs, { hotSearch: true })

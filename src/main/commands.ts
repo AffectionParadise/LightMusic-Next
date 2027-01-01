@@ -281,6 +281,7 @@ export const commandSchema = z.union([
     patch: z.object({
       updateChannel: z.enum(['stable', 'preview']).optional(),
       hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
+      highlightSearchResults: z.boolean().optional(),
       regularLook: z.custom(validRegularAppearance).optional(),
       normalLyricOffsets: z.custom(validLyricCalibration).optional(),
       foliaDisplay: z.custom(validFoliaDisplay).optional(),

@@ -111,6 +111,7 @@ export function SettingsDialog({
   const motion = useMotion(p)
 
   const devices = useOutputDevices(tab === 'output', p.output)
+  const resultHighlightLabel = cn('强调搜索结果中的关键词', 'Highlight keywords in search results')
 
   return (
     <>
@@ -186,10 +187,16 @@ export function SettingsDialog({
                 )
               },
               {
-                title: cn('每批加载数量', 'Batch sizes'),
-                keywords: '分页 每页 条数 每批 评论 推荐 搜索结果 page size comments results',
+                title: cn('结果显示与加载', 'Results & loading'),
+                keywords: '分页 每页 条数 每批加载数量 评论 推荐 搜索结果 batch sizes page size comments results',
+                entries: [{
+                  label: resultHighlightLabel,
+                  pref: 'highlightSearchResults',
+                  aliases: '关键词强调 关键词高亮 关键字高亮 搜索词高亮 高亮匹配 关键词突出显示 keyword highlighting highlight matches'
+                }],
                 body: (
                   <>
+                    {check('highlightSearchResults', resultHighlightLabel)}
                     {range('pageSize', cn('搜索与推荐每批条数', 'Results per batch'), 10, 50, 5)}
                     {range('commentPageSize', cn('评论每批条数', 'Comments per batch'), 10, 50, 5)}
                   </>

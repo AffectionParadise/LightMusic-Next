@@ -57,8 +57,9 @@ export function useLibrarySearch({
   const submitted=useRef('')
   const pending = useRef<number | null>(null)
   const term = kind === 'music' ? submitted.current : catalogue?.term
-  const keywords = useMemo(() => isLookup(kind) && q.trim() === term && !/^(?:https?:\/\/|id:)/i.test(term)
-    ? searchTerms(term) : [], [kind, q, term])
+  const keywords = useMemo(() =>
+    p.highlightSearchResults && isLookup(kind) && q.trim() === term && !/^(?:https?:\/\/|id:)/i.test(term)
+      ? searchTerms(term) : [], [p.highlightSearchResults, kind, q, term])
   const keywordMode = useRef<{ kind: string; source: string; draft: string } | null>(null)
   const scrollMark = useRef(0)
   const [condensed, condense] = useState(false)
