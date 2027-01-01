@@ -209,6 +209,8 @@ export function desktopWindow(
     const a = parsed.data
     if (!display || desktopPaused()) {
       if (a.type === 'ink') ink = a
+      // 锁屏期间退场动画仍可能结束。跟随渲染端收起原生命中区，外观等恢复后再更新。
+      if (a.type === 'idle' || a.type === 'tools' || a.type === 'options') mode = prefs().lock ? 'idle' : a.type
       return
     }
     if (a.type === 'ink') {

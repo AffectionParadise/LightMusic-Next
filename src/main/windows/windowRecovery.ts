@@ -1,4 +1,4 @@
-import { powerMonitor, screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
+import { app, powerMonitor, screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
 
 type Subscriber = { pause: () => void; resume: () => void }
 const listeners = new Set<Subscriber>()
@@ -53,6 +53,18 @@ export function windowDisplays() {
     const height = Math.min(bounds.y + bounds.height, workArea.y + workArea.height) - y
     if (!(width > 0 && height > 0)) return []
     if (width === workArea.width && height === workArea.height) return [display]
+    // Windows 强制设备比例时，Chromium 可能只对 bounds 重复换算一次。
+    // 必须能由显式比例还原工作区的完整边长，真实热插拔仍按上面的交集处理。
+    const scale = display.scaleFactor
+    if (process.platform === 'win32' && scale > 1 &&
+        (Math.abs(bounds.width * scale - workArea.width) <= 2 || Math.abs(bounds.height * scale - workArea.height) <= 2) &&
+        Number(app.commandLine.getSwitchValue('force-device-scale-factor')) === scale) {
+      return [{ ...display, bounds: {
+        ...bounds,
+        width: Math.max(Math.round(bounds.width * scale), workArea.x + workArea.width - bounds.x),
+        height: Math.max(Math.round(bounds.height * scale), workArea.y + workArea.height - bounds.y)
+      } }]
+    }
     return [{ ...display, workArea: { x, y, width, height } }]
   })
 }

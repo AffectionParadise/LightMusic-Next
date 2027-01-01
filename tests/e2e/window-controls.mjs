@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { checkControls } from '../helpers/browser-ui.mjs'
 import { auditFloatingWindow } from '../helpers/floating-recovery.mjs'
+import { deskTools } from '../../src/core/desktop.ts'
 
 const backend = process.env.LIGHTMUSIC_UI_DESKTOP
 const args = [resolve('.'), '--mute-audio']
@@ -159,14 +160,30 @@ try {
         await page.keyboard.press('Tab')
         await checkControls(page, type + ' focus')
         if (type === 'desktop') {
+          await send({ type: 'settings', patch: { reduce: false } })
+          await page.locator('.desktop:not(.reduce)').waitFor()
           await page.locator('.desk-reading').hover()
-          await page.locator('button[data-tip="显示选项"]').click()
+          const toggle = page.locator('button[data-tip="显示选项"]')
+          await toggle.click()
           const options = page.locator('.desk-choices')
           await options.locator('.segments button').first().hover()
           await quiet(page)
           await checkControls(page, 'desktop options')
-          await page.keyboard.press('Escape')
-          await options.waitFor({ state: 'hidden' })
+          // 收起动画先在渲染端完成，唤醒后不能留下覆盖其他应用的透明面板。
+          await app.evaluate(({ powerMonitor }) => powerMonitor.emit('suspend'))
+          try {
+            await page.keyboard.press('Escape')
+            await options.waitFor({ state: 'hidden' })
+            assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+            await page.waitForTimeout(220)
+          } finally {
+            await app.evaluate(({ powerMonitor }) => powerMonitor.emit('resume'))
+          }
+          await page.waitForFunction(height => {
+            const extra = innerHeight - document.querySelector('.desk-reading').offsetHeight
+            return Math.abs(extra - height) <= 2
+          }, deskTools)
+          await send({ type: 'settings', patch: { reduce: true } })
         }
         if (type === 'island') {
           const card = await open(() => page.locator('.island-expand').click(), '[data-mode=wide]')

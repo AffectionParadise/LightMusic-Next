@@ -89,7 +89,8 @@ export async function auditFloatingWindow(app, kind, targets) {
     screen.emit('display-removed', {}, original)
     powerMonitor.emit('resume')
     powerMonitor.emit('unlock-screen')
-    return { fallback: workArea, original: original.bounds }
+    // 浮窗均未开启覆盖任务栏，恢复后也应完整落在原工作区内。
+    return { fallback: workArea, original: original.workArea }
   })
   try {
     await wait(280)

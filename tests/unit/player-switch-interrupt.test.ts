@@ -3,8 +3,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { playerSwitch } from '../../src/main/windows/playerSwitch'
 import { present } from '../../src/main/windows/testWindow'
 
+const display = { id: 1, workArea: { x: 0, y: 0, width: 1200, height: 900 }, displayFrequency: 120 }
+const screens = vi.fn(() => [display])
 vi.mock('electron', () => ({
-  screen: { getDisplayMatching: () => ({ workArea: { y: 0, height: 900 }, displayFrequency: 120 }) }
+  screen: { getAllDisplays: () => screens(), getDisplayMatching: () => display }
 }))
 vi.mock('../../src/main/windows/testWindow', () => ({ backgroundTest: true, present: vi.fn() }))
 
@@ -30,7 +32,7 @@ function fixture() {
       isVisible: () => true,
       isMinimized: () => false,
       isDestroyed: () => false,
-      getBounds: () => ({ y: 20, height: 88 }),
+      getBounds: () => ({ x: 40, y: 20, width: 461, height: 88 }),
       webContents: { send: vi.fn() }
     }
   }
@@ -44,6 +46,28 @@ function fixture() {
   }
   return { main, mini, shift, controller, tick, frames }
 }
+
+it('枚举暂空时直接完成切换，不启动使用失效屏幕的移动动画', () => {
+  const { controller, frames, main, mini } = fixture()
+  screens.mockReturnValueOnce([])
+  controller.switchTo(true, false)
+  expect(frames).toHaveLength(0)
+  expect(main.hide).toHaveBeenCalledOnce()
+  expect(mini.webContents.send).toHaveBeenLastCalledWith('mini-opacity', 1)
+})
+
+it('缩放后按剩余空间限制入场距离，快速反向时不改变位移', () => {
+  const { controller, shift, tick } = fixture()
+  screens.mockReturnValueOnce([{ ...display, workArea: { ...display.workArea, height: 114 } }])
+  controller.switchTo(true, false)
+  expect(shift).toHaveBeenLastCalledWith(-20)
+  tick(0, 68)
+  const before = shift.mock.lastCall
+  controller.switchTo(false, false)
+  expect(shift.mock.lastCall).toEqual(before)
+  tick(1, 400)
+  expect(shift.mock.lastCall).toEqual([])
+})
 
 it('移动迷你窗口时同步挂起，旧帧不能在位移清零后把透明度改回零', () => {
   const { controller, shift, tick, main, mini } = fixture()

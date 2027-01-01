@@ -1,5 +1,5 @@
 import { currentForeground, releasePopupOnClose, trackPopup, watchMenuExit } from './islandTaskbar'
-import { desktopPaused, watchDesktopPower } from './windowRecovery'
+import { desktopPaused, matchingDisplay, watchDesktopPower, windowDisplays } from './windowRecovery'
 import { displayPartition, playerUI } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
@@ -26,7 +26,7 @@ export function trayPanel(
   function relocate() {
     if (!open || !panel || !anchor) return
     const id = anchor.display
-    const area = screen.getAllDisplays().find(d => d.id === id)?.workArea
+    const area = windowDisplays().find(d => d.id === id)?.workArea
     if (!area || area.width <= 0 || area.height <= 0) {
       dismiss()
       panel.hide()
@@ -138,8 +138,9 @@ export function trayPanel(
     opener = backgroundTest ? undefined : currentForeground()
     try {
       const cursor = screen.getCursorScreenPoint()
-      const { id, workArea: area } = screen.getDisplayNearestPoint(cursor)
-      if (area.width <= 0 || area.height <= 0) return failed()
+      const display = matchingDisplay({ ...cursor, width: 1, height: 1 })
+      if (!display) return failed()
+      const { id, workArea: area } = display
       anchor = {
         display: id,
         x: Math.max(0, Math.min(1, (cursor.x - area.x) / area.width)),
