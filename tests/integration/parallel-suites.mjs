@@ -5,15 +5,18 @@ import { cpus, freemem, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-// 在已构建的主副本运行，参数为另一个准备好依赖的可信工作副本。两个套件保留各自的并发和时限。
+// 在已构建的主副本运行，参数为另一个准备好依赖的可信工作副本。托盘回归另用已构建的第三份副本。
 if (!process.argv[2]) throw Error('请提供第二个独立工作副本的目录')
 const options = process.argv.slice(3)
+const trayIndex = options.findIndex(option => option.startsWith('--tray='))
+const tray = trayIndex < 0 ? undefined : realpathSync(options.splice(trayIndex, 1)[0].slice('--tray='.length))
 if (options.some(option => !['--lyrics', '--maxWorkers=2'].includes(option))) throw Error('未知并发选项')
 const lyrics = options.includes('--lyrics')
 const workers = options.filter(option => option === '--maxWorkers=2')
 console.log('全量并发', workers[0] ?? '使用项目默认值', '含歌词窗口', lyrics)
 const roots = [realpathSync('.'), realpathSync(process.argv[2])]
-if (roots[0] === roots[1]) throw Error('两个套件不能共享同一个工作目录')
+if (tray) roots.push(tray)
+if (new Set(roots).size !== roots.length) throw Error('不同套件不能共享同一个工作目录')
 const suites = roots.map(root => {
   const manifest = join(root, 'package.json')
   const pkg = JSON.parse(readFileSync(manifest, 'utf8'))
@@ -25,10 +28,15 @@ const suites = roots.map(root => {
     '--reporter=verbose', '--slowTestThreshold=0', ...workers]
 })
 if (!existsSync(join(roots[0], 'out/main/index.js'))) throw Error('请先构建主副本')
+if (tray && !existsSync(join(tray, 'out/main/index.js'))) throw Error('请先构建托盘副本')
 using scratch = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-parallel-'))
 const started = performance.now()
+const epoch = Date.now()
+if (tray) console.log('并发起点（毫秒）', epoch)
 const elapsed = () => Math.round(performance.now() - started)
 const windows = []
+const active = suites.map(() => Promise.withResolvers())
+const pressure = []
 // 系统采样只用于说明当时的负载，不能据此判断某个进程的耗时，也不改变并发或截止时间。
 function usage() {
   let idle = 0, total = 0
@@ -47,11 +55,12 @@ function sample() {
     samples++
     if (busy >= 95) saturated++
     peak = Math.max(peak, busy)
+    if (tray) pressure.push({ at: elapsed(), busy })
   }
   previous = current
   lowestFree = Math.min(lowestFree, freemem())
 }
-const monitor = setInterval(sample, 5000).unref()
+const monitor = setInterval(sample, tray ? 1000 : 5000).unref()
 
 function run(label, cwd, args, onLine, env = {}) {
   const start = elapsed()
@@ -71,7 +80,7 @@ function run(label, cwd, args, onLine, env = {}) {
       if (label === 'desktop-settings' && /^(窗口|舞台)计时 /.test(clean)) console.log(clean)
       if (label === 'appearance --lyrics' && /^(PASS |测试连接关闭|主窗口仍在运行|已退出原测试进程)/.test(clean))
         console.log(label, safe)
-      if (!onLine && clean) {
+      if ((!onLine || label.startsWith('托盘')) && clean) {
         tail.push(safe)
         if (tail.length > 18) tail.shift()
       }
@@ -85,7 +94,7 @@ function run(label, cwd, args, onLine, env = {}) {
       console.log(label, { start, end, code })
       if (code !== 0) {
         process.exitCode = 1
-        console.error(label, onLine ? [...failures.slice(0, 12), ...errors.slice(0, 12)] :
+        console.error(label, onLine && !label.startsWith('托盘') ? [...failures.slice(0, 12), ...errors.slice(0, 12)] :
           [...new Set([...failures.slice(0, 6), ...errors.slice(0, 4), ...tail])])
       }
       resolve({ start, end })
@@ -96,12 +105,18 @@ function run(label, cwd, args, onLine, env = {}) {
 async function suite(args, i) {
   const label = '全量' + (i + 1)
   const pcm = [], downloads = [], vp9 = [], controls = [], captions = [], recovery = []
+  let first, last
   const interval = await run(label, roots[i], args, line => {
     if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
     if (line.startsWith('VP9 分段 ')) console.log(label, line)
     const time = line.match(/ (\d+)ms$/)?.[1]
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
+    if (first === undefined) {
+      first = sample.at
+      active[i].resolve(true)
+    }
+    last = sample.at
     if (line.replaceAll('\\', '/').includes('tests/unit/themed-controls.test.ts > ')) {
       const phase = line.includes('按实际源码目录加载') ? '界面规则配置' : '控件规则'
       controls.push({ phase, ...sample })
@@ -115,7 +130,8 @@ async function suite(args, i) {
     const variant = line.match(/rechecks the playing exact version for download quality only when opted in \(([^)]+)\)/)
     if (variant) recovery.push({ variant: variant[1], ...sample })
   }, { LIGHTMUSIC_MOVIE_TIMINGS: '1' })
-  return { label, ...interval, pcm, downloads, vp9, controls, captions, recovery }
+  if (first === undefined) active[i].resolve(false)
+  return { label, ...interval, first, last, pcm, downloads, vp9, controls, captions, recovery }
 }
 
 async function desktop() {
@@ -134,14 +150,55 @@ async function desktop() {
   }
 }
 
-const [a, b] = await Promise.all([...suites.map(suite), desktop()])
+async function trayRounds() {
+  const records = []
+  if (!tray) return records
+  // 等每套都有用例完成，避免把字幕编译或仅启动进程算成原负载。独立临时资料由托盘测试管理。
+  if (!(await Promise.all(active.map(item => item.promise))).every(Boolean)) return records
+  // 先重复原来失败的顺序，最小化都在同一份临时资料的普通退出之后。其余四种场景也各做三轮。
+  for (const scenarios of [['main', 'minimized'], ['hidden', 'floating', 'veto', 'blocked']]) {
+    for (let round = 1; round <= 3; round++) {
+      const label = '托盘' + round
+      await run(label, tray, ['tests/e2e/tray-quit.mjs', ...scenarios], line => {
+        if (!line.startsWith('TRAY ')) return
+        const { scenario, started, ms } = JSON.parse(line.slice(5))
+        const at = started - epoch
+        const duration = Math.max(ms['browser-gone'], ms['profile-unlocked'])
+        records.push({ round, scenario, at, end: Number.isFinite(duration) ? at + duration : undefined })
+        console.log(label, line)
+      })
+    }
+  }
+  return records
+}
+
+const [results, , records] = await Promise.all([Promise.all(suites.map(suite)), desktop(), trayRounds()])
+const overlapStart = Math.max(...results.map(r => r.start))
+const overlapEnd = Math.min(...results.map(r => r.end))
 clearInterval(monitor)
 sample()
 console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
-for (const { label, pcm, downloads, vp9, controls, captions, recovery } of [a, b]) {
+if (tray) {
+  for (const { label, first, last } of results) console.log(label, '计时用例观测区间', first, last)
+  const overlap = records.filter(({ at, end }) => end !== undefined && results.every(r => r.first <= at && r.last >= end) &&
+    windows.some(w => w.start <= at && w.end >= end))
+  const rounds = new Set(overlap.filter(r => r.scenario === 'minimized').map(r => r.round))
+  console.log('三份全量与桌面同时运行期间完成的托盘退出', overlap.length, '最小化轮次', [...rounds])
+  for (const row of records.filter(r => r.scenario === 'minimized')) {
+    // 退出超时时仍展示截止前的负载，缺少退出信号的样本不算通过。
+    const until = row.end ?? row.at + 7800
+    const values = pressure.filter(p => p.at > row.at - 1000 && p.at <= until).map(p => Math.round(p.busy))
+    console.log('最小化退出附近的系统占用率', row.round, values)
+  }
+  if (rounds.size !== 3 || records.length !== 18) {
+    process.exitCode = 1
+    console.error('托盘场景或并发重叠不足，不能判为原负载通过')
+  }
+}
+for (const { label, pcm, downloads, vp9, controls, captions, recovery } of results) {
   console.log(label, '主题控件', controls)
   // 输出行的抵达时间只反映观测时刻，不代表精确的磁盘操作时间。
-  const observed = ({ at }) => at >= Math.max(a.start, b.start) && at <= Math.min(a.end, b.end)
+  const observed = ({ at }) => at >= overlapStart && at <= overlapEnd
     && windows.some(w => w.start <= at && at <= w.end)
   console.log(label, 'VP9', vp9, '三路同时运行时观测到的用例数', vp9.filter(observed).length)
   console.log(label, '480 秒读盘', pcm, '切源耗时', downloads.map(x => x.ms),

@@ -5,6 +5,7 @@ import { mkdtempDisposableSync, writeFileSync, readFileSync, openSync, closeSync
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { observeTrayExit } from '../helpers/tray-exit.mjs'
 
 using dir = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-exit-'))
 const file = join(dir.path, 'library.json')
@@ -111,18 +112,39 @@ for (const scenario of process.argv.slice(2).length
       await session.send('Debugger.pause')
       await paused
     }
-    const start = Date.now()
+    const trace = await observeTrayExit(app, main)
+    const start = performance.now()
+    trace.begin()
     try {
-      await button.click({ timeout: 3000 })
-    } catch (e) {
-      if (!/closed|destroyed/i.test(e.message)) throw e
+      if (scenario === 'minimized' && process.platform === 'win32') assert.equal(trace.windowState.minimized, true)
+      let clickError
+      const click = button.click({ timeout: 3000 }).then(() => {
+        trace.mark('click-return')
+      }, error => {
+        if (/closed|destroyed/i.test(error.message)) trace.mark('click-closed')
+        else clickError = error
+      })
+      // 点击本身也可能等到连接关闭才返回，从发起点击起采样，仍使用原来的 7800 毫秒时限。
+      const deadline = start + 7800
+      let locked, alive
+      do {
+        locked = busy()
+        alive = trace.sample(locked, running)
+        if (clickError || (!locked && !alive)) break
+        await delay(Math.min(40, Math.max(0, deadline - performance.now())))
+      } while (performance.now() < deadline)
+      const observed = performance.now()
+      await click
+      if (clickError) throw clickError
+      console.log(scenario, 'ms', Math.round(observed - start), 'main alive', alive, 'locked', locked)
+      assert.equal(locked, false)
+      assert.equal(alive, false)
+      assert.ok(observed <= deadline, '观察到进程退出并释放资料锁时已超过时限')
+      assert.equal(await closed, 0)
+      assert.equal(JSON.parse(readFileSync(file, 'utf8')).prefs.volume, value)
+    } finally {
+      trace.report(scenario)
     }
-    while ((busy() || running(pid)) && Date.now() - start < 7800) await delay(40)
-    console.log(scenario, 'ms', Date.now() - start, 'main alive', running(pid), 'locked', busy())
-    assert.equal(busy(), false)
-    assert.equal(running(pid), false)
-    assert.equal(await closed, 0)
-    assert.equal(JSON.parse(readFileSync(file, 'utf8')).prefs.volume, value)
   } finally {
     if (!stop) {
       await Promise.race([app.evaluate(({ app }) => app.exit(1)).catch(() => {}), delay(1500)])
