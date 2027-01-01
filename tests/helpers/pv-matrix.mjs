@@ -49,6 +49,7 @@ export async function checkMatrix(context) {
     for (const mode of modes) {
       context.wire.mark(`matrix-${width}x${height}-${zoom}-${mode}`)
       await frame.locator('#mode' + mode).click()
+      context.wire.mark(`measure-${width}x${height}-${zoom}-${mode}`)
       await settle(app)
       const info = await measurements(frame)
       log.viewport = info.viewport

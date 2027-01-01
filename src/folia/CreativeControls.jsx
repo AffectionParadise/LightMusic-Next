@@ -103,6 +103,7 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
   const id = useId()
   const pending = useRef(null)
   const previousClear = useRef(cleared)
+  const entry = useRef(0)
   useLayoutEffect(() => {
     if (previousClear.current === cleared) return
     previousClear.current = cleared
@@ -182,14 +183,34 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
 
   async function edit(event) {
     const button = event.currentTarget
-    const prefs = preferences.current
     if (!event.isTrusted || !button.isConnected) return
+    const attempt = ++entry.current
+    // 跨进程点击可能先让按钮成为活动元素，随后宿主才把焦点交给参数帧。
+    // 只等这次交接，不主动抢焦。切歌、重置、再次点击或转到其他控件后丢弃旧请求。
+    if (document.activeElement === button && !document.hasFocus()) {
+      const revision = sequence.current
+      await new Promise(resolve => {
+        const end = () => {
+          clearTimeout(timer)
+          window.removeEventListener('focus', end)
+          button.removeEventListener('blur', end)
+          resolve()
+        }
+        const timer = setTimeout(end, 350)
+        window.addEventListener('focus', end)
+        button.addEventListener('blur', end)
+      })
+      if (attempt !== entry.current || revision !== sequence.current || !button.isConnected ||
+          document.activeElement !== button || !document.hasFocus()) return
+    }
+    const prefs = preferences.current
     // 编辑器存续期间只允许写回打开它的曲目，切歌不会把未完成的工程存到新曲目。
     const { port1, port2 } = new MessageChannel()
     port1.onmessage = async ({ data }) => {
-      if (data === 'closed') {
+      if (data === 'closed' || data === 'rejected') {
         port1.close()
-        if (button.isConnected) button.focus({ preventScroll: true })
+        // 只有实际打开的编辑器归还焦点。拒绝请求时保留用户已经转到的查找框或其他控件。
+        if (data === 'closed' && attempt === entry.current && button.isConnected) button.focus({ preventScroll: true })
         return
       }
       const { id, request } = data

@@ -189,6 +189,21 @@ export function EffectStudio(props: Props) {
         ports[0].close()
         return
       }
+      if (mode === 'mod:visualizer-kinetic:kinetic' && data?.pvEditor && ports[0]) {
+        const expected = currentPv.current == null ? 'pv:demo' : 'pv:song:' + currentPv.current
+        // 预览启动可能在真实点击和收到消息之间把焦点归还给宿主。其他控件已获焦时不再打开。
+        const focused = document.activeElement === frame ||
+          (document.activeElement === document.body && navigator.userActivation.isActive && document.hasFocus())
+        if (data.pvEditor === expected && focused && frame.isConnected && !resetting.current &&
+          !frame.closest('[inert]') && !document.querySelector('dialog:modal, .popup-menu')) {
+          launchPv({ storage: ports[0], project: data.project, prefs: data.prefs })
+        } else {
+          // 重置中也要结束这次握手。未打开编辑器时不得用关闭通知把焦点抢回参数帧。
+          ports[0].postMessage('rejected')
+          ports[0].close()
+        }
+        return
+      }
       // 重置前读数可能因失焦提交，检查器原位替换数值前丢弃旧草稿。
       if (resetting.current) {
         if (data?.failed || data?.resetDone) resetting.current = false
@@ -206,17 +221,6 @@ export function EffectStudio(props: Props) {
         const { status } = handwriting.read()
         if (data.inkAction === 'unload' && status === 'ready') handwriting.unload()
         if (data.inkAction === 'load' && status !== 'ready' && status !== 'loading') void handwriting.load()
-        return
-      }
-      if (mode === 'mod:visualizer-kinetic:kinetic' && data?.pvEditor && ports[0]) {
-        const expected = currentPv.current == null ? 'pv:demo' : 'pv:song:' + currentPv.current
-        // 预览启动可能在真实点击和收到消息之间把焦点归还给宿主。其他控件已获焦时不再打开。
-        const focused = document.activeElement === frame ||
-          (document.activeElement === document.body && navigator.userActivation.isActive && document.hasFocus())
-        if (data.pvEditor === expected && focused && frame.isConnected && !resetting.current &&
-          !frame.closest('[inert]') && !document.querySelector('dialog:modal, .popup-menu'))
-          launchPv({ storage: ports[0], project: data.project, prefs: data.prefs })
-        else ports[0].postMessage('closed')
         return
       }
       if (data?.pickColor) {

@@ -31,9 +31,22 @@ function packet(data) {
   try { return JSON.parse(data.toString()) } catch { return undefined }
 }
 
+// 只记录两个历史失败步骤的按下和松开，不保留键值、文本、坐标或协议标识。
+function inputAction(phase, method, message) {
+  if (method === 'Input.dispatchKeyEvent' && phase === 'space-eExtra') {
+    const action = packet(message)?.params?.type
+    if (['rawKeyDown', 'keyDown', 'keyUp'].includes(action)) return action
+  }
+  if (method === 'Input.dispatchMouseEvent' && /^matrix-\d+x\d+-[\d.]+-(Easy|Pro|Mobile)$/.test(phase)) {
+    const action = packet(message)?.params?.type
+    if (['mousePressed', 'mouseReleased'].includes(action)) return action
+  }
+}
+
 // 只在追踪模式保留尚未完成的命令头。最后发出的命令可能早已收到回复，不能用它推断阻塞点。
 function watchCommands(ws, { phase, report }) {
   const targets = new Map(), pending = new Map()
+  let inputs = 0
   let sent = 0, replies = 0, evicted = 0, peak = 0, lastReply, receivedAt
   // Target 事件可能由父会话转发。只在关闭与崩溃时查找当前目标，不能把父页面当成出错的子帧。
   function targetType(id) {
@@ -83,6 +96,11 @@ function watchCommands(ws, { phase, report }) {
     replies++
     lastReply = request.method
     receivedAt = performance.now()
+    if (request.input) {
+      const reply = packet(data)
+      const result = reply?.error ? 'error' : reply?.result ? 'ok' : 'unknown'
+      report({ event: 'input-reply', input: request.input, requestPhase: request.phase, result })
+    }
     // Playwright 处理子帧卸载时可能向已消失的会话发送 Page.enable，单独标记这类协议回复。
     if (request.method !== 'Page.enable') return
     const code = packet(data)?.error?.code
@@ -109,7 +127,14 @@ function watchCommands(ws, { phase, report }) {
       pending.delete(pending.keys().next().value)
       evicted++
     }
-    pending.set(id, { phase: phase(), method, target, at: performance.now() })
+    const request = { phase: phase(), method, target, at: performance.now() }
+    const action = inputAction(request.phase, method, message)
+    if (action) {
+      // 这里在原 send 之前，只能说明驱动已发起调用。是否送达由编辑器和协议回复独立确认。
+      request.input = ++inputs
+      report({ event: 'input-call', input: request.input, action })
+    }
+    pending.set(id, request)
     peak = Math.max(peak, pending.size)
   }
   function snapshot() {
@@ -117,7 +142,7 @@ function watchCommands(ws, { phase, report }) {
     const requests = Array.from(pending.values())
     const detached = requests.filter(request => request.target?.detached).length
     const oldest = requests.slice(0, 3).map(request => ({
-      method: request.method, phase: request.phase, ageMs: Math.round(now - request.at),
+      method: request.method, phase: request.phase, input: request.input, ageMs: Math.round(now - request.at),
       target: request.target?.type ?? 'unknown', detached: request.target?.detached
     }))
     return { sent, replies, evicted, peak, pending: pending.size, detached, oldest, lastReply,
@@ -222,6 +247,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     })
   }
   return {
+    elapsed: () => performance.now() - start,
+    lifecycle(event, interval) {
+      if (verbose) report('lifetime', { event, ...interval })
+    },
     async launch(run) {
       const requests = channel('http.client.request.start')
       requests.subscribe(attach)
@@ -230,6 +259,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     },
     mark(next) {
       if (phase === next) return
+      if (verbose && next === 'diagnosis') report('driver', { event: 'first-failure' })
       phase = next
       if (verbose) report('driver', { event: next })
     },

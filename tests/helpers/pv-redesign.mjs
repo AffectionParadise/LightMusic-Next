@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { diagnosePvFailure } from './pv-lifetime.mjs'
 
 const atFocus = locator => locator.evaluate(el => document.activeElement === el)
 const center = locator => locator.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
 
 // 编辑器内的布局取决于实际内容区和缩放。系统边框、分数缩放都可能让请求值与结果相差几个像素。
-export async function viewport({ app, win, frame, w, settle }) {
+export async function viewport({ app, win, frame, w, settle, wire }) {
   const id = await win.evaluate(b => b.id)
   return async (width, height, scale = 1) => {
     // Windows 原生尺寸和宿主的缩放策略分两步到达。先等窗口处理完尺寸变化，
@@ -22,10 +23,10 @@ export async function viewport({ app, win, frame, w, settle }) {
       await w.waitForFunction(([x, y, dpi]) => Math.abs(innerWidth - x) < 2 && Math.abs(innerHeight - y) < 2 &&
         Math.abs(devicePixelRatio - dpi) < .02, [actual[0] / scale, actual[1] / scale, dpi])
     } catch (error) {
-      console.log('尺寸或缩放未就位', { width, height, scale, actual, dpi },
-        await win.evaluate(b => [b.getContentSize(), b.webContents.getZoomFactor()]),
-        await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
-      throw error
+      return diagnosePvFailure(wire, error, '尺寸或缩放未就位',
+        () => ({ width, height, scale, actual, dpi }),
+        () => win.evaluate(b => [b.getContentSize(), b.webContents.getZoomFactor()]),
+        () => w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
     }
     await frame.waitForFunction(dpi => Math.abs(devicePixelRatio - dpi) < .02 &&
       Math.abs(visualViewport.width - document.documentElement.clientWidth) < 1, dpi)

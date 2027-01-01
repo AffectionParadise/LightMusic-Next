@@ -7,6 +7,7 @@ import { pvTransport, watchPvSocket } from '../helpers/pv-transport.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { enduranceRounds } from '../helpers/pv-endurance.mjs'
 import { withFrameRemoval } from '../helpers/pv-preview.mjs'
+import { diagnosePvFailure, mainClock } from '../helpers/pv-lifetime.mjs'
 
 const path = '/11111111-2222-3333-4444-555555555555'
 const { ws: DriverSocket } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
@@ -43,6 +44,32 @@ async function transfer(from, to, payload) {
   from.send(JSON.stringify(payload))
   await received
 }
+
+test('窗口状态读取断开时保留原始失败和阶段，仍核对独立的主进程', async () => {
+  const log = []
+  const wire = pvTransport(true, row => log.push(row))
+  wire.mark('resize')
+  const original = Error('等待尺寸超时')
+  let read = false
+  await assert.rejects(diagnosePvFailure(wire, original, '模拟尺寸',
+    () => { throw Error('窗口已关闭') },
+    async () => { read = true; return [734, 564] },
+    async () => { throw Error('连接已关闭') }
+  ), error => error === original)
+  wire.mark('diagnosis')
+  assert.ok(read)
+  assert.deepEqual(log.filter(row => row.event === 'first-failure').map(row => row.phase), ['resize'])
+})
+
+test('主进程事件用最短往返给出发生区间，不按管道到达顺序推断', () => {
+  const project = mainClock([
+    { start: 300, remote: 121, end: 350 },
+    { start: 351.25, remote: 140, end: 352.5 },
+    { start: 353, remote: 160, end: 390 }
+  ])
+  assert.deepEqual(project(200), { earliest: 411, latest: 413 })
+  assert.deepEqual(project(100), { earliest: 311, latest: 313 })
+})
 
 test('长测只接收明确轮数和只读场景修饰选项', () => {
   assert.equal(enduranceRounds(['--redesign']), 0)
@@ -118,6 +145,37 @@ test('首个传输事件只保留真正未回复的命令，区分目标卸载�
   assert.ok(log.some(e => e.event === 'page-detached'))
   assert.equal(log.find(e => e.event === 'close-command').method, 'Page.close')
   assert.doesNotMatch(JSON.stringify(log), /不记录|测试页面/)
+})
+
+test('区分按下、松开和乱序回复，无关按键、坐标和错误内容不得进入追踪', async t => {
+  const { wire, renderer: { client, peer, closed }, log } = await fixture(t)
+  const key = (id, type) => transfer(client, peer, {
+    id, method: 'Input.dispatchKeyEvent', params: { type, text: '不记录按键' }
+  })
+  await key(1, 'keyDown')
+  wire.mark('space-eExtra')
+  await key(2, 'keyDown')
+  await key(3, 'keyUp')
+  await key(4, '不记录原文')
+  wire.mark('matrix-1192x770-1-Easy')
+  for (const [id, type] of [[5, 'mousePressed'], [6, 'mouseReleased'], [7, 'mouseMoved']])
+    await transfer(client, peer, { id, method: 'Input.dispatchMouseEvent', params: { type, x: 918273 } })
+  await transfer(peer, client, { id: 3, result: {} })
+  await transfer(peer, client, { id: 2, error: { code: -32000, message: '不记录原因' } })
+  await transfer(peer, client, { id: 3, result: {} })
+  await transfer(peer, client, { id: 1, result: {} })
+  await transfer(peer, client, { id: 4, result: {} })
+  await transfer(peer, client, { id: 7, result: {} })
+  peer.close(1000)
+  await closed
+  const calls = log.filter(e => e.event === 'input-call')
+  assert.deepEqual(calls.map(e => e.action), ['keyDown', 'keyUp', 'mousePressed', 'mouseReleased'])
+  const replies = log.filter(e => e.event === 'input-reply')
+  assert.deepEqual(replies.map(e => [e.input, e.requestPhase, e.result]),
+    [[calls[1].input, 'space-eExtra', 'ok'], [calls[0].input, 'space-eExtra', 'error']])
+  assert.deepEqual(log.find(e => e.commands).commands.oldest.map(e => e.input), [calls[2].input, calls[3].input])
+  assert.notEqual(calls[2].input, calls[3].input)
+  assert.doesNotMatch(JSON.stringify(log), /不记录|918273/)
 })
 
 test('主页面会话报告子帧关闭与崩溃时按目标归属，卸载后不借用上层会话', async t => {

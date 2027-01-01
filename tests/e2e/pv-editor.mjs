@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { resolve, join } from 'node:path'
@@ -13,9 +12,11 @@ import { checkEditing } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkEndurance, enduranceRounds } from '../helpers/pv-endurance.mjs'
+import { checkPvEntry } from '../helpers/pv-entry.mjs'
 import { checkPreview, pvActionTimeout } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
+import { diagnosePvFailure, observePvApplication, observePvInput, observePvWindow } from '../helpers/pv-lifetime.mjs'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
 import { checkClose } from '../helpers/pv-close.mjs'
@@ -60,29 +61,11 @@ const child = app.process()
 child.once('exit', (code, signal) => {
   if (!finishing || prematureClose || code) console.log('主进程退出', { code, signal, finishing })
 })
-// 主进程的单行事件可能跨越两段管道数据。
-if (child.stderr) createInterface({ input: child.stderr }).on('line', line => {
-  if (line.startsWith('PV-LIFETIME ')) console.log(line.trim())
-})
-await app.evaluate(({ app }) => {
-  app.on('before-quit', () => console.error('PV-LIFETIME before-quit'))
-  app.on('will-quit', () => console.error('PV-LIFETIME will-quit'))
-  app.on('render-process-gone', (_, web, d) => console.error('PV-LIFETIME renderer', web.id, d.reason, d.exitCode))
-  app.on('child-process-gone', (_, d) => console.error('PV-LIFETIME child', d.type, d.reason, d.exitCode))
-})
+await observePvApplication(app, wire, trace)
 const w = await appSession.firstWindow()
 // 截图、缩放和身份核验共用首窗句柄，退出应用前释放，不随操作轮数积累远端对象。
 await using win = await app.browserWindow(w)
-if (trace) {
-  await win.evaluate(b => {
-    // 经独立的主进程管道观察关闭意图，渲染控制断开后仍能收到原生生命周期事件。
-    for (const event of ['close', 'closed', 'unresponsive', 'responsive'])
-      b.on(event, () => console.error('PV-LIFETIME window', event))
-    b.webContents.once('destroyed', () => console.error('PV-LIFETIME web-destroyed'))
-  })
-  app.context().once('close', () => console.log('PV-LIFETIME context-closed'))
-  w.once('close', () => console.log('PV-LIFETIME page-closed'))
-}
+if (trace) await observePvWindow(win, w, wire)
 w.once('crash', () => console.log('编辑器所在页面意外终止'))
 w.once('close', () => {
   if (finishing) return
@@ -166,14 +149,15 @@ async function open(song = 'PV 0', waitForAudio = true) {
   try {
     await field.waitFor()
   } catch (error) {
-    console.log('入口焦点、外层参数焦点', await edit.evaluate(el => document.activeElement === el),
-      await w.evaluate(() => document.activeElement?.matches('.fx-parameters iframe')))
-    throw error
+    return diagnosePvFailure(wire, error, '入口焦点、外层参数焦点',
+      () => edit.evaluate(el => document.activeElement === el),
+      () => w.evaluate(() => document.activeElement?.matches('.fx-parameters iframe')))
   }
   await using element = await field.elementHandle()
   const frame = await element.contentFrame()
   await frame.waitForFunction(() => window.J?.ui?.plan)
   if (waitForAudio) await frame.waitForFunction(() => window.J.ui.audio?.buffer)
+  if (trace) await observePvInput(frame)
   return frame
 }
 async function testEditor() {
@@ -189,6 +173,8 @@ async function testEditor() {
   await w.getByRole('button', { name: t('歌词选项', 'Lyric options'), exact: true }).first().click()
   await w.getByRole('menuitem', { name: t('歌词样式', 'Lyric style') }).click()
   await w.locator('[data-edit="mod:visualizer-kinetic:kinetic"]').click()
+  if (process.argv.includes('--entry'))
+    return checkPvEntry({ w, controls, edit, field, open, wire })
   if (process.argv.includes('--drop'))
     return checkDrop({ w, pick, waitFile, decision, open: () => open('PV 0', false), answer, field, shot, audio: data[ids[1]].path })
   const frame = await open()
@@ -551,6 +537,7 @@ async function testEditor() {
 try {
   await testEditor()
   assert.deepEqual(errors, [])
+  assert.ok(!prematureClose && !w.isClosed(), '测试清理前控制端页面关闭')
   wire.verify()
 } catch (error) {
   wire.mark('diagnosis')
