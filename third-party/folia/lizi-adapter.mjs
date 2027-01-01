@@ -1,5 +1,6 @@
 // 保留上游客户端、共享桥接和舞台 HTML 原件，以下适配仅用于轻音离线构建。
 import {readFileSync} from 'node:fs';
+import {prepareRiverBank} from './lizi-river.mjs';
 
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
 const specimenCredits = readFileSync(new URL('664-credits.json', assets));
@@ -36,6 +37,14 @@ export function adaptLiziPlayback(code, replace, needsPaint) {
     // 这些舞台的 ready 仅表示能接收歌词。空白文档的 load 不得消耗唯一一次初始化。
     // 只让当前子文档在接收首稿且提交实际绘制后解除等待，卸载时移除监听。
     if (needsPaint) {
+        // 上一帧仍在软件合成时，等待下一次尺寸回调可能错过整个切换。已有尺寸就直接挂载，
+        // 零尺寸继续等观察器。迟到的观察器与旧窗口不能再创建第二个文档。
+        code = replace(code, 'const mountStage = new ResizeObserver(() => {', `const attach = () => {
+        if (frame.parentNode) return;`);
+        code = replace(code, '    });\n    mountStage.observe(root);', `    };
+    const mountStage = new ResizeObserver(attach);
+    mountStage.observe(root);
+    attach();`);
         code = replace(code, '    container.appendChild(root);', `    const stageSignal = ({source, data}) => {
         if (!source || source !== frame.contentWindow || data?.__c100 !== 1 || !root.isConnected) return;
         if (!keywordReady && data.type === 'ready') {
@@ -482,6 +491,28 @@ function lmLinked(){
         if (!rain) change(actual, 'if (!lmLinked()) return;\n  ' + actual);
     }
     if (rain) {
+        // 每次交接会再收一次曲目信息。标题与歌手相同时保留上一张纹理，字形画布直接按读回用途创建。
+        change('function setHudText(name, artists){\n  if (!hudMesh) return;', `var lmHudOwner, lmHudName, lmHudArtists;
+function setHudText(name, artists){
+  if (!hudMesh) return;
+  if (lmPausedDraw && hudMesh === lmHudOwner && lmHudName === name && lmHudArtists === artists) return;`);
+        change('hudMesh.material.needsUpdate = true;', `hudMesh.material.needsUpdate = true;
+  lmHudOwner = hudMesh; lmHudName = name; lmHudArtists = artists;`);
+        change('mkCanvas(SZ, SZ), g = c.getContext("2d");',
+            'mkCanvas(SZ, SZ), g = c.getContext("2d", { willReadFrequently: !!lmPausedDraw });');
+        // 四核软件绘制只调整河岸的静态方块，不改近景船体、字形、灯光或场景的循环距离。
+        change('function buildChunk(id){', prepareRiverBank.toString() + '\nfunction buildChunk(id){');
+        change('  buildChunkFronds(ctx);\n  closeBatches(ctx);', `  buildChunkFronds(ctx);
+  closeBatches(ctx);
+  if (lmPausedDraw && window.navigator?.hardwareConcurrency <= 4) {
+    prepareRiverBank(ctx.lit);
+    prepareRiverBank(ctx.litM);
+  }`);
+        const wrap = 'if (c.parent.position.z > CAM_Z + CHUNK / 2 + 0.6) c.parent.position.z -= PERIOD;';
+        change(wrap, wrap + `
+    var distance = Math.abs(camera.position.z - c.parent.position.z);
+    c.lit.detail?.(distance);
+    c.litM.detail?.(distance);`);
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
         // 雨景的逻辑宽度已经过缩放，软件画布不再按整倍上传每次换词的倒影。
         change('renderer.setPixelRatio(1);', 'renderer.setPixelRatio(lmPausedDraw ? 0.75 : 1);');

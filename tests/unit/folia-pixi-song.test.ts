@@ -33,6 +33,31 @@ it('商籁暂停换词时复用同曲原有图标和片尾，替换段落并补�
   expect(renderOnce).toHaveBeenCalledOnce()
 })
 
+it('tempera 暂停换稿保留同色边框，换歌、换配色、交叠和硬件绘制保留原交接', () => {
+  const file = 'folia-major-770fe5c925249bd1ae43b91cf067cfd819c777ed/src/components/visualizer/tempera/createTemperaPixiRuntime.ts'
+  const source = execFileSync('tar', ['-xOf', 'third-party/folia/folia-v0.8.6.tar.gz', file],
+    { encoding: 'utf8', windowsHide: true })
+  const code = adapt(source, file)
+  const start = code.indexOf('if (isSoftwarePlayback() && this.options.paused && !this.songSwap.active')
+  const end = code.indexOf('this.options.songSeed = next.seed;', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  const commit = runInNewContext('(function(next, staged, software){const isSoftwarePlayback=()=>software; ' +
+    code.slice(start, end) + 'return "rebuild"})')
+  const opts = { paused: true, songSeed: 'a', theme: { ink: 5 }, program: '旧', coverColors: ['red'] }
+  const scene = { options: opts, clearScenes: vi.fn(), songSwap: { active: false } }
+  const song = { seed: 'a', theme: { ink: 5 }, program: '新', coverColors: ['red'] }
+  expect(commit.call(scene, song, null, true)).toBeUndefined()
+  expect(opts.program).toBe('新')
+  for (const change of [{ seed: 'b' }, { theme: { ink: 7 } }, { coverColors: [] }])
+    expect(commit.call(scene, { ...song, ...change }, null, true)).toBe('rebuild')
+  expect(commit.call(scene, song, null, false)).toBe('rebuild')
+  expect(commit.call(scene, song, {}, true)).toBe('rebuild')
+  scene.songSwap.active = true
+  expect(commit.call(scene, song, null, true)).toBe('rebuild')
+  expect(scene.clearScenes).toHaveBeenCalledOnce()
+})
+
 it('52Hz 同一时间与行号换稿只重建当前字形和距离场，清空及纯音乐不会残留旧词', () => {
   const file = 'third-party/folia/mods/visualizer52hz/stage.mjs'
   const code = adapt(readFileSync(file, 'utf8'), file)

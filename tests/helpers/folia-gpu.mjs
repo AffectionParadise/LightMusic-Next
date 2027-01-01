@@ -88,6 +88,21 @@ export function traceEmbeddedStartup() {
       mark('glDone')
       return gl
     }
+    // 只记录场景切换中内嵌文档的生命周期，不传页面内容和地址。
+    const create = Document.prototype.createElement
+    Document.prototype.createElement = function (tag, ...rest) {
+      if (tag === 'iframe') mark('mount')
+      return create.call(this, tag, ...rest)
+    }
+    const remove = Node.prototype.removeChild
+    Node.prototype.removeChild = function (node) {
+      if (node?.nodeType !== Node.ELEMENT_NODE ||
+          !(node.matches('iframe[data-folia-clock]') || node.querySelector('iframe[data-folia-clock]')))
+        return remove.call(this, node)
+      mark('unmount')
+      try { return remove.call(this, node) }
+      finally { mark('detached') }
+    }
     const srcdoc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc')
     Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
       ...srcdoc,

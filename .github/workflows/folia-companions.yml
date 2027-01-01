@@ -116,7 +116,7 @@ jobs:
             misses: row.formats.filter(file => file.error).map(file => file.name),
             gap: row.missing?.phase, draw: row.webglDraw
           })))
-          notice('timing', rows.filter(row => focus.has(row.id) || ['diorama', 'nebbia', 'mod:lizi-542-thunderhead:stage', 'sonnet', 'mod:visualizer52hz:rings'].includes(row.id) ||
+          notice('timing', rows.filter(row => focus.has(row.id) || ['diorama', 'nebbia', 'mod:lizi-542-thunderhead:stage', 'sonnet', 'tempera', 'mod:visualizer52hz:rings'].includes(row.id) ||
             row.status === 'fail').map(({ id, requestMs, slowest, startup, formats }) => ({
               id, requestMs, slowest, startup,
               ...(id === 'machi' && { ttml: formats.find(f => f.name === 'TTML-complete')?.samples.map(s => ({

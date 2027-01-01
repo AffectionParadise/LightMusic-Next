@@ -365,7 +365,7 @@ try {
   w.on('pageerror', (e) => errors.push(phase + ' ' + e.message))
   w.on('console', (m) => {
     if (loading && phase === '载入') {
-      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL) (\d+)$/.exec(m.text())
+      const marker = /^lm-stage-event (created|lyrics|hidden|linkProgram|drawArrays|drawElements|drawElementsInstanced|glOpen|glDone|html|parsed|painted|request|loaded|liveGL|mount|unmount|detached) (\d+)$/.exec(m.text())
       if (marker && loading.events.length < 24) loading.events.push([marker[1], Number(marker[2]) - loading.at])
       if (m.text().includes('Folia stage recreated')) loading.events.push(['reset', Date.now() - loading.at])
     }

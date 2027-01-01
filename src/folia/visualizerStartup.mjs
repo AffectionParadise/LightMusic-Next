@@ -6,7 +6,7 @@ import { once } from './visualizerPatch.mjs'
 import { songHandover, machiScreen, machiSigns, machiSong } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
 import { moonfall } from './moonfallStartup.mjs'
-import { adaptRings, adaptSonnet } from './pixiSong.mjs'
+import { adaptRings, adaptSonnet, adaptTempera } from './pixiSong.mjs'
 
 // 街景函数很大，ANGLE 在 D3D11 上分别展开擦痕和水珠两处调用，冷编译会阻塞预览。
 // 依当前像素实际需要的层数循环，共用一份街景代码。保留原坐标、模糊半径及凝露预渲染。
@@ -192,6 +192,7 @@ export function adaptVisualizerStartup(source, filename) {
     code = once(code, '    destroy() {', `    destroy() {
         this.pausedPaint.cancel();`)
     if (path.endsWith('/sonnet/createSonnetPixiRuntime.ts')) code = adaptSonnet(code)
+    if (path.endsWith('/tempera/createTemperaPixiRuntime.ts')) code = adaptTempera(code)
     return 'import { pausedFrames, isSoftwarePlayback } from ' + queue + ';\n' + code
   }
   if (path.endsWith('/hanabi/VisualizerHanabi.tsx'))

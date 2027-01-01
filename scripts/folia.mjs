@@ -282,7 +282,7 @@ async function compile(work, outDir) {
                 .replace(seek, seek + ' this.pacer.refresh(this.renderer.getContext());')
                 .replace(render, `
         const gl = this.renderer.getContext();
-        if (!this.pacer.ready(gl, now)) {
+        if (!this.pacer.readyForMachi(gl, performance.now())) {
             if (!gl.isContextLost()) this.raf = requestAnimationFrame(this.frame);
             return;
         }

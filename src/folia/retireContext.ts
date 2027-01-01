@@ -199,6 +199,30 @@ export class ScenePacer {
   private blocked = false
   private urgent = false
 
+  private restUntil = 0
+
+  // 小型软件设备完成重帧后，先留时间给宿主时钟和字幕。帧回调可能带着排队前的时间戳，
+  // 用实际轮询时刻计算间隔，不让恢复播放后的过期回调连续提交街景。首帧不额外等待。
+  readyForMachi(gl: WebGL2RenderingContext, now: number, cores = globalThis.navigator?.hardwareConcurrency) {
+    if (!isSoftwarePlayback() || !(cores > 0 && cores <= 4)) {
+      this.restUntil = 0
+      return this.ready(gl, now)
+    }
+    if (gl.isContextLost()) {
+      this.clear(gl)
+      return false
+    }
+    if (now < this.restUntil) return false
+    const pending = this.pending && !this.firstCanvas && this.blocked
+    const cost = now - this.submittedAt
+    const ready = this.ready(gl, now)
+    if (pending && !this.pending && cost >= 100) {
+      this.restUntil = now + Math.min(100, cost / 3)
+      return false
+    }
+    return ready
+  }
+
   startWarmup(degrade: number) {
     if (degrade > 0) this.restoreAt = performance.now() + 2000
   }
@@ -256,6 +280,7 @@ export class ScenePacer {
   }
 
   clear(gl: WebGL2RenderingContext) {
+    this.restUntil = 0
     this.blocked = false
     this.urgent = false
     if (this.firstCanvas) {
