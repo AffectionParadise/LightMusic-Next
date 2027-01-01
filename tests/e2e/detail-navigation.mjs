@@ -138,15 +138,25 @@ try {
       return result
     })
   }, entries)
+  const win = await app.browserWindow(w)
   const resize = async (width, height = 720) => {
-    await app.evaluate(
-      ({ BrowserWindow }, size) =>
-        BrowserWindow.getAllWindows()
-          .find((x) => x.webContents.getURL().includes('index.html'))
-          .setContentSize(...size),
-      [width, height]
-    )
-    await w.waitForFunction((width) => Math.abs(innerWidth - width) < 3, width)
+    const { outer, client } = await win.evaluate((b, size) => {
+      b.setContentSize(...size)
+      return { outer: b.getSize(), client: b.getContentSize() }
+    }, [width, height])
+    // Windows 强制缩放时客户区可能比无边框窗口大几像素。先核实外框，再按实测偏差校准测试视口。
+    if (process.platform === 'win32' && Number(scale) > 1) {
+      const dx = client[0] - width, dy = client[1] - height
+      if ((dx > 0 || dy > 0) && dx >= 0 && dy >= 0 && dx <= 5 && dy <= 5) {
+        assert.ok(Math.abs(outer[0] - width) < 4 && Math.abs(outer[1] - height) < 4, JSON.stringify({ outer, client }))
+        await win.evaluate((b, [x, y]) => {
+          const [minWidth, minHeight] = b.getMinimumSize()
+          if (x < minWidth || y < minHeight) b.setMinimumSize(Math.min(x, minWidth), Math.min(y, minHeight))
+          b.setContentSize(x, y)
+        }, [width - dx, height - dy])
+      }
+    }
+    await w.waitForFunction(([x, y]) => Math.abs(innerWidth - x) < 3 && Math.abs(innerHeight - y) < 3, [width, height])
   }
   await resize(1120)
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
@@ -497,7 +507,6 @@ try {
         const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
         const list = el.querySelector('.song-results')
         const tracks = list.querySelectorAll('.resource-song')
-        el.style.flex = 'none'
         el.style.width = width + el.offsetWidth - list.clientWidth + 'px'
         el.style.boxSizing = 'border-box'
         await frame()
@@ -531,7 +540,7 @@ try {
     }
   }
   await scroll.evaluate(el => {
-    for (const name of ['width', 'flex', 'box-sizing']) el.style.removeProperty(name)
+    for (const name of ['width', 'box-sizing']) el.style.removeProperty(name)
   })
   await back()
   await app.evaluate(() => { globalThis.longSongs = false })
@@ -539,7 +548,7 @@ try {
   await app.evaluate(() => { globalThis.longFans = true })
   await open('ME user')
   await scroll.evaluate(el => {
-    el.style.flex = 'none'
+    // 页面按列布局，只改变宽度。保留可收缩的滚动区，避免整页随卡片一起滚动。
     el.style.width = '246px'
     el.style.boxSizing = 'border-box'
   })
@@ -555,6 +564,7 @@ try {
       const height = el.scrollHeight
       const cards = el.querySelectorAll('.tiles > .tile')
       const issues = []
+      if (el.clientHeight >= height || el.getBoundingClientRect().top < 0) issues.push('viewport')
       // 被跳过的行要预留封面和两行文字。逐排进入视口，核对按钮没有被吸顶区或底栏遮住。
       for (let i = 0; i < cards.length;) {
         cards[i].scrollIntoView({ block: 'center', behavior: 'instant' })
@@ -576,6 +586,25 @@ try {
           i++
         }
       }
+      // 直接改变滚动位置会先移入外框。首帧和下一帧都要能操作，不能靠再次滚动唤醒按钮。
+      const inset = el.getBoundingClientRect().top + el.querySelector('.detail-navigation').getBoundingClientRect().height + 19
+      for (const i of [0, Math.floor(cards.length / 2), cards.length - 1, 0]) {
+        const tile = cards[i]
+        el.scrollTo({ top: el.scrollTop + tile.getBoundingClientRect().top - inset, behavior: 'instant' })
+        for (let n = 1; n <= 2; n++) {
+          await new Promise(done => requestAnimationFrame(done))
+          const buttons = tile.querySelectorAll(':scope > button:not(.tile-play)')
+          if (buttons.length !== 3) issues.push('actions ' + i)
+          for (const button of buttons) {
+            const r = button.getBoundingClientRect()
+            if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+              issues.push('jump ' + i + ' frame ' + n + ' ' + button.className)
+          }
+          if (Math.abs(height - el.scrollHeight) > 1) issues.push('jump height ' + i)
+        }
+      }
+      await frame()
+      if ([...cards].some(tile => getComputedStyle(tile).contentVisibility !== 'auto')) issues.push('jump cleanup')
       el.scrollTo({ top: 0, behavior: 'instant' })
       await frame()
       return issues
@@ -592,7 +621,7 @@ try {
     }
   }
   await scroll.evaluate(el => {
-    for (const name of ['width', 'flex', 'box-sizing']) el.style.removeProperty(name)
+    for (const name of ['width', 'box-sizing']) el.style.removeProperty(name)
   })
   await back()
   await app.evaluate(() => { globalThis.longFans = false })
@@ -670,7 +699,6 @@ try {
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', reduce: true } }))
   await open('NC playlist')
   await resize(690, 490)
-  const win = await app.browserWindow(w)
   await w.waitForTimeout(330) // 调整尺寸会先重新应用保存的缩放比例。
   for (const zoom of [1.25, 1.5, 1.75, 2]) {
     await win.evaluate((b, z) => b.webContents.setZoomFactor(z), zoom)
