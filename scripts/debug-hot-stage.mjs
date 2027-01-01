@@ -1,6 +1,6 @@
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,10 +27,29 @@ async function compileStage() {
   if (code !== 0) throw Error('Folia 调试编译未完成 ' + (signal ?? code))
 }
 
+// 强制停止调试可能跳过退出回调。只清理已确认退出的启动器留下的普通标记文件。
+function reclaimStageMarkers(directory) {
+  for (const file of readdirSync(directory, { withFileTypes: true })) {
+    const match = file.isFile() && /^\.building-([1-9]\d*)(?:\.defer)?$/.exec(file.name)
+    if (!match || !Number.isSafeInteger(Number(match[1]))) continue
+    try {
+      process.kill(Number(match[1]), 0)
+    } catch (error) {
+      if (error.code !== 'ESRCH') continue
+      try {
+        rmSync(join(directory, file.name), { force: true })
+      } catch (failure) {
+        console.warn('无法清除已退出的动效调试标记', failure.code)
+      }
+    }
+  }
+}
+
 // 让开发服务器优先交付首屏。首帧回执或首个动效请求均可解除等待。
 export async function startWithStage(start, compile = compileStage) {
   const output = resolve('out/folia')
   mkdirSync(output, { recursive: true })
+  reclaimStageMarkers(output)
   const pending = join(output, '.building-' + process.pid)
   const deferred = pending + '.defer'
   writeFileSync(pending, '')

@@ -131,6 +131,7 @@ export function playerBuildInputs() {
     'electron.vite.config.ts',
     'scripts/debug-port.ts',
     'scripts/debug-icons.ts',
+    'scripts/debug-maps.ts',
     'tsconfig.json',
     'package.json'
   ]

@@ -39,6 +39,26 @@ test('热更新先启动主程序，动效编译成功后解除等待', isolated
   assert.equal(existsSync(own), false)
 }))
 
+test('重新调试只清理已退出进程的标记，保留并行任务和未知文件', isolated(async ({ t, dir, own }) => {
+  const stale = join(dir, '.building-123456')
+  const keep = ['.building-45678', '.building-98765.defer', '.building', '.building-123456.txt', '.building-0']
+  writeFileSync(stale, '')
+  writeFileSync(stale + '.defer', '')
+  for (const file of keep) writeFileSync(join(dir, file), '')
+  mkdirSync(join(dir, '.building-555'))
+  const kill = t.mock.method(process, 'kill', (pid, signal) => {
+    assert.equal(signal, 0)
+    if (pid === 123456) throw Object.assign(Error(), { code: 'ESRCH' })
+    if (pid === 98765) throw Object.assign(Error(), { code: 'EPERM' })
+    return true
+  })
+  await startWithStage(async () => rmSync(own + '.defer'), async () => {})
+  assert.equal(kill.mock.callCount(), 4)
+  assert.equal(existsSync(stale), false)
+  assert.equal(existsSync(stale + '.defer'), false)
+  for (const file of [...keep, '.building-555']) assert.ok(existsSync(join(dir, file)))
+}))
+
 test('开发服务器启动失败时清理标记，不再编译', isolated(async ({ own }) => {
   let compiled = false
   await assert.rejects(startWithStage(async () => { throw Error('启动失败') }, async () => {

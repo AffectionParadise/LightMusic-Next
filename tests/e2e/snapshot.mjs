@@ -62,14 +62,14 @@ try {
   const manifest = inputs.find(item => item.endsWith('mod.json'))
   assert.ok(manifest, 'Missing community credits in snapshot')
   const original = playerFingerprint(process.env)
-  for (const file of ['third-party/folia/mods/extensions/bpm-style-director/estimator.mjs', manifest]) {
+  for (const file of ['third-party/folia/mods/extensions/bpm-style-director/estimator.mjs', manifest, 'scripts/debug-maps.ts']) {
     const content = readFileSync(file)
     appendFileSync(file, '\n')
     assert.notEqual(playerFingerprint(process.env), original, file)
     writeFileSync(file, content)
   }
   assert.equal(playerFingerprint(process.env), original)
-  console.log('PASS tempo estimator and community credits invalidate the player cache')
+  console.log('PASS debug maps, tempo estimator and community credits invalidate the player cache')
   process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1/unreachable'
   delete process.env.LIGHTMUSIC_PROFILE
   process.env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
