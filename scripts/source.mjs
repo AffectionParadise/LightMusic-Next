@@ -319,6 +319,8 @@ const entries = [
   'docs/reports/data/lyric-formats-fixed.md',
   'docs/reports/data/lyric-companions-20261231.json',
   'docs/reports/data/lyric-companions-20261231-r2.json',
+  'docs/reports/data/lyric-companions-20261231-intel.json',
+  'docs/reports/data/lyric-companions-20261231-r3.json',
   'docs/guides/subtitle-format-index.md',
   'docs/guides/subtitle-format-index-special.md',
   'docs/architecture/media-capabilities.md',

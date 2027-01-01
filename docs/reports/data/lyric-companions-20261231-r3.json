@@ -1,0 +1,1405 @@
+{
+  "date": "2026-12-31",
+  "commit": "033ca3d534518076f9152a10c384d61322e65eb9",
+  "branch": "test/lyric-stage-20261231-2023",
+  "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52989107596",
+  "source": "tests/e2e/folia-companions.mjs",
+  "columns": [
+    "windows",
+    "swift",
+    "mac",
+    "x11",
+    "wayland"
+  ],
+  "originalWebGL2Set": [
+    "tune",
+    "lumiere",
+    "hanabi",
+    "machi",
+    "metaphor",
+    "diorama",
+    "mod:visualizer52hz:rings",
+    "mod:lizi-552-rainpavilion:stage",
+    "mod:lizi-559-highway:stage",
+    "mod:lizi-561-popart:stage",
+    "mod:lizi-563-arcade:stage",
+    "mod:lizi-582-tunnel:stage",
+    "mod:lizi-604-noir:stage",
+    "mod:lizi-614-portal:stage",
+    "mod:lizi-617-underwater:stage",
+    "mod:lizi-621-overpass:stage",
+    "mod:zichao:zichao"
+  ],
+  "platforms": {
+    "windows": {
+      "job": "local",
+      "os": "10.0.26300",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1191,
+        772,
+        1.25
+      ],
+      "electron": "45.7.0",
+      "hardware": true,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Laptop GPU (0x00002C19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 828,
+      "hanabiReadyMs": 823,
+      "maxProbeMs": 220,
+      "missingCaptionProbes": [],
+      "maxOutsideClockBracketMs": 29,
+      "maxPositionErrorMs": 0,
+      "failures": [],
+      "seekSamples": 3192
+    },
+    "swift": {
+      "job": "local",
+      "os": "10.0.26300",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1191,
+        772,
+        1.25
+      ],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 830,
+      "hanabiReadyMs": 820,
+      "maxProbeMs": 1729,
+      "missingCaptionProbes": [],
+      "maxOutsideClockBracketMs": 22,
+      "maxPositionErrorMs": 0,
+      "failures": [],
+      "seekSamples": 3192
+    },
+    "mac": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52989107596/job/164066895907",
+      "os": "26.7.3",
+      "arch": "arm64",
+      "viewportWidthHeightDpr": [
+        1000,
+        653,
+        1
+      ],
+      "electron": "45.7.0",
+      "hardware": true,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "translated": false,
+      "virtual": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 1371,
+      "hanabiReadyMs": 1312,
+      "maxProbeMs": 550,
+      "missingCaptionProbes": [],
+      "failures": [],
+      "seekSamples": 3192
+    },
+    "x11": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52989107596/job/164066896095",
+      "os": "6.8.0-1077-azure",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1190,
+        770,
+        1
+      ],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 833,
+      "hanabiReadyMs": 815,
+      "maxProbeMs": 1177,
+      "missingCaptionProbes": [
+        [
+          "tune",
+          "定位 2.5"
+        ]
+      ],
+      "failures": [],
+      "seekSamples": 3192
+    },
+    "wayland": {
+      "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52989107596/job/164066896114",
+      "os": "6.8.0-1077-azure",
+      "arch": "x64",
+      "viewportWidthHeightDpr": [
+        1190,
+        770,
+        1
+      ],
+      "electron": "45.7.0",
+      "hardware": false,
+      "webGLStatus": "enabled",
+      "compositing": "enabled",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "webGL2": true,
+      "playerAndDesktop": true,
+      "original": 57,
+      "text": 0,
+      "partita": 0,
+      "formatCombinations": 1596,
+      "baselineSamples": 399,
+      "wrapped": 57,
+      "visibleWebGL2Count": 17,
+      "hanabiRequestMs": 807,
+      "hanabiReadyMs": 792,
+      "maxProbeMs": 1127,
+      "missingCaptionProbes": [
+        [
+          "tune",
+          "定位 2.5"
+        ]
+      ],
+      "failures": [],
+      "seekSamples": 3192
+    }
+  },
+  "perInputPassedModes": {
+    "alignedWords": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ASS": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "FIA": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "WebVTT": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ElevenLabs": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "forced": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "aeneas": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "SVL-point": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "SVL-text": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "SVL-region": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "SXF": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ColorLyrics": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "AMLL": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "TTML-nested": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LRC-kana": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "SSA": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "TTML-group": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "YAML": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ALRC": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LAB": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LDDC": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LRC-punctuation": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LDDC-ASS": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "LRC-overlap": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ColorLyrics-UTF16": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "ColorLyrics-invalid": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "FIA-alternates": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ],
+    "TTML-complete": [
+      57,
+      57,
+      57,
+      57,
+      57
+    ]
+  },
+  "perMode": {
+    "tune": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "sonnet": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tempera": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "lumiere": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "hanabi": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "machi": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "nebbia": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "metaphor": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "classic": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "cadenza": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "partita": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "fume": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "tilt": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "claddagh": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "monet": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "pendolo": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "cappella": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "diorama": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:visualizer52hz:rings": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:iron-time:iron-time": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-001-particles:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-002-starfield:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-010-embers:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-031-cube:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-067-etch:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-083-frost:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-099-bioluma:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-510-blockwall:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-542-thunderhead:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-552-rainpavilion:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-559-highway:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-561-popart:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-563-arcade:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-582-tunnel:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-604-noir:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-614-portal:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-617-underwater:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-621-overpass:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-628-paperflash:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-629-motionpath:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-631-startrack:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:go-code-lyrics:editor": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:miside-drop:miside-drop": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:wave-light:wave-light": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:zichao:zichao": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:cinerama:cinerama-screen": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:lizi-imessage-504:delivered": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:room:room": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:visualizer-prompt:prompt": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:visualizer-kinetic:kinetic": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:wenflash:wenflash": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:stardrift:stardrift": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:letterpress:letterpress": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:sweet-lyrics:sweet-lyrics": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:huajian:stage": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:vinyl-disc:disc": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "mod:visualizer-jump:jump-course": [
+      "pass",
+      "pass",
+      "pass",
+      "pass",
+      "pass"
+    ]
+  },
+  "intel": {
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52989107596",
+    "tested": 57,
+    "passed": 51,
+    "visibleWebGL2": 16,
+    "missingWebGL2": [
+      "mod:lizi-559-highway:stage"
+    ],
+    "fileCombinationsPassed": 1552,
+    "fileCombinationsExpected": 1596,
+    "allWindows": true,
+    "jobs": [
+      {
+        "job": 164066895966,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 13,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "tune",
+          "lumiere",
+          "hanabi",
+          "machi",
+          "metaphor"
+        ],
+        "files": 386,
+        "maxProbeMs": 3987,
+        "gaps": [],
+        "failures": [
+          [
+            "machi",
+            "文件切换 ASS 主词未同步 [\"machi\",\"0\",\"風\"] audio=4.5→4.5 playing=false stage=ready / SVL-point 主词进度 87.5 / 37.5 audio=2.5→2.5 playing="
+          ]
+        ]
+      },
+      {
+        "job": 164066895489,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 14,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "diorama",
+          "mod:visualizer52hz:rings"
+        ],
+        "files": 392,
+        "maxProbeMs": 1525,
+        "gaps": [],
+        "failures": []
+      },
+      {
+        "job": 164066896223,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 11,
+        "wrapped": 13,
+        "probes": 96,
+        "draws": [
+          "mod:lizi-552-rainpavilion:stage",
+          "mod:lizi-561-popart:stage",
+          "mod:lizi-563-arcade:stage",
+          "mod:lizi-582-tunnel:stage",
+          "mod:lizi-604-noir:stage",
+          "mod:lizi-614-portal:stage",
+          "mod:lizi-617-underwater:stage",
+          "mod:lizi-621-overpass:stage"
+        ],
+        "files": 362,
+        "maxProbeMs": 1021,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:lizi-542-thunderhead:stage",
+            "文件切换 alignedWords page.waitForFunction: Timeout 10000ms exceeded."
+          ],
+          [
+            "mod:lizi-559-highway:stage",
+            "恢复播放 page.waitForFunction: Timeout 10000ms exceeded."
+          ],
+          [
+            "mod:lizi-631-startrack:stage",
+            "文件切换 alignedWords 原渲染器无可见内容 audio=2.5→2.5 playing=false stage=ready"
+          ]
+        ]
+      },
+      {
+        "job": 164066895968,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 15,
+        "successful": 13,
+        "wrapped": 15,
+        "probes": 105,
+        "draws": [
+          "mod:zichao:zichao"
+        ],
+        "files": 412,
+        "maxProbeMs": 3252,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:wave-light:wave-light",
+            "文件切换 ColorLyrics-UTF16 translation 进度 50,0 / 100,50 audio=4.5→4.5 playing=false stage=ready / ColorLyrics-invalid 主词未同步 [\"mo"
+          ],
+          [
+            "mod:wenflash:wenflash",
+            "文件切换 FIA 主词未同步 [\"mod:wenflash:wenflash\",\"0\",\"雪\"] audio=2.5→2.5 playing=false stage=ready / SVL-point 主词进度 87.5 / 37.5 audio="
+          ]
+        ]
+      }
+    ],
+    "perInputPassedModes": {
+      "alignedWords": 54,
+      "ASS": 55,
+      "FIA": 55,
+      "WebVTT": 56,
+      "ElevenLabs": 56,
+      "forced": 56,
+      "aeneas": 56,
+      "SVL-point": 54,
+      "SVL-text": 55,
+      "SVL-region": 56,
+      "SXF": 56,
+      "ColorLyrics": 56,
+      "AMLL": 55,
+      "TTML-nested": 56,
+      "LRC-kana": 56,
+      "SSA": 56,
+      "TTML-group": 56,
+      "YAML": 56,
+      "ALRC": 55,
+      "LAB": 56,
+      "LDDC": 56,
+      "LRC-punctuation": 55,
+      "LDDC-ASS": 56,
+      "LRC-overlap": 55,
+      "ColorLyrics-UTF16": 55,
+      "ColorLyrics-invalid": 55,
+      "FIA-alternates": 54,
+      "TTML-complete": 55
+    },
+    "examples": [
+      [
+        "machi",
+        "ASS",
+        "主词未同步 [\"machi\",\"0\",\"風\"] audio=4.5→4.5 playing=false stage=ready"
+      ],
+      [
+        "machi",
+        "SVL-point",
+        "主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready"
+      ],
+      [
+        "machi",
+        "AMLL",
+        "kana 进度 100,16.67 / 100,83.33333333333333 audio=4.5→4.5 playing=false stage=ready"
+      ],
+      [
+        "machi",
+        "ALRC",
+        "主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+      ],
+      [
+        "mod:lizi-542-thunderhead:stage",
+        "alignedWords",
+        "page.waitForFunction: Timeout 10000ms exceeded."
+      ],
+      [
+        "mod:lizi-631-startrack:stage",
+        "alignedWords",
+        "原渲染器无可见内容 audio=2.5→2.5 playing=false stage=ready"
+      ],
+      [
+        "mod:wave-light:wave-light",
+        "ColorLyrics-UTF16",
+        "translation 进度 50,0 / 100,50 audio=4.5→4.5 playing=false stage=ready"
+      ],
+      [
+        "mod:wave-light:wave-light",
+        "ColorLyrics-invalid",
+        "主词未同步 [\"mod:wave-light:wave-light\",\"0\",\"𠮷野\"] audio=4.5→4.5 playing=false stage=ready"
+      ],
+      [
+        "mod:wenflash:wenflash",
+        "FIA",
+        "主词未同步 [\"mod:wenflash:wenflash\",\"0\",\"雪\"] audio=2.5→2.5 playing=false stage=ready"
+      ],
+      [
+        "mod:wenflash:wenflash",
+        "SVL-point",
+        "主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready"
+      ]
+    ]
+  },
+  "focused": {
+    "commit": "ec524509355e91115a643cf07d59e41757d73510",
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52992129528",
+    "targets": [
+      "lumiere",
+      "hanabi",
+      "machi",
+      "nebbia",
+      "mod:wave-light:wave-light",
+      "mod:wenflash:wenflash"
+    ],
+    "platforms": {
+      "windows": {
+        "job": "local",
+        "os": "10.0.26300",
+        "arch": "x64",
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Laptop GPU (0x00002C19) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "hardware": true,
+        "compositing": "enabled",
+        "viewport": [
+          1191,
+          772,
+          1.25
+        ],
+        "original": 6,
+        "draws": [
+          "lumiere",
+          "hanabi",
+          "machi"
+        ],
+        "wrapped": 6,
+        "baselineSamples": 42,
+        "formatCombinations": 168,
+        "hanabiRequestMs": 812,
+        "maxFileProbeMs": 1180,
+        "gaps": [],
+        "failures": []
+      },
+      "swift": {
+        "job": "local",
+        "os": "10.0.26300",
+        "arch": "x64",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardware": false,
+        "compositing": "enabled",
+        "viewport": [
+          1191,
+          772,
+          1.25
+        ],
+        "original": 6,
+        "draws": [
+          "lumiere",
+          "hanabi",
+          "machi"
+        ],
+        "wrapped": 6,
+        "baselineSamples": 42,
+        "formatCombinations": 168,
+        "hanabiRequestMs": 907,
+        "maxFileProbeMs": 542,
+        "gaps": [],
+        "failures": []
+      },
+      "mac": {
+        "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52992129528/job/164077085788",
+        "os": "26.7.3",
+        "arch": "arm64",
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+        "hardware": true,
+        "compositing": "enabled",
+        "viewport": [
+          1000,
+          650,
+          1
+        ],
+        "playerAndDesktop": true,
+        "original": 6,
+        "draws": [
+          "lumiere",
+          "hanabi",
+          "machi"
+        ],
+        "wrapped": 6,
+        "baselineSamples": 42,
+        "formatCombinations": 168,
+        "hanabiRequestMs": 2070,
+        "maxFileProbeMs": 464,
+        "gaps": [],
+        "failures": []
+      },
+      "x11": {
+        "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52992129528/job/164077085826",
+        "os": "6.8.0-1077-azure",
+        "arch": "x64",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardware": false,
+        "compositing": "enabled",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "playerAndDesktop": true,
+        "original": 6,
+        "draws": [
+          "lumiere",
+          "hanabi",
+          "machi"
+        ],
+        "wrapped": 6,
+        "baselineSamples": 42,
+        "formatCombinations": 168,
+        "hanabiRequestMs": 818,
+        "maxFileProbeMs": 1751,
+        "gaps": [],
+        "failures": []
+      },
+      "wayland": {
+        "job": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52992129528/job/164077085951",
+        "os": "6.8.0-1077-azure",
+        "arch": "x64",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "hardware": false,
+        "compositing": "enabled",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "playerAndDesktop": true,
+        "original": 6,
+        "draws": [
+          "lumiere",
+          "hanabi",
+          "machi"
+        ],
+        "wrapped": 6,
+        "baselineSamples": 42,
+        "formatCombinations": 168,
+        "hanabiRequestMs": 813,
+        "maxFileProbeMs": 1385,
+        "gaps": [
+          [
+            "lumiere",
+            "定位 2.5"
+          ]
+        ],
+        "failures": []
+      }
+    },
+    "intelTargets": [
+      "tune",
+      "lumiere",
+      "hanabi",
+      "machi",
+      "metaphor",
+      "diorama",
+      "mod:visualizer52hz:rings",
+      "mod:lizi-542-thunderhead:stage",
+      "mod:lizi-552-rainpavilion:stage",
+      "mod:lizi-559-highway:stage",
+      "mod:lizi-561-popart:stage",
+      "mod:lizi-563-arcade:stage",
+      "mod:lizi-582-tunnel:stage",
+      "mod:lizi-604-noir:stage",
+      "mod:lizi-614-portal:stage",
+      "mod:lizi-617-underwater:stage",
+      "mod:lizi-621-overpass:stage",
+      "mod:lizi-631-startrack:stage",
+      "mod:wave-light:wave-light",
+      "mod:zichao:zichao",
+      "mod:wenflash:wenflash"
+    ],
+    "intel": {
+      "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52992129528",
+      "tested": 21,
+      "passed": 16,
+      "visibleWebGL2": 15,
+      "missingWebGL2": [
+        "lumiere",
+        "mod:lizi-559-highway:stage"
+      ],
+      "fileCombinationsPassed": 523,
+      "fileCombinationsExpected": 588,
+      "allWindows": true,
+      "jobs": [
+        {
+          "job": 164077085429,
+          "os": "15.8.3",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "viewport": [
+            1190,
+            770,
+            1
+          ],
+          "compositing": "disabled_software",
+          "playerAndDesktop": true,
+          "requested": 5,
+          "successful": 3,
+          "wrapped": 4,
+          "probes": 33,
+          "draws": [
+            "tune",
+            "hanabi",
+            "machi",
+            "metaphor"
+          ],
+          "files": 111,
+          "maxProbeMs": 3298,
+          "gaps": [],
+          "failures": [
+            [
+              "lumiere",
+              "恢复播放 恢复播放时钟偏离 9.090 audio=9.299591505668934→9.371337505668935 playing=true stage=ready"
+            ],
+            [
+              "machi",
+              "文件切换 ALRC 主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+            ]
+          ]
+        },
+        {
+          "job": 164077085870,
+          "os": "15.8.3",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "viewport": [
+            1190,
+            770,
+            1
+          ],
+          "compositing": "disabled_software",
+          "playerAndDesktop": true,
+          "requested": 5,
+          "successful": 3,
+          "wrapped": 4,
+          "probes": 28,
+          "draws": [
+            "diorama",
+            "mod:visualizer52hz:rings",
+            "mod:lizi-552-rainpavilion:stage"
+          ],
+          "files": 111,
+          "maxProbeMs": 1544,
+          "gaps": [],
+          "failures": [
+            [
+              "mod:lizi-552-rainpavilion:stage",
+              "文件切换 alignedWords page.waitForFunction: Timeout 10000ms exceeded."
+            ],
+            [
+              "mod:lizi-559-highway:stage",
+              "载入 locator.elementHandle: Timeout 16500ms exceeded."
+            ]
+          ]
+        },
+        {
+          "job": 164077085869,
+          "os": "15.8.3",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "viewport": [
+            1190,
+            770,
+            1
+          ],
+          "compositing": "disabled_software",
+          "playerAndDesktop": true,
+          "requested": 5,
+          "successful": 5,
+          "wrapped": 5,
+          "probes": 35,
+          "draws": [
+            "mod:lizi-561-popart:stage",
+            "mod:lizi-563-arcade:stage",
+            "mod:lizi-582-tunnel:stage",
+            "mod:lizi-604-noir:stage",
+            "mod:lizi-614-portal:stage"
+          ],
+          "files": 140,
+          "maxProbeMs": 238,
+          "gaps": [],
+          "failures": []
+        },
+        {
+          "job": 164077085855,
+          "os": "15.8.3",
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "viewport": [
+            1190,
+            770,
+            1
+          ],
+          "compositing": "disabled_software",
+          "playerAndDesktop": true,
+          "requested": 6,
+          "successful": 5,
+          "wrapped": 6,
+          "probes": 42,
+          "draws": [
+            "mod:lizi-617-underwater:stage",
+            "mod:lizi-621-overpass:stage",
+            "mod:zichao:zichao"
+          ],
+          "files": 161,
+          "maxProbeMs": 2348,
+          "gaps": [],
+          "failures": [
+            [
+              "mod:wenflash:wenflash",
+              "文件切换 alignedWords 主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready / SVL-text 主词未同步 [\"mod:wenflash:wenflash\",\"0\",\"鳥\""
+            ]
+          ]
+        }
+      ],
+      "perInputPassedModes": {
+        "alignedWords": 17,
+        "ASS": 19,
+        "FIA": 19,
+        "WebVTT": 19,
+        "ElevenLabs": 19,
+        "forced": 19,
+        "aeneas": 19,
+        "SVL-point": 19,
+        "SVL-text": 18,
+        "SVL-region": 19,
+        "SXF": 19,
+        "ColorLyrics": 19,
+        "AMLL": 19,
+        "TTML-nested": 19,
+        "LRC-kana": 19,
+        "SSA": 18,
+        "TTML-group": 18,
+        "YAML": 19,
+        "ALRC": 18,
+        "LAB": 19,
+        "LDDC": 18,
+        "LRC-punctuation": 18,
+        "LDDC-ASS": 19,
+        "LRC-overlap": 19,
+        "ColorLyrics-UTF16": 19,
+        "ColorLyrics-invalid": 18,
+        "FIA-alternates": 19,
+        "TTML-complete": 19
+      },
+      "examples": [
+        [
+          "machi",
+          "ALRC",
+          "主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+        ],
+        [
+          "mod:lizi-552-rainpavilion:stage",
+          "alignedWords",
+          "page.waitForFunction: Timeout 10000ms exceeded."
+        ],
+        [
+          "mod:wenflash:wenflash",
+          "alignedWords",
+          "主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+        ],
+        [
+          "mod:wenflash:wenflash",
+          "SVL-text",
+          "主词未同步 [\"mod:wenflash:wenflash\",\"0\",\"鳥\"] audio=2.5→2.5 playing=false stage=ready"
+        ],
+        [
+          "mod:wenflash:wenflash",
+          "SSA",
+          "主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready"
+        ],
+        [
+          "mod:wenflash:wenflash",
+          "TTML-group",
+          "主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+        ]
+      ]
+    }
+  }
+}

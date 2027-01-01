@@ -1,0 +1,429 @@
+{
+  "date": "2026-12-31",
+  "playerCommit": "be9bfc0e6ff88504d45833c7c90a7a14e86c150f",
+  "intelMatrixCommit": "61e580e7dc0a99dd75d1e071f9c47a44cf6b9548",
+  "coldTestCommit": "793751f5f44b9d14a6e426e99b6ff76d420ccb0a",
+  "targets": [
+    "tune",
+    "lumiere",
+    "hanabi",
+    "machi",
+    "metaphor",
+    "diorama",
+    "mod:visualizer52hz:rings",
+    "mod:lizi-552-rainpavilion:stage",
+    "mod:lizi-559-highway:stage",
+    "mod:lizi-561-popart:stage",
+    "mod:lizi-563-arcade:stage",
+    "mod:lizi-582-tunnel:stage",
+    "mod:lizi-604-noir:stage",
+    "mod:lizi-614-portal:stage",
+    "mod:lizi-617-underwater:stage",
+    "mod:lizi-621-overpass:stage",
+    "mod:zichao:zichao"
+  ],
+  "macos26": {
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52980801435",
+    "tested": 43,
+    "passed": 37,
+    "visibleWebGL2": 14,
+    "missingWebGL2": [
+      "diorama",
+      "mod:visualizer52hz:rings",
+      "mod:zichao:zichao"
+    ],
+    "fileCombinationsPassed": 1168,
+    "fileCombinationsExpected": 1596,
+    "allWindows": false,
+    "jobs": [
+      {
+        "job": 164039209851,
+        "os": "26.7.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 12,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "tune",
+          "lumiere",
+          "hanabi",
+          "machi",
+          "metaphor"
+        ],
+        "files": 390,
+        "maxProbeMs": 4298,
+        "gaps": [],
+        "failures": [
+          [
+            "machi",
+            "文件切换 ColorLyrics-UTF16 translation 进度 50,0 / 100,50 audio=4.5→4.5 playing=false stage=ready"
+          ],
+          [
+            "metaphor",
+            "文件切换 SXF 主词未同步 [\"metaphor\",\"0\",\"川\"] audio=2.5→2.5 playing=false stage=ready"
+          ]
+        ]
+      },
+      {
+        "job": 164039209925,
+        "unavailable": "npm ci (196)"
+      },
+      {
+        "job": 164039209617,
+        "os": "26.7.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 13,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "mod:lizi-552-rainpavilion:stage",
+          "mod:lizi-559-highway:stage",
+          "mod:lizi-561-popart:stage",
+          "mod:lizi-563-arcade:stage",
+          "mod:lizi-582-tunnel:stage",
+          "mod:lizi-604-noir:stage",
+          "mod:lizi-614-portal:stage",
+          "mod:lizi-617-underwater:stage",
+          "mod:lizi-621-overpass:stage"
+        ],
+        "files": 392,
+        "maxProbeMs": 335,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:lizi-559-highway:stage",
+            "文件切换 Folia stage recreated after initialization failure style-timeout"
+          ]
+        ]
+      },
+      {
+        "job": 164039209847,
+        "os": "26.7.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 15,
+        "successful": 12,
+        "wrapped": 14,
+        "probes": 103,
+        "draws": [],
+        "files": 386,
+        "maxProbeMs": 2960,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:zichao:zichao",
+            "恢复播放 恢复播放时钟偏离 8.069 audio=8.192925505668935→8.256780505668935 playing=true stage=ready"
+          ],
+          [
+            "mod:wenflash:wenflash",
+            "文件切换 ASS 主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready / SVL-point 主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false s"
+          ],
+          [
+            "mod:huajian:stage",
+            "文件切换 WebVTT 原渲染器无可见内容 audio=4.5→4.5 playing=false stage=ready"
+          ]
+        ]
+      }
+    ]
+  },
+  "macos15": {
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52983221297",
+    "tested": 57,
+    "passed": 53,
+    "visibleWebGL2": 17,
+    "missingWebGL2": [],
+    "fileCombinationsPassed": 1541,
+    "fileCombinationsExpected": 1596,
+    "allWindows": true,
+    "jobs": [
+      {
+        "job": 164047238701,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 13,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "tune",
+          "lumiere",
+          "hanabi",
+          "machi",
+          "metaphor"
+        ],
+        "files": 378,
+        "maxProbeMs": 4320,
+        "gaps": [],
+        "failures": [
+          [
+            "machi",
+            "文件切换 ASS 主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready / WebVTT 主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stag"
+          ]
+        ]
+      },
+      {
+        "job": 164047239121,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 14,
+        "wrapped": 14,
+        "probes": 98,
+        "draws": [
+          "diorama",
+          "mod:visualizer52hz:rings"
+        ],
+        "files": 392,
+        "maxProbeMs": 1345,
+        "gaps": [],
+        "failures": []
+      },
+      {
+        "job": 164047239187,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 14,
+        "successful": 12,
+        "wrapped": 14,
+        "probes": 97,
+        "draws": [
+          "mod:lizi-552-rainpavilion:stage",
+          "mod:lizi-559-highway:stage",
+          "mod:lizi-561-popart:stage",
+          "mod:lizi-563-arcade:stage",
+          "mod:lizi-582-tunnel:stage",
+          "mod:lizi-604-noir:stage",
+          "mod:lizi-614-portal:stage",
+          "mod:lizi-617-underwater:stage",
+          "mod:lizi-621-overpass:stage"
+        ],
+        "files": 364,
+        "maxProbeMs": 1658,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:lizi-542-thunderhead:stage",
+            "长句回跳 page.waitForFunction: Timeout 10000ms exceeded."
+          ],
+          [
+            "mod:lizi-559-highway:stage",
+            "文件切换 Folia stage recreated after initialization failure style-timeout"
+          ]
+        ]
+      },
+      {
+        "job": 164047239093,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 15,
+        "successful": 14,
+        "wrapped": 15,
+        "probes": 105,
+        "draws": [
+          "mod:zichao:zichao"
+        ],
+        "files": 407,
+        "maxProbeMs": 3185,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:wenflash:wenflash",
+            "文件切换 ASS 主词进度 87.5 / 37.5 audio=2.5→2.5 playing=false stage=ready / FIA 主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=r"
+          ]
+        ]
+      }
+    ]
+  },
+  "macos15Cold": {
+    "run": "https://github.com/AffectionParadise/LightMusic-Next/actions/runs/52986839276",
+    "tested": 17,
+    "passed": 13,
+    "visibleWebGL2": 14,
+    "missingWebGL2": [
+      "lumiere",
+      "machi",
+      "mod:zichao:zichao"
+    ],
+    "fileCombinationsPassed": 364,
+    "fileCombinationsExpected": 476,
+    "allWindows": true,
+    "jobs": [
+      {
+        "job": 164059336045,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 4,
+        "successful": 2,
+        "wrapped": 2,
+        "probes": 20,
+        "draws": [
+          "tune",
+          "hanabi"
+        ],
+        "files": 56,
+        "maxProbeMs": 1019,
+        "gaps": [],
+        "failures": [
+          [
+            "lumiere",
+            "恢复播放 恢复播放时钟偏离 8.174 audio=8.535419505668935→9.543219505668935 playing=true stage=ready"
+          ],
+          [
+            "machi",
+            "定位 4.5 主词进度 37.5 / 87.5 audio=4.5→4.5 playing=false stage=ready"
+          ]
+        ]
+      },
+      {
+        "job": 164059336090,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 4,
+        "successful": 3,
+        "wrapped": 4,
+        "probes": 27,
+        "draws": [
+          "metaphor",
+          "diorama",
+          "mod:visualizer52hz:rings",
+          "mod:lizi-552-rainpavilion:stage"
+        ],
+        "files": 84,
+        "maxProbeMs": 1505,
+        "gaps": [
+          [
+            "diorama",
+            "定位 2.5"
+          ]
+        ],
+        "failures": [
+          [
+            "mod:lizi-552-rainpavilion:stage",
+            "长句回跳 page.waitForFunction: Timeout 10000ms exceeded."
+          ]
+        ]
+      },
+      {
+        "job": 164059335999,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 4,
+        "successful": 4,
+        "wrapped": 4,
+        "probes": 28,
+        "draws": [
+          "mod:lizi-559-highway:stage",
+          "mod:lizi-561-popart:stage",
+          "mod:lizi-563-arcade:stage",
+          "mod:lizi-582-tunnel:stage"
+        ],
+        "files": 112,
+        "maxProbeMs": 282,
+        "gaps": [],
+        "failures": []
+      },
+      {
+        "job": 164059335581,
+        "os": "15.8.3",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "viewport": [
+          1190,
+          770,
+          1
+        ],
+        "compositing": "disabled_software",
+        "playerAndDesktop": true,
+        "requested": 5,
+        "successful": 4,
+        "wrapped": 4,
+        "probes": 33,
+        "draws": [
+          "mod:lizi-604-noir:stage",
+          "mod:lizi-614-portal:stage",
+          "mod:lizi-617-underwater:stage",
+          "mod:lizi-621-overpass:stage"
+        ],
+        "files": 112,
+        "maxProbeMs": 673,
+        "gaps": [],
+        "failures": [
+          [
+            "mod:zichao:zichao",
+            "恢复播放 恢复播放时钟偏离 9.252 audio=9.457165505668934→9.492048505668935 playing=true stage=ready"
+          ]
+        ]
+      }
+    ]
+  }
+}
