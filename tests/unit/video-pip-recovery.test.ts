@@ -1,0 +1,76 @@
+import { EventEmitter } from 'node:events'
+import { screen, type BrowserWindow, type Rectangle } from 'electron'
+import { expect, it, vi } from 'vitest'
+import { defaults } from '../../src/shared/model'
+import { videoPip } from '../../src/main/windows/videoPip'
+
+const home = { id: 1, workArea: { x: 0, y: 0, width: 1600, height: 1000 } }
+let online = home
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events')
+  return {
+    systemPreferences: { getAnimationSettings: () => ({ prefersReducedMotion: false }) },
+    powerMonitor: new EventEmitter(),
+    screen: Object.assign(new EventEmitter(), {
+      getAllDisplays: () => [online],
+      getDisplayMatching: () => home
+    })
+  }
+})
+vi.mock('../../src/main/windows/testWindow', () => ({ backgroundTest: true, testWindowOptions: {} }))
+vi.mock('../../src/main/windows/virtualDesktop', () => ({ followPlayerDesktop: vi.fn() }))
+vi.mock('../../src/main/windows/displaySession', () => ({ playerUI: {} }))
+vi.mock('../../src/main/windows/windowBorder', () => ({ bindAuxiliaryBorder: vi.fn() }))
+vi.mock('../../src/main/windows/floatingLayers', () => ({ watchFloatingLayer: vi.fn() }))
+
+it('画中画在屏幕恢复末帧之后收到窗口管理器的舍入回报，仍保留原始边距', () => {
+  vi.useFakeTimers()
+  const open = vi.fn()
+  const web = Object.assign(new EventEmitter(), { setWindowOpenHandler: open })
+  const main = Object.assign(new EventEmitter(), {
+    webContents: web, isMinimized: () => false, getBounds: () => home.workArea
+  })
+  const write = vi.fn()
+  const pip = videoPip(main as unknown as BrowserWindow, () => 1, vi.fn(), {
+    prefs: () => ({ ...defaults, pipLock: true, pipSnap: true, rememberPip: true, reduce: true }),
+    read: () => undefined,
+    write
+  })
+  const initial = { x: 1096, y: 688, width: 480, height: 288 }
+  let rect = initial
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), { setWindowOpenHandler: vi.fn() }),
+    isMinimized: () => false, isDestroyed: () => false, isVisible: () => true,
+    setMinimumSize: vi.fn(), setAspectRatio: vi.fn(), getBounds: () => rect,
+    setBounds: (bounds: Rectangle) => { rect = bounds }
+  })
+  try {
+    expect(pip.prepare('pip', 1, 5 / 3)).toBe(true)
+    const grant = open.mock.calls[0][0]({ url: 'about:blank', frameName: 'pip', disposition: 'foreground-tab' })
+    expect(grant.overrideBrowserWindowOptions).toMatchObject(initial)
+    web.emit('did-create-window', win)
+    online = { id: 2, workArea: { x: 52, y: 70, width: 840, height: 580 } }
+    screen.emit('display-removed')
+    vi.advanceTimersByTime(1060)
+    expect(rect).toMatchObject({ x: 404, width: 480, height: 288 })
+    // X11 可能在 setBounds 返回且第二轮定位结束后补发一像素的客户区变化。
+    rect = { ...rect, height: rect.height + 1 }
+    win.emit('resize')
+    vi.advanceTimersByTime(350)
+    expect(write).not.toHaveBeenCalled()
+    online = home
+    screen.emit('display-added')
+    vi.advanceTimersByTime(1060)
+    expect(rect).toEqual(initial)
+    expect(write).toHaveBeenLastCalledWith({ display: home, bounds: initial })
+    win.emit('will-move')
+    rect = { ...rect, x: 1104, y: 695 }
+    win.emit('moved')
+    vi.advanceTimersByTime(400)
+    expect(rect).toMatchObject({ x: 1120, y: 712 })
+  } finally {
+    online = home
+    win.emit('closed')
+    vi.useRealTimers()
+  }
+})

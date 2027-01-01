@@ -378,8 +378,18 @@ try {
       await upload.setInputFiles(resolve('resources/theme/images/autumn.jpg'))
       await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
     }
+    if (sandglint) {
+      // 软件绘制的首帧可能和检查器字体重排相遇。先将真实读数滚入嵌套视口并核对命中，再单击一次。
+      const hit = await readouts.first().evaluate(async button => {
+        await document.fonts.ready
+        button.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const r = button.getBoundingClientRect()
+        return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })
+      assert.ok(hit, id + ' readout hit')
+    }
     await readouts.first().click()
-    if (id === 'mod:signal-channel:signal-channel')
+    if (sandglint || id === 'mod:signal-channel:signal-channel')
       assert.ok(await value.evaluate(el => el === document.activeElement), id + ' editor focus')
     if (sandglint && process.argv.includes('--restore-gl')) await restoreSandglint(sandglint, value)
     if (id === 'mod:lizi-559-highway:stage' || id === 'mod:lizi-563-arcade:stage') {

@@ -33,6 +33,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   // 请求的 DIP 几何与系统向外舍入的矩形分开，反复重开时回填后者会让 125% 缩放的窗口变大。
   let base = initial
   let detached: PipPlacement | undefined
+  let restored: Rectangle | undefined
   let known = win.getBounds()
   let lastMove: Rectangle | undefined
   let applying = false
@@ -88,6 +89,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
         preferred.bounds.height > next.display.workArea.height
       detached = next.display.id === preferred.display.id && !constrained ? undefined : preferred
       base = next
+      restored = next.bounds
     }
     lock(next.display)
     draw(next.bounds)
@@ -105,6 +107,13 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     const actual = win.isDestroyed() ? lastMove : win.getBounds()
     lastMove = undefined
     if (!actual || same(actual, known)) return
+    // X11 的原生尺寸回报可能晚于最后一次重排。不能因舍入差异触发吸附并覆盖断开前的屏幕。
+    if (restored && Math.abs(actual.x - restored.x) <= 2 && Math.abs(actual.y - restored.y) <= 2 &&
+        Math.abs(actual.width - restored.width) <= 2 && Math.abs(actual.height - restored.height) <= 2) {
+      known = actual
+      return
+    }
+    restored = undefined
     const current = matchingDisplay(actual, windowDisplays().filter(fitsPip))
     if (!current) {
       if (!flush) recovery.changed()
@@ -142,6 +151,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
   }
   const begin = () => {
     if (applying || recovery.paused()) return
+    restored = undefined
     recovery.cancel()
     hold()
     // Windows 报告原生移动或缩放循环的实际结束，其他平台可能只有连续移动或尺寸通知。
@@ -176,6 +186,7 @@ function manage(win: BrowserWindow, main: BrowserWindow, store: Store, initial: 
     const next = layout(main, aspect, store, base)
     if (!next) return recovery.changed()
     base = next
+    restored = next.bounds
     lock()
     if (interrupted || !same(old, base.bounds) || !same(known, win.getBounds())) draw(base.bounds)
     save()
