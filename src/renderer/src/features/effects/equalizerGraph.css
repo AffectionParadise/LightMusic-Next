@@ -30,7 +30,7 @@
   background: var(--well);
   border: 1px solid var(--edge);
   padding: 8px 6px 4px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
 }
 .eq-caption {
   justify-content: space-between;

@@ -7,9 +7,6 @@
   color: var(--fg);
   --surface: var(--card-fill);
   --well: var(--card-well);
-  border: 1px solid var(--edge);
-  box-shadow: 0 28px 90px #0004;
-  border-radius: 21px;
   padding: 0;
   width: min(968px, calc(100vw - 42px));
   height: min(732px, calc(100dvh - 38px));
@@ -138,6 +135,11 @@
 .studio .tone-card,
 .fx-module {
   padding: 12px 16px;
+}
+.studio .equalizer,
+.studio .tone-card,
+.fx-module,
+.viper-bar {
   min-width: 0;
   background: var(--card-surface);
   backdrop-filter: var(--card-filter, none);
@@ -216,7 +218,7 @@
 .fx-heading button {
   display: inline-flex;
   background: var(--well);
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   height: 30px;
   min-width: 0;
   font-size: 12px;

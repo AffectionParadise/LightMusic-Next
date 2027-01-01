@@ -10,9 +10,6 @@
   grid-template-columns: minmax(155px, 1fr) auto auto;
   padding: 7px 15px 9px;
   gap: 3px 14px;
-  background: var(--card-surface);
-  border: 1px solid var(--edge);
-  border-radius: var(--panel-radius);
 }
 /* 说明独占第二行。首行各组使用同一组轨道，展开时不改变按钮所在的列。 */
 .viper-bar:has(> .viper-profiles) {

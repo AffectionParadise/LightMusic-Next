@@ -18,7 +18,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  padding: 10px 2px 0;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--card-surface);
+  backdrop-filter: var(--card-filter, none);
+  box-shadow: var(--card-shadow);
 }
 .stem-deck small {
   line-height: 1.55;
@@ -26,4 +32,10 @@
   color: var(--text-secondary);
 }
 .stem-presets { width: 100%; }
+.stem-presets button {
+  min-width: 0;
+  padding-inline: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .stem-levels { min-width: 0; font-variant-numeric: tabular-nums; }

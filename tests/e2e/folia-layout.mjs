@@ -18,7 +18,7 @@ writeFileSync(join(profile.path,'library.json'),JSON.stringify({
   version:1,data:{[id]:{id,path,filename:id+'.wav',title:'Layout · narrow window '.repeat(8),duration:80,bpm:112,format:'WAV'}},
   lists:[{id:'local',kind:'local',title:'Test',ids:[id]}],queue:[{id,key:id}],current:id,
   prefs:{style:'classic',foliaRandom:false,autoCheckUpdates:false,onlineLyrics:false,autoResume:false,
-    hotSearch:false,output:'browser',mixNeuralAuto:false,followSystemMotion:false,followOS:false}
+    hotSearch:false,output:'browser',mixNeuralAuto:false,followSystemMotion:false,followOS:false,cardMaterial:'liquid'}
 }))
 const app=await electron.launch({env,args:[resolve('.'),'--mute-audio','--disable-audio-output']})
 const page=await app.firstWindow()
@@ -155,6 +155,11 @@ try {
   await handle.click()
   const deck=dialog.locator('.stem-deck')
   await deck.waitFor()
+  assert.ok(await deck.evaluate(el=>{
+    const css=getComputedStyle(el)
+    return css.backgroundImage!=='none' && css.backdropFilter!=='none' && css.boxShadow!=='none' &&
+      css.borderRadius===css.getPropertyValue('--card-radius').trim()
+  }))
   await snap('mixer',dialog)
   for(const en of [false,true])for(const size of sizes){
     await resize(size,en)

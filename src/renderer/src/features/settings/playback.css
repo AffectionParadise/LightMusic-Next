@@ -7,12 +7,17 @@
   align-items: center;
   gap: 10px;
 }
+/* 路由和混音预览已在设置卡片内，避免重复叠加高光。 */
+.playback-route,
+.blend-preview,
+.mix-custom {
+  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  background: var(--card-well);
+}
 .playback-route,
 .blend-preview {
   flex-wrap: wrap;
-  border: 1px solid var(--line);
-  border-radius: var(--panel-radius);
-  background: var(--card-surface);
   padding: 12px 14px;
   margin: 6px 0;
 }
@@ -117,8 +122,12 @@
   flex-wrap: wrap;
   align-items: center;
 }
+.mix-custom {
+  --summary-inset: clamp(6px, 2%, 12px);
+}
 .mix-custom::details-content {
   gap: 8px;
+  padding-inline: var(--summary-inset);
 }
 .mix-custom > .clear-field {
   min-width: 0;

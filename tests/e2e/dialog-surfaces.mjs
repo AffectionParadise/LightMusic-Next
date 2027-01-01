@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSoundMaterials } from '../helpers/sound-materials.mjs'
 
 export async function checkSurface(page, selector) {
   await page.locator(selector).first().waitFor()
@@ -40,6 +41,7 @@ export async function testDialogSurfaces({ w, click, send, read, snap }) {
   await $('.settings .dialog > .ambient[data-art]').waitFor()
   assert.equal(await $('.settings .dialog > .ambient').evaluate((el) => getComputedStyle(el).opacity), '0.6')
   await capture('reference')
+  await checkSoundMaterials({ w, settings, prefs: (await read()).prefs, capture })
   await close('.settings')
   await click('音效')
   await check('.effects .studio')

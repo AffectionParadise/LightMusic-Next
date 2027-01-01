@@ -142,7 +142,7 @@
 .fx-preview {
   margin-top: 14px;
   padding: 14px;
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   background: var(--well);
   font-size: 13px;
   display: flex;

@@ -64,6 +64,10 @@
 .playback-tools .tool-body > :is(.tool-section, .caption-edit) {
   padding-inline-end: var(--return-inline, 31px);
 }
+/* 只让独立分组采样背景，逐条生成的字幕编辑行共用底色。 */
+.playback-tools .tool-body > .tool-section {
+  backdrop-filter: var(--card-filter, none);
+}
 .playback-tools h3,
 .playback-tools summary {
   color: var(--fg);
@@ -212,8 +216,8 @@
   display: flex;
   gap: 0;
   width: 100%;
-  border-radius: var(--row-radius);
-  background: var(--hover);
+  border-radius: var(--field-radius);
+  background: var(--card-well);
   height: 80px;
   overflow: hidden;
   cursor: crosshair;

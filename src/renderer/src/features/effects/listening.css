@@ -47,7 +47,7 @@
 .listen-alert {
   margin: 0 0 10px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--row-radius);
   background: var(--selected);
 }
 .scene-page {
@@ -70,7 +70,7 @@
 .voice-group button,
 .ear-chart button {
   min-width: 0;
-  border-radius: 11px;
+  border-radius: var(--field-radius);
   background: var(--well);
   transition: color 0.18s;
   font-size: 13px;
@@ -244,7 +244,7 @@
 .ear-step button {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--compact-radius);
   background: var(--well);
 }
 .ear-actions button {

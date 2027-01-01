@@ -86,7 +86,7 @@
 .device-compat {
   background: var(--well);
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   margin: 4px 0;
 }
 .device-compat p {

@@ -62,7 +62,7 @@
   margin-top: 13px;
   background: var(--well);
   padding: 21px;
-  border-radius: 12px;
+  border-radius: var(--field-radius);
   color: var(--signal);
 }
 .ddc-start h3 {
@@ -152,7 +152,7 @@
   column-gap: 10px;
   align-items: stretch;
   background: var(--well);
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   padding: 11px;
   font-size: 11px;
   color: var(--muted);

@@ -14,10 +14,9 @@
 }
 .engine-route {
   border: 1px solid color-mix(in srgb, var(--accent) 21%, var(--line));
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
+  border-radius: var(--field-radius);
   padding: 14px 16px 12px;
-  background: var(--card-surface);
+  background: var(--card-well);
 }
 .engine-head,
 .engine-head strong,
