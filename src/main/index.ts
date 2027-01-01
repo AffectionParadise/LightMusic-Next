@@ -51,6 +51,7 @@ import { createPlayerRefresh } from './lifecycle/playerRefresh'
 import { createSessionEvents } from './lifecycle/sessionEvents'
 import { beforeQuit } from './lifecycle/shutdown'
 import { registerAppLifecycle } from './lifecycle/appLifecycle'
+import { observeExitPressure } from './lifecycle/exitPressure'
 import { createServiceShutdown } from './lifecycle/serviceShutdown'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { backgroundVideo } from './playback/backgroundVideo'
@@ -339,6 +340,7 @@ const stopServices = createServiceShutdown(() => {
   ]
 ])
 
+if (process.platform === 'win32' && process.arch === 'x64') observeExitPressure(app)
 registerAppLifecycle(app, {
   bring: () => {
     if (windows.size) player.bring()

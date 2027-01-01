@@ -33,6 +33,7 @@ export default defineConfig({
       rollupOptions: {
         external: ['onnxruntime-web', 'koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
         input: {
+          exitAssist: 'src/services/workers/exitAssist.ts',
           metadata: 'src/services/workers/metadata.ts',
           json5Worker: 'src/services/workers/json5Worker.ts',
           foliaNative: 'src/services/workers/foliaNative.ts',
