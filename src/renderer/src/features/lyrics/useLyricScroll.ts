@@ -31,6 +31,7 @@ type ScrollOptions = {
   clock: { read: () => number }
   preview: boolean
   studio: boolean
+  sampleLoop: boolean
   regular: boolean
   playing: boolean
   reduce: boolean
@@ -43,7 +44,7 @@ type ScrollOptions = {
 
 // 同一阅读器统一持有滚动补偿、跳转监听与字体测量。换源和卸载时停止旧动画。
 export function useLyricScroll({
-  ref, s, look, frame, runs, clock, preview, studio, regular, playing, reduce, synced, blocked, reset,
+  ref, s, look, frame, runs, clock, preview, studio, sampleLoop, regular, playing, reduce, synced, blocked, reset,
   rate, answerDelay
 }: ScrollOptions) {
   const { translation, romaji, furigana, lyricReadingFirst, lyricHideOriginal } = s.prefs
@@ -201,7 +202,9 @@ export function useLyricScroll({
     }
     if (mark) delete el.dataset.seeking
     // 首次载入、进度条拖动及后台列表没有可见起点。显式定位与恢复跟随则沿真实列表滑动。
-    const direct = changed || reduce || !duration || (preview && !studio) || el.hasAttribute('data-covered')
+    // 示例时钟把同一句移回中段。必须在这一帧对齐两份副本，真实歌曲回跳仍保留定位动画。
+    const direct = changed || reduce || !duration || (preview && !studio) || el.hasAttribute('data-covered') ||
+      (sampleLoop && index < previousLead)
     const overlapping = frame.leads.length > 1
     const navigate = returning || jump || seeking || (!run && Math.abs(delta) > el.clientHeight) ||
       (!run && !handoff && index > previousLead + 1)
@@ -270,6 +273,7 @@ export function useLyricScroll({
     reduce,
     preview,
     studio,
+    sampleLoop,
     answerDelay,
     look,
     layout,

@@ -55,8 +55,9 @@ export function Lyrics({
   set,
   preview,
   initialGap,
+  sampleLoop = false,
   studio = false
-}: Shared & { time: number; total: number; preview: boolean; studio?: boolean; initialGap?: number }) {
+}: Shared & { time: number; total: number; preview: boolean; studio?: boolean; sampleLoop?: boolean; initialGap?: number }) {
   const lines = useReadingLines(state)
   const regular = state.prefs.style === 'normal'
   const timingKey = useSongTiming(state, regular)
@@ -143,7 +144,7 @@ export function Lyrics({
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
   const { metrics, browse } = useLyricScroll({
-    ref, s, look, frame, runs, clock, preview, studio, regular, playing, reduce, synced,
+    ref, s, look, frame, runs, clock, preview, studio, sampleLoop, regular, playing, reduce, synced,
     blocked: reading || !!menu, reset, rate, answerDelay
   })
   const revealGap = useEffectEvent((list: HTMLDivElement, row: HTMLElement) => {

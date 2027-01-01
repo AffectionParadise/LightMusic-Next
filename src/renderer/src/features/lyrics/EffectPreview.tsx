@@ -71,7 +71,8 @@ function RegularPreview({ s, en, start, duration, running, example, liveTime }: 
       document.removeEventListener('visibilitychange', visible)
     }
   }, [duration, running, still, example, live, speed])
-  return <Lyrics s={s} en={en} time={liveTime ?? time} total={duration} preview={!live} studio open={() => {}} send={() => {}} set={() => {}} />
+  return <Lyrics s={s} en={en} time={liveTime ?? time} total={duration} preview={!live} studio
+    sampleLoop={example} open={() => {}} send={() => {}} set={() => {}} />
 }
 
 export type Props = {

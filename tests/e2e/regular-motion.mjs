@@ -96,12 +96,22 @@ try {
         index: Number(line.dataset.index), text: line.innerText,
         y: line.getBoundingClientRect().top, prior: line.previousElementSibling?.innerText
       }
-      if (last && current.index < last.index) return { last, current }
+      if (last && current.index < last.index) {
+        // 越过旧定位动画的最长时段，防止首帧正确、下一帧又被旧动画拉走。
+        const end = performance.now() + 480
+        let drift = Math.abs(last.y - current.y)
+        while (performance.now() < end) {
+          await new Promise(requestAnimationFrame)
+          drift = Math.max(drift, Math.abs(last.y - line.getBoundingClientRect().top))
+        }
+        return { last, current, drift }
+      }
       last = current
     }
   })
   assert.ok(seam && seam.last.text === seam.current.text && seam.last.prior === seam.current.prior)
   assert.ok(Math.abs(seam.last.y - seam.current.y) < 2, JSON.stringify(seam))
+  assert.ok(seam.drift < 2, JSON.stringify(seam))
   console.log('PASS sample loop seam', seam.current.y - seam.last.y)
   await panel.getByText('舒展', { exact: true }).first().click()
   await w.locator('.fx-screen [data-spacious] [data-singer]').first().waitFor()
