@@ -22,6 +22,22 @@ export function mainBounds(preset: string, area: Rect, current?: Rect) {
   }
   return fitWindow(box, area, [area], 690, 490)!
 }
+// 交叠相同或窗口已完全移出时保留首选项，避免在相邻屏幕的公共边界反复跳动。
+export function mostVisible<T>(box: Rect, choices: T[], preferred: T, bounds: (choice: T) => Rect) {
+  const overlap = (a: Rect) =>
+    Math.max(0, Math.min(a.x + a.width, box.x + box.width) - Math.max(a.x, box.x)) *
+    Math.max(0, Math.min(a.y + a.height, box.y + box.height) - Math.max(a.y, box.y))
+  let best = preferred
+  let area = overlap(bounds(best))
+  for (const candidate of choices) {
+    const next = overlap(bounds(candidate))
+    if (next > area) {
+      best = candidate
+      area = next
+    }
+  }
+  return best
+}
 export function fitWindow(
   saved: Rect | undefined,
   primary: Rect,
@@ -32,10 +48,7 @@ export function fitWindow(
 ) {
   if (!saved || ![saved.x, saved.y, saved.width, saved.height].every(Number.isSafeInteger)) return
   const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi))
-  const overlap = (a: Rect) =>
-    Math.max(0, Math.min(a.x + a.width, saved.x + saved.width) - Math.max(a.x, saved.x)) *
-    Math.max(0, Math.min(a.y + a.height, saved.y + saved.height) - Math.max(a.y, saved.y))
-  const best = screens.reduce((a, b) => (overlap(b) > overlap(a) ? b : a), primary)
+  const best = mostVisible(saved, screens, primary, area => area)
   const width = clamp(saved.width, Math.min(minWidth, best.width), best.width)
   const height = fixed ? minHeight : clamp(saved.height, Math.min(minHeight, best.height), best.height)
   return {

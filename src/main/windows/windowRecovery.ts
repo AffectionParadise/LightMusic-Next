@@ -1,4 +1,5 @@
 import { powerMonitor, screen, type BrowserWindow, type Display, type Rectangle } from 'electron'
+import { mostVisible } from '../../core/layout'
 
 type Subscriber = { pause: () => void; resume: () => void }
 const listeners = new Set<Subscriber>()
@@ -42,19 +43,36 @@ export function watchDesktopPower(observer: Subscriber) {
 
 export const usableDisplay = ({ workArea }: Display) => workArea.width > 0 && workArea.height > 0
 
+// 更换 DPI 时，新屏幕边界和旧工作区可能同时出现。只使用两者交集，完全错开时等待下一轮枚举。
+export function windowDisplays() {
+  return screen.getAllDisplays().filter(usableDisplay).flatMap(display => {
+    const { bounds, workArea } = display
+    if (!bounds) return [display]
+    const x = Math.max(bounds.x, workArea.x)
+    const y = Math.max(bounds.y, workArea.y)
+    const width = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - x
+    const height = Math.min(bounds.y + bounds.height, workArea.y + workArea.height) - y
+    if (!(width > 0 && height > 0)) return []
+    if (width === workArea.width && height === workArea.height) return [display]
+    return [{ ...display, workArea: { x, y, width, height } }]
+  })
+}
+
 // 拔插时主屏标识和工作区可能分批更新。只用本次枚举中有效的边界，避免回到已移除的屏幕。
 export function displaySnapshot() {
-  const displays = screen.getAllDisplays().filter(usableDisplay)
+  const displays = windowDisplays()
   if (!displays.length) return
   const id = screen.getPrimaryDisplay().id
   return { displays, primary: displays.find(d => d.id === id) ?? displays[0] }
 }
 
 // 拔插扩展坞时屏幕枚举可能短暂为空。此时保留上次布局，等显示事件重新触发测量。
-export function matchingDisplay(box: Rectangle, displays = screen.getAllDisplays().filter(usableDisplay)) {
+export function matchingDisplay(box: Rectangle, displays = windowDisplays()) {
   if (!displays.length) return
   const id = screen.getDisplayMatching(box).id
-  return displays.find(d => d.id === id) ?? displays[0]
+  const match = displays.find(d => d.id === id)
+  // 设备仍在线也可能已换位。任务栏上的音乐岛按整屏归属，系统匹配只用于裁决平局。
+  return mostVisible(box, displays, match ?? displays[0], display => display.bounds ?? display.workArea)
 }
 
 // 合并变化，系统完成窗口重排后再执行一次。主动拖动取消待处理的校正。
@@ -75,7 +93,7 @@ export function watchWindowDisplays(
     timer = undefined
     firstPending = false
     if (desktopPaused() || win.isDestroyed() || win.isMinimized()) return
-    if (!screen.getAllDisplays().some(ready)) {
+    if (!windowDisplays().some(ready)) {
       timer = setTimeout(restore, 650, final)
       return
     }

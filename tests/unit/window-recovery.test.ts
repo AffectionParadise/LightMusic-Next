@@ -4,6 +4,8 @@ import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { watchMainWindow } from '../../src/main/windows/mainRecovery'
 import {
   desktopPaused,
+  matchingDisplay,
+  windowDisplays,
   watchDesktopPower,
   watchWindowDisplays
 } from '../../src/main/windows/windowRecovery'
@@ -29,6 +31,19 @@ vi.mock('electron', async () => {
 afterEach(() => {
   vi.useRealTimers()
   displays = [right, left]
+})
+
+it('不同步的工作区只保留与屏幕相交部分，过期匹配优先落在仍有交集的屏幕', () => {
+  const bounds = { x: -1320, y: -70, width: 1180, height: 688 }
+  const stale = { ...left, bounds }
+  displays = [stale, { ...right, workArea: { ...right.workArea, x: 2500 }, bounds: right.workArea } as typeof right]
+  expect(windowDisplays()).toEqual([{ ...stale, workArea: bounds }])
+  expect(stale.workArea).toEqual(left.workArea)
+  const external = { ...left, id: 8 }
+  displays = [{ ...right, id: 7 }, external]
+  expect(matchingDisplay({ x: -810, y: 23, width: 400, height: 180 })?.id).toBe(8)
+  displays = []
+  expect(matchingDisplay(bounds)).toBeUndefined()
 })
 
 it('shares one power observer, including windows created after the desktop locked', () => {
@@ -237,6 +252,21 @@ it.each(['unmaximize', 'leave-full-screen', 'restore'])('恢复事件 %s 和延�
   } finally {
     win.emit('closed')
   }
+})
+
+it('原屏断开或换位时按实际覆盖面积在多块剩余屏幕之间选屏', () => {
+  const other = { id: 3, workArea: { x: 0, y: 0, width: 1000, height: 800 } }
+  const target = { id: 4, workArea: { x: 1000, y: -200, width: 1200, height: 1000 } }
+  const box = { x: 970, y: 60, width: 460, height: 88 }
+  displays = [other, target]
+  expect(matchingDisplay(box)).toBe(target)
+  expect(matchingDisplay({ ...box, x: 3000 })).toBe(other)
+  displays = [{ ...other, id: right.id }, target]
+  expect(matchingDisplay({ ...box, x: 1300 })).toBe(target)
+  expect(matchingDisplay({ ...box, x: 10 })).toBe(displays[0])
+  displays.reverse()
+  expect(matchingDisplay({ ...box, x: 770 })).toBe(displays[1])
+  expect(matchingDisplay({ ...box, x: 3000 })).toBe(displays[1])
 })
 
 it('旧主屏仍在系统回报中时只使用已连接屏幕的位置', () => {
