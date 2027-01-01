@@ -258,7 +258,7 @@ function updateCoverShowcase(url){`);
     coverLoadedUrl = "";`);
 }
 
-// 只改已核对过主循环和消息格式的舞台。普通回调仍是唯一的调度者，补绘只进入绘制函数一次。
+// 只改已核对过主循环和消息格式的舞台。普通回调仍是唯一的动画循环，补绘只进入绘制函数一次。
 const redrawStages = new Map([
     ['lizi-582-tunnel', 'gotInit && THREE_OK'],
     ['lizi-614-portal', 'gotInit && glReady'],
@@ -274,14 +274,44 @@ function adaptRedraw(id, source, replace) {
     const end = html.match(/S\.js = [^;]+;\n +requestAnimationFrame\(frame\);/)?.[0];
     if (!start || !end) throw new Error(id + ' 的绘制边界已变化');
     html = replace(html, end, end.split('\n')[0]);
-    // 宿主按 80 毫秒限频，跨文档两次送达的耗时不同。只有上次也是补绘、源时间已走满
-    // 一个间隔时，才允许末端有至多 8 毫秒的送达误差。常规帧之后仍要等满 80 毫秒。
+    // 前一个包可能被跨文档传输耽搁，后一个包紧跟着到达。源端间隔足够的相邻补绘仍容忍 8 毫秒误差。
+    // 更近时只等剩余间隔，不积压帧。常规绘制、换曲、时钟恢复或新频段到达都使待绘位置失效。
+    const ready = redrawStages.get(id);
+    const guard = 'if (!d || d.__c100 !== 1) return;';
+    html = replace(html, guard, `${guard}
+    if (ev.source === parent && (d.type === "tick" || d.type === "init" || d.type === "live")) cancelSignal();`);
     html = replace(html, start, `var lastDraw = performance.now(), signalDraw = -Infinity, signalSent = -Infinity;
-  function canRedraw(redraw) {
+  var delayedSignal = null;
+  function cancelSignal() {
+    if (delayedSignal !== null) clearTimeout(delayedSignal);
+    delayedSignal = null;
+  }
+  addEventListener("pagehide", cancelSignal);
+  addEventListener("visibilitychange", cancelSignal);
+  addEventListener("webglcontextlost", cancelSignal, true);
+  function drawSignal(redraw) {
+    signalDraw = performance.now();
+    signalSent = redraw.sent;
+    drawStage(signalDraw, redraw.time);
+  }
+  function requestSignal(redraw) {
     var gap = performance.now() - lastDraw;
-    return gap >= 80 || (lastDraw === signalDraw && gap >= 72 && redraw.sent - signalSent >= 80);
+    var consecutive = lastDraw === signalDraw && redraw.sent - signalSent >= 80;
+    if (gap >= 80 || (consecutive && gap >= 72)) return drawSignal(redraw);
+    var wait = Math.ceil(80 - gap);
+    if (!consecutive || Date.now() - redraw.sent + wait >= 100) return;
+    var timer = setTimeout(function() {
+      if (delayedSignal !== timer) return;
+      delayedSignal = null;
+      var age = Date.now() - redraw.sent;
+      if (document.hidden || !S.playing || !(${ready}) || !(age >= 0 && age < 100) ||
+          performance.now() - lastDraw < 72) return;
+      drawSignal(redraw);
+    }, wait);
+    delayedSignal = timer;
   }
   function frame(now) {
+    cancelSignal();
     if (now - signalDraw >= 8) drawStage(now);
     requestAnimationFrame(frame);
   }
@@ -311,11 +341,7 @@ function adaptRedraw(id, source, replace) {
           if (ev.source !== parent || document.hidden || !S.playing || !p.playing ||
               !Number.isFinite(redraw.time) || !(age >= 0 && age < 100)) return;
         }${update}${playing}
-        if (redraw && ${redrawStages.get(id)} && canRedraw(redraw)) {
-          signalDraw = performance.now();
-          signalSent = redraw.sent;
-          drawStage(signalDraw, redraw.time);
-        }`);
+        if (redraw && ${ready}) requestSignal(redraw);`);
 }
 
 // 内嵌舞台各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。

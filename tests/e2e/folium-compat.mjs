@@ -12,7 +12,7 @@ import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import {
   beginFoliumHandoff, foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift,
-  observeStageDocument, verifyPaintDelay, waitForFoliumSong
+  delayFirstSignal, observeStageDocument, verifyPaintDelay, waitForFoliumSong
 } from '../helpers/folium-observer.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
@@ -30,7 +30,8 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-'))
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
 const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
-const stall = args.includes('--stall')
+const skew = args.includes('--stall-skew')
+const stall = skew || args.includes('--stall')
 const trace = args.find(arg => ['--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
@@ -89,6 +90,7 @@ try {
   if (stall) await w.addInitScript(installPaintDelay)
   if (mod) {
     const probes = stall ? [installPaintDelay, observeEmbeddedDraws] : [observeEmbeddedDraws]
+    if (skew) probes.unshift(delayFirstSignal)
     await w.addInitScript(observeStageDocument, probes.map(probe => '(' + probe.toString() + ')();').join('\n'))
   }
   await w.reload()
@@ -337,7 +339,7 @@ try {
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
-  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-581-spatial-glass')
+  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-581-spatial-glass', skew)
   const beforeSeek = await session()
   let pair = [main, studio]
   const observe = async label => {

@@ -82,17 +82,36 @@ export function installPaintDelay() {
   }
 }
 
-export async function verifyPaintDelay(page, scenes, report, glass) {
-  // 复现隧道原始双侧停顿，再验证更长的停绘。四个舞台用同一组时限和像素断言。
-  for (const duration of [352, 520]) await observeDelay(page, scenes, report, glass, duration)
+// 仅在显式回归中重放一次工作室消息延迟。保留宿主实际发送的数据、来源和发送时刻，不能复制或补造第二包。
+export function delayFirstSignal() {
+  window.addEventListener('message', event => {
+    const delay = window.paintDelay
+    if (!delay?.hold || delay.elapsed || event.source !== window.parent ||
+        event.data?.type !== 'live' || !event.data.payload?.lmRedraw) return
+    event.stopImmediatePropagation()
+    const { source, data, origin } = event
+    delay.hold = false
+    setTimeout(() => {
+      if (window.paintDelay === delay && !delay.elapsed)
+        window.dispatchEvent(new MessageEvent('message', { source, data, origin }))
+    }, 58)
+  }, true)
 }
 
-async function observeDelay(page, scenes, report, glass, duration) {
+export async function verifyPaintDelay(page, scenes, report, glass, skew = false) {
+  // 复现隧道原始双侧停顿，再验证更长的停绘。四个舞台用同一组时限和像素断言。
+  for (const duration of [352, 520]) await observeDelay(page, scenes, report, glass, duration, skew)
+}
+
+async function observeDelay(page, scenes, report, glass, duration, skew) {
   const hosts = scenes.map(scene => scene.parentFrame())
   const before = await Promise.all(['main', 'studio'].map(report))
   await Promise.all(scenes.map(scene => scene.evaluate(() => window.starTrace.reset())))
   await page.waitForTimeout(200)
-  await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(ms => window.pausePaint(ms), duration)))
+  await Promise.all([page, ...hosts, ...scenes].map(frame => frame.evaluate(({ duration, hold }) => {
+    window.pausePaint(duration)
+    window.paintDelay.hold = hold
+  }, { duration, hold: skew && frame === scenes[1] })))
   await page.waitForTimeout(850)
   const after = await Promise.all(['main', 'studio'].map(report))
   // 两侧先结束计时，避免第一侧传回图像的时间算进另一侧的绘制和收包间隔。
@@ -125,6 +144,12 @@ async function observeDelay(page, scenes, report, glass, duration) {
     assert.equal(fullRedraws, glass ? redraws : 0)
     assert.ok(pixels >= 20)
     if (glass) assert.ok(detail >= 20 && pairs.every(count => count >= 20))
+    if (skew && index === 1) {
+      const signals = arrivals.filter(r => r.sent !== undefined)
+      assert.ok(signals[0]?.age >= 55 && signals[0].drew, '工作室未收到延迟的首包')
+      assert.ok(signals.some((entry, i) => i && entry.sent - signals[i - 1].sent >= 80 &&
+        entry.gap < 72 && entry.deferredMs > 0 && entry.drew), '未观察到间隔过短的后续包延后绘制')
+    }
   }
 }
 
@@ -325,7 +350,7 @@ export function observeEmbeddedDraws() {
   if (location.href !== 'about:srcdoc' || window.starTrace) return
   let tick, start, last, first, calls, ticks, packets, audible, time, playing, lastPacket, maxPacketGap, lost = 0
   let song, firstSongDraw, keywords, spectra, inits, songTick, resumedPosition
-  let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime, fullRedraws
+  let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime, fullRedraws, deferred
   const tickStalls = []
   const stalls = []
   const changes = []
@@ -333,7 +358,7 @@ export function observeEmbeddedDraws() {
   const reset = () => {
     start = performance.now()
     last = tick = first = lastPacket = undefined
-    lastTick = beforeDraw = undefined
+    lastTick = beforeDraw = deferred = undefined
     songTick = resumedPosition = undefined
     tickStalls.length = maxTickGap = redraws = wrongTime = fullRedraws = 0
     stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
@@ -343,6 +368,7 @@ export function observeEmbeddedDraws() {
   window.addEventListener('webglcontextlost', () => lost++, true)
   window.addEventListener('message', ({ source, data }) => {
     if (source !== window.parent || data?.__c100 !== 1) return
+    if (data.type === 'init' || data.type === 'tick' || data.type === 'live') deferred = undefined
     if (data.type === 'kw') keywords++
     if (data.type === 'init') {
       inits++
@@ -395,13 +421,20 @@ export function observeEmbeddedDraws() {
     if (source !== window.parent || beforeDraw === undefined || !data?.payload?.lmRedraw) return
     const drew = calls > beforeDraw
     beforeDraw = undefined
+    if (drew) recordDraw(data.payload, false)
+    else deferred = data.payload
+  }
+  function recordDraw(payload, delayed) {
     const delay = window.paintDelay
-    if (delay && !delay.elapsed && delay.arrivals.length) delay.arrivals.at(-1).drew = drew
-    if (!drew) return
+    if (delay && !delay.elapsed && delay.arrivals.length) {
+      const entry = delay.arrivals.at(-1)
+      entry.drew = true
+      if (delayed) entry.deferredMs = Math.round(performance.now() - delay.start) - entry.at
+    }
     redraws++
     const state = window.__stage?.()
-    if (state?.t !== data.payload.lmRedraw.time) wrongTime++
-    if (data.payload.spectrum?.length && state?.spectrumBins === data.payload.spectrum.length) fullRedraws++
+    if (state?.t !== payload.lmRedraw.time) wrongTime++
+    if (payload.spectrum?.length && state?.spectrumBins === payload.spectrum.length) fullRedraws++
     if (!window.paintDelay || window.paintDelay.elapsed) return
     const images = window.paintDelay.images
     if (!fullRedraws && images.length >= 2) return
@@ -421,8 +454,18 @@ export function observeEmbeddedDraws() {
     const draw = proto[op]
     proto[op] = function (...args) {
       const current = document.timeline.currentTime
+      // 延后的补绘在消息处理结束后才进入 WebGL。只认下一次实际绘制，要求位置相符，
+      // 在整次绘制返回后取像素。恢复回调、后续时钟或已过期的旧包不能用于确认。
+      let delayed
+      if (deferred) {
+        const signal = deferred.lmRedraw
+        const age = Date.now() - signal.sent
+        if (age >= 0 && age < 100 && window.__stage?.()?.t === signal.time &&
+            (!window.paintDelay || !window.paintDelay.elapsed)) delayed = deferred
+        deferred = undefined
+      }
       // 合成停顿时文档时钟也可能冻结。每次中继只用它的第一条真实绘制指令划分新帧。
-      if (tick !== current || beforeDraw === calls) {
+      if (tick !== current || beforeDraw === calls || delayed) {
         canvas = this.canvas
         const now = performance.now()
         first ??= performance.timeOrigin + now
@@ -439,7 +482,9 @@ export function observeEmbeddedDraws() {
         last = now
       }
       calls++
-      return draw.apply(this, args)
+      const result = draw.apply(this, args)
+      if (delayed) queueMicrotask(() => recordDraw(delayed, true))
+      return result
     }
   }
   window.starTrace = {

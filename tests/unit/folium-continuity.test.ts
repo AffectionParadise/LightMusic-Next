@@ -2,7 +2,7 @@ import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 
 const observer = '../helpers/folium-observer.mjs'
-const { installPaintDelay, observeEmbeddedDraws, observeStageDocument } = await import(observer)
+const { delayFirstSignal, installPaintDelay, observeEmbeddedDraws, observeStageDocument } = await import(observer)
 const trace = '../helpers/folium-trace.mjs'
 const { captureCompositor, compareFoliumStalls, summarizeTrace, watchFoliumClocks } = await import(trace)
 
@@ -60,6 +60,42 @@ it('整曲同时记录媒体、音频图和实际经过时间，预热轨和缓�
   } })
 })
 
+it('消息抖动回归只延迟当前父窗口的第一个补绘包，重放时保留发送时间和来源', () => {
+  let receive!: (event: object) => void
+  let blocked = 0
+  const messages: unknown[] = []
+  const timers: Array<() => void> = []
+  const parent = {}
+  const page = {
+    parent, paintDelay: { hold: true, elapsed: 0 },
+    addEventListener(_: string, fn: typeof receive) { receive = fn },
+    dispatchEvent(event: { init: unknown }) { messages.push(event.init) }
+  }
+  runInNewContext('(' + delayFirstSignal.toString() + ')()', {
+    window: page,
+    MessageEvent: class { constructor(_type: string, readonly init: unknown) {} },
+    setTimeout(fn: () => void, wait: number) {
+      expect(wait).toBe(58)
+      timers.push(fn)
+    }
+  })
+  const data = { type: 'live', payload: { lmRedraw: { time: 2, sent: 1000 } } }
+  const event = { source: parent, origin: 'null', data, stopImmediatePropagation() { blocked++ } }
+  receive({ ...event, source: {} })
+  receive({ ...event, data: { type: 'live', payload: {} } })
+  expect(timers).toHaveLength(0)
+  receive(event)
+  receive(event)
+  expect(blocked).toBe(1)
+  timers.shift()!()
+  expect(messages).toEqual([{ source: parent, origin: 'null', data }])
+  page.paintDelay.hold = true
+  receive(event)
+  page.paintDelay = { hold: true, elapsed: 0 }
+  timers.shift()!()
+  expect(messages).toHaveLength(1)
+})
+
 it('探针只安装在带内嵌时钟的页面，换曲后仍先于首个脚本执行且不改动文档头', () => {
   class Frame {
     clock = true
@@ -100,7 +136,7 @@ it('同一子文档重复安装观测时沿用原有动画队列、绘制探针�
   expect(Context.prototype.drawArrays).toBe(draw)
 })
 
-it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘制，舞台先注册为 %s', stageFirst => {
+it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘制，舞台先注册为 %s', async stageFirst => {
   class Context { drawArrays() {} }
   const gl = new Context()
   const parent = {}
@@ -114,18 +150,20 @@ it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘�
     }
   }
   const draw = () => gl.drawArrays()
+  let now = 100
   if (stageFirst) bubble.add(draw)
   // 子文档的加载事件可能已经结束，也可能还有资源尚未就绪。验收从舞台就绪后显式开启。
   runInNewContext('(' + observeEmbeddedDraws.toString() + ')()', {
     location: { href: 'about:srcdoc' }, window: page, WebGL2RenderingContext: Context,
-    document: { timeline: { currentTime: 0 } }, performance, innerWidth: 800, innerHeight: 450
+    document: { timeline: { currentTime: 0 } }, performance, innerWidth: 800, innerHeight: 450,
+    queueMicrotask, Date: { now: () => now }
   })
   if (!stageFirst) bubble.add(draw)
   const trace = Reflect.get(page, 'starTrace')
   trace.reset()
   trace.reset()
-  const send = () => {
-    const data = { __c100: 1, type: 'live', payload: { lmRedraw: { time: 2 } } }
+  const send = (time = 2) => {
+    const data = { __c100: 1, type: 'live', payload: { lmRedraw: { time, sent: now } } }
     for (const listener of [...capture, ...bubble]) listener({ source: parent, data })
   }
   send()
@@ -133,6 +171,21 @@ it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘�
   bubble.delete(draw)
   send()
   expect(trace.finish()).toMatchObject({ packets: 3, calls: 2, redraws: 2, wrongTime: 0 })
+  now += 19
+  draw()
+  draw()
+  await Promise.resolve()
+  expect(trace.finish()).toMatchObject({ calls: 4, redraws: 3 })
+  send()
+  now += 100
+  draw()
+  send(3)
+  draw()
+  send()
+  for (const listener of capture) listener({ source: parent, data: { __c100: 1, type: 'tick', payload: { time: 2 } } })
+  draw()
+  await Promise.resolve()
+  expect(trace.finish()).toMatchObject({ calls: 7, redraws: 3, wrongTime: 0 })
 })
 
 it('两侧就绪有先后，迟到的轮询只能确认新歌前两秒内已有非零频谱的实际绘制', () => {

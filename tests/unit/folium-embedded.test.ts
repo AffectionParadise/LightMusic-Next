@@ -268,14 +268,32 @@ it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-
     const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
     const start = html.indexOf('var lastDraw = performance.now()')
     const end = html.indexOf('if (position !== undefined) {', start)
-    const gate = html.match(/if \(redraw && [^\n]+\) \{[\s\S]*?drawStage\(signalDraw, redraw.time\);\s*\}/)?.[0]
+    const gate = html.match(/if \(redraw && [^\n]+\) requestSignal\(redraw\);/)?.[0]
+    const cancel = html.match(/if \(ev\.source === parent && [^\n]+\) cancelSignal\(\);/)?.[0]
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
     expect(gate).toBeTruthy()
+    expect(cancel).toBeTruthy()
     let now = 0
     const draw = vi.fn(), request = vi.fn()
+    const timers = new Map<number, () => void>()
+    const events = new Map<string, () => void>()
+    let counter = 0
+    const schedule = vi.fn((fn: () => void, _wait: number) => {
+      timers.set(++counter, fn)
+      return counter
+    })
+    const state = { playing: true }
     const dispatch = runInNewContext(`${html.slice(start, end)} draw(now, position) }
-      redraw => { if (!redraw) return frame(performance.now()); ${gate} }`, {
+      (redraw, type = "live") => {
+        if (!redraw && type === "live") return frame(performance.now());
+        const d = { type }, ev = { source: parent };
+        ${cancel}
+        ${gate}
+      }`, {
+      S: state, document: { hidden: false }, parent: {}, Date: { now: () => now },
+      setTimeout: schedule, clearTimeout: (id: number) => timers.delete(id),
+      addEventListener: (type: string, fn: () => void) => events.set(type, fn),
       performance: { now: () => now }, nowMs: () => now, window: { performance: true },
       draw, requestAnimationFrame: request, gotInit: true, THREE_OK: true, glReady: true, GL_OK: true,
       readySent: true, initSeen: true, renderer: {}, scene: {}, camera: {}
@@ -302,6 +320,54 @@ it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-
     now = 392
     dispatch({ sent: 380, time: 1.26 })
     expect(draw).toHaveBeenCalledTimes(4)
+    expect(timers.size).toBe(1)
+    now = 405
+    dispatch()
+    expect(timers.size).toBe(0)
+
+    // 玻璃视窗实测首包延迟 58 毫秒，源间隔 120 毫秒，抵达间隔约 61 毫秒。
+    now = 580
+    dispatch({ sent: 522, time: 1.4 })
+    now = 642
+    dispatch({ sent: 642, time: 1.52 })
+    expect(draw).toHaveBeenLastCalledWith(580, 1.4)
+    expect(schedule).toHaveBeenLastCalledWith(expect.any(Function), 18)
+    now = 660
+    const pending = timers.get(counter)!
+    timers.delete(counter)
+    pending()
+    expect(draw).toHaveBeenLastCalledWith(660, 1.52)
+    expect(request).toHaveBeenCalledTimes(3)
+    now = 862
+    dispatch({ sent: 804, time: 1.74 })
+    now = 924
+    dispatch({ sent: 924, time: 1.86 })
+    const previous = timers.get(counter)!
+    now += 2
+    dispatch({ sent: 926, time: 1.88 })
+    expect(timers.size).toBe(1)
+    now = 942
+    previous()
+    expect(draw).toHaveBeenLastCalledWith(862, 1.74)
+    timers.get(counter)!()
+    timers.delete(counter)
+    expect(draw).toHaveBeenLastCalledWith(942, 1.88)
+    for (const action of ['tick', 'init', 'pagehide', 'visibilitychange', 'webglcontextlost', '过期', '暂停']) {
+      now += 200
+      dispatch({ sent: now - 58, time: 2 })
+      now += 62
+      dispatch({ sent: now, time: 2.12 })
+      const delayed = timers.get(counter)!
+      expect(timers.size).toBe(1)
+      if (action === '暂停') state.playing = false
+      else if (action === '过期') now += 100
+      else if (events.has(action)) events.get(action)!()
+      else dispatch(null, action)
+      now += 18
+      timers.delete(counter)
+      delayed()
+      expect(draw.mock.lastCall?.[1]).toBe(2)
+    }
   }
 )
 
