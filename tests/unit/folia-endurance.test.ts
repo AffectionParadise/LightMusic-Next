@@ -88,6 +88,20 @@ it('低并发软件光栅只收紧町景内部画布，保留更小的设置和�
   expect(input.pixelRatio).toBe(0.5)
 })
 
+it('町景小型软件设备保留后期抗锯齿和阴影，较低的阴影尺寸与关闭设置不提高', () => {
+  const quality = Object.freeze({ dof: false, pixelRatio: 0.25, samples: 4, postAA: 'smaa', shadowMapSize: 2048 })
+  expect(machiPlaybackQuality(quality, 4)).toBe(quality)
+  setSoftwarePlayback(true)
+  expect(machiPlaybackQuality(quality, 4)).toEqual({ ...quality, samples: 0, shadowMapSize: 512 })
+  expect(machiPlaybackQuality(quality, 8)).toBe(quality)
+  for (const shadowMapSize of [0, 256, 512]) {
+    const low = { ...quality, samples: 0, shadowMapSize }
+    expect(machiPlaybackQuality(low, 2)).toBe(low)
+  }
+  expect(quality.samples).toBe(4)
+  expect(quality.shadowMapSize).toBe(2048)
+})
+
 it('软件播放禁用町景景深，不改写当前调校，切回硬件恢复', () => {
   const quality = Object.freeze({ dof: true, samples: 0 })
   setSoftwarePlayback(true)
