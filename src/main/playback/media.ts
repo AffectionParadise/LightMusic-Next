@@ -103,7 +103,7 @@ export function setupProtocol(
         )
           return new Response(null, { status: 404 })
         const dist = fileURLToPath(new URL('../folia/', import.meta.url))
-        if (u.pathname === '/index.html') await waitForStage(dist)
+        if (u.pathname === '/index.html' || u.pathname === '/pv.html') await waitForStage(dist)
         const response = await net.fetch(pathToFileURL(join(dist, u.pathname)).href)
         if (!response.ok) return new Response(null, { status: response.status || 404 })
         const headers = new Headers(response.headers)

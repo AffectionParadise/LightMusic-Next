@@ -7,6 +7,7 @@ import { withAccountReads } from '../../services/integrations/accountReads'
 import { isBiliDetailTerm } from '../../shared/bili'
 import type { Connections } from '../integrations/connections'
 import type { MainWindowFor } from './mainWindow'
+import { startDebugStage } from '../playback/debugStage'
 import { connectStage } from './stage'
 import { connectEffects } from './effects'
 import { connectDiagnostics } from './diagnostics'
@@ -239,6 +240,7 @@ export function connectApplication({
       if (!debugSnapshot) {
         framePending = false
         console.info('LightMusic hot renderer ready', hotPort)
+        startDebugStage(join(app.getAppPath(), 'out/folia'))
         return
       }
       try {

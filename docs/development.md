@@ -56,7 +56,7 @@ F5 启动前会检查本机渲染调试端口。快速重启时，遇到端口�
 
 控制台中的 `Debugger attached.` 和 `Waiting for the debugger to disconnect...` 分别说明调试器已连接和子进程正在等待断开。两条消息可能随构建进程的启停重复出现。如果随后能看到主界面，且停止调试后相关进程正常退出，无需处理。
 
-Windows 下，两个 F5 入口都由 Node.js 直接启动。[热更新启动器](../scripts/debug-hot.mjs)直接准备 Electron 和 Folia 并开启开发服务器，避免长 PATH 在 npm 的命令解释器中被截断。终端仍可使用 `npm run dev`。如果 F5 提示找不到 `node`，先在新终端用 `where.exe node` 和 `node -v` 确认 Node.js 26 已启用。快照与热更新都优先使用 VS Code 继承的 PATH，再查当前用户的 `~/.nvmd/bin` 和 `%ProgramFiles%\nodejs`。使用其他安装目录时，将包含 `node.exe` 的目录加入用户 PATH，完全退出 VS Code 后重新打开项目。这两项调试配置不会修改系统 PATH。
+Windows 下，两个 F5 入口都由 Node.js 直接启动。[热更新启动器](../scripts/debug-hot.mjs)先开启开发服务器并启动 Electron，主界面挂载后再独立编译 Folia。首次打开动效舞台或文字 PV 时会等编译完成，其他页面可以先使用。编译出错时请查看调试控制台中的 Folia 错误，修正后重新启动调试。启动器直接使用 Node.js，避免长 PATH 在 npm 的命令解释器中被截断。终端仍可使用 `npm run dev`。如果 F5 提示找不到 `node`，先在新终端用 `where.exe node` 和 `node -v` 确认 Node.js 26 已启用。快照与热更新都优先使用 VS Code 继承的 PATH，再查当前用户的 `~/.nvmd/bin` 和 `%ProgramFiles%\nodejs`。使用其他安装目录时，将包含 `node.exe` 的目录加入用户 PATH，完全退出 VS Code 后重新打开项目。这两项调试配置不会修改系统 PATH。
 
 macOS 和 Linux 的两个 F5 入口都通过 `/bin/sh` 运行[本机 Node.js 检测脚本](../scripts/vscode-node.sh)。脚本先检查 VS Code 继承的 PATH，再查 nvm、fnm、Volta 等版本管理器、Homebrew 和系统安装目录。补查时优先选用 Node.js 26。脚本只调整本次调试的环境。若使用自定义安装位置，在终端用 `node -v` 和 `npm -v` 确认版本，完全退出 VS Code 后从该终端运行 `code .` 重新打开项目。可用 `node --test tests/integration/vscode-launch.mjs` 复查路径选择和启动参数。
 
@@ -64,7 +64,7 @@ macOS 和 Linux 的两个 F5 入口都通过 `/bin/sh` 运行[本机 Node.js 检
 
 若在快照构建或运行中按 Shift+F5 强制停止，下一次启动快照时会回收可确认所属进程已退出的临时目录。没有标记、进程仍在运行或无法确认归属的目录会保留。
 
-快照模式并行构建界面与主进程，同时复制图标、字典等运行资源。使用 VS Code 调试时，首次编译由单独的进程完成，避免调试器跟踪构建工具的工作线程。界面按需解析引用的图标模块。再次启动时，若源码、资源、依赖锁文件和构建配置未变，会从 `.scratch/cache/debug-player` 复制一份独立产物，保留断点映射。调试控制台会显示准备耗时。首次编译 Folia 时可以先操作主窗口，首次打开展示动效的页面会等待后台编译完成。普通构建与热更新模式不受影响。
+快照模式并行构建界面与主进程，同时复制图标、字典等运行资源。使用 VS Code 调试时，首次编译由单独的进程完成，避免调试器跟踪构建工具的工作线程。界面按需解析引用的图标模块。再次启动时，若源码、资源、依赖锁文件和构建配置未变，会从 `.scratch/cache/debug-player` 复制一份独立产物，保留断点映射。调试控制台会显示准备耗时。首次编译 Folia 时可以先操作主窗口，首次打开展示动效的页面会等待后台编译完成。快照与热更新各自检查本次启动的编译状态。
 
 使用 F5 启动快照时，启动器会等主界面挂载、可见窗口完成首帧绘制，再在本机调试端口核对本次快照的主窗口地址。没有工作线程时，页面需稳定至少 500 毫秒，给延后绘制的弹层背景留出启动时间。有工作线程时，等待它们退出或同一组目标持续稳定超过 3 秒。调试控制台出现 `LightMusic snapshot renderer ready` 后，VS Code 自动连接渲染进程。
 
