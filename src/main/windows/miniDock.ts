@@ -20,7 +20,7 @@ import { miniSurfaceCheck } from './miniSurfaceCheck'
 import { clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
-import { watchWindowDisplays } from './windowRecovery'
+import { matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
 import { present } from './testWindow'
 import type { Rect } from '../../core/layout'
 
@@ -28,8 +28,10 @@ type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => v
 
 export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void, surface?: MiniSurface) {
   if (surface) watchFloatingLayer(w, () => prefs().miniTop && !!surface.active?.(), 'player')
+  // 系统的窗口匹配结果可能比屏幕枚举晚一拍，重新吸附和裁剪必须使用仍在线的工作区。
+  const match = (rect: Rect) => matchingDisplay(rect, windowDisplays().filter(miniDisplayReady))
   let base = w.getBounds(),
-    monitor = screen.getDisplayMatching(base),
+    monitor = match(base),
     last = Date.now(),
     hover = 0,
     progress = 0,
@@ -57,7 +59,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   const radius = () => miniCornerRadius(prefs().corners)
   function clip({ width, height }: Rect) {
     if (opaque && roundClient) {
-      const scale = screen.getDisplayMatching(w.getBounds()).scaleFactor
+      const scale = match(w.getBounds())?.scaleFactor ?? monitor?.scaleFactor ?? 1
       roundClient(radius() * scale, false, Math.round(height * scale))
     } else w.setShape(miniShape(width, height, radius()))
   }
@@ -66,7 +68,8 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (backing || (!nativeCorners && !roundClient) || w.isDestroyed() || w.isMinimized()) return
     const bounds = w.getBounds()
     if (roundClient) {
-      roundClient(radius() * screen.getDisplayMatching(bounds).scaleFactor, force)
+      const display = match(bounds)
+      if (display) roundClient(radius() * display.scaleFactor, force)
     } else if (force || shaped?.width !== bounds.width || shaped.height !== bounds.height) {
       shaped = bounds
       clip(bounds)
@@ -161,7 +164,8 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }
   const resize = resizeMotion(w, move)
   function layout(animate = true) {
-    const display = screen.getDisplayMatching(base)
+    const display = monitor
+    if (!display) return
     const frame = miniFrame(display.workArea, base, menu, queueLength, prefs().miniQueueRows)
     if (menu) above = frame.above
     w.webContents.send('mini-layout', { panel: menu, above, panelHeight: frame.rect.height - base.height, nativeCorners })
@@ -223,12 +227,14 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     userWidth = undefined
     hover = progress = 0
     last = Date.now()
-    monitor = screen.getDisplayMatching(rect)
+    const display = match(rect)
+    if (!display) return recovery?.changed()
+    monitor = display
     base = miniBounds(monitor.workArea, rect, prefs())
     layout(animate)
   }
   // 临时断连时记住最后选定的屏幕，备用屏幕只供安全安置，不视作新选择。
-  let detached: { monitor: typeof monitor; base: Rect } | undefined
+  let detached: { monitor: NonNullable<typeof monitor>; base: Rect } | undefined
   function hold() {
     inspection.cancel()
     clearTimeout(settle)
@@ -256,13 +262,13 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }, miniDisplayReady)
   function relocate() {
     if (!surface || w.isDestroyed() || recovery?.paused() || w.isMinimized()) return
-    const displays = screen.getAllDisplays().filter(miniDisplayReady)
+    const displays = windowDisplays().filter(miniDisplayReady)
     if (!displays.length) return recovery?.changed()
     if (detached && displays.some((d) => d.id === detached?.monitor.id)) {
       base = detached.base
       monitor = detached.monitor
       detached = undefined
-    } else if (!displays.some((d) => d.id === monitor.id)) {
+    } else if (monitor && !displays.some((d) => d.id === monitor?.id)) {
       detached ??= { monitor, base }
     }
     const rect = miniPlacement(base, displays, surface.fallback(), prefs(), monitor)
@@ -287,16 +293,16 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     // 用户仅可调整宽度。HWND 高度向外舍入不能让向上展开的条带每次拖动都下移 1 DIP。
     const drawer = above ? requested.height - base.height : 0
     const rect = { ...bounds, y: bounds.y + drawer, height: base.height }
-    const display = screen.getDisplayMatching(rect)
-    const area = display.workArea
-    if (recovery && (!miniDisplayReady(display) || !intersects(area, rect))) {
-      recovery.changed()
+    const display = match(rect)
+    if (!display || (recovery && !intersects(display.workArea, rect))) {
+      recovery?.changed()
       return false
     }
+    const area = display.workArea
     detached = undefined
     // 明确缩放优先于 WM_DPICHANGED 期间的暂时宽度。单独移动须保留已存逻辑宽度。
     if (userWidth !== undefined) rect.width = userWidth
-    else if (display.scaleFactor !== monitor.scaleFactor || Math.abs(rect.width - known.width) <= 2)
+    else if (display.scaleFactor !== monitor?.scaleFactor || Math.abs(rect.width - known.width) <= 2)
       rect.width = prefs().miniWidth
     userWidth = undefined
     const anchor = miniAnchor(area, rect)
@@ -338,8 +344,8 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       move(collapsedBounds(base, edge, progress, prefs().miniPeekSize))
       if (t === 1) stop()
     }
-    const display = screen.getDisplayMatching(base)
-    motion = setInterval(frame, miniFrameInterval(display.displayFrequency))
+    if (!monitor) return
+    motion = setInterval(frame, miniFrameInterval(monitor.displayFrequency))
     frame()
   }
   const timer = setInterval(() => {
@@ -381,8 +387,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     hover = 0
     if (progress || now - last < p.miniHideDelay) return
     const hidden = collapsedBounds(base, p.miniEdge, 1, p.miniPeekSize)
-    const current = screen.getDisplayMatching(base)
-    if (screen.getAllDisplays().some((d) => d.id !== current.id && intersects(hidden, d.bounds))) return
+    if (!monitor || screen.getAllDisplays().some((d) => d.id !== monitor?.id && intersects(hidden, d.bounds))) return
     slide(1)
   }, 80)
   // 用户主动拖动优先于延迟的系统恢复操作。

@@ -1,8 +1,8 @@
 import { backgroundTest, present } from './testWindow'
 import { followPlayerDesktop } from './virtualDesktop'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
-import { desktopPaused, watchWindowDisplays } from './windowRecovery'
-import { screen, type BrowserWindow } from 'electron'
+import { desktopPaused, displaySnapshot, matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
+import { screen, type BrowserWindow, type Display } from 'electron'
 import { resizeMotion } from './resize'
 import { z } from 'zod'
 import type { Prefs } from '../../shared/model'
@@ -43,10 +43,8 @@ export function desktopWindow(
 ) {
   followPlayerDesktop(win)
   watchFloatingLayer(win, () => active() && prefs().deskTop)
-  const home = () =>
-    screen.getDisplayMatching(owner()?.getNormalBounds() ?? screen.getPrimaryDisplay().workArea)
-  let display = home()
-  let reading = restoreDesk(display.workArea, deskHeight(prefs()))
+  let display: Display | undefined
+  let reading = win.getBounds()
   let mode: 'idle' | 'tools' | 'options' = 'idle'
   let gesture:
     | { kind: 'left' | 'right' | 'move'; x: number; y: number; start: typeof reading; moving: boolean }
@@ -60,11 +58,13 @@ export function desktopWindow(
   const same = (a: typeof reading, b: typeof reading) =>
     a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
   let travel: typeof reading | undefined
-  const remember = () => save({ ...reading, area: display.workArea, display: display.id })
+  const remember = () => {
+    if (display && !desktopPaused()) save({ ...reading, area: display.workArea, display: display.id })
+  }
   const resize = resizeMotion(win, draw)
   let returning = false
   function apply(center = false) {
-    if (desktopPaused()) return
+    if (desktopPaused() || !display) return
     const { frame } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
     // 文字绘制更新不能从舍入后的原生边框动画回未变的逻辑边框，否则对唱时裁剪区会移动。
     if (!resize.active() && drawn && same(drawn, frame) && same(measured, win.getBounds())) {
@@ -104,6 +104,7 @@ export function desktopWindow(
     shape(frame)
   }
   function shape(frame: typeof reading) {
+    if (!display) return
     const { underneath } = deskFrame(travel ?? display.workArea, reading, mode === 'options')
     const extra = Math.max(0, frame.height - reading.height)
     if (side !== underneath) {
@@ -129,13 +130,15 @@ export function desktopWindow(
     }
   }
   function restore(center = false) {
-    const screens = screen.getAllDisplays().filter(d => d.workArea.width > 0 && d.workArea.height > 0)
-    if (!screens.length) return
+    if (desktopPaused()) return
+    const snapshot = displaySnapshot()
+    if (!snapshot) return recovery.changed()
+    const { displays: screens, primary } = snapshot
     gesture = undefined
     travel = undefined
     let saved = center ? undefined : read()
-    const preferred = home()
-    display = screens.find(d => d.id === preferred.id) ?? screens[0]
+    const player = owner()
+    display = player && !player.isDestroyed() ? matchingDisplay(player.getNormalBounds(), screens) ?? primary : primary
     if (
       saved &&
       !saved.javaAnchor?.owner &&
@@ -147,7 +150,7 @@ export function desktopWindow(
       if (match) display = match
       else if (saved.display !== undefined) saved = undefined
       else {
-        const near = screen.getDisplayMatching(saved)
+        const near = matchingDisplay(saved, screens) ?? primary
         const { x, y, width, height } = near.workArea
         if (
           saved.x >= x + width ||
@@ -165,18 +168,20 @@ export function desktopWindow(
     if (center || read()?.display === undefined) remember()
   }
   function hold() {
-    if (!desktopPaused() || win.isDestroyed()) return
+    if (win.isDestroyed()) return
     clearTimeout(shrink)
-    gesture = travel = undefined
+    // 无关屏幕变化不打断拖动。当前屏幕失效时，迟到的指针释放不得保存过渡位置。
+    if (desktopPaused() || !sameMonitor()) gesture = travel = undefined
     returning = false
     resize.stop()
   }
+  function sameMonitor() {
+    const current = display
+    return current && windowDisplays().some(d => d.id === current.id && d.scaleFactor === current.scaleFactor &&
+      same(d.workArea, current.workArea))
+  }
   function displaysChanged() {
-    const same = screen.getAllDisplays().find(d => d.id === display.id)
-    if (gesture && same && same.scaleFactor === display.scaleFactor &&
-      same.workArea.x === display.workArea.x && same.workArea.y === display.workArea.y &&
-      same.workArea.width === display.workArea.width && same.workArea.height === display.workArea.height) return
-    restore()
+    if (!gesture || !sameMonitor()) restore()
   }
   function sync() {
     const p = prefs()
@@ -186,6 +191,7 @@ export function desktopWindow(
     }
     win.setIgnoreMouseEvents(backgroundTest || p.lock)
     setFloatingPin(win, p.deskTop)
+    if (!display || desktopPaused()) return
     const height = deskHeight(p)
     if (height !== reading.height) {
       reading = constrainDesk(display.workArea, {
@@ -201,7 +207,7 @@ export function desktopWindow(
     const parsed = action.safeParse(value)
     if (!parsed.success) return
     const a = parsed.data
-    if (desktopPaused()) {
+    if (!display || desktopPaused()) {
       if (a.type === 'ink') ink = a
       return
     }
@@ -227,12 +233,14 @@ export function desktopWindow(
     }
     if ('x' in a) {
       if (a.type !== 'drag') {
+        if (!sameMonitor()) return recovery.changed()
         recovery.cancel()
         if (returning && resize.active()) {
           resize.stop()
           returning = false
           const frame = win.getBounds()
-          display = screen.getDisplayMatching(frame)
+          display = matchingDisplay(frame)
+          if (!display) return recovery.changed()
           reading = constrainDesk(display.workArea, {
             ...reading,
             x: frame.x,
@@ -252,10 +260,15 @@ export function desktopWindow(
       gesture.moving = true
       if (gesture.kind === 'move') {
         const pointer = { x: a.x, y: a.horizontal ? gesture.y : a.y }
-        const next = screen.getDisplayNearestPoint(pointer)
-        if (next.workArea.width <= 0 || next.workArea.height <= 0) return
+        const screens = windowDisplays()
+        const id = screens.length ? screen.getDisplayNearestPoint(pointer).id : undefined
+        const next = screens.find(d => d.id === id)
+        if (!next) {
+          gesture = travel = undefined
+          return recovery.changed()
+        }
         display = next
-        travel = deskTravelArea(display, screen.getAllDisplays(), pointer)
+        travel = deskTravelArea(display, screens, pointer)
       }
       reading = dragDesk(gesture.start, travel ?? display.workArea, gesture.kind, dx, dy)
     } else if (a.type === 'end') {
@@ -264,6 +277,7 @@ export function desktopWindow(
       gesture = undefined
       travel = undefined
       if (moved) {
+        if (!sameMonitor()) return recovery.changed()
         const target = travelTarget ? constrainDesk(display.workArea, reading, true) : reading
         const settle = target.x !== reading.x || target.y !== reading.y
         reading = target
@@ -288,7 +302,7 @@ export function desktopWindow(
     else apply()
   })
   win.on('resize', () => {
-    if (applying || gesture || resize.active() || win.isDestroyed() || recovery.busy()) return
+    if (!display || applying || gesture || resize.active() || win.isDestroyed() || recovery.busy()) return
     // 忽略迟到的原生回传。175% 缩放下请求最小宽度可能得到 321 DIP，应用边框后还会再增大。
     if (win.getBounds().width === measured.width) return
     const [clientWidth] = win.getContentSize()

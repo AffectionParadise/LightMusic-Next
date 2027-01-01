@@ -1,4 +1,5 @@
-import { type BrowserWindow, type Display, screen } from 'electron'
+import type { BrowserWindow, Display } from 'electron'
+import { windowDisplays } from './windowRecovery'
 import type { Rect } from '../../core/layout'
 import { miniDisplayReady, miniVisible } from '../../core/mini'
 
@@ -35,7 +36,7 @@ export function miniSurfaceCheck(w: BrowserWindow, surface: Surface | undefined,
       if (!ready()) return
       // 分数 DPI 下 Windows 可能再次向外舍入不可见缩放边距，应核对已绘制的客户区。
       const bounds = w.getContentBounds?.() ?? w.getBounds()
-      const displays = screen.getAllDisplays()
+      const displays = windowDisplays()
       if (!displays.some(miniDisplayReady)) return view.displaysChanged()
       const { requested, above } = view.geometry()
       const placed = miniVisible(bounds, displays) &&
