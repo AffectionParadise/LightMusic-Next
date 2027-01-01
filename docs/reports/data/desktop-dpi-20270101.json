@@ -1,0 +1,408 @@
+{
+  "date": "2027-01-01",
+  "source": "9f29f459",
+  "platform": "Windows 11",
+  "input": "Windows 系统指针模拟，非手动鼠标",
+  "monitors": [
+    {
+      "width": 2560,
+      "height": 1600,
+      "scalePercent": 125
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "virtual": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "virtual": true
+    }
+  ],
+  "sample": {
+    "widthDip": 680,
+    "fontSize": 32,
+    "strokeCssPx": 0.864,
+    "base": "舞",
+    "ruby": "まい"
+  },
+  "runs": [
+    {
+      "id": "z1",
+      "progress": "paused",
+      "legs": [
+        {
+          "fromPercent": 125,
+          "toPercent": 150,
+          "positions": 61,
+          "seamStops": 9,
+          "maxErrorPx": 2.144,
+          "maxStopErrorPx": 2.144,
+          "releaseErrorPx": 1.019,
+          "dragLayoutSamples": 999,
+          "minRubyClearanceDip": 3.729,
+          "rubyTopSpanDip": 0.269,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 9,
+          "windowCaptures": 7,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 100,
+          "positions": 60,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.5,
+          "dragLayoutSamples": 1079,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 1,
+          "windowCaptures": 7,
+          "intermediateRects": [
+            {
+              "offsetXPx": 510,
+              "nextReadingMs": 16,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 150,
+          "positions": 60,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.019,
+          "dragLayoutSamples": 1088,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 1,
+          "windowCaptures": 7,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 125,
+          "positions": 61,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.144,
+          "dragLayoutSamples": 1107,
+          "minRubyClearanceDip": 3.729,
+          "rubyTopSpanDip": 0.269,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 0,
+          "windowCaptures": 7,
+          "intermediateRects": []
+        }
+      ]
+    },
+    {
+      "id": "z2",
+      "progress": "playing",
+      "legs": [
+        {
+          "fromPercent": 125,
+          "toPercent": 150,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 2.144,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 1.019,
+          "dragLayoutSamples": 858,
+          "minRubyClearanceDip": 3.729,
+          "rubyTopSpanDip": 0.331,
+          "highlightPercent": [
+            20.2,
+            27.055
+          ],
+          "subscribedFrames": 105,
+          "windowCaptures": 2,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 100,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.5,
+          "dragLayoutSamples": 867,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.421,
+          "highlightPercent": [
+            29.192,
+            36.001
+          ],
+          "subscribedFrames": 115,
+          "windowCaptures": 2,
+          "intermediateRects": [
+            {
+              "offsetXPx": 170,
+              "nextReadingMs": 15,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 150,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.019,
+          "dragLayoutSamples": 900,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            38.561,
+            45.708
+          ],
+          "subscribedFrames": 119,
+          "windowCaptures": 2,
+          "intermediateRects": [
+            {
+              "offsetXPx": -147,
+              "nextReadingMs": 13,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 125,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.144,
+          "dragLayoutSamples": 893,
+          "minRubyClearanceDip": 3.729,
+          "rubyTopSpanDip": 0.269,
+          "highlightPercent": [
+            48.663,
+            55.483
+          ],
+          "subscribedFrames": 124,
+          "windowCaptures": 2,
+          "intermediateRects": [
+            {
+              "offsetXPx": -244,
+              "nextReadingMs": 17,
+              "framesBetweenReadings": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "z3",
+      "progress": "paused",
+      "legs": [
+        {
+          "fromPercent": 125,
+          "toPercent": 100,
+          "positions": 61,
+          "seamStops": 9,
+          "maxErrorPx": 2.144,
+          "maxStopErrorPx": 1.269,
+          "releaseErrorPx": 1.5,
+          "dragLayoutSamples": 1023,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.597,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 7,
+          "windowCaptures": 7,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 150,
+          "positions": 60,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.019,
+          "dragLayoutSamples": 1072,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 2,
+          "windowCaptures": 7,
+          "intermediateRects": [
+            {
+              "offsetXPx": 114,
+              "nextReadingMs": 15,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 100,
+          "positions": 60,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.5,
+          "dragLayoutSamples": 1098,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 1,
+          "windowCaptures": 7,
+          "intermediateRects": [
+            {
+              "offsetXPx": -339,
+              "nextReadingMs": 14,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 125,
+          "positions": 61,
+          "seamStops": 9,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": 1,
+          "releaseErrorPx": 0.144,
+          "dragLayoutSamples": 1108,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.597,
+          "highlightPercent": [
+            82.5,
+            82.5
+          ],
+          "subscribedFrames": 1,
+          "windowCaptures": 7,
+          "intermediateRects": [
+            {
+              "offsetXPx": -28,
+              "nextReadingMs": 12,
+              "framesBetweenReadings": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "z4",
+      "progress": "playing",
+      "legs": [
+        {
+          "fromPercent": 125,
+          "toPercent": 100,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 2.144,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 1.5,
+          "dragLayoutSamples": 830,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.656,
+          "highlightPercent": [
+            20.19,
+            26.735
+          ],
+          "subscribedFrames": 103,
+          "windowCaptures": 2,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 150,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.019,
+          "dragLayoutSamples": 857,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.328,
+          "highlightPercent": [
+            28.829,
+            35.464
+          ],
+          "subscribedFrames": 108,
+          "windowCaptures": 2,
+          "intermediateRects": []
+        },
+        {
+          "fromPercent": 150,
+          "toPercent": 100,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.5,
+          "dragLayoutSamples": 852,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.438,
+          "highlightPercent": [
+            38.132,
+            44.698
+          ],
+          "subscribedFrames": 111,
+          "windowCaptures": 2,
+          "intermediateRects": [
+            {
+              "offsetXPx": -319,
+              "nextReadingMs": 12,
+              "framesBetweenReadings": 0
+            }
+          ]
+        },
+        {
+          "fromPercent": 100,
+          "toPercent": 125,
+          "positions": 90,
+          "seamStops": 0,
+          "maxErrorPx": 1,
+          "maxStopErrorPx": null,
+          "releaseErrorPx": 0.144,
+          "dragLayoutSamples": 861,
+          "minRubyClearanceDip": 3.391,
+          "rubyTopSpanDip": 0.597,
+          "highlightPercent": [
+            47.191,
+            53.751
+          ],
+          "subscribedFrames": 111,
+          "windowCaptures": 2,
+          "intermediateRects": []
+        }
+      ]
+    }
+  ]
+}

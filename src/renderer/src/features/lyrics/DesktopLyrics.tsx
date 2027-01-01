@@ -13,6 +13,7 @@ import { active } from '../../../../shared/model'
 import { useMotion, useVocalFrame } from './useVocalFrame'
 import { introCountdown, lineEnd } from '../../../../core/lyrics'
 import { DesktopLyricView } from './DesktopLyricView'
+import { trackDesktopDrag } from './desktopDrag'
 import { usePreviewExit } from '../../lib/Interactions'
 import { api } from '../../audio/audio'
 import { deskHeight } from '../../../../core/desktop'
@@ -120,6 +121,7 @@ export function DesktopLyrics({
   const [shown, show] = useState(false)
   const [expanded, expand] = useState(false)
   const [dragging, drag] = useState<Pick<CSSProperties, 'width' | 'height'> | null>(null)
+  const pointer = useRef<{ id: number; stop: () => void } | null>(null)
   const hover = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const reader = useReadingLine(s.lines, s.session, en, p.lock)
@@ -142,12 +144,15 @@ export function DesktopLyrics({
     api.desk({ type: 'idle' })
     return () => {
       clearTimeout(hover.current)
+      pointer.current?.stop()
       stop()
     }
   }, [])
   useLayoutEffect(() => {
     if (p.lock || !s.desktop) {
       dismiss()
+      pointer.current?.stop()
+      pointer.current = null
       drag(null)
     }
   }, [p.lock, s.desktop])
@@ -248,11 +253,15 @@ export function DesktopLyrics({
         className="desk-reading"
         {...reader.props}
         onPointerDown={(e) => {
-          if (e.button !== 0 || p.lock || !e.isPrimary) return
+          if (e.button !== 0 || p.lock || !s.desktop || !e.isPrimary || pointer.current) return
           e.preventDefault()
           clearTimeout(hover.current)
           show(true)
           e.currentTarget.setPointerCapture(e.pointerId)
+          pointer.current = {
+            id: e.pointerId,
+            stop: trackDesktopDrag(e.currentTarget, e.pointerId, point => api.desk({ type: 'drag', ...point }))
+          }
           const edge = (e.target as HTMLElement).dataset.edge
           // 系统换屏的尺寸通知与 Chromium 的像素比可能相差几帧。移动期间保留歌词画布，
           // 防止注音、底边定位和高亮按临时视口重排。拖柄调整宽度仍实时跟手。
@@ -264,11 +273,10 @@ export function DesktopLyrics({
             y: e.screenY
           })
         }}
-        onPointerMove={(e) => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId) || p.lock) return
-          api.desk({ type: 'drag', x: e.screenX, y: e.screenY, horizontal: e.shiftKey })
-        }}
-        onLostPointerCapture={() => {
+        onLostPointerCapture={(e) => {
+          if (pointer.current?.id !== e.pointerId) return
+          pointer.current.stop()
+          pointer.current = null
           api.desk({ type: 'end' })
           drag(null)
           if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, 340)

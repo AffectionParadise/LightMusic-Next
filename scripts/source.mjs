@@ -203,6 +203,7 @@ const entries = [
   'docs/guides/issues.md',
   'docs/architecture/interaction.md',
   'docs/reports/desktop-controls.md',
+  'docs/reports/data/desktop-dpi-20270101.json',
   'docs/architecture/runtime-history.md',
   'docs/architecture/source-matrix.md',
   'docs/architecture/lx-batch.md',
