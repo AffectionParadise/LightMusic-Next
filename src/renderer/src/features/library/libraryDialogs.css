@@ -205,16 +205,21 @@
 }
 .guide-links {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   margin: 12px -8px;
   gap: 12px;
 }
 .guide-links button {
-  text-align: left;
+  text-align: start;
   border-radius: var(--field-radius);
   justify-content: start;
-  gap: 12px;
-  padding: 14px 9px;
+  gap: 10px;
+  padding: 12px 8px;
+}
+.guide-links button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 :where(html:not([data-list-keys])) .guide-links button:hover {
   background: var(--hover);
@@ -227,8 +232,9 @@
 }
 .guide-links svg:last-child {
   color: var(--muted);
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 16px;
+  height: 16px;
 }
 .guide-links small {
   display: block;
@@ -246,18 +252,9 @@
   align-self: start;
   margin-top: 4px;
 }
-.guide-recover,
-.guide-keys button {
-  padding-inline: 6px;
-  border-radius: var(--compact-radius);
+.navigation-row.guide-recover,
+.guide-keys .navigation-row {
   color: var(--guide-key);
-  gap: 4px;
-  min-height: 27px;
-}
-.guide-recover svg,
-.guide-keys button svg {
-  width: 15px;
-  height: 15px;
 }
 .guide-recover:hover,
 :where(html:not([data-list-keys])) .guide-keys button:hover {

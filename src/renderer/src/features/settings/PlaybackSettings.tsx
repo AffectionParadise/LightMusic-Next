@@ -1,5 +1,6 @@
 import { type Controls, AutoMixPanel, BlendPreview } from './AutoMixPanel'
-import { Headphones, ChevronRight, AudioLines, RadioTower } from 'lucide-react'
+import { Headphones, ChevronRight, AudioLines } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { Icon, SegmentSetting } from '../../ui/Controls'
 import { playbackGain } from '../../../../core/playbackControl'
 import { autoMixCueSeconds, crossfadeCueSeconds, useOverlapCue } from '../../../../core/transition'
@@ -259,16 +260,17 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
             'shuffleRoundNoRepeat',
             cn('随机播放时一轮不重复', 'Play each entry once per shuffle round')
           )}
-          <button className="playback-jump" onClick={() => go('sources', { pref: 'skipFailed' })}>
-            <RadioTower size={16} aria-hidden />
-            {cn('音源设置', 'Source settings')}
-            <small>
-              {p.skipFailed
+          <NavigationRow
+            className="playback-jump"
+            icon="sourceSettings"
+            label={cn('音源设置', 'Source settings')}
+            onClick={() => go('sources', { pref: 'skipFailed', focus: true })}
+            detail={
+              p.skipFailed
                 ? cn('连续跳过上限 ', 'Skip limit ') + p.skipLimit
-                : cn('失败时停止', 'Stop on failure')}
-            </small>
-            <ChevronRight size={16} aria-hidden />
-          </button>
+                : cn('失败时停止', 'Stop on failure')
+            }
+          />
         </>
       )
     },

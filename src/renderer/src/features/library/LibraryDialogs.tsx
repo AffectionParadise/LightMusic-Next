@@ -1,9 +1,8 @@
-import { LibraryGuideLinks } from './LibraryGuideLinks'
+import { GuideSettingsLink, LibraryGuideLinks } from './LibraryGuideLinks'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { tileCover } from '../../../../shared/picture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowUpRight,
   Check,
   ChevronRight,
   Keyboard,
@@ -293,10 +292,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
           {pending && <BusyIcon />}{pending ? cn('正在选择或读取音乐…', 'Choosing or reading music…') : message}
         </div>
         {folderResult && adding && (
-          <button className="guide-recover" onClick={() => settings('local')}>
-            {cn('检查子文件夹和最短时长设置', 'Check subfolder and duration settings')}
-            <ArrowUpRight />
-          </button>
+          <GuideSettingsLink en={en} page="local" settings={settings} />
         )}
       </div>
       <LibraryGuideLinks en={en} search={() => visit('search')} migrate={() => settings('storage')} />
@@ -304,10 +300,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
         <div className="row">
           <Keyboard aria-hidden="true" />
           <strong className="grow">{cn('常用快捷键', 'Shortcuts')}</strong>
-          <button onClick={() => settings('shortcuts')}>
-            {cn('快捷键设置', 'Shortcut settings')}
-            <ArrowUpRight />
-          </button>
+          <GuideSettingsLink en={en} page="shortcuts" settings={settings} />
         </div>
         {prefs.shortcutsOn && keys.length ? (
           <dl>

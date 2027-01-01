@@ -1,4 +1,5 @@
 import { Search, ChevronRight, FolderInput } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 
 type GuideLinks = {
   en: boolean
@@ -6,6 +7,26 @@ type GuideLinks = {
   busy?: boolean
   search: () => void
   migrate: () => void
+}
+
+type SettingsLink = {
+  en: boolean
+  page: 'local' | 'shortcuts'
+  settings: (page: 'local' | 'shortcuts') => void
+}
+
+export function GuideSettingsLink({ en, page, settings }: SettingsLink) {
+  const recover = page === 'local'
+  return (
+    <NavigationRow
+      compact
+      className={recover ? 'guide-recover' : undefined}
+      label={recover
+        ? (en ? 'Check subfolder and duration settings' : '检查子文件夹和最短时长设置')
+        : (en ? 'Shortcut settings' : '快捷键设置')}
+      onClick={() => settings(page)}
+    />
+  )
 }
 
 export function LibraryGuideLinks({ en, empty, busy, search, migrate }: GuideLinks) {

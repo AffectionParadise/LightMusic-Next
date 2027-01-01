@@ -2,10 +2,8 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import type { CSSProperties, ReactNode } from 'react'
 import {
-  ArrowUpRight,
   Check,
   Monitor,
-  MonitorSmartphone,
   Wallpaper,
   Music2,
   ScanLine
@@ -14,6 +12,7 @@ import { displayKey, requestedZoom, zoomSteps } from '../../../../shared/desktop
 import { active, type Prefs } from '../../../../shared/model'
 import type { Shared } from '../../lib/appContract'
 import { Icon } from '../../ui/Controls'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { Reveal } from '../../ui/Disclosure'
 import type { SettingSection } from './SettingsPanel'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
@@ -338,11 +337,11 @@ export function desktopSections(props: Controls): SettingSection[] {
           </Reveal>
           {s.windowing?.platform === 'win32' &&
             check('mainCornerCompatibility', cn('主窗口圆角兼容模式', 'Main window corner compatibility'))}
-          <button className="link" onClick={lyrics}>
-            <MonitorSmartphone size={16} />
-            {cn('桌面歌词样式与位置', 'Desktop lyrics style & position')}
-            <ArrowUpRight size={14} />
-          </button>
+          <NavigationRow
+            icon="desktop"
+            label={cn('桌面歌词样式与位置', 'Desktop lyrics style & position')}
+            onClick={lyrics}
+          />
         </>
       )
     },

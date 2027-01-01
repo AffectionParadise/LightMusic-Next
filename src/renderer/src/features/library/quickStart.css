@@ -150,10 +150,6 @@
 .qs-start .guide-links svg {
   flex: none;
 }
-.qs-start .guide-links span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .qs-start .guide-intro .pill {
   min-height: 40px;
 }

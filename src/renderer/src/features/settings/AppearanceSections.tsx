@@ -2,7 +2,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { BarPreview, OrderEditor } from './PlayerChoices'
 import { SongCard } from '../player/SongCard'
 import { ColorSetting } from './SettingExplanation'
-import { ChevronRight } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { windowPresets } from '../../../../core/layout'
 import { FontPicker } from './SettingsPanel'
 import type { SettingSection } from './SettingsPanel'
@@ -130,10 +130,7 @@ export function appearanceSections(
           {check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))}
           {check('coverBounce', cn('暂停时缩放封面', 'Animate cover on pause'))}
           {check('coverTilt', cn('封面随指针倾斜', 'Tilt cover on hover'))}
-          <button className="link" onClick={() => open('spectrum')}>
-            {spectrumTitle}
-            <ChevronRight />
-          </button>
+          <NavigationRow icon="spectrum" label={spectrumTitle} onClick={() => open('spectrum')} />
         </>
       )
     },

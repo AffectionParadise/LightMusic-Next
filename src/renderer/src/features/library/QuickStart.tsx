@@ -1,8 +1,8 @@
-import { LibraryGuideLinks } from './LibraryGuideLinks'
+import { GuideSettingsLink, LibraryGuideLinks } from './LibraryGuideLinks'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { tileCover } from '../../../../shared/picture'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { duration } from '../../../../shared/model'
 import { candidate, firstCandidate } from '../../../../core/quickStart'
 import { Icon } from '../../ui/Controls'
@@ -180,10 +180,7 @@ export function StartCard({ s, guide, en, open, send }: Props & Pick<Shared,'sen
           </div>
         )}
         {blank && task.folder && task.result?.kind === 'empty' && (
-          <button className="guide-recover" onClick={() => guide.settings('local')}>
-            {cn('检查子文件夹和最短时长设置', 'Check subfolder and duration settings')}
-            <ArrowUpRight />
-          </button>
+          <GuideSettingsLink en={en} page="local" settings={guide.settings} />
         )}
       </section>
       {blank && (

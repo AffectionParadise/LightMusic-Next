@@ -12,7 +12,51 @@
   display: flex;
   min-height: 43px;
   align-items: center;
+  gap: 8px;
+}
+.dialog label {
   justify-content: space-between;
   border-bottom: 1px solid var(--hover);
-  gap: 8px;
+}
+/* 整行和工具栏内的跳转都让图标跟随标题，只有方向标记靠近末端。 */
+.link.navigation-row {
+  gap: 10px;
+  text-align: start;
+  line-height: 1.45;
+  white-space: normal;
+}
+.navigation-row[data-compact] {
+  width: fit-content;
+  max-width: 100%;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: var(--compact-radius);
+  color: var(--accent);
+}
+.navigation-row > .control-icon {
+  flex: none;
+  color: var(--accent);
+}
+.navigation-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.navigation-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.navigation-row > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.navigation-row:is(:hover, :focus-visible) > svg {
+  color: currentColor;
 }

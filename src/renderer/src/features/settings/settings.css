@@ -94,8 +94,12 @@
     --reset-gap: 4px;
     padding-inline: 6px;
   }
+  /* 按钮两侧各留 6px，悬停底色和焦点环距卡片内沿再留 2px。 */
   .pref-card {
-    padding-inline: 6px;
+    padding-inline: 8px;
+  }
+  .pref-card > .navigation-row {
+    --jump-inset: 6px;
   }
 }
 @media (max-height: 360px) {
@@ -210,6 +214,20 @@
   }
   .settings .pref-grid nav button > span {
     display: none;
+  }
+  /* 单列图标没有可供悬浮的行尾。把列表原有的末尾占位移到滚动区外，回顶按钮显隐不挤动分类。 */
+  .settings .pref-side nav[data-return-space] {
+    margin-block-end: var(--return-space);
+  }
+  .settings .pref-side nav[data-return-space]::after {
+    content: none;
+  }
+  .settings .pref-side nav[data-return-space] :focus-visible {
+    scroll-margin-bottom: 0;
+  }
+  .settings .pref-side nav[data-return-space] + .list-return {
+    top: calc(anchor(bottom) + 10px);
+    bottom: auto;
   }
   .settings .pref-category {
     padding: 0;

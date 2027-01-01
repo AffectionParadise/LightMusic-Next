@@ -2,7 +2,8 @@ import { ListViewport } from '../../ui/ListViewport'
 import { useLayoutEffect, useRef } from 'react'
 import type { HistoryMemory } from './useHistoryMemory'
 import { Icon } from '../../ui/Controls'
-import { Disc3, ChevronRight } from 'lucide-react'
+import { Disc3 } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import type { Track } from '../../../../shared/model'
 import { isoDay } from '../../../../core/listeningRange'
 import { canReportRow, dayOf, type HistoryRow } from '../../../../core/historyView'
@@ -256,10 +257,12 @@ export function HistoryDetail({
       </dl>
       {!!events.length && (
         <>
-          <button className="hist-drill" onClick={drill}>
-            {t('查看这首歌的全部播放', 'All plays of this track')}
-            <ChevronRight size={14} />
-          </button>
+          <NavigationRow
+            className="hist-drill"
+            icon="history"
+            label={t('查看这首歌的全部播放', 'All plays of this track')}
+            onClick={drill}
+          />
           {events.slice(0, 8).map((e) => (
             <button
               key={e.key}

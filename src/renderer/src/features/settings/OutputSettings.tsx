@@ -2,7 +2,7 @@ import type { Prefs } from '../../../../shared/model'
 import { useEffect, useState } from 'react'
 import { browserEndpoints, outputChoices, watchOutputDevices } from './outputDevices'
 import { Reveal } from '../../ui/Disclosure'
-import { ChevronRight } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { SegmentSetting } from '../../ui/Controls'
 import type { SettingSection } from './SettingsPanel'
 import type { SettingControls } from './SettingControls'
@@ -29,10 +29,7 @@ export function outputSections(
       keywords: '设备 旁路 bypass effects 低延迟 重采样 独占 共享 wasapi latency 输出格式 输出设备 Devices',
       body: (
         <>
-          <button className="link" onClick={() => open('effects')}>
-            {effectsTitle}
-            <ChevronRight />
-          </button>
+          <NavigationRow icon="effects" label={effectsTitle} onClick={() => open('effects')} />
           {s.nativeOutput &&
             segmented('output', cn('输出模式', 'Output mode'), [
               ['browser', cn('系统共享', 'Shared')],

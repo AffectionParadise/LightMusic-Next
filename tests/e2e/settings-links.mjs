@@ -63,6 +63,41 @@ try {
   await close()
   await fromHistory(false)
   const page = w.locator('.pref-page')
+  async function checkNavigationRows() {
+    await afterLayout()
+    const rows = await page.locator('.pref-card > .navigation-row').evaluateAll((buttons) =>
+      buttons.map((el) => {
+        const box = el.getBoundingClientRect()
+        const card = el.closest('.pref-card').getBoundingClientRect()
+        const icon = el.querySelector('.control-icon').getBoundingClientRect()
+        const label = el.querySelector('span').getBoundingClientRect()
+        const arrow = el.querySelector(':scope > svg').getBoundingClientRect()
+        const centered = [icon, label, arrow].every(
+          (r) => Math.abs(r.top + r.height / 2 - box.top - box.height / 2) < 1
+        )
+        const gap = label.left - icon.right
+        return {
+          text: el.innerText,
+          inset: Math.min(box.left - card.left, card.right - box.right),
+          aligned: centered && gap >= 6 && gap <= 12 && box.right - arrow.right <= 12,
+          fits: box.height >= 44 && label.right < arrow.left && el.scrollWidth <= el.clientWidth + 1
+        }
+      })
+    )
+    assert.ok(rows.length)
+    assert.deepEqual(rows.filter((row) => !row.aligned || !row.fits || row.inset < 2), [])
+  }
+  async function checkTarget(pref) {
+    const input = page.locator('[data-pref="' + pref + '"] input').first()
+    await input.waitFor()
+    await afterLayout()
+    assert.ok(await input.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const view = el.closest('.pref-page').getBoundingClientRect()
+      return document.activeElement === el && box.top >= view.top && box.bottom <= view.bottom &&
+        document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el
+    }), pref + ' 跳转后控件应聚焦且未被遮挡')
+  }
   const first = page.locator('.pref-card').first()
   // 迟到的目录报告可能在目标分区上方增加行。
   await first.evaluate((el) => {
@@ -97,6 +132,7 @@ try {
   await run('歌词匹配设置', 'lyricMatch')
   await check('歌词来源')
   await category('lyrics')
+  await checkNavigationRows()
   await button('本地曲库 · 歌词来源').click()
   await check('歌词来源')
   assert.ok(await w.locator('[data-pref=onlineLyrics] input').evaluate((el) => el === document.activeElement))
@@ -111,8 +147,10 @@ try {
   await palette.getByRole('button', { name: '自定义快捷键' }).click()
   await check('按键绑定')
   await category('playback')
+  await checkNavigationRows()
   await page.locator('.playback-jump').click()
   await check('换源与重试')
+  await checkTarget('skipFailed')
   for (const [tab, label, group, key] of [
     ['音源', '记住各分类上次音源', '搜索来源', 'rememberSources'],
     ['本地曲库', '记住列表排序', '列表排序', 'rememberSort']
@@ -128,6 +166,7 @@ try {
     assert.ok(await page.locator('[data-pref="' + key + '"]').evaluate((el) => el.contains(document.activeElement)))
   }
   await category('general')
+  await checkNavigationRows()
   await button('更新通道 · 稳定版').click()
   const channel = page.locator('[data-pref=updateChannel]')
   assert.ok(await channel.evaluate((el) => el.contains(document.activeElement)))
@@ -140,7 +179,6 @@ try {
 
   const win = await app.browserWindow(w)
   await win.evaluate((win) => win.setContentSize(690, 490))
-  await win.dispose()
   await set({ language: 'en', reduce: false, appearanceMode: 'light', rememberSettings: false })
   await button('History').click()
   await fromHistory(true)
@@ -148,6 +186,40 @@ try {
   assert.ok(await button('Manage history').evaluate((el) => el === document.activeElement))
   await button('Settings').click()
   await w.locator('.pref-page[data-page=appearance]').waitFor()
+  await category('desktop')
+  await checkNavigationRows()
+  const desktop = button('Desktop lyrics style & position')
+  await desktop.scrollIntoViewIfNeeded()
+  await desktop.press('Enter')
+  await checkTarget('desktop')
+  assert.equal(await page.locator('[data-pref=desktop] input').isChecked(), false)
+  await category('playback')
+  await checkNavigationRows()
+  await page.locator('.playback-jump').click()
+  await checkTarget('skipFailed')
+  // 卡片内边距在窄屏断点缩小，分数缩放时检查实际边界和多行标题。
+  await win.evaluate((win) => win.webContents.setZoomFactor(1.5))
+  await w.waitForFunction(() => innerWidth <= 560)
+  const sidebar = w.locator('.pref-side nav')
+  const back = w.locator('.pref-side .back-to-top')
+  await sidebar.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await back.waitFor()
+  await afterLayout()
+  const listBox = await sidebar.boundingBox()
+  const backBox = await back.boundingBox()
+  assert.ok(backBox.y >= listBox.y + listBox.height, '回顶按钮不应遮住设置分类')
+  await back.click()
+  await w.waitForFunction(() => document.querySelector('.pref-side nav').scrollTop === 0)
+  await back.waitFor({ state: 'hidden' })
+  assert.deepEqual(await sidebar.boundingBox(), listBox)
+  await category('general')
+  await checkNavigationRows()
+  await category('desktop')
+  await checkNavigationRows()
+  await desktop.press('Enter')
+  await checkTarget('desktop')
+  assert.equal(await page.locator('[data-pref=desktop] input').isChecked(), false)
+  await win.dispose()
   await close()
   assert.deepEqual(errors, [])
   console.log('PASS narrow English layout, animations and disabled settings memory')

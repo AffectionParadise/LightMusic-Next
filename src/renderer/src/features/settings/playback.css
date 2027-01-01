@@ -1,6 +1,5 @@
 .playback-route,
 .playback-route .pill,
-.playback-jump,
 .blend-preview,
 .pref-card .playback-gain {
   display: flex;
@@ -54,29 +53,16 @@
   }
 }
 .playback-route small,
-.playback-jump small,
 .blend-preview small {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
 }
-.playback-jump {
-  width: 100%;
-  min-height: 46px;
-  border-radius: var(--row-radius);
-  text-align: left;
-  padding: 6px;
-}
-.playback-jump:hover {
-  background: var(--hover);
-}
-.playback-jump small,
 .playback-gain b {
   margin-left: auto;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.playback-jump svg,
 .playback-gain svg,
 .playback-gain b {
   color: var(--accent);

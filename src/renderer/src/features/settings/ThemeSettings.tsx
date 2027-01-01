@@ -2,7 +2,7 @@ import { Reveal } from '../../ui/Disclosure'
 import type { Theme } from '../../../../core/theme'
 import { bindSongTheme } from '../../../../shared/playerChoices'
 import { SettingExplanation } from './SettingExplanation'
-import { ChevronRight } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import { Background, PaletteSettings, backgroundFields, materialAliases, paletteFields } from './Appearance'
 import type { SettingSection } from './SettingsPanel'
 
@@ -31,10 +31,7 @@ export function themeSections(
         '明暗 跟随系统 封面 融合 自动 深色 浅色 blend dark light 系统材质 背景材质 system material mica acrylic 云母 毛玻璃 亚克力 主题色 配色 folia spectrum',
       body: (
         <>
-          <button className="link" onClick={() => open('theme')}>
-            {libraryTitle}
-            <ChevronRight />
-          </button>
+          <NavigationRow icon="themeSettings" label={libraryTitle} onClick={() => open('theme')} />
           <PaletteSettings {...sharedParts} />
         </>
       )

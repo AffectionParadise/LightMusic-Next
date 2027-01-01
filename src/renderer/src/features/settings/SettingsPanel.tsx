@@ -90,7 +90,12 @@ export function SettingsPanel({
     clearHit.current = clear
     animation.onfinish = animation.oncancel = clear
   }
-  function jump(index: number, match?: string | HTMLElement, smooth = true) {
+  function jump(
+    index: number,
+    match?: string | HTMLElement,
+    smooth = true,
+    align: 'row' | 'section' = 'row'
+  ) {
     const scroller = page.current
     const section = scroller?.children[index] as HTMLElement | undefined
     if (!scroller || !section) return
@@ -138,7 +143,14 @@ export function SettingsPanel({
       const room = scroller.clientHeight - inset - row.offsetHeight
       const top = inset ? inset + Math.min(13, Math.max(0, room / 2)) : 5
       const frame = scroller.getBoundingClientRect()
-      const start = row.getBoundingClientRect().top - frame.top + scroller.scrollTop - top
+      const bounds = row.getBoundingClientRect()
+      if (align === 'section' && target) {
+        // 能同时看见标题和目标时保留分区上下文。预览或文字换行挤掉目标时改为定位控件。
+        const headingTop = section.getBoundingClientRect().top
+        if (bounds.bottom - headingTop + 12 <= scroller.clientHeight)
+          return headingTop - frame.top + scroller.scrollTop - 5
+      }
+      const start = bounds.top - frame.top + scroller.scrollTop - top
       // 控件可能换行到标签下方。即使无法容纳整个设置项，也要让焦点选项留在面板内。
       const focus = document.activeElement
       if (room < top && focus && target?.contains(focus)) {
@@ -202,11 +214,8 @@ export function SettingsPanel({
     if (target && 'pref' in target) {
       const row = scroller.querySelector<HTMLElement>('[data-pref="' + CSS.escape(target.pref) + '"]')
       const index = Array.from(scroller.children).findIndex((section) => section.contains(row))
-      jump(Math.max(0, index), target.align === 'row' && row ? row : undefined, false)
-      if (target.focus)
-        row
-          ?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
-          ?.focus({ preventScroll: true })
+      const focusRow = target.focus || target.align === 'row'
+      jump(Math.max(0, index), focusRow && row ? row : undefined, false, target.align ?? 'section')
     } else if (target && 'target' in target) {
       const row=scroller.querySelector<HTMLElement>('[data-settings-target="movie"]')
       const index=Array.from(scroller.children).findIndex(section=>section.contains(row))

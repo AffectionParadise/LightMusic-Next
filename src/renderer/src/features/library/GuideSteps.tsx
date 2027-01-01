@@ -1,4 +1,5 @@
-import { ArrowUpRight, Check, Keyboard } from 'lucide-react'
+import { Check, Keyboard } from 'lucide-react'
+import { GuideSettingsLink } from './LibraryGuideLinks'
 import { type State } from '../../../../shared/model'
 import type { Guide } from './useQuickStart'
 
@@ -60,10 +61,7 @@ export function Shortcuts({ s, en, guide }: Props) {
       ) : (
         <p>{cn('还没有可用的快捷键，可在设置中启用或绑定。', 'Enable or assign shortcuts in Settings.')}</p>
       )}
-      <button onClick={() => guide.settings('shortcuts')}>
-        {cn('快捷键设置', 'Shortcut settings')}
-        <ArrowUpRight />
-      </button>
+      <GuideSettingsLink en={en} page="shortcuts" settings={guide.settings} />
     </details>
   )
 }

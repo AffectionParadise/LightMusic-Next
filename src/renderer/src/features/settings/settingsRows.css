@@ -45,7 +45,7 @@
   border-bottom-color: transparent;
 }
 .pref-card > p:not(:empty),
-.pref-card :where(.reveal-block) > p:not(:empty) {
+.pref-card :where(.reveal-block, .backdrop-settings, .picture-link-controls) > p:not(:empty) {
   margin: 10px 0 8px;
   line-height: 1.6;
   font-size: 12px;
@@ -57,9 +57,21 @@
 .pref-card :is(p, strong) > .disclosure-label > span {
   white-space: normal;
 }
-.pref-card > button.link {
-  padding-block: 7px;
-  min-height: 44px;
+/* 命中区略宽于正文，图标、箭头和分隔线仍对齐上下两行的内容边界。 */
+.pref-card > .navigation-row {
+  --jump-inset: 8px;
+  position: relative;
+  width: calc(100% + 2 * var(--jump-inset));
+  margin-inline: calc(-1 * var(--jump-inset));
+  padding: 10px var(--jump-inset);
+  min-height: 47px;
+}
+.pref-card > .navigation-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--jump-inset);
+  bottom: 0;
+  border-bottom: 1px solid var(--hover);
 }
 .pref-card > .row,
 .pref-card > .reveal-block > .row,
@@ -79,6 +91,10 @@
 .pref-card .setting-line > label > span,
 .pref-card label {
   overflow-wrap: anywhere;
+}
+/* 多行标题撑高行框时，仍给首尾两行留出与分隔线的距离。 */
+.pref-card .setting-line:has(> label > input[type='checkbox']) {
+  padding-block: 8px;
 }
 .pref-card label > select,
 .pref-card .setting-line select {

@@ -2,7 +2,8 @@ import { ManageMemory, StartupPage } from './Browsing'
 import { Reveal } from '../../ui/Disclosure'
 import { ResetTips } from './SectionTips'
 import { SettingExplanation } from './SettingExplanation'
-import { Icon, SegmentSetting } from '../../ui/Controls'
+import { SegmentSetting } from '../../ui/Controls'
+import { NavigationRow } from '../../ui/NavigationRow'
 import type { SettingSection } from './SettingsPanel'
 
 import type { SettingControls, SettingsNavigation } from './SettingControls'
@@ -121,10 +122,11 @@ export function generalSections(
             'autoDownloadUpdates',
             cn('自动下载更新，安装前询问', 'Download updates automatically and ask before installation')
           )}
-          <button className="pill" onClick={() => linkTo('about')}>
-            <Icon name="aboutApp" size={16} />
-            {cn('关于与更新', 'About and updates')}
-          </button>
+          <NavigationRow
+            icon="aboutApp"
+            label={cn('关于与更新', 'About and updates')}
+            onClick={() => linkTo('about')}
+          />
         </>
       )
     },

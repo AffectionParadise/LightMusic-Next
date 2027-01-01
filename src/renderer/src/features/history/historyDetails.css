@@ -80,6 +80,13 @@
   border-block: 1px solid var(--line);
   padding: 10px 0;
 }
+.hist-detail dl:has(+ .hist-drill) {
+  margin-block-end: 5px;
+}
+.hist-detail .hist-drill {
+  padding-inline: 0;
+  margin-block-end: 4px;
+}
 .hist-detail dl div,
 .hist-stamp {
   display: flex;

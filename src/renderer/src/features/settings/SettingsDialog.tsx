@@ -12,7 +12,7 @@ import { useMotion } from '../../lib/useMotion'
 import { miniSections } from './MiniSettings'
 import { SectionTips } from './SectionTips'
 import { sourceSections } from './SourceSettings'
-import { ChevronRight } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import type { Prefs } from '../../../../shared/model'
 import { RecordingPanel } from './Recordings'
 import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
@@ -95,10 +95,11 @@ export function SettingsDialog({
     changeTab(page)
   }
   const settingLink = (page: SettingsTab, pref: keyof Prefs, label: string) => (
-    <button type="button" className="link" onClick={() => linkTo(page, { pref, focus: true })}>
-      {label}
-      <ChevronRight size={15} aria-hidden />
-    </button>
+    <NavigationRow
+      icon={settingsPages[page][0]}
+      label={label}
+      onClick={() => linkTo(page, { pref, focus: true })}
+    />
   )
   useRecord('settings', 'settings.tab', tab)
 
@@ -146,7 +147,7 @@ export function SettingsDialog({
               check,
               range,
               segmented,
-              lyrics: () => linkTo('lyrics', { pref: 'desktop' })
+              lyrics: () => linkTo('lyrics', { pref: 'desktop', focus: true })
             }),
             appearance: appearanceSections(controls, spectrumTitle),
             lyrics: lyricSections(controls, navigation, theme, time),

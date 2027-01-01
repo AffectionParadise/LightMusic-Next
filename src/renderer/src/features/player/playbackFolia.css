@@ -194,18 +194,8 @@ main.visual-page:has(.playback-bar[data-mode='compact'][data-idle]:not([data-per
   background: var(--hover);
 }
 .folia-tools .folia-tools-heading h4 { margin-block: 0; }
-.folia-tools .folia-tools-heading .link {
+.folia-tools .folia-tools-heading .navigation-row {
   flex: none;
-  width: auto;
-  max-width: 100%;
-  border: 0;
-  color: var(--accent);
-  white-space: normal;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-height: 32px;
-  padding: 6px 10px;
   font-size: 12px;
 }
 .folia-tools .dialog > label {

@@ -110,18 +110,26 @@ main:has(.about-music:not([inert] *)) .toast[data-update] {
   gap: 8px;
 }
 .about-links button {
-  display: flex;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
   align-items: center;
-  text-align: left;
-  padding: 14px;
+  text-align: start;
+  padding: 12px;
+  min-height: 48px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .about-links svg:first-child {
+  width: 18px;
+  height: 18px;
   color: var(--accent);
 }
 .about-links svg:last-child {
-  margin-left: auto;
-  opacity: 0.58;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
 }
 .about-credits {
   border-top: 1px solid var(--line);

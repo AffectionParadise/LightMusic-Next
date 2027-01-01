@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { NavigationRow } from '../../ui/NavigationRow'
 import catalog from '../../../../shared/catalog.json'
 import { StemMixer } from './StemMixer'
 import type { ReactNode } from 'react'
@@ -38,9 +38,11 @@ export function FoliaTools({ mode, title, en, open, song, audio, playback, lyric
         <StemMixer en={en} />
         <div className="folia-tools-heading">
           <h4>{en ? 'Lyrics and visuals' : '歌词与画面'}</h4>
-          <button type="button" className="link" onClick={() => open('settings:lyrics:foliaDisplay')}>
-            {en ? 'Folia effects' : 'Folia 动效'}<ChevronRight size={15} aria-hidden />
-          </button>
+          <NavigationRow
+            compact
+            label={en ? 'Folia effects' : 'Folia 动效'}
+            onClick={() => open('settings:lyrics:foliaDisplay')}
+          />
         </div>
         <div className="folia-current">
           <button className="btn" onClick={() => open('style')} aria-label={en ? 'Lyric style' : '歌词样式'}
