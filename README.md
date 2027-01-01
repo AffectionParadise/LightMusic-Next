@@ -311,6 +311,8 @@ npm run dev:snapshot
 
 查目录、主要依赖和测试位置，见[源码地图](docs/project-layout.md)。需要跟踪进程间的调用时，见[运行架构](docs/architecture/architecture.md)。
 
+[调整搜索、播放和任务默认值](docs/guides/settings.md#调整搜索播放和任务默认值) · [设置项逐项验证](docs/reports/settings-options.md)
+
 新增设置前先查[偏好字段与重置范围](docs/reports/settings-inventory.md)，再对照[设置项设计提案](docs/architecture/settings-design.md)确定入口、生效时机和回归范围。
 
 项目代码注释统一用简体中文。提交前可单独运行 `npm run check:comments`，`npm run lint` 同时运行注释和[架构检查](docs/project-layout.md#分层与大文件检查)。详见[注释与目录规范](AGENTS.md#中文注释)和[大文件复查与冷启动实测](docs/reports/architecture-large-files.md)。

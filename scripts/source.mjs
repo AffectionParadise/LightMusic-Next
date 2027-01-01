@@ -166,6 +166,7 @@ const entries = [
   'docs/reports/performance-acceptance.md',
   'docs/reports/settings-acceptance.md',
   'docs/reports/settings-inventory.md',
+  'docs/reports/settings-options.md',
   'docs/reports/settings-acceptance-online.md',
   'docs/reports/settings-acceptance-runtime.md',
   'docs/reports/settings-acceptance-appearance.md',

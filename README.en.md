@@ -318,6 +318,8 @@ When you click an online track, the view sends a command through the preload bri
 
 The [source map](docs/project-layout.md#development-layout) lists directories and dependencies. The [provider guide](docs/architecture/source-modules.md#english-summary) explains how to add a source.
 
+See [search, playback and task defaults](docs/guides/settings.md#调整搜索播放和任务默认值) and the [verification matrix](docs/reports/settings-options.md) for scope and reset behavior (in Chinese).
+
 Before adding a preference, check the [field inventory and reset scopes](docs/reports/settings-inventory.md) and the [settings design proposal](docs/architecture/settings-design.md). Both documents are in Chinese.
 
 Write project code comments in Simplified Chinese. Run `npm run check:comments` separately or as part of `npm run lint`. Use [the module check](docs/project-layout.md#分层与大文件检查) to review dependencies and large files. See the [contributor guidelines](AGENTS.md#中文注释) for scope and file placement. The [module review](docs/reports/architecture-large-files.md) documents the refactoring and Windows GStreamer startup tests in Chinese.
