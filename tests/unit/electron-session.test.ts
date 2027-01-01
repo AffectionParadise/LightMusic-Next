@@ -126,6 +126,56 @@ it('退出观察失败仍正常关闭应用并保留诊断错误', async () => {
   expect(close).toHaveBeenCalledOnce()
 })
 
+it.each([0, 1])('关闭回执中断后仍须等管道关闭，并保留原错误和退出码 %s', async code => {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const failure = Error('关闭回执丢失')
+  const close = vi.fn(async () => { throw failure })
+  const session = ownApplication({ process: () => child, context: () => new EventEmitter(), close })
+  const caught = vi.fn()
+  const stopped = session.close().catch(caught)
+  await new Promise(resolve => setImmediate(resolve))
+  expect(close).toHaveBeenCalledOnce()
+  child.emit('exit', code)
+  await new Promise(resolve => setImmediate(resolve))
+  expect(caught).not.toHaveBeenCalled()
+  child.emit('close', code)
+  await stopped
+  if (code) {
+    const error = caught.mock.calls[0][0]
+    expect(error).toBeInstanceOf(AggregateError)
+    expect(error.errors[0]).toBe(failure)
+    expect(error.errors[1].message).toContain('测试应用异常退出 1')
+  } else expect(caught.mock.calls[0][0]).toBe(failure)
+  expect(close).toHaveBeenCalledOnce()
+})
+
+it.runIf(process.platform === 'win32')('关闭回执失败且启动壳已退出，仍要等本次图形进程并只发送一次关闭请求', async () => {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const failure = Error('回执中断')
+  const order: string[] = []
+  const probe = vi.spyOn(process, 'kill').mockImplementationOnce(() => {
+    order.push('active')
+    return true
+  }).mockImplementation(() => {
+    order.push('gone')
+    throw Object.assign(Error(), { code: 'ESRCH' })
+  })
+  try {
+    // 不提供创建时间，确保只走测试替身，不打开系统句柄。
+    const session = ownApplication({
+      process: () => child, context: () => new EventEmitter(),
+      evaluate: async () => [{ pid: 999991, type: 'GPU' }],
+      close: async () => { order.push('close'); child.emit('close', 0); throw failure }
+    }, { afterClose: () => order.push('done') })
+    await expect(session.close()).rejects.toBe(failure)
+    await expect(session.close()).rejects.toBe(failure)
+    expect(order).toEqual(['close', 'active', 'gone', 'done'])
+    expect(probe.mock.calls).toEqual([[999991, 0], [999991, 0]])
+  } finally {
+    probe.mockRestore()
+  }
+})
+
 it.each([[1, null], [null, 'SIGTERM']] as const)('退出码 %s、信号 %s 异常时禁止重开', async (code, signal) => {
   for (const early of [true, false]) {
     const child = Object.assign(new EventEmitter(), { exitCode: early ? code : null, signalCode: early ? signal : null })
@@ -227,4 +277,52 @@ it('无法读取创建时间或等待状态时不能误报进程退出', () => {
   expect(waits.read(999992)).toBe('unknown')
   waits.dispose()
   expect(close.mock.calls).toEqual([[999991], [999992]])
+})
+
+it('只在原句柄就绪时读退出时间，共享清理先读到也要保留最后一次存活和回收区间', async () => {
+  const events: string[] = []
+  let time = 1000
+  const api = {
+    open: () => 17, created: () => 1,
+    poll: () => time < 1900 ? 258 : 0,
+    exitTime: () => { events.push('exit'); return 1250.5 },
+    close: () => events.push('close')
+  }
+  const waits = processWaits(api, () => ({ wall: time, tick: time - 1000 }))
+  const item = { pid: 999991, type: 'Network', creationTime: 1 }
+  waits.capture([item])
+  expect(waits.read(item.pid)).toBe('active')
+  time = 1800
+  expect(waits.read(item.pid)).toBe('active')
+  expect(events).toEqual([])
+  time = 1900
+  await waitForProcesses([item], waits.read)
+  waits.dispose()
+  expect(waits.read(item.pid)).toBe('gone')
+  expect(waits.signalDelay(item.pid)).toEqual([549, 651])
+  expect(events).toEqual(['exit', 'close'])
+})
+
+it('退出时间不可读、晚于观察或发生系统校时时不推断阻塞耗时，不影响句柄回收', () => {
+  for (const fault of ['failed', 'future', 'adjusted', 'first', 'clock']) {
+    let done = false
+    const close = vi.fn()
+    const waits = processWaits({
+      open: () => 17, created: () => 1, poll: () => done ? 0 : 258,
+      exitTime: () => {
+        if (fault === 'failed') throw Error('无法取得时间')
+        return fault === 'future' ? 4000 : 1100
+      }, close
+    }, () => {
+      if (fault === 'clock') throw Error('无法读取时钟')
+      return { wall: done ? 2000 : 1000, tick: done ? (fault === 'adjusted' ? 10 : 1000) : 0 }
+    })
+    waits.capture([{ pid: 999992, creationTime: 1 }])
+    if (fault !== 'first') expect(waits.read(999992)).toBe('active')
+    done = true
+    expect(waits.read(999992)).toBe('gone')
+    expect(waits.signalDelay(999992)).toBeUndefined()
+    waits.dispose()
+    expect(close).toHaveBeenCalledOnce()
+  }
 })

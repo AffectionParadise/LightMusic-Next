@@ -13,10 +13,10 @@ import { pvProcessTimeline, pvShutdown } from '../helpers/pv-shutdown.mjs'
 const path = '/11111111-2222-3333-4444-555555555555'
 const { ws: DriverSocket } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle')
 
-async function fixture(t, verbose = true, Client = DriverSocket) {
+async function fixture(t, verbose = true, Client = DriverSocket, perMessageDeflate = false) {
   const log = []
   const wire = pvTransport(verbose, record => log.push(record))
-  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0, perMessageDeflate })
   const clients = []
   t.after(async () => {
     for (const connection of [...clients, ...server.clients]) connection.terminate()
@@ -39,6 +39,16 @@ async function fixture(t, verbose = true, Client = DriverSocket) {
   wire.verify()
   return { wire, main, renderer, connect, log }
 }
+
+test('仅本轮渲染调试连接关闭压缩，主进程和后续连接仍按原方案协商', async t => {
+  const { wire, main, renderer, connect, log } = await fixture(t, true, DriverSocket, true)
+  assert.equal(main.client.extensions, 'permessage-deflate')
+  assert.equal(renderer.client.extensions, '')
+  const next = await connect('/devtools/browser' + path)
+  assert.equal(next.client.extensions, 'permessage-deflate')
+  assert.equal(log.find(e => e.event === 'connected' && e.side === 'renderer').compressed, false)
+  wire.verify()
+})
 
 // 等待另一端确认收到，按真实报文顺序交错子帧释放和迟到回复。
 async function transfer(from, to, payload) {
@@ -349,6 +359,21 @@ test('退出请求之后的连接读完和页面关闭属于正常清理', async
   assert.ok(shutdown.requested && !shutdown.premature)
 })
 
+test('最后一条进程记录在句柄释放前取得，后续清理不覆盖超时现场', () => {
+  const log = []
+  const shutdown = pvShutdown(pvTransport(true, row => log.push(row)), true)
+  let disposed = false, probes = 0
+  shutdown.beforeClose([{ pid: 1234567, type: 'Tab' }], () => {
+    probes++
+    return disposed ? 'unknown' : 'active'
+  })
+  shutdown.afterClose()
+  disposed = true
+  shutdown[Symbol.dispose]()
+  assert.equal(probes, 2)
+  assert.deepEqual(log.filter(row => row.event.endsWith(' Tab')).map(row => row.event), ['process-active Tab'])
+})
+
 test('页面关闭或进程先退出时不允许仅凭退出码成功，失败现场仍保留原异常', () => {
   for (const requested of [true, false]) {
     const shutdown = pvShutdown(pvTransport(false), false)
@@ -390,6 +415,9 @@ test('进程观察限定本实例且不输出标识，无法读取不当作退�
     seen.push(pid)
     if (pid === 2345678) return 'unknown'
     return pid === 1234567 && round ? 'gone' : 'active'
+  }, pid => {
+    assert.equal(pid, 1234567)
+    return [10, 15]
   })
   time = 51
   assert.equal(sample(), 2)
@@ -402,7 +430,7 @@ test('进程观察限定本实例且不输出标识，无法读取不当作退�
   assert.deepEqual(records, [
     { event: 'process-count 3' },
     { event: 'process-unknown Other', earliest: undefined, latest: 51 },
-    { event: 'process-gone GPU', earliest: 51, latest: 99 },
+    { event: 'process-gone GPU', earliest: 51, latest: 99, exitToSignalMs: [10, 15] },
     { event: 'process-active Utility', earliest: undefined, latest: 126 }
   ])
 })
@@ -411,7 +439,9 @@ test('退出汇总按进程内时钟和已校准的主进程事件计算，保�
   const { wire, renderer, log } = await fixture(t)
   renderer.client.terminate()
   await renderer.closed
+  wire.mark('diagnosis')
   const later = Math.ceil(wire.elapsed()) + 100
+  wire.lifecycle('window close', { earliest: later, latest: later + 5 })
   wire.lifecycle('will-quit', { earliest: later, latest: later + 5 })
   wire.lifecycle('quit-intent', { earliest: later - 20, latest: later - 18 })
   wire.summarizeExit()
@@ -420,6 +450,9 @@ test('退出汇总按进程内时钟和已校准的主进程事件计算，保�
   assert.equal(result.rendererPhase, 'editor')
   assert.deepEqual(result.intentToWillQuitMs, [18, 25])
   assert.ok(result.willQuitToRendererMs[1] <= -100)
+  assert.ok(result.rendererToFailureMs[0] >= 0)
+  assert.ok(result.windowCloseToFailureMs[1] <= -100)
+  assert.equal(result.mainToFailureMs, undefined)
   assert.equal(result.rendererToLauncherMs, undefined)
 })
 
@@ -478,6 +511,23 @@ test('驱动自动回送错误帧不能覆盖协议错误，未知实现只保�
   assert.equal(watchPvSocket(unknown, event => events.push(event)), false)
   unknown.emit('end')
   assert.equal(events.at(-1).event, 'tcp-fin')
+})
+
+test('同一驱动并行启动的其他调试连接断开，不得串到本编辑器或改变重开资格', async t => {
+  const { wire, connect, log } = await fixture(t)
+  const gate = Promise.withResolvers()
+  const launching = wire.launch(() => gate.promise)
+  try {
+    const other = await connect('/devtools/browser' + path)
+    other.peer.terminate()
+    await other.closed
+  } finally {
+    gate.resolve()
+    await launching
+  }
+  assert.equal(log.filter(e => e.event === 'connected').length, 2)
+  assert.ok(!log.some(e => e.first))
+  wire.verify()
 })
 
 test('重复的连接身份拒绝归因，启动失败后撤销握手监听', async t => {

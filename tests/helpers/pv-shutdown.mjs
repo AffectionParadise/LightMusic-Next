@@ -1,6 +1,6 @@
 // Windows 报告的是启动壳、应用和多个子进程。仅探测当前测试实例提供的进程，
 // 时间区间表示两次观察之间的变化，不把管道到达时刻当成操作系统退出时刻。
-export function pvProcessTimeline(wire, processes, probe) {
+export function pvProcessTimeline(wire, processes, probe, signalDelay) {
   const roles = new Set(['Browser', 'GPU', 'Tab', 'Utility', 'Network', 'Audio', 'Zygote'])
   const pending = new Map()
   for (const { pid, type } of processes) {
@@ -19,7 +19,10 @@ export function pvProcessTimeline(wire, processes, probe) {
       pending.delete(pid)
       // 清单到达前进程可能已经退出。未亲眼观察到存活时不能推算离开的下界。
       const earliest = result === 'gone' ? row.last : undefined
-      wire.lifecycle('process-' + result + ' ' + row.role, { earliest, latest: Math.ceil(wire.elapsed()) })
+      const interval = { earliest, latest: Math.ceil(wire.elapsed()) }
+      const delay = result === 'gone' && signalDelay?.(pid)
+      if (delay) interval.exitToSignalMs = delay
+      wire.lifecycle('process-' + result + ' ' + row.role, interval)
     }
     return pending.size
   }
@@ -29,7 +32,13 @@ export function pvProcessTimeline(wire, processes, probe) {
 export function pvShutdown(wire, trace) {
   let requested = false, complete = false, premature = false
   let timer, sample
+  function finishSampling() {
+    clearInterval(timer)
+    sample?.(true)
+    sample = undefined
+  }
   return {
+    traceProcesses: trace,
     get requested() { return requested },
     get premature() { return premature },
     pageClosed() {
@@ -39,20 +48,20 @@ export function pvShutdown(wire, trace) {
       complete = true
       wire.mark('release-handles')
     },
-    beforeClose(processes, read) {
+    beforeClose(processes, read, signalDelay) {
       requested = true
       wire.mark('cleanup')
       if (!trace || !processes.length) return
-      sample = pvProcessTimeline(wire, processes, read)
+      sample = pvProcessTimeline(wire, processes, read, signalDelay)
       sample()
       timer = setInterval(() => {
         if (!sample()) clearInterval(timer)
       }, 100)
       timer.unref()
     },
+    afterClose: finishSampling,
     [Symbol.dispose]() {
-      clearInterval(timer)
-      sample?.(true)
+      finishSampling()
       wire.summarizeExit()
       // 失败路径由原调用者保留首错，收尾只检查此前本会成功的测试。
       if (!complete) return

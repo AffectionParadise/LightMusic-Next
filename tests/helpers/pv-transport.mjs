@@ -1,5 +1,5 @@
-import { channel } from 'node:diagnostics_channel'
 import { performance } from 'node:perf_hooks'
+import { launchDebugApplication } from './debug-transport.mjs'
 
 // 同一轮启动会建立两条独立的本机连接。只在启动期间识别它们，不修改公共原型，不留端口、路径和报文。
 function roleOf(request) {
@@ -226,7 +226,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   const seen = new Set()
   let phase = 'launch', interruption, rendererCode
   let requestTime, earlyQuit
-  let intent, accepted, willQuit, jsExit, launcherEnd
+  let intent, accepted, willQuit, jsExit, launcherEnd, windowClose, failure
   const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
   function point() {
@@ -236,10 +236,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   function report(side, detail) {
     output({ ms: Math.round(performance.now() - start), phase, side, ...detail })
   }
-  function attach({ request }) {
+  function attach(request) {
     const side = roleOf(request)
     if (!side) return
-    request.once('upgrade', (_, socket) => {
+    request.once('upgrade', (response, socket) => {
       if (!['127.0.0.1', '::1'].includes(socket.remoteAddress)) return
       if (seen.has(side)) ambiguous = true
       const trace = verbose && side === 'renderer' && { phase: () => phase, report: detail => report(side, detail) }
@@ -257,7 +257,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       }, trace)
       seen.add(side)
       if (!supported) ambiguous = true
-      if (verbose) report(side, { event: supported ? 'connected' : 'tcp-only' })
+      if (verbose) report(side, {
+        event: supported ? 'connected' : 'tcp-only',
+        compressed: /\bpermessage-deflate\b/i.test(response.headers['sec-websocket-extensions'] ?? '')
+      })
     })
   }
   return {
@@ -268,6 +271,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if ((event === 'quit-intent' || event === 'window close') &&
           (!requestTime || interval?.latest < requestTime.earliest)) earlyQuit ??= event
       if (event === 'quit-intent') intent ??= interval
+      if (event === 'window close') windowClose ??= interval
       if (event === 'quit-accepted') accepted ??= interval
       if (event === 'will-quit') willQuit ??= interval
       // Electron 触发 JavaScript 的退出回调后，原生主进程与控制连接仍可能存活。
@@ -283,6 +287,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         event: 'exit-summary', mainEvent: main?.event, mainSource: main?.source, mainPhase: main?.phase,
         rendererEvent: rendererEnd?.event, rendererSource: rendererEnd?.source,
         rendererPhase: rendererEnd?.phase, firstCode: rendererEnd?.code, webSocketCode: rendererCode, earlyQuit,
+        mainToFailureMs: elapsedRange(main, failure),
+        rendererToFailureMs: elapsedRange(rendererEnd, failure),
+        windowCloseToFailureMs: elapsedRange(windowClose, failure),
+        intentToFailureMs: elapsedRange(intent, failure),
         requestToMainMs: elapsedRange(requestTime, main),
         requestToIntentMs: elapsedRange(requestTime, intent),
         intentToAcceptedMs: elapsedRange(intent, accepted),
@@ -294,16 +302,16 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         rendererToLauncherMs: elapsedRange(rendererEnd, launcherEnd)
       })
     },
-    async launch(run) {
-      const requests = channel('http.client.request.start')
-      requests.subscribe(attach)
-      try { return await run() }
-      finally { requests.unsubscribe(attach) }
+    launch(run) {
+      return launchDebugApplication(run, attach)
     },
     mark(next) {
       if (phase === next) return
       if (next === 'cleanup') requestTime ??= point()
-      if (verbose && next === 'diagnosis') report('driver', { event: 'first-failure' })
+      if (verbose && next === 'diagnosis' && !failure) {
+        failure = point()
+        report('driver', { event: 'first-failure' })
+      }
       phase = next
       if (verbose) report('driver', { event: next })
     },

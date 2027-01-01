@@ -78,7 +78,7 @@ export async function temporaryProfile(prefix) {
   }
 }
 
-export function ownApplication(app, { beforeClose } = {}) {
+export function ownApplication(app, { beforeClose, afterClose, traceProcesses } = {}) {
   const child = app.process()
   const state = { contextClosed: false, pageClosed: false, crashed: false, exited: false }
   let monitor, finished, initial, surface
@@ -171,7 +171,7 @@ export function ownApplication(app, { beforeClose } = {}) {
     if (code !== 0 || signal) throw Error('测试应用异常退出 ' + (signal ?? code))
   }
 
-  async function shutdown(waits) {
+  async function shutdown(waits, failures) {
     if (state.exited) return verifyExit()
     await monitor?.dispose().catch(() => {})
     // 即使渲染端已断开，仍可从主进程取得本次实例的进程清单。退出请求会使这条连接也关闭。
@@ -179,36 +179,45 @@ export function ownApplication(app, { beforeClose } = {}) {
     waits.capture(processes)
     // 释放句柄、获取清单期间仍可能意外断开。等到真正要发起退出时才通知观察者。
     // 观察者只能同步记录，不能阻止正常退出或改写用于检查残留的清单。
-    let observation
-    try { beforeClose?.(processes.map(item => ({ ...item })), waits.read) }
-    catch (error) { observation = { error } }
+    try { beforeClose?.(processes.map(item => ({ ...item })), waits.read, waits.signalDelay) }
+    catch (error) { failures.push(error) }
     // 渲染端连接断开后 Playwright 的 close() 可能直接返回。先经主进程要求应用正常退出。
     if (state.contextClosed) {
       await app.evaluate(({ app }) => app.quit()).catch(error => {
         if (!state.exited) console.warn('等待主进程退出', error.message)
       })
     }
-    await app.close()
-    // 断连时 close 返回不代表进程结束。退出还会刷新曲库，必须收到启动进程的退出事件再开新资料。
-    await verifyExit()
+    // 退出命令可能已经送达但回执丢失。此时既不能重发，也不能越过管道和子进程检查去回收资料。
+    try { await app.close() }
+    catch (error) { failures.push(error) }
+    try { await verifyExit() }
+    catch (error) { failures.push(error) }
     await waitForProcesses(processes, waits.read)
-    if (observation) throw observation.error
   }
   async function stop() {
     // 两条控制连接都断开时无法确认正常退出。清理单独限时，失败后禁止重开。
-    const waits = processWaits()
+    const clock = traceProcesses ? () => ({ wall: Date.now(), tick: performance.now() }) : undefined
+    const waits = processWaits(undefined, clock)
+    const failures = []
     let timer
     try {
       await Promise.race([
-        shutdown(waits),
+        shutdown(waits, failures),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(Error('等待测试应用退出超时，进程 ' + child.pid)), 90000)
         })
       ])
+    } catch (error) {
+      failures.push(error)
     } finally {
       clearTimeout(timer)
+      // 在释放查询句柄前取末次快照。超时时仍活跃的进程不能被记成身份未知。
+      try { afterClose?.() }
+      catch (error) { failures.push(error) }
       waits.dispose()
     }
+    if (failures.length > 1) throw new AggregateError(failures, '关闭测试应用时发生多项错误')
+    if (failures.length) throw failures[0]
   }
   function close() {
     return finished ??= stop()
