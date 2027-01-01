@@ -46,6 +46,21 @@ function running(pid) {
     throw error
   }
 }
+// 桌面歌词、迷你窗可能在右键事件之后才接入调试通道。按实际角色取菜单，不能把下一个窗口当托盘。
+async function trayButton(app) {
+  const until = performance.now() + 30000
+  await app.evaluate(() => globalThis.triggerTray())
+  do {
+    const menu = app.windows().find(page => page.url().endsWith('#tray'))
+    if (menu) {
+      const button = menu.locator('.tray-quit')
+      await button.waitFor({ timeout: Math.max(1, until - performance.now()) })
+      return button
+    }
+    await delay(20)
+  } while (performance.now() < until)
+  throw Error('等待托盘菜单超时')
+}
 for (const scenario of process.argv.slice(2).length
   ? process.argv.slice(2)
   : ['main', 'minimized', 'hidden', 'floating', 'veto', 'blocked']) {
@@ -56,6 +71,7 @@ for (const scenario of process.argv.slice(2).length
   const app = await launchDebugApplication(() => electron.launch({ env, args: [resolve('.'), '--mute-audio'] }))
   const proc = app.process()
   let stop = false
+  let quitting = false
   const closed = new Promise((resolve) =>
     proc.once('exit', (code) => {
       stop = true
@@ -97,11 +113,7 @@ for (const scenario of process.argv.slice(2).length
         })
       )
     if (scenario === 'blocked' || scenario === 'veto') await main.evaluate((win) => win.hide())
-    const next = app.waitForEvent('window')
-    await app.evaluate(() => globalThis.triggerTray())
-    const menu = await next
-    const button = menu.locator('.tray-quit')
-    await button.waitFor()
+    const button = await trayButton(app)
     const value =
       scenario === 'hidden' ? 0.46 : scenario === 'blocked' ? 0.51 : scenario === 'veto' ? 0.62 : 0.43
     await send({ type: 'settings', patch: { volume: value } })
@@ -132,25 +144,44 @@ for (const scenario of process.argv.slice(2).length
       do {
         locked = busy()
         alive = trace.sample(locked, running)
-        if (clickError || (!locked && !alive)) break
+        if (clickError || (!locked && !alive && trace.childrenGone())) break
         await delay(Math.min(40, Math.max(0, deadline - performance.now())))
       } while (performance.now() < deadline)
       const observed = performance.now()
       await click
       if (clickError) throw clickError
       console.log(scenario, 'ms', Math.round(observed - start), 'main alive', alive, 'locked', locked)
+      if (locked || alive || !trace.childrenGone() || observed > deadline) {
+        // 先锁定本轮失败。继续观察自然退出，保留迟到阶段，不能拿后来的成功覆盖超时。
+        process.exitCode = 1
+        trace.mark('deadline-missed')
+        console.error('托盘退出超时', scenario, '7800 ms')
+        if (!trace.quitting()) throw Error('未收到应用退出通知')
+        // 启动器和主进程都可能先退出。此处只补齐最后一个原生句柄的实际时间，不重置失败。
+        while (!stop || !trace.childrenGone()) {
+          await delay(40)
+          trace.sample(busy(), running)
+        }
+        locked = busy()
+        alive = trace.sample(locked, running)
+      }
       assert.equal(locked, false)
       assert.equal(alive, false)
-      assert.ok(observed <= deadline, '观察到进程退出并释放资料锁时已超过时限')
       assert.equal(await closed, 0)
       assert.equal(JSON.parse(readFileSync(file, 'utf8')).prefs.volume, value)
+      trace.mark('verified')
     } finally {
+      quitting = trace.quitting()
       trace.report(scenario)
     }
+  } catch (error) {
+    // 单个场景准备失败也要保留后续场景，退出码与缺失样本分别判错。
+    process.exitCode = 1
+    console.error('托盘场景失败', scenario, error)
   } finally {
     if (!stop) {
-      await Promise.race([app.evaluate(({ app }) => app.exit(1)).catch(() => {}), delay(1500)])
-      if (!stop && proc.exitCode === null) proc.kill()
+      // 准备或点击失败时也走正常保存流程。已经进入退出阶段时不可重复触发。
+      if (!quitting) await app.evaluate(({ app }) => app.quit()).catch(() => {})
       await closed
     }
   }

@@ -163,8 +163,9 @@ async function trayRounds() {
         if (!line.startsWith('TRAY ')) return
         const { scenario, started, ms } = JSON.parse(line.slice(5))
         const at = started - epoch
-        const duration = Math.max(ms['browser-gone'], ms['profile-unlocked'])
-        records.push({ round, scenario, at, end: Number.isFinite(duration) ? at + duration : undefined })
+        const duration = Math.max(ms['browser-gone'], ms['profile-unlocked'], ms['children-gone'])
+        const passed = ms.verified !== undefined && ms['deadline-missed'] === undefined && Number.isFinite(duration)
+        records.push({ round, scenario, at, passed, end: Number.isFinite(duration) ? at + duration : undefined })
         console.log(label, line)
       })
     }
@@ -180,19 +181,21 @@ sample()
 console.log('系统负载', { samples, saturated, peak: Math.round(peak * 10) / 10, minFreeMiB: Math.floor(lowestFree / 2 ** 20) })
 if (tray) {
   for (const { label, first, last } of results) console.log(label, '计时用例观测区间', first, last)
-  const overlap = records.filter(({ at, end }) => end !== undefined && results.every(r => r.first <= at && r.last >= end) &&
+  const overlap = records.filter(({ at, end, passed }) => passed && end !== undefined && results.every(r => r.first <= at && r.last >= end) &&
     windows.some(w => w.start <= at && w.end >= end))
   const rounds = new Set(overlap.filter(r => r.scenario === 'minimized').map(r => r.round))
   console.log('三份全量与桌面同时运行期间完成的托盘退出', overlap.length, '最小化轮次', [...rounds])
+  const failed = records.filter(r => !r.passed)
+  console.log('托盘按时完成', records.length - failed.length, '未通过', failed.map(r => [r.round, r.scenario]))
   for (const row of records.filter(r => r.scenario === 'minimized')) {
     // 退出超时时仍展示截止前的负载，缺少退出信号的样本不算通过。
-    const until = row.end ?? row.at + 7800
+    const until = row.passed ? row.end : row.at + 7800
     const values = pressure.filter(p => p.at > row.at - 1000 && p.at <= until).map(p => Math.round(p.busy))
     console.log('最小化退出附近的系统占用率', row.round, values)
   }
-  if (rounds.size !== 3 || records.length !== 18) {
+  if (rounds.size !== 3 || records.length !== 18 || failed.length) {
     process.exitCode = 1
-    console.error('托盘场景或并发重叠不足，不能判为原负载通过')
+    console.error('托盘存在失败、场景缺失或并发重叠不足，不能判为原负载通过')
   }
 }
 for (const { label, pcm, downloads, vp9, controls, captions, recovery } of results) {

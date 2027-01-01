@@ -116,7 +116,12 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   await desk.locator('[data-tip*="恢复默认字号"]').click()
   await desk.locator('[data-tip*="显示选项"]').click()
   await waitForStrip(deskPanel)
-  await desk.locator('.desk-choices').hover()
+  // 扩窗后原按钮的屏幕坐标可能已经落在工具区外。沿新工具栏移入菜单，整个动作共用原时限。
+  const until = performance.now() + 3500
+  const remaining = () => ({ timeout: Math.max(1, until - performance.now()) })
+  await desk.locator('.desk-bar').hover(remaining())
+  await desk.locator('.desk-choices').hover(remaining())
+  await desk.locator('.editing .desk-choices:hover').waitFor(remaining())
   await snap('desktop-options', desk)
   await desk.getByText('靠左', { exact: true }).click()
   await desk.getByText('高对比', { exact: true }).click()

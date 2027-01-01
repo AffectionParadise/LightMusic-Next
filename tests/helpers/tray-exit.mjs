@@ -9,9 +9,16 @@ export async function observeTrayExit(instance, main) {
   }
   const proc = instance.process()
   const lines = proc.stderr && createInterface({ input: proc.stderr })
+  const helpers = new Set()
   lines?.on('line', line => {
     const match = /^LM-TRAY-EXIT (\d+) ([a-z-]+)$/.exec(line)
     if (match) mark(match[2], Number(match[1]))
+    const extra = /^LM-TRAY-HELPER (\d+)$/.exec(line)
+    if (extra) {
+      helpers.add(Number(extra[1]))
+      marks.delete('children-gone')
+      mark('assist-start')
+    }
     if (line.startsWith('Waiting for the debugger to disconnect')) mark('inspector-wait-observed')
   })
   proc.once('exit', () => mark('launcher-exit'))
@@ -28,11 +35,23 @@ export async function observeTrayExit(instance, main) {
     })
     app.prependOnceListener('before-quit', () => note('before-quit'))
     app.on('before-quit', event => note(event.defaultPrevented ? 'save-pending' : 'quit-accepted'))
-    app.once('will-quit', () => note('will-quit'))
+    // 最后启动的调度进程不在点击前的 Electron 快照里。只读记录，不将进程号写入测试结果。
+    const extra = []
+    process.getBuiltinModule('node:diagnostics_channel').channel('tracing:child_process.spawn:end')
+      .subscribe(({ process: child }) => {
+        if (child.spawnargs.some(arg => /[/\\]exitAssist\.js$/.test(arg))) extra.push(child)
+      })
+    app.once('will-quit', () => {
+      note('will-quit')
+      app.once('quit', () => {
+        for (const child of extra) if (child.pid) console.error('LM-TRAY-HELPER', child.pid)
+      })
+    })
     app.once('quit', () => note('quit'))
     process.once('exit', () => note('node-exit'))
-    return { browser: process.pid, processes: app.getAppMetrics().map(({ pid, type, creationTime }) =>
-      ({ pid, type, creationTime })) }
+    return { browser: process.pid, processes: app.getAppMetrics().map(({ pid, type, creationTime, name }) =>
+      ({ pid, type, creationTime, service: type === 'Utility' && ['Network Service', 'Audio Service', 'Video Capture'].includes(name)
+        ? name : type })) }
   })
   const children = processes.filter(child => child.pid !== browser)
   const waits = processWaits()
@@ -46,6 +65,8 @@ export async function observeTrayExit(instance, main) {
       last = performance.now()
     },
     mark,
+    quitting: () => marks.has('before-quit') || marks.has('quit'),
+    childrenGone: () => !children.length && !helpers.size,
     // 资料解锁、子进程退出、应用进程退出是独立信号。进程号只用于采样，不向任何进程发退出请求。
     sample(locked, running) {
       const now = performance.now()
@@ -65,10 +86,13 @@ export async function observeTrayExit(instance, main) {
         const { pid } = children[i]
         const state = waits.read(pid)
         if (state === 'active' || (state === 'unknown' && running(pid))) continue
-        const [{ type }] = children.splice(i, 1)
+        const [{ type, service }] = children.splice(i, 1)
+        if (service !== type && !children.some(child => child.service === service)) mark('last-' + service)
         if (!children.some(child => child.type === type)) mark('last-' + type)
       }
-      if (!children.length) mark('children-gone')
+      for (const pid of helpers) if (!running(pid)) helpers.delete(pid)
+      if (!helpers.size && marks.has('assist-start')) mark('assist-gone')
+      if (!children.length && !helpers.size) mark('children-gone')
       return pending
     },
     report(scenario) {
@@ -76,7 +100,7 @@ export async function observeTrayExit(instance, main) {
       waits.dispose()
       const ms = Object.fromEntries([...marks].map(([k, time]) => [k, time - started]))
       console.log('TRAY', JSON.stringify({ scenario, started, windowState, native, ms, maxPollGap: Math.round(gap),
-        remaining: children.map(p => p.type) }))
+        remaining: [...children.map(p => p.service), ...Array(helpers.size).fill('ExitAssist')] }))
     }
   }
 }
