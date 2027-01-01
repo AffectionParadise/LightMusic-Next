@@ -120,6 +120,7 @@
 | 维护任务 | 先看这里 | 再核对 |
 | --- | --- | --- |
 | 找到功能所属模块 | [目录与依赖](project-layout.md) · [分层检查](project-layout.md#分层与大文件检查) | [调用路径](architecture/architecture.md) |
+| 判断是否新增设置、放在哪里及何时生效 | [设置项设计与实施顺序](architecture/settings-design.md) | [偏好字段、重置与导出范围](reports/settings-inventory.md) |
 | 编写注释和整理目录 | [中文注释](../AGENTS.md#中文注释) | [文件归属与依赖方向](../AGENTS.md#文件归属与依赖方向) |
 | 查阅大文件拆分和冷启动数据 | [职责复查与实测](reports/architecture-large-files.md) | [并发回归](../tests/integration/gstreamer-startup.mjs) |
 | 查阅第八轮入口拆分与并发验收 | [第八轮报告](reports/architecture-round8.md) | [双份全量脚本](../tests/integration/parallel-suites.mjs) |
