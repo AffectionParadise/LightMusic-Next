@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync } from 'node:fs'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-const profile = mkdtempSync(join(tmpdir(), 'lightmusic-catalogue-'))
+await using temp = await temporaryProfile('lightmusic-catalogue-')
+const profile = temp.path
 const executablePath = process.env.PACKAGED_EXE && resolve(process.env.PACKAGED_EXE)
 const shots = process.env.LIGHTMUSIC_SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -16,7 +17,8 @@ const app = await electron.launch({
   cwd: executablePath ? profile : resolve('.'),
   env
 })
-const page = await app.firstWindow()
+await using session = ownApplication(app)
+const page = await session.firstWindow()
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.setDefaultTimeout(7000)
@@ -142,7 +144,8 @@ try {
     const header = page.locator('.playlist-summary')
     await open('rankId', '榜单', 'QS', '7036274230471712007')
     await header.locator('h2').filter({ hasText: '热歌榜' }).waitFor()
-    await header.getByText('已载入 1 首').waitFor()
+    // 汽水榜单返回完整快照，数量为总数。
+    await header.getByText('1 首', { exact: true }).waitFor()
     assert.match(await header.innerText(), /每周四更新/)
     assert.equal(await header.locator('.playlist-owner').count(), 0)
     await header.getByRole('button', { name: '收藏榜单' }).click()
@@ -182,6 +185,4 @@ try {
   console.error((await page.locator('body').innerText()).slice(-520), errors)
   await snapshot('failed')
   throw error
-} finally {
-  await app.close()
 }

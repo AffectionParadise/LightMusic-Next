@@ -93,7 +93,8 @@ export function connectCatalogue(
         if (detailKind === 'rank') {
           // 多数来源仅在目录发布榜单元数据。
           const item =
-            (!force && previous) ||
+            // 按编号打开详情时，首屏占位卡只有编号，仍需从目录取得真正的榜单名和说明。
+            (!force && previous?.name && previous.name !== id && previous) ||
             (await browse('rank', '', 1, signal, source, force)).items.find(
               (entry) => entry.kind === 'rank' && entityKey(entry) === key
             )
