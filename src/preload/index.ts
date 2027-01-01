@@ -119,9 +119,13 @@ listen<QueueUpdate>('state',update=>{
 })
 // 仅透明主窗口 HWND 需要柔和边缘。原生区域负责命中检测，Chromium 绘制亚像素覆盖。
 listen<MainCornerClip>('main-corner-clip', ({ radius, width, height, limit }) => {
-  // 分数 DPI 下 Chromium 会向右、向下取整。只扣掉超出原生客户区的余量，
-  // 并限制在一个取整单位内，避免拖动时尚未更新的尺寸裁掉新画面。
-  const inset = (size: number) => size ? `clamp(0px, 100% - ${size}px, ${limit}px)` : '0px'
+  // 分数 DPI 下 Chromium 向右、向下取整。超出一个取整单位说明这是放大前的旧尺寸，
+  // 此时不应扣掉任何像素。按当前帧的视口逐轴判断，避免等下一次 IPC 才补齐直边。
+  const inset = (size: number) => {
+    if (!size) return '0px'
+    const stale = `max(0, sign(100% - ${size + limit}px))`
+    return `calc(max(0px, 100% - ${size}px) * (1 - ${stale}))`
+  }
   document.documentElement.style.clipPath = radius > 0
     ? `inset(0 ${inset(width)} ${inset(height)} 0 round ${radius + 0.5}px)` : ''
 })

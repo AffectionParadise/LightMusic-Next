@@ -13,6 +13,7 @@ assert.equal(process.platform, 'win32', '需要 Windows 本地桌面')
 const pipMode = Number(release().split('.')[2]) < 22000 ? 'flat' : 'system'
 assert(process.argv.includes('--desktop-pixels'), 'Supply --desktop-pixels on a local desktop')
 const { checkWindowPixels, frameOrigin } = await import('../helpers/window-edge-pixels.mjs')
+const { checkPendingClip } = await import('../helpers/window-region.mjs')
 const only = process.argv.find((v) => v.startsWith('--only='))?.slice(7)
 const failures = []
 let runs = 0
@@ -223,6 +224,7 @@ await run('alpha', async ({ app, main, check }) => {
     await win.evaluate((w, n) => w.setSize(n, n - 230), width)
     await check(main, 'transparent resize ' + width, 'soft')
   }
+  await checkPendingClip(win, main)
 })
 
 await run('wallpaper', async ({ app, main, send, check }) => {

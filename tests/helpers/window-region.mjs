@@ -13,6 +13,37 @@ const pt = gdi.func('bool __stdcall PtInRegion(uintptr_t,int,int)')
 const free = gdi.func('bool __stdcall DeleteObject(uintptr_t)')
 const get = u.func('int __stdcall GetWindowRgn(uintptr_t,uintptr_t)')
 
+// 保留上一帧的实际裁剪规则，稳定复现新视口已经放大、原生尺寸消息尚未送达的顺序。
+// 测试层只改变内容底色，透明度仍由预加载生成的裁剪规则决定。
+export async function checkPendingClip(win, page) {
+  const previous = await page.evaluate(() => ({
+    clip: document.documentElement.style.clipPath, width: innerWidth, height: innerHeight
+  }))
+  assert.match(previous.clip, /^inset\(/)
+  const layer = await win.evaluate((w, clip) => w.webContents.insertCSS(
+    'html{clip-path:' + clip + '!important}html::after{content:"";position:fixed;inset:0;' +
+    'background:#4b3a1b;z-index:2147483647;pointer-events:none}'), previous.clip)
+  try {
+    await win.evaluate(w => {
+      const [width, height] = w.getSize()
+      w.setSize(width + 44, height + 40)
+    })
+    await page.waitForFunction(old => innerWidth > old.width && innerHeight > old.height &&
+      document.documentElement.style.clipPath !== old.clip, previous)
+    const edge = await win.evaluate(async w => {
+      const img = await w.webContents.capturePage()
+      const { width, height } = img.getSize()
+      const pixels = img.toBitmap()
+      const alpha = (x, y) => pixels[(y * width + x) * 4 + 3]
+      return [alpha(width - 1, height >> 1), alpha(width >> 1, height - 1)]
+    })
+    assert.deepEqual(edge, [255, 255], '旧裁剪尺寸不能在放大后的右边或底边露出桌面')
+    console.log('PASS transparent pending resize', edge)
+  } finally {
+    await win.evaluate((w, key) => w.webContents.removeInsertedCSS(key), layer)
+  }
+}
+
 export function checkRegion(
   hwnd,
   scale,

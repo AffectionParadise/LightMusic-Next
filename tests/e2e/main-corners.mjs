@@ -7,7 +7,7 @@ import koffi from 'koffi'
 import { _electron as electron } from 'playwright'
 
 if (process.platform !== 'win32') process.exit(0)
-const { checkRegion } = await import('../helpers/window-region.mjs')
+const { checkPendingClip, checkRegion } = await import('../helpers/window-region.mjs')
 const user = koffi.load('user32.dll')
 const shape = user.func('int __stdcall GetWindowRgnBox(uintptr_t, void *)')
 const frame = Buffer.alloc(16)
@@ -60,6 +60,7 @@ for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
       })
       await win.evaluate(() => new Promise((resolve) => setImmediate(resolve)))
       await check(true, 'resize')
+      if (playerMaterial === 'transparent') await checkPendingClip(win, page)
       await patch({ shadow: false, uiZoomEnabled: true, uiZoomStep: 80 })
       await check(true, 'without shadow at 80% zoom')
       await send({ type: 'min' })
