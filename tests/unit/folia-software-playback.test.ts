@@ -6,7 +6,7 @@ import { createLiziSession } from '../../src/folia/liziSession'
 
 it.each([
   'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
-  'lizi-561-popart', 'lizi-628-paperflash'
+  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-631-startrack'
 ])(
   '相同时间换歌词时 %s 交接快照，不重建画布或提前切换原词',
   id => {
@@ -36,7 +36,7 @@ const resets = [
 ]
 const readsTime = [
   'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
-  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-582-tunnel', 'lizi-614-portal'
+  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-631-startrack', 'lizi-582-tunnel', 'lizi-614-portal'
 ]
 const plugin = '../../third-party/folia/build-renderer.mjs'
 async function transform(name: string) {
@@ -61,13 +61,22 @@ it.each([...resets, ...readsTime])('%s 首帧、换词、改色与换歌均按�
     audio: { getBands: () => ({ bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }) }
   }
   const session = createLiziSession(id, first)!
+  let signal: ((event: unknown) => void) | undefined, pending = false
+  const child = { postMessage: (packet: typeof messages[number]) => messages.push(packet) }
   const element = () => ({
-    style: {}, setAttribute() {}, appendChild() {}, isConnected: true, clientWidth: 300, clientHeight: 200,
+    style: {},
+    setAttribute(key: string) { if (key === 'data-folia-initializing') pending = true },
+    removeAttribute(key: string) { if (key === 'data-folia-initializing') pending = false },
+    appendChild() {}, isConnected: true, clientWidth: 300, clientHeight: 200,
     addEventListener(event: string, callback: typeof load) { if (event === 'load') load = callback },
-    contentWindow: { postMessage: (packet: typeof messages[number]) => messages.push(packet) }
+    contentWindow: child
   })
   runInNewContext(body + '\nmountStage(container, ctx)', {
     ctx: session.context, STAGE_HTML: '<head></head>', container: element(), document: { createElement: element },
+    window: {
+      addEventListener(_type: string, callback: typeof signal) { signal = callback },
+      removeEventListener() { signal = undefined }
+    },
     ResizeObserver: class {
       constructor(private callback: () => void) {}
       observe() { this.callback() }
@@ -90,7 +99,21 @@ it.each([...resets, ...readsTime])('%s 首帧、换词、改色与换歌均按�
   change()
   draw(10)
   expect(messages).toHaveLength(0)
-  load()
+  if (['lizi-552-rainpavilion', 'lizi-559-highway', 'lizi-563-arcade'].includes(id)) {
+    const notify = (type: string, source: unknown = child) => signal!({ source, data: { __c100: 1, type } })
+    notify('ready', null)
+    notify('ready', {})
+    notify('lm-painted')
+    expect(pending).toBe(true)
+    expect(messages).toHaveLength(0)
+    notify('ready')
+    notify('ready')
+    notify('lm-painted', {})
+    expect(pending).toBe(true)
+    notify('lm-painted')
+    expect(pending).toBe(false)
+    expect(signal).toBeUndefined()
+  } else load()
   expect(messages.find(item => item.type === 'init')?.payload).toMatchObject({ accent: [1, 1, 1] })
   const key = take('云')
   time = 3

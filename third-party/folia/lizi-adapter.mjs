@@ -24,7 +24,7 @@ function relayBands(code, replace, ready, lastLive, spectrum = false) {
 }
 
 // 旧桥每次绘制都重算颜色区间并跨文档发送整句。歌词与主题在宿主中按不可变快照更新。
-export function adaptLiziPlayback(code, replace) {
+export function adaptLiziPlayback(code, replace, needsPaint) {
     code = relayBands(code, replace, 'keywordReady', 'lastLive');
     code = replace(code, 'let lastLive = 0;', `let lastLive = 0;
     let content = ctx.readLiziSong?.() ?? ctx;
@@ -33,8 +33,25 @@ export function adaptLiziPlayback(code, replace) {
     // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
     code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
     code = replace(code, "id: 'folia',", "id: content.songKey ?? 'folia',");
+    // 这三个舞台的 ready 仅表示能接收歌词。空白文档的 load 不得消耗唯一一次初始化。
+    // 只让当前子文档在接收首稿且提交实际绘制后解除等待，卸载时移除监听。
+    if (needsPaint) {
+        code = replace(code, '    container.appendChild(root);', `    const stageSignal = ({source, data}) => {
+        if (!source || source !== frame.contentWindow || data?.__c100 !== 1 || !root.isConnected) return;
+        if (!keywordReady && data.type === 'ready') {
+            keywordReady = true;
+            initialize(ctx.lyricTime.get());
+        } else if (keywordReady && data.type === 'lm-painted') {
+            root.removeAttribute('data-folia-initializing');
+            window.removeEventListener('message', stageSignal);
+        }
+    };
+    root.setAttribute('data-folia-initializing', '');
+    window.addEventListener('message', stageSignal);
+    container.appendChild(root);`);
+    }
     code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
-        `frame.addEventListener('load', () => {
+        needsPaint ? '' : `frame.addEventListener('load', () => {
             keywordReady = true;
             initialize(ctx.lyricTime.get());
         }, { once: true });`);
@@ -129,6 +146,15 @@ export function adaptLiziBridge(code, replace) {
         '            });\n' +
         '            mountStage.observe(host);');
     code = replace(code, 'clearTimeout(fallbackStart);', 'mountStage.disconnect();');
+    // 挂载前 contentWindow 为空。旧文档移除后排队的消息也可能没有来源，不能让它消耗唯一一次初始化。
+    code = replace(code, 'if (event.source !== frame.contentWindow) return;',
+        'if (disposed || !event.source || event.source !== frame.contentWindow) return;');
+    // 在真正的舞台文档内确认脚本已装好。保留模组主动发来的 ready，空白页的 load 不再代表就绪。
+    code = replace(code, 'const bootDom = () => {', `const bootDom = () => {
+        window.parent.postMessage({ __c100: 1, type: 'ready' }, '*');`);
+    code = replace(code, "frame.addEventListener('load', () => { pageLoaded = true; sendUploadedFonts(); maybeStart(); });", '');
+    code = replace(code, "if (data.type === 'ready') { pageLoaded = true;",
+        "if (data.type === 'ready' && !pageLoaded) { pageLoaded = true;");
     code = replace(code, "id: String(song.id ?? 'folia'),", "id: content.songKey ?? String(song.id ?? 'folia'),");
     // 共享桥可能因文档、字体或主题先于绘制回调就绪。霓虹雨巷在初始化中立即生成歌词，
     // 因此要先校准时钟并读取新快照。其他共享舞台保持原有的首帧发送顺序。
@@ -292,9 +318,161 @@ function adaptRedraw(id, source, replace) {
         }`);
 }
 
+// 烟雨江南与落日公路各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。
+// 此函数会原样注入舞台的独立文档，不引用构建器的闭包。
+function pausedScene() {
+    let lastTime;
+    const refresh = () => { lastTime = undefined; };
+    window.addEventListener('message', ({source, data}) => {
+        if (source === parent && data?.__c100 === 1 &&
+            (data.type === 'init' || data.type === 'kw' || data.type === 'setting')) refresh();
+    });
+    for (const type of ['resize', 'pointermove', 'pointerup', 'mousemove', 'webglcontextrestored'])
+        window.addEventListener(type, refresh, true);
+    return (state, ready) => {
+        if (state.playing || !ready) {
+            refresh();
+            return true;
+        }
+        if (state.t === lastTime) return false;
+        lastTime = state.t;
+        return true;
+    };
+}
+
+function adaptPausedScene(id, source) {
+    let html = source.replaceAll('\r\n', '\n');
+    function change(anchor, patch) {
+        const at = html.indexOf(anchor);
+        if (at < 0 || at !== html.lastIndexOf(anchor)) throw Error(id + ' 的绘制锚点缺失或重复：' + anchor);
+        html = html.slice(0, at) + patch + html.slice(at + anchor.length);
+    }
+    const rain = id === 'lizi-552-rainpavilion';
+    const arcade = id === 'lizi-563-arcade';
+    const software = 'window.__lmSoftwarePlayback === true';
+    const frame = 'function frame(now){\n  var js0 = performance.now();';
+    change(frame, `var lmPausedDraw = ${software} ? (${pausedScene.toString()})() : null;
+${frame}
+  if (lmPausedDraw && !lmPausedDraw(S, ${rain ? 'GL_OK' : 'sceneReady'})) {
+    lastNow = now;
+    requestAnimationFrame(frame);
+    return;
+  }`);
+    // 渲染器构造晚于文档就绪。只在收到初始歌词、目标画布实际出帧后通知父窗口。
+    const drawn = rain ? 'renderer.render(scene, camera);' : 'if (sceneReady) renderScene(dt, now);';
+    change('var readySent = false;', `var readySent = false, lmPainted = false, lmReceived = false;
+window.addEventListener("pagehide", function(event){
+  if (!event.persisted && renderer) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+});`);
+    if (rain) change('S.lines = normLines(p.lines);', 'S.lines = normLines(p.lines); lmReceived = true;');
+    change(drawn, drawn + `
+    if (!lmPainted && ${rain ? 'lmReceived' : 'sceneReady && initReceived'} && renderer.info.render.calls > 0 &&
+        !renderer.getContext().isContextLost()) {
+      lmPainted = true;
+      parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');
+    }`);
+    if (rain) {
+        // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
+        change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);
+        // 软件绘制先交付实景中的船、近岸、河面、倒影和歌词。额外的波纹、雾、雨和远景
+        // 各有独立材质，集中在首帧上传会阻塞软件着色器编译，随远处街道分批装入。
+        const details = '  buildRings();\n  buildWakes();\n  buildMist();\n  buildRain();\n  buildBirds();';
+        change(details, '  if (!lmPausedDraw) {\n' + details + '\n  }');
+        // 即使暂停也要补绘，滚动期间补入的街道沿用当前位移，不能留出空隙。
+        change('for (var i = 0; i < NCHUNK; i++) buildChunk(i);', `var count = lmPausedDraw ? 1 : NCHUNK;
+  for (var i = 0; i < count; i++) buildChunk(i);
+}
+function lmExtendChunk(){
+  if (!lmPausedDraw || !renderer || renderer.getContext().isContextLost() || chunks.length >= NCHUNK) return;
+  var index = chunks.length;
+  buildChunk(index);
+  if (index === 1) { buildRings(); buildWakes(); }
+  if (index === 2) { buildMist(); buildRain(); }
+  if (index === 3) buildBirds();
+  var z = chunks[0].parent.position.z - index * CHUNK;
+  var edge = CAM_Z + CHUNK / 2 + 0.6;
+  if (z <= edge - PERIOD) z += PERIOD;
+  chunks[index].parent.position.z = z;
+  lmPausedDraw(S, false);
+  if (chunks.length < NCHUNK) requestAnimationFrame(lmExtendChunk);`);
+        const painted = "parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');";
+        change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendChunk);');
+        // 不让毛坯画布与真实首句竞争同一条软件绘制队列。
+        change('try { initWorld(); }', 'try { sendReady(); initWorld(); }');
+        change('renderer.render(scene, camera);', 'if (!lmPausedDraw || lmReceived) renderer.render(scene, camera);');
+        // 暂停时环境时钟速度只有正常的三分之一。直接补全淡入，恢复播放时不重新变暗。
+        const fade = 'var fade = clamp((AT - lyricMeta.born) / 0.45, 0, 1);';
+        change(fade, `if (lmPausedDraw && !S.playing) lyricMeta.born = AT - 1;
+  ${fade}`);
+        change('var age = AT - gh.t0;', 'var age = lmPausedDraw && !S.playing ? 0.5 : AT - gh.t0;');
+        // 共用的光晕纹理由场景持有，不随单个字形一同释放。
+        change('if (m.map) { try { m.map.dispose();', 'if (m.map && m.map !== glowTex) { try { m.map.dispose();');
+    } else {
+        // 街机初始化晚于 ready。首次绘制及延迟重排都要唤醒静止画面，旧字形不能滞留在新稿上。
+        if (arcade) {
+            change('canvas: canvas, antialias: true, alpha: false', 'canvas: canvas, antialias: !lmPausedDraw, alpha: false');
+            change('layoutStamp++; activeKey = "";', 'layoutStamp++; activeKey = ""; if (lmPausedDraw) lmPausedDraw(S, false);');
+            change('var age = (now - de.outStart) / 1000;', 'var age = lmPausedDraw && !S.playing ? 3 : (now - de.outStart) / 1000;');
+            const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
+            for (const lead of ['powerPreference: "high-performance" });\n  ', 'if (renderer){\n    '])
+                change(lead + ratio, lead + 'renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
+            return html;
+        }
+        // 软件渲染先建立天空、夕阳、公路、歌词和后处理。额外材质在真实帧提交后分批创建，
+        // 避免紧接着另一场景切入时，星空、远山和路侧设施与本句一起等待着色器。
+        const road = `  buildSky();
+  buildStars();
+  buildSun();
+  buildMountains();
+  buildRoad();
+  buildSideRails();
+  buildPylons();
+  buildGantries();
+`;
+        change(road, `  if (lmPausedDraw) {
+    buildSky();
+    buildSun();
+    buildRoad();
+  } else {
+${road}  }
+`);
+        change('function buildSky(){', `var lmRoadPart = 0;
+function lmExtendRoad(){
+  if (!lmPausedDraw || !renderer || renderer.getContext().isContextLost() || lmRoadPart >= 3) return;
+  if (lmRoadPart === 0) buildMountains();
+  if (lmRoadPart === 1) { buildStars(); buildSideRails(); }
+  if (lmRoadPart === 2) { buildPylons(); buildGantries(); }
+  lmRoadPart++;
+  lmPausedDraw(S, false);
+  if (lmRoadPart < 3) requestAnimationFrame(lmExtendRoad);
+}
+function buildSky(){`);
+        const painted = "parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');";
+        change(painted, painted + ' if (lmPausedDraw) requestAnimationFrame(lmExtendRoad);');
+        change(drawn, 'if (sceneReady && (!lmPausedDraw || initReceived)) renderScene(dt, now);');
+        // 后处理目标取自主画布尺寸。首次建立和缩放时必须使用相同的倍率。
+        change('canvas: cv, antialias: true, alpha: false', 'canvas: cv, antialias: !lmPausedDraw, alpha: false');
+        const ratio = 'renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));';
+        for (const lead of ['powerPreference: "high-performance" });', 'camera.updateProjectionMatrix();']) {
+            change(lead + '\n  ' + ratio, lead + '\n  renderer.setPixelRatio(lmPausedDraw ? 0.5 : Math.min(2, window.devicePixelRatio || 1));');
+        }
+        // 首帧的扫描线尚未进入字形。停在新句时直接呈现完成态，并立即回收离场文字。
+        change('var pOut = clamp(aOut / 0.78, 0, 1);', 'var pOut = lmPausedDraw && !S.playing ? 1 : clamp(aOut / 0.78, 0, 1);');
+        const age = 'var age = (now - e.born) / 1000;';
+        change(age, `if (lmPausedDraw && !S.playing) e.born = Math.min(e.born, now - 1000);
+  ${age}`);
+    }
+    return html;
+}
+
 export function adaptLiziStage(id, code, replace) {
     const start = code.indexOf('export default ') + 'export default '.length;
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
+    if (id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway' || id === 'lizi-563-arcade')
+        return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
     if (redrawStages.has(id)) html = adaptRedraw(id, html, replace);
     if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';
     if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);

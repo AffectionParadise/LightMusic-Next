@@ -17,6 +17,25 @@ export function minifiedPrecision(code) {
 }
 
 export function embeddedPrecision(code) {
+  // 文闪的独立 Pixi 时钟已停用。换词时调校、歌曲元数据、场景和时钟更新
+  // 原本各画一次。软件后端只允许最新交接完成后按当前时钟提交完整画面。
+  const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+  code = 'import { isSoftwarePlayback } from ' + helper + ';\n' + code.replaceAll('\r\n', '\n')
+  code = once(code, '  renderOnce() {\n    this.destroyed || !this.app.canvas.isConnected',
+    '  renderOnce() {\n    if (this.lmPendingSong != null) return;\n    this.destroyed || !this.app.canvas.isConnected')
+  code = once(code, `    c.setTuning(A()), c.setSongMetadata(z());
+    const Y = C, ie = yn() ? performance.now() : 0;
+    if (await c.swapSong(G, l.signal), ie &&`, `    const Y = C, ie = yn() ? performance.now() : 0;
+    const target = c, defer = isSoftwarePlayback() && target.options.paused;
+    if (defer) target.lmPendingSong = Y;
+    try {
+      target.setTuning(A());
+      target.setSongMetadata(z());
+      await target.swapSong(G, l.signal);
+    } finally {
+      if (defer && target.lmPendingSong === Y) target.lmPendingSong = null;
+    }
+    if (ie &&`)
   const check = 't && t.getShaderPrecisionFormat && (oc = t.getShaderPrecisionFormat(t.FRAGMENT_SHADER, t.HIGH_FLOAT).precision ? "highp" : "mediump");'
   return once(code, check, `try {
         if (t?.getShaderPrecisionFormat?.(t.FRAGMENT_SHADER, t.HIGH_FLOAT)?.precision) oc = "highp";
@@ -112,6 +131,37 @@ export function client(source) {
                     announceFrame = false;
                     host.removeAttribute('data-folia-initializing');
                     host.dispatchEvent(new Event('lm-first-draw', {bubbles: true}));
+                }`)
+  // 花笺的导演按去标点的文本复用方向，但每次挂载须使用本次分析的字时刻和断句。
+  code = once(code, 'const ensure = ({song, lines, theme, duration}) => {\n            const analysis = analyzeLyrics(lines);',
+    'const ensure = ({song, lines, theme, duration, analysis = analyzeLyrics(lines)}) => {')
+  code = once(code, 'const entry = ensure({song, lines, theme, duration});',
+    'const currentAnalysis = analyzeLyrics(lines); const entry = ensure({song, lines, theme, duration, analysis: currentAnalysis});')
+  code = once(code, 'return entry.analysis;', 'return currentAnalysis;')
+  // 只替换本曲的计划和在场文字，复用 Pixi 渲染器与已链接的程序。卸载时释放最新的导演订阅。
+  code = once(code, 'const handle = director.attach({\n                song: ctx.song,\n                lines: ctx.lines,',
+    `let activeLines = ctx.readStageLines?.() ?? ctx.lines;
+            const attachLyrics = lines => director.attach({
+                song: ctx.song,
+                lines,`)
+  code = once(code, '                live\n            });\n            const seed = hashString(ctx.seed',
+    '                live\n            });\n            let handle = attachLyrics(activeLines);\n            const seed = hashString(ctx.seed')
+  code = once(code, 'const offUpdate = handle.onUpdate(() => applyPlan());',
+    'let offUpdate = handle.onUpdate(() => applyPlan());')
+  code = once(code, 'if (disposed || !plan) return;', `if (disposed || !plan) return;
+                const incoming = ctx.readStageLines?.();
+                if (incoming && incoming !== activeLines) {
+                    const previous = handle;
+                    const replacement = attachLyrics(incoming);
+                    offUpdate();
+                    previous.detach();
+                    activeLines = incoming;
+                    handle = replacement;
+                    offUpdate = handle.onUpdate(() => applyPlan());
+                    scenes.rebuild();
+                    lastTime = clock = null;
+                    particles.onSeek(ctx.lyricTime.get());
+                    applyPlan();
                 }`)
   code = once(code, 'const offFrame = ctx.onFrame(frame);', 'const offFrame = ctx.onFrame(() => { if (ready) frame(); });')
   // 先注册释放回调，限制驱动等待时长，卸载后停止查询状态。暂停的预览也在此绘制。

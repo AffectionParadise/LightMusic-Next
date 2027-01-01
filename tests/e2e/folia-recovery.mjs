@@ -128,33 +128,45 @@ try {
   console.log('舞台恢复后帧回调、堆采样和月落星阶首绘均正常', { restarts, seconds: after.time - before.time })
 
   if (process.platform === 'win32') {
-    // 最小化超过三秒会主动卸载舞台。等待实际卸载，区别于脚本加载失败时的自动重建。
-    await win.evaluate(win => win.minimize())
-    try {
-      await page.locator('main > iframe.folia').waitFor({ state: 'detached', timeout: 12000 })
-      assert.ok(current.isDetached())
-      assert.ok(await win.evaluate(win => win.isMinimized()))
-    } finally {
-      await win.evaluate(win => win.restore())
-    }
-    const resumed = await activeStage(page, 'partita')
-    assert.notEqual(resumed, current)
-    await check(resumed)
-    const binding = await bindStage(page, resumed)
-    try {
-      const { result } = await binding.dev.send('Runtime.evaluate', {
-        contextId: binding.stageContext, expression: 'new Promise(resolve => requestAnimationFrame(resolve))',
-        awaitPromise: true, timeout: 8000
-      })
-      assert.ok(result.value > 0)
-      const continued = await clock()
-      assert.equal(continued.session, before.session)
-      assert.ok(continued.playing && continued.time > after.time)
-      assert.equal(restarts, 1)
-      assert.deepEqual(errors, [])
-      console.log('最小化卸载再恢复后仍为同一次播放，已收到新文档的动画帧')
-    } finally {
-      await binding.dev.detach().catch(() => {})
+    // 最小化超过三秒会主动卸载舞台。等实际卸载和新画布出图，不能把容器重建当作画面恢复。
+    let active = current
+    let previous = after.time
+    for (const mode of ['partita', 'mod:moonfall:moonfall', 'nebbia']) {
+      if (mode !== 'partita') {
+        await send({ type: 'settings', patch: { style: mode } })
+        assert.equal(await activeStage(page, mode), active)
+        await checkPainting(active, mode)
+      }
+      await win.evaluate(win => win.minimize())
+      try {
+        await page.locator('main > iframe.folia').waitFor({ state: 'detached', timeout: 12000 })
+        assert.ok(active.isDetached())
+        assert.ok(await win.evaluate(win => win.isMinimized()))
+      } finally {
+        await win.evaluate(win => win.restore())
+      }
+      const resumed = await activeStage(page, mode)
+      assert.notEqual(resumed, active)
+      await check(resumed)
+      const binding = await bindStage(page, resumed)
+      try {
+        const { result } = await binding.dev.send('Runtime.evaluate', {
+          contextId: binding.stageContext, expression: 'new Promise(resolve => requestAnimationFrame(resolve))',
+          awaitPromise: true, timeout: 8000
+        })
+        assert.ok(result.value > 0)
+        if (mode !== 'partita') await checkPainting(resumed, mode)
+        const continued = await clock()
+        assert.equal(continued.session, before.session)
+        assert.ok(continued.playing && continued.time > previous)
+        assert.equal(restarts, 1)
+        assert.deepEqual(errors, [])
+        console.log('舞台卸载后恢复原动效和播放时钟', mode, continued.time)
+        previous = continued.time
+        active = resumed
+      } finally {
+        await binding.dev.detach().catch(() => {})
+      }
     }
   }
 } finally {
@@ -168,3 +180,35 @@ try {
   }
 }
 assert.equal(proc.exitCode, 0)
+
+// 只跟踪当前可见画布的最终绘制。雾笺的离屏纹理和月落星阶同帧的多次叠加不重复计数。
+async function checkPainting(frame, mode) {
+  const selector = mode === 'nebbia'
+    ? '[data-visualizer-style="nebbia"]:not([inert]) canvas'
+    : '.is-moonfall.is-painted canvas'
+  const canvas = frame.locator(selector).first()
+  await canvas.waitFor({ state: 'visible' })
+  await canvas.evaluate((element, webgl) => {
+    const ctx = element.getContext(webgl ? 'webgl2' : '2d')
+    const method = webgl ? 'drawArrays' : 'drawImage'
+    const draw = ctx[method]
+    const times = new Set()
+    ctx[method] = function (...args) {
+      const value = Reflect.apply(draw, this, args)
+      if (element.isConnected && !element.closest('[inert]') && element.width && element.height &&
+          (!webgl || this.getParameter(this.DRAW_FRAMEBUFFER_BINDING) === null)) {
+        times.add(document.timeline.currentTime)
+      }
+      if (times.size >= 3) {
+        ctx[method] = draw
+        window.paintedCanvas = element
+      }
+      return value
+    }
+  }, mode === 'nebbia')
+  await frame.waitForFunction(selector => {
+    const element = document.querySelector(selector)
+    return element && element === window.paintedCanvas && element.checkVisibility()
+  }, selector, { timeout: 8000 })
+  await frame.evaluate(() => { delete window.paintedCanvas })
+}

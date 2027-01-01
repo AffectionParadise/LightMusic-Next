@@ -10,7 +10,7 @@ import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
 import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setCinemaRoom } from '../../audio/cinemaRoom'
 import { captionContent, stageDecoration, stageTimeline } from '../../../../core/foliaCaptions'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
@@ -61,7 +61,10 @@ function stageBlend(value: unknown) {
 
 // 町景异步编译着色器，画布挂载和实际首帧之间可能相隔数秒。
 // 这些样式在纯软件后端会把全屏绘制排到下一次定位之后。只限播放页，并保留用户更低的上限。
-const softwareScenes = new Set(['hanabi', 'machi', 'nebbia', 'mod:wenflash:wenflash'])
+const softwareScenes = new Set([
+  'lumiere', 'hanabi', 'machi', 'nebbia', 'mod:wenflash:wenflash',
+  'mod:lizi-552-rainpavilion:stage', 'mod:lizi-559-highway:stage'
+])
 
 function loadTimeout(mode: string, software?: boolean) {
   return mode === 'machi' ? 20000 : software ? 15000 : 10000
@@ -275,7 +278,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       setCinemaRoom(port,null)
     }
   },[port,wallpaper,studio,display.cinema?.enabled,display.cinema?.spatial])
-  useEffect(() => {
+  // 同一提交内依次排入配置、新连接的采样器和时钟。暂停定位无法依赖下一次播放采样补发。
+  useLayoutEffect(() => {
     if (!port) return
     const original = p.foliaColor === 'original'
     const side = theme.mode === 'LIGHT' ? 'light' : 'dark'
@@ -395,7 +399,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     if (port && overlap) return bindOverlap(port, overlap)
   }, [port, overlap])
   const reader = useRef<ReturnType<typeof spectrumFrameScheduler.attachStage> | undefined>(undefined)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!port) return
     const stage = reader.current = spectrumFrameScheduler.attachStage()
     return () => {
@@ -404,7 +408,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     }
   }, [port])
   // 切换后立即发一次时钟锚点。只有独立运行的工作室需要窗口调度器继续提供合成帧。
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = reader.current
     if (!port || activePort.current !== port || !stage) return
     const buffering = clock.session !== s.session || !!clock.buffering
@@ -467,10 +471,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
             setStageState(previous => typeof previous === 'object' && previous.blend
               ? { blend: previous.blend } : 'loading')
             window.clearTimeout(watchdog.current)
-            // 软件着色器冷启动可能超过常规时限，避免首帧刚完成又销毁已有歌词与时钟。
+            // 端口可跨多次切换复用。按本次舞台收到的渲染配置计时，不能沿用窗口初次加载时的状态。
             watchdog.current = window.setTimeout(() => {
               if (!stageReady.current) retryStage(port1, 'style-timeout')
-            }, loadTimeout(data.mode, limitStage))
+            }, loadTimeout(data.mode, data.softwareStage === true))
           } else if (data?.stageStatus === 'ready') {
             if (requestedMode.current !== data.mode) return
             onPreviewFallback?.(data.rendered === data.mode ? '' : data.mode)

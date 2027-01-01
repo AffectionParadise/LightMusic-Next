@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import { scaleTarget } from './scaleTarget'
 import { stageBlendFrame, watchStageBlend } from './stageBackground'
 
@@ -45,7 +46,7 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
         return
       }
       const preparing = root?.querySelector('[data-folia-initializing]:not([inert] *)')
-      // 町景先插入隐藏画布，编译和第一次 renderFrame 完成后才由运行时解除隐藏。
+      // 町景先插入隐藏画布。软件绘制还需等首次提交的栅栏完成，画布可见时可能仍在排队。
       // 只看外壳的子节点会让副轨先于原词出现，旧场景的画布也不能充当首帧。
       // 上游在无法创建 WebGL 上下文时会显示居中的纯文字原词，仍应同步它的副轨。
       const plain = rendered === 'machi' && root?.querySelector('.pointer-events-none.flex.items-center.text-center:not([inert] *)')
@@ -57,7 +58,7 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
             visibilityProperty: true, opacityProperty: true
           }))
         : rendered === 'machi' && !plain?.textContent?.trim() && !Array.from(root?.querySelectorAll('canvas') ?? [])
-        .some(canvas => !canvas.closest('[inert]') && canvas.clientWidth && canvas.clientHeight &&
+        .some(canvas => !canvas.closest('[inert]') && !canvas.hasAttribute('data-lm-pending') && canvas.clientWidth && canvas.clientHeight &&
           canvas.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
       // 首帧可能只挂载外层容器。不能把内层尚未挂载误报成已切换到普通混合。
       const waitingForBlend = followBlend && !stageBlendFrame(rendered, root)
@@ -71,7 +72,9 @@ export function StageReady({ port, mode, rendered, timeout = 5000, selection, on
         if (!cancelled) port.postMessage({ stageStatus: 'blend', mode, blend })
       })
       stopBlend = watcher?.stop
-      onDraw(selection)
+      // 首次确认时才挂载副轨。必须先提交对应的文字层，再允许宿主将这个舞台当作就绪。
+      flushSync(() => onDraw(selection))
+      if (cancelled) return
       port.postMessage({ stageStatus: 'ready', mode, rendered, blend: watcher?.initial })
     }
     frame = requestAnimationFrame(check)

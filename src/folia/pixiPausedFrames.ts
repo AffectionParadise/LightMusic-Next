@@ -1,6 +1,10 @@
 // 仅作用于本舞台文档。硬件渲染、预览与逐帧导出保留上游同步绘制。
 let software = false
 
+export function isSoftwarePlayback() {
+  return software
+}
+
 export function setSoftwarePlayback(enabled: boolean) {
   software = enabled
 }

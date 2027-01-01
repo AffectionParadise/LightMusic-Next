@@ -2,9 +2,86 @@ import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 
 const observer = '../helpers/folium-observer.mjs'
-const { installPaintDelay, observeEmbeddedDraws } = await import(observer)
+const { installPaintDelay, observeEmbeddedDraws, observeStageDocument } = await import(observer)
 const trace = '../helpers/folium-trace.mjs'
-const { compareFoliumStalls, summarizeTrace } = await import(trace)
+const { captureCompositor, compareFoliumStalls, summarizeTrace, watchFoliumClocks } = await import(trace)
+
+it('起播诊断在记录首帧后才允许播放，追踪流推迟到测量完成后读取', async () => {
+  const events: string[] = []
+  let complete!: (event: unknown) => void
+  const cdp = {
+    once(_: string, fn: typeof complete) { complete = fn },
+    send: async (name: string) => {
+      events.push(name)
+      if (name === 'Tracing.end') complete({ stream: 'sample', dataLossOccurred: false })
+      if (name === 'IO.read') return {
+        eof: true, data: JSON.stringify({ traceEvents: [{ pid: 1, tid: 1, name: 'lm-folium-stop', ts: 200000 }] })
+      }
+    },
+    detach: () => events.push('detach')
+  }
+  const page = {
+    context: () => ({ newCDPSession: () => cdp }),
+    evaluate: async (_: unknown, options: { startup: boolean, ms: number }) => {
+      expect(options).toMatchObject({ startup: true, ms: 12000 })
+      events.push('observe')
+      return { span: 88 }
+    }
+  }
+  const read = await captureCompositor(page, 193, '--trace-start', () => events.push('play'))
+  expect(events).toEqual(['Tracing.start', 'observe', 'play', 'Tracing.end'])
+  expect(await read()).toMatchObject({ spanMs: 88, covered: false })
+  expect(events.slice(4)).toEqual(['IO.read', 'IO.close', 'detach'])
+})
+
+it('整曲同时记录媒体、音频图和实际经过时间，预热轨和缓冲恢复不重置起点', () => {
+  const page = { foliumTrace: {} }
+  let now = 530
+  runInNewContext('(' + watchFoliumClocks.toString() + ')()', {
+    window: page, performance: { now: () => now }
+  })
+  const event = Reflect.get(page.foliumTrace, 'mediaEvent')
+  const track = { currentTime: 0.05, playbackRate: 1 }
+  const graph = { currentTime: 4 }
+  event('waiting', track, graph)
+  event('playing', track, graph)
+  now += 800
+  graph.currentTime += 0.7
+  track.currentTime += 0.4
+  event('waiting', track, graph)
+  event('playing', { ...track }, graph)
+  event('playing', track, graph)
+  now += 2500
+  graph.currentTime += 2.5
+  track.currentTime += 2.5
+  event('ended', track, graph)
+  expect(page.foliumTrace).toEqual({ clockSpan: {
+    wallMs: 3300, graphMs: 3200, mediaMs: 2900, fromMs: 50, rate: 1, waiting: 1, seeking: 0, ratechange: 0
+  } })
+})
+
+it('探针只安装在带内嵌时钟的页面，换曲后仍先于首个脚本执行且不改动文档头', () => {
+  class Frame {
+    clock = true
+    html = ''
+    hasAttribute(key: string) { return this.clock && key === 'data-folia-clock' }
+    set srcdoc(value: string) { this.html = value }
+  }
+  const page = { top: {} }
+  const install = () => runInNewContext('(' + observeStageDocument.toString() + ')("observe()")', {
+    window: page, location: { href: 'light://folia/' }, HTMLIFrameElement: Frame
+  })
+  install()
+  install()
+  const frame = new Frame()
+  const head = '<!doctype html><head><meta charset="utf-8">'
+  for (const clock of [true, false, true]) {
+    frame.clock = clock
+    const html = '<script type="module">clock()</script><script>stage()</script>'
+    frame.srcdoc = head + html
+    expect(frame.html).toBe(head + (clock ? '<script>observe()</script>' : '') + html)
+  }
+})
 
 it('同一子文档重复安装观测时沿用原有动画队列、绘制探针和统计状态', () => {
   class Context { drawArrays() {} }
@@ -176,6 +253,15 @@ it('合成线程的任务不能记到窗口主线程，截断点只统计主线�
   const task = { pid: 4, tid: 22, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 85000, dur: 20000 }
   const summary = summarizeTrace([stop, task, { ...task, tid: 23 }, { ...task, pid: 5 }], 50)
   expect(summary.phases.mainTask).toEqual({ count: 1, maxMs: 5 })
+})
+
+it('线程耗时匹配最长相交任务，窗口边界以外的运行时间不计入', () => {
+  const stop = { pid: 4, tid: 22, name: 'lm-folium-stop', ts: 150000 }
+  const task = { pid: 4, tid: 22, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 110000, dur: 18000, tdur: 200 }
+  const brief = { ...task, ts: 128000, dur: 1000, tdur: 900 }
+  const clipped = { ...task, ts: 129000, dur: 30000, tdur: 15000 }
+  expect(summarizeTrace([task, brief, stop], 50).phases.mainTask).toEqual({ count: 2, maxMs: 18, threadMs: 0.2 })
+  expect(summarizeTrace([task, brief, clipped, stop], 50).phases.mainTask).toEqual({ count: 3, maxMs: 21 })
 })
 
 it('同进程工作线程的计时器、脚本与垃圾回收不能填补窗口主线程空档，合成线程仍独立计时', () => {

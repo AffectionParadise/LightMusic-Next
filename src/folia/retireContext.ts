@@ -1,3 +1,5 @@
+import { isSoftwarePlayback } from './pixiPausedFrames'
+
 // 仅回收永久停绘的渲染器。Machi 可能在并行编译时卸载，需等链接完成再由 Three 删除程序，以便检查。
 type RetiringScene = {
   programs: readonly { isReady(): boolean }[]
@@ -136,10 +138,23 @@ export function shaderBatches<T>(
   }
 }
 
-// 避免慢速 GPU 积压过期的 Machi 场景。只限制动画循环，暂停、跳转和首帧仍交给原渲染器。
+// 町景的景深是额外的离屏绘制，独立于辉光开关。仅软件播放采用该限制。
+export function machiPlaybackQuality<T extends { dof: boolean; pixelRatio?: number }>(
+  quality: T, cores = globalThis.navigator?.hardwareConcurrency
+) {
+  if (!isSoftwarePlayback()) return quality
+  // 小型虚拟桌面上光栅化、合成、音频和字幕要共用少量工作线程。典型半分辨率下
+  // 三维画面的像素数降为 9/16，歌词屏布局、外层字幕、导出和已保存的调校不变。
+  if (cores > 0 && cores <= 4 && quality.pixelRatio !== undefined && quality.pixelRatio > 0.375)
+    return { ...quality, dof: false, pixelRatio: 0.375 }
+  return quality.dof ? { ...quality, dof: false } : quality
+}
+
+// 首帧直接绘制。后续沿用町景自己的帧循环，每次绘制都读取最新的歌词和时间。
 export class ScenePacer {
   private pending: WebGLSync | null = null
   private submittedAt = 0
+  private firstCanvas?: Pick<HTMLCanvasElement, 'dataset'>
   private restoreAt = 0
 
   startWarmup(degrade: number) {
@@ -155,24 +170,48 @@ export class ScenePacer {
 
   ready(gl: WebGL2RenderingContext, now: number) {
     if (gl.isContextLost()) {
-      this.pending = null
+      this.clear(gl)
       return false
     }
     if (!this.pending) return true
     const status = gl.clientWaitSync(this.pending, 0, 0)
-    if (status === gl.TIMEOUT_EXPIRED && now - this.submittedAt < 500) return false
+    // 软件首帧可能仍在编译着色器。由舞台原有的加载时限兜底，不能在 500 毫秒后
+    // 把尚未完成的首帧当成已绘制，并在同一队列继续堆积定位请求。
+    if (status === gl.TIMEOUT_EXPIRED) {
+      if (this.firstCanvas || now - this.submittedAt < 500) return false
+      // 仍有效但排队中的软件绘制可能跨过多次定位。超时只表示尚未完成，
+      // 不能在上一帧后面继续排入已过时的场景。失效栅栏和驱动错误仍正常回收。
+      if (isSoftwarePlayback() && gl.isSync(this.pending)) return false
+    }
     this.clear(gl)
     return true
   }
 
-  submitted(gl: WebGL2RenderingContext, now: number) {
+  submitted(gl: WebGL2RenderingContext, now: number, first?: Pick<HTMLCanvasElement, 'dataset'>) {
     if (gl.isContextLost()) return
     this.pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     this.submittedAt = now
-    // 浏览器提交本帧后才运行下次动画回调。
+    // 软件渲染在暂停时可能不再合成新帧，主动提交栅栏，查询仍采用零超时。
+    if (this.pending && isSoftwarePlayback()) {
+      if (first) {
+        this.firstCanvas = first
+        first.dataset.lmPending = 'machi'
+      }
+      gl.flush()
+    }
+  }
+
+  refresh(gl: WebGL2RenderingContext) {
+    // renderOnce 只负责唤醒，不会取消已交给驱动的绘制。软件渲染保留栅栏，
+    // 等当前帧完成再合并补绘。硬件、预览和导出仍允许立即刷新。
+    if (!isSoftwarePlayback()) this.clear(gl)
   }
 
   clear(gl: WebGL2RenderingContext) {
+    if (this.firstCanvas) {
+      delete this.firstCanvas.dataset.lmPending
+      this.firstCanvas = undefined
+    }
     if (this.pending && !gl.isContextLost()) gl.deleteSync(this.pending)
     this.pending = null
   }

@@ -4,6 +4,7 @@ import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { CompanionCaptions } from './CompanionCaptions'
 import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
 import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
@@ -16,8 +17,9 @@ import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
 import { stageMode } from './graphics'
 import { stageSelections } from './stageSelections'
+import { stageFrameRate } from './foliumPacing'
 import { setEmbeddedRate } from './embeddedFrames'
-import { setSoftwarePlayback } from './pixiPausedFrames'
+import { isSoftwarePlayback, setSoftwarePlayback } from './pixiPausedFrames'
 import { samplingState, stageSampling } from './sampling'
 import { receiveInk } from './handwriting'
 import { setSnapshot } from './analysisSnapshot'
@@ -127,6 +129,7 @@ function Stage({ port }) {
       lines = []
     const pulse = stagePulse()
     const appliedSampling = samplingState()
+    const applyFrameRate = stageFrameRate(setGlobalVisualizerFrameRate)
     let applied
     const clock = stageClock((session, time, heard, playing) => {
       const synced = playing && !document.hidden
@@ -195,17 +198,19 @@ function Stage({ port }) {
         still = !!props.staticMode
         const software = !!softwareStage && !exporting && !props.isPreviewMode && !wallpaper
         setSoftwarePlayback(software)
-        setGlobalVisualizerFrameRate(frameLimit || 'off')
+        applyFrameRate(frameLimit)
         setEmbeddedRate(frameLimit, still || props.paused, !!props.isPreviewMode)
         setGlowBlurQuantized(!!quantize)
         applied = appliedSampling(sampling, props.mode, exporting)
         props.samplingKey = stageSampling(applied, renderScale, software)
         props.quality = { scale: renderScale ?? 1, antialias: applied.msaa ? 'on' : antialias ?? 'auto' }
         const requested = props.mode
+        const pausedLyrics = software && props.paused && !still && requested === currentMode &&
+          props.lines !== undefined && song === props.seed && analysisSession === session
         if (requested !== currentMode) {
           currentMode = requested
           selection++
-          port.postMessage({ stageStatus: 'loading', mode: requested })
+          port.postMessage({ stageStatus: 'loading', mode: requested, softwareStage: !!softwareStage })
           renderedMode = stageMode(requested)
         }
         // 编辑参数期间仍保留偏好及配置，返回所选样式时复查。
@@ -233,6 +238,17 @@ function Stage({ port }) {
               mode === 'tune' ? props.visualizerTunings.tune : profile.tuning || {}
             )
           }
+        // 绘光的光照和雾层即使在低帧率时也需要多次离屏绘制。只降低软件播放页的临时预算。
+        if (software && mode === 'lumiere' && props.visualizerTunings?.lumiere) {
+          props.visualizerTunings = {
+            ...props.visualizerTunings,
+            lumiere: {
+              ...props.visualizerTunings.lumiere,
+              render: { scale: 'global', antialias: 'global' },
+              renderQuality: 'low', bloom: 0, textBloom: 0
+            }
+          }
+        }
         // 软件光栅化时花火的全屏辉光与暂停定位争用同一绘制队列。保留烟花、原词与字幕，
         // 只在本次舞台下调环境粒子和辉光预算，不能回写用户调校或改变导出画质。
         if (softwareStage && mode === 'hanabi' && !exporting && props.visualizerTunings?.hanabi) {
@@ -320,6 +336,14 @@ function Stage({ port }) {
         props.lines ??= lines
         lines = props.lines
         // 壁纸在渲染器就绪后立即切换。加载期间保持当前画布，跨 Folium 模组时同样处理。
+        // 同曲暂停换词不会再收到连续播放帧。在交接新时间轴的消息内一起提交文字与行号。
+        if (pausedLyrics) {
+          flushSync(() => {
+            configure(props)
+            clock.configure(session, still, software)
+          })
+          return
+        }
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
         clock.configure(session, still, software)
@@ -336,7 +360,9 @@ function Stage({ port }) {
           for (const key in data.bands) audioBands[key].set(data.bands[key])
           audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
         }
-        clock.receive(data)
+        if (isSoftwarePlayback() && !still && data.paused && data.time !== currentTime.get())
+          flushSync(() => clock.receive(data))
+        else clock.receive(data)
       }
     }
     const selections = stageSelections(config => receive({ config }))

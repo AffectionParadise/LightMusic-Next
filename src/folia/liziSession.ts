@@ -33,7 +33,7 @@ const replaceable = new Set([
   ...resetOnInit,
   'lizi-674-neon-alley', 'lizi-582-tunnel', 'lizi-614-portal',
   'lizi-542-thunderhead', 'lizi-552-rainpavilion', 'lizi-604-noir', 'lizi-621-overpass',
-  'lizi-561-popart', 'lizi-628-paperflash'
+  'lizi-561-popart', 'lizi-628-paperflash', 'lizi-631-startrack'
 ])
 
 export function createLiziSession<T extends Snapshot & { staticMode: boolean }>(id: string, initial: T) {
