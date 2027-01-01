@@ -1,5 +1,7 @@
 .mini {
   container: mini-player / inline-size;
+  max-width: calc(100vw - var(--mini-inset-right, 0px));
+  max-height: calc(100vh - var(--mini-inset-bottom, 0px));
   flex-direction: column;
   overflow: clip;
   align-items: stretch;

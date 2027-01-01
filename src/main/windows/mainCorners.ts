@@ -1,8 +1,7 @@
 import { createRequire } from 'node:module'
 import { app, nativeTheme, type BrowserWindow } from 'electron'
 import { miniShape } from '../../core/mini'
-import type { MainCornerClip } from '../../shared/windowOptions'
-import { clientCorners, windowHandle } from './windowRegion'
+import { bindClientClip, clientCorners, windowHandle } from './windowRegion'
 import { monitorGrips } from './monitorGrips'
 import { windowBorder } from './windowBorder'
 import { matchingDisplay } from './windowRecovery'
@@ -30,9 +29,34 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
     const updateFrame = user.func(
       'int __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint32)'
     )
-    const border = windowBorder(win)
+    const border = windowBorder(win, !transparent)
+    const monitor = user.func('uintptr_t __stdcall MonitorFromWindow(uintptr_t, uint32)')
+    const info = user.func('int __stdcall GetMonitorInfoW(uintptr_t, void *)')
+    const bounds = user.func('int __stdcall GetWindowRect(uintptr_t, void *)')
+    const display = Buffer.alloc(40)
+    const frame = Buffer.alloc(16)
+    let lastCorrection = ''
     return {
       scale: () => dpi(hwnd) / 96,
+      fitWorkArea(maximized: boolean, scale: number) {
+        // 透明窗口没有需要伸出工作区的系统缩放边。仅修正最大化向外舍入的尾差，保留全屏和普通窗口。
+        if (!transparent || !maximized) {
+          lastCorrection = ''
+          return
+        }
+        display.writeUInt32LE(display.length)
+        if (!info(monitor(hwnd, 0), display) || !bounds(hwnd, frame)) return
+        const work = display.subarray(20, 36)
+        if (work.equals(frame)) return
+        const [x, y, right, bottom] = [0, 4, 8, 12].map(i => work.readInt32LE(i))
+        if (right <= x || bottom <= y) return
+        const delta = [0, 4, 8, 12].map(i => (i < 8 ? 1 : -1) * (work.readInt32LE(i) - frame.readInt32LE(i)))
+        if (delta.some(v => v < 0 || v > Math.ceil(scale))) return
+        const key = work.toString('hex') + frame.toString('hex')
+        if (key === lastCorrection) return
+        lastCorrection = key
+        updateFrame(hwnd, 0, x, y, right - x, bottom - y, 0x14)
+      },
       rounded: () =>
         modern &&
         !metrics(0x1000) && // 远程会话标志（SM_REMOTESESSION）。
@@ -63,7 +87,7 @@ function frameMetrics(win: BrowserWindow, transparent: boolean) {
 export function mainCorners(
   win: BrowserWindow,
   transparent: boolean,
-  fillsScreen: () => boolean,
+  frameMode: () => 'normal' | 'maximized' | 'fullscreen',
   compatibility: () => boolean,
   materialBackground: () => string | undefined
 ) {
@@ -72,8 +96,7 @@ export function mainCorners(
   const clip = clientCorners(win, transparent ? 'transparentMain' : 'main')
   const forcedScale = Number(app.commandLine.getSwitchValue('force-device-scale-factor'))
   let grips: ReturnType<typeof monitorGrips> | null | undefined
-  let painted: MainCornerClip | undefined
-  let ready = false
+  const publishClip = transparent ? bindClientClip(win, 'main-corner-clip', () => sync()) : undefined
   let pending: NodeJS.Immediate | undefined
   let fallback = ''
   let frameColor: string | undefined
@@ -86,7 +109,8 @@ export function mainCorners(
   const sync = () => {
     if (win.isDestroyed() || win.isMinimized()) return
     // 最大化时同步修改 DWM 边距可能重入原生尺寸分派。等窗口状态落定再更新一次。
-    const full = fillsScreen()
+    const mode = frameMode()
+    const full = mode !== 'normal'
     if (full !== fullFrame) paint(full, materialBackground())
     // 仅普通窗口有外露边缘。即使在兼容模式下，也不得裁掉最大化、全屏或平铺窗口的边角。
     const square = full || win.isSnapped()
@@ -106,22 +130,9 @@ export function mainCorners(
     const radius = square || system ? 0 : 8
     // 窗口横跨两屏时，Windows 发出 WM_DPICHANGED 前就可能匹配到不同的逻辑矩形。
     const scale = dpi || logical
+    metrics?.fitWorkArea(mode === 'maximized', scale)
     const client = clip?.(radius * scale, false)
-    if (transparent && ready && !win.webContents.isDestroyed()) {
-      const zoom = win.webContents.getZoomFactor()
-      const ratio = scale * zoom
-      const css: MainCornerClip = {
-        radius: radius / zoom,
-        width: (client?.width ?? 0) / ratio,
-        height: (client?.height ?? 0) / ratio,
-        limit: Math.ceil(scale) / ratio
-      }
-      if (!painted || painted.radius !== css.radius || painted.width !== css.width ||
-          painted.height !== css.height || painted.limit !== css.limit) {
-        painted = css
-        win.webContents.send('main-corner-clip', css)
-      }
-    }
+    publishClip?.(radius, scale, client)
     if (!clip) {
       // 缺少 Win32 FFI 时，可将 DIP 矩形传给 Electron 的形状接口。
       const [width, height] = win.getContentSize()
@@ -138,13 +149,6 @@ export function mainCorners(
       sync()
     })
   }
-  if (transparent) {
-    win.webContents.on('dom-ready', () => {
-      ready = true
-      painted = undefined
-      sync()
-    })
-  }
   win.on('move', queue)
   win.on('moved', queue)
   win.on('resized', queue)
@@ -158,12 +162,12 @@ export function mainCorners(
   win.on('unmaximize', queue)
   const refresh = () => {
     if (win.isDestroyed()) return
-    paint(fillsScreen(), materialBackground())
+    paint(frameMode() !== 'normal', materialBackground())
     queue()
   }
   const syncColor = () => {
     const color = materialBackground()
-    if (!win.isDestroyed() && color !== frameColor) paint(fillsScreen(), color)
+    if (!win.isDestroyed() && color !== frameColor) paint(frameMode() !== 'normal', color)
   }
   win.on('show', refresh)
   win.on('focus', refresh)

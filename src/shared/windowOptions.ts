@@ -117,8 +117,8 @@ export function playbackSurface(
   return shown ? { override: 'acrylic' } : {}
 }
 
-// 透明主窗的圆角和客户区统一换算为 CSS 像素。无法读取原生尺寸时只裁圆角。
-export type MainCornerClip = { radius: number; width: number; height: number; limit: number }
+// 透明主窗和迷你窗的圆角和客户区统一换算为 CSS 像素。无法读取原生尺寸时只裁圆角。
+export type WindowCornerClip = { radius: number; width: number; height: number; limit: number }
 
 export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
 export type MiniPanel = (typeof miniPanels)[number]

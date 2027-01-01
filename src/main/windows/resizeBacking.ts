@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import type { BrowserWindow, Rectangle } from 'electron'
+import { app, type BrowserWindow, type Rectangle } from 'electron'
 import { windowHandle } from './windowRegion'
 
 // 即使启用 GPU 合成，DWM 也可能早于 Chromium 提交更大画面就移动窗口。
@@ -13,6 +13,7 @@ export function resizeBacking(win: BrowserWindow, enabled: () => boolean) {
 }
 
 function install(win: BrowserWindow, enabled: () => boolean) {
+  const forced = Number(app.commandLine.getSwitchValue('force-device-scale-factor'))
   const ffi = createRequire(import.meta.url)('koffi') as typeof import('koffi')
   const user = ffi.load('user32.dll')
   const gdi = ffi.load('gdi32.dll')
@@ -74,7 +75,7 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     return true
   }
 
-  function start(x: number, y: number, w: number, h: number, scale: number) {
+  function start(x: number, y: number, w: number, h: number, scale: number, currentDpi: number) {
     // 每个投射的来源在一个方向上各裁掉两个圆角半径。还原途中客户区可能尚未展开。
     const radius = Math.round(8 * scale)
     if (!radius || w <= 4 * radius || h <= 4 * radius) return
@@ -114,13 +115,14 @@ function install(win: BrowserWindow, enabled: () => boolean) {
     }
     if (!place(layer, hwnd, x, y, w, h, 0x53)) return clear()
     anchor = [x, y, x + w, y + h]
-    anchorDpi = scale * 96
+    anchorDpi = currentDpi
   }
 
   function onWillResize(_: Electron.Event, next: Rectangle) {
     if (!enabled() || !win.isFocused() || !rect(hwnd, box)) return clear()
     const currentDpi = dpi(hwnd)
-    const scale = currentDpi / 96
+    // will-resize 提供 Electron 逻辑尺寸，投射与跨屏失效判断分别使用渲染倍率和真实 DPI。
+    const scale = Number.isFinite(forced) && forced > 0 ? forced : currentDpi / 96
     const x = box.readInt32LE(),
       y = box.readInt32LE(4)
     const w = box.readInt32LE(8) - x,
@@ -137,7 +139,7 @@ function install(win: BrowserWindow, enabled: () => boolean) {
       if (!content()) return
       const left = box.readInt32LE(),
         top = box.readInt32LE(4)
-      start(left, top, box.readInt32LE(8) - left, box.readInt32LE(12) - top, scale)
+      start(left, top, box.readInt32LE(8) - left, box.readInt32LE(12) - top, scale, currentDpi)
     }
     // 新帧可能晚于 WM_EXITSIZEMOVE 到达。即使系统取消拖动且未发最终尺寸事件，也须按期失效。
     resetTimers()

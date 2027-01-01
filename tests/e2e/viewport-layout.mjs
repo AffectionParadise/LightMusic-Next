@@ -160,8 +160,29 @@ async function run(dpi, sizes, dock = false) {
       assert.deepEqual(errors, [])
       return
     }
+    const minimum = await win.evaluate(b => b.getMinimumSize())
     for (const [width, height, zoom, language, barLift = 0] of sizes) {
-      await win.evaluate((b, size) => b.setContentSize(...size), [width, height])
+      const bounds = await win.evaluate((b, [x, y, minimum]) => {
+        // 复原上一个样本的边界，分别核验每个缩放档位。
+        const [minWidth, minHeight] = b.getMinimumSize()
+        if (minWidth !== minimum[0] || minHeight !== minimum[1]) b.setMinimumSize(...minimum)
+        b.setContentSize(x, y)
+        return { outer: b.getSize(), client: b.getContentSize() }
+      }, [width, height, minimum])
+      // 强制 DPI 下客户区可能比最小外框多出几像素。先核验产品原始外框，再只为此布局样本
+      // 按实测差值缩小测试窗口。保持页面缩放和下方视口断言不变，避免漏测最窄的布局。
+      if (process.platform === 'win32' && dpi > 1 && width === minimum[0] && height === minimum[1]) {
+        assert.ok(Math.abs(bounds.outer[0] - width) < 4 && Math.abs(bounds.outer[1] - height) < 4, JSON.stringify(bounds))
+        const dx = bounds.client[0] - width, dy = bounds.client[1] - height
+        if ((dx > 0 || dy > 0) && dx <= 5 && dy <= 5) {
+          const size = [width - Math.max(0, dx), height - Math.max(0, dy)]
+          await win.evaluate((b, size) => {
+            b.setMinimumSize(...size)
+            b.setContentSize(...size)
+          }, size)
+          console.log('Minimum viewport', { minimum, ...bounds, size })
+        }
+      }
       await w.evaluate(
         ([language, barLift]) =>
           window.light.send({

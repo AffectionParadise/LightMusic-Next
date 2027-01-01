@@ -2,11 +2,61 @@ import { expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
+import { bindClientClip, miniAlphaFringe } from '../../src/main/windows/windowRegion'
 import {
   miniCornerRadius, miniRadius, miniShape, miniContains, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
 } from '../../src/core/mini'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
+
+it.each(['main-corner-clip', 'mini-client-size'] as const)('%s 按客户区换算，重载重发，关闭后忽略迟到测量', channel => {
+  const send = vi.fn()
+  const zoom = vi.fn(() => 1)
+  const destroyed = vi.fn(() => false)
+  const webContents = Object.assign(new EventEmitter(), { send, getZoomFactor: zoom, isDestroyed: destroyed })
+  const win = { webContents, isDestroyed: () => false } as unknown as BrowserWindow
+  const size = { width: 808, height: 154 }
+  const sync = () => publish(20, 1.75, size)
+  const publish = bindClientClip(win, channel, sync)
+  sync()
+  expect(send).not.toHaveBeenCalled()
+  webContents.emit('dom-ready')
+  sync()
+  expect(send).toHaveBeenCalledExactlyOnceWith(channel, {
+    width: 808 / 1.75, height: 88, radius: 20, limit: 2 / 1.75
+  })
+  webContents.emit('dom-ready')
+  expect(send).toHaveBeenCalledTimes(2)
+  zoom.mockReturnValue(1.25)
+  sync()
+  expect(send).toHaveBeenLastCalledWith(channel, {
+    width: 808 / 2.1875, height: 154 / 2.1875, radius: 16, limit: 2 / 2.1875
+  })
+  destroyed.mockReturnValue(true)
+  publish(0, 2)
+  expect(send).toHaveBeenCalledTimes(3)
+})
+
+it('透明抽屉保留分数缩放下的抗锯齿像素，四个角点仍然穿透', () => {
+  for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+    const width = Math.ceil(461 * scale), height = Math.ceil(264 * scale)
+    for (const mode of ['small', 'normal', 'large']) {
+      const radius = Math.round(miniCornerRadius(mode) * scale)
+      const bands = miniShape(width, height, radius, miniAlphaFringe(radius))
+      const hit = (x: number, y: number) => bands.some(b =>
+        x >= b.x && y >= b.y && x < b.x + b.width && y < b.y + b.height)
+      for (const x of [0, width - 1]) for (const y of [0, height - 1]) expect(hit(x, y)).toBe(false)
+      for (let y = 0; y < radius; y++) {
+        const edge = Math.min(...bands.filter(b => b.y <= y).map(b => b.x))
+        expect(Math.hypot(radius - edge, radius - y - 0.5)).toBeLessThanOrEqual(radius + 2)
+      }
+      if (scale === 1.5 && mode === 'normal') {
+        // 150% 下实测抽屉右上角 (689, 15) 的透明通道为 176，原生区域不得截去此像素及其镜像。
+        for (const x of [2, 689]) for (const y of [15, height - 16]) expect(hit(x, y)).toBe(true)
+      }
+    }
+  }
+})
 
 it('keeps a single symmetric outer curve throughout a mini drawer reveal', () => {
   expect(miniRadius).toBe(20)

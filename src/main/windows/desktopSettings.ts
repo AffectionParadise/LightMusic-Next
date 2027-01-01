@@ -149,7 +149,7 @@ export class DesktopSettings {
     const corners = mainCorners(
       w,
       transparent,
-      () => this.isFullscreen(w) || this.isMaximized(w),
+      () => this.isFullscreen(w) ? 'fullscreen' : this.isMaximized(w) ? 'maximized' : 'normal',
       () => this.source.state().prefs.mainCornerCompatibility,
       () => {
         const state = this.source.state()

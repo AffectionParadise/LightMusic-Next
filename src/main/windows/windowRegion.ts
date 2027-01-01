@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import type { BrowserWindow } from 'electron'
 import { miniShape } from '../../core/mini'
+import type { WindowCornerClip } from '../../shared/windowOptions'
 
 export function windowHandle(win: BrowserWindow) {
   const handle = win.getNativeWindowHandle()
@@ -37,6 +38,38 @@ export function captureFrame(win: BrowserWindow) {
   }
 }
 
+// 主窗和迷你窗共用客户区测量。按文档缓存，重载后即使物理边界未变也要重新发送一次。
+export function bindClientClip(win: BrowserWindow, channel: 'main-corner-clip' | 'mini-client-size', sync: () => void) {
+  let painted: WindowCornerClip | undefined
+  let ready = false
+  win.webContents.on('dom-ready', () => {
+    ready = true
+    painted = undefined
+    sync()
+  })
+  return (radius: number, scale: number, client?: { width: number; height: number }) => {
+    if (!ready || win.isDestroyed() || win.webContents.isDestroyed()) return
+    const zoom = win.webContents.getZoomFactor()
+    const ratio = scale * zoom
+    const css: WindowCornerClip = {
+      radius: radius / zoom,
+      width: (client?.width ?? 0) / ratio,
+      height: (client?.height ?? 0) / ratio,
+      limit: Math.ceil(scale) / ratio
+    }
+    if (painted && painted.radius === css.radius && painted.width === css.width &&
+        painted.height === css.height && painted.limit === css.limit) return
+    painted = css
+    win.webContents.send(channel, css)
+  }
+}
+
+// 迷你抽屉的合成表面可能向外取整一像素，抗锯齿另占半像素。小圆角不能因此包含最外侧角点。
+export function miniAlphaFringe(radius: number) {
+  if (radius <= 4) return 0.5
+  return radius === 5 ? 1 : 1.5
+}
+
 // 不透明无边框窗口仍有不可见缩放边距，其区域按相对窗口的物理像素定位，不能用 Chromium 视图原点。
 export function clientCorners(
   win: BrowserWindow,
@@ -52,7 +85,6 @@ export function clientCorners(
     const toScreen = user.func('int __stdcall ClientToScreen(uintptr_t, void *)')
     const regionBox = user.func('int __stdcall GetWindowRgnBox(uintptr_t, void *)')
     const main = mode === 'main' || mode === 'transparentMain'
-    const fringe = mode === 'transparentMini' ? 1 : mode === 'transparentMain' ? 0.5 : 0
     const apply = user.func('int __stdcall SetWindowRgn(uintptr_t, uintptr_t, int)')
     const set = gdi.func('int __stdcall SetRectRgn(uintptr_t, int, int, int, int)')
     const rect = gdi.func('uintptr_t __stdcall CreateRectRgn(int, int, int, int)')
@@ -76,6 +108,7 @@ export function clientCorners(
       const height = Math.min(client.readInt32LE(12), reveal ?? Infinity)
       if (width <= 0 || height <= 0) return
       const curve = Math.min(Math.floor(Math.min(width, height) / 2), Math.round(radius))
+      const fringe = mode === 'transparentMini' ? miniAlphaFringe(curve) : mode === 'transparentMain' ? 0.5 : 0
       // 同一 DIP 矩形在另一屏幕也可能有不同像素宽度或缩放边距，仅缓存原生几何信息。
       const outerWidth = frame.readInt32LE(8) - frame.readInt32LE(0)
       const outerHeight = frame.readInt32LE(12) - frame.readInt32LE(4)

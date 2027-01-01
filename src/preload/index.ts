@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { Bridge } from '../shared/bridge'
 import type { State } from '../shared/model'
-import type { MainCornerClip } from '../shared/windowOptions'
+import type { WindowCornerClip } from '../shared/windowOptions'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 import { installWindowHints } from './windowHints'
@@ -117,17 +117,24 @@ listen<QueueUpdate>('state',update=>{
   if(!value){ipcRenderer.send('queue-resync');return}
   for(const observer of observers)observer(value)
 })
-// 仅透明主窗口 HWND 需要柔和边缘。原生区域负责命中检测，Chromium 绘制亚像素覆盖。
-listen<MainCornerClip>('main-corner-clip', ({ radius, width, height, limit }) => {
-  // 分数 DPI 下 Chromium 向右、向下取整。超出一个取整单位说明这是放大前的旧尺寸，
-  // 此时不应扣掉任何像素。按当前帧的视口逐轴判断，避免等下一次 IPC 才补齐直边。
-  const inset = (size: number) => {
-    if (!size) return '0px'
-    const stale = `max(0, sign(100% - ${size + limit}px))`
-    return `calc(max(0px, 100% - ${size}px) * (1 - ${stale}))`
-  }
+// 分数 DPI 下 Chromium 向右、向下取整。超出一个取整单位说明这是放大前的旧尺寸，
+// 此时不应扣掉任何像素。按当前帧的视口逐轴判断，避免等下一次 IPC 才补齐直边。
+function clientInset(size: number, limit: number, extent = '100%') {
+  if (!size) return '0px'
+  // 175% 下同一边界转换为视口单位和 CSS 像素时可能相差几个浮点尾数。
+  // 给等值比较预留一个布局单位，避免把恰好达到上限的有效测量误判为旧帧。
+  const stale = `max(0, sign(${extent} - ${size + limit + 1 / 64}px))`
+  return `calc(max(0px, ${extent} - ${size}px) * (1 - ${stale}))`
+}
+listen<WindowCornerClip>('main-corner-clip', ({ radius, width, height, limit }) => {
   document.documentElement.style.clipPath = radius > 0
-    ? `inset(0 ${inset(width)} ${inset(height)} 0 round ${radius + 0.5}px)` : ''
+    ? `inset(0 ${clientInset(width, limit)} ${clientInset(height, limit)} 0 round ${radius + 0.5}px)` : ''
+})
+// 迷你窗已有 CSS 圆角，直接让外壳贴合物理客户区，避免重复裁剪同一抗锯齿边缘。
+listen<WindowCornerClip>('mini-client-size', ({ width, height, limit }) => {
+  const style = document.documentElement.style
+  style.setProperty('--mini-inset-right', clientInset(width, limit, '100vw'))
+  style.setProperty('--mini-inset-bottom', clientInset(height, limit, '100vh'))
 })
 let mainVisible = true
 let releaseImages: ReturnType<typeof setTimeout> | undefined

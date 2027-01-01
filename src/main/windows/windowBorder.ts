@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { nativeTheme, type BrowserWindow } from 'electron'
+import { app, nativeTheme, type BrowserWindow } from 'electron'
 import { brightness } from '../../shared/color'
 import { windowHandle } from './windowRegion'
 
@@ -16,8 +16,67 @@ export function clearWindowBackdrop(win: BrowserWindow) {
   }
 }
 
-// 只给有原生缩放边框的无框窗口使用。系统标题栏和透明浮层各自保留原来的合成方式。
-export function windowBorder(win: BrowserWindow) {
+// 强制设备比例只改变 Chromium 的边距。DWM 仍按窗口 DPI 裁角，多出的边距会在左右和底部漏出材质。
+// 首次校正前核实旧窗口有三条与强制比例完全一致的缩放边，保留系统标题栏和自定义边距。
+export function adjustedFrame(rects: number[], native: number, rendered: number, confirmed: boolean) {
+  const [left, top, right, bottom, x, y, end, base, cx, cy, cr, cb] = rects
+  const extra = rendered - native
+  if (native <= 0 || extra <= 0 || right <= left + 2 * rendered || bottom <= top + rendered) return
+  if (!confirmed && (cy !== y || cx - x !== rendered || end - cr !== rendered || base - cb !== rendered ||
+      cr <= cx || cb <= cy)) return
+  // 仅修改系统在计算客户区时使用的临时矩形。扣除 Chromium 边距后恰好保留系统边距。
+  return [left - extra, top, right + extra, bottom + extra]
+}
+
+function alignForcedFrame(win: BrowserWindow, ffi: typeof import('koffi'), scale: number) {
+  const calculate = 0x83 // 计算客户区的系统消息（WM_NCCALCSIZE）。
+  if (win.isWindowMessageHooked(calculate)) return
+  const user = ffi.load('user32.dll')
+  const dpi = user.func('uint32 __stdcall GetDpiForWindow(uintptr_t)')
+  const metric = user.func('int __stdcall GetSystemMetricsForDpi(int,uint32)')
+  const refresh = user.func('int __stdcall SetWindowPos(uintptr_t,uintptr_t,int,int,int,int,uint32)')
+  // SM_CXSIZEFRAME 与 SM_CXPADDEDBORDER 都以物理像素计量。跨屏后重新读取系统值。
+  const margin = (density: number) => metric(32, density) + metric(92, density)
+  const rendered = margin(Math.round(96 * scale))
+  const hwnd = windowHandle(win)
+  const systemMargin = () => {
+    const density = dpi(hwnd)
+    return density && density < scale * 96 ? margin(density) : rendered
+  }
+  let native = systemMargin()
+  let confirmed = false
+  // 由 Electron 随窗口释放消息钩子，不在窗口销毁时经外部回调转发原生消息。
+  win.hookWindowMessage(calculate, (wp, lp) => {
+    if (!wp[0] || native >= rendered || win.isDestroyed() || win.isMaximized() || win.isFullScreen()) return
+    // 只有 wParam 非零时才有三个 RECT，依次为待计算的外框、旧外框和旧客户区。指针不跨消息保存。
+    const data = ffi.decode(lp, 'void*')
+    if (!data) return
+    const rects = Array.from<number>(ffi.decode(data, 'int32', 12))
+    const adjusted = adjustedFrame(rects, native, rendered, confirmed)
+    if (!adjusted) return
+    ffi.encode(data, 'int32', adjusted, 4)
+    confirmed = true
+  })
+  // SetWindowPos 会同步派发上述消息。在回调里再次通过 FFI 调用系统函数会重入原生调用栈。
+  // 等移动和缩放消息返回，再按实际 DPI 更新边距。关闭后不再访问旧窗口句柄。
+  const redraw = () => refresh(hwnd, 0, 0, 0, 0, 0, 0x37)
+  let pending: NodeJS.Immediate | undefined
+  const schedule = () => {
+    pending ??= setImmediate(() => {
+      pending = undefined
+      if (win.isDestroyed()) return
+      const next = systemMargin()
+      if (next === native) return
+      native = next
+      redraw()
+    })
+  }
+  win.on('move', schedule)
+  win.on('resize', schedule)
+  if (native < rendered) redraw()
+}
+
+export function windowBorder(win: BrowserWindow, systemFrame: boolean) {
   if (process.platform !== 'win32' || Number(process.getSystemVersion?.().split('.')[2] ?? 0) < 22000) return
   try {
     const ffi = createRequire(import.meta.url)('koffi') as typeof import('koffi')
@@ -26,6 +85,8 @@ export function windowBorder(win: BrowserWindow) {
     const set = dwm.func('int32 __stdcall DwmSetWindowAttribute(uintptr_t, uint32, void *, uint32)')
     const extend = dwm.func('int32 __stdcall DwmExtendFrameIntoClientArea(uintptr_t, void *)')
     const hwnd = windowHandle(win)
+    const scale = Number(app.commandLine.getSwitchValue('force-device-scale-factor'))
+    if (systemFrame && Number.isFinite(scale) && scale > 1) alignForcedFrame(win, ffi, scale)
     const value = Buffer.alloc(4)
     const margins = Buffer.alloc(16)
     let hidden = false
@@ -66,7 +127,7 @@ export function windowBorder(win: BrowserWindow) {
 // 主窗口随材质和最大化状态同步，辅助窗口在整个生命周期中保持同一种圆角。
 export function bindAuxiliaryBorder(win: BrowserWindow, corners: 'system' | 'client' | 'transparent') {
   if (corners !== 'transparent') clearWindowBackdrop(win)
-  const draw = windowBorder(win)
+  const draw = windowBorder(win, corners === 'system')
   if (!draw) return
   const refresh = () => draw(corners === 'system' ? 1 : undefined)
   refresh()

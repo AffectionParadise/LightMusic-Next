@@ -17,7 +17,7 @@ import {
   type MiniAnchor
 } from '../../core/mini'
 import { miniSurfaceCheck } from './miniSurfaceCheck'
-import { clientCorners } from './windowRegion'
+import { bindClientClip, clientCorners } from './windowRegion'
 import { resizeMotion } from './resize'
 import { setFloatingPin, watchFloatingLayer } from './floatingLayers'
 import { matchingDisplay, watchWindowDisplays, windowDisplays } from './windowRecovery'
@@ -55,6 +55,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // 透明边缘由 Chromium 抗锯齿绘制，不透明窗口的轮廓与命中检测均依赖原生区域。
   const opaque = surface?.transparent === false
   const roundClient = surface && clientCorners(w, surface.transparent ? 'transparentMini' : 'mini')
+  const publishSize = !opaque && roundClient ? bindClientClip(w, 'mini-client-size', () => syncCorners(true)) : undefined
   const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
   const radius = () => miniCornerRadius(prefs().corners)
   function clip({ width, height }: Rect) {
@@ -69,7 +70,11 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     const bounds = w.getBounds()
     if (roundClient) {
       const display = match(bounds)
-      if (display) roundClient(radius() * display.scaleFactor, force)
+      if (display) {
+        const curve = radius()
+        const client = roundClient(curve * display.scaleFactor, force)
+        publishSize?.(curve, display.scaleFactor, client)
+      }
     } else if (force || shaped?.width !== bounds.width || shaped.height !== bounds.height) {
       shaped = bounds
       clip(bounds)
