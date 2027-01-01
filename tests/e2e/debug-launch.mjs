@@ -4,11 +4,27 @@ import { once } from 'node:events'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkRendererStartup, waitForRenderer, withSnapshot } from '../../scripts/debug-snapshot.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
+
+// Windows 可能在文件刚出现时仍持有写锁。只重读本次独立资料，沿用同一个附加时限。
+async function debuggerPort(path, signal) {
+  for (;;) {
+    signal.throwIfAborted()
+    try {
+      const [value, endpoint] = (await readFile(path, { encoding: 'utf8', signal })).split(/\r?\n/)
+      const port = Number(value)
+      if (endpoint && Number.isInteger(port) && port > 0 && port < 65536) return port
+    } catch (error) {
+      if (!['ENOENT', 'EBUSY'].includes(error.code)) throw error
+    }
+    await delay(25, undefined, { signal })
+  }
+}
 
 async function testDebuggerWait(w, snapshot, port) {
   const client = await w.context().newCDPSession(w)
@@ -88,7 +104,9 @@ for (const [config, name] of [[main, 'LightMusic（快照）'], [hot, 'LightMusi
     assert.equal(config.program, '${workspaceFolder}/scripts/debug-hot.mjs')
     assert.ok(config.args.includes('--remoteDebuggingPort=' + renderer.port))
     const pattern = new RegExp(ready.pattern)
-    assert.match('DevTools listening on ws://127.0.0.1:' + renderer.port + '/devtools/browser/id', pattern)
+    assert.match('LightMusic hot renderer ready ' + renderer.port, pattern)
+    assert.doesNotMatch('DevTools listening on ws://127.0.0.1:' + renderer.port + '/devtools/browser/id', pattern)
+    assert.doesNotMatch('LightMusic hot renderer ready ' + renderer.port + '1', pattern)
     assert.doesNotMatch('starting electron app...', pattern)
     assert.doesNotMatch('DevTools listening on ws://127.0.0.1:9323/devtools/browser/id', pattern)
   } else assert.ok(config.args.includes('--remote-debugging-port=' + renderer.port))
@@ -107,10 +125,10 @@ await withSnapshot(
       assert.equal(main.env.LIGHTMUSIC_DEBUG_RENDERER, '1')
       assert.ok(w.url().endsWith('#main'))
       // Playwright 使用系统分配的独立调试端口启动 Chromium。
-      const port = Number(readFileSync(join(dir.path, 'DevToolsActivePort'), 'utf8').split('\n')[0])
+      const deadline = AbortSignal.timeout(3000)
+      const port = await debuggerPort(join(dir.path, 'DevToolsActivePort'), deadline)
       assert.ok(port > 0)
       assert.match('LightMusic snapshot renderer ready ' + port, new RegExp(ready.pattern))
-      const deadline = AbortSignal.timeout(3000)
       assert.ok(await waitForRenderer(snapshot, port, deadline))
       // 调试器在页面就绪后才附加，读取页面创建以来的消息，避免遗漏首次加载错误。
       assert.deepEqual(await w.pageErrors(), [])

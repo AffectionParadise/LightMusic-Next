@@ -7,7 +7,9 @@ import { _electron as electron } from 'playwright'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { writeTone } from '../helpers/library-wave.mjs'
 
-// 按启动器的方式解析配置，兼容其中不带扩展名的 TypeScript 依赖。
+// 并行热更新测试各自启动 esbuild，避免每个实例都占满可用处理器。
+process.env.GOMAXPROCS ??= '2'
+const started = performance.now()
 const { config } = await resolveConfig({}, 'serve', 'development')
 const audioModule = '/src/audio/audio.ts'
 await using temp = await temporaryProfile('轻音 开发 ')
@@ -44,15 +46,34 @@ try {
   const client = server.environments.client
   await Promise.all(['/src/index.tsx', '/src/App.tsx'].map(url => client.warmupRequest(url)))
   await client.waitForRequestsIdle()
-  await client.depsOptimizer?.scanProcessing
+  const optimizer = client.depsOptimizer
+  await optimizer?.scanProcessing
+  if (optimizer) await Promise.all(optimizer.metadata.depInfoList.map(dep => dep.processing))
+  // 依赖预构建完成后，Vite 仍需为浏览器解析首次请求的优化模块及其共享块。
+  const pending = ['/@vite/client', '/@react-refresh']
+  for (const [url, entry] of client.moduleGraph.urlToModuleMap) {
+    if (!entry.transformResult && entry.id && optimizer?.isOptimizedDepFile(entry.id)) pending.push(url)
+  }
+  await Promise.all(pending.map(url => client.warmupRequest(url)))
+  await client.waitForRequestsIdle()
+  const warmed = performance.now()
   const env = {
     ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden',
     ELECTRON_RENDERER_URL: server.resolvedUrls.local[0]
   }
   delete env.ELECTRON_RUN_AS_NODE
-  const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  const app = await electron.launch({
+    // 后台窗口不参与桌面激活，仍需处理首屏模块和真实的热更新。
+    args: [resolve('.'), '--mute-audio', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+    env
+  })
   await using session = ownApplication(app)
   const w = await session.firstWindow()
+  const opened = performance.now()
+  const timings = () => ({
+    warmupMs: Math.round(warmed - started), windowMs: Math.round(opened - warmed),
+    firstScreenMs: Math.round(performance.now() - opened), totalMs: Math.round(performance.now() - started)
+  })
   const diagnostics = []
   w.on('pageerror', e => diagnostics.push(e.message))
   w.on('console', m => {
@@ -61,12 +82,12 @@ try {
   })
   await w.getByText('添加歌曲文件', { exact: true }).waitFor({ timeout: 11000 }).catch(async error => {
     // 渲染器卡住时不再请求页面执行脚本，确保本次失败仍能进入退出检查。
-    console.error('热更新首屏未就绪', { closed: w.isClosed(), diagnostics })
+    console.error('热更新首屏未就绪', { ...timings(), closed: w.isClosed(), diagnostics })
     throw error
   })
   assert.deepEqual(await w.pageErrors(), [])
   const origin = await w.evaluate(() => performance.timeOrigin)
-  console.log('PASS: dev server, preload, React')
+  console.log('PASS: dev server, preload, React', timings())
   const files = [440, 880].map(freq => {
     const file = join(temp.path, '调试-' + freq + '.wav')
     writeTone(file, freq, 60)

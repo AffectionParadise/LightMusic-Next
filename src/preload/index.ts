@@ -66,7 +66,7 @@ ipcRenderer.on('diagnostic-heap', (_, id: number) => {
   ipcRenderer.send('diagnostic-heap', id, perf.memory?.usedJSHeapSize ?? null)
 })
 
-// 仅快照调试请求此回执。状态订阅早于 React 首次提交，不能把启动占位当作已就绪的主界面。
+// 快照和热更新调试共用此回执。状态订阅早于 React 首次提交，不能把启动占位当作已就绪的主界面。
 ipcRenderer.once('snapshot-frame', () => {
   const root = document.getElementById('root')
   if (!root) return

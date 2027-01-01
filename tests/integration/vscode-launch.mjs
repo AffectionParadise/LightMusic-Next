@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
+import { debugIcons } from '../../scripts/debug-icons.ts'
 import { rendererPortAvailable } from '../../scripts/debug-port.ts'
 import { createRendererCheck } from '../../scripts/debug-snapshot.mjs'
 
@@ -12,6 +13,30 @@ const { configurations, compounds } = JSON.parse(readFileSync('.vscode/launch.js
 const snapshot = configurations.find((item) => item.name === '快照主进程')
 const hot = configurations.find((item) => item.name === 'LightMusic 主进程')
 const script = '${workspaceFolder}/scripts/vscode-node.sh'
+
+test('开发图标清单保留全部名称、原始图像和热更新依赖，混合模块照常处理', async () => {
+  const plugin = debugIcons()
+  assert.equal(plugin.apply, 'serve')
+  const root = resolve('src/renderer/src/ui/icons')
+  for (const group of ['interface', 'library', 'lyric', 'playback']) {
+    const file = join(root, group + 'Icons.ts')
+    const source = readFileSync(file, 'utf8')
+    const watched = []
+    const context = { addWatchFile: path => watched.push(resolve(path)) }
+    const output = await plugin.transform.call(context, source, file)
+    const icons = await import('data:text/javascript;base64,' + Buffer.from(output.code).toString('base64'))
+    const entries = [...source.matchAll(/default as (\w+) \} from '([^']+)\?inline'/g)]
+    assert.ok(entries.length > 0)
+    assert.deepEqual(Object.keys(icons).sort(), entries.map(([, name]) => name).sort())
+    assert.deepEqual(watched, entries.map(([, , path]) => resolve(root, path)))
+    for (const [, name, path] of entries) {
+      const data = readFileSync(resolve(root, path), 'base64')
+      assert.ok(icons[name] === 'data:image/svg+xml;base64,' + data, name)
+    }
+    assert.equal(await plugin.transform.call(context, source + '\nexport const other = 1', file), undefined)
+    assert.equal(await plugin.transform.call(context, source, file + '?raw'), undefined)
+  }
+})
 
 test('快照与热更新保留顶部悬浮工具栏和可选启动入口', () => {
   const settings = JSON.parse(readFileSync('.vscode/settings.json', 'utf8'))
@@ -170,6 +195,10 @@ test('热更新调试连接中断可重新附加，手动结束仍联动停止',
   const renderer = configurations.find(item => item.name === hot.serverReadyAction.name)
   assert.equal(renderer.request, 'attach')
   assert.equal(renderer.address, '127.0.0.1')
+  const ready = new RegExp(hot.serverReadyAction.pattern)
+  assert.match('LightMusic hot renderer ready ' + renderer.port, ready)
+  assert.doesNotMatch('DevTools listening on ws://127.0.0.1:' + renderer.port + '/devtools/browser/id', ready)
+  assert.doesNotMatch('LightMusic hot renderer ready ' + renderer.port + '1', ready)
   assert.equal(renderer.restart, true)
   assert.equal(hot.serverReadyAction.killOnServerStop, true)
   assert.deepEqual(renderer.cascadeTerminateToConfigurations, [hot.name])

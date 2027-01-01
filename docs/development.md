@@ -46,7 +46,7 @@ npm run dev
 渲染调试器连接后，可从工具栏切换进程。要结束整次运行，请选主进程并点击「停止」。在渲染进程上点击「断开连接」后，轻音可能仍在运行。
 
 - **保持当前试听版本**　运行 `npm run dev:snapshot`，或在 VS Code 选择「LightMusic（快照）」。渲染端口为 `9323`，资料目录是 `.scratch/vscode-snapshot-profile`。修改工作区后重新启动快照才加载新代码。
-- **边改边看**　运行 `npm run dev`，或选择「LightMusic（热更新）」。资料目录是 `.scratch/vscode-profile`。首次启动会先编译 Folia。Electron 输出 `DevTools listening` 并确认端口为 `9322` 后，VS Code 才附加渲染调试器。代码变化可能刷新页面或重启主进程。
+- **边改边看**　运行 `npm run dev`，或选择「LightMusic（热更新）」。资料目录是 `.scratch/vscode-profile`。首次启动会先编译 Folia。主窗口挂载并回报首帧后，调试控制台会显示 `LightMusic hot renderer ready 9322`，VS Code 随后附加渲染调试器。要检查附加前已执行的代码，可在渲染进程调试控制台运行 `location.reload()`。代码变化可能刷新页面或重启主进程。
 
 F5 启动前会检查本机渲染调试端口。快速重启时，遇到端口被占用会分三次短暂重试，合计等待约 0.7 秒。如果控制台提示端口已被占用或不可用，本次只调试主进程，避免误连其他窗口。先确认是否已有同模式的调试实例，保存进度并退出该实例后重新按 F5。热更新首次加载时，界面模块载入前断点可能暂时为空心。等主界面出现后再检查断点是否绑定。
 

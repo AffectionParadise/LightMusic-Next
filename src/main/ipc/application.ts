@@ -185,6 +185,8 @@ export function connectApplication({
   })
   app.once('before-quit', () => sourceAccounts.dispose())
   ipcMain.handle('source-account', (event, action: unknown) => {
+    // 首屏查询可能晚于 before-quit 抵达。服务已释放，不能再访问账号或发起外部请求。
+    if (isExiting()) return { accounts: [], error: 'unavailable' }
     if (!trusted(event, true)) throw Error('Invalid sender')
     return sourceAccounts.handle(action)
   })
@@ -225,13 +227,23 @@ export function connectApplication({
       choosingInk = false
     }
   })
-  let snapshotPending = debugSnapshot
-  if (debugSnapshot) {
+  // 调试端口开始监听时页面可能仍是 about:blank。复用预加载的首帧回执，
+  // 避免调试器在 Vite 加载主页面及其工作线程期间暂停新目标。
+  const hotPort = !app.isPackaged && process.env.ELECTRON_RENDERER_URL &&
+    process.env.LIGHTMUSIC_DEBUG_OWNER === String(process.ppid)
+    ? Number(app.commandLine.getSwitchValue('remote-debugging-port')) : 0
+  let framePending = debugSnapshot || (Number.isInteger(hotPort) && hotPort > 0 && hotPort <= 65535)
+  if (framePending) {
     ipcMain.on('snapshot-frame', (e) => {
-      if (!snapshotPending || !trusted(e, true)) return
+      if (!framePending || !trusted(e, true)) return
+      if (!debugSnapshot) {
+        framePending = false
+        console.info('LightMusic hot renderer ready', hotPort)
+        return
+      }
       try {
         fs.writeFileSync(join(app.getAppPath(), '.lightmusic-renderer-ready'), '')
-        snapshotPending = false
+        framePending = false
       } catch (error) {
         console.warn('无法通知调试器连接主窗口', error)
       }
@@ -243,7 +255,7 @@ export function connectApplication({
     if (!w) return
     syncSender(w)
     // 此时还可能只有启动占位。由本次主窗口的预加载脚本在界面挂载后回执。
-    if (snapshotPending && w === windows.get('main')) e.reply('snapshot-frame')
+    if (framePending && w === windows.get('main')) e.reply('snapshot-frame')
   })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
   // 对话框属于主框架，关闭时不得连带关闭宿主。

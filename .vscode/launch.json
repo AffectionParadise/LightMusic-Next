@@ -87,7 +87,7 @@
       "autoAttachChildProcesses": true,
       "outputCapture": "std",
       "serverReadyAction": {
-        "pattern": "DevTools listening on ws://(?:127\\.0\\.0\\.1|localhost):9322/devtools/browser/",
+        "pattern": "LightMusic hot renderer ready 9322\\b",
         "action": "startDebugging",
         "name": "LightMusic 渲染进程",
         "killOnServerStop": true

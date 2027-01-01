@@ -130,6 +130,7 @@ export function playerBuildInputs() {
     ...globSync('third-party/folia/mods/community/*/mod.json').sort(),
     'electron.vite.config.ts',
     'scripts/debug-port.ts',
+    'scripts/debug-icons.ts',
     'tsconfig.json',
     'package.json'
   ]

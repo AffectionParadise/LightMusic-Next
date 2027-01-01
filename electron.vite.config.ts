@@ -2,6 +2,7 @@ import { defineConfig } from 'electron-vite'
 import { buildSync } from 'esbuild'
 import react from '@vitejs/plugin-react'
 import { randomBytes } from 'node:crypto'
+import { debugIcons } from './scripts/debug-icons'
 import { rendererPortAvailable } from './scripts/debug-port'
 const nonce = randomBytes(20).toString('base64')
 export default defineConfig({
@@ -76,6 +77,7 @@ export default defineConfig({
     worker: {format:'es'},
     plugins: [
       react(),
+      debugIcons(),
       {
         name: 'lightmusic-hot-debug-port',
         apply: 'serve',
