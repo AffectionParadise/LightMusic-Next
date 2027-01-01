@@ -1,4 +1,5 @@
-import { BrowserWindow, screen, type Display, type Rectangle } from 'electron'
+import { BrowserWindow, type Display, type Rectangle } from 'electron'
+import { matchingDisplay } from './windowRecovery'
 import { islandWindowPolicy } from '../../core/islandPolicy'
 import { displayPartition, playerUI } from './displaySession'
 import { correctStripSize, crossIslandSeam } from './islandTaskbar'
@@ -49,8 +50,10 @@ export function createIslandWindow(
   })
   // 分数缩放时 Chromium 构造器对 DIP 尺寸的舍入方式不同，隐藏期间沿后续移动路径统一校正一次。
   if (!sameBounds(w.getBounds(), bounds)) w.setBounds(bounds)
-  if (role === 'island' && windows)
-    correctStripSize(w, bounds, screen.getDisplayMatching(bounds).scaleFactor)
+  if (role === 'island' && windows) {
+    const monitor = matchingDisplay(bounds)
+    if (monitor) correctStripSize(w, bounds, monitor.scaleFactor)
+  }
   if (!backgroundTest && process.platform === 'darwin') {
     try {
       w.setAlwaysOnTop(true, windowPolicy.level)
@@ -108,8 +111,10 @@ export function createIslandBounds(
   }
 
   function correct(requested = saved.get(strip)?.requested) {
-    if (windows && requested && current(strip))
-      correctStripSize(strip, requested, screen.getDisplayMatching(requested).scaleFactor)
+    if (windows && requested && current(strip)) {
+      const monitor = matchingDisplay(requested)
+      if (monitor) correctStripSize(strip, requested, monitor.scaleFactor)
+    }
   }
 
   // 原生移动与尺寸校正都可能重入窗口关闭回调，不能把旧结果交给同角色的新窗口。

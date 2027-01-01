@@ -34,6 +34,21 @@ function fixture() {
   )
   return { wm, memory, save }
 }
+it('主屏标识更新滞后时只在当前可用的负坐标屏幕布局，不写回临时位置', () => {
+  const { wm, save } = fixture()
+  const start = wm.solve(true)
+  online.splice(0)
+  expect(wm.solve(true)).toBeUndefined()
+  online.push(b)
+  const result = wm.solve(true)!
+  expect(result.strip.x + result.strip.width).toBeLessThanOrEqual(0)
+  expect(result.card!.x + result.card!.width).toBeLessThanOrEqual(0)
+  expect(wm.info('strip').displays).toEqual([{ id: b.id, current: true, primary: true }])
+  online.unshift(a)
+  expect(wm.solve(true)).toEqual(start)
+  expect(save).not.toHaveBeenCalled()
+})
+
 it('I05 I16 writes once on release and never from preview, cancellation, repeated finish or reconnection', () => {
   const { wm, memory, save } = fixture()
   const first = wm.solve(true)!

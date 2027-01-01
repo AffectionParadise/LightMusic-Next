@@ -2,7 +2,7 @@ import { screen, type BrowserWindow } from 'electron'
 import { islandWindowPolicy } from '../../core/islandPolicy'
 import { blockIslandActivation, restoreTaskbarLayer, watchIslandForeground } from './islandTaskbar'
 import { backgroundTest, present } from './testWindow'
-import { desktopPaused, usableDisplay, watchDesktopPower } from './windowRecovery'
+import { desktopPaused, watchDesktopPower, windowDisplays } from './windowRecovery'
 
 type IslandSurfaces = {
   ready: ReadonlySet<BrowserWindow>
@@ -101,7 +101,7 @@ export function watchIslandRecovery(
     metricsTimer = setTimeout(() => {
       metricsTimer = undefined
       if (token !== epoch || inactive()) return
-      if (!screen.getAllDisplays().some(usableDisplay)) return metricsChanged()
+      if (!windowDisplays().length) return metricsChanged()
       reconcile()
       // 设置原生边界可同步触发关闭、锁屏或下一轮显示事件。
       if (token !== epoch || inactive() || metricsTimer) return
@@ -115,7 +115,7 @@ export function watchIslandRecovery(
     surfaces.interrupt()
   }
   function reconcile() {
-    if (inactive() || metricsTimer || surfaces.moving() || !screen.getAllDisplays().some(usableDisplay)) return
+    if (inactive() || metricsTimer || surfaces.moving() || !windowDisplays().length) return
     surfaces.restoreLayout()
     for (const win of [strip, surfaces.card()]) {
       if (inactive()) return
