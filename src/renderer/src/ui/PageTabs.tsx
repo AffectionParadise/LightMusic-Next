@@ -4,6 +4,8 @@ import { Icon, type IconName } from './Controls'
 import { Choice, MenuButton } from './Popups'
 import { useItemMenu } from './useItemMenu'
 import { SlidingMark } from './SlidingMark'
+import { highlightBounds } from './highlightBounds'
+import { tabScrollLeft } from './tabVisibility'
 import './pageTabs.css'
 
 type Item<K> = {
@@ -56,7 +58,18 @@ export function moveTabFocus(e: KeyboardEvent<HTMLElement>) {
   const step = e.key === 'ArrowRight' ? 1 : -1
   const next = (i + step + buttons.length) % buttons.length
   const index = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : next
-  buttons[index].focus()
+  const button = buttons[index]
+  const rail = e.currentTarget
+  const style = getComputedStyle(rail)
+  if (rail.scrollWidth <= rail.clientWidth || !['auto', 'scroll'].includes(style.overflowX)) {
+    button.focus()
+    return
+  }
+  // 焦点目标只露出一部分时，浏览器可能不滚动。沿用选中标记的分数边界，只移动当前横栏。
+  button.focus({ preventScroll: true })
+  if (document.activeElement !== button) return
+  const padding = parseFloat(style.scrollPaddingLeft) || 0
+  rail.scrollLeft = tabScrollLeft(highlightBounds(rail, button), undefined, rail.scrollLeft, rail.clientWidth, padding)
 }
 
 export function PageTabs<K extends string>({
