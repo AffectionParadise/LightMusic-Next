@@ -28,6 +28,17 @@ export function wallTime(value: string, now = new Date()) {
 
 const pad = (v: number) => String(v).padStart(2, '0')
 export const localClock = (date: Date) => pad(date.getHours()) + ':' + pad(date.getMinutes())
+
+// 编辑时以原计划为准。新建计划预填时长，并在预计结束一小时后建议截止时间。
+export function sleepDraft(plan: Pick<SleepPlan, 'timer' | 'latest'>, now: number, defaultMinutes: number) {
+  const end = plan.timer ?? now + defaultMinutes * 60000
+  return {
+    minutes: String(Math.max(1, Math.ceil((end - now) / 60000))),
+    clock: plan.timer ? localClock(new Date(plan.timer)) : '23:00',
+    cutoff: localClock(new Date(plan.latest ?? end + 3600000))
+  }
+}
+
 export function sleepTime(value: number, en: boolean, now = Date.now()) {
   const date = new Date(value)
   const ref = new Date(now)

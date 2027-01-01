@@ -2,6 +2,7 @@ import { playbackHelp } from '../player/playbackHelp'
 import type { SettingKey } from './help/keys'
 import { playbackSettingsHelp } from './help/playbackSettingsHelp'
 import { lyricsHelp } from './help/lyricsHelp'
+import { interactionHelp } from './help/interactionHelp'
 import { appearanceHelp } from './help/appearanceHelp'
 import { libraryHelp } from './help/libraryHelp'
 import { appHelp } from './help/appHelp'
@@ -25,6 +26,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   ...playbackSettingsHelp,
   ...lyricsHelp,
   ...appearanceHelp,
+  ...interactionHelp,
   ...libraryHelp,
   ...appHelp,
   ...effectsHelp

@@ -103,14 +103,25 @@
 .movie-trim {
   padding-inline: 8px;
 }
-.movie-actions {
+.movie-actions,
+.movie-defaults,
+.movie-probe {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   padding-block: 14px 4px;
 }
-.movie-actions [role='status'] {
+.movie-defaults {
+  padding: 12px;
+  background: var(--card-fill);
+  border-radius: var(--card-radius);
+}
+.movie-probe .movie-note {
+  flex: 1 1 150px;
+  margin: 0;
+}
+:is(.movie-actions, .movie-defaults) [role='status'] {
   flex: 1 1 150px;
   color: var(--muted);
   font-size: 13px;
@@ -171,7 +182,7 @@ main:not(.reduce, .still-feedback) .movie-preview canvas {
   .movie-tags span {
     font-size: 10px;
   }
-  .movie-actions [role='status'] {
+  :is(.movie-actions, .movie-defaults) [role='status'] {
     flex-basis: 100%;
   }
 }

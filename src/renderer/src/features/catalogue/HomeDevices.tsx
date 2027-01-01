@@ -21,10 +21,11 @@ type Props = {
   error: string
   back: () => void
   refresh: () => void
+  refreshRow: React.ReactNode
   control: (value: string, key: (typeof remoteKeys)[number]) => void
 }
 
-export function HomeDevices({ en, h, enabled, busy, error, back, refresh, control }: Props) {
+export function HomeDevices({ en, h, enabled, busy, error, back, refresh, refreshRow, control }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const menu = useItemMenu()
   if (!h.host || !enabled)
@@ -66,6 +67,7 @@ export function HomeDevices({ en, h, enabled, busy, error, back, refresh, contro
           {cn('刷新设备', 'Refresh devices')}
         </button>
       </div>
+      {refreshRow}
       {!h.sessions.length && !busy && !error && (
         <MediaEmpty icon={MonitorSpeaker} title={cn('暂无可遥控的设备', 'No controllable devices')}>
           <p>

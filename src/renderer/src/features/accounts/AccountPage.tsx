@@ -26,10 +26,10 @@ import { AccountItems, type AccountItemOptions } from './AccountItems'
 import { LocalTrackActions } from '../catalogue/ResourceActions'
 import { hasLyrics, LyricsDownload } from '../tracks/TrackShortcuts'
 
-type Props = AccountBrowserOptions & AccountItemOptions & { pageSize: number }
+type Props = AccountBrowserOptions & AccountItemOptions
 
 export function AccountPage(props: Props) {
-  const { account: a, en, covered, showPlays, pageSize, lists, send, isResourceFavorite } = props
+  const { account: a, en, covered, showPlays, commentOptions, lists, send, isResourceFavorite } = props
   const browser = useAccountBrowser(props)
   const {
     base,
@@ -450,7 +450,7 @@ export function AccountPage(props: Props) {
         {discussion && (
           <Comments
             track={discussion}
-            pageSize={pageSize}
+            commentOptions={commentOptions}
             en={en}
             close={() => discuss(undefined)}
             onAuthor={(author, coverOrigin) => {

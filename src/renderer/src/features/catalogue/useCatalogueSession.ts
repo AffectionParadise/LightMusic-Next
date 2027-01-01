@@ -340,6 +340,8 @@ export function useCatalogueSession(props: StationProps) {
           show({
             ended: data?.ended,
             responded: data?.responded,
+            querySnapshot: data?.querySnapshot,
+            sourcesExcluded: data?.sourcesExcluded,
             issues: data?.issues,
             originalOrder,
             items: [],
@@ -370,7 +372,7 @@ export function useCatalogueSession(props: StationProps) {
         batches: atRoot && !text
           ? restoredBatches(positionKey(kind, term, text), Math.max(items.length, songs.length), s.prefs.pageSize)
           : undefined,
-        ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder,
+        ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder, querySnapshot: data?.querySnapshot,
         items,
         songs,
         ncGap,

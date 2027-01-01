@@ -11,7 +11,7 @@ import { recall, remember as record } from '../../ui/browseMemory'
 import { wallKey, forgetWallPositions, rememberQuery } from './wallMemory'
 import { useSearchHint, FieldClear } from '../../ui/Inputs'
 import { currentLine } from '../../../../core/lyrics'
-import { ListMusic, ChevronDown, Search } from 'lucide-react'
+import { ListMusic, ChevronDown, Search, Scaling } from 'lucide-react'
 import { Reveal } from '../../ui/Disclosure'
 import { WallChoice, WallIndex } from './WallIndex'
 import { imageAction } from '../../ui/ResourceTools'
@@ -240,6 +240,12 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
   const indexLabel = en ? 'Index' : '索引'
   const cardLabel = en ? 'Show title cards' : '显示歌名卡片'
   const upcomingLabel = en ? 'Hide upcoming tracks' : '隐藏待播曲目'
+  const densityLabel = en ? 'Cover density' : '封面密度'
+  const densities = {
+    compact: en ? 'Compact' : '紧凑',
+    standard: en ? 'Standard' : '标准',
+    spacious: en ? 'Spacious' : '宽松'
+  }
   const count = tracks.limited && !term && tracks.items.length < tracks.all.length
     ? `${tracks.items.length}/${tracks.all.length}` : tracks.items.length
   const findKeys = ['Control+F', 'Meta+F', p.wallShortcut && p.wallAction === 'search' && p.wallShortcutKey]
@@ -303,6 +309,23 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
                   {titles[l.id] || l.title}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="wall-density">
+            <Scaling size={16} aria-hidden />
+            <span>{densities[p.wallDensity]}</span>
+            <ChevronDown size={14} aria-hidden />
+            <select
+              aria-label={densityLabel}
+              data-tip={densityLabel + ' · ' + densities[p.wallDensity]}
+              value={p.wallDensity}
+              onChange={(e) => {
+                const wallDensity = e.target.value
+                if (wallDensity === 'compact' || wallDensity === 'standard' || wallDensity === 'spacious')
+                  send({ type: 'settings', patch: { wallDensity } })
+              }}
+            >
+              {Object.entries(densities).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
             </select>
           </label>
           <Reveal mode="inline">{p.wallSuite === 'bravais' &&

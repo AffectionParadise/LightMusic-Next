@@ -28,6 +28,7 @@ type Entry = AccountFeedState & AccountLikesState & {
   window: PlatformWindow
   restoring?: { owner?: string; retryAt?: number; denials?: number; ready?: Promise<void> }
   temporary?: boolean
+  sessionOnly?: boolean
   user?: Self
   portrait?: { key: string; src: string }
   checked?: number
@@ -45,7 +46,7 @@ type Options = AccountFeedOptions & AccountTrackOptions & {
   provider: (source: AccountSource) => ProviderAccount | undefined
   installed: (source: AccountSource) => boolean
   open: (source: AccountSource, onCancel: (reason?: 'verify') => void, mode?: LoginMode) => PlatformWindow
-  vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'>
+  vault?: Pick<SourceSessions, 'has' | 'save' | 'restore' | 'forget'> & Partial<Pick<SourceSessions, 'available'>>
   local: (source: AccountSource) => Local[]
 }
 
@@ -56,6 +57,7 @@ export class SourceAccounts {
   private sites = new Map<AccountSource, PlatformWindow>()
   private revisions = new Map<AccountSource, number>()
   private expired = new Set<AccountSource>()
+  private canPersist?: boolean
   constructor(private readonly options: Options) {}
   restore() {
     const { vault, installed, provider, open } = this.options
@@ -88,7 +90,7 @@ export class SourceAccounts {
     return key && this.sessions.get(key)?.restoring?.ready
   }
   private async remember(source: AccountSource, entry: Entry) {
-    if (!this.options.vault || !entry.user) return
+    if (!this.options.vault || !entry.user || entry.sessionOnly) return
     try {
       await this.options.vault.save(source, entry.window, entry.user.id)
       entry.temporary = false
@@ -138,6 +140,8 @@ export class SourceAccounts {
         retryAt: entry?.restoring?.retryAt,
         ...((entry?.restoring?.denials ?? 0) >= 2 && { restoreBlocked: true }),
         temporary: entry?.temporary,
+        ...(entry?.sessionOnly && { sessionOnly: true }),
+        ...((!this.options.vault || this.canPersist === false) && { canPersist: false }),
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
         checked: entry?.checked,
         loginRetryAt: (this.qrRetry.get(source) ?? 0) > Date.now() ? this.qrRetry.get(source) : undefined,
@@ -155,7 +159,7 @@ export class SourceAccounts {
   private close(source: AccountSource, reason: 'disconnect' | 'expired' | 'shutdown' = 'disconnect') {
     const entry = this.sessions.get(source)
     // 手动移除失败可重试。过期身份须立即在内存中撤销，即使资料目录只读。
-    const saved = entry?.user || entry?.restoring
+    const saved = !entry?.sessionOnly && (entry?.user || entry?.restoring)
     if (reason === 'disconnect' && saved) this.options.vault?.forget(source)
     this.sessions.delete(source)
     this.revisions.set(source, this.revision(source) + 1)
@@ -222,6 +226,14 @@ export class SourceAccounts {
     }
     if (q.op === 'login' || q.op === 'refreshQr') {
       if (q.op === 'login' && entry) throw Error('busy')
+      // 临时登录在刷新二维码和续期时保持原选择，不能在密钥库恢复后悄悄升级为长期登录。
+      let sessionOnly = q.op === 'login' ? !!q.sessionOnly || !this.options.vault : entry?.sessionOnly
+      if (q.op === 'login' && !sessionOnly && this.options.vault?.available) {
+        const available = await this.options.vault.available()
+        if (this.disposed || this.revision(source) !== q.revision || this.sessions.has(source)) throw Error('changed')
+        this.canPersist = available
+        sessionOnly = !available
+      }
       // 网易云由官网处理验证。旧入口未传 official 时也不能再签发本地二维码。
       const official = q.op === 'login' && (source === 'NC' || q.official)
       if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
@@ -245,7 +257,7 @@ export class SourceAccounts {
       const expires = setTimeout(() => {
         if (this.sessions.get(source)?.window === window) this.close(source, 'expired')
       }, 300000)
-      const pending: Entry = { window, expires, official, salt: randomUUID(), items: new Map() }
+      const pending: Entry = { window, expires, official, sessionOnly, salt: randomUUID(), items: new Map() }
       this.sessions.set(source, pending)
       if (api.challenge && !official) {
         pending.working = true
@@ -416,6 +428,10 @@ export class SourceAccounts {
     if (!parsed.success) throw Error('Invalid account request')
     const q = parsed.data
     try {
+      if (q.op === 'status' && this.canPersist === undefined && this.options.vault?.available) {
+        const available = await this.options.vault.available()
+        this.canPersist ??= available
+      }
       const result = q.op === 'status' ? {} : await this.run(q)
       return { ...result, accounts: this.views() }
     } catch (e) {

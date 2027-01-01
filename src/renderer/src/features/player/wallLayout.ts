@@ -1,7 +1,29 @@
 import { isQueueSuffix } from '../../../../core/queue'
+import type { listeningOptions } from '../../../../shared/listeningOptions'
 
 export type WallEntry = { id: string; key: string }
 export type WallPath = readonly string[]
+
+// 密度只调整排版目标。视口高度仍限制整张封面和标题占位，边缘缩放只影响卡片内部。
+export function wallGeometry(
+  width: number, height: number, font: number, gap: number,
+  density: typeof listeningOptions.wallDensity, captions: boolean, lattice: boolean, bravais: boolean
+) {
+  const scale = density === 'compact' ? 0.8 : density === 'spacious' ? 1.25 : 1
+  const sideTitle = captions && height < font * 8 + gap * 2
+  const captionHeight = height < font * 8 + gap * 2 ? 0 : Math.ceil(font * 1.55) + 6
+  const caption = captions ? captionHeight : 0
+  const available = Math.max(62, height - gap - caption)
+  const maxCell = 160 * scale
+  const cell = Math.min(maxCell, Math.max(102, width / 10.9) * scale, available)
+  const columns = sideTitle ? Math.max(1, Math.floor((width - gap) / (font * 11 * scale))) :
+    lattice ? Math.max(2, Math.ceil((width - gap) / Math.min(maxCell, available))) :
+    Math.max(3, Math.round((width - gap) / cell), Math.ceil((width - gap) / available))
+  const stagger = bravais ? 0.5 : 0
+  const pitch = Math.max(gap + 1, Math.floor((width - gap) / (columns + stagger)))
+  const stride = sideTitle ? Math.min(available, Math.ceil(font * 5.5 * scale)) : pitch + caption
+  return { sideTitle, caption, captionHeight, maxCell, columns, stagger, pitch, stride }
+}
 
 // 随机、插播和回退会让待播项分散在队列各处。按位置键排除已排程项，保留原始队列顺序。
 export function wallRadioEntries(entries: WallEntry[], current?: string, upcoming?: string[]) {

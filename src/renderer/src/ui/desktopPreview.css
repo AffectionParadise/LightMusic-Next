@@ -76,6 +76,9 @@
   column-gap: 26px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
 }
+.desk-toggles > .explained-setting:is([data-pref='deskCountdownSeconds'], [data-pref='deskToolbarResponse']) {
+  grid-column: 1 / -1;
+}
 .desk-help {
   font-size: 12px;
   color: var(--muted);

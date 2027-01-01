@@ -194,6 +194,37 @@ it('does not persist a pending login and reports an unavailable vault without lo
   expect((await status()).phase).toBe('guest')
 })
 
+it.each(['logout', 'disconnect', 'expire', 'quit'])('仅本次登录不覆盖或删除其他已保存身份，退出途径 %s', async end => {
+  const { manager, send, self, vault, status, open } = fixture()
+  await manager.handle({ op: 'login', revision: 0, source: 'NC', sessionOnly: true })
+  await send('check', 1)
+  expect(await status()).toMatchObject({ phase: 'active', sessionOnly: true })
+  await send('renew', 2)
+  await send('check', 2)
+  if (end === 'expire') {
+    self.mockResolvedValueOnce(undefined)
+    await send('check', 2)
+  } else if (end === 'quit') manager.dispose()
+  else await send(end, 2)
+  expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+  expect(vault.save).not.toHaveBeenCalled()
+  expect(vault.forget).not.toHaveBeenCalled()
+  await expect(manager.handle({ op:'check', revision: 2, source: 'NC', sessionOnly:true })).rejects.toThrow('Invalid')
+})
+
+it('密钥库不可用时强制临时登录，恢复可用后重验仍不会落盘', async () => {
+  const { send, vault, status } = fixture()
+  const available = vi.fn(async () => false)
+  Object.assign(vault, { available })
+  expect((await status()).canPersist).toBe(false)
+  await send('login', 0)
+  available.mockResolvedValue(true)
+  await send('check', 1)
+  await send('renew', 2)
+  expect(await status()).toMatchObject({ phase: 'active', sessionOnly: true })
+  expect(vault.save).not.toHaveBeenCalled()
+})
+
 it('keeps a locked record private and allows the user to remove it without decryption', async () => {
   const { status, vault, self, start, send } = fixture()
   vault.restore.mockRejectedValueOnce(Error('vault'))

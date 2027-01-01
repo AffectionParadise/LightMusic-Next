@@ -1,5 +1,6 @@
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { regularSearch } from '../../../../shared/regularLyrics'
+import { numberChoice } from './numberChoice'
 import { MovieSettings } from '../lyrics/MovieSettings'
 import type { Theme } from '../../../../core/theme'
 import { FineTiming, LookupStatus, LyricRules, OrderEditor } from './PlayerChoices'
@@ -50,6 +51,12 @@ export function lyricSections(
             'onlineLyrics',
             cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority')
           )}
+          {selectOne('lyricCopyMode', cn('复制歌词时包含', 'Copy lyric lines'), [
+            ['legacy', cn('原文及附加行', 'Original and extra lines')], ['original', cn('仅原文', 'Original only')], ['visible', cn('按显示顺序', 'Display order')]
+          ])}
+          {selectOne('lyricMouseSeek', cn('鼠标点击歌词定位', 'Seek from lyrics'), [
+            ['double', cn('双击', 'Double click')], ['single', cn('单击', 'Single click')], ['button', cn('仅定位按钮', 'Seek button only')]
+          ])}
           {check('translation', cn('显示翻译', 'Show translation'))}
           {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
           {check('romaji', cn('显示罗马音', 'Show romanization'))}
@@ -95,6 +102,9 @@ export function lyricSections(
               </button>
             }
           />
+          {segmented('lyricPreviewStart', cn('样式预览开始方式', 'Start style preview'), [
+            ['auto', cn('自动', 'Auto')], ['follow', cn('跟随播放', 'Follow playback')], ['manual', cn('手动', 'Manual')]
+          ])}
           <p className="folia-panel-guide">
             {cn(
               '在「样式与参数」中点击样式旁的调节按钮，可单独设置该效果。「普通」可调整文字、布局、换行、逐字高亮和对唱。',
@@ -277,7 +287,7 @@ export function lyricSections(
         '导出透明背景 整首歌曲 合并音频 片段 字幕 竖屏 视频 MOV Alpha QuickTime Animation RGBA export audio full song portrait clip',
       body: (
         <div data-settings-target="movie">
-          <MovieSettings key={s.session} s={s} en={en} time={time} />
+          <MovieSettings key={s.session} set={set} s={s} en={en} time={time} />
         </div>
       )
     },
@@ -336,6 +346,11 @@ export function lyricSections(
             <div className="desk-toggles">
               {check('deskSimulate', cn('模拟逐字', 'Simulate timing'))}
               {check('deskCountdown', cn('首句前倒计时', 'Countdown'))}
+              {numberChoice(en, 'deskCountdownSeconds', cn('首句倒计时时长', 'First line countdown'), p.deskCountdownSeconds,
+                [2, 3, 5] as const, n => n + cn(' 秒', ' s'), deskCountdownSeconds => set({ deskCountdownSeconds }), !p.deskCountdown)}
+              {selectOne('deskToolbarResponse', cn('桌面歌词工具栏响应', 'Desktop lyric toolbar'), [
+                ['standard', cn('标准', 'Standard')], ['deliberate', cn('防误触', 'Deliberate')], ['easy', cn('易操作', 'Accessible')]
+              ])}
               {check('deskTitle', cn('保留歌曲名', 'Show track title'))}
               {check('hideDeskVideo', cn('看视频时隐藏', 'Hide during video'))}
               {check('deskTop', cn('桌面歌词置顶', 'Keep on top'))}

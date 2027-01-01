@@ -1,7 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { MusicActions, MusicAdd } from './MusicTools'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
+import { ExcludedSearch, LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { helpTip, settingHelp } from '../settings/settingHelp'
 import { sorts } from '../../../../core/lists'
@@ -168,7 +168,8 @@ export function LibraryToolbar({
           )}
         </LookupSummary>
       )}
-      {online && message && (
+      {online && report?.sourcesExcluded && <ExcludedSearch s={s} send={send} en={en} />}
+      {online && message && !report?.sourcesExcluded && (
           <div className="search-feedback" aria-busy={retrying && !report}>
             {!report && <ResultBack back={backToSearch} en={en} />}
             <span className="search-status" role="status">

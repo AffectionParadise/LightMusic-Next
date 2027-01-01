@@ -332,6 +332,7 @@ export class HomeServer {
   async devices(signal: AbortSignal) {
     if (!this.uid || !supportsRemote(this.protocol)) throw Error()
     const data = await this.json('Sessions?controllableByUserId=' + this.uid, signal)
+    signal.throwIfAborted()
     this.sessions = list(data)
       .filter((s) => s.UserId === this.uid && s.SupportsRemoteControl === true && valid(text(s.Id)))
       .slice(0, 20)

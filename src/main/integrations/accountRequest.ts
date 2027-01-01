@@ -22,6 +22,7 @@ export const accountSchema = z
     z.strictObject({
       ...base,
       op: z.literal('login'),
+      sessionOnly: z.literal(true).optional(),
       registerDevice: z.boolean().optional(),
       official: z.literal(true).optional()
     }),

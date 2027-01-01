@@ -143,7 +143,7 @@ function FolderImport({ music, en, send, s }: MusicProps) {
   const [draft, update] = useState<ImportOptions>({
     recursive: s.prefs.recursive,
     minimum: s.prefs.minimum,
-    audioOnly: false,
+    audioOnly: s.prefs.newFolderAudioOnly,
     register: false,
     watch: false
   })

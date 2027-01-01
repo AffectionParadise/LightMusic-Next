@@ -91,9 +91,11 @@ export function LazyTail({
       void next()
       return
     }
+    let watching = true
     const observer = new IntersectionObserver(
       (entries) => {
         if (
+          watching &&
           entries.some((e) => e.isIntersecting) &&
           target.isConnected &&
           !target.closest('[inert],[hidden]')
@@ -103,7 +105,10 @@ export function LazyTail({
       { root, rootMargin: '0px 0px 96px' }
     )
     observer.observe(target)
-    return () => observer.disconnect()
+    return () => {
+      watching = false
+      observer.disconnect()
+    }
   }, [status, auto, fill, scrollRoot])
   return (
     <button

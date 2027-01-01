@@ -337,6 +337,8 @@ export function HistoryHeader({
         track={f.track && s.tracks[f.track]?.title}
         gather={gather}
         group={() => group(!gather)}
+        repeatMinutes={s.prefs.historyRepeatMinutes}
+        changeRepeatMinutes={historyRepeatMinutes => set({ historyRepeatMinutes })}
       />
     </div>
   )

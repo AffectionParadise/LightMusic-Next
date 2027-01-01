@@ -2,9 +2,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { startupChoices } from '../../../core/libraryPage'
 import type { Prefs, State } from '../../../shared/model'
 import { privateMode } from '../../../shared/playHistory'
-import { browsePaused, maxEntries, memorySwitches, readMemory, type MemoryKind, type MemoryRow } from '../../../core/browseMemory'
+import { browsePaused, maxEntries, memoryCutoff, memorySwitches, readMemory, type MemoryKind, type MemoryRow } from '../../../core/browseMemory'
 
 const storageKey = 'lightmusic.browse.v1'
+const retentionKey = storageKey + '.retention'
+type Retention = Prefs['browseRetentionDays']
+let retention: Retention = 90
 let rows = new Map<string, MemoryRow>()
 const session = new Map<string, string>()
 let prefs: Prefs | undefined
@@ -30,14 +33,62 @@ function schedule() {
 function sessionResult(key: string, prefs: Prefs) {
   return !prefs.rememberFilterText && key.startsWith('wall.') && key.endsWith('.result')
 }
+
+// 确认仅对本资料当前批次生效。其他窗口下发的偏好、导入和还原不能直接缩短保留期。
+export const effectiveRetention = () => retention
+export function previewRetention(days: Retention) {
+  const previous = retention
+  const configured = prefs?.browseRetentionDays
+  const cutoff = memoryCutoff(days)
+  const expired = [...rows].filter(([, row]) => row.at <= cutoff)
+  function current() {
+    return previous === retention && expired.every(([id, row]) => rows.get(id) === row)
+  }
+  return {
+    count: expired.length,
+    current: () => current() && configured === prefs?.browseRetentionDays,
+    confirm() {
+      if (!current() || (prefs?.browseRetentionDays !== configured && prefs?.browseRetentionDays !== days)) return false
+      const keep = new Map(rows)
+      for (const [id] of expired) keep.delete(id)
+      try {
+        // 先更新确认标记。存储失败则恢复旧许可并保留全部内存记录。
+        localStorage.setItem(retentionKey, String(days))
+        try {
+          if (keep.size) localStorage.setItem(storageKey, JSON.stringify([...keep.values()]))
+          else localStorage.removeItem(storageKey)
+        } catch {
+          localStorage.setItem(retentionKey, String(previous))
+          return false
+        }
+      } catch { return false }
+      rows = keep
+      dirty = false
+      for (const [id] of expired) session.delete(id)
+      retention = days
+      return true
+    }
+  }
+}
+
 export function configureMemory(s: State) {
+  const next = s.prefs
   if (!prefs) {
-    try { rows = readMemory(localStorage.getItem(storageKey)) } catch { /* 新用户资料。 */ }
+    try {
+      const stored = localStorage.getItem(retentionKey)
+      if (stored === '7' || stored === '30') retention = stored === '7' ? 7 : 30
+      if (next.browseRetentionDays > retention) retention = next.browseRetentionDays
+      rows = readMemory(localStorage.getItem(storageKey), Date.now(), retention)
+      if (stored && stored !== String(retention)) localStorage.setItem(retentionKey, String(retention))
+    } catch { /* 新用户资料。 */ }
     window.addEventListener('pagehide', flush)
     window.addEventListener('beforeunload', flush)
     document.addEventListener('visibilitychange', () => { if (document.hidden) flush() })
   }
-  const next = s.prefs
+  if (next.browseRetentionDays > retention) {
+    retention = next.browseRetentionDays
+    try { localStorage.setItem(retentionKey, String(retention)) } catch { /* 本次会话仍可延长保留期。 */ }
+  }
   // 即使关闭隐私浏览，选择器也有更严的隐私要求。卸载时拒绝迟到的保存。
   const enabled = next.wallRemember && !privateMode(s) && !s.privateTrack
   if (!enabled && (covers || !prefs)) clearMemory('wall.')

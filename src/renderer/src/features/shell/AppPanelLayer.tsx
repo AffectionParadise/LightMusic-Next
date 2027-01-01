@@ -225,7 +225,7 @@ function PanelFrame({
         <TrackTools
           key={tool + toolTrack.id + scoreInstrument}
           scoreInstrument={scoreInstrument}
-          pageSize={s.prefs.commentPageSize}
+          commentOptions={s.prefs}
           track={toolTrack}
           onAuthor={visitAuthor}
           en={en}

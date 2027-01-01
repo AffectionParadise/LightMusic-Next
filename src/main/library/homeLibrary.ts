@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { HomeCommand, HomeView, HomeAudio, HomeProtocol } from '../../shared/home'
-import { previewPageSize } from '../../shared/home'
+import { previewPageSize, supportsRemote } from '../../shared/home'
 import type { Local } from '../../shared/model'
 import { HomeServer } from '../../services/library/homeServer'
 import { exportNotes, exportFoliaNotes, compareNotes, notesSizeLimit } from '../../services/library/notesExchange'
@@ -19,6 +19,7 @@ export class HomeLibrary {
   private file: string
   private server?: HomeServer
   private controller?: AbortController
+  private poll?: { id: string; controller: AbortController }
   private pending?: ReturnType<typeof compareNotes>
   view: HomeView
   constructor(private profile: string, private persist?: () => void) {
@@ -34,7 +35,33 @@ export class HomeLibrary {
     }
   }
   cancel() {
+    this.stopPoll()
     this.controller?.abort()
+  }
+  private stopPoll() {
+    const poll = this.poll
+    this.poll = undefined
+    poll?.controller.abort()
+  }
+  // 定时探测只更新设备列表。任何显式操作均可抢先取消探测，不占用下载或遥控的任务槽。
+  private async pollDevices(id: string, refresh: () => void) {
+    const server = this.server
+    if (!id || !server || this.view.busy || this.poll || !this.view.protocol || !supportsRemote(this.view.protocol)) return ''
+    const poll = { id, controller: new AbortController() }
+    this.poll = poll
+    const signal = AbortSignal.any([poll.controller.signal, AbortSignal.timeout(12000)])
+    try {
+      const sessions = await server.devices(signal)
+      if (this.poll === poll && this.server === server && !signal.aborted) {
+        this.view.sessions = sessions
+        refresh()
+      }
+    } catch {
+      // 单次探测失败保留上一次设备列表，主动刷新仍提供完整错误反馈。
+    } finally {
+      if (this.poll === poll) this.poll = undefined
+    }
+    return ''
   }
   private previewPage(page = 0) {
     if (!this.pending) return
@@ -90,6 +117,12 @@ export class HomeLibrary {
   ) {
     const { action, value = '' } = c
     const cn = (a: string, b: string) => (en ? b : a)
+    if (action === 'pollSessions') return this.pollDevices(value, refresh)
+    if (action === 'stopSessionPoll') {
+      if (this.poll?.id === value) this.stopPoll()
+      return ''
+    }
+    this.stopPoll()
     if (action === 'cancel') {
       this.cancel()
       return ''

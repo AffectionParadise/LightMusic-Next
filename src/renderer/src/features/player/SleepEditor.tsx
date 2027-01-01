@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { type State, active } from '../../../../shared/model'
 import type { PlaybackTools, ToolCommand } from '../../../../shared/playbackTools'
 import type { Send } from '../../lib/appContract'
-import { localClock, type SleepOptions, wallTime, secondsToEnd, sleepTime } from '../../../../core/sleepClock'
+import { sleepDraft, type SleepOptions, wallTime, secondsToEnd, sleepTime } from '../../../../core/sleepClock'
 import { Segments } from '../../ui/Controls'
 import { Hourglass, AlarmClock, ListMusic, Timer } from 'lucide-react'
 import { Reveal, ActionSwitch } from '../../ui/Disclosure'
@@ -32,6 +32,7 @@ export type Submit = (value?: number, label?: string, options?: ToolCommand['sle
 
 export function Editor({
   s,
+  send,
   en,
   plan,
   time,
@@ -48,18 +49,15 @@ export function Editor({
   const [mode, pick] = useState(
     plan.live ? 0 : plan.sleepMode === 'tracks' ? 2 : plan.sleepMode?.startsWith('at') ? 1 : 0
   )
-  const [minutes, enter] = useState(() =>
-    plan.timer ? String(Math.max(1, Math.ceil((plan.timer - now) / 60000))) : '30'
-  )
+  const [draft] = useState(() => sleepDraft(plan, now, s.prefs.sleepDefaultMinutes))
+  const [minutes, enter] = useState(draft.minutes)
   const [tracks, count] = useState(String(plan.remainingTracks || 1))
-  const [clock, at] = useState(plan.timer ? localClock(new Date(plan.timer)) : '23:00')
+  const [clock, at] = useState(draft.clock)
   const [finish, after] = useState(!!plan.finishTrack && !plan.live)
   const [quit, exit] = useState(!!plan.quitAfter)
   const [fade, soften] = useState<SleepOptions['fadeSeconds']>(plan.fadeSeconds || 0)
   const [limited, limitEnd] = useState(!!plan.latest)
-  const [cutoff, until] = useState(
-    localClock(new Date(plan.latest ?? (plan.timer ?? now + 1800000) + 3600000))
-  )
+  const [cutoff, until] = useState(draft.cutoff)
   const [confirm, review] = useState(false)
   const [anchor, anchorAt] = useState(Date.now)
   const presets = mode === 2 ? [1, 2, 3, 5, 10] : [10, 15, 30, 45, 60]
@@ -196,6 +194,18 @@ export function Editor({
           )
         }
       />
+      <Reveal>
+        {mode === 0 && (
+          <div className="sleep-option sleep-running">
+            <span aria-live="polite">{cn('默认时长', 'Default')} · {s.prefs.sleepDefaultMinutes} {unit}</span>
+            <button type="button" disabled={!validNumber || +minutes === s.prefs.sleepDefaultMinutes}
+              data-tip={cn('仅预填下次新建的倒计时', 'Prefill the next timer only')}
+              onClick={() => send({ type: 'settings', patch: { sleepDefaultMinutes: +minutes } })}>
+              {cn('设为默认', 'Set as default')}
+            </button>
+          </div>
+        )}
+      </Reveal>
       <Reveal>
         {mode !== 2 && (
           <label className="sleep-finish">

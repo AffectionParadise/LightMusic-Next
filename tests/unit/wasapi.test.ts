@@ -326,6 +326,29 @@ it('negotiates 24-bit packing on the same endpoint, waits for complete caps and 
   output.stop()
 })
 
+it('优先位深先保留两种 24 位布局，改变优先级不中断现有协商，不增加重试', () => {
+  const { output, children, push, reject, fallback, device } = setup()
+  output.push(7, 48000, 96000, 'S24LE', true, Buffer.alloc(4096), device, 8, true, 'depth')
+  push()
+  expect(children).toHaveLength(1)
+  for (let i = 0; i < 6; i++) reject(children[i])
+  expect(vi.mocked(spawn).mock.calls.map(([, args]) =>
+    (args as string[]).find((v) => v.startsWith('audio/x-raw,channels=2'))
+  )).toEqual([
+    'audio/x-raw,channels=2,rate=96000,format=S24LE',
+    'audio/x-raw,channels=2,rate=96000,format=S24_32LE',
+    'audio/x-raw,channels=2,format=S24LE',
+    'audio/x-raw,channels=2,format=S24_32LE',
+    'audio/x-raw,channels=2,rate=96000',
+    'audio/x-raw,channels=2'
+  ])
+  expect(fallback).toHaveBeenCalledOnce()
+  push()
+  for (let i = 6; i <= 7; i++) reject(children[i])
+  expect(vi.mocked(spawn).mock.calls[8][1]).toContain('audio/x-raw,channels=2,rate=96000')
+  output.stop()
+})
+
 it('bounds format retries, including automatic rate and depth', () => {
   const { children, push, reject, fallback } = setup()
   push(88200, 'S16LE')

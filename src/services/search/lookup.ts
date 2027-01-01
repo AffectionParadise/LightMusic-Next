@@ -18,22 +18,24 @@ export const lookupSchema = z
     term: z.string().trim().min(1).max(200),
     source: z.enum(['ALL', ...installedSources]),
     page: z.number().int().min(1).max(500),
+    querySnapshot: z.number().int().positive().safe().optional(),
     category: z.string().max(100).optional(),
     retry: z.boolean().optional(),
     ended: z.array(z.enum(installedSources)).max(32).optional(),
     originalOrder: z.boolean().optional()
   })
   .strict()
-export function lookupSources(req: SearchRequest) {
+export function lookupSources(req: SearchRequest, excluded = '') {
   const music = req.kind === 'music'
   const all = music ? [...songChannels] : sourcesFor(req.kind)
   if (req.category && (req.kind !== 'programSearch' || !['ALL', 'ME'].includes(req.source)))
     throw Error('category')
   if (req.source !== 'ALL' && !(music ? musicSearchChannels : all).some((id) => id === req.source))
     throw Error('source')
-  const sites = req.category ? ['ME'] : req.source === 'ALL' ? all : [req.source]
+  const sites = req.category ? all.filter(id => id === 'ME') : req.source === 'ALL' ? all : [req.source]
+  const skip = req.source === 'ALL' ? excluded.split(',') : []
   return sites.filter(
-    (key) => !req.ended?.includes(key) && (req.page === 1 || music || pageable(key, req.kind))
+    (key) => !skip.includes(key) && !req.ended?.includes(key) && (req.page === 1 || music || pageable(key, req.kind))
   )
 }
 async function read(req: SearchRequest, key: string, signal: AbortSignal): Promise<Results> {
@@ -52,10 +54,12 @@ export async function lookup(
   publish: Publish,
   preview?: (page: SearchPage) => void,
   readOne = read,
-  policy: Omit<RankOptions, 'kind' | 'phonetic'> & { legacyPreview?: boolean; pinyin?: boolean } = {}
-) {
-  const sites = lookupSources(req)
+  policy: Omit<RankOptions, 'kind' | 'phonetic'> & { legacyPreview?: boolean; pinyin?: boolean; excluded?: string } = {}
+): Promise<SearchPage> {
+  const sites = lookupSources(req, policy.excluded)
   const aggregate = req.source === 'ALL'
+  if (aggregate && req.page === 1 && !sites.length && policy.excluded && lookupSources(req).length)
+    return { songs: [], items: [], failed: [], ended: [], responded: 0, issues: {}, more: false, sourcesExcluded: true }
   const budget = AbortSignal.any([signal, AbortSignal.timeout(aggregate ? 6000 : 12000)])
   const issues: Record<string, string> = {}
   const groups = new Map<string, Results>()

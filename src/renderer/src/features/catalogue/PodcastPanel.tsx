@@ -1,3 +1,4 @@
+import { retentionDays } from '../../../../shared/podcast'
 import { ListViewport } from '../../ui/ListViewport'
 import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
@@ -421,8 +422,8 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               <b>{cn('自动清理已播完的单集', 'Clean up finished episodes')}</b>
               <span>
                 {cn(
-                  '启动时将已播完满 7 天的播客下载移入系统回收站。跳过收藏、其他歌单、队列中的单集，以及导入或修改过的文件。',
-                  'On launch, move downloads finished at least 7 days ago to the Trash. Favorites, playlists, queued episodes, imported and changed files are skipped.'
+                  '启动时将超过保留期限的已听完下载移入回收站。跳过收藏、歌单、队列、导入和修改过的文件。',
+                  'On launch, move expired finished downloads to the Trash. Favorites, playlists, queued episodes, imported and changed files are skipped.'
                 )}
               </span>
             </span>
@@ -438,6 +439,14 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               }
             />
           </label>
+          {view.cleanup && <label className="hub-setting">
+            <Icon name="episodeCleanup" />
+            <span className="hub-copy">{cn('听完后保留', 'Keep after finishing')}</span>
+            <select aria-label={cn('听完后保留', 'Keep after finishing')} value={view.retentionDays ?? 7} disabled={task.busy}
+              onChange={e => void task.run({ type: 'podcast', action: 'cleanup', id: e.target.value + 'd-trash' }, cn('正在保存…', 'Saving…'))}>
+              {retentionDays.map(days => <option key={days} value={days}>{days + cn(' 天', ' days')}</option>)}
+            </select>
+          </label>}
         </div>
       )}
     </MediaDialog>

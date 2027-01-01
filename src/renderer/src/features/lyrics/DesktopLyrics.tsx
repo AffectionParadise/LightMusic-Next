@@ -16,7 +16,7 @@ import { DesktopLyricView } from './DesktopLyricView'
 import { trackDesktopDrag } from './desktopDrag'
 import { usePreviewExit } from '../../lib/Interactions'
 import { api } from '../../audio/audio'
-import { deskHeight } from '../../../../core/desktop'
+import { deskHeight, deskToolbarTimings } from '../../../../core/desktop'
 import { Hints } from '../../ui/Tooltip'
 import { Layer } from '../../ui/Popups'
 import { Icon } from '../../ui/Controls'
@@ -62,7 +62,12 @@ function LiveLyrics({ s, time, total, reader }: LiveProps & { reader: ReturnType
   const group = s.lines[index]
   const line = group && vocals.active.has(group) ? group : (vocals.active.values().next().value ?? group)
   const partner = s.lines[vocals.leads[1]] ?? [...vocals.active].find((v) => v !== line && !v.kind)
-  const countdown = p.deskCountdown && s.playing ? introCountdown(s.lines, now) : undefined
+  // 当前倒计时一旦出现就固定圆点数。暂停、恢复不重读，换曲或跳出倒计时区间后再取新值。
+  const [intro, hold] = useState<{ session: number; seconds: typeof p.deskCountdownSeconds }>()
+  const seconds = intro?.session === s.session ? intro.seconds : p.deskCountdownSeconds
+  const countdown = p.deskCountdown ? introCountdown(s.lines, now, seconds) : undefined
+  if (countdown && s.playing && intro?.session !== s.session) hold({ session: s.session, seconds })
+  else if (intro && (!countdown || s.session !== intro.session)) hold(undefined)
   const bilingual = useMemo(
     () =>
       p.deskMode === 'dual' &&
@@ -84,7 +89,8 @@ function LiveLyrics({ s, time, total, reader }: LiveProps & { reader: ReturnType
       partner={partner}
       time={now}
       playing={s.playing}
-      countdown={countdown}
+      countdown={s.playing ? countdown : undefined}
+      countdownSeconds={seconds}
       line={line?.text && line.kind !== 'instrumental' ? line : undefined}
       next={s.lines[index + 1]}
       title={song?.title || 'LightMusic'}
@@ -123,6 +129,7 @@ export function DesktopLyrics({
   const [dragging, drag] = useState<Pick<CSSProperties, 'width' | 'height'> | null>(null)
   const pointer = useRef<{ id: number; stop: () => void } | null>(null)
   const hover = useRef(0)
+  const timings = useRef(deskToolbarTimings[p.deskToolbarResponse])
   const root = useRef<HTMLDivElement>(null)
   const reader = useReadingLine(s.lines, s.session, en, p.lock)
   const editing = shown && !p.lock && s.desktop
@@ -173,7 +180,8 @@ export function DesktopLyrics({
   function enter() {
     resumeOnMove.current = false
     clearTimeout(hover.current)
-    if (!editing && !p.lock) hover.current = window.setTimeout(() => show(true), 100)
+    timings.current = deskToolbarTimings[p.deskToolbarResponse]
+    if (!editing && !p.lock) hover.current = window.setTimeout(() => show(true), timings.current.enter)
   }
   function reveal() {
     resumeOnMove.current = false
@@ -187,7 +195,7 @@ export function DesktopLyrics({
     hover.current = window.setTimeout(() => {
       if (!respectFocus || !document.hasFocus() || !root.current?.matches('[data-list-keys] :has(:focus-visible)'))
         dismiss()
-    }, 340)
+    }, timings.current.leave)
   }
   return (
     <div
@@ -235,7 +243,7 @@ export function DesktopLyrics({
         }
       }}
     >
-      <Hints />
+      <Hints delay={p.tooltipDelay} />
       <Layer>
         {hint && p.lock && (
           <div className="desk-lock-hint" role="status">
@@ -279,7 +287,7 @@ export function DesktopLyrics({
           pointer.current = null
           api.desk({ type: 'end' })
           drag(null)
-          if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, 340)
+          if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, timings.current.leave)
         }}
       >
         <LiveLyrics s={s} time={time} total={total} reader={reader} />

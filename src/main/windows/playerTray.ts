@@ -89,6 +89,7 @@ export function createPlayerTray({
       desktop: s.desktop,
       corners: p.corners,
       uiFont: p.uiFont,
+      tooltipDelay: p.tooltipDelay,
       cardMaterial: p.cardMaterial,
       cardTint: p.cardTint,
       locked: p.lock,

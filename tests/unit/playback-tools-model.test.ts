@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { chapterLoopEnd } from '../../src/shared/playbackTools'
-import { captionAlignment, chapterLoopActive, playbackActions, fmt } from '../../src/renderer/src/features/player/playbackToolsModel'
+import { captionAlignment, chapterLoopActive, playbackActions, fmt, practiceDefaults } from '../../src/renderer/src/features/player/playbackToolsModel'
 
 describe('播放工具模型', () => {
+  it('优先用歌曲速度，修改拍数时不把速度标签当成缺省速度', () => {
+    expect(practiceDefaults(127.5, 93)).toEqual({ initial: '127.5', valid: true, next: 93 })
+    expect(practiceDefaults(undefined, 93)).toEqual({ initial: '93', valid: true, next: 93 })
+    expect(practiceDefaults(Infinity, 93).initial).toBe('93')
+    expect(practiceDefaults(130, 93, '300').next).toBe(300)
+    for (const input of ['', 'NaN', '19', '301', '99.5']) {
+      expect(practiceDefaults(100, 93, input).next).toBeUndefined()
+    }
+  })
+
   it('拒绝空值、非数字和超出范围的字幕秒数', () => {
     expect(captionAlignment(undefined, '', 10, 0).validCue).toBe(false)
     expect(captionAlignment(undefined, 'abc', 10, 0).validCue).toBe(false)

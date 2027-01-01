@@ -2,6 +2,7 @@ import { windowEffects } from '../windows/preferenceEffects'
 import type { PlaybackSession } from '../playback/session'
 import type { PlayerWindows } from '../windows/playerWindows'
 import { effectProfile, tunePatch } from '../../shared/effectProfiles'
+import { noteSearchPrivacy } from '../../core/browseMemory'
 import { privateMode } from '../../shared/playHistory'
 import type { LocalLibrary } from '../library/localLibrary'
 import { matchFields } from '../../shared/localLibrary'
@@ -77,7 +78,7 @@ export function createSettingsHandler({
       const key = active(s)?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
       const level = c.miniWheel
         ? miniWheelVolume(p[key], -c.direction, p.miniVolumeStep)
-        : stepVolume(p[key], c.direction * 5)
+        : stepVolume(p[key], c.direction * p.volumeStepPercent)
       if (level === undefined) return ''
       c = { type: 'settings', patch: { [key]: level, mute: false } }
     }
@@ -135,6 +136,7 @@ export function createSettingsHandler({
     const { diskCache, memoryReplay } = s.prefs
     const prior = { enabled: s.prefs.foliaRandom, style: oldStyle, config: s.prefs.foliaDisplay.director }
     update(s.prefs, c.patch)
+    if ('historyPrivate' in c.patch || 'pauseSearchHistoryInPrivate' in c.patch) noteSearchPrivacy(s)
     if (
       'style' in c.patch ||
       'foliaRandom' in c.patch ||
@@ -181,7 +183,8 @@ export function createSettingsHandler({
     if (s.prefs.style !== oldStyle)
       s.styleRecent = [s.prefs.style, ...s.styleRecent.filter((x) => x !== s.prefs.style)].slice(0, 4)
     if ('searchLimit' in c.patch || 'historyLimit' in c.patch) lib.limitHistory()
-    if (Object.keys(c.patch).some((k) => k.startsWith('history'))) lib.historyBook.policy()
+    if (Object.keys(c.patch).some((k) => k.startsWith('history') && k !== 'historyRepeatMinutes'))
+      lib.historyBook.policy()
     if (outputPreference(s.prefs) !== oldPreference) s.deviceMissing = false
     if (!s.prefs.restoreOutput && s.deviceMissing) {
       s.prefs[s.prefs.output === 'browser' ? 'device' : 'nativeDevice'] = ''

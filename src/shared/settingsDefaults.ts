@@ -19,11 +19,12 @@ const mixing = keys(defaults).filter(key =>
 // 归属按设置编辑器划分，包含被其他开关隐藏的控件。禁止按 DOM 推断或重置播放状态、文件及账号数据。
 export const pageGroups = {
   appearance: [
+    group('通知与提示', 'Notifications and hints', 'noticeDuration', 'tooltipDelay'),
     group('稍后再听浮签', 'Listen later handle', 'scratchHandle', 'scratchPosition'),
     group('歌曲信息卡','Track card','cardMode','cardSeconds','cardX','cardY','cardOnHome','cardInPlayer','cardInObs'),
-    group('封面选歌','Cover browser','wallFollow','wallRemember','wallCard','wallBleed','wallSquare','wallMinSize','wallMinOpacity','wallShortcut','wallShortcutKey','wallAction','wallGesture'),
+    group('封面选歌','Cover browser','wallDensity','wallFollow','wallRemember','wallCard','wallBleed','wallSquare','wallMinSize','wallMinOpacity','wallShortcut','wallShortcutKey','wallAction','wallGesture'),
     group('墙体与信息缝','Wall and strip','wallSuite','wallRadioHide','wallLook','wallFinite','wallWindows','wallStack','wallWide','wallTilt','wallDirection','wallClear','wallStyle','wallLyrics','wallBlur','wallBadge','wallVignette','wallTint','wallColor','wallTintAmount'),
-    group('播放栏布局与指针','Bar layout and cursor','barLayout','barLift','hideAudioProgress','hideAudioTools','persistentTransport','persistentBack','cursorMode'),
+    group('播放栏布局与指针','Bar layout and cursor','barLayout','barLift','hideAudioProgress','hideAudioTools','persistentTransport','persistentBack','cursorMode','audioIdleMs'),
     group('界面与歌词字体', 'Interface and lyric fonts', 'uiFont', 'lyricFont'),
     group('窗口与列表', 'Window and lists', 'windowSize', 'rememberWindow', 'showSongPlays',
       'compact', 'shadow', 'corners', 'wheelStep'),
@@ -35,6 +36,8 @@ export const pageGroups = {
       'radioTabEnabled', 'mvTabEnabled', 'userTabEnabled')
   ],
   lyrics: [
+    group('歌词交互与预览', 'Lyric controls and preview', 'lyricCopyMode', 'lyricMouseSeek', 'lyricPreviewStart'),
+    group('歌词视频导出预设', 'Lyric movie defaults', 'movieDefaultCodec', 'movieDefaultPortrait', 'movieDefaultSize', 'movieDefaultFps', 'movieDefaultPlacement'),
     group('歌词匹配与过滤','Lyric matching and filtering','lyricPreference','crossLyrics','excludedLyrics','preferredLyrics','keepWordLyrics','lyricKeywords','lyricPattern','hideLyricCredits','lyricRulesPaused'),
     group('Folia 动效', 'Folia effects', 'foliaRandom', 'foliaDisplay', 'foliaAutoHide', 'foliaBeatPulse', 'foliaAnalysis'),
     group('翻译与文字转换', 'Translation and script', 'translation', 'furigana', 'romaji', 'traditionalLyric', 'script'),
@@ -42,7 +45,7 @@ export const pageGroups = {
     group('逐字与同步', 'Highlighting and timing', 'wordByWord', 'simulateLyrics', 'offset'),
     group('桌面歌词样式', 'Desktop lyric style', 'deskMode', 'deskAlign', 'deskBackground', 'deskSize', 'opacity',
       'deskShade', 'desktopIndependent', 'desktopText', 'desktopAccent'),
-    group('桌面歌词行为', 'Desktop lyric behavior', 'deskSimulate', 'deskCountdown', 'deskTitle', 'hideDeskVideo',
+    group('桌面歌词行为', 'Desktop lyric behavior', 'deskSimulate', 'deskCountdownSeconds', 'deskToolbarResponse', 'deskCountdown', 'deskTitle', 'hideDeskVideo',
       'deskTop', 'lock', 'deskReturnMotion')
   ],
   themes: [
@@ -53,13 +56,16 @@ export const pageGroups = {
     group('窗口、卡片与播放栏', 'Window, cards and player bar', 'material', 'playerMaterial', 'glassTint', 'cardMaterial', 'cardTint', 'barStyle', 'barGlass'),
     group('背景模糊与明暗', 'Background blur and shade', 'blur', 'shade')
   ],
-  mini: [group('迷你窗口与播放条', 'Mini window and controls', ...keys(miniDefaults))],
+  mini: [group('迷你窗口与播放条', 'Mini window and controls', ...keys(miniDefaults)),
+    group('音乐岛交互', 'Island controls', 'islandWheelVolume', 'islandFocusHideMs')],
   desktop: [group('窗口、缩放与动态壁纸', 'Window, zoom and live wallpaper', 'close', ...keys(desktopDefaults)),
     group('隐藏系统媒体信息', 'Hide system metadata', 'privateControls')],
   graphics: [
     group('动效、渲染与显卡', 'Motion, rendering and GPU', 'reduce', 'reduceListMotion', 'powerSave', ...keys(graphicsDefaults))
   ],
   playback: [
+    group('定时和练习预设', 'Timer and practice defaults', 'sleepDefaultMinutes', 'practiceDefaultBeats', 'practiceDefaultBpm'),
+    group('步长与续播', 'Steps and resume', 'volumeStepPercent', 'longMediaMinutes', 'resumeRewindSeconds', 'previousBehavior', 'queueInitialTab'),
     group('点歌范围与视图','Track scope and view','filteredQueue','clickView'),
     transitions,
     group('自动混音', 'AutoMix', ...mixing),
@@ -75,11 +81,12 @@ export const pageGroups = {
   ],
   output: [
     group('输出模式与设备', 'Output mode and devices', 'output', 'restoreOutput', 'pauseOnDisconnect', 'nativeDevice', 'device'),
-    group('延迟与采样格式', 'Latency and format', 'resampleQuality', 'lowLatency', 'depth', 'autoRate', 'rate')
+    group('延迟与采样格式', 'Latency and format', 'resampleQuality', 'lowLatency', 'outputPriority', 'depth', 'autoRate', 'rate')
   ],
   local: [
-    group('扫描与排序', 'Scanning and sorting', 'recursive', 'minimum', 'rememberSort', 'sort', 'desc'),
-    group('信息补全与歌词', 'Metadata and lyrics', 'fillTitle', 'fillArtist', 'fillAlbum', 'fillCover', 'fillOrder',
+    group('回顾与历史分组', 'Reports and history groups', 'historyRepeatMinutes', 'reportInitialPeriod', 'annualAutoAdvance'),
+    group('扫描与排序', 'Scanning and sorting', 'newFolderAudioOnly', 'recursive', 'minimum', 'rememberSort', 'sort', 'desc'),
+    group('信息补全与歌词', 'Metadata and lyrics', 'metadataIntervalMs', 'fillTitle', 'fillArtist', 'fillAlbum', 'fillCover', 'fillOrder',
       'onlineLyrics', 'localLyricsPriority'),
     group('播放历史与隐私', 'History and privacy', 'historyEnabled', 'historyReports', 'historyPrivate',
       'historyShowSkips', 'historySkip', 'historyLimit', 'historyDays')
@@ -87,28 +94,32 @@ export const pageGroups = {
   sources: [
     group('默认音源', 'Default source', 'defaultSource', 'rememberSources'),
     group('解析、换源与重试', 'Resolvers, fallback and retries', 'javaResolvers', 'autoSwitch', 'autoUpgrade',
-      'downloadSwitch', 'downloadSwitchAudioOnly', 'skipFailed', 'skipLimit', 'connectionRetries')
+      'downloadSwitch', 'downloadSwitchAudioOnly', 'skipFailed', 'failedSkipSeconds', 'skipLimit', 'connectionRetries')
   ],
   search: [
-    group('热搜、建议与搜索记录', 'Trending, suggestions and history', 'hotSearch', 'hotSearchColumns', 'suggest', 'searchLimit'),
+    group('综合搜索与推荐', 'Combined search and discovery', 'searchExcludedSources', 'searchAssistance', 'discoveryRepeat'),
+    group('加载与评论', 'Loading and comments', 'autoLoadNetworkPages', 'commentInitialOrder'),
+    group('热搜、建议与搜索记录', 'Trending, suggestions and history', 'hotSearch', 'hotSearchColumns', 'suggest', 'pauseSearchHistoryInPrivate', 'pauseSuggestionsInPrivate', 'suggestionDelayMs', 'searchLimit'),
     group('结果显示与加载', 'Results and loading', 'highlightSearchResults', 'pageSize', 'commentPageSize')
   ],
   downloads: [
     group('任务与下载策略', 'Tasks and download policy', 'concurrency', 'downloadLimit', 'downloadReserve',
-      'downloadPreview', 'downloadCompact', 'downloadAfter', 'duplicate'),
+      'embedDownloadCover', 'downloadPreview', 'downloadCompact', 'downloadAfter', 'duplicate'),
     group('命名与质量', 'Naming and quality', 'customTemplate', 'downloadPattern', 'downloadQuality', 'mvDownloadQuality'),
     group('歌词文件', 'Lyric files', 'downloadLyrics', 'embedLyrics', 'downloadLyricTracks', 'verbatimTimeline', 'lyricLrcCopy')
   ],
   general: [
+    group('家庭遥控刷新', 'Home remote refresh', 'homeRefreshSeconds'),
     group('分区教程','Contextual help','tipsMode','tipsTouch'),
     group('启动时进入播放页','Start in player','startupPlayer'),
     group('启动与音量', 'Startup and volume', 'startup', 'rememberLibraryPage', 'fixedPage', 'fixedSource',
       'fixedSection', 'volumeMode', 'fixedVolume'),
-    group('浏览记忆与隐私', 'Browsing and privacy', 'rememberTabs', 'rememberFilters', 'rememberScroll',
+    group('浏览记忆与隐私', 'Browsing and privacy', 'browseRetentionDays', 'rememberTabs', 'rememberFilters', 'rememberScroll',
       'rememberDetails', 'rememberSettings', 'rememberCommandGroup', 'rememberSearchText', 'rememberFilterText', 'privateBrowsing'),
     group('语言与自动更新', 'Language and automatic updates', 'language', 'languageSystem', 'autoCheckUpdates', 'autoDownloadUpdates')
   ],
   shortcuts: [
+    group('命令使用记录', 'Command usage', 'commandUsage'),
     group('快捷键与队列行为', 'Shortcut and queue behavior', 'shortcutsOn', 'queueKeepOpen'),
     group('自定义按键', 'Custom bindings', ...keys(shortcuts), 'commandKeys')
   ],

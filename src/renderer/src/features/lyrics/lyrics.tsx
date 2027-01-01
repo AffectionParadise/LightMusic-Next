@@ -43,7 +43,7 @@ function ClockedGraphic({ revision, session }: { revision: number; session: numb
   return <GraphicLyrics revision={revision} session={session} time={time} />
 }
 
-type Drag = { id: number; y: number; active: boolean }
+type Drag = { id: number; x: number; y: number; active: boolean }
 
 export function Lyrics({
   s: state,
@@ -232,7 +232,7 @@ export function Lyrics({
           if (!e.isPrimary || e.button !== 0) return
           touch.current = e.pointerType === 'touch'
           suppressClick.current = false
-          drag.current = { id: e.pointerId, y: e.clientY, active: false }
+          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false }
           const target = (e.target as HTMLElement).closest('button,.line-body,.line') ?? e.currentTarget
           target.setPointerCapture(e.pointerId)
         }}
@@ -241,6 +241,7 @@ export function Lyrics({
           if (!d || e.pointerId !== d.id) return
           const distance = d.y - e.clientY
           if (!d.active) {
+            if (Math.abs(e.clientX - d.x) >= 3) suppressClick.current = true
             if (Math.abs(distance) < 3) return
             d.active = true
             browse.stop()
@@ -254,13 +255,13 @@ export function Lyrics({
         onPointerCancel={release}
         onLostPointerCapture={release}
         onClickCapture={(e) => {
-          if (suppressClick.current && e.detail > 0) {
+          if (e.button !== 0 || (suppressClick.current && e.detail > 0)) {
             e.preventDefault()
             e.stopPropagation()
           }
         }}
         onDoubleClickCapture={(e) => {
-          if (touch.current || suppressClick.current || (e.target as HTMLElement).closest('.stamp'))
+          if (e.button !== 0 || touch.current || suppressClick.current || (e.target as HTMLElement).closest('.stamp'))
             e.stopPropagation()
         }}
         onKeyDown={(e) => {
@@ -269,7 +270,7 @@ export function Lyrics({
             const l = row ? voiceAt(row, s.lines[Number(row.dataset.index)], e.target) : s.lines[index]
             if (l) {
               e.preventDefault()
-              void copyLine(l, s.prefs.translation)
+              void copyLine(l, s.prefs)
             }
             return
           }

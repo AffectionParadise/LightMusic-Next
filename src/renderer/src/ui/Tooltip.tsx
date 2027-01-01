@@ -38,7 +38,7 @@ export function useOverflowHint(text: string) {
 }
 
 // 各文档独立管理计时器、提示和输入方式。仅跟踪当前控件的几何信息及说明。
-function connect(tip: HTMLDivElement) {
+function connect(tip: HTMLDivElement, firstDelay: () => number) {
   // 视频窗口的传送门有独立视口、焦点和文档节点构造器。
   const document = tip.ownerDocument
   const window = document.defaultView!
@@ -312,7 +312,8 @@ function connect(tip: HTMLDivElement) {
       originY = window.screenY
       density = window.devicePixelRatio
     }
-    timer = window.setTimeout(update, !pointer ? 110 : performance.now() < warmUntil ? 85 : 420)
+    const delay = !pointer ? 110 : performance.now() < warmUntil ? 85 : validationHint(target) ? 420 : firstDelay()
+    timer = window.setTimeout(update, delay)
   }
   function reset() {
     blockedAt = [x, y]
@@ -437,10 +438,13 @@ function connect(tip: HTMLDivElement) {
   }
 }
 
-export function Hints() {
+export function Hints({ delay = 420 }: { delay?: number }) {
   const tip = useRef<HTMLDivElement>(null)
   const id = useId()
-  useLayoutEffect(() => connect(tip.current!), [])
+  // 更新下一次首次悬停，不重建当前提示、读屏关联或已经开始的延迟。
+  const first = useRef(delay)
+  useLayoutEffect(() => { first.current = delay }, [delay])
+  useLayoutEffect(() => connect(tip.current!, () => first.current), [])
   return (
     <>
       <div ref={tip} role="tooltip" dir="auto" popover="manual" id={id} className="control-hint" hidden />

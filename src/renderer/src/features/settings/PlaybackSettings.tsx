@@ -1,3 +1,4 @@
+import { numberChoice } from './numberChoice'
 import { type Controls, AutoMixPanel, BlendPreview } from './AutoMixPanel'
 import { Headphones, ChevronRight, AudioLines } from 'lucide-react'
 import { NavigationRow } from '../../ui/NavigationRow'
@@ -248,6 +249,9 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
           {segmented('clickView',cn('点歌后进入','After choosing a song'),[
             ['stay',cn('留在当前页','Stay')],['player',cn('播放页','Player')],['covers',cn('封面选歌','Covers')]
           ])}
+          {segmented('queueInitialTab', cn('队列初始标签', 'Initial queue tab'), [
+            ['auto', cn('自动', 'Auto')], ['all', cn('全部', 'All')], ['plan', cn('接下来', 'Up next')], ['played', cn('已播', 'Played')]
+          ])}
           {segmented('queuePlacement', cn('默认入队位置', 'Add to queue'), [
             ['append', cn('队尾', 'End')],
             ['insert', cn('下一首', 'Play next')]
@@ -279,11 +283,27 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
     {
       title: cn('播放行为', 'Behavior'),
       keywords: '播放控制 启动 进度 休眠 麦克风 语音 快进 剩余时间 sleep microphone resume seek',
+      entries: [
+        { label: cn('记住多长的节目', 'Minimum length to resume'), pref: 'longMediaMinutes',
+          aliases: '长音频 长节目续播 播客 续播门槛 podcast audiobook long media' },
+        { label: cn('每次调节音量（百分点）', 'Volume step (percentage points)'), pref: 'volumeStepPercent',
+          aliases: '音量步长 滚轮调音 volume increment wheel' }
+      ],
       body: (
         <>
+          {segmented('previousBehavior', cn('上一首按键行为', 'Previous button'), [
+            ['previous', cn('始终上一首', 'Previous track')], ['restart', cn('超过 3 秒先重播', 'Restart after 3 s')]
+          ])}
           {check('autoResume', cn('启动时自动继续播放', 'Resume playback at startup'))}
           {check('savePosition', cn('记住播放进度', 'Remember position'))}
           {check('rememberLongMedia', cn('记住长节目进度', 'Remember long media'))}
+          {numberChoice(en, 'longMediaMinutes', cn('记住多长的节目', 'Minimum length to resume'), p.longMediaMinutes,
+            [5, 10, 20, 30, 60], n => n + cn(' 分钟', ' min'), longMediaMinutes => set({ longMediaMinutes }), !p.rememberLongMedia)}
+          {numberChoice(en, 'resumeRewindSeconds', cn('续播时回听', 'Rewind on resume'), p.resumeRewindSeconds,
+            [0, 3, 5, 10, 15], n => n ? n + cn(' 秒', ' s') : cn('不回听', 'Off'),
+            resumeRewindSeconds => set({ resumeRewindSeconds }), !p.rememberLongMedia)}
+          {range('volumeStepPercent', cn('每次调节音量（百分点）', 'Volume step (percentage points)'), 1, 10)}
+          <p className="pref-note">{cn('例如，调高一次', 'One step up')} · 40% → {40 + p.volumeStepPercent}%</p>
           {check('preventDisplaySleep', cn('播放时保持屏幕常亮', 'Keep display awake during playback'))}
           <Reveal>
             {p.preventDisplaySleep && (

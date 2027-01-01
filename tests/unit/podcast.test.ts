@@ -8,6 +8,39 @@ import * as lx from '../../src/services/integrations/lx'
 import { podcastFailure, podcastFeed, Podcasts } from '../../src/services/catalogue/podcast'
 
 afterEach(() => vi.restoreAllMocks())
+
+it('播客清理按原配置迁移，预览拒绝或中断时不写回，延长期限无需重复确认', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-retention-config-'))
+  try {
+    const file = join(dir, 'podcast-retention')
+    await writeFile(file, '7d-trash')
+    const service = new Podcasts(dir)
+    await service.init()
+    const approve = vi.fn(async () => false)
+    const save = (id: string) => service.run('cleanup', id, vi.fn(), vi.fn(), approve)
+    expect(service.view().retentionDays).toBe(7)
+    await save('30d-trash')
+    expect(approve).not.toHaveBeenCalled()
+    await save('14d-trash')
+    expect(approve).toHaveBeenCalledOnce()
+    expect(await readFile(file, 'utf8')).toBe('30d-trash')
+    approve.mockResolvedValueOnce(true)
+    await save('14d-trash')
+    const reopened = new Podcasts(dir)
+    await reopened.init()
+    expect(reopened.view().retentionDays).toBe(14)
+    await save('invalid')
+    expect(service.view().retentionDays).toBe(14)
+    await save('no')
+    expect(await readFile(file, 'utf8')).toBe('off')
+    expect(service.view().cleanup).toBe(false)
+    approve.mockImplementationOnce(async () => { service.cancel(); return true })
+    await expect(save('yes')).rejects.toThrow()
+    expect(await readFile(file, 'utf8')).toBe('off')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 const rss = '<rss><channel><title>Radio</title><item><guid>id1</guid><title>Episode</title><enclosure type="audio/mpeg" url="https://cdn.example.org/audio?signature=private"/></item></channel></rss>'
 function response(body: string, type: string, length = body.length) {
   return Object.assign(Readable.from([Buffer.from(body)]), {

@@ -1,4 +1,7 @@
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
+import { useLayoutEffect } from 'react'
+import { noticeMilliseconds, noticeTimer } from '../../lib/noticeTiming'
+import { bindToastPause } from '../../lib/Interactions'
 import { barSlots, toggleBarSlot } from '../../../../shared/playerChoices'
 import type { Shared } from '../../lib/appContract'
 import { Layer, useToastAnchor } from '../../ui/Popups'
@@ -19,6 +22,19 @@ export function AppNotifications({ shared, main, toast, dismiss, visit }: Props)
   const p = s.prefs
   const cn = (a: string, b: string) => en ? b : a
   const toastRef = useToastAnchor(toast)
+  useLayoutEffect(() => {
+    if (!toast) return
+    const duration = noticeMilliseconds(p.noticeDuration, toast)
+    if (duration === undefined) return
+    const timer = noticeTimer(duration, dismiss)
+    const node = toastRef.current
+    const unbind = node?.querySelector('button, a[href]') ? bindToastPause(node, timer.pause) : undefined
+    return () => {
+      timer.cancel()
+      unbind?.()
+    }
+    // 仅在消息换代时采样偏好和关闭回调，其他窗口的设置回显不重置剩余时间。
+  }, [toast])
   return (
     <>
       {main && !toast && (

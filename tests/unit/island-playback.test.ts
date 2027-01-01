@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { empty } from '../../src/shared/model'
-import type { IslandClock, IslandState } from '../../src/shared/island'
+import { islandSnapshot, type IslandClock, type IslandState } from '../../src/shared/island'
 import type { VisitCredit } from '../../src/shared/trackCredits'
 import { createIslandPlayback } from '../../src/main/windows/islandPlayback'
 
@@ -37,6 +37,33 @@ function fixture() {
   })
   return { s, send, publish, connections, playback }
 }
+
+it('音乐岛滚轮复核最新开关、迷你步长和播放来源，拒绝外部会话接管音量', async () => {
+  const { s, send, connections, playback } = fixture()
+  s.prefs.volume = 0.5
+  s.prefs.miniVolumeStep = 4
+  s.prefs.islandWheelVolume = false
+  s.prefs.islandFocusHideMs = 0
+  s.prefs.tooltipDelay = 800
+  expect(islandSnapshot(s).prefs).toMatchObject({ islandFocusHideMs: 0, tooltipDelay: 800 })
+  expect(islandSnapshot(s).prefs.islandWheelVolume).toBe(false)
+  await playback.act('louder')
+  expect(send).not.toHaveBeenCalled()
+  s.prefs.islandWheelVolume = true
+  s.prefs.miniVolumeStep = 0
+  expect(islandSnapshot(s).prefs.islandWheelVolume).toBe(false)
+  await playback.act('quieter')
+  expect(send).not.toHaveBeenCalled()
+  s.prefs.miniVolumeStep = 4
+  expect(islandSnapshot(s).prefs.islandWheelVolume).toBe(true)
+  await playback.act('quieter')
+  expect(send).toHaveBeenCalledWith({ type: 'settings', patch: { volume: 0.46, mute: false } })
+  playback.act('source', 0)
+  await playback.act('louder')
+  expect(send).toHaveBeenCalledOnce()
+  expect(connections[0].act).not.toHaveBeenCalled()
+  playback.close()
+})
 
 it('音乐岛按本地会话校验时钟与跳转，不转发过期和越界请求', async () => {
   const { playback, send, publish, s } = fixture()

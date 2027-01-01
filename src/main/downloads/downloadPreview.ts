@@ -218,6 +218,7 @@ export async function previewDownloads(
       '下载队列或设置已更改，请重新确认',
       'Downloads or settings changed. Review and try again.'
     )
+    if (!c.lyrics && current.embedDownloadCover !== p.embedDownloadCover) return stale
     if (current.duplicate !== p.duplicate || current.downloadPattern !== p.downloadPattern) return stale
     for (const id of ids) {
       const t = lookup(id)

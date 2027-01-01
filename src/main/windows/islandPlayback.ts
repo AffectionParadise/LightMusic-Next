@@ -1,6 +1,6 @@
 import { sceneSource } from '../../shared/sceneSource'
 import { miniWheelVolume } from '../../core/mini'
-import { islandSnapshot, type IslandAction, type IslandClock } from '../../shared/island'
+import { islandSnapshot, type IslandAction, type IslandClock, type IslandState } from '../../shared/island'
 import { active, type Clock, type Command, type State } from '../../shared/model'
 import { creditAt, type VisitCredit } from '../../shared/trackCredits'
 import { windowTheme } from './windowTheme'
@@ -62,7 +62,7 @@ export function createIslandPlayback(
     // 外部会话不得暴露主播放器封面。
     return { dialog: sceneSource(s, theme, 'dialog', external ? undefined : active(s)?.cover) }
   }
-  function snapshot() {
+  function snapshot(): IslandState {
     const s = source.state()
     const base = islandSnapshot(s)
     return { ...(external?.snapshot(base) || base), ...islandSurface(s) }
@@ -77,9 +77,10 @@ export function createIslandPlayback(
   function act(action: IslandAction, time?: number) {
     if (closed) return
     if (action === 'source' && time !== undefined) return choose(time)
+    if (external && (action === 'louder' || action === 'quieter')) return
     if (
       external &&
-      ['toggle', 'next', 'previous', 'seek', 'mute', 'louder', 'quieter', 'like', 'online'].includes(action)
+      ['toggle', 'next', 'previous', 'seek', 'mute', 'like', 'online'].includes(action)
     )
       return external.act(action, time)
     const s = source.state()
@@ -98,6 +99,7 @@ export function createIslandPlayback(
         return source.send({ type: 'settings', patch: { mute: !p.mute } })
       case 'louder':
       case 'quieter': {
+        if (!p.islandWheelVolume) return
         const key = active(s)?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
         const value = miniWheelVolume(p[key], action === 'louder' ? -1 : 1, p.miniVolumeStep)
         if (value !== undefined)

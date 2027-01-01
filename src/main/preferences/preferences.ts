@@ -25,6 +25,7 @@ import { applyCommandKeys, migrateShortcutPrefs } from '../../shared/commandKeys
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
 import { validFillOrder } from '../../shared/fillOrder'
+import { interactionOptions, validInteractionOption } from '../../shared/interactionOptions'
 import { validPlayerChoice } from '../../shared/playerChoices'
 import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
@@ -128,6 +129,10 @@ export function update(prefs: Prefs, data: unknown) {
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     if (!Object.hasOwn(data, k)) continue
     const raw = Reflect.get(data, k)
+    if (Object.hasOwn(interactionOptions, k)) {
+      if (validInteractionOption(k, raw)) Reflect.set(prefs, k, raw)
+      continue
+    }
     if (k === 'foliaAnalysis') {
       // 保留原开关布尔值，未知值不得授权启动推理。
       if (typeof raw === 'boolean' || raw === 'cached') prefs.foliaAnalysis = raw

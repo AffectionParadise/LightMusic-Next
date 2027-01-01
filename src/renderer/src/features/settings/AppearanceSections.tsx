@@ -7,6 +7,7 @@ import { windowPresets } from '../../../../core/layout'
 import { FontPicker } from './SettingsPanel'
 import type { SettingSection } from './SettingsPanel'
 
+import { numberChoice } from './numberChoice'
 import type { SettingControls } from './SettingControls'
 
 export function appearanceSections(
@@ -100,6 +101,9 @@ export function appearanceSections(
       body: (
         <>
           <OrderEditor {...sharedParts} bar />
+          <Reveal>{(p.foliaAutoHide || p.cursorMode === 'idle') &&
+            numberChoice(en, 'audioIdleMs', cn('播放控件空闲等待', 'Audio controls idle delay'), p.audioIdleMs,
+              [1500, 2600, 5000], n => n / 1000 + cn(' 秒', ' s'), audioIdleMs => set({ audioIdleMs }))}</Reveal>
           {range(
             'barLift',
             cn('底栏上移（像素）', 'Lift bottom bar (px)'),
@@ -165,6 +169,9 @@ export function appearanceSections(
       keywords: '封面墙 边缘 淡化 铺满 方形 手势 滑动 跟随 cover grid',
       body: (
         <>
+          {segmented('wallDensity', cn('封面密度', 'Cover density'), [
+            ['compact', cn('紧凑', 'Compact')], ['standard', cn('标准', 'Standard')], ['spacious', cn('宽松', 'Spacious')]
+          ])}
           {check('wallFollow', cn('切歌时跟随封面', 'Follow the playing cover'))}
           {check('wallRemember', cn('记住浏览位置', 'Remember browsing position'))}
           {selectOne('wallSuite', cn('封面墙布局', 'Cover layout'), [
@@ -275,6 +282,19 @@ export function appearanceSections(
           ])}
         </>
       )
+    },
+    {
+      title: cn('通知与提示', 'Notifications & hints'),
+      keywords: '停留时间 通知 阅读 消息 气泡 提示 浮窗 tooltip notification toast',
+      body: <>
+        {segmented('noticeDuration', cn('通知停留时间', 'Notice duration'), [
+          ['standard', cn('标准', 'Standard')], ['extended', cn('延长', 'Extended')]
+        ])}
+        {numberChoice(en, 'tooltipDelay', cn('鼠标首次悬停提示', 'Initial tooltip delay'), p.tooltipDelay,
+          [200, 420, 800] as const, n => n + cn(' 毫秒', ' ms'), tooltipDelay => set({ tooltipDelay }))}
+        <p className="pref-note">{cn('普通通知', 'Standard')} · {p.noticeDuration === 'extended' ? 7 : 3.5} s　
+          {cn('长提醒', 'Long alerts')} · {p.noticeDuration === 'extended' ? 16 : 8} s</p>
+      </>
     },
     {
       title: cn('侧栏与快捷入口', 'Sidebar & shortcuts'),

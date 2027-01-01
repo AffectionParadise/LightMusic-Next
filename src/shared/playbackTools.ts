@@ -159,6 +159,10 @@ export function freshTools(
 ): PlaybackTools {
   return { key, notes, chapters, captionLabels: [], primary: -1, secondary: -1, revision: 0 }
 }
+// 播放时钟、文件时长和历史页均使用秒，偏好只在这里换算。
+export function canRememberPosition(duration: number, prefs: { rememberLongMedia: boolean; longMediaMinutes: number }) {
+  return prefs.rememberLongMedia && Number.isFinite(duration) && duration >= prefs.longMediaMinutes * 60
+}
 export function resumePosition(position: number | undefined, duration: number) {
   return position != null && Number.isFinite(position) && position >= 3 && position < duration - 5
     ? position

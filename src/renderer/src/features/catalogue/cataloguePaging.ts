@@ -109,6 +109,7 @@ export class CataloguePaging {
     let lookup: SearchPage | undefined
     if (result.ended) {
       lookup = await this.api.lookup({
+        ...(result.querySnapshot && { querySnapshot: result.querySnapshot }),
         kind,
         term,
         page,

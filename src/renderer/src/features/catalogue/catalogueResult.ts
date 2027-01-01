@@ -29,6 +29,8 @@ export type Result = {
   issues?: Record<string, string>
   ended?:string[]
   responded?:number
+  querySnapshot?: number
+  sourcesExcluded?: boolean
   originalOrder?:boolean
   author?: CommentAuthor
   ncGap?: { positions: number[]; unlisted: number }

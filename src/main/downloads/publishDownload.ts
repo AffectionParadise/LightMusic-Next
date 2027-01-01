@@ -62,7 +62,7 @@ export async function publishDownload(lib: Library, request: Publication) {
         ? embedded
         : recording
     const lyric = audio && embedLyrics ? { text: embeddedText(fetched), written: false } : undefined
-    const size = await tagDownload(temp, ext, t, signal, details, coverWindow?.(), 'all', lyric)
+    const size = await tagDownload(temp, ext, t, signal, details, coverWindow?.(), job.embedCover === false ? 'withoutCover' : 'all', lyric)
     if (lyric) job.embeddedLyrics = lyric.written
     // 播放、重新关联和移除都按发布时的文件大小核验。
     if (size !== undefined) {

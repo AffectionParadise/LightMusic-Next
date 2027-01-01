@@ -191,6 +191,7 @@ export function downloadSections({
 
           {quality('mvDownloadQuality', cn('MV 下载画质上限', 'MV download limit'))}
           {check('downloadLyrics', cn('随歌曲下载歌词', 'Download lyrics'))}
+          {check('embedDownloadCover', cn('下载时写入封面', 'Embed artwork in downloads'))}
           {check('embedLyrics', cn('将歌词嵌入音频文件', 'Embed lyrics in audio files'))}
           {check(
             'downloadLyricTracks',

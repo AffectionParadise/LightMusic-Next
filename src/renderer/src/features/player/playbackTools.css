@@ -160,6 +160,12 @@
 .playback-tools [data-pref='practiceStart'] .tool-primary {
   margin-inline-start: auto;
 }
+.playback-tools .practice-defaults {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .playback-tools .setting-line > label > span {
   overflow-wrap: anywhere;
 }

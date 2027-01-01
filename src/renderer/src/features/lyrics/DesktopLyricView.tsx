@@ -1,6 +1,6 @@
 import { useReadingLine } from './useReadingLine'
 import { deskRubyRow } from '../../../../core/desktop'
-import type { Line } from '../../../../core/lyrics'
+import { introCountdown, type Line } from '../../../../core/lyrics'
 import type { Prefs } from '../../../../shared/model'
 import { useRef, useState, useLayoutEffect, useMemo, type CSSProperties, useEffect } from 'react'
 import { useLyricFont } from './useLyricFont'
@@ -21,6 +21,7 @@ type Frame = {
   session: number
   playing?: boolean
   countdown?: string
+  countdownSeconds?: number
 }
 const wordBreaks = new Intl.Segmenter(undefined, { granularity: 'word' })
 // 仅翻译字幕可拆行，下一句原文始终一行。按请求尺寸测量，避免第二行适配反复触发拆行。
@@ -108,6 +109,7 @@ function Subtitle({ frame, p }: { frame: Frame; p: Prefs }) {
 }
 function Lines({ frame, p, live = false }: { frame: Frame; p: Prefs; live?: boolean }) {
   const { line, time, end, title } = frame
+  const remaining = frame.countdown?.split(' ').length ?? 0
   // 锁定、设置预览和退场副本不参与键盘导航。
   const titleHint = useOverflowHint(live ? title : '')
   const artistHint = useOverflowHint(live ? frame.artist ?? '' : '')
@@ -126,9 +128,11 @@ function Lines({ frame, p, live = false }: { frame: Frame; p: Prefs; live?: bool
         </small>
       )}
       {frame.countdown ? (
-        <div className="desk-dots" aria-label={frame.countdown}>
-          {[0, 1, 2].map((i) => (
-            <i key={i} className={i < frame.countdown!.split(' ').length ? 'lit' : ''} />
+        <div className="desk-dots" role="timer" aria-label={p.language === 'en'
+          ? (remaining === 1 ? '1 second until lyrics' : remaining + ' seconds until lyrics')
+          : '距首句还有 ' + remaining + ' 秒'}>
+          {Array.from({ length: frame.countdownSeconds ?? p.deskCountdownSeconds }, (_, i) => (
+            <i key={i} className={i < remaining ? 'lit' : ''} />
           ))}
         </div>
       ) : (
@@ -359,9 +363,14 @@ const samples: Line[][] = [
 ]
 export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; image?: string }) {
   const [scene, choose] = useState(2)
-  const [seconds, update] = useState(3.3)
+  const lead = p.deskCountdown ? p.deskCountdownSeconds : 0
+  const [seconds, update] = useState(lead ? 0 : 3.3)
   const [paused, pause] = useState(false)
-  const position = useRef(3.3)
+  const position = useRef(seconds)
+  useLayoutEffect(() => {
+    position.current = lead ? 0 : 3.3
+    update(position.current)
+  }, [lead])
   const target = useRef<HTMLDivElement>(null)
   const [line, next] = samples[Number(en)]
   const sampleLine = useMemo(
@@ -391,11 +400,11 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
       if (visible && !document.hidden && !timer) {
         start = performance.now()
         timer = window.setInterval(() => {
-          position.current = (elapsed + (performance.now() - start) / 1000) % 10
+          position.current = (elapsed + (performance.now() - start) / 1000) % (10 + lead)
           update(position.current)
         }, 33)
       } else if ((!visible || document.hidden) && timer) {
-        elapsed = (elapsed + (performance.now() - start) / 1000) % 10
+        elapsed = (elapsed + (performance.now() - start) / 1000) % (10 + lead)
         clearInterval(timer)
         timer = 0
       }
@@ -411,7 +420,9 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
       clearInterval(timer)
       document.removeEventListener('visibilitychange', run)
     }
-  }, [p.reduce, paused])
+  }, [p.reduce, paused, lead])
+  const time = p.reduce ? 4.5 : seconds - lead
+  const countdown = lead ? introCountdown(preview, time, lead) : undefined
   return (
     <div className="desk-preview">
       <div className="row">
@@ -439,11 +450,12 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
         {scene === 2 && image && <img alt="" src={'light://theme/' + image} />}
         <DesktopLyricView
           p={p}
-          line={sampleLine}
+          line={countdown ? undefined : sampleLine}
+          countdown={countdown}
           all={preview}
           bilingual={!!(sampleLine.roman || (p.translation && sampleLine.sub))}
           next={preview[1]}
-          time={p.reduce ? 4.5 : seconds}
+          time={time}
           playing={!p.reduce && !paused}
           title={en ? 'LightMusic · Preview' : 'LightMusic · 预览'}
           end={9}

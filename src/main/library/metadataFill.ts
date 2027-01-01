@@ -325,6 +325,8 @@ export class MetadataFill {
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
       }, abort.signal)
       if (abort.signal.aborted || (ok !== 'confirm' && !(offer && ok === 'alternate'))) return ''
+      if (!restore && s.prefs.metadataIntervalMs !== prefs.metadataIntervalMs)
+        return en ? 'Request pace changed. Confirm again.' : '请求节奏已变化，请重新确认。'
       if (!restore && s.prefs.fillOrder !== prefs.fillOrder) return en ? 'Provider order changed. Confirm again.' : '音源顺序已变化，请重新确认。'
       if (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k])) return ''
       this.pending.clear()
@@ -416,7 +418,7 @@ export class MetadataFill {
       if (progress.done === rows.length) break
       // 空结果有效，仅当所选来源全部失败才退避。
       failures = progress.failed > failedBefore ? failures + 1 : 0
-      const pause = failures >= 3 ? 30000 : 500
+      const pause = failures >= 3 ? 30000 : prefs.metadataIntervalMs
       if (failures >= 3) {
         progress.resumeAt = Date.now() + pause
         failures = 0

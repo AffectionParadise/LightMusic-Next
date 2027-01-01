@@ -441,7 +441,13 @@
   cursor: pointer;
   border: 1px solid var(--line);
 }
-.hist-fields label:hover {
+.hist-fields label:has(select:disabled) {
+  opacity: .55;
+}
+.hist-fields label:has(select:disabled), .hist-fields label select:disabled {
+  cursor: not-allowed;
+}
+.hist-fields label:hover:not(:has(select:disabled)) {
   background: var(--hover);
 }
 .hist-sort select,

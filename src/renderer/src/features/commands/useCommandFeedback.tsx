@@ -55,12 +55,11 @@ type FeedbackOptions = Pick<Shared, 's' | 'en'> & {
   suspended: boolean
   expand: (full: boolean) => void
   setBrowse: (browse: boolean) => void
-  toast?: Toast
   note: React.Dispatch<React.SetStateAction<Toast | undefined>>
 }
 
 export function useCommandFeedback({
-  s, en, guide, suspended, expand, setBrowse, toast, note
+  s, en, guide, suspended, expand, setBrowse, note
 }: FeedbackOptions) {
   const p = s.prefs
   const t = active(s)
@@ -178,14 +177,5 @@ export function useCommandFeedback({
     if (s.favoriteNotice)
       note((current) => (current && 'update' in current && current.update ? current : undefined))
   }, [s.favoriteNotice?.id])
-  useEffect(() => {
-    if (!toast) return
-    if (toast.kind === 'loading' && toast.update) return
-    const handle = setTimeout(
-      () => note((current) => (current === toast ? undefined : current)),
-      ('sourceId' in toast && toast.sourceId) || (toast.kind === 'error' && toast.update) ? 8000 : 3500
-    )
-    return () => clearTimeout(handle)
-  }, [toast])
   return { send, set }
 }

@@ -16,6 +16,19 @@ const card = (source: string, id: string, name = '晴天'): Entity => ({
 })
 const publish = { item: (t: Entity) => t, songs: (t: Local[]) => t }
 const task = () => new AbortController()
+
+it('综合搜索仅排除指定来源，单源直搜与限定分类仍独立校验', async () => {
+  expect(lookupSources(request, 'NC,QQ')).not.toContain('NC')
+  expect(lookupSources({ ...request, source: 'NC' }, 'NC')).toEqual(['NC'])
+  const read = vi.fn()
+  const category = { ...request, kind: 'programSearch', category: '有声书' }
+  expect(await lookup(category, task().signal, publish, undefined, read, { excluded: 'ME' }))
+    .toMatchObject({ sourcesExcluded: true, responded: 0, failed: [], more: false })
+  expect(read).not.toHaveBeenCalled()
+  expect(lookupSources({ ...category, source: 'ME' }, 'ME')).toEqual(['ME'])
+  expect(lookupSchema.safeParse({ ...request, excluded: 'NC' }).success).toBe(false)
+  expect(lookupSchema.safeParse({ ...request, querySnapshot: 0 }).success).toBe(false)
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()

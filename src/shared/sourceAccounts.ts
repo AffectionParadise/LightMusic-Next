@@ -99,6 +99,8 @@ export type SourceAccount = {
   restoreBlocked?: boolean
   retryAt?: number
   temporary?: boolean
+  sessionOnly?: boolean
+  canPersist?: boolean
   revision: number
   name?: string
   /** 仅本次登录有效的不透明 light://art 句柄。 */
@@ -181,7 +183,7 @@ export type AccountRequest =
   | { op: 'status' }
   | (Bound &
       (
-        | { op: 'login'; registerDevice?: boolean; official?: true }
+        | { op: 'login'; registerDevice?: boolean; official?: true; sessionOnly?: true }
         | { op: 'check' | 'refreshQr' | 'disconnect' | 'preview' | 'website' | 'renew' | 'logout' }
         | { op: 'feed'; feed: PersonalFeed; page: number; list?: string; continuation?: string; variant?: string }
         | { op: 'play'; key: string; keys?: string[] }

@@ -15,7 +15,7 @@ export function useMovieCodecs() {
   const [supported, setSupported] = useState<boolean>()
   const [proRes, setProRes] = useState<boolean>()
   const [vp9, setVp9] = useState<boolean>()
-  const [check, retry] = useState(0)
+  const [check, retry] = useState({ proRes: true, vp9: true })
   const region = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let mounted = true
@@ -33,15 +33,25 @@ export function useMovieCodecs() {
     const observer = new IntersectionObserver(entries => {
       if (!mounted || !entries.some(item => item.isIntersecting)) return
       observer.disconnect()
-      void window.light.lyricMovie({ type: 'probeProRes', token: crypto.randomUUID() })
-        .then(result => { if (mounted) setProRes(result === 'ok') })
-        .catch(() => { if (mounted) setProRes(false) })
-        .then(async () => {
-          if (!mounted) return
-          const result = await window.light.lyricMovie({ type: 'probeVp9', token: crypto.randomUUID() })
-          if (mounted) setVp9(result === 'ok')
-        })
-        .catch(() => { if (mounted) setVp9(false) })
+      async function probe(type: 'probeProRes' | 'probeVp9') {
+        try {
+          return await window.light.lyricMovie({ type, token: crypto.randomUUID() }) === 'ok'
+        } catch {
+          return false
+        }
+      }
+      // 只重试上次失败的编码器，不能让后台重测改变已经开始导出的格式和取消资格。
+      async function verify() {
+        if (check.proRes) {
+          const result = await probe('probeProRes')
+          if (mounted) setProRes(result)
+        }
+        if (mounted && check.vp9) {
+          const result = await probe('probeVp9')
+          if (mounted) setVp9(result)
+        }
+      }
+      void verify()
     })
     if (region.current) observer.observe(region.current)
     return () => {
@@ -52,7 +62,7 @@ export function useMovieCodecs() {
   function checkAgain() {
     if (!proRes) setProRes(undefined)
     if (!vp9) setVp9(undefined)
-    retry(i => i + 1)
+    retry({ proRes: !proRes, vp9: !vp9 })
   }
   return { supported, proRes, vp9, region, checkAgain }
 }

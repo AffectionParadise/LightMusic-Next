@@ -198,6 +198,8 @@ export class Downloads {
       total: 0,
       state: paused ? '已暂停' : '等待中'
     }
+    // 重试沿用入队时的选择。旧任务未保存策略时保留原有嵌图行为。
+    if (kind !== 'lyrics') job.embedCover = retryId ? existing?.embedCover !== false : s.prefs.embedDownloadCover
     if (matchOnly) job.matchOnly = true
     // 手动重试会创建新任务对象。只带回原任务的断点线索，地址、权限与文件版本仍由传输层复核。
     if (retryId && existing?.checkpointBytes && kind === 'music' && existing.requested === job.requested) {

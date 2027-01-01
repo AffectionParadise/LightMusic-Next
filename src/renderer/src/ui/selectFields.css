@@ -40,7 +40,7 @@
 }
 /* 透明选择器覆盖独立可见控件，仅在选择器自身获得键盘焦点时标记该表面。 */
 :where(html[data-list-keys]) .lookup-more:has(> select:focus-visible) > span,
-:where(html[data-list-keys]) :is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
+:where(html[data-list-keys]) :is(.lookup-retry, .wall-collection, .wall-density):has(> select:focus-visible) {
   box-shadow: inset 0 -2px var(--control-focus, var(--accent));
   @media (forced-colors: active) {
     outline: 2px solid Highlight;

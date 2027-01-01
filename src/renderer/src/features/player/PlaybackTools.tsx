@@ -6,6 +6,7 @@ import { PlaybackPreferences } from './PlaybackPreferences'
 import { SleepTimer } from './SleepTimer'
 import { CaptionEditor } from '../lyrics/CaptionEditor'
 import { discovery } from '../../../../core/discovery'
+import { privateMode } from '../../../../shared/playHistory'
 import { PracticeCountIn } from './PracticeCountIn'
 import { useRef, useState } from 'react'
 import { Icon, Segments } from '../../ui/Controls'
@@ -145,7 +146,10 @@ export function PlaybackToolsPanel({
           change={(i) => {
             const { id } = tabs[i]
             switchTab(id)
-            if (id === 'discovery') show(discovery(t, Object.values(s.tracks), s.history, en))
+            if (id === 'discovery') {
+              const repeat = privateMode(s) || s.privateTrack ? 'ignore' : s.prefs.discoveryRepeat
+              show(discovery(t, Object.values(s.tracks), repeat === 'ignore' ? [] : s.history, en, repeat))
+            }
           }}
         />
       </nav>

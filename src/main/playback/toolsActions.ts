@@ -1,3 +1,5 @@
+import { ask } from '../decision'
+import { reviewEpisodes } from '../../services/library/episodeRetention'
 import { isFoliaAction } from '../commandGroups'
 import type { PlaybackSession } from '../playback/session'
 import { privateMode } from '../../shared/playHistory'
@@ -78,6 +80,7 @@ export function createPlaybackToolsHandler({
         return ''
       }
       case 'home':
+        if (c.action === 'pollSessions' && (!s.prefs.homeRefreshSeconds || !main.isVisible() || main.isMinimized())) return ''
         return home.run(
           c,
           main,
@@ -132,6 +135,19 @@ export function createPlaybackToolsHandler({
               lib.add([track])
               list.ids = appendUnique(list.ids, [track.id])
               added = true
+            },
+            async (root, days, signal) => {
+              const count = await reviewEpisodes(root, s, lib.data, days, () => !signal.aborted)
+              if (signal.aborted) return false
+              const answer = await ask({
+                kind: 'remove', danger: true,
+                title: en ? `Keep finished downloads for ${days} days?` : `听完后保留 ${days} 天？`,
+                description: en
+                  ? `${count} downloads currently qualify. On startup eligible files will be checked again and moved to the Trash. No files move now.`
+                  : `当前有 ${count} 个下载符合条件。每次启动时会重新检查，符合条件的文件将移入回收站。本次不会移动文件。`,
+                confirm: en ? 'Save policy' : '确认保留期限'
+              })
+              return !signal.aborted && answer === 'confirm'
             }
           )
           return added ? (en ? 'Added to local music' : '已下载到本地音乐') : ''

@@ -15,13 +15,14 @@ type Viewport = {
   memory: HistoryMemory
   reset: number
   gather: boolean
+  repeatMinutes: number
   reduced: boolean
   now?: string
   locate: Ref<(key: string) => void>
 }
 
 // 维护同一组虚拟行的折叠、定位、滚动锚点与焦点恢复。
-export function useHistoryViewport({ rows, f, data, memory, reset, gather, reduced, now, locate }: Viewport) {
+export function useHistoryViewport({ rows, f, data, memory, reset, gather, repeatMinutes, reduced, now, locate }: Viewport) {
   const timeline = f.view === 'timeline'
   const [folded, fold] = useState(() => memory.folded ?? new Set<string>())
   const previousReset = useRef(reset)
@@ -40,9 +41,10 @@ export function useHistoryViewport({ rows, f, data, memory, reset, gather, reduc
         gather,
         f.sessions ? data.sessionKeys : undefined,
         data.ordinal,
-        data.dates
+        data.dates,
+        repeatMinutes
       ),
-    [rows, timeline, folded, gather, f.sessions, data.sessionKeys, data.ordinal, data.dates]
+    [rows, timeline, folded, gather, repeatMinutes, f.sessions, data.sessionKeys, data.ordinal, data.dates]
   )
   const scroll = useRef<HTMLDivElement>(null),
     last = useRef<string | undefined>(undefined)
@@ -83,10 +85,13 @@ export function useHistoryViewport({ rows, f, data, memory, reset, gather, reduc
       if (f.view !== 'timeline' && key === now) return
       const match = (j: number) =>
         lines[j]?.day === undefined && !!lines[j] && rowKey(lines[j].rows[0], f.view) === key
-      const j = match(i) ? i : lines.findIndex((_, index) => match(index))
+      let j = match(i) ? i : lines.findIndex((_, index) => match(index))
+      // 延长合并间隔后原行可能已折入前一组，锚定包含它的组，不能误选日期标题。
+      if (j < 0 && f.view === 'timeline' && gather)
+        j = lines.findIndex(line => line.group && line.rows.some(row => row.key === key))
       if (j >= 0) el.scrollTop += layout.offsets[j] - prior.layout.offsets[i]
     }
-  }, [lines, layout, reset, f.view, now])
+  }, [lines, layout, reset, f.view, now, gather])
   const browseKey = 'history.' + f.view + '.' + viewId(JSON.stringify([f.range, f.sessions, f.sort]))
   useBrowsePosition(scroll, lines.length && !f.reportOnly && !f.search ? browseKey : '', {
     count: lines.length, index: (y) => layout.indexAt(y), top: (i) => layout.offsets[i],

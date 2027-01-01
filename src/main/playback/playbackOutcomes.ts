@@ -74,7 +74,7 @@ export function createPlaybackOutcomes({
       }
       select(next, true, 0, { afterFailure: true })
       refresh()
-    }, 2000)
+    }, s.prefs.failedSkipSeconds * 1000)
   }
   function playbackStarted() {
     if (s.startedSession !== s.session) order.started(s.current)

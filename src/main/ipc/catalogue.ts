@@ -1,5 +1,6 @@
 import { withAccountReads } from '../../services/integrations/accountReads'
-import { rememberSearch } from '../../core/browseMemory'
+import { rememberSearch, searchHistoryTicket } from '../../core/browseMemory'
+import { privateMode } from '../../shared/playHistory'
 import type { MainWindowFor } from './mainWindow'
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
@@ -216,6 +217,8 @@ export function connectCatalogue(
         throw Error('窗口不可用')
     }
     if (['suggest', 'trends', 'comments'].includes(kind)) {
+      if (kind === 'suggest' && s.prefs.pauseSuggestionsInPrivate && privateMode(s))
+        return { items: [], songs: [], notes: [] }
       const query = z.string().max(200).parse(term)
       const index = z.number().int().min(1).max(500).parse(page)
       // 账号投票不得进入公共页面缓存或进行中的访客请求。
@@ -291,6 +294,7 @@ export function connectCatalogue(
       source === 'KW' && page === 1 && ['rankId', 'hotSongs', 'new', 'rising'].includes(kind)
         ? z.number().int().positive().safe().optional().parse(options?.previewId)
         : undefined
+    const ticket = searchHistoryTicket(s)
     const data = await browse(
       z.enum(kinds).parse(kind),
       z.string().max(200).parse(term),
@@ -320,7 +324,7 @@ export function connectCatalogue(
     )
     if (task.signal.aborted || windowFor(e) !== owner) throw Error('查询已取消')
     if (!tool && !fromPlayer && retry !== true && sections.includes(kind) && term.trim() && page === 1) {
-      rememberSearch(s, kind, source, term)
+      rememberSearch(s, kind, source, term, ticket)
     }
     // 粘贴标识或点击歌曲署名可直接打开目录，此前可能没有卡片。
     const direct = /^(album|playlist|rank|artist|radio|user)Id$/.exec(kind)

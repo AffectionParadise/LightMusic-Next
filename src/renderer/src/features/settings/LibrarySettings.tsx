@@ -4,10 +4,12 @@ import { sorts } from '../../../../core/lists'
 import { SegmentSetting } from '../../ui/Controls'
 import type { SettingSection } from './SettingsPanel'
 
+import { numberChoice } from './numberChoice'
+import { SearchPrivacySummary } from './SearchOptionRows'
 import type { SettingControls } from './SettingControls'
 
 export function librarySections(
-  { en, set, cn, p, explain, range, check, selectOne }: SettingControls,
+  { s, en, set, cn, p, explain, range, check, selectOne }: SettingControls,
   localStore: ReturnType<typeof useLocalSettings>
 ): SettingSection[] {
   const retention = [0, 30, 90, 180, 365]
@@ -75,7 +77,10 @@ export function librarySections(
         <>
           {check('historyEnabled', cn('记录播放历史', 'Record plays'))}
           {check('historyReports', cn('计入听歌报告', 'Include in listening reports'))}
+          {numberChoice(en, 'historyRepeatMinutes', cn('连续重播折叠间隔', 'Group repeat plays within'), p.historyRepeatMinutes,
+            [5, 15, 30], n => n + cn(' 分钟', ' min'), historyRepeatMinutes => set({ historyRepeatMinutes }))}
           {check('historyPrivate', cn('始终隐私播放', 'Always play privately'))}
+          <p className="pref-note"><SearchPrivacySummary s={s} en={en} /></p>
           {check('historyShowSkips', cn('显示快速跳过的记录', 'Show quick skips'))}
           {range('historySkip', cn('快速跳过阈值（秒）', 'Quick skip threshold (seconds)'), 0, 60)}
           {range('historyLimit', cn('最近播放上限', 'Recent tracks limit'), 0, 10000)}

@@ -36,9 +36,12 @@ export async function search(
   source: string,
   page: number,
   signal: AbortSignal,
-  onFailure?: (key: string, reason: string) => void
+  onFailure?: (key: string, reason: string) => void,
+  excluded = ''
 ) {
-  const keys = source === 'ALL' ? [...songChannels] : [source]
+  const skip = excluded.split(',')
+  const keys = source === 'ALL' ? songChannels.filter(key => !skip.includes(key)) : [source]
+  if (!keys.length) return []
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(source === 'ALL' ? 6000 : 12000)])
   const groups = await searchPages(keys, q, page, deadline, true, onFailure)
   signal.throwIfAborted()

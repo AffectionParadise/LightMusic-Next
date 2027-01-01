@@ -153,6 +153,22 @@ it('applies the skip threshold and visibility to the same timeline without delet
   expect(rows(0, false)).toContain('a')
 })
 
+it.each([5, 15, 30])('连播只按 %i 分钟的界限合并相邻行，保留收听片段和原记录', interval => {
+  const { s, book, play } = setup()
+  play('a')
+  play('a', at + 2000 + interval * 60000)
+  const data = historyIndex(book.page(0, {}).events, s.history, {}, s.tracks, localDay(new Date(at)))
+  const original = structuredClone(data.timeline)
+  const sessions = Array.from(data.sessionKeys)
+  const lines = (minutes: number, gather = true) =>
+    historyLines(data.timeline, true, new Set(), gather, undefined, data.ordinal, data.dates, minutes)
+  expect(lines(interval)[1].rows).toHaveLength(2)
+  expect(lines(interval - 1)[1].rows).toHaveLength(1)
+  expect(lines(interval, false)[1].rows).toHaveLength(1)
+  expect(data.timeline).toEqual(original)
+  expect(Array.from(data.sessionKeys)).toEqual(sessions)
+})
+
 it('groups repeats, filters by actual report days, and preserves positions through paging', () => {
   const { s, book, play } = setup()
   const a = play('a', at - 1000)!

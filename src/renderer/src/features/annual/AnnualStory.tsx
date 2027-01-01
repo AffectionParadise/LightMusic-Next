@@ -2,6 +2,7 @@ import { type Data, Chapter, label } from './StoryChapter'
 import { type PrintStyle, drawPoster, encodePoster } from './annualArt'
 import { useRef, useState, useLayoutEffect } from 'react'
 import { api } from '../../audio/audio'
+import type { Send } from '../../lib/appContract'
 import { Check, AudioLines, ArrowLeft, ArrowRight } from 'lucide-react'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
@@ -11,7 +12,7 @@ import { periodTitle } from './reportLabels'
 import './story.css'
 export { Calendar } from './StoryChapter'
 
-type StoryProps = Data & { reduce: boolean; studio: boolean; close: () => void }
+type StoryProps = Data & { reduce: boolean; studio: boolean; close: () => void; autoAdvance: boolean; send: Send }
 const chapterMs = 9000
 const last = 5
 
@@ -106,7 +107,7 @@ function Studio({
   )
 }
 
-export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
+export function AnnualStory({ report, en, studio, reduce, close, autoAdvance, send }: StoryProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [options, update] = useState<Print>({ style: 'vinyl', hide: false })
   const [page, setPage] = useState(studio ? last : 0)
@@ -114,7 +115,9 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const resume = useRef<ReturnType<typeof storyPosition>>(undefined)
   const [back, setBack] = useState<boolean>()
-  const [paused, pause] = useState(studio)
+  // 偏好只决定下一次打开的起始状态，编辑海报、临时暂停和从头回看都留在当前阅读会话中。
+  const [startAutomatically] = useState(autoAdvance)
+  const [paused, pause] = useState(studio || !startAutomatically)
   const [hidden, hide] = useState(document.hidden)
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const titles = en
@@ -232,6 +235,14 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
           <AudioLines /> LIGHTMUSIC <i /> {periodTitle(report, en)}
         </b>
         <span>{t('听歌报告', 'Listening report')}</span>
+        <button type="button" className="story-advance" role="switch" aria-checked={autoAdvance}
+          data-tip={still
+            ? t('下次打开生效。减少动效时仍需手动翻页。', 'Applies next time. Reduced motion keeps page turns manual.')
+            : t('下次打开生效。本次仍可暂停或继续。', 'Applies next time. Pause or resume the current story separately.')}
+          onClick={() => send({ type: 'settings', patch: { annualAutoAdvance: !autoAdvance } })}>
+          <i aria-hidden="true" />
+          {t('下次自动翻页', 'Auto-advance next time')}
+        </button>
         <button className="story-close" aria-label={t('关闭回顾', 'Close story')} onClick={close}>
           <Icon name="close" />
         </button>
@@ -270,7 +281,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
               aria-label={t('重新回顾', 'Replay story')}
               onClick={() => {
                 select(0, true)
-                pause(false)
+                pause(!startAutomatically)
               }}
             >
               <Icon name="replayStory" />

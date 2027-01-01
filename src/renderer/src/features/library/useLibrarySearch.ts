@@ -199,7 +199,8 @@ export function useLibrarySearch({
     hint('')
     try {
       const page = s.partialPages?.[site]?.[0] ?? num
-      const retry=await api.lookup({kind:'music',term:submitted.current,source:site,page,retry:true})
+      const retry=await api.lookup({kind:'music',term:submitted.current,source:site,page,retry:true,
+        ...(report?.querySnapshot && { querySnapshot: report.querySnapshot, originalOrder }) })
       if(retry.failed.length)throw Error('unavailable')
       const restored = retry.songs
       if (token !== request.current) return
@@ -224,7 +225,8 @@ export function useLibrarySearch({
     }
     const token = ++request.current
     const next = num + 1
-    const data=await api.lookup({kind:'music',term:submitted.current,source,page:next,ended:ended.current,originalOrder})
+    const data=await api.lookup({kind:'music',term:submitted.current,source,page:next,ended:ended.current,originalOrder,
+      ...(report?.querySnapshot && { querySnapshot: report.querySnapshot }) })
     if(token!==request.current)return
     if(!data.responded&&data.failed.length)throw Error('unavailable')
     const items=data.songs

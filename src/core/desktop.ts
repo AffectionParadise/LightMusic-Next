@@ -2,6 +2,13 @@ export type { DeskAction } from '../shared/windowOptions'
 import type { Prefs } from '../shared/model'
 import type { Rect } from './layout'
 
+// 原生窗口回缩需要等待退场动画完成，与指针提示延迟无关。
+export const deskToolbarTimings = {
+  standard: { enter: 100, leave: 340 },
+  deliberate: { enter: 300, leave: 340 },
+  easy: { enter: 100, leave: 1000 }
+} satisfies Record<Prefs['deskToolbarResponse'], { enter: number; leave: number }>
+
 type JavaAnchor = { x: number; y: number; automatic: boolean; owner: boolean }
 export type DeskPlacement = Rect & { area?: Rect; display?: number; javaAnchor?: JavaAnchor }
 

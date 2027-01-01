@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
+import { tagDownload } from '../../src/main/downloads/downloadTags'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
@@ -110,6 +111,47 @@ it.each(['newer', 'folder', 'shutdown'] as const)('discards late storage replies
   } finally {
     measure.mockRestore()
   }
+})
+
+it('新建任务记住封面策略，重试不跟随之后修改的设置', () => {
+  lib.s.prefs.embedDownloadCover = false
+  d.add('a', 'music', false, undefined, {}, undefined, true)
+  const job = lib.s.jobs.find(j => j.id === 'a')!
+  expect(job.embedCover).toBe(false)
+  lib.s.prefs.embedDownloadCover = true
+  job.state = '失败'
+  d.add('a', 'music', false, undefined, {}, job.id, true)
+  const retried = lib.s.jobs.find(j => j.id === 'a')!
+  expect(retried).not.toBe(job)
+  expect(retried.embedCover).toBe(false)
+  lib.save()
+  const restored = new Library(dir)
+  expect(restored.s.prefs.embedDownloadCover).toBe(true)
+  expect(restored.s.jobs.find(j => j.id === job.id)?.embedCover).toBe(false)
+})
+
+it('关闭嵌图后主图和备用图均不请求，仍写入歌词和曲名', async () => {
+  const file = join(dir, 'audio.part')
+  writeFileSync(file, guideWave(1))
+  const picture = vi.fn(async (_url: string) => new Response(null, { status: 404 }))
+  vi.stubGlobal('fetch', picture)
+  const first = { ...lib.data.a, remote: { albumThumbUrl: 'https://p1.music.126.net/main.jpg' } }
+  const second = { ...lib.data.a, remote: { albumThumbUrl: 'https://p1.music.126.net/backup.jpg' } }
+  const lyric = { text: '歌词样本', written: false }
+  const signal = new AbortController().signal
+  const writer = vi.mocked(metadataTask)
+  writer.mockImplementationOnce(async task =>
+    task && typeof task === 'object' && 'files' in task && Array.isArray(task.files) ? task.files : [])
+  await tagDownload(file, '.wav', first, signal, second, undefined, 'withoutCover', lyric)
+  expect(picture).not.toHaveBeenCalled()
+  expect(writer).toHaveBeenCalledWith(expect.objectContaining({
+    patch: expect.objectContaining({ lyrics: lyric.text, title: first.title })
+  }), expect.any(AbortSignal))
+  expect(lyric.written).toBe(true)
+  await tagDownload(file, '.wav', first, signal, second, undefined, 'cover')
+  expect(picture.mock.calls.map(call => String(call[0]))).toEqual(expect.arrayContaining([
+    expect.stringContaining('/main.jpg'), expect.stringContaining('/backup.jpg')
+  ]))
 })
 
 it('releases the slot after publication while the space display is still pending', async () => {

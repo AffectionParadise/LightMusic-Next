@@ -197,10 +197,10 @@ main.music-island[data-mode='focus'] {
   width: min(90vw, 460px);
   justify-self: center;
 }
-[data-mode='focus'][data-idle]:not(:has(:focus-visible, .exact-editor, dialog[open])) {
+[data-mode='focus'][data-idle]:not(:has(:focus-visible, .exact-editor, dialog[open], [aria-expanded='true'], [role='menu'])) {
   cursor: none;
 }
-[data-mode='focus'][data-idle]:not(:has(:focus-visible, .exact-editor, dialog[open]))
+[data-mode='focus'][data-idle]:not(:has(:focus-visible, .exact-editor, dialog[open], [aria-expanded='true'], [role='menu']))
   :is(.island-tools, .progress, .island-bottom) {
   opacity: 0;
   pointer-events: none;

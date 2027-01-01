@@ -4,6 +4,7 @@ import { Check as ActionCheck } from 'lucide-react'
 import { useLocalSettings } from './LocalLibrarySettings'
 import type { Theme } from '../../../../core/theme'
 import { useState, useEffect, useRef } from 'react'
+import { searchOptionRows, commandOptionRows } from './SearchOptionRows'
 import { connectionSections } from './Connections'
 import { desktopSections } from './DesktopSettings'
 import { graphicsSections } from './GraphicsSettings'
@@ -183,6 +184,7 @@ export function SettingsDialog({
                     )}
                     {check('suggest', cn('显示搜索建议', 'Search suggestions'))}
                     {range('searchLimit', cn('搜索历史上限', 'Search history limit'), 0, 500)}
+                    {searchOptionRows(controls)}
                   </>
                 )
               },
@@ -192,11 +194,16 @@ export function SettingsDialog({
                 entries: [{
                   label: resultHighlightLabel,
                   pref: 'highlightSearchResults',
-                  aliases: '关键词强调 关键词高亮 关键字高亮 搜索词高亮 高亮匹配 关键词突出显示 keyword highlighting highlight matches'
+                  aliases: '高亮 关键词强调 关键词高亮 关键字高亮 搜索词高亮 高亮匹配 关键词突出显示 keyword highlighting highlight matches'
+                }, {
+                  label: cn('搜索与推荐每批条数', 'Results per batch'), pref: 'pageSize', aliases: '每页 分页 每页数量 page size'
+                }, {
+                  label: cn('评论每批条数', 'Comments per batch'), pref: 'commentPageSize', aliases: '评论分页 评论每页 comments per page'
                 }],
                 body: (
                   <>
                     {check('highlightSearchResults', resultHighlightLabel)}
+                    <p className="pref-note">{cn('每批条数决定一次加载的数量，不改变搜索建议的请求频率。', 'Batch size sets how many results load together. It does not change suggestion timing.')}</p>
                     {range('pageSize', cn('搜索与推荐每批条数', 'Results per batch'), 10, 50, 5)}
                     {range('commentPageSize', cn('评论每批条数', 'Comments per batch'), 10, 50, 5)}
                   </>
@@ -266,6 +273,7 @@ export function SettingsDialog({
                 keywords: '快捷键 开关 启用方式 Activation',
                 body: (
                   <>
+                    {commandOptionRows(controls)}
                     {check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}
                     {check(
                       'queueKeepOpen',

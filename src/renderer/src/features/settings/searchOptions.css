@@ -1,0 +1,32 @@
+.lookup-source-selection {
+  padding-block: 4px 8px;
+}
+.lookup-retention {
+  flex: 1;
+  min-width: 0;
+}
+.lookup-source-options {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+}
+.lookup-source-options > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  transition: background-color 140ms ease;
+}
+.lookup-source-options > label:is(:hover, :focus-within) {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+.lookup-source-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+}

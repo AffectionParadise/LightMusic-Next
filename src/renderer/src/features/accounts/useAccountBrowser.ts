@@ -36,6 +36,7 @@ type Snapshot = AccountAnchor & {
   selected?: Set<string>
 }
 export type AccountBrowserOptions = AccountLocation & {
+  commentOptions: import('../comments/Comments').CommentOptions
   account: SourceAccount
   en: boolean
   initial: { section: Section; feed?: PersonalFeed; fallback?: boolean; preview?: boolean; scroll?: AccountScroll }
@@ -351,6 +352,7 @@ export function useAccountBrowser(options: AccountBrowserOptions) {
   }
   const sentinel = useAccountPaging({
     requests, route, data, load, view, short,
+    auto: options.commentOptions.autoLoadNetworkPages,
     blocked: !!(pending || plan || paused || recheck),
     obscured: !!(recording || videoDetail || covered || discussion)
   })

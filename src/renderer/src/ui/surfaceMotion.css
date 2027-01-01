@@ -109,7 +109,7 @@ main:not(.reduce, .still-feedback) :is(.filter, .hub-input, .shortcut-filters la
 main:not(.reduce, .still-feedback) .hub-input > svg {
   transition: color 140ms ease-out;
 }
-main:not(.reduce, .still-feedback, .still-collections) .wall-collection {
+main:not(.reduce, .still-feedback, .still-collections) :is(.wall-collection, .wall-density) {
   transition:
     opacity 140ms ease-out,
     background-color 140ms ease-out;

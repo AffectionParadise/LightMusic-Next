@@ -1,5 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
@@ -29,6 +29,7 @@ import { ValidatedForm } from '../../ui/ValidatedForm'
 import { FormInput } from '../../ui/Inputs'
 import { homeNames, homeProtocols, needsUsername, supportsRemote, type HomeCommand, type HomeProtocol } from '../../../../shared/home'
 import { HomeProgress } from './HomeProgress'
+import { homeRefreshRow, useHomeRefresh } from './HomeRefresh'
 import { HomeDevices } from './HomeDevices'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 
@@ -51,7 +52,7 @@ function ConnectionSection({ children }: { children: ReactNode }) {
   )
 }
 
-export function HomePanel({ s, en, open, send }: Shared) {
+export function HomePanel({ s, en, open, send, set }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const h = s.home
   const menu = useItemMenu()
@@ -79,7 +80,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
   useRecord('search', 'home.' + host, query, !!h?.host)
   useBrowsePosition(tracks, tab === 0 && h?.items.length ? 'home.' + host + '.' + viewId(h.query) : '')
   const task = useMediaTask(en, h?.busy)
-  if (!h) return null
+  const deviceView = h?.host && tab === 1 && remote ? host : ''
+  useHomeRefresh(s.prefs.homeRefreshSeconds, host, !!deviceView && !task.busy)
   const act = (
     action: HomeCommand['action'],
     opts: Omit<HomeCommand, 'type' | 'action'> = {},
@@ -90,6 +92,17 @@ export function HomePanel({ s, en, open, send }: Shared) {
     send({ type: 'home', action: 'download', value })
   }
   const refresh = () => act('sessions', {}, cn('正在查找设备…', 'Finding devices…'))
+  // 从浏览记忆直接进入遥控页也需首次查询。按此次访问去重，任务结束或失败不会触发重试。
+  const onEnterDevices = useEffectEvent(refresh)
+  const visited = useRef('')
+  useEffect(() => {
+    if (!deviceView) visited.current = ''
+    else if (!task.busy && visited.current !== deviceView) {
+      visited.current = deviceView
+      void onEnterDevices()
+    }
+  }, [deviceView, task.busy])
+  if (!h) return null
   const connect = cn('正在连接服务器…', 'Connecting…')
   const browse = (value: string) => act('browse', { value: value.trim() }, cn('正在搜索…', 'Searching…'))
   const forget = h.saved && (
@@ -130,10 +143,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
         [BookMarked, cn('进度与书签', 'Progress & bookmarks')]
       ]}
       active={tab}
-      choose={(index) => {
-        choose(index)
-        if (index === 1 && h.host && remote) void refresh()
-      }}
+      choose={choose}
       task={task}
       cancel={() => send({ type: 'home', action: 'cancel' })}
     >
@@ -414,7 +424,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               <LazyTail
                 key={JSON.stringify([h.host, h.query, h.page])}
                 en={en}
-                auto={!task.busy}
+                auto={!task.busy && s.prefs.autoLoadNetworkPages}
                 load={async () => {
                   if (task.busy) return
                   const error = await window.light.send({
@@ -437,6 +447,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
           en={en}
           h={h}
           enabled={remote}
+          refreshRow={homeRefreshRow({ s, en, set })}
           busy={task.busy}
           error={task.error}
           back={() => choose(0)}

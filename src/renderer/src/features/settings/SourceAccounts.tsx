@@ -11,6 +11,7 @@ import {
 } from '../accounts/session'
 import { AccountQr } from '../accounts/AccountQr'
 import { accountMatches, loginProgress, type LoginStep } from '../accounts/loginView'
+import { useLoginStorage } from '../accounts/useLoginStorage'
 import { askUser } from '../../ui/DecisionDialog'
 import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
@@ -112,8 +113,8 @@ function AccountList({
       {!dialog && (
         <small>
           {cn(
-            '轻音重启后会自动恢复有效登录。选择「退出账号」可删除本机保存的对应登录信息。',
-            'LightMusic restores valid sign-ins on startup. Sign out to remove a saved sign-in from this device.'
+            '登录前可取消「在本机保留」，仅本次使用。重启后只恢复已保存的有效登录。选择「退出账号」可清除该音源保存的登录信息。',
+            'Uncheck “Keep on this device” to sign in for this session only. Restart restores saved sign-ins. Sign out to remove a saved sign-in.'
           )}
         </small>
       )}
@@ -173,6 +174,7 @@ function LoginRow({ account: a, en, settings, visible }: {
   const [operation, wait] = useState<AccountRequest['op']>(),
     [message, show] = useState('')
   const busy = !!operation || !!a.issuingQr
+  const storage = useLoginStorage(a, en, busy)
   const { qr, scanned, error, expired } = a.login ?? {}
   const retryAt = a.loginRetryAt ?? 0
   const [elapsed, markElapsed] = useState(() => Date.now())
@@ -311,6 +313,8 @@ function LoginRow({ account: a, en, settings, visible }: {
           </span>
         </div>
         {busy && operation !== 'refreshQr' && !a.issuingQr && <BusyIcon />}
+        {storage.choice}
+        {a.sessionOnly && (active || pending) && <small>{cn('仅本次登录', 'Session only')}</small>}
         {a.phase === 'public' &&
           button(cn('管理官网会话', 'Manage website session'), () => void run({ ...base, op: 'website' }))}
         {settings && !pending && upgradedWebsiteSources.some((s) => s === source) &&
@@ -323,7 +327,12 @@ function LoginRow({ account: a, en, settings, visible }: {
             className="pill"
             type="button"
             disabled={(operation === 'refreshQr' && !a.issuingQr) || operation === 'disconnect'}
-            onClick={() => void run({ ...base, op: 'disconnect' })}
+            onClick={() => {
+              const disconnect = { ...base, op: 'disconnect' } as const
+              if (a.sessionOnly || (pending && !a.restoring)) void run(disconnect)
+              else void confirm(disconnect, cn('退出账号', 'Sign out'),
+                cn('将清除此音源在本机保存的登录信息。', 'This removes this source’s saved sign-in from this device.'))
+            }}
           >
             {pending && !a.restoring ? cn('取消', 'Cancel') : cn('退出账号', 'Sign out')}
           </button>
@@ -334,7 +343,7 @@ function LoginRow({ account: a, en, settings, visible }: {
             cn('登记设备并登录', 'Register device and sign in'),
             () =>
               void confirm(
-                { ...base, op: 'login', registerDevice: true },
+                { ...base, op: 'login', ...storage.option, registerDevice: true },
                 cn('向酷狗登记本次登录设备', 'Register this session with Kugou'),
                 cn(
                   '登记设备不保证解除歌单限制。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出账号后轻音会清除标识，酷狗可能保留设备记录。',
@@ -343,7 +352,7 @@ function LoginRow({ account: a, en, settings, visible }: {
               )
           )}
         {(source === 'QQ' || source === 'XM') && (a.phase === 'guest' || a.phase === 'expired') &&
-          button(cn('在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'login', official: true }))}
+          button(cn('在官网登录', 'Sign in on website'), () => void run({ ...base, op: 'login', ...storage.option, official: true }))}
         {(a.phase === 'guest' || a.phase === 'expired') &&
           button(
             source === 'NC' || officialAccountSources.some((s) => s === source)
@@ -351,7 +360,7 @@ function LoginRow({ account: a, en, settings, visible }: {
               : expired || error === 'qrInterrupted'
                 ? cn('刷新二维码', 'Refresh QR code')
                 : cn('登录', 'Sign in'),
-            () => void run({ ...base, op: 'login', ...(source === 'NC' && { official: true }) }),
+            () => void run({ ...base, op: 'login', ...storage.option, ...(source === 'NC' && { official: true }) }),
             true
           )}
       </div>

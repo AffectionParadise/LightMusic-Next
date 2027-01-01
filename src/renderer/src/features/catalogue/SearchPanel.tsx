@@ -1,5 +1,6 @@
 import { useRecentSearches } from './useRecentSearches'
 import { programInput } from '../../../../shared/radio'
+import { privateMode } from '../../../../shared/playHistory'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../lib/appContract'
 import { type RefObject, useState, useLayoutEffect, useEffect } from 'react'
@@ -94,7 +95,12 @@ export function SearchPanel({
     input.current?.setCustomValidity(problem)
   }, [input, problem])
   const [editing, setEditing] = useState(false)
-  const ime = useSearchComposition(q, source, kind, edit, cancelPending, setEditing)
+  const paused = s.prefs.pauseSuggestionsInPrivate && privateMode(s)
+  // 退出私密模式时等待下一次真正的输入，避免把私密期间的草稿自动发到网络。
+  useLayoutEffect(() => {
+    if (paused) setEditing(false)
+  }, [paused])
+  const ime = useSearchComposition(q, source, kind, edit, cancelPending, value => setEditing(value && !paused))
   const { value, composing, clearing, keepClear } = ime
   const music = kind === 'music',
     byId = kind.endsWith('Id')
@@ -116,13 +122,13 @@ export function SearchPanel({
     setProblem('')
   }, [kind, source, hasResults])
   const canHint = !byId && !direct && !link && !composing && !showHistory
-  const offer = canHint && !!inputTerm && inputTerm.length <= 200 && editing && s.prefs.suggest
+  const offer = canHint && !paused && !!inputTerm && inputTerm.length <= 200 && editing && s.prefs.suggest
   const trends = canHint && !inputTerm && !hasResults && s.prefs.hotSearch && supports(source, 'trends')
   const text = music
     ? cn('搜索在线歌曲', 'Search songs')
     : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
   const { tipKey, tips, keywords, active, setActive, pointerProps, clearPreview } =
-    useSearchSuggestions(source, kind, inputTerm, offer)
+    useSearchSuggestions(source, kind, inputTerm, offer, s.prefs.suggestionDelayMs)
   const visible = tips.length > 0
   const pick = (value: string) => {
     showRecent(false)

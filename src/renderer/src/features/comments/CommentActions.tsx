@@ -10,6 +10,7 @@ import { askUser } from '../../ui/DecisionDialog'
 import { accountError, currentSession, requestAccount, useAccounts } from '../accounts/session'
 import { AccountQr } from '../accounts/AccountQr'
 import { accountAppName } from '../accounts/loginView'
+import { useLoginStorage } from '../accounts/useLoginStorage'
 import { sourceName } from '../../../../shared/catalogue'
 
 export function useCommentActions(
@@ -36,6 +37,7 @@ export function useCommentActions(
   const [message, show] = useState(''),
     [busy, wait] = useState(false)
   const writing = useRef(false)
+  const storage = useLoginStorage(viewer, en, busy)
   const signInRequest = useRef(0)
   const [pendingVote, voteFor] = useState<string>()
   const [target, reply] = useState<{ id: string; button: HTMLButtonElement }>()
@@ -78,13 +80,9 @@ export function useCommentActions(
     wait(true)
     try {
       const result = await requestAccount(
-        official && viewer?.phase !== 'pending'
-          ? { op: 'login', source, revision, official: true }
-          : {
-              op: refreshCode ? 'refreshQr' : viewer?.phase === 'pending' ? 'disconnect' : 'login',
-              source,
-              revision
-            }
+        viewer?.phase === 'pending'
+          ? { op: refreshCode ? 'refreshQr' : 'disconnect', source, revision }
+          : { op: 'login', source, revision, ...storage.option, ...(official && { official: true }) }
       )
       if (id === signInRequest.current) show(accountError(result.error, en))
     } catch {
@@ -104,6 +102,7 @@ export function useCommentActions(
   if (viewer.phase !== 'active')
     return {
       login: (
+        <>{storage.choice}
         <button type="button" className="pill" disabled={busy && !viewer.issuingQr} onClick={() => void connect()}>
           {viewer.phase === 'pending'
             ? cn('取消登录', 'Cancel sign-in')
@@ -112,7 +111,7 @@ export function useCommentActions(
               : viewer.login?.expired || viewer.login?.error === 'qrInterrupted'
                 ? cn('刷新二维码', 'Refresh QR code')
                 : cn('登录' + accountAppName(source, false) + '后评论', 'Sign in to comment')}
-        </button>
+        </button></>
       ),
       editor:
         (qr || viewer.issuingQr) && viewer.phase === 'pending' ? (

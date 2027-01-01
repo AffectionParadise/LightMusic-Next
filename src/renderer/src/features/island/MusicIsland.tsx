@@ -180,17 +180,18 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
       }
       onWheel={(e) => {
         if (
+          p.islandWheelVolume &&
           !move.pointer.current &&
           !layout.moving &&
           !media &&
           verticalWheel(e) &&
           !focus &&
-          !(e.target as Element).closest('input, dialog')
+          !(e.target as Element).closest('input, textarea, select, [contenteditable], [role="menu"], dialog')
         )
           act(e.deltaY < 0 ? 'louder' : 'quieter')
       }}
     >
-      {!layout.moving && <Hints />}
+      {!layout.moving && <Hints delay={p.tooltipDelay} />}
       <span role="status" aria-atomic="true" className="island-live">
         {move.message || move.result}
       </span>

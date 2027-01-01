@@ -7,7 +7,8 @@ import { Reveal, useDisclosureViewport } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HistoryDrill } from '../../../../core/historyView'
 import { Icon as Glyph } from '../../ui/Controls'
-import { AudioLines, RotateCw, Sparkles, Headphones } from 'lucide-react'
+import { AudioLines, CalendarDays, RotateCw, Sparkles, Headphones } from 'lucide-react'
+import { Choice, MenuButton } from '../../ui/Popups'
 import type { ListeningReport } from '../../../../core/listening'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import type { Shared } from '../../lib/appContract'
@@ -90,7 +91,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const { controls: libraryControls, setFailed: setLibraryError } = useReportPanel(bookmark, 'catalog', refresh)
   const inspect = controls.open
   const catalog = libraryControls.open
-  const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
+  const [query, change] = useState<Query>(() => bookmark.query ?? { kind: s.prefs.reportInitialPeriod, day: localDay() })
   function choose(q: Query) {
     controls.toggle(false)
     libraryControls.toggle(false)
@@ -211,6 +212,15 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           <Glyph name="help" size={16} />
         </button>
         <span className="grow" />
+        <MenuButton title={t('报告默认周期', 'Default report period')}
+          hint={t('报告默认周期 · 下次打开时生效', 'Default period for the next report')}
+          content={(['week', 'month', 'quarter', 'year'] as const).map((period, i) =>
+            <Choice key={period} icon={CalendarDays} active={s.prefs.reportInitialPeriod === period}
+              click={() => props.send({ type: 'settings', patch: { reportInitialPeriod: period } })}>
+              {en ? ['This week', 'This month', 'This quarter', 'This year'][i] : ['本周', '本月', '本季度', '本年'][i]}
+            </Choice>)}>
+          <CalendarDays size={17} />
+        </MenuButton>
         <AccountLink section={2} en={en} />
         {visit && (
           <button
@@ -309,6 +319,8 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       </Reveal>
       {story && !!report?.ms && (
         <AnnualStory
+          autoAdvance={s.prefs.annualAutoAdvance}
+          send={props.send}
           report={story.data}
           studio={story.studio}
           en={en}

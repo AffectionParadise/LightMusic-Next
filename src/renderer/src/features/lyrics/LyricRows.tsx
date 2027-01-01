@@ -14,7 +14,7 @@ import { api } from '../../audio/audio'
 import { rubyText } from './RubyText'
 import { type VocalFrame } from '../../../../core/vocals'
 import type { LyricRun } from './lyricRun'
-import { lyricSeekTime } from './lyricsModel'
+import { lyricCopyText, lyricPointerSeek, lyricSeekTime } from './lyricsModel'
 import { useLyricFont } from './useLyricFont'
 import { TextLine, TimedReading, WaitingDots } from './TextLine'
 
@@ -23,10 +23,9 @@ export function seek(s: Pick<State, 'session' | 'prefs'>, line: Line) {
     void api.send({ type: 'seek', time: lyricSeekTime(line.time, s.prefs.offset), session: s.session })
 }
 
-export function copyLine(line: Line, translation: boolean) {
-  return navigator.clipboard.writeText(
-    [line.text, line.roman, translation && line.sub].filter(Boolean).join('\n')
-  )
+export function copyLine(line: Line, prefs: State['prefs']) {
+  const text = lyricCopyText(line, prefs)
+  if (text.trim()) return navigator.clipboard.writeText(text)
 }
 
 export function voiceAt(row: HTMLElement, line: Line, target: EventTarget | null) {
@@ -144,9 +143,11 @@ const LyricRow = memo(function LyricRow({
         />
       )
     }
-    const hint = en
-      ? 'Double-click or press Enter to jump. Tap on a touchscreen.'
-      : '双击或按回车定位，触屏轻点定位'
+    const hint = p.lyricMouseSeek === 'button'
+      ? en ? 'Click the timestamp, press Enter or tap on a touchscreen.' : '点击时间戳或按回车定位，触屏轻点定位'
+      : p.lyricMouseSeek === 'single'
+        ? en ? 'Click or press Enter to jump. Tap on a touchscreen.' : '单击或按回车定位，触屏轻点定位'
+        : en ? 'Double-click or press Enter to jump. Tap on a touchscreen.' : '双击或按回车定位，触屏轻点定位'
     return (
       <div
         key={bg ? backing : 'lead'}
@@ -171,12 +172,12 @@ const LyricRow = memo(function LyricRow({
           }
         }}
         onClick={(e) => {
-          // 鼠标单击保留焦点便于复制，辅助操作与触屏轻触无需二次点击。
-          if (e.detail === 0 || (e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') locate(l)
+          const touch = (e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch'
+          if (lyricPointerSeek(p.lyricMouseSeek, e.detail, touch, false)) locate(l)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()
-          locate(l)
+          if (lyricPointerSeek(p.lyricMouseSeek, e.detail, false, true)) locate(l)
         }}
       >
         <div dir="auto" data-track={tracks[0]}>{content(tracks[0], true)}</div>
@@ -213,7 +214,10 @@ const LyricRow = memo(function LyricRow({
       data-distance={distance}
       data-paired={paired || undefined}
       aria-description={studio ? undefined : en ? 'Right-click for lyric options' : '右键打开歌词菜单'}
-      onDoubleClick={() => locate(l)}
+      onClick={e => {
+        if (e.target === e.currentTarget && e.detail === 1 && p.lyricMouseSeek === 'single') locate(l)
+      }}
+      onDoubleClick={() => { if (p.lyricMouseSeek === 'double') locate(l) }}
     >
       {/* 工作室允许阅读，不提供跳播用的时间戳控件。 */}
       {!studio && l.time >= 0 && (

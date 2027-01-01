@@ -56,8 +56,8 @@ export const playbackHelp = {
     'Repeat the current synced lyric. The line must have timing and last at least 0.3 seconds.'
   ],
   practiceTempo: [
-    '输入原曲每分钟的拍数（20–300）。倒数会随播放速度调整，改这里不会改变歌曲速度。',
-    'Enter the original tempo in beats per minute (20–300). The count-in follows playback speed without changing it.'
+    '优先使用曲目速度。可输入 20–300 的整数并设为缺少速度时的默认值。倒数跟随播放速度，不修改歌曲标签。',
+    'Track tempo takes precedence. Save a whole number from 20 to 300 as a fallback. The count-in follows playback speed and never edits tags.'
   ],
   practiceBeats: [
     '选择一小节要数几拍。例如四拍子的歌曲选 4 拍，三拍子的歌曲选 3 拍。',

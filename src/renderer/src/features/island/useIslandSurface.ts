@@ -10,6 +10,9 @@ export function useIslandSurface({ s, layout, resize }: View & { resize: (layout
   const en = p.language === 'en'
   const { expanded } = layout
   const focus = !compact && layout.focus
+  // 改偏好不会打断当前空闲周期，也不能触发退出专注模式时的焦点归还。
+  const idleDelay = useRef(p.islandFocusHideMs)
+  useLayoutEffect(() => { idleDelay.current = p.islandFocusHideMs }, [p.islandFocusHideMs])
   const root = useRef<HTMLElement>(null)
   const wasExpanded = useRef(false)
   const picker = useRef<HTMLDialogElement>(null)
@@ -55,18 +58,25 @@ export function useIslandSurface({ s, layout, resize }: View & { resize: (layout
     const wake = () => {
       delete el.dataset.idle
       clearTimeout(timer)
+      if (!idleDelay.current) return
       timer = window.setTimeout(() => {
         el.dataset.idle = 'true'
-      }, 2400)
+      }, idleDelay.current)
     }
     wake()
     window.addEventListener('pointermove', wake)
+    window.addEventListener('pointerdown', wake)
     window.addEventListener('keydown', wake)
+    el.addEventListener('focusin', wake)
+    el.addEventListener('focusout', wake)
     return () => {
       clearTimeout(timer)
       delete el.dataset.idle
       window.removeEventListener('pointermove', wake)
+      window.removeEventListener('pointerdown', wake)
       window.removeEventListener('keydown', wake)
+      el.removeEventListener('focusin', wake)
+      el.removeEventListener('focusout', wake)
       el.querySelector<HTMLButtonElement>('[data-action="focus"]')?.focus()
     }
   }, [focus, expanded])

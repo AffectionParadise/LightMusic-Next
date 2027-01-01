@@ -26,7 +26,9 @@ export async function restoreMedia({ lib, podcasts, profile, isExiting, prepareD
   if (isExiting()) return
   s.podcasts = podcasts.view()
   if (podcasts.cleanup) {
-    await expireEpisodes(profile, s, lib.data, (file) => shell.trashItem(file), () => !isExiting() && podcasts.cleanup)
+    const days = s.podcasts?.retentionDays
+    await expireEpisodes(profile, s, lib.data, (file) => shell.trashItem(file),
+      () => !isExiting() && podcasts.cleanup && s.podcasts?.retentionDays === days, days)
     if (isExiting()) return
     lib.later()
   }

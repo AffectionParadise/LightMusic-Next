@@ -340,7 +340,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         change('tools')
       }}
     >
-      <Hints />
+      <Hints delay={p.tooltipDelay} />
       <div
         className={'mini-strip' + (!panel && !volume ? miniLayout(s) : '')}
         onWheel={(e) => {

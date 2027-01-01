@@ -59,6 +59,14 @@ function hostFor(row: z.infer<typeof cookie>, hosts: string[]) {
 // 资料目录为每个已验证来源保存一条系统加密记录，不含头像、播放权限、二维码验证、页面存储或个人列表。
 export class SourceSessions {
   constructor(private readonly profile: string) {}
+  async available() {
+    try {
+      await requireVault()
+      return true
+    } catch {
+      return false
+    }
+  }
   private file(source: AccountSource) {
     return join(this.profile, 'source-session-' + source + '.bin')
   }

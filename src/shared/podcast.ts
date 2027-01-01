@@ -1,5 +1,13 @@
+export const retentionDays = [7, 14, 30] as const
+export type RetentionDays = typeof retentionDays[number]
+export function retentionPeriod(id: string): RetentionDays | 0 | undefined {
+  if (id === 'yes') return 7
+  if (id === 'no' || id === 'off') return 0
+  return retentionDays.find(n => id === n + 'd-trash')
+}
 export type PodcastView = {
-  cleanup:boolean
+  cleanup: boolean
+  retentionDays?: RetentionDays
   busy: boolean
   downloading?: string
   failed?: string

@@ -189,12 +189,12 @@ export function lineEnd(lines: Line[], index: number, duration: number, offset: 
   return lines[lo]?.time ?? duration + offset
 }
 
-export function introCountdown(lines: Line[], time: number) {
+export function introCountdown(lines: Line[], time: number, seconds: 2 | 3 | 5 = 3) {
   const first = lines[lines[0]?.kind === 'instrumental' ? 1 : 0]
   if (!first || first.time < 0) return
   const start = lines[0]?.kind === 'instrumental' ? (lines[0].endTime ?? first.time) : first.time
   const remaining = Math.ceil(start - time)
-  if (remaining >= 1 && remaining <= 3) return ['•', '• •', '• • •'][remaining - 1]
+  if (remaining >= 1 && remaining <= seconds) return ['•', '• •', '• • •', '• • • •', '• • • • •'][remaining - 1]
 }
 
 // 时间戳重叠时也仅推进一条高亮边界，零时长标点立即点亮并跟随相邻音节移动。

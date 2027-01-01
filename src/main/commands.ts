@@ -8,6 +8,7 @@ import { historyBatchLimit } from '../shared/playHistory'
 import { mediaActions } from '../shared/playbackTools'
 import { portableIds,shareLimit } from '../shared/portable'
 import { cacheScopes } from '../shared/storage'
+import { validInteractionOption } from '../shared/interactionOptions'
 import { preferencePages } from '../shared/settingsDefaults'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../shared/windowOptions'
@@ -294,6 +295,7 @@ export const commandSchema = z.union([
         key: z.string().max(48), global: z.boolean().optional()
       })).optional()
     }).catchall(z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)]))
+      .refine(patch => Object.entries(patch).every(([key, value]) => validInteractionOption(key, value)))
   }),
   z.object({type:z.literal('history'),action:z.enum(['undo','hide','delete','forget','clearRecent','finish','reset','dismiss','csv','json','playlist','privacy','check']),keys:z.array(z.string().min(1).max(520)).max(historyBatchLimit).optional(),title:z.string().trim().min(1).max(100).optional(),enabled:z.boolean().optional()}).strict(),
   z.object({ type: z.literal('favorite'), key: id, value:z.boolean().optional() }).strict(),

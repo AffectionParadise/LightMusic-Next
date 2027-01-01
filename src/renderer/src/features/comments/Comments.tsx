@@ -10,7 +10,7 @@ import { batchWindow } from '../../../../core/batches'
 import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { MessageSquareText } from 'lucide-react'
+import { Clock3, Flame, ListFilter, MessageSquareText } from 'lucide-react'
 import {
   commentTerm,
   commentTimeFormatter,
@@ -31,14 +31,16 @@ import { api } from '../../audio/audio'
 import { Btn } from '../../ui/Btn'
 import { Segments } from '../../ui/Controls'
 import { AvatarViewer, type Avatar } from '../catalogue/Gallery'
-import { useDialogFocus } from '../../ui/Popups'
+import { Choice, MenuButton, useDialogFocus } from '../../ui/Popups'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { type OpenAuthor, commentKey, CommentRow, RichText } from './CommentRow'
 export { type OpenAuthor } from './CommentRow'
 
+export type CommentOptions = Pick<import('../../../../shared/model').Prefs,
+  'autoLoadNetworkPages' | 'commentInitialOrder' | 'commentPageSize'>
 type Props = {
   onAuthor: OpenAuthor
-  pageSize: number
+  commentOptions: CommentOptions
   track: CommentTarget
   en: boolean
   close: () => void
@@ -48,10 +50,13 @@ export function Comments(props: Props) {
   return <ThreadList key={commentSource(props.track) + ':' + commentTerm(props.track, false)} {...props} />
 }
 
-function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props) {
+function ThreadList({ track, en, close, commentOptions, onAuthor, embeddedIn }: Props) {
+  const { commentPageSize: pageSize, autoLoadNetworkPages } = commentOptions
   const embedded = !!embeddedIn
   const [avatar, view] = useState<Avatar>()
-  const [hot, sort] = useState(false),
+  const sortable = canSortComments(commentSource(track), commentKind(track))
+  // 仅在新讨论挂载时使用偏好，登录刷新、翻页和回复保留当时的排序。
+  const [hot, sort] = useState(() => sortable && commentOptions.commentInitialOrder === 'hot'),
     [retry, refresh] = useState(0)
   // 页码与对应行一起提交。登录刷新可能与较短首页已发起的续载并发。
   const [loaded, set] = useState<CommentPage & { page: number; retry: number }>(),
@@ -237,7 +242,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
           {typeof data?.total === 'number' && <span>{data.total.toLocaleString(en ? 'en' : 'zh-CN')}</span>}
           <div className="grow" />
           {login}
-          {canSortComments(source, commentKind(track)) && (
+          {sortable && (
             <Segments
               label={cn('评论排序', 'Sort comments')}
               disabled={[!!busy, !!busy]}
@@ -249,6 +254,17 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
                 sort(!!i)
               }}
             />
+          )}
+          {sortable && (
+            <MenuButton title={cn('评论初始排序', 'Default comment order')}
+              hint={cn('评论初始排序 · 下次打开讨论时生效', 'Default order for the next discussion')}
+              content={(['latest', 'hot'] as const).map(order =>
+                <Choice key={order} icon={order === 'latest' ? Clock3 : Flame} active={commentOptions.commentInitialOrder === order}
+                  click={() => void api.send({type: 'settings', patch: {commentInitialOrder: order}})}>
+                  {order === 'latest' ? cn('默认最新', 'Latest by default') : cn('默认热门', 'Top by default')}
+                </Choice>)}>
+              <ListFilter size={17} />
+            </MenuButton>
           )}
         </div>
         {editor}
@@ -301,7 +317,8 @@ function ThreadList({ track, en, close, pageSize, onAuthor, embeddedIn }: Props)
             </div>
           )}
           {batch.pending || (data?.more && page < 500) ? (
-            <LazyTail scrollRoot={embeddedIn ?? dialog} key={retry + ':' + page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
+            <LazyTail scrollRoot={embeddedIn ?? dialog} key={retry + ':' + page + ':' + batches} fill={batch.short}
+              auto={batch.pending || autoLoadNetworkPages} en={en} load={moreComments} />
           ) : !failed && !data?.more && (data?.threads?.length || data?.notes?.length) ? (
             <ListEnd en={en} kind="comments" />
           ) : null}

@@ -344,7 +344,7 @@ export function TrayMenu() {
         if (e.target === e.currentTarget) send('dismiss')
       }}
     >
-      <Hints />
+      <Hints delay={view.tooltipDelay} />
       <div
         className="tray-menu tool-panel"
         role="dialog"

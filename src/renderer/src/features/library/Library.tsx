@@ -278,7 +278,7 @@ export function Library({
         <section ref={creditPage ? undefined : content} hidden={!!creditPage} className="content account-content">
           <AccountPage key={account.source + ':' + account.revision + ':' + personal.route.visitId} account={account} en={en}
 
-            covered={!!creditPage} covers={covers} pageSize={s.prefs.commentPageSize} showPlays={s.prefs.showSongPlays !== false}
+            covered={!!creditPage} covers={covers} commentOptions={s.prefs} showPlays={s.prefs.showSongPlays !== false}
             discover={visitAccountCredit}
             send={send}
             jobs={s.jobs}
@@ -472,7 +472,7 @@ export function Library({
       <Layer portal>
         {comments && (
           <Comments
-            pageSize={s.prefs.commentPageSize}
+            commentOptions={s.prefs}
             track={comments}
             onAuthor={(a,coverOrigin)=>{
               setComments(undefined)

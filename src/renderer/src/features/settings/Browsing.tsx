@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { Shared } from '../../lib/appContract'
 import { SegmentSetting } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
-import { clearMemory, recall } from '../../ui/browseMemory'
+import { clearMemory, effectiveRetention, recall } from '../../ui/browseMemory'
 import { launchPage, visiblePage } from '../../../../core/browseMemory'
 import { sectionNames } from '../catalogue/sectionNames'
 import { recommendations, favoritePages, startupChoices } from '../../../../core/libraryPage'
@@ -132,7 +132,7 @@ export function ManageMemory({ en }: Pick<Props, 'en'>) {
         {groups.map(([key, zh, english]) => <option key={key} value={key}>{t(zh, english)}</option>)}
       </select>
     </label>
-    <div><span role="status">{notice || t('仅保存在本机，浏览位置保留 90 天。', 'Local only. Positions expire after 90 days.')}</span>
+    <div><span role="status">{notice || t(`仅保存在本机，浏览位置保留 ${effectiveRetention()} 天。`, `Local only. Positions expire after ${effectiveRetention()} days.`)}</span>
       <button className="pill" onClick={() => void clear()}>{t('清除浏览记忆', 'Clear browsing data')}</button>
     </div>
   </div>

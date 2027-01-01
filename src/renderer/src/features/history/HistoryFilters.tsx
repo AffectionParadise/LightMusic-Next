@@ -1,4 +1,5 @@
 import { SegmentNav } from '../../ui/SegmentNav'
+import { repeatIntervals } from '../../../../shared/listeningOptions'
 import { ArrowLeftRight, Check, ChevronDown, ArrowDownWideNarrow } from 'lucide-react'
 import { defaultHistory, type HistoryFilter, type HistoryIndex } from '../../../../core/historyView'
 import { bounds, type Query } from '../../../../core/listeningRange'
@@ -54,7 +55,9 @@ export function HistoryFilters({
   toggle,
   track,
   gather,
-  group
+  group,
+  repeatMinutes,
+  changeRepeatMinutes
 }: {
   en: boolean
   data: HistoryIndex
@@ -66,6 +69,8 @@ export function HistoryFilters({
   track?: string
   gather: boolean
   group: () => void
+  repeatMinutes: number
+  changeRepeatMinutes: (value: number) => void
 }) {
   const t = (a: string, b: string) => (en ? b : a)
   const l = labels(en)
@@ -310,6 +315,18 @@ export function HistoryFilters({
               ))}
             </div>
             <div className="hist-fields">
+              {f.view === 'timeline' && (
+                <label data-tip={gather
+                  ? t('只合并相邻的同曲记录，不影响收听片段与统计', 'Group consecutive repeats without changing sessions or totals')
+                  : t('开启合并连播后可调整间隔', 'Enable Group repeats to set the interval')}>
+                  <span>{t('连播', 'Gap')} · {repeatMinutes}{t(' 分钟', ' min')}</span>
+                  <ChevronDown size={14} />
+                  <select aria-label={t('合并连播间隔', 'Repeat grouping interval')}
+                    value={repeatMinutes} disabled={!gather} onChange={e => changeRepeatMinutes(+e.target.value)}>
+                    {repeatIntervals.map(n => <option key={n} value={n}>{n}{t(' 分钟', ' min')}</option>)}
+                  </select>
+                </label>
+              )}
               {fields.map(([key, label, choices]) => (
                 <label key={key} data-active={!!f[key]} data-tip={chips.find(([field]) => field === key)?.[1] ?? label}>
                   <span>{choices.find((v) => v[0] === f[key])?.[1] || label}</span>

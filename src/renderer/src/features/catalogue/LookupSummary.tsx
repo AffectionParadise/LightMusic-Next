@@ -5,6 +5,20 @@ import { ArrowDownWideNarrow, ArrowLeft, RefreshCw } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import type { MissingPages } from '../../../../core/appendPage'
 import { sourceIcon } from '../tracks/TrackBadges'
+import type { Shared } from '../../lib/appContract'
+
+export function ExcludedSearch({s, en, send}: Pick<Shared, 's' | 'en' | 'send'>) {
+  return <div className="search-feedback">
+    <span className="search-status" role="status">
+      {s.prefs.searchExcludedSources ? <>
+        {en ? 'All sources for this search are excluded.' : '本次综合搜索的可用音源均已排除。'}
+        <button className="link" onClick={() => send({ type: 'settings', patch: { searchExcludedSources: '' } })}>
+          {en ? 'Restore all sources' : '恢复全部音源'}
+        </button>
+      </> : en ? 'Sources restored. Search again.' : '音源已恢复，请重新搜索。'}
+    </span>
+  </div>
+}
 
 export function ResultBack({ back, en, autoFocus }: { back: () => void; en: boolean; autoFocus?: boolean }) {
   const title = en ? 'Back' : '返回'

@@ -55,7 +55,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
       mounted = false
     }
   }, [])
-  const { usage, togglePin, record } = useCommandUsage()
+  const { usage, togglePin, record } = useCommandUsage(s.prefs.commandUsage)
   const { selection, cursor, select, pointerProps, hovered, clearPreview } = useResultSelection()
   const [limit, extend] = useState(queueBatch)
   const parsed = parseQuery(input)
@@ -224,7 +224,7 @@ function Palette({ close, initial, chosen, ...ctx }: PaletteContext & { close: (
         : id && id !== 'execute'
           ? id
           : item.id
-      if (!initial && !queue && !transient(used)) chosen?.(used, en ? item.en : item.zh)
+      if (s.prefs.commandUsage !== 'pinned' && !initial && !queue && !transient(used)) chosen?.(used, en ? item.en : item.zh)
       if (!transient(used)) record(used)
       if (queue && !batch && s.prefs.queueKeepOpen) field.current?.focus()
       else close()

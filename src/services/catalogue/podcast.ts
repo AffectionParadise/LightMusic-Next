@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { IncomingMessage } from 'node:http'
 import { publicGet, publicUrl } from '../integrations/lx'
-import type { PodcastCommand, PodcastView } from '../../shared/podcast'
+import { retentionPeriod, type RetentionDays, type PodcastCommand, type PodcastView } from '../../shared/podcast'
 import { defaults, type Prefs } from '../../shared/model'
 import { localTrackId } from '../../core/fileInfo'
 
@@ -274,14 +274,16 @@ export class Podcasts {
   private selected = ''
   private task?: AbortController
   private file: string
-  cleanup=false
+  private period: RetentionDays | 0 = 0
+  get cleanup() { return this.period !== 0 }
   private downloading?: string
   private failed?: string
   constructor(private root: string, private network: () => NetworkSettings = () => defaults) {
     this.file = join(root, 'subscriptions.json')
   }
   async init() {
-    this.cleanup=await readFile(join(this.root,'podcast-retention'),'utf8').then(s=>s==='7d-trash').catch(()=>false)
+    this.period = await readFile(join(this.root, 'podcast-retention'), 'utf8')
+      .then(value => value.endsWith('d-trash') ? retentionPeriod(value) || 0 : 0).catch(() => 0 as const)
     try {
       const data = JSON.parse(await readFile(this.file, 'utf8'))
       for (const f of data.slice(0, 100)) {
@@ -297,7 +299,8 @@ export class Podcasts {
   }
   view(): PodcastView {
     return {
-      cleanup:this.cleanup,
+      cleanup: this.cleanup,
+      retentionDays: this.period || undefined,
       busy: !!this.task,
       downloading: this.downloading,
       failed: this.failed,
@@ -326,7 +329,8 @@ export class Podcasts {
     action: string,
     id: string,
     render: () => void,
-    add: AddEpisode
+    add: AddEpisode,
+    approve?: (root: string, days: RetentionDays, signal: AbortSignal) => Promise<boolean>
   ) {
     if (action === 'cancel') {
       this.cancel()
@@ -340,14 +344,25 @@ export class Podcasts {
     }
     const signal = AbortSignal.any([
       this.task.signal,
-      AbortSignal.timeout(action === 'get' ? 1200000 : 25000)
+      AbortSignal.timeout(action === 'get' || action === 'cleanup' ? 1200000 : 25000)
     ])
     render()
     try {
-      if(action==='cleanup'){
-        const enabled=id==='yes'
-        await writeFile(join(this.root,'podcast-retention'),enabled?'7d-trash':'off',{mode:0o600})
-        this.cleanup=enabled
+      if (action === 'cleanup') {
+        const period = retentionPeriod(id)
+        if (period === undefined || period === this.period) return
+        if (period && (!this.period || period < this.period) && !(await approve?.(this.root, period, signal))) return
+        signal.throwIfAborted()
+        const path = join(this.root, 'podcast-retention')
+        const temp = path + '.' + randomUUID()
+        try {
+          await writeFile(temp, period ? period + 'd-trash' : 'off', { mode: 0o600, flag: 'wx' })
+          signal.throwIfAborted()
+          await rename(temp, path)
+          this.period = period
+        } finally {
+          await unlink(temp).catch(() => {})
+        }
       }else if (action === 'remove') {
         const feeds = new Map(this.feeds)
         feeds.delete(id)

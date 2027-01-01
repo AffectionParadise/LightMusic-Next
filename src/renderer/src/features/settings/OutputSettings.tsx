@@ -66,6 +66,10 @@ export function outputSections(
                     'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
                   )}
                 </p>
+                <Reveal>{s.nativeOutput && !p.autoRate && p.depth !== 'auto' &&
+                  segmented('outputPriority', cn('格式不兼容时优先保留', 'Format fallback priority'), [
+                    ['rate', cn('采样率', 'Sample rate')], ['depth', cn('位深', 'Bit depth')]
+                  ])}</Reveal>
                 {info && <p role="status">{cn('当前输出', 'Active output')} · {info}</p>}
               </>
             )}

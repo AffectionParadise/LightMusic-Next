@@ -342,7 +342,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
           </Btn>
         </div>
       </footer>
-      <Hints />
+      <Hints delay={p.tooltipDelay} />
     </main>
   )
 }

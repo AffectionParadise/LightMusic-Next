@@ -33,6 +33,7 @@ export const searchKinds = [
   'user'
 ] as const
 export type SearchRequest = {
+  querySnapshot?: number
   kind: string
   term: string
   source: string
@@ -43,6 +44,8 @@ export type SearchRequest = {
   originalOrder?: boolean
 }
 export type SearchPage = {
+  querySnapshot?: number
+  sourcesExcluded?: boolean
   songs: CatalogueTrack[]
   items: Entity[]
   failed: string[]

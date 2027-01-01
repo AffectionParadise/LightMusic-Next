@@ -98,8 +98,8 @@ export const playbackSettingsHelp = {
     'Play the last track on launch. When off, online tracks still buffer while paused and may use data. Enable Remember position to continue where you stopped.'
   ],
   skipFailed: [
-    '加载失败后等待 2 秒再切歌，连续跳过达到上限时停止。单曲循环、播完暂停或队列只有一首歌时不会跳过。',
-    'Wait two seconds after a failure and stop at the skip limit. Repeat one, pause after track and single-track queues never skip.'
+    '加载失败后按所选间隔等待再切歌，连续跳过达到上限时停止。单曲循环、播完暂停或队列只有一首歌时不会跳过。',
+    'Wait the selected time after a failure and stop at the skip limit. Repeat one, pause after track and single-track queues never skip.'
   ],
   connectionRetries: [
     '播放或下载遇到临时网络错误时，在首次请求之外最多再试几次。设为 0 关闭重试，不会关闭自动换源。重试不能解除登录或下载限制。',

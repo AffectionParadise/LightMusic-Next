@@ -169,7 +169,8 @@ export function connectAudio({
       bytes,
       s.deviceMissing ? '' : s.prefs.nativeDevice,
       s.prefs.resampleQuality,
-      s.prefs.lowLatency
+      s.prefs.lowLatency,
+      s.prefs.outputPriority
     )
   })
   ipcMain.on('clock', (e, c: Clock) => {

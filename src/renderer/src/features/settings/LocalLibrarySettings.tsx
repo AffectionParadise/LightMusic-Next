@@ -8,6 +8,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { BusyIcon } from '../../ui/BusyIcon'
 import type { SettingSection } from './SettingsPanel'
 import './localLibrary.css'
+import { numberChoice } from './numberChoice'
 export { useLocalSettings } from './LibraryFolders'
 
 function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
@@ -44,6 +45,9 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
           </SettingRow>
         ))}
       </div>
+      {numberChoice(en, 'metadataIntervalMs', tr('批量补全请求节奏', 'Batch request pace'), prefs.metadataIntervalMs,
+        [500, 1500] as const, n => n === 500 ? tr('标准 · 0.5 秒', 'Standard · 0.5 s') : tr('低频 · 1.5 秒', 'Slow · 1.5 s'),
+        metadataIntervalMs => set({ metadataIntervalMs }))}
       <p className="pref-note">{tr(
         '仅补齐所选字段的空缺。请核对专辑和封面版本。分隔线下的音源只在本次确认后使用，写回文件前可复核。',
         'Fill missing fields only. Check album and cover editions before writing. Sources below the divider require approval for this run.'
@@ -164,7 +168,10 @@ export function localSections({ store, en, set, check, range }: Parts & Controls
         tr('忽略子目录', 'Exclude folder'),
         ...store.roots.map((r) => r.name)
       ],
-      body: <Folders {...{ store, en, check, range }} />
+      body: <>
+        <Folders {...{ store, en, check, range }} />
+        {check('newFolderAudioOnly', tr('新文件夹默认只导入音频', 'Audio only for new folders'))}
+      </>
     },
     {
       title: tr('在线补全', 'Online fill'),

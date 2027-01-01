@@ -195,8 +195,8 @@ export function extendedCommands(
     s.playing ? undefined : tr('已暂停', 'Paused')
   )
   const adjust = (direction: -1 | 1) => send({ type: 'volumeStep', direction })
-  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(1), undefined, '+5%')
-  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-1), undefined, '−5%')
+  add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(1), undefined, '+' + p.volumeStepPercent + '%')
+  add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-1), undefined, '−' + p.volumeStepPercent + '%')
   add('loop', 'modeCycle', '切换循环模式', 'Cycle loop mode', () =>
     set({ mode: p.mode === 101 ? 103 : p.mode === 103 ? 102 : 101 })
   )

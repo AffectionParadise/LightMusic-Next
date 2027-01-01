@@ -31,6 +31,7 @@ import { resourceKey, trackKey } from '../../../../core/favorites'
 import { artistSection, externalTile, type DiscoverProps, type StationProps } from './catalogueResult'
 import { DiscoverTiles } from './DiscoverTiles'
 import { CatalogueHeader } from './CatalogueHeader'
+import { ExcludedSearch } from './LookupSummary'
 import { CatalogueSongs } from './CatalogueSongs'
 import { useCatalogueToolbar } from './useCatalogueToolbar'
 import { useCatalogueSession } from './useCatalogueSession'
@@ -234,7 +235,7 @@ function Station(props: StationProps) {
       <Layer portal>
         {comments && (
           <Comments
-            pageSize={s.prefs.commentPageSize}
+            commentOptions={s.prefs}
             track={comments}
             onAuthor={(a, origin)=>{
               captureCover(origin)
@@ -406,7 +407,7 @@ function Station(props: StationProps) {
           !notes.visible &&
           !result.photos?.length && !partialGallery &&
           (result.kind === 'saved' && saved ? saved.empty : (
-            result.ended && !filter ? (
+            result.sourcesExcluded ? <ExcludedSearch s={s} send={send} en={en} /> : result.ended && !filter ? (
               <EmptyState
                 icon={SearchX}
                 title={cn('没有找到「' + result.term + '」', 'No matches for “' + result.term + '”')}
@@ -439,6 +440,7 @@ function Station(props: StationProps) {
             en={en}
             auto={
               !filter &&
+              ((batched && portions.pending) || s.prefs.autoLoadNetworkPages) &&
               // 当前歌手整页可能均已保存，仍须允许访问下一位歌手，避免轮询整个曲库。
               !(result.source === 'YY' && localVideoFeed(result.term) && result.emptyPages) &&
               (result.more === true ||

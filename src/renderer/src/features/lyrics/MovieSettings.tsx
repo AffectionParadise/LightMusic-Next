@@ -14,6 +14,8 @@ import { PlaybackToggleIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { setExporting } from '../../lib/playbackAnalysis'
+import type { Shared } from '../../lib/appContract'
+import { moviePreset, sameMoviePreset } from './moviePreset'
 import { exportFrames, framePainter, type CaptionPosition } from './movieFrames'
 import { movieSession, type MovieTask } from './movieSession'
 import './movie.css'
@@ -38,17 +40,19 @@ function accent(el: HTMLCanvasElement) {
 }
 
 type Choice = 'whole' | 'remaining' | 'clip'
-export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: number }) {
+export function MovieSettings({ s, en, time, set }: Pick<Shared, 'set'> & { s: State; en: boolean; time: number }) {
   const tr = (zh: string, english: string) => (en ? english : zh)
   const { supported, proRes, vp9, region, checkAgain } = useMovieCodecs()
   const [available, setAvailable] = useState<MovieStatus>()
   const [mode, select] = useState<Choice>('whole')
   const [audio, sound] = useState<MovieAudio>('none')
-  const [codec, encode] = useState<MovieCodec>('qtrle')
-  const [fps, rate] = useState(24)
-  const [size, resize] = useState(720)
-  const [portrait, rotate] = useState(false)
-  const [placement, place] = useState<CaptionPosition>('lower')
+  const [wanted, encode] = useState<MovieCodec>(s.prefs.movieDefaultCodec)
+  const [fps, rate] = useState(s.prefs.movieDefaultFps)
+  const [size, resize] = useState(s.prefs.movieDefaultSize)
+  const [portrait, rotate] = useState(s.prefs.movieDefaultPortrait)
+  const [placement, place] = useState<CaptionPosition>(s.prefs.movieDefaultPlacement)
+  const { codec, patch, checking, fallback } = moviePreset({ codec: wanted, fps, size, portrait, placement }, proRes, vp9)
+  const saved = sameMoviePreset(s.prefs, patch)
   const [startValue, choose] = useState(0)
   const [length, change] = useState(10)
   const [task, update] = useState<MovieTask>()
@@ -163,7 +167,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
     s.session
   ])
   function save() {
-    if (!ref.current || anchor === undefined || !frames || span > movieSeconds) return
+    if (checking || !ref.current || anchor === undefined || !frames || span > movieSeconds) return
     const color = accent(ref.current)
     const format = { width, height, fps, frames }
     play(false)
@@ -287,6 +291,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             </p>
             <Reveal>{(!proRes || !vp9) && <div className="movie-probe">
               <p className="movie-note" role="status">
+                {fallback && tr('预设编码不可用，暂用 QTRLE。', 'Preset codec unavailable. Using QTRLE for this export. ')}
                 {proRes === undefined || vp9 === undefined
                   ? tr('正在检测透明通道…', 'Checking alpha support…')
                   : [!proRes && 'ProRes', !vp9 && 'VP9'].filter(Boolean).join(' / ') +
@@ -381,7 +386,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             <SegmentSetting
               title={tr('画面尺寸', 'Resolution')}
               value={String(size)}
-              change={(v) => resize(Number(v))}
+              change={(v) => resize(v === '1080' ? 1080 : 720)}
               options={[
                 ['720', '720p'],
                 ['1080', '1080p']
@@ -407,10 +412,23 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
             />
             <p className="movie-note">
               {tr(
-                '按剪辑项目选择横竖屏和帧率。1080p 比 720p 更清晰，导出通常更慢。字幕位置只影响导出画面。',
-                'Match the orientation and frame rate to your project. 1080p is sharper than 720p but usually takes longer to export. Caption position applies only to this video.'
+                '1080p 比 720p 更清晰，导出通常更慢。字幕位置只影响导出画面。',
+                '1080p is sharper than 720p but usually takes longer to export. Caption placement affects exports only.'
               )}
             </p>
+            <div className="movie-defaults">
+              <span role="status">
+                {checking ? tr('正在验证预设编码…', 'Checking preset codec…')
+                  : saved ? tr('当前画面参数已是默认值。下次仍从整首、无声开始。', 'Default video settings. New exports start with the full song and no audio.')
+                  : tr('仅记住编码、方向、分辨率、帧率和字幕位置。不会保存选段或音轨。', 'Save codec, orientation, resolution, frame rate and caption position only. Range and audio are not saved.')}
+              </span>
+              <button type="button" className="pill" disabled={checking || saved} onClick={() => {
+                encode(codec)
+                set(patch)
+              }}>
+                {fallback ? tr('设为默认（QTRLE）', 'Use QTRLE as default') : tr('设为默认', 'Set as default')}
+              </button>
+            </div>
           </fieldset>
           <Reveal>{busy && (
             <p className="movie-note">
@@ -453,7 +471,7 @@ export function MovieSettings({ s, en, time }: { s: State; en: boolean; time: nu
                 </button>
                 <button
                   className="pill primary"
-                  disabled={!frames || anchor === undefined || span > movieSeconds}
+                  disabled={checking || !frames || anchor === undefined || span > movieSeconds}
                   onClick={() => void save()}
                 >
                   {tr('导出透明视频', 'Export alpha video')}

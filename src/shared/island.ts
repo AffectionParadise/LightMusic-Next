@@ -162,6 +162,9 @@ export function islandSnapshot(s: State) {
     volume: track?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
     mute: p.mute,
     prefs: {
+      islandWheelVolume: p.islandWheelVolume && p.miniVolumeStep > 0,
+      islandFocusHideMs: p.islandFocusHideMs,
+      tooltipDelay: p.tooltipDelay,
       cardMaterial: p.cardMaterial,
       cardTint: p.cardTint,
       offset,

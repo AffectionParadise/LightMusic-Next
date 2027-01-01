@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Prefs, State } from '../../../../shared/model'
 import { installedSources } from '../../../../shared/sources'
 import { SourcePicker } from '../catalogue/SearchPanel'
+import { numberChoice } from './numberChoice'
 import { lxFields } from './LxSourceSettings'
 import { SourceConfigEntry } from './SourceConfigDialog'
 import { SettingExplanation } from './SettingExplanation'
@@ -89,6 +90,8 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
             'skipFailed',
             cn('连续播放时跳过失败曲目', 'Skip unplayable tracks during continuous playback')
           )}
+          {numberChoice(en, 'failedSkipSeconds', cn('播放失败后等待', 'Wait after playback failure'), p.failedSkipSeconds,
+            [1, 2, 3, 5], n => n + cn(' 秒', ' s'), failedSkipSeconds => set({ failedSkipSeconds }), !p.skipFailed)}
           <Reveal>{p.skipFailed && range('skipLimit', cn('连续跳过上限', 'Maximum skips'), 1, 20)}</Reveal>
           {range('connectionRetries', cn('网络重试', 'Network retries'), 0, 5)}
           <p className="pref-note">

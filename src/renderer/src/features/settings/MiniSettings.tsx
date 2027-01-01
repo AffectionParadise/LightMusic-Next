@@ -5,6 +5,7 @@ import { Slider } from '../../ui/Inputs'
 import { SettingExplanation } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
 import './miniSettings.css'
+import { numberChoice } from './numberChoice'
 import { type Controls, IslandStripPreview, IslandSettings } from './IslandSettings'
 import { MiniPreview, DockPreview } from './MiniPreview'
 
@@ -164,6 +165,11 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
             </button>}
           </>}
           <IslandStripPreview s={s} en={en} time={time} />
+          {check('islandWheelVolume', cn('音乐岛滚轮调音', 'Island wheel volume'), !p.miniVolumeStep)}
+          {!p.miniVolumeStep && <p className="pref-note">{cn('滚轮音量步长为 0，两处滚轮调音均已停用。', 'Wheel step is zero. Both wheel controls are inactive.')}</p>}
+          {numberChoice(en, 'islandFocusHideMs', cn('专注控件停留', 'Focus controls idle delay'), p.islandFocusHideMs,
+            [0, 2400, 5000] as const, n => n ? n / 1000 + cn(' 秒', ' s') : cn('常显', 'Always visible'),
+            islandFocusHideMs => set({ islandFocusHideMs }))}
           <IslandSettings s={s} send={send} set={set} en={en} />
           <button className="pill" aria-pressed={!!s.island} onClick={() => send({ type: 'island' })}>
             <Icon name="musicIsland" />

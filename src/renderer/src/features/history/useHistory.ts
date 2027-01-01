@@ -88,7 +88,7 @@ export function useHistory(s: State, restoring: boolean) {
       clearTimeout(first)
       clearInterval(timer)
     }
-  }, [s.historyRevision, s.playing, s.prefs.rememberLongMedia, retry, today])
+  }, [s.historyRevision, s.playing, s.prefs.rememberLongMedia, s.prefs.longMediaMinutes, retry, today])
   const until = page?.head.undoUntil || 0
   useEffect(() => {
     show(until > Date.now())

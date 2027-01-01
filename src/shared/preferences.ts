@@ -44,7 +44,10 @@ export const miniDefaults = {
   miniQueueRows: 5
 }
 
+import { interactionOptions } from './interactionOptions'
+
 export const defaults = {
+  ...interactionOptions,
   ...playerChoices,
   regularLook: regularDefaults,
   volume: 0.55,

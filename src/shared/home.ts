@@ -20,6 +20,8 @@ export const homeActions = [
   'browse',
   'folder',
   'sessions',
+  'pollSessions',
+  'stopSessionPoll',
   'download',
   'remote',
   'cancel',

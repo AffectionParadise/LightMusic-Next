@@ -10,6 +10,7 @@ import { active, type State } from '../../../../shared/model'
 import type { Theme } from '../../../../core/theme'
 import { Folia } from './Folia'
 import { Lyrics } from './lyrics'
+import { previewPlayback } from './lyricsModel'
 
 export const sample = parseLyric(
   '[00:00.00]LightMusic\n[00:04.00]夜空落下一颗星\n[00:08.00]Turn up the music\n[00:12.00]沿着节拍 慢慢靠近\n[00:16.00]Stay a little longer'
@@ -93,9 +94,27 @@ export function Preview({
   stageReady,
   keywords
 }: Props & { profile: EffectProfile; keywords: string; stageReady: boolean }) {
-  const [enabled, play] = useState(true)
-  // 暂停曲目也能试听。开始播放后跟随暂停和跳转，直到用户主动重启预览。
-  const [audition, auditionWhilePaused] = useState(!s.playing)
+  // 首次启动约定只在本次挂载读取一次，切歌和来自其他窗口的配置更新不覆盖临时暂停。
+  const [initialMode] = useState(s.prefs.lyricPreviewStart)
+  const [enabled, play] = useState(initialMode !== 'manual')
+  const [audition, auditionWhilePaused] = useState(initialMode !== 'follow' && !s.playing)
+  const preview = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(!document.hidden)
+  useEffect(() => {
+    let intersecting = true
+    const update = () => setVisible(intersecting && !document.hidden)
+    const observer = new IntersectionObserver(entries => {
+      intersecting = entries[entries.length - 1].isIntersecting
+      update()
+    })
+    if (preview.current) observer.observe(preview.current)
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
   useLayoutEffect(() => {
     if (s.playing) auditionWhilePaused(false)
   }, [s.playing])
@@ -113,10 +132,12 @@ export function Preview({
   const [origin, remember] = useState(initial)
   if (origin.session !== s.session || origin.real !== real) remember(initial)
   const start = origin.start
-  const followPlayer = regular && real && enabled && (s.playing || !audition)
-  const running = !plain && !pending && enabled && (!followPlayer || s.playing)
+  const { running, followPlayer } = previewPlayback({
+    mode: initialMode, enabled, audition, playing: s.playing, live: regular && real,
+    ready: !plain && !pending && visible && stageReady && !s.mini
+  })
   function togglePreview() {
-    if (regular && real && !s.playing && !running) auditionWhilePaused(true)
+    if (!s.playing && !running) auditionWhilePaused(true)
     play(!running)
   }
   const demoDuet = regular && !!(profile.tuning?.regularLook as State['prefs']['regularLook'])?.duet
@@ -174,7 +195,7 @@ export function Preview({
     : real || pending ? song.title : en ? 'Sample lyrics' : '示例歌词'
   const titleHint = useOverflowHint(title)
   return (
-    <div className="fx-audition">
+    <div className="fx-audition" ref={preview}>
       {/* 编辑数值时预览可能挂载嵌套帧。 */}
       <div
         className="fx-screen"
@@ -186,7 +207,8 @@ export function Preview({
         )}
         {regular ? (
           <RegularPreview key={real || pending ? s.session : 'example'} s={state} example={!real && !pending}
-            start={real || pending ? time : samplePeriod + 8} liveTime={followPlayer || pending ? time : undefined}
+            start={real || pending ? time : samplePeriod + 8}
+            liveTime={visible && !s.mini && (followPlayer || pending) ? time : undefined}
             {...{ en, duration, running }} />
         ) : !stageReady ? <BusyIcon /> : <Folia
           s={state}

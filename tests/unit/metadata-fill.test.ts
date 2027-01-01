@@ -147,6 +147,19 @@ it('来源不响应中止时按原时限继续，迟到结果不能覆盖后续�
   expect(track.localMatch).toEqual({ album: 'Release', cover })
 })
 
+it('批量补全等待确认时更改请求节奏，旧确认失效且不发送请求', async () => {
+  const search = vi.fn(async () => [result('KG')])
+  const fill = new MetadataFill(lib, search, vi.fn())
+  vi.mocked(ask).mockImplementationOnce(async () => {
+    lib.s.prefs.metadataIntervalMs = 1500
+    return 'confirm'
+  })
+  expect(await fill.request(false)).toContain('请求节奏已变化')
+  expect(search).not.toHaveBeenCalled()
+  await complete(fill)
+  expect(track.localMatch).toEqual({ album: 'Release', cover })
+})
+
 it('停止或修改确认时的曲目后，不再发起请求', async () => {
   const search = vi.fn(async () => [result('KG')])
   const fill = new MetadataFill(lib, search, vi.fn())

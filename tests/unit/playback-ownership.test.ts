@@ -3,6 +3,7 @@ import { ask } from '../../src/main/decision'
 import { deferred } from '../helpers/deferred'
 import type { BrowserWindow } from 'electron'
 import { empty, type Local } from '../../src/shared/model'
+import { freshTools } from '../../src/shared/playbackTools'
 import { QueueEdits } from '../../src/core/queueEdits'
 import { createProviderPlayback } from '../../src/main/playback/providerPlayback'
 import { createPlaybackSession } from '../../src/main/playback/session'
@@ -58,7 +59,10 @@ function setup(plan = {}, command = vi.fn()) {
   const sink = { stop: vi.fn(), holdExclusive: vi.fn(() => true) }
   const win = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send: vi.fn() } }
   const playback = createPlaybackSession({
-    lib: { s, data, historyBook: { begin, finish: vi.fn() }, readings: { get: vi.fn() } },
+    lib: {
+      s, data, historyBook: { begin, finish: vi.fn() }, readings: { get: vi.fn() },
+      listening: { resetClock: vi.fn() }, later: vi.fn()
+    },
     tools: {
       sleep: {
         plan, command,
@@ -66,7 +70,8 @@ function setup(plan = {}, command = vi.fn()) {
         select: (_key: string, play: boolean) => play,
         boundary: () => false
       },
-      start: vi.fn(() => 0)
+      start: vi.fn(() => 0),
+      beforeSeek: vi.fn()
     },
     styleDirector: { begin: vi.fn(), cancel: vi.fn() },
     songLyrics: { loadSongLyrics: vi.fn(), cancel: vi.fn() },
@@ -108,6 +113,36 @@ it.each(['local', 'remote', 'paused', 'missing', 'opening', 'fallback', 'overlap
     expect(sink.stop).toHaveBeenCalledTimes(scenario === 'local' ? 0 : 1)
   }
 )
+
+it.each([true, false])('上一首超过三秒先回开头，再按切歌，保留播放状态 %s', async playing => {
+  const { s, playback, win } = setup()
+  s.prefs.previousBehavior = 'restart'
+  s.current = 'last'
+  s.playing = playing
+  s.time = 3.01
+  await playback.handle({ type: 'previous' }, win)
+  expect(s).toMatchObject({ current: 'last', time: 0, session: 5, playing })
+  expect(win.webContents.send).toHaveBeenCalledWith('seek', { time: 0, session: 5 })
+  await playback.handle({ type: 'previous' }, win)
+  expect(s.current).toBe('first')
+})
+
+it.each(['default', 'threshold', 'loop', 'chapter', 'live', 'invalid'])('保留上一首原规则，场景 %s', async scenario => {
+  const { s, playback, win } = setup()
+  s.current = 'last'
+  s.time = scenario === 'threshold' ? 3 : 10
+  if (scenario !== 'default') s.prefs.previousBehavior = 'restart'
+  if (scenario === 'loop' || scenario === 'chapter' || scenario === 'live') {
+    s.tools = freshTools('last')
+    if (scenario === 'loop') s.tools.a = 0
+    if (scenario === 'chapter') s.tools.stopAt = 20
+    if (scenario === 'live') s.tools.live = true
+  }
+  if (scenario === 'invalid') s.duration = Infinity
+  await playback.handle({ type: 'previous' }, win)
+  expect(s.current).toBe('first')
+  expect(win.webContents.send).not.toHaveBeenCalled()
+})
 
 it('同编号替换预备录音时，旧请求不能将音质带入下一会话', () => {
   const { s, data, playback } = setup()
@@ -168,6 +203,23 @@ it('正常预备轨只在过渡窗口内接管，旧会话不能推进第二次'
   playback.report(5, 'ended', 'last', 0)
   expect(s.session).toBe(6)
   expect(s.playing).toBe(true)
+})
+
+it.each([1, 2, 3, 5])('失败后准确等待 %i 秒再切歌，途中改时长仅影响下一次失败', seconds => {
+  vi.useFakeTimers()
+  try {
+    const { s, playback } = setup()
+    s.prefs.skipFailed = true
+    s.prefs.failedSkipSeconds = seconds
+    playback.report(5, 'failed', '一次失败', undefined)
+    s.prefs.failedSkipSeconds = seconds === 1 ? 5 : 1
+    vi.advanceTimersByTime(seconds * 1000 - 1)
+    expect(s.current).toBe('first')
+    vi.advanceTimersByTime(1)
+    expect(s.current).toBe('last')
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('失败跳过等待期间同曲重开，旧定时器不会切走新会话', () => {

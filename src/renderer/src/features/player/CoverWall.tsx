@@ -12,7 +12,7 @@ import {
 import { largeCover, tileCover } from '../../../../shared/picture'
 import { Disc3, ListMusic } from 'lucide-react'
 import type { Shared } from '../../lib/appContract'
-import { wallLayout, wallNearestRow, wallRadioEntries } from './wallLayout'
+import { wallGeometry, wallLayout, wallNearestRow, wallRadioEntries } from './wallLayout'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCoverFollow } from './useCoverFlight'
 import { useMotion } from '../../lib/useMotion'
@@ -116,19 +116,9 @@ export const Wall = memo(function Wall({
   }, [])
   const gap = s.prefs.wallBleed ? 2 : width < 820 ? 10 : 14
   // 行间距包含标题。横坐标和封面飞行动画始终按方形图片计算，启用标题卡片时也一样。
-  const sideTitle = captions && height < font * 8 + gap * 2
-  const captionHeight = height < font * 8 + gap * 2 ? 0 : Math.ceil(font * 1.55) + 6
-  const caption = captions ? captionHeight : 0
-  const available = Math.max(62, height - gap - caption)
-  const maxCell = 160
-  const cell = Math.min(maxCell, Math.max(102, width / 10.9), available)
-  const columns = sideTitle ? Math.max(1, Math.floor((width - gap) / (font * 11))) :
-    lattice ? Math.max(2, Math.ceil((width - gap) / Math.min(maxCell, available))) :
-    Math.max(3, Math.round((width - gap) / cell), Math.ceil((width - gap) / available))
-  const stagger = bravais ? 0.5 : 0
-  const pitch = Math.max(gap + 1, Math.floor((width - gap) / (columns + stagger)))
+  const { sideTitle, caption, captionHeight, maxCell, columns, stagger, pitch, stride } =
+    wallGeometry(width, height, font, gap, p.wallDensity, captions, lattice, bravais)
   const size = pitch - gap
-  const stride = sideTitle ? Math.min(available, Math.ceil(font * 5.5)) : pitch + caption
   const windows = bravais && p.wallLook === 'partial' ? p.wallWindows : 0
   const layout = useMemo(() => wallLayout(windows, columns), [windows, columns])
   const period = layout.row(items.length - 1) + 1

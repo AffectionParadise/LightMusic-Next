@@ -311,10 +311,13 @@ export function historyLines(
   gather: boolean,
   sessions?: Map<string, string>,
   ordinal?: Map<string, number>,
-  dates?: number[]
+  dates?: number[],
+  repeatMinutes = 30
 ) {
   const lines: Line[] = []
   if (!timeline) return rows.map((e) => ({ key: e.key, rows: [e] }) as Line)
+  // 这里只决定连续同曲的可见行，不改变收听片段的统计口径。
+  const repeatGap = repeatMinutes * 60000
   let heading: Line | undefined, group: Line | undefined
   for (const row of rows) {
     const day = row.reportDay ?? (dates && ordinal ? (dates[ordinal.get(row.key) ?? -1] ?? -1) : dayOf(row))
@@ -334,7 +337,7 @@ export function historyLines(
       row.started &&
       group?.rows[0].id === row.id &&
       (!ordinal || ordinal.get(row.key) === 1 + (ordinal.get(group.rows.at(-1)!.key) ?? -2)) &&
-      group.rows.at(-1)!.started - row.updated <= 1800000
+      group.rows.at(-1)!.started - row.updated <= repeatGap
     ) {
       group.rows.push(row)
       group.group = 'r' + group.rows[0].key

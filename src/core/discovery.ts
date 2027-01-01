@@ -1,8 +1,9 @@
-import type { Track } from '../shared/model'
+import type { Prefs, Track } from '../shared/model'
 
 const normalized = (raw?: string) => (raw || '').normalize('NFKC').toLowerCase().replace(/\s+/gu, '').trim()
-export function discovery(seed: Track, library: Track[], history: string[], en: boolean) {
-  const recent = new Set(history.slice(0, 30))
+export function discovery(seed: Track, library: Track[], history: string[], en: boolean,
+  repeat: Prefs['discoveryRepeat'] = 'standard') {
+  const recent = new Set(repeat === 'ignore' ? [] : history.slice(0, 30))
   const cn = (a: string, b: string) => (en ? b : a)
   const title = normalized(seed.tagTitle || seed.title),
     artist = normalized(seed.artist)
@@ -47,7 +48,7 @@ export function discovery(seed: Track, library: Track[], history: string[], en: 
       }
       if (!score) return []
       if (recent.has(t.id)) {
-        score -= 2
+        score -= repeat === 'less' ? 6 : 2
         reasons.push(cn('最近听过', 'Recent'))
       }
       return [{ track: t, version, reasons, score }]

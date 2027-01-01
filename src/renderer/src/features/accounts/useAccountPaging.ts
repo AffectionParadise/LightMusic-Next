@@ -10,12 +10,13 @@ type Paging = {
   data?: Loaded
   load: (feed: PersonalFeed, page: number, list?: string) => void
   short: boolean
+  auto: boolean
   blocked: boolean
   obscured: boolean
   seeking?: boolean
 }
 
-export function useAccountPaging({ requests, view, route, data, load, short, blocked, obscured, seeking }: Paging) {
+export function useAccountPaging({ requests, view, route, data, load, short, blocked, obscured, seeking, auto }: Paging) {
   const sentinel = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!route || blocked || !data?.more) return
@@ -26,7 +27,7 @@ export function useAccountPaging({ requests, view, route, data, load, short, blo
       return () => clearTimeout(timer)
     }
     const root = view.current, end = sentinel.current
-    if (obscured || !root || !end) return
+    if (!auto || obscured || !root || !end) return
     let watching = true
     const observer = new IntersectionObserver(
       (entries) => {
@@ -45,6 +46,6 @@ export function useAccountPaging({ requests, view, route, data, load, short, blo
       watching = false
       observer.disconnect()
     }
-  }, [requests, view, route, data, blocked, obscured, seeking, short])
+  }, [requests, view, route, data, blocked, obscured, seeking, short, auto])
   return sentinel
 }

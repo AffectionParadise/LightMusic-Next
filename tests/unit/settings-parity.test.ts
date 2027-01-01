@@ -22,6 +22,14 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  noticeDuration: 'extended', tooltipDelay: 800, longMediaMinutes: 20, failedSkipSeconds: 5,
+  resumeRewindSeconds: 5, previousBehavior: 'restart', queueInitialTab: 'all', historyRepeatMinutes: 15,
+  wallDensity: 'compact', audioIdleMs: 5000, outputPriority: 'depth', practiceDefaultBeats: 6,
+  lyricCopyMode: 'original', lyricMouseSeek: 'single', lyricPreviewStart: 'manual', islandFocusHideMs: 0,
+  deskCountdownSeconds: 5, deskToolbarResponse: 'easy', movieDefaultCodec: 'vp9', movieDefaultSize: 1080,
+  movieDefaultFps: 30, movieDefaultPlacement: 'upper', metadataIntervalMs: 1500, homeRefreshSeconds: 30,
+  searchExcludedSources: 'KG', searchAssistance: 'spelling', suggestionDelayMs: 600, discoveryRepeat: 'less',
+  commandUsage: 'session', browseRetentionDays: 30, commentInitialOrder: 'hot', reportInitialPeriod: 'week',
   normalLyricOffsets: { '01020304-aabbccdd': 250, '10203040-bbccddee': -125 },
   lyricSegments: { sample: [{ startMs: 0, textDigest: '11223344', occurrence: 0, voice: 'lead', source: 'manual', cuts: [1] }] },
   foliaAiEndpoint: 'https://example.com/' + 'a'.repeat(492),

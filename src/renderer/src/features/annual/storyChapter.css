@@ -146,6 +146,9 @@ dialog.year-story {
   padding: clamp(14px, 3.2vh, 38px) 0;
 }
 .story-top b {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   gap: 13px;
   font:
     600 13px 'Segoe UI',
@@ -165,6 +168,46 @@ dialog.year-story {
   color: var(--mute);
   margin-left: auto;
   letter-spacing: 0.12em;
+}
+.story-advance {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 8px 4px;
+  color: var(--mute);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.story-advance:is(:hover, :focus-visible, [aria-checked='true']) {
+  color: var(--tone);
+}
+.story-advance i {
+  display: flex;
+  width: 30px;
+  padding: 3px;
+  background: #ffffff2e;
+  border-radius: 12px;
+}
+.story-advance i::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.story-advance[aria-checked='true'] i {
+  background: var(--tone);
+}
+.story-advance[aria-checked='true'] i::before {
+  background: #17292e;
+  transform: translateX(12px);
+}
+.year-story[data-still='false'] .story-advance i::before {
+  transition: transform 160ms ease-out, background-color 160ms;
+}
+.story-close {
+  flex: none;
 }
 .story-close,
 .story-controls button {

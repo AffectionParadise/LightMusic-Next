@@ -202,7 +202,7 @@ function SearchTail({ s, en, lookup, filtered, count }: Pick<Shared, 's' | 'en'>
           en={en}
           batch={num + 1}
           load={moreSongs}
-          auto={!filtered && (source !== 'ALL' || !s.partial.length || count >= 8)}
+          auto={!filtered && (batch.pending || s.prefs.autoLoadNetworkPages) && (source !== 'ALL' || !s.partial.length || count >= 8)}
         />
       )}
       {!retrying && !message && !hasMore && num < 500 &&

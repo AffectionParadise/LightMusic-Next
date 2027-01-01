@@ -1,5 +1,6 @@
 import { type Local, type State, type Track } from '../shared/model'
 import { catalogueLabels } from '../shared/trackCredits'
+import { canRememberPosition } from '../shared/playbackTools'
 import {
   historyAccounts,
   publicPlay,
@@ -169,7 +170,7 @@ export class PlayHistory {
       for (const id of this.oldPositions) {
         const t = data[id]
         const p = historyNumber(t?.playbackNotes?.position)
-        if (p && t.duration >= 600) positions[id] = p
+        if (p && canRememberPosition(t.duration, this.state.prefs)) positions[id] = p
       }
     return {
       revision: this.state.historyRevision || 0,

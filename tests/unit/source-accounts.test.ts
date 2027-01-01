@@ -250,6 +250,18 @@ describe('account boundaries', () => {
     expect(await act({ op: 'check', revision: 1 })).toMatchObject({ error: 'changed' })
   })
   const qrFixture = (api: Partial<ProviderAccount>) => fixture(api, 'QQ')
+  it('刷新二维码保持仅本次登录，续期或刷新参数不能重新选择持久化', async () => {
+    const { act, open } = qrFixture({
+      challenge: async () => ({ image: 'one-time', check: async () => 'confirmed' })
+    })
+    await act({ op: 'login', revision: 0, sessionOnly: true })
+    await expect(act({ op: 'refreshQr', revision: 1, sessionOnly: true })).rejects.toThrow('Invalid')
+    const next = await act({ op: 'refreshQr', revision: 1 })
+    expect(next.accounts[0].sessionOnly).toBe(true)
+    expect(open.mock.results[0].value.client.signal.aborted).toBe(true)
+    const verified = await act({ op: 'check', revision: next.accounts[0].revision })
+    expect(verified.accounts[0]).toMatchObject({ phase:'active', sessionOnly:true })
+  })
   it('keeps a QR image out of account snapshots and checks the current user after approval', async () => {
     const { act, self, manager } = qrFixture({
       challenge: async () => ({

@@ -126,7 +126,7 @@ export async function tagDownload(
   control: AbortSignal,
   recording = track,
   contents?: WebContents,
-  mode: 'all' | 'tags' | 'cover' = 'all',
+  mode: 'all' | 'tags' | 'cover' | 'withoutCover' = 'all',
   lyric?: { text: string; written: boolean }
 ) {
   if (!/^\.(mp3|m4a|mp4|flac|aiff?|ogg|opus|wav)$/.test(ext)) return
@@ -137,10 +137,11 @@ export async function tagDownload(
   // 首张封面各尺寸都停滞时，也要为替代封面留时间。
   const fallback = recording !== track && !!(recording.remote?.albumThumbUrl || recording.remote?.coverImgUrl)
   const deadline = Date.now() + 4500
-  let cover = await optionalAsset(control, fallback ? 3000 : 4500, (signal) =>
+  // 跳过嵌图时不请求主封面或备用封面，歌词与文字标签仍可独立写入。
+  let cover = mode === 'withoutCover' ? undefined : await optionalAsset(control, fallback ? 3000 : 4500, (signal) =>
     coverImage(track, track, signal, contents)
   )
-  if (!cover && fallback && deadline > Date.now())
+  if (mode !== 'withoutCover' && !cover && fallback && deadline > Date.now())
     cover = await optionalAsset(control, Math.max(1, deadline - Date.now()), (signal) =>
       coverImage(recording, recording, signal, contents)
     )

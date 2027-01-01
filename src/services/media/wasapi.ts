@@ -1,4 +1,5 @@
 import { sampleRates, depths, nativeOptions, type OutputReopen } from '../../shared/output'
+import type { listeningOptions } from '../../shared/listeningOptions'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 export { sampleRates, depths } from '../../shared/output'
@@ -70,13 +71,17 @@ export function sinkProcess(
     }
   )
 }
-// 先尝试精确请求，两种 24 位布局精度相同。先放宽格式再放宽采样率，保持端点和模式不变。
-function candidates(rate: number, depth: string) {
+// 两种 24 位布局精度相同。优先位深时先保留全部等价格式，再放宽位深，不增加候选。
+function candidates(rate: number, depth: string, priority: typeof listeningOptions.outputPriority) {
   const formats = [depth]
   if (depth === 'S24LE') formats.push('S24_32LE')
   if (depth === 'S24_32LE') formats.push('S24LE')
+  const rates = rate ? [rate, 0] : [0]
+  const requested = () => rates.flatMap((hz) => formats.map((format) => ({ hz, format })))
+  if (priority === 'depth' && rate && depth !== 'auto')
+    return [...requested(), ...rates.map(hz => ({ hz, format: 'auto' }))]
   if (depth !== 'auto') formats.push('auto')
-  return (rate ? [rate, 0] : [0]).flatMap((hz) => formats.map((format) => ({ hz, format })))
+  return requested()
 }
 
 export class Output {
@@ -160,10 +165,12 @@ export class Output {
     bytes: Uint8Array,
     device: string,
     quality: number,
-    lowLatency: boolean
+    lowLatency: boolean,
+    priority: typeof listeningOptions.outputPriority = 'rate'
   ) {
     if (bytes.byteLength !== 4096 || !sampleRates.includes(input) ||
         ((this.proc || this.afterRelease) && this.lastSession !== undefined && session < this.lastSession)) return
+    // 优先级只决定下一次协商的顺序，不应中断当前端点或影响无缝交接。
     const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
     if (this.pendingSession !== undefined) {
       if (session < this.pendingSession) return
@@ -192,7 +199,7 @@ export class Output {
       this.lastSession = session
       this.identity = identity
       this.openings++
-      const choices = candidates(rate, depth)
+      const choices = candidates(rate, depth, priority)
       let retriedBusy = false
       const fail = (reason: OutputReopen['reason'] = 'failure') => {
         // 交接期间旧管道已退出，下一块新令牌数据可正常重建，旧错误不能让新歌回退。

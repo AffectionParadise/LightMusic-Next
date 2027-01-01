@@ -6,12 +6,15 @@ import { SegmentSetting } from '../../ui/Controls'
 import { NavigationRow } from '../../ui/NavigationRow'
 import type { SettingSection } from './SettingsPanel'
 
+import { homeRefreshRow } from '../catalogue/HomeRefresh'
+import { memoryOptionRows } from './SearchOptionRows'
 import type { SettingControls, SettingsNavigation } from './SettingControls'
 
 export function generalSections(
-  { en, set, sharedParts, cn, p, range, check, segmented }: SettingControls,
+  controls: SettingControls,
   { settingLink, linkTo }: SettingsNavigation
 ): SettingSection[] {
+  const { en, set, sharedParts, cn, p, range, check, segmented } = controls
   return [
     {
       title: cn('启动与记忆', 'Startup & memory'),
@@ -41,6 +44,7 @@ export function generalSections(
           {check('rememberScroll', cn('记住浏览位置', 'Remember scroll position'))}
           {check('rememberDetails', cn('恢复上次打开的详情', 'Restore the last detail view'))}
           {check('rememberSettings', cn('记住设置分类和位置', 'Remember settings page and position'))}
+          {memoryOptionRows(controls)}
           {check('rememberCommandGroup', cn('记住命令面板分类', 'Remember command category'))}
           {settingLink(
             'sources',
@@ -129,6 +133,15 @@ export function generalSections(
           />
         </>
       )
+    },
+    {
+      title: cn('家庭媒体库', 'Home media'),
+      keywords: '家庭 设备 遥控 自动刷新 Jellyfin Emby devices remote control',
+      body: <>
+        {homeRefreshRow(controls)}
+        <p className="pref-note">{cn('只在设备页位于前台且空闲时刷新，不会重发遥控操作。',
+          'Refresh on the active devices page when idle. Control commands are never repeated.')}</p>
+      </>
     },
     {
       title: cn('分区教程', 'Page guides'),

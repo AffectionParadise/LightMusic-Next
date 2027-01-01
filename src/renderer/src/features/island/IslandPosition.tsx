@@ -120,7 +120,7 @@ export function PositionMenu({ layout: l, state }: { layout: IslandLayout; state
         } as CSSProperties
       }
     >
-      <Hints />
+      <Hints delay={p.tooltipDelay} />
       {mounted && (
         <PopupMenu
           anchor={l.menuAbove ? above : below}

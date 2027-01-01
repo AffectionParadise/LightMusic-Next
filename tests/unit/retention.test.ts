@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { expireEpisodes } from '../../src/services/library/episodeRetention'
+import { expireEpisodes, reviewEpisodes } from '../../src/services/library/episodeRetention'
 import type { Local, State } from '../../src/shared/model'
 it('only removes old, completed, unmodified app downloads outside favorites, lists and queue when opted in', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lm-retention-'))
@@ -41,6 +41,11 @@ it('only removes old, completed, unmodified app downloads outside favorites, lis
       jobs: []
     } as unknown as State
     const trash = vi.fn(async () => {})
+    tracks.a.episodeReceipt!.finished = Date.now() - 18 * 86400000
+    expect(await reviewEpisodes(dir, s, tracks, 14, () => true)).toBe(1)
+    expect(await reviewEpisodes(dir, s, tracks, 30, () => true)).toBe(0)
+    await expireEpisodes(dir, s, tracks, trash, () => true, 30)
+    expect(trash).not.toHaveBeenCalled()
     await expireEpisodes(dir, s, tracks, trash, () => false)
     expect(trash).not.toHaveBeenCalled()
     await expireEpisodes(dir, s, tracks, trash, () => true)

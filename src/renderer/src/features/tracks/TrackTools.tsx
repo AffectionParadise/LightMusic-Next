@@ -10,7 +10,7 @@ import type { Send } from '../../lib/appContract'
 import type { Track } from '../../../../shared/model'
 import { channels, firstParty } from '../../../../shared/sources'
 import { ScoreLibrary } from './ScoreLibrary'
-import { Comments, type OpenAuthor } from '../comments/Comments'
+import { Comments, type OpenAuthor, type CommentOptions } from '../comments/Comments'
 import { Choice, useDialogFocus } from '../../ui/Popups'
 import { EmptyState } from '../../ui/EmptyState'
 import { useItemMenu } from '../../ui/useItemMenu'
@@ -20,7 +20,7 @@ import { SearchX } from 'lucide-react'
 type Props = {
   scoreInstrument?: number
   onAuthor: OpenAuthor
-  pageSize: number
+  commentOptions: CommentOptions
   track: Track
   en: boolean
   tool: string
@@ -31,12 +31,12 @@ export function TrackTools(props: Props) {
   const { track, en, tool, close } = props
   if (tool === 'comments')
     return (
-      <Comments onAuthor={props.onAuthor} pageSize={props.pageSize} track={track} en={en} close={close} />
+      <Comments onAuthor={props.onAuthor} commentOptions={props.commentOptions} track={track} en={en} close={close} />
     )
   if (tool === 'sheets') return <ScoreLibrary {...props} />
   return <Browser {...props} />
 }
-function Browser({ track, en, tool, close, send }: Props) {
+function Browser({ track, en, tool, close, send, commentOptions }: Props) {
   const dialog = useDialogFocus<HTMLElement>(tool)
   const menu = useItemMenu()
   const cn = (a: string, b: string) => (en ? b : a)
@@ -201,7 +201,7 @@ function Browser({ track, en, tool, close, send }: Props) {
             />
           )}
           {!loading && !failed && (hasMore && number < 500 ? (
-            <LazyTail key={number} en={en} load={moreVideos} />
+            <LazyTail key={number} en={en} load={moreVideos} auto={commentOptions.autoLoadNetworkPages} />
           ) : !hasMore && !missing.length && videos.length > 0 ? (
             <ListEnd en={en} kind="videos" />
           ) : null)}

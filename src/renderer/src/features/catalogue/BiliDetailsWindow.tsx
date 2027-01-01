@@ -10,7 +10,7 @@ import { VideoDetailsDialog } from './VideoDetailsDialog'
 import { isBiliDetailTerm } from '../../../../shared/bili'
 import { Layer, useLayerClosing } from '../../ui/Popups'
 import { BiliPanel } from './BiliPanel'
-import { Comments, type OpenAuthor } from '../comments/Comments'
+import { Comments, type OpenAuthor, type CommentOptions } from '../comments/Comments'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 
 type Details = Awaited<ReturnType<typeof api.discover>>
@@ -18,7 +18,7 @@ type Details = Awaited<ReturnType<typeof api.discover>>
 type BiliDetailsProps = {
   term: string
   en: boolean
-  pageSize: number
+  commentOptions: CommentOptions
   initialTitle?: string
   close: () => void
   onAuthor: OpenAuthor
@@ -41,15 +41,15 @@ export function useBiliDetails(main: boolean) {
   return biliDetails
 }
 
-export function BiliDetailsLayer({ request: biliDetails, en, pageSize, onAuthor }:
-  Pick<BiliDetailsProps, 'en' | 'pageSize' | 'onAuthor'> & { request?: BiliDetailsRequest }) {
+export function BiliDetailsLayer({ request: biliDetails, en, commentOptions, onAuthor }:
+  Pick<BiliDetailsProps, 'en' | 'commentOptions' | 'onAuthor'> & { request?: BiliDetailsRequest }) {
   return (
     <Layer portal cssTransition>
       {biliDetails && (
         <BiliDetailsDialog
           key={biliDetails.term}
           en={en}
-          pageSize={pageSize}
+          commentOptions={commentOptions}
           term={biliDetails.term}
           initialTitle={biliDetails.title}
           onAuthor={onAuthor}
@@ -64,7 +64,7 @@ export function BiliDetailsLayer({ request: biliDetails, en, pageSize, onAuthor 
 export function BiliDetailsDialog({
   term,
   en,
-  pageSize,
+  commentOptions,
   initialTitle = '',
   close,
   openDetails,
@@ -258,7 +258,7 @@ export function BiliDetailsDialog({
                 <Comments
                   track={track}
                   en={en}
-                  pageSize={pageSize}
+                  commentOptions={commentOptions}
                   close={() => setComments(false)}
                   onAuthor={(author, origin) => {
                     close()

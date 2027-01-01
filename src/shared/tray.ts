@@ -27,6 +27,7 @@ export type TrayView = {
   mainTop?: boolean
   corners: string
   uiFont?: string
+  tooltipDelay?: number
   cardMaterial?: import('./appearance').CardMaterial
   cardTint?: number
   en: boolean

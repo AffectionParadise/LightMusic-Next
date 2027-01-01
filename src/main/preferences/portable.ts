@@ -14,6 +14,7 @@ const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
   ...displayFields,
   appearance: [
     ...displayFields.appearance,
+    'noticeDuration',
     'cardMode',
     'cardSeconds',
     'cardOnHome',
@@ -55,6 +56,7 @@ const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
     'showMotto'
   ],
   playback: [
+    'volumeStepPercent',
     'seekStep',
     'shuffleRoundNoRepeat',
     'queuePlacement',
@@ -78,7 +80,7 @@ const groups: Record<PortableGroup, readonly (keyof Prefs)[]> = {
     'pipSnap',
     'rememberPip'
   ],
-  shortcuts: pageGroups.shortcuts.flatMap((g) => g.keys)
+  shortcuts: pageGroups.shortcuts.flatMap((g) => g.keys).filter(key => key !== 'commandUsage')
 }
 const version = 1
 const display = 'LightMusic.display',

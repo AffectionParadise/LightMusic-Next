@@ -3,6 +3,7 @@ import { open, rename, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { historyExportChunks } from '../../core/historyExport'
+import { noteSearchPrivacy } from '../../core/browseMemory'
 import type { HistoryAction } from '../../shared/playHistory'
 import { active } from '../../shared/model'
 import { ask } from '../decision'
@@ -20,6 +21,7 @@ export async function historyAction(lib: Library, c: HistoryAction, main: Browse
   }
   if (action === 'privacy') {
     s.privateSession = !!c.enabled
+    noteSearchPrivacy(s)
     book.policy()
   } else if (action === 'undo') book.undo()
   else if (action === 'clearRecent') book.remove(action, [])

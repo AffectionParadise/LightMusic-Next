@@ -116,7 +116,7 @@ export function App() {
   useEffect(() => {
     if (t?.video && s.playing && !videoPip.host) expand(true)
   }, [s.session, t?.video])
-  const { send, set } = useCommandFeedback({ s, en, guide, suspended, expand, setBrowse, toast, note })
+  const { send, set } = useCommandFeedback({ s, en, guide, suspended, expand, setBrowse, note })
   useEffect(() => {
     previewTheme('')
   }, [panel])
@@ -364,6 +364,7 @@ export function App() {
       {!watching && (
         <PlaybackBar
           corners={p.corners}
+          idleMs={p.audioIdleMs}
           autoHide={p.foliaAutoHide && s.playing && !panel && !drag}
           cursor={full && s.playing && !panel && !drag ? p.cursorMode : 'visible'}
           persist={p.persistentTransport}
@@ -417,7 +418,7 @@ export function App() {
       )}
       {!narrow && playerHint}
       <Layer fullscreen>
-        <Hints />
+        <Hints delay={p.tooltipDelay} />
         <ArtworkViewer en={en} />
       </Layer>
       {panel === 'commands' && (
@@ -428,7 +429,7 @@ export function App() {
           }} />
       )}
       {panel === 'donate' && <DonationDialog en={en} close={() => open('')} />}
-      <BiliDetailsLayer request={biliDetails} en={en} pageSize={p.commentPageSize} onAuthor={visitAuthor} />
+      <BiliDetailsLayer request={biliDetails} en={en} commentOptions={p} onAuthor={visitAuthor} />
       <AppPanelLayer
         frames={frames}
         closePanels={closePanels}
@@ -465,9 +466,9 @@ export function App() {
       {closeTray !== undefined && (
         <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
       )}
-      {role === 'main' && !suspended && !s.mini && <FoliaNotice mode={p.style} en={en} />}
+      {role === 'main' && !suspended && !s.mini && <FoliaNotice mode={p.style} en={en} duration={p.noticeDuration} />}
       <AppNotifications
-        shared={shared} main={role === 'main'} toast={toast} dismiss={() => note(undefined)}
+        shared={shared} main={role === 'main'} toast={toast} dismiss={() => note(current => current === toast ? undefined : current)}
         visit={(favoriteKey) => {
           closePanels()
           setBrowse(false)

@@ -79,7 +79,8 @@ export function HistoryList({
     resume = f.view === 'resume'
   const now = active(s)?.id
   const { folded, lines, scroll, last, focusTarget, focusWhenMounted, layout, months, scrollTo, toggle } =
-    useHistoryViewport({ rows, f, data, memory, reset, gather, reduced, now, locate })
+    useHistoryViewport({ rows, f, data, memory, reset, gather, repeatMinutes: s.prefs.historyRepeatMinutes,
+      reduced, now, locate })
   // 按已渲染分组缓存选中数，连续会话可能跨越全部记录。
   const groupCount = useMemo(() => {
     const selected = new WeakMap<Row[], number>()

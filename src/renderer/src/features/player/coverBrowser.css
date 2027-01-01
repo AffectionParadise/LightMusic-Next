@@ -157,7 +157,7 @@
 :where(html:not([data-list-keys])) .wall-search button:hover {
   background: var(--hover);
 }
-.wall-collection {
+.wall-collection, .wall-density {
   display: inline-flex;
   position: relative;
   align-items: center;
@@ -181,12 +181,23 @@
   font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
-:where(html:not([data-list-keys])) .wall-collection:hover,
-:where(html[data-list-keys]) .wall-collection:has(> select:focus-visible),
-.wall-collection:has(> select:open) {
+.wall-density {
+  flex: none;
+  gap: 5px;
+}
+@media (max-width: 1399px) {
+  .wall-density { padding-inline: 7px; }
+  .wall-density > span { display: none; }
+}
+@media (max-width: 640px) {
+  .wall-density > svg:nth-of-type(2) { display: none; }
+}
+:where(html:not([data-list-keys])) :is(.wall-collection, .wall-density):hover,
+:where(html[data-list-keys]) :is(.wall-collection, .wall-density):has(> select:focus-visible),
+:is(.wall-collection, .wall-density):has(> select:open) {
   background: var(--field-hot);
 }
-.wall-collection select {
+:is(.wall-collection, .wall-density) select {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -194,7 +205,7 @@
   height: 100%;
   cursor: pointer;
 }
-.wall-collection svg {
+:is(.wall-collection, .wall-density) svg {
   flex: none;
 }
 .browse-status {

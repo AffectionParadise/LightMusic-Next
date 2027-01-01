@@ -49,8 +49,12 @@ export function useQueueNavigation(
     root = useRef<HTMLDivElement>(null)
   const [review, inspect] = useState<QueueContext['review']>(initial?.review)
   const memoryKey = full ? 'queue.full' : 'queue.drawer'
-  const [tab, changeTab] = useState<Tab>(() => initial?.tab ??
-    choice<Tab>('tab', memoryKey, ['all', 'plan', 'played'], full ? 'all' : 'plan'))
+  const [tab, changeTab] = useState<Tab>(() => {
+    if (locate) return 'all'
+    if (initial) return initial.tab
+    const fallback = prefs.queueInitialTab === 'auto' ? (full ? 'all' : 'plan') : prefs.queueInitialTab
+    return choice<Tab>('tab', memoryKey, ['all', 'plan', 'played'], fallback)
+  })
   useRecord('tab', memoryKey, tab, !review)
   usePaneMotion(list, tab, useMotion(prefs).lists)
   const setTab = (id: Tab, kind?: QueueContext['review']) => {

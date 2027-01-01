@@ -110,7 +110,10 @@ export function createPlaybackSession({
     lib, sleep: tools.sleep, refresh, bring,
     unavailable: () => closed || isExiting(),
     external: () => provider.active,
-    beforeSeek: () => source.beforeSeek(),
+    beforeSeek: () => {
+      tools.beforeSeek()
+      source.beforeSeek()
+    },
     interrupt: () => source.interrupt(),
     clearTrack: () => select('')
   })
@@ -188,7 +191,7 @@ export function createPlaybackSession({
     s.songReadings = t ? lib.readings.get(t.id) : undefined
     s.autoAdvanceFrom = options.auto && key !== s.current ? s.session : undefined
     s.transitionFrom = undefined
-    const adjusted = tools.start(t, key, time)
+    const adjusted = tools.start(t, key, time, explicit)
     time = explicit ? Math.min(time, t?.duration || time) : adjusted
     ++s.session
     // 按保存进度恢复暂停的解码器，首次播放复用会话，避免后台打开直播电台或视频。
@@ -323,8 +326,18 @@ export function createPlaybackSession({
         abortProbe()
         finishVideo()
         return ''
-      case 'previous':
+      case 'previous': {
+        const track = active(s)
+        // 复用定位通道以保留暂停、队列顺序和当前解码会话。章节和区间练习仍服从原切歌规则。
+        if (s.prefs.previousBehavior === 'restart' && track && !track.video && !isXmLive(track) &&
+            !s.tools?.live && !s.tools?.chapters.length && s.tools?.a == null && s.tools?.b == null &&
+            s.tools?.stopAt == null && !provider.active && !s.mePlayback && !s.error && !s.deferred &&
+            !s.stopping && s.time > 3 && Number.isFinite(s.time) && s.duration > 0 && Number.isFinite(s.duration)) {
+          abortProbe()
+          return transport.seek(main, s.session, 0)
+        }
         return (await move(-1)) || ''
+      }
       case 'next':
         return (await move()) || ''
       case 'switchSource':

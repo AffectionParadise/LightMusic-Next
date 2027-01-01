@@ -13,6 +13,7 @@ export function PlaybackBar({
   lightTheme,
   powerSave,
   autoHide,
+  idleMs,
   cursor, persist, lift, layout, hideTools, move, en, expandedTools,
   reduce,
   children
@@ -23,6 +24,7 @@ export function PlaybackBar({
   lightTheme: boolean
   powerSave: boolean
   autoHide: boolean
+  idleMs: number
   cursor: string
   persist: boolean
   lift: number
@@ -35,6 +37,9 @@ export function PlaybackBar({
   children: ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
+  const idleDelay = useRef(idleMs)
+  // 下次活动才采用新时长，不重置已经开始的等待，也不唤醒已隐藏的控件。
+  useLayoutEffect(() => { idleDelay.current = idleMs }, [idleMs])
   const animations = useRef<Animation[]>([])
   const grip = useRef<HTMLButtonElement>(null)
   const [expanded,expand] = useState(false)
@@ -104,7 +109,7 @@ export function PlaybackBar({
             document.querySelector('.popup-menu, .exact-editor, button:active, input:active, input:focus-visible, textarea:focus-visible')) return
         if (fade) bar.dataset.idle = ''
         if (cursor === 'idle' || (cursor === 'bar' && fade)) root.dataset.idleCursor = ''
-      }, 2600)
+      }, fade ? idleDelay.current : 2600)
     }
     for (const event of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'keydown', 'focusin', 'focusout', 'wheel', 'folia-activity'])
       window.addEventListener(event, wake, { signal: controller.signal, capture: true })

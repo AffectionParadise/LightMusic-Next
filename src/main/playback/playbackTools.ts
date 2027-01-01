@@ -13,6 +13,7 @@ import { active, type State, type Local } from '../../shared/model'
 import {
   chapterBoundary,
   chapterLoopEnd,
+  canRememberPosition,
   freshTools,
   markSelector,
   resumePosition,
@@ -27,6 +28,7 @@ export class PlaybackTools {
   private current?: Local
   private readonly captions: PlaybackCaptions
   private savedAt = 0
+  private rewindUntil = 0
   readonly sleep: PlaybackSleep
   constructor(
     private state: () => State,
@@ -50,11 +52,18 @@ export class PlaybackTools {
   private remember() {
     const s = this.state(),
       t = this.current
-    if (s.privateTrack || privateMode(s) || !t || !s.tools || !s.prefs.rememberLongMedia || s.duration < 600 || s.deferred) return
+    // 仅听了回放片段就退出时，不能把更早的位置当作新进度，否则每次重开都会继续后退。
+    if (s.time < this.rewindUntil) return
+    this.rewindUntil = 0
+    if (s.privateTrack || privateMode(s) || !t || !s.tools || !canRememberPosition(s.duration, s.prefs) || s.deferred) return
     const notes = s.tools.notes
     notes.position = resumePosition(s.time, s.duration)
     t.playbackNotes = notes
     this.savedAt = s.time
+    return true
+  }
+  beforeSeek() {
+    this.rewindUntil = 0
   }
   tick() {
     const s = this.state(),
@@ -67,17 +76,17 @@ export class PlaybackTools {
       this.refresh()
       return true
     }
-    if (!s.privateTrack && !privateMode(s) && Math.abs(s.time - this.savedAt) >= 5 && s.duration >= 600 && s.prefs.rememberLongMedia) {
-      this.remember()
-      this.savedAt = s.time
-      this.persist()
-    }
+    if (Math.abs(s.time - this.savedAt) >= 5 && this.remember()) this.persist()
     return false
   }
-  start(t: Local | undefined, key: string, time: number) {
+  start(t: Local | undefined, key: string, time: number, explicit = false) {
     const s = this.state()
-    if (s.tools && s.tools.key === key && t && t.id === this.current?.id) return time
+    if (s.tools && s.tools.key === key && t && t === this.current) {
+      if (explicit) this.beforeSeek()
+      return time
+    }
     this.remember()
+    this.rewindUntil = 0
     s.privateTrack = privateMode(s)
     this.offline.cancel()
     this.current = t
@@ -96,9 +105,12 @@ export class PlaybackTools {
     this.sleep.attach()
     tools.revision = revision
     this.captions.start(t, tools)
-    return !privateMode(s) && !time && s.prefs.rememberLongMedia && t.duration >= 600
-      ? resumePosition(notes.position, t.duration)
-      : time
+    if (explicit || privateMode(s) || time || !canRememberPosition(t.duration, s.prefs)) return time
+    const saved = resumePosition(notes.position, t.duration)
+    if (!saved || !s.prefs.resumeRewindSeconds) return saved
+    this.rewindUntil = saved
+    this.savedAt = Math.max(0, saved - s.prefs.resumeRewindSeconds)
+    return this.savedAt
   }
   get(revision: number) {
     return this.captions.get(revision)
