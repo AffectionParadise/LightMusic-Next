@@ -76,6 +76,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
           mode: cap.dataset.mode,
           line: cap.dataset.line,
           original: cap.dataset.original,
+          wordIndex: cap.dataset.wordIndex,
           progress: cap.dataset.progress
         }
       : null
@@ -85,7 +86,9 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   function stale(error) {
     if (moving || rechecked || !cap?.parentElement) return fail(error)
     return new Promise((resolve, reject) => {
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver(records => {
+        // 舞台和字幕都挂在正文下。其他图层的增删不能提前消耗本次复读。
+        if (document.querySelector('.lm-captions') === cap && !records.some(record => record.target === cap)) return
         clearTimeout(timer)
         observer.disconnect()
         try {
@@ -98,7 +101,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
       }, 65)
       observer.observe(cap.parentElement, {
         childList: true, subtree: true, attributes: true,
-        attributeFilter: ['data-line', 'data-progress', 'data-original']
+        attributeFilter: ['data-line', 'data-word-index', 'data-progress', 'data-original', 'data-mode', 'data-requested']
       })
     })
   }
@@ -153,6 +156,9 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   const end = second ? 20 : 5
   // 主词的时间以当前词为准。播放采样时直接反推同帧时刻。
   const splitAt = input?.wordSplit
+  const wordIndex = cap.dataset.wordIndex
+  if (splitAt && wordIndex !== String(Number(time >= splitAt)))
+    return stale('主词字序 ' + wordIndex + ' / ' + Number(time >= splitAt))
   const from = splitAt && time >= splitAt ? splitAt : start
   const to = splitAt && time < splitAt ? splitAt : end
   const shownTime = from + ((to - from) * clock) / 100
@@ -176,7 +182,7 @@ function inspectStage({ id, requested, time, moving, baseline, plain, input, rec
   if (shown.length !== tracks.length)
     return fail('副轨行数 ' + shown.length + ' / ' + tracks.length + ' ' + shown.map(r => r.textContent).join('|'))
   const positions = []
-  const progress = { original: clock }
+  const progress = { original: clock, wordIndex: Number(wordIndex) }
   for (const { role, words: [left, right, split], harmony } of tracks) {
     const row = shown.find(el => el.dataset.companion === role && el.hasAttribute('data-harmony') === harmony)
     if (!visible(row) || row.textContent !== left + right)
