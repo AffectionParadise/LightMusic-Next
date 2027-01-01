@@ -130,6 +130,16 @@ async function checkLabels(app, scale) {
   const page = await app.firstWindow()
   await page.waitForSelector('main > .ambient[data-art]')
   assert.equal(await page.evaluate(() => devicePixelRatio), scale)
+  // 音效、曲目详情等样式随设置面板按需加载。先走实际入口，避免网格测到未加载样式的默认文字。
+  const win = await app.browserWindow(page)
+  const open = name => win.evaluate((browser, panel) => browser.webContents.send('track-tool', panel), name)
+  await open('effects')
+  await page.locator('.studio-tabs [data-page="equalizer"]').click()
+  const preset = page.locator('.preset-picker .current-eq span').first()
+  await preset.waitFor()
+  assert.equal(await preset.evaluate(el => getComputedStyle(el).textOverflow), 'ellipsis')
+  await open('')
+  await page.locator('.studio-tabs').waitFor({ state: 'detached' })
   // 网格含不同窗口的控件，其样式可能由 Vite 分别分块。
   const assets = resolve('out/renderer/assets')
   for (const file of readdirSync(assets)) {
