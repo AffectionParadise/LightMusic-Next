@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 import { checkControls } from '../helpers/browser-ui.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 import { monitor } from '../helpers/folia-gpu.mjs'
 import { checkHoverContrast } from './hover-contrast.mjs'
 import { cardMaterials, scenePicture } from '../../src/shared/appearance.ts'
@@ -33,7 +34,7 @@ const args = [resolve('.'), '--mute-audio']
 const noWebGL = process.argv.includes('--no-webgl')
 if (noWebGL) args.push('--disable-gpu', '--disable-software-rasterizer')
 else if (env.LIGHTMUSIC_UI_DESKTOP === 'mac') args.push('--use-gl=angle', '--use-angle=swiftshader')
-const app = await electron.launch({ args, env, timeout: 45000 })
+const app = await launchDebugApplication(() => electron.launch({ args, env, timeout: 45000 }))
 const w = await app.firstWindow()
 w.setDefaultTimeout(process.env.LIGHTMUSIC_UI_DESKTOP ? 30000 : 12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
@@ -185,17 +186,21 @@ try {
       const glyph = domLyrics.get(id)
       const snow = id === 'mod:lizi-008-snow:stage'
       const checkCanvas = !glyph && (snow || webGL || !env.LIGHTMUSIC_UI_DESKTOP)
+      const canvasSelector = snow ? 'canvas#c' : 'canvas'
       const content = glyph
         ? stage.locator(glyph + ':visible').filter({ hasText: /\S/ })
-        : stage.locator(checkCanvas ? (snow ? 'canvas#c' : 'canvas') : 'body:has(*)')
+        : stage.locator(checkCanvas ? canvasSelector : 'body:has(*)')
       const element = await content.first().elementHandle()
-      const child = await element.ownerFrame()
+      const child = await element.ownerFrame().finally(() => element.dispose())
       assert.equal(child?.url(), 'about:srcdoc', id + ' preview document')
       await child.waitForLoadState('load')
       if (checkCanvas) {
-        // 内嵌动画时钟可能暂停。按实际画布检查，避免等待一个不会到来的动画帧。
-        await child.waitForFunction(canvas => canvas.isConnected && canvas.width > 0 && canvas.height > 0,
-          element, { polling: 50 })
+        // 初始化时画布可能被重建。只在已确认的子文档中重取当前节点，暂停时也按原时限检查。
+        const ready = await child.waitForFunction(selector => {
+          const canvas = document.querySelector(selector)
+          return canvas?.isConnected && canvas.width > 0 && canvas.height > 0
+        }, canvasSelector, { polling: 50 })
+        await ready.dispose()
       }
       return child
     }

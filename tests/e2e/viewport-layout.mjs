@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 import { checkEffectsLayout } from '../helpers/effects-layout.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 
 // 传入 --interrupt 可用相同样本验证运动中的过渡。
 const interrupt = process.argv.includes('--interrupt')
@@ -124,7 +125,7 @@ async function run(dpi, sizes, dock = false) {
   const args = [resolve('.'), '--mute-audio', '--disable-audio-output']
   if (desktop === 'wayland' || desktop === 'x11') args.push('--ozone-platform=' + desktop)
   if (!desktop || !interrupt) args.push('--force-device-scale-factor=' + dpi)
-  const app = await electron.launch({ env, args })
+  const app = await launchDebugApplication(() => electron.launch({ env, args }))
   try {
     const w = await app.firstWindow()
     const win = await app.browserWindow(w)

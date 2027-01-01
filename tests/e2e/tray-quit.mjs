@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { observeTrayExit } from '../helpers/tray-exit.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 
 using dir = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-exit-'))
 const file = join(dir.path, 'library.json')
@@ -51,7 +52,8 @@ for (const scenario of process.argv.slice(2).length
   // 每次重开同一 Chromium 资料，都以同一模式启动播放器。保存的浮窗可能成为下一次的 firstWindow。
   writeFileSync(file, fixture)
   console.log('start', scenario)
-  const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  // 浮窗与主窗共用同一条调试连接，关闭时也会同时发送大量回执。
+  const app = await launchDebugApplication(() => electron.launch({ env, args: [resolve('.'), '--mute-audio'] }))
   const proc = app.process()
   let stop = false
   const closed = new Promise((resolve) =>
