@@ -45,6 +45,23 @@ async function fixture(request: typeof fetch) {
   return { inst, statuses, target: join(inst.dir, name) }
 }
 
+async function ensureOnce(inst: MixInstaller, missing: number[]) {
+  // 自动入口不返回任务。等待 install 完成，避免轮询漏掉截止前的清理和状态回报。
+  const install = vi.spyOn(inst, 'install')
+  inst.ensureNeural(settings, missing)
+  const began = performance.now()
+  const deadline = setTimeout(() => inst.cancel(), 1000)
+  try {
+    inst.ensureNeural(settings, missing)
+    expect(install).toHaveBeenCalledTimes(1)
+    await install.mock.results[0].value
+    expect(performance.now() - began).toBeLessThanOrEqual(1000)
+    return install
+  } finally {
+    clearTimeout(deadline)
+  }
+}
+
 it('opts in once, resumes the exact missing range and validates the reassembled model', async () => {
   const ranges: string[] = []
   const { inst, statuses, target } = await fixture(async (url, init) => {
@@ -73,9 +90,8 @@ it('opts in once, resumes the exact missing range and validates the reassembled 
   inst.ensureNeural(settings, [0, 0, 0, 0, -1])
   expect(statuses).toHaveLength(0)
   inst.ensureNeural({ ...settings, mixNeuralAuto: false }, missing)
-  inst.ensureNeural(settings, missing)
-  inst.ensureNeural(settings, missing)
-  await vi.waitFor(() => expect(statuses.at(-1)?.state).toBe('done'))
+  await ensureOnce(inst, missing)
+  expect(statuses.at(-1)?.state).toBe('done')
   expect(ranges.sort()).toEqual([
     'bytes=0-2097151',
     'bytes=111-2097151',
@@ -122,10 +138,11 @@ it.each(['wrong hash', 'overflow', 'wrong range', 'network'])(
     })
     const { inst, statuses } = await fixture(request)
     const missing = await inst.inventory()
-    inst.ensureNeural(settings, missing)
-    await vi.waitFor(() => expect(statuses.at(-1)?.state).toBe('error'))
+    const install = await ensureOnce(inst, missing)
+    expect(statuses.at(-1)?.state).toBe('error')
     const attempts = request.mock.calls.length
     inst.ensureNeural(settings, missing)
+    expect(install).toHaveBeenCalledTimes(1)
     expect(statuses.at(-1)?.state).toBe('error')
     expect(request.mock.calls.length).toBe(attempts)
     expect(await readdir(inst.dir)).toEqual([])

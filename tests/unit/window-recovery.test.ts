@@ -226,19 +226,21 @@ it('keeps the original anchor if applying rounded bounds emits another DPI event
   vi.useFakeTimers()
   const { win, save, initial } = player()
   const apply = win.setBounds
-  let round = true
+  const appliedWidths: number[] = []
   win.setBounds = (box) => {
+    const round = appliedWidths.length === 0
     apply(round ? { ...box, width: box.width + 2 } : box)
-    if (round) {
-      round = false
-      screen.emit('display-metrics-changed')
-    }
+    appliedWidths.push(win.getNormalBounds().width)
+    if (round) screen.emit('display-metrics-changed')
   }
   try {
     left.workArea = { ...left.workArea, width: 1080 }
     screen.emit('display-metrics-changed')
     vi.advanceTimersByTime(1500)
-    expect(win.getNormalBounds().width).toBe(initial.width + 2)
+    // 首次回报都包含舍入误差。Windows 容忍两个逻辑像素，其余平台在重入后的复测中精确校正。
+    const rounded = initial.width + 2
+    expect(appliedWidths).toEqual(process.platform === 'win32' ? [rounded] : [rounded, initial.width])
+    expect(win.getNormalBounds().width).toBe(process.platform === 'win32' ? rounded : initial.width)
     left.workArea = { ...left.workArea, width: 1540 }
     screen.emit('display-metrics-changed')
     vi.advanceTimersByTime(1500)

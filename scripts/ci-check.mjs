@@ -38,8 +38,9 @@ async function run(command) {
 await run('npm ci --no-audit --no-fund')
 await run('npm run typecheck')
 if (key === 'linux-x64') await run('npm run test:release-notes')
-// 共享的 Intel macOS 执行器上错开 DSP 与其他高负载测试，保持原用例及超时。
-await run(key === 'mac-x64' ? 'npm test -- --maxWorkers=2' : 'npm test')
+// 共享的 x64 执行器上减少音频计算与临时文件读写的争用，保留全部用例和原时限。
+const limitWorkers = key === 'mac-x64' || key === 'win-x64'
+await run(limitWorkers ? 'npm test -- --maxWorkers=2' : 'npm test')
 if (key === 'win-x64') {
   await run('npm run lint')
   await run('npm run test:source-modules')
