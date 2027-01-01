@@ -30,13 +30,14 @@ async function fixture(t, verbose = true, Client = DriverSocket) {
     await once(client, 'open')
     return { client, peer: (await peer)[0], closed: once(client, 'close') }
   }
-  const renderer = await wire.launch(async () => {
-    await connect(path)
-    return connect('/devtools/browser' + path)
+  const { main, renderer } = await wire.launch(async () => {
+    const main = await connect(path)
+    const renderer = await connect('/devtools/browser' + path)
+    return { main, renderer }
   })
   wire.mark('editor')
   wire.verify()
-  return { wire, renderer, connect, log }
+  return { wire, main, renderer, connect, log }
 }
 
 // 等待另一端确认收到，按真实报文顺序交错子帧释放和迟到回复。
@@ -420,6 +421,44 @@ test('退出汇总按进程内时钟和已校准的主进程事件计算，保�
   assert.deepEqual(result.intentToWillQuitMs, [18, 25])
   assert.ok(result.willQuitToRendererMs[1] <= -100)
   assert.equal(result.rendererToLauncherMs, undefined)
+})
+
+test('退出耗时分开计算请求、保存放行、窗口退出和原生等待，迟到的通知不按接收顺序相减', async t => {
+  const { wire, log } = await fixture(t)
+  wire.mark('cleanup')
+  const base = Math.ceil(wire.elapsed()) + 50
+  const between = ms => ({ earliest: base + ms, latest: base + ms + 2 })
+  wire.lifecycle('process-exit 0', between(46))
+  wire.lifecycle('quit-accepted', between(17))
+  wire.lifecycle('quit-intent', between(0))
+  wire.lifecycle('will-quit', between(43))
+  wire.lifecycle('quit-accepted', between(500))
+  wire.summarizeExit()
+  const result = log.find(e => e.event === 'exit-summary')
+  assert.ok(result.requestToIntentMs[0] >= 50)
+  assert.deepEqual(result.intentToAcceptedMs, [15, 19])
+  assert.deepEqual(result.acceptedToWillQuitMs, [24, 28])
+  assert.deepEqual(result.willQuitToJsExitMs, [1, 5])
+  assert.equal(result.jsExitToRendererMs, undefined)
+  wire.verify()
+})
+
+test('主进程调试端主动关闭后，渲染控制连接仍保留自己的首个事件和最终关闭码', async t => {
+  const { wire, main, renderer, log } = await fixture(t)
+  wire.mark('cleanup')
+  main.client.close(1000)
+  await main.closed
+  renderer.peer.close(1001)
+  await renderer.closed
+  wire.summarizeExit()
+  const summary = log.find(e => e.event === 'exit-summary')
+  assert.equal(summary.mainEvent, 'client-close')
+  assert.equal(summary.mainPhase, 'cleanup')
+  assert.ok(summary.requestToMainMs[0] >= 0)
+  assert.equal(summary.rendererEvent, 'peer-close')
+  assert.equal(summary.firstCode, 1001)
+  assert.equal(summary.webSocketCode, 1001)
+  wire.verify()
 })
 
 test('驱动自动回送错误帧不能覆盖协议错误，未知实现只保留传输事件', () => {

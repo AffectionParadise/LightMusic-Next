@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as nextTurn, setTimeout as delay } from 'node:timers/promises'
+import { processWaits } from './electron-process.mjs'
 
 // 测试驱动与 Electron 主进程、渲染器各有一条连接。Windows 上 process() 可能是启动壳。
 // 只在渲染连接确实中断且同一原生窗口仍健康时允许指定的只读场景重新开始一次。
@@ -20,12 +21,18 @@ export function originalDocument(initial, current) {
 
 // Windows 上启动壳的管道关闭时，GPU 和网络服务仍可能短暂持有资料锁。
 // 只观察退出前由本实例报告的进程，信号 0 不会终止进程。
-export async function waitForProcesses(processes) {
+export async function waitForProcesses(processes, read) {
   const pending = new Map(processes.map(({ pid, type }) => [pid, type]))
   const deadline = performance.now() + 10000
   while (pending.size) {
     for (const pid of pending.keys()) {
       if (!Number.isSafeInteger(pid) || pid < 1 || pid === process.pid) throw Error('测试进程号无效')
+      const state = read?.(pid)
+      if (state === 'active') continue
+      if (state === 'gone' || state === 'replaced') {
+        pending.delete(pid)
+        continue
+      }
       try {
         process.kill(pid, 0)
       } catch (error) {
@@ -45,7 +52,11 @@ async function childProcesses(app) {
   let timer
   try {
     return await Promise.race([
-      app.evaluate(({ app }) => app.getAppMetrics().map(({ pid, type }) => ({ pid, type }))),
+      app.evaluate(({ app }) => app.getAppMetrics().map(({ pid, type, creationTime, serviceName }) => {
+        const service = serviceName === 'network.mojom.NetworkService' ? 'Network'
+          : serviceName === 'audio.mojom.AudioService' ? 'Audio' : undefined
+        return { pid, type: type === 'Utility' && service ? service : type, creationTime }
+      })),
       new Promise(resolve => { timer = setTimeout(() => resolve([]), 1500) })
     ]) ?? []
   } catch {
@@ -160,15 +171,16 @@ export function ownApplication(app, { beforeClose } = {}) {
     if (code !== 0 || signal) throw Error('测试应用异常退出 ' + (signal ?? code))
   }
 
-  async function shutdown() {
+  async function shutdown(waits) {
     if (state.exited) return verifyExit()
     await monitor?.dispose().catch(() => {})
     // 即使渲染端已断开，仍可从主进程取得本次实例的进程清单。退出请求会使这条连接也关闭。
     const processes = await childProcesses(app)
+    waits.capture(processes)
     // 释放句柄、获取清单期间仍可能意外断开。等到真正要发起退出时才通知观察者。
     // 观察者只能同步记录，不能阻止正常退出或改写用于检查残留的清单。
     let observation
-    try { beforeClose?.(processes.map(item => ({ ...item }))) }
+    try { beforeClose?.(processes.map(item => ({ ...item })), waits.read) }
     catch (error) { observation = { error } }
     // 渲染端连接断开后 Playwright 的 close() 可能直接返回。先经主进程要求应用正常退出。
     if (state.contextClosed) {
@@ -179,21 +191,23 @@ export function ownApplication(app, { beforeClose } = {}) {
     await app.close()
     // 断连时 close 返回不代表进程结束。退出还会刷新曲库，必须收到启动进程的退出事件再开新资料。
     await verifyExit()
-    await waitForProcesses(processes)
+    await waitForProcesses(processes, waits.read)
     if (observation) throw observation.error
   }
   async function stop() {
     // 两条控制连接都断开时无法确认正常退出。清理单独限时，失败后禁止重开。
+    const waits = processWaits()
     let timer
     try {
       await Promise.race([
-        shutdown(),
+        shutdown(waits),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(Error('等待测试应用退出超时，进程 ' + child.pid)), 90000)
         })
       ])
     } finally {
       clearTimeout(timer)
+      waits.dispose()
     }
   }
   function close() {

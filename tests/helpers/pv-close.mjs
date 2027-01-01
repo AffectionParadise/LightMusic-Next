@@ -2,23 +2,23 @@ import assert from 'node:assert/strict'
 
 // 只延迟这一次工程提交，释放后由参数页照常写入本地存储并返回真实结果。
 async function holdDraft(frame, text) {
-  return frame.evaluateHandle(lyrics => {
+  await frame.evaluate(lyrics => {
     const send = MessagePort.prototype.postMessage
     let resume
-    MessagePort.prototype.postMessage = function (value, ...rest) {
+    function hold(value, ...rest) {
       if (!resume && value?.request?.project?.lyrics === lyrics) {
         resume = () => send.call(this, value, ...rest)
         return
       }
       return send.call(this, value, ...rest)
     }
-    return {
-      get waiting() { return !!resume },
-      release() {
-        MessagePort.prototype.postMessage = send
-        resume?.()
-      }
+    // 放行后参数页可能立即卸载编辑器。状态留在本次拦截函数，避免向消失的子帧再发句柄释放请求。
+    hold.hasDraft = () => !!resume
+    hold.releaseDraft = () => {
+      MessagePort.prototype.postMessage = send
+      resume?.()
     }
+    MessagePort.prototype.postMessage = hold
   }, text)
 }
 
@@ -55,18 +55,18 @@ export async function checkClose({ frame, w, open, field, answer, decision }) {
   const lyrics = frame.locator('#lyrics')
   await frame.locator('#modePro').click()
   const text = '临窗的灯火'
-  const gate = await holdDraft(frame, text)
+  await holdDraft(frame, text)
   let visible
   try {
     await lyrics.fill(text)
     await lyrics.press('Escape')
-    await frame.waitForFunction(g => g.waiting && window.J.busy(), gate)
+    const waiting = await frame.waitForFunction(() => MessagePort.prototype.postMessage.hasDraft() && window.J.busy())
+    await waiting.dispose()
     // 使用真实键盘。旧版仍会显示新输入，但写完上一份草稿就直接关闭。
     await w.keyboard.press('x')
     visible = await lyrics.inputValue()
   } finally {
-    await gate.evaluate(g => g.release())
-    await gate.dispose()
+    await frame.evaluate(() => MessagePort.prototype.postMessage.releaseDraft())
   }
   await field.waitFor({ state: 'detached' })
   const again = await open()

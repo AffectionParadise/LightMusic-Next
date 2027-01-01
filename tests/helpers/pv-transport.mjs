@@ -225,9 +225,14 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   const start = performance.now()
   const seen = new Set()
   let phase = 'launch', interruption, rendererCode
-  let requestedAt, earlyQuit
-  let intent, willQuit, rendererEnd, launcherEnd
+  let requestTime, earlyQuit
+  let intent, accepted, willQuit, jsExit, launcherEnd
+  const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
+  function point() {
+    const at = performance.now() - start
+    return { earliest: at, latest: at }
+  }
   function report(side, detail) {
     output({ ms: Math.round(performance.now() - start), phase, side, ...detail })
   }
@@ -239,12 +244,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if (seen.has(side)) ambiguous = true
       const trace = verbose && side === 'renderer' && { phase: () => phase, report: detail => report(side, detail) }
       const supported = watchPvSocket(socket, detail => {
+        // 主进程调试端可以先主动关闭，不能用它代替渲染端的首个传输事件。
+        if (verbose) ended[side] ??= { ...point(), event: detail.event, source: detail.source, code: detail.code, phase }
         if (side === 'main') mainClosed = true
         else {
-          if (verbose && !rendererEnd) {
-            const at = performance.now() - start
-            rendererEnd = { earliest: at, latest: at, event: detail.event, source: detail.source, phase }
-          }
           // FIN 后接收器可能还在解压最后一帧，不能丢掉迟到的关闭帧或协议错误。
           if (detail.event === 'ws-closed') rendererCode = detail.code
           if (['peer-close', 'protocol-error', 'client-close', 'client-terminate'].includes(detail.event)) explicit = true
@@ -263,21 +266,30 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if (!verbose) return
       // 退出管道可能晚于控制连接到达。仅在事件已到达或整个时间区间都早于请求时归为提前退出。
       if ((event === 'quit-intent' || event === 'window close') &&
-          (requestedAt === undefined || interval?.latest < requestedAt)) earlyQuit ??= event
+          (!requestTime || interval?.latest < requestTime.earliest)) earlyQuit ??= event
       if (event === 'quit-intent') intent ??= interval
+      if (event === 'quit-accepted') accepted ??= interval
       if (event === 'will-quit') willQuit ??= interval
-      if (event === 'launcher-exit') {
-        const at = performance.now() - start
-        launcherEnd = { earliest: at, latest: at }
-      }
+      // Electron 触发 JavaScript 的退出回调后，原生主进程与控制连接仍可能存活。
+      if (/^process-exit \d+$/.test(event)) jsExit ??= interval
+      if (event === 'launcher-exit') launcherEnd ??= point()
       report('lifetime', { event, ...interval })
     },
     summarizeExit() {
       // 管道排队可能使外层日志的行间隔比实际耗时长或短。等进程和管道交接后再汇总。
-      if (verbose) report('driver', {
-        event: 'exit-summary', rendererEvent: rendererEnd?.event, rendererSource: rendererEnd?.source,
-        rendererPhase: rendererEnd?.phase, earlyQuit,
+      if (!verbose) return
+      const { main, renderer: rendererEnd } = ended
+      report('driver', {
+        event: 'exit-summary', mainEvent: main?.event, mainSource: main?.source, mainPhase: main?.phase,
+        rendererEvent: rendererEnd?.event, rendererSource: rendererEnd?.source,
+        rendererPhase: rendererEnd?.phase, firstCode: rendererEnd?.code, webSocketCode: rendererCode, earlyQuit,
+        requestToMainMs: elapsedRange(requestTime, main),
+        requestToIntentMs: elapsedRange(requestTime, intent),
+        intentToAcceptedMs: elapsedRange(intent, accepted),
+        acceptedToWillQuitMs: elapsedRange(accepted, willQuit),
         intentToWillQuitMs: elapsedRange(intent, willQuit),
+        willQuitToJsExitMs: elapsedRange(willQuit, jsExit),
+        jsExitToRendererMs: elapsedRange(jsExit, rendererEnd),
         willQuitToRendererMs: elapsedRange(willQuit, rendererEnd),
         rendererToLauncherMs: elapsedRange(rendererEnd, launcherEnd)
       })
@@ -290,7 +302,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     },
     mark(next) {
       if (phase === next) return
-      if (next === 'cleanup') requestedAt ??= performance.now() - start
+      if (next === 'cleanup') requestTime ??= point()
       if (verbose && next === 'diagnosis') report('driver', { event: 'first-failure' })
       phase = next
       if (verbose) report('driver', { event: next })

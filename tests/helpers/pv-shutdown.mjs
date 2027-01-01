@@ -1,16 +1,7 @@
 // Windows 报告的是启动壳、应用和多个子进程。仅探测当前测试实例提供的进程，
 // 时间区间表示两次观察之间的变化，不把管道到达时刻当成操作系统退出时刻。
-function status(pid) {
-  try {
-    process.kill(pid, 0)
-    return 'active'
-  } catch (error) {
-    return error.code === 'ESRCH' ? 'gone' : 'unknown'
-  }
-}
-
-export function pvProcessTimeline(wire, processes, probe = status) {
-  const roles = new Set(['Browser', 'GPU', 'Tab', 'Utility', 'Zygote'])
+export function pvProcessTimeline(wire, processes, probe) {
+  const roles = new Set(['Browser', 'GPU', 'Tab', 'Utility', 'Network', 'Audio', 'Zygote'])
   const pending = new Map()
   for (const { pid, type } of processes) {
     if (!Number.isSafeInteger(pid) || pid < 1 || pid === process.pid || pending.has(pid)) continue
@@ -48,11 +39,12 @@ export function pvShutdown(wire, trace) {
       complete = true
       wire.mark('release-handles')
     },
-    beforeClose(processes) {
+    beforeClose(processes, read) {
       requested = true
       wire.mark('cleanup')
       if (!trace || !processes.length) return
-      sample = pvProcessTimeline(wire, processes)
+      sample = pvProcessTimeline(wire, processes, read)
+      sample()
       timer = setInterval(() => {
         if (!sample()) clearInterval(timer)
       }, 100)

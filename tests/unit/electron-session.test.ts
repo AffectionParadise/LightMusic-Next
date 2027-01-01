@@ -3,6 +3,8 @@ import { expect, it, vi } from 'vitest'
 
 const helper = '../helpers/electron-session.mjs'
 const { lostWindowConnection, originalDocument, ownApplication, waitForProcesses } = await import(helper)
+const processHelper = '../helpers/electron-process.mjs'
+const { processWaits } = await import(processHelper)
 const closed = new Error('page.waitForTimeout: Target page, context or browser has been closed')
 const healthy = {
   pageClosed: true, contextClosed: true, sameDocument: true, alive: true, exited: false, crashed: false
@@ -176,4 +178,53 @@ it('启动器退出后等到最后一个服务释放，只探测活着的本轮�
   } finally {
     probe.mockRestore()
   }
+})
+
+it('进程号已不可见时仍要等原实例的句柄就绪，无法确认身份才沿用探测', async () => {
+  const missing = vi.spyOn(process, 'kill').mockImplementation(() => {
+    throw Object.assign(Error(), { code: 'ESRCH' })
+  })
+  const seen: number[] = []
+  try {
+    await waitForProcesses([{ pid: 999991, type: 'GPU' }, { pid: 999992, type: 'Utility' }], (pid: number) => {
+      seen.push(pid)
+      return pid === 999992 ? 'unknown' : seen.length === 1 ? 'active' : 'gone'
+    })
+    expect(seen).toEqual([999991, 999992, 999991])
+    expect(missing.mock.calls).toEqual([[999992, 0]])
+  } finally {
+    missing.mockRestore()
+  }
+})
+
+it('只持有本轮实例句柄，进程号复用时不跟踪新进程，退出和取消都只释放一次', async () => {
+  const close = vi.fn()
+  const open = vi.fn((pid: number) => pid)
+  const poll = vi.fn().mockReturnValueOnce(258).mockReturnValueOnce(0).mockReturnValue(258)
+  const waits = processWaits({ open, created: () => 10.6, poll, close })
+  const child = { pid: 999991, creationTime: 10 }
+  const reused = { pid: 999992, creationTime: 1 }
+  waits.capture([child, child, reused, { pid: 999993, creationTime: 11 }, { pid: process.pid, creationTime: 10 }])
+  expect(waits.read(reused.pid)).toBe('replaced')
+  expect(waits.read(child.pid)).toBe('active')
+  await waitForProcesses([child, reused], waits.read)
+  expect(waits.read(child.pid)).toBe('gone')
+  expect(poll.mock.calls).toEqual([[child.pid], [child.pid]])
+  waits.dispose()
+  waits.dispose()
+  waits.capture([{ pid: 999994, creationTime: 10 }])
+  expect(open.mock.calls).toEqual([[999991], [999992], [999993]])
+  expect(close.mock.calls).toEqual([[999992], [999991], [999993]])
+})
+
+it('无法读取创建时间或等待状态时不能误报进程退出', () => {
+  const close = vi.fn()
+  const created = vi.fn().mockReturnValueOnce(undefined).mockReturnValue(10)
+  const waits = processWaits({ open: (pid: number) => pid, created, poll: () => 0xffffffff, close })
+  waits.capture([{ pid: 999991, creationTime: 10 }, { pid: 999992, creationTime: 10 }])
+  expect(close.mock.calls).toEqual([[999991]])
+  expect(waits.read(999991)).toBe('unknown')
+  expect(waits.read(999992)).toBe('unknown')
+  waits.dispose()
+  expect(close.mock.calls).toEqual([[999991], [999992]])
 })
