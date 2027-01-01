@@ -48,7 +48,7 @@ async function mount(software: boolean) {
 it('文闪同曲原位换词，暂停在同一毫秒也重画新原词和翻译', async () => {
   const { draw, engine, createWenflashEngine, dispose, replace, seek } = await mount(true)
   draw()
-  expect(createWenflashEngine).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ textureResolution: 0.75 }))
+  expect(createWenflashEngine).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ textureResolution: 0.5 }))
   expect(engine.update).toHaveBeenLastCalledWith(2500)
   replace([line('新', '旧译')])
   replace([line('新', '新译')])

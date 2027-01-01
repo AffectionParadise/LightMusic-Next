@@ -137,7 +137,8 @@ export default function visualizerPlugin() {
         root.appendChild(frame);
     });
     mountStage.observe(root);`);
-                client = adaptLiziPlayback(client, replaceRendererSource);
+                const needsPaint = /\/lizi-(552-rainpavilion|559-highway|563-arcade)\/client\.mjs$/.test(path);
+                client = adaptLiziPlayback(client, replaceRendererSource, needsPaint);
                 // 重建纹理期间让旧画面随视口伸缩，避免上一帧的像素尺寸留下空白。
                 if (/\/lizi-(510|542|628)-[^/]+\/client\.mjs$/.test(path)) {
                     client = replaceRendererSource(client, 'html,body{background:transparent!important}',
@@ -145,7 +146,7 @@ export default function visualizerPlugin() {
                 }
                 return replaceRendererSource(client,
                     "        clearTimeout(fallbackStart);\n        window.removeEventListener('message', onMessage);\n",
-                    "        mountStage.disconnect();\n");
+                    "        mountStage.disconnect();\n" + (needsPaint ? "        window.removeEventListener('message', stageSignal);\n" : ""));
             }
             if (path === liziPath + 'lizi-510-blockwall/stage.mjs') {
                 // 积木字墙的正面全景按水平视角留出边距，保留其他机位的构图。

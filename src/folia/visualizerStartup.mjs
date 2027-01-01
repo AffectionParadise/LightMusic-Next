@@ -82,6 +82,12 @@ function community(code, path) {
   }
   if (path.endsWith('/zichao/stage.mjs')) {
     // 检查器的读取函数引用整个舞台及仍活动的后处理上下文。旧实例淡出前检查器可能已归新实例所有。
+    // 文本、尘埃、光晕和后处理必须使用同一比例。独立字幕不受画布倍率影响。
+    const dpr = 'const dpr = Math.min(2, window.devicePixelRatio || 1);'
+    if (code.split(dpr).length !== 4) throw Error('Folia zichao pixel ratio changed')
+    const budget = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
+    code = 'import { isSoftwarePlayback } from ' + budget + ';\n' +
+      code.replaceAll(dpr, 'const dpr = isSoftwarePlayback() ? 0.5 : Math.min(2, window.devicePixelRatio || 1);')
     const next = once(code, 'globalThis.__zc = {', 'const inspector = globalThis.__zc = {')
     return once(next, 'root.remove();', `if (globalThis.__zc === inspector) delete globalThis.__zc;
         root.remove();
@@ -221,9 +227,9 @@ export function adaptVisualizerStartup(source, filename) {
     return sharedPrecision(source.replaceAll('\r\n', '\n'))
   if (path.endsWith('/mods/visualizer52hz/vendor/pixi.min.mjs')) return minifiedPrecision(source)
   if (path.endsWith('/community/wenflash/client.mjs')) {
-    // 沙箱只提供场景接口，模组无法从全局设置获取软件渲染的半分辨率预算。
+    // 文闪内部默认放大 1.5 倍。软件画布目标为 0.5 倍，保留用户较高的清晰度偏好和引擎下限。
     let code = once(source, 'let resolutionScale = hostScaleOf(folium);',
-      'const currentScale = () => ctx.readStageLines ? 0.5 : hostScaleOf(folium); let resolutionScale = currentScale();')
+      'const currentScale = () => ctx.readStageLines ? 1 / 3 : hostScaleOf(folium); let resolutionScale = currentScale();')
     code = once(code, 'const next = hostScaleOf(folium);', 'const next = currentScale();')
     code = once(code, 'const song = toZiluxSong(ctx, staticIndex);', `let lines = ctx.readStageLines?.() ?? ctx.lines;
     const song = toZiluxSong({ ...ctx, lines }, staticIndex);`)

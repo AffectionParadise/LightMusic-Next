@@ -35,9 +35,15 @@ export function machiScreen(code) {
         this.switchElapsed = SWITCH_SECONDS;`)
   code = once(code, 'if (immediate || !this.slot) {', 'if (immediate || !this.slot || !this.slot.key) {')
   const helper = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))
-  // 低分辨率的软件舞台不对招牌执行八倍各向异性过滤。字幕仍由独立文字层按窗口尺寸绘制。
-  return 'import { isSoftwarePlayback } from ' + helper + ';\n' +
-    once(code, 'texture.anisotropy = 8;', 'texture.anisotropy = isSoftwarePlayback() ? 1 : 8;')
+  // 保留原始排版坐标和逐字进度。画笔按目标画布缩放，软件播放只上传半宽招牌，
+  // 无需在每次换行时从两层字形重新生成整条 mip 链。字幕仍按窗口尺寸绘制。
+  code = once(code, 'const canvas = createCanvas(TEXTURE_WIDTH, half * 2);',
+    'const canvas = isSoftwarePlayback() ? createCanvas(TEXTURE_WIDTH / 2, Math.ceil(half / 2) * 2) : createCanvas(TEXTURE_WIDTH, half * 2);')
+  code = once(code, 'texture.anisotropy = 8;', `if (isSoftwarePlayback()) {
+                texture.generateMipmaps = false;
+                texture.minFilter = THREE.LinearFilter;
+            } else texture.anisotropy = 8;`)
+  return 'import { isSoftwarePlayback } from ' + helper + ';\n' + code
 }
 
 export function machiSigns(code) {

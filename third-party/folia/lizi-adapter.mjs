@@ -24,7 +24,7 @@ function relayBands(code, replace, ready, lastLive, spectrum = false) {
 }
 
 // 旧桥每次绘制都重算颜色区间并跨文档发送整句。歌词与主题在宿主中按不可变快照更新。
-export function adaptLiziPlayback(code, replace) {
+export function adaptLiziPlayback(code, replace, needsPaint) {
     code = relayBands(code, replace, 'keywordReady', 'lastLive');
     code = replace(code, 'let lastLive = 0;', `let lastLive = 0;
     let content = ctx.readLiziSong?.() ?? ctx;
@@ -33,8 +33,25 @@ export function adaptLiziPlayback(code, replace) {
     // 原版每 80 毫秒才送一次频段。与新版共用约 30 帧的上限，换曲首帧直接发送新频段。
     code = replace(code, 'timestamp - lastLive > 80', 'timestamp - lastLive > 33');
     code = replace(code, "id: 'folia',", "id: content.songKey ?? 'folia',");
+    // 这三个舞台的 ready 仅表示能接收歌词。空白文档的 load 不得消耗唯一一次初始化。
+    // 只让当前子文档在接收首稿且提交实际绘制后解除等待，卸载时移除监听。
+    if (needsPaint) {
+        code = replace(code, '    container.appendChild(root);', `    const stageSignal = ({source, data}) => {
+        if (!source || source !== frame.contentWindow || data?.__c100 !== 1 || !root.isConnected) return;
+        if (!keywordReady && data.type === 'ready') {
+            keywordReady = true;
+            initialize(ctx.lyricTime.get());
+        } else if (keywordReady && data.type === 'lm-painted') {
+            root.removeAttribute('data-folia-initializing');
+            window.removeEventListener('message', stageSignal);
+        }
+    };
+    root.setAttribute('data-folia-initializing', '');
+    window.addEventListener('message', stageSignal);
+    container.appendChild(root);`);
+    }
     code = replace(code, "frame.addEventListener('load', () => send('init', initPayload()), { once: true });",
-        `frame.addEventListener('load', () => {
+        needsPaint ? '' : `frame.addEventListener('load', () => {
             keywordReady = true;
             initialize(ctx.lyricTime.get());
         }, { once: true });`);
@@ -332,6 +349,22 @@ ${frame}
     requestAnimationFrame(frame);
     return;
   }`);
+    // 渲染器构造晚于文档就绪。只在收到初始歌词、目标画布实际出帧后通知父窗口。
+    const drawn = rain ? 'renderer.render(scene, camera);' : 'if (sceneReady) renderScene(dt, now);';
+    change('var readySent = false;', `var readySent = false, lmPainted = false, lmReceived = false;
+window.addEventListener("pagehide", function(event){
+  if (!event.persisted && renderer) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+});`);
+    if (rain) change('S.lines = normLines(p.lines);', 'S.lines = normLines(p.lines); lmReceived = true;');
+    change(drawn, drawn + `
+    if (!lmPainted && ${rain ? 'lmReceived' : 'sceneReady && initReceived'} && renderer.info.render.calls > 0 &&
+        !renderer.getContext().isContextLost()) {
+      lmPainted = true;
+      parent.postMessage({ __c100: 1, type: 'lm-painted' }, '*');
+    }`);
     if (rain) {
         // 远景体素与倒影成对绘制。软件后端少建最远的一段，同时沿用原本的循环拼接距离计算。
         change('NCHUNK = 5, PERIOD = CHUNK * NCHUNK;', `NCHUNK = ${software} ? 4 : 5, PERIOD = CHUNK * NCHUNK;`);

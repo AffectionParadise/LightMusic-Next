@@ -13,10 +13,15 @@ it('旧子帧先报脱离时重新核验新画布，不能将脱离或其他异�
     .mockRejectedValueOnce(Error('frame.frameElement: Frame has been detached.'))
     .mockRejectedValueOnce(Error('读取文档失败'))
     .mockResolvedValue({ evaluate: () => true, dispose: vi.fn() })
-  const child = { isDetached: () => false, frameElement, evaluate: () => true }
+  const child = {
+    isDetached: () => false, frameElement,
+    evaluate: vi.fn().mockRejectedValueOnce(Error('frame.evaluate: Execution context was destroyed, most likely because of a navigation'))
+      .mockResolvedValue(true)
+  }
   const host = { evaluate: () => false, childFrames: () => [child] }
   expect(await hasStageDraw(host)).toBe(false)
   await expect(hasStageDraw(host)).rejects.toThrow('读取文档失败')
+  expect(await hasStageDraw(host)).toBe(false)
   expect(await hasStageDraw(host)).toBe(true)
 })
 

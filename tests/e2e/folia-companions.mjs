@@ -7,7 +7,7 @@ import { _electron as electron } from 'playwright'
 import { ownApplication } from '../helpers/electron-session.mjs'
 import { companionArgs, stageFiles } from '../helpers/lyric-companion-files.mjs'
 import { graphics, monitor, hasStageDraw } from '../helpers/folia-gpu.mjs'
-import { companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
+import { companionHost, companionStage, sampleCompanion } from '../helpers/folia-companion-sample.mjs'
 import { verifyMachine } from '../helpers/folia-machine.mjs'
 import { needsWebGL2 } from '../../src/folia/graphics.ts'
 
@@ -256,36 +256,6 @@ function inspectLong({ expected, id }) {
   }
 }
 
-function inspectHost(frame, bounds) {
-  if (!frame.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return '播放页舞台不可见'
-  const b = frame.getBoundingClientRect()
-  const left = b.left + b.width * bounds.left
-  const right = b.left + b.width * bounds.right
-  const top = b.top + b.height * bounds.top
-  const bottom = b.top + b.height * bounds.bottom
-  if (left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1) return '字幕超出播放页'
-  const bar = frame.closest('main')?.querySelector('.playback-bar')
-  if (bar?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
-    const r = bar.getBoundingClientRect()
-    if (
-      Math.min(right, r.right) - Math.max(left, r.left) > 1 &&
-      Math.min(bottom, r.bottom) - Math.max(top, r.top) > 1
-    )
-      return '播放栏与字幕重叠'
-  }
-  const saved = frame.style.pointerEvents
-  try {
-    frame.style.pointerEvents = 'auto'
-    for (const y of [top + 1, (top + bottom) / 2, bottom - 1]) {
-      const hit = document.elementFromPoint((left + right) / 2, y)
-      if (hit !== frame) return '宿主页面遮挡字幕 ' + hit?.tagName
-    }
-  } finally {
-    frame.style.pointerEvents = saved
-  }
-  return ''
-}
-
 const root = resolve(process.env.LIGHTMUSIC_TEST_BUILD || '.')
 const dir = mkdtempSync(join(tmpdir(), '轻音副轨-'))
 const profile = join(dir, 'profile')
@@ -510,7 +480,7 @@ try {
           moving,
           baseline: moving ? row.samples.at(-1).progress : null
         })
-        const verify = async (last, handle) => {
+        const verify = (last) => {
           const { before, after } = last
           if (
             !last.error &&
@@ -535,7 +505,6 @@ try {
               last.shownTime > after.clock + 0.12)
           )
             last.error = '恢复播放时钟偏离 ' + last.shownTime.toFixed(3)
-          if (!last.error) last.error = await handle.evaluate(inspectHost, last.bounds)
         }
         const missing = sample => {
           if (!row.missing) row.missing = { phase, ...sample }
@@ -543,7 +512,7 @@ try {
         let last
         do {
           last = await sampleCompanion({
-            frame, stage: binding, media, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
+            frame, stage: binding, moving, inspect, verify, missing, deadline, wait: ms => w.waitForTimeout(ms)
           })
           if (last.rendered != null) row.rendered = last.rendered
           const completed = Date.now()
@@ -612,7 +581,10 @@ try {
         const deadline = Date.now() + 3500
         do {
           row.long = await host.evaluate(inspectLong, { expected: long, id })
-          if (!row.long.error) row.long.error = await handle.evaluate(inspectHost, row.long.bounds)
+          if (!row.long.error) {
+            const status = await handle.evaluate(companionHost, { bounds: row.long.bounds })
+            row.long.error = status ? status.layout : '长句舞台已切换'
+          }
           if (!row.long.error) break
           await w.waitForTimeout(70)
         } while (Date.now() < deadline)

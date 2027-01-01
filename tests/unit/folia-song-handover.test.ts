@@ -31,6 +31,33 @@ it('相同首句、行数和分词仍区分后续原词、读音与时刻，等�
   expect(() => adapt(source + source)).toThrow()
 })
 
+it('町景软件招牌减少纹理上传，硬件仍保留原尺寸和过滤', async () => {
+  const { code } = await upstream('machi/engine/lyricScreen.ts')
+  const start = code.indexOf('const canvas = isSoftwarePlayback()')
+  const end = code.indexOf('return { canvas, texture,', start)
+  expect(start).toBeGreaterThan(0)
+  const make = runInNewContext('(software) => { const isSoftwarePlayback = () => software; ' +
+    code.slice(start, end) + 'return {canvas, texture} }', {
+    THREE: { CanvasTexture: class {}, LinearFilter: 'linear' }, TEXTURE_WIDTH: 1280,
+    half: 435, createCanvas: (width: number, height: number) => ({ width, height })
+  })
+  expect(make(true)).toMatchObject({
+    canvas: { width: 640, height: 436 }, texture: { generateMipmaps: false, minFilter: 'linear' }
+  })
+  expect(make(false)).toMatchObject({
+    canvas: { width: 1280, height: 870 }, texture: { anisotropy: 8 }
+  })
+})
+
+it('字潮软件画布的尺寸、绘制与辉光共用像素比，缺失任一入口就停止构建', async () => {
+  const file = 'third-party/folia/mods/community/zichao/stage.mjs'
+  const source = readFileSync(file, 'utf8')
+  const { adaptVisualizerStartup } = await import(startup)
+  const code = adaptVisualizerStartup(source, file) as string
+  expect(code.match(/const dpr = isSoftwarePlayback\(\) \? 0\.5/g)).toHaveLength(3)
+  expect(() => adaptVisualizerStartup(source.replace('const dpr =', 'let dpr ='), file)).toThrow()
+})
+
 it('町景同一行号换稿，不能把旧字形写回新槽，未完成的上一句转场不再生效', async () => {
   const { source, adapt, code } = await upstream('machi/engine/lyricScreen.ts')
   const content = { matchers: [], palette: {} }
