@@ -38,8 +38,18 @@ main.visual-page .folia {
   height: 100%;
   display: block;
 }
-.visual-page header {
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--base) 30%, transparent), transparent);
+/* 舞台明暗会随画面变化。保护整行图标的对比度，过渡区不占用舞台的指针区域。 */
+.visual-page > header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -24px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    color-mix(in srgb, var(--base) 72%, transparent),
+    color-mix(in srgb, var(--base) 59%, transparent) 50%,
+    transparent
+  );
 }
 .playpage .album > .bar-anchor {
   width: 100%;
